@@ -1,18 +1,10 @@
 import re
-from typing import Final, NotRequired, TypedDict, Unpack, final
+from typing import Final, final
 lazy from collections.abc import Iterable, Mapping
 
 import std.record
 from librarian.core.observations import Refused
-from librarian.shell.infrastructure.notes import (
-    RECORDINGS,
-    Connection,
-    Rejected,
-    credentials,
-    sync,
-    synced_through,
-)
-from pygit2 import Oid
+from librarian.shell.infrastructure.notes import RECORDINGS, fetched, sync
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 lazy from librarian.core.observations import Synced
 
@@ -217,52 +209,23 @@ def push(
     return pushed(repo, environment=environment, tools=tools, attempts=attempts)
 
 
-def unrefused(found: Synced | Refused | Rejected) -> Failure | None:
+def unrefused(found: Synced | Refused) -> Failure | None:
     match found:
-        case Refused(reason=reason) | Rejected(reason=reason):
+        case Refused(reason=reason):
             return Failure(operation=SYNC, diagnostic=redacted(reason))
         case _:
             return None
 
 
-class Pushing(TypedDict, closed=True):
-    connection: NotRequired[Connection]
-    ref: str
-    tip: Oid
-
-
-def held_back(*_: Connection, **_pushing: Unpack[Pushing]) -> None:
-    return None
-
-
-def fetching(
-    repo: Repository, *, environment: Mapping[str, str]
-) -> Connection | Rejected | None:
-    found = next((each for each in repo.remotes if each.name == ORIGIN), None)
-    if found is None:
-        return None
-    match credentials(found, environment=environment):
-        case Rejected() as rejected:
-            return rejected
-        case callbacks:
-            return Connection(
-                repository=repo, remote=ORIGIN, callbacks=callbacks
-            )
-
-
 def recordings_fetched(
     repo: Repository, *, environment: Mapping[str, str]
 ) -> Failure | None:
-    match fetching(repo, environment=environment):
-        case None:
-            return None
-        case Rejected() as rejected:
-            return unrefused(rejected)
-        case connection:
-            fetched = synced_through(
-                repo, kinds=(RECORDINGS,), connection=connection, push=held_back
-            )
-            return unrefused(fetched)
+    if not has_origin(repo):
+        return None
+    found = fetched(
+        repo, kinds=(RECORDINGS,), remote=ORIGIN, environment=environment
+    )
+    return unrefused(found)
 
 
 def recordings_shared(
