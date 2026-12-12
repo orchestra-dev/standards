@@ -676,17 +676,39 @@ def test_named_folders_and_files_read_under_the_part_or_the_root() -> None:
 
 
 UNTRACKED: Final = (
-    "is no folder or file Git tracks; fix: name a tracked folder or file, by"
-    " its path from the part's folder in `paths` or from the repository root"
-    " in `reads`"
+    "is no folder or file Git tracks; fix: name a tracked folder or file by"
+    " its path from"
+)
+SPECS: Final = Corpus(
+    readings=FrozenList((
+        Named(
+            base=Base.ROOT,
+            paths=FrozenList((PurePosixPath("src"), PurePosixPath("docs"))),
+            aspect=reads.Aspect.PRESENCE,
+        ),
+    ))
 )
 
 
 def test_only_named_paths_that_are_not_tracked_are_reported() -> None:
     assert (
         untracked_named(NAMED, check="python scrub", tree=FAKE.tree, part=SRC),
+        untracked_named(SPECS, check="markdown", tree=FAKE.tree, part=SRC),
         untracked_named(LINT, check="python lint", tree=FAKE.tree, part=SRC),
-    ) == (FrozenList((f"python scrub: `absent` {UNTRACKED}",)), FrozenList())
+    ) == (
+        FrozenList((f"python scrub: `absent` {UNTRACKED} the part's folder",)),
+        FrozenList((f"markdown: `docs` {UNTRACKED} the repository root",)),
+        FrozenList(),
+    )
+
+
+def test_a_named_folder_read_for_presence_reads_what_it_holds() -> None:
+    src = FAKE.tree.directory(ok_path("src"))
+    assert isinstance(src, Directory)
+
+    assert reads_of(SPECS, subject=WholePart(part=SRC), keys=FAKE) == (
+        Read(selection=Under(directory=src), aspect=Aspect.PRESENCE),
+    )
 
 
 def command_key(keys: Keys) -> str:

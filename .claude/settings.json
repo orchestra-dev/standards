@@ -1,0 +1,4 @@
+{"hooks": {"PreToolUse": [
+  {"matcher": "Write|Edit|MultiEdit", "hooks": [{"type": "command", "command": "librarian hook"}]},
+  {"matcher": "mcp__librarian__.*", "hooks": [{"type": "command", "command": "librarian hook"}]}
+]}}

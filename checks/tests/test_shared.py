@@ -1,6 +1,6 @@
 from dataclasses import replace
 from functools import partial
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import Final
 
 import pygit2
@@ -16,10 +16,12 @@ from std.schema import Malformed
 from checks.base.git_index import listed, project_ignored
 from checks.base.values import Failed, Outcome, Passed, Reason, Skipped, Verdict
 from checks.languages.shared import (
+    SPECS_SETTING,
     WHOLE_PART,
     accepted,
     cased,
     duplication,
+    keyings,
     repository_checks,
     volume,
     workflow,
@@ -32,6 +34,8 @@ from checks.plan.declaration import (
     UnreadableError,
     Whole,
 )
+from checks.plan.parts import UNFIT_SPECS
+from checks.plan.reads import Aspect, Base, Body, Claims, Named
 from checks.plan.verdicts import NOT_STARTED
 from checks.runtime.git import worktree
 lazy from checks.plan.declaration import Check
@@ -326,12 +330,43 @@ def test_the_markdown_check_judges_a_part_by_its_own_paths(root: Path) -> None:
         (
             "docs/guide.md: is Markdown, which only AGENTS.md, CLAUDE.md,"
             " README.md, PRINCIPLES.md, GLOSSARY.md may be, besides a"
-            " skill's files in .agents/skills/<name>/; fix: put"
-            " behaviour in tests, names or types, and research in a research"
-            " issue"
+            " skill's files in .agents/skills/<name>/ and the specs folder"
+            " `specs` names in checks.toml; fix: put behaviour in tests, names"
+            " or types, and research in a research issue"
         ),
         "Found 1 issues",
     ]
+
+
+def test_the_markdown_check_passes_the_specs_folder_checks_toml_names(
+    root: Path,
+) -> None:
+    write(
+        root,
+        files=FrozenOrderedDict({
+            "checks.toml": 'specs = "docs"\n',
+            "docs/behaviours/x.md": "Spec.\n",
+            "notes.md": "Notes.\n",
+        }),
+    )
+    tracked(root)
+    given = context(root)
+    assert isinstance(
+        ran(repository_check("markdown", given), given=given).status, Failed
+    )
+    (found, _) = log(given, check="markdown").splitlines()
+    assert found.startswith("notes.md: is Markdown")
+    keying = keyings(given).get("markdown")
+    assert isinstance(keying, Claims)
+    assert keying.readings == (
+        Body(),
+        SPECS_SETTING,
+        Named(
+            base=Base.ROOT,
+            paths=FrozenList((PurePosixPath("docs"),)),
+            aspect=Aspect.PRESENCE,
+        ),
+    )
 
 
 def test_glossary_reports_a_term_the_glossary_avoids(root: Path) -> None:
@@ -822,6 +857,13 @@ def test_parts_fails_on_a_part_it_cannot_read(root: Path) -> None:
     )
     problem, _ = log(given, check="parts").splitlines()
     assert "has no known language" in problem
+    write(root, files=FrozenOrderedDict({"checks.toml": 'specs = "."\n'}))
+    tracked(root)
+    (root.parent / "unfit").mkdir()
+    unfit = context(root, logs=root.parent / "unfit")
+    _ = ran(repository_check("parts", unfit), given=unfit)
+    (first, *_) = log(unfit, check="parts").splitlines()
+    assert first == UNFIT_SPECS
     write(root, files=FrozenOrderedDict({"checks.toml": PARTS}))
     _ = (root / "exceptions.toml").write_bytes(b"\xff")
     tracked(root)

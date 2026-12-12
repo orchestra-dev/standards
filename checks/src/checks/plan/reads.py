@@ -131,16 +131,17 @@ class Base(StrEnum):
     ROOT = auto()
 
 
+class Aspect(StrEnum):
+    CONTENT = auto()
+    PRESENCE = auto()
+
+
 @final
 @record
 class Named:
     base: Base
     paths: FrozenList[PurePosixPath]
-
-
-class Aspect(StrEnum):
-    CONTENT = auto()
-    PRESENCE = auto()
+    aspect: Aspect = Aspect.CONTENT
 
 
 @final

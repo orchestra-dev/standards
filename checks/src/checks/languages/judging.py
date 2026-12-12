@@ -1,4 +1,5 @@
 from pathlib import Path, PurePosixPath
+from typing import Final
 lazy from collections.abc import Callable, Iterable
 
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
@@ -12,13 +13,15 @@ from checks.plan.command_checks import CHECKS_TOML
 from checks.plan.declaration import UnreadableError
 from checks.plan.end_to_end import EndToEnd
 from checks.plan.verdicts import verdict_of
-from checks.runtime.git import untracked
+from checks.runtime.git import resolved, shown, untracked
 from checks.runtime.runner import log_of
 from checks.runtime.schemas import decode_checks, decode_exceptions
 lazy from checks.base.exceptions import Exceptions
 lazy from checks.plan.declaration import Context
 
 type Judge = Callable[[], Result[Outcome, Malformed]]
+
+PARENT: Final = "HEAD^1"
 
 
 def readable(root: str, *, path: str) -> Result[str | None, UnreadableError]:
@@ -75,6 +78,13 @@ def exceptions_at(root: str) -> Exceptions:
         else read(root, path=EXCEPTIONS)
     )
     return load(decode_exceptions(text) if text is not None else None)
+
+
+def parent_exceptions_at(root: str) -> Exceptions | None:
+    if resolved(root, revision=PARENT) is None:
+        return None
+    text = shown(root, revision=PARENT, path=EXCEPTIONS)
+    return load(decode_exceptions(text.decode()) if text is not None else None)
 
 
 def end_to_end_at(context: Context) -> EndToEnd:

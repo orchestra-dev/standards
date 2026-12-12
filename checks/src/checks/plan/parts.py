@@ -19,11 +19,18 @@ from checks.plan.command_checks import (
     unknown_problem,
 )
 from checks.rules.repository import part_coverage
+from checks.rules.repository.markdown import Specs
 from checks.rules.repository.part_coverage import Covering
 lazy from checks.base.exceptions import Exceptions
 lazy from checks.plan.selection import Mode
 
 PART_KEYS: Final = FrozenOrderedSet(("language", "path", "checks"))
+SPECS: Final = "specs"
+UNFIT_SPECS: Final = (
+    f"{CHECKS_TOML}: `{SPECS}` names no folder below the root; fix: set it to"
+    " the specs folder by its path from the repository root, such as"
+    ' `specs = "docs"`'
+)
 PART_KEY_NAMES: Final = ", ".join(f"`{key}`" for key in PART_KEYS)
 
 
@@ -53,8 +60,14 @@ class PartTable:
 
 @final
 @record
+class UnfitSpecs: ...
+
+
+@final
+@record
 class PartsFile:
     parts: FrozenList[PartTable | None] = field(default_factory=FrozenList)
+    specs: Specs | UnfitSpecs | None = None
 
 
 def path_problems(where: str, *, path: PurePosixPath | None) -> Iterator[str]:
@@ -145,11 +158,15 @@ def load(
         )
         for index, fields in enumerate(entries)
     )
+    unfit = isinstance(data.specs, UnfitSpecs)
     return Parts(
         entries=FrozenList(
             parse_part(fields) for fields, found in checked if not found
         ),
-        problems=FrozenList(chain.from_iterable(found for _, found in checked)),
+        problems=FrozenList((
+            *chain.from_iterable(found for _, found in checked),
+            *((UNFIT_SPECS,) if unfit else ()),
+        )),
     )
 
 

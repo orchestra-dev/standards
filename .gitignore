@@ -1,2 +1,4 @@
 .scratch/
 .venv*/
+.claude/worktrees/
+.librarian/

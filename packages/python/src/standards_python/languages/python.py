@@ -42,6 +42,7 @@ from checks.languages.shared import (
     repository_checks,
     rules_fixed,
     volume,
+    with_project,
 )
 from checks.plan.declaration import Check, Command, Rule, Whole
 from checks.plan.end_to_end import started
@@ -769,7 +770,11 @@ def scanned(context: Context, *, files: Sequence[str]) -> Verdict:
     loaded = pyproject_loaded(context.project)
     if isinstance(loaded, Err):
         return undecoded(context, check="rules", error=loaded.error)
-    scans = rule_scans(files, declared=loaded.value)
+    scans = with_project(
+        context, scans=rule_scans(files, declared=loaded.value)
+    )
+    if isinstance(scans, Verdict):
+        return scans
     report = ast_grep_report(context, scans=scans)
     if isinstance(report, Verdict):
         return report

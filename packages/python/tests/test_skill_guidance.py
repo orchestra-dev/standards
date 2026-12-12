@@ -40,6 +40,7 @@ def generated(tmp_path: Path) -> str:
             if language == "python"
         ),
         exceptions=exceptions_at(str(tmp_path)),
+        paths=(),
     )
     return skills.wanted(found).get(PurePosixPath(SKILL_MD), "")
 

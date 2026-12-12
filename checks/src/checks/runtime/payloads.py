@@ -1,4 +1,5 @@
 from collections.abc import Mapping, Sequence
+from pathlib import PurePosixPath
 from typing import Final, NotRequired, TypedDict, final
 
 from std.collections import FrozenList, FrozenOrderedDict
@@ -20,6 +21,7 @@ from checks.base.exceptions import (
     ExceptionTable,
     RuleId,
     known_field,
+    table_count,
     table_path,
     trimmed,
 )
@@ -31,7 +33,8 @@ from checks.plan.command_checks import (
     EndToEndTable,
     relative_path,
 )
-from checks.plan.parts import PART_KEYS, PartsFile, PartTable
+from checks.plan.parts import PART_KEYS, SPECS, PartsFile, PartTable, UnfitSpecs
+from checks.rules.repository.markdown import Specs
 from checks.rules.repository.run_steps import (
     Workflow,
     WorkflowJob,
@@ -49,6 +52,7 @@ class ExceptionFields(TypedDict, total=False, extra_items=TomlValue):
     names: Recoverable[Sequence[str]]
     binaries: Recoverable[Sequence[str]]
     dependencies: Recoverable[Sequence[str]]
+    count: Recoverable[int]
 
 
 class ExceptionDocument(TypedDict, total=False, extra_items=TomlValue):
@@ -71,6 +75,7 @@ def exception_table(fields: ExceptionFields) -> ExceptionTable:
         dependencies=listed(
             fields.get("dependencies"), given="dependencies" in fields
         ),
+        count=table_count(fields.get("count"), given="count" in fields),
         unknown=FrozenList(key for key in fields if not known_field(key)),
     )
 
@@ -93,6 +98,7 @@ class PartFields(TypedDict, total=False, extra_items=TomlValue):
 
 class PartDocument(TypedDict, total=False, extra_items=TomlValue):
     part: Sequence[Recoverable[PartFields]]
+    specs: Recoverable[str]
 
 
 def optional(value: Sequence[str] | None) -> FrozenList[str] | None:
@@ -108,12 +114,23 @@ def part_table(fields: PartFields) -> PartTable:
     )
 
 
+def specs_setting(document: PartDocument) -> Specs | UnfitSpecs | None:
+    if SPECS not in document:
+        return None
+    match relative_path(document.get(SPECS)):
+        case PurePosixPath() as folder if folder.parts:
+            return Specs(folder=folder)
+        case _:
+            return UnfitSpecs()
+
+
 def parts_file(document: PartDocument) -> PartsFile:
     return PartsFile(
         parts=FrozenList(
             part_table(fields) if fields is not None else None
             for fields in document.get("part", ())
-        )
+        ),
+        specs=specs_setting(document),
     )
 
 

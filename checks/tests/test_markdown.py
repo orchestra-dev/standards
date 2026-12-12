@@ -1,14 +1,28 @@
+from pathlib import PurePosixPath
 from typing import Final
 lazy from collections.abc import Mapping, Sequence
 
 from std.collections import FrozenList, FrozenOrderedDict
 
-from checks.rules.repository.markdown import FIX, budgeted
+from checks.base.values import Outcome
+from checks.rules.repository.markdown import FIX, Specs, budgeted
 
 OTHER: Final = (
     "is Markdown, which only AGENTS.md, CLAUDE.md, README.md, PRINCIPLES.md,"
-    f" GLOSSARY.md may be, besides a skill's files in .agents/skills/<name>/; {FIX}"
+    f" GLOSSARY.md may be, besides a skill's files in .agents/skills/<name>/"
+    f" and the specs folder `specs` names in checks.toml; {FIX}"
 )
+ROOT: Final = PurePosixPath()
+
+
+def judged(texts: Mapping[str, str], *, specs: Specs | None = None) -> Outcome:
+    return budgeted(
+        FrozenOrderedDict(
+            (PurePosixPath(path), text) for path, text in texts.items()
+        ),
+        prefix=ROOT,
+        specs=specs,
+    )
 
 
 def lines(count: int) -> str:
@@ -18,12 +32,12 @@ def lines(count: int) -> str:
 def found(texts: Mapping[str, str]) -> Sequence[tuple[str | None, str]]:
     return FrozenList(
         (str(finding.path) if finding.path else None, finding.message)
-        for finding in budgeted(texts).findings
+        for finding in judged(texts).findings
     )
 
 
 def test_each_allowed_file_passes_at_its_budget() -> None:
-    outcome = budgeted(
+    outcome = judged(
         FrozenOrderedDict({
             "AGENTS.md": lines(15),
             "CLAUDE.md": lines(15),
@@ -73,7 +87,7 @@ def test_a_subfolder_file_counts_by_its_name_against_its_own_budget() -> None:
 
 def test_files_that_are_not_markdown_are_not_judged() -> None:
     assert (
-        budgeted(
+        judged(
             FrozenOrderedDict({"notes.txt": lines(100), "README.mdx": ""})
         ).status
         == 0
@@ -81,7 +95,7 @@ def test_files_that_are_not_markdown_are_not_judged() -> None:
 
 
 def test_a_failure_reports_the_rule_and_a_count() -> None:
-    outcome = budgeted(FrozenOrderedDict({"guide.md": ""}))
+    outcome = judged(FrozenOrderedDict({"guide.md": ""}))
     assert outcome.status == 1
     assert [finding.rule for finding in outcome.findings] == ["markdown"]
     assert outcome.lines == (f"guide.md: {OTHER}", "Found 1 issues")
@@ -115,3 +129,26 @@ def test_markdown_outside_a_skill_folder_still_fails() -> None:
         ("skills/build/SKILL.md", OTHER),
         ("docs/.agents/skills/build/SKILL.md", OTHER),
     )
+
+
+def test_specs_folder_markdown_passes_and_other_markdown_fails() -> None:
+    assert judged(
+        FrozenOrderedDict({
+            "docs/behaviours/x.md": lines(500),
+            "docs/design.md": "",
+            "notes.md": "",
+            "docsx/y.md": "",
+        }),
+        specs=Specs(folder=PurePosixPath("docs")),
+    ).lines == (f"notes.md: {OTHER}", f"docsx/y.md: {OTHER}", "Found 2 issues")
+
+
+def test_a_project_below_the_root_names_its_findings_from_its_folder() -> None:
+    assert budgeted(
+        FrozenOrderedDict({
+            PurePosixPath("tool/docs/a.md"): "",
+            PurePosixPath("tool/notes.md"): "",
+        }),
+        prefix=PurePosixPath("tool"),
+        specs=Specs(folder=PurePosixPath("tool/docs")),
+    ).lines == (f"notes.md: {OTHER}", "Found 1 issues")

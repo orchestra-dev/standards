@@ -201,7 +201,13 @@ def covered(_: Case, project: Project) -> Outcome:
 
 
 def budgeted(_: Case, project: Project) -> Outcome:
-    return markdown.budgeted(project)
+    return markdown.budgeted(
+        FrozenOrderedDict(
+            (PurePosixPath(path), text) for path, text in project.items()
+        ),
+        prefix=PurePosixPath(),
+        specs=None,
+    )
 
 
 def actionlinted(case: Case, project: Project) -> Outcome:
