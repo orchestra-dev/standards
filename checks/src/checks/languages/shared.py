@@ -5,7 +5,13 @@ from operator import contains
 from pathlib import Path, PurePosixPath
 from re import escape
 from typing import Final, Protocol, TypedDict, assert_never, final
-lazy from collections.abc import Callable, Iterable, Mapping, Sequence
+lazy from collections.abc import (
+    Callable,
+    Container,
+    Iterable,
+    Mapping,
+    Sequence,
+)
 
 from librarian.core.settings import ROOT_KEY
 from librarian.core.tree import RepoPath, Segment, parse_path
@@ -22,7 +28,7 @@ lazy from librarian.core import tree
 
 from checks.base import ast_grep
 from checks.base.exceptions import EXCEPTIONS, RULES, ExceptedSources
-from checks.base.git_index import File, listed, project
+from checks.base.git_index import File, listed, project, project_entries
 from checks.base.guidance import generated
 from checks.base.items import UNNAMED
 from checks.base.pins import PinName
@@ -149,17 +155,19 @@ PARTS: Final = Corpus(
     readings=FrozenList((Presence(), table(CHECKS_TOML), EXCEPTIONS_TABLE))
 )
 SKILLS: Final = "skills"
-SUFFIXES: Final = FrozenOrderedDict({
-    "python": FrozenOrderedSet((".py", ".pyi")),
-    "rust": FrozenOrderedSet((".rs",)),
-    "typescript": FrozenOrderedSet((".ts", ".mts", ".cts", ".tsx")),
-    "tsx": FrozenOrderedSet((".tsx",)),
-    "javascript": FrozenOrderedSet((".js", ".mjs", ".cjs", ".jsx")),
-})
 
 
 class RuleHead(TypedDict, extra_items=JsonValue):
+    id: str
     language: str
+
+
+@final
+@record
+class ProjectRule:
+    path: str
+    config: str
+    id: str
 
 
 @final
@@ -187,12 +195,32 @@ def text_at(root: str, *, path: str) -> str:
             return ""
 
 
-def suffixes_of(text: str) -> FrozenOrderedSet[str] | None:
+def head_of(text: str) -> RuleHead | None:
     match decode_yaml(text, schema=RuleHead):
-        case Ok({"language": language}):
-            return SUFFIXES.get(language.lower())
+        case Ok(found):
+            return found
         case _:
             return None
+
+
+def grammar_of(head: RuleHead | None) -> ast_grep.Grammar | None:
+    return (
+        ast_grep.GRAMMARS.get(head["language"].lower())
+        if head is not None
+        else None
+    )
+
+
+def writes_in(head: RuleHead, *, suffixes: Container[str]) -> bool:
+    grammar = grammar_of(head)
+    return grammar is not None and any(
+        suffix in suffixes for suffix in grammar.suffixes
+    )
+
+
+def suffixes_of(text: str) -> FrozenOrderedSet[str] | None:
+    grammar = grammar_of(head_of(text))
+    return grammar.suffixes if grammar is not None else None
 
 
 def rule_uses(root: str, *, paths: Sequence[str]) -> FrozenList[RuleUse]:
@@ -993,11 +1021,88 @@ def rules_fixed(
     return next(filter(None, stops), Verdict(status=Passed()))
 
 
+def tracked_paths(context: Context) -> FrozenList[str]:
+    return FrozenList(entry.path for entry in project_entries(context.snapshot))
+
+
+def standards_ids(scans: Sequence[Scan]) -> FrozenOrderedDict[str, str]:
+    return FrozenOrderedDict(
+        (head["id"], rule.as_posix())
+        for scan in scans
+        for rule in sorted(Path(scan.config).parent.glob("rules/*.yml"))
+        if (head := head_of(skills.text_of(rule))) is not None
+    )
+
+
+def foreign_rules(
+    context: Context, *, scans: Sequence[Scan]
+) -> FrozenOrderedDict[str, str]:
+    own = FrozenOrderedSet(Path(scan.config).resolve() for scan in scans)
+    return FrozenOrderedDict(
+        (rule, config)
+        for rule, config in ast_grep.rules(
+            tracked_paths(context)
+        ).configs.items()
+        if Path(context.project, config).resolve() not in own
+    )
+
+
+def applying(
+    context: Context, *, scans: Sequence[Scan], files: Sequence[str]
+) -> FrozenList[ProjectRule]:
+    suffixes = FrozenOrderedSet(PurePosixPath(path).suffix for path in files)
+    return FrozenList(
+        ProjectRule(path=rule, config=config, id=head["id"])
+        for rule, config in foreign_rules(context, scans=scans).items()
+        if (head := head_of(text_at(context.project, path=rule))) is not None
+        and writes_in(head, suffixes=suffixes)
+    )
+
+
+def reused(
+    applied: Sequence[ProjectRule], *, taken: Mapping[str, str]
+) -> FrozenList[str]:
+    return FrozenList(
+        (
+            f"{rule.path}: project rule `{rule.id}` reuses the id of the"
+            f" standards rule {taken[rule.id]}; fix: give the project rule its"
+            " own id"
+        )
+        for rule in applied
+        if rule.id in taken
+    )
+
+
+def with_project(
+    context: Context, *, scans: Sequence[Scan]
+) -> FrozenList[Scan] | Verdict:
+    files = FrozenList(
+        FrozenOrderedSet(path for scan in scans for path in scan.files)
+    )
+    applied = applying(context, scans=scans, files=files)
+    if clashes := reused(applied, taken=standards_ids(scans)):
+        return told(context, check=RULES, outcome=summarized(clashes))
+    return FrozenList((
+        *scans,
+        *(
+            Scan(
+                config=Path(context.project, config).as_posix(),
+                files=files,
+                names_items=False,
+            )
+            for config in FrozenOrderedSet(rule.config for rule in applied)
+        ),
+    ))
+
+
 def scanned(context: Context, *, scans: Scans) -> Verdict:
     suites = end_to_end_at(context)
     if suites.problems:
         return told(context, check=RULES, outcome=summarized(suites.problems))
-    found = scans(context)
+    standard = scans(context)
+    if isinstance(standard, Verdict):
+        return standard
+    found = with_project(context, scans=standard)
     if isinstance(found, Verdict):
         return found
     report = ast_grep_report(context, scans=found)
@@ -1191,6 +1296,7 @@ def skills_taught(
         standards=context.standards,
         loaders=loaders,
         exceptions=exceptions_at(context.project),
+        paths=tracked_paths(context),
     )
 
 

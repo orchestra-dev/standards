@@ -40,6 +40,7 @@ class RuleMetadata(TypedDict, extra_items=JsonValue):
 
 class GuidedRule(TypedDict, extra_items=JsonValue):
     id: str
+    language: NotRequired[str]
     severity: NotRequired[str]
     note: NotRequired[str]
     metadata: NotRequired[RuleMetadata]
@@ -247,12 +248,57 @@ def core_settings(
     )
 
 
+def grammar_in(rule: Path) -> ast_grep.Grammar | None:
+    shown = shown_rule(rule)
+    return (
+        ast_grep.GRAMMARS.get(shown.get("language", "").lower())
+        if shown is not None
+        else None
+    )
+
+
+def foreign_rules(
+    folder: str, *, paths: Sequence[str], found: Mapping[Language, Teaching]
+) -> FrozenList[Path]:
+    own = FrozenOrderedSet(
+        rule.resolve()
+        for teaching in found.values()
+        for rule in rule_files((*teaching.configs, *teaching.core_configs))
+    )
+    return FrozenList(
+        rule
+        for path in ast_grep.rules(paths).configs
+        if (rule := Path(folder, path)).resolve() not in own
+    )
+
+
+def project_rules(
+    folder: str, *, paths: Sequence[str], found: Mapping[Language, Teaching]
+) -> FrozenList[tuple[Path, Language]]:
+    return FrozenList(
+        (rule, grammar.language)
+        for rule in foreign_rules(folder, paths=paths, found=found)
+        if (grammar := grammar_in(rule)) is not None
+        and grammar.language in found
+    )
+
+
+def project_sources(
+    rules: Sequence[tuple[Path, Language]],
+) -> Iterator[RuleSource]:
+    for rule, language in rules:
+        source = rule_source(rule, language=language, reach=Reach.EVERYWHERE)
+        if source is not None:
+            yield source
+
+
 def taught(
     folder: str,
     *,
     standards: str,
     loaders: Mapping[str, Loader],
     exceptions: Exceptions,
+    paths: Sequence[str],
 ) -> Taught:
     packages = enabled(folder, loaders=loaders)
     if not packages:
@@ -267,9 +313,12 @@ def taught(
     )
     settings = core_settings(folder, found=packages)
     off = disabled(exceptions)
+    local = project_rules(folder, paths=paths, found=found)
     return Taught(
         sources=FrozenList(
-            source for source in every_source(found) if source.rule not in off
+            source
+            for source in (*every_source(found), *project_sources(local))
+            if source.rule not in off
         ),
         profiles=FrozenOrderedDict({
             **{
@@ -283,6 +332,14 @@ def taught(
                 path
                 for teaching in found.values()
                 for path in reads_of(teaching)
+            ),
+            *(
+                path
+                for rule, _ in local
+                for path in (
+                    rule,
+                    Path(ast_grep.case_of(PurePosixPath(rule.as_posix()))),
+                )
             ),
             *(
                 Path(folder, each.source)

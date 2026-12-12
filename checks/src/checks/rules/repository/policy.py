@@ -9,7 +9,7 @@ from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.record import record
 from std.result import Ok
 
-from checks.base import values
+from checks.base import ast_grep, values
 from checks.base.catalog import validate
 from checks.base.exceptions import (
     COMMENT,
@@ -127,10 +127,16 @@ def definition_files(
         if policy.configuration.rules.kind(entry.rule) == RULES
     )
     return rule_files(
-        FrozenList(
-            shared_path(policy, path=folder)
-            for folder in policy.configuration.rule_folders
-        ),
+        FrozenList((
+            *(
+                shared_path(policy, path=folder)
+                for folder in policy.configuration.rule_folders
+            ),
+            *FrozenOrderedSet(
+                PurePosixPath(rule).parent.as_posix()
+                for rule in ast_grep.rules(policy.files).configs
+            ),
+        )),
         banned=banned,
     )
 

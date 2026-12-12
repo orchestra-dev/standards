@@ -15,6 +15,7 @@ from checks.base.schema import Records, Schema, Wanted, decoded
 from checks.base.stale import Finding, reported, stale_exceptions
 from checks.base.values import Outcome, posix
 lazy from checks.base.exceptions import Exceptions
+lazy from checks.base.sides import Language
 
 
 @final
@@ -66,6 +67,30 @@ ITEM: Final = "item"
 WITHOUT_ITEMS: Final = FrozenList((f"--off={ITEM}",))
 ONLY_ITEMS: Final = FrozenList(("--filter", f"^{ITEM}$"))
 CONFIGS: Final = FrozenOrderedSet(("sgconfig.yml", "sgconfig.yaml"))
+
+
+@final
+@record
+class Grammar:
+    language: Language
+    suffixes: FrozenOrderedSet[str]
+
+
+GRAMMARS: Final = FrozenOrderedDict({
+    "python": Grammar(
+        language="python", suffixes=FrozenOrderedSet((".py", ".pyi"))
+    ),
+    "rust": Grammar(language="rust", suffixes=FrozenOrderedSet((".rs",))),
+    "typescript": Grammar(
+        language="typescript",
+        suffixes=FrozenOrderedSet((".ts", ".mts", ".cts", ".tsx")),
+    ),
+    "tsx": Grammar(language="typescript", suffixes=FrozenOrderedSet((".tsx",))),
+    "javascript": Grammar(
+        language="typescript",
+        suffixes=FrozenOrderedSet((".js", ".mjs", ".cjs", ".jsx")),
+    ),
+})
 
 
 @final

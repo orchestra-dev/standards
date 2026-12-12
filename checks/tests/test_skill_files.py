@@ -157,6 +157,7 @@ def generate(root: Path, *, tmp_path: Path) -> skills.Taught:
         standards=str(tmp_path / "home"),
         loaders=loaders(tmp_path),
         exceptions=exceptions_at(str(root)),
+        paths=(),
     )
     _ = skills.written(str(root), wanted=skills.wanted(found))
     return found
@@ -223,6 +224,7 @@ def test_a_project_without_parts_wants_no_skills(tmp_path: Path) -> None:
         standards=str(tmp_path),
         loaders=loaders(tmp_path),
         exceptions=exceptions_at(str(root)),
+        paths=(),
     )
     assert skills.wanted(found) == FrozenOrderedDict()
 
@@ -239,3 +241,27 @@ def test_checks_skills_writes_the_skills_and_names_rules_without_a_topic(
     assert "untopiced has no topic" in captured.err
     assert commanded(given, given=("skills",)) == 0
     assert "wrote" not in capsys.readouterr().out
+
+
+def test_the_skill_lists_the_project_rules_of_an_enabled_language(
+    project: Path, tmp_path: Path
+) -> None:
+    rules = FrozenOrderedDict({
+        "lint/sgconfig.yml": "ruleDirs:\n  - rules\n",
+        "lint/rules/own.yml": KEEP.replace("keep", "own"),
+        "lint/rules/far.yml": KEEP.replace("keep", "far").replace(
+            "python", "rust"
+        ),
+    })
+    write(project, files=rules)
+    found = skills.taught(
+        str(project),
+        standards=str(tmp_path / "home"),
+        loaders=loaders(tmp_path),
+        exceptions=exceptions_at(str(project)),
+        paths=FrozenList(rules),
+    )
+    written = skills.wanted(found)[PurePosixPath(SKILL_MD)]
+    assert "- own it short (`own`)\n" in written
+    assert "`far`" not in written
+    assert project / "lint/rules/own.yml" in found.reads
