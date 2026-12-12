@@ -30,7 +30,7 @@ def compiler_messages(
 ) -> Result[FrozenList[CompilerMessage], Malformed]:
     found = cargo_records(text, records=records)
     if isinstance(found, Err):
-        return found
+        return Err(found.error)
     return Ok(
         FrozenList(
             record

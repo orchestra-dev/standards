@@ -150,7 +150,7 @@ def analysed(
 ) -> Result[FrozenOrderedSet[str] | None, Malformed]:
     records = cargo_records(evidence.built, records=evidence.records)
     if isinstance(records, Err):
-        return records
+        return Err(records.error)
     findings = evidence.findings if check in ANALYSES else ()
     paths = found_paths(findings) if findings is not None else None
     match (
@@ -242,7 +242,7 @@ def passed(
         return Ok(FrozenList(selected))
     failing = failed_or_unreached(check, evidence=evidence, metadata=metadata)
     if isinstance(failing, Err):
-        return failing
+        return Err(failing.error)
     failed = failing.value
     if failed is None or not any(name in failed for name in selected):
         return Ok(FrozenList())

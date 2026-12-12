@@ -43,7 +43,7 @@ from librarian.core.tree import (
 )
 from librarian.shell.interfaces.library import Keys
 from std.collections import FrozenList, FrozenOrderedDict
-from std.decode import decode_json
+from std.decode import decoded_json
 from std.record import record
 from std.result import Ok
 from std.schema import JsonValue
@@ -172,7 +172,7 @@ def origin_of(name: str) -> Origin:
         case None:
             return Installed(revision=Revision(found.version))
         case text:
-            match decode_json(text, schema=DirectUrl):
+            match decoded_json(text, schema=DirectUrl):
                 case Ok({"vcs_info": {"commit_id": commit}}):
                     return Installed(revision=Revision(commit))
                 case _:

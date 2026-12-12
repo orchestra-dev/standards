@@ -315,11 +315,11 @@ def read_public(
         return Ok(UnreadDocument(version=None))
     envelope = decoded(records, schema=RUSTDOC_ENVELOPE, source=source)
     if isinstance(envelope, Err):
-        return envelope
+        return Err(envelope.error)
     version = envelope.value.format_version
     if version not in FORMATS:
         return Ok(UnreadDocument(version=version))
     document = decoded(records, schema=PUBLIC_DOCUMENT, source=source)
     if isinstance(document, Err):
-        return document
+        return Err(document.error)
     return Ok(public_items(document.value.index))

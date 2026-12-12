@@ -49,7 +49,7 @@ def pyproject_loaded(root: str) -> Result[Pyproject, Malformed]:
 def declared_exceptions(root: str) -> Result[Exceptions, Malformed]:
     loaded = pyproject_loaded(root)
     if isinstance(loaded, Err):
-        return loaded
+        return Err(loaded.error)
     return Ok(replace(exceptions_at(root), skipped=skipped_rules(loaded.value)))
 
 
@@ -59,7 +59,7 @@ def sourced(
     root = context.project
     declared = declared_exceptions(root)
     if isinstance(declared, Err):
-        return declared
+        return Err(declared.error)
     return Ok(judge(texts(root, paths=files), exceptions=declared.value))
 
 

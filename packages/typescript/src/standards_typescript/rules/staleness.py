@@ -92,7 +92,7 @@ def lint_report(
 ) -> Result[tuple[Sequence[Diagnostic], FrozenList[str]], Malformed]:
     report = audit.report
     if isinstance(report, Err):
-        return report
+        return Err(report.error)
     diagnostics = report.value.diagnostics
     unchecked = FrozenList(
         path for path in files if PurePosixPath(path) not in audit.scope
@@ -126,7 +126,7 @@ def lint_entries(
     if rules is None:
         return Ok(entries)
     if isinstance(rules, Err):
-        return rules
+        return Err(rules.error)
     skipped = FrozenOrderedSet(
         f"lint/{rule.plugin}/{rule.value}"
         for rule in rules.value
@@ -142,10 +142,10 @@ def lint(
 ) -> Result[Outcome, Malformed]:
     audited = lint_entries(audit, exceptions=exceptions)
     if isinstance(audited, Err):
-        return audited
+        return Err(audited.error)
     main = lint_report(audit.main, files=files)
     if isinstance(main, Err):
-        return main
+        return Err(main.error)
     entries = audited.value
     diagnostics, unchecked = main.value
     found = FrozenList(lint_findings(diagnostics, entries=entries))
@@ -155,7 +155,7 @@ def lint(
         )
     imports = lint_report(audit.imports, files=files)
     if isinstance(imports, Err):
-        return imports
+        return Err(imports.error)
     imported, unchecked_imports = imports.value
     standard = FrozenList(entry for entry in entries if not layer_entry(entry))
     layer_entries = FrozenList(entry for entry in entries if layer_entry(entry))
@@ -211,7 +211,7 @@ def knip(
 ) -> Result[Outcome, Malformed]:
     checked = collected(reports)
     if isinstance(checked, Err):
-        return checked
+        return Err(checked.error)
     found = FrozenList(
         Finding(path=row.file.as_posix(), rule=UNUSED, item=UNNAMED)
         for report in checked.value

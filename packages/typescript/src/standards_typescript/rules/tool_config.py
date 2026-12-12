@@ -137,7 +137,7 @@ def oxlint_config(
     applied = replace(exceptions, entries=FrozenList()) if audit else exceptions
     found = layering.placed(setup.scripts(), manifests=read.manifests)
     if isinstance(found, Err):
-        return found
+        return Err(found.error)
     placed = found.value
     if issues := layering.layer_issues(placed.unknown):
         return Ok(Outcome(lines=issues, status=1))
@@ -226,7 +226,7 @@ def mutation_exclusions(
         )
     )
     if isinstance(outer, Err):
-        return outer
+        return Err(outer.error)
     excepted = () if audit else exceptions.paths(MUTATION)
     return Ok(
         FrozenList(
@@ -341,7 +341,7 @@ def stryker_config(
         exceptions, layer_maps=setup.layer_maps, audit=kind == "audit"
     )
     if isinstance(excluded, Err):
-        return excluded
+        return Err(excluded.error)
     return Ok(
         stryker_wrapper(
             setup,

@@ -6,7 +6,7 @@ lazy from collections.abc import Mapping, Sequence
 from checks.base.schema import EMPTY_MAPPING
 from checks.runtime import process
 from std.collections import FrozenList
-from std.decode import decode_json
+from std.decode import decoded_json
 from std.effect import Steps, do, settled
 from std.result import Err, Ok, Result
 from std.runtime import run
@@ -95,11 +95,11 @@ def overlaid(
             return Ok(
                 Overlay(
                     merged_path=PurePosixPath(launch.merged),
-                    merged=decode_json(merged, schema=MergedConfig)
+                    merged=decoded_json(merged, schema=MergedConfig)
                     >> merged_of,
                     original=compiler,
                     included=included,
-                    resolved=decode_json(resolved, schema=ResolvedConfig)
+                    resolved=decoded_json(resolved, schema=ResolvedConfig)
                     >> resolved_files,
                     cwd=cwd,
                 )
@@ -118,10 +118,10 @@ def refused(error: Malformed) -> int:
 def tsgolint(
     text: str, *, flags: Sequence[str], stdin: TextIO, cwd: str
 ) -> Steps[int, Malformed]:
-    launch = yield from settled(decode_json(text, schema=Launch))
+    launch = yield from settled(decoded_json(text, schema=Launch))
     original = str(Path(cwd, COMPILER))
     found = yield from settled(overlaid(launch, original=original, cwd=cwd))
-    headless = decode_json(stdin.read(), schema=HeadlessPayload) >> headless_of
+    headless = decoded_json(stdin.read(), schema=HeadlessPayload) >> headless_of
     outcome = yield from settled(overlay(found, headless=headless))
     for payload in outcome.lines:
         if status := process.pipe(payload.encode(), launch.binary, *flags):

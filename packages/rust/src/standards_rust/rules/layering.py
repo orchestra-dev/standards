@@ -62,7 +62,7 @@ def run(
 ) -> Result[Outcome, Malformed]:
     metadata = metadata_of(document)
     if isinstance(metadata, Err):
-        return metadata
+        return Err(metadata.error)
     root = metadata.value.root
     packages = metadata.value.packages
     libraries = FrozenList(package.name for package in core_packages(packages))

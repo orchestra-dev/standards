@@ -356,7 +356,7 @@ def gitlink(
 ) -> Result[pygit2.IndexEntry, GitFailure]:
     commit = commit_of(folder)
     if isinstance(commit, Err):
-        return commit
+        return Err(commit.error)
     try:
         return Ok(pygit2.IndexEntry(path, commit.value, FileMode.COMMIT))
     except pygit2.GitError as failure:
@@ -426,7 +426,7 @@ def ignored(repo: Repository, *, tracked: Iterable[Entry]) -> FrozenList[str]:
 def snapshot(directory: str) -> Result[Snapshot, GitFailure]:
     found = repository(directory)
     if isinstance(found, Err):
-        return found
+        return Err(found.error)
     repo = found.value
     if repo.is_bare:
         return Err(GitFailure(message=f"{repo.path} has no worktree"))
@@ -470,7 +470,7 @@ def shebangs(
 ) -> Result[FrozenOrderedDict[str, str], GitFailure]:
     repo = repository(root)
     if isinstance(repo, Err):
-        return repo
+        return Err(repo.error)
     return Ok(
         headed(
             (listed.path, blob.data)
@@ -486,7 +486,7 @@ def scripts(
 ) -> Result[FrozenOrderedSet[str], GitFailure]:
     found = shebangs(root, among=among)
     if isinstance(found, Err):
-        return found
+        return Err(found.error)
     return Ok(FrozenOrderedSet(found.value))
 
 

@@ -159,7 +159,7 @@ def overrides_for_root(
 def declared_roots(given: Overlay) -> Result[FrozenList[str], Malformed]:
     config = given.resolved
     if isinstance(config, Err):
-        return config
+        return Err(config.error)
     directory = PurePosixPath(
         normalized(given.merged_path.as_posix())
     ).parent.as_posix()
@@ -204,7 +204,7 @@ def scoped_payloads(
         return Ok(others)
     files = declared_roots(given)
     if isinstance(files, Err):
-        return files
+        return Err(files.error)
     scoped = FrozenOrderedDict[str, object]({
         **payload.document,
         "configs": documents(root),
@@ -226,12 +226,12 @@ def overlay(
 ) -> Result[Outcome, Malformed]:
     merged = given.merged
     if isinstance(merged, Err):
-        return merged
+        return Err(merged.error)
     config = merged.value.document
     extended_config, standard_config = merged.value.extends
     project_config = normalized(extended_config)
     if isinstance(headless, Err):
-        return headless
+        return Err(headless.error)
     payload = headless.value
 
     original_in_project_directory = (
@@ -254,5 +254,5 @@ def overlay(
         given=given,
     )
     if isinstance(parts, Err):
-        return parts
+        return Err(parts.error)
     return Ok(listing(FrozenList(map(encoded, parts.value))))

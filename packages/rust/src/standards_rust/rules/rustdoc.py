@@ -157,13 +157,13 @@ def read_crate(
         return Ok(UnsupportedFormat(version=None))
     envelope = decoded(records, schema=RUSTDOC_ENVELOPE, source=source)
     if isinstance(envelope, Err):
-        return envelope
+        return Err(envelope.error)
     version = envelope.value.format_version
     if version not in FORMATS:
         return Ok(UnsupportedFormat(version=version))
     document = decoded(records, schema=RUSTDOC_DOCUMENT, source=source)
     if isinstance(document, Err):
-        return document
+        return Err(document.error)
     excluded = foreign_methods(document.value.index)
     return Ok(
         Crate(

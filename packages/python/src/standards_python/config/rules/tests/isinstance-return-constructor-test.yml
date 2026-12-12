@@ -5,9 +5,19 @@ valid:
         if isinstance(x, str):
             return Path(x)
         return None
+  - |
+    def f(found):
+        if isinstance(found, Err):
+            return Err(found.error)
+        return Ok(found.value)
 invalid:
   - |
     def f(x):
         if isinstance(x, Path):
             return Path(x)
         return None
+  - |
+    def f(found):
+        if isinstance(found, Err):
+            return Err(found)
+        return Ok(found.value)

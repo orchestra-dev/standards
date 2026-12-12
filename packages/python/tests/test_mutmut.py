@@ -10,7 +10,7 @@ from checks.base.schema import EMPTY_MAPPING
 from checks.base.values import Outcome
 from standards_testkit.helpers import entry, excepted, lines, load, ok
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
-from std.decode import decode_json
+from std.decode import decoded_json
 from std.result import Err
 lazy from checks.base.exceptions import Exceptions
 
@@ -45,14 +45,14 @@ def recorded_run(name: str, path: str) -> MutmutRun:
     return MutmutRun(
         log="",
         metadata=FrozenOrderedDict({
-            f"mutants/{path}.meta": decode_json(
+            f"mutants/{path}.meta": decoded_json(
                 (RECORDED / f"{name}.meta.json").read_text(),
                 schema=MutmutMetadata,
             )
         }),
         reworded=reworded_keys(
             ok(
-                decode_json(
+                decoded_json(
                     (RECORDED / f"{name}.diffs.json").read_text(),
                     schema=Mapping[str, str],
                 )
@@ -63,7 +63,7 @@ def recorded_run(name: str, path: str) -> MutmutRun:
 
 def recorded_diff(name: str, key: str) -> str:
     text = (RECORDED / f"{name}.diffs.json").read_text()
-    return ok(decode_json(text, schema=Mapping[str, str])).get(key, "")
+    return ok(decoded_json(text, schema=Mapping[str, str])).get(key, "")
 
 
 def mutmut_run(
@@ -72,14 +72,14 @@ def mutmut_run(
     return MutmutRun(
         log=log,
         metadata=FrozenOrderedDict(
-            (path, decode_json(text, schema=MutmutMetadata))
+            (path, decoded_json(text, schema=MutmutMetadata))
             for path, text in texts.items()
         ),
         reworded=FrozenOrderedSet(
             key
             for text in (diffs or EMPTY_MAPPING).values()
             for key in reworded_keys(
-                ok(decode_json(text, schema=Mapping[str, str]))
+                ok(decoded_json(text, schema=Mapping[str, str]))
             )
         ),
     )

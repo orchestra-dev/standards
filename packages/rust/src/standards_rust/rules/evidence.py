@@ -157,11 +157,13 @@ def flaky_run(
     exceptions: Exceptions,
 ) -> Result[Outcome, Malformed]:
     listed = collected(
-        listing if isinstance(listing, Err) else Ok((glob, listing.value))
+        Err(listing.error)
+        if isinstance(listing, Err)
+        else Ok((glob, listing.value))
         for glob, listing in listings.items()
     )
     if isinstance(listed, Err):
-        return listed
+        return Err(listed.error)
     cases = junit_cases(report)
     finished = FrozenOrderedSet(
         (binary, case.attribute("name"))
@@ -304,7 +306,7 @@ def mutation_run(
     ran: MutantsRun, *, exceptions: Exceptions
 ) -> Result[Outcome, Malformed]:
     if isinstance(ran.mutants, Err):
-        return ran.mutants
+        return Err(ran.mutants.error)
     discovered = ran.mutants.value
     report = (
         ran.outcomes
@@ -312,7 +314,7 @@ def mutation_run(
         else Ok(MutationReport(outcomes=FrozenList()))
     )
     if isinstance(report, Err):
-        return report
+        return Err(report.error)
     trials = mutation_trials(discovered, report=report.value)
     if trials is None:
         return Ok(
@@ -324,7 +326,7 @@ def mutation_run(
         )
     eligible = ran.eligible if ran.eligible is not None else Ok(())
     if isinstance(eligible, Err):
-        return eligible
+        return Err(eligible.error)
     omitted = FrozenOrderedSet(eligible.value) - FrozenOrderedSet(discovered)
     entries = FrozenList(
         entry for entry in exceptions.entries if entry.rule == MUTATION

@@ -220,12 +220,12 @@ def judge_mutmut(
     ran: MutmutRun, *, paths: Sequence[str], exceptions: Exceptions
 ) -> Result[MutmutJudgement, Malformed]:
     found = collected(
-        Ok((path, data.value)) if isinstance(data, Ok) else data
+        Ok((path, data.value)) if isinstance(data, Ok) else Err(data.error)
         for path in paths
         if (data := ran.metadata.get(mutant_metadata(path))) is not None
     )
     if isinstance(found, Err):
-        return found
+        return Err(found.error)
     metadata = FrozenOrderedDict(
         (path, data.exit_code_by_key) for path, data in found.value
     )

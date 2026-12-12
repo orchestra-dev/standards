@@ -281,7 +281,7 @@ def metadata(
         for member in unique.values()
     )
     if isinstance(packages, Err):
-        return packages
+        return Err(packages.error)
     return Ok(
         MetadataPayload(
             workspace_root=root,

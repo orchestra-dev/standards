@@ -280,12 +280,12 @@ def python_drift(snapshot: Snapshot) -> Result[FrozenList[Issue], Malformed]:
         path=standard_path,
     )
     if isinstance(standard, Err):
-        return standard
+        return Err(standard.error)
     project = load_pyproject(
         recorded(snapshot, schema=PYPROJECT, source=snapshot.project.get(path))
     )
     if isinstance(project, Err):
-        return project
+        return Err(project.error)
     return Ok(
         FrozenList(
             pyproject_drift(

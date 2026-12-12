@@ -98,12 +98,12 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "defusedxml", specifier = ">=0.7.1" },
-    { name = "librarian", git = "https://github.com/orchestra-dev/librarian.git?rev=d17a04b26d4d82bfdb7c100f98de0692be0e95a3" },
+    { name = "librarian", git = "https://github.com/orchestra-dev/librarian.git?rev=1231dccccb2cb0607c1675ce31ff08e9961a8d9a" },
     { name = "markdown-it-py" },
     { name = "pydantic", specifier = ">=2.13" },
     { name = "pygit2", specifier = ">=1.21.0" },
     { name = "pyyaml", specifier = ">=6.0.3" },
-    { name = "std", git = "https://github.com/orchestra-dev/std.git?rev=885bd56e790c2d929ae984c7492f457bc3524ca8" },
+    { name = "std", git = "https://github.com/orchestra-dev/std.git?rev=410d883b4f7fe77433eeec6f9f904348d48d275b" },
     { name = "tomli-w", specifier = ">=1.2" },
 ]
 
@@ -302,7 +302,7 @@ wheels = [
 [[package]]
 name = "librarian"
 version = "0.3.0"
-source = { git = "https://github.com/orchestra-dev/librarian.git?rev=d17a04b26d4d82bfdb7c100f98de0692be0e95a3#d17a04b26d4d82bfdb7c100f98de0692be0e95a3" }
+source = { git = "https://github.com/orchestra-dev/librarian.git?rev=1231dccccb2cb0607c1675ce31ff08e9961a8d9a#1231dccccb2cb0607c1675ce31ff08e9961a8d9a" }
 dependencies = [
     { name = "pydantic" },
     { name = "pygit2" },
@@ -673,7 +673,7 @@ dev = [
 requires-dist = [
     { name = "checks", editable = "checks" },
     { name = "pydantic", specifier = ">=2.13" },
-    { name = "std", git = "https://github.com/orchestra-dev/std.git?rev=885bd56e790c2d929ae984c7492f457bc3524ca8" },
+    { name = "std", git = "https://github.com/orchestra-dev/std.git?rev=410d883b4f7fe77433eeec6f9f904348d48d275b" },
     { name = "vulture" },
 ]
 
@@ -717,8 +717,8 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "checks", editable = "checks" },
-    { name = "librarian", git = "https://github.com/orchestra-dev/librarian.git?rev=d17a04b26d4d82bfdb7c100f98de0692be0e95a3" },
-    { name = "std", git = "https://github.com/orchestra-dev/std.git?rev=885bd56e790c2d929ae984c7492f457bc3524ca8" },
+    { name = "librarian", git = "https://github.com/orchestra-dev/librarian.git?rev=1231dccccb2cb0607c1675ce31ff08e9961a8d9a" },
+    { name = "std", git = "https://github.com/orchestra-dev/std.git?rev=410d883b4f7fe77433eeec6f9f904348d48d275b" },
     { name = "tomli-w", specifier = ">=1.2" },
     { name = "tree-sitter", specifier = ">=0.27.0" },
     { name = "tree-sitter-rust", specifier = ">=0.24.2" },
@@ -763,7 +763,7 @@ requires-dist = [
     { name = "checks", editable = "checks" },
     { name = "pygit2", specifier = ">=1.21.0" },
     { name = "pytest" },
-    { name = "std", git = "https://github.com/orchestra-dev/std.git?rev=885bd56e790c2d929ae984c7492f457bc3524ca8" },
+    { name = "std", git = "https://github.com/orchestra-dev/std.git?rev=410d883b4f7fe77433eeec6f9f904348d48d275b" },
 ]
 
 [package.metadata.requires-dev]
@@ -805,7 +805,7 @@ dev = [
 requires-dist = [
     { name = "checks", editable = "checks" },
     { name = "pydantic", specifier = ">=2.13" },
-    { name = "std", git = "https://github.com/orchestra-dev/std.git?rev=885bd56e790c2d929ae984c7492f457bc3524ca8" },
+    { name = "std", git = "https://github.com/orchestra-dev/std.git?rev=410d883b4f7fe77433eeec6f9f904348d48d275b" },
     { name = "tree-sitter", specifier = ">=0.27.0" },
     { name = "tree-sitter-typescript", specifier = ">=0.23.2" },
 ]
@@ -825,7 +825,7 @@ dev = [
 [[package]]
 name = "std"
 version = "0.1.0"
-source = { git = "https://github.com/orchestra-dev/std.git?rev=885bd56e790c2d929ae984c7492f457bc3524ca8#885bd56e790c2d929ae984c7492f457bc3524ca8" }
+source = { git = "https://github.com/orchestra-dev/std.git?rev=410d883b4f7fe77433eeec6f9f904348d48d275b#410d883b4f7fe77433eeec6f9f904348d48d275b" }
 dependencies = [
     { name = "pydantic" },
 ]

@@ -112,12 +112,12 @@ def payload(
     if wire == VARINT:
         step = varint(data, start=at)
         if isinstance(step, Err):
-            return step
+            return Err(step.error)
         value, end = step.value
         return Ok((Field(number=number, wire=wire, value=value), end))
     step = sized(data, at=at, wire=wire)
     if isinstance(step, Err):
-        return step
+        return Err(step.error)
     return spanned(data, number=number, wire=wire, step=step.value)
 
 
@@ -134,7 +134,7 @@ def spanned(
 def field_at(data: bytes, *, start: int) -> Parsed[tuple[Field, int]]:
     step = varint(data, start=start)
     if isinstance(step, Err):
-        return step
+        return Err(step.error)
     key, at = step.value
     return payload(data, number=key >> 3, wire=key & 7, at=at)
 
@@ -148,7 +148,7 @@ def steps[T](data: bytes, *, read: Reader[T]) -> Iterator[Parsed[T]]:
             case Ok((found, at)):
                 yield Ok(found)
             case Err():
-                yield step
+                yield Err(step.error)
                 return
             case _:
                 assert_never(step)
@@ -167,11 +167,11 @@ def positions(found: Field) -> Parsed[FrozenList[int]]:
 def occurrence(data: bytes) -> Parsed[Occurrence]:
     found = fields(data)
     if isinstance(found, Err):
-        return found
+        return Err(found.error)
     parts = found.value
     spans = collected(positions(part) for part in parts if part.number == RANGE)
     if isinstance(spans, Err):
-        return spans
+        return Err(spans.error)
     line, column, *_ = (
         *(position for span in spans.value for position in span),
         0,
@@ -195,14 +195,14 @@ def occurrence(data: bytes) -> Parsed[Occurrence]:
 def document(data: bytes) -> Parsed[Document]:
     found = fields(data)
     if isinstance(found, Err):
-        return found
+        return Err(found.error)
     occurrences = collected(
         occurrence(part.data)
         for part in found.value
         if part.number == OCCURRENCES and part.wire == LENGTH
     )
     if isinstance(occurrences, Err):
-        return occurrences
+        return Err(occurrences.error)
     path = next(
         (
             part.data.decode()
@@ -217,7 +217,7 @@ def document(data: bytes) -> Parsed[Document]:
 def index(data: bytes) -> Parsed[FrozenList[Document]]:
     found = fields(data)
     if isinstance(found, Err):
-        return found
+        return Err(found.error)
     return collected(
         document(part.data)
         for part in found.value
