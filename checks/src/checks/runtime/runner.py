@@ -84,6 +84,7 @@ from checks.runtime.git import (
     changed_since,
     first_parent,
     repository,
+    resolved,
     top,
 )
 from checks.runtime.holds import (
@@ -91,8 +92,10 @@ from checks.runtime.holds import (
     Batch,
     Claim,
     Claiming,
+    InTree,
     NoLibrarian,
     Opened,
+    Outside,
     claimed_of,
     claims_of,
     definitions_in,
@@ -102,6 +105,7 @@ from checks.runtime.holds import (
     owner_in,
     pins_of,
     refreshed,
+    shipped_digests,
     shipped_paths,
     test_paths,
     tester_in,
@@ -127,6 +131,7 @@ lazy from checks.plan.reads import Keyed, Keying, Passes, Subject, Unit, Wanted
 lazy from checks.plan.results import Status
 lazy from checks.plan.selection import Mode, Project, Scoped
 lazy from checks.runtime.git import Repository
+lazy from checks.runtime.holds import Place
 lazy from checks.runtime.keying import Declared
 lazy from checks.runtime.notes import Failure
 lazy from checks.runtime.package import Run
@@ -243,7 +248,20 @@ def repository_root(session: Session) -> Path | None:
             return None
 
 
-def claiming_of(check: Check, *, language: str, root: Path | None) -> Claiming:
+def place_of(check: Check, *, root: Path | None, home: Path) -> Place:
+    if root is None or home.resolve().is_relative_to(root.resolve()):
+        return InTree()
+    match resolved(str(home), revision="HEAD"):
+        case str() as commit:
+            shipped = shipped_digests(check.shipped, home=home)
+            return Outside(commit=commit, shipped=shipped)
+        case None:
+            return InTree()
+
+
+def claiming_of(
+    check: Check, *, language: str, root: Path | None, home: Path
+) -> Claiming:
     return Claiming(
         check=check_name(language, check=check.name),
         keying=check.keying,
@@ -252,6 +270,7 @@ def claiming_of(check: Check, *, language: str, root: Path | None) -> Claiming:
         toolchain=check.toolchain,
         shipped=shipped_paths(check.shipped, root=root),
         side=check.side,
+        place=place_of(check, root=root, home=home),
     )
 
 
@@ -432,7 +451,12 @@ def claimings_of(session: Session, *, project: Project) -> FrozenList[Claiming]:
     selection = session.run.selection
     return FrozenList((
         *(
-            claiming_of(check, language=language, root=repository_root(session))
+            claiming_of(
+                check,
+                language=language,
+                root=repository_root(session),
+                home=Path(session.run.home),
+            )
             for check in chosen_checks(
                 selection, checks=session.declared.checks
             )
@@ -823,7 +847,10 @@ def rekeyed(session: Session, *, state: State, claiming: Claiming) -> State:
 def checked(state: State, check: Check, *, session: Session) -> State:
     project = state.project
     claiming = claiming_of(
-        check, language=project.language, root=repository_root(session)
+        check,
+        language=project.language,
+        root=repository_root(session),
+        home=Path(session.run.home),
     )
     current = rekeyed(session, state=state, claiming=claiming)
     planned = planned_check(

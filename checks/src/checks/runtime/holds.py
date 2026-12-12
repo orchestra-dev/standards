@@ -1,5 +1,6 @@
 from dataclasses import field, replace
 from functools import partial
+from hashlib import sha256
 from pathlib import PurePosixPath
 from typing import Final, Protocol, assert_never, final
 lazy from collections.abc import Callable, Iterable, Mapping, Sequence
@@ -693,6 +694,52 @@ def checker_read(checkers: Sequence[Checker], *, tree: FileTree) -> Read:
 
 @final
 @record
+class InTree: ...
+
+
+@final
+@record
+class Outside:
+    commit: str
+    shipped: FrozenOrderedDict[str, Digest]
+
+
+type Place = InTree | Outside
+
+
+def files_under(path: Path) -> FrozenList[Path]:
+    if path.is_dir():
+        return FrozenList(
+            sorted(each for each in path.rglob("*") if each.is_file())
+        )
+    return FrozenList((path,) if path.is_file() else ())
+
+
+def shipped_digests(
+    paths: Sequence[str], *, home: Path
+) -> FrozenOrderedDict[str, Digest]:
+    inside = home.resolve()
+    return FrozenOrderedDict(
+        (
+            file.relative_to(inside).as_posix(),
+            Digest(sha256(file.read_bytes()).hexdigest()),
+        )
+        for path in paths
+        for file in files_under(Path(path).resolve())
+        if file.is_relative_to(inside)
+    )
+
+
+def outside_digest(outside: Outside) -> Digest:
+    lines = (
+        outside.commit,
+        *(f"{path} {digest}" for path, digest in outside.shipped.items()),
+    )
+    return Digest(sha256("\n".join(lines).encode()).hexdigest())
+
+
+@final
+@record
 class Claiming:
     check: str
     keying: Keying
@@ -701,6 +748,7 @@ class Claiming:
     toolchain: bool = False
     shipped: FrozenList[PurePosixPath] = field(default_factory=FrozenList)
     side: Side | None = None
+    place: Place = field(default_factory=InTree)
 
 
 @final
@@ -712,6 +760,7 @@ class Claim:
     checkers: FrozenList[Checker]
     found: FrozenList[Found] = field(default_factory=FrozenList)
     shipped: FrozenList[PurePosixPath] = field(default_factory=FrozenList)
+    place: Place = field(default_factory=InTree)
 
 
 def claimed_of(claim: Claim, *, keys: Library) -> Claimed:
@@ -722,14 +771,26 @@ def claimed_of(claim: Claim, *, keys: Library) -> Claimed:
             )
         case TestRuns():
             declared_reads = FrozenList()
-    return Claimed(
-        run=claim.run,
-        reads=FrozenList((
-            *declared_reads,
-            *shipped_reads(claim.shipped, tree=keys.tree),
-            checker_read(claim.checkers, tree=keys.tree),
-        )),
-    )
+    match claim.place:
+        case InTree():
+            return Claimed(
+                run=claim.run,
+                reads=FrozenList((
+                    *declared_reads,
+                    *shipped_reads(claim.shipped, tree=keys.tree),
+                    checker_read(claim.checkers, tree=keys.tree),
+                )),
+            )
+        case Outside() as outside:
+            return Claimed(
+                run=replace(
+                    claim.run,
+                    inputs=FrozenOrderedDict({
+                        CHECKER: outside_digest(outside)
+                    }),
+                ),
+                reads=declared_reads,
+            )
 
 
 @final
@@ -1138,6 +1199,7 @@ def claims_of(
             checkers=claiming.checkers,
             found=located(keying, subject=subject, locates=locates),
             shipped=claiming.shipped,
+            place=claiming.place,
         )
         for subject in subjects_of(
             keying, keys=library.keys, files=files, part=part

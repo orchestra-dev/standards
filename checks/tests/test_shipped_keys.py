@@ -3,6 +3,7 @@ from pathlib import Path
 from typing import Final
 lazy from collections.abc import Mapping
 
+import pygit2
 from librarian.core.tree import RepoPath, parse_path
 from standards_testkit.helpers import PINS
 from standards_testkit.shells import context
@@ -95,7 +96,7 @@ def declared(root: Path) -> FrozenList[Claiming]:
     )
     shipped = FrozenList(
         replace(
-            claiming_of(check, language="python", root=root),
+            claiming_of(check, language="python", root=root, home=root),
             checkers=judge("third"),
         )
         for check in (rules, duplication(given, formats="python"))
@@ -240,3 +241,103 @@ def test_a_test_runner_edit_rekeys_the_test_units(tmp_path: Path) -> None:
         FrozenList(("tested app/a.py", "tested app/b.rs", "tested app/c.py")),
         FrozenList(),
     )
+
+
+SHIPPED: Final = FrozenOrderedDict({
+    "jscpd.json": '{"threshold": 0}\n',
+    "drift.toml": "[drift]\n",
+})
+
+
+def committed(root: Path) -> None:
+    repo = pygit2.Repository(str(root))
+    tracked(root)
+    who = pygit2.Signature("lane", "lane@example.invalid")
+    parents = [] if repo.head_is_unborn else [repo.head.target]
+    tree = repo.index.write_tree()
+    _ = repo.create_commit("HEAD", who, who, "shipped", tree, parents)
+
+
+def consumer_claimings(root: Path, *, home: Path) -> FrozenList[Claiming]:
+    given = replace(context(root / PART), standards=str(home))
+    exceptions = next(
+        check
+        for check in repository_checks(
+            given,
+            policy=unjudged,
+            scan=unjudged,
+            shipped=(str(home / "drift.toml"),),
+        )
+        if check.name == "exceptions"
+    )
+    return FrozenList(
+        claiming_of(check, language="python", root=root, home=home)
+        for check in (exceptions, duplication(given, formats="python"))
+    )
+
+
+def consumer_owned(
+    root: Path, *, home: Path, found: Opened
+) -> FrozenList[Owned]:
+    return FrozenList(
+        Owned(claiming=claiming, claim=claim)
+        for claiming in consumer_claimings(root, home=home)
+        for claim in claims_of(
+            claiming,
+            library=found,
+            files=files_in(found.keys.tree, part=found.part, wanted=code),
+            pins=pins_of(claiming.tools, pins=PINS, toolchain=None),
+        )
+    )
+
+
+def consumer_keys(root: Path, *, home: Path) -> FrozenOrderedDict[str, str]:
+    found = library(root)
+    units = consumer_owned(root, home=home, found=found)
+    batch = keyed(FrozenList(each.claim for each in units), keys=found.keys)
+    assert not batch.unknown
+    parent = Parent(
+        paths=FrozenOrderedSet(), pins=pins_of((), pins=PINS, toolchain=None)
+    )
+    assert not overreaching(units, library=found, parent=parent)
+    return FrozenOrderedDict(
+        (f"{each.unit.check} {named(each.unit.subject)}", each.key)
+        for each in batch.keyed
+    )
+
+
+def consumer_moved(
+    tmp_path: Path, *, edits: Mapping[str, str], commit: bool
+) -> FrozenList[str]:
+    root = repository(tmp_path)
+    write(root, files={"app/a.py": "a = 1\n"})
+    home = tmp_path / "standards"
+    _ = pygit2.init_repository(str(home))
+    write(home, files=SHIPPED)
+    committed(home)
+    before = consumer_keys(root, home=home)
+    write(home, files=edits)
+    if commit:
+        committed(home)
+    after = consumer_keys(root, home=home)
+    assert before.keys() == after.keys()
+    return FrozenList(
+        sorted(unit for unit, key in before.items() if after.get(unit) != key)
+    )
+
+
+def test_a_standards_commit_rekeys_every_consumer_unit(tmp_path: Path) -> None:
+    edit = {"README.md": "standards\n"}
+    assert consumer_moved(tmp_path, edits=edit, commit=True) == FrozenList((
+        "python duplication app",
+        "python exceptions app",
+    ))
+
+
+def test_an_outside_shipped_file_edit_rekeys_only_the_checks_loading_it(
+    tmp_path: Path,
+) -> None:
+    edit = {"jscpd.json": '{"threshold": 1}\n'}
+    assert consumer_moved(tmp_path, edits=edit, commit=False) == FrozenList((
+        "python duplication app",
+    ))
