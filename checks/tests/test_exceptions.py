@@ -13,9 +13,10 @@ from std.result import Err, Ok, Result
 from std.schema import Malformed, TomlValue
 
 import checks.base.exceptions
-from checks.base.catalog import Rule, catalog, validate
+from checks.base.catalog import RULE_FAMILY, Rule, catalog, validate
 from checks.base.exceptions import (
     AstGrepRule,
+    Count,
     ExceptionEntry,
     Exceptions,
     Issue,
@@ -25,6 +26,7 @@ from checks.base.exceptions import (
     StructureKey,
     defines_rule,
     python_finding_key,
+    ratcheted,
     read_python_key,
 )
 from checks.base.items import UNNAMED
@@ -122,7 +124,7 @@ def test_parse_entry_rejects_unknown_keys_in_order() -> None:
         location="exceptions.toml",
         message=(
             "exception 3 has unknown keys: alpha, zeta; fix: remove them,"
-            " leaving only path, rule, reason, names, binaries and"
+            " leaving only path, rule, reason, count, names, binaries and"
             " dependencies"
         ),
     )
@@ -194,6 +196,72 @@ def test_names_must_be_a_list_of_item_paths(names: TomlValue) -> None:
     )
     assert parse_entry(1, fields) == Err(issue)
     assert_names_the_fix(issue.message)
+
+
+def test_a_counted_exception_keeps_its_count() -> None:
+    fields: TomlValue = FrozenOrderedDict({
+        "path": "game/**",
+        "rule": "game-boundary",
+        "reason": "r",
+        "count": 41,
+    })
+    assert parse_entry(0, fields) == Ok(
+        ExceptionEntry(
+            path=glob("game/**"),
+            rule="game-boundary",
+            reason="r",
+            count=Count(41),
+        )
+    )
+
+
+@pytest.mark.parametrize("count", FrozenList((0, -3, "many", 1.5)))
+def test_a_count_must_be_a_whole_number_of_at_least_one(
+    count: TomlValue,
+) -> None:
+    fields: TomlValue = FrozenOrderedDict({
+        "path": "a.rs",
+        "rule": "api",
+        "reason": "r",
+        "count": count,
+    })
+    issue = Issue(
+        location="exceptions.toml",
+        message=(
+            "exception 1 needs `count` as a whole number of at least 1, the"
+            " findings the row waives; fix: write the number of findings, or"
+            " remove `count`"
+        ),
+    )
+    assert parse_entry(0, fields) == Err(issue)
+    assert_names_the_fix(issue.message)
+
+
+def test_a_count_on_a_rule_other_than_an_ast_grep_rule_is_refused() -> None:
+    exceptions = load(entry("a.py", rule="unused") + "count = 2\n")
+    assert validate(
+        UNUSED_RULES, exceptions=exceptions, files=("a.py",), attributes=()
+    ) == (
+        Issue(
+            location="exceptions.toml (a.py, unused)",
+            message=(
+                "counts findings, but only ast-grep rules count their findings"
+                " against a row; fix: remove `count`"
+            ),
+        ),
+    )
+
+
+def test_a_count_on_an_ast_grep_rule_is_valid() -> None:
+    rules = catalog("fake", entries=(RULE_FAMILY,))
+    exceptions = load(entry("a.rs", rule="api") + "count = 2\n")
+    assert not validate(
+        rules,
+        exceptions=exceptions,
+        files=("a.rs",),
+        attributes=(),
+        defined=(RuleKey(rule_id=RuleId("api")),),
+    )
 
 
 def test_a_manifest_exception_keeps_its_binaries_and_dependencies() -> None:
@@ -607,3 +675,80 @@ def test_paths_lists_the_paths_of_the_entries_for_a_rule() -> None:
     )
     assert exceptions.paths("flaky") == (glob("a_*"), glob("c"))
     assert exceptions.paths("mode") == ()
+
+
+def counted_rows(*counts: tuple[str, int]) -> Exceptions:
+    return load(
+        "".join(
+            entry(path, rule="tidy") + f"count = {count}\n"
+            for path, count in counts
+        )
+    )
+
+
+def ratchet_messages(
+    before: Exceptions, *, after: Exceptions
+) -> FrozenList[str]:
+    return FrozenList(
+        issue.message
+        for issue in ratcheted(before.entries, after=after.entries)
+    )
+
+
+@pytest.mark.parametrize("later", FrozenList((3, 2)))
+def test_a_count_that_holds_or_falls_passes_the_ratchet(later: int) -> None:
+    before = counted_rows(("a/**", 3))
+    assert not ratchet_messages(before, after=counted_rows(("a/**", later)))
+
+
+def test_a_raised_count_fails_the_ratchet_with_both_counts() -> None:
+    issues = ratcheted(
+        counted_rows(("a/**", 3)).entries,
+        after=counted_rows(("a/**", 4)).entries,
+    )
+    assert issues == (
+        Issue(
+            location="exceptions.toml (a/**, tidy)",
+            message=(
+                "raises `count` from 3 to 4 since HEAD's first parent; fix:"
+                " change the code until the rule finds 3 or fewer, and write"
+                " that count"
+            ),
+        ),
+    )
+    assert_each_names_the_fix(issues)
+
+
+def test_an_added_counted_row_fails_the_ratchet() -> None:
+    before = counted_rows(("a/**", 3))
+    after = counted_rows(("a/**", 3), ("b/**", 1))
+    assert ratchet_messages(before, after=after) == (
+        (
+            "adds a counted row with `count = 1`, which HEAD's first parent lacks;"
+            " fix: change the code to pass the rule, or remove the row"
+        ),
+    )
+
+
+def test_counting_an_uncounted_row_passes_the_ratchet() -> None:
+    before = load(entry("a/**", rule="tidy"))
+    assert not ratchet_messages(before, after=counted_rows(("a/**", 3)))
+
+
+def test_counted_rows_may_share_a_rule() -> None:
+    assert not counted_rows(("a/**", 3), ("b/**", 1)).problems
+
+
+def test_an_uncounted_row_beside_counted_rows_keeps_the_limit() -> None:
+    loaded = load(
+        entry("c/**", rule="tidy")
+        + entry("d/**", rule="tidy")
+        + entry("a/**", rule="tidy")
+        + "count = 3\n"
+    )
+    assert FrozenList(issue.message for issue in loaded.problems) == (
+        (
+            "rule `tidy` has 2 exceptions, so the rule is shaped wrong; fix:"
+            " reshape the rule or the code until it needs at most one"
+        ),
+    )

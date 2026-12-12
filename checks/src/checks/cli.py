@@ -13,9 +13,11 @@ from std.collections import FrozenList, FrozenOrderedDict
 from std.result import Err, Ok
 
 import checks.plan.parts
+from checks.base.exceptions import ratcheted
+from checks.base.stale import issue_line
 from checks.base.values import Passed, reason_of, status_name
 from checks.languages import skills
-from checks.languages.judging import exceptions_at
+from checks.languages.judging import exceptions_at, parent_exceptions_at
 from checks.plan.command_checks import CHECKS_TOML
 from checks.plan.parts import failures
 from checks.plan.selection import Selection, stages_of
@@ -263,10 +265,36 @@ def pinned(verb: Verb, *, shell: Shell) -> Pins | None:
     return found.value
 
 
+UNRATCHETED: Final = (
+    "checks verify: HEAD has no first parent here, as in a root commit or a"
+    " shallow clone, so it skipped the check that no counted row's count"
+    " rose; fix: fetch HEAD's parent, such as with `fetch-depth: 2`\n"
+)
+
+
+def ratchet(shell: Shell) -> int:
+    before = parent_exceptions_at(shell.folder)
+    if before is None:
+        _ = shell.tell(UNRATCHETED)
+        return 0
+    issues = ratcheted(
+        before.entries, after=exceptions_at(shell.folder).entries
+    )
+    complain(FrozenList(map(issue_line, issues)))
+    return 1 if issues else 0
+
+
+def ratcheted_checks(shell: Shell, *, mode: Mode, parts: Sequence[Part]) -> int:
+    status = all_checked(shell, mode=mode, parts=parts)
+    return max(status, ratchet(shell)) if mode == "verify" else status
+
+
 def every(shell: Shell, *, mode: Mode, given: Sequence[str]) -> int:
     parts = declared_parts(shell, given=given)
     return (
-        all_checked(shell, mode=mode, parts=parts) if parts is not None else 2
+        ratcheted_checks(shell, mode=mode, parts=parts)
+        if parts is not None
+        else 2
     )
 
 

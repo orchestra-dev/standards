@@ -9,6 +9,7 @@ from std.record import record
 from checks.base import values
 from checks.base.exceptions import (
     EXCEPTIONS,
+    Count,
     ExceptionEntry,
     ExceptionKey,
     Issue,
@@ -46,6 +47,22 @@ def unmatched(
         )
     elif not covered:
         yield "matches no finding; fix: remove the entry"
+    if entry.count is not None and covered:
+        yield from miscounted(entry.count, found=len(covered))
+
+
+def miscounted(count: Count, *, found: int) -> Iterator[str]:
+    if found > count:
+        yield (
+            f"has `count = {count}`, but the rule finds {found} here,"
+            f" {found - count} over; fix: change the code until it finds"
+            f" {count}"
+        )
+    elif found < count:
+        yield (
+            f"has `count = {count}`, but the rule finds {found} here; fix:"
+            f" write `count = {found}`"
+        )
 
 
 def stale_exceptions(

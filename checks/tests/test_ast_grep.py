@@ -233,6 +233,48 @@ def test_an_exception_without_a_match_is_stale() -> None:
     assert stale.path == PurePosixPath("exceptions.toml")
 
 
+def counted(count: int) -> str:
+    return entry("src/*.rs", rule=RULE) + f"count = {count}\n"
+
+
+def at_line(line: int) -> str:
+    return record(
+        range=FrozenOrderedDict({
+            "start": FrozenOrderedDict({"line": line, "column": 0}),
+            "end": FrozenOrderedDict({"line": line, "column": 1}),
+        })
+    )
+
+
+TWO_MATCHES: Final = (at_line(1), at_line(5))
+IN_SRC: Final = FrozenList(("src/a.rs",))
+
+
+def test_a_counted_exception_waives_exactly_its_count() -> None:
+    assert not judged(*TWO_MATCHES, files=IN_SRC, exceptions=counted(2))
+
+
+def test_a_counted_exception_fails_naming_the_excess() -> None:
+    (stale,) = judged(*TWO_MATCHES, files=IN_SRC, exceptions=counted(1))
+    assert stale.message == (
+        f"(src/*.rs, {RULE}) has `count = 1`, but the rule finds 2 here, 1"
+        " over; fix: change the code until it finds 1"
+    )
+
+
+def test_a_counted_exception_over_fewer_findings_names_the_count() -> None:
+    (stale,) = judged(*TWO_MATCHES, files=IN_SRC, exceptions=counted(3))
+    assert stale.message == (
+        f"(src/*.rs, {RULE}) has `count = 3`, but the rule finds 2 here;"
+        " fix: write `count = 2`"
+    )
+
+
+def test_a_counted_exception_without_a_match_is_stale() -> None:
+    (stale,) = judged(files=IN_SRC, exceptions=counted(3))
+    assert stale.message.endswith("matches no finding; fix: remove the entry")
+
+
 @pytest.mark.parametrize(
     ("line", "field"),
     FrozenList((

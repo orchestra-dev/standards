@@ -212,6 +212,15 @@ def names_problem(
     return ""
 
 
+def count_problem(catalog: Catalog, *, entry: ExceptionEntry) -> str:
+    if entry.count is None or catalog.kind(entry.rule) == RULES:
+        return ""
+    return (
+        "counts findings, but only ast-grep rules count their findings"
+        " against a row; fix: remove `count`"
+    )
+
+
 def manifest_problem(entry: ExceptionEntry, *, matched: Sequence[str]) -> str:
     if not (entry.binaries or entry.dependencies):
         return ""
@@ -245,6 +254,16 @@ def manifest_problem(entry: ExceptionEntry, *, matched: Sequence[str]) -> str:
     return ""
 
 
+def listing_problem(
+    catalog: Catalog, *, entry: ExceptionEntry, matched: Sequence[str]
+) -> str:
+    return (
+        names_problem(catalog, entry=entry, matched=matched)
+        or count_problem(catalog, entry=entry)
+        or manifest_problem(entry, matched=matched)
+    )
+
+
 def invalidity(
     catalog: Catalog,
     *,
@@ -264,9 +283,7 @@ def invalidity(
             "path matches no tracked file; fix: point the path at a tracked"
             " file, or remove the entry"
         )
-    if problem := names_problem(catalog, entry=entry, matched=matched):
-        return problem
-    if problem := manifest_problem(entry, matched=matched):
+    if problem := listing_problem(catalog, entry=entry, matched=matched):
         return problem
     if rule_kind == "attribute" and not any(
         (file, entry.rule) in attributes for file in matched

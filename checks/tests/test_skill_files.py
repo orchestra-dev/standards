@@ -4,6 +4,7 @@ from pathlib import Path, PurePosixPath
 from typing import Final
 
 import pytest
+from standards_testkit.helpers import entry, load
 from standards_testkit.runner import FakeLanguage, packaged
 from standards_testkit.shells import context, log, shell
 from standards_testkit.worktrees import repository, tracked, write
@@ -239,3 +240,10 @@ def test_checks_skills_writes_the_skills_and_names_rules_without_a_topic(
     assert "untopiced has no topic" in captured.err
     assert commanded(given, given=("skills",)) == 0
     assert "wrote" not in capsys.readouterr().out
+
+
+def test_a_counted_row_over_every_path_leaves_its_rule_taught() -> None:
+    exceptions = load(
+        entry("**", rule="gone") + entry("**", rule="ledger") + "count = 3\n"
+    )
+    assert FrozenList(skills.disabled(exceptions)) == ("gone",)

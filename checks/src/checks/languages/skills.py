@@ -25,7 +25,7 @@ from checks.plan.skills import (
 from checks.rules.repository.guidance import GUIDED
 from checks.runtime.decoder import decode_yaml
 from checks.runtime.schemas import decode_parts
-lazy from checks.base.exceptions import Exceptions
+lazy from checks.base.exceptions import ExceptionEntry, Exceptions
 lazy from checks.base.sides import Language
 lazy from checks.plan.skills import CoreSettings, Guide, Profile
 lazy from checks.runtime.package import Loader, Package, Teaching
@@ -193,11 +193,17 @@ def reaches(teaching: Teaching) -> FrozenList[tuple[FrozenList[str], Reach]]:
     ))
 
 
+def switched_off(entry: ExceptionEntry) -> bool:
+    return (
+        str(entry.path) == ANY_DEPTH
+        and entry.whole_path()
+        and entry.count is None
+    )
+
+
 def disabled(exceptions: Exceptions) -> FrozenOrderedSet[str]:
     return FrozenOrderedSet(
-        entry.rule
-        for entry in exceptions.entries
-        if str(entry.path) == ANY_DEPTH and entry.whole_path()
+        entry.rule for entry in exceptions.entries if switched_off(entry)
     )
 
 

@@ -5,14 +5,14 @@ lazy from collections.abc import Sequence
 lazy from pathlib import Path
 
 import pytest
-from standards_testkit.helpers import GIT
+from standards_testkit.helpers import GIT, entry
 from standards_testkit.runner import FakeLanguage, loadable
-from standards_testkit.shells import AT_PINS, cache_at, faked, shell
+from standards_testkit.shells import AT_PINS, cache_at, committed, faked, shell
 from standards_testkit.worktrees import write
 from std.collections import FrozenList, FrozenOrderedDict
 
 from checks.base.values import Verdict
-from checks.cli import commanded
+from checks.cli import UNRATCHETED, commanded, ratchet
 from checks.plan.declaration import (
     Check,
     Command,
@@ -144,3 +144,36 @@ def test_fix_reports_a_file_not_in_utf8_naming_it(
     assert capsys.readouterr().out.startswith(
         ".: read failed: app.py is not UTF-8: "
     )
+
+
+def counted_row(count: int) -> str:
+    return entry("src/**", rule="tidy") + f"count = {count}\n"
+
+
+@pytest.mark.parametrize(
+    ("later", "status"), FrozenList(((5, 1), (3, 0), (2, 0)))
+)
+def test_verify_fails_a_count_that_rose_since_head_s_parent(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], later: int, status: int
+) -> None:
+    _ = committed(
+        tmp_path, files=FrozenOrderedDict({"exceptions.toml": counted_row(3)})
+    )
+    _ = committed(
+        tmp_path,
+        files=FrozenOrderedDict({"exceptions.toml": counted_row(later)}),
+    )
+    assert ratchet(shell(tmp_path)) == status
+    assert ("raises `count` from 3 to 5" in capsys.readouterr().err) == bool(
+        status
+    )
+
+
+def test_verify_without_head_s_parent_says_it_skipped_the_ratchet(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _ = committed(
+        tmp_path, files=FrozenOrderedDict({"exceptions.toml": counted_row(3)})
+    )
+    assert ratchet(shell(tmp_path)) == 0
+    assert capsys.readouterr().err == UNRATCHETED
