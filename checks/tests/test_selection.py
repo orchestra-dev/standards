@@ -44,7 +44,7 @@ CRATE: Final = WholePart(
 
 
 def check(name: str) -> Check:
-    return Check(name=name, run=TRUE, checker=Command)
+    return Check(name=name, run=TRUE, checker=None)
 
 
 def command_check(name: str) -> CommandCheck:
@@ -291,16 +291,16 @@ def test_a_check_declared_failed_cannot_be_planned_from_recorded_passes() -> (
         Check(
             name="core",
             run=Verdict(status=Failed(reason=Reason(text="no metadata"))),
-            checker=Verdict,
+            checker=None,
         ),
         Check(
             name="fork",
             run=Verdict(
                 status=Skipped(reason=Reason(text="none", fix="use it"))
             ),
-            checker=Verdict,
+            checker=None,
         ),
-        Check(name="bare", run=Verdict(status=Failed()), checker=Verdict),
+        Check(name="bare", run=Verdict(status=Failed()), checker=None),
     )
     proof = passes(unit("rust lint", "k1"))
     unprovable = "failed without running, so no recorded pass can prove it:"
@@ -316,7 +316,7 @@ def test_a_check_declared_failed_cannot_be_planned_from_recorded_passes() -> (
 
 def test_a_declared_verdict_is_never_keyed_looked_up_or_run() -> None:
     verdict = Verdict(status=Skipped(reason=Reason(text="no uv.lock")))
-    checks = (Check(name="types", run=verdict, checker=Verdict),)
+    checks = (Check(name="types", run=verdict, checker=None),)
     proof = passes(unit("rust types", "k1"), recorded=("k1",))
     for arguments in (COMMIT, VERIFY):
         found = planned(arguments, checks, proof)
@@ -342,7 +342,7 @@ def test_a_declared_verdict_reports_its_status_reason_and_findings() -> None:
         findings=FrozenList((finding,)),
     )
     found = planned(
-        COMMIT, (Check(name="types", run=verdict, checker=Verdict),), passes()
+        COMMIT, (Check(name="types", run=verdict, checker=None),), passes()
     )
     assert results(found) == (
         replace(

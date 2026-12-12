@@ -225,4 +225,4 @@ def noted(key: str | None) -> str:
 
 
 def batch(check: str, *, step: Step) -> Check:
-    return Check(name=check, run=step, checker=step)
+    return Check(name=check, run=step, checker=None)

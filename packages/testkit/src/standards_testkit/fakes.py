@@ -75,7 +75,7 @@ def installed(lookup: ProgramLookup) -> str | None:
 
 
 def check(name: str, *, command: Command = PASS) -> Check:
-    return Check(name=name, run=command, checker=check)
+    return Check(name=name, run=command, checker=None)
 
 
 def edited(argv: Sequence[str]) -> FrozenList[str]:

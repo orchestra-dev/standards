@@ -65,6 +65,7 @@ class ModuleBody: ...
 @record
 class Signatures:
     kinds: FrozenOrderedSet[EdgeKind]
+    hops: int = 1
 
 
 @final
@@ -156,7 +157,9 @@ def bound(function: Callable[..., object]) -> TypeIs[partial[object]]:
     return isinstance(function, partial)
 
 
-def checkers_of(function: Callable[..., object]) -> FrozenList[Checker]:
+def checkers_of(function: Callable[..., object] | None) -> FrozenList[Checker]:
+    if function is None:
+        return FrozenList()
     if not bound(function):
         return FrozenList((
             Checker(module=function.__module__, qualname=function.__qualname__),
@@ -266,11 +269,13 @@ class Corpus:
 type Keying = Claims | TestRuns | Covered | Corpus
 
 CORPUS: Final = Corpus(readings=FrozenList((WholeTree(),)))
+INFERRED: Final = 2
 TYPED: Final = FrozenOrderedSet((
     EdgeKind.CALL,
     EdgeKind.TYPE,
     EdgeKind.MEMBER,
     EdgeKind.IMPLEMENTS,
+    EdgeKind.REF,
 ))
 EXCEPTED: Final = FieldKeyed(
     file=nearest(EXCEPTIONS),

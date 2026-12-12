@@ -5,9 +5,21 @@ from operator import contains
 from pathlib import Path, PurePosixPath
 from typing import Final, final
 
-from librarian.core.edges import EdgeKind
-from librarian.core.holds import Aspect, CheckRun, Claimed, Read
-from librarian.core.keys import CheckName, Key, Part, Scope, Tool, Version
+from librarian.core.digests import Digest
+from librarian.core.edges import Edge, EdgeKind
+from librarian.core.holds import Aspect, CheckRun, Claimed, Read, fingerprints
+from librarian.core.keys import (
+    KEY_FORMAT,
+    CheckName,
+    Key,
+    KeySession,
+    NameMatched,
+    Part,
+    Provenance,
+    Scope,
+    Tool,
+    Version,
+)
 from librarian.core.selection import (
     ByField,
     ByPath,
@@ -15,6 +27,7 @@ from librarian.core.selection import (
     Defines,
     Dependencies,
     Exactly,
+    Graph,
     Locked,
     Minus,
     One,
@@ -24,15 +37,21 @@ from librarian.core.selection import (
     UnknownName,
     UsedBy,
     Uses,
+    all_symbols,
+    import_graph,
 )
 from librarian.core.selection import Named as Defined
 from librarian.core.settings import ConfigKey, KeyPath, key_path
 from librarian.core.symbols import (
     Function,
+    Position,
     QualName,
+    Span,
     Symbol,
+    SymbolId,
     TopLevel,
     parse_qualname,
+    parse_symbol_id,
 )
 from librarian.core.tree import (
     Directory,
@@ -40,6 +59,7 @@ from librarian.core.tree import (
     FileTree,
     RepoPath,
     Segment,
+    file_tree,
     parse_path,
 )
 from librarian.core.tree import Untracked as LibraryUntracked
@@ -91,6 +111,7 @@ from checks.runtime.holds import (
     NoLibrarian,
     Opened,
     checker_read,
+    claimed_of,
     claims_of,
     files_in,
     keyed,
@@ -964,3 +985,151 @@ def test_a_new_root_doc_rekeys_only_checks_that_read_it(tmp_path: Path) -> None:
         (),
         True,
     )
+
+
+MOUNTED: Final = FakeKeys.of({
+    "@deps/std/std/collections.py": "def size():\n    return 1\n",
+    "src/a.py": A_SOURCE,
+})
+EVERYWHERE: Final = Part(path=RepoPath(parts=FrozenList()))
+
+
+def test_no_unit_is_made_for_a_dependency_symbol() -> None:
+    found = files_in(MOUNTED.tree, part=EVERYWHERE, wanted=lambda _: True)
+
+    assert FrozenList(str(file.path) for file in found) == ("src/a.py",)
+
+
+def test_the_whole_tree_leaves_out_the_mounted_dependencies() -> None:
+    deps = MOUNTED.tree.directory(ok_path("@deps"))
+    assert isinstance(deps, Directory)
+    whole = Minus(
+        base=Under(directory=MOUNTED.tree.root), without=Under(directory=deps)
+    )
+
+    assert reads_of(
+        CORPUS, subject=WholePart(part=EVERYWHERE), keys=MOUNTED
+    ) == (Read(selection=whole, aspect=Aspect.BODY),)
+
+
+CHECK_ID: Final = "src/ruled/sized.py::check"
+SIZE_ID: Final = "@deps/std/std/collections.py::size"
+UNUSED_ID: Final = "@deps/std/std/collections.py::unused"
+SUBJECT_ID: Final = "src/a.py::f"
+STD_TREE: Final = file_tree(
+    FrozenList(
+        ok_path(path)
+        for path in (
+            "src/a.py",
+            "src/ruled/__init__.py",
+            "src/ruled/sized.py",
+            "@deps/std/std/__init__.py",
+            "@deps/std/std/collections.py",
+        )
+    )
+)
+
+
+def function_at(text: str, *, body: str = "body") -> Function:
+    found = parse_symbol_id(text)
+    assert isinstance(found, SymbolId)
+    return Function(
+        id=found,
+        parent=None,
+        span=Span(
+            start=Position(line=1, column=0), end=Position(line=2, column=0)
+        ),
+        name_at=Position(line=1, column=4),
+        signature=Digest("signature"),
+        body=Digest(body),
+    )
+
+
+def std_session(*, size: str = "body", unused: str = "body") -> KeySession:
+    check, called = function_at(CHECK_ID), function_at(SIZE_ID, body=size)
+    graph = Graph.of(
+        import_graph((), tree=STD_TREE),
+        symbols=(
+            function_at(SUBJECT_ID),
+            check,
+            called,
+            function_at(UNUSED_ID, body=unused),
+        ),
+        edges=(
+            Edge(
+                src=check.id,
+                dst=called.id,
+                kind=EdgeKind.CALL,
+                path=check.id.path,
+            ),
+        ),
+    )
+    return KeySession(
+        tree=STD_TREE,
+        graph=graph,
+        digests=FrozenOrderedDict(),
+        provenance=Provenance(
+            key_format=KEY_FORMAT,
+            indexers=FrozenList(("indexer@1",)),
+            index=NameMatched(),
+        ),
+    )
+
+
+@final
+@record
+class Sessioned:
+    session: KeySession
+
+    @property
+    def tree(self) -> FileTree:
+        return self.session.tree
+
+    @property
+    def all_symbols(self) -> Defines:
+        return all_symbols(self.session.tree)
+
+    def symbols_in(self, file: File) -> FrozenList[Symbol] | LibraryUntracked:
+        return self.session.symbols_in(file)
+
+    def owner(self, file: File, *, line: int) -> Symbol | LibraryUntracked:
+        return self.session.owner(file, line=line)
+
+    def keys(
+        self, claims: Iterable[Claimed]
+    ) -> Mapping[Claimed, Key | UnknownName]:
+        return fingerprints(FrozenList(claims), session=self.session)
+
+    @staticmethod
+    def test_key(run: CheckRun, *, test: File) -> Key:
+        return Key(f"{run.check} {test.path}")
+
+
+def std_key(session: KeySession) -> Key | UnknownName:
+    library = Sessioned(session=session)
+    subject = Held(
+        file=file_at(FAKE, "src/a.py"), symbol=function_at(SUBJECT_ID)
+    )
+    claim = Claim(
+        keying=Claims(grain=Grain.SYMBOL, readings=FrozenList((Body(),))),
+        subject=subject,
+        run=run_at(subject),
+        checkers=SIZED_CHECK,
+    )
+    found = claimed_of(claim, keys=library)
+    assert isinstance(found, Claimed)
+    return library.keys((found,))[found]
+
+
+SIZED_CHECK: Final = FrozenList((
+    Checker(module="ruled.sized", qualname="check"),
+))
+
+
+def test_a_check_rekeys_when_a_std_function_it_calls_changes_alone() -> None:
+    before = std_key(std_session())
+
+    assert (
+        std_key(std_session(unused="edited")) == before,
+        std_key(std_session(size="edited")) != before,
+    ) == (True, True)

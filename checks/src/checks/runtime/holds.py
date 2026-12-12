@@ -26,17 +26,20 @@ from librarian.core.selection import (
 )
 from librarian.core.symbols import QualName, TopLevel, parse_qualname
 from librarian.core.tree import (
+    DEPENDENCIES,
     ROOT,
     SEPARATOR,
     Directory,
     File,
     RepoPath,
+    Role,
     Untracked,
     parse_path,
 )
 from librarian.shell.interfaces.library import Keys
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.record import record
+lazy from librarian.core.edges import EdgeKind
 lazy from librarian.core.keys import Key, KeySession
 lazy from librarian.core.packages import DuplicatePackage
 lazy from librarian.core.selection import Defines, Selection
@@ -233,10 +236,22 @@ def subjects_of(
             return FrozenList((WholePart(part=part),))
 
 
+MOUNTED: Final = RepoPath(parts=FrozenList((DEPENDENCIES,)))
+
+
+def repository_under(directory: Directory, *, tree: FileTree) -> Selection:
+    whole = Under(directory=directory)
+    match tree.directory(MOUNTED):
+        case Directory() as mounted if directory == tree.root:
+            return Minus(base=whole, without=Under(directory=mounted))
+        case _:
+            return whole
+
+
 def under(part: Part, *, tree: FileTree) -> Selection:
     match tree.directory(part.path):
         case Directory() as directory:
-            return Under(directory=directory)
+            return repository_under(directory, tree=tree)
         case _:
             return Union(parts=FrozenList())
 
@@ -501,6 +516,20 @@ def locates_of(keying: Keying) -> FrozenList[Locate]:
             return FrozenList()
 
 
+def uses_within(
+    own: Selection,
+    *,
+    within: Selection,
+    kinds: FrozenOrderedSet[EdgeKind],
+    hops: int,
+) -> Selection:
+    used = Uses(of=own, within=within, kinds=kinds)
+    if hops <= 1:
+        return used
+    further = uses_within(used, within=within, kinds=kinds, hops=hops - 1)
+    return Union(parts=FrozenList((used, further)))
+
+
 def related_read(
     reading: Body | Signatures | Users | LockedImports | Presence,
     *,
@@ -510,8 +539,10 @@ def related_read(
     match reading:
         case Body():
             return Read(selection=own, aspect=Aspect.BODY)
-        case Signatures(kinds=kinds):
-            used = Uses(of=own, within=keys.all_symbols, kinds=kinds)
+        case Signatures(kinds=kinds, hops=hops):
+            used = uses_within(
+                own, within=keys.all_symbols, kinds=kinds, hops=hops
+            )
             return Read(selection=used, aspect=Aspect.SIGNATURE)
         case Users():
             users = UsedBy(of=own, within=keys.all_symbols)
@@ -530,7 +561,7 @@ def wide_read(
     subject: Subject,
     tree: FileTree,
 ) -> Read:
-    whole = Under(directory=tree.root)
+    whole = repository_under(tree.root, tree=tree)
     match reading:
         case WholeTree():
             return Read(selection=whole, aspect=Aspect.BODY)
@@ -815,7 +846,9 @@ def files_in(
     return FrozenList(
         node
         for path, node in tree.nodes.items()
-        if isinstance(node, File) and wanted_in(path, part=part, wanted=wanted)
+        if isinstance(node, File)
+        and node.role is not Role.DEPENDENCY
+        and wanted_in(path, part=part, wanted=wanted)
     )
 
 

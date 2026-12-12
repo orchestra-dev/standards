@@ -62,6 +62,7 @@ from checks.plan.declaration import (
 )
 from checks.plan.reads import (
     EXCEPTED,
+    INFERRED,
     TYPED,
     Body,
     Claims,
@@ -781,7 +782,7 @@ LINT: Final = Claims(
     readings=FrozenList((
         Body(),
         ModuleBody(),
-        Signatures(kinds=TYPED),
+        Signatures(kinds=TYPED, hops=INFERRED),
         ConfigText(file=nearest(OXLINT)),
         COMPILED,
         MANIFESTED,
@@ -794,7 +795,7 @@ TYPES_KEYING: Final = Claims(
     readings=FrozenList((
         Body(),
         ModuleBody(),
-        Signatures(kinds=TYPED),
+        Signatures(kinds=TYPED, hops=INFERRED),
         LockedImports(),
         COMPILED,
     )),

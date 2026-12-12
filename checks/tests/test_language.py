@@ -130,17 +130,15 @@ def test_a_part_runs_the_checks_of_its_language(
         Check(
             name="format",
             run=Verdict(status=Failed(reason=Reason(text="unasked"))),
-            checker=Verdict,
+            checker=None,
         ),
         Check(
-            name="lint",
-            run=Command(argv=FrozenList(("lint",))),
-            checker=Command,
+            name="lint", run=Command(argv=FrozenList(("lint",))), checker=None
         ),
         Check(
             name="types",
             run=Verdict(status=Skipped(reason=Reason(text="no uv.lock"))),
-            checker=Verdict,
+            checker=None,
         ),
     )
     (tmp_path / "part").mkdir()
@@ -173,14 +171,14 @@ def test_a_failed_fast_check_stops_the_run_before_any_test(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     known = declared(
-        Check(name="test", run=Command(argv=ABSENT), checker=Command),
-        Check(name="mutation", run=Command(argv=ABSENT), checker=Command),
+        Check(name="test", run=Command(argv=ABSENT), checker=None),
+        Check(name="mutation", run=Command(argv=ABSENT), checker=None),
         Check(
             name="rules",
             run=Verdict(
                 status=Failed(reason=Reason(text="a finding", fix="fix it"))
             ),
-            checker=Verdict,
+            checker=None,
         ),
     )
     assert ran(tmp_path, "run", 'path = "."', known=known) == 1
@@ -192,9 +190,7 @@ def test_a_failed_fast_check_stops_the_run_before_any_test(
 def test_run_fails_a_missing_tool_and_verify_names_the_check(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    known = declared(
-        Check(name="lint", run=Command(argv=ABSENT), checker=Command)
-    )
+    known = declared(Check(name="lint", run=Command(argv=ABSENT), checker=None))
     _ = git(GIT, "init", "-q", directory=str(tmp_path))
     _ = git(
         GIT,
@@ -249,9 +245,7 @@ def test_a_run_of_many_parts_fetches_and_pushes_the_passes_once(
     tracked(project)
     known = declared(
         Check(
-            name="lint",
-            run=Command(argv=FrozenList(("lint",))),
-            checker=Command,
+            name="lint", run=Command(argv=FrozenList(("lint",))), checker=None
         )
     )
     tools, seen = counting()

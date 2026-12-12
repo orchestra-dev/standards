@@ -354,3 +354,63 @@ def test_the_rest_of_a_dependency_leaves_purity_alone(
     edits = edited(path, old=old, new=new, files=WORKSPACE)
     purity = keyings.purity(context(workspace.root / workspace.project))
     assert changed(purity, root=workspace, edits=edits) == ()
+
+
+APP_MODULE: Final = """\
+from imported.lib import g
+
+
+def f() -> int:
+    return g() + 1
+"""
+OTHER_MODULE: Final = """\
+from typing import Final
+
+from imported.lib import g
+
+VALUE: Final = g()
+
+
+def k() -> int:
+    return VALUE
+"""
+TYPED_MODULE: Final = """\
+from imported import lib
+
+
+def h() -> int:
+    return lib.g()
+"""
+IMPORTED: Final = FrozenOrderedDict({
+    "pyproject.toml": '[project]\nname = "imported"\nversion = "0.1.0"\n',
+    "src/imported/__init__.py": "",
+    "src/imported/lib.py": "def g() -> int:\n    return 1\n",
+    "src/imported/app.py": APP_MODULE,
+    "src/imported/other.py": OTHER_MODULE,
+    "src/imported/typed.py": TYPED_MODULE,
+})
+IMPORTERS: Final = FrozenList((
+    "src/imported/app.py",
+    "src/imported/other.py",
+    "src/imported/typed.py",
+))
+
+
+def test_a_signature_change_rekeys_the_types_of_every_importer(
+    tmp_path: Path,
+) -> None:
+    root = tracked_project(tmp_path, files=IMPORTED)
+    moved = changed(
+        keyings.TYPES,
+        root=Planted(root=root, paths=IMPORTERS),
+        edits=edited(
+            "src/imported/lib.py", old="-> int", new="-> str", files=IMPORTED
+        ),
+    )
+
+    assert moved == (
+        "src/imported/app.py::f",
+        "src/imported/other.py::VALUE",
+        "src/imported/other.py::k",
+        "src/imported/typed.py::h",
+    )

@@ -237,7 +237,7 @@ def command_claiming(check: CommandCheck, *, language: str) -> Claiming:
         check=command_check_name(language, check=check),
         keying=keying_of(check),
         tools=check.tools,
-        checkers=checkers_of(pinned_command),
+        checkers=FrozenList(),
     )
 
 

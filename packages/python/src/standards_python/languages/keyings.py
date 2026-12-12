@@ -5,6 +5,7 @@ from checks.base.exceptions import EXCEPTIONS, NAMES
 from checks.base.values import any_match
 from checks.plan.reads import (
     EXCEPTED,
+    INFERRED,
     TYPED,
     Body,
     Claims,
@@ -84,7 +85,7 @@ TYPES: Final = Claims(
     readings=FrozenList((
         Body(),
         ModuleBody(),
-        Signatures(kinds=TYPED),
+        Signatures(kinds=TYPED, hops=INFERRED),
         LockedImports(),
         pyproject("tool", "basedpyright"),
     )),

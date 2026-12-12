@@ -132,7 +132,7 @@ class Rule[Judge]:
 class Check:
     name: str
     run: Command | Step | Whole | Verdict
-    checker: Callable[..., object]
+    checker: Callable[..., object] | None
     keying: Keying = CORPUS
     tools: FrozenList[PinName] = field(default_factory=FrozenList)
     toolchain: bool = False
