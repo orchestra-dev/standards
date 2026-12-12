@@ -314,11 +314,13 @@ def oxlint_settings_drift(
         decoded(snapshot.records, schema=OXLINT_SETTINGS, source=resolved),
         path=path,
     )
-    if isinstance(wanted, Err):
-        return Err(wanted.error)
-    if isinstance(project, Err):
-        return Err(project.error)
-    return Ok(FrozenList(oxlint_drift(wanted.value, project=project.value)))
+    match wanted & project:
+        case Ok((wanted_config, project_config)):
+            return Ok(
+                FrozenList(oxlint_drift(wanted_config, project=project_config))
+            )
+        case failed:
+            return Err(failed.error)
 
 
 def vitest_runs(source: str) -> FrozenOrderedDict[str, int]:

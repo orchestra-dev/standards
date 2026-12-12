@@ -15,3 +15,7 @@ rule:
     - pattern: |
         if isinstance($VALUE, $TYPE):
             return $TYPE($$$ARGS)
+  not:
+    pattern: |
+      if isinstance($VALUE, Err):
+          return Err($VALUE.error)
