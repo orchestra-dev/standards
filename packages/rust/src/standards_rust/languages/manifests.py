@@ -29,7 +29,7 @@ def manifest_at(folder: Path) -> Result[CargoManifest, Malformed]:
 def member_at(folder: Path) -> Result[Member, Malformed]:
     manifest = manifest_at(folder)
     if isinstance(manifest, Err):
-        return manifest
+        return Err(manifest.error)
     files = (
         PurePosixPath(found.relative_to(folder).as_posix())
         for glob in LAYOUT
@@ -59,10 +59,10 @@ def payload(
 ) -> Result[MetadataPayload, Malformed]:
     manifest = manifest_at(root)
     if isinstance(manifest, Err):
-        return manifest
+        return Err(manifest.error)
     found = members(root, manifest=manifest.value)
     if isinstance(found, Err):
-        return found
+        return Err(found.error)
     return metadata(
         root.as_posix(),
         manifest=manifest.value,

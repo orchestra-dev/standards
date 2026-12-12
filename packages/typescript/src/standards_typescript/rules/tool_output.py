@@ -123,7 +123,7 @@ def oxlint(
     report: Result[Sequence[OxlintDiagnostic], Malformed], *, status: int
 ) -> Result[Outcome, Malformed]:
     if isinstance(report, Err):
-        return report
+        return Err(report.error)
     diagnostics = report.value
     return Ok(
         Outcome(
@@ -151,7 +151,7 @@ def knip(
     report: Result[Sequence[KnipRow], Malformed], *, status: int
 ) -> Result[Outcome, Malformed]:
     if isinstance(report, Err):
-        return report
+        return Err(report.error)
     return Ok(
         Outcome(
             status=status,

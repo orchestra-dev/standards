@@ -66,7 +66,7 @@ def member_manifests(
     top = Path(workspace(context)).resolve()
     shared = pyproject_loaded(top.as_posix())
     if isinstance(shared, Err):
-        return shared
+        return Err(shared.error)
     loaded = collected(
         Ok((
             place,
@@ -77,13 +77,13 @@ def member_manifests(
             ),
         ))
         if isinstance(declared := pyproject_loaded(path), Ok)
-        else declared
+        else Err(declared.error)
         for path in listed
         if path
         for place in (Path(path).resolve(),)
     )
     if isinstance(loaded, Err):
-        return loaded
+        return Err(loaded.error)
     return Ok(FrozenOrderedDict(loaded.value))
 
 
@@ -92,7 +92,7 @@ def workspace_members(
 ) -> Result[FrozenOrderedDict[str, str], Malformed]:
     loaded = member_manifests(context)
     if isinstance(loaded, Err):
-        return loaded
+        return Err(loaded.error)
     return Ok(
         FrozenOrderedDict(
             (declared.name, place.as_posix())
@@ -122,14 +122,14 @@ def dependencies(context: Context) -> Result[FrozenList[Path], Malformed]:
     root = context.project
     own = sourced_pyproject(context)
     if isinstance(own, Err):
-        return own
+        return Err(own.error)
     members = (
         workspace_members(context)
         if workspace_sourced(own.value)
         else Ok(FrozenOrderedDict[str, str]())
     )
     if isinstance(members, Err):
-        return members
+        return Err(members.error)
     return Ok(
         FrozenList(
             Path(root, found)
@@ -141,7 +141,7 @@ def dependencies(context: Context) -> Result[FrozenList[Path], Malformed]:
 def git_pins(context: Context) -> Result[FrozenList[GitPin], Malformed]:
     own = sourced_pyproject(context)
     if isinstance(own, Err):
-        return own
+        return Err(own.error)
     names = git_sourced(own.value)
     if not names:
         return Ok(FrozenList[GitPin]())
@@ -198,10 +198,10 @@ def trusted_cores(
 ) -> Result[FrozenList[ModuleName], Malformed]:
     found = dependencies(context)
     if isinstance(found, Err):
-        return found
+        return Err(found.error)
     pins = git_pins(context)
     if isinstance(pins, Err):
-        return pins
+        return Err(pins.error)
     cache = uv_cache(context) if pins.value else ""
     loaded = collected(
         FrozenList((
@@ -213,7 +213,7 @@ def trusted_cores(
         ))
     )
     if isinstance(loaded, Err):
-        return loaded
+        return Err(loaded.error)
     return Ok(
         FrozenList(
             module
@@ -229,13 +229,13 @@ def pure(
     root = context.project
     declared = pyproject_loaded(root)
     if isinstance(declared, Err):
-        return declared
+        return Err(declared.error)
     exceptions = declared_exceptions(root)
     if isinstance(exceptions, Err):
-        return exceptions
+        return Err(exceptions.error)
     trusted = trusted_cores(context)
     if isinstance(trusted, Err):
-        return trusted
+        return Err(trusted.error)
     return Ok(
         purity.run(
             declared.value,

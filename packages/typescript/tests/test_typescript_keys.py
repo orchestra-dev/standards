@@ -236,10 +236,18 @@ def test_unused_keys_follow_the_symbol_and_its_users(tmp_path: Path) -> None:
         keying=UNUSED_KEYING,
         edits=(
             Edit(path="src/b.ts", old="return 3", new="return 30"),
-            Edit(path="src/a.ts", old="return 2", new="return k()"),
+            Edit(
+                path="src/a.ts",
+                old=A_SOURCE,
+                new='import { k } from "./c";\n'
+                + A_SOURCE.replace("return 2", "return k()"),
+            ),
         ),
         subjects=("src/a.ts", "src/b.ts", "src/c.ts"),
-    ) == (("src/b.ts::h",), ("src/a.ts::g", "src/c.ts::k"))
+    ) == (
+        ("src/b.ts::h",),
+        ("src/a.ts::<toplevel>", "src/a.ts::g", "src/c.ts::k"),
+    )
 
 
 def test_test_keys_follow_the_test_file_and_what_it_uses(

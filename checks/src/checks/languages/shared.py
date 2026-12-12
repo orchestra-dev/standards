@@ -451,7 +451,7 @@ def standard_run(
     snapshot = policy.snapshot_of(asked, texts=found, records=held)
     drifted = standard.drift(snapshot)
     if isinstance(drifted, Err):
-        return drifted
+        return Err(drifted.error)
     readers = standard.readers
     parsed = sources_of(standard, texts=snapshot.project)
     exceptions = policy.exceptions_of(found, records=held)
@@ -764,10 +764,10 @@ def modes_of(context: Context, *, taken: Snapshot) -> Result[Modes, GitFailure]:
     worktree = owned(scope, entries=tracked(taken))
     staged = shebangs(taken.root, among=index)
     if isinstance(staged, Err):
-        return staged
+        return Err(staged.error)
     unstaged = scripts(taken.root, among=worktree)
     if isinstance(unstaged, Err):
-        return unstaged
+        return Err(unstaged.error)
     return Ok(
         Modes(
             index=files(index),
@@ -1185,7 +1185,7 @@ def rules_outcome(
         scanned.report, items=scanned.items, records=records
     )
     if isinstance(matched, Err):
-        return matched
+        return Err(matched.error)
     return Ok(
         ast_grep.judged(
             started(matched.value, suites=suites),

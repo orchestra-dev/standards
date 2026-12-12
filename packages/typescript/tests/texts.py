@@ -7,7 +7,7 @@ from checks.languages.shared import standard_run, standard_wanted
 from checks.runtime import schemas
 from standards_testkit.helpers import manifests, ok
 from std.collections import FrozenList, FrozenOrderedDict
-from std.decode import decode_json
+from std.decode import decoded_json
 from std.result import Err, Result
 lazy from checks.base.exceptions import Exceptions
 lazy from checks.base.values import Finding, Outcome
@@ -40,7 +40,7 @@ def layer_maps(
     texts: Mapping[str, str],
 ) -> FrozenOrderedDict[str, Result[Sequence[Mapped], Malformed]]:
     return FrozenOrderedDict(
-        (path, decode_json(text, schema=Sequence[Mapped]))
+        (path, decoded_json(text, schema=Sequence[Mapped]))
         for path, text in texts.items()
     )
 
@@ -107,7 +107,7 @@ def knip_run(
 
 def audit(report: str, scope: str) -> Audit:
     return Audit(
-        report=decode_json(report, schema=LintReport),
+        report=decoded_json(report, schema=LintReport),
         scope=typescript.listed_paths(scope),
     )
 
@@ -128,8 +128,8 @@ def mutation_run(
     report: str, scope: str, cwd: str, files: Sequence[str]
 ) -> MutationRun:
     return MutationRun(
-        report=decode_json(report, schema=mutation.MutationReport),
-        scope=decode_json(scope, schema=list[str]),
+        report=decoded_json(report, schema=mutation.MutationReport),
+        scope=decoded_json(scope, schema=list[str]),
         cwd=cwd,
         files=FrozenList(map(PurePosixPath, files)),
     )

@@ -394,10 +394,10 @@ def parse_entry(
     )
     found = collected((names, binaries, dependencies))
     if isinstance(found, Err):
-        return found
+        return Err(found.error)
     count = parse_count(where, count=table.count)
     if isinstance(count, Err):
-        return count
+        return Err(count.error)
     named, binary, dependency = found.value
     return Ok(
         replace(

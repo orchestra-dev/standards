@@ -52,7 +52,7 @@ def readable_texts[P: (str, PurePosixPath)](
         (loaded for loaded in found.values() if isinstance(loaded, Err)), None
     )
     if failed is not None:
-        return failed
+        return Err(failed.error)
     return Ok(
         FrozenOrderedDict(
             (path, loaded.value)

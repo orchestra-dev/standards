@@ -158,7 +158,7 @@ def metadata_of(
 ) -> Result[CargoMetadata, Malformed]:
     match document:
         case Err():
-            return document
+            return Err(document.error)
         case None:
             return Ok(metadata_from(MetadataPayload()))
         case _:

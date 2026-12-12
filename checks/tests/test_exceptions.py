@@ -92,7 +92,7 @@ def test_an_exception_leaves_other_rules_and_paths(
 
 def parse_entry(index: int, fields: TomlValue) -> Result[ExceptionEntry, Issue]:
     document = ok(
-        decode_json(
+        decoded_json(
             dumps(FrozenOrderedDict({"exception": (fields,)}), default=dict),
             schema=ExceptionDocument,
         )

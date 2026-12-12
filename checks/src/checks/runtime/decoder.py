@@ -87,5 +87,5 @@ def decode_yaml[T](text: str, *, schema: type[T]) -> Result[T, Malformed]:
 def decode_data[T](text: str, *, schema: type[T]) -> Result[T, Malformed]:
     parsed = decoded_json(text, schema=Mapping[str, JsonValue])
     if isinstance(parsed, Err):
-        return parsed
+        return Err(parsed.error)
     return validated(parsed.value, schema=schema)

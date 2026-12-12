@@ -246,7 +246,7 @@ def config_line(
 ) -> Result[str, Malformed]:
     declared = declared_exceptions(context.project)
     if isinstance(declared, Err):
-        return declared
+        return Err(declared.error)
     entries = declared.value.entries if excepted else ()
     return Ok(ruff_config(entries, shell=shell, skipped=declared.value.skipped))
 
@@ -350,14 +350,14 @@ def lint_configs(
 ) -> Result[LintConfigs, Malformed]:
     loaded = pyproject_loaded(context.project)
     if isinstance(loaded, Err):
-        return loaded
+        return Err(loaded.error)
     shell = purity.effect_paths(loaded.value, paths=sources)
     excepted = config_line(context, shell=shell)
     if isinstance(excepted, Err):
-        return excepted
+        return Err(excepted.error)
     defaults = config_line(context, shell=shell, excepted=False)
     if isinstance(defaults, Err):
-        return defaults
+        return Err(defaults.error)
     return Ok(LintConfigs(excepted=excepted.value, defaults=defaults.value))
 
 
@@ -602,7 +602,7 @@ def survived(
         )
     )
     if isinstance(diffs, Err):
-        return diffs
+        return Err(diffs.error)
     ran = MutmutRun(
         log=read(context.project, path=log.as_posix()) or "",
         metadata=FrozenOrderedDict(
@@ -635,7 +635,7 @@ def shell_only(
 ) -> Result[FrozenList[str], Malformed]:
     loaded = pyproject_loaded(context.project)
     if isinstance(loaded, Err):
-        return loaded
+        return Err(loaded.error)
     cores = purity.core_modules(loaded.value)
     return Ok(
         FrozenList(
@@ -735,10 +735,10 @@ def guarded_calls(
     root = context.project
     declared = sourced_pyproject(context)
     if isinstance(declared, Err):
-        return declared
+        return Err(declared.error)
     exceptions = declared_exceptions(root)
     if isinstance(exceptions, Err):
-        return exceptions
+        return Err(exceptions.error)
     return Ok(
         vendor_calls.run(
             declared.value,
@@ -810,7 +810,7 @@ def banned_judged(
 ) -> Result[Outcome, Malformed]:
     declared = declared_exceptions(context.project)
     if isinstance(declared, Err):
-        return declared
+        return Err(declared.error)
     sources = texts(context.project, paths=files)
     named = ast_grep.named_files(files, exceptions=declared.value)
     matched = ast_grep.located(
@@ -823,7 +823,7 @@ def banned_judged(
         records=schemas.known(DECODERS, wanted=ast_grep.wanted(report)),
     )
     if isinstance(matched, Err):
-        return matched
+        return Err(matched.error)
     suites = end_to_end_at(context)
     if suites.problems:
         return Ok(summarized(suites.problems))
@@ -843,7 +843,7 @@ def dependency_folders(
     root = Path(taken.root).resolve()
     found = dependencies(context)
     if isinstance(found, Err):
-        return found
+        return Err(found.error)
     return Ok(
         FrozenList(
             resolved.relative_to(root).as_posix() or "."
@@ -882,13 +882,13 @@ def caller_entries(
     folder = folder_of(taken)
     declared = pyproject_loaded(context.project)
     if isinstance(declared, Err):
-        return declared
+        return Err(declared.error)
     folders = dependency_folders(context, taken=taken)
     if isinstance(folders, Err):
-        return folders
+        return Err(folders.error)
     members = member_manifests(context)
     if isinstance(members, Err):
-        return members
+        return Err(members.error)
     name = declared.value.name
     return Ok(
         FrozenList((
@@ -920,7 +920,7 @@ def callers(
     taken = snapshot.value
     found = caller_entries(context, side=side)
     if isinstance(found, Err):
-        return found
+        return Err(found.error)
     return Ok(
         FrozenList(
             relpath(entry.path, folder_of(taken)) for entry in found.value
@@ -947,13 +947,13 @@ def vultured(
     paired = pairs_tests(side, entries=excepted.entries, paths=files)
     found = callers(context, side=side)
     if isinstance(found, Err):
-        return found
+        return Err(found.error)
     tested = tested_callers(context, paired=paired)
     if isinstance(tested, Err):
-        return tested
+        return Err(tested.error)
     declared = pyproject_loaded(cwd)
     if isinstance(declared, Err):
-        return declared
+        return Err(declared.error)
     sources = texts(cwd, paths=(*files, *found.value, *(tested.value or ())))
     reach = unused.Reach(
         callers=found.value,

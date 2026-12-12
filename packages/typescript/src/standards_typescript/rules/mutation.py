@@ -70,13 +70,13 @@ def mutation(
 ) -> Result[Outcome, Malformed]:
     report = ran.report
     if isinstance(report, Err):
-        return report
+        return Err(report.error)
     scope = ran.scope
     if isinstance(scope, Err):
-        return scope
+        return Err(scope.error)
     layer_maps = collected(ran.layer_maps)
     if isinstance(layer_maps, Err):
-        return layer_maps
+        return Err(layer_maps.error)
     files = report.value.files
     checked = mutation_scope(scope.value, cwd=ran.cwd)
     candidates = FrozenList(file.as_posix() for file in ran.files) + FrozenList(

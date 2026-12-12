@@ -6,7 +6,7 @@ from checks.languages.shared import standard_run, standard_wanted
 from checks.runtime.markup import decode_xml
 from standards_testkit.helpers import ok
 from std.collections import FrozenList, FrozenOrderedDict
-from std.decode import decode_json
+from std.decode import decoded_json
 from std.result import Ok, Result
 lazy from checks.base.exceptions import Exceptions
 lazy from checks.base.schema import Records
@@ -42,7 +42,7 @@ staged: Final = rust.staged
 
 def metadata(text: str | None) -> Result[MetadataPayload, Malformed] | None:
     return (
-        decode_json(text, schema=MetadataPayload) if text is not None else None
+        decoded_json(text, schema=MetadataPayload) if text is not None else None
     )
 
 

@@ -134,7 +134,7 @@ def run(
         )
     )
     if isinstance(found, Err):
-        return found
+        return Err(found.error)
     parsed = found.value
     steps = step_findings(files, records=records)
     kept = FrozenList(

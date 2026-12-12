@@ -86,7 +86,7 @@ from checks.runtime.runner import log_of
 from pydantic import ConfigDict, with_config
 from pydantic.alias_generators import to_camel
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
-from std.decode import decode_json
+from std.decode import decoded_json
 from std.effect import Steps, do, settled
 from std.record import record
 from std.result import Err, Ok, Result, failing
@@ -167,13 +167,13 @@ class StrykerReport:
 def vitest_findings(
     text: str | None, *, root: str
 ) -> Result[FrozenList[Finding], Malformed]:
-    match decode_json(text, schema=VitestReport) if text is not None else None:
+    match decoded_json(text, schema=VitestReport) if text is not None else None:
         case None:
             return Ok(FrozenList())
         case Ok(report):
             return Ok(reports.vitest(report.test_results, root=root))
         case failed:
-            return failed
+            return Err(failed.error)
 
 
 DECODERS: Final[Decoders] = schemas.DECODERS | FrozenOrderedDict((
@@ -341,7 +341,7 @@ PROJECT_TOOLS: Final = FrozenOrderedDict({
 def project_tools(project: str) -> Result[FrozenList[Tool], UnreadableError]:
     text = readable(project, path=package_json.MANIFEST)
     if isinstance(text, Err):
-        return text
+        return Err(text.error)
     loaded = load_package_json(
         schemas.decode_package(text.value) if text.value is not None else None
     )
@@ -448,7 +448,7 @@ def oxlint_diagnostics(report: OxlintReport) -> FrozenList[OxlintDiagnostic]:
 def decoded_oxlint(
     text: str,
 ) -> Result[FrozenList[OxlintDiagnostic], Malformed]:
-    return decode_json(text, schema=OxlintReport) >> oxlint_diagnostics
+    return decoded_json(text, schema=OxlintReport) >> oxlint_diagnostics
 
 
 class KnipItem(TypedDict, extra_items=JsonValue):
@@ -503,7 +503,7 @@ def knip_rows(report: KnipJson) -> FrozenList[KnipRow]:
 
 
 def decoded_knip(text: str) -> Result[FrozenList[KnipRow], Malformed]:
-    return decode_json(text, schema=KnipJson) >> knip_rows
+    return decoded_json(text, schema=KnipJson) >> knip_rows
 
 
 def unlocked(standards: str, *, pins: Pins) -> str | None:
@@ -513,7 +513,7 @@ def unlocked(standards: str, *, pins: Pins) -> str | None:
         text = lock.read_text(encoding="utf-8")
     except OSError as error:
         return f"{lock}: {error}"
-    decoded = decode_json(text, schema=ToolsLock)
+    decoded = decoded_json(text, schema=ToolsLock)
     if isinstance(decoded, Err):
         return f"{lock}: {decoded.error.message}"
     mismatch = lock_mismatch(lock_of(decoded.value), pins=pins)
@@ -636,7 +636,7 @@ def manifests(
         return Ok(FrozenOrderedDict())
     text = readable(context.project, path=package_json.MANIFEST)
     if isinstance(text, Err):
-        return text
+        return Err(text.error)
     manifest = (
         schemas.decode_package(text.value) if text.value is not None else None
     )
@@ -645,7 +645,7 @@ def manifests(
         context.project, paths=(package_json.MANIFEST, *members)
     )
     if isinstance(found, Err):
-        return found
+        return Err(found.error)
     return Ok(decoded_manifests(found.value))
 
 
@@ -656,7 +656,7 @@ def formatting(context: Context) -> Result[Formatting, UnreadableError]:
     listing = files(project(taken.value))
     found = manifests(context, listing=listing)
     if isinstance(found, Err):
-        return found
+        return Err(found.error)
     return Ok(workspace_format(listing, manifests=found.value))
 
 
@@ -1305,7 +1305,9 @@ def listed_paths(text: str) -> FrozenOrderedSet[PurePosixPath]:
 def audit_of(root: str, *, paths: tuple[str, str]) -> Audit:
     report, scope = paths
     return Audit(
-        report=decode_json(read_or_empty(root, path=report), schema=LintReport),
+        report=decoded_json(
+            read_or_empty(root, path=report), schema=LintReport
+        ),
         scope=listed_paths(read_or_empty(root, path=scope)),
     )
 
@@ -1679,7 +1681,7 @@ def unused_tests(context: Context) -> Verdict:
                 context,
                 check="unused-tests",
                 judge=lambda: knip.stale(
-                    decode_json(
+                    decoded_json(
                         read_or_empty(root, path=hints), schema=list[KnipHint]
                     ),
                     exceptions=exceptions_at(root),
@@ -1737,7 +1739,7 @@ def layer_maps_at(
     root: str, *, paths: Iterable[str]
 ) -> FrozenOrderedDict[str, Result[Sequence[Mapped], Malformed]]:
     return FrozenOrderedDict(
-        (path, decode_json(text, schema=Sequence[Mapped]))
+        (path, decoded_json(text, schema=Sequence[Mapped]))
         for path, text in texts(root, paths=paths).items()
     )
 
@@ -1831,11 +1833,11 @@ def stryker_audited(
         check="mutation",
         judge=lambda: mutation.mutation(
             mutation.MutationRun(
-                report=decode_json(
+                report=decoded_json(
                     read_or_empty(root, path=report.as_posix()),
                     schema=mutation.MutationReport,
                 ),
-                scope=decode_json(
+                scope=decoded_json(
                     read_or_empty(root, path=scope.as_posix()), schema=list[str]
                 ),
                 cwd=root,
@@ -1886,7 +1888,7 @@ def mutation_run(
         report=("report", report),
     )
     status = yield from settled(ran >> partial(completed, report=report))
-    checked = decode_json(
+    checked = decoded_json(
         report.read_text(encoding="utf-8"), schema=StrykerReport
     )
     if isinstance(checked, Err):
@@ -1932,7 +1934,7 @@ def mutate_globs(
         payloads.decode_stryker(text) if text is not None else None, path=config
     )
     if isinstance(found, Err):
-        return found
+        return Err(found.error)
     return Ok(found.value.mutate)
 
 

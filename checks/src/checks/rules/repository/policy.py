@@ -102,12 +102,14 @@ def snapshot_of(
     shared = FrozenOrderedDict(
         (path, text)
         for path in policy.configuration.standards
-        if (text := texts.get(shared_path(policy, path=path))) is not None
+        for text in (texts.get(shared_path(policy, path=path)),)
+        if text is not None
     )
     resolved = FrozenOrderedDict(
         (config, text)
         for config, file in policy.resolved.items()
-        if (text := texts.get(file)) is not None
+        for text in (texts.get(file),)
+        if text is not None
     )
     return Snapshot(
         files=policy.files,

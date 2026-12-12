@@ -202,7 +202,7 @@ def test_pure_imports(code: str) -> None:
         ("from random import choice\n", "random"),
         ("import pydantic\n", "pydantic"),
         ("from pydantic import BaseModel\n", "pydantic"),
-        ("from std.decode import decode_json\n", "std.decode"),
+        ("from std.decode import decoded_json\n", "std.decode"),
         ("from std import decode\n", "std"),
         ("from std.runtime import run\n", "std.runtime"),
         ("from std import runtime\n", "std"),

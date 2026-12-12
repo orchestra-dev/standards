@@ -308,7 +308,7 @@ def lints(context: Context) -> Result[FrozenList[str], Malformed]:
     )
     decoded = decode_manifest(fragment or "")
     if isinstance(decoded, Err):
-        return decoded
+        return Err(decoded.error)
     return Ok(fragment_lints(decoded.value))
 
 
@@ -333,10 +333,10 @@ def configured(
     base = Path(context.project, own) if own else standard
     based = decode_clippy(text_at(base))
     if isinstance(based, Err):
-        return based
+        return Err(based.error)
     wanted = decode_clippy(text_at(standard))
     if isinstance(wanted, Err):
-        return wanted
+        return Err(wanted.error)
     config = rendered(based.value, standard=wanted.value, core=layer == "core")
     folder.mkdir(parents=True, exist_ok=True)
     rewritten(folder / "clippy.toml", data=config.encode())
@@ -542,7 +542,7 @@ def core_outcome(
     root = context.project
     metadata = metadata_of(context)
     if isinstance(metadata, Err):
-        return metadata
+        return Err(metadata.error)
     diagnostics = read(root, path=messages.as_posix())
     ran = core_crates.CoreRun(
         metadata=metadata.value,
@@ -569,7 +569,7 @@ def api_of(
     root = context.project
     metadata = metadata_of(context)
     if isinstance(metadata, Err):
-        return metadata
+        return Err(metadata.error)
     documents = api.documents(metadata.value, packages=built)
     found = texts(root, paths=documents)
     sources = FrozenList(found.get(document) for document in documents)
@@ -710,7 +710,7 @@ def flaked(
     )
     report = decode_xml(read(root, path=junit.as_posix()) or "")
     if isinstance(report, Err):
-        return report
+        return Err(report.error)
     return flaky_run(
         report.value, listings=listings, exceptions=exceptions_at(root)
     )
@@ -991,21 +991,23 @@ def public_of(
     records = staged(partial(public_wanted, FrozenList(sources.values())))
     index = scip_index(context)
     if isinstance(index, Err):
-        return index
+        return Err(index.error)
     publics = FrozenOrderedDict(
         (name, read_public(source, records=records))
         for name, source in sources.items()
     )
     libraries = collected(
-        public if isinstance(public, Err) else Ok((name, public.value))
+        Err(public.error)
+        if isinstance(public, Err)
+        else Ok((name, public.value))
         for name, public in publics.items()
     )
     if isinstance(libraries, Err):
-        return libraries
+        return Err(libraries.error)
     roots = package_roots(metadata)
     placed = rooted_libraries(libraries.value, roots=roots)
     if isinstance(placed, Err):
-        return placed
+        return Err(placed.error)
     return Ok(
         unused_public.run(
             unused_public.workspace(

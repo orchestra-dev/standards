@@ -8,7 +8,7 @@ from checks.base.schema import EMPTY_MAPPING
 from checks.base.values import posix
 from checks.runtime import schemas
 from std.collections import FrozenList, FrozenOrderedDict
-from std.decode import validate
+from std.decode import validated
 from std.record import record
 from std.result import Err, Ok, Result, collected
 from std.schema import JsonValue, Malformed, TomlValue
@@ -533,13 +533,13 @@ def effects(node: JsonValue) -> Iterator[Result[Effect, Malformed]]:
         return
     match node:
         case {"dyn_trait": payload}:
-            yield validate(payload, schema=ObjectPayload) >> trait_object
+            yield validated(payload, schema=ObjectPayload) >> trait_object
         case {"function_pointer": _}:
             yield Ok(FunctionPointer())
         case fields:
             if "trait_bound" in fields:
                 bound = fields.get("trait_bound")
-                yield validate(bound, schema=BoundPayload) >> trait_bound
+                yield validated(bound, schema=BoundPayload) >> trait_bound
             for value in fields.values():
                 yield from effects(value)
 
@@ -572,7 +572,7 @@ def documented_item(
         effect for part in item_parts(item.inner) for effect in effects(part)
     )
     if isinstance(found, Err):
-        return found
+        return Err(found.error)
     span = item.span or RustdocSpan()
     line = next(iter(span.begin), None)
     return Ok((
@@ -609,7 +609,7 @@ def rustdoc_document(
         for key, item in payload.get("index").items()
     )
     if isinstance(items, Err):
-        return items
+        return Err(items.error)
     return Ok(
         RustdocDocument(
             index=FrozenOrderedDict(items.value),
