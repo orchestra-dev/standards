@@ -51,12 +51,13 @@ from checks.languages.judging import (
 from checks.plan.command_checks import CHECKS_TOML
 from checks.plan.declaration import Check, Command, Whole
 from checks.plan.end_to_end import started
-from checks.plan.parts import coverage, load
+from checks.plan.parts import SPECS, PartsFile, coverage, load
 from checks.plan.reads import (
     CORPUS,
     EXCEPTED,
     Aspect,
     AtRoot,
+    Base,
     Body,
     Claims,
     Companion,
@@ -66,6 +67,7 @@ from checks.plan.reads import (
     FieldKeyed,
     Grain,
     Matching,
+    Named,
     Nearest,
     Presence,
     every_file,
@@ -77,6 +79,7 @@ from checks.plan.verdicts import FAILED, NOT_STARTED, stopped
 from checks.rules.docs import doc_links, glossary
 from checks.rules.docs.doc_links import scope_of
 from checks.rules.repository import markdown, policy, script_mode, workflows
+from checks.rules.repository.markdown import Specs
 from checks.rules.repository.script_mode import Modes
 from checks.runtime.decoder import decode_yaml
 from checks.runtime.git import scripts, shebangs, tracks_modes
@@ -130,6 +133,11 @@ ERRORS_AS_JSON: Final = "{{range $err := .}}{{json $err}}\\n{{end}}"
 
 UNCOUNTED: Final = ".git,mutants,mutants.out,mutants.out.old,.stryker-tmp"
 
+SPECS_SETTING: Final = Config(
+    file=AtRoot(name=Segment(CHECKS_TOML)),
+    under=setting_path(SPECS),
+    without=FrozenList(),
+)
 SUITES: Final = FieldKeyed(
     file=AtRoot(name=Segment(CHECKS_TOML)),
     under=setting_path("e2e"),
@@ -323,10 +331,26 @@ def documents_keyed(
         ),
         "markdown": Claims(
             grain=Grain.FILE,
-            readings=FrozenList((Body(),)),
+            readings=FrozenList((
+                Body(),
+                SPECS_SETTING,
+                *specs_named(specs_at(taken.root)),
+            )),
             files=Matching(wanted=partial(contains, sources)),
         ),
     })
+
+
+def specs_named(specs: Specs | None) -> FrozenList[Named]:
+    if specs is None:
+        return FrozenList()
+    return FrozenList((
+        Named(
+            base=Base.ROOT,
+            paths=FrozenList((specs.folder,)),
+            aspect=Aspect.PRESENCE,
+        ),
+    ))
 
 
 def keyings(context: Context) -> FrozenOrderedDict[str, Keying]:
@@ -601,6 +625,15 @@ def parts_of(context: Context, *, folder: str) -> FrozenList[str]:
     return FrozenList(part.path for part in loaded.entries)
 
 
+def specs_at(folder: str) -> Specs | None:
+    text = read(folder, path=CHECKS_TOML)
+    match decode_parts(text) if text is not None else None:
+        case Ok(PartsFile(specs=Specs() as specs)):
+            return specs
+        case _:
+            return None
+
+
 def scoped(context: Context, *, taken: Snapshot) -> Scope:
     return scope_of(
         FrozenList(entry.path for entry in taken.worktree),
@@ -646,10 +679,9 @@ def linked(root: str, *, scope: Scope) -> Outcome:
 
 def budgeted(root: str, *, scope: Scope) -> Outcome:
     return markdown.budgeted(
-        FrozenOrderedDict(
-            (str(path.relative_to(scope.prefix)), text)
-            for path, text in texts(root, paths=scope.sources).items()
-        )
+        texts(root, paths=scope.sources),
+        prefix=scope.prefix,
+        specs=specs_at(root),
     )
 
 
