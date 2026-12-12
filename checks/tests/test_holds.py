@@ -8,7 +8,14 @@ from typing import Final
 
 from librarian.core.edges import EdgeKind
 from librarian.core.holds import Aspect, CheckRun, Read
-from librarian.core.keys import CheckName, Part, Scope, Tool, Version
+from librarian.core.keys import (
+    KEY_FORMAT,
+    CheckName,
+    Part,
+    Scope,
+    Tool,
+    Version,
+)
 from librarian.core.selection import (
     ByField,
     ByPath,
@@ -68,13 +75,11 @@ from checks.plan.reads import (
     nearest,
 )
 from checks.runtime.holds import (
-    IN_TREE,
     Claim,
     Installed,
     InTree,
     NoLibrarian,
     Opened,
-    Origins,
     Revision,
     claims_of,
     files_in,
@@ -83,12 +88,12 @@ from checks.runtime.holds import (
     locates_of,
     opened,
     origin_of,
-    origins,
     owner_in,
     part_at,
     pins_of,
     reads_of,
     run_of,
+    standards_origin,
     subjects_of,
     untracked_named,
 )
@@ -154,9 +159,7 @@ SOURCES: Final = FrozenOrderedDict({
     "src/exceptions.toml": '[[exception]]\npath = "src/a.py"\n',
 })
 FAKE: Final = FakeKeys.of(SOURCES)
-PINNED: Final = Origins(
-    standards=Installed(revision=Revision("abc")), librarian=InTree()
-)
+PINNED: Final = Installed(revision=Revision("abc"))
 
 SRC: Final = Part(path=ok_path("src"))
 
@@ -202,7 +205,7 @@ def run_at(subject: Subject) -> CheckRun:
         "python lint",
         subject=subject,
         part=SRC,
-        pins=pins_of(TOOLS, pins=PINS, origins=PINNED, toolchain="uv 1"),
+        pins=pins_of(TOOLS, pins=PINS, standards=PINNED, toolchain="uv 1"),
     )
 
 
@@ -495,7 +498,7 @@ def test_a_run_pins_the_tools_toolchain_standards_and_librarian() -> None:
             Tool("RUFF"): Version(PINS.RUFF),
             Tool("toolchain"): Version("uv 1"),
             Tool("checks"): Version("abc"),
-            Tool("librarian"): IN_TREE,
+            Tool("librarian"): Version(KEY_FORMAT),
         }),
     )
 
@@ -563,11 +566,11 @@ def test_a_line_in_a_file_librarian_has_not_read_is_untracked() -> None:
 
 
 def test_a_git_install_is_pinned_by_its_commit_and_the_tree_by_name() -> None:
-    found = origins()
+    found = origin_of("librarian")
 
-    assert found.standards == InTree()
-    assert isinstance(found.librarian, Installed)
-    assert len(found.librarian.revision) == len("0" * 40)
+    assert standards_origin() == InTree()
+    assert isinstance(found, Installed)
+    assert len(found.revision) == len("0" * 40)
 
 
 def test_a_registry_install_is_pinned_by_its_version() -> None:

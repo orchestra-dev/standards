@@ -71,11 +71,11 @@ from checks.runtime.holds import (
     files_in,
     keyed,
     opened,
-    origins,
     owner_in,
     pins_of,
     refreshed,
     standards_home,
+    standards_origin,
     test_paths,
     tester_in,
     untracked_named,
@@ -101,7 +101,7 @@ lazy from checks.plan.reads import (
 lazy from checks.plan.results import Status
 lazy from checks.plan.selection import Mode, Project, Scoped
 lazy from checks.runtime.git import Repository
-lazy from checks.runtime.holds import Origin, Origins
+lazy from checks.runtime.holds import Origin
 lazy from checks.runtime.keying import Declared
 lazy from checks.runtime.notes import Failure
 lazy from checks.runtime.package import Run
@@ -161,7 +161,7 @@ class Session:
     repo: Result[Repository, GitFailure]
     recorded: FrozenOrderedSet[str]
     durations: Path
-    origins: Origins
+    standards: Origin
     checker: FrozenList[Reading]
 
 
@@ -273,7 +273,7 @@ def claims(
         pins=pins_of(
             claiming.tools,
             pins=session.run.pins,
-            origins=session.origins,
+            standards=session.standards,
             toolchain=session.declared.toolchain,
         ),
     )
@@ -977,7 +977,7 @@ def run(started: Run, *, host: Host, unfetched: Failure | None = None) -> int:
         else Lookup(keys=None)
     )
     context = context_of(started)
-    found_origins = origins()
+    standards = standards_origin()
     session = Session(
         run=started,
         host=host,
@@ -985,8 +985,8 @@ def run(started: Run, *, host: Host, unfetched: Failure | None = None) -> int:
         repo=repo,
         recorded=FrozenOrderedSet(found.keys or ()),
         durations=durations.location(repo, run=started),
-        origins=found_origins,
-        checker=checker_of(found_origins.standards, repo=repo),
+        standards=standards,
+        checker=checker_of(standards, repo=repo),
     )
     state = initial(
         session,

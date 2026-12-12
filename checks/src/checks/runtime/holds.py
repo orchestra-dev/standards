@@ -15,7 +15,14 @@ lazy from collections.abc import Callable, Iterable, Mapping, Sequence
 lazy from pathlib import Path
 
 from librarian.core.holds import Aspect, CheckRun, Claimed, Read
-from librarian.core.keys import CheckName, Part, Scope, Tool, Version
+from librarian.core.keys import (
+    KEY_FORMAT,
+    CheckName,
+    Part,
+    Scope,
+    Tool,
+    Version,
+)
 from librarian.core.selection import (
     ByField,
     ByPath,
@@ -144,13 +151,6 @@ type Origin = Installed | InTree
 
 @final
 @record
-class Origins:
-    standards: Origin
-    librarian: Origin
-
-
-@final
-@record
 class NoLibrarian:
     project: Path
 
@@ -179,10 +179,8 @@ def origin_of(name: str) -> Origin:
                     return InTree()
 
 
-def origins() -> Origins:
-    return Origins(
-        standards=origin_of(STANDARDS), librarian=origin_of(LIBRARIAN)
-    )
+def standards_origin() -> Origin:
+    return origin_of(STANDARDS)
 
 
 def standards_home() -> Path | None:
@@ -292,7 +290,7 @@ TOOLCHAIN: Final = Tool("toolchain")
 
 
 def pins_of(
-    tools: Sequence[str], *, pins: Pins, origins: Origins, toolchain: str
+    tools: Sequence[str], *, pins: Pins, standards: Origin, toolchain: str
 ) -> FrozenOrderedDict[Tool, Version]:
     return FrozenOrderedDict({
         **{
@@ -301,8 +299,8 @@ def pins_of(
             if tool in tools
         },
         TOOLCHAIN: Version(toolchain),
-        Tool(STANDARDS): version_of(origins.standards),
-        Tool(LIBRARIAN): version_of(origins.librarian),
+        Tool(STANDARDS): version_of(standards),
+        Tool(LIBRARIAN): Version(KEY_FORMAT),
     })
 
 
