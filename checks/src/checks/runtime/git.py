@@ -77,6 +77,33 @@ def shown(directory: str, *, revision: str, path: str) -> bytes | None:
     return found.data if isinstance(found, pygit2.Blob) else None
 
 
+def first_parent(repo: Repository) -> pygit2.Commit | None:
+    try:
+        head = repo.head.peel(pygit2.Commit)
+    except pygit2.GitError:
+        return None
+    return next(iter(head.parents), None)
+
+
+def changed_since(
+    repo: Repository, *, commit: pygit2.Commit
+) -> FrozenOrderedSet[str]:
+    head = repo.head.peel(pygit2.Commit)
+    return FrozenOrderedSet(
+        path
+        for delta in commit.tree.diff_to_tree(head.tree).deltas
+        for path in (delta.old_file.path, delta.new_file.path)
+    )
+
+
+def blob_at(commit: pygit2.Commit, *, path: str) -> bytes | None:
+    try:
+        found = commit.tree[path]
+    except KeyError:
+        return None
+    return found.data if isinstance(found, pygit2.Blob) else None
+
+
 def index_paths(index: Iterable[pygit2.IndexEntry]) -> FrozenList[str]:
     return FrozenList(FrozenOrderedSet(str(entry.path) for entry in index))
 

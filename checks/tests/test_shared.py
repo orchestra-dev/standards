@@ -97,10 +97,16 @@ def test_the_core_lists_the_repository_checks_after_the_policy(
     )
     first, scan, *_ = declared
     assert first == Check(
-        name="exceptions", run=Whole(run=unpoliced), keying=WHOLE_PART
+        name="exceptions",
+        run=Whole(run=unpoliced),
+        keying=WHOLE_PART,
+        checker=unpoliced,
     )
     assert scan == Check(
-        name="rules", run=Whole(run=unscanned), tools=FrozenList(("AST_GREP",))
+        name="rules",
+        run=Whole(run=unscanned),
+        tools=FrozenList(("AST_GREP",)),
+        checker=unscanned,
     )
 
 

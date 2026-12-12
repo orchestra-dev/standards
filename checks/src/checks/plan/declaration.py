@@ -27,10 +27,7 @@ class UnreadableError(Exception):
 
     @override
     def __str__(self) -> str:
-        return (
-            f"{self.path} is not UTF-8: {self.cause.reason}"
-            f" at byte {self.cause.start}"
-        )
+        return f"{self.path} is not UTF-8: {self.cause.reason} at byte {self.cause.start}"
 
 
 class Step(Protocol):
@@ -135,8 +132,10 @@ class Rule[Judge]:
 class Check:
     name: str
     run: Command | Step | Whole | Verdict
+    checker: Callable[..., object]
     keying: Keying = CORPUS
     tools: FrozenList[PinName] = field(default_factory=FrozenList)
+    toolchain: bool = False
     side: Side | None = None
     parallel: bool = False
     fix: Command | Whole | None = None

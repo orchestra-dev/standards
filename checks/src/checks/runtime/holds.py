@@ -1,28 +1,13 @@
-from dataclasses import field, replace
+from dataclasses import field
 from functools import partial
-from importlib.metadata import PackageNotFoundError, distribution
 from pathlib import PurePosixPath
-from typing import (
-    Final,
-    NewType,
-    NotRequired,
-    Protocol,
-    TypedDict,
-    assert_never,
-    final,
-)
+from typing import Final, Protocol, assert_never, final
 lazy from collections.abc import Callable, Iterable, Mapping, Sequence
 lazy from pathlib import Path
 
+from librarian.core import selection
 from librarian.core.holds import Aspect, CheckRun, Claimed, Read
-from librarian.core.keys import (
-    KEY_FORMAT,
-    CheckName,
-    Part,
-    Scope,
-    Tool,
-    Version,
-)
+from librarian.core.keys import CheckName, Part, Scope, Tool, Version
 from librarian.core.selection import (
     ByField,
     ByPath,
@@ -35,10 +20,11 @@ from librarian.core.selection import (
     Settings,
     Under,
     Union,
+    UnknownName,
     UsedBy,
     Uses,
 )
-from librarian.core.symbols import TopLevel
+from librarian.core.symbols import QualName, TopLevel, parse_qualname
 from librarian.core.tree import (
     ROOT,
     SEPARATOR,
@@ -49,12 +35,9 @@ from librarian.core.tree import (
     parse_path,
 )
 from librarian.shell.interfaces.library import Keys
-from std.collections import FrozenList, FrozenOrderedDict
-from std.decode import decoded_json
+from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.record import record
-from std.result import Ok
-from std.schema import JsonValue
-lazy from librarian.core.keys import Key
+lazy from librarian.core.keys import Key, KeySession
 lazy from librarian.core.packages import DuplicatePackage
 lazy from librarian.core.selection import Defines, Selection
 lazy from librarian.core.settings import KeyPath
@@ -66,6 +49,7 @@ from checks.plan.reads import (
     AtRoot,
     Base,
     Body,
+    Checker,
     Claims,
     Companions,
     Config,
@@ -93,7 +77,8 @@ from checks.plan.reads import (
     WholePart,
     WholeTree,
 )
-lazy from checks.base.pins import Pins
+lazy from checks.base.pins import PinName, Pins
+lazy from checks.base.sides import Side
 lazy from checks.plan.attribution import Owner
 lazy from checks.plan.reads import (
     ConfigFile,
@@ -104,13 +89,6 @@ lazy from checks.plan.reads import (
     Subject,
 )
 
-Revision = NewType("Revision", str)
-DIRECT_URL: Final = "direct_url.json"
-IN_TREE: Final = Version("in-tree")
-STANDARDS: Final = "checks"
-LIBRARIAN: Final = "librarian"
-SOURCE: Final = "src"
-SHIPPED: Final = ("packages/*/src", "packages/*/config")
 UNTRACKED_NAMED: Final = (
     "is no folder or file Git tracks; fix: name a tracked folder or file"
     " by its path from"
@@ -130,107 +108,15 @@ class Library(Protocol):
 
     def keys(
         self, claims: Iterable[Claimed]
-    ) -> FrozenOrderedDict[Claimed, Key]: ...
+    ) -> Mapping[Claimed, Key | UnknownName]: ...
 
     def test_key(self, run: CheckRun, *, test: File) -> Key: ...
 
 
 @final
 @record
-class Installed:
-    revision: Revision
-
-
-@final
-@record
-class InTree: ...
-
-
-type Origin = Installed | InTree
-
-
-@final
-@record
 class NoLibrarian:
     project: Path
-
-
-class VcsInfo(TypedDict, extra_items=JsonValue):
-    commit_id: str
-
-
-class DirectUrl(TypedDict, extra_items=JsonValue):
-    vcs_info: NotRequired[VcsInfo]
-
-
-def origin_of(name: str) -> Origin:
-    try:
-        found = distribution(name)
-    except PackageNotFoundError:
-        return InTree()
-    match found.read_text(DIRECT_URL):
-        case None:
-            return Installed(revision=Revision(found.version))
-        case text:
-            match decoded_json(text, schema=DirectUrl):
-                case Ok({"vcs_info": {"commit_id": commit}}):
-                    return Installed(revision=Revision(commit))
-                case _:
-                    return InTree()
-
-
-def standards_origin() -> Origin:
-    return origin_of(STANDARDS)
-
-
-def standards_home() -> Path | None:
-    return next(
-        (
-            folder
-            for folder in Path(__file__).resolve().parents
-            if Path(folder, STANDARDS, SOURCE).is_dir()
-        ),
-        None,
-    )
-
-
-def checker_folders(root: Path, *, home: Path) -> FrozenList[PurePosixPath]:
-    inside = root.resolve()
-    if not home.is_relative_to(inside):
-        return FrozenList()
-    found = (
-        home / STANDARDS / SOURCE,
-        *(
-            folder
-            for shipped in SHIPPED
-            for folder in sorted(home.glob(shipped))
-        ),
-    )
-    return FrozenList(
-        PurePosixPath(folder.relative_to(inside).as_posix())
-        for folder in found
-        if folder.is_dir()
-    )
-
-
-def checker_readings(
-    origin: Origin, *, root: Path, home: Path
-) -> FrozenList[Reading]:
-    match origin:
-        case InTree():
-            paths = checker_folders(root, home=home)
-            return FrozenList((Named(base=Base.ROOT, paths=paths),))
-        case _:
-            return FrozenList()
-
-
-def with_checker(keying: Keying, *, checker: Sequence[Reading]) -> Keying:
-    match keying:
-        case Claims() | Covered() | Corpus() if checker:
-            readings = FrozenList((*keying.readings, *checker))
-            return replace(keying, readings=readings)
-        case _:
-            return keying
 
 
 @final
@@ -260,14 +146,6 @@ def opened_at(keys: Keys, *, project: Path, root: Path) -> Opened | InvalidPath:
             return invalid
 
 
-def version_of(origin: Origin) -> Version:
-    match origin:
-        case Installed(revision=revision):
-            return Version(revision)
-        case _:
-            return IN_TREE
-
-
 def file_of(subject: Subject) -> File | None:
     match subject:
         case WholeFile(file=file) | Held(file=file) | TestFile(file=file):
@@ -290,7 +168,7 @@ TOOLCHAIN: Final = Tool("toolchain")
 
 
 def pins_of(
-    tools: Sequence[str], *, pins: Pins, standards: Origin, toolchain: str
+    tools: Sequence[str], *, pins: Pins, toolchain: str | None
 ) -> FrozenOrderedDict[Tool, Version]:
     return FrozenOrderedDict({
         **{
@@ -298,9 +176,7 @@ def pins_of(
             for tool, version in pins.versions().items()
             if tool in tools
         },
-        TOOLCHAIN: Version(toolchain),
-        Tool(STANDARDS): version_of(standards),
-        Tool(LIBRARIAN): Version(KEY_FORMAT),
+        **({} if toolchain is None else {TOOLCHAIN: Version(toolchain)}),
     })
 
 
@@ -707,12 +583,41 @@ def reads_of(
     ))
 
 
+def defined(checker: Checker) -> Selection:
+    match parse_qualname(checker.qualname):
+        case QualName() as qualname:
+            return selection.Named(module=checker.module, qualname=qualname)
+        case _:
+            return Union(parts=FrozenList())
+
+
+def checker_read(checkers: Sequence[Checker], *, tree: FileTree) -> Read:
+    named = FrozenList(defined(checker) for checker in checkers)
+    uses = Uses(of=Union(parts=named), within=selection.all_symbols(tree))
+    return Read(
+        selection=Union(parts=FrozenList((*named, Closure(step=uses)))),
+        aspect=Aspect.BODY,
+    )
+
+
+@final
+@record
+class Claiming:
+    check: str
+    keying: Keying
+    checkers: FrozenList[Checker]
+    tools: FrozenList[PinName] = field(default_factory=FrozenList)
+    toolchain: bool = False
+    side: Side | None = None
+
+
 @final
 @record
 class Claim:
     keying: Keying
     subject: Subject
     run: CheckRun
+    checkers: FrozenList[Checker]
     found: FrozenList[Found] = field(default_factory=FrozenList)
 
 
@@ -723,9 +628,12 @@ def claimed_of(claim: Claim, *, keys: Library) -> Claimed | Key:
         case (Claims() | Covered() | Corpus()) as declared, subject:
             return Claimed(
                 run=claim.run,
-                reads=reads_of(
-                    declared, subject=subject, keys=keys, found=claim.found
-                ),
+                reads=FrozenList((
+                    *reads_of(
+                        declared, subject=subject, keys=keys, found=claim.found
+                    ),
+                    checker_read(claim.checkers, tree=keys.tree),
+                )),
             )
         case _:
             return Claimed(run=claim.run, reads=FrozenList())
@@ -738,7 +646,16 @@ class Asked:
     asked: Claimed | Key
 
 
-def key_in(found: Mapping[Claimed, Key], *, asked: Claimed | Key) -> Key | None:
+@final
+@record
+class Batch:
+    keyed: FrozenList[Keyed[Subject, Key]]
+    unknown: FrozenOrderedSet[str]
+
+
+def key_in(
+    found: Mapping[Claimed, Key | UnknownName], *, asked: Claimed | Key
+) -> Key | UnknownName | None:
     match asked:
         case Claimed():
             return found.get(asked)
@@ -746,9 +663,14 @@ def key_in(found: Mapping[Claimed, Key], *, asked: Claimed | Key) -> Key | None:
             return key
 
 
-def keyed(
-    claims: Sequence[Claim], *, keys: Library
-) -> FrozenList[Keyed[Subject, Key]]:
+def unknown_line(check: CheckName, *, unknown: UnknownName) -> str:
+    return (
+        f"{check}: {unknown}, so the check's units have no key; fix: declare"
+        " the function the check runs now as its checker"
+    )
+
+
+def keyed(claims: Sequence[Claim], *, keys: Library) -> Batch:
     asked = FrozenList(
         Asked(claim=claim, asked=claimed_of(claim, keys=keys))
         for claim in claims
@@ -756,14 +678,36 @@ def keyed(
     found = keys.keys(
         each.asked for each in asked if isinstance(each.asked, Claimed)
     )
-    return FrozenList(
-        Keyed(
-            unit=Unit(check=each.claim.run.check, subject=each.claim.subject),
-            key=key,
-        )
-        for each in asked
-        if (key := key_in(found, asked=each.asked)) is not None
+    looked = FrozenList(
+        (each.claim, key_in(found, asked=each.asked)) for each in asked
     )
+    return Batch(
+        keyed=FrozenList(
+            Keyed(
+                unit=Unit(check=claim.run.check, subject=claim.subject), key=key
+            )
+            for claim, key in looked
+            if key is not None and not isinstance(key, UnknownName)
+        ),
+        unknown=FrozenOrderedSet(
+            unknown_line(claim.run.check, unknown=key)
+            for claim, key in looked
+            if isinstance(key, UnknownName)
+        ),
+    )
+
+
+def touched_by(
+    read: Read, *, session: KeySession
+) -> FrozenOrderedSet[RepoPath]:
+    nodes = selection.select(
+        read.selection, tree=session.tree, graph=session.graph
+    )
+    return FrozenOrderedSet((
+        *(file.path for file in selection.files_of(nodes)),
+        *(symbol.id.path for symbol in selection.symbols_of(nodes)),
+        *(setting.file.path for setting in selection.settings_of(nodes)),
+    ))
 
 
 def held_at(
@@ -876,20 +820,21 @@ def files_in(
 
 
 def claims_of(
-    keying: Keying,
+    claiming: Claiming,
     *,
-    check: str,
     library: Opened,
     files: Sequence[File],
     pins: Mapping[Tool, Version],
 ) -> FrozenList[Claim]:
+    keying = claiming.keying
     part = library.part
     locates = locates_of(keying)
     return FrozenList(
         Claim(
             keying=keying,
             subject=subject,
-            run=run_of(check, subject=subject, part=part, pins=pins),
+            run=run_of(claiming.check, subject=subject, part=part, pins=pins),
+            checkers=claiming.checkers,
             found=located(keying, subject=subject, locates=locates),
         )
         for subject in subjects_of(

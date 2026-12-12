@@ -6,10 +6,14 @@ from pathlib import Path, PurePosixPath
 from typing import Final, Protocol, assert_never, final
 lazy from collections.abc import Callable, Mapping, Sequence
 
+from librarian.core.holds import Claimed
+from librarian.core.keys import Tool
+from librarian.core.tree import RepoPath, parse_path
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.record import record
 from std.result import Err, Ok, Result
-lazy from librarian.core.keys import Key
+lazy import pygit2
+lazy from librarian.core.keys import Key, Version
 
 from checks.base.values import (
     Failed,
@@ -30,7 +34,15 @@ from checks.plan.declaration import (
     Whole,
     program_path,
 )
-from checks.plan.reads import Claims, Covered, Grain, Matching, TestRuns, named
+from checks.plan.reads import (
+    Claims,
+    Covered,
+    Grain,
+    Matching,
+    TestRuns,
+    checkers_of,
+    named,
+)
 from checks.plan.results import (
     PASSING,
     CheckResult,
@@ -61,12 +73,21 @@ from checks.plan.selection import (
 from checks.plan.verdicts import explained, verdict_of
 from checks.runtime import durations, notes, pool, process
 from checks.runtime.budget import OverBudgetError, bounded
-from checks.runtime.git import repository, top
+from checks.runtime.git import (
+    blob_at,
+    changed_since,
+    first_parent,
+    repository,
+    top,
+)
 from checks.runtime.holds import (
+    TOOLCHAIN,
+    Batch,
     Claim,
+    Claiming,
     NoLibrarian,
     Opened,
-    checker_readings,
+    claimed_of,
     claims_of,
     files_in,
     keyed,
@@ -74,34 +95,24 @@ from checks.runtime.holds import (
     owner_in,
     pins_of,
     refreshed,
-    standards_home,
-    standards_origin,
     test_paths,
     tester_in,
+    touched_by,
     untracked_named,
-    with_checker,
 )
 from checks.runtime.keying import context_of, declared, project_of
+from checks.runtime.overreach import Gated, Own, Parent, overreached
+from checks.runtime.pins import PINS, decode_pins
 from checks.runtime.stream import RunResult, check_line, emit
 lazy from checks.base.git_index import GitFailure
-lazy from checks.base.pins import PinName
 lazy from checks.base.sides import Files, Side
 lazy from checks.plan.attribution import Owner, Untracked
 lazy from checks.plan.command_checks import CommandCheck
 lazy from checks.plan.declaration import Check, Context, Tools, WholeStep
-lazy from checks.plan.reads import (
-    Keyed,
-    Keying,
-    Passes,
-    Reading,
-    Subject,
-    Unit,
-    Wanted,
-)
+lazy from checks.plan.reads import Keyed, Keying, Passes, Subject, Unit, Wanted
 lazy from checks.plan.results import Status
 lazy from checks.plan.selection import Mode, Project, Scoped
 lazy from checks.runtime.git import Repository
-lazy from checks.runtime.holds import Origin
 lazy from checks.runtime.keying import Declared
 lazy from checks.runtime.notes import Failure
 lazy from checks.runtime.package import Run
@@ -161,8 +172,6 @@ class Session:
     repo: Result[Repository, GitFailure]
     recorded: FrozenOrderedSet[str]
     durations: Path
-    standards: Origin
-    checker: FrozenList[Reading]
 
 
 @final
@@ -205,15 +214,6 @@ class Ran:
 
 @final
 @record
-class Claiming:
-    check: str
-    keying: Keying
-    tools: FrozenList[PinName]
-    side: Side | None = None
-
-
-@final
-@record
 class Reached:
     name: str
     claiming: Claiming
@@ -226,6 +226,8 @@ def claiming_of(check: Check, *, language: str) -> Claiming:
         check=check_name(language, check=check.name),
         keying=check.keying,
         tools=check.tools,
+        checkers=checkers_of(check.checker),
+        toolchain=check.toolchain,
         side=check.side,
     )
 
@@ -235,6 +237,7 @@ def command_claiming(check: CommandCheck, *, language: str) -> Claiming:
         check=command_check_name(language, check=check),
         keying=keying_of(check),
         tools=check.tools,
+        checkers=checkers_of(pinned_command),
     )
 
 
@@ -257,8 +260,7 @@ def claims(
     session: Session, *, library: Opened, claiming: Claiming
 ) -> FrozenList[Claim]:
     return claims_of(
-        with_checker(claiming.keying, checker=session.checker),
-        check=claiming.check,
+        claiming,
         library=library,
         files=files_in(
             library.keys.tree,
@@ -273,32 +275,135 @@ def claims(
         pins=pins_of(
             claiming.tools,
             pins=session.run.pins,
-            standards=session.standards,
-            toolchain=session.declared.toolchain,
+            toolchain=session.declared.toolchain
+            if claiming.toolchain
+            else None,
         ),
     )
 
 
-def batch_keyed(
+@final
+@record
+class Owned:
+    claiming: Claiming
+    claim: Claim
+
+
+def owned_claims(
     session: Session, *, library: Opened, claimings: Sequence[Claiming]
-) -> FrozenOrderedDict[str, FrozenList[Keyed[Subject, Key]]]:
-    found = keyed(
-        FrozenList(
-            claim
-            for claiming in claimings
-            for claim in claims(session, library=library, claiming=claiming)
-        ),
-        keys=library.keys,
+) -> FrozenList[Owned]:
+    return FrozenList(
+        Owned(claiming=claiming, claim=claim)
+        for claiming in claimings
+        for claim in claims(session, library=library, claiming=claiming)
     )
+
+
+def by_check(
+    batch: Batch, *, claimings: Sequence[Claiming]
+) -> FrozenOrderedDict[str, FrozenList[Keyed[Subject, Key]]]:
     return FrozenOrderedDict(
         (
             claiming.check,
             FrozenList(
-                each for each in found if each.unit.check == claiming.check
+                each
+                for each in batch.keyed
+                if each.unit.check == claiming.check
             ),
         )
         for claiming in claimings
     )
+
+
+def own_tools(claiming: Claiming) -> FrozenOrderedSet[Tool]:
+    return FrozenOrderedSet((
+        *map(Tool, claiming.tools),
+        *((TOOLCHAIN,) if claiming.toolchain else ()),
+    ))
+
+
+def gated_of(owned: Owned, *, library: Opened) -> Gated | None:
+    claim = owned.claim
+    declared = replace(claim, keying=owned.claiming.keying)
+    match (
+        claimed_of(claim, keys=library.keys),
+        claimed_of(declared, keys=library.keys),
+    ):
+        case Claimed() as found, Claimed() as own:
+            return Gated(
+                unit=f"{claim.run.check} {named(claim.subject)}",
+                run=found.run,
+                reads=found.reads,
+                own=Own(
+                    reads=FrozenOrderedSet(own.reads),
+                    tools=own_tools(owned.claiming),
+                ),
+            )
+        case _:
+            return None
+
+
+def overreaching(
+    owned: Sequence[Owned], *, library: Opened, parent: Parent
+) -> FrozenList[str]:
+    touched = partial(touched_by, session=library.keys.session)
+    return FrozenList(
+        line
+        for each in owned
+        if (gated := gated_of(each, library=library)) is not None
+        and (line := overreached(gated, parent=parent, touched=touched))
+        is not None
+    )
+
+
+def parent_pins(
+    session: Session, *, commit: pygit2.Commit, root: Path
+) -> FrozenOrderedDict[Tool, Version]:
+    home = Path(session.run.home).resolve()
+    text = (
+        blob_at(commit, path=(home / PINS).relative_to(root).as_posix())
+        if home.is_relative_to(root)
+        else None
+    )
+    found = decode_pins(text.decode()) if text is not None else None
+    pins = found.value if isinstance(found, Ok) else session.run.pins
+    return pins_of(
+        FrozenList(pins.versions()),
+        pins=pins,
+        toolchain=session.declared.toolchain,
+    )
+
+
+def parent_of(session: Session) -> Parent | None:
+    match session.repo:
+        case Ok(repo):
+            pass
+        case _:
+            return None
+    commit = first_parent(repo)
+    if commit is None:
+        return None
+    root = Path(top(repo)).resolve()
+    return Parent(
+        paths=FrozenOrderedSet(
+            path
+            for changed in changed_since(repo, commit=commit)
+            if isinstance(path := parse_path(changed), RepoPath)
+        ),
+        pins=parent_pins(session, commit=commit, root=root),
+    )
+
+
+def overreach_of(
+    session: Session, *, owned: Sequence[Owned], library: Opened
+) -> FrozenList[str]:
+    if session.run.selection.mode != "verify":
+        return FrozenList()
+    match parent_of(session):
+        case Parent() as parent:
+            return overreaching(owned, library=library, parent=parent)
+        case _:
+            return FrozenList()
 
 
 def claimings_of(session: Session, *, project: Project) -> FrozenList[Claiming]:
@@ -588,7 +693,7 @@ def remembered(
         library=fresh,
         verdict=ran.verdict,
         ran=ran_units,
-        after=FrozenOrderedDict((each.unit, each.key) for each in after),
+        after=FrozenOrderedDict((each.unit, each.key) for each in after.keyed),
     )
     kept = notes.record(
         repo.value,
@@ -917,15 +1022,17 @@ def initial(
                 )
                 for claiming in claimings
             )
-            units = batch_keyed(
-                session,
-                library=library,
-                claimings=FrozenList(
-                    claiming
-                    for claiming in claimings
-                    if not untracked.get(claiming.check)
-                ),
+            kept = FrozenList(
+                claiming
+                for claiming in claimings
+                if not untracked.get(claiming.check)
             )
+            owned = owned_claims(session, library=library, claimings=kept)
+            batch = keyed(
+                FrozenList(each.claim for each in owned), keys=library.keys
+            )
+            units = by_check(batch, claimings=kept)
+            overreach = overreach_of(session, owned=owned, library=library)
             return State(
                 project=project,
                 library=library,
@@ -933,6 +1040,8 @@ def initial(
                 errors=FrozenList((
                     *errors,
                     *(line for lines in untracked.values() for line in lines),
+                    *batch.unknown,
+                    *overreach,
                 )),
                 lasted=lasted,
             )
@@ -958,17 +1067,6 @@ def initial(
     )
 
 
-def checker_of(
-    origin: Origin, *, repo: Result[Repository, GitFailure]
-) -> FrozenList[Reading]:
-    match repo, standards_home():
-        case Ok(found), Path() as home:
-            root = Path(top(found))
-            return checker_readings(origin, root=root, home=home)
-        case _:
-            return FrozenList()
-
-
 def run(started: Run, *, host: Host, unfetched: Failure | None = None) -> int:
     repo = repository(started.project)
     found = (
@@ -977,7 +1075,6 @@ def run(started: Run, *, host: Host, unfetched: Failure | None = None) -> int:
         else Lookup(keys=None)
     )
     context = context_of(started)
-    standards = standards_origin()
     session = Session(
         run=started,
         host=host,
@@ -985,8 +1082,6 @@ def run(started: Run, *, host: Host, unfetched: Failure | None = None) -> int:
         repo=repo,
         recorded=FrozenOrderedSet(found.keys or ()),
         durations=durations.location(repo, run=started),
-        standards=standards,
-        checker=checker_of(standards, repo=repo),
     )
     state = initial(
         session,

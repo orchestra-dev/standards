@@ -236,13 +236,15 @@ def test_a_fake_run_takes_a_language_a_selection_and_the_environment(
 
 
 def test_checks_run_over_the_project() -> None:
-    assert check("lint") == Check(name="lint", run=PASS)
+    assert check("lint") == Check(name="lint", run=PASS, checker=check)
     assert check("bad", command=FAIL).run == FAIL
 
     def step(_context: Context, *, selected: Sequence[str]) -> Verdict:
         return Verdict(status=Passed() if selected else Failed())
 
-    assert batch("test", step=step) == Check(name="test", run=step)
+    assert batch("test", step=step) == Check(
+        name="test", run=step, checker=step
+    )
 
 
 def test_a_note_is_named_by_the_first_forty_digits_of_its_key() -> None:

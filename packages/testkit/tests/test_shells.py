@@ -65,8 +65,11 @@ def test_running_a_check_returns_its_verdict_or_runs_its_step(
 ) -> None:
     given = context(work)
     skipped = Verdict(status=Skipped(reason=Reason(text="no tool")))
-    assert ran(Check(name="a", run=skipped), given=given) == skipped
-    step = Check(name="b", run=selected)
+    assert (
+        ran(Check(name="a", run=skipped, checker=Verdict), given=given)
+        == skipped
+    )
+    step = Check(name="b", run=selected, checker=selected)
     assert ran(step, given=given) == Verdict(
         status=Failed(reason=Reason(text=f"{work} "))
     )
@@ -76,7 +79,9 @@ def test_running_a_check_returns_its_verdict_or_runs_its_step(
 
 
 def test_a_check_that_runs_a_command_fails_naming_it(work: Path) -> None:
-    command = Check(name="lint", run=Command(argv=FrozenList(("x",))))
+    command = Check(
+        name="lint", run=Command(argv=FrozenList(("x",))), checker=Command
+    )
     with pytest.raises(AssertionError, match=r"^lint$"):
         _ = ran(command, given=context(work))
 

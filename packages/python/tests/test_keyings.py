@@ -1,22 +1,10 @@
 from collections.abc import Mapping
-from pathlib import Path, PurePosixPath
+from pathlib import Path
 from typing import Final, final
 
 import pytest
 from checks.plan.reads import Held, Keying, WholeFile
-from checks.runtime.holds import (
-    Installed,
-    InTree,
-    Opened,
-    Origin,
-    Revision,
-    checker_folders,
-    checker_readings,
-    claims_of,
-    keyed,
-    opened,
-    with_checker,
-)
+from checks.runtime.holds import Claiming, Opened, claims_of, keyed, opened
 from librarian.core.tree import File, RepoPath, parse_path
 from librarian.shell.interfaces.library import Keys
 from standards_testkit.shells import context
@@ -116,8 +104,9 @@ def keys_of(
     files = FrozenList(file_at(library.keys, path) for path in planted.paths)
     found = keyed(
         claims_of(
-            keying,
-            check="python check",
+            Claiming(
+                check="python check", keying=keying, checkers=FrozenList()
+            ),
             library=library,
             files=files,
             pins=FrozenOrderedDict(),
@@ -125,7 +114,7 @@ def keys_of(
         keys=library.keys,
     )
     return FrozenOrderedDict(
-        (subject_name(each.unit.subject), each.key) for each in found
+        (subject_name(each.unit.subject), each.key) for each in found.keyed
     )
 
 
@@ -365,45 +354,3 @@ def test_the_rest_of_a_dependency_leaves_purity_alone(
     edits = edited(path, old=old, new=new, files=WORKSPACE)
     purity = keyings.purity(context(workspace.root / workspace.project))
     assert changed(purity, root=workspace, edits=edits) == ()
-
-
-CHECKER: Final = "checks/src/checks/judge.py"
-SHIPPED: Final = "packages/python/config/rules/rule.yml"
-CHECKED: Final = FrozenOrderedDict({
-    **SOURCES,
-    CHECKER: "def judge():\n    return 1\n",
-    SHIPPED: "id: rule\n",
-})
-
-
-def checker_edit_rekeys(origin: Origin, *, root: Path) -> FrozenList[str]:
-    readings = checker_readings(origin, root=root, home=root)
-    keying = with_checker(keyings.LINT, checker=readings)
-    return changed(
-        keying,
-        root=root,
-        edits=edited(CHECKER, old="return 1", new="return 2", files=CHECKED),
-    )
-
-
-def test_an_in_tree_checker_edit_rekeys_every_lint_unit(tmp_path: Path) -> None:
-    root = tracked_project(tmp_path, files=CHECKED)
-    assert checker_edit_rekeys(InTree(), root=root) == (*A, *B)
-
-
-def test_an_installed_checker_keys_by_its_revision_alone(
-    tmp_path: Path,
-) -> None:
-    root = tracked_project(tmp_path, files=CHECKED)
-    installed = Installed(revision=Revision("abc123"))
-    assert checker_edit_rekeys(installed, root=root) == ()
-
-
-def test_in_tree_checkers_read_their_sources_and_shipped_config(
-    tmp_path: Path,
-) -> None:
-    root = tracked_project(tmp_path, files=CHECKED)
-    assert checker_folders(root, home=root) == (
-        PurePosixPath("checks/src"),
-        PurePosixPath("packages/python/config"),
-    )

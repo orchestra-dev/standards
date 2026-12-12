@@ -4,7 +4,7 @@ from typing import Final
 
 import pytest
 from checks.plan import reads
-from checks.runtime.holds import Opened, claims_of, keyed, opened
+from checks.runtime.holds import Claiming, Opened, claims_of, keyed, opened
 from checks.runtime.process import run
 from librarian.core.tree import SEPARATOR, File
 from librarian.shell.interfaces.library import Keys
@@ -67,8 +67,9 @@ def units_of(library: Opened) -> FrozenOrderedDict[str, str]:
     )
     found = keyed(
         claims_of(
-            keyings.TESTS,
-            check="python test",
+            Claiming(
+                check="python test", keying=keyings.TESTS, checkers=FrozenList()
+            ),
             library=library,
             files=files,
             pins=FrozenOrderedDict(),
@@ -77,7 +78,7 @@ def units_of(library: Opened) -> FrozenOrderedDict[str, str]:
     )
     return FrozenOrderedDict(
         (str(file.path), each.key)
-        for each in found
+        for each in found.keyed
         if isinstance(subject := each.unit.subject, reads.TestFile)
         for file in (subject.file,)
     )

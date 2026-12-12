@@ -1088,6 +1088,7 @@ def rule_check(
                 run=partial(row.judge, libraries=libraries, selected=libraries)
             ),
         ),
+        checker=row.judge,
         keying=row.keying,
     )
 
@@ -1134,10 +1135,14 @@ def checks(context: Context) -> FrozenList[Check]:
         Check(
             name="format",
             run=rustfmt(context, flags=("--check",)),
+            checker=rustfmt,
             keying=FORMAT,
+            toolchain=True,
             fix=rustfmt(context),
         ),
-        Check(name="lint", run=linted, keying=LINT),
+        Check(
+            name="lint", run=linted, checker=linted, keying=LINT, toolchain=True
+        ),
         *(
             rule_check(check, row=row, layered=layered)
             for check, row in RULES.items()
@@ -1145,17 +1150,21 @@ def checks(context: Context) -> FrozenList[Check]:
         Check(
             name="test",
             run=partial(nextested, check="test"),
+            checker=nextested,
             keying=CRATES,
             tools=FrozenList(("NEXTEST",)),
             parallel=True,
+            toolchain=True,
         ),
         *(
             (
                 Check(
                     name="doctest",
                     run=Whole(run=doctested),
+                    checker=doctested,
                     keying=CRATES,
                     parallel=True,
+                    toolchain=True,
                 ),
             )
             if has_library(context)
@@ -1164,16 +1173,24 @@ def checks(context: Context) -> FrozenList[Check]:
         Check(
             name="mutation",
             run=mutated,
+            checker=mutated,
             keying=CRATES,
             tools=FrozenList(("CARGO_MUTANTS",)),
             parallel=True,
+            toolchain=True,
         ),
         Check(
             name="unused-dependencies",
             run=Whole(run=unused_dependencies),
+            checker=unused_dependencies,
             tools=FrozenList(("CARGO_MACHETE",)),
         ),
-        Check(name=UNUSED_PUBLIC, run=Whole(run=unused_public_items)),
+        Check(
+            name=UNUSED_PUBLIC,
+            run=Whole(run=unused_public_items),
+            checker=unused_public_items,
+            toolchain=True,
+        ),
         duplication(context, formats="rust"),
         volume("rs"),
     ))

@@ -509,8 +509,10 @@ def types(context: Context, *, files: Sequence[str]) -> Check:
         run=Whole(run=partial(typed, files=files))
         if locked(context)
         else NO_LOCK,
+        checker=typed,
         keying=keyings.TYPES,
         tools=FrozenList(("BASEDPYRIGHT",)),
+        toolchain=True,
     )
 
 
@@ -583,8 +585,16 @@ def tested(context: Context, *, selected: Sequence[str]) -> Verdict:
 
 def tests(context: Context) -> FrozenList[Check]:
     if not locked(context):
-        return FrozenList((Check(name="test", run=NO_LOCK),))
-    return FrozenList((Check(name="test", run=tested, keying=keyings.TESTS),))
+        return FrozenList((Check(name="test", run=NO_LOCK, checker=tested),))
+    return FrozenList((
+        Check(
+            name="test",
+            run=tested,
+            checker=tested,
+            keying=keyings.TESTS,
+            toolchain=True,
+        ),
+    ))
 
 
 def survived(
@@ -718,7 +728,9 @@ def mutation(context: Context, *, sources: Sequence[str]) -> FrozenList[Check]:
             run=Whole(run=partial(mutated, sources=sources, selected=sources))
             if locked(context)
             else NO_LOCK,
+            checker=mutated,
             parallel=True,
+            toolchain=True,
         ),
     ))
 
@@ -995,13 +1007,11 @@ def rules(context: Context) -> FrozenOrderedDict[str, Rule[SourceJudge]]:
 
 
 def rule_check(check: str, *, row: Rule[SourceJudge], found: Sides) -> Check:
+    judged = partial(checked, check=check, judge=row.judge, files=found.files())
     return Check(
         name=check,
-        run=Whole(
-            run=partial(
-                checked, check=check, judge=row.judge, files=found.files()
-            )
-        ),
+        run=Whole(run=judged),
+        checker=judged,
         keying=row.keying,
         tools=row.tools,
         side=row.side,
@@ -1019,8 +1029,10 @@ def imports(context: Context) -> FrozenList[Check]:
         Check(
             name="imports",
             run=Command(argv=argv),
+            checker=imports,
             keying=keyings.IMPORTS,
             tools=FrozenList(("IMPORT_LINTER",)),
+            toolchain=locked(context),
         ),
     ))
 
@@ -1052,6 +1064,7 @@ def checks(context: Context) -> FrozenList[Check]:
         Check(
             name="format",
             run=Whole(run=partial(formatted, flags=("--check",))),
+            checker=formatted,
             keying=keyings.FORMAT,
             tools=FrozenList(("RUFF",)),
             fix=Whole(run=partial(formatted, flags=())),
@@ -1059,6 +1072,7 @@ def checks(context: Context) -> FrozenList[Check]:
         Check(
             name="lint",
             run=Whole(run=partial(linted, sources=found.files())),
+            checker=linted,
             keying=keyings.LINT,
             tools=FrozenList(("RUFF",)),
             fix=Whole(run=partial(relinted, sources=found.files())),

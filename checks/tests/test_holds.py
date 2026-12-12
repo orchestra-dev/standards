@@ -1,25 +1,18 @@
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from functools import partial
-from importlib.metadata import version
 from itertools import accumulate, pairwise
 from operator import contains
 from pathlib import Path, PurePosixPath
-from typing import Final
+from typing import Final, final
 
 from librarian.core.edges import EdgeKind
-from librarian.core.holds import Aspect, CheckRun, Read
-from librarian.core.keys import (
-    KEY_FORMAT,
-    CheckName,
-    Part,
-    Scope,
-    Tool,
-    Version,
-)
+from librarian.core.holds import Aspect, CheckRun, Claimed, Read
+from librarian.core.keys import CheckName, Key, Part, Scope, Tool, Version
 from librarian.core.selection import (
     ByField,
     ByPath,
     Closure,
+    Defines,
     Dependencies,
     Exactly,
     Locked,
@@ -28,17 +21,34 @@ from librarian.core.selection import (
     Settings,
     Under,
     Union,
+    UnknownName,
     UsedBy,
     Uses,
 )
+from librarian.core.selection import Named as Defined
 from librarian.core.settings import ConfigKey, KeyPath, key_path
-from librarian.core.symbols import Function, TopLevel
-from librarian.core.tree import Directory, File, RepoPath, Segment, parse_path
+from librarian.core.symbols import (
+    Function,
+    QualName,
+    Symbol,
+    TopLevel,
+    parse_qualname,
+)
+from librarian.core.tree import (
+    Directory,
+    File,
+    FileTree,
+    RepoPath,
+    Segment,
+    parse_path,
+)
+from librarian.core.tree import Untracked as LibraryUntracked
 from librarian.shell.interfaces.library import Keys
 from standards_testkit.fakes import FakeKeys
 from standards_testkit.helpers import PINS
-from standards_testkit.worktrees import tracked_project, write
+from standards_testkit.worktrees import track, tracked_project, write
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.record import record
 
 from checks.plan import reads
 from checks.plan.attribution import Untracked
@@ -48,6 +58,7 @@ from checks.plan.reads import (
     AtRoot,
     Base,
     Body,
+    Checker,
     Claims,
     Companion,
     Companions,
@@ -76,24 +87,21 @@ from checks.plan.reads import (
 )
 from checks.runtime.holds import (
     Claim,
-    Installed,
-    InTree,
+    Claiming,
     NoLibrarian,
     Opened,
-    Revision,
+    checker_read,
     claims_of,
     files_in,
     keyed,
     located,
     locates_of,
     opened,
-    origin_of,
     owner_in,
     part_at,
     pins_of,
     reads_of,
     run_of,
-    standards_origin,
     subjects_of,
     untracked_named,
 )
@@ -159,7 +167,6 @@ SOURCES: Final = FrozenOrderedDict({
     "src/exceptions.toml": '[[exception]]\npath = "src/a.py"\n',
 })
 FAKE: Final = FakeKeys.of(SOURCES)
-PINNED: Final = Installed(revision=Revision("abc"))
 
 SRC: Final = Part(path=ok_path("src"))
 
@@ -205,7 +212,7 @@ def run_at(subject: Subject) -> CheckRun:
         "python lint",
         subject=subject,
         part=SRC,
-        pins=pins_of(TOOLS, pins=PINS, standards=PINNED, toolchain="uv 1"),
+        pins=pins_of(TOOLS, pins=PINS, toolchain="uv 1"),
     )
 
 
@@ -488,7 +495,7 @@ def test_companions_read_each_tracked_file_and_setting_they_name() -> None:
     )
 
 
-def test_a_run_pins_the_tools_toolchain_standards_and_librarian() -> None:
+def test_a_run_pins_its_own_tools_and_toolchain_alone() -> None:
     subject = WholeFile(file=file_at(FAKE, "src/a.py"))
 
     assert run_at(subject) == CheckRun(
@@ -497,20 +504,31 @@ def test_a_run_pins_the_tools_toolchain_standards_and_librarian() -> None:
         pins=FrozenOrderedDict({
             Tool("RUFF"): Version(PINS.RUFF),
             Tool("toolchain"): Version("uv 1"),
-            Tool("checks"): Version("abc"),
-            Tool("librarian"): Version(KEY_FORMAT),
         }),
     )
 
 
-def test_keyed_keys_each_subject_over_its_reads() -> None:
+def test_a_check_that_runs_no_toolchain_is_not_pinned_by_it() -> None:
+    assert pins_of(TOOLS, pins=PINS, toolchain=None) == FrozenOrderedDict({
+        Tool("RUFF"): Version(PINS.RUFF)
+    })
+
+
+CHECKERS: Final = FrozenList((
+    Checker(module="checks.judge", qualname="judge"),
+))
+
+
+def test_keyed_keys_each_subject_over_its_reads_and_its_checker() -> None:
     subject = named(FAKE, "src/a.py", name="f")
     run = run_at(subject)
-    found = reads_of(LINT, subject=subject, keys=FAKE)
+    found = (
+        *reads_of(LINT, subject=subject, keys=FAKE),
+        checker_read(CHECKERS, tree=FAKE.tree),
+    )
+    claim = Claim(keying=LINT, subject=subject, run=run, checkers=CHECKERS)
 
-    assert keyed(
-        (Claim(keying=LINT, subject=subject, run=run),), keys=FAKE
-    ) == FrozenList((
+    assert keyed((claim,), keys=FAKE).keyed == FrozenList((
         Keyed(
             unit=Unit(check=CheckName("python lint"), subject=subject),
             key=FAKE.key(run, reads=found),
@@ -518,16 +536,88 @@ def test_keyed_keys_each_subject_over_its_reads() -> None:
     ))
 
 
+def defined(module: str, qualname: str) -> Defined:
+    found = parse_qualname(qualname)
+    assert isinstance(found, QualName)
+    return Defined(module=module, qualname=found)
+
+
+def test_a_checker_read_walks_what_the_check_function_calls() -> None:
+    checker = defined("checks.judge", "judge")
+    uses = Uses(of=Union(parts=FrozenList((checker,))), within=FAKE.all_symbols)
+
+    assert checker_read(CHECKERS, tree=FAKE.tree) == Read(
+        selection=Union(parts=FrozenList((checker, Closure(step=uses)))),
+        aspect=Aspect.BODY,
+    )
+
+
+@final
+@record
+class Renamed:
+    fake: FakeKeys
+
+    @property
+    def tree(self) -> FileTree:
+        return self.fake.tree
+
+    @property
+    def all_symbols(self) -> Defines:
+        return self.fake.all_symbols
+
+    def symbols_in(self, file: File) -> FrozenList[Symbol] | LibraryUntracked:
+        return self.fake.symbols_in(file)
+
+    def owner(self, file: File, *, line: int) -> Symbol | LibraryUntracked:
+        return self.fake.owner(file, line=line)
+
+    @staticmethod
+    def keys(
+        claims: Iterable[Claimed],
+    ) -> FrozenOrderedDict[Claimed, UnknownName]:
+        unknown = UnknownName(name=defined("checks.judge", "judge"))
+        return FrozenOrderedDict((claim, unknown) for claim in claims)
+
+    def test_key(self, run: CheckRun, *, test: File) -> Key:
+        return self.fake.test_key(run, test=test)
+
+
+def test_a_renamed_check_function_fails_instead_of_reusing_a_pass() -> None:
+    subject = named(FAKE, "src/a.py", name="f")
+    claim = Claim(
+        keying=LINT, subject=subject, run=run_at(subject), checkers=CHECKERS
+    )
+
+    found = keyed((claim,), keys=Renamed(fake=FAKE))
+
+    (line,) = found.unknown
+    assert found.keyed == ()
+    assert line.startswith("python lint: checks.judge:judge names no symbol")
+
+
+def test_a_checker_installed_from_a_registry_is_still_named_in_the_read() -> (
+    None
+):
+    registry = FrozenList((Checker(module="pytest", qualname="main"),))
+
+    read = checker_read(registry, tree=FAKE.tree)
+
+    assert isinstance(read.selection, Union)
+    assert defined("pytest", "main") in read.selection.parts
+
+
 def test_test_runs_key_a_test_file_by_its_recording() -> None:
     test = reads.TestFile(file=file_at(FAKE, "src/b.py"))
     other = WholeFile(file=file_at(FAKE, "src/b.py"))
     tested, plain = run_at(test), run_at(other)
     claims = FrozenList(
-        Claim(keying=reads.TestRuns(), subject=subject, run=run)
+        Claim(
+            keying=reads.TestRuns(), subject=subject, run=run, checkers=CHECKERS
+        )
         for subject, run in ((test, tested), (other, plain))
     )
 
-    assert FrozenList(each.key for each in keyed(claims, keys=FAKE)) == (
+    assert FrozenList(each.key for each in keyed(claims, keys=FAKE).keyed) == (
         FAKE.test_key(tested, test=test.file),
         FAKE.key(plain, reads=()),
     )
@@ -565,37 +655,26 @@ def test_a_line_in_a_file_librarian_has_not_read_is_untracked() -> None:
     assert owner(PurePosixPath("src/a.py"), line=5) == Untracked()
 
 
-def test_a_git_install_is_pinned_by_its_commit_and_the_tree_by_name() -> None:
-    found = origin_of("librarian")
-
-    assert standards_origin() == InTree()
-    assert isinstance(found, Installed)
-    assert len(found.revision) == len("0" * 40)
-
-
-def test_a_registry_install_is_pinned_by_its_version() -> None:
-    assert (origin_of("pytest"), origin_of("no-such-distribution")) == (
-        Installed(revision=Revision(version("pytest"))),
-        InTree(),
-    )
-
-
 def test_opening_outside_a_checkout_has_no_librarian(tmp_path: Path) -> None:
     assert opened(tmp_path, root=tmp_path) == NoLibrarian(project=tmp_path)
 
 
-def lint_keys(keys: Keys) -> FrozenOrderedDict[str, str]:
+NO_CHECKERS: Final[FrozenList[Checker]] = FrozenList()
+
+
+def lint_keys(
+    keys: Keys, *, checkers: FrozenList[Checker] = NO_CHECKERS
+) -> FrozenOrderedDict[str, str]:
     files = (file_at(keys, "src/a.py"), file_at(keys, "src/b.py"))
     found = keyed(
         claims_of(
-            LINT,
-            check="python lint",
+            Claiming(check="python lint", keying=LINT, checkers=checkers),
             library=Opened(keys=keys, part=SRC),
             files=files,
             pins=run_at(WholePart(part=SRC)).pins,
         ),
         keys=keys,
-    )
+    ).keyed
     return FrozenOrderedDict(
         (str(each.unit.subject.symbol.id), each.key)
         for each in found
@@ -717,14 +796,15 @@ def test_a_named_folder_read_for_presence_reads_what_it_holds() -> None:
 def command_key(keys: Keys) -> str:
     (found,) = keyed(
         claims_of(
-            NAMED,
-            check="python ip-scrub",
+            Claiming(
+                check="python ip-scrub", keying=NAMED, checkers=FrozenList()
+            ),
             library=Opened(keys=keys, part=SRC),
             files=(),
             pins=run_at(WholePart(part=SRC)).pins,
         ),
         keys=keys,
-    )
+    ).keyed
     return found.key
 
 
@@ -799,3 +879,88 @@ def test_a_subject_is_named_by_its_file_symbol_or_part() -> None:
             ),
         )
     ) == ("src/a.py", "src/a.py", "src/a.py::f", "src", ".")
+
+
+CALLER: Final = (
+    "from ruled.shared import helper\n\n\ndef check():\n    return helper()\n"
+)
+RULED: Final = FrozenOrderedDict({
+    **SOURCES,
+    "pyproject.toml": f'[project]\nname = "ruled"\n\n{ROOT_CONFIG}',
+    "src/ruled/__init__.py": "",
+    "src/ruled/first.py": CALLER,
+    "src/ruled/second.py": CALLER,
+    "src/ruled/shared.py": "def helper():\n    return 1\n",
+})
+FIRST: Final = FrozenList((Checker(module="ruled.first", qualname="check"),))
+SECOND: Final = FrozenList((Checker(module="ruled.second", qualname="check"),))
+
+
+def rule_keys(keys: Keys) -> FrozenOrderedDict[str, str]:
+    return FrozenOrderedDict(
+        (f"{rule} {name}", key)
+        for rule, checkers in (("first", FIRST), ("second", SECOND))
+        for name, key in lint_keys(keys, checkers=checkers).items()
+    )
+
+
+def rules_moved(
+    tmp_path: Path, *, path: str, old: str, new: str
+) -> FrozenOrderedSet[str]:
+    root = tracked_project(tmp_path, files=RULED)
+    first = opened(root, root=root)
+    assert isinstance(first, Opened)
+    before = rule_keys(first.keys)
+    edit = FrozenOrderedDict({path: RULED[path].replace(old, new)})
+    write(root, files=edit)
+    return FrozenOrderedSet(
+        name.split(" ")[0]
+        for name in changed(before, rule_keys(refreshed(first.keys)))
+    )
+
+
+def test_editing_one_rule_rekeys_only_that_rules_units(tmp_path: Path) -> None:
+    moved = rules_moved(
+        tmp_path,
+        path="src/ruled/first.py",
+        old="return helper()",
+        new="return 2",
+    )
+
+    assert moved == FrozenOrderedSet(("first",))
+
+
+def test_editing_what_both_rules_call_rekeys_both(tmp_path: Path) -> None:
+    moved = rules_moved(
+        tmp_path, path="src/ruled/shared.py", old="return 1", new="return 3"
+    )
+
+    assert moved == FrozenOrderedSet(("first", "second"))
+
+
+def corpus_key(keys: Keys) -> str:
+    (found,) = keyed(
+        claims_of(
+            Claiming(check="python parts", keying=CORPUS, checkers=FIRST),
+            library=Opened(keys=keys, part=SRC),
+            files=(),
+            pins=run_at(WholePart(part=SRC)).pins,
+        ),
+        keys=keys,
+    ).keyed
+    return found.key
+
+
+def test_a_new_root_doc_rekeys_only_checks_that_read_it(tmp_path: Path) -> None:
+    root = tracked_project(tmp_path, files=RULED)
+    first = opened(root, root=root)
+    assert isinstance(first, Opened)
+    lint, corpus = rule_keys(first.keys), corpus_key(first.keys)
+    write(root, files=FrozenOrderedDict({"NOTES.md": "# notes\n"}))
+    track(root / "NOTES.md")
+    after = refreshed(first.keys)
+
+    assert (changed(lint, rule_keys(after)), corpus_key(after) != corpus) == (
+        (),
+        True,
+    )

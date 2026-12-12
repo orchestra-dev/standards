@@ -642,6 +642,7 @@ def workflow(context: Context) -> Check:
     return Check(
         name="workflows",
         run=Whole(run=actionlint) if steps else NO_WORKFLOWS,
+        checker=actionlint,
         keying=workflow_keying(context, steps=steps),
         tools=FrozenList(FETCHED.values()),
     )
@@ -853,6 +854,7 @@ def covered(context: Context) -> Verdict:
 def duplication(context: Context, *, formats: str) -> Check:
     return Check(
         name="duplication",
+        checker=duplication,
         run=Command(
             argv=FrozenList((
                 "npx",
@@ -874,6 +876,7 @@ def duplication(context: Context, *, formats: str) -> Check:
 def volume(extensions: str) -> Check:
     return Check(
         name="volume",
+        checker=volume,
         run=Command(
             argv=FrozenList((
                 "scc",
@@ -1321,6 +1324,7 @@ def rule_cases(context: Context) -> FrozenList[Check]:
         Check(
             name=RULE_CASES,
             run=Whole(run=partial(cased, selected=rules)),
+            checker=cased,
             keying=cases_keying(context, found=found),
             tools=FrozenList(("AST_GREP",)),
         ),
@@ -1408,6 +1412,7 @@ def skills_check(context: Context, *, loaders: Mapping[str, Loader]) -> Check:
         run=worktree_step(
             context, step=partial(skills_drifted, loaders=loaders)
         ),
+        checker=skills_drifted,
         keying=skills_keying(context, loaders=loaders),
     )
 
@@ -1437,10 +1442,16 @@ def repository_checks(
     })
     keyed = keyings(context)
     return FrozenList((
-        Check(name="exceptions", run=Whole(run=policy), keying=WHOLE_PART),
+        Check(
+            name="exceptions",
+            run=Whole(run=policy),
+            checker=policy,
+            keying=WHOLE_PART,
+        ),
         Check(
             name=RULES,
             run=Whole(run=scan),
+            checker=scan,
             keying=rules_keying(context, reads=rule_reads),
             tools=FrozenList(("AST_GREP",)),
         ),
@@ -1450,6 +1461,7 @@ def repository_checks(
             Check(
                 name=check,
                 run=worktree_step(context, step=step),
+                checker=step,
                 keying=keyed.get(check, CORPUS),
             )
             for check, step in worktree_checks.items()

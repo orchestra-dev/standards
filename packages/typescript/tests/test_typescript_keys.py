@@ -5,7 +5,7 @@ lazy from collections.abc import Mapping, Sequence
 
 from checks.plan import reads
 from checks.plan.reads import Keying, named
-from checks.runtime.holds import Opened, claims_of, keyed, opened
+from checks.runtime.holds import Claiming, Opened, claims_of, keyed, opened
 from librarian.core.keys import Part
 from librarian.core.tree import File, RepoPath, parse_path
 from librarian.shell.interfaces.library import Keys
@@ -104,8 +104,9 @@ def keys_of(
 ) -> FrozenOrderedDict[str, str]:
     found = keyed(
         claims_of(
-            keying,
-            check="typescript check",
+            Claiming(
+                check="typescript check", keying=keying, checkers=FrozenList()
+            ),
             library=Opened(keys=keys, part=ROOT),
             files=FrozenList(file_at(keys, each) for each in subjects),
             pins=FrozenOrderedDict(),
@@ -113,7 +114,7 @@ def keys_of(
         keys=keys,
     )
     return FrozenOrderedDict(
-        (named(each.unit.subject), each.key) for each in found
+        (named(each.unit.subject), each.key) for each in found.keyed
     )
 
 

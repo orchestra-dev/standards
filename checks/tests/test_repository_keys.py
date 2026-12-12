@@ -9,7 +9,14 @@ from std.collections import FrozenList, FrozenOrderedDict
 
 from checks.languages.shared import repository_checks
 from checks.plan.reads import named
-from checks.runtime.holds import Opened, claims_of, files_in, keyed, opened
+from checks.runtime.holds import (
+    Claiming,
+    Opened,
+    claims_of,
+    files_in,
+    keyed,
+    opened,
+)
 from checks.runtime.runner import wanted_of
 lazy from checks.base.values import Verdict
 lazy from checks.plan.declaration import Check, Context
@@ -48,11 +55,14 @@ def unit_keys(
         wanted=wanted_of(keying, otherwise=code),
     )
     claims = claims_of(
-        keying, check=name, library=found, files=files, pins=FrozenOrderedDict()
+        Claiming(check=name, keying=keying, checkers=FrozenList()),
+        library=found,
+        files=files,
+        pins=FrozenOrderedDict(),
     )
     return FrozenOrderedDict(
         (named(each.unit.subject), each.key)
-        for each in keyed(claims, keys=found.keys)
+        for each in keyed(claims, keys=found.keys).keyed
     )
 
 

@@ -225,7 +225,7 @@ def flaky(context: Context, *, selected: Sequence[str]) -> Verdict:
 def test_a_test_that_passed_on_its_retry_is_flaky_and_recorded(
     work: Path,
 ) -> None:
-    tests = Check(name="test", run=flaky)
+    tests = Check(name="test", run=flaky, checker=flaky)
     found = run_fake(work, fake=(tests,))
     (result,) = found.checks
     assert result.status == "flaky"
@@ -267,8 +267,8 @@ def test_a_step_that_cannot_run_here_fails_when_it_names_a_fix(
     work: Path,
 ) -> None:
     checks = (
-        Check(name="mutation", run=Whole(run=unable)),
-        Check(name="unused", run=Whole(run=nothing)),
+        Check(name="mutation", run=Whole(run=unable), checker=unable),
+        Check(name="unused", run=Whole(run=nothing), checker=nothing),
     )
     in_ci = run_fake(work, fake=checks)
     assert in_ci.statuses() == (
@@ -283,6 +283,7 @@ def test_a_declared_verdict_is_reported_and_nothing_runs(work: Path) -> None:
     types = Check(
         name="types",
         run=Verdict(status=Skipped(reason=Reason(text="no uv.lock"))),
+        checker=Verdict,
     )
     found = run_fake(work, fake=(types,))
     (result,) = found.checks
@@ -296,7 +297,11 @@ def test_a_declared_verdict_is_reported_and_nothing_runs(work: Path) -> None:
 
 
 def test_only_the_chosen_checks_run(work: Path) -> None:
-    checks = (check("format"), check("lint"), Check(name="mutation", run=FAIL))
+    checks = (
+        check("format"),
+        check("lint"),
+        Check(name="mutation", run=FAIL, checker=Command),
+    )
     found = run_fake(
         work, fake=checks, selection=Selection(checks=FrozenList(("lint",)))
     )
@@ -320,8 +325,8 @@ def test_an_unknown_check_ends_the_run_as_an_error_before_any_runs(
 
 
 def test_a_check_the_run_leaves_out_is_not_keyed(work: Path) -> None:
-    mutation = Check(name="mutation", run=FAIL)
-    unpicked = Check(name="types", run=FAIL)
+    mutation = Check(name="mutation", run=FAIL, checker=Command)
+    unpicked = Check(name="types", run=FAIL, checker=Command)
     found = run_fake(
         work,
         fake=(check("lint"), mutation, unpicked),
@@ -382,7 +387,7 @@ def test_an_untracked_file_in_the_project_leaves_the_key(work: Path) -> None:
 
 def test_an_untracked_exception_leaves_the_key(work: Path) -> None:
     write(work / "project/shared.py", text="def kept() -> None: ...\n")
-    tests_lint = Check(name="lint", run=PASS, side="tests")
+    tests_lint = Check(name="lint", run=PASS, side="tests", checker=Command)
     fake = FakeLanguage(declared=FrozenList((tests_lint,)))
     clean = synced_run(started(work, fake=fake), kept=host(work))
     (before,) = told(work, status=clean).checks
@@ -641,6 +646,7 @@ def workspace() -> FakeLanguage:
             Check(
                 name="types",
                 run=Verdict(status=Skipped(reason=Reason(text="no lock"))),
+                checker=Verdict,
             ),
             check("test", command=FAIL),
         )),
@@ -685,6 +691,7 @@ def test_a_plan_that_cannot_be_made_is_an_error_told_on_stderr(
     failed = Check(
         name="core",
         run=Verdict(status=Failed(reason=Reason(text="no metadata"))),
+        checker=Verdict,
     )
     declared = run_fake(work, fake=(failed,), selection=PLAN)
     assert declared.status == 2
@@ -865,7 +872,7 @@ def sleeping(context: Context) -> Verdict:
 def test_a_check_past_its_budget_fails_with_its_time_and_log(
     work: Path,
 ) -> None:
-    slow = Check(name="slow", run=Whole(run=sleeping))
+    slow = Check(name="slow", run=Whole(run=sleeping), checker=sleeping)
     found = run_fake(work, fake=(slow,), ceiling=1)
     (result,) = found.of("slow")
     assert result.status == "failed"
@@ -885,7 +892,10 @@ def test_a_check_that_meets_a_file_not_in_utf8_fails_naming_it(
     work: Path,
 ) -> None:
     found = run_fake(
-        work, fake=(Check(name="read", run=Whole(run=unreadable)),)
+        work,
+        fake=(
+            Check(name="read", run=Whole(run=unreadable), checker=unreadable),
+        ),
     )
     (result,) = found.of("read")
     assert result.status == "failed"
@@ -1005,8 +1015,8 @@ def test_a_parallel_check_is_given_its_part_slot_and_every_free_one(
         return Verdict(status=Passed())
 
     checks = (
-        Check(name="test", run=Whole(run=seen), parallel=True),
-        Check(name="lint", run=Whole(run=seen)),
+        Check(name="test", run=Whole(run=seen), parallel=True, checker=seen),
+        Check(name="lint", run=Whole(run=seen), checker=seen),
     )
     assert run_fake(work, fake=checks).status == 0
     assert given.seen() == (pool.cores(), 1)
@@ -1016,7 +1026,12 @@ def test_a_parallel_check_is_given_its_part_slot_and_every_free_one(
             run_fake(
                 work,
                 fake=(
-                    Check(name="format", run=Whole(run=seen), parallel=True),
+                    Check(
+                        name="format",
+                        run=Whole(run=seen),
+                        parallel=True,
+                        checker=seen,
+                    ),
                 ),
             ).status
             == 0
@@ -1065,6 +1080,7 @@ def test_runs_hand_the_step_only_their_stale_test_files(work: Path) -> None:
         name="test",
         run=tested,
         keying=reads.TestRuns(files=reads.Matching(wanted=collected_module)),
+        checker=tested,
     )
     assert run_fake(work, fake=(tests,)).statuses() == (
         ("test", "tests/test_a.py", "passed"),

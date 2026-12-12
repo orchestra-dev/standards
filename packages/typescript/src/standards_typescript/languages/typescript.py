@@ -817,13 +817,16 @@ def format_check(context: Context) -> Check:
         return Check(
             name="format",
             run=Verdict(status=Failed(reason=Reason(text=str(found.error)))),
+            checker=formatted,
         )
     scoped = found.value
     return Check(
         name="format",
         run=partial(formatted, owners=scoped.owners),
+        checker=formatted,
         keying=FORMAT,
         tools=FrozenList(("OXFMT",)),
+        toolchain=True,
         fix=Whole(run=reformatted),
     )
 
@@ -1958,18 +1961,24 @@ def mutation_checks(context: Context) -> FrozenList[Check]:
     found = mutable(context)
     if isinstance(found, Err):
         failed = Verdict(status=Failed(reason=Reason(text=found.error.message)))
-        return FrozenList((Check(name="mutation", run=failed),))
+        return FrozenList((
+            Check(name="mutation", run=failed, checker=mutated),
+        ))
     sources = found.value
     if not sources:
-        return FrozenList((Check(name="mutation", run=NO_SCRIPTS),))
+        return FrozenList((
+            Check(name="mutation", run=NO_SCRIPTS, checker=mutated),
+        ))
     return FrozenList((
         Check(
             name="mutation",
             run=Whole(run=partial(mutated, sources=sources, selected=sources))
             if Path(context.project, MANIFEST).is_file()
             else NO_MANIFEST,
+            checker=mutated,
             tools=STRYKER_TOOLS,
             parallel=True,
+            toolchain=True,
         ),
     ))
 
@@ -1988,28 +1997,36 @@ def workspace_packages(context: Context) -> FrozenList[str]:
 TYPES: Final = Check(
     name="types",
     run=Whole(run=typed),
+    checker=typed,
     keying=TYPES_KEYING,
     tools=FrozenList(("TYPESCRIPT", "EFFECT_TSGO")),
+    toolchain=True,
 )
 PACKAGE_CHECKS: Final = FrozenList((
     Check(
         name="unused",
         run=Whole(run=unused),
+        checker=unused,
         keying=UNUSED_KEYING,
         tools=KNIP_TOOLS,
         side="sources",
+        toolchain=True,
     ),
     Check(
         name="unused-tests",
         run=Whole(run=unused_tests),
+        checker=unused_tests,
         keying=UNUSED_KEYING,
         tools=KNIP_TOOLS,
+        toolchain=True,
     ),
     Check(
         name="test",
         run=Whole(run=partial(vitested, check="test")),
+        checker=vitested,
         keying=TestRuns(),
         tools=VITEST_TOOLS,
+        toolchain=True,
         side="tests",
         parallel=True,
     ),
@@ -2023,7 +2040,12 @@ def checks(context: Context) -> FrozenList[Check]:
         ),
         format_check(context),
         Check(
-            name="lint", run=Whole(run=linted), keying=LINT, tools=LINT_TOOLS
+            name="lint",
+            run=Whole(run=linted),
+            checker=linted,
+            keying=LINT,
+            tools=LINT_TOOLS,
+            toolchain=True,
         ),
         *((TYPES,) if Path(context.project, COMPILER).is_file() else ()),
         *(PACKAGE_CHECKS if Path(context.project, MANIFEST).is_file() else ()),

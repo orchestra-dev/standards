@@ -3,7 +3,7 @@ from pathlib import Path
 from typing import Final
 
 from checks.plan.reads import named
-from checks.runtime.holds import Opened, claims_of, files_in, keyed
+from checks.runtime.holds import Claiming, Opened, claims_of, files_in, keyed
 from librarian.core.keys import Part
 from librarian.core.tree import RepoPath, Segment
 from librarian.shell.interfaces.library import Keys
@@ -79,8 +79,7 @@ def keys_of(
 ) -> FrozenOrderedDict[str, str]:
     found = keyed(
         claims_of(
-            keying,
-            check="rust check",
+            Claiming(check="rust check", keying=keying, checkers=FrozenList()),
             library=Opened(keys=keys, part=part),
             files=files_in(keys.tree, part=part, wanted=rust),
             pins=FrozenOrderedDict(),
@@ -88,7 +87,7 @@ def keys_of(
         keys=keys,
     )
     return FrozenOrderedDict(
-        (named(each.unit.subject), each.key) for each in found
+        (named(each.unit.subject), each.key) for each in found.keyed
     )
 
 
