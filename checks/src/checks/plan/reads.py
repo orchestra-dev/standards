@@ -7,6 +7,7 @@ lazy from collections.abc import Callable, Hashable, Sequence
 from librarian.core import settings
 from librarian.core.edges import EdgeKind
 from librarian.core.settings import ConfigKey, KeyPath
+from librarian.core.symbols import SymbolKind
 from std.collections import FrozenList, FrozenOrderedSet
 from std.record import record
 lazy from librarian.core.keys import CheckName, Key, Part
@@ -206,6 +207,13 @@ class Matching:
 
 type SubjectFiles = LanguageFiles | Matching
 
+FUNCTIONS: Final = FrozenOrderedSet((SymbolKind.FUNCTION,))
+DEFINITIONS: Final = FrozenOrderedSet((
+    SymbolKind.FUNCTION,
+    SymbolKind.CLASS,
+    SymbolKind.CONSTANT,
+))
+
 
 class Grain(StrEnum):
     FILE = auto()
@@ -230,6 +238,10 @@ class TestRuns:
 @record
 class Covered:
     readings: FrozenList[Reading]
+    files: SubjectFiles = field(default_factory=LanguageFiles)
+    kinds: FrozenOrderedSet[SymbolKind] = field(
+        default_factory=lambda: FUNCTIONS
+    )
 
 
 @final

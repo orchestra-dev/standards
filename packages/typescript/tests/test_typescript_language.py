@@ -15,6 +15,7 @@ from checks.base.values import Failed, Finding, Passed, Skipped, Verdict
 from checks.plan.declaration import (
     NO_TOOLS,
     Context,
+    Definition,
     Finished,
     Invocation,
     Tools,
@@ -345,12 +346,34 @@ def named(context: Context, name: str) -> Check:
 
 
 def ran(context: Context, check: str, selected: Sequence[str]) -> Verdict:
-    return verdicts.ran(named(context, check), given=context, selected=selected)
+    return verdicts.ran(
+        named(context, check),
+        given=context,
+        selected=selected,
+        definitions=(A,),
+    )
 
 
-def mutation_ran(context: Context, selected: Sequence[str]) -> Verdict:
+def definition(path: str, name: str, *, lines: tuple[int, int]) -> Definition:
+    first, last = lines
+    return Definition(
+        scope=f"{path}::{name}",
+        path=path,
+        name=FrozenList((name,)),
+        first=first,
+        last=last,
+    )
+
+
+A: Final = definition("src/a.ts", "a", lines=(1, 4))
+B: Final = definition("src/b.ts", "b", lines=(1, 1))
+
+
+def mutation_ran(
+    context: Context, definitions: Sequence[Definition]
+) -> Verdict:
     sources = ok(mutable(context))
-    return mutated(context, sources=sources, selected=selected)
+    return mutated(context, sources=sources, definitions=definitions)
 
 
 def test_the_typescript_language_is_declared() -> None:
@@ -1439,34 +1462,28 @@ def test_mutation_reports_the_mutants_the_stryker_report_shows(
         })
     )
     node = Node(texts=FrozenOrderedDict({"stryker": reported}))
-    verdict = mutation_ran(given(npx, node), FrozenList())
     survivors = FrozenList((
         Finding(
             rule="stryker/Survived",
-            message="EqualityOperator mutant survived: b !== 1",
+            message="EqualityOperator mutant survived: b !== 1 (line 1)",
             path=PurePosixPath("src/a.ts"),
             line=1,
         ),
         Finding(
             rule="stryker/NoCoverage",
-            message="EqualityOperator mutant ran under no test",
+            message="EqualityOperator mutant ran under no test (line 2)",
             path=PurePosixPath("src/a.ts"),
-            line=2,
+            line=1,
         ),
     ))
-    assert verdict == Verdict(status=Failed(), findings=survivors)
-    selected = FrozenList(("src/a.ts", "src/b.ts"))
-    assert mutation_ran(given(npx, node), selected) == Verdict(
+    assert mutation_ran(given(npx, node), (A, B)) == Verdict(
         status=Failed(),
         findings=survivors,
-        passed=FrozenList(("src/b.ts",)),
-        owned=FrozenOrderedDict({
-            "src/a.ts": survivors,
-            "src/b.ts": FrozenList(),
-        }),
+        passed=FrozenList((B.scope,)),
+        owned=FrozenOrderedDict({A.scope: survivors, B.scope: FrozenList()}),
     )
     report = (npx.parent / "logs/stryker.json").as_posix()
-    call, _ = npx_calls(npx)
+    (call,) = npx_calls(npx)
     assert call == (
         "--no-install stryker run node_modules/.cache/standards/stryker.config.mjs"
         " --concurrency 1"
@@ -1476,6 +1493,7 @@ def test_mutation_reports_the_mutants_the_stryker_report_shows(
         STANDARDS / "packages/typescript/config/stryker.config.json"
     ).as_uri()
     assert f'import config from "{standard}"' in config
+    assert 'mutate: [...["src/a.ts:1-4", "src/b.ts:1-1"], ...[]]' in config
     assert 'configFile: "node_modules/.cache/standards/vitest.config.ts"' in (
         config
     )
@@ -1483,15 +1501,39 @@ def test_mutation_reports_the_mutants_the_stryker_report_shows(
     assert '"StringLiteral"' in config
     log = (npx.parent / "logs/mutation.log").read_text(encoding="utf-8")
     assert "stryker printed" in log
-    assert (
-        "src/a.ts: kill score 50% (2 of 4 counted mutants killed) is below 80%"
-        in log
+    scored = (
+        "src/a.ts::a: kill score 50% (2 of 4 counted mutants killed) is below"
+        " 80%"
     )
+    assert scored in log
 
 
-def test_mutation_passes_a_file_at_its_kill_score_naming_its_survivor(
+def test_a_mutant_counts_for_the_innermost_function_that_holds_it(
     npx: Path,
 ) -> None:
+    outer = definition("src/a.ts", "outer", lines=(1, 9))
+    inner = definition("src/a.ts", "inner", lines=(3, 5))
+    reported = stryker_report(
+        FrozenOrderedDict({
+            "src/a.ts": FrozenList((
+                mutant("Survived", 4),
+                mutant("Killed", 7),
+                mutant("Killed", 12),
+            ))
+        })
+    )
+    node = Node(texts=FrozenOrderedDict({"stryker": reported}))
+    verdict = mutation_ran(given(npx, node), (outer, inner))
+    assert verdict.passed == (outer.scope,)
+    (found,) = verdict.findings
+    assert found.line == inner.first
+    alone = mutation_ran(given(npx, node), (outer,))
+    assert alone.passed == ()
+    (held,) = alone.findings
+    assert held.line == outer.first
+
+
+def test_mutation_passes_a_function_at_its_kill_score(npx: Path) -> None:
     survived = mutant("Survived", 5)
     killed = FrozenList(mutant("Killed", line) for line in range(1, 5))
     node = Node(
@@ -1501,27 +1543,13 @@ def test_mutation_passes_a_file_at_its_kill_score_naming_its_survivor(
             )
         })
     )
-    survivor = Finding(
-        rule="stryker/Survived",
-        message="EqualityOperator mutant survived",
-        path=PurePosixPath("src/a.ts"),
-        line=5,
-    )
-    assert mutation_ran(given(npx, node), FrozenList(("src/a.ts",))) == Verdict(
+    whole = definition("src/a.ts", "a", lines=(1, 5))
+    assert mutation_ran(given(npx, node), (whole,)) == Verdict(
         status=Passed(),
-        findings=FrozenList((survivor,)),
-        owned=FrozenOrderedDict({"src/a.ts": FrozenList((survivor,))}),
+        passed=FrozenList((whole.scope,)),
+        owned=FrozenOrderedDict({whole.scope: FrozenList()}),
     )
-    unmutated = Node(
-        texts=FrozenOrderedDict({
-            "stryker": stryker_report(
-                FrozenOrderedDict({"src/a.ts": FrozenList()})
-            )
-        })
-    )
-    assert mutation_ran(given(npx, unmutated), FrozenList()) == Verdict(
-        status=Passed()
-    )
+    assert mutation_ran(given(npx, node), ()) == Verdict(status=Passed())
 
 
 @pytest.mark.parametrize(
@@ -1534,8 +1562,10 @@ def test_mutation_wraps_the_stryker_config_the_project_keeps(
     node = Node(
         texts=FrozenOrderedDict({"stryker": stryker_report(EMPTY_MAPPING)})
     )
-    assert mutation_ran(given(npx, node), FrozenList()) == Verdict(
-        status=Passed()
+    assert mutation_ran(given(npx, node), (A,)) == Verdict(
+        status=Passed(),
+        passed=FrozenList((A.scope,)),
+        owned=FrozenOrderedDict({A.scope: FrozenList()}),
     )
     config = generated_config(npx, "stryker.config.mjs")
     assert f'import config from "{(npx / kept).resolve().as_uri()}"' in config
@@ -1560,18 +1590,33 @@ def test_mutation_fails_without_a_report_and_audits_nothing(
         texts=FrozenOrderedDict({"stryker": reported}),
         statuses=FrozenOrderedDict({"stryker": status}),
     )
-    assert mutation_ran(given(npx, node), FrozenList()) == Verdict(
-        status=Failed()
-    )
+    assert mutation_ran(given(npx, node), (A,)) == Verdict(status=Failed())
     assert len(npx_calls(npx)) == 1
     malformed = Node(texts=FrozenOrderedDict({"stryker": "not json"}))
-    verdict = mutation_ran(given(npx, malformed), FrozenList())
+    verdict = mutation_ran(given(npx, malformed), (A,))
     assert isinstance(verdict.status, Failed)
     assert not verdict.findings
 
 
+def assert_audited(npx: Path) -> None:
+    _, audit = npx_calls(npx)
+    assert audit == (
+        "--no-install stryker run node_modules/.cache/standards/stryker.audit.mjs"
+        " --logLevel info --fileLogLevel off --concurrency 1"
+    )
+    scope = npx / "node_modules/.cache/standards/stryker-scope.config.mjs"
+    standard = (
+        STANDARDS / "packages/typescript/config/shell/stryker-scope.config.mjs"
+    )
+    assert scope.read_bytes() == standard.read_bytes()
+    report = (npx.parent / "logs/stryker-audit.json").as_posix()
+    config = generated_config(npx, "stryker.audit.mjs")
+    assert f'jsonReporter: {{ fileName: "{report}" }}' in config
+    assert 'mutate: [...["src/a.ts"], ...[]]' in config
+
+
 @pytest.mark.parametrize("live", FrozenList((True, False)))
-def test_mutation_audits_an_exception_against_every_mutant(
+def test_mutation_audits_an_exception_against_every_mutant_of_its_file(
     npx: Path, *, live: bool
 ) -> None:
     write(
@@ -1595,27 +1640,20 @@ def test_mutation_audits_an_exception_against_every_mutant(
             "stryker-scope": '["src/a.ts"]',
         })
     )
-    verdict = mutation_ran(given(npx, node), FrozenList())
-    _, audit = npx_calls(npx)
-    assert audit == (
-        "--no-install stryker run node_modules/.cache/standards/stryker.audit.mjs"
-        " --logLevel info --fileLogLevel off --concurrency 1"
-    )
-    scope = npx / "node_modules/.cache/standards/stryker-scope.config.mjs"
-    standard = (
-        STANDARDS / "packages/typescript/config/shell/stryker-scope.config.mjs"
-    )
-    assert scope.read_bytes() == standard.read_bytes()
-    report = (npx.parent / "logs/stryker-audit.json").as_posix()
-    config = generated_config(npx, "stryker.audit.mjs")
-    assert f'jsonReporter: {{ fileName: "{report}" }}' in config
+    verdict = mutation_ran(given(npx, node), (A,))
+    assert_audited(npx)
     if live:
-        assert verdict == Verdict(status=Passed())
+        assert verdict == Verdict(
+            status=Passed(),
+            passed=FrozenList((A.scope,)),
+            owned=FrozenOrderedDict({A.scope: FrozenList()}),
+        )
         return
     assert isinstance(verdict.status, Failed)
     (finding,) = verdict.findings
     assert finding.rule == "stale-exception"
     assert finding.message.startswith("(src/a.ts, mutation)")
+    assert verdict.passed == ()
 
 
 def test_mutation_fails_naming_what_an_audit_without_a_report_printed(
@@ -1632,17 +1670,20 @@ def test_mutation_fails_naming_what_an_audit_without_a_report_printed(
         texts=FrozenOrderedDict({"stryker": stryker_report(EMPTY_MAPPING)}),
         statuses=FrozenOrderedDict({"stryker-audit": 1}),
     )
-    assert mutation_ran(given(npx, node), FrozenList()) == Verdict(
-        status=Failed()
-    )
+    assert mutation_ran(given(npx, node), (A,)) == Verdict(status=Failed())
     log = (npx.parent / "logs/mutation.log").read_text(encoding="utf-8")
     assert "stryker audited" in log
 
 
-def test_mutation_mutates_the_selected_scripts_and_credits_the_clean_ones(
-    npx: Path,
-) -> None:
-    write(npx, files=FrozenOrderedDict({"src/b.ts": "export const b = 1;\n"}))
+def test_mutation_audits_only_the_excepted_files_it_mutates(npx: Path) -> None:
+    write(
+        npx,
+        files=FrozenOrderedDict({
+            "src/b.ts": "export const b = 1;\n",
+            "exceptions.toml": entry("src/a.ts", rule="mutation"),
+        }),
+    )
+    track(npx / "exceptions.toml")
     reported = stryker_report(
         FrozenOrderedDict({"src/b.ts": FrozenList((mutant("Survived", 1),))})
     )
@@ -1650,30 +1691,11 @@ def test_mutation_mutates_the_selected_scripts_and_credits_the_clean_ones(
         texts=FrozenOrderedDict({"stryker": reported}),
         statuses=FrozenOrderedDict({"stryker": 1}),
     )
-    selected = FrozenList(("src/a.ts", "src/b.ts"))
-    verdict = mutation_ran(given(npx, node), selected)
-    assert (verdict.status, verdict.passed) == (Failed(), ("src/a.ts",))
+    verdict = mutation_ran(given(npx, node), (B,))
+    assert (verdict.status, verdict.passed) == (Failed(), ())
+    assert len(npx_calls(npx)) == 1
     config = generated_config(npx, "stryker.config.mjs")
-    assert "...[]]" in config
-    write(
-        npx,
-        files=FrozenOrderedDict({
-            "exceptions.toml": entry("src/a.ts", rule="mutation")
-        }),
-    )
-    track(npx / "exceptions.toml")
-    audited = Node(
-        texts=FrozenOrderedDict({"stryker": reported}),
-        statuses=FrozenOrderedDict({"stryker": 1, "stryker-audit": 1}),
-    )
-    audited_verdict = mutation_ran(
-        given(npx, audited), FrozenList(("src/b.ts",))
-    )
-    assert (audited_verdict.status, audited_verdict.passed) == (Failed(), ())
-    audited_config = generated_config(npx, "stryker.config.mjs")
-    assert '...["!src/a.ts", "!src/a.ts"]]' in audited_config
-    audit = generated_config(npx, "stryker.audit.mjs")
-    assert '...["!src/a.ts"]]' in audit
+    assert 'mutate: [...["src/b.ts:1-1"], ...["!src/a.ts"]]' in config
 
 
 def test_rule_scans_tsx_files_with_tsx_twins_of_the_rules(tools: Path) -> None:

@@ -5,8 +5,8 @@ lazy from collections.abc import Mapping, Sequence
 
 import pytest
 from checks.base.mutation import Tally
-from checks.base.schema import EMPTY_MAPPING
-from checks.base.values import Finding, Outcome
+from checks.base.values import Failed, Finding, Outcome, Verdict
+from checks.plan.declaration import Definition
 from standards_testkit.helpers import entry, excepted, load, ok
 from std.collections import FrozenList, FrozenOrderedDict
 from std.result import Ok, Result
@@ -16,6 +16,12 @@ lazy from checks.base.exceptions import Exceptions
 from standards_typescript.rules import layering, mutation, staleness
 from standards_typescript.rules.layering import Layer, Mapped
 from standards_typescript.rules.mutation import MutationReport, MutationRun
+from standards_typescript.rules.reports import (
+    Line,
+    StrykerFile,
+    StrykerLocation,
+    StrykerMutant,
+)
 from tests.texts import audit, lint_audit, mutation_run, refusal, stale_knip
 lazy from standards_typescript.rules.staleness import LintAudit
 
@@ -467,58 +473,93 @@ def test_a_pending_mutant_leaves_its_file_unjudged() -> None:
         )
 
 
-@pytest.mark.parametrize(
-    ("paths", "passed"),
-    FrozenList((((), ("src/y.ts",)), ((EXCEPTIONS,), ()), ((None,), ()))),
-)
-def test_a_selected_script_passes_mutation_when_it_reaches_the_score(
-    paths: Sequence[str | None], passed: Sequence[str]
-) -> None:
-    scores = FrozenOrderedDict({
-        "src/x.ts": Tally(killed=3, survived=1),
-        "src/y.ts": Tally(killed=4, survived=1),
-    })
-    findings = FrozenList(
-        Finding(
-            rule="stale",
-            message="x",
-            path=PurePosixPath(path) if path else None,
+def definition(name: str, *, lines: tuple[int, int]) -> Definition:
+    first, last = lines
+    return Definition(
+        scope=f"src/x.ts::{name}",
+        path="src/x.ts",
+        name=FrozenList((name,)),
+        first=first,
+        last=last,
+    )
+
+
+def stryker_file(*statuses: tuple[str, int]) -> StrykerFile:
+    return StrykerFile(
+        mutants=FrozenList(
+            StrykerMutant(
+                mutator_name="EqualityOperator",
+                status=status,
+                location=StrykerLocation(start=Line(line=line)),
+            )
+            for status, line in statuses
         )
-        for path in paths
-    )
-    selected = ("src/x.ts", "src/y.ts")
-    assert (
-        mutation.credited(scores, findings=findings, selected=selected)
-        == passed
-    )
-    assert (
-        mutation.credited(EMPTY_MAPPING, findings=(), selected=selected) == ()
     )
 
 
-def test_a_script_scores_its_counted_mutants() -> None:
-    survivor = Finding(
-        rule="stryker/Survived",
-        message="x",
-        path=PurePosixPath("src/x.ts"),
-        line=1,
+def test_each_definition_scores_the_mutants_inside_it() -> None:
+    outer, inner = (
+        definition("outer", lines=(1, 9)),
+        definition("inner", lines=(3, 5)),
     )
-    scores = FrozenOrderedDict({"src/x.ts": Tally(killed=4, survived=1)})
-    outcome = mutation.scored(scores, survivors=(survivor,), status=0)
-    assert outcome == Outcome(
-        lines=FrozenList((
-            "src/x.ts: kill score 80% (4 of 5 counted mutants killed) passes",
-        )),
-        findings=FrozenList((survivor,)),
+    files = FrozenOrderedDict({
+        "/w/src/x.ts": stryker_file(
+            ("Killed", 1), ("Killed", 2), ("Survived", 4), ("Killed", 8)
+        )
+    })
+    mutants = mutation.function_mutants(
+        files, root="/w", definitions=(outer, inner)
     )
-    assert mutation.scored(
-        FrozenOrderedDict({"src/x.ts": Tally(killed=3, survived=1)}),
-        survivors=(),
-        status=0,
-    ).status
-    assert mutation.owned(
-        (survivor,), selected=("src/x.ts", "src/y.ts")
-    ) == FrozenOrderedDict({"src/x.ts": (survivor,), "src/y.ts": ()})
+    assert FrozenList(each.tally for each in mutants) == (
+        Tally(killed=3),
+        Tally(survived=1),
+    )
+    outcome = mutation.scored(mutants, status=0)
+    assert outcome.status == 1
+    assert outcome.lines == (
+        (
+            "src/x.ts::outer: kill score 100% (3 of 3 counted mutants killed)"
+            " passes"
+        ),
+        (
+            "src/x.ts::inner: kill score 0% (0 of 1 counted mutants killed) is"
+            " below 80%"
+        ),
+    )
+    assert outcome.findings == (
+        Finding(
+            rule="stryker/Survived",
+            message="EqualityOperator mutant survived (line 4)",
+            path=PurePosixPath("src/x.ts"),
+            line=3,
+        ),
+    )
+
+
+@pytest.mark.parametrize(
+    ("audited", "passed"),
+    FrozenList(((False, ("src/x.ts::outer",)), (True, ()))),
+)
+def test_a_definition_passes_mutation_when_it_reaches_the_score(
+    *, audited: bool, passed: Sequence[str]
+) -> None:
+    outer, inner = (
+        definition("outer", lines=(1, 2)),
+        definition("inner", lines=(3, 5)),
+    )
+    files = FrozenOrderedDict({
+        "src/x.ts": stryker_file(("Killed", 1), ("Survived", 4))
+    })
+    mutants = mutation.function_mutants(
+        files, root="/w", definitions=(outer, inner)
+    )
+    stale = Finding(rule="stale", message="x", path=PurePosixPath(EXCEPTIONS))
+    verdict = mutation.credit(
+        Verdict(status=Failed()),
+        mutants=mutants,
+        audited=(stale,) if audited else (),
+    )
+    assert verdict.passed == passed
 
 
 @pytest.mark.parametrize(

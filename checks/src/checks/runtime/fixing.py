@@ -9,7 +9,7 @@ from checks.base.git_index import project_entries
 from checks.plan.selection import chosen_checks
 from checks.runtime.git import worktree
 from checks.runtime.keying import context_of
-from checks.runtime.runner import executed
+from checks.runtime.runner import Chosen, executed
 lazy from checks.base.values import Verdict
 lazy from checks.plan.declaration import Check, Context
 lazy from checks.runtime.package import Run
@@ -37,7 +37,7 @@ def fixed(host: Host, *, context: Context, check: Check) -> Fixed:
         host,
         context=context,
         check=replace(check, run=check.fix),
-        selected=FrozenList(),
+        chosen=Chosen(selected=FrozenList()),
     )
     after = blobs(context.project)
     changed = FrozenList(

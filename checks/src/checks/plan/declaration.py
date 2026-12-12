@@ -48,6 +48,35 @@ class Whole:
 
 @final
 @record
+class Definition:
+    scope: str
+    path: str
+    name: FrozenList[str]
+    first: int
+    last: int
+
+    def dotted(self) -> str:
+        return ".".join(self.name)
+
+    def lines(self) -> int:
+        return self.last - self.first + 1
+
+
+class DefinitionStep(Protocol):
+    @staticmethod
+    def __call__(
+        context: Context, /, *, definitions: Sequence[Definition]
+    ) -> Verdict: ...
+
+
+@final
+@record
+class PerDefinition:
+    run: DefinitionStep
+
+
+@final
+@record
 class ProgramLookup:
     program: str
     environment: FrozenOrderedDict[str, str]
@@ -134,7 +163,7 @@ class Rule[Judge]:
 @record
 class Check:
     name: str
-    run: Command | Step | Whole | Verdict
+    run: Command | Step | Whole | PerDefinition | Verdict
     keying: Keying = CORPUS
     tools: FrozenList[PinName] = field(default_factory=FrozenList)
     side: Side | None = None

@@ -8,6 +8,7 @@ from checks.base import values
 from checks.base.mutation import Tally
 from checks.base.schema import EMPTY_MAPPING
 from checks.base.values import Outcome
+from checks.plan.declaration import Definition
 from standards_testkit.helpers import entry, excepted, lines, load, ok
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.decode import decoded_json
@@ -20,12 +21,13 @@ from standards_python.rules.mutmut import (
     MutmutMetadata,
     MutmutResult,
     MutmutRun,
+    function_findings,
+    function_results,
     judge_mutmut,
-    module_results,
-    mutant_names,
     mutant_patterns,
+    mutant_prefix,
     mutmut_outcome,
-    passing_modules,
+    passing_functions,
     status_of,
 )
 
@@ -35,10 +37,20 @@ TESTKIT: Final = "src/standards_testkit/recorded.py"
 REPOSITORY_RULE: Final = "src/checks/rules/repository/gate_once.py"
 
 
+def definition(path: str, name: str) -> Definition:
+    return Definition(
+        scope=f"{path}::{name}",
+        path=path,
+        name=FrozenList(name.split(".")),
+        first=3,
+        last=9,
+    )
+
+
 def judged_mutmut(
-    ran: MutmutRun, *, paths: Sequence[str], exceptions: Exceptions
+    ran: MutmutRun, *, definitions: Sequence[Definition], exceptions: Exceptions
 ) -> MutmutJudgement:
-    return ok(judge_mutmut(ran, paths=paths, exceptions=exceptions))
+    return ok(judge_mutmut(ran, definitions=definitions, exceptions=exceptions))
 
 
 def recorded_run(name: str, path: str) -> MutmutRun:
@@ -86,10 +98,10 @@ def mutmut_run(
 
 
 def filter_mutmut(
-    ran: MutmutRun, paths: Sequence[str], exceptions: Exceptions
+    ran: MutmutRun, definitions: Sequence[Definition], exceptions: Exceptions
 ) -> Outcome:
     return mutmut_outcome(
-        judged_mutmut(ran, paths=paths, exceptions=exceptions)
+        judged_mutmut(ran, definitions=definitions, exceptions=exceptions)
     )
 
 
@@ -100,7 +112,9 @@ def meta(codes: Mapping[str, int | None]) -> str:
 def test_malformed_mutant_metadata_is_refused() -> None:
     path = "app/core.py"
     ran = mutmut_run("", FrozenOrderedDict({f"mutants/{path}.meta": "[]"}))
-    found = judge_mutmut(ran, paths=(path,), exceptions=load(None))
+    found = judge_mutmut(
+        ran, definitions=(definition(path, "f"),), exceptions=load(None)
+    )
     assert isinstance(found, Err)
     assert found.error.message.startswith("Invalid JSON for MutmutMetadata")
 
@@ -140,39 +154,53 @@ def test_a_diff_cut_inside_a_string_is_read_up_to_the_cut() -> None:
     assert reworded(diff)
 
 
-def test_the_testkit_recording_module_scores_below_the_threshold() -> None:
+def test_a_recorded_function_is_scored_on_its_own_mutants() -> None:
+    encoded, untouched = (
+        definition(TESTKIT, name) for name in ("encoded", "untouched")
+    )
     judged = judged_mutmut(
         recorded_run("recorded", TESTKIT),
-        paths=(TESTKIT,),
+        definitions=(encoded, untouched),
+        exceptions=load(None),
+    )
+    assert FrozenList(score.tally for score in judged.scores) == (
+        Tally(killed=4, survived=6),
+        Tally(killed=3),
+    )
+    outcome = mutmut_outcome(judged)
+    assert outcome.status == 1
+    first, second, *_ = lines(outcome)
+    assert (first, second) == (
+        (
+            f"{TESTKIT}::encoded: kill score 40% (4 of 10 counted mutants"
+            " killed) is below 80%"
+        ),
+        (
+            f"{TESTKIT}::untouched: kill score 100% (3 of 3 counted mutants"
+            " killed) passes"
+        ),
+    )
+    assert passing_functions(judged) == (untouched.scope,)
+    assert all(finding.line == encoded.first for finding in outcome.findings)
+    assert len(outcome.findings) == 6
+
+
+def test_a_passing_function_keeps_its_survivors_out_of_its_findings() -> None:
+    allowed = definition(REPOSITORY_RULE, "allowed")
+    judged = judged_mutmut(
+        recorded_run("repository_rule", REPOSITORY_RULE),
+        definitions=(allowed,),
         exceptions=load(None),
     )
     (score,) = judged.scores
-    assert score.tally == Tally(killed=49, survived=13)
-    assert len(score.missed) == 13
-    assert not score.passes()
-    outcome = mutmut_outcome(judged)
-    assert outcome.status == 1
-    first, *_ = lines(outcome)
-    assert first == (
-        f"{TESTKIT}: kill score 79% (49 of 62 counted mutants killed) is below 80%"
-    )
-
-
-def test_a_recorded_repository_rule_scores_above_the_threshold() -> None:
-    ran = recorded_run("repository_rule", REPOSITORY_RULE)
-    judged = judged_mutmut(ran, paths=(REPOSITORY_RULE,), exceptions=load(None))
-    (score,) = judged.scores
-    assert score.tally == Tally(killed=176, survived=7)
+    assert score.tally == Tally(killed=26, survived=2)
     outcome = mutmut_outcome(judged)
     assert outcome.status == 0
-    first, *_ = lines(outcome)
-    assert first == (
-        f"{REPOSITORY_RULE}: kill score 96% (176 of 183 counted mutants killed) passes"
-    )
-    assert len(outcome.findings) == 7
-    assert passing_modules(judged, modules=(REPOSITORY_RULE,)) == (
-        REPOSITORY_RULE,
-    )
+    assert len(lines(outcome)) == 3
+    assert outcome.findings == ()
+    assert function_findings(judged) == FrozenOrderedDict({
+        allowed.scope: FrozenList()
+    })
 
 
 @pytest.mark.parametrize(
@@ -227,56 +255,82 @@ def test_an_exit_code_names_its_status(code: int | None, status: str) -> None:
     assert status_of(code) == status
 
 
-def test_a_module_result_names_each_mutant_status_and_rewording() -> None:
-    codes = FrozenOrderedDict({KEY: 0, "app.core.x_g__mutmut_1": 1})
-    reworded_key = FrozenOrderedSet(("app.core.x_g__mutmut_1",))
-    assert module_results(codes, reworded=reworded_key) == (
-        MutmutResult(key=KEY, status="survived"),
-        MutmutResult(
-            key="app.core.x_g__mutmut_1", status="killed", reworded=True
-        ),
+def test_a_function_result_names_each_of_its_mutants_and_rewording() -> None:
+    codes = FrozenOrderedDict({
+        KEY: 0,
+        "app.core.x_g__mutmut_1": 1,
+        "app.core.x_f_more__mutmut_1": 1,
+    })
+    reworded_key = FrozenOrderedSet((KEY,))
+    assert function_results(
+        codes,
+        definition=definition("src/app/core.py", "f"),
+        reworded=reworded_key,
+    ) == (MutmutResult(key=KEY, status="survived", reworded=True),)
+
+
+@pytest.mark.parametrize(
+    ("path", "name", "prefix"),
+    FrozenList((
+        ("src/app/core.py", "f", "app.core.x_f__mutmut_"),
+        ("app/core.py", "Box.put", "app.core.x\u01c1Box\u01c1put__mutmut_"),
+        ("src/app/__init__.py", "f", "app.x_f__mutmut_"),
+        ("src/app.v2/core.py", "f", "app.v2.core.x_f__mutmut_"),
+        ("tool.pyw", "f", "tool.x_f__mutmut_"),
+        ("src/app/core.py", "Outer.Inner.put", None),
+    )),
+)
+def test_a_functions_mutants_are_named_by_its_module_and_qualname(
+    path: str, name: str, prefix: str | None
+) -> None:
+    found = definition(path, name)
+    assert mutant_prefix(found) == prefix
+    assert mutant_patterns((found,)) == (
+        (f"{prefix}*",) if prefix is not None else ()
     )
 
 
-def test_a_dotted_directory_stays_in_the_mutant_name() -> None:
-    name = "app.v2.core.x"
-    assert mutant_names("src/app.v2/core.py") == (f"{name}_", f"{name}\u01c1")
-
-
-def test_an_excepted_module_passes_and_still_lists_its_survivors() -> None:
+def test_an_excepted_function_passes_and_still_lists_its_survivors() -> None:
     texts = FrozenOrderedDict({
         "exceptions.toml": entry("src/app/shell.py", rule="mutation")
     })
-    keys = FrozenOrderedDict({
-        "src/app/shell.py": "app.shell.x__mutmut_1",
-        "src/app/core.py": "app.core.z__mutmut_3",
-    })
-    paths = FrozenList(keys)
+    excused, failing = (
+        definition("src/app/shell.py", "x"),
+        definition("src/app/core.py", "z"),
+    )
     metadata = FrozenOrderedDict({
-        f"mutants/{path}.meta": meta(FrozenOrderedDict({key: 0}))
-        for path, key in keys.items()
+        f"mutants/{found.path}.meta": meta(FrozenOrderedDict({key: 0}))
+        for found, key in (
+            (excused, "app.shell.x_x__mutmut_1"),
+            (failing, "app.core.x_z__mutmut_3"),
+        )
     })
     judged = judged_mutmut(
-        mutmut_run("", metadata), paths=paths, exceptions=excepted(texts)
+        mutmut_run("", metadata),
+        definitions=(excused, failing),
+        exceptions=excepted(texts),
     )
-    assert passing_modules(judged, modules=paths) == ("src/app/shell.py",)
+    assert passing_functions(judged) == (excused.scope,)
     outcome = mutmut_outcome(judged)
     assert lines(outcome) == (
         (
-            "src/app/shell.py: kill score 0% (0 of 1 counted mutants killed)"
-            " is below 80%; a mutation exception excuses it"
+            "src/app/shell.py::x: kill score 0% (0 of 1 counted mutants"
+            " killed) is below 80%; a mutation exception excuses it"
         ),
         (
-            "src/app/core.py: kill score 0% (0 of 1 counted mutants killed) is below 80%"
+            "src/app/core.py::z: kill score 0% (0 of 1 counted mutants"
+            " killed) is below 80%"
         ),
-        "app.shell.x__mutmut_1: survived",
-        "app.core.z__mutmut_3: survived",
+        "app.shell.x_x__mutmut_1: survived",
+        "app.core.x_z__mutmut_3: survived",
     )
-    _, found = outcome.findings
-    assert found == values.Finding(
-        rule="mutation",
-        message="app.core.z__mutmut_3: survived",
-        path=PurePosixPath("src/app/core.py"),
+    assert outcome.findings == (
+        values.Finding(
+            rule="mutation",
+            message="app.core.x_z__mutmut_3: survived",
+            path=PurePosixPath("src/app/core.py"),
+            line=failing.first,
+        ),
     )
 
 
@@ -297,115 +351,111 @@ def test_a_reworded_mutant_is_left_out_of_the_score() -> None:
     ran = mutmut_run(
         "", FrozenOrderedDict({f"mutants/{path}.meta": meta(codes)}), diffs
     )
-    judged = judged_mutmut(ran, paths=(path,), exceptions=load(None))
+    judged = judged_mutmut(
+        ran, definitions=(definition(path, "f"),), exceptions=load(None)
+    )
     (score,) = judged.scores
     assert score.tally == Tally(killed=4)
     assert mutmut_outcome(judged).status == 0
 
 
-def test_an_unchecked_mutant_fails_its_module() -> None:
+def test_an_unchecked_mutant_fails_only_its_function() -> None:
     path = "src/app/core.py"
     codes = FrozenOrderedDict({
         f"app.core.x_f__mutmut_{n}": 1 for n in range(1, 10)
-    }) | FrozenOrderedDict({KEY: None})
+    }) | FrozenOrderedDict({"app.core.x_g__mutmut_1": None})
     metadata = FrozenOrderedDict({f"mutants/{path}.meta": meta(codes)})
+    kept, unfinished = definition(path, "f"), definition(path, "g")
     judged = judged_mutmut(
-        mutmut_run("", metadata), paths=(path,), exceptions=load(None)
+        mutmut_run("", metadata),
+        definitions=(kept, unfinished),
+        exceptions=load(None),
     )
     outcome = mutmut_outcome(judged)
     assert outcome.status == 1
     assert outcome.findings == (
         values.Finding(
             rule="mutation",
-            message=f"{KEY}: not checked",
+            message="app.core.x_g__mutmut_1: not checked",
             path=PurePosixPath(path),
+            line=unfinished.first,
         ),
     )
-    assert passing_modules(judged, modules=(path,)) == ()
+    assert passing_functions(judged) == (kept.scope,)
 
 
-def test_mutmut_findings_name_the_file_mutmut_mutated() -> None:
-    path = "pkg/main.py"
-    texts = FrozenOrderedDict({
+def test_a_function_without_mutants_passes() -> None:
+    path = "src/app/core.py"
+    metadata = FrozenOrderedDict({
         f"mutants/{path}.meta": meta(
-            FrozenOrderedDict({"pkg.main.x__mutmut_1": 0})
+            FrozenOrderedDict({"app.core.x_g__mutmut_1": 0})
         )
     })
-    outcome = filter_mutmut(mutmut_run("", texts), (path,), load(None))
-    assert outcome.findings == (
-        values.Finding(
-            rule="mutation",
-            message="pkg.main.x__mutmut_1: survived",
-            path=PurePosixPath(path),
-        ),
+    found = definition(path, "f")
+    judged = judged_mutmut(
+        mutmut_run("", metadata), definitions=(found,), exceptions=load(None)
     )
+    assert passing_functions(judged) == (found.scope,)
 
 
-def test_an_exception_is_stale_once_its_module_reaches_the_score() -> None:
+def test_a_named_exception_is_stale_once_its_function_reaches_the_score() -> (
+    None
+):
     path = "pkg/main.py"
     texts = FrozenOrderedDict({
         "exceptions.toml": (
             entry(path, rule="mutation")
-            + entry("pkg/*.py", rule="mutation")
-            + entry("pkg/skipped.py", rule="mutation")
+            + '[[exception]]\npath = "pkg/*.py"\nrule = "mutation"\n'
+            + 'reason = "r"\nnames = ["main", "other"]\n'
         )
     })
-    paths = (path, "pkg/skipped.py")
+    main = definition(path, "main")
 
     def mutated(codes: Mapping[str, int | None]) -> Outcome:
         found = FrozenOrderedDict({
             **texts,
             f"mutants/{path}.meta": meta(codes),
         })
-        return filter_mutmut(mutmut_run("", found), paths, excepted(found))
+        return filter_mutmut(mutmut_run("", found), (main,), excepted(found))
 
-    assert mutated(FrozenOrderedDict({"pkg.main.x__mutmut_1": 0})).status == 0
+    assert (
+        mutated(FrozenOrderedDict({"pkg.main.x_main__mutmut_1": 0})).status == 0
+    )
     killed = FrozenOrderedDict({
-        f"pkg.main.x__mutmut_{n}": 1 for n in range(1, 5)
+        f"pkg.main.x_main__mutmut_{n}": 1 for n in range(1, 5)
     })
-    stale = mutated(killed | FrozenOrderedDict({"pkg.main.x__mutmut_5": 0}))
+    stale = mutated(
+        killed | FrozenOrderedDict({"pkg.main.x_main__mutmut_5": 0})
+    )
     *_, line = stale.lines
-    assert line.startswith(f"exceptions.toml ({path}, mutation):")
+    assert line.startswith("exceptions.toml (pkg/*.py, mutation):")
+    assert "`main`" in line
+    assert stale.status == 1
     assert stale.findings == (
-        values.Finding(
-            rule="mutation",
-            message="pkg.main.x__mutmut_5: survived",
-            path=PurePosixPath(path),
-        ),
         values.Finding(
             rule="mutation", message=line, path=PurePosixPath("exceptions.toml")
         ),
     )
     assert (
-        mutated(FrozenOrderedDict({"pkg.main.x__mutmut_1": None})).status == 0
+        mutated(FrozenOrderedDict({"pkg.main.x_main__mutmut_1": None})).status
+        == 0
     )
-
-
-@pytest.mark.parametrize(
-    ("module", "name"),
-    FrozenList((
-        ("src/app/core.py", "app.core.x"),
-        ("app/core.py", "app.core.x"),
-        ("src/app/__init__.py", "app.x"),
-        ("tool.pyw", "tool.x"),
-    )),
-)
-def test_a_modules_mutants_are_named_by_its_dotted_path(
-    module: str, name: str
-) -> None:
-    assert mutant_names(module) == (f"{name}_", f"{name}\u01c1")
-    assert mutant_patterns((module,)) == (f"{name}_*", f"{name}\u01c1*")
 
 
 def test_a_file_mutmut_could_not_parse_reports_no_stale_entry() -> None:
     path = "pkg/main.py"
     texts = FrozenOrderedDict({
-        "exceptions.toml": entry(path, rule="mutation"),
+        "exceptions.toml": (
+            '[[exception]]\npath = "pkg/main.py"\nrule = "mutation"\n'
+            'reason = "r"\nnames = ["main"]\n'
+        ),
         f"mutants/{path}.meta": meta(
-            FrozenOrderedDict({"pkg.main.x__mutmut_1": 1})
+            FrozenOrderedDict({"pkg.main.x_main__mutmut_1": 1})
         ),
     })
     log = f"Unsupported syntax in {path} (match statement)"
-    outcome = filter_mutmut(mutmut_run(log, texts), (path,), excepted(texts))
+    outcome = filter_mutmut(
+        mutmut_run(log, texts), (definition(path, "main"),), excepted(texts)
+    )
     assert outcome.status == 0
     assert all("exceptions.toml" not in line for line in outcome.lines)

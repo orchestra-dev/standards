@@ -44,7 +44,7 @@ from checks.languages.shared import (
     volume,
     with_project,
 )
-from checks.plan.declaration import Check, Command, Rule, Whole
+from checks.plan.declaration import Check, Command, PerDefinition, Rule, Whole
 from checks.plan.end_to_end import started
 from checks.plan.verdicts import FAILED, NOT_STARTED, exited, stopped
 from checks.runtime import schemas
@@ -59,7 +59,7 @@ from std.result import Err, Ok, Result, collected
 from std.schema import Malformed
 lazy from checks.base.git_index import Entry, Snapshot
 lazy from checks.base.sides import Side
-lazy from checks.plan.declaration import Context
+lazy from checks.plan.declaration import Context, Definition
 lazy from checks.plan.tools import Tool
 lazy from checks.runtime.package import Project
 lazy from checks.runtime.schemas import Decoders
@@ -128,12 +128,13 @@ from standards_python.rules.mutmut import (
     MutmutJudgement,
     MutmutMetadata,
     MutmutRun,
+    function_findings,
     judge_mutmut,
-    module_findings,
     mutant_diffs,
     mutant_metadata,
+    mutant_patterns,
     mutmut_outcome,
-    passing_modules,
+    passing_functions,
 )
 from standards_python.rules.pyproject import Pyproject
 from standards_python.rules.tool_config import (
@@ -588,8 +589,9 @@ def tests(context: Context) -> FrozenList[Check]:
 
 
 def survived(
-    context: Context, *, modules: Sequence[str], log: Path
+    context: Context, *, definitions: Sequence[Definition], log: Path
 ) -> Result[MutmutJudgement, Malformed]:
+    modules = FrozenList(FrozenOrderedSet(each.path for each in definitions))
     diffs = collected(
         FrozenList(
             decoded_json(text, schema=Mapping[str, str])
@@ -613,17 +615,15 @@ def survived(
         ),
     )
     return judge_mutmut(
-        ran, paths=modules, exceptions=exceptions_at(context.project)
+        ran, definitions=definitions, exceptions=exceptions_at(context.project)
     )
 
 
-def mutation_verdict(
-    context: Context, *, judged: MutmutJudgement, modules: Sequence[str]
-) -> Verdict:
+def mutation_verdict(context: Context, *, judged: MutmutJudgement) -> Verdict:
     return replace(
         told(context, check="mutation", outcome=mutmut_outcome(judged)),
-        passed=passing_modules(judged, modules=modules),
-        owned=module_findings(judged, modules=modules),
+        passed=passing_functions(judged),
+        owned=function_findings(judged),
     )
 
 
@@ -642,12 +642,11 @@ def shell_only(
 
 
 def mutated(
-    context: Context, *, sources: Sequence[str], selected: Sequence[str]
+    context: Context, *, shell: Sequence[str], definitions: Sequence[Definition]
 ) -> Verdict:
-    found = shell_only(context, sources=sources)
-    if isinstance(found, Err):
-        return undecoded(context, check="mutation", error=found.error)
-    shell = found.value
+    patterns = mutant_patterns(definitions)
+    if not patterns:
+        return Verdict(status=Passed())
     probe = executed(
         context, check="mutation", argv=(*UV_RUN, "python", "-c", FORK)
     )
@@ -660,12 +659,12 @@ def mutated(
     status = appended(
         context,
         argv=mutmut_run(
-            FrozenList(map(escape, shell)), modules=selected, jobs=context.jobs
+            FrozenList(map(escape, shell)), patterns=patterns, jobs=context.jobs
         ),
         log=str(run_log),
     )
     return mutants_judged(
-        context, shell=shell, selected=selected, status=status, run_log=run_log
+        context, definitions=definitions, status=status, run_log=run_log
     )
 
 
@@ -683,8 +682,7 @@ def run_mutants(context: Context) -> None:
 def mutants_judged(
     context: Context,
     *,
-    shell: Sequence[str],
-    selected: Sequence[str],
+    definitions: Sequence[Definition],
     status: int,
     run_log: Path,
 ) -> Verdict:
@@ -695,29 +693,42 @@ def mutants_judged(
         return Verdict(status=Passed())
     if status:
         return FAILED
-    mutable = FrozenList(path for path in selected if path not in shell)
     diffed = executed(
         context,
         check="mutation",
-        argv=(*UV_RUN, "python", "-c", MUTMUT_DIFFS, *mutable),
+        argv=(
+            *UV_RUN,
+            "python",
+            "-c",
+            MUTMUT_DIFFS,
+            *FrozenOrderedSet(each.path for each in definitions),
+        ),
     )
     if diffed:
         return FAILED
-    judged = survived(context, modules=mutable, log=run_log)
+    judged = survived(context, definitions=definitions, log=run_log)
     if isinstance(judged, Err):
         return undecoded(context, check="mutation", error=judged.error)
-    return mutation_verdict(context, judged=judged.value, modules=selected)
+    return mutation_verdict(context, judged=judged.value)
 
 
 def mutation(context: Context, *, sources: Sequence[str]) -> FrozenList[Check]:
     if not sources:
         return FrozenList()
+    if not locked(context):
+        return FrozenList((Check(name="mutation", run=NO_LOCK),))
+    found = shell_only(context, sources=sources)
+    if isinstance(found, Err):
+        failed = Verdict(status=Failed(reason=Reason(text=found.error.message)))
+        return FrozenList((Check(name="mutation", run=failed),))
+    shell = found.value
     return FrozenList((
         Check(
             name="mutation",
-            run=Whole(run=partial(mutated, sources=sources, selected=sources))
-            if locked(context)
-            else NO_LOCK,
+            run=PerDefinition(run=partial(mutated, shell=shell)),
+            keying=keyings.mutation(
+                FrozenList(path for path in sources if path not in shell)
+            ),
             parallel=True,
         ),
     ))

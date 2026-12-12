@@ -6,7 +6,8 @@ from checks.plan.declaration import Check, Command
 from checks.plan.selection import Selection
 from librarian.core.holds import Aspect, Claimed, Read
 from librarian.core.keys import Key
-from librarian.core.selection import Exactly, all_symbols
+from librarian.core.recordings import Coverages, Uncovered
+from librarian.core.selection import Exactly, One, all_symbols
 from librarian.core.symbols import extract, owner_of
 from librarian.core.tree import RepoPath, Untracked, file_tree, parse_path
 from std.collections import FrozenList, FrozenOrderedDict
@@ -144,4 +145,30 @@ class FakeKeys:
     def test_key(self, run: CheckRun, *, test: File) -> Key:
         return self.key(
             run, reads=(Read(selection=Exactly(file=test), aspect=Aspect.BODY),)
+        )
+
+    @staticmethod
+    def coverages(subjects: Iterable[Symbol]) -> Coverages:
+        return Coverages(
+            recordings=FrozenOrderedDict(),
+            symbols=FrozenList(Uncovered(symbol=each) for each in subjects),
+        )
+
+    def covered_keys(
+        self, run: CheckRun, *, coverages: Coverages
+    ) -> FrozenOrderedDict[Symbol, Key]:
+        return FrozenOrderedDict(
+            (
+                each.symbol,
+                self.key(
+                    run,
+                    reads=(
+                        Read(
+                            selection=One(symbol=each.symbol),
+                            aspect=Aspect.BODY,
+                        ),
+                    ),
+                ),
+            )
+            for each in coverages.symbols
         )

@@ -78,8 +78,8 @@ GUIDED: Final[FrozenOrderedDict[RuleId, Guided]] = FrozenOrderedDict({
     ),
     RuleId(MUTATION): Guided(
         note=(
-            f"write tests that kill at least {MUTATION_SCORE}% of each file's"
-            " counted mutants: assert the exact values and errors a function"
+            f"write tests that kill at least {MUTATION_SCORE}% of each"
+            " function's counted mutants: assert the exact values and errors a function"
             " gives, not only that it ran"
         ),
         topic=Topic.TESTS,

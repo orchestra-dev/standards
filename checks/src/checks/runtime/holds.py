@@ -14,10 +14,13 @@ from typing import (
 lazy from collections.abc import Callable, Iterable, Mapping, Sequence
 lazy from pathlib import Path
 
+from librarian.core import recordings
+from librarian.core.digests import Digest
 from librarian.core.holds import Aspect, CheckRun, Claimed, Read
 from librarian.core.keys import (
     KEY_FORMAT,
     CheckName,
+    InputName,
     Part,
     Scope,
     Tool,
@@ -38,30 +41,45 @@ from librarian.core.selection import (
     UsedBy,
     Uses,
 )
-from librarian.core.symbols import TopLevel
+from librarian.core.symbols import (
+    Alias,
+    Class,
+    Constant,
+    Contract,
+    Function,
+    TopLevel,
+    kind_of,
+)
 from librarian.core.tree import (
     ROOT,
     SEPARATOR,
     Directory,
     File,
     RepoPath,
+    Role,
     Untracked,
     parse_path,
 )
 from librarian.shell.interfaces.library import Keys
-from std.collections import FrozenList, FrozenOrderedDict
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    FrozenOrderedSet,
+    grouped,
+)
 from std.decode import decoded_json
 from std.record import record
 from std.result import Ok
 from std.schema import JsonValue
 lazy from librarian.core.keys import Key
 lazy from librarian.core.packages import DuplicatePackage
+lazy from librarian.core.recordings import Coverages
 lazy from librarian.core.selection import Defines, Selection
 lazy from librarian.core.settings import KeyPath
 lazy from librarian.core.symbols import Symbol
 lazy from librarian.core.tree import FileTree, InvalidPath
 
-from checks.plan import attribution, reads
+from checks.plan import attribution, declaration, reads
 from checks.plan.reads import (
     AtRoot,
     Base,
@@ -107,6 +125,7 @@ lazy from checks.plan.reads import (
 Revision = NewType("Revision", str)
 DIRECT_URL: Final = "direct_url.json"
 IN_TREE: Final = Version("in-tree")
+READINGS: Final = InputName("readings")
 STANDARDS: Final = "checks"
 LIBRARIAN: Final = "librarian"
 SOURCE: Final = "src"
@@ -133,6 +152,12 @@ class Library(Protocol):
     ) -> FrozenOrderedDict[Claimed, Key]: ...
 
     def test_key(self, run: CheckRun, *, test: File) -> Key: ...
+
+    def coverages(self, subjects: Iterable[Symbol]) -> Coverages: ...
+
+    def covered_keys(
+        self, run: CheckRun, *, coverages: Coverages
+    ) -> FrozenOrderedDict[Symbol, Key]: ...
 
 
 @final
@@ -326,6 +351,10 @@ def symbols_of(keys: Library, *, file: File) -> FrozenList[Symbol]:
             return found
 
 
+def own_source(file: File) -> bool:
+    return file.role is Role.SOURCE
+
+
 def claimed(
     grain: Grain, *, keys: Library, files: Sequence[File]
 ) -> FrozenList[Subject]:
@@ -344,12 +373,13 @@ def subjects_of(
     match keying:
         case Claims(grain=grain):
             return claimed(grain, keys=keys, files=files)
-        case Covered():
+        case Covered(kinds=kinds):
             return FrozenList(
                 Held(file=file, symbol=symbol)
                 for file in files
+                if own_source(file)
                 for symbol in symbols_of(keys, file=file)
-                if not isinstance(symbol, TopLevel)
+                if kind_of(symbol) in kinds
             )
         case TestRuns():
             return FrozenList(TestFile(file=file) for file in files)
@@ -749,6 +779,27 @@ def key_in(found: Mapping[Claimed, Key], *, asked: Claimed | Key) -> Key | None:
 def keyed(
     claims: Sequence[Claim], *, keys: Library
 ) -> FrozenList[Keyed[Subject, Key]]:
+    return FrozenList((
+        *claimed_keyed(
+            FrozenList(
+                claim
+                for claim in claims
+                if not isinstance(claim.keying, Covered)
+            ),
+            keys=keys,
+        ),
+        *covered_keyed(
+            FrozenList(
+                claim for claim in claims if isinstance(claim.keying, Covered)
+            ),
+            keys=keys,
+        ),
+    ))
+
+
+def claimed_keyed(
+    claims: Sequence[Claim], *, keys: Library
+) -> FrozenList[Keyed[Subject, Key]]:
     asked = FrozenList(
         Asked(claim=claim, asked=claimed_of(claim, keys=keys))
         for claim in claims
@@ -763,6 +814,158 @@ def keyed(
         )
         for each in asked
         if (key := key_in(found, asked=each.asked)) is not None
+    )
+
+
+def held_symbol(subject: Subject) -> Symbol | None:
+    match subject:
+        case Held(symbol=symbol):
+            return symbol
+        case _:
+            return None
+
+
+def surroundings(claim: Claim, *, keys: Library) -> Claimed:
+    match claim.keying, file_of(claim.subject):
+        case Covered() as declared, File() as file:
+            reads = reads_of(
+                declared,
+                subject=WholeFile(file=file),
+                keys=keys,
+                found=claim.found,
+            )
+        case _:
+            reads = FrozenList()
+    return Claimed(run=claim.run, reads=reads)
+
+
+def coverage_of(found: Coverages, *, symbols: Iterable[Symbol]) -> Coverages:
+    wanted = FrozenOrderedSet(symbols)
+    kept = FrozenList(each for each in found.symbols if each.symbol in wanted)
+    tests = FrozenOrderedSet(
+        test
+        for each in kept
+        if isinstance(each, recordings.Covered)
+        for test in each.tests
+    )
+    return Coverages(
+        recordings=FrozenOrderedDict(
+            (test, recording)
+            for test, recording in found.recordings.items()
+            if test in tests
+        ),
+        symbols=kept,
+    )
+
+
+@final
+@record
+class Coverage:
+    found: Coverages
+    extras: FrozenOrderedDict[Claimed, Key]
+
+
+@final
+@record
+class Gathered:
+    around: Claimed
+    held: FrozenOrderedDict[Subject, Symbol]
+
+
+def gathered(
+    claims: Sequence[Claim], *, keys: Library
+) -> FrozenOrderedDict[CheckRun, Gathered]:
+    return FrozenOrderedDict(
+        (
+            run,
+            Gathered(
+                around=surroundings(first, keys=keys),
+                held=FrozenOrderedDict(
+                    (claim.subject, symbol)
+                    for claim in members
+                    if (symbol := held_symbol(claim.subject)) is not None
+                ),
+            ),
+        )
+        for run, members in grouped(claims, by=claim_run).items()
+        for first in members[:1]
+    )
+
+
+def claim_run(claim: Claim) -> CheckRun:
+    return claim.run
+
+
+def run_keyed(
+    run: CheckRun, *, gathered: Gathered, coverage: Coverage, keys: Library
+) -> FrozenList[Keyed[Subject, Key]]:
+    readings = FrozenOrderedDict({
+        READINGS: Digest(coverage.extras[gathered.around])
+    })
+    owned = keys.covered_keys(
+        replace(run, inputs=readings),
+        coverages=coverage_of(coverage.found, symbols=gathered.held.values()),
+    )
+    return FrozenList(
+        Keyed(unit=Unit(check=run.check, subject=subject), key=key)
+        for subject, symbol in gathered.held.items()
+        if (key := owned.get(symbol)) is not None
+    )
+
+
+def covered_keyed(
+    claims: Sequence[Claim], *, keys: Library
+) -> FrozenList[Keyed[Subject, Key]]:
+    if not claims:
+        return FrozenList()
+    runs = gathered(claims, keys=keys)
+    coverage = Coverage(
+        found=keys.coverages(
+            FrozenOrderedSet(
+                symbol
+                for each in runs.values()
+                for symbol in each.held.values()
+            )
+        ),
+        extras=keys.keys(each.around for each in runs.values()),
+    )
+    return FrozenList(
+        each
+        for run, found in runs.items()
+        for each in run_keyed(run, gathered=found, coverage=coverage, keys=keys)
+    )
+
+
+def definition_of(
+    subject: Subject, *, part: Part
+) -> declaration.Definition | None:
+    match subject:
+        case Held(
+            file=file,
+            symbol=Function()
+            | Class()
+            | Contract()
+            | Constant()
+            | Alias() as held,
+        ):
+            return declaration.Definition(
+                scope=reads.named(subject),
+                path=SEPARATOR.join(file.path.parts[len(part.path.parts) :]),
+                name=FrozenList(held.id.qualname.parts),
+                first=held.span.start.line,
+                last=held.span.end.line,
+            )
+        case _:
+            return None
+
+
+def definitions_in(
+    subjects: Iterable[Subject], *, part: Part
+) -> FrozenList[declaration.Definition]:
+    return FrozenList(
+        definition
+        for subject in subjects
+        if (definition := definition_of(subject, part=part)) is not None
     )
 
 
