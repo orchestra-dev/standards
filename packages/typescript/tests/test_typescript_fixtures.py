@@ -525,15 +525,14 @@ def test_an_uncovered_file_and_a_stale_exception_fail_mutation(
     fixtures: Fixtures,
 ) -> None:
     uncovered = "packages/core/src/uncovered.ts"
-    unmutated = "packages/core/src/named.ts"
+    killed = "packages/core/src/index.ts"
     project = fixtures.project(
         COMPLIANT,
         FrozenOrderedDict({
             uncovered: (
                 "export const empty = (text: string) => text.length === 0;\n"
             ),
-            unmutated: "export type Name = string;\n",
-            "exceptions.toml": entry(unmutated, rule="mutation"),
+            "exceptions.toml": entry(killed, rule="mutation"),
         }),
     )
     _ = git(project, "rm", "-q", "stryker.config.json")
@@ -543,9 +542,9 @@ def test_an_uncovered_file_and_a_stale_exception_fail_mutation(
     mutation = run.checks.get("mutation")
     assert mutation is not None
     assert mutation.outcome == "FAIL", mutation.findings
-    assert f"{uncovered}: kill score 0% (0 of" in mutation.findings
+    assert f"{uncovered}::empty: kill score 0% (0 of" in mutation.findings
     assert (
-        f"exceptions.toml ({unmutated}, mutation): matches no finding"
+        f"exceptions.toml ({killed}, mutation): matches no finding"
         in mutation.findings
     )
 

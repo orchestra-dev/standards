@@ -20,6 +20,7 @@ from librarian.core.keys import (
     Tool,
     Version,
 )
+from librarian.core.recordings import Coverages
 from librarian.core.selection import (
     ByField,
     ByPath,
@@ -106,6 +107,7 @@ from checks.plan.reads import (
     nearest,
 )
 from checks.runtime.holds import (
+    CHECKER,
     Claim,
     Claiming,
     NoLibrarian,
@@ -125,6 +127,7 @@ from checks.runtime.holds import (
     run_of,
     subjects_of,
     untracked_named,
+    with_input,
 )
 
 
@@ -252,6 +255,15 @@ def test_covered_subjects_leave_out_the_module_body() -> None:
     assert subjects_of(
         Covered(readings=FrozenList()), keys=FAKE, files=files, part=SRC
     ) == (named(FAKE, "src/a.py", name="f"), named(FAKE, "src/a.py", name="g"))
+
+
+def test_covered_subjects_leave_out_mounted_dependencies() -> None:
+    mounted = FakeKeys.of({"@deps/lib/lib.py": "def f():\n    return 1\n"})
+    files = (file_at(mounted, "@deps/lib/lib.py"),)
+
+    assert not subjects_of(
+        Covered(readings=FrozenList()), keys=mounted, files=files, part=SRC
+    )
 
 
 def test_file_tests_and_corpus_keyings_have_their_own_subjects() -> None:
@@ -602,6 +614,14 @@ class Renamed:
     def test_key(self, run: CheckRun, *, test: File) -> Key:
         return self.fake.test_key(run, test=test)
 
+    def coverages(self, subjects: Iterable[Symbol]) -> Coverages:
+        return self.fake.coverages(subjects)
+
+    def covered_keys(
+        self, run: CheckRun, *, coverages: Coverages
+    ) -> FrozenOrderedDict[Symbol, Key]:
+        return self.fake.covered_keys(run, coverages=coverages)
+
 
 def test_a_renamed_check_function_fails_instead_of_reusing_a_pass() -> None:
     subject = named(FAKE, "src/a.py", name="f")
@@ -627,7 +647,7 @@ def test_a_checker_installed_from_a_registry_is_still_named_in_the_read() -> (
     assert defined("pytest", "main") in read.selection.parts
 
 
-def test_test_runs_key_a_test_file_by_its_recording() -> None:
+def test_test_runs_key_a_test_file_by_its_recording_and_its_checker() -> None:
     test = reads.TestFile(file=file_at(FAKE, "src/b.py"))
     other = WholeFile(file=file_at(FAKE, "src/b.py"))
     tested, plain = run_at(test), run_at(other)
@@ -638,9 +658,14 @@ def test_test_runs_key_a_test_file_by_its_recording() -> None:
         for subject, run in ((test, tested), (other, plain))
     )
 
+    checker = checker_read(CHECKERS, tree=FAKE.tree)
+    read = FAKE.key(tested, reads=(checker,))
+
     assert FrozenList(each.key for each in keyed(claims, keys=FAKE).keyed) == (
-        FAKE.test_key(tested, test=test.file),
-        FAKE.key(plain, reads=()),
+        FAKE.test_key(
+            with_input(tested, name=CHECKER, key=read), test=test.file
+        ),
+        FAKE.key(plain, reads=(checker,)),
     )
 
 
@@ -1103,6 +1128,16 @@ class Sessioned:
     @staticmethod
     def test_key(run: CheckRun, *, test: File) -> Key:
         return Key(f"{run.check} {test.path}")
+
+    @staticmethod
+    def coverages(subjects: Iterable[Symbol]) -> Coverages:
+        return FAKE.coverages(subjects)
+
+    @staticmethod
+    def covered_keys(
+        run: CheckRun, *, coverages: Coverages
+    ) -> FrozenOrderedDict[Symbol, Key]:
+        return FAKE.covered_keys(run, coverages=coverages)
 
 
 def std_key(session: KeySession) -> Key | UnknownName:

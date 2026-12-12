@@ -23,6 +23,7 @@ from checks.plan.declaration import (
     Context,
     Finished,
     Invocation,
+    PerDefinition,
     UnreadableError,
     Whole,
 )
@@ -149,6 +150,8 @@ def ran(given: Context, check: str, selected: Sequence[str] = ()) -> Verdict:
             return verdict
         case Whole(run=run):
             return run(given)
+        case PerDefinition() as definitions:
+            raise AssertionError(definitions)
         case step:
             return step(given, selected=FrozenList(selected))
 

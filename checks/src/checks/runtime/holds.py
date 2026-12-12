@@ -1,13 +1,14 @@
-from dataclasses import field
+from dataclasses import field, replace
 from functools import partial
 from pathlib import PurePosixPath
 from typing import Final, Protocol, assert_never, final
 lazy from collections.abc import Callable, Iterable, Mapping, Sequence
 lazy from pathlib import Path
 
-from librarian.core import selection
+from librarian.core import recordings, selection
+from librarian.core.digests import Digest
 from librarian.core.holds import Aspect, CheckRun, Claimed, Read
-from librarian.core.keys import CheckName, Part, Scope, Tool, Version
+from librarian.core.keys import CheckName, InputName, Part, Scope, Tool, Version
 from librarian.core.selection import (
     ByField,
     ByPath,
@@ -24,7 +25,17 @@ from librarian.core.selection import (
     UsedBy,
     Uses,
 )
-from librarian.core.symbols import QualName, TopLevel, parse_qualname
+from librarian.core.symbols import (
+    Alias,
+    Class,
+    Constant,
+    Contract,
+    Function,
+    QualName,
+    TopLevel,
+    kind_of,
+    parse_qualname,
+)
 from librarian.core.tree import (
     DEPENDENCIES,
     ROOT,
@@ -37,17 +48,23 @@ from librarian.core.tree import (
     parse_path,
 )
 from librarian.shell.interfaces.library import Keys
-from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    FrozenOrderedSet,
+    grouped,
+)
 from std.record import record
 lazy from librarian.core.edges import EdgeKind
 lazy from librarian.core.keys import Key, KeySession
 lazy from librarian.core.packages import DuplicatePackage
+lazy from librarian.core.recordings import Coverages
 lazy from librarian.core.selection import Defines, Selection
 lazy from librarian.core.settings import KeyPath
 lazy from librarian.core.symbols import Symbol
 lazy from librarian.core.tree import FileTree, InvalidPath
 
-from checks.plan import attribution, reads
+from checks.plan import attribution, declaration, reads
 from checks.plan.reads import (
     AtRoot,
     Base,
@@ -92,6 +109,8 @@ lazy from checks.plan.reads import (
     Subject,
 )
 
+READINGS: Final = InputName("readings")
+CHECKER: Final = InputName("checker")
 UNTRACKED_NAMED: Final = (
     "is no folder or file Git tracks; fix: name a tracked folder or file"
     " by its path from"
@@ -114,6 +133,12 @@ class Library(Protocol):
     ) -> Mapping[Claimed, Key | UnknownName]: ...
 
     def test_key(self, run: CheckRun, *, test: File) -> Key: ...
+
+    def coverages(self, subjects: Iterable[Symbol]) -> Coverages: ...
+
+    def covered_keys(
+        self, run: CheckRun, *, coverages: Coverages
+    ) -> FrozenOrderedDict[Symbol, Key]: ...
 
 
 @final
@@ -205,6 +230,10 @@ def symbols_of(keys: Library, *, file: File) -> FrozenList[Symbol]:
             return found
 
 
+def own_source(file: File) -> bool:
+    return file.role is Role.SOURCE
+
+
 def claimed(
     grain: Grain, *, keys: Library, files: Sequence[File]
 ) -> FrozenList[Subject]:
@@ -223,12 +252,13 @@ def subjects_of(
     match keying:
         case Claims(grain=grain):
             return claimed(grain, keys=keys, files=files)
-        case Covered():
+        case Covered(kinds=kinds):
             return FrozenList(
                 Held(file=file, symbol=symbol)
                 for file in files
+                if own_source(file)
                 for symbol in symbols_of(keys, file=file)
-                if not isinstance(symbol, TopLevel)
+                if kind_of(symbol) in kinds
             )
         case TestRuns():
             return FrozenList(TestFile(file=file) for file in files)
@@ -463,6 +493,36 @@ def named_reads(
     )
 
 
+def shipped_path(path: str, *, root: Path) -> PurePosixPath | None:
+    found = Path(path).resolve()
+    inside = root.resolve()
+    if not found.is_relative_to(inside):
+        return None
+    return PurePosixPath(found.relative_to(inside).as_posix())
+
+
+def shipped_paths(
+    paths: Sequence[str], *, root: Path | None
+) -> FrozenList[PurePosixPath]:
+    if root is None:
+        return FrozenList()
+    return FrozenList(
+        each
+        for path in paths
+        if (each := shipped_path(path, root=root)) is not None
+    )
+
+
+def shipped_reads(
+    paths: Sequence[PurePosixPath], *, tree: FileTree
+) -> FrozenList[Read]:
+    return FrozenList(
+        Read(selection=found, aspect=Aspect.BODY)
+        for path in paths
+        if (found := named_at(tree, base=ROOT, path=path)) is not None
+    )
+
+
 def untracked_named(
     keying: Keying, *, check: str, tree: FileTree, part: Part
 ) -> FrozenList[str]:
@@ -639,6 +699,7 @@ class Claiming:
     checkers: FrozenList[Checker]
     tools: FrozenList[PinName] = field(default_factory=FrozenList)
     toolchain: bool = False
+    shipped: FrozenList[PurePosixPath] = field(default_factory=FrozenList)
     side: Side | None = None
 
 
@@ -650,31 +711,25 @@ class Claim:
     run: CheckRun
     checkers: FrozenList[Checker]
     found: FrozenList[Found] = field(default_factory=FrozenList)
+    shipped: FrozenList[PurePosixPath] = field(default_factory=FrozenList)
 
 
-def claimed_of(claim: Claim, *, keys: Library) -> Claimed | Key:
-    match claim.keying, claim.subject:
-        case TestRuns(), TestFile(file=file):
-            return keys.test_key(claim.run, test=file)
-        case (Claims() | Covered() | Corpus()) as declared, subject:
-            return Claimed(
-                run=claim.run,
-                reads=FrozenList((
-                    *reads_of(
-                        declared, subject=subject, keys=keys, found=claim.found
-                    ),
-                    checker_read(claim.checkers, tree=keys.tree),
-                )),
+def claimed_of(claim: Claim, *, keys: Library) -> Claimed:
+    match claim.keying:
+        case Claims() | Covered() | Corpus() as declared:
+            declared_reads = reads_of(
+                declared, subject=claim.subject, keys=keys, found=claim.found
             )
-        case _:
-            return Claimed(run=claim.run, reads=FrozenList())
-
-
-@final
-@record
-class Asked:
-    claim: Claim
-    asked: Claimed | Key
+        case TestRuns():
+            declared_reads = FrozenList()
+    return Claimed(
+        run=claim.run,
+        reads=FrozenList((
+            *declared_reads,
+            *shipped_reads(claim.shipped, tree=keys.tree),
+            checker_read(claim.checkers, tree=keys.tree),
+        )),
+    )
 
 
 @final
@@ -684,14 +739,14 @@ class Batch:
     unknown: FrozenOrderedSet[str]
 
 
-def key_in(
-    found: Mapping[Claimed, Key | UnknownName], *, asked: Claimed | Key
-) -> Key | UnknownName | None:
-    match asked:
-        case Claimed():
-            return found.get(asked)
-        case key:
-            return key
+def merged(batches: Iterable[Batch]) -> Batch:
+    found = FrozenList(batches)
+    return Batch(
+        keyed=FrozenList(each for batch in found for each in batch.keyed),
+        unknown=FrozenOrderedSet(
+            line for batch in found for line in batch.unknown
+        ),
+    )
 
 
 def unknown_line(check: CheckName, *, unknown: UnknownName) -> str:
@@ -702,29 +757,90 @@ def unknown_line(check: CheckName, *, unknown: UnknownName) -> str:
 
 
 def keyed(claims: Sequence[Claim], *, keys: Library) -> Batch:
+    batches = (
+        claimed_keyed(
+            FrozenList(
+                claim
+                for claim in claims
+                if isinstance(claim.keying, Claims | Corpus)
+            ),
+            keys=keys,
+        ),
+        tested_keyed(
+            FrozenList(
+                claim for claim in claims if isinstance(claim.keying, TestRuns)
+            ),
+            keys=keys,
+        ),
+        covered_keyed(
+            FrozenList(
+                claim for claim in claims if isinstance(claim.keying, Covered)
+            ),
+            keys=keys,
+        ),
+    )
+    return merged(batches)
+
+
+def looked_up(
+    claims: Sequence[Claim], *, keys: Library
+) -> FrozenList[tuple[Claim, Key | UnknownName]]:
     asked = FrozenList(
-        Asked(claim=claim, asked=claimed_of(claim, keys=keys))
-        for claim in claims
+        (claim, claimed_of(claim, keys=keys)) for claim in claims
     )
-    found = keys.keys(
-        each.asked for each in asked if isinstance(each.asked, Claimed)
+    found = keys.keys(claimed for _, claimed in asked)
+    return FrozenList((claim, found[claimed]) for claim, claimed in asked)
+
+
+def unknown_of(
+    looked: Iterable[tuple[Claim, Key | UnknownName]],
+) -> FrozenOrderedSet[str]:
+    return FrozenOrderedSet(
+        unknown_line(claim.run.check, unknown=key)
+        for claim, key in looked
+        if isinstance(key, UnknownName)
     )
-    looked = FrozenList(
-        (each.claim, key_in(found, asked=each.asked)) for each in asked
-    )
+
+
+def claimed_keyed(claims: Sequence[Claim], *, keys: Library) -> Batch:
+    looked = looked_up(claims, keys=keys)
     return Batch(
         keyed=FrozenList(
             Keyed(
                 unit=Unit(check=claim.run.check, subject=claim.subject), key=key
             )
             for claim, key in looked
-            if key is not None and not isinstance(key, UnknownName)
+            if not isinstance(key, UnknownName)
         ),
-        unknown=FrozenOrderedSet(
-            unknown_line(claim.run.check, unknown=key)
+        unknown=unknown_of(looked),
+    )
+
+
+def with_input(run: CheckRun, *, name: InputName, key: Key) -> CheckRun:
+    return replace(run, inputs=FrozenOrderedDict({name: Digest(key)}))
+
+
+def tested_key(claim: Claim, *, checker: Key, keys: Library) -> Key:
+    match claim.subject:
+        case TestFile(file=file):
+            run = with_input(claim.run, name=CHECKER, key=checker)
+            return keys.test_key(run, test=file)
+        case _:
+            return checker
+
+
+def tested_keyed(claims: Sequence[Claim], *, keys: Library) -> Batch:
+    looked = looked_up(claims, keys=keys)
+    return Batch(
+        keyed=FrozenList(
+            Keyed(
+                unit=Unit(check=claim.run.check, subject=claim.subject),
+                key=tested_key(claim, checker=key, keys=keys),
+            )
             for claim, key in looked
-            if isinstance(key, UnknownName)
+            if not isinstance(key, UnknownName)
         ),
+        unknown=unknown_of(looked),
     )
 
 
@@ -739,6 +855,158 @@ def touched_by(
         *(symbol.id.path for symbol in selection.symbols_of(nodes)),
         *(setting.file.path for setting in selection.settings_of(nodes)),
     ))
+
+
+def held_symbol(subject: Subject) -> Symbol | None:
+    match subject:
+        case Held(symbol=symbol):
+            return symbol
+        case _:
+            return None
+
+
+def surroundings(claim: Claim, *, keys: Library) -> Claimed:
+    match file_of(claim.subject):
+        case File() as file:
+            return claimed_of(
+                replace(claim, subject=WholeFile(file=file)), keys=keys
+            )
+        case _:
+            return claimed_of(claim, keys=keys)
+
+
+def coverage_of(found: Coverages, *, symbols: Iterable[Symbol]) -> Coverages:
+    wanted = FrozenOrderedSet(symbols)
+    kept = FrozenList(each for each in found.symbols if each.symbol in wanted)
+    tests = FrozenOrderedSet(
+        test
+        for each in kept
+        if isinstance(each, recordings.Covered)
+        for test in each.tests
+    )
+    return Coverages(
+        recordings=FrozenOrderedDict(
+            (test, recording)
+            for test, recording in found.recordings.items()
+            if test in tests
+        ),
+        symbols=kept,
+    )
+
+
+@final
+@record
+class Coverage:
+    found: Coverages
+    extras: Mapping[Claimed, Key | UnknownName]
+
+
+@final
+@record
+class Gathered:
+    around: Claimed
+    held: FrozenOrderedDict[Subject, Symbol]
+
+
+def gathered(
+    claims: Sequence[Claim], *, keys: Library
+) -> FrozenOrderedDict[CheckRun, Gathered]:
+    return FrozenOrderedDict(
+        (
+            run,
+            Gathered(
+                around=surroundings(first, keys=keys),
+                held=FrozenOrderedDict(
+                    (claim.subject, symbol)
+                    for claim in members
+                    if (symbol := held_symbol(claim.subject)) is not None
+                ),
+            ),
+        )
+        for run, members in grouped(claims, by=claim_run).items()
+        for first in members[:1]
+    )
+
+
+def claim_run(claim: Claim) -> CheckRun:
+    return claim.run
+
+
+def run_keyed(
+    run: CheckRun, *, gathered: Gathered, coverage: Coverage, keys: Library
+) -> Batch:
+    match coverage.extras[gathered.around]:
+        case UnknownName() as unknown:
+            line = unknown_line(run.check, unknown=unknown)
+            return Batch(keyed=FrozenList(), unknown=FrozenOrderedSet((line,)))
+        case around:
+            owned = keys.covered_keys(
+                with_input(run, name=READINGS, key=around),
+                coverages=coverage_of(
+                    coverage.found, symbols=gathered.held.values()
+                ),
+            )
+            return Batch(
+                keyed=FrozenList(
+                    Keyed(unit=Unit(check=run.check, subject=subject), key=key)
+                    for subject, symbol in gathered.held.items()
+                    if (key := owned.get(symbol)) is not None
+                ),
+                unknown=FrozenOrderedSet(),
+            )
+
+
+def covered_keyed(claims: Sequence[Claim], *, keys: Library) -> Batch:
+    if not claims:
+        return merged(())
+    runs = gathered(claims, keys=keys)
+    coverage = Coverage(
+        found=keys.coverages(
+            FrozenOrderedSet(
+                symbol
+                for each in runs.values()
+                for symbol in each.held.values()
+            )
+        ),
+        extras=keys.keys(each.around for each in runs.values()),
+    )
+    return merged(
+        run_keyed(run, gathered=found, coverage=coverage, keys=keys)
+        for run, found in runs.items()
+    )
+
+
+def definition_of(
+    subject: Subject, *, part: Part
+) -> declaration.Definition | None:
+    match subject:
+        case Held(
+            file=file,
+            symbol=Function()
+            | Class()
+            | Contract()
+            | Constant()
+            | Alias() as held,
+        ):
+            return declaration.Definition(
+                scope=reads.named(subject),
+                path=SEPARATOR.join(file.path.parts[len(part.path.parts) :]),
+                name=FrozenList(held.id.qualname.parts),
+                first=held.span.start.line,
+                last=held.span.end.line,
+            )
+        case _:
+            return None
+
+
+def definitions_in(
+    subjects: Iterable[Subject], *, part: Part
+) -> FrozenList[declaration.Definition]:
+    return FrozenList(
+        definition
+        for subject in subjects
+        if (definition := definition_of(subject, part=part)) is not None
+    )
 
 
 def held_at(
@@ -869,6 +1137,7 @@ def claims_of(
             run=run_of(claiming.check, subject=subject, part=part, pins=pins),
             checkers=claiming.checkers,
             found=located(keying, subject=subject, locates=locates),
+            shipped=claiming.shipped,
         )
         for subject in subjects_of(
             keying, keys=library.keys, files=files, part=part

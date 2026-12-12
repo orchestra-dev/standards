@@ -3,6 +3,7 @@ from fnmatch import fnmatchcase
 from functools import partial
 from hashlib import sha256
 from json import dumps
+from operator import contains
 from pathlib import Path, PurePosixPath
 from sys import executable
 from tempfile import mkdtemp
@@ -46,34 +47,45 @@ from checks.languages.shared import (
     Standard,
     accepted,
     checked_policy,
+    companions_at,
     duplication,
     files,
     into,
     repository_checks,
     scanned,
+    shipped_standards,
     volume,
 )
 from checks.plan.declaration import (
     Check,
     Context,
+    PerDefinition,
     ProgramLookup,
     UnreadableError,
     Whole,
 )
 from checks.plan.reads import (
+    DEFINITIONS,
     EXCEPTED,
     INFERRED,
     TYPED,
+    Aspect,
     Body,
     Claims,
+    Companion,
+    Companions,
     ConfigText,
+    Covered,
+    DependencyClosure,
     EverySetting,
     Grain,
     LockedImports,
+    Matching,
     ModuleBody,
     Signatures,
     TestRuns,
     Users,
+    every_file,
     nearest,
     setting_path,
 )
@@ -94,6 +106,7 @@ from std.result import Err, Ok, Result, failing
 from std.runtime import run
 from std.schema import JsonValue, Malformed
 lazy from checks.base.git_index import File
+lazy from checks.plan.declaration import Definition
 lazy from checks.runtime.schemas import Decoders
 
 from standards_typescript.languages import payloads
@@ -1799,12 +1812,12 @@ def stryker_ran(
 
 
 def stryker_audited(
-    context: Context, *, setup: StrykerSetup
+    context: Context, *, setup: StrykerSetup, sources: Sequence[str]
 ) -> Outcome | Verdict:
     globs = audit_globs(context, check="mutation", family=MUTATION)
     if isinstance(globs, Err):
         return globs.error
-    if not globs.value:
+    if not globs.value or not setup.mutate:
         return Outcome()
     report = Path(context.logs, "stryker-audit.json")
     scope = Path(f"{report}.files.json")
@@ -1846,7 +1859,11 @@ def stryker_audited(
                 ),
                 cwd=root,
                 layer_maps=FrozenList(setup.layer_maps.values()),
-                files=FrozenList(map(PurePosixPath, setup.skipped)),
+                files=FrozenList(
+                    PurePosixPath(path)
+                    for path in sources
+                    if path not in setup.mutate
+                ),
             ),
             exceptions=exceptions_at(root),
         ),
@@ -1870,7 +1887,7 @@ def mutation_run(
     *,
     layers: Path,
     sources: Sequence[str],
-    selected: Sequence[str],
+    definitions: Sequence[Definition],
 ) -> Steps[Verdict, Verdict]:
     try:
         setup = StrykerSetup(
@@ -1880,7 +1897,7 @@ def mutation_run(
             layer_maps=layer_maps_at(
                 context.project, paths=(layers.as_posix(),)
             ),
-            skipped=mutation.skipped(sources, selected=selected),
+            mutate=mutation.mutated_ranges(definitions),
         )
     except OSError as error:
         return Verdict(status=Failed(reason=Reason(text=str(error))))
@@ -1891,41 +1908,67 @@ def mutation_run(
         setup=setup,
         report=("report", report),
     )
-    status = yield from settled(ran >> partial(completed, report=report))
+    status = yield from settled(ran >> partial(mutants_run, report=report))
+    mutants = stryker_mutants(context, report=report, definitions=definitions)
+    if isinstance(mutants, Verdict):
+        return mutants
+    audit = stryker_audited(
+        context,
+        setup=replace(
+            setup,
+            mutate=mutation.audited_files(
+                definitions, exceptions=exceptions_at(context.project)
+            ),
+        ),
+        sources=sources,
+    )
+    verdict = combined(
+        context,
+        check="mutation",
+        parts=(mutation.scored(mutants, status=status), audit),
+    )
+    if isinstance(audit, Verdict):
+        return verdict
+    return mutation.credit(verdict, mutants=mutants, audited=audit.findings)
+
+
+@failing(Verdict)
+def mutants_run(status: int, *, report: Path) -> int | Verdict:
+    if status > 1 or (status == 1 and not report.is_file()):
+        return FAILED
+    return status
+
+
+def stryker_mutants(
+    context: Context, *, report: Path, definitions: Sequence[Definition]
+) -> FrozenList[mutation.FunctionMutants] | Verdict:
+    if not report.is_file():
+        return mutation.untested(definitions)
     checked = decoded_json(
         report.read_text(encoding="utf-8"), schema=StrykerReport
     )
     if isinstance(checked, Err):
         return undecoded(context, check="mutation", error=checked.error)
-    found = reports.stryker(checked.value.files, root=root(context))
-    scores = reports.stryker_scores(checked.value.files, root=root(context))
-    audit = stryker_audited(context, setup=setup)
-    verdict = combined(
-        context,
-        check="mutation",
-        parts=(mutation.scored(scores, survivors=found, status=status), audit),
-    )
-    if isinstance(audit, Verdict):
-        return verdict
-    return mutation.credit(
-        verdict,
-        scores=scores,
-        found=found,
-        audited=audit.findings,
-        selected=selected,
+    return mutation.function_mutants(
+        checked.value.files, root=root(context), definitions=definitions
     )
 
 
 def mutated(
-    context: Context, *, sources: Sequence[str], selected: Sequence[str]
+    context: Context,
+    *,
+    sources: Sequence[str],
+    definitions: Sequence[Definition],
 ) -> Verdict:
+    if not definitions:
+        return Verdict(status=Passed())
     if not Path(context.project, STRYKER_CORE).exists():
         return NO_STRYKER
     layers = layer_map(context, check="mutation", scripts=script_paths(context))
     if isinstance(layers, Verdict):
         return layers
     flow = mutation_run(
-        context, layers=layers, sources=sources, selected=selected
+        context, layers=layers, sources=sources, definitions=definitions
     ).merged()
     return run(flow).value
 
@@ -1958,6 +2001,39 @@ def mutable(context: Context) -> Result[FrozenList[str], Malformed]:
     return Ok(mutation.mutable(script_paths(context), globs=globs.value))
 
 
+def tests_of(context: Context) -> FrozenList[Companion]:
+    match context.snapshot:
+        case Ok(taken):
+            prefix = taken.prefix
+        case _:
+            return FrozenList()
+    return companions_at(
+        (
+            f"{prefix}{path}"
+            for path in script_paths(context)
+            if TYPESCRIPT_CODE.side(path) == "tests"
+        ),
+        aspect=Aspect.CONTENT,
+    )
+
+
+def mutation_keying(context: Context, *, sources: Sequence[str]) -> Covered:
+    tests = tests_of(context)
+    return Covered(
+        readings=FrozenList((
+            DependencyClosure(),
+            Companions(find=lambda: partial(every_file, found=tests)),
+            *(ConfigText(file=nearest(name)) for name in STRYKER_CONFIGS),
+            COMPILED,
+            MANIFESTED,
+            *LAYERS,
+            EXCEPTED,
+        )),
+        files=Matching(wanted=partial(contains, FrozenOrderedSet(sources))),
+        kinds=DEFINITIONS,
+    )
+
+
 def mutation_checks(context: Context) -> FrozenList[Check]:
     found = mutable(context)
     if isinstance(found, Err):
@@ -1973,10 +2049,11 @@ def mutation_checks(context: Context) -> FrozenList[Check]:
     return FrozenList((
         Check(
             name="mutation",
-            run=Whole(run=partial(mutated, sources=sources, selected=sources))
+            run=PerDefinition(run=partial(mutated, sources=sources))
             if Path(context.project, MANIFEST).is_file()
             else NO_MANIFEST,
             checker=mutated,
+            keying=mutation_keying(context, sources=sources),
             tools=STRYKER_TOOLS,
             parallel=True,
             toolchain=True,
@@ -2034,11 +2111,54 @@ PACKAGE_CHECKS: Final = FrozenList((
 ))
 
 
+SHIPPED: Final = FrozenOrderedDict({
+    "format": ("tools", OXFMT_CONFIG),
+    "lint": ("tools", OXLINT, SHELL),
+    "types": ("tools", "tsconfig.base.json"),
+    "unused": ("tools", KNIP_HINTS),
+    "unused-tests": ("tools", KNIP_HINTS),
+    "test": ("tools", "vitest.config.ts", "vitest.setup.ts"),
+    "mutation": (
+        "tools",
+        "stryker.config.json",
+        SHELL,
+        "vitest.config.ts",
+        "vitest.setup.ts",
+    ),
+})
+
+
+def shipped(check: Check, *, standards: str) -> Check:
+    return replace(
+        check,
+        shipped=FrozenList(
+            Path(standards, STANDARD, name).as_posix()
+            for name in SHIPPED.get(check.name, ())
+        ),
+    )
+
+
 def checks(context: Context) -> FrozenList[Check]:
     return FrozenList((
         *repository_checks(
-            context, policy=excepted, scan=partial(scanned, scans=rule_scans)
+            context,
+            policy=excepted,
+            scan=partial(scanned, scans=rule_scans),
+            shipped=shipped_standards(
+                STANDARD_POLICY.configuration, standards=context.standards
+            ),
         ),
+        *(
+            shipped(check, standards=context.standards)
+            for check in tool_checks(context)
+        ),
+        duplication(context, formats="typescript,javascript,css"),
+        volume("ts,tsx,js,mjs,jsx,css"),
+    ))
+
+
+def tool_checks(context: Context) -> FrozenList[Check]:
+    return FrozenList((
         format_check(context),
         Check(
             name="lint",
@@ -2051,8 +2171,6 @@ def checks(context: Context) -> FrozenList[Check]:
         *((TYPES,) if Path(context.project, COMPILER).is_file() else ()),
         *(PACKAGE_CHECKS if Path(context.project, MANIFEST).is_file() else ()),
         *mutation_checks(context),
-        duplication(context, formats="typescript,javascript,css"),
-        volume("ts,tsx,js,mjs,jsx,css"),
     ))
 
 

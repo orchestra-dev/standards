@@ -852,6 +852,7 @@ def covered(context: Context) -> Verdict:
 
 
 def duplication(context: Context, *, formats: str) -> Check:
+    config = Path(context.standards, "jscpd.json").as_posix()
     return Check(
         name="duplication",
         checker=duplication,
@@ -861,7 +862,7 @@ def duplication(context: Context, *, formats: str) -> Check:
                 "-y",
                 f"jscpd@{context.pins.JSCPD}",
                 "--config",
-                Path(context.standards, "jscpd.json").as_posix(),
+                config,
                 "--format",
                 formats,
                 "--silent",
@@ -870,6 +871,7 @@ def duplication(context: Context, *, formats: str) -> Check:
         ),
         keying=WHOLE_PART,
         tools=FrozenList(("JSCPD",)),
+        shipped=FrozenList((config,)),
     )
 
 
@@ -1426,12 +1428,23 @@ def into(
     )
 
 
+def shipped_standards(
+    configuration: Configuration, *, standards: str
+) -> FrozenList[str]:
+    home = configuration.home or standards
+    return FrozenList(
+        Path(home, path).as_posix()
+        for path in (*configuration.standards, *configuration.rule_folders)
+    )
+
+
 def repository_checks(
     context: Context,
     *,
     policy: WholeStep,
     scan: WholeStep,
     rule_reads: Sequence[Reading] = (),
+    shipped: Sequence[str] = (),
 ) -> FrozenList[Check]:
     worktree_checks = FrozenOrderedDict[str, WholeStep]({
         "doc-links": partial(documented, check="doc-links", judge=linked),
@@ -1447,6 +1460,7 @@ def repository_checks(
             run=Whole(run=policy),
             checker=policy,
             keying=WHOLE_PART,
+            shipped=FrozenList(shipped),
         ),
         Check(
             name=RULES,

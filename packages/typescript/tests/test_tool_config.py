@@ -163,7 +163,7 @@ def test_stryker_config_wraps_a_config_to_write_a_json_report() -> None:
         vitest="v.ts",
         cwd="/w",
         layer_maps=layer_maps(FrozenOrderedDict({"layers.json": "[]"})),
-        skipped=("packages/b/x.ts",),
+        mutate=("packages/b/x.ts:2-5",),
     )
     outcome = ok(
         stryker_config(
@@ -179,10 +179,10 @@ def test_stryker_config_wraps_a_config_to_write_a_json_report() -> None:
             'import config from "file:///w/stryker.json" with { type: "json" };\n'
             f"{STRYKER_PREAMBLE}"
             "  ? { ...config, mutate:"
-            ' [...mutate, ...["!src/skip.ts", "!packages/b/x.ts"]],'
+            ' [...["packages/b/x.ts:2-5"], ...["!src/skip.ts"]],'
             ' ...(config?.testRunner === "vitest"'
-            ' ? { vitest: { ...config.vitest, configFile: "v.ts",'
-            " related: false } } : {}),"
+            ' ? { vitest: { ...config.vitest, configFile: "v.ts" } }'
+            " : {}),"
             f"{ENFORCED}"
             " reporters: [...new Set([...(config?.reporters ??"
             ' schema.properties.reporters.default), "json"])],'
@@ -194,6 +194,7 @@ def test_stryker_config_wraps_a_config_to_write_a_json_report() -> None:
 
 ENFORCED: Final = (
     " inPlace: false,"
+    " allowEmpty: true,"
     " thresholds: { ...config?.thresholds, break: null },"
     " mutator: { ...config?.mutator, excludedMutations:"
     ' [...(config?.mutator?.excludedMutations ?? []), ...["StringLiteral"]] },'

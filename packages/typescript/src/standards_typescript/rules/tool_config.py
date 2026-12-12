@@ -247,6 +247,7 @@ TEXT_MUTATORS: Final = FrozenList(("StringLiteral",))
 
 ENFORCED: Final = ", " + ", ".join((
     "inPlace: false",
+    "allowEmpty: true",
     "thresholds: { ...config?.thresholds, break: null }",
     (
         "mutator: { ...config?.mutator, excludedMutations:"
@@ -280,13 +281,11 @@ def stryker_wrapper(
     json_config = setup.config.endswith(".json")
     config = dumps(file_url(absolute(setup.config, cwd=setup.cwd)))
     import_attributes = ' with { type: "json" }' if json_config else ""
-    configured = (
+    options = (
         (f"configFile: {dumps(setup.vitest)}",)
         if json_config and setup.vitest
         else ()
     )
-    partial = ("related: false",) if setup.skipped else ()
-    options = (*configured, *partial)
     vitest_options = f"{{ ...config.vitest, {', '.join(options)} }}"
     vitest = (
         f', ...(config?.testRunner === "vitest" ? {{ vitest: {vitest_options} }} : {{}})'
@@ -300,6 +299,7 @@ def stryker_wrapper(
         else stryker_report(report_path)
     )
     written = STRYKER_AUDIT_CONFIG if kind == "audit" else STRYKER_JS_CONFIG
+    base = dumps(FrozenList(setup.mutate)) if setup.mutate else "mutate"
     source = (
         f"import config from {config}{import_attributes};\n"
         'import schema from "../../@stryker-mutator/core/schema/stryker-schema.json"'
@@ -307,7 +307,7 @@ def stryker_wrapper(
         "const configured = config?.mutate;\n"
         "const mutate = configured === undefined ? schema.properties.mutate.default : configured;\n"
         'export default (config === null || typeof config === "object") && Array.isArray(mutate)\n'
-        f"  ? {{ ...config, mutate: [...mutate, ...{dumps(excluded)}]{vitest}{ENFORCED}{audit} }}\n"
+        f"  ? {{ ...config, mutate: [...{base}, ...{dumps(excluded)}]{vitest}{ENFORCED}{audit} }}\n"
         "  : config;\n"
     )
     return Outcome(
@@ -327,7 +327,7 @@ class StrykerSetup:
             str, "Result[Sequence[Mapped], Malformed]"
         ]
     )
-    skipped: Sequence[str] = ()
+    mutate: Sequence[str] = ()
 
 
 def stryker_config(
@@ -342,10 +342,4 @@ def stryker_config(
     )
     if isinstance(excluded, Err):
         return Err(excluded.error)
-    return Ok(
-        stryker_wrapper(
-            setup,
-            excluded=(*excluded.value, *(f"!{path}" for path in setup.skipped)),
-            report=report,
-        )
-    )
+    return Ok(stryker_wrapper(setup, excluded=excluded.value, report=report))

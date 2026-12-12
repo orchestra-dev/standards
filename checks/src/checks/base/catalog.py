@@ -80,7 +80,7 @@ class Known(Protocol):
 CORE: Final[FrozenList[Entry]] = FrozenList((
     Rule(
         kind=MUTATION,
-        statement=f"Tests kill at least {MUTATION_SCORE}% of the counted mutants in each file or package.",
+        statement=f"Tests kill at least {MUTATION_SCORE}% of the counted mutants in each function, or in each Rust package.",
     ),
     Rule(kind=COMMENT, statement="Source files hold no comments."),
     Rule(

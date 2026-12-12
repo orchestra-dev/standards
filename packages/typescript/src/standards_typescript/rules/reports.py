@@ -1,6 +1,6 @@
 from pathlib import PurePosixPath
 from typing import Final, final
-lazy from collections.abc import Mapping, Sequence
+lazy from collections.abc import Sequence
 
 from checks.base.mutation import Fate, Tally, tallied
 from checks.base.values import Finding, normalized
@@ -120,27 +120,4 @@ def survivor(path: str, *, mutant: StrykerMutant, fate: str) -> Finding:
         + (f": {replacement}" if replacement else ""),
         path=PurePosixPath(path),
         line=mutant.location.start.line,
-    )
-
-
-def stryker(
-    files: Mapping[str, StrykerFile], *, root: str
-) -> FrozenList[Finding]:
-    return FrozenList(
-        survivor(relative(root, path=path), mutant=mutant, fate=fate)
-        for path, file in files.items()
-        for mutant in file.mutants
-        if (fate := UNSCORED.get(mutant.status)) is not None
-    )
-
-
-def stryker_scores(
-    files: Mapping[str, StrykerFile], *, root: str
-) -> FrozenOrderedDict[str, Tally]:
-    return FrozenOrderedDict(
-        (
-            relative(root, path=path),
-            stryker_tally(FrozenList(mutant.status for mutant in file.mutants)),
-        )
-        for path, file in files.items()
     )

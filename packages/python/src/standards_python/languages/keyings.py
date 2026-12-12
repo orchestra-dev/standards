@@ -1,5 +1,7 @@
 from functools import partial
+from operator import contains
 from typing import Final
+lazy from collections.abc import Sequence
 
 from checks.base.exceptions import EXCEPTIONS, NAMES
 from checks.base.values import any_match
@@ -12,6 +14,7 @@ from checks.plan.reads import (
     Companions,
     Config,
     Corpus,
+    Covered,
     Grain,
     LockedImports,
     Matching,
@@ -26,7 +29,7 @@ from checks.plan.reads import (
     setting_path,
 )
 from librarian.core.tree import Segment
-from std.collections import FrozenList
+from std.collections import FrozenList, FrozenOrderedSet
 lazy from checks.plan.declaration import Context
 
 from standards_python.languages import workspace
@@ -142,3 +145,15 @@ def collected_test(path: str) -> bool:
 
 
 TESTS: Final = TestRuns(files=Matching(wanted=collected_test))
+
+
+def mutation(mutable: Sequence[str]) -> Covered:
+    return Covered(
+        readings=FrozenList((
+            EXCEPTED,
+            PURE,
+            pyproject("tool", "mutmut"),
+            pyproject("tool", "pytest"),
+        )),
+        files=Matching(wanted=partial(contains, FrozenOrderedSet(mutable))),
+    )

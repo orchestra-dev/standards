@@ -14,6 +14,7 @@ from checks.plan.budget import (
     over_budget,
     parents_of,
     place_of,
+    scaled_budget,
     span,
     took,
 )
@@ -28,6 +29,14 @@ def test_a_budget_is_four_times_the_last_run_within_its_bounds() -> None:
     assert budget_of(3000, ceiling=CEILING) == CEILING
     assert budget_of(3000, ceiling=7200) == 7200
     assert budget_of(None, ceiling=7200) == 7200
+
+
+def test_a_scaled_budget_grows_with_the_lines_to_mutate_per_job() -> None:
+    assert scaled_budget(0, jobs=4) == FLOOR
+    assert scaled_budget(100, jobs=1) == FLOOR + 400
+    assert scaled_budget(100, jobs=4) == FLOOR + 100
+    assert scaled_budget(100, jobs=0) == FLOOR + 400
+    assert scaled_budget(1000, jobs=1) > CEILING
 
 
 @pytest.mark.parametrize(

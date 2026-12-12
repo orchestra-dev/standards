@@ -12,6 +12,7 @@ FLOOR: Final = 600
 CEILING: Final = 3600
 HOUR: Final = 3600
 MINUTE: Final = 60
+LINE_SECONDS: Final = 4
 OVER: Final = "over budget"
 
 
@@ -19,6 +20,10 @@ def budget_of(last: int | None, *, ceiling: int) -> int:
     if last is None:
         return ceiling
     return min(max(last * MULTIPLE, FLOOR), ceiling)
+
+
+def scaled_budget(lines: int, *, jobs: int) -> int:
+    return FLOOR + lines * LINE_SECONDS // max(jobs, 1)
 
 
 def span(seconds: int) -> str:

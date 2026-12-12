@@ -29,6 +29,7 @@ from checks.languages.shared import (
     repository_checks,
     scanned,
     sha256,
+    shipped_standards,
     volume,
     written_in,
 )
@@ -296,6 +297,27 @@ def rustfmt(context: Context, *, flags: Sequence[str] = ()) -> Command:
     )
     return Command(
         argv=FrozenList((*cargo_of(context), "fmt", *flags, *options))
+    )
+
+
+def standard_unless(
+    context: Context, *, names: Sequence[str], name: str
+) -> FrozenList[str]:
+    if existing(context, names=names):
+        return FrozenList()
+    return FrozenList((Path(context.standards, CONFIG, name).as_posix(),))
+
+
+def lint_standards(context: Context) -> FrozenList[str]:
+    manifest = decode_manifest(read(context.project, path=MANIFEST) or "")
+    own = isinstance(manifest, Ok) and declares_lints(manifest.value)
+    fragment = Path(context.standards, CONFIG, "Cargo.fragment.toml")
+    return FrozenList(
+        path.as_posix()
+        for path in (
+            *(() if own else (fragment,)),
+            Path(context.standards, CLIPPY_STANDARD),
+        )
     )
 
 
@@ -1071,13 +1093,19 @@ class LibraryStep(Protocol):
 
 
 RULES: Final[FrozenOrderedDict[str, Rule[LibraryStep]]] = FrozenOrderedDict({
-    "core": Rule(judge=cored, keying=CORE),
+    "core": Rule(
+        judge=cored, keying=CORE, shipped=FrozenList((CLIPPY_STANDARD,))
+    ),
     "api": Rule(judge=apis, keying=API),
 })
 
 
 def rule_check(
-    check: str, *, row: Rule[LibraryStep], layered: Layers | Verdict
+    check: str,
+    *,
+    row: Rule[LibraryStep],
+    layered: Layers | Verdict,
+    standards: str,
 ) -> Check:
     libraries = libraries_of(layered)
     return Check(
@@ -1090,6 +1118,9 @@ def rule_check(
         ),
         checker=row.judge,
         keying=row.keying,
+        shipped=FrozenList(
+            Path(standards, path).as_posix() for path in row.shipped
+        ),
     )
 
 
@@ -1131,6 +1162,9 @@ def checks(context: Context) -> FrozenList[Check]:
             ),
             scan=partial(scanned, scans=rule_scans),
             rule_reads=manifest(MANIFEST),
+            shipped=shipped_standards(
+                STANDARD_POLICY.configuration, standards=context.standards
+            ),
         ),
         Check(
             name="format",
@@ -1138,13 +1172,23 @@ def checks(context: Context) -> FrozenList[Check]:
             checker=rustfmt,
             keying=FORMAT,
             toolchain=True,
+            shipped=standard_unless(
+                context, names=RUSTFMT_CONFIGS, name="rustfmt.toml"
+            ),
             fix=rustfmt(context),
         ),
         Check(
-            name="lint", run=linted, checker=linted, keying=LINT, toolchain=True
+            name="lint",
+            run=linted,
+            checker=linted,
+            keying=LINT,
+            toolchain=True,
+            shipped=lint_standards(context),
         ),
         *(
-            rule_check(check, row=row, layered=layered)
+            rule_check(
+                check, row=row, layered=layered, standards=context.standards
+            )
             for check, row in RULES.items()
         ),
         Check(
@@ -1176,6 +1220,9 @@ def checks(context: Context) -> FrozenList[Check]:
             checker=mutated,
             keying=CRATES,
             tools=FrozenList(("CARGO_MUTANTS",)),
+            shipped=standard_unless(
+                context, names=(".cargo/mutants.toml",), name="mutants.toml"
+            ),
             parallel=True,
             toolchain=True,
         ),

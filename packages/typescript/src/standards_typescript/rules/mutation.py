@@ -6,17 +6,24 @@ lazy from collections.abc import Mapping, Sequence
 from checks.base import values
 from checks.base.exceptions import MUTATION, Exceptions
 from checks.base.items import UNNAMED
+from checks.base.mutation import Tally
 from checks.base.stale import Finding, stale_exceptions
 from checks.base.values import Failed, Outcome, Verdict, matches, normalized
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.record import record
 from std.result import Err, Ok, Result, collected
 from std.schema import Malformed
-lazy from checks.base.mutation import Tally
+lazy from checks.plan.declaration import Definition
 
 from standards_typescript.rules.catalog import TYPESCRIPT_CODE
 from standards_typescript.rules.layering import Layer, Mapped, alternatives
-from standards_typescript.rules.reports import stryker_tally
+from standards_typescript.rules.reports import (
+    UNSCORED,
+    StrykerFile,
+    relative,
+    stryker_tally,
+    survivor,
+)
 from standards_typescript.rules.staleness import audited_entries, result
 
 
@@ -132,71 +139,156 @@ def mutable(scripts: Sequence[str], *, globs: Sequence[str]) -> FrozenList[str]:
     )
 
 
-def skipped(
-    sources: Sequence[str], *, selected: Sequence[str]
-) -> FrozenList[str]:
-    if not selected:
-        return FrozenList()
-    return FrozenList(path for path in sources if path not in selected)
-
-
-def scored(
-    scores: Mapping[str, Tally],
-    *,
-    survivors: Sequence[values.Finding],
-    status: int,
-) -> Outcome:
-    return Outcome(
-        lines=FrozenList(
-            f"{path}: {tally.text()}" for path, tally in scores.items()
-        ),
-        status=max(
-            status, int(not all(tally.passes() for tally in scores.values()))
-        ),
-        findings=FrozenList(survivors),
+def mutated_ranges(definitions: Sequence[Definition]) -> FrozenList[str]:
+    return FrozenList(
+        f"{definition.path}:{definition.first}-{definition.last}"
+        for definition in definitions
     )
 
 
-def credited(
-    scores: Mapping[str, Tally],
-    *,
-    findings: Sequence[values.Finding],
-    selected: Sequence[str],
+def audited_files(
+    definitions: Sequence[Definition], *, exceptions: Exceptions
 ) -> FrozenList[str]:
-    failing = FrozenOrderedSet((
-        *(path for path, tally in scores.items() if not tally.passes()),
-        *(str(finding.path) for finding in findings),
-    ))
-    if not failing or not failing <= FrozenOrderedSet(selected):
-        return FrozenList()
-    return FrozenList(path for path in selected if path not in failing)
+    globs = exceptions.paths(MUTATION)
+    return FrozenList(
+        FrozenOrderedSet(
+            definition.path
+            for definition in definitions
+            if any(
+                glob.matches(PurePosixPath(definition.path)) for glob in globs
+            )
+        )
+    )
+
+
+def holder(
+    definitions: Sequence[Definition], *, path: str, line: int
+) -> Definition | None:
+    return min(
+        (
+            definition
+            for definition in definitions
+            if definition.path == path
+            and definition.first <= line <= definition.last
+        ),
+        key=Definition.lines,
+        default=None,
+    )
+
+
+@final
+@record
+class FunctionMutants:
+    definition: Definition
+    tally: Tally
+    survivors: FrozenList[values.Finding]
+
+    def passes(self) -> bool:
+        return self.tally.passes()
+
+    def failing(self) -> FrozenList[values.Finding]:
+        return FrozenList() if self.passes() else self.survivors
+
+
+def placed_survivor(
+    found: values.Finding, *, definition: Definition
+) -> values.Finding:
+    return replace(
+        found,
+        message=f"{found.message} (line {found.line})",
+        line=definition.first,
+    )
+
+
+def function_mutants(
+    files: Mapping[str, StrykerFile],
+    *,
+    root: str,
+    definitions: Sequence[Definition],
+) -> FrozenList[FunctionMutants]:
+    placed = FrozenList(
+        (held, path, mutant)
+        for name, file in files.items()
+        for path in (relative(root, path=name),)
+        for mutant in file.mutants
+        if (
+            held := holder(
+                definitions, path=path, line=mutant.location.start.line
+            )
+        )
+        is not None
+    )
+    return FrozenList(
+        FunctionMutants(
+            definition=definition,
+            tally=stryker_tally(
+                FrozenList(
+                    mutant.status
+                    for held, _, mutant in placed
+                    if held == definition
+                )
+            ),
+            survivors=FrozenList(
+                placed_survivor(
+                    survivor(path, mutant=mutant, fate=fate),
+                    definition=definition,
+                )
+                for held, path, mutant in placed
+                if held == definition
+                and (fate := UNSCORED.get(mutant.status)) is not None
+            ),
+        )
+        for definition in definitions
+    )
+
+
+def untested(definitions: Sequence[Definition]) -> FrozenList[FunctionMutants]:
+    return FrozenList(
+        FunctionMutants(
+            definition=definition,
+            tally=Tally(uncovered=1),
+            survivors=FrozenList((
+                values.Finding(
+                    rule="stryker/NoCoverage",
+                    message="no test imports it",
+                    path=PurePosixPath(definition.path),
+                    line=definition.first,
+                ),
+            )),
+        )
+        for definition in definitions
+    )
+
+
+def scored(mutants: Sequence[FunctionMutants], *, status: int) -> Outcome:
+    return Outcome(
+        lines=FrozenList(
+            f"{each.definition.scope}: {each.tally.text()}" for each in mutants
+        ),
+        status=max(status, int(not all(each.passes() for each in mutants))),
+        findings=FrozenList(
+            found for each in mutants for found in each.failing()
+        ),
+    )
 
 
 def credit(
     verdict: Verdict,
     *,
-    scores: Mapping[str, Tally],
-    found: Sequence[values.Finding],
+    mutants: Sequence[FunctionMutants],
     audited: Sequence[values.Finding],
-    selected: Sequence[str],
 ) -> Verdict:
-    passed = credited(scores, findings=audited, selected=selected)
+    passed = FrozenList(
+        each.definition.scope
+        for each in mutants
+        if each.passes() and not audited
+    )
     if isinstance(verdict.status, Failed) and not passed:
         return verdict
     return replace(
-        verdict, passed=passed, owned=owned(found, selected=selected)
-    )
-
-
-def owned(
-    findings: Sequence[values.Finding], *, selected: Sequence[str]
-) -> FrozenOrderedDict[str, FrozenList[values.Finding]]:
-    return FrozenOrderedDict(
-        (
-            path,
-            FrozenList(
-                found for found in findings if found.path == PurePosixPath(path)
-            ),
-        )
-        for path in selected
+        verdict,
+        passed=passed,
+        owned=FrozenOrderedDict(
+            (each.definition.scope, each.failing()) for each in mutants
+        ),
     )

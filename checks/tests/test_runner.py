@@ -47,8 +47,10 @@ from checks.plan import reads
 from checks.plan.declaration import (
     Check,
     Command,
+    Definition,
     Finished,
     Invocation,
+    PerDefinition,
     ProgramLookup,
     Tools,
     UnreadableError,
@@ -57,7 +59,7 @@ from checks.plan.declaration import (
 from checks.plan.results import Logged
 from checks.plan.selection import Selection
 from checks.plan.verdicts import NOT_STARTED
-from checks.runtime import notes, pool
+from checks.runtime import notes, pool, process
 from checks.runtime.git import git, repository
 from checks.runtime.package import Package, Run
 from checks.runtime.process import SUBPROCESSES, logged
@@ -1103,4 +1105,98 @@ def test_runs_hand_the_step_only_their_stale_test_files(work: Path) -> None:
         "python test tests/test_a.py",
         "python test tests/test_b.py",
         "python test tests/test_b.py",
+    ]
+
+
+RECORDER: Final = "librarian.shell.interfaces.recorder"
+
+
+def recorded_tests(project: Path) -> None:
+    write(
+        project / "pyproject.toml", text='[tool.pytest]\npythonpath = ["."]\n'
+    )
+    _ = git(GIT, "add", "-A", directory=str(project))
+    _ = git(
+        GIT,
+        "-c",
+        "user.name=t",
+        "-c",
+        "user.email=t@t",
+        "commit",
+        "-q",
+        "-m",
+        "tests",
+        directory=str(project),
+    )
+    ran = process.run(
+        executable,
+        "-m",
+        "pytest",
+        "-q",
+        "-p",
+        RECORDER,
+        "-p",
+        "no:cacheprovider",
+        "tests",
+        cwd=str(project),
+    )
+    assert ran.returncode == 0, ran.stdout + ran.stderr
+
+
+def test_a_covered_check_hands_its_step_only_its_stale_definitions(
+    work: Path,
+) -> None:
+    project = work / "project"
+    write(project / "lib.py", text=LIB)
+    for name, function in (("a", "f"), ("b", "g")):
+        write(
+            project / f"tests/test_{name}.py",
+            text=TESTED.format(function=function),
+        )
+    recorded_tests(project)
+    given = Spy[FrozenList[str]]()
+    failing = Spy[str]()
+
+    def mutated(_: Context, *, definitions: Sequence[Definition]) -> Verdict:
+        given.record(FrozenList(each.scope for each in definitions))
+        found = FrozenList(
+            Finding(
+                rule="mutation",
+                message="survived",
+                path=PurePosixPath(each.path),
+                line=each.first,
+            )
+            for each in definitions
+            if each.scope in failing.seen()
+        )
+        return Verdict(status=Failed() if found else Passed(), findings=found)
+
+    mutation = Check(
+        name="mutation",
+        run=PerDefinition(run=mutated),
+        checker=None,
+        keying=reads.Covered(
+            readings=FrozenList(),
+            files=reads.Matching(wanted=lambda path: path == "lib.py"),
+        ),
+    )
+    failing.record("lib.py::f")
+    assert run_fake(work, fake=(mutation,)).statuses() == (
+        ("mutation", "lib.py::f", "failed"),
+        ("mutation", "lib.py::g", "failed"),
+    )
+    assert run_fake(work, fake=(mutation,)).status == 1
+    write(project / "lib.py", text=LIB.replace("return 1", "return 10"))
+    assert run_fake(work, fake=(mutation,)).status == 1
+    write(project / "lib.py", text=LIB.replace("return 2", "return 20"))
+    assert run_fake(work, fake=(mutation,)).status == 1
+    assert given.seen() == (
+        ("lib.py::f", "lib.py::g"),
+        ("lib.py::f",),
+        ("lib.py::f",),
+        ("lib.py::f", "lib.py::g"),
+    )
+    assert sorted(recorded(work).values()) == [
+        "python mutation lib.py::g",
+        "python mutation lib.py::g",
     ]

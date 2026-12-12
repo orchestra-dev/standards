@@ -1,4 +1,4 @@
-from dataclasses import field
+from dataclasses import field, replace
 from difflib import SequenceMatcher
 from pathlib import PurePosixPath
 from typing import Final, final
@@ -7,7 +7,7 @@ lazy from collections.abc import Mapping, Sequence
 from checks.base import values
 from checks.base.exceptions import MUTATION, ExceptionEntry, Exceptions
 from checks.base.imports import source
-from checks.base.items import UNNAMED
+from checks.base.items import item_at
 from checks.base.mutation import Fate, Tally, tallied
 from checks.base.stale import Finding, stale_exceptions
 from checks.base.values import Outcome
@@ -20,20 +20,40 @@ from std.collections import (
 from std.record import record
 from std.result import Err, Ok, Result, collected
 from std.schema import Malformed
+lazy from checks.base.items import FindingItem
+lazy from checks.plan.declaration import Definition
 
 from standards_python.rules.source import stale_entries, stale_finding
 
 KILLED: Final = "killed"
 
 
-def mutant_names(module: str) -> FrozenList[str]:
-    dotted = source(module).module
-    return FrozenList((f"{dotted}.x_", f"{dotted}.x\u01c1"))
+CLASS_SEPARATOR: Final = "\u01c1"
+NUMBERED: Final = "__mutmut_"
 
 
-def mutant_patterns(modules: Sequence[str]) -> FrozenList[str]:
+def mangled(name: Sequence[str]) -> str | None:
+    match name:
+        case [definition]:
+            return f"x_{definition}"
+        case [owner, method]:
+            return f"x{CLASS_SEPARATOR}{owner}{CLASS_SEPARATOR}{method}"
+        case _:
+            return None
+
+
+def mutant_prefix(definition: Definition) -> str | None:
+    found = mangled(definition.name)
+    if found is None:
+        return None
+    return f"{source(definition.path).module}.{found}{NUMBERED}"
+
+
+def mutant_patterns(definitions: Sequence[Definition]) -> FrozenList[str]:
     return FrozenList(
-        f"{name}*" for module in modules for name in mutant_names(module)
+        f"{prefix}*"
+        for definition in definitions
+        if (prefix := mutant_prefix(definition)) is not None
     )
 
 
@@ -159,19 +179,24 @@ class MutmutRun:
     )
 
 
-def module_results(
-    codes: Mapping[str, int | None], *, reworded: OrderedSet[str]
+def function_results(
+    codes: Mapping[str, int | None],
+    *,
+    definition: Definition,
+    reworded: OrderedSet[str],
 ) -> FrozenList[MutmutResult]:
+    prefix = mutant_prefix(definition)
     return FrozenList(
         MutmutResult(key=key, status=status_of(code), reworded=key in reworded)
         for key, code in codes.items()
+        if prefix is not None and key.startswith(prefix)
     )
 
 
 @final
 @record
-class ModuleScore:
-    path: PurePosixPath
+class FunctionScore:
+    definition: Definition
     tally: Tally
     missed: FrozenList[MutmutResult]
     excepted: bool = False
@@ -186,14 +211,17 @@ class ModuleScore:
 
     def line(self) -> str:
         excused = "; a mutation exception excuses it" if self.excepted else ""
-        return f"{self.path.as_posix()}: {self.tally.text()}{excused}"
+        return f"{self.definition.scope}: {self.tally.text()}{excused}"
+
+    def item(self) -> FindingItem:
+        return item_at(self.definition.name)
 
 
-def module_score(
-    results: Sequence[MutmutResult], *, path: str, excepted: bool
-) -> ModuleScore:
-    return ModuleScore(
-        path=PurePosixPath(path),
+def function_score(
+    results: Sequence[MutmutResult], *, definition: Definition, excepted: bool
+) -> FunctionScore:
+    return FunctionScore(
+        definition=definition,
         tally=tallied(
             FrozenList(fate for result in results if (fate := result.fate()))
         ),
@@ -212,87 +240,136 @@ class StaleMutation:
 @final
 @record
 class MutmutJudgement:
-    scores: FrozenList[ModuleScore]
+    scores: FrozenList[FunctionScore]
     stale: FrozenList[StaleMutation]
 
 
+def ran_names(
+    entry: ExceptionEntry, *, definitions: Sequence[Definition]
+) -> FrozenList[str]:
+    ran = FrozenOrderedSet(
+        definition.dotted()
+        for definition in definitions
+        if entry.path.matches(PurePosixPath(definition.path))
+    )
+    return FrozenList(name for name in entry.names if name in ran)
+
+
+def judged_entries(
+    entries: Sequence[ExceptionEntry], *, definitions: Sequence[Definition]
+) -> FrozenList[ExceptionEntry]:
+    return FrozenList(
+        replace(entry, names=names)
+        for entry in entries
+        if (names := ran_names(entry, definitions=definitions))
+    )
+
+
+def stale_of(
+    scores: Sequence[FunctionScore],
+    *,
+    exceptions: Exceptions,
+    unchecked: Sequence[str],
+) -> FrozenList[StaleMutation]:
+    definitions = FrozenList(score.definition for score in scores)
+    evidence = FrozenList(
+        Finding(path=score.definition.path, rule=MUTATION, item=score.item())
+        for score in scores
+        if not score.scored()
+    )
+    return FrozenList(
+        StaleMutation(finding=stale_finding(MUTATION, issue=issue), entry=entry)
+        for entry in judged_entries(
+            stale_entries(
+                MUTATION,
+                paths=FrozenList(definition.path for definition in definitions),
+                exceptions=exceptions,
+            ),
+            definitions=definitions,
+        )
+        for issue in stale_exceptions(
+            (entry,), found=evidence, unchecked=unchecked
+        )
+    )
+
+
 def judge_mutmut(
-    ran: MutmutRun, *, paths: Sequence[str], exceptions: Exceptions
+    ran: MutmutRun, *, definitions: Sequence[Definition], exceptions: Exceptions
 ) -> Result[MutmutJudgement, Malformed]:
+    paths = FrozenOrderedSet(definition.path for definition in definitions)
     found = collected(
-        Ok((path, data.value)) if isinstance(data, Ok) else Err(data.error)
+        Ok(data.value) if isinstance(data, Ok) else Err(data.error)
         for path in paths
         if (data := ran.metadata.get(mutant_metadata(path))) is not None
     )
     if isinstance(found, Err):
         return Err(found.error)
-    metadata = FrozenOrderedDict(
-        (path, data.exit_code_by_key) for path, data in found.value
+    codes = FrozenOrderedDict(
+        (key, code)
+        for data in found.value
+        for key, code in data.exit_code_by_key.items()
     )
     scores = FrozenList(
-        module_score(
-            module_results(codes, reworded=ran.reworded),
-            path=path,
-            excepted=exceptions.covers(MUTATION, path=path, item=UNNAMED),
+        function_score(
+            function_results(
+                codes, definition=definition, reworded=ran.reworded
+            ),
+            definition=definition,
+            excepted=exceptions.covers(
+                MUTATION, path=definition.path, item=item_at(definition.name)
+            ),
         )
-        for path, codes in metadata.items()
+        for definition in definitions
     )
-    unchecked = FrozenList((
-        *(
-            path
-            for path in paths
-            if path not in metadata
-            or f"Unsupported syntax in {path} (" in ran.log
-        ),
-        *(
-            score.path.as_posix()
+    unchecked = FrozenList(
+        path
+        for path in paths
+        if mutant_metadata(path) not in ran.metadata
+        or f"Unsupported syntax in {path} (" in ran.log
+        or any(
+            result.incomplete()
             for score in scores
-            if any(result.incomplete() for result in score.missed)
-        ),
-    ))
-    evidence = FrozenList(
-        Finding(path=score.path.as_posix(), rule=MUTATION, item=UNNAMED)
-        for score in scores
-        if not score.tally.passes()
+            if score.definition.path == path
+            for result in score.missed
+        )
     )
     return Ok(
         MutmutJudgement(
             scores=scores,
-            stale=FrozenList(
-                StaleMutation(
-                    finding=stale_finding(MUTATION, issue=issue), entry=entry
-                )
-                for entry in stale_entries(
-                    MUTATION, paths=FrozenList(metadata), exceptions=exceptions
-                )
-                for issue in stale_exceptions(
-                    (entry,), found=evidence, unchecked=unchecked
-                )
-            ),
+            stale=stale_of(scores, exceptions=exceptions, unchecked=unchecked),
         )
     )
 
 
 def mutant_finding(
-    result: MutmutResult, *, path: PurePosixPath
+    result: MutmutResult, *, definition: Definition
 ) -> values.Finding:
     return values.Finding(
         rule=MUTATION,
         message=result.text(),
-        path=PurePosixPath(path.as_posix()),
+        path=PurePosixPath(definition.path),
+        line=definition.first,
+    )
+
+
+def failing_findings(score: FunctionScore) -> FrozenList[values.Finding]:
+    if score.passes():
+        return FrozenList()
+    return FrozenList(
+        mutant_finding(result, definition=score.definition)
+        for result in score.missed
     )
 
 
 def mutmut_outcome(judged: MutmutJudgement) -> Outcome:
-    missed = FrozenList(
-        (result, score.path)
-        for score in judged.scores
-        for result in score.missed
-    )
     return Outcome(
         lines=FrozenList((
             *(score.line() for score in judged.scores),
-            *(result.text() for result, _ in missed),
+            *(
+                result.text()
+                for score in judged.scores
+                for result in score.missed
+            ),
             *(stale.finding.message for stale in judged.stale),
         )),
         status=int(
@@ -300,65 +377,28 @@ def mutmut_outcome(judged: MutmutJudgement) -> Outcome:
             or not all(score.passes() for score in judged.scores)
         ),
         findings=FrozenList((
-            *(mutant_finding(result, path=path) for result, path in missed),
+            *(
+                finding
+                for score in judged.scores
+                for finding in failing_findings(score)
+            ),
             *(stale.finding for stale in judged.stale),
         )),
     )
 
 
-def owners(
-    judged: MutmutJudgement, *, modules: Sequence[str]
-) -> FrozenList[tuple[values.Finding, FrozenList[str]]]:
-    return FrozenList((
-        *(
-            (
-                mutant_finding(result, path=score.path),
-                FrozenList((score.path.as_posix(),)),
-            )
-            for score in judged.scores
-            for result in score.missed
-        ),
-        *(
-            (
-                stale.finding,
-                FrozenList(
-                    path
-                    for path in modules
-                    if stale.entry.path.matches(PurePosixPath(path))
-                ),
-            )
-            for stale in judged.stale
-        ),
-    ))
-
-
-def module_findings(
-    judged: MutmutJudgement, *, modules: Sequence[str]
+def function_findings(
+    judged: MutmutJudgement,
 ) -> FrozenOrderedDict[str, FrozenList[values.Finding]]:
-    owned = owners(judged, modules=modules)
     return FrozenOrderedDict(
-        (
-            module,
-            FrozenList(finding for finding, paths in owned if module in paths),
-        )
-        for module in modules
+        (score.definition.scope, failing_findings(score))
+        for score in judged.scores
     )
 
 
-def passing_modules(
-    judged: MutmutJudgement, *, modules: Sequence[str]
-) -> FrozenList[str]:
-    failing = FrozenOrderedSet((
-        *(
-            score.path.as_posix()
-            for score in judged.scores
-            if not score.passes()
-        ),
-        *(
-            path
-            for stale in judged.stale
-            for path in modules
-            if stale.entry.path.matches(PurePosixPath(path))
-        ),
-    ))
-    return FrozenList(module for module in modules if module not in failing)
+def passing_functions(judged: MutmutJudgement) -> FrozenList[str]:
+    if judged.stale:
+        return FrozenList()
+    return FrozenList(
+        score.definition.scope for score in judged.scores if score.passes()
+    )

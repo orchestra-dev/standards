@@ -14,7 +14,7 @@ description: The standards' rules for the repository's files. Use whenever you w
 
 ## Tests
 
-- write tests that kill at least 80% of each file's counted mutants: assert the exact values and errors a function gives, not only that it ran (`mutation`)
+- write tests that kill at least 80% of each function's counted mutants: assert the exact values and errors a function gives, not only that it ran (`mutation`)
 
 ## Comments
 
