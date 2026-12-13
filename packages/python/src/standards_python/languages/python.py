@@ -6,6 +6,7 @@ from importlib.resources import files
 from pathlib import Path
 from posixpath import relpath
 from sys import stdlib_module_names
+from tempfile import mkdtemp
 from typing import Final, Unpack, final
 
 from checks.base import ast_grep
@@ -54,6 +55,7 @@ from checks.runtime.markup import decode_xml
 from checks.runtime.package import Package, Readers, Teaching
 from checks.runtime.process import appended, invoked, removed
 from checks.runtime.runner import log_of
+from checks.runtime.temp import TMPDIR
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.decode import decoded_json
 from std.record import record
@@ -557,6 +559,14 @@ def recorder(context: Context) -> FrozenList[str]:
     return FrozenList(("-p", RECORDER)) if found.status == 0 else FrozenList()
 
 
+def basetemp(context: Context, *, check: str) -> FrozenList[str]:
+    temp = context.environment.get(TMPDIR)
+    if temp is None:
+        return FrozenList()
+    folder = mkdtemp(prefix=f"{check}.", dir=temp)
+    return FrozenList((f"--basetemp={folder}",))
+
+
 def pytested(
     context: Context, *, check: str, arguments: Sequence[str]
 ) -> Verdict | None:
@@ -572,6 +582,7 @@ def pytested(
             "pytest",
             "-q",
             *arguments,
+            *basetemp(context, check=check),
             f"--junitxml={report.as_posix()}",
             "-o",
             "junit_family=xunit1",

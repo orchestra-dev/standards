@@ -229,3 +229,55 @@ def test_the_parts_slow_checks_run_at_once_and_report_in_part_order(
     assert FrozenList(
         decode_json(line, schema=RunResult).status for line in slow[1::2]
     ) == ("passed", "passed")
+
+
+def failing_b(context: Context) -> Verdict:
+    failed = Path(context.project).name == "b"
+    return Verdict(status=Failed() if failed else Passed())
+
+
+def run_in_temp(tmp_path: Path, *, check: Check) -> int:
+    write(
+        tmp_path,
+        files=FrozenOrderedDict({
+            "checks.toml": "".join(
+                f'[[part]]\nlanguage = "python"\npath = "{name}"\n'
+                for name in PARTS
+            ),
+            **{f"{name}/app.py": "VALUE = 1\n" for name in PARTS},
+        }),
+    )
+    known = FrozenOrderedDict({
+        "python": partial(loadable, FakeLanguage(declared=FrozenList((check,))))
+    })
+    (tmp_path / "temp").mkdir()
+    temp = FrozenOrderedDict({"TMPDIR": str(tmp_path / "temp")})
+    environment = cache_at(tmp_path / "cache") | temp
+    given = shell(tmp_path, known=known, environment=environment)
+    return commanded(given, given=("run",))
+
+
+def passing(context: Context) -> Verdict:
+    for folder in (context.environment["TMPDIR"], context.logs):
+        (Path(folder) / Path(context.project).name).touch()
+    return Verdict(status=Passed())
+
+
+def test_a_passing_run_leaves_nothing_in_the_temp_folder(
+    tmp_path: Path,
+) -> None:
+    check = Check(name="test", run=Whole(run=passing), checkers=FrozenList())
+    assert run_in_temp(tmp_path, check=check) == 0
+    assert not any((tmp_path / "temp").iterdir())
+
+
+def test_a_failing_run_keeps_only_the_failed_part_s_logs(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    check = Check(name="test", run=Whole(run=failing_b), checkers=FrozenList())
+    assert run_in_temp(tmp_path, check=check) == 1
+    (root,) = (tmp_path / "temp").iterdir()
+    (logs,) = root.iterdir()
+    assert logs.name.startswith("b.")
+    assert (logs / "test.log").is_file()
+    assert str(root) in capsys.readouterr().err
