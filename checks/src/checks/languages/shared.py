@@ -40,7 +40,7 @@ from checks.languages.judging import (
     told,
 )
 from checks.plan.command_checks import CHECKS_TOML
-from checks.plan.declaration import Check, Command, Whole
+from checks.plan.declaration import Check, Command, Invocation, Whole
 from checks.plan.end_to_end import started
 from checks.plan.parts import PartsFile, coverage, load
 from checks.plan.skills import Unguided, drifted, unguided_line
@@ -1103,12 +1103,27 @@ def skills_drifted(
         context.project,
         paths=FrozenList(entry.path for entry in project(snapshot.value)),
     )
-    wanted = skills.wanted(skills_taught(context, loaders=loaders))
+    found = skills_taught(context, loaders=loaders)
     return ruled(
         context,
         check=SKILLS,
-        judge=lambda: Ok(drifted(wanted, committed=committed)),
+        judge=partial(
+            skills_judged, found, context=context, committed=committed
+        ),
     )
+
+
+def skills_judged(
+    found: skills.Taught,
+    *,
+    context: Context,
+    committed: Mapping[PurePosixPath, str],
+) -> Result[Outcome, Malformed]:
+    match texts := skills.wanted(found, context=context):
+        case Ok(wanted):
+            return Ok(drifted(wanted, committed=committed))
+        case _:
+            return Err(texts.error)
 
 
 def skills_check(context: Context, *, loaders: Mapping[str, Loader]) -> Check:
@@ -1119,7 +1134,31 @@ def skills_check(context: Context, *, loaders: Mapping[str, Loader]) -> Check:
         ),
         checkers=checkers_of(skills_drifted),
         units=WHOLE,
+        tools=FrozenList(
+            formatter.pin
+            for formatter in skills_taught(context, loaders=loaders).formatters
+        ),
     )
+
+
+def piped(
+    context: Context, *, argv: Sequence[str], text: str
+) -> Result[str, Malformed]:
+    finished = context.tools.run(
+        Invocation(
+            argv=FrozenList(argv),
+            cwd=context.project,
+            env=context.environment,
+            stdin=text.encode(),
+        )
+    )
+    if finished.status:
+        shown = " ".join(argv)
+        told = finished.stderr.decode(errors="replace").strip()
+        fix = "fix: make the formatter run"
+        message = f"`{shown}` exited {finished.status}: {told}; {fix}"
+        return Err(Malformed(message=message))
+    return Ok(finished.stdout.decode())
 
 
 def into(
