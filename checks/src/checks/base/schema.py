@@ -28,13 +28,21 @@ EMPTY_MAPPING: Final = FrozenOrderedDict[str, Never]()
 
 
 def is_record[T](
-    record: object, *, records: Records, schema: Schema[T], source: str
+    record: object,
+    *,
+    records: Records,
+    schema: Schema[T],
+    source: str,
 ) -> TypeIs[Result[T, Malformed]]:
     return records.get(Wanted(schema=schema, text=source), ABSENT) is record
 
 
 def decoded[T](
-    records: Records, *, schema: Schema[T], source: str, origin: str = ""
+    records: Records,
+    *,
+    schema: Schema[T],
+    source: str,
+    origin: str = "",
 ) -> Result[T, Malformed]:
     record = records.get(Wanted(schema=schema, text=source))
     if not is_record(record, records=records, schema=schema, source=source):
@@ -47,7 +55,10 @@ def decoded[T](
 
 
 def recorded[T](
-    records: Records, *, schema: Schema[T], source: str | None
+    records: Records,
+    *,
+    schema: Schema[T],
+    source: str | None,
 ) -> Result[T, Malformed] | None:
     return (
         decoded(records, schema=schema, source=source)
@@ -65,5 +76,5 @@ def sought(schema: Schema[object], *sources: str | None) -> FrozenList[Wanted]:
 
 
 JSON_TABLE: Final[Schema[Mapping[str, JsonValue]]] = Schema(
-    name="dict[str, JsonValue]"
+    name="dict[str, JsonValue]",
 )

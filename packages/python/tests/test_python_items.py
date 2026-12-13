@@ -86,7 +86,8 @@ def matched_at(line: int) -> FindingItem:
     )),
 )
 def test_a_match_is_named_by_the_python_items_around_it(
-    line: int, item: FindingItem
+    line: int,
+    item: FindingItem,
 ) -> None:
     assert matched_at(line) == item
 

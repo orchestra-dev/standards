@@ -37,23 +37,23 @@ GUIDANCE: Final = FrozenOrderedDict({
             " tests, uses it, and narrow the rest to `pub(crate)` or less"
         ),
         topic=Topic.MODULES,
-    )
+    ),
 })
 TEST_FOLDERS: Final = FrozenOrderedSet(("tests", "benches"))
 NOT_STARTED: Final = 127
 UNKNOWN_BINARY: Final = "Unknown binary 'rust-analyzer'"
 NO_CARGO: Final = Verdict(
     status=Skipped(
-        reason=Reason(text="cargo not installed", fix="install cargo")
-    )
+        reason=Reason(text="cargo not installed", fix="install cargo"),
+    ),
 )
 NO_ANALYZER: Final = Verdict(
     status=Skipped(
         reason=Reason(
             text="rust-analyzer not installed",
             fix="rustup component add rust-analyzer",
-        )
-    )
+        ),
+    ),
 )
 NO_LIBRARIES: Final = Verdict(status=Passed())
 UNINDEXED: Final = Verdict(
@@ -62,9 +62,9 @@ UNINDEXED: Final = Verdict(
             text=(
                 "rust-analyzer could not index the workspace, or rustdoc could not"
                 " document a library; see the log"
-            )
-        )
-    )
+            ),
+        ),
+    ),
 )
 
 
@@ -112,7 +112,9 @@ def in_tests(path: PurePosixPath, *, root: str) -> bool:
 
 
 def package_of(
-    roots: Mapping[str, str], *, path: PurePosixPath
+    roots: Mapping[str, str],
+    *,
+    path: PurePosixPath,
 ) -> tuple[str, str]:
     return max(
         (
@@ -174,7 +176,10 @@ class Workspace:
         )
 
     def constructions(
-        self, name: str, *, found: Symbol
+        self,
+        name: str,
+        *,
+        found: Symbol,
     ) -> FrozenList[Reference]:
         return FrozenList(
             reference
@@ -184,7 +189,9 @@ class Workspace:
 
 
 def document_references(
-    document: Document, *, roots: Mapping[str, str]
+    document: Document,
+    *,
+    roots: Mapping[str, str],
 ) -> Iterator[tuple[str, Reference]]:
     root, package = package_of(roots, path=document.path)
     tested = in_tests(document.path, root=root)
@@ -201,14 +208,16 @@ def document_references(
 
 
 def listed_references(
-    documents: Sequence[Document], *, roots: Mapping[str, str]
+    documents: Sequence[Document],
+    *,
+    roots: Mapping[str, str],
 ) -> FrozenOrderedDict[str, FrozenList[Reference]]:
     return keyed_groups(
         FrozenList(
             pair
             for document in documents
             for pair in document_references(document, roots=roots)
-        )
+        ),
     )
 
 
@@ -229,7 +238,7 @@ def implementing_packages(
             if trait
             for reference in references.get(name, ())
             if reference.occurrence.defines
-        )
+        ),
     )
 
 
@@ -253,7 +262,7 @@ def workspace(
             for occurrence in document.occurrences
             if occurrence.defines
             and (symbol := symbols.get(occurrence.symbol)) is not None
-        )
+        ),
     )
     return Workspace(
         texts=FrozenOrderedDict(texts),
@@ -263,7 +272,7 @@ def workspace(
         named=grouped(
             FrozenList(
                 (found.name, (name, found)) for name, found in symbols.items()
-            )
+            ),
         ),
         implementers=implementing_packages(symbols, references=references),
     )
@@ -291,7 +300,10 @@ def defined(space: Workspace, *, item: PublicItem) -> FrozenList[str]:
 
 
 def expanded(
-    space: Workspace, *, item: PublicItem, package: str
+    space: Workspace,
+    *,
+    item: PublicItem,
+    package: str,
 ) -> FrozenList[str]:
     return FrozenList(
         name
@@ -311,7 +323,10 @@ def implemented(space: Workspace, *, item: PublicItem) -> FrozenList[str]:
 
 
 def implemented_elsewhere(
-    space: Workspace, *, item: PublicItem, package: str
+    space: Workspace,
+    *,
+    item: PublicItem,
+    package: str,
 ) -> bool:
     return any(
         found != package for found in space.implementers.get(item.owner, ())
@@ -319,7 +334,10 @@ def implemented_elsewhere(
 
 
 def owner_symbols(
-    space: Workspace, *, item: PublicItem, package: str
+    space: Workspace,
+    *,
+    item: PublicItem,
+    package: str,
 ) -> FrozenList[NamedSymbol]:
     return FrozenList(
         (name, found)
@@ -329,7 +347,10 @@ def owner_symbols(
 
 
 def item_references(
-    space: Workspace, *, item: PublicItem, symbols: Sequence[str]
+    space: Workspace,
+    *,
+    item: PublicItem,
+    symbols: Sequence[str],
 ) -> FrozenList[Reference]:
     through_impls = implemented(space, item=item) if item.trait_item else ()
     return FrozenList(
@@ -340,7 +361,10 @@ def item_references(
 
 
 def tuple_references(
-    space: Workspace, *, item: PublicItem, package: str
+    space: Workspace,
+    *,
+    item: PublicItem,
+    package: str,
 ) -> FrozenList[Reference]:
     owners = (
         owner_symbols(space, item=item, package=package)
@@ -355,10 +379,15 @@ def tuple_references(
 
 
 def symbols_of(
-    space: Workspace, *, item: PublicItem, package: str
+    space: Workspace,
+    *,
+    item: PublicItem,
+    package: str,
 ) -> FrozenList[str] | None:
     found = defined(space, item=item) or expanded(
-        space, item=item, package=package
+        space,
+        item=item,
+        package=package,
     )
     return found if len(found) <= 1 else None
 
@@ -372,7 +401,9 @@ def use_of(space: Workspace, *, item: PublicItem, package: str) -> Use:
         *tuple_references(space, item=item, package=package),
     )
     elsewhere = item.trait_item and implemented_elsewhere(
-        space, item=item, package=package
+        space,
+        item=item,
+        package=package,
     )
     if elsewhere or any(reference.package != package for reference in found):
         return Use.OUTSIDE
@@ -444,7 +475,9 @@ def unread(library: Library, *, version: int | None) -> Finding:
 
 
 def library_findings(
-    space: Workspace, *, library: Library
+    space: Workspace,
+    *,
+    library: Library,
 ) -> Iterator[Finding]:
     if isinstance(library.items, UnreadDocument):
         yield unread(library, version=library.items.version)
@@ -461,7 +494,9 @@ def library_findings(
 
 
 def findings(
-    space: Workspace, *, libraries: Sequence[Library]
+    space: Workspace,
+    *,
+    libraries: Sequence[Library],
 ) -> FrozenList[Finding]:
     return FrozenList(
         sorted(
@@ -471,7 +506,7 @@ def findings(
                 for finding in library_findings(space, library=library)
             ),
             key=lambda found: (found.path, found.line, found.rule),
-        )
+        ),
     )
 
 
@@ -507,7 +542,9 @@ def run(
             finding.reported()
             for finding in found
             if not exceptions.covers(
-                finding.rule, path=finding.path.as_posix(), item=UNNAMED
+                finding.rule,
+                path=finding.path.as_posix(),
+                item=UNNAMED,
             )
         ),
         stale=stale,
@@ -522,20 +559,23 @@ def rooted_libraries(
     if unrooted := FrozenList(name for name, _ in found if name not in roots):
         return Err(
             Malformed(
-                message=f"cargo metadata gives no source root for {', '.join(unrooted)}"
-            )
+                message=f"cargo metadata gives no source root for {', '.join(unrooted)}",
+            ),
         )
     return Ok(
         FrozenList(
             Library(package=name, root=root, items=items)
             for name, items in found
             if (root := roots.get(name)) is not None
-        )
+        ),
     )
 
 
 def stopped(
-    statuses: Mapping[str, int], *, indexed: int, log: str
+    statuses: Mapping[str, int],
+    *,
+    indexed: int,
+    log: str,
 ) -> Verdict | None:
     if not statuses:
         return NO_LIBRARIES

@@ -46,7 +46,8 @@ def check(status: Status, *findings: Finding) -> CheckLine:
         key="3f9c",
         status=status,
         reason=Reason(
-            text="cargo-machete not installed", fix="install cargo-machete"
+            text="cargo-machete not installed",
+            fix="install cargo-machete",
         ),
         logged=None,
         findings=findings,
@@ -73,8 +74,8 @@ def test_a_judged_result_writes_its_status_and_reason_as_the_line() -> None:
                 reason=Reason(
                     text="cargo-machete not installed",
                     fix="install cargo-machete",
-                )
-            )
+                ),
+            ),
         ),
         findings=(),
     )
@@ -89,7 +90,11 @@ def test_a_finding_keeps_its_place_in_the_line() -> None:
         line=3,
     )
     line = compact(
-        check("failed", finding, Finding(rule="mode", message="not executable"))
+        check(
+            "failed",
+            finding,
+            Finding(rule="mode", message="not executable"),
+        ),
     )
     assert (
         '"findings":[{"rule":"doc-links","message":"broken link",'
@@ -105,7 +110,8 @@ def test_a_finding_keeps_its_place_in_the_line() -> None:
 def test_a_field_the_record_does_not_declare_is_an_error() -> None:
     assert isinstance(
         decode.decoded_json(
-            SKIPPED.replace("{", '{"extra":1,', 1), schema=CheckLine
+            SKIPPED.replace("{", '{"extra":1,', 1),
+            schema=CheckLine,
         ),
         Err,
     )
@@ -167,7 +173,10 @@ def test_a_run_result_closes_the_stream_as_the_decision_writes_it() -> None:
     )),
 )
 def test_the_run_fails_on_a_failed_or_unproven_check_and_errs_on_an_error(
-    statuses: Sequence[Status], errors: Sequence[str], status: str, code: int
+    statuses: Sequence[Status],
+    errors: Sequence[str],
+    status: str,
+    code: int,
 ) -> None:
     assert run_status(statuses, errors=errors) == status
     assert exit_code(run_status(statuses, errors=errors)) == code

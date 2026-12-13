@@ -35,7 +35,9 @@ def unrefused(found: Synced | Refused) -> Failure | None:
 
 
 def notes_fetched(
-    repo: Repository, *, environment: Mapping[str, str]
+    repo: Repository,
+    *,
+    environment: Mapping[str, str],
 ) -> Failure | None:
     if not has_remote(repo, name=ORIGIN):
         return None
@@ -44,7 +46,9 @@ def notes_fetched(
 
 
 def notes_shared(
-    repo: Repository, *, environment: Mapping[str, str]
+    repo: Repository,
+    *,
+    environment: Mapping[str, str],
 ) -> Failure | None:
     if not has_remote(repo, name=ORIGIN):
         return None

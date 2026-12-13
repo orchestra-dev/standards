@@ -49,7 +49,7 @@ def test_package_fragment_uses_the_tool_pins() -> None:
         schema=dict[str, JsonValue],
     )
     assert fragment.get("dependencies") == FrozenOrderedDict({
-        "effect": PINS.EFFECT
+        "effect": PINS.EFFECT,
     })
     assert fragment.get("devDependencies") == FrozenOrderedDict({
         "@effect/vitest": PINS.EFFECT,

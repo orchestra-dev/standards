@@ -16,7 +16,9 @@ ROOT: Final = "/work"
 
 
 def member(
-    name: str, *dependencies: str, source: str = ""
+    name: str,
+    *dependencies: str,
+    source: str = "",
 ) -> Mapping[str, object]:
     return FrozenOrderedDict({
         "name": name,
@@ -138,7 +140,7 @@ def attributed(
             evidence=given,
             selected=selected,
             metadata=read_metadata(metadata),
-        )
+        ),
     )
 
 
@@ -278,7 +280,10 @@ def test_the_core_credits_only_the_libraries_it_built() -> None:
 def test_a_library_the_core_did_not_build_fails() -> None:
     records = built("proto", "client", "app", messages=(failed("home"),))
     assert attributed(
-        "core", "1", evidence(records, ()), ("proto", "home")
+        "core",
+        "1",
+        evidence(records, ()),
+        ("proto", "home"),
     ) == ("proto",)
 
 
@@ -412,7 +417,7 @@ def test_a_finding_outside_the_workspace_records_nothing(path: str) -> None:
     given = evidence(
         findings=(
             Finding(rule="api", message="x", path=PurePosixPath(path), line=1),
-        )
+        ),
     )
     assert attributed("api", "1", given, ("tool", "lib"), ROOTED) == ()
 

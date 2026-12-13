@@ -85,7 +85,8 @@ FIXED: Final = tagged(9, 1) + b"\xff" * 8 + tagged(9, 5) + b"\xff" * 4
     )),
 )
 def test_index_reads_unpacked_ranges_skips_fixed_fields_and_fills_gaps(
-    data: bytes, expected: Document
+    data: bytes,
+    expected: Document,
 ) -> None:
     assert documents(data) == (expected,)
 
@@ -142,7 +143,9 @@ def test_symbol_reads_the_package_and_descriptors() -> None:
     )),
 )
 def test_symbol_reads_an_implementation(
-    text: str, name: str, implementation: Implementation
+    text: str,
+    name: str,
+    implementation: Implementation,
 ) -> None:
     found = symbol(f"rust-analyzer cargo a 0.1.0 {text}")
     assert found is not None
@@ -150,7 +153,8 @@ def test_symbol_reads_an_implementation(
 
 
 @pytest.mark.parametrize(
-    "text", FrozenList(("local 4", "rust-analyzer cargo a"))
+    "text",
+    FrozenList(("local 4", "rust-analyzer cargo a")),
 )
 def test_symbol_skips_local_and_short_symbols(text: str) -> None:
     assert symbol(text) is None

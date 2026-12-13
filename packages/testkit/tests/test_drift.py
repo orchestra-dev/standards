@@ -52,7 +52,7 @@ def test_a_drifted_snapshot_may_list_more_files_and_resolve_some() -> None:
 
 def test_a_drift_issue_names_its_key_and_the_exception_it_allows() -> None:
     assert issues(
-        Drift(PurePosixPath("a.toml"), "tool.x", "x is off; fix: turn it on")
+        Drift(PurePosixPath("a.toml"), "tool.x", "x is off; fix: turn it on"),
     ) == (
         Issue(
             location="a.toml",

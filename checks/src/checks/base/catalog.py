@@ -82,7 +82,8 @@ CORE: Final[FrozenList[Entry]] = FrozenList((
         statement="A record format is read and written typed.",
     ),
     Rule(
-        kind=MODE, statement="A tracked file's execute bit matches its shebang."
+        kind=MODE,
+        statement="A tracked file's execute bit matches its shebang.",
     ),
     Rule(
         kind=SHELL_SCRIPT,
@@ -127,7 +128,8 @@ class Catalog:
 
     def entry(self, rule: str) -> Entry | None:
         return next(
-            (entry for entry in self.entries if entry.accepts(rule)), None
+            (entry for entry in self.entries if entry.accepts(rule)),
+            None,
         )
 
     def kind(self, rule: str) -> str:
@@ -155,7 +157,10 @@ def catalog(
 
 
 def supported_kind(
-    catalog: Catalog, *, rule: str, defined: Container[RuleKey]
+    catalog: Catalog,
+    *,
+    rule: str,
+    defined: Container[RuleKey],
 ) -> str:
     known = catalog.known is None or catalog.known(rule, defined=defined)
     kind = catalog.kind(rule) if known else ""
@@ -167,7 +172,10 @@ def supported_kind(
 
 
 def rule_problem(
-    catalog: Catalog, *, rule: str, defined: Container[RuleKey]
+    catalog: Catalog,
+    *,
+    rule: str,
+    defined: Container[RuleKey],
 ) -> str:
     language = catalog.language
     if not supported_kind(catalog, rule=rule, defined=defined):
@@ -184,7 +192,10 @@ def rule_problem(
 
 
 def names_problem(
-    catalog: Catalog, *, entry: ExceptionEntry, matched: Sequence[str]
+    catalog: Catalog,
+    *,
+    entry: ExceptionEntry,
+    matched: Sequence[str],
 ) -> str:
     if not entry.names:
         return ""
@@ -249,7 +260,10 @@ def manifest_problem(entry: ExceptionEntry, *, matched: Sequence[str]) -> str:
 
 
 def listing_problem(
-    catalog: Catalog, *, entry: ExceptionEntry, matched: Sequence[str]
+    catalog: Catalog,
+    *,
+    entry: ExceptionEntry,
+    matched: Sequence[str],
 ) -> str:
     return (
         names_problem(catalog, entry=entry, matched=matched)

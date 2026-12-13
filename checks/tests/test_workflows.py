@@ -65,7 +65,9 @@ runs:
 
 def test_a_run_step_finding_is_reported_at_its_file_without_the_path() -> None:
     outcome = workflows_run(
-        "", load(None), FrozenOrderedDict({ACTION: SCRIPTED})
+        "",
+        load(None),
+        FrozenOrderedDict({ACTION: SCRIPTED}),
     )
     (line, _) = outcome.lines
     assert line.startswith(f"{ACTION}: ")
@@ -141,6 +143,9 @@ def test_clean_actionlint_output_reports_the_stale_workflow_exception() -> None:
     )),
 )
 def test_actionlint_fails_on_a_crash_or_an_error_status_without_errors(
-    status: int, errors: str, *, failed: bool
+    status: int,
+    errors: str,
+    *,
+    failed: bool,
 ) -> None:
     assert actionlint_failed(status, errors=errors) is failed

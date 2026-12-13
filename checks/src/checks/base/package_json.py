@@ -19,25 +19,27 @@ class PackageManifest:
     layer: JsonValue = None
     workspaces: FrozenList[str] = field(default_factory=FrozenList)
     imports: FrozenOrderedDict[str, JsonValue] = field(
-        default_factory=FrozenOrderedDict
+        default_factory=FrozenOrderedDict,
     )
     dependencies: FrozenOrderedDict[str, JsonValue] = field(
-        default_factory=FrozenOrderedDict
+        default_factory=FrozenOrderedDict,
     )
     dev_dependencies: FrozenOrderedDict[str, JsonValue] = field(
-        default_factory=FrozenOrderedDict
+        default_factory=FrozenOrderedDict,
     )
 
 
 type Manifests = Mapping[str, Result[PackageManifest, Malformed]]
 
 PACKAGE_MANIFEST: Final[Schema[PackageManifest]] = Schema(
-    name="PackageManifest"
+    name="PackageManifest",
 )
 
 
 def load_package_json(
-    document: Result[PackageManifest, Malformed] | None, *, path: str = MANIFEST
+    document: Result[PackageManifest, Malformed] | None,
+    *,
+    path: str = MANIFEST,
 ) -> Result[PackageManifest, Malformed]:
     match document:
         case None:

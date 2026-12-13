@@ -61,7 +61,7 @@ def test_a_recording_pins_the_tools_of_its_logged_outputs() -> None:
                 "ruff.json": Output(status=1, text="a"),
                 "extra.log": Output(status=0, text="b"),
             }),
-        )
+        ),
     )
 
 

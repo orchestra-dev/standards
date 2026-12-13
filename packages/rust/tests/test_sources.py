@@ -26,7 +26,8 @@ def found(file: str, text: str) -> FrozenList[Comment]:
 
 
 @pytest.mark.parametrize(
-    ("file", "expected"), FrozenList((("a.rs", True), ("a.py", False)))
+    ("file", "expected"),
+    FrozenList((("a.rs", True), ("a.py", False))),
 )
 def test_is_source(file: str, *, expected: bool) -> None:
     assert is_source(drift.RUST, file=file) is expected
@@ -40,10 +41,16 @@ def test_rust_strings_hold_no_comments() -> None:
     )
     assert found("a.rs", text) == (
         Comment(
-            line=1, kind="line", text="// real", precedes="let_declaration"
+            line=1,
+            kind="line",
+            text="// real",
+            precedes="let_declaration",
         ),
         Comment(
-            line=2, kind="block", text="/* block */", precedes="let_declaration"
+            line=2,
+            kind="block",
+            text="/* block */",
+            precedes="let_declaration",
         ),
     )
 
@@ -174,7 +181,7 @@ use a::{*};
 use a::{self as e, f::g as h};
 use a::b;
 use ::{c, d::i};
-"""
+""",
     ).syntax
     assert syntax is not None
     assert isinstance(syntax, Node)

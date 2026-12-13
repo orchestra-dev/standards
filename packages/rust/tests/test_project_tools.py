@@ -14,7 +14,10 @@ from tests.texts import read_metadata
 def test_project_tools_can_reuse_the_checks_helpers(tmp_path: Path) -> None:
     assert git(EMPTY_MAPPING, "init", directory=str(tmp_path)).returncode == 0
     assert git(
-        EMPTY_MAPPING, "config", "user.email", directory=str(tmp_path)
+        EMPTY_MAPPING,
+        "config",
+        "user.email",
+        directory=str(tmp_path),
     ).stdout == ("checks@standards.invalid\n")
     metadata = (
         '{"packages":[{"name":"member",'

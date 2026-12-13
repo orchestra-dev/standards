@@ -27,7 +27,7 @@ GUIDANCE: Final = FrozenOrderedDict({
             " and the ordering it depends on, and wait on events, not on time"
         ),
         topic=Topic.TESTS,
-    )
+    ),
 })
 FLAKY_RUNS: Final = FrozenOrderedSet(("flakyFailure", "flakyError"))
 TEST_OUTCOMES: Final = FrozenOrderedDict({
@@ -125,7 +125,8 @@ def case_finding(binary: str, *, case: XmlElement, ended: Ended) -> Finding:
     attributes = ended.outcome.attributes
     message = attributes.get("message", attributes.get("type", ""))
     return Finding(
-        rule=ended.rule, message=f"{binary} {case.attribute('name')}: {message}"
+        rule=ended.rule,
+        message=f"{binary} {case.attribute('name')}: {message}",
     )
 
 
@@ -183,7 +184,7 @@ def flaky_run(
             entry
             for entry in exceptions.entries
             if entry.rule == FLAKY and str(entry.path) in stale
-        )
+        ),
     )
     return Ok(summarized(FrozenList(map(issue_line, issues))))
 
@@ -210,7 +211,12 @@ class Mutant:
 
 
 type Summary = Literal[
-    "Success", "Failure", "MissedMutant", "CaughtMutant", "Timeout", "Unviable"
+    "Success",
+    "Failure",
+    "MissedMutant",
+    "CaughtMutant",
+    "Timeout",
+    "Unviable",
 ]
 
 
@@ -235,7 +241,9 @@ class MutantsRun:
 
 
 def mutation_trials(
-    discovered: Sequence[Mutant], *, report: MutationReport
+    discovered: Sequence[Mutant],
+    *,
+    report: MutationReport,
 ) -> FrozenList[tuple[Mutant, str]] | None:
     trials = FrozenList(
         (trial.mutant, trial.summary)
@@ -268,7 +276,7 @@ def package_scores(
                     for item, summary in trials
                     if item.package == package
                     and (fate := MUTATION_FATES.get(summary))
-                )
+                ),
             ),
         )
         for package in packages
@@ -291,8 +299,8 @@ def mutation_run(ran: MutantsRun) -> Result[Outcome, Malformed]:
             summarized(
                 FrozenList((
                     "cargo-mutants did not report a complete mutation run; fix: review the tool log",
-                ))
-            )
+                )),
+            ),
         )
     return Ok(
         Outcome(
@@ -306,6 +314,6 @@ def mutation_run(ran: MutantsRun) -> Result[Outcome, Malformed]:
                     for item, summary in trials
                     if summary == "MissedMutant"
                 ),
-            ))
-        )
+            )),
+        ),
     )

@@ -172,14 +172,15 @@ STANDARD_POLICY: Final = Standard(
 CONTRACTS: Final = ".importlinter"
 NO_LOCK: Final = Verdict(status=Skipped(reason=Reason(text="no uv.lock")))
 NO_UV: Final = Verdict(
-    status=Skipped(reason=Reason(text="uv not installed", fix="install uv"))
+    status=Skipped(reason=Reason(text="uv not installed", fix="install uv")),
 )
 NO_FORK: Final = Verdict(
     status=Skipped(
         reason=Reason(
-            text="mutmut needs os.fork", fix="run it on Linux, macOS or WSL"
-        )
-    )
+            text="mutmut needs os.fork",
+            fix="run it on Linux, macOS or WSL",
+        ),
+    ),
 )
 FORK: Final = "import os; os.fork"
 ENVIRONMENT: Final = "import sys; print(sys.executable)"
@@ -212,7 +213,7 @@ class Sides:
 
     def has(self, side: Side | None) -> bool:
         return side is None or bool(
-            self.tests if side == "tests" else self.sources
+            self.tests if side == "tests" else self.sources,
         )
 
 
@@ -253,7 +254,10 @@ def ruff_of(context: Context) -> FrozenList[str]:
 
 
 def config_line(
-    context: Context, *, shell: Sequence[str] = (), excepted: bool = True
+    context: Context,
+    *,
+    shell: Sequence[str] = (),
+    excepted: bool = True,
 ) -> Result[str, Malformed]:
     declared = declared_exceptions(context.project)
     if isinstance(declared, Err):
@@ -275,7 +279,11 @@ def ruff_base(context: Context) -> FrozenList[str]:
 
 
 def ruff(
-    context: Context, *, command: str, config: str, flags: Sequence[str]
+    context: Context,
+    *,
+    command: str,
+    config: str,
+    flags: Sequence[str],
 ) -> FrozenList[str]:
     return FrozenList((
         *ruff_of(context),
@@ -302,14 +310,21 @@ def formatted(context: Context, *, flags: Sequence[str]) -> Verdict:
         context,
         check="format",
         argv=ruff(
-            context, command="format", config=excepted.value, flags=flags
+            context,
+            command="format",
+            config=excepted.value,
+            flags=flags,
         ),
     )
     return exited(status, missing=NO_UVX)
 
 
 def formatted_text(
-    context: Context, /, *, path: str, text: str
+    context: Context,
+    /,
+    *,
+    path: str,
+    text: str,
 ) -> Result[str, Malformed]:
     return piped(
         context,
@@ -332,14 +347,20 @@ def logged_text(context: Context, *, name: str) -> str:
 
 
 def stale_ruff(
-    context: Context, *, defaults: str, sources: Sequence[str]
+    context: Context,
+    *,
+    defaults: str,
+    sources: Sequence[str],
 ) -> Outcome | Verdict:
     files = into(
         context,
         check="lint",
         name="ruff-files",
         argv=ruff(
-            context, command="check", config=defaults, flags=("--show-files",)
+            context,
+            command="check",
+            config=defaults,
+            flags=("--show-files",),
         ),
     )
     if files:
@@ -359,7 +380,8 @@ def stale_ruff(
         return FAILED
     ran = RuffRun(
         scanned=ruff_scanned(
-            logged_text(context, name="ruff-files"), root=context.project
+            logged_text(context, name="ruff-files"),
+            root=context.project,
         ),
         report=ruff_violations(
             logged_text(context, name="ruff-findings.json"),
@@ -367,7 +389,9 @@ def stale_ruff(
         ),
     )
     stale = ruff_stale(
-        ran, tracked=sources, exceptions=exceptions_at(context.project)
+        ran,
+        tracked=sources,
+        exceptions=exceptions_at(context.project),
     )
     if isinstance(stale, Err):
         return undecoded(context, check="lint", error=stale.error)
@@ -382,7 +406,9 @@ class LintConfigs:
 
 
 def lint_configs(
-    context: Context, *, sources: Sequence[str]
+    context: Context,
+    *,
+    sources: Sequence[str],
 ) -> Result[LintConfigs, Malformed]:
     loaded = pyproject_loaded(context.project)
     if isinstance(loaded, Err):
@@ -398,7 +424,10 @@ def lint_configs(
 
 
 def ruff_stale_of(
-    context: Context, *, configs: LintConfigs, sources: Sequence[str]
+    context: Context,
+    *,
+    configs: LintConfigs,
+    sources: Sequence[str],
 ) -> Outcome | Verdict:
     if configs.defaults == configs.excepted:
         return Outcome()
@@ -413,7 +442,8 @@ def lint_judged(
     status: int,
 ) -> Outcome | Verdict:
     found = ruff_findings(
-        logged_text(context, name="ruff.json"), root=context.project
+        logged_text(context, name="ruff.json"),
+        root=context.project,
     )
     if isinstance(found, Err):
         return undecoded(context, check="lint", error=found.error)
@@ -460,7 +490,10 @@ def linted(context: Context, *, sources: Sequence[str]) -> Verdict:
     if stop is not None:
         return stop
     judged = lint_judged(
-        context, configs=configs.value, sources=sources, status=status
+        context,
+        configs=configs.value,
+        sources=sources,
+        status=status,
     )
     if isinstance(judged, Verdict):
         return judged
@@ -479,18 +512,21 @@ def types_config(context: Context) -> str | None:
     )
     if isinstance(config, Err):
         _ = Path(log_of(context, name="types")).write_text(
-            f"types: {config.error.message}\n", encoding="utf-8"
+            f"types: {config.error.message}\n",
+            encoding="utf-8",
         )
         return None
     _ = Path(context.logs, "pyrightconfig.json").write_text(
-        f"{config.value}\n", encoding="utf-8"
+        f"{config.value}\n",
+        encoding="utf-8",
     )
     return Path(context.logs).as_posix()
 
 
 def type_report(context: Context) -> Result[FrozenList[Finding], Malformed]:
     return type_findings(
-        logged_text(context, name="basedpyright.json"), root=context.project
+        logged_text(context, name="basedpyright.json"),
+        root=context.project,
     )
 
 
@@ -530,7 +566,9 @@ def typed(context: Context, *, files: Sequence[str]) -> Verdict:
     if isinstance(found, Err):
         return undecoded(context, check="types", error=found.error)
     return told(
-        context, check="types", outcome=reported(found.value, status=status)
+        context,
+        check="types",
+        outcome=reported(found.value, status=status),
     )
 
 
@@ -558,7 +596,7 @@ def thorough(context: Context) -> FrozenList[str]:
             found.read_bytes().decode(errors="replace")
             for found in candidates
             if found.is_file()
-        )
+        ),
     )
 
 
@@ -589,7 +627,10 @@ def basetemp(context: Context, *, check: str) -> FrozenList[str]:
 
 
 def pytested(
-    context: Context, *, check: str, arguments: Sequence[str]
+    context: Context,
+    *,
+    check: str,
+    arguments: Sequence[str],
 ) -> Verdict | None:
     report = Path(context.logs, f"{check}.xml")
     report.unlink(missing_ok=True)
@@ -642,16 +683,19 @@ def tests(context: Context) -> FrozenList[Check]:
 
 
 def survived(
-    context: Context, *, definitions: Sequence[Definition]
+    context: Context,
+    *,
+    definitions: Sequence[Definition],
 ) -> Result[FrozenList[FunctionScore], Malformed]:
     modules = FrozenList(FrozenOrderedSet(each.path for each in definitions))
     diffs = collected(
         FrozenList(
             decoded_json(text, schema=Mapping[str, str])
             for text in texts(
-                context.project, paths=map(mutant_diffs, modules)
+                context.project,
+                paths=map(mutant_diffs, modules),
             ).values()
-        )
+        ),
     )
     if isinstance(diffs, Err):
         return Err(diffs.error)
@@ -659,7 +703,8 @@ def survived(
         metadata=FrozenOrderedDict(
             (path, decoded_json(text, schema=MutmutMetadata))
             for path, text in texts(
-                context.project, paths=map(mutant_metadata, modules)
+                context.project,
+                paths=map(mutant_metadata, modules),
             ).items()
         ),
         reworded=FrozenOrderedSet(
@@ -670,7 +715,9 @@ def survived(
 
 
 def mutation_verdict(
-    context: Context, *, scores: Sequence[FunctionScore]
+    context: Context,
+    *,
+    scores: Sequence[FunctionScore],
 ) -> Verdict:
     return replace(
         told(context, check="mutation", outcome=mutmut_outcome(scores)),
@@ -680,7 +727,9 @@ def mutation_verdict(
 
 
 def shell_only(
-    context: Context, *, sources: Sequence[str]
+    context: Context,
+    *,
+    sources: Sequence[str],
 ) -> Result[FrozenList[str], Malformed]:
     loaded = pyproject_loaded(context.project)
     if isinstance(loaded, Err):
@@ -689,18 +738,23 @@ def shell_only(
     return Ok(
         FrozenList(
             path for path in sources if purity.in_shell(path, cores=cores)
-        )
+        ),
     )
 
 
 def mutated(
-    context: Context, *, shell: Sequence[str], definitions: Sequence[Definition]
+    context: Context,
+    *,
+    shell: Sequence[str],
+    definitions: Sequence[Definition],
 ) -> Verdict:
     patterns = mutant_patterns(definitions)
     if not patterns:
         return Verdict(status=Passed())
     probe = executed(
-        context, check="mutation", argv=(*UV_RUN, "python", "-c", FORK)
+        context,
+        check="mutation",
+        argv=(*UV_RUN, "python", "-c", FORK),
     )
     stop = stopped(probe, missing=NO_UV, failure=NO_FORK)
     if stop is not None:
@@ -711,12 +765,17 @@ def mutated(
     status = appended(
         context,
         argv=mutmut_run(
-            FrozenList(map(escape, shell)), patterns=patterns, jobs=context.jobs
+            FrozenList(map(escape, shell)),
+            patterns=patterns,
+            jobs=context.jobs,
         ),
         log=str(run_log),
     )
     return mutants_judged(
-        context, definitions=definitions, status=status, run_log=run_log
+        context,
+        definitions=definitions,
+        status=status,
+        run_log=run_log,
     )
 
 
@@ -727,7 +786,8 @@ def run_mutants(context: Context) -> None:
     removed(folder.as_posix())
     folder.mkdir()
     _ = Path(context.project, MUTANTS_RUN).write_text(
-        context.logs, encoding="utf-8"
+        context.logs,
+        encoding="utf-8",
     )
 
 
@@ -784,7 +844,7 @@ def mutation(context: Context, *, sources: Sequence[str]) -> FrozenList[Check]:
             run=PerDefinition(run=partial(mutated, shell=shell)),
             checkers=checkers_of(mutated),
             units=units.mutation(
-                FrozenList(path for path in sources if path not in shell)
+                FrozenList(path for path in sources if path not in shell),
             ),
             parallel=True,
             measure=True,
@@ -797,7 +857,9 @@ STANDARD_MODULES: Final = FrozenList(sorted(stdlib_module_names))
 
 
 def guarded_calls(
-    context: Context, *, files: Sequence[str]
+    context: Context,
+    *,
+    files: Sequence[str],
 ) -> Result[Outcome, Malformed]:
     root = context.project
     declared = sourced_pyproject(context)
@@ -812,12 +874,14 @@ def guarded_calls(
             sources=texts(root, paths=files),
             exceptions=exceptions.value,
             standard=STANDARD_MODULES,
-        )
+        ),
     )
 
 
 def rule_scans(
-    files: Sequence[str], *, declared: Pyproject
+    files: Sequence[str],
+    *,
+    declared: Pyproject,
 ) -> FrozenList[Scan]:
     return FrozenList((
         Scan(
@@ -838,7 +902,8 @@ def scanned(context: Context, *, files: Sequence[str]) -> Verdict:
     if isinstance(loaded, Err):
         return undecoded(context, check="rules", error=loaded.error)
     scans = with_project(
-        context, scans=rule_scans(files, declared=loaded.value)
+        context,
+        scans=rule_scans(files, declared=loaded.value),
     )
     if isinstance(scans, Verdict):
         return scans
@@ -873,7 +938,10 @@ def rewriting(check: Check, *, files: Sequence[str]) -> Check:
 
 
 def banned_judged(
-    context: Context, *, report: str, files: Sequence[str]
+    context: Context,
+    *,
+    report: str,
+    files: Sequence[str],
 ) -> Result[Outcome, Malformed]:
     declared = declared_exceptions(context.project)
     if isinstance(declared, Err):
@@ -885,7 +953,7 @@ def banned_judged(
         items=sources_items(
             FrozenOrderedDict(
                 (path, text) for path, text in sources.items() if path in named
-            )
+            ),
         ),
         records=schemas.known(DECODERS, wanted=ast_grep.wanted(report)),
     )
@@ -900,12 +968,14 @@ def banned_judged(
             sources=sources,
             exceptions=declared.value,
             standard=STANDARD_MODULES,
-        )
+        ),
     )
 
 
 def dependency_folders(
-    context: Context, *, taken: Snapshot
+    context: Context,
+    *,
+    taken: Snapshot,
 ) -> Result[FrozenList[str], Malformed]:
     root = Path(taken.root).resolve()
     found = dependencies(context)
@@ -916,7 +986,7 @@ def dependency_folders(
             resolved.relative_to(root).as_posix() or "."
             for dependency in found.value
             if (resolved := dependency.resolve()).is_relative_to(root)
-        )
+        ),
     )
 
 
@@ -934,13 +1004,18 @@ def dependents(
             Ok(member) if member is not None else pyproject_at(place.as_posix())
         )
         if use := dependent_use(
-            declared, dependent=dependent, folder=folder, name=name
+            declared,
+            dependent=dependent,
+            folder=folder,
+            name=name,
         ):
             yield dependent, use
 
 
 def caller_entries(
-    context: Context, *, side: Side
+    context: Context,
+    *,
+    side: Side,
 ) -> Result[FrozenList[Entry], Malformed]:
     snapshot = context.snapshot
     if isinstance(snapshot, Err):
@@ -968,18 +1043,25 @@ def caller_entries(
             *(
                 entry
                 for found, use in dependents(
-                    taken, folder=folder, name=name, members=members.value
+                    taken,
+                    folder=folder,
+                    name=name,
+                    members=members.value,
                 )
                 for entry in python_entries(
-                    taken, folder=found, side=called_side(use)
+                    taken,
+                    folder=found,
+                    side=called_side(use),
                 )
             ),
-        ))
+        )),
     )
 
 
 def callers(
-    context: Context, *, side: Side
+    context: Context,
+    *,
+    side: Side,
 ) -> Result[FrozenList[str], Malformed]:
     snapshot = context.snapshot
     if isinstance(snapshot, Err):
@@ -991,12 +1073,14 @@ def callers(
     return Ok(
         FrozenList(
             relpath(entry.path, folder_of(taken)) for entry in found.value
-        )
+        ),
     )
 
 
 def tested_callers(
-    context: Context, *, paired: bool
+    context: Context,
+    *,
+    paired: bool,
 ) -> Result[FrozenList[str] | None, Malformed]:
     if not paired:
         return Ok(None)
@@ -1007,7 +1091,10 @@ def tested_callers(
 
 
 def vultured(
-    context: Context, *, files: Sequence[str], side: Side
+    context: Context,
+    *,
+    files: Sequence[str],
+    side: Side,
 ) -> Result[Outcome, Malformed]:
     cwd = context.project
     excepted = exceptions_at(cwd)
@@ -1026,27 +1113,36 @@ def vultured(
         callers=found.value,
         tests=tested.value,
         loaded=unused.loaded_names(
-            declared.value, paths=files, sources=sources
+            declared.value,
+            paths=files,
+            sources=sources,
         ),
     )
     return Ok(
         unused.swept(
-            side, paths=files, reach=reach, sources=sources, excepted=excepted
-        )
+            side,
+            paths=files,
+            reach=reach,
+            sources=sources,
+            excepted=excepted,
+        ),
     )
 
 
 def rules(context: Context) -> FrozenOrderedDict[str, Rule[SourceJudge]]:
     return FrozenOrderedDict({
         "immutability": Rule(
-            judge=partial(sourced, judge=immutability.run), units=units.SOURCED
+            judge=partial(sourced, judge=immutability.run),
+            units=units.SOURCED,
         ),
         "purity": Rule(judge=pure, units=units.purity(context)),
         "structure": Rule(
-            judge=partial(sourced, judge=structure.run), units=units.SOURCED
+            judge=partial(sourced, judge=structure.run),
+            units=units.SOURCED,
         ),
         GUARDED_VENDOR_CALLS: Rule(
-            judge=guarded_calls, units=units.guarded(context)
+            judge=guarded_calls,
+            units=units.guarded(context),
         ),
         "unused": Rule(
             judge=partial(vultured, side="sources"),
@@ -1095,7 +1191,8 @@ def imports(context: Context) -> FrozenList[Check]:
 
 
 def tools(
-    _standards: str, **_: Unpack[Project]
+    _standards: str,
+    **_: Unpack[Project],
 ) -> Result[FrozenList[Tool], Malformed]:
     return Ok(FrozenList((SCC,)))
 
@@ -1112,12 +1209,15 @@ def checks(context: Context) -> FrozenList[Check]:
             for check in repository_checks(
                 context,
                 policy=partial(
-                    policed, standard=STANDARD_POLICY, decoders=DECODERS
+                    policed,
+                    standard=STANDARD_POLICY,
+                    decoders=DECODERS,
                 ),
                 scan=partial(scanned, files=found.files()),
                 rule_config=manifest(PYPROJECT),
                 shipped=shipped_standards(
-                    STANDARD_POLICY.configuration, standards=HOME
+                    STANDARD_POLICY.configuration,
+                    standards=HOME,
                 ),
             )
         ),
@@ -1181,6 +1281,8 @@ LANGUAGE: Final = Package(
     teaching=teaching,
     cores=profiles.core_settings,
     formatter=Formatter(
-        pin="RUFF", configs=FrozenList((PYPROJECT,)), format=formatted_text
+        pin="RUFF",
+        configs=FrozenList((PYPROJECT,)),
+        format=formatted_text,
     ),
 )

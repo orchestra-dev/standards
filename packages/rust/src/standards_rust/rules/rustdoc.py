@@ -87,7 +87,9 @@ class RustdocDocument:
 
 
 def foreign(
-    implementation: Implementation, *, local: Container[ItemId]
+    implementation: Implementation,
+    *,
+    local: Container[ItemId],
 ) -> bool:
     trait = implementation.trait
     return implementation.skipped or (
@@ -126,10 +128,10 @@ class UnsupportedFormat:
 
 
 RUSTDOC_ENVELOPE: Final[Schema[RustdocEnvelope]] = Schema(
-    name="RustdocEnvelope"
+    name="RustdocEnvelope",
 )
 RUSTDOC_DOCUMENT: Final[Schema[RustdocDocument]] = Schema(
-    name="RustdocDocument"
+    name="RustdocDocument",
 )
 
 
@@ -151,7 +153,9 @@ def own_item(item: DocumentedItem) -> bool:
 
 
 def read_crate(
-    source: str | None, *, records: Records
+    source: str | None,
+    *,
+    records: Records,
 ) -> Result[Crate | UnsupportedFormat, Malformed]:
     if source is None:
         return Ok(UnsupportedFormat(version=None))
@@ -173,5 +177,5 @@ def read_crate(
                 if identifier not in excluded and own_item(entry)
             ),
             paths=document.value.paths,
-        )
+        ),
     )

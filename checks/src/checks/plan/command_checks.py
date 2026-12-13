@@ -85,7 +85,7 @@ class EndToEndTable:
 @record
 class ChecksFile:
     checks: FrozenList[CommandCheckTable | None] = field(
-        default_factory=FrozenList
+        default_factory=FrozenList,
     )
     e2e: FrozenList[EndToEndTable | None] = field(default_factory=FrozenList)
     tables: FrozenList[str] = field(default_factory=FrozenList)
@@ -132,7 +132,11 @@ def places(value: Sequence[str] | None) -> FrozenList[PurePosixPath]:
 
 
 def place_problems(
-    where: str, *, key: str, value: Sequence[str] | None, example: str
+    where: str,
+    *,
+    key: str,
+    value: Sequence[str] | None,
+    example: str,
 ) -> Iterator[str]:
     named = texts(value)
     if named is None:
@@ -191,7 +195,9 @@ def tool_problems(where: str, *, value: Sequence[str] | None) -> Iterator[str]:
 
 
 def command_problems(
-    where: str, *, command: Sequence[str] | None
+    where: str,
+    *,
+    command: Sequence[str] | None,
 ) -> Iterator[str]:
     words = texts(command)
     if not words:
@@ -217,7 +223,9 @@ def command_check_problems(
 ) -> Iterator[str]:
     if unknown := unknown_keys(fields.unknown, known=COMMAND_CHECK_KEYS):
         yield unknown_problem(
-            where, unknown=unknown, known=COMMAND_CHECK_KEY_NAMES
+            where,
+            unknown=unknown,
+            known=COMMAND_CHECK_KEY_NAMES,
         )
         return
     name, command = fields.name, fields.command
@@ -236,7 +244,10 @@ def command_check_problems(
     if texts(fields.packages) is None:
         yield f'{where} packages {STRINGS}, such as `packages = ["core"]`'
     yield from package_problems(
-        where, fields=fields, language=language, packages=packages
+        where,
+        fields=fields,
+        language=language,
+        packages=packages,
     )
 
 
@@ -254,7 +265,10 @@ def parse_command_check(fields: CommandCheckTable) -> CommandCheck:
 
 
 def repeats(
-    where: str, *, fields: CommandCheckTable, earlier: Sequence[str]
+    where: str,
+    *,
+    fields: CommandCheckTable,
+    earlier: Sequence[str],
 ) -> FrozenList[str]:
     repeat = (
         f"{where} repeats the name `{fields.name}`; fix:"
@@ -272,7 +286,8 @@ def load(
     if isinstance(document, Err):
         problem = f"{CHECKS_TOML}: {document.error.message}; fix: correct the TOML there"
         return CommandChecks(
-            entries=FrozenList(), problems=FrozenList((problem,))
+            entries=FrozenList(),
+            problems=FrozenList((problem,)),
         )
     data = document.value if document is not None else ChecksFile()
     tables = data.tables
@@ -281,7 +296,7 @@ def load(
         for key in tables
         if key not in TABLES
     ) + FrozenList(
-        (PART_E2E,) if "e2e" in tables and "part" not in tables else ()
+        (PART_E2E,) if "e2e" in tables and "part" not in tables else (),
     )
     entries = FrozenList(entry or CommandCheckTable() for entry in data.checks)
     names = FrozenList(str(fields.name) for fields in entries)
@@ -334,7 +349,9 @@ def argv(check: CommandCheck, *, pins: Pins) -> FrozenList[str]:
 def units_of(check: CommandCheck) -> Units:
     return Units(
         grain=PerPart(
-            whole=bool(check.reads), paths=check.paths, reads=check.reads
+            whole=bool(check.reads),
+            paths=check.paths,
+            reads=check.reads,
         ),
         tool=line(check),
     )

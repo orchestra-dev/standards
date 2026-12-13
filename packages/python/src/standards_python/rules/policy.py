@@ -74,7 +74,9 @@ def python_docstrings(text: str, *, tree: Module) -> Iterator[Comment]:
                 )
                 source = "\n".join(lines[start:end])
                 yield Comment(
-                    line=first.lineno, kind="docstring", text=source.strip()
+                    line=first.lineno,
+                    kind="docstring",
+                    text=source.strip(),
                 )
             case _:
                 pass
@@ -101,10 +103,13 @@ def parse(_file: str, *, text: str) -> Source:
         sorted(
             (*python_comments(text), *docstrings),
             key=lambda comment: comment.line,
-        )
+        ),
     )
     return Source(
-        text=text, comments=found, complete=tree is not None, syntax=tree
+        text=text,
+        comments=found,
+        complete=tree is not None,
+        syntax=tree,
     )
 
 
@@ -195,7 +200,9 @@ def suppressed(
 
 
 def findings(
-    _snapshot: Snapshot, *, parsed: Mapping[str, Source]
+    _snapshot: Snapshot,
+    *,
+    parsed: Mapping[str, Source],
 ) -> Iterator[Issue]:
     for file, source in parsed.items():
         yield from file_issues(
@@ -210,7 +217,7 @@ def findings(
         FrozenOrderedDict(
             (file, FrozenList(record_lines(source)))
             for file, source in parsed.items()
-        )
+        ),
     )
     yield from untyped_adapters.issues(parsed)
 

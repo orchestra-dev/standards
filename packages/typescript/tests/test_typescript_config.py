@@ -41,7 +41,8 @@ from standards_typescript.rules.config import (
     )),
 )
 def test_a_setting_names_an_oxlint_severity_by_word_or_number(
-    value: JsonValue, level: Severity | None
+    value: JsonValue,
+    level: Severity | None,
 ) -> None:
     assert severity(value) == level
 
@@ -88,17 +89,18 @@ def test_a_config_with_known_severities_is_accepted() -> None:
                 overrides=(
                     OxlintOverride(rules=rules(semi="warn")),
                     OxlintOverride(rules=rules(quotes="warn", eqeqeq=7)),
-                )
+                ),
             ),
             "overrides[1].rules.eqeqeq has unknown Oxlint severity in 7",
         ),
     )),
 )
 def test_an_unknown_severity_is_refused_naming_where_it_is_set(
-    config: OxlintConfig, message: str
+    config: OxlintConfig,
+    message: str,
 ) -> None:
     assert oxlint_config_of(Ok(config), path=".oxlintrc.json") == Err(
-        Malformed(message=f".oxlintrc.json: {message}")
+        Malformed(message=f".oxlintrc.json: {message}"),
     )
 
 
@@ -127,21 +129,28 @@ LOUD: Final = OxlintConfig(categories=rules(style="loud"))
     )),
 )
 def test_an_inspection_names_the_config_with_the_unknown_severity(
-    inspection: OxlintInspection, path: str
+    inspection: OxlintInspection,
+    path: str,
 ) -> None:
     assert oxlint_inspection_of(
-        Ok(inspection), path="p.json", standard_path="s.json"
+        Ok(inspection),
+        path="p.json",
+        standard_path="s.json",
     ) == Err(
         Malformed(
-            message=f"{path}: categories.style has unknown Oxlint severity in 'loud'"
-        )
+            message=f"{path}: categories.style has unknown Oxlint severity in 'loud'",
+        ),
     )
 
 
 def test_an_inspection_with_known_severities_is_accepted() -> None:
     inspection = OxlintInspection(
-        extends_standard=True, project=(CONFIG,), standard=(CONFIG,)
+        extends_standard=True,
+        project=(CONFIG,),
+        standard=(CONFIG,),
     )
     assert oxlint_inspection_of(
-        Ok(inspection), path="p.json", standard_path="s.json"
+        Ok(inspection),
+        path="p.json",
+        standard_path="s.json",
     ) == Ok(inspection)

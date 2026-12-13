@@ -76,7 +76,10 @@ def test_a_tool_at_its_pin_gives_no_mismatch() -> None:
 
 def test_a_mismatch_names_the_tool_the_pin_and_the_install_command() -> None:
     assert mismatch(
-        NODE, pins=PINS, found="v22.23.5", source="/standards/tools.env"
+        NODE,
+        pins=PINS,
+        found="v22.23.5",
+        source="/standards/tools.env",
     ) == (
         "v22.23.5 is not NODE=26.13.1 from /standards/tools.env; install it"
         " with: nvm install 26.13.1, or another way to put Node 26.13.1 on"

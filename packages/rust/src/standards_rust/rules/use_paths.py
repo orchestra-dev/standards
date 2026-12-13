@@ -14,7 +14,9 @@ def path_of(node: SyntaxNode) -> str:
 
 
 def use_entries(
-    node: SyntaxNode, *, prefix: str = ""
+    node: SyntaxNode,
+    *,
+    prefix: str = "",
 ) -> Iterator[tuple[str, str]]:
     path = node.child_by_field_name("path")
     match node.type:

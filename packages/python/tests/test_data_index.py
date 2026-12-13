@@ -81,7 +81,9 @@ def contexts(text: str) -> FrozenList[str]:
     )),
 )
 def test_reference(
-    text: str, bindings: Mapping[str, str], expected: str
+    text: str,
+    bindings: Mapping[str, str],
+    expected: str,
 ) -> None:
     assert reference(expression(text), bindings=bindings) == expected
 
@@ -114,7 +116,9 @@ def test_is_type_reference(name: str, *, expected: bool) -> None:
     )),
 )
 def test_regex_value(
-    text: str, bindings: Mapping[str, str], expected: str
+    text: str,
+    bindings: Mapping[str, str],
+    expected: str,
 ) -> None:
     assert regex_value(expression(text), bindings=bindings) == expected
 
@@ -258,7 +262,7 @@ def test_scope_forgets_bindings_that_disagree_with_earlier_ones() -> None:
 
 def test_scope_keeps_agreeing_bindings() -> None:
     tree = parse(
-        "import re\nfound = re.compile('a')\nfound = re.compile('b')\n"
+        "import re\nfound = re.compile('a')\nfound = re.compile('b')\n",
     )
     assert scoped_bindings(tree, outer=EMPTY_MAPPING) == FrozenOrderedDict({
         "re": "re",
@@ -268,10 +272,11 @@ def test_scope_keeps_agreeing_bindings() -> None:
 
 def test_scope_binds_type_parameters_and_parameters() -> None:
     function = statement(
-        "def f[T](found: re.Match[str], other: T) -> T:\n    return other\n"
+        "def f[T](found: re.Match[str], other: T) -> T:\n    return other\n",
     )
     assert scoped_bindings(
-        function, outer=FrozenOrderedDict({"re": "re"})
+        function,
+        outer=FrozenOrderedDict({"re": "re"}),
     ) == FrozenOrderedDict({
         "re": "re",
         "T": "class",
@@ -299,7 +304,10 @@ def test_scope_binds_type_parameters_and_parameters() -> None:
     )),
 )
 def test_type_argument(
-    text: str, bindings: Mapping[str, str], *, expected: bool
+    text: str,
+    bindings: Mapping[str, str],
+    *,
+    expected: bool,
 ) -> None:
     assert type_argument(expression(text), bindings=bindings) is expected
 
@@ -314,7 +322,10 @@ def test_type_argument(
     )),
 )
 def test_imported_type_application(
-    text: str, bindings: Mapping[str, str], *, expected: bool
+    text: str,
+    bindings: Mapping[str, str],
+    *,
+    expected: bool,
 ) -> None:
     assert (
         imported_type_application(subscript(text), bindings=bindings)

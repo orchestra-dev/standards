@@ -33,7 +33,7 @@ def resolve(node: ImportFrom, *, origin: Source) -> ModuleName:
     if node.level == 0:
         return named
     return origin.module.parent(
-        node.level - 1 if origin.package else node.level
+        node.level - 1 if origin.package else node.level,
     ).child(named)
 
 
@@ -46,7 +46,9 @@ class ImportStatement:
 
 
 def statements(
-    nodes: Sequence[AST], *, origin: Source
+    nodes: Sequence[AST],
+    *,
+    origin: Source,
 ) -> Iterator[ImportStatement]:
     for node in nodes:
         match node:
@@ -66,7 +68,9 @@ def statements(
                     for alias in node.names
                 )
                 yield ImportStatement(
-                    statement=node, module=module, members=members
+                    statement=node,
+                    module=module,
+                    members=members,
                 )
             case _:
                 pass

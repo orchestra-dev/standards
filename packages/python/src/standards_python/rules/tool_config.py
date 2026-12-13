@@ -43,7 +43,7 @@ RUFF_EXCLUDED: Final = f"extend-exclude = {dumps(DATA_FOLDERS)}"
 def with_ignore(rules: Ignores, entry: ExceptionEntry) -> Ignores:
     known = rules.get(str(entry.path), FrozenList())
     return rules | FrozenOrderedDict({
-        str(entry.path): FrozenList((*known, entry.rule))
+        str(entry.path): FrozenList((*known, entry.rule)),
     })
 
 
@@ -85,7 +85,10 @@ def selects(rule: str, *, name: str | None, code: str) -> bool:
 
 
 def ruff_stale(
-    ran: RuffRun, *, tracked: Sequence[str], exceptions: Exceptions
+    ran: RuffRun,
+    *,
+    tracked: Sequence[str],
+    exceptions: Exceptions,
 ) -> Result[Outcome, Malformed]:
     report = ran.report
     if isinstance(report, Err):
@@ -138,10 +141,10 @@ def basedpyright_config(
                 dumps(
                     settings
                     | FrozenOrderedDict({
-                        "extraPaths": FrozenList(extra_paths)
+                        "extraPaths": FrozenList(extra_paths),
                     }),
                     default=dict,
-                )
+                ),
             )
         case None:
             return Err(Malformed(message=f"{path}: missing tool.basedpyright"))

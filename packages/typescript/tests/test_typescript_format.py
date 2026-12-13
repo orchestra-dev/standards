@@ -102,7 +102,8 @@ def test_workspaces_formatting_cannot_follow_leave_no_members(
 
 
 @pytest.mark.parametrize(
-    "pattern", FrozenList(("packages/*", "@scope/a-b_c.d", "*", "packages/a"))
+    "pattern",
+    FrozenList(("packages/*", "@scope/a-b_c.d", "*", "packages/a")),
 )
 def test_a_pattern_of_literal_or_wildcard_parts_is_supported(
     pattern: str,
@@ -142,7 +143,8 @@ def test_each_uniquely_named_member_is_a_format_scope() -> None:
 
 
 @pytest.mark.parametrize(
-    "member", FrozenList(("{}", '{"name": ""}', '{"name": "a"}', "["))
+    "member",
+    FrozenList(("{}", '{"name": ""}', '{"name": "a"}', "[")),
 )
 def test_members_without_unique_names_leave_no_scopes(member: str) -> None:
     texts = FrozenOrderedDict({**NAMED, "packages/b/package.json": member})
@@ -161,7 +163,8 @@ def test_a_hidden_or_installed_member_leaves_no_scopes(member: str) -> None:
     path = f"{member}/package.json"
     texts: Mapping[str, str] = FrozenOrderedDict({
         "package.json": dumps(
-            FrozenOrderedDict({"workspaces": FrozenList(("*",))}), default=dict
+            FrozenOrderedDict({"workspaces": FrozenList(("*",))}),
+            default=dict,
         ),
         path: '{"name": "hidden"}',
     })
@@ -194,7 +197,8 @@ def test_workspace_format_scopes_the_root_and_each_member() -> None:
     root = tracked("tools/build.ts")
     member = tracked("packages/a/src/x.ts")
     formatting = workspace_format(
-        FrozenList((*common, *root, *member)), manifests=manifests(WORKSPACE)
+        FrozenList((*common, *root, *member)),
+        manifests=manifests(WORKSPACE),
     )
     assert formatting.owners == FrozenOrderedDict({
         "tools/build.ts": ".",
@@ -207,6 +211,7 @@ def test_workspace_format_leaves_out_a_project_scope_without_scripts() -> None:
     common = tracked(*WORKSPACE)
     member = tracked("packages/a/src/x.ts")
     formatting = workspace_format(
-        FrozenList((*common, *member)), manifests=manifests(WORKSPACE)
+        FrozenList((*common, *member)),
+        manifests=manifests(WORKSPACE),
     )
     assert formatting.scopes == ("packages/a", "packages/b")

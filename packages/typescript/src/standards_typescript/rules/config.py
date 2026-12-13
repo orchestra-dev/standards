@@ -43,7 +43,7 @@ def oxlint_rank(severity: Severity) -> int:
 class OxlintOverride:
     files: Sequence[Glob | InvalidGlob] = ()
     rules: Mapping[str, RuleSetting] = field(
-        default_factory=FrozenOrderedDict[str, RuleSetting]
+        default_factory=FrozenOrderedDict[str, RuleSetting],
     )
 
 
@@ -51,14 +51,14 @@ class OxlintOverride:
 @record
 class OxlintConfig:
     categories: Mapping[str, JsonValue] = field(
-        default_factory=FrozenOrderedDict[str, JsonValue]
+        default_factory=FrozenOrderedDict[str, JsonValue],
     )
     rules: Mapping[str, RuleSetting] = field(
-        default_factory=FrozenOrderedDict[str, RuleSetting]
+        default_factory=FrozenOrderedDict[str, RuleSetting],
     )
     overrides: Sequence[OxlintOverride] = ()
     options: Mapping[str, JsonValue] = field(
-        default_factory=FrozenOrderedDict[str, JsonValue]
+        default_factory=FrozenOrderedDict[str, JsonValue],
     )
     ignore_patterns: Sequence[str] = ()
 
@@ -85,7 +85,9 @@ def rule_severity(value: RuleSetting) -> Severity | None:
 
 
 def unknown_severities(
-    config: OxlintConfig, *, path: str
+    config: OxlintConfig,
+    *,
+    path: str,
 ) -> Iterator[Malformed]:
     yield from (
         unknown_severity(path, setting=f"categories.{name}", value=value)
@@ -109,12 +111,14 @@ def unknown_severities(
 
 def unknown_severity(path: str, *, setting: str, value: JsonValue) -> Malformed:
     return Malformed(
-        message=f"{path}: {setting} has unknown Oxlint severity in {value!r}"
+        message=f"{path}: {setting} has unknown Oxlint severity in {value!r}",
     )
 
 
 def checked_severities[T](
-    config: T, *, checked: Sequence[tuple[OxlintConfig, str]]
+    config: T,
+    *,
+    checked: Sequence[tuple[OxlintConfig, str]],
 ) -> Result[T, Malformed]:
     unknown = next(
         (
@@ -128,7 +132,7 @@ def checked_severities[T](
 
 
 OXLINT_INSPECTION: Final[Schema[OxlintInspection]] = Schema(
-    name="OxlintInspection"
+    name="OxlintInspection",
 )
 OXLINT_SETTINGS: Final[Schema[OxlintConfig]] = Schema(name="OxlintConfig")
 
@@ -151,7 +155,9 @@ def oxlint_inspection_of(
 
 
 def oxlint_config_of(
-    document: Result[OxlintConfig, Malformed], *, path: str
+    document: Result[OxlintConfig, Malformed],
+    *,
+    path: str,
 ) -> Result[OxlintConfig, Malformed]:
     if isinstance(document, Err):
         return document
@@ -162,5 +168,5 @@ def oxlint_config_of(
 @record
 class TsConfig:
     compiler_options: Mapping[str, JsonValue] = field(
-        default_factory=FrozenOrderedDict[str, JsonValue]
+        default_factory=FrozenOrderedDict[str, JsonValue],
     )

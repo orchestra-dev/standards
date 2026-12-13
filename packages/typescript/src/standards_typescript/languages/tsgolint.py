@@ -82,7 +82,10 @@ def read(path: str) -> str | None:
 
 
 def overlaid(
-    launch: Launch, *, original: str, cwd: str
+    launch: Launch,
+    *,
+    original: str,
+    cwd: str,
 ) -> Result[Overlay, Malformed]:
     paths = (launch.merged, original, launch.included, launch.resolved)
     match FrozenList(read(path) for path in paths):
@@ -102,7 +105,7 @@ def overlaid(
                     resolved=decoded_json(resolved, schema=ResolvedConfig)
                     >> resolved_files,
                     cwd=cwd,
-                )
+                ),
             )
         case _:
             missing = f"reads {', '.join(paths)}, and one of them is missing"
@@ -116,7 +119,11 @@ def refused(error: Malformed) -> int:
 
 @do
 def tsgolint(
-    text: str, *, flags: Sequence[str], stdin: TextIO, cwd: str
+    text: str,
+    *,
+    flags: Sequence[str],
+    stdin: TextIO,
+    cwd: str,
 ) -> Steps[int, Malformed]:
     launch = yield from settled(decoded_json(text, schema=Launch))
     original = str(Path(cwd, COMPILER))

@@ -25,7 +25,10 @@ CORE: Final = "src/app/core/example.py"
 
 
 def reported(
-    code: str, *, path: str = SHELL, exceptions: str = ""
+    code: str,
+    *,
+    path: str = SHELL,
+    exceptions: str = "",
 ) -> FrozenList[int | None]:
     outcome = run(
         loaded(PYPROJECT),
@@ -125,7 +128,7 @@ def test_a_vendor_call_made_when_a_function_runs_is_reported(code: str) -> None:
 
 def test_a_vendor_call_reached_by_an_imported_name_is_reported() -> None:
     assert reported(
-        "from vendor.io import read as fetch\ndef read():\n    return fetch()\n"
+        "from vendor.io import read as fetch\ndef read():\n    return fetch()\n",
     ) == (3,)
 
 

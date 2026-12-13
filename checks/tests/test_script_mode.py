@@ -31,7 +31,7 @@ def test_a_shell_script_is_named_by_the_first_word_its_shebang_runs() -> None:
             "env": "#!/usr/bin/env -S bash -eu",
             "python": "#!/usr/bin/env python3 sh",
             "bare": "#!",
-        })
+        }),
     )
     assert found == ("spaced", "env")
 
@@ -89,10 +89,10 @@ def test_a_script_without_its_bit_and_a_shell_script_are_findings() -> None:
         )),
     )
     excepted = load(
-        entry("run", rule="mode") + entry("build.sh", rule="shell-script")
+        entry("run", rule="mode") + entry("build.sh", rule="shell-script"),
     )
     assert checked(modes, exceptions=excepted) == Outcome(
-        lines=FrozenList(("All checks passed",))
+        lines=FrozenList(("All checks passed",)),
     )
 
 
@@ -132,7 +132,7 @@ def test_yaml_outside_the_places_only_yaml_is_read_is_a_finding() -> None:
     )
     excepted = load(entry("compose.yaml", rule="yaml-config"))
     assert checked(modes, exceptions=excepted) == Outcome(
-        lines=FrozenList(("All checks passed",))
+        lines=FrozenList(("All checks passed",)),
     )
     stale = (
         "exceptions.toml (compose.yaml, yaml-config): matches no finding;"

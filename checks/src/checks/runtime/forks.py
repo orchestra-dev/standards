@@ -44,9 +44,9 @@ def ended(task: Task, *, shell: Shell, forked: Forked) -> Never:
                         shell,
                         write=forked.output.write,
                         tell=forked.errors.write,
-                    )
+                    ),
                 ),
-            )
+            ),
         )
     finally:
         if error := exception():
@@ -87,7 +87,9 @@ def alone(task: Task, *, shell: Shell) -> int:
 
 
 def concurrently(
-    tasks: Sequence[tuple[str, Task]], *, shell: Shell
+    tasks: Sequence[tuple[str, Task]],
+    *,
+    shell: Shell,
 ) -> FrozenOrderedDict[str, int]:
     if len(tasks) <= ALONE:
         return FrozenOrderedDict(

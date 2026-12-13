@@ -29,8 +29,8 @@ def test_only_edit_edits_its_arguments() -> None:
 def test_logs_sit_beside_the_project_or_above_it_unless_given() -> None:
     assert logs_of(WORK, logs=None, beside=True) == PurePath("/t/logs")
     assert logs_of(WORK / "part", logs=None, beside=False) == PurePath(
-        "/t/logs"
+        "/t/logs",
     )
     assert logs_of(WORK, logs=PurePath("/kept"), beside=True) == PurePath(
-        "/kept"
+        "/kept",
     )

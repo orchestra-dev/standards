@@ -7,10 +7,12 @@ from checks.base.sides import Files, Side, language_of
 
 LANGUAGES: Final = FrozenOrderedDict({
     "script": Files(
-        files=FrozenList(("**/*.py",)), tests=FrozenList(("**/test_*.py",))
+        files=FrozenList(("**/*.py",)),
+        tests=FrozenList(("**/test_*.py",)),
     ),
     "markup": Files(
-        files=FrozenList(("**/*.ts",)), tests=FrozenList(("**/*.spec.*",))
+        files=FrozenList(("**/*.ts",)),
+        tests=FrozenList(("**/*.spec.*",)),
     ),
 })
 

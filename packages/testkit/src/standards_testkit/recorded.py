@@ -46,7 +46,11 @@ def encoded(recording: Recording) -> str:
 
 
 def stale_pins(
-    name: str, *, recording: Recording, versions: Pins, command: str
+    name: str,
+    *,
+    recording: Recording,
+    versions: Pins,
+    command: str,
 ) -> FrozenList[str]:
     return FrozenList(
         " ".join((
@@ -70,20 +74,25 @@ def named(words: Sequence[object]) -> FrozenList[str]:
 
 def portable(text: str, *, places: Mapping[str, str]) -> str:
     return reduce(
-        lambda text, place: text.replace(*place), places.items(), text
+        lambda text, place: text.replace(*place),
+        places.items(),
+        text,
     )
 
 
 def output_of(
-    name: str, *, text: str, statuses: Mapping[str, int]
+    name: str,
+    *,
+    text: str,
+    statuses: Mapping[str, int],
 ) -> Result[tuple[str, Output], Malformed]:
     match statuses.get(name):
         case None:
             fix = "print it to stdout or name it in the arguments of the command that writes it"
             return Err(
                 Malformed(
-                    message=f"{name}: no command the check ran wrote it, so its status is unknown; fix: {fix}"
-                )
+                    message=f"{name}: no command the check ran wrote it, so its status is unknown; fix: {fix}",
+                ),
             )
         case status:
             return Ok((name, Output(status=status, text=text)))
@@ -110,7 +119,7 @@ def recording_of(
                         for pin in pins
                     }),
                     outputs=FrozenOrderedDict(written),
-                )
+                ),
             )
         case Err():
             return Err(found.error)

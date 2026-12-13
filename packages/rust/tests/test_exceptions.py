@@ -19,7 +19,7 @@ def test_validate_names_the_fix_for_each_entry_that_applies_to_nothing() -> (
         entry("src/lib.rs", rule="Bad-Rule")
         + entry("gone/**", rule="dead_code")
         + entry("src/lib.rs", rule="clippy::b")
-        + entry("src/lib.rs", rule="clippy::a")
+        + entry("src/lib.rs", rule="clippy::a"),
     )
     issues = validate(
         RUST_RULES,

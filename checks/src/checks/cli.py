@@ -72,7 +72,11 @@ def host(shell: Shell, *, pins: Pins) -> Host:
 
 
 def unready(
-    found: Package, *, shell: Shell, pins: Pins, project: str
+    found: Package,
+    *,
+    shell: Shell,
+    pins: Pins,
+    project: str,
 ) -> str | None:
     home = shell.home
     declared = found.tools(home.as_posix(), project=project)
@@ -80,12 +84,20 @@ def unready(
         return declared.error.message
     tools = FrozenList((*RUNTIME, *declared.value))
     return unpinned(
-        replace(shell, folder=project), tools=tools, pins=pins, home=home
+        replace(shell, folder=project),
+        tools=tools,
+        pins=pins,
+        home=home,
     ) or found.unready(home.as_posix(), pins=pins)
 
 
 def blocked(
-    found: Package, *, part: Part, mode: Mode, shell: Shell, pins: Pins
+    found: Package,
+    *,
+    part: Part,
+    mode: Mode,
+    shell: Shell,
+    pins: Pins,
 ) -> bool:
     project = str(Path(shell.folder, part.path))
     message = (
@@ -142,7 +154,11 @@ def launched(
     if blocked(found, part=part, mode=selection.mode, shell=shell, pins=pins):
         return 2
     started = started_run(
-        found, part=part, selection=selection, shell=shell, pins=pins
+        found,
+        part=part,
+        selection=selection,
+        shell=shell,
+        pins=pins,
     )
     return run(started, host=host(shell, pins=pins), unfetched=shell.unfetched)
 
@@ -151,7 +167,7 @@ def package_at(part: Part, *, shell: Shell) -> Package | None:
     match shell.languages.get(part.language):
         case None:
             _ = shell.tell(
-                f"{part.path}: no language package {part.language}\n"
+                f"{part.path}: no language package {part.language}\n",
             )
             return None
         case load:
@@ -163,13 +179,21 @@ def package_at(part: Part, *, shell: Shell) -> Package | None:
 
 
 def checked(
-    part: Part, *, selection: Selection, shell: Shell, pins: Pins
+    part: Part,
+    *,
+    selection: Selection,
+    shell: Shell,
+    pins: Pins,
 ) -> int:
     found = package_at(part, shell=shell)
     if found is None:
         return 2
     return launched(
-        found, part=part, selection=selection, shell=shell, pins=pins
+        found,
+        part=part,
+        selection=selection,
+        shell=shell,
+        pins=pins,
     )
 
 
@@ -191,12 +215,20 @@ def fix_lines(part: Part, *, done: Fixed) -> FrozenList[str]:
 def part_fixed(part: Part, *, shell: Shell, pins: Pins) -> int:
     found = package_at(part, shell=shell)
     if found is None or blocked(
-        found, part=part, mode="run", shell=shell, pins=pins
+        found,
+        part=part,
+        mode="run",
+        shell=shell,
+        pins=pins,
     ):
         return 2
     selection = Selection(mode="run", checks=part.checks or None)
     started = started_run(
-        found, part=part, selection=selection, shell=shell, pins=pins
+        found,
+        part=part,
+        selection=selection,
+        shell=shell,
+        pins=pins,
     )
     done = fixes(started, host=host(shell, pins=pins))
     for line in (line for each in done for line in fix_lines(part, done=each)):
@@ -249,7 +281,7 @@ def chosen(loaded: Parts, *, given: Sequence[str]) -> FrozenList[Part] | None:
                     f" one of {', '.join(paths)}"
                 )
                 for path in unknown
-            )
+            ),
         )
         return None
     return FrozenList(
@@ -258,7 +290,9 @@ def chosen(loaded: Parts, *, given: Sequence[str]) -> FrozenList[Part] | None:
 
 
 def declared_parts(
-    shell: Shell, *, given: Sequence[str]
+    shell: Shell,
+    *,
+    given: Sequence[str],
 ) -> FrozenList[Part] | None:
     found = read_parts(shell)
     return chosen(found, given=given) if found is not None else None
@@ -285,7 +319,8 @@ def ratchet(shell: Shell) -> int:
         _ = shell.tell(UNRATCHETED)
         return 0
     issues = ratcheted(
-        before.entries, after=exceptions_at(shell.folder).entries
+        before.entries,
+        after=exceptions_at(shell.folder).entries,
     )
     complain(FrozenList(map(issue_line, issues)))
     return 1 if issues else 0
@@ -306,14 +341,23 @@ def every(shell: Shell, *, mode: Mode, given: Sequence[str]) -> int:
 
 
 def part_checked(
-    shell: Shell, *, mode: Mode, stage: Stage, pins: Pins, part: Part
+    shell: Shell,
+    *,
+    mode: Mode,
+    stage: Stage,
+    pins: Pins,
+    part: Part,
 ) -> int:
     selection = Selection(mode=mode, checks=part.checks or None, stage=stage)
     return checked(part, selection=selection, shell=shell, pins=pins)
 
 
 def tasks_of(
-    mode: Mode, *, stage: Stage, pins: Pins, parts: Sequence[Part]
+    mode: Mode,
+    *,
+    stage: Stage,
+    pins: Pins,
+    parts: Sequence[Part],
 ) -> FrozenList[tuple[str, Task]]:
     return FrozenList(
         (
@@ -325,7 +369,12 @@ def tasks_of(
 
 
 def stage_checked(
-    mode: Mode, *, stage: Stage, parts: Sequence[Part], shell: Shell, pins: Pins
+    mode: Mode,
+    *,
+    stage: Stage,
+    parts: Sequence[Part],
+    shell: Shell,
+    pins: Pins,
 ) -> FrozenOrderedDict[str, int]:
     others = FrozenList(part for part in parts if part.path != ROOT)
     roots = FrozenList(part for part in parts if part.path == ROOT)
@@ -333,7 +382,8 @@ def stage_checked(
         done
         for group in (others, roots)
         for done in concurrently(
-            tasks_of(mode, stage=stage, pins=pins, parts=group), shell=shell
+            tasks_of(mode, stage=stage, pins=pins, parts=group),
+            shell=shell,
         ).items()
     )
     return FrozenOrderedDict(
@@ -342,10 +392,18 @@ def stage_checked(
 
 
 def staged(
-    mode: Mode, *, parts: Sequence[Part], shell: Shell, pins: Pins
+    mode: Mode,
+    *,
+    parts: Sequence[Part],
+    shell: Shell,
+    pins: Pins,
 ) -> FrozenOrderedDict[str, int]:
     return stages_checked(
-        mode, stages=stages_of(mode), parts=parts, shell=shell, pins=pins
+        mode,
+        stages=stages_of(mode),
+        parts=parts,
+        shell=shell,
+        pins=pins,
     )
 
 
@@ -360,12 +418,20 @@ def stages_checked(
     match stages:
         case [stage, *later]:
             statuses = stage_checked(
-                mode, stage=stage, parts=parts, shell=shell, pins=pins
+                mode,
+                stage=stage,
+                parts=parts,
+                shell=shell,
+                pins=pins,
             )
             if any(statuses.values()) or not later:
                 return statuses
             return stages_checked(
-                mode, stages=later, parts=parts, shell=shell, pins=pins
+                mode,
+                stages=later,
+                parts=parts,
+                shell=shell,
+                pins=pins,
             )
         case _:
             return FrozenOrderedDict[str, int]()
@@ -458,17 +524,24 @@ def parser() -> ArgumentParser:
         help="run every check without a pass, record the passes and push them",
     )
     _ = running.add_argument(
-        "parts", nargs="*", metavar="PART", help="the parts to run, all if none"
+        "parts",
+        nargs="*",
+        metavar="PART",
+        help="the parts to run, all if none",
     )
     _ = commands.add_parser(
-        "verify", help="run nothing; fail naming each check without a pass"
+        "verify",
+        help="run nothing; fail naming each check without a pass",
     )
     fixing = commands.add_parser(
         "fix",
         help="write the fixes the checks declare and name each file changed",
     )
     _ = fixing.add_argument(
-        "parts", nargs="*", metavar="PART", help="the parts to fix, all if none"
+        "parts",
+        nargs="*",
+        metavar="PART",
+        help="the parts to fix, all if none",
     )
     _ = commands.add_parser(
         "skills",
@@ -490,7 +563,7 @@ def owning(shell: Shell, *, work: Callable[[Shell], int]) -> int:
     with owned(base_of(shell.environment)) as root:
         temp = FrozenOrderedDict({TMPDIR: str(root.temp)})
         return work(
-            replace(shell, root=root, environment=shell.environment | temp)
+            replace(shell, root=root, environment=shell.environment | temp),
         )
 
 
@@ -503,7 +576,8 @@ def commanded(shell: Shell, *, given: Sequence[str]) -> int:
             return skills_written(shell)
         case mode:
             return owning(
-                shell, work=partial(every, mode=mode, given=command.parts)
+                shell,
+                work=partial(every, mode=mode, given=command.parts),
             )
 
 

@@ -141,7 +141,9 @@ def statuses_of(seen: Watched, *, texts: Mapping[str, bytes]) -> Statuses:
 
 
 def written_by(
-    statuses: Statuses, *, writers: Mapping[str, str]
+    statuses: Statuses,
+    *,
+    writers: Mapping[str, str],
 ) -> FrozenOrderedDict[str, int]:
     return FrozenOrderedDict(statuses) | FrozenOrderedDict(
         (name, status)
@@ -154,7 +156,9 @@ def check_run(language: str) -> CheckRun:
     def run_check(project: Path, *, check: str, tools: Tools) -> str:
         printed = StringIO()
         part = Part(
-            language=language, path=str(project), checks=FrozenList((check,))
+            language=language,
+            path=str(project),
+            checks=FrozenList((check,)),
         )
         shell = Shell(
             folder=str(project),
@@ -197,7 +201,11 @@ def logged(recorder: Recorder, *, logs: Path) -> FrozenOrderedDict[str, str]:
 
 
 def made(
-    recorder: Recorder, *, case: Case, project: Path, run_check: CheckRun
+    recorder: Recorder,
+    *,
+    case: Case,
+    project: Path,
+    run_check: CheckRun,
 ) -> str:
     write(project, files=recorder.laid(case))
     _ = pygit2.init_repository(str(project))
@@ -228,8 +236,8 @@ def made(
                 statuses=statuses,
                 outputs=recorder.outputs,
                 versions=versions,
-            )
-        )
+            ),
+        ),
     )
 
 

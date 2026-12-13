@@ -37,7 +37,7 @@ TEXTS: Final = FrozenOrderedDict({
     APP: (
         "let w = a::Wrap (4);\nlet tt: a::Tuple = x;\n"
         "let p = b::Tuple(1);\nlet q = a::Tuple(2);\n"
-    )
+    ),
 })
 
 
@@ -46,10 +46,16 @@ def name(descriptors: str, package: str = "a") -> str:
 
 
 def at(
-    line: int, descriptors: str, roles: int = 0, column: int = 0
+    line: int,
+    descriptors: str,
+    roles: int = 0,
+    column: int = 0,
 ) -> Occurrence:
     return Occurrence(
-        line=line, column=column, symbol=name(descriptors), roles=roles
+        line=line,
+        column=column,
+        symbol=name(descriptors),
+        roles=roles,
     )
 
 
@@ -84,7 +90,10 @@ DOCUMENTS: Final = (
             at(1, "lib/Tuple#", column=11),
             at(2, "lib/Point#"),
             Occurrence(
-                line=2, column=11, symbol=name("main/Tuple#", "b"), roles=0
+                line=2,
+                column=11,
+                symbol=name("main/Tuple#", "b"),
+                roles=0,
             ),
             at(3, "lib/impl#[Dog][Speak]speak()."),
             at(3, "lib/Speak#"),
@@ -165,7 +174,8 @@ ITEMS: Final = FrozenList((
 def test_findings_report_items_no_other_crate_uses() -> None:
     space = workspace(DOCUMENTS, roots=ROOTS, texts=TEXTS)
     found = findings(
-        space, libraries=(Library(package="a", root="a", items=ITEMS),)
+        space,
+        libraries=(Library(package="a", root="a", items=ITEMS),),
     )
     assert [(listed.rule, listed.line) for listed in found] == [
         ("unused-public:only_tests", 1),
@@ -202,7 +212,8 @@ def test_findings_say_how_each_item_is_used(rule: str, said: str) -> None:
     messages = FrozenOrderedDict(
         (found.rule, found.message)
         for found in findings(
-            space, libraries=(Library(package="a", root="a", items=ITEMS),)
+            space,
+            libraries=(Library(package="a", root="a", items=ITEMS),),
         )
     )
     message = messages.get(rule, "")
@@ -232,20 +243,26 @@ def test_run_honours_exceptions_and_reports_stale_ones() -> None:
     libraries = (Library(package="a", root="a", items=ITEMS),)
     exceptions = load(
         entry(LIBRARY, rule="unused-public:only_tests")
-        + entry(LIBRARY, rule="unused-public:Gone")
+        + entry(LIBRARY, rule="unused-public:Gone"),
     )
     outcome = run(
-        space, libraries=libraries, exceptions=exceptions, completed=True
+        space,
+        libraries=libraries,
+        exceptions=exceptions,
+        completed=True,
     )
     rules = FrozenList(found.rule for found in outcome.findings)
     assert "unused-public:only_tests" not in rules
     assert rules.count("stale-exception") == 1
     assert LIBRARY in FrozenList(str(found.path) for found in outcome.findings)
     assert_findings_name_the_fix(
-        run(space, libraries=libraries, exceptions=load(None), completed=True)
+        run(space, libraries=libraries, exceptions=load(None), completed=True),
     )
     unfinished = run(
-        space, libraries=libraries, exceptions=exceptions, completed=False
+        space,
+        libraries=libraries,
+        exceptions=exceptions,
+        completed=False,
     )
     assert "stale-exception" not in FrozenList(
         found.rule for found in unfinished.findings
@@ -290,7 +307,8 @@ def test_settled_fails_when_a_library_was_not_documented() -> None:
     passed = Verdict(status=Passed(), findings=found)
     assert settled(passed, statuses=FrozenOrderedDict({"a": 0})) == passed
     assert settled(
-        passed, statuses=FrozenOrderedDict({"a": 0, "b": 1})
+        passed,
+        statuses=FrozenOrderedDict({"a": 0, "b": 1}),
     ) == Verdict(status=UNINDEXED.status, findings=found)
 
 
@@ -303,7 +321,10 @@ def span(line: int, end: int | None = None) -> Mapping[str, object]:
 
 
 def entry_of(
-    kind: str, details: object, item_name: str | None = None, **extra: object
+    kind: str,
+    details: object,
+    item_name: str | None = None,
+    **extra: object,
 ) -> Mapping[str, object]:
     return FrozenOrderedDict({
         "crate_id": 0,
@@ -320,14 +341,14 @@ def resolved(path: str, *arguments: object) -> object:
         "angle_bracketed": FrozenOrderedDict({
             "args": FrozenList(arguments),
             "constraints": FrozenList(),
-        })
+        }),
     })
     return FrozenOrderedDict({
         "resolved_path": FrozenOrderedDict({
             "path": path,
             "id": 9,
             "args": angle,
-        })
+        }),
     })
 
 
@@ -337,7 +358,7 @@ RUSTDOC: Final = FrozenOrderedDict({
         "struct",
         FrozenOrderedDict({
             "kind": FrozenOrderedDict({
-                "plain": FrozenOrderedDict({"fields": FrozenList((3, 4))})
+                "plain": FrozenOrderedDict({"fields": FrozenList((3, 4))}),
             }),
             "impls": FrozenList(),
         }),
@@ -348,13 +369,15 @@ RUSTDOC: Final = FrozenOrderedDict({
     "5": entry_of(
         "struct",
         FrozenOrderedDict({
-            "kind": FrozenOrderedDict({"tuple": FrozenList((6, None))})
+            "kind": FrozenOrderedDict({"tuple": FrozenList((6, None))}),
         }),
         "Wrap",
     ),
     "6": entry_of("struct_field", EMPTY_MAPPING, "0"),
     "7": entry_of(
-        "enum", FrozenOrderedDict({"variants": FrozenList((8,))}), "Mode"
+        "enum",
+        FrozenOrderedDict({"variants": FrozenList((8,))}),
+        "Mode",
     ),
     "8": entry_of(
         "variant",
@@ -363,7 +386,9 @@ RUSTDOC: Final = FrozenOrderedDict({
         visibility="default",
     ),
     "10": entry_of(
-        "trait", FrozenOrderedDict({"items": FrozenList((11,))}), "Speak"
+        "trait",
+        FrozenOrderedDict({"items": FrozenList((11,))}),
+        "Speak",
     ),
     "11": entry_of("function", EMPTY_MAPPING, "speak", visibility="default"),
     "12": entry_of(
@@ -372,13 +397,13 @@ RUSTDOC: Final = FrozenOrderedDict({
             "for": resolved(
                 "crate::Bounded",
                 FrozenOrderedDict({
-                    "type": FrozenOrderedDict({"primitive": "u8"})
+                    "type": FrozenOrderedDict({"primitive": "u8"}),
                 }),
                 FrozenOrderedDict({
-                    "const": FrozenOrderedDict({"expr": "MIN"})
+                    "const": FrozenOrderedDict({"expr": "MIN"}),
                 }),
                 FrozenOrderedDict({
-                    "type": FrozenOrderedDict({"generic": "MAX"})
+                    "type": FrozenOrderedDict({"generic": "MAX"}),
                 }),
                 FrozenOrderedDict({"lifetime": "'a"}),
                 FrozenOrderedDict({
@@ -386,11 +411,11 @@ RUSTDOC: Final = FrozenOrderedDict({
                         "borrowed_ref": FrozenOrderedDict({
                             "type": FrozenOrderedDict({
                                 "slice": FrozenOrderedDict({
-                                    "tuple": FrozenList()
-                                })
-                            })
-                        })
-                    })
+                                    "tuple": FrozenList(),
+                                }),
+                            }),
+                        }),
+                    }),
                 }),
                 FrozenOrderedDict({"infer": EMPTY_MAPPING}),
             ),
@@ -422,7 +447,9 @@ RUSTDOC: Final = FrozenOrderedDict({
     }),
     "19": entry_of("module", EMPTY_MAPPING, "inner"),
     "20": entry_of(
-        "union", FrozenOrderedDict({"fields": FrozenList((21,))}), "Bits"
+        "union",
+        FrozenOrderedDict({"fields": FrozenList((21,))}),
+        "Bits",
     ),
     "21": entry_of("struct_field", EMPTY_MAPPING, "raw"),
 })
@@ -434,8 +461,8 @@ def test_public_items_lists_each_public_item_and_its_owner() -> None:
             dumps(
                 FrozenOrderedDict({"index": FrozenOrderedDict({**RUSTDOC})}),
                 default=dict,
-            )
-        )
+            ),
+        ),
     )
     found = sorted(
         (listed.owner, listed.name, listed.trait_item, listed.tuple_field)

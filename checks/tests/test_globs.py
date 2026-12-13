@@ -13,7 +13,7 @@ def test_a_glob_reads_any_depth_and_name_patterns() -> None:
             Segment(pattern="src"),
             AnyDepth(),
             Segment(pattern="*.py"),
-        ))
+        )),
     )
     assert str(found) == "src/**/*.py"
 

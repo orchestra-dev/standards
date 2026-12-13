@@ -32,7 +32,10 @@ from standards_python.rules.tool_output import (
 
 ROOT: Final = "/work"
 FOUND: Final = Finding(
-    rule="E501", message="line too long", path=PurePosixPath("a.py"), line=3
+    rule="E501",
+    message="line too long",
+    path=PurePosixPath("a.py"),
+    line=3,
 )
 STALE: Final = Outcome(
     lines=FrozenList(("exceptions.toml: stale",)),
@@ -66,7 +69,7 @@ def test_a_ruff_finding_names_its_code_path_and_row() -> None:
                 filename="/work/a.py",
                 location=Location(row=3),
             ),
-        )
+        ),
     )
     assert found == FOUND
 
@@ -82,7 +85,7 @@ def test_a_ruff_finding_without_a_code_or_location_is_a_syntax_error() -> None:
                 filename="src/b.py",
                 location=None,
             ),
-        )
+        ),
     )
     assert found == Finding(
         rule="invalid-syntax",
@@ -125,7 +128,8 @@ def test_reported_findings_keep_the_status_and_list_each_finding() -> None:
 
 @pytest.mark.parametrize(("status", "merged"), FrozenList(((0, 1), (2, 2))))
 def test_a_lint_outcome_adds_the_stale_exceptions_after_the_findings(
-    status: int, merged: int
+    status: int,
+    merged: int,
 ) -> None:
     found = lint_outcome((FOUND,), status=status, stale=STALE)
     assert found.lines == (
@@ -163,12 +167,12 @@ def test_type_findings_keep_errors_and_warnings_with_their_rule() -> None:
                     "error",
                     rule="reportArgumentType",
                     range=FrozenOrderedDict({
-                        "start": FrozenOrderedDict({"line": 2})
+                        "start": FrozenOrderedDict({"line": 2}),
                     }),
                 ),
                 diagnostic("warning"),
                 diagnostic("information"),
-            ))
+            )),
         }),
         default=dict,
     )
@@ -189,7 +193,8 @@ def test_type_findings_keep_errors_and_warnings_with_their_rule() -> None:
 
 
 @pytest.mark.parametrize(
-    "report", FrozenList(("[]", "{}", '{"generalDiagnostics": {}}'))
+    "report",
+    FrozenList(("[]", "{}", '{"generalDiagnostics": {}}')),
 )
 def test_type_findings_refuse_a_report_of_another_shape(report: str) -> None:
     assert isinstance(type_findings(report, root=ROOT), Err)
@@ -205,13 +210,20 @@ FAILING: Final = element(
     line="4",
 )
 PASSING: Final = element(
-    "testcase", classname="tests.test_a", name="test_passes"
+    "testcase",
+    classname="tests.test_a",
+    name="test_passes",
 )
 BROKEN: Final = element(
-    "testcase", element("error"), classname="", name="tests.test_b"
+    "testcase",
+    element("error"),
+    classname="",
+    name="tests.test_b",
 )
 SKIPPED: Final = element(
-    "testcase", element("skipped", message="later"), name="s"
+    "testcase",
+    element("skipped", message="later"),
+    name="s",
 )
 REPORT: Final = element(
     "testsuites",
@@ -245,7 +257,10 @@ def test_a_failed_case_without_a_numeric_line_or_file_has_neither(
         else element("testcase", name="test_x")
     )
     assert failed_case(ROOT, case=case, outcome=element("error")) == Finding(
-        rule="pytest:error", message="test_x: ", path=None, line=None
+        rule="pytest:error",
+        message="test_x: ",
+        path=None,
+        line=None,
     )
 
 
@@ -254,6 +269,9 @@ def test_failures_are_the_failed_and_errored_cases_of_a_report() -> None:
     assert failures(ROOT, report=REPORT) == (
         failed_case(ROOT, case=FAILING, outcome=FAILED),
         Finding(
-            rule="pytest:error", message="tests.test_b: ", path=None, line=None
+            rule="pytest:error",
+            message="tests.test_b: ",
+            path=None,
+            line=None,
         ),
     )

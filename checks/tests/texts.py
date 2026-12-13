@@ -28,7 +28,9 @@ def staged(want: schemas.Want) -> Records:
 
 
 def workflows_result(
-    errors: str, exceptions: Exceptions, files: Mapping[str, str] | None = None
+    errors: str,
+    exceptions: Exceptions,
+    files: Mapping[str, str] | None = None,
 ) -> Result[Outcome, Malformed]:
     given = files or EMPTY_MAPPING
     return workflows.run(
@@ -40,6 +42,8 @@ def workflows_result(
 
 
 def workflows_run(
-    errors: str, exceptions: Exceptions, files: Mapping[str, str] | None = None
+    errors: str,
+    exceptions: Exceptions,
+    files: Mapping[str, str] | None = None,
 ) -> Outcome:
     return ok(workflows_result(errors, exceptions, files))

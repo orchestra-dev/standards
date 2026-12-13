@@ -43,7 +43,9 @@ PURE_CORE: Final = RuleSource(
     language="python",
     origin="the python checks",
     guide=Guided(
-        note="import only core modules", topic=Topic.IMPORTS, reach=Reach.CORE
+        note="import only core modules",
+        topic=Topic.IMPORTS,
+        reach=Reach.CORE,
     ),
 )
 SETTINGS: Final = CoreSettings(
@@ -60,7 +62,7 @@ BARE: Final = RuleSource(
 )
 SKILL_MD: Final = PurePosixPath(".agents/skills/standards-python/SKILL.md")
 EXAMPLES_MD: Final = PurePosixPath(
-    ".agents/skills/standards-python/examples.md"
+    ".agents/skills/standards-python/examples.md",
 )
 HEAD: Final = (
     "---\nname: standards-python\ndescription: The standards' rules for"
@@ -182,7 +184,7 @@ def test_a_part_with_no_declared_pure_modules_says_so() -> None:
                     modules=FrozenList(("app.core",)),
                     pure=FrozenList(),
                 ),
-            )
+            ),
         }),
     )
     assert (
@@ -193,14 +195,18 @@ def test_a_part_with_no_declared_pure_modules_says_so() -> None:
 
 def test_a_skill_without_core_rules_or_settings_has_no_core_section() -> None:
     (skill,) = skills(
-        (NAMED,), profiles=FrozenOrderedDict(), settings=FrozenOrderedDict()
+        (NAMED,),
+        profiles=FrozenOrderedDict(),
+        settings=FrozenOrderedDict(),
     )
     assert "In core modules" not in rendered(skill).get(SKILL_MD, "")
 
 
 def test_a_skill_without_examples_writes_no_examples_file() -> None:
     (skill,) = skills(
-        (NAMED,), profiles=FrozenOrderedDict(), settings=FrozenOrderedDict()
+        (NAMED,),
+        profiles=FrozenOrderedDict(),
+        settings=FrozenOrderedDict(),
     )
     files = rendered(skill)
     assert FrozenList(files) == (SKILL_MD,)

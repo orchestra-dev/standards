@@ -71,7 +71,7 @@ def test_workspace_sourced() -> None:
     assert not workspace_sourced('[tool.uv.sources]\nx = { path = "x" }\n')
     assert not workspace_sourced(None)
     assert workspace_sourced(
-        '[tool.uv.sources]\nx = [{ path = "x" }, { workspace = true }]\n'
+        '[tool.uv.sources]\nx = [{ path = "x" }, { workspace = true }]\n',
     )
 
 
@@ -198,7 +198,10 @@ def test_a_dependent_uses_a_folder_its_sources_reach() -> None:
     )
     assert (
         dependent_use(
-            declared, dependent="app", folder="anywhere", name="member"
+            declared,
+            dependent="app",
+            folder="anywhere",
+            name="member",
         )
         == "dev"
     )
@@ -216,7 +219,10 @@ def test_a_dependent_uses_a_folder_its_sources_reach() -> None:
     )
     assert (
         dependent_use(
-            pyproject("[project\n"), dependent="app", folder="lib", name="lib"
+            pyproject("[project\n"),
+            dependent="app",
+            folder="lib",
+            name="lib",
         )
         is None
     )

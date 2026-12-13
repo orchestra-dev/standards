@@ -30,7 +30,8 @@ def test_a_lock_of_every_tool_at_its_pin_matches() -> None:
 
 @pytest.mark.parametrize(("package", "name"), FrozenList(LOCKED.items()))
 def test_each_tool_is_checked_against_its_own_pin(
-    package: str, name: PinName
+    package: str,
+    name: PinName,
 ) -> None:
     pin = PINS.version(name)
     off = PINNED | FrozenOrderedDict({package: "9.9.9"})

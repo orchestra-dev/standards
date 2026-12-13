@@ -38,7 +38,9 @@ def test_an_uncovered_source_is_a_parts_finding_at_its_path() -> None:
         status=1,
         findings=FrozenList((
             Finding(
-                rule="parts", message=ADVICE, path=PurePosixPath("tools/run.py")
+                rule="parts",
+                message=ADVICE,
+                path=PurePosixPath("tools/run.py"),
             ),
         )),
     )
@@ -48,7 +50,7 @@ def test_an_excepted_source_is_no_finding_and_an_unmatched_entry_is_stale() -> (
     None
 ):
     excepted = load(
-        entry("tools/run.py", rule="parts") + entry("app/a.py", rule="parts")
+        entry("tools/run.py", rule="parts") + entry("app/a.py", rule="parts"),
     )
     found = checked(
         FrozenOrderedDict({"tools/run.py": "python", "app/a.py": "python"}),

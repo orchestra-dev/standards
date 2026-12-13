@@ -52,7 +52,7 @@ def test_names_on_a_rule_whose_findings_carry_no_item_are_refused() -> None:
         + entry("src/a.py", rule="for-range-len")
         + 'names = ["f"]\n'
         + entry("src/a.py", rule="unused")
-        + 'names = ["f"]\n'
+        + 'names = ["f"]\n',
     )
     issues = validate(
         PYTHON_RULES,
@@ -76,7 +76,10 @@ def test_an_entry_without_names_may_cover_several_manifests() -> None:
     exceptions = load(entry("*/package.json", rule="unused"))
     files = ("a/package.json", "b/package.json")
     assert not validate(
-        PYTHON_RULES, exceptions=exceptions, files=files, attributes=()
+        PYTHON_RULES,
+        exceptions=exceptions,
+        files=files,
+        attributes=(),
     )
 
 

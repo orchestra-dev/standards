@@ -40,7 +40,7 @@ SUBSTITUTION: Final = re.compile(r"`|\$\(")
 OPERATED: Final = re.compile(r"\$\{(?!\{|\w+\})")
 SHELLS: Final = "bash|sh|zsh|dash|ksh|pwsh"
 INTERPRETER: Final = re.compile(
-    rf"(?:python|pypy|node|deno|bun|perl|ruby|php|{SHELLS})[\d.]*"
+    rf"(?:python|pypy|node|deno|bun|perl|ruby|php|{SHELLS})[\d.]*",
 )
 CODE_FLAGS: Final = FrozenOrderedSet(("-c", "-e", "-p", "--eval", "--print"))
 FIX: Final = (
@@ -73,7 +73,7 @@ class Workflow:
     using: str | None = None
     steps: FrozenList[WorkflowStep] = field(default_factory=FrozenList)
     jobs: FrozenOrderedDict[str, WorkflowJob] = field(
-        default_factory=FrozenOrderedDict
+        default_factory=FrozenOrderedDict,
     )
 
 
@@ -89,7 +89,9 @@ class Located:
 
 
 def steps_of(
-    place: str, *, steps: Sequence[WorkflowStep]
+    place: str,
+    *,
+    steps: Sequence[WorkflowStep],
 ) -> FrozenList[Located]:
     return FrozenList(
         Located(place=f"{place}step {number}", run=step.run, shell=step.shell)
@@ -100,7 +102,9 @@ def steps_of(
 def job_steps(name: str, *, job: WorkflowJob) -> FrozenList[Located]:
     return FrozenList((
         Located(
-            place=f"the defaults of job `{name}`", run=None, shell=job.shell
+            place=f"the defaults of job `{name}`",
+            run=None,
+            shell=job.shell,
         ),
         *steps_of(f"job `{name}` ", steps=job.steps),
     ))

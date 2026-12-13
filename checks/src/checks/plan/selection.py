@@ -83,7 +83,7 @@ class Planned[T: (Check, CommandCheck)]:
 class Plan:
     checks: FrozenList[Planned[Check]] = field(default_factory=FrozenList)
     command_checks: FrozenList[Planned[CommandCheck]] = field(
-        default_factory=FrozenList
+        default_factory=FrozenList,
     )
     errors: FrozenList[str] = field(default_factory=FrozenList)
 
@@ -116,7 +116,9 @@ def chosen(selection: Selection, *, check: Check) -> bool:
 
 
 def chosen_command_checks(
-    selection: Selection, *, command_checks: Sequence[CommandCheck]
+    selection: Selection,
+    *,
+    command_checks: Sequence[CommandCheck],
 ) -> FrozenList[CommandCheck]:
     return (
         FrozenList(command_checks)
@@ -126,7 +128,9 @@ def chosen_command_checks(
 
 
 def chosen_checks(
-    selection: Selection, *, checks: Sequence[Check]
+    selection: Selection,
+    *,
+    checks: Sequence[Check],
 ) -> FrozenList[Check]:
     return FrozenList(
         check for check in checks if chosen(selection, check=check)
@@ -134,7 +138,10 @@ def chosen_checks(
 
 
 def selection_errors(
-    selection: Selection, *, project: Project, checks: Sequence[Check]
+    selection: Selection,
+    *,
+    project: Project,
+    checks: Sequence[Check],
 ) -> FrozenList[str]:
     offered = FrozenList(check.name for check in checks)
     return FrozenList((
@@ -159,12 +166,16 @@ def action(selection: Selection, *, standing: Standing | None) -> Action:
 
 
 def scoped_units(
-    selection: Selection, *, standings: Sequence[Standing] | None
+    selection: Selection,
+    *,
+    standings: Sequence[Standing] | None,
 ) -> FrozenList[Scoped]:
     if standings is None:
         return FrozenList((
             Scoped(
-                scope=WHOLE, keyed=None, action=action(selection, standing=None)
+                scope=WHOLE,
+                keyed=None,
+                action=action(selection, standing=None),
             ),
         ))
     return FrozenList(
@@ -243,7 +254,11 @@ def settled_result(
 
 
 def settled_checks(
-    project: Project, *, kind: Kind, name: str, scopes: Sequence[Scoped]
+    project: Project,
+    *,
+    kind: Kind,
+    name: str,
+    scopes: Sequence[Scoped],
 ) -> FrozenList[CheckResult]:
     return FrozenList(
         settled_result(
@@ -259,7 +274,10 @@ def settled_checks(
 
 
 def declared_check(
-    project: Project, *, check: Check, verdict: Verdict
+    project: Project,
+    *,
+    check: Check,
+    verdict: Verdict,
 ) -> Planned[Check]:
     result = LanguageCheckResult(
         language=project.language,
@@ -270,7 +288,9 @@ def declared_check(
         findings=FrozenList(verdict.findings),
     )
     return Planned(
-        declared=check, scopes=FrozenList(), results=FrozenList((result,))
+        declared=check,
+        scopes=FrozenList(),
+        results=FrozenList((result,)),
     )
 
 
@@ -288,7 +308,10 @@ def planned_check(
         declared=check,
         scopes=scopes,
         results=settled_checks(
-            project, kind="check", name=check.name, scopes=scopes
+            project,
+            kind="check",
+            name=check.name,
+            scopes=scopes,
         ),
     )
 
@@ -305,7 +328,10 @@ def planned_command_check(
         declared=check,
         scopes=scopes,
         results=settled_checks(
-            project, kind="command", name=check.name, scopes=scopes
+            project,
+            kind="command",
+            name=check.name,
+            scopes=scopes,
         ),
     )
 
@@ -349,7 +375,9 @@ def undecided(
 
 
 def unproven(
-    language: str, *, planned: Planned[Check] | Planned[CommandCheck]
+    language: str,
+    *,
+    planned: Planned[Check] | Planned[CommandCheck],
 ) -> FrozenList[str]:
     declared = planned.declared
     name = (
@@ -374,7 +402,9 @@ def unproven(
 
 
 def standings_for(
-    standings: Mapping[str, Sequence[Standing]] | None, *, name: str
+    standings: Mapping[str, Sequence[Standing]] | None,
+    *,
+    name: str,
 ) -> Sequence[Standing] | None:
     return standings.get(name, ()) if standings is not None else None
 
@@ -395,7 +425,8 @@ def plan(
             selection,
             project=project,
             standings=standings_for(
-                standings, name=check_name(language, check=check.name)
+                standings,
+                name=check_name(language, check=check.name),
             ),
             check=check,
         )
@@ -407,12 +438,14 @@ def plan(
             selection,
             project=project,
             standings=standings_for(
-                standings, name=command_check_name(language, check=check)
+                standings,
+                name=command_check_name(language, check=check),
             ),
             check=check,
         )
         for check in chosen_command_checks(
-            selection, command_checks=project.command_checks.entries
+            selection,
+            command_checks=project.command_checks.entries,
         )
     )
     if selection.mode == "verify" and (

@@ -54,8 +54,10 @@ def read_pins(home: Path) -> Result[Pins, Malformed]:
 def probed(shell: Shell, *, argv: Sequence[str]) -> Finished:
     return shell.tools.run(
         Invocation(
-            argv=FrozenList(argv), cwd=shell.folder, env=shell.environment
-        )
+            argv=FrozenList(argv),
+            cwd=shell.folder,
+            env=shell.environment,
+        ),
     )
 
 
@@ -68,7 +70,11 @@ def installed(shell: Shell, *, argv: Sequence[str]) -> str | None:
 
 
 def unpinned(
-    shell: Shell, *, tools: Sequence[Tool], pins: Pins, home: Path
+    shell: Shell,
+    *,
+    tools: Sequence[Tool],
+    pins: Pins,
+    home: Path,
 ) -> str | None:
     source = str(home / PINS)
     return next(
@@ -91,7 +97,8 @@ def unpinned(
 
 def interpreter(shell: Shell, *, pins: Pins) -> str | None:
     found = probed(
-        shell, argv=("uv", "python", "find", "--no-project", pins.PYTHON)
+        shell,
+        argv=("uv", "python", "find", "--no-project", pins.PYTHON),
     )
     path = found.stdout.decode(errors="replace").strip()
     if found.status != 0 or not path:

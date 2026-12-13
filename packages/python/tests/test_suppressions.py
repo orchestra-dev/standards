@@ -20,15 +20,16 @@ def silences(marker: str, tool: str) -> str:
 
 
 def found(
-    texts: Mapping[str, str], exceptions: Exceptions
+    texts: Mapping[str, str],
+    exceptions: Exceptions,
 ) -> FrozenList[Issue]:
     issues = FrozenList(
         suppressions(
             ExceptedSources(
                 parsed=sources_of(STANDARD_POLICY, texts=texts),
                 exceptions=exceptions,
-            )
-        )
+            ),
+        ),
     )
     assert_each_names_the_fix(issues)
     return issues
@@ -114,7 +115,9 @@ def test_python_suppressions_skip_other_files() -> None:
     )),
 )
 def test_a_suppression_names_the_tool_it_silences(
-    file: str, comment: str, tool: str
+    file: str,
+    comment: str,
+    tool: str,
 ) -> None:
     texts = FrozenOrderedDict({file: f"x\n{comment}\n"})
     assert found(texts, load(None)) == (

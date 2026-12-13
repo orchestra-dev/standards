@@ -30,13 +30,19 @@ def example(case: Case) -> FrozenOrderedDict[str, str]:
 def main(chosen: Sequence[str]) -> int:
     scratch = Path(mkdtemp(prefix="recorded."))
     recorder = Recorder(
-        laid=example, folder=RECORDED, outputs=OUTPUTS, tools=SUBPROCESSES
+        laid=example,
+        folder=RECORDED,
+        outputs=OUTPUTS,
+        tools=SUBPROCESSES,
     )
     cases = FrozenList(
         case for case in CASES if not chosen or case.record in chosen
     )
     names = record(
-        recorder, cases=cases, scratch=scratch, run_check=check_run("python")
+        recorder,
+        cases=cases,
+        scratch=scratch,
+        run_check=check_run("python"),
     )
     _ = sys.stdout.write(f"recorded {len(names)} cases in {RECORDED}\n")
     rmtree(scratch)

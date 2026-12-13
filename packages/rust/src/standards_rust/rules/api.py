@@ -64,7 +64,7 @@ GUIDANCE: Final = FrozenOrderedDict({
         ),
         topic=Topic.TYPES,
         reach=Reach.CORE,
-    )
+    ),
 })
 
 
@@ -121,7 +121,9 @@ def crate_findings(crate: Crate | UnsupportedFormat) -> Iterator[Finding]:
 
 
 def documents(
-    metadata: CargoMetadata, *, packages: Sequence[str]
+    metadata: CargoMetadata,
+    *,
+    packages: Sequence[str],
 ) -> FrozenList[str]:
     if metadata.target_directory is None:
         return FrozenList()
@@ -140,7 +142,9 @@ def documents(
 
 
 def wanted(
-    documented: Sequence[str | None], *, records: Records
+    documented: Sequence[str | None],
+    *,
+    records: Records,
 ) -> FrozenList[Wanted]:
     return FrozenList(
         found
@@ -188,12 +192,15 @@ def run(
             FrozenList(
                 finding.reported(API)
                 for finding in sorted(
-                    findings, key=lambda f: (f.path, f.line, f.message)
+                    findings,
+                    key=lambda f: (f.path, f.line, f.message),
                 )
                 if not exceptions.covers(
-                    finding.rule, path=finding.path.as_posix(), item=UNNAMED
+                    finding.rule,
+                    path=finding.path.as_posix(),
+                    item=UNNAMED,
                 )
             ),
             stale=stale,
-        )
+        ),
     )

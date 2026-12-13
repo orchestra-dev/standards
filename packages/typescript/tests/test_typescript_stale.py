@@ -42,14 +42,18 @@ def audited(texts: Mapping[str, str], *, imports: bool) -> LintAudit:
 
 
 def lint_result(
-    texts: Mapping[str, str], *files: str, imports: bool = False
+    texts: Mapping[str, str],
+    *files: str,
+    imports: bool = False,
 ) -> Result[Outcome, Malformed]:
     audit = audited(texts, imports=imports)
     return staleness.lint(audit, files=files, exceptions=excepted(texts))
 
 
 def linted(
-    texts: Mapping[str, str], *files: str, imports: bool = False
+    texts: Mapping[str, str],
+    *files: str,
+    imports: bool = False,
 ) -> Outcome:
     return ok(lint_result(texts, *files, imports=imports))
 
@@ -64,7 +68,8 @@ def oxlint_report(*diagnostics: Mapping[str, str]) -> str:
 
 def test_lint_and_purity_exceptions_each_need_a_matching_diagnostic() -> None:
     rules = entry(PATH, rule="lint/eslint/no-debugger") + entry(
-        GLOB, rule="purity:some-package"
+        GLOB,
+        rule="purity:some-package",
     )
     texts = FrozenOrderedDict({
         EXCEPTIONS: rules,
@@ -73,7 +78,7 @@ def test_lint_and_purity_exceptions_each_need_a_matching_diagnostic() -> None:
                 "filename": PATH,
                 "code": "eslint(no-debugger)",
                 "message": "debugger",
-            })
+            }),
         ),
         IMPORTS: oxlint_report(
             FrozenOrderedDict({
@@ -81,14 +86,16 @@ def test_lint_and_purity_exceptions_each_need_a_matching_diagnostic() -> None:
                 "code": "eslint(no-restricted-imports)",
                 "message": "'some-package/fn' import is restricted from being used by a pattern.",
                 "help": "the core imports only core packages, Effect's modules that hold data or describe effects, and HTTP API and RPC definitions; another module takes a purity:<module> exception",
-            })
+            }),
         ),
         MAIN_FILES: PATH,
         IMPORT_FILES: PATH,
     })
     assert linted(texts, PATH, imports=True).status == 0
     outcome = linted(
-        FrozenOrderedDict({**texts, MAIN: oxlint_report()}), PATH, imports=True
+        FrozenOrderedDict({**texts, MAIN: oxlint_report()}),
+        PATH,
+        imports=True,
     )
     assert outcome.status == 1
     assert outcome.lines == (
@@ -108,7 +115,7 @@ def test_lint_audit_does_not_use_ignored_or_unparsed_files_as_evidence() -> (
     })
     assert linted(texts, PATH, skipped).status == 0
     syntax_error = oxlint_report(
-        FrozenOrderedDict({"filename": PATH, "message": "syntax error"})
+        FrozenOrderedDict({"filename": PATH, "message": "syntax error"}),
     )
     assert (
         linted(FrozenOrderedDict({**texts, MAIN: syntax_error}), PATH).status
@@ -141,7 +148,7 @@ def test_knip_uses_findings_from_both_modes_for_a_broad_exception() -> None:
                             FrozenOrderedDict({"name": "f"}),
                         )),
                     }),
-                ))
+                )),
             }),
             default=dict,
         ),
@@ -149,7 +156,8 @@ def test_knip_uses_findings_from_both_modes_for_a_broad_exception() -> None:
     reports = (texts.get(MAIN, ""), texts.get(IMPORTS, ""))
     assert stale_unused(reports, excepted(texts)).status == 0
     stale = stale_unused(
-        (texts.get(MAIN, ""), texts.get(MAIN, "")), excepted(texts)
+        (texts.get(MAIN, ""), texts.get(MAIN, "")),
+        excepted(texts),
     )
     assert stale.status == 1
     assert stale.lines == (
@@ -203,7 +211,7 @@ def test_only_a_layer_exception_is_kept_live_by_the_imports_audit() -> None:
                     "message": "m",
                 })
                 for code in codes
-            )
+            ),
         ),
         IMPORT_FILES: PATH,
     })
@@ -247,7 +255,8 @@ def test_knip_counts_only_an_issue_listing_something_besides_owners() -> None:
     ))
     for issue in issues:
         report = dumps(
-            FrozenOrderedDict({"issues": FrozenList((issue,))}), default=dict
+            FrozenOrderedDict({"issues": FrozenList((issue,))}),
+            default=dict,
         )
         assert stale_unused((report,), excepted(texts)).lines == (
             stale_lint(PATH, "unused"),
@@ -261,7 +270,7 @@ def test_knip_counts_only_an_issue_listing_something_besides_owners() -> None:
                     "owners": FrozenList(),
                     "types": FrozenList((FrozenOrderedDict({"name": "T"}),)),
                 }),
-            ))
+            )),
         }),
         default=dict,
     )
@@ -275,7 +284,7 @@ def restricted(module: str, code: str = "eslint(no-restricted-imports)") -> str:
             "code": code,
             "message": f"'{module}' import is restricted from being used.",
             "help": layering.CORE,
-        })
+        }),
     )
 
 
@@ -307,7 +316,7 @@ def test_a_core_import_diagnostic_keeps_its_purity_exception_live() -> None:
                 "filename": PATH,
                 "code": "eslint(no-restricted-imports)",
                 "message": "'some-package' import is restricted.",
-            })
+            }),
         ),
     ):
         assert (
@@ -382,7 +391,7 @@ def stryker_file(*statuses: tuple[str, int]) -> StrykerFile:
                 location=StrykerLocation(start=Line(line=line)),
             )
             for status, line in statuses
-        )
+        ),
     )
 
 
@@ -393,11 +402,16 @@ def test_each_definition_scores_the_mutants_inside_it() -> None:
     )
     files = FrozenOrderedDict({
         "/w/src/x.ts": stryker_file(
-            ("Killed", 1), ("Killed", 2), ("Survived", 4), ("Killed", 8)
-        )
+            ("Killed", 1),
+            ("Killed", 2),
+            ("Survived", 4),
+            ("Killed", 8),
+        ),
     })
     mutants = mutation.function_mutants(
-        files, root="/w", definitions=(outer, inner)
+        files,
+        root="/w",
+        definitions=(outer, inner),
     )
     assert FrozenList(each.tally for each in mutants) == (
         Tally(killed=3),
@@ -424,7 +438,9 @@ def test_each_definition_scores_the_mutants_inside_it() -> None:
     )),
 )
 def test_a_script_is_mutated_when_a_glob_and_no_negation_match_it(
-    path: str, *, expected: bool
+    path: str,
+    *,
+    expected: bool,
 ) -> None:
     globs = ("{src,lib}/**/*.ts", "!**/*.test.ts")
     assert mutation.mutated_by(path, globs=globs) is expected

@@ -80,7 +80,10 @@ def path_problems(where: str, *, path: PurePosixPath | None) -> Iterator[str]:
 
 
 def language_problems(
-    where: str, *, language: str | None, languages: Sequence[str]
+    where: str,
+    *,
+    language: str | None,
+    languages: Sequence[str],
 ) -> Iterator[str]:
     if language in languages:
         return
@@ -102,13 +105,18 @@ def list_problems(where: str, *, fields: PartTable) -> Iterator[str]:
 
 
 def part_problems(
-    where: str, *, fields: PartTable, languages: Sequence[str]
+    where: str,
+    *,
+    fields: PartTable,
+    languages: Sequence[str],
 ) -> Iterator[str]:
     if unknown := unknown_keys(fields.unknown, known=PART_KEYS):
         yield unknown_problem(where, unknown=unknown, known=PART_KEY_NAMES)
         return
     yield from language_problems(
-        where, language=fields.language, languages=languages
+        where,
+        language=fields.language,
+        languages=languages,
     )
     yield from path_problems(where, path=fields.path)
     yield from list_problems(where, fields=fields)
@@ -141,7 +149,9 @@ def entry_problems(
 
 
 def load(
-    document: Result[PartsFile, Malformed] | None, *, languages: Sequence[str]
+    document: Result[PartsFile, Malformed] | None,
+    *,
+    languages: Sequence[str],
 ) -> Parts:
     if isinstance(document, Err):
         problem = f"{CHECKS_TOML}: {document.error.message}; fix: correct the TOML there"
@@ -153,7 +163,10 @@ def load(
         (
             fields,
             entry_problems(
-                index, fields=fields, earlier=paths[:index], languages=languages
+                index,
+                fields=fields,
+                earlier=paths[:index],
+                languages=languages,
             ),
         )
         for index, fields in enumerate(entries)
@@ -171,7 +184,10 @@ def load(
 
 
 def coverage(
-    loaded: Parts, *, paths: Mapping[str, str], exceptions: Exceptions
+    loaded: Parts,
+    *,
+    paths: Mapping[str, str],
+    exceptions: Exceptions,
 ) -> Outcome:
     if loaded.problems:
         return summarized(loaded.problems)

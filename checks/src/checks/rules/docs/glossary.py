@@ -32,10 +32,12 @@ SVG_LABELS: Final = FrozenOrderedSet(("text", "title", "desc", "foreignObject"))
 SVG_POSITIONS: Final = FrozenOrderedSet(("x", "y", "dx", "dy"))
 UNSEEN: Final = FrozenOrderedSet(("style", "script"))
 UNSEEN_HTML: Final = re.compile(
-    rf"<(/?)(?:{'|'.join(UNSEEN)})(?![\w-])", IGNORECASE
+    rf"<(/?)(?:{'|'.join(UNSEEN)})(?![\w-])",
+    IGNORECASE,
 )
 BARE_URL: Final = re.compile(
-    r"(?:\b[a-z][a-z\d+.-]*://|\bwww\.)\S+", IGNORECASE
+    r"(?:\b[a-z][a-z\d+.-]*://|\bwww\.)\S+",
+    IGNORECASE,
 )
 AUTOLINK: Final = "autolink"
 CLOSING: Final = "/"
@@ -75,14 +77,17 @@ def label_at(parts: Sequence[tuple[int, str]]) -> Label:
         text="".join(content for _, content in parts),
         lines=FrozenList(
             accumulate(
-                ((len(content), line) for line, content in parts), extended
-            )
+                ((len(content), line) for line, content in parts),
+                extended,
+            ),
         ),
     )
 
 
 def glossary_path(
-    directory: PurePosixPath, *, files: Container[PurePosixPath]
+    directory: PurePosixPath,
+    *,
+    files: Container[PurePosixPath],
 ) -> PurePosixPath | None:
     return next(
         (
@@ -127,12 +132,14 @@ def documents(scope: Scope) -> FrozenList[PurePosixPath]:
         FrozenOrderedSet((
             *groups,
             *(path for paths in groups.values() for path in paths),
-        ))
+        )),
     )
 
 
 def glossary_lines(
-    inline: Token, *, is_heading: bool
+    inline: Token,
+    *,
+    is_heading: bool,
 ) -> Iterator[str | Avoided]:
     if is_heading:
         yield heading_text(inline.children or ())
@@ -147,7 +154,8 @@ def declarations(tokens: Sequence[Token]) -> Iterator[str | Avoided]:
     for before, inline in pairwise(tokens):
         if inline.type == "inline":
             yield from glossary_lines(
-                inline, is_heading=before.type == "heading_open"
+                inline,
+                is_heading=before.type == "heading_open",
             )
 
 
@@ -231,7 +239,9 @@ def html_label(block: Token) -> Label:
 
 
 def markdown_labels(
-    tokens: Sequence[Token], *, is_glossary: bool
+    tokens: Sequence[Token],
+    *,
+    is_glossary: bool,
 ) -> Iterator[Label]:
     for token in tokens:
         if token.type == "html_block":
@@ -248,7 +258,7 @@ def markdown_labels(
             FrozenList(
                 (line, "\x00" if line in excluded else content)
                 for line, content in markdown_parts(token, start=start + 1)
-            )
+            ),
         )
 
 
@@ -384,7 +394,10 @@ def document_findings(
         return
     for label in labels:
         yield from findings(
-            path, label=label, glossary=glossary, protections=protections
+            path,
+            label=label,
+            glossary=glossary,
+            protections=protections,
         )
 
 
@@ -420,8 +433,11 @@ def run(scope: Scope, *, texts: Mapping[PurePosixPath, str]) -> Outcome:
                 finding
                 for name, paths in governed(scope).items()
                 for finding in glossary_findings(
-                    name, paths=paths, texts=texts, project=project
+                    name,
+                    paths=paths,
+                    texts=texts,
+                    project=project,
                 )
-            )
-        )
+            ),
+        ),
     )

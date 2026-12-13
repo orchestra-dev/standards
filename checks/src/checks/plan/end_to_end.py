@@ -37,7 +37,10 @@ class EndToEnd:
 
 
 def suite_problems(
-    where: str, *, fields: EndToEndTable, files: OrderedSet[str]
+    where: str,
+    *,
+    fields: EndToEndTable,
+    files: OrderedSet[str],
 ) -> Iterator[str]:
     if unknown := unknown_keys(fields.unknown, known=E2E_KEYS):
         yield unknown_problem(where, unknown=unknown, known="`path`")
@@ -52,7 +55,9 @@ def suite_problems(
 
 
 def load(
-    document: Result[ChecksFile, Malformed] | None, *, files: OrderedSet[str]
+    document: Result[ChecksFile, Malformed] | None,
+    *,
+    files: OrderedSet[str],
 ) -> EndToEnd:
     if isinstance(document, Err):
         problem = f"{CHECKS_TOML}: {document.error.message}; fix: correct the TOML there"
@@ -67,7 +72,7 @@ def load(
                     f"{CHECKS_TOML}: e2e {index + 1}",
                     fields=fields,
                     files=files,
-                )
+                ),
             ),
         )
         for index, fields in enumerate(entries)
@@ -103,7 +108,9 @@ def over_cap(run: Match, *, runs: int) -> Match:
 
 
 def started(
-    found: Sequence[Match], *, suites: Sequence[EndToEndSuite]
+    found: Sequence[Match],
+    *,
+    suites: Sequence[EndToEndSuite],
 ) -> FrozenList[Match]:
     declared = FrozenOrderedSet(suite.path for suite in suites)
     runs = FrozenList(

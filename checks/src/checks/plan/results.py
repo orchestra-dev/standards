@@ -10,7 +10,12 @@ lazy from checks.base.values import Finding
 
 type Kind = Literal["check", "command"]
 type Status = Literal[
-    "passed", "failed", "flaky", "skipped", "recorded", "unproven"
+    "passed",
+    "failed",
+    "flaky",
+    "skipped",
+    "recorded",
+    "unproven",
 ]
 type RunStatus = Literal["passed", "failed", "error"]
 
@@ -90,7 +95,9 @@ type CheckResult = LanguageCheckResult | CommandCheckResult
 
 
 def run_status(
-    statuses: Sequence[Status], *, errors: Sequence[str]
+    statuses: Sequence[Status],
+    *,
+    errors: Sequence[str],
 ) -> RunStatus:
     if errors:
         return "error"

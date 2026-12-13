@@ -32,7 +32,9 @@ SOURCELESS: Final = (
 
 
 def member(
-    name: str, *dependencies: str, path: str = ""
+    name: str,
+    *dependencies: str,
+    path: str = "",
 ) -> Mapping[str, object]:
     folder = path or f"crates\\{name}"
     return FrozenOrderedDict({
@@ -117,13 +119,15 @@ def test_dependents_close_over_reverse_dependencies_in_order() -> None:
         FrozenOrderedSet(("home", "daemon", "conductord"))
     )
     assert dependents(
-        FrozenOrderedSet(("conductord",)), packages=members()
+        FrozenOrderedSet(("conductord",)),
+        packages=members(),
     ) == (FrozenOrderedSet(("conductord",)))
 
 
 def test_dependencies_close_over_dependencies_in_order() -> None:
     assert dependencies(
-        FrozenOrderedSet(("conductord",)), packages=members()
+        FrozenOrderedSet(("conductord",)),
+        packages=members(),
     ) == (FrozenOrderedSet(("conductord", "daemon", "home", "client", "proto")))
     assert dependencies(FrozenOrderedSet(("proto",)), packages=members()) == (
         FrozenOrderedSet(("proto",))
@@ -185,7 +189,8 @@ def test_recognized_cargo_record_rejects_wrong_field_type() -> None:
 
 
 @pytest.mark.parametrize(
-    "text", FrozenList(('{"packages":[{"name":"lost"}]}', SOURCELESS))
+    "text",
+    FrozenList(('{"packages":[{"name":"lost"}]}', SOURCELESS)),
 )
 def test_metadata_without_a_cargo_path_is_malformed(text: str) -> None:
     found = metadata(text)
@@ -198,13 +203,15 @@ def test_metadata_without_a_cargo_path_is_malformed(text: str) -> None:
     FrozenList(((None, True), ((), False), (("crates-io",), True))),
 )
 def test_a_package_is_publishable_unless_its_registries_are_empty(
-    publish: Sequence[str] | None, *, publishable: bool
+    publish: Sequence[str] | None,
+    *,
+    publishable: bool,
 ) -> None:
     package = package_of(
         PackagePayload(
             name="p",
             manifest_path=PurePosixPath("/p/Cargo.toml"),
             publish=publish,
-        )
+        ),
     )
     assert package.publishable is publishable

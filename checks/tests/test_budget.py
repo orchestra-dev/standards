@@ -70,7 +70,8 @@ def test_units_are_batched_in_order_within_the_room() -> None:
     )),
 )
 def test_a_span_reads_as_hours_minutes_and_seconds(
-    seconds: int, told: str
+    seconds: int,
+    told: str,
 ) -> None:
     assert span(seconds) == told
 
@@ -85,7 +86,7 @@ def test_durations_round_trip_and_skip_malformed_lines() -> None:
     lasted = FrozenOrderedDict({"lint": 12, "test": 300})
     assert durations_of(durations_text(lasted)) == lasted
     assert durations_of(
-        "x\tlint\n12\t\n5\tformat\n7\ta\tb\n"
+        "x\tlint\n12\t\n5\tformat\n7\ta\tb\n",
     ) == FrozenOrderedDict({"format": 5, "a\tb": 7})
     assert took(lasted, name="lint", seconds=3.6) == FrozenOrderedDict({
         "lint": 4,
@@ -102,7 +103,7 @@ def test_a_place_is_one_per_origin_folder_and_language() -> None:
 
 def test_the_family_of_a_process_is_its_descendants() -> None:
     parents = parents_of(
-        "  1     0\n 10     1\n 11    10\n 12    11\n 20     1\nbad\n 30 x\n"
+        "  1     0\n 10     1\n 11    10\n 12    11\n 20     1\nbad\n 30 x\n",
     )
     assert descendants(parents, root=10) == FrozenList((11, 12))
     assert descendants(parents, root=1) == FrozenList((10, 11, 12, 20))

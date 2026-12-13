@@ -61,7 +61,10 @@ def oxlint_inspection(path: str, *, shared: str, imports: str) -> Outcome:
 
 
 def oxlint_layer_config(
-    imports: str, *, layer_rules: str, exceptions: Exceptions
+    imports: str,
+    *,
+    layer_rules: str,
+    exceptions: Exceptions,
 ) -> str:
     excepted = "".join(
         oxlint_override(entry)
@@ -109,7 +112,9 @@ def oxlint_paths(setup: OxlintSetup) -> FrozenList[str]:
 
 def oxlint_inspected(setup: OxlintSetup, *, inspection: str) -> Outcome:
     return oxlint_inspection(
-        inspection, shared=setup.shared(), imports=setup.imports()
+        inspection,
+        shared=setup.shared(),
+        imports=setup.imports(),
     )
 
 
@@ -153,15 +158,19 @@ def oxlint_config(
         "};\n"
     )
     layer = layering.import_overrides(
-        placed.placements, exceptions=applied, texts=texts
+        placed.placements,
+        exceptions=applied,
+        texts=texts,
     ) + layering.ui_overrides(placed.placements)
     layered = (
         FrozenOrderedDict({
             (OXLINT_AUDIT_IMPORTS if audit else OXLINT_IMPORTS): (
                 oxlint_layer_config(
-                    imports, layer_rules=layer, exceptions=applied
+                    imports,
+                    layer_rules=layer,
+                    exceptions=applied,
                 )
-            )
+            ),
         })
         if layer
         else EMPTY_MAPPING
@@ -178,7 +187,7 @@ def oxlint_config(
 class StrykerFields:
     mutate: Sequence[str] = ()
     vitest: Mapping[str, JsonValue] = field(
-        default_factory=FrozenOrderedDict[str, JsonValue]
+        default_factory=FrozenOrderedDict[str, JsonValue],
     )
     in_place: bool = False
 
@@ -212,7 +221,9 @@ def stryker_config_of(
 
 def fields_config(fields: StrykerFields) -> StrykerConfig:
     return StrykerConfig(
-        fields=fields, mutate=FrozenList(fields.mutate), vitest=fields.vitest
+        fields=fields,
+        mutate=FrozenList(fields.mutate),
+        vitest=fields.vitest,
     )
 
 
@@ -223,7 +234,7 @@ def mutation_exclusions(
         FrozenList(
             layering.outer_files(source, path=path)
             for path, source in layer_maps.items()
-        )
+        ),
     )
     if isinstance(outer, Err):
         return Err(outer.error)
@@ -254,7 +265,10 @@ def stryker_report(report: str) -> str:
 
 
 def stryker_wrapper(
-    setup: StrykerSetup, *, excluded: Sequence[str], report: str
+    setup: StrykerSetup,
+    *,
+    excluded: Sequence[str],
+    report: str,
 ) -> Outcome:
     json_config = setup.config.endswith(".json")
     config = dumps(file_url(absolute(setup.config, cwd=setup.cwd)))
@@ -296,14 +310,17 @@ class StrykerSetup:
     cwd: str
     layer_maps: LayerMaps = field(
         default_factory=FrozenOrderedDict[
-            str, "Result[Sequence[Mapped], Malformed]"
-        ]
+            str,
+            "Result[Sequence[Mapped], Malformed]",
+        ],
     )
     mutate: Sequence[str] = ()
 
 
 def stryker_config(
-    setup: StrykerSetup, *, report: str
+    setup: StrykerSetup,
+    *,
+    report: str,
 ) -> Result[Outcome, Malformed]:
     excluded = mutation_exclusions(setup.layer_maps)
     if isinstance(excluded, Err):

@@ -46,7 +46,8 @@ def required_version(invocation: Invocation) -> Finished:
     if not manifest.is_file():
         return Finished(status=1)
     printed = decode_json(
-        manifest.read_text(encoding="utf-8"), schema=Versioned
+        manifest.read_text(encoding="utf-8"),
+        schema=Versioned,
     )
     return Finished(status=0, stdout=f"{printed.version}\n".encode())
 
@@ -55,7 +56,7 @@ def probed(project: Path, pin: str) -> str:
     probes = FrozenList(
         tool
         for tool in ok(
-            typescript.tools(STANDARDS.as_posix(), project=str(project))
+            typescript.tools(STANDARDS.as_posix(), project=str(project)),
         )
         if tool.pin == pin
     )
@@ -117,7 +118,10 @@ def test_the_language_probes_each_tool_for_its_version() -> None:
     ids=FrozenList(("with-effect-vitest", "without-effect-vitest")),
 )
 def test_effect_is_held_to_its_pin_only_beside_effect_vitest(
-    tmp_path: Path, *, declared: bool, held: bool
+    tmp_path: Path,
+    *,
+    declared: bool,
+    held: bool,
 ) -> None:
     pins = PINS
     effect = '{"version": "4.0.0"}\n'
@@ -141,7 +145,7 @@ def test_a_declared_tool_that_is_not_installed_fails_naming_its_install(
     write(
         tmp_path,
         files=FrozenOrderedDict({
-            "package.json": '{"devDependencies": {"vitest": "*"}}\n'
+            "package.json": '{"devDependencies": {"vitest": "*"}}\n',
         }),
     )
     vitest = PINS.VITEST

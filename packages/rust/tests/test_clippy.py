@@ -12,7 +12,9 @@ from tests.texts import clippy_config
 
 def merged(base: str, standard: str, *, core: bool) -> str:
     return rendered(
-        clippy_config(base), standard=clippy_config(standard), core=core
+        clippy_config(base),
+        standard=clippy_config(standard),
+        core=core,
     )
 
 
@@ -66,10 +68,10 @@ def test_workspace_clippy_keeps_the_standard_bans_alongside_project_settings() -
         "project::Record",
     ]
     assert [ban.path for ban in config.disallowed_macros] == [
-        rust_path("serde_json::json")
+        rust_path("serde_json::json"),
     ]
     assert [ban.path for ban in config.disallowed_methods] == [
-        rust_path("serde_json::to_value")
+        rust_path("serde_json::to_value"),
     ]
 
 
@@ -79,7 +81,7 @@ def test_the_standard_settings_win_over_the_project_settings() -> None:
             'too-many-arguments-threshold = 9\nmsrv = "1.90"\n',
             "too-many-arguments-threshold = 4\n",
             core=False,
-        )
+        ),
     )
     assert config.settings == FrozenOrderedDict({
         "too-many-arguments-threshold": 4,

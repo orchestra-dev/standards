@@ -48,7 +48,9 @@ class Section:
 SECTIONS: Final = FrozenList((
     Section(kind="bin", folder=PurePosixPath("src/bin"), auto="autobins"),
     Section(
-        kind="example", folder=PurePosixPath("examples"), auto="autoexamples"
+        kind="example",
+        folder=PurePosixPath("examples"),
+        auto="autoexamples",
     ),
     Section(kind="test", folder=PurePosixPath("tests"), auto="autotests"),
     Section(kind="bench", folder=PurePosixPath("benches"), auto="autobenches"),
@@ -85,7 +87,9 @@ def member_patterns(manifest: CargoManifest) -> FrozenList[str]:
 
 
 def discovered(
-    files: OrderedSet[PurePosixPath], *, base: PurePosixPath
+    files: OrderedSet[PurePosixPath],
+    *,
+    base: PurePosixPath,
 ) -> Iterator[tuple[str, PurePosixPath]]:
     for path in sorted(files):
         if path == base or not path.is_relative_to(base):
@@ -123,7 +127,10 @@ def library(name: str, *, member: Member) -> Iterator[Target]:
 
 
 def automatic(
-    name: str, *, member: Member, section: Section
+    name: str,
+    *,
+    member: Member,
+    section: Section,
 ) -> FrozenOrderedDict[str, PurePosixPath]:
     package = package_of(member.manifest)
     binary = section.kind == "bin" and MAIN in member.files
@@ -140,7 +147,10 @@ def automatic(
 
 
 def declared(
-    name: str, *, member: Member, section: Section
+    name: str,
+    *,
+    member: Member,
+    section: Section,
 ) -> Iterator[Target]:
     found = automatic(name, member=member, section=section)
     named = FrozenOrderedDict(
@@ -202,7 +212,12 @@ def located(base: str, *, spec: Dependency) -> Iterator[PurePosixPath]:
 
 
 def dependency_paths(
-    root: str, *, folder: str, name: str, spec: Dependency, shared: Dependencies
+    root: str,
+    *,
+    folder: str,
+    name: str,
+    spec: Dependency,
+    shared: Dependencies,
 ) -> Iterator[PurePosixPath]:
     if not spec.workspace:
         yield from located(folder, spec=spec)
@@ -211,20 +226,29 @@ def dependency_paths(
 
 
 def dependencies(
-    root: str, *, member: Member, shared: Dependencies
+    root: str,
+    *,
+    member: Member,
+    shared: Dependencies,
 ) -> Iterator[CargoDependency]:
     for table in member.manifest.dependencies:
         yield from (
             CargoDependency(path=path)
             for name, spec in table.items()
             for path in dependency_paths(
-                root, folder=member.folder, name=name, spec=spec, shared=shared
+                root,
+                folder=member.folder,
+                name=name,
+                spec=spec,
+                shared=shared,
             )
         )
 
 
 def published(
-    package: CargoPackageTable, *, workspace: CargoWorkspace
+    package: CargoPackageTable,
+    *,
+    workspace: CargoWorkspace,
 ) -> Sequence[str] | None:
     value = package.publish
     chosen: Publish = (
@@ -243,14 +267,17 @@ def standards_of(package: CargoPackageTable) -> PackageMetadata | None:
 
 
 def package_payload(
-    root: str, *, member: Member, workspace: CargoWorkspace
+    root: str,
+    *,
+    member: Member,
+    workspace: CargoWorkspace,
 ) -> Result[PackagePayload, Malformed]:
     package = package_of(member.manifest)
     if package.name is None:
         return Err(
             Malformed(
-                message=f"{member.folder}/{MANIFEST} names no package; fix: set package.name"
-            )
+                message=f"{member.folder}/{MANIFEST} names no package; fix: set package.name",
+            ),
         )
     name = package.name
     return Ok(
@@ -259,11 +286,15 @@ def package_payload(
             manifest_path=PurePosixPath(member.folder) / MANIFEST,
             targets=FrozenList(targets(name, member=member)),
             dependencies=FrozenList(
-                dependencies(root, member=member, shared=workspace.dependencies)
+                dependencies(
+                    root,
+                    member=member,
+                    shared=workspace.dependencies,
+                ),
             ),
             metadata=standards_of(package),
             publish=published(package, workspace=workspace),
-        )
+        ),
     )
 
 
@@ -287,5 +318,5 @@ def metadata(
             workspace_root=root,
             target_directory=normalized(absolute(target or "target", cwd=root)),
             packages=packages.value,
-        )
+        ),
     )

@@ -59,15 +59,15 @@ def test_typescript_comment_kinds() -> None:
 
 def test_a_lint_disable_inside_a_typescript_string_is_no_suppression() -> None:
     texts = FrozenOrderedDict({
-        "a.ts": 'const a = "// eslint-disable";\n// eslint-disable\n'
+        "a.ts": 'const a = "// eslint-disable";\n// eslint-disable\n',
     })
     assert FrozenList(
         suppressions(
             ExceptedSources(
                 parsed=sources_of(STANDARD_POLICY, texts=texts),
                 exceptions=load(None),
-            )
-        )
+            ),
+        ),
     ) == (
         Issue(
             location="a.ts:2",

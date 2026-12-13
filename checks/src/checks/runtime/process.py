@@ -55,7 +55,9 @@ def started(invocation: Invocation) -> Finished:
             else Finished(status=NOT_STARTED, stderr=told)
         )
     return Finished(
-        status=done.returncode, stdout=done.stdout, stderr=done.stderr or b""
+        status=done.returncode,
+        stdout=done.stdout,
+        stderr=done.stderr or b"",
     )
 
 
@@ -84,7 +86,7 @@ def invoked(
             cwd=cwd if cwd is not None else context.project,
             env=context.environment | FrozenOrderedDict(env or ()),
             merged=merged,
-        )
+        ),
     )
 
 
@@ -96,8 +98,11 @@ def kept(path: str, *, text: bytes, mode: str = "ab") -> None:
 def logged(tools: Tools, *, command: Command, log: str) -> int:
     done = tools.run(
         Invocation(
-            argv=command.argv, cwd=command.cwd, env=command.env, merged=True
-        )
+            argv=command.argv,
+            cwd=command.cwd,
+            env=command.env,
+            merged=True,
+        ),
     )
     kept(log, text=done.stdout, mode="wb")
     return done.status
@@ -130,7 +135,7 @@ def captured(
             cwd=context.project,
             env=context.environment | FrozenOrderedDict(env or ()),
             output=output,
-        )
+        ),
     )
     kept(output, text=done.stdout, mode="wb")
     kept(log, text=done.stderr)

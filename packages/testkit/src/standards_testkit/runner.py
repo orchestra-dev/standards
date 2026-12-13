@@ -39,12 +39,14 @@ class FakeLanguage:
     folders: FrozenList[str] = field(default_factory=FrozenList)
     chain: str = "toolchain"
     made: FrozenList[Callable[[Context], Check]] = field(
-        default_factory=FrozenList
+        default_factory=FrozenList,
     )
 
     @staticmethod
     def tools(
-        _standards: str, /, **_: Unpack[Project]
+        _standards: str,
+        /,
+        **_: Unpack[Project],
     ) -> Result[FrozenList[Tool], Malformed]:
         return Ok(FrozenList())
 
@@ -205,7 +207,10 @@ def run_fake(
         else FakeLanguage(declared=FrozenList(fake))
     )
     begun = started(
-        work, fake=given, selection=selection, environment=environment
+        work,
+        fake=given,
+        selection=selection,
+        environment=environment,
     )
     status = synced_run(begun, kept=host(work, ceiling=ceiling))
     return told(work, status=status)
@@ -255,7 +260,7 @@ def recorded_in(folder: Path) -> FrozenList[str]:
                     kind_of(line)
                     for text in texts(found.peel(pygit2.Tree))
                     for line in text.splitlines()
-                )
+                ),
             )
 
 

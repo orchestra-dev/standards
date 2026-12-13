@@ -78,7 +78,8 @@ class Grammar:
 
 GRAMMARS: Final = FrozenOrderedDict({
     "python": Grammar(
-        language="python", suffixes=FrozenOrderedSet((".py", ".pyi"))
+        language="python",
+        suffixes=FrozenOrderedSet((".py", ".pyi")),
     ),
     "rust": Grammar(language="rust", suffixes=FrozenOrderedSet((".rs",))),
     "typescript": Grammar(
@@ -164,7 +165,12 @@ def fixed(message: str, *, note: str | None) -> str:
 
 
 def parse_match(
-    *, file: str, span: Span, rule: str, message: str, min_file_count: int
+    *,
+    file: str,
+    span: Span,
+    rule: str,
+    message: str,
+    min_file_count: int,
 ) -> Match:
     start = one_based(span.start)
     return Match(
@@ -179,7 +185,9 @@ def parse_match(
 
 
 def named_files(
-    files: Sequence[str], *, exceptions: Exceptions
+    files: Sequence[str],
+    *,
+    exceptions: Exceptions,
 ) -> FrozenList[str]:
     return FrozenList(
         path
@@ -208,7 +216,9 @@ def parse_item(*, file: str, span: Span, name: str) -> Item:
 
 
 def items_of(
-    report: str, *, records: Records
+    report: str,
+    *,
+    records: Records,
 ) -> Result[FrozenList[Item], Malformed]:
     return collected(
         FrozenList(
@@ -219,7 +229,7 @@ def items_of(
                 origin=f"item line {number}",
             )
             for number, line in numbered(report)
-        )
+        ),
     )
 
 
@@ -231,7 +241,7 @@ def item_name(match: Match, *, items: Sequence[Item]) -> FindingItem:
             for item in sorted(items, key=lambda item: ordered(item.span.start))
             if item.path == match.path
             and ordered(item.span.start) <= start <= ordered(item.span.end)
-        )
+        ),
     )
 
 
@@ -254,7 +264,9 @@ def wanted(report: str, *, items: str = "") -> FrozenList[Wanted]:
 
 
 def parsed(
-    report: str, *, records: Records
+    report: str,
+    *,
+    records: Records,
 ) -> Result[FrozenList[Match], Malformed]:
     return collected(
         FrozenList(
@@ -265,13 +277,13 @@ def parsed(
                 origin=f"ast-grep line {number}",
             )
             for number, line in numbered(report)
-        )
+        ),
     )
 
 
 def at_threshold(found: Sequence[Match]) -> FrozenList[Match]:
     in_file = FrozenOrderedDict[tuple[str, str], int](
-        Counter((match.rule, match.path) for match in found)
+        Counter((match.rule, match.path) for match in found),
     )
     return FrozenList(
         sorted(
@@ -282,12 +294,15 @@ def at_threshold(found: Sequence[Match]) -> FrozenList[Match]:
                 >= match.min_file_count
             ),
             key=lambda match: (match.path, match.line, match.column),
-        )
+        ),
     )
 
 
 def named(
-    report: str, *, items: str, records: Records
+    report: str,
+    *,
+    items: str,
+    records: Records,
 ) -> Result[FrozenList[Match], Malformed]:
     listed = items_of(items, records=records)
     if isinstance(listed, Err):
@@ -296,7 +311,10 @@ def named(
 
 
 def located(
-    report: str, *, items: Sequence[Item], records: Records
+    report: str,
+    *,
+    items: Sequence[Item],
+    records: Records,
 ) -> Result[FrozenList[Match], Malformed]:
     matched = parsed(report, records=records)
     if isinstance(matched, Err):
@@ -305,12 +323,15 @@ def located(
         FrozenList(
             replace(match, item=item_name(match, items=items))
             for match in at_threshold(matched.value)
-        )
+        ),
     )
 
 
 def run(
-    scanned: Scanned, *, exceptions: Exceptions, records: Records
+    scanned: Scanned,
+    *,
+    exceptions: Exceptions,
+    records: Records,
 ) -> Result[Outcome, Malformed]:
     matched = named(scanned.report, items=scanned.items, records=records)
     if isinstance(matched, Err):
@@ -319,7 +340,10 @@ def run(
 
 
 def judged(
-    found: Sequence[Match], *, scanned: Scanned, exceptions: Exceptions
+    found: Sequence[Match],
+    *,
+    scanned: Scanned,
+    exceptions: Exceptions,
 ) -> Outcome:
     stale = stale_exceptions(
         FrozenList(
@@ -346,7 +370,9 @@ def judged(
             )
             for match in found
             if not exceptions.covers(
-                match.rule, path=match.path, item=match.item
+                match.rule,
+                path=match.path,
+                item=match.item,
             )
         ),
         stale=stale,

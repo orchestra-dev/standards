@@ -55,14 +55,20 @@ MACHINE_TOOL: Final = (
 
 
 def verdict(
-    project: Path, *, files: Mapping[str, str], path: str
+    project: Path,
+    *,
+    files: Mapping[str, str],
+    path: str,
 ) -> tuple[str, int]:
     write(project, files=files)
     environment = git_environment(path)
     _ = git(environment, "init", "-q", directory=str(project))
     _ = git(environment, "add", "-A", directory=str(project))
     run = run_part(
-        "python", "workflows", project=project, environment=environment
+        "python",
+        "workflows",
+        project=project,
+        environment=environment,
     )
     (result,) = run.checks
     issues = f"\n{run.log('workflows')}".count("\n.github/workflows/")
@@ -70,7 +76,8 @@ def verdict(
 
 
 def verdicts(
-    tmp_path: Path, projects: Mapping[str, Mapping[str, str]]
+    tmp_path: Path,
+    projects: Mapping[str, Mapping[str, str]],
 ) -> FrozenOrderedDict[str, tuple[str, int]]:
     write(
         tmp_path,
@@ -110,7 +117,8 @@ def test_the_pinned_tools_check_workflows_whatever_the_machine_has(
             "excepted": FrozenOrderedDict({
                 workflow: UNQUOTED,
                 "exceptions.toml": entry(
-                    workflow, rule="workflows/shellcheck/SC2086"
+                    workflow,
+                    rule="workflows/shellcheck/SC2086",
                 ),
             }),
         }),

@@ -61,7 +61,9 @@ def exceptions_for(excepted: str) -> Exceptions:
     )),
 )
 def test_an_exception_covers_its_rule_in_matching_paths(
-    excepted: str, rule: str, path: str
+    excepted: str,
+    rule: str,
+    path: str,
 ) -> None:
     assert exceptions_for(excepted).covers(rule, path=path, item=UNNAMED)
 
@@ -85,7 +87,9 @@ def test_an_exception_covers_its_rule_in_matching_paths(
     )),
 )
 def test_an_exception_leaves_other_rules_and_paths(
-    excepted: str, rule: str, path: str
+    excepted: str,
+    rule: str,
+    path: str,
 ) -> None:
     assert not exceptions_for(excepted).covers(rule, path=path, item=UNNAMED)
 
@@ -95,7 +99,7 @@ def parse_entry(index: int, fields: TomlValue) -> Result[ExceptionEntry, Issue]:
         decoded_json(
             dumps(FrozenOrderedDict({"exception": (fields,)}), default=dict),
             schema=ExceptionDocument,
-        )
+        ),
     )
     (table,) = exceptions_file(document).tables
     return checks.base.exceptions.parse_entry(index, entry=table)
@@ -108,7 +112,7 @@ def test_parse_entry_strips_fields() -> None:
         "reason": "long ",
     })
     assert parse_entry(0, fields) == Ok(
-        ExceptionEntry(path=glob("src/**"), rule="E501", reason="long")
+        ExceptionEntry(path=glob("src/**"), rule="E501", reason="long"),
     )
 
 
@@ -163,7 +167,7 @@ def test_an_unused_exception_keeps_the_names_it_covers() -> None:
             rule="unused",
             reason="r",
             names=FrozenList(("Mapping.keys", "Mapping.values")),
-        )
+        ),
     )
 
 
@@ -211,7 +215,7 @@ def test_a_counted_exception_keeps_its_count() -> None:
             rule="game-boundary",
             reason="r",
             count=Count(41),
-        )
+        ),
     )
 
 
@@ -240,7 +244,10 @@ def test_a_count_must_be_a_whole_number_of_at_least_one(
 def test_a_count_on_a_rule_other_than_an_ast_grep_rule_is_refused() -> None:
     exceptions = load(entry("a.py", rule="unused") + "count = 2\n")
     assert validate(
-        UNUSED_RULES, exceptions=exceptions, files=("a.py",), attributes=()
+        UNUSED_RULES,
+        exceptions=exceptions,
+        files=("a.py",),
+        attributes=(),
     ) == (
         Issue(
             location="exceptions.toml (a.py, unused)",
@@ -279,7 +286,7 @@ def test_a_manifest_exception_keeps_its_binaries_and_dependencies() -> None:
             reason="r",
             binaries=FrozenList(("wasm-pack",)),
             dependencies=FrozenList(("@a/b",)),
-        )
+        ),
     )
 
 
@@ -305,7 +312,7 @@ def test_manifest_names_must_be_a_list_of_names(key: str) -> None:
 
 def test_a_manifest_exception_covers_no_finding_on_its_path() -> None:
     (listed,) = load(
-        entry("package.json", rule="unused") + 'binaries = ["wasm-pack"]\n'
+        entry("package.json", rule="unused") + 'binaries = ["wasm-pack"]\n',
     ).entries
     assert not listed.covers("unused", path="package.json", item=UNNAMED)
 
@@ -319,8 +326,11 @@ def test_any_rule_s_exception_keeps_the_names_it_covers() -> None:
     })
     assert parse_entry(0, fields) == Ok(
         ExceptionEntry(
-            path=glob("a.py"), rule="E501", reason="r", names=FrozenList(("f",))
-        )
+            path=glob("a.py"),
+            rule="E501",
+            reason="r",
+            names=FrozenList(("f",)),
+        ),
     )
 
 
@@ -352,7 +362,7 @@ def test_load_reports_invalid_toml() -> None:
     assert problem.location == "exceptions.toml"
     assert problem.message.startswith("invalid TOML: ")
     assert problem.message.endswith(
-        "; fix: correct the TOML where the error points"
+        "; fix: correct the TOML where the error points",
     )
     assert_names_the_fix(problem.message)
 
@@ -418,7 +428,8 @@ def test_kind(language: str, rule: str, expected: str) -> None:
     )),
 )
 def test_python_exception_keys_round_trip(
-    text: str, key: PythonExceptionKey
+    text: str,
+    key: PythonExceptionKey,
 ) -> None:
     assert read_python_key(text) == key
     assert key.written() == text
@@ -428,7 +439,7 @@ def test_typed_findings_match_only_the_named_function_or_the_file() -> None:
     loaded = load(
         entry("src/qualified.py", rule="STR001:C.method")
         + entry("src/file_wide.py", rule="STR002")
-        + entry("src/matcher.py", rule="for-range-len")
+        + entry("src/matcher.py", rule="for-range-len"),
     )
     assert loaded.covers(
         StructureKey(code="STR001", qualifier="C.method"),
@@ -474,7 +485,9 @@ def test_typed_findings_match_only_the_named_function_or_the_file() -> None:
 
 def test_unparseable_structure_finding_does_not_match_file_wide_rule() -> None:
     assert not exceptions_for("STR001").covers(
-        "STR001:", path="src/a.py", item=UNNAMED
+        "STR001:",
+        path="src/a.py",
+        item=UNNAMED,
     )
 
 
@@ -482,7 +495,7 @@ def test_every_malformed_entry_is_a_problem() -> None:
     loaded = load(
         entry("", rule="E501")
         + entry("a.py", rule="")
-        + entry("a.py", rule="E1")
+        + entry("a.py", rule="E1"),
     )
     assert len(loaded.problems) == 2
     assert len(loaded.entries) == 1
@@ -490,10 +503,11 @@ def test_every_malformed_entry_is_a_problem() -> None:
 
 def test_a_structure_finding_is_keyed_by_its_scope() -> None:
     assert python_finding_key("STR001", scope="C.f") == StructureKey(
-        code="STR001", qualifier="C.f"
+        code="STR001",
+        qualifier="C.f",
     )
     assert python_finding_key("rules", scope="rule") == RuleKey(
-        rule_id=RuleId("rule")
+        rule_id=RuleId("rule"),
     )
     assert python_finding_key("E501", scope="") == "E501"
     assert python_finding_key("PUR001", scope="f") == "PUR001:f"
@@ -511,10 +525,13 @@ def test_an_entry_naming_a_rule_no_exception_covers_is_refused() -> None:
         ),
     )
     exceptions = load(
-        entry("src/a.rs", rule="api") + entry("src/a.rs", rule="mode")
+        entry("src/a.rs", rule="api") + entry("src/a.rs", rule="mode"),
     )
     issues = validate(
-        rules, exceptions=exceptions, files=("src/a.rs",), attributes=()
+        rules,
+        exceptions=exceptions,
+        files=("src/a.rs",),
+        attributes=(),
     )
     assert issues == (
         Issue(
@@ -561,17 +578,23 @@ def test_an_entry_without_names_may_cover_several_manifests() -> None:
     exceptions = load(entry("*/package.json", rule="unused"))
     files = ("a/package.json", "b/package.json")
     assert not validate(
-        UNUSED_RULES, exceptions=exceptions, files=files, attributes=()
+        UNUSED_RULES,
+        exceptions=exceptions,
+        files=files,
+        attributes=(),
     )
 
 
 def test_binaries_over_several_manifests_are_refused_with_the_fix() -> None:
     exceptions = load(
-        entry("*/package.json", rule="unused") + 'binaries = ["a"]\n'
+        entry("*/package.json", rule="unused") + 'binaries = ["a"]\n',
     )
     files = ("a/package.json", "b/package.json")
     assert validate(
-        UNUSED_RULES, exceptions=exceptions, files=files, attributes=()
+        UNUSED_RULES,
+        exceptions=exceptions,
+        files=files,
+        attributes=(),
     ) == (
         Issue(
             location="exceptions.toml (*/package.json, unused)",
@@ -588,7 +611,10 @@ def test_binaries_over_several_manifests_are_refused_with_the_fix() -> None:
 def test_dependencies_over_a_source_file_are_refused() -> None:
     exceptions = load(entry("a.ts", rule="unused") + 'dependencies = ["a"]\n')
     (issue,) = validate(
-        UNUSED_RULES, exceptions=exceptions, files=("a.ts",), attributes=()
+        UNUSED_RULES,
+        exceptions=exceptions,
+        files=("a.ts",),
+        attributes=(),
     )
     assert issue.message.startswith("lists a package.json's binaries")
 
@@ -603,7 +629,10 @@ def test_binaries_on_another_rule_are_refused_with_the_fix() -> None:
     )
     exceptions = load(entry("package.json", rule="dupe") + 'binaries = ["a"]\n')
     assert validate(
-        rules, exceptions=exceptions, files=("package.json",), attributes=()
+        rules,
+        exceptions=exceptions,
+        files=("package.json",),
+        attributes=(),
     ) == (
         Issue(
             location="exceptions.toml (package.json, dupe)",
@@ -618,7 +647,7 @@ def test_binaries_on_another_rule_are_refused_with_the_fix() -> None:
 def test_exact_binaries_and_dependencies_over_one_manifest_are_valid() -> None:
     exceptions = load(
         entry("package.json", rule="unused")
-        + 'binaries = ["wasm-pack"]\ndependencies = ["@a/b"]\n'
+        + 'binaries = ["wasm-pack"]\ndependencies = ["@a/b"]\n',
     )
     assert not validate(
         UNUSED_RULES,
@@ -630,7 +659,7 @@ def test_exact_binaries_and_dependencies_over_one_manifest_are_valid() -> None:
 
 def test_a_pattern_name_over_one_manifest_is_refused_with_the_fix() -> None:
     exceptions = load(
-        entry("package.json", rule="unused") + 'dependencies = ["@a/*"]\n'
+        entry("package.json", rule="unused") + 'dependencies = ["@a/*"]\n',
     )
     assert validate(
         UNUSED_RULES,
@@ -650,20 +679,26 @@ def test_a_pattern_name_over_one_manifest_is_refused_with_the_fix() -> None:
 
 def test_a_rule_definition_defines_only_the_rule_it_names() -> None:
     assert defines_rule(
-        Ok(AstGrepRule(id=RuleId("tidy"))), key=RuleKey(rule_id=RuleId("tidy"))
+        Ok(AstGrepRule(id=RuleId("tidy"))),
+        key=RuleKey(rule_id=RuleId("tidy")),
     )
     assert not defines_rule(
-        Ok(AstGrepRule(id=RuleId("other"))), key=RuleKey(rule_id=RuleId("tidy"))
+        Ok(AstGrepRule(id=RuleId("other"))),
+        key=RuleKey(rule_id=RuleId("tidy")),
     )
     assert not defines_rule(
-        Err(Malformed(message="bad")), key=RuleKey(rule_id=RuleId("tidy"))
+        Err(Malformed(message="bad")),
+        key=RuleKey(rule_id=RuleId("tidy")),
     )
 
 
 def test_names_over_one_python_file_are_valid() -> None:
     exceptions = load(entry("src/a.py", rule="unused") + 'names = ["f"]\n')
     assert not validate(
-        UNUSED_RULES, exceptions=exceptions, files=("src/a.py",), attributes=()
+        UNUSED_RULES,
+        exceptions=exceptions,
+        files=("src/a.py",),
+        attributes=(),
     )
 
 
@@ -671,7 +706,7 @@ def test_paths_lists_the_paths_of_the_entries_for_a_rule() -> None:
     exceptions = load(
         entry("a_*", rule="flaky")
         + entry("src/b.rs", rule="api")
-        + entry("c", rule="flaky")
+        + entry("c", rule="flaky"),
     )
     assert exceptions.paths("flaky") == (glob("a_*"), glob("c"))
     assert exceptions.paths("mode") == ()
@@ -682,12 +717,14 @@ def counted_rows(*counts: tuple[str, int]) -> Exceptions:
         "".join(
             entry(path, rule="tidy") + f"count = {count}\n"
             for path, count in counts
-        )
+        ),
     )
 
 
 def ratchet_messages(
-    before: Exceptions, *, after: Exceptions
+    before: Exceptions,
+    *,
+    after: Exceptions,
 ) -> FrozenList[str]:
     return FrozenList(
         issue.message
@@ -744,7 +781,7 @@ def test_an_uncounted_row_beside_counted_rows_keeps_the_limit() -> None:
         entry("c/**", rule="tidy")
         + entry("d/**", rule="tidy")
         + entry("a/**", rule="tidy")
-        + "count = 3\n"
+        + "count = 3\n",
     )
     assert FrozenList(issue.message for issue in loaded.problems) == (
         (

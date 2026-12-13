@@ -80,7 +80,8 @@ def test_a_project_rule_may_not_take_a_standards_rule_s_id(
         tools=SUBPROCESSES,
     )
     assert isinstance(
-        checked("rust", check="rules", given=given).status, Failed
+        checked("rust", check="rules", given=given).status,
+        Failed,
     )
     (first, *_) = log(given, check="rules").splitlines()
     assert first.startswith("lint/rules/unfinished.yml: project rule")

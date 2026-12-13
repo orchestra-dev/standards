@@ -19,13 +19,16 @@ from checks.base.values import (
 )
 
 segments: Final = strategies.lists(
-    strategies.sampled_from(("a", "b", ".", "..", "")), max_size=6
+    strategies.sampled_from(("a", "b", ".", "..", "")),
+    max_size=6,
 )
 
 
 def test_defaults_are_empty() -> None:
     assert Outcome() == Outcome(
-        lines=FrozenList(), status=0, writes=FrozenOrderedDict()
+        lines=FrozenList(),
+        status=0,
+        writes=FrozenOrderedDict(),
     )
 
 
@@ -72,10 +75,12 @@ def test_normalized_is_idempotent_and_drops_dots(parts: Sequence[str]) -> None:
 
 def test_summarized() -> None:
     assert summarized(()) == Outcome(
-        lines=FrozenList(("All checks passed",)), status=0
+        lines=FrozenList(("All checks passed",)),
+        status=0,
     )
     assert summarized(("a", "b")) == Outcome(
-        lines=FrozenList(("a", "b", "Found 2 issues")), status=1
+        lines=FrozenList(("a", "b", "Found 2 issues")),
+        status=1,
     )
 
 
@@ -99,7 +104,8 @@ def test_normalized_keeps_leading_parents() -> None:
     )),
 )
 def test_a_path_is_made_relative_to_its_directory(
-    path: str, found: str
+    path: str,
+    found: str,
 ) -> None:
     assert relative(path, cwd="/work/") == found
 

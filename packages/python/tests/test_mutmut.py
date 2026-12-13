@@ -45,7 +45,9 @@ def definition(path: str, name: str) -> Definition:
 
 
 def judged_mutmut(
-    ran: MutmutRun, *, definitions: Sequence[Definition]
+    ran: MutmutRun,
+    *,
+    definitions: Sequence[Definition],
 ) -> FrozenList[FunctionScore]:
     return ok(judge_mutmut(ran, definitions=definitions))
 
@@ -56,15 +58,15 @@ def recorded_run(name: str, path: str) -> MutmutRun:
             f"mutants/{path}.meta": decoded_json(
                 (RECORDED / f"{name}.meta.json").read_text(),
                 schema=MutmutMetadata,
-            )
+            ),
         }),
         reworded=reworded_keys(
             ok(
                 decoded_json(
                     (RECORDED / f"{name}.diffs.json").read_text(),
                     schema=Mapping[str, str],
-                )
-            )
+                ),
+            ),
         ),
     )
 
@@ -75,7 +77,8 @@ def recorded_diff(name: str, key: str) -> str:
 
 
 def mutmut_run(
-    texts: Mapping[str, str], diffs: Mapping[str, str] | None = None
+    texts: Mapping[str, str],
+    diffs: Mapping[str, str] | None = None,
 ) -> MutmutRun:
     return MutmutRun(
         metadata=FrozenOrderedDict(
@@ -86,7 +89,7 @@ def mutmut_run(
             key
             for text in (diffs or EMPTY_MAPPING).values()
             for key in reworded_keys(
-                ok(decoded_json(text, schema=Mapping[str, str]))
+                ok(decoded_json(text, schema=Mapping[str, str])),
             )
         ),
     )
@@ -144,7 +147,8 @@ def test_a_function_with_survivors_passes_with_its_counts_logged() -> None:
         definition(TESTKIT, name) for name in ("encoded", "untouched")
     )
     judged = judged_mutmut(
-        recorded_run("recorded", TESTKIT), definitions=(encoded, untouched)
+        recorded_run("recorded", TESTKIT),
+        definitions=(encoded, untouched),
     )
     assert FrozenList(score.tally for score in judged) == (
         Tally(killed=4, survived=6),
@@ -193,7 +197,8 @@ def test_an_unfinished_mutant_is_incomplete(status: str) -> None:
 
 
 @pytest.mark.parametrize(
-    "status", FrozenList(("survived", "no tests", "timeout"))
+    "status",
+    FrozenList(("survived", "no tests", "timeout")),
 )
 def test_a_finished_mutant_is_complete(status: str) -> None:
     assert not MutmutResult(key=KEY, status=status).incomplete()
@@ -262,7 +267,9 @@ def test_a_function_result_names_each_of_its_mutants_and_rewording() -> None:
     )),
 )
 def test_a_functions_mutants_are_named_by_its_module_and_qualname(
-    path: str, name: str, prefix: str | None
+    path: str,
+    name: str,
+    prefix: str | None,
 ) -> None:
     found = definition(path, name)
     assert mutant_prefix(found) == prefix
@@ -278,15 +285,18 @@ def test_a_reworded_mutant_is_left_out_of_the_score() -> None:
     )
     codes = FrozenOrderedDict((*((name, 1) for name in killed), (reworded, 0)))
     text = recorded_diff(
-        "recorded", "standards_testkit.recorded.x_untouched__mutmut_3"
+        "recorded",
+        "standards_testkit.recorded.x_untouched__mutmut_3",
     )
     diffs = FrozenOrderedDict({
         f"mutants/{path}.diffs": dumps(
-            FrozenOrderedDict({reworded: text}), default=dict
-        )
+            FrozenOrderedDict({reworded: text}),
+            default=dict,
+        ),
     })
     ran = mutmut_run(
-        FrozenOrderedDict({f"mutants/{path}.meta": meta(codes)}), diffs
+        FrozenOrderedDict({f"mutants/{path}.meta": meta(codes)}),
+        diffs,
     )
     judged = judged_mutmut(ran, definitions=(definition(path, "f"),))
     (score,) = judged
@@ -319,8 +329,8 @@ def test_a_function_without_mutants_passes() -> None:
     path = "src/app/core.py"
     metadata = FrozenOrderedDict({
         f"mutants/{path}.meta": meta(
-            FrozenOrderedDict({"app.core.x_g__mutmut_1": 0})
-        )
+            FrozenOrderedDict({"app.core.x_g__mutmut_1": 0}),
+        ),
     })
     found = definition(path, "f")
     judged = judged_mutmut(mutmut_run(metadata), definitions=(found,))

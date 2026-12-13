@@ -89,7 +89,9 @@ def typescript_comments(root: Node) -> Iterator[Comment]:
             continue
         body = node_text(node).strip()
         yield Comment(
-            line=node.start_point.row + 1, kind=typescript_kind(body), text=body
+            line=node.start_point.row + 1,
+            kind=typescript_kind(body),
+            text=body,
         )
 
 
@@ -176,7 +178,9 @@ def matches_tree(node: SyntaxNode, *, bindings: Mapping[str, str]) -> bool:
 
 
 def bound_path(
-    callee: SyntaxNode, *, bindings: Mapping[str, str]
+    callee: SyntaxNode,
+    *,
+    bindings: Mapping[str, str],
 ) -> str | None:
     base, between, suffix = node_text(callee).partition(".")
     match bindings.get(base):
@@ -187,7 +191,9 @@ def bound_path(
 
 
 def specifier_binding(
-    child: SyntaxNode, *, module: str
+    child: SyntaxNode,
+    *,
+    module: str,
 ) -> Iterator[tuple[str, str]]:
     name = child.child_by_field_name("name")
     alias = child.child_by_field_name("alias")
@@ -216,7 +222,9 @@ def import_bindings(node: SyntaxNode) -> Iterator[tuple[str, str]]:
 
 
 def module_bindings(
-    node: SyntaxNode, *, module: str
+    node: SyntaxNode,
+    *,
+    module: str,
 ) -> Iterator[tuple[str, str]]:
     for child in named_children(node):
         if child.type in {"import_clause", "namespace_import"}:
@@ -284,7 +292,9 @@ def suppressed(
 
 
 def findings(
-    _snapshot: Snapshot, *, parsed: Mapping[str, Source]
+    _snapshot: Snapshot,
+    *,
+    parsed: Mapping[str, Source],
 ) -> Iterator[Issue]:
     for file, source in parsed.items():
         yield from tag_issues(file, source=source)
@@ -300,7 +310,7 @@ def findings(
         FrozenOrderedDict(
             (file, FrozenList(record_lines(source)))
             for file, source in parsed.items()
-        )
+        ),
     )
 
 

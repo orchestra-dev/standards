@@ -62,20 +62,22 @@ def rules_home(home: Path) -> str:
             "rules/rules/keep.yml": KEEP,
             "rules/rules/drop.yml": KEEP.replace("keep", "drop"),
             "rules/rules/item.yml": KEEP.replace("keep", "item").replace(
-                "error", "hint"
+                "error",
+                "hint",
             ),
             "rules/rules/untopiced.yml": UNTOPICED,
             "rules/tests/keep-test.yml": CASES,
             "rules-core/sgconfig.yml": "ruleDirs:\n  - rules\n",
             "rules-core/rules/stay-pure.yml": KEEP.replace(
-                "id: keep", "id: stay-pure"
+                "id: keep",
+                "id: stay-pure",
             ).replace("naming", "imports"),
         }),
     )
     write(
         home,
         files=FrozenOrderedDict({
-            "tools.env": (STANDARDS / "tools.env").read_text(encoding="utf-8")
+            "tools.env": (STANDARDS / "tools.env").read_text(encoding="utf-8"),
         }),
     )
     return (home / "rules" / "sgconfig.yml").as_posix()
@@ -91,8 +93,9 @@ def teaching(_standards: str, *, config: str) -> Teaching:
         )),
         guided=FrozenOrderedDict({
             RuleId("PUR001"): Guided(
-                note="keep the core pure", topic=Topic.LAYERS
-            )
+                note="keep the core pure",
+                topic=Topic.LAYERS,
+            ),
         }),
     )
 
@@ -115,7 +118,7 @@ def rust_teaching(_standards: str) -> Teaching:
     return Teaching(
         profiles=FrozenList((
             Profile(tool=Linter.CLIPPY, summary=FrozenList(("deny all",))),
-        ))
+        )),
     )
 
 
@@ -142,25 +145,37 @@ def project(tmp_path: Path) -> Path:
 
 
 def bracketed(
-    _context: Context, /, *, path: str, text: str
+    _context: Context,
+    /,
+    *,
+    path: str,
+    text: str,
 ) -> Result[str, Malformed]:
     shaped = text.replace(" = 1", " = (1)")
     return Ok(shaped if path.endswith("examples.md") else text)
 
 
 def refused(
-    _context: Context, /, *, path: str, text: str
+    _context: Context,
+    /,
+    *,
+    path: str,
+    text: str,
 ) -> Result[str, Malformed]:
     return Err(Malformed(message=f"{path} would not format ({len(text)})"))
 
 
 BRACKETED: Final = Formatter(
-    pin="RUFF", configs=FrozenList(("pyproject.toml",)), format=bracketed
+    pin="RUFF",
+    configs=FrozenList(("pyproject.toml",)),
+    format=bracketed,
 )
 
 
 def loaders(
-    tmp_path: Path, *, formatter: Formatter | None = None
+    tmp_path: Path,
+    *,
+    formatter: Formatter | None = None,
 ) -> FrozenOrderedDict[str, partial[Result[Package, Malformed]]]:
     config = (tmp_path / "home" / "rules" / "sgconfig.yml").as_posix()
     base = packaged(FakeLanguage(declared=FrozenList()))
@@ -175,19 +190,25 @@ def loaders(
             ),
         ),
         "rust": partial(
-            loaded, replace(base, language="rust", teaching=rust_teaching)
+            loaded,
+            replace(base, language="rust", teaching=rust_teaching),
         ),
     })
 
 
 def wanted(
-    found: skills.Taught, *, root: Path
+    found: skills.Taught,
+    *,
+    root: Path,
 ) -> FrozenOrderedDict[PurePosixPath, str]:
     return ok(skills.wanted(found, context=context(root)))
 
 
 def generate(
-    root: Path, *, tmp_path: Path, formatter: Formatter | None = None
+    root: Path,
+    *,
+    tmp_path: Path,
+    formatter: Formatter | None = None,
 ) -> skills.Taught:
     found = skills.taught(
         str(root),
@@ -201,7 +222,8 @@ def generate(
 
 
 def test_the_command_writes_a_skill_per_enabled_language_with_its_rules(
-    project: Path, tmp_path: Path
+    project: Path,
+    tmp_path: Path,
 ) -> None:
     found = generate(project, tmp_path=tmp_path)
     written = (project / SKILL_MD).read_text(encoding="utf-8")
@@ -235,7 +257,8 @@ def test_the_command_writes_a_skill_per_enabled_language_with_its_rules(
 
 
 def test_the_drift_check_names_a_skill_file_a_changed_note_left_behind(
-    project: Path, tmp_path: Path
+    project: Path,
+    tmp_path: Path,
 ) -> None:
     _ = generate(project, tmp_path=tmp_path)
     tracked(project)
@@ -267,10 +290,13 @@ def test_a_project_without_parts_wants_no_skills(tmp_path: Path) -> None:
 
 
 def test_checks_skills_writes_the_skills_and_names_rules_without_a_topic(
-    project: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    project: Path,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
 ) -> None:
     given = replace(
-        shell(project, known=loaders(tmp_path)), home=tmp_path / "home"
+        shell(project, known=loaders(tmp_path)),
+        home=tmp_path / "home",
     )
     assert commanded(given, given=("skills",)) == 0
     captured = capsys.readouterr()
@@ -281,13 +307,15 @@ def test_checks_skills_writes_the_skills_and_names_rules_without_a_topic(
 
 
 def test_the_skill_lists_the_project_rules_of_an_enabled_language(
-    project: Path, tmp_path: Path
+    project: Path,
+    tmp_path: Path,
 ) -> None:
     rules = FrozenOrderedDict({
         "lint/sgconfig.yml": "ruleDirs:\n  - rules\n",
         "lint/rules/own.yml": KEEP.replace("keep", "own"),
         "lint/rules/far.yml": KEEP.replace("keep", "far").replace(
-            "python", "rust"
+            "python",
+            "rust",
         ),
     })
     write(project, files=rules)
@@ -306,13 +334,14 @@ def test_the_skill_lists_the_project_rules_of_an_enabled_language(
 
 def test_a_counted_row_over_every_path_leaves_its_rule_taught() -> None:
     exceptions = load(
-        entry("**", rule="gone") + entry("**", rule="ledger") + "count = 3\n"
+        entry("**", rule="gone") + entry("**", rule="ledger") + "count = 3\n",
     )
     assert FrozenList(skills.disabled(exceptions)) == ("gone",)
 
 
 def test_the_skills_are_written_as_the_language_formatter_shapes_them(
-    project: Path, tmp_path: Path
+    project: Path,
+    tmp_path: Path,
 ) -> None:
     found = generate(project, tmp_path=tmp_path, formatter=BRACKETED)
     examples = (project / EXAMPLES_MD).read_text(encoding="utf-8")
@@ -335,7 +364,9 @@ def test_the_skills_are_written_as_the_language_formatter_shapes_them(
 
 
 def test_checks_skills_stops_on_a_formatter_that_fails(
-    project: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    project: Path,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
 ) -> None:
     failing = replace(BRACKETED, format=refused)
     given = replace(

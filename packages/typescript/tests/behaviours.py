@@ -47,13 +47,14 @@ def casing(imported: str, name: str) -> FrozenOrderedDict[str, str]:
 
 
 HELPER: Final = FrozenOrderedDict({
-    "packages/core/test/named.ts": 'export const named = "Ada";\n'
+    "packages/core/test/named.ts": 'export const named = "Ada";\n',
 })
 
 
 def piped(manifest: str) -> FrozenOrderedDict[str, str]:
     fields = decode_json(
-        (EXAMPLE / manifest).read_text(), schema=dict[str, JsonValue]
+        (EXAMPLE / manifest).read_text(),
+        schema=dict[str, JsonValue],
     )
     keys = FrozenList(fields)
     at = min(keys.index(key) for key in DEPENDENCIES if key in fields)
@@ -63,7 +64,7 @@ def piped(manifest: str) -> FrozenOrderedDict[str, str]:
         **FrozenOrderedDict(FrozenList(fields.items())[at:]),
     })
     return FrozenOrderedDict({
-        manifest: f"{dumps(piping, indent=2, default=dict)}\n"
+        manifest: f"{dumps(piping, indent=2, default=dict)}\n",
     })
 
 
@@ -75,7 +76,7 @@ def binary_exception(path: str, binaries: str) -> FrozenOrderedDict[str, str]:
             'rule = "unused"\n'
             'reason = "a Rust tool installed outside npm"\n'
             f"binaries = {binaries}\n"
-        )
+        ),
     })
 
 
@@ -113,7 +114,8 @@ def exporting_every_source() -> str:
     text = path.read_text()
     assert export in text
     return text.replace(
-        export, '"exports": {".": "./src/index.ts", "./*": "./src/*.ts"}'
+        export,
+        '"exports": {".": "./src/index.ts", "./*": "./src/*.ts"}',
     )
 
 
@@ -445,7 +447,8 @@ NODE_IMPORTS: Final = FrozenOrderedDict({
         'export default join("packages", "core");\n'
     ),
     "packages/core/src/tested.test.ts": TESTED.replace("{name}", "it").replace(
-        "{module}", "node:test"
+        "{module}",
+        "node:test",
     ),
 })
 
@@ -645,7 +648,10 @@ TITLED: Final = """export const titled = (): string =>
 
 
 def behaviour(
-    name: str, check: str, files: Mapping[str, str], removed: Sequence[str] = ()
+    name: str,
+    check: str,
+    files: Mapping[str, str],
+    removed: Sequence[str] = (),
 ) -> tuple[str, Case]:
     return name, Case(
         rule=check,
@@ -659,19 +665,20 @@ def behaviour(
 
 def exception(path: str, rule: str) -> FrozenOrderedDict[str, str]:
     return FrozenOrderedDict({
-        "exceptions.toml": entry(path, rule=rule, reason="a fixture")
+        "exceptions.toml": entry(path, rule=rule, reason="a fixture"),
     })
 
 
 def extending(rules: str) -> FrozenOrderedDict[str, str]:
     return FrozenOrderedDict({
-        "oxlint.config.ts": EXTENDING.replace("{rules}", rules)
+        "oxlint.config.ts": EXTENDING.replace("{rules}", rules),
     })
 
 
 def unused_package() -> str:
     manifest = decode_json(
-        (EXAMPLE / "package.json").read_text(), schema=dict[str, JsonValue]
+        (EXAMPLE / "package.json").read_text(),
+        schema=dict[str, JsonValue],
     )
     dependencies = manifest.get("devDependencies")
     assert isinstance(dependencies, dict)
@@ -755,7 +762,8 @@ createRoot(document.body).render(
 
 MOUNT_DOCUMENT: Final = FrozenOrderedDict({
     MAIN: MOUNT_AGAIN.replace(
-        "document.body", "Date.now() ? document.body : globalThis.document.body"
+        "document.body",
+        "Date.now() ? document.body : globalThis.document.body",
     )
     + "\nexport const size = globalThis.localStorage.length;\n",
     "packages/ui/src/other.ts": (
@@ -894,7 +902,9 @@ FLOATING_PATH: Final = "packages/shell/src/floating.ts"
 
 BEHAVIOURS: Final = FrozenOrderedDict((
     behaviour(
-        "only-a-test-imports", "unused", casing("upper", "upper(greeting.name)")
+        "only-a-test-imports",
+        "unused",
+        casing("upper", "upper(greeting.name)"),
     ),
     behaviour(
         "an-entry-imports",
@@ -981,14 +991,14 @@ BEHAVIOURS: Final = FrozenOrderedDict((
         "dev-dependency",
         "unused",
         FrozenOrderedDict({
-            "packages/ui/package.json": with_unused_dev_dependency()
+            "packages/ui/package.json": with_unused_dev_dependency(),
         }),
     ),
     behaviour(
         "dev-dependency-tests",
         "unused-tests",
         FrozenOrderedDict({
-            "packages/ui/package.json": with_unused_dev_dependency()
+            "packages/ui/package.json": with_unused_dev_dependency(),
         }),
     ),
     behaviour(
@@ -997,7 +1007,9 @@ BEHAVIOURS: Final = FrozenOrderedDict((
         exception("packages/core/src/index.ts", "unused"),
     ),
     behaviour(
-        "misformatted-ts", "format", FrozenOrderedDict({TABBED_PATH: TABBED})
+        "misformatted-ts",
+        "format",
+        FrozenOrderedDict({TABBED_PATH: TABBED}),
     ),
     behaviour(
         "unsorted-package-json",
@@ -1023,7 +1035,8 @@ BEHAVIOURS: Final = FrozenOrderedDict((
         FrozenOrderedDict({
             "packages/core/src/negated.ts": NEGATED,
             "packages/core/src/negated.test.ts": BOOLEAN_ASSERTIONS.replace(
-                "toBe(true)", "toBeTruthy()"
+                "toBe(true)",
+                "toBeTruthy()",
             ).replace("toBe(false)", "toBeFalsy()"),
         }),
     ),
@@ -1077,7 +1090,9 @@ BEHAVIOURS: Final = FrozenOrderedDict((
         FrozenOrderedDict({path: text for path, _, text in REACT_PLUGINS}),
     ),
     behaviour(
-        "floating-effect", "types", FrozenOrderedDict({FLOATING_PATH: FLOATING})
+        "floating-effect",
+        "types",
+        FrozenOrderedDict({FLOATING_PATH: FLOATING}),
     ),
     behaviour(
         "plain-type-error",
@@ -1114,8 +1129,9 @@ BEHAVIOURS: Final = FrozenOrderedDict((
             "lint",
             FrozenOrderedDict({
                 TESTED_PATH: TESTED.replace("{name}", name).replace(
-                    "{module}", module
-                )
+                    "{module}",
+                    module,
+                ),
             }),
         )
         for name, module in (("test", "@effect/vitest"), ("it", "node:test"))
@@ -1255,16 +1271,19 @@ export default { rules: different.extends[0].rules };
         "lint",
         FrozenOrderedDict({
             CORE_MANIFEST: BASELINE.get(CORE_MANIFEST, "").replace(
-                EXPORTED, EXPORTED + IMPORTS
+                EXPORTED,
+                EXPORTED + IMPORTS,
             ),
             "packages/core/src/internal/greet.ts": (
                 "export const greet = (name: string): string => `Hi, ${name}`;\n"
             ),
             "packages/core/src/named.ts": SUBPATH.replace(
-                "{module}", "#greet"
+                "{module}",
+                "#greet",
             ).replace("{name}", "named"),
             "packages/core/src/subpath.ts": SUBPATH.replace(
-                "{module}", "#internal/greet.ts"
+                "{module}",
+                "#internal/greet.ts",
             ).replace("{name}", "subpath"),
         }),
     ),

@@ -10,15 +10,15 @@ from standards_rust.rules.layering import Layers
 
 LIBRARY_CHECKS: Final = FrozenList(("core", "api"))
 NO_LIBRARIES: Final = Verdict(
-    status=Skipped(reason=Reason(text="no libraries"))
+    status=Skipped(reason=Reason(text="no libraries")),
 )
 UNDESCRIBED: Final = Verdict(
     status=Skipped(
         reason=Reason(
             text="no libraries, as the Cargo manifests could not be read",
             fix="make each Cargo.toml parse",
-        )
-    )
+        ),
+    ),
 )
 
 
@@ -51,7 +51,10 @@ def unstarted(log: str) -> Verdict:
 
 
 def nextest_verdict(
-    findings: Sequence[Finding], *, stale: Verdict, retried: bool
+    findings: Sequence[Finding],
+    *,
+    stale: Verdict,
+    retried: bool,
 ) -> Verdict:
     match stale.status:
         case Passed():
@@ -61,7 +64,8 @@ def nextest_verdict(
             )
         case Failed() | Flaky() | Skipped():
             return replace(
-                stale, findings=FrozenList((*findings, *stale.findings))
+                stale,
+                findings=FrozenList((*findings, *stale.findings)),
             )
         case _:
             assert_never(stale.status)

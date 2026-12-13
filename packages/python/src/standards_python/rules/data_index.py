@@ -138,7 +138,8 @@ def regex_annotation(node: expr | None, *, bindings: Bindings) -> str:
             return regex_annotation(base, bindings=bindings)
         case BinOp(left=left, op=BitOr(), right=right):
             return regex_annotation(
-                left, bindings=bindings
+                left,
+                bindings=bindings,
             ) or regex_annotation(right, bindings=bindings)
         case _:
             name = reference(node, bindings=bindings)
@@ -203,11 +204,13 @@ def assignments(node: AST, *, bindings: Bindings) -> Iterator[tuple[str, str]]:
             )
         case NamedExpr(target=target, value=expression):
             yield from bound_targets(
-                target, value=assigned_value(expression, bindings=bindings)
+                target,
+                value=assigned_value(expression, bindings=bindings),
             )
         case AnnAssign(target=target, annotation=annotation, value=expression):
             value = regex_annotation(
-                annotation, bindings=bindings
+                annotation,
+                bindings=bindings,
             ) or regex_value(expression, bindings=bindings)
             yield from bound_targets(target, value=value)
         case (
@@ -229,7 +232,8 @@ def lexical_nodes(node: AST) -> Iterator[AST]:
     for child in iter_child_nodes(node):
         yield child
         if not isinstance(
-            child, ClassDef | FunctionDef | AsyncFunctionDef | Lambda
+            child,
+            ClassDef | FunctionDef | AsyncFunctionDef | Lambda,
         ):
             yield from lexical_nodes(child)
 
@@ -247,7 +251,9 @@ def type_parameters(node: AST) -> Iterator[tuple[str, str]]:
 
 
 def parameter_bindings(
-    node: AST, *, visible: Bindings
+    node: AST,
+    *,
+    visible: Bindings,
 ) -> Iterator[tuple[str, str]]:
     if isinstance(node, FUNCTIONS):
         yield from (
@@ -275,7 +281,9 @@ def scoped_bindings(node: AST, *, outer: Bindings) -> Bindings:
     visible = FrozenOrderedDict(outer) | declared
     parameters = FrozenOrderedDict(parameter_bindings(node, visible=visible))
     _, found = reduce(
-        bound, nodes, (declared | parameters, visible | parameters)
+        bound,
+        nodes,
+        (declared | parameters, visible | parameters),
     )
     return found
 
@@ -285,7 +293,8 @@ def type_argument(node: expr, *, bindings: Bindings) -> bool:
         return all(type_argument(item, bindings=bindings) for item in node.elts)
     if isinstance(node, BinOp) and isinstance(node.op, BitOr):
         return type_argument(node.left, bindings=bindings) and type_argument(
-            node.right, bindings=bindings
+            node.right,
+            bindings=bindings,
         )
     if isinstance(node, Subscript):
         return is_type_reference(reference(node.value, bindings=bindings))
@@ -307,7 +316,8 @@ def imported_generic(node: Subscript, *, bindings: Bindings) -> bool:
 
 def imported_type_application(node: Subscript, *, bindings: Bindings) -> bool:
     return imported_generic(node, bindings=bindings) and type_argument(
-        node.slice, bindings=bindings
+        node.slice,
+        bindings=bindings,
     )
 
 
@@ -347,7 +357,10 @@ def candidate(node: Subscript, *, bindings: Bindings) -> bool:
 
 
 def runtime_nodes(
-    node: AST, *, bindings: Bindings, annotations: OrderedSet[AST]
+    node: AST,
+    *,
+    bindings: Bindings,
+    annotations: OrderedSet[AST],
 ) -> Iterator[Subscript]:
     scoped = (
         scoped_bindings(node, outer=bindings)
@@ -376,7 +389,9 @@ def runtime_nodes(
 
 
 def subscriptions(
-    tree: Module, *, annotations: Sequence[expr]
+    tree: Module,
+    *,
+    annotations: Sequence[expr],
 ) -> Iterator[Subscript]:
     return runtime_nodes(
         tree,

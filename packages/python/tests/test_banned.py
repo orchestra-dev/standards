@@ -106,7 +106,7 @@ def test_a_rule_with_metadata_but_no_file_count_reports_its_first_finding() -> (
             0,
             "for-range-len",
             FrozenOrderedDict({"category": "banned"}),
-        )
+        ),
     )
     assert outcome.lines == (
         f"src/a.py:1:5: for-range-len {MESSAGE}",

@@ -28,7 +28,8 @@ MEMBER: Final = (
 
 def unreadable_project(root: Path) -> Path:
     project = tracked_project(
-        root, files=FrozenOrderedDict({"package.json": "{}\n", "app.ts": ""})
+        root,
+        files=FrozenOrderedDict({"package.json": "{}\n", "app.ts": ""}),
     )
     _ = (project / "package.json").write_bytes(NOT_UTF8)
     return project
@@ -37,7 +38,7 @@ def unreadable_project(root: Path) -> Path:
 def test_the_pin_check_names_a_package_json_not_in_utf8(tmp_path: Path) -> None:
     project = unreadable_project(tmp_path)
     assert tools("/s", project=str(project)) == Err(
-        Malformed(message=UNREADABLE)
+        Malformed(message=UNREADABLE),
     )
     loaded = languages().get("typescript")
     assert loaded is not None
@@ -57,7 +58,7 @@ def test_the_format_check_names_a_package_json_not_in_utf8(
 ) -> None:
     given = shells.context(unreadable_project(tmp_path / "work"))
     assert format_check(given).run == Verdict(
-        status=Failed(reason=Reason(text=UNREADABLE))
+        status=Failed(reason=Reason(text=UNREADABLE)),
     )
     assert not workspace_packages(given)
 
@@ -76,5 +77,5 @@ def test_the_format_check_names_a_member_package_json_not_in_utf8(
     _ = (project / "app/package.json").write_bytes(NOT_UTF8)
     given = shells.context(project)
     assert format_check(given).run == Verdict(
-        status=Failed(reason=Reason(text=MEMBER))
+        status=Failed(reason=Reason(text=MEMBER)),
     )

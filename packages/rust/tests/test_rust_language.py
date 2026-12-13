@@ -61,8 +61,11 @@ from standards_rust.rules.verdicts import (
 def uninstalled(program: str, install: str) -> Verdict:
     return Verdict(
         status=Skipped(
-            reason=Reason(text=f"{program} not installed", fix=f"run {install}")
-        )
+            reason=Reason(
+                text=f"{program} not installed",
+                fix=f"run {install}",
+            ),
+        ),
     )
 
 
@@ -82,11 +85,13 @@ LISTED_WOBBLY: Final = dumps(
                 "status": "listed",
                 "testcases": FrozenOrderedDict({
                     "tests::wobbly": FrozenOrderedDict({
-                        "filter-match": FrozenOrderedDict({"status": "matches"})
-                    })
+                        "filter-match": FrozenOrderedDict({
+                            "status": "matches",
+                        }),
+                    }),
                 }),
-            })
-        })
+            }),
+        }),
     }),
     default=dict,
 )
@@ -122,7 +127,10 @@ SHELL: Final = '[package.metadata.standards]\nlayer = "shell"\n'
 
 
 def finished(
-    invocation: Invocation, status: int, out: str = "", err: str = ""
+    invocation: Invocation,
+    status: int,
+    out: str = "",
+    err: str = "",
 ) -> Finished:
     if invocation.merged:
         return Finished(status=status, stdout=(out + err).encode())
@@ -190,7 +198,7 @@ class Cargo:
     root: Path
     missing: Sequence[str] = TESTERS
     environment: FrozenOrderedDict[str, str] = field(
-        default_factory=FrozenOrderedDict
+        default_factory=FrozenOrderedDict,
     )
     broken: bool = False
     messages: str = ""
@@ -252,7 +260,10 @@ class Cargo:
         match words:
             case ["clippy", *_]:
                 return finished(
-                    invocation, self.clippy, self.messages, self.errors
+                    invocation,
+                    self.clippy,
+                    self.messages,
+                    self.errors,
                 )
             case ["rustdoc", "-q", "--lib", "-p", library, *_]:
                 failed = library == self.undocumented
@@ -267,7 +278,9 @@ class Cargo:
                 return Finished(status=self.doctest)
 
     def answered(
-        self, invocation: Invocation, words: Sequence[str]
+        self,
+        invocation: Invocation,
+        words: Sequence[str],
     ) -> Finished:
         _, mode, *_ = words
         if mode == "list":
@@ -330,7 +343,10 @@ def real(project: Path) -> Context:
 
 
 def manifests(
-    root: Path, *, library: bool = True, layered: str = "app"
+    root: Path,
+    *,
+    library: bool = True,
+    layered: str = "app",
 ) -> None:
     members = '"core", "app"' if library else '"app"'
     write(
@@ -377,7 +393,7 @@ def message(
         FrozenOrderedDict({
             "reason": "compiler-message",
             "target": FrozenOrderedDict({
-                "src_path": f"{root}/app/src/main.rs"
+                "src_path": f"{root}/app/src/main.rs",
             }),
             "message": FrozenOrderedDict({
                 "level": level,
@@ -442,7 +458,7 @@ def test_core_and_api_report_the_libraries_they_cannot_check(
     assert cargo.ran("api") == NO_LIBRARIES
     (root / "Cargo.toml").unlink()
     assert cargo.ran("core") == Verdict(
-        status=Failed(reason=Reason(text=UNLISTED))
+        status=Failed(reason=Reason(text=UNLISTED)),
     )
     assert cargo.ran("api") == UNDESCRIBED
     manifests(root, layered="core")
@@ -492,14 +508,14 @@ def test_format_runs_cargo_fmt_with_the_standard_config_unless_one_is_kept(
             "--",
             "--config-path",
             config,
-        ))
+        )),
     )
     write(
         root,
         files=FrozenOrderedDict({".rustfmt.toml": "", "rust-toolchain": ""}),
     )
     assert named(given, "format").run == Command(
-        argv=FrozenList(("cargo", "fmt", "--check"))
+        argv=FrozenList(("cargo", "fmt", "--check")),
     )
 
 
@@ -510,7 +526,7 @@ def test_the_format_fix_runs_cargo_fmt_as_the_check_without_check(
     assert isinstance(found.run, Command)
     checked = found.run.argv
     assert found.fix == Command(
-        argv=FrozenList(flag for flag in checked if flag != "--check")
+        argv=FrozenList(flag for flag in checked if flag != "--check"),
     )
 
 
@@ -541,7 +557,7 @@ def test_lints_come_from_the_fragment_unless_the_manifest_declares_them(
     write(
         root,
         files=FrozenOrderedDict({
-            "Cargo.toml": "[workspace.lints.clippy]\nall = 'deny'\n"
+            "Cargo.toml": "[workspace.lints.clippy]\nall = 'deny'\n",
         }),
     )
     assert ok(lints(given)) == BANS
@@ -651,7 +667,7 @@ def test_lint_passes_with_the_wrapper_the_caller_set(cargo: Cargo) -> None:
     assert recorded.startswith("other ")
     assert not wrapped.called("sccache")
     assert replace(wrapped, messages="{not json").ran("lint") == Verdict(
-        status=Passed()
+        status=Passed(),
     )
     garbled = replace(wrapped, messages='{"reason": "compiler-message"}')
     verdict = garbled.ran("lint")
@@ -671,7 +687,8 @@ def test_lint_runs_cargo_without_sccache_and_skips_without_cargo(
 
 def test_lint_uses_the_clippy_config_the_project_keeps(cargo: Cargo) -> None:
     write(
-        cargo.root, files=FrozenOrderedDict({"clippy.toml": 'msrv = "1.80"\n'})
+        cargo.root,
+        files=FrozenOrderedDict({"clippy.toml": 'msrv = "1.80"\n'}),
     )
     assert cargo.ran("lint") == Verdict(status=Passed())
     config = Path(cargo.context().logs, "lint/clippy.toml")
@@ -723,7 +740,7 @@ def test_core_reports_a_stale_exception_only_when_the_build_completed(
     write(
         cargo.root,
         files=FrozenOrderedDict({
-            "exceptions.toml": entry("core/**/*.rs", rule="box")
+            "exceptions.toml": entry("core/**/*.rs", rule="box"),
         }),
     )
     track(cargo.root / "exceptions.toml")
@@ -747,9 +764,10 @@ def test_core_names_the_target_to_install(cargo: Cargo) -> None:
     assert untargeted.ran("core", ("core",)) == Verdict(
         status=Failed(
             reason=Reason(
-                text=f"the {CORE_TARGET} target may not be installed", fix=fix
-            )
-        )
+                text=f"the {CORE_TARGET} target may not be installed",
+                fix=fix,
+            ),
+        ),
     )
     assert untargeted.log("core").endswith(f"{fix}\n")
     assert replace(untargeted, missing=("cargo",)).ran("core") == NO_CARGO
@@ -769,7 +787,8 @@ def test_core_credits_the_libraries_that_built(cargo: Cargo) -> None:
     )
     both = ("core", "app")
     assert cored(compiled.context(), libraries=both, selected=both) == Verdict(
-        status=Failed(), passed=FrozenList(("core",))
+        status=Failed(),
+        passed=FrozenList(("core",)),
     )
 
 
@@ -784,7 +803,7 @@ def documented(project: Path, version: int) -> None:
                     "paths": EMPTY_MAPPING,
                 }),
                 default=dict,
-            )
+            ),
         }),
     )
 
@@ -823,7 +842,8 @@ def test_api_fails_when_a_library_cannot_be_documented(cargo: Cargo) -> None:
     undocumented = replace(cargo, undocumented="base")
     assert libraries_of(layers(undocumented.context())) == ("core", "base")
     assert undocumented.ran("api", ("core", "base")) == Verdict(
-        status=Failed(), passed=FrozenList(("core",))
+        status=Failed(),
+        passed=FrozenList(("core",)),
     )
     assert undocumented.log("api").count("could not document") == 1
 
@@ -834,7 +854,8 @@ def installed() -> bool:
 
 
 @pytest.mark.skipif(
-    not installed(), reason=f"nightly with {CORE_TARGET} isn't installed"
+    not installed(),
+    reason=f"nightly with {CORE_TARGET} isn't installed",
 )
 def test_core_and_api_check_a_real_workspace(root: Path) -> None:
     write(
@@ -863,7 +884,7 @@ def test_core_and_api_check_a_real_workspace(root: Path) -> None:
     write(
         root,
         files=FrozenOrderedDict({
-            "core/src/lib.rs": "extern crate std;\npub fn f() {}\n"
+            "core/src/lib.rs": "extern crate std;\npub fn f() {}\n",
         }),
     )
     verdict = ran(real(root), "core", ("kernel",))
@@ -958,7 +979,7 @@ def test_doctest_runs_the_documentation_tests_with_the_release_cases(
     )
     assert nextest.proptests() == ("1024",)
     assert replace(nextest, doctest=101).ran("doctest") == Verdict(
-        status=Failed()
+        status=Failed(),
     )
     assert replace(nextest, missing=("cargo",)).ran("doctest") == NO_CARGO
 
@@ -1015,7 +1036,8 @@ def test_nextest_findings_come_from_its_junit_report(nextest: Cargo) -> None:
         passed=FrozenList(("core",)),
     )
     other = junit(
-        core=(case("tests::good"),), other=(case("t", "failure", "no"),)
+        core=(case("tests::good"),),
+        other=(case("t", "failure", "no"),),
     )
     assert (
         replace(failing, junit=other).ran("test", ("core", "app")).passed == ()
@@ -1036,7 +1058,7 @@ def test_a_test_listed_flaky_that_passes_on_retry_is_flaky(
     write(
         nextest.root,
         files=FrozenOrderedDict({
-            "exceptions.toml": entry("*wobbly", rule="flaky")
+            "exceptions.toml": entry("*wobbly", rule="flaky"),
         }),
     )
     track(nextest.root / "exceptions.toml")
@@ -1074,7 +1096,8 @@ def test_a_test_listed_flaky_that_passes_on_retry_is_flaky(
     quiet = replace(retrying, junit=crashed, nextest_log="")
     assert isinstance(quiet.ran("test", ("core",)).status, Flaky)
     assert isinstance(
-        replace(retrying, junit=None).ran("test", ("core",)).status, Failed
+        replace(retrying, junit=None).ran("test", ("core",)).status,
+        Failed,
     )
 
 
@@ -1084,7 +1107,7 @@ def test_a_flaky_exception_no_test_needed_fails_the_tests(
     write(
         nextest.root,
         files=FrozenOrderedDict({
-            "exceptions.toml": entry("*wobbly", rule="flaky")
+            "exceptions.toml": entry("*wobbly", rule="flaky"),
         }),
     )
     track(nextest.root / "exceptions.toml")
@@ -1094,7 +1117,7 @@ def test_a_flaky_exception_no_test_needed_fails_the_tests(
             core=(
                 case("tests::wobbly"),
                 case("tests::other", "flakyFailure", "first try"),
-            )
+            ),
         ),
         nextest_log=f"        PASS [   0.005s] {WOBBLY}\n",
     )
@@ -1107,7 +1130,7 @@ def test_a_flaky_exception_no_test_needed_fails_the_tests(
     assert stale.passed == ()
     assert "Found 1 issues" in wobbly.log("test")
     assert replace(wobbly, listing=101).ran("test", ("core",)) == Verdict(
-        status=Failed()
+        status=Failed(),
     )
     _ = replace(wobbly, nextest=100).ran("test", ("core",))
     assert "nextest list" not in wobbly.last_call()
@@ -1151,7 +1174,7 @@ def outcomes(summary: str) -> str:
                     "scenario": FrozenOrderedDict({"Mutant": missed()}),
                     "summary": summary,
                 }),
-            ))
+            )),
         }),
         default=dict,
     )
@@ -1188,7 +1211,7 @@ def test_mutation_keeps_the_project_s_own_config_and_profile(
     write(
         release.root,
         files=FrozenOrderedDict({
-            "Cargo.toml": "[profile.mutants]\ninherits = 'test'\n"
+            "Cargo.toml": "[profile.mutants]\ninherits = 'test'\n",
         }),
     )
     _ = release.ran("mutation")
@@ -1213,7 +1236,7 @@ def test_mutation_skips_without_cargo_or_its_tool_and_fails_when_cargo_cannot_st
     unfound = replace(release, missing=("cargo", "cargo-mutants"))
     assert unfound.ran("mutation") == NO_CARGO
     assert replace(release, missing=("cargo-mutants",)).ran(
-        "mutation"
+        "mutation",
     ) == cargo_installed("cargo-mutants", "CARGO_MUTANTS")
     untested = replace(release, missing=("cargo-nextest",))
     assert untested.ran("mutation") == NO_NEXTEST
@@ -1238,7 +1261,8 @@ def test_unused_dependencies_runs_cargo_machete_and_skips_without_it(
     assert untooled.ran("unused-dependencies") == NO_CARGO
     uninstalled = replace(release, missing=("cargo-machete",))
     assert uninstalled.ran("unused-dependencies") == cargo_installed(
-        "cargo-machete", "CARGO_MACHETE"
+        "cargo-machete",
+        "CARGO_MACHETE",
     )
     assert not uninstalled.called()
 
@@ -1280,7 +1304,8 @@ def crate(tmp_path: Path, files: Mapping[str, str]) -> Context:
 
 
 @pytest.mark.skipif(
-    not installed(), reason=f"nightly with {CORE_TARGET} isn't installed"
+    not installed(),
+    reason=f"nightly with {CORE_TARGET} isn't installed",
 )
 def test_core_reuses_the_build_of_an_unchanged_library(tmp_path: Path) -> None:
     given = crate(
@@ -1303,11 +1328,14 @@ def test_core_reuses_the_build_of_an_unchanged_library(tmp_path: Path) -> None:
 
 
 @pytest.mark.skipif(
-    not installed(), reason="the nightly toolchain isn't installed"
+    not installed(),
+    reason="the nightly toolchain isn't installed",
 )
 @pytest.mark.parametrize("guarded", FrozenList((False, True)))
 def test_only_a_crate_wide_cfg_test_lets_a_test_helper_unwrap(
-    tmp_path: Path, *, guarded: bool
+    tmp_path: Path,
+    *,
+    guarded: bool,
 ) -> None:
     clippy = (
         f"{(STANDARDS / 'packages/rust/config/clippy.toml').read_text(encoding='utf-8')}\n"
@@ -1355,7 +1383,12 @@ def test_mutation_mutates_the_selected_packages_and_passes_with_survivors(
 
 def analyzer_installed() -> bool:
     listed = run(
-        "rustup", "component", "list", "--toolchain", RUST, "--installed"
+        "rustup",
+        "component",
+        "list",
+        "--toolchain",
+        RUST,
+        "--installed",
     )
     return any(
         line.startswith("rust-analyzer") for line in listed.stdout.splitlines()
@@ -1511,7 +1544,9 @@ BINARY_RUN: Final = '#[test]\nfn run() {\n    let _ = Command::new(env!("CARGO_B
 
 
 def binary_runs(
-    root: Path, *, count: int
+    root: Path,
+    *,
+    count: int,
 ) -> FrozenOrderedDict[str, FrozenList[int | None]]:
     write(
         root,
@@ -1578,7 +1613,7 @@ def test_a_crate_moved_from_shell_to_core_is_scanned_as_core(
     write(
         root,
         files=FrozenOrderedDict({
-            "core/src/lib.rs": "pub async fn load() {}\n"
+            "core/src/lib.rs": "pub async fn load() {}\n",
         }),
     )
     manifests(root, layered="core")

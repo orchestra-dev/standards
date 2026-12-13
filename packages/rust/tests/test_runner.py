@@ -45,7 +45,7 @@ def nextest(_: Context, *, selected: Sequence[str]) -> Verdict:
             evidence=Evidence(tests=ok(decode_xml(NEXTEST))),
             selected=selected,
             metadata=read_metadata(METADATA),
-        )
+        ),
     )
     finding = Finding(rule="test", message="client::wire tests::encodes failed")
     return Verdict(

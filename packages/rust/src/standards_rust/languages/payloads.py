@@ -200,7 +200,8 @@ def lint_setting(lint: Lint) -> LintSetting:
     if isinstance(lint, str):
         return LintSetting(level=lint)
     return LintSetting(
-        level=lint.get("level"), priority=lint.get("priority", 0)
+        level=lint.get("level"),
+        priority=lint.get("priority", 0),
     )
 
 
@@ -284,7 +285,7 @@ def cargo_workspace(fields: WorkspaceFields) -> CargoWorkspace:
         else None,
         members=FrozenList(fields.get("members", ())),
         dependencies=dependency_table(
-            fields.get("dependencies", EMPTY_MAPPING)
+            fields.get("dependencies", EMPTY_MAPPING),
         ),
         publish=publish(value=shared.get("publish", True)),
     )
@@ -348,7 +349,7 @@ def cargo_config(document: CargoConfigDocument) -> CargoConfig:
     return CargoConfig(
         proptest_cases=setting.get("value")
         if isinstance(setting, Mapping)
-        else setting
+        else setting,
     )
 
 
@@ -362,11 +363,11 @@ class MutantsDocument(TypedDict, total=False, extra_items=TomlValue):
 def mutants_config(document: MutantsDocument) -> MutantsConfig:
     return MutantsConfig(
         exclude_globs=FrozenList(
-            map(parse_glob, document.get("exclude_globs", ()))
+            map(parse_glob, document.get("exclude_globs", ())),
         ),
         exclude_re=FrozenList(document.get("exclude_re", ())),
         examine_globs=FrozenList(
-            map(parse_glob, document.get("examine_globs", ()))
+            map(parse_glob, document.get("examine_globs", ())),
         ),
         examine_re=FrozenList(document.get("examine_re", ())),
     )
@@ -400,8 +401,9 @@ def nextest_config(document: NextestDocument) -> NextestConfig:
         retries="retries" in document,
         profiles=FrozenList(
             map(
-                nextest_profile, document.get("profile", EMPTY_MAPPING).values()
-            )
+                nextest_profile,
+                document.get("profile", EMPTY_MAPPING).values(),
+            ),
         ),
     )
 
@@ -517,7 +519,7 @@ def trait_object(found: ObjectPayload) -> Effect:
     return TraitObject(
         traits=FrozenList(
             reference(bound.get("trait")) for bound in found.get("traits")
-        )
+        ),
     )
 
 
@@ -566,7 +568,9 @@ def implementation(payload: ImplementationPayload) -> Implementation:
 
 
 def documented_item(
-    key: str, *, item: RustdocItem
+    key: str,
+    *,
+    item: RustdocItem,
 ) -> Result[tuple[ItemId, DocumentedItem], Malformed]:
     found = collected(
         effect for part in item_parts(item.inner) for effect in effects(part)
@@ -597,7 +601,7 @@ def item_path(entry: RustdocPath) -> RustPath:
     return RustPath(
         segments=FrozenList(
             part for part in entry.path if isinstance(part, str)
-        )
+        ),
     )
 
 
@@ -618,12 +622,14 @@ def rustdoc_document(
                 for identifier, entry in payload.get("paths").items()
                 if (path := item_path(entry)).segments
             ),
-        )
+        ),
     )
 
 
 ImplFields: Final = TypedDict(
-    "ImplFields", {"for": JsonValue, "items": Sequence[Identifier]}, total=False
+    "ImplFields",
+    {"for": JsonValue, "items": Sequence[Identifier]},
+    total=False,
 )
 
 
@@ -688,12 +694,14 @@ def public_document(payload: PublicPayload) -> PublicDocument:
     return PublicDocument(
         index=FrozenOrderedDict(
             (key, public_entry(entry)) for key, entry in payload.index.items()
-        )
+        ),
     )
 
 
 ListedTest: Final = TypedDict(
-    "ListedTest", {"filter-match": FilterMatch}, extra_items=JsonValue
+    "ListedTest",
+    {"filter-match": FilterMatch},
+    extra_items=JsonValue,
 )
 
 
@@ -725,7 +733,7 @@ def nextest_list(listing: NextestListing) -> NextestList:
                 ),
             )
             for binary, suite in listing.get("rust-suites").items()
-        )
+        ),
     )
 
 
@@ -776,7 +784,7 @@ def mutation_report(payload: ReportPayload) -> MutationReport:
                 summary=trial.summary,
             )
             for trial in payload.outcomes
-        )
+        ),
     )
 
 
@@ -820,13 +828,13 @@ def clippy_ban(setting: BanSetting) -> ClippyBan:
 def clippy_config(document: ClippyDocument) -> ClippyConfig:
     return ClippyConfig(
         disallowed_types=FrozenList(
-            map(clippy_ban, document.get("disallowed-types", ()))
+            map(clippy_ban, document.get("disallowed-types", ())),
         ),
         disallowed_methods=FrozenList(
-            map(clippy_ban, document.get("disallowed-methods", ()))
+            map(clippy_ban, document.get("disallowed-methods", ())),
         ),
         disallowed_macros=FrozenList(
-            map(clippy_ban, document.get("disallowed-macros", ()))
+            map(clippy_ban, document.get("disallowed-macros", ())),
         ),
         settings=FrozenOrderedDict(
             (key, value)
@@ -837,28 +845,44 @@ def clippy_config(document: ClippyDocument) -> ClippyConfig:
 
 
 decode_manifest: Final[Decode[CargoManifest]] = schemas.payload(
-    "toml", payload=ManifestDocument, into=cargo_manifest
+    "toml",
+    payload=ManifestDocument,
+    into=cargo_manifest,
 )
 decode_cargo_config: Final[Decode[CargoConfig]] = schemas.payload(
-    "toml", payload=CargoConfigDocument, into=cargo_config
+    "toml",
+    payload=CargoConfigDocument,
+    into=cargo_config,
 )
 decode_clippy: Final[Decode[ClippyConfig]] = schemas.payload(
-    "toml", payload=ClippyDocument, into=clippy_config
+    "toml",
+    payload=ClippyDocument,
+    into=clippy_config,
 )
 decode_nextest_config: Final[Decode[NextestConfig]] = schemas.payload(
-    "toml", payload=NextestDocument, into=nextest_config
+    "toml",
+    payload=NextestDocument,
+    into=nextest_config,
 )
 decode_nextest_list: Final[Decode[NextestList]] = schemas.payload(
-    "json", payload=NextestListing, into=nextest_list
+    "json",
+    payload=NextestListing,
+    into=nextest_list,
 )
 decode_mutants: Final[Decode[FrozenList[Mutant]]] = schemas.payload(
-    "json", payload=Sequence[MutantPayload], into=mutants
+    "json",
+    payload=Sequence[MutantPayload],
+    into=mutants,
 )
 decode_mutation_report: Final[Decode[MutationReport]] = schemas.payload(
-    "json", payload=ReportPayload, into=mutation_report
+    "json",
+    payload=ReportPayload,
+    into=mutation_report,
 )
 decode_public: Final[Decode[PublicDocument]] = schemas.payload(
-    "json", payload=PublicPayload, into=public_document
+    "json",
+    payload=PublicPayload,
+    into=public_document,
 )
 read_rustdoc: Final = schemas.unconverted("json", payload=RustdocPayload)
 
@@ -869,12 +893,14 @@ def decode_rustdoc(text: str) -> Result[RustdocDocument, Malformed]:
 
 DECODERS: Final[Decoders] = schemas.DECODERS | FrozenOrderedDict((
     schemas.declared(
-        ARTIFACT, decode=schemas.unconverted("json", payload=Artifact)
+        ARTIFACT,
+        decode=schemas.unconverted("json", payload=Artifact),
     ),
     schemas.declared(CARGO_CONFIG, decode=decode_cargo_config),
     schemas.declared(CARGO_MANIFEST, decode=decode_manifest),
     schemas.declared(
-        CARGO_RECORD, decode=schemas.unconverted("json", payload=CargoRecord)
+        CARGO_RECORD,
+        decode=schemas.unconverted("json", payload=CargoRecord),
     ),
     schemas.declared(CLIPPY, decode=decode_clippy),
     schemas.declared(
@@ -884,7 +910,9 @@ DECODERS: Final[Decoders] = schemas.DECODERS | FrozenOrderedDict((
     schemas.declared(
         MUTANTS_CONFIG,
         decode=schemas.payload(
-            "toml", payload=MutantsDocument, into=mutants_config
+            "toml",
+            payload=MutantsDocument,
+            into=mutants_config,
         ),
     ),
     schemas.declared(NEXTEST_CONFIG, decode=decode_nextest_config),

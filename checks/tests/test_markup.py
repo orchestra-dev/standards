@@ -10,17 +10,21 @@ from checks.runtime.markup import decode_xml
 
 def test_xml_decodes_into_nested_elements_with_their_attributes() -> None:
     leaf = XmlElement(
-        tag="b", attributes=FrozenOrderedDict({"x": "1"}), children=FrozenList()
+        tag="b",
+        attributes=FrozenOrderedDict({"x": "1"}),
+        children=FrozenList(),
     )
     nested = XmlElement(
-        tag="c", attributes=FrozenOrderedDict(), children=FrozenList((leaf,))
+        tag="c",
+        attributes=FrozenOrderedDict(),
+        children=FrozenList((leaf,)),
     )
     assert decode_xml('<a><b x="1"/>text<c><b x="1"/></c></a>') == Ok(
         XmlElement(
             tag="a",
             attributes=FrozenOrderedDict(),
             children=FrozenList((leaf, nested)),
-        )
+        ),
     )
 
 
@@ -47,7 +51,8 @@ EXPANDING_ENTITIES: Final = "".join((
     )),
 )
 def test_xml_refuses_malformed_text_and_entities_it_would_resolve(
-    text: str, error: str
+    text: str,
+    error: str,
 ) -> None:
     found = decode_xml(text)
     assert isinstance(found, Err)
@@ -56,6 +61,8 @@ def test_xml_refuses_malformed_text_and_entities_it_would_resolve(
 
 def test_an_absent_attribute_reads_as_empty() -> None:
     element = XmlElement(
-        tag="a", attributes=FrozenOrderedDict({"x": "1"}), children=FrozenList()
+        tag="a",
+        attributes=FrozenOrderedDict({"x": "1"}),
+        children=FrozenList(),
     )
     assert (element.attribute("x"), element.attribute("y")) == ("1", "")

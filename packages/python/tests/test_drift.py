@@ -78,7 +78,7 @@ def test_python_project_matching_the_standard_has_no_drift() -> None:
 
 def test_python_project_without_sections_reports_what_it_needs() -> None:
     found = drifted(
-        snapshot(FrozenOrderedDict({"pyproject.toml": ""}), PYTHON_STANDARDS)
+        snapshot(FrozenOrderedDict({"pyproject.toml": ""}), PYTHON_STANDARDS),
     )
     assert found == issues(
         Drift(
@@ -361,23 +361,24 @@ def test_hypothesis_profiles() -> None:
     )),
 )
 def test_ruff_settings_either_side_leaves_out_are_empty(
-    project: str, expected: Sequence[Drift]
+    project: str,
+    expected: Sequence[Drift],
 ) -> None:
     standards = FrozenOrderedDict({
-        PYTHON_STANDARD: "[tool.ruff]\nline-length = 88\n"
+        PYTHON_STANDARD: "[tool.ruff]\nline-length = 88\n",
     })
     found = python_drift(
-        snapshot(FrozenOrderedDict({"pyproject.toml": project}), standards)
+        snapshot(FrozenOrderedDict({"pyproject.toml": project}), standards),
     )
     assert ok(found) == issues(*expected)
 
 
 def test_a_malformed_python_standard_is_named() -> None:
     standards = FrozenOrderedDict({
-        PYTHON_STANDARD: "[tool.ruff]\npreview = 1\n"
+        PYTHON_STANDARD: "[tool.ruff]\npreview = 1\n",
     })
     found = python_drift(
-        snapshot(FrozenOrderedDict({"pyproject.toml": ""}), standards)
+        snapshot(FrozenOrderedDict({"pyproject.toml": ""}), standards),
     )
     assert isinstance(found, Err)
     assert "config/pyproject.toml" in found.error.message
@@ -398,10 +399,10 @@ def test_a_pyw_script_s_all_and_aliases_are_drift() -> None:
 
 def test_ruff_lists_one_side_leaves_out_are_empty() -> None:
     standards = FrozenOrderedDict({
-        PYTHON_STANDARD: '[tool.ruff.lint]\nselect = ["E"]\n'
+        PYTHON_STANDARD: '[tool.ruff.lint]\nselect = ["E"]\n',
     })
     project = FrozenOrderedDict({
-        "pyproject.toml": '[tool.ruff.lint]\nignore = ["D"]\n'
+        "pyproject.toml": '[tool.ruff.lint]\nignore = ["D"]\n',
     })
     assert drifted(snapshot(project, standards)) == issues(
         Drift(
@@ -427,7 +428,8 @@ def alias_issue(path: str, name: str, alias: str) -> tuple[str, str]:
 def test_a_redundant_alias_in_a_package_s_init_is_drift() -> None:
     path = "src/ordered/__init__.py"
     found = alias_drift(
-        path, "from .extra import never_called as never_called\n"
+        path,
+        "from .extra import never_called as never_called\n",
     )
     assert found == refused(alias_issue(path, "never_called", "never_called"))
 
@@ -468,7 +470,8 @@ def test_a_renaming_alias_outside_a_package_s_init_is_not_drift() -> None:
 def pylint_drift(pylint: str) -> FrozenList[Issue]:
     project = FrozenOrderedDict({
         "pyproject.toml": STANDARD_PYPROJECT.replace(
-            "max-statements = 20\n", pylint
+            "max-statements = 20\n",
+            pylint,
         ),
         "tests/conftest.py": STANDARD_CONFTEST,
     })
@@ -482,7 +485,7 @@ def test_a_max_statements_above_the_profile_is_drift() -> None:
             PurePosixPath("pyproject.toml"),
             key,
             f"{key} is above 20; fix: set it to at most 20",
-        )
+        ),
     )
 
 

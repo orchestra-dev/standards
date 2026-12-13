@@ -30,7 +30,9 @@ CONTRACTS: Final = nearest(PYPROJECT, "tool", "importlinter")
 RUFF: Final = nearest(PYPROJECT, "tool", "ruff")
 
 FORMAT: Final = Units(
-    grain=PerFile(), config=FrozenList((RUFF,)), tool="ruff format"
+    grain=PerFile(),
+    config=FrozenList((RUFF,)),
+    tool="ruff format",
 )
 LINT: Final = Units(
     grain=PerFile(),
@@ -49,7 +51,7 @@ UNUSED: Final = Units(
         nearest(PYPROJECT, "tool", "standards", "interfaces"),
         nearest(EXCEPTIONS, NAMES),
         EXCEPTED,
-    ))
+    )),
 )
 
 

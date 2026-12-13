@@ -68,7 +68,8 @@ def told(module: str, name: str) -> str:
     )),
 )
 def test_a_name_reached_through_a_module_is_reported_where_it_is_used(
-    code: str, expected: Sequence[tuple[int, str]]
+    code: str,
+    expected: Sequence[tuple[int, str]],
 ) -> None:
     assert reached(code) == expected
 

@@ -18,7 +18,7 @@ GUARDED_VENDOR_CALLS: Final = "guarded-vendor-calls"
 IMMUTABILITY: Final = re.compile(r"IMM\d{3}")
 IDENTIFIER: Final = r"[^\W\d]\w*"
 STRUCTURE: Final = re.compile(
-    rf"STR\d{{3}}(?::{IDENTIFIER}(?:\.{IDENTIFIER})*)?"
+    rf"STR\d{{3}}(?::{IDENTIFIER}(?:\.{IDENTIFIER})*)?",
 )
 RUFF: Final = re.compile(r"(?!STR)[A-Z]+[0-9]*")
 PYTEST_MODULES: Final = FrozenList(("**/test_*.py",))

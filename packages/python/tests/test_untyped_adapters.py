@@ -57,7 +57,9 @@ def checked(source: str, exceptions: str | None = None) -> FrozenList[str]:
     )),
 )
 def test_a_schema_is_untyped_when_any_part_is_a_bare_type(
-    schema: str, *, flagged: bool
+    schema: str,
+    *,
+    flagged: bool,
 ) -> None:
     lines = checked(f"{IMPORTS}adapter = pd.TypeAdapter({schema})\n")
     assert lines == (

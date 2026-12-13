@@ -43,7 +43,7 @@ def generated(tmp_path: Path) -> str:
         str(tmp_path),
         standards=str(tmp_path),
         loaders=FrozenOrderedDict({
-            "python": partial(loaded, replace(LANGUAGE, formatter=None))
+            "python": partial(loaded, replace(LANGUAGE, formatter=None)),
         }),
         exceptions=exceptions_at(str(tmp_path)),
         paths=(),

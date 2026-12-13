@@ -43,10 +43,13 @@ def layer_maps(
 
 
 def stryker_config_of(
-    text: str | None, *, path: str = "stryker.config.json"
+    text: str | None,
+    *,
+    path: str = "stryker.config.json",
 ) -> Result[StrykerConfig, Malformed]:
     return tool_config.stryker_config_of(
-        payloads.decode_stryker(text) if text is not None else None, path=path
+        payloads.decode_stryker(text) if text is not None else None,
+        path=path,
     )
 
 
@@ -64,7 +67,7 @@ def oxlint_read(texts: Mapping[str, str]) -> OxlintRead:
                 (path, text)
                 for path, text in texts.items()
                 if path.endswith("package.json")
-            )
+            ),
         ),
     )
 
@@ -78,19 +81,25 @@ def knip(text: str, status: int = 0) -> Result[Outcome, Malformed]:
 
 
 def vitest_report(
-    text: str | None, root: str
+    text: str | None,
+    root: str,
 ) -> Result[FrozenList[Finding], Malformed]:
     return typescript.vitest_findings(text, root=root)
 
 
 def layers_of(
-    files: Sequence[str], texts: Mapping[str, str], *, ui: bool = False
+    files: Sequence[str],
+    texts: Mapping[str, str],
+    *,
+    ui: bool = False,
 ) -> Result[Outcome, Malformed]:
     return layering.run(files, manifests=manifests(texts), ui=ui)
 
 
 def knip_run(
-    setup: KnipSetup, texts: Mapping[str, str], exceptions: Exceptions
+    setup: KnipSetup,
+    texts: Mapping[str, str],
+    exceptions: Exceptions,
 ) -> Result[Outcome, Malformed]:
     return run(
         setup,
@@ -108,7 +117,9 @@ def audit(report: str, scope: str) -> Audit:
 
 
 def lint_audit(
-    main: Audit, imports: Audit | None, rules: str | None
+    main: Audit,
+    imports: Audit | None,
+    rules: str | None,
 ) -> LintAudit:
     return LintAudit(
         main=main,
@@ -120,10 +131,12 @@ def lint_audit(
 
 
 def stale_knip(
-    reports: Sequence[str], exceptions: Exceptions
+    reports: Sequence[str],
+    exceptions: Exceptions,
 ) -> Result[Outcome, Malformed]:
     return staleness.knip(
-        FrozenList(map(typescript.decoded_knip, reports)), exceptions=exceptions
+        FrozenList(map(typescript.decoded_knip, reports)),
+        exceptions=exceptions,
     )
 
 

@@ -25,7 +25,9 @@ from standards_python.rules.pyproject import (
 )
 
 TidyImportsTable: Final = TypedDict(
-    "TidyImportsTable", {"banned-api": Mapping[str, TomlValue]}, total=False
+    "TidyImportsTable",
+    {"banned-api": Mapping[str, TomlValue]},
+    total=False,
 )
 RuffLintTable: Final = TypedDict(
     "RuffLintTable",
@@ -197,7 +199,7 @@ def mutmut(table: MutmutTable) -> Mutmut:
         do_not_mutate=FrozenList(table.get("do_not_mutate", ())),
         only_mutate=FrozenList(table.get("only_mutate", ())),
         do_not_mutate_patterns=FrozenList(
-            table.get("do_not_mutate_patterns", ())
+            table.get("do_not_mutate_patterns", ()),
         ),
         pytest_add_cli_args=FrozenList(table.get("pytest_add_cli_args", ())),
     )
@@ -218,7 +220,7 @@ def import_linter(table: ImportLinterTable) -> ImportLinter:
             module_name(root) if (root := table.get("root_package")) else None
         ),
         root_packages=FrozenList(
-            map(module_name, table.get("root_packages", ()))
+            map(module_name, table.get("root_packages", ())),
         ),
         contracts=FrozenList(map(import_contract, table.get("contracts", ()))),
     )
@@ -250,7 +252,7 @@ def python_tools(tables: ToolTables) -> PythonTools:
     standards = tables.get("standards", StandardsTable())
     return PythonTools(
         interfaces=FrozenList(
-            map(module_name, standards.get("interfaces", ()))
+            map(module_name, standards.get("interfaces", ())),
         ),
         pure=FrozenList(map(module_name, standards.get("pure", ()))),
         ruff=ruff(found_ruff) if found_ruff else None,
@@ -262,7 +264,7 @@ def python_tools(tables: ToolTables) -> PythonTools:
         pytest_addopts=addopts(tables.get("pytest", PytestTable())),
         mutmut=mutmut(tables.get("mutmut", MutmutTable())),
         import_linter=import_linter(
-            tables.get("importlinter", ImportLinterTable())
+            tables.get("importlinter", ImportLinterTable()),
         ),
         vulture="vulture" in tables,
         uv_sources=uv_sources(tables.get("uv", UvTable())),
@@ -282,13 +284,15 @@ def pyproject(document: PyprojectDocument) -> Pyproject:
                 ),
             )
             for group, entries in document.get(
-                "dependency-groups", EMPTY_MAPPING
+                "dependency-groups",
+                EMPTY_MAPPING,
             ).items()
         ),
         entry_points=FrozenOrderedDict(
             (group, FrozenOrderedDict(points))
             for group, points in project.get(
-                "entry-points", EMPTY_MAPPING
+                "entry-points",
+                EMPTY_MAPPING,
             ).items()
         ),
         tools=python_tools(document.get("tool", ToolTables())),
@@ -296,7 +300,9 @@ def pyproject(document: PyprojectDocument) -> Pyproject:
 
 
 decode_pyproject: Final[Decode[Pyproject]] = schemas.payload(
-    "toml", payload=PyprojectDocument, into=pyproject
+    "toml",
+    payload=PyprojectDocument,
+    into=pyproject,
 )
 
 
@@ -317,5 +323,7 @@ def git_pins(document: LockDocument) -> FrozenList[GitPin]:
 
 
 decode_lock: Final[Decode[FrozenList[GitPin]]] = schemas.payload(
-    "toml", payload=LockDocument, into=git_pins
+    "toml",
+    payload=LockDocument,
+    into=git_pins,
 )

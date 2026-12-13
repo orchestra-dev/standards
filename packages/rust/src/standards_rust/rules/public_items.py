@@ -204,7 +204,10 @@ def field_ids(inner: StructInner) -> tuple[FrozenList[Identifier], bool]:
 
 
 def field_members(
-    index: Mapping[str, PublicEntry], *, name: str, owned: StructInner
+    index: Mapping[str, PublicEntry],
+    *,
+    name: str,
+    owned: StructInner,
 ) -> Iterator[Member]:
     found, tuple_field = field_ids(owned)
     for field in found:
@@ -214,7 +217,10 @@ def field_members(
 
 
 def members(
-    index: Mapping[str, PublicEntry], *, name: str, inner: PublicInner
+    index: Mapping[str, PublicEntry],
+    *,
+    name: str,
+    inner: PublicInner,
 ) -> Iterator[Member]:
     for owned in (inner.struct, inner.union):
         if owned is not None:
@@ -229,7 +235,9 @@ def members(
 
 
 def impl_members(
-    index: Mapping[str, PublicEntry], *, implementation: ImplBlock
+    index: Mapping[str, PublicEntry],
+    *,
+    implementation: ImplBlock,
 ) -> Iterator[Member]:
     owner = rendered(implementation.target)
     for member in implementation.items:
@@ -273,7 +281,7 @@ def public_items(index: Mapping[str, PublicEntry]) -> FrozenList[PublicItem]:
         if (entry := index.get(str(member.identifier))) is not None
     )
     return FrozenList(
-        FrozenOrderedSet(item for item in (*top, *inner) if item is not None)
+        FrozenOrderedSet(item for item in (*top, *inner) if item is not None),
     )
 
 
@@ -284,7 +292,9 @@ class UnreadDocument:
 
 
 def public_wanted(
-    sources: Sequence[str | None], *, records: Records
+    sources: Sequence[str | None],
+    *,
+    records: Records,
 ) -> FrozenList[Wanted]:
     return FrozenList(
         wanted
@@ -294,7 +304,9 @@ def public_wanted(
 
 
 def source_wanted(
-    source: str | None, *, records: Records
+    source: str | None,
+    *,
+    records: Records,
 ) -> FrozenList[Wanted]:
     if source is None:
         return FrozenList()
@@ -309,7 +321,9 @@ def source_wanted(
 
 
 def read_public(
-    source: str | None, *, records: Records
+    source: str | None,
+    *,
+    records: Records,
 ) -> Result[FrozenList[PublicItem] | UnreadDocument, Malformed]:
     if source is None:
         return Ok(UnreadDocument(version=None))

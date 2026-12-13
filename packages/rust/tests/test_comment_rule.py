@@ -21,8 +21,9 @@ def checked(texts: Mapping[str, str]) -> FrozenList[str]:
     files = FrozenList(path for path in texts if path != "exceptions.toml")
     return lines(
         policy_run(
-            Policy(configuration=RUST, standards=STD, files=files), texts
-        )
+            Policy(configuration=RUST, standards=STD, files=files),
+            texts,
+        ),
     )
 
 
@@ -36,14 +37,16 @@ def failed(*places: str, why: str = "comment") -> FrozenList[str]:
 def test_a_rust_doc_comment_fails() -> None:
     text = "/// Public.\npub fn a() {}\n"
     assert checked(FrozenOrderedDict({"src/lib.rs": text})) == failed(
-        "src/lib.rs:1", why="doc comment"
+        "src/lib.rs:1",
+        why="doc comment",
     )
 
 
 def test_an_inner_doc_comment_atop_a_library_root_fails() -> None:
     text = "//! The crate.\n\npub fn a() {}\n"
     assert checked(FrozenOrderedDict({"src/lib.rs": text})) == failed(
-        "src/lib.rs:1", why="doc comment"
+        "src/lib.rs:1",
+        why="doc comment",
     )
 
 
@@ -65,7 +68,9 @@ SAFE: Final = (
 
 def test_a_safety_comment_passes_only_directly_before_an_unsafe_block() -> None:
     assert checked(FrozenOrderedDict({"a.rs": SAFE})) == failed(
-        "a.rs:7", "a.rs:9", "a.rs:10"
+        "a.rs:7",
+        "a.rs:9",
+        "a.rs:10",
     )
 
 
@@ -75,14 +80,17 @@ HEADER: Final = "// SPDX-License-Identifier: MIT\n// Copyright 2026 Someone\n"
 def test_a_licence_header_further_down_fails() -> None:
     text = "fn f() {}\n" + HEADER
     assert checked(FrozenOrderedDict({"a.rs": text})) == failed(
-        "a.rs:2", "a.rs:3"
+        "a.rs:2",
+        "a.rs:3",
     )
 
 
 def test_a_licence_naming_comment_after_the_first_block_fails() -> None:
     text = "// note\n\n" + HEADER
     assert checked(FrozenOrderedDict({"a.rs": text})) == failed(
-        "a.rs:1", "a.rs:3", "a.rs:4"
+        "a.rs:1",
+        "a.rs:3",
+        "a.rs:4",
     )
 
 
@@ -104,10 +112,13 @@ def test_an_attribute_inside_a_rust_string_is_not_reported() -> None:
     )),
 )
 def test_a_comment_fails_by_file_and_line_with_the_fix(
-    file: str, text: str, why: str
+    file: str,
+    text: str,
+    why: str,
 ) -> None:
     assert checked(FrozenOrderedDict({file: text})) == failed(
-        f"{file}:2", why=why
+        f"{file}:2",
+        why=why,
     )
 
 

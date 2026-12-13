@@ -90,7 +90,7 @@ def workspace_members(
         FrozenOrderedDict(
             (declared.name, place.as_posix())
             for place, declared in loaded.value.items()
-        )
+        ),
     )
 
 
@@ -127,7 +127,7 @@ def dependencies(context: Context) -> Result[FrozenList[Path], Malformed]:
         FrozenList(
             Path(root, found)
             for found in dependency_roots(own.value, members=members.value)
-        )
+        ),
     )
 
 
@@ -151,8 +151,8 @@ def git_pins(context: Context) -> Result[FrozenList[GitPin], Malformed]:
                     message=(
                         f"git dependency `{name}` has no commit in {lock};"
                         " fix: run `uv lock`"
-                    )
-                )
+                    ),
+                ),
             )
     return Ok(FrozenList(pin for pin in pins.value if pin.name in names))
 
@@ -180,8 +180,8 @@ def git_pyproject(pin: GitPin, *, cache: str) -> Result[Pyproject, Malformed]:
                 message=(
                     f"git dependency `{pin.name}`: no {path} at {pin.commit}"
                     f" in uv's git cache `{cache}`; fix: run `uv sync`"
-                )
-            )
+                ),
+            ),
         )
     return load_pyproject(decode_pyproject(text.decode()), path=pin.name)
 
@@ -203,7 +203,7 @@ def trusted_cores(
                 for dependency in found.value
             ),
             *(git_pyproject(pin, cache=cache) for pin in pins.value),
-        ))
+        )),
     )
     if isinstance(loaded, Err):
         return Err(loaded.error)
@@ -212,12 +212,14 @@ def trusted_cores(
             module
             for declared in loaded.value
             for module in purity.core_modules(declared)
-        )
+        ),
     )
 
 
 def pure(
-    context: Context, *, files: Sequence[str]
+    context: Context,
+    *,
+    files: Sequence[str],
 ) -> Result[Outcome, Malformed]:
     root = context.project
     declared = pyproject_loaded(root)
@@ -235,7 +237,7 @@ def pure(
             sources=texts(root, paths=files),
             exceptions=exceptions.value,
             trusted=trusted.value,
-        )
+        ),
     )
 
 

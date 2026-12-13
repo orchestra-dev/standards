@@ -50,7 +50,7 @@ OUTPUTS: Final = FrozenOrderedDict({
 })
 
 WRITERS: Final = FrozenOrderedDict({
-    "oxlint.inspection.json": "oxlint.inspection.json.mjs"
+    "oxlint.inspection.json": "oxlint.inspection.json.mjs",
 })
 
 
@@ -73,7 +73,10 @@ def installed(scratch: Path) -> Path:
 def preparing(modules: Path) -> Callable[[Path], None]:
     def prepare(project: Path) -> None:
         _ = copytree(
-            modules, project / "node_modules", symlinks=True, copy_function=link
+            modules,
+            project / "node_modules",
+            symlinks=True,
+            copy_function=link,
         )
 
     return prepare

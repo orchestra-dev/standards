@@ -36,7 +36,7 @@ FORMAT: Final = Check(
     checkers=FrozenList(),
 )
 KNOWN: Final = FrozenOrderedDict({
-    "python": partial(loadable, FakeLanguage(declared=FrozenList((FORMAT,))))
+    "python": partial(loadable, FakeLanguage(declared=FrozenList((FORMAT,)))),
 })
 
 
@@ -50,7 +50,9 @@ KNOWN: Final = FrozenOrderedDict({
     )),
 )
 def test_any_other_command_is_refused_with_the_usage(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str], arguments: Sequence[str]
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    arguments: Sequence[str],
 ) -> None:
     with pytest.raises(SystemExit) as exit_info:
         _ = commanded(shell(tmp_path), given=arguments)
@@ -94,7 +96,8 @@ def notes_of(folder: Path) -> str:
 
 
 def test_fix_writes_what_a_failing_format_wants_and_records_nothing(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
 ) -> None:
     origin = str(tmp_path / "origin.git")
     project = tmp_path / "project"
@@ -111,7 +114,10 @@ def test_fix_writes_what_a_failing_format_wants_and_records_nothing(
     )
     environment = GIT | cache_at(tmp_path / "cache")
     given = shell(
-        project, tools=faked(formatter), known=KNOWN, environment=environment
+        project,
+        tools=faked(formatter),
+        known=KNOWN,
+        environment=environment,
     )
     assert commanded(given, given=("run",)) == 1
     _ = capsys.readouterr()
@@ -130,12 +136,13 @@ def unreadable(_: Context) -> Verdict:
 
 
 def test_fix_reports_a_file_not_in_utf8_naming_it(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
 ) -> None:
     write(
         tmp_path,
         files=FrozenOrderedDict({
-            "checks.toml": '[[part]]\nlanguage = "python"\npath = "."\n'
+            "checks.toml": '[[part]]\nlanguage = "python"\npath = "."\n',
         }),
     )
     read = Check(
@@ -145,11 +152,11 @@ def test_fix_reports_a_file_not_in_utf8_naming_it(
         checkers=FrozenList(),
     )
     known = FrozenOrderedDict({
-        "python": partial(loadable, FakeLanguage(declared=FrozenList((read,))))
+        "python": partial(loadable, FakeLanguage(declared=FrozenList((read,)))),
     })
     assert commanded(shell(tmp_path, known=known), given=("fix",)) == 1
     assert capsys.readouterr().out.startswith(
-        ".: read failed: app.py is not UTF-8: "
+        ".: read failed: app.py is not UTF-8: ",
     )
 
 
@@ -158,13 +165,18 @@ def counted_row(count: int) -> str:
 
 
 @pytest.mark.parametrize(
-    ("later", "status"), FrozenList(((5, 1), (3, 0), (2, 0)))
+    ("later", "status"),
+    FrozenList(((5, 1), (3, 0), (2, 0))),
 )
 def test_verify_fails_a_count_that_rose_since_head_s_parent(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str], later: int, status: int
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    later: int,
+    status: int,
 ) -> None:
     _ = committed(
-        tmp_path, files=FrozenOrderedDict({"exceptions.toml": counted_row(3)})
+        tmp_path,
+        files=FrozenOrderedDict({"exceptions.toml": counted_row(3)}),
     )
     _ = committed(
         tmp_path,
@@ -172,15 +184,17 @@ def test_verify_fails_a_count_that_rose_since_head_s_parent(
     )
     assert ratchet(shell(tmp_path)) == status
     assert ("raises `count` from 3 to 5" in capsys.readouterr().err) == bool(
-        status
+        status,
     )
 
 
 def test_verify_without_head_s_parent_says_it_skipped_the_ratchet(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
 ) -> None:
     _ = committed(
-        tmp_path, files=FrozenOrderedDict({"exceptions.toml": counted_row(3)})
+        tmp_path,
+        files=FrozenOrderedDict({"exceptions.toml": counted_row(3)}),
     )
     assert ratchet(shell(tmp_path)) == 0
     assert capsys.readouterr().err == UNRATCHETED
@@ -202,7 +216,8 @@ def met(context: Context) -> Verdict:
 
 
 def test_the_parts_slow_checks_run_at_once_and_report_in_part_order(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
 ) -> None:
     write(
         tmp_path,
@@ -216,10 +231,15 @@ def test_the_parts_slow_checks_run_at_once_and_report_in_part_order(
     )
     tests = Check(name="test", run=Whole(run=met), checkers=FrozenList())
     known = FrozenOrderedDict({
-        "python": partial(loadable, FakeLanguage(declared=FrozenList((tests,))))
+        "python": partial(
+            loadable,
+            FakeLanguage(declared=FrozenList((tests,))),
+        ),
     })
     given = shell(
-        tmp_path, known=known, environment=cache_at(tmp_path / "cache")
+        tmp_path,
+        known=known,
+        environment=cache_at(tmp_path / "cache"),
     )
     assert commanded(given, given=("run",)) == 0
     slow = capsys.readouterr().out.splitlines()[-4:]
@@ -243,7 +263,10 @@ def run_in_temp(tmp_path: Path, *, check: Check) -> int:
         }),
     )
     known = FrozenOrderedDict({
-        "python": partial(loadable, FakeLanguage(declared=FrozenList((check,))))
+        "python": partial(
+            loadable,
+            FakeLanguage(declared=FrozenList((check,))),
+        ),
     })
     (tmp_path / "temp").mkdir()
     temp = FrozenOrderedDict({"TMPDIR": str(tmp_path / "temp")})

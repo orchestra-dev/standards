@@ -28,7 +28,10 @@ class Snapshots:
         resolved: Mapping[str, str] | None = None,
     ) -> Snapshot:
         laid = bare(
-            project, standards=standards, files=files, resolved=resolved
+            project,
+            standards=standards,
+            files=files,
+            resolved=resolved,
         )
 
         def wanted(records: Records) -> FrozenList[Wanted]:

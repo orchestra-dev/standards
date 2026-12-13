@@ -135,7 +135,10 @@ def rewords(before: Sequence[Lexeme], *, after: Sequence[Lexeme]) -> bool:
     changes = FrozenList(
         (tag, (*old[i1:i2], *new[j1:j2]))
         for tag, i1, i2, j1, j2 in SequenceMatcher(
-            None, old, new, autojunk=False
+            None,
+            old,
+            new,
+            autojunk=False,
         ).get_opcodes()
         if tag != "equal"
     )
@@ -170,7 +173,7 @@ class MutmutResult:
 class MutmutRun:
     metadata: Mapping[str, Result[MutmutMetadata, Malformed]]
     reworded: FrozenOrderedSet[str] = field(
-        default_factory=FrozenOrderedSet[str]
+        default_factory=FrozenOrderedSet[str],
     )
 
 
@@ -208,19 +211,23 @@ class FunctionScore:
 
 
 def function_score(
-    results: Sequence[MutmutResult], *, definition: Definition
+    results: Sequence[MutmutResult],
+    *,
+    definition: Definition,
 ) -> FunctionScore:
     return FunctionScore(
         definition=definition,
         tally=tallied(
-            FrozenList(fate for result in results if (fate := result.fate()))
+            FrozenList(fate for result in results if (fate := result.fate())),
         ),
         missed=FrozenList(result for result in results if result.missed()),
     )
 
 
 def judge_mutmut(
-    ran: MutmutRun, *, definitions: Sequence[Definition]
+    ran: MutmutRun,
+    *,
+    definitions: Sequence[Definition],
 ) -> Result[FrozenList[FunctionScore], Malformed]:
     paths = FrozenOrderedSet(definition.path for definition in definitions)
     found = collected(
@@ -239,17 +246,21 @@ def judge_mutmut(
         FrozenList(
             function_score(
                 function_results(
-                    codes, definition=definition, reworded=ran.reworded
+                    codes,
+                    definition=definition,
+                    reworded=ran.reworded,
                 ),
                 definition=definition,
             )
             for definition in definitions
-        )
+        ),
     )
 
 
 def mutant_finding(
-    result: MutmutResult, *, definition: Definition
+    result: MutmutResult,
+    *,
+    definition: Definition,
 ) -> values.Finding:
     return values.Finding(
         rule="mutation",

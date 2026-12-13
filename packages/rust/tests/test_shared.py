@@ -34,7 +34,9 @@ def root(tmp_path: Path) -> Path:
 def exceptions(given: Context) -> Check:
     policy = partial(policed, standard=rust.STANDARD_POLICY, decoders=DECODERS)
     first, *_ = repository_checks(
-        given, policy=policy, scan=partial(scanned, scans=rust.rule_scans)
+        given,
+        policy=policy,
+        scan=partial(scanned, scans=rust.rule_scans),
     )
     return first
 

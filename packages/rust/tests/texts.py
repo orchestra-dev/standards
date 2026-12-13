@@ -57,7 +57,7 @@ def cargo_known(text: str) -> Records:
 def policy_run(asked: Policy, texts: Mapping[str, str]) -> Outcome:
     standard = rust.STANDARD_POLICY
     held = staged(
-        partial(standard_wanted, asked, standard=standard, found=texts)
+        partial(standard_wanted, asked, standard=standard, found=texts),
     )
     return ok(standard_run(asked, standard=standard, found=texts, held=held))
 
@@ -96,7 +96,7 @@ def api_run(
             exceptions=exceptions,
             records=staged(partial(api.wanted, documented)),
             completed=completed,
-        )
+        ),
     )
 
 
@@ -112,7 +112,9 @@ def nextest_run(report: str) -> evidence.NextestRun:
 
 
 def flaky_run(
-    report: str, listings: Mapping[str, str], exceptions: Exceptions
+    report: str,
+    listings: Mapping[str, str],
+    exceptions: Exceptions,
 ) -> Outcome:
     return ok(
         evidence.flaky_run(
@@ -122,7 +124,7 @@ def flaky_run(
                 for glob, text in listings.items()
             ),
             exceptions=exceptions,
-        )
+        ),
     )
 
 
@@ -136,7 +138,10 @@ def mutants_run(mutants: str, outcomes: str | None) -> MutantsRun:
 
 
 def core_run(
-    metadata: CargoMetadata, diagnostics: str | None, *, completed: bool
+    metadata: CargoMetadata,
+    diagnostics: str | None,
+    *,
+    completed: bool,
 ) -> CoreRun:
     return CoreRun(
         metadata=metadata,

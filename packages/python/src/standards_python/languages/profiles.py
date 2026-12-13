@@ -50,7 +50,7 @@ def profiles(text: str) -> FrozenList[Profile]:
             Profile(
                 tool=Linter.BASEDPYRIGHT,
                 summary=FrozenList(
-                    checker_lines(tools.basedpyright or Basedpyright())
+                    checker_lines(tools.basedpyright or Basedpyright()),
                 ),
             ),
         )

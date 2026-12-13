@@ -17,7 +17,7 @@ def track(path: Path) -> None:
     repo = pygit2.Repository(found)
     index = repo.index
     index.add(
-        path.resolve().relative_to(Path(repo.workdir).resolve()).as_posix()
+        path.resolve().relative_to(Path(repo.workdir).resolve()).as_posix(),
     )
     index.write()
 

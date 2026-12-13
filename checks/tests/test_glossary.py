@@ -38,7 +38,10 @@ def keyed(texts: Mapping[str, str]) -> FrozenOrderedDict[PurePosixPath, str]:
 
 
 def checked(
-    prefix: str, texts: Mapping[str, str], *, files: Sequence[str] = FILES
+    prefix: str,
+    texts: Mapping[str, str],
+    *,
+    files: Sequence[str] = FILES,
 ) -> Outcome:
     return run(scope_of(files, prefix=prefix), texts=keyed(texts))
 
@@ -113,7 +116,8 @@ def test_svg_labels_are_checked_and_attributes_and_comments_are_skipped() -> (
 
 def test_locations_follow_multiline_code_and_punctuation() -> None:
     assert checked(
-        COMMAND, inputs("Use `one\ntwo` and the factory.\n")
+        COMMAND,
+        inputs("Use `one\ntwo` and the factory.\n"),
     ).lines == ('guide.md:2: "factory"; fix: use "Core"', "Found 1 issues")
 
 
@@ -121,7 +125,7 @@ def test_svg_locations_follow_multiline_tags() -> None:
     assert checked(
         COMMAND,
         inputs(
-            svg='<svg><text>Use the <tspan\n x="1">factory</tspan>.</text></svg>'
+            svg='<svg><text>Use the <tspan\n x="1">factory</tspan>.</text></svg>',
         ),
     ).lines == ('figure.svg:2: "factory"; fix: use "Core"', "Found 1 issues")
 
@@ -180,7 +184,8 @@ def test_a_document_outside_every_part_is_checked_once() -> None:
         line
         for prefix in ("", *parts)
         for line in run(
-            scope_of(files, prefix=prefix, parts=parts), texts=keyed(repository)
+            scope_of(files, prefix=prefix, parts=parts),
+            texts=keyed(repository),
         ).lines
     ) == (
         'README.md:1: "Factory"; fix: use "Core"',
@@ -209,7 +214,9 @@ TERMS: Final = (
 
 
 def flagged(
-    markdown: str, glossary: str = TERMS, name: str = "doc.md"
+    markdown: str,
+    glossary: str = TERMS,
+    name: str = "doc.md",
 ) -> FrozenList[str]:
     texts = FrozenOrderedDict({"GLOSSARY.md": glossary, name: markdown})
     return checked("", texts, files=("GLOSSARY.md", name)).lines
@@ -228,7 +235,8 @@ def flagged(
     )),
 )
 def test_lines_follow_breaks_and_code_links_and_html_that_span_lines(
-    markdown: str, line: int
+    markdown: str,
+    line: int,
 ) -> None:
     assert flagged(markdown) == (
         f'doc.md:{line}: "factory"; fix: use "Core"',
@@ -237,7 +245,8 @@ def test_lines_follow_breaks_and_code_links_and_html_that_span_lines(
 
 
 @pytest.mark.parametrize(
-    "markdown", FrozenList(("the`x`factory", "the![i](p.png)factory"))
+    "markdown",
+    FrozenList(("the`x`factory", "the![i](p.png)factory")),
 )
 def test_code_and_images_hide_their_text_but_still_end_a_word(
     markdown: str,
@@ -340,14 +349,15 @@ def test_docs_pass_without_a_glossary_or_without_avoided_terms() -> None:
     )),
 )
 def test_svg_labels_are_whole_text_elements(
-    svg: str, found: Sequence[str]
+    svg: str,
+    found: Sequence[str],
 ) -> None:
     assert checked(COMMAND, inputs(svg=svg)).lines == found
 
 
 def test_only_the_text_an_autolink_opens_is_hidden() -> None:
     (inline,) = MarkdownIt().parseInline(
-        "see <https://example.com> or [factory](factory)"
+        "see <https://example.com> or [factory](factory)",
     )
     assert FrozenList(markdown_parts(inline, start=3)) == (
         (3, "see "),
@@ -380,7 +390,8 @@ SVG_NAME: Final = "figure.svg"
     )),
 )
 def test_separately_positioned_tspans_end_a_word(
-    svg: str, found: Sequence[str]
+    svg: str,
+    found: Sequence[str],
 ) -> None:
     assert flagged(svg, name=SVG_NAME) == found
 

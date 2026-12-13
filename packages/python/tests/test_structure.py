@@ -21,7 +21,8 @@ def checked(paths: Sequence[str], texts: Mapping[str, str]) -> Outcome:
 
 
 def findings(
-    texts: Mapping[str, str], exceptions: str | None = None
+    texts: Mapping[str, str],
+    exceptions: str | None = None,
 ) -> FrozenList[str]:
     files = FrozenOrderedDict({
         **texts,
@@ -223,7 +224,8 @@ AT_THE_LIMIT: Final = (
 
 @pytest.mark.parametrize(("source", "score"), ABOVE_THE_LIMIT)
 def test_a_function_above_the_cognitive_limit_is_reported(
-    source: str, score: int
+    source: str,
+    score: int,
 ) -> None:
     assert findings(FrozenOrderedDict({"m.py": source})) == (
         f"m.py:1:1: {complex_function(score)}",
@@ -246,7 +248,7 @@ def test_an_exception_drops_the_cognitive_findings_in_its_paths() -> None:
 def test_a_function_exception_drops_that_function_alone() -> None:
     source, score = next(iter(ABOVE_THE_LIMIT))
     sources = FrozenOrderedDict({
-        "a.py": f"{source}\n\n{source.replace('def f', 'def g')}"
+        "a.py": f"{source}\n\n{source.replace('def f', 'def g')}",
     })
     assert findings(sources, entry("a.py", rule="STR002:f")) == (
         f"a.py:13:1: {complex_function(score).replace('`f`', '`g`')}",
@@ -266,7 +268,8 @@ def test_a_method_exception_names_the_method_by_its_class() -> None:
 def test_a_wrapper_exception_only_covers_its_named_function() -> None:
     source = f"{WRAPPER}\n{WRAPPER.replace('def f', 'def sibling')}"
     assert findings(
-        FrozenOrderedDict({"a.py": source}), entry("a.py", rule="STR001:f")
+        FrozenOrderedDict({"a.py": source}),
+        entry("a.py", rule="STR001:f"),
     ) == ("a.py:4:1: STR001 `sibling` adds no behaviour; inline it",)
 
 
@@ -277,7 +280,8 @@ def test_completed_structure_reports_stale_exceptions() -> None:
         == ()
     )
     found = findings(
-        FrozenOrderedDict({"a.py": TARGET, "b.py": TARGET}), entries
+        FrozenOrderedDict({"a.py": TARGET, "b.py": TARGET}),
+        entries,
     )
     assert len(found) == 2
     assert any("exceptions.toml (*.py, STR001)" in line for line in found)
@@ -330,7 +334,7 @@ RESOLVED_CALLS: Final = (
     ),
     (
         FrozenOrderedDict({
-            "m.py": f"{TARGET}def f(self):\n    return g(self)\n"
+            "m.py": f"{TARGET}def f(self):\n    return g(self)\n",
         }),
         ("m.py:4:1",),
     ),
@@ -339,7 +343,8 @@ RESOLVED_CALLS: Final = (
 
 @pytest.mark.parametrize(("sources", "expected"), RESOLVED_CALLS)
 def test_a_wrapper_resolves_what_it_calls(
-    sources: Mapping[str, str], expected: Sequence[str]
+    sources: Mapping[str, str],
+    expected: Sequence[str],
 ) -> None:
     located = FrozenList(
         location
@@ -358,7 +363,7 @@ LAST_BINDING: Final = (
     (FrozenOrderedDict({"m.py": f"{TARGET}{SHADOWED}"}), ()),
     (
         FrozenOrderedDict({
-            "m.py": f"{TARGET}from ext import g\n\ndef f(x):\n    return g(x)\n"
+            "m.py": f"{TARGET}from ext import g\n\ndef f(x):\n    return g(x)\n",
         }),
         (),
     ),
@@ -369,7 +374,8 @@ LAST_BINDING: Final = (
 
 @pytest.mark.parametrize(("sources", "expected"), LAST_BINDING)
 def test_a_name_resolves_to_its_last_module_level_binding(
-    sources: Mapping[str, str], expected: Sequence[str]
+    sources: Mapping[str, str],
+    expected: Sequence[str],
 ) -> None:
     located = FrozenList(
         location

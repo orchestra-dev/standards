@@ -15,7 +15,7 @@ MERGE_GROUP: Final = "merge_group"
 RUN: Final = re.compile(r"\bchecks run\b")
 VERIFY: Final = re.compile(r"\bchecks verify\b")
 CONDITION: Final = re.compile(
-    r"github\.event_name\s*(?P<sign>==|!=)\s*'(?P<event>[^']*)'"
+    r"github\.event_name\s*(?P<sign>==|!=)\s*'(?P<event>[^']*)'",
 )
 FIX: Final = (
     "fix: run `checks run` locally and push its passes, and have CI run only"

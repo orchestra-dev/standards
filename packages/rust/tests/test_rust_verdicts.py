@@ -24,8 +24,8 @@ from standards_rust.rules.verdicts import (
 
 MISSING: Final = Verdict(
     status=Skipped(
-        reason=Reason(text="cargo not installed", fix="install cargo")
-    )
+        reason=Reason(text="cargo not installed", fix="install cargo"),
+    ),
 )
 LIBRARIES: Final = FrozenList(("core", "model"))
 RUN: Final = Finding(rule="nextest:failure", message="app t: boom")
@@ -44,8 +44,8 @@ def test_the_library_checks_and_their_fixed_verdicts() -> None:
                 reason=Reason(
                     text="no libraries, as the Cargo manifests could not be read",
                     fix="make each Cargo.toml parse",
-                )
-            )
+                ),
+            ),
         )
         == UNDESCRIBED
     )
@@ -87,8 +87,10 @@ def test_a_failed_flaky_listing_carries_the_run_findings() -> None:
 def test_a_passed_run_is_flaky_only_when_retried() -> None:
     passed = Verdict(status=Passed(), findings=FrozenList((LISTED,)))
     assert nextest_verdict((RUN,), stale=passed, retried=False) == Verdict(
-        status=Passed(), findings=FrozenList((RUN,))
+        status=Passed(),
+        findings=FrozenList((RUN,)),
     )
     assert nextest_verdict((RUN,), stale=passed, retried=True) == Verdict(
-        status=Flaky(), findings=FrozenList((RUN,))
+        status=Flaky(),
+        findings=FrozenList((RUN,)),
     )

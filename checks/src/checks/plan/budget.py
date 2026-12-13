@@ -41,13 +41,17 @@ class Batch[T]:
 
 
 def packed[T](
-    batches: Sequence[Batch[T]], sized: tuple[T, int], *, room: int
+    batches: Sequence[Batch[T]],
+    sized: tuple[T, int],
+    *,
+    room: int,
 ) -> FrozenList[Batch[T]]:
     unit, lines = sized
     match batches:
         case [*before, last] if last.lines + lines <= room:
             grown = Batch(
-                units=FrozenList((*last.units, unit)), lines=last.lines + lines
+                units=FrozenList((*last.units, unit)),
+                lines=last.lines + lines,
             )
             return FrozenList((*before, grown))
         case _:
@@ -56,12 +60,16 @@ def packed[T](
 
 
 def batched[T](
-    sized: Sequence[tuple[T, int]], *, room: int
+    sized: Sequence[tuple[T, int]],
+    *,
+    room: int,
 ) -> FrozenList[FrozenList[T]]:
     return FrozenList(
         FrozenList(batch.units)
         for batch in reduce(
-            partial(packed, room=room), sized, FrozenList[Batch[T]]()
+            partial(packed, room=room),
+            sized,
+            FrozenList[Batch[T]](),
         )
     )
 
@@ -97,7 +105,10 @@ def durations_text(lasted: Mapping[str, int]) -> str:
 
 
 def took(
-    lasted: Mapping[str, int], *, name: str, seconds: float
+    lasted: Mapping[str, int],
+    *,
+    name: str,
+    seconds: float,
 ) -> FrozenOrderedDict[str, int]:
     return FrozenOrderedDict({**lasted, name: round(seconds)})
 

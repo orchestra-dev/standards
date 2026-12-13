@@ -84,7 +84,9 @@ def test_ci_that_runs_the_checks_fails() -> None:
 
 def test_a_verdict_that_skips_the_merge_queue_fails() -> None:
     outcome = workflows_run(
-        "", load(None), FrozenOrderedDict({STANDARDS: SKIPPED_VERDICT})
+        "",
+        load(None),
+        FrozenOrderedDict({STANDARDS: SKIPPED_VERDICT}),
     )
     (finding,) = outcome.findings
     assert finding.rule == "workflows/skipped-check"

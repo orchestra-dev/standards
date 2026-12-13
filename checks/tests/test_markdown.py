@@ -44,7 +44,7 @@ def test_each_allowed_file_passes_at_its_budget() -> None:
             "README.md": lines(20),
             "PRINCIPLES.md": lines(30),
             "GLOSSARY.md": lines(40),
-        })
+        }),
     )
     assert outcome.status == 0
     assert outcome.findings == ()
@@ -52,7 +52,7 @@ def test_each_allowed_file_passes_at_its_budget() -> None:
 
 def test_a_file_one_line_over_its_budget_fails() -> None:
     assert found(
-        FrozenOrderedDict({"AGENTS.md": lines(16), "GLOSSARY.md": lines(41)})
+        FrozenOrderedDict({"AGENTS.md": lines(16), "GLOSSARY.md": lines(41)}),
     ) == (
         ("AGENTS.md", f"has 16 lines, over its budget of 15; {FIX}"),
         ("GLOSSARY.md", f"has 41 lines, over its budget of 40; {FIX}"),
@@ -65,7 +65,7 @@ def test_any_other_markdown_fails_wherever_it_is() -> None:
             "docs/research/engines.md": "",
             "CHANGELOG.md": "",
             "notes.markdown": "",
-        })
+        }),
     ) == (
         ("docs/research/engines.md", OTHER),
         ("CHANGELOG.md", OTHER),
@@ -79,7 +79,7 @@ def test_a_subfolder_file_counts_by_its_name_against_its_own_budget() -> None:
             "README.md": lines(20),
             "packages/a/README.md": lines(20),
             "packages/b/README.md": lines(21),
-        })
+        }),
     ) == (
         ("packages/b/README.md", f"has 21 lines, over its budget of 20; {FIX}"),
     )
@@ -88,7 +88,7 @@ def test_a_subfolder_file_counts_by_its_name_against_its_own_budget() -> None:
 def test_files_that_are_not_markdown_are_not_judged() -> None:
     assert (
         judged(
-            FrozenOrderedDict({"notes.txt": lines(100), "README.mdx": ""})
+            FrozenOrderedDict({"notes.txt": lines(100), "README.mdx": ""}),
         ).status
         == 0
     )
@@ -107,7 +107,7 @@ def test_a_skill_and_the_markdown_beside_it_pass() -> None:
             ".agents/skills/build/SKILL.md": lines(100),
             ".agents/skills/build/WORKER.md": lines(100),
             ".agents/skills/land/queue.markdown": "",
-        })
+        }),
     )
 
 
@@ -120,7 +120,7 @@ def test_markdown_outside_a_skill_folder_still_fails() -> None:
             ".agents/skills/build/references/guide.md": "",
             "skills/build/SKILL.md": "",
             "docs/.agents/skills/build/SKILL.md": "",
-        })
+        }),
     ) == (
         (".agents/notes.md", OTHER),
         (".agents/skills/SKILL.md", OTHER),

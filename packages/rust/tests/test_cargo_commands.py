@@ -51,10 +51,14 @@ def test_nextest_runs_the_selection_with_the_standard_config() -> None:
     )
     assert NEXTEST == "nextest"
     assert nextest_argv(
-        CARGO, selected=(), config="/logs/nextest.toml"
+        CARGO,
+        selected=(),
+        config="/logs/nextest.toml",
     ) == FrozenList((*common, *rest))
     assert nextest_argv(
-        CARGO, selected=("app",), config="/logs/nextest.toml"
+        CARGO,
+        selected=("app",),
+        config="/logs/nextest.toml",
     ) == FrozenList((*common, "-E", "package(=app)", *rest))
 
 
@@ -68,7 +72,8 @@ def test_mutation_options_use_the_test_profile_unless_one_is_declared() -> None:
         == with_test
     )
     assert mutation_options(
-        CONFIG, manifest="[package]\n\n[profile.mutants]\ninherits = 'test'\n"
+        CONFIG,
+        manifest="[package]\n\n[profile.mutants]\ninherits = 'test'\n",
     ) == FrozenList(("--config", CONFIG))
 
 
@@ -79,7 +84,8 @@ def test_mutants_flags_name_the_tester_and_each_package() -> None:
         "nextest",
     ))
     assert mutants_flags(
-        ("--config", CONFIG), selected=("core", "app")
+        ("--config", CONFIG),
+        selected=("core", "app"),
     ) == FrozenList((
         "--config",
         CONFIG,

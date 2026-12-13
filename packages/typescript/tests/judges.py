@@ -66,7 +66,9 @@ def lint_audit(case: Case, project: Project) -> Result[Outcome, Malformed]:
     found = LintAudit(
         main=audit(case, "oxlint-audit.json", "oxlint-audit-files"),
         imports=audit(
-            case, "oxlint-audit-imports.json", "oxlint-audit-import-files"
+            case,
+            "oxlint-audit-imports.json",
+            "oxlint-audit-import-files",
         )
         if imported
         else None,
@@ -116,7 +118,8 @@ def knip_audit(case: Case, project: Project) -> Result[Outcome, Malformed]:
 def unused_tests(case: Case, project: Project) -> Result[Outcome, Malformed]:
     found = output(case, "knip-tests.json")
     hints = decoded_json(
-        text(case, "knip-tests.hints.json"), schema=Sequence[knip.KnipHint]
+        text(case, "knip-tests.hints.json"),
+        schema=Sequence[knip.KnipHint],
     )
     return joined((
         texts.knip(found.output, found.status),
@@ -165,7 +168,8 @@ def validated(case: Case, project: Project) -> Outcome:
     found = oxlint_validate(inspection, exceptions=excepted(project))
     if isinstance(found, Err):
         return Outcome(
-            lines=FrozenList((f"exceptions: {found.error.message}",)), status=1
+            lines=FrozenList((f"exceptions: {found.error.message}",)),
+            status=1,
         )
     return found.value
 
@@ -177,7 +181,8 @@ def rejected(case: Case, project: Project) -> Outcome | None:
         if name != INSPECTION
     )
     failed = next(
-        (found for found in printed if found is None or found.status), None
+        (found for found in printed if found is None or found.status),
+        None,
     )
     if failed is None and all(printed):
         return None

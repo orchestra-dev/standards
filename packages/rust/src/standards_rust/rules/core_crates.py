@@ -39,7 +39,7 @@ BUILDS_NO_STD: Final = "make the core build under `#![no_std]`, moving what need
 DISALLOWED: Final = "clippy::disallowed_types"
 QUOTED: Final = re.compile(r"`([^`]+)`")
 NO_STD: Final = re.compile(
-    r"#!\[(?:no_std|cfg_attr\(not\(test\),\s*no_std\))\]"
+    r"#!\[(?:no_std|cfg_attr\(not\(test\),\s*no_std\))\]",
 )
 STD: Final = re.compile(r"\bextern\s+crate\s+std\b")
 TEST_ONLY: Final = "#[cfg(test)]"
@@ -82,7 +82,9 @@ def libraries(metadata: CargoMetadata) -> FrozenList[Library]:
 
 
 def core_files(
-    found: Sequence[Library], *, files: Sequence[str]
+    found: Sequence[Library],
+    *,
+    files: Sequence[str],
 ) -> FrozenList[str]:
     return FrozenList(
         file for file in files if any(library.holds(file) for library in found)
@@ -111,12 +113,17 @@ def std_findings(path: str, *, source: str) -> Iterator[Finding]:
             and TEST_ONLY not in before
         ):
             yield Finding(
-                path=PurePosixPath(path), line=number, message=TESTS_ONLY
+                path=PurePosixPath(path),
+                line=number,
+                message=TESTS_ONLY,
             )
 
 
 def source_findings(
-    found: Sequence[Library], *, files: Sequence[str], texts: Mapping[str, str]
+    found: Sequence[Library],
+    *,
+    files: Sequence[str],
+    texts: Mapping[str, str],
 ) -> Iterator[Finding]:
     for library in found:
         root = texts.get(library.root)
@@ -124,7 +131,9 @@ def source_findings(
             NO_STD.fullmatch(line) for line in code_lines(root)
         ):
             yield Finding(
-                path=PurePosixPath(library.root), line=1, message=UNCONDITIONAL
+                path=PurePosixPath(library.root),
+                line=1,
+                message=UNCONDITIONAL,
             )
     for file in core_files(found, files=files):
         yield from std_findings(file, source=text(texts, path=file))
@@ -164,7 +173,10 @@ def sourceless_at_target_root(where: Finding, *, target_root: str) -> Finding:
 
 
 def diagnostic_finding(
-    record: CompilerMessage, *, sources: Sequence[str], root: str
+    record: CompilerMessage,
+    *,
+    sources: Sequence[str],
+    root: str,
 ) -> Finding | None:
     message = record.message
     where = primary(message, root=root)
@@ -173,22 +185,29 @@ def diagnostic_finding(
     target = record.target.src_path
     if message.level == "error":
         located = sourceless_at_target_root(
-            where, target_root=relative(target, root=root)
+            where,
+            target_root=relative(target, root=root),
         )
         return replace(
-            located, message=f"{message.message}; fix: {BUILDS_NO_STD}"
+            located,
+            message=f"{message.message}; fix: {BUILDS_NO_STD}",
         )
     pointer = pointer_of(message)
     source = normalized(str(target))
     if not pointer or source not in sources:
         return None
     return replace(
-        where, message=f"uses `{pointer}`; fix: {NO_POINTER}", rule=BOX
+        where,
+        message=f"uses `{pointer}`; fix: {NO_POINTER}",
+        rule=BOX,
     )
 
 
 def diagnostic_findings(
-    ran: CoreRun, *, found: Sequence[Library], root: str
+    ran: CoreRun,
+    *,
+    found: Sequence[Library],
+    root: str,
 ) -> Result[FrozenList[Finding], Malformed]:
     if ran.diagnostics is None:
         return Ok(FrozenList())
@@ -203,19 +222,23 @@ def diagnostic_findings(
             if isinstance(message, CompilerMessage)
             and (
                 finding := diagnostic_finding(
-                    message, sources=sources, root=root
+                    message,
+                    sources=sources,
+                    root=root,
                 )
             )
-        )
+        ),
     )
 
 
 def sources_of(
-    found: Sequence[Library], *, files: Sequence[str]
+    found: Sequence[Library],
+    *,
+    files: Sequence[str],
 ) -> FrozenList[str]:
     roots = FrozenList(library.root for library in found)
     return FrozenList(
-        FrozenOrderedSet((*roots, *core_files(found, files=files)))
+        FrozenOrderedSet((*roots, *core_files(found, files=files))),
     )
 
 
@@ -246,7 +269,9 @@ def run(
     ))
     pointers = FrozenList(
         checks.base.stale.Finding(
-            path=finding.path.as_posix(), rule=BOX, item=UNNAMED
+            path=finding.path.as_posix(),
+            rule=BOX,
+            item=UNNAMED,
         )
         for finding in findings
         if finding.rule == BOX
@@ -266,10 +291,12 @@ def run(
                     key=lambda f: (f.path, f.line, f.message),
                 )
                 if not exceptions.covers(
-                    finding.rule, path=finding.path.as_posix(), item=UNNAMED
+                    finding.rule,
+                    path=finding.path.as_posix(),
+                    item=UNNAMED,
                 )
             ),
             stale=stale,
             passing=f"no_std: {names}" if names else "no libraries",
-        )
+        ),
     )

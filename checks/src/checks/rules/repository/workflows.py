@@ -37,7 +37,7 @@ def actionlint_failed(status: int, *, errors: str) -> bool:
 
 
 ACTIONLINT_ERROR: Final[Schema[ActionlintError]] = Schema(
-    name="ActionlintError"
+    name="ActionlintError",
 )
 
 
@@ -74,19 +74,24 @@ def reported(error: ActionlintError) -> str:
 
 
 def step_findings(
-    files: Mapping[str, str], *, records: Records
+    files: Mapping[str, str],
+    *,
+    records: Records,
 ) -> FrozenList[StepFinding]:
     parsed = FrozenOrderedDict(
         (path, found.value)
         for path, text in files.items()
         if isinstance(
-            found := decoded(records, schema=STEP_FILE, source=text), Ok
+            found := decoded(records, schema=STEP_FILE, source=text),
+            Ok,
         )
     )
     return FrozenList((
         *(
             StepFinding(
-                rule=run_steps.RULE, path=PurePosixPath(path), line=found
+                rule=run_steps.RULE,
+                path=PurePosixPath(path),
+                line=found,
             )
             for path, file in parsed.items()
             for found in run_steps.findings(path, file=file)
@@ -131,7 +136,7 @@ def run(
         FrozenList(
             decoded(records, schema=ACTIONLINT_ERROR, source=line)
             for line in reported_lines(errors)
-        )
+        ),
     )
     if isinstance(found, Err):
         return Err(found.error)
@@ -141,7 +146,9 @@ def run(
         error
         for error in parsed
         if not exceptions.covers(
-            rule_of(error), path=error.filepath, item=UNNAMED
+            rule_of(error),
+            path=error.filepath,
+            item=UNNAMED,
         )
     )
     unexcepted = FrozenList(
@@ -176,5 +183,5 @@ def run(
                     for step in unexcepted
                 ),
             )),
-        )
+        ),
     )

@@ -29,7 +29,10 @@ USE: Final = 'use "core", "shell" or "ui"'
 
 
 def laid_out(
-    files: Sequence[str], texts: Mapping[str, str], *, ui: bool = False
+    files: Sequence[str],
+    texts: Mapping[str, str],
+    *,
+    ui: bool = False,
 ) -> Outcome:
     return ok(layers_of(files, texts, ui=ui))
 
@@ -117,7 +120,7 @@ def test_a_file_outside_any_package_is_core() -> None:
     assert laid_out(("a.ts",), EMPTY_MAPPING) == Outcome(
         lines=FrozenList((
             '[{"layer": "core", "folder": ".", "path": "a.ts"}]',
-        ))
+        )),
     )
 
 
@@ -168,7 +171,8 @@ class Restriction(TypedDict, total=False, extra_items=JsonValue):
 
 
 ImportRules: Final = TypedDict(
-    "ImportRules", {"no-restricted-imports": tuple[str, Restriction]}
+    "ImportRules",
+    {"no-restricted-imports": tuple[str, Restriction]},
 )
 
 
@@ -192,13 +196,16 @@ def configured(texts: Mapping[str, str], *files: str) -> Outcome:
     )
     return ok(
         oxlint_config(
-            setup, read=oxlint_read(texts), exceptions=excepted(texts)
-        )
+            setup,
+            read=oxlint_read(texts),
+            exceptions=excepted(texts),
+        ),
     )
 
 
 def overrides(
-    texts: Mapping[str, str], *files: str
+    texts: Mapping[str, str],
+    *files: str,
 ) -> FrozenList[ImportOverride]:
     outcome = configured(texts, *files)
     config = outcome.writes.get(OXLINT_IMPORTS, "")
@@ -287,7 +294,7 @@ EFFECT_HOOKS: Final = as_json(
         "name": "react",
         "importNames": FrozenList(("useEffect", "useLayoutEffect")),
         "message": IN_ATOMS,
-    })
+    }),
 )
 
 
@@ -301,8 +308,8 @@ def test_the_shell_and_the_ui_may_not_import_each_other() -> None:
                 "message": (
                     "the shell meets the UI only through contracts in core"
                 ),
-            })
-        ]
+            }),
+        ],
     })
     assert restriction(ui) == FrozenOrderedDict({
         "paths": [EFFECT_HOOKS],
@@ -313,7 +320,7 @@ def test_the_shell_and_the_ui_may_not_import_each_other() -> None:
                 "message": (
                     "the UI meets the shell only through contracts in core"
                 ),
-            })
+            }),
         ],
     })
 
@@ -337,7 +344,7 @@ def test_the_ui_may_not_import_reacts_effect_hooks() -> None:
     *_, ui = overrides(NESTED, *NESTED_FILES)
     assert restriction(ui).get("paths") == [EFFECT_HOOKS]
     alone = FrozenOrderedDict({
-        "packages/app/package.json": named("@w/app", "ui")
+        "packages/app/package.json": named("@w/app", "ui"),
     })
     (_, only) = overrides(alone, "x.ts", "packages/app/c.tsx")
     assert restriction(only) == FrozenOrderedDict({"paths": [EFFECT_HOOKS]})
@@ -584,7 +591,7 @@ def test_the_core_imports_core_packages_and_effects_pure_modules() -> None:
                     "allowTypeImports": True,
                 }),
             )),
-        })
+        }),
     )
     assert restriction(root) == expected
     assert restriction(pure) == expected
@@ -650,7 +657,11 @@ def test_a_purity_exception_allows_its_module_in_its_core_files() -> None:
         + entry("packages/io/a.ts", rule="purity:other"),
     })
     *layers, excepted, wider = overrides(
-        texts, *NESTED_FILES, "y.ts", "z.ts", "packages/app/d.ts"
+        texts,
+        *NESTED_FILES,
+        "y.ts",
+        "z.ts",
+        "packages/app/d.ts",
     )
     assert len(layers) == len(NESTED)
     assert scope(wider) == (("y.ts", "z.ts"), TOOLING)
@@ -770,7 +781,7 @@ def test_the_map_of_code_leaves_tests_and_tool_configs_out() -> None:
     ]
     (all_files,) = laid_out(files, EMPTY_MAPPING).lines
     assert len(decode_json(all_files, schema=list[dict[str, str]])) == len(
-        files
+        files,
     )
 
 
@@ -780,7 +791,7 @@ def test_the_layer_map_round_trips_tabs_and_newlines_in_paths() -> None:
     texts = FrozenOrderedDict({f"{folder}/package.json": manifest("ui")})
     (document,) = laid_out((path,), texts).lines
     assert decode_json(document, schema=list[dict[str, str]]) == [
-        FrozenOrderedDict({"layer": "ui", "folder": folder, "path": path})
+        FrozenOrderedDict({"layer": "ui", "folder": folder, "path": path}),
     ]
 
 
@@ -835,7 +846,7 @@ def test_a_relative_import_leaving_the_project_is_not_restricted() -> None:
 def test_an_unreadable_manifest_is_refused_naming_its_path() -> None:
     texts = FrozenOrderedDict({"packages/a/package.json": "["})
     assert refusal(
-        layering.package_at(manifests(texts), folder="packages/a")
+        layering.package_at(manifests(texts), folder="packages/a"),
     ).startswith("packages/a/package.json: ")
 
 
@@ -860,14 +871,14 @@ def browser_bans(*names: str) -> Mapping[str, JsonValue]:
                     for name in names
                 ),
             )),
-        })
+        }),
     )
 
 
 def test_a_mount_may_reach_the_document_but_no_other_browser_global() -> None:
     files = ("packages/app/c.tsx", "packages/io/a.ts")
     placements = ok(
-        layering.placed(files, manifests=manifests(SPLIT))
+        layering.placed(files, manifests=manifests(SPLIT)),
     ).placements
     assert ui_bans(layering.ui_overrides(placements)) == (
         FrozenOrderedDict({
@@ -886,11 +897,12 @@ def test_a_mount_may_reach_the_document_but_no_other_browser_global() -> None:
 def test_only_a_shell_package_may_import_node_modules() -> None:
     files = ("packages/app/c.tsx", "packages/io/a.ts")
     placements = ok(
-        layering.placed(files, manifests=manifests(SPLIT))
+        layering.placed(files, manifests=manifests(SPLIT)),
     ).placements
     override = layering.shell_overrides(placements)
     assert decode_json(
-        override.strip().removesuffix(","), schema=Mapping[str, JsonValue]
+        override.strip().removesuffix(","),
+        schema=Mapping[str, JsonValue],
     ) == FrozenOrderedDict({
         "files": ["packages/io/**"],
         "excludeFiles": [],

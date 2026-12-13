@@ -32,7 +32,9 @@ def checked(root: Path, *, runs: int, declared: str) -> Verdict:
 
 def test_an_e2e_suite_starts_the_program_up_to_the_cap(tmp_path: Path) -> None:
     found = checked(
-        tmp_path, runs=E2E_RUNS, declared=f'[[e2e]]\npath = "{SUITE}"\n'
+        tmp_path,
+        runs=E2E_RUNS,
+        declared=f'[[e2e]]\npath = "{SUITE}"\n',
     )
     assert found.status == Passed()
 
@@ -41,7 +43,9 @@ def test_an_e2e_suite_past_the_cap_fails_on_its_last_run(
     tmp_path: Path,
 ) -> None:
     found = checked(
-        tmp_path, runs=E2E_RUNS + 1, declared=f'[[e2e]]\npath = "{SUITE}"\n'
+        tmp_path,
+        runs=E2E_RUNS + 1,
+        declared=f'[[e2e]]\npath = "{SUITE}"\n',
     )
     assert found.status == Failed()
     (finding,) = found.findings

@@ -34,7 +34,10 @@ class Configuration:
 
 
 def recorded[T](
-    snapshot: Snapshot, *, schema: Schema[T], source: str | None
+    snapshot: Snapshot,
+    *,
+    schema: Schema[T],
+    source: str | None,
 ) -> Result[T, Malformed] | None:
     if source is not None:
         return decoded(snapshot.records, schema=schema, source=source)
@@ -58,7 +61,11 @@ def refusal(path: str, *, problem: str, fix: str) -> Issue:
 
 
 def missing(
-    path: str, *, key: str, standard: Sequence[str], project: Sequence[str]
+    path: str,
+    *,
+    key: str,
+    standard: Sequence[str],
+    project: Sequence[str],
 ) -> Iterator[Issue]:
     yield from (
         drift(
@@ -73,7 +80,11 @@ def missing(
 
 
 def extra(
-    path: str, *, key: str, project: Sequence[str], standard: Sequence[str]
+    path: str,
+    *,
+    key: str,
+    project: Sequence[str],
+    standard: Sequence[str],
 ) -> Iterator[Issue]:
     yield from (
         drift(
@@ -88,7 +99,10 @@ def extra(
 
 
 def hidden_settings(
-    path: str, *, prefix: str, settings: Sequence[tuple[str, object]]
+    path: str,
+    *,
+    prefix: str,
+    settings: Sequence[tuple[str, object]],
 ) -> Iterator[Issue]:
     yield from (
         drift(

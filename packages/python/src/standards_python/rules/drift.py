@@ -117,7 +117,9 @@ def ruff_drift(standard: Ruff, *, project: Ruff) -> Iterator[Issue]:
 
 
 def basedpyright_drift(
-    standard: Basedpyright, *, project: Basedpyright
+    standard: Basedpyright,
+    *,
+    project: Basedpyright,
 ) -> Iterator[Issue]:
     path, key = "pyproject.toml", "tool.basedpyright"
     mode = "typeCheckingMode"
@@ -150,7 +152,8 @@ def basedpyright_drift(
 def max_examples(argument: ast.keyword) -> int | None:
     match argument:
         case ast.keyword(
-            arg="max_examples", value=Constant(value=int(examples))
+            arg="max_examples",
+            value=Constant(value=int(examples)),
         ):
             return examples
         case _:
@@ -282,7 +285,7 @@ def python_drift(snapshot: Snapshot) -> Result[FrozenList[Issue], Malformed]:
     if isinstance(standard, Err):
         return Err(standard.error)
     project = load_pyproject(
-        recorded(snapshot, schema=PYPROJECT, source=snapshot.project.get(path))
+        recorded(snapshot, schema=PYPROJECT, source=snapshot.project.get(path)),
     )
     if isinstance(project, Err):
         return Err(project.error)
@@ -292,13 +295,16 @@ def python_drift(snapshot: Snapshot) -> Result[FrozenList[Issue], Malformed]:
                 snapshot,
                 standard=standard.value.tools,
                 project=project.value.tools,
-            )
-        )
+            ),
+        ),
     )
 
 
 def pyproject_drift(
-    snapshot: Snapshot, *, standard: PythonTools, project: PythonTools
+    snapshot: Snapshot,
+    *,
+    standard: PythonTools,
+    project: PythonTools,
 ) -> Iterator[Issue]:
     path = "pyproject.toml"
     if project.ruff is not None:
@@ -345,7 +351,7 @@ def pyproject_drift(
         (name, value)
         for file in conftests
         for name, value in hypothesis_profiles(
-            snapshot.project.get(file)
+            snapshot.project.get(file),
         ).items()
     )
     yield from intensity(

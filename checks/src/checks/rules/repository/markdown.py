@@ -81,5 +81,5 @@ def budgeted(
             if judged(path, specs=specs)
             and (found := finding(path.relative_to(prefix), text=text))
             is not None
-        )
+        ),
     )

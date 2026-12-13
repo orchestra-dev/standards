@@ -26,11 +26,11 @@ def lints(text: str) -> CargoLints:
 def test_package_lints_win_unless_they_defer_to_the_workspace() -> None:
     workspace = '[workspace.lints.rust]\nunsafe_code = "forbid"\n'
     forbidden = CargoLints(
-        rust=FrozenOrderedDict({"unsafe_code": LintSetting(level="forbid")})
+        rust=FrozenOrderedDict({"unsafe_code": LintSetting(level="forbid")}),
     )
     assert lints(f'[lints.rust]\ndead_code = "deny"\n{workspace}') == (
         CargoLints(
-            rust=FrozenOrderedDict({"dead_code": LintSetting(level="deny")})
+            rust=FrozenOrderedDict({"dead_code": LintSetting(level="deny")}),
         )
     )
     assert lints(f"[lints]\nworkspace = true\n{workspace}") == forbidden
@@ -54,7 +54,9 @@ def test_a_manifest_without_lints_has_none() -> None:
     )),
 )
 def test_nextest_retries_anywhere_in_the_config(
-    text: str, *, expected: bool
+    text: str,
+    *,
+    expected: bool,
 ) -> None:
     assert nextest_retries(ok(decode_nextest_config(text))) is expected
 
@@ -70,7 +72,8 @@ def test_nextest_retries_anywhere_in_the_config(
     )),
 )
 def test_proptest_cases_accept_any_non_negative_count(
-    text: str | None, expected: int | None
+    text: str | None,
+    expected: int | None,
 ) -> None:
     assert proptest_cases(text) == Ok(expected)
 
@@ -79,7 +82,7 @@ def test_proptest_cases_accept_any_non_negative_count(
 def test_proptest_cases_reject_anything_else(value: str) -> None:
     found = proptest_cases(f"[env]\nPROPTEST_CASES = {value}\n")
     assert found == Err(
-        Malformed(message="env.PROPTEST_CASES must be a non-negative integer")
+        Malformed(message="env.PROPTEST_CASES must be a non-negative integer"),
     )
 
 
@@ -87,7 +90,7 @@ def test_nextest_config_retries_each_flaky_test_once() -> None:
     texts = FrozenOrderedDict({
         "exceptions.toml": entry("provider_refresh_*", rule="flaky")
         + entry("src/a.rs", rule="api")
-        + entry("tests::slow", rule="flaky")
+        + entry("tests::slow", rule="flaky"),
     })
     junit = '[profile.default.junit]\npath = "t.xml"\n'
     assert nextest_config(excepted(texts), junit="t.xml") == (

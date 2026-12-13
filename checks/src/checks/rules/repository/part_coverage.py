@@ -23,12 +23,14 @@ class Covering:
 
 def covers(part: Covering, *, path: str, language: str) -> bool:
     return part.language == language and PurePosixPath(path).is_relative_to(
-        part.path
+        part.path,
     )
 
 
 def uncovered(
-    paths: Mapping[str, str], *, parts: Sequence[Covering]
+    paths: Mapping[str, str],
+    *,
+    parts: Sequence[Covering],
 ) -> FrozenOrderedDict[str, str]:
     return FrozenOrderedDict(
         (path, language)
@@ -55,7 +57,9 @@ def checked(
     return reported(
         FrozenList(
             Finding(
-                rule=PARTS, message=advice(language), path=PurePosixPath(path)
+                rule=PARTS,
+                message=advice(language),
+                path=PurePosixPath(path),
             )
             for path, language in found.items()
             if not exceptions.covers(PARTS, path=path, item=UNNAMED)

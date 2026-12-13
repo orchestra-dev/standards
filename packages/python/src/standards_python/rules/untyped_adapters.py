@@ -97,7 +97,8 @@ def untyped(node: expr, *, names: Mapping[str, str]) -> bool:
             return untyped(left, names=names) or untyped(right, names=names)
         case Subscript(value=base, slice=arguments):
             if qualified(base, names=names) in ANNOTATED and isinstance(
-                arguments, Tuple
+                arguments,
+                Tuple,
             ):
                 first = next(iter(arguments.elts), None)
                 return first is None or untyped(first, names=names)

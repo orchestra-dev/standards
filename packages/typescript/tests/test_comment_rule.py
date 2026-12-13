@@ -21,8 +21,9 @@ def checked(texts: Mapping[str, str]) -> FrozenList[str]:
     files = FrozenList(path for path in texts if path != "exceptions.toml")
     return lines(
         policy_run(
-            Policy(configuration=TYPESCRIPT, standards=STD, files=files), texts
-        )
+            Policy(configuration=TYPESCRIPT, standards=STD, files=files),
+            texts,
+        ),
     )
 
 
@@ -59,7 +60,8 @@ def hidden(place: str, tag: str) -> str:
 
 
 @pytest.mark.parametrize(
-    "tag", FrozenList(("@public", "@beta", "@alias", "@internal"))
+    "tag",
+    FrozenList(("@public", "@beta", "@alias", "@internal")),
 )
 def test_a_knip_tag_fails_even_under_a_comment_exception(tag: str) -> None:
     texts = FrozenOrderedDict({
@@ -110,10 +112,13 @@ def test_text_that_is_no_knip_tag_passes(text: str, exceptions: str) -> None:
     )),
 )
 def test_a_comment_fails_by_file_and_line_with_the_fix(
-    file: str, text: str, why: str
+    file: str,
+    text: str,
+    why: str,
 ) -> None:
     assert checked(FrozenOrderedDict({file: text})) == failed(
-        f"{file}:2", why=why
+        f"{file}:2",
+        why=why,
     )
 
 
@@ -132,8 +137,8 @@ def test_a_comment_marker_inside_a_literal_passes(text: str) -> None:
 def test_a_licence_header_passes() -> None:
     assert checked(
         FrozenOrderedDict({
-            "a.ts": "// SPDX-License-Identifier: MIT\n// Copyright 2026 Someone\nconst a = 1;\n"
-        })
+            "a.ts": "// SPDX-License-Identifier: MIT\n// Copyright 2026 Someone\nconst a = 1;\n",
+        }),
     ) == ("All checks passed",)
 
 

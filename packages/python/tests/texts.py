@@ -38,7 +38,10 @@ def loaded(text: str | None) -> Pyproject:
 
 
 def banned_run(
-    report: str, files: Sequence[str], exceptions: Exceptions, source: str = ""
+    report: str,
+    files: Sequence[str],
+    exceptions: Exceptions,
+    source: str = "",
 ) -> Outcome:
     sources = FrozenOrderedDict((path, source) for path in files)
     named = ast_grep.located(
@@ -69,16 +72,21 @@ def purity_run(
 
 
 def dependency_roots(
-    text: str | None, members: Mapping[str, str]
+    text: str | None,
+    members: Mapping[str, str],
 ) -> FrozenList[str]:
     return dependencies.dependency_roots(loaded(text), members=members)
 
 
 def inherited_sources(
-    member: str, root: str, folder: str
+    member: str,
+    root: str,
+    folder: str,
 ) -> FrozenList[UvSource]:
     merged = dependencies.inherited(
-        loaded(member), root=loaded(root), folder=PurePosixPath(folder)
+        loaded(member),
+        root=loaded(root),
+        folder=PurePosixPath(folder),
     )
     return merged.tools.uv_sources
 
@@ -120,10 +128,14 @@ def effect_paths(text: str | None, paths: Sequence[str]) -> FrozenList[str]:
 
 
 def basedpyright_config(
-    path: str, text: str, extra_paths: Sequence[str]
+    path: str,
+    text: str,
+    extra_paths: Sequence[str],
 ) -> Result[str, Malformed]:
     return tool_config.basedpyright_config(
-        path, pyproject=decode_pyproject(text), extra_paths=extra_paths
+        path,
+        pyproject=decode_pyproject(text),
+        extra_paths=extra_paths,
     )
 
 

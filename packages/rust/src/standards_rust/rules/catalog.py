@@ -18,7 +18,7 @@ RUST_CODE: Final = Files(
 
 RUST_LINT: Final = re.compile(r"(?:clippy::)?[a-z_]+")
 PUBLIC_ITEM: Final = re.compile(
-    rf"{UNUSED_PUBLIC}:[A-Za-z0-9_]+(?:::[A-Za-z0-9_]+)?"
+    rf"{UNUSED_PUBLIC}:[A-Za-z0-9_]+(?:::[A-Za-z0-9_]+)?",
 )
 
 RUST_RULES: Final = catalog(
@@ -30,7 +30,8 @@ RUST_RULES: Final = catalog(
         ),
         Rule(kind=FLAKY, statement="A test passes on its first run."),
         Rule(
-            kind=BOX, statement="A core library holds no `Box`, `Rc` or `Arc`."
+            kind=BOX,
+            statement="A core library holds no `Box`, `Rc` or `Arc`.",
         ),
         Rule(
             kind=ASSERT_COMPARISON,

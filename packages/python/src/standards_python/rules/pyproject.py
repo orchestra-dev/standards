@@ -20,7 +20,7 @@ class RuffLint:
     per_file_ignores: Ignores = field(default_factory=FrozenOrderedDict)
     banned_apis: FrozenList[str] = field(default_factory=FrozenList)
     pylint_limits: FrozenOrderedDict[str, int] = field(
-        default_factory=FrozenOrderedDict
+        default_factory=FrozenOrderedDict,
     )
     extend_ignore: FrozenList[str] = field(default_factory=FrozenList)
     extend_per_file_ignores: Ignores = field(default_factory=FrozenOrderedDict)
@@ -43,7 +43,7 @@ class Basedpyright:
     exclude: FrozenList[str] = field(default_factory=FrozenList)
     ignore: FrozenList[str] = field(default_factory=FrozenList)
     settings: FrozenOrderedDict[str, JsonValue] = field(
-        default_factory=FrozenOrderedDict
+        default_factory=FrozenOrderedDict,
     )
 
 
@@ -110,10 +110,10 @@ class Pyproject:
     name: str = ""
     dependencies: FrozenList[str] = field(default_factory=FrozenList)
     dependency_groups: FrozenOrderedDict[str, FrozenList[str]] = field(
-        default_factory=FrozenOrderedDict
+        default_factory=FrozenOrderedDict,
     )
     entry_points: FrozenOrderedDict[str, FrozenOrderedDict[str, str]] = field(
-        default_factory=FrozenOrderedDict
+        default_factory=FrozenOrderedDict,
     )
     tools: PythonTools = field(default_factory=PythonTools)
 

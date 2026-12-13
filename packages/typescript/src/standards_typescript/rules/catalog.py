@@ -15,7 +15,7 @@ TYPESCRIPT_CODE: Final = Files(
     tests=FrozenList(("**/*.test.*", "**/*.spec.*")),
 )
 TYPESCRIPT_PURITY: Final = re.compile(
-    r"purity:((?:@[\w.-]+/)?[\w.-]+(?:/[\w.-]+)*)"
+    r"purity:((?:@[\w.-]+/)?[\w.-]+(?:/[\w.-]+)*)",
 )
 
 

@@ -32,10 +32,14 @@ def root(tmp_path: Path) -> Path:
 
 def exceptions(given: Context) -> Check:
     policy = partial(
-        policed, standard=python.STANDARD_POLICY, decoders=DECODERS
+        policed,
+        standard=python.STANDARD_POLICY,
+        decoders=DECODERS,
     )
     first, *_ = repository_checks(
-        given, policy=policy, scan=partial(python.scanned, files=())
+        given,
+        policy=policy,
+        scan=partial(python.scanned, files=()),
     )
     return first
 

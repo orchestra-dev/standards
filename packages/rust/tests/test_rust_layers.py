@@ -17,7 +17,9 @@ CORELESS: Final = (
 
 
 def package(
-    name: str, kinds: Sequence[str], layer: object = None
+    name: str,
+    kinds: Sequence[str],
+    layer: object = None,
 ) -> Mapping[str, object]:
     return FrozenOrderedDict({
         "name": name,
@@ -30,7 +32,7 @@ def package(
             }),
         )),
         "metadata": FrozenOrderedDict({
-            "standards": FrozenOrderedDict({"layer": layer})
+            "standards": FrozenOrderedDict({"layer": layer}),
         })
         if layer is not None
         else None,
@@ -79,7 +81,8 @@ def test_core_libraries_report_invalid_layers() -> None:
 
 def test_core_libraries_need_a_library_when_there_are_binaries() -> None:
     assert core_libraries(
-        package("app", ("bin",)), package("cli", ("bin",), layer="core")
+        package("app", ("bin",)),
+        package("cli", ("bin",), layer="core"),
     ) == Outcome(
         lines=FrozenList((
             f"app/Cargo.toml: {CORELESS}",
@@ -88,7 +91,8 @@ def test_core_libraries_need_a_library_when_there_are_binaries() -> None:
         status=1,
     )
     assert core_libraries(
-        package("app", ("bin",)), package("io", ("lib",), layer="shell")
+        package("app", ("bin",)),
+        package("io", ("lib",), layer="shell"),
     ) == Outcome(lines=FrozenList((f"app/Cargo.toml: {CORELESS}",)), status=1)
     assert core_libraries(package("app", ("bin",), layer="shell")) == Outcome()
     assert (
@@ -96,7 +100,8 @@ def test_core_libraries_need_a_library_when_there_are_binaries() -> None:
         == Outcome()
     )
     assert core_libraries(
-        package("app", ("bin",)), package("core", ("lib",))
+        package("app", ("bin",)),
+        package("core", ("lib",)),
     ) == Outcome(lines=FrozenList(("core",)))
 
 
@@ -124,7 +129,7 @@ def test_layers_carry_the_layer_issues() -> None:
     found = layered(metadata(package("app", ("bin",))))
     assert found == Layers(problem=f"app/Cargo.toml: {CORELESS}")
     both = layered(
-        metadata(package("app", ("bin",)), package("tool", ("bin",)))
+        metadata(package("app", ("bin",)), package("tool", ("bin",))),
     )
     assert both.problem == "\n".join(
         f"{name}/Cargo.toml: {CORELESS}" for name in ("app", "tool")

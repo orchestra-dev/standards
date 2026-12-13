@@ -59,7 +59,7 @@ def licence(text: str, *, found: Sequence[Comment]) -> FrozenList[Comment]:
         return FrozenList()
     numbered = FrozenOrderedDict(enumerate(lines, 1))
     header = FrozenList(
-        takewhile(partial(whole_line, numbered=numbered), first)
+        takewhile(partial(whole_line, numbered=numbered), first),
     )
     named = any(LICENCE.search(comment.text) for comment in header)
     return header if named else FrozenList()

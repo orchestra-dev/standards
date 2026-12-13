@@ -43,14 +43,17 @@ def read(root: str, *, path: str) -> str | None:
 
 
 def readable_texts[P: (str, PurePosixPath)](
-    root: str, *, paths: Iterable[P]
+    root: str,
+    *,
+    paths: Iterable[P],
 ) -> Result[FrozenOrderedDict[P, str], UnreadableError]:
     found = FrozenOrderedDict(
         (path, readable(root, path=str(path)))
         for path in FrozenOrderedSet(paths)
     )
     failed = next(
-        (loaded for loaded in found.values() if isinstance(loaded, Err)), None
+        (loaded for loaded in found.values() if isinstance(loaded, Err)),
+        None,
     )
     if failed is not None:
         return Err(failed.error)
@@ -59,12 +62,14 @@ def readable_texts[P: (str, PurePosixPath)](
             (path, loaded.value)
             for path, loaded in found.items()
             if isinstance(loaded, Ok) and loaded.value is not None
-        )
+        ),
     )
 
 
 def texts[P: (str, PurePosixPath)](
-    root: str, *, paths: Iterable[P]
+    root: str,
+    *,
+    paths: Iterable[P],
 ) -> FrozenOrderedDict[P, str]:
     found = readable_texts(root, paths=paths)
     if isinstance(found, Err):
@@ -119,7 +124,8 @@ def undecoded(context: Context, *, check: str, error: Malformed) -> Verdict:
         context,
         check=check,
         outcome=Outcome(
-            lines=FrozenList((f"{check}: {error.message}",)), status=1
+            lines=FrozenList((f"{check}: {error.message}",)),
+            status=1,
         ),
     )
 

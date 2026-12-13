@@ -26,14 +26,15 @@ def test_the_language_names_the_command_that_installs_each_tool() -> None:
 
 
 def test_the_python_language_reads_no_typescript_lock_pin(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
 ) -> None:
     home = tmp_path / "standards"
     pins = (STANDARDS / "tools.env").read_text(encoding="utf-8")
     write(
         home,
         files=FrozenOrderedDict({
-            "tools.env": pins.replace("\nKNIP=", "\nKNIP=0.0.1\n#")
+            "tools.env": pins.replace("\nKNIP=", "\nKNIP=0.0.1\n#"),
         }),
     )
     (tmp_path / "project").mkdir()

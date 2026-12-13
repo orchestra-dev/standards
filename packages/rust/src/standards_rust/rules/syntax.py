@@ -21,7 +21,7 @@ GUIDANCE: Final = FrozenOrderedDict({
             " when it fails"
         ),
         topic=Topic.TESTS,
-    )
+    ),
 })
 LOOSER: Final = FrozenOrderedSet(("&&", "||", "|", "..", "..=", "="))
 
@@ -51,7 +51,9 @@ def explain_ban(ban: ClippyBan) -> str:
 
 
 def type_issues(
-    sources: Mapping[str, Source], *, bans: Sequence[ClippyBan]
+    sources: Mapping[str, Source],
+    *,
+    bans: Sequence[ClippyBan],
 ) -> Iterator[Issue]:
     messages = FrozenOrderedDict(
         (str(ban.path), explain_ban(ban))

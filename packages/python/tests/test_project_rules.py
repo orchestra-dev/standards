@@ -93,5 +93,6 @@ def test_a_project_rule_reusing_a_standards_id_fails_naming_both(
     assert isinstance(verdict.status, Failed)
     assert log(given, check="rules").startswith(CLASH)
     assert "config/rules/rules/assert-meaningful.yml" in log(
-        given, check="rules"
+        given,
+        check="rules",
     )

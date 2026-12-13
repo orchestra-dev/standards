@@ -59,7 +59,7 @@ def test_a_message_naming_only_the_rule_or_its_escape_fails(
 
 def test_the_fix_starts_at_the_first_separator() -> None:
     assert_names_the_fix(
-        "flaky test; fix: make it deterministic or; fix: an exception"
+        "flaky test; fix: make it deterministic or; fix: an exception",
     )
 
 
@@ -86,15 +86,16 @@ def test_each_line_must_name_the_fix() -> None:
 
 def test_a_passing_outcome_has_no_findings_to_check() -> None:
     assert_findings_name_the_fix(
-        Outcome(lines=FrozenList(("skipped clippy", "All checks passed")))
+        Outcome(lines=FrozenList(("skipped clippy", "All checks passed"))),
     )
 
 
 def test_a_failing_outcome_checks_each_line_but_its_summary() -> None:
     assert_findings_name_the_fix(
         Outcome(
-            lines=FrozenList(("comment; fix: remove it", "1 finding")), status=1
-        )
+            lines=FrozenList(("comment; fix: remove it", "1 finding")),
+            status=1,
+        ),
     )
     with pytest.raises(AssertionError):
         assert_findings_name_the_fix(
@@ -105,5 +106,5 @@ def test_a_failing_outcome_checks_each_line_but_its_summary() -> None:
                     "2 findings",
                 )),
                 status=1,
-            )
+            ),
         )

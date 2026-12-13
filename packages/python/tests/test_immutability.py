@@ -37,7 +37,7 @@ def findings(source: str, exceptions: str | None = None) -> FrozenList[str]:
     assert_lines_name_the_fix(
         FrozenList(
             line for line in outcome.lines[:-1] if line.startswith("m.py:")
-        )
+        ),
     )
     return FrozenList(line.removeprefix("m.py:") for line in outcome.lines[:-1])
 
@@ -126,7 +126,10 @@ def test_unordered_annotations(source: str, name: str, column: int) -> None:
     )),
 )
 def test_unnamed_collections(
-    source: str, spelled: str, wanted: str, column: int
+    source: str,
+    spelled: str,
+    wanted: str,
+    column: int,
 ) -> None:
     assert findings(source) == (
         f"1:{column}: IMM006 `{spelled}` has a name in std.collections; fix: use {wanted}",
@@ -190,13 +193,13 @@ def test_summary_counts_every_file() -> None:
 
 def test_a_bad_string_annotation_does_not_hide_the_rest() -> None:
     assert findings(
-        "def f(x: Mapping['bad(', frozenset[int]]) -> None: ...\n"
+        "def f(x: Mapping['bad(', frozenset[int]]) -> None: ...\n",
     ) == (f"1:26: IMM005 `frozenset` {UNORDERED}",)
 
 
 def test_a_call_in_an_annotation_is_reported_once() -> None:
     assert findings(
-        "def f(x: Annotated[int, MappingProxyType()]) -> None: ...\n"
+        "def f(x: Annotated[int, MappingProxyType()]) -> None: ...\n",
     ) == (
         "1:25: IMM006 `MappingProxyType` has a name in std.collections; fix: use FrozenOrderedDict[K, V]",
     )
@@ -303,7 +306,8 @@ def test_slice_type_parameter_and_regex_group_access(source: str) -> None:
     )),
 )
 def test_element_access_for_typed_and_shadowed_receivers(
-    source: str, where: str
+    source: str,
+    where: str,
 ) -> None:
     assert findings(source) == (
         f"{where}: IMM007 raw element access; fix: use a named field, mapping lookup, iteration, or unpacking",

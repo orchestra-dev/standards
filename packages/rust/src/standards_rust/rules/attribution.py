@@ -43,7 +43,10 @@ class Evidence:
 
 
 def owners(
-    paths: Sequence[str], *, root: str, packages: Sequence[Package]
+    paths: Sequence[str],
+    *,
+    root: str,
+    packages: Sequence[Package],
 ) -> FrozenOrderedDict[str, str] | None:
     inside = FrozenOrderedDict(
         (path, relative(path, root=root)) for path in paths
@@ -118,7 +121,9 @@ def failed_case(case: XmlElement) -> bool:
 
 
 def tests_failed(
-    report: XmlElement | None, *, packages: Sequence[Package]
+    report: XmlElement | None,
+    *,
+    packages: Sequence[Package],
 ) -> FrozenOrderedSet[str] | None:
     if report is None:
         return None
@@ -146,7 +151,11 @@ def unbuilt(
 
 
 def analysed(
-    check: str, *, evidence: Evidence, packages: Sequence[Package], root: str
+    check: str,
+    *,
+    evidence: Evidence,
+    packages: Sequence[Package],
+    root: str,
 ) -> Result[FrozenOrderedSet[str] | None, Malformed]:
     records = cargo_records(evidence.built, records=evidence.records)
     if isinstance(records, Err):
@@ -170,14 +179,20 @@ def analysed(
 
 
 def owning(
-    paths: Sequence[str], *, root: str, packages: Sequence[Package]
+    paths: Sequence[str],
+    *,
+    root: str,
+    packages: Sequence[Package],
 ) -> FrozenOrderedSet[str] | None:
     named = owners(paths, root=root, packages=packages)
     return FrozenOrderedSet(named.values()) if named is not None else None
 
 
 def found_in(
-    findings: Sequence[Finding], *, packages: Sequence[Package], root: str
+    findings: Sequence[Finding],
+    *,
+    packages: Sequence[Package],
+    root: str,
 ) -> FrozenOrderedSet[str] | None:
     paths = found_paths(findings)
     return (
@@ -188,7 +203,10 @@ def found_in(
 
 
 def failed_or_unreached(
-    check: str, *, evidence: Evidence, metadata: CargoMetadata
+    check: str,
+    *,
+    evidence: Evidence,
+    metadata: CargoMetadata,
 ) -> Result[FrozenOrderedSet[str] | None, Malformed]:
     return failed_among(
         check,
@@ -199,7 +217,11 @@ def failed_or_unreached(
 
 
 def failed_among(
-    check: str, *, evidence: Evidence, packages: Sequence[Package], root: str
+    check: str,
+    *,
+    evidence: Evidence,
+    packages: Sequence[Package],
+    root: str,
 ) -> Result[FrozenOrderedSet[str] | None, Malformed]:
     if check in TESTS:
         return Ok(tests_failed(evidence.tests, packages=packages))
@@ -208,11 +230,14 @@ def failed_among(
         return Ok(
             found_in(found, packages=packages, root=normalized(root))
             if found is not None
-            else None
+            else None,
         )
     return (
         analysed(
-            check, evidence=evidence, packages=packages, root=normalized(root)
+            check,
+            evidence=evidence,
+            packages=packages,
+            root=normalized(root),
         )
         if check in ANALYSES | REACHED_ONLY_WHERE_BUILT
         else Ok(None)

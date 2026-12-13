@@ -51,5 +51,6 @@ API: Final = Units(
     config=FrozenList((*COMPILED, LAYER, EXCEPTED)),
 )
 CRATES: Final = Units(
-    grain=PerPart(whole=True), config=FrozenList((TOOLCHAIN, LOCK))
+    grain=PerPart(whole=True),
+    config=FrozenList((TOOLCHAIN, LOCK)),
 )

@@ -28,7 +28,9 @@ UNKNOWN_PYTHON: Final = "unknown rule for python; fix: name a rule the python ch
 def test_paths_list_project_then_standard_files() -> None:
     files = ("src/a.py", "README.md", "tests/conftest.py")
     policy = Policy(
-        configuration=PYTHON, standards=STD, files=FrozenList(files)
+        configuration=PYTHON,
+        standards=STD,
+        files=FrozenList(files),
     )
     assert paths(policy, exceptions=load(None)) == (
         FrozenList((
@@ -45,12 +47,15 @@ def test_paths_list_project_then_standard_files() -> None:
 def test_policy_passes_a_clean_project() -> None:
     outcome = policy_run(
         Policy(
-            configuration=PYTHON, standards=STD, files=FrozenList(("a.py",))
+            configuration=PYTHON,
+            standards=STD,
+            files=FrozenList(("a.py",)),
         ),
         FrozenOrderedDict({"a.py": "x = 1\n"}),
     )
     assert outcome == Outcome(
-        lines=FrozenList(("All checks passed",)), status=0
+        lines=FrozenList(("All checks passed",)),
+        status=0,
     )
 
 
@@ -134,10 +139,12 @@ def test_paths_name_the_definitions_of_excepted_rule_rules() -> None:
         "exceptions.toml": entry("src/a.py", rule="for-range-len")
         + entry("src/a.py", rule="STR001")
         + entry("src/a.py", rule="no-such-rule")
-        + entry("src/b.py", rule="for-range-len")
+        + entry("src/b.py", rule="for-range-len"),
     })
     policy = Policy(
-        configuration=PYTHON, standards=STD, files=FrozenList(("src/a.py",))
+        configuration=PYTHON,
+        standards=STD,
+        files=FrozenList(("src/a.py",)),
     )
     found = paths(policy, exceptions=load(texts.get("exceptions.toml")))
     assert found[-4:] == (
@@ -157,7 +164,9 @@ def test_policy_validates_core_rules_against_their_definitions() -> None:
     })
     outcome = policy_run(
         Policy(
-            configuration=PYTHON, standards=STD, files=FrozenList(("src/a.py",))
+            configuration=PYTHON,
+            standards=STD,
+            files=FrozenList(("src/a.py",)),
         ),
         texts,
     )
@@ -185,7 +194,9 @@ def test_policy_validates_rule_and_structure_rules_against_their_definitions(
     })
     outcome = policy_run(
         Policy(
-            configuration=PYTHON, standards=STD, files=FrozenList(("src/a.py",))
+            configuration=PYTHON,
+            standards=STD,
+            files=FrozenList(("src/a.py",)),
         ),
         texts,
     )
@@ -206,7 +217,9 @@ def test_policy_validates_rule_and_structure_paths() -> None:
     })
     outcome = policy_run(
         Policy(
-            configuration=PYTHON, standards=STD, files=FrozenList(("src/a.py",))
+            configuration=PYTHON,
+            standards=STD,
+            files=FrozenList(("src/a.py",)),
         ),
         texts,
     )
@@ -220,7 +233,8 @@ def test_policy_validates_rule_and_structure_paths() -> None:
 def test_a_drift_exception_that_covers_a_drift_is_not_stale() -> None:
     texts = FrozenOrderedDict({
         "exceptions.toml": entry(
-            "pyproject.toml", rule="drift:tool.pytest.addopts:--a"
+            "pyproject.toml",
+            rule="drift:tool.pytest.addopts:--a",
         ),
         "pyproject.toml": "",
         f"{HOME}/config/pyproject.toml": '[tool.pytest]\naddopts = ["--a"]\n',
@@ -234,14 +248,16 @@ def test_a_drift_exception_that_covers_a_drift_is_not_stale() -> None:
         texts,
     )
     assert outcome == Outcome(
-        lines=FrozenList(("All checks passed",)), status=0
+        lines=FrozenList(("All checks passed",)),
+        status=0,
     )
 
 
 def test_a_drift_exception_that_covers_no_drift_fails_as_stale() -> None:
     texts = FrozenOrderedDict({
         "exceptions.toml": entry(
-            "pyproject.toml", rule="drift:tool.pytest.addopts:--a"
+            "pyproject.toml",
+            rule="drift:tool.pytest.addopts:--a",
         ),
         "pyproject.toml": '[tool.pytest]\naddopts = ["--a"]\n',
         f"{HOME}/config/pyproject.toml": '[tool.pytest]\naddopts = ["--a"]\n',
@@ -287,7 +303,7 @@ def test_policy_rejects_a_rule_definition_without_the_excepted_id(
                 files=FrozenList(("src/a.py",)),
             ),
             texts,
-        )
+        ),
     ) == (
         f"exceptions.toml (src/a.py, for-range-len): {UNKNOWN_PYTHON}",
         "Found 1 issues",
@@ -310,7 +326,7 @@ def test_policy_rejects_malformed_reserved_python_keys() -> None:
                 files=FrozenList(("src/a.py",)),
             ),
             notes,
-        )
+        ),
     ) == (
         f"exceptions.toml (src/a.py, STR001:): {UNKNOWN_PYTHON}",
         f"exceptions.toml (src/a.py, bogus.rule): {UNKNOWN_PYTHON}",
@@ -329,7 +345,8 @@ def test_a_comment_exception_covers_a_path_holding_a_colon() -> None:
         }),
     )
     assert outcome == Outcome(
-        lines=FrozenList(("All checks passed",)), status=0
+        lines=FrozenList(("All checks passed",)),
+        status=0,
     )
 
 
@@ -351,10 +368,12 @@ def drift_excepted(rule: str, texts: Mapping[str, str]) -> FrozenList[str]:
     return lines(
         policy_run(
             Policy(
-                configuration=PYTHON, standards=STD, files=FrozenList(files)
+                configuration=PYTHON,
+                standards=STD,
+                files=FrozenList(files),
             ),
             excepted,
-        )
+        ),
     )
 
 
@@ -362,7 +381,9 @@ def drift_excepted(rule: str, texts: Mapping[str, str]) -> FrozenList[str]:
 def test_clean_source_reports_its_stale_policy_exception(rule: str) -> None:
     outcome = policy_run(
         Policy(
-            configuration=PYTHON, standards=STD, files=FrozenList(("a.py",))
+            configuration=PYTHON,
+            standards=STD,
+            files=FrozenList(("a.py",)),
         ),
         FrozenOrderedDict({
             "exceptions.toml": entry("a.py", rule=rule),
@@ -405,7 +426,7 @@ def test_a_drift_exception_no_longer_allows_a_vulture_config() -> None:
     found = drift_excepted(
         "drift:tool.vulture",
         FrozenOrderedDict({
-            "pyproject.toml": '[tool.vulture]\nignore_names = ["kept"]\n'
+            "pyproject.toml": '[tool.vulture]\nignore_names = ["kept"]\n',
         }),
     )
     assert found == (
