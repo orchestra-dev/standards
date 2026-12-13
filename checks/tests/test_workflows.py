@@ -121,7 +121,7 @@ def test_actionlint_fields_are_validated_before_reporting() -> None:
     malformed = FINDING.replace('"line": 7', '"line": "7"')
     found = workflows_result(malformed, load(None))
     assert isinstance(found, Err)
-    assert "ActionlintError in line" in found.error.message
+    assert "ActionlintError: line:" in found.error.message
 
 
 def test_clean_actionlint_output_reports_the_stale_workflow_exception() -> None:

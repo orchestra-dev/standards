@@ -257,10 +257,8 @@ class Captured:
     text: str
 
 
-@final
-@record
-class Metadata:
-    min_file_count: int = 0
+class Metadata(TypedDict, extra_items=JsonValue):
+    min_file_count: NotRequired[int]
 
 
 class ItemBindings(TypedDict, extra_items=JsonValue):
@@ -290,13 +288,21 @@ class AstGrepRecord(TypedDict, extra_items=JsonValue):
     metadata: NotRequired[Metadata]
 
 
+def file_count(record: AstGrepRecord) -> int:
+    match record.get("metadata"):
+        case None:
+            return 0
+        case metadata:
+            return metadata.get("min_file_count", 0)
+
+
 def ast_grep_match(record: AstGrepRecord) -> Match:
     return parse_match(
         file=record.get("file"),
         span=record.get("range"),
         rule=record.get("ruleId"),
         message=fixed(record.get("message"), note=record.get("note")),
-        min_file_count=record.get("metadata", Metadata()).min_file_count,
+        min_file_count=file_count(record),
     )
 
 

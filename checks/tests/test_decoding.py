@@ -18,7 +18,7 @@ def test_yaml_decodes_into_the_declared_type_or_reports_no_content() -> None:
         "Invalid YAML"
     )
     assert message(decode_yaml("id: 1\n", dict[str, str])) == (
-        "Invalid data for dict (1 validation error)"
+        "Invalid data for dict: id: expected a valid string"
     )
 
 
@@ -41,10 +41,11 @@ def test_data_validates_a_json_value_as_parsed_data() -> None:
         FrozenOrderedDict({"a": 1}),
     )
     assert message(decode_data('{"a": "1"}', dict[str, int])) == (
-        "Invalid data for dict (1 validation error)"
+        "Invalid data for dict: a: expected a valid integer"
     )
     assert message(decode_data("{", dict[str, int])) == (
-        "Invalid JSON for Mapping (1 validation error)"
+        "Invalid JSON for Mapping: invalid JSON: EOF while parsing an object"
+        " at line 1 column 1"
     )
 
 
@@ -57,5 +58,5 @@ def test_an_env_file_decodes_its_name_and_value_lines() -> None:
 
 def test_an_env_file_refusal_names_the_env_file() -> None:
     assert message(decode_env("UV=1\n", dict[str, int])) == (
-        "Invalid JSON for dict (1 validation error)"
+        "Invalid JSON for dict: UV: expected a valid integer"
     )

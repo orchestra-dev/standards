@@ -24,7 +24,15 @@ lazy from checks.base.schema import Records
 CORE: Final = (checks.base, checks.plan, checks.rules.repository)
 TABLE: Final = '{"a": 1}'
 COMMENTED: Final = '{"a": 1} // one'
-REFUSED: Final = Malformed(message="Invalid JSON for dict (1 validation error)")
+REFUSED: Final = Malformed(
+    message=(
+        "Invalid JSON for dict: invalid JSON: trailing characters at line 1"
+        " column 10"
+    )
+)
+NOT_A_TABLE: Final = Malformed(
+    message="Invalid JSON for dict: expected an object"
+)
 KEPT: Final = Ok(FrozenOrderedDict({"kept": True}))
 A_IS_ONE: Final = Ok(FrozenOrderedDict({"a": 1}))
 
@@ -67,7 +75,7 @@ def test_records_keep_what_is_known_and_add_what_is_wanted() -> None:
         wanted=FrozenList((first, second)),
         held=stale,
     )
-    assert records == FrozenOrderedDict({first: KEPT, second: Err(REFUSED)})
+    assert records == FrozenOrderedDict({first: KEPT, second: Err(NOT_A_TABLE)})
     assert decoded(records, schema=JSON_TABLE, source=TABLE) == KEPT
     assert known(FrozenList((first,))) == FrozenOrderedDict({first: A_IS_ONE})
 
