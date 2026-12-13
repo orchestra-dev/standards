@@ -1,5 +1,4 @@
 from json import dumps
-from pathlib import PurePosixPath
 from typing import Final
 lazy from collections.abc import Mapping, Sequence
 
@@ -14,7 +13,6 @@ from std.schema import JsonValue, Malformed
 lazy from checks.base.exceptions import Exceptions
 
 from standards_typescript.rules import layering, mutation, staleness
-from standards_typescript.rules.layering import Layer, Mapped
 from standards_typescript.rules.reports import (
     Line,
     StrykerFile,
@@ -362,10 +360,6 @@ def test_an_unaudited_file_leaves_a_standard_exception_unjudged() -> None:
         IMPORT_FILES: f"{PATH}\n{skipped}",
     })
     assert linted(texts, PATH, skipped, imports=True).status == 0
-
-
-def mapped(layer: Layer, path: str) -> Mapped:
-    return Mapped(layer=layer, folder=".", path=PurePosixPath(path))
 
 
 def definition(name: str, *, lines: tuple[int, int]) -> Definition:

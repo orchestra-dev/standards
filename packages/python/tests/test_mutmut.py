@@ -32,7 +32,6 @@ from standards_python.rules.mutmut import (
 KEY: Final = "app.core.x_f__mutmut_1"
 RECORDED: Final = Path(__file__).parent / "mutmut"
 TESTKIT: Final = "src/standards_testkit/recorded.py"
-REPOSITORY_RULE: Final = "src/checks/rules/repository/gate_once.py"
 
 
 def definition(path: str, name: str) -> Definition:
