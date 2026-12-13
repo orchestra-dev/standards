@@ -42,6 +42,7 @@ from standards_python.languages.python import (
     NO_UV,
     NOTHING_MATCHES,
     RECORDER,
+    USAGE_ERROR,
     checks,
     formatted_text,
     locked,
@@ -129,6 +130,7 @@ class Fake:
     meta: tuple[str, str] | None = None
     workspace: str = ""
     listed: str = ""
+    unfound: str = ""
     missing: FrozenList[str] = field(default_factory=FrozenList)
 
     def run(self, project: Path, invocation: Invocation) -> Finished:
@@ -183,7 +185,11 @@ class Fake:
             case _ if given.startswith("workspace"):
                 return Finished(status=0, stdout=self.workspace.encode())
             case _:
-                return Finished(status=self.test_status)
+                return self.tested(given)
+
+    def tested(self, given: str) -> Finished:
+        unfound = bool(self.unfound) and self.unfound in given
+        return Finished(status=USAGE_ERROR if unfound else self.test_status)
 
     def mutated(self, cwd: Path) -> Finished:
         if self.mutants is not None:
@@ -897,11 +903,10 @@ def test_test_runs_the_selected_files_recorded_under_the_full_profile(
             "tests/test_b.py": "",
         }),
     )
-    listed = "tests/test_a.py::test_a\ntests/test_b.py::test_b\n"
-    given = faked(root, Fake(recorder_status=0, listed=listed))
+    given = faked(root, Fake(recorder_status=0))
     selected = ("tests/test_a.py", "tests/test_b.py")
     assert ran(given, "test", selected=selected) == Verdict(status=Passed())
-    _, _, tested = calls(root, "uv")
+    _, tested = calls(root, "uv")
     junit = Path(given.logs, "test.xml").as_posix()
     assert tested == (
         f"run --frozen -q python -m pytest -q -p {RECORDER} -m "
@@ -910,7 +915,7 @@ def test_test_runs_the_selected_files_recorded_under_the_full_profile(
     )
 
 
-def test_test_runs_what_pytest_collects_and_names_each_test_it_cannot(
+def test_test_reruns_what_pytest_collects_and_names_each_test_it_cannot(
     root: Path,
 ) -> None:
     write(
@@ -918,13 +923,14 @@ def test_test_runs_what_pytest_collects_and_names_each_test_it_cannot(
         files=FrozenOrderedDict({"uv.lock": "", "tests/test_a.py": ""}),
     )
     listed = "tests/test_a.py::test_f\ntests/test_a.py::Cargo::test_g[1]\n"
-    given = faked(root, Fake(listed=listed))
+    unfound = "tests/test_a.py::Cargo::tested"
+    given = faked(root, Fake(listed=listed, unfound=unfound))
     kept = (
         "tests/test_a.py::test_f",
         "tests/test_a.py::Cargo",
         "tests/test_a.py::Cargo::test_g[1]",
     )
-    lost = ("tests/test_a.py::Cargo::tested", "tests/test_b.py::test_h")
+    lost = (unfound, "tests/test_b.py::test_h")
     assert ran(given, "test", selected=(*kept, *lost)) == Verdict(
         status=Passed(),
         unrun=FrozenOrderedDict(
@@ -932,9 +938,10 @@ def test_test_runs_what_pytest_collects_and_names_each_test_it_cannot(
             for test in lost
         ),
     )
-    collect, _, tested = calls(root, "uv")
+    _, first, collect, _, rerun = calls(root, "uv")
+    assert f" -m  {' '.join((*kept, unfound))} --junitxml=" in first
     assert collect.endswith("pytest -q --collect-only tests/test_a.py")
-    assert f" -m  {' '.join(kept)} --junitxml=" in tested
+    assert f" -m  {' '.join(kept)} --junitxml=" in rerun
 
 
 def test_test_reports_failures_under_the_fast_profile(root: Path) -> None:

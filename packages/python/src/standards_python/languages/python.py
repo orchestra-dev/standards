@@ -176,6 +176,7 @@ STANDARD_POLICY: Final = Standard(
 
 
 CONTRACTS: Final = ".importlinter"
+USAGE_ERROR: Final = 4
 NO_LOCK: Final = Verdict(status=Skipped(reason=Reason(text="no uv.lock")))
 NO_UV: Final = Verdict(
     status=Skipped(reason=Reason(text="uv not installed", fix="install uv")),
@@ -632,12 +633,18 @@ def basetemp(context: Context, *, check: str) -> FrozenList[str]:
             return FrozenList((f"--basetemp={folder}",))
 
 
+@final
+@record
+class Unfound:
+    failed: Verdict
+
+
 def pytested(
     context: Context,
     *,
     check: str,
     arguments: Sequence[str],
-) -> Verdict | None:
+) -> Verdict | Unfound | None:
     report = Path(context.logs, f"{check}.xml")
     report.unlink(missing_ok=True)
     status = executed(
@@ -658,6 +665,8 @@ def pytested(
     )
     if status == NOT_STARTED:
         return NO_UV
+    if status == USAGE_ERROR:
+        return Unfound(failed=failed_tests(context, check=check, report=report))
     if status:
         return failed_tests(context, check=check, report=report)
     return None
@@ -668,13 +677,7 @@ def uncollected(
     *,
     selected: Sequence[str],
 ) -> FrozenList[str] | Verdict:
-    files = FrozenList(
-        file
-        for file in FrozenOrderedSet(map(test_file, selected))
-        if Path(context.project, file).is_file()
-    )
-    if not files:
-        return FrozenList(selected)
+    files = FrozenOrderedSet(map(test_file, selected))
     done = invoked(
         context,
         argv=(
@@ -697,7 +700,11 @@ def uncollected(
             return FrozenList()
 
 
-def pytest_verdict(context: Context, *, selected: Sequence[str]) -> Verdict:
+def pytest_verdict(
+    context: Context,
+    *,
+    selected: Sequence[str],
+) -> Verdict | Unfound:
     failed = pytested(
         context,
         check="test",
@@ -706,25 +713,62 @@ def pytest_verdict(context: Context, *, selected: Sequence[str]) -> Verdict:
     return failed if failed is not None else Verdict(status=Passed())
 
 
-def tested(context: Context, *, selected: Sequence[str]) -> Verdict:
-    if not selected:
-        return pytest_verdict(context, selected=selected)
-    missing = uncollected(context, selected=selected)
-    if isinstance(missing, Verdict):
-        return missing
-    runnable = FrozenList(test for test in selected if test not in missing)
-    ran = (
-        pytest_verdict(context, selected=runnable)
-        if runnable
-        else Verdict(status=Passed())
-    )
+def unrun_of(ran: Verdict, *, missing: Sequence[str]) -> Verdict:
     return replace(
         ran,
-        unrun=FrozenOrderedDict(
-            (test, Reason(text=f"pytest collects no test {test}"))
-            for test in missing
-        ),
+        unrun=FrozenOrderedDict((
+            *ran.unrun.items(),
+            *(
+                (test, Reason(text=f"pytest collects no test {test}"))
+                for test in missing
+            ),
+        )),
     )
+
+
+def judged(ran: Verdict | Unfound) -> Verdict:
+    match ran:
+        case Unfound(failed=failed):
+            return failed
+        case Verdict() as verdict:
+            return verdict
+
+
+def collected_run(
+    context: Context,
+    *,
+    selected: Sequence[str],
+    failed: Verdict,
+) -> Verdict:
+    lost = uncollected(context, selected=selected)
+    if isinstance(lost, Verdict):
+        return lost
+    if not lost:
+        return failed
+    kept = FrozenList(test for test in selected if test not in lost)
+    ran = (
+        judged(pytest_verdict(context, selected=kept))
+        if kept
+        else Verdict(status=Passed())
+    )
+    return unrun_of(ran, missing=lost)
+
+
+def tested(context: Context, *, selected: Sequence[str]) -> Verdict:
+    missing = FrozenList(
+        test
+        for test in selected
+        if not Path(context.project, test_file(test)).is_file()
+    )
+    runnable = FrozenList(test for test in selected if test not in missing)
+    if missing and not runnable:
+        return unrun_of(Verdict(status=Passed()), missing=missing)
+    match pytest_verdict(context, selected=runnable):
+        case Unfound(failed=failed):
+            ran = collected_run(context, selected=runnable, failed=failed)
+        case Verdict() as ran:
+            pass
+    return unrun_of(ran, missing=missing)
 
 
 def tests(context: Context) -> FrozenList[Check]:
