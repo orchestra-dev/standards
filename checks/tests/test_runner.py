@@ -1218,9 +1218,10 @@ def test_a_measure_past_its_budget_records_its_units_unmeasured(
         name="mutation",
         run=PerDefinition(run=mutated),
         checkers=FrozenList(),
-        keying=reads.Covered(
-            readings=FrozenList(),
-            files=reads.Matching(wanted=lambda path: path == "lib.py"),
+        units=Units(
+            grain=PerMutant(
+                by="test", files=Matching(wanted=lambda path: path == "lib.py")
+            )
         ),
         measure=True,
     )
@@ -1233,10 +1234,7 @@ def test_a_measure_past_its_budget_records_its_units_unmeasured(
     assert unmeasured.logged is not None
     told = Path(unmeasured.logged.log).read_text(encoding="utf-8")
     assert told.startswith("not measured: over budget: ")
-    assert sorted(recorded(work).values()) == [
-        "python mutation lib.py::f",
-        "python mutation lib.py::g",
-    ]
+    assert recorded(work) == ("passed", "passed")
 
 
 def test_a_covered_batch_past_its_budget_fails_only_its_own_units(
