@@ -57,6 +57,7 @@ allow_indirect_imports = "True"
 
 [tool.pytest]
 strict = true
+tmp_path_retention_policy = "none"
 testpaths = ["tests"]
 addopts = [
     "--hypothesis-profile=fast",
