@@ -945,9 +945,9 @@ def attributed(ran: Observing, *, keys: Keys, part: Part) -> values.Verdict:
         ) if not owned:
             found = placed(ran, keys=keys, part=part)
             return (
-                spread(ran, failed=failed)
-                if found is None
-                else charged(ran, found=found)
+                charged(ran, found=found)
+                if found is not None
+                else spread(ran, failed=failed)
             )
         case _:
             return ran.verdict
