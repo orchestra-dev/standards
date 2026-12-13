@@ -1257,5 +1257,4 @@ def test_a_covered_batch_past_its_budget_fails_only_its_own_units(
         ("mutation", "lib.py::g", "recorded"),
         ("mutation", "lib.py::f", "failed"),
     )
-    *_, last = given.seen()
-    assert last == ("lib.py::f",)
+    assert given.seen().count(("lib.py::f",)) == 2
