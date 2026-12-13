@@ -408,8 +408,8 @@ def symbols_of(keys: Keys, *, file: File) -> FrozenList[Symbol]:
 
 
 def recorded_cases(file: File, *, keys: Keys) -> FrozenList[Subject]:
-    found = keys.librarian.graph.recording(file.path)
-    if found is None or found.content != keys.session.content(file.path):
+    found = keys.recording(file.path)
+    if found is None:
         return FrozenList()
     graph = keys.session.graph
     return FrozenList(
