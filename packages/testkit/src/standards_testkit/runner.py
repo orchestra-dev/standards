@@ -225,10 +225,9 @@ def kind_of(line: str) -> str:
 
 
 def recorded_in(folder: Path) -> FrozenList[str]:
-    repo = pygit2.Repository(str(folder))
-    if OUTCOMES not in repo.references:
+    found = pygit2.Repository(str(folder)).references.get(OUTCOMES)
+    if found is None:
         return FrozenList()
-    found = repo.references[OUTCOMES]
     return FrozenList(
         sorted(
             kind_of(line)
