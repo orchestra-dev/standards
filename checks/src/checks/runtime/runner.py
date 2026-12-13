@@ -79,6 +79,7 @@ from checks.runtime.units import (
     NoLibrarian,
     Observing,
     Opened,
+    attributed,
     definitions_in,
     keyed,
     observe,
@@ -655,16 +656,37 @@ def concluded(
     reached: Reached,
     ran: Ran,
 ) -> State:
+    charged = charged_of(state, reached=reached, ran=ran)
     results = FrozenList(
-        result(session, reached=reached, ran=ran, scoped=scoped)
+        result(session, reached=reached, ran=charged, scoped=scoped)
         for scoped in reached.scopes
     )
     told = reported(
         session,
-        state=timed(session, state=state, name=reached.name, ran=ran),
+        state=timed(session, state=state, name=reached.name, ran=charged),
         results=results,
     )
-    return remembered(session, state=told, reached=reached, ran=ran)
+    return remembered(session, state=told, reached=reached, ran=charged)
+
+
+def charged_of(state: State, *, reached: Reached, ran: Ran) -> Ran:
+    match state.library:
+        case Opened(keys=keys, part=part):
+            return replace(
+                ran,
+                verdict=attributed(
+                    Observing(
+                        grain=reached.checking.units.grain,
+                        verdict=ran.verdict,
+                        ran=stale_in(reached.scopes),
+                        after=FrozenList(),
+                    ),
+                    keys=keys,
+                    part=part,
+                ),
+            )
+        case _:
+            return ran
 
 
 def standings_of(state: State, *, check: str) -> FrozenList[Standing] | None:

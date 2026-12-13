@@ -1,4 +1,5 @@
 from dataclasses import replace
+from functools import partial
 from os import pathsep
 from pathlib import Path, PurePosixPath
 from sys import executable
@@ -58,7 +59,7 @@ from checks.plan.declaration import (
 )
 from checks.plan.results import Logged
 from checks.plan.selection import Selection
-from checks.plan.units import Matching, PerCase, PerMutant, Units
+from checks.plan.units import Matching, PerCase, PerFile, PerMutant, Units
 from checks.plan.verdicts import NOT_STARTED
 from checks.runtime import notes, pool, process
 from checks.runtime.budget import OverBudgetError
@@ -75,6 +76,7 @@ from checks.runtime.runner import (
     unverifiable,
 )
 from checks.runtime.stream import CheckLine, Indexing, RunResult
+from checks.runtime.units import UNPLACED
 lazy from checks.plan.declaration import Context
 lazy from checks.plan.tools import Tool
 
@@ -1235,7 +1237,7 @@ def test_a_covered_check_hands_its_step_only_its_stale_definitions(
     failing.record("lib.py::f")
     assert run_fake(work, fake=(mutation,)).statuses() == (
         ("mutation", "lib.py::f", "failed"),
-        ("mutation", "lib.py::g", "failed"),
+        ("mutation", "lib.py::g", "passed"),
     )
     assert run_fake(work, fake=(mutation,)).statuses() == (
         ("mutation", "lib.py::f", "failed"),
@@ -1335,3 +1337,69 @@ def test_a_covered_batch_past_its_budget_fails_only_its_own_units(
         ("mutation", "lib.py::f", "failed"),
     )
     assert given.seen().count(("lib.py::f",)) == 2
+
+
+def finding_once(
+    _: Context,
+    *,
+    selected: Sequence[str],
+    finding: Finding,
+) -> Verdict:
+    assert not selected
+    return Verdict(status=Failed(), findings=FrozenList((finding,)))
+
+
+def per_file(finding: Finding) -> Check:
+    return Check(
+        name="lint",
+        run=partial(finding_once, finding=finding),
+        checkers=FrozenList(),
+        units=Units(
+            grain=PerFile(
+                files=Matching(wanted=lambda path: path in ("a.py", "b.py")),
+            ),
+        ),
+    )
+
+
+def test_a_finding_fails_only_the_unit_of_the_file_that_holds_it(
+    work: Path,
+) -> None:
+    project = work / "project"
+    write(project / "a.py", text=LIB)
+    write(project / "b.py", text=LIB)
+    finding = Finding(
+        rule="lint",
+        message="a is wrong",
+        path=PurePosixPath("a.py"),
+        line=1,
+    )
+    found = run_fake(work, fake=(per_file(finding),))
+    assert found.statuses() == (
+        ("lint", "a.py", "failed"),
+        ("lint", "b.py", "passed"),
+    )
+    (failed, passed) = found.of("lint")
+    assert (FrozenList(failed.findings), FrozenList(passed.findings)) == (
+        FrozenList((finding,)),
+        FrozenList(),
+    )
+    assert recorded(work) == ("failed", "passed")
+
+
+def test_a_finding_without_a_path_fails_every_unit_and_says_why(
+    work: Path,
+) -> None:
+    project = work / "project"
+    write(project / "a.py", text=LIB)
+    write(project / "b.py", text=LIB)
+    finding = Finding(rule="lint", message="something is wrong")
+    found = run_fake(work, fake=(per_file(finding),))
+    assert found.statuses() == (
+        ("lint", "a.py", "failed"),
+        ("lint", "b.py", "failed"),
+    )
+    assert FrozenOrderedSet(each.reason for each in found.of("lint")) == (
+        FrozenOrderedSet((UNPLACED,))
+    )
+    assert not recorded(work)
