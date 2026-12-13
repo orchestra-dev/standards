@@ -64,7 +64,8 @@ def project_of(run: Run, *, context: Context) -> Project:
             else None,
             language=language,
             packages=nameable(
-                members, named=run.package.command_check_packages
+                members,
+                named=run.package.command_check_packages,
             ),
         ),
         context=context,

@@ -21,10 +21,6 @@ from standards_testkit.helpers import PINS, STANDARDS, decode_json, ok, pinned
 from standards_testkit.runner import appended
 from standards_testkit.shells import CALLS, calls
 from standards_testkit.worktrees import write
-from std.collections import FrozenList, FrozenOrderedDict
-from std.record import record
-from std.schema import JsonValue
-
 from standards_typescript.languages.typescript import (
     LOCK,
     MANIFEST,
@@ -37,6 +33,9 @@ from standards_typescript.languages.typescript import (
     unlocked,
 )
 from standards_typescript.rules.tool_lock import LOCKED, Lock, lock_mismatch
+from std.collections import FrozenList, FrozenOrderedDict
+from std.record import record
+from std.schema import JsonValue
 
 OXFMT: Final = PINS.OXFMT
 KNIP: Final = PINS.KNIP
@@ -56,14 +55,16 @@ class Npm:
         for folder in (Path(prefix), *filter(None, (self.raced,))):
             (folder / "node_modules").mkdir(parents=True, exist_ok=True)
         return Finished(
-            status=self.status, stdout=f"npm said {self.status}\n".encode()
+            status=self.status,
+            stdout=f"npm said {self.status}\n".encode(),
         )
 
     def at(self, home: Path, cache: Path, *missing: str) -> Context:
         found = shells.context(
             cache.parent,
             tools=shells.faked(
-                partial(self.run, cache.parent / CALLS), *missing
+                partial(self.run, cache.parent / CALLS),
+                *missing,
             ),
             environment=FrozenOrderedDict({"XDG_CACHE_HOME": str(cache)}),
         )
@@ -73,8 +74,9 @@ class Npm:
 def real_lock() -> Lock:
     return lock_of(
         decode_json(
-            (SOURCE / LOCK).read_text(encoding="utf-8"), schema=ToolsLock
-        )
+            (SOURCE / LOCK).read_text(encoding="utf-8"),
+            schema=ToolsLock,
+        ),
     )
 
 
@@ -97,13 +99,13 @@ def home(tmp_path: Path) -> Path:
         write(
             folder / TOOLS,
             files=FrozenOrderedDict({
-                name: (SOURCE / name).read_text(encoding="utf-8")
+                name: (SOURCE / name).read_text(encoding="utf-8"),
             }),
         )
     write(
         folder,
         files=FrozenOrderedDict({
-            "tools.env": (STANDARDS / "tools.env").read_text(encoding="utf-8")
+            "tools.env": (STANDARDS / "tools.env").read_text(encoding="utf-8"),
         }),
     )
     return folder
@@ -115,7 +117,8 @@ def test_the_tools_lock_holds_every_tool_at_its_pin() -> None:
 
 def test_the_tools_manifest_declares_exactly_the_locked_tools() -> None:
     manifest = decode_json(
-        (SOURCE / MANIFEST).read_text(encoding="utf-8"), schema=Manifest
+        (SOURCE / MANIFEST).read_text(encoding="utf-8"),
+        schema=Manifest,
     )
     assert manifest.get("dependencies") == FrozenOrderedDict({
         package: PINS.version(pin) for package, pin in LOCKED.items()
@@ -131,7 +134,9 @@ def test_the_tools_manifest_declares_exactly_the_locked_tools() -> None:
     )),
 )
 def test_a_lock_off_the_pin_names_the_package_and_both_versions(
-    declared: str, resolved: str, locked: str
+    declared: str,
+    resolved: str,
+    locked: str,
 ) -> None:
     assert lock_mismatch(at_versions(declared, resolved), pins=PINS) == (
         f"locks oxfmt at {locked}, not OXFMT={OXFMT}"
@@ -160,7 +165,7 @@ def test_a_lock_without_its_root_declares_nothing() -> None:
     rootless = lock_of(ToolsLock(packages=EMPTY_MAPPING))
     assert lock_mismatch(rootless, pins=PINS) == expected
     bare = lock_of(
-        ToolsLock(packages=FrozenOrderedDict({"": LockedPackage(version="1")}))
+        ToolsLock(packages=FrozenOrderedDict({"": LockedPackage(version="1")})),
     )
     assert lock_mismatch(bare, pins=PINS) == expected
 
@@ -185,7 +190,8 @@ def test_an_unreadable_lock_is_unlocked(home: Path) -> None:
 
 
 def test_the_tools_install_once_into_the_folder_of_the_lock_hash(
-    home: Path, tmp_path: Path
+    home: Path,
+    tmp_path: Path,
 ) -> None:
     npm = Npm()
     given = npm.at(home, tmp_path / "cache")
@@ -209,13 +215,14 @@ def test_the_tools_install_once_into_the_folder_of_the_lock_hash(
 
 
 def test_a_failed_install_leaves_no_folder_behind(
-    home: Path, tmp_path: Path
+    home: Path,
+    tmp_path: Path,
 ) -> None:
     npm = Npm(status=3)
     given = npm.at(home, tmp_path / "cache")
     log = tmp_path / "npm.log"
     assert installed_tools(given, log=str(log)) == Verdict(
-        status=Failed(reason=Reason(text=f"npm ci of {TOOLS} failed"))
+        status=Failed(reason=Reason(text=f"npm ci of {TOOLS} failed")),
     )
     assert calls(tmp_path / "cache")
     assert log.read_text(encoding="utf-8") == "npm said 3\n"
@@ -223,7 +230,8 @@ def test_a_failed_install_leaves_no_folder_behind(
 
 
 def test_an_install_another_run_finished_first_is_used(
-    home: Path, tmp_path: Path
+    home: Path,
+    tmp_path: Path,
 ) -> None:
     folder = tools_folder(Npm().at(home, tmp_path / "cache"))
     npm = Npm(raced=folder)
@@ -235,7 +243,8 @@ def test_an_install_another_run_finished_first_is_used(
 
 
 def test_without_npm_the_install_is_skipped_with_a_fix(
-    home: Path, tmp_path: Path
+    home: Path,
+    tmp_path: Path,
 ) -> None:
     given = Npm().at(home, tmp_path / "cache", "npm")
     found = installed_tools(given, log=str(tmp_path / "log"))
@@ -247,26 +256,30 @@ def test_without_npm_the_install_is_skipped_with_a_fix(
 
 
 def test_an_install_into_a_cache_it_cannot_write_names_the_cache(
-    home: Path, tmp_path: Path
+    home: Path,
+    tmp_path: Path,
 ) -> None:
     write(tmp_path, files=FrozenOrderedDict({"blocked": ""}))
     npm = Npm()
     with pytest.raises(OSError, match="blocked"):
         _ = installed_tools(
-            npm.at(home, tmp_path / "blocked"), log=str(tmp_path / "log")
+            npm.at(home, tmp_path / "blocked"),
+            log=str(tmp_path / "log"),
         )
     assert not calls(tmp_path / "cache")
 
 
 def test_the_typescript_language_fails_a_lock_off_its_pins_before_any_check_runs(
-    home: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    home: Path,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
 ) -> None:
     (tmp_path / "project").mkdir()
     pins = (home / "tools.env").read_text(encoding="utf-8")
     write(
         home,
         files=FrozenOrderedDict({
-            "tools.env": pins.replace("\nKNIP=", "\nKNIP=0.0.1\n#")
+            "tools.env": pins.replace("\nKNIP=", "\nKNIP=0.0.1\n#"),
         }),
     )
     shell = shells.shell(

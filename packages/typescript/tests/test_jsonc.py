@@ -1,10 +1,9 @@
 import pytest
 from standards_testkit.helpers import decode_json
+from standards_typescript.rules.jsonc import json_source
 from std import decode
 from std.collections import FrozenList, FrozenOrderedDict
 from std.result import Err
-
-from standards_typescript.rules.jsonc import json_source
 
 
 def test_jsonc_preserves_comment_markers_and_commas_in_strings() -> None:
@@ -13,9 +12,10 @@ def test_jsonc_preserves_comment_markers_and_commas_in_strings() -> None:
         "paths": [["a,]", "https://a/b/*x*/", "quoted\"://",], /* end */],
     }"""
     assert decode_json(
-        json_source(source), schema=dict[str, list[list[str]]]
+        json_source(source),
+        schema=dict[str, list[list[str]]],
     ) == FrozenOrderedDict({
-        "paths": [["a,]", "https://a/b/*x*/", 'quoted"://']]
+        "paths": [["a,]", "https://a/b/*x*/", 'quoted"://']],
     })
 
 

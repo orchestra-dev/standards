@@ -33,7 +33,10 @@ class UnreadableError(Exception):
 class Step(Protocol):
     @staticmethod
     def __call__(
-        context: Context, /, *, selected: Sequence[str]
+        context: Context,
+        /,
+        *,
+        selected: Sequence[str],
     ) -> Verdict: ...
 
 
@@ -62,7 +65,10 @@ class Definition:
 class DefinitionStep(Protocol):
     @staticmethod
     def __call__(
-        context: Context, /, *, definitions: Sequence[Definition]
+        context: Context,
+        /,
+        *,
+        definitions: Sequence[Definition],
     ) -> Verdict: ...
 
 
@@ -110,7 +116,8 @@ def unlocated(_lookup: ProgramLookup) -> None:
 
 
 NO_TOOLS: Final = Tools(
-    run=lambda _: Finished(status=NOT_STARTED), locate=unlocated
+    run=lambda _: Finished(status=NOT_STARTED),
+    locate=unlocated,
 )
 
 
@@ -125,10 +132,10 @@ class Context:
     jobs: int = 1
     tools: Tools = NO_TOOLS
     environment: FrozenOrderedDict[str, str] = field(
-        default_factory=FrozenOrderedDict
+        default_factory=FrozenOrderedDict,
     )
     languages: FrozenOrderedDict[Language, Files] = field(
-        default_factory=FrozenOrderedDict
+        default_factory=FrozenOrderedDict,
     )
 
 

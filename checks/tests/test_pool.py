@@ -2,9 +2,8 @@ from contextlib import ExitStack
 lazy from pathlib import Path
 
 import pytest
-from standards_testkit.fakes import Spy
-
 from checks.runtime.pool import PAUSE, cores, granted
+from standards_testkit.fakes import Spy
 
 
 def test_two_runs_started_together_share_a_pool_of_two(tmp_path: Path) -> None:

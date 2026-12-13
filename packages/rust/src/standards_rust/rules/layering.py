@@ -32,7 +32,9 @@ def issue(root: str, *, package: CargoPackage, problem: str) -> str:
 
 
 def layer_issues(
-    root: str, *, packages: Sequence[CargoPackage]
+    root: str,
+    *,
+    packages: Sequence[CargoPackage],
 ) -> Iterator[str]:
     return (
         issue(root, package=package, problem=f"{LAYER} is {problem}; {USE}")
@@ -42,7 +44,9 @@ def layer_issues(
 
 
 def coreless_issues(
-    root: str, *, packages: Sequence[CargoPackage]
+    root: str,
+    *,
+    packages: Sequence[CargoPackage],
 ) -> Iterator[str]:
     return (
         issue(root, package=package, problem=CORELESS)

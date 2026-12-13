@@ -4,15 +4,15 @@ lazy from collections.abc import Mapping, Sequence
 
 import pytest
 from checks.base.schema import EMPTY_MAPPING
+from standards_rust.languages.payloads import effects
+from standards_rust.rules.api import documents
+from standards_rust.rules.rustdoc import FunctionPointer, TraitObject
 from standards_testkit.fixes import assert_findings_name_the_fix
 from standards_testkit.helpers import entry, load
 from std.collections import FrozenList, FrozenOrderedDict
 from std.result import Ok
 from std.schema import JsonValue
 
-from standards_rust.languages.payloads import effects
-from standards_rust.rules.api import documents
-from standards_rust.rules.rustdoc import FunctionPointer, TraitObject
 from tests.texts import api_run, read_metadata
 
 ONLY_DATA: Final = (
@@ -56,8 +56,8 @@ def bound(trait: str, path: str = "", args: object = None) -> object:
                 "id": trait,
                 "path": path,
                 "args": args,
-            })
-        })
+            }),
+        }),
     })
 
 
@@ -67,8 +67,8 @@ def dyn(*traits: str) -> object:
             "traits": FrozenList(
                 FrozenOrderedDict({"trait": FrozenOrderedDict({"id": trait})})
                 for trait in traits
-            )
-        })
+            ),
+        }),
     })
 
 
@@ -83,7 +83,7 @@ def param(name: str, *bounds: object) -> object:
     return FrozenOrderedDict({
         "name": name,
         "kind": FrozenOrderedDict({
-            "type": FrozenOrderedDict({"bounds": FrozenList(bounds)})
+            "type": FrozenOrderedDict({"bounds": FrozenList(bounds)}),
         }),
     })
 
@@ -130,7 +130,9 @@ def item(name: str | None, line: int, **inner: object) -> object:
 
 
 def implementation(
-    line: int, items: Sequence[str] = (), **details: object
+    line: int,
+    items: Sequence[str] = (),
+    **details: object,
 ) -> object:
     return item(
         None,
@@ -206,7 +208,9 @@ def check(
     completed: bool = True,
 ) -> FrozenList[str]:
     outcome = api_run(
-        (document(index, version),), load(exceptions), completed=completed
+        (document(index, version),),
+        load(exceptions),
+        completed=completed,
     )
     if not any(line.startswith("exceptions.toml (") for line in outcome.lines):
         assert_findings_name_the_fix(outcome)
@@ -215,7 +219,8 @@ def check(
 
 def test_documents_for_the_named_library_packages() -> None:
     assert documents(
-        read_metadata(METADATA), packages=("demo-core", "io", "app")
+        read_metadata(METADATA),
+        packages=("demo-core", "io", "app"),
     ) == (DOC, "C:/work/target/doc/io.json")
 
 
@@ -227,12 +232,12 @@ def test_data_only_api_passes() -> None:
                 "angle_bracketed": FrozenOrderedDict({
                     "args": FrozenList((
                         FrozenOrderedDict({
-                            "type": FrozenOrderedDict({"primitive": "u8"})
+                            "type": FrozenOrderedDict({"primitive": "u8"}),
                         }),
-                    ))
-                })
+                    )),
+                }),
             }),
-        })
+        }),
     })
     index = FrozenOrderedDict({
         "10": function("plain", span(3), FrozenList((vector,))),
@@ -247,8 +252,8 @@ def test_data_only_api_passes() -> None:
             "name": "foreign",
             "inner": FrozenOrderedDict({
                 "function": FrozenOrderedDict({
-                    "header": FrozenOrderedDict({"is_async": True})
-                })
+                    "header": FrozenOrderedDict({"is_async": True}),
+                }),
             }),
         }),
     })
@@ -262,16 +267,16 @@ def test_every_way_to_hand_the_core_an_effect() -> None:
                 "3",
                 args=FrozenOrderedDict({
                     "parenthesized": FrozenOrderedDict({
-                        "inputs": FrozenList((pointer(),))
-                    })
+                        "inputs": FrozenList((pointer(),)),
+                    }),
                 }),
             ),
-        ))
+        )),
     })
     lines_bound = FrozenOrderedDict({
         "bound_predicate": FrozenOrderedDict({
-            "bounds": FrozenList((bound("4"),))
-        })
+            "bounds": FrozenList((bound("4"),)),
+        }),
     })
     index = FrozenOrderedDict({
         "20": function(
@@ -285,7 +290,7 @@ def test_every_way_to_hand_the_core_an_effect() -> None:
             span(6),
             FrozenList((
                 FrozenOrderedDict({
-                    "borrowed_ref": FrozenOrderedDict({"type": dyn("1", "2")})
+                    "borrowed_ref": FrozenOrderedDict({"type": dyn("1", "2")}),
                 }),
             )),
         ),
@@ -293,14 +298,17 @@ def test_every_way_to_hand_the_core_an_effect() -> None:
         "23": function("pointer", span(8), FrozenList((pointer(),))),
         "24": function("later", span(9), is_async=True),
         "25": function(
-            "lines", span(10), (), generics(where=FrozenList((lines_bound,)))
+            "lines",
+            span(10),
+            (),
+            generics(where=FrozenList((lines_bound,))),
         ),
         "26": function(
             "unknown",
             span(11),
             FrozenList((
                 FrozenOrderedDict({
-                    "impl_trait": FrozenList((bound("99", path="Mystery"),))
+                    "impl_trait": FrozenList((bound("99", path="Mystery"),)),
                 }),
             )),
         ),
@@ -309,7 +317,7 @@ def test_every_way_to_hand_the_core_an_effect() -> None:
             span(12),
             FrozenList((
                 FrozenOrderedDict({
-                    "impl_trait": FrozenList((bound("9", path="Odd"),))
+                    "impl_trait": FrozenList((bound("9", path="Odd"),)),
                 }),
             )),
         ),
@@ -318,7 +326,7 @@ def test_every_way_to_hand_the_core_an_effect() -> None:
             "Engine",
             14,
             struct=FrozenOrderedDict({
-                "generics": generics(param("S", bound("1")))
+                "generics": generics(param("S", bound("1"))),
             }),
         ),
         "32": FrozenOrderedDict({
@@ -329,7 +337,7 @@ def test_every_way_to_hand_the_core_an_effect() -> None:
                 "type_alias": FrozenOrderedDict({
                     "generics": generics(),
                     "type": pointer(),
-                })
+                }),
             }),
         }),
     })
@@ -352,7 +360,7 @@ def test_every_way_to_hand_the_core_an_effect() -> None:
 
 def test_an_unknown_trait_without_a_path_is_named_unknown() -> None:
     index = FrozenOrderedDict({
-        "20": function("port", span(5), FrozenList((dyn("99"),)))
+        "20": function("port", span(5), FrozenList((dyn("99"),))),
     })
     assert check(index) == (
         f"core/src/lib.rs:5: `port` takes a trait object `dyn <unknown trait>`{ONLY_DATA}",
@@ -367,28 +375,32 @@ def test_only_types_outside_function_pointers_are_decoded() -> None:
             "sig": FrozenOrderedDict({
                 "inputs": FrozenList((
                     FrozenOrderedDict({"dyn_trait": traits}),
-                ))
-            })
-        })
+                )),
+            }),
+        }),
     })
     assert FrozenList(effects(inside)) == (Ok(FunctionPointer()),)
     assert FrozenList(
-        effects([FrozenOrderedDict({"dyn_trait": traits}), inside])
+        effects([FrozenOrderedDict({"dyn_trait": traits}), inside]),
     ) == (Ok(TraitObject(traits=FrozenList())), Ok(FunctionPointer()))
 
 
 def test_impls() -> None:
     boxed_fn = FrozenOrderedDict({
         "angle_bracketed": FrozenOrderedDict({
-            "args": FrozenList((FrozenOrderedDict({"type": dyn("3")}),))
-        })
+            "args": FrozenList((FrozenOrderedDict({"type": dyn("3")}),)),
+        }),
     })
     index = FrozenOrderedDict({
         "1": item(
-            "Store", 19, trait=FrozenOrderedDict({"generics": generics()})
+            "Store",
+            19,
+            trait=FrozenOrderedDict({"generics": generics()}),
         ),
         "40": implementation(
-            20, ("41",), trait=FrozenOrderedDict({"id": "5", "args": boxed_fn})
+            20,
+            ("41",),
+            trait=FrozenOrderedDict({"id": "5", "args": boxed_fn}),
         ),
         "41": function("from", span(21), FrozenList((dyn(),))),
         "42": implementation(22, generics=generics(param("I", bound("4")))),
@@ -414,11 +426,13 @@ def test_impls() -> None:
                 "impl": FrozenOrderedDict({
                     "trait": FrozenOrderedDict({"id": "2"}),
                     "items": FrozenList(("51",)),
-                })
+                }),
             }),
         }),
         "51": function(
-            "not_foreign_impl_member", span(29), FrozenList((pointer(),))
+            "not_foreign_impl_member",
+            span(29),
+            FrozenList((pointer(),)),
         ),
     })
     assert check(index) == (
@@ -433,7 +447,9 @@ def test_impls() -> None:
 def test_findings_are_deduplicated_and_sorted() -> None:
     index = FrozenOrderedDict({
         "60": function(
-            "z", span(1, "b.rs"), FrozenList((pointer(), pointer()))
+            "z",
+            span(1, "b.rs"),
+            FrozenList((pointer(), pointer())),
         ),
         "61": function("a", span(9), FrozenList((pointer(),))),
         "62": function("b", span(3), FrozenList((pointer(),))),
@@ -514,7 +530,8 @@ def test_untested_format() -> None:
 
 def test_an_api_exception_stays_live_until_the_last_match_disappears() -> None:
     entries = entry("core/**/*.rs", rule="api") + entry(
-        "core/src/lib.rs", rule="api"
+        "core/src/lib.rs",
+        rule="api",
     )
     assert check(EXCEPTED_INDEX, entries) == ("All checks passed",)
     broad, exact, summary = check(EMPTY_MAPPING, entries)

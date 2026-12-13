@@ -141,10 +141,11 @@ def test_a_name_on_package_json_that_matches_no_knip_finding_fails_as_stale() ->
 
 @pytest.mark.parametrize("unused_package", FrozenList((False, True)))
 def test_knip_checks_the_dependencies_of_the_fallback_stryker_config(
-    *, unused_package: bool
+    *,
+    unused_package: bool,
 ) -> None:
     found = outcome(
-        "fallback-stryker-unused" if unused_package else "fallback-stryker"
+        "fallback-stryker-unused" if unused_package else "fallback-stryker",
     )
     text = shown(found)
     assert passes(found) is not unused_package, text
@@ -208,7 +209,7 @@ def test_knip_reports_an_unused_exception_after_its_finding_is_removed() -> (
     found = outcome("stale-unused-exception")
     assert not passes(found)
     assert "exceptions.toml (packages/core/src/index.ts, unused)" in shown(
-        found
+        found,
     )
 
 
@@ -220,7 +221,8 @@ def test_knip_reports_an_unused_exception_after_its_finding_is_removed() -> (
     )),
 )
 def test_a_misformatted_file_fails_format_naming_it(
-    name: str, path: str
+    name: str,
+    path: str,
 ) -> None:
     found = outcome(name)
     assert not passes(found)
@@ -238,7 +240,9 @@ def test_a_break_of_each_kind_of_rule_fails_lint_naming_the_rule() -> None:
 
 
 @pytest.mark.parametrize(
-    "strict", FrozenList((True, False)), ids=FrozenList(("strict", "loose"))
+    "strict",
+    FrozenList((True, False)),
+    ids=FrozenList(("strict", "loose")),
 )
 def test_boolean_assertions_require_strict_matchers(*, strict: bool) -> None:
     found = outcome("strict-booleans" if strict else "loose-booleans")
@@ -246,7 +250,7 @@ def test_boolean_assertions_require_strict_matchers(*, strict: bool) -> None:
     if not strict:
         assert (
             "\n".join(found.lines).count(
-                "vitest(prefer-strict-boolean-matchers)"
+                "vitest(prefer-strict-boolean-matchers)",
             )
             == 2
         )
@@ -304,7 +308,9 @@ def test_a_break_of_each_react_and_jsx_plugin_fails_lint_naming_the_rule() -> (
     )),
 )
 def test_a_floating_effect_or_a_type_error_fails_types(
-    name: str, path: str, diagnostic: str
+    name: str,
+    path: str,
+    diagnostic: str,
 ) -> None:
     found = outcome(name)
     text = shown(found)
@@ -358,7 +364,8 @@ def test_an_async_function_returning_a_promise_unawaited_only_reports_the_async_
     )),
 )
 def test_an_exception_clears_its_rule_in_its_file_alone(
-    kind: str, finding: str
+    kind: str,
+    finding: str,
 ) -> None:
     assert passes(outcome(f"excepted-{kind}", "exceptions"))
     found = outcome(f"excepted-{kind}")
@@ -377,7 +384,8 @@ def test_an_exception_clears_its_rule_in_its_file_alone(
     )),
 )
 def test_a_test_not_on_it_of_effect_vitest_fails_lint(
-    name: str, rule: str
+    name: str,
+    rule: str,
 ) -> None:
     found = outcome(f"test-on-{name}")
     lines = "\n".join(found.lines)

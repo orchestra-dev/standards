@@ -8,9 +8,8 @@ from checks.plan.end_to_end import E2E_RUNS, STARTS_OWN_PROGRAM
 from checks.runtime.process import SUBPROCESSES
 from standards_testkit import shells
 from standards_testkit.worktrees import tracked_project
-from std.collections import FrozenOrderedDict
-
 from standards_typescript.languages.typescript import rule_scans
+from std.collections import FrozenOrderedDict
 
 SUITE: Final = "tests/cli.test.ts"
 RUN: Final = 'spawn("node", ["dist/cli.js"]);\n'
@@ -32,7 +31,9 @@ def checked(root: Path, *, runs: int, declared: str) -> Verdict:
 
 def test_an_e2e_suite_starts_the_program_up_to_the_cap(tmp_path: Path) -> None:
     found = checked(
-        tmp_path, runs=E2E_RUNS, declared=f'[[e2e]]\npath = "{SUITE}"\n'
+        tmp_path,
+        runs=E2E_RUNS,
+        declared=f'[[e2e]]\npath = "{SUITE}"\n',
     )
     assert found.status == Passed()
 
@@ -41,7 +42,9 @@ def test_an_e2e_suite_past_the_cap_fails_on_its_last_run(
     tmp_path: Path,
 ) -> None:
     found = checked(
-        tmp_path, runs=E2E_RUNS + 1, declared=f'[[e2e]]\npath = "{SUITE}"\n'
+        tmp_path,
+        runs=E2E_RUNS + 1,
+        declared=f'[[e2e]]\npath = "{SUITE}"\n',
     )
     assert found.status == Failed()
     (finding,) = found.findings

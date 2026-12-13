@@ -360,7 +360,8 @@ def laid(project: Path) -> Path:
     members = ", ".join(f'"{name}"' for name in CASES)
     project.mkdir(parents=True)
     _ = (project / "Cargo.toml").write_text(
-        f'[workspace]\nresolver = "3"\nmembers = [{members}]\n', newline="\n"
+        f'[workspace]\nresolver = "3"\nmembers = [{members}]\n',
+        newline="\n",
     )
     for name, case in CASES.items():
         crate = project / name
@@ -391,7 +392,9 @@ def crate_findings(tmp_path_factory: pytest.TempPathFactory) -> FrozenList[str]:
         "cases",
     )
     verdict = checked(
-        "rust", check="lint", given=real(project, tools=SUBPROCESSES)
+        "rust",
+        check="lint",
+        given=real(project, tools=SUBPROCESSES),
     )
     return FrozenList(
         f"{found.path}:{found.line}: {found.rule}" for found in verdict.findings
@@ -407,7 +410,9 @@ def test_every_finding_belongs_to_a_case(crate_findings: Sequence[str]) -> None:
 
 @pytest.mark.parametrize(("name", "case"), CASES.items())
 def test_the_profile_reports_each_case_only_in_its_failing_file(
-    name: str, case: Case, crate_findings: Sequence[str]
+    name: str,
+    case: Case,
+    crate_findings: Sequence[str],
 ) -> None:
     reported = sorted(
         finding.removeprefix(f"{name}/")

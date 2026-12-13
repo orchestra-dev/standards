@@ -1,11 +1,6 @@
 from typing import Final
 
 import pytest
-from standards_testkit.fixes import assert_lines_name_the_fix
-from standards_testkit.helpers import entry, load, ok
-from std.collections import FrozenList, FrozenOrderedDict
-from std.result import Ok
-
 from checks.rules.repository import run_steps
 from checks.runtime.decoder import decode_yaml
 from checks.runtime.payloads import (
@@ -16,6 +11,11 @@ from checks.runtime.payloads import (
     StepFile,
     workflow,
 )
+from standards_testkit.fixes import assert_lines_name_the_fix
+from standards_testkit.helpers import entry, load, ok
+from std.collections import FrozenList, FrozenOrderedDict
+from std.result import Ok
+
 from tests.texts import workflows_run
 
 PATH: Final = ".github/workflows/ci.yml"
@@ -35,7 +35,7 @@ def faults(script: str, shell: str | None = None) -> str:
     found = findings(
         PATH,
         file=StepFile(
-            jobs=FrozenOrderedDict({"build": Job(steps=FrozenList((step,)))})
+            jobs=FrozenOrderedDict({"build": Job(steps=FrozenList((step,)))}),
         ),
     )
     assert_lines_name_the_fix(found)
@@ -112,7 +112,8 @@ def test_a_fault_is_named_once_a_step() -> None:
 
 
 @pytest.mark.parametrize(
-    "shell", FrozenList(("python", "pwsh", "sh", "bash -e {0}"))
+    "shell",
+    FrozenList(("python", "pwsh", "sh", "bash -e {0}")),
 )
 def test_a_step_runs_under_bash_alone(shell: str) -> None:
     assert faults("make", shell) == f"`shell: {shell}`"
@@ -124,7 +125,7 @@ def test_every_place_a_shell_is_set_is_checked() -> None:
     file = StepFile(
         defaults=python,
         jobs=FrozenOrderedDict({
-            "build": Job(defaults=python, steps=FrozenList((Step(),)))
+            "build": Job(defaults=python, steps=FrozenList((Step(),))),
         }),
         runs=Runs(using="composite", steps=FrozenList((scripted,))),
     )
@@ -151,7 +152,8 @@ def test_a_composite_action_without_steps_keeps_its_runner() -> None:
     action = decode_yaml("runs:\n  using: composite\n", schema=StepFile)
     assert action == Ok(StepFile(runs=Runs(using="composite")))
     assert not findings(
-        "action.yml", file=StepFile(runs=Runs(using="composite"))
+        "action.yml",
+        file=StepFile(runs=Runs(using="composite")),
     )
 
 
@@ -187,6 +189,8 @@ def test_the_workflows_check_reports_and_excepts_a_run_step() -> None:
     excepting = load(entry(PATH, rule="workflows/run"))
     assert workflows_run("", excepting, files).status == 0
     stale = workflows_run(
-        "", excepting, FrozenOrderedDict({PATH: "on: push\n"})
+        "",
+        excepting,
+        FrozenOrderedDict({PATH: "on: push\n"}),
     )
     assert "matches no finding" in next(iter(stale.lines))

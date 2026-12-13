@@ -3,7 +3,8 @@ from re import IGNORECASE, MULTILINE
 from typing import Final
 
 TYPESCRIPT: Final = re.compile(
-    r"^language: *typescript *$", IGNORECASE | MULTILINE
+    r"^language: *typescript *$",
+    IGNORECASE | MULTILINE,
 )
 
 

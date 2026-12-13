@@ -6,10 +6,6 @@ from checks.base import ast_grep
 from checks.base.values import Outcome, Passed, Verdict
 from checks.rules.repository.policy import Policy
 from checks.runtime import schemas
-from standards_testkit.helpers import excepted, ok
-from std.collections import FrozenList, FrozenOrderedDict
-lazy from standards_testkit.catalogued import Case
-
 from standards_rust.rules import core_crates, scip, unused_public
 from standards_rust.rules.cargo import package_roots
 from standards_rust.rules.catalog import RUST_CODE
@@ -17,6 +13,10 @@ from standards_rust.rules.drift import RUST
 from standards_rust.rules.public_items import public_wanted, read_public
 from standards_rust.rules.tool_output import clippy_findings
 from standards_rust.rules.verdicts import nextest_verdict
+from standards_testkit.helpers import excepted, ok
+from std.collections import FrozenList, FrozenOrderedDict
+lazy from standards_testkit.catalogued import Case
+
 from tests.cases import (
     DIAGNOSTICS,
     INDEX,
@@ -60,20 +60,23 @@ def cored(case: Case, project: Project) -> Outcome:
             files=FrozenList(project),
             sources=project,
             exceptions=excepted(project),
-        )
+        ),
     )
 
 
 def policed(_: Case, project: Project) -> Outcome:
     asked = Policy(
-        configuration=RUST, standards="/std", files=FrozenList(project)
+        configuration=RUST,
+        standards="/std",
+        files=FrozenList(project),
     )
     return policy_run(asked, project)
 
 
 def linted(case: Case, _: Project) -> Outcome:
     findings = clippy_findings(
-        ROOT, messages=compiler_messages(text(case, LINT))
+        ROOT,
+        messages=compiler_messages(text(case, LINT)),
     )
     return Outcome(status=int(bool(findings)), findings=findings)
 
@@ -81,7 +84,9 @@ def linted(case: Case, _: Project) -> Outcome:
 def tested(case: Case, _: Project) -> Outcome:
     found = nextest_run(text(case, JUNIT))
     verdict = nextest_verdict(
-        found.findings, stale=Verdict(status=Passed()), retried=found.flaky
+        found.findings,
+        stale=Verdict(status=Passed()),
+        retried=found.flaky,
     )
     return Outcome(
         status=int(not isinstance(verdict.status, Passed)),
@@ -93,13 +98,14 @@ def unused(case: Case, project: Project) -> Outcome:
     roots = package_roots(read_metadata(text(case, METADATA_JSON)))
     source = text(case, RUSTDOC)
     items = read_public(
-        source, records=staged(partial(public_wanted, (source,)))
+        source,
+        records=staged(partial(public_wanted, (source,))),
     )
     documents = ok(scip.index(bytes.fromhex(text(case, INDEX))))
     return unused_public.run(
         unused_public.workspace(documents, roots=roots, texts=project),
         libraries=ok(
-            unused_public.rooted_libraries((("core", ok(items)),), roots=roots)
+            unused_public.rooted_libraries((("core", ok(items)),), roots=roots),
         ),
         exceptions=excepted(project),
         completed=True,
@@ -118,9 +124,10 @@ def scanned(case: Case, project: Project) -> Outcome:
             ),
             exceptions=excepted(project),
             records=schemas.known(
-                schemas.DECODERS, wanted=ast_grep.wanted(report)
+                schemas.DECODERS,
+                wanted=ast_grep.wanted(report),
             ),
-        )
+        ),
     )
 
 

@@ -3,9 +3,8 @@ from typing import Final
 import pytest
 from checks.base.ast_grep import Match
 from checks.base.items import UNNAMED
-from std.collections import FrozenList, FrozenOrderedDict
-
 from standards_python.rules.hook_bases import OWN_HOOK_BASE, from_own_package
+from std.collections import FrozenList, FrozenOrderedDict
 
 PATH: Final = "src/app/shell/exporters.py"
 HOOK: Final = "@final\nclass CsvExporter({base}):\n    pass\n"
@@ -24,8 +23,9 @@ def kept(imports: str, *, base: str, rule: str = OWN_HOOK_BASE) -> bool:
     )
     return bool(
         from_own_package(
-            FrozenList((match,)), sources=FrozenOrderedDict({PATH: text})
-        )
+            FrozenList((match,)),
+            sources=FrozenOrderedDict({PATH: text}),
+        ),
     )
 
 
@@ -40,7 +40,8 @@ def kept(imports: str, *, base: str, rule: str = OWN_HOOK_BASE) -> bool:
     )),
 )
 def test_a_hook_base_from_the_file_s_own_package_is_kept(
-    imports: str, base: str
+    imports: str,
+    base: str,
 ) -> None:
     assert kept(imports, base=base)
 
@@ -54,7 +55,8 @@ def test_a_hook_base_from_the_file_s_own_package_is_kept(
     )),
 )
 def test_a_hook_base_from_another_package_is_dropped(
-    imports: str, base: str
+    imports: str,
+    base: str,
 ) -> None:
     assert not kept(imports, base=base)
 

@@ -52,7 +52,9 @@ def result(issues: Sequence[Issue]) -> Outcome:
 
 
 def lint_findings(
-    diagnostics: Sequence[Diagnostic], *, entries: Sequence[ExceptionEntry]
+    diagnostics: Sequence[Diagnostic],
+    *,
+    entries: Sequence[ExceptionEntry],
 ) -> Iterator[Finding]:
     for item in diagnostics:
         path = normalized(item.filename)
@@ -67,7 +69,10 @@ def lint_findings(
 
 
 def purity_findings(
-    message: str, *, path: str, entries: Sequence[ExceptionEntry]
+    message: str,
+    *,
+    path: str,
+    entries: Sequence[ExceptionEntry],
 ) -> Iterator[Finding]:
     module = IMPORT.search(message)
     if module is None or module.group(1).startswith("."):
@@ -88,7 +93,9 @@ class Audit:
 
 
 def lint_report(
-    audit: Audit, *, files: Sequence[str]
+    audit: Audit,
+    *,
+    files: Sequence[str],
 ) -> Result[tuple[Sequence[Diagnostic], FrozenList[str]], Malformed]:
     report = audit.report
     if isinstance(report, Err):
@@ -119,7 +126,9 @@ class LintAudit:
 
 
 def lint_entries(
-    audit: LintAudit, *, exceptions: Exceptions
+    audit: LintAudit,
+    *,
+    exceptions: Exceptions,
 ) -> Result[FrozenList[ExceptionEntry], Malformed]:
     entries = audited_entries("lint", exceptions=exceptions)
     rules = audit.untyped_rules
@@ -133,12 +142,15 @@ def lint_entries(
         if rule.type_aware
     )
     return Ok(
-        FrozenList(entry for entry in entries if entry.rule not in skipped)
+        FrozenList(entry for entry in entries if entry.rule not in skipped),
     )
 
 
 def lint(
-    audit: LintAudit, *, files: Sequence[str], exceptions: Exceptions
+    audit: LintAudit,
+    *,
+    files: Sequence[str],
+    exceptions: Exceptions,
 ) -> Result[Outcome, Malformed]:
     audited = lint_entries(audit, exceptions=exceptions)
     if isinstance(audited, Err):
@@ -151,7 +163,7 @@ def lint(
     found = FrozenList(lint_findings(diagnostics, entries=entries))
     if audit.imports is None:
         return Ok(
-            result(stale_exceptions(entries, found=found, unchecked=unchecked))
+            result(stale_exceptions(entries, found=found, unchecked=unchecked)),
         )
     imports = lint_report(audit.imports, files=files)
     if isinstance(imports, Err):
@@ -167,8 +179,8 @@ def lint(
                 found=found
                 + FrozenList(lint_findings(imported, entries=layer_entries)),
                 unchecked=unchecked + unchecked_imports,
-            )
-        )
+            ),
+        ),
     )
 
 
@@ -180,7 +192,9 @@ def layer_entry(entry: ExceptionEntry) -> bool:
 
 
 def audited_entries(
-    family: str, *, exceptions: Exceptions
+    family: str,
+    *,
+    exceptions: Exceptions,
 ) -> FrozenList[ExceptionEntry]:
     entries = exceptions.entries
     if family == "lint":
@@ -221,7 +235,8 @@ def knip(
     return Ok(
         result(
             stale_exceptions(
-                audited_entries(UNUSED, exceptions=exceptions), found=found
-            )
-        )
+                audited_entries(UNUSED, exceptions=exceptions),
+                found=found,
+            ),
+        ),
     )

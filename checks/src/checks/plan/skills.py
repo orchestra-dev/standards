@@ -242,7 +242,10 @@ def subject(language: Language) -> str:
 
 
 def topic_lines(
-    topic: Topic, *, members: Sequence[Guidance], level: str = "##"
+    topic: Topic,
+    *,
+    members: Sequence[Guidance],
+    level: str = "##",
 ) -> Iterator[str]:
     yield f"{level} {topic.name.replace('_', ' ').capitalize()}"
     yield ""
@@ -321,7 +324,10 @@ def skill_text(skill: Skill) -> str:
 
 
 def fenced(
-    snippet: Snippet, *, language: Language, label: str
+    snippet: Snippet,
+    *,
+    language: Language,
+    label: str,
 ) -> Iterator[str]:
     yield f"{label}:"
     yield ""
@@ -409,5 +415,5 @@ def drifted(
             )
             for path in sorted(paths)
             if wanted.get(path) != committed.get(path)
-        )
+        ),
     )

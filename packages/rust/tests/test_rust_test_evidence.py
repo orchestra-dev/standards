@@ -5,10 +5,10 @@ lazy from collections.abc import Mapping, Sequence
 import pytest
 from checks.base.schema import EMPTY_MAPPING
 from checks.base.values import Finding, Outcome
+from standards_rust.rules.evidence import NextestRun, mutation_run
 from standards_testkit.helpers import entry, excepted, ok
 from std.collections import FrozenList, FrozenOrderedDict
 
-from standards_rust.rules.evidence import NextestRun, mutation_run
 from tests.texts import flaky_run, mutants_run, nextest_run
 
 
@@ -51,7 +51,7 @@ def test_nextest_reports_the_first_outcome_of_each_case() -> None:
             Finding(rule="nextest:failure", message="app fails: boom"),
             Finding(rule="nextest:error", message="app errs: abort"),
             Finding(rule="nextest:failure", message="app bare: "),
-        ))
+        )),
     )
 
 
@@ -77,7 +77,8 @@ def mutated(texts: Mapping[str, str]) -> Outcome:
 
 def test_nextest_checks_exceptions_against_the_tool_filter() -> None:
     entries = entry("cases::{first,second}", rule="flaky") + entry(
-        "old_*", rule="flaky"
+        "old_*",
+        rule="flaky",
     )
     texts = FrozenOrderedDict({
         "exceptions.toml": entries,
@@ -90,17 +91,18 @@ def test_nextest_checks_exceptions_against_the_tool_filter() -> None:
                         "testcases": FrozenOrderedDict({
                             "cases::first": FrozenOrderedDict({
                                 "filter-match": FrozenOrderedDict({
-                                    "status": "matches"
-                                })
-                            })
+                                    "status": "matches",
+                                }),
+                            }),
                         }),
-                    })
-                })
+                    }),
+                }),
             }),
             default=dict,
         ),
         "empty.json": dumps(
-            FrozenOrderedDict({"rust-suites": EMPTY_MAPPING}), default=dict
+            FrozenOrderedDict({"rust-suites": EMPTY_MAPPING}),
+            default=dict,
         ),
     })
     outcome = flaky(
@@ -113,11 +115,11 @@ def test_nextest_checks_exceptions_against_the_tool_filter() -> None:
     assert "exceptions.toml (old_*, flaky)" in first
     assert summary == "Found 1 issues"
     passed = texts | FrozenOrderedDict({
-        "junit.xml": junit(case("cases::first"))
+        "junit.xml": junit(case("cases::first")),
     })
     assert flaky(passed, ("cases::{first,second}", "matches.json")).status == 1
     failed = texts | FrozenOrderedDict({
-        "junit.xml": junit(case("cases::first", "failure"))
+        "junit.xml": junit(case("cases::first", "failure")),
     })
     assert flaky(failed, ("cases::{first,second}", "matches.json")).status == 0
 
@@ -132,8 +134,8 @@ def test_nextest_does_not_use_a_skipped_suite_as_evidence() -> None:
                     "app": FrozenOrderedDict({
                         "status": "skipped",
                         "testcases": EMPTY_MAPPING,
-                    })
-                })
+                    }),
+                }),
             }),
             default=dict,
         ),
@@ -148,7 +150,7 @@ def mutation_report(file: str, name: str, summary: str) -> Mapping[str, object]:
                 "file": file,
                 "name": name,
                 "package": "app",
-            })
+            }),
         }),
         "summary": summary,
     })
@@ -168,7 +170,7 @@ def test_a_missed_mutant_is_counted_and_listed_but_passes() -> None:
                     "package": "app",
                     "name": "slow",
                     "span": FrozenOrderedDict({
-                        "start": FrozenOrderedDict({"line": 7, "column": 5})
+                        "start": FrozenOrderedDict({"line": 7, "column": 5}),
                     }),
                 }),
                 FrozenOrderedDict({
@@ -193,14 +195,14 @@ def test_a_missed_mutant_is_counted_and_listed_but_passes() -> None:
                                     "start": FrozenOrderedDict({
                                         "line": 7,
                                         "column": 5,
-                                    })
+                                    }),
                                 }),
-                            })
+                            }),
                         }),
                         "summary": "Timeout",
                     }),
                     mutation_report("src/core.rs", "caught", "CaughtMutant"),
-                ))
+                )),
             }),
             default=dict,
         ),
@@ -227,7 +229,7 @@ def test_mutation_distinguishes_no_mutants_from_an_incomplete_report() -> None:
                 }),
             )),
             default=dict,
-        )
+        ),
     })
     assert mutated(listed).status == 1
 
@@ -244,17 +246,17 @@ def test_nextest_does_not_use_unrun_matching_tests_as_evidence() -> None:
                         "testcases": FrozenOrderedDict({
                             "cases::first": FrozenOrderedDict({
                                 "filter-match": FrozenOrderedDict({
-                                    "status": "matches"
-                                })
+                                    "status": "matches",
+                                }),
                             }),
                             "cases::other": FrozenOrderedDict({
                                 "filter-match": FrozenOrderedDict({
-                                    "status": "matches"
-                                })
+                                    "status": "matches",
+                                }),
                             }),
                         }),
-                    })
-                })
+                    }),
+                }),
             }),
             default=dict,
         ),
@@ -293,7 +295,8 @@ def test_a_failed_trial_or_baseline_makes_the_run_incomplete(
             default=dict,
         ),
         "outcomes.json": dumps(
-            FrozenOrderedDict({"outcomes": outcomes}), default=dict
+            FrozenOrderedDict({"outcomes": outcomes}),
+            default=dict,
         ),
     })
     assert mutated(texts).lines == (
@@ -306,8 +309,9 @@ def test_a_failed_trial_or_baseline_makes_the_run_incomplete(
     ))
     finished = texts | FrozenOrderedDict({
         "outcomes.json": dumps(
-            FrozenOrderedDict({"outcomes": complete}), default=dict
-        )
+            FrozenOrderedDict({"outcomes": complete}),
+            default=dict,
+        ),
     })
     assert mutated(finished).lines == ("app: 1 killed, 0 survived, 0 untested",)
 
@@ -324,12 +328,12 @@ def test_a_passed_test_with_output_is_evidence() -> None:
                         "testcases": FrozenOrderedDict({
                             "cases::first": FrozenOrderedDict({
                                 "filter-match": FrozenOrderedDict({
-                                    "status": "matches"
-                                })
-                            })
+                                    "status": "matches",
+                                }),
+                            }),
                         }),
-                    })
-                })
+                    }),
+                }),
             }),
             default=dict,
         ),

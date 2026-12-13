@@ -45,14 +45,16 @@ from standards_python.rules.source import (
 )
 
 HASH_ORDERED_SET: Final = Rule(
-    code="IMM004", advice="iterates in hash order, which changes per process"
+    code="IMM004",
+    advice="iterates in hash order, which changes per process",
 )
 UNORDERED_ANNOTATION: Final = Rule(
     code="IMM005",
     advice="promises no order; fix: use OrderedSet or OrderedCollection from std.collections, or Container for membership only",
 )
 UNNAMED_COLLECTION: Final = Rule(
-    code="IMM006", advice="has a name in std.collections"
+    code="IMM006",
+    advice="has a name in std.collections",
 )
 RAW_ELEMENT_ACCESS: Final = Rule(
     code="IMM007",
@@ -133,14 +135,18 @@ def every_annotation(tree: Module) -> Iterator[expr]:
 
 
 def annotation_nodes(
-    annotation: expr, *, anchor: expr | None = None
+    annotation: expr,
+    *,
+    anchor: expr | None = None,
 ) -> Iterator[tuple[expr, expr]]:
     for node in walk(annotation):
         yield from annotation_node(node, anchor=anchor)
 
 
 def annotation_node(
-    node: AST, *, anchor: expr | None
+    node: AST,
+    *,
+    anchor: expr | None,
 ) -> Iterator[tuple[expr, expr]]:
     if isinstance(node, Constant) and isinstance(node.value, str):
         for parsed in unquoted(node.value):
@@ -251,7 +257,8 @@ def own_lookups(owner: ClassDef) -> Iterator[AST]:
     for method in owner.body:
         match method:
             case FunctionDef(
-                name="__getitem__", args=arguments(args=[receiver, *_])
+                name="__getitem__",
+                args=arguments(args=[receiver, *_]),
             ):
                 yield from (
                     node
@@ -279,7 +286,8 @@ def raw_element_accesses(tree: Module) -> Iterator[Finding]:
             message=rule.advice,
         )
         for node in subscriptions(
-            tree, annotations=FrozenList(every_annotation(tree))
+            tree,
+            annotations=FrozenList(every_annotation(tree)),
         )
         if node not in own
     )

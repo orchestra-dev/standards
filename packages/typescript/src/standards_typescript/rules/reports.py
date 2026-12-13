@@ -23,7 +23,7 @@ def stryker_tally(statuses: Sequence[str]) -> Tally:
     return tallied(
         FrozenList(
             fate for status in statuses if (fate := STRYKER_FATES.get(status))
-        )
+        ),
     )
 
 

@@ -3,11 +3,10 @@ from typing import Final
 import pytest
 from checks.base.catalog import validate
 from checks.base.exceptions import Issue
+from standards_rust.rules.catalog import RUST_RULES
 from standards_testkit.fixes import assert_each_names_the_fix
 from standards_testkit.helpers import entry, load
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
-
-from standards_rust.rules.catalog import RUST_RULES
 
 CATALOGS: Final = FrozenOrderedDict({"rust": RUST_RULES})
 
@@ -19,7 +18,7 @@ def test_validate_names_the_fix_for_each_entry_that_applies_to_nothing() -> (
         entry("src/lib.rs", rule="Bad-Rule")
         + entry("gone/**", rule="dead_code")
         + entry("src/lib.rs", rule="clippy::b")
-        + entry("src/lib.rs", rule="clippy::a")
+        + entry("src/lib.rs", rule="clippy::a"),
     )
     issues = validate(
         RUST_RULES,

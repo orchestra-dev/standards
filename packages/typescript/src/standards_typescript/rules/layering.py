@@ -205,12 +205,14 @@ def manifests(files: Sequence[str]) -> FrozenList[str]:
     return FrozenList(
         FrozenOrderedSet(
             manifest(folder) for file in files for folder in folders(file)
-        )
+        ),
     )
 
 
 def package_at(
-    manifests: Manifests, *, folder: str
+    manifests: Manifests,
+    *,
+    folder: str,
 ) -> Result[Package | Unknown, Malformed]:
     path = manifest(folder)
     loaded = load_package_json(manifests.get(path), path=path)
@@ -232,13 +234,16 @@ def nearest(file: str, *, manifests: Mapping[str, object]) -> str:
 
 
 def placed(
-    files: Sequence[str], *, manifests: Manifests
+    files: Sequence[str],
+    *,
+    manifests: Manifests,
 ) -> Result[Placed, Malformed]:
     found = collected(
         Ok((file, at.value))
         if isinstance(
             at := package_at(
-                manifests, folder=nearest(file, manifests=manifests)
+                manifests,
+                folder=nearest(file, manifests=manifests),
             ),
             Ok,
         )
@@ -258,7 +263,7 @@ def placed(
             unknown=FrozenOrderedSet(
                 at for _, at in located if not isinstance(at, Package)
             ),
-        )
+        ),
     )
 
 
@@ -267,7 +272,7 @@ def packages_of(placed: Sequence[Placement]) -> FrozenList[Package]:
         FrozenOrderedDict(
             (placement.package.folder, placement.package)
             for placement in placed
-        ).values()
+        ).values(),
     )
 
 
@@ -289,7 +294,7 @@ def alternatives(glob: str) -> FrozenList[str]:
         alternative
         for choice in found.group(1).split(",")
         for alternative in alternatives(
-            f"{glob[: found.start()]}{choice}{glob[found.end() :]}"
+            f"{glob[: found.start()]}{choice}{glob[found.end() :]}",
         )
     )
 
@@ -307,7 +312,10 @@ def code(files: Sequence[str]) -> FrozenList[str]:
 
 
 def run(
-    files: Sequence[str], *, manifests: Manifests, ui: bool
+    files: Sequence[str],
+    *,
+    manifests: Manifests,
+    ui: bool,
 ) -> Result[Outcome, Malformed]:
     located = placed(files, manifests=manifests)
     if isinstance(located, Err):
@@ -324,7 +332,7 @@ def placed_listing(found: Placed, *, ui: bool) -> Outcome:
                 placement.file.as_posix()
                 for placement in found.placements
                 if placement.package.layer == Layer.UI
-            )
+            ),
         )
     items = FrozenList(
         Mapped(
@@ -338,7 +346,9 @@ def placed_listing(found: Placed, *, ui: bool) -> Outcome:
 
 
 def outer_files(
-    layer_map: Result[Sequence[Mapped], Malformed], *, path: str
+    layer_map: Result[Sequence[Mapped], Malformed],
+    *,
+    path: str,
 ) -> Result[FrozenList[str], Malformed]:
     match layer_map:
         case Err(error):
@@ -349,7 +359,7 @@ def outer_files(
                     item.path.as_posix()
                     for item in layer_map.value
                     if item.layer in OUTER_LAYERS
-                )
+                ),
             )
 
 
@@ -393,7 +403,7 @@ def core_paths(allowed: Sequence[str]) -> FrozenList[object]:
                 "importNames": FrozenList(HASHED),
                 "message": UNORDERED,
             }),
-        )
+        ),
     )
     return FrozenList((
         *barrel,
@@ -421,7 +431,9 @@ def core_paths(allowed: Sequence[str]) -> FrozenList[object]:
 
 
 def import_pattern(
-    group: Sequence[str], *, message: str
+    group: Sequence[str],
+    *,
+    message: str,
 ) -> Mapping[str, object]:
     return FrozenOrderedDict({
         "group": FrozenList(group),
@@ -431,7 +443,10 @@ def import_pattern(
 
 
 def core_rule(
-    core: Sequence[str], *, allowed: Sequence[str], relative: Sequence[str]
+    core: Sequence[str],
+    *,
+    allowed: Sequence[str],
+    relative: Sequence[str],
 ) -> object:
     group = (
         "**",
@@ -587,7 +602,9 @@ def folder_glob(folder: str) -> str:
 
 
 def nested_in(
-    package: Package, *, packages: Sequence[Package]
+    package: Package,
+    *,
+    packages: Sequence[Package],
 ) -> FrozenList[str]:
     return FrozenList(
         folder_glob(other.folder)
@@ -664,7 +681,9 @@ def denied_layers(layer: Layer) -> FrozenOrderedSet[Layer]:
 
 
 def local_paths(
-    names: Sequence[str], *, message: str
+    names: Sequence[str],
+    *,
+    message: str,
 ) -> FrozenList[FrozenOrderedDict[str, str]]:
     return FrozenList(
         FrozenOrderedDict({"name": name, "message": message}) for name in names
@@ -708,7 +727,10 @@ def escapes(target: str) -> bool:
 
 
 def relative_imports(
-    placement: Placement, *, packages: Sequence[Package], source: str | None
+    placement: Placement,
+    *,
+    packages: Sequence[Package],
+    source: str | None,
 ) -> FrozenList[str]:
     directory = placement.file.parent
     denied = denied_layers(placement.package.layer)
@@ -716,16 +738,19 @@ def relative_imports(
         FrozenOrderedSet(
             name
             for name in local_specifiers(
-                placement.file.as_posix(), source=source
+                placement.file.as_posix(),
+                source=source,
             )
             if not escapes(target := normalized(f"{directory}/{name}"))
             and target_layer(target, packages=packages) in denied
-        )
+        ),
     )
 
 
 def allowed_imports(
-    placement: Placement, *, exceptions: Exceptions
+    placement: Placement,
+    *,
+    exceptions: Exceptions,
 ) -> FrozenList[str]:
     if placement.package.layer != Layer.CORE:
         return FrozenList()
@@ -808,11 +833,14 @@ def import_overrides(
                     packages=packages,
                     allowed=policy.allowed,
                     relative=policy.relative,
-                )
+                ),
             ),
         )
         for policy, files in adjusted(
-            placed, packages=packages, exceptions=exceptions, texts=texts
+            placed,
+            packages=packages,
+            exceptions=exceptions,
+            texts=texts,
         ).items()
     )
     return layers + per_file

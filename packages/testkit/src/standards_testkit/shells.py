@@ -63,7 +63,9 @@ def context(
     environment: Mapping[str, str] = NO_ENVIRONMENT,
 ) -> Context:
     kept = logs_of(
-        project, logs=logs, beside=(project.parent / "logs").is_dir()
+        project,
+        logs=logs,
+        beside=(project.parent / "logs").is_dir(),
     )
     return Context(
         project=str(project),

@@ -3,11 +3,11 @@ from typing import Final
 lazy from collections.abc import Mapping
 
 import pytest
+from checks.base.values import Finding
 from standards_testkit.fixes import assert_findings_name_the_fix
 from standards_testkit.helpers import load
 from std.collections import FrozenList, FrozenOrderedDict
 
-from checks.base.values import Finding
 from tests.texts import workflows_run
 
 STANDARDS: Final = ".github/workflows/standards.yml"
@@ -84,7 +84,9 @@ def test_ci_that_runs_the_checks_fails() -> None:
 
 def test_a_verdict_that_skips_the_merge_queue_fails() -> None:
     outcome = workflows_run(
-        "", load(None), FrozenOrderedDict({STANDARDS: SKIPPED_VERDICT})
+        "",
+        load(None),
+        FrozenOrderedDict({STANDARDS: SKIPPED_VERDICT}),
     )
     (finding,) = outcome.findings
     assert finding.rule == "workflows/skipped-check"

@@ -1,9 +1,8 @@
 from pathlib import PurePosixPath
 
 import pytest
-from std.collections import FrozenList
-
 from checks.base.globs import AnyDepth, Glob, InvalidGlob, Segment, parse_glob
+from std.collections import FrozenList
 
 
 def test_a_glob_reads_any_depth_and_name_patterns() -> None:
@@ -13,7 +12,7 @@ def test_a_glob_reads_any_depth_and_name_patterns() -> None:
             Segment(pattern="src"),
             AnyDepth(),
             Segment(pattern="*.py"),
-        ))
+        )),
     )
     assert str(found) == "src/**/*.py"
 

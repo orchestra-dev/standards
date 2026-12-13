@@ -1,7 +1,5 @@
 from ast import If, ImportFrom, parse
 
-from std.collections import FrozenList
-
 from checks.base.imports import (
     ImportStatement,
     Source,
@@ -10,20 +8,23 @@ from checks.base.imports import (
     source,
 )
 from checks.base.modules import module_name
+from std.collections import FrozenList
 
 
 def test_a_source_names_the_module_its_path_holds() -> None:
     assert source("src/checks/base/imports.py") == Source(
-        module=module_name("checks.base.imports")
+        module=module_name("checks.base.imports"),
     )
     assert source("src/checks/base/__init__.py") == Source(
-        module=module_name("checks.base"), package=True
+        module=module_name("checks.base"),
+        package=True,
     )
     assert source("tests/test_core.py") == Source(
-        module=module_name("tests.test_core")
+        module=module_name("tests.test_core"),
     )
     assert source("tests/__init__.py") == Source(
-        module=module_name("tests"), package=True
+        module=module_name("tests"),
+        package=True,
     )
     assert source("tool.py") == Source(module=module_name("tool"))
     assert source("lib/src/app.py") == Source(module=module_name("lib.src.app"))
@@ -63,13 +64,17 @@ def test_every_import_yields_its_statement_module_and_members() -> None:
     assert isinstance(nested, If)
     (inner,) = nested.body
     assert FrozenList(
-        imported(tree, origin=Source(module=module_name("app.core")))
+        imported(tree, origin=Source(module=module_name("app.core"))),
     ) == (
         ImportStatement(
-            statement=plain, module=module_name("a.b"), members=FrozenList()
+            statement=plain,
+            module=module_name("a.b"),
+            members=FrozenList(),
         ),
         ImportStatement(
-            statement=plain, module=module_name("c"), members=FrozenList()
+            statement=plain,
+            module=module_name("c"),
+            members=FrozenList(),
         ),
         ImportStatement(
             statement=inner,

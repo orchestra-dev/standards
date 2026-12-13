@@ -1,10 +1,9 @@
 import pytest
 from checks.base.comments import Comment
 from checks.rules.repository.policy import is_source
-from std.collections import FrozenList
-
 from standards_python.rules.drift import PYTHON
 from standards_python.rules.policy import parse
+from std.collections import FrozenList
 
 
 def found(file: str, text: str) -> FrozenList[Comment]:

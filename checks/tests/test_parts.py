@@ -3,14 +3,14 @@ lazy from collections.abc import Sequence
 lazy from pathlib import Path
 
 import pytest
+from checks.cli import commanded
+from checks.plan.parts import Part, Parts, load
+from checks.runtime.schemas import decode_parts
 from standards_testkit.fixes import assert_lines_name_the_fix
 from standards_testkit.helpers import STANDARDS, load_command_checks
 from standards_testkit.shells import shell
 from std.collections import FrozenList
 
-from checks.cli import commanded
-from checks.plan.parts import Part, Parts, load
-from checks.runtime.schemas import decode_parts
 from tests.test_language import KNOWN
 
 LANGUAGES: Final = ("python", "rust", "typescript")
@@ -33,7 +33,8 @@ command = ["pytest"]
 
 def parts(text: str | None) -> Parts:
     loaded = load(
-        decode_parts(text) if text is not None else None, languages=LANGUAGES
+        decode_parts(text) if text is not None else None,
+        languages=LANGUAGES,
     )
     assert_lines_name_the_fix(loaded.problems)
     return loaded
@@ -56,7 +57,8 @@ def test_load_reads_parts_in_order() -> None:
 def test_load_without_a_file_or_parts_declares_none() -> None:
     assert parts(None) == Parts(entries=FrozenList(), problems=FrozenList())
     assert parts(COMMAND_CHECK) == Parts(
-        entries=FrozenList(), problems=FrozenList()
+        entries=FrozenList(),
+        problems=FrozenList(),
     )
 
 
@@ -92,11 +94,13 @@ def test_a_part_with_problems_is_not_declared() -> None:
 
 def test_command_checks_accept_the_part_table_beside_them() -> None:
     loaded = load_command_checks(
-        f"{DECLARED}{COMMAND_CHECK}", language="python", packages=None
+        f"{DECLARED}{COMMAND_CHECK}",
+        language="python",
+        packages=None,
     )
     assert not loaded.problems
     assert [command_check.name for command_check in loaded.entries] == [
-        "fixtures"
+        "fixtures",
     ]
 
 
@@ -118,7 +122,9 @@ class Invoked(NamedTuple):
 
 
 def invoke(
-    folder: Path, capsysbinary: pytest.CaptureFixture[bytes], *arguments: str
+    folder: Path,
+    capsysbinary: pytest.CaptureFixture[bytes],
+    *arguments: str,
 ) -> Invoked:
     status = commanded(shell(folder, known=KNOWN), given=arguments)
     captured = capsysbinary.readouterr()
@@ -126,10 +132,12 @@ def invoke(
 
 
 def test_run_and_verify_refuse_a_declaration_with_problems(
-    tmp_path: Path, capsysbinary: pytest.CaptureFixture[bytes]
+    tmp_path: Path,
+    capsysbinary: pytest.CaptureFixture[bytes],
 ) -> None:
     _ = (tmp_path / "checks.toml").write_text(
-        '[[part]]\nlanguage = "go"\npath = "x"', encoding="utf-8"
+        '[[part]]\nlanguage = "go"\npath = "x"',
+        encoding="utf-8",
     )
     for arguments in (("run",), ("verify",)):
         status, out, err = invoke(tmp_path, capsysbinary, *arguments)
@@ -194,7 +202,8 @@ UNKNOWN: Final = (
     )),
 )
 def test_load_words_each_problem_in_full(
-    text: str, problems: Sequence[str]
+    text: str,
+    problems: Sequence[str],
 ) -> None:
     assert FrozenList(parts(text).problems) == FrozenList(problems)
 
@@ -204,7 +213,8 @@ def test_load_declares_no_parts_from_malformed_toml() -> None:
 
 
 def test_run_names_a_part_that_is_not_declared(
-    tmp_path: Path, capsysbinary: pytest.CaptureFixture[bytes]
+    tmp_path: Path,
+    capsysbinary: pytest.CaptureFixture[bytes],
 ) -> None:
     _ = (tmp_path / "checks.toml").write_text(DECLARED, encoding="utf-8")
     status, out, err = invoke(tmp_path, capsysbinary, "run", "gone")

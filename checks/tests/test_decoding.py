@@ -1,8 +1,7 @@
+from checks.runtime.decoder import decode_data, decode_env, decode_yaml
 from std.collections import FrozenOrderedDict
 from std.result import Err, Ok, Result
 from std.schema import Malformed
-
-from checks.runtime.decoder import decode_data, decode_env, decode_yaml
 
 
 def message(record: Result[object, Malformed]) -> str:
@@ -12,7 +11,7 @@ def message(record: Result[object, Malformed]) -> str:
 
 def test_yaml_decodes_into_the_declared_type_or_reports_no_content() -> None:
     assert decode_yaml("id: rule\n", schema=dict[str, str]) == Ok(
-        FrozenOrderedDict({"id": "rule"})
+        FrozenOrderedDict({"id": "rule"}),
     )
     assert message(decode_yaml("id: [private\n", schema=dict[str, str])) == (
         "Invalid YAML"
@@ -32,13 +31,13 @@ def test_yaml_reads_only_core_schema_words_as_booleans() -> None:
             "switch": "on",
             "flag": True,
             "none": False,
-        })
+        }),
     )
 
 
 def test_data_validates_a_json_value_as_parsed_data() -> None:
     assert decode_data('{"a": 1}', schema=dict[str, int]) == Ok(
-        FrozenOrderedDict({"a": 1})
+        FrozenOrderedDict({"a": 1}),
     )
     assert message(decode_data('{"a": "1"}', schema=dict[str, int])) == (
         "Invalid data for dict (1 validation error)"
@@ -51,7 +50,7 @@ def test_data_validates_a_json_value_as_parsed_data() -> None:
 def test_an_env_file_decodes_its_name_and_value_lines() -> None:
     text = "# NODE=1\nNODE=26.13.1\nlower=1\nUV=0.13.8\n"
     assert decode_env(text, schema=dict[str, str]) == Ok(
-        FrozenOrderedDict({"NODE": "26.13.1", "UV": "0.13.8"})
+        FrozenOrderedDict({"NODE": "26.13.1", "UV": "0.13.8"}),
     )
 
 

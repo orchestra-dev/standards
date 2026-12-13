@@ -45,14 +45,16 @@ def is_source(configuration: Configuration, *, file: str) -> bool:
 
 
 def project_paths(
-    configuration: Configuration, *, files: Sequence[str]
+    configuration: Configuration,
+    *,
+    files: Sequence[str],
 ) -> FrozenList[str]:
     return FrozenList(
         FrozenOrderedSet((
             EXCEPTIONS,
             *configuration.project,
             *(file for file in files if is_source(configuration, file=file)),
-        ))
+        )),
     )
 
 
@@ -63,7 +65,7 @@ class Policy:
     standards: str
     files: FrozenList[str]
     resolved: FrozenOrderedDict[str, str] = field(
-        default_factory=FrozenOrderedDict
+        default_factory=FrozenOrderedDict,
     )
     ignored: FrozenList[str] = field(default_factory=FrozenList)
 
@@ -92,7 +94,10 @@ def shared_path(policy: Policy, *, path: str) -> str:
 
 
 def snapshot_of(
-    policy: Policy, *, texts: Mapping[str, str], records: Records
+    policy: Policy,
+    *,
+    texts: Mapping[str, str],
+    records: Records,
 ) -> Snapshot:
     project = FrozenOrderedDict(
         (path, text)
@@ -121,7 +126,9 @@ def snapshot_of(
 
 
 def definition_files(
-    policy: Policy, *, exceptions: Exceptions
+    policy: Policy,
+    *,
+    exceptions: Exceptions,
 ) -> FrozenOrderedDict[str, RuleKey]:
     banned = FrozenList(
         entry.rule
@@ -170,7 +177,9 @@ def ignored(policy: Policy) -> FrozenList[Issue]:
 
 
 def stale_drift(
-    exceptions: Exceptions, *, found: Sequence[Issue]
+    exceptions: Exceptions,
+    *,
+    found: Sequence[Issue],
 ) -> FrozenList[Issue]:
     return FrozenList(
         Issue(
@@ -233,8 +242,10 @@ def found_in(issue: Issue) -> values.Finding:
 def exceptions_of(texts: Mapping[str, str], *, records: Records) -> Exceptions:
     return load(
         recorded(
-            records, schema=EXCEPTION_DOCUMENT, source=texts.get(EXCEPTIONS)
-        )
+            records,
+            schema=EXCEPTION_DOCUMENT,
+            source=texts.get(EXCEPTIONS),
+        ),
     )
 
 
@@ -251,7 +262,8 @@ def wanted(
         return asked
     exceptions = exceptions_of(texts, records=records)
     return asked + rule_wanted(
-        definition_files(policy, exceptions=exceptions), texts=texts
+        definition_files(policy, exceptions=exceptions),
+        texts=texts,
     )
 
 
@@ -311,7 +323,9 @@ def run(
             for issue in source_issues
             if not issue.rule
             or not exceptions.covers(
-                issue.rule, path=source_path(issue), item=UNNAMED
+                issue.rule,
+                path=source_path(issue),
+                item=UNNAMED,
             )
         ),
         *stale_exceptions(

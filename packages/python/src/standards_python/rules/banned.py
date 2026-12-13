@@ -53,6 +53,9 @@ def run(
             if not excepted(path, finding=judged, exceptions=exceptions)
         ),
         stale=stale_found(
-            RULES, paths=files, exceptions=exceptions, found=evidence
+            RULES,
+            paths=files,
+            exceptions=exceptions,
+            found=evidence,
         ),
     )

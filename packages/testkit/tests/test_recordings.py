@@ -4,8 +4,6 @@ from typing import Final
 import pytest
 from checks.base.schema import EMPTY_MAPPING
 from checks.plan.declaration import Finished, Invocation, ProgramLookup, Tools
-from std.collections import FrozenList, FrozenOrderedDict
-
 from standards_testkit.catalogued import Case, Recorded
 from standards_testkit.fakes import Spy
 from standards_testkit.helpers import PINS
@@ -23,6 +21,7 @@ from standards_testkit.recordings import (
 )
 from standards_testkit.shells import AT_PINS, faked
 from standards_testkit.worktrees import repository, write
+from std.collections import FrozenList, FrozenOrderedDict
 
 CASE: Final = Case(
     rule="F401",
@@ -37,7 +36,7 @@ def recording(version: str) -> str:
         Recording(
             tools=FrozenOrderedDict({"OXLINT": version}),
             outputs=FrozenOrderedDict(),
-        )
+        ),
     )
 
 
@@ -48,12 +47,12 @@ def test_a_recording_gives_each_output_with_its_status(tmp_path: Path) -> None:
             "bitwise.json": (
                 '{"tools": {}, "outputs":'
                 ' {"oxlint.json": {"status": 1, "text": "{}"}}}'
-            )
+            ),
         }),
     )
 
     assert recorded(tmp_path, name="bitwise") == FrozenOrderedDict({
-        "oxlint.json": Recorded(output="{}", status=1)
+        "oxlint.json": Recorded(output="{}", status=1),
     })
     assert recorded(tmp_path, name="missing") == EMPTY_MAPPING
 
@@ -90,7 +89,7 @@ def test_watching_keeps_each_run_under_the_files_its_argv_names() -> None:
     assert watch.seen == ((named(argv), done),)
     assert (
         watched.locate(
-            ProgramLookup(program="ruff", environment=FrozenOrderedDict())
+            ProgramLookup(program="ruff", environment=FrozenOrderedDict()),
         )
         == "ruff"
     )
@@ -136,7 +135,7 @@ def logging(tmp_path: Path, edit: str = "") -> CheckRun:
         logs.mkdir(exist_ok=True)
         argv = FrozenList(("ruff", f"{project}/src/a.py", check))
         done = tools.run(
-            Invocation(argv=argv, cwd=str(project), env=FrozenOrderedDict())
+            Invocation(argv=argv, cwd=str(project), env=FrozenOrderedDict()),
         )
         _ = (logs / "ruff.json").write_bytes(done.stdout)
         write(
@@ -181,7 +180,7 @@ def test_recording_a_case_keeps_its_outputs_with_the_pinned_versions(
     assert decoded((work / "unused-import.json").read_text()) == Recording(
         tools=FrozenOrderedDict({"RUFF": PINS.RUFF}),
         outputs=FrozenOrderedDict({
-            "ruff.json": Output(status=1, text="/project/src/a.py lint")
+            "ruff.json": Output(status=1, text="/project/src/a.py lint"),
         }),
     )
 

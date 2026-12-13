@@ -45,7 +45,10 @@ def sourced(pyproject: Pyproject) -> Iterator[UvSource]:
 
 
 def inherited(
-    member: Pyproject, *, root: Pyproject, folder: PurePosixPath
+    member: Pyproject,
+    *,
+    root: Pyproject,
+    folder: PurePosixPath,
 ) -> Pyproject:
     own = FrozenList(sourced(member))
     names = FrozenOrderedSet(entry.name for entry in own)
@@ -61,7 +64,9 @@ def inherited(
 
 
 def dependency_roots(
-    pyproject: Pyproject, *, members: Mapping[str, str]
+    pyproject: Pyproject,
+    *,
+    members: Mapping[str, str],
 ) -> FrozenList[str]:
     named = FrozenOrderedDict(
         (distribution(name), path) for name, path in members.items()
@@ -146,7 +151,9 @@ def entry_points(pyproject: Pyproject) -> FrozenList[tuple[str, str]]:
 
 
 def entry_loaded(
-    declared: Pyproject, *, paths: Sequence[str]
+    declared: Pyproject,
+    *,
+    paths: Sequence[str],
 ) -> FrozenList[tuple[str, str]]:
     found = entry_points(declared)
     return FrozenList(
@@ -173,7 +180,10 @@ def python_on(path: str | None, *, side: Side) -> bool:
 
 
 def python_entries(
-    taken: Snapshot, *, folder: str, side: Side
+    taken: Snapshot,
+    *,
+    folder: str,
+    side: Side,
 ) -> FrozenList[Entry]:
     return FrozenList(
         entry
@@ -192,7 +202,11 @@ def manifest_folders(taken: Snapshot, *, folder: str) -> FrozenList[str]:
 
 
 def reaches(
-    declared: Pyproject, *, dependent: str, folder: str, name: str
+    declared: Pyproject,
+    *,
+    dependent: str,
+    folder: str,
+    name: str,
 ) -> bool:
     wanted = distribution(name)
     return wanted in workspace_names(declared) or any(
@@ -210,7 +224,10 @@ def dependent_use(
 ) -> Use | None:
     loaded = load_pyproject(declared)
     if isinstance(loaded, Err) or not reaches(
-        loaded.value, dependent=dependent, folder=folder, name=name
+        loaded.value,
+        dependent=dependent,
+        folder=folder,
+        name=name,
     ):
         return None
     return use_of(loaded.value, name=name)

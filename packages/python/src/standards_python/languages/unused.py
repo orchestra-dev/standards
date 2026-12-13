@@ -22,6 +22,7 @@ from checks.base.imports import source
 from checks.base.values import Outcome, normalized, posix
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.record import record
+from vulture import Vulture
 lazy from checks.base.exceptions import Exceptions
 lazy from checks.base.sides import Side
 
@@ -29,7 +30,6 @@ from standards_python.rules.catalog import PYTHON_CODE
 from standards_python.rules.dependencies import entry_loaded
 from standards_python.rules.keyed import KeyedField, keyed
 from standards_python.rules.vulture import Swept, swept_outcome, vulture_paths
-from vulture import Vulture
 lazy from standards_python.rules.pyproject import Pyproject
 
 VARIABLE_CONFIDENCE: Final = 60
@@ -79,7 +79,10 @@ def exported(body: Sequence[stmt]) -> Iterator[str]:
 
 
 def loaded_names(
-    declared: Pyproject, *, paths: Sequence[str], sources: Mapping[str, str]
+    declared: Pyproject,
+    *,
+    paths: Sequence[str],
+    sources: Mapping[str, str],
 ) -> FrozenList[tuple[str, str]]:
     interfaces = declared.tools.interfaces
     return FrozenList((
@@ -162,7 +165,8 @@ def scanned_all(sources: Mapping[str, str]) -> Vulture | None:
         scan = Vulture()
         for index, (path, text) in enumerate(sources.items()):
             scan.scan(
-                unsuppressed(text), filename=neutral_path(index, path=path)
+                unsuppressed(text),
+                filename=neutral_path(index, path=path),
             )
     except RecursionError:
         return None
@@ -171,7 +175,9 @@ def scanned_all(sources: Mapping[str, str]) -> Vulture | None:
 
 
 def unused_code(
-    scan: Vulture, *, sources: Mapping[str, str]
+    scan: Vulture,
+    *,
+    sources: Mapping[str, str],
 ) -> FrozenList[Unused]:
     paths = FrozenOrderedDict(
         (neutral_path(index, path=path), path)
@@ -198,7 +204,7 @@ def unused_code(
         sorted(
             FrozenOrderedSet((*scanned, *hidden)),
             key=lambda item: (item.path.as_posix().lower(), item.line),
-        )
+        ),
     )
 
 
@@ -209,7 +215,9 @@ def sided(paths: Sequence[str], *, side: Side) -> FrozenList[str]:
 
 
 def read_from(
-    sources: Mapping[str, str], *, paths: Sequence[str]
+    sources: Mapping[str, str],
+    *,
+    paths: Sequence[str],
 ) -> FrozenOrderedDict[str, str]:
     return FrozenOrderedDict(
         (normalized(path), text)
@@ -288,7 +296,8 @@ def swept(
             other=other,
         ),
         texts=read_from(
-            sources, paths=vulture_paths(paths, exceptions=excepted)
+            sources,
+            paths=vulture_paths(paths, exceptions=excepted),
         ),
         exceptions=excepted,
         paired=reach.tests is not None,

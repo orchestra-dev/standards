@@ -1,6 +1,6 @@
 from standards_testkit.catalogued import own, uncovered
-
 from standards_typescript.rules.catalog import TYPESCRIPT_RULES
+
 from tests.cases import CASES
 
 

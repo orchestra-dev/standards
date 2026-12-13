@@ -177,7 +177,7 @@ class State:
     statuses: FrozenList[Status] = field(default_factory=FrozenList)
     written: FrozenList[str] = field(default_factory=FrozenList)
     lasted: FrozenOrderedDict[str, int] = field(
-        default_factory=FrozenOrderedDict
+        default_factory=FrozenOrderedDict,
     )
     indexing: Indexing = field(default_factory=Indexing)
 
@@ -221,7 +221,10 @@ def outside_commit(*, root: Path | None, home: Path) -> str | None:
 
 
 def pinned(
-    tools: Sequence[str], *, session: Session, toolchain: bool
+    tools: Sequence[str],
+    *,
+    session: Session,
+    toolchain: bool,
 ) -> FrozenOrderedDict[str, str]:
     chosen = FrozenList(
         (str(tool), version)
@@ -254,7 +257,10 @@ def checking_of(check: Check, *, session: Session, language: str) -> Checking:
 
 
 def command_checking(
-    check: CommandCheck, *, session: Session, language: str
+    check: CommandCheck,
+    *,
+    session: Session,
+    language: str,
 ) -> Checking:
     return Checking(
         check=command_check_name(language, check=check),
@@ -276,7 +282,9 @@ def covered(path: str, /, *, files: Files, side: Side | None) -> bool:
 def otherwise_of(session: Session) -> Callable[[Checking], Wanted]:
     def wanted(checking: Checking) -> Wanted:
         return partial(
-            covered, files=session.run.package.files, side=checking.side
+            covered,
+            files=session.run.package.files,
+            side=checking.side,
         )
 
     return wanted
@@ -288,7 +296,10 @@ def last_word(text: str) -> str:
 
 
 def growing_of(
-    session: Session, *, library: Opened, checkings: Sequence[Checking]
+    session: Session,
+    *,
+    library: Opened,
+    checkings: Sequence[Checking],
 ) -> Growing:
     named = FrozenOrderedDict(
         (last_word(each.check), each) for each in checkings
@@ -312,7 +323,10 @@ def checkings_of(session: Session, *, project: Project) -> FrozenList[Checking]:
 
 
 def chosen_checkings(
-    session: Session, *, project: Project, every: Sequence[Checking]
+    session: Session,
+    *,
+    project: Project,
+    every: Sequence[Checking],
 ) -> FrozenList[Checking]:
     language = project.language
     selection = session.run.selection
@@ -325,7 +339,8 @@ def chosen_checkings(
         *(
             command_checking(check, session=session, language=language)
             for check in chosen_command_checks(
-                selection, command_checks=project.command_checks.entries
+                selection,
+                command_checks=project.command_checks.entries,
             )
         ),
     ))
@@ -342,13 +357,17 @@ def logged(log: str) -> str:
 def missing_of(context: Context, *, command: Command) -> str | None:
     program, *_ = command.argv
     found = context.tools.locate(
-        ProgramLookup(program=program_path(command), environment=command.env)
+        ProgramLookup(program=program_path(command), environment=command.env),
     )
     return None if found else program
 
 
 def commanded(
-    host: Host, *, context: Context, name: str, command: Command
+    host: Host,
+    *,
+    context: Context,
+    name: str,
+    command: Command,
 ) -> Ran:
     missing = missing_of(context, command=command)
     if missing is not None:
@@ -358,9 +377,9 @@ def commanded(
                     reason=Reason(
                         text=f"{missing} not installed",
                         fix=f"install {missing}",
-                    )
-                )
-            )
+                    ),
+                ),
+            ),
         )
     log = log_of(context, name=name)
     started = host.clock()
@@ -397,7 +416,11 @@ class Chosen:
 
 
 def executed(
-    host: Host, *, context: Context, check: Check, chosen: Chosen
+    host: Host,
+    *,
+    context: Context,
+    check: Check,
+    chosen: Chosen,
 ) -> Ran:
     started = host.clock()
     try:
@@ -413,7 +436,11 @@ def executed(
 
 
 def attempted(
-    host: Host, *, context: Context, check: Check, chosen: Chosen
+    host: Host,
+    *,
+    context: Context,
+    check: Check,
+    chosen: Chosen,
 ) -> Ran:
     match check.run:
         case Command() as command:
@@ -423,7 +450,10 @@ def attempted(
                 cwd=str(Path(context.project, command.cwd)),
             )
             return commanded(
-                host, context=context, name=check.name, command=placed
+                host,
+                context=context,
+                name=check.name,
+                command=placed,
             )
         case Verdict() as verdict:
             return Ran(verdict=verdict)
@@ -446,7 +476,10 @@ def attempted(
 
 
 def pinned_command(
-    host: Host, *, context: Context, check: CommandCheck
+    host: Host,
+    *,
+    context: Context,
+    check: CommandCheck,
 ) -> Command:
     pinned = context.environment | context.pins.versions()
     path = pinned.get("PATH", "")
@@ -457,7 +490,9 @@ def pinned_command(
         else pinned
     )
     return Command(
-        argv=argv(check, pins=context.pins), env=env, cwd=context.project
+        argv=argv(check, pins=context.pins),
+        env=env,
+        cwd=context.project,
     )
 
 
@@ -485,7 +520,8 @@ def over(logged: Logged, *, told: str, measure: bool) -> Ran:
         unmeasured(logged.log, told=told)
         return Ran(verdict=Verdict(status=Passed()), logged=logged)
     return Ran(
-        verdict=Verdict(status=Failed(reason=Reason(text=told))), logged=logged
+        verdict=Verdict(status=Failed(reason=Reason(text=told))),
+        logged=logged,
     )
 
 
@@ -498,7 +534,10 @@ def timed(session: Session, *, state: State, name: str, ran: Ran) -> State:
     seconds = ran.logged.seconds if ran.logged is not None else None
     status = status_name(ran.verdict.status)
     lasted = lasted_after(
-        state.lasted, name=name, seconds=seconds, status=status
+        state.lasted,
+        name=name,
+        seconds=seconds,
+        status=status,
     )
     if lasted is None:
         return state
@@ -507,7 +546,11 @@ def timed(session: Session, *, state: State, name: str, ran: Ran) -> State:
 
 
 def result(
-    session: Session, *, reached: Reached, ran: Ran, scoped: Scoped
+    session: Session,
+    *,
+    reached: Reached,
+    ran: Ran,
+    scoped: Scoped,
 ) -> CheckResult:
     verdict = credited(ran.verdict, scope=scoped.scope)
     status = declared_status(verdict)
@@ -526,7 +569,11 @@ def result(
 
 
 def remembered(
-    session: Session, *, state: State, reached: Reached, ran: Ran
+    session: Session,
+    *,
+    state: State,
+    reached: Reached,
+    ran: Ran,
 ) -> State:
     library = state.library
     repo = session.repo
@@ -572,7 +619,10 @@ def remembered(
         commit=resolved(top(repo.value), revision="HEAD") or "",
     )
     return replace(
-        state, library=fresh, written=state.written + kept, indexing=indexing
+        state,
+        library=fresh,
+        written=state.written + kept,
+        indexing=indexing,
     )
 
 
@@ -584,7 +634,10 @@ def indexed(session: Session, *, before: Indexing, started: float) -> Indexing:
 
 
 def reported(
-    session: Session, *, state: State, results: Sequence[CheckResult]
+    session: Session,
+    *,
+    state: State,
+    results: Sequence[CheckResult],
 ) -> State:
     for told in results:
         emit(session.host.write, record=check_line(told))
@@ -596,7 +649,11 @@ def reported(
 
 
 def concluded(
-    session: Session, *, state: State, reached: Reached, ran: Ran
+    session: Session,
+    *,
+    state: State,
+    reached: Reached,
+    ran: Ran,
 ) -> State:
     results = FrozenList(
         result(session, reached=reached, ran=ran, scoped=scoped)
@@ -636,7 +693,10 @@ def stale_in(scopes: Sequence[Scoped]) -> FrozenList[Keyed]:
 
 
 def chosen_of(
-    check: Check, *, state: State, scopes: Sequence[Scoped]
+    check: Check,
+    *,
+    state: State,
+    scopes: Sequence[Scoped],
 ) -> Chosen:
     match check.units.grain, state.library:
         case PerCase() | PerTest(), Opened(part=part):
@@ -653,7 +713,12 @@ def chosen_of(
 
 
 def budget_for(
-    session: Session, *, state: State, check: Check, chosen: Chosen, jobs: int
+    session: Session,
+    *,
+    state: State,
+    check: Check,
+    chosen: Chosen,
+    jobs: int,
 ) -> int:
     if isinstance(check.run, PerDefinition):
         lines = sum(definition.lines() for definition in chosen.definitions)
@@ -668,7 +733,9 @@ def rekeyed(session: Session, *, state: State, checking: Checking) -> State:
             batch = keyed(
                 (checking,),
                 growing=growing_of(
-                    session, library=library, checkings=checkings
+                    session,
+                    library=library,
+                    checkings=checkings,
                 ),
             )
             return replace(state, units=state.units | batch.keyed)
@@ -722,12 +789,20 @@ def batch_checked(
     ran = budgeted(
         session,
         budget=budget_for(
-            session, state=state, check=check, chosen=chosen, jobs=jobs
+            session,
+            state=state,
+            check=check,
+            chosen=chosen,
+            jobs=jobs,
         ),
         measure=check.measure,
         log=log_of(context, name=check.name),
         attempt=partial(
-            executed, session.host, context=context, check=check, chosen=chosen
+            executed,
+            session.host,
+            context=context,
+            check=check,
+            chosen=chosen,
         ),
     )
     reached = Reached(
@@ -740,7 +815,11 @@ def batch_checked(
 
 
 def batches_of(
-    check: Check, *, state: State, scopes: Sequence[Scoped], room: int
+    check: Check,
+    *,
+    state: State,
+    scopes: Sequence[Scoped],
+    room: int,
 ) -> FrozenList[FrozenList[Scoped]]:
     match check.run, state.library:
         case PerDefinition(), Opened(part=part):
@@ -751,7 +830,8 @@ def batches_of(
                         sum(
                             each.lines()
                             for each in definitions_in(
-                                stale_in((scoped,)), part=part
+                                stale_in((scoped,)),
+                                part=part,
                             )
                         ),
                     )
@@ -764,11 +844,16 @@ def batches_of(
 
 
 def command_checked(
-    state: State, check: CommandCheck, *, session: Session
+    state: State,
+    check: CommandCheck,
+    *,
+    session: Session,
 ) -> State:
     project = state.project
     checking = command_checking(
-        check, session=session, language=project.language
+        check,
+        session=session,
+        language=project.language,
     )
     planned = planned_command_check(
         session.run.selection,
@@ -784,7 +869,8 @@ def command_checked(
     ran = budgeted(
         session,
         budget=budget_of(
-            told.lasted.get(check.name), ceiling=session.host.ceiling
+            told.lasted.get(check.name),
+            ceiling=session.host.ceiling,
         ),
         log=log_of(project.context, name=check.name),
         attempt=partial(
@@ -806,21 +892,26 @@ def command_checked(
 
 def through(session: Session, *, state: State) -> State:
     checks = chosen_checks(
-        session.run.selection, checks=session.declared.checks
+        session.run.selection,
+        checks=session.declared.checks,
     )
     after_checks = reduce(partial(checked, session=session), checks, state)
     command_checks = after_checks.project.command_checks.entries
     return reduce(
         partial(command_checked, session=session),
         chosen_command_checks(
-            session.run.selection, command_checks=command_checks
+            session.run.selection,
+            command_checks=command_checks,
         ),
         after_checks,
     )
 
 
 def complained(
-    tell: Callable[[str], object], *, failed: Failure | None, prefix: str = ""
+    tell: Callable[[str], object],
+    *,
+    failed: Failure | None,
+    prefix: str = "",
 ) -> None:
     if failed is None:
         return
@@ -903,7 +994,8 @@ def verified(session: Session, *, state: State) -> int:
         _ = session.host.tell(f"{line}\n")
     checked = replace(state, errors=planned.errors)
     return finished(
-        session, state=reported(session, state=checked, results=results)
+        session,
+        state=reported(session, state=checked, results=results),
     )
 
 
@@ -918,7 +1010,9 @@ def carried(session: Session, *, state: State) -> State:
 
 
 def library_of(
-    started: Run, *, repo: Result[Repository, GitFailure]
+    started: Run,
+    *,
+    repo: Result[Repository, GitFailure],
 ) -> Opened | NoLibrarian | str:
     project = Path(started.project)
     match repo:
@@ -933,7 +1027,10 @@ def library_of(
 
 
 def initial(
-    session: Session, *, project: Project, errors: Sequence[str]
+    session: Session,
+    *,
+    project: Project,
+    errors: Sequence[str],
 ) -> State:
     started = session.run
     mode = started.selection.mode

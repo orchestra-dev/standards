@@ -5,14 +5,6 @@ from typing import Final
 
 import pygit2
 import pytest
-from standards_testkit.helpers import NO_REPOSITORY, PINS, STANDARDS, entry, ok
-from standards_testkit.shells import context, faked, log, printed
-from standards_testkit.verdicts import ran
-from standards_testkit.worktrees import repository, tracked, write
-from std.collections import FrozenList, FrozenOrderedDict
-from std.result import Err, Ok
-from std.schema import Malformed
-
 from checks.base.git_index import listed, project_ignored
 from checks.base.values import Failed, Outcome, Passed, Reason, Skipped, Verdict
 from checks.languages.judging import checkers_of
@@ -36,6 +28,13 @@ from checks.plan.parts import UNFIT_SPECS
 from checks.plan.units import PART
 from checks.plan.verdicts import NOT_STARTED
 from checks.runtime.git import worktree
+from standards_testkit.helpers import NO_REPOSITORY, PINS, STANDARDS, entry, ok
+from standards_testkit.shells import context, faked, log, printed
+from standards_testkit.verdicts import ran
+from standards_testkit.worktrees import repository, tracked, write
+from std.collections import FrozenList, FrozenOrderedDict
+from std.result import Err, Ok
+from std.schema import Malformed
 lazy from checks.plan.declaration import Check
 
 SCRIPT: Final = "#!/usr/bin/env python3\nprint(1)\n"
@@ -80,7 +79,9 @@ def test_the_core_lists_the_repository_checks_after_the_policy(
     tmp_path: Path,
 ) -> None:
     declared = repository_checks(
-        context(tmp_path), policy=unpoliced, scan=unscanned
+        context(tmp_path),
+        policy=unpoliced,
+        scan=unscanned,
     )
     assert FrozenList(check.name for check in declared) == (
         "exceptions",
@@ -160,7 +161,7 @@ def test_a_project_without_workflows_skips_the_workflows_check(
     write(root, files=FrozenOrderedDict({".github/dependabot.yml": ""}))
     check = workflow(context(root))
     assert check.run == Verdict(
-        status=Skipped(reason=Reason(text="no workflows in .github/workflows"))
+        status=Skipped(reason=Reason(text="no workflows in .github/workflows")),
     )
     assert (check.name, check.tools) == (
         "workflows",
@@ -175,7 +176,10 @@ def uvx(root: Path) -> Path:
 
 
 def uvx_run(
-    errors: str, lint: int, fetch: int, invocation: Invocation
+    errors: str,
+    lint: int,
+    fetch: int,
+    invocation: Invocation,
 ) -> Finished:
     _, *arguments, last = invocation.argv
     told = f"{' '.join((*arguments, last))}\n".encode()
@@ -185,7 +189,10 @@ def uvx_run(
 
 
 def linting(
-    root: Path, errors: str = "", lint: int = 0, fetch: int = 0
+    root: Path,
+    errors: str = "",
+    lint: int = 0,
+    fetch: int = 0,
 ) -> Context:
     return context(root, tools=faked(partial(uvx_run, errors, lint, fetch)))
 
@@ -228,8 +235,9 @@ def test_workflows_passes_a_finding_the_project_excepts(uvx: Path) -> None:
         uvx,
         files=FrozenOrderedDict({
             "exceptions.toml": entry(
-                WORKFLOW, rule="workflows/shellcheck/SC2086"
-            )
+                WORKFLOW,
+                rule="workflows/shellcheck/SC2086",
+            ),
         }),
     )
     tracked(uvx)
@@ -238,10 +246,13 @@ def test_workflows_passes_a_finding_the_project_excepts(uvx: Path) -> None:
 
 
 @pytest.mark.parametrize(
-    ("status", "errors"), FrozenList(((1, ""), (2, ""), (2, UNQUOTED)))
+    ("status", "errors"),
+    FrozenList(((1, ""), (2, ""), (2, UNQUOTED))),
 )
 def test_workflows_fails_when_actionlint_fails_without_findings(
-    uvx: Path, status: int, errors: str
+    uvx: Path,
+    status: int,
+    errors: str,
 ) -> None:
     given = linting(uvx, errors, status)
     assert ran(workflow(given), given=given) == Verdict(status=Failed())
@@ -262,8 +273,8 @@ def test_workflows_fails_naming_the_tool_it_could_not_fetch(uvx: Path) -> None:
     source = f"https://pypi.org/project/actionlint-py/{pin}/"
     assert ran(workflow(given), given=given) == Verdict(
         status=Failed(
-            reason=Reason(text=f"actionlint {pin} not fetched from {source}")
-        )
+            reason=Reason(text=f"actionlint {pin} not fetched from {source}"),
+        ),
     )
     assert len(log(given, check="workflows").splitlines()) == 1
 
@@ -272,8 +283,8 @@ def test_workflows_is_skipped_on_a_machine_without_uvx(uvx: Path) -> None:
     given = linting(uvx, fetch=NOT_STARTED)
     assert ran(workflow(given), given=given) == Verdict(
         status=Skipped(
-            reason=Reason(text="uvx not installed", fix="install uvx")
-        )
+            reason=Reason(text="uvx not installed", fix="install uvx"),
+        ),
     )
 
 
@@ -328,7 +339,8 @@ def test_the_markdown_check_judges_a_part_by_its_own_paths(root: Path) -> None:
     )
     given = context(root / "part")
     assert isinstance(
-        ran(repository_check("markdown", given), given=given).status, Failed
+        ran(repository_check("markdown", given), given=given).status,
+        Failed,
     )
     assert log(given, check="markdown").splitlines() == [
         (
@@ -356,7 +368,8 @@ def test_the_markdown_check_passes_the_specs_folder_checks_toml_names(
     tracked(root)
     given = context(root)
     assert isinstance(
-        ran(repository_check("markdown", given), given=given).status, Failed
+        ran(repository_check("markdown", given), given=given).status,
+        Failed,
     )
     (found, _) = log(given, check="markdown").splitlines()
     assert found.startswith("notes.md: is Markdown")
@@ -379,7 +392,7 @@ def test_glossary_reports_a_term_the_glossary_avoids(root: Path) -> None:
         "Found 1 issues",
     ]
     assert ran(repository_check("doc-links", given), given=given) == Verdict(
-        status=Passed()
+        status=Passed(),
     )
     assert log(given, check="doc-links") == PASSED
 
@@ -391,7 +404,7 @@ def test_the_document_and_mode_checks_name_why_they_need_a_git_worktree(
     write(work, files=FrozenOrderedDict({"README.md": "[gone](gone.md)\n"}))
     given = context(work)
     skipped = Verdict(
-        status=Skipped(reason=Reason(text=f"no Git repository at {work}"))
+        status=Skipped(reason=Reason(text=f"no Git repository at {work}")),
     )
     for check in (
         repository_check("doc-links", given),
@@ -440,7 +453,7 @@ def test_mode_passes_rust_inner_attributes_and_executable_scripts(
     tracked(root)
     given = context(root)
     assert ran(repository_check("mode", given), given=given) == Verdict(
-        status=Passed()
+        status=Passed(),
     )
     assert log(given, check="mode") == PASSED
 
@@ -459,7 +472,8 @@ def test_mode_tells_the_index_from_the_worktree(root: Path) -> None:
 
 def test_mode_reports_a_shebang_only_the_worktree_holds(root: Path) -> None:
     write(
-        root, files=FrozenOrderedDict({"run.py": "echo hello\n", "new.py": ""})
+        root,
+        files=FrozenOrderedDict({"run.py": "echo hello\n", "new.py": ""}),
     )
     tracked(root)
     write(
@@ -468,7 +482,8 @@ def test_mode_reports_a_shebang_only_the_worktree_holds(root: Path) -> None:
     )
     given = context(root)
     assert isinstance(
-        ran(repository_check("mode", given), given=given).status, Failed
+        ran(repository_check("mode", given), given=given).status,
+        Failed,
     )
     finding, summary = log(given, check="mode").splitlines()
     assert finding.startswith("run.py: starts with `#!/`")
@@ -491,7 +506,9 @@ def test_mode_reads_no_worktree_mode_where_git_does_not_track_it(
     check = repository_check("mode", given)
     assert isinstance(ran(check, given=given).status, Failed)
     pygit2.Repository(str(root)).config.set_multivar(
-        "core.filemode", "^", "false"
+        "core.filemode",
+        "^",
+        "false",
     )
     untracking = context(root)
     assert ran(check, given=untracking) == Verdict(status=Passed())
@@ -505,7 +522,7 @@ def test_mode_passes_a_script_the_repository_excepts(root: Path) -> None:
     write(
         root,
         files=FrozenOrderedDict({
-            "exceptions.toml": entry("run.py", rule="mode")
+            "exceptions.toml": entry("run.py", rule="mode"),
         }),
     )
     tracked(root)
@@ -525,7 +542,8 @@ def test_mode_reports_exceptions_that_are_not_utf8(root: Path) -> None:
     tracked(root)
     given = context(root / "part")
     with pytest.raises(
-        UnreadableError, match=r"^exceptions\.toml is not UTF-8: "
+        UnreadableError,
+        match=r"^exceptions\.toml is not UTF-8: ",
     ):
         _ = ran(repository_check("mode", given), given=given)
 
@@ -546,7 +564,7 @@ def test_duplication_runs_over_the_whole_project(root: Path) -> None:
             "python",
             "--silent",
             ".",
-        ))
+        )),
     )
 
 
@@ -579,7 +597,8 @@ def test_accepted_passes_a_clean_outcome_and_tells_a_failed_one(
         logs=str(tmp_path),
     )
     clean = Outcome(
-        lines=FrozenList(("ok",)), writes=FrozenOrderedDict({"o.txt": "x"})
+        lines=FrozenList(("ok",)),
+        writes=FrozenOrderedDict({"o.txt": "x"}),
     )
     assert accepted(given, check="lint", judge=lambda: Ok(clean)) == clean
     assert (tmp_path / "o.txt").read_text(encoding="utf-8") == "x"
@@ -602,7 +621,9 @@ def test_a_malformed_record_fails_the_check_with_its_message(
         logs=str(tmp_path),
     )
     assert accepted(
-        given, check="lint", judge=lambda: Err(Malformed(message="a.json: bad"))
+        given,
+        check="lint",
+        judge=lambda: Err(Malformed(message="a.json: bad")),
     ) == Verdict(status=Failed())
     assert log(given, check="lint") == "lint: a.json: bad\n"
 
@@ -628,7 +649,8 @@ def test_mode_reports_a_shell_script_by_its_suffix_or_its_shebang(
     tracked(root)
     given = context(root)
     assert isinstance(
-        ran(repository_check("mode", given), given=given).status, Failed
+        ran(repository_check("mode", given), given=given).status,
+        Failed,
     )
     *findings, summary = log(given, check="mode").splitlines()
     fix = (
@@ -644,19 +666,20 @@ def test_mode_passes_a_shell_script_the_repository_excepts(root: Path) -> None:
     write(
         root,
         files=FrozenOrderedDict({
-            "exceptions.toml": entry("tools/build.sh", rule="shell-script")
+            "exceptions.toml": entry("tools/build.sh", rule="shell-script"),
         }),
     )
     tracked(root)
     given = context(root)
     assert ran(repository_check("mode", given), given=given) == Verdict(
-        status=Passed()
+        status=Passed(),
     )
     (root / "tools/build.sh").unlink()
     tracked(root)
     stale = context(root)
     assert isinstance(
-        ran(repository_check("mode", stale), given=stale).status, Failed
+        ran(repository_check("mode", stale), given=stale).status,
+        Failed,
     )
     assert "matches no finding" in log(stale, check="mode")
 
@@ -679,7 +702,8 @@ def test_mode_reports_yaml_outside_the_places_its_tool_reads_only_yaml(
     tracked(root)
     given = context(root)
     assert isinstance(
-        ran(repository_check("mode", given), given=given).status, Failed
+        ran(repository_check("mode", given), given=given).status,
+        Failed,
     )
     *findings, summary = log(given, check="mode").splitlines()
     fix = (
@@ -695,19 +719,20 @@ def test_mode_passes_yaml_the_repository_excepts(root: Path) -> None:
     write(
         root,
         files=FrozenOrderedDict({
-            "exceptions.toml": entry("compose.yaml", rule="yaml-config")
+            "exceptions.toml": entry("compose.yaml", rule="yaml-config"),
         }),
     )
     tracked(root)
     given = context(root)
     assert ran(repository_check("mode", given), given=given) == Verdict(
-        status=Passed()
+        status=Passed(),
     )
     (root / "compose.yaml").unlink()
     tracked(root)
     stale = context(root)
     assert isinstance(
-        ran(repository_check("mode", stale), given=stale).status, Failed
+        ran(repository_check("mode", stale), given=stale).status,
+        Failed,
     )
     assert "matches no finding" in log(stale, check="mode")
 
@@ -741,7 +766,7 @@ def test_workflows_checks_the_steps_of_an_action_without_actionlint(
     write(
         uvx,
         files=FrozenOrderedDict({
-            "exceptions.toml": entry(ACTION, rule="workflows/run")
+            "exceptions.toml": entry(ACTION, rule="workflows/run"),
         }),
     )
     tracked(uvx)
@@ -793,7 +818,8 @@ def test_parts_passes_source_the_repository_excepts_and_flags_stale_entries(
     root: Path,
 ) -> None:
     excepted = entry("tools/run.py", rule="parts") + entry(
-        "crates/web/*", rule="parts"
+        "crates/web/*",
+        rule="parts",
     )
     write(
         root,
@@ -806,23 +832,24 @@ def test_parts_passes_source_the_repository_excepts_and_flags_stale_entries(
     tracked(root)
     given = context(root)
     assert ran(repository_check("parts", given), given=given) == Verdict(
-        status=Passed()
+        status=Passed(),
     )
     assert log(given, check="parts") == PASSED
     write(
         root,
         files=FrozenOrderedDict({
-            "exceptions.toml": excepted + entry("app/main.py", rule="parts")
+            "exceptions.toml": excepted + entry("app/main.py", rule="parts"),
         }),
     )
     (root.parent / "stale").mkdir()
     stale = context(root, logs=root.parent / "stale")
     assert isinstance(
-        ran(repository_check("parts", stale), given=stale).status, Failed
+        ran(repository_check("parts", stale), given=stale).status,
+        Failed,
     )
     finding, _ = log(stale, check="parts").splitlines()
     assert finding.startswith(
-        "exceptions.toml (app/main.py, parts): matches no"
+        "exceptions.toml (app/main.py, parts): matches no",
     )
 
 
@@ -831,7 +858,7 @@ def test_parts_passes_a_project_that_declares_no_parts(root: Path) -> None:
     tracked(root)
     given = context(root)
     assert ran(repository_check("parts", given), given=given) == Verdict(
-        status=Passed()
+        status=Passed(),
     )
     assert log(given, check="parts") == "No parts declared\n"
 
@@ -840,13 +867,13 @@ def test_parts_fails_on_a_part_it_cannot_read(root: Path) -> None:
     write(
         root,
         files=FrozenOrderedDict({
-            "checks.toml": '[[part]]\nlanguage = "cobol"\npath = "."\n'
+            "checks.toml": '[[part]]\nlanguage = "cobol"\npath = "."\n',
         }),
     )
     tracked(root)
     given = context(root)
     assert ran(repository_check("parts", given), given=given) == Verdict(
-        status=Failed()
+        status=Failed(),
     )
     problem, _ = log(given, check="parts").splitlines()
     assert "has no known language" in problem
@@ -863,7 +890,8 @@ def test_parts_fails_on_a_part_it_cannot_read(root: Path) -> None:
     (root.parent / "broken").mkdir()
     broken = context(root, logs=root.parent / "broken")
     with pytest.raises(
-        UnreadableError, match=r"^exceptions\.toml is not UTF-8"
+        UnreadableError,
+        match=r"^exceptions\.toml is not UTF-8",
     ):
         _ = ran(repository_check("parts", broken), given=broken)
 
@@ -874,7 +902,7 @@ def test_parts_names_why_it_needs_a_git_worktree(root: Path) -> None:
     check = repository_check("parts", context(root))
     bare = replace(context(root), snapshot=NO_REPOSITORY)
     skipped = Verdict(
-        status=Skipped(reason=Reason(text=NO_REPOSITORY.error.message))
+        status=Skipped(reason=Reason(text=NO_REPOSITORY.error.message)),
     )
     assert repository_check("parts", bare).run == skipped
     assert ran(check, given=bare) == skipped
@@ -902,12 +930,14 @@ def test_rule_cases_test_the_selected_rules_of_each_config(root: Path) -> None:
     check = repository_check("rule-cases", given)
     assert check.tools == ("AST_GREP",)
     assert ran(check, given=given) == Verdict(
-        status=Failed(), passed=FrozenList(("a/rules/w.yml", "a/rules/x.y.yml"))
+        status=Failed(),
+        passed=FrozenList(("a/rules/w.yml", "a/rules/x.y.yml")),
     )
     _ = (Path(given.logs) / "rule-cases.log").unlink()
     chosen = ("a/rules/x.y.yml", "a/rules/w.yml", "b/rules/z.yml", "gone.yml")
     assert cased(given, selected=chosen) == Verdict(
-        status=Failed(), passed=FrozenList(chosen[:2])
+        status=Failed(),
+        passed=FrozenList(chosen[:2]),
     )
     pinned = f"-q --from ast-grep-cli=={PINS.AST_GREP} ast-grep test"
     tested = f"{pinned} --config {{}}/sgconfig.yml --skip-snapshot-tests"
@@ -919,8 +949,8 @@ def test_rule_cases_test_the_selected_rules_of_each_config(root: Path) -> None:
     missing = context(root, tools=faked(printed(status=NOT_STARTED)))
     assert cased(missing, selected=chosen) == Verdict(
         status=Skipped(
-            reason=Reason(text="uvx not installed", fix="install uvx")
-        )
+            reason=Reason(text="uvx not installed", fix="install uvx"),
+        ),
     )
 
 
@@ -936,14 +966,17 @@ def test_rule_cases_fail_each_rule_without_a_note_or_a_known_topic(
         files=FrozenOrderedDict({
             "a/sgconfig.yml": RULES_CONFIG,
             "a/rules/kept.yml": guided_rule(
-                "kept", guidance="note: n\nmetadata:\n  topic: naming\n"
+                "kept",
+                guidance="note: n\nmetadata:\n  topic: naming\n",
             ),
             "a/rules/bare.yml": guided_rule("bare", guidance=""),
             "a/rules/odd.yml": guided_rule(
-                "odd", guidance="note: n\nmetadata:\n  topic: style\n"
+                "odd",
+                guidance="note: n\nmetadata:\n  topic: style\n",
             ),
             "a/rules/quiet.yml": guided_rule(
-                "quiet", guidance="severity: hint\n"
+                "quiet",
+                guidance="severity: hint\n",
             ),
         }),
     )

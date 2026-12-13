@@ -57,7 +57,10 @@ def mutated_ranges(definitions: Sequence[Definition]) -> FrozenList[str]:
 
 
 def holder(
-    definitions: Sequence[Definition], *, path: str, line: int
+    definitions: Sequence[Definition],
+    *,
+    path: str,
+    line: int,
 ) -> Definition | None:
     return min(
         (
@@ -80,7 +83,9 @@ class FunctionMutants:
 
 
 def placed_survivor(
-    found: values.Finding, *, definition: Definition
+    found: values.Finding,
+    *,
+    definition: Definition,
 ) -> values.Finding:
     return replace(
         found,
@@ -98,14 +103,19 @@ class Placed:
 
 
 def placed_in(
-    file: StrykerFile, *, path: str, definitions: Sequence[Definition]
+    file: StrykerFile,
+    *,
+    path: str,
+    definitions: Sequence[Definition],
 ) -> FrozenList[Placed]:
     return FrozenList(
         Placed(held=held, path=path, mutant=mutant)
         for mutant in file.mutants
         if (
             held := holder(
-                definitions, path=path, line=mutant.location.start.line
+                definitions,
+                path=path,
+                line=mutant.location.start.line,
             )
         )
         is not None
@@ -122,7 +132,9 @@ def function_mutants(
         found
         for name, file in files.items()
         for found in placed_in(
-            file, path=relative(root, path=name), definitions=definitions
+            file,
+            path=relative(root, path=name),
+            definitions=definitions,
         )
     )
     return FrozenList(
@@ -133,7 +145,7 @@ def function_mutants(
                     each.mutant.status
                     for each in placed
                     if each.held == definition
-                )
+                ),
             ),
             survivors=FrozenList(
                 placed_survivor(

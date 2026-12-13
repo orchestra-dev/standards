@@ -6,6 +6,7 @@ lazy from pathlib import Path
 import pytest
 from checks.base.values import Failed, Passed, Verdict
 from checks.languages.shared import policed, repository_checks, scanned
+from standards_rust.languages import rust
 from standards_testkit.fixes import assert_names_the_fix
 from standards_testkit.helpers import NO_REPOSITORY
 from standards_testkit.shells import context, log
@@ -14,7 +15,6 @@ from standards_testkit.worktrees import repository, tracked, write
 from std.collections import FrozenOrderedDict
 lazy from checks.plan.declaration import Check, Context
 
-from standards_rust.languages import rust
 from tests.texts import DECODERS
 
 PASSED: Final = "All checks passed\n"
@@ -34,7 +34,9 @@ def root(tmp_path: Path) -> Path:
 def exceptions(given: Context) -> Check:
     policy = partial(policed, standard=rust.STANDARD_POLICY, decoders=DECODERS)
     first, *_ = repository_checks(
-        given, policy=policy, scan=partial(scanned, scans=rust.rule_scans)
+        given,
+        policy=policy,
+        scan=partial(scanned, scans=rust.rule_scans),
     )
     return first
 

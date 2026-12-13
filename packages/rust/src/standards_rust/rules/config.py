@@ -145,7 +145,7 @@ def cargo_lints(manifest: CargoManifest) -> CargoLints:
 
 
 UNCOUNTED: Final = Malformed(
-    message="env.PROPTEST_CASES must be a non-negative integer"
+    message="env.PROPTEST_CASES must be a non-negative integer",
 )
 
 

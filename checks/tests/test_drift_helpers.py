@@ -1,7 +1,5 @@
 from typing import Final
 
-from std.collections import FrozenList, FrozenOrderedDict
-
 from checks.base.exceptions import EXCEPTION_DOCUMENT, Issue
 from checks.base.schema import Wanted
 from checks.rules.repository.drift import (
@@ -14,6 +12,7 @@ from checks.rules.repository.drift import (
     recorded,
     refusal,
 )
+from std.collections import FrozenList, FrozenOrderedDict
 
 FIX: Final = ", or, if it can't apply, a `drift:{}` exception with its reason"
 
@@ -28,10 +27,13 @@ def drifted(path: str, rule: str, problem: str, fix: str) -> Issue:
 
 def test_extra_names_each_item_the_standard_lacks() -> None:
     assert FrozenList(
-        extra("p.toml", key="select", project=("A", "B"), standard=("A",))
+        extra("p.toml", key="select", project=("A", "B"), standard=("A",)),
     ) == (
         drifted(
-            "p.toml", "select:B", "select adds `B`", "remove `B` from select"
+            "p.toml",
+            "select:B",
+            "select adds `B`",
+            "remove `B` from select",
         ),
     )
 
@@ -39,7 +41,7 @@ def test_extra_names_each_item_the_standard_lacks() -> None:
 def test_hidden_settings_names_each_set_key_that_hides_code() -> None:
     settings = (("exclude", FrozenList(("x",))), ("ignore", FrozenList()))
     assert FrozenList(
-        hidden_settings("p.toml", prefix="lint", settings=settings)
+        hidden_settings("p.toml", prefix="lint", settings=settings),
     ) == (
         drifted(
             "p.toml",
@@ -87,7 +89,7 @@ def test_ceilings_name_each_limit_above_the_standard() -> None:
 
 def test_missing_names_each_item_the_project_lacks() -> None:
     assert FrozenList(
-        missing("p.toml", key="select", standard=("A", "B"), project=("B",))
+        missing("p.toml", key="select", standard=("A", "B"), project=("B",)),
     ) == (
         drifted("p.toml", "select:A", "select lacks `A`", "add `A` to select"),
     )
@@ -95,7 +97,8 @@ def test_missing_names_each_item_the_project_lacks() -> None:
 
 def test_a_refusal_names_its_fix_and_no_rule() -> None:
     assert refusal("p.toml", problem="bad", fix="fix it") == Issue(
-        location="p.toml", message="bad; fix: fix it"
+        location="p.toml",
+        message="bad; fix: fix it",
     )
 
 
@@ -107,7 +110,7 @@ def test_recorded_reads_the_record_of_a_present_source() -> None:
         standards=FrozenOrderedDict(),
         resolved=FrozenOrderedDict(),
         records=FrozenOrderedDict({
-            Wanted(schema=EXCEPTION_DOCUMENT, text="text"): record
+            Wanted(schema=EXCEPTION_DOCUMENT, text="text"): record,
         }),
     )
     assert (

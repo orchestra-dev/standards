@@ -4,9 +4,6 @@ from typing import Final
 lazy from collections.abc import Mapping, Sequence
 
 import pytest
-from markdown_it import MarkdownIt
-from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
-
 from checks.rules.docs.doc_links import (
     SOURCE_BREAK,
     SPAN_FIX,
@@ -16,6 +13,8 @@ from checks.rules.docs.doc_links import (
     scope_of,
     targets,
 )
+from markdown_it import MarkdownIt
+from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 lazy from checks.base.values import Outcome
 
 FILES: Final = ("README.md", "docs/guide.md", "docs/image.png")
@@ -29,7 +28,10 @@ def keyed(texts: Mapping[str, str]) -> FrozenOrderedDict[PurePosixPath, str]:
 
 
 def checked(
-    texts: Mapping[str, str], prefix: str = "", *, files: Sequence[str] = FILES
+    texts: Mapping[str, str],
+    prefix: str = "",
+    *,
+    files: Sequence[str] = FILES,
 ) -> Outcome:
     return run(scope_of(files, prefix=prefix), texts=keyed(texts))
 
@@ -38,8 +40,8 @@ def read(texts: Mapping[str, str], prefix: str = "") -> FrozenList[str]:
     scope = scope_of(FILES, prefix=prefix)
     return FrozenList(
         FrozenOrderedSet(
-            map(str, (*scope.sources, *targets(scope, sources=keyed(texts))))
-        )
+            map(str, (*scope.sources, *targets(scope, sources=keyed(texts)))),
+        ),
     )
 
 
@@ -115,7 +117,7 @@ def test_a_missing_image_and_a_missing_heading_of_the_same_file_fail() -> None:
         "README.md": (
             "# Here\n\n![gone](docs/gone.png) [here](#here) [there](#there)"
             " [root](/absent.md) [top](./)"
-        )
+        ),
     })
     assert checked(texts).lines == (
         "README.md: docs/gone.png; fix: link to an existing project path",
@@ -184,7 +186,7 @@ def test_a_source_break_is_a_bare_token_that_nests_nothing() -> None:
 
 def test_a_code_span_naming_a_renamed_file_fails_on_its_line() -> None:
     texts = FrozenOrderedDict({
-        "README.md": "# Files\n\nSee `docs/guide.md` and\n`docs/old.md:12-40`.\n"
+        "README.md": "# Files\n\nSee `docs/guide.md` and\n`docs/old.md:12-40`.\n",
     })
     assert checked(texts).lines == (
         f"README.md:4: `docs/old.md:12-40`; {SPAN_FIX}",
@@ -199,7 +201,7 @@ def test_code_spans_resolve_from_the_root_the_doc_folder_or_a_bare_name() -> (
     None
 ):
     texts = FrozenOrderedDict({
-        "docs/guide.md": f"{ROOTED}\n`../README.md` `docs/` `README.md`"
+        "docs/guide.md": f"{ROOTED}\n`../README.md` `docs/` `README.md`",
     })
     assert checked(texts).status == 0
 
@@ -231,7 +233,8 @@ def test_a_code_span_in_a_fenced_block_is_not_read() -> None:
 
 
 @pytest.mark.parametrize(
-    "span", FrozenList(("docs/gone", "gone.md", "docs/X", "docs/gone/"))
+    "span",
+    FrozenList(("docs/gone", "gone.md", "docs/X", "docs/gone/")),
 )
 def test_a_missing_folder_path_or_bare_file_name_fails(span: str) -> None:
     texts = FrozenOrderedDict({"README.md": f"`{span}`"})
@@ -285,7 +288,7 @@ def test_an_inline_token_without_a_source_map_starts_on_the_first_line() -> (
 
 def test_a_skill_folder_link_is_checked() -> None:
     texts = FrozenOrderedDict({
-        ".agents/skills/build/SKILL.md": "[worker](WORKER.md)"
+        ".agents/skills/build/SKILL.md": "[worker](WORKER.md)",
     })
 
     assert checked(texts, files=(".agents/skills/build/SKILL.md",)).lines == (

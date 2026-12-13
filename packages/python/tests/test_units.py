@@ -9,12 +9,11 @@ from checks.plan.units import PerRule, Units
 from checks.runtime.process import run
 from checks.runtime.units import Checking, Growing, Opened, keyed, opened
 from librarian.shell.interfaces.library import Keys
+from standards_python.languages import units
+from standards_python.languages.python import RECORDER
 from standards_testkit.shells import committed
 from standards_testkit.worktrees import write
 from std.collections import FrozenList, FrozenOrderedDict
-
-from standards_python.languages import units
-from standards_python.languages.python import RECORDER
 
 PYPROJECT: Final = (
     '[project]\nname = "sample"\n\n[tool.ruff]\nline-length = 80\n\n'
@@ -46,7 +45,10 @@ def rules_at(root: Path) -> FrozenOrderedDict[str, PurePosixPath]:
 
 def checking(name: str, *, given: Units) -> Checking:
     return Checking(
-        check=f"python {name}", units=given, checkers=FrozenList(), version="1"
+        check=f"python {name}",
+        units=given,
+        checkers=FrozenList(),
+        version="1",
     )
 
 
@@ -59,7 +61,8 @@ def checkings(root: Path) -> FrozenList[Checking]:
         checking(
             "rules",
             given=Units(
-                grain=PerRule(rules=partial(rules_at, root)), tool="ast-grep"
+                grain=PerRule(rules=partial(rules_at, root)),
+                tool="ast-grep",
             ),
         ),
     ))
@@ -127,7 +130,7 @@ def changed(root: Path, *, edits: Mapping[str, str]) -> FrozenList[str]:
     assert after.keys() == before.keys()
     assert all(before.values())
     return FrozenList(
-        sorted(name for name, key in before.items() if after.get(name) != key)
+        sorted(name for name, key in before.items() if after.get(name) != key),
     )
 
 
@@ -139,7 +142,8 @@ def edited(path: str, *, old: str, new: str) -> FrozenOrderedDict[str, str]:
 
 def test_one_rule_edit_reruns_only_that_rules_units(root: Path) -> None:
     found = changed(
-        root, edits=edited("rules/one.yml", old="print($A)", new="exec($A)")
+        root,
+        edits=edited("rules/one.yml", old="print($A)", new="exec($A)"),
     )
     assert found == ("rules one",)
 
@@ -148,7 +152,8 @@ def test_a_ruff_config_edit_reruns_the_ruff_units_and_no_other_tool(
     root: Path,
 ) -> None:
     found = changed(
-        root, edits=edited("project/pyproject.toml", old="= 80", new="= 88")
+        root,
+        edits=edited("project/pyproject.toml", old="= 80", new="= 88"),
     )
     assert found == ("lint project/app.py", "lint project/lib.py", *PART_RULES)
 
@@ -157,7 +162,8 @@ def test_a_body_edit_reruns_its_file_its_test_cases_and_its_mutants(
     root: Path,
 ) -> None:
     found = changed(
-        root, edits=edited("project/app.py", old="return 1", new="return 10")
+        root,
+        edits=edited("project/app.py", old="return 1", new="return 10"),
     )
     assert found == (
         "lint project/app.py",
@@ -172,7 +178,8 @@ def test_a_signature_edit_also_reruns_the_interface_units_of_importers(
     root: Path,
 ) -> None:
     found = changed(
-        root, edits=edited("project/app.py", old="def f():", new="def f(x=1):")
+        root,
+        edits=edited("project/app.py", old="def f():", new="def f(x=1):"),
     )
     assert found == (
         "lint project/app.py",
@@ -186,7 +193,8 @@ def test_a_signature_edit_also_reruns_the_interface_units_of_importers(
 
 def test_a_test_edit_reruns_the_mutants_it_runs(root: Path) -> None:
     found = changed(
-        root, edits=edited("project/tests/test_b.py", old="== 2", new=">= 2")
+        root,
+        edits=edited("project/tests/test_b.py", old="== 2", new=">= 2"),
     )
     assert found == (
         "mutation project/app.py::g",

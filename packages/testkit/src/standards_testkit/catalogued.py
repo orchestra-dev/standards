@@ -63,7 +63,11 @@ def own(catalog: Catalog) -> FrozenList[Entry]:
 
 
 def covered(
-    catalog: Catalog, *, entry: Entry, cases: Sequence[Case], failing: bool
+    catalog: Catalog,
+    *,
+    entry: Entry,
+    cases: Sequence[Case],
+    failing: bool,
 ) -> bool:
     return any(
         bool(case.findings) == failing and catalog.entry(case.rule) == entry
@@ -72,7 +76,10 @@ def covered(
 
 
 def uncovered(
-    catalog: Catalog, *, entries: Sequence[Entry], cases: Sequence[Case]
+    catalog: Catalog,
+    *,
+    entries: Sequence[Entry],
+    cases: Sequence[Case],
 ) -> FrozenList[str]:
     return FrozenList(
         f"`{entry.kind}` has no {kind} case"
@@ -92,7 +99,10 @@ def misnamed(cases: Sequence[Case]) -> FrozenList[str]:
 
 
 def gaps(
-    catalog: Catalog, *, entries: Sequence[Entry], cases: Sequence[Case]
+    catalog: Catalog,
+    *,
+    entries: Sequence[Entry],
+    cases: Sequence[Case],
 ) -> FrozenList[str]:
     return uncovered(catalog, entries=entries, cases=cases) + misnamed(cases)
 

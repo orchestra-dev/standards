@@ -4,10 +4,6 @@ lazy from collections.abc import Mapping, Sequence
 
 from checks.base.schema import EMPTY_MAPPING
 from checks.base.values import Outcome
-from standards_testkit.fixes import assert_findings_name_the_fix
-from standards_testkit.helpers import entry, excepted, ok
-from std.collections import FrozenList, FrozenOrderedDict
-
 from standards_rust.rules.core_crates import (
     BUILDS_NO_STD,
     NO_POINTER,
@@ -17,6 +13,10 @@ from standards_rust.rules.core_crates import (
     run,
     sources_of,
 )
+from standards_testkit.fixes import assert_findings_name_the_fix
+from standards_testkit.helpers import entry, excepted, ok
+from std.collections import FrozenList, FrozenOrderedDict
+
 from tests.texts import core_run, read_metadata
 
 ROOT: Final = "C:\\work"
@@ -25,7 +25,9 @@ SHELL_ROOT: Final = "io/src/lib.rs"
 
 
 def package(
-    name: str, kind: str, layer: str | None = None
+    name: str,
+    kind: str,
+    layer: str | None = None,
 ) -> Mapping[str, object]:
     return FrozenOrderedDict({
         "name": name,
@@ -41,7 +43,7 @@ def package(
             }),
         )),
         "metadata": FrozenOrderedDict({
-            "standards": FrozenOrderedDict({"layer": layer})
+            "standards": FrozenOrderedDict({"layer": layer}),
         })
         if layer is not None
         else None,
@@ -75,7 +77,7 @@ def diagnostic(
         FrozenOrderedDict({
             "reason": "compiler-message",
             "target": FrozenOrderedDict({
-                "src_path": f"{ROOT}\\{owner}\\src\\lib.rs"
+                "src_path": f"{ROOT}\\{owner}\\src\\lib.rs",
             }),
             "message": FrozenOrderedDict({
                 "level": level,
@@ -119,7 +121,7 @@ def core(
             files=files,
             sources=sources,
             exceptions=excepted(texts),
-        )
+        ),
     )
 
 
@@ -160,7 +162,7 @@ def test_a_clean_core_passes() -> None:
         default=dict,
     )
     assert core(FrozenOrderedDict({"m.json": empty}), ()) == Outcome(
-        lines=FrozenList(("no libraries",))
+        lines=FrozenList(("no libraries",)),
     )
 
 
@@ -233,7 +235,9 @@ def test_a_box_exception_covers_a_file() -> None:
 
 def test_build_errors_are_reported() -> None:
     error = diagnostic(
-        "can't find crate for `std`", level="error", code="E0463"
+        "can't find crate for `std`",
+        level="error",
+        code="E0463",
     )
     assert checked(error).lines == (
         f"{CORE_ROOT}:7: can't find crate for `std`; fix: {BUILDS_NO_STD}",
@@ -241,7 +245,9 @@ def test_build_errors_are_reported() -> None:
     )
     assert checked(diagnostic("aborting", level="error", file=None)).status == 0
     unsourced = diagnostic(
-        "can't find crate for `std`", level="error", file="clippy.toml"
+        "can't find crate for `std`",
+        level="error",
+        file="clippy.toml",
     )
     first_line, *_ = checked(unsourced).lines
     assert first_line == (

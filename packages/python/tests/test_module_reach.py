@@ -3,10 +3,9 @@ from typing import Final
 lazy from collections.abc import Sequence
 
 import pytest
-from std.collections import FrozenList, FrozenOrderedDict
-
 from standards_python.languages.python import STANDARD_MODULES
 from standards_python.rules.module_reach import module_reaches
+from std.collections import FrozenList, FrozenOrderedDict
 
 OWN: Final = "src/housestyle/shell/names.py"
 CHECKED: Final = "src/housestyle/shell/rules.py"
@@ -68,7 +67,8 @@ def told(module: str, name: str) -> str:
     )),
 )
 def test_a_name_reached_through_a_module_is_reported_where_it_is_used(
-    code: str, expected: Sequence[tuple[int, str]]
+    code: str,
+    expected: Sequence[tuple[int, str]],
 ) -> None:
     assert reached(code) == expected
 

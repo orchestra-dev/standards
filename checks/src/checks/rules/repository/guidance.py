@@ -69,9 +69,11 @@ GUIDED: Final[FrozenOrderedDict[RuleId, Guided]] = FrozenOrderedDict({
         topic=Topic.TEXT,
     ),
     RuleId(SHELL_SCRIPT): Guided(
-        note="write a project's scripts in Python", topic=Topic.MODULES
+        note="write a project's scripts in Python",
+        topic=Topic.MODULES,
     ),
     RuleId(YAML_CONFIG): Guided(
-        note="write a project's configuration as TOML", topic=Topic.MODULES
+        note="write a project's configuration as TOML",
+        topic=Topic.MODULES,
     ),
 })

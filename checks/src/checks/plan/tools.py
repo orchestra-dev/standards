@@ -34,7 +34,11 @@ def probe(tool: Tool, *, pins: Pins) -> FrozenList[str]:
 
 
 def mismatch(
-    tool: Tool, *, pins: Pins, found: str | None, source: str
+    tool: Tool,
+    *,
+    pins: Pins,
+    found: str | None,
+    source: str,
 ) -> str | None:
     pin = pins.version(tool.pin)
     if found is not None and at_pin(found, pin=pin):
@@ -48,12 +52,15 @@ def mismatch(
 
 
 def cache_parts(
-    variables: Mapping[str, str], *, home: str, windows: bool
+    variables: Mapping[str, str],
+    *,
+    home: str,
+    windows: bool,
 ) -> FrozenList[str]:
     local = variables.get("LOCALAPPDATA")
     if local and windows:
         return FrozenList((local, "standards"))
     xdg = variables.get("XDG_CACHE_HOME")
     return FrozenList(
-        (xdg, "standards") if xdg else (home, ".cache", "standards")
+        (xdg, "standards") if xdg else (home, ".cache", "standards"),
     )

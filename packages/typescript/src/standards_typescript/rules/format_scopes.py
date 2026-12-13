@@ -81,7 +81,7 @@ def scopes(files: Sequence[File], *, manifests: Manifests) -> FrozenList[str]:
     loaded = collected(
         FrozenList(
             load_package_json(manifests.get(path)) for path in candidates
-        )
+        ),
     )
     if isinstance(loaded, Err):
         return FrozenList()
@@ -99,7 +99,10 @@ def owner(path: str, *, scopes: Sequence[str]) -> str:
 
 
 def selected_paths(
-    paths: Sequence[str], *, owners: Mapping[str, str], selected: Sequence[str]
+    paths: Sequence[str],
+    *,
+    owners: Mapping[str, str],
+    selected: Sequence[str],
 ) -> FrozenList[str]:
     wanted = FrozenOrderedSet(selected)
     if not wanted:
@@ -120,12 +123,14 @@ def config_flags(configs: Sequence[str], *, standard: str) -> FrozenList[str]:
 class Formatting:
     scopes: FrozenList[str] = field(default_factory=FrozenList)
     owners: FrozenOrderedDict[str, str] = field(
-        default_factory=FrozenOrderedDict
+        default_factory=FrozenOrderedDict,
     )
 
 
 def workspace_format(
-    files: Sequence[File], *, manifests: Manifests
+    files: Sequence[File],
+    *,
+    manifests: Manifests,
 ) -> Formatting:
     found = scopes(files, manifests=manifests)
     if not found:

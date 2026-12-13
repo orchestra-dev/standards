@@ -2,15 +2,14 @@ lazy from collections.abc import Sequence
 
 import pytest
 from checks.base.git_index import Entry
-from standards_testkit.helpers import PINS, pinned
-from std.collections import FrozenList, FrozenOrderedDict
-
 from standards_python.rules.commands import (
     IMPORTS,
     conftests,
     import_linter,
     release_arguments,
 )
+from standards_testkit.helpers import PINS, pinned
+from std.collections import FrozenList, FrozenOrderedDict
 
 
 def test_conftests_are_the_tracked_files_named_conftest() -> None:
@@ -41,7 +40,9 @@ def test_conftests_are_the_tracked_files_named_conftest() -> None:
     )),
 )
 def test_release_tests_run_every_marker_and_the_full_profile_when_registered(
-    texts: Sequence[str], *, profiled: bool
+    texts: Sequence[str],
+    *,
+    profiled: bool,
 ) -> None:
     full = ("--hypothesis-profile=full",) if profiled else ()
     assert release_arguments(texts) == ("-m", "", *full)

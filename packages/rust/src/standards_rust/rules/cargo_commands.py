@@ -30,7 +30,10 @@ def package_filter(selected: Sequence[str]) -> FrozenList[str]:
 
 
 def nextest_argv(
-    cargo: Sequence[str], *, selected: Sequence[str], config: str
+    cargo: Sequence[str],
+    *,
+    selected: Sequence[str],
+    config: str,
 ) -> FrozenList[str]:
     return FrozenList((
         *cargo,
@@ -62,7 +65,9 @@ def mutation_options(config: str, *, manifest: str | None) -> FrozenList[str]:
 
 
 def mutants_flags(
-    options: Sequence[str], *, selected: Sequence[str]
+    options: Sequence[str],
+    *,
+    selected: Sequence[str],
 ) -> FrozenList[str]:
     return FrozenList((
         *options,

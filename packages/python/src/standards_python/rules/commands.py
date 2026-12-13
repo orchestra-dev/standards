@@ -55,7 +55,10 @@ def import_linter(pins: Pins, *, locked: bool) -> FrozenList[str]:
 
 
 def mutmut_run(
-    unmutated: Sequence[str], *, patterns: Sequence[str], jobs: int
+    unmutated: Sequence[str],
+    *,
+    patterns: Sequence[str],
+    jobs: int,
 ) -> FrozenList[str]:
     names = ("--max-children", str(jobs), *patterns)
     if not unmutated:

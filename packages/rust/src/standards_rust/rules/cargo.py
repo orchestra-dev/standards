@@ -37,7 +37,7 @@ class Library:
 
     def holds(self, file: str) -> bool:
         return file.endswith(".rs") and PurePosixPath(file).is_relative_to(
-            folder(self.root)
+            folder(self.root),
         )
 
 
@@ -230,7 +230,9 @@ def folders_of(
 
 
 def members_of(
-    folders: Sequence[tuple[CargoPackage, str]], *, root: str
+    folders: Sequence[tuple[CargoPackage, str]],
+    *,
+    root: str,
 ) -> FrozenList[Package]:
     names = FrozenOrderedDict((found, member.name) for member, found in folders)
     return FrozenList(
@@ -303,7 +305,7 @@ class CompilerMessage:
 CARGO_RECORD: Final[Schema[CargoRecord]] = Schema(name="CargoRecord")
 ARTIFACT: Final[Schema[Artifact]] = Schema(name="Artifact")
 COMPILER_MESSAGE: Final[Schema[CompilerMessage]] = Schema(
-    name="CompilerMessage"
+    name="CompilerMessage",
 )
 DETAILED: Final[FrozenOrderedDict[str, Schema[object]]] = FrozenOrderedDict({
     "compiler-artifact": ARTIFACT,
@@ -329,7 +331,9 @@ def cargo_wanted(text: str, *, records: Records) -> FrozenList[Wanted]:
 
 
 def cargo_records(
-    text: str, *, records: Records
+    text: str,
+    *,
+    records: Records,
 ) -> Result[FrozenList[Artifact | CompilerMessage], Malformed]:
     return collected(
         found
@@ -340,7 +344,9 @@ def cargo_records(
 
 
 def detailed(
-    line: str, *, records: Records
+    line: str,
+    *,
+    records: Records,
 ) -> Iterator[Result[Artifact | CompilerMessage, Malformed]]:
     record = decoded(records, schema=CARGO_RECORD, source=line)
     if isinstance(record, Err):
@@ -358,7 +364,9 @@ def owner(file: str, *, packages: Sequence[Package]) -> Package | None:
         if not package.path.parts or package.path in PurePosixPath(file).parents
     )
     return max(
-        owners, key=lambda package: len(package.path.parts), default=None
+        owners,
+        key=lambda package: len(package.path.parts),
+        default=None,
     )
 
 
@@ -368,7 +376,9 @@ def owned(file: str, *, packages: Sequence[Package]) -> str:
 
 
 def dependencies(
-    names: OrderedSet[str], *, packages: Sequence[Package]
+    names: OrderedSet[str],
+    *,
+    packages: Sequence[Package],
 ) -> FrozenOrderedSet[str]:
     return reach(
         names,
@@ -379,7 +389,9 @@ def dependencies(
 
 
 def dependents(
-    names: OrderedSet[str], *, packages: Sequence[Package]
+    names: OrderedSet[str],
+    *,
+    packages: Sequence[Package],
 ) -> FrozenOrderedSet[str]:
     return reach(
         names,

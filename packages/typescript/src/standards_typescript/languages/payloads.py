@@ -54,7 +54,7 @@ def oxlint_config(document: OxlintDocument) -> OxlintConfig:
         categories=document.get("categories", EMPTY_MAPPING),
         rules=document.get("rules", EMPTY_MAPPING),
         overrides=FrozenList(
-            map(oxlint_override, document.get("overrides", ()))
+            map(oxlint_override, document.get("overrides", ())),
         ),
         options=document.get("options", EMPTY_MAPPING),
         ignore_patterns=FrozenList(document.get("ignorePatterns", ())),
@@ -90,12 +90,13 @@ def knip_fields(document: KnipDocument) -> KnipFields:
         workspaces=FrozenOrderedDict(
             (name, workspace_fields(workspace))
             for name, workspace in document.get(
-                "workspaces", EMPTY_MAPPING
+                "workspaces",
+                EMPTY_MAPPING,
             ).items()
         ),
         ignore=patterns(document.get("ignore", ())),
         ignore_files=FrozenList(
-            map(parse_glob, patterns(document.get("ignoreFiles", ())))
+            map(parse_glob, patterns(document.get("ignoreFiles", ()))),
         ),
     )
 
@@ -120,7 +121,7 @@ class TsConfigDocument(TypedDict, total=False, extra_items=JsonValue):
 
 def ts_config(document: TsConfigDocument) -> TsConfig:
     return TsConfig(
-        compiler_options=document.get("compilerOptions", EMPTY_MAPPING)
+        compiler_options=document.get("compilerOptions", EMPTY_MAPPING),
     )
 
 
@@ -142,20 +143,32 @@ def lint_rules(documents: Sequence[RuleDocument]) -> FrozenList[LintRule]:
 
 
 decode_knip: Final[Decode[KnipFields]] = schemas.payload(
-    "data", payload=KnipDocument, into=knip_fields
+    "data",
+    payload=KnipDocument,
+    into=knip_fields,
 )
 decode_oxlint: Final[Decode[OxlintConfig]] = schemas.payload(
-    "json", payload=OxlintDocument, into=oxlint_config
+    "json",
+    payload=OxlintDocument,
+    into=oxlint_config,
 )
 decode_inspection: Final[Decode[OxlintInspection]] = schemas.payload(
-    "json", payload=InspectionDocument, into=oxlint_inspection
+    "json",
+    payload=InspectionDocument,
+    into=oxlint_inspection,
 )
 decode_stryker: Final[Decode[StrykerFields]] = schemas.payload(
-    "json", payload=StrykerDocument, into=stryker_fields
+    "json",
+    payload=StrykerDocument,
+    into=stryker_fields,
 )
 decode_tsconfig: Final[Decode[TsConfig]] = schemas.payload(
-    "json", payload=TsConfigDocument, into=ts_config
+    "json",
+    payload=TsConfigDocument,
+    into=ts_config,
 )
 decode_lint_rules: Final[Decode[FrozenList[LintRule]]] = schemas.payload(
-    "json", payload=list[RuleDocument], into=lint_rules
+    "json",
+    payload=list[RuleDocument],
+    into=lint_rules,
 )

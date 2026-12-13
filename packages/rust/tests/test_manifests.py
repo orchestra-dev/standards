@@ -3,11 +3,6 @@ lazy from collections.abc import Mapping
 lazy from pathlib import Path, PurePosixPath
 
 from checks.base.schema import EMPTY_MAPPING
-from standards_testkit.helpers import ok
-from standards_testkit.worktrees import write
-from std.collections import FrozenList, FrozenOrderedDict
-from std.result import Err
-
 from standards_rust.languages.manifests import described
 from standards_rust.rules.cargo import (
     CargoDependency,
@@ -17,6 +12,10 @@ from standards_rust.rules.cargo import (
     StandardsMetadata,
     TargetPayload,
 )
+from standards_testkit.helpers import ok
+from standards_testkit.worktrees import write
+from std.collections import FrozenList, FrozenOrderedDict
+from std.result import Err
 
 WORKSPACE: Final = """\
 [workspace]
@@ -210,7 +209,7 @@ def test_a_manifest_can_name_and_turn_off_its_targets(tmp_path: Path) -> None:
     write(
         tmp_path,
         files=FrozenOrderedDict({
-            "Cargo.toml": '[package]\nname = "p"\nautolib = false\nbuild = false\n'
+            "Cargo.toml": '[package]\nname = "p"\nautolib = false\nbuild = false\n',
         }),
     )
     write(tmp_path, files=FrozenOrderedDict({"src/lib.rs": "", "build.rs": ""}))
@@ -253,7 +252,7 @@ def test_a_workspace_lists_its_members_with_their_path_dependencies(
     app = packages.get("my-app")
     assert app is not None
     assert app.metadata == PackageMetadata(
-        standards=StandardsMetadata(layer="shell")
+        standards=StandardsMetadata(layer="shell"),
     )
     assert app.publish == ()
     assert app.dependencies == (
@@ -282,7 +281,7 @@ def test_a_workspace_lists_its_members_with_their_path_dependencies(
     shared = packages.get("shared")
     assert shared is not None
     assert shared.metadata == PackageMetadata(
-        standards=StandardsMetadata(layer=None)
+        standards=StandardsMetadata(layer=None),
     )
     assert FrozenList(shared.publish or ()) == ("mine",)
     tool = packages.get("tool")

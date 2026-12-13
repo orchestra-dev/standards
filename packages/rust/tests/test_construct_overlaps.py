@@ -42,11 +42,13 @@ def test_each_overlapping_construct_has_one_finding(tmp_path: Path) -> None:
     project = tracked_project(
         tmp_path / "project",
         files=FrozenOrderedDict({
-            "src/lib.rs": "".join(f"{line}\n" for line in CONSTRUCTS.values())
+            "src/lib.rs": "".join(f"{line}\n" for line in CONSTRUCTS.values()),
         }),
     )
     verdict = checked(
-        "rust", check="rules", given=real(project, tools=SUBPROCESSES)
+        "rust",
+        check="rules",
+        given=real(project, tools=SUBPROCESSES),
     )
     found = FrozenList(
         (finding.line, finding.rule) for finding in verdict.findings

@@ -46,7 +46,7 @@ GUIDANCE: Final = FrozenOrderedDict({
             " tests uses, together with the tests that only exercise it"
         ),
         topic=Topic.MODULES,
-    )
+    ),
 })
 FUNCTION_HOOKS: Final = FrozenOrderedSet((
     "setup_module",
@@ -74,7 +74,7 @@ def qualified(found: Sequence[Item], *, line: int, name: str) -> ItemName:
         key=lambda item: item.span.start.line,
     )
     return ItemName(
-        segments=FrozenList((*(item.name for item in enclosing), name))
+        segments=FrozenList((*(item.name for item in enclosing), name)),
     )
 
 
@@ -119,7 +119,9 @@ def finding_of(line: str, *, texts: Mapping[str, str]) -> Finding:
         file=PurePosixPath(path),
         kind=kind,
         item=qualified(
-            python_items(path, text=text), line=int(number), name=name
+            python_items(path, text=text),
+            line=int(number),
+            name=name,
         ),
         number=int(number),
         message=message.strip(),
@@ -130,7 +132,8 @@ def run_by_pytest(finding: Finding) -> bool:
     match finding.item:
         case ItemName(segments=segments):
             return pytest_hook(
-                finding, segments=segments
+                finding,
+                segments=segments,
             ) or collected_by_pytest(finding, segments=segments)
         case Unnamed():
             return False
@@ -251,7 +254,9 @@ def stale(
 
 
 def vulture_findings(
-    lines: Sequence[str], *, texts: Mapping[str, str]
+    lines: Sequence[str],
+    *,
+    texts: Mapping[str, str],
 ) -> FrozenList[Finding]:
     return FrozenList(
         finding
@@ -269,7 +274,10 @@ def broad_entry(entry: ExceptionEntry, *, checked: Sequence[str]) -> bool:
 
 
 def filter_vulture(
-    swept: Swept, *, texts: Mapping[str, str], exceptions: Exceptions
+    swept: Swept,
+    *,
+    texts: Mapping[str, str],
+    exceptions: Exceptions,
 ) -> Outcome:
     entries = exceptions.entries
     findings = vulture_findings(swept.report.splitlines(), texts=texts)
@@ -295,7 +303,9 @@ def filter_vulture(
         broad,
         found=FrozenList(
             checks.base.stale.Finding(
-                path=finding.file.as_posix(), rule=UNUSED, item=finding.item
+                path=finding.file.as_posix(),
+                rule=UNUSED,
+                item=finding.item,
             )
             for finding in complete
         ),
@@ -307,7 +317,10 @@ def filter_vulture(
             line
             for entry in unused_by_name(entries)
             for line in stale(
-                entry, findings=findings, swept=swept, texts=texts
+                entry,
+                findings=findings,
+                swept=swept,
+                texts=texts,
             )
         ),
     ))
@@ -325,7 +338,9 @@ def filter_vulture(
             ),
             *(
                 values.Finding(
-                    rule=UNUSED, message=line, path=PurePosixPath(EXCEPTIONS)
+                    rule=UNUSED,
+                    message=line,
+                    path=PurePosixPath(EXCEPTIONS),
                 )
                 for line in unmatched
             ),
@@ -334,7 +349,10 @@ def filter_vulture(
 
 
 def pairs_tests(
-    side: Side, *, entries: Sequence[ExceptionEntry], paths: Sequence[str]
+    side: Side,
+    *,
+    entries: Sequence[ExceptionEntry],
+    paths: Sequence[str],
 ) -> bool:
     return side == "sources" and mixed_unused(
         entries,
@@ -357,7 +375,9 @@ def swept_outcome(
 
 
 def vulture_paths(
-    paths: Sequence[str], *, exceptions: Exceptions
+    paths: Sequence[str],
+    *,
+    exceptions: Exceptions,
 ) -> FrozenList[str]:
     entries = unused_by_name(exceptions.entries)
     return FrozenList(

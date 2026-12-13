@@ -55,7 +55,8 @@ RECEIVERS: Final = FrozenOrderedSet(("self", "cls"))
 
 
 TRIVIAL_WRAPPER: Final = Rule(
-    code=STR001, advice="adds no behaviour; inline it"
+    code=STR001,
+    advice="adds no behaviour; inline it",
 )
 COGNITIVE_COMPLEXITY: Final = Rule(code=STR002, advice="flatten it")
 COGNITIVE_LIMIT: Final = 10
@@ -99,7 +100,9 @@ def modules_imported(statement: Import) -> Iterator[tuple[str, str]]:
 
 
 def names_imported(
-    statement: ImportFrom, *, origin: Source
+    statement: ImportFrom,
+    *,
+    origin: Source,
 ) -> Iterator[tuple[str, str]]:
     resolved = resolve(statement, origin=origin)
     for alias in statement.names:
@@ -118,7 +121,9 @@ def imported(statement: stmt, *, origin: Source) -> Iterator[tuple[str, str]]:
 
 
 def bindings(
-    body: Sequence[stmt], *, origin: Source
+    body: Sequence[stmt],
+    *,
+    origin: Source,
 ) -> Iterator[tuple[str, str | None]]:
     for statement in body:
         if isinstance(statement, ClassDef | FunctionDef | AsyncFunctionDef):
@@ -128,7 +133,9 @@ def bindings(
 
 
 def imports_bound(
-    body: Sequence[stmt], *, origin: Source
+    body: Sequence[stmt],
+    *,
+    origin: Source,
 ) -> FrozenOrderedDict[str, str]:
     last = FrozenOrderedDict(bindings(body, origin=origin))
     return FrozenOrderedDict(
@@ -137,7 +144,10 @@ def imports_bound(
 
 
 def definitions(
-    body: Sequence[stmt], *, prefix: str, owner: ClassDef | None
+    body: Sequence[stmt],
+    *,
+    prefix: str,
+    owner: ClassDef | None,
 ) -> Iterator[Definition]:
     for statement in body:
         match statement:
@@ -145,7 +155,9 @@ def definitions(
                 name = f"{prefix}.{statement.name}"
                 yield Definition(name=name, node=statement, owner=None)
                 yield from definitions(
-                    statement.body, prefix=name, owner=statement
+                    statement.body,
+                    prefix=name,
+                    owner=statement,
                 )
             case FunctionDef() | AsyncFunctionDef():
                 name = f"{prefix}.{statement.name}"
@@ -251,7 +263,10 @@ def trivial_wrapper(
         isinstance(value, Call)
         and passes_exactly(value, names=names)
         and calls_through(
-            value, definition=definition, module=module, symbols=symbols
+            value,
+            definition=definition,
+            module=module,
+            symbols=symbols,
         )
     )
     if kept(definition, function=function) or not wraps:
@@ -320,11 +335,15 @@ def cognitive(node: AST, *, nesting: int) -> int:
         case (
             Try(body=body, handlers=handlers, orelse=orelse, finalbody=end)
             | TryStar(
-                body=body, handlers=handlers, orelse=orelse, finalbody=end
+                body=body,
+                handlers=handlers,
+                orelse=orelse,
+                finalbody=end,
             )
         ):
             return scored((*body, *handlers, *end), nesting=nesting) + clause(
-                orelse, nesting=nesting
+                orelse,
+                nesting=nesting,
             )
         case _:
             score = flow_break(node, nesting=nesting)
@@ -356,7 +375,10 @@ def cognitive_complexity(function: Function) -> Finding | None:
 
 
 def function_findings(
-    definition: Definition, *, module: Module, symbols: Container[str]
+    definition: Definition,
+    *,
+    module: Module,
+    symbols: Container[str],
 ) -> Iterator[Finding]:
     function = definition.node
     if isinstance(function, ClassDef):
@@ -366,7 +388,10 @@ def function_findings(
         None,
         (
             trivial_wrapper(
-                definition, function=function, module=module, symbols=symbols
+                definition,
+                function=function,
+                module=module,
+                symbols=symbols,
             ),
             cognitive_complexity(function),
         ),
@@ -379,7 +404,9 @@ def findings(module: Module, *, symbols: Container[str]) -> FrozenList[Finding]:
         finding
         for definition in module.definitions
         for finding in function_findings(
-            definition, module=module, symbols=symbols
+            definition,
+            module=module,
+            symbols=symbols,
         )
     )
 

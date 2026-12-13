@@ -7,10 +7,6 @@ lazy from collections.abc import Mapping
 from checks.base.schema import EMPTY_MAPPING
 from checks.base.values import Outcome
 from standards_testkit.helpers import entry, excepted, lines, ok
-from std.collections import FrozenList, FrozenOrderedDict
-from std.result import Err
-from std.schema import Malformed
-
 from standards_typescript.languages import payloads
 from standards_typescript.rules import tool_config
 from standards_typescript.rules.tool_config import (
@@ -26,6 +22,10 @@ from standards_typescript.rules.tool_config import (
     oxlint_inspected,
     stryker_config,
 )
+from std.collections import FrozenList, FrozenOrderedDict
+from std.result import Err
+from std.schema import Malformed
+
 from tests.texts import (
     layer_maps,
     mutation_exclusions,
@@ -38,8 +38,10 @@ from tests.texts import (
 def oxlint(texts: Mapping[str, str], setup: OxlintSetup) -> Outcome:
     return ok(
         oxlint_config(
-            setup, read=oxlint_read(texts), exceptions=excepted(texts)
-        )
+            setup,
+            read=oxlint_read(texts),
+            exceptions=excepted(texts),
+        ),
     )
 
 
@@ -64,10 +66,11 @@ def test_oxlint_config_extends_the_config_with_an_override_per_exception() -> (
     texts = FrozenOrderedDict({
         "exceptions.toml": entry("src/b.ts", rule="lint/eslint/no-bitwise")
         + entry("src/c.ts", rule="mutation")
-        + entry("**/*.test.ts", rule="lint/typescript/no-floating-promises")
+        + entry("**/*.test.ts", rule="lint/typescript/no-floating-promises"),
     })
     outcome = oxlint(
-        texts, OxlintSetup(config="/std/oxlint.config.ts", cwd="/work")
+        texts,
+        OxlintSetup(config="/std/oxlint.config.ts", cwd="/work"),
     )
     written = "node_modules/.cache/standards/oxlint.config.mjs"
     assert lines(outcome) == (written,)
@@ -77,10 +80,11 @@ def test_oxlint_config_extends_the_config_with_an_override_per_exception() -> (
 def test_oxlint_config_turns_off_a_scoped_plugins_rule() -> None:
     texts = FrozenOrderedDict({
         "exceptions.toml": entry("a.ts", rule="lint/@nkzw/no-instanceof")
-        + entry("b.ts", rule="lint/@scope/plugin/a-rule")
+        + entry("b.ts", rule="lint/@scope/plugin/a-rule"),
     })
     outcome = oxlint(
-        texts, OxlintSetup(config="/std/oxlint.config.ts", cwd="/work")
+        texts,
+        OxlintSetup(config="/std/oxlint.config.ts", cwd="/work"),
     )
     (config,) = outcome.writes.values()
     assert (
@@ -95,10 +99,11 @@ def test_oxlint_config_turns_off_a_scoped_plugins_rule() -> None:
 
 def test_oxlint_config_uses_project_relative_globs_on_windows() -> None:
     texts = FrozenOrderedDict({
-        "exceptions.toml": entry("*.ts", rule="lint/eslint/no-var")
+        "exceptions.toml": entry("*.ts", rule="lint/eslint/no-var"),
     })
     outcome = oxlint(
-        texts, OxlintSetup(config="conf/oxlint.config.ts", cwd="C:\\work")
+        texts,
+        OxlintSetup(config="conf/oxlint.config.ts", cwd="C:\\work"),
     )
     (config,) = outcome.writes.values()
     assert (
@@ -176,7 +181,7 @@ def test_stryker_config_wraps_a_config_to_write_a_json_report() -> None:
             ' schema.properties.reporters.default), "json"])],'
             ' jsonReporter: { fileName: "logs/stryker.json" } }\n'
             "  : config;\n"
-        )
+        ),
     })
 
 
@@ -238,7 +243,7 @@ def test_mutation_skips_the_shell_and_ui() -> None:
 
 def test_mutation_rejects_an_invalid_layer_map() -> None:
     layers = FrozenOrderedDict({
-        "layers.json": '[{"layer": "Shell", "folder": ".", "path": "src/main.ts"}]'
+        "layers.json": '[{"layer": "Shell", "folder": ".", "path": "src/main.ts"}]',
     })
     assert refusal(mutation_exclusions(layers)).startswith("layers.json:")
 
@@ -253,14 +258,16 @@ def test_a_stryker_config_rejects_non_string_globs() -> None:
                     default=dict,
                 ),
                 path="stryker.json",
-            )
+            ),
         ),
     )
 
 
 def test_a_missing_stryker_config_reads_as_empty() -> None:
     assert ok(stryker_config_of(None)) == StrykerConfig(
-        fields=StrykerFields(), mutate=FrozenList(), vitest=EMPTY_MAPPING
+        fields=StrykerFields(),
+        mutate=FrozenList(),
+        vitest=EMPTY_MAPPING,
     )
 
 
@@ -282,7 +289,7 @@ def test_a_stryker_config_reads_its_globs_and_vitest() -> None:
 
 def test_a_malformed_stryker_config_is_named_by_its_default_path() -> None:
     assert refusal(
-        tool_config.stryker_config_of(Err(Malformed(message="bad")))
+        tool_config.stryker_config_of(Err(Malformed(message="bad"))),
     ).startswith("stryker.config.json: ")
 
 
@@ -308,7 +315,7 @@ def test_the_oxlint_inspection_imports_the_helper_beside_the_standard() -> None:
             ' "file:///run/std/oxlint-inspection.config.mjs";\n\n'
             'inspectConfig("/logs/inspection.json", config, standard);\n'
             "export default config;\n"
-        )
+        ),
     })
 
 
@@ -321,7 +328,8 @@ UI_TEXTS: Final = FrozenOrderedDict({
         default=dict,
     ),
     "exceptions.toml": entry(
-        "src/a.tsx", rule="lint/eslint/no-restricted-globals"
+        "src/a.tsx",
+        rule="lint/eslint/no-restricted-globals",
     )
     + entry("src/b.tsx", rule="lint/eslint/no-bitwise")
     + entry("src/c.tsx", rule="lint/eslint/no-restricted-imports"),
@@ -353,8 +361,11 @@ def layer_overrides(*, audit: bool) -> FrozenList[str]:
     read = oxlint_read(UI_TEXTS)
     outcome = ok(
         oxlint_config(
-            UI_SETUP, read=read, exceptions=excepted(UI_TEXTS), audit=audit
-        )
+            UI_SETUP,
+            read=read,
+            exceptions=excepted(UI_TEXTS),
+            audit=audit,
+        ),
     )
     written = OXLINT_AUDIT_IMPORTS if audit else OXLINT_IMPORTS
     assert lines(outcome) == (
@@ -362,7 +373,7 @@ def layer_overrides(*, audit: bool) -> FrozenList[str]:
         written,
     )
     head, _, overrides = outcome.writes.get(written, "").partition(
-        "\toverrides: [\n"
+        "\toverrides: [\n",
     )
     assert head == LAYER_HEAD
     *found, end, close = overrides.splitlines()

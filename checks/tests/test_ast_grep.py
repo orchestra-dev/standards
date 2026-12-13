@@ -4,16 +4,15 @@ from typing import Final
 lazy from collections.abc import Mapping, Sequence
 
 import pytest
-from standards_testkit.helpers import entry, load, ok
-from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
-from std.result import Err, Result
-from std.schema import Malformed
-
 from checks.base import ast_grep
 from checks.base.items import UNNAMED
 from checks.base.schema import EMPTY_MAPPING
 from checks.base.values import Finding, Outcome
 from checks.runtime.schemas import DECODERS, known
+from standards_testkit.helpers import entry, load, ok
+from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.result import Err, Result
+from std.schema import Malformed
 
 RULE: Final = "pub-field-private-struct"
 MESSAGE: Final = "a `pub` field on a private struct reaches no further"
@@ -53,7 +52,8 @@ def without(key: str) -> str:
 def parsed_result(*lines: str) -> Result[FrozenList[ast_grep.Match], Malformed]:
     report = "".join(f"{line}\n" for line in lines)
     return ast_grep.parsed(
-        report, records=known(DECODERS, wanted=ast_grep.wanted(report))
+        report,
+        records=known(DECODERS, wanted=ast_grep.wanted(report)),
     )
 
 
@@ -68,7 +68,7 @@ def judged(
     items: Sequence[str] = (),
 ) -> FrozenList[Finding]:
     return ok(
-        judged_result(*lines, files=files, exceptions=exceptions, items=items)
+        judged_result(*lines, files=files, exceptions=exceptions, items=items),
     ).findings
 
 
@@ -93,7 +93,8 @@ def judged_result(
 
 
 def spanned(
-    start: tuple[int, int], end: tuple[int, int]
+    start: tuple[int, int],
+    end: tuple[int, int],
 ) -> Mapping[str, object]:
     start_line, start_column = start
     end_line, end_column = end
@@ -112,8 +113,8 @@ def item(name: str, start: tuple[int, int], end: tuple[int, int]) -> str:
         ruleId=ast_grep.ITEM,
         metaVariables=FrozenOrderedDict({
             "single": FrozenOrderedDict({
-                "NAME": FrozenOrderedDict({"text": name})
-            })
+                "NAME": FrozenOrderedDict({"text": name}),
+            }),
         }),
     )
 
@@ -147,7 +148,8 @@ def test_a_match_without_a_note_keeps_its_message() -> None:
 def test_a_match_reads_its_place_rule_and_file_count() -> None:
     found = parsed(
         record(
-            file="src\\a.rs", metadata=FrozenOrderedDict({"min_file_count": 2})
+            file="src\\a.rs",
+            metadata=FrozenOrderedDict({"min_file_count": 2}),
         ),
         without("metadata"),
     )
@@ -207,7 +209,8 @@ def test_an_exception_outside_the_scanned_files_is_left_alone() -> None:
     excepted = entry("src/*.rs", rule=RULE) + entry("src/a.rs", rule="shell")
     assert not judged(files=FrozenList(("lib/a.rs",)), exceptions=excepted)
     (stale,) = judged(
-        files=FrozenList(("lib/a.rs", "src/a.rs")), exceptions=excepted
+        files=FrozenList(("lib/a.rs", "src/a.rs")),
+        exceptions=excepted,
     )
     assert RULE in stale.message
 
@@ -215,7 +218,10 @@ def test_an_exception_outside_the_scanned_files_is_left_alone() -> None:
 def test_a_match_without_metadata_reports_at_its_first_finding() -> None:
     assert judged(record()) == (
         Finding(
-            rule=RULE, message=MESSAGE, path=PurePosixPath("src/a.rs"), line=3
+            rule=RULE,
+            message=MESSAGE,
+            path=PurePosixPath("src/a.rs"),
+            line=3,
         ),
     )
 
@@ -223,7 +229,9 @@ def test_a_match_without_metadata_reports_at_its_first_finding() -> None:
 def test_an_exception_covers_a_match_by_its_rule_id() -> None:
     excepted = entry("src/*.rs", rule=RULE)
     assert not judged(
-        record(), files=FrozenList(("src/a.rs",)), exceptions=excepted
+        record(),
+        files=FrozenList(("src/a.rs",)),
+        exceptions=excepted,
     )
 
 
@@ -242,7 +250,7 @@ def at_line(line: int) -> str:
         range=FrozenOrderedDict({
             "start": FrozenOrderedDict({"line": line, "column": 0}),
             "end": FrozenOrderedDict({"line": line, "column": 1}),
-        })
+        }),
     )
 
 
@@ -292,7 +300,8 @@ def test_a_counted_exception_without_a_match_is_stale() -> None:
     )),
 )
 def test_a_malformed_record_reports_its_line_and_field(
-    line: str, field: str
+    line: str,
+    field: str,
 ) -> None:
     location = f" in {field}" if field else ""
     message = f"ast-grep line 2: Invalid JSON for AstGrepRecord{location} "
@@ -357,10 +366,16 @@ def test_a_named_exception_excuses_only_the_rust_items_it_names() -> None:
     )
     assert found == (
         Finding(
-            rule=RULE, message=MESSAGE, path=PurePosixPath("src/a.rs"), line=7
+            rule=RULE,
+            message=MESSAGE,
+            path=PurePosixPath("src/a.rs"),
+            line=7,
         ),
         Finding(
-            rule=RULE, message=MESSAGE, path=PurePosixPath("src/a.rs"), line=12
+            rule=RULE,
+            message=MESSAGE,
+            path=PurePosixPath("src/a.rs"),
+            line=12,
         ),
     )
 
@@ -376,7 +391,10 @@ def test_a_match_outside_every_item_is_not_excused_by_names() -> None:
     )
     assert found == (
         Finding(
-            rule=RULE, message=MESSAGE, path=PurePosixPath("src/a.rs"), line=14
+            rule=RULE,
+            message=MESSAGE,
+            path=PurePosixPath("src/a.rs"),
+            line=14,
         ),
     )
 
@@ -384,7 +402,10 @@ def test_a_match_outside_every_item_is_not_excused_by_names() -> None:
 def test_a_named_item_without_a_match_is_stale() -> None:
     excepted = entry("src/a.rs", rule=RULE) + 'names = ["Shell.ask", "gone"]\n'
     (stale,) = judged(
-        match_at(2), files=("src/a.rs",), exceptions=excepted, items=RUST_ITEMS
+        match_at(2),
+        files=("src/a.rs",),
+        exceptions=excepted,
+        items=RUST_ITEMS,
     )
     assert stale.message == (
         f"(src/a.rs, {RULE}) names `gone`, which matches no finding; fix:"
@@ -403,7 +424,10 @@ def test_an_impl_s_trait_is_named_under_the_impl_s_type() -> None:
     )
     assert found == (
         Finding(
-            rule=RULE, message=MESSAGE, path=PurePosixPath("src/a.rs"), line=18
+            rule=RULE,
+            message=MESSAGE,
+            path=PurePosixPath("src/a.rs"),
+            line=18,
         ),
     )
 
@@ -412,5 +436,5 @@ def test_an_item_that_binds_no_name_reports_its_line() -> None:
     found = judged_result(match_at(2), files=("src/a.rs",), items=(record(),))
     assert isinstance(found, Err)
     assert found.error.message.startswith(
-        "item line 1: Invalid JSON for ItemRecord in metaVariables "
+        "item line 1: Invalid JSON for ItemRecord in metaVariables ",
     )

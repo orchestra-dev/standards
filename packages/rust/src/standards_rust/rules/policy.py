@@ -152,7 +152,9 @@ def matches_tree(node: SyntaxNode, *, bindings: Mapping[str, str]) -> bool:
 
 
 def bound_path(
-    callee: SyntaxNode, *, bindings: Mapping[str, str]
+    callee: SyntaxNode,
+    *,
+    bindings: Mapping[str, str],
 ) -> str | None:
     text = node_text(callee)
     if text.startswith("std::fs::"):
@@ -211,7 +213,10 @@ def failure(comment: Comment) -> str:
 
 
 def attribute_issue(
-    file: str, *, attribute: Attribute, exceptions: Exceptions
+    file: str,
+    *,
+    attribute: Attribute,
+    exceptions: Exceptions,
 ) -> Iterator[Issue]:
     where, name = f"{file}:{attribute.line}", attribute.name
     arguments = attribute.arguments
@@ -245,7 +250,9 @@ def suppressions(excepted: ExceptedSources) -> Iterator[Issue]:
         issue
         for file, attribute in attributes
         for issue in attribute_issue(
-            file, attribute=attribute, exceptions=excepted.exceptions
+            file,
+            attribute=attribute,
+            exceptions=excepted.exceptions,
         )
     )
 
@@ -277,5 +284,5 @@ def source_issues(sources: Mapping[str, Source]) -> Iterator[Issue]:
         FrozenOrderedDict(
             (file, FrozenList(record_lines(source)))
             for file, source in sources.items()
-        )
+        ),
     )

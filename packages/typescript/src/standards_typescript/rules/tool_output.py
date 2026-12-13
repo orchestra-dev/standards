@@ -11,7 +11,7 @@ from std.result import Err, Ok, Result
 from std.schema import Malformed
 
 COMPILED: Final = re.compile(
-    r"(?:(?P<path>.+)\((?P<line>\d+),\d+\): )?error (?P<rule>TS\d+): (?P<message>.*)"
+    r"(?:(?P<path>.+)\((?P<line>\d+),\d+\): )?error (?P<rule>TS\d+): (?P<message>.*)",
 )
 KNIP_KINDS: Final = FrozenOrderedDict({
     "files": "unused file",
@@ -120,7 +120,9 @@ def oxlint_line(diagnostic: OxlintDiagnostic) -> str:
 
 
 def oxlint(
-    report: Result[Sequence[OxlintDiagnostic], Malformed], *, status: int
+    report: Result[Sequence[OxlintDiagnostic], Malformed],
+    *,
+    status: int,
 ) -> Result[Outcome, Malformed]:
     if isinstance(report, Err):
         return Err(report.error)
@@ -130,7 +132,7 @@ def oxlint(
             lines=FrozenList(oxlint_line(item) for item in diagnostics),
             status=status,
             findings=FrozenList(oxlint_finding(item) for item in diagnostics),
-        )
+        ),
     )
 
 
@@ -148,7 +150,9 @@ def knip_findings(row: KnipRow) -> FrozenList[Finding]:
 
 
 def knip(
-    report: Result[Sequence[KnipRow], Malformed], *, status: int
+    report: Result[Sequence[KnipRow], Malformed],
+    *,
+    status: int,
 ) -> Result[Outcome, Malformed]:
     if isinstance(report, Err):
         return Err(report.error)
@@ -160,7 +164,7 @@ def knip(
                 for row in report.value
                 for finding in knip_findings(row)
             ),
-        )
+        ),
     )
 
 

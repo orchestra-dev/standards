@@ -55,7 +55,8 @@ def siblings(node: Node, *, before: bool) -> Iterator[Node]:
 def preceded(comment: Node) -> str:
     later = siblings(comment, before=False)
     sibling = next(
-        dropwhile(lambda node: node.type in RUST_COMMENTS, later), None
+        dropwhile(lambda node: node.type in RUST_COMMENTS, later),
+        None,
     )
     if sibling is None:
         return ""
@@ -81,10 +82,13 @@ def attribute_of(node: Node) -> Node:
 def rust_attribute(node: Node) -> Attribute:
     path, *rest = attribute_of(node).named_children
     arguments = next(
-        (node_text(child) for child in rest if child.type == "token_tree"), ""
+        (node_text(child) for child in rest if child.type == "token_tree"),
+        "",
     )
     return Attribute(
-        line=node.start_point.row + 1, name=node_text(path), arguments=arguments
+        line=node.start_point.row + 1,
+        name=node_text(path),
+        arguments=arguments,
     )
 
 

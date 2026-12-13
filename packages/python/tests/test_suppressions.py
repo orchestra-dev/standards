@@ -3,12 +3,11 @@ lazy from collections.abc import Mapping
 import pytest
 from checks.base.exceptions import ExceptedSources, Exceptions, Issue
 from checks.languages.shared import sources_of
+from standards_python.languages.python import STANDARD_POLICY
+from standards_python.rules.policy import is_suppression, parse, suppressions
 from standards_testkit.fixes import assert_each_names_the_fix
 from standards_testkit.helpers import load
 from std.collections import FrozenList, FrozenOrderedDict
-
-from standards_python.languages.python import STANDARD_POLICY
-from standards_python.rules.policy import is_suppression, parse, suppressions
 
 
 def silences(marker: str, tool: str) -> str:
@@ -20,15 +19,16 @@ def silences(marker: str, tool: str) -> str:
 
 
 def found(
-    texts: Mapping[str, str], exceptions: Exceptions
+    texts: Mapping[str, str],
+    exceptions: Exceptions,
 ) -> FrozenList[Issue]:
     issues = FrozenList(
         suppressions(
             ExceptedSources(
                 parsed=sources_of(STANDARD_POLICY, texts=texts),
                 exceptions=exceptions,
-            )
-        )
+            ),
+        ),
     )
     assert_each_names_the_fix(issues)
     return issues
@@ -114,7 +114,9 @@ def test_python_suppressions_skip_other_files() -> None:
     )),
 )
 def test_a_suppression_names_the_tool_it_silences(
-    file: str, comment: str, tool: str
+    file: str,
+    comment: str,
+    tool: str,
 ) -> None:
     texts = FrozenOrderedDict({file: f"x\n{comment}\n"})
     assert found(texts, load(None)) == (

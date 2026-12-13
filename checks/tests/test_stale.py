@@ -1,19 +1,20 @@
 from pathlib import PurePosixPath
 
-from standards_testkit.helpers import dotted, entry, load
-from std.collections import FrozenList
-
 from checks.base import values
 from checks.base.items import UNNAMED
 from checks.base.stale import Finding, reported, stale_exceptions
+from standards_testkit.helpers import dotted, entry, load
+from std.collections import FrozenList
 
 
 def test_an_unchecked_path_leaves_its_matching_exceptions_undecided() -> None:
     exceptions = load(
-        entry("src/**", rule="STR001") + entry("src/a.py", rule="STR001")
+        entry("src/**", rule="STR001") + entry("src/a.py", rule="STR001"),
     )
     issues = stale_exceptions(
-        exceptions.entries, found=(), unchecked=("src/b.py",)
+        exceptions.entries,
+        found=(),
+        unchecked=("src/b.py",),
     )
     assert FrozenList(issue.location for issue in issues) == (
         "exceptions.toml (src/a.py, STR001)",
@@ -24,7 +25,7 @@ def test_a_rule_judges_only_the_exceptions_it_owns() -> None:
     exceptions = load(
         entry("b.py", rule="api")
         + entry("a.py", rule="api")
-        + entry("c.py", rule="box")
+        + entry("c.py", rule="box"),
     )
     found = (Finding(path="a.py", rule="api", item=UNNAMED),)
     issues = stale_exceptions(exceptions.entries, found=found, rule="api")
@@ -33,7 +34,7 @@ def test_a_rule_judges_only_the_exceptions_it_owns() -> None:
 
 def test_each_overlapping_exception_can_cover_the_same_finding() -> None:
     exceptions = load(
-        entry("src/**", rule="STR001") + entry("src/a.py", rule="STR001:f")
+        entry("src/**", rule="STR001") + entry("src/a.py", rule="STR001:f"),
     )
     assert not stale_exceptions(
         exceptions.entries,
@@ -62,7 +63,9 @@ def test_a_rule_reports_the_same_findings_as_lines_and_records() -> None:
             line=12,
         ),
         values.Finding(
-            rule="api", message="has no entry", path=PurePosixPath("src/c.ts")
+            rule="api",
+            message="has no entry",
+            path=PurePosixPath("src/c.ts"),
         ),
         values.Finding(rule="api", message="nowhere"),
     )

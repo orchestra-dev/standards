@@ -8,8 +8,6 @@ import pytest
 from checks.base.catalog import CORE, Family, Rule, catalog
 from checks.base.schema import EMPTY_MAPPING
 from checks.base.values import Finding, Outcome
-from std.collections import FrozenList, FrozenOrderedDict
-
 from standards_testkit.cases import example_files, ran
 from standards_testkit.catalogued import (
     Case,
@@ -23,6 +21,7 @@ from standards_testkit.catalogued import (
 from standards_testkit.fakes import Spy
 from standards_testkit.recorded import overlaid
 from standards_testkit.worktrees import repository, tracked, write
+from std.collections import FrozenList, FrozenOrderedDict
 
 SHELL: Final = Rule(kind="shell", statement="Shell functions stay simple.")
 STRUCTURE: Final = Family(
@@ -31,7 +30,9 @@ STRUCTURE: Final = Family(
     pattern=re.compile(r"STR\d"),
 )
 OTHER: Final = Family(
-    kind="ruff", statement="Code passes ruff.", pattern=re.compile(r".*")
+    kind="ruff",
+    statement="Code passes ruff.",
+    pattern=re.compile(r".*"),
 )
 RULES: Final = catalog("python", entries=(SHELL, STRUCTURE, OTHER))
 FAILING: Final = Case(
@@ -47,7 +48,8 @@ PASSING: Final = Case(rule="shell", check="shell")
 def test_a_case_with_findings_is_named_failing_and_expects_them() -> None:
     assert FAILING.name == "shell-fails"
     assert FAILING.expected == Ran(
-        statuses=FrozenList(("failed",)), findings=FAILING.findings
+        statuses=FrozenList(("failed",)),
+        findings=FAILING.findings,
     )
 
 
@@ -94,7 +96,9 @@ def test_a_case_counts_for_the_first_entry_that_accepts_its_rule() -> None:
 
 def test_a_failing_case_expects_a_finding_of_its_own_rule() -> None:
     other = Case(
-        rule="shell", check="shell", findings=FrozenList((Found(rule="F401"),))
+        rule="shell",
+        check="shell",
+        findings=FrozenList((Found(rule="F401"),)),
     )
     both = Case(
         rule="shell",
@@ -108,7 +112,9 @@ def test_a_failing_case_expects_a_finding_of_its_own_rule() -> None:
 
 def test_the_gaps_are_the_uncovered_entries_then_the_misnamed_cases() -> None:
     other = Case(
-        rule="shell", check="shell", findings=FrozenList((Found(rule="F401"),))
+        rule="shell",
+        check="shell",
+        findings=FrozenList((Found(rule="F401"),)),
     )
     assert gaps(RULES, entries=(SHELL,), cases=(other,)) == (
         "`shell` has no passing case",
@@ -207,5 +213,7 @@ def test_a_case_removes_its_removed_files_from_the_baseline() -> None:
     baseline = FrozenOrderedDict({"a.py": "A = 1\n", "c.py": "C = 3\n"})
 
     assert overlaid(
-        baseline, files=case.files, removed=case.removed
+        baseline,
+        files=case.files,
+        removed=case.removed,
     ) == FrozenOrderedDict({"c.py": "C = 3\n", "b.py": "B = 2\n"})

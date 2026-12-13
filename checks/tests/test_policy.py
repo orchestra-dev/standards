@@ -5,11 +5,6 @@ from pathlib import PurePosixPath
 from typing import Final
 lazy from collections.abc import Container, Iterator, Mapping, Sequence
 
-from standards_testkit.helpers import entry, lines, load, ok
-from std.collections import FrozenList, FrozenOrderedDict
-from std.result import Err, Ok, Result
-from std.schema import Malformed
-
 from checks.base import git_index
 from checks.base.catalog import Family, catalog
 from checks.base.comments import Attribute, Comment, Source
@@ -38,6 +33,10 @@ from checks.rules.repository.record_formats import record_format_issues
 from checks.rules.repository.suppressions import marker_issues
 from checks.runtime import schemas
 from checks.runtime.package import Readers
+from standards_testkit.helpers import entry, lines, load, ok
+from std.collections import FrozenList, FrozenOrderedDict
+from std.result import Err, Ok, Result
+from std.schema import Malformed
 
 STD: Final = "/standards"
 TOOLS: Final = FrozenOrderedDict({re.compile(r"# allow"): "linter"})
@@ -60,7 +59,9 @@ def parse(_file: str, text: str) -> Source:
         ),
         attributes=FrozenList(
             Attribute(
-                line=n, name="expect", arguments=line.removeprefix("expect")
+                line=n,
+                name="expect",
+                arguments=line.removeprefix("expect"),
             )
             for n, line in numbered(text, "expect(")
         ),
@@ -82,7 +83,8 @@ def suppressed(
 
 
 def findings(
-    _snapshot: Snapshot, parsed: Mapping[str, Source]
+    _snapshot: Snapshot,
+    parsed: Mapping[str, Source],
 ) -> Iterator[Issue]:
     for file, source in parsed.items():
         yield from file_issues(
@@ -98,7 +100,7 @@ def findings(
         FrozenOrderedDict(
             (file, FrozenList(n for n, _ in numbered(source.text, "split")))
             for file, source in parsed.items()
-        )
+        ),
     )
 
 
@@ -122,7 +124,7 @@ def drifted(snapshot: Snapshot) -> Result[FrozenList[Issue], Malformed]:
                 problem="differs",
                 fix="copy the standard's",
             ),
-        ))
+        )),
     )
 
 
@@ -172,7 +174,8 @@ def run(policy: Policy, texts: Mapping[str, str]) -> Outcome:
 
 
 def checked(
-    texts: Mapping[str, str], files: Sequence[str] | None = None
+    texts: Mapping[str, str],
+    files: Sequence[str] | None = None,
 ) -> FrozenList[str]:
     listed = FrozenList(path for path in texts if path != "exceptions.toml")
     return lines(
@@ -183,7 +186,7 @@ def checked(
                 files=FrozenList(files or listed),
             ),
             texts,
-        )
+        ),
     )
 
 
@@ -257,7 +260,8 @@ def test_the_policy_reports_each_kind_of_problem_in_order() -> None:
         " `drift:setting` exception with its reason"
     )
     comment = reshaped(
-        Comment(line=3, kind="line", text="# note"), documentation="doc"
+        Comment(line=3, kind="line", text="# note"),
+        documentation="doc",
     )
     record = (
         "[record-format] handwritten delimited file record; fix: use a codec"
@@ -290,7 +294,10 @@ def test_the_policy_reports_each_kind_of_problem_in_order() -> None:
     assert outcome.status == 1
     assert outcome.findings == (
         Finding(
-            rule="comment", message=comment, path=PurePosixPath("a.src"), line=3
+            rule="comment",
+            message=comment,
+            path=PurePosixPath("a.src"),
+            line=3,
         ),
         Finding(
             rule="record-format",
@@ -399,7 +406,11 @@ def test_asked_holds_the_files_resolved_outputs_and_ignored_paths() -> None:
         ignored=FrozenList(("part/a.log", "other/b.log")),
     )
     assert asked(
-        FAKE, standards=STD, files=files, resolved=resolved, taken=Ok(taken)
+        FAKE,
+        standards=STD,
+        files=files,
+        resolved=resolved,
+        taken=Ok(taken),
     ) == Policy(
         configuration=FAKE,
         standards=STD,
@@ -419,11 +430,14 @@ def test_a_snapshot_holds_the_texts_the_policy_reads_and_the_records() -> None:
         "/logs/lint.json": "[]",
     })
     records = FrozenOrderedDict({
-        Wanted(schema=EXCEPTION_DOCUMENT, text=""): object()
+        Wanted(schema=EXCEPTION_DOCUMENT, text=""): object(),
     })
     taken = snapshot_of(
         Policy(
-            configuration=FAKE, standards=STD, files=files, resolved=resolved
+            configuration=FAKE,
+            standards=STD,
+            files=files,
+            resolved=resolved,
         ),
         texts=texts,
         records=records,
@@ -442,8 +456,11 @@ def test_a_finding_s_line_is_split_from_the_last_colon() -> None:
     issue = Issue(location="c:d/a.src:3", message="bad", rule="rule")
     assert source_path(issue) == "c:d/a.src"
     assert found_in(issue) == Finding(
-        rule="rule", message="bad", path=PurePosixPath("c:d/a.src"), line=3
+        rule="rule",
+        message="bad",
+        path=PurePosixPath("c:d/a.src"),
+        line=3,
     )
     assert found_in(
-        Issue(location="c:d", message="bad", rule="rule")
+        Issue(location="c:d", message="bad", rule="rule"),
     ) == Finding(rule="rule", message="bad", path=PurePosixPath("c:d"))

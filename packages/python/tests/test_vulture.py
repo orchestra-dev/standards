@@ -8,11 +8,6 @@ import pytest
 from checks.base import values
 from checks.base.schema import EMPTY_MAPPING
 from checks.base.values import Outcome
-from standards_testkit.fixes import assert_lines_name_the_fix
-from standards_testkit.helpers import dotted, entry, excepted, lines, load
-from std.collections import FrozenList, FrozenOrderedDict
-lazy from checks.base.sides import Side
-
 from standards_python.rules.vulture import (
     Finding,
     Swept,
@@ -24,13 +19,22 @@ from standards_python.rules.vulture import (
     swept_outcome,
     vulture_paths,
 )
+from standards_testkit.fixes import assert_lines_name_the_fix
+from standards_testkit.helpers import dotted, entry, excepted, lines, load
+from std.collections import FrozenList, FrozenOrderedDict
+lazy from checks.base.sides import Side
 
 
 def swept(
-    texts: Mapping[str, str], report: str, side: Side, *paths: str
+    texts: Mapping[str, str],
+    report: str,
+    side: Side,
+    *paths: str,
 ) -> Outcome:
     ran = Swept(
-        side=side, paths=FrozenList(map(PurePosixPath, paths)), report=report
+        side=side,
+        paths=FrozenList(map(PurePosixPath, paths)),
+        report=report,
     )
     return filter_vulture(ran, texts=texts, exceptions=excepted(texts))
 
@@ -38,7 +42,7 @@ def swept(
 def test_filter_vulture_drops_findings_in_files_excepted_from_unused() -> None:
     texts = FrozenOrderedDict({
         "exceptions.toml": entry("app/shell/**", rule="unused")
-        + entry("app/core.py", rule="mutation")
+        + entry("app/core.py", rule="mutation"),
     })
     stdin = (
         "app/shell/cli.py:3: unused function 'main' (60% confidence)\n"
@@ -87,7 +91,7 @@ def filtered_tests(path: str) -> FrozenList[str]:
         for finding in (*RUN_BY_PYTEST, HELPER)
     )
     return lines(
-        swept(FrozenOrderedDict({path: TEST_MODULE}), stdin, "tests", path)
+        swept(FrozenOrderedDict({path: TEST_MODULE}), stdin, "tests", path),
     )
 
 
@@ -135,7 +139,7 @@ def test_filter_vulture_keeps_test_names_pytest_never_collects_in_a_test_module(
     stdin = "".join(f"{finding}\n" for finding in found)
     assert (
         lines(
-            swept(FrozenOrderedDict({path: UNCOLLECTED}), stdin, "tests", path)
+            swept(FrozenOrderedDict({path: UNCOLLECTED}), stdin, "tests", path),
         )
         == found
     )
@@ -165,7 +169,7 @@ def test_filter_vulture_drops_a_test_class_pytest_collects_in_a_test_class() -> 
                 stdin,
                 "tests",
                 path,
-            )
+            ),
         )
         == ()
     )
@@ -190,7 +194,8 @@ def helper():
 
 
 @pytest.mark.parametrize(
-    "path", FrozenList(("tools/plugin.py", "src/app/plugin.py"))
+    "path",
+    FrozenList(("tools/plugin.py", "src/app/plugin.py")),
 )
 def test_filter_vulture_drops_a_pytest_hook_in_a_plugin_pytest_never_collects(
     path: str,
@@ -200,7 +205,7 @@ def test_filter_vulture_drops_a_pytest_hook_in_a_plugin_pytest_never_collects(
         f"{path}:8: unused function 'helper' (60% confidence)\n"
     )
     assert lines(
-        swept(FrozenOrderedDict({path: PLUGIN}), stdin, "sources", path)
+        swept(FrozenOrderedDict({path: PLUGIN}), stdin, "sources", path),
     ) == (f"{path}:8: unused function 'helper' (60% confidence)",)
 
 
@@ -218,7 +223,8 @@ class Recorder:
 
 
 @pytest.mark.parametrize(
-    "path", FrozenList(("tools/plugin.py", "src/app/plugin.py"))
+    "path",
+    FrozenList(("tools/plugin.py", "src/app/plugin.py")),
 )
 def test_filter_vulture_drops_a_pytest_hook_method_on_a_plugin_class(
     path: str,
@@ -234,7 +240,7 @@ def test_filter_vulture_drops_a_pytest_hook_method_on_a_plugin_class(
             f"{hook}\n{argument}\n{helper}\n",
             "sources",
             path,
-        )
+        ),
     ) == (argument, helper)
 
 
@@ -254,7 +260,7 @@ def test_filter_vulture_keeps_a_hook_name_nested_in_a_function() -> None:
             f"{found}\n",
             "sources",
             path,
-        )
+        ),
     ) == (found,)
 
 
@@ -287,7 +293,9 @@ def named_entry(path: str, names: Sequence[str]) -> str:
 
 
 def filtered(
-    names: Sequence[str], findings: Sequence[str], read: Sequence[str]
+    names: Sequence[str],
+    findings: Sequence[str],
+    read: Sequence[str],
 ) -> Outcome:
     texts = FrozenOrderedDict({
         "exceptions.toml": named_entry(ORDERED, names),
@@ -299,7 +307,7 @@ def filtered(
 
 def test_filter_vulture_reads_the_files_a_named_exception_covers() -> None:
     texts = FrozenOrderedDict({
-        "exceptions.toml": named_entry("src/**", ("A.f",))
+        "exceptions.toml": named_entry("src/**", ("A.f",)),
     })
     paths = ("src/a.py", "tests/b.py")
     assert vulture_paths(paths, exceptions=excepted(texts)) == ("src/a.py",)
@@ -328,7 +336,9 @@ def test_an_excepted_name_matching_no_finding_is_reported() -> None:
     )
     assert outcome.findings == FrozenList(
         values.Finding(
-            rule="unused", message=line, path=PurePosixPath("exceptions.toml")
+            rule="unused",
+            message=line,
+            path=PurePosixPath("exceptions.toml"),
         )
         for line in lines(outcome)
     )
@@ -338,7 +348,7 @@ def test_an_excepted_name_matching_no_finding_is_reported() -> None:
             for _, _, finding in (
                 line.partition(": ") for line in lines(outcome)
             )
-        )
+        ),
     )
 
 
@@ -358,7 +368,10 @@ def test_keys():
 
 
 def check(
-    side: Side, path: str, names: Sequence[str], findings: Sequence[str]
+    side: Side,
+    path: str,
+    names: Sequence[str],
+    findings: Sequence[str],
 ) -> FrozenList[str]:
     texts = FrozenOrderedDict({
         "exceptions.toml": named_entry(path, names),
@@ -442,7 +455,10 @@ UNUSED_F: Final = "app/core.py:5: unused function 'f' (60% confidence)\n"
     )),
 )
 def test_sources_pair_with_tests_only_under_an_unused_glob_over_both(
-    side: Side, glob: str, *, paired: bool
+    side: Side,
+    glob: str,
+    *,
+    paired: bool,
 ) -> None:
     entries = load(entry(glob, rule="unused")).entries
     assert pairs_tests(side, entries=entries, paths=MIXED) is paired
@@ -459,7 +475,11 @@ def test_sources_pair_with_tests_only_under_an_unused_glob_over_both(
     )),
 )
 def test_a_sweep_fails_on_findings_or_a_pairing_without_the_other_side(
-    report: str, other: Sequence[str] | None, *, paired: bool, status: int
+    report: str,
+    other: Sequence[str] | None,
+    *,
+    paired: bool,
+    status: int,
 ) -> None:
     ran = Swept(
         side="sources",
@@ -468,7 +488,10 @@ def test_a_sweep_fails_on_findings_or_a_pairing_without_the_other_side(
         other=FrozenList(other) if other is not None else None,
     )
     outcome = swept_outcome(
-        ran, texts=EMPTY_MAPPING, exceptions=load(None), paired=paired
+        ran,
+        texts=EMPTY_MAPPING,
+        exceptions=load(None),
+        paired=paired,
     )
     assert outcome.status == status
     assert len(outcome.lines) == int(bool(report))
@@ -569,7 +592,9 @@ UNUSED_METHOD: Final = "unused method 'f' (60% confidence)"
     )),
 )
 def test_a_vulture_line_parses_into_a_finding(
-    line: str, texts: Mapping[str, str], found: Finding
+    line: str,
+    texts: Mapping[str, str],
+    found: Finding,
 ) -> None:
     assert finding_of(line, texts=texts) == replace(found, line=line)
 
@@ -608,13 +633,18 @@ def test_a_finding_on_the_other_side_keeps_a_broad_exception_live() -> None:
     ))
     found = "tests/test_a.py:1: unused function 'helper' (60% confidence)"
     ran = Swept(
-        side="sources", paths=paths, report="", other=FrozenList((found,))
+        side="sources",
+        paths=paths,
+        report="",
+        other=FrozenList((found,)),
     )
     assert (
         filter_vulture(ran, texts=texts, exceptions=excepted(texts)).lines == ()
     )
     alone = Swept(side="sources", paths=paths, report="", other=FrozenList())
     first, *_ = filter_vulture(
-        alone, texts=texts, exceptions=excepted(texts)
+        alone,
+        texts=texts,
+        exceptions=excepted(texts),
     ).lines
     assert "exceptions.toml (**/*.py, unused)" in first

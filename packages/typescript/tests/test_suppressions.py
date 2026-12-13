@@ -5,14 +5,13 @@ from checks.base.exceptions import ExceptedSources, Exceptions, Issue
 from checks.languages.shared import sources_of
 from standards_testkit.fixes import assert_each_names_the_fix
 from standards_testkit.helpers import load
-from std.collections import FrozenList, FrozenOrderedDict
-
 from standards_typescript.languages.typescript import STANDARD_POLICY
 from standards_typescript.rules.policy import (
     is_suppression,
     parse,
     suppressions,
 )
+from std.collections import FrozenList, FrozenOrderedDict
 
 
 def silences(marker: str, tool: str) -> str:
@@ -24,15 +23,16 @@ def silences(marker: str, tool: str) -> str:
 
 
 def found(
-    texts: Mapping[str, str], exceptions: Exceptions
+    texts: Mapping[str, str],
+    exceptions: Exceptions,
 ) -> FrozenList[Issue]:
     issues = FrozenList(
         suppressions(
             ExceptedSources(
                 parsed=sources_of(STANDARD_POLICY, texts=texts),
                 exceptions=exceptions,
-            )
-        )
+            ),
+        ),
     )
     assert_each_names_the_fix(issues)
     return issues
@@ -76,7 +76,10 @@ def test_typescript_markers(line: str) -> None:
     ids=FrozenList(("line", "block")),
 )
 def test_typescript_markers_find_lint_disable_comments(
-    linter: str, form: str, opening: str, closing: str
+    linter: str,
+    form: str,
+    opening: str,
+    closing: str,
 ) -> None:
     line = f"{opening}{linter}-{form} no-console{closing}"
     text = f"const a = 1;\n  {line}  \n"
@@ -118,7 +121,9 @@ def test_typescript_suppressions_skip_other_files() -> None:
     )),
 )
 def test_a_suppression_names_the_tool_it_silences(
-    file: str, comment: str, tool: str
+    file: str,
+    comment: str,
+    tool: str,
 ) -> None:
     texts = FrozenOrderedDict({file: f"x\n{comment}\n"})
     assert found(texts, load(None)) == (

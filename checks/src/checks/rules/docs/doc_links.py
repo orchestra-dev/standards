@@ -64,7 +64,8 @@ class Scope:
         return is_markdown(path) and self.contains(path) and not generated(path)
 
     def links(
-        self, texts: Mapping[PurePosixPath, str]
+        self,
+        texts: Mapping[PurePosixPath, str],
     ) -> FrozenList[tuple[PurePosixPath, Link]]:
         return FrozenList(
             (source, link)
@@ -80,7 +81,10 @@ def depth(path: PurePosixPath) -> int:
 
 
 def scope_of(
-    files: Sequence[str], *, prefix: str, parts: Sequence[str] = ()
+    files: Sequence[str],
+    *,
+    prefix: str,
+    parts: Sequence[str] = (),
 ) -> Scope:
     return Scope(
         prefix=PurePosixPath(prefix),
@@ -160,14 +164,16 @@ def relative_link(source: PurePosixPath, *, destination: str) -> Link | None:
 
 
 def targets(
-    scope: Scope, *, sources: Mapping[PurePosixPath, str]
+    scope: Scope,
+    *,
+    sources: Mapping[PurePosixPath, str],
 ) -> FrozenList[PurePosixPath]:
     return FrozenList(
         FrozenOrderedSet(
             link.target
             for _, link in scope.links(sources)
             if heading_target(link, files=scope.files)
-        )
+        ),
     )
 
 
@@ -351,7 +357,10 @@ class Target:
 
 
 def reached(
-    source: PurePosixPath, *, text: str, files: OrderedSet[PurePosixPath]
+    source: PurePosixPath,
+    *,
+    text: str,
+    files: OrderedSet[PurePosixPath],
 ) -> FrozenList[Target]:
     tokens = parse(text)
     paths = with_folders(files)
@@ -366,7 +375,8 @@ def reached(
         FrozenOrderedSet((
             *(
                 Target(
-                    path=link.target, headings=heading_target(link, files=files)
+                    path=link.target,
+                    headings=heading_target(link, files=files),
                 )
                 for link in links
             ),
@@ -375,17 +385,22 @@ def reached(
                 for span in path_spans(tokens)
                 if (
                     found := span_target(
-                        source, path=span.path, paths=paths, names=names
+                        source,
+                        path=span.path,
+                        paths=paths,
+                        names=names,
                     )
                 )
                 is not None
             ),
-        ))
+        )),
     )
 
 
 def findings(
-    scope: Scope, *, texts: Mapping[PurePosixPath, str]
+    scope: Scope,
+    *,
+    texts: Mapping[PurePosixPath, str],
 ) -> FrozenList[str]:
     links = scope.links(texts)
     paths = with_folders(scope.files)

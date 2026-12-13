@@ -3,9 +3,8 @@ from pathlib import Path
 from typing import Final
 
 import pytest
-from std.collections import FrozenList
-
 from checks.runtime.temp import DAY, owned, owner_of, swept
+from std.collections import FrozenList
 
 GONE: Final = 2**22 + 1
 

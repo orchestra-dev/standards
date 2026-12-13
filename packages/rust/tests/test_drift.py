@@ -5,6 +5,8 @@ lazy from collections.abc import Sequence
 import pytest
 from checks.base.exceptions import Issue
 from checks.base.schema import EMPTY_MAPPING
+from standards_rust.rules.drift import rust_drift, rust_sources, rust_wanted
+from standards_rust.rules.sources import rust_source
 from standards_testkit.drift import Drift, issues
 from standards_testkit.fixes import assert_each_names_the_fix
 from standards_testkit.helpers import ok
@@ -12,8 +14,6 @@ from standards_testkit.snapshots import Snapshots
 from std.collections import FrozenList, FrozenOrderedDict
 from std.result import Err, Ok
 
-from standards_rust.rules.drift import rust_drift, rust_sources, rust_wanted
-from standards_rust.rules.sources import rust_source
 from tests.texts import DECODERS, proptest_cases
 
 snapshot: Final = Snapshots(decoders=DECODERS, want=rust_wanted)
@@ -138,8 +138,8 @@ def test_rust_nextest_retries_are_drift(config: str) -> None:
             snapshot(
                 FrozenOrderedDict({".config/nextest.toml": config}),
                 RUST_STANDARDS,
-            )
-        )
+            ),
+        ),
     )
     assert found == (
         Issue(
@@ -189,7 +189,7 @@ def test_proptest_cases(config: str, expected: int | None) -> None:
 @pytest.mark.parametrize("value", FrozenList(('"many"', "-1")))
 def test_an_uncounted_proptest_setting_is_refused_as_drift(value: str) -> None:
     project = FrozenOrderedDict({
-        ".cargo/config.toml": f"[env]\nPROPTEST_CASES = {value}\n"
+        ".cargo/config.toml": f"[env]\nPROPTEST_CASES = {value}\n",
     })
     assert ok(rust_drift(snapshot(project, RUST_STANDARDS))) == (
         Issue(
@@ -204,7 +204,7 @@ def test_an_uncounted_proptest_setting_is_refused_as_drift(value: str) -> None:
 
 def test_a_proptest_cases_flag_is_malformed_drift_input() -> None:
     project = FrozenOrderedDict({
-        ".cargo/config.toml": "[env]\nPROPTEST_CASES = true\n"
+        ".cargo/config.toml": "[env]\nPROPTEST_CASES = true\n",
     })
     found = rust_drift(snapshot(project, RUST_STANDARDS))
     assert isinstance(found, Err)
@@ -213,10 +213,10 @@ def test_a_proptest_cases_flag_is_malformed_drift_input() -> None:
 
 def test_rust_lint_missing_from_the_project() -> None:
     standards = RUST_STANDARDS | FrozenOrderedDict({
-        "packages/rust/config/Cargo.fragment.toml": '[lints.rust]\nunsafe_code = "warn"\n'
+        "packages/rust/config/Cargo.fragment.toml": '[lints.rust]\nunsafe_code = "warn"\n',
     })
     project = FrozenOrderedDict({
-        "Cargo.toml": '[lints.rust]\nother = "deny"\nwild = "warn"\n'
+        "Cargo.toml": '[lints.rust]\nother = "deny"\nwild = "warn"\n',
     })
     assert ok(rust_drift(snapshot(project, standards))) == issues(
         Drift(
@@ -234,7 +234,7 @@ def test_rust_lint_missing_from_the_project() -> None:
 
 def test_rust_clippy_toml_is_checked() -> None:
     project = FrozenOrderedDict({
-        "clippy.toml": 'disallowed-methods = [{ path = "a::f" }]\n'
+        "clippy.toml": 'disallowed-methods = [{ path = "a::f" }]\n',
     })
     assert ok(rust_drift(snapshot(project, RUST_STANDARDS))) == issues(
         Drift(
@@ -257,7 +257,7 @@ missing_errors_doc = "allow"
 missing_panics_doc = "allow"
 """
 DOC_LINT_STANDARDS: Final = RUST_STANDARDS | FrozenOrderedDict({
-    "packages/rust/config/Cargo.fragment.toml": DOC_LINTS_ALLOWED
+    "packages/rust/config/Cargo.fragment.toml": DOC_LINTS_ALLOWED,
 })
 
 
@@ -275,15 +275,16 @@ def test_rust_lint_the_standard_allows_is_drift_when_stricter(
 ) -> None:
     project = FrozenOrderedDict({
         "Cargo.toml": DOC_LINTS_ALLOWED.replace(
-            'missing_errors_doc = "allow"', setting
-        )
+            'missing_errors_doc = "allow"',
+            setting,
+        ),
     })
     assert ok(rust_drift(snapshot(project, DOC_LINT_STANDARDS))) == issues(
         Drift(
             PurePosixPath("Cargo.toml"),
             "lints.clippy.missing_errors_doc",
             "lints.clippy.missing_errors_doc is stricter than the standard's `allow`; fix: set it to `allow`, at a priority no lower than any stricter entry",
-        )
+        ),
     )
 
 
@@ -316,7 +317,8 @@ def test_rust_project_allowing_the_doc_lints_has_no_drift() -> None:
     )),
 )
 def test_an_allowed_lint_is_overridden_only_by_a_stricter_later_entry(
-    lints: str, drifted: Sequence[str]
+    lints: str,
+    drifted: Sequence[str],
 ) -> None:
     project = FrozenOrderedDict({"Cargo.toml": f"[lints.clippy]\n{lints}"})
     found = ok(rust_drift(snapshot(project, DOC_LINT_STANDARDS)))
@@ -335,7 +337,7 @@ def test_a_rust_project_without_the_standard_s_files_has_no_drift() -> None:
 
 def test_a_clippy_toml_lacking_a_standard_macro_is_drift() -> None:
     standards = RUST_STANDARDS | FrozenOrderedDict({
-        "packages/rust/config/clippy.toml": 'disallowed-macros = [{ path = "std::dbg" }]\n'
+        "packages/rust/config/clippy.toml": 'disallowed-macros = [{ path = "std::dbg" }]\n',
     })
     project = FrozenOrderedDict({"clippy.toml": ""})
     assert ok(rust_drift(snapshot(project, standards))) == issues(
@@ -343,17 +345,17 @@ def test_a_clippy_toml_lacking_a_standard_macro_is_drift() -> None:
             PurePosixPath("clippy.toml"),
             "disallowed-macros:std::dbg",
             "disallowed-macros lacks `std::dbg`; fix: add `std::dbg` to disallowed-macros",
-        )
+        ),
     )
 
 
 def test_a_project_without_the_standard_s_clippy_toml_bans_no_type() -> None:
     parsed = FrozenOrderedDict({
-        "src/lib.rs": rust_source("use serde_json::Value;\n")
+        "src/lib.rs": rust_source("use serde_json::Value;\n"),
     })
     assert (
         FrozenList(
-            rust_sources(snapshot(EMPTY_MAPPING, EMPTY_MAPPING), parsed=parsed)
+            rust_sources(snapshot(EMPTY_MAPPING, EMPTY_MAPPING), parsed=parsed),
         )
         == ()
     )

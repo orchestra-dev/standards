@@ -4,9 +4,6 @@ from typing import Final
 lazy from collections.abc import Mapping, Sequence
 
 from checks.base.values import Finding
-from standards_testkit.helpers import decode_json
-from std.collections import FrozenList, FrozenOrderedDict
-
 from standards_rust.rules.cargo import (
     CompilerMessage,
     Diagnostic,
@@ -23,6 +20,9 @@ from standards_rust.rules.tool_output import (
     rendered_messages,
     tally,
 )
+from standards_testkit.helpers import decode_json
+from std.collections import FrozenList, FrozenOrderedDict
+
 from tests.texts import compiler_messages
 
 ROOT: Final = "/work"
@@ -30,7 +30,10 @@ MAIN: Final = "/work/app/src/main.rs"
 
 
 def span(
-    file: str = MAIN, line: int | None = 3, *, primary: bool = True
+    file: str = MAIN,
+    line: int | None = 3,
+    *,
+    primary: bool = True,
 ) -> Mapping[str, object]:
     return FrozenOrderedDict({
         "file_name": file,
@@ -146,7 +149,8 @@ def test_a_clippy_finding_outside_the_project_names_no_path() -> None:
     for file in ("/elsewhere/Cargo.toml", "../other/src/lib.rs"):
         outside = DiagnosticSpan(file_name=file, is_primary=True, line_start=1)
         assert clippy_finding(message, span=outside, root=ROOT) == Finding(
-            rule="rule", message="missing"
+            rule="rule",
+            message="missing",
         )
 
 

@@ -280,7 +280,9 @@ CASES: Final = FrozenList((
         FrozenOrderedDict({WORDS_TEST: HOOKED_TEST}),
         "setup-hook",
         Found(
-            rule="setup-from-helpers", path=PurePosixPath(WORDS_TEST), line=4
+            rule="setup-from-helpers",
+            path=PurePosixPath(WORDS_TEST),
+            line=4,
         ),
     ),
     case(

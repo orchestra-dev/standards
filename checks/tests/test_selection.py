@@ -3,12 +3,6 @@ from pathlib import PurePosixPath
 from typing import Final, NamedTuple
 lazy from collections.abc import Mapping, Sequence
 
-from librarian.core import outcomes, units
-from librarian.core.keys import Key, Version
-from standards_testkit.fixes import assert_lines_name_the_fix
-from standards_testkit.helpers import NO_REPOSITORY, PINS
-from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
-
 from checks.base.values import Failed, Finding, Passed, Reason, Skipped, Verdict
 from checks.plan.command_checks import CommandCheck, CommandChecks
 from checks.plan.declaration import Check, Command, Context
@@ -25,6 +19,11 @@ from checks.plan.selection import (
 )
 from checks.plan.units import Keyed, Standing
 from checks.runtime.stream import CheckLine, check_line
+from librarian.core import outcomes, units
+from librarian.core.keys import Key, Version
+from standards_testkit.fixes import assert_lines_name_the_fix
+from standards_testkit.helpers import NO_REPOSITORY, PINS
+from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 lazy from checks.plan.selection import Stage
 
 TRUE: Final = Command(argv=FrozenList(("true",)))
@@ -50,13 +49,15 @@ def command_check(name: str) -> CommandCheck:
 
 
 def project(
-    *command_checks: CommandCheck, problems: Sequence[str] = ()
+    *command_checks: CommandCheck,
+    problems: Sequence[str] = (),
 ) -> Project:
     return Project(
         language="rust",
         members=FrozenList(("proto", "client")),
         command_checks=CommandChecks(
-            entries=FrozenList(command_checks), problems=FrozenList(problems)
+            entries=FrozenList(command_checks),
+            problems=FrozenList(problems),
         ),
         context=CONTEXT,
     )
@@ -88,7 +89,8 @@ def unit(check: str, key: str, *, scope: str = ROOT) -> Held:
 
 
 def passes(
-    *held: Held, recorded: Sequence[str] = ()
+    *held: Held,
+    recorded: Sequence[str] = (),
 ) -> FrozenOrderedDict[str, FrozenList[Standing]]:
     names = FrozenOrderedSet(each.check for each in held)
     return FrozenOrderedDict(
@@ -116,7 +118,10 @@ def planned(
     within: Project | None = None,
 ) -> Plan:
     found = plan(
-        arguments, project=within or project(), checks=checks, standings=proof
+        arguments,
+        project=within or project(),
+        checks=checks,
+        standings=proof,
     )
     assert_lines_name_the_fix(found.errors)
     return found
@@ -160,7 +165,11 @@ def results(found: Plan) -> FrozenList[CheckLine]:
 
 
 def result(
-    name: str, scope: str, key: str | None, status: Status, kind: Kind = "check"
+    name: str,
+    scope: str,
+    key: str | None,
+    status: Status,
+    kind: Kind = "check",
 ) -> CheckLine:
     return CheckLine(
         language="rust",
@@ -215,7 +224,7 @@ def test_an_unknown_check_is_an_error_naming_the_checks_before_any_runs() -> (
                 "the part names the check typo, which rust has none of; fix:"
                 " name one of format, mutation"
             ),
-        ))
+        )),
     )
 
 
@@ -223,7 +232,7 @@ def test_a_problem_of_checks_toml_is_an_error_before_any_check_runs() -> None:
     problem = "checks.toml: check 1 has no command; fix: set `command`"
     within = project(command_check("a"), problems=(problem,))
     assert planned(COMMIT, (check("lint"),), passes(), within) == Plan(
-        errors=FrozenList((problem,))
+        errors=FrozenList((problem,)),
     )
 
 
@@ -315,7 +324,7 @@ def test_a_check_declared_failed_cannot_be_planned_from_recorded_passes() -> (
         Check(
             name="fork",
             run=Verdict(
-                status=Skipped(reason=Reason(text="none", fix="use it"))
+                status=Skipped(reason=Reason(text="none", fix="use it")),
             ),
             checkers=FrozenList(),
         ),
@@ -329,7 +338,7 @@ def test_a_check_declared_failed_cannot_be_planned_from_recorded_passes() -> (
     bare = f"bare {unprovable} no reason given; {repair}"
     assert planned(VERIFY, checks[:1], proof).errors == ()
     assert planned(VERIFY, checks, proof) == Plan(
-        errors=FrozenList((core, fork, bare))
+        errors=FrozenList((core, fork, bare)),
     )
 
 
@@ -386,7 +395,10 @@ def test_the_chosen_checks_are_the_named_checks() -> None:
 def stage_running(stage: Stage) -> FrozenList[str]:
     checks = (check("rules"), check("test"), check("lint"), check("mutation"))
     found = planned(
-        Selection(stage=stage), checks, None, project(command_check("cases"))
+        Selection(stage=stage),
+        checks,
+        None,
+        project(command_check("cases")),
     )
     return FrozenList(name for name, _ in ran(found))
 
@@ -430,7 +442,9 @@ def test_a_failed_scope_reports_only_the_findings_the_verdict_gives_it() -> (
     None
 ):
     own = Finding(
-        rule="mutation", message="a survived", path=PurePosixPath("a.py")
+        rule="mutation",
+        message="a survived",
+        path=PurePosixPath("a.py"),
     )
     failed = Verdict(
         status=Failed(),
@@ -452,12 +466,15 @@ def test_a_failed_scope_reports_only_the_findings_the_verdict_gives_it() -> (
 
 def test_a_passed_scope_keeps_the_findings_the_verdict_gives_it() -> None:
     own = Finding(
-        rule="mutation", message="b survived", path=PurePosixPath("b.py")
+        rule="mutation",
+        message="b survived",
+        path=PurePosixPath("b.py"),
     )
     owned = FrozenOrderedDict({"b.py": FrozenList((own,))})
     failed = Verdict(status=Failed(), passed=FrozenList(("b.py",)), owned=owned)
     assert credited(failed, scope="b.py") == Verdict(
-        status=Passed(), findings=FrozenList((own,))
+        status=Passed(),
+        findings=FrozenList((own,)),
     )
     passed = Verdict(status=Passed(), findings=FrozenList((own,)), owned=owned)
     assert credited(passed, scope="b.py") == passed

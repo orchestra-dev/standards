@@ -42,7 +42,10 @@ def reported(found: Sequence[Finding], *, status: int) -> Outcome:
 
 
 def lint_outcome(
-    found: Sequence[Finding], *, status: int, stale: Outcome
+    found: Sequence[Finding],
+    *,
+    status: int,
+    stale: Outcome,
 ) -> Outcome:
     return Outcome(
         lines=FrozenList((*map(finding_line, found), *stale.lines)),

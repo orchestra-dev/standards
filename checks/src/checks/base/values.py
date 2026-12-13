@@ -65,7 +65,7 @@ class Verdict:
     findings: FrozenList[Finding] = field(default_factory=FrozenList)
     passed: FrozenList[str] = field(default_factory=FrozenList)
     owned: FrozenOrderedDict[str, FrozenList[Finding]] = field(
-        default_factory=FrozenOrderedDict
+        default_factory=FrozenOrderedDict,
     )
 
 
@@ -101,7 +101,7 @@ class Outcome:
     lines: FrozenList[str] = field(default_factory=FrozenList)
     status: int = 0
     writes: FrozenOrderedDict[str, str] = field(
-        default_factory=FrozenOrderedDict
+        default_factory=FrozenOrderedDict,
     )
     findings: FrozenList[Finding] = field(default_factory=FrozenList)
 
@@ -137,16 +137,19 @@ def absolute(path: str, *, cwd: str) -> str:
 
 def relative(path: str, *, cwd: str) -> str:
     return normalized(absolute(path, cwd=cwd)).removeprefix(
-        f"{normalized(cwd)}/"
+        f"{normalized(cwd)}/",
     )
 
 
 def summarized(
-    lines: Sequence[str], *, passing: str = "All checks passed"
+    lines: Sequence[str],
+    *,
+    passing: str = "All checks passed",
 ) -> Outcome:
     summary = f"Found {len(lines)} issues" if lines else passing
     return Outcome(
-        lines=FrozenList((*lines, summary)), status=1 if lines else 0
+        lines=FrozenList((*lines, summary)),
+        status=1 if lines else 0,
     )
 
 
@@ -159,7 +162,9 @@ def text[P](texts: Mapping[P, str], *, path: P) -> str:
 
 
 def reach(
-    names: OrderedSet[str], *, edges: Mapping[str, Sequence[str]]
+    names: OrderedSet[str],
+    *,
+    edges: Mapping[str, Sequence[str]],
 ) -> FrozenOrderedSet[str]:
     more = FrozenOrderedSet(
         other

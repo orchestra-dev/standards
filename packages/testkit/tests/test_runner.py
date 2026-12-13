@@ -16,8 +16,6 @@ from checks.plan.declaration import (
 )
 from checks.plan.selection import Selection
 from checks.runtime.git import worktree
-from std.collections import FrozenList, FrozenOrderedDict
-
 from standards_testkit.fakes import ABSENT, PASS, check, installed
 from standards_testkit.helpers import PINS, ok
 from standards_testkit.runner import (
@@ -37,6 +35,7 @@ from standards_testkit.runner import (
     started,
     write,
 )
+from std.collections import FrozenList, FrozenOrderedDict
 
 FAIL: Final = Command(argv=FrozenList(("fail",)))
 
@@ -66,7 +65,8 @@ def made(context: Context) -> Check:
 
 
 def test_a_copied_checkout_holds_a_home_and_an_indexed_committed_project(
-    work: Path, tmp_path: Path
+    work: Path,
+    tmp_path: Path,
 ) -> None:
     assert work == tmp_path
     assert pygit2.Repository(str(work / "home")).is_empty
@@ -145,7 +145,9 @@ def test_a_run_starts_on_the_checkout(work: Path) -> None:
     )
     assert (
         started(
-            work, fake=fake, environment=FrozenOrderedDict({"LANG": "sv"})
+            work,
+            fake=fake,
+            environment=FrozenOrderedDict({"LANG": "sv"}),
         ).environment.get("LANG")
         == "sv"
     )
@@ -166,10 +168,12 @@ def test_the_fake_tools_print_the_command_and_its_first_path(
     paths = f"/first{pathsep}/second"
     passed = invocation(work, "pass", "--quiet", PATH=paths, EXTRA="more")
     assert tools.run(passed) == Finished(
-        status=0, stdout=b"pass --quiet\n/first\nmore\n"
+        status=0,
+        stdout=b"pass --quiet\n/first\nmore\n",
     )
     assert tools.run(invocation(work, "fail")) == Finished(
-        status=1, stdout=b"fail\n\n\n"
+        status=1,
+        stdout=b"fail\n\n\n",
     )
     assert tools.run(invocation(work, "edit", "app.py")).status == 0
     assert read(work / "project/app.py") == "VALUE = 1\n# edited\n"
@@ -180,10 +184,10 @@ def test_the_fake_tools_print_the_command_and_its_first_path(
 
 def test_an_absent_program_is_the_only_one_not_installed() -> None:
     assert not installed(
-        ProgramLookup(program=ABSENT, environment=FrozenOrderedDict())
+        ProgramLookup(program=ABSENT, environment=FrozenOrderedDict()),
     )
     assert installed(
-        ProgramLookup(program="pass", environment=FrozenOrderedDict())
+        ProgramLookup(program="pass", environment=FrozenOrderedDict()),
     )
 
 
@@ -247,7 +251,9 @@ def test_checks_run_over_the_project() -> None:
         return Verdict(status=Passed() if selected else Failed())
 
     assert batch("test", step=step) == Check(
-        name="test", run=step, checkers=FrozenList()
+        name="test",
+        run=step,
+        checkers=FrozenList(),
     )
 
 
@@ -255,6 +261,8 @@ def test_a_run_told_on_stderr_names_each_check_without_a_pass(
     work: Path,
 ) -> None:
     found = run_fake(
-        work, fake=(check("lint"),), selection=Selection(mode="verify")
+        work,
+        fake=(check("lint"),),
+        selection=Selection(mode="verify"),
     )
     assert found.missing() == ("python lint",)

@@ -65,7 +65,10 @@ def excepted(path: str, *, finding: Finding, exceptions: Exceptions) -> bool:
 
 
 def kept(
-    path: str, *, findings: Sequence[Finding], exceptions: Exceptions
+    path: str,
+    *,
+    findings: Sequence[Finding],
+    exceptions: Exceptions,
 ) -> Iterator[Finding]:
     yield from (
         finding
@@ -87,7 +90,10 @@ def stale_found(
 
 
 def stale_entries(
-    family: str, *, paths: Sequence[str], exceptions: Exceptions
+    family: str,
+    *,
+    paths: Sequence[str],
+    exceptions: Exceptions,
 ) -> FrozenList[ExceptionEntry]:
     return FrozenList(
         entry
@@ -99,18 +105,23 @@ def stale_entries(
 
 def stale_finding(family: str, *, issue: Issue) -> values.Finding:
     return values.Finding(
-        rule=family, message=issue_line(issue), path=PurePosixPath(EXCEPTIONS)
+        rule=family,
+        message=issue_line(issue),
+        path=PurePosixPath(EXCEPTIONS),
     )
 
 
 def concluded(
-    family: str, *, found: Sequence[tuple[str, Finding]], stale: Sequence[Issue]
+    family: str,
+    *,
+    found: Sequence[tuple[str, Finding]],
+    stale: Sequence[Issue],
 ) -> Outcome:
     outcome = summarized(
         FrozenList((
             *(describe(path, finding=finding) for path, finding in found),
             *map(issue_line, stale),
-        ))
+        )),
     )
     return replace(
         outcome,
@@ -137,7 +148,9 @@ def completed(
 ) -> Outcome:
     evidence = FrozenList(
         checks.base.stale.Finding(
-            path=path, rule=finding.key(), item=finding.item
+            path=path,
+            rule=finding.key(),
+            item=finding.item,
         )
         for path, findings in found.items()
         for finding in findings

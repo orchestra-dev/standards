@@ -7,32 +7,6 @@ lazy from collections.abc import Mapping, Sequence
 
 import pygit2
 import pytest
-from standards_testkit.fakes import ABSENT, PASS, Spy, Told, check
-from standards_testkit.fixes import assert_lines_name_the_fix
-from standards_testkit.helpers import GIT, PINS, entry, ok
-from standards_testkit.runner import (
-    FakeLanguage,
-    appended,
-    batch,
-    calls,
-    copied,
-    fake_tools,
-    host,
-    indexed,
-    read,
-    recorded,
-    recorded_in,
-    run_fake,
-    started,
-    synced_run,
-    told,
-    write,
-)
-from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
-from std.record import record
-from std.result import Ok, Result
-from std.schema import Malformed
-
 from checks.base.sides import Files
 from checks.base.values import (
     Failed,
@@ -75,6 +49,31 @@ from checks.runtime.runner import (
     unverifiable,
 )
 from checks.runtime.stream import CheckLine, Indexing, RunResult
+from standards_testkit.fakes import ABSENT, PASS, Spy, Told, check
+from standards_testkit.fixes import assert_lines_name_the_fix
+from standards_testkit.helpers import GIT, PINS, entry, ok
+from standards_testkit.runner import (
+    FakeLanguage,
+    appended,
+    batch,
+    calls,
+    copied,
+    fake_tools,
+    host,
+    indexed,
+    read,
+    recorded,
+    recorded_in,
+    run_fake,
+    started,
+    synced_run,
+    told,
+    write,
+)
+from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.record import record
+from std.result import Ok, Result
+from std.schema import Malformed
 lazy from checks.plan.declaration import Context
 lazy from checks.plan.tools import Tool
 
@@ -266,8 +265,8 @@ def test_a_missing_tool_fails_the_check(work: Path) -> None:
 def unable(_: Context) -> Verdict:
     return Verdict(
         status=Skipped(
-            reason=Reason(text="mutmut needs os.fork", fix="run it on Linux")
-        )
+            reason=Reason(text="mutmut needs os.fork", fix="run it on Linux"),
+        ),
     )
 
 
@@ -315,7 +314,9 @@ def test_only_the_chosen_checks_run(work: Path) -> None:
         Check(name="mutation", run=FAIL, checkers=FrozenList()),
     )
     found = run_fake(
-        work, fake=checks, selection=Selection(checks=FrozenList(("lint",)))
+        work,
+        fake=checks,
+        selection=Selection(checks=FrozenList(("lint",))),
     )
     assert found.statuses() == (("lint", ".", "passed"),)
 
@@ -371,7 +372,9 @@ def test_out_of_git_every_check_runs_unkeyed_and_the_run_says_why(
     assert found.status == 0
     assert found.stderr == unkept(str(tmp_path / "project"))
     verified = run_fake(
-        tmp_path, fake=(check("lint"),), selection=Selection(mode="verify")
+        tmp_path,
+        fake=(check("lint"),),
+        selection=Selection(mode="verify"),
     )
     assert (verified.status, verified.checks) == (2, ())
 
@@ -398,7 +401,10 @@ def test_an_untracked_file_in_the_project_leaves_the_key(work: Path) -> None:
 def test_an_untracked_exception_leaves_the_key(work: Path) -> None:
     write(work / "project/shared.py", text="def kept() -> None: ...\n")
     tests_lint = Check(
-        name="lint", run=PASS, side="tests", checkers=FrozenList()
+        name="lint",
+        run=PASS,
+        side="tests",
+        checkers=FrozenList(),
     )
     fake = FakeLanguage(declared=FrozenList((tests_lint,)))
     clean = synced_run(started(work, fake=fake), kept=host(work))
@@ -497,7 +503,8 @@ def test_a_program_is_looked_for_on_its_path_or_in_its_folder(
         work / "project/checks.toml",
         text=COMMAND_CHECK
         + COMMAND_CHECK.replace('name = "scrub"', 'name = "local"').replace(
-            '["scrub"', '["tools/scrub"'
+            '["scrub"',
+            '["tools/scrub"',
         ),
     )
     asked = Spy[tuple[str, str]]()
@@ -530,7 +537,8 @@ def test_a_command_check_runs_on_the_plain_path_without_a_pinned_python(
     write(work / "project/checks.toml", text=COMMAND_CHECK)
     fake = FakeLanguage(declared=FrozenList())
     status = run(
-        started(work, fake=fake), host=replace(host(work), interpreter=None)
+        started(work, fake=fake),
+        host=replace(host(work), interpreter=None),
     )
     assert status == 0
     assert read(work / "logs/scrub.log").splitlines() == [
@@ -753,11 +761,14 @@ def test_a_recorded_pass_needs_no_program_to_prove_it(work: Path) -> None:
 
 
 def mode_run(
-    work: Path, project: Path, selection: Selection | None = None
+    work: Path,
+    project: Path,
+    selection: Selection | None = None,
 ) -> Told:
     fake = FakeLanguage(declared=FrozenList(), made=FrozenList((mode,)))
     given = replace(
-        started(work, fake=fake, selection=selection), project=str(project)
+        started(work, fake=fake, selection=selection),
+        project=str(project),
     )
     return told(work, status=run(given, host=host(work)))
 
@@ -773,10 +784,16 @@ def staged_script(project: Path) -> Path:
     write(script, text="#!/usr/bin/env python3\n")
     script.chmod(0o755)
     write(
-        project / "example.txt", text="A shell script begins with\n#!/bin/sh\n"
+        project / "example.txt",
+        text="A shell script begins with\n#!/bin/sh\n",
     )
     _ = git(
-        GIT, "add", "--", "launch now", "example.txt", directory=str(project)
+        GIT,
+        "add",
+        "--",
+        "launch now",
+        "example.txt",
+        directory=str(project),
     )
     unstaged(project / "untracked", text="#!/usr/bin/env python3\n")
     return script
@@ -789,7 +806,11 @@ def test_a_script_mode_change_invalidates_the_mode_pass(work: Path) -> None:
     assert mode_run(work, project).statuses() == (("mode", ".", "passed"),)
     assert mode_run(work, project, verify).status == 0
     _ = git(
-        GIT, "update-index", "--chmod=-x", "launch now", directory=str(project)
+        GIT,
+        "update-index",
+        "--chmod=-x",
+        "launch now",
+        directory=str(project),
     )
     script.chmod(0o644)
     assert mode_run(work, project, verify).status == 1
@@ -817,7 +838,11 @@ def test_an_untracked_exception_excuses_no_staged_finding(work: Path) -> None:
     project = work / "project"
     script = staged_script(project)
     _ = git(
-        GIT, "update-index", "--chmod=-x", "launch now", directory=str(project)
+        GIT,
+        "update-index",
+        "--chmod=-x",
+        "launch now",
+        directory=str(project),
     )
     script.chmod(0o644)
     unstaged(project / "exceptions.toml", text=entry("launch now", rule="mode"))
@@ -835,7 +860,12 @@ def root_script(root: Path) -> Path:
     _ = git(GIT, "config", "core.fileMode", "true", directory=str(root))
     script.chmod(0o755)
     _ = git(
-        GIT, "add", "--", "tools/run", "package/README.md", directory=str(root)
+        GIT,
+        "add",
+        "--",
+        "tools/run",
+        "package/README.md",
+        directory=str(root),
     )
     return script
 
@@ -893,7 +923,9 @@ def test_a_check_that_meets_a_file_not_in_utf8_fails_naming_it(
         work,
         fake=(
             Check(
-                name="read", run=Whole(run=unreadable), checkers=FrozenList()
+                name="read",
+                run=Whole(run=unreadable),
+                checkers=FrozenList(),
             ),
         ),
     )
@@ -918,7 +950,9 @@ class FixtureLanguage:
 
     @staticmethod
     def tools(
-        _standards: str, /, **_: str
+        _standards: str,
+        /,
+        **_: str,
     ) -> Result[FrozenList[Tool], Malformed]:
         return Ok(FrozenList())
 
@@ -960,7 +994,7 @@ def fixture_run(work: Path, selection: Selection) -> int:
         edges=FrozenOrderedDict({
             "lib": FrozenList(),
             "app": FrozenList(("lib",)),
-        })
+        }),
     )
     found = Package(
         language="fixture",
@@ -1116,7 +1150,7 @@ def test_runs_hand_the_step_only_their_stale_test_files(work: Path) -> None:
     )
     (recalled, _) = stored.checks
     assert [each.path for each in recalled.findings] == [
-        PurePosixPath("tests/test_a.py")
+        PurePosixPath("tests/test_a.py"),
     ]
     assert given.seen() == (both, ("tests/test_a.py::test_f",), both)
     assert recorded(work) == ("failed", "passed", "passed", "passed", "passed")
@@ -1127,7 +1161,8 @@ RECORDER: Final = "librarian.shell.interfaces.recorder"
 
 def recorded_tests(project: Path) -> None:
     write(
-        project / "pyproject.toml", text='[tool.pytest]\npythonpath = ["."]\n'
+        project / "pyproject.toml",
+        text='[tool.pytest]\npythonpath = ["."]\n',
     )
     _ = git(GIT, "add", "-A", directory=str(project))
     _ = git(
@@ -1191,8 +1226,9 @@ def test_a_covered_check_hands_its_step_only_its_stale_definitions(
         checkers=FrozenList(),
         units=Units(
             grain=PerMutant(
-                by="test", files=Matching(wanted=lambda path: path == "lib.py")
-            )
+                by="test",
+                files=Matching(wanted=lambda path: path == "lib.py"),
+            ),
         ),
     )
     failing.record("lib.py::f")
@@ -1234,8 +1270,9 @@ def test_a_measure_past_its_budget_records_its_units_unmeasured(
         checkers=FrozenList(),
         units=Units(
             grain=PerMutant(
-                by="test", files=Matching(wanted=lambda path: path == "lib.py")
-            )
+                by="test",
+                files=Matching(wanted=lambda path: path == "lib.py"),
+            ),
         ),
         measure=True,
     )
@@ -1277,8 +1314,9 @@ def test_a_covered_batch_past_its_budget_fails_only_its_own_units(
         checkers=FrozenList(),
         units=Units(
             grain=PerMutant(
-                by="test", files=Matching(wanted=lambda path: path == "lib.py")
-            )
+                by="test",
+                files=Matching(wanted=lambda path: path == "lib.py"),
+            ),
         ),
     )
     found = run_fake(work, fake=(mutation,), ceiling=1)

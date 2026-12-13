@@ -8,7 +8,6 @@ lazy from collections.abc import Callable, Mapping, Sequence
 
 import pygit2
 import std.record
-from checks import cli
 from checks.plan.declaration import Finished, Invocation, Tools
 from checks.plan.parts import Part
 from checks.plan.selection import Selection
@@ -19,6 +18,7 @@ from std.collections import FrozenList, FrozenOrderedDict
 from std.decode import decoded_json
 lazy from checks.base.pins import PinName, Pins
 
+from checks import cli
 from standards_testkit.catalogued import NO_RECORDS, Recorded
 from standards_testkit.helpers import PINS, STANDARDS, ok
 from standards_testkit.recorded import (
@@ -141,7 +141,9 @@ def statuses_of(seen: Watched, *, texts: Mapping[str, bytes]) -> Statuses:
 
 
 def written_by(
-    statuses: Statuses, *, writers: Mapping[str, str]
+    statuses: Statuses,
+    *,
+    writers: Mapping[str, str],
 ) -> FrozenOrderedDict[str, int]:
     return FrozenOrderedDict(statuses) | FrozenOrderedDict(
         (name, status)
@@ -154,7 +156,9 @@ def check_run(language: str) -> CheckRun:
     def run_check(project: Path, *, check: str, tools: Tools) -> str:
         printed = StringIO()
         part = Part(
-            language=language, path=str(project), checks=FrozenList((check,))
+            language=language,
+            path=str(project),
+            checks=FrozenList((check,)),
         )
         shell = Shell(
             folder=str(project),
@@ -197,7 +201,11 @@ def logged(recorder: Recorder, *, logs: Path) -> FrozenOrderedDict[str, str]:
 
 
 def made(
-    recorder: Recorder, *, case: Case, project: Path, run_check: CheckRun
+    recorder: Recorder,
+    *,
+    case: Case,
+    project: Path,
+    run_check: CheckRun,
 ) -> str:
     write(project, files=recorder.laid(case))
     _ = pygit2.init_repository(str(project))
@@ -228,8 +236,8 @@ def made(
                 statuses=statuses,
                 outputs=recorder.outputs,
                 versions=versions,
-            )
-        )
+            ),
+        ),
     )
 
 

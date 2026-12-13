@@ -30,7 +30,9 @@ class Finding:
 
 
 def unmatched(
-    entry: ExceptionEntry, *, found: Sequence[Finding]
+    entry: ExceptionEntry,
+    *,
+    found: Sequence[Finding],
 ) -> Iterator[str]:
     covered = FrozenList(
         finding
@@ -122,5 +124,6 @@ def reported(
         passing=passing,
     )
     return replace(
-        outcome, findings=FrozenList((*found, *map(stale_finding, stale)))
+        outcome,
+        findings=FrozenList((*found, *map(stale_finding, stale))),
     )

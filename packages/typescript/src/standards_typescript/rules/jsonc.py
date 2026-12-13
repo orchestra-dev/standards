@@ -4,7 +4,8 @@ from typing import Final
 
 JSON_STRING: Final = r'"(?:\\.|[^"\\])*"'
 COMMENTS: Final = re.compile(
-    rf"{JSON_STRING}|(?P<comment>//[^\r\n]*|/\*.*?\*/)", DOTALL
+    rf"{JSON_STRING}|(?P<comment>//[^\r\n]*|/\*.*?\*/)",
+    DOTALL,
 )
 TRAILING: Final = re.compile(
     rf"(?P<value>{JSON_STRING}|[\w}}\]])(?P<space>\s*),(?=\s*[}}\]])|{JSON_STRING}",

@@ -25,7 +25,10 @@ type Sources = Mapping[str, str]
 class SourceJudge(Protocol):
     @staticmethod
     def __call__(
-        context: Context, /, *, files: Sequence[str]
+        context: Context,
+        /,
+        *,
+        files: Sequence[str],
     ) -> Result[Outcome, Malformed]: ...
 
 
@@ -54,7 +57,10 @@ def declared_exceptions(root: str) -> Result[Exceptions, Malformed]:
 
 
 def sourced(
-    context: Context, *, files: Sequence[str], judge: SourcesJudge
+    context: Context,
+    *,
+    files: Sequence[str],
+    judge: SourcesJudge,
 ) -> Result[Outcome, Malformed]:
     root = context.project
     declared = declared_exceptions(root)
@@ -64,8 +70,14 @@ def sourced(
 
 
 def checked(
-    context: Context, *, check: str, judge: SourceJudge, files: Sequence[str]
+    context: Context,
+    *,
+    check: str,
+    judge: SourceJudge,
+    files: Sequence[str],
 ) -> Verdict:
     return ruled(
-        context, check=check, judge=partial(judge, context, files=files)
+        context,
+        check=check,
+        judge=partial(judge, context, files=files),
     )

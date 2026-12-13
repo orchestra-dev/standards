@@ -6,12 +6,11 @@ import pytest
 from checks.base.exceptions import Issue
 from checks.base.schema import EMPTY_MAPPING, JSON_TABLE, Wanted
 from checks.runtime.schemas import DECODERS
+from standards_testkit.drift import Drift, issues, refused
+from standards_testkit.snapshots import Snapshots
 from std.collections import FrozenOrderedDict
 from std.result import Ok
 lazy from checks.rules.repository.drift import Snapshot
-
-from standards_testkit.drift import Drift, issues, refused
-from standards_testkit.snapshots import Snapshots
 
 FIRST: Final = '{"a": 1}'
 SECOND: Final = '{"b": 2}'
@@ -52,7 +51,7 @@ def test_a_drifted_snapshot_may_list_more_files_and_resolve_some() -> None:
 
 def test_a_drift_issue_names_its_key_and_the_exception_it_allows() -> None:
     assert issues(
-        Drift(PurePosixPath("a.toml"), "tool.x", "x is off; fix: turn it on")
+        Drift(PurePosixPath("a.toml"), "tool.x", "x is off; fix: turn it on"),
     ) == (
         Issue(
             location="a.toml",

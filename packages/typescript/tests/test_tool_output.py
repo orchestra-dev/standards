@@ -3,8 +3,6 @@ from typing import Final
 
 from checks.base.values import Finding, Outcome
 from standards_testkit.helpers import decode_json, ok
-from std.collections import FrozenList
-
 from standards_typescript.languages.typescript import (
     KnipFile,
     KnipItem,
@@ -23,6 +21,8 @@ from standards_typescript.rules.tool_output import (
     oxlint_line,
     unformatted,
 )
+from std.collections import FrozenList
+
 from tests.texts import knip, oxlint, refusal
 
 DIAGNOSTIC: Final = """{
@@ -81,7 +81,10 @@ def test_compiled_reads_located_and_global_errors() -> None:
             line=4,
         ),
         Finding(
-            rule="TS5083", message="Cannot read file.", path=None, line=None
+            rule="TS5083",
+            message="Cannot read file.",
+            path=None,
+            line=None,
         ),
     )
 
@@ -97,7 +100,10 @@ def test_an_oxlint_diagnostic_becomes_a_finding_and_a_line() -> None:
         "src/a.ts:3:5: no [Error/eslint(no-var)]"
     )
     assert oxlint_finding(diagnostic(BARE)) == Finding(
-        rule="oxlint", message="bare", path=PurePosixPath("b.ts"), line=None
+        rule="oxlint",
+        message="bare",
+        path=PurePosixPath("b.ts"),
+        line=None,
     )
     assert oxlint_line(diagnostic(BARE)) == "b.ts: bare [Warning/oxlint]"
 

@@ -15,12 +15,6 @@ from checks.rules.repository import markdown, policy, script_mode, workflows
 from checks.rules.repository.script_mode import Modes
 from checks.runtime import schemas
 from checks.runtime.git import headed
-from standards_testkit.cases import ran
-from standards_testkit.helpers import LANGUAGES, STANDARDS, excepted, ok
-from standards_testkit.recorded import overlaid
-from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
-lazy from standards_testkit.catalogued import Case
-
 from standards_python.languages import python, unused
 from standards_python.languages.payloads import decode_pyproject
 from standards_python.languages.sourced import PYPROJECT
@@ -36,6 +30,12 @@ from standards_python.rules.catalog import PYTHON_CODE
 from standards_python.rules.pyproject import Pyproject, load_pyproject
 from standards_python.rules.tool_output import lint_outcome
 from standards_python.rules.vulture import pairs_tests
+from standards_testkit.cases import ran
+from standards_testkit.helpers import LANGUAGES, STANDARDS, excepted, ok
+from standards_testkit.recorded import overlaid
+from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+lazy from standards_testkit.catalogued import Case
+
 from tests.cases import CASES, EXAMPLE, SCANS
 
 type Project = Mapping[str, str]
@@ -43,7 +43,7 @@ type Judge = Callable[[Case, Project], Outcome]
 
 ROOT: Final = "/project"
 STD_CORE: Final = FrozenList(
-    map(module_name, ("std.collections", "std.record", "std.schema"))
+    map(module_name, ("std.collections", "std.record", "std.schema")),
 )
 
 
@@ -68,13 +68,14 @@ def among(project: Project, paths: Sequence[str]) -> Project:
 def declared(project: Project) -> Pyproject:
     text = project.get(PYPROJECT)
     return ok(
-        load_pyproject(decode_pyproject(text) if text is not None else None)
+        load_pyproject(decode_pyproject(text) if text is not None else None),
     )
 
 
 def immutable(_: Case, project: Project) -> Outcome:
     return immutability.run(
-        among(project, files(project)), exceptions=excepted(project)
+        among(project, files(project)),
+        exceptions=excepted(project),
     )
 
 
@@ -99,7 +100,8 @@ def guarded(_: Case, project: Project) -> Outcome:
 
 def structured(_: Case, project: Project) -> Outcome:
     return structure.run(
-        among(project, files(project)), exceptions=excepted(project)
+        among(project, files(project)),
+        exceptions=excepted(project),
     )
 
 
@@ -130,11 +132,17 @@ def swept(_: Case, project: Project) -> Outcome:
         callers=FrozenList(),
         tests=python_files(project, "sources") if paired else None,
         loaded=unused.loaded_names(
-            declared(project), paths=paths, sources=project
+            declared(project),
+            paths=paths,
+            sources=project,
         ),
     )
     return unused.swept(
-        "sources", paths=paths, reach=reach, sources=project, excepted=found
+        "sources",
+        paths=paths,
+        reach=reach,
+        sources=project,
+        excepted=found,
     )
 
 
@@ -169,7 +177,7 @@ def policed(_: Case, project: Project) -> Outcome:
             standard=python.STANDARD_POLICY,
             decoders=python.DECODERS,
             found=found,
-        )
+        ),
     )
 
 
@@ -221,9 +229,10 @@ def actionlinted(case: Case, project: Project) -> Outcome:
             files=steps,
             exceptions=excepted(project),
             records=schemas.known(
-                schemas.DECODERS, wanted=workflows.wanted(report, files=steps)
+                schemas.DECODERS,
+                wanted=workflows.wanted(report, files=steps),
             ),
-        )
+        ),
     )
 
 
@@ -250,7 +259,9 @@ def judged(case: Case, project: Project) -> Outcome:
 
 
 @pytest.mark.parametrize(
-    "case", CASES, ids=FrozenList(case.record or case.name for case in CASES)
+    "case",
+    CASES,
+    ids=FrozenList(case.record or case.name for case in CASES),
 )
 def test_the_rule_finds_what_the_case_expects(case: Case) -> None:
     found = ran(

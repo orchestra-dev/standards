@@ -40,12 +40,14 @@ def member_at(folder: Path) -> Result[Member, Malformed]:
             folder=folder.as_posix(),
             manifest=manifest.value,
             files=FrozenOrderedSet(sorted(files)),
-        )
+        ),
     )
 
 
 def members(
-    root: Path, *, manifest: CargoManifest
+    root: Path,
+    *,
+    manifest: CargoManifest,
 ) -> Result[FrozenList[Member], Malformed]:
     return collected(
         member_at(path.parent)
@@ -55,7 +57,9 @@ def members(
 
 
 def payload(
-    root: Path, *, target: str | None
+    root: Path,
+    *,
+    target: str | None,
 ) -> Result[MetadataPayload, Malformed]:
     manifest = manifest_at(root)
     if isinstance(manifest, Err):
@@ -72,7 +76,9 @@ def payload(
 
 
 def described(
-    project: str, *, environment: Mapping[str, str]
+    project: str,
+    *,
+    environment: Mapping[str, str],
 ) -> Result[MetadataPayload, Malformed] | None:
     root = Path(project).absolute()
     target = environment.get("CARGO_TARGET_DIR")

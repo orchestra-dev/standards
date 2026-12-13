@@ -11,16 +11,16 @@ from checks.languages.shared import policy_judged
 from checks.rules.repository import policy
 from checks.runtime import schemas
 from standards_testkit.helpers import STANDARDS, excepted, ok
+from standards_typescript.languages import payloads, typescript
+from standards_typescript.rules import knip, staleness, tool_output
+from standards_typescript.rules.drift import oxlint_validate
+from standards_typescript.rules.staleness import Audit, LintAudit, LintReport
 from std.collections import FrozenList, FrozenOrderedDict
 from std.decode import decoded_json
 from std.result import Err, Ok, Result, collected
 from std.schema import Malformed
 lazy from standards_testkit.catalogued import Case, Recorded
 
-from standards_typescript.languages import payloads, typescript
-from standards_typescript.rules import knip, staleness, tool_output
-from standards_typescript.rules.drift import oxlint_validate
-from standards_typescript.rules.staleness import Audit, LintAudit, LintReport
 from tests import texts
 from tests.cases import SCANS
 
@@ -66,7 +66,9 @@ def lint_audit(case: Case, project: Project) -> Result[Outcome, Malformed]:
     found = LintAudit(
         main=audit(case, "oxlint-audit.json", "oxlint-audit-files"),
         imports=audit(
-            case, "oxlint-audit-imports.json", "oxlint-audit-import-files"
+            case,
+            "oxlint-audit-imports.json",
+            "oxlint-audit-import-files",
         )
         if imported
         else None,
@@ -116,7 +118,8 @@ def knip_audit(case: Case, project: Project) -> Result[Outcome, Malformed]:
 def unused_tests(case: Case, project: Project) -> Result[Outcome, Malformed]:
     found = output(case, "knip-tests.json")
     hints = decoded_json(
-        text(case, "knip-tests.hints.json"), schema=Sequence[knip.KnipHint]
+        text(case, "knip-tests.hints.json"),
+        schema=Sequence[knip.KnipHint],
     )
     return joined((
         texts.knip(found.output, found.status),
@@ -165,7 +168,8 @@ def validated(case: Case, project: Project) -> Outcome:
     found = oxlint_validate(inspection, exceptions=excepted(project))
     if isinstance(found, Err):
         return Outcome(
-            lines=FrozenList((f"exceptions: {found.error.message}",)), status=1
+            lines=FrozenList((f"exceptions: {found.error.message}",)),
+            status=1,
         )
     return found.value
 
@@ -177,7 +181,8 @@ def rejected(case: Case, project: Project) -> Outcome | None:
         if name != INSPECTION
     )
     failed = next(
-        (found for found in printed if found is None or found.status), None
+        (found for found in printed if found is None or found.status),
+        None,
     )
     if failed is None and all(printed):
         return None

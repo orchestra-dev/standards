@@ -2,11 +2,11 @@ lazy from collections.abc import Sequence
 
 import pytest
 from checks.rules.repository.policy import Policy
+from standards_python.rules.drift import PYTHON
+from standards_python.rules.policy import parse, record_lines
 from standards_testkit.helpers import entry
 from std.collections import FrozenList, FrozenOrderedDict
 
-from standards_python.rules.drift import PYTHON
-from standards_python.rules.policy import parse, record_lines
 from tests.texts import policy_run
 
 
@@ -26,7 +26,9 @@ result.stdout.split('|')
     )),
 )
 def test_only_flags_delimiters_at_file_io(
-    file: str, text: str, expected: Sequence[int]
+    file: str,
+    text: str,
+    expected: Sequence[int],
 ) -> None:
     assert FrozenList(record_lines(parse(file, text=text))) == expected
 
@@ -45,7 +47,10 @@ def test_only_flags_delimiters_at_file_io(
     )),
 )
 def test_only_a_delimiter_in_the_data_or_separator_argument_is_flagged(
-    file: str, text: str, *, flagged: bool
+    file: str,
+    text: str,
+    *,
+    flagged: bool,
 ) -> None:
     found = FrozenList(record_lines(parse(file, text=text)))
     assert found == (FrozenList((text.count("\n"),)) if flagged else ())

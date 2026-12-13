@@ -3,10 +3,6 @@ from typing import Final
 lazy from collections.abc import Sequence
 
 import pytest
-from standards_testkit.fixes import assert_lines_name_the_fix
-from standards_testkit.helpers import load_command_checks, pinned
-from std.collections import FrozenList, FrozenOrderedDict
-
 from checks.plan.command_checks import (
     PART_E2E,
     CommandCheck,
@@ -17,6 +13,9 @@ from checks.plan.command_checks import (
     units_of,
 )
 from checks.plan.units import PerPart, Units
+from standards_testkit.fixes import assert_lines_name_the_fix
+from standards_testkit.helpers import load_command_checks, pinned
+from std.collections import FrozenList, FrozenOrderedDict
 
 PACKAGES: Final = ("proto", "client", "app")
 CONDUCTOR: Final = """
@@ -37,7 +36,9 @@ command = ["tools/e2e-browser.sh"]
 
 
 def load(
-    text: str | None, language: str, packages: Sequence[str] | None
+    text: str | None,
+    language: str,
+    packages: Sequence[str] | None,
 ) -> CommandChecks:
     loaded = load_command_checks(text, language=language, packages=packages)
     assert_lines_name_the_fix(loaded.problems)
@@ -155,7 +156,9 @@ def test_packages_are_only_for_a_language_that_declares_them() -> None:
 def test_repeated_names_are_reported_and_the_first_kept() -> None:
     template = '[[check]]\nname = "a"\ncommand = ["{}"]\n'
     loaded = load(
-        template.format("first") + template.format("second"), "rust", ()
+        template.format("first") + template.format("second"),
+        "rust",
+        (),
     )
     assert loaded.problems == (
         "checks.toml: check 2 repeats the name `a`; fix: give each check its own name",

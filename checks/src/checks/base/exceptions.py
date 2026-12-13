@@ -52,7 +52,7 @@ NAMED: Final = FrozenOrderedSet((
     UNUSED,
 ))
 RULE_KEY: Final = re.compile(
-    rf"(?!(?:{'|'.join(NAMED)})$)[a-z][a-z0-9]*(?:-[a-z0-9]+)*"
+    rf"(?!(?:{'|'.join(NAMED)})$)[a-z][a-z0-9]*(?:-[a-z0-9]+)*",
 )
 
 
@@ -161,7 +161,11 @@ class ExceptionEntry:
         return not (self.names or self.binaries or self.dependencies)
 
     def covers(
-        self, rule: ExceptionKey, *, path: str, item: FindingItem
+        self,
+        rule: ExceptionKey,
+        *,
+        path: str,
+        item: FindingItem,
     ) -> bool:
         return (
             rule_covers(self.rule, found=rule)
@@ -187,7 +191,11 @@ class Exceptions:
     skipped: FrozenOrderedSet[str] = field(default_factory=FrozenOrderedSet)
 
     def covers(
-        self, rule: ExceptionKey, *, path: str, item: FindingItem
+        self,
+        rule: ExceptionKey,
+        *,
+        path: str,
+        item: FindingItem,
     ) -> bool:
         return any(
             rule_covers(skipped, found=rule) for skipped in self.skipped
@@ -215,7 +223,9 @@ def item_path(name: str) -> bool:
 
 
 def parse_names(
-    where: str, *, names: Sequence[str] | None
+    where: str,
+    *,
+    names: Sequence[str] | None,
 ) -> Result[FrozenList[str], Issue]:
     texts = FrozenList(item.strip() for item in names or ())
     if texts and all(map(item_path, texts)):
@@ -228,12 +238,15 @@ def parse_names(
                 " `Class.method` or `Type.Trait`; fix: give each name as an"
                 " item path, or remove `names`"
             ),
-        )
+        ),
     )
 
 
 def parse_manifest_names(
-    where: str, *, key: str, values: Sequence[str] | None
+    where: str,
+    *,
+    key: str,
+    values: Sequence[str] | None,
 ) -> Result[FrozenList[str], Issue]:
     texts = FrozenList(item.strip() for item in values or ())
     if texts and all(texts):
@@ -246,7 +259,7 @@ def parse_manifest_names(
                 f" such as `wasm-pack`; fix: give each as a non-empty string,"
                 f" or remove `{key}`"
             ),
-        )
+        ),
     )
 
 
@@ -276,7 +289,9 @@ def table_count(value: int | None, *, given: bool) -> int | UnreadCount | None:
 
 
 def parse_count(
-    where: str, *, count: int | UnreadCount | None
+    where: str,
+    *,
+    count: int | UnreadCount | None,
 ) -> Result[Count | None, Issue]:
     match count:
         case None:
@@ -292,7 +307,7 @@ def parse_count(
                         " 1, the findings the row waives; fix: write the"
                         " number of findings, or remove `count`"
                     ),
-                )
+                ),
             )
 
 
@@ -313,7 +328,7 @@ class ExceptionTable:
 @record
 class ExceptionsFile:
     tables: FrozenList[ExceptionTable | None] = field(
-        default_factory=FrozenList
+        default_factory=FrozenList,
     )
     unknown: FrozenList[str] = field(default_factory=FrozenList)
 
@@ -332,7 +347,9 @@ def known_field(key: str) -> bool:
 
 
 def required(
-    where: str, *, table: ExceptionTable
+    where: str,
+    *,
+    table: ExceptionTable,
 ) -> Result[ExceptionEntry, Issue]:
     match table:
         case ExceptionTable(unknown=unknown) if unknown:
@@ -345,14 +362,18 @@ def required(
                         " leaving only path, rule, reason, count, names,"
                         " binaries and dependencies"
                     ),
-                )
+                ),
             )
         case ExceptionTable(
-            path=Glob() as path, rule=str() as rule, reason=str() as reason
+            path=Glob() as path,
+            rule=str() as rule,
+            reason=str() as reason,
         ):
             return Ok(ExceptionEntry(path=path, rule=rule, reason=reason))
         case ExceptionTable(
-            path=InvalidGlob() as glob, rule=str(), reason=str()
+            path=InvalidGlob() as glob,
+            rule=str(),
+            reason=str(),
         ):
             return Err(invalid_path(where, glob=glob))
         case _:
@@ -363,12 +384,14 @@ def required(
                         f"{where} needs a path, a rule and a reason; fix: give"
                         " it a non-empty `path`, `rule` and `reason`"
                     ),
-                )
+                ),
             )
 
 
 def parse_entry(
-    index: int, *, entry: ExceptionTable | None
+    index: int,
+    *,
+    entry: ExceptionTable | None,
 ) -> Result[ExceptionEntry, Issue]:
     table = entry or ExceptionTable()
     where = f"exception {index + 1}"
@@ -404,12 +427,12 @@ def parse_entry(
             binaries=binary,
             dependencies=dependency,
             count=count.value,
-        )
+        ),
     )
 
 
 EXCEPTION_DOCUMENT: Final[Schema[ExceptionsFile]] = Schema(
-    name="ExceptionDocument"
+    name="ExceptionDocument",
 )
 
 
@@ -439,7 +462,8 @@ def load(document: Result[ExceptionsFile, Malformed] | None) -> Exceptions:
         for key in data.unknown
     )
     return Exceptions(
-        entries=entries, problems=problems + unknown + repeated(entries)
+        entries=entries,
+        problems=problems + unknown + repeated(entries),
     )
 
 
@@ -470,7 +494,9 @@ def unused_by_name(
 
 
 def mixed_unused(
-    entries: Sequence[ExceptionEntry], *, sided: Sequence[tuple[str, Side]]
+    entries: Sequence[ExceptionEntry],
+    *,
+    sided: Sequence[tuple[str, Side]],
 ) -> bool:
     return any(
         len(
@@ -478,7 +504,7 @@ def mixed_unused(
                 side
                 for path, side in sided
                 if entry.path.matches(PurePosixPath(path))
-            )
+            ),
         )
         == len(SIDES)
         for entry in entries
@@ -487,7 +513,9 @@ def mixed_unused(
 
 
 def rule_files(
-    folders: Sequence[str], *, banned: Sequence[str]
+    folders: Sequence[str],
+    *,
+    banned: Sequence[str],
 ) -> FrozenOrderedDict[str, RuleKey]:
     return FrozenOrderedDict(
         (f"{folder}/{rule}.yml", RuleKey(rule_id=RuleId(rule)))
@@ -506,7 +534,9 @@ RULE_DEFINITION: Final[Schema[AstGrepRule]] = Schema(name="RuleDefinition")
 
 
 def rule_wanted(
-    files: Mapping[str, RuleKey], *, texts: Mapping[str, str]
+    files: Mapping[str, RuleKey],
+    *,
+    texts: Mapping[str, str],
 ) -> FrozenList[Wanted]:
     return FrozenList(
         Wanted(schema=RULE_DEFINITION, text=source)
@@ -516,20 +546,26 @@ def rule_wanted(
 
 
 def defines_rule(
-    definition: Result[AstGrepRule, Malformed], *, key: RuleKey
+    definition: Result[AstGrepRule, Malformed],
+    *,
+    key: RuleKey,
 ) -> bool:
     return isinstance(definition, Ok) and definition.value.id == key.rule_id
 
 
 def rule_definitions(
-    files: Mapping[str, RuleKey], *, texts: Mapping[str, str], records: Records
+    files: Mapping[str, RuleKey],
+    *,
+    texts: Mapping[str, str],
+    records: Records,
 ) -> FrozenOrderedSet[RuleKey]:
     return FrozenOrderedSet(
         key
         for path, key in files.items()
         if (source := texts.get(path)) is not None
         and defines_rule(
-            decoded(records, schema=RULE_DEFINITION, source=source), key=key
+            decoded(records, schema=RULE_DEFINITION, source=source),
+            key=key,
         )
     )
 
@@ -543,10 +579,14 @@ def same_row(entry: ExceptionEntry, *, other: ExceptionEntry) -> bool:
 
 
 def risen(
-    entry: ExceptionEntry, *, count: Count, before: Sequence[ExceptionEntry]
+    entry: ExceptionEntry,
+    *,
+    count: Count,
+    before: Sequence[ExceptionEntry],
 ) -> str:
     earlier = next(
-        (other for other in before if same_row(entry, other=other)), None
+        (other for other in before if same_row(entry, other=other)),
+        None,
     )
     if earlier is None:
         return (
@@ -564,7 +604,9 @@ def risen(
 
 
 def ratcheted(
-    before: Sequence[ExceptionEntry], *, after: Sequence[ExceptionEntry]
+    before: Sequence[ExceptionEntry],
+    *,
+    after: Sequence[ExceptionEntry],
 ) -> FrozenList[Issue]:
     return FrozenList(
         Issue(

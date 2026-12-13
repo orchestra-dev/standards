@@ -3,6 +3,9 @@ lazy from collections.abc import Mapping, Sequence
 
 from checks.base.schema import EMPTY_MAPPING
 from checks.base.values import Outcome, matches
+from standards_python.languages.payloads import RuffTable, ruff
+from standards_python.rules import tool_config
+from standards_python.rules.tool_config import ruff_config, ruff_stale
 from standards_testkit.helpers import (
     decode_json,
     decode_toml,
@@ -15,9 +18,6 @@ from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.result import Err, Ok
 from std.schema import JsonValue, Malformed
 
-from standards_python.languages.payloads import RuffTable, ruff
-from standards_python.rules import tool_config
-from standards_python.rules.tool_config import ruff_config, ruff_stale
 from tests.texts import basedpyright_config, ruff_run
 
 
@@ -33,23 +33,25 @@ executionEnvironments = [{ root = "src", pythonVersion = "3.15" }]
     encoded = basedpyright_config(path, pyproject, extra_paths)
     assert isinstance(encoded, Ok)
     assert decode_json(
-        encoded.value, schema=dict[str, JsonValue]
+        encoded.value,
+        schema=dict[str, JsonValue],
     ) == FrozenOrderedDict({
         "typeCheckingMode": "recommended",
         "extraPaths": [*extra_paths],
         "reportMissingImports": "error",
         "executionEnvironments": [
-            FrozenOrderedDict({"root": "src", "pythonVersion": "3.15"})
+            FrozenOrderedDict({"root": "src", "pythonVersion": "3.15"}),
         ],
     })
 
 
 def ruff_ignores(
-    texts: Mapping[str, str], shell: Sequence[str] = ()
+    texts: Mapping[str, str],
+    shell: Sequence[str] = (),
 ) -> Mapping[str, FrozenList[str]]:
     line = ruff_config(excepted(texts).entries, shell=shell)
     return ruff(
-        decode_toml(line, schema=RuffTable)
+        decode_toml(line, schema=RuffTable),
     ).lint.extend_per_file_ignores
 
 
@@ -61,7 +63,7 @@ def test_ruff_config_groups_rules_by_path() -> None:
         + entry("a.py", rule="IMM005")
         + entry("a.py", rule="unused")
         + entry("a.py", rule="for-range-len")
-        + entry("a.py", rule="STR001")
+        + entry("a.py", rule="STR001"),
     })
     ignores = ruff_ignores(texts)
     assert ignores.get("a.py") == ("E501", "T201")
@@ -75,7 +77,8 @@ def test_ruff_config_lets_the_shell_take_effects() -> None:
 
 def test_ruff_config_lets_the_companion_skip_its_ruff_rules() -> None:
     line = ruff_config(
-        (), skipped=FrozenOrderedSet(("FURB180", "IMM004", "no-dataclass"))
+        (),
+        skipped=FrozenOrderedSet(("FURB180", "IMM004", "no-dataclass")),
     )
     ignores = ruff(decode_toml(line, schema=RuffTable)).lint
     assert ignores.extend_per_file_ignores == FrozenOrderedDict({
@@ -106,7 +109,7 @@ def test_ruff_live_selectors_and_stale_entries_follow_checked_paths() -> None:
             + entry("src/a.py", rule="unused-import")
             + entry("src/a.py", rule="E501")
             + entry("src/skipped.py", rule="unused-import")
-        )
+        ),
     })
     found = dumps(
         FrozenList((
@@ -132,24 +135,26 @@ def test_ruff_live_selectors_and_stale_entries_follow_checked_paths() -> None:
             ruff_run("/work/src/a.py\n", "[]", ""),
             tracked=tracked,
             exceptions=load(None),
-        )
+        ),
     )
     assert clean == Outcome()
 
 
 def test_basedpyright_names_the_standard_it_cannot_read() -> None:
     assert tool_config.basedpyright_config(
-        "std.toml", pyproject=Err(Malformed(message="bad")), extra_paths=()
+        "std.toml",
+        pyproject=Err(Malformed(message="bad")),
+        extra_paths=(),
     ) == Err(Malformed(message="std.toml: bad"))
     assert basedpyright_config("std.toml", "", ()) == Err(
-        Malformed(message="std.toml: missing tool.basedpyright")
+        Malformed(message="std.toml: missing tool.basedpyright"),
     )
 
 
 def test_ruff_skips_entries_over_a_file_it_could_not_parse() -> None:
     texts = FrozenOrderedDict({
         "exceptions.toml": entry("src/**", rule="E501")
-        + entry("src/a.py", rule="ALL")
+        + entry("src/a.py", rule="ALL"),
     })
     found = dumps(
         FrozenList((
@@ -172,6 +177,8 @@ def test_ruff_skips_entries_over_a_file_it_could_not_parse() -> None:
     )
     ran = ruff_run("/work/src/a.py\n/work/src/b.py\n", found, "/work")
     outcome = ruff_stale(
-        ran, tracked=("src/a.py", "src/b.py"), exceptions=excepted(texts)
+        ran,
+        tracked=("src/a.py", "src/b.py"),
+        exceptions=excepted(texts),
     )
     assert outcome == Ok(Outcome())

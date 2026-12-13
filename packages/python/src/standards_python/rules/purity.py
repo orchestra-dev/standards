@@ -111,7 +111,7 @@ PURE_MODULES: Final = FrozenOrderedSet(
             "xml.parsers.expat",
             "zlib",
         ),
-    )
+    ),
 )
 PURE_NAMES: Final = FrozenOrderedSet(
     map(
@@ -125,7 +125,7 @@ PURE_NAMES: Final = FrozenOrderedSet(
             "tokenize.TokenError",
             "tokenize.generate_tokens",
         ),
-    )
+    ),
 )
 EFFECT_TYPES: Final = FrozenOrderedSet((
     "AsyncGenerator",
@@ -214,7 +214,9 @@ def core_modules(pyproject: Pyproject) -> FrozenList[ModuleName]:
 
 
 def product_paths(
-    pyproject: Pyproject, *, paths: Sequence[str]
+    pyproject: Pyproject,
+    *,
+    paths: Sequence[str],
 ) -> FrozenList[str]:
     if pyproject.name == TEST_SUPPORT:
         return FrozenList()
@@ -224,7 +226,9 @@ def product_paths(
 
 
 def shell_paths(
-    pyproject: Pyproject, *, paths: Sequence[str]
+    pyproject: Pyproject,
+    *,
+    paths: Sequence[str],
 ) -> FrozenList[str]:
     cores = core_modules(pyproject)
     containers = FrozenList(
@@ -241,7 +245,9 @@ def shell_paths(
 
 
 def effect_paths(
-    pyproject: Pyproject, *, paths: Sequence[str]
+    pyproject: Pyproject,
+    *,
+    paths: Sequence[str],
 ) -> FrozenList[str]:
     shell = FrozenOrderedSet(shell_paths(pyproject, paths=paths))
     return FrozenList(
@@ -284,7 +290,9 @@ def typing_only(tree: Module) -> FrozenOrderedSet[tuple[int, int]]:
 
 
 def pure_members(
-    members: Sequence[ModuleName], *, pure: Sequence[ModuleName]
+    members: Sequence[ModuleName],
+    *,
+    pure: Sequence[ModuleName],
 ) -> bool:
     return bool(members) and all(
         member in PURE_NAMES or within(member, roots=pure) for member in members
@@ -301,7 +309,10 @@ def pure_import(
 
 
 def import_findings(
-    tree: Module, *, origin: Source, pure: Sequence[ModuleName]
+    tree: Module,
+    *,
+    origin: Source,
+    pure: Sequence[ModuleName],
 ) -> Iterator[Finding]:
     typed = typing_only(tree)
     yield from (
@@ -377,11 +388,13 @@ def declared_findings(
     for entry in declared:
         if covered := coverage(entry, cores=cores, trusted=trusted):
             yield declared_finding(
-                entry, reason=f"is pure already: {covered} covers it"
+                entry,
+                reason=f"is pure already: {covered} covers it",
             )
         elif not imported_by(entry, trees=trees):
             yield declared_finding(
-                entry, reason="is stale: no core module imports it"
+                entry,
+                reason="is stale: no core module imports it",
             )
 
 
@@ -460,7 +473,9 @@ class ApiInput:
 
 
 def api_inputs(
-    body: Sequence[stmt], *, in_class: bool = False
+    body: Sequence[stmt],
+    *,
+    in_class: bool = False,
 ) -> Iterator[ApiInput]:
     for node in body:
         yield from api_input(node, in_class=in_class)
@@ -478,7 +493,9 @@ def api_input(node: stmt, *, in_class: bool) -> Iterator[ApiInput]:
         )
     elif isinstance(node, ClassDef) and is_public(node.name):
         yield ApiInput(
-            name=node.name, node=node, annotations=FrozenList(bounds(node))
+            name=node.name,
+            node=node,
+            annotations=FrozenList(bounds(node)),
         )
         yield from api_inputs(node.body, in_class=True)
     elif (
@@ -495,7 +512,9 @@ def api_input(node: stmt, *, in_class: bool) -> Iterator[ApiInput]:
 
 
 def api_findings(
-    tree: Module, *, local_ports: OrderedSet[str]
+    tree: Module,
+    *,
+    local_ports: OrderedSet[str],
 ) -> Iterator[Finding]:
     forbidden = EFFECT_TYPES | local_ports
     for given in api_inputs(tree.body):
@@ -540,7 +559,7 @@ def check(
         name for tree in trees.values() for name in ports(tree)
     )
     listed = FrozenList(
-        declared_findings(declared, trees=trees, cores=cores, trusted=trusted)
+        declared_findings(declared, trees=trees, cores=cores, trusted=trusted),
     )
     return FrozenOrderedDict((
         *(
@@ -562,7 +581,9 @@ def in_core(path: str, *, cores: Sequence[ModuleName]) -> bool:
 
 
 def core_paths(
-    pyproject: Pyproject, *, paths: Sequence[str]
+    pyproject: Pyproject,
+    *,
+    paths: Sequence[str],
 ) -> FrozenList[str]:
     cores = core_modules(pyproject)
     return FrozenList(
@@ -589,7 +610,10 @@ def run(
     return completed(
         "purity",
         found=check(
-            trees, cores=cores, trusted=trusted, declared=pyproject.tools.pure
+            trees,
+            cores=cores,
+            trusted=trusted,
+            declared=pyproject.tools.pure,
         ),
         exceptions=exceptions,
     )

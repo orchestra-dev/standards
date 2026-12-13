@@ -1,11 +1,10 @@
 lazy from collections.abc import Sequence
 
 import pytest
-from std.collections import FrozenList, FrozenOrderedDict
-from tree_sitter import Node
-
 from standards_rust.rules.policy import bound_path, record_lines
 from standards_rust.rules.sources import named_children, parse
+from std.collections import FrozenList, FrozenOrderedDict
+from tree_sitter import Node
 
 
 @pytest.mark.parametrize(
@@ -31,7 +30,9 @@ fn data() {
     )),
 )
 def test_only_flags_delimiters_at_file_io(
-    file: str, text: str, expected: Sequence[int]
+    file: str,
+    text: str,
+    expected: Sequence[int],
 ) -> None:
     assert FrozenList(record_lines(parse(file, text=text))) == expected
 
@@ -122,7 +123,10 @@ def test_only_flags_delimiters_at_file_io(
     )),
 )
 def test_only_a_delimiter_in_the_data_or_separator_argument_is_flagged(
-    file: str, text: str, *, flagged: bool
+    file: str,
+    text: str,
+    *,
+    flagged: bool,
 ) -> None:
     found = FrozenList(record_lines(parse(file, text=text)))
     assert found == (FrozenList((text.count("\n"),)) if flagged else ())

@@ -1,28 +1,32 @@
 from pathlib import PurePosixPath
 from typing import Final
 
-from std.collections import FrozenList
-
 from checks.base.values import Failed, Finding, Passed, Reason, Skipped, Verdict
 from checks.plan.verdicts import FAILED, NOT_STARTED, exited, stopped
+from std.collections import FrozenList
 
 MISSING: Final = Verdict(
     status=Skipped(
-        reason=Reason(text="tool not installed", fix="install the tool")
-    )
+        reason=Reason(text="tool not installed", fix="install the tool"),
+    ),
 )
 FINDING: Final = Finding(
-    rule="rule", message="message", path=PurePosixPath("a.ts"), line=3
+    rule="rule",
+    message="message",
+    path=PurePosixPath("a.ts"),
+    line=3,
 )
 
 
 def test_exited_judges_the_status_with_the_findings() -> None:
     assert exited(0, missing=MISSING) == Verdict(status=Passed())
     assert exited(0, missing=MISSING, findings=(FINDING,)) == Verdict(
-        status=Passed(), findings=FrozenList((FINDING,))
+        status=Passed(),
+        findings=FrozenList((FINDING,)),
     )
     assert exited(1, missing=MISSING, findings=(FINDING,)) == Verdict(
-        status=Failed(), findings=FrozenList((FINDING,))
+        status=Failed(),
+        findings=FrozenList((FINDING,)),
     )
     assert exited(2, missing=MISSING) == Verdict(status=Failed())
     assert exited(NOT_STARTED, missing=MISSING, findings=(FINDING,)) is MISSING

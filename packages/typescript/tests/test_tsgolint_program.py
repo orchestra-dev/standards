@@ -6,11 +6,10 @@ lazy from pathlib import Path
 
 import pytest
 from standards_testkit.helpers import decode_json
+from standards_typescript.languages.tsgolint import launched, read
 from std.collections import FrozenList, FrozenOrderedDict
 from std.record import record
 lazy from std.schema import JsonValue
-
-from standards_typescript.languages.tsgolint import launched, read
 
 
 @pytest.fixture
@@ -51,7 +50,7 @@ def fake_tsgolint(project: Path) -> Path:
     binary = project / "tsgolint"
     received = project / "received.json"
     _ = binary.write_text(
-        f'#!/bin/sh\ncat >"{received}"\necho "$*" >"{project}/arguments"\n'
+        f'#!/bin/sh\ncat >"{received}"\necho "$*" >"{project}/arguments"\n',
     )
     binary.chmod(0o755)
     return binary
@@ -68,11 +67,11 @@ def launcher_of(project: Path, source: str) -> Path:
                     "/standard/tsconfig.base.json",
                 )),
                 "compilerOptions": FrozenOrderedDict({
-                    "typeRoots": FrozenList((f"{root}/node_modules/@types",))
+                    "typeRoots": FrozenList((f"{root}/node_modules/@types",)),
                 }),
             }),
             default=dict,
-        )
+        ),
     )
     _ = (project / "tsconfig.json").write_text('{"include": ["src"]}\n')
     included = project / "included.txt"
@@ -88,13 +87,14 @@ def launcher_of(project: Path, source: str) -> Path:
                 "resolved": str(resolved),
             }),
             default=dict,
-        )
+        ),
     )
     return project / "launcher"
 
 
 def test_checks_tsgolint_runs_tsgolint_over_the_merged_compiler_config(
-    project: Path, capsysbinary: pytest.CaptureFixture[bytes]
+    project: Path,
+    capsysbinary: pytest.CaptureFixture[bytes],
 ) -> None:
     root = project.as_posix()
     source = f"{root}/src/a.ts"
@@ -120,13 +120,15 @@ def test_checks_tsgolint_runs_tsgolint_over_the_merged_compiler_config(
     original = f"{root}/tsconfig.standards-original.json"
     assert overrides.get(original) == '{"include": ["src"]}\n'
     redirected = decode_json(
-        overrides.get(f"{root}/tsconfig.json", ""), schema=Extending
+        overrides.get(f"{root}/tsconfig.json", ""),
+        schema=Extending,
     )
     assert redirected.extends == [original, "/standard/tsconfig.base.json"]
 
 
 def test_checks_tsgolint_outside_a_run_names_what_it_needs(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
 ) -> None:
     assert launched(("headless",), stdin=StringIO(), cwd=str(tmp_path)) == 2
     assert "the file of its settings" in capsys.readouterr().err

@@ -5,13 +5,12 @@ from checks.base.comments import Attribute
 from checks.base.exceptions import ExceptedSources, Exceptions, Issue
 from checks.languages.shared import sources_of
 from checks.rules.repository.suppressions import used_attributes
-from standards_testkit.fixes import assert_each_names_the_fix
-from standards_testkit.helpers import load
-from std.collections import FrozenList, FrozenOrderedDict
-
 from standards_rust.languages.rust import STANDARD_POLICY
 from standards_rust.rules.policy import suppressions
 from standards_rust.rules.sources import parse
+from standards_testkit.fixes import assert_each_names_the_fix
+from standards_testkit.helpers import load
+from std.collections import FrozenList, FrozenOrderedDict
 
 ALLOW: Final = (
     " silences a lint; fix: change the code so the lint passes, or, if it"
@@ -21,15 +20,16 @@ ALLOW: Final = (
 
 
 def found(
-    texts: Mapping[str, str], exceptions: Exceptions
+    texts: Mapping[str, str],
+    exceptions: Exceptions,
 ) -> FrozenList[Issue]:
     issues = FrozenList(
         suppressions(
             ExceptedSources(
                 parsed=sources_of(STANDARD_POLICY, texts=texts),
                 exceptions=exceptions,
-            )
-        )
+            ),
+        ),
     )
     assert_each_names_the_fix(issues)
     return issues
@@ -47,7 +47,9 @@ def test_rust_attributes() -> None:
         Attribute(line=1, name="no_std", arguments=""),
         Attribute(line=2, name="derive", arguments="(Clone)"),
         Attribute(
-            line=4, name="expect", arguments='( clippy::x, reason = "a (b)" )'
+            line=4,
+            name="expect",
+            arguments='( clippy::x, reason = "a (b)" )',
         ),
         Attribute(line=5, name="mutants::skip", arguments=""),
     )
@@ -68,7 +70,7 @@ fn f() {}
 def test_rust_suppressions() -> None:
     texts = FrozenOrderedDict({"src/lib.rs": RUST, "Cargo.toml": "[x]"})
     exceptions = load(
-        '[[exception]]\npath = "src/*.rs"\nrule = "clippy::a"\nreason = "r"\n'
+        '[[exception]]\npath = "src/*.rs"\nrule = "clippy::a"\nreason = "r"\n',
     )
     assert found(texts, exceptions) == (
         Issue(
@@ -107,7 +109,7 @@ def test_used_attributes() -> None:
         "b.py": '#[expect(clippy::c, reason = "x")]',
     })
     assert FrozenList(
-        used_attributes(sources_of(STANDARD_POLICY, texts=texts))
+        used_attributes(sources_of(STANDARD_POLICY, texts=texts)),
     ) == (("a.rs", "clippy::a"), ("a.rs", "clippy::b"))
 
 

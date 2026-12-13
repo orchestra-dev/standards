@@ -28,7 +28,9 @@ EMPTY_TREE: Final = "4b825dc642cb6eb9a060e54bf8d69288fbee4904"
 
 
 def git(
-    environment: Mapping[str, str], *arguments: str, directory: str
+    environment: Mapping[str, str],
+    *arguments: str,
+    directory: str,
 ) -> ProcessResult:
     return run("git", "-C", directory, *IDENTITY, *arguments, env=environment)
 
@@ -113,7 +115,9 @@ def entries(index: pygit2.Index) -> FrozenList[Entry]:
 
 
 def staged(
-    index: Iterable[pygit2.IndexEntry], *, sides: Sequence[Entry]
+    index: Iterable[pygit2.IndexEntry],
+    *,
+    sides: Sequence[Entry],
 ) -> FrozenList[Entry]:
     split = FrozenOrderedSet(side.path for side in sides)
     merged = FrozenList(entry(item) for item in index if item.path not in split)
@@ -121,7 +125,7 @@ def staged(
         sorted(
             (*merged, *sides),
             key=lambda listed: (path_bytes(listed.path), listed.stage),
-        )
+        ),
     )
 
 
@@ -144,7 +148,9 @@ def commit_of(folder: Path) -> Result[pygit2.Oid, GitFailure]:
 
 
 def gitlink(
-    folder: Path, *, path: str
+    folder: Path,
+    *,
+    path: str,
 ) -> Result[pygit2.IndexEntry, GitFailure]:
     commit = commit_of(folder)
     if isinstance(commit, Err):
@@ -197,7 +203,11 @@ def prefix_of(root: str, *, directory: str) -> str:
 
 
 def tree_of(
-    repo: Repository, *, whole: str, worktree: Sequence[Entry], prefix: str
+    repo: Repository,
+    *,
+    whole: str,
+    worktree: Sequence[Entry],
+    prefix: str,
 ) -> str:
     if not prefix:
         return whole
@@ -237,7 +247,7 @@ def snapshot(directory: str) -> Result[Snapshot, GitFailure]:
             index=before,
             worktree=worktree,
             ignored=ignored(repo, tracked=before),
-        )
+        ),
     )
 
 
@@ -258,7 +268,9 @@ def headed(blobs: Iterable[tuple[str, bytes]]) -> FrozenOrderedDict[str, str]:
 
 
 def shebangs(
-    root: str, *, among: Iterable[Entry]
+    root: str,
+    *,
+    among: Iterable[Entry],
 ) -> Result[FrozenOrderedDict[str, str], GitFailure]:
     repo = repository(root)
     if isinstance(repo, Err):
@@ -269,12 +281,14 @@ def shebangs(
             for listed in among
             for blob in (repo.value.get(listed.blob),)
             if isinstance(blob, pygit2.Blob)
-        )
+        ),
     )
 
 
 def scripts(
-    root: str, *, among: Iterable[Entry]
+    root: str,
+    *,
+    among: Iterable[Entry],
 ) -> Result[FrozenOrderedSet[str], GitFailure]:
     found = shebangs(root, among=among)
     if isinstance(found, Err):

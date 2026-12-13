@@ -18,7 +18,10 @@ ENV_LINE: Final = re.compile(r"^([A-Z_]+)=(.*)$", MULTILINE)
 
 class Reader(Protocol):
     def __call__[T](
-        self, text: str, *, schema: type[T]
+        self,
+        text: str,
+        *,
+        schema: type[T],
     ) -> Result[T, Malformed]: ...
 
 

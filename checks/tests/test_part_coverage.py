@@ -1,12 +1,11 @@
 from pathlib import PurePosixPath
 from typing import Final
 
-from standards_testkit.helpers import entry, load
-from std.collections import FrozenList, FrozenOrderedDict
-
 from checks.base.exceptions import EXCEPTIONS
 from checks.base.values import Finding, Outcome
 from checks.rules.repository.part_coverage import Covering, checked, covers
+from standards_testkit.helpers import entry, load
+from std.collections import FrozenList, FrozenOrderedDict
 
 ADVICE: Final = (
     "is python source that no `[[part]]` in checks.toml covers; fix: declare a"
@@ -38,7 +37,9 @@ def test_an_uncovered_source_is_a_parts_finding_at_its_path() -> None:
         status=1,
         findings=FrozenList((
             Finding(
-                rule="parts", message=ADVICE, path=PurePosixPath("tools/run.py")
+                rule="parts",
+                message=ADVICE,
+                path=PurePosixPath("tools/run.py"),
             ),
         )),
     )
@@ -48,7 +49,7 @@ def test_an_excepted_source_is_no_finding_and_an_unmatched_entry_is_stale() -> (
     None
 ):
     excepted = load(
-        entry("tools/run.py", rule="parts") + entry("app/a.py", rule="parts")
+        entry("tools/run.py", rule="parts") + entry("app/a.py", rule="parts"),
     )
     found = checked(
         FrozenOrderedDict({"tools/run.py": "python", "app/a.py": "python"}),

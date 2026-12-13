@@ -53,7 +53,9 @@ def checked(paths: Sequence[str], texts: Mapping[str, str]) -> Outcome:
 
 
 def findings(
-    code: str, path: str = "src/app/core/m.py", exceptions: str | None = None
+    code: str,
+    path: str = "src/app/core/m.py",
+    exceptions: str | None = None,
 ) -> FrozenList[str]:
     texts = FrozenOrderedDict({
         "pyproject.toml": PYPROJECT,
@@ -68,7 +70,7 @@ def findings(
     assert_lines_name_the_fix(
         FrozenList(
             line for line in outcome.lines[:-1] if line.startswith(f"{path}:")
-        )
+        ),
     )
     return FrozenList(
         line.removeprefix(f"{path}:") for line in outcome.lines[:-1]
@@ -380,7 +382,9 @@ def test_no_exceptions_file_covers_nothing() -> None:
     )),
 )
 def test_a_module_exception_covers_the_module_and_its_submodules(
-    path: str, rule: str, kept: Sequence[str]
+    path: str,
+    rule: str,
+    kept: Sequence[str],
 ) -> None:
     assert imported_modules(entry(path, rule=rule)) == kept
 
@@ -395,7 +399,9 @@ def test_a_module_exception_covers_the_module_and_its_submodules(
     )),
 )
 def test_a_bare_rule_covers_its_findings_in_matching_paths(
-    path: str, rule: str, kept: Sequence[str]
+    path: str,
+    rule: str,
+    kept: Sequence[str],
 ) -> None:
     assert codes(API, entry(path, rule=rule)) == kept
 
@@ -522,7 +528,8 @@ def test_the_pure_list_names_where_an_entry_is_already_covered() -> None:
             "is pure already: the project's core `app.core` covers it",
         ),
         listed_line(
-            "lib.core", "is pure already: the dependency core `lib` covers it"
+            "lib.core",
+            "is pure already: the dependency core `lib` covers it",
         ),
     )
 

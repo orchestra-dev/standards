@@ -2,12 +2,12 @@ from typing import Final
 
 import pytest
 from checks.rules.repository.policy import Policy, paths
+from standards_rust.rules.drift import RUST
+from standards_rust.rules.policy import INLINE_TESTS, WRAPPED_TESTS
 from standards_testkit.fixes import assert_names_the_fix
 from standards_testkit.helpers import entry, lines, load
 from std.collections import FrozenList, FrozenOrderedDict
 
-from standards_rust.rules.drift import RUST
-from standards_rust.rules.policy import INLINE_TESTS, WRAPPED_TESTS
 from tests.texts import policy_run
 
 STD: Final = "C:/standards"
@@ -70,7 +70,7 @@ def test_policy_refuses_an_inline_rust_test_module_and_passes_tests_rs() -> (
     tests = "#[test]\nfn t() {}\n"
     files = ("src/lib.rs", "src/tests.rs")
     texts = FrozenOrderedDict({
-        "exceptions.toml": entry("src/lib.rs", rule="clippy::a")
+        "exceptions.toml": entry("src/lib.rs", rule="clippy::a"),
     })
     refused = policy_run(
         Policy(configuration=RUST, standards=STD, files=FrozenList(files)),
@@ -96,7 +96,9 @@ def test_a_test_only_module_under_tests_is_told_to_drop_its_cfg() -> None:
     text = "#[cfg(test)]\nmod vectors {}\n"
     outcome = policy_run(
         Policy(
-            configuration=RUST, standards=STD, files=FrozenList(("tests/a.rs",))
+            configuration=RUST,
+            standards=STD,
+            files=FrozenList(("tests/a.rs",)),
         ),
         FrozenOrderedDict({"tests/a.rs": text}),
     )
@@ -110,7 +112,9 @@ def test_a_test_only_module_under_tests_is_told_to_drop_its_cfg() -> None:
     file_level = "#![cfg(test)]\n\n#[test]\nfn vectors() {}\n"
     passed = policy_run(
         Policy(
-            configuration=RUST, standards=STD, files=FrozenList(("tests/a.rs",))
+            configuration=RUST,
+            standards=STD,
+            files=FrozenList(("tests/a.rs",)),
         ),
         FrozenOrderedDict({"tests/a.rs": file_level}),
     )
@@ -120,7 +124,9 @@ def test_a_test_only_module_under_tests_is_told_to_drop_its_cfg() -> None:
 def test_paths_name_the_definition_of_an_excepted_rule() -> None:
     excepted = load(entry("src/a.rs", rule="pub-field-private-struct"))
     policy = Policy(
-        configuration=RUST, standards=STD, files=FrozenList(("src/a.rs",))
+        configuration=RUST,
+        standards=STD,
+        files=FrozenList(("src/a.rs",)),
     )
     *_, shared, core = paths(policy, exceptions=excepted)
     assert (shared, core) == (
@@ -161,7 +167,9 @@ def test_flaky_tests_are_named_not_tracked_paths() -> None:
     })
     outcome = policy_run(
         Policy(
-            configuration=RUST, standards=STD, files=FrozenList(("Cargo.toml",))
+            configuration=RUST,
+            standards=STD,
+            files=FrozenList(("Cargo.toml",)),
         ),
         texts,
     )

@@ -184,7 +184,9 @@ def invalid_globs(path: str, *, config: OxlintConfig) -> Iterator[Issue]:
 
 
 def oxlint_drift(
-    standard: OxlintConfig, *, project: OxlintConfig
+    standard: OxlintConfig,
+    *,
+    project: OxlintConfig,
 ) -> Iterator[Issue]:
     path = "oxlint.config.ts"
     yield from invalid_globs(path, config=project)
@@ -246,7 +248,9 @@ def oxlint_drift(
 
 
 def oxlint_inspection_drift(
-    path: str, *, inspected: OxlintInspection
+    path: str,
+    *,
+    inspected: OxlintInspection,
 ) -> Iterator[Issue]:
     if not inspected.extends_standard:
         yield drift(
@@ -268,7 +272,9 @@ def typescript_oxlint_drift(
     inspected = (
         oxlint_inspection_of(
             decoded(
-                snapshot.records, schema=OXLINT_INSPECTION, source=inspection
+                snapshot.records,
+                schema=OXLINT_INSPECTION,
+                source=inspection,
             ),
             path=path,
             standard_path=standard_path,
@@ -281,7 +287,7 @@ def typescript_oxlint_drift(
     extends = FrozenList(
         oxlint_inspection_drift(path, inspected=inspected.value)
         if inspected is not None
-        else ()
+        else (),
     )
     match snapshot.resolved.get(path):
         case None:
@@ -299,7 +305,11 @@ def typescript_oxlint_drift(
 
 
 def oxlint_settings_drift(
-    snapshot: Snapshot, *, path: str, standard_path: str, resolved: str
+    snapshot: Snapshot,
+    *,
+    path: str,
+    standard_path: str,
+    resolved: str,
 ) -> Result[FrozenList[Issue], Malformed]:
     standard = snapshot.resolved.get(standard_path)
     wanted = (
@@ -317,7 +327,7 @@ def oxlint_settings_drift(
     match wanted & project:
         case Ok((wanted_config, project_config)):
             return Ok(
-                FrozenList(oxlint_drift(wanted_config, project=project_config))
+                FrozenList(oxlint_drift(wanted_config, project=project_config)),
             )
         case failed:
             return Err(failed.error)
@@ -331,7 +341,9 @@ def vitest_runs(source: str) -> FrozenOrderedDict[str, int]:
 
 
 def stryker_drift(
-    standard: StrykerConfig, *, project: StrykerConfig
+    standard: StrykerConfig,
+    *,
+    project: StrykerConfig,
 ) -> Iterator[Issue]:
     yield from extra(
         "stryker.config.json",
@@ -370,7 +382,9 @@ def tsconfig_text(source: str | None) -> str | None:
 
 
 def compiler_options(
-    source: str | None, *, records: Records
+    source: str | None,
+    *,
+    records: Records,
 ) -> Result[Mapping[str, JsonValue], Malformed]:
     if source is None:
         return Ok(FrozenOrderedDict())
@@ -400,12 +414,14 @@ def typescript_wanted(snapshot: Snapshot) -> FrozenList[Wanted]:
 def tsconfig_drift(snapshot: Snapshot) -> Result[FrozenList[Issue], Malformed]:
     compiler = "compilerOptions"
     found = compiler_options(
-        snapshot.project.get("tsconfig.json"), records=snapshot.records
+        snapshot.project.get("tsconfig.json"),
+        records=snapshot.records,
     )
     if isinstance(found, Err):
         return Err(found.error)
     standard = compiler_options(
-        snapshot.standards.get(TSCONFIG_BASE), records=snapshot.records
+        snapshot.standards.get(TSCONFIG_BASE),
+        records=snapshot.records,
     )
     if isinstance(standard, Err):
         return Err(standard.error)
@@ -444,7 +460,7 @@ def tsconfig_drift(snapshot: Snapshot) -> Result[FrozenList[Issue], Malformed]:
                 fix="set it to true",
             )
             for name in switched_off
-        )
+        ),
     )
 
 
@@ -479,7 +495,7 @@ def dead_code_drift(snapshot: Snapshot) -> Result[FrozenList[Issue], Malformed]:
             ),
         )
         if PNPM_WORKSPACE in snapshot.files
-        else ()
+        else (),
     )
     return Ok(refused + pnpm)
 
@@ -494,7 +510,7 @@ def stryker_config_drift(
             snapshot,
             schema=STRYKER_FIELDS,
             source=snapshot.standards.get(STRYKER_STANDARD),
-        )
+        ),
     )
     if isinstance(standard, Err):
         return Err(standard.error)
@@ -503,7 +519,7 @@ def stryker_config_drift(
             snapshot,
             schema=STRYKER_FIELDS,
             source=snapshot.project.get(STRYKER),
-        )
+        ),
     )
     if isinstance(project, Err):
         return Err(project.error)
@@ -530,11 +546,11 @@ def vitest_drift(snapshot: Snapshot) -> Result[FrozenList[Issue], Malformed]:
                 key="arbitrary",
                 setting="runs",
                 standard=vitest_runs(
-                    text(snapshot.standards, path=f"{folder}vitest.config.ts")
+                    text(snapshot.standards, path=f"{folder}vitest.config.ts"),
                 ),
                 project=vitest_runs(text(snapshot.project, path=vitest)),
-            )
-        )
+            ),
+        ),
     )
 
 
@@ -579,11 +595,15 @@ TYPESCRIPT: Final = Configuration(
 
 
 def oxlint_validate(
-    inspection: Result[OxlintInspection, Malformed], *, exceptions: Exceptions
+    inspection: Result[OxlintInspection, Malformed],
+    *,
+    exceptions: Exceptions,
 ) -> Result[Outcome, Malformed]:
     path = "oxlint.config.ts"
     inspected = oxlint_inspection_of(
-        inspection, path=path, standard_path=f"{CONFIG}/{path}"
+        inspection,
+        path=path,
+        standard_path=f"{CONFIG}/{path}",
     )
     if isinstance(inspected, Err):
         return Err(inspected.error)

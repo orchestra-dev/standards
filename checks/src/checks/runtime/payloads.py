@@ -60,7 +60,9 @@ class ExceptionDocument(TypedDict, total=False, extra_items=TomlValue):
 
 
 def listed(
-    value: Sequence[str] | None, *, given: bool
+    value: Sequence[str] | None,
+    *,
+    given: bool,
 ) -> FrozenList[str] | None:
     return FrozenList(value or ()) if given else None
 
@@ -73,7 +75,8 @@ def exception_table(fields: ExceptionFields) -> ExceptionTable:
         names=listed(fields.get("names"), given="names" in fields),
         binaries=listed(fields.get("binaries"), given="binaries" in fields),
         dependencies=listed(
-            fields.get("dependencies"), given="dependencies" in fields
+            fields.get("dependencies"),
+            given="dependencies" in fields,
         ),
         count=table_count(fields.get("count"), given="count" in fields),
         unknown=FrozenList(key for key in fields if not known_field(key)),
@@ -387,7 +390,8 @@ def workflow(file: StepFile) -> Workflow:
         jobs=FrozenOrderedDict(
             (name, workflow_job(job))
             for name, job in file.get(
-                "jobs", FrozenOrderedDict[str, Job]()
+                "jobs",
+                FrozenOrderedDict[str, Job](),
             ).items()
         ),
     )

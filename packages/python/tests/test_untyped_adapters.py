@@ -3,10 +3,10 @@ from typing import Final
 import pytest
 from checks.base.schema import EMPTY_MAPPING
 from checks.rules.repository.policy import Policy
+from standards_python.rules.drift import PYTHON
 from standards_testkit.helpers import entry
 from std.collections import FrozenList, FrozenOrderedDict
 
-from standards_python.rules.drift import PYTHON
 from tests.texts import policy_run
 
 PATH: Final = "src/settings.py"
@@ -57,7 +57,9 @@ def checked(source: str, exceptions: str | None = None) -> FrozenList[str]:
     )),
 )
 def test_a_schema_is_untyped_when_any_part_is_a_bare_type(
-    schema: str, *, flagged: bool
+    schema: str,
+    *,
+    flagged: bool,
 ) -> None:
     lines = checked(f"{IMPORTS}adapter = pd.TypeAdapter({schema})\n")
     assert lines == (

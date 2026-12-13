@@ -50,7 +50,9 @@ SHELLS: Final = FrozenOrderedSet((
 
 
 def violations(
-    files: Sequence[File], *, scripts: OrderedSet[str]
+    files: Sequence[File],
+    *,
+    scripts: OrderedSet[str],
 ) -> FrozenOrderedSet[str]:
     return FrozenOrderedSet(
         file.path
@@ -83,7 +85,9 @@ def runs_in_shell(shebang: str) -> bool:
 
 
 def shell_scripts(
-    files: Sequence[File], *, shebangs: Mapping[str, str]
+    files: Sequence[File],
+    *,
+    shebangs: Mapping[str, str],
 ) -> FrozenOrderedSet[str]:
     shebanged = FrozenOrderedSet(
         path for path, shebang in shebangs.items() if runs_in_shell(shebang)
@@ -135,7 +139,10 @@ def is_config_yaml(path: PurePosixPath) -> bool:
 
 
 def stale(
-    exceptions: Exceptions, *, rule: str, paths: OrderedSet[str]
+    exceptions: Exceptions,
+    *,
+    rule: str,
+    paths: OrderedSet[str],
 ) -> FrozenList[Issue]:
     return stale_exceptions(
         exceptions.entries,

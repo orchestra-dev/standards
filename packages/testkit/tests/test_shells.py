@@ -14,8 +14,6 @@ from checks.plan.declaration import (
 from checks.plan.tools import Tool
 from checks.runtime.git import worktree
 from checks.runtime.pins import installed
-from std.collections import FrozenList, FrozenOrderedDict
-
 from standards_testkit.helpers import LANGUAGES, NO_ENVIRONMENT, PINS, STANDARDS
 from standards_testkit.shells import (
     calls,
@@ -28,6 +26,7 @@ from standards_testkit.shells import (
 )
 from standards_testkit.verdicts import ran
 from standards_testkit.worktrees import repository, write
+from std.collections import FrozenList, FrozenOrderedDict
 
 
 @pytest.fixture
@@ -38,13 +37,14 @@ def work(tmp_path: Path) -> Path:
 def selected(given: Context, *, selected: Sequence[str]) -> Verdict:
     return Verdict(
         status=Failed(
-            reason=Reason(text=f"{given.project} {','.join(selected)}")
-        )
+            reason=Reason(text=f"{given.project} {','.join(selected)}"),
+        ),
     )
 
 
 def test_a_context_keeps_its_logs_beside_the_project_or_above_it(
-    work: Path, tmp_path: Path
+    work: Path,
+    tmp_path: Path,
 ) -> None:
     given = context(work)
     assert given == Context(
@@ -71,16 +71,18 @@ def test_running_a_check_returns_its_verdict_or_runs_its_step(
     )
     step = Check(name="b", run=selected, checkers=FrozenList())
     assert ran(step, given=given) == Verdict(
-        status=Failed(reason=Reason(text=f"{work} "))
+        status=Failed(reason=Reason(text=f"{work} ")),
     )
     assert ran(step, given=given, selected=("x", "y")) == Verdict(
-        status=Failed(reason=Reason(text=f"{work} x,y"))
+        status=Failed(reason=Reason(text=f"{work} x,y")),
     )
 
 
 def test_a_check_that_runs_a_command_fails_naming_it(work: Path) -> None:
     command = Check(
-        name="lint", run=Command(argv=FrozenList(("x",))), checkers=FrozenList()
+        name="lint",
+        run=Command(argv=FrozenList(("x",))),
+        checkers=FrozenList(),
     )
     with pytest.raises(AssertionError, match=r"^lint$"):
         _ = ran(command, given=context(work))
@@ -105,7 +107,7 @@ def test_recorded_lines_are_read_beside_the_project(work: Path) -> None:
 
 def test_printed_answers_with_the_text_on_stderr_and_the_status() -> None:
     done = printed("it's", status=3)(
-        Invocation(argv=FrozenList(("x",)), cwd="/", env=NO_ENVIRONMENT)
+        Invocation(argv=FrozenList(("x",)), cwd="/", env=NO_ENVIRONMENT),
     )
     assert done == Finished(status=3, stdout=b"", stderr=b"it's")
 
@@ -124,6 +126,8 @@ def test_faked_tools_locate_every_program_but_the_missing() -> None:
 def test_at_pins_every_tool_reports_the_pinned_versions(tmp_path: Path) -> None:
     versions = PINS.versions().values()
     probed = Tool(
-        pin="UV", version=FrozenList(("anything", "--version")), install=""
+        pin="UV",
+        version=FrozenList(("anything", "--version")),
+        install="",
     )
     assert installed(shell(tmp_path), argv=probed.version) == " ".join(versions)

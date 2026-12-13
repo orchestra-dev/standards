@@ -91,5 +91,6 @@ def matching(paths: Sequence[str], *, globs: Sequence[str]) -> FrozenList[str]:
 
 def listed(taken: Taken, *, globs: Sequence[str]) -> FrozenList[str]:
     return matching(
-        FrozenList(entry.path for entry in project_entries(taken)), globs=globs
+        FrozenList(entry.path for entry in project_entries(taken)),
+        globs=globs,
     )

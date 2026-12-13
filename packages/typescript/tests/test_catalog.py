@@ -1,7 +1,6 @@
 import pytest
-from std.collections import FrozenList
-
 from standards_typescript.rules.catalog import TYPESCRIPT_RULES, oxlint_rule
+from std.collections import FrozenList
 
 
 @pytest.mark.parametrize(
@@ -14,7 +13,8 @@ from standards_typescript.rules.catalog import TYPESCRIPT_RULES, oxlint_rule
     )),
 )
 def test_an_oxlint_exception_names_its_plugin_and_rule(
-    rule: str, expected: str
+    rule: str,
+    expected: str,
 ) -> None:
     assert oxlint_rule(rule) == expected
 

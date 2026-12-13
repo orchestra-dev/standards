@@ -44,7 +44,8 @@ def run_part(
     named = ", ".join(f'"{check}"' for check in checks)
     declared = f'language = "{language}"\npath = "{project.name}"\n'
     _ = (project.parent / command_checks.CHECKS_TOML).write_text(
-        f"[[part]]\n{declared}checks = [{named}]\n", encoding="utf-8"
+        f"[[part]]\n{declared}checks = [{named}]\n",
+        encoding="utf-8",
     )
     output = project.parent / f"{project.name}.out"
     status = logged(

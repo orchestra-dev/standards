@@ -58,7 +58,10 @@ def unconverted[P](form: Form, *, payload: type[P]) -> Decode[P]:
 
 
 def payload[P, T](
-    form: Form, *, payload: type[P], into: Callable[[P], T]
+    form: Form,
+    *,
+    payload: type[P],
+    into: Callable[[P], T],
 ) -> Decode[T]:
     read = unconverted(form, payload=payload)
 
@@ -69,31 +72,44 @@ def payload[P, T](
 
 
 def declared[T](
-    schema: Schema[T], *, decode: Decode[T]
+    schema: Schema[T],
+    *,
+    decode: Decode[T],
 ) -> tuple[str, Decode[object]]:
     return schema.name, decode
 
 
 decode_exceptions: Final[Decode[ExceptionsFile]] = payload(
-    "toml", payload=ExceptionDocument, into=payloads.exceptions_file
+    "toml",
+    payload=ExceptionDocument,
+    into=payloads.exceptions_file,
 )
 decode_checks: Final[Decode[ChecksFile]] = payload(
-    "toml", payload=ChecksDocument, into=payloads.checks_file
+    "toml",
+    payload=ChecksDocument,
+    into=payloads.checks_file,
 )
 decode_parts: Final[Decode[PartsFile]] = payload(
-    "toml", payload=PartDocument, into=payloads.parts_file
+    "toml",
+    payload=PartDocument,
+    into=payloads.parts_file,
 )
 decode_package: Final[Decode[PackageManifest]] = payload(
-    "json", payload=PackageDocument, into=payloads.package_manifest
+    "json",
+    payload=PackageDocument,
+    into=payloads.package_manifest,
 )
 DECODERS: Final[Decoders] = FrozenOrderedDict((
     declared(
-        ACTIONLINT_ERROR, decode=unconverted("json", payload=ActionlintError)
+        ACTIONLINT_ERROR,
+        decode=unconverted("json", payload=ActionlintError),
     ),
     declared(
         AST_GREP_RECORD,
         decode=payload(
-            "json", payload=AstGrepRecord, into=payloads.ast_grep_match
+            "json",
+            payload=AstGrepRecord,
+            into=payloads.ast_grep_match,
         ),
     ),
     declared(
@@ -102,12 +118,15 @@ DECODERS: Final[Decoders] = FrozenOrderedDict((
     ),
     declared(EXCEPTION_DOCUMENT, decode=decode_exceptions),
     declared(
-        JSON_TABLE, decode=unconverted("json", payload=dict[str, JsonValue])
+        JSON_TABLE,
+        decode=unconverted("json", payload=dict[str, JsonValue]),
     ),
     declared(
         RULE_DEFINITION,
         decode=payload(
-            "yaml", payload=RuleDefinition, into=payloads.ast_grep_rule
+            "yaml",
+            payload=RuleDefinition,
+            into=payloads.ast_grep_rule,
         ),
     ),
     declared(
@@ -122,15 +141,18 @@ def decode(decoders: Decoders, *, wanted: Wanted) -> object:
         case None:
             return Err(
                 Malformed(
-                    message=f"no schema is declared for {wanted.schema.name}"
-                )
+                    message=f"no schema is declared for {wanted.schema.name}",
+                ),
             )
         case found:
             return found(wanted.text)
 
 
 def decoded(
-    decoders: Decoders, *, wanted: Sequence[Wanted], held: Records
+    decoders: Decoders,
+    *,
+    wanted: Sequence[Wanted],
+    held: Records,
 ) -> Records:
     return held | FrozenOrderedDict(
         (item, decode(decoders, wanted=item))
@@ -144,7 +166,10 @@ def known(decoders: Decoders, *, wanted: Sequence[Wanted]) -> Records:
 
 
 def staged(
-    decoders: Decoders, *, want: Want, held: Records | None = None
+    decoders: Decoders,
+    *,
+    want: Want,
+    held: Records | None = None,
 ) -> Records:
     before = held if held is not None else FrozenOrderedDict[Wanted, object]()
     found = decoded(decoders, wanted=want(records=before), held=before)

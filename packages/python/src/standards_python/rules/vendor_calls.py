@@ -44,7 +44,7 @@ GUIDANCE: Final = FrozenOrderedDict({
             " error"
         ),
         topic=Topic.ERRORS,
-    )
+    ),
 })
 
 
@@ -81,7 +81,9 @@ def own_packages(pyproject: Pyproject) -> FrozenOrderedSet[str]:
 
 
 def bound_modules(
-    node: AST, *, known: Container[str]
+    node: AST,
+    *,
+    known: Container[str],
 ) -> Iterator[tuple[str, str]]:
     match node:
         case Import(names=names):
@@ -99,7 +101,9 @@ def bound_modules(
 
 
 def vendor_names(
-    tree: Module, *, known: Container[str]
+    tree: Module,
+    *,
+    known: Container[str],
 ) -> FrozenOrderedDict[str, str]:
     return FrozenOrderedDict(
         bound
@@ -128,7 +132,8 @@ def calls_within(nodes: Sequence[AST], *, guarded: bool) -> Iterator[Call]:
 def tried_calls(node: Try | TryStar, *, guarded: bool) -> Iterator[Call]:
     yield from calls_within(node.body, guarded=guarded or bool(node.handlers))
     yield from calls_within(
-        (*node.handlers, *node.orelse, *node.finalbody), guarded=guarded
+        (*node.handlers, *node.orelse, *node.finalbody),
+        guarded=guarded,
     )
 
 
@@ -151,7 +156,8 @@ def unguarded_calls(node: AST, *, guarded: bool) -> Iterator[Call]:
             if isinstance(node, Call) and not guarded:
                 yield node
             yield from calls_within(
-                FrozenList(iter_child_nodes(node)), guarded=guarded
+                FrozenList(iter_child_nodes(node)),
+                guarded=guarded,
             )
 
 
@@ -173,7 +179,10 @@ def unguarded(call: Call, *, module: str) -> Finding:
 
 
 def file_findings(
-    text: str, *, path: str, known: Container[str]
+    text: str,
+    *,
+    path: str,
+    known: Container[str],
 ) -> Iterator[Finding]:
     tree = parse(text, filename=path)
     names = vendor_names(tree, known=known)
@@ -183,7 +192,9 @@ def file_findings(
 
 
 def check(
-    sources: Mapping[str, str], *, known: Container[str]
+    sources: Mapping[str, str],
+    *,
+    known: Container[str],
 ) -> FrozenOrderedDict[str, FrozenList[Finding]]:
     return FrozenOrderedDict(
         (path, FrozenList(file_findings(text, path=path, known=known)))

@@ -47,7 +47,9 @@ def own_bases(path: str, *, text: str) -> FrozenOrderedSet[tuple[int, int]]:
 
 
 def from_own_package(
-    matched: Sequence[ast_grep.Match], *, sources: Mapping[str, str]
+    matched: Sequence[ast_grep.Match],
+    *,
+    sources: Mapping[str, str],
 ) -> FrozenList[ast_grep.Match]:
     hooked = FrozenOrderedSet(
         match.path for match in matched if match.rule == OWN_HOOK_BASE

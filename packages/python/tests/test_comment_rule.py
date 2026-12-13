@@ -3,10 +3,10 @@ lazy from collections.abc import Mapping
 
 import pytest
 from checks.rules.repository.policy import Policy
+from standards_python.rules.drift import PYTHON
 from standards_testkit.helpers import entry, lines
 from std.collections import FrozenList, FrozenOrderedDict
 
-from standards_python.rules.drift import PYTHON
 from tests.texts import policy_run
 
 STD: Final = "C:/standards"
@@ -21,8 +21,9 @@ def checked(texts: Mapping[str, str]) -> FrozenList[str]:
     files = FrozenList(path for path in texts if path != "exceptions.toml")
     return lines(
         policy_run(
-            Policy(configuration=PYTHON, standards=STD, files=files), texts
-        )
+            Policy(configuration=PYTHON, standards=STD, files=files),
+            texts,
+        ),
     )
 
 
@@ -64,7 +65,8 @@ def test_a_licence_header_ends_at_the_first_line_holding_code() -> None:
 def test_a_docstring_naming_copyright_is_no_licence_header() -> None:
     text = '"""Copyright 2026 Someone."""\n'
     assert checked(FrozenOrderedDict({"a.py": text})) == failed(
-        "a.py:1", why="docstring"
+        "a.py:1",
+        why="docstring",
     )
 
 
@@ -92,18 +94,21 @@ def test_a_knip_tag_outside_typescript_passes() -> None:
     )),
 )
 def test_a_comment_fails_by_file_and_line_with_the_fix(
-    file: str, text: str, why: str
+    file: str,
+    text: str,
+    why: str,
 ) -> None:
     assert checked(FrozenOrderedDict({file: text})) == failed(
-        f"{file}:2", why=why
+        f"{file}:2",
+        why=why,
     )
 
 
 def test_a_licence_header_passes() -> None:
     assert checked(
         FrozenOrderedDict({
-            "a.py": "#!/usr/bin/env python\n# Copyright 2026 Someone\nx = 1\n"
-        })
+            "a.py": "#!/usr/bin/env python\n# Copyright 2026 Someone\nx = 1\n",
+        }),
     ) == ("All checks passed",)
 
 

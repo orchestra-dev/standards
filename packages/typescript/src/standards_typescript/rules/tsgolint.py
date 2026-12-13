@@ -38,13 +38,16 @@ class Headless:
 
 
 def merged(
-    project_config: str, *, standard_config: str, type_roots: str
+    project_config: str,
+    *,
+    standard_config: str,
+    type_roots: str,
 ) -> str:
     return encoded(
         FrozenOrderedDict({
             "extends": (project_config, standard_config),
             "compilerOptions": FrozenOrderedDict({"typeRoots": (type_roots,)}),
-        })
+        }),
     )
 
 
@@ -86,7 +89,11 @@ class Scope:
 
 
 def scoped(
-    rules: FileRules, *, root_files: OrderedSet[str], cwd: str, root: bool
+    rules: FileRules,
+    *,
+    root_files: OrderedSet[str],
+    cwd: str,
+    root: bool,
 ) -> FrozenList[Scope]:
     files = FrozenList(
         file
@@ -102,7 +109,10 @@ def scoped(
 
 
 def partition(
-    payload: Headless, *, root_files: OrderedSet[str], cwd: str
+    payload: Headless,
+    *,
+    root_files: OrderedSet[str],
+    cwd: str,
 ) -> tuple[FrozenList[Scope], FrozenList[Scope]]:
     configs = payload.configs
     return (
@@ -110,14 +120,20 @@ def partition(
             found
             for rules in configs
             for found in scoped(
-                rules, root_files=root_files, cwd=cwd, root=True
+                rules,
+                root_files=root_files,
+                cwd=cwd,
+                root=True,
             )
         ),
         FrozenList(
             found
             for rules in configs
             for found in scoped(
-                rules, root_files=root_files, cwd=cwd, root=False
+                rules,
+                root_files=root_files,
+                cwd=cwd,
+                root=False,
             )
         ),
     )
@@ -140,7 +156,7 @@ def overrides_for_root(
         FrozenOrderedDict({
             "files": (),
             "references": (FrozenOrderedDict({"path": project_config}),),
-        })
+        }),
     )
     parents = FrozenOrderedSet(PurePosixPath(path).parent for path in linted)
     redirects = FrozenOrderedDict(
@@ -161,13 +177,13 @@ def declared_roots(given: Overlay) -> Result[FrozenList[str], Malformed]:
     if isinstance(config, Err):
         return Err(config.error)
     directory = PurePosixPath(
-        normalized(given.merged_path.as_posix())
+        normalized(given.merged_path.as_posix()),
     ).parent.as_posix()
     return Ok(
         FrozenList(
             normalized(absolute(file.as_posix(), cwd=directory))
             for file in config.value
-        )
+        ),
     )
 
 
@@ -198,7 +214,7 @@ def scoped_payloads(
             }),
         )
         if other
-        else ()
+        else (),
     )
     if not root:
         return Ok(others)
@@ -222,7 +238,9 @@ def scoped_payloads(
 
 
 def overlay(
-    given: Overlay, *, headless: Result[Headless, Malformed]
+    given: Overlay,
+    *,
+    headless: Result[Headless, Malformed],
 ) -> Result[Outcome, Malformed]:
     merged = given.merged
     if isinstance(merged, Err):

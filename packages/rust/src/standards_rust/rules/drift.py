@@ -97,7 +97,9 @@ def rust_lint_problem(
 
 
 def rust_lint_drift(
-    standard: CargoLints, *, project: CargoLints
+    standard: CargoLints,
+    *,
+    project: CargoLints,
 ) -> Iterator[Issue]:
     for group, wanted, actual in (
         ("rust", standard.rust, project.rust),
@@ -124,7 +126,9 @@ def rust_lint_drift(
 
 
 def clippy_drift(
-    standard: ClippyConfig, *, project: ClippyConfig
+    standard: ClippyConfig,
+    *,
+    project: ClippyConfig,
 ) -> Iterator[Issue]:
     for key, wanted, actual in (
         (
@@ -161,7 +165,8 @@ CARGO_SETTINGS: Final = ".cargo/config.toml"
 
 def project_clippy(snapshot: Snapshot) -> str | None:
     return snapshot.project.get(
-        "clippy.toml", snapshot.project.get(".clippy.toml")
+        "clippy.toml",
+        snapshot.project.get(".clippy.toml"),
     )
 
 
@@ -173,18 +178,22 @@ def rust_wanted(snapshot: Snapshot) -> FrozenList[Wanted]:
             text=snapshot.standards.get(CARGO_FRAGMENT) or "",
         ),
         Wanted(
-            schema=CARGO_MANIFEST, text=snapshot.project.get("Cargo.toml") or ""
+            schema=CARGO_MANIFEST,
+            text=snapshot.project.get("Cargo.toml") or "",
         ),
         Wanted(
-            schema=CLIPPY, text=snapshot.standards.get(CLIPPY_STANDARD) or ""
+            schema=CLIPPY,
+            text=snapshot.standards.get(CLIPPY_STANDARD) or "",
         ),
         *((Wanted(schema=CLIPPY, text=clippy),) if clippy is not None else ()),
         Wanted(
-            schema=MUTANTS_CONFIG, text=text(snapshot.project, path=MUTANTS)
+            schema=MUTANTS_CONFIG,
+            text=text(snapshot.project, path=MUTANTS),
         ),
         Wanted(schema=NEXTEST_CONFIG, text=snapshot.project.get(NEXTEST) or ""),
         Wanted(
-            schema=CARGO_CONFIG, text=snapshot.project.get(CARGO_SETTINGS) or ""
+            schema=CARGO_CONFIG,
+            text=snapshot.project.get(CARGO_SETTINGS) or "",
         ),
     ))
 
@@ -209,8 +218,8 @@ def lint_drift(snapshot: Snapshot) -> Result[FrozenList[Issue], Malformed]:
         FrozenList(
             rust_lint_drift(cargo_lints(fragment.value), project=lints)
             if lints.declares()
-            else ()
-        )
+            else (),
+        ),
     )
 
 
@@ -250,8 +259,8 @@ def mutants_drift(snapshot: Snapshot) -> Result[FrozenList[Issue], Malformed]:
                     ("examine_globs", mutants.value.examine_globs),
                     ("examine_re", mutants.value.examine_re),
                 )),
-            )
-        )
+            ),
+        ),
     )
 
 
@@ -276,7 +285,7 @@ def nextest_drift(snapshot: Snapshot) -> Result[FrozenList[Issue], Malformed]:
                 ),
                 rule="drift:nextest.retries",
             ),
-        ))
+        )),
     )
 
 
@@ -298,7 +307,7 @@ def proptest_drift(snapshot: Snapshot) -> Result[FrozenList[Issue], Malformed]:
                         problem=f"PROPTEST_CASES is below {PROPTEST_CASES}",
                         fix=f"set it to at least {PROPTEST_CASES}",
                     ),
-                ))
+                )),
             )
         case Err(uncounted):
             return Ok(
@@ -308,7 +317,7 @@ def proptest_drift(snapshot: Snapshot) -> Result[FrozenList[Issue], Malformed]:
                         problem=uncounted.message,
                         fix=f"set it to a whole number of at least {PROPTEST_CASES}",
                     ),
-                ))
+                )),
             )
         case _:
             return Ok(FrozenList())
@@ -331,7 +340,9 @@ def rust_drift(snapshot: Snapshot) -> Result[FrozenList[Issue], Malformed]:
 
 
 def rust_sources(
-    snapshot: Snapshot, *, parsed: Mapping[str, Source]
+    snapshot: Snapshot,
+    *,
+    parsed: Mapping[str, Source],
 ) -> Iterator[Issue]:
     standard = decoded(
         snapshot.records,

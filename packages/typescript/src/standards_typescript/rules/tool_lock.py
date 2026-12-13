@@ -29,7 +29,7 @@ def lock_mismatch(lock: Lock, *, pins: Pins) -> str | None:
         found = (lock.declared.get(package), lock.resolved.get(package))
         if found != (pin, pin):
             locked = " and ".join(
-                FrozenOrderedSet(version or "nothing" for version in found)
+                FrozenOrderedSet(version or "nothing" for version in found),
             )
             return f"locks {package} at {locked}, not {name}={pin}"
     return None

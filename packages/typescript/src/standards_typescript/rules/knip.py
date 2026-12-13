@@ -56,7 +56,7 @@ GUIDANCE: Final = FrozenOrderedDict({
             " uses, together with the tests that only exercise it"
         ),
         topic=Topic.MODULES,
-    )
+    ),
 })
 FILES: Final = FrozenList((*CONFIGS, MANIFEST))
 ROOT: Final = "."
@@ -95,7 +95,7 @@ class WorkspaceFields:
 class KnipFields:
     entry: FrozenList[str] = FrozenList()
     workspaces: Mapping[str, WorkspaceFields] = field(
-        default_factory=FrozenOrderedDict[str, WorkspaceFields]
+        default_factory=FrozenOrderedDict[str, WorkspaceFields],
     )
     ignore: FrozenList[str] = FrozenList()
     ignore_files: FrozenList[Glob | InvalidGlob] = FrozenList()
@@ -113,14 +113,17 @@ KNIP_FIELDS: Final[Schema[KnipFields]] = Schema(name="KnipFields")
 
 
 def config_wanted(
-    texts: Mapping[str, str], *, records: Records
+    texts: Mapping[str, str],
+    *,
+    records: Records,
 ) -> FrozenList[Wanted]:
     match configured_text(texts):
         case None:
             return FrozenList()
         case _, source:
             return table_wanted(
-                Wanted(schema=JSON_TABLE, text=source), records=records
+                Wanted(schema=JSON_TABLE, text=source),
+                records=records,
             )
 
 
@@ -137,7 +140,8 @@ def table_wanted(table: Wanted, *, records: Records) -> FrozenList[Wanted]:
 
 def wanted(texts: Mapping[str, str], *, records: Records) -> FrozenList[Wanted]:
     return config_wanted(texts, records=records) + sought(
-        PACKAGE_MANIFEST, texts.get(MANIFEST)
+        PACKAGE_MANIFEST,
+        texts.get(MANIFEST),
     )
 
 
@@ -153,7 +157,9 @@ def configured_text(texts: Mapping[str, str]) -> tuple[str, str] | None:
 
 
 def config_of(
-    texts: Mapping[str, str], *, records: Records
+    texts: Mapping[str, str],
+    *,
+    records: Records,
 ) -> Result[Config, Malformed]:
     match configured_text(texts):
         case None:
@@ -162,14 +168,17 @@ def config_of(
                     path=PurePosixPath(next(iter(CONFIGS))),
                     table=FrozenOrderedDict[str, JsonValue](),
                     fields=KnipFields(),
-                )
+                ),
             )
         case path, source:
             return config_at(path, source=source, records=records)
 
 
 def config_at(
-    path: str, *, source: str, records: Records
+    path: str,
+    *,
+    source: str,
+    records: Records,
 ) -> Result[Config, Malformed]:
     raw = decoded(records, schema=JSON_TABLE, source=source, origin=path)
     if isinstance(raw, Err):
@@ -183,7 +192,7 @@ def config_at(
     if isinstance(fields, Err):
         return Err(fields.error)
     return Ok(
-        Config(path=PurePosixPath(path), table=raw.value, fields=fields.value)
+        Config(path=PurePosixPath(path), table=raw.value, fields=fields.value),
     )
 
 
@@ -204,7 +213,11 @@ def shown(value: JsonValue) -> FrozenList[str]:
 
 
 def problem(
-    key: str, *, pattern: str, named: str, files: Sequence[str]
+    key: str,
+    *,
+    pattern: str,
+    named: str,
+    files: Sequence[str],
 ) -> tuple[str, str] | None:
     if pattern.startswith("!"):
         return "negates", REMOVE
@@ -221,7 +234,10 @@ def problem(
 
 
 def workspace_refusals(
-    where: str, *, workspaces: JsonValue, files: Sequence[str]
+    where: str,
+    *,
+    workspaces: JsonValue,
+    files: Sequence[str],
 ) -> Iterator[Refusal]:
     for name, workspace in json_table(workspaces).items():
         yield from scope_refusals(
@@ -244,7 +260,9 @@ def scope_refusals(
     for key, value in scope.items():
         if key == WORKSPACES and key in declared:
             yield from workspace_refusals(
-                f"{where}{key}", workspaces=value, files=files
+                f"{where}{key}",
+                workspaces=value,
+                files=files,
             )
         elif key not in declared or key == ENTRY:
             yield from (
@@ -257,7 +275,10 @@ def scope_refusals(
                 for pattern in shown(value)
                 if (
                     found := problem(
-                        key, pattern=pattern, named=named, files=files
+                        key,
+                        pattern=pattern,
+                        named=named,
+                        files=files,
                     )
                 )
                 for described, fix in (found,)
@@ -265,12 +286,18 @@ def scope_refusals(
 
 
 def refusals(
-    config: Mapping[str, JsonValue], *, files: Sequence[str]
+    config: Mapping[str, JsonValue],
+    *,
+    files: Sequence[str],
 ) -> FrozenList[Refusal]:
     return FrozenList(
         scope_refusals(
-            "", scope=config, declared=DECLARED, named=ROOT, files=files
-        )
+            "",
+            scope=config,
+            declared=DECLARED,
+            named=ROOT,
+            files=files,
+        ),
     )
 
 
@@ -313,7 +340,7 @@ def named_items(
                             for entry in unused_by_name(exceptions.entries)
                             if workspace_of(str(entry.path)) == workspace
                             for name in ignored_names(entry, key=key)
-                        )
+                        ),
                     ),
                 )
                 for key in IGNORED
@@ -328,12 +355,15 @@ def depth(pattern: str) -> int:
 
 
 def covering(
-    workspaces: Mapping[str, JsonValue], *, workspace: str
+    workspaces: Mapping[str, JsonValue],
+    *,
+    workspace: str,
 ) -> Mapping[str, JsonValue]:
     if workspace in workspaces:
         return json_table(workspaces.get(workspace))
     keys = sorted(
-        (key for key in workspaces if matches(workspace, glob=key)), key=depth
+        (key for key in workspaces if matches(workspace, glob=key)),
+        key=depth,
     )
     return next(
         (json_table(workspaces.get(key)) for key in reversed(keys)),
@@ -359,7 +389,9 @@ def with_names(
 
 
 def ignored(
-    config: Config, *, exceptions: Exceptions
+    config: Config,
+    *,
+    exceptions: Exceptions,
 ) -> Mapping[str, JsonValue]:
     return FrozenOrderedDict({
         **config.table,
@@ -368,7 +400,10 @@ def ignored(
 
 
 def tests_config(
-    texts: Mapping[str, str], *, exceptions: Exceptions, records: Records
+    texts: Mapping[str, str],
+    *,
+    exceptions: Exceptions,
+    records: Records,
 ) -> Result[Mapping[str, JsonValue], Malformed]:
     found = config_of(texts, records=records)
     if isinstance(found, Err):
@@ -382,9 +417,10 @@ def tests_config(
             FrozenOrderedDict({
                 **config,
                 WORKSPACES: with_names(
-                    json_table(config.get(WORKSPACES)), items=items
+                    json_table(config.get(WORKSPACES)),
+                    items=items,
                 ),
-            })
+            }),
         )
     root = (
         FrozenOrderedDict({ENTRY: config.get(ENTRY)})
@@ -397,8 +433,11 @@ def tests_config(
     return Ok(
         rest
         | FrozenOrderedDict({
-            WORKSPACES: with_names(FrozenOrderedDict({ROOT: root}), items=items)
-        })
+            WORKSPACES: with_names(
+                FrozenOrderedDict({ROOT: root}),
+                items=items,
+            ),
+        }),
     )
 
 
@@ -411,7 +450,9 @@ def listed(manifest: PackageManifest) -> FrozenList[str]:
 
 
 def declared_entries(
-    config: KnipFields, *, manifest: PackageManifest
+    config: KnipFields,
+    *,
+    manifest: PackageManifest,
 ) -> Mapping[str, JsonValue]:
     workspaces = config.workspaces
     root = workspaces.get(ROOT, WorkspaceFields())
@@ -429,13 +470,16 @@ def declared_entries(
 
 
 def production_config(
-    texts: Mapping[str, str], *, exceptions: Exceptions, records: Records
+    texts: Mapping[str, str],
+    *,
+    exceptions: Exceptions,
+    records: Records,
 ) -> Result[Mapping[str, JsonValue], Malformed]:
     found = config_of(texts, records=records)
     if isinstance(found, Err):
         return Err(found.error)
     manifest = load_package_json(
-        recorded(records, schema=PACKAGE_MANIFEST, source=texts.get(MANIFEST))
+        recorded(records, schema=PACKAGE_MANIFEST, source=texts.get(MANIFEST)),
     )
     if isinstance(manifest, Err):
         return Err(manifest.error)
@@ -460,14 +504,18 @@ def production_config(
                 ),
                 *tests_of(TYPESCRIPT_CODE),
             )),
-        })
+        }),
     )
 
 
 class Configure(Protocol):
     @staticmethod
     def __call__(
-        texts: Mapping[str, str], /, *, exceptions: Exceptions, records: Records
+        texts: Mapping[str, str],
+        /,
+        *,
+        exceptions: Exceptions,
+        records: Records,
     ) -> Result[Mapping[str, JsonValue], Malformed]: ...
 
 
@@ -493,7 +541,9 @@ def configure(mode: KnipMode) -> Configure:
 
 
 def with_fallback_stryker(
-    config: Mapping[str, JsonValue], *, paths: Sequence[str]
+    config: Mapping[str, JsonValue],
+    *,
+    paths: Sequence[str],
 ) -> Mapping[str, JsonValue]:
     if not paths:
         return config
@@ -542,7 +592,7 @@ def run(
         Outcome(
             lines=FrozenList((written,)),
             writes=FrozenOrderedDict({written: dumps(config, default=dict)}),
-        )
+        ),
     )
 
 
@@ -575,7 +625,9 @@ def ignored_hints(hints: Sequence[KnipHint]) -> FrozenList[IgnoredHint]:
 
 
 def stale(
-    hints: Result[Sequence[KnipHint], Malformed], *, exceptions: Exceptions
+    hints: Result[Sequence[KnipHint], Malformed],
+    *,
+    exceptions: Exceptions,
 ) -> Result[Outcome, Malformed]:
     if isinstance(hints, Err):
         return Err(hints.error)

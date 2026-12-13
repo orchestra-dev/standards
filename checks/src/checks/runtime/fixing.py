@@ -52,19 +52,26 @@ def fixed(host: Host, *, context: Context, check: Check) -> Fixed:
 
 
 def refixed(
-    host: Host, *, context: Context, check: Check, earlier: Fixed
+    host: Host,
+    *,
+    context: Context,
+    check: Check,
+    earlier: Fixed,
 ) -> Fixed:
     later = fixed(host, context=context, check=check)
     return replace(
         later,
         changed=FrozenList(
-            FrozenOrderedSet((*earlier.changed, *later.changed))
+            FrozenOrderedSet((*earlier.changed, *later.changed)),
         ),
     )
 
 
 def settled(
-    host: Host, *, context: Context, checks: Sequence[Check]
+    host: Host,
+    *,
+    context: Context,
+    checks: Sequence[Check],
 ) -> FrozenList[Fixed]:
     first = FrozenList(
         (check, fixed(host, context=context, check=check)) for check in checks
@@ -80,7 +87,8 @@ def settled(
 def fixes(started: Run, *, host: Host) -> FrozenList[Fixed]:
     context = context_of(started)
     declared = chosen_checks(
-        started.selection, checks=started.package.checks(context)
+        started.selection,
+        checks=started.package.checks(context),
     )
     return settled(
         host,

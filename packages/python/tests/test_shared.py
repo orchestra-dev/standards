@@ -6,6 +6,7 @@ import pytest
 from checks.base.values import Failed, Passed, Verdict
 from checks.languages.shared import policed, repository_checks
 from checks.plan.declaration import UnreadableError
+from standards_python.languages import python
 from standards_testkit.helpers import STANDARDS, entry
 from standards_testkit.shells import context, log
 from standards_testkit.verdicts import ran
@@ -13,7 +14,6 @@ from standards_testkit.worktrees import repository, track, write
 from std.collections import FrozenOrderedDict
 lazy from checks.plan.declaration import Check, Context
 
-from standards_python.languages import python
 from tests.texts import DECODERS
 
 PASSED: Final = "All checks passed\n"
@@ -32,10 +32,14 @@ def root(tmp_path: Path) -> Path:
 
 def exceptions(given: Context) -> Check:
     policy = partial(
-        policed, standard=python.STANDARD_POLICY, decoders=DECODERS
+        policed,
+        standard=python.STANDARD_POLICY,
+        decoders=DECODERS,
     )
     first, *_ = repository_checks(
-        given, policy=policy, scan=partial(python.scanned, files=())
+        given,
+        policy=policy,
+        scan=partial(python.scanned, files=()),
     )
     return first
 

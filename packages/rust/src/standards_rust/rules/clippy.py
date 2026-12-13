@@ -19,7 +19,7 @@ POINTERS: Final = FrozenList(
             "alloc::sync::Arc",
             "alloc::sync::Weak",
         ),
-    )
+    ),
 )
 KEEP_PLAIN: Final = (
     "keep a recursive type's parts in a `Vec` and refer to them by index"
@@ -59,7 +59,9 @@ CLIPPY: Final[Schema[ClippyConfig]] = Schema(name="ClippyConfig")
 
 
 def merged_bans(
-    base: Sequence[ClippyBan], *, standard: Sequence[ClippyBan]
+    base: Sequence[ClippyBan],
+    *,
+    standard: Sequence[ClippyBan],
 ) -> FrozenList[ClippyBan]:
     paths = FrozenList(item.path for item in standard)
     return FrozenList((
@@ -76,7 +78,8 @@ def ban_settings(
 
 def rendered(base: ClippyConfig, *, standard: ClippyConfig, core: bool) -> str:
     types = merged_bans(
-        base.disallowed_types, standard=standard.disallowed_types
+        base.disallowed_types,
+        standard=standard.disallowed_types,
     )
     known = FrozenList(item.path for item in types)
     pointers = FrozenList(
@@ -90,13 +93,15 @@ def rendered(base: ClippyConfig, *, standard: ClippyConfig, core: bool) -> str:
         "disallowed-types": ban_settings((*types, *pointers)),
         "disallowed-methods": ban_settings(
             merged_bans(
-                base.disallowed_methods, standard=standard.disallowed_methods
-            )
+                base.disallowed_methods,
+                standard=standard.disallowed_methods,
+            ),
         ),
         "disallowed-macros": ban_settings(
             merged_bans(
-                base.disallowed_macros, standard=standard.disallowed_macros
-            )
+                base.disallowed_macros,
+                standard=standard.disallowed_macros,
+            ),
         ),
     })
     return tomli_w.dumps(merged)

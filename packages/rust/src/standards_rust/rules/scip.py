@@ -99,15 +99,19 @@ def sized(data: bytes, *, at: int, wire: int) -> Parsed[tuple[int, int]]:
         case None:
             return Err(
                 Malformed(
-                    message=f"the SCIP index has an unknown wire type {wire}"
-                )
+                    message=f"the SCIP index has an unknown wire type {wire}",
+                ),
             )
         case width:
             return Ok((width, at))
 
 
 def payload(
-    data: bytes, *, number: int, wire: int, at: int
+    data: bytes,
+    *,
+    number: int,
+    wire: int,
+    at: int,
 ) -> Parsed[tuple[Field, int]]:
     if wire == VARINT:
         step = varint(data, start=at)
@@ -122,7 +126,11 @@ def payload(
 
 
 def spanned(
-    data: bytes, *, number: int, wire: int, step: tuple[int, int]
+    data: bytes,
+    *,
+    number: int,
+    wire: int,
+    step: tuple[int, int],
 ) -> Parsed[tuple[Field, int]]:
     size, at = step
     if at + size > len(data):
@@ -186,9 +194,10 @@ def occurrence(data: bytes) -> Parsed[Occurrence]:
                 "",
             ),
             roles=next(
-                (part.value for part in parts if part.number == ROLES), 0
+                (part.value for part in parts if part.number == ROLES),
+                0,
             ),
-        )
+        ),
     )
 
 
@@ -271,7 +280,7 @@ class Symbol:
     @property
     def implementation(self) -> Implementation | None:
         after = FrozenList(
-            dropwhile(lambda part: part.name != "impl", self.path)
+            dropwhile(lambda part: part.name != "impl", self.path),
         )
         if not after:
             return None

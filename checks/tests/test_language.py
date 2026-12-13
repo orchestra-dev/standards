@@ -7,19 +7,6 @@ from typing import Final
 lazy from collections.abc import Callable
 
 import pytest
-from standards_testkit.fakes import Spy
-from standards_testkit.fixes import (
-    assert_lines_name_the_fix,
-    assert_names_the_fix,
-)
-from standards_testkit.helpers import GIT, PINS, STANDARDS, decode_json, pinned
-from standards_testkit.runner import FakeLanguage, loadable, recorded_in
-from standards_testkit.shells import AT_PINS, cache_at, faked, printed, shell
-from standards_testkit.worktrees import tracked
-from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
-from std.result import Result
-from std.schema import Malformed
-
 from checks.base.values import Failed, Reason, Skipped, Verdict
 from checks.cli import every
 from checks.plan.declaration import (
@@ -44,6 +31,18 @@ from checks.runtime.pins import (
 from checks.runtime.process import SUBPROCESSES
 from checks.runtime.runner import unkept
 from checks.runtime.stream import CheckLine, Indexing, RunResult
+from standards_testkit.fakes import Spy
+from standards_testkit.fixes import (
+    assert_lines_name_the_fix,
+    assert_names_the_fix,
+)
+from standards_testkit.helpers import GIT, PINS, STANDARDS, decode_json, pinned
+from standards_testkit.runner import FakeLanguage, loadable, recorded_in
+from standards_testkit.shells import AT_PINS, cache_at, faked, printed, shell
+from standards_testkit.worktrees import tracked
+from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.result import Result
+from std.schema import Malformed
 lazy from checks.base.sides import Language
 lazy from checks.plan.selection import Mode
 lazy from checks.runtime.package import Package
@@ -64,7 +63,8 @@ KNOWN: Final[Known] = FrozenOrderedDict(
     (
         language,
         partial(
-            loadable, FakeLanguage(declared=FrozenList(), language=language)
+            loadable,
+            FakeLanguage(declared=FrozenList(), language=language),
         ),
     )
     for language in LANGUAGES
@@ -85,7 +85,8 @@ def ran(
 ) -> int:
     part = ("[[part]]", 'language = "rust"', *lines)
     _ = (project / "checks.toml").write_text(
-        "".join(f"{line}\n" for line in part), encoding="utf-8"
+        "".join(f"{line}\n" for line in part),
+        encoding="utf-8",
     )
     return every(
         shell(
@@ -101,10 +102,13 @@ def ran(
 
 
 def test_an_entry_point_that_is_no_package_stops_the_run(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
 ) -> None:
     point = EntryPoint(
-        "rust", "checks.languages.shared:SCC", "standards.languages"
+        "rust",
+        "checks.languages.shared:SCC",
+        "standards.languages",
     )
     known = FrozenOrderedDict({"rust": partial(loaded, point)})
     assert ran(tmp_path, "run", 'path = "."', known=known) == 2
@@ -123,7 +127,8 @@ def placed(invocation: Invocation) -> Finished:
 
 
 def test_a_part_runs_the_checks_of_its_language(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
 ) -> None:
     known = declared(
         Check(
@@ -148,7 +153,7 @@ def test_a_part_runs_the_checks_of_its_language(
     assert ran(tmp_path, "run", *lines, tools=faked(placed), known=known) == 0
     captured = capsys.readouterr()
     assert FrozenList(
-        FrozenOrderedSet(captured.err.splitlines(keepends=True))
+        FrozenOrderedSet(captured.err.splitlines(keepends=True)),
     ) == (unkept(str(tmp_path / "part")),)
     first, second, closing, last = captured.out.splitlines()
     assert decode_json(last, schema=RunResult).status == "passed"
@@ -172,7 +177,8 @@ def test_a_part_runs_the_checks_of_its_language(
 
 
 def test_a_failed_fast_check_stops_the_run_before_any_test(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
 ) -> None:
     known = declared(
         Check(name="test", run=Command(argv=ABSENT), checkers=FrozenList()),
@@ -180,7 +186,7 @@ def test_a_failed_fast_check_stops_the_run_before_any_test(
         Check(
             name="rules",
             run=Verdict(
-                status=Failed(reason=Reason(text="a finding", fix="fix it"))
+                status=Failed(reason=Reason(text="a finding", fix="fix it")),
             ),
             checkers=FrozenList(),
         ),
@@ -192,10 +198,11 @@ def test_a_failed_fast_check_stops_the_run_before_any_test(
 
 
 def test_run_fails_a_missing_tool_and_verify_names_the_check(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
 ) -> None:
     known = declared(
-        Check(name="lint", run=Command(argv=ABSENT), checkers=FrozenList())
+        Check(name="lint", run=Command(argv=ABSENT), checkers=FrozenList()),
     )
     _ = git(GIT, "init", "-q", directory=str(tmp_path))
     _ = git(
@@ -234,7 +241,8 @@ def counting() -> tuple[Tools, Spy[FrozenList[str]]]:
 
 
 def test_a_run_of_many_parts_shares_the_outcomes_of_each(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
 ) -> None:
     origin = str(tmp_path / "origin.git")
     _ = git(GIT, "init", "-q", "--bare", origin, directory=str(tmp_path))
@@ -246,7 +254,8 @@ def test_a_run_of_many_parts_shares_the_outcomes_of_each(
         _ = (project / path / "lib.rs").write_text(path, encoding="utf-8")
     part = '[[part]]\nlanguage = "rust"\npath = "{}"\n'
     _ = (project / "checks.toml").write_text(
-        part.format("a") + part.format("b"), encoding="utf-8"
+        part.format("a") + part.format("b"),
+        encoding="utf-8",
     )
     tracked(project)
     known = declared(
@@ -254,7 +263,7 @@ def test_a_run_of_many_parts_shares_the_outcomes_of_each(
             name="lint",
             run=Command(argv=FrozenList(("lint",))),
             checkers=FrozenList(),
-        )
+        ),
     )
     tools, seen = counting()
     assert (
@@ -302,7 +311,8 @@ def test_the_pinned_python_is_found_through_uv(tmp_path: Path) -> None:
     )),
 )
 def test_a_pinned_python_uv_does_not_find_is_none(
-    tmp_path: Path, tools: Tools
+    tmp_path: Path,
+    tools: Tools,
 ) -> None:
     assert interpreter(shell(tmp_path, tools=tools), pins=PINS) is None
 
@@ -311,7 +321,8 @@ OLD: Final = faked(printed("uv 0.0.1 (old)\nmore\n"))
 
 
 def test_a_version_mismatch_names_the_tool_the_pin_and_the_install_command(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
 ) -> None:
     pin = PINS.UV
     assert ran(tmp_path, "run", 'path = "."', tools=OLD) == 2
@@ -323,7 +334,8 @@ def test_a_version_mismatch_names_the_tool_the_pin_and_the_install_command(
 
 
 def test_verifying_checks_no_installed_tool_against_its_pin(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
 ) -> None:
     _ = ran(tmp_path, "verify", 'path = "."', tools=OLD)
     assert "is not UV=" not in capsys.readouterr().err
@@ -331,12 +343,14 @@ def test_verifying_checks_no_installed_tool_against_its_pin(
 
 def pinned_python(invocation: Invocation) -> Finished:
     return Finished(
-        status=0, stdout=invocation.env.get("UV_PYTHON", "").encode()
+        status=0,
+        stdout=invocation.env.get("UV_PYTHON", "").encode(),
     )
 
 
 def test_the_probes_run_with_uv_python_at_the_pin(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
 ) -> None:
     pins = PINS
     tools = faked(pinned_python)
@@ -345,13 +359,15 @@ def test_the_probes_run_with_uv_python_at_the_pin(
 
 
 def test_tools_env_without_python_stops_the_run(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
 ) -> None:
     home = tmp_path / "home"
     home.mkdir()
     _ = (home / "tools.env").write_text("UV=1\n", encoding="utf-8")
     _ = (tmp_path / "checks.toml").write_text(
-        '[[part]]\nlanguage = "rust"\npath = "."\n', encoding="utf-8"
+        '[[part]]\nlanguage = "rust"\npath = "."\n',
+        encoding="utf-8",
     )
     assert (
         every(
@@ -363,7 +379,7 @@ def test_tools_env_without_python_stops_the_run(
     )
     told = capsys.readouterr().err
     assert told.startswith(
-        "checks run: tools.env: Invalid JSON for Pins in PYTHON"
+        "checks run: tools.env: Invalid JSON for Pins in PYTHON",
     )
     assert_names_the_fix(told)
 
@@ -376,7 +392,8 @@ def test_a_probe_gives_the_first_line_the_tool_prints(tmp_path: Path) -> None:
     tool = shell(tmp_path, tools=faked(printed("tool 1.2.3\nbuilt today\n")))
     assert installed(tool, argv=("tool",)) == "tool 1.2.3"
     assert not installed(
-        shell(tmp_path, tools=faked(printed())), argv=("tool",)
+        shell(tmp_path, tools=faked(printed())),
+        argv=("tool",),
     )
 
 
@@ -411,7 +428,7 @@ def test_the_first_tool_missing_or_off_its_pin_is_reported(
             "PYTHON": "3.15.2",
             "UV": "0.13.8",
             "NODE": "26.13.1",
-        })
+        }),
     )
     tools = FrozenList((
         Tool(pin="UV", version=ABSENT, install="install uv"),
@@ -421,7 +438,9 @@ def test_the_first_tool_missing_or_off_its_pin_is_reported(
             install="install python {}",
         ),
         Tool(
-            pin="NODE", version=FrozenList(("node",)), install="install node {}"
+            pin="NODE",
+            version=FrozenList(("node",)),
+            install="install node {}",
         ),
         Tool(pin="UV", version=FrozenList(("uv",)), install="install uv {}"),
     ))
@@ -453,7 +472,13 @@ def test_a_revision_resolves_to_its_commit(tmp_path: Path) -> None:
     _ = git(GIT, "init", "-q", directory=directory)
     assert resolved(directory, revision="HEAD") is None
     _ = git(
-        GIT, "commit", "-q", "--allow-empty", "-m", "first", directory=directory
+        GIT,
+        "commit",
+        "-q",
+        "--allow-empty",
+        "-m",
+        "first",
+        directory=directory,
     )
     head = git(GIT, "rev-parse", "HEAD", directory=directory).stdout.strip()
     assert resolved(directory, revision="HEAD") == head

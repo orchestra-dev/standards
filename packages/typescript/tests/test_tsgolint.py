@@ -4,10 +4,6 @@ from typing import Final
 lazy from collections.abc import Mapping, Sequence
 
 from standards_testkit.helpers import ok
-from std.collections import FrozenList, FrozenOrderedDict
-from std.result import Err, Ok, Result
-from std.schema import Malformed
-
 from standards_typescript.languages.tsgolint import (
     CompilerOptions,
     HeadlessPayload,
@@ -20,13 +16,16 @@ from standards_typescript.languages.tsgolint import (
     resolved_files,
 )
 from standards_typescript.rules.tsgolint import Overlay, overlay
+from std.collections import FrozenList, FrozenOrderedDict
+from std.result import Err, Ok, Result
+from std.schema import Malformed
 
 
 def merged() -> MergedConfig:
     return MergedConfig(
         extends=("/p/./tsconfig.json", "/s/base.json"),
         compilerOptions=CompilerOptions(
-            typeRoots=FrozenList(("/p/node_modules/@types",))
+            typeRoots=FrozenList(("/p/node_modules/@types",)),
         ),
     )
 
@@ -146,23 +145,24 @@ def test_the_overlay_scopes_the_root_program_apart_from_the_rest() -> None:
         default=dict,
     )
     resolved: ResolvedConfig = ResolvedConfig(
-        files=FrozenList(("../p/src/a.ts", "../p/env.d.ts"))
+        files=FrozenList(("../p/src/a.ts", "../p/env.d.ts")),
     )
     assert ok(
-        overlay(given(Ok(resolved)), headless=Ok(headless_of(PAYLOAD)))
+        overlay(given(Ok(resolved)), headless=Ok(headless_of(PAYLOAD))),
     ).lines == (root, other)
 
 
 def test_a_root_program_without_declared_files_lists_only_the_linted() -> None:
     payload = headless(
-        (RulesPayload(file_paths=("/p/top.ts",), rules=()),), overrides=None
+        (RulesPayload(file_paths=("/p/top.ts",), rules=()),),
+        overrides=None,
     )
     extended = FrozenOrderedDict({
         **MERGED,
         "extends": FrozenList((ORIGINAL, "/s/base.json")),
     })
     assert ok(
-        overlay(given(Ok(ResolvedConfig())), headless=Ok(headless_of(payload)))
+        overlay(given(Ok(ResolvedConfig())), headless=Ok(headless_of(payload))),
     ).lines == (
         dumps(
             FrozenOrderedDict({
@@ -186,7 +186,8 @@ def test_a_root_program_without_declared_files_lists_only_the_linted() -> None:
 
 def test_an_overlay_without_a_resolved_root_config_is_refused() -> None:
     found = overlay(
-        given(Err(Malformed(message="bad"))), headless=Ok(headless_of(PAYLOAD))
+        given(Err(Malformed(message="bad"))),
+        headless=Ok(headless_of(PAYLOAD)),
     )
     assert found == Err(Malformed(message="bad"))
 
@@ -195,13 +196,14 @@ def test_an_overlay_without_root_files_leaves_the_resolved_config_unread() -> (
     None
 ):
     payload = headless(
-        (RulesPayload(file_paths=("other/d.ts",), rules=()),), overrides=None
+        (RulesPayload(file_paths=("other/d.ts",), rules=()),),
+        overrides=None,
     )
     assert ok(
         overlay(
             given(Err(Malformed(message="bad"))),
             headless=Ok(headless_of(payload)),
-        )
+        ),
     ).lines == (
         dumps(
             FrozenOrderedDict({

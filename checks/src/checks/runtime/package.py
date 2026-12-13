@@ -29,7 +29,10 @@ class Parse(Protocol):
 class Findings(Protocol):
     @staticmethod
     def __call__(
-        snapshot: Snapshot, /, *, parsed: Mapping[str, Source]
+        snapshot: Snapshot,
+        /,
+        *,
+        parsed: Mapping[str, Source],
     ) -> Iterable[Issue]: ...
 
 
@@ -43,7 +46,9 @@ class Project(TypedDict, closed=True):
 class ToolsOf(Protocol):
     @staticmethod
     def __call__(
-        standards: str, /, **project: Unpack[Project]
+        standards: str,
+        /,
+        **project: Unpack[Project],
     ) -> Result[FrozenList[Tool], Malformed]: ...
 
 
@@ -66,7 +71,7 @@ class Teaching:
     configs: FrozenList[str] = field(default_factory=FrozenList)
     core_configs: FrozenList[str] = field(default_factory=FrozenList)
     guided: FrozenOrderedDict[RuleId, Guided] = field(
-        default_factory=FrozenOrderedDict
+        default_factory=FrozenOrderedDict,
     )
     profiles: FrozenList[Profile] = field(default_factory=FrozenList)
     sources: FrozenList[str] = field(default_factory=FrozenList)
@@ -92,7 +97,11 @@ def coreless(_root: str, **_: Unpack[Part]) -> None:
 class Formats(Protocol):
     @staticmethod
     def __call__(
-        context: Context, /, *, path: str, text: str
+        context: Context,
+        /,
+        *,
+        path: str,
+        text: str,
     ) -> Result[str, Malformed]: ...
 
 

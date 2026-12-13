@@ -64,7 +64,9 @@ class Fixtures:
     blocked: Path | None = None
 
     def check(
-        self, checks: Sequence[str], files: Mapping[str, str] = NO_FILES
+        self,
+        checks: Sequence[str],
+        files: Mapping[str, str] = NO_FILES,
     ) -> Checked:
         return self.run(self.project(COMPLIANT, files), *checks)
 
@@ -72,7 +74,10 @@ class Fixtures:
         return checked(self.run_part(project, *checks))
 
     def run_part(
-        self, project: Path, *checks: str, mode: str = "run"
+        self,
+        project: Path,
+        *checks: str,
+        mode: str = "run",
     ) -> PartRun:
         return run_part(
             "typescript",
@@ -90,7 +95,7 @@ class Fixtures:
             return EMPTY_MAPPING
         inherited = getenv("PATH", defpath)
         return FrozenOrderedDict({
-            "PATH": f"{self.blocked}{pathsep}{inherited}"
+            "PATH": f"{self.blocked}{pathsep}{inherited}",
         })
 
     def project(self, tree: str, files: Mapping[str, str]) -> Path:
@@ -256,20 +261,31 @@ def test_fixture_projects_share_a_baseline_and_isolate_changes(
     path = "packages/core/src/extra.ts"
     baseline = fixtures.project(COMPLIANT, NO_FILES)
     overlaid = fixtures.project(
-        COMPLIANT, FrozenOrderedDict({path: "export const extra = 1;\n"})
+        COMPLIANT,
+        FrozenOrderedDict({path: "export const extra = 1;\n"}),
     )
     assert git(overlaid, "rev-parse", "HEAD^") == git(
-        baseline, "rev-parse", "HEAD"
+        baseline,
+        "rev-parse",
+        "HEAD",
     )
     assert (
         git(
-            overlaid, "diff-tree", "--no-commit-id", "--name-only", "-r", "HEAD"
+            overlaid,
+            "diff-tree",
+            "--no-commit-id",
+            "--name-only",
+            "-r",
+            "HEAD",
         ).strip()
         == path
     )
     assert not (baseline / path).exists()
     assert git(baseline, "remote", "get-url", "origin") == git(
-        overlaid, "remote", "get-url", "origin"
+        overlaid,
+        "remote",
+        "get-url",
+        "origin",
     )
     _ = git(overlaid, "push", "origin", "HEAD:refs/heads/overlay")
     assert not git(baseline, "ls-remote", "origin", "refs/heads/overlay")
@@ -323,8 +339,9 @@ it.effect("checks the cases of a mode of the standard", () =>
 """
 FULL_RUNS: Final = FrozenOrderedDict({
     "packages/core/src/runs.test.ts": RUNS.replace("{fast}", "1000").replace(
-        "{slow}", "1000"
-    )
+        "{slow}",
+        "1000",
+    ),
 })
 
 
@@ -353,7 +370,7 @@ def assert_workflows_only_skipped(run: Checked) -> None:
             outcome="skip",
             summary="no workflows in .github/workflows",
             findings="",
-        )
+        ),
     })
 
 
@@ -390,7 +407,8 @@ def block_npm(home: Path) -> None:
 
 
 def test_concurrent_tool_installs_are_reused_without_npm_or_npx(
-    fixtures: Fixtures, tmp_path: Path
+    fixtures: Fixtures,
+    tmp_path: Path,
 ) -> None:
     shared = Fixtures(root=tmp_path, template=fixtures.template)
     first = shared.project(COMPLIANT, FULL_RUNS)
@@ -409,7 +427,11 @@ def test_concurrent_tool_installs_are_reused_without_npm_or_npx(
     block_npm(tmp_path)
     _ = git(first, "update-ref", "-d", "refs/notes/checks")
     warm = replace(shared, blocked=tmp_path).run(
-        first, "format", "types", "unused", "unused-tests"
+        first,
+        "format",
+        "types",
+        "unused",
+        "unused-tests",
     )
     assert warm.status == 0, warm.failing()
     assert FrozenList(warm.checks) == (
@@ -427,7 +449,8 @@ def test_the_compliant_tree_passes_the_full_tests_and_mutation(
         COMPLIANT,
         FrozenOrderedDict({
             "packages/core/src/runs.test.ts": RUNS.replace(
-                "{fast}", "1000"
+                "{fast}",
+                "1000",
             ).replace("{slow}", "1000"),
             "packages/core/src/modes.test.ts": MUTATED_RUNS,
         }),
@@ -525,7 +548,7 @@ def test_an_uncovered_function_passes_mutation_with_its_counts_logged(
         FrozenOrderedDict({
             uncovered: (
                 "export const empty = (text: string) => text.length === 0;\n"
-            )
+            ),
         }),
     )
     _ = git(project, "rm", "-q", "stryker.config.json")
@@ -589,8 +612,10 @@ def test_a_mutation_run_killed_partway_leaves_the_sources_unchanged(
         COMPLIANT,
         FrozenOrderedDict({
             "stryker.config.json": config.replace(
-                "{", '{\n  "inPlace": true,', 1
-            )
+                "{",
+                '{\n  "inPlace": true,',
+                1,
+            ),
         }),
     )
     deadline = monotonic() + MUTATION_START_SECONDS

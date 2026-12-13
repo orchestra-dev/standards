@@ -31,7 +31,7 @@ class ModuleName:
 
 def module_name(text: str) -> ModuleName:
     return ModuleName(
-        parts=FrozenList(part for part in text.split(DOT) if part)
+        parts=FrozenList(part for part in text.split(DOT) if part),
     )
 
 

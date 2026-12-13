@@ -432,7 +432,7 @@ CASES: Final = FrozenList((
         "PUR001:std.decode",
         "purity",
         FrozenOrderedDict({
-            CORE: "from std.decode import decoded_json\n" + HEAD
+            CORE: "from std.decode import decoded_json\n" + HEAD,
         }),
         Found(rule="PUR001:std.decode", path=PurePosixPath(CORE), line=1),
     ),

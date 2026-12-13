@@ -59,7 +59,7 @@ METADATA: Final = json(
             package("core", "lib", LIBRARY),
             package("app", "bin", APP),
         )),
-    })
+    }),
 )
 
 
@@ -80,7 +80,7 @@ def diagnostic(message: str, *, code: str, file: str, line: int) -> str:
                     }),
                 )),
             }),
-        })
+        }),
     )
 
 
@@ -123,7 +123,7 @@ def rustdoc(*, is_async: bool) -> str:
             "format_version": 61,
             "index": FrozenOrderedDict({"1": tally}),
             "paths": FrozenOrderedDict[str, object](),
-        })
+        }),
     )
 
 
@@ -145,7 +145,8 @@ def symbol(descriptors: str) -> str:
 def scip(*uses: str) -> str:
     defined = document(LIBRARY, occurrence(2, 7, symbol(TALLY), 1))
     used = document(
-        APP, *(occurrence(1, 10, symbol(descriptors)) for descriptors in uses)
+        APP,
+        *(occurrence(1, 10, symbol(descriptors)) for descriptors in uses),
     )
     return (sized(2, defined) + sized(2, used)).hex()
 
@@ -168,7 +169,7 @@ def scanned(rule: str) -> str:
             "note": "name it as a `const` initializer",
             "message": "`true` or `false` stands here as a bare flag",
             "labels": FrozenList(),
-        })
+        }),
     )
 
 
@@ -235,7 +236,9 @@ CASES: Final = FrozenList((
         library(),
         FrozenOrderedDict({LINT: SHADOWED}),
         Found(
-            rule="clippy::shadow_unrelated", path=PurePosixPath(LIBRARY), line=4
+            rule="clippy::shadow_unrelated",
+            path=PurePosixPath(LIBRARY),
+            line=4,
         ),
     ),
     case(

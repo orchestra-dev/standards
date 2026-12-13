@@ -108,6 +108,8 @@ def check_line(result: CheckResult) -> CheckLine:
 
 
 def emit(
-    write: Callable[[str], object], *, record: CheckLine | RunResult
+    write: Callable[[str], object],
+    *,
+    record: CheckLine | RunResult,
 ) -> None:
     _ = write(f"{dumps(asdict(record), separators=COMPACT, default=str)}\n")

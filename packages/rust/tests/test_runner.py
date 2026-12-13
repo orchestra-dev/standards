@@ -6,6 +6,7 @@ import pytest
 from checks.base.values import Failed, Finding, Reason, Verdict
 from checks.plan.selection import Selection
 from checks.runtime.markup import decode_xml
+from standards_rust.rules.attribution import Evidence, passed
 from standards_testkit.helpers import ok
 from standards_testkit.runner import (
     FakeLanguage,
@@ -17,7 +18,6 @@ from standards_testkit.runner import (
 from std.collections import FrozenList
 lazy from checks.plan.declaration import Context
 
-from standards_rust.rules.attribution import Evidence, passed
 from tests.test_attribution import METADATA
 from tests.texts import read_metadata
 
@@ -45,7 +45,7 @@ def nextest(_: Context, *, selected: Sequence[str]) -> Verdict:
             evidence=Evidence(tests=ok(decode_xml(NEXTEST))),
             selected=selected,
             metadata=read_metadata(METADATA),
-        )
+        ),
     )
     finding = Finding(rule="test", message="client::wire tests::encodes failed")
     return Verdict(

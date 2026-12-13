@@ -60,7 +60,7 @@ class Taught:
     profiles: FrozenOrderedDict[Language, FrozenList[Profile]]
     reads: FrozenList[Path]
     settings: FrozenOrderedDict[Language, FrozenList[CoreSettings]] = field(
-        default_factory=FrozenOrderedDict
+        default_factory=FrozenOrderedDict,
     )
     formatters: FrozenList[Formatter] = field(default_factory=FrozenList)
 
@@ -104,7 +104,9 @@ def shown_rule(rule: Path) -> GuidedRule | None:
 def guide_in(found: GuidedRule, *, reach: Reach) -> Guide:
     metadata = found.get("metadata", RuleMetadata())
     return guide_of(
-        found.get("note"), topic=metadata.get("topic", ""), reach=reach
+        found.get("note"),
+        topic=metadata.get("topic", ""),
+        reach=reach,
     )
 
 
@@ -134,7 +136,10 @@ def cases_of(rule: Path) -> RuleCases:
 
 
 def rule_source(
-    rule: Path, *, language: Language, reach: Reach
+    rule: Path,
+    *,
+    language: Language,
+    reach: Reach,
 ) -> RuleSource | None:
     match shown_rule(rule):
         case {"id": named} as found:
@@ -160,7 +165,9 @@ def rule_files(configs: Sequence[str]) -> FrozenList[Path]:
 
 
 def guided_sources(
-    guided: Mapping[RuleId, Guided], *, language: Language
+    guided: Mapping[RuleId, Guided],
+    *,
+    language: Language,
 ) -> Iterator[RuleSource]:
     yield from (
         RuleSource(
@@ -176,7 +183,9 @@ def guided_sources(
 
 
 def taught_sources(
-    teaching: Teaching, *, language: Language
+    teaching: Teaching,
+    *,
+    language: Language,
 ) -> FrozenList[RuleSource]:
     return FrozenList((
         *(
@@ -212,7 +221,9 @@ def disabled(exceptions: Exceptions) -> FrozenOrderedSet[str]:
 
 
 def enabled_parts(
-    folder: str, *, loaders: Mapping[str, Loader]
+    folder: str,
+    *,
+    loaders: Mapping[str, Loader],
 ) -> FrozenOrderedDict[Language, FrozenList[str]]:
     text = text_of(Path(folder, CHECKS_TOML))
     if not text:
@@ -230,7 +241,9 @@ def enabled_parts(
 
 
 def enabled(
-    folder: str, *, loaders: Mapping[str, Loader]
+    folder: str,
+    *,
+    loaders: Mapping[str, Loader],
 ) -> FrozenOrderedDict[Language, Enabled]:
     return FrozenOrderedDict(
         (language, Enabled(package=loaded.value, parts=parts))
@@ -241,7 +254,9 @@ def enabled(
 
 
 def core_settings(
-    folder: str, *, found: Mapping[Language, Enabled]
+    folder: str,
+    *,
+    found: Mapping[Language, Enabled],
 ) -> FrozenOrderedDict[Language, FrozenList[CoreSettings]]:
     return FrozenOrderedDict(
         (
@@ -267,7 +282,10 @@ def grammar_in(rule: Path) -> ast_grep.Grammar | None:
 
 
 def foreign_rules(
-    folder: str, *, paths: Sequence[str], found: Mapping[Language, Teaching]
+    folder: str,
+    *,
+    paths: Sequence[str],
+    found: Mapping[Language, Teaching],
 ) -> FrozenList[Path]:
     own = FrozenOrderedSet(
         rule.resolve()
@@ -282,7 +300,10 @@ def foreign_rules(
 
 
 def project_rules(
-    folder: str, *, paths: Sequence[str], found: Mapping[Language, Teaching]
+    folder: str,
+    *,
+    paths: Sequence[str],
+    found: Mapping[Language, Teaching],
 ) -> FrozenList[tuple[Path, Language]]:
     return FrozenList(
         (rule, grammar.language)
@@ -400,7 +421,11 @@ def formatted_by(
 
 
 def formatted(
-    path: PurePosixPath, *, text: str, found: Taught, context: Context
+    path: PurePosixPath,
+    *,
+    text: str,
+    found: Taught,
+    context: Context,
 ) -> Result[tuple[PurePosixPath, str], Malformed]:
     match done := reduce(
         partial(formatted_by, path=path.as_posix(), context=context),
@@ -414,12 +439,16 @@ def formatted(
 
 
 def wanted(
-    found: Taught, *, context: Context
+    found: Taught,
+    *,
+    context: Context,
 ) -> Result[FrozenOrderedDict[PurePosixPath, str], Malformed]:
     match texts := collected(
         formatted(path, text=text, found=found, context=context)
         for skill in skills.skills(
-            found.sources, profiles=found.profiles, settings=found.settings
+            found.sources,
+            profiles=found.profiles,
+            settings=found.settings,
         )
         for path, text in skills.rendered(skill).items()
     ):
@@ -430,7 +459,9 @@ def wanted(
 
 
 def committed(
-    folder: str, *, paths: Sequence[str]
+    folder: str,
+    *,
+    paths: Sequence[str],
 ) -> FrozenOrderedDict[PurePosixPath, str]:
     return FrozenOrderedDict(
         (path, text_of(Path(folder, path)))
@@ -449,7 +480,9 @@ def on_disk(folder: str) -> FrozenList[str]:
 
 
 def written(
-    folder: str, *, wanted: Mapping[PurePosixPath, str]
+    folder: str,
+    *,
+    wanted: Mapping[PurePosixPath, str],
 ) -> FrozenList[PurePosixPath]:
     stale = FrozenList(
         path
@@ -475,7 +508,7 @@ def unguided_lines(found: Taught, *, folder: str) -> FrozenList[str]:
         FrozenList(
             replace(source, origin=shown(source.origin, folder=folder))
             for source in found.sources
-        )
+        ),
     )
 
 

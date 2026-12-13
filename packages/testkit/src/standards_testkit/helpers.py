@@ -63,12 +63,15 @@ def dotted(name: str) -> ItemName:
 
 def load(text: str | None) -> Exceptions:
     return exceptions.load(
-        decode_exceptions(text) if text is not None else None
+        decode_exceptions(text) if text is not None else None,
     )
 
 
 def load_command_checks(
-    text: str | None, *, language: str, packages: Sequence[str] | None
+    text: str | None,
+    *,
+    language: str,
+    packages: Sequence[str] | None,
 ) -> CommandChecks:
     return command_checks.load(
         decode_checks(text) if text is not None else None,

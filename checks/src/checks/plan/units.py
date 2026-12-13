@@ -63,7 +63,9 @@ class Config:
 
 def setting_path(*names: str) -> KeyPath:
     return KeyPath(
-        parts=FrozenList(settings.Named(name=ConfigKey(name)) for name in names)
+        parts=FrozenList(
+            settings.Named(name=ConfigKey(name)) for name in names
+        ),
     )
 
 
@@ -72,7 +74,7 @@ def item_path(table: str, *, item: str) -> KeyPath:
         parts=FrozenList((
             settings.Named(name=ConfigKey(table)),
             settings.Item(name=ConfigKey(item)),
-        ))
+        )),
     )
 
 
@@ -155,7 +157,7 @@ class PerMutant:
     by: str
     files: SubjectFiles = field(default_factory=LanguageFiles)
     kinds: FrozenOrderedSet[SymbolKind] = field(
-        default_factory=lambda: FUNCTIONS
+        default_factory=lambda: FUNCTIONS,
     )
 
 

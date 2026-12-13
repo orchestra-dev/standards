@@ -36,7 +36,7 @@ def held(path: Path) -> FrozenList[int]:
 
 def taken(paths: Sequence[Path], *, wanted: int) -> Sequence[int]:
     return FrozenList(
-        islice(chain.from_iterable(held(path) for path in paths), wanted)
+        islice(chain.from_iterable(held(path) for path in paths), wanted),
     )
 
 
