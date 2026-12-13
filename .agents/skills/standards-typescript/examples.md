@@ -26,8 +26,8 @@ Passes:
 
 ```typescript
 export const count = (limit: number): number => {
-	const seen = new Set<number>();
-	return seen.size + limit;
+  const seen = new Set<number>();
+  return seen.size + limit;
 };
 ```
 
@@ -37,7 +37,7 @@ Fails:
 
 ```typescript
 export class Counter {
-	count = 0;
+  count = 0;
 }
 ```
 
@@ -45,9 +45,11 @@ Passes:
 
 ```typescript
 export class Counter {
-	readonly count = 0;
-	static readonly start = 0;
-	read(): number { return this.count; }
+  readonly count = 0;
+  static readonly start = 0;
+  read(): number {
+    return this.count;
+  }
 }
 ```
 
@@ -260,13 +262,15 @@ const pick = (ready: boolean, value: number): number => {
 Fails:
 
 ```typescript
-export const any = (a: number, b: number, c: number, d: number): boolean => isOdd(a) || isOdd(b) || isOdd(c) || isOdd(d);
+export const any = (a: number, b: number, c: number, d: number): boolean =>
+  isOdd(a) || isOdd(b) || isOdd(c) || isOdd(d);
 ```
 
 Passes:
 
 ```typescript
-export const any = (a: number, b: number, c: number, d: number): boolean => [a, b, c, d].some(isOdd);
+export const any = (a: number, b: number, c: number, d: number): boolean =>
+  [a, b, c, d].some(isOdd);
 ```
 
 ## `stdout-or-if-stdout`
@@ -289,13 +293,13 @@ Fails:
 
 ```typescript
 export const same = (a: boolean, b: boolean): boolean => {
-	if (!a) {
-		return false;
-	}
-	if (!b) {
-		return false;
-	}
-	return a === b;
+  if (!a) {
+    return false;
+  }
+  if (!b) {
+    return false;
+  }
+  return a === b;
 };
 ```
 
@@ -325,12 +329,12 @@ Fails:
 
 ```typescript
 export const run = (x: unknown): void => {
-	if (typeof x === "number") {
-		count(x);
-	}
-	if (typeof x === "string") {
-		print(x);
-	}
+  if (typeof x === "number") {
+    count(x);
+  }
+  if (typeof x === "string") {
+    print(x);
+  }
 };
 ```
 
@@ -338,12 +342,12 @@ Passes:
 
 ```typescript
 export const run = (x: unknown, y: unknown): void => {
-	if (typeof x === "number") {
-		count(x);
-	}
-	if (typeof y === "string") {
-		print(y);
-	}
+  if (typeof x === "number") {
+    count(x);
+  }
+  if (typeof y === "string") {
+    print(y);
+  }
 };
 ```
 
@@ -353,10 +357,10 @@ Fails:
 
 ```typescript
 export const ready = (task: Task): boolean => {
-	if (!task.ok) {
-		return false;
-	}
-	return task.ready();
+  if (!task.ok) {
+    return false;
+  }
+  return task.ready();
 };
 ```
 
@@ -372,10 +376,10 @@ Fails:
 
 ```typescript
 export const ready = (task: Task): boolean => {
-	if (task.ok) {
-		return true;
-	}
-	return task.ready();
+  if (task.ok) {
+    return true;
+  }
+  return task.ready();
 };
 ```
 
@@ -391,8 +395,8 @@ Fails:
 
 ```typescript
 const run = (input: Input): void => {
-	validateName(input);
-	validateSize(input);
+  validateName(input);
+  validateSize(input);
 };
 ```
 
@@ -400,8 +404,8 @@ Passes:
 
 ```typescript
 const run = Effect.fn(function* (input: Input) {
-	yield* validateName(input);
-	yield* checkSize(input);
+  yield* validateName(input);
+  yield* checkSize(input);
 });
 ```
 
@@ -711,13 +715,13 @@ Fails:
 
 ```typescript
 export const pick = (a: boolean, b: boolean): number | undefined => {
-	if (a) {
-		return undefined;
-	}
-	if (b) {
-		return undefined;
-	}
-	return 1;
+  if (a) {
+    return undefined;
+  }
+  if (b) {
+    return undefined;
+  }
+  return 1;
 };
 ```
 
@@ -725,13 +729,13 @@ Passes:
 
 ```typescript
 export const pick = (a: boolean, b: boolean): number | undefined => {
-	if (a) {
-		return undefined;
-	}
-	if (b) {
-		return 0;
-	}
-	return 1;
+  if (a) {
+    return undefined;
+  }
+  if (b) {
+    return 0;
+  }
+  return 1;
 };
 ```
 
@@ -857,13 +861,13 @@ Fails:
 
 ```typescript
 export const check = (a: boolean, b: boolean): string => {
-	if (a) {
-		return "error: a";
-	}
-	if (b) {
-		return "error: b";
-	}
-	return "";
+  if (a) {
+    return "error: a";
+  }
+  if (b) {
+    return "error: b";
+  }
+  return "";
 };
 ```
 
@@ -871,13 +875,13 @@ Passes:
 
 ```typescript
 export const check = (a: boolean, b: boolean): string => {
-	if (a) {
-		return "error: a";
-	}
-	if (b) {
-		return "ok";
-	}
-	return "";
+  if (a) {
+    return "error: a";
+  }
+  if (b) {
+    return "ok";
+  }
+  return "";
 };
 ```
 
@@ -887,7 +891,7 @@ Fails:
 
 ```typescript
 export const fail = (): never => {
-	throw new Error("no");
+  throw new Error("no");
 };
 ```
 
@@ -903,18 +907,19 @@ Fails:
 
 ```typescript
 export const guarded = (run: () => number): number => {
-	try {
-		return run();
-	} catch {
-		return 0;
-	}
+  try {
+    return run();
+  } catch {
+    return 0;
+  }
 };
 ```
 
 Passes:
 
 ```typescript
-export const guarded = (run: Effect.Effect<number, Failed>) => Effect.catchTag(run, "Failed", () => Effect.succeed(0));
+export const guarded = (run: Effect.Effect<number, Failed>) =>
+  Effect.catchTag(run, "Failed", () => Effect.succeed(0));
 ```
 
 ## `tuple-value-err-caller-unpack`
@@ -923,11 +928,11 @@ Fails:
 
 ```typescript
 export const total = (text: string): number | Error => {
-	const [value, error] = parse(text);
-	if (error) {
-		return error;
-	}
-	return value;
+  const [value, error] = parse(text);
+  if (error) {
+    return error;
+  }
+  return value;
 };
 ```
 
@@ -935,8 +940,8 @@ Passes:
 
 ```typescript
 export const total = (text: string): number => {
-	const [value, rest] = split(text);
-	return value + rest;
+  const [value, rest] = split(text);
+  return value + rest;
 };
 ```
 
@@ -978,7 +983,11 @@ React[0];
 Fails:
 
 ```typescript
-export const price = (prices: ReadonlyMap<string, ReadonlyMap<string, number>>, shop: string, sku: string) => prices.get(shop)?.get(sku);
+export const price = (
+  prices: ReadonlyMap<string, ReadonlyMap<string, number>>,
+  shop: string,
+  sku: string,
+) => prices.get(shop)?.get(sku);
 ```
 
 Passes:
@@ -1088,7 +1097,8 @@ const ready = (items: ReadonlyArray<Item>): Item | undefined => {
 Passes:
 
 ```typescript
-const ready = (items: ReadonlyArray<Item>): Option.Option<Item> => Array.findFirst(items, (item) => item.ok);
+const ready = (items: ReadonlyArray<Item>): Option.Option<Item> =>
+  Array.findFirst(items, (item) => item.ok);
 ```
 
 ## `manual-set-union-loop`
@@ -1134,8 +1144,8 @@ Fails:
 
 ```typescript
 const update = (fields: Fields, a: string, b: string): void => {
-	fields["a"] = parse(a);
-	fields["b"] = parse(b);
+  fields["a"] = parse(a);
+  fields["b"] = parse(b);
 };
 ```
 
@@ -1151,26 +1161,30 @@ Fails:
 
 ```typescript
 const label = (codes: ReadonlyArray<number>): Array<string> => {
-	const labels = [];
-	for (const code of codes) {
-		if (code === 1) {
-			labels.push("one");
-		} else if (code === 2) {
-			labels.push("two");
-		} else if (code === 3) {
-			labels.push("three");
-		}
-	}
-	return labels;
+  const labels = [];
+  for (const code of codes) {
+    if (code === 1) {
+      labels.push("one");
+    } else if (code === 2) {
+      labels.push("two");
+    } else if (code === 3) {
+      labels.push("three");
+    }
+  }
+  return labels;
 };
 ```
 
 Passes:
 
 ```typescript
-const labels: ReadonlyMap<number, string> = new Map([[1, "one"], [2, "two"], [3, "three"]]);
+const labels: ReadonlyMap<number, string> = new Map([
+  [1, "one"],
+  [2, "two"],
+  [3, "three"],
+]);
 export const label = (codes: ReadonlyArray<number>): ReadonlyArray<string> =>
-	codes.flatMap((code) => labels.get(code) ?? []);
+  codes.flatMap((code) => labels.get(code) ?? []);
 ```
 
 ## `sorted-key-indexed-dict-comprehension`
@@ -1178,15 +1192,25 @@ export const label = (codes: ReadonlyArray<number>): ReadonlyArray<string> =>
 Fails:
 
 ```typescript
-export const sorted = (record: Readonly<Record<string, number>>): Readonly<Record<string, number>> =>
-	Object.fromEntries(Object.keys(record).toSorted().map((key) => [key, record[key]]));
+export const sorted = (
+  record: Readonly<Record<string, number>>,
+): Readonly<Record<string, number>> =>
+  Object.fromEntries(
+    Object.keys(record)
+      .toSorted()
+      .map((key) => [key, record[key]]),
+  );
 ```
 
 Passes:
 
 ```typescript
-export const sorted = (record: Readonly<Record<string, number>>): Readonly<Record<string, number>> =>
-	Object.fromEntries(Object.entries(record).toSorted(([left], [right]) => left.localeCompare(right)));
+export const sorted = (
+  record: Readonly<Record<string, number>>,
+): Readonly<Record<string, number>> =>
+  Object.fromEntries(
+    Object.entries(record).toSorted(([left], [right]) => left.localeCompare(right)),
+  );
 ```
 
 ## `unnecessary-list-call`
@@ -1195,7 +1219,7 @@ Fails:
 
 ```typescript
 for (const item of [...items]) {
-	print(item);
+  print(item);
 }
 ```
 
@@ -1203,7 +1227,7 @@ Passes:
 
 ```typescript
 for (const item of items) {
-	print(item);
+  print(item);
 }
 ```
 
@@ -1213,12 +1237,12 @@ Fails:
 
 ```typescript
 const copy = (updates: Updates, a: string | undefined, b: string | undefined): void => {
-	if (a !== undefined) {
-		updates["a"] = a;
-	}
-	if (b !== undefined) {
-		updates["b"] = b;
-	}
+  if (a !== undefined) {
+    updates["a"] = a;
+  }
+  if (b !== undefined) {
+    updates["b"] = b;
+  }
 };
 ```
 
@@ -1226,8 +1250,8 @@ Passes:
 
 ```typescript
 export const fields = (a: string | undefined, b: string | undefined): Fields => ({
-	...(a === undefined ? {} : { a }),
-	...(b === undefined ? {} : { b }),
+  ...(a === undefined ? {} : { a }),
+  ...(b === undefined ? {} : { b }),
 });
 ```
 
@@ -1237,15 +1261,15 @@ Fails:
 
 ```typescript
 const sign = (fields: Fields, x: number): void => {
-	if (x > 0) {
-		prepare();
-		fields["sign"] = 1;
-		finish();
-	} else if (x < 0) {
-		prepare();
-		fields["sign"] = -1;
-		finish();
-	}
+  if (x > 0) {
+    prepare();
+    fields["sign"] = 1;
+    finish();
+  } else if (x < 0) {
+    prepare();
+    fields["sign"] = -1;
+    finish();
+  }
 };
 ```
 
@@ -1253,9 +1277,9 @@ Passes:
 
 ```typescript
 const sign = (fields: Fields, x: number): void => {
-	prepare();
-	fields["sign"] = x > 0 ? 1 : -1;
-	finish();
+  prepare();
+  fields["sign"] = x > 0 ? 1 : -1;
+  finish();
 };
 ```
 
@@ -1265,18 +1289,19 @@ Fails:
 
 ```typescript
 export const name = (record: Readonly<Record<string, string>>): string | undefined => {
-	let value;
-	if ("name" in record) {
-		value = record["name"];
-	}
-	return value;
+  let value;
+  if ("name" in record) {
+    value = record["name"];
+  }
+  return value;
 };
 ```
 
 Passes:
 
 ```typescript
-export const name = (record: Readonly<Record<string, string>>): string | undefined => record["name"];
+export const name = (record: Readonly<Record<string, string>>): string | undefined =>
+  record["name"];
 ```
 
 ## `verbose-dict-update`
@@ -1285,11 +1310,11 @@ Fails:
 
 ```typescript
 const index = (rows: ReadonlyArray<Row>): Record<string, number> => {
-	const out: Record<string, number> = {};
-	for (const row of rows) {
-		out[row.key] = row.value;
-	}
-	return out;
+  const out: Record<string, number> = {};
+  for (const row of rows) {
+    out[row.key] = row.value;
+  }
+  return out;
 };
 ```
 
@@ -1297,7 +1322,7 @@ Passes:
 
 ```typescript
 export const index = (rows: ReadonlyArray<Row>): Readonly<Record<string, number>> =>
-	Object.fromEntries(rows.map((row) => [row.key, row.value]));
+  Object.fromEntries(rows.map((row) => [row.key, row.value]));
 ```
 
 ## `manual-line-continuation-join`
@@ -1322,13 +1347,15 @@ const line = (parts: ReadonlyArray<string>): string => parts.join(" ");
 Fails:
 
 ```typescript
-const bare = (text: string, prefix: string): string => (text.startsWith(prefix) ? text.replace(prefix, "") : text);
+const bare = (text: string, prefix: string): string =>
+  text.startsWith(prefix) ? text.replace(prefix, "") : text;
 ```
 
 Passes:
 
 ```typescript
-const bare = (text: string, prefix: string): string => (text.startsWith(prefix) ? text.slice(prefix.length) : text);
+const bare = (text: string, prefix: string): string =>
+  text.startsWith(prefix) ? text.slice(prefix.length) : text;
 ```
 
 ## `oswalk-relpath-sep-replace`
@@ -1336,7 +1363,8 @@ const bare = (text: string, prefix: string): string => (text.startsWith(prefix) 
 Fails:
 
 ```typescript
-const relative = (root: string, file: string): string => path.relative(root, file).replaceAll(path.sep, "/");
+const relative = (root: string, file: string): string =>
+  path.relative(root, file).replaceAll(path.sep, "/");
 ```
 
 Passes:
@@ -1351,8 +1379,8 @@ Fails:
 
 ```typescript
 const step = (lexer: Lexer, token: Token): void => {
-	lexer.tokens.push(token);
-	lexer.pos += 1;
+  lexer.tokens.push(token);
+  lexer.pos += 1;
 };
 ```
 
@@ -1360,7 +1388,7 @@ Passes:
 
 ```typescript
 const step = (lexer: Lexer, token: Token): void => {
-	lexer.tokens.push(token);
+  lexer.tokens.push(token);
 };
 ```
 
@@ -1397,13 +1425,17 @@ const greeting = greet(fakeClock);
 Fails:
 
 ```typescript
-beforeEach(() => { reset(); });
+beforeEach(() => {
+  reset();
+});
 ```
 
 Passes:
 
 ```typescript
-it("counts words", () => { expect(counts(sample())).toBe(1); });
+it("counts words", () => {
+  expect(counts(sample())).toBe(1);
+});
 ```
 
 ## `starts-own-program`

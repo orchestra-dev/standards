@@ -29,7 +29,8 @@ from standards_testkit.shells import CALLS, calls, context
 from standards_testkit.worktrees import repository, track, write
 from std.collections import FrozenList, FrozenOrderedDict
 from std.record import record
-from std.schema import JsonValue
+from std.result import Err, Ok
+from std.schema import JsonValue, Malformed
 lazy from checks.plan.declaration import Check
 
 from standards_typescript.languages.typescript import (
@@ -42,6 +43,7 @@ from standards_typescript.languages.typescript import (
     TSGOLINT,
     TSGOLINT_PATH,
     checks,
+    formatted_text,
     mutable,
     mutated,
     project_paths,
@@ -1559,3 +1561,28 @@ def test_rule_scans_tsx_files_with_tsx_twins_of_the_rules(tools: Path) -> None:
     assert tsx.endswith("-- src/view.tsx")
     rule = (twins / "rules/schema-any.yml").read_text(encoding="utf-8")
     assert "\nlanguage: tsx\n" in rule
+
+
+EXAMPLES_PATH: Final = ".agents/skills/standards-typescript/examples.md"
+
+
+def shaping(invocation: Invocation) -> Finished:
+    asked = f"--stdin-filepath={EXAMPLES_PATH}" in invocation.argv
+    told = (invocation.stdin or b"").replace(b"\t", b"  ")
+    return Finished(status=0 if asked else 2, stdout=told)
+
+
+def test_skill_examples_take_the_shape_oxfmt_gives_them(tools: Path) -> None:
+    given = nowhere(tools, shells.faked(shaping))
+    shaped = formatted_text(
+        given, path=EXAMPLES_PATH, text="```ts\n\tx;\n```\n"
+    )
+    assert shaped == Ok("```ts\n  x;\n```\n")
+
+
+def test_skill_examples_wait_for_node(root: Path) -> None:
+    given = nowhere(root, shells.faked(shaping, "node"))
+    shaped = formatted_text(given, path=EXAMPLES_PATH, text="x;\n")
+    assert shaped == Err(
+        Malformed(message="node not installed; fix: install Node")
+    )
