@@ -61,7 +61,6 @@ forbidden_modules = ["standards_python", "standards_rust", "standards_typescript
 
 [tool.pytest]
 strict = true
-tmp_path_retention_policy = "none"
 testpaths = ["tests"]
 addopts = [
     "--hypothesis-profile=fast",

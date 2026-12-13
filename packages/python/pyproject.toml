@@ -46,7 +46,6 @@ forbidden_modules = ["checks.languages", "checks.runtime", "checks.cli"]
 
 [tool.pytest]
 strict = true
-tmp_path_retention_policy = "none"
 testpaths = ["tests"]
 addopts = [
     "--hypothesis-profile=fast",
