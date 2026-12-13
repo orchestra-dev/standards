@@ -755,6 +755,7 @@ def mutation(context: Context, *, sources: Sequence[str]) -> FrozenList[Check]:
                 FrozenList(path for path in sources if path not in shell)
             ),
             parallel=True,
+            measure=True,
             toolchain=True,
         ),
     ))

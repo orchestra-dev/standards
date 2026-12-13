@@ -169,4 +169,5 @@ class Check:
     shipped: FrozenList[str] = field(default_factory=FrozenList)
     side: Side | None = None
     parallel: bool = False
+    measure: bool = False
     fix: Command | Whole | None = None

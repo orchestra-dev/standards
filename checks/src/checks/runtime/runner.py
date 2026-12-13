@@ -26,6 +26,7 @@ from checks.base.values import (
 from checks.plan.attribution import Attributed, attributed, passed
 from checks.plan.budget import (
     CEILING,
+    UNMEASURED,
     batch_room,
     batched,
     budget_of,
@@ -604,7 +605,12 @@ def pinned_command(
 
 
 def budgeted(
-    session: Session, *, budget: int, log: str, attempt: Callable[[], Ran]
+    session: Session,
+    *,
+    budget: int,
+    log: str,
+    attempt: Callable[[], Ran],
+    measure: bool = False,
 ) -> Ran:
     started = session.host.clock()
     try:
@@ -613,10 +619,19 @@ def budgeted(
     except OverBudgetError:
         seconds = session.host.clock() - started
         told = over_budget(round(seconds), budget=budget, log=log)
+        logged = Logged(log=log, seconds=seconds)
+        if measure:
+            unmeasured(log, told=told)
+            return Ran(verdict=Verdict(status=Passed()), logged=logged)
         return Ran(
             verdict=Verdict(status=Failed(reason=Reason(text=told))),
-            logged=Logged(log=log, seconds=seconds),
+            logged=logged,
         )
+
+
+def unmeasured(log: str, *, told: str) -> None:
+    with Path(log).open("a", encoding="utf-8") as written:
+        _ = written.write(f"{UNMEASURED}: {told}\n")
 
 
 def timed(session: Session, *, state: State, name: str, ran: Ran) -> State:
@@ -899,6 +914,7 @@ def batch_checked(
         budget=budget_for(
             session, state=state, check=check, chosen=chosen, jobs=jobs
         ),
+        measure=check.measure,
         log=log_of(context, name=check.name),
         attempt=partial(
             executed, session.host, context=context, check=check, chosen=chosen

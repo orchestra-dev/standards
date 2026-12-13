@@ -16,6 +16,7 @@ HOUR: Final = 3600
 MINUTE: Final = 60
 LINE_SECONDS: Final = 4
 OVER: Final = "over budget"
+UNMEASURED: Final = "not measured"
 
 
 def budget_of(last: int | None, *, ceiling: int) -> int:

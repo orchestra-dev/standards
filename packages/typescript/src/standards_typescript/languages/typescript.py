@@ -1960,6 +1960,7 @@ def mutation_checks(context: Context) -> FrozenList[Check]:
             keying=mutation_keying(context, sources=sources),
             tools=STRYKER_TOOLS,
             parallel=True,
+            measure=True,
             toolchain=True,
         ),
     ))

@@ -1214,6 +1214,43 @@ def test_a_covered_check_hands_its_step_only_its_stale_definitions(
     ]
 
 
+def test_a_measure_past_its_budget_records_its_units_unmeasured(
+    work: Path,
+) -> None:
+    project = work / "project"
+    write(project / "lib.py", text=LIB)
+    write(project / "tests/test_a.py", text=TESTED.format(function="f"))
+    recorded_tests(project)
+
+    def mutated(_: Context, *, definitions: Sequence[Definition]) -> Verdict:
+        assert definitions
+        raise OverBudgetError(ended=FrozenList())
+
+    mutation = Check(
+        name="mutation",
+        run=PerDefinition(run=mutated),
+        checkers=FrozenList(),
+        keying=reads.Covered(
+            readings=FrozenList(),
+            files=reads.Matching(wanted=lambda path: path == "lib.py"),
+        ),
+        measure=True,
+    )
+    found = run_fake(work, fake=(mutation,), ceiling=1)
+    assert found.statuses() == (
+        ("mutation", "lib.py::f", "passed"),
+        ("mutation", "lib.py::g", "passed"),
+    )
+    (unmeasured, _) = found.of("mutation")
+    assert unmeasured.logged is not None
+    told = Path(unmeasured.logged.log).read_text(encoding="utf-8")
+    assert told.startswith("not measured: over budget: ")
+    assert sorted(recorded(work).values()) == [
+        "python mutation lib.py::f",
+        "python mutation lib.py::g",
+    ]
+
+
 def test_a_covered_batch_past_its_budget_fails_only_its_own_units(
     work: Path,
 ) -> None:

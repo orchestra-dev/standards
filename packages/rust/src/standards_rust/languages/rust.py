@@ -1203,6 +1203,7 @@ def checks(context: Context) -> FrozenList[Check]:
                 context, names=(".cargo/mutants.toml",), name="mutants.toml"
             ),
             parallel=True,
+            measure=True,
             toolchain=True,
         ),
         Check(
