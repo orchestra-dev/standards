@@ -1,13 +1,17 @@
 lazy from collections.abc import Sequence
 
 from checks.base.values import Verdict
-from checks.plan.declaration import Command, Whole
+from checks.plan.declaration import Command, PerDefinition, Whole
 from std.collections import FrozenList
-lazy from checks.plan.declaration import Check, Context
+lazy from checks.plan.declaration import Check, Context, Definition
 
 
 def ran(
-    check: Check, *, given: Context, selected: Sequence[str] = ()
+    check: Check,
+    *,
+    given: Context,
+    selected: Sequence[str] = (),
+    definitions: Sequence[Definition] = (),
 ) -> Verdict:
     match check.run:
         case Command():
@@ -16,5 +20,7 @@ def ran(
             return verdict
         case Whole(run=run):
             return run(given)
+        case PerDefinition(run=run):
+            return run(given, definitions=FrozenList(definitions))
         case step:
             return step(given, selected=FrozenList(selected))

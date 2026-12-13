@@ -20,6 +20,6 @@ def test_an_oxlint_exception_names_its_plugin_and_rule(
 
 
 def test_the_typescript_rules_follow_the_core_rules() -> None:
-    assert TYPESCRIPT_RULES.kind("mutation") == "mutation"
+    assert TYPESCRIPT_RULES.kind("comment") == "comment"
     assert TYPESCRIPT_RULES.kind("purity:lodash") == "purity"
     assert not TYPESCRIPT_RULES.kind("flaky")

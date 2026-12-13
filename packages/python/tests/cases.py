@@ -191,7 +191,7 @@ build-backend = "uv_build"
 [dependency-groups]
 dev = [
     "ruff", "basedpyright", "vulture", "import-linter",
-    "pytest", "coverage", "hypothesis",
+    "pytest", "hypothesis",
     "mutmut; sys_platform != 'win32'",
 ]
 
@@ -432,7 +432,7 @@ CASES: Final = FrozenList((
         "PUR001:std.decode",
         "purity",
         FrozenOrderedDict({
-            CORE: "from std.decode import decode_json\n" + HEAD
+            CORE: "from std.decode import decoded_json\n" + HEAD
         }),
         Found(rule="PUR001:std.decode", path=PurePosixPath(CORE), line=1),
     ),

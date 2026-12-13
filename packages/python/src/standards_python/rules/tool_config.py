@@ -89,7 +89,7 @@ def ruff_stale(
 ) -> Result[Outcome, Malformed]:
     report = ran.report
     if isinstance(report, Err):
-        return report
+        return Err(report.error)
     found = report.value
     scanned = FrozenOrderedSet(path.as_posix() for path in ran.scanned)
     invalid = FrozenOrderedSet(
@@ -131,7 +131,7 @@ def basedpyright_config(
 ) -> Result[str, Malformed]:
     loaded = load_pyproject(pyproject, path=path)
     if isinstance(loaded, Err):
-        return loaded
+        return Err(loaded.error)
     match loaded.value.tools.basedpyright:
         case Basedpyright(settings=settings):
             return Ok(

@@ -194,7 +194,7 @@ def diagnostic_findings(
         return Ok(FrozenList())
     records = cargo_records(ran.diagnostics, records=ran.records)
     if isinstance(records, Err):
-        return records
+        return Err(records.error)
     sources = FrozenList(library.source for library in found)
     return Ok(
         FrozenList(
@@ -239,7 +239,7 @@ def run(
     root = ran.metadata.root
     diagnosed = diagnostic_findings(ran, found=found, root=root)
     if isinstance(diagnosed, Err):
-        return diagnosed
+        return Err(diagnosed.error)
     findings = FrozenList((
         *source_findings(found, files=files, texts=sources),
         *diagnosed.value,

@@ -3,8 +3,8 @@ from pathlib import PurePosixPath
 from typing import Final, NamedTuple
 lazy from collections.abc import Mapping, Sequence
 
-from librarian.core.keys import CheckName, Key, Part
-from librarian.core.tree import RepoPath, Segment
+from librarian.core import outcomes, units
+from librarian.core.keys import Key, Version
 from standards_testkit.fixes import assert_lines_name_the_fix
 from standards_testkit.helpers import NO_REPOSITORY, PINS
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
@@ -12,7 +12,6 @@ from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from checks.base.values import Failed, Finding, Passed, Reason, Skipped, Verdict
 from checks.plan.command_checks import CommandCheck, CommandChecks
 from checks.plan.declaration import Check, Command, Context
-from checks.plan.reads import Keyed, Passes, Subject, Unit, WholePart
 from checks.plan.results import Kind, Status
 from checks.plan.selection import (
     Plan,
@@ -24,6 +23,7 @@ from checks.plan.selection import (
     running,
     unproven,
 )
+from checks.plan.units import Keyed, Standing
 from checks.runtime.stream import CheckLine, check_line
 lazy from checks.plan.selection import Stage
 
@@ -37,14 +37,12 @@ CONTEXT: Final = Context(
     snapshot=NO_REPOSITORY,
     logs="/logs",
 )
-ROOT: Final = WholePart(part=Part(path=RepoPath(parts=FrozenList())))
-CRATE: Final = WholePart(
-    part=Part(path=RepoPath(parts=FrozenList((Segment("crate"),))))
-)
+ROOT: Final = "."
+CRATE: Final = "crate"
 
 
 def check(name: str) -> Check:
-    return Check(name=name, run=TRUE)
+    return Check(name=name, run=TRUE, checkers=FrozenList())
 
 
 def command_check(name: str) -> CommandCheck:
@@ -64,40 +62,61 @@ def project(
     )
 
 
-def unit(
-    check: str, key: str, *, subject: Subject = ROOT
-) -> Keyed[Subject, Key]:
-    return Keyed(
-        unit=Unit(check=CheckName(check), subject=subject), key=Key(key)
+class Held(NamedTuple):
+    check: str
+    scope: str
+    keyed: Keyed
+
+
+def unit(check: str, key: str, *, scope: str = ROOT) -> Held:
+    ruled = units.Check(
+        tool=units.Tool(name=units.ToolName(check), version=Version("1")),
+        rule=units.RuleTool(id=check),
+        config=FrozenList(),
+        reach=units.Local(),
     )
-
-
-def held(
-    name: str, *, units: Sequence[Keyed[Subject, Key]], recorded: Sequence[str]
-) -> Passes:
-    return Passes(
-        keyed=FrozenList(each for each in units if each.unit.check == name),
-        recorded=FrozenOrderedSet(Key(key) for key in recorded),
+    return Held(
+        check=check,
+        scope=scope,
+        keyed=Keyed(
+            scope=scope,
+            keys=FrozenOrderedDict((
+                (units.Unit(check=ruled, subject=units.Whole()), Key(key)),
+            )),
+        ),
     )
 
 
 def passes(
-    *units: Keyed[Subject, Key], recorded: Sequence[str] = ()
-) -> FrozenOrderedDict[str, Passes]:
-    names = FrozenOrderedSet(str(each.unit.check) for each in units)
+    *held: Held, recorded: Sequence[str] = ()
+) -> FrozenOrderedDict[str, FrozenList[Standing]]:
+    names = FrozenOrderedSet(each.check for each in held)
     return FrozenOrderedDict(
-        (name, held(name, units=units, recorded=recorded)) for name in names
+        (
+            name,
+            FrozenList(
+                Standing(
+                    keyed=each.keyed,
+                    outcome=outcomes.Passed()
+                    if any(key in recorded for key in each.keyed.keys.values())
+                    else None,
+                )
+                for each in held
+                if each.check == name
+            ),
+        )
+        for name in names
     )
 
 
 def planned(
     arguments: Selection,
     checks: Sequence[Check],
-    proof: Mapping[str, Passes] | None,
+    proof: Mapping[str, Sequence[Standing]] | None,
     within: Project | None = None,
 ) -> Plan:
     found = plan(
-        arguments, project=within or project(), checks=checks, passes=proof
+        arguments, project=within or project(), checks=checks, standings=proof
     )
     assert_lines_name_the_fix(found.errors)
     return found
@@ -214,7 +233,7 @@ def test_a_recorded_key_proves_its_unit_and_only_the_others_run() -> None:
         (check("lint"), check("types")),
         passes(
             unit("rust lint", "k1"),
-            unit("rust lint", "k2", subject=CRATE),
+            unit("rust lint", "k2", scope=CRATE),
             unit("rust types", "k3"),
             recorded=("k1", "k3"),
         ),
@@ -269,7 +288,7 @@ def test_the_unproven_units_of_a_check_are_told_once_with_the_first() -> None:
         VERIFY,
         (check("lint"), check("types")),
         passes(
-            unit("rust lint", "k1", subject=CRATE),
+            unit("rust lint", "k1", scope=CRATE),
             unit("rust lint", "k2"),
             unit("rust types", "k3"),
             recorded=("k3",),
@@ -291,14 +310,16 @@ def test_a_check_declared_failed_cannot_be_planned_from_recorded_passes() -> (
         Check(
             name="core",
             run=Verdict(status=Failed(reason=Reason(text="no metadata"))),
+            checkers=FrozenList(),
         ),
         Check(
             name="fork",
             run=Verdict(
                 status=Skipped(reason=Reason(text="none", fix="use it"))
             ),
+            checkers=FrozenList(),
         ),
-        Check(name="bare", run=Verdict(status=Failed())),
+        Check(name="bare", run=Verdict(status=Failed()), checkers=FrozenList()),
     )
     proof = passes(unit("rust lint", "k1"))
     unprovable = "failed without running, so no recorded pass can prove it:"
@@ -314,7 +335,7 @@ def test_a_check_declared_failed_cannot_be_planned_from_recorded_passes() -> (
 
 def test_a_declared_verdict_is_never_keyed_looked_up_or_run() -> None:
     verdict = Verdict(status=Skipped(reason=Reason(text="no uv.lock")))
-    checks = (Check(name="types", run=verdict),)
+    checks = (Check(name="types", run=verdict, checkers=FrozenList()),)
     proof = passes(unit("rust types", "k1"), recorded=("k1",))
     for arguments in (COMMIT, VERIFY):
         found = planned(arguments, checks, proof)
@@ -339,7 +360,11 @@ def test_a_declared_verdict_reports_its_status_reason_and_findings() -> None:
         status=Failed(reason=Reason(text="cargo metadata failed", fix=None)),
         findings=FrozenList((finding,)),
     )
-    found = planned(COMMIT, (Check(name="types", run=verdict),), passes())
+    found = planned(
+        COMMIT,
+        (Check(name="types", run=verdict, checkers=FrozenList()),),
+        passes(),
+    )
     assert results(found) == (
         replace(
             result("types", ".", None, "failed"),

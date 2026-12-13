@@ -12,11 +12,11 @@ from checks.plan.command_checks import (
     CommandCheck,
     CommandChecks,
     argv,
-    keying_of,
     line,
     nameable,
+    units_of,
 )
-from checks.plan.reads import Base, Body, Corpus, Named
+from checks.plan.units import PerPart, Units
 
 PACKAGES: Final = ("proto", "client", "app")
 CONDUCTOR: Final = """
@@ -263,33 +263,19 @@ paths = ["fixtures"]
 
 def test_a_command_check_reads_the_folders_and_files_it_names() -> None:
     browser, scrub = load(NAMING, "python", None).entries
-    assert (keying_of(browser), keying_of(scrub)) == (
-        Corpus(
-            readings=FrozenList((
-                Named(
-                    base=Base.PART,
-                    paths=FrozenList((
-                        PurePosixPath("web"),
-                        PurePosixPath("crates/app/web"),
-                    )),
-                ),
-                Named(
-                    base=Base.ROOT,
-                    paths=FrozenList((PurePosixPath("shared/schema.json"),)),
-                ),
-            ))
+    assert (units_of(browser).grain, units_of(scrub).grain) == (
+        PerPart(
+            whole=True,
+            paths=FrozenList((
+                PurePosixPath("web"),
+                PurePosixPath("crates/app/web"),
+            )),
+            reads=FrozenList((PurePosixPath("shared/schema.json"),)),
         ),
-        Corpus(
-            readings=FrozenList((
-                Named(
-                    base=Base.PART,
-                    paths=FrozenList((PurePosixPath("fixtures"),)),
-                ),
-            ))
-        ),
+        PerPart(paths=FrozenList((PurePosixPath("fixtures"),))),
     )
 
 
 def test_a_command_check_that_names_nothing_reads_its_whole_part() -> None:
     *_, browser = load(CONDUCTOR, "rust", PACKAGES).entries
-    assert keying_of(browser) == Corpus(readings=FrozenList((Body(),)))
+    assert units_of(browser) == Units(tool=line(browser))

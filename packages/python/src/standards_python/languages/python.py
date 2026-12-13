@@ -21,6 +21,7 @@ from checks.base.values import (
     summarized,
 )
 from checks.languages.judging import (
+    checkers_of,
     end_to_end_at,
     exceptions_at,
     read,
@@ -41,30 +42,31 @@ from checks.languages.shared import (
     policed,
     repository_checks,
     rules_fixed,
+    shipped_standards,
     volume,
     with_project,
 )
-from checks.plan.declaration import Check, Command, Rule, Whole
+from checks.plan.declaration import Check, Command, PerDefinition, Rule, Whole
 from checks.plan.end_to_end import started
 from checks.plan.verdicts import FAILED, NOT_STARTED, exited, stopped
 from checks.runtime import schemas
 from checks.runtime.markup import decode_xml
 from checks.runtime.package import Package, Readers, Teaching
-from checks.runtime.process import appended, removed
+from checks.runtime.process import appended, invoked, removed
 from checks.runtime.runner import log_of
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
-from std.decode import decode_json
+from std.decode import decoded_json
 from std.record import record
 from std.result import Err, Ok, Result, collected
 from std.schema import Malformed
 lazy from checks.base.git_index import Entry, Snapshot
 lazy from checks.base.sides import Side
-lazy from checks.plan.declaration import Context
+lazy from checks.plan.declaration import Context, Definition
 lazy from checks.plan.tools import Tool
 lazy from checks.runtime.package import Project
 lazy from checks.runtime.schemas import Decoders
 
-from standards_python.languages import keyings, profiles, unused
+from standards_python.languages import profiles, units, unused
 from standards_python.languages.lexing import reworded_keys
 from standards_python.languages.payloads import decode_pyproject
 from standards_python.languages.sourced import (
@@ -125,15 +127,16 @@ from standards_python.rules.drift import (
 )
 from standards_python.rules.items import sources_items
 from standards_python.rules.mutmut import (
-    MutmutJudgement,
+    FunctionScore,
     MutmutMetadata,
     MutmutRun,
+    function_findings,
     judge_mutmut,
-    module_findings,
     mutant_diffs,
     mutant_metadata,
+    mutant_patterns,
     mutmut_outcome,
-    passing_modules,
+    passing_functions,
 )
 from standards_python.rules.pyproject import Pyproject
 from standards_python.rules.tool_config import (
@@ -177,6 +180,11 @@ NO_FORK: Final = Verdict(
 )
 FORK: Final = "import os; os.fork"
 ENVIRONMENT: Final = "import sys; print(sys.executable)"
+RECORDER: Final = "librarian.shell.interfaces.recorder"
+FINDS_RECORDER: Final = (
+    "import importlib.util, sys;"
+    f" sys.exit(importlib.util.find_spec({RECORDER!r}) is None)"
+)
 MUTMUT_DIFFS: Final = (
     "import json, sys; from pathlib import Path;"
     " from mutmut.mutation.diff_apply import get_diff_for_mutant as diff;"
@@ -246,9 +254,15 @@ def config_line(
 ) -> Result[str, Malformed]:
     declared = declared_exceptions(context.project)
     if isinstance(declared, Err):
-        return declared
+        return Err(declared.error)
     entries = declared.value.entries if excepted else ()
     return Ok(ruff_config(entries, shell=shell, skipped=declared.value.skipped))
+
+
+def standard_unless(context: Context, *, section: str) -> FrozenList[str]:
+    if configured(context, section=section):
+        return FrozenList()
+    return FrozenList((STANDARD,))
 
 
 def ruff_base(context: Context) -> FrozenList[str]:
@@ -350,14 +364,14 @@ def lint_configs(
 ) -> Result[LintConfigs, Malformed]:
     loaded = pyproject_loaded(context.project)
     if isinstance(loaded, Err):
-        return loaded
+        return Err(loaded.error)
     shell = purity.effect_paths(loaded.value, paths=sources)
     excepted = config_line(context, shell=shell)
     if isinstance(excepted, Err):
-        return excepted
+        return Err(excepted.error)
     defaults = config_line(context, shell=shell, excepted=False)
     if isinstance(defaults, Err):
-        return defaults
+        return Err(defaults.error)
     return Ok(LintConfigs(excepted=excepted.value, defaults=defaults.value))
 
 
@@ -504,8 +518,11 @@ def types(context: Context, *, files: Sequence[str]) -> Check:
         run=Whole(run=partial(typed, files=files))
         if locked(context)
         else NO_LOCK,
-        keying=keyings.TYPES,
+        checkers=checkers_of(typed),
+        units=units.TYPES,
         tools=FrozenList(("BASEDPYRIGHT",)),
+        toolchain=True,
+        shipped=standard_unless(context, section="[tool.basedpyright]"),
     )
 
 
@@ -535,12 +552,13 @@ def failed_tests(context: Context, *, check: str, report: Path) -> Verdict:
     )
 
 
+def recorder(context: Context) -> FrozenList[str]:
+    found = invoked(context, argv=(*UV_RUN, "python", "-c", FINDS_RECORDER))
+    return FrozenList(("-p", RECORDER)) if found.status == 0 else FrozenList()
+
+
 def pytested(
-    context: Context,
-    *,
-    check: str,
-    runner: Sequence[str],
-    arguments: Sequence[str],
+    context: Context, *, check: str, arguments: Sequence[str]
 ) -> Verdict | None:
     report = Path(context.logs, f"{check}.xml")
     report.unlink(missing_ok=True)
@@ -551,7 +569,6 @@ def pytested(
             *UV_RUN,
             "python",
             "-m",
-            *runner,
             "pytest",
             "-q",
             *arguments,
@@ -567,46 +584,48 @@ def pytested(
     return None
 
 
-def measured(context: Context) -> Verdict:
+def tested(context: Context, *, selected: Sequence[str]) -> Verdict:
     failed = pytested(
         context,
         check="test",
-        runner=("coverage", "run", "-m"),
-        arguments=thorough(context),
+        arguments=(*recorder(context), *thorough(context), *selected),
     )
-    if failed is not None:
-        return failed
-    status = executed(
-        context,
-        check="test",
-        argv=(*UV_RUN, "python", "-m", "coverage", "report"),
-    )
-    return Verdict(status=Passed() if status == 0 else Failed())
+    return failed if failed is not None else Verdict(status=Passed())
 
 
 def tests(context: Context) -> FrozenList[Check]:
     if not locked(context):
-        return FrozenList((Check(name="test", run=NO_LOCK),))
-    return FrozenList((Check(name="test", run=Whole(run=measured)),))
+        return FrozenList((
+            Check(name="test", run=NO_LOCK, checkers=checkers_of(tested)),
+        ))
+    return FrozenList((
+        Check(
+            name="test",
+            run=tested,
+            checkers=checkers_of(tested),
+            units=units.TESTS,
+            toolchain=True,
+        ),
+    ))
 
 
 def survived(
-    context: Context, *, modules: Sequence[str], log: Path
-) -> Result[MutmutJudgement, Malformed]:
+    context: Context, *, definitions: Sequence[Definition]
+) -> Result[FrozenList[FunctionScore], Malformed]:
+    modules = FrozenList(FrozenOrderedSet(each.path for each in definitions))
     diffs = collected(
         FrozenList(
-            decode_json(text, schema=Mapping[str, str])
+            decoded_json(text, schema=Mapping[str, str])
             for text in texts(
                 context.project, paths=map(mutant_diffs, modules)
             ).values()
         )
     )
     if isinstance(diffs, Err):
-        return diffs
+        return Err(diffs.error)
     ran = MutmutRun(
-        log=read(context.project, path=log.as_posix()) or "",
         metadata=FrozenOrderedDict(
-            (path, decode_json(text, schema=MutmutMetadata))
+            (path, decoded_json(text, schema=MutmutMetadata))
             for path, text in texts(
                 context.project, paths=map(mutant_metadata, modules)
             ).items()
@@ -615,18 +634,16 @@ def survived(
             key for diff in diffs.value for key in reworded_keys(diff)
         ),
     )
-    return judge_mutmut(
-        ran, paths=modules, exceptions=exceptions_at(context.project)
-    )
+    return judge_mutmut(ran, definitions=definitions)
 
 
 def mutation_verdict(
-    context: Context, *, judged: MutmutJudgement, modules: Sequence[str]
+    context: Context, *, scores: Sequence[FunctionScore]
 ) -> Verdict:
     return replace(
-        told(context, check="mutation", outcome=mutmut_outcome(judged)),
-        passed=passing_modules(judged, modules=modules),
-        owned=module_findings(judged, modules=modules),
+        told(context, check="mutation", outcome=mutmut_outcome(scores)),
+        passed=passing_functions(scores),
+        owned=function_findings(scores),
     )
 
 
@@ -635,7 +652,7 @@ def shell_only(
 ) -> Result[FrozenList[str], Malformed]:
     loaded = pyproject_loaded(context.project)
     if isinstance(loaded, Err):
-        return loaded
+        return Err(loaded.error)
     cores = purity.core_modules(loaded.value)
     return Ok(
         FrozenList(
@@ -645,12 +662,11 @@ def shell_only(
 
 
 def mutated(
-    context: Context, *, sources: Sequence[str], selected: Sequence[str]
+    context: Context, *, shell: Sequence[str], definitions: Sequence[Definition]
 ) -> Verdict:
-    found = shell_only(context, sources=sources)
-    if isinstance(found, Err):
-        return undecoded(context, check="mutation", error=found.error)
-    shell = found.value
+    patterns = mutant_patterns(definitions)
+    if not patterns:
+        return Verdict(status=Passed())
     probe = executed(
         context, check="mutation", argv=(*UV_RUN, "python", "-c", FORK)
     )
@@ -663,12 +679,12 @@ def mutated(
     status = appended(
         context,
         argv=mutmut_run(
-            FrozenList(map(escape, shell)), modules=selected, jobs=context.jobs
+            FrozenList(map(escape, shell)), patterns=patterns, jobs=context.jobs
         ),
         log=str(run_log),
     )
     return mutants_judged(
-        context, shell=shell, selected=selected, status=status, run_log=run_log
+        context, definitions=definitions, status=status, run_log=run_log
     )
 
 
@@ -686,8 +702,7 @@ def run_mutants(context: Context) -> None:
 def mutants_judged(
     context: Context,
     *,
-    shell: Sequence[str],
-    selected: Sequence[str],
+    definitions: Sequence[Definition],
     status: int,
     run_log: Path,
 ) -> Verdict:
@@ -698,30 +713,50 @@ def mutants_judged(
         return Verdict(status=Passed())
     if status:
         return FAILED
-    mutable = FrozenList(path for path in selected if path not in shell)
     diffed = executed(
         context,
         check="mutation",
-        argv=(*UV_RUN, "python", "-c", MUTMUT_DIFFS, *mutable),
+        argv=(
+            *UV_RUN,
+            "python",
+            "-c",
+            MUTMUT_DIFFS,
+            *FrozenOrderedSet(each.path for each in definitions),
+        ),
     )
     if diffed:
         return FAILED
-    judged = survived(context, modules=mutable, log=run_log)
+    judged = survived(context, definitions=definitions)
     if isinstance(judged, Err):
         return undecoded(context, check="mutation", error=judged.error)
-    return mutation_verdict(context, judged=judged.value, modules=selected)
+    return mutation_verdict(context, scores=judged.value)
 
 
 def mutation(context: Context, *, sources: Sequence[str]) -> FrozenList[Check]:
     if not sources:
         return FrozenList()
+    if not locked(context):
+        return FrozenList((
+            Check(name="mutation", run=NO_LOCK, checkers=checkers_of(mutated)),
+        ))
+    found = shell_only(context, sources=sources)
+    if isinstance(found, Err):
+        failed = Verdict(status=Failed(reason=Reason(text=found.error.message)))
+        return FrozenList((
+            Check(name="mutation", run=failed, checkers=checkers_of(mutated)),
+        ))
+    shell = found.value
     return FrozenList((
         Check(
             name="mutation",
-            run=Whole(run=partial(mutated, sources=sources, selected=sources))
-            if locked(context)
-            else NO_LOCK,
+            run=PerDefinition(run=partial(mutated, shell=shell)),
+            checkers=checkers_of(mutated),
+            units=units.mutation(
+                FrozenList(path for path in sources if path not in shell)
+            ),
             parallel=True,
+            measure=True,
+            toolchain=True,
         ),
     ))
 
@@ -735,10 +770,10 @@ def guarded_calls(
     root = context.project
     declared = sourced_pyproject(context)
     if isinstance(declared, Err):
-        return declared
+        return Err(declared.error)
     exceptions = declared_exceptions(root)
     if isinstance(exceptions, Err):
-        return exceptions
+        return Err(exceptions.error)
     return Ok(
         vendor_calls.run(
             declared.value,
@@ -810,7 +845,7 @@ def banned_judged(
 ) -> Result[Outcome, Malformed]:
     declared = declared_exceptions(context.project)
     if isinstance(declared, Err):
-        return declared
+        return Err(declared.error)
     sources = texts(context.project, paths=files)
     named = ast_grep.named_files(files, exceptions=declared.value)
     matched = ast_grep.located(
@@ -823,7 +858,7 @@ def banned_judged(
         records=schemas.known(DECODERS, wanted=ast_grep.wanted(report)),
     )
     if isinstance(matched, Err):
-        return matched
+        return Err(matched.error)
     suites = end_to_end_at(context)
     if suites.problems:
         return Ok(summarized(suites.problems))
@@ -843,7 +878,7 @@ def dependency_folders(
     root = Path(taken.root).resolve()
     found = dependencies(context)
     if isinstance(found, Err):
-        return found
+        return Err(found.error)
     return Ok(
         FrozenList(
             resolved.relative_to(root).as_posix() or "."
@@ -882,13 +917,13 @@ def caller_entries(
     folder = folder_of(taken)
     declared = pyproject_loaded(context.project)
     if isinstance(declared, Err):
-        return declared
+        return Err(declared.error)
     folders = dependency_folders(context, taken=taken)
     if isinstance(folders, Err):
-        return folders
+        return Err(folders.error)
     members = member_manifests(context)
     if isinstance(members, Err):
-        return members
+        return Err(members.error)
     name = declared.value.name
     return Ok(
         FrozenList((
@@ -920,7 +955,7 @@ def callers(
     taken = snapshot.value
     found = caller_entries(context, side=side)
     if isinstance(found, Err):
-        return found
+        return Err(found.error)
     return Ok(
         FrozenList(
             relpath(entry.path, folder_of(taken)) for entry in found.value
@@ -947,13 +982,13 @@ def vultured(
     paired = pairs_tests(side, entries=excepted.entries, paths=files)
     found = callers(context, side=side)
     if isinstance(found, Err):
-        return found
+        return Err(found.error)
     tested = tested_callers(context, paired=paired)
     if isinstance(tested, Err):
-        return tested
+        return Err(tested.error)
     declared = pyproject_loaded(cwd)
     if isinstance(declared, Err):
-        return declared
+        return Err(declared.error)
     sources = texts(cwd, paths=(*files, *found.value, *(tested.value or ())))
     reach = unused.Reach(
         callers=found.value,
@@ -972,25 +1007,24 @@ def vultured(
 def rules(context: Context) -> FrozenOrderedDict[str, Rule[SourceJudge]]:
     return FrozenOrderedDict({
         "immutability": Rule(
-            judge=partial(sourced, judge=immutability.run),
-            keying=keyings.SOURCED,
+            judge=partial(sourced, judge=immutability.run), units=units.SOURCED
         ),
-        "purity": Rule(judge=pure, keying=keyings.purity(context)),
+        "purity": Rule(judge=pure, units=units.purity(context)),
         "structure": Rule(
-            judge=partial(sourced, judge=structure.run), keying=keyings.SOURCED
+            judge=partial(sourced, judge=structure.run), units=units.SOURCED
         ),
         GUARDED_VENDOR_CALLS: Rule(
-            judge=guarded_calls, keying=keyings.guarded(context)
+            judge=guarded_calls, units=units.guarded(context)
         ),
         "unused": Rule(
             judge=partial(vultured, side="sources"),
-            keying=keyings.UNUSED,
+            units=units.UNUSED,
             side="sources",
             tools=FrozenList(("VULTURE",)),
         ),
         "unused-tests": Rule(
             judge=partial(vultured, side="tests"),
-            keying=keyings.UNUSED,
+            units=units.UNUSED,
             side="tests",
             tools=FrozenList(("VULTURE",)),
         ),
@@ -998,14 +1032,12 @@ def rules(context: Context) -> FrozenOrderedDict[str, Rule[SourceJudge]]:
 
 
 def rule_check(check: str, *, row: Rule[SourceJudge], found: Sides) -> Check:
+    judged = partial(checked, check=check, judge=row.judge, files=found.files())
     return Check(
         name=check,
-        run=Whole(
-            run=partial(
-                checked, check=check, judge=row.judge, files=found.files()
-            )
-        ),
-        keying=row.keying,
+        run=Whole(run=judged),
+        checkers=checkers_of(judged),
+        units=row.units,
         tools=row.tools,
         side=row.side,
     )
@@ -1022,8 +1054,10 @@ def imports(context: Context) -> FrozenList[Check]:
         Check(
             name="imports",
             run=Command(argv=argv),
-            keying=keyings.IMPORTS,
+            checkers=checkers_of(imports),
+            units=units.IMPORTS,
             tools=FrozenList(("IMPORT_LINTER",)),
+            toolchain=locked(context),
         ),
     ))
 
@@ -1049,21 +1083,28 @@ def checks(context: Context) -> FrozenList[Check]:
                     policed, standard=STANDARD_POLICY, decoders=DECODERS
                 ),
                 scan=partial(scanned, files=found.files()),
-                rule_reads=manifest(PYPROJECT),
+                rule_config=manifest(PYPROJECT),
+                shipped=shipped_standards(
+                    STANDARD_POLICY.configuration, standards=HOME
+                ),
             )
         ),
         Check(
             name="format",
             run=Whole(run=partial(formatted, flags=("--check",))),
-            keying=keyings.FORMAT,
+            checkers=checkers_of(formatted),
+            units=units.FORMAT,
             tools=FrozenList(("RUFF",)),
+            shipped=standard_unless(context, section="[tool.ruff"),
             fix=Whole(run=partial(formatted, flags=())),
         ),
         Check(
             name="lint",
             run=Whole(run=partial(linted, sources=found.files())),
-            keying=keyings.LINT,
+            checkers=checkers_of(linted),
+            units=units.LINT,
             tools=FrozenList(("RUFF",)),
+            shipped=standard_unless(context, section="[tool.ruff"),
             fix=Whole(run=partial(relinted, sources=found.files())),
         ),
         types(context, files=found.files()),

@@ -20,7 +20,13 @@ from checks.plan.results import (
     exit_code,
     run_status,
 )
-from checks.runtime.stream import CheckLine, RunResult, check_line, emit
+from checks.runtime.stream import (
+    CheckLine,
+    Indexing,
+    RunResult,
+    check_line,
+    emit,
+)
 
 SKIPPED: Final = (
     '{"language":"rust","kind":"check","check":"unused-dependencies",'
@@ -98,7 +104,7 @@ def test_a_finding_keeps_its_place_in_the_line() -> None:
 
 def test_a_field_the_record_does_not_declare_is_an_error() -> None:
     assert isinstance(
-        decode.decode_json(
+        decode.decoded_json(
             SKIPPED.replace("{", '{"extra":1,', 1), schema=CheckLine
         ),
         Err,
@@ -107,7 +113,7 @@ def test_a_field_the_record_does_not_declare_is_an_error() -> None:
 
 def test_the_record_field_marks_a_check_line() -> None:
     assert isinstance(
-        decode.decode_json(
+        decode.decoded_json(
             SKIPPED.replace('"record":"check"', '"record":"run"'),
             schema=CheckLine,
         ),
@@ -120,7 +126,7 @@ def test_a_check_that_ran_has_a_log_and_its_seconds() -> None:
     ran = replace(check("passed"), logged=logged)
     assert compact(decode_json(compact(ran), schema=CheckLine)) == compact(ran)
     assert isinstance(
-        decode.decode_json(
+        decode.decoded_json(
             SKIPPED.replace('"logged":null', '"logged":{"log":"/logs/a.log"}'),
             schema=CheckLine,
         ),
@@ -129,12 +135,20 @@ def test_a_check_that_ran_has_a_log_and_its_seconds() -> None:
 
 
 def test_a_run_result_closes_the_stream_as_the_decision_writes_it() -> None:
-    line = '{"status":"passed","errors":[],"logs":"/logs/run","record":"run"}\n'
+    line = (
+        '{"status":"passed","errors":[],"logs":"/logs/run",'
+        '"indexing":{"refreshes":2,"seconds":3.5},"record":"run"}\n'
+    )
     written = Spy[str]()
 
     emit(
         written.record,
-        record=RunResult(status="passed", errors=(), logs="/logs/run"),
+        record=RunResult(
+            status="passed",
+            errors=(),
+            logs="/logs/run",
+            indexing=Indexing(refreshes=2, seconds=3.5),
+        ),
     )
     emit(written.record, record=check("skipped"))
     assert written.seen() == (line, f"{SKIPPED}\n")

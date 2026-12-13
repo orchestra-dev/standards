@@ -18,6 +18,7 @@ def test_python_rules_validate_against_their_definitions() -> None:
         "STR001",
         "STR002:Class.method",
         "STR009",
+        "mutation",
     )
     exceptions = load("".join(entry("src/a.py", rule=rule) for rule in rules))
     defined = (RuleKey(rule_id=RuleId("for-range-len")),)
@@ -35,6 +36,10 @@ def test_python_rules_validate_against_their_definitions() -> None:
         ),
         Issue(
             location="exceptions.toml (src/a.py, STR009)",
+            message="unknown rule for python; fix: name a rule the python checks print, or remove the entry",
+        ),
+        Issue(
+            location="exceptions.toml (src/a.py, mutation)",
             message="unknown rule for python; fix: name a rule the python checks print, or remove the entry",
         ),
     )
@@ -78,7 +83,6 @@ def test_an_entry_without_names_may_cover_several_manifests() -> None:
 @pytest.mark.parametrize(
     ("language", "rule", "expected"),
     FrozenList((
-        ("python", "mutation", "mutation"),
         ("python", "flaky", ""),
         ("python", "std", "rules"),
         ("python", "drift:tool.ruff", "drift"),

@@ -12,6 +12,7 @@ from checks.base.pins import PinName
 from checks.base.schema import Records
 from checks.base.values import Failed, Outcome, Passed, Reason, Skipped, Verdict
 from checks.languages.judging import (
+    checkers_of,
     exceptions_at,
     read,
     ruled,
@@ -29,6 +30,7 @@ from checks.languages.shared import (
     repository_checks,
     scanned,
     sha256,
+    shipped_standards,
     volume,
     written_in,
 )
@@ -51,7 +53,6 @@ lazy from checks.plan.declaration import Context
 
 import standards_rust.rules.cargo
 from standards_rust.languages import profiles
-from standards_rust.languages.keyings import API, CORE, CRATES, FORMAT, LINT
 from standards_rust.languages.manifests import described
 from standards_rust.languages.payloads import (
     DECODERS,
@@ -61,6 +62,7 @@ from standards_rust.languages.payloads import (
     decode_mutation_report,
     decode_nextest_list,
 )
+from standards_rust.languages.units import API, CORE, CRATES, FORMAT, LINT
 from standards_rust.rules import (
     api,
     cargo_commands,
@@ -299,6 +301,27 @@ def rustfmt(context: Context, *, flags: Sequence[str] = ()) -> Command:
     )
 
 
+def standard_unless(
+    context: Context, *, names: Sequence[str], name: str
+) -> FrozenList[str]:
+    if existing(context, names=names):
+        return FrozenList()
+    return FrozenList((Path(context.standards, CONFIG, name).as_posix(),))
+
+
+def lint_standards(context: Context) -> FrozenList[str]:
+    manifest = decode_manifest(read(context.project, path=MANIFEST) or "")
+    own = isinstance(manifest, Ok) and declares_lints(manifest.value)
+    fragment = Path(context.standards, CONFIG, "Cargo.fragment.toml")
+    return FrozenList(
+        path.as_posix()
+        for path in (
+            *(() if own else (fragment,)),
+            Path(context.standards, CLIPPY_STANDARD),
+        )
+    )
+
+
 def lints(context: Context) -> Result[FrozenList[str], Malformed]:
     manifest = decode_manifest(read(context.project, path=MANIFEST) or "")
     if isinstance(manifest, Ok) and declares_lints(manifest.value):
@@ -308,7 +331,7 @@ def lints(context: Context) -> Result[FrozenList[str], Malformed]:
     )
     decoded = decode_manifest(fragment or "")
     if isinstance(decoded, Err):
-        return decoded
+        return Err(decoded.error)
     return Ok(fragment_lints(decoded.value))
 
 
@@ -333,10 +356,10 @@ def configured(
     base = Path(context.project, own) if own else standard
     based = decode_clippy(text_at(base))
     if isinstance(based, Err):
-        return based
+        return Err(based.error)
     wanted = decode_clippy(text_at(standard))
     if isinstance(wanted, Err):
-        return wanted
+        return Err(wanted.error)
     config = rendered(based.value, standard=wanted.value, core=layer == "core")
     folder.mkdir(parents=True, exist_ok=True)
     rewritten(folder / "clippy.toml", data=config.encode())
@@ -542,7 +565,7 @@ def core_outcome(
     root = context.project
     metadata = metadata_of(context)
     if isinstance(metadata, Err):
-        return metadata
+        return Err(metadata.error)
     diagnostics = read(root, path=messages.as_posix())
     ran = core_crates.CoreRun(
         metadata=metadata.value,
@@ -569,7 +592,7 @@ def api_of(
     root = context.project
     metadata = metadata_of(context)
     if isinstance(metadata, Err):
-        return metadata
+        return Err(metadata.error)
     documents = api.documents(metadata.value, packages=built)
     found = texts(root, paths=documents)
     sources = FrozenList(found.get(document) for document in documents)
@@ -710,7 +733,7 @@ def flaked(
     )
     report = decode_xml(read(root, path=junit.as_posix()) or "")
     if isinstance(report, Err):
-        return report
+        return Err(report.error)
     return flaky_run(
         report.value, listings=listings, exceptions=exceptions_at(root)
     )
@@ -822,11 +845,10 @@ def mutation_options(context: Context) -> FrozenList[str]:
 
 
 def mutation_outcome(
-    context: Context, *, report: Path, eligible: Path
+    context: Context, *, report: Path
 ) -> Result[Outcome, Malformed]:
     root = context.project
     outcomes = read(root, path=(report / "outcomes.json").as_posix())
-    listed = read(root, path=eligible.as_posix())
     return mutation_run(
         MutantsRun(
             mutants=decode_mutants(
@@ -835,9 +857,7 @@ def mutation_outcome(
             outcomes=decode_mutation_report(outcomes)
             if outcomes is not None
             else None,
-            eligible=decode_mutants(listed) if listed is not None else None,
-        ),
-        exceptions=exceptions_at(root),
+        )
     )
 
 
@@ -863,32 +883,13 @@ def mutants_run(
     )
     if status == NOT_STARTED:
         return unstarted(logged_text(log))
-    eligible = output / "eligible.json"
     report = output / "mutants.out"
-    if status not in MUTATED:
-        return FAILED
-    listed_status = captured(
-        context,
-        argv=(
-            *cargo_of(context),
-            "mutants",
-            "--workspace",
-            "--no-config",
-            "--list",
-            "--json",
-        ),
-        output=str(eligible),
-        log=log,
-        env=environ,
-    )
-    if listed_status or not (report / "mutants.json").is_file():
+    if status not in MUTATED or not (report / "mutants.json").is_file():
         return FAILED
     checked = ruled(
         context,
         check="mutation",
-        judge=partial(
-            mutation_outcome, context, report=report, eligible=eligible
-        ),
+        judge=partial(mutation_outcome, context, report=report),
     )
     return outcome_of(
         context,
@@ -991,21 +992,23 @@ def public_of(
     records = staged(partial(public_wanted, FrozenList(sources.values())))
     index = scip_index(context)
     if isinstance(index, Err):
-        return index
+        return Err(index.error)
     publics = FrozenOrderedDict(
         (name, read_public(source, records=records))
         for name, source in sources.items()
     )
     libraries = collected(
-        public if isinstance(public, Err) else Ok((name, public.value))
+        Err(public.error)
+        if isinstance(public, Err)
+        else Ok((name, public.value))
         for name, public in publics.items()
     )
     if isinstance(libraries, Err):
-        return libraries
+        return Err(libraries.error)
     roots = package_roots(metadata)
     placed = rooted_libraries(libraries.value, roots=roots)
     if isinstance(placed, Err):
-        return placed
+        return Err(placed.error)
     return Ok(
         unused_public.run(
             unused_public.workspace(
@@ -1069,13 +1072,19 @@ class LibraryStep(Protocol):
 
 
 RULES: Final[FrozenOrderedDict[str, Rule[LibraryStep]]] = FrozenOrderedDict({
-    "core": Rule(judge=cored, keying=CORE),
-    "api": Rule(judge=apis, keying=API),
+    "core": Rule(
+        judge=cored, units=CORE, shipped=FrozenList((CLIPPY_STANDARD,))
+    ),
+    "api": Rule(judge=apis, units=API),
 })
 
 
 def rule_check(
-    check: str, *, row: Rule[LibraryStep], layered: Layers | Verdict
+    check: str,
+    *,
+    row: Rule[LibraryStep],
+    layered: Layers | Verdict,
+    standards: str,
 ) -> Check:
     libraries = libraries_of(layered)
     return Check(
@@ -1086,7 +1095,11 @@ def rule_check(
                 run=partial(row.judge, libraries=libraries, selected=libraries)
             ),
         ),
-        keying=row.keying,
+        checkers=checkers_of(row.judge),
+        units=row.units,
+        shipped=FrozenList(
+            Path(standards, path).as_posix() for path in row.shipped
+        ),
     )
 
 
@@ -1127,33 +1140,54 @@ def checks(context: Context) -> FrozenList[Check]:
                 policed, standard=STANDARD_POLICY, decoders=DECODERS
             ),
             scan=partial(scanned, scans=rule_scans),
-            rule_reads=manifest(MANIFEST),
+            rule_config=manifest(MANIFEST),
+            shipped=shipped_standards(
+                STANDARD_POLICY.configuration, standards=context.standards
+            ),
         ),
         Check(
             name="format",
             run=rustfmt(context, flags=("--check",)),
-            keying=FORMAT,
+            checkers=checkers_of(rustfmt),
+            units=FORMAT,
+            toolchain=True,
+            shipped=standard_unless(
+                context, names=RUSTFMT_CONFIGS, name="rustfmt.toml"
+            ),
             fix=rustfmt(context),
         ),
-        Check(name="lint", run=linted, keying=LINT),
+        Check(
+            name="lint",
+            run=linted,
+            checkers=checkers_of(linted),
+            units=LINT,
+            toolchain=True,
+            shipped=lint_standards(context),
+        ),
         *(
-            rule_check(check, row=row, layered=layered)
+            rule_check(
+                check, row=row, layered=layered, standards=context.standards
+            )
             for check, row in RULES.items()
         ),
         Check(
             name="test",
             run=partial(nextested, check="test"),
-            keying=CRATES,
+            checkers=checkers_of(nextested),
+            units=CRATES,
             tools=FrozenList(("NEXTEST",)),
             parallel=True,
+            toolchain=True,
         ),
         *(
             (
                 Check(
                     name="doctest",
                     run=Whole(run=doctested),
-                    keying=CRATES,
+                    checkers=checkers_of(doctested),
+                    units=CRATES,
                     parallel=True,
+                    toolchain=True,
                 ),
             )
             if has_library(context)
@@ -1162,16 +1196,28 @@ def checks(context: Context) -> FrozenList[Check]:
         Check(
             name="mutation",
             run=mutated,
-            keying=CRATES,
+            checkers=checkers_of(mutated),
+            units=CRATES,
             tools=FrozenList(("CARGO_MUTANTS",)),
+            shipped=standard_unless(
+                context, names=(".cargo/mutants.toml",), name="mutants.toml"
+            ),
             parallel=True,
+            measure=True,
+            toolchain=True,
         ),
         Check(
             name="unused-dependencies",
             run=Whole(run=unused_dependencies),
+            checkers=checkers_of(unused_dependencies),
             tools=FrozenList(("CARGO_MACHETE",)),
         ),
-        Check(name=UNUSED_PUBLIC, run=Whole(run=unused_public_items)),
+        Check(
+            name=UNUSED_PUBLIC,
+            run=Whole(run=unused_public_items),
+            checkers=checkers_of(unused_public_items),
+            toolchain=True,
+        ),
         duplication(context, formats="rust"),
         volume("rs"),
     ))

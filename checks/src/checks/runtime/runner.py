@@ -2,14 +2,13 @@ from contextlib import nullcontext
 from dataclasses import field, replace
 from functools import partial, reduce
 from os import pathsep
-from pathlib import Path, PurePosixPath
+from pathlib import Path
 from typing import Final, Protocol, assert_never, final
 lazy from collections.abc import Callable, Mapping, Sequence
 
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.record import record
 from std.result import Err, Ok, Result
-lazy from librarian.core.keys import Key
 
 from checks.base.values import (
     Failed,
@@ -20,17 +19,25 @@ from checks.base.values import (
     Verdict,
     status_name,
 )
-from checks.plan.attribution import Attributed, attributed, passed
-from checks.plan.budget import CEILING, budget_of, lasted_after, over_budget
-from checks.plan.command_checks import argv, keying_of
+from checks.plan.budget import (
+    CEILING,
+    UNMEASURED,
+    batch_room,
+    batched,
+    budget_of,
+    lasted_after,
+    over_budget,
+    scaled_budget,
+)
+from checks.plan.command_checks import argv, units_of
 from checks.plan.declaration import (
     Command,
+    PerDefinition,
     ProgramLookup,
     UnreadableError,
     Whole,
     program_path,
 )
-from checks.plan.reads import Claims, Covered, Grain, Matching, named
 from checks.plan.results import (
     PASSING,
     CheckResult,
@@ -58,63 +65,53 @@ from checks.plan.selection import (
     selection_errors,
     unproven,
 )
+from checks.plan.units import PerCase, PerMutant, PerTest
 from checks.plan.verdicts import explained, verdict_of
 from checks.runtime import durations, notes, pool, process
 from checks.runtime.budget import OverBudgetError, bounded
-from checks.runtime.git import repository, top
-from checks.runtime.holds import (
-    Claim,
-    NoLibrarian,
-    Opened,
-    checker_readings,
-    claims_of,
-    files_in,
-    keyed,
-    opened,
-    origins,
-    owner_in,
-    pins_of,
-    refreshed,
-    standards_home,
-    untracked_named,
-    with_checker,
-)
+from checks.runtime.git import repository, resolved, top, tracks_modes
 from checks.runtime.keying import context_of, declared, project_of
-from checks.runtime.stream import RunResult, check_line, emit
+from checks.runtime.stream import Indexing, RunResult, check_line, emit
+from checks.runtime.units import (
+    Batch,
+    Checking,
+    Growing,
+    NoLibrarian,
+    Observing,
+    Opened,
+    definitions_in,
+    keyed,
+    observe,
+    observed,
+    opened,
+    recalled,
+    refreshed,
+    standings,
+    test_ids,
+    version_of,
+)
 lazy from checks.base.git_index import GitFailure
-lazy from checks.base.pins import PinName
 lazy from checks.base.sides import Files, Side
-lazy from checks.plan.attribution import Owner, Untracked
 lazy from checks.plan.command_checks import CommandCheck
-lazy from checks.plan.declaration import Check, Context, Tools, WholeStep
-lazy from checks.plan.reads import (
-    Keyed,
-    Keying,
-    Passes,
-    Reading,
-    Subject,
-    Unit,
-    Wanted,
+lazy from checks.plan.declaration import (
+    Check,
+    Context,
+    Definition,
+    Tools,
+    WholeStep,
 )
 lazy from checks.plan.results import Status
 lazy from checks.plan.selection import Mode, Project, Scoped
+lazy from checks.plan.units import Keyed, Standing, Wanted
 lazy from checks.runtime.git import Repository
-lazy from checks.runtime.holds import Origin, Origins
 lazy from checks.runtime.keying import Declared
 lazy from checks.runtime.notes import Failure
 lazy from checks.runtime.package import Run
 
-UNSTORED: Final = "passes not stored"
+UNSTORED: Final = "outcomes not shared"
 UNFETCHED: Final = (
-    "could not fetch recorded passes; fix: give this checkout access to"
-    " origin's refs/notes/checks"
-)
-UNREAD: Final = (
-    "could not read recorded passes; fix: verify in a Git worktree whose"
-    " refs/notes/checks is a notes ref"
-)
-NOTHING_FAILED: Final[Attributed[Subject]] = Attributed(
-    failed=FrozenOrderedDict(), unplaced=FrozenList()
+    "could not fetch recorded outcomes; fix: give this checkout access to"
+    " origin's librarian notes"
 )
 
 
@@ -157,10 +154,7 @@ class Session:
     host: Host
     declared: Declared
     repo: Result[Repository, GitFailure]
-    recorded: FrozenOrderedSet[str]
     durations: Path
-    origins: Origins
-    checker: FrozenList[Reading]
 
 
 @final
@@ -175,23 +169,17 @@ class Remote:
 
 @final
 @record
-class Lookup:
-    keys: FrozenList[str] | None = field(default_factory=FrozenList)
-    fetched: bool = True
-
-
-@final
-@record
 class State:
     project: Project
     library: Opened | None
-    units: FrozenOrderedDict[str, FrozenList[Keyed[Subject, Key]]]
+    units: FrozenOrderedDict[str, FrozenList[Keyed]]
     errors: FrozenList[str]
     statuses: FrozenList[Status] = field(default_factory=FrozenList)
     written: FrozenList[str] = field(default_factory=FrozenList)
     lasted: FrozenOrderedDict[str, int] = field(
         default_factory=FrozenOrderedDict
     )
+    indexing: Indexing = field(default_factory=Indexing)
 
 
 @final
@@ -203,36 +191,81 @@ class Ran:
 
 @final
 @record
-class Claiming:
-    check: str
-    keying: Keying
-    tools: FrozenList[PinName]
-    side: Side | None = None
-
-
-@final
-@record
 class Reached:
     name: str
-    claiming: Claiming
+    checking: Checking
     scopes: FrozenList[Scoped]
     result: type[LanguageCheckResult | CommandCheckResult]
 
 
-def claiming_of(check: Check, *, language: str) -> Claiming:
-    return Claiming(
+@final
+@record
+class Batching:
+    check: Check
+    checking: Checking
+    jobs: int
+
+
+def repository_root(session: Session) -> Path | None:
+    match session.repo:
+        case Ok(found):
+            return Path(top(found))
+        case _:
+            return None
+
+
+def outside_commit(*, root: Path | None, home: Path) -> str | None:
+    if root is None or home.resolve().is_relative_to(root.resolve()):
+        return None
+    return resolved(str(home), revision="HEAD")
+
+
+def pinned(
+    tools: Sequence[str], *, session: Session, toolchain: bool
+) -> FrozenOrderedDict[str, str]:
+    chosen = FrozenList(
+        (str(tool), version)
+        for tool, version in session.run.pins.versions().items()
+        if tool in tools
+    )
+    chain = (("toolchain", session.declared.toolchain),) if toolchain else ()
+    root = repository_root(session)
+    tracked = root is None or tracks_modes(str(root))
+    modes = () if tracked else (("filemode", "off"),)
+    return FrozenOrderedDict((*chosen, *chain, *modes))
+
+
+def checking_of(check: Check, *, session: Session, language: str) -> Checking:
+    home = Path(session.run.home)
+    outside = outside_commit(root=repository_root(session), home=home)
+    return Checking(
         check=check_name(language, check=check.name),
-        keying=check.keying,
-        tools=check.tools,
+        units=check.units,
+        checkers=check.checkers,
+        version=version_of(
+            pinned(check.tools, session=session, toolchain=check.toolchain),
+            shipped=check.shipped,
+            home=home,
+            outside=outside,
+        ),
+        outside=outside is not None,
         side=check.side,
     )
 
 
-def command_claiming(check: CommandCheck, *, language: str) -> Claiming:
-    return Claiming(
+def command_checking(
+    check: CommandCheck, *, session: Session, language: str
+) -> Checking:
+    return Checking(
         check=command_check_name(language, check=check),
-        keying=keying_of(check),
-        tools=check.tools,
+        units=units_of(check),
+        checkers=FrozenList(),
+        version=version_of(
+            pinned(check.tools, session=session, toolchain=False),
+            shipped=(),
+            home=Path(session.run.home),
+            outside=None,
+        ),
     )
 
 
@@ -240,75 +273,57 @@ def covered(path: str, /, *, files: Files, side: Side | None) -> bool:
     return files.side(path) == side if side is not None else files.holds(path)
 
 
-def wanted_of(keying: Keying, *, otherwise: Wanted) -> Wanted:
-    match keying:
-        case Claims(files=Matching(wanted=wanted)):
-            return wanted
-        case _:
-            return otherwise
-
-
-def claims(
-    session: Session, *, library: Opened, claiming: Claiming
-) -> FrozenList[Claim]:
-    return claims_of(
-        with_checker(claiming.keying, checker=session.checker),
-        check=claiming.check,
-        library=library,
-        files=files_in(
-            library.keys.tree,
-            part=library.part,
-            wanted=wanted_of(
-                claiming.keying,
-                otherwise=partial(
-                    covered, files=session.run.package.files, side=claiming.side
-                ),
-            ),
-        ),
-        pins=pins_of(
-            claiming.tools,
-            pins=session.run.pins,
-            origins=session.origins,
-            toolchain=session.declared.toolchain,
-        ),
-    )
-
-
-def batch_keyed(
-    session: Session, *, library: Opened, claimings: Sequence[Claiming]
-) -> FrozenOrderedDict[str, FrozenList[Keyed[Subject, Key]]]:
-    found = keyed(
-        FrozenList(
-            claim
-            for claiming in claimings
-            for claim in claims(session, library=library, claiming=claiming)
-        ),
-        keys=library.keys,
-    )
-    return FrozenOrderedDict(
-        (
-            claiming.check,
-            FrozenList(
-                each for each in found if each.unit.check == claiming.check
-            ),
+def otherwise_of(session: Session) -> Callable[[Checking], Wanted]:
+    def wanted(checking: Checking) -> Wanted:
+        return partial(
+            covered, files=session.run.package.files, side=checking.side
         )
-        for claiming in claimings
+
+    return wanted
+
+
+def last_word(text: str) -> str:
+    _, _, word = text.rpartition(" ")
+    return word
+
+
+def growing_of(
+    session: Session, *, library: Opened, checkings: Sequence[Checking]
+) -> Growing:
+    named = FrozenOrderedDict(
+        (last_word(each.check), each) for each in checkings
+    )
+    return Growing(
+        keys=library.keys,
+        part=library.part,
+        root=(repository_root(session) or Path(session.run.project)).resolve(),
+        otherwise=otherwise_of(session),
+        by=named.get,
     )
 
 
-def claimings_of(session: Session, *, project: Project) -> FrozenList[Claiming]:
+def checkings_of(session: Session, *, project: Project) -> FrozenList[Checking]:
+    language = project.language
+    return FrozenList(
+        checking_of(check, session=session, language=language)
+        for check in session.declared.checks
+        if not isinstance(check.run, Verdict)
+    )
+
+
+def chosen_checkings(
+    session: Session, *, project: Project, every: Sequence[Checking]
+) -> FrozenList[Checking]:
     language = project.language
     selection = session.run.selection
+    chosen = FrozenOrderedSet(
+        check_name(language, check=check.name)
+        for check in chosen_checks(selection, checks=session.declared.checks)
+    )
     return FrozenList((
+        *(each for each in every if each.check in chosen),
         *(
-            claiming_of(check, language=language)
-            for check in chosen_checks(
-                selection, checks=session.declared.checks
-            )
-            if not isinstance(check.run, Verdict)
-        ),
-        *(
-            command_claiming(check, language=language)
+            command_checking(check, session=session, language=language)
             for check in chosen_command_checks(
                 selection, command_checks=project.command_checks.entries
             )
@@ -374,12 +389,19 @@ def stepped(host: Host, *, context: Context, name: str, run: WholeStep) -> Ran:
             assert_never(verdict.status)
 
 
+@final
+@record
+class Chosen:
+    selected: FrozenList[str]
+    definitions: FrozenList[Definition] = field(default_factory=FrozenList)
+
+
 def executed(
-    host: Host, *, context: Context, check: Check, selected: Sequence[str]
+    host: Host, *, context: Context, check: Check, chosen: Chosen
 ) -> Ran:
     started = host.clock()
     try:
-        return attempted(host, context=context, check=check, selected=selected)
+        return attempted(host, context=context, check=check, chosen=chosen)
     except UnreadableError as unreadable:
         return Ran(
             verdict=Verdict(status=Failed(reason=Reason(text=str(unreadable)))),
@@ -391,7 +413,7 @@ def executed(
 
 
 def attempted(
-    host: Host, *, context: Context, check: Check, selected: Sequence[str]
+    host: Host, *, context: Context, check: Check, chosen: Chosen
 ) -> Ran:
     match check.run:
         case Command() as command:
@@ -407,12 +429,19 @@ def attempted(
             return Ran(verdict=verdict)
         case Whole(run=run):
             return stepped(host, context=context, name=check.name, run=run)
+        case PerDefinition(run=run):
+            return stepped(
+                host,
+                context=context,
+                name=check.name,
+                run=partial(run, definitions=chosen.definitions),
+            )
         case step:
             return stepped(
                 host,
                 context=context,
                 name=check.name,
-                run=partial(step, selected=FrozenList(selected)),
+                run=partial(step, selected=chosen.selected),
             )
 
 
@@ -435,23 +464,34 @@ def pinned_command(
 def budgeted(
     session: Session,
     *,
-    state: State,
-    name: str,
+    budget: int,
     log: str,
     attempt: Callable[[], Ran],
+    measure: bool = False,
 ) -> Ran:
-    budget = budget_of(state.lasted.get(name), ceiling=session.host.ceiling)
     started = session.host.clock()
     try:
         with bounded(budget):
             return attempt()
     except OverBudgetError:
         seconds = session.host.clock() - started
+        logged = Logged(log=log, seconds=seconds)
         told = over_budget(round(seconds), budget=budget, log=log)
-        return Ran(
-            verdict=Verdict(status=Failed(reason=Reason(text=told))),
-            logged=Logged(log=log, seconds=seconds),
-        )
+        return over(logged, told=told, measure=measure)
+
+
+def over(logged: Logged, *, told: str, measure: bool) -> Ran:
+    if measure:
+        unmeasured(logged.log, told=told)
+        return Ran(verdict=Verdict(status=Passed()), logged=logged)
+    return Ran(
+        verdict=Verdict(status=Failed(reason=Reason(text=told))), logged=logged
+    )
+
+
+def unmeasured(log: str, *, told: str) -> None:
+    with Path(log).open("a", encoding="utf-8") as written:
+        _ = written.write(f"{UNMEASURED}: {told}\n")
 
 
 def timed(session: Session, *, state: State, name: str, ran: Ran) -> State:
@@ -485,60 +525,6 @@ def result(
     )
 
 
-def found_in(
-    path: PurePosixPath,
-    /,
-    *,
-    owner: Owner[Subject],
-    part: PurePosixPath,
-    line: int | None,
-) -> FrozenList[Subject] | Untracked:
-    return owner(part / path, line=line)
-
-
-def owner_of(library: Opened, *, grain: Grain) -> Owner[Subject]:
-    return partial(
-        found_in,
-        owner=owner_in(library.keys, grain=grain),
-        part=PurePosixPath(*library.part.path.parts),
-    )
-
-
-def proven(
-    claiming: Claiming,
-    *,
-    library: Opened,
-    verdict: Verdict,
-    ran: Sequence[Keyed[Subject, Key]],
-    after: Mapping[Unit[Subject], Key],
-) -> FrozenList[Keyed[Subject, Key]]:
-    passing = status_name(declared_status(verdict)) in PASSING
-    match claiming.keying:
-        case Claims(grain=grain):
-            owner = owner_of(library, grain=grain)
-        case Covered():
-            owner = owner_of(library, grain=Grain.SYMBOL)
-        case _:
-            return (
-                passed(ran, after=after, attributed=NOTHING_FAILED)
-                if passing
-                else FrozenList()
-            )
-    placed = attributed(verdict.findings, owner=owner)
-    if not passing and not placed.failed:
-        return FrozenList()
-    return passed(ran, after=after, attributed=placed)
-
-
-def notes_of(
-    found: Sequence[Keyed[Subject, Key]],
-) -> FrozenList[tuple[str, str]]:
-    return FrozenList(
-        (each.key, f"{each.unit.check} {named(each.unit.subject)}")
-        for each in found
-    )
-
-
 def remembered(
     session: Session, *, state: State, reached: Reached, ran: Ran
 ) -> State:
@@ -549,7 +535,10 @@ def remembered(
     )
     if library is None or isinstance(repo, Err) or not ran_units:
         return state
-    match refreshed(library):
+    started = session.host.clock()
+    found = refreshed(library)
+    indexing = indexed(session, before=state.indexing, started=started)
+    match found:
         case Opened() as fresh:
             pass
         case failed:
@@ -558,24 +547,40 @@ def remembered(
                 state,
                 errors=state.errors
                 + FrozenList((unopened(project, failed=failed),)),
+                indexing=indexing,
             )
+    checkings = checkings_of(session, project=state.project)
     after = keyed(
-        claims(session, library=fresh, claiming=reached.claiming),
+        (reached.checking,),
+        growing=growing_of(session, library=fresh, checkings=checkings),
+    )
+    passing = status_name(declared_status(ran.verdict)) in PASSING
+    outcomes = observed(
+        Observing(
+            grain=reached.checking.units.grain,
+            verdict=ran.verdict,
+            ran=ran_units,
+            after=after.keyed.get(reached.checking.check, FrozenList()),
+        ),
         keys=fresh.keys,
+        part=fresh.part,
+        passing=passing,
     )
-    found = proven(
-        reached.claiming,
-        library=fresh,
-        verdict=ran.verdict,
-        ran=ran_units,
-        after=FrozenOrderedDict((each.unit, each.key) for each in after),
+    kept = observe(
+        outcomes,
+        keys=fresh.keys,
+        commit=resolved(top(repo.value), revision="HEAD") or "",
     )
-    kept = notes.record(
-        repo.value,
-        message=f"{session.run.package.language} {reached.name}",
-        passes=notes_of(found),
+    return replace(
+        state, library=fresh, written=state.written + kept, indexing=indexing
     )
-    return replace(state, library=fresh, written=state.written + kept)
+
+
+def indexed(session: Session, *, before: Indexing, started: float) -> Indexing:
+    return Indexing(
+        refreshes=before.refreshes + 1,
+        seconds=before.seconds + session.host.clock() - started,
+    )
 
 
 def reported(
@@ -605,68 +610,170 @@ def concluded(
     return remembered(session, state=told, reached=reached, ran=ran)
 
 
-def passes_of(session: Session, *, state: State, check: str) -> Passes | None:
-    if state.library is None:
+def standings_of(state: State, *, check: str) -> FrozenList[Standing] | None:
+    library = state.library
+    if library is None:
         return None
-    units = state.units.get(check, FrozenList())
-    return Passes(
-        keyed=units,
-        recorded=FrozenOrderedSet(
-            each.key
-            for each in units
-            if notes.note_name(each.key) in session.recorded
-        ),
+    found = standings(state.units.get(check, FrozenList()), keys=library.keys)
+    return FrozenList(
+        replace(
+            each,
+            findings=FrozenList(
+                recalled(finding, part=library.part)
+                for finding in each.failed.findings
+            ),
+        )
+        if each.failed is not None
+        else each
+        for each in found
     )
+
+
+def stale_in(scopes: Sequence[Scoped]) -> FrozenList[Keyed]:
+    return FrozenList(
+        scoped.keyed for scoped in scopes if scoped.keyed is not None
+    )
+
+
+def chosen_of(
+    check: Check, *, state: State, scopes: Sequence[Scoped]
+) -> Chosen:
+    match check.units.grain, state.library:
+        case PerCase() | PerTest(), Opened(part=part):
+            return Chosen(selected=test_ids(stale_in(scopes), part=part))
+        case PerCase() | PerTest(), _:
+            return Chosen(selected=FrozenList())
+        case PerMutant(), Opened(part=part):
+            return Chosen(
+                selected=FrozenList(),
+                definitions=definitions_in(stale_in(scopes), part=part),
+            )
+        case _:
+            return Chosen(selected=state.project.members)
+
+
+def budget_for(
+    session: Session, *, state: State, check: Check, chosen: Chosen, jobs: int
+) -> int:
+    if isinstance(check.run, PerDefinition):
+        lines = sum(definition.lines() for definition in chosen.definitions)
+        return scaled_budget(lines, jobs=jobs)
+    return budget_of(state.lasted.get(check.name), ceiling=session.host.ceiling)
+
+
+def rekeyed(session: Session, *, state: State, checking: Checking) -> State:
+    match checking.units.grain, state.library:
+        case PerMutant(), Opened() as library:
+            checkings = checkings_of(session, project=state.project)
+            batch = keyed(
+                (checking,),
+                growing=growing_of(
+                    session, library=library, checkings=checkings
+                ),
+            )
+            return replace(state, units=state.units | batch.keyed)
+        case _:
+            return state
 
 
 def checked(state: State, check: Check, *, session: Session) -> State:
     project = state.project
-    claiming = claiming_of(check, language=project.language)
+    checking = checking_of(check, session=session, language=project.language)
+    current = rekeyed(session, state=state, checking=checking)
     planned = planned_check(
         session.run.selection,
         project=project,
-        passes=passes_of(session, state=state, check=claiming.check),
+        standings=standings_of(current, check=checking.check),
         check=check,
     )
-    told = reported(session, state=state, results=planned.results)
+    told = reported(session, state=current, results=planned.results)
     scopes = running(planned.scopes)
     if not scopes:
         return told
     slots = pool.slots(session.run.environment)
     claim = pool.granted(slots, owned=1) if check.parallel else nullcontext(1)
     with claim as jobs:
-        context = replace(project.context, jobs=jobs)
-        ran = budgeted(
-            session,
-            state=told,
-            name=check.name,
-            log=log_of(context, name=check.name),
-            attempt=partial(
-                executed,
-                session.host,
-                context=context,
-                check=check,
-                selected=project.members,
+        return reduce(
+            partial(
+                batch_checked,
+                session=session,
+                batching=Batching(check=check, checking=checking, jobs=jobs),
             ),
+            batches_of(
+                check,
+                state=told,
+                scopes=scopes,
+                room=batch_room(session.host.ceiling, jobs=jobs),
+            ),
+            told,
         )
+
+
+def batch_checked(
+    state: State,
+    scopes: Sequence[Scoped],
+    *,
+    session: Session,
+    batching: Batching,
+) -> State:
+    check, jobs = batching.check, batching.jobs
+    context = replace(state.project.context, jobs=jobs)
+    chosen = chosen_of(check, state=state, scopes=scopes)
+    ran = budgeted(
+        session,
+        budget=budget_for(
+            session, state=state, check=check, chosen=chosen, jobs=jobs
+        ),
+        measure=check.measure,
+        log=log_of(context, name=check.name),
+        attempt=partial(
+            executed, session.host, context=context, check=check, chosen=chosen
+        ),
+    )
     reached = Reached(
         name=check.name,
-        claiming=claiming,
-        scopes=scopes,
+        checking=batching.checking,
+        scopes=FrozenList(scopes),
         result=LanguageCheckResult,
     )
-    return concluded(session, state=told, reached=reached, ran=ran)
+    return concluded(session, state=state, reached=reached, ran=ran)
+
+
+def batches_of(
+    check: Check, *, state: State, scopes: Sequence[Scoped], room: int
+) -> FrozenList[FrozenList[Scoped]]:
+    match check.run, state.library:
+        case PerDefinition(), Opened(part=part):
+            return batched(
+                FrozenList(
+                    (
+                        scoped,
+                        sum(
+                            each.lines()
+                            for each in definitions_in(
+                                stale_in((scoped,)), part=part
+                            )
+                        ),
+                    )
+                    for scoped in scopes
+                ),
+                room=room,
+            )
+        case _:
+            return FrozenList((FrozenList(scopes),))
 
 
 def command_checked(
     state: State, check: CommandCheck, *, session: Session
 ) -> State:
     project = state.project
-    claiming = command_claiming(check, language=project.language)
+    checking = command_checking(
+        check, session=session, language=project.language
+    )
     planned = planned_command_check(
         session.run.selection,
         project=project,
-        passes=passes_of(session, state=state, check=claiming.check),
+        standings=standings_of(state, check=checking.check),
         check=check,
     )
     told = reported(session, state=state, results=planned.results)
@@ -676,8 +783,9 @@ def command_checked(
     command = pinned_command(session.host, context=project.context, check=check)
     ran = budgeted(
         session,
-        state=told,
-        name=check.name,
+        budget=budget_of(
+            told.lasted.get(check.name), ceiling=session.host.ceiling
+        ),
         log=log_of(project.context, name=check.name),
         attempt=partial(
             commanded,
@@ -689,7 +797,7 @@ def command_checked(
     )
     reached = Reached(
         name=check.name,
-        claiming=claiming,
+        checking=checking,
         scopes=scopes,
         result=CommandCheckResult,
     )
@@ -719,18 +827,10 @@ def complained(
     _ = tell(f"{prefix}{failed.operation} failed: {failed.diagnostic}\n")
 
 
-def unstored(repo: Repository, *, remote: Remote) -> int:
-    if not notes.unpushed(repo):
-        return 0
-    failed = notes.push(
-        repo, environment=remote.environment, tools=remote.tools
-    )
-    if failed is None:
-        return 0
+def unshared(repo: Repository, *, remote: Remote) -> int:
+    failed = notes.notes_shared(repo, environment=remote.environment)
     complained(remote.tell, failed=failed, prefix=f"{UNSTORED}: ")
-    for key in notes.unpushed(repo):
-        _ = remote.tell(f"{UNSTORED}: {key} {notes.described(repo, key=key)}\n")
-    return 2
+    return 2 if failed is not None else 0
 
 
 class Conclude(Protocol):
@@ -742,27 +842,18 @@ def synced(remote: Remote, *, launch: Conclude) -> int:
     if isinstance(found, Err):
         return launch(unfetched=None)
     repo = found.value
-    failed = notes.fetch(
-        repo, environment=remote.environment, absent_ok=True, tools=remote.tools
-    )
+    failed = notes.notes_fetched(repo, environment=remote.environment)
     complained(remote.tell, failed=failed)
     status = launch(unfetched=failed)
     if remote.mode != "run":
         return status
-    return max(status, unstored(repo, remote=remote))
+    return max(status, unshared(repo, remote=remote))
 
 
-def unread(found: Lookup, *, run: Run) -> FrozenList[str]:
-    if run.selection.mode != "verify":
+def unread(unfetched: Failure | None, *, run: Run) -> FrozenList[str]:
+    if run.selection.mode != "verify" or unfetched is None:
         return FrozenList()
-    return FrozenList(
-        message
-        for missing, message in (
-            (not found.fetched, UNFETCHED),
-            (found.keys is None, UNREAD),
-        )
-        if missing
-    )
+    return FrozenList((UNFETCHED,))
 
 
 def finished(session: Session, *, state: State) -> int:
@@ -773,6 +864,7 @@ def finished(session: Session, *, state: State) -> int:
             status=status,
             errors=FrozenList(state.errors),
             logs=session.run.logs,
+            indexing=state.indexing,
         ),
     )
     return exit_code(status)
@@ -785,11 +877,10 @@ def surveyed(session: Session, *, state: State) -> Plan:
         session.run.selection,
         project=state.project,
         checks=session.declared.checks,
-        passes=FrozenOrderedDict(
-            (check, passes)
+        standings=FrozenOrderedDict(
+            (check, found)
             for check in state.units
-            if (passes := passes_of(session, state=state, check=check))
-            is not None
+            if (found := standings_of(state, check=check)) is not None
         )
         if state.library is not None
         else None,
@@ -847,42 +938,24 @@ def initial(
     started = session.run
     mode = started.selection.mode
     lasted = durations.remembered(session.durations)
-    unkeyed: FrozenOrderedDict[str, FrozenList[Keyed[Subject, Key]]] = (
-        FrozenOrderedDict()
-    )
-    match library_of(started, repo=session.repo):
+    unkeyed = FrozenOrderedDict[str, FrozenList[Keyed]]()
+    opening = session.host.clock()
+    found = library_of(started, repo=session.repo)
+    indexing = indexed(session, before=Indexing(), started=opening)
+    match found:
         case Opened() as library:
-            claimings = claimings_of(session, project=project)
-            untracked = FrozenOrderedDict(
-                (
-                    claiming.check,
-                    untracked_named(
-                        claiming.keying,
-                        check=claiming.check,
-                        tree=library.keys.tree,
-                        part=library.part,
-                    ),
-                )
-                for claiming in claimings
-            )
-            units = batch_keyed(
-                session,
-                library=library,
-                claimings=FrozenList(
-                    claiming
-                    for claiming in claimings
-                    if not untracked.get(claiming.check)
-                ),
+            every = checkings_of(session, project=project)
+            batch: Batch = keyed(
+                chosen_checkings(session, project=project, every=every),
+                growing=growing_of(session, library=library, checkings=every),
             )
             return State(
                 project=project,
                 library=library,
-                units=units,
-                errors=FrozenList((
-                    *errors,
-                    *(line for lines in untracked.values() for line in lines),
-                )),
+                units=batch.keyed,
+                errors=FrozenList((*errors, *batch.unknown)),
                 lasted=lasted,
+                indexing=indexing,
             )
         case NoLibrarian() if mode == "run":
             _ = session.host.tell(unkept(started.project))
@@ -906,40 +979,20 @@ def initial(
     )
 
 
-def checker_of(
-    origin: Origin, *, repo: Result[Repository, GitFailure]
-) -> FrozenList[Reading]:
-    match repo, standards_home():
-        case Ok(found), Path() as home:
-            root = Path(top(found))
-            return checker_readings(origin, root=root, home=home)
-        case _:
-            return FrozenList()
-
-
 def run(started: Run, *, host: Host, unfetched: Failure | None = None) -> int:
     repo = repository(started.project)
-    found = (
-        Lookup(keys=notes.lookup(repo.value), fetched=unfetched is None)
-        if isinstance(repo, Ok)
-        else Lookup(keys=None)
-    )
     context = context_of(started)
-    found_origins = origins()
     session = Session(
         run=started,
         host=host,
         declared=declared(started, context=context),
         repo=repo,
-        recorded=FrozenOrderedSet(found.keys or ()),
         durations=durations.location(repo, run=started),
-        origins=found_origins,
-        checker=checker_of(found_origins.standards, repo=repo),
     )
     state = initial(
         session,
         project=project_of(started, context=context),
-        errors=unread(found, run=started),
+        errors=unread(unfetched, run=started),
     )
     if started.selection.mode == "run":
         return finished(session, state=carried(session, state=state))

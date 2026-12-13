@@ -160,7 +160,7 @@ def run(
         read_crate(document, records=records) for document in documented
     )
     if isinstance(read, Err):
-        return read
+        return Err(read.error)
     crates = read.value
     findings = FrozenOrderedSet(
         finding for crate in crates for finding in crate_findings(crate)

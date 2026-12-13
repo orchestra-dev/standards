@@ -22,7 +22,7 @@ build-backend = "uv_build"
 [dependency-groups]
 dev = [
     "ruff", "basedpyright", "vulture", "import-linter",
-    "pytest", "coverage", "hypothesis",
+    "pytest", "hypothesis",
     "mutmut; sys_platform != 'win32'",
     "standards-testkit",
 ]
@@ -67,7 +67,3 @@ markers = ["slow: runs only in the full profile"]
 [tool.mutmut]
 source_paths = ["src/"]
 pytest_add_cli_args = ["--hypothesis-profile=mutation"]
-
-[tool.coverage.run]
-branch = true
-source = ["src"]

@@ -25,11 +25,11 @@ from standards_testkit.runner import (
     appended,
     batch,
     calls,
-    checkout,
+    copied,
     fake_tools,
     gone,
     host,
-    noted,
+    indexed,
     packaged,
     read,
     recorded,
@@ -41,9 +41,14 @@ from standards_testkit.runner import (
 FAIL: Final = Command(argv=FrozenList(("fail",)))
 
 
+@pytest.fixture(scope="session")
+def template(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    return indexed(tmp_path_factory.mktemp("indexed"))
+
+
 @pytest.fixture
-def work(tmp_path: Path) -> Path:
-    return checkout(tmp_path)
+def work(tmp_path: Path, template: Path) -> Path:
+    return copied(template, to=tmp_path)
 
 
 def given(work: Path) -> Context:
@@ -60,12 +65,14 @@ def made(context: Context) -> Check:
     return check(f"made-{len(context.pins.versions())}")
 
 
-def test_a_checkout_holds_a_home_and_a_project_beside_their_logs(
+def test_a_copied_checkout_holds_a_home_and_an_indexed_committed_project(
     work: Path, tmp_path: Path
 ) -> None:
     assert work == tmp_path
-    for folder in ("home", "project"):
-        assert pygit2.Repository(str(work / folder)).is_empty
+    assert pygit2.Repository(str(work / "home")).is_empty
+    project = pygit2.Repository(str(work / "project"))
+    assert project.head.peel(pygit2.Commit).message == "fixture"
+    assert (work / "project/.git/librarian").is_dir()
     assert read(work / "home/tools.env") == "PYTHON=3.15.2\n"
     assert read(work / "project/app.py") == "VALUE = 1\n"
     assert read(work / "project/a/lib.py") == "A = 1\n"
@@ -209,9 +216,7 @@ def test_a_fake_run_tells_each_check_and_records_the_passes(work: Path) -> None:
     assert found.of("other") == ()
     assert (found.status, found.run.status) == (1, "failed")
     assert not found.stderr
-    assert recorded(work) == FrozenOrderedDict({
-        noted(lint.key): "python lint ."
-    })
+    assert recorded(work) == ("passed",)
     assert calls(work) == ("pass", "fail")
     assert not (work / "stdout").exists()
 
@@ -229,25 +234,21 @@ def test_a_fake_run_takes_a_language_a_selection_and_the_environment(
     )
     assert found.statuses() == (("lint", ".", "passed"),)
     assert read(work / "logs/lint.log") == "pass\n/usr/bin\ngiven\n"
-    (lint,) = found.checks
-    assert recorded(work) == FrozenOrderedDict({noted(lint.key): "rust lint ."})
+    assert recorded(work) == ("passed",)
     again = run_fake(work, fake=fake, selection=Selection(mode="verify"))
     assert again.statuses() == (("lint", ".", "recorded"),)
 
 
 def test_checks_run_over_the_project() -> None:
-    assert check("lint") == Check(name="lint", run=PASS)
+    assert check("lint") == Check(name="lint", run=PASS, checkers=FrozenList())
     assert check("bad", command=FAIL).run == FAIL
 
     def step(_context: Context, *, selected: Sequence[str]) -> Verdict:
         return Verdict(status=Passed() if selected else Failed())
 
-    assert batch("test", step=step) == Check(name="test", run=step)
-
-
-def test_a_note_is_named_by_the_first_forty_digits_of_its_key() -> None:
-    key = "a" * 40 + "b" * 24
-    assert (noted(key), noted(None)) == ("a" * 40, "")
+    assert batch("test", step=step) == Check(
+        name="test", run=step, checkers=FrozenList()
+    )
 
 
 def test_a_run_told_on_stderr_names_each_check_without_a_pass(

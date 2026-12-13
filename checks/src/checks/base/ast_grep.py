@@ -291,7 +291,7 @@ def named(
 ) -> Result[FrozenList[Match], Malformed]:
     listed = items_of(items, records=records)
     if isinstance(listed, Err):
-        return listed
+        return Err(listed.error)
     return located(report, items=listed.value, records=records)
 
 
@@ -314,7 +314,7 @@ def run(
 ) -> Result[Outcome, Malformed]:
     matched = named(scanned.report, items=scanned.items, records=records)
     if isinstance(matched, Err):
-        return matched
+        return Err(matched.error)
     return Ok(judged(matched.value, scanned=scanned, exceptions=exceptions))
 
 

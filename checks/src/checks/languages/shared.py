@@ -1,35 +1,19 @@
 import hashlib
 from dataclasses import replace
-from functools import cache, partial
-from operator import contains
+from functools import partial
 from pathlib import Path, PurePosixPath
 from re import escape
 from typing import Final, Protocol, TypedDict, assert_never, final
-lazy from collections.abc import (
-    Callable,
-    Container,
-    Iterable,
-    Mapping,
-    Sequence,
-)
+lazy from collections.abc import Callable, Container, Mapping, Sequence
 
-from librarian.core.settings import ROOT_KEY
-from librarian.core.tree import RepoPath, Segment, parse_path
-from std.collections import (
-    FrozenList,
-    FrozenOrderedDict,
-    FrozenOrderedSet,
-    OrderedSet,
-)
+from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.record import record
 from std.result import Err, Ok, Result, collected
 from std.schema import JsonValue, Malformed
-lazy from librarian.core import tree
 
 from checks.base import ast_grep
-from checks.base.exceptions import EXCEPTIONS, RULES, ExceptedSources
+from checks.base.exceptions import RULES, ExceptedSources
 from checks.base.git_index import File, listed, project, project_entries
-from checks.base.guidance import generated
 from checks.base.items import UNNAMED
 from checks.base.pins import PinName
 from checks.base.sides import language_of
@@ -46,6 +30,7 @@ from checks.languages import skills
 from checks.languages.judging import (
     Judge,
     applied,
+    checkers_of,
     end_to_end_at,
     exceptions_at,
     read,
@@ -57,30 +42,10 @@ from checks.languages.judging import (
 from checks.plan.command_checks import CHECKS_TOML
 from checks.plan.declaration import Check, Command, Whole
 from checks.plan.end_to_end import started
-from checks.plan.parts import SPECS, PartsFile, coverage, load
-from checks.plan.reads import (
-    CORPUS,
-    EXCEPTED,
-    Aspect,
-    AtRoot,
-    Base,
-    Body,
-    Claims,
-    Companion,
-    Companions,
-    Config,
-    Corpus,
-    FieldKeyed,
-    Grain,
-    Matching,
-    Named,
-    Nearest,
-    Presence,
-    every_file,
-    setting_path,
-)
+from checks.plan.parts import PartsFile, coverage, load
 from checks.plan.skills import Unguided, drifted, unguided_line
 from checks.plan.tools import Tool
+from checks.plan.units import EXCEPTED, WHOLE, PerRule, Units, at_root, nearest
 from checks.plan.verdicts import FAILED, NOT_STARTED, stopped
 from checks.rules.docs import doc_links, glossary
 from checks.rules.docs.doc_links import scope_of
@@ -100,7 +65,7 @@ lazy from checks.base.schema import Records, Wanted
 lazy from checks.base.sides import Language
 lazy from checks.plan.declaration import Context, WholeStep
 lazy from checks.plan.end_to_end import EndToEndSuite
-lazy from checks.plan.reads import Keying, Locate, Reading
+lazy from checks.plan.units import Config
 lazy from checks.rules.docs.doc_links import Scope
 lazy from checks.rules.repository import drift
 lazy from checks.rules.repository.drift import Configuration
@@ -139,29 +104,6 @@ ERRORS_AS_JSON: Final = "{{range $err := .}}{{json $err}}\\n{{end}}"
 
 UNCOUNTED: Final = ".git,mutants,mutants.out,mutants.out.old,.stryker-tmp"
 
-SPECS_SETTING: Final = Config(
-    file=AtRoot(name=Segment(CHECKS_TOML)),
-    under=setting_path(SPECS),
-    without=FrozenList(),
-)
-SUITES: Final = FieldKeyed(
-    file=AtRoot(name=Segment(CHECKS_TOML)),
-    under=setting_path("e2e"),
-    field=EXCEPTED.field,
-)
-WHOLE_PART: Final = Corpus(readings=FrozenList((Body(),)))
-
-
-def table(name: str) -> Config:
-    return Config(
-        file=Nearest(name=Segment(name)), under=ROOT_KEY, without=FrozenList()
-    )
-
-
-EXCEPTIONS_TABLE: Final = table(EXCEPTIONS)
-PARTS: Final = Corpus(
-    readings=FrozenList((Presence(), table(CHECKS_TOML), EXCEPTIONS_TABLE))
-)
 SKILLS: Final = "skills"
 
 
@@ -183,23 +125,6 @@ class ProjectRule:
     path: str
     config: str
     id: str
-
-
-@final
-@record
-class RuleUse:
-    suffixes: FrozenOrderedSet[str] | None
-    reads: FrozenList[str]
-
-
-def companions_at(
-    paths: Iterable[str | PurePosixPath], *, aspect: Aspect
-) -> FrozenList[Companion]:
-    return FrozenList(
-        Companion(path=parsed, aspect=aspect)
-        for path in paths
-        if isinstance(parsed := parse_path(str(path)), RepoPath)
-    )
 
 
 def text_at(root: str, *, path: str) -> str:
@@ -233,168 +158,46 @@ def writes_in(head: RuleHead, *, suffixes: Container[str]) -> bool:
     )
 
 
-def suffixes_of(text: str) -> FrozenOrderedSet[str] | None:
-    grammar = grammar_of(head_of(text))
-    return grammar.suffixes if grammar is not None else None
-
-
-def rule_uses(root: str, *, paths: Sequence[str]) -> FrozenList[RuleUse]:
-    found = ast_grep.rules(paths)
+def rule_files(folder: Path) -> FrozenList[Path]:
     return FrozenList(
-        RuleUse(
-            suffixes=suffixes_of(text_at(root, path=rule)),
-            reads=FrozenList((
-                rule,
-                *(
-                    path
-                    for path in reads
-                    if path != ast_grep.case_of(PurePosixPath(rule))
-                ),
-            )),
-        )
-        for rule, reads in found.reads.items()
+        sorted(folder.glob("*.yml")) if folder.name == "rules" else ()
     )
 
 
-def applied_rules(
-    suffix: str, *, uses: Callable[[], Sequence[RuleUse]]
-) -> FrozenList[Companion]:
-    return companions_at(
-        FrozenOrderedSet(
-            path
-            for use in uses()
-            if use.suffixes is None or suffix in use.suffixes
-            for path in use.reads
-        ),
-        aspect=Aspect.CONTENT,
-    )
-
-
-def rule_companions(
-    file: tree.File, *, applied: Callable[[str], FrozenList[Companion]]
-) -> FrozenList[Companion]:
-    return applied(PurePosixPath(str(file.path)).suffix)
-
-
-def rules_keying(context: Context, *, reads: Sequence[Reading]) -> Keying:
-    match context.snapshot:
-        case Ok(taken):
-            uses = cache(
-                partial(
-                    rule_uses,
-                    taken.root,
-                    paths=FrozenList(entry.path for entry in taken.worktree),
-                )
-            )
-            applied = cache(partial(applied_rules, uses=uses))
-            return Claims(
-                grain=Grain.FILE,
-                readings=FrozenList((
-                    Body(),
-                    Companions(
-                        find=lambda: partial(rule_companions, applied=applied)
-                    ),
-                    EXCEPTED,
-                    SUITES,
-                    *reads,
-                )),
-            )
-        case _:
-            return CORPUS
-
-
-def link_companions(
-    file: tree.File, *, root: str, files: OrderedSet[PurePosixPath]
-) -> FrozenList[Companion]:
-    source = PurePosixPath(str(file.path))
-    targets = doc_links.reached(
-        source, text=text_at(root, path=str(source)), files=files
-    )
-    return FrozenList(
-        companion
-        for target in targets
-        for companion in companions_at(
-            (target.path,),
-            aspect=Aspect.CONTENT if target.headings else Aspect.PRESENCE,
-        )
-    )
-
-
-def glossary_companions(
-    file: tree.File, *, files: OrderedSet[PurePosixPath]
-) -> FrozenList[Companion]:
-    found = glossary.glossary_path(
-        PurePosixPath(str(file.path)).parent, files=files
-    )
-    return companions_at(
-        (found,) if found is not None else (), aspect=Aspect.CONTENT
-    )
-
-
-def inside(
-    paths: Iterable[PurePosixPath], *, prefix: PurePosixPath
-) -> FrozenOrderedSet[str]:
-    return FrozenOrderedSet(
-        str(path.relative_to(prefix))
-        for path in paths
-        if path.is_relative_to(prefix)
-    )
-
-
-def documents_keyed(
-    context: Context, *, taken: Snapshot
-) -> FrozenOrderedDict[str, Keying]:
-    scope = scoped(context, taken=taken)
-    sources = inside(scope.sources, prefix=scope.prefix)
-    governed = inside(glossary.documents(scope), prefix=scope.prefix)
-    links = partial(link_companions, root=taken.root, files=scope.files)
-    return FrozenOrderedDict({
-        "doc-links": Claims(
-            grain=Grain.FILE,
-            readings=FrozenList((Body(), Companions(find=lambda: links))),
-            files=Matching(wanted=partial(contains, sources)),
-        ),
-        "glossary": Claims(
-            grain=Grain.FILE,
-            readings=FrozenList((
-                Body(),
-                Companions(
-                    find=lambda: partial(glossary_companions, files=scope.files)
-                ),
-            )),
-            files=Matching(wanted=partial(contains, governed)),
-        ),
-        "markdown": Claims(
-            grain=Grain.FILE,
-            readings=FrozenList((
-                Body(),
-                SPECS_SETTING,
-                *specs_named(specs_at(taken.root)),
-            )),
-            files=Matching(wanted=partial(contains, sources)),
-        ),
-    })
-
-
-def specs_named(specs: Specs | None) -> FrozenList[Named]:
-    if specs is None:
-        return FrozenList()
-    return FrozenList((
-        Named(
-            base=Base.ROOT,
-            paths=FrozenList((specs.folder,)),
-            aspect=Aspect.PRESENCE,
+def rules_in(
+    context: Context, *, shipped: Sequence[str]
+) -> FrozenOrderedDict[str, Path]:
+    found = FrozenList((
+        *(rule for folder in shipped for rule in rule_files(Path(folder))),
+        *(
+            Path(context.project, rule)
+            for rule in ast_grep.rules(tracked_paths(context)).configs
         ),
     ))
+    return FrozenOrderedDict(
+        (head.id, rule)
+        for rule in found
+        if (head := head_of(skills.text_of(rule))) is not None
+    )
 
 
-def keyings(context: Context) -> FrozenOrderedDict[str, Keying]:
-    match context.snapshot:
-        case Ok(taken):
-            documents = documents_keyed(context, taken=taken)
-        case _:
-            documents = FrozenOrderedDict[str, Keying]()
-    return documents | FrozenOrderedDict({"mode": CORPUS, "parts": PARTS})
+def rule_paths(
+    context: Context, *, shipped: Sequence[str]
+) -> FrozenOrderedDict[str, PurePosixPath]:
+    return FrozenOrderedDict(
+        (rule, PurePosixPath(path))
+        for rule, path in rules_in(context, shipped=shipped).items()
+    )
+
+
+def rules_units(
+    context: Context, *, shipped: Sequence[str], config: Sequence[Config]
+) -> Units:
+    return Units(
+        grain=PerRule(rules=partial(rule_paths, context, shipped=shipped)),
+        config=FrozenList((EXCEPTED, at_root(CHECKS_TOML, "e2e"), *config)),
+        tool="ast-grep",
+    )
 
 
 def accepted(
@@ -451,7 +254,7 @@ def standard_run(
     snapshot = policy.snapshot_of(asked, texts=found, records=held)
     drifted = standard.drift(snapshot)
     if isinstance(drifted, Err):
-        return drifted
+        return Err(drifted.error)
     readers = standard.readers
     parsed = sources_of(standard, texts=snapshot.project)
     exceptions = policy.exceptions_of(found, records=held)
@@ -613,37 +416,14 @@ def actionlint(context: Context) -> Verdict:
     )
 
 
-def workflow_keying(context: Context, *, steps: Sequence[str]) -> Keying:
-    match context.snapshot:
-        case Ok(taken):
-            companions = companions_at(
-                (f"{taken.prefix}{step}" for step in steps),
-                aspect=Aspect.CONTENT,
-            )
-            return Claims(
-                grain=Grain.FILE,
-                readings=FrozenList((
-                    Body(),
-                    Companions(
-                        find=lambda: partial(every_file, found=companions)
-                    ),
-                    EXCEPTED,
-                )),
-                files=Matching(
-                    wanted=partial(contains, FrozenOrderedSet(steps))
-                ),
-            )
-        case _:
-            return CORPUS
-
-
 def workflow(context: Context) -> Check:
     steps = listed(context.snapshot, globs=STEP_FILES)
     return Check(
         name="workflows",
         run=Whole(run=actionlint) if steps else NO_WORKFLOWS,
-        keying=workflow_keying(context, steps=steps),
+        checkers=checkers_of(actionlint),
         tools=FrozenList(FETCHED.values()),
+        units=WHOLE,
     )
 
 
@@ -764,10 +544,10 @@ def modes_of(context: Context, *, taken: Snapshot) -> Result[Modes, GitFailure]:
     worktree = owned(scope, entries=tracked(taken))
     staged = shebangs(taken.root, among=index)
     if isinstance(staged, Err):
-        return staged
+        return Err(staged.error)
     unstaged = scripts(taken.root, among=worktree)
     if isinstance(unstaged, Err):
-        return unstaged
+        return Err(unstaged.error)
     return Ok(
         Modes(
             index=files(index),
@@ -851,29 +631,32 @@ def covered(context: Context) -> Verdict:
 
 
 def duplication(context: Context, *, formats: str) -> Check:
+    config = Path(context.standards, "jscpd.json").as_posix()
     return Check(
         name="duplication",
+        checkers=checkers_of(duplication),
         run=Command(
             argv=FrozenList((
                 "npx",
                 "-y",
                 f"jscpd@{context.pins.JSCPD}",
                 "--config",
-                Path(context.standards, "jscpd.json").as_posix(),
+                config,
                 "--format",
                 formats,
                 "--silent",
                 ".",
             ))
         ),
-        keying=WHOLE_PART,
         tools=FrozenList(("JSCPD",)),
+        shipped=FrozenList((config,)),
     )
 
 
 def volume(extensions: str) -> Check:
     return Check(
         name="volume",
+        checkers=checkers_of(volume),
         run=Command(
             argv=FrozenList((
                 "scc",
@@ -885,7 +668,6 @@ def volume(extensions: str) -> Check:
                 ".",
             ))
         ),
-        keying=WHOLE_PART,
         tools=FrozenList(("SCC",)),
     )
 
@@ -1185,7 +967,7 @@ def rules_outcome(
         scanned.report, items=scanned.items, records=records
     )
     if isinstance(matched, Err):
-        return matched
+        return Err(matched.error)
     return Ok(
         ast_grep.judged(
             started(matched.value, suites=suites),
@@ -1283,35 +1065,6 @@ def cased(context: Context, *, selected: Sequence[str]) -> Verdict:
     )
 
 
-def case_companions(
-    file: tree.File, *, prefix: str, reads: Mapping[str, Sequence[str]]
-) -> FrozenList[Companion]:
-    return companions_at(
-        (
-            f"{prefix}{path}"
-            for path in reads.get(str(file.path).removeprefix(prefix), ())
-        ),
-        aspect=Aspect.CONTENT,
-    )
-
-
-def cases_keying(context: Context, *, found: ast_grep.Rules) -> Keying:
-    match context.snapshot:
-        case Ok(taken):
-            finder = partial(
-                case_companions, prefix=taken.prefix, reads=found.reads
-            )
-            return Claims(
-                grain=Grain.FILE,
-                readings=FrozenList((Body(), Companions(find=lambda: finder))),
-                files=Matching(
-                    wanted=partial(contains, FrozenOrderedSet(found.configs))
-                ),
-            )
-        case _:
-            return CORPUS
-
-
 def rule_cases(context: Context) -> FrozenList[Check]:
     found = ruled_files(context)
     rules = FrozenList(found.configs)
@@ -1321,8 +1074,9 @@ def rule_cases(context: Context) -> FrozenList[Check]:
         Check(
             name=RULE_CASES,
             run=Whole(run=partial(cased, selected=rules)),
-            keying=cases_keying(context, found=found),
+            checkers=checkers_of(cased),
             tools=FrozenList(("AST_GREP",)),
+            units=WHOLE,
         ),
     ))
 
@@ -1357,58 +1111,14 @@ def skills_drifted(
     )
 
 
-def skill_reads(
-    context: Context, *, root: str, loaders: Mapping[str, Loader]
-) -> Locate:
-    inside = Path(root).resolve()
-    reads = skills_taught(context, loaders=loaders).reads
-    return partial(
-        every_file,
-        found=companions_at(
-            (
-                path.resolve().relative_to(inside).as_posix()
-                for path in reads
-                if path.resolve().is_relative_to(inside)
-            ),
-            aspect=Aspect.CONTENT,
-        ),
-    )
-
-
-def skill_subject(path: str) -> bool:
-    return path == CHECKS_TOML or generated(PurePosixPath(path))
-
-
-def skills_keying(context: Context, *, loaders: Mapping[str, Loader]) -> Keying:
-    match context.snapshot:
-        case Ok(taken):
-            return Claims(
-                grain=Grain.FILE,
-                readings=FrozenList((
-                    Body(),
-                    Companions(
-                        find=partial(
-                            skill_reads,
-                            context,
-                            root=taken.root,
-                            loaders=loaders,
-                        )
-                    ),
-                    EXCEPTIONS_TABLE,
-                )),
-                files=Matching(wanted=skill_subject),
-            )
-        case _:
-            return CORPUS
-
-
 def skills_check(context: Context, *, loaders: Mapping[str, Loader]) -> Check:
     return Check(
         name=SKILLS,
         run=worktree_step(
             context, step=partial(skills_drifted, loaders=loaders)
         ),
-        keying=skills_keying(context, loaders=loaders),
+        checkers=checkers_of(skills_drifted),
+        units=WHOLE,
     )
 
 
@@ -1421,12 +1131,23 @@ def into(
     )
 
 
+def shipped_standards(
+    configuration: Configuration, *, standards: str
+) -> FrozenList[str]:
+    home = configuration.home or standards
+    return FrozenList(
+        Path(home, path).as_posix()
+        for path in (*configuration.standards, *configuration.rule_folders)
+    )
+
+
 def repository_checks(
     context: Context,
     *,
     policy: WholeStep,
     scan: WholeStep,
-    rule_reads: Sequence[Reading] = (),
+    rule_config: Sequence[Config] = (),
+    shipped: Sequence[str] = (),
 ) -> FrozenList[Check]:
     worktree_checks = FrozenOrderedDict[str, WholeStep]({
         "doc-links": partial(documented, check="doc-links", judge=linked),
@@ -1435,13 +1156,18 @@ def repository_checks(
         "mode": executable,
         "parts": covered,
     })
-    keyed = keyings(context)
     return FrozenList((
-        Check(name="exceptions", run=Whole(run=policy), keying=WHOLE_PART),
+        Check(
+            name="exceptions",
+            run=Whole(run=policy),
+            checkers=checkers_of(policy),
+            shipped=FrozenList(shipped),
+        ),
         Check(
             name=RULES,
             run=Whole(run=scan),
-            keying=rules_keying(context, reads=rule_reads),
+            checkers=checkers_of(scan),
+            units=rules_units(context, shipped=shipped, config=rule_config),
             tools=FrozenList(("AST_GREP",)),
         ),
         workflow(context),
@@ -1450,7 +1176,8 @@ def repository_checks(
             Check(
                 name=check,
                 run=worktree_step(context, step=step),
-                keying=keyed.get(check, CORPUS),
+                checkers=checkers_of(step),
+                units=WHOLE,
             )
             for check, step in worktree_checks.items()
         ),
@@ -1458,5 +1185,5 @@ def repository_checks(
     ))
 
 
-def manifest(name: str) -> FrozenList[Reading]:
-    return FrozenList((table(name),))
+def manifest(name: str) -> FrozenList[Config]:
+    return FrozenList((nearest(name),))

@@ -85,7 +85,6 @@ dependencies = [
 [package.dev-dependencies]
 dev = [
     { name = "basedpyright" },
-    { name = "coverage" },
     { name = "hypothesis" },
     { name = "import-linter" },
     { name = "mutmut", marker = "sys_platform != 'win32'" },
@@ -99,19 +98,18 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "defusedxml", specifier = ">=0.7.1" },
-    { name = "librarian", git = "https://github.com/orchestra-dev/librarian.git?rev=989f4e759e1f1cf756ebc40f49f9e852c99c5154" },
+    { name = "librarian", git = "https://github.com/orchestra-dev/librarian.git?rev=42ae3b5c69984439829223340859a91b8cc7d5ea" },
     { name = "markdown-it-py" },
     { name = "pydantic", specifier = ">=2.13" },
     { name = "pygit2", specifier = ">=1.21.0" },
     { name = "pyyaml", specifier = ">=6.0.3" },
-    { name = "std", git = "https://github.com/orchestra-dev/std.git?rev=885bd56e790c2d929ae984c7492f457bc3524ca8" },
+    { name = "std", git = "https://github.com/orchestra-dev/std.git?rev=410d883b4f7fe77433eeec6f9f904348d48d275b" },
     { name = "tomli-w", specifier = ">=1.2" },
 ]
 
 [package.metadata.requires-dev]
 dev = [
     { name = "basedpyright" },
-    { name = "coverage" },
     { name = "hypothesis" },
     { name = "import-linter" },
     { name = "mutmut", marker = "sys_platform != 'win32'" },
@@ -162,9 +160,6 @@ wheels = [
     { url = "https://files.pythonhosted.org/packages/9b/b4/d493425cc62590085ecf679c1d9b298cde1c02ec775f77cd438bb0288da1/coverage-7.18.0-cp315-cp315-musllinux_1_2_ppc64le.whl", hash = "sha256:760fe2423a55d0307efbd990c978ea2e75a4777dca8217e9fa2f886265f29bdb", size = 268398, upload-time = "2026-11-29T20:36:14.931Z" },
     { url = "https://files.pythonhosted.org/packages/fe/ed/6d1f213a771ca9d65aa095c525613e4a550f532f44270420b1d1c5be4359/coverage-7.18.0-cp315-cp315-musllinux_1_2_riscv64.whl", hash = "sha256:23370fcef3c15189a7b5a972d7a6f71afd3395750ae19dd26ea4fe78ec53c61d", size = 263175, upload-time = "2026-11-29T20:36:16.108Z" },
     { url = "https://files.pythonhosted.org/packages/83/d6/e8585873b5f7f81549878f90ad651ca995bbd5c4f29fd0dbfda4abce637d/coverage-7.18.0-cp315-cp315-musllinux_1_2_x86_64.whl", hash = "sha256:fd52df836d1e645e5ec32739c95daa4bfae697d2b3e84dea10918023c8891a40", size = 265619, upload-time = "2026-11-29T20:36:17.509Z" },
-    { url = "https://files.pythonhosted.org/packages/64/c7/6ba0f7389f69cba861c1752fc072133a73f1f5891e2684c752424e7fdd41/coverage-7.18.0-cp315-cp315-win32.whl", hash = "sha256:e6437adddfdf5a9661b3f841fb37d548fa0a65c4d31c58b1f642d2b5d05bd62d", size = 232928, upload-time = "2026-11-29T20:36:18.986Z" },
-    { url = "https://files.pythonhosted.org/packages/de/61/0ee7f022b55a8b80f9b08a19b4f0751d9de3feab352651e5d431950b8c4b/coverage-7.18.0-cp315-cp315-win_amd64.whl", hash = "sha256:487033703c29cdaa3618e1e8d2442317c0045b8c8d18be34acc6d60106ca9268", size = 233772, upload-time = "2026-11-29T20:36:20.197Z" },
-    { url = "https://files.pythonhosted.org/packages/9d/d7/0ec37eeb4b4b08966cbcbe8e4a3a4caa2f79d3febceb88a0528bc35390f8/coverage-7.18.0-cp315-cp315-win_arm64.whl", hash = "sha256:38297b0de0c445856bfc11a704ff240198585aaa03d8c7bfa9f0a69433abbe88", size = 233614, upload-time = "2026-11-29T20:36:21.395Z" },
     { url = "https://files.pythonhosted.org/packages/2f/2a/b386ca7e5de966bdd82fec7f9e4190165c8227a3e580cb74dc81620d8224/coverage-7.18.0-cp315-cp315t-macosx_10_15_x86_64.whl", hash = "sha256:1db58dff2e82d1a9ad588570e7c57867d618a2ebb688241fea98d67fb59224f8", size = 231543, upload-time = "2026-11-29T20:36:22.596Z" },
     { url = "https://files.pythonhosted.org/packages/49/c7/7da05d7d78c16cb8c2324167bc496d0eaaddd701a4ab120c608004180cb8/coverage-7.18.0-cp315-cp315t-macosx_11_0_arm64.whl", hash = "sha256:efeadfafa2b6387035dd3b7f091cc92eef42ad1be9e3736c3c50e2189ea3661d", size = 231816, upload-time = "2026-11-29T20:36:24.258Z" },
     { url = "https://files.pythonhosted.org/packages/7a/6d/c236368399cbd40eb0f9bb00a81367c7c145b91cdaed4c51464b0bf3fa38/coverage-7.18.0-cp315-cp315t-manylinux1_i686.manylinux_2_28_i686.manylinux_2_5_i686.whl", hash = "sha256:3346e60d6230829db2e6b2a8c199d6aa6efd864a095d3717a740dc0f6a6fd6b1", size = 272158, upload-time = "2026-11-29T20:36:25.483Z" },
@@ -177,9 +172,6 @@ wheels = [
     { url = "https://files.pythonhosted.org/packages/7d/a8/9f174608a942e77b06ed26be74f5d341089fa36c435ddf3d5fd03b83680d/coverage-7.18.0-cp315-cp315t-musllinux_1_2_ppc64le.whl", hash = "sha256:2fbaabe5efa61a5d44145d7b37764e9f073723d0645a374826458d1f795b3661", size = 276677, upload-time = "2026-11-29T20:36:34.959Z" },
     { url = "https://files.pythonhosted.org/packages/94/46/efe228fd75d74ef23399e68123c6e7062dae8376528d5da6aa7ad5ff9233/coverage-7.18.0-cp315-cp315t-musllinux_1_2_riscv64.whl", hash = "sha256:f3ceab01a6d5626aa305eb0c8237b62d6a6e42913105eb11edb57523c1f032c6", size = 272360, upload-time = "2026-11-29T20:36:36.371Z" },
     { url = "https://files.pythonhosted.org/packages/c5/fc/5e74c9fdf4d5b96639ae76dc5331054fbe30210c1924504611ff588fcde3/coverage-7.18.0-cp315-cp315t-musllinux_1_2_x86_64.whl", hash = "sha256:65e88bd482732ae640b324898afb82a28432859d2d1548fa2ebd2a8e6c0a4a30", size = 273964, upload-time = "2026-11-29T20:36:37.575Z" },
-    { url = "https://files.pythonhosted.org/packages/cf/a7/2215a6074f6a0ebeff3171dc69caffa0b0e26607d1ea0b3deecc747ae973/coverage-7.18.0-cp315-cp315t-win32.whl", hash = "sha256:97761b08a88c99365e7b8f4df487b1476c71c03f441a699009daeb42628ee5b2", size = 233256, upload-time = "2026-11-29T20:36:38.911Z" },
-    { url = "https://files.pythonhosted.org/packages/f1/23/53c4a494ff5ee203ca6f0c4462ae48a16593fe0eae0dfdc21927e599fd94/coverage-7.18.0-cp315-cp315t-win_amd64.whl", hash = "sha256:b61fe81af35aad950288659937d23bcabe33800bb2a7da2b98d714bb24e244a9", size = 234304, upload-time = "2026-11-29T20:36:40.159Z" },
-    { url = "https://files.pythonhosted.org/packages/2f/0a/6e1b1108e8f4a55f7d833a547d75a65a7c0a6facc4a0e4a396df18a65d3e/coverage-7.18.0-cp315-cp315t-win_arm64.whl", hash = "sha256:18f9e6d346c55eaff13c1ba0c1d0326dfc9db68d3311e8e34ce93ebb57e48d7c", size = 233991, upload-time = "2026-11-29T20:36:41.332Z" },
     { url = "https://files.pythonhosted.org/packages/17/f6/f3064179ce394e3013e95d0c04b9c479893b0ae59cba2a3da35e82618065/coverage-7.18.0-py3-none-any.whl", hash = "sha256:b4f867fe47373534b6caed43cbe3882a0f14766aa272e448a1cfc78595538185", size = 222287, upload-time = "2026-11-29T20:36:42.892Z" },
 ]
 
@@ -310,7 +302,7 @@ wheels = [
 [[package]]
 name = "librarian"
 version = "0.3.0"
-source = { git = "https://github.com/orchestra-dev/librarian.git?rev=989f4e759e1f1cf756ebc40f49f9e852c99c5154#989f4e759e1f1cf756ebc40f49f9e852c99c5154" }
+source = { git = "https://github.com/orchestra-dev/librarian.git?rev=42ae3b5c69984439829223340859a91b8cc7d5ea#42ae3b5c69984439829223340859a91b8cc7d5ea" }
 dependencies = [
     { name = "pydantic" },
     { name = "pygit2" },
@@ -668,7 +660,6 @@ dependencies = [
 [package.dev-dependencies]
 dev = [
     { name = "basedpyright" },
-    { name = "coverage" },
     { name = "hypothesis" },
     { name = "import-linter" },
     { name = "mutmut", marker = "sys_platform != 'win32'" },
@@ -682,14 +673,13 @@ dev = [
 requires-dist = [
     { name = "checks", editable = "checks" },
     { name = "pydantic", specifier = ">=2.13" },
-    { name = "std", git = "https://github.com/orchestra-dev/std.git?rev=885bd56e790c2d929ae984c7492f457bc3524ca8" },
+    { name = "std", git = "https://github.com/orchestra-dev/std.git?rev=410d883b4f7fe77433eeec6f9f904348d48d275b" },
     { name = "vulture" },
 ]
 
 [package.metadata.requires-dev]
 dev = [
     { name = "basedpyright" },
-    { name = "coverage" },
     { name = "hypothesis" },
     { name = "import-linter" },
     { name = "mutmut", marker = "sys_platform != 'win32'" },
@@ -715,7 +705,6 @@ dependencies = [
 [package.dev-dependencies]
 dev = [
     { name = "basedpyright" },
-    { name = "coverage" },
     { name = "hypothesis" },
     { name = "import-linter" },
     { name = "mutmut", marker = "sys_platform != 'win32'" },
@@ -728,8 +717,8 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "checks", editable = "checks" },
-    { name = "librarian", git = "https://github.com/orchestra-dev/librarian.git?rev=989f4e759e1f1cf756ebc40f49f9e852c99c5154" },
-    { name = "std", git = "https://github.com/orchestra-dev/std.git?rev=885bd56e790c2d929ae984c7492f457bc3524ca8" },
+    { name = "librarian", git = "https://github.com/orchestra-dev/librarian.git?rev=42ae3b5c69984439829223340859a91b8cc7d5ea" },
+    { name = "std", git = "https://github.com/orchestra-dev/std.git?rev=410d883b4f7fe77433eeec6f9f904348d48d275b" },
     { name = "tomli-w", specifier = ">=1.2" },
     { name = "tree-sitter", specifier = ">=0.27.0" },
     { name = "tree-sitter-rust", specifier = ">=0.24.2" },
@@ -738,7 +727,6 @@ requires-dist = [
 [package.metadata.requires-dev]
 dev = [
     { name = "basedpyright" },
-    { name = "coverage" },
     { name = "hypothesis" },
     { name = "import-linter" },
     { name = "mutmut", marker = "sys_platform != 'win32'" },
@@ -762,7 +750,6 @@ dependencies = [
 [package.dev-dependencies]
 dev = [
     { name = "basedpyright" },
-    { name = "coverage" },
     { name = "hypothesis" },
     { name = "import-linter" },
     { name = "mutmut", marker = "sys_platform != 'win32'" },
@@ -776,13 +763,12 @@ requires-dist = [
     { name = "checks", editable = "checks" },
     { name = "pygit2", specifier = ">=1.21.0" },
     { name = "pytest" },
-    { name = "std", git = "https://github.com/orchestra-dev/std.git?rev=885bd56e790c2d929ae984c7492f457bc3524ca8" },
+    { name = "std", git = "https://github.com/orchestra-dev/std.git?rev=410d883b4f7fe77433eeec6f9f904348d48d275b" },
 ]
 
 [package.metadata.requires-dev]
 dev = [
     { name = "basedpyright" },
-    { name = "coverage" },
     { name = "hypothesis" },
     { name = "import-linter" },
     { name = "mutmut", marker = "sys_platform != 'win32'" },
@@ -806,7 +792,6 @@ dependencies = [
 [package.dev-dependencies]
 dev = [
     { name = "basedpyright" },
-    { name = "coverage" },
     { name = "hypothesis" },
     { name = "import-linter" },
     { name = "mutmut", marker = "sys_platform != 'win32'" },
@@ -820,7 +805,7 @@ dev = [
 requires-dist = [
     { name = "checks", editable = "checks" },
     { name = "pydantic", specifier = ">=2.13" },
-    { name = "std", git = "https://github.com/orchestra-dev/std.git?rev=885bd56e790c2d929ae984c7492f457bc3524ca8" },
+    { name = "std", git = "https://github.com/orchestra-dev/std.git?rev=410d883b4f7fe77433eeec6f9f904348d48d275b" },
     { name = "tree-sitter", specifier = ">=0.27.0" },
     { name = "tree-sitter-typescript", specifier = ">=0.23.2" },
 ]
@@ -828,7 +813,6 @@ requires-dist = [
 [package.metadata.requires-dev]
 dev = [
     { name = "basedpyright" },
-    { name = "coverage" },
     { name = "hypothesis" },
     { name = "import-linter" },
     { name = "mutmut", marker = "sys_platform != 'win32'" },
@@ -841,7 +825,7 @@ dev = [
 [[package]]
 name = "std"
 version = "0.1.0"
-source = { git = "https://github.com/orchestra-dev/std.git?rev=885bd56e790c2d929ae984c7492f457bc3524ca8#885bd56e790c2d929ae984c7492f457bc3524ca8" }
+source = { git = "https://github.com/orchestra-dev/std.git?rev=410d883b4f7fe77433eeec6f9f904348d48d275b#410d883b4f7fe77433eeec6f9f904348d48d275b" }
 dependencies = [
     { name = "pydantic" },
 ]

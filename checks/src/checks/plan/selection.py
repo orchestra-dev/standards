@@ -4,10 +4,16 @@ lazy from collections.abc import Mapping, Sequence
 
 from std.collections import FrozenList, FrozenOrderedSet
 from std.record import record
-lazy from librarian.core.keys import Key
 
-from checks.base.values import Failed, Passed, Reason, Skipped, Status, Verdict
-from checks.plan import reads
+from checks.base.values import (
+    Failed,
+    Finding,
+    Passed,
+    Reason,
+    Skipped,
+    Status,
+    Verdict,
+)
 from checks.plan.command_checks import CommandCheck, CommandChecks
 from checks.plan.declaration import Check, Context
 from checks.plan.results import (
@@ -18,13 +24,14 @@ from checks.plan.results import (
     Kind,
     LanguageCheckResult,
     LoggedRun,
+    Recalled,
     Recorded,
     Unproven,
 )
-lazy from checks.plan.reads import Keyed, Passes, Subject
+lazy from checks.plan.units import Keyed, Standing
 
 type Mode = Literal["run", "verify"]
-type Action = Literal["run", "recorded", "unproven", "declared"]
+type Action = Literal["run", "recorded", "recalled", "unproven", "declared"]
 type Stage = Literal["fast", "slow", "all"]
 
 COMMAND_CHECK: Final = "command"
@@ -53,12 +60,14 @@ class Project:
 @record
 class Scoped:
     scope: str
-    keyed: Keyed[Subject, Key] | None
+    keyed: Keyed | None
     action: Action
+    findings: FrozenList[Finding] = field(default_factory=FrozenList)
 
     @property
-    def key(self) -> Key | None:
-        return self.keyed.key if self.keyed is not None else None
+    def key(self) -> str | None:
+        keys = self.keyed.keys.values() if self.keyed is not None else ()
+        return " ".join(keys) or None
 
 
 @final
@@ -141,31 +150,31 @@ def selection_errors(
     ))
 
 
-def action(selection: Selection, *, proven: bool) -> Action:
-    if proven:
+def action(selection: Selection, *, standing: Standing | None) -> Action:
+    if standing is not None and standing.passed:
         return "recorded"
+    if standing is not None and standing.failed is not None:
+        return "recalled"
     return "unproven" if selection.mode == "verify" else "run"
 
 
 def scoped_units(
-    selection: Selection, *, passes: Passes | None
+    selection: Selection, *, standings: Sequence[Standing] | None
 ) -> FrozenList[Scoped]:
-    if passes is None:
+    if standings is None:
         return FrozenList((
             Scoped(
-                scope=WHOLE, keyed=None, action=action(selection, proven=False)
+                scope=WHOLE, keyed=None, action=action(selection, standing=None)
             ),
         ))
     return FrozenList(
         Scoped(
-            scope=reads.named(keyed.unit.subject),
-            keyed=keyed,
-            action=action(
-                selection,
-                proven=isinstance(passes.standing(keyed), reads.Recorded),
-            ),
+            scope=standing.keyed.scope,
+            keyed=standing.keyed,
+            action=action(selection, standing=standing),
+            findings=standing.findings,
         )
-        for keyed in passes.keyed
+        for standing in standings
     )
 
 
@@ -188,10 +197,12 @@ def credited(verdict: Verdict, *, scope: str) -> Verdict:
     return replace(verdict, findings=own) if own is not None else verdict
 
 
-def settled_decision(action: Action) -> Recorded | Unproven | None:
+def settled_decision(action: Action) -> Recorded | Recalled | Unproven | None:
     match action:
         case "recorded":
             return Recorded()
+        case "recalled":
+            return Recalled()
         case "unproven":
             return Unproven()
         case "run" | "declared":
@@ -206,7 +217,7 @@ def settled_result(
     language: str,
     name: str,
     scoped: Scoped,
-    decision: Recorded | Unproven,
+    decision: Recorded | Recalled | Unproven,
 ) -> CheckResult:
     match kind:
         case "check":
@@ -216,7 +227,7 @@ def settled_result(
                 scope=scoped.scope,
                 key=scoped.key,
                 decision=decision,
-                findings=(),
+                findings=scoped.findings,
             )
         case "command":
             return CommandCheckResult(
@@ -225,7 +236,7 @@ def settled_result(
                 scope=scoped.scope,
                 key=scoped.key,
                 decision=decision,
-                findings=(),
+                findings=scoped.findings,
             )
         case _:
             assert_never(kind)
@@ -267,12 +278,12 @@ def planned_check(
     selection: Selection,
     *,
     project: Project,
-    passes: Passes | None,
+    standings: Sequence[Standing] | None,
     check: Check,
 ) -> Planned[Check]:
     if isinstance(check.run, Verdict):
         return declared_check(project, check=check, verdict=check.run)
-    scopes = scoped_units(selection, passes=passes)
+    scopes = scoped_units(selection, standings=standings)
     return Planned(
         declared=check,
         scopes=scopes,
@@ -286,10 +297,10 @@ def planned_command_check(
     selection: Selection,
     *,
     project: Project,
-    passes: Passes | None,
+    standings: Sequence[Standing] | None,
     check: CommandCheck,
 ) -> Planned[CommandCheck]:
-    scopes = scoped_units(selection, passes=passes)
+    scopes = scoped_units(selection, standings=standings)
     return Planned(
         declared=check,
         scopes=scopes,
@@ -318,7 +329,7 @@ def failed_reason(decision: Decision) -> FrozenList[Reason | None]:
     match decision:
         case Judged(status=Failed(reason=reason)):
             return FrozenList((reason,))
-        case Judged() | LoggedRun() | Recorded() | Unproven():
+        case Judged() | LoggedRun() | Recorded() | Recalled() | Unproven():
             return FrozenList()
         case _:
             assert_never(decision)
@@ -362,11 +373,10 @@ def unproven(
             return FrozenList()
 
 
-def passes_for(
-    passes: Mapping[str, Passes] | None, *, name: str
-) -> Passes | None:
-    empty = reads.Passes(keyed=FrozenList(), recorded=FrozenOrderedSet())
-    return passes.get(name, empty) if passes is not None else None
+def standings_for(
+    standings: Mapping[str, Sequence[Standing]] | None, *, name: str
+) -> Sequence[Standing] | None:
+    return standings.get(name, ()) if standings is not None else None
 
 
 def plan(
@@ -374,7 +384,7 @@ def plan(
     *,
     project: Project,
     checks: Sequence[Check],
-    passes: Mapping[str, Passes] | None,
+    standings: Mapping[str, Sequence[Standing]] | None,
 ) -> Plan:
     errors = selection_errors(selection, project=project, checks=checks)
     if errors:
@@ -384,8 +394,8 @@ def plan(
         planned_check(
             selection,
             project=project,
-            passes=passes_for(
-                passes, name=check_name(language, check=check.name)
+            standings=standings_for(
+                standings, name=check_name(language, check=check.name)
             ),
             check=check,
         )
@@ -396,8 +406,8 @@ def plan(
         planned_command_check(
             selection,
             project=project,
-            passes=passes_for(
-                passes, name=command_check_name(language, check=check)
+            standings=standings_for(
+                standings, name=command_check_name(language, check=check)
             ),
             check=check,
         )

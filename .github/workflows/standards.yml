@@ -30,8 +30,14 @@ jobs:
           version: ${{ steps.pins.outputs.UV }}
           python-version: ${{ steps.pins.outputs.PYTHON }}
 
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: ${{ steps.pins.outputs.NODE }}
+
       - env:
           PYTHON: ${{ steps.pins.outputs.PYTHON }}
         run: uv python install "$PYTHON"
 
-      - run: uv run --frozen -q --all-packages --project checks python -I -m checks verify
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: uv run --frozen -q --all-packages --project checks python -I -m checks verify

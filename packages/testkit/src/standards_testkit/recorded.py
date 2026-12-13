@@ -113,7 +113,7 @@ def recording_of(
                 )
             )
         case Err():
-            return found
+            return Err(found.error)
         case _:
             assert_never(found)
 

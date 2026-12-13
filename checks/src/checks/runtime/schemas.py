@@ -3,7 +3,7 @@ from typing import Final, Literal, Protocol, assert_never
 lazy from collections.abc import Callable, Sequence
 
 from std.collections import FrozenOrderedDict
-from std.decode import decode_json, decode_toml
+from std.decode import decoded_json, decoded_toml
 from std.result import Err, Result
 from std.schema import JsonValue, Malformed
 
@@ -42,9 +42,9 @@ class Want(Protocol):
 def reader(form: Form) -> Reader:
     match form:
         case "json":
-            return decode_json
+            return decoded_json
         case "toml":
-            return decode_toml
+            return decoded_toml
         case "yaml":
             return decode_yaml
         case "data":

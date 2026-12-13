@@ -16,7 +16,7 @@ from checks.runtime import package
 from checks.runtime.shell import Shell
 from checks.runtime.stream import RunResult
 from std.collections import FrozenList, FrozenOrderedDict
-from std.decode import decode_json
+from std.decode import decoded_json
 lazy from checks.base.pins import PinName, Pins
 
 from standards_testkit.catalogued import NO_RECORDS, Recorded
@@ -68,12 +68,12 @@ class Recorder:
 
 
 def decoded(text: str) -> Recording:
-    return ok(decode_json(text, schema=Recording))
+    return ok(decoded_json(text, schema=Recording))
 
 
 def run_logs(output: str) -> str:
     (logs,) = (
-        ok(decode_json(line, schema=RunResult)).logs
+        ok(decoded_json(line, schema=RunResult)).logs
         for line in output.splitlines()
         if line.endswith('"record":"run"}')
     )

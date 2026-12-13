@@ -1,5 +1,4 @@
 from functools import partial
-from pathlib import PurePosixPath
 from typing import Final
 lazy from collections.abc import Mapping, Sequence
 
@@ -7,7 +6,7 @@ from checks.languages.shared import standard_run, standard_wanted
 from checks.runtime import schemas
 from standards_testkit.helpers import manifests, ok
 from std.collections import FrozenList, FrozenOrderedDict
-from std.decode import decode_json
+from std.decode import decoded_json
 from std.result import Err, Result
 lazy from checks.base.exceptions import Exceptions
 lazy from checks.base.values import Finding, Outcome
@@ -17,14 +16,12 @@ lazy from std.schema import Malformed
 from standards_typescript.languages import payloads, typescript
 from standards_typescript.rules import (
     layering,
-    mutation,
     staleness,
     tool_config,
     tool_output,
 )
 from standards_typescript.rules.knip import KnipSetup, run, wanted
 from standards_typescript.rules.layering import Mapped
-from standards_typescript.rules.mutation import MutationRun
 from standards_typescript.rules.staleness import Audit, LintAudit, LintReport
 from standards_typescript.rules.tool_config import OxlintRead, StrykerConfig
 
@@ -40,7 +37,7 @@ def layer_maps(
     texts: Mapping[str, str],
 ) -> FrozenOrderedDict[str, Result[Sequence[Mapped], Malformed]]:
     return FrozenOrderedDict(
-        (path, decode_json(text, schema=Sequence[Mapped]))
+        (path, decoded_json(text, schema=Sequence[Mapped]))
         for path, text in texts.items()
     )
 
@@ -54,11 +51,9 @@ def stryker_config_of(
 
 
 def mutation_exclusions(
-    exceptions: Exceptions, texts: Mapping[str, str], *, audit: bool
+    texts: Mapping[str, str],
 ) -> Result[FrozenList[str], Malformed]:
-    return tool_config.mutation_exclusions(
-        exceptions, layer_maps=layer_maps(texts), audit=audit
-    )
+    return tool_config.mutation_exclusions(layer_maps(texts))
 
 
 def oxlint_read(texts: Mapping[str, str]) -> OxlintRead:
@@ -107,7 +102,7 @@ def knip_run(
 
 def audit(report: str, scope: str) -> Audit:
     return Audit(
-        report=decode_json(report, schema=LintReport),
+        report=decoded_json(report, schema=LintReport),
         scope=typescript.listed_paths(scope),
     )
 
@@ -121,17 +116,6 @@ def lint_audit(
         untyped_rules=payloads.decode_lint_rules(rules)
         if rules is not None
         else None,
-    )
-
-
-def mutation_run(
-    report: str, scope: str, cwd: str, files: Sequence[str]
-) -> MutationRun:
-    return MutationRun(
-        report=decode_json(report, schema=mutation.MutationReport),
-        scope=decode_json(scope, schema=list[str]),
-        cwd=cwd,
-        files=FrozenList(map(PurePosixPath, files)),
     )
 
 

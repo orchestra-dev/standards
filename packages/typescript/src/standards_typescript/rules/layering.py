@@ -215,7 +215,7 @@ def package_at(
     path = manifest(folder)
     loaded = load_package_json(manifests.get(path), path=path)
     if isinstance(loaded, Err):
-        return loaded
+        return Err(loaded.error)
     data = loaded.value
     value = data.layer
     layer = named_layer(value) if value is not None else UNDECLARED
@@ -242,11 +242,11 @@ def placed(
             ),
             Ok,
         )
-        else at
+        else Err(at.error)
         for file in files
     )
     if isinstance(found, Err):
-        return found
+        return Err(found.error)
     located = found.value
     return Ok(
         Placed(
@@ -311,7 +311,7 @@ def run(
 ) -> Result[Outcome, Malformed]:
     located = placed(files, manifests=manifests)
     if isinstance(located, Err):
-        return located
+        return Err(located.error)
     return Ok(placed_listing(located.value, ui=ui))
 
 

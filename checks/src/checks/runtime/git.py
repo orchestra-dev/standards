@@ -1,13 +1,9 @@
-import re
-from itertools import groupby
 from pathlib import Path
-from time import monotonic, sleep, time
-from typing import Final, final
-lazy from collections.abc import Container, Iterable, Mapping, Sequence
+from typing import Final
+lazy from collections.abc import Iterable, Mapping, Sequence
 
 import pygit2
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
-from std.record import record
 from std.result import Err, Ok, Result
 lazy from pygit2.enums import FileMode, FileStatus, RepositoryOpenFlag
 
@@ -27,14 +23,6 @@ IDENTITY: Final = FrozenList((
     "-c",
     f"user.email={EMAIL}",
 ))
-OID: Final = re.compile(r"[0-9a-f]{40}")
-SWAP_PATIENCE: Final = 30.0
-FIRST_PAUSE: Final = 0.001
-LONGEST_PAUSE: Final = 0.1
-LOCK_SETTLED: Final = 2.0
-PROCESSES: Final = Path("/proc")
-PROCESSES_OPEN: Final = PROCESSES / "self/fd"
-FAN: Final = 2
 SHEBANG: Final = b"#!/"
 EMPTY_TREE: Final = "4b825dc642cb6eb9a060e54bf8d69288fbee4904"
 
@@ -96,202 +84,6 @@ def origin_of(repo: Repository) -> str:
 
 def has_remote(repo: Repository, *, name: str) -> bool:
     return name in repo.remotes.names()
-
-
-def paths(tree: pygit2.Tree, *, prefix: str = "") -> FrozenList[str]:
-    return FrozenList(
-        path
-        for entry in tree
-        for path in (
-            paths(entry, prefix=f"{prefix}{entry.name}")
-            if isinstance(entry, pygit2.Tree)
-            else (f"{prefix}{entry.name}",)
-        )
-    )
-
-
-def annotated(repo: Repository, *, ref: str) -> FrozenList[str] | None:
-    try:
-        tree = repo.revparse_single(ref).peel(pygit2.Tree)
-    except KeyError:
-        return FrozenList()
-    except pygit2.GitError:
-        return None
-    return FrozenList(path for path in paths(tree) if OID.fullmatch(path))
-
-
-@final
-@record
-class Notes:
-    ref: str
-    message: str
-    texts: Mapping[str, str]
-
-
-type Blobs = Sequence[tuple[str, pygit2.Oid]]
-
-
-def folders(tree: pygit2.Tree | None) -> FrozenOrderedDict[str, pygit2.Tree]:
-    return FrozenOrderedDict(
-        (str(entry.name), entry)
-        for entry in tree or ()
-        if isinstance(entry, pygit2.Tree)
-    )
-
-
-def names(tree: pygit2.Tree | None) -> FrozenOrderedSet[str]:
-    return FrozenOrderedSet(str(entry.name) for entry in tree or ())
-
-
-def folder_of(pair: tuple[str, pygit2.Oid]) -> str:
-    name, _ = pair
-    return name[:FAN]
-
-
-def fans_out(
-    pair: tuple[str, pygit2.Oid],
-    *,
-    held: Container[str],
-    fanned: Container[str],
-) -> bool:
-    name, _ = pair
-    return name not in held and folder_of(pair) in fanned
-
-
-def builder(
-    repo: Repository, *, tree: pygit2.Tree | None
-) -> pygit2.TreeBuilder:
-    return repo.TreeBuilder(tree) if tree is not None else repo.TreeBuilder()
-
-
-def planted(
-    repo: Repository, *, tree: pygit2.Tree | None, blobs: Blobs
-) -> pygit2.Oid:
-    held, fanned = names(tree), folders(tree)
-    built = builder(repo, tree=tree)
-    deeper = FrozenList(
-        pair for pair in blobs if fans_out(pair, held=held, fanned=fanned)
-    )
-    for name, blob in blobs:
-        if not fans_out((name, blob), held=held, fanned=fanned):
-            built.insert(name, blob, FileMode.BLOB)
-    for folder, inside in groupby(deeper, key=folder_of):
-        rest = FrozenList((name[FAN:], blob) for name, blob in inside)
-        planted_folder = planted(repo, tree=fanned.get(folder), blobs=rest)
-        built.insert(folder, planted_folder, FileMode.TREE)
-    return built.write()
-
-
-def noted(
-    repo: Repository,
-    *,
-    who: pygit2.Signature,
-    old: pygit2.Reference | None,
-    notes: Notes,
-) -> pygit2.Oid:
-    parent = old.peel(pygit2.Commit) if old is not None else None
-    made = FrozenOrderedDict(
-        (text, repo.create_blob(text.encode()))
-        for text in FrozenOrderedSet(notes.texts.values())
-    )
-    blobs = FrozenList(
-        sorted(
-            (name, blob)
-            for name, text in notes.texts.items()
-            for blob in (made.get(text),)
-            if blob is not None
-        )
-    )
-    tree = planted(
-        repo, tree=parent.tree if parent is not None else None, blobs=blobs
-    )
-    return repo.create_commit(
-        None,
-        who,
-        who,
-        notes.message,
-        tree,
-        [parent.id] if parent is not None else [],
-    )
-
-
-def swap(repo: Repository, *, who: pygit2.Signature, notes: Notes) -> None:
-    with repo.transaction() as locked:
-        locked.lock_ref(notes.ref)
-        old = repo.references.get(notes.ref)
-        new = noted(repo, who=who, old=old, notes=notes)
-        locked.set_target(notes.ref, new)
-
-
-def written(repo: Repository, *, notes: Notes) -> bool:
-    try:
-        swap(repo, who=pygit2.Signature(NAME, EMAIL), notes=notes)
-    except pygit2.GitError, OSError:
-        return False
-    return True
-
-
-def common_folder(repo: Repository) -> Path:
-    folder = Path(repo.path)
-    linked = folder / "commondir"
-    if not linked.is_file():
-        return folder
-    return (folder / linked.read_text(encoding="utf-8").strip()).resolve()
-
-
-def opened_file(handle: Path) -> str | None:
-    try:
-        return str(handle.readlink())
-    except OSError:
-        return None
-
-
-def open_anywhere(path: Path) -> bool:
-    return not PROCESSES_OPEN.is_dir() or any(
-        opened_file(handle) == str(path)
-        for handle in PROCESSES.glob("[0-9]*/fd/*")
-    )
-
-
-def abandoned(lock: Path, *, now: float) -> bool:
-    try:
-        age = now - lock.stat().st_mtime
-    except OSError:
-        return False
-    return age > LOCK_SETTLED and not open_anywhere(lock)
-
-
-def recover(repo: Repository, *, ref: str) -> None:
-    lock = common_folder(repo) / f"{ref}.lock"
-    if abandoned(lock, now=time()):
-        lock.unlink(missing_ok=True)
-
-
-def annotate(
-    repo: Repository, *, notes: Notes, patience: float = SWAP_PATIENCE
-) -> bool:
-    return retried(
-        repo, notes=notes, until=monotonic() + patience, pause=FIRST_PAUSE
-    )
-
-
-def retried(
-    repo: Repository, *, notes: Notes, until: float, pause: float
-) -> bool:
-    return written(repo, notes=notes) or (
-        monotonic() < until
-        and waited(repo, notes=notes, until=until, pause=pause)
-    )
-
-
-def waited(
-    repo: Repository, *, notes: Notes, until: float, pause: float
-) -> bool:
-    recover(repo, ref=notes.ref)
-    sleep(pause)
-    return retried(
-        repo, notes=notes, until=until, pause=min(pause * 2, LONGEST_PAUSE)
-    )
 
 
 def entry(item: pygit2.IndexEntry, *, stage: int = 0) -> Entry:
@@ -356,7 +148,7 @@ def gitlink(
 ) -> Result[pygit2.IndexEntry, GitFailure]:
     commit = commit_of(folder)
     if isinstance(commit, Err):
-        return commit
+        return Err(commit.error)
     try:
         return Ok(pygit2.IndexEntry(path, commit.value, FileMode.COMMIT))
     except pygit2.GitError as failure:
@@ -426,7 +218,7 @@ def ignored(repo: Repository, *, tracked: Iterable[Entry]) -> FrozenList[str]:
 def snapshot(directory: str) -> Result[Snapshot, GitFailure]:
     found = repository(directory)
     if isinstance(found, Err):
-        return found
+        return Err(found.error)
     repo = found.value
     if repo.is_bare:
         return Err(GitFailure(message=f"{repo.path} has no worktree"))
@@ -470,7 +262,7 @@ def shebangs(
 ) -> Result[FrozenOrderedDict[str, str], GitFailure]:
     repo = repository(root)
     if isinstance(repo, Err):
-        return repo
+        return Err(repo.error)
     return Ok(
         headed(
             (listed.path, blob.data)
@@ -486,7 +278,7 @@ def scripts(
 ) -> Result[FrozenOrderedSet[str], GitFailure]:
     found = shebangs(root, among=among)
     if isinstance(found, Err):
-        return found
+        return Err(found.error)
     return Ok(FrozenOrderedSet(found.value))
 
 

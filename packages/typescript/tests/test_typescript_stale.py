@@ -1,22 +1,25 @@
 from json import dumps
-from pathlib import PurePosixPath
 from typing import Final
 lazy from collections.abc import Mapping, Sequence
 
 import pytest
 from checks.base.mutation import Tally
-from checks.base.schema import EMPTY_MAPPING
-from checks.base.values import Finding, Outcome
+from checks.base.values import Outcome
+from checks.plan.declaration import Definition
 from standards_testkit.helpers import entry, excepted, load, ok
 from std.collections import FrozenList, FrozenOrderedDict
-from std.result import Ok, Result
+from std.result import Result
 from std.schema import JsonValue, Malformed
 lazy from checks.base.exceptions import Exceptions
 
 from standards_typescript.rules import layering, mutation, staleness
-from standards_typescript.rules.layering import Layer, Mapped
-from standards_typescript.rules.mutation import MutationReport, MutationRun
-from tests.texts import audit, lint_audit, mutation_run, refusal, stale_knip
+from standards_typescript.rules.reports import (
+    Line,
+    StrykerFile,
+    StrykerLocation,
+    StrykerMutant,
+)
+from tests.texts import audit, lint_audit, refusal, stale_knip
 lazy from standards_typescript.rules.staleness import LintAudit
 
 PATH: Final = "src/a.ts"
@@ -49,13 +52,6 @@ def linted(
     texts: Mapping[str, str], *files: str, imports: bool = False
 ) -> Outcome:
     return ok(lint_result(texts, *files, imports=imports))
-
-
-def mutated(texts: Mapping[str, str], cwd: str = "") -> Outcome:
-    ran = mutation_run(
-        texts.get(MAIN, ""), texts.get(MAIN_FILES, ""), cwd, FrozenList((PATH,))
-    )
-    return ok(mutation.mutation(ran, exceptions=excepted(texts)))
 
 
 def stale_unused(reports: Sequence[str], exceptions: Exceptions) -> Outcome:
@@ -162,53 +158,6 @@ def test_knip_uses_findings_from_both_modes_for_a_broad_exception() -> None:
         "Found 2 issues",
     )
     assert stale_unused(reports, load("")).status == 0
-
-
-def test_a_file_below_the_score_keeps_a_mutation_exception_live() -> None:
-    texts = FrozenOrderedDict({
-        EXCEPTIONS: entry(GLOB, rule="mutation"),
-        MAIN_FILES: dumps(FrozenList((PATH,)), default=dict),
-    })
-    for statuses, status in (
-        (("Survived",), 0),
-        (("NoCoverage",), 0),
-        (("Killed", "Killed", "Killed", "Survived"), 0),
-        (("Killed",), 1),
-        (("Killed", "Timeout", "Killed", "Killed", "Survived"), 1),
-    ):
-        mutants = FrozenList(
-            FrozenOrderedDict({"status": found}) for found in statuses
-        )
-        report = dumps(
-            FrozenOrderedDict({
-                "files": FrozenOrderedDict({
-                    PATH: FrozenOrderedDict({"mutants": mutants})
-                })
-            }),
-            default=dict,
-        )
-        assert (
-            mutated(FrozenOrderedDict({**texts, MAIN: report})).status == status
-        )
-
-
-def test_a_mutation_exception_stays_unjudged_when_its_file_is_outside_the_mutate_scope() -> (
-    None
-):
-    texts = FrozenOrderedDict({
-        EXCEPTIONS: entry(PATH, rule="mutation"),
-        MAIN: '{"files":{}}',
-        MAIN_FILES: "[]",
-    })
-    assert mutated(texts).status == 0
-    done = mutated(
-        FrozenOrderedDict({
-            **texts,
-            MAIN_FILES: dumps(FrozenList((f"/project/{PATH}",)), default=dict),
-        }),
-        "/project",
-    )
-    assert done.status == 1
 
 
 def test_untyped_lint_leaves_a_type_aware_exception_unjudged() -> None:
@@ -413,112 +362,56 @@ def test_an_unaudited_file_leaves_a_standard_exception_unjudged() -> None:
     assert linted(texts, PATH, skipped, imports=True).status == 0
 
 
-def mapped(layer: Layer, path: str) -> Mapped:
-    return Mapped(layer=layer, folder=".", path=PurePosixPath(path))
-
-
-def test_only_unmutated_core_files_leave_mutation_exceptions_unjudged() -> None:
-    core, shell = "src/core.ts", "src/shell.ts"
-    ran = MutationRun(
-        report=Ok(MutationReport(files=FrozenOrderedDict())),
-        scope=Ok(()),
-        cwd="",
-        layer_maps=FrozenList((
-            Ok(
-                FrozenList((
-                    mapped(Layer.CORE, core),
-                    mapped(Layer.SHELL, shell),
-                ))
-            ),
-        )),
-    )
-    texts = FrozenOrderedDict({
-        EXCEPTIONS: entry(core, rule="mutation") + entry(shell, rule="mutation")
-    })
-    assert ok(mutation.mutation(ran, exceptions=excepted(texts))).lines == (
-        stale_lint(shell, "mutation"),
-        "Found 1 issues",
+def definition(name: str, *, lines: tuple[int, int]) -> Definition:
+    first, last = lines
+    return Definition(
+        scope=f"src/x.ts::{name}",
+        path="src/x.ts",
+        name=FrozenList((name,)),
+        first=first,
+        last=last,
     )
 
 
-def test_a_pending_mutant_leaves_its_file_unjudged() -> None:
-    texts = FrozenOrderedDict({
-        EXCEPTIONS: entry(PATH, rule="mutation"),
-        MAIN_FILES: dumps(FrozenList((PATH,)), default=dict),
-    })
-    for status, lines in (
-        ("Pending", ()),
-        ("Killed", (stale_lint(PATH, "mutation"), "Found 1 issues")),
-    ):
-        report = dumps(
-            FrozenOrderedDict({
-                "files": FrozenOrderedDict({
-                    f"./{PATH}": FrozenOrderedDict({
-                        "mutants": FrozenList((
-                            FrozenOrderedDict({"status": status}),
-                        ))
-                    })
-                })
-            }),
-            default=dict,
+def stryker_file(*statuses: tuple[str, int]) -> StrykerFile:
+    return StrykerFile(
+        mutants=FrozenList(
+            StrykerMutant(
+                mutator_name="EqualityOperator",
+                status=status,
+                location=StrykerLocation(start=Line(line=line)),
+            )
+            for status, line in statuses
         )
-        assert (
-            mutated(FrozenOrderedDict({**texts, MAIN: report})).lines == lines
+    )
+
+
+def test_each_definition_scores_the_mutants_inside_it() -> None:
+    outer, inner = (
+        definition("outer", lines=(1, 9)),
+        definition("inner", lines=(3, 5)),
+    )
+    files = FrozenOrderedDict({
+        "/w/src/x.ts": stryker_file(
+            ("Killed", 1), ("Killed", 2), ("Survived", 4), ("Killed", 8)
         )
-
-
-@pytest.mark.parametrize(
-    ("paths", "passed"),
-    FrozenList((((), ("src/y.ts",)), ((EXCEPTIONS,), ()), ((None,), ()))),
-)
-def test_a_selected_script_passes_mutation_when_it_reaches_the_score(
-    paths: Sequence[str | None], passed: Sequence[str]
-) -> None:
-    scores = FrozenOrderedDict({
-        "src/x.ts": Tally(killed=3, survived=1),
-        "src/y.ts": Tally(killed=4, survived=1),
     })
-    findings = FrozenList(
-        Finding(
-            rule="stale",
-            message="x",
-            path=PurePosixPath(path) if path else None,
-        )
-        for path in paths
+    mutants = mutation.function_mutants(
+        files, root="/w", definitions=(outer, inner)
     )
-    selected = ("src/x.ts", "src/y.ts")
-    assert (
-        mutation.credited(scores, findings=findings, selected=selected)
-        == passed
+    assert FrozenList(each.tally for each in mutants) == (
+        Tally(killed=3),
+        Tally(survived=1),
     )
-    assert (
-        mutation.credited(EMPTY_MAPPING, findings=(), selected=selected) == ()
+    outcome = mutation.scored(mutants, status=0)
+    assert outcome.status == 0
+    assert outcome.lines == (
+        "src/x.ts::outer: 3 killed, 0 survived, 0 untested",
+        "src/x.ts::inner: 0 killed, 1 survived, 0 untested",
+        "src/x.ts::inner: EqualityOperator mutant survived (line 4)",
     )
-
-
-def test_a_script_scores_its_counted_mutants() -> None:
-    survivor = Finding(
-        rule="stryker/Survived",
-        message="x",
-        path=PurePosixPath("src/x.ts"),
-        line=1,
-    )
-    scores = FrozenOrderedDict({"src/x.ts": Tally(killed=4, survived=1)})
-    outcome = mutation.scored(scores, survivors=(survivor,), status=0)
-    assert outcome == Outcome(
-        lines=FrozenList((
-            "src/x.ts: kill score 80% (4 of 5 counted mutants killed) passes",
-        )),
-        findings=FrozenList((survivor,)),
-    )
-    assert mutation.scored(
-        FrozenOrderedDict({"src/x.ts": Tally(killed=3, survived=1)}),
-        survivors=(),
-        status=0,
-    ).status
-    assert mutation.owned(
-        (survivor,), selected=("src/x.ts", "src/y.ts")
-    ) == FrozenOrderedDict({"src/x.ts": (survivor,), "src/y.ts": ()})
+    assert outcome.findings == ()
+    assert mutation.scored(mutants, status=1).status == 1
 
 
 @pytest.mark.parametrize(

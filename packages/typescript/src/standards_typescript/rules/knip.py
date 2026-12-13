@@ -173,7 +173,7 @@ def config_at(
 ) -> Result[Config, Malformed]:
     raw = decoded(records, schema=JSON_TABLE, source=source, origin=path)
     if isinstance(raw, Err):
-        return raw
+        return Err(raw.error)
     fields = decoded(
         records,
         schema=KNIP_FIELDS,
@@ -181,7 +181,7 @@ def config_at(
         origin=path,
     )
     if isinstance(fields, Err):
-        return fields
+        return Err(fields.error)
     return Ok(
         Config(path=PurePosixPath(path), table=raw.value, fields=fields.value)
     )
@@ -372,7 +372,7 @@ def tests_config(
 ) -> Result[Mapping[str, JsonValue], Malformed]:
     found = config_of(texts, records=records)
     if isinstance(found, Err):
-        return found
+        return Err(found.error)
     config = ignored(found.value, exceptions=exceptions)
     items = named_items(exceptions)
     if not items:
@@ -433,12 +433,12 @@ def production_config(
 ) -> Result[Mapping[str, JsonValue], Malformed]:
     found = config_of(texts, records=records)
     if isinstance(found, Err):
-        return found
+        return Err(found.error)
     manifest = load_package_json(
         recorded(records, schema=PACKAGE_MANIFEST, source=texts.get(MANIFEST))
     )
     if isinstance(manifest, Err):
-        return manifest
+        return Err(manifest.error)
     config = found.value
     return Ok(
         FrozenOrderedDict({
@@ -536,7 +536,7 @@ def run(
         records=records,
     )
     if isinstance(configured, Err):
-        return configured
+        return Err(configured.error)
     config = with_fallback_stryker(configured.value, paths=setup.fallbacks)
     return Ok(
         Outcome(
@@ -578,7 +578,7 @@ def stale(
     hints: Result[Sequence[KnipHint], Malformed], *, exceptions: Exceptions
 ) -> Result[Outcome, Malformed]:
     if isinstance(hints, Err):
-        return hints
+        return Err(hints.error)
     paths = manifests(exceptions)
     issues = FrozenList(
         Issue(

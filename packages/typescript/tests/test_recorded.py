@@ -6,6 +6,6 @@ from tests.cases import RECORDED
 from tests.record import COMMAND
 
 
-def test_each_recording_names_the_tool_versions_tools_env_pins() -> None:
+def test_each_typescript_recording_names_the_pinned_tool_versions() -> None:
     versions = PINS
     assert FrozenList(stale(RECORDED, versions=versions, command=COMMAND)) == ()

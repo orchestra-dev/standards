@@ -1,14 +1,13 @@
 from collections.abc import Mapping
-from dataclasses import field, replace
+from dataclasses import field
 from pathlib import PurePosixPath
 from typing import Final, Literal, final
 lazy from collections.abc import Sequence
 
-from checks.base.exceptions import FLAKY, MUTATION, Exceptions, RuleId
-from checks.base.globs import Glob
+from checks.base.exceptions import FLAKY, Exceptions, RuleId
 from checks.base.guidance import Guided, Topic
 from checks.base.mutation import Fate, Tally, tallied
-from checks.base.stale import issue_line, stale_exceptions, stale_finding
+from checks.base.stale import issue_line, stale_exceptions
 from checks.base.values import Finding, Outcome, summarized
 from std.collections import (
     FrozenList,
@@ -43,7 +42,6 @@ RETRIES: Final = FrozenOrderedSet((
     "rerunFailure",
     "rerunError",
 ))
-MISSED: Final = "cargo-mutants:missed"
 MUTATION_FATES: Final[FrozenOrderedDict[str, Fate]] = FrozenOrderedDict({
     "CaughtMutant": "killed",
     "Timeout": "killed",
@@ -157,11 +155,13 @@ def flaky_run(
     exceptions: Exceptions,
 ) -> Result[Outcome, Malformed]:
     listed = collected(
-        listing if isinstance(listing, Err) else Ok((glob, listing.value))
+        Err(listing.error)
+        if isinstance(listing, Err)
+        else Ok((glob, listing.value))
         for glob, listing in listings.items()
     )
     if isinstance(listed, Err):
-        return listed
+        return Err(listed.error)
     cases = junit_cases(report)
     finished = FrozenOrderedSet(
         (binary, case.attribute("name"))
@@ -232,7 +232,6 @@ class MutationReport:
 class MutantsRun:
     mutants: Result[Sequence[Mutant], Malformed]
     outcomes: Result[MutationReport, Malformed] | None = None
-    eligible: Result[Sequence[Mutant], Malformed] | None = None
 
 
 def mutation_trials(
@@ -256,24 +255,6 @@ def mutation_trials(
     return trials
 
 
-def mutation_path_matches(path: PurePosixPath, *, glob: Glob) -> bool:
-    return (
-        glob.matches(path)
-        if len(glob.parts) > 1
-        else any(glob.matches(PurePosixPath(part)) for part in path.parts)
-    )
-
-
-def mutant_finding(item: Mutant) -> Finding:
-    line = item.span.start.line if item.span else None
-    return Finding(
-        rule=MISSED,
-        message=item.name,
-        path=PurePosixPath(item.file.as_posix()),
-        line=line,
-    )
-
-
 def package_scores(
     trials: Sequence[tuple[Mutant, str]],
 ) -> FrozenOrderedDict[str, Tally]:
@@ -294,26 +275,17 @@ def package_scores(
     )
 
 
-def failing_packages(scores: Mapping[str, Tally]) -> FrozenOrderedSet[str]:
-    return FrozenOrderedSet(
-        package for package, tally in scores.items() if not tally.passes()
-    )
-
-
-def mutation_run(
-    ran: MutantsRun, *, exceptions: Exceptions
-) -> Result[Outcome, Malformed]:
+def mutation_run(ran: MutantsRun) -> Result[Outcome, Malformed]:
     if isinstance(ran.mutants, Err):
-        return ran.mutants
-    discovered = ran.mutants.value
+        return Err(ran.mutants.error)
     report = (
         ran.outcomes
         if ran.outcomes is not None
         else Ok(MutationReport(outcomes=FrozenList()))
     )
     if isinstance(report, Err):
-        return report
-    trials = mutation_trials(discovered, report=report.value)
+        return Err(report.error)
+    trials = mutation_trials(ran.mutants.value, report=report.value)
     if trials is None:
         return Ok(
             summarized(
@@ -322,72 +294,18 @@ def mutation_run(
                 ))
             )
         )
-    eligible = ran.eligible if ran.eligible is not None else Ok(())
-    if isinstance(eligible, Err):
-        return eligible
-    omitted = FrozenOrderedSet(eligible.value) - FrozenOrderedSet(discovered)
-    entries = FrozenList(
-        entry for entry in exceptions.entries if entry.rule == MUTATION
-    )
-    counted = FrozenList(
-        (item, summary)
-        for item, summary in trials
-        if not any(
-            mutation_path_matches(item.file, glob=entry.path)
-            for entry in entries
-        )
-    )
-    scores = package_scores(counted)
-    failing = failing_packages(scores)
-    unexcused = failing_packages(package_scores(trials))
-    missed = FrozenList(
-        item for item, summary in counted if summary == "MissedMutant"
-    )
-    uncertain = (
-        *(item.file for item in omitted),
-        *(
-            item.file
-            for item, summary in trials
-            if summary == "MissedMutant" and item.package in unexcused
-        ),
-    )
-    issues = stale_exceptions(
-        FrozenList(
-            entry
-            for entry in entries
-            if not any(
-                mutation_path_matches(file, glob=entry.path)
-                for file in uncertain
-            )
-        )
-    )
-    reported = FrozenList(
-        mutant_finding(item) for item in missed if item.package in failing
-    )
-    outcome = summarized(
-        FrozenList((
-            *(
-                f"{found.path}: {found.message}; fix: add a test that catches the mutant, or a `mutation` exception with its reason"
-                for found in reported
-            ),
-            *map(issue_line, issues),
-        ))
-    )
     return Ok(
-        replace(
-            outcome,
+        Outcome(
             lines=FrozenList((
                 *(
                     f"{package}: {tally.text()}"
-                    for package, tally in scores.items()
+                    for package, tally in package_scores(trials).items()
                 ),
                 *(
                     f"{item.file}: {item.name}: missed"
-                    for item in missed
-                    if item.package not in failing
+                    for item, summary in trials
+                    if summary == "MissedMutant"
                 ),
-                *outcome.lines,
-            )),
-            findings=FrozenList((*reported, *map(stale_finding, issues))),
+            ))
         )
     )

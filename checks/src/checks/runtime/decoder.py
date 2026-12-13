@@ -6,7 +6,7 @@ from typing import Final, Protocol, final, override
 lazy from collections.abc import Callable, Mapping
 
 from std.collections import FrozenOrderedDict
-from std.decode import decode_json, validate
+from std.decode import decoded_json, validated
 from std.result import Err, Result
 from std.schema import JsonValue, Malformed
 lazy import yaml
@@ -24,7 +24,7 @@ class Reader(Protocol):
 
 def decode_env[T](text: str, *, schema: type[T]) -> Result[T, Malformed]:
     lines = FrozenOrderedDict(ENV_LINE.findall(text))
-    return decode_json(dumps(lines, default=dict), schema=schema)
+    return decoded_json(dumps(lines, default=dict), schema=schema)
 
 
 type YamlLoad = Callable[[str, type[yaml.SafeLoader]], object]
@@ -81,11 +81,11 @@ def decode_yaml[T](text: str, *, schema: type[T]) -> Result[T, Malformed]:
         contents = _yaml_contents(yaml.load, text=text)
     except yaml.YAMLError:
         return Err(Malformed(message="Invalid YAML"))
-    return validate(contents, schema=schema)
+    return validated(contents, schema=schema)
 
 
 def decode_data[T](text: str, *, schema: type[T]) -> Result[T, Malformed]:
-    parsed = decode_json(text, schema=Mapping[str, JsonValue])
+    parsed = decoded_json(text, schema=Mapping[str, JsonValue])
     if isinstance(parsed, Err):
-        return parsed
-    return validate(parsed.value, schema=schema)
+        return Err(parsed.error)
+    return validated(parsed.value, schema=schema)

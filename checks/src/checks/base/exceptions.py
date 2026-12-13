@@ -26,7 +26,6 @@ BINARIES: Final = "binaries"
 DEPENDENCIES: Final = "dependencies"
 LISTS: Final = FrozenOrderedSet((NAMES, BINARIES, DEPENDENCIES))
 FLAKY: Final = "flaky"
-MUTATION: Final = "mutation"
 COMMENT: Final = "comment"
 RECORD_FORMAT: Final = "record-format"
 MODE: Final = "mode"
@@ -43,7 +42,6 @@ PURITY: Final = re.compile(r"PUR\d{3}(?::[\w.]+)?")
 STRUCTURE_KEY: Final = re.compile(r"(STR\d{3})(?::([^:]+))?")
 NAMED: Final = FrozenOrderedSet((
     FLAKY,
-    MUTATION,
     COMMENT,
     RECORD_FORMAT,
     MODE,
@@ -394,10 +392,10 @@ def parse_entry(
     )
     found = collected((names, binaries, dependencies))
     if isinstance(found, Err):
-        return found
+        return Err(found.error)
     count = parse_count(where, count=table.count)
     if isinstance(count, Err):
-        return count
+        return Err(count.error)
     named, binary, dependency = found.value
     return Ok(
         replace(

@@ -7,8 +7,6 @@ from std.collections import FrozenList
 lazy from checks.base.git_index import Entry
 lazy from checks.base.pins import Pins
 
-from standards_python.rules.mutmut import mutant_patterns
-
 CONFTEST: Final = "conftest.py"
 FULL_PROFILE: Final = re.compile(r'register_profile\(\s*"full"')
 IMPORTS: Final = (
@@ -57,9 +55,9 @@ def import_linter(pins: Pins, *, locked: bool) -> FrozenList[str]:
 
 
 def mutmut_run(
-    unmutated: Sequence[str], *, modules: Sequence[str], jobs: int
+    unmutated: Sequence[str], *, patterns: Sequence[str], jobs: int
 ) -> FrozenList[str]:
-    names = ("--max-children", str(jobs), *mutant_patterns(modules))
+    names = ("--max-children", str(jobs), *patterns)
     if not unmutated:
         return FrozenList((*UV_RUN, "mutmut", "run", *names))
     return FrozenList((

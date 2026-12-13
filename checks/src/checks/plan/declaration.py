@@ -6,13 +6,13 @@ lazy from collections.abc import Callable, Sequence
 from std.collections import FrozenList, FrozenOrderedDict
 from std.record import error, record
 
-from checks.plan.reads import CORPUS
+from checks.plan.units import PART
 from checks.plan.verdicts import NOT_STARTED
 lazy from checks.base.git_index import Taken
 lazy from checks.base.pins import PinName, Pins
 lazy from checks.base.sides import Files, Language, Side
 lazy from checks.base.values import Verdict
-lazy from checks.plan.reads import Keying
+lazy from checks.plan.units import Units
 
 type Launch = Callable[[Invocation], Finished]
 type Locate = Callable[[ProgramLookup], str | None]
@@ -27,10 +27,7 @@ class UnreadableError(Exception):
 
     @override
     def __str__(self) -> str:
-        return (
-            f"{self.path} is not UTF-8: {self.cause.reason}"
-            f" at byte {self.cause.start}"
-        )
+        return f"{self.path} is not UTF-8: {self.cause.reason} at byte {self.cause.start}"
 
 
 class Step(Protocol):
@@ -44,6 +41,35 @@ class Step(Protocol):
 @record
 class Whole:
     run: WholeStep
+
+
+@final
+@record
+class Definition:
+    scope: str
+    path: str
+    name: FrozenList[str]
+    first: int
+    last: int
+
+    def dotted(self) -> str:
+        return ".".join(self.name)
+
+    def lines(self) -> int:
+        return self.last - self.first + 1
+
+
+class DefinitionStep(Protocol):
+    @staticmethod
+    def __call__(
+        context: Context, /, *, definitions: Sequence[Definition]
+    ) -> Verdict: ...
+
+
+@final
+@record
+class PerDefinition:
+    run: DefinitionStep
 
 
 @final
@@ -123,20 +149,32 @@ def program_path(command: Command) -> str:
 
 @final
 @record
+class Checker:
+    module: str
+    qualname: str
+
+
+@final
+@record
 class Rule[Judge]:
     judge: Judge
-    keying: Keying = CORPUS
+    units: Units = PART
     side: Side | None = None
     tools: FrozenList[PinName] = field(default_factory=FrozenList)
+    shipped: FrozenList[str] = field(default_factory=FrozenList)
 
 
 @final
 @record
 class Check:
     name: str
-    run: Command | Step | Whole | Verdict
-    keying: Keying = CORPUS
+    run: Command | Step | Whole | PerDefinition | Verdict
+    checkers: FrozenList[Checker]
+    units: Units = PART
     tools: FrozenList[PinName] = field(default_factory=FrozenList)
+    toolchain: bool = False
+    shipped: FrozenList[str] = field(default_factory=FrozenList)
     side: Side | None = None
     parallel: bool = False
+    measure: bool = False
     fix: Command | Whole | None = None

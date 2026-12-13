@@ -13,7 +13,7 @@ from standards_testkit.fixes import (
     assert_names_the_fix,
 )
 from standards_testkit.helpers import GIT, PINS, STANDARDS, decode_json, pinned
-from standards_testkit.runner import FakeLanguage, loadable
+from standards_testkit.runner import FakeLanguage, loadable, recorded_in
 from standards_testkit.shells import AT_PINS, cache_at, faked, printed, shell
 from standards_testkit.worktrees import tracked
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
@@ -32,8 +32,7 @@ from checks.plan.declaration import (
 )
 from checks.plan.tools import Tool, probe
 from checks.plan.verdicts import NOT_STARTED
-from checks.runtime import notes
-from checks.runtime.git import IDENTITY, git, resolved
+from checks.runtime.git import git, resolved
 from checks.runtime.package import loaded
 from checks.runtime.pins import (
     RUNTIME,
@@ -44,7 +43,7 @@ from checks.runtime.pins import (
 )
 from checks.runtime.process import SUBPROCESSES
 from checks.runtime.runner import unkept
-from checks.runtime.stream import CheckLine, RunResult
+from checks.runtime.stream import CheckLine, Indexing, RunResult
 lazy from checks.base.sides import Language
 lazy from checks.plan.selection import Mode
 lazy from checks.runtime.package import Package
@@ -130,11 +129,17 @@ def test_a_part_runs_the_checks_of_its_language(
         Check(
             name="format",
             run=Verdict(status=Failed(reason=Reason(text="unasked"))),
+            checkers=FrozenList(),
         ),
-        Check(name="lint", run=Command(argv=FrozenList(("lint",)))),
+        Check(
+            name="lint",
+            run=Command(argv=FrozenList(("lint",))),
+            checkers=FrozenList(),
+        ),
         Check(
             name="types",
             run=Verdict(status=Skipped(reason=Reason(text="no uv.lock"))),
+            checkers=FrozenList(),
         ),
     )
     (tmp_path / "part").mkdir()
@@ -159,7 +164,10 @@ def test_a_part_runs_the_checks_of_its_language(
     )
     assert decode_json(second, schema=CheckLine).status == "skipped"
     assert decode_json(closing, schema=RunResult) == RunResult(
-        status="passed", errors=[], logs=str(Path(lint.logged.log).parent)
+        status="passed",
+        errors=[],
+        logs=str(Path(lint.logged.log).parent),
+        indexing=Indexing(),
     )
 
 
@@ -167,13 +175,14 @@ def test_a_failed_fast_check_stops_the_run_before_any_test(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     known = declared(
-        Check(name="test", run=Command(argv=ABSENT)),
-        Check(name="mutation", run=Command(argv=ABSENT)),
+        Check(name="test", run=Command(argv=ABSENT), checkers=FrozenList()),
+        Check(name="mutation", run=Command(argv=ABSENT), checkers=FrozenList()),
         Check(
             name="rules",
             run=Verdict(
                 status=Failed(reason=Reason(text="a finding", fix="fix it"))
             ),
+            checkers=FrozenList(),
         ),
     )
     assert ran(tmp_path, "run", 'path = "."', known=known) == 1
@@ -185,7 +194,9 @@ def test_a_failed_fast_check_stops_the_run_before_any_test(
 def test_run_fails_a_missing_tool_and_verify_names_the_check(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    known = declared(Check(name="lint", run=Command(argv=ABSENT)))
+    known = declared(
+        Check(name="lint", run=Command(argv=ABSENT), checkers=FrozenList())
+    )
     _ = git(GIT, "init", "-q", directory=str(tmp_path))
     _ = git(
         GIT,
@@ -222,7 +233,7 @@ def counting() -> tuple[Tools, Spy[FrozenList[str]]]:
     return faked(counted), seen
 
 
-def test_a_run_of_many_parts_fetches_and_pushes_the_passes_once(
+def test_a_run_of_many_parts_shares_the_outcomes_of_each(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     origin = str(tmp_path / "origin.git")
@@ -239,7 +250,11 @@ def test_a_run_of_many_parts_fetches_and_pushes_the_passes_once(
     )
     tracked(project)
     known = declared(
-        Check(name="lint", run=Command(argv=FrozenList(("lint",))))
+        Check(
+            name="lint",
+            run=Command(argv=FrozenList(("lint",))),
+            checkers=FrozenList(),
+        )
     )
     tools, seen = counting()
     assert (
@@ -255,17 +270,9 @@ def test_a_run_of_many_parts_fetches_and_pushes_the_passes_once(
         )
         == 0
     )
-    assert seen.seen() == FrozenList(
-        ("git", *IDENTITY, *called)
-        for called in (
-            ("fetch", "origin", notes.REFSPEC),
-            ("ls-remote", "--exit-code", "origin", notes.REF),
-            ("push", "origin", notes.REF),
-        )
-    )
+    assert not seen.seen()
     assert not capsys.readouterr().err
-    listed = git(GIT, "notes", "--ref=checks", "list", directory=origin)
-    assert len(listed.stdout.splitlines()) == 2
+    assert recorded_in(Path(origin)) == ("passed", "passed")
 
 
 def test_the_pinned_python_is_found_through_uv(tmp_path: Path) -> None:

@@ -7,6 +7,8 @@ from std.collections import FrozenList, FrozenOrderedDict
 from checks.plan.budget import (
     CEILING,
     FLOOR,
+    batch_room,
+    batched,
     budget_of,
     descendants,
     durations_of,
@@ -14,6 +16,7 @@ from checks.plan.budget import (
     over_budget,
     parents_of,
     place_of,
+    scaled_budget,
     span,
     took,
 )
@@ -28,6 +31,32 @@ def test_a_budget_is_four_times_the_last_run_within_its_bounds() -> None:
     assert budget_of(3000, ceiling=CEILING) == CEILING
     assert budget_of(3000, ceiling=7200) == 7200
     assert budget_of(None, ceiling=7200) == 7200
+
+
+def test_a_scaled_budget_grows_with_the_lines_to_mutate_per_job() -> None:
+    assert scaled_budget(0, jobs=4) == FLOOR
+    assert scaled_budget(100, jobs=1) == FLOOR + 400
+    assert scaled_budget(100, jobs=4) == FLOOR + 100
+    assert scaled_budget(100, jobs=0) == FLOOR + 400
+    assert scaled_budget(1000, jobs=1) > CEILING
+
+
+def test_a_batch_holds_the_lines_its_budget_covers_under_the_ceiling() -> None:
+    assert batch_room(CEILING, jobs=1) == 750
+    assert batch_room(CEILING, jobs=4) == 3000
+    assert batch_room(FLOOR, jobs=4) == 0
+    assert batch_room(1, jobs=4) == 0
+    room = batch_room(CEILING, jobs=1)
+    assert scaled_budget(room, jobs=1) <= CEILING
+    assert scaled_budget(room + 1, jobs=1) > CEILING
+
+
+def test_units_are_batched_in_order_within_the_room() -> None:
+    sized = (("a", 400), ("b", 300), ("c", 100), ("d", 900), ("e", 1))
+    assert batched(sized, room=750) == (("a", "b"), ("c",), ("d",), ("e",))
+    assert batched(sized, room=0) == (("a",), ("b",), ("c",), ("d",), ("e",))
+    assert batched(sized, room=10_000) == (("a", "b", "c", "d", "e"),)
+    assert batched((), room=750) == ()
 
 
 @pytest.mark.parametrize(

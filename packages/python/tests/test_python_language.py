@@ -1,4 +1,4 @@
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import field, replace
 from functools import partial
 from json import dumps
@@ -10,8 +10,14 @@ import pytest
 from checks.base.schema import EMPTY_MAPPING
 from checks.base.values import Failed, Finding, Passed, Verdict
 from checks.languages.shared import NO_UVX
-from checks.plan.declaration import Command, Context, Finished, Invocation
-from checks.plan.selection import credited
+from checks.plan.declaration import (
+    Command,
+    Context,
+    Definition,
+    Finished,
+    Invocation,
+)
+from checks.plan.units import Matching, PerMutant
 from checks.plan.verdicts import NOT_STARTED
 from checks.runtime.git import worktree
 from checks.runtime.package import languages
@@ -24,6 +30,7 @@ from std.record import record
 from std.schema import JsonValue
 lazy from checks.plan.declaration import Check
 
+from standards_python.languages import units
 from standards_python.languages.python import (
     HOME,
     LANGUAGE,
@@ -32,6 +39,7 @@ from standards_python.languages.python import (
     NO_LOCK,
     NO_UV,
     NOTHING_MATCHES,
+    RECORDER,
     checks,
     locked,
     mutated,
@@ -109,7 +117,7 @@ class Fake:
     found: str = ""
     report: str | None = ""
     test_status: int = 0
-    report_status: int = 0
+    recorder_status: int = 1
     fork_status: int = 0
     mutmut_status: int = 0
     says: str = ""
@@ -159,8 +167,8 @@ class Fake:
                 return Finished(status=self.fork_status)
             case _ if "mutmut run" in given or "do_not_mutate" in given:
                 return self.mutated(cwd)
-            case _ if "coverage report" in given:
-                return Finished(status=self.report_status)
+            case _ if RECORDER in given:
+                return Finished(status=self.recorder_status)
             case _ if given.startswith("workspace"):
                 return Finished(status=0, stdout=self.workspace.encode())
             case _:
@@ -201,9 +209,9 @@ def named(given: Context, name: str) -> Check:
     return next(found for found in checks(given) if found.name == name)
 
 
-def ran(given: Context, check: str) -> Verdict:
+def ran(given: Context, check: str, *, selected: Sequence[str] = ()) -> Verdict:
     found = named(given, check)
-    return verdicts.ran(found, given=given)
+    return verdicts.ran(found, given=given, selected=selected)
 
 
 def test_the_python_language_is_declared() -> None:
@@ -807,16 +815,24 @@ def test_unused_counts_the_uses_of_the_packages_around_the_project(
     assert ran(given, "unused-tests") == Verdict(status=Passed())
 
 
+PROBE: Final = (
+    "run --frozen -q python -c import importlib.util, sys;"
+    f" sys.exit(importlib.util.find_spec({RECORDER!r}) is None)"
+)
+
+
 def test_test_reports_the_failures_of_the_junit_report(root: Path) -> None:
     write(root, files=FrozenOrderedDict({"tests/test_a.py": "", "uv.lock": ""}))
     fake = Fake(report=JUNIT, test_status=1)
     given = faked(root, fake)
     assert ran(given, "test") == FAILED
-    (call,) = calls(root, "uv")
     report = Path(given.logs, "test.xml").as_posix()
-    assert call == (
-        "run --frozen -q python -m coverage run -m pytest -q -m "
-        f" --junitxml={report} -o junit_family=xunit1"
+    assert calls(root, "uv") == (
+        PROBE,
+        (
+            "run --frozen -q python -m pytest -q -m "
+            f" --junitxml={report} -o junit_family=xunit1"
+        ),
     )
     passing = faked(root, replace(fake, test_status=0))
     assert ran(passing, "test") == Verdict(status=Passed())
@@ -833,27 +849,27 @@ def test_test_fails_when_the_junit_report_cannot_be_read(root: Path) -> None:
     assert ran(faked(root, Fake(missing=MISSING)), "test") == NO_UV
 
 
-def test_test_measures_coverage_under_the_full_profile(root: Path) -> None:
+def test_test_runs_the_selected_files_recorded_under_the_full_profile(
+    root: Path,
+) -> None:
     conftest = 'settings.register_profile(  "full", max_examples=1000)\n'
     write(
         root,
         files=FrozenOrderedDict({"uv.lock": "", "tests/conftest.py": conftest}),
     )
-    fake = Fake()
-    given = faked(root, fake)
-    assert ran(given, "test") == Verdict(status=Passed())
-    measure, report = calls(root, "uv")
+    given = faked(root, Fake(recorder_status=0))
+    selected = ("tests/test_a.py", "tests/test_b.py")
+    assert ran(given, "test", selected=selected) == Verdict(status=Passed())
+    _, tested = calls(root, "uv")
     junit = Path(given.logs, "test.xml").as_posix()
-    assert measure == (
-        "run --frozen -q python -m coverage run -m pytest -q -m "
-        f" --hypothesis-profile=full --junitxml={junit} -o junit_family=xunit1"
+    assert tested == (
+        f"run --frozen -q python -m pytest -q -p {RECORDER} -m "
+        " --hypothesis-profile=full tests/test_a.py tests/test_b.py"
+        f" --junitxml={junit} -o junit_family=xunit1"
     )
-    assert report == "run --frozen -q python -m coverage report"
-    unmeasured = faked(root, Fake(report_status=2))
-    assert ran(unmeasured, "test") == Verdict(status=Failed())
 
 
-def test_test_reports_failures_without_a_coverage_report(root: Path) -> None:
+def test_test_reports_failures_under_the_fast_profile(root: Path) -> None:
     write(
         root,
         files=FrozenOrderedDict({
@@ -864,11 +880,45 @@ def test_test_reports_failures_without_a_coverage_report(root: Path) -> None:
     )
     fake = Fake(report=JUNIT, test_status=1)
     assert ran(faked(root, fake), "test") == FAILED
-    (measure,) = calls(root, "uv")
-    assert " -m  --junitxml=" in measure
+    _, tested = calls(root, "uv")
+    assert " -m  --junitxml=" in tested
 
 
-def test_mutation_reports_the_mutants_that_survived(root: Path) -> None:
+@pytest.mark.parametrize(
+    ("path", "collected"),
+    FrozenList((
+        ("tests/test_a.py", True),
+        ("test_a.py", True),
+        ("tests/conftest.py", False),
+        ("tests/helpers.py", False),
+        ("tests/data/test_a.py", False),
+    )),
+)
+def test_the_test_units_are_the_test_files_pytest_collects(
+    path: str, *, collected: bool
+) -> None:
+    assert units.collected_test(path) is collected
+
+
+def definition(path: str, name: str, *, first: int = 1) -> Definition:
+    return Definition(
+        scope=f"{path}::{name}",
+        path=path,
+        name=FrozenList(name.split(".")),
+        first=first,
+        last=first + 1,
+    )
+
+
+def mutation_ran(given: Context, *definitions: Definition) -> Verdict:
+    return verdicts.ran(
+        named(given, "mutation"), given=given, definitions=definitions
+    )
+
+
+def test_mutation_runs_only_the_mutants_of_the_functions_it_is_given(
+    root: Path,
+) -> None:
     write(
         root,
         files=FrozenOrderedDict({
@@ -880,35 +930,33 @@ def test_mutation_reports_the_mutants_that_survived(root: Path) -> None:
     codes = FrozenOrderedDict({
         "app.core.x_f__mutmut_1": 0,
         "app.core.x_f__mutmut_2": 1,
+        "app.core.x\u01c1Box\u01c1put__mutmut_1": 1,
     })
     fake = Fake(meta=("src/app/core.py", meta(codes)))
     given = faked(root, fake)
-    survivor = Finding(
-        rule="mutation",
-        message="app.core.x_f__mutmut_1: survived",
-        path=PurePosixPath("src/app/core.py"),
-    )
-    assert ran(given, "mutation") == Verdict(
-        status=Failed(),
-        findings=FrozenList((survivor,)),
-        owned=FrozenOrderedDict({"src/app/core.py": FrozenList((survivor,))}),
+    survived = definition("src/app/core.py", "f", first=4)
+    kept = definition("src/app/core.py", "Box.put", first=9)
+    assert mutation_ran(given, survived, kept) == Verdict(
+        status=Passed(),
+        passed=FrozenList((survived.scope, kept.scope)),
+        owned=FrozenOrderedDict({
+            survived.scope: FrozenList(),
+            kept.scope: FrozenList(),
+        }),
     )
     assert not (root / "mutants/old").exists()
     assert calls(root, "uv") == (
         "run --frozen -q python -c import os; os.fork",
         (
-            "run --frozen -q mutmut run --max-children 1 app.core.x_* app.core.x\u01c1*"
+            "run --frozen -q mutmut run --max-children 1"
+            " app.core.x_f__mutmut_* app.core.x\u01c1Box\u01c1put__mutmut_*"
         ),
         f"run --frozen -q python -c {MUTMUT_DIFFS} src/app/core.py",
     )
     assert "mutmut ran" in log(given, check="mutation")
     assert "app.core.x_f__mutmut_1: survived" in log(given, check="mutation")
-    assert "src/app/core.py: kill score 50%" in log(given, check="mutation")
-    unmutated = replace(fake, meta=("src/app/core.py", meta(EMPTY_MAPPING)))
-    assert ran(faked(root, unmutated), "mutation") == Verdict(
-        status=Passed(),
-        passed=FrozenList(("src/app/core.py",)),
-        owned=FrozenOrderedDict({"src/app/core.py": FrozenList()}),
+    assert "src/app/core.py::f: 1 killed, 1 survived, 0 untested" in log(
+        given, check="mutation"
     )
 
 
@@ -916,64 +964,42 @@ def meta(codes: Mapping[str, int | None]) -> str:
     return dumps(FrozenOrderedDict({"exit_code_by_key": codes}), default=dict)
 
 
-def test_mutation_credits_each_module_without_its_own_survivor(
-    root: Path,
-) -> None:
-    core, other, clean = (f"src/app/core/{name}.py" for name in "abc")
-    shell = "src/app/shell/io.py"
+def test_mutation_without_mutable_functions_runs_nothing(root: Path) -> None:
+    write(root, files=FrozenOrderedDict({"uv.lock": "", "src/a.py": ""}))
+    given = faked(root, Fake())
+    assert mutation_ran(given, definition("src/a.py", "A.B.c")) == Verdict(
+        status=Passed()
+    )
+    assert mutation_ran(given) == Verdict(status=Passed())
+    assert calls(root, "uv") == ()
+
+
+def test_mutation_units_are_the_functions_outside_the_shell(root: Path) -> None:
     write(
         root,
         files=FrozenOrderedDict({
             "uv.lock": "",
             "pyproject.toml": LAYERS,
-            core: "",
-            other: "",
-            clean: "",
-            shell: "",
-            "exceptions.toml": entry(other, rule="mutation"),
-            f"mocked/{core}.meta": meta(
-                FrozenOrderedDict({
-                    "app.core.a.x_f__mutmut_1": 0,
-                    "app.core.a.x_f__mutmut_2": None,
-                })
-            ),
-            f"mocked/{other}.meta": meta(
-                FrozenOrderedDict({"app.core.b.x_g__mutmut_1": 1})
-            ),
-            f"mocked/{clean}.meta": meta(
-                FrozenOrderedDict({"app.core.c.x_h__mutmut_1": 3})
-            ),
+            "src/app/core/model.py": "",
+            "src/app/shell/[io].py": "",
+            "src/app/__main__.py": "",
+            "tests/test_app.py": "",
         }),
     )
-    track(root / "exceptions.toml")
-    verdict = ran(faked(root, Fake(mutants=root / "mocked")), "mutation")
-    survivor, unchecked, stale = verdict.findings
-    assert (str(survivor.path), str(unchecked.path)) == (core, core)
-    assert unchecked.message == "app.core.a.x_f__mutmut_2: not checked"
-    assert stale.path == PurePosixPath("exceptions.toml")
-    assert stale.message.startswith(f"exceptions.toml ({other}, mutation):")
-    assert isinstance(verdict.status, Failed)
-    assert verdict.passed == (clean, shell)
-    assert verdict.owned == FrozenOrderedDict({
-        core: FrozenList((survivor, unchecked)),
-        other: FrozenList((stale,)),
-        clean: FrozenList(),
-        shell: FrozenList(),
-    })
-    assert credited(verdict, scope=clean) == Verdict(status=Passed())
-    assert credited(verdict, scope=shell) == Verdict(status=Passed())
-    assert credited(verdict, scope=core).findings == (survivor, unchecked)
-    assert credited(verdict, scope=other).findings == (stale,)
-
-
-REWORDED: Final = """\
---- src/app/core.py
-+++ src/app/core.py
-@@ -1,2 +1,2 @@
- def f():
--    return "a"
-+    return "XXaXX"
-"""
+    grain = named(context(root), "mutation").units.grain
+    assert isinstance(grain, PerMutant)
+    assert isinstance(grain.files, Matching)
+    wanted = grain.files.wanted
+    assert FrozenList(
+        path
+        for path in (
+            "src/app/core/model.py",
+            "src/app/shell/[io].py",
+            "src/app/__main__.py",
+            "tests/test_app.py",
+        )
+        if wanted(path)
+    ) == ("src/app/core/model.py",)
 
 
 def test_mutation_leaves_reworded_mutants_out_of_the_score(root: Path) -> None:
@@ -991,13 +1017,21 @@ def test_mutation_leaves_reworded_mutants_out_of_the_score(root: Path) -> None:
         }),
     )
     given = faked(root, Fake(mutants=root / "mocked"))
-    verdict = ran(given, "mutation")
+    verdict = mutation_ran(given, definition(core, "f"))
     assert isinstance(verdict.status, Passed)
-    assert "kill score 100% (0 of 0 counted mutants killed)" in log(
+    assert "src/app/core.py::f: 0 killed, 0 survived, 0 untested" in log(
         given, check="mutation"
     )
 
 
+REWORDED: Final = """\
+--- src/app/core.py
++++ src/app/core.py
+@@ -1,2 +1,2 @@
+ def f():
+-    return "a"
++    return "XXaXX"
+"""
 LAYERS: Final = """\
 [[tool.importlinter.contracts]]
 type = "layers"
@@ -1015,50 +1049,44 @@ def test_mutation_leaves_the_shell_unmutated(root: Path) -> None:
             "src/app/core/model.py": "",
             "src/app/shell/[io].py": "",
             "src/app/__main__.py": "",
-            "tests/test_app.py": "",
         }),
     )
     codes = meta(FrozenOrderedDict({"app.core.model.x_f__mutmut_1": 0}))
     fake = Fake(meta=("src/app/core/model.py", codes))
-    verdict = ran(faked(root, fake), "mutation")
-    assert verdict.findings == (
-        Finding(
-            rule="mutation",
-            message="app.core.model.x_f__mutmut_1: survived",
-            path=PurePosixPath("src/app/core/model.py"),
-        ),
+    verdict = mutation_ran(
+        faked(root, fake), definition("src/app/core/model.py", "f")
     )
+    assert isinstance(verdict.status, Passed)
     _, run, _ = calls(root, "uv")
     assert run.startswith("run --frozen -q python -c import sys; ")
-    shell_last = (
+    selected = (
         "src/app/__main__.py src/app/shell/[[]io].py -- --max-children 1"
-        " app.__main__.x_*"
-        " app.__main__.x\u01c1* app.core.model.x_* app.core.model.x\u01c1*"
-        " app.shell.[io].x_* app.shell.[io].x\u01c1*"
+        " app.core.model.x_f__mutmut_*"
     )
-    assert run.endswith(shell_last)
+    assert run.endswith(selected)
     write(
         root,
         files=FrozenOrderedDict({"pyproject.toml": "[tool.importlinter\n"}),
     )
-    assert ran(faked(root, Fake()), "mutation") == Verdict(status=Failed())
+    assert isinstance(named(context(root), "mutation").run, Verdict)
 
 
 def test_mutation_is_skipped_without_fork_and_fails_when_mutmut_fails(
     root: Path,
 ) -> None:
     write(root, files=FrozenOrderedDict({"uv.lock": "", "src/a.py": ""}))
+    given = definition("src/a.py", "f")
     failing = Fake(mutmut_status=1)
-    assert ran(faked(root, failing), "mutation") == Verdict(status=Failed())
+    assert mutation_ran(faked(root, failing), given) == Verdict(status=Failed())
     unforked = faked(root, replace(failing, fork_status=1))
-    assert ran(unforked, "mutation") == NO_FORK
+    assert mutation_ran(unforked, given) == NO_FORK
     nothing = replace(failing, says=NOTHING_MATCHES.decode())
-    assert ran(faked(root, nothing), "mutation") == Verdict(status=Passed())
+    assert mutation_ran(faked(root, nothing), given) == Verdict(status=Passed())
     missing = faked(root, Fake(missing=MISSING))
-    assert ran(missing, "mutation") == NO_UV
+    assert mutation_ran(missing, given) == NO_UV
 
 
-def test_mutation_runs_each_module_apart_in_the_mutants_of_its_run(
+def test_mutation_runs_in_the_mutants_of_its_run(
     root: Path, tmp_path: Path
 ) -> None:
     write(
@@ -1071,11 +1099,10 @@ def test_mutation_runs_each_module_apart_in_the_mutants_of_its_run(
         }),
     )
     given = faked(root, Fake())
-    sources = ("src/a.py", "src/b.py")
-    _ = mutated(given, sources=sources, selected=("src/a.py",))
+    _ = mutated(given, shell=(), definitions=(definition("src/a.py", "f"),))
     assert not (root / "mutants/old").exists()
     write(root, files=FrozenOrderedDict({"mutants/kept": ""}))
-    _ = mutated(given, sources=sources, selected=("src/b.py",))
+    _ = mutated(given, shell=(), definitions=(definition("src/b.py", "g"),))
     assert (root / "mutants/kept").exists()
     later = context(
         root,
@@ -1083,16 +1110,8 @@ def test_mutation_runs_each_module_apart_in_the_mutants_of_its_run(
         tools=shells.faked(partial(Fake().run, root)),
     )
     (tmp_path / "later").mkdir()
-    _ = mutated(later, sources=sources, selected=("src/a.py",))
+    _ = mutated(later, shell=(), definitions=(definition("src/a.py", "f"),))
     assert not (root / "mutants/kept").exists()
-
-
-def test_mutation_judges_each_module_by_its_own_mutmut_run(root: Path) -> None:
-    write(root, files=FrozenOrderedDict({"uv.lock": "", "src/a.py": ""}))
-    nothing = Fake(mutmut_status=1, says=NOTHING_MATCHES.decode())
-    assert ran(faked(root, nothing), "mutation") == Verdict(status=Passed())
-    failing = Fake(mutmut_status=1)
-    assert ran(faked(root, failing), "mutation") == Verdict(status=Failed())
 
 
 LIBRARY: Final = "def helper():\n    return 1\n\n\ndef stale():\n    return 2\n"

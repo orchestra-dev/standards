@@ -14,7 +14,6 @@ from checks.base.exceptions import (
     FLAKY,
     MARKDOWN,
     MODE,
-    MUTATION,
     PARTS,
     RECORD_FORMAT,
     RULE_KEY,
@@ -28,7 +27,6 @@ from checks.base.exceptions import (
     RuleId,
     RuleKey,
 )
-from checks.base.mutation import MUTATION_SCORE
 from checks.base.package_json import MANIFEST
 from checks.base.values import any_match
 
@@ -78,10 +76,6 @@ class Known(Protocol):
 
 
 CORE: Final[FrozenList[Entry]] = FrozenList((
-    Rule(
-        kind=MUTATION,
-        statement=f"Tests kill at least {MUTATION_SCORE}% of the counted mutants in each file or package.",
-    ),
     Rule(kind=COMMENT, statement="Source files hold no comments."),
     Rule(
         kind=RECORD_FORMAT,

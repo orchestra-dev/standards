@@ -12,7 +12,7 @@ from checks.rules.repository import policy
 from checks.runtime import schemas
 from standards_testkit.helpers import STANDARDS, excepted, ok
 from std.collections import FrozenList, FrozenOrderedDict
-from std.decode import decode_json
+from std.decode import decoded_json
 from std.result import Err, Ok, Result, collected
 from std.schema import Malformed
 lazy from standards_testkit.catalogued import Case, Recorded
@@ -52,7 +52,7 @@ def text(case: Case, name: str) -> str:
 
 def audit(case: Case, report: str, scope: str) -> Audit:
     return Audit(
-        report=decode_json(text(case, report), schema=LintReport),
+        report=decoded_json(text(case, report), schema=LintReport),
         scope=typescript.listed_paths(text(case, scope)),
     )
 
@@ -82,7 +82,7 @@ def joined(
 ) -> Result[Outcome, Malformed]:
     found = collected(FrozenList(outcomes))
     if isinstance(found, Err):
-        return found
+        return Err(found.error)
     return Ok(tool_output.joined(found.value))
 
 
@@ -115,7 +115,7 @@ def knip_audit(case: Case, project: Project) -> Result[Outcome, Malformed]:
 
 def unused_tests(case: Case, project: Project) -> Result[Outcome, Malformed]:
     found = output(case, "knip-tests.json")
-    hints = decode_json(
+    hints = decoded_json(
         text(case, "knip-tests.hints.json"), schema=Sequence[knip.KnipHint]
     )
     return joined((
@@ -198,9 +198,9 @@ def policed(case: Case, project: Project) -> Result[Outcome, Malformed]:
         resolved=RESOLVED if configured else FrozenOrderedDict(),
     )
     found = FrozenOrderedDict(
-        (path, found)
+        (path, text)
         for path in policy.paths(asked, exceptions=excepted(project))
-        if (found := shared_text(case, project, path)) is not None
+        if (text := shared_text(case, project, path)) is not None
     )
     return policy_judged(
         asked,
