@@ -8,6 +8,7 @@ lazy from collections.abc import Callable, Mapping, Sequence
 
 import pygit2
 import std.record
+from checks import cli
 from checks.plan.declaration import Finished, Invocation, Tools
 from checks.plan.parts import Part
 from checks.plan.selection import Selection
@@ -18,7 +19,6 @@ from std.collections import FrozenList, FrozenOrderedDict
 from std.decode import decoded_json
 lazy from checks.base.pins import PinName, Pins
 
-from checks import cli
 from standards_testkit.catalogued import NO_RECORDS, Recorded
 from standards_testkit.helpers import PINS, STANDARDS, ok
 from standards_testkit.recorded import (

@@ -3,11 +3,12 @@ from typing import Final
 lazy from collections.abc import Mapping
 lazy from pathlib import Path
 
-from checks.runtime.git import git
 from standards_testkit.end_to_end import run_part
 from standards_testkit.helpers import entry, git_environment
 from standards_testkit.worktrees import write
 from std.collections import FrozenOrderedDict
+
+from checks.runtime.git import git
 
 RUNNER_IN_JOB_ENV: Final = """\
 on: push

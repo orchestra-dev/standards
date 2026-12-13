@@ -7,6 +7,32 @@ lazy from collections.abc import Mapping, Sequence
 
 import pygit2
 import pytest
+from standards_testkit.fakes import ABSENT, PASS, Spy, Told, check
+from standards_testkit.fixes import assert_lines_name_the_fix
+from standards_testkit.helpers import GIT, PINS, entry, ok
+from standards_testkit.runner import (
+    FakeLanguage,
+    appended,
+    batch,
+    calls,
+    copied,
+    fake_tools,
+    host,
+    indexed,
+    read,
+    recorded,
+    recorded_in,
+    run_fake,
+    started,
+    synced_run,
+    told,
+    write,
+)
+from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.record import record
+from std.result import Ok, Result
+from std.schema import Malformed
+
 from checks.base.sides import Files
 from checks.base.values import (
     Failed,
@@ -49,31 +75,6 @@ from checks.runtime.runner import (
     unverifiable,
 )
 from checks.runtime.stream import CheckLine, Indexing, RunResult
-from standards_testkit.fakes import ABSENT, PASS, Spy, Told, check
-from standards_testkit.fixes import assert_lines_name_the_fix
-from standards_testkit.helpers import GIT, PINS, entry, ok
-from standards_testkit.runner import (
-    FakeLanguage,
-    appended,
-    batch,
-    calls,
-    copied,
-    fake_tools,
-    host,
-    indexed,
-    read,
-    recorded,
-    recorded_in,
-    run_fake,
-    started,
-    synced_run,
-    told,
-    write,
-)
-from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
-from std.record import record
-from std.result import Ok, Result
-from std.schema import Malformed
 lazy from checks.plan.declaration import Context
 lazy from checks.plan.tools import Tool
 

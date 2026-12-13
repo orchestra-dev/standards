@@ -5,6 +5,11 @@ from typing import Final, final
 lazy from collections.abc import Sequence
 
 import pytest
+from standards_testkit.helpers import GIT, NO_REPOSITORY, ok
+from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.record import record
+from std.result import Err, Ok
+
 from checks.base.git_index import (
     Entry,
     GitFailure,
@@ -17,10 +22,6 @@ from checks.base.git_index import (
 from checks.plan.declaration import Invocation
 from checks.runtime.git import scripts, snapshot, tracks_modes
 from checks.runtime.process import run, started
-from standards_testkit.helpers import GIT, NO_REPOSITORY, ok
-from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
-from std.record import record
-from std.result import Err, Ok
 lazy from checks.runtime.process import ProcessResult
 
 SCRIPT: Final = "#!/bin/sh\necho ran\n"

@@ -1,6 +1,7 @@
 import pytest
-from standards_typescript.rules.catalog import TYPESCRIPT_RULES, oxlint_rule
 from std.collections import FrozenList
+
+from standards_typescript.rules.catalog import TYPESCRIPT_RULES, oxlint_rule
 
 
 @pytest.mark.parametrize(

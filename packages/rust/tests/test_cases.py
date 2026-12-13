@@ -1,6 +1,6 @@
-from standards_rust.rules.catalog import RUST_RULES
 from standards_testkit.catalogued import own, uncovered
 
+from standards_rust.rules.catalog import RUST_RULES
 from tests.cases import CASES
 
 

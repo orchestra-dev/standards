@@ -9,6 +9,8 @@ from checks.base.values import (
     Skipped,
     Verdict,
 )
+from std.collections import FrozenList, FrozenOrderedDict
+
 from standards_rust.rules.layering import Layers
 from standards_rust.rules.verdicts import (
     LIBRARY_CHECKS,
@@ -19,7 +21,6 @@ from standards_rust.rules.verdicts import (
     library_verdicts,
     nextest_verdict,
 )
-from std.collections import FrozenList, FrozenOrderedDict
 
 MISSING: Final = Verdict(
     status=Skipped(

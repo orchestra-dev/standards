@@ -1,6 +1,11 @@
 from typing import Final
 
 import pytest
+from standards_testkit.fixes import assert_lines_name_the_fix
+from standards_testkit.helpers import entry, load, ok
+from std.collections import FrozenList, FrozenOrderedDict
+from std.result import Ok
+
 from checks.rules.repository import run_steps
 from checks.runtime.decoder import decode_yaml
 from checks.runtime.payloads import (
@@ -11,11 +16,6 @@ from checks.runtime.payloads import (
     StepFile,
     workflow,
 )
-from standards_testkit.fixes import assert_lines_name_the_fix
-from standards_testkit.helpers import entry, load, ok
-from std.collections import FrozenList, FrozenOrderedDict
-from std.result import Ok
-
 from tests.texts import workflows_run
 
 PATH: Final = ".github/workflows/ci.yml"

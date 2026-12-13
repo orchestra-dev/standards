@@ -1,5 +1,7 @@
 from typing import Final
 
+from std.collections import FrozenList, FrozenOrderedDict
+
 from checks.base.exceptions import EXCEPTION_DOCUMENT, Issue
 from checks.base.schema import Wanted
 from checks.rules.repository.drift import (
@@ -12,7 +14,6 @@ from checks.rules.repository.drift import (
     recorded,
     refusal,
 )
-from std.collections import FrozenList, FrozenOrderedDict
 
 FIX: Final = ", or, if it can't apply, a `drift:{}` exception with its reason"
 

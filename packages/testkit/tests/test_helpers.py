@@ -3,13 +3,14 @@ from typing import Final
 import pytest
 from checks.base.exceptions import Issue
 from checks.base.values import Outcome
+from std.collections import FrozenList
+
 from standards_testkit.fixes import (
     assert_each_names_the_fix,
     assert_findings_name_the_fix,
     assert_lines_name_the_fix,
     assert_names_the_fix,
 )
-from std.collections import FrozenList
 
 RESHAPE: Final = (
     "fix: name, type or restructure the code so it needs none,"

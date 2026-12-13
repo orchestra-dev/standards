@@ -1,8 +1,9 @@
 from typing import Final
 lazy from collections.abc import Mapping
 
-from checks.base.sides import Files, Side, language_of
 from std.collections import FrozenList, FrozenOrderedDict
+
+from checks.base.sides import Files, Side, language_of
 
 LANGUAGES: Final = FrozenOrderedDict({
     "script": Files(

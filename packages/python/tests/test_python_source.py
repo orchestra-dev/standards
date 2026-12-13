@@ -1,8 +1,9 @@
 from ast import parse
 
 import pytest
-from standards_python.rules.source import dotted, name_of
 from std.collections import FrozenList
+
+from standards_python.rules.source import dotted, name_of
 
 
 @pytest.mark.parametrize(

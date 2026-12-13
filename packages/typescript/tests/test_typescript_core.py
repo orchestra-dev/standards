@@ -4,6 +4,9 @@ from typing import Final
 from checks.base.git_index import Entry, Snapshot, project_entries
 from checks.base.values import Finding
 from standards_testkit.helpers import NO_REPOSITORY, ok
+from std.collections import FrozenList, FrozenOrderedDict
+from std.result import Ok
+
 from standards_typescript.rules.format_scopes import (
     config_flags,
     selected_paths,
@@ -13,9 +16,6 @@ from standards_typescript.rules.node_commands import (
     stryker_argv,
     vitest_argv,
 )
-from std.collections import FrozenList, FrozenOrderedDict
-from std.result import Ok
-
 from tests.texts import refusal, vitest_report
 
 PATHS: Final = FrozenList(("a.ts", "web/b.ts", "api/c.ts", "README.md"))

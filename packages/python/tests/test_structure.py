@@ -3,10 +3,11 @@ lazy from collections.abc import Mapping, Sequence
 
 import pytest
 from checks.base.schema import EMPTY_MAPPING
-from standards_python.rules.structure import run
 from standards_testkit.helpers import entry, load
 from std.collections import FrozenList, FrozenOrderedDict
 lazy from checks.base.values import Outcome
+
+from standards_python.rules.structure import run
 
 WRAPS: Final = "STR001 `f` adds no behaviour; inline it"
 TARGET: Final = "def g(x):\n    return x + 1\n\n"

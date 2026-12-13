@@ -7,13 +7,13 @@ lazy from collections.abc import Mapping, Sequence
 from checks.base.schema import EMPTY_MAPPING, JSON_TABLE, Records, Wanted
 from checks.base.values import Finding, Outcome
 from standards_testkit.helpers import as_json, decode_json, entry, excepted, ok
-from standards_typescript.rules import knip
-from standards_typescript.rules.config_data import json_table
-from standards_typescript.rules.knip import KnipFields, KnipHint
 from std.collections import FrozenList, FrozenOrderedDict
 from std.result import Err, Ok
 from std.schema import JsonValue, Malformed
 
+from standards_typescript.rules import knip
+from standards_typescript.rules.config_data import json_table
+from standards_typescript.rules.knip import KnipFields, KnipHint
 from tests.texts import knip_run, refusal
 
 WRITTEN: Final = "node_modules/.cache/standards/knip.json"

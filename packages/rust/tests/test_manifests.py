@@ -3,6 +3,11 @@ lazy from collections.abc import Mapping
 lazy from pathlib import Path, PurePosixPath
 
 from checks.base.schema import EMPTY_MAPPING
+from standards_testkit.helpers import ok
+from standards_testkit.worktrees import write
+from std.collections import FrozenList, FrozenOrderedDict
+from std.result import Err
+
 from standards_rust.languages.manifests import described
 from standards_rust.rules.cargo import (
     CargoDependency,
@@ -12,10 +17,6 @@ from standards_rust.rules.cargo import (
     StandardsMetadata,
     TargetPayload,
 )
-from standards_testkit.helpers import ok
-from standards_testkit.worktrees import write
-from std.collections import FrozenList, FrozenOrderedDict
-from std.result import Err
 
 WORKSPACE: Final = """\
 [workspace]

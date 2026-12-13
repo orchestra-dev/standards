@@ -4,13 +4,6 @@ lazy from collections.abc import Sequence
 
 import pytest
 from checks.base.schema import EMPTY_MAPPING
-from standards_python.rules.drift import (
-    CONFTEST_STANDARD,
-    PYTHON_STANDARD,
-    hypothesis_profiles,
-    python_drift,
-    python_wanted,
-)
 from standards_testkit.drift import Drift, issues, refused
 from standards_testkit.helpers import ok
 from standards_testkit.snapshots import Snapshots
@@ -19,6 +12,13 @@ from std.result import Err
 lazy from checks.base.exceptions import Issue
 lazy from checks.rules.repository.drift import Snapshot
 
+from standards_python.rules.drift import (
+    CONFTEST_STANDARD,
+    PYTHON_STANDARD,
+    hypothesis_profiles,
+    python_drift,
+    python_wanted,
+)
 from tests.texts import DECODERS
 
 snapshot: Final = Snapshots(decoders=DECODERS, want=python_wanted)

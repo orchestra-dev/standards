@@ -5,9 +5,9 @@ lazy from pathlib import Path
 from checks.base.schema import EMPTY_MAPPING
 from checks.runtime.git import git
 from checks.runtime.process import run
-from standards_rust.rules.cargo import workspace
 from std.collections import FrozenList
 
+from standards_rust.rules.cargo import workspace
 from tests.texts import read_metadata
 
 

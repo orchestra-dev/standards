@@ -6,11 +6,12 @@ import pytest
 from checks.base.exceptions import Issue
 from checks.base.schema import EMPTY_MAPPING, JSON_TABLE, Wanted
 from checks.runtime.schemas import DECODERS
-from standards_testkit.drift import Drift, issues, refused
-from standards_testkit.snapshots import Snapshots
 from std.collections import FrozenOrderedDict
 from std.result import Ok
 lazy from checks.rules.repository.drift import Snapshot
+
+from standards_testkit.drift import Drift, issues, refused
+from standards_testkit.snapshots import Snapshots
 
 FIRST: Final = '{"a": 1}'
 SECOND: Final = '{"b": 2}'

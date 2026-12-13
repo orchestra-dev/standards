@@ -1,10 +1,11 @@
 from pathlib import PurePosixPath
 
+from standards_testkit.helpers import dotted, entry, load
+from std.collections import FrozenList
+
 from checks.base import values
 from checks.base.items import UNNAMED
 from checks.base.stale import Finding, reported, stale_exceptions
-from standards_testkit.helpers import dotted, entry, load
-from std.collections import FrozenList
 
 
 def test_an_unchecked_path_leaves_its_matching_exceptions_undecided() -> None:

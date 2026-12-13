@@ -6,13 +6,14 @@ from typing import Final
 from checks.languages import skills
 from checks.languages.judging import exceptions_at
 from checks.runtime.package import Package
-from standards_python.languages.python import LANGUAGE
 from standards_testkit.helpers import ok
 from standards_testkit.shells import context
 from standards_testkit.worktrees import write
 from std.collections import FrozenOrderedDict
 from std.result import Ok, Result
 from std.schema import Malformed
+
+from standards_python.languages.python import LANGUAGE
 
 PYPROJECT: Final = """\
 [project]

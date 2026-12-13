@@ -1,15 +1,16 @@
 lazy from collections.abc import Mapping, Sequence
 
+from standards_testkit.helpers import ok
+from std.result import Result
+lazy from std.schema import Malformed
+
 from checks.base.globs import Glob, parse_glob
 from checks.base.schema import EMPTY_MAPPING
 from checks.rules.repository import workflows
 from checks.runtime import schemas
-from standards_testkit.helpers import ok
-from std.result import Result
 lazy from checks.base.exceptions import Exceptions
 lazy from checks.base.schema import Records, Wanted
 lazy from checks.base.values import Outcome
-lazy from std.schema import Malformed
 
 
 def glob(text: str) -> Glob:

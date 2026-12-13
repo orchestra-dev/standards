@@ -1,12 +1,12 @@
 from datetime import date
 
 import pytest
-from standards_rust.languages.payloads import decode_clippy
-from standards_rust.rules.clippy import PLAIN, POINTERS, ClippyBan, rendered
-from standards_rust.rules.rust_paths import rust_path
 from std.collections import FrozenList, FrozenOrderedDict
 from std.result import Err
 
+from standards_rust.languages.payloads import decode_clippy
+from standards_rust.rules.clippy import PLAIN, POINTERS, ClippyBan, rendered
+from standards_rust.rules.rust_paths import rust_path
 from tests.texts import clippy_config
 
 

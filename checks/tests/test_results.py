@@ -5,6 +5,12 @@ from typing import Final
 lazy from collections.abc import Sequence
 
 import pytest
+from standards_testkit.fakes import Spy
+from standards_testkit.helpers import decode_json
+from std import decode
+from std.collections import FrozenList
+from std.result import Err
+
 from checks.base.values import Finding, Reason, Skipped
 from checks.plan.results import (
     Judged,
@@ -21,11 +27,6 @@ from checks.runtime.stream import (
     check_line,
     emit,
 )
-from standards_testkit.fakes import Spy
-from standards_testkit.helpers import decode_json
-from std import decode
-from std.collections import FrozenList
-from std.result import Err
 
 SKIPPED: Final = (
     '{"language":"rust","kind":"check","check":"unused-dependencies",'

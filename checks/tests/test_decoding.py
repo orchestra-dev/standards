@@ -1,7 +1,8 @@
-from checks.runtime.decoder import decode_data, decode_env, decode_yaml
 from std.collections import FrozenOrderedDict
 from std.result import Err, Ok, Result
 from std.schema import Malformed
+
+from checks.runtime.decoder import decode_data, decode_env, decode_yaml
 
 
 def message(record: Result[object, Malformed]) -> str:

@@ -15,6 +15,8 @@ lazy from collections.abc import Mapping, Sequence
 
 import pytest
 from checks.base.schema import EMPTY_MAPPING
+from std.collections import FrozenList, FrozenOrderedDict
+
 from standards_python.rules.data_index import (
     assigned_value,
     assignments,
@@ -31,7 +33,6 @@ from standards_python.rules.data_index import (
     type_argument,
     type_contexts,
 )
-from std.collections import FrozenList, FrozenOrderedDict
 
 MODULES: Final = FrozenOrderedDict({
     "re": "re",

@@ -1,11 +1,12 @@
 from pathlib import PurePosixPath
 lazy from collections.abc import Mapping
 
+from standards_testkit.helpers import entry, load
+from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+
 from checks.base.git_index import File
 from checks.base.values import Finding, Outcome
 from checks.rules.repository.script_mode import Modes, checked
-from standards_testkit.helpers import entry, load
-from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 
 
 def shells(shebangs: Mapping[str, str]) -> FrozenList[str]:

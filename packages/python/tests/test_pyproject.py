@@ -1,6 +1,7 @@
-from standards_python.rules.pyproject import Pyproject, load_pyproject
 from std.result import Err, Ok
 from std.schema import Malformed
+
+from standards_python.rules.pyproject import Pyproject, load_pyproject
 
 
 def test_a_missing_pyproject_loads_the_defaults() -> None:

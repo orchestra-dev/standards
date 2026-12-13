@@ -8,6 +8,11 @@ from checks.base import values
 from checks.base.mutation import Tally
 from checks.base.schema import EMPTY_MAPPING
 from checks.plan.declaration import Definition
+from standards_testkit.helpers import lines, ok
+from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.decode import decoded_json
+from std.result import Err
+
 from standards_python.languages.lexing import reworded, reworded_keys
 from standards_python.rules.mutmut import (
     FunctionScore,
@@ -23,10 +28,6 @@ from standards_python.rules.mutmut import (
     passing_functions,
     status_of,
 )
-from standards_testkit.helpers import lines, ok
-from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
-from std.decode import decoded_json
-from std.result import Err
 
 KEY: Final = "app.core.x_f__mutmut_1"
 RECORDED: Final = Path(__file__).parent / "mutmut"

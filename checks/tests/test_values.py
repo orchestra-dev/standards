@@ -2,6 +2,9 @@ from typing import Final
 lazy from collections.abc import Sequence
 
 import pytest
+from hypothesis import given, strategies
+from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+
 from checks.base.values import (
     Outcome,
     absolute,
@@ -14,8 +17,6 @@ from checks.base.values import (
     summarized,
     text,
 )
-from hypothesis import given, strategies
-from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 
 segments: Final = strategies.lists(
     strategies.sampled_from(("a", "b", ".", "..", "")),

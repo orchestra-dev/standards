@@ -1,5 +1,7 @@
 from ast import If, ImportFrom, parse
 
+from std.collections import FrozenList
+
 from checks.base.imports import (
     ImportStatement,
     Source,
@@ -8,7 +10,6 @@ from checks.base.imports import (
     source,
 )
 from checks.base.modules import module_name
-from std.collections import FrozenList
 
 
 def test_a_source_names_the_module_its_path_holds() -> None:

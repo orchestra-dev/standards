@@ -2,8 +2,9 @@ from typing import Final
 
 import pytest
 from checks.base.catalog import supported_kind
-from standards_typescript.rules.catalog import TYPESCRIPT_RULES
 from std.collections import FrozenList, FrozenOrderedDict
+
+from standards_typescript.rules.catalog import TYPESCRIPT_RULES
 
 CATALOGS: Final = FrozenOrderedDict({"typescript": TYPESCRIPT_RULES})
 

@@ -4,11 +4,12 @@ from os import getpid
 from time import monotonic, sleep
 lazy from pathlib import Path
 
-from checks.runtime.forks import UNFINISHED, concurrently
-from checks.runtime.pool import PAUSE, cores
 from standards_testkit.fakes import Spy
 from standards_testkit.shells import cache_at, shell
 from std.collections import FrozenList, FrozenOrderedDict
+
+from checks.runtime.forks import UNFINISHED, concurrently
+from checks.runtime.pool import PAUSE, cores
 lazy from checks.runtime.shell import Shell
 
 

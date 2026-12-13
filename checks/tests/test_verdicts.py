@@ -1,9 +1,10 @@
 from pathlib import PurePosixPath
 from typing import Final
 
+from std.collections import FrozenList
+
 from checks.base.values import Failed, Finding, Passed, Reason, Skipped, Verdict
 from checks.plan.verdicts import FAILED, NOT_STARTED, exited, stopped
-from std.collections import FrozenList
 
 MISSING: Final = Verdict(
     status=Skipped(

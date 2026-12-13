@@ -4,6 +4,9 @@ from typing import Final
 lazy from collections.abc import Mapping, Sequence
 
 import pytest
+from markdown_it import MarkdownIt
+from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+
 from checks.rules.docs.doc_links import (
     SOURCE_BREAK,
     SPAN_FIX,
@@ -13,8 +16,6 @@ from checks.rules.docs.doc_links import (
     scope_of,
     targets,
 )
-from markdown_it import MarkdownIt
-from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 lazy from checks.base.values import Outcome
 
 FILES: Final = ("README.md", "docs/guide.md", "docs/image.png")

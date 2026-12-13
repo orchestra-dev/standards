@@ -7,6 +7,14 @@ from checks.base import ast_grep
 from checks.base.modules import module_name
 from checks.languages.shared import standard_run, standard_wanted
 from checks.runtime import schemas
+from standards_testkit.helpers import ok
+from std.collections import FrozenList, FrozenOrderedDict
+from std.result import Result
+lazy from checks.base.exceptions import Exceptions
+lazy from checks.base.values import Outcome
+lazy from checks.rules.repository.policy import Policy
+lazy from std.schema import Malformed
+
 from standards_python.languages import python
 from standards_python.languages.payloads import decode_pyproject
 from standards_python.languages.tool_reports import (
@@ -16,13 +24,6 @@ from standards_python.languages.tool_reports import (
 from standards_python.rules import banned, dependencies, purity, tool_config
 from standards_python.rules.items import sources_items
 from standards_python.rules.pyproject import Pyproject, UvSource, load_pyproject
-from standards_testkit.helpers import ok
-from std.collections import FrozenList, FrozenOrderedDict
-from std.result import Result
-lazy from checks.base.exceptions import Exceptions
-lazy from checks.base.values import Outcome
-lazy from checks.rules.repository.policy import Policy
-lazy from std.schema import Malformed
 
 DECODERS: Final = python.DECODERS
 known: Final = partial(schemas.known, DECODERS)

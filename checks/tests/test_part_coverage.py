@@ -1,11 +1,12 @@
 from pathlib import PurePosixPath
 from typing import Final
 
+from standards_testkit.helpers import entry, load
+from std.collections import FrozenList, FrozenOrderedDict
+
 from checks.base.exceptions import EXCEPTIONS
 from checks.base.values import Finding, Outcome
 from checks.rules.repository.part_coverage import Covering, checked, covers
-from standards_testkit.helpers import entry, load
-from std.collections import FrozenList, FrozenOrderedDict
 
 ADVICE: Final = (
     "is python source that no `[[part]]` in checks.toml covers; fix: declare a"

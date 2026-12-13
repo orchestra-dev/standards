@@ -3,6 +3,8 @@ from typing import Final
 lazy from collections.abc import Sequence
 
 from checks.base.git_index import Entry, Snapshot
+from std.collections import FrozenList, FrozenOrderedDict
+
 from standards_python.rules.dependencies import (
     called_side,
     dependent_use,
@@ -17,8 +19,6 @@ from standards_python.rules.dependencies import (
     requirement,
 )
 from standards_python.rules.pyproject import UvSource
-from std.collections import FrozenList, FrozenOrderedDict
-
 from tests.texts import (
     dependency_roots,
     entry_points,

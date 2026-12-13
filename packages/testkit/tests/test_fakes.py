@@ -2,6 +2,7 @@ from pathlib import PurePath
 from typing import Final
 
 from checks.plan.selection import Selection
+
 from standards_testkit.contexts import logs_of
 from standards_testkit.fakes import chosen, edited, path_of
 

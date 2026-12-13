@@ -2,8 +2,9 @@ import checks.base
 import checks.rules.repository
 from checks.base.exceptions import EXCEPTION_DOCUMENT
 from checks.base.schema import JSON_TABLE
-from standards_testkit.declarations import declared_schema_names, schema_names
 from std.collections import FrozenList
+
+from standards_testkit.declarations import declared_schema_names, schema_names
 
 
 def test_a_schema_is_named_where_the_source_constructs_it() -> None:

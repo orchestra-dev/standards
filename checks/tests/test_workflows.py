@@ -3,13 +3,13 @@ from pathlib import PurePosixPath
 from typing import Final
 
 import pytest
-from checks.base.values import Finding, Outcome
-from checks.rules.repository.workflows import actionlint_failed
 from standards_testkit.fixes import assert_findings_name_the_fix
 from standards_testkit.helpers import entry, load
 from std.collections import FrozenList, FrozenOrderedDict
 from std.result import Err
 
+from checks.base.values import Finding, Outcome
+from checks.rules.repository.workflows import actionlint_failed
 from tests.texts import workflows_result, workflows_run
 
 FINDING: Final = dumps(

@@ -1,5 +1,6 @@
-from checks.base.items import UNNAMED, item_at, listed
 from standards_testkit.helpers import dotted
+
+from checks.base.items import UNNAMED, item_at, listed
 
 
 def test_an_item_with_no_segments_is_unnamed() -> None:

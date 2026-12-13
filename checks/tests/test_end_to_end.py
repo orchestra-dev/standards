@@ -1,6 +1,9 @@
 from pathlib import PurePosixPath
 from typing import Final
 
+from standards_testkit.fixes import assert_lines_name_the_fix
+from std.collections import FrozenList, FrozenOrderedSet
+
 from checks.base.ast_grep import Match
 from checks.base.items import UNNAMED
 from checks.plan.end_to_end import (
@@ -13,8 +16,6 @@ from checks.plan.end_to_end import (
     within,
 )
 from checks.runtime.schemas import decode_checks
-from standards_testkit.fixes import assert_lines_name_the_fix
-from std.collections import FrozenList, FrozenOrderedSet
 
 SUITE: Final = "tests/test_cli.py"
 FILES: Final = FrozenOrderedSet((SUITE, "tests/test_rules.py"))

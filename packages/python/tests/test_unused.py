@@ -1,7 +1,8 @@
 from typing import Final
 
-from standards_python.languages.unused import findings
 from std.collections import FrozenList, FrozenOrderedDict
+
+from standards_python.languages.unused import findings
 
 CORE: Final = "src/app/core.py"
 TESTS: Final = "tests/test_core.py"

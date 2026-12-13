@@ -1,11 +1,11 @@
 from typing import Final
 
 import pytest
-from standards_python.languages.python import STANDARD_MODULES
-from standards_python.rules.vendor_calls import own_packages, run
 from standards_testkit.helpers import entry, load
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 
+from standards_python.languages.python import STANDARD_MODULES
+from standards_python.rules.vendor_calls import own_packages, run
 from tests.texts import loaded
 
 PYPROJECT: Final = """

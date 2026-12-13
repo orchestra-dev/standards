@@ -8,6 +8,8 @@ import pytest
 from checks.base.catalog import CORE, Family, Rule, catalog
 from checks.base.schema import EMPTY_MAPPING
 from checks.base.values import Finding, Outcome
+from std.collections import FrozenList, FrozenOrderedDict
+
 from standards_testkit.cases import example_files, ran
 from standards_testkit.catalogued import (
     Case,
@@ -21,7 +23,6 @@ from standards_testkit.catalogued import (
 from standards_testkit.fakes import Spy
 from standards_testkit.recorded import overlaid
 from standards_testkit.worktrees import repository, tracked, write
-from std.collections import FrozenList, FrozenOrderedDict
 
 SHELL: Final = Rule(kind="shell", statement="Shell functions stay simple.")
 STRUCTURE: Final = Family(

@@ -3,6 +3,12 @@ from pathlib import PurePosixPath
 from typing import Final, NamedTuple
 lazy from collections.abc import Mapping, Sequence
 
+from librarian.core import outcomes, units
+from librarian.core.keys import Key, Version
+from standards_testkit.fixes import assert_lines_name_the_fix
+from standards_testkit.helpers import NO_REPOSITORY, PINS
+from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+
 from checks.base.values import Failed, Finding, Passed, Reason, Skipped, Verdict
 from checks.plan.command_checks import CommandCheck, CommandChecks
 from checks.plan.declaration import Check, Command, Context
@@ -19,11 +25,6 @@ from checks.plan.selection import (
 )
 from checks.plan.units import Keyed, Standing
 from checks.runtime.stream import CheckLine, check_line
-from librarian.core import outcomes, units
-from librarian.core.keys import Key, Version
-from standards_testkit.fixes import assert_lines_name_the_fix
-from standards_testkit.helpers import NO_REPOSITORY, PINS
-from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 lazy from checks.plan.selection import Stage
 
 TRUE: Final = Command(argv=FrozenList(("true",)))

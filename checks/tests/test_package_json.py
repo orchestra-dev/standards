@@ -1,8 +1,9 @@
-from checks.base.package_json import PackageManifest, load_package_json
-from checks.runtime.schemas import decode_package
 from std.collections import FrozenList, FrozenOrderedDict
 from std.result import Err, Ok
 from std.schema import Malformed
+
+from checks.base.package_json import PackageManifest, load_package_json
+from checks.runtime.schemas import decode_package
 
 
 def test_a_missing_manifest_is_empty_and_a_valid_one_is_kept() -> None:

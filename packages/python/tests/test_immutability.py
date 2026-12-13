@@ -3,11 +3,12 @@ lazy from collections.abc import Mapping, Sequence
 
 import pytest
 from checks.base.schema import EMPTY_MAPPING
-from standards_python.rules.immutability import run
 from standards_testkit.fixes import assert_lines_name_the_fix
 from standards_testkit.helpers import entry, load
 from std.collections import FrozenList, FrozenOrderedDict
 lazy from checks.base.values import Outcome
+
+from standards_python.rules.immutability import run
 
 UNORDERED: Final = (
     "promises no order; fix: use OrderedSet or OrderedCollection from std.collections, or "

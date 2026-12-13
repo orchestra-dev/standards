@@ -6,10 +6,10 @@ lazy from collections.abc import Mapping, Sequence
 import pytest
 from checks.base.values import Failed, Finding, Passed, Verdict
 from checks.runtime.markup import decode_xml
-from standards_rust.rules.attribution import Evidence, analysis_findings, passed
 from standards_testkit.helpers import ok
 from std.collections import FrozenList, FrozenOrderedDict
 
+from standards_rust.rules.attribution import Evidence, analysis_findings, passed
 from tests.texts import cargo_known, read_metadata
 
 ROOT: Final = "/work"

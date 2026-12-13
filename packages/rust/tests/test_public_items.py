@@ -4,6 +4,10 @@ lazy from collections.abc import Mapping, Sequence
 
 import pytest
 from checks.base.schema import EMPTY_MAPPING, Records, Wanted
+from standards_testkit.helpers import ok
+from std.collections import FrozenList, FrozenOrderedDict
+from std.result import Ok
+
 from standards_rust.languages.payloads import decode_public
 from standards_rust.rules.public_items import (
     PublicItem,
@@ -12,9 +16,6 @@ from standards_rust.rules.public_items import (
     read_public,
 )
 from standards_rust.rules.rustdoc import RUSTDOC_ENVELOPE, RustdocEnvelope
-from standards_testkit.helpers import ok
-from std.collections import FrozenList, FrozenOrderedDict
-from std.result import Ok
 
 
 def entry(

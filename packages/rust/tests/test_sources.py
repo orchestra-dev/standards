@@ -1,6 +1,9 @@
 import pytest
 from checks.base.comments import Attribute, Comment
 from checks.rules.repository.policy import is_source
+from std.collections import FrozenList, FrozenOrderedDict
+from tree_sitter import Node, Parser, Point
+
 from standards_rust.rules import drift
 from standards_rust.rules.sources import (
     RUST,
@@ -16,8 +19,6 @@ from standards_rust.rules.sources import (
     rust_trees,
 )
 from standards_rust.rules.use_paths import rust_imports
-from std.collections import FrozenList, FrozenOrderedDict
-from tree_sitter import Node, Parser, Point
 
 
 def found(file: str, text: str) -> FrozenList[Comment]:

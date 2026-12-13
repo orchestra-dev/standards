@@ -4,6 +4,16 @@ lazy from collections.abc import Mapping, Sequence
 
 from checks.languages.shared import standard_run, standard_wanted
 from checks.runtime.markup import decode_xml
+from standards_testkit.helpers import ok
+from std.collections import FrozenList, FrozenOrderedDict
+from std.decode import decoded_json
+from std.result import Ok, Result
+lazy from checks.base.exceptions import Exceptions
+lazy from checks.base.schema import Records
+lazy from checks.base.values import Outcome
+lazy from checks.rules.repository.policy import Policy
+lazy from std.schema import Malformed
+
 from standards_rust.languages import payloads, rust
 from standards_rust.rules import (
     api,
@@ -21,18 +31,9 @@ from standards_rust.rules.cargo import (
 )
 from standards_rust.rules.core_crates import CoreRun
 from standards_rust.rules.evidence import MutantsRun
-from standards_testkit.helpers import ok
-from std.collections import FrozenList, FrozenOrderedDict
-from std.decode import decoded_json
-from std.result import Ok, Result
-lazy from checks.base.exceptions import Exceptions
-lazy from checks.base.schema import Records
-lazy from checks.base.values import Outcome
-lazy from checks.rules.repository.policy import Policy
 lazy from standards_rust.rules.cargo import CompilerMessage
 lazy from standards_rust.rules.clippy import ClippyConfig
 lazy from standards_rust.rules.layering import Layers
-lazy from std.schema import Malformed
 
 DECODERS: Final = payloads.DECODERS
 known: Final = rust.known

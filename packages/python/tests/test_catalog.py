@@ -3,8 +3,9 @@ from typing import Final
 import pytest
 from checks.base.catalog import supported_kind
 from checks.base.exceptions import RuleId, RuleKey
-from standards_python.rules.catalog import PYTHON_RULES, python_rule_is_known
 from std.collections import FrozenList
+
+from standards_python.rules.catalog import PYTHON_RULES, python_rule_is_known
 
 RULES: Final = (RuleKey(rule_id=RuleId("bare-except")),)
 

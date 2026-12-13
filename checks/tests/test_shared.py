@@ -5,6 +5,14 @@ from typing import Final
 
 import pygit2
 import pytest
+from standards_testkit.helpers import NO_REPOSITORY, PINS, STANDARDS, entry, ok
+from standards_testkit.shells import context, faked, log, printed
+from standards_testkit.verdicts import ran
+from standards_testkit.worktrees import repository, tracked, write
+from std.collections import FrozenList, FrozenOrderedDict
+from std.result import Err, Ok
+from std.schema import Malformed
+
 from checks.base.git_index import listed, project_ignored
 from checks.base.values import Failed, Outcome, Passed, Reason, Skipped, Verdict
 from checks.languages.judging import checkers_of
@@ -28,13 +36,6 @@ from checks.plan.parts import UNFIT_SPECS
 from checks.plan.units import PART
 from checks.plan.verdicts import NOT_STARTED
 from checks.runtime.git import worktree
-from standards_testkit.helpers import NO_REPOSITORY, PINS, STANDARDS, entry, ok
-from standards_testkit.shells import context, faked, log, printed
-from standards_testkit.verdicts import ran
-from standards_testkit.worktrees import repository, tracked, write
-from std.collections import FrozenList, FrozenOrderedDict
-from std.result import Err, Ok
-from std.schema import Malformed
 lazy from checks.plan.declaration import Check
 
 SCRIPT: Final = "#!/usr/bin/env python3\nprint(1)\n"

@@ -4,6 +4,14 @@ from pathlib import Path, PurePosixPath
 from typing import Final
 
 import pytest
+from standards_testkit.helpers import STANDARDS, entry, load, ok
+from standards_testkit.runner import FakeLanguage, packaged
+from standards_testkit.shells import context, log, shell
+from standards_testkit.worktrees import repository, tracked, write
+from std.collections import FrozenList, FrozenOrderedDict
+from std.result import Err, Ok, Result
+from std.schema import Malformed
+
 from checks.base.exceptions import RuleId
 from checks.base.guidance import Guided, Topic
 from checks.base.values import Failed, Passed
@@ -14,13 +22,6 @@ from checks.languages.shared import skills_drifted
 from checks.plan.declaration import Context
 from checks.plan.skills import CoreSettings, Linter, Profile
 from checks.runtime.package import Formatter, Package, Teaching
-from standards_testkit.helpers import STANDARDS, entry, load, ok
-from standards_testkit.runner import FakeLanguage, packaged
-from standards_testkit.shells import context, log, shell
-from standards_testkit.worktrees import repository, tracked, write
-from std.collections import FrozenList, FrozenOrderedDict
-from std.result import Err, Ok, Result
-from std.schema import Malformed
 
 KEEP: Final = """\
 id: keep

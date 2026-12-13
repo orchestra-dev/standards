@@ -4,12 +4,13 @@ lazy from pathlib import Path
 from checks.plan.tools import Tool
 from checks.runtime.package import languages
 from checks.runtime.pins import RUNTIME
-from standards_rust.languages import rust
-from standards_rust.rules.cargo_commands import install_fix, program_of
 from standards_testkit.helpers import PINS, STANDARDS, ok, pinned
 from standards_testkit.worktrees import write
 from std.collections import FrozenList, FrozenOrderedDict
 lazy from checks.base.sides import Language
+
+from standards_rust.languages import rust
+from standards_rust.rules.cargo_commands import install_fix, program_of
 
 NODE: Final = Tool(
     pin="NODE",

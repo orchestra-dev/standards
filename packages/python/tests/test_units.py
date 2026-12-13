@@ -9,11 +9,12 @@ from checks.plan.units import PerRule, Units
 from checks.runtime.process import run
 from checks.runtime.units import Checking, Growing, Opened, keyed, opened
 from librarian.shell.interfaces.library import Keys
-from standards_python.languages import units
-from standards_python.languages.python import RECORDER
 from standards_testkit.shells import committed
 from standards_testkit.worktrees import write
 from std.collections import FrozenList, FrozenOrderedDict
+
+from standards_python.languages import units
+from standards_python.languages.python import RECORDER
 
 PYPROJECT: Final = (
     '[project]\nname = "sample"\n\n[tool.ruff]\nline-length = 80\n\n'

@@ -1,4 +1,7 @@
 import pytest
+from std.collections import FrozenOrderedDict
+from std.result import Err, Ok
+
 from standards_testkit.fixes import assert_names_the_fix
 from standards_testkit.helpers import PINS, pinned
 from standards_testkit.recorded import (
@@ -9,8 +12,6 @@ from standards_testkit.recorded import (
     recording_of,
     untouched,
 )
-from std.collections import FrozenOrderedDict
-from std.result import Err, Ok
 
 
 def test_a_recording_is_encoded_as_sorted_indented_json() -> None:
