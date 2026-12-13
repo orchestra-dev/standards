@@ -900,6 +900,59 @@ def placed(
     )
 
 
+UNPLACED: Final = values.Reason(
+    text="a finding names no path of a unit in this run, so every unit fails",
+    fix="report each finding with the path of the file it is in",
+)
+
+
+def charged(
+    ran: Observing,
+    *,
+    found: Mapping[str, Sequence[values.Finding]],
+) -> values.Verdict:
+    verdict = ran.verdict
+    return replace(
+        verdict,
+        owned=FrozenOrderedDict(found),
+        passed=FrozenList(
+            FrozenOrderedSet((
+                *verdict.passed,
+                *(
+                    place
+                    for each in ran.ran
+                    if (place := place_of(each)) not in found
+                ),
+            )),
+        ),
+    )
+
+
+def spread(ran: Observing, *, failed: values.Failed) -> values.Verdict:
+    match failed:
+        case values.Failed(reason=None):
+            return replace(ran.verdict, status=values.Failed(reason=UNPLACED))
+        case _:
+            return ran.verdict
+
+
+def attributed(ran: Observing, *, keys: Keys, part: Part) -> values.Verdict:
+    match ran.verdict:
+        case values.Verdict(
+            status=values.Failed() as failed,
+            findings=[_, *_],
+            owned=owned,
+        ) if not owned:
+            found = placed(ran, keys=keys, part=part)
+            return (
+                charged(ran, found=found)
+                if found is not None
+                else spread(ran, failed=failed)
+            )
+        case _:
+            return ran.verdict
+
+
 def outcome_of(
     findings: Sequence[values.Finding],
     *,
