@@ -618,15 +618,18 @@ def budgeted(
             return attempt()
     except OverBudgetError:
         seconds = session.host.clock() - started
-        told = over_budget(round(seconds), budget=budget, log=log)
         logged = Logged(log=log, seconds=seconds)
-        if measure:
-            unmeasured(log, told=told)
-            return Ran(verdict=Verdict(status=Passed()), logged=logged)
-        return Ran(
-            verdict=Verdict(status=Failed(reason=Reason(text=told))),
-            logged=logged,
-        )
+        told = over_budget(round(seconds), budget=budget, log=log)
+        return over(logged, told=told, measure=measure)
+
+
+def over(logged: Logged, *, told: str, measure: bool) -> Ran:
+    if measure:
+        unmeasured(logged.log, told=told)
+        return Ran(verdict=Verdict(status=Passed()), logged=logged)
+    return Ran(
+        verdict=Verdict(status=Failed(reason=Reason(text=told))), logged=logged
+    )
 
 
 def unmeasured(log: str, *, told: str) -> None:
