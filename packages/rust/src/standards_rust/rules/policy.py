@@ -47,8 +47,8 @@ LINT_FIX: Final = (
 )
 ATTRIBUTE_FIXES: Final = FrozenOrderedDict({
     "mutants::skip": (
-        "hides code from cargo-mutants; fix: test the code so its mutants"
-        " die, or, if they can't, a `mutation` exception with its reason"
+        "hides code from cargo-mutants; fix: drop it so cargo-mutants"
+        " counts the code's mutants"
     ),
     "rustfmt::skip": (
         "hides code from rustfmt; fix: drop it and let rustfmt format the code"

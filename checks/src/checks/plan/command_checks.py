@@ -14,7 +14,7 @@ from std.result import Err, Result
 from std.schema import Malformed
 
 from checks.base.pins import PinName, is_pin
-from checks.plan.reads import Base, Body, Corpus, Named
+from checks.plan.units import PerPart, Units
 lazy from checks.base.pins import Pins
 
 CHECKS_TOML: Final = "checks.toml"
@@ -331,16 +331,13 @@ def argv(check: CommandCheck, *, pins: Pins) -> FrozenList[str]:
     )
 
 
-def keying_of(check: CommandCheck) -> Corpus:
-    named = FrozenList(
-        each
-        for each in (
-            Named(base=Base.PART, paths=check.paths),
-            Named(base=Base.ROOT, paths=check.reads),
-        )
-        if each.paths
+def units_of(check: CommandCheck) -> Units:
+    return Units(
+        grain=PerPart(
+            whole=bool(check.reads), paths=check.paths, reads=check.reads
+        ),
+        tool=line(check),
     )
-    return Corpus(readings=named or FrozenList((Body(),)))
 
 
 def nameable(packages: Sequence[str], *, named: bool) -> FrozenList[str] | None:

@@ -26,7 +26,6 @@ from checks.plan.selection import Selection, stages_of
 from checks.runtime.fixing import fixes
 from checks.runtime.forks import UNFINISHED, concurrently
 from checks.runtime.git import worktree
-from checks.runtime.holds import warmed
 from checks.runtime.package import Loader, Package, Run, languages
 from checks.runtime.pins import (
     RUNTIME,
@@ -40,6 +39,7 @@ from checks.runtime.process import SUBPROCESSES
 from checks.runtime.runner import Host, Remote, run, synced
 from checks.runtime.schemas import decode_parts
 from checks.runtime.shell import Shell
+from checks.runtime.units import warmed
 lazy from checks.base.pins import Pins
 lazy from checks.base.sides import Files
 lazy from checks.plan.parts import Part, Parts

@@ -4,8 +4,5 @@ from standards_python.rules.catalog import PYTHON_RULES
 from tests.cases import CASES
 
 
-def test_every_rule_but_mutation_has_a_failing_and_a_passing_case() -> None:
-    assert gaps(PYTHON_RULES, entries=PYTHON_RULES.entries, cases=CASES) == (
-        "`mutation` has no failing case",
-        "`mutation` has no passing case",
-    )
+def test_every_rule_has_a_failing_and_a_passing_case() -> None:
+    assert gaps(PYTHON_RULES, entries=PYTHON_RULES.entries, cases=CASES) == ()

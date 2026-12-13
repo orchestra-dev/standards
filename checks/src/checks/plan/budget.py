@@ -1,8 +1,10 @@
+from functools import partial, reduce
 from hashlib import sha256
-from typing import Final
-lazy from collections.abc import Mapping
+from typing import Final, final
+lazy from collections.abc import Mapping, Sequence
 
 from std.collections import FrozenList, FrozenOrderedDict
+from std.record import record
 
 from checks.plan.results import PASSING
 lazy from checks.plan.results import Status
@@ -14,6 +16,7 @@ HOUR: Final = 3600
 MINUTE: Final = 60
 LINE_SECONDS: Final = 4
 OVER: Final = "over budget"
+UNMEASURED: Final = "not measured"
 
 
 def budget_of(last: int | None, *, ceiling: int) -> int:
@@ -24,6 +27,43 @@ def budget_of(last: int | None, *, ceiling: int) -> int:
 
 def scaled_budget(lines: int, *, jobs: int) -> int:
     return FLOOR + lines * LINE_SECONDS // max(jobs, 1)
+
+
+def batch_room(ceiling: int, *, jobs: int) -> int:
+    return max(ceiling - FLOOR, 0) * max(jobs, 1) // LINE_SECONDS
+
+
+@final
+@record
+class Batch[T]:
+    units: FrozenList[T]
+    lines: int
+
+
+def packed[T](
+    batches: Sequence[Batch[T]], sized: tuple[T, int], *, room: int
+) -> FrozenList[Batch[T]]:
+    unit, lines = sized
+    match batches:
+        case [*before, last] if last.lines + lines <= room:
+            grown = Batch(
+                units=FrozenList((*last.units, unit)), lines=last.lines + lines
+            )
+            return FrozenList((*before, grown))
+        case _:
+            alone = Batch(units=FrozenList((unit,)), lines=lines)
+            return FrozenList((*batches, alone))
+
+
+def batched[T](
+    sized: Sequence[tuple[T, int]], *, room: int
+) -> FrozenList[FrozenList[T]]:
+    return FrozenList(
+        FrozenList(batch.units)
+        for batch in reduce(
+            partial(packed, room=room), sized, FrozenList[Batch[T]]()
+        )
+    )
 
 
 def span(seconds: int) -> str:

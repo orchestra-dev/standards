@@ -69,17 +69,8 @@ def test_vitest_runs_every_case_under_the_full_mode() -> None:
     )
 
 
-def test_stryker_runs_its_config_with_the_flags() -> None:
-    assert stryker_argv("stryker.json", flags=("--logLevel", "info")) == (
-        "npx",
-        "--no-install",
-        "stryker",
-        "run",
-        "stryker.json",
-        "--logLevel",
-        "info",
-    )
-    assert stryker_argv("s.json", flags=()) == (
+def test_stryker_runs_its_config() -> None:
+    assert stryker_argv("s.json") == (
         "npx",
         "--no-install",
         "stryker",

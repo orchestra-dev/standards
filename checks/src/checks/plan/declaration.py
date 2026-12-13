@@ -6,13 +6,13 @@ lazy from collections.abc import Callable, Sequence
 from std.collections import FrozenList, FrozenOrderedDict
 from std.record import error, record
 
-from checks.plan.reads import CORPUS
+from checks.plan.units import PART
 from checks.plan.verdicts import NOT_STARTED
 lazy from checks.base.git_index import Taken
 lazy from checks.base.pins import PinName, Pins
 lazy from checks.base.sides import Files, Language, Side
 lazy from checks.base.values import Verdict
-lazy from checks.plan.reads import Checker, Keying
+lazy from checks.plan.units import Units
 
 type Launch = Callable[[Invocation], Finished]
 type Locate = Callable[[ProgramLookup], str | None]
@@ -149,9 +149,16 @@ def program_path(command: Command) -> str:
 
 @final
 @record
+class Checker:
+    module: str
+    qualname: str
+
+
+@final
+@record
 class Rule[Judge]:
     judge: Judge
-    keying: Keying = CORPUS
+    units: Units = PART
     side: Side | None = None
     tools: FrozenList[PinName] = field(default_factory=FrozenList)
     shipped: FrozenList[str] = field(default_factory=FrozenList)
@@ -163,10 +170,11 @@ class Check:
     name: str
     run: Command | Step | Whole | PerDefinition | Verdict
     checkers: FrozenList[Checker]
-    keying: Keying = CORPUS
+    units: Units = PART
     tools: FrozenList[PinName] = field(default_factory=FrozenList)
     toolchain: bool = False
     shipped: FrozenList[str] = field(default_factory=FrozenList)
     side: Side | None = None
     parallel: bool = False
+    measure: bool = False
     fix: Command | Whole | None = None

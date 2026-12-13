@@ -1,0 +1,974 @@
+from dataclasses import replace
+from hashlib import sha256
+from pathlib import Path, PurePosixPath
+from typing import Final, assert_never, final
+lazy from collections.abc import (
+    Callable,
+    Container,
+    Iterable,
+    Iterator,
+    Mapping,
+    Sequence,
+)
+
+from librarian.core import selection
+from librarian.core.holds import Commit
+from librarian.core.keys import Key, Part, Version
+from librarian.core.outcomes import Failed, Finding, Observed, Passed
+from librarian.core.recordings import file_cases
+from librarian.core.selection import Exactly, Minus, Settings, Under
+from librarian.core.symbols import (
+    Alias,
+    Class,
+    Constant,
+    Contract,
+    Function,
+    Position,
+    QualName,
+    Span,
+    kind_of,
+    parse_qualname,
+)
+from librarian.core.tree import (
+    DEPENDENCIES,
+    ROOT,
+    SEPARATOR,
+    Directory,
+    File,
+    RepoPath,
+    Role,
+    Untracked,
+    parse_path,
+)
+from librarian.core.units import (
+    Check,
+    Composed,
+    InFile,
+    InPart,
+    Local,
+    Mutant,
+    NamedTest,
+    Recorded,
+    RuleCode,
+    RuleFile,
+    RuleTool,
+    TestCase,
+    Tool,
+    ToolName,
+    Unit,
+    Whole,
+)
+from librarian.shell.interfaces.library import Keys
+from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.record import record
+lazy from librarian.core.outcomes import Outcome
+lazy from librarian.core.packages import DuplicatePackage
+lazy from librarian.core.selection import Selection
+lazy from librarian.core.symbols import Symbol, SymbolKind
+lazy from librarian.core.tree import FileTree, InvalidPath
+lazy from librarian.core.units import Reach, Rule, Subject
+
+from checks.base import values
+from checks.plan import declaration
+from checks.plan.units import (
+    At,
+    AtRoot,
+    Everywhere,
+    Keyed,
+    Matching,
+    Nearest,
+    PerCase,
+    PerFile,
+    PerMutant,
+    PerPart,
+    PerRule,
+    PerTest,
+    Standing,
+    named,
+)
+lazy from checks.base.sides import Side
+lazy from checks.plan.declaration import Checker
+lazy from checks.plan.units import (
+    Config,
+    ConfigFile,
+    Grain,
+    SubjectFiles,
+    Units,
+    Wanted,
+)
+
+MOUNTED: Final = RepoPath(parts=FrozenList((DEPENDENCIES,)))
+WHOLE_FILE: Final = ""
+EVERY_MUTANT: Final = "*"
+
+
+@final
+@record
+class NoLibrarian:
+    project: Path
+
+
+@final
+@record
+class Opened:
+    keys: Keys
+    part: Part
+
+
+@final
+@record
+class Checking:
+    check: str
+    units: Units
+    checkers: FrozenList[Checker]
+    version: str
+    outside: bool = False
+    side: Side | None = None
+
+
+@final
+@record
+class Unknown:
+    check: str
+    name: str
+
+    def line(self) -> str:
+        return (
+            f"{self.check}: {self.name} names no function in the checkout, so"
+            " the check's units have no key; fix: declare the function the"
+            " check runs now as its checker"
+        )
+
+
+@final
+@record
+class Unnamed:
+    check: str
+    path: PurePosixPath
+    base: str
+
+    def line(self) -> str:
+        return (
+            f"{self.check}: `{self.path}` is no folder or file Git tracks;"
+            " fix: name a tracked folder or file by its path from"
+            f" {self.base}"
+        )
+
+
+type Unkeyed = Unknown | Unnamed
+
+
+def opened(
+    project: Path, *, root: Path
+) -> Opened | NoLibrarian | InvalidPath | DuplicatePackage:
+    match Keys.at(project):
+        case None:
+            return NoLibrarian(project=project)
+        case Keys() as found:
+            match part_at(project, root=root):
+                case Part() as part:
+                    return Opened(keys=found, part=part)
+                case invalid:
+                    return invalid
+        case failed:
+            return failed
+
+
+def refreshed(found: Opened) -> Opened | InvalidPath | DuplicatePackage:
+    match found.keys.refreshed():
+        case Keys() as keys:
+            return Opened(keys=keys, part=found.part)
+        case failed:
+            return failed
+
+
+def warmed(folder: Path) -> None:
+    _ = Keys.at(folder)
+
+
+def part_at(project: Path, *, root: Path) -> Part | InvalidPath:
+    inside = project.resolve().relative_to(root.resolve()).parts
+    if not inside:
+        return Part(path=ROOT)
+    match parse_path(SEPARATOR.join(inside)):
+        case RepoPath() as path:
+            return Part(path=path)
+        case invalid:
+            return invalid
+
+
+def repo_path(path: Path, *, root: Path) -> RepoPath | None:
+    resolved = path.resolve()
+    if not resolved.is_relative_to(root):
+        return None
+    match parse_path(resolved.relative_to(root).as_posix()):
+        case RepoPath() as found:
+            return found
+        case _:
+            return None
+
+
+def files_under(path: Path) -> FrozenList[Path]:
+    if path.is_dir():
+        return FrozenList(
+            sorted(each for each in path.rglob("*") if each.is_file())
+        )
+    return FrozenList((path,) if path.is_file() else ())
+
+
+def named_by(file: Path, *, home: Path) -> str:
+    return (
+        file.relative_to(home).as_posix()
+        if file.is_relative_to(home)
+        else file.name
+    )
+
+
+def shipped_digest(paths: Sequence[str], *, home: Path) -> str:
+    inside = home.resolve()
+    lines = (
+        f"{named_by(file, home=inside)} {sha256(file.read_bytes()).hexdigest()}"
+        for path in paths
+        for file in files_under(Path(path).resolve())
+    )
+    return sha256("\n".join(lines).encode()).hexdigest()
+
+
+def version_of(
+    pins: Mapping[str, str],
+    *,
+    shipped: Sequence[str],
+    home: Path,
+    outside: str | None,
+) -> str:
+    return " ".join((
+        *(f"{name}={version}" for name, version in pins.items()),
+        *(
+            (f"shipped={shipped_digest(shipped, home=home)}",)
+            if shipped
+            else ()
+        ),
+        *((f"standards={outside}",) if outside is not None else ()),
+    ))
+
+
+def tracked(tree: FileTree, *, path: RepoPath) -> File | None:
+    match tree.file(path):
+        case File() as found:
+            return found
+        case _:
+            return None
+
+
+def wanted_in(path: RepoPath, *, part: Part, wanted: Wanted) -> bool:
+    depth = len(part.path.parts)
+    return path.parts[:depth] == part.path.parts and wanted(
+        SEPARATOR.join(path.parts[depth:])
+    )
+
+
+def kept(file: File, *, path: RepoPath, part: Part, wanted: Wanted) -> bool:
+    return file.role is not Role.DEPENDENCY and wanted_in(
+        path, part=part, wanted=wanted
+    )
+
+
+def files_in(tree: FileTree, *, part: Part, wanted: Wanted) -> FrozenList[File]:
+    return FrozenList(
+        node
+        for path, node in tree.nodes.items()
+        if isinstance(node, File)
+        and kept(node, path=path, part=part, wanted=wanted)
+    )
+
+
+def repository_under(directory: Directory, *, tree: FileTree) -> Selection:
+    whole = Under(directory=directory)
+    match tree.directory(MOUNTED):
+        case Directory() as mounted if directory == tree.root:
+            return Minus(base=whole, without=Under(directory=mounted))
+        case _:
+            return whole
+
+
+def folders_up(part: Part) -> FrozenList[RepoPath]:
+    parts = part.path.parts
+    return FrozenList(
+        RepoPath(parts=FrozenList(parts[:level]))
+        for level in range(len(parts), -1, -1)
+    )
+
+
+def config_selection(
+    file: ConfigFile, *, part: Part, tree: FileTree
+) -> Selection | None:
+    match file:
+        case Everywhere():
+            return repository_under(tree.root, tree=tree)
+        case At(path=path):
+            found = tracked(tree, path=path)
+        case AtRoot(name=name):
+            found = tracked(tree, path=ROOT.child(name))
+        case Nearest(name=name):
+            found = next(
+                (
+                    each
+                    for folder in folders_up(part)
+                    if (each := tracked(tree, path=folder.child(name)))
+                    is not None
+                ),
+                None,
+            )
+        case _:
+            assert_never(file)
+    return Exactly(file=found) if found is not None else None
+
+
+def settings_of(
+    config: Sequence[Config], *, part: Part, tree: FileTree
+) -> FrozenList[Settings]:
+    return FrozenList(
+        Settings(of=found, under=each.under)
+        for each in config
+        if (found := config_selection(each.file, part=part, tree=tree))
+        is not None
+    )
+
+
+def checker_symbol(checker: Checker, *, keys: Keys) -> Symbol | None:
+    match parse_qualname(checker.qualname):
+        case QualName() as qualname:
+            found = selection.select(
+                selection.Named(module=checker.module, qualname=qualname),
+                tree=keys.tree,
+                graph=keys.session.graph,
+            )
+            return next(iter(selection.symbols_of(found)), None)
+        case _:
+            return None
+
+
+def rules_of(checking: Checking, *, keys: Keys) -> FrozenList[Rule] | Unknown:
+    if (
+        checking.units.tool is not None
+        or checking.outside
+        or not checking.checkers
+    ):
+        return FrozenList((RuleTool(id=checking.units.tool or checking.check),))
+    found = FrozenList(
+        (checker, checker_symbol(checker, keys=keys))
+        for checker in checking.checkers
+    )
+    missing = next((each for each, symbol in found if symbol is None), None)
+    if missing is not None:
+        return Unknown(
+            check=checking.check, name=f"{missing.module}.{missing.qualname}"
+        )
+    return FrozenList(
+        RuleCode(symbol=symbol) for _, symbol in found if symbol is not None
+    )
+
+
+def checks_of(
+    checking: Checking, *, reach: Reach, keys: Keys, part: Part
+) -> FrozenList[Check] | Unknown:
+    units = checking.units
+    config = FrozenList((
+        *units.config,
+        *(units.found() if units.found is not None else ()),
+    ))
+    tool = Tool(
+        name=ToolName(checking.check), version=Version(checking.version)
+    )
+    settings = settings_of(config, part=part, tree=keys.tree)
+    match rules_of(checking, keys=keys):
+        case Unknown() as unknown:
+            return unknown
+        case rules:
+            return FrozenList(
+                Check(tool=tool, rule=rule, config=settings, reach=reach)
+                for rule in rules
+            )
+
+
+def wanted_of(files: SubjectFiles, *, otherwise: Wanted) -> Wanted:
+    match files:
+        case Matching(wanted=wanted):
+            return wanted
+        case _:
+            return otherwise
+
+
+def symbols_of(keys: Keys, *, file: File) -> FrozenList[Symbol]:
+    match keys.symbols_in(file):
+        case Untracked():
+            return FrozenList()
+        case found:
+            return found
+
+
+def recorded_cases(file: File, *, keys: Keys) -> FrozenList[Subject]:
+    found = keys.recording(file.path)
+    if found is None:
+        return FrozenList()
+    graph = keys.session.graph
+    return FrozenList(
+        TestCase(test=test, case=case.case)
+        for case in found.cases
+        if (test := graph.by_id.get(case.test)) is not None
+    )
+
+
+def listed_cases(file: File, *, keys: Keys) -> FrozenList[Subject]:
+    graph = keys.session.graph
+    match file_cases(file.path, graph=graph):
+        case None:
+            return FrozenList((NamedTest(file=file, name=WHOLE_FILE),))
+        case names:
+            return FrozenList(
+                TestCase(test=test, case=None)
+                for name in names
+                if (test := graph.by_id.get(name.test)) is not None
+            )
+
+
+def test_cases(file: File, *, keys: Keys) -> FrozenList[Subject]:
+    return recorded_cases(file, keys=keys) or listed_cases(file, keys=keys)
+
+
+@final
+@record
+class Grown:
+    scope: str
+    checks: FrozenList[Check]
+    subject: Subject
+
+
+type By = Callable[[str], Checking | None]
+
+
+def mutants_in(
+    files: Sequence[File], *, keys: Keys, kinds: Container[SymbolKind]
+) -> FrozenList[Subject]:
+    return FrozenList(
+        Mutant(symbol=symbol, mutation=EVERY_MUTANT)
+        for file in files
+        if file.role is Role.SOURCE
+        for symbol in symbols_of(keys, file=file)
+        if kind_of(symbol) in kinds
+    )
+
+
+def mutated(
+    grain: PerMutant,
+    *,
+    checking: Checking,
+    growing: Growing,
+    files: Sequence[File],
+) -> FrozenList[Grown] | Unknown:
+    keys, part = growing.keys, growing.part
+    match growing.by(grain.by):
+        case None:
+            tested = Check(
+                tool=Tool(name=ToolName(grain.by), version=Version("")),
+                rule=RuleTool(id=grain.by),
+                config=FrozenList(),
+                reach=Recorded(),
+            )
+        case covering:
+            match checks_of(covering, reach=Recorded(), keys=keys, part=part):
+                case Unknown() as unknown:
+                    return unknown
+                case [tested, *_]:
+                    pass
+                case _:
+                    return FrozenList()
+    match checks_of(checking, reach=Composed(by=tested), keys=keys, part=part):
+        case Unknown() as unknown:
+            return unknown
+        case checks:
+            return FrozenList(
+                Grown(scope=named(subject), checks=checks, subject=subject)
+                for subject in mutants_in(files, keys=keys, kinds=grain.kinds)
+            )
+
+
+def rule_of(rule: str, *, path: Path, keys: Keys, root: Path) -> Rule:
+    found = repo_path(path, root=root)
+    file = tracked(keys.tree, path=found) if found is not None else None
+    if file is not None:
+        return RuleFile(file=file)
+    digest = sha256(path.read_bytes()).hexdigest() if path.is_file() else ""
+    return RuleTool(id=f"{rule} {digest}")
+
+
+def ruled(
+    grain: PerRule, *, checking: Checking, growing: Growing
+) -> FrozenList[Grown] | Unknown:
+    keys, part = growing.keys, growing.part
+    match checks_of(checking, reach=Local(), keys=keys, part=part):
+        case Unknown() as unknown:
+            return unknown
+        case [first, *_]:
+            pass
+        case _:
+            return FrozenList()
+    return FrozenList(
+        Grown(
+            scope=rule,
+            checks=FrozenList((
+                replace(
+                    first,
+                    rule=rule_of(
+                        rule, path=Path(path), keys=keys, root=growing.root
+                    ),
+                ),
+            )),
+            subject=InPart(part=part),
+        )
+        for rule, path in grain.rules().items()
+    )
+
+
+def named_in(tree: FileTree, *, base: RepoPath, path: PurePosixPath) -> bool:
+    match parse_path(SEPARATOR.join((*base.parts, *path.parts))):
+        case RepoPath() as at:
+            return isinstance(tree.file(at), File) or isinstance(
+                tree.directory(at), Directory
+            )
+        case _:
+            return False
+
+
+def unnamed(
+    grain: PerPart, *, check: str, tree: FileTree, part: Part
+) -> Unnamed | None:
+    return next(
+        (
+            Unnamed(check=check, path=path, base=base)
+            for paths, at, base in (
+                (grain.paths, part.path, "the part's folder"),
+                (grain.reads, ROOT, "the repository root"),
+            )
+            for path in paths
+            if not named_in(tree, base=at, path=path)
+        ),
+        None,
+    )
+
+
+def whole_of(grain: PerPart, *, part: Part) -> Subject:
+    return Whole() if grain.whole else InPart(part=part)
+
+
+@final
+@record
+class Growing:
+    keys: Keys
+    part: Part
+    root: Path
+    otherwise: Callable[[Checking], Wanted]
+    by: By
+
+
+def reach_of(grain: PerFile | PerCase | PerTest | PerPart) -> Reach:
+    match grain:
+        case PerFile(reach=reach):
+            return reach
+        case PerPart():
+            return Local()
+        case _:
+            return Recorded()
+
+
+def files_of(
+    grain: PerFile | PerPart | PerCase | PerTest | PerMutant,
+    *,
+    checking: Checking,
+    growing: Growing,
+) -> FrozenList[File]:
+    match grain:
+        case PerPart():
+            return FrozenList()
+        case _:
+            return files_in(
+                growing.keys.tree,
+                part=growing.part,
+                wanted=wanted_of(
+                    grain.files, otherwise=growing.otherwise(checking)
+                ),
+            )
+
+
+def subjects_of(
+    grain: PerFile | PerPart | PerCase | PerTest,
+    *,
+    files: Sequence[File],
+    growing: Growing,
+) -> FrozenList[Subject]:
+    match grain:
+        case PerPart():
+            return FrozenList((whole_of(grain, part=growing.part),))
+        case PerCase():
+            return FrozenList(
+                subject
+                for file in files
+                for subject in test_cases(file, keys=growing.keys)
+            )
+        case PerTest():
+            return FrozenList(
+                NamedTest(file=file, name=WHOLE_FILE) for file in files
+            )
+        case PerFile():
+            return FrozenList(InFile(file=file) for file in files)
+        case _:
+            assert_never(grain)
+
+
+def grown(
+    checking: Checking, *, growing: Growing
+) -> FrozenList[Grown] | Unkeyed:
+    keys, part = growing.keys, growing.part
+    grain = checking.units.grain
+    match grain:
+        case PerRule():
+            return ruled(grain, checking=checking, growing=growing)
+        case PerPart() if (
+            missing := unnamed(
+                grain, check=checking.check, tree=keys.tree, part=part
+            )
+        ) is not None:
+            return missing
+        case PerMutant():
+            return mutated(
+                grain,
+                checking=checking,
+                growing=growing,
+                files=files_of(grain, checking=checking, growing=growing),
+            )
+        case _:
+            pass
+    match checks_of(checking, reach=reach_of(grain), keys=keys, part=part):
+        case Unknown() as unknown:
+            return unknown
+        case checks:
+            files = files_of(grain, checking=checking, growing=growing)
+            return FrozenList(
+                Grown(scope=named(subject), checks=checks, subject=subject)
+                for subject in subjects_of(grain, files=files, growing=growing)
+            )
+
+
+@final
+@record
+class Batch:
+    keyed: FrozenOrderedDict[str, FrozenList[Keyed]]
+    unknown: FrozenList[str]
+
+
+def units_of(found: Sequence[Grown]) -> FrozenList[Unit]:
+    return FrozenList(
+        Unit(check=check, subject=each.subject)
+        for each in found
+        for check in each.checks
+    )
+
+
+def keyed_of(each: Grown, *, keys: Mapping[Unit, object]) -> Keyed:
+    found = FrozenOrderedDict(
+        (unit, key)
+        for unit in units_of((each,))
+        if isinstance(key := keys.get(unit), str)
+    )
+    complete = bool(found) and len(found) == len(each.checks)
+    return Keyed(
+        scope=each.scope,
+        keys=FrozenOrderedDict(
+            (unit, Key(key)) for unit, key in found.items() if complete
+        ),
+    )
+
+
+def keyed(checkings: Sequence[Checking], *, growing: Growing) -> Batch:
+    found = FrozenOrderedDict(
+        (checking.check, grown(checking, growing=growing))
+        for checking in checkings
+    )
+    known = FrozenOrderedDict(
+        (check, each)
+        for check, each in found.items()
+        if not isinstance(each, Unknown | Unnamed)
+    )
+    keys = growing.keys.unit_keys(
+        unit for each in known.values() for unit in units_of(each)
+    )
+    return Batch(
+        keyed=FrozenOrderedDict(
+            (check, FrozenList(keyed_of(each, keys=keys) for each in grew))
+            for check, grew in known.items()
+        ),
+        unknown=FrozenList(
+            each.line()
+            for each in found.values()
+            if isinstance(each, Unknown | Unnamed)
+        ),
+    )
+
+
+def agreed(keyed: Keyed, *, noted: Mapping[Key, object]) -> Outcome | None:
+    found = FrozenList(noted.get(key) for key in keyed.keys.values())
+    outcomes = FrozenList(
+        each.outcome for each in found if isinstance(each, Observed)
+    )
+    if not found or len(outcomes) != len(found):
+        return None
+    return next(
+        (each for each in outcomes if isinstance(each, Failed)), Passed()
+    )
+
+
+def standings(keyed: Sequence[Keyed], *, keys: Keys) -> FrozenList[Standing]:
+    noted = keys.outcomes(
+        FrozenOrderedSet(key for each in keyed for key in each.keys.values())
+    )
+    return FrozenList(
+        Standing(keyed=each, outcome=agreed(each, noted=noted))
+        for each in keyed
+    )
+
+
+def within(part: Part, *, path: PurePosixPath | None) -> RepoPath:
+    if path is None:
+        return part.path
+    match parse_path(SEPARATOR.join((*part.path.parts, *path.parts))):
+        case RepoPath() as found:
+            return found
+        case _:
+            return part.path
+
+
+def stored(finding: values.Finding, *, part: Part) -> Finding:
+    at = (
+        Position(line=finding.line, column=0)
+        if finding.line is not None
+        else None
+    )
+    return Finding(
+        path=within(part, path=finding.path),
+        span=Span(start=at, end=at) if at is not None else None,
+        rule=finding.rule,
+        message=finding.message,
+    )
+
+
+def recalled(finding: Finding, *, part: Part) -> values.Finding:
+    inside = finding.path.parts[len(part.path.parts) :]
+    return values.Finding(
+        rule=finding.rule,
+        message=finding.message,
+        path=PurePosixPath(*inside) if inside else None,
+        line=finding.span.start.line if finding.span is not None else None,
+    )
+
+
+def place_of(keyed: Keyed) -> str:
+    match next(iter(keyed.keys), None):
+        case Unit(subject=TestCase(test=test) | Mutant(symbol=test)):
+            return str(test.id)
+        case _:
+            return keyed.scope
+
+
+def owner_at(
+    finding: values.Finding, *, keys: Keys, part: Part
+) -> FrozenList[str]:
+    match finding:
+        case values.Finding(path=PurePosixPath() as path, line=int() as line):
+            file = tracked(keys.tree, path=within(part, path=path))
+        case _:
+            return FrozenList()
+    if file is None:
+        return FrozenList()
+    match keys.owner(file, line=line):
+        case Untracked():
+            return FrozenList()
+        case symbol:
+            return FrozenList((str(symbol.id),))
+
+
+@final
+@record
+class Observing:
+    grain: Grain
+    verdict: values.Verdict
+    ran: FrozenList[Keyed]
+    after: FrozenList[Keyed]
+
+
+def places(
+    finding: values.Finding, *, ran: Observing, keys: Keys, part: Part
+) -> FrozenList[str]:
+    match ran.grain:
+        case PerPart():
+            return FrozenList(place_of(each) for each in ran.ran)
+        case PerRule():
+            return FrozenList((finding.rule,))
+        case PerFile() | PerTest():
+            return (
+                FrozenList((str(within(part, path=finding.path)),))
+                if finding.path is not None
+                else FrozenList()
+            )
+        case PerCase() | PerMutant():
+            return owner_at(finding, keys=keys, part=part)
+        case _:
+            assert_never(ran.grain)
+
+
+def placed(
+    ran: Observing, *, keys: Keys, part: Part
+) -> FrozenOrderedDict[str, FrozenList[values.Finding]] | None:
+    verdict = ran.verdict
+    if verdict.owned:
+        return FrozenOrderedDict(verdict.owned)
+    own = FrozenOrderedSet(place_of(each) for each in ran.ran)
+    found = FrozenList(
+        (
+            finding,
+            FrozenList(
+                place
+                for place in places(finding, ran=ran, keys=keys, part=part)
+                if place in own
+            ),
+        )
+        for finding in verdict.findings
+    )
+    if any(not where for _, where in found):
+        return None
+    return FrozenOrderedDict(
+        (place, FrozenList(each for each, where in found if place in where))
+        for place in FrozenOrderedSet(
+            place for _, where in found for place in where
+        )
+    )
+
+
+def outcome_of(
+    findings: Sequence[values.Finding], *, part: Part
+) -> Outcome | None:
+    if any(each.path is None for each in findings):
+        return None
+    match FrozenList(stored(each, part=part) for each in findings):
+        case [first, *rest]:
+            return Failed(first=first, rest=FrozenList(rest))
+        case _:
+            return Passed()
+
+
+def settled(
+    ran: Observing, *, part: Part, found: Mapping[str, Sequence[values.Finding]]
+) -> Iterator[tuple[Keyed, Outcome | None]]:
+    before = FrozenOrderedDict((each.scope, each.keys) for each in ran.ran)
+    own = FrozenOrderedSet(place_of(each) for each in ran.ran)
+    recorded = isinstance(ran.grain, PerCase | PerTest)
+    for each in ran.after:
+        place = place_of(each)
+        unchanged = recorded or before.get(each.scope) == each.keys
+        if each.keys and place in own and unchanged:
+            yield (
+                each,
+                Passed()
+                if place in ran.verdict.passed
+                else outcome_of(found.get(place, ()), part=part),
+            )
+
+
+def observed(
+    ran: Observing, *, keys: Keys, part: Part, passing: bool
+) -> FrozenOrderedDict[Keyed, Outcome]:
+    found = placed(ran, keys=keys, part=part)
+    if found is None or (not passing and not found):
+        return FrozenOrderedDict()
+    return FrozenOrderedDict(
+        (each, outcome)
+        for each, outcome in settled(ran, part=part, found=found)
+        if outcome is not None
+    )
+
+
+def observe(
+    outcomes: Mapping[Keyed, Outcome], *, keys: Keys, commit: str
+) -> FrozenList[Key]:
+    told = FrozenList(
+        (key, Observed(outcome=outcome, commit=Commit(commit)))
+        for each, outcome in outcomes.items()
+        for key in each.keys.values()
+    )
+    keys.observe_all(FrozenOrderedDict(told))
+    return FrozenList(key for key, _ in told)
+
+
+def relative_to(part: Part, *, path: RepoPath) -> str:
+    return SEPARATOR.join(path.parts[len(part.path.parts) :])
+
+
+def test_id(subject: Subject, *, part: Part) -> str | None:
+    match subject:
+        case NamedTest(file=file):
+            return relative_to(part, path=file.path)
+        case TestCase(test=test, case=case):
+            node = "::".join((
+                relative_to(part, path=test.id.path),
+                *test.id.qualname.parts,
+            ))
+            return f"{node}[{case}]" if case is not None else node
+        case _:
+            return None
+
+
+def subjects_in(keyed: Iterable[Keyed]) -> FrozenList[Subject]:
+    return FrozenList(
+        unit.subject for each in keyed for unit in FrozenList(each.keys)[:1]
+    )
+
+
+def test_ids(keyed: Iterable[Keyed], *, part: Part) -> FrozenList[str]:
+    return FrozenList(
+        FrozenOrderedSet(
+            found
+            for subject in subjects_in(keyed)
+            if (found := test_id(subject, part=part)) is not None
+        )
+    )
+
+
+def definition_of(
+    subject: Subject, *, part: Part
+) -> declaration.Definition | None:
+    match subject:
+        case Mutant(
+            symbol=Function()
+            | Class()
+            | Contract()
+            | Constant()
+            | Alias() as held
+        ):
+            return declaration.Definition(
+                scope=named(subject),
+                path=relative_to(part, path=held.id.path),
+                name=FrozenList(held.id.qualname.parts),
+                first=held.span.start.line,
+                last=held.span.end.line,
+            )
+        case _:
+            return None
+
+
+def definitions_in(
+    keyed: Iterable[Keyed], *, part: Part
+) -> FrozenList[declaration.Definition]:
+    return FrozenList(
+        found
+        for subject in subjects_in(keyed)
+        if (found := definition_of(subject, part=part)) is not None
+    )

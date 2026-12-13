@@ -1,5 +1,4 @@
 from typing import Final
-lazy from collections.abc import Sequence
 
 from std.collections import FrozenList
 
@@ -21,5 +20,5 @@ def vitest_argv(config: str, *, report: str) -> FrozenList[str]:
     ))
 
 
-def stryker_argv(config: str, *, flags: Sequence[str]) -> FrozenList[str]:
-    return FrozenList((*NPX, "stryker", "run", config, *flags))
+def stryker_argv(config: str) -> FrozenList[str]:
+    return FrozenList((*NPX, "stryker", "run", config))

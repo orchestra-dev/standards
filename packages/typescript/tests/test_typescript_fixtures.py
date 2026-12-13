@@ -18,7 +18,7 @@ from checks.base.values import Finding
 from checks.runtime import process
 from checks.runtime.budget import family, killed
 from standards_testkit.end_to_end import PartRun, run_part
-from standards_testkit.helpers import GIT, STANDARDS, entry
+from standards_testkit.helpers import GIT, STANDARDS
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.record import record
 lazy from checks.plan.results import Status
@@ -344,11 +344,6 @@ STATIC_CHECKS: Final = FrozenList((
 ))
 
 TESTED_CHECKS: Final = FrozenList((*STATIC_CHECKS, "unused-tests", "test"))
-DOCUMENT_CHECKS: Final = FrozenOrderedSet(("doc-links", "glossary", "markdown"))
-
-
-def reported(checks: Sequence[str]) -> FrozenList[str]:
-    return FrozenList(check for check in checks if check not in DOCUMENT_CHECKS)
 
 
 def assert_workflows_only_skipped(run: Checked) -> None:
@@ -367,7 +362,7 @@ def test_the_compliant_tree_passes_the_static_checks_with_workflows_skipped(
 ) -> None:
     run = fixtures.check(STATIC_CHECKS)
     assert_workflows_only_skipped(run)
-    assert FrozenList(run.checks) == reported(STATIC_CHECKS)
+    assert FrozenList(run.checks) == STATIC_CHECKS
 
 
 def assert_full(test: Verdict | None) -> None:
@@ -408,7 +403,7 @@ def test_concurrent_tool_installs_are_reused_without_npm_or_npx(
         for run in runs:
             cold = run.result()
             assert_workflows_only_skipped(cold)
-            assert FrozenList(cold.checks) == reported(TESTED_CHECKS)
+            assert FrozenList(cold.checks) == TESTED_CHECKS
             assert_full(cold.checks.get("test"))
     assert_one_install(tmp_path)
     block_npm(tmp_path)
@@ -446,7 +441,7 @@ def test_the_compliant_tree_passes_the_full_tests_and_mutation(
     mutation = run.checks.get("mutation")
     assert mutation is not None
     assert "vitest test runner" in mutation.findings
-    assert "counted mutants killed) passes" in mutation.findings
+    assert "1 killed, 0 survived, 0 untested" in mutation.findings
 
 
 BROKEN: Final = FrozenOrderedDict({
@@ -521,32 +516,25 @@ def test_a_tree_failing_unused_tests_fails_before_its_tests_run(
     assert "test" not in run.checks
 
 
-def test_an_uncovered_file_and_a_stale_exception_fail_mutation(
+def test_an_uncovered_function_passes_mutation_with_its_counts_logged(
     fixtures: Fixtures,
 ) -> None:
     uncovered = "packages/core/src/uncovered.ts"
-    killed = "packages/core/src/index.ts"
     project = fixtures.project(
         COMPLIANT,
         FrozenOrderedDict({
             uncovered: (
                 "export const empty = (text: string) => text.length === 0;\n"
-            ),
-            "exceptions.toml": entry(killed, rule="mutation"),
+            )
         }),
     )
     _ = git(project, "rm", "-q", "stryker.config.json")
     _ = git(project, "commit", "-q", "-m", "Mutate with the fallback config")
     run = fixtures.run(project, "mutation")
-    assert run.status == 1
+    assert run.status == 0, run.failing()
     mutation = run.checks.get("mutation")
     assert mutation is not None
-    assert mutation.outcome == "FAIL", mutation.findings
-    assert f"{uncovered}::empty: kill score 0% (0 of" in mutation.findings
-    assert (
-        f"exceptions.toml ({killed}, mutation): matches no finding"
-        in mutation.findings
-    )
+    assert f"{uncovered}::empty: 0 killed, 0 survived, " in mutation.findings
 
 
 def test_an_untracked_file_leaves_the_key_and_fails_once_committed(

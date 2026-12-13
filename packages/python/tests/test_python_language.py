@@ -17,7 +17,7 @@ from checks.plan.declaration import (
     Finished,
     Invocation,
 )
-from checks.plan.reads import Covered, Matching
+from checks.plan.units import Matching, PerMutant
 from checks.plan.verdicts import NOT_STARTED
 from checks.runtime.git import worktree
 from checks.runtime.package import languages
@@ -32,7 +32,7 @@ from std.result import Ok
 from std.schema import JsonValue
 lazy from checks.plan.declaration import Check
 
-from standards_python.languages import keyings
+from standards_python.languages import units
 from standards_python.languages.python import (
     HOME,
     LANGUAGE,
@@ -900,7 +900,7 @@ def test_test_reports_failures_under_the_fast_profile(root: Path) -> None:
 def test_the_test_units_are_the_test_files_pytest_collects(
     path: str, *, collected: bool
 ) -> None:
-    assert keyings.collected_test(path) is collected
+    assert units.collected_test(path) is collected
 
 
 def definition(path: str, name: str, *, first: int = 1) -> Definition:
@@ -937,20 +937,13 @@ def test_mutation_runs_only_the_mutants_of_the_functions_it_is_given(
     })
     fake = Fake(meta=("src/app/core.py", meta(codes)))
     given = faked(root, fake)
-    failing = definition("src/app/core.py", "f", first=4)
+    survived = definition("src/app/core.py", "f", first=4)
     kept = definition("src/app/core.py", "Box.put", first=9)
-    survivor = Finding(
-        rule="mutation",
-        message="app.core.x_f__mutmut_1: survived",
-        path=PurePosixPath("src/app/core.py"),
-        line=4,
-    )
-    assert mutation_ran(given, failing, kept) == Verdict(
-        status=Failed(),
-        findings=FrozenList((survivor,)),
-        passed=FrozenList((kept.scope,)),
+    assert mutation_ran(given, survived, kept) == Verdict(
+        status=Passed(),
+        passed=FrozenList((survived.scope, kept.scope)),
         owned=FrozenOrderedDict({
-            failing.scope: FrozenList((survivor,)),
+            survived.scope: FrozenList(),
             kept.scope: FrozenList(),
         }),
     )
@@ -965,7 +958,9 @@ def test_mutation_runs_only_the_mutants_of_the_functions_it_is_given(
     )
     assert "mutmut ran" in log(given, check="mutation")
     assert "app.core.x_f__mutmut_1: survived" in log(given, check="mutation")
-    assert "src/app/core.py::f: kill score 50%" in log(given, check="mutation")
+    assert "src/app/core.py::f: 1 killed, 1 survived, 0 untested" in log(
+        given, check="mutation"
+    )
 
 
 def meta(codes: Mapping[str, int | None]) -> str:
@@ -994,10 +989,10 @@ def test_mutation_units_are_the_functions_outside_the_shell(root: Path) -> None:
             "tests/test_app.py": "",
         }),
     )
-    keying = named(context(root), "mutation").keying
-    assert isinstance(keying, Covered)
-    assert isinstance(keying.files, Matching)
-    wanted = keying.files.wanted
+    grain = named(context(root), "mutation").units.grain
+    assert isinstance(grain, PerMutant)
+    assert isinstance(grain.files, Matching)
+    wanted = grain.files.wanted
     assert FrozenList(
         path
         for path in (
@@ -1027,7 +1022,7 @@ def test_mutation_leaves_reworded_mutants_out_of_the_score(root: Path) -> None:
     given = faked(root, Fake(mutants=root / "mocked"))
     verdict = mutation_ran(given, definition(core, "f"))
     assert isinstance(verdict.status, Passed)
-    assert "kill score 100% (0 of 0 counted mutants killed)" in log(
+    assert "src/app/core.py::f: 0 killed, 0 survived, 0 untested" in log(
         given, check="mutation"
     )
 
@@ -1064,14 +1059,7 @@ def test_mutation_leaves_the_shell_unmutated(root: Path) -> None:
     verdict = mutation_ran(
         faked(root, fake), definition("src/app/core/model.py", "f")
     )
-    assert verdict.findings == (
-        Finding(
-            rule="mutation",
-            message="app.core.model.x_f__mutmut_1: survived",
-            path=PurePosixPath("src/app/core/model.py"),
-            line=1,
-        ),
-    )
+    assert isinstance(verdict.status, Passed)
     _, run, _ = calls(root, "uv")
     assert run.startswith("run --frozen -q python -c import sys; ")
     selected = (

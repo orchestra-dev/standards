@@ -16,6 +16,7 @@ from checks.plan.results import (
     LanguageCheckResult,
     Logged,
     LoggedRun,
+    Recalled,
     Recorded,
     RunStatus,
     Status,
@@ -46,10 +47,19 @@ class CheckLine:
 @final
 @closed_record
 @record
+class Indexing:
+    refreshes: int = 0
+    seconds: float = 0.0
+
+
+@final
+@closed_record
+@record
 class RunResult:
     status: RunStatus
     errors: Sequence[str]
     logs: str
+    indexing: Indexing
     record: Literal["run"] = "run"
 
 
@@ -67,7 +77,7 @@ def reason_in(decision: Decision) -> Reason | None:
     match decision:
         case Judged(status=status) | LoggedRun(status=status):
             return reason_of(status)
-        case Recorded() | Unproven():
+        case Recorded() | Recalled() | Unproven():
             return None
         case _:
             assert_never(decision)
@@ -77,7 +87,7 @@ def logged_in(decision: Decision) -> Logged | None:
     match decision:
         case LoggedRun(logged=logged):
             return logged
-        case Judged() | Recorded() | Unproven():
+        case Judged() | Recorded() | Recalled() | Unproven():
             return None
         case _:
             assert_never(decision)

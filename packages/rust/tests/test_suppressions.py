@@ -83,9 +83,8 @@ def test_rust_suppressions() -> None:
         Issue(
             location="src/lib.rs:4",
             message=(
-                "`#[mutants::skip]` hides code from cargo-mutants; fix: test the"
-                " code so its mutants die, or, if they can't, a `mutation`"
-                " exception with its reason"
+                "`#[mutants::skip]` hides code from cargo-mutants; fix: drop it"
+                " so cargo-mutants counts the code's mutants"
             ),
         ),
         Issue(
