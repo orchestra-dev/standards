@@ -1,0 +1,194 @@
+from collections.abc import Mapping
+from functools import partial
+from pathlib import Path
+from sys import executable
+from typing import Final
+
+import pytest
+from checks.plan.units import PerRule, Units
+from checks.runtime.process import run
+from checks.runtime.units import Checking, Growing, Opened, keyed, opened
+from librarian.shell.interfaces.library import Keys
+from standards_testkit.shells import committed
+from standards_testkit.worktrees import write
+from std.collections import FrozenList, FrozenOrderedDict
+
+from standards_python.languages import units
+from standards_python.languages.python import RECORDER
+
+PYPROJECT: Final = (
+    '[project]\nname = "sample"\n\n[tool.ruff]\nline-length = 80\n\n'
+    '[tool.basedpyright]\ntypeCheckingMode = "strict"\n'
+)
+APP: Final = "def f():\n    return 1\n\n\ndef g():\n    return 2\n"
+LIB: Final = "from app import f\n\n\ndef twice():\n    return f() * 2\n"
+RULE: Final = "id: {name}\nlanguage: python\nrule:\n  pattern: print($A)\n"
+TEST_A: Final = "import app\n\n\ndef test_f():\n    assert app.f() == 1\n"
+TEST_B: Final = "import app\n\n\ndef test_g():\n    assert app.g() == 2\n"
+SOURCES: Final[FrozenOrderedDict[str, str]] = FrozenOrderedDict((
+    ("project/pyproject.toml", PYPROJECT),
+    ("project/app.py", APP),
+    ("project/lib.py", LIB),
+    ("project/tests/test_a.py", TEST_A),
+    ("project/tests/test_b.py", TEST_B),
+    ("rules/one.yml", RULE.format(name="one")),
+    ("rules/two.yml", RULE.format(name="two")),
+))
+PART_RULES: Final = ("rules one", "rules two")
+
+
+def rules_at(root: Path) -> FrozenOrderedDict[str, Path]:
+    return FrozenOrderedDict(
+        (name, root / "rules" / f"{name}.yml") for name in ("one", "two")
+    )
+
+
+def checking(name: str, *, given: Units) -> Checking:
+    return Checking(
+        check=f"python {name}", units=given, checkers=FrozenList(), version="1"
+    )
+
+
+def checkings(root: Path) -> FrozenList[Checking]:
+    return FrozenList((
+        checking("lint", given=units.LINT),
+        checking("types", given=units.TYPES),
+        checking("test", given=units.TESTS),
+        checking("mutation", given=units.mutation(("app.py",))),
+        checking(
+            "rules",
+            given=Units(
+                grain=PerRule(rules=partial(rules_at, root)), tool="ast-grep"
+            ),
+        ),
+    ))
+
+
+def sources(path: str) -> bool:
+    return path.endswith(".py") and not path.startswith("tests/")
+
+
+def keys_of(library: Opened, *, root: Path) -> FrozenOrderedDict[str, str]:
+    every = checkings(root)
+    named = FrozenOrderedDict(
+        (each.check.removeprefix("python "), each) for each in every
+    )
+    found = keyed(
+        every,
+        growing=Growing(
+            keys=library.keys,
+            part=library.part,
+            root=root.resolve(),
+            otherwise=lambda _: sources,
+            by=named.get,
+        ),
+    )
+    assert not found.unknown
+    return FrozenOrderedDict(
+        (
+            f"{check.removeprefix('python ')} {each.scope}",
+            " ".join(each.keys.values()),
+        )
+        for check, grew in found.keyed.items()
+        for each in grew
+    )
+
+
+def recorded(root: Path) -> None:
+    done = run(
+        executable,
+        "-m",
+        "pytest",
+        "-q",
+        "-p",
+        RECORDER,
+        "tests",
+        cwd=str(root / "project"),
+    )
+    assert done.returncode == 0, done.stdout
+
+
+@pytest.fixture
+def root(tmp_path: Path) -> Path:
+    assert committed(tmp_path, files=SOURCES)
+    recorded(tmp_path)
+    return tmp_path
+
+
+def changed(root: Path, *, edits: Mapping[str, str]) -> FrozenList[str]:
+    first = opened(root / "project", root=root)
+    assert isinstance(first, Opened)
+    before = keys_of(first, root=root)
+    write(root, files=edits)
+    fresh = first.keys.refreshed()
+    assert isinstance(fresh, Keys)
+    after = keys_of(Opened(keys=fresh, part=first.part), root=root)
+    assert after.keys() == before.keys()
+    assert all(before.values())
+    return FrozenList(
+        sorted(name for name, key in before.items() if after.get(name) != key)
+    )
+
+
+def edited(path: str, *, old: str, new: str) -> FrozenOrderedDict[str, str]:
+    text = SOURCES.get(path, "")
+    assert old in text
+    return FrozenOrderedDict(((path, text.replace(old, new)),))
+
+
+def test_one_rule_edit_reruns_only_that_rules_units(root: Path) -> None:
+    found = changed(
+        root, edits=edited("rules/one.yml", old="print($A)", new="exec($A)")
+    )
+    assert found == ("rules one",)
+
+
+def test_a_ruff_config_edit_reruns_the_ruff_units_and_no_other_tool(
+    root: Path,
+) -> None:
+    found = changed(
+        root, edits=edited("project/pyproject.toml", old="= 80", new="= 88")
+    )
+    assert found == ("lint project/app.py", "lint project/lib.py", *PART_RULES)
+
+
+def test_a_body_edit_reruns_its_file_its_test_cases_and_its_mutants(
+    root: Path,
+) -> None:
+    found = changed(
+        root, edits=edited("project/app.py", old="return 1", new="return 10")
+    )
+    assert found == (
+        "lint project/app.py",
+        "mutation project/app.py::f",
+        *PART_RULES,
+        "test project/tests/test_a.py::test_f",
+        "types project/app.py",
+    )
+
+
+def test_a_signature_edit_also_reruns_the_interface_units_of_importers(
+    root: Path,
+) -> None:
+    found = changed(
+        root, edits=edited("project/app.py", old="def f():", new="def f(x=1):")
+    )
+    assert found == (
+        "lint project/app.py",
+        "mutation project/app.py::f",
+        *PART_RULES,
+        "test project/tests/test_a.py::test_f",
+        "types project/app.py",
+        "types project/lib.py",
+    )
+
+
+def test_a_test_edit_reruns_the_mutants_it_runs(root: Path) -> None:
+    found = changed(
+        root, edits=edited("project/tests/test_b.py", old="== 2", new=">= 2")
+    )
+    assert found == (
+        "mutation project/app.py::g",
+        *PART_RULES,
+        "test project/tests/test_b.py::test_g",
+    )

@@ -1,6 +1,6 @@
 from dataclasses import replace
 from functools import partial
-from pathlib import Path, PurePosixPath
+from pathlib import Path
 from typing import Final
 
 import pygit2
@@ -17,12 +17,9 @@ from checks.base.git_index import listed, project_ignored
 from checks.base.values import Failed, Outcome, Passed, Reason, Skipped, Verdict
 from checks.languages.judging import checkers_of
 from checks.languages.shared import (
-    SPECS_SETTING,
-    WHOLE_PART,
     accepted,
     cased,
     duplication,
-    keyings,
     repository_checks,
     volume,
     workflow,
@@ -36,7 +33,7 @@ from checks.plan.declaration import (
     Whole,
 )
 from checks.plan.parts import UNFIT_SPECS
-from checks.plan.reads import Aspect, Base, Body, Claims, Named
+from checks.plan.units import PART
 from checks.plan.verdicts import NOT_STARTED
 from checks.runtime.git import worktree
 lazy from checks.plan.declaration import Check
@@ -100,10 +97,10 @@ def test_the_core_lists_the_repository_checks_after_the_policy(
     assert first == Check(
         name="exceptions",
         run=Whole(run=unpoliced),
-        keying=WHOLE_PART,
         checkers=checkers_of(unpoliced),
     )
-    assert scan == Check(
+    assert scan.units.tool == "ast-grep"
+    assert replace(scan, units=PART) == Check(
         name="rules",
         run=Whole(run=unscanned),
         tools=FrozenList(("AST_GREP",)),
@@ -363,17 +360,6 @@ def test_the_markdown_check_passes_the_specs_folder_checks_toml_names(
     )
     (found, _) = log(given, check="markdown").splitlines()
     assert found.startswith("notes.md: is Markdown")
-    keying = keyings(given).get("markdown")
-    assert isinstance(keying, Claims)
-    assert keying.readings == (
-        Body(),
-        SPECS_SETTING,
-        Named(
-            base=Base.ROOT,
-            paths=FrozenList((PurePosixPath("docs"),)),
-            aspect=Aspect.PRESENCE,
-        ),
-    )
 
 
 def test_glossary_reports_a_term_the_glossary_avoids(root: Path) -> None:

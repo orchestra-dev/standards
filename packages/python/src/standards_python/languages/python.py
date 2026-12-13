@@ -66,7 +66,7 @@ lazy from checks.plan.tools import Tool
 lazy from checks.runtime.package import Project
 lazy from checks.runtime.schemas import Decoders
 
-from standards_python.languages import keyings, profiles, unused
+from standards_python.languages import profiles, units, unused
 from standards_python.languages.lexing import reworded_keys
 from standards_python.languages.payloads import decode_pyproject
 from standards_python.languages.sourced import (
@@ -519,7 +519,7 @@ def types(context: Context, *, files: Sequence[str]) -> Check:
         if locked(context)
         else NO_LOCK,
         checkers=checkers_of(typed),
-        keying=keyings.TYPES,
+        units=units.TYPES,
         tools=FrozenList(("BASEDPYRIGHT",)),
         toolchain=True,
         shipped=standard_unless(context, section="[tool.basedpyright]"),
@@ -603,7 +603,7 @@ def tests(context: Context) -> FrozenList[Check]:
             name="test",
             run=tested,
             checkers=checkers_of(tested),
-            keying=keyings.TESTS,
+            units=units.TESTS,
             toolchain=True,
         ),
     ))
@@ -751,7 +751,7 @@ def mutation(context: Context, *, sources: Sequence[str]) -> FrozenList[Check]:
             name="mutation",
             run=PerDefinition(run=partial(mutated, shell=shell)),
             checkers=checkers_of(mutated),
-            keying=keyings.mutation(
+            units=units.mutation(
                 FrozenList(path for path in sources if path not in shell)
             ),
             parallel=True,
@@ -1007,25 +1007,24 @@ def vultured(
 def rules(context: Context) -> FrozenOrderedDict[str, Rule[SourceJudge]]:
     return FrozenOrderedDict({
         "immutability": Rule(
-            judge=partial(sourced, judge=immutability.run),
-            keying=keyings.SOURCED,
+            judge=partial(sourced, judge=immutability.run), units=units.SOURCED
         ),
-        "purity": Rule(judge=pure, keying=keyings.purity(context)),
+        "purity": Rule(judge=pure, units=units.purity(context)),
         "structure": Rule(
-            judge=partial(sourced, judge=structure.run), keying=keyings.SOURCED
+            judge=partial(sourced, judge=structure.run), units=units.SOURCED
         ),
         GUARDED_VENDOR_CALLS: Rule(
-            judge=guarded_calls, keying=keyings.guarded(context)
+            judge=guarded_calls, units=units.guarded(context)
         ),
         "unused": Rule(
             judge=partial(vultured, side="sources"),
-            keying=keyings.UNUSED,
+            units=units.UNUSED,
             side="sources",
             tools=FrozenList(("VULTURE",)),
         ),
         "unused-tests": Rule(
             judge=partial(vultured, side="tests"),
-            keying=keyings.UNUSED,
+            units=units.UNUSED,
             side="tests",
             tools=FrozenList(("VULTURE",)),
         ),
@@ -1038,7 +1037,7 @@ def rule_check(check: str, *, row: Rule[SourceJudge], found: Sides) -> Check:
         name=check,
         run=Whole(run=judged),
         checkers=checkers_of(judged),
-        keying=row.keying,
+        units=row.units,
         tools=row.tools,
         side=row.side,
     )
@@ -1056,7 +1055,7 @@ def imports(context: Context) -> FrozenList[Check]:
             name="imports",
             run=Command(argv=argv),
             checkers=checkers_of(imports),
-            keying=keyings.IMPORTS,
+            units=units.IMPORTS,
             tools=FrozenList(("IMPORT_LINTER",)),
             toolchain=locked(context),
         ),
@@ -1084,7 +1083,7 @@ def checks(context: Context) -> FrozenList[Check]:
                     policed, standard=STANDARD_POLICY, decoders=DECODERS
                 ),
                 scan=partial(scanned, files=found.files()),
-                rule_reads=manifest(PYPROJECT),
+                rule_config=manifest(PYPROJECT),
                 shipped=shipped_standards(
                     STANDARD_POLICY.configuration, standards=HOME
                 ),
@@ -1094,7 +1093,7 @@ def checks(context: Context) -> FrozenList[Check]:
             name="format",
             run=Whole(run=partial(formatted, flags=("--check",))),
             checkers=checkers_of(formatted),
-            keying=keyings.FORMAT,
+            units=units.FORMAT,
             tools=FrozenList(("RUFF",)),
             shipped=standard_unless(context, section="[tool.ruff"),
             fix=Whole(run=partial(formatted, flags=())),
@@ -1103,7 +1102,7 @@ def checks(context: Context) -> FrozenList[Check]:
             name="lint",
             run=Whole(run=partial(linted, sources=found.files())),
             checkers=checkers_of(linted),
-            keying=keyings.LINT,
+            units=units.LINT,
             tools=FrozenList(("RUFF",)),
             shipped=standard_unless(context, section="[tool.ruff"),
             fix=Whole(run=partial(relinted, sources=found.files())),

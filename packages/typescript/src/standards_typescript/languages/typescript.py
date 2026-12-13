@@ -48,7 +48,6 @@ from checks.languages.shared import (
     Standard,
     accepted,
     checked_policy,
-    companions_at,
     duplication,
     files,
     into,
@@ -65,38 +64,28 @@ from checks.plan.declaration import (
     UnreadableError,
     Whole,
 )
-from checks.plan.reads import (
+from checks.plan.tools import Tool
+from checks.plan.units import (
     DEFINITIONS,
     EXCEPTED,
-    INFERRED,
-    TYPED,
-    Aspect,
-    Body,
-    Claims,
-    Companion,
-    Companions,
-    ConfigText,
-    Covered,
-    DependencyClosure,
-    EverySetting,
-    Grain,
-    LockedImports,
+    Config,
+    Everywhere,
     Matching,
-    ModuleBody,
-    Signatures,
-    TestRuns,
-    Users,
-    every_file,
+    PerFile,
+    PerMutant,
+    PerTest,
+    Units,
+    at_root,
     nearest,
     setting_path,
 )
-from checks.plan.tools import Tool
 from checks.plan.verdicts import FAILED, NOT_STARTED, exited
 from checks.runtime import schemas
 from checks.runtime.cache import cache_root
 from checks.runtime.package import Package, Readers, Teaching
 from checks.runtime.process import appended, captured, invoked, kept, removed
 from checks.runtime.runner import log_of
+from librarian.core.units import Interface
 from pydantic import ConfigDict, with_config
 from pydantic.alias_generators import to_camel
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
@@ -774,54 +763,29 @@ def reformatted(context: Context) -> Verdict:
     return exited(status, missing=NO_NODE)
 
 
-FORMAT: Final = Claims(
-    grain=Grain.FILE,
-    readings=FrozenList((
-        Body(),
-        *(ConfigText(file=nearest(name)) for name in format_scopes.CONFIGS),
-    )),
-)
-COMPILED: Final = ConfigText(file=nearest(COMPILER))
-MANIFESTED: Final = ConfigText(file=nearest(MANIFEST))
+COMPILED: Final = nearest(COMPILER)
+MANIFESTED: Final = nearest(MANIFEST)
+LOCKED: Final = at_root(LOCK)
 LAYERS: Final = FrozenList(
-    EverySetting(under=under)
+    Config(file=Everywhere(), under=under)
     for under in (
         setting_path("name"),
         setting_path(*layering.LAYER.split(".")),
     )
 )
-LINT: Final = Claims(
-    grain=Grain.SYMBOL,
-    readings=FrozenList((
-        Body(),
-        ModuleBody(),
-        Signatures(kinds=TYPED, hops=INFERRED),
-        ConfigText(file=nearest(OXLINT)),
-        COMPILED,
-        MANIFESTED,
-        *LAYERS,
-        EXCEPTED,
-    )),
+FORMAT: Final = Units(grain=PerFile(), tool="oxfmt")
+LINT: Final = Units(
+    grain=PerFile(reach=Interface()),
+    config=FrozenList((COMPILED, MANIFESTED, *LAYERS, EXCEPTED)),
+    tool="oxlint",
 )
-TYPES_KEYING: Final = Claims(
-    grain=Grain.SYMBOL,
-    readings=FrozenList((
-        Body(),
-        ModuleBody(),
-        Signatures(kinds=TYPED, hops=INFERRED),
-        LockedImports(),
-        COMPILED,
-    )),
+TYPES_UNITS: Final = Units(
+    grain=PerFile(reach=Interface()),
+    config=FrozenList((COMPILED, LOCKED)),
+    tool="tsgo",
 )
-UNUSED_KEYING: Final = Claims(
-    grain=Grain.SYMBOL,
-    readings=FrozenList((
-        Body(),
-        Users(),
-        *(ConfigText(file=nearest(name)) for name in knip.CONFIGS),
-        MANIFESTED,
-        EXCEPTED,
-    )),
+UNUSED_UNITS: Final = Units(
+    config=FrozenList((MANIFESTED, LOCKED, EXCEPTED)), tool="knip"
 )
 
 
@@ -838,7 +802,7 @@ def format_check(context: Context) -> Check:
         name="format",
         run=partial(formatted, owners=scoped.owners),
         checkers=checkers_of(formatted),
-        keying=FORMAT,
+        units=FORMAT,
         tools=FrozenList(("OXFMT",)),
         toolchain=True,
         fix=Whole(run=reformatted),
@@ -1904,35 +1868,15 @@ def mutable(context: Context) -> Result[FrozenList[str], Malformed]:
     return Ok(mutation.mutable(script_paths(context), globs=globs.value))
 
 
-def tests_of(context: Context) -> FrozenList[Companion]:
-    match context.snapshot:
-        case Ok(taken):
-            prefix = taken.prefix
-        case _:
-            return FrozenList()
-    return companions_at(
-        (
-            f"{prefix}{path}"
-            for path in script_paths(context)
-            if TYPESCRIPT_CODE.side(path) == "tests"
+def mutation_units(sources: Sequence[str]) -> Units:
+    return Units(
+        grain=PerMutant(
+            by="test",
+            files=Matching(wanted=partial(contains, FrozenOrderedSet(sources))),
+            kinds=DEFINITIONS,
         ),
-        aspect=Aspect.CONTENT,
-    )
-
-
-def mutation_keying(context: Context, *, sources: Sequence[str]) -> Covered:
-    tests = tests_of(context)
-    return Covered(
-        readings=FrozenList((
-            DependencyClosure(),
-            Companions(find=lambda: partial(every_file, found=tests)),
-            *(ConfigText(file=nearest(name)) for name in STRYKER_CONFIGS),
-            COMPILED,
-            MANIFESTED,
-            *LAYERS,
-        )),
-        files=Matching(wanted=partial(contains, FrozenOrderedSet(sources))),
-        kinds=DEFINITIONS,
+        config=FrozenList((COMPILED, MANIFESTED, LOCKED, *LAYERS)),
+        tool="stryker",
     )
 
 
@@ -1957,7 +1901,7 @@ def mutation_checks(context: Context) -> FrozenList[Check]:
             if Path(context.project, MANIFEST).is_file()
             else NO_MANIFEST,
             checkers=checkers_of(mutated),
-            keying=mutation_keying(context, sources=sources),
+            units=mutation_units(sources),
             tools=STRYKER_TOOLS,
             parallel=True,
             measure=True,
@@ -1981,7 +1925,7 @@ TYPES: Final = Check(
     name="types",
     run=Whole(run=typed),
     checkers=checkers_of(typed),
-    keying=TYPES_KEYING,
+    units=TYPES_UNITS,
     tools=FrozenList(("TYPESCRIPT", "EFFECT_TSGO")),
     toolchain=True,
 )
@@ -1990,7 +1934,7 @@ PACKAGE_CHECKS: Final = FrozenList((
         name="unused",
         run=Whole(run=unused),
         checkers=checkers_of(unused),
-        keying=UNUSED_KEYING,
+        units=UNUSED_UNITS,
         tools=KNIP_TOOLS,
         side="sources",
         toolchain=True,
@@ -1999,7 +1943,7 @@ PACKAGE_CHECKS: Final = FrozenList((
         name="unused-tests",
         run=Whole(run=unused_tests),
         checkers=checkers_of(unused_tests),
-        keying=UNUSED_KEYING,
+        units=UNUSED_UNITS,
         tools=KNIP_TOOLS,
         toolchain=True,
     ),
@@ -2007,7 +1951,7 @@ PACKAGE_CHECKS: Final = FrozenList((
         name="test",
         run=Whole(run=partial(vitested, check="test")),
         checkers=checkers_of(vitested),
-        keying=TestRuns(),
+        units=Units(grain=PerTest(), tool="vitest"),
         tools=VITEST_TOOLS,
         toolchain=True,
         side="tests",
@@ -2033,13 +1977,28 @@ SHIPPED: Final = FrozenOrderedDict({
 })
 
 
-def shipped(check: Check, *, standards: str) -> Check:
+OWN_CONFIGS: Final = FrozenOrderedDict({
+    "format": format_scopes.CONFIGS,
+    "lint": (OXLINT,),
+    "unused": knip.CONFIGS,
+    "unused-tests": knip.CONFIGS,
+    "mutation": STRYKER_CONFIGS,
+})
+
+
+def shipped(check: Check, *, context: Context) -> Check:
     return replace(
         check,
-        shipped=FrozenList(
-            Path(standards, STANDARD, name).as_posix()
-            for name in SHIPPED.get(check.name, ())
-        ),
+        shipped=FrozenList((
+            *(
+                Path(context.standards, STANDARD, name).as_posix()
+                for name in SHIPPED.get(check.name, ())
+            ),
+            *(
+                Path(context.project, name).as_posix()
+                for name in OWN_CONFIGS.get(check.name, ())
+            ),
+        )),
     )
 
 
@@ -2053,10 +2012,7 @@ def checks(context: Context) -> FrozenList[Check]:
                 STANDARD_POLICY.configuration, standards=context.standards
             ),
         ),
-        *(
-            shipped(check, standards=context.standards)
-            for check in tool_checks(context)
-        ),
+        *(shipped(check, context=context) for check in tool_checks(context)),
         duplication(context, formats="typescript,javascript,css"),
         volume("ts,tsx,js,mjs,jsx,css"),
     ))
@@ -2069,7 +2025,7 @@ def tool_checks(context: Context) -> FrozenList[Check]:
             name="lint",
             run=Whole(run=linted),
             checkers=checkers_of(linted),
-            keying=LINT,
+            units=LINT,
             tools=LINT_TOOLS,
             toolchain=True,
         ),

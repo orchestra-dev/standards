@@ -5,4 +5,4 @@ members = ["checks", "packages/testkit", "packages/python", "packages/rust", "pa
 checks = { workspace = true }
 standards-testkit = { workspace = true }
 std = { git = "https://github.com/orchestra-dev/std.git", rev = "410d883b4f7fe77433eeec6f9f904348d48d275b" }
-librarian = { git = "https://github.com/orchestra-dev/librarian.git", rev = "b8c3d59dc3aa336df9860e50ff0e0958ed1bc32d" }
+librarian = { git = "https://github.com/orchestra-dev/librarian.git", rev = "cb037fc36110fe2a6c7312f9ba98eb6f1f9f6478" }
