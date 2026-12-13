@@ -10,7 +10,7 @@ from standards_testkit.helpers import GIT, decode_json, entry
 from standards_testkit.runner import FakeLanguage, loadable
 from standards_testkit.shells import AT_PINS, cache_at, committed, faked, shell
 from standards_testkit.worktrees import write
-from std.collections import FrozenList, FrozenOrderedDict
+from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 
 from checks.base.values import Failed, Passed, Reason, Skipped, Verdict
 from checks.cli import UNRATCHETED, commanded, ratchet
@@ -231,11 +231,6 @@ def test_the_parts_slow_checks_run_at_once_and_report_in_part_order(
     ) == ("passed", "passed")
 
 
-def failing_b(context: Context) -> Verdict:
-    failed = Path(context.project).name == "b"
-    return Verdict(status=Failed() if failed else Passed())
-
-
 def run_in_temp(tmp_path: Path, *, check: Check) -> int:
     write(
         tmp_path,
@@ -264,21 +259,14 @@ def passing(context: Context) -> Verdict:
     return Verdict(status=Passed())
 
 
-def test_a_passing_run_leaves_nothing_in_the_temp_folder(
-    tmp_path: Path,
-) -> None:
+def part_of(logs: Path) -> str:
+    part, _, _ = logs.name.partition(".")
+    return part
+
+
+def test_a_run_removes_its_temp_and_keeps_its_logs(tmp_path: Path) -> None:
     check = Check(name="test", run=Whole(run=passing), checkers=FrozenList())
     assert run_in_temp(tmp_path, check=check) == 0
-    assert not any((tmp_path / "temp").iterdir())
-
-
-def test_a_failing_run_keeps_only_the_failed_part_s_logs(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str]
-) -> None:
-    check = Check(name="test", run=Whole(run=failing_b), checkers=FrozenList())
-    assert run_in_temp(tmp_path, check=check) == 1
     (root,) = (tmp_path / "temp").iterdir()
-    (logs,) = root.iterdir()
-    assert logs.name.startswith("b.")
-    assert (logs / "test.log").is_file()
-    assert str(root) in capsys.readouterr().err
+    logs = FrozenOrderedSet(part_of(found) for found in sorted(root.iterdir()))
+    assert logs == FrozenOrderedSet(PARTS)

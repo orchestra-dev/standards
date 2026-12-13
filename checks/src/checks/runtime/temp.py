@@ -2,8 +2,9 @@ from contextlib import contextmanager, suppress
 from os import getpid, kill
 from pathlib import Path
 from tempfile import gettempdir, mkdtemp
+from time import time
 from typing import Final, final
-lazy from collections.abc import Callable, Generator, Mapping
+lazy from collections.abc import Generator, Mapping
 
 from std.record import record
 
@@ -12,6 +13,7 @@ from checks.runtime.process import removed
 PREFIX: Final = "checks-run-"
 TMPDIR: Final = "TMPDIR"
 TEMP: Final = "temp"
+DAY: Final = 24 * 60 * 60
 
 
 @final
@@ -36,10 +38,20 @@ def alive(pid: int) -> bool:
     return True
 
 
+def stale(found: Path, *, before: float) -> bool:
+    owner = owner_of(found.name)
+    return (
+        owner is not None
+        and found.is_dir()
+        and not alive(owner)
+        and found.stat().st_mtime < before
+    )
+
+
 def swept(base: Path) -> None:
+    before = time() - DAY
     for found in base.iterdir():
-        owner = owner_of(found.name)
-        if owner is not None and found.is_dir() and not alive(owner):
+        if stale(found, before=before):
             removed(str(found))
 
 
@@ -54,35 +66,23 @@ def made(base: Path) -> RunRoot:
     return root
 
 
-def kept_logs(folder: Path) -> str:
-    return f"checks: kept the logs of the failed parts in {folder}\n"
-
-
-def ended(root: RunRoot, *, tell: Callable[[str], object]) -> None:
+def ended(root: RunRoot) -> None:
     removed(str(root.temp))
-    if any(root.folder.iterdir()):
-        _ = tell(kept_logs(root.folder))
-        return
-    root.folder.rmdir()
+    if not any(root.folder.iterdir()):
+        root.folder.rmdir()
 
 
 @contextmanager
-def owned(base: Path, *, tell: Callable[[str], object]) -> Generator[RunRoot]:
+def owned(base: Path) -> Generator[RunRoot]:
     swept(base)
     root = made(base)
     try:
         yield root
     finally:
-        ended(root, tell=tell)
+        ended(root)
 
 
 def logs_in(root: RunRoot | None, *, name: str) -> str:
     if root is None:
         return mkdtemp()
     return mkdtemp(prefix=f"{name}.", dir=root.folder)
-
-
-def tidied(status: int, *, root: RunRoot | None, logs: str) -> int:
-    if root is not None and not status:
-        removed(logs)
-    return status

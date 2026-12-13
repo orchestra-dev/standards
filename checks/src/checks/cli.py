@@ -38,7 +38,7 @@ from checks.runtime.process import SUBPROCESSES
 from checks.runtime.runner import Host, Remote, run, synced
 from checks.runtime.schemas import decode_parts
 from checks.runtime.shell import Shell
-from checks.runtime.temp import TMPDIR, base_of, logs_in, owned, tidied
+from checks.runtime.temp import TMPDIR, base_of, logs_in, owned
 from checks.runtime.units import warmed
 lazy from checks.base.pins import Pins
 lazy from checks.base.sides import Files
@@ -144,10 +144,7 @@ def launched(
     started = started_run(
         found, part=part, selection=selection, shell=shell, pins=pins
     )
-    status = run(
-        started, host=host(shell, pins=pins), unfetched=shell.unfetched
-    )
-    return tidied(status, root=shell.root, logs=started.logs)
+    return run(started, host=host(shell, pins=pins), unfetched=shell.unfetched)
 
 
 def package_at(part: Part, *, shell: Shell) -> Package | None:
@@ -204,11 +201,10 @@ def part_fixed(part: Part, *, shell: Shell, pins: Pins) -> int:
     done = fixes(started, host=host(shell, pins=pins))
     for line in (line for each in done for line in fix_lines(part, done=each)):
         _ = shell.write(f"{line}\n")
-    status = max(
+    return max(
         (int(not isinstance(each.verdict.status, Passed)) for each in done),
         default=0,
     )
-    return tidied(status, root=shell.root, logs=started.logs)
 
 
 def fixed(shell: Shell, *, given: Sequence[str]) -> int:
@@ -491,7 +487,7 @@ class Commanded:
 
 
 def owning(shell: Shell, *, work: Callable[[Shell], int]) -> int:
-    with owned(base_of(shell.environment), tell=shell.tell) as root:
+    with owned(base_of(shell.environment)) as root:
         temp = FrozenOrderedDict({TMPDIR: str(root.temp)})
         return work(
             replace(shell, root=root, environment=shell.environment | temp)
