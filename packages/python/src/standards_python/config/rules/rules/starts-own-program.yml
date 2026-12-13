@@ -40,7 +40,7 @@ utils:
         - kind: attribute
           has:
             field: attribute
-            regex: "^(gated|gate|run_part)$"
+            regex: "^run_part$"
 rule:
   any:
     - matches: module-run
