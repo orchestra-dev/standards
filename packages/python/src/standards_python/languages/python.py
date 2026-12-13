@@ -647,28 +647,24 @@ def pytested(
 ) -> Verdict | Unfound | None:
     report = Path(context.logs, f"{check}.xml")
     report.unlink(missing_ok=True)
-    status = executed(
-        context,
-        check=check,
-        argv=(
-            *UV_RUN,
-            "python",
-            "-m",
-            "pytest",
-            "-q",
-            *arguments,
-            *basetemp(context, check=check),
-            f"--junitxml={report.as_posix()}",
-            "-o",
-            "junit_family=xunit1",
-        ),
+    argv = (
+        *UV_RUN,
+        "python",
+        "-m",
+        "pytest",
+        "-q",
+        *arguments,
+        *basetemp(context, check=check),
+        f"--junitxml={report.as_posix()}",
+        "-o",
+        "junit_family=xunit1",
     )
-    match status:
+    match executed(context, check=check, argv=argv):
         case 0:
             return None
-        case _ if status == NOT_STARTED:
+        case status if status == NOT_STARTED:
             return NO_UV
-        case _ if status == USAGE_ERROR:
+        case status if status == USAGE_ERROR:
             return Unfound(
                 failed=failed_tests(context, check=check, report=report)
             )
@@ -776,8 +772,7 @@ def tested(context: Context, *, selected: Sequence[str]) -> Verdict:
 
 
 def judged_run(context: Context, *, selected: Sequence[str]) -> Verdict:
-    first = pytest_verdict(context, selected=selected)
-    match first:
+    match first := pytest_verdict(context, selected=selected):
         case Unfound(failed=failed):
             return collected_run(context, selected=selected, failed=failed)
         case Verdict():
