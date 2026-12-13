@@ -21,12 +21,14 @@ from checks.plan.reads import Covered, Matching
 from checks.plan.verdicts import NOT_STARTED
 from checks.runtime.git import worktree
 from checks.runtime.package import languages
+from checks.runtime.process import SUBPROCESSES
 from standards_testkit import shells, verdicts
 from standards_testkit.helpers import PINS, STANDARDS, decode_json, entry, ok
 from standards_testkit.shells import Faked, committed, context, log
 from standards_testkit.worktrees import repository, track, write
 from std.collections import FrozenList, FrozenOrderedDict
 from std.record import record
+from std.result import Ok
 from std.schema import JsonValue
 lazy from checks.plan.declaration import Check
 
@@ -41,6 +43,7 @@ from standards_python.languages.python import (
     NOTHING_MATCHES,
     RECORDER,
     checks,
+    formatted_text,
     locked,
     mutated,
 )
@@ -1359,3 +1362,42 @@ def test_a_failed_ast_grep_reports_no_stale_exception(root: Path) -> None:
     given = faked(root, Fake(status=2))
     assert ran(given, "rules") == Verdict(status=Failed())
     assert "matches no finding" not in log(given, check="rules")
+
+
+UNSHAPED: Final = """\
+# Examples
+
+```python
+from enum import StrEnum
+class Shade(StrEnum):
+    DARK = 'dark'
+def shaded(first_shade: Shade, second_shade: Shade, third_shades: Shade) -> bool:
+    return first_shade == second_shade
+```
+"""
+SHAPED: Final = """\
+# Examples
+
+```python
+from enum import StrEnum
+
+
+class Shade(StrEnum):
+    DARK = "dark"
+
+
+def shaded(
+    first_shade: Shade, second_shade: Shade, third_shades: Shade
+) -> bool:
+    return first_shade == second_shade
+```
+"""
+
+
+def test_skill_examples_take_the_shape_the_format_check_accepts(
+    root: Path,
+) -> None:
+    given = shells.real(root, tools=SUBPROCESSES)
+    path = ".agents/skills/standards-python/examples.md"
+    assert formatted_text(given, path=path, text=UNSHAPED) == Ok(SHAPED)
+    assert formatted_text(given, path=path, text=SHAPED) == Ok(SHAPED)
