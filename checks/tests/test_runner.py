@@ -1342,6 +1342,10 @@ def test_a_covered_batch_past_its_budget_fails_only_its_own_units(
 CHARGED: Final = FrozenOrderedSet(("a.py", "b.py"))
 
 
+def charged_file(path: str) -> bool:
+    return path in CHARGED
+
+
 def finding_once(
     _: Context,
     *,
@@ -1359,7 +1363,7 @@ def per_file(finding: Finding) -> Check:
         checkers=FrozenList(),
         units=Units(
             grain=PerFile(
-                files=Matching(wanted=CHARGED.__contains__),
+                files=Matching(wanted=charged_file),
             ),
         ),
     )
