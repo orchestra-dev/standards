@@ -902,8 +902,7 @@ def observe(
         for each, outcome in outcomes.items()
         for key in each.keys.values()
     )
-    for key, seen in told:
-        keys.observe(key, observed=seen)
+    keys.observe_all(FrozenOrderedDict(told))
     return FrozenList(key for key, _ in told)
 
 
