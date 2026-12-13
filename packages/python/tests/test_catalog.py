@@ -37,7 +37,6 @@ def test_a_python_rule_is_known_by_its_code_or_its_rule_rule(
         ("IMM005", "immutability"),
         ("PUR003:os.environ", "purity"),
         ("E501", "ruff"),
-        ("mutation", "mutation"),
     )),
 )
 def test_the_python_rules_name_the_kind_of_each_known_rule(

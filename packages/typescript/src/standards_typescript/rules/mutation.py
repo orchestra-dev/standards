@@ -1,22 +1,17 @@
-from dataclasses import field, replace
+from dataclasses import replace
 from pathlib import PurePosixPath
-from typing import Literal, final
+from typing import final
 lazy from collections.abc import Mapping, Sequence
 
 from checks.base import values
-from checks.base.exceptions import MUTATION, Exceptions
-from checks.base.items import UNNAMED
 from checks.base.mutation import Tally
-from checks.base.stale import Finding, stale_exceptions
-from checks.base.values import Failed, Outcome, Verdict, matches, normalized
-from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from checks.base.values import Outcome, matches
+from std.collections import FrozenList
 from std.record import record
-from std.result import Err, Ok, Result, collected
-from std.schema import Malformed
 lazy from checks.plan.declaration import Definition
 
 from standards_typescript.rules.catalog import TYPESCRIPT_CODE
-from standards_typescript.rules.layering import Layer, Mapped, alternatives
+from standards_typescript.rules.layering import alternatives
 from standards_typescript.rules.reports import (
     UNSCORED,
     StrykerFile,
@@ -25,92 +20,6 @@ from standards_typescript.rules.reports import (
     stryker_tally,
     survivor,
 )
-from standards_typescript.rules.staleness import audited_entries, result
-
-
-@final
-@record
-class Mutant:
-    status: Literal[
-        "Pending",
-        "Killed",
-        "Timeout",
-        "Survived",
-        "NoCoverage",
-        "RuntimeError",
-        "CompileError",
-        "Ignored",
-    ]
-
-
-@final
-@record
-class MutationFile:
-    mutants: Sequence[Mutant]
-
-
-@final
-@record
-class MutationReport:
-    files: Mapping[str, MutationFile]
-
-
-def mutation_scope(scope: Sequence[str], *, cwd: str) -> FrozenOrderedSet[str]:
-    return FrozenOrderedSet(
-        normalized(path).removeprefix(f"{normalized(cwd)}/") for path in scope
-    )
-
-
-@final
-@record
-class MutationRun:
-    report: Result[MutationReport, Malformed]
-    scope: Result[Sequence[str], Malformed]
-    cwd: str
-    layer_maps: FrozenList[Result[Sequence[Mapped], Malformed]] = field(
-        default_factory=FrozenList
-    )
-    files: FrozenList[PurePosixPath] = field(default_factory=FrozenList)
-
-
-def mutation(
-    ran: MutationRun, *, exceptions: Exceptions
-) -> Result[Outcome, Malformed]:
-    report = ran.report
-    if isinstance(report, Err):
-        return Err(report.error)
-    scope = ran.scope
-    if isinstance(scope, Err):
-        return Err(scope.error)
-    layer_maps = collected(ran.layer_maps)
-    if isinstance(layer_maps, Err):
-        return Err(layer_maps.error)
-    files = report.value.files
-    checked = mutation_scope(scope.value, cwd=ran.cwd)
-    candidates = FrozenList(file.as_posix() for file in ran.files) + FrozenList(
-        item.path.as_posix()
-        for layer_map in layer_maps.value
-        for item in layer_map
-        if item.layer == Layer.CORE
-    )
-    unchecked = FrozenList(
-        path for path in candidates if path not in checked
-    ) + FrozenList(
-        normalized(path)
-        for path, info in files.items()
-        if any(mutant.status == "Pending" for mutant in info.mutants)
-    )
-    found = FrozenList(
-        Finding(path=normalized(path), rule=MUTATION, item=UNNAMED)
-        for path, info in files.items()
-        if not stryker_tally(
-            FrozenList(mutant.status for mutant in info.mutants)
-        ).passes()
-    )
-    entries = audited_entries(MUTATION, exceptions=exceptions)
-    return Ok(
-        result(stale_exceptions(entries, found=found, unchecked=unchecked))
-    )
 
 
 def globbed(path: str, *, globs: Sequence[str]) -> bool:
@@ -147,21 +56,6 @@ def mutated_ranges(definitions: Sequence[Definition]) -> FrozenList[str]:
     )
 
 
-def audited_files(
-    definitions: Sequence[Definition], *, exceptions: Exceptions
-) -> FrozenList[str]:
-    globs = exceptions.paths(MUTATION)
-    return FrozenList(
-        FrozenOrderedSet(
-            definition.path
-            for definition in definitions
-            if any(
-                glob.matches(PurePosixPath(definition.path)) for glob in globs
-            )
-        )
-    )
-
-
 def holder(
     definitions: Sequence[Definition], *, path: str, line: int
 ) -> Definition | None:
@@ -183,12 +77,6 @@ class FunctionMutants:
     definition: Definition
     tally: Tally
     survivors: FrozenList[values.Finding]
-
-    def passes(self) -> bool:
-        return self.tally.passes()
-
-    def failing(self) -> FrozenList[values.Finding]:
-        return FrozenList() if self.passes() else self.survivors
 
 
 def placed_survivor(
@@ -281,33 +169,16 @@ def untested(definitions: Sequence[Definition]) -> FrozenList[FunctionMutants]:
 
 def scored(mutants: Sequence[FunctionMutants], *, status: int) -> Outcome:
     return Outcome(
-        lines=FrozenList(
-            f"{each.definition.scope}: {each.tally.text()}" for each in mutants
-        ),
-        status=max(status, int(not all(each.passes() for each in mutants))),
-        findings=FrozenList(
-            found for each in mutants for found in each.failing()
-        ),
-    )
-
-
-def credit(
-    verdict: Verdict,
-    *,
-    mutants: Sequence[FunctionMutants],
-    audited: Sequence[values.Finding],
-) -> Verdict:
-    passed = FrozenList(
-        each.definition.scope
-        for each in mutants
-        if each.passes() and not audited
-    )
-    if isinstance(verdict.status, Failed) and not passed:
-        return verdict
-    return replace(
-        verdict,
-        passed=passed,
-        owned=FrozenOrderedDict(
-            (each.definition.scope, each.failing()) for each in mutants
-        ),
+        lines=FrozenList((
+            *(
+                f"{each.definition.scope}: {each.tally.text()}"
+                for each in mutants
+            ),
+            *(
+                f"{each.definition.scope}: {found.message}"
+                for each in mutants
+                for found in each.survivors
+            ),
+        )),
+        status=status,
     )

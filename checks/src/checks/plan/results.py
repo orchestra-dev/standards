@@ -53,10 +53,15 @@ class Recorded: ...
 
 @final
 @record
+class Recalled: ...
+
+
+@final
+@record
 class Unproven: ...
 
 
-type Decision = Judged | LoggedRun | Recorded | Unproven
+type Decision = Judged | LoggedRun | Recorded | Recalled | Unproven
 
 
 @final
@@ -104,6 +109,8 @@ def status_of(decision: Decision) -> Status:
             return status_name(status)
         case Recorded():
             return "recorded"
+        case Recalled():
+            return "failed"
         case Unproven():
             return "unproven"
         case _:

@@ -206,7 +206,6 @@ class Cargo:
     listing: int = 0
     mutants: str = "[]"
     outcomes: str | None = None
-    eligible: str = "[]"
     mutation: int = 0
     machete: int = 0
     probed: str = ""
@@ -259,15 +258,17 @@ class Cargo:
                 failed = library == self.undocumented
                 return Finished(status=1 if failed else self.rustdoc)
             case ["nextest", *_]:
-                return self.tested(invocation, words)
+                return self.answered(invocation, words)
             case ["mutants", *_]:
-                return self.mutated(invocation, words)
+                return self.mutated(words)
             case ["machete"]:
                 return finished(invocation, self.machete, "unused: none\n")
             case _:
                 return Finished(status=self.doctest)
 
-    def tested(self, invocation: Invocation, words: Sequence[str]) -> Finished:
+    def answered(
+        self, invocation: Invocation, words: Sequence[str]
+    ) -> Finished:
         _, mode, *_ = words
         if mode == "list":
             return finished(invocation, self.listing, self.listed)
@@ -275,9 +276,7 @@ class Cargo:
             _ = junit_path(words).write_text(self.junit, "utf-8")
         return finished(invocation, self.nextest, err=self.nextest_log)
 
-    def mutated(self, invocation: Invocation, words: Sequence[str]) -> Finished:
-        if "--list" in words:
-            return finished(invocation, 0, self.eligible)
+    def mutated(self, words: Sequence[str]) -> Finished:
         (output,) = (
             path for flag, path in pairwise(words) if flag == "--output"
         )
@@ -1135,11 +1134,7 @@ def release(cargo: Cargo) -> Cargo:
 
 
 def mutants_call(cargo: Cargo) -> tuple[str, str]:
-    call = next(
-        found
-        for found in cargo.called()
-        if "mutants --workspace" not in found and "mutants" in found
-    )
+    call = next(found for found in cargo.called() if "mutants" in found)
     options, output = call.split(" --output ")
     return options, output
 
@@ -1176,28 +1171,15 @@ def test_mutation_runs_cargo_mutants(release: Cargo) -> None:
     )
     assert Path(output).parent == Path(caught.context().logs)
     assert caught.proptests() == ("32",)
-    assert (
-        caught.last_call()
-        == f"{TOOLCHAIN} mutants --workspace --no-config --list --json"
-    )
     missed_run = replace(caught, outcomes=outcomes("MissedMutant"), mutation=2)
-    survived = missed_run.ran("mutation")
-    assert (survived.status, survived.findings) == (
-        Failed(),
-        (
-            Finding(
-                rule="cargo-mutants:missed",
-                message=MISSED_NAME,
-                path=PurePosixPath(MISSED_FILE),
-            ),
-        ),
-    )
-    assert "app/src/main.rs: replace main with ()" in missed_run.log("mutation")
+    assert missed_run.ran("mutation") == Verdict(status=Passed())
+    log = missed_run.log("mutation")
+    assert "app: 0 killed, 1 survived, 0 untested" in log
+    assert "app/src/main.rs: replace main with ()" in log
     timed_out = replace(missed_run, outcomes=outcomes("Timeout"), mutation=3)
     assert timed_out.ran("mutation") == Verdict(status=Passed())
     aborted = replace(timed_out, mutation=4)
     assert aborted.ran("mutation") == Verdict(status=Failed())
-    assert "mutants --workspace" not in aborted.last_call()
 
 
 def test_mutation_keeps_the_project_s_own_config_and_profile(
@@ -1259,29 +1241,6 @@ def test_unused_dependencies_runs_cargo_machete_and_skips_without_it(
         "cargo-machete", "CARGO_MACHETE"
     )
     assert not uninstalled.called()
-
-
-def test_mutation_keeps_exceptions_for_mutants_it_did_not_run_live(
-    release: Cargo,
-) -> None:
-    write(
-        release.root,
-        files=FrozenOrderedDict({
-            "exceptions.toml": entry("app/src/skipped.rs", rule="mutation")
-        }),
-    )
-    track(release.root / "exceptions.toml")
-    skipped = FrozenOrderedDict({
-        "file": "app/src/skipped.rs",
-        "name": "skipped",
-        "package": "app",
-    })
-    eligible = replace(
-        release, eligible=dumps(FrozenList((skipped,)), default=dict)
-    )
-    assert eligible.ran("mutation") == Verdict(status=Passed())
-    assert isinstance(release.ran("mutation").status, Failed)
-    assert "(app/src/skipped.rs, mutation)" in release.log("mutation")
 
 
 RUST_MANIFEST: Final = """\
@@ -1379,7 +1338,7 @@ def test_only_a_crate_wide_cfg_test_lets_a_test_helper_unwrap(
         assert ran(given, "lint", ("fixture",)) == Verdict(status=Passed())
 
 
-def test_mutation_mutates_the_selected_packages_and_credits_the_clean_ones(
+def test_mutation_mutates_the_selected_packages_and_passes_with_survivors(
     release: Cargo,
 ) -> None:
     mutated = replace(
@@ -1389,7 +1348,7 @@ def test_mutation_mutates_the_selected_packages_and_credits_the_clean_ones(
         mutation=2,
     )
     verdict = mutated.ran("mutation", ("core", "app"))
-    assert (verdict.status, verdict.passed) == (Failed(), ("core",))
+    assert isinstance(verdict.status, Passed)
     options, _ = mutants_call(mutated)
     assert " --package core --package app " in f"{options} "
 

@@ -3,8 +3,8 @@ from pathlib import PurePosixPath
 from typing import Final, NamedTuple
 lazy from collections.abc import Mapping, Sequence
 
-from librarian.core.keys import CheckName, Key, Part
-from librarian.core.tree import RepoPath, Segment
+from librarian.core import outcomes, units
+from librarian.core.keys import Key, Version
 from standards_testkit.fixes import assert_lines_name_the_fix
 from standards_testkit.helpers import NO_REPOSITORY, PINS
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
@@ -12,7 +12,6 @@ from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from checks.base.values import Failed, Finding, Passed, Reason, Skipped, Verdict
 from checks.plan.command_checks import CommandCheck, CommandChecks
 from checks.plan.declaration import Check, Command, Context
-from checks.plan.reads import Keyed, Passes, Subject, Unit, WholePart
 from checks.plan.results import Kind, Status
 from checks.plan.selection import (
     Plan,
@@ -24,6 +23,7 @@ from checks.plan.selection import (
     running,
     unproven,
 )
+from checks.plan.units import Keyed, Standing
 from checks.runtime.stream import CheckLine, check_line
 lazy from checks.plan.selection import Stage
 
@@ -37,10 +37,8 @@ CONTEXT: Final = Context(
     snapshot=NO_REPOSITORY,
     logs="/logs",
 )
-ROOT: Final = WholePart(part=Part(path=RepoPath(parts=FrozenList())))
-CRATE: Final = WholePart(
-    part=Part(path=RepoPath(parts=FrozenList((Segment("crate"),))))
-)
+ROOT: Final = "."
+CRATE: Final = "crate"
 
 
 def check(name: str) -> Check:
@@ -64,40 +62,61 @@ def project(
     )
 
 
-def unit(
-    check: str, key: str, *, subject: Subject = ROOT
-) -> Keyed[Subject, Key]:
-    return Keyed(
-        unit=Unit(check=CheckName(check), subject=subject), key=Key(key)
+class Held(NamedTuple):
+    check: str
+    scope: str
+    keyed: Keyed
+
+
+def unit(check: str, key: str, *, scope: str = ROOT) -> Held:
+    ruled = units.Check(
+        tool=units.Tool(name=units.ToolName(check), version=Version("1")),
+        rule=units.RuleTool(id=check),
+        config=FrozenList(),
+        reach=units.Local(),
     )
-
-
-def held(
-    name: str, *, units: Sequence[Keyed[Subject, Key]], recorded: Sequence[str]
-) -> Passes:
-    return Passes(
-        keyed=FrozenList(each for each in units if each.unit.check == name),
-        recorded=FrozenOrderedSet(Key(key) for key in recorded),
+    return Held(
+        check=check,
+        scope=scope,
+        keyed=Keyed(
+            scope=scope,
+            keys=FrozenOrderedDict((
+                (units.Unit(check=ruled, subject=units.Whole()), Key(key)),
+            )),
+        ),
     )
 
 
 def passes(
-    *units: Keyed[Subject, Key], recorded: Sequence[str] = ()
-) -> FrozenOrderedDict[str, Passes]:
-    names = FrozenOrderedSet(str(each.unit.check) for each in units)
+    *held: Held, recorded: Sequence[str] = ()
+) -> FrozenOrderedDict[str, FrozenList[Standing]]:
+    names = FrozenOrderedSet(each.check for each in held)
     return FrozenOrderedDict(
-        (name, held(name, units=units, recorded=recorded)) for name in names
+        (
+            name,
+            FrozenList(
+                Standing(
+                    keyed=each.keyed,
+                    outcome=outcomes.Passed()
+                    if any(key in recorded for key in each.keyed.keys.values())
+                    else None,
+                )
+                for each in held
+                if each.check == name
+            ),
+        )
+        for name in names
     )
 
 
 def planned(
     arguments: Selection,
     checks: Sequence[Check],
-    proof: Mapping[str, Passes] | None,
+    proof: Mapping[str, Sequence[Standing]] | None,
     within: Project | None = None,
 ) -> Plan:
     found = plan(
-        arguments, project=within or project(), checks=checks, passes=proof
+        arguments, project=within or project(), checks=checks, standings=proof
     )
     assert_lines_name_the_fix(found.errors)
     return found
@@ -214,7 +233,7 @@ def test_a_recorded_key_proves_its_unit_and_only_the_others_run() -> None:
         (check("lint"), check("types")),
         passes(
             unit("rust lint", "k1"),
-            unit("rust lint", "k2", subject=CRATE),
+            unit("rust lint", "k2", scope=CRATE),
             unit("rust types", "k3"),
             recorded=("k1", "k3"),
         ),
@@ -269,7 +288,7 @@ def test_the_unproven_units_of_a_check_are_told_once_with_the_first() -> None:
         VERIFY,
         (check("lint"), check("types")),
         passes(
-            unit("rust lint", "k1", subject=CRATE),
+            unit("rust lint", "k1", scope=CRATE),
             unit("rust lint", "k2"),
             unit("rust types", "k3"),
             recorded=("k3",),

@@ -3,17 +3,19 @@ from functools import partial
 from itertools import count
 from os import pathsep
 from pathlib import Path
-from typing import Unpack, final
+from shutil import copytree
+from typing import Final, Unpack, final
 lazy from collections.abc import Callable, Mapping, Sequence
 
 import pygit2
 from checks.base.sides import Files
 from checks.plan.declaration import Check, Finished, Invocation, Step, Tools
-from checks.runtime import notes
 from checks.runtime.package import Package, Run
 from checks.runtime.process import SUBPROCESSES
 from checks.runtime.runner import Host, Remote, run, synced
 from checks.runtime.stream import CheckLine, RunResult
+from checks.runtime.units import warmed
+from librarian.shell.infrastructure.notes import OBSERVED_WIRE
 from std.collections import FrozenList, FrozenOrderedDict
 from std.record import record
 from std.result import Ok, Result
@@ -24,14 +26,7 @@ lazy from checks.plan.tools import Tool
 lazy from checks.runtime.package import Pinned, Project
 lazy from std.schema import Malformed
 
-from standards_testkit.fakes import (
-    Told,
-    chosen,
-    edited,
-    installed,
-    keys_of,
-    path_of,
-)
+from standards_testkit.fakes import Told, chosen, edited, installed, path_of
 from standards_testkit.helpers import NO_ENVIRONMENT, PINS, decode_json
 from standards_testkit.worktrees import held, track
 
@@ -117,6 +112,25 @@ def checkout(tmp_path: Path) -> Path:
     write(tmp_path / "project/b/lib.py", text="B = 1\n")
     (tmp_path / "logs").mkdir()
     return tmp_path
+
+
+def committed(folder: Path) -> None:
+    repo = pygit2.Repository(str(folder))
+    signer = pygit2.Signature("fixture", "fixture@localhost")
+    tree = repo.index.write_tree()
+    _ = repo.create_commit("HEAD", signer, signer, "fixture", tree, [])
+
+
+def indexed(tmp_path: Path) -> Path:
+    built = checkout(tmp_path)
+    committed(built / "project")
+    warmed(built / "project")
+    return built
+
+
+def copied(template: Path, *, to: Path) -> Path:
+    _ = copytree(template, to, symlinks=True, dirs_exist_ok=True)
+    return to
 
 
 def packaged(fake: FakeLanguage) -> Package:
@@ -212,16 +226,41 @@ def calls(work: Path) -> FrozenList[str]:
     return FrozenList(gone(work / "logs/calls").splitlines())
 
 
-def recorded(work: Path) -> FrozenOrderedDict[str, str]:
-    repo = pygit2.Repository(str(work / "project"))
-    return FrozenOrderedDict(
-        (key, repo.lookup_note(key, notes.REF).message.strip())
-        for key in keys_of(notes.lookup(repo))
+OUTCOMES: Final = "refs/notes/librarian-outcomes"
+
+
+def texts(tree: pygit2.Tree) -> FrozenList[str]:
+    return FrozenList(
+        text
+        for entry in tree
+        for text in (
+            texts(entry)
+            if isinstance(entry, pygit2.Tree)
+            else (entry.peel(pygit2.Blob).data.decode(),)
+        )
     )
 
 
-def noted(key: str | None) -> str:
-    return notes.note_name(key or "") or ""
+def kind_of(line: str) -> str:
+    return OBSERVED_WIRE.validate_json(line).outcome.kind
+
+
+def recorded_in(folder: Path) -> FrozenList[str]:
+    match pygit2.Repository(str(folder)).references.get(OUTCOMES):
+        case None:
+            return FrozenList()
+        case found:
+            return FrozenList(
+                sorted(
+                    kind_of(line)
+                    for text in texts(found.peel(pygit2.Tree))
+                    for line in text.splitlines()
+                )
+            )
+
+
+def recorded(work: Path) -> FrozenList[str]:
+    return recorded_in(work / "project")
 
 
 def batch(check: str, *, step: Step) -> Check:

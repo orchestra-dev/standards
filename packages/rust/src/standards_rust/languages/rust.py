@@ -53,7 +53,6 @@ lazy from checks.plan.declaration import Context
 
 import standards_rust.rules.cargo
 from standards_rust.languages import profiles
-from standards_rust.languages.keyings import API, CORE, CRATES, FORMAT, LINT
 from standards_rust.languages.manifests import described
 from standards_rust.languages.payloads import (
     DECODERS,
@@ -63,6 +62,7 @@ from standards_rust.languages.payloads import (
     decode_mutation_report,
     decode_nextest_list,
 )
+from standards_rust.languages.units import API, CORE, CRATES, FORMAT, LINT
 from standards_rust.rules import (
     api,
     cargo_commands,
@@ -845,11 +845,10 @@ def mutation_options(context: Context) -> FrozenList[str]:
 
 
 def mutation_outcome(
-    context: Context, *, report: Path, eligible: Path
+    context: Context, *, report: Path
 ) -> Result[Outcome, Malformed]:
     root = context.project
     outcomes = read(root, path=(report / "outcomes.json").as_posix())
-    listed = read(root, path=eligible.as_posix())
     return mutation_run(
         MutantsRun(
             mutants=decode_mutants(
@@ -858,9 +857,7 @@ def mutation_outcome(
             outcomes=decode_mutation_report(outcomes)
             if outcomes is not None
             else None,
-            eligible=decode_mutants(listed) if listed is not None else None,
-        ),
-        exceptions=exceptions_at(root),
+        )
     )
 
 
@@ -886,32 +883,13 @@ def mutants_run(
     )
     if status == NOT_STARTED:
         return unstarted(logged_text(log))
-    eligible = output / "eligible.json"
     report = output / "mutants.out"
-    if status not in MUTATED:
-        return FAILED
-    listed_status = captured(
-        context,
-        argv=(
-            *cargo_of(context),
-            "mutants",
-            "--workspace",
-            "--no-config",
-            "--list",
-            "--json",
-        ),
-        output=str(eligible),
-        log=log,
-        env=environ,
-    )
-    if listed_status or not (report / "mutants.json").is_file():
+    if status not in MUTATED or not (report / "mutants.json").is_file():
         return FAILED
     checked = ruled(
         context,
         check="mutation",
-        judge=partial(
-            mutation_outcome, context, report=report, eligible=eligible
-        ),
+        judge=partial(mutation_outcome, context, report=report),
     )
     return outcome_of(
         context,
@@ -1095,9 +1073,9 @@ class LibraryStep(Protocol):
 
 RULES: Final[FrozenOrderedDict[str, Rule[LibraryStep]]] = FrozenOrderedDict({
     "core": Rule(
-        judge=cored, keying=CORE, shipped=FrozenList((CLIPPY_STANDARD,))
+        judge=cored, units=CORE, shipped=FrozenList((CLIPPY_STANDARD,))
     ),
-    "api": Rule(judge=apis, keying=API),
+    "api": Rule(judge=apis, units=API),
 })
 
 
@@ -1118,7 +1096,7 @@ def rule_check(
             ),
         ),
         checkers=checkers_of(row.judge),
-        keying=row.keying,
+        units=row.units,
         shipped=FrozenList(
             Path(standards, path).as_posix() for path in row.shipped
         ),
@@ -1162,7 +1140,7 @@ def checks(context: Context) -> FrozenList[Check]:
                 policed, standard=STANDARD_POLICY, decoders=DECODERS
             ),
             scan=partial(scanned, scans=rule_scans),
-            rule_reads=manifest(MANIFEST),
+            rule_config=manifest(MANIFEST),
             shipped=shipped_standards(
                 STANDARD_POLICY.configuration, standards=context.standards
             ),
@@ -1171,7 +1149,7 @@ def checks(context: Context) -> FrozenList[Check]:
             name="format",
             run=rustfmt(context, flags=("--check",)),
             checkers=checkers_of(rustfmt),
-            keying=FORMAT,
+            units=FORMAT,
             toolchain=True,
             shipped=standard_unless(
                 context, names=RUSTFMT_CONFIGS, name="rustfmt.toml"
@@ -1182,7 +1160,7 @@ def checks(context: Context) -> FrozenList[Check]:
             name="lint",
             run=linted,
             checkers=checkers_of(linted),
-            keying=LINT,
+            units=LINT,
             toolchain=True,
             shipped=lint_standards(context),
         ),
@@ -1196,7 +1174,7 @@ def checks(context: Context) -> FrozenList[Check]:
             name="test",
             run=partial(nextested, check="test"),
             checkers=checkers_of(nextested),
-            keying=CRATES,
+            units=CRATES,
             tools=FrozenList(("NEXTEST",)),
             parallel=True,
             toolchain=True,
@@ -1207,7 +1185,7 @@ def checks(context: Context) -> FrozenList[Check]:
                     name="doctest",
                     run=Whole(run=doctested),
                     checkers=checkers_of(doctested),
-                    keying=CRATES,
+                    units=CRATES,
                     parallel=True,
                     toolchain=True,
                 ),
@@ -1219,12 +1197,13 @@ def checks(context: Context) -> FrozenList[Check]:
             name="mutation",
             run=mutated,
             checkers=checkers_of(mutated),
-            keying=CRATES,
+            units=CRATES,
             tools=FrozenList(("CARGO_MUTANTS",)),
             shipped=standard_unless(
                 context, names=(".cargo/mutants.toml",), name="mutants.toml"
             ),
             parallel=True,
+            measure=True,
             toolchain=True,
         ),
         Check(

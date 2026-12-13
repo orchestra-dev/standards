@@ -20,7 +20,13 @@ from checks.plan.results import (
     exit_code,
     run_status,
 )
-from checks.runtime.stream import CheckLine, RunResult, check_line, emit
+from checks.runtime.stream import (
+    CheckLine,
+    Indexing,
+    RunResult,
+    check_line,
+    emit,
+)
 
 SKIPPED: Final = (
     '{"language":"rust","kind":"check","check":"unused-dependencies",'
@@ -129,12 +135,20 @@ def test_a_check_that_ran_has_a_log_and_its_seconds() -> None:
 
 
 def test_a_run_result_closes_the_stream_as_the_decision_writes_it() -> None:
-    line = '{"status":"passed","errors":[],"logs":"/logs/run","record":"run"}\n'
+    line = (
+        '{"status":"passed","errors":[],"logs":"/logs/run",'
+        '"indexing":{"refreshes":2,"seconds":3.5},"record":"run"}\n'
+    )
     written = Spy[str]()
 
     emit(
         written.record,
-        record=RunResult(status="passed", errors=(), logs="/logs/run"),
+        record=RunResult(
+            status="passed",
+            errors=(),
+            logs="/logs/run",
+            indexing=Indexing(refreshes=2, seconds=3.5),
+        ),
     )
     emit(written.record, record=check("skipped"))
     assert written.seen() == (line, f"{SKIPPED}\n")

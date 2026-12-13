@@ -1,17 +1,18 @@
 from functools import partial
+from pathlib import Path
 from sys import executable
+from time import sleep
 from typing import Final
 lazy from collections.abc import Sequence
-lazy from pathlib import Path
 
 import pytest
-from standards_testkit.helpers import GIT, entry
+from standards_testkit.helpers import GIT, decode_json, entry
 from standards_testkit.runner import FakeLanguage, loadable
 from standards_testkit.shells import AT_PINS, cache_at, committed, faked, shell
 from standards_testkit.worktrees import write
 from std.collections import FrozenList, FrozenOrderedDict
 
-from checks.base.values import Verdict
+from checks.base.values import Failed, Passed, Reason, Skipped, Verdict
 from checks.cli import UNRATCHETED, commanded, ratchet
 from checks.plan.declaration import (
     Check,
@@ -23,7 +24,9 @@ from checks.plan.declaration import (
     Whole,
 )
 from checks.runtime.git import git
+from checks.runtime.pool import PAUSE
 from checks.runtime.process import SUBPROCESSES, run
+from checks.runtime.stream import CheckLine, RunResult
 
 TIDY: Final = "tidy\n"
 FORMAT: Final = Check(
@@ -181,3 +184,48 @@ def test_verify_without_head_s_parent_says_it_skipped_the_ratchet(
     )
     assert ratchet(shell(tmp_path)) == 0
     assert capsys.readouterr().err == UNRATCHETED
+
+
+WAITS: Final = 300
+PARTS: Final = FrozenList(("a", "b"))
+LAST_RAN: Final = Skipped(reason=Reason(text="b ran"))
+
+
+def met(context: Context) -> Verdict:
+    folder = Path(context.project)
+    (folder / "started").touch()
+    (other,) = (name for name in PARTS if name != folder.name)
+    started = folder.parent / other / "started"
+    seen = any(started.exists() or sleep(PAUSE) for _ in range(WAITS))
+    ended = LAST_RAN if folder.name == "b" else Passed()
+    return Verdict(status=ended if seen else Failed())
+
+
+def test_the_parts_slow_checks_run_at_once_and_report_in_part_order(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    write(
+        tmp_path,
+        files=FrozenOrderedDict({
+            "checks.toml": "".join(
+                f'[[part]]\nlanguage = "python"\npath = "{name}"\n'
+                for name in PARTS
+            ),
+            **{f"{name}/app.py": "VALUE = 1\n" for name in PARTS},
+        }),
+    )
+    tests = Check(name="test", run=Whole(run=met), checkers=FrozenList())
+    known = FrozenOrderedDict({
+        "python": partial(loadable, FakeLanguage(declared=FrozenList((tests,))))
+    })
+    given = shell(
+        tmp_path, known=known, environment=cache_at(tmp_path / "cache")
+    )
+    assert commanded(given, given=("run",)) == 0
+    slow = capsys.readouterr().out.splitlines()[-4:]
+    assert FrozenList(
+        decode_json(line, schema=CheckLine).status for line in slow[::2]
+    ) == ("passed", "skipped")
+    assert FrozenList(
+        decode_json(line, schema=RunResult).status for line in slow[1::2]
+    ) == ("passed", "passed")

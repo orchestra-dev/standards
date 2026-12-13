@@ -1,5 +1,4 @@
 from json import dumps
-from pathlib import PurePosixPath
 from typing import Final
 lazy from collections.abc import Mapping, Sequence
 
@@ -72,12 +71,8 @@ def test_a_run_without_a_report_found_nothing() -> None:
 
 
 def mutated(texts: Mapping[str, str]) -> Outcome:
-    ran = mutants_run(
-        texts.get("mutants.json", ""),
-        texts.get("outcomes.json"),
-        texts.get("eligible.json"),
-    )
-    return ok(mutation_run(ran, exceptions=excepted(texts)))
+    ran = mutants_run(texts.get("mutants.json", ""), texts.get("outcomes.json"))
+    return ok(mutation_run(ran))
 
 
 def test_nextest_checks_exceptions_against_the_tool_filter() -> None:
@@ -159,55 +154,7 @@ def mutation_report(file: str, name: str, summary: str) -> Mapping[str, object]:
     })
 
 
-def test_mutation_findings_keep_overlapping_exceptions_live() -> None:
-    entries = (
-        entry("src/**", rule="mutation")
-        + entry("src/core.rs", rule="mutation")
-        + entry("src/other.rs", rule="mutation")
-    )
-    texts = FrozenOrderedDict({
-        "exceptions.toml": entries,
-        "mutants.json": dumps(
-            FrozenList((
-                FrozenOrderedDict({
-                    "file": "src/core.rs",
-                    "name": "mutant",
-                    "package": "app",
-                }),
-            )),
-            default=dict,
-        ),
-        "outcomes.json": dumps(
-            FrozenOrderedDict({
-                "outcomes": FrozenList((
-                    mutation_report("src/core.rs", "mutant", "MissedMutant"),
-                ))
-            }),
-            default=dict,
-        ),
-    })
-    outcome = mutated(texts)
-    first, summary = outcome.lines
-    assert "exceptions.toml (src/other.rs, mutation)" in first
-    assert summary == "Found 1 issues"
-    caught = texts | FrozenOrderedDict({
-        "outcomes.json": dumps(
-            FrozenOrderedDict({
-                "outcomes": FrozenList((
-                    mutation_report("src/core.rs", "mutant", "CaughtMutant"),
-                ))
-            }),
-            default=dict,
-        )
-    })
-    assert next(reversed(mutated(caught).lines)) == "Found 3 issues"
-    unexcepted = FrozenOrderedDict({
-        path: text for path, text in caught.items() if path != "exceptions.toml"
-    })
-    assert mutated(unexcepted).status == 0
-
-
-def test_a_missed_mutant_without_an_exception_is_a_finding() -> None:
+def test_a_missed_mutant_is_counted_and_listed_but_passes() -> None:
     texts = FrozenOrderedDict({
         "mutants.json": dumps(
             FrozenList((
@@ -259,101 +206,17 @@ def test_a_missed_mutant_without_an_exception_is_a_finding() -> None:
         ),
     })
     outcome = mutated(texts)
-    assert outcome.findings == (
-        Finding(
-            rule="cargo-mutants:missed",
-            message="missed",
-            path=PurePosixPath("src/core.rs"),
-        ),
-    )
-    assert outcome.status == 1
-    first, *_ = outcome.lines
-    assert first == (
-        "app: kill score 66% (2 of 3 counted mutants killed) is below 80%"
-    )
-
-
-def test_a_package_at_the_score_passes_and_lists_its_survivors() -> None:
-    summaries = FrozenOrderedDict({
-        "missed": "MissedMutant",
-        **FrozenOrderedDict((name, "CaughtMutant") for name in "abcd"),
-        "unviable": "Unviable",
-    })
-    texts = FrozenOrderedDict({
-        "mutants.json": dumps(
-            FrozenList(
-                FrozenOrderedDict({
-                    "file": "src/core.rs",
-                    "name": name,
-                    "package": "app",
-                })
-                for name in summaries
-            ),
-            default=dict,
-        ),
-        "outcomes.json": dumps(
-            FrozenOrderedDict({
-                "outcomes": FrozenList(
-                    mutation_report("src/core.rs", name, summary)
-                    for name, summary in summaries.items()
-                )
-            }),
-            default=dict,
-        ),
-    })
-    outcome = mutated(texts)
-    assert outcome.status == 0
     assert outcome.findings == ()
+    assert outcome.status == 0
     assert outcome.lines == (
-        "app: kill score 80% (4 of 5 counted mutants killed) passes",
+        "app: 2 killed, 1 survived, 0 untested",
         "src/core.rs: missed: missed",
-        "All checks passed",
     )
-
-
-def test_an_exception_is_stale_once_its_package_reaches_the_score() -> None:
-    summaries = FrozenOrderedDict({
-        "missed": "MissedMutant",
-        **FrozenOrderedDict((name, "CaughtMutant") for name in "abcd"),
-    })
-    texts = FrozenOrderedDict({
-        "exceptions.toml": entry("src/core.rs", rule="mutation"),
-        "mutants.json": dumps(
-            FrozenList(
-                FrozenOrderedDict({
-                    "file": "src/core.rs",
-                    "name": name,
-                    "package": "app",
-                })
-                for name in summaries
-            ),
-            default=dict,
-        ),
-        "outcomes.json": dumps(
-            FrozenOrderedDict({
-                "outcomes": FrozenList(
-                    mutation_report("src/core.rs", name, summary)
-                    for name, summary in summaries.items()
-                )
-            }),
-            default=dict,
-        ),
-    })
-    outcome = mutated(texts)
-    assert outcome.status == 1
-    stale, _ = outcome.lines
-    assert "exceptions.toml (src/core.rs, mutation)" in stale
 
 
 def test_mutation_distinguishes_no_mutants_from_an_incomplete_report() -> None:
-    texts = FrozenOrderedDict({
-        "exceptions.toml": entry("src/lib.rs", rule="mutation"),
-        "mutants.json": "[]",
-    })
-    outcome = mutated(texts)
-    first, summary = outcome.lines
-    assert "exceptions.toml (src/lib.rs, mutation)" in first
-    assert summary == "Found 1 issues"
+    texts = FrozenOrderedDict({"mutants.json": "[]"})
+    assert mutated(texts).status == 0
     listed = texts | FrozenOrderedDict({
         "mutants.json": dumps(
             FrozenList((
@@ -366,9 +229,7 @@ def test_mutation_distinguishes_no_mutants_from_an_incomplete_report() -> None:
             default=dict,
         )
     })
-    incomplete = mutated(listed)
-    assert incomplete.status == 1
-    assert all("exceptions.toml" not in line for line in incomplete.lines)
+    assert mutated(listed).status == 1
 
 
 def test_nextest_does_not_use_unrun_matching_tests_as_evidence() -> None:
@@ -399,24 +260,6 @@ def test_nextest_does_not_use_unrun_matching_tests_as_evidence() -> None:
         ),
     })
     assert flaky(texts, ("cases::*", "report.json")).status == 0
-
-
-def test_mutation_ignores_path_coverage_omitted_by_the_tool_scope() -> None:
-    texts = FrozenOrderedDict({
-        "exceptions.toml": entry("src/*.rs", rule="mutation"),
-        "mutants.json": "[]",
-        "eligible.json": dumps(
-            FrozenList((
-                FrozenOrderedDict({
-                    "file": "src/lib.rs",
-                    "name": "omitted",
-                    "package": "app",
-                }),
-            )),
-            default=dict,
-        ),
-    })
-    assert mutated(texts).status == 0
 
 
 CAUGHT: Final = mutation_report("src/lib.rs", "mutant", "CaughtMutant")
@@ -466,39 +309,7 @@ def test_a_failed_trial_or_baseline_makes_the_run_incomplete(
             FrozenOrderedDict({"outcomes": complete}), default=dict
         )
     })
-    assert mutated(finished).lines == (
-        "app: kill score 100% (1 of 1 counted mutants killed) passes",
-        "All checks passed",
-    )
-
-
-def test_a_mutation_exception_without_a_slash_matches_any_path_part() -> None:
-    texts = FrozenOrderedDict({
-        "exceptions.toml": entry("core.rs", rule="mutation"),
-        "mutants.json": dumps(
-            FrozenList((
-                FrozenOrderedDict({
-                    "file": "src/core.rs",
-                    "name": "mutant",
-                    "package": "app",
-                }),
-            )),
-            default=dict,
-        ),
-        "outcomes.json": dumps(
-            FrozenOrderedDict({
-                "outcomes": FrozenList((
-                    mutation_report("src/core.rs", "mutant", "MissedMutant"),
-                ))
-            }),
-            default=dict,
-        ),
-    })
-    assert mutated(texts).status == 0
-    unmatched = texts | FrozenOrderedDict({
-        "exceptions.toml": entry("lib.rs", rule="mutation")
-    })
-    assert next(reversed(mutated(unmatched).lines)) == "Found 2 issues"
+    assert mutated(finished).lines == ("app: 1 killed, 0 survived, 0 untested",)
 
 
 def test_a_passed_test_with_output_is_evidence() -> None:
