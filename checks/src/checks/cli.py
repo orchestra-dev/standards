@@ -415,7 +415,7 @@ def skills_context(shell: Shell, *, pins: Pins) -> Context:
         standards=str(shell.home),
         pins=pins,
         snapshot=worktree(shell.folder),
-        logs=mkdtemp(),
+        logs=logs_in(shell.root, name="skills"),
         tools=shell.tools,
         environment=shell.environment,
         languages=files_of(shell.languages),

@@ -258,7 +258,8 @@ def run_in_temp(tmp_path: Path, *, check: Check) -> int:
 
 
 def passing(context: Context) -> Verdict:
-    for folder in (context.environment["TMPDIR"], context.logs):
+    temp = context.environment.get("TMPDIR", context.logs)
+    for folder in (temp, context.logs):
         (Path(folder) / Path(context.project).name).touch()
     return Verdict(status=Passed())
 

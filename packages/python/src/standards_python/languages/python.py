@@ -580,11 +580,12 @@ def recorder(context: Context) -> FrozenList[str]:
 
 
 def basetemp(context: Context, *, check: str) -> FrozenList[str]:
-    temp = context.environment.get(TMPDIR)
-    if temp is None:
-        return FrozenList()
-    folder = mkdtemp(prefix=f"{check}.", dir=temp)
-    return FrozenList((f"--basetemp={folder}",))
+    match context.environment.get(TMPDIR):
+        case None:
+            return FrozenList()
+        case temp:
+            folder = mkdtemp(prefix=f"{check}.", dir=temp)
+            return FrozenList((f"--basetemp={folder}",))
 
 
 def pytested(

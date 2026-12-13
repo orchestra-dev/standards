@@ -3,6 +3,7 @@ from pathlib import Path
 from typing import Final
 
 import pytest
+from standards_testkit.fakes import Spy
 from std.collections import FrozenList
 
 from checks.runtime.temp import kept_logs, owned, owner_of, swept
@@ -33,22 +34,22 @@ def test_a_sweep_removes_only_the_roots_of_gone_runs(tmp_path: Path) -> None:
 
 
 def test_a_run_that_kept_no_logs_leaves_nothing(tmp_path: Path) -> None:
-    told = list[str]()
-    with owned(tmp_path, tell=told.append) as root:
+    told = Spy[str]()
+    with owned(tmp_path, tell=told.record) as root:
         _ = (root.temp / "pytest-0").mkdir()
     assert not any(tmp_path.iterdir())
-    assert not told
+    assert not told.seen()
 
 
 def test_a_run_keeps_the_failed_logs_and_says_where(tmp_path: Path) -> None:
-    told = list[str]()
-    with owned(tmp_path, tell=told.append) as root:
+    told = Spy[str]()
+    with owned(tmp_path, tell=told.record) as root:
         _ = (root.temp / "pytest-0").mkdir()
         _ = (root.folder / "a.1").mkdir()
     (kept,) = tmp_path.iterdir()
     assert kept.name.startswith(f"checks-run-{getpid()}-")
     assert [found.name for found in kept.iterdir()] == ["a.1"]
-    assert told == [kept_logs(kept)]
+    assert told.seen() == (kept_logs(kept),)
 
 
 def interrupted(base: Path) -> None:
