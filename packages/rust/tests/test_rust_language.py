@@ -258,7 +258,7 @@ class Cargo:
                 failed = library == self.undocumented
                 return Finished(status=1 if failed else self.rustdoc)
             case ["nextest", *_]:
-                return self.tested(invocation, words)
+                return self.answered(invocation, words)
             case ["mutants", *_]:
                 return self.mutated(words)
             case ["machete"]:
@@ -266,7 +266,9 @@ class Cargo:
             case _:
                 return Finished(status=self.doctest)
 
-    def tested(self, invocation: Invocation, words: Sequence[str]) -> Finished:
+    def answered(
+        self, invocation: Invocation, words: Sequence[str]
+    ) -> Finished:
         _, mode, *_ = words
         if mode == "list":
             return finished(invocation, self.listing, self.listed)
