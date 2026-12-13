@@ -1,8 +1,8 @@
 id: manual-float-dot-check
 language: python
 severity: error
-message: "`if '.' in s: float(s)` - brittle; use `try: float(s) except ValueError:`"
-note: "convert with `float(text)`, which reads `1` and `1.5` alike, and handle `ValueError` for text that isn't a number"
+message: "`if '.' in s: float(s)` - brittle; `float` reads `1` and `1.5` alike"
+note: "convert with `float(text)`, which reads `1` and `1.5` alike, in a function decorated with `@catching(ValueError)` from `std.result`, so text that isn't a number becomes an `Err`"
 metadata:
   category: banned
   topic: text

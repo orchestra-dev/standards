@@ -1,8 +1,8 @@
 id: get-then-none-check
 language: python
 severity: error
-message: "`v = d.get(k); if v is None:` - use `if k in d:` or try/except KeyError"
-note: "test membership, `if key in d:`, and index the mapping: `d[key]`"
+message: "`v = d.get(k); if v is None:` splits one lookup into a binding and a check"
+note: "match on the lookup: `match d.get(key):` with `case None:` and `case found:`"
 metadata:
   category: banned
   topic: collections

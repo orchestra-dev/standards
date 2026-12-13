@@ -1,0 +1,12 @@
+id: no-try-except
+language: python
+severity: error
+message: "a `try` with an `except` handles a failure inline, so the signature hides which exceptions the function fails with"
+note: "decorate the function with `@catching(...)` from `std.result`, or from `std.effect` for an async step, naming the exceptions it turns into an `Err`; any other exception stays a defect"
+metadata:
+  category: banned
+  topic: errors
+rule:
+  kind: try_statement
+  has:
+    kind: except_clause

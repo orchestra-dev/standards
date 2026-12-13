@@ -6,6 +6,7 @@ from typing import Final
 lazy from collections.abc import Mapping, Sequence
 
 from std.collections import FrozenList, FrozenOrderedDict
+from std.result import Ok, catching
 
 from checks.plan.declaration import Finished, Invocation, Tools
 from checks.plan.verdicts import NOT_STARTED
@@ -35,25 +36,33 @@ def pipe(payload: bytes, *arguments: str) -> int:
     return subprocess.run(arguments, input=payload, check=False).returncode
 
 
+@catching(OSError)
+def completed(invocation: Invocation) -> CompletedProcess[bytes]:
+    return subprocess.run(
+        invocation.argv,
+        input=invocation.stdin,
+        stdout=PIPE,
+        stderr=STDOUT if invocation.merged else PIPE,
+        cwd=invocation.cwd,
+        env=invocation.env,
+        check=False,
+    )
+
+
 def started(invocation: Invocation) -> Finished:
-    merged = invocation.merged
-    try:
-        done = subprocess.run(
-            invocation.argv,
-            input=invocation.stdin,
-            stdout=PIPE,
-            stderr=STDOUT if merged else PIPE,
-            cwd=invocation.cwd,
-            env=invocation.env,
-            check=False,
-        )
-    except OSError as error:
-        told = f"{error}\n".encode()
-        return (
-            Finished(status=NOT_STARTED, stdout=told)
-            if merged
-            else Finished(status=NOT_STARTED, stderr=told)
-        )
+    match completed(invocation):
+        case Ok(done):
+            return finished(done)
+        case failed:
+            told = f"{failed.error}\n".encode()
+            return (
+                Finished(status=NOT_STARTED, stdout=told)
+                if invocation.merged
+                else Finished(status=NOT_STARTED, stderr=told)
+            )
+
+
+def finished(done: CompletedProcess[bytes]) -> Finished:
     return Finished(
         status=done.returncode,
         stdout=done.stdout,

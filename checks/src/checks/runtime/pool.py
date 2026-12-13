@@ -9,6 +9,7 @@ lazy from collections.abc import Callable, Generator, Mapping, Sequence
 lazy from pathlib import Path
 
 from std.collections import FrozenList
+from std.result import Err, catching
 
 from checks.runtime.cache import cache_root
 
@@ -26,12 +27,15 @@ def cores() -> int:
 
 def held(path: Path) -> FrozenList[int]:
     descriptor = os.open(path, O_RDWR | O_CREAT, 0o600)
-    try:
-        flock(descriptor, LOCK_EX | LOCK_NB)
-    except BlockingIOError:
+    if isinstance(locked(descriptor), Err):
         close(descriptor)
         return FrozenList()
     return FrozenList((descriptor,))
+
+
+@catching(BlockingIOError)
+def locked(descriptor: int) -> None:
+    flock(descriptor, LOCK_EX | LOCK_NB)
 
 
 def taken(paths: Sequence[Path], *, wanted: int) -> Sequence[int]:

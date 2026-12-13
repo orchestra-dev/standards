@@ -11,6 +11,7 @@ lazy from collections.abc import Container, Iterator, Mapping, Sequence
 from defusedxml.ElementTree import DefusedXMLParser, ParseError
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.record import record
+from std.result import Ok, Result, catching
 lazy from markdown_it.token import Token
 
 from checks.base.guidance import generated
@@ -306,6 +307,7 @@ class SvgTarget:
             self.parts += ((self.line, content),)
 
 
+@catching(ParseError)
 def svg_labels(source: str) -> FrozenList[Label]:
     target = SvgTarget()
     with closing(DefusedXMLParser(target=target)) as parser:
@@ -382,23 +384,32 @@ def document_findings(
     glossary: Sequence[Term],
     protections: Sequence[Pattern[str]],
 ) -> Iterator[str]:
-    try:
-        labels = (
+    match labels_of(path, source=source, tokens=tokens):
+        case Ok(labels):
+            for label in labels:
+                yield from findings(
+                    path,
+                    label=label,
+                    glossary=glossary,
+                    protections=protections,
+                )
+        case failed:
+            error = failed.error
+            line, _ = error.position
+            yield f"{path}:{line}: invalid SVG XML ({ErrorString(error.code)})"
+
+
+def labels_of(
+    path: PurePosixPath,
+    *,
+    source: str,
+    tokens: Sequence[Token],
+) -> Result[Iterator[Label] | FrozenList[Label], ParseError]:
+    if tokens or is_markdown(path):
+        return Ok(
             markdown_labels(tokens or parse(source), is_glossary=bool(tokens))
-            if tokens or is_markdown(path)
-            else svg_labels(source)
         )
-    except ParseError as error:
-        line, _ = error.position
-        yield f"{path}:{line}: invalid SVG XML ({ErrorString(error.code)})"
-        return
-    for label in labels:
-        yield from findings(
-            path,
-            label=label,
-            glossary=glossary,
-            protections=protections,
-        )
+    return svg_labels(source)
 
 
 def glossary_findings(
