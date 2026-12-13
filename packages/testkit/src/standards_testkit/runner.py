@@ -246,16 +246,17 @@ def kind_of(line: str) -> str:
 
 
 def recorded_in(folder: Path) -> FrozenList[str]:
-    found = pygit2.Repository(str(folder)).references.get(OUTCOMES)
-    if found is None:
-        return FrozenList()
-    return FrozenList(
-        sorted(
-            kind_of(line)
-            for text in texts(found.peel(pygit2.Tree))
-            for line in text.splitlines()
-        )
-    )
+    match pygit2.Repository(str(folder)).references.get(OUTCOMES):
+        case None:
+            return FrozenList()
+        case found:
+            return FrozenList(
+                sorted(
+                    kind_of(line)
+                    for text in texts(found.peel(pygit2.Tree))
+                    for line in text.splitlines()
+                )
+            )
 
 
 def recorded(work: Path) -> FrozenList[str]:

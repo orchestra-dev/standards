@@ -282,11 +282,16 @@ def otherwise_of(session: Session) -> Callable[[Checking], Wanted]:
     return wanted
 
 
+def last_word(text: str) -> str:
+    _, _, word = text.rpartition(" ")
+    return word
+
+
 def growing_of(
     session: Session, *, library: Opened, checkings: Sequence[Checking]
 ) -> Growing:
     named = FrozenOrderedDict(
-        (each.check.rpartition(" ")[2], each) for each in checkings
+        (last_word(each.check), each) for each in checkings
     )
     return Growing(
         keys=library.keys,

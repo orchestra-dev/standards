@@ -519,7 +519,9 @@ def ruled(
             checks=FrozenList((
                 replace(
                     first,
-                    rule=rule_of(rule, path=path, keys=keys, root=growing.root),
+                    rule=rule_of(
+                        rule, path=Path(path), keys=keys, root=growing.root
+                    ),
                 ),
             )),
             subject=InPart(part=part),

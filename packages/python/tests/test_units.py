@@ -1,6 +1,6 @@
 from collections.abc import Mapping
 from functools import partial
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from sys import executable
 from typing import Final
 
@@ -37,9 +37,10 @@ SOURCES: Final[FrozenOrderedDict[str, str]] = FrozenOrderedDict((
 PART_RULES: Final = ("rules one", "rules two")
 
 
-def rules_at(root: Path) -> FrozenOrderedDict[str, Path]:
+def rules_at(root: Path) -> FrozenOrderedDict[str, PurePosixPath]:
     return FrozenOrderedDict(
-        (name, root / "rules" / f"{name}.yml") for name in ("one", "two")
+        (name, PurePosixPath(root, "rules", f"{name}.yml"))
+        for name in ("one", "two")
     )
 
 

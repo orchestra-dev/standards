@@ -109,6 +109,11 @@ def watched(work: Path) -> tuple[Tools, Spy[Invocation]]:
     return Tools(run=keeping, locate=tools.locate), seen
 
 
+def file_of(test_id: str) -> str:
+    file, _, _ = test_id.partition("::")
+    return file
+
+
 def test_a_run_writes_a_result_for_each_check_and_one_for_the_run(
     work: Path,
 ) -> None:
@@ -1061,7 +1066,7 @@ def case_check(given: Spy[FrozenList[str]], *, failing: Spy[str]) -> Check:
             Finding(
                 rule="pytest:failure",
                 message="f",
-                path=PurePosixPath(path.partition("::")[0]),
+                path=PurePosixPath(file_of(path)),
                 line=4,
             )
             for path in failing.seen()

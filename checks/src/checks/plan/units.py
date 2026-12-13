@@ -1,7 +1,7 @@
 from dataclasses import field
-from typing import Final, assert_never, final
+from typing import Final, Protocol, assert_never, final
 lazy from collections.abc import Callable
-lazy from pathlib import Path, PurePosixPath
+lazy from pathlib import PurePosixPath
 
 from librarian.core import settings
 from librarian.core.outcomes import Failed, Passed
@@ -123,10 +123,18 @@ class PerPart:
     reads: FrozenList[PurePosixPath] = field(default_factory=FrozenList)
 
 
+class RuleFiles(Protocol):
+    def __call__(self) -> FrozenOrderedDict[str, PurePosixPath]: ...
+
+
+class FoundConfig(Protocol):
+    def __call__(self) -> FrozenList[Config]: ...
+
+
 @final
 @record
 class PerRule:
-    rules: Callable[[], FrozenOrderedDict[str, Path]]
+    rules: RuleFiles
 
 
 @final
@@ -160,7 +168,7 @@ class Units:
     grain: Grain = field(default_factory=PerPart)
     config: FrozenList[Config] = field(default_factory=FrozenList)
     tool: str | None = None
-    found: Callable[[], FrozenList[Config]] | None = None
+    found: FoundConfig | None = None
 
 
 PART: Final = Units()

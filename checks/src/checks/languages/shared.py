@@ -181,11 +181,20 @@ def rules_in(
     )
 
 
+def rule_paths(
+    context: Context, *, shipped: Sequence[str]
+) -> FrozenOrderedDict[str, PurePosixPath]:
+    return FrozenOrderedDict(
+        (rule, PurePosixPath(path))
+        for rule, path in rules_in(context, shipped=shipped).items()
+    )
+
+
 def rules_units(
     context: Context, *, shipped: Sequence[str], config: Sequence[Config]
 ) -> Units:
     return Units(
-        grain=PerRule(rules=partial(rules_in, context, shipped=shipped)),
+        grain=PerRule(rules=partial(rule_paths, context, shipped=shipped)),
         config=FrozenList((EXCEPTED, at_root(CHECKS_TOML, "e2e"), *config)),
         tool="ast-grep",
     )
