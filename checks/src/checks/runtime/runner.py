@@ -71,7 +71,7 @@ from checks.runtime import durations, notes, pool, process
 from checks.runtime.budget import OverBudgetError, bounded
 from checks.runtime.git import repository, resolved, top, tracks_modes
 from checks.runtime.keying import context_of, declared, project_of
-from checks.runtime.stream import RunResult, check_line, emit
+from checks.runtime.stream import Indexing, RunResult, check_line, emit
 from checks.runtime.units import (
     Batch,
     Checking,
@@ -179,6 +179,7 @@ class State:
     lasted: FrozenOrderedDict[str, int] = field(
         default_factory=FrozenOrderedDict
     )
+    indexing: Indexing = field(default_factory=Indexing)
 
 
 @final
@@ -529,7 +530,10 @@ def remembered(
     )
     if library is None or isinstance(repo, Err) or not ran_units:
         return state
-    match refreshed(library):
+    started = session.host.clock()
+    found = refreshed(library)
+    indexing = indexed(session, before=state.indexing, started=started)
+    match found:
         case Opened() as fresh:
             pass
         case failed:
@@ -538,6 +542,7 @@ def remembered(
                 state,
                 errors=state.errors
                 + FrozenList((unopened(project, failed=failed),)),
+                indexing=indexing,
             )
     checkings = checkings_of(session, project=state.project)
     after = keyed(
@@ -561,7 +566,16 @@ def remembered(
         keys=fresh.keys,
         commit=resolved(top(repo.value), revision="HEAD") or "",
     )
-    return replace(state, library=fresh, written=state.written + kept)
+    return replace(
+        state, library=fresh, written=state.written + kept, indexing=indexing
+    )
+
+
+def indexed(session: Session, *, before: Indexing, started: float) -> Indexing:
+    return Indexing(
+        refreshes=before.refreshes + 1,
+        seconds=before.seconds + session.host.clock() - started,
+    )
 
 
 def reported(
@@ -845,6 +859,7 @@ def finished(session: Session, *, state: State) -> int:
             status=status,
             errors=FrozenList(state.errors),
             logs=session.run.logs,
+            indexing=state.indexing,
         ),
     )
     return exit_code(status)
@@ -919,7 +934,10 @@ def initial(
     mode = started.selection.mode
     lasted = durations.remembered(session.durations)
     unkeyed = FrozenOrderedDict[str, FrozenList[Keyed]]()
-    match library_of(started, repo=session.repo):
+    opening = session.host.clock()
+    found = library_of(started, repo=session.repo)
+    indexing = indexed(session, before=Indexing(), started=opening)
+    match found:
         case Opened() as library:
             every = checkings_of(session, project=project)
             batch: Batch = keyed(
@@ -932,6 +950,7 @@ def initial(
                 units=batch.keyed,
                 errors=FrozenList((*errors, *batch.unknown)),
                 lasted=lasted,
+                indexing=indexing,
             )
         case NoLibrarian() if mode == "run":
             _ = session.host.tell(unkept(started.project))
