@@ -27,19 +27,15 @@ def test_a_root_s_name_tells_its_owner(name: str, owner: int | None) -> None:
 def test_a_sweep_removes_only_the_day_old_roots_of_gone_runs(
     tmp_path: Path,
 ) -> None:
-    names = (
-        f"checks-run-{GONE}-old",
-        f"checks-run-{GONE}-new",
-        f"checks-run-{getpid()}-mine",
-        "tmpc",
-    )
-    for name in names:
+    stale = f"checks-run-{GONE}-old"
+    kept = (f"checks-run-{GONE}-new", f"checks-run-{getpid()}-mine", "tmpc")
+    for name in (stale, *kept):
         (tmp_path / name / "logs").mkdir(parents=True)
-    old = (tmp_path / names[0]).stat().st_mtime - DAY - 1
-    utime(tmp_path / names[0], (old, old))
+    old = (tmp_path / stale).stat().st_mtime - DAY - 1
+    utime(tmp_path / stale, (old, old))
     swept(tmp_path)
     remaining = sorted(found.name for found in tmp_path.iterdir())
-    assert FrozenList(remaining) == FrozenList(sorted(names[1:]))
+    assert FrozenList(remaining) == FrozenList(sorted(kept))
 
 
 def test_a_run_with_no_logs_leaves_nothing(tmp_path: Path) -> None:
