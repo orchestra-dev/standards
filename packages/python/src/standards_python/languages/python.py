@@ -677,7 +677,15 @@ def uncollected(
         return FrozenList(selected)
     done = invoked(
         context,
-        argv=(*UV_RUN, "python", "-m", "pytest", "-q", "--collect-only", *files),
+        argv=(
+            *UV_RUN,
+            "python",
+            "-m",
+            "pytest",
+            "-q",
+            "--collect-only",
+            *files,
+        ),
     )
     match done.status:
         case 0 | 5:

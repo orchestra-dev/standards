@@ -149,6 +149,8 @@ class Fake:
             )
         if program == "uvx":
             return self.uvx(given)
+        if "--collect-only" in given:
+            return Finished(status=0, stdout=self.listed.encode())
         return self.uv(Path(invocation.cwd), given)
 
     def uvx(self, given: str) -> Finished:
@@ -180,8 +182,6 @@ class Fake:
                 return Finished(status=self.recorder_status)
             case _ if given.startswith("workspace"):
                 return Finished(status=0, stdout=self.workspace.encode())
-            case _ if "--collect-only" in given:
-                return Finished(status=0, stdout=self.listed.encode())
             case _:
                 return Finished(status=self.test_status)
 
