@@ -40,6 +40,7 @@ from checks.languages.shared import (
     duplication,
     into,
     manifest,
+    piped,
     policed,
     repository_checks,
     rules_fixed,
@@ -52,7 +53,7 @@ from checks.plan.end_to_end import started
 from checks.plan.verdicts import FAILED, NOT_STARTED, exited, stopped
 from checks.runtime import schemas
 from checks.runtime.markup import decode_xml
-from checks.runtime.package import Package, Readers, Teaching
+from checks.runtime.package import Formatter, Package, Readers, Teaching
 from checks.runtime.process import appended, invoked, removed
 from checks.runtime.runner import log_of
 from checks.runtime.temp import TMPDIR
@@ -305,6 +306,25 @@ def formatted(context: Context, *, flags: Sequence[str]) -> Verdict:
         ),
     )
     return exited(status, missing=NO_UVX)
+
+
+def formatted_text(
+    context: Context, /, *, path: str, text: str
+) -> Result[str, Malformed]:
+    return piped(
+        context,
+        argv=(
+            *ruff_of(context),
+            "format",
+            *ruff_base(context),
+            "--config",
+            RUFF_EXCLUDED,
+            "--stdin-filename",
+            path,
+            "-",
+        ),
+        text=text,
+    )
 
 
 def logged_text(context: Context, *, name: str) -> str:
@@ -1159,4 +1179,7 @@ LANGUAGE: Final = Package(
     toolchain=toolchain,
     teaching=teaching,
     cores=profiles.core_settings,
+    formatter=Formatter(
+        pin="RUFF", configs=FrozenList((PYPROJECT,)), format=formatted_text
+    ),
 )

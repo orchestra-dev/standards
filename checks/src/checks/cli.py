@@ -19,6 +19,7 @@ from checks.base.values import Passed, reason_of, status_name
 from checks.languages import skills
 from checks.languages.judging import exceptions_at, parent_exceptions_at
 from checks.plan.command_checks import CHECKS_TOML
+from checks.plan.declaration import Context
 from checks.plan.parts import failures
 from checks.plan.selection import Selection, stages_of
 from checks.runtime.fixing import fixes
@@ -408,9 +409,27 @@ def all_checked(shell: Shell, *, mode: Mode, parts: Sequence[Part]) -> int:
     )
 
 
+def skills_context(shell: Shell, *, pins: Pins) -> Context:
+    return Context(
+        project=shell.folder,
+        standards=str(shell.home),
+        pins=pins,
+        snapshot=worktree(shell.folder),
+        logs=mkdtemp(),
+        tools=shell.tools,
+        environment=shell.environment,
+        languages=files_of(shell.languages),
+    )
+
+
 def skills_written(shell: Shell) -> int:
     if read_parts(shell) is None:
         return 2
+    pins = pinned("skills", shell=shell)
+    return skills_pinned(shell, pins=pins) if pins is not None else 2
+
+
+def skills_pinned(shell: Shell, *, pins: Pins) -> int:
     found = skills.taught(
         shell.folder,
         standards=shell.home.as_posix(),
@@ -420,7 +439,11 @@ def skills_written(shell: Shell) -> int:
             entry.path for entry in project_entries(worktree(shell.folder))
         ),
     )
-    changed = skills.written(shell.folder, wanted=skills.wanted(found))
+    wanted = skills.wanted(found, context=skills_context(shell, pins=pins))
+    if isinstance(wanted, Err):
+        complain((f"checks skills: {wanted.error.message}",))
+        return 2
+    changed = skills.written(shell.folder, wanted=wanted.value)
     for path in changed:
         _ = shell.write(f"checks skills: wrote {path}\n")
     complain(skills.unguided_lines(found, folder=shell.folder))
