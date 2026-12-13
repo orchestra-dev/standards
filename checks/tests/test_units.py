@@ -1,0 +1,47 @@
+lazy from collections.abc import Sequence
+
+from hypothesis import given, strategies
+from std.collections import FrozenList, FrozenOrderedDict
+
+from checks.base.values import Finding
+from checks.runtime.units import by_place
+
+
+def at_path(finding: Finding) -> tuple[Finding, FrozenList[str]]:
+    match finding.path:
+        case None:
+            return finding, FrozenList()
+        case path:
+            return finding, FrozenList((str(path),))
+
+
+def has_path(finding: Finding) -> bool:
+    return finding.path is not None
+
+
+def others(
+    charges: FrozenOrderedDict[str, FrozenList[Finding]] | None,
+    *,
+    place: str,
+) -> FrozenOrderedDict[str, FrozenList[Finding]] | None:
+    match charges:
+        case None:
+            return None
+        case found:
+            return FrozenOrderedDict(
+                (where, each) for where, each in found.items() if where != place
+            )
+
+
+@given(
+    strategies.lists(strategies.from_type(Finding), max_size=5),
+    strategies.from_type(Finding).filter(has_path),
+)
+def test_a_finding_at_another_unit_leaves_each_unit_charge(
+    findings: Sequence[Finding],
+    added: Finding,
+) -> None:
+    unit = str(added.path)
+    before = by_place(FrozenList(map(at_path, findings)))
+    after = by_place(FrozenList(map(at_path, (*findings, added))))
+    assert others(after, place=unit) == others(before, place=unit)

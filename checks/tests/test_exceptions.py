@@ -1,7 +1,10 @@
 from json import dumps
 from typing import Final
+lazy from collections.abc import Sequence
 
 import pytest
+import tomli_w
+from hypothesis import given, strategies
 from standards_testkit.fixes import (
     assert_each_names_the_fix,
     assert_names_the_fix,
@@ -788,4 +791,39 @@ def test_an_uncounted_row_beside_counted_rows_keeps_the_limit() -> None:
             "rule `tidy` has 2 exceptions, so the rule is shaped wrong; fix:"
             " reshape the rule or the code until it needs at most one"
         ),
+    )
+
+
+def listed_fields(entry: ExceptionEntry) -> FrozenOrderedDict[str, TomlValue]:
+    lists: FrozenList[tuple[str, Sequence[str]]] = FrozenList((
+        ("names", entry.names),
+        ("binaries", entry.binaries),
+        ("dependencies", entry.dependencies),
+    ))
+    counted = () if entry.count is None else (("count", entry.count),)
+    return FrozenOrderedDict((
+        *((key, FrozenList(values)) for key, values in lists if values),
+        *counted,
+    ))
+
+
+def rendered(entry: ExceptionEntry) -> str:
+    fields = FrozenOrderedDict((
+        ("path", str(entry.path)),
+        ("rule", entry.rule),
+        ("reason", entry.reason),
+        *listed_fields(entry).items(),
+    ))
+    return tomli_w.dumps(
+        FrozenOrderedDict((("exception", FrozenList((fields,))),)),
+    )
+
+
+@given(strategies.from_type(ExceptionEntry))
+def test_an_exceptions_table_reads_back_the_entry_it_renders(
+    excepted: ExceptionEntry,
+) -> None:
+    assert load(rendered(excepted)) == Exceptions(
+        entries=FrozenList((excepted,)),
+        problems=FrozenList(),
     )

@@ -890,6 +890,12 @@ def placed(
         )
         for finding in verdict.findings
     )
+    return by_place(found)
+
+
+def by_place(
+    found: Sequence[tuple[values.Finding, Sequence[str]]],
+) -> FrozenOrderedDict[str, FrozenList[values.Finding]] | None:
     if any(not where for _, where in found):
         return None
     return FrozenOrderedDict(
