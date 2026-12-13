@@ -120,8 +120,8 @@ def test_a_step_runs_under_bash_alone(shell: str) -> None:
 
 
 def test_every_place_a_shell_is_set_is_checked() -> None:
-    python = ok(decode_yaml("run:\n  shell: python\n", schema=Defaults))
-    scripted = ok(decode_yaml("run: a | b\nshell: bash\n", schema=Step))
+    python = ok(decode_yaml("run:\n  shell: python\n", Defaults))
+    scripted = ok(decode_yaml("run: a | b\nshell: bash\n", Step))
     file = StepFile(
         defaults=python,
         jobs=FrozenOrderedDict({
@@ -139,7 +139,7 @@ def test_every_place_a_shell_is_set_is_checked() -> None:
 
 
 def test_a_job_or_action_without_steps_checks_only_its_defaults() -> None:
-    python = ok(decode_yaml("run:\n  shell: python\n", schema=Defaults))
+    python = ok(decode_yaml("run:\n  shell: python\n", Defaults))
     file = StepFile(jobs=FrozenOrderedDict({"build": Job(defaults=python)}))
     assert FrozenList(
         named(line, " [") for line in findings("a.yml", file=file)
@@ -149,7 +149,7 @@ def test_a_job_or_action_without_steps_checks_only_its_defaults() -> None:
 
 
 def test_a_composite_action_without_steps_keeps_its_runner() -> None:
-    action = decode_yaml("runs:\n  using: composite\n", schema=StepFile)
+    action = decode_yaml("runs:\n  using: composite\n", StepFile)
     assert action == Ok(StepFile(runs=Runs(using="composite")))
     assert not findings(
         "action.yml",

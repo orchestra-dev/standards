@@ -5,7 +5,6 @@ lazy from collections.abc import Mapping, Sequence
 
 from checks.base.pins import PinName
 from std.collections import FrozenList, FrozenOrderedDict
-from std.decode import closed_record
 from std.record import record
 from std.result import Err, Ok, Result, collected
 from std.schema import Malformed
@@ -16,7 +15,6 @@ LOGS: Final = "/logs"
 
 
 @final
-@closed_record
 @record
 class Output:
     status: int
@@ -24,7 +22,6 @@ class Output:
 
 
 @final
-@closed_record
 @record
 class Recording:
     tools: Mapping[PinName, str]

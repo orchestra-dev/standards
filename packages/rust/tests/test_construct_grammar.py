@@ -167,7 +167,7 @@ def grammar_kinds() -> FrozenOrderedSet[str]:
 
 def matchers() -> FrozenList[RuleMatcher]:
     return FrozenList(
-        ok(decode_yaml(path.read_text(), schema=RuleDefinition)).get("rule")
+        ok(decode_yaml(path.read_text(), RuleDefinition)).get("rule")
         for path in sorted(RULES.glob("*.yml"))
     )
 

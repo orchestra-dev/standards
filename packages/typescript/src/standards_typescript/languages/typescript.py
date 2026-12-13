@@ -175,7 +175,7 @@ def vitest_findings(
     *,
     root: str,
 ) -> Result[FrozenList[Finding], Malformed]:
-    match decoded_json(text, schema=VitestReport) if text is not None else None:
+    match decoded_json(text, VitestReport) if text is not None else None:
         case None:
             return Ok(FrozenList())
         case Ok(report):
@@ -466,7 +466,7 @@ def oxlint_diagnostics(report: OxlintReport) -> FrozenList[OxlintDiagnostic]:
 def decoded_oxlint(
     text: str,
 ) -> Result[FrozenList[OxlintDiagnostic], Malformed]:
-    return decoded_json(text, schema=OxlintReport) >> oxlint_diagnostics
+    return decoded_json(text, OxlintReport) >> oxlint_diagnostics
 
 
 class KnipItem(TypedDict, extra_items=JsonValue):
@@ -523,7 +523,7 @@ def knip_rows(report: KnipJson) -> FrozenList[KnipRow]:
 
 
 def decoded_knip(text: str) -> Result[FrozenList[KnipRow], Malformed]:
-    return decoded_json(text, schema=KnipJson) >> knip_rows
+    return decoded_json(text, KnipJson) >> knip_rows
 
 
 def unlocked(standards: str, *, pins: Pins) -> str | None:
@@ -533,7 +533,7 @@ def unlocked(standards: str, *, pins: Pins) -> str | None:
         text = lock.read_text(encoding="utf-8")
     except OSError as error:
         return f"{lock}: {error}"
-    decoded = decoded_json(text, schema=ToolsLock)
+    decoded = decoded_json(text, ToolsLock)
     if isinstance(decoded, Err):
         return f"{lock}: {decoded.error.message}"
     mismatch = lock_mismatch(lock_of(decoded.value), pins=pins)
@@ -1403,7 +1403,7 @@ def audit_of(root: str, *, paths: tuple[str, str]) -> Audit:
     return Audit(
         report=decoded_json(
             read_or_empty(root, path=report),
-            schema=LintReport,
+            LintReport,
         ),
         scope=listed_paths(read_or_empty(root, path=scope)),
     )
@@ -1812,7 +1812,7 @@ def unused_tests(context: Context) -> Verdict:
                 judge=lambda: knip.stale(
                     decoded_json(
                         read_or_empty(root, path=hints),
-                        schema=list[KnipHint],
+                        list[KnipHint],
                     ),
                     exceptions=exceptions_at(root),
                 ),
@@ -1872,7 +1872,7 @@ def layer_maps_at(
     paths: Iterable[str],
 ) -> FrozenOrderedDict[str, Result[Sequence[Mapped], Malformed]]:
     return FrozenOrderedDict(
-        (path, decoded_json(text, schema=Sequence[Mapped]))
+        (path, decoded_json(text, Sequence[Mapped]))
         for path, text in texts(root, paths=paths).items()
     )
 
@@ -1984,7 +1984,7 @@ def stryker_mutants(
         return mutation.untested(definitions)
     checked = decoded_json(
         report.read_text(encoding="utf-8"),
-        schema=StrykerReport,
+        StrykerReport,
     )
     if isinstance(checked, Err):
         return undecoded(context, check="mutation", error=checked.error)

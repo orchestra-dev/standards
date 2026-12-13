@@ -535,13 +535,13 @@ def effects(node: JsonValue) -> Iterator[Result[Effect, Malformed]]:
         return
     match node:
         case {"dyn_trait": payload}:
-            yield validated(payload, schema=ObjectPayload) >> trait_object
+            yield validated(payload, ObjectPayload) >> trait_object
         case {"function_pointer": _}:
             yield Ok(FunctionPointer())
         case fields:
             if "trait_bound" in fields:
                 bound = fields.get("trait_bound")
-                yield validated(bound, schema=BoundPayload) >> trait_bound
+                yield validated(bound, BoundPayload) >> trait_bound
             for value in fields.values():
                 yield from effects(value)
 

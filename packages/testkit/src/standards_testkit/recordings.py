@@ -68,12 +68,12 @@ class Recorder:
 
 
 def decoded(text: str) -> Recording:
-    return ok(decoded_json(text, schema=Recording))
+    return ok(decoded_json(text, Recording))
 
 
 def run_logs(output: str) -> str:
     (logs,) = (
-        ok(decoded_json(line, schema=RunResult)).logs
+        ok(decoded_json(line, RunResult)).logs
         for line in output.splitlines()
         if line.endswith('"record":"run"}')
     )

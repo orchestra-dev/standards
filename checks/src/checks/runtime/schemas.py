@@ -53,8 +53,14 @@ def reader(form: Form) -> Reader:
             assert_never(form)
 
 
+def _read_as[P](
+    text: str, *, read: Reader, payload: type[P]
+) -> Result[P, Malformed]:
+    return read(text, payload)
+
+
 def unconverted[P](form: Form, *, payload: type[P]) -> Decode[P]:
-    return partial(reader(form), schema=payload)
+    return partial(_read_as, read=reader(form), payload=payload)
 
 
 def payload[P, T](

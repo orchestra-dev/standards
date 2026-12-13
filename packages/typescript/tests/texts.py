@@ -37,7 +37,7 @@ def layer_maps(
     texts: Mapping[str, str],
 ) -> FrozenOrderedDict[str, Result[Sequence[Mapped], Malformed]]:
     return FrozenOrderedDict(
-        (path, decoded_json(text, schema=Sequence[Mapped]))
+        (path, decoded_json(text, Sequence[Mapped]))
         for path, text in texts.items()
     )
 
@@ -111,7 +111,7 @@ def knip_run(
 
 def audit(report: str, scope: str) -> Audit:
     return Audit(
-        report=decoded_json(report, schema=LintReport),
+        report=decoded_json(report, LintReport),
         scope=typescript.listed_paths(scope),
     )
 

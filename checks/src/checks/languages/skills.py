@@ -94,7 +94,7 @@ def guide_of(note: str | None, *, topic: str, reach: Reach) -> Guide:
 
 
 def shown_rule(rule: Path) -> GuidedRule | None:
-    match decode_yaml(text_of(rule), schema=GuidedRule):
+    match decode_yaml(text_of(rule), GuidedRule):
         case Ok(found) if found.get("severity", "error") not in HIDDEN:
             return found
         case _:
@@ -128,7 +128,7 @@ def first(cases: Sequence[str] | None) -> Snippet | None:
 
 def cases_of(rule: Path) -> RuleCases:
     path = Path(ast_grep.case_of(PurePosixPath(rule.as_posix())))
-    match decode_yaml(text_of(path), schema=RuleCases):
+    match decode_yaml(text_of(path), RuleCases):
         case Ok(found):
             return found
         case _:

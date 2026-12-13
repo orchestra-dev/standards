@@ -27,7 +27,7 @@ def test_tools_env_decodes_into_every_version_it_pins() -> None:
 
 def test_each_pin_reads_its_own_line_of_tools_env() -> None:
     text = (STANDARDS / "tools.env").read_text(encoding="utf-8")
-    assert ok(decode_env(text, schema=Mapping[str, str])) == PINS.versions()
+    assert ok(decode_env(text, Mapping[str, str])) == PINS.versions()
 
 
 def test_tools_env_pinning_another_tool_is_invalid() -> None:

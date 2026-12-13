@@ -136,7 +136,7 @@ def text_at(root: str, *, path: str) -> str:
 
 
 def head_of(text: str) -> RuleHead | None:
-    match decode_yaml(text, schema=RuleHeadDocument):
+    match decode_yaml(text, RuleHeadDocument):
         case Ok({"id": rule, "language": language}):
             return RuleHead(id=rule, language=language)
         case _:

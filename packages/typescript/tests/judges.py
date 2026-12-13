@@ -52,7 +52,7 @@ def text(case: Case, name: str) -> str:
 
 def audit(case: Case, report: str, scope: str) -> Audit:
     return Audit(
-        report=decoded_json(text(case, report), schema=LintReport),
+        report=decoded_json(text(case, report), LintReport),
         scope=typescript.listed_paths(text(case, scope)),
     )
 
@@ -119,7 +119,7 @@ def unused_tests(case: Case, project: Project) -> Result[Outcome, Malformed]:
     found = output(case, "knip-tests.json")
     hints = decoded_json(
         text(case, "knip-tests.hints.json"),
-        schema=Sequence[knip.KnipHint],
+        Sequence[knip.KnipHint],
     )
     return joined((
         texts.knip(found.output, found.status),

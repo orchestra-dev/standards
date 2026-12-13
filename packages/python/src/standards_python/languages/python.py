@@ -690,7 +690,7 @@ def survived(
     modules = FrozenList(FrozenOrderedSet(each.path for each in definitions))
     diffs = collected(
         FrozenList(
-            decoded_json(text, schema=Mapping[str, str])
+            decoded_json(text, Mapping[str, str])
             for text in texts(
                 context.project,
                 paths=map(mutant_diffs, modules),
@@ -701,7 +701,7 @@ def survived(
         return Err(diffs.error)
     ran = MutmutRun(
         metadata=FrozenOrderedDict(
-            (path, decoded_json(text, schema=MutmutMetadata))
+            (path, decoded_json(text, MutmutMetadata))
             for path, text in texts(
                 context.project,
                 paths=map(mutant_metadata, modules),

@@ -98,7 +98,7 @@ def parse_entry(index: int, fields: TomlValue) -> Result[ExceptionEntry, Issue]:
     document = ok(
         decoded_json(
             dumps(FrozenOrderedDict({"exception": (fields,)}), default=dict),
-            schema=ExceptionDocument,
+            ExceptionDocument,
         ),
     )
     (table,) = exceptions_file(document).tables
