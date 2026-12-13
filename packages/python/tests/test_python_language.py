@@ -938,7 +938,9 @@ def test_test_reruns_what_pytest_collects_and_names_each_test_it_cannot(
             for test in lost
         ),
     )
-    _, first, collect, _, rerun = calls(root, "uv")
+    made = calls(root, "uv")
+    first, rerun = (call for call in made if "--junitxml=" in call)
+    (collect,) = (call for call in made if "--collect-only" in call)
     assert f" -m  {' '.join((*kept, unfound))} --junitxml=" in first
     assert collect.endswith("pytest -q --collect-only tests/test_a.py")
     assert f" -m  {' '.join(kept)} --junitxml=" in rerun

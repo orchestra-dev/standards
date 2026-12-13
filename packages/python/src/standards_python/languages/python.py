@@ -7,7 +7,7 @@ from pathlib import Path
 from posixpath import relpath
 from sys import stdlib_module_names
 from tempfile import mkdtemp
-from typing import Final, Unpack, final
+from typing import Final, Unpack, assert_never, final
 
 from checks.base import ast_grep
 from checks.base.git_index import project_entries
@@ -663,13 +663,17 @@ def pytested(
             "junit_family=xunit1",
         ),
     )
-    if status == NOT_STARTED:
-        return NO_UV
-    if status == USAGE_ERROR:
-        return Unfound(failed=failed_tests(context, check=check, report=report))
-    if status:
-        return failed_tests(context, check=check, report=report)
-    return None
+    match status:
+        case 0:
+            return None
+        case _ if status == NOT_STARTED:
+            return NO_UV
+        case _ if status == USAGE_ERROR:
+            return Unfound(
+                failed=failed_tests(context, check=check, report=report)
+            )
+        case _:
+            return failed_tests(context, check=check, report=report)
 
 
 def uncollected(
@@ -732,6 +736,8 @@ def judged(ran: Verdict | Unfound) -> Verdict:
             return failed
         case Verdict() as verdict:
             return verdict
+        case _:
+            assert_never(ran)
 
 
 def collected_run(
@@ -763,12 +769,21 @@ def tested(context: Context, *, selected: Sequence[str]) -> Verdict:
     runnable = FrozenList(test for test in selected if test not in missing)
     if missing and not runnable:
         return unrun_of(Verdict(status=Passed()), missing=missing)
-    match pytest_verdict(context, selected=runnable):
+    return unrun_of(
+        judged_run(context, selected=runnable),
+        missing=missing,
+    )
+
+
+def judged_run(context: Context, *, selected: Sequence[str]) -> Verdict:
+    first = pytest_verdict(context, selected=selected)
+    match first:
         case Unfound(failed=failed):
-            ran = collected_run(context, selected=runnable, failed=failed)
-        case Verdict() as ran:
-            pass
-    return unrun_of(ran, missing=missing)
+            return collected_run(context, selected=selected, failed=failed)
+        case Verdict():
+            return first
+        case _:
+            assert_never(first)
 
 
 def tests(context: Context) -> FrozenList[Check]:
