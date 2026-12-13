@@ -4,11 +4,11 @@ from ast import (
     Attribute,
     ClassDef,
     FunctionDef,
+    Module,
     Name,
     Store,
     alias,
     arg,
-    parse,
     walk,
 )
 from dataclasses import replace
@@ -33,11 +33,17 @@ from checks.base.stale import issue_line, stale_exceptions
 from checks.base.values import Outcome, any_match, listing, posix, text
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.record import record
+from std.result import Ok
 lazy from checks.base.ast_grep import Item
 lazy from checks.base.sides import Side
 
 from standards_python.rules.catalog import PYTEST_MODULES, PYTHON_CODE
-from standards_python.rules.items import first_line, python_items
+from standards_python.rules.items import (
+    first_line,
+    module_items,
+    parsed_module,
+    python_items,
+)
 
 GUIDANCE: Final = FrozenOrderedDict.of({
     RuleId(UNUSED): Guided(
@@ -192,11 +198,15 @@ def bound(node: AST) -> FrozenList[tuple[int, str]]:
 
 
 def items(path: str, *, text: str) -> FrozenList[ItemName]:
-    try:
-        tree = parse(text)
-    except SyntaxError:
-        return FrozenList()
-    found = python_items(path, text=text)
+    match parsed_module(text):
+        case Ok(tree):
+            return module_names(path, tree=tree)
+        case _:
+            return FrozenList()
+
+
+def module_names(path: str, *, tree: Module) -> FrozenList[ItemName]:
+    found = module_items(path, tree=tree)
     return FrozenList(
         qualified(found, line=line, name=name)
         for node in walk(tree)

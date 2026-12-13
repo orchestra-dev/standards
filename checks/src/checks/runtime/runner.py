@@ -8,7 +8,7 @@ lazy from collections.abc import Callable, Mapping, Sequence
 
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.record import record
-from std.result import Err, Ok, Result
+from std.result import Err, Ok, Result, catching
 
 from checks.base.values import (
     Failed,
@@ -424,18 +424,22 @@ def executed(
     chosen: Chosen,
 ) -> Ran:
     started = host.clock()
-    try:
-        return attempted(host, context=context, check=check, chosen=chosen)
-    except UnreadableError as unreadable:
-        return Ran(
-            verdict=Verdict(status=Failed(reason=Reason(text=str(unreadable)))),
-            logged=Logged(
-                log=log_of(context, name=check.name),
-                seconds=host.clock() - started,
-            ),
-        )
+    match attempted(host, context=context, check=check, chosen=chosen):
+        case Ok(ran):
+            return ran
+        case unreadable:
+            return Ran(
+                verdict=Verdict(
+                    status=Failed(reason=Reason(text=str(unreadable.error)))
+                ),
+                logged=Logged(
+                    log=log_of(context, name=check.name),
+                    seconds=host.clock() - started,
+                ),
+            )
 
 
+@catching(UnreadableError)
 def attempted(
     host: Host,
     *,
@@ -506,14 +510,20 @@ def budgeted(
     measure: bool = False,
 ) -> Ran:
     started = session.host.clock()
-    try:
-        with bounded(budget):
-            return attempt()
-    except OverBudgetError:
-        seconds = session.host.clock() - started
-        logged = Logged(log=log, seconds=seconds)
-        told = over_budget(round(seconds), budget=budget, log=log)
-        return over(logged, told=told, measure=measure)
+    match bounded_attempt(attempt, budget=budget):
+        case Ok(ran):
+            return ran
+        case _:
+            seconds = session.host.clock() - started
+            logged = Logged(log=log, seconds=seconds)
+            told = over_budget(round(seconds), budget=budget, log=log)
+            return over(logged, told=told, measure=measure)
+
+
+@catching(OverBudgetError)
+def bounded_attempt(attempt: Callable[[], Ran], *, budget: int) -> Ran:
+    with bounded(budget):
+        return attempt()
 
 
 def over(logged: Logged, *, told: str, measure: bool) -> Ran:

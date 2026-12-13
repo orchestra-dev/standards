@@ -4,7 +4,7 @@ lazy from collections.abc import Iterator, Mapping
 from defusedxml import DefusedXmlException
 from defusedxml.ElementTree import ParseError, fromstring
 from std.collections import FrozenList, FrozenOrderedDict
-from std.result import Err, Ok, Result
+from std.result import Err, Ok, Result, catching
 from std.schema import Malformed
 
 from checks.base.markup import XmlElement
@@ -28,14 +28,19 @@ def xml_element(element: Element) -> XmlElement:
     )
 
 
+@catching(ParseError, DefusedXmlException)
+def parsed_xml(text: str) -> Element:
+    return fromstring(text)
+
+
 def decode_xml(text: str) -> Result[XmlElement, Malformed]:
-    try:
-        root = fromstring(text)
-    except ParseError as error:
-        line, column = error.position
-        message = f"Invalid XML at line {line}, column {column + 1}"
-        return Err(Malformed(message=message))
-    except DefusedXmlException as error:
-        message = f"Refused XML: {error}"
-        return Err(Malformed(message=message))
-    return Ok(xml_element(root))
+    match parsed_xml(text):
+        case Ok(root):
+            return Ok(xml_element(root))
+        case Err(ParseError() as error):
+            line, column = error.position
+            message = f"Invalid XML at line {line}, column {column + 1}"
+            return Err(Malformed(message=message))
+        case refused:
+            message = f"Refused XML: {refused.error}"
+            return Err(Malformed(message=message))

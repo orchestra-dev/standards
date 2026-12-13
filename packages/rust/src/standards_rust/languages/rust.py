@@ -44,7 +44,7 @@ from checks.runtime.package import Package, Readers, Teaching
 from checks.runtime.process import appended, captured, invoked
 from checks.runtime.runner import log_of
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
-from std.result import Err, Ok, Result, collected
+from std.result import Err, Ok, Result, catching, collected
 from std.schema import Malformed
 lazy from checks.base.exceptions import Exceptions
 lazy from checks.base.markup import XmlElement
@@ -863,11 +863,17 @@ def doctested(context: Context) -> Verdict:
     return exited(status, missing=NO_CARGO)
 
 
+@catching(OSError)
+def listed_children(folder: Path) -> FrozenList[Path]:
+    return FrozenList(folder.iterdir())
+
+
 def children_of(folder: Path) -> FrozenList[Path]:
-    try:
-        return FrozenList(folder.iterdir())
-    except OSError:
-        return FrozenList()
+    match listed_children(folder):
+        case Ok(children):
+            return children
+        case _:
+            return FrozenList()
 
 
 def subfolders(child: Path) -> FrozenList[Path]:

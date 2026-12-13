@@ -92,7 +92,7 @@ from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.decode import decoded_json
 from std.effect import Steps, do, settled
 from std.record import record
-from std.result import Err, Ok, Result, failing
+from std.result import Err, Ok, Result, catching, failing
 from std.runtime import run
 from std.schema import JsonValue, Malformed
 lazy from checks.base.git_index import File
@@ -625,14 +625,23 @@ def decoded_knip(text: str) -> Result[FrozenList[KnipRow], Malformed]:
     return decoded_json(text, KnipJson) >> knip_rows
 
 
+@catching(OSError)
+def lock_text(lock: Path) -> str:
+    return lock.read_text(encoding="utf-8")
+
+
+def os_failure(error: OSError) -> Verdict:
+    return Verdict(status=Failed(reason=Reason(text=str(error))))
+
+
 def unlocked(standards: str, *, pins: Pins) -> str | None:
     source = Path(standards, "tools.env")
     lock = Path(standards, TOOLS, LOCK)
-    try:
-        text = lock.read_text(encoding="utf-8")
-    except OSError as error:
-        return f"{lock}: {error}"
-    decoded = decoded_json(text, ToolsLock)
+    match lock_text(lock):
+        case Ok(text):
+            decoded = decoded_json(text, ToolsLock)
+        case unreadable:
+            return f"{lock}: {unreadable.error}"
     if isinstance(decoded, Err):
         return f"{lock}: {decoded.error.message}"
     mismatch = lock_mismatch(lock_of(decoded.value), pins=pins)
@@ -654,11 +663,17 @@ def raced(folder: Path, *, error: OSError) -> None:
         raise error
 
 
+@catching(OSError)
+def moved(fresh: Path, *, folder: Path) -> None:
+    _ = fresh.rename(folder)
+
+
 def renamed(fresh: Path, *, folder: Path) -> None:
-    try:
-        _ = fresh.rename(folder)
-    except OSError as error:
-        return raced(folder, error=error)
+    match moved(fresh, folder=folder):
+        case Ok():
+            return None
+        case failed:
+            return raced(folder, error=failed.error)
 
 
 def carried(source: Path, *, target: Path, name: str) -> None:
@@ -793,10 +808,16 @@ def prepared_tools(context: Context, *, check: str) -> Path | Verdict:
         is None
     ):
         return NO_NODE
-    try:
-        return installed_tools(context, log=log_of(context, name=check))
-    except OSError as error:
-        return Verdict(status=Failed(reason=Reason(text=str(error))))
+    match tools_installed(context, check=check):
+        case Ok(tools):
+            return tools
+        case failed:
+            return os_failure(failed.error)
+
+
+@catching(OSError)
+def tools_installed(context: Context, *, check: str) -> Path | Verdict:
+    return installed_tools(context, log=log_of(context, name=check))
 
 
 def logged_lines(context: Context, *, name: str) -> FrozenList[str]:
@@ -1020,6 +1041,7 @@ def typed(context: Context) -> Verdict:
     )
 
 
+@catching(OSError)
 def oxlint_folder(context: Context, *, tools: Path) -> Path:
     run = Path(mkdtemp(prefix="run.", dir=tools))
     source = standard_folder(context)
@@ -1179,16 +1201,18 @@ def oxlinted(
     tools = prepared_tools(context, check=check)
     if isinstance(tools, Verdict):
         return tools
-    try:
-        run = oxlint_folder(context, tools=tools)
-    except OSError as error:
-        return Verdict(status=Failed(reason=Reason(text=str(error))))
-    try:
-        return judge(
-            OxlintRun(context=context, tools=tools, run=run, check=check),
-        )
-    finally:
-        removed(str(run))
+    match oxlint_folder(context, tools=tools):
+        case Ok(run):
+            try:
+                return judge(
+                    OxlintRun(
+                        context=context, tools=tools, run=run, check=check
+                    ),
+                )
+            finally:
+                removed(str(run))
+        case failed:
+            return os_failure(failed.error)
 
 
 def excepted(context: Context) -> Verdict:
@@ -1703,6 +1727,7 @@ def linted(context: Context) -> Verdict:
     )
 
 
+@catching(OSError)
 def stryker_fallback(context: Context) -> FrozenList[str]:
     root = Path(context.project)
     if (
@@ -1746,11 +1771,11 @@ def knip_config(
     audit: bool,
 ) -> str | Verdict:
     context = knip_run.context
-    try:
-        fallbacks = stryker_fallback(context)
-    except OSError as error:
-        return Verdict(status=Failed(reason=Reason(text=str(error))))
-    setup = knip.KnipSetup(mode=mode, fallbacks=fallbacks, audit=audit)
+    match stryker_fallback(context):
+        case Ok(fallbacks):
+            setup = knip.KnipSetup(mode=mode, fallbacks=fallbacks, audit=audit)
+        case failed:
+            return os_failure(failed.error)
     found = applied(
         context,
         check=knip_run.check,
@@ -1934,14 +1959,19 @@ def standard_vitest(context: Context) -> str:
     return VITEST_CONFIG
 
 
+@catching(OSError)
+def vitest_config(context: Context) -> str:
+    return standard_vitest(context)
+
+
 def vitested(context: Context, *, check: str) -> Verdict:
     if not Path(context.project, VITEST).exists():
         return NO_VITEST
-    try:
-        config = standard_vitest(context)
-    except OSError as error:
-        return Verdict(status=Failed(reason=Reason(text=str(error))))
-    report = Path(context.logs, f"{check}.json")
+    match vitest_config(context):
+        case Ok(config):
+            report = Path(context.logs, f"{check}.json")
+        case failed:
+            return os_failure(failed.error)
     report.unlink(missing_ok=True)
     status = appended(
         context,
@@ -2025,6 +2055,25 @@ def project_stryker(context: Context) -> str:
     )
 
 
+@catching(OSError)
+def stryker_setup(
+    context: Context,
+    *,
+    layers: Path,
+    definitions: Sequence[Definition],
+) -> StrykerSetup:
+    return StrykerSetup(
+        config=project_stryker(context),
+        vitest=standard_vitest(context),
+        cwd=context.project,
+        layer_maps=layer_maps_at(
+            context.project,
+            paths=(layers.as_posix(),),
+        ),
+        mutate=mutation.mutated_ranges(definitions),
+    )
+
+
 @do
 def mutation_run(
     context: Context,
@@ -2032,19 +2081,8 @@ def mutation_run(
     layers: Path,
     definitions: Sequence[Definition],
 ) -> Steps[Verdict, Verdict]:
-    try:
-        setup = StrykerSetup(
-            config=project_stryker(context),
-            vitest=standard_vitest(context),
-            cwd=context.project,
-            layer_maps=layer_maps_at(
-                context.project,
-                paths=(layers.as_posix(),),
-            ),
-            mutate=mutation.mutated_ranges(definitions),
-        )
-    except OSError as error:
-        return Verdict(status=Failed(reason=Reason(text=str(error))))
+    made = stryker_setup(context, layers=layers, definitions=definitions)
+    setup = yield from settled(made.failing_as(os_failure))
     report = Path(context.logs, "stryker.json")
     ran = stryker_ran(
         context,

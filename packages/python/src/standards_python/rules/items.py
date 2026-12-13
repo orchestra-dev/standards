@@ -1,8 +1,9 @@
-from ast import AsyncFunctionDef, ClassDef, FunctionDef, parse, walk
+from ast import AsyncFunctionDef, ClassDef, FunctionDef, Module, parse, walk
 lazy from collections.abc import Mapping
 
 from checks.base.ast_grep import Item, Position, Span
 from std.collections import FrozenList
+from std.result import Ok, catching
 
 type Definition = ClassDef | FunctionDef | AsyncFunctionDef
 
@@ -14,11 +15,20 @@ def first_line(node: Definition) -> int:
     )
 
 
+@catching(SyntaxError)
+def parsed_module(text: str) -> Module:
+    return parse(text)
+
+
 def python_items(path: str, *, text: str) -> FrozenList[Item]:
-    try:
-        tree = parse(text)
-    except SyntaxError:
-        return FrozenList()
+    match parsed_module(text):
+        case Ok(tree):
+            return module_items(path, tree=tree)
+        case _:
+            return FrozenList()
+
+
+def module_items(path: str, *, tree: Module) -> FrozenList[Item]:
     return FrozenList(
         Item(
             path=path,

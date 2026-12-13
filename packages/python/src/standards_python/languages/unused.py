@@ -22,6 +22,7 @@ from checks.base.imports import source
 from checks.base.values import Outcome, normalized, posix
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.record import record
+from std.result import Ok, catching
 lazy from checks.base.exceptions import Exceptions
 lazy from checks.base.sides import Side
 
@@ -142,11 +143,17 @@ def report(item: Unused) -> str:
     )
 
 
+@catching(OSError)
+def vulture_data(path: Path) -> bytes | None:
+    return get_data("vulture", path.as_posix())
+
+
 def whitelist(path: Path) -> bytes | None:
-    try:
-        return get_data("vulture", path.as_posix())
-    except OSError:
-        return None
+    match vulture_data(path):
+        case Ok(data):
+            return data
+        case _:
+            return None
 
 
 def whitelisted(scan: Vulture) -> None:
@@ -160,18 +167,24 @@ def unsuppressed(text: str) -> str:
     return NOQA.sub("#-noqa", text)
 
 
+@catching(RecursionError)
+def scanned(sources: Mapping[str, str]) -> Vulture:
+    scan = Vulture()
+    for index, (path, text) in enumerate(sources.items()):
+        scan.scan(
+            unsuppressed(text),
+            filename=neutral_path(index, path=path),
+        )
+    return scan
+
+
 def scanned_all(sources: Mapping[str, str]) -> Vulture | None:
-    try:
-        scan = Vulture()
-        for index, (path, text) in enumerate(sources.items()):
-            scan.scan(
-                unsuppressed(text),
-                filename=neutral_path(index, path=path),
-            )
-    except RecursionError:
-        return None
-    whitelisted(scan)
-    return None if scan.exit_code else scan
+    match scanned(sources):
+        case Ok(scan):
+            whitelisted(scan)
+            return None if scan.exit_code else scan
+        case _:
+            return None
 
 
 def unused_code(

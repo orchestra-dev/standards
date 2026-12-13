@@ -3,7 +3,7 @@ lazy from collections.abc import Mapping
 lazy from pathlib import Path
 
 from std.collections import FrozenOrderedDict
-from std.result import Err, Result
+from std.result import Err, Ok, Result, catching
 
 from checks.plan.budget import durations_of, durations_text, place_of
 from checks.runtime.cache import cache_root
@@ -27,18 +27,26 @@ def location(repo: Result[Repository, GitFailure], *, run: Run) -> Path:
     )
 
 
+@catching(OSError)
+def read_durations(path: Path) -> FrozenOrderedDict[str, int]:
+    return durations_of(path.read_text(encoding="utf-8"))
+
+
 def remembered(path: Path) -> FrozenOrderedDict[str, int]:
-    try:
-        return durations_of(path.read_text(encoding="utf-8"))
-    except OSError:
-        return FrozenOrderedDict()
+    match read_durations(path):
+        case Ok(durations):
+            return durations
+        case _:
+            return FrozenOrderedDict()
 
 
 def remember(path: Path, *, lasted: Mapping[str, int]) -> None:
+    _ = written_durations(path, lasted=lasted)
+
+
+@catching(OSError)
+def written_durations(path: Path, *, lasted: Mapping[str, int]) -> None:
     written = path.with_name(f"{path.name}.{id(lasted)}")
-    try:
-        path.parent.mkdir(parents=True, exist_ok=True)
-        _ = written.write_text(durations_text(lasted), encoding="utf-8")
-        _ = written.replace(path)
-    except OSError:
-        return
+    path.parent.mkdir(parents=True, exist_ok=True)
+    _ = written.write_text(durations_text(lasted), encoding="utf-8")
+    _ = written.replace(path)

@@ -3,16 +3,28 @@ from tokenize import TokenError, TokenInfo, generate_tokens, tok_name
 lazy from collections.abc import Iterator, Mapping
 
 from std.collections import FrozenList, FrozenOrderedSet
+from std.result import Ok, catching
 
 from standards_python.rules.mutmut import Lexeme, diff_side, rewords
 
 
+@catching(TokenError)
+def token_after(found: Iterator[TokenInfo]) -> TokenInfo | None:
+    return next(found, None)
+
+
+def next_token(found: Iterator[TokenInfo]) -> TokenInfo | None:
+    match token_after(found):
+        case Ok(token):
+            return token
+        case _:
+            return None
+
+
 def tokens(text: str) -> Iterator[TokenInfo]:
-    try:
-        lines = iter(text.splitlines(keepends=True))
-        yield from generate_tokens(partial(next, lines, ""))
-    except TokenError:
-        return
+    lines = iter(text.splitlines(keepends=True))
+    found = generate_tokens(partial(next, lines, ""))
+    return iter(partial(next_token, found), None)
 
 
 def lexemes(text: str) -> FrozenList[Lexeme]:

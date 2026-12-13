@@ -35,6 +35,7 @@ from std.schema import Malformed
 lazy from checks.base.exceptions import Issue
 
 from standards_python.rules.catalog import PYTHON_RULES
+from standards_python.rules.items import parsed_module
 from standards_python.rules.pyproject import (
     PYPROJECT,
     Basedpyright,
@@ -192,10 +193,11 @@ def layered(data: ImportLinter) -> bool:
 
 
 def parsed(text: str) -> Module:
-    try:
-        return parse(text)
-    except SyntaxError:
-        return Module()
+    match parsed_module(text):
+        case Ok(tree):
+            return tree
+        case _:
+            return Module()
 
 
 def binds_all(text: str) -> bool:
