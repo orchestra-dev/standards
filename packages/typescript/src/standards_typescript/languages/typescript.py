@@ -29,6 +29,7 @@ from checks.base.values import (
     Skipped,
     Verdict,
     normalized,
+    reason_of,
 )
 from checks.languages.judging import (
     applied,
@@ -51,6 +52,7 @@ from checks.languages.shared import (
     duplication,
     files,
     into,
+    piped,
     repository_checks,
     scanned,
     shipped_standards,
@@ -82,7 +84,7 @@ from checks.plan.units import (
 from checks.plan.verdicts import FAILED, NOT_STARTED, exited
 from checks.runtime import schemas
 from checks.runtime.cache import cache_root
-from checks.runtime.package import Package, Readers, Teaching
+from checks.runtime.package import Formatter, Package, Readers, Teaching
 from checks.runtime.process import appended, captured, invoked, kept, removed
 from checks.runtime.runner import log_of
 from librarian.core.units import Interface
@@ -743,6 +745,29 @@ def formatted(
         findings=tool_output.unformatted(
             logged_lines(context, name="oxfmt.txt")
         ),
+    )
+
+
+def unready(verdict: Verdict) -> Malformed:
+    reason = reason_of(verdict.status)
+    if reason is None:
+        return Malformed(message="oxfmt is not ready")
+    fix = f"; fix: {reason.fix}" if reason.fix else ""
+    return Malformed(message=f"{reason.text}{fix}")
+
+
+def formatted_text(
+    context: Context, /, *, path: str, text: str
+) -> Result[str, Malformed]:
+    tools = prepared_tools(context, check="format")
+    if isinstance(tools, Verdict):
+        return Err(unready(tools))
+    return piped(
+        context,
+        argv=oxfmt(
+            context, tools=tools, flag=f"--stdin-filepath={path}", paths=()
+        ),
+        text=text,
     )
 
 
@@ -2053,4 +2078,9 @@ LANGUAGE: Final = Package(
     packages=workspace_packages,
     unready=unlocked,
     teaching=taught,
+    formatter=Formatter(
+        pin="OXFMT",
+        configs=FrozenList(format_scopes.CONFIGS),
+        format=formatted_text,
+    ),
 )

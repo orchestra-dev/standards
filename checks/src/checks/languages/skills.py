@@ -1,12 +1,13 @@
 from dataclasses import field, replace
+from functools import partial, reduce
 from pathlib import Path, PurePosixPath
 from typing import Final, NotRequired, TypedDict, final
 lazy from collections.abc import Iterator, Mapping, Sequence
 
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.record import record
-from std.result import Ok
-from std.schema import JsonValue
+from std.result import Err, Ok, Result, collected
+from std.schema import JsonValue, Malformed
 
 from checks.base import ast_grep
 from checks.base.exceptions import RuleId
@@ -27,8 +28,9 @@ from checks.runtime.decoder import decode_yaml
 from checks.runtime.schemas import decode_parts
 lazy from checks.base.exceptions import ExceptionEntry, Exceptions
 lazy from checks.base.sides import Language
+lazy from checks.plan.declaration import Context
 lazy from checks.plan.skills import CoreSettings, Guide, Profile
-lazy from checks.runtime.package import Loader, Package, Teaching
+lazy from checks.runtime.package import Formatter, Loader, Package, Teaching
 
 HIDDEN: Final = FrozenOrderedSet(("hint", "off"))
 RULE_FILES: Final = "rules/*.yml"
@@ -60,6 +62,7 @@ class Taught:
     settings: FrozenOrderedDict[Language, FrozenList[CoreSettings]] = field(
         default_factory=FrozenOrderedDict
     )
+    formatters: FrozenList[Formatter] = field(default_factory=FrozenList)
 
 
 @final
@@ -318,6 +321,11 @@ def taught(
         for language, each in packages.items()
     )
     settings = core_settings(folder, found=packages)
+    formatters = FrozenList(
+        each.package.formatter
+        for each in packages.values()
+        if each.package.formatter is not None
+    )
     off = disabled(exceptions)
     local = project_rules(folder, paths=paths, found=found)
     return Taught(
@@ -352,8 +360,15 @@ def taught(
                 for each_language in settings.values()
                 for each in each_language
             ),
+            *(
+                path
+                for formatter in formatters
+                for config in formatter.configs
+                if (path := Path(folder, config)).is_file()
+            ),
         )),
         settings=settings,
+        formatters=formatters,
     )
 
 
@@ -370,14 +385,48 @@ def reads_of(teaching: Teaching) -> Iterator[Path]:
     yield from map(Path, teaching.sources)
 
 
-def wanted(found: Taught) -> FrozenOrderedDict[PurePosixPath, str]:
-    return FrozenOrderedDict(
-        written
+def formatted_by(
+    done: Result[str, Malformed],
+    formatter: Formatter,
+    *,
+    path: str,
+    context: Context,
+) -> Result[str, Malformed]:
+    match done:
+        case Ok(text):
+            return formatter.format(context, path=path, text=text)
+        case _:
+            return done
+
+
+def formatted(
+    path: PurePosixPath, *, text: str, found: Taught, context: Context
+) -> Result[tuple[PurePosixPath, str], Malformed]:
+    match done := reduce(
+        partial(formatted_by, path=path.as_posix(), context=context),
+        found.formatters,
+        Ok[str, Malformed](text),
+    ):
+        case Ok(shaped):
+            return Ok((path, shaped))
+        case _:
+            return Err(done.error)
+
+
+def wanted(
+    found: Taught, *, context: Context
+) -> Result[FrozenOrderedDict[PurePosixPath, str], Malformed]:
+    match texts := collected(
+        formatted(path, text=text, found=found, context=context)
         for skill in skills.skills(
             found.sources, profiles=found.profiles, settings=found.settings
         )
-        for written in skills.rendered(skill).items()
-    )
+        for path, text in skills.rendered(skill).items()
+    ):
+        case Ok(pairs):
+            return Ok(FrozenOrderedDict(pairs))
+        case _:
+            return Err(texts.error)
 
 
 def committed(

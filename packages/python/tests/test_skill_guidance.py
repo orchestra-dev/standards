@@ -1,11 +1,19 @@
+from dataclasses import replace
+from functools import partial
 from pathlib import Path, PurePosixPath
 from typing import Final
 
 from checks.languages import skills
 from checks.languages.judging import exceptions_at
-from checks.runtime.package import languages
+from checks.runtime.package import Package
+from standards_testkit.helpers import ok
+from standards_testkit.shells import context
 from standards_testkit.worktrees import write
 from std.collections import FrozenOrderedDict
+from std.result import Ok, Result
+from std.schema import Malformed
+
+from standards_python.languages.python import LANGUAGE
 
 PYPROJECT: Final = """\
 [project]
@@ -34,15 +42,18 @@ def generated(tmp_path: Path) -> str:
     found = skills.taught(
         str(tmp_path),
         standards=str(tmp_path),
-        loaders=FrozenOrderedDict(
-            (language, loader)
-            for language, loader in languages().items()
-            if language == "python"
-        ),
+        loaders=FrozenOrderedDict({
+            "python": partial(loaded, replace(LANGUAGE, formatter=None))
+        }),
         exceptions=exceptions_at(str(tmp_path)),
         paths=(),
     )
-    return skills.wanted(found).get(PurePosixPath(SKILL_MD), "")
+    wanted = ok(skills.wanted(found, context=context(tmp_path)))
+    return wanted.get(PurePosixPath(SKILL_MD), "")
+
+
+def loaded(package: Package) -> Result[Package, Malformed]:
+    return Ok(package)
 
 
 def test_the_python_skill_carries_the_in_process_rules_under_their_topics(

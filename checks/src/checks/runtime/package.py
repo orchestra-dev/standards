@@ -12,7 +12,7 @@ from std.schema import Malformed
 lazy from checks.base.comments import Source
 lazy from checks.base.exceptions import ExceptedSources, Issue, RuleId
 lazy from checks.base.guidance import Guided
-lazy from checks.base.pins import Pins
+lazy from checks.base.pins import PinName, Pins
 lazy from checks.base.sides import Files
 lazy from checks.plan.declaration import Check, Context, Tools
 lazy from checks.plan.selection import Selection
@@ -89,6 +89,21 @@ def coreless(_root: str, **_: Unpack[Part]) -> None:
     return None
 
 
+class Formats(Protocol):
+    @staticmethod
+    def __call__(
+        context: Context, /, *, path: str, text: str
+    ) -> Result[str, Malformed]: ...
+
+
+@final
+@record
+class Formatter:
+    pin: PinName
+    configs: FrozenList[str]
+    format: Formats
+
+
 @final
 @record
 class Readers:
@@ -110,6 +125,7 @@ class Package:
     command_check_packages: bool = False
     teaching: Callable[[str], Teaching] = untaught
     cores: Cores = coreless
+    formatter: Formatter | None = None
 
 
 type Loader = Callable[[], Result[Package, Malformed]]
