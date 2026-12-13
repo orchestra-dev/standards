@@ -21,6 +21,7 @@ from checks.base.values import (
     summarized,
 )
 from checks.languages.judging import (
+    checkers_of,
     end_to_end_at,
     exceptions_at,
     read,
@@ -517,7 +518,7 @@ def types(context: Context, *, files: Sequence[str]) -> Check:
         run=Whole(run=partial(typed, files=files))
         if locked(context)
         else NO_LOCK,
-        checker=typed,
+        checkers=checkers_of(typed),
         keying=keyings.TYPES,
         tools=FrozenList(("BASEDPYRIGHT",)),
         toolchain=True,
@@ -594,12 +595,14 @@ def tested(context: Context, *, selected: Sequence[str]) -> Verdict:
 
 def tests(context: Context) -> FrozenList[Check]:
     if not locked(context):
-        return FrozenList((Check(name="test", run=NO_LOCK, checker=tested),))
+        return FrozenList((
+            Check(name="test", run=NO_LOCK, checkers=checkers_of(tested)),
+        ))
     return FrozenList((
         Check(
             name="test",
             run=tested,
-            checker=tested,
+            checkers=checkers_of(tested),
             keying=keyings.TESTS,
             toolchain=True,
         ),
@@ -735,20 +738,20 @@ def mutation(context: Context, *, sources: Sequence[str]) -> FrozenList[Check]:
         return FrozenList()
     if not locked(context):
         return FrozenList((
-            Check(name="mutation", run=NO_LOCK, checker=mutated),
+            Check(name="mutation", run=NO_LOCK, checkers=checkers_of(mutated)),
         ))
     found = shell_only(context, sources=sources)
     if isinstance(found, Err):
         failed = Verdict(status=Failed(reason=Reason(text=found.error.message)))
         return FrozenList((
-            Check(name="mutation", run=failed, checker=mutated),
+            Check(name="mutation", run=failed, checkers=checkers_of(mutated)),
         ))
     shell = found.value
     return FrozenList((
         Check(
             name="mutation",
             run=PerDefinition(run=partial(mutated, shell=shell)),
-            checker=mutated,
+            checkers=checkers_of(mutated),
             keying=keyings.mutation(
                 FrozenList(path for path in sources if path not in shell)
             ),
@@ -1034,7 +1037,7 @@ def rule_check(check: str, *, row: Rule[SourceJudge], found: Sides) -> Check:
     return Check(
         name=check,
         run=Whole(run=judged),
-        checker=judged,
+        checkers=checkers_of(judged),
         keying=row.keying,
         tools=row.tools,
         side=row.side,
@@ -1052,7 +1055,7 @@ def imports(context: Context) -> FrozenList[Check]:
         Check(
             name="imports",
             run=Command(argv=argv),
-            checker=imports,
+            checkers=checkers_of(imports),
             keying=keyings.IMPORTS,
             tools=FrozenList(("IMPORT_LINTER",)),
             toolchain=locked(context),
@@ -1090,7 +1093,7 @@ def checks(context: Context) -> FrozenList[Check]:
         Check(
             name="format",
             run=Whole(run=partial(formatted, flags=("--check",))),
-            checker=formatted,
+            checkers=checkers_of(formatted),
             keying=keyings.FORMAT,
             tools=FrozenList(("RUFF",)),
             shipped=standard_unless(context, section="[tool.ruff"),
@@ -1099,7 +1102,7 @@ def checks(context: Context) -> FrozenList[Check]:
         Check(
             name="lint",
             run=Whole(run=partial(linted, sources=found.files())),
-            checker=linted,
+            checkers=checkers_of(linted),
             keying=keyings.LINT,
             tools=FrozenList(("RUFF",)),
             shipped=standard_unless(context, section="[tool.ruff"),

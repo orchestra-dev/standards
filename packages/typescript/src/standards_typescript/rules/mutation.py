@@ -20,6 +20,7 @@ from standards_typescript.rules.layering import Layer, Mapped, alternatives
 from standards_typescript.rules.reports import (
     UNSCORED,
     StrykerFile,
+    StrykerMutant,
     relative,
     stryker_tally,
     survivor,
@@ -200,16 +201,19 @@ def placed_survivor(
     )
 
 
-def function_mutants(
-    files: Mapping[str, StrykerFile],
-    *,
-    root: str,
-    definitions: Sequence[Definition],
-) -> FrozenList[FunctionMutants]:
-    placed = FrozenList(
-        (held, path, mutant)
-        for name, file in files.items()
-        for path in (relative(root, path=name),)
+@final
+@record
+class Placed:
+    held: Definition
+    path: str
+    mutant: StrykerMutant
+
+
+def placed_in(
+    file: StrykerFile, *, path: str, definitions: Sequence[Definition]
+) -> FrozenList[Placed]:
+    return FrozenList(
+        Placed(held=held, path=path, mutant=mutant)
         for mutant in file.mutants
         if (
             held := holder(
@@ -218,24 +222,39 @@ def function_mutants(
         )
         is not None
     )
+
+
+def function_mutants(
+    files: Mapping[str, StrykerFile],
+    *,
+    root: str,
+    definitions: Sequence[Definition],
+) -> FrozenList[FunctionMutants]:
+    placed = FrozenList(
+        found
+        for name, file in files.items()
+        for found in placed_in(
+            file, path=relative(root, path=name), definitions=definitions
+        )
+    )
     return FrozenList(
         FunctionMutants(
             definition=definition,
             tally=stryker_tally(
                 FrozenList(
-                    mutant.status
-                    for held, _, mutant in placed
-                    if held == definition
+                    each.mutant.status
+                    for each in placed
+                    if each.held == definition
                 )
             ),
             survivors=FrozenList(
                 placed_survivor(
-                    survivor(path, mutant=mutant, fate=fate),
+                    survivor(each.path, mutant=each.mutant, fate=fate),
                     definition=definition,
                 )
-                for held, path, mutant in placed
-                if held == definition
-                and (fate := UNSCORED.get(mutant.status)) is not None
+                for each in placed
+                if each.held == definition
+                and (fate := UNSCORED.get(each.mutant.status)) is not None
             ),
         )
         for definition in definitions

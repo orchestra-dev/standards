@@ -1,8 +1,7 @@
 from dataclasses import field
 from enum import StrEnum, auto
-from functools import partial
 from pathlib import PurePosixPath
-from typing import Final, TypeIs, assert_never, final
+from typing import Final, assert_never, final
 lazy from collections.abc import Callable, Hashable, Sequence
 
 from librarian.core import settings
@@ -152,25 +151,6 @@ class Named:
 class Checker:
     module: str
     qualname: str
-
-
-def bound(function: Callable[..., object]) -> TypeIs[partial[object]]:
-    return isinstance(function, partial)
-
-
-def checkers_of(function: Callable[..., object] | None) -> FrozenList[Checker]:
-    if function is None:
-        return FrozenList()
-    if not bound(function):
-        return FrozenList((
-            Checker(module=function.__module__, qualname=function.__qualname__),
-        ))
-    return FrozenList(
-        checker
-        for each in (function.func, *function.args, *function.keywords.values())
-        if callable(each)
-        for checker in checkers_of(each)
-    )
 
 
 @final

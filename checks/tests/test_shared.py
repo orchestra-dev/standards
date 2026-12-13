@@ -15,6 +15,7 @@ from std.schema import Malformed
 
 from checks.base.git_index import listed, project_ignored
 from checks.base.values import Failed, Outcome, Passed, Reason, Skipped, Verdict
+from checks.languages.judging import checkers_of
 from checks.languages.shared import (
     SPECS_SETTING,
     WHOLE_PART,
@@ -100,13 +101,13 @@ def test_the_core_lists_the_repository_checks_after_the_policy(
         name="exceptions",
         run=Whole(run=unpoliced),
         keying=WHOLE_PART,
-        checker=unpoliced,
+        checkers=checkers_of(unpoliced),
     )
     assert scan == Check(
         name="rules",
         run=Whole(run=unscanned),
         tools=FrozenList(("AST_GREP",)),
-        checker=unscanned,
+        checkers=checkers_of(unscanned),
     )
 
 

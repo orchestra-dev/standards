@@ -46,6 +46,7 @@ from checks.languages import skills
 from checks.languages.judging import (
     Judge,
     applied,
+    checkers_of,
     end_to_end_at,
     exceptions_at,
     read,
@@ -642,7 +643,7 @@ def workflow(context: Context) -> Check:
     return Check(
         name="workflows",
         run=Whole(run=actionlint) if steps else NO_WORKFLOWS,
-        checker=actionlint,
+        checkers=checkers_of(actionlint),
         keying=workflow_keying(context, steps=steps),
         tools=FrozenList(FETCHED.values()),
     )
@@ -855,7 +856,7 @@ def duplication(context: Context, *, formats: str) -> Check:
     config = Path(context.standards, "jscpd.json").as_posix()
     return Check(
         name="duplication",
-        checker=duplication,
+        checkers=checkers_of(duplication),
         run=Command(
             argv=FrozenList((
                 "npx",
@@ -878,7 +879,7 @@ def duplication(context: Context, *, formats: str) -> Check:
 def volume(extensions: str) -> Check:
     return Check(
         name="volume",
-        checker=volume,
+        checkers=checkers_of(volume),
         run=Command(
             argv=FrozenList((
                 "scc",
@@ -1326,7 +1327,7 @@ def rule_cases(context: Context) -> FrozenList[Check]:
         Check(
             name=RULE_CASES,
             run=Whole(run=partial(cased, selected=rules)),
-            checker=cased,
+            checkers=checkers_of(cased),
             keying=cases_keying(context, found=found),
             tools=FrozenList(("AST_GREP",)),
         ),
@@ -1414,7 +1415,7 @@ def skills_check(context: Context, *, loaders: Mapping[str, Loader]) -> Check:
         run=worktree_step(
             context, step=partial(skills_drifted, loaders=loaders)
         ),
-        checker=skills_drifted,
+        checkers=checkers_of(skills_drifted),
         keying=skills_keying(context, loaders=loaders),
     )
 
@@ -1458,14 +1459,14 @@ def repository_checks(
         Check(
             name="exceptions",
             run=Whole(run=policy),
-            checker=policy,
+            checkers=checkers_of(policy),
             keying=WHOLE_PART,
             shipped=FrozenList(shipped),
         ),
         Check(
             name=RULES,
             run=Whole(run=scan),
-            checker=scan,
+            checkers=checkers_of(scan),
             keying=rules_keying(context, reads=rule_reads),
             tools=FrozenList(("AST_GREP",)),
         ),
@@ -1475,7 +1476,7 @@ def repository_checks(
             Check(
                 name=check,
                 run=worktree_step(context, step=step),
-                checker=step,
+                checkers=checkers_of(step),
                 keying=keyed.get(check, CORPUS),
             )
             for check, step in worktree_checks.items()

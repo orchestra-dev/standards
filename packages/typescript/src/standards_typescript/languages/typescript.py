@@ -32,6 +32,7 @@ from checks.base.values import (
 )
 from checks.languages.judging import (
     applied,
+    checkers_of,
     exceptions_at,
     read,
     readable,
@@ -831,13 +832,13 @@ def format_check(context: Context) -> Check:
         return Check(
             name="format",
             run=Verdict(status=Failed(reason=Reason(text=str(found.error)))),
-            checker=formatted,
+            checkers=checkers_of(formatted),
         )
     scoped = found.value
     return Check(
         name="format",
         run=partial(formatted, owners=scoped.owners),
-        checker=formatted,
+        checkers=checkers_of(formatted),
         keying=FORMAT,
         tools=FrozenList(("OXFMT",)),
         toolchain=True,
@@ -2039,12 +2040,14 @@ def mutation_checks(context: Context) -> FrozenList[Check]:
     if isinstance(found, Err):
         failed = Verdict(status=Failed(reason=Reason(text=found.error.message)))
         return FrozenList((
-            Check(name="mutation", run=failed, checker=mutated),
+            Check(name="mutation", run=failed, checkers=checkers_of(mutated)),
         ))
     sources = found.value
     if not sources:
         return FrozenList((
-            Check(name="mutation", run=NO_SCRIPTS, checker=mutated),
+            Check(
+                name="mutation", run=NO_SCRIPTS, checkers=checkers_of(mutated)
+            ),
         ))
     return FrozenList((
         Check(
@@ -2052,7 +2055,7 @@ def mutation_checks(context: Context) -> FrozenList[Check]:
             run=PerDefinition(run=partial(mutated, sources=sources))
             if Path(context.project, MANIFEST).is_file()
             else NO_MANIFEST,
-            checker=mutated,
+            checkers=checkers_of(mutated),
             keying=mutation_keying(context, sources=sources),
             tools=STRYKER_TOOLS,
             parallel=True,
@@ -2075,7 +2078,7 @@ def workspace_packages(context: Context) -> FrozenList[str]:
 TYPES: Final = Check(
     name="types",
     run=Whole(run=typed),
-    checker=typed,
+    checkers=checkers_of(typed),
     keying=TYPES_KEYING,
     tools=FrozenList(("TYPESCRIPT", "EFFECT_TSGO")),
     toolchain=True,
@@ -2084,7 +2087,7 @@ PACKAGE_CHECKS: Final = FrozenList((
     Check(
         name="unused",
         run=Whole(run=unused),
-        checker=unused,
+        checkers=checkers_of(unused),
         keying=UNUSED_KEYING,
         tools=KNIP_TOOLS,
         side="sources",
@@ -2093,7 +2096,7 @@ PACKAGE_CHECKS: Final = FrozenList((
     Check(
         name="unused-tests",
         run=Whole(run=unused_tests),
-        checker=unused_tests,
+        checkers=checkers_of(unused_tests),
         keying=UNUSED_KEYING,
         tools=KNIP_TOOLS,
         toolchain=True,
@@ -2101,7 +2104,7 @@ PACKAGE_CHECKS: Final = FrozenList((
     Check(
         name="test",
         run=Whole(run=partial(vitested, check="test")),
-        checker=vitested,
+        checkers=checkers_of(vitested),
         keying=TestRuns(),
         tools=VITEST_TOOLS,
         toolchain=True,
@@ -2163,7 +2166,7 @@ def tool_checks(context: Context) -> FrozenList[Check]:
         Check(
             name="lint",
             run=Whole(run=linted),
-            checker=linted,
+            checkers=checkers_of(linted),
             keying=LINT,
             tools=LINT_TOOLS,
             toolchain=True,

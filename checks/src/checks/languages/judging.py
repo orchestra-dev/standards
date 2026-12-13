@@ -1,5 +1,6 @@
+from functools import partial
 from pathlib import Path, PurePosixPath
-from typing import Final
+from typing import Final, TypeIs
 lazy from collections.abc import Callable, Iterable
 
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
@@ -12,6 +13,7 @@ from checks.plan import end_to_end
 from checks.plan.command_checks import CHECKS_TOML
 from checks.plan.declaration import UnreadableError
 from checks.plan.end_to_end import EndToEnd
+from checks.plan.reads import Checker
 from checks.plan.verdicts import verdict_of
 from checks.runtime.git import resolved, shown, untracked
 from checks.runtime.runner import log_of
@@ -140,3 +142,20 @@ def ruled(context: Context, *, check: str, judge: Judge) -> Verdict:
     if isinstance(found, Verdict):
         return found
     return told(context, check=check, outcome=found)
+
+
+def bound[**P, R](function: Callable[P, R]) -> TypeIs[partial[R]]:
+    return isinstance(function, partial)
+
+
+def checkers_of[**P, R](function: Callable[P, R]) -> FrozenList[Checker]:
+    if not bound(function):
+        return FrozenList((
+            Checker(module=function.__module__, qualname=function.__qualname__),
+        ))
+    return FrozenList(
+        checker
+        for each in (function.func, *function.args, *function.keywords.values())
+        if callable(each)
+        for checker in checkers_of(each)
+    )

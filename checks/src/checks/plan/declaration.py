@@ -12,7 +12,7 @@ lazy from checks.base.git_index import Taken
 lazy from checks.base.pins import PinName, Pins
 lazy from checks.base.sides import Files, Language, Side
 lazy from checks.base.values import Verdict
-lazy from checks.plan.reads import Keying
+lazy from checks.plan.reads import Checker, Keying
 
 type Launch = Callable[[Invocation], Finished]
 type Locate = Callable[[ProgramLookup], str | None]
@@ -162,7 +162,7 @@ class Rule[Judge]:
 class Check:
     name: str
     run: Command | Step | Whole | PerDefinition | Verdict
-    checker: Callable[..., object] | None
+    checkers: FrozenList[Checker]
     keying: Keying = CORPUS
     tools: FrozenList[PinName] = field(default_factory=FrozenList)
     toolchain: bool = False

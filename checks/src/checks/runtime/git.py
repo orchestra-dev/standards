@@ -98,7 +98,7 @@ def changed_since(
 
 def blob_at(commit: pygit2.Commit, *, path: str) -> bytes | None:
     try:
-        found = commit.tree[path]
+        found = commit.tree / path
     except KeyError:
         return None
     return found.data if isinstance(found, pygit2.Blob) else None

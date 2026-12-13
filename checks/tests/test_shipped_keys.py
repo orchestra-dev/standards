@@ -183,7 +183,9 @@ def changed(
 def test_a_rule_edit_rekeys_only_the_files_that_rule_scans(
     tmp_path: Path,
 ) -> None:
-    edit = {"lint/rules/rs.yml": "id: rs\nlanguage: rust\nseverity: error\n"}
+    edit = FrozenOrderedDict({
+        "lint/rules/rs.yml": "id: rs\nlanguage: rust\nseverity: error\n"
+    })
     assert changed(tmp_path, edits=edit) == (
         FrozenList(("python rules app/b.rs",)),
         FrozenList(),
@@ -193,7 +195,9 @@ def test_a_rule_edit_rekeys_only_the_files_that_rule_scans(
 def test_a_check_function_edit_rekeys_only_that_checks_units(
     tmp_path: Path,
 ) -> None:
-    edit = {"judges.py": JUDGES.replace("helper() + 1", "helper() + 2")}
+    edit = FrozenOrderedDict({
+        "judges.py": JUDGES.replace("helper() + 1", "helper() + 2")
+    })
     assert changed(tmp_path, edits=edit) == (
         FrozenList(("second app/a.py", "second app/b.rs", "second app/c.py")),
         FrozenList(),
@@ -203,7 +207,9 @@ def test_a_check_function_edit_rekeys_only_that_checks_units(
 def test_a_shared_helper_edit_rekeys_exactly_its_callers(
     tmp_path: Path,
 ) -> None:
-    edit = {"judges.py": JUDGES.replace("return 1", "return 10")}
+    edit = FrozenOrderedDict({
+        "judges.py": JUDGES.replace("return 1", "return 10")
+    })
     assert changed(tmp_path, edits=edit) == (
         FrozenList((
             "first app/a.py",
@@ -220,7 +226,7 @@ def test_a_shared_helper_edit_rekeys_exactly_its_callers(
 def test_a_duplication_config_edit_rekeys_only_the_duplication_check(
     tmp_path: Path,
 ) -> None:
-    edit = {"jscpd.json": '{"threshold": 1}\n'}
+    edit = FrozenOrderedDict({"jscpd.json": '{"threshold": 1}\n'})
     assert changed(tmp_path, edits=edit) == (
         FrozenList(("python duplication app",)),
         FrozenList(),
@@ -228,15 +234,17 @@ def test_a_duplication_config_edit_rekeys_only_the_duplication_check(
 
 
 def test_a_librarian_pin_change_rekeys_no_unit(tmp_path: Path) -> None:
-    edits = {
+    edits = FrozenOrderedDict({
         "pyproject.toml": PYPROJECT.format(rev="bbb"),
         "uv.lock": LOCK.format(rev="bbb"),
-    }
+    })
     assert changed(tmp_path, edits=edits) == (FrozenList(), FrozenList())
 
 
 def test_a_test_runner_edit_rekeys_the_test_units(tmp_path: Path) -> None:
-    edit = {"judges.py": JUDGES.replace("return 4", "return 40")}
+    edit = FrozenOrderedDict({
+        "judges.py": JUDGES.replace("return 4", "return 40")
+    })
     assert changed(tmp_path, edits=edit) == (
         FrozenList(("tested app/a.py", "tested app/b.rs", "tested app/c.py")),
         FrozenList(),
@@ -253,9 +261,15 @@ def committed(root: Path) -> None:
     repo = pygit2.Repository(str(root))
     tracked(root)
     who = pygit2.Signature("lane", "lane@example.invalid")
-    parents = [] if repo.head_is_unborn else [repo.head.target]
     tree = repo.index.write_tree()
-    _ = repo.create_commit("HEAD", who, who, "shipped", tree, parents)
+    _ = repo.create_commit(
+        "HEAD",
+        who,
+        who,
+        "shipped",
+        tree,
+        [] if repo.head_is_unborn else [repo.head.target],
+    )
 
 
 def consumer_claimings(root: Path, *, home: Path) -> FrozenList[Claiming]:
@@ -310,7 +324,7 @@ def consumer_moved(
     tmp_path: Path, *, edits: Mapping[str, str], commit: bool
 ) -> FrozenList[str]:
     root = repository(tmp_path)
-    write(root, files={"app/a.py": "a = 1\n"})
+    write(root, files=FrozenOrderedDict({"app/a.py": "a = 1\n"}))
     home = tmp_path / "standards"
     _ = pygit2.init_repository(str(home))
     write(home, files=SHIPPED)
@@ -327,7 +341,7 @@ def consumer_moved(
 
 
 def test_a_standards_commit_rekeys_every_consumer_unit(tmp_path: Path) -> None:
-    edit = {"README.md": "standards\n"}
+    edit = FrozenOrderedDict({"README.md": "standards\n"})
     assert consumer_moved(tmp_path, edits=edit, commit=True) == FrozenList((
         "python duplication app",
         "python exceptions app",
@@ -337,7 +351,7 @@ def test_a_standards_commit_rekeys_every_consumer_unit(tmp_path: Path) -> None:
 def test_an_outside_shipped_file_edit_rekeys_only_the_checks_loading_it(
     tmp_path: Path,
 ) -> None:
-    edit = {"jscpd.json": '{"threshold": 1}\n'}
+    edit = FrozenOrderedDict({"jscpd.json": '{"threshold": 1}\n'})
     assert consumer_moved(tmp_path, edits=edit, commit=False) == FrozenList((
         "python duplication app",
     ))

@@ -1,3 +1,4 @@
+from collections.abc import Mapping, Sequence
 from typing import Final
 
 from librarian.core.holds import Aspect, CheckRun, Read
@@ -40,17 +41,15 @@ RUFF: Final = Tool("RUFF")
 STANDARDS: Final = Tool("checks")
 
 
-def gated(
-    *, pins: FrozenOrderedDict[Tool, Version], reads: FrozenList[Read]
-) -> Gated:
+def gated_unit(*, pins: Mapping[Tool, Version], reads: Sequence[Read]) -> Gated:
     return Gated(
         unit="python lint src/a.py",
         run=CheckRun(
             check=CheckName("python lint"),
             scope=Scope(path=SOURCE, part=None),
-            pins=pins,
+            pins=FrozenOrderedDict(pins),
         ),
-        reads=reads,
+        reads=FrozenList(reads),
         own=Own(
             reads=FrozenOrderedSet((OWN_READ,)), tools=FrozenOrderedSet((RUFF,))
         ),
@@ -70,7 +69,7 @@ STAMPED: Final = FrozenOrderedDict({**PINS, STANDARDS: Version("abc")})
 
 def test_a_global_stamp_moving_a_unit_fails_naming_the_unit_and_stamp() -> None:
     found = overreached(
-        gated(pins=STAMPED, reads=FrozenList((OWN_READ,))),
+        gated_unit(pins=STAMPED, reads=FrozenList((OWN_READ,))),
         parent=parent(),
         touched=touched,
     )
@@ -82,7 +81,7 @@ def test_a_global_stamp_moving_a_unit_fails_naming_the_unit_and_stamp() -> None:
 
 def test_a_stamped_read_moving_a_unit_fails_naming_what_it_read() -> None:
     found = overreached(
-        gated(pins=PINS, reads=FrozenList((OWN_READ, STAMP_READ))),
+        gated_unit(pins=PINS, reads=FrozenList((OWN_READ, STAMP_READ))),
         parent=parent(STAMP),
         touched=touched,
     )
@@ -94,7 +93,7 @@ def test_a_stamped_read_moving_a_unit_fails_naming_what_it_read() -> None:
 def test_a_unit_whose_own_reading_moved_passes_whatever_else_moved() -> None:
     assert (
         overreached(
-            gated(pins=STAMPED, reads=FrozenList((OWN_READ, STAMP_READ))),
+            gated_unit(pins=STAMPED, reads=FrozenList((OWN_READ, STAMP_READ))),
             parent=parent(SOURCE, STAMP),
             touched=touched,
         )
@@ -105,7 +104,7 @@ def test_a_unit_whose_own_reading_moved_passes_whatever_else_moved() -> None:
 def test_a_bump_of_a_tool_the_check_runs_is_its_own_reading() -> None:
     assert (
         overreached(
-            gated(pins=STAMPED, reads=FrozenList((OWN_READ,))),
+            gated_unit(pins=STAMPED, reads=FrozenList((OWN_READ,))),
             parent=parent(ruff="0"),
             touched=touched,
         )
@@ -116,7 +115,7 @@ def test_a_bump_of_a_tool_the_check_runs_is_its_own_reading() -> None:
 def test_a_unit_with_only_its_own_inputs_never_fails() -> None:
     assert (
         overreached(
-            gated(pins=PINS, reads=FrozenList((OWN_READ,))),
+            gated_unit(pins=PINS, reads=FrozenList((OWN_READ,))),
             parent=parent(STAMP),
             touched=touched,
         )

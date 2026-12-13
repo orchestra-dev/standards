@@ -30,7 +30,7 @@ FORMAT: Final = Check(
     name="format",
     run=Command(argv=FrozenList(("fmt", "--check"))),
     fix=Command(argv=FrozenList(("fmt",))),
-    checker=None,
+    checkers=FrozenList(),
 )
 KNOWN: Final = FrozenOrderedDict({
     "python": partial(loadable, FakeLanguage(declared=FrozenList((FORMAT,))))
@@ -139,7 +139,7 @@ def test_fix_reports_a_file_not_in_utf8_naming_it(
         name="read",
         run=Whole(run=unreadable),
         fix=Whole(run=unreadable),
-        checker=None,
+        checkers=FrozenList(),
     )
     known = FrozenOrderedDict({
         "python": partial(loadable, FakeLanguage(declared=FrozenList((read,))))

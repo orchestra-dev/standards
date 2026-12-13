@@ -44,9 +44,11 @@ def mangled(name: Sequence[str]) -> str | None:
 
 def mutant_prefix(definition: Definition) -> str | None:
     found = mangled(definition.name)
-    if found is None:
-        return None
-    return f"{source(definition.path).module}.{found}{NUMBERED}"
+    return (
+        f"{source(definition.path).module}.{found}{NUMBERED}"
+        if found is not None
+        else None
+    )
 
 
 def mutant_patterns(definitions: Sequence[Definition]) -> FrozenList[str]:
@@ -293,6 +295,21 @@ def stale_of(
     )
 
 
+def unchecked_path(
+    path: str, *, ran: MutmutRun, scores: Sequence[FunctionScore]
+) -> bool:
+    return (
+        mutant_metadata(path) not in ran.metadata
+        or f"Unsupported syntax in {path} (" in ran.log
+        or any(
+            result.incomplete()
+            for score in scores
+            if score.definition.path == path
+            for result in score.missed
+        )
+    )
+
+
 def judge_mutmut(
     ran: MutmutRun, *, definitions: Sequence[Definition], exceptions: Exceptions
 ) -> Result[MutmutJudgement, Malformed]:
@@ -322,16 +339,7 @@ def judge_mutmut(
         for definition in definitions
     )
     unchecked = FrozenList(
-        path
-        for path in paths
-        if mutant_metadata(path) not in ran.metadata
-        or f"Unsupported syntax in {path} (" in ran.log
-        or any(
-            result.incomplete()
-            for score in scores
-            if score.definition.path == path
-            for result in score.missed
-        )
+        path for path in paths if unchecked_path(path, ran=ran, scores=scores)
     )
     return Ok(
         MutmutJudgement(

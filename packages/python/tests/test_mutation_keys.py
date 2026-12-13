@@ -1,4 +1,4 @@
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from pathlib import Path
 from sys import executable
 from typing import Final
@@ -145,7 +145,7 @@ def mutation_keys(
     )
 
 
-def edited(found: Opened, *, root: Path, edits: dict[str, str]) -> Opened:
+def edited(found: Opened, *, root: Path, edits: Mapping[str, str]) -> Opened:
     write(root, files=edits)
     keys = found.keys.refreshed()
     assert isinstance(keys, Keys)
@@ -153,7 +153,7 @@ def edited(found: Opened, *, root: Path, edits: dict[str, str]) -> Opened:
 
 
 def changed(
-    before: FrozenOrderedDict[str, str], after: FrozenOrderedDict[str, str]
+    before: Mapping[str, str], after: Mapping[str, str]
 ) -> FrozenList[str]:
     assert before.keys() == after.keys()
     return FrozenList(
@@ -164,7 +164,7 @@ def changed(
 def test_mutation_units_are_the_functions_and_methods_of_the_module(
     tmp_path: Path,
 ) -> None:
-    assert tuple(mutation_keys(project(tmp_path))) == UNITS
+    assert FrozenList(mutation_keys(project(tmp_path))) == UNITS
 
 
 def test_a_body_edit_rekeys_only_the_function_it_edits(tmp_path: Path) -> None:
@@ -174,7 +174,9 @@ def test_a_body_edit_rekeys_only_the_function_it_edits(tmp_path: Path) -> None:
         edited(
             found,
             root=tmp_path / "work",
-            edits={"src/app.py": LIBRARY.replace("return 2", "return 20")},
+            edits=FrozenOrderedDict({
+                "src/app.py": LIBRARY.replace("return 2", "return 20")
+            }),
         )
     )
     assert changed(before, after) == ("src/app.py::g",)
@@ -189,7 +191,9 @@ def test_a_test_edit_rekeys_only_the_functions_that_test_ran(
         edited(
             found,
             root=tmp_path / "work",
-            edits={"tests/test_f.py": RUNS_F_AND_PUT.replace("== 1", "== 1.0")},
+            edits=FrozenOrderedDict({
+                "tests/test_f.py": RUNS_F_AND_PUT.replace("== 1", "== 1.0")
+            }),
         )
     )
     assert changed(before, after) == ("src/app.py::f", "src/app.py::Box.put")
@@ -202,10 +206,10 @@ def test_a_librarian_pin_change_rekeys_no_mutation_unit(tmp_path: Path) -> None:
         edited(
             found,
             root=tmp_path / "work",
-            edits={
+            edits=FrozenOrderedDict({
                 "pyproject.toml": PYPROJECT.format(rev="bbb"),
                 "uv.lock": LOCK.format(rev="bbb"),
-            },
+            }),
         )
     )
     assert changed(before, after) == ()
@@ -215,7 +219,7 @@ def test_no_mutation_unit_falls_outside_the_parts_own_source(
     tmp_path: Path,
 ) -> None:
     units = mutation_keys(project(tmp_path), wanted=every_file)
-    assert tuple(units) == UNITS
+    assert FrozenList(units) == UNITS
 
 
 def test_a_checker_edit_rekeys_every_mutation_unit(tmp_path: Path) -> None:
@@ -225,7 +229,9 @@ def test_a_checker_edit_rekeys_every_mutation_unit(tmp_path: Path) -> None:
         edited(
             found,
             root=tmp_path / "work",
-            edits={"tests/checker.py": CHECKER.replace("0", "1")},
+            edits=FrozenOrderedDict({
+                "tests/checker.py": CHECKER.replace("0", "1")
+            }),
         )
     )
     assert changed(before, after) == UNITS

@@ -40,15 +40,7 @@ from checks.plan.declaration import (
     Whole,
     program_path,
 )
-from checks.plan.reads import (
-    Claims,
-    Covered,
-    Grain,
-    Matching,
-    TestRuns,
-    checkers_of,
-    named,
-)
+from checks.plan.reads import Claims, Covered, Grain, Matching, TestRuns, named
 from checks.plan.results import (
     PASSING,
     CheckResult,
@@ -266,7 +258,7 @@ def claiming_of(
         check=check_name(language, check=check.name),
         keying=check.keying,
         tools=check.tools,
-        checkers=checkers_of(check.checker),
+        checkers=check.checkers,
         toolchain=check.toolchain,
         shipped=shipped_paths(check.shipped, root=root),
         side=check.side,

@@ -1,10 +1,12 @@
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Mapping, Sequence
 from functools import partial
 from itertools import accumulate, pairwise
 from operator import contains
 from pathlib import Path, PurePosixPath
 from typing import Final, final
 
+import librarian.core.tree
+from librarian.core import selection
 from librarian.core.digests import Digest
 from librarian.core.edges import Edge, EdgeKind
 from librarian.core.holds import Aspect, CheckRun, Claimed, Read, fingerprints
@@ -41,7 +43,6 @@ from librarian.core.selection import (
     all_symbols,
     import_graph,
 )
-from librarian.core.selection import Named as Defined
 from librarian.core.settings import ConfigKey, KeyPath, key_path
 from librarian.core.symbols import (
     Function,
@@ -63,7 +64,6 @@ from librarian.core.tree import (
     file_tree,
     parse_path,
 )
-from librarian.core.tree import Untracked as LibraryUntracked
 from librarian.shell.interfaces.library import Keys
 from standards_testkit.fakes import FakeKeys
 from standards_testkit.helpers import PINS
@@ -258,7 +258,9 @@ def test_covered_subjects_leave_out_the_module_body() -> None:
 
 
 def test_covered_subjects_leave_out_mounted_dependencies() -> None:
-    mounted = FakeKeys.of({"@deps/lib/lib.py": "def f():\n    return 1\n"})
+    mounted = FakeKeys.of(
+        FrozenOrderedDict({"@deps/lib/lib.py": "def f():\n    return 1\n"})
+    )
     files = (file_at(mounted, "@deps/lib/lib.py"),)
 
     assert not subjects_of(
@@ -569,10 +571,10 @@ def test_keyed_keys_each_subject_over_its_reads_and_its_checker() -> None:
     ))
 
 
-def defined(module: str, qualname: str) -> Defined:
+def defined(module: str, qualname: str) -> selection.Named:
     found = parse_qualname(qualname)
     assert isinstance(found, QualName)
-    return Defined(module=module, qualname=found)
+    return selection.Named(module=module, qualname=found)
 
 
 def test_a_checker_read_walks_what_the_check_function_calls() -> None:
@@ -598,10 +600,14 @@ class Renamed:
     def all_symbols(self) -> Defines:
         return self.fake.all_symbols
 
-    def symbols_in(self, file: File) -> FrozenList[Symbol] | LibraryUntracked:
+    def symbols_in(
+        self, file: File
+    ) -> FrozenList[Symbol] | librarian.core.tree.Untracked:
         return self.fake.symbols_in(file)
 
-    def owner(self, file: File, *, line: int) -> Symbol | LibraryUntracked:
+    def owner(
+        self, file: File, *, line: int
+    ) -> Symbol | librarian.core.tree.Untracked:
         return self.fake.owner(file, line=line)
 
     @staticmethod
@@ -709,12 +715,14 @@ NO_CHECKERS: Final[FrozenList[Checker]] = FrozenList()
 
 
 def lint_keys(
-    keys: Keys, *, checkers: FrozenList[Checker] = NO_CHECKERS
+    keys: Keys, *, checkers: Sequence[Checker] = NO_CHECKERS
 ) -> FrozenOrderedDict[str, str]:
     files = (file_at(keys, "src/a.py"), file_at(keys, "src/b.py"))
     found = keyed(
         claims_of(
-            Claiming(check="python lint", keying=LINT, checkers=checkers),
+            Claiming(
+                check="python lint", keying=LINT, checkers=FrozenList(checkers)
+            ),
             library=Opened(keys=keys, part=SRC),
             files=files,
             pins=run_at(WholePart(part=SRC)).pins,
@@ -957,11 +965,16 @@ def rules_moved(
     first = opened(root, root=root)
     assert isinstance(first, Opened)
     before = rule_keys(first.keys)
-    edit = FrozenOrderedDict({path: RULED[path].replace(old, new)})
+    edit = FrozenOrderedDict(
+        (name, text.replace(old, new))
+        for name, text in RULED.items()
+        if name == path
+    )
     write(root, files=edit)
     return FrozenOrderedSet(
-        name.split(" ")[0]
+        rule
         for name in changed(before, rule_keys(refreshed(first.keys)))
+        for rule, _, _ in (name.partition(" "),)
     )
 
 
@@ -1012,10 +1025,12 @@ def test_a_new_root_doc_rekeys_only_checks_that_read_it(tmp_path: Path) -> None:
     )
 
 
-MOUNTED: Final = FakeKeys.of({
-    "@deps/std/std/collections.py": "def size():\n    return 1\n",
-    "src/a.py": A_SOURCE,
-})
+MOUNTED: Final = FakeKeys.of(
+    FrozenOrderedDict({
+        "@deps/std/std/collections.py": "def size():\n    return 1\n",
+        "src/a.py": A_SOURCE,
+    })
+)
 EVERYWHERE: Final = Part(path=RepoPath(parts=FrozenList()))
 
 
@@ -1114,10 +1129,14 @@ class Sessioned:
     def all_symbols(self) -> Defines:
         return all_symbols(self.session.tree)
 
-    def symbols_in(self, file: File) -> FrozenList[Symbol] | LibraryUntracked:
+    def symbols_in(
+        self, file: File
+    ) -> FrozenList[Symbol] | librarian.core.tree.Untracked:
         return self.session.symbols_in(file)
 
-    def owner(self, file: File, *, line: int) -> Symbol | LibraryUntracked:
+    def owner(
+        self, file: File, *, line: int
+    ) -> Symbol | librarian.core.tree.Untracked:
         return self.session.owner(file, line=line)
 
     def keys(
@@ -1153,7 +1172,9 @@ def std_key(session: KeySession) -> Key | UnknownName:
     )
     found = claimed_of(claim, keys=library)
     assert isinstance(found, Claimed)
-    return library.keys((found,))[found]
+    key = library.keys((found,)).get(found)
+    assert key is not None
+    return key
 
 
 SIZED_CHECK: Final = FrozenList((

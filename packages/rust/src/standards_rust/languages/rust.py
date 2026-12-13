@@ -12,6 +12,7 @@ from checks.base.pins import PinName
 from checks.base.schema import Records
 from checks.base.values import Failed, Outcome, Passed, Reason, Skipped, Verdict
 from checks.languages.judging import (
+    checkers_of,
     exceptions_at,
     read,
     ruled,
@@ -1116,7 +1117,7 @@ def rule_check(
                 run=partial(row.judge, libraries=libraries, selected=libraries)
             ),
         ),
-        checker=row.judge,
+        checkers=checkers_of(row.judge),
         keying=row.keying,
         shipped=FrozenList(
             Path(standards, path).as_posix() for path in row.shipped
@@ -1169,7 +1170,7 @@ def checks(context: Context) -> FrozenList[Check]:
         Check(
             name="format",
             run=rustfmt(context, flags=("--check",)),
-            checker=rustfmt,
+            checkers=checkers_of(rustfmt),
             keying=FORMAT,
             toolchain=True,
             shipped=standard_unless(
@@ -1180,7 +1181,7 @@ def checks(context: Context) -> FrozenList[Check]:
         Check(
             name="lint",
             run=linted,
-            checker=linted,
+            checkers=checkers_of(linted),
             keying=LINT,
             toolchain=True,
             shipped=lint_standards(context),
@@ -1194,7 +1195,7 @@ def checks(context: Context) -> FrozenList[Check]:
         Check(
             name="test",
             run=partial(nextested, check="test"),
-            checker=nextested,
+            checkers=checkers_of(nextested),
             keying=CRATES,
             tools=FrozenList(("NEXTEST",)),
             parallel=True,
@@ -1205,7 +1206,7 @@ def checks(context: Context) -> FrozenList[Check]:
                 Check(
                     name="doctest",
                     run=Whole(run=doctested),
-                    checker=doctested,
+                    checkers=checkers_of(doctested),
                     keying=CRATES,
                     parallel=True,
                     toolchain=True,
@@ -1217,7 +1218,7 @@ def checks(context: Context) -> FrozenList[Check]:
         Check(
             name="mutation",
             run=mutated,
-            checker=mutated,
+            checkers=checkers_of(mutated),
             keying=CRATES,
             tools=FrozenList(("CARGO_MUTANTS",)),
             shipped=standard_unless(
@@ -1229,13 +1230,13 @@ def checks(context: Context) -> FrozenList[Check]:
         Check(
             name="unused-dependencies",
             run=Whole(run=unused_dependencies),
-            checker=unused_dependencies,
+            checkers=checkers_of(unused_dependencies),
             tools=FrozenList(("CARGO_MACHETE",)),
         ),
         Check(
             name=UNUSED_PUBLIC,
             run=Whole(run=unused_public_items),
-            checker=unused_public_items,
+            checkers=checkers_of(unused_public_items),
             toolchain=True,
         ),
         duplication(context, formats="rust"),

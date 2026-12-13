@@ -227,7 +227,7 @@ def flaky(context: Context, *, selected: Sequence[str]) -> Verdict:
 def test_a_test_that_passed_on_its_retry_is_flaky_and_recorded(
     work: Path,
 ) -> None:
-    tests = Check(name="test", run=flaky, checker=None)
+    tests = Check(name="test", run=flaky, checkers=FrozenList())
     found = run_fake(work, fake=(tests,))
     (result,) = found.checks
     assert result.status == "flaky"
@@ -269,8 +269,8 @@ def test_a_step_that_cannot_run_here_fails_when_it_names_a_fix(
     work: Path,
 ) -> None:
     checks = (
-        Check(name="mutation", run=Whole(run=unable), checker=None),
-        Check(name="unused", run=Whole(run=nothing), checker=None),
+        Check(name="mutation", run=Whole(run=unable), checkers=FrozenList()),
+        Check(name="unused", run=Whole(run=nothing), checkers=FrozenList()),
     )
     in_ci = run_fake(work, fake=checks)
     assert in_ci.statuses() == (
@@ -285,7 +285,7 @@ def test_a_declared_verdict_is_reported_and_nothing_runs(work: Path) -> None:
     types = Check(
         name="types",
         run=Verdict(status=Skipped(reason=Reason(text="no uv.lock"))),
-        checker=None,
+        checkers=FrozenList(),
     )
     found = run_fake(work, fake=(types,))
     (result,) = found.checks
@@ -302,7 +302,7 @@ def test_only_the_chosen_checks_run(work: Path) -> None:
     checks = (
         check("format"),
         check("lint"),
-        Check(name="mutation", run=FAIL, checker=None),
+        Check(name="mutation", run=FAIL, checkers=FrozenList()),
     )
     found = run_fake(
         work, fake=checks, selection=Selection(checks=FrozenList(("lint",)))
@@ -327,8 +327,8 @@ def test_an_unknown_check_ends_the_run_as_an_error_before_any_runs(
 
 
 def test_a_check_the_run_leaves_out_is_not_keyed(work: Path) -> None:
-    mutation = Check(name="mutation", run=FAIL, checker=None)
-    unpicked = Check(name="types", run=FAIL, checker=None)
+    mutation = Check(name="mutation", run=FAIL, checkers=FrozenList())
+    unpicked = Check(name="types", run=FAIL, checkers=FrozenList())
     found = run_fake(
         work,
         fake=(check("lint"), mutation, unpicked),
@@ -389,7 +389,9 @@ def test_an_untracked_file_in_the_project_leaves_the_key(work: Path) -> None:
 
 def test_an_untracked_exception_leaves_the_key(work: Path) -> None:
     write(work / "project/shared.py", text="def kept() -> None: ...\n")
-    tests_lint = Check(name="lint", run=PASS, side="tests", checker=None)
+    tests_lint = Check(
+        name="lint", run=PASS, side="tests", checkers=FrozenList()
+    )
     fake = FakeLanguage(declared=FrozenList((tests_lint,)))
     clean = synced_run(started(work, fake=fake), kept=host(work))
     (before,) = told(work, status=clean).checks
@@ -648,7 +650,7 @@ def workspace() -> FakeLanguage:
             Check(
                 name="types",
                 run=Verdict(status=Skipped(reason=Reason(text="no lock"))),
-                checker=None,
+                checkers=FrozenList(),
             ),
             check("test", command=FAIL),
         )),
@@ -693,7 +695,7 @@ def test_a_plan_that_cannot_be_made_is_an_error_told_on_stderr(
     failed = Check(
         name="core",
         run=Verdict(status=Failed(reason=Reason(text="no metadata"))),
-        checker=None,
+        checkers=FrozenList(),
     )
     declared = run_fake(work, fake=(failed,), selection=PLAN)
     assert declared.status == 2
@@ -874,7 +876,7 @@ def sleeping(context: Context) -> Verdict:
 def test_a_check_past_its_budget_fails_with_its_time_and_log(
     work: Path,
 ) -> None:
-    slow = Check(name="slow", run=Whole(run=sleeping), checker=None)
+    slow = Check(name="slow", run=Whole(run=sleeping), checkers=FrozenList())
     found = run_fake(work, fake=(slow,), ceiling=1)
     (result,) = found.of("slow")
     assert result.status == "failed"
@@ -895,7 +897,11 @@ def test_a_check_that_meets_a_file_not_in_utf8_fails_naming_it(
 ) -> None:
     found = run_fake(
         work,
-        fake=(Check(name="read", run=Whole(run=unreadable), checker=None),),
+        fake=(
+            Check(
+                name="read", run=Whole(run=unreadable), checkers=FrozenList()
+            ),
+        ),
     )
     (result,) = found.of("read")
     assert result.status == "failed"
@@ -952,7 +958,7 @@ def mode(context: Context) -> Check:
         for check in repository_checks(context, policy=whole, scan=whole)
         if check.name == "mode"
     )
-    return replace(found, checker=None)
+    return replace(found, checkers=FrozenList())
 
 
 def fixture_run(work: Path, selection: Selection) -> int:
@@ -1016,8 +1022,13 @@ def test_a_parallel_check_is_given_its_part_slot_and_every_free_one(
         return Verdict(status=Passed())
 
     checks = (
-        Check(name="test", run=Whole(run=seen), parallel=True, checker=None),
-        Check(name="lint", run=Whole(run=seen), checker=None),
+        Check(
+            name="test",
+            run=Whole(run=seen),
+            parallel=True,
+            checkers=FrozenList(),
+        ),
+        Check(name="lint", run=Whole(run=seen), checkers=FrozenList()),
     )
     assert run_fake(work, fake=checks).status == 0
     assert given.seen() == (pool.cores(), 1)
@@ -1031,7 +1042,7 @@ def test_a_parallel_check_is_given_its_part_slot_and_every_free_one(
                         name="format",
                         run=Whole(run=seen),
                         parallel=True,
-                        checker=None,
+                        checkers=FrozenList(),
                     ),
                 ),
             ).status
@@ -1081,7 +1092,7 @@ def test_runs_hand_the_step_only_their_stale_test_files(work: Path) -> None:
         name="test",
         run=tested,
         keying=reads.TestRuns(files=reads.Matching(wanted=collected_module)),
-        checker=None,
+        checkers=FrozenList(),
     )
     assert run_fake(work, fake=(tests,)).statuses() == (
         ("test", "tests/test_a.py", "passed"),
@@ -1174,7 +1185,7 @@ def test_a_covered_check_hands_its_step_only_its_stale_definitions(
     mutation = Check(
         name="mutation",
         run=PerDefinition(run=mutated),
-        checker=None,
+        checkers=FrozenList(),
         keying=reads.Covered(
             readings=FrozenList(),
             files=reads.Matching(wanted=lambda path: path == "lib.py"),

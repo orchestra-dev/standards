@@ -53,6 +53,7 @@ from std.collections import (
     FrozenList,
     FrozenOrderedDict,
     FrozenOrderedSet,
+    OrderedSet,
     grouped,
 )
 from std.record import record
@@ -205,7 +206,11 @@ def pins_of(
             for tool, version in pins.versions().items()
             if tool in tools
         },
-        **({} if toolchain is None else {TOOLCHAIN: Version(toolchain)}),
+        **(
+            FrozenOrderedDict({TOOLCHAIN: Version(toolchain)})
+            if toolchain is not None
+            else FrozenOrderedDict()
+        ),
     })
 
 
@@ -578,13 +583,9 @@ def locates_of(keying: Keying) -> FrozenList[Locate]:
 
 
 def uses_within(
-    own: Selection,
-    *,
-    within: Selection,
-    kinds: FrozenOrderedSet[EdgeKind],
-    hops: int,
+    own: Selection, *, within: Selection, kinds: OrderedSet[EdgeKind], hops: int
 ) -> Selection:
-    used = Uses(of=own, within=within, kinds=kinds)
+    used = Uses(of=own, within=within, kinds=FrozenOrderedSet(kinds))
     if hops <= 1:
         return used
     further = uses_within(used, within=within, kinds=kinds, hops=hops - 1)
@@ -771,6 +772,8 @@ def claimed_of(claim: Claim, *, keys: Library) -> Claimed:
             )
         case TestRuns():
             declared_reads = FrozenList()
+        case _:
+            assert_never(claim.keying)
     match claim.place:
         case InTree():
             return Claimed(
@@ -791,6 +794,8 @@ def claimed_of(claim: Claim, *, keys: Library) -> Claimed:
                 ),
                 reads=declared_reads,
             )
+        case _:
+            assert_never(claim.place)
 
 
 @final
@@ -850,7 +855,11 @@ def looked_up(
         (claim, claimed_of(claim, keys=keys)) for claim in claims
     )
     found = keys.keys(claimed for _, claimed in asked)
-    return FrozenList((claim, found[claimed]) for claim, claimed in asked)
+    return FrozenList(
+        (claim, key)
+        for claim, claimed in asked
+        if (key := found.get(claimed)) is not None
+    )
 
 
 def unknown_of(
@@ -996,7 +1005,9 @@ def claim_run(claim: Claim) -> CheckRun:
 def run_keyed(
     run: CheckRun, *, gathered: Gathered, coverage: Coverage, keys: Library
 ) -> Batch:
-    match coverage.extras[gathered.around]:
+    match coverage.extras.get(gathered.around):
+        case None:
+            return merged(())
         case UnknownName() as unknown:
             line = unknown_line(run.check, unknown=unknown)
             return Batch(keyed=FrozenList(), unknown=FrozenOrderedSet((line,)))
@@ -1169,6 +1180,14 @@ def wanted_in(
     )
 
 
+def own_wanted(
+    file: File, *, path: RepoPath, part: Part, wanted: Callable[[str], bool]
+) -> bool:
+    return file.role is not Role.DEPENDENCY and wanted_in(
+        path, part=part, wanted=wanted
+    )
+
+
 def files_in(
     tree: FileTree, *, part: Part, wanted: Callable[[str], bool]
 ) -> FrozenList[File]:
@@ -1176,8 +1195,7 @@ def files_in(
         node
         for path, node in tree.nodes.items()
         if isinstance(node, File)
-        and node.role is not Role.DEPENDENCY
-        and wanted_in(path, part=part, wanted=wanted)
+        and own_wanted(node, path=path, part=part, wanted=wanted)
     )
 
 
