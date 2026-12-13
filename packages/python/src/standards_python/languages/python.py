@@ -7,7 +7,7 @@ from pathlib import Path
 from posixpath import relpath
 from sys import stdlib_module_names
 from tempfile import mkdtemp
-from typing import Final, Unpack, final
+from typing import Final, TypedDict, Unpack, final
 
 from checks.base import ast_grep
 from checks.base.git_index import project_entries
@@ -61,7 +61,7 @@ from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.decode import decoded_json
 from std.record import record
 from std.result import Err, Ok, Result, collected
-from std.schema import Malformed
+from std.schema import JsonValue, Malformed
 lazy from checks.base.git_index import Entry, Snapshot
 lazy from checks.base.sides import Side
 lazy from checks.plan.declaration import Context, Definition
@@ -682,6 +682,18 @@ def tests(context: Context) -> FrozenList[Check]:
     ))
 
 
+class MutmutMetadataPayload(TypedDict, extra_items=JsonValue):
+    exit_code_by_key: Mapping[str, int | None]
+
+
+def mutmut_metadata(payload: MutmutMetadataPayload) -> MutmutMetadata:
+    return MutmutMetadata(exit_code_by_key=payload.get("exit_code_by_key"))
+
+
+def read_mutmut_metadata(text: str) -> Result[MutmutMetadata, Malformed]:
+    return decoded_json(text, MutmutMetadataPayload) >> mutmut_metadata
+
+
 def survived(
     context: Context,
     *,
@@ -701,7 +713,7 @@ def survived(
         return Err(diffs.error)
     ran = MutmutRun(
         metadata=FrozenOrderedDict(
-            (path, decoded_json(text, MutmutMetadata))
+            (path, read_mutmut_metadata(text))
             for path, text in texts(
                 context.project,
                 paths=map(mutant_metadata, modules),

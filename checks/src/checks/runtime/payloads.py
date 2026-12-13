@@ -1,15 +1,15 @@
 from collections.abc import Mapping, Sequence
 from pathlib import PurePosixPath
-from typing import Final, NotRequired, TypedDict, final
+from typing import Final, NotRequired, TypedDict
 
 from std.collections import FrozenList, FrozenOrderedDict
 from std.decode import Recoverable
-from std.record import record
 from std.schema import JsonValue, TomlValue
 
 from checks.base.ast_grep import (
     Item,
     Match,
+    Position,
     Span,
     fixed,
     parse_item,
@@ -40,6 +40,7 @@ from checks.rules.repository.run_steps import (
     WorkflowJob,
     WorkflowStep,
 )
+from checks.rules.repository.workflows import ActionlintError
 
 EXCEPTION: Final = "exception"
 PATH: Final = "path"
@@ -253,9 +254,7 @@ def ast_grep_rule(definition: RuleDefinition) -> AstGrepRule:
     return AstGrepRule(id=RuleId(definition.get("id")))
 
 
-@final
-@record
-class Captured:
+class Captured(TypedDict, extra_items=JsonValue):
     text: str
 
 
@@ -267,21 +266,40 @@ class ItemBindings(TypedDict, extra_items=JsonValue):
     NAME: Captured
 
 
-@final
-@record
-class ItemVariables:
+class ItemVariables(TypedDict, extra_items=JsonValue):
     single: ItemBindings
+
+
+class PositionPayload(TypedDict, extra_items=JsonValue):
+    line: int
+    column: int
+
+
+class SpanPayload(TypedDict, extra_items=JsonValue):
+    start: PositionPayload
+    end: PositionPayload
+
+
+def position_of(payload: PositionPayload) -> Position:
+    return Position(line=payload.get("line"), column=payload.get("column"))
+
+
+def span_of(payload: SpanPayload) -> Span:
+    return Span(
+        start=position_of(payload.get("start")),
+        end=position_of(payload.get("end")),
+    )
 
 
 class ItemRecord(TypedDict, extra_items=JsonValue):
     file: str
-    range: Span
+    range: SpanPayload
     metaVariables: ItemVariables
 
 
 class AstGrepRecord(TypedDict, extra_items=JsonValue):
     file: str
-    range: Span
+    range: SpanPayload
     ruleId: str
     message: str
     note: NotRequired[str | None]
@@ -301,18 +319,24 @@ def file_count(record: AstGrepRecord) -> int:
 def ast_grep_match(record: AstGrepRecord) -> Match:
     return parse_match(
         file=record.get("file"),
-        span=record.get("range"),
+        span=span_of(record.get("range")),
         rule=record.get("ruleId"),
         message=fixed(record.get("message"), note=record.get("note")),
         min_file_count=file_count(record),
     )
 
 
+def captured_name(variables: ItemVariables) -> str:
+    bindings = variables.get("single")
+    name = bindings.get("NAME")
+    return name.get("text")
+
+
 def ast_grep_item(record: ItemRecord) -> Item:
     return parse_item(
         file=record.get("file"),
-        span=record.get("range"),
-        name=record.get("metaVariables").single.get("NAME").text,
+        span=span_of(record.get("range")),
+        name=captured_name(record.get("metaVariables")),
     )
 
 
@@ -402,4 +426,22 @@ def workflow(file: StepFile) -> Workflow:
                 FrozenOrderedDict[str, Job](),
             ).items()
         ),
+    )
+
+
+class ActionlintPayload(TypedDict, extra_items=JsonValue):
+    message: str
+    filepath: str
+    line: int
+    column: int
+    kind: str
+
+
+def actionlint_error(payload: ActionlintPayload) -> ActionlintError:
+    return ActionlintError(
+        message=payload.get("message"),
+        filepath=payload.get("filepath"),
+        line=payload.get("line"),
+        column=payload.get("column"),
+        kind=payload.get("kind"),
     )

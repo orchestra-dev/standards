@@ -14,9 +14,9 @@ from std.decode import decoded_json
 from std.result import Err
 
 from standards_python.languages.lexing import reworded, reworded_keys
+from standards_python.languages.python import read_mutmut_metadata
 from standards_python.rules.mutmut import (
     FunctionScore,
-    MutmutMetadata,
     MutmutResult,
     MutmutRun,
     function_findings,
@@ -55,9 +55,8 @@ def judged_mutmut(
 def recorded_run(name: str, path: str) -> MutmutRun:
     return MutmutRun(
         metadata=FrozenOrderedDict.of({
-            f"mutants/{path}.meta": decoded_json(
+            f"mutants/{path}.meta": read_mutmut_metadata(
                 (RECORDED / f"{name}.meta.json").read_text(),
-                MutmutMetadata,
             ),
         }),
         reworded=reworded_keys(
@@ -82,8 +81,7 @@ def mutmut_run(
 ) -> MutmutRun:
     return MutmutRun(
         metadata=FrozenOrderedDict(
-            (path, decoded_json(text, MutmutMetadata))
-            for path, text in texts.items()
+            (path, read_mutmut_metadata(text)) for path, text in texts.items()
         ),
         reworded=FrozenOrderedSet(
             key
@@ -106,7 +104,9 @@ def test_malformed_mutant_metadata_is_refused() -> None:
     ran = mutmut_run(FrozenOrderedDict.of({f"mutants/{path}.meta": "[]"}))
     found = judge_mutmut(ran, definitions=(definition(path, "f"),))
     assert isinstance(found, Err)
-    assert found.error.message.startswith("Invalid JSON for MutmutMetadata")
+    assert found.error.message.startswith(
+        "Invalid JSON for MutmutMetadataPayload"
+    )
 
 
 @pytest.mark.parametrize(

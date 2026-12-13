@@ -88,8 +88,6 @@ from checks.runtime.package import Formatter, Package, Readers, Teaching
 from checks.runtime.process import appended, captured, invoked, kept, removed
 from checks.runtime.runner import log_of
 from librarian.core.units import Interface
-from pydantic import ConfigDict, with_config
-from pydantic.alias_generators import to_camel
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.decode import decoded_json
 from std.effect import Steps, do, settled
@@ -130,7 +128,14 @@ from standards_typescript.rules.format_scopes import (
 from standards_typescript.rules.knip import KNIP_FIELDS, KnipHint, KnipMode
 from standards_typescript.rules.layering import Mapped
 from standards_typescript.rules.policy import parse
-from standards_typescript.rules.reports import StrykerFile, VitestFile
+from standards_typescript.rules.reports import (
+    Line,
+    StrykerFile,
+    StrykerLocation,
+    StrykerMutant,
+    VitestCase,
+    VitestFile,
+)
 from standards_typescript.rules.staleness import Audit, LintAudit, LintReport
 from standards_typescript.rules.tool_config import (
     STRYKER_FIELDS,
@@ -153,21 +158,95 @@ from standards_typescript.rules.tool_output import (
 from standards_typescript.rules.tsgolint import Launch, merged
 from standards_typescript.rules.tsx import tsx_twin
 
-CAMEL: Final = ConfigDict(alias_generator=to_camel)
+
+class LinePayload(TypedDict, extra_items=JsonValue):
+    line: int
 
 
-@final
-@with_config(CAMEL)
-@record
-class VitestReport:
-    test_results: Sequence[VitestFile]
+class VitestCasePayload(TypedDict, extra_items=JsonValue):
+    fullName: str
+    status: str
+    failureMessages: NotRequired[Sequence[str]]
+    location: NotRequired[LinePayload | None]
 
 
-@final
-@with_config(CAMEL)
-@record
-class StrykerReport:
-    files: Mapping[str, StrykerFile]
+class VitestFilePayload(TypedDict, extra_items=JsonValue):
+    name: str
+    status: str
+    assertionResults: Sequence[VitestCasePayload]
+    message: NotRequired[str]
+
+
+class VitestReport(TypedDict, extra_items=JsonValue):
+    testResults: Sequence[VitestFilePayload]
+
+
+class StrykerLocationPayload(TypedDict, extra_items=JsonValue):
+    start: LinePayload
+
+
+class StrykerMutantPayload(TypedDict, extra_items=JsonValue):
+    mutatorName: str
+    status: str
+    location: StrykerLocationPayload
+    replacement: NotRequired[str]
+
+
+class StrykerFilePayload(TypedDict, extra_items=JsonValue):
+    mutants: Sequence[StrykerMutantPayload]
+
+
+class StrykerReport(TypedDict, extra_items=JsonValue):
+    files: Mapping[str, StrykerFilePayload]
+
+
+def line_of(payload: LinePayload) -> Line:
+    return Line(line=payload.get("line"))
+
+
+def vitest_case(payload: VitestCasePayload) -> VitestCase:
+    location = payload.get("location")
+    return VitestCase(
+        full_name=payload.get("fullName"),
+        status=payload.get("status"),
+        failure_messages=FrozenList(payload.get("failureMessages", ())),
+        location=line_of(location) if location is not None else None,
+    )
+
+
+def vitest_file(payload: VitestFilePayload) -> VitestFile:
+    return VitestFile(
+        name=payload.get("name"),
+        status=payload.get("status"),
+        assertion_results=FrozenList(
+            map(vitest_case, payload.get("assertionResults")),
+        ),
+        message=payload.get("message", ""),
+    )
+
+
+def stryker_mutant(payload: StrykerMutantPayload) -> StrykerMutant:
+    location = payload.get("location")
+    return StrykerMutant(
+        mutator_name=payload.get("mutatorName"),
+        status=payload.get("status"),
+        location=StrykerLocation(start=line_of(location.get("start"))),
+        replacement=payload.get("replacement", ""),
+    )
+
+
+def stryker_files(
+    report: StrykerReport,
+) -> FrozenOrderedDict[str, StrykerFile]:
+    return FrozenOrderedDict(
+        (
+            path,
+            StrykerFile(
+                mutants=FrozenList(map(stryker_mutant, file.get("mutants"))),
+            ),
+        )
+        for path, file in report.get("files").items()
+    )
 
 
 def vitest_findings(
@@ -179,7 +258,8 @@ def vitest_findings(
         case None:
             return Ok(FrozenList())
         case Ok(report):
-            return Ok(reports.vitest(report.test_results, root=root))
+            files = FrozenList(map(vitest_file, report.get("testResults")))
+            return Ok(reports.vitest(files, root=root))
         case failed:
             return Err(failed.error)
 
@@ -439,6 +519,7 @@ class OxlintItem(TypedDict, extra_items=JsonValue):
     severity: str
     filename: str
     labels: NotRequired[Sequence[OxlintLabel]]
+    help: NotRequired[str | None]
 
 
 class OxlintReport(TypedDict, extra_items=JsonValue):
@@ -467,6 +548,24 @@ def decoded_oxlint(
     text: str,
 ) -> Result[FrozenList[OxlintDiagnostic], Malformed]:
     return decoded_json(text, OxlintReport) >> oxlint_diagnostics
+
+
+def lint_report(report: OxlintReport) -> LintReport:
+    return LintReport(
+        diagnostics=FrozenList(
+            staleness.Diagnostic(
+                filename=item.get("filename"),
+                message=item.get("message"),
+                code=item.get("code"),
+                help=item.get("help"),
+            )
+            for item in report.get("diagnostics")
+        ),
+    )
+
+
+def read_lint_report(text: str) -> Result[LintReport, Malformed]:
+    return decoded_json(text, OxlintReport) >> lint_report
 
 
 class KnipItem(TypedDict, extra_items=JsonValue):
@@ -1401,10 +1500,7 @@ def listed_paths(text: str) -> FrozenOrderedSet[PurePosixPath]:
 def audit_of(root: str, *, paths: tuple[str, str]) -> Audit:
     report, scope = paths
     return Audit(
-        report=decoded_json(
-            read_or_empty(root, path=report),
-            LintReport,
-        ),
+        report=read_lint_report(read_or_empty(root, path=report)),
         scope=listed_paths(read_or_empty(root, path=scope)),
     )
 
@@ -1989,7 +2085,7 @@ def stryker_mutants(
     if isinstance(checked, Err):
         return undecoded(context, check="mutation", error=checked.error)
     return mutation.function_mutants(
-        checked.value.files,
+        stryker_files(checked.value),
         root=root(context),
         definitions=definitions,
     )

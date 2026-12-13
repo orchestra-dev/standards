@@ -20,7 +20,7 @@ lazy from standards_testkit.catalogued import Case, Recorded
 from standards_typescript.languages import payloads, typescript
 from standards_typescript.rules import knip, staleness, tool_output
 from standards_typescript.rules.drift import oxlint_validate
-from standards_typescript.rules.staleness import Audit, LintAudit, LintReport
+from standards_typescript.rules.staleness import Audit, LintAudit
 from tests import texts
 from tests.cases import SCANS
 
@@ -52,7 +52,7 @@ def text(case: Case, name: str) -> str:
 
 def audit(case: Case, report: str, scope: str) -> Audit:
     return Audit(
-        report=decoded_json(text(case, report), LintReport),
+        report=typescript.read_lint_report(text(case, report)),
         scope=typescript.listed_paths(text(case, scope)),
     )
 

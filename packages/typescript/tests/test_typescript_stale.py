@@ -78,6 +78,7 @@ def test_lint_and_purity_exceptions_each_need_a_matching_diagnostic() -> None:
         MAIN: oxlint_report(
             FrozenOrderedDict.of({
                 "filename": PATH,
+                "severity": "error",
                 "code": "eslint(no-debugger)",
                 "message": "debugger",
             }),
@@ -85,6 +86,7 @@ def test_lint_and_purity_exceptions_each_need_a_matching_diagnostic() -> None:
         IMPORTS: oxlint_report(
             FrozenOrderedDict.of({
                 "filename": PATH,
+                "severity": "error",
                 "code": "eslint(no-restricted-imports)",
                 "message": "'some-package/fn' import is restricted from being used by a pattern.",
                 "help": "the core imports only core packages, Effect's modules that hold data or describe effects, and HTTP API and RPC definitions; another module takes a purity:<module> exception",
@@ -117,7 +119,11 @@ def test_lint_audit_does_not_use_ignored_or_unparsed_files_as_evidence() -> (
     })
     assert linted(texts, PATH, skipped).status == 0
     syntax_error = oxlint_report(
-        FrozenOrderedDict.of({"filename": PATH, "message": "syntax error"}),
+        FrozenOrderedDict.of({
+            "filename": PATH,
+            "severity": "error",
+            "message": "syntax error",
+        }),
     )
     assert (
         linted(FrozenOrderedDict.of({**texts, MAIN: syntax_error}), PATH).status
@@ -209,6 +215,7 @@ def test_only_a_layer_exception_is_kept_live_by_the_imports_audit() -> None:
             *(
                 FrozenOrderedDict.of({
                     "filename": PATH,
+                    "severity": "error",
                     "code": code,
                     "message": "m",
                 })
@@ -283,6 +290,7 @@ def restricted(module: str, code: str = "eslint(no-restricted-imports)") -> str:
     return oxlint_report(
         FrozenOrderedDict.of({
             "filename": PATH,
+            "severity": "error",
             "code": code,
             "message": f"'{module}' import is restricted from being used.",
             "help": layering.CORE,
@@ -316,6 +324,7 @@ def test_a_core_import_diagnostic_keeps_its_purity_exception_live() -> None:
         oxlint_report(
             FrozenOrderedDict.of({
                 "filename": PATH,
+                "severity": "error",
                 "code": "eslint(no-restricted-imports)",
                 "message": "'some-package' import is restricted.",
             }),
@@ -348,10 +357,12 @@ def test_a_diagnostic_without_a_code_skips_only_its_own_file() -> None:
         MAIN: oxlint_report(
             FrozenOrderedDict.of({
                 "filename": "src/b.ts",
+                "severity": "error",
                 "message": "syntax error",
             }),
             FrozenOrderedDict.of({
                 "filename": PATH,
+                "severity": "error",
                 "code": "eslint(no-debugger)",
                 "message": "d",
             }),
