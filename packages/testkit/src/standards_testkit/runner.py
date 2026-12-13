@@ -3,6 +3,7 @@ from functools import partial
 from itertools import count
 from os import pathsep
 from pathlib import Path
+from shutil import copytree
 from typing import Final, Unpack, final
 lazy from collections.abc import Callable, Mapping, Sequence
 
@@ -13,6 +14,7 @@ from checks.runtime.package import Package, Run
 from checks.runtime.process import SUBPROCESSES
 from checks.runtime.runner import Host, Remote, run, synced
 from checks.runtime.stream import CheckLine, RunResult
+from checks.runtime.units import warmed
 from librarian.shell.infrastructure.notes import OBSERVED_WIRE
 from std.collections import FrozenList, FrozenOrderedDict
 from std.record import record
@@ -110,6 +112,25 @@ def checkout(tmp_path: Path) -> Path:
     write(tmp_path / "project/b/lib.py", text="B = 1\n")
     (tmp_path / "logs").mkdir()
     return tmp_path
+
+
+def committed(folder: Path) -> None:
+    repo = pygit2.Repository(str(folder))
+    signer = pygit2.Signature("fixture", "fixture@localhost")
+    tree = repo.index.write_tree()
+    _ = repo.create_commit("HEAD", signer, signer, "fixture", tree, [])
+
+
+def indexed(tmp_path: Path) -> Path:
+    built = checkout(tmp_path)
+    committed(built / "project")
+    warmed(built / "project")
+    return built
+
+
+def copied(template: Path, *, to: Path) -> Path:
+    _ = copytree(template, to, symlinks=True, dirs_exist_ok=True)
+    return to
 
 
 def packaged(fake: FakeLanguage) -> Package:

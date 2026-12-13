@@ -25,10 +25,11 @@ from standards_testkit.runner import (
     appended,
     batch,
     calls,
-    checkout,
+    copied,
     fake_tools,
     gone,
     host,
+    indexed,
     packaged,
     read,
     recorded,
@@ -40,9 +41,14 @@ from standards_testkit.runner import (
 FAIL: Final = Command(argv=FrozenList(("fail",)))
 
 
+@pytest.fixture(scope="session")
+def template(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    return indexed(tmp_path_factory.mktemp("indexed"))
+
+
 @pytest.fixture
-def work(tmp_path: Path) -> Path:
-    return checkout(tmp_path)
+def work(tmp_path: Path, template: Path) -> Path:
+    return copied(template, to=tmp_path)
 
 
 def given(work: Path) -> Context:
@@ -59,12 +65,14 @@ def made(context: Context) -> Check:
     return check(f"made-{len(context.pins.versions())}")
 
 
-def test_a_checkout_holds_a_home_and_a_project_beside_their_logs(
+def test_a_copied_checkout_holds_a_home_and_an_indexed_committed_project(
     work: Path, tmp_path: Path
 ) -> None:
     assert work == tmp_path
-    for folder in ("home", "project"):
-        assert pygit2.Repository(str(work / folder)).is_empty
+    assert pygit2.Repository(str(work / "home")).is_empty
+    project = pygit2.Repository(str(work / "project"))
+    assert project.head.peel(pygit2.Commit).message == "fixture"
+    assert (work / "project/.git/librarian").is_dir()
     assert read(work / "home/tools.env") == "PYTHON=3.15.2\n"
     assert read(work / "project/app.py") == "VALUE = 1\n"
     assert read(work / "project/a/lib.py") == "A = 1\n"
