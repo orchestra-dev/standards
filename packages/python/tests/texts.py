@@ -115,6 +115,10 @@ def core_modules(text: str | None) -> FrozenList[str]:
     return FrozenList(map(str, purity.core_modules(loaded(text))))
 
 
+def trusted_modules(text: str | None) -> FrozenList[str]:
+    return FrozenList(map(str, purity.trusted_modules(loaded(text))))
+
+
 def core_paths(text: str | None, paths: Sequence[str]) -> FrozenList[str]:
     return purity.core_paths(loaded(text), paths=paths)
 
