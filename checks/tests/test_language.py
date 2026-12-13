@@ -13,7 +13,7 @@ from standards_testkit.fixes import (
     assert_names_the_fix,
 )
 from standards_testkit.helpers import GIT, PINS, STANDARDS, decode_json, pinned
-from standards_testkit.runner import FakeLanguage, loadable
+from standards_testkit.runner import FakeLanguage, loadable, recorded_in
 from standards_testkit.shells import AT_PINS, cache_at, faked, printed, shell
 from standards_testkit.worktrees import tracked
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
@@ -32,8 +32,7 @@ from checks.plan.declaration import (
 )
 from checks.plan.tools import Tool, probe
 from checks.plan.verdicts import NOT_STARTED
-from checks.runtime import notes
-from checks.runtime.git import IDENTITY, git, resolved
+from checks.runtime.git import git, resolved
 from checks.runtime.package import loaded
 from checks.runtime.pins import (
     RUNTIME,
@@ -231,7 +230,7 @@ def counting() -> tuple[Tools, Spy[FrozenList[str]]]:
     return faked(counted), seen
 
 
-def test_a_run_of_many_parts_fetches_and_pushes_the_passes_once(
+def test_a_run_of_many_parts_shares_the_outcomes_of_each(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     origin = str(tmp_path / "origin.git")
@@ -268,17 +267,9 @@ def test_a_run_of_many_parts_fetches_and_pushes_the_passes_once(
         )
         == 0
     )
-    assert seen.seen() == FrozenList(
-        ("git", *IDENTITY, *called)
-        for called in (
-            ("fetch", "origin", notes.REFSPEC),
-            ("ls-remote", "--exit-code", "origin", notes.REF),
-            ("push", "origin", notes.REF),
-        )
-    )
+    assert not seen.seen()
     assert not capsys.readouterr().err
-    listed = git(GIT, "notes", "--ref=checks", "list", directory=origin)
-    assert len(listed.stdout.splitlines()) == 2
+    assert recorded_in(Path(origin)) == ("passed", "passed")
 
 
 def test_the_pinned_python_is_found_through_uv(tmp_path: Path) -> None:

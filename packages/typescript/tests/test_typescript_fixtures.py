@@ -344,11 +344,6 @@ STATIC_CHECKS: Final = FrozenList((
 ))
 
 TESTED_CHECKS: Final = FrozenList((*STATIC_CHECKS, "unused-tests", "test"))
-DOCUMENT_CHECKS: Final = FrozenOrderedSet(("doc-links", "glossary", "markdown"))
-
-
-def reported(checks: Sequence[str]) -> FrozenList[str]:
-    return FrozenList(check for check in checks if check not in DOCUMENT_CHECKS)
 
 
 def assert_workflows_only_skipped(run: Checked) -> None:
@@ -367,7 +362,7 @@ def test_the_compliant_tree_passes_the_static_checks_with_workflows_skipped(
 ) -> None:
     run = fixtures.check(STATIC_CHECKS)
     assert_workflows_only_skipped(run)
-    assert FrozenList(run.checks) == reported(STATIC_CHECKS)
+    assert FrozenList(run.checks) == STATIC_CHECKS
 
 
 def assert_full(test: Verdict | None) -> None:
@@ -408,7 +403,7 @@ def test_concurrent_tool_installs_are_reused_without_npm_or_npx(
         for run in runs:
             cold = run.result()
             assert_workflows_only_skipped(cold)
-            assert FrozenList(cold.checks) == reported(TESTED_CHECKS)
+            assert FrozenList(cold.checks) == TESTED_CHECKS
             assert_full(cold.checks.get("test"))
     assert_one_install(tmp_path)
     block_npm(tmp_path)

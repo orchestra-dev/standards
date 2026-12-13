@@ -29,7 +29,6 @@ from standards_testkit.runner import (
     fake_tools,
     gone,
     host,
-    noted,
     packaged,
     read,
     recorded,
@@ -209,9 +208,7 @@ def test_a_fake_run_tells_each_check_and_records_the_passes(work: Path) -> None:
     assert found.of("other") == ()
     assert (found.status, found.run.status) == (1, "failed")
     assert not found.stderr
-    assert recorded(work) == FrozenOrderedDict({
-        noted(lint.key): "python lint ."
-    })
+    assert recorded(work) == ("passed",)
     assert calls(work) == ("pass", "fail")
     assert not (work / "stdout").exists()
 
@@ -229,8 +226,7 @@ def test_a_fake_run_takes_a_language_a_selection_and_the_environment(
     )
     assert found.statuses() == (("lint", ".", "passed"),)
     assert read(work / "logs/lint.log") == "pass\n/usr/bin\ngiven\n"
-    (lint,) = found.checks
-    assert recorded(work) == FrozenOrderedDict({noted(lint.key): "rust lint ."})
+    assert recorded(work) == ("passed",)
     again = run_fake(work, fake=fake, selection=Selection(mode="verify"))
     assert again.statuses() == (("lint", ".", "recorded"),)
 
@@ -245,11 +241,6 @@ def test_checks_run_over_the_project() -> None:
     assert batch("test", step=step) == Check(
         name="test", run=step, checkers=FrozenList()
     )
-
-
-def test_a_note_is_named_by_the_first_forty_digits_of_its_key() -> None:
-    key = "a" * 40 + "b" * 24
-    assert (noted(key), noted(None)) == ("a" * 40, "")
 
 
 def test_a_run_told_on_stderr_names_each_check_without_a_pass(

@@ -11,9 +11,8 @@ from checks.base.exceptions import EXCEPTIONS, load
 from checks.base.values import Outcome, Verdict
 from checks.plan import end_to_end
 from checks.plan.command_checks import CHECKS_TOML
-from checks.plan.declaration import UnreadableError
+from checks.plan.declaration import Checker, UnreadableError
 from checks.plan.end_to_end import EndToEnd
-from checks.plan.reads import Checker
 from checks.plan.verdicts import verdict_of
 from checks.runtime.git import resolved, shown, untracked
 from checks.runtime.runner import log_of

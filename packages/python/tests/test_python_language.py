@@ -17,7 +17,7 @@ from checks.plan.declaration import (
     Finished,
     Invocation,
 )
-from checks.plan.reads import Covered, Matching
+from checks.plan.units import Matching, PerMutant
 from checks.plan.verdicts import NOT_STARTED
 from checks.runtime.git import worktree
 from checks.runtime.package import languages
@@ -30,7 +30,7 @@ from std.record import record
 from std.schema import JsonValue
 lazy from checks.plan.declaration import Check
 
-from standards_python.languages import keyings
+from standards_python.languages import units
 from standards_python.languages.python import (
     HOME,
     LANGUAGE,
@@ -897,7 +897,7 @@ def test_test_reports_failures_under_the_fast_profile(root: Path) -> None:
 def test_the_test_units_are_the_test_files_pytest_collects(
     path: str, *, collected: bool
 ) -> None:
-    assert keyings.collected_test(path) is collected
+    assert units.collected_test(path) is collected
 
 
 def definition(path: str, name: str, *, first: int = 1) -> Definition:
@@ -986,10 +986,10 @@ def test_mutation_units_are_the_functions_outside_the_shell(root: Path) -> None:
             "tests/test_app.py": "",
         }),
     )
-    keying = named(context(root), "mutation").keying
-    assert isinstance(keying, Covered)
-    assert isinstance(keying.files, Matching)
-    wanted = keying.files.wanted
+    grain = named(context(root), "mutation").units.grain
+    assert isinstance(grain, PerMutant)
+    assert isinstance(grain.files, Matching)
+    wanted = grain.files.wanted
     assert FrozenList(
         path
         for path in (
