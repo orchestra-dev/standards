@@ -8,6 +8,7 @@ lazy from std.collections import FrozenOrderedDict
 lazy from checks.plan.declaration import Tools
 lazy from checks.runtime.notes import Failure
 lazy from checks.runtime.package import Loader
+lazy from checks.runtime.temp import RunRoot
 
 
 @final
@@ -22,3 +23,4 @@ class Shell:
     write: Callable[[str], object]
     tell: Callable[[str], object]
     unfetched: Failure | None = None
+    root: RunRoot | None = None

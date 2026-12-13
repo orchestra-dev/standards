@@ -10,7 +10,7 @@ from standards_testkit.helpers import GIT, decode_json, entry
 from standards_testkit.runner import FakeLanguage, loadable
 from standards_testkit.shells import AT_PINS, cache_at, committed, faked, shell
 from standards_testkit.worktrees import write
-from std.collections import FrozenList, FrozenOrderedDict
+from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 
 from checks.base.values import Failed, Passed, Reason, Skipped, Verdict
 from checks.cli import UNRATCHETED, commanded, ratchet
@@ -229,3 +229,44 @@ def test_the_parts_slow_checks_run_at_once_and_report_in_part_order(
     assert FrozenList(
         decode_json(line, schema=RunResult).status for line in slow[1::2]
     ) == ("passed", "passed")
+
+
+def run_in_temp(tmp_path: Path, *, check: Check) -> int:
+    write(
+        tmp_path,
+        files=FrozenOrderedDict({
+            "checks.toml": "".join(
+                f'[[part]]\nlanguage = "python"\npath = "{name}"\n'
+                for name in PARTS
+            ),
+            **{f"{name}/app.py": "VALUE = 1\n" for name in PARTS},
+        }),
+    )
+    known = FrozenOrderedDict({
+        "python": partial(loadable, FakeLanguage(declared=FrozenList((check,))))
+    })
+    (tmp_path / "temp").mkdir()
+    temp = FrozenOrderedDict({"TMPDIR": str(tmp_path / "temp")})
+    environment = cache_at(tmp_path / "cache") | temp
+    given = shell(tmp_path, known=known, environment=environment)
+    return commanded(given, given=("run",))
+
+
+def passing(context: Context) -> Verdict:
+    temp = context.environment.get("TMPDIR", context.logs)
+    for folder in (temp, context.logs):
+        (Path(folder) / Path(context.project).name).touch()
+    return Verdict(status=Passed())
+
+
+def part_of(logs: Path) -> str:
+    part, _, _ = logs.name.partition(".")
+    return part
+
+
+def test_a_run_removes_its_temp_and_keeps_its_logs(tmp_path: Path) -> None:
+    check = Check(name="test", run=Whole(run=passing), checkers=FrozenList())
+    assert run_in_temp(tmp_path, check=check) == 0
+    (root,) = (tmp_path / "temp").iterdir()
+    logs = FrozenOrderedSet(part_of(found) for found in sorted(root.iterdir()))
+    assert logs == FrozenOrderedSet(PARTS)

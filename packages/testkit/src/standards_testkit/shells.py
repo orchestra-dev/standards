@@ -84,9 +84,10 @@ def shell(
     known: Mapping[str, Loader] | None = None,
     environment: Mapping[str, str] = NO_ENVIRONMENT,
 ) -> Shell:
+    temp = FrozenOrderedDict({"TMPDIR": str(folder.parent)})
     return Shell(
         folder=str(folder),
-        environment=FrozenOrderedDict(environment),
+        environment=temp | FrozenOrderedDict(environment),
         tools=tools,
         home=STANDARDS,
         languages=FrozenOrderedDict(known)

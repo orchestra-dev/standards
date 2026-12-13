@@ -841,6 +841,24 @@ def test_test_reports_the_failures_of_the_junit_report(root: Path) -> None:
     assert ran(passing, "test") == Verdict(status=Passed())
 
 
+def test_test_puts_pytest_s_base_folder_in_the_run_s_temp_folder(
+    root: Path,
+) -> None:
+    write(root, files=FrozenOrderedDict({"tests/test_a.py": "", "uv.lock": ""}))
+    temp = root.parent / "temp"
+    temp.mkdir()
+    given = context(
+        root,
+        tools=shells.faked(partial(Fake().run, root)),
+        environment=FrozenOrderedDict({"TMPDIR": str(temp)}),
+    )
+    assert ran(given, "test") == Verdict(status=Passed())
+    _, tested = calls(root, "uv")
+    (made,) = temp.iterdir()
+    assert made.name.startswith("test.")
+    assert f" --basetemp={made} --junitxml=" in tested
+
+
 def test_test_fails_when_the_junit_report_cannot_be_read(root: Path) -> None:
     write(root, files=FrozenOrderedDict({"tests/test_a.py": "", "uv.lock": ""}))
     fake = Fake(report="<testsuites>", test_status=2)

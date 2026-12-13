@@ -4,10 +4,9 @@ from argparse import ArgumentParser
 from dataclasses import replace
 from functools import partial
 from pathlib import Path
-from tempfile import mkdtemp
 from time import monotonic
 from typing import Final, Literal, final
-lazy from collections.abc import Mapping, Sequence
+lazy from collections.abc import Callable, Mapping, Sequence
 
 from std.collections import FrozenList, FrozenOrderedDict
 from std.result import Err, Ok
@@ -39,6 +38,7 @@ from checks.runtime.process import SUBPROCESSES
 from checks.runtime.runner import Host, Remote, run, synced
 from checks.runtime.schemas import decode_parts
 from checks.runtime.shell import Shell
+from checks.runtime.temp import TMPDIR, base_of, logs_in, owned
 from checks.runtime.units import warmed
 lazy from checks.base.pins import Pins
 lazy from checks.base.sides import Files
@@ -106,6 +106,10 @@ def files_of(loaders: Mapping[str, Loader]) -> FrozenOrderedDict[str, Files]:
     )
 
 
+def logs_name(part: Part) -> str:
+    return "root" if part.path == ROOT else part.path.replace("/", "-")
+
+
 def started_run(
     found: Package,
     *,
@@ -120,7 +124,7 @@ def started_run(
         project=str(Path(shell.folder, part.path).resolve()),
         home=str(shell.home),
         pins=pins,
-        logs=mkdtemp(),
+        logs=logs_in(shell.root, name=logs_name(part)),
         tools=shell.tools,
         environment=shell.environment,
         languages=files_of(shell.languages),
@@ -407,7 +411,7 @@ def skills_context(shell: Shell, *, pins: Pins) -> Context:
         standards=str(shell.home),
         pins=pins,
         snapshot=worktree(shell.folder),
-        logs=mkdtemp(),
+        logs=logs_in(shell.root, name="skills"),
         tools=shell.tools,
         environment=shell.environment,
         languages=files_of(shell.languages),
@@ -482,15 +486,25 @@ class Commanded:
     parts: Sequence[str] = ()
 
 
+def owning(shell: Shell, *, work: Callable[[Shell], int]) -> int:
+    with owned(base_of(shell.environment)) as root:
+        temp = FrozenOrderedDict({TMPDIR: str(root.temp)})
+        return work(
+            replace(shell, root=root, environment=shell.environment | temp)
+        )
+
+
 def commanded(shell: Shell, *, given: Sequence[str]) -> int:
     command = parser().parse_args(given, namespace=Commanded())
     match command.command:
         case "fix":
-            return fixed(shell, given=command.parts)
+            return owning(shell, work=partial(fixed, given=command.parts))
         case "skills":
             return skills_written(shell)
         case mode:
-            return every(shell, mode=mode, given=command.parts)
+            return owning(
+                shell, work=partial(every, mode=mode, given=command.parts)
+            )
 
 
 def main() -> int:
