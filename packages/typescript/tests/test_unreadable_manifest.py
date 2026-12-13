@@ -29,7 +29,7 @@ MEMBER: Final = (
 def unreadable_project(root: Path) -> Path:
     project = tracked_project(
         root,
-        files=FrozenOrderedDict({"package.json": "{}\n", "app.ts": ""}),
+        files=FrozenOrderedDict.of({"package.json": "{}\n", "app.ts": ""}),
     )
     _ = (project / "package.json").write_bytes(NOT_UTF8)
     return project
@@ -68,7 +68,7 @@ def test_the_format_check_names_a_member_package_json_not_in_utf8(
 ) -> None:
     project = tracked_project(
         tmp_path / "work",
-        files=FrozenOrderedDict({
+        files=FrozenOrderedDict.of({
             "package.json": '{"workspaces": ["app"]}\n',
             "app/package.json": "{}\n",
             "app/main.ts": "",

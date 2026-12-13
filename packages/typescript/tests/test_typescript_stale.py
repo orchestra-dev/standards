@@ -63,7 +63,9 @@ def stale_unused(reports: Sequence[str], exceptions: Exceptions) -> Outcome:
 
 
 def oxlint_report(*diagnostics: Mapping[str, str]) -> str:
-    return dumps(FrozenOrderedDict({"diagnostics": diagnostics}), default=dict)
+    return dumps(
+        FrozenOrderedDict.of({"diagnostics": diagnostics}), default=dict
+    )
 
 
 def test_lint_and_purity_exceptions_each_need_a_matching_diagnostic() -> None:
@@ -71,17 +73,17 @@ def test_lint_and_purity_exceptions_each_need_a_matching_diagnostic() -> None:
         GLOB,
         rule="purity:some-package",
     )
-    texts = FrozenOrderedDict({
+    texts = FrozenOrderedDict.of({
         EXCEPTIONS: rules,
         MAIN: oxlint_report(
-            FrozenOrderedDict({
+            FrozenOrderedDict.of({
                 "filename": PATH,
                 "code": "eslint(no-debugger)",
                 "message": "debugger",
             }),
         ),
         IMPORTS: oxlint_report(
-            FrozenOrderedDict({
+            FrozenOrderedDict.of({
                 "filename": PATH,
                 "code": "eslint(no-restricted-imports)",
                 "message": "'some-package/fn' import is restricted from being used by a pattern.",
@@ -93,7 +95,7 @@ def test_lint_and_purity_exceptions_each_need_a_matching_diagnostic() -> None:
     })
     assert linted(texts, PATH, imports=True).status == 0
     outcome = linted(
-        FrozenOrderedDict({**texts, MAIN: oxlint_report()}),
+        FrozenOrderedDict.of({**texts, MAIN: oxlint_report()}),
         PATH,
         imports=True,
     )
@@ -108,24 +110,24 @@ def test_lint_audit_does_not_use_ignored_or_unparsed_files_as_evidence() -> (
     None
 ):
     skipped = "src/skipped.ts"
-    texts = FrozenOrderedDict({
+    texts = FrozenOrderedDict.of({
         EXCEPTIONS: entry(GLOB, rule="lint/eslint/no-debugger"),
         MAIN_FILES: PATH,
         MAIN: oxlint_report(),
     })
     assert linted(texts, PATH, skipped).status == 0
     syntax_error = oxlint_report(
-        FrozenOrderedDict({"filename": PATH, "message": "syntax error"}),
+        FrozenOrderedDict.of({"filename": PATH, "message": "syntax error"}),
     )
     assert (
-        linted(FrozenOrderedDict({**texts, MAIN: syntax_error}), PATH).status
+        linted(FrozenOrderedDict.of({**texts, MAIN: syntax_error}), PATH).status
         == 0
     )
 
 
 def test_an_incomplete_lint_report_fails_without_reporting_staleness() -> None:
     found = lint_result(
-        FrozenOrderedDict({
+        FrozenOrderedDict.of({
             EXCEPTIONS: entry(PATH, rule="lint/eslint/no-debugger"),
             MAIN_FILES: PATH,
             MAIN: "{}",
@@ -136,16 +138,16 @@ def test_an_incomplete_lint_report_fails_without_reporting_staleness() -> None:
 
 
 def test_knip_uses_findings_from_both_modes_for_a_broad_exception() -> None:
-    texts = FrozenOrderedDict({
+    texts = FrozenOrderedDict.of({
         EXCEPTIONS: entry(GLOB, rule="unused") + entry(PATH, rule="unused"),
         MAIN: '{"issues":[]}',
         IMPORTS: dumps(
-            FrozenOrderedDict({
+            FrozenOrderedDict.of({
                 "issues": FrozenList((
-                    FrozenOrderedDict({
+                    FrozenOrderedDict.of({
                         "file": PATH,
                         "exports": FrozenList((
-                            FrozenOrderedDict({"name": "f"}),
+                            FrozenOrderedDict.of({"name": "f"}),
                         )),
                     }),
                 )),
@@ -170,14 +172,14 @@ def test_knip_uses_findings_from_both_modes_for_a_broad_exception() -> None:
 
 def test_untyped_lint_leaves_a_type_aware_exception_unjudged() -> None:
     rule = "lint/typescript/no-floating-promises"
-    texts = FrozenOrderedDict({
+    texts = FrozenOrderedDict.of({
         EXCEPTIONS: entry(PATH, rule=rule),
         MAIN: oxlint_report(),
         MAIN_FILES: PATH,
         "rules.json": '[{"scope":"typescript","value":"no-floating-promises","type_aware":true}]',
     })
     assert linted(texts, PATH).status == 0
-    typed = FrozenOrderedDict({
+    typed = FrozenOrderedDict.of({
         key: text for key, text in texts.items() if key != "rules.json"
     })
     assert linted(typed, PATH).status == 1
@@ -196,7 +198,7 @@ LAYER_RULES: Final = (
 
 def test_only_a_layer_exception_is_kept_live_by_the_imports_audit() -> None:
     codes = (*LAYER_RULES, "eslint(no-debugger)")
-    texts = FrozenOrderedDict({
+    texts = FrozenOrderedDict.of({
         EXCEPTIONS: "".join(
             entry(PATH, rule=f"lint/{plugin}/{name.removesuffix(')')}")
             for plugin, name in (code.split("(") for code in codes)
@@ -205,7 +207,7 @@ def test_only_a_layer_exception_is_kept_live_by_the_imports_audit() -> None:
         MAIN_FILES: PATH,
         IMPORTS: oxlint_report(
             *(
-                FrozenOrderedDict({
+                FrozenOrderedDict.of({
                     "filename": PATH,
                     "code": code,
                     "message": "m",
@@ -220,7 +222,7 @@ def test_only_a_layer_exception_is_kept_live_by_the_imports_audit() -> None:
         debugger,
         "Found 1 issues",
     )
-    unchecked = FrozenOrderedDict({
+    unchecked = FrozenOrderedDict.of({
         **texts,
         IMPORTS: oxlint_report(),
         IMPORT_FILES: "",
@@ -229,7 +231,7 @@ def test_only_a_layer_exception_is_kept_live_by_the_imports_audit() -> None:
         debugger,
         "Found 1 issues",
     )
-    checked = FrozenOrderedDict({**unchecked, IMPORT_FILES: PATH})
+    checked = FrozenOrderedDict.of({**unchecked, IMPORT_FILES: PATH})
     assert linted(checked, PATH, imports=True).lines == (
         debugger,
         *(
@@ -245,17 +247,17 @@ def test_only_a_layer_exception_is_kept_live_by_the_imports_audit() -> None:
 
 
 def test_knip_counts_only_an_issue_listing_something_besides_owners() -> None:
-    texts = FrozenOrderedDict({EXCEPTIONS: entry(PATH, rule="unused")})
+    texts = FrozenOrderedDict.of({EXCEPTIONS: entry(PATH, rule="unused")})
     issues = FrozenList[Mapping[str, JsonValue]]((
-        FrozenOrderedDict({
+        FrozenOrderedDict.of({
             "file": PATH,
-            "owners": FrozenList((FrozenOrderedDict({"name": "team"}),)),
+            "owners": FrozenList((FrozenOrderedDict.of({"name": "team"}),)),
         }),
-        FrozenOrderedDict({"file": PATH, "exports": FrozenList()}),
+        FrozenOrderedDict.of({"file": PATH, "exports": FrozenList()}),
     ))
     for issue in issues:
         report = dumps(
-            FrozenOrderedDict({"issues": FrozenList((issue,))}),
+            FrozenOrderedDict.of({"issues": FrozenList((issue,))}),
             default=dict,
         )
         assert stale_unused((report,), excepted(texts)).lines == (
@@ -263,12 +265,12 @@ def test_knip_counts_only_an_issue_listing_something_besides_owners() -> None:
             "Found 1 issues",
         )
     live = dumps(
-        FrozenOrderedDict({
+        FrozenOrderedDict.of({
             "issues": FrozenList((
-                FrozenOrderedDict({
+                FrozenOrderedDict.of({
                     "file": f"./{PATH}",
                     "owners": FrozenList(),
-                    "types": FrozenList((FrozenOrderedDict({"name": "T"}),)),
+                    "types": FrozenList((FrozenOrderedDict.of({"name": "T"}),)),
                 }),
             )),
         }),
@@ -279,7 +281,7 @@ def test_knip_counts_only_an_issue_listing_something_besides_owners() -> None:
 
 def restricted(module: str, code: str = "eslint(no-restricted-imports)") -> str:
     return oxlint_report(
-        FrozenOrderedDict({
+        FrozenOrderedDict.of({
             "filename": PATH,
             "code": code,
             "message": f"'{module}' import is restricted from being used.",
@@ -292,7 +294,7 @@ PURITY: Final = "purity:some-package"
 
 
 def test_a_core_import_diagnostic_keeps_its_purity_exception_live() -> None:
-    texts = FrozenOrderedDict({
+    texts = FrozenOrderedDict.of({
         EXCEPTIONS: entry(GLOB, rule=PURITY),
         MAIN: restricted("some-package/fn"),
         MAIN_FILES: PATH,
@@ -301,7 +303,7 @@ def test_a_core_import_diagnostic_keeps_its_purity_exception_live() -> None:
     stale = (stale_lint(GLOB, PURITY), "Found 1 issues")
     local = "purity:./local"
     assert linted(
-        FrozenOrderedDict({
+        FrozenOrderedDict.of({
             **texts,
             EXCEPTIONS: entry(GLOB, rule=local),
             MAIN: restricted("./local"),
@@ -312,7 +314,7 @@ def test_a_core_import_diagnostic_keeps_its_purity_exception_live() -> None:
         restricted("other-package"),
         restricted("some-package", "eslint(no-debugger)"),
         oxlint_report(
-            FrozenOrderedDict({
+            FrozenOrderedDict.of({
                 "filename": PATH,
                 "code": "eslint(no-restricted-imports)",
                 "message": "'some-package' import is restricted.",
@@ -320,14 +322,14 @@ def test_a_core_import_diagnostic_keeps_its_purity_exception_live() -> None:
         ),
     ):
         assert (
-            linted(FrozenOrderedDict({**texts, MAIN: report}), PATH).lines
+            linted(FrozenOrderedDict.of({**texts, MAIN: report}), PATH).lines
             == stale
         )
 
 
 def test_a_restricted_import_judges_only_purity_exceptions() -> None:
     rule = "lint/eslint/no-restricted-imports"
-    texts = FrozenOrderedDict({
+    texts = FrozenOrderedDict.of({
         EXCEPTIONS: entry(PATH, rule=rule) + entry(PATH, rule="purity:other"),
         MAIN: oxlint_report(),
         MAIN_FILES: PATH,
@@ -341,14 +343,14 @@ def test_a_restricted_import_judges_only_purity_exceptions() -> None:
 
 
 def test_a_diagnostic_without_a_code_skips_only_its_own_file() -> None:
-    texts = FrozenOrderedDict({
+    texts = FrozenOrderedDict.of({
         EXCEPTIONS: entry(PATH, rule="lint/eslint/no-debugger"),
         MAIN: oxlint_report(
-            FrozenOrderedDict({
+            FrozenOrderedDict.of({
                 "filename": "src/b.ts",
                 "message": "syntax error",
             }),
-            FrozenOrderedDict({
+            FrozenOrderedDict.of({
                 "filename": PATH,
                 "code": "eslint(no-debugger)",
                 "message": "d",
@@ -361,7 +363,7 @@ def test_a_diagnostic_without_a_code_skips_only_its_own_file() -> None:
 
 def test_an_unaudited_file_leaves_a_standard_exception_unjudged() -> None:
     skipped = "src/skipped.ts"
-    texts = FrozenOrderedDict({
+    texts = FrozenOrderedDict.of({
         EXCEPTIONS: entry(skipped, rule="lint/eslint/no-debugger"),
         MAIN: oxlint_report(),
         MAIN_FILES: PATH,
@@ -400,7 +402,7 @@ def test_each_definition_scores_the_mutants_inside_it() -> None:
         definition("outer", lines=(1, 9)),
         definition("inner", lines=(3, 5)),
     )
-    files = FrozenOrderedDict({
+    files = FrozenOrderedDict.of({
         "/w/src/x.ts": stryker_file(
             ("Killed", 1),
             ("Killed", 2),

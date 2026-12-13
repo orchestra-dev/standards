@@ -52,7 +52,7 @@ TESTS_ONLY: Final = (
     " the line before it, and move the I/O into the shell"
 )
 CORE: Final = "core"
-GUIDANCE: Final = FrozenOrderedDict({
+GUIDANCE: Final = FrozenOrderedDict.of({
     RuleId(CORE): Guided(
         note=(
             "start a core library's root with `#![no_std]`, put `#[cfg(test)]`"

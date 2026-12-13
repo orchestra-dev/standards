@@ -69,7 +69,7 @@ fn f() {}
 
 
 def test_rust_suppressions() -> None:
-    texts = FrozenOrderedDict({"src/lib.rs": RUST, "Cargo.toml": "[x]"})
+    texts = FrozenOrderedDict.of({"src/lib.rs": RUST, "Cargo.toml": "[x]"})
     exceptions = load(
         '[[exception]]\npath = "src/*.rs"\nrule = "clippy::a"\nreason = "r"\n',
     )
@@ -105,7 +105,7 @@ def test_rust_suppressions() -> None:
 
 
 def test_used_attributes() -> None:
-    texts = FrozenOrderedDict({
+    texts = FrozenOrderedDict.of({
         "a.rs": RUST,
         "b.py": '#[expect(clippy::c, reason = "x")]',
     })
@@ -115,7 +115,7 @@ def test_used_attributes() -> None:
 
 
 def test_scanning_continues_past_other_files() -> None:
-    texts = FrozenOrderedDict({
+    texts = FrozenOrderedDict.of({
         "notes.txt": "# noqa\n",
         "a.py": "x = 1  # noqa\n",
         "b.rs": "#[allow(x)]\n",

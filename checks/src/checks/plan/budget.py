@@ -110,7 +110,7 @@ def took(
     name: str,
     seconds: float,
 ) -> FrozenOrderedDict[str, int]:
-    return FrozenOrderedDict({**lasted, name: round(seconds)})
+    return FrozenOrderedDict.of({**lasted, name: round(seconds)})
 
 
 def lasted_after(

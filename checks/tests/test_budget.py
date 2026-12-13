@@ -83,12 +83,12 @@ def test_a_check_over_its_budget_names_its_time_budget_and_log() -> None:
 
 
 def test_durations_round_trip_and_skip_malformed_lines() -> None:
-    lasted = FrozenOrderedDict({"lint": 12, "test": 300})
+    lasted = FrozenOrderedDict.of({"lint": 12, "test": 300})
     assert durations_of(durations_text(lasted)) == lasted
     assert durations_of(
         "x\tlint\n12\t\n5\tformat\n7\ta\tb\n",
-    ) == FrozenOrderedDict({"format": 5, "a\tb": 7})
-    assert took(lasted, name="lint", seconds=3.6) == FrozenOrderedDict({
+    ) == FrozenOrderedDict.of({"format": 5, "a\tb": 7})
+    assert took(lasted, name="lint", seconds=3.6) == FrozenOrderedDict.of({
         "lint": 4,
         "test": 300,
     })

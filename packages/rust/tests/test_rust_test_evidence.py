@@ -13,7 +13,7 @@ from tests.texts import flaky_run, mutants_run, nextest_run
 
 
 def flaky(texts: Mapping[str, str], *listed: tuple[str, str]) -> Outcome:
-    listings = FrozenOrderedDict({
+    listings = FrozenOrderedDict.of({
         glob: texts.get(path, "") for glob, path in listed
     })
     return flaky_run(texts.get("junit.xml", ""), listings, excepted(texts))
@@ -80,17 +80,17 @@ def test_nextest_checks_exceptions_against_the_tool_filter() -> None:
         "old_*",
         rule="flaky",
     )
-    texts = FrozenOrderedDict({
+    texts = FrozenOrderedDict.of({
         "exceptions.toml": entries,
         "junit.xml": junit(case("cases::first", "flakyFailure")),
         "matches.json": dumps(
-            FrozenOrderedDict({
-                "rust-suites": FrozenOrderedDict({
-                    "app": FrozenOrderedDict({
+            FrozenOrderedDict.of({
+                "rust-suites": FrozenOrderedDict.of({
+                    "app": FrozenOrderedDict.of({
                         "status": "listed",
-                        "testcases": FrozenOrderedDict({
-                            "cases::first": FrozenOrderedDict({
-                                "filter-match": FrozenOrderedDict({
+                        "testcases": FrozenOrderedDict.of({
+                            "cases::first": FrozenOrderedDict.of({
+                                "filter-match": FrozenOrderedDict.of({
                                     "status": "matches",
                                 }),
                             }),
@@ -101,7 +101,7 @@ def test_nextest_checks_exceptions_against_the_tool_filter() -> None:
             default=dict,
         ),
         "empty.json": dumps(
-            FrozenOrderedDict({"rust-suites": EMPTY_MAPPING}),
+            FrozenOrderedDict.of({"rust-suites": EMPTY_MAPPING}),
             default=dict,
         ),
     })
@@ -114,24 +114,24 @@ def test_nextest_checks_exceptions_against_the_tool_filter() -> None:
     first, summary = outcome.lines
     assert "exceptions.toml (old_*, flaky)" in first
     assert summary == "Found 1 issues"
-    passed = texts | FrozenOrderedDict({
+    passed = texts | FrozenOrderedDict.of({
         "junit.xml": junit(case("cases::first")),
     })
     assert flaky(passed, ("cases::{first,second}", "matches.json")).status == 1
-    failed = texts | FrozenOrderedDict({
+    failed = texts | FrozenOrderedDict.of({
         "junit.xml": junit(case("cases::first", "failure")),
     })
     assert flaky(failed, ("cases::{first,second}", "matches.json")).status == 0
 
 
 def test_nextest_does_not_use_a_skipped_suite_as_evidence() -> None:
-    texts = FrozenOrderedDict({
+    texts = FrozenOrderedDict.of({
         "exceptions.toml": entry("old_*", rule="flaky"),
         "junit.xml": junit(),
         "report.json": dumps(
-            FrozenOrderedDict({
-                "rust-suites": FrozenOrderedDict({
-                    "app": FrozenOrderedDict({
+            FrozenOrderedDict.of({
+                "rust-suites": FrozenOrderedDict.of({
+                    "app": FrozenOrderedDict.of({
                         "status": "skipped",
                         "testcases": EMPTY_MAPPING,
                     }),
@@ -144,9 +144,9 @@ def test_nextest_does_not_use_a_skipped_suite_as_evidence() -> None:
 
 
 def mutation_report(file: str, name: str, summary: str) -> Mapping[str, object]:
-    return FrozenOrderedDict({
-        "scenario": FrozenOrderedDict({
-            "Mutant": FrozenOrderedDict({
+    return FrozenOrderedDict.of({
+        "scenario": FrozenOrderedDict.of({
+            "Mutant": FrozenOrderedDict.of({
                 "file": file,
                 "name": name,
                 "package": "app",
@@ -157,23 +157,23 @@ def mutation_report(file: str, name: str, summary: str) -> Mapping[str, object]:
 
 
 def test_a_missed_mutant_is_counted_and_listed_but_passes() -> None:
-    texts = FrozenOrderedDict({
+    texts = FrozenOrderedDict.of({
         "mutants.json": dumps(
             FrozenList((
-                FrozenOrderedDict({
+                FrozenOrderedDict.of({
                     "file": "src/core.rs",
                     "name": "missed",
                     "package": "app",
                 }),
-                FrozenOrderedDict({
+                FrozenOrderedDict.of({
                     "file": "src/core.rs",
                     "package": "app",
                     "name": "slow",
-                    "span": FrozenOrderedDict({
-                        "start": FrozenOrderedDict({"line": 7, "column": 5}),
+                    "span": FrozenOrderedDict.of({
+                        "start": FrozenOrderedDict.of({"line": 7, "column": 5}),
                     }),
                 }),
-                FrozenOrderedDict({
+                FrozenOrderedDict.of({
                     "file": "src/core.rs",
                     "name": "caught",
                     "package": "app",
@@ -182,17 +182,17 @@ def test_a_missed_mutant_is_counted_and_listed_but_passes() -> None:
             default=dict,
         ),
         "outcomes.json": dumps(
-            FrozenOrderedDict({
+            FrozenOrderedDict.of({
                 "outcomes": FrozenList((
                     mutation_report("src/core.rs", "missed", "MissedMutant"),
-                    FrozenOrderedDict({
-                        "scenario": FrozenOrderedDict({
-                            "Mutant": FrozenOrderedDict({
+                    FrozenOrderedDict.of({
+                        "scenario": FrozenOrderedDict.of({
+                            "Mutant": FrozenOrderedDict.of({
                                 "file": "src/core.rs",
                                 "package": "app",
                                 "name": "slow",
-                                "span": FrozenOrderedDict({
-                                    "start": FrozenOrderedDict({
+                                "span": FrozenOrderedDict.of({
+                                    "start": FrozenOrderedDict.of({
                                         "line": 7,
                                         "column": 5,
                                     }),
@@ -217,12 +217,12 @@ def test_a_missed_mutant_is_counted_and_listed_but_passes() -> None:
 
 
 def test_mutation_distinguishes_no_mutants_from_an_incomplete_report() -> None:
-    texts = FrozenOrderedDict({"mutants.json": "[]"})
+    texts = FrozenOrderedDict.of({"mutants.json": "[]"})
     assert mutated(texts).status == 0
-    listed = texts | FrozenOrderedDict({
+    listed = texts | FrozenOrderedDict.of({
         "mutants.json": dumps(
             FrozenList((
-                FrozenOrderedDict({
+                FrozenOrderedDict.of({
                     "file": "src/lib.rs",
                     "name": "mutant",
                     "package": "app",
@@ -235,22 +235,22 @@ def test_mutation_distinguishes_no_mutants_from_an_incomplete_report() -> None:
 
 
 def test_nextest_does_not_use_unrun_matching_tests_as_evidence() -> None:
-    texts = FrozenOrderedDict({
+    texts = FrozenOrderedDict.of({
         "exceptions.toml": entry("cases::*", rule="flaky"),
         "junit.xml": junit(case("cases::first")),
         "report.json": dumps(
-            FrozenOrderedDict({
-                "rust-suites": FrozenOrderedDict({
-                    "app": FrozenOrderedDict({
+            FrozenOrderedDict.of({
+                "rust-suites": FrozenOrderedDict.of({
+                    "app": FrozenOrderedDict.of({
                         "status": "listed",
-                        "testcases": FrozenOrderedDict({
-                            "cases::first": FrozenOrderedDict({
-                                "filter-match": FrozenOrderedDict({
+                        "testcases": FrozenOrderedDict.of({
+                            "cases::first": FrozenOrderedDict.of({
+                                "filter-match": FrozenOrderedDict.of({
                                     "status": "matches",
                                 }),
                             }),
-                            "cases::other": FrozenOrderedDict({
-                                "filter-match": FrozenOrderedDict({
+                            "cases::other": FrozenOrderedDict.of({
+                                "filter-match": FrozenOrderedDict.of({
                                     "status": "matches",
                                 }),
                             }),
@@ -271,11 +271,17 @@ CAUGHT: Final = mutation_report("src/lib.rs", "mutant", "CaughtMutant")
     "outcomes",
     FrozenList((
         FrozenList((
-            FrozenOrderedDict({"scenario": "Baseline", "summary": "Timeout"}),
+            FrozenOrderedDict.of({
+                "scenario": "Baseline",
+                "summary": "Timeout",
+            }),
             CAUGHT,
         )),
         FrozenList((
-            FrozenOrderedDict({"scenario": "Baseline", "summary": "Success"}),
+            FrozenOrderedDict.of({
+                "scenario": "Baseline",
+                "summary": "Success",
+            }),
             mutation_report("src/lib.rs", "mutant", "Failure"),
         )),
     )),
@@ -283,10 +289,10 @@ CAUGHT: Final = mutation_report("src/lib.rs", "mutant", "CaughtMutant")
 def test_a_failed_trial_or_baseline_makes_the_run_incomplete(
     outcomes: Sequence[Mapping[str, object]],
 ) -> None:
-    texts = FrozenOrderedDict({
+    texts = FrozenOrderedDict.of({
         "mutants.json": dumps(
             FrozenList((
-                FrozenOrderedDict({
+                FrozenOrderedDict.of({
                     "file": "src/lib.rs",
                     "name": "mutant",
                     "package": "app",
@@ -295,7 +301,7 @@ def test_a_failed_trial_or_baseline_makes_the_run_incomplete(
             default=dict,
         ),
         "outcomes.json": dumps(
-            FrozenOrderedDict({"outcomes": outcomes}),
+            FrozenOrderedDict.of({"outcomes": outcomes}),
             default=dict,
         ),
     })
@@ -304,12 +310,12 @@ def test_a_failed_trial_or_baseline_makes_the_run_incomplete(
         "Found 1 issues",
     )
     complete = FrozenList((
-        FrozenOrderedDict({"scenario": "Baseline", "summary": "Success"}),
+        FrozenOrderedDict.of({"scenario": "Baseline", "summary": "Success"}),
         CAUGHT,
     ))
-    finished = texts | FrozenOrderedDict({
+    finished = texts | FrozenOrderedDict.of({
         "outcomes.json": dumps(
-            FrozenOrderedDict({"outcomes": complete}),
+            FrozenOrderedDict.of({"outcomes": complete}),
             default=dict,
         ),
     })
@@ -317,17 +323,17 @@ def test_a_failed_trial_or_baseline_makes_the_run_incomplete(
 
 
 def test_a_passed_test_with_output_is_evidence() -> None:
-    texts = FrozenOrderedDict({
+    texts = FrozenOrderedDict.of({
         "exceptions.toml": entry("cases::first", rule="flaky"),
         "junit.xml": junit(case("cases::first", "system-out")),
         "report.json": dumps(
-            FrozenOrderedDict({
-                "rust-suites": FrozenOrderedDict({
-                    "app": FrozenOrderedDict({
+            FrozenOrderedDict.of({
+                "rust-suites": FrozenOrderedDict.of({
+                    "app": FrozenOrderedDict.of({
                         "status": "listed",
-                        "testcases": FrozenOrderedDict({
-                            "cases::first": FrozenOrderedDict({
-                                "filter-match": FrozenOrderedDict({
+                        "testcases": FrozenOrderedDict.of({
+                            "cases::first": FrozenOrderedDict.of({
+                                "filter-match": FrozenOrderedDict.of({
                                     "status": "matches",
                                 }),
                             }),

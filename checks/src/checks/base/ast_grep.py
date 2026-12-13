@@ -57,7 +57,7 @@ class Item:
 class Scanned:
     report: str
     files: FrozenList[str]
-    rules: FrozenOrderedSet[str] = field(default_factory=FrozenOrderedSet)
+    rules: FrozenOrderedSet[str] = field(default_factory=FrozenOrderedSet[str])
     items: str = ""
 
 
@@ -76,7 +76,7 @@ class Grammar:
     suffixes: FrozenOrderedSet[str]
 
 
-GRAMMARS: Final = FrozenOrderedDict({
+GRAMMARS: Final = FrozenOrderedDict.of({
     "python": Grammar(
         language="python",
         suffixes=FrozenOrderedSet((".py", ".pyi")),
@@ -282,7 +282,7 @@ def parsed(
 
 
 def at_threshold(found: Sequence[Match]) -> FrozenList[Match]:
-    in_file = FrozenOrderedDict[tuple[str, str], int](
+    in_file = FrozenOrderedDict.of(
         Counter((match.rule, match.path) for match in found),
     )
     return FrozenList(

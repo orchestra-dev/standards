@@ -324,7 +324,7 @@ def installed(pin: PinName, *, script: str, install: str) -> Tool:
     )
 
 
-PROJECT_TOOLS: Final = FrozenOrderedDict({
+PROJECT_TOOLS: Final = FrozenOrderedDict.of({
     "vitest": FrozenList((
         installed(
             "VITEST",
@@ -1059,7 +1059,7 @@ def resolved(oxlint: OxlintRun, *, paths: Sequence[str]) -> Verdict:
         standard=STANDARD_POLICY,
         decoders=DECODERS,
         paths=paths,
-        resolved=FrozenOrderedDict({
+        resolved=FrozenOrderedDict.of({
             OXLINT: project_config.as_posix(),
             f"{OXLINT}#inspection": inspection.as_posix(),
             f"{STANDARD}/{OXLINT}": standard_config.as_posix(),
@@ -1183,7 +1183,7 @@ def layer_map(
 def compiler_scope(oxlint: OxlintRun) -> FrozenList[str] | Verdict:
     context = oxlint.context
     compiler = (*effect_tsgo(context, tools=oxlint.tools), "--pretty", "false")
-    scope = FrozenOrderedDict({
+    scope = FrozenOrderedDict.of({
         "--listFilesOnly": Path(context.logs, "compiler-files.txt"),
         "--showConfig": Path(context.logs, "compiler-resolved.json"),
     })
@@ -1213,7 +1213,7 @@ def launcher_of(context: Context, *, launch: Launch, program: str) -> str:
 
 @failing(Verdict)
 def tsgolint_launcher(context: Context) -> str | Verdict:
-    scripts = FrozenOrderedDict({"PATH": str(Path(executable).parent)})
+    scripts = FrozenOrderedDict.of({"PATH": str(Path(executable).parent)})
     return context.tools.locate(
         ProgramLookup(program=TSGOLINT, environment=scripts),
     ) or Verdict(
@@ -1234,7 +1234,7 @@ def type_aware(
 ) -> Steps[FrozenOrderedDict[str, str], Verdict]:
     context = oxlint.context
     if not Path(context.project, COMPILER).is_file():
-        return FrozenOrderedDict({TSGOLINT_PATH: tsgolint})
+        return FrozenOrderedDict.of({TSGOLINT_PATH: tsgolint})
     launcher = yield from settled(tsgolint_launcher(context))
     included, resolved = yield from settled(compiler_scope(oxlint))
     launch = Launch(
@@ -1243,7 +1243,7 @@ def type_aware(
         included=included,
         resolved=resolved,
     )
-    return FrozenOrderedDict({
+    return FrozenOrderedDict.of({
         TSGOLINT_PATH: launcher_of(context, launch=launch, program=launcher),
     })
 
@@ -1736,10 +1736,10 @@ def knip_reported(
     return found.value
 
 
-KNIP_AUDITS: Final = FrozenOrderedDict[str, tuple[KnipMode, FrozenList[str]]]({
-    "knip-audit.json": ("production", FrozenList(("--production",))),
-    "knip-tests-audit.json": ("tests", FrozenList()),
-})
+KNIP_AUDITS: Final = FrozenOrderedDict[str, tuple[KnipMode, FrozenList[str]]]((
+    ("knip-audit.json", ("production", FrozenList(("--production",)))),
+    ("knip-tests-audit.json", ("tests", FrozenList())),
+))
 
 
 def knip_audited(knip_run: KnipRun) -> Outcome | Verdict:
@@ -2136,7 +2136,7 @@ PACKAGE_CHECKS: Final = FrozenList((
 ))
 
 
-SHIPPED: Final = FrozenOrderedDict({
+SHIPPED: Final = FrozenOrderedDict.of({
     "format": ("tools", OXFMT_CONFIG),
     "lint": ("tools", OXLINT, SHELL),
     "types": ("tools", "tsconfig.base.json"),
@@ -2153,7 +2153,7 @@ SHIPPED: Final = FrozenOrderedDict({
 })
 
 
-OWN_CONFIGS: Final = FrozenOrderedDict({
+OWN_CONFIGS: Final = FrozenOrderedDict.of({
     "format": format_scopes.CONFIGS,
     "lint": (OXLINT,),
     "unused": knip.CONFIGS,
@@ -2217,7 +2217,7 @@ def taught(standards: str) -> Teaching:
         configs=FrozenList((
             Path(standards, RULES_FOLDER, SGCONFIG).as_posix(),
         )),
-        guided=FrozenOrderedDict({**layering.GUIDANCE, **knip.GUIDANCE}),
+        guided=FrozenOrderedDict.of({**layering.GUIDANCE, **knip.GUIDANCE}),
     )
 
 

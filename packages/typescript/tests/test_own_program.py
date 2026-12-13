@@ -19,7 +19,7 @@ RUN: Final = 'spawn("node", ["dist/cli.js"]);\n'
 def checked(root: Path, *, runs: int, declared: str) -> Verdict:
     project = tracked_project(
         root / "work",
-        files=FrozenOrderedDict({
+        files=FrozenOrderedDict.of({
             "checks.toml": declared,
             SUITE: f'import {{ spawn }} from "node:child_process";\n{RUN * runs}',
         }),

@@ -278,7 +278,7 @@ def scoped_bindings(node: AST, *, outer: Bindings) -> Bindings:
         *chain.from_iterable(map(declarations, nodes)),
         *type_parameters(node),
     ))
-    visible = FrozenOrderedDict(outer) | declared
+    visible = FrozenOrderedDict.of(outer) | declared
     parameters = FrozenOrderedDict(parameter_bindings(node, visible=visible))
     _, found = reduce(
         bound,

@@ -96,7 +96,7 @@ NO_UVX: Final = Verdict(
     status=Skipped(reason=Reason(text="uvx not installed", fix="install uvx")),
 )
 RULE_CASES: Final = "rule-cases"
-FETCHED: Final[FrozenOrderedDict[str, PinName]] = FrozenOrderedDict({
+FETCHED: Final[FrozenOrderedDict[str, PinName]] = FrozenOrderedDict.of({
     "actionlint": "ACTIONLINT",
     "shellcheck": "SHELLCHECK",
 })
@@ -1284,13 +1284,13 @@ def repository_checks(
     rule_config: Sequence[Config] = (),
     shipped: Sequence[str] = (),
 ) -> FrozenList[Check]:
-    worktree_checks = FrozenOrderedDict[str, WholeStep]({
-        "doc-links": partial(documented, check="doc-links", judge=linked),
-        "glossary": partial(documented, check="glossary", judge=defined),
-        "markdown": partial(documented, check="markdown", judge=budgeted),
-        "mode": executable,
-        "parts": covered,
-    })
+    worktree_checks = FrozenOrderedDict[str, WholeStep]((
+        ("doc-links", partial(documented, check="doc-links", judge=linked)),
+        ("glossary", partial(documented, check="glossary", judge=defined)),
+        ("markdown", partial(documented, check="markdown", judge=budgeted)),
+        ("mode", executable),
+        ("parts", covered),
+    ))
     return FrozenList((
         Check(
             name="exceptions",

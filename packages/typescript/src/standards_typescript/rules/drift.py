@@ -64,7 +64,7 @@ TYPESCRIPT_FILES: Final = FrozenList((
     "vite.config.ts",
 ))
 
-PRINTED_PLUGIN_NAMES: Final = FrozenOrderedDict({
+PRINTED_PLUGIN_NAMES: Final = FrozenOrderedDict.of({
     "jsx_a11y": "jsx-a11y",
     "react_perf": "react-perf",
 })

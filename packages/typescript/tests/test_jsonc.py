@@ -15,7 +15,7 @@ def test_jsonc_preserves_comment_markers_and_commas_in_strings() -> None:
     assert decode_json(
         json_source(source),
         schema=dict[str, list[list[str]]],
-    ) == FrozenOrderedDict({
+    ) == FrozenOrderedDict.of({
         "paths": [["a,]", "https://a/b/*x*/", 'quoted"://']],
     })
 

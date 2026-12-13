@@ -355,7 +355,7 @@ def taught(
             for source in (*every_source(found), *project_sources(local))
             if source.rule not in off
         ),
-        profiles=FrozenOrderedDict({
+        profiles=FrozenOrderedDict.of({
             **{
                 language: teaching.profiles
                 for language, teaching in found.items()

@@ -27,7 +27,7 @@ from standards_testkit.worktrees import repository, write
 CASE: Final = Case(
     rule="F401",
     check="lint",
-    files=FrozenOrderedDict({"src/a.py": "import os\n"}),
+    files=FrozenOrderedDict.of({"src/a.py": "import os\n"}),
     record="unused-import",
 )
 
@@ -35,7 +35,7 @@ CASE: Final = Case(
 def recording(version: str) -> str:
     return encoded(
         Recording(
-            tools=FrozenOrderedDict({"OXLINT": version}),
+            tools=FrozenOrderedDict.of({"OXLINT": version}),
             outputs=FrozenOrderedDict(),
         ),
     )
@@ -44,7 +44,7 @@ def recording(version: str) -> str:
 def test_a_recording_gives_each_output_with_its_status(tmp_path: Path) -> None:
     write(
         tmp_path,
-        files=FrozenOrderedDict({
+        files=FrozenOrderedDict.of({
             "bitwise.json": (
                 '{"tools": {}, "outputs":'
                 ' {"oxlint.json": {"status": 1, "text": "{}"}}}'
@@ -52,7 +52,7 @@ def test_a_recording_gives_each_output_with_its_status(tmp_path: Path) -> None:
         }),
     )
 
-    assert recorded(tmp_path, name="bitwise") == FrozenOrderedDict({
+    assert recorded(tmp_path, name="bitwise") == FrozenOrderedDict.of({
         "oxlint.json": Recorded(output="{}", status=1),
     })
     assert recorded(tmp_path, name="missing") == EMPTY_MAPPING
@@ -64,7 +64,7 @@ def test_only_a_recording_made_with_another_version_is_stale(
     pinned = PINS.OXLINT
     write(
         tmp_path,
-        files=FrozenOrderedDict({
+        files=FrozenOrderedDict.of({
             "old.json": recording("0.1"),
             "new.json": recording(pinned),
         }),
@@ -94,8 +94,11 @@ def test_watching_keeps_each_run_under_the_files_its_argv_names() -> None:
         )
         == "ruff"
     )
-    texts = FrozenOrderedDict({"out.json": b"/l/ruff.json x", "none.json": b""})
-    assert statuses_of(watch.seen, texts=texts) == FrozenOrderedDict({
+    texts = FrozenOrderedDict.of({
+        "out.json": b"/l/ruff.json x",
+        "none.json": b"",
+    })
+    assert statuses_of(watch.seen, texts=texts) == FrozenOrderedDict.of({
         "out.json": 1,
         "ruff": 1,
         "json": 1,
@@ -114,7 +117,7 @@ def test_watching_keeps_each_run_under_the_output_it_writes() -> None:
         output="/l/ast-grep-0.jsonl",
     )
     done = watch.tools().run(invocation)
-    texts = FrozenOrderedDict({"ast-grep-0.jsonl": b""})
+    texts = FrozenOrderedDict.of({"ast-grep-0.jsonl": b""})
     found = statuses_of(watch.seen, texts=texts)
     assert found.get("ast-grep-0.jsonl") == done.status
 
@@ -123,7 +126,7 @@ def test_the_language_runs_the_check_in_process_through_its_tools(
     tmp_path: Path,
 ) -> None:
     work = repository(tmp_path)
-    write(work, files=FrozenOrderedDict({"pyproject.toml": "[project]\n"}))
+    write(work, files=FrozenOrderedDict.of({"pyproject.toml": "[project]\n"}))
     watch = Watch(AT_PINS)
     logs = check_run("python")(work, check="lint", tools=watch.tools())
     assert Path(logs).is_dir()
@@ -141,7 +144,7 @@ def logging(tmp_path: Path, edit: str = "") -> CheckRun:
         _ = (logs / "ruff.json").write_bytes(done.stdout)
         write(
             project,
-            files=FrozenOrderedDict({edit: "changed\n"})
+            files=FrozenOrderedDict.of({edit: "changed\n"})
             if edit
             else EMPTY_MAPPING,
         )
@@ -156,12 +159,12 @@ def test_recording_a_case_keeps_its_outputs_with_the_pinned_versions(
     work = repository(tmp_path)
     prepared = Spy[Path]()
     recorder = Recorder(
-        laid=lambda case: FrozenOrderedDict({
+        laid=lambda case: FrozenOrderedDict.of({
             "pyproject.toml": "[project]\n",
             **case.files,
         }),
         folder=work,
-        outputs=FrozenOrderedDict({
+        outputs=FrozenOrderedDict.of({
             "ruff.json": ("RUFF",),
             "absent.json": ("OXLINT",),
         }),
@@ -179,8 +182,8 @@ def test_recording_a_case_keeps_its_outputs_with_the_pinned_versions(
     assert names == ("unused-import",)
     assert prepared.seen() == (tmp_path / "s/unused-import/project",)
     assert decoded((work / "unused-import.json").read_text()) == Recording(
-        tools=FrozenOrderedDict({"RUFF": PINS.RUFF}),
-        outputs=FrozenOrderedDict({
+        tools=FrozenOrderedDict.of({"RUFF": PINS.RUFF}),
+        outputs=FrozenOrderedDict.of({
             "ruff.json": Output(status=1, text="/project/src/a.py lint"),
         }),
     )

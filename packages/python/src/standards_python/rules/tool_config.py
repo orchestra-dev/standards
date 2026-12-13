@@ -42,7 +42,7 @@ RUFF_EXCLUDED: Final = f"extend-exclude = {dumps(DATA_FOLDERS)}"
 
 def with_ignore(rules: Ignores, entry: ExceptionEntry) -> Ignores:
     known = rules.get(str(entry.path), FrozenList())
-    return rules | FrozenOrderedDict({
+    return rules | FrozenOrderedDict.of({
         str(entry.path): FrozenList((*known, entry.rule)),
     })
 
@@ -140,7 +140,7 @@ def basedpyright_config(
             return Ok(
                 dumps(
                     settings
-                    | FrozenOrderedDict({
+                    | FrozenOrderedDict.of({
                         "extraPaths": FrozenList(extra_paths),
                     }),
                     default=dict,

@@ -877,7 +877,7 @@ def placed(
 ) -> FrozenOrderedDict[str, FrozenList[values.Finding]] | None:
     verdict = ran.verdict
     if verdict.owned:
-        return FrozenOrderedDict(verdict.owned)
+        return FrozenOrderedDict.of(verdict.owned)
     own = FrozenOrderedSet(place_of(each) for each in ran.ran)
     found = FrozenList(
         (
@@ -914,7 +914,7 @@ def charged(
     verdict = ran.verdict
     return replace(
         verdict,
-        owned=FrozenOrderedDict(found),
+        owned=FrozenOrderedDict.of(found),
         passed=FrozenList(
             FrozenOrderedSet((
                 *verdict.passed,

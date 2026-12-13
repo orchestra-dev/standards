@@ -25,10 +25,10 @@ def checked(paths: Sequence[str], texts: Mapping[str, str]) -> Outcome:
 
 
 def findings(source: str, exceptions: str | None = None) -> FrozenList[str]:
-    texts = FrozenOrderedDict({
+    texts = FrozenOrderedDict.of({
         "m.py": source,
         **(
-            FrozenOrderedDict({"exceptions.toml": exceptions})
+            FrozenOrderedDict.of({"exceptions.toml": exceptions})
             if exceptions is not None
             else EMPTY_MAPPING
         ),
@@ -43,7 +43,7 @@ def findings(source: str, exceptions: str | None = None) -> FrozenList[str]:
 
 
 def test_clean_file() -> None:
-    outcome = checked(("m.py",), FrozenOrderedDict({"m.py": "x = (1, 2)\n"}))
+    outcome = checked(("m.py",), FrozenOrderedDict.of({"m.py": "x = (1, 2)\n"}))
     assert FrozenList(outcome.lines) == ("All checks passed",)
     assert outcome.status == 0
 
@@ -181,7 +181,7 @@ def test_findings_outside_any_exception_are_reported(
 
 
 def test_summary_counts_every_file() -> None:
-    texts = FrozenOrderedDict({"a.py": "x = {1}\n", "b.py": "y = set()\n"})
+    texts = FrozenOrderedDict.of({"a.py": "x = {1}\n", "b.py": "y = set()\n"})
     outcome = checked(("a.py", "b.py"), texts)
     assert FrozenList(outcome.lines) == (
         f"a.py:1:5: IMM004 a set literal {HASHED}",
@@ -207,12 +207,12 @@ def test_a_call_in_an_annotation_is_reported_once() -> None:
 
 def test_syntax_errors_name_the_file() -> None:
     with pytest.raises(SyntaxError) as error:
-        _ = checked(("bad.py",), FrozenOrderedDict({"bad.py": "def (:\n"}))
+        _ = checked(("bad.py",), FrozenOrderedDict.of({"bad.py": "def (:\n"}))
     assert error.value.filename == "bad.py"
 
 
 def test_exception_globs_may_contain_colons() -> None:
-    texts = FrozenOrderedDict({
+    texts = FrozenOrderedDict.of({
         "c:x/m.py": "x = {1}\n",
         "exceptions.toml": entry("c:x/*.py", rule="IMM004"),
     })

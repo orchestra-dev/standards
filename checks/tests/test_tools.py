@@ -88,7 +88,7 @@ def test_a_mismatch_names_the_tool_the_pin_and_the_install_command() -> None:
 
 
 def test_windows_caches_under_the_local_app_data() -> None:
-    variables = FrozenOrderedDict({
+    variables = FrozenOrderedDict.of({
         "LOCALAPPDATA": "/local",
         "XDG_CACHE_HOME": "/xdg",
     })
@@ -101,11 +101,11 @@ def test_windows_caches_under_the_local_app_data() -> None:
 
 
 def test_without_a_cache_variable_the_cache_is_in_the_home() -> None:
-    empty = FrozenOrderedDict({"LOCALAPPDATA": "", "XDG_CACHE_HOME": ""})
+    empty = FrozenOrderedDict.of({"LOCALAPPDATA": "", "XDG_CACHE_HOME": ""})
     expected = ("/home", ".cache", "standards")
     assert cache_parts(empty, home="/home", windows=True) == expected
     assert cache_parts(
-        FrozenOrderedDict({"LOCALAPPDATA": "/local"}),
+        FrozenOrderedDict.of({"LOCALAPPDATA": "/local"}),
         home="/home",
         windows=False,
     ) == (expected)

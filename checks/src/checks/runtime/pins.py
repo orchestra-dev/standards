@@ -107,4 +107,4 @@ def interpreter(shell: Shell, *, pins: Pins) -> str | None:
 
 
 def selected(pins: Pins) -> FrozenOrderedDict[str, str]:
-    return FrozenOrderedDict({"UV_PYTHON": pins.PYTHON})
+    return FrozenOrderedDict.of({"UV_PYTHON": pins.PYTHON})

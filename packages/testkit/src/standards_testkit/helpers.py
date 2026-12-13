@@ -39,7 +39,7 @@ STANDARDS: Final = next(
 
 
 def git_environment(path: str = defpath) -> FrozenOrderedDict[str, str]:
-    return FrozenOrderedDict({
+    return FrozenOrderedDict.of({
         "PATH": path,
         "GIT_CONFIG_GLOBAL": devnull,
         "GIT_CONFIG_NOSYSTEM": "1",

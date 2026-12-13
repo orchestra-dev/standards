@@ -28,7 +28,7 @@ type Project = Mapping[str, str]
 type Judge = Callable[[Case, Project], Result[Outcome, Malformed]]
 
 INSPECTION: Final = "oxlint.inspection.json"
-RESOLVED: Final = FrozenOrderedDict({
+RESOLVED: Final = FrozenOrderedDict.of({
     typescript.OXLINT: "oxlint.project.json",
     f"{typescript.OXLINT}#inspection": INSPECTION,
     f"{typescript.STANDARD}/{typescript.OXLINT}": "oxlint.standard.json",
@@ -215,15 +215,15 @@ def policed(case: Case, project: Project) -> Result[Outcome, Malformed]:
     )
 
 
-JUDGES: Final = FrozenOrderedDict[str, Judge]({
-    "exceptions": policed,
-    "format": formatted,
-    "lint": linted,
-    "rules": scanned,
-    "types": typed,
-    "unused": unused,
-    "unused-tests": unused_tests,
-})
+JUDGES: Final = FrozenOrderedDict[str, Judge]((
+    ("exceptions", policed),
+    ("format", formatted),
+    ("lint", linted),
+    ("rules", scanned),
+    ("types", typed),
+    ("unused", unused),
+    ("unused-tests", unused_tests),
+))
 
 
 def judged(case: Case, project: Project) -> Outcome:

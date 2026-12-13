@@ -29,10 +29,10 @@ class Recording:
 
 
 def encoded(recording: Recording) -> str:
-    fields = FrozenOrderedDict({
+    fields = FrozenOrderedDict.of({
         "tools": recording.tools,
-        "outputs": FrozenOrderedDict({
-            name: FrozenOrderedDict({
+        "outputs": FrozenOrderedDict.of({
+            name: FrozenOrderedDict.of({
                 "status": output.status,
                 "text": output.text,
             })
@@ -109,7 +109,7 @@ def recording_of(
         case Ok(written):
             return Ok(
                 Recording(
-                    tools=FrozenOrderedDict({
+                    tools=FrozenOrderedDict.of({
                         pin: versions.version(pin)
                         for name, pins in outputs.items()
                         if name in texts
@@ -132,7 +132,7 @@ def overlaid(
 ) -> FrozenOrderedDict[str, str]:
     return FrozenOrderedDict(
         (path, text)
-        for path, text in (FrozenOrderedDict(baseline) | files).items()
+        for path, text in (FrozenOrderedDict.of(baseline) | files).items()
         if path not in removed
     )
 

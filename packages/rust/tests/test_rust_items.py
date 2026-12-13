@@ -28,7 +28,10 @@ NAMED: Final = (
 def test_an_attribute_s_finding_is_named_by_the_item_it_precedes(
     tmp_path: Path,
 ) -> None:
-    files = FrozenOrderedDict({"src/lib.rs": LIBRARY, "exceptions.toml": NAMED})
+    files = FrozenOrderedDict.of({
+        "src/lib.rs": LIBRARY,
+        "exceptions.toml": NAMED,
+    })
     rules = ("construct-derive", "cfg-predicate")
     assert (
         reported_findings(

@@ -9,7 +9,7 @@ TESTS: Final = "tests/test_core.py"
 
 
 def found(path: str, text: str) -> FrozenList[str] | None:
-    sources = FrozenOrderedDict({path: text})
+    sources = FrozenOrderedDict.of({path: text})
     side = "tests" if path == TESTS else "sources"
     return findings(side, paths=(path,), sources=sources)
 

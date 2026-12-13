@@ -62,12 +62,12 @@ def launcher_of(project: Path, source: str) -> Path:
     merged = project / "merged.json"
     _ = merged.write_text(
         dumps(
-            FrozenOrderedDict({
+            FrozenOrderedDict.of({
                 "extends": FrozenList((
                     f"{root}/tsconfig.json",
                     "/standard/tsconfig.base.json",
                 )),
-                "compilerOptions": FrozenOrderedDict({
+                "compilerOptions": FrozenOrderedDict.of({
                     "typeRoots": FrozenList((f"{root}/node_modules/@types",)),
                 }),
             }),
@@ -81,7 +81,7 @@ def launcher_of(project: Path, source: str) -> Path:
     _ = resolved.write_text('{"files": []}')
     _ = (project / "launcher.json").write_text(
         dumps(
-            FrozenOrderedDict({
+            FrozenOrderedDict.of({
                 "binary": str(fake_tsgolint(project)),
                 "merged": str(merged),
                 "included": str(included),
@@ -100,10 +100,10 @@ def test_checks_tsgolint_runs_tsgolint_over_the_merged_compiler_config(
     root = project.as_posix()
     source = f"{root}/src/a.ts"
     launcher = launcher_of(project, source)
-    payload: JsonValue = FrozenOrderedDict({
+    payload: JsonValue = FrozenOrderedDict.of({
         "version": 2,
         "configs": FrozenList((
-            FrozenOrderedDict({
+            FrozenOrderedDict.of({
                 "file_paths": FrozenList((source,)),
                 "rules": FrozenList(),
             }),

@@ -33,7 +33,7 @@ from checks.base.items import UNNAMED
 from checks.runtime.payloads import ExceptionDocument, exceptions_file
 from tests.texts import glob
 
-CATALOGS: Final = FrozenOrderedDict({"go": catalog("go", entries=())})
+CATALOGS: Final = FrozenOrderedDict.of({"go": catalog("go", entries=())})
 
 NEEDS: Final = (
     "needs a path, a rule and a reason; fix: give it a non-empty `path`,"
@@ -97,7 +97,7 @@ def test_an_exception_leaves_other_rules_and_paths(
 def parse_entry(index: int, fields: TomlValue) -> Result[ExceptionEntry, Issue]:
     document = ok(
         decoded_json(
-            dumps(FrozenOrderedDict({"exception": (fields,)}), default=dict),
+            dumps(FrozenOrderedDict.of({"exception": (fields,)}), default=dict),
             ExceptionDocument,
         ),
     )
@@ -106,7 +106,7 @@ def parse_entry(index: int, fields: TomlValue) -> Result[ExceptionEntry, Issue]:
 
 
 def test_parse_entry_strips_fields() -> None:
-    fields: TomlValue = FrozenOrderedDict({
+    fields: TomlValue = FrozenOrderedDict.of({
         "path": " src/** ",
         "rule": " E501",
         "reason": "long ",
@@ -117,7 +117,7 @@ def test_parse_entry_strips_fields() -> None:
 
 
 def test_parse_entry_rejects_unknown_keys_in_order() -> None:
-    fields: TomlValue = FrozenOrderedDict({
+    fields: TomlValue = FrozenOrderedDict.of({
         "path": "a",
         "rule": "b",
         "reason": "c",
@@ -137,7 +137,7 @@ def test_parse_entry_rejects_unknown_keys_in_order() -> None:
 
 
 def test_parse_entry_reports_a_path_that_is_no_glob() -> None:
-    fields: TomlValue = FrozenOrderedDict({
+    fields: TomlValue = FrozenOrderedDict.of({
         "path": "../a.py",
         "rule": "b",
         "reason": "c",
@@ -155,7 +155,7 @@ def test_parse_entry_reports_a_path_that_is_no_glob() -> None:
 
 
 def test_an_unused_exception_keeps_the_names_it_covers() -> None:
-    fields: TomlValue = FrozenOrderedDict({
+    fields: TomlValue = FrozenOrderedDict.of({
         "path": "a.py",
         "rule": "unused",
         "reason": "r",
@@ -184,7 +184,7 @@ def test_an_unused_exception_keeps_the_names_it_covers() -> None:
     )),
 )
 def test_names_must_be_a_list_of_item_paths(names: TomlValue) -> None:
-    fields: TomlValue = FrozenOrderedDict({
+    fields: TomlValue = FrozenOrderedDict.of({
         "path": "a.py",
         "rule": "unused",
         "reason": "r",
@@ -203,7 +203,7 @@ def test_names_must_be_a_list_of_item_paths(names: TomlValue) -> None:
 
 
 def test_a_counted_exception_keeps_its_count() -> None:
-    fields: TomlValue = FrozenOrderedDict({
+    fields: TomlValue = FrozenOrderedDict.of({
         "path": "game/**",
         "rule": "game-boundary",
         "reason": "r",
@@ -223,7 +223,7 @@ def test_a_counted_exception_keeps_its_count() -> None:
 def test_a_count_must_be_a_whole_number_of_at_least_one(
     count: TomlValue,
 ) -> None:
-    fields: TomlValue = FrozenOrderedDict({
+    fields: TomlValue = FrozenOrderedDict.of({
         "path": "a.rs",
         "rule": "api",
         "reason": "r",
@@ -272,7 +272,7 @@ def test_a_count_on_an_ast_grep_rule_is_valid() -> None:
 
 
 def test_a_manifest_exception_keeps_its_binaries_and_dependencies() -> None:
-    fields: TomlValue = FrozenOrderedDict({
+    fields: TomlValue = FrozenOrderedDict.of({
         "path": "package.json",
         "rule": "unused",
         "reason": "r",
@@ -292,7 +292,7 @@ def test_a_manifest_exception_keeps_its_binaries_and_dependencies() -> None:
 
 @pytest.mark.parametrize("key", FrozenList(("binaries", "dependencies")))
 def test_manifest_names_must_be_a_list_of_names(key: str) -> None:
-    fields: TomlValue = FrozenOrderedDict({
+    fields: TomlValue = FrozenOrderedDict.of({
         "path": "package.json",
         "rule": "unused",
         "reason": "r",
@@ -318,7 +318,7 @@ def test_a_manifest_exception_covers_no_finding_on_its_path() -> None:
 
 
 def test_any_rule_s_exception_keeps_the_names_it_covers() -> None:
-    fields: TomlValue = FrozenOrderedDict({
+    fields: TomlValue = FrozenOrderedDict.of({
         "path": "a.py",
         "rule": "E501",
         "reason": "r",
@@ -337,9 +337,9 @@ def test_any_rule_s_exception_keeps_the_names_it_covers() -> None:
 @pytest.mark.parametrize(
     "fields",
     FrozenList((
-        FrozenOrderedDict({"path": "a", "rule": "b"}),
-        FrozenOrderedDict({"path": "a", "rule": "b", "reason": " "}),
-        FrozenOrderedDict({"path": "a", "rule": 1, "reason": "c"}),
+        FrozenOrderedDict.of({"path": "a", "rule": "b"}),
+        FrozenOrderedDict.of({"path": "a", "rule": "b", "reason": " "}),
+        FrozenOrderedDict.of({"path": "a", "rule": 1, "reason": "c"}),
         "not a table",
     )),
 )

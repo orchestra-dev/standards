@@ -220,7 +220,9 @@ def table(
     value: Mapping[str, JsonValue] | None,
 ) -> FrozenOrderedDict[str, JsonValue]:
     return (
-        FrozenOrderedDict(value) if value is not None else FrozenOrderedDict()
+        FrozenOrderedDict.of(value)
+        if value is not None
+        else FrozenOrderedDict()
     )
 
 

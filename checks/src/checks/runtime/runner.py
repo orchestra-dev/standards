@@ -486,7 +486,7 @@ def pinned_command(
     path = pinned.get("PATH", "")
     env = (
         pinned
-        | FrozenOrderedDict({"PATH": f"{host.interpreter}{pathsep}{path}"})
+        | FrozenOrderedDict.of({"PATH": f"{host.interpreter}{pathsep}{path}"})
         if host.interpreter
         else pinned
     )

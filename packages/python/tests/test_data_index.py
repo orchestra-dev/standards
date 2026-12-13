@@ -34,7 +34,7 @@ from standards_python.rules.data_index import (
     type_contexts,
 )
 
-MODULES: Final = FrozenOrderedDict({
+MODULES: Final = FrozenOrderedDict.of({
     "re": "re",
     "typing": "typing",
     "typing_extensions": "typing_extensions",
@@ -73,7 +73,7 @@ def contexts(text: str) -> FrozenList[str]:
     FrozenList((
         ("dict", EMPTY_MAPPING, "class"),
         ("value", EMPTY_MAPPING, ""),
-        ("value", FrozenOrderedDict({"value": "re.compile"}), "re.compile"),
+        ("value", FrozenOrderedDict.of({"value": "re.compile"}), "re.compile"),
         ("typing.List", MODULES, "typing.List"),
         ("typing.List[int]", MODULES, "class"),
         ("value[0]", EMPTY_MAPPING, ""),
@@ -107,7 +107,7 @@ def test_is_type_reference(name: str, *, expected: bool) -> None:
 @pytest.mark.parametrize(
     ("text", "bindings", "expected"),
     FrozenList((
-        ("found", FrozenOrderedDict({"found": "pattern"}), "pattern"),
+        ("found", FrozenOrderedDict.of({"found": "pattern"}), "pattern"),
         ("found", EMPTY_MAPPING, ""),
         ("re.compile('a')", MODULES, "pattern"),
         ("re.search('a', b)", MODULES, "match"),
@@ -238,7 +238,7 @@ def test_assignments_bind_walrus_targets() -> None:
 
 def test_scope_sees_later_imports() -> None:
     tree = parse("Alias = typing.List\nimport typing\n")
-    assert scoped_bindings(tree, outer=EMPTY_MAPPING) == FrozenOrderedDict({
+    assert scoped_bindings(tree, outer=EMPTY_MAPPING) == FrozenOrderedDict.of({
         "Alias": "class",
         "typing": "typing",
     })
@@ -246,7 +246,7 @@ def test_scope_sees_later_imports() -> None:
 
 def test_scope_forgets_conflicting_bindings() -> None:
     tree = parse("import re\nfound = re.compile('a')\nfound = 1\n")
-    assert scoped_bindings(tree, outer=EMPTY_MAPPING) == FrozenOrderedDict({
+    assert scoped_bindings(tree, outer=EMPTY_MAPPING) == FrozenOrderedDict.of({
         "re": "re",
         "found": "",
     })
@@ -254,7 +254,7 @@ def test_scope_forgets_conflicting_bindings() -> None:
 
 def test_scope_forgets_bindings_that_disagree_with_earlier_ones() -> None:
     tree = parse("import re\nfound = 1\nfound = re.compile('a')\n")
-    assert scoped_bindings(tree, outer=EMPTY_MAPPING) == FrozenOrderedDict({
+    assert scoped_bindings(tree, outer=EMPTY_MAPPING) == FrozenOrderedDict.of({
         "re": "re",
         "found": "",
     })
@@ -264,7 +264,7 @@ def test_scope_keeps_agreeing_bindings() -> None:
     tree = parse(
         "import re\nfound = re.compile('a')\nfound = re.compile('b')\n",
     )
-    assert scoped_bindings(tree, outer=EMPTY_MAPPING) == FrozenOrderedDict({
+    assert scoped_bindings(tree, outer=EMPTY_MAPPING) == FrozenOrderedDict.of({
         "re": "re",
         "found": "pattern",
     })
@@ -276,8 +276,8 @@ def test_scope_binds_type_parameters_and_parameters() -> None:
     )
     assert scoped_bindings(
         function,
-        outer=FrozenOrderedDict({"re": "re"}),
-    ) == FrozenOrderedDict({
+        outer=FrozenOrderedDict.of({"re": "re"}),
+    ) == FrozenOrderedDict.of({
         "re": "re",
         "T": "class",
         "found": "match",
@@ -291,7 +291,7 @@ def test_scope_binds_type_parameters_and_parameters() -> None:
         ("[int, str]", EMPTY_MAPPING, True),
         ("(int, str)", EMPTY_MAPPING, True),
         ("[int, value]", EMPTY_MAPPING, False),
-        ("[int, int]", FrozenOrderedDict({"int": ""}), False),
+        ("[int, int]", FrozenOrderedDict.of({"int": ""}), False),
         ("int | str", EMPTY_MAPPING, True),
         ("int | value", EMPTY_MAPPING, False),
         ("value | int", EMPTY_MAPPING, False),
@@ -299,8 +299,8 @@ def test_scope_binds_type_parameters_and_parameters() -> None:
         ("value[int]", EMPTY_MAPPING, False),
         ("typing.List", MODULES, True),
         ("value.List", EMPTY_MAPPING, False),
-        ("Path", FrozenOrderedDict({"Path": "pathlib.Path"}), True),
-        ("KEY", FrozenOrderedDict({"KEY": "handlers.KEY"}), False),
+        ("Path", FrozenOrderedDict.of({"Path": "pathlib.Path"}), True),
+        ("KEY", FrozenOrderedDict.of({"KEY": "handlers.KEY"}), False),
     )),
 )
 def test_type_argument(
@@ -318,7 +318,7 @@ def test_type_argument(
         ("typing.List[int]", MODULES, True),
         ("typing.List[value]", MODULES, False),
         ("value.List[int]", EMPTY_MAPPING, False),
-        ("List[int]", FrozenOrderedDict({"List": "List"}), False),
+        ("List[int]", FrozenOrderedDict.of({"List": "List"}), False),
     )),
 )
 def test_imported_type_application(
@@ -342,7 +342,7 @@ def test_imported_type_application(
     )),
 )
 def test_imported_bases(text: str, expected: Sequence[str]) -> None:
-    bindings = FrozenOrderedDict({"pkg": "pkg", "Local": ".local.Local"})
+    bindings = FrozenOrderedDict.of({"pkg": "pkg", "Local": ".local.Local"})
     node = next(iter(parse(text).body))
     assert (
         FrozenList(

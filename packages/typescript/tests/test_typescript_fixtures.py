@@ -84,7 +84,7 @@ class Fixtures:
             *checks,
             project=project,
             mode=mode,
-            environment=FrozenOrderedDict({
+            environment=FrozenOrderedDict.of({
                 "XDG_CACHE_HOME": str(self.root / "cache"),
                 **self.path(),
             }),
@@ -94,7 +94,7 @@ class Fixtures:
         if self.blocked is None:
             return EMPTY_MAPPING
         inherited = getenv("PATH", defpath)
-        return FrozenOrderedDict({
+        return FrozenOrderedDict.of({
             "PATH": f"{self.blocked}{pathsep}{inherited}",
         })
 
@@ -262,7 +262,7 @@ def test_fixture_projects_share_a_baseline_and_isolate_changes(
     baseline = fixtures.project(COMPLIANT, NO_FILES)
     overlaid = fixtures.project(
         COMPLIANT,
-        FrozenOrderedDict({path: "export const extra = 1;\n"}),
+        FrozenOrderedDict.of({path: "export const extra = 1;\n"}),
     )
     assert git(overlaid, "rev-parse", "HEAD^") == git(
         baseline,
@@ -337,7 +337,7 @@ it.effect("checks the cases of a mode of the standard", () =>
   }),
 );
 """
-FULL_RUNS: Final = FrozenOrderedDict({
+FULL_RUNS: Final = FrozenOrderedDict.of({
     "packages/core/src/runs.test.ts": RUNS.replace("{fast}", "1000").replace(
         "{slow}",
         "1000",
@@ -365,7 +365,7 @@ TESTED_CHECKS: Final = FrozenList((*STATIC_CHECKS, "unused-tests", "test"))
 
 def assert_workflows_only_skipped(run: Checked) -> None:
     assert run.status == 0, run.failing()
-    assert run.failing() == FrozenOrderedDict({
+    assert run.failing() == FrozenOrderedDict.of({
         "workflows": Verdict(
             outcome="skip",
             summary="no workflows in .github/workflows",
@@ -447,7 +447,7 @@ def test_the_compliant_tree_passes_the_full_tests_and_mutation(
 ) -> None:
     project = fixtures.project(
         COMPLIANT,
-        FrozenOrderedDict({
+        FrozenOrderedDict.of({
             "packages/core/src/runs.test.ts": RUNS.replace(
                 "{fast}",
                 "1000",
@@ -467,14 +467,14 @@ def test_the_compliant_tree_passes_the_full_tests_and_mutation(
     assert "1 killed, 0 survived, 0 untested" in mutation.findings
 
 
-BROKEN: Final = FrozenOrderedDict({
+BROKEN: Final = FrozenOrderedDict.of({
     "format": "packages/core/src/tabbed.ts",
     "lint": "packages/core/src/masked.ts",
     "types": "packages/core/src/mistyped.ts",
     "unused": "packages/core/src/casing.ts",
     "exceptions": "packages/core/src/suppressed.ts",
 })
-BREAKS: Final = FrozenOrderedDict({
+BREAKS: Final = FrozenOrderedDict.of({
     "packages/core/src/tabbed.ts": (
         "export const double = (value: number): number => {\n"
         "\treturn value * 2;\n"
@@ -524,7 +524,7 @@ def test_a_tree_failing_unused_tests_fails_before_its_tests_run(
 ) -> None:
     run = fixtures.check(
         ("unused-tests", "test"),
-        FrozenOrderedDict({
+        FrozenOrderedDict.of({
             **OWN_VITEST,
             **FULL_RUNS,
             "packages/core/src/failing.test.ts": FAILING_TEST,
@@ -545,7 +545,7 @@ def test_an_uncovered_function_passes_mutation_with_its_counts_logged(
     uncovered = "packages/core/src/uncovered.ts"
     project = fixtures.project(
         COMPLIANT,
-        FrozenOrderedDict({
+        FrozenOrderedDict.of({
             uncovered: (
                 "export const empty = (text: string) => text.length === 0;\n"
             ),
@@ -610,7 +610,7 @@ def test_a_mutation_run_killed_partway_leaves_the_sources_unchanged(
     config = (TYPESCRIPT / "stryker.config.json").read_text(encoding="utf-8")
     project = fixtures.project(
         COMPLIANT,
-        FrozenOrderedDict({
+        FrozenOrderedDict.of({
             "stryker.config.json": config.replace(
                 "{",
                 '{\n  "inPlace": true,',

@@ -81,7 +81,7 @@ def verdicts(
 ) -> FrozenOrderedDict[str, tuple[str, int]]:
     write(
         tmp_path,
-        files=FrozenOrderedDict({
+        files=FrozenOrderedDict.of({
             "bin/uvx": UVX_ON_THE_MACHINE,
             "bin/shellcheck": MACHINE_TOOL,
             "bin/pyflakes": MACHINE_TOOL,
@@ -89,7 +89,9 @@ def verdicts(
     )
     for tool in ("uvx", "shellcheck", "pyflakes"):
         (tmp_path / "bin" / tool).chmod(0o755)
-    path = f"{tmp_path / 'bin'}:{FrozenOrderedDict(os.environ).get('PATH', '')}"
+    path = (
+        f"{tmp_path / 'bin'}:{FrozenOrderedDict.of(os.environ).get('PATH', '')}"
+    )
     return FrozenOrderedDict(
         (checkout, verdict(tmp_path / checkout, files=files, path=path))
         for checkout, files in projects.items()
@@ -102,19 +104,19 @@ def test_the_pinned_tools_check_workflows_whatever_the_machine_has(
     workflow = ".github/workflows/ci.yml"
     assert verdicts(
         tmp_path,
-        FrozenOrderedDict({
-            "job": FrozenOrderedDict({workflow: RUNNER_IN_JOB_ENV}),
-            "step": FrozenOrderedDict({
+        FrozenOrderedDict.of({
+            "job": FrozenOrderedDict.of({workflow: RUNNER_IN_JOB_ENV}),
+            "step": FrozenOrderedDict.of({
                 workflow: RUNNER_IN_STEP_ENV,
                 "exceptions.toml": entry(workflow, rule="workflows/run"),
             }),
-            "inline": FrozenOrderedDict({workflow: RUNNER_IN_STEP_ENV}),
-            "relaxed": FrozenOrderedDict({
+            "inline": FrozenOrderedDict.of({workflow: RUNNER_IN_STEP_ENV}),
+            "relaxed": FrozenOrderedDict.of({
                 workflow: RUNNER_IN_JOB_ENV,
                 ".github/actionlint.yaml": IGNORING_EVERY_ERROR,
             }),
-            "unquoted": FrozenOrderedDict({workflow: UNQUOTED}),
-            "excepted": FrozenOrderedDict({
+            "unquoted": FrozenOrderedDict.of({workflow: UNQUOTED}),
+            "excepted": FrozenOrderedDict.of({
                 workflow: UNQUOTED,
                 "exceptions.toml": entry(
                     workflow,
@@ -122,7 +124,7 @@ def test_the_pinned_tools_check_workflows_whatever_the_machine_has(
                 ),
             }),
         }),
-    ) == FrozenOrderedDict({
+    ) == FrozenOrderedDict.of({
         "job": ("failed", 1),
         "step": ("passed", 0),
         "inline": ("failed", 1),

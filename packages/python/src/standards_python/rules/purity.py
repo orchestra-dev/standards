@@ -155,7 +155,7 @@ ONLY_DATA: Final = (
     "fix: take the plain values it would give, and keep it in the shell, or,"
     " if it can't apply, a `PUR003` exception with its reason"
 )
-GUIDANCE: Final = FrozenOrderedDict({
+GUIDANCE: Final = FrozenOrderedDict.of({
     RuleId("PUR001"): Guided(
         note=(
             "import in a core module only core modules, the pure standard"

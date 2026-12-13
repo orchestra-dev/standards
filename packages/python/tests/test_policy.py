@@ -51,7 +51,7 @@ def test_policy_passes_a_clean_project() -> None:
             standards=STD,
             files=FrozenList(("a.py",)),
         ),
-        FrozenOrderedDict({"a.py": "x = 1\n"}),
+        FrozenOrderedDict.of({"a.py": "x = 1\n"}),
     )
     assert outcome == Outcome(
         lines=FrozenList(("All checks passed",)),
@@ -62,7 +62,7 @@ def test_policy_passes_a_clean_project() -> None:
 def test_policy_reports_problems_exceptions_suppressions_and_drift_in_order() -> (
     None
 ):
-    texts = FrozenOrderedDict({
+    texts = FrozenOrderedDict.of({
         "exceptions.toml": entry("src/**", rule="E501")
         + entry("gone/**", rule="F401")
         + entry("src/a.py", rule="PUR001:x")
@@ -110,7 +110,7 @@ def test_policy_reports_problems_exceptions_suppressions_and_drift_in_order() ->
 
 
 def test_policy_reports_a_comment_as_a_finding_at_its_line() -> None:
-    texts = FrozenOrderedDict({
+    texts = FrozenOrderedDict.of({
         "pyproject.toml": "",
         "src/a:b.py": "x = 1\ny = 2  # note\n",
     })
@@ -135,7 +135,7 @@ def test_policy_reports_a_comment_as_a_finding_at_its_line() -> None:
 
 
 def test_paths_name_the_definitions_of_excepted_rule_rules() -> None:
-    texts = FrozenOrderedDict({
+    texts = FrozenOrderedDict.of({
         "exceptions.toml": entry("src/a.py", rule="for-range-len")
         + entry("src/a.py", rule="STR001")
         + entry("src/a.py", rule="no-such-rule")
@@ -156,7 +156,7 @@ def test_paths_name_the_definitions_of_excepted_rule_rules() -> None:
 
 
 def test_policy_validates_core_rules_against_their_definitions() -> None:
-    texts = FrozenOrderedDict({
+    texts = FrozenOrderedDict.of({
         "exceptions.toml": entry("src/a.py", rule="core-no-raise")
         + entry("src/a.py", rule="core-no-such-rule"),
         "src/a.py": "x = 1\n",
@@ -183,7 +183,7 @@ def test_policy_validates_core_rules_against_their_definitions() -> None:
 def test_policy_validates_rule_and_structure_rules_against_their_definitions(
     rule_id: str,
 ) -> None:
-    texts = FrozenOrderedDict({
+    texts = FrozenOrderedDict.of({
         "exceptions.toml": entry("src/a.py", rule="for-range-len")
         + entry("src/a.py", rule="no-such-rule")
         + entry("src/a.py", rule="STR001")
@@ -208,7 +208,7 @@ def test_policy_validates_rule_and_structure_rules_against_their_definitions(
 
 
 def test_policy_validates_rule_and_structure_paths() -> None:
-    texts = FrozenOrderedDict({
+    texts = FrozenOrderedDict.of({
         "exceptions.toml": entry("src/a.py", rule="STR001")
         + entry("gone.py", rule="for-range-len")
         + entry("gone.py", rule="STR002"),
@@ -231,7 +231,7 @@ def test_policy_validates_rule_and_structure_paths() -> None:
 
 
 def test_a_drift_exception_that_covers_a_drift_is_not_stale() -> None:
-    texts = FrozenOrderedDict({
+    texts = FrozenOrderedDict.of({
         "exceptions.toml": entry(
             "pyproject.toml",
             rule="drift:tool.pytest.addopts:--a",
@@ -254,7 +254,7 @@ def test_a_drift_exception_that_covers_a_drift_is_not_stale() -> None:
 
 
 def test_a_drift_exception_that_covers_no_drift_fails_as_stale() -> None:
-    texts = FrozenOrderedDict({
+    texts = FrozenOrderedDict.of({
         "exceptions.toml": entry(
             "pyproject.toml",
             rule="drift:tool.pytest.addopts:--a",
@@ -290,7 +290,7 @@ def test_a_drift_exception_that_covers_no_drift_fails_as_stale() -> None:
 def test_policy_rejects_a_rule_definition_without_the_excepted_id(
     definition: str,
 ) -> None:
-    texts = FrozenOrderedDict({
+    texts = FrozenOrderedDict.of({
         "exceptions.toml": entry("src/a.py", rule="for-range-len"),
         "src/a.py": "x = 1\n",
         f"{HOME}/config/rules/rules/for-range-len.yml": definition,
@@ -311,7 +311,7 @@ def test_policy_rejects_a_rule_definition_without_the_excepted_id(
 
 
 def test_policy_rejects_malformed_reserved_python_keys() -> None:
-    notes = FrozenOrderedDict({
+    notes = FrozenOrderedDict.of({
         "exceptions.toml": entry("src/a.py", rule="STR001:")
         + entry("src/a.py", rule="bogus.rule")
         + entry("src/a.py", rule="E501")
@@ -339,7 +339,7 @@ def test_a_comment_exception_covers_a_path_holding_a_colon() -> None:
     path = "src/odd:name.py"
     outcome = policy_run(
         Policy(configuration=PYTHON, standards=STD, files=FrozenList((path,))),
-        FrozenOrderedDict({
+        FrozenOrderedDict.of({
             "exceptions.toml": entry(path, rule="comment"),
             path: "x = 1\n# note\n",
         }),
@@ -353,14 +353,16 @@ def test_a_comment_exception_covers_a_path_holding_a_colon() -> None:
 def test_python_has_no_flaky_rule() -> None:
     python = policy_run(
         Policy(configuration=PYTHON, standards=STD, files=FrozenList()),
-        FrozenOrderedDict({"exceptions.toml": entry("test_x", rule="flaky")}),
+        FrozenOrderedDict.of({
+            "exceptions.toml": entry("test_x", rule="flaky")
+        }),
     )
     first_line, *_ = lines(python)
     assert first_line == f"exceptions.toml (test_x, flaky): {UNKNOWN_PYTHON}"
 
 
 def drift_excepted(rule: str, texts: Mapping[str, str]) -> FrozenList[str]:
-    excepted = FrozenOrderedDict({
+    excepted = FrozenOrderedDict.of({
         "exceptions.toml": entry("**", rule=rule),
         **texts,
     })
@@ -385,7 +387,7 @@ def test_clean_source_reports_its_stale_policy_exception(rule: str) -> None:
             standards=STD,
             files=FrozenList(("a.py",)),
         ),
-        FrozenOrderedDict({
+        FrozenOrderedDict.of({
             "exceptions.toml": entry("a.py", rule=rule),
             "a.py": "x = 1",
         }),
@@ -399,7 +401,7 @@ def test_clean_source_reports_its_stale_policy_exception(rule: str) -> None:
 def test_a_drift_exception_no_longer_allows_all() -> None:
     found = drift_excepted(
         "drift:__all__",
-        FrozenOrderedDict({"src/extra.py": '__all__ = ("never_called",)\n'}),
+        FrozenOrderedDict.of({"src/extra.py": '__all__ = ("never_called",)\n'}),
     )
     assert found == (
         f"exceptions.toml (**, drift:__all__): {STALE}",
@@ -415,7 +417,7 @@ def test_a_drift_exception_no_longer_allows_all() -> None:
 def test_a_drift_exception_no_longer_allows_an_import_alias() -> None:
     found = drift_excepted(
         "drift:import-alias",
-        FrozenOrderedDict({"src/extra.py": "import json as json\n"}),
+        FrozenOrderedDict.of({"src/extra.py": "import json as json\n"}),
     )
     first, second, _ = found
     assert first == f"exceptions.toml (**, drift:import-alias): {STALE}"
@@ -425,7 +427,7 @@ def test_a_drift_exception_no_longer_allows_an_import_alias() -> None:
 def test_a_drift_exception_no_longer_allows_a_vulture_config() -> None:
     found = drift_excepted(
         "drift:tool.vulture",
-        FrozenOrderedDict({
+        FrozenOrderedDict.of({
             "pyproject.toml": '[tool.vulture]\nignore_names = ["kept"]\n',
         }),
     )

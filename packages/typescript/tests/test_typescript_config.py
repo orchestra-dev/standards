@@ -48,15 +48,15 @@ def test_a_setting_names_an_oxlint_severity_by_word_or_number(
 
 
 def test_a_rule_s_severity_leads_its_options() -> None:
-    assert rule_severity(["error", FrozenOrderedDict({"max": 1})]) == "error"
+    assert rule_severity(["error", FrozenOrderedDict.of({"max": 1})]) == "error"
     assert rule_severity([2]) == "deny"
     assert rule_severity(FrozenList()) is None
     assert rule_severity("warn") == "warn"
-    assert rule_severity(FrozenOrderedDict({"level": "warn"})) is None
+    assert rule_severity(FrozenOrderedDict.of({"level": "warn"})) is None
 
 
 def rules(**settings: JsonValue) -> FrozenOrderedDict[str, JsonValue]:
-    return FrozenOrderedDict(settings)
+    return FrozenOrderedDict.of(settings)
 
 
 CONFIG: Final = OxlintConfig(

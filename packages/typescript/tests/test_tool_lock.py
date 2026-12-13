@@ -34,7 +34,7 @@ def test_each_tool_is_checked_against_its_own_pin(
     name: PinName,
 ) -> None:
     pin = PINS.version(name)
-    off = PINNED | FrozenOrderedDict({package: "9.9.9"})
+    off = PINNED | FrozenOrderedDict.of({package: "9.9.9"})
     assert lock_mismatch(lock_at(off, PINNED), pins=PINS) == (
         f"locks {package} at 9.9.9 and {pin}, not {name}={pin}"
     )
@@ -44,7 +44,7 @@ def test_each_tool_is_checked_against_its_own_pin(
 
 
 def test_a_tool_off_its_pin_on_both_sides_names_the_version_once() -> None:
-    off = PINNED | FrozenOrderedDict({"knip": "9.9.9"})
+    off = PINNED | FrozenOrderedDict.of({"knip": "9.9.9"})
     pin = PINS.KNIP
     assert lock_mismatch(lock_at(off, off), pins=PINS) == (
         f"locks knip at 9.9.9, not KNIP={pin}"
@@ -52,7 +52,10 @@ def test_a_tool_off_its_pin_on_both_sides_names_the_version_once() -> None:
 
 
 def test_the_first_tool_off_its_pin_is_named() -> None:
-    off = PINNED | FrozenOrderedDict({"knip": "9.9.9", "typescript": "9.9.9"})
+    off = PINNED | FrozenOrderedDict.of({
+        "knip": "9.9.9",
+        "typescript": "9.9.9",
+    })
     pin = PINS.KNIP
     assert lock_mismatch(lock_at(off, PINNED), pins=PINS) == (
         f"locks knip at 9.9.9 and {pin}, not KNIP={pin}"

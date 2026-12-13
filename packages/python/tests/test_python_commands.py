@@ -62,7 +62,7 @@ def test_import_linter_runs_in_the_locked_environment() -> None:
 
 
 def test_import_linter_without_a_lock_runs_the_pinned_tool() -> None:
-    pins = pinned(FrozenOrderedDict({"IMPORT_LINTER": "2.5"}))
+    pins = pinned(FrozenOrderedDict.of({"IMPORT_LINTER": "2.5"}))
     assert import_linter(pins, locked=False) == (
         "uvx",
         "-q",

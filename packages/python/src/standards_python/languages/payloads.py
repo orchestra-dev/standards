@@ -186,7 +186,7 @@ def basedpyright(table: BasedpyrightTable) -> Basedpyright:
         type_checking_mode=table.get("typeCheckingMode"),
         exclude=FrozenList(table.get("exclude", ())),
         ignore=FrozenList(table.get("ignore", ())),
-        settings=FrozenOrderedDict(table),
+        settings=FrozenOrderedDict.of(table),
     )
 
 
@@ -289,7 +289,7 @@ def pyproject(document: PyprojectDocument) -> Pyproject:
             ).items()
         ),
         entry_points=FrozenOrderedDict(
-            (group, FrozenOrderedDict(points))
+            (group, FrozenOrderedDict.of(points))
             for group, points in project.get(
                 "entry-points",
                 EMPTY_MAPPING,

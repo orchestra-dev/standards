@@ -32,7 +32,7 @@ def reported(
 ) -> FrozenList[int | None]:
     outcome = run(
         loaded(PYPROJECT),
-        sources=FrozenOrderedDict({path: code}),
+        sources=FrozenOrderedDict.of({path: code}),
         exceptions=load(exceptions),
         standard=STANDARD_MODULES,
     )

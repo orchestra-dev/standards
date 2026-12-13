@@ -19,7 +19,7 @@ SEVERITIES: Final[FrozenList[Severity]] = FrozenList((
     "error",
     "deny",
 ))
-NUMERIC_LEVELS: Final[Mapping[int, Severity]] = FrozenOrderedDict({
+NUMERIC_LEVELS: Final[Mapping[int, Severity]] = FrozenOrderedDict.of({
     0: "off",
     1: "warn",
     2: "deny",

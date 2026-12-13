@@ -54,7 +54,7 @@ def judged_mutmut(
 
 def recorded_run(name: str, path: str) -> MutmutRun:
     return MutmutRun(
-        metadata=FrozenOrderedDict({
+        metadata=FrozenOrderedDict.of({
             f"mutants/{path}.meta": decoded_json(
                 (RECORDED / f"{name}.meta.json").read_text(),
                 MutmutMetadata,
@@ -96,12 +96,14 @@ def mutmut_run(
 
 
 def meta(codes: Mapping[str, int | None]) -> str:
-    return dumps(FrozenOrderedDict({"exit_code_by_key": codes}), default=dict)
+    return dumps(
+        FrozenOrderedDict.of({"exit_code_by_key": codes}), default=dict
+    )
 
 
 def test_malformed_mutant_metadata_is_refused() -> None:
     path = "app/core.py"
-    ran = mutmut_run(FrozenOrderedDict({f"mutants/{path}.meta": "[]"}))
+    ran = mutmut_run(FrozenOrderedDict.of({f"mutants/{path}.meta": "[]"}))
     found = judge_mutmut(ran, definitions=(definition(path, "f"),))
     assert isinstance(found, Err)
     assert found.error.message.startswith("Invalid JSON for MutmutMetadata")
@@ -164,7 +166,7 @@ def test_a_function_with_survivors_passes_with_its_counts_logged() -> None:
     assert len(survivors) == 6
     assert passing_functions(judged) == (encoded.scope, untouched.scope)
     assert outcome.findings == ()
-    assert function_findings(judged) == FrozenOrderedDict({
+    assert function_findings(judged) == FrozenOrderedDict.of({
         encoded.scope: FrozenList(),
         untouched.scope: FrozenList(),
     })
@@ -172,14 +174,14 @@ def test_a_function_with_survivors_passes_with_its_counts_logged() -> None:
 
 def test_an_untested_mutant_leaves_its_function_passing() -> None:
     path = "src/app/core.py"
-    codes = FrozenOrderedDict({
+    codes = FrozenOrderedDict.of({
         "app.core.x_f__mutmut_1": 1,
         "app.core.x_f__mutmut_2": 0,
         "app.core.x_f__mutmut_3": 33,
     })
     found = definition(path, "f")
     judged = judged_mutmut(
-        mutmut_run(FrozenOrderedDict({f"mutants/{path}.meta": meta(codes)})),
+        mutmut_run(FrozenOrderedDict.of({f"mutants/{path}.meta": meta(codes)})),
         definitions=(found,),
     )
     (score,) = judged
@@ -242,12 +244,12 @@ def test_an_exit_code_names_its_status(code: int | None, status: str) -> None:
 
 
 def test_a_function_result_names_each_of_its_mutants_and_rewording() -> None:
-    codes = FrozenOrderedDict({
+    codes = FrozenOrderedDict.of({
         KEY: 0,
         "app.core.x_g__mutmut_1": 1,
         "app.core.x_f_more__mutmut_1": 1,
     })
-    reworded_key = FrozenOrderedSet((KEY,))
+    reworded_key = FrozenOrderedSet[str]((KEY,))
     assert function_results(
         codes,
         definition=definition("src/app/core.py", "f"),
@@ -288,14 +290,14 @@ def test_a_reworded_mutant_is_left_out_of_the_score() -> None:
         "recorded",
         "standards_testkit.recorded.x_untouched__mutmut_3",
     )
-    diffs = FrozenOrderedDict({
+    diffs = FrozenOrderedDict.of({
         f"mutants/{path}.diffs": dumps(
-            FrozenOrderedDict({reworded: text}),
+            FrozenOrderedDict.of({reworded: text}),
             default=dict,
         ),
     })
     ran = mutmut_run(
-        FrozenOrderedDict({f"mutants/{path}.meta": meta(codes)}),
+        FrozenOrderedDict.of({f"mutants/{path}.meta": meta(codes)}),
         diffs,
     )
     judged = judged_mutmut(ran, definitions=(definition(path, "f"),))
@@ -306,10 +308,10 @@ def test_a_reworded_mutant_is_left_out_of_the_score() -> None:
 
 def test_an_unchecked_mutant_fails_only_its_function() -> None:
     path = "src/app/core.py"
-    codes = FrozenOrderedDict({
+    codes = FrozenOrderedDict.of({
         f"app.core.x_f__mutmut_{n}": 1 for n in range(1, 10)
-    }) | FrozenOrderedDict({"app.core.x_g__mutmut_1": None})
-    metadata = FrozenOrderedDict({f"mutants/{path}.meta": meta(codes)})
+    }) | FrozenOrderedDict.of({"app.core.x_g__mutmut_1": None})
+    metadata = FrozenOrderedDict.of({f"mutants/{path}.meta": meta(codes)})
     kept, unfinished = definition(path, "f"), definition(path, "g")
     judged = judged_mutmut(mutmut_run(metadata), definitions=(kept, unfinished))
     outcome = mutmut_outcome(judged)
@@ -327,9 +329,9 @@ def test_an_unchecked_mutant_fails_only_its_function() -> None:
 
 def test_a_function_without_mutants_passes() -> None:
     path = "src/app/core.py"
-    metadata = FrozenOrderedDict({
+    metadata = FrozenOrderedDict.of({
         f"mutants/{path}.meta": meta(
-            FrozenOrderedDict({"app.core.x_g__mutmut_1": 0}),
+            FrozenOrderedDict.of({"app.core.x_g__mutmut_1": 0}),
         ),
     })
     found = definition(path, "f")

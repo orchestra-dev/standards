@@ -20,7 +20,7 @@ from std.result import Err, Ok, Result, collected
 from std.schema import Malformed
 lazy from checks.base.markup import XmlElement
 
-GUIDANCE: Final = FrozenOrderedDict({
+GUIDANCE: Final = FrozenOrderedDict.of({
     RuleId(FLAKY): Guided(
         note=(
             "make each test pass on its first run: pass in the clock, the seed"
@@ -30,19 +30,19 @@ GUIDANCE: Final = FrozenOrderedDict({
     ),
 })
 FLAKY_RUNS: Final = FrozenOrderedSet(("flakyFailure", "flakyError"))
-TEST_OUTCOMES: Final = FrozenOrderedDict({
+TEST_OUTCOMES: Final = FrozenOrderedDict.of({
     "failure": "nextest:failure",
     "error": "nextest:error",
     **FrozenOrderedDict((run, "nextest:flaky") for run in FLAKY_RUNS),
 })
-UNFINISHED: Final = FrozenOrderedSet(("failure", "error", "skipped"))
-RETRIES: Final = FrozenOrderedSet((
+UNFINISHED: Final = FrozenOrderedSet[str](("failure", "error", "skipped"))
+RETRIES: Final = FrozenOrderedSet[str]((
     "flakyFailure",
     "flakyError",
     "rerunFailure",
     "rerunError",
 ))
-MUTATION_FATES: Final[FrozenOrderedDict[str, Fate]] = FrozenOrderedDict({
+MUTATION_FATES: Final[FrozenOrderedDict[str, Fate]] = FrozenOrderedDict.of({
     "CaughtMutant": "killed",
     "Timeout": "killed",
     "MissedMutant": "survived",

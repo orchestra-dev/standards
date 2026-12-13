@@ -163,14 +163,14 @@ def test_a_recorded_pass_is_not_run_again(work: Path) -> None:
 def test_a_command_runs_in_its_folder_with_its_environment(work: Path) -> None:
     command = Command(
         argv=FrozenList(("pass", "--quiet")),
-        env=FrozenOrderedDict({"EXTRA": "more", "LANG": "C"}),
+        env=FrozenOrderedDict.of({"EXTRA": "more", "LANG": "C"}),
         cwd="a",
     )
     fake = FakeLanguage(declared=FrozenList((check("lint", command=command),)))
     begun = started(
         work,
         fake=fake,
-        environment=FrozenOrderedDict({"HOME": "/home/me", "LANG": "sv"}),
+        environment=FrozenOrderedDict.of({"HOME": "/home/me", "LANG": "sv"}),
     )
     tools, seen = watched(work)
     status = run(replace(begun, tools=tools), host=host(work))
@@ -178,7 +178,7 @@ def test_a_command_runs_in_its_folder_with_its_environment(work: Path) -> None:
     (given,) = seen.seen()
     assert given.argv == ("pass", "--quiet")
     assert given.cwd == str(work / "project/a")
-    assert given.env == FrozenOrderedDict({
+    assert given.env == FrozenOrderedDict.of({
         "PATH": "/usr/bin",
         "XDG_CACHE_HOME": str(work / "cache"),
         "HOME": "/home/me",
@@ -436,7 +436,7 @@ def test_a_command_check_runs_its_arguments_with_the_pins_and_the_pinned_python_
     begun = started(
         work,
         fake=fake,
-        environment=FrozenOrderedDict({"NODE": "0.0.1", "LANG": "sv"}),
+        environment=FrozenOrderedDict.of({"NODE": "0.0.1", "LANG": "sv"}),
     )
     tools, seen = watched(work)
     assert run(replace(begun, tools=tools), host=host(work)) == 0
@@ -454,7 +454,7 @@ def test_a_command_check_runs_its_arguments_with_the_pins_and_the_pinned_python_
     )
     _, command_check = seen.seen()
     assert command_check.cwd == str(work / "project")
-    assert command_check.env == FrozenOrderedDict({
+    assert command_check.env == FrozenOrderedDict.of({
         **PINS.versions(),
         "PATH": f"/pinned/bin{pathsep}/usr/bin",
         "XDG_CACHE_HOME": str(work / "cache"),
@@ -635,7 +635,7 @@ def test_a_logged_command_writes_both_streams_to_its_log(
     log = tmp_path / "run.log"
     command = Command(
         argv=FrozenList((executable, "-c", script)),
-        env=FrozenOrderedDict({"A": "given"}),
+        env=FrozenOrderedDict.of({"A": "given"}),
         cwd=str(tmp_path),
     )
     assert logged(SUBPROCESSES, command=command, log=str(log)) == 3
@@ -994,7 +994,7 @@ def mode(context: Context) -> Check:
 
 def fixture_run(work: Path, selection: Selection) -> int:
     language = FixtureLanguage(
-        edges=FrozenOrderedDict({
+        edges=FrozenOrderedDict.of({
             "lib": FrozenList(),
             "app": FrozenList(("lib",)),
         }),
@@ -1016,7 +1016,7 @@ def fixture_run(work: Path, selection: Selection) -> int:
             pins=PINS,
             logs=str(work / "logs"),
             tools=fake_tools(work / "logs"),
-            environment=FrozenOrderedDict({"PATH": "/usr/bin"}),
+            environment=FrozenOrderedDict.of({"PATH": "/usr/bin"}),
             languages=FrozenOrderedDict(),
         ),
         host=host(work),

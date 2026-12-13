@@ -70,16 +70,16 @@ ORDER: Final = (
     "duplication",
     "volume",
 )
-WORKSPACE: Final = FrozenOrderedDict({
+WORKSPACE: Final = FrozenOrderedDict.of({
     "package.json": dumps(
-        FrozenOrderedDict({
+        FrozenOrderedDict.of({
             "name": "root",
             "workspaces": FrozenList(("packages/*",)),
         }),
         default=dict,
     ),
     "packages/a/package.json": dumps(
-        FrozenOrderedDict({"name": "a"}),
+        FrozenOrderedDict.of({"name": "a"}),
         default=dict,
     ),
     "packages/a/src/x.ts": "export const x = 1;\n",
@@ -95,16 +95,16 @@ error TS5083: Cannot read file 'missing.json'.
 """
 CLEAN: Final = '{"diagnostics": []}'
 LINTED: Final = dumps(
-    FrozenOrderedDict({
+    FrozenOrderedDict.of({
         "diagnostics": FrozenList((
-            FrozenOrderedDict({
+            FrozenOrderedDict.of({
                 "message": "Unexpected use of '&'.",
                 "code": "eslint(no-bitwise)",
                 "severity": "error",
                 "filename": "./src/masked.ts",
                 "labels": FrozenList((
-                    FrozenOrderedDict({
-                        "span": FrozenOrderedDict({
+                    FrozenOrderedDict.of({
+                        "span": FrozenOrderedDict.of({
                             "offset": 9,
                             "length": 1,
                             "line": 2,
@@ -113,7 +113,7 @@ LINTED: Final = dumps(
                     }),
                 )),
             }),
-            FrozenOrderedDict({
+            FrozenOrderedDict.of({
                 "message": "Parse error",
                 "severity": "warning",
                 "filename": "src/broken.ts",
@@ -124,20 +124,22 @@ LINTED: Final = dumps(
 )
 NO_ISSUES: Final = '{"issues": []}'
 KNIP_REPORT: Final = dumps(
-    FrozenOrderedDict({
+    FrozenOrderedDict.of({
         "issues": FrozenList((
-            FrozenOrderedDict({
+            FrozenOrderedDict.of({
                 "file": "src/a.ts",
-                "owners": FrozenList((FrozenOrderedDict({"name": "@team"}),)),
+                "owners": FrozenList((
+                    FrozenOrderedDict.of({"name": "@team"}),
+                )),
                 "files": FrozenList(),
                 "exports": FrozenList((
-                    FrozenOrderedDict({
+                    FrozenOrderedDict.of({
                         "name": "lower",
                         "line": 3,
                         "col": 14,
                         "pos": 60,
                     }),
-                    FrozenOrderedDict({
+                    FrozenOrderedDict.of({
                         "name": "Shape",
                         "namespace": "shapes",
                         "line": 5,
@@ -145,21 +147,21 @@ KNIP_REPORT: Final = dumps(
                 )),
                 "duplicates": FrozenList((
                     FrozenList((
-                        FrozenOrderedDict({"name": "a", "line": 1}),
-                        FrozenOrderedDict({"name": "b"}),
+                        FrozenOrderedDict.of({"name": "a", "line": 1}),
+                        FrozenOrderedDict.of({"name": "b"}),
                     )),
                 )),
             }),
-            FrozenOrderedDict({
+            FrozenOrderedDict.of({
                 "file": "package.json",
                 "binaries": FrozenList((
-                    FrozenOrderedDict({"name": "wasm-pack"}),
+                    FrozenOrderedDict.of({"name": "wasm-pack"}),
                 )),
             }),
-            FrozenOrderedDict({
+            FrozenOrderedDict.of({
                 "file": "./src/dead.ts",
                 "files": FrozenList((
-                    FrozenOrderedDict({"name": "src/dead.ts"}),
+                    FrozenOrderedDict.of({"name": "src/dead.ts"}),
                 )),
             }),
         )),
@@ -201,7 +203,7 @@ HINTS_REPORTER: Final = (
 ).as_posix()
 HINTS: Final = dumps(
     FrozenList((
-        FrozenOrderedDict({
+        FrozenOrderedDict.of({
             "type": "ignoreBinaries",
             "identifier": "cargo",
             "workspace": ".",
@@ -229,7 +231,7 @@ REPLIES: Final = (
     ("*effect-tsgo*", "tsgo"),
     ("*--print-config*", "printed"),
 )
-DEFAULTS: Final = FrozenOrderedDict({
+DEFAULTS: Final = FrozenOrderedDict.of({
     "resolve": "/tools/tsgolint\n",
     "rules": "[]",
     "json": CLEAN,
@@ -241,7 +243,7 @@ DEFAULTS: Final = FrozenOrderedDict({
     "knip-audit": NO_ISSUES,
     "knip-hints": "[]",
 })
-KNIP_CONFIGS: Final = FrozenOrderedDict({
+KNIP_CONFIGS: Final = FrozenOrderedDict.of({
     "knip.json": "knip",
     "knip-tests.json": "knip-tests",
 })
@@ -325,7 +327,7 @@ def nowhere(project: Path, tools: Tools = NO_TOOLS) -> Context:
     return context(
         project,
         tools=tools,
-        environment=FrozenOrderedDict({"XDG_CACHE_HOME": cache}),
+        environment=FrozenOrderedDict.of({"XDG_CACHE_HOME": cache}),
     )
 
 
@@ -385,7 +387,7 @@ def test_the_typescript_language_is_declared() -> None:
 def test_the_language_declares_its_checks_in_order(root: Path) -> None:
     write(
         root,
-        files=FrozenOrderedDict({
+        files=FrozenOrderedDict.of({
             "tsconfig.json": "{}\n",
             "package.json": "{}\n",
             "src/a.ts": "",
@@ -393,10 +395,10 @@ def test_the_language_declares_its_checks_in_order(root: Path) -> None:
     )
     declared = checks(context(root))
     assert FrozenList(found.name for found in declared) == ORDER
-    tools = FrozenOrderedDict({
+    tools = FrozenOrderedDict.of({
         found.name: found.tools for found in declared if found.tools
     })
-    assert tools == FrozenOrderedDict({
+    assert tools == FrozenOrderedDict.of({
         "workflows": ("ACTIONLINT", "SHELLCHECK"),
         "format": ("OXFMT",),
         "lint": (
@@ -436,7 +438,7 @@ def test_format_is_scoped_by_the_workspaces_unless_a_config_is_kept(
     write(root, files=WORKSPACE)
     scoped = LANGUAGE.packages(context(root))
     assert FrozenList(scoped) == (".", "packages/a")
-    write(root, files=FrozenOrderedDict({".oxfmtrc.json": "{}\n"}))
+    write(root, files=FrozenOrderedDict.of({".oxfmtrc.json": "{}\n"}))
     assert not LANGUAGE.packages(context(root))
 
 
@@ -445,7 +447,7 @@ def test_mutation_is_a_check_for_each_script_the_stryker_config_mutates(
 ) -> None:
     write(
         root,
-        files=FrozenOrderedDict({
+        files=FrozenOrderedDict.of({
             **WORKSPACE,
             "packages/a/src/x.test.ts": 'import "./x.ts";\n',
             "main.ts": "export {};\n",
@@ -455,19 +457,21 @@ def test_mutation_is_a_check_for_each_script_the_stryker_config_mutates(
     assert declared == ("packages/a/src/x.ts", "src/y.ts")
     write(
         root,
-        files=FrozenOrderedDict({"stryker.config.mjs": "export default {};\n"}),
+        files=FrozenOrderedDict.of({
+            "stryker.config.mjs": "export default {};\n"
+        }),
     )
     assert ok(mutable(context(root))) == declared
     write(
         root,
-        files=FrozenOrderedDict({
+        files=FrozenOrderedDict.of({
             "stryker.config.json": '{"mutate": ["src/**/*.ts"]}\n',
         }),
     )
     assert ok(mutable(context(root))) == ("src/y.ts",)
     write(
         root,
-        files=FrozenOrderedDict({
+        files=FrozenOrderedDict.of({
             "stryker.config.json": '{"mutate": ["lib/**"]}\n',
         }),
     )
@@ -479,8 +483,8 @@ def test_format_checks_the_selected_packages_with_the_standard_config(
 ) -> None:
     write(tools, files=WORKSPACE)
     node = Node(
-        texts=FrozenOrderedDict({"oxfmt": UNFORMATTED}),
-        statuses=FrozenOrderedDict({"oxfmt": 1}),
+        texts=FrozenOrderedDict.of({"oxfmt": UNFORMATTED}),
+        statuses=FrozenOrderedDict.of({"oxfmt": 1}),
     )
     verdict = ran(given(tools, node), "format", FrozenList(("packages/a",)))
     assert isinstance(verdict.status, Failed)
@@ -512,7 +516,7 @@ def test_format_keeps_a_project_config_and_checks_every_file(
 ) -> None:
     write(
         tools,
-        files=FrozenOrderedDict({**WORKSPACE, ".oxfmtrc.jsonc": "{}\n"}),
+        files=FrozenOrderedDict.of({**WORKSPACE, ".oxfmtrc.jsonc": "{}\n"}),
     )
     node = Node()
     assert ran(given(tools, node), "format", FrozenList()) == Verdict(
@@ -535,8 +539,8 @@ def test_the_format_fix_runs_oxfmt_as_the_check_with_write(tools: Path) -> None:
     failing = given(
         tools,
         Node(
-            texts=FrozenOrderedDict({"oxfmt": "broken\n"}),
-            statuses=FrozenOrderedDict({"oxfmt": 2}),
+            texts=FrozenOrderedDict.of({"oxfmt": "broken\n"}),
+            statuses=FrozenOrderedDict.of({"oxfmt": 2}),
         ),
     )
     failed = verdicts.ran(replace(declared, run=declared.fix), given=failing)
@@ -551,18 +555,18 @@ def test_format_passes_without_files_and_skips_without_node(
         status=Passed(),
     )
     assert not calls(tools)
-    write(tools, files=FrozenOrderedDict({"a.ts": ""}))
+    write(tools, files=FrozenOrderedDict.of({"a.ts": ""}))
     assert ran(nowhere(tools), "format", FrozenList()) == NO_NODE
 
 
 def test_types_reports_the_errors_effect_tsgo_found(tools: Path) -> None:
     write(
         tools,
-        files=FrozenOrderedDict({"tsconfig.json": "{}\n", "src/y.ts": ""}),
+        files=FrozenOrderedDict.of({"tsconfig.json": "{}\n", "src/y.ts": ""}),
     )
     node = Node(
-        texts=FrozenOrderedDict({"tsgo": COMPILED}),
-        statuses=FrozenOrderedDict({"tsgo": 2}),
+        texts=FrozenOrderedDict.of({"tsgo": COMPILED}),
+        statuses=FrozenOrderedDict.of({"tsgo": 2}),
     )
     verdict = ran(given(tools, node), "types", FrozenList())
     assert verdict == Verdict(
@@ -585,14 +589,14 @@ def test_types_reports_the_errors_effect_tsgo_found(tools: Path) -> None:
     assert decode_json(
         merged,
         schema=dict[str, JsonValue],
-    ) == FrozenOrderedDict({
+    ) == FrozenOrderedDict.of({
         "extends": [
             f"{real}/tsconfig.json",
             (
                 STANDARDS / "packages/typescript/config/tsconfig.base.json"
             ).as_posix(),
         ],
-        "compilerOptions": FrozenOrderedDict({
+        "compilerOptions": FrozenOrderedDict.of({
             "typeRoots": [f"{real}/node_modules/@types"],
         }),
     })
@@ -604,7 +608,7 @@ def test_each_check_that_needs_node_is_skipped_with_a_fix_without_it(
 ) -> None:
     write(
         tools,
-        files=FrozenOrderedDict({
+        files=FrozenOrderedDict.of({
             "tsconfig.json": "{}\n",
             "package.json": "{}\n",
             "a.ts": "",
@@ -624,10 +628,12 @@ def test_each_check_that_needs_node_is_skipped_with_a_fix_without_it(
 def test_exceptions_read_the_oxlint_configs_a_project_config_resolves_to(
     tools: Path,
 ) -> None:
-    write(tools, files=FrozenOrderedDict({"oxlint.config.ts": OXLINT_CONFIG}))
+    write(
+        tools, files=FrozenOrderedDict.of({"oxlint.config.ts": OXLINT_CONFIG})
+    )
     node = Node(
-        texts=FrozenOrderedDict({"printed": "oxlint said no\n"}),
-        statuses=FrozenOrderedDict({"printed": 1}),
+        texts=FrozenOrderedDict.of({"printed": "oxlint said no\n"}),
+        statuses=FrozenOrderedDict.of({"printed": 1}),
     )
     verdict = ran(given(tools, node), "exceptions", FrozenList())
     assert verdict == Verdict(status=Failed())
@@ -646,8 +652,10 @@ def test_exceptions_read_the_oxlint_configs_a_project_config_resolves_to(
 def test_exceptions_print_the_project_config_then_the_standard(
     tools: Path,
 ) -> None:
-    write(tools, files=FrozenOrderedDict({"oxlint.config.ts": OXLINT_CONFIG}))
-    node = Node(texts=FrozenOrderedDict({"printed": "{}\n"}))
+    write(
+        tools, files=FrozenOrderedDict.of({"oxlint.config.ts": OXLINT_CONFIG})
+    )
+    node = Node(texts=FrozenOrderedDict.of({"printed": "{}\n"}))
     _ = ran(given(tools, node), "exceptions", FrozenList())
     *_, prepared, standard = calls(tools)
     assert prepared.endswith(" --print-config")
@@ -660,17 +668,19 @@ def test_exceptions_print_the_project_config_then_the_standard(
 def test_exceptions_validate_the_inspection_when_oxlint_cannot_load(
     tools: Path,
 ) -> None:
-    write(tools, files=FrozenOrderedDict({"oxlint.config.ts": OXLINT_CONFIG}))
+    write(
+        tools, files=FrozenOrderedDict.of({"oxlint.config.ts": OXLINT_CONFIG})
+    )
     write(
         tools.parent / "logs",
-        files=FrozenOrderedDict({
+        files=FrozenOrderedDict.of({
             "oxlint.inspection.json": dumps(
-                FrozenOrderedDict({"extendsStandard": False}),
+                FrozenOrderedDict.of({"extendsStandard": False}),
                 default=dict,
             ),
         }),
     )
-    node = Node(statuses=FrozenOrderedDict({"printed": 1}))
+    node = Node(statuses=FrozenOrderedDict.of({"printed": 1}))
     verdict = ran(given(tools, node), "exceptions", FrozenList())
     assert isinstance(verdict.status, Failed)
     log = (tools.parent / "logs/exceptions.log").read_text(encoding="utf-8")
@@ -678,17 +688,19 @@ def test_exceptions_validate_the_inspection_when_oxlint_cannot_load(
 
 
 def test_exceptions_pass_the_resolved_configs_to_policy(tools: Path) -> None:
-    write(tools, files=FrozenOrderedDict({"oxlint.config.ts": OXLINT_CONFIG}))
+    write(
+        tools, files=FrozenOrderedDict.of({"oxlint.config.ts": OXLINT_CONFIG})
+    )
     write(
         tools.parent / "logs",
-        files=FrozenOrderedDict({
+        files=FrozenOrderedDict.of({
             "oxlint.inspection.json": dumps(
-                FrozenOrderedDict({"extendsStandard": False}),
+                FrozenOrderedDict.of({"extendsStandard": False}),
                 default=dict,
             ),
         }),
     )
-    node = Node(texts=FrozenOrderedDict({"printed": "{}\n"}))
+    node = Node(texts=FrozenOrderedDict.of({"printed": "{}\n"}))
     verdict = ran(given(tools, node), "exceptions", FrozenList())
     assert isinstance(verdict.status, Failed)
     log = (tools.parent / "logs/exceptions.log").read_text(encoding="utf-8")
@@ -719,7 +731,7 @@ def test_the_standards_own_check_leaves_out_their_parts() -> None:
 def test_lint_passes_a_project_without_scripts_without_node(
     tools: Path,
 ) -> None:
-    write(tools, files=FrozenOrderedDict({"README.md": "# Read me\n"}))
+    write(tools, files=FrozenOrderedDict.of({"README.md": "# Read me\n"}))
     node = Node()
     assert ran(given(tools, node), "lint", FrozenList()) == Verdict(
         status=Passed(),
@@ -730,14 +742,14 @@ def test_lint_passes_a_project_without_scripts_without_node(
 def test_lint_reports_the_problems_in_oxlint_json(tools: Path) -> None:
     write(
         tools,
-        files=FrozenOrderedDict({
+        files=FrozenOrderedDict.of({
             "src/masked.ts": "",
             "README.md": "# Read me\n",
         }),
     )
     node = Node(
-        texts=FrozenOrderedDict({"oxlint": LINTED}),
-        statuses=FrozenOrderedDict({"oxlint": 1}),
+        texts=FrozenOrderedDict.of({"oxlint": LINTED}),
+        statuses=FrozenOrderedDict.of({"oxlint": 1}),
     )
     verdict = ran(given(tools, node), "lint", FrozenList())
     assert verdict == Verdict(
@@ -777,11 +789,11 @@ def test_lint_reports_the_problems_in_oxlint_json(tools: Path) -> None:
 def test_lint_fails_naming_what_oxlint_printed_when_it_is_no_report(
     tools: Path,
 ) -> None:
-    write(tools, files=FrozenOrderedDict({"a.ts": ""}))
+    write(tools, files=FrozenOrderedDict.of({"a.ts": ""}))
     printed = "Failed to parse the configuration\n"
     node = Node(
-        texts=FrozenOrderedDict({"oxlint": printed}),
-        statuses=FrozenOrderedDict({"oxlint": 1}),
+        texts=FrozenOrderedDict.of({"oxlint": printed}),
+        statuses=FrozenOrderedDict.of({"oxlint": 1}),
     )
     assert ran(given(tools, node), "lint", FrozenList()) == Verdict(
         status=Failed(),
@@ -795,7 +807,7 @@ def test_type_aware_lint_runs_tsgolint_through_the_checks_script(
 ) -> None:
     write(
         tools,
-        files=FrozenOrderedDict({"tsconfig.json": "{}\n", "src/a.ts": ""}),
+        files=FrozenOrderedDict.of({"tsconfig.json": "{}\n", "src/a.ts": ""}),
     )
     node = Node()
     assert ran(given(tools, node), "lint", FrozenList()) == Verdict(
@@ -817,7 +829,7 @@ def test_type_aware_lint_scopes_the_root_program_for_tsgolint(
 ) -> None:
     write(
         tools,
-        files=FrozenOrderedDict({
+        files=FrozenOrderedDict.of({
             "tsconfig.json": "{}\n",
             "packages/a/tsconfig.json": "{}\n",
             "packages/a/src/a.ts": "",
@@ -837,13 +849,13 @@ def test_type_aware_lint_scopes_the_root_program_for_tsgolint(
 def test_lint_reports_an_exception_no_lint_problem_matches(tools: Path) -> None:
     write(
         tools,
-        files=FrozenOrderedDict({
+        files=FrozenOrderedDict.of({
             "src/a.ts": "",
             "exceptions.toml": entry("src/a.ts", rule="lint/eslint/no-bitwise"),
         }),
     )
     track(tools / "exceptions.toml")
-    node = Node(texts=FrozenOrderedDict({"files": "src/a.ts\n"}))
+    node = Node(texts=FrozenOrderedDict.of({"files": "src/a.ts\n"}))
     verdict = ran(given(tools, node), "lint", FrozenList())
     assert isinstance(verdict.status, Failed)
     (finding,) = verdict.findings
@@ -865,12 +877,12 @@ def knip_calls(project: Path) -> FrozenList[str]:
 def test_unused_reports_the_issues_in_knip_json(tools: Path) -> None:
     write(
         tools,
-        files=FrozenOrderedDict({"package.json": "{}\n", "src/a.ts": ""}),
+        files=FrozenOrderedDict.of({"package.json": "{}\n", "src/a.ts": ""}),
     )
     printed = "Unused exports (2)\nlower  src/a.ts:3:14\n"
     node = Node(
-        texts=FrozenOrderedDict({"knip": KNIP_REPORT, "knip-text": printed}),
-        statuses=FrozenOrderedDict({"knip": 1}),
+        texts=FrozenOrderedDict.of({"knip": KNIP_REPORT, "knip-text": printed}),
+        statuses=FrozenOrderedDict.of({"knip": 1}),
     )
     verdict = ran(given(tools, node), "unused", FrozenList())
     assert verdict == Verdict(status=Failed(), findings=UNUSED_FINDINGS)
@@ -908,11 +920,11 @@ def test_unused_reports_the_issues_in_knip_json(tools: Path) -> None:
 def test_unused_fails_naming_what_knip_printed_without_a_report(
     tools: Path,
 ) -> None:
-    write(tools, files=FrozenOrderedDict({"package.json": "{}\n"}))
+    write(tools, files=FrozenOrderedDict.of({"package.json": "{}\n"}))
     printed = "ERROR: Unable to load the config\n"
     node = Node(
-        texts=FrozenOrderedDict({"knip-text": printed}),
-        statuses=FrozenOrderedDict({"knip": 2}),
+        texts=FrozenOrderedDict.of({"knip-text": printed}),
+        statuses=FrozenOrderedDict.of({"knip": 2}),
     )
     assert ran(given(tools, node), "unused", FrozenList()) == Verdict(
         status=Failed(),
@@ -920,13 +932,13 @@ def test_unused_fails_naming_what_knip_printed_without_a_report(
     log = (tools.parent / "logs/unused.log").read_text(encoding="utf-8")
     assert "Unable to load the config" in log
     silent = Node(
-        texts=FrozenOrderedDict({"knip": ""}),
-        statuses=FrozenOrderedDict({"knip": 1}),
+        texts=FrozenOrderedDict.of({"knip": ""}),
+        statuses=FrozenOrderedDict.of({"knip": 1}),
     )
     assert ran(given(tools, silent), "unused", FrozenList()) == Verdict(
         status=Failed(),
     )
-    malformed = Node(texts=FrozenOrderedDict({"knip": "not json"}))
+    malformed = Node(texts=FrozenOrderedDict.of({"knip": "not json"}))
     verdict = ran(given(tools, malformed), "unused", FrozenList())
     assert isinstance(verdict.status, Failed)
     assert not verdict.findings
@@ -940,11 +952,13 @@ def test_knip_reads_the_fallback_stryker_config_when_the_project_has_none(
 ) -> None:
     write(
         tools,
-        files=FrozenOrderedDict({
+        files=FrozenOrderedDict.of({
             "package.json": "{}\n",
             "node_modules/@stryker-mutator/core/package.json": "{}\n",
             **(
-                FrozenOrderedDict({".stryker.conf.mjs": "export default {};\n"})
+                FrozenOrderedDict.of({
+                    ".stryker.conf.mjs": "export default {};\n"
+                })
                 if kept
                 else EMPTY_MAPPING
             ),
@@ -963,9 +977,9 @@ def test_knip_reads_the_fallback_stryker_config_when_the_project_has_none(
         return
     workspaces = config.get("workspaces")
     assert isinstance(workspaces, dict)
-    assert workspaces.get(".") == FrozenOrderedDict({
+    assert workspaces.get(".") == FrozenOrderedDict.of({
         "entry": [],
-        "stryker": FrozenOrderedDict({
+        "stryker": FrozenOrderedDict.of({
             "config": ["node_modules/.cache/standards/stryker-fallback.json"],
         }),
     })
@@ -978,7 +992,7 @@ def test_unused_tests_reports_knip_issues_and_names_no_finding_matches(
 ) -> None:
     write(
         tools,
-        files=FrozenOrderedDict({
+        files=FrozenOrderedDict.of({
             "package.json": "{}\n",
             "exceptions.toml": entry(
                 "package.json",
@@ -990,11 +1004,11 @@ def test_unused_tests_reports_knip_issues_and_names_no_finding_matches(
     )
     track(tools / "exceptions.toml")
     node = Node(
-        texts=FrozenOrderedDict({
+        texts=FrozenOrderedDict.of({
             "knip-tests": KNIP_REPORT,
             "knip-hints": HINTS,
         }),
-        statuses=FrozenOrderedDict({"knip": 1}),
+        statuses=FrozenOrderedDict.of({"knip": 1}),
     )
     verdict = ran(given(tools, node), "unused-tests", FrozenList())
     stale = Finding(
@@ -1019,8 +1033,8 @@ def test_unused_tests_reports_knip_issues_and_names_no_finding_matches(
         written.read_text(encoding="utf-8"),
         schema=dict[str, JsonValue],
     )
-    assert config.get("workspaces") == FrozenOrderedDict({
-        ".": FrozenOrderedDict({
+    assert config.get("workspaces") == FrozenOrderedDict.of({
+        ".": FrozenOrderedDict.of({
             "ignoreBinaries": ["cargo"],
             "ignoreDependencies": [],
         }),
@@ -1034,7 +1048,7 @@ def test_unused_tests_audits_an_unused_exception_against_both_reports(
 ) -> None:
     write(
         tools,
-        files=FrozenOrderedDict({
+        files=FrozenOrderedDict.of({
             "package.json": "{}\n",
             "src/a.ts": "",
             "exceptions.toml": entry("src/*.ts", rule="unused"),
@@ -1083,11 +1097,11 @@ def test_unused_tests_audits_an_unused_exception_against_both_reports(
     )
     write(
         tools,
-        files=FrozenOrderedDict({
+        files=FrozenOrderedDict.of({
             "exceptions.toml": entry("src/a.ts", rule="unused"),
         }),
     )
-    audited = Node(texts=FrozenOrderedDict({"knip-audit": KNIP_REPORT}))
+    audited = Node(texts=FrozenOrderedDict.of({"knip-audit": KNIP_REPORT}))
     assert ran(given(tools, audited), "unused-tests", FrozenList()) == Verdict(
         status=Passed(),
     )
@@ -1098,7 +1112,7 @@ def test_unused_tests_fails_on_a_name_matching_no_finding_alone(
 ) -> None:
     write(
         tools,
-        files=FrozenOrderedDict({
+        files=FrozenOrderedDict.of({
             "package.json": "{}\n",
             "exceptions.toml": entry(
                 "package.json",
@@ -1109,7 +1123,7 @@ def test_unused_tests_fails_on_a_name_matching_no_finding_alone(
         }),
     )
     track(tools / "exceptions.toml")
-    node = Node(texts=FrozenOrderedDict({"knip-hints": HINTS}))
+    node = Node(texts=FrozenOrderedDict.of({"knip-hints": HINTS}))
     verdict = ran(given(tools, node), "unused-tests", FrozenList())
     assert isinstance(verdict.status, Failed)
     (finding,) = verdict.findings
@@ -1119,16 +1133,19 @@ def test_unused_tests_fails_on_a_name_matching_no_finding_alone(
 
 def diagnosed(finding: Finding) -> str:
     return dumps(
-        FrozenOrderedDict({
+        FrozenOrderedDict.of({
             "diagnostics": FrozenList((
-                FrozenOrderedDict({
+                FrozenOrderedDict.of({
                     "message": finding.message,
                     "code": finding.rule,
                     "severity": "error",
                     "filename": str(finding.path),
                     "labels": FrozenList((
-                        FrozenOrderedDict({
-                            "span": FrozenOrderedDict({"line": 1, "column": 1}),
+                        FrozenOrderedDict.of({
+                            "span": FrozenOrderedDict.of({
+                                "line": 1,
+                                "column": 1,
+                            }),
                         }),
                     )),
                 }),
@@ -1143,15 +1160,17 @@ def test_lint_reports_the_layer_imports_the_import_config_finds(
 ) -> None:
     write(
         tools,
-        files=FrozenOrderedDict({
+        files=FrozenOrderedDict.of({
             "package.json": dumps(
-                FrozenOrderedDict({"workspaces": FrozenList(("packages/*",))}),
+                FrozenOrderedDict.of({
+                    "workspaces": FrozenList(("packages/*",))
+                }),
                 default=dict,
             ),
             "packages/core/package.json": dumps(
-                FrozenOrderedDict({
+                FrozenOrderedDict.of({
                     "name": "core",
-                    "standards": FrozenOrderedDict({"layer": "core"}),
+                    "standards": FrozenOrderedDict.of({"layer": "core"}),
                 }),
                 default=dict,
             ),
@@ -1166,8 +1185,8 @@ def test_lint_reports_the_layer_imports_the_import_config_finds(
     )
     imported = diagnosed(restricted)
     node = Node(
-        texts=FrozenOrderedDict({"oxlint-imports": imported}),
-        statuses=FrozenOrderedDict({"oxlint-imports": 1}),
+        texts=FrozenOrderedDict.of({"oxlint-imports": imported}),
+        statuses=FrozenOrderedDict.of({"oxlint-imports": 1}),
     )
     verdict = ran(given(tools, node), "lint", FrozenList())
     assert verdict == Verdict(
@@ -1186,7 +1205,7 @@ def test_lint_passes_an_exception_the_audit_report_finds_a_problem_for(
 ) -> None:
     write(
         tools,
-        files=FrozenOrderedDict({
+        files=FrozenOrderedDict.of({
             "src/a.ts": "",
             "exceptions.toml": entry("src/a.ts", rule="lint/eslint/no-bitwise"),
         }),
@@ -1198,15 +1217,17 @@ def test_lint_passes_an_exception_the_audit_report_finds_a_problem_for(
         path=PurePosixPath("src/a.ts"),
         line=1,
     )
-    texts = FrozenOrderedDict({
+    texts = FrozenOrderedDict.of({
         "files": "src/a.ts\n",
         "oxlint-audit": diagnosed(found),
     })
-    node = Node(texts=texts, statuses=FrozenOrderedDict({"oxlint-audit": 1}))
+    node = Node(texts=texts, statuses=FrozenOrderedDict.of({"oxlint-audit": 1}))
     assert ran(given(tools, node), "lint", FrozenList()) == Verdict(
         status=Passed(),
     )
-    crashed = Node(texts=texts, statuses=FrozenOrderedDict({"oxlint-audit": 2}))
+    crashed = Node(
+        texts=texts, statuses=FrozenOrderedDict.of({"oxlint-audit": 2})
+    )
     assert isinstance(
         ran(given(tools, crashed), "lint", FrozenList()).status,
         Failed,
@@ -1221,10 +1242,10 @@ def test_lint_extends_the_project_oxlint_config_when_it_keeps_one(
 ) -> None:
     write(
         tools,
-        files=FrozenOrderedDict({
+        files=FrozenOrderedDict.of({
             "src/a.ts": "",
             **(
-                FrozenOrderedDict({OXLINT_NAME: OXLINT_CONFIG})
+                FrozenOrderedDict.of({OXLINT_NAME: OXLINT_CONFIG})
                 if kept
                 else EMPTY_MAPPING
             ),
@@ -1294,13 +1315,13 @@ TEST_FINDINGS: Final = FrozenList((
 
 
 def mutant(status: str, line: int, **fields: str) -> JsonValue:
-    return FrozenOrderedDict({
+    return FrozenOrderedDict.of({
         "id": str(line),
         "mutatorName": "EqualityOperator",
         "status": status,
-        "location": FrozenOrderedDict({
-            "start": FrozenOrderedDict({"line": line, "column": 1}),
-            "end": FrozenOrderedDict({"line": line, "column": 9}),
+        "location": FrozenOrderedDict.of({
+            "start": FrozenOrderedDict.of({"line": line, "column": 1}),
+            "end": FrozenOrderedDict.of({"line": line, "column": 9}),
         }),
         **fields,
     })
@@ -1308,11 +1329,11 @@ def mutant(status: str, line: int, **fields: str) -> JsonValue:
 
 def stryker_report(files: Mapping[str, Sequence[JsonValue]]) -> str:
     return dumps(
-        FrozenOrderedDict({
+        FrozenOrderedDict.of({
             "schemaVersion": "2",
-            "thresholds": FrozenOrderedDict({"high": 100, "low": 100}),
-            "files": FrozenOrderedDict({
-                path: FrozenOrderedDict({
+            "thresholds": FrozenOrderedDict.of({"high": 100, "low": 100}),
+            "files": FrozenOrderedDict.of({
+                path: FrozenOrderedDict.of({
                     "language": "typescript",
                     "source": "",
                     "mutants": mutants,
@@ -1328,7 +1349,7 @@ def stryker_report(files: Mapping[str, Sequence[JsonValue]]) -> str:
 def npx(tools: Path) -> Path:
     write(
         tools,
-        files=FrozenOrderedDict({
+        files=FrozenOrderedDict.of({
             "package.json": "{}\n",
             "node_modules/vitest/package.json": "{}\n",
             "node_modules/@stryker-mutator/core/package.json": "{}\n",
@@ -1351,8 +1372,8 @@ def test_the_tests_report_the_failures_in_vitest_json(npx: Path) -> None:
     root = npx.resolve().as_posix()
     reported = VITEST_REPORT.replace("{root}", root)
     node = Node(
-        texts=FrozenOrderedDict({"vitest": reported}),
-        statuses=FrozenOrderedDict({"vitest": 1}),
+        texts=FrozenOrderedDict.of({"vitest": reported}),
+        statuses=FrozenOrderedDict.of({"vitest": 1}),
     )
     verdict = ran(given(npx, node), check, FrozenList())
     assert verdict == Verdict(status=Failed(), findings=TEST_FINDINGS)
@@ -1372,16 +1393,16 @@ def test_the_tests_report_the_failures_in_vitest_json(npx: Path) -> None:
         assert copied.read_bytes() == standard.read_bytes()
     log = (npx.parent / f"logs/{check}.log").read_text(encoding="utf-8")
     assert "vitest printed" in log
-    empty = Node(texts=FrozenOrderedDict({"vitest": '{"testResults": []}'}))
+    empty = Node(texts=FrozenOrderedDict.of({"vitest": '{"testResults": []}'}))
     assert ran(given(npx, empty), check, FrozenList()) == Verdict(
         status=Passed(),
     )
     _ = ran(
-        given(npx, Node(texts=FrozenOrderedDict({"vitest": reported}))),
+        given(npx, Node(texts=FrozenOrderedDict.of({"vitest": reported}))),
         check,
         FrozenList(),
     )
-    crashed = Node(statuses=FrozenOrderedDict({"vitest": 1}))
+    crashed = Node(statuses=FrozenOrderedDict.of({"vitest": 1}))
     assert ran(given(npx, crashed), check, FrozenList()) == Verdict(
         status=Failed(),
     )
@@ -1395,7 +1416,7 @@ def test_the_tests_run_on_a_vitest_config_the_project_keeps(
     npx: Path,
     kept: str,
 ) -> None:
-    write(npx, files=FrozenOrderedDict({kept: "export default {};\n"}))
+    write(npx, files=FrozenOrderedDict.of({kept: "export default {};\n"}))
     node = Node()
     assert ran(given(npx, node), "test", FrozenList()) == Verdict(
         status=Passed(),
@@ -1409,15 +1430,15 @@ def test_the_tests_fail_naming_a_vitest_report_they_cannot_read(
     npx: Path,
 ) -> None:
     node = Node(
-        texts=FrozenOrderedDict({"vitest": '{"testResults": 3}'}),
-        statuses=FrozenOrderedDict({"vitest": 1}),
+        texts=FrozenOrderedDict.of({"vitest": '{"testResults": 3}'}),
+        statuses=FrozenOrderedDict.of({"vitest": 1}),
     )
     verdict = ran(given(npx, node), "test", FrozenList())
     assert isinstance(verdict.status, Failed)
     assert not verdict.findings
     log = (npx.parent / "logs/test.log").read_text(encoding="utf-8")
     assert "test: " in log
-    crashed = Node(statuses=FrozenOrderedDict({"vitest": 1}))
+    crashed = Node(statuses=FrozenOrderedDict.of({"vitest": 1}))
     assert ran(given(npx, crashed), "test", FrozenList()) == Verdict(
         status=Failed(),
     )
@@ -1440,7 +1461,7 @@ def test_tests_and_mutation_skip_naming_the_fix_without_their_tools(
     removed = npx / "node_modules"
     for path in sorted(removed.rglob("*"), reverse=True):
         _ = path.unlink() if path.is_file() else path.rmdir()
-    expected = FrozenOrderedDict({"test": NO_VITEST, "mutation": NO_STRYKER})
+    expected = FrozenOrderedDict.of({"test": NO_VITEST, "mutation": NO_STRYKER})
     node = Node()
     for check, skipped in expected.items():
         assert ran(given(npx, node), check, FrozenList()) == skipped
@@ -1451,7 +1472,7 @@ def test_tests_and_mutation_skip_naming_the_fix_without_their_tools(
     assert not npx_calls(npx)
     write(
         npx,
-        files=FrozenOrderedDict({
+        files=FrozenOrderedDict.of({
             "node_modules/vitest/package.json": "{}\n",
             "node_modules/@stryker-mutator/core/package.json": "{}\n",
         }),
@@ -1469,7 +1490,7 @@ def generated_config(project: Path, name: str) -> str:
 def test_mutation_logs_the_counts_and_survivors_and_passes(npx: Path) -> None:
     root = npx.resolve().as_posix()
     reported = stryker_report(
-        FrozenOrderedDict({
+        FrozenOrderedDict.of({
             f"{root}/src/a.ts": FrozenList((
                 mutant("Survived", 1, replacement="b !== 1"),
                 mutant("NoCoverage", 2),
@@ -1479,7 +1500,7 @@ def test_mutation_logs_the_counts_and_survivors_and_passes(npx: Path) -> None:
             "src/b.ts": FrozenList((mutant("Killed", 1),)),
         }),
     )
-    node = Node(texts=FrozenOrderedDict({"stryker": reported}))
+    node = Node(texts=FrozenOrderedDict.of({"stryker": reported}))
     assert mutation_ran(given(npx, node), (A, B)) == Verdict(status=Passed())
     report = (npx.parent / "logs/stryker.json").as_posix()
     (call,) = npx_calls(npx)
@@ -1513,7 +1534,7 @@ def test_a_mutant_counts_for_the_innermost_function_that_holds_it(
     outer = definition("src/a.ts", "outer", lines=(1, 9))
     inner = definition("src/a.ts", "inner", lines=(3, 5))
     reported = stryker_report(
-        FrozenOrderedDict({
+        FrozenOrderedDict.of({
             "src/a.ts": FrozenList((
                 mutant("Survived", 4),
                 mutant("Killed", 7),
@@ -1521,7 +1542,7 @@ def test_a_mutant_counts_for_the_innermost_function_that_holds_it(
             )),
         }),
     )
-    node = Node(texts=FrozenOrderedDict({"stryker": reported}))
+    node = Node(texts=FrozenOrderedDict.of({"stryker": reported}))
     assert isinstance(
         mutation_ran(given(npx, node), (outer, inner)).status,
         Passed,
@@ -1540,9 +1561,9 @@ def test_mutation_wraps_the_stryker_config_the_project_keeps(
     npx: Path,
     kept: str,
 ) -> None:
-    write(npx, files=FrozenOrderedDict({kept: '{"testRunner": "vitest"}\n'}))
+    write(npx, files=FrozenOrderedDict.of({kept: '{"testRunner": "vitest"}\n'}))
     node = Node(
-        texts=FrozenOrderedDict({"stryker": stryker_report(EMPTY_MAPPING)}),
+        texts=FrozenOrderedDict.of({"stryker": stryker_report(EMPTY_MAPPING)}),
     )
     assert mutation_ran(given(npx, node), (A,)) == Verdict(status=Passed())
     config = generated_config(npx, "stryker.config.mjs")
@@ -1564,19 +1585,21 @@ def test_mutation_fails_when_stryker_fails(
     reported: str,
 ) -> None:
     node = Node(
-        texts=FrozenOrderedDict({"stryker": reported}),
-        statuses=FrozenOrderedDict({"stryker": status}),
+        texts=FrozenOrderedDict.of({"stryker": reported}),
+        statuses=FrozenOrderedDict.of({"stryker": status}),
     )
     assert isinstance(mutation_ran(given(npx, node), (A,)).status, Failed)
     assert len(npx_calls(npx)) == 1
-    malformed = Node(texts=FrozenOrderedDict({"stryker": "not json"}))
+    malformed = Node(texts=FrozenOrderedDict.of({"stryker": "not json"}))
     verdict = mutation_ran(given(npx, malformed), (A,))
     assert isinstance(verdict.status, Failed)
     assert not verdict.findings
 
 
 def test_rule_scans_tsx_files_with_tsx_twins_of_the_rules(tools: Path) -> None:
-    write(tools, files=FrozenOrderedDict({"src/a.ts": "", "src/view.tsx": ""}))
+    write(
+        tools, files=FrozenOrderedDict.of({"src/a.ts": "", "src/view.tsx": ""})
+    )
     node = Node()
     context = given(tools, node)
     assert ran(context, "rules", FrozenList()) == Verdict(status=Passed())

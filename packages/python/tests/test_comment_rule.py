@@ -35,7 +35,7 @@ def failed(*places: str, why: str = "comment") -> FrozenList[str]:
 
 
 def test_a_comment_exception_passes_every_comment_of_its_path() -> None:
-    texts = FrozenOrderedDict({
+    texts = FrozenOrderedDict.of({
         "exceptions.toml": entry("src/*.py", rule="comment"),
         "src/a.py": '"""Doc."""\n# note\n',
         "b.py": "# note\n",
@@ -44,7 +44,7 @@ def test_a_comment_exception_passes_every_comment_of_its_path() -> None:
 
 
 def test_a_comment_exception_without_a_reason_fails() -> None:
-    texts = FrozenOrderedDict({
+    texts = FrozenOrderedDict.of({
         "exceptions.toml": entry("a.py", rule="comment", reason=" "),
         "a.py": "x = 1\n",
     })
@@ -59,12 +59,12 @@ def test_a_comment_exception_without_a_reason_fails() -> None:
 
 def test_a_licence_header_ends_at_the_first_line_holding_code() -> None:
     text = "# SPDX-License-Identifier: MIT\nimport os  # x\n"
-    assert checked(FrozenOrderedDict({"a.py": text})) == failed("a.py:2")
+    assert checked(FrozenOrderedDict.of({"a.py": text})) == failed("a.py:2")
 
 
 def test_a_docstring_naming_copyright_is_no_licence_header() -> None:
     text = '"""Copyright 2026 Someone."""\n'
-    assert checked(FrozenOrderedDict({"a.py": text})) == failed(
+    assert checked(FrozenOrderedDict.of({"a.py": text})) == failed(
         "a.py:1",
         why="docstring",
     )
@@ -72,14 +72,14 @@ def test_a_docstring_naming_copyright_is_no_licence_header() -> None:
 
 def test_a_python_type_comment_fails_naming_annotations() -> None:
     text = "def f(a):\n    # type: (int) -> None\n    return a\n"
-    assert checked(FrozenOrderedDict({"a.py": text})) == (
+    assert checked(FrozenOrderedDict.of({"a.py": text})) == (
         "a.py:2: type comment; fix: use an annotation",
         "Found 1 issues",
     )
 
 
 def test_a_knip_tag_outside_typescript_passes() -> None:
-    texts = FrozenOrderedDict({
+    texts = FrozenOrderedDict.of({
         "exceptions.toml": entry("a.py", rule="comment"),
         "a.py": "# @public\n",
     })
@@ -98,7 +98,7 @@ def test_a_comment_fails_by_file_and_line_with_the_fix(
     text: str,
     why: str,
 ) -> None:
-    assert checked(FrozenOrderedDict({file: text})) == failed(
+    assert checked(FrozenOrderedDict.of({file: text})) == failed(
         f"{file}:2",
         why=why,
     )
@@ -106,14 +106,14 @@ def test_a_comment_fails_by_file_and_line_with_the_fix(
 
 def test_a_licence_header_passes() -> None:
     assert checked(
-        FrozenOrderedDict({
+        FrozenOrderedDict.of({
             "a.py": "#!/usr/bin/env python\n# Copyright 2026 Someone\nx = 1\n",
         }),
     ) == ("All checks passed",)
 
 
 def test_a_comment_exception_is_a_known_rule() -> None:
-    texts = FrozenOrderedDict({
+    texts = FrozenOrderedDict.of({
         "exceptions.toml": entry("a.py", rule="comment"),
         "a.py": "// x\n",
     })
@@ -121,7 +121,7 @@ def test_a_comment_exception_is_a_known_rule() -> None:
 
 
 def test_a_suppression_is_reported_once_as_a_suppression() -> None:
-    assert checked(FrozenOrderedDict({"a.py": "x = 1  # noqa\n"})) == (
+    assert checked(FrozenOrderedDict.of({"a.py": "x = 1  # noqa\n"})) == (
         (
             "a.py:1: `# noqa` silences ruff; fix: change the code so"
             " ruff passes, or, if the rule can't apply, an exception for that"

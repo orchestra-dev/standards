@@ -49,7 +49,7 @@ def bare(
 ) -> Snapshot:
     return Snapshot(
         files=FrozenList(files or FrozenList(project)),
-        project=FrozenOrderedDict(project),
-        standards=FrozenOrderedDict(standards),
-        resolved=FrozenOrderedDict(resolved or EMPTY_MAPPING),
+        project=FrozenOrderedDict.of(project),
+        standards=FrozenOrderedDict.of(standards),
+        resolved=FrozenOrderedDict.of(resolved or EMPTY_MAPPING),
     )

@@ -1130,7 +1130,7 @@ def vultured(
 
 
 def rules(context: Context) -> FrozenOrderedDict[str, Rule[SourceJudge]]:
-    return FrozenOrderedDict({
+    return FrozenOrderedDict.of({
         "immutability": Rule(
             judge=partial(sourced, judge=immutability.run),
             units=units.SOURCED,
@@ -1253,7 +1253,7 @@ def checks(context: Context) -> FrozenList[Check]:
     ))
 
 
-GUIDED: Final = FrozenOrderedDict({
+GUIDED: Final = FrozenOrderedDict.of({
     **purity.GUIDANCE,
     **immutability.GUIDANCE,
     **structure.GUIDANCE,
