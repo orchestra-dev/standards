@@ -1157,6 +1157,48 @@ def test_runs_hand_the_step_only_their_stale_test_files(work: Path) -> None:
     assert recorded(work) == ("failed", "passed", "passed", "passed", "passed")
 
 
+def test_a_test_pytest_cannot_collect_fails_only_its_own_unit(
+    work: Path,
+) -> None:
+    write_tested(work / "project")
+    given = Spy[FrozenList[str]]()
+    lost = Spy[str]()
+    told = Reason(text="pytest collects no test tests/test_a.py::test_f")
+
+    def tested(_: Context, *, selected: Sequence[str]) -> Verdict:
+        given.record(FrozenList(selected))
+        return Verdict(
+            status=Passed(),
+            unrun=FrozenOrderedDict(
+                (test, told) for test in selected if test in lost.seen()
+            ),
+        )
+
+    tests = Check(
+        name="test",
+        run=tested,
+        units=Units(grain=PerCase(files=Matching(wanted=collected_module))),
+        checkers=FrozenList(),
+    )
+    lost.record("tests/test_a.py::test_f")
+    found = run_fake(work, fake=(tests,))
+    assert found.statuses() == (
+        ("test", "tests/test_a.py::test_f", "failed"),
+        ("test", "tests/test_b.py::test_g", "passed"),
+    )
+    (uncollected, _) = found.of("test")
+    assert uncollected.reason == told
+    assert recorded(work) == ("passed",)
+    assert run_fake(work, fake=(tests,)).statuses() == (
+        ("test", "tests/test_b.py::test_g", "recorded"),
+        ("test", "tests/test_a.py::test_f", "failed"),
+    )
+    assert given.seen() == (
+        ("tests/test_a.py::test_f", "tests/test_b.py::test_g"),
+        ("tests/test_a.py::test_f",),
+    )
+
+
 RECORDER: Final = "librarian.shell.interfaces.recorder"
 
 

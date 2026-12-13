@@ -149,7 +149,13 @@ from standards_python.rules.tool_config import (
     ruff_config,
     ruff_stale,
 )
-from standards_python.rules.tool_output import failures, lint_outcome, reported
+from standards_python.rules.tool_output import (
+    failures,
+    lint_outcome,
+    reported,
+    test_file,
+    uncollected_ids,
+)
 from standards_python.rules.vulture import pairs_tests
 lazy from standards_python.rules.dependencies import Use
 
@@ -657,13 +663,60 @@ def pytested(
     return None
 
 
-def tested(context: Context, *, selected: Sequence[str]) -> Verdict:
+def uncollected(
+    context: Context,
+    *,
+    selected: Sequence[str],
+) -> FrozenList[str] | Verdict:
+    files = FrozenList(
+        file
+        for file in FrozenOrderedSet(map(test_file, selected))
+        if Path(context.project, file).is_file()
+    )
+    if not files:
+        return FrozenList(selected)
+    done = invoked(
+        context,
+        argv=(*UV_RUN, "python", "-m", "pytest", "-q", "--collect-only", *files),
+    )
+    match done.status:
+        case 0 | 5:
+            listed = done.stdout.decode(errors="replace")
+            return uncollected_ids(selected, listed=listed)
+        case status if status == NOT_STARTED:
+            return NO_UV
+        case _:
+            return FrozenList()
+
+
+def pytest_verdict(context: Context, *, selected: Sequence[str]) -> Verdict:
     failed = pytested(
         context,
         check="test",
         arguments=(*recorder(context), *thorough(context), *selected),
     )
     return failed if failed is not None else Verdict(status=Passed())
+
+
+def tested(context: Context, *, selected: Sequence[str]) -> Verdict:
+    if not selected:
+        return pytest_verdict(context, selected=selected)
+    missing = uncollected(context, selected=selected)
+    if isinstance(missing, Verdict):
+        return missing
+    runnable = FrozenList(test for test in selected if test not in missing)
+    ran = (
+        pytest_verdict(context, selected=runnable)
+        if runnable
+        else Verdict(status=Passed())
+    )
+    return replace(
+        ran,
+        unrun=FrozenOrderedDict(
+            (test, Reason(text=f"pytest collects no test {test}"))
+            for test in missing
+        ),
+    )
 
 
 def tests(context: Context) -> FrozenList[Check]:

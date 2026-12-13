@@ -82,3 +82,35 @@ def failures(root: str, *, report: XmlElement) -> FrozenList[Finding]:
         for outcome in case.children
         if outcome.tag in FAILURES
     )
+
+
+def test_file(test: str) -> str:
+    file, _, _ = test.partition("::")
+    return file
+
+
+def node_prefixes(node: str) -> FrozenList[str]:
+    base, _, _ = node.partition("[")
+    parts = base.split("::")
+    return FrozenList((
+        node,
+        *("::".join(parts[:end]) for end in range(1, len(parts) + 1)),
+    ))
+
+
+def collected_ids(listed: str) -> FrozenOrderedSet[str]:
+    return FrozenOrderedSet(
+        prefix
+        for line in listed.splitlines()
+        if "::" in line
+        for prefix in node_prefixes(line.strip())
+    )
+
+
+def uncollected_ids(
+    selected: Sequence[str],
+    *,
+    listed: str,
+) -> FrozenList[str]:
+    found = collected_ids(listed)
+    return FrozenList(test for test in selected if test not in found)

@@ -8,7 +8,7 @@ from typing import Final, final
 
 import pytest
 from checks.base.schema import EMPTY_MAPPING
-from checks.base.values import Failed, Finding, Passed, Verdict
+from checks.base.values import Failed, Finding, Passed, Reason, Verdict
 from checks.languages.shared import NO_UVX
 from checks.plan.declaration import (
     Command,
@@ -128,6 +128,7 @@ class Fake:
     mutants: Path | None = None
     meta: tuple[str, str] | None = None
     workspace: str = ""
+    listed: str = ""
     missing: FrozenList[str] = field(default_factory=FrozenList)
 
     def run(self, project: Path, invocation: Invocation) -> Finished:
@@ -179,6 +180,8 @@ class Fake:
                 return Finished(status=self.recorder_status)
             case _ if given.startswith("workspace"):
                 return Finished(status=0, stdout=self.workspace.encode())
+            case _ if "--collect-only" in given:
+                return Finished(status=0, stdout=self.listed.encode())
             case _:
                 return Finished(status=self.test_status)
 
@@ -887,18 +890,51 @@ def test_test_runs_the_selected_files_recorded_under_the_full_profile(
     conftest = 'settings.register_profile(  "full", max_examples=1000)\n'
     write(
         root,
-        files=FrozenOrderedDict({"uv.lock": "", "tests/conftest.py": conftest}),
+        files=FrozenOrderedDict({
+            "uv.lock": "",
+            "tests/conftest.py": conftest,
+            "tests/test_a.py": "",
+            "tests/test_b.py": "",
+        }),
     )
-    given = faked(root, Fake(recorder_status=0))
+    listed = "tests/test_a.py::test_a\ntests/test_b.py::test_b\n"
+    given = faked(root, Fake(recorder_status=0, listed=listed))
     selected = ("tests/test_a.py", "tests/test_b.py")
     assert ran(given, "test", selected=selected) == Verdict(status=Passed())
-    _, tested = calls(root, "uv")
+    _, _, tested = calls(root, "uv")
     junit = Path(given.logs, "test.xml").as_posix()
     assert tested == (
         f"run --frozen -q python -m pytest -q -p {RECORDER} -m "
         " --hypothesis-profile=full tests/test_a.py tests/test_b.py"
         f" --junitxml={junit} -o junit_family=xunit1"
     )
+
+
+def test_test_runs_what_pytest_collects_and_names_each_test_it_cannot(
+    root: Path,
+) -> None:
+    write(
+        root,
+        files=FrozenOrderedDict({"uv.lock": "", "tests/test_a.py": ""}),
+    )
+    listed = "tests/test_a.py::test_f\ntests/test_a.py::Cargo::test_g[1]\n"
+    given = faked(root, Fake(listed=listed))
+    kept = (
+        "tests/test_a.py::test_f",
+        "tests/test_a.py::Cargo",
+        "tests/test_a.py::Cargo::test_g[1]",
+    )
+    lost = ("tests/test_a.py::Cargo::tested", "tests/test_b.py::test_h")
+    assert ran(given, "test", selected=(*kept, *lost)) == Verdict(
+        status=Passed(),
+        unrun=FrozenOrderedDict(
+            (test, Reason(text=f"pytest collects no test {test}"))
+            for test in lost
+        ),
+    )
+    collect, _, tested = calls(root, "uv")
+    assert collect.endswith("pytest -q --collect-only tests/test_a.py")
+    assert f" -m  {' '.join(kept)} --junitxml=" in tested
 
 
 def test_test_reports_failures_under_the_fast_profile(root: Path) -> None:
