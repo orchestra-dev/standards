@@ -74,7 +74,7 @@ def repository_check(name: str, given: Context) -> Check:
 
 
 def unscanned(_context: Context, *, selected: Sequence[str]) -> Verdict:
-    return Verdict(status=Passed())
+    return Verdict(status=Passed(), passed=FrozenList(selected))
 
 
 def test_the_core_lists_the_repository_checks_after_the_policy(
