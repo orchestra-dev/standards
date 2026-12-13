@@ -984,7 +984,7 @@ def whole(_: Context) -> Verdict:
 def mode(context: Context) -> Check:
     found = next(
         check
-        for check in repository_checks(context, policy=whole, scan=whole)
+        for check in repository_checks(context, policy=whole, scan=linted)
         if check.name == "mode"
     )
     return replace(found, checkers=FrozenList())

@@ -34,7 +34,7 @@ SOURCES: Final[FrozenOrderedDict[str, str]] = FrozenOrderedDict((
     ("rules/one.yml", RULE.format(name="one")),
     ("rules/two.yml", RULE.format(name="two")),
 ))
-PART_RULES: Final = ("rules one", "rules two")
+APP_RULES: Final = ("rules one project/app.py", "rules two project/app.py")
 
 
 def rules_at(root: Path) -> FrozenOrderedDict[str, PurePosixPath]:
@@ -141,12 +141,14 @@ def edited(path: str, *, old: str, new: str) -> FrozenOrderedDict[str, str]:
     return FrozenOrderedDict(((path, text.replace(old, new)),))
 
 
-def test_one_rule_edit_reruns_only_that_rules_units(root: Path) -> None:
+def test_one_rule_edit_reruns_that_rule_over_every_file_and_no_other(
+    root: Path,
+) -> None:
     found = changed(
         root,
         edits=edited("rules/one.yml", old="print($A)", new="exec($A)"),
     )
-    assert found == ("rules one",)
+    assert found == ("rules one project/app.py", "rules one project/lib.py")
 
 
 def test_a_ruff_config_edit_reruns_the_ruff_units_and_no_other_tool(
@@ -156,10 +158,10 @@ def test_a_ruff_config_edit_reruns_the_ruff_units_and_no_other_tool(
         root,
         edits=edited("project/pyproject.toml", old="= 80", new="= 88"),
     )
-    assert found == ("lint project/app.py", "lint project/lib.py", *PART_RULES)
+    assert found == ("lint project/app.py", "lint project/lib.py")
 
 
-def test_a_body_edit_reruns_its_file_its_test_cases_and_its_mutants(
+def test_a_body_edit_reruns_its_file_its_rules_its_cases_and_its_mutants(
     root: Path,
 ) -> None:
     found = changed(
@@ -169,7 +171,7 @@ def test_a_body_edit_reruns_its_file_its_test_cases_and_its_mutants(
     assert found == (
         "lint project/app.py",
         "mutation project/app.py::f",
-        *PART_RULES,
+        *APP_RULES,
         "test project/tests/test_a.py::test_f",
         "types project/app.py",
     )
@@ -185,7 +187,7 @@ def test_a_signature_edit_also_reruns_the_interface_units_of_importers(
     assert found == (
         "lint project/app.py",
         "mutation project/app.py::f",
-        *PART_RULES,
+        *APP_RULES,
         "test project/tests/test_a.py::test_f",
         "types project/app.py",
         "types project/lib.py",
@@ -199,6 +201,5 @@ def test_a_test_edit_reruns_the_mutants_it_runs(root: Path) -> None:
     )
     assert found == (
         "mutation project/app.py::g",
-        *PART_RULES,
         "test project/tests/test_b.py::test_g",
     )

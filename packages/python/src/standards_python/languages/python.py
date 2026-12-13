@@ -40,6 +40,7 @@ from checks.languages.shared import (
     duplication,
     into,
     manifest,
+    picked,
     piped,
     policed,
     repository_checks,
@@ -129,6 +130,7 @@ from standards_python.rules.drift import (
     python_wanted,
 )
 from standards_python.rules.items import sources_items
+from standards_python.rules.module_reach import package_of
 from standards_python.rules.mutmut import (
     FunctionScore,
     MutmutMetadata,
@@ -897,13 +899,19 @@ def rule_scans(
     ))
 
 
-def scanned(context: Context, *, files: Sequence[str]) -> Verdict:
+def scanned(
+    context: Context,
+    *,
+    files: Sequence[str],
+    selected: Sequence[str],
+) -> Verdict:
     loaded = pyproject_loaded(context.project)
     if isinstance(loaded, Err):
         return undecoded(context, check="rules", error=loaded.error)
+    chosen = picked(files, selected=selected)
     scans = with_project(
         context,
-        scans=rule_scans(files, declared=loaded.value),
+        scans=rule_scans(chosen, declared=loaded.value),
     )
     if isinstance(scans, Verdict):
         return scans
@@ -913,7 +921,13 @@ def scanned(context: Context, *, files: Sequence[str]) -> Verdict:
     return ruled(
         context,
         check="rules",
-        judge=partial(banned_judged, context, report=report, files=files),
+        judge=partial(
+            banned_judged,
+            context,
+            report=report,
+            files=chosen,
+            owned=FrozenList(FrozenOrderedSet(map(package_of, files))),
+        ),
     )
 
 
@@ -942,6 +956,7 @@ def banned_judged(
     *,
     report: str,
     files: Sequence[str],
+    owned: Sequence[str],
 ) -> Result[Outcome, Malformed]:
     declared = declared_exceptions(context.project)
     if isinstance(declared, Err):
@@ -967,7 +982,7 @@ def banned_judged(
             started(matched.value, suites=suites.suites),
             sources=sources,
             exceptions=declared.value,
-            standard=STANDARD_MODULES,
+            standard=FrozenList((*STANDARD_MODULES, *owned)),
         ),
     )
 

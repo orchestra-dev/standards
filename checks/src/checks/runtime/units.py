@@ -1,4 +1,5 @@
 from dataclasses import replace
+from functools import partial
 from hashlib import sha256
 from pathlib import Path, PurePosixPath
 from typing import Final, assert_never, final
@@ -521,6 +522,10 @@ def rule_of(rule: str, *, path: Path, keys: Keys, root: Path) -> Rule:
     return RuleTool(id=f"{rule} {digest}")
 
 
+def rule_scope(rule: str, *, path: RepoPath) -> str:
+    return f"{rule} {path}"
+
+
 def ruled(
     grain: PerRule,
     *,
@@ -535,10 +540,11 @@ def ruled(
             pass
         case _:
             return FrozenList()
-    return FrozenList(
-        Grown(
-            scope=rule,
-            checks=FrozenList((
+    files = files_of(grain, checking=checking, growing=growing)
+    checks = FrozenOrderedDict(
+        (
+            rule,
+            FrozenList((
                 replace(
                     first,
                     rule=rule_of(
@@ -549,9 +555,17 @@ def ruled(
                     ),
                 ),
             )),
-            subject=InPart(part=part),
         )
         for rule, path in grain.rules().items()
+    )
+    return FrozenList(
+        Grown(
+            scope=rule_scope(rule, path=file.path),
+            checks=ruling,
+            subject=InFile(file=file),
+        )
+        for rule, ruling in checks.items()
+        for file in files
     )
 
 
@@ -612,7 +626,7 @@ def reach_of(grain: PerFile | PerCase | PerTest | PerPart) -> Reach:
 
 
 def files_of(
-    grain: PerFile | PerPart | PerCase | PerTest | PerMutant,
+    grain: PerFile | PerPart | PerRule | PerCase | PerTest | PerMutant,
     *,
     checking: Checking,
     growing: Growing,
@@ -856,7 +870,16 @@ def places(
         case PerPart():
             return FrozenList(place_of(each) for each in ran.ran)
         case PerRule():
-            return FrozenList((finding.rule,))
+            return (
+                FrozenList((
+                    rule_scope(
+                        finding.rule,
+                        path=within(part, path=finding.path),
+                    ),
+                ))
+                if finding.path is not None
+                else FrozenList()
+            )
         case PerFile() | PerTest():
             return (
                 FrozenList((str(within(part, path=finding.path)),))
@@ -991,14 +1014,34 @@ def subjects_in(keyed: Iterable[Keyed]) -> FrozenList[Subject]:
     )
 
 
-def test_ids(keyed: Iterable[Keyed], *, part: Part) -> FrozenList[str]:
+def file_id(subject: Subject, *, part: Part) -> str | None:
+    match subject:
+        case InFile(file=file):
+            return relative_to(part, path=file.path)
+        case _:
+            return None
+
+
+def ids_in(
+    keyed: Iterable[Keyed],
+    *,
+    found: Callable[[Subject], str | None],
+) -> FrozenList[str]:
     return FrozenList(
         FrozenOrderedSet(
-            found
+            each
             for subject in subjects_in(keyed)
-            if (found := test_id(subject, part=part)) is not None
+            if (each := found(subject)) is not None
         ),
     )
+
+
+def test_ids(keyed: Iterable[Keyed], *, part: Part) -> FrozenList[str]:
+    return ids_in(keyed, found=partial(test_id, part=part))
+
+
+def file_ids(keyed: Iterable[Keyed], *, part: Part) -> FrozenList[str]:
+    return ids_in(keyed, found=partial(file_id, part=part))
 
 
 def definition_of(

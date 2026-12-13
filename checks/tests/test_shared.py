@@ -2,6 +2,7 @@ from dataclasses import replace
 from functools import partial
 from pathlib import Path
 from typing import Final
+lazy from collections.abc import Sequence
 
 import pygit2
 import pytest
@@ -72,7 +73,7 @@ def repository_check(name: str, given: Context) -> Check:
     )
 
 
-def unscanned(_context: Context) -> Verdict:
+def unscanned(_context: Context, *, selected: Sequence[str]) -> Verdict:
     return Verdict(status=Passed())
 
 
@@ -104,7 +105,7 @@ def test_the_core_lists_the_repository_checks_after_the_policy(
     assert scan.units.tool == "ast-grep"
     assert replace(scan, units=PART) == Check(
         name="rules",
-        run=Whole(run=unscanned),
+        run=unscanned,
         tools=FrozenList(("AST_GREP",)),
         checkers=checkers_of(unscanned),
     )
