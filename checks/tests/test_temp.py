@@ -30,7 +30,7 @@ def test_a_sweep_removes_only_the_roots_of_gone_runs(tmp_path: Path) -> None:
     for name in names:
         (tmp_path / name / "logs").mkdir(parents=True)
     swept(tmp_path)
-    assert sorted(found.name for found in tmp_path.iterdir()) == list(names[1:])
+    assert tuple(sorted(found.name for found in tmp_path.iterdir())) == names[1:]
 
 
 def test_a_run_that_kept_no_logs_leaves_nothing(tmp_path: Path) -> None:
