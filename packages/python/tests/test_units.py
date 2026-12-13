@@ -5,9 +5,19 @@ from sys import executable
 from typing import Final
 
 import pytest
+from checks.base.values import Failed, Finding, Verdict
 from checks.plan.units import PerRule, Units
 from checks.runtime.process import run
-from checks.runtime.units import Checking, Growing, Opened, keyed, opened
+from checks.runtime.units import (
+    Checking,
+    Growing,
+    Observing,
+    Opened,
+    keyed,
+    observed,
+    opened,
+)
+from librarian.core.outcomes import Passed
 from librarian.shell.interfaces.library import Keys
 from standards_testkit.shells import committed
 from standards_testkit.worktrees import write
@@ -73,21 +83,21 @@ def sources(path: str) -> bool:
     return path.endswith(".py") and not path.startswith("tests/")
 
 
-def keys_of(library: Opened, *, root: Path) -> FrozenOrderedDict[str, str]:
-    every = checkings(root)
+def growing(library: Opened, *, root: Path) -> Growing:
     named = FrozenOrderedDict(
-        (each.check.removeprefix("python "), each) for each in every
+        (each.check.removeprefix("python "), each) for each in checkings(root)
     )
-    found = keyed(
-        every,
-        growing=Growing(
-            keys=library.keys,
-            part=library.part,
-            root=root.resolve(),
-            otherwise=lambda _: sources,
-            by=named.get,
-        ),
+    return Growing(
+        keys=library.keys,
+        part=library.part,
+        root=root.resolve(),
+        otherwise=lambda _: sources,
+        by=named.get,
     )
+
+
+def keys_of(library: Opened, *, root: Path) -> FrozenOrderedDict[str, str]:
+    found = keyed(checkings(root), growing=growing(library, root=root))
     assert not found.unknown
     return FrozenOrderedDict(
         (
@@ -202,4 +212,36 @@ def test_a_test_edit_reruns_the_mutants_it_runs(root: Path) -> None:
     assert found == (
         "mutation project/app.py::g",
         "test project/tests/test_b.py::test_g",
+    )
+
+
+def test_a_finding_fails_only_its_rule_in_its_file(root: Path) -> None:
+    library = opened(root / "project", root=root)
+    assert isinstance(library, Opened)
+    rules = checking(
+        "rules",
+        given=Units(grain=PerRule(rules=partial(rules_at, root))),
+    )
+    batch = keyed((rules,), growing=growing(library, root=root))
+    grew = batch.keyed.get(rules.check, FrozenList())
+    found = Finding(rule="one", message="", path=PurePosixPath("app.py"))
+    outcomes = observed(
+        Observing(
+            grain=rules.units.grain,
+            verdict=Verdict(status=Failed(), findings=FrozenList((found,))),
+            ran=grew,
+            after=grew,
+        ),
+        keys=library.keys,
+        part=library.part,
+        passing=False,
+    )
+    assert FrozenList(
+        (each.scope, isinstance(outcome, Passed))
+        for each, outcome in outcomes.items()
+    ) == (
+        ("one project/app.py", False),
+        ("one project/lib.py", True),
+        ("two project/app.py", True),
+        ("two project/lib.py", True),
     )
