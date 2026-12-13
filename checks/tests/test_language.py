@@ -43,7 +43,7 @@ from checks.runtime.pins import (
 )
 from checks.runtime.process import SUBPROCESSES
 from checks.runtime.runner import unkept
-from checks.runtime.stream import CheckLine, RunResult
+from checks.runtime.stream import CheckLine, Indexing, RunResult
 lazy from checks.base.sides import Language
 lazy from checks.plan.selection import Mode
 lazy from checks.runtime.package import Package
@@ -164,7 +164,10 @@ def test_a_part_runs_the_checks_of_its_language(
     )
     assert decode_json(second, schema=CheckLine).status == "skipped"
     assert decode_json(closing, schema=RunResult) == RunResult(
-        status="passed", errors=[], logs=str(Path(lint.logged.log).parent)
+        status="passed",
+        errors=[],
+        logs=str(Path(lint.logged.log).parent),
+        indexing=Indexing(),
     )
 
 

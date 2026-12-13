@@ -74,7 +74,7 @@ from checks.runtime.runner import (
     unkept,
     unverifiable,
 )
-from checks.runtime.stream import CheckLine, RunResult
+from checks.runtime.stream import CheckLine, Indexing, RunResult
 lazy from checks.plan.declaration import Context
 lazy from checks.plan.tools import Tool
 
@@ -134,7 +134,10 @@ def test_a_run_writes_a_result_for_each_check_and_one_for_the_run(
     assert failing.logged.log == str(work / "logs/lint.log")
     assert failing.key != passing.key
     assert found.run == RunResult(
-        status="failed", errors=[], logs=str(work / "logs")
+        status="failed",
+        errors=[],
+        logs=str(work / "logs"),
+        indexing=Indexing(refreshes=3, seconds=3.0),
     )
     assert found.status == 1
     assert not found.stderr

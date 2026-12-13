@@ -47,10 +47,19 @@ class CheckLine:
 @final
 @closed_record
 @record
+class Indexing:
+    refreshes: int = 0
+    seconds: float = 0.0
+
+
+@final
+@closed_record
+@record
 class RunResult:
     status: RunStatus
     errors: Sequence[str]
     logs: str
+    indexing: Indexing
     record: Literal["run"] = "run"
 
 
