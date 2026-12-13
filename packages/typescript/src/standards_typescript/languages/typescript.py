@@ -7,11 +7,11 @@ from operator import contains
 from pathlib import Path, PurePosixPath
 from sys import executable
 from tempfile import mkdtemp
-from typing import Final, Literal, NotRequired, TypedDict, assert_never, final
+from typing import Final, NotRequired, TypedDict, assert_never, final
 lazy from collections.abc import Callable, Iterable, Mapping, Sequence
 
 from checks.base import package_json
-from checks.base.exceptions import MUTATION, UNUSED
+from checks.base.exceptions import UNUSED
 from checks.base.git_index import listed, project, project_entries
 from checks.base.package_json import (
     PACKAGE_MANIFEST,
@@ -280,7 +280,6 @@ STRYKER_CONFIGS: Final = FrozenList(
 )
 STRYKER_FALLBACK: Final = f"{knip.CACHE}/stryker-fallback.json"
 STRYKER_CORE: Final = "node_modules/@stryker-mutator/core"
-STRYKER_SCOPE: Final = "stryker-scope.config.mjs"
 SHELL: Final = "shell"
 KNIP_HINTS: Final = "knip-hints.config.mjs"
 HINTS_SUFFIX: Final = ".hints.json"
@@ -1763,20 +1762,12 @@ def layer_maps_at(
 
 
 def stryker_configured(
-    context: Context,
-    *,
-    setup: StrykerSetup,
-    report: tuple[Literal["audit", "report"], str],
+    context: Context, *, setup: StrykerSetup, report: str
 ) -> str | Verdict:
     found = accepted(
         context,
         check="mutation",
-        judge=partial(
-            stryker_config,
-            setup,
-            report=report,
-            exceptions=exceptions_at(context.project),
-        ),
+        judge=partial(stryker_config, setup, report=report),
     )
     if isinstance(found, Verdict):
         return found
@@ -1786,89 +1777,22 @@ def stryker_configured(
 
 @failing(Verdict)
 def stryker_ran(
-    context: Context,
-    *,
-    log: str,
-    flags: Sequence[str] = (),
-    setup: StrykerSetup,
-    report: tuple[Literal["audit", "report"], Path],
+    context: Context, *, log: str, setup: StrykerSetup, report: Path
 ) -> int | Verdict:
-    kind, path = report
-    path.unlink(missing_ok=True)
-    config = stryker_configured(
-        context, setup=setup, report=(kind, path.as_posix())
-    )
+    report.unlink(missing_ok=True)
+    config = stryker_configured(context, setup=setup, report=report.as_posix())
     if isinstance(config, Verdict):
         return config
     status = appended(
         context,
         argv=(
-            *node_commands.stryker_argv(config, flags=flags),
+            *node_commands.stryker_argv(config),
             "--concurrency",
             str(context.jobs),
         ),
         log=log,
     )
     return NO_NODE if status == NOT_STARTED else status
-
-
-def stryker_audited(
-    context: Context, *, setup: StrykerSetup, sources: Sequence[str]
-) -> Outcome | Verdict:
-    globs = audit_globs(context, check="mutation", family=MUTATION)
-    if isinstance(globs, Err):
-        return globs.error
-    if not globs.value or not setup.mutate:
-        return Outcome()
-    report = Path(context.logs, "stryker-audit.json")
-    scope = Path(f"{report}.files.json")
-    scope.unlink(missing_ok=True)
-    source = standard_folder(context) / SHELL / STRYKER_SCOPE
-    _ = Path(context.project, knip.CACHE, STRYKER_SCOPE).write_bytes(
-        source.read_bytes()
-    )
-    log = Path(context.logs, "stryker-audit.log")
-    status = stryker_ran(
-        context,
-        log=str(log),
-        flags=("--logLevel", "info", "--fileLogLevel", "off"),
-        setup=setup,
-        report=("audit", report),
-    )
-    if isinstance(status, Err):
-        return status.error
-    stopped = shown_failure(
-        context,
-        check="mutation",
-        output=log,
-        failed=status.value != 0 or not (report.is_file() and scope.is_file()),
-    )
-    if stopped is not None:
-        return stopped
-    root = context.project
-    return applied(
-        context,
-        check="mutation",
-        judge=lambda: mutation.mutation(
-            mutation.MutationRun(
-                report=decoded_json(
-                    read_or_empty(root, path=report.as_posix()),
-                    schema=mutation.MutationReport,
-                ),
-                scope=decoded_json(
-                    read_or_empty(root, path=scope.as_posix()), schema=list[str]
-                ),
-                cwd=root,
-                layer_maps=FrozenList(setup.layer_maps.values()),
-                files=FrozenList(
-                    PurePosixPath(path)
-                    for path in sources
-                    if path not in setup.mutate
-                ),
-            ),
-            exceptions=exceptions_at(root),
-        ),
-    )
 
 
 def project_stryker(context: Context) -> str:
@@ -1884,11 +1808,7 @@ def project_stryker(context: Context) -> str:
 
 @do
 def mutation_run(
-    context: Context,
-    *,
-    layers: Path,
-    sources: Sequence[str],
-    definitions: Sequence[Definition],
+    context: Context, *, layers: Path, definitions: Sequence[Definition]
 ) -> Steps[Verdict, Verdict]:
     try:
         setup = StrykerSetup(
@@ -1907,30 +1827,17 @@ def mutation_run(
         context,
         log=log_of(context, name="mutation"),
         setup=setup,
-        report=("report", report),
+        report=report,
     )
     status = yield from settled(ran >> partial(mutants_run, report=report))
     mutants = stryker_mutants(context, report=report, definitions=definitions)
     if isinstance(mutants, Verdict):
         return mutants
-    audit = stryker_audited(
-        context,
-        setup=replace(
-            setup,
-            mutate=mutation.audited_files(
-                definitions, exceptions=exceptions_at(context.project)
-            ),
-        ),
-        sources=sources,
-    )
-    verdict = combined(
+    return told(
         context,
         check="mutation",
-        parts=(mutation.scored(mutants, status=status), audit),
+        outcome=mutation.scored(mutants, status=status),
     )
-    if isinstance(audit, Verdict):
-        return verdict
-    return mutation.credit(verdict, mutants=mutants, audited=audit.findings)
 
 
 @failing(Verdict)
@@ -1955,12 +1862,7 @@ def stryker_mutants(
     )
 
 
-def mutated(
-    context: Context,
-    *,
-    sources: Sequence[str],
-    definitions: Sequence[Definition],
-) -> Verdict:
+def mutated(context: Context, *, definitions: Sequence[Definition]) -> Verdict:
     if not definitions:
         return Verdict(status=Passed())
     if not Path(context.project, STRYKER_CORE).exists():
@@ -1969,7 +1871,7 @@ def mutated(
     if isinstance(layers, Verdict):
         return layers
     flow = mutation_run(
-        context, layers=layers, sources=sources, definitions=definitions
+        context, layers=layers, definitions=definitions
     ).merged()
     return run(flow).value
 
@@ -2028,7 +1930,6 @@ def mutation_keying(context: Context, *, sources: Sequence[str]) -> Covered:
             COMPILED,
             MANIFESTED,
             *LAYERS,
-            EXCEPTED,
         )),
         files=Matching(wanted=partial(contains, FrozenOrderedSet(sources))),
         kinds=DEFINITIONS,
@@ -2052,7 +1953,7 @@ def mutation_checks(context: Context) -> FrozenList[Check]:
     return FrozenList((
         Check(
             name="mutation",
-            run=PerDefinition(run=partial(mutated, sources=sources))
+            run=PerDefinition(run=mutated)
             if Path(context.project, MANIFEST).is_file()
             else NO_MANIFEST,
             checkers=checkers_of(mutated),

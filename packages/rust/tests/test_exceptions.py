@@ -53,7 +53,6 @@ def test_validate_names_the_fix_for_each_entry_that_applies_to_nothing() -> (
 @pytest.mark.parametrize(
     ("language", "rule", "expected"),
     FrozenList((
-        ("rust", "mutation", "mutation"),
         ("rust", "std", "attribute"),
         ("rust", "api", "api"),
         ("rust", "flaky", "flaky"),

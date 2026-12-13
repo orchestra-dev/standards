@@ -127,7 +127,7 @@ from standards_python.rules.drift import (
 )
 from standards_python.rules.items import sources_items
 from standards_python.rules.mutmut import (
-    MutmutJudgement,
+    FunctionScore,
     MutmutMetadata,
     MutmutRun,
     function_findings,
@@ -610,8 +610,8 @@ def tests(context: Context) -> FrozenList[Check]:
 
 
 def survived(
-    context: Context, *, definitions: Sequence[Definition], log: Path
-) -> Result[MutmutJudgement, Malformed]:
+    context: Context, *, definitions: Sequence[Definition]
+) -> Result[FrozenList[FunctionScore], Malformed]:
     modules = FrozenList(FrozenOrderedSet(each.path for each in definitions))
     diffs = collected(
         FrozenList(
@@ -624,7 +624,6 @@ def survived(
     if isinstance(diffs, Err):
         return Err(diffs.error)
     ran = MutmutRun(
-        log=read(context.project, path=log.as_posix()) or "",
         metadata=FrozenOrderedDict(
             (path, decoded_json(text, schema=MutmutMetadata))
             for path, text in texts(
@@ -635,16 +634,16 @@ def survived(
             key for diff in diffs.value for key in reworded_keys(diff)
         ),
     )
-    return judge_mutmut(
-        ran, definitions=definitions, exceptions=exceptions_at(context.project)
-    )
+    return judge_mutmut(ran, definitions=definitions)
 
 
-def mutation_verdict(context: Context, *, judged: MutmutJudgement) -> Verdict:
+def mutation_verdict(
+    context: Context, *, scores: Sequence[FunctionScore]
+) -> Verdict:
     return replace(
-        told(context, check="mutation", outcome=mutmut_outcome(judged)),
-        passed=passing_functions(judged),
-        owned=function_findings(judged),
+        told(context, check="mutation", outcome=mutmut_outcome(scores)),
+        passed=passing_functions(scores),
+        owned=function_findings(scores),
     )
 
 
@@ -727,10 +726,10 @@ def mutants_judged(
     )
     if diffed:
         return FAILED
-    judged = survived(context, definitions=definitions, log=run_log)
+    judged = survived(context, definitions=definitions)
     if isinstance(judged, Err):
         return undecoded(context, check="mutation", error=judged.error)
-    return mutation_verdict(context, judged=judged.value)
+    return mutation_verdict(context, scores=judged.value)
 
 
 def mutation(context: Context, *, sources: Sequence[str]) -> FrozenList[Check]:

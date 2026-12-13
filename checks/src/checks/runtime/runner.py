@@ -26,6 +26,8 @@ from checks.base.values import (
 from checks.plan.attribution import Attributed, attributed, passed
 from checks.plan.budget import (
     CEILING,
+    batch_room,
+    batched,
     budget_of,
     lasted_after,
     over_budget,
@@ -230,6 +232,14 @@ class Reached:
     claiming: Claiming
     scopes: FrozenList[Scoped]
     result: type[LanguageCheckResult | CommandCheckResult]
+
+
+@final
+@record
+class Batching:
+    check: Check
+    claiming: Claiming
+    jobs: int
 
 
 def repository_root(session: Session) -> Path | None:
@@ -855,32 +865,76 @@ def checked(state: State, check: Check, *, session: Session) -> State:
     scopes = running(planned.scopes)
     if not scopes:
         return told
-    chosen = chosen_of(check, state=told, scopes=scopes)
     slots = pool.slots(session.run.environment)
     claim = pool.granted(slots, owned=1) if check.parallel else nullcontext(1)
     with claim as jobs:
-        context = replace(project.context, jobs=jobs)
-        ran = budgeted(
-            session,
-            budget=budget_for(
-                session, state=told, check=check, chosen=chosen, jobs=jobs
+        return reduce(
+            partial(
+                batch_checked,
+                session=session,
+                batching=Batching(check=check, claiming=claiming, jobs=jobs),
             ),
-            log=log_of(context, name=check.name),
-            attempt=partial(
-                executed,
-                session.host,
-                context=context,
-                check=check,
-                chosen=chosen,
+            batches_of(
+                check,
+                state=told,
+                scopes=scopes,
+                room=batch_room(session.host.ceiling, jobs=jobs),
             ),
+            told,
         )
+
+
+def batch_checked(
+    state: State,
+    scopes: Sequence[Scoped],
+    *,
+    session: Session,
+    batching: Batching,
+) -> State:
+    check, jobs = batching.check, batching.jobs
+    context = replace(state.project.context, jobs=jobs)
+    chosen = chosen_of(check, state=state, scopes=scopes)
+    ran = budgeted(
+        session,
+        budget=budget_for(
+            session, state=state, check=check, chosen=chosen, jobs=jobs
+        ),
+        log=log_of(context, name=check.name),
+        attempt=partial(
+            executed, session.host, context=context, check=check, chosen=chosen
+        ),
+    )
     reached = Reached(
         name=check.name,
-        claiming=claiming,
-        scopes=scopes,
+        claiming=batching.claiming,
+        scopes=FrozenList(scopes),
         result=LanguageCheckResult,
     )
-    return concluded(session, state=told, reached=reached, ran=ran)
+    return concluded(session, state=state, reached=reached, ran=ran)
+
+
+def batches_of(
+    check: Check, *, state: State, scopes: Sequence[Scoped], room: int
+) -> FrozenList[FrozenList[Scoped]]:
+    match check.run, state.library:
+        case PerDefinition(), Opened(part=part):
+            return batched(
+                FrozenList(
+                    (
+                        scoped,
+                        sum(
+                            each.lines()
+                            for each in definitions_in(
+                                subjects_in((scoped,)), part=part
+                            )
+                        ),
+                    )
+                    for scoped in scopes
+                ),
+                room=room,
+            )
+        case _:
+            return FrozenList((FrozenList(scopes),))
 
 
 def command_checked(

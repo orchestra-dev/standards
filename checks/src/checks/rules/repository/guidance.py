@@ -6,7 +6,6 @@ from checks.base.exceptions import (
     COMMENT,
     MARKDOWN,
     MODE,
-    MUTATION,
     PARTS,
     RECORD_FORMAT,
     SHELL_SCRIPT,
@@ -14,7 +13,6 @@ from checks.base.exceptions import (
     RuleId,
 )
 from checks.base.guidance import Guided, Topic
-from checks.base.mutation import MUTATION_SCORE
 
 GUIDED: Final[FrozenOrderedDict[RuleId, Guided]] = FrozenOrderedDict({
     RuleId(COMMENT): Guided(
@@ -75,13 +73,5 @@ GUIDED: Final[FrozenOrderedDict[RuleId, Guided]] = FrozenOrderedDict({
     ),
     RuleId(YAML_CONFIG): Guided(
         note="write a project's configuration as TOML", topic=Topic.MODULES
-    ),
-    RuleId(MUTATION): Guided(
-        note=(
-            f"write tests that kill at least {MUTATION_SCORE}% of each"
-            " function's counted mutants: assert the exact values and errors a function"
-            " gives, not only that it ran"
-        ),
-        topic=Topic.TESTS,
     ),
 })

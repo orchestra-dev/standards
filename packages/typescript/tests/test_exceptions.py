@@ -17,7 +17,6 @@ def test_a_known_rule_is_exceptable_and_an_unknown_one_is_not() -> None:
 @pytest.mark.parametrize(
     ("language", "rule", "expected"),
     FrozenList((
-        ("typescript", "mutation", "mutation"),
         ("typescript", "flaky", ""),
         ("typescript", "unused", "unused"),
         ("typescript", "lint/typescript/no-floating-promises", "oxlint"),

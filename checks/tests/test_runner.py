@@ -60,6 +60,7 @@ from checks.plan.results import Logged
 from checks.plan.selection import Selection
 from checks.plan.verdicts import NOT_STARTED
 from checks.runtime import notes, pool, process
+from checks.runtime.budget import OverBudgetError
 from checks.runtime.git import git, repository
 from checks.runtime.package import Package, Run
 from checks.runtime.process import SUBPROCESSES, logged
@@ -1211,3 +1212,49 @@ def test_a_covered_check_hands_its_step_only_its_stale_definitions(
         "python mutation lib.py::g",
         "python mutation lib.py::g",
     ]
+
+
+def test_a_covered_batch_past_its_budget_fails_only_its_own_units(
+    work: Path,
+) -> None:
+    project = work / "project"
+    write(project / "lib.py", text=LIB)
+    for name, function in (("a", "f"), ("b", "g")):
+        write(
+            project / f"tests/test_{name}.py",
+            text=TESTED.format(function=function),
+        )
+    recorded_tests(project)
+    given = Spy[FrozenList[str]]()
+
+    def mutated(_: Context, *, definitions: Sequence[Definition]) -> Verdict:
+        scopes = FrozenList(each.scope for each in definitions)
+        given.record(scopes)
+        if "lib.py::f" in scopes:
+            raise OverBudgetError(ended=FrozenList())
+        return Verdict(status=Passed())
+
+    mutation = Check(
+        name="mutation",
+        run=PerDefinition(run=mutated),
+        checkers=FrozenList(),
+        keying=reads.Covered(
+            readings=FrozenList(),
+            files=reads.Matching(wanted=lambda path: path == "lib.py"),
+        ),
+    )
+    found = run_fake(work, fake=(mutation,), ceiling=1)
+    assert found.statuses() == (
+        ("mutation", "lib.py::f", "failed"),
+        ("mutation", "lib.py::g", "passed"),
+    )
+    (timed_out, _) = found.of("mutation")
+    assert timed_out.reason is not None
+    assert timed_out.reason.text.startswith("over budget: ")
+    assert given.seen() == (("lib.py::f",), ("lib.py::g",))
+    assert sorted(recorded(work).values()) == ["python mutation lib.py::g"]
+    assert run_fake(work, fake=(mutation,)).statuses() == (
+        ("mutation", "lib.py::g", "recorded"),
+        ("mutation", "lib.py::f", "failed"),
+    )
+    assert given.seen()[-1] == ("lib.py::f",)

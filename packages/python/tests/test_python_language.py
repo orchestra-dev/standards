@@ -934,20 +934,13 @@ def test_mutation_runs_only_the_mutants_of_the_functions_it_is_given(
     })
     fake = Fake(meta=("src/app/core.py", meta(codes)))
     given = faked(root, fake)
-    failing = definition("src/app/core.py", "f", first=4)
+    survived = definition("src/app/core.py", "f", first=4)
     kept = definition("src/app/core.py", "Box.put", first=9)
-    survivor = Finding(
-        rule="mutation",
-        message="app.core.x_f__mutmut_1: survived",
-        path=PurePosixPath("src/app/core.py"),
-        line=4,
-    )
-    assert mutation_ran(given, failing, kept) == Verdict(
-        status=Failed(),
-        findings=FrozenList((survivor,)),
-        passed=FrozenList((kept.scope,)),
+    assert mutation_ran(given, survived, kept) == Verdict(
+        status=Passed(),
+        passed=FrozenList((survived.scope, kept.scope)),
         owned=FrozenOrderedDict({
-            failing.scope: FrozenList((survivor,)),
+            survived.scope: FrozenList(),
             kept.scope: FrozenList(),
         }),
     )
@@ -962,7 +955,9 @@ def test_mutation_runs_only_the_mutants_of_the_functions_it_is_given(
     )
     assert "mutmut ran" in log(given, check="mutation")
     assert "app.core.x_f__mutmut_1: survived" in log(given, check="mutation")
-    assert "src/app/core.py::f: kill score 50%" in log(given, check="mutation")
+    assert "src/app/core.py::f: 1 killed, 1 survived, 0 untested" in log(
+        given, check="mutation"
+    )
 
 
 def meta(codes: Mapping[str, int | None]) -> str:
@@ -1024,7 +1019,7 @@ def test_mutation_leaves_reworded_mutants_out_of_the_score(root: Path) -> None:
     given = faked(root, Fake(mutants=root / "mocked"))
     verdict = mutation_ran(given, definition(core, "f"))
     assert isinstance(verdict.status, Passed)
-    assert "kill score 100% (0 of 0 counted mutants killed)" in log(
+    assert "src/app/core.py::f: 0 killed, 0 survived, 0 untested" in log(
         given, check="mutation"
     )
 
@@ -1061,14 +1056,7 @@ def test_mutation_leaves_the_shell_unmutated(root: Path) -> None:
     verdict = mutation_ran(
         faked(root, fake), definition("src/app/core/model.py", "f")
     )
-    assert verdict.findings == (
-        Finding(
-            rule="mutation",
-            message="app.core.model.x_f__mutmut_1: survived",
-            path=PurePosixPath("src/app/core/model.py"),
-            line=1,
-        ),
-    )
+    assert isinstance(verdict.status, Passed)
     _, run, _ = calls(root, "uv")
     assert run.startswith("run --frozen -q python -c import sys; ")
     selected = (

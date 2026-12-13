@@ -150,7 +150,6 @@ TESTS: Final = TestRuns(files=Matching(wanted=collected_test))
 def mutation(mutable: Sequence[str]) -> Covered:
     return Covered(
         readings=FrozenList((
-            EXCEPTED,
             PURE,
             pyproject("tool", "mutmut"),
             pyproject("tool", "pytest"),

@@ -6,7 +6,7 @@ lazy from collections.abc import Mapping
 
 from checks.base.schema import EMPTY_MAPPING
 from checks.base.values import Outcome
-from standards_testkit.helpers import entry, excepted, lines, load, ok
+from standards_testkit.helpers import entry, excepted, lines, ok
 from std.collections import FrozenList, FrozenOrderedDict
 from std.result import Err
 from std.schema import Malformed
@@ -152,12 +152,6 @@ def test_oxlint_config_untyped_turns_type_aware_rules_off() -> None:
 
 
 def test_stryker_config_wraps_a_config_to_write_a_json_report() -> None:
-    texts = FrozenOrderedDict({
-        "exceptions.toml": entry("src/skip.ts", rule="mutation"),
-        "stryker.json": dumps(
-            FrozenOrderedDict({"testRunner": "vitest"}), default=dict
-        ),
-    })
     setup = StrykerSetup(
         config="stryker.json",
         vitest="v.ts",
@@ -165,13 +159,7 @@ def test_stryker_config_wraps_a_config_to_write_a_json_report() -> None:
         layer_maps=layer_maps(FrozenOrderedDict({"layers.json": "[]"})),
         mutate=("packages/b/x.ts:2-5",),
     )
-    outcome = ok(
-        stryker_config(
-            setup,
-            report=("report", "logs/stryker.json"),
-            exceptions=excepted(texts),
-        )
-    )
+    outcome = ok(stryker_config(setup, report="logs/stryker.json"))
     written = "node_modules/.cache/standards/stryker.config.mjs"
     assert lines(outcome) == (written,)
     assert outcome.writes == FrozenOrderedDict({
@@ -179,7 +167,7 @@ def test_stryker_config_wraps_a_config_to_write_a_json_report() -> None:
             'import config from "file:///w/stryker.json" with { type: "json" };\n'
             f"{STRYKER_PREAMBLE}"
             "  ? { ...config, mutate:"
-            ' [...["packages/b/x.ts:2-5"], ...["!src/skip.ts"]],'
+            ' [...["packages/b/x.ts:2-5"], ...[]],'
             ' ...(config?.testRunner === "vitest"'
             ' ? { vitest: { ...config.vitest, configFile: "v.ts" } }'
             " : {}),"
@@ -208,34 +196,6 @@ STRYKER_PREAMBLE: Final = (
     "export default (config === null"
     ' || typeof config === "object") && Array.isArray(mutate)\n'
 )
-
-
-def test_stryker_audit_keeps_excepted_files() -> None:
-    texts = FrozenOrderedDict({
-        "exceptions.toml": entry("src/skip.ts", rule="mutation")
-    })
-    setup = StrykerSetup(config="stryker.config.mjs", vitest="v.ts", cwd="/w")
-    outcome = ok(
-        stryker_config(
-            setup,
-            report=("audit", "logs/audit.json"),
-            exceptions=excepted(texts),
-        )
-    )
-    written = "node_modules/.cache/standards/stryker.audit.mjs"
-    assert outcome.writes == FrozenOrderedDict({
-        written: (
-            'import config from "file:///w/stryker.config.mjs";\n'
-            f"{STRYKER_PREAMBLE}"
-            "  ? { ...config, mutate: [...mutate, ...[]],"
-            f"{ENFORCED}"
-            ' reporters: ["json", "standards-mutation-scope"],'
-            " appendPlugins: [...(config?.appendPlugins ?? []),"
-            ' "./node_modules/.cache/standards/stryker-scope.config.mjs"],'
-            ' jsonReporter: { fileName: "logs/audit.json" } }\n'
-            "  : config;\n"
-        )
-    })
 
 
 LAYER_MAP: Final = dumps(
@@ -270,31 +230,17 @@ OUTER: Final = (
 )
 
 
-def test_mutation_skips_the_excepted_files_and_the_shell_and_ui() -> None:
-    texts = FrozenOrderedDict({
-        "exceptions.toml": entry("src/skip.ts", rule="mutation")
-        + entry("src/a.ts", rule="lint/style/noVar")
-    })
+def test_mutation_skips_the_shell_and_ui() -> None:
     layers = FrozenOrderedDict({"layers.json": LAYER_MAP})
-    exceptions = excepted(texts)
-    assert ok(mutation_exclusions(exceptions, layers, audit=False)) == (
-        "!src/skip.ts",
-        *OUTER,
-    )
-    assert ok(mutation_exclusions(exceptions, EMPTY_MAPPING, audit=False)) == (
-        "!src/skip.ts",
-    )
-    assert ok(mutation_exclusions(exceptions, layers, audit=True)) == OUTER
-    assert ok(mutation_exclusions(load(None), layers, audit=False)) == OUTER
+    assert ok(mutation_exclusions(layers)) == OUTER
+    assert ok(mutation_exclusions(EMPTY_MAPPING)) == ()
 
 
 def test_mutation_rejects_an_invalid_layer_map() -> None:
     layers = FrozenOrderedDict({
         "layers.json": '[{"layer": "Shell", "folder": ".", "path": "src/main.ts"}]'
     })
-    assert refusal(
-        mutation_exclusions(load(None), layers, audit=False)
-    ).startswith("layers.json:")
+    assert refusal(mutation_exclusions(layers)).startswith("layers.json:")
 
 
 def test_a_stryker_config_rejects_non_string_globs() -> None:

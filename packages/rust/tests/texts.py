@@ -126,16 +126,11 @@ def flaky_run(
     )
 
 
-def mutants_run(
-    mutants: str, outcomes: str | None, eligible: str | None
-) -> MutantsRun:
+def mutants_run(mutants: str, outcomes: str | None) -> MutantsRun:
     return MutantsRun(
         mutants=payloads.decode_mutants(mutants),
         outcomes=payloads.decode_mutation_report(outcomes)
         if outcomes is not None
-        else None,
-        eligible=payloads.decode_mutants(eligible)
-        if eligible is not None
         else None,
     )
 

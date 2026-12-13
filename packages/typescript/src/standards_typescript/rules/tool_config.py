@@ -1,11 +1,11 @@
 from dataclasses import field, replace
 from json import dumps
 from pathlib import PurePosixPath
-from typing import Final, Literal, final
+from typing import Final, final
 from urllib.parse import quote
 lazy from collections.abc import Mapping, Sequence
 
-from checks.base.exceptions import MUTATION, ExceptionEntry, Exceptions
+from checks.base.exceptions import ExceptionEntry, Exceptions
 from checks.base.schema import EMPTY_MAPPING, Schema
 from checks.base.values import Outcome, absolute
 from std.collections import FrozenList, FrozenOrderedDict
@@ -217,7 +217,7 @@ def fields_config(fields: StrykerFields) -> StrykerConfig:
 
 
 def mutation_exclusions(
-    exceptions: Exceptions, *, layer_maps: LayerMaps, audit: bool
+    layer_maps: LayerMaps,
 ) -> Result[FrozenList[str], Malformed]:
     outer = collected(
         FrozenList(
@@ -227,21 +227,10 @@ def mutation_exclusions(
     )
     if isinstance(outer, Err):
         return Err(outer.error)
-    excepted = () if audit else exceptions.paths(MUTATION)
-    return Ok(
-        FrozenList(
-            f"!{glob}"
-            for glob in (
-                *excepted,
-                *(file for files in outer.value for file in files),
-            )
-        )
-    )
+    return Ok(FrozenList(f"!{file}" for files in outer.value for file in files))
 
 
 STRYKER_JS_CONFIG: Final = "node_modules/.cache/standards/stryker.config.mjs"
-
-STRYKER_AUDIT_CONFIG: Final = "node_modules/.cache/standards/stryker.audit.mjs"
 
 TEXT_MUTATORS: Final = FrozenList(("StringLiteral",))
 
@@ -264,19 +253,8 @@ def stryker_report(report: str) -> str:
     ))
 
 
-def stryker_audit(report: str) -> str:
-    return ", " + ", ".join((
-        'reporters: ["json", "standards-mutation-scope"]',
-        'appendPlugins: [...(config?.appendPlugins ?? []), "./node_modules/.cache/standards/stryker-scope.config.mjs"]',
-        f"jsonReporter: {{ fileName: {dumps(report)} }}",
-    ))
-
-
 def stryker_wrapper(
-    setup: StrykerSetup,
-    *,
-    excluded: Sequence[str],
-    report: tuple[Literal["audit", "report"], str],
+    setup: StrykerSetup, *, excluded: Sequence[str], report: str
 ) -> Outcome:
     json_config = setup.config.endswith(".json")
     config = dumps(file_url(absolute(setup.config, cwd=setup.cwd)))
@@ -292,13 +270,7 @@ def stryker_wrapper(
         if options
         else ""
     )
-    kind, report_path = report
-    audit = (
-        stryker_audit(report_path)
-        if kind == "audit"
-        else stryker_report(report_path)
-    )
-    written = STRYKER_AUDIT_CONFIG if kind == "audit" else STRYKER_JS_CONFIG
+    reported = stryker_report(report)
     base = dumps(FrozenList(setup.mutate)) if setup.mutate else "mutate"
     source = (
         f"import config from {config}{import_attributes};\n"
@@ -307,12 +279,12 @@ def stryker_wrapper(
         "const configured = config?.mutate;\n"
         "const mutate = configured === undefined ? schema.properties.mutate.default : configured;\n"
         'export default (config === null || typeof config === "object") && Array.isArray(mutate)\n'
-        f"  ? {{ ...config, mutate: [...{base}, ...{dumps(excluded)}]{vitest}{ENFORCED}{audit} }}\n"
+        f"  ? {{ ...config, mutate: [...{base}, ...{dumps(excluded)}]{vitest}{ENFORCED}{reported} }}\n"
         "  : config;\n"
     )
     return Outcome(
-        lines=FrozenList((written,)),
-        writes=FrozenOrderedDict({written: source}),
+        lines=FrozenList((STRYKER_JS_CONFIG,)),
+        writes=FrozenOrderedDict({STRYKER_JS_CONFIG: source}),
     )
 
 
@@ -331,15 +303,9 @@ class StrykerSetup:
 
 
 def stryker_config(
-    setup: StrykerSetup,
-    *,
-    report: tuple[Literal["audit", "report"], str],
-    exceptions: Exceptions,
+    setup: StrykerSetup, *, report: str
 ) -> Result[Outcome, Malformed]:
-    kind, _ = report
-    excluded = mutation_exclusions(
-        exceptions, layer_maps=setup.layer_maps, audit=kind == "audit"
-    )
+    excluded = mutation_exclusions(setup.layer_maps)
     if isinstance(excluded, Err):
         return Err(excluded.error)
     return Ok(stryker_wrapper(setup, excluded=excluded.value, report=report))
