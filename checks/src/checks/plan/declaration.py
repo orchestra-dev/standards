@@ -9,6 +9,7 @@ from std.record import error, record
 from checks.plan.units import PART
 from checks.plan.verdicts import NOT_STARTED
 lazy from checks.base.git_index import Taken
+lazy from checks.base.mutation import PlanMutations
 lazy from checks.base.pins import PinName, Pins
 lazy from checks.base.sides import Files, Language, Side
 lazy from checks.base.values import Verdict
@@ -131,6 +132,7 @@ class Context:
     logs: str
     jobs: int = 1
     tools: Tools = NO_TOOLS
+    plan_mutations: PlanMutations | None = None
     environment: FrozenOrderedDict[str, str] = field(
         default_factory=FrozenOrderedDict,
     )

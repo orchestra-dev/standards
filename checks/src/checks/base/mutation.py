@@ -1,9 +1,11 @@
 from collections import Counter
 from typing import Literal, final
-lazy from collections.abc import Sequence
+lazy from collections.abc import Callable, Mapping, Sequence
 
-from std.collections import FrozenOrderedDict
+from std.collections import FrozenList, FrozenOrderedDict
 from std.record import record
+
+lazy from checks.base.values import Finding
 
 type Fate = Literal["killed", "survived", "uncovered"]
 
@@ -29,3 +31,33 @@ def tallied(fates: Sequence[Fate]) -> Tally:
         survived=counts.get("survived", 0),
         uncovered=counts.get("uncovered", 0),
     )
+
+
+@final
+@record
+class Candidate:
+    key: str
+    scope: str
+    replaced: str
+    replacement: str
+
+
+@final
+@record
+class KilledBy:
+    test: str
+
+
+type Observation = KilledBy | Finding
+type ObserveMutations = Callable[[Mapping[str, Observation]], None]
+
+
+@final
+@record
+class MutationPlan:
+    kept: FrozenOrderedDict[str, Literal["killed", "survived"]]
+    coverage: FrozenOrderedDict[str, FrozenList[tuple[str, int]]]
+    observe: ObserveMutations
+
+
+type PlanMutations = Callable[[Sequence[Candidate]], MutationPlan]
