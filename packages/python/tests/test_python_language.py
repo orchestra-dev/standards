@@ -936,7 +936,8 @@ def test_unused_counts_the_uses_of_the_packages_around_the_project(
         "only_tested",
         "run",
     ]
-    assert verdict.findings[0].message == (
+    private, *_ = verdict.findings
+    assert private.message == (
         "unused function '_place' (60% confidence). Used only by tests."
         " Fix: connect it to the production code that needs it"
         " or remove it and its tests."
