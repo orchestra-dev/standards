@@ -98,7 +98,7 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "defusedxml", specifier = ">=0.7.1" },
-    { name = "librarian", git = "https://github.com/orchestra-dev/librarian.git?rev=eb3fdee40fd69d287893796c2f94f9cead28d0c0" },
+    { name = "librarian", git = "https://github.com/orchestra-dev/librarian.git?rev=6cda1d5b0b4d7df3bc6adf465e071e9f2a140f25" },
     { name = "markdown-it-py" },
     { name = "pydantic", specifier = ">=2.13" },
     { name = "pygit2", specifier = ">=1.21.0" },
@@ -302,7 +302,7 @@ wheels = [
 [[package]]
 name = "librarian"
 version = "0.3.0"
-source = { git = "https://github.com/orchestra-dev/librarian.git?rev=eb3fdee40fd69d287893796c2f94f9cead28d0c0#eb3fdee40fd69d287893796c2f94f9cead28d0c0" }
+source = { git = "https://github.com/orchestra-dev/librarian.git?rev=6cda1d5b0b4d7df3bc6adf465e071e9f2a140f25#6cda1d5b0b4d7df3bc6adf465e071e9f2a140f25" }
 dependencies = [
     { name = "pydantic" },
     { name = "pygit2" },
@@ -717,7 +717,7 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "checks", editable = "checks" },
-    { name = "librarian", git = "https://github.com/orchestra-dev/librarian.git?rev=eb3fdee40fd69d287893796c2f94f9cead28d0c0" },
+    { name = "librarian", git = "https://github.com/orchestra-dev/librarian.git?rev=6cda1d5b0b4d7df3bc6adf465e071e9f2a140f25" },
     { name = "std", git = "https://github.com/orchestra-dev/std.git?rev=410d883b4f7fe77433eeec6f9f904348d48d275b" },
     { name = "tomli-w", specifier = ">=1.2" },
     { name = "tree-sitter", specifier = ">=0.27.0" },
