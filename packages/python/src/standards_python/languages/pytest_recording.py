@@ -1,4 +1,3 @@
-from contextlib import suppress
 from itertools import chain
 from os import environ
 from pathlib import Path
@@ -62,8 +61,10 @@ def written(session: pytest.Session, *, path: Path, run: str) -> None:
         profile=profile,
         cases=cases,
     )
-    with suppress(OSError):
+    try:
         _ = path.write_bytes(TypeAdapter(TestRecording).dump_json(document))
+    except OSError, TypeError, ValueError:
+        return
 
 
 @pytest.hookimpl(wrapper=True)

@@ -72,7 +72,9 @@ def test_other():
         "tests/test_demo.py::test_other",
         "tests/test_demo.py::test_value[answer]",
     ))
-    assert found.tests["value_1"] == ("tests/test_demo.py::test_value[answer]",)
+    assert found.tests.get("value_1") == (
+        "tests/test_demo.py::test_value[answer]",
+    )
 
     write(project / "demo.py", text="def value():\n    return 43\n")
     assert (
