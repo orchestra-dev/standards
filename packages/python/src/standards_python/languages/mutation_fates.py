@@ -489,18 +489,20 @@ def filter_source(
     loaded = decoded_json(meta.read_text(encoding="utf-8"), schema=MutantMeta)
     if isinstance(loaded, Err):
         return Err(loaded.error)
+    value = loaded.value
+    original = value.get("exit_code_by_key", FrozenOrderedDict())
     found = source_filtered(
         path.read_text(encoding="utf-8"),
         findings=FrozenList(
             each for each in findings if each.path == PurePosixPath(source)
         ),
     )
-    codes = filtered_codes(loaded.value["exit_code_by_key"], found=found)
+    codes = filtered_codes(original, found=found)
     temporary = meta.with_suffix(f".meta.{getpid()}.tmp")
     _ = temporary.write_text(
         dumps(
             FrozenOrderedDict((
-                *loaded.value.items(),
+                *value.items(),
                 ("exit_code_by_key", codes),
             )),
             default=dict,
@@ -512,7 +514,7 @@ def filter_source(
     return Ok(
         MutantFilterCounts(
             killed_by_types=killed,
-            same_bytecode=len(loaded.value["exit_code_by_key"]) - len(codes),
+            same_bytecode=len(original) - len(codes),
             remaining=len(codes) - killed,
         )
     )

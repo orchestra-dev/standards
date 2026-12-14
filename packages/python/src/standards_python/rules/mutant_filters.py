@@ -1,5 +1,11 @@
-import ast
-from bisect import bisect_right
+from ast import (
+    AsyncFunctionDef,
+    ClassDef,
+    FunctionDef,
+    parse,
+    stmt,
+    unparse,
+)
 from copy import replace
 from types import CodeType
 from typing import Final, final
@@ -14,16 +20,16 @@ from standards_python.rules.mutmut import KILLED_BY_TYPES, NUMBERED
 ORIGINAL: Final = f"{NUMBERED}orig"
 COMPILED_NAME: Final = "mutant"
 
-type Function = ast.FunctionDef | ast.AsyncFunctionDef
+type Function = FunctionDef | AsyncFunctionDef
 
 
 @final
 @record
 class CompiledCode:
-    code: bytes
-    names: FrozenList[str]
-    variables: FrozenList[str]
-    constants: FrozenList[CompiledCode | str]
+    co_code: bytes
+    co_names: FrozenList[str]
+    co_varnames: FrozenList[str]
+    co_consts: FrozenList[CompiledCode | str]
 
 
 type Compiled = CompiledCode | str
@@ -52,9 +58,9 @@ class Filtered:
     same: FrozenOrderedSet[str]
 
 
-def defined(statement: ast.stmt) -> Iterator[ast.stmt]:
+def defined(statement: stmt) -> Iterator[stmt]:
     match statement:
-        case ast.ClassDef(body=body):
+        case ClassDef(body=body):
             return iter(body)
         case _:
             return iter((statement,))
@@ -63,9 +69,9 @@ def defined(statement: ast.stmt) -> Iterator[ast.stmt]:
 def mutant_functions(source: str) -> FrozenOrderedDict[str, Function]:
     return FrozenOrderedDict(
         (node.name, node)
-        for statement in ast.parse(source).body
+        for statement in parse(source).body
         for node in defined(statement)
-        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
+        if isinstance(node, (FunctionDef, AsyncFunctionDef))
         and NUMBERED in node.name
     )
 
@@ -76,17 +82,17 @@ def original_of(name: str) -> str:
 
 
 def renamed(function: Function) -> str:
-    return ast.unparse(replace(function, name=COMPILED_NAME))
+    return unparse(replace(function, name=COMPILED_NAME))
 
 
 def canonical(value: object) -> Compiled:
     match value:
         case CodeType():
             return CompiledCode(
-                code=value.co_code,
-                names=FrozenList(value.co_names),
-                variables=FrozenList(value.co_varnames),
-                constants=FrozenList(map(canonical, value.co_consts)),
+                co_code=value.co_code,
+                co_names=FrozenList(value.co_names),
+                co_varnames=FrozenList(value.co_varnames),
+                co_consts=FrozenList(map(canonical, value.co_consts)),
             )
         case frozenset():
             return f"frozenset:{'|'.join(sorted(map(repr, value)))}"
@@ -119,8 +125,10 @@ def spans_of(functions: Mapping[str, Function]) -> FrozenList[Span]:
 
 
 def enclosing(line: int, *, spans: Sequence[Span]) -> str | None:
-    index = bisect_right(spans, line, key=lambda span: span.first)
-    match spans[index - 1] if index else None:
+    match next(
+        (span for span in reversed(spans) if span.first <= line),
+        None,
+    ):
         case Span(last=last, name=name) if line <= last:
             return name
         case _:
@@ -169,6 +177,11 @@ def filtered(
     )
 
 
+def function_of(key: str) -> str:
+    _, _, function = key.rpartition(".")
+    return function
+
+
 def filtered_codes(
     codes: Mapping[str, int | None],
     *,
@@ -177,5 +190,5 @@ def filtered_codes(
     return FrozenOrderedDict(
         (key, KILLED_BY_TYPES if function in found.killed else code)
         for key, code in codes.items()
-        if (function := key.rpartition(".")[2]) not in found.same
+        if (function := function_of(key)) not in found.same
     )
