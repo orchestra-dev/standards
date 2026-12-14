@@ -737,11 +737,16 @@ def nextest_list(listing: NextestListing) -> NextestList:
     )
 
 
+class MutatedFunction(TypedDict, extra_items=JsonValue):
+    function_name: str
+
+
 class MutantPayload(TypedDict, extra_items=JsonValue):
     file: str
     name: str
     package: str
     span: NotRequired[Span | None]
+    function: NotRequired[MutatedFunction | None]
 
 
 class Mutated(TypedDict, extra_items=JsonValue):
@@ -762,11 +767,15 @@ class ReportPayload:
 
 
 def mutant(payload: MutantPayload) -> Mutant:
+    function = payload.get("function")
     return Mutant(
         file=PurePosixPath(posix(payload.get("file"))),
         name=payload.get("name"),
         package=payload.get("package"),
         span=payload.get("span"),
+        function=function.get("function_name")
+        if function is not None
+        else None,
     )
 
 
