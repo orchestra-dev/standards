@@ -43,3 +43,55 @@ reason = "LibCST exposes lexical assignments through the Scope vendor mapping, i
 path = "src/standards_python/languages/mutmut_runner.py"
 rule = "guarded-vendor-calls"
 reason = "This executable runs mutmut and LibCST in a child process. The parent treats any nonzero exit as a failed mutation command and retains the vendor diagnostic."
+
+[[exception]]
+path = "src/standards_python/languages/mutmut_coverage_runner.py"
+rule = "IMM004"
+reason = "Mutmut owns mutable sets of pytest IDs in its pinned state contract. The adapter also deduplicates IDs before sorting them for pytest."
+
+[[exception]]
+path = "src/standards_python/languages/mutmut_coverage_runner.py"
+rule = "immutable-literals"
+names = ["CoverageRun.__init__", "CoverageRun.tests"]
+reason = "The target-side adapter runs independently of std. It indexes the decoded stdlib JSON data with dictionaries and sorts the deduplicated test IDs."
+
+[[exception]]
+path = "src/standards_python/languages/mutmut_coverage_runner.py"
+rule = "immutable-constructors"
+names = ["CoverageRun.__init__"]
+reason = "The target-side runner converts serialized selector and priority pairs to a lookup without importing the Standards environment."
+
+[[exception]]
+path = "src/standards_python/languages/mutmut_coverage_runner.py"
+rule = "name-the-fields"
+names = ["Mutants"]
+reason = "The adapter forwards the mutmut 3.10 metadata collector's positional tuple without changing its contract."
+
+[[exception]]
+path = "src/standards_python/languages/mutmut_coverage_runner.py"
+rule = "accept-abstract"
+names = ["configure_collection.timed_clean"]
+reason = "The mutmut pytest executor requires a list of command-line arguments."
+
+[[exception]]
+path = "src/standards_python/languages/mutmut_coverage_runner.py"
+rule = "keywords-are-declared"
+names = ["configure_collection.timed_clean"]
+reason = "The mutmut pytest executor accepts plugin keyword options via an untyped bag. The adapter forwards it and types the plugins it extends."
+
+[[exception]]
+path = "src/standards_python/languages/mutmut_coverage_runner.py"
+rule = "no-monkeypatch"
+names = ["discover_stats"]
+reason = "Native mutmut stats set PY_IGNORE_IMPORTMISMATCH for pytest in the copied mutant tree. Discovery preserves that process-local behavior."
+
+[[exception]]
+path = "src/standards_python/languages/mutmut_coverage_runner.py"
+rule = "guarded-vendor-calls"
+reason = "This standalone process binds pinned mutmut runner hooks. Failures propagate to the supervising Standards process as a failed mutation command."
+
+[[exception]]
+path = "src/standards_python/languages/mutmut_coverage_runner.py"
+rule = "unused"
+names = ["stats_time", "run_forced_fail", "collect_or_load_stats", "execute_pytest", "collect_source_file_mutation_data", "run_forced_fail_test"]
+reason = "Mutmut reads these state fields and calls the installed adapter methods from its own process."

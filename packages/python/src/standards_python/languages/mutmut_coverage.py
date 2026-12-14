@@ -1,21 +1,125 @@
-import json
-lazy from pathlib import Path
+from hashlib import sha256
+from json import dumps
+from pathlib import Path
+lazy from collections.abc import Mapping, Sequence
 
-lazy from checks.base.mutation import MutationPlan
+from std.collections import FrozenList, FrozenOrderedDict
+lazy from checks.base.mutation import RecordedCoverage
+lazy from checks.plan.declaration import Context
 
-from standards_python.languages.mutmut_coverage_runner import VERSION, Coverage
+from standards_python.languages.mutmut_coverage_runner import (
+    VERSION,
+    Coverage,
+    RecordedManifest,
+    ranked,
+    read_dynamic,
+)
+lazy from standards_python.languages.coverage_context import (
+    CACHE_FORMAT,
+    coverage_context_stamp,
+)
+lazy from standards_python.languages.mutation_fates import MutationWork
 
 
-def mutation_coverage(plan: MutationPlan, *, path: Path) -> str | None:
-    if not plan.coverage:
+def cache_path(context: Context, *, unmutated: Sequence[str]) -> Path:
+    stamp = coverage_context_stamp(context)
+    if stamp is None:
+        return Path(context.logs, f"{CACHE_FORMAT}.json")
+    cache = Path(
+        context.environment.get("XDG_CACHE_HOME") or Path.home() / ".cache"
+    )
+    key = sha256(dumps((stamp, (*unmutated,))).encode()).hexdigest()
+    return cache / "standards" / CACHE_FORMAT / f"{key}.json"
+
+
+def effective_coverage(
+    context: Context, *, unmutated: Sequence[str]
+) -> Mapping[str, Sequence[str]] | None:
+    path = cache_path(context, unmutated=unmutated)
+    match read_dynamic(path):
+        case None:
+            return None
+        case data:
+            return FrozenOrderedDict(
+                (name, FrozenList(tests))
+                for name, tests in data.get("tests").items()
+            )
+
+
+def mutation_coverage(
+    work: MutationWork,
+    *,
+    path: Path,
+    context: Context,
+    unmutated: Sequence[str],
+) -> str | None:
+    if not work.external_coverage:
         return None
-    document: Coverage = {
-        "version": VERSION,
-        "tests": {
-            key: list(tests)
-            for key, tests in plan.coverage.items()
-            if key not in plan.kept
-        },
-    }
-    _ = path.write_text(json.dumps(document), encoding="utf-8")
+    cache = cache_path(context, unmutated=unmutated)
+    recorded = complete_recording(work)
+    document = Coverage(
+        version=VERSION,
+        tests=FrozenOrderedDict(
+            (name, recorded_priorities(work, name=name, recorded=recorded))
+            for name in work.selected
+        ),
+        native_cache=str(cache),
+        recorded=recorded_manifest(recorded),
+        discover=False,
+    )
+    return write_request(document, path=path)
+
+
+def complete_recording(work: MutationWork) -> RecordedCoverage | None:
+    candidate = work.plan.recorded
+    if candidate is not None and all(
+        name in candidate.tests for name in work.selected
+    ):
+        return candidate
+    return None
+
+
+def write_request(document: Coverage, *, path: Path) -> str:
+    _ = path.write_text(dumps(document, default=dict), encoding="utf-8")
     return str(path.resolve())
+
+
+def recorded_manifest(
+    recorded: RecordedCoverage | None,
+) -> RecordedManifest | None:
+    match recorded:
+        case None:
+            return None
+        case found:
+            return RecordedManifest(
+                collected=FrozenList(found.collected), profile=found.profile
+            )
+
+
+def recorded_priorities(
+    work: MutationWork, *, name: str, recorded: RecordedCoverage | None
+) -> Sequence[tuple[str, int]]:
+    candidates = work.plan.coverage.get(name, ())
+    if recorded is None:
+        return candidates
+    ranking = FrozenOrderedDict(candidates)
+    return FrozenList(
+        (test, priority)
+        for test in recorded.tests.get(name, ())
+        for priority, _ in (ranked(test, ranking=ranking),)
+    )
+
+
+def coverage_discovery(
+    context: Context, *, path: Path, unmutated: Sequence[str]
+) -> str:
+    return write_request(
+        Coverage(
+            version=VERSION,
+            tests=FrozenOrderedDict(),
+            native_cache=str(cache_path(context, unmutated=unmutated)),
+            recorded=None,
+            discover=True,
+        ),
+        path=path,
+    )
