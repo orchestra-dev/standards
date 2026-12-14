@@ -936,6 +936,19 @@ def test_a_check_ended_before_it_logs_names_a_log_holding_its_reason(
     assert read(work / "logs/slow.log") == f"{result.reason.text}\n"
 
 
+def test_a_whole_mutation_past_its_budget_can_be_retried(work: Path) -> None:
+    mutation = Check(
+        name="mutation",
+        run=Whole(run=ended_before_its_log),
+        checkers=FrozenList(),
+        measure=True,
+    )
+    for _ in range(2):
+        found = run_fake(work, fake=(mutation,), selection=MUTATE, ceiling=1)
+        assert found.statuses() == (("mutation", ".", "failed"),)
+        assert not recorded(work)
+
+
 def unreadable(_: Context) -> Verdict:
     cause = UnicodeDecodeError("utf-8", b"\xe9", 0, 1, "invalid start byte")
     raise UnreadableError(path="app.py", cause=cause)
@@ -1352,7 +1365,7 @@ def test_a_mutation_measure_past_its_budget_stays_unrecorded(
         ),
         measure=True,
     )
-    found = run_fake(work, fake=(mutation,), ceiling=ceiling)
+    found = run_fake(work, fake=(mutation,), selection=MUTATE, ceiling=ceiling)
     assert found.statuses() == (
         ("mutation", "lib.py::f", "failed"),
         ("mutation", "lib.py::g", "failed"),
@@ -1398,7 +1411,7 @@ def test_a_covered_batch_past_its_budget_fails_only_its_own_units(
             ),
         ),
     )
-    found = run_fake(work, fake=(mutation,))
+    found = run_fake(work, fake=(mutation,), selection=MUTATE)
     assert found.statuses() == (
         ("mutation", "lib.py::f", "passed"),
         ("mutation", "lib.py::g", "failed"),
@@ -1409,14 +1422,14 @@ def test_a_covered_batch_past_its_budget_fails_only_its_own_units(
         ("lib.py::g",),
     )
     assert recorded(work) == ("passed",)
-    assert run_fake(work, fake=(mutation,)).statuses() == (
+    assert run_fake(work, fake=(mutation,), selection=MUTATE).statuses() == (
         ("mutation", "lib.py::f", "recorded"),
         ("mutation", "lib.py::g", "failed"),
     )
     assert given.seen().count(("lib.py::g",)) == 2
 
     write(project / "lib.py", text=LIB.replace("return 1", "return 10"))
-    assert run_fake(work, fake=(mutation,)).statuses() == (
+    assert run_fake(work, fake=(mutation,), selection=MUTATE).statuses() == (
         ("mutation", "lib.py::f", "passed"),
         ("mutation", "lib.py::g", "failed"),
     )
