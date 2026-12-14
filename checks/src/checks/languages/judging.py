@@ -1,3 +1,4 @@
+from dataclasses import replace
 from functools import partial
 from pathlib import Path, PurePosixPath
 from typing import Final, TypeIs
@@ -116,7 +117,10 @@ def end_to_end_at(context: Context) -> EndToEnd:
 def told(context: Context, *, check: str, outcome: Outcome) -> Verdict:
     with Path(log_of(context, name=check)).open("ab") as log:
         _ = log.write("".join(f"{line}\n" for line in outcome.lines).encode())
-    return verdict_of(outcome.status, findings=outcome.findings)
+    return replace(
+        verdict_of(outcome.status, findings=outcome.findings),
+        survivors=outcome.survivors,
+    )
 
 
 def undecoded(context: Context, *, check: str, error: Malformed) -> Verdict:

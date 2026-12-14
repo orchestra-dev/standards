@@ -61,10 +61,14 @@ type StatusName = Literal["passed", "failed", "flaky", "skipped"]
 @final
 @record
 class Verdict:
+    survivors: FrozenOrderedDict[str, int] = field(default_factory=FrozenOrderedDict)
     status: Status
     findings: FrozenList[Finding] = field(default_factory=FrozenList)
     passed: FrozenList[str] = field(default_factory=FrozenList)
     owned: FrozenOrderedDict[str, FrozenList[Finding]] = field(
+        default_factory=FrozenOrderedDict,
+    )
+    duration_by_scope: FrozenOrderedDict[str, int] = field(
         default_factory=FrozenOrderedDict,
     )
     unrun: FrozenOrderedDict[str, Reason] = field(
@@ -101,6 +105,7 @@ def reason_of(status: Status) -> Reason | None:
 @final
 @record
 class Outcome:
+    survivors: FrozenOrderedDict[str, int] = field(default_factory=FrozenOrderedDict)
     lines: FrozenList[str] = field(default_factory=FrozenList)
     status: int = 0
     writes: FrozenOrderedDict[str, str] = field(
