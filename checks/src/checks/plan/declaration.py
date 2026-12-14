@@ -77,6 +77,7 @@ class DefinitionStep(Protocol):
 @record
 class PerDefinition:
     run: DefinitionStep
+    exact_mutations: bool = False
 
 
 @final

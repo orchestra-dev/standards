@@ -1029,8 +1029,7 @@ def test_mutation_runs_only_the_mutants_of_the_functions_it_is_given(
     probe, run, diffs = calls(root, "uv")
     assert probe == "run --frozen -q python -c import os; os.fork"
     assert run.endswith(
-        "mutmut_runner.py -- --max-children 1"
-        " app.core.x_f__mutmut_* app.core.xǁBoxǁput__mutmut_*"
+        "mutmut_runner.py -- --max-children 1 app.core.x_f__mutmut_* app.core.xǁBoxǁput__mutmut_*"
     )
     assert diffs == f"run --frozen -q python -c {MUTMUT_DIFFS} src/app/core.py"
     assert "mutmut ran" in log(given, check="mutation")

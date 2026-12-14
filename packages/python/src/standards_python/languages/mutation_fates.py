@@ -5,7 +5,7 @@ from typing import Final, final
 lazy from collections.abc import Mapping, Sequence
 
 from checks.base.mutation import KilledBy
-from checks.languages.judging import texts
+from checks.languages.judging import read, texts
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.decode import decoded_json
 from std.record import record
@@ -15,6 +15,7 @@ lazy from checks.plan.declaration import Definition
 lazy from std.schema import Malformed
 
 from standards_python.languages.lexing import reworded_keys
+from standards_python.languages.mutmut_coverage_runner import MUTMUT
 from standards_python.languages.mutmut_killers import killer_filename
 from standards_python.rules.mutmut import (
     MutmutMetadata,
@@ -31,6 +32,7 @@ lazy from standards_python.rules.mutmut import FunctionScore
 PREPARE: Final = str(Path(__file__).with_name("mutmut_prepare.py"))
 KILLERS: Final = str(Path(__file__).with_name("mutmut_killers.py"))
 KILLERS_DIR: Final = "CHECKS_MUTMUT_KILLERS"
+MUTMUT_VERSION: Final = "mutants/checks-mutmut-version"
 
 
 @final
@@ -79,6 +81,7 @@ def module_metadata(
 class MutationWork:
     plan: MutationPlan
     selected: FrozenList[str]
+    external_coverage: bool
 
 
 def relevant_mutants(
@@ -104,7 +107,7 @@ def mutation_work(
     modules = FrozenList(FrozenOrderedSet(each.path for each in definitions))
     diffs = module_diffs(project, modules=modules)
     if isinstance(diffs, Err):
-        return diffs
+        return Err(diffs.error)
     meta = module_metadata(project, modules=modules)
     ordered = collected(
         found
@@ -112,7 +115,7 @@ def mutation_work(
         if (found := meta.get(mutant_metadata(each.path))) is not None
     )
     if isinstance(ordered, Err):
-        return ordered
+        return Err(ordered.error)
     sources = texts(project, paths=modules)
     known = FrozenList(
         (each, found.value)
@@ -134,17 +137,26 @@ def mutation_work(
             if candidate.key not in diffs.value.reworded
         )
     )
+    supported = read(project, path=MUTMUT_VERSION) == MUTMUT
+    keep = FrozenOrderedDict(
+        (key, fate)
+        for key, fate in plan.kept.items()
+        if fate == "killed" or (supported and key in plan.coverage)
+    )
+    selected = FrozenList(
+        key
+        for each, data in known
+        for key in relevant_mutants(
+            each, data=data, reworded=diffs.value.reworded
+        )
+        if key not in keep
+    )
     return Ok(
         MutationWork(
-            plan=plan,
-            selected=FrozenList(
-                key
-                for each, data in known
-                for key in relevant_mutants(
-                    each, data=data, reworded=diffs.value.reworded
-                )
-                if key not in plan.kept
-            ),
+            plan=replace(plan, kept=keep),
+            selected=selected,
+            external_coverage=supported
+            and all(key in plan.coverage for key in selected),
         )
     )
 
@@ -186,6 +198,7 @@ def mutation_observations(
     definitions: Sequence[Definition],
     selected: FrozenOrderedSet[str],
     killers: Path,
+    external_coverage: bool,
 ) -> FrozenOrderedDict[str, Observation]:
     return FrozenOrderedDict(
         (key, found)
@@ -206,6 +219,7 @@ def mutation_observations(
             )
         )
         is not None
+        if external_coverage or isinstance(found, KilledBy)
     )
 
 

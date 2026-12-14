@@ -69,7 +69,7 @@ from checks.plan.selection import (
     selection_errors,
     unproven,
 )
-from checks.plan.units import PerCase, PerMutant, PerRule, PerTest
+from checks.plan.units import PerCase, PerMutant, PerRule, PerTest, Standing
 from checks.plan.verdicts import explained, verdict_of
 from checks.runtime import durations, measurements, notes, pool, process
 from checks.runtime.budget import OverBudgetError, bounded
@@ -110,7 +110,7 @@ lazy from checks.plan.declaration import (
 )
 lazy from checks.plan.results import Status
 lazy from checks.plan.selection import Mode, Project, Scoped
-lazy from checks.plan.units import Keyed, Standing, Wanted
+lazy from checks.plan.units import Keyed, Wanted
 lazy from checks.runtime.git import Repository
 lazy from checks.runtime.keying import Declared
 lazy from checks.runtime.notes import Failure
@@ -844,6 +844,21 @@ def rekeyed(session: Session, *, state: State, checking: Checking) -> State:
             return state
 
 
+def check_standings(
+    state: State, *, check: Check
+) -> FrozenList[Standing] | None:
+    if (
+        state.library is not None
+        and isinstance(check.run, PerDefinition)
+        and check.run.exact_mutations
+    ):
+        return FrozenList(
+            Standing(keyed=each, outcome=None)
+            for each in state.units.get(check.name, FrozenList())
+        )
+    return standings_of(state, check=check.name)
+
+
 def checked(state: State, check: Check, *, session: Session) -> State:
     project = state.project
     checking = checking_of(check, session=session, language=project.language)
@@ -851,7 +866,7 @@ def checked(state: State, check: Check, *, session: Session) -> State:
     planned = planned_check(
         session.run.selection,
         project=project,
-        standings=standings_of(current, check=checking.check),
+        standings=check_standings(current, check=check),
         check=check,
     )
     told = reported(session, state=current, results=planned.results)

@@ -58,10 +58,10 @@ def mutant_patterns(definitions: Sequence[Definition]) -> FrozenList[str]:
 class MutmutMetadata:
     exit_code_by_key: Mapping[str, int | None]
     source_span_by_key: Mapping[str, tuple[int, int, int, int]] = field(
-        default_factory=FrozenOrderedDict
+        default_factory=FrozenOrderedDict[str, tuple[int, int, int, int]]
     )
     durations_by_key: Mapping[str, float] = field(
-        default_factory=FrozenOrderedDict
+        default_factory=FrozenOrderedDict[str, float]
     )
 
 
