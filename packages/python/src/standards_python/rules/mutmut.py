@@ -1,7 +1,9 @@
 from dataclasses import field
 from difflib import SequenceMatcher
+from itertools import takewhile
+from operator import eq
 from pathlib import PurePosixPath
-from typing import Final, final
+from typing import Final, NamedTuple, final
 lazy from collections.abc import Mapping, Sequence
 
 from checks.base import values
@@ -53,40 +55,43 @@ def mutant_patterns(definitions: Sequence[Definition]) -> FrozenList[str]:
     )
 
 
+class SourceSpan(NamedTuple):
+    start_line: int
+    start_column: int
+    end_line: int
+    end_column: int
+
+
 @final
 @record
 class MutmutMetadata:
     exit_code_by_key: Mapping[str, int | None]
-    source_span_by_key: Mapping[str, tuple[int, int, int, int]] = field(
-        default_factory=FrozenOrderedDict[str, tuple[int, int, int, int]]
+    source_span_by_key: Mapping[str, SourceSpan] = field(
+        default_factory=FrozenOrderedDict[str, SourceSpan]
     )
     durations_by_key: Mapping[str, float] = field(
         default_factory=FrozenOrderedDict[str, float]
     )
 
 
-def source_span(text: Sequence[str], span: tuple[int, int, int, int]) -> str:
-    first, start, last, end = span
-    if first == last:
-        return text[first - 1][start:end]
-    return "".join((
-        text[first - 1][start:],
-        *text[first : last - 1],
-        text[last - 1][:end],
-    ))
+def source_span(text: Sequence[str], span: SourceSpan) -> str:
+    if not 1 <= span.start_line <= span.end_line <= len(text):
+        return ""
+    match text[span.start_line - 1 : span.end_line]:
+        case [only]:
+            return only[span.start_column : span.end_column]
+        case [first, *middle, last]:
+            return "".join((
+                first[span.start_column :],
+                *middle,
+                last[: span.end_column],
+            ))
+        case _:
+            return ""
 
 
 def prefix_length(text: str, *, matching: str) -> int:
-    return next(
-        (
-            index
-            for index, (left, right) in enumerate(
-                zip(text, matching, strict=False)
-            )
-            if left != right
-        ),
-        min(len(text), len(matching)),
-    )
+    return sum(takewhile(bool, map(eq, text, matching, strict=False)))
 
 
 def replacement_text(diff: str, *, replaced: str) -> str | None:
@@ -97,18 +102,31 @@ def replacement_text(diff: str, *, replaced: str) -> str | None:
     old_end = len(old) - suffix
     removed = old[prefix:old_end]
     inserted = new[prefix : len(new) - suffix]
-    placements = FrozenList(
-        (replaced[:start], replaced[start + len(removed) :])
+
+    def matches(start: int) -> bool:
+        return (
+            replaced.startswith(removed, start)
+            and old[:prefix].endswith(replaced[:start])
+            and old[old_end:].startswith(replaced[start + len(removed) :])
+        )
+
+    match FrozenList(
+        start
         for start in range(len(replaced) - len(removed) + 1)
-        if replaced.startswith(removed, start)
-        and old[:prefix].endswith(replaced[:start])
-        and old[old_end:].startswith(replaced[start + len(removed) :])
-    )
-    match placements:
-        case [(left, right)]:
-            return f"{left}{inserted}{right}"
+        if matches(start)
+    ):
+        case [start]:
+            return (
+                replaced[:start] + inserted + replaced[start + len(removed) :]
+            )
         case _:
             return None
+
+
+def mutation_order(item: tuple[str, SourceSpan]) -> tuple[SourceSpan, int]:
+    key, span = item
+    _, _, number = key.rpartition(NUMBERED)
+    return span, int(number)
 
 
 def mutation_candidates(
@@ -119,24 +137,35 @@ def mutation_candidates(
     diffs: Mapping[str, str],
 ) -> FrozenList[Candidate]:
     prefix = mutant_prefix(definition)
+    if prefix is None:
+        return FrozenList()
     lines = text.splitlines(keepends=True)
+    spans = (
+        (key, span)
+        for key, span in metadata.source_span_by_key.items()
+        if key.startswith(prefix)
+    )
+
+    def candidate(key: str, *, span: SourceSpan) -> Candidate | None:
+        diff = diffs.get(key)
+        if not diff or not (replaced := source_span(lines, span)):
+            return None
+        replacement = replacement_text(diff, replaced=replaced)
+        return (
+            Candidate(
+                key=key,
+                scope=definition.scope,
+                replaced=replaced,
+                replacement=replacement,
+            )
+            if replacement is not None
+            else None
+        )
+
     return FrozenList(
-        Candidate(
-            key=key,
-            scope=definition.scope,
-            replaced=replaced,
-            replacement=replacement,
-        )
-        for key, span in sorted(
-            metadata.source_span_by_key.items(),
-            key=lambda pair: (pair[1], int(pair[0].rpartition(NUMBERED)[2])),
-        )
-        if prefix is not None and key.startswith(prefix)
-        if (diff := diffs.get(key))
-        if 1 <= span[0] <= span[2] <= len(lines)
-        if (replaced := source_span(lines, span))
-        if (replacement := replacement_text(diff, replaced=replaced))
-        is not None
+        found
+        for key, span in sorted(spans, key=mutation_order)
+        if (found := candidate(key, span=span)) is not None
     )
 
 
@@ -151,7 +180,7 @@ def mutant_diffs(path: str) -> str:
 STATUS_BY_EXIT_CODE: Final[FrozenOrderedDict[int | None, str]] = (
     FrozenOrderedDict({
         1: KILLED,
-        3: KILLED,
+        3: "pytest error",
         0: "survived",
         5: "no tests",
         2: "check was interrupted by user",
@@ -176,6 +205,7 @@ FATE_BY_STATUS: Final[FrozenOrderedDict[str, Fate]] = FrozenOrderedDict({
     "no tests": "uncovered",
 })
 INCOMPLETE: Final = FrozenOrderedSet((
+    "pytest error",
     "not checked",
     "check was interrupted by user",
     "skipped",

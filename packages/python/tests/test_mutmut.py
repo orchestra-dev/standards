@@ -19,6 +19,7 @@ from standards_python.rules.mutmut import (
     MutmutMetadata,
     MutmutResult,
     MutmutRun,
+    SourceSpan,
     function_findings,
     function_results,
     judge_mutmut,
@@ -239,7 +240,7 @@ def test_a_mutant_reads_as_its_key_and_status() -> None:
     FrozenList((
         (0, "survived"),
         (1, "killed"),
-        (3, "killed"),
+        (3, "pytest error"),
         (None, "not checked"),
         (34, "skipped"),
         (-9, "segfault"),
@@ -353,8 +354,8 @@ def test_mutation_candidates_use_source_order_and_exact_changed_text() -> None:
     metadata = MutmutMetadata(
         exit_code_by_key=FrozenOrderedDict(((second, None), (first, None))),
         source_span_by_key=FrozenOrderedDict((
-            (second, (4, 15, 4, 16)),
-            (first, (4, 11, 4, 12)),
+            (second, SourceSpan(4, 15, 4, 16)),
+            (first, SourceSpan(4, 11, 4, 12)),
         )),
     )
     found = mutation_candidates(
