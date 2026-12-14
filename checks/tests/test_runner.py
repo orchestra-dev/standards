@@ -1272,6 +1272,37 @@ def recorded_tests(project: Path) -> None:
     assert ran.returncode == 0, ran.stdout + ran.stderr
 
 
+def test_exact_mutation_reconsiders_each_function_on_a_repeat_run(
+    work: Path,
+) -> None:
+    project = work / "project"
+    write(project / "lib.py", text=LIB)
+    write(project / "tests/test_a.py", text=TESTED.format(function="f"))
+    recorded_tests(project)
+
+    def measure(_: Context, *, definitions: Sequence[Definition]) -> Verdict:
+        assert definitions
+        return Verdict(status=Passed())
+
+    mutation = Check(
+        name="mutation",
+        run=PerDefinition(run=measure, exact_mutations=True),
+        checkers=FrozenList(),
+        units=Units(
+            grain=PerMutant(
+                by="test", files=Matching(wanted=lambda path: path == "lib.py")
+            )
+        ),
+    )
+    for _ in range(2):
+        assert run_fake(
+            work, fake=(mutation,), selection=MUTATE
+        ).statuses() == (
+            ("mutation", "lib.py::f", "passed"),
+            ("mutation", "lib.py::g", "passed"),
+        )
+
+
 def test_a_covered_check_hands_its_step_only_its_stale_definitions(
     work: Path,
 ) -> None:

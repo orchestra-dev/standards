@@ -852,6 +852,7 @@ def rekeyed(session: Session, *, state: State, checking: Checking) -> State:
 def check_standings(
     state: State, *, check: Check
 ) -> FrozenList[Standing] | None:
+    name = check_name(state.project.language, check=check.name)
     if (
         state.library is not None
         and isinstance(check.run, PerDefinition)
@@ -859,9 +860,9 @@ def check_standings(
     ):
         return FrozenList(
             Standing(keyed=each, outcome=None)
-            for each in state.units.get(check.name, FrozenList())
+            for each in state.units.get(name, FrozenList())
         )
-    return standings_of(state, check=check.name)
+    return standings_of(state, check=name)
 
 
 def checked(state: State, check: Check, *, session: Session) -> State:
