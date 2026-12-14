@@ -63,6 +63,7 @@ from std.record import record
 from std.result import Err, Ok, Result
 from std.schema import Malformed
 lazy from checks.base.git_index import Entry, Snapshot
+lazy from checks.base.mutation import PlanMutations
 lazy from checks.base.sides import Side
 lazy from checks.plan.declaration import Context, Definition
 lazy from checks.plan.tools import Tool
@@ -75,14 +76,21 @@ from standards_python.languages.mutation_fates import (
     KILLERS_DIR,
     PREPARE,
     MutationWork,
+    execution_stamp,
     measured_scopes,
     module_diffs,
     module_metadata,
     mutation_observations,
     mutation_work,
+    mutations_prepared,
     reused,
 )
-from standards_python.languages.mutmut_coverage import mutation_coverage
+from standards_python.languages.mutmut_coverage import (
+    coverage_discovery,
+    effective_coverage,
+    mutation_coverage,
+)
+from standards_python.languages.mutmut_recording import recorded_coverage
 from standards_python.languages.payloads import decode_pyproject
 from standards_python.languages.sourced import (
     PYPROJECT,
@@ -862,6 +870,31 @@ def mutated(
     work = plan
     if work is not None and not work.selected:
         return score_mutants(context, definitions=definitions, work=work)
+    trial = tried_mutants(
+        context,
+        patterns=patterns,
+        work=work,
+        unmutated=unmutated,
+    )
+    return mutants_judged(context, definitions=definitions, trial=trial)
+
+
+@final
+@record
+class MutationTrial:
+    status: int
+    work: MutationWork | None
+    killers: Path | None
+    unmutated: FrozenList[str]
+
+
+def tried_mutants(
+    context: Context,
+    *,
+    patterns: Sequence[str],
+    work: MutationWork | None,
+    unmutated: Sequence[str],
+) -> MutationTrial:
     run_log = Path(context.logs, "mutmut-run")
     run_log.unlink(missing_ok=True)
     killers = (
@@ -877,11 +910,12 @@ def mutated(
             jobs=context.jobs,
             plugin=KILLERS if killers is not None else None,
             coverage=mutation_coverage(
-                work.plan, path=killers / "coverage.json"
+                work,
+                path=killers / "coverage.json",
+                context=context,
+                unmutated=unmutated,
             )
-            if work is not None
-            and killers is not None
-            and work.external_coverage
+            if work is not None and killers is not None
             else None,
         ),
         log=str(run_log),
@@ -889,12 +923,11 @@ def mutated(
         if killers is not None
         else None,
     )
-    return mutants_judged(
-        context,
-        definitions=definitions,
+    return MutationTrial(
         status=status,
         work=work,
         killers=killers,
+        unmutated=FrozenList(unmutated),
     )
 
 
@@ -908,29 +941,87 @@ def prepare_mutations(
     if plan_mutations is None:
         return None
     modules = FrozenOrderedSet(each.path for each in definitions)
+    if not mutations_prepared(context.project, modules=modules):
+        status = executed(
+            context,
+            check="mutation",
+            argv=(
+                *UV_RUN,
+                "python",
+                PREPARE,
+                str(context.jobs),
+                *unmutated,
+                "--",
+                *modules,
+            ),
+        )
+        if status:
+            return FAILED
+    work = ready_mutations(
+        context,
+        definitions=definitions,
+        plan_mutations=plan_mutations,
+        unmutated=unmutated,
+    )
+    if (
+        isinstance(work, Verdict)
+        or not work.external_coverage
+        or work.has_membership
+        or work.plan.recorded is not None
+        or not (work.selected or work.plan.kept)
+    ):
+        return work
     status = executed(
         context,
         check="mutation",
-        argv=(
-            *UV_RUN,
-            "python",
-            PREPARE,
-            str(context.jobs),
-            *unmutated,
-            "--",
-            *modules,
+        argv=mutmut_run(
+            unmutated,
+            patterns=(),
+            jobs=context.jobs,
+            coverage=coverage_discovery(
+                context,
+                path=Path(context.logs, "coverage-discovery.json"),
+                unmutated=unmutated,
+            ),
         ),
     )
     if status:
         return FAILED
+    discovered = ready_mutations(
+        context,
+        definitions=definitions,
+        plan_mutations=plan_mutations,
+        unmutated=unmutated,
+    )
+    return (
+        FAILED
+        if isinstance(discovered, MutationWork)
+        and not discovered.has_membership
+        else discovered
+    )
+
+
+def ready_mutations(
+    context: Context,
+    *,
+    definitions: Sequence[Definition],
+    plan_mutations: PlanMutations,
+    unmutated: Sequence[str],
+) -> MutationWork | Verdict:
     prepared = mutation_work(
         context.project,
         definitions=definitions,
         plan_mutations=plan_mutations,
+        effective=effective_coverage(context, unmutated=unmutated),
+        execution=execution_stamp(context, excluded=unmutated),
     )
     if isinstance(prepared, Err):
         return undecoded(context, check="mutation", error=prepared.error)
-    return prepared.value
+    work = prepared.value
+    if work.external_coverage and not work.has_membership:
+        recorded = recorded_coverage(context, work.candidates)
+        return replace(work, plan=replace(work.plan, recorded=recorded))
+    return work
 
 
 def run_mutants(context: Context) -> None:
@@ -949,18 +1040,16 @@ def mutants_judged(
     context: Context,
     *,
     definitions: Sequence[Definition],
-    status: int,
-    work: MutationWork | None,
-    killers: Path | None,
+    trial: MutationTrial,
 ) -> Verdict:
     told_run = Path(context.logs, "mutmut-run").read_bytes()
     with Path(log_of(context, name="mutation")).open("ab") as log:
         _ = log.write(told_run)
-    if NOTHING_MATCHES in told_run and work is None:
+    if NOTHING_MATCHES in told_run and trial.work is None:
         return Verdict(status=Passed())
-    if status:
+    if trial.status:
         return FAILED
-    if work is None and executed(
+    if trial.work is None and executed(
         context,
         check="mutation",
         argv=(
@@ -973,8 +1062,31 @@ def mutants_judged(
     ):
         return FAILED
     return score_mutants(
-        context, definitions=definitions, work=work, killers=killers
+        context, definitions=definitions, work=trial.work, trial=trial
     )
+
+
+def observed_work(
+    context: Context,
+    *,
+    definitions: Sequence[Definition],
+    trial: MutationTrial,
+) -> MutationWork | None:
+    work = trial.work
+    plan_mutations = context.plan_mutations
+    if work is None or work.has_membership or plan_mutations is None:
+        return work
+    effective = effective_coverage(context, unmutated=trial.unmutated)
+    if effective is None:
+        return work
+    replanned = mutation_work(
+        context.project,
+        definitions=definitions,
+        plan_mutations=plan_mutations,
+        effective=effective,
+        execution=execution_stamp(context, excluded=trial.unmutated),
+    )
+    return replanned.value if isinstance(replanned, Ok) else work
 
 
 def score_mutants(
@@ -982,7 +1094,7 @@ def score_mutants(
     *,
     definitions: Sequence[Definition],
     work: MutationWork | None,
-    killers: Path | None = None,
+    trial: MutationTrial | None = None,
 ) -> Verdict:
     modules = FrozenList(FrozenOrderedSet(each.path for each in definitions))
     diffs = module_diffs(context.project, modules=modules)
@@ -997,16 +1109,17 @@ def score_mutants(
     judged = judge_mutmut(ran, definitions=definitions)
     if isinstance(judged, Err):
         return undecoded(context, check="mutation", error=judged.error)
-    if work is not None and killers is not None:
-        work.plan.observe(
-            mutation_observations(
-                ran,
-                definitions=definitions,
-                selected=FrozenOrderedSet(work.selected),
-                killers=killers,
-                external_coverage=work.external_coverage,
+    if trial is not None and work is not None and trial.killers is not None:
+        observed = observed_work(context, definitions=definitions, trial=trial)
+        if observed is not None:
+            observed.plan.observe(
+                mutation_observations(
+                    ran,
+                    definitions=definitions,
+                    selected=FrozenOrderedSet(work.selected),
+                    killers=trial.killers,
+                )
             )
-        )
     return replace(
         mutation_verdict(context, scores=judged.value),
         duration_by_scope=measured_scopes(judged.value, run=ran, work=work),

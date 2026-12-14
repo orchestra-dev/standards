@@ -765,15 +765,14 @@ def chosen_of(
             return Chosen(selected=file_ids(stale_in(scopes), part=part))
         case PerCase() | PerTest() | PerRule(), _:
             return Chosen(selected=FrozenList())
-        case PerMutant(), Opened(keys=keys, part=part):
+        case PerMutant(), Opened(part=part) as library:
             found = stale_in(scopes)
             return Chosen(
                 selected=FrozenList(),
                 definitions=definitions_in(found, part=part),
                 plan_mutations=partial(
                     plan_mutations,
-                    keys=keys,
-                    part=part,
+                    library=library,
                     commit=resolved(
                         state.project.context.project, revision="HEAD"
                     )

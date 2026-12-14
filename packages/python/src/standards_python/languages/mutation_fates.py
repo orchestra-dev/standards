@@ -1,23 +1,33 @@
 from dataclasses import replace
+from hashlib import sha256
+from json import dumps
 from math import ceil
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import Final, final
-lazy from collections.abc import Mapping, Sequence
+lazy from collections.abc import Container, Iterable, Mapping, Sequence
 
-from checks.base.mutation import KilledBy
+from checks.base.mutation import KilledBy, MutationSelection
 from checks.languages.judging import read, texts
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.decode import decoded_json
 from std.record import record
 from std.result import Err, Ok, Result, collected
-lazy from checks.base.mutation import MutationPlan, Observation, PlanMutations
-lazy from checks.plan.declaration import Definition
+lazy from checks.base.git_index import Snapshot
+lazy from checks.base.mutation import (
+    Candidate,
+    EffectiveCoverage,
+    MutationPlan,
+    Observation,
+    PlanMutations,
+)
+lazy from checks.plan.declaration import Context, Definition
 lazy from std.schema import Malformed
 
 from standards_python.languages.lexing import reworded_keys
 from standards_python.languages.mutmut_coverage_runner import MUTMUT
 from standards_python.languages.mutmut_killers import killer_filename
 from standards_python.rules.mutmut import (
+    NUMBERED,
     MutmutMetadata,
     MutmutResult,
     MutmutRun,
@@ -33,6 +43,51 @@ PREPARE: Final = str(Path(__file__).with_name("mutmut_prepare.py"))
 KILLERS: Final = str(Path(__file__).with_name("mutmut_killers.py"))
 KILLERS_DIR: Final = "CHECKS_MUTMUT_KILLERS"
 MUTMUT_VERSION: Final = "mutants/checks-mutmut-version"
+
+
+EXECUTION_SETTINGS: Final = FrozenOrderedSet((
+    "pyproject.toml",
+    "uv.lock",
+    "setup.cfg",
+    "tox.ini",
+    "pytest.ini",
+    ".pytest.ini",
+    "pytest.toml",
+    ".pytest.toml",
+    ".python-version",
+))
+
+
+def execution_settings(snapshot: Snapshot) -> FrozenList[tuple[str, str]]:
+    project = PurePosixPath(snapshot.prefix)
+    return FrozenList(
+        (entry.path, entry.blob)
+        for entry in snapshot.worktree
+        if (path := PurePosixPath(entry.path)).name in EXECUTION_SETTINGS
+        if project.is_relative_to(path.parent)
+    )
+
+
+def execution_stamp(context: Context, *, excluded: Sequence[str]) -> str:
+    settings = (
+        execution_settings(taken.value)
+        if isinstance(taken := context.snapshot, Ok)
+        else ()
+    )
+    environment = FrozenList(
+        (name, value)
+        for name, value in sorted(context.environment.items())
+        if name not in {"TMPDIR", "TMP", "TEMP"}
+    )
+    return sha256(
+        dumps((
+            "mutation-fates-1",
+            read(context.project, path=MUTMUT_VERSION),
+            (*settings,),
+            (*excluded,),
+            (*environment,),
+        )).encode()
+    ).hexdigest()
 
 
 @final
@@ -63,6 +118,21 @@ def module_diffs(
     )
 
 
+def current_diffs(project: str, *, source: str) -> bool:
+    report = Path(project, mutant_diffs(source))
+    generated = Path(project, "mutants", source)
+    return report.is_file() and (
+        not generated.is_file()
+        or report.stat().st_mtime_ns >= generated.stat().st_mtime_ns
+    )
+
+
+def mutations_prepared(project: str, *, modules: Iterable[str]) -> bool:
+    return Path(project, MUTMUT_VERSION).is_file() and all(
+        current_diffs(project, source=path) for path in modules
+    )
+
+
 def module_metadata(
     project: str,
     *,
@@ -79,22 +149,44 @@ def module_metadata(
 @final
 @record
 class MutationWork:
+    candidates: FrozenList[Candidate]
     plan: MutationPlan
     selected: FrozenList[str]
     external_coverage: bool
+    has_membership: bool
 
 
 def relevant_mutants(
     definition: Definition,
     *,
     data: MutmutMetadata,
-    reworded: FrozenOrderedSet[str],
+    reworded: Container[str],
 ) -> FrozenList[str]:
     prefix = mutant_prefix(definition)
+    if prefix is None:
+        return FrozenList()
     return FrozenList(
         key
         for key in data.exit_code_by_key
-        if prefix is not None and key.startswith(prefix) and key not in reworded
+        if key.startswith(prefix) and key not in reworded
+    )
+
+
+def function_selectors(
+    key: str, *, effective: EffectiveCoverage
+) -> Sequence[str]:
+    function, _, _ = key.rpartition(NUMBERED)
+    return effective.get(function, FrozenList())
+
+
+def effective_mutants(
+    identified: Sequence[str], *, effective: EffectiveCoverage | None
+) -> EffectiveCoverage | None:
+    if effective is None:
+        return None
+    return FrozenOrderedDict(
+        (key, function_selectors(key, effective=effective))
+        for key in identified
     )
 
 
@@ -103,60 +195,59 @@ def mutation_work(
     *,
     definitions: Sequence[Definition],
     plan_mutations: PlanMutations,
+    effective: EffectiveCoverage | None = None,
+    execution: str = "",
 ) -> Result[MutationWork, Malformed]:
     modules = FrozenList(FrozenOrderedSet(each.path for each in definitions))
     diffs = module_diffs(project, modules=modules)
     if isinstance(diffs, Err):
         return Err(diffs.error)
-    meta = module_metadata(project, modules=modules)
-    ordered = collected(
-        found
-        for each in definitions
-        if (found := meta.get(mutant_metadata(each.path))) is not None
-    )
+    metadata = module_metadata(project, modules=modules)
+    ordered = collected(metadata.values())
     if isinstance(ordered, Err):
         return Err(ordered.error)
     sources = texts(project, paths=modules)
     known = FrozenList(
         (each, found.value)
         for each in definitions
-        if isinstance(found := meta.get(mutant_metadata(each.path)), Ok)
+        if isinstance(found := metadata.get(mutant_metadata(each.path)), Ok)
     )
-    plan = plan_mutations(
-        FrozenList(
-            candidate
-            for each, data in known
-            for candidate in mutation_candidates(
-                each,
-                metadata=data,
-                text=sources.get(each.path, ""),
-                diffs=diffs.value.by_path.get(
-                    mutant_diffs(each.path), FrozenOrderedDict()
-                ),
-            )
-            if candidate.key not in diffs.value.reworded
-        )
-    )
-    supported = read(project, path=MUTMUT_VERSION) == MUTMUT
-    keep = FrozenOrderedDict(
-        (key, fate)
-        for key, fate in plan.kept.items()
-        if fate == "killed" or (supported and key in plan.coverage)
-    )
-    selected = FrozenList(
+    identified = FrozenList(
         key
         for each, data in known
         for key in relevant_mutants(
             each, data=data, reworded=diffs.value.reworded
         )
-        if key not in keep
+    )
+    candidates = FrozenList(
+        candidate
+        for each, data in known
+        for candidate in mutation_candidates(
+            each,
+            metadata=data,
+            text=sources.get(each.path, ""),
+            diffs=diffs.value.by_path.get(
+                mutant_diffs(each.path), FrozenOrderedDict()
+            ),
+        )
+        if candidate.key in identified
+    )
+    plan = plan_mutations(
+        MutationSelection(
+            candidates=candidates,
+            effective=effective_mutants(identified, effective=effective),
+            execution=execution,
+        )
     )
     return Ok(
         MutationWork(
-            plan=replace(plan, kept=keep),
-            selected=selected,
-            external_coverage=supported
-            and all(key in plan.coverage for key in selected),
+            candidates=candidates,
+            plan=plan,
+            selected=FrozenList(
+                key for key in identified if key not in plan.kept
+            ),
+            external_coverage=read(project, path=MUTMUT_VERSION) == MUTMUT,
+            has_membership=effective is not None,
         )
     )
 
@@ -177,9 +268,9 @@ def reused(
                     exit_code_by_key=FrozenOrderedDict(
                         (
                             key,
-                            code
-                            if (kept := work.plan.kept.get(key)) is None
-                            else int(kept == "killed"),
+                            int(kept == "killed")
+                            if (kept := work.plan.kept.get(key)) is not None
+                            else code,
                         )
                         for key, code in result.value.exit_code_by_key.items()
                     ),
@@ -192,34 +283,50 @@ def reused(
     )
 
 
-def mutation_observations(
-    run: MutmutRun,
+def observations_of(
+    definition: Definition,
     *,
-    definitions: Sequence[Definition],
-    selected: FrozenOrderedSet[str],
+    data: MutmutMetadata,
+    reworded: Container[str],
+    selected: Container[str],
     killers: Path,
-    external_coverage: bool,
-) -> FrozenOrderedDict[str, Observation]:
-    return FrozenOrderedDict(
+) -> FrozenList[tuple[str, Observation]]:
+    return FrozenList(
         (key, found)
-        for each in definitions
-        if isinstance(
-            report := run.metadata.get(mutant_metadata(each.path)), Ok
-        )
-        for key in relevant_mutants(
-            each, data=report.value, reworded=run.reworded
-        )
+        for key in relevant_mutants(definition, data=data, reworded=reworded)
         if key in selected
         if (
             found := mutation_observation(
                 key,
-                code=report.value.exit_code_by_key[key],
-                definition=each,
+                code=data.exit_code_by_key.get(key),
+                definition=definition,
                 killers=killers,
             )
         )
         is not None
-        if external_coverage or isinstance(found, KilledBy)
+    )
+
+
+def mutation_observations(
+    run: MutmutRun,
+    *,
+    definitions: Sequence[Definition],
+    selected: Container[str],
+    killers: Path,
+) -> FrozenOrderedDict[str, Observation]:
+    return FrozenOrderedDict(
+        entry
+        for each in definitions
+        if isinstance(
+            report := run.metadata.get(mutant_metadata(each.path)), Ok
+        )
+        for entry in observations_of(
+            each,
+            data=report.value,
+            reworded=run.reworded,
+            selected=selected,
+            killers=killers,
+        )
     )
 
 
@@ -235,7 +342,7 @@ def mutation_observation(
             return mutant_finding(
                 MutmutResult(key=key, status="survived"), definition=definition
             )
-        case 1 | 3:
+        case 1:
             marker = killers / killer_filename(key)
             return (
                 KilledBy(test=marker.read_text(encoding="utf-8"))
@@ -246,6 +353,28 @@ def mutation_observation(
             return None
 
 
+def measured_scope(
+    score: FunctionScore,
+    *,
+    run: MutmutRun,
+    work: MutationWork | None,
+) -> int | None:
+    prefix = mutant_prefix(score.definition)
+    report = run.metadata.get(mutant_metadata(score.definition.path))
+    if not score.passes() or prefix is None or not isinstance(report, Ok):
+        return None
+    if not report.value.durations_by_key:
+        return None
+    return ceil(
+        sum(
+            duration
+            for key, duration in report.value.durations_by_key.items()
+            if key.startswith(prefix)
+            and (work is None or key not in work.plan.kept)
+        )
+    )
+
+
 def measured_scopes(
     scores: Sequence[FunctionScore],
     *,
@@ -253,23 +382,7 @@ def measured_scopes(
     work: MutationWork | None,
 ) -> FrozenOrderedDict[str, int]:
     return FrozenOrderedDict(
-        (
-            each.definition.scope,
-            ceil(
-                sum(
-                    duration
-                    for key, duration in report.value.durations_by_key.items()
-                    if key.startswith(prefix)
-                    and (work is None or key not in work.plan.kept)
-                )
-            ),
-        )
+        (each.definition.scope, duration)
         for each in scores
-        if each.passes()
-        if (prefix := mutant_prefix(each.definition)) is not None
-        if isinstance(
-            report := run.metadata.get(mutant_metadata(each.definition.path)),
-            Ok,
-        )
-        if report.value.durations_by_key
+        if (duration := measured_scope(each, run=run, work=work)) is not None
     )
