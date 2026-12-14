@@ -1960,10 +1960,21 @@ def mutation_run(
     mutants = stryker_mutants(context, report=report, definitions=definitions)
     if isinstance(mutants, Verdict):
         return mutants
-    return told(
+    verdict = told(
         context,
         check="mutation",
         outcome=mutation.scored(mutants, status=status),
+    )
+    return replace(
+        verdict,
+        unrun=FrozenOrderedDict(
+            (
+                each.definition.scope,
+                Reason(text="Stryker left mutants without a completed result"),
+            )
+            for each in mutants
+            if each.measurement == "incomplete"
+        ),
     )
 
 
