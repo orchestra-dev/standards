@@ -7,7 +7,7 @@ from checks.base import ast_grep
 from checks.base.exceptions import RULES, Exceptions
 from std.collections import FrozenList, FrozenOrderedDict
 lazy from checks.base.values import Outcome
-lazy from librarian import symbol_kinds
+lazy from librarian.shell.python_symbols import symbol_kinds
 
 from standards_python.rules import enum_rules, specialise
 from standards_python.rules.catalog import SYMBOL_RULE_IDS

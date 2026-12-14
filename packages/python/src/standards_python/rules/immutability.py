@@ -31,11 +31,11 @@ lazy from collections.abc import Iterator, Mapping
 from checks.base.exceptions import RuleId
 from checks.base.guidance import Guided, Topic
 from checks.base.items import UNNAMED
-from librarian import symbol_kinds
+from librarian.shell.python_symbols import symbol_kinds
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 lazy from checks.base.exceptions import Exceptions
 lazy from checks.base.values import Outcome
-lazy from librarian import SymbolKinds
+lazy from librarian.core.symbol_kinds import SymbolKinds
 
 from standards_python.rules.data_index import subscriptions
 from standards_python.rules.source import (

@@ -2,7 +2,7 @@ from ast import parse
 from pathlib import Path
 
 import pytest
-from librarian import symbol_kinds
+from librarian.shell.python_symbols import symbol_kinds
 from standards_testkit.helpers import entry, load
 from std.collections import FrozenList, FrozenOrderedDict
 

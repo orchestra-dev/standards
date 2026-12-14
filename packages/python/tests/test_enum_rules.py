@@ -3,7 +3,7 @@ from pathlib import Path
 
 import pytest
 from checks.base.catalog import supported_kind
-from librarian import symbol_kinds
+from librarian.shell.python_symbols import symbol_kinds
 from std.collections import FrozenList
 
 from standards_python.rules.catalog import (

@@ -48,7 +48,7 @@ from std.collections import (
     FrozenOrderedSet,
     OrderedSet,
 )
-lazy from librarian import SymbolKinds
+lazy from librarian.core.symbol_kinds import SymbolKinds
 
 from standards_python.rules.type_applications import type_application
 

@@ -1,9 +1,10 @@
 from typing import Final
 lazy from ast import Subscript
 
-from librarian import SymbolKind
+from librarian.core.symbols import SymbolKind
 from std.collections import FrozenOrderedSet
-lazy from librarian import SymbolFact, SymbolKinds
+lazy from librarian.core.python_bindings import SymbolFact
+lazy from librarian.core.symbol_kinds import SymbolKinds
 
 TYPE_APPLICATION_BASES: Final = FrozenOrderedSet((
     SymbolKind.CLASS,

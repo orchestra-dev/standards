@@ -7,7 +7,7 @@ from checks.base.exceptions import RULES
 from checks.base.guidance import Guided, Topic
 from checks.base.items import UNNAMED
 from std.collections import FrozenOrderedDict, FrozenOrderedSet
-lazy from librarian import SymbolKinds
+lazy from librarian.core.symbol_kinds import SymbolKinds
 
 from standards_python.rules.catalog import SPECIALISE_THE_CALL
 from standards_python.rules.source import Finding

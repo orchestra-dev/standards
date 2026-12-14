@@ -35,7 +35,7 @@ from checks.base.exceptions import RULES, RuleId
 from checks.base.guidance import Guided, Topic
 from checks.base.items import UNNAMED
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
-lazy from librarian import SymbolKinds
+lazy from librarian.core.symbol_kinds import SymbolKinds
 
 from standards_python.rules.catalog import (
     DISPATCH_ON_A_KIND_FIELD,
