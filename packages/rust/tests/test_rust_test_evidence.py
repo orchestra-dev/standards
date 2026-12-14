@@ -156,7 +156,7 @@ def mutation_report(file: str, name: str, summary: str) -> Mapping[str, object]:
     })
 
 
-def test_a_missed_mutant_is_counted_and_listed_but_passes() -> None:
+def test_a_missed_mutant_is_listed_and_a_timed_out_mutant_is_untested() -> None:
     texts = FrozenOrderedDict({
         "mutants.json": dumps(
             FrozenList((
@@ -209,9 +209,9 @@ def test_a_missed_mutant_is_counted_and_listed_but_passes() -> None:
     })
     outcome = mutated(texts)
     assert outcome.findings == ()
-    assert outcome.status == 0
+    assert outcome.status == 1
     assert outcome.lines == (
-        "app: 2 killed, 1 survived, 0 untested",
+        "app: 1 killed, 1 survived, 1 untested",
         "src/core.rs: missed: missed",
     )
 

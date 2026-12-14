@@ -44,7 +44,7 @@ RETRIES: Final = FrozenOrderedSet((
 ))
 MUTATION_FATES: Final[FrozenOrderedDict[str, Fate]] = FrozenOrderedDict({
     "CaughtMutant": "killed",
-    "Timeout": "killed",
+    "Timeout": "uncovered",
     "MissedMutant": "survived",
 })
 
@@ -327,6 +327,7 @@ def mutation_run(ran: MutantsRun) -> Result[Outcome, Malformed]:
     return Ok(
         Outcome(
             survivors=function_survivors(trials),
+            status=int(any(summary == "Timeout" for _, summary in trials)),
             lines=FrozenList((
                 *(
                     f"{package}: {tally.text()}"

@@ -1206,8 +1206,36 @@ def test_mutation_runs_cargo_mutants(release: Cargo) -> None:
     log = missed_run.log("mutation")
     assert "app: 0 killed, 1 survived, 0 untested" in log
     assert "app/src/main.rs: replace main with ()" in log
-    timed_out = replace(missed_run, outcomes=outcomes("Timeout"), mutation=3)
-    assert timed_out.ran("mutation") == Verdict(status=Passed())
+    slow = FrozenOrderedDict({
+        "file": MISSED_FILE,
+        "name": "replace slow with ()",
+        "package": "app",
+        "function": FrozenOrderedDict({"function_name": "slow"}),
+    })
+    timed_out = replace(
+        missed_run,
+        mutants=dumps(FrozenList((missed(), slow)), default=dict),
+        outcomes=dumps(
+            FrozenOrderedDict({
+                "outcomes": FrozenList((
+                    FrozenOrderedDict({
+                        "scenario": FrozenOrderedDict({"Mutant": missed()}),
+                        "summary": "MissedMutant",
+                    }),
+                    FrozenOrderedDict({
+                        "scenario": FrozenOrderedDict({"Mutant": slow}),
+                        "summary": "Timeout",
+                    }),
+                )),
+            }),
+            default=dict,
+        ),
+        mutation=3,
+    )
+    assert timed_out.ran("mutation", ("app",)) == Verdict(
+        status=Failed(),
+        survivors=FrozenOrderedDict({"app/src/main.rs::main": 1}),
+    )
     aborted = replace(timed_out, mutation=4)
     assert aborted.ran("mutation") == Verdict(status=Failed())
 
