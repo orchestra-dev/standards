@@ -202,6 +202,11 @@ def declared_status(verdict: Verdict) -> Status:
 
 
 def credited(verdict: Verdict, *, scope: str) -> Verdict:
+    match verdict.unrun.get(scope):
+        case Reason() as reason:
+            return Verdict(status=Failed(reason=reason))
+        case _:
+            pass
     own = verdict.owned.get(scope)
     if isinstance(verdict.status, Failed) and scope in verdict.passed:
         return Verdict(status=Passed(), findings=own or FrozenList())

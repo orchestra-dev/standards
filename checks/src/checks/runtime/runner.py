@@ -88,7 +88,7 @@ from checks.runtime.units import (
     recalled,
     refreshed,
     standings,
-    test_ids,
+    test_scopes,
     version_of,
 )
 lazy from checks.base.git_index import GitFailure
@@ -414,6 +414,9 @@ def stepped(host: Host, *, context: Context, name: str, run: WholeStep) -> Ran:
 class Chosen:
     selected: FrozenList[str]
     definitions: FrozenList[Definition] = field(default_factory=FrozenList)
+    scopes: FrozenOrderedDict[str, str] = field(
+        default_factory=FrozenOrderedDict,
+    )
 
 
 def executed(
@@ -468,12 +471,26 @@ def attempted(
                 run=partial(run, definitions=chosen.definitions),
             )
         case step:
-            return stepped(
+            ran = stepped(
                 host,
                 context=context,
                 name=check.name,
                 run=partial(step, selected=chosen.selected),
             )
+            return replace(
+                ran,
+                verdict=unrun_scoped(ran.verdict, scopes=chosen.scopes),
+            )
+
+
+def unrun_scoped(verdict: Verdict, *, scopes: Mapping[str, str]) -> Verdict:
+    return replace(
+        verdict,
+        unrun=FrozenOrderedDict(
+            (scopes.get(test, test), reason)
+            for test, reason in verdict.unrun.items()
+        ),
+    )
 
 
 def pinned_command(
@@ -722,7 +739,8 @@ def chosen_of(
 ) -> Chosen:
     match check.units.grain, state.library:
         case PerCase() | PerTest(), Opened(part=part):
-            return Chosen(selected=test_ids(stale_in(scopes), part=part))
+            named = test_scopes(stale_in(scopes), part=part)
+            return Chosen(selected=FrozenList(named), scopes=named)
         case PerCase() | PerTest(), _:
             return Chosen(selected=FrozenList())
         case PerMutant(), Opened(part=part):

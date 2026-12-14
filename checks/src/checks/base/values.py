@@ -67,6 +67,9 @@ class Verdict:
     owned: FrozenOrderedDict[str, FrozenList[Finding]] = field(
         default_factory=FrozenOrderedDict,
     )
+    unrun: FrozenOrderedDict[str, Reason] = field(
+        default_factory=FrozenOrderedDict,
+    )
 
 
 def status_name(status: Status) -> StatusName:
