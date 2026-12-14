@@ -98,7 +98,7 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "defusedxml", specifier = ">=0.7.1" },
-    { name = "librarian", git = "https://github.com/orchestra-dev/librarian.git?rev=6cda1d5b0b4d7df3bc6adf465e071e9f2a140f25" },
+    { name = "librarian", git = "https://github.com/orchestra-dev/librarian.git?rev=7368daaf633ff6d947f31aa2eac42cfbbcf6568d" },
     { name = "markdown-it-py" },
     { name = "pydantic", specifier = ">=2.13" },
     { name = "pygit2", specifier = ">=1.21.0" },
@@ -302,7 +302,7 @@ wheels = [
 [[package]]
 name = "librarian"
 version = "0.3.0"
-source = { git = "https://github.com/orchestra-dev/librarian.git?rev=6cda1d5b0b4d7df3bc6adf465e071e9f2a140f25#6cda1d5b0b4d7df3bc6adf465e071e9f2a140f25" }
+source = { git = "https://github.com/orchestra-dev/librarian.git?rev=7368daaf633ff6d947f31aa2eac42cfbbcf6568d#7368daaf633ff6d947f31aa2eac42cfbbcf6568d" }
 dependencies = [
     { name = "pydantic" },
     { name = "pygit2" },
@@ -311,6 +311,7 @@ dependencies = [
     { name = "tree-sitter-python" },
     { name = "tree-sitter-rust" },
     { name = "tree-sitter-typescript" },
+    { name = "typeshed-client" },
 ]
 
 [[package]]
@@ -652,6 +653,7 @@ version = "0.1.0"
 source = { editable = "packages/python" }
 dependencies = [
     { name = "checks" },
+    { name = "librarian" },
     { name = "pydantic" },
     { name = "std" },
     { name = "vulture" },
@@ -672,6 +674,7 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "checks", editable = "checks" },
+    { name = "librarian", git = "https://github.com/orchestra-dev/librarian.git?rev=7368daaf633ff6d947f31aa2eac42cfbbcf6568d" },
     { name = "pydantic", specifier = ">=2.13" },
     { name = "std", git = "https://github.com/orchestra-dev/std.git?rev=410d883b4f7fe77433eeec6f9f904348d48d275b" },
     { name = "vulture" },
@@ -717,7 +720,7 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "checks", editable = "checks" },
-    { name = "librarian", git = "https://github.com/orchestra-dev/librarian.git?rev=6cda1d5b0b4d7df3bc6adf465e071e9f2a140f25" },
+    { name = "librarian", git = "https://github.com/orchestra-dev/librarian.git?rev=7368daaf633ff6d947f31aa2eac42cfbbcf6568d" },
     { name = "std", git = "https://github.com/orchestra-dev/std.git?rev=410d883b4f7fe77433eeec6f9f904348d48d275b" },
     { name = "tomli-w", specifier = ">=1.2" },
     { name = "tree-sitter", specifier = ">=0.27.0" },
@@ -928,6 +931,18 @@ source = { registry = "https://pypi.org/simple" }
 sdist = { url = "https://files.pythonhosted.org/packages/3d/fe/e4d32b089d06f3b5d2f3f1909b1cb450ce2e18ea6e2c1863d2b29ad0090e/types_pyyaml-6.0.12.20261122.tar.gz", hash = "sha256:7fa577c893a1db255cbb02320884ffcb97b7a219fe515bec6c5f15d5d3af41ed", size = 19093, upload-time = "2026-11-22T08:57:28.481Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/4c/71/8dc5553ca25c3a4799ce789f8300d2c3933d427585222c431c77450ed60d/types_pyyaml-6.0.12.20261122-py3-none-any.whl", hash = "sha256:689fbbe883b60471166dede9dba6ac0dbdbcf0ea98062d7ec195430f5bbdb009", size = 21356, upload-time = "2026-11-22T08:57:27.509Z" },
+]
+
+[[package]]
+name = "typeshed-client"
+version = "2.15.0"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "typing-extensions" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/2f/4e/dbbc3e07f2d09b1ffb3aab5bbd6635ca77bfcf54617362f6b63044c520ec/typeshed_client-2.15.0.tar.gz", hash = "sha256:c1546a777054bee2128e27bb50b455400a18f80962a503d53507daece5c3eb45", size = 539854, upload-time = "2026-11-05T06:03:07.099Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/46/71/62aca964e42a35cc1755e0df9e6affa81fa42ea7e8a62f1037af62d1efea/typeshed_client-2.15.0-py3-none-any.whl", hash = "sha256:04982c298c9e133977f0a9ec3e66d4ec424a09ec7d4fad63f814eb69dfbbc7fc", size = 808045, upload-time = "2026-11-05T06:03:04.838Z" },
 ]
 
 [[package]]

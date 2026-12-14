@@ -234,13 +234,24 @@ def items_of(
 
 
 def item_name(match: Match, *, items: Sequence[Item]) -> FindingItem:
-    start = (match.line, match.column)
+    return item_at_position(
+        match.path,
+        start=Position(line=match.line, column=match.column),
+        items=items,
+    )
+
+
+def item_at_position(
+    path: str, *, start: Position, items: Sequence[Item]
+) -> FindingItem:
     return item_at(
         FrozenList(
             item.name
             for item in sorted(items, key=lambda item: ordered(item.span.start))
-            if item.path == match.path
-            and ordered(item.span.start) <= start <= ordered(item.span.end)
+            if item.path == path
+            and ordered(item.span.start)
+            <= ordered(start)
+            <= ordered(item.span.end)
         ),
     )
 

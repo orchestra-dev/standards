@@ -81,3 +81,9 @@ reason = "mutmut returns one generated name for each input mutation, in input or
 path = "src/standards_python/languages/mutmut*runner.py"
 rule = "name-the-fields"
 reason = "The two standalone adapters preserve the positional tuple returns of mutmut's trampoline builder and metadata collector."
+
+[[exception]]
+path = "src/standards_python/rules/type_applications.py"
+rule = "dispatch-on-a-kind-field"
+names = ["type_application"]
+reason = "Librarian's symbol kind distinguishes type applications from element access. Every kind exposes the same SymbolFact fields."

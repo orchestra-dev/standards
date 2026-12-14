@@ -104,6 +104,7 @@ from standards_python.languages.sourced import (
     SourceJudge,
     checked,
     declared_exceptions,
+    indexed,
     pyproject_at,
     pyproject_loaded,
     sourced,
@@ -123,12 +124,15 @@ from standards_python.languages.workspace import (
 )
 from standards_python.rules import (
     banned,
+    enum_rules,
     immutability,
     policy,
     private_imports,
     purity,
     pyproject,
+    specialise,
     structure,
+    symbol_rules,
     vendor_calls,
     vulture,
 )
@@ -1374,6 +1378,23 @@ def banned_judged(
     )
 
 
+def symbol_rules_judged(
+    context: Context, *, files: Sequence[str]
+) -> Result[Outcome, Malformed]:
+    declared = declared_exceptions(context.project)
+    if isinstance(declared, Err):
+        return Err(declared.error)
+    root = Path(context.project)
+    return Ok(
+        symbol_rules.run(
+            root.absolute(),
+            sources=texts(context.project, paths=files),
+            exceptions=declared.value,
+            index=partial(indexed, root=root),
+        ),
+    )
+
+
 def dependency_folders(
     context: Context,
     *,
@@ -1534,8 +1555,17 @@ def vultured(
 def rules(context: Context) -> FrozenOrderedDict[str, Rule[SourceJudge]]:
     return FrozenOrderedDict({
         "immutability": Rule(
-            judge=partial(sourced, judge=immutability.run),
-            units=units.SOURCED,
+            judge=partial(
+                sourced,
+                judge=partial(
+                    immutability.run,
+                    index=partial(indexed, root=Path(context.project)),
+                ),
+            ),
+            units=units.SYMBOL_RULES,
+        ),
+        "symbol-rules": Rule(
+            judge=symbol_rules_judged, units=units.SYMBOL_RULES
         ),
         "purity": Rule(judge=pure, units=units.purity(context)),
         "structure": Rule(
@@ -1657,7 +1687,9 @@ def checks(context: Context) -> FrozenList[Check]:
 
 GUIDED: Final = FrozenOrderedDict({
     **purity.GUIDANCE,
+    **enum_rules.GUIDANCE,
     **immutability.GUIDANCE,
+    **specialise.GUIDANCE,
     **structure.GUIDANCE,
     **vendor_calls.GUIDANCE,
     **vulture.GUIDANCE,

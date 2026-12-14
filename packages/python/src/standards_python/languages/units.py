@@ -11,6 +11,7 @@ from checks.plan.units import (
     PerCase,
     PerFile,
     PerMutant,
+    PerPart,
     Units,
     at_root,
     nearest,
@@ -51,6 +52,12 @@ UNUSED: Final = Units(
         nearest(EXCEPTIONS, NAMES),
         EXCEPTED,
     )),
+)
+
+
+SYMBOL_RULES: Final = Units(
+    grain=PerPart(whole=True),
+    config=FrozenList((EXCEPTED, NAMED, LOCK)),
 )
 
 
