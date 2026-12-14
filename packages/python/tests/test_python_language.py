@@ -1022,6 +1022,7 @@ def test_mutation_runs_only_the_mutants_of_the_functions_it_is_given(
     assert mutation_ran(given, survived, kept) == Verdict(
         status=Passed(),
         passed=FrozenList((survived.scope, kept.scope)),
+        survivors=FrozenOrderedDict(((survived.scope, 1), (kept.scope, 0))),
         owned=FrozenOrderedDict({
             survived.scope: FrozenList(),
             kept.scope: FrozenList(),
