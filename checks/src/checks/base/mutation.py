@@ -78,6 +78,7 @@ class MutationSelection:
     candidates: FrozenList[Candidate]
     effective: EffectiveCoverage | None
     execution: str
+    defer_keys: bool = False
 
 
 type PlanMutations = Callable[[MutationSelection], MutationPlan]

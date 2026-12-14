@@ -303,6 +303,30 @@ def read_dynamic(path: Path | None) -> DynamicCoverage | None:
     return data if complete_dynamic(data) else None
 
 
+def recorded_cache_path(path: Path) -> Path:
+    return path.with_suffix(".recorded.json")
+
+
+def load_dynamic(cached: DynamicCoverage) -> None:
+    current = state()
+    current.tests_by_mangled_function_name.update(
+        (name, set(tests)) for name, tests in cached.get("tests").items()
+    )
+    current.duration_by_test.update(cached.get("seconds"))
+
+
+def store_recorded(path: Path) -> None:
+    if prior := read_dynamic(path):
+        current = state()
+        for name, tests in prior.get("tests").items():
+            _ = current.tests_by_mangled_function_name.setdefault(
+                name, set(tests)
+            )
+        for test, seconds in prior.get("seconds").items():
+            _ = current.duration_by_test.setdefault(test, seconds)
+    store_dynamic(path)
+
+
 def store_dynamic(path: Path) -> None:
     current = state()
     data = DynamicCoverage(
@@ -358,6 +382,7 @@ class CoverageRun:
         self.forced_fail = __main__.run_forced_fail_test
         self.discovered = False
         self.from_recording = False
+        self.scoped = False
 
     @property
     def tests(self) -> Sequence[str]:
@@ -401,19 +426,29 @@ class CoverageRun:
             apply_config_invalidation,
             invalidate_stale_callers,
         )
+        state().stats_time = 0.0
         if cached := read_dynamic(self.cache):
-            state().tests_by_mangled_function_name.update(
-                (name, set(tests))
-                for name, tests in cached.get("tests").items()
-            )
-            state().duration_by_test.update(cached.get("seconds"))
-            state().stats_time = 0.0
+            load_dynamic(cached)
+        elif cached := self.read_scoped():
+            self.scoped = True
+            load_dynamic(cached)
         elif self.confirmed_recording(runner):
             self.from_recording = True
+            self.scoped = True
             load_recorded(self.priorities)
-            state().stats_time = 0.0
         else:
             self.discover_native(runner)
+
+    def read_scoped(self) -> DynamicCoverage | None:
+        if self.cache is None or self.discover:
+            return None
+        cached = read_dynamic(recorded_cache_path(self.cache))
+        if cached is not None and all(
+            mangled_name_from_mutant_name(name) in cached.get("tests")
+            for name in self.priorities
+        ):
+            return cached
+        return None
 
     def discover_native(self, runner: MutantRunner) -> None:
         if self.discover:
@@ -468,7 +503,9 @@ class CoverageRun:
                     read_timings(self.timing_path, tests=tests)
                 )
             self.forced_fail(runner)
-        if not self.from_recording:
+        if self.from_recording and self.cache is not None:
+            store_recorded(recorded_cache_path(self.cache))
+        if not self.scoped:
             save_stats()
 
 

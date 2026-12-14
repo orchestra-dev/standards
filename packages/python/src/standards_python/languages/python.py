@@ -78,6 +78,7 @@ from standards_python.languages.mutation_fates import (
     KILLERS_DIR,
     MUTMUT_VERSION,
     PREPARE,
+    CoverageMembership,
     MutationWork,
     execution_stamp,
     measured_scopes,
@@ -91,6 +92,7 @@ from standards_python.languages.mutmut_coverage import (
     coverage_discovery,
     effective_coverage,
     mutation_coverage,
+    recorded_membership,
 )
 from standards_python.languages.mutmut_recording import (
     recorded_coverage,
@@ -1012,19 +1014,25 @@ def ready_mutations(
     plan_mutations: PlanMutations,
     unmutated: Sequence[str],
 ) -> MutationWork | Verdict:
+    effective = effective_coverage(context, unmutated=unmutated)
+    recorded = (
+        recorded_membership(context, unmutated=unmutated)
+        if effective is None
+        else None
+    )
     prepared = mutation_work(
         context.project,
         definitions=definitions,
         plan_mutations=plan_mutations,
-        effective=effective_coverage(context, unmutated=unmutated),
+        coverage=CoverageMembership(native=effective, recorded=recorded),
         execution=execution_stamp(context, excluded=unmutated),
     )
     if isinstance(prepared, Err):
         return undecoded(context, check="mutation", error=prepared.error)
     work = prepared.value
     if work.external_coverage and not work.has_membership:
-        recorded = recorded_coverage(context, work.candidates)
-        return replace(work, plan=replace(work.plan, recorded=recorded))
+        witness = recorded_coverage(context, work.candidates)
+        return replace(work, plan=replace(work.plan, recorded=witness))
     return work
 
 
@@ -1092,19 +1100,20 @@ def observed_work(
 ) -> MutationWork | None:
     work = trial.work
     plan_mutations = context.plan_mutations
-    if work is None or work.has_membership or plan_mutations is None:
+    if (
+        work is None
+        or work.has_membership
+        or not work.external_coverage
+        or plan_mutations is None
+    ):
         return work
-    effective = effective_coverage(context, unmutated=trial.unmutated)
-    if effective is None:
-        return work
-    replanned = mutation_work(
-        context.project,
+    observed = ready_mutations(
+        context,
         definitions=definitions,
         plan_mutations=plan_mutations,
-        effective=effective,
-        execution=execution_stamp(context, excluded=trial.unmutated),
+        unmutated=trial.unmutated,
     )
-    return replanned.value if isinstance(replanned, Ok) else work
+    return observed if isinstance(observed, MutationWork) else work
 
 
 def score_mutants(

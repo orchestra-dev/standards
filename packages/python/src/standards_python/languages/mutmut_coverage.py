@@ -14,6 +14,7 @@ from standards_python.languages.mutmut_coverage_runner import (
     RecordedManifest,
     ranked,
     read_dynamic,
+    recorded_cache_path,
 )
 lazy from standards_python.languages.coverage_context import (
     CACHE_FORMAT,
@@ -33,7 +34,18 @@ def cache_path(context: Context, *, unmutated: Sequence[str]) -> Path:
 def effective_coverage(
     context: Context, *, unmutated: Sequence[str]
 ) -> Mapping[str, Sequence[str]] | None:
-    path = cache_path(context, unmutated=unmutated)
+    return coverage_members(cache_path(context, unmutated=unmutated))
+
+
+def recorded_membership(
+    context: Context, *, unmutated: Sequence[str]
+) -> Mapping[str, Sequence[str]] | None:
+    return coverage_members(
+        recorded_cache_path(cache_path(context, unmutated=unmutated))
+    )
+
+
+def coverage_members(path: Path) -> Mapping[str, Sequence[str]] | None:
     match read_dynamic(path):
         case None:
             return None

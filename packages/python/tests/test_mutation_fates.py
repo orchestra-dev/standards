@@ -1,6 +1,7 @@
 from json import dumps
 from pathlib import Path, PurePosixPath
 
+import pytest
 from checks.base.mutation import (
     KilledBy,
     MutationPlan,
@@ -13,10 +14,12 @@ from standards_testkit.worktrees import write
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 
 from standards_python.languages.mutation_fates import (
+    CoverageMembership,
     module_metadata,
     mutation_observations,
     mutation_work,
     reused,
+    verified_membership,
 )
 from standards_python.languages.mutmut_killers import killer_filename
 from standards_python.rules.mutmut import MutmutRun
@@ -36,8 +39,11 @@ def definition() -> Definition:
     )
 
 
+@pytest.mark.parametrize("native", FrozenList((True, False)))
 def test_work_selects_protocol_string_mutants_without_kept_fates(
     tmp_path: Path,
+    *,
+    native: bool,
 ) -> None:
     names = FrozenList(f"app.x_f__mutmut_{n}" for n in range(1, 4))
     survived, killed, stale = names
@@ -70,6 +76,7 @@ def test_work_selects_protocol_string_mutants_without_kept_fates(
     )
 
     def planned(selection: MutationSelection) -> MutationPlan:
+        assert not selection.defer_keys
         assert FrozenList(each.key for each in selection.candidates) == names
         assert selection.effective == FrozenOrderedDict(
             (key, ("tests/test_app.py::test_value",)) for key in names
@@ -83,14 +90,19 @@ def test_work_selects_protocol_string_mutants_without_kept_fates(
             observe=ignore_observations,
         )
 
+    membership = FrozenOrderedDict((
+        ("app.x_f", ("tests/test_app.py::test_value",)),
+    ))
     work = ok(
         mutation_work(
             str(tmp_path),
             definitions=(definition(),),
             plan_mutations=planned,
-            effective=FrozenOrderedDict((
-                ("app.x_f", ("tests/test_app.py::test_value",)),
-            )),
+            coverage=(
+                CoverageMembership(native=membership)
+                if native
+                else CoverageMembership(recorded=membership)
+            ),
         )
     )
     assert work.selected == (stale,)
@@ -154,3 +166,14 @@ def test_observations_keep_confirmed_fates_and_leave_unknown_results_unrecorded(
             ),
         ),
     ))
+
+
+def test_recorded_membership_never_proves_unseen_functions() -> None:
+    assert (
+        verified_membership(
+            ("app.x_f__mutmut_1", "app.x_g__mutmut_1"),
+            native=None,
+            recorded=FrozenOrderedDict((("app.x_f", ()),)),
+        )
+        is None
+    )

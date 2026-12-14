@@ -175,11 +175,9 @@ def relevant_mutants(
     )
 
 
-def function_selectors(
-    key: str, *, effective: EffectiveCoverage
-) -> Sequence[str]:
+def function_name(key: str) -> str:
     function, _, _ = key.rpartition(NUMBERED)
-    return effective.get(function, FrozenList())
+    return function
 
 
 def effective_mutants(
@@ -187,7 +185,7 @@ def effective_mutants(
 ) -> EffectiveCoverage | None:
     return (
         FrozenOrderedDict(
-            (key, function_selectors(key, effective=effective))
+            (key, effective.get(function_name(key), FrozenList()))
             for key in identified
         )
         if effective is not None
@@ -195,12 +193,34 @@ def effective_mutants(
     )
 
 
+def verified_membership(
+    identified: Iterable[str],
+    *,
+    native: EffectiveCoverage | None,
+    recorded: EffectiveCoverage | None,
+) -> EffectiveCoverage | None:
+    if native is not None:
+        return effective_mutants(identified, effective=native)
+    if recorded is not None and all(
+        function_name(key) in recorded for key in identified
+    ):
+        return effective_mutants(identified, effective=recorded)
+    return None
+
+
+@final
+@record
+class CoverageMembership:
+    native: EffectiveCoverage | None = None
+    recorded: EffectiveCoverage | None = None
+
+
 def mutation_work(
     project: str,
     *,
     definitions: Sequence[Definition],
     plan_mutations: PlanMutations,
-    effective: EffectiveCoverage | None = None,
+    coverage: CoverageMembership,
     execution: str = "",
 ) -> Result[MutationWork, Malformed]:
     modules = FrozenList(FrozenOrderedSet(each.path for each in definitions))
@@ -230,11 +250,16 @@ def mutation_work(
         )
         if candidate.key in identified
     )
+    external = read(project, path=MUTMUT_VERSION) == MUTMUT
+    membership = verified_membership(
+        identified, native=coverage.native, recorded=coverage.recorded
+    )
     plan = plan_mutations(
         MutationSelection(
             candidates=candidates,
-            effective=effective_mutants(identified, effective=effective),
+            effective=membership,
             execution=execution,
+            defer_keys=external and membership is None,
         )
     )
     return Ok(
@@ -244,8 +269,8 @@ def mutation_work(
             selected=FrozenList(
                 key for key in identified if key not in plan.kept
             ),
-            external_coverage=read(project, path=MUTMUT_VERSION) == MUTMUT,
-            has_membership=effective is not None,
+            external_coverage=external,
+            has_membership=membership is not None,
         )
     )
 
