@@ -1,12 +1,13 @@
 import os
 from collections import defaultdict
 from importlib.metadata import version
-from json import JSONDecodeError, dumps, loads
+from json import dumps, loads
 from pathlib import Path
+from sys import float_info
 from tempfile import NamedTemporaryFile
 from time import process_time
 from typing import Final, TypedDict, cast, final
-lazy from collections.abc import Iterable, Mapping, Sequence
+lazy from collections.abc import Callable, Iterable, Mapping, Sequence
 
 lazy import pytest
 lazy from mutmut import __main__
@@ -27,7 +28,8 @@ lazy from mutmut.workers.isolation import MutantRunner
 VERSION: Final = 2
 MUTMUT: Final = "3.10.0"
 MUTANT: Final = "MUTANT_UNDER_TEST"
-BAD_VERSION: Final = "Unknown external mutmut coverage version"
+BAD_REQUEST: Final = "Malformed external mutmut coverage request"
+BAD_TIMINGS: Final = "Missing or invalid external mutmut coverage timings"
 BAD_ASSOCIATIONS: Final = "No discovered function key matches generated mutants"
 MISSING_CACHE: Final = "Dynamic coverage was not stored"
 BAD_SELECTION: Final = (
@@ -37,6 +39,15 @@ BAD_GENERATION: Final = (
     "Generated mutants differ from the external coverage selection"
 )
 
+type JsonValue = (
+    str
+    | int
+    | float
+    | bool
+    | Sequence[JsonValue]
+    | Mapping[str, JsonValue]
+    | None
+)
 type TestPriority = tuple[str, int]
 type Mutants = tuple[
     list[tuple[SourceFileMutationData, str, int | None]],
@@ -102,14 +113,127 @@ def compatible_pytest_args(arguments: Sequence[str]) -> bool:
             return False
 
 
+def read_json(path: Path) -> JsonValue:
+    return cast("JsonValue", loads(path.read_text(encoding="utf-8")))
+
+
+def sequence_of(
+    value: JsonValue, *, accepts: Callable[[JsonValue], bool]
+) -> bool:
+    return isinstance(value, list) and all(map(accepts, value))
+
+
+def mapping_of(
+    value: JsonValue, *, accepts: Callable[[JsonValue], bool]
+) -> bool:
+    return isinstance(value, Mapping) and all(
+        test_id(name) and accepts(item) for name, item in value.items()
+    )
+
+
+def test_id(value: JsonValue) -> bool:
+    return isinstance(value, str) and bool(value) and not value.startswith("-")
+
+
+def test_ids(value: JsonValue) -> bool:
+    return sequence_of(value, accepts=test_id)
+
+
+def priority_pair(value: JsonValue) -> bool:
+    match value:
+        case [_, bool()]:
+            return False
+        case [str() as test, int() as rank]:
+            return test_id(test) and rank in {0, 1, 2}
+        case _:
+            return False
+
+
+def priorities_of(value: JsonValue) -> bool:
+    return sequence_of(value, accepts=priority_pair)
+
+
+def valid_manifest(value: JsonValue) -> bool:
+    match value:
+        case None:
+            return True
+        case {"collected": collected, "profile": str() | None, **extra}:
+            return not extra and test_ids(collected)
+        case _:
+            return False
+
+
+def valid_request(value: JsonValue) -> bool:
+    match value:
+        case {
+            "version": int() as version_found,
+            "tests": tests,
+            "native_cache": str() | None,
+            "recorded": recorded,
+            "discover": bool(),
+            **extra,
+        }:
+            return (
+                version_found == VERSION
+                and not extra
+                and mapping_of(tests, accepts=priorities_of)
+                and valid_manifest(recorded)
+            )
+        case _:
+            return False
+
+
+def consistent_request(data: Coverage) -> bool:
+    tests, recorded = data.get("tests"), data.get("recorded")
+    if data.get("discover"):
+        return not tests and recorded is None and bool(data.get("native_cache"))
+    return recorded is None or recorded_contains(recorded, tests=tests)
+
+
+def recorded_contains(
+    recorded: RecordedManifest, *, tests: Mapping[str, Sequence[TestPriority]]
+) -> bool:
+    collected = set(recorded.get("collected"))
+    return all(
+        test in collected for items in tests.values() for test, _ in items
+    )
+
+
 def read_coverage(path: Path, *, mutant_names: Sequence[str]) -> Coverage:
-    data = cast("Coverage", loads(path.read_text(encoding="utf-8")))
-    if data.get("version") == VERSION and sorted(data.get("tests")) == sorted(
-        mutant_names
-    ):
-        return data
-    reason = BAD_VERSION if data.get("version") != VERSION else BAD_SELECTION
-    raise ValueError(reason)
+    raw = read_json(path)
+    if valid_request(raw) and consistent_request(data := cast("Coverage", raw)):
+        if sorted(data.get("tests")) == sorted(mutant_names):
+            return data
+        raise ValueError(BAD_SELECTION)
+    raise ValueError(BAD_REQUEST)
+
+
+def duration(value: JsonValue) -> bool:
+    match value:
+        case bool():
+            return False
+        case int() | float() as seconds:
+            return 0 <= seconds <= float_info.max
+        case _:
+            return False
+
+
+def read_timings(path: Path, *, tests: Sequence[str]) -> Mapping[str, float]:
+    value = read_json(path)
+    if not mapping_of(value, accepts=duration):
+        raise ValueError(BAD_TIMINGS)
+    known = cast("Mapping[str, float]", value)
+    if any(test not in known for test in tests):
+        raise ValueError(BAD_TIMINGS)
+    return known
+
+
+def profile_matches(path: Path, *, expected: str | None) -> bool:
+    try:
+        found = read_json(path)
+    except FileNotFoundError, ValueError, RecursionError:
+        return False
+    return (found is None or isinstance(found, str)) and found == expected
 
 
 def discover_stats(runner: MutantRunner) -> None:
@@ -139,24 +263,44 @@ def load_recorded(priorities: Mapping[str, Mapping[str, int]]) -> None:
             raise ValueError(reason)
 
 
-def read_dynamic(path: Path | None) -> DynamicCoverage | None:
-    if path is None or not path.is_file():
-        return None
-    try:
-        raw = cast(
-            "DynamicCoverage | None", loads(path.read_text(encoding="utf-8"))
-        )
-    except FileNotFoundError, JSONDecodeError:
-        return None
-    match raw:
+def valid_dynamic(value: JsonValue) -> bool:
+    match value:
         case {
             "version": int() as found,
-            "tests": dict(),
-            "seconds": dict(),
-        } if found == VERSION:
-            return raw
+            "tests": tests,
+            "seconds": seconds,
+            **extra,
+        }:
+            return (
+                found == VERSION
+                and not extra
+                and mapping_of(tests, accepts=test_ids)
+                and mapping_of(seconds, accepts=duration)
+            )
         case _:
-            return None
+            return False
+
+
+def complete_dynamic(data: DynamicCoverage) -> bool:
+    timings = data.get("seconds")
+    return all(
+        name in timings
+        for tests in data.get("tests").values()
+        for name in tests
+    )
+
+
+def read_dynamic(path: Path | None) -> DynamicCoverage | None:
+    if path is None:
+        return None
+    try:
+        raw = read_json(path)
+    except FileNotFoundError, ValueError, RecursionError:
+        return None
+    if not valid_dynamic(raw):
+        return None
+    data = cast("DynamicCoverage", raw)
+    return data if complete_dynamic(data) else None
 
 
 def store_dynamic(path: Path) -> None:
@@ -166,6 +310,8 @@ def store_dynamic(path: Path) -> None:
         tests=current.tests_by_mangled_function_name,
         seconds=current.duration_by_test,
     )
+    if not complete_dynamic(data):
+        raise ValueError(BAD_TIMINGS)
     path.parent.mkdir(parents=True, exist_ok=True)
     with NamedTemporaryFile(
         mode="w", encoding="utf-8", dir=path.parent, delete=False
@@ -237,10 +383,9 @@ class CoverageRun:
             recorded.get("collected")
         ):
             return False
-        profile = cast(
-            "str | None", loads(self.witness_path.read_text(encoding="utf-8"))
+        return profile_matches(
+            self.witness_path, expected=recorded.get("profile")
         )
-        return profile == recorded.get("profile")
 
     def load(
         self,
@@ -319,12 +464,8 @@ class CoverageRun:
     def verify_runner(self, runner: MutantRunner) -> None:
         if tests := self.tests:
             if self.from_recording:
-                timings = cast(
-                    "dict[str, float]",
-                    loads(self.timing_path.read_text(encoding="utf-8")),
-                )
                 state().duration_by_test.update(
-                    (test, timings.get(test, 0.0)) for test in tests
+                    read_timings(self.timing_path, tests=tests)
                 )
             self.forced_fail(runner)
         if not self.from_recording:
@@ -356,9 +497,9 @@ def configure_pytest(coverage: CoverageRun) -> None:
     ) -> int:
         ranking = coverage.priorities.get(mutant_name or "")
         selected = (
-            sorted(tests)
-            if ranking is None
-            else ordered_tests(tests, ranking=ranking)
+            ordered_tests(tests, ranking=ranking)
+            if ranking is not None
+            else sorted(tests)
         )
         return run(
             self,
