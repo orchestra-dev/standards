@@ -137,6 +137,7 @@ class FoundConfig(Protocol):
 @record
 class PerRule:
     rules: RuleFiles
+    files: SubjectFiles = field(default_factory=LanguageFiles)
 
 
 @final

@@ -65,7 +65,7 @@ from checks.plan.selection import (
     selection_errors,
     unproven,
 )
-from checks.plan.units import PerCase, PerMutant, PerTest
+from checks.plan.units import PerCase, PerMutant, PerRule, PerTest
 from checks.plan.verdicts import explained, verdict_of
 from checks.runtime import durations, notes, pool, process
 from checks.runtime.budget import OverBudgetError, bounded
@@ -81,6 +81,7 @@ from checks.runtime.units import (
     Opened,
     attributed,
     definitions_in,
+    file_ids,
     keyed,
     observe,
     observed,
@@ -741,7 +742,9 @@ def chosen_of(
         case PerCase() | PerTest(), Opened(part=part):
             named = test_scopes(stale_in(scopes), part=part)
             return Chosen(selected=FrozenList(named), scopes=named)
-        case PerCase() | PerTest(), _:
+        case PerRule(), Opened(part=part):
+            return Chosen(selected=file_ids(stale_in(scopes), part=part))
+        case PerCase() | PerTest() | PerRule(), _:
             return Chosen(selected=FrozenList())
         case PerMutant(), Opened(part=part):
             return Chosen(

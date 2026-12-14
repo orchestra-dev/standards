@@ -5,9 +5,19 @@ from sys import executable
 from typing import Final
 
 import pytest
+from checks.base.values import Failed, Finding, Verdict
 from checks.plan.units import PerRule, Units
 from checks.runtime.process import run
-from checks.runtime.units import Checking, Growing, Opened, keyed, opened
+from checks.runtime.units import (
+    Checking,
+    Growing,
+    Observing,
+    Opened,
+    keyed,
+    observed,
+    opened,
+)
+from librarian.core.outcomes import Passed
 from librarian.shell.interfaces.library import Keys
 from standards_testkit.shells import committed
 from standards_testkit.worktrees import write
@@ -39,7 +49,7 @@ SOURCES: Final[FrozenOrderedDict[str, str]] = FrozenOrderedDict((
     ("rules/one.yml", RULE.format(name="one")),
     ("rules/two.yml", RULE.format(name="two")),
 ))
-PART_RULES: Final = ("rules one", "rules two")
+APP_RULES: Final = ("rules one project/app.py", "rules two project/app.py")
 
 
 def rules_at(root: Path) -> FrozenOrderedDict[str, PurePosixPath]:
@@ -78,21 +88,21 @@ def sources(path: str) -> bool:
     return path.endswith(".py") and not path.startswith("tests/")
 
 
-def keys_of(library: Opened, *, root: Path) -> FrozenOrderedDict[str, str]:
-    every = checkings(root)
+def growing(library: Opened, *, root: Path) -> Growing:
     named = FrozenOrderedDict(
-        (each.check.removeprefix("python "), each) for each in every
+        (each.check.removeprefix("python "), each) for each in checkings(root)
     )
-    found = keyed(
-        every,
-        growing=Growing(
-            keys=library.keys,
-            part=library.part,
-            root=root.resolve(),
-            otherwise=lambda _: sources,
-            by=named.get,
-        ),
+    return Growing(
+        keys=library.keys,
+        part=library.part,
+        root=root.resolve(),
+        otherwise=lambda _: sources,
+        by=named.get,
     )
+
+
+def keys_of(library: Opened, *, root: Path) -> FrozenOrderedDict[str, str]:
+    found = keyed(checkings(root), growing=growing(library, root=root))
     assert not found.unknown
     return FrozenOrderedDict(
         (
@@ -146,12 +156,14 @@ def edited(path: str, *, old: str, new: str) -> FrozenOrderedDict[str, str]:
     return FrozenOrderedDict(((path, text.replace(old, new)),))
 
 
-def test_one_rule_edit_reruns_only_that_rules_units(root: Path) -> None:
+def test_one_rule_edit_reruns_that_rule_over_every_file_and_no_other(
+    root: Path,
+) -> None:
     found = changed(
         root,
         edits=edited("rules/one.yml", old="print($A)", new="exec($A)"),
     )
-    assert found == ("rules one",)
+    assert found == ("rules one project/app.py", "rules one project/lib.py")
 
 
 def test_a_ruff_config_edit_reruns_the_ruff_units_and_no_other_tool(
@@ -161,10 +173,10 @@ def test_a_ruff_config_edit_reruns_the_ruff_units_and_no_other_tool(
         root,
         edits=edited("project/pyproject.toml", old="= 80", new="= 88"),
     )
-    assert found == ("lint project/app.py", "lint project/lib.py", *PART_RULES)
+    assert found == ("lint project/app.py", "lint project/lib.py")
 
 
-def test_a_body_edit_reruns_its_file_its_test_cases_and_its_mutants(
+def test_a_body_edit_reruns_its_file_its_rules_its_cases_and_its_mutants(
     root: Path,
 ) -> None:
     found = changed(
@@ -174,7 +186,7 @@ def test_a_body_edit_reruns_its_file_its_test_cases_and_its_mutants(
     assert found == (
         "lint project/app.py",
         "mutation project/app.py::f",
-        *PART_RULES,
+        *APP_RULES,
         "test project/tests/test_a.py::test_f",
         "types project/app.py",
     )
@@ -190,7 +202,7 @@ def test_a_signature_edit_also_reruns_the_interface_units_of_importers(
     assert found == (
         "lint project/app.py",
         "mutation project/app.py::f",
-        *PART_RULES,
+        *APP_RULES,
         "test project/tests/test_a.py::test_f",
         "types project/app.py",
         "types project/lib.py",
@@ -204,8 +216,39 @@ def test_a_test_edit_reruns_the_mutants_it_runs(root: Path) -> None:
     )
     assert found == (
         "mutation project/app.py::g",
-        *PART_RULES,
         "test project/tests/test_b.py::test_g",
+    )
+
+
+def test_a_finding_fails_only_its_rule_in_its_file(root: Path) -> None:
+    library = opened(root / "project", root=root)
+    assert isinstance(library, Opened)
+    rules = checking(
+        "rules",
+        given=Units(grain=PerRule(rules=partial(rules_at, root))),
+    )
+    batch = keyed((rules,), growing=growing(library, root=root))
+    grew = batch.keyed.get(rules.check, FrozenList())
+    found = Finding(rule="one", message="", path=PurePosixPath("app.py"))
+    outcomes = observed(
+        Observing(
+            grain=rules.units.grain,
+            verdict=Verdict(status=Failed(), findings=FrozenList((found,))),
+            ran=grew,
+            after=grew,
+        ),
+        keys=library.keys,
+        part=library.part,
+        passing=False,
+    )
+    assert FrozenList(
+        (each.scope, isinstance(outcome, Passed))
+        for each, outcome in outcomes.items()
+    ) == (
+        ("one project/app.py", False),
+        ("one project/lib.py", True),
+        ("two project/app.py", True),
+        ("two project/lib.py", True),
     )
 
 
@@ -222,13 +265,7 @@ def test_a_partial_recording_still_plans_every_test_of_the_file(
     assert isinstance(library, Opened)
     found = keyed(
         (checking("test", given=units.TESTS),),
-        growing=Growing(
-            keys=library.keys,
-            part=library.part,
-            root=tmp_path.resolve(),
-            otherwise=lambda _: sources,
-            by=lambda _: None,
-        ),
+        growing=growing(library, root=tmp_path),
     )
     scopes = FrozenList(
         each.scope
