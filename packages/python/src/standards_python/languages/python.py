@@ -1477,7 +1477,10 @@ def vultured(
 def rules(context: Context) -> FrozenOrderedDict[str, Rule[SourceJudge]]:
     return FrozenOrderedDict({
         "immutability": Rule(
-            judge=partial(sourced, judge=immutability.run),
+            judge=partial(
+                sourced,
+                judge=partial(immutability.run, root=Path(context.project)),
+            ),
             units=units.SOURCED,
         ),
         "purity": Rule(judge=pure, units=units.purity(context)),

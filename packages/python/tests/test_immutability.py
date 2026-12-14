@@ -1,5 +1,6 @@
 from typing import Final
 lazy from collections.abc import Mapping, Sequence
+lazy from pathlib import Path
 
 import pytest
 from checks.base.schema import EMPTY_MAPPING
@@ -281,6 +282,27 @@ def test_imported_class_application_uses_only_the_base(call: str) -> None:
         f"    return {call}\n"
     )
     assert findings(source) == ()
+
+
+def test_project_bindings_decide_subscript_kind(tmp_path: Path) -> None:
+    handlers = tmp_path / "handlers.py"
+    _ = handlers.write_text(
+        "class box[T]: ...\ncallbacks = {}\nHANDLERS = {}\nKEY = 'start'\n",
+        encoding="utf-8",
+    )
+    outcome = run(
+        FrozenOrderedDict({
+            "m.py": (
+                "from handlers import HANDLERS, KEY, box, callbacks\n"
+                "value = box[None]()\n"
+                "one = callbacks['start']()\n"
+                "two = HANDLERS[KEY]()\n"
+            ),
+        }),
+        exceptions=load(None),
+        root=tmp_path,
+    )
+    assert FrozenList(item.line for item in outcome.findings) == (3, 4)
 
 
 @pytest.mark.parametrize(
