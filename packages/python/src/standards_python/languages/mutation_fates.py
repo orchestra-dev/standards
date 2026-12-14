@@ -4,16 +4,19 @@ from hashlib import sha256
 from itertools import starmap
 from json import dumps
 from math import ceil
+from os import getpid
 from pathlib import Path, PurePosixPath
-from typing import Final, final
+from typing import Final, TypedDict, final
 lazy from collections.abc import Container, Iterable, Mapping, Sequence
 
 from checks.base.mutation import KilledBy, MutationSelection
+from checks.base.values import relative
 from checks.languages.judging import read, texts
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.decode import decoded_json
 from std.record import record
 from std.result import Err, Ok, Result, collected
+from std.schema import JsonValue
 lazy from checks.base.git_index import Snapshot
 lazy from checks.base.mutation import (
     Candidate,
@@ -22,12 +25,23 @@ lazy from checks.base.mutation import (
     Observation,
     PlanMutations,
 )
+lazy from checks.base.values import Finding
 lazy from checks.plan.declaration import Context, Definition
 lazy from std.schema import Malformed
 
 from standards_python.languages.mutmut_coverage_runner import MUTMUT
 from standards_python.languages.mutmut_killers import killer_filename
+from standards_python.rules.mutant_filters import (
+    COMPILED_NAME,
+    Filtered,
+    canonical,
+    filtered,
+    filtered_codes,
+    mutant_functions,
+    renamed,
+)
 from standards_python.rules.mutmut import (
+    KILLED_BY_TYPES,
     NUMBERED,
     MutationChange,
     MutmutMetadata,
@@ -43,6 +57,10 @@ lazy from standards_python.rules.mutmut import FunctionScore
 
 PREPARE: Final = str(Path(__file__).with_name("mutmut_prepare.py"))
 KILLERS: Final = str(Path(__file__).with_name("mutmut_killers.py"))
+FILTERS: Final = FrozenList((
+    __file__,
+    str(Path(__file__).parent.parent / "rules" / "mutant_filters.py"),
+))
 KILLERS_DIR: Final = "CHECKS_MUTMUT_KILLERS"
 MUTMUT_VERSION: Final = "mutants/checks-mutmut-version"
 REPORT_CACHE_SIZE: Final = 16
@@ -237,7 +255,10 @@ def mutation_work(
         if isinstance(found := metadata.get(mutant_metadata(each.path)), Ok)
     )
     identified = FrozenOrderedSet(
-        key for each, data in known for key in relevant_mutants(each, data=data)
+        key
+        for each, data in known
+        for key in relevant_mutants(each, data=data)
+        if data.exit_code_by_key.get(key) != KILLED_BY_TYPES
     )
     candidates = FrozenList(
         candidate
@@ -410,3 +431,102 @@ def measured_scopes(
         for each in scores
         if (duration := measured_scope(each, run=run, work=work)) is not None
     )
+
+
+class MutantMeta(TypedDict, extra_items=JsonValue):
+    exit_code_by_key: Mapping[str, int | None]
+
+
+@final
+@record
+class MutantFilterCounts:
+    killed_by_types: int = 0
+    same_bytecode: int = 0
+    remaining: int = 0
+
+    def __add__(self, other: MutantFilterCounts) -> MutantFilterCounts:
+        return MutantFilterCounts(
+            killed_by_types=self.killed_by_types + other.killed_by_types,
+            same_bytecode=self.same_bytecode + other.same_bytecode,
+            remaining=self.remaining + other.remaining,
+        )
+
+    def text(self) -> str:
+        return (
+            f"mutants: {self.killed_by_types} killed by types,"
+            f" {self.same_bytecode} same bytecode, {self.remaining} to run"
+        )
+
+
+def generated_sources(project: str) -> FrozenList[str]:
+    return FrozenList(
+        relative(str(source), cwd=project)
+        for meta in sorted(Path(project, "mutants").rglob("*.py.meta"))
+        if (source := meta.with_suffix("")).is_file()
+    )
+
+
+def source_filtered(text: str, *, findings: Sequence[Finding]) -> Filtered:
+    functions = mutant_functions(text)
+    return filtered(
+        functions,
+        codes=FrozenOrderedDict(
+            (name, canonical(compile(renamed(node), COMPILED_NAME, "exec")))
+            for name, node in functions.items()
+        ),
+        findings=findings,
+    )
+
+
+def filter_source(
+    project: str,
+    *,
+    source: str,
+    findings: Sequence[Finding],
+) -> Result[MutantFilterCounts, Malformed]:
+    path = Path(project, source)
+    meta = path.with_name(f"{path.name}.meta")
+    loaded = decoded_json(meta.read_text(encoding="utf-8"), schema=MutantMeta)
+    if isinstance(loaded, Err):
+        return Err(loaded.error)
+    found = source_filtered(
+        path.read_text(encoding="utf-8"),
+        findings=FrozenList(
+            each for each in findings if each.path == PurePosixPath(source)
+        ),
+    )
+    codes = filtered_codes(loaded.value["exit_code_by_key"], found=found)
+    temporary = meta.with_suffix(f".meta.{getpid()}.tmp")
+    _ = temporary.write_text(
+        dumps(
+            FrozenOrderedDict((
+                *loaded.value.items(),
+                ("exit_code_by_key", codes),
+            )),
+            default=dict,
+        ),
+        encoding="utf-8",
+    )
+    _ = temporary.replace(meta)
+    killed = sum(code == KILLED_BY_TYPES for code in codes.values())
+    return Ok(
+        MutantFilterCounts(
+            killed_by_types=killed,
+            same_bytecode=len(loaded.value["exit_code_by_key"]) - len(codes),
+            remaining=len(codes) - killed,
+        )
+    )
+
+
+def filter_generated(
+    project: str,
+    *,
+    findings: Sequence[Finding],
+) -> Result[MutantFilterCounts, Malformed]:
+    counted = collected(
+        filter_source(project, source=source, findings=findings)
+        for source in generated_sources(project)
+    )
+    if isinstance(counted, Err):
+        return Err(counted.error)
+    return Ok(sum(counted.value, MutantFilterCounts()))

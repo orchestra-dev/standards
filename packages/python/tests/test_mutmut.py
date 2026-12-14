@@ -158,7 +158,7 @@ def test_a_finished_mutant_is_complete(status: str) -> None:
     FrozenList((
         ("killed", "killed"),
         ("timeout", None),
-        ("caught by type check", "killed"),
+        ("killed by types", "killed"),
         ("survived", "survived"),
         ("suspicious", None),
         ("no tests", "uncovered"),
@@ -181,6 +181,7 @@ def test_a_mutant_reads_as_its_key_and_status() -> None:
         (3, "pytest error"),
         (None, "not checked"),
         (34, "skipped"),
+        (37, "killed by types"),
         (-9, "segfault"),
         (99, "suspicious"),
     )),

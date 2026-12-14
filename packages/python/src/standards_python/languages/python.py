@@ -56,7 +56,7 @@ from checks.plan.verdicts import FAILED, NOT_STARTED, exited, stopped
 from checks.runtime import schemas
 from checks.runtime.markup import decode_xml
 from checks.runtime.package import Formatter, Package, Readers, Teaching
-from checks.runtime.process import appended, invoked, removed
+from checks.runtime.process import appended, invoked, kept, removed
 from checks.runtime.runner import log_of
 from checks.runtime.temp import TMPDIR
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
@@ -74,6 +74,7 @@ lazy from checks.runtime.schemas import Decoders
 from standards_python.languages import profiles, units, unused
 from standards_python.languages.coverage_context import coverage_context_stamp
 from standards_python.languages.mutation_fates import (
+    FILTERS,
     KILLERS,
     KILLERS_DIR,
     MUTMUT_VERSION,
@@ -81,6 +82,8 @@ from standards_python.languages.mutation_fates import (
     CoverageMembership,
     MutationWork,
     execution_stamp,
+    filter_generated,
+    generated_sources,
     measured_scopes,
     module_metadata,
     mutation_observations,
@@ -555,14 +558,21 @@ def type_report(context: Context) -> Result[FrozenList[Finding], Malformed]:
     )
 
 
-def typed(context: Context, *, files: Sequence[str]) -> Verdict:
+def type_checked(
+    context: Context,
+    *,
+    check: str,
+    prefix: str,
+    files: Sequence[str],
+) -> int | Verdict:
     config = types_config(context)
     if config is None:
         return FAILED
+    environment = f"{prefix}environment"
     probe = into(
         context,
-        check="types",
-        name="environment",
+        check=check,
+        name=environment,
         argv=("uv", "run", "--frozen", "-q", "python", "-c", ENVIRONMENT),
     )
     if probe == NOT_STARTED:
@@ -571,8 +581,8 @@ def typed(context: Context, *, files: Sequence[str]) -> Verdict:
         return FAILED
     status = into(
         context,
-        check="types",
-        name="basedpyright.json",
+        check=check,
+        name=f"{prefix}basedpyright.json",
         argv=(
             "uvx",
             "-q",
@@ -580,13 +590,18 @@ def typed(context: Context, *, files: Sequence[str]) -> Verdict:
             "--project",
             config,
             "--pythonpath",
-            logged_text(context, name="environment").strip(),
+            logged_text(context, name=environment).strip(),
             "--outputjson",
             *files,
         ),
     )
-    if status == NOT_STARTED:
-        return NO_UVX
+    return NO_UVX if status == NOT_STARTED else status
+
+
+def typed(context: Context, *, files: Sequence[str]) -> Verdict:
+    status = type_checked(context, check="types", prefix="", files=files)
+    if isinstance(status, Verdict):
+        return status
     found = type_report(context)
     if isinstance(found, Err):
         return undecoded(context, check="types", error=found.error)
@@ -959,6 +974,10 @@ def prepare_mutations(
         )
         if status:
             return FAILED
+        rejected = types_filtered(context)
+        if rejected is not None:
+            Path(context.project, MUTMUT_VERSION).unlink(missing_ok=True)
+            return rejected
     work = ready_mutations(
         context,
         definitions=definitions,
@@ -995,6 +1014,31 @@ def prepare_mutations(
         and not discovered.has_membership
         else discovered
     )
+
+
+def types_filtered(context: Context) -> Verdict | None:
+    sources = generated_sources(context.project)
+    if not sources:
+        return None
+    status = type_checked(
+        context, check="mutation", prefix="mutants-", files=sources
+    )
+    if isinstance(status, Verdict):
+        return status
+    found = type_findings(
+        logged_text(context, name="mutants-basedpyright.json"),
+        root=context.project,
+    )
+    if isinstance(found, Err):
+        return undecoded(context, check="mutation", error=found.error)
+    counted = filter_generated(context.project, findings=found.value)
+    if isinstance(counted, Err):
+        return undecoded(context, check="mutation", error=counted.error)
+    kept(
+        log_of(context, name="mutation"),
+        text=f"{counted.value.text()}\n".encode(),
+    )
+    return None
 
 
 def needs_coverage_discovery(work: MutationWork | Verdict) -> bool:
@@ -1042,7 +1086,7 @@ def mutant_inputs(context: Context) -> str | None:
     ):
         return None
     digest = sha256(snapshot.encode())
-    for script in (PREPARE, MUTMUT_RUNNER, __file__):
+    for script in (PREPARE, MUTMUT_RUNNER, *FILTERS, __file__):
         digest.update(sha256(Path(script).read_bytes()).digest())
     return digest.hexdigest()
 
