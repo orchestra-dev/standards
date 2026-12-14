@@ -25,15 +25,15 @@ lazy from checks.base.mutation import (
 lazy from checks.plan.declaration import Context, Definition
 lazy from std.schema import Malformed
 
-from standards_python.languages.lexing import reworded_keys
 from standards_python.languages.mutmut_coverage_runner import MUTMUT
 from standards_python.languages.mutmut_killers import killer_filename
 from standards_python.rules.mutmut import (
     NUMBERED,
+    MutationChange,
     MutmutMetadata,
     MutmutResult,
     MutmutRun,
-    mutant_diffs,
+    mutant_changes,
     mutant_finding,
     mutant_metadata,
     mutant_prefix,
@@ -95,65 +95,35 @@ def execution_stamp(context: Context, *, excluded: Sequence[str]) -> str:
 
 @final
 @record
-class MutationDiffs:
-    by_path: FrozenOrderedDict[str, Mapping[str, str]]
-    reworded: FrozenOrderedSet[str]
-
-
-@final
-@record
-class ModuleDiffs:
+class ModuleChanges:
     path: str
-    by_key: FrozenOrderedDict[str, str]
-    reworded: FrozenOrderedSet[str]
+    by_key: FrozenOrderedDict[str, MutationChange]
 
 
 @lru_cache(maxsize=REPORT_CACHE_SIZE)
-def decoded_diffs(path: str, text: str) -> Result[ModuleDiffs, Malformed]:
-    loaded = decoded_json(text, schema=Mapping[str, str])
+def decoded_changes(path: str, text: str) -> Result[ModuleChanges, Malformed]:
+    loaded = decoded_json(text, schema=Mapping[str, MutationChange])
     if isinstance(loaded, Err):
         return Err(loaded.error)
-    return Ok(
-        ModuleDiffs(
-            path=path,
-            by_key=FrozenOrderedDict(loaded.value),
-            reworded=reworded_keys(loaded.value),
-        )
-    )
+    return Ok(ModuleChanges(path=path, by_key=FrozenOrderedDict(loaded.value)))
 
 
-def module_diffs(
+def module_changes(
     project: str, *, modules: Sequence[str]
-) -> Result[MutationDiffs, Malformed]:
-    diffs = texts(project, paths=map(mutant_diffs, modules))
-    loaded = collected(starmap(decoded_diffs, diffs.items()))
+) -> Result[
+    FrozenOrderedDict[str, FrozenOrderedDict[str, MutationChange]], Malformed
+]:
+    changes = texts(project, paths=map(mutant_changes, modules))
+    loaded = collected(starmap(decoded_changes, changes.items()))
     if isinstance(loaded, Err):
         return Err(loaded.error)
     return Ok(
-        MutationDiffs(
-            by_path=FrozenOrderedDict(
-                (each.path, each.by_key) for each in loaded.value
-            ),
-            reworded=FrozenOrderedSet(
-                key for each in loaded.value for key in each.reworded
-            ),
-        )
+        FrozenOrderedDict((each.path, each.by_key) for each in loaded.value)
     )
 
 
-def current_diffs(project: str, *, source: str) -> bool:
-    report = Path(project, mutant_diffs(source))
-    generated = Path(project, "mutants", source)
-    return report.is_file() and (
-        not generated.is_file()
-        or report.stat().st_mtime_ns >= generated.stat().st_mtime_ns
-    )
-
-
-def mutations_prepared(project: str, *, modules: Iterable[str]) -> bool:
-    return Path(project, MUTMUT_VERSION).is_file() and all(
-        current_diffs(project, source=path) for path in modules
-    )
+def mutations_prepared(project: str) -> bool:
+    return Path(project, MUTMUT_VERSION).is_file()
 
 
 @lru_cache(maxsize=REPORT_CACHE_SIZE)
@@ -164,9 +134,6 @@ def decoded_metadata(text: str) -> Result[MutmutMetadata, Malformed]:
     return Ok(
         MutmutMetadata(
             exit_code_by_key=FrozenOrderedDict(loaded.value.exit_code_by_key),
-            source_span_by_key=FrozenOrderedDict(
-                loaded.value.source_span_by_key
-            ),
             durations_by_key=FrozenOrderedDict(loaded.value.durations_by_key),
         )
     )
@@ -199,15 +166,12 @@ def relevant_mutants(
     definition: Definition,
     *,
     data: MutmutMetadata,
-    reworded: Container[str],
 ) -> FrozenList[str]:
     prefix = mutant_prefix(definition)
     if prefix is None:
         return FrozenList()
     return FrozenList(
-        key
-        for key in data.exit_code_by_key
-        if key.startswith(prefix) and key not in reworded
+        key for key in data.exit_code_by_key if key.startswith(prefix)
     )
 
 
@@ -240,35 +204,28 @@ def mutation_work(
     execution: str = "",
 ) -> Result[MutationWork, Malformed]:
     modules = FrozenList(FrozenOrderedSet(each.path for each in definitions))
-    diffs = module_diffs(project, modules=modules)
-    if isinstance(diffs, Err):
-        return Err(diffs.error)
+    changes = module_changes(project, modules=modules)
+    if isinstance(changes, Err):
+        return Err(changes.error)
     metadata = module_metadata(project, modules=modules)
     ordered = collected(metadata.values())
     if isinstance(ordered, Err):
         return Err(ordered.error)
-    sources = texts(project, paths=modules)
     known = FrozenList(
         (each, found.value)
         for each in definitions
         if isinstance(found := metadata.get(mutant_metadata(each.path)), Ok)
     )
     identified = FrozenOrderedSet(
-        key
-        for each, data in known
-        for key in relevant_mutants(
-            each, data=data, reworded=diffs.value.reworded
-        )
+        key for each, data in known for key in relevant_mutants(each, data=data)
     )
     candidates = FrozenList(
         candidate
-        for each, data in known
+        for each in definitions
         for candidate in mutation_candidates(
             each,
-            metadata=data,
-            text=sources.get(each.path, ""),
-            diffs=diffs.value.by_path.get(
-                mutant_diffs(each.path), FrozenOrderedDict()
+            changes=changes.value.get(
+                mutant_changes(each.path), FrozenOrderedDict()
             ),
         )
         if candidate.key in identified
@@ -328,13 +285,12 @@ def observations_of(
     definition: Definition,
     *,
     data: MutmutMetadata,
-    reworded: Container[str],
     selected: Container[str],
     killers: Path,
 ) -> FrozenList[tuple[str, Observation]]:
     return FrozenList(
         (key, found)
-        for key in relevant_mutants(definition, data=data, reworded=reworded)
+        for key in relevant_mutants(definition, data=data)
         if key in selected
         if (
             found := mutation_observation(
@@ -364,7 +320,6 @@ def mutation_observations(
         for entry in observations_of(
             each,
             data=report.value,
-            reworded=run.reworded,
             selected=selected,
             killers=killers,
         )

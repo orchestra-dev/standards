@@ -81,7 +81,6 @@ from standards_python.languages.mutation_fates import (
     MutationWork,
     execution_stamp,
     measured_scopes,
-    module_diffs,
     module_metadata,
     mutation_observations,
     mutation_work,
@@ -944,8 +943,7 @@ def prepare_mutations(
     plan_mutations = context.plan_mutations
     if plan_mutations is None:
         return None
-    modules = FrozenOrderedSet(each.path for each in definitions)
-    if not mutations_prepared(context.project, modules=modules):
+    if not mutations_prepared(context.project):
         status = executed(
             context,
             check="mutation",
@@ -955,8 +953,6 @@ def prepare_mutations(
                 PREPARE,
                 str(context.jobs),
                 *unmutated,
-                "--",
-                *modules,
             ),
         )
         if status:
@@ -1079,18 +1075,6 @@ def mutants_judged(
         return Verdict(status=Passed())
     if trial.status:
         return FAILED
-    if trial.work is None and executed(
-        context,
-        check="mutation",
-        argv=(
-            *UV_RUN,
-            "python",
-            PREPARE,
-            "--diffs",
-            *FrozenOrderedSet(each.path for each in definitions),
-        ),
-    ):
-        return FAILED
     return score_mutants(
         context, definitions=definitions, work=trial.work, trial=trial
     )
@@ -1127,14 +1111,10 @@ def score_mutants(
     trial: MutationTrial | None = None,
 ) -> Verdict:
     modules = FrozenList(FrozenOrderedSet(each.path for each in definitions))
-    diffs = module_diffs(context.project, modules=modules)
-    if isinstance(diffs, Err):
-        return undecoded(context, check="mutation", error=diffs.error)
     ran = MutmutRun(
         metadata=reused(
             module_metadata(context.project, modules=modules), work=work
         ),
-        reworded=diffs.value.reworded,
     )
     judged = judge_mutmut(ran, definitions=definitions)
     if isinstance(judged, Err):

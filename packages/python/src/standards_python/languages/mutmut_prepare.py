@@ -1,6 +1,5 @@
 from collections.abc import Sequence
 from importlib.metadata import version
-from json import dumps
 from pathlib import Path
 from sys import argv
 from tempfile import NamedTemporaryFile
@@ -8,8 +7,6 @@ from typing import TYPE_CHECKING
 
 from mutmut.__main__ import create_mutants, store_lines_covered_by_tests
 from mutmut.configuration import config
-from mutmut.mutation.data import SourceFileMutationData
-from mutmut.mutation.diff_apply import get_diff_for_mutant
 from mutmut.mutation.trampoline import set_mutant_under_test
 from mutmut.utils.file_utils import (
     copy_also_copy_files,
@@ -49,50 +46,12 @@ def saved(path: Path, *, contents: str) -> None:
     _ = Path(temporary.name).replace(path)
 
 
-def prepared_diffs(source: Path) -> None:
-    report = Path(f"mutants/{source}.diffs")
-    generated_source = Path("mutants", source)
-    if not generated_source.is_file():
-        report.parent.mkdir(parents=True, exist_ok=True)
-        saved(report, contents="{}")
-        return
-    if (
-        report.is_file()
-        and report.stat().st_mtime_ns >= generated_source.stat().st_mtime_ns
-    ):
-        return
-    data = SourceFileMutationData(path=source)
-    data.load()
-    entries = ",".join(
-        f"{dumps(key)}:{dumps(get_diff_for_mutant(key, path=source))}"
-        for key in data.exit_code_by_key
-    )
-    saved(report, contents="{" + entries + "}")
-
-
-def prepare(
-    *, jobs: int, excluded: Sequence[str], sources: Sequence[str]
-) -> None:
+def main() -> None:
+    _, jobs, *excluded = argv
     generated(
-        jobs=jobs,
+        jobs=int(jobs),
         excluded=excluded,
         marker=Path("mutants/checks-mutmut-version"),
-    )
-    for name in sources:
-        prepared_diffs(Path(name))
-
-
-def main() -> None:
-    _, jobs, *paths = argv
-    if jobs == "--diffs":
-        for name in paths:
-            prepared_diffs(Path(name))
-        return
-    separator = paths.index("--")
-    prepare(
-        jobs=int(jobs),
-        excluded=paths[:separator],
-        sources=paths[separator + 1 :],
     )
 
 

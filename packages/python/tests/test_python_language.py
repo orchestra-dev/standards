@@ -1028,12 +1028,11 @@ def test_mutation_runs_only_the_mutants_of_the_functions_it_is_given(
         }),
     )
     assert not (root / "mutants/old").exists()
-    probe, run, diffs = calls(root, "uv")
+    probe, run = calls(root, "uv")
     assert probe == "run --frozen -q python -c import os; os.fork"
     assert run.endswith(
         "mutmut_runner.py -- --max-children 1 app.core.x_f__mutmut_* app.core.xǁBoxǁput__mutmut_*"
     )
-    assert diffs.endswith("mutmut_prepare.py --diffs src/app/core.py")
     assert "mutmut ran" in log(given, check="mutation")
     assert "app.core.x_f__mutmut_1: survived" in log(given, check="mutation")
     assert "src/app/core.py::f: 1 killed, 1 survived, 0 untested" in log(
@@ -1084,38 +1083,6 @@ def test_mutation_units_are_the_functions_outside_the_shell(root: Path) -> None:
     ) == ("src/app/core/model.py",)
 
 
-def test_mutation_leaves_reworded_mutants_out_of_the_score(root: Path) -> None:
-    core = "src/app/core.py"
-    key = "app.core.x_f__mutmut_1"
-    write(
-        root,
-        files=FrozenOrderedDict({
-            "uv.lock": "",
-            core: "",
-            f"mocked/{core}.meta": meta(FrozenOrderedDict({key: 0})),
-            f"mocked/{core}.diffs": dumps(
-                FrozenOrderedDict({key: REWORDED}),
-                default=dict,
-            ),
-        }),
-    )
-    given = faked(root, Fake(mutants=root / "mocked"))
-    verdict = mutation_ran(given, definition(core, "f"))
-    assert isinstance(verdict.status, Passed)
-    assert "src/app/core.py::f: 0 killed, 0 survived, 0 untested" in log(
-        given,
-        check="mutation",
-    )
-
-
-REWORDED: Final = """\
---- src/app/core.py
-+++ src/app/core.py
-@@ -1,2 +1,2 @@
- def f():
--    return "a"
-+    return "XXaXX"
-"""
 LAYERS: Final = """\
 [[tool.importlinter.contracts]]
 type = "layers"
@@ -1142,7 +1109,7 @@ def test_mutation_leaves_the_shell_unmutated(root: Path) -> None:
         definition("src/app/core/model.py", "f"),
     )
     assert isinstance(verdict.status, Passed)
-    _, run, _ = calls(root, "uv")
+    _, run = calls(root, "uv")
     assert "mutmut_runner.py " in run
     selected = (
         "src/app/__main__.py src/app/shell/[[]io].py -- --max-children 1"

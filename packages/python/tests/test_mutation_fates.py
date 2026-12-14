@@ -39,31 +39,31 @@ def definition() -> Definition:
 def test_work_runs_only_mutants_without_kept_fates(tmp_path: Path) -> None:
     names = FrozenList(f"app.x_f__mutmut_{n}" for n in range(1, 4))
     survived, killed, stale = names
-    source = "def f():\n    return 1\n"
-    replaced = FrozenOrderedDict(
+    changes = FrozenOrderedDict(
         (
             key,
-            f"--- a\n+++ a\n@@ -1,2 +1,2 @@\n def f():\n-    return 1\n+    return {n}",
+            FrozenOrderedDict({
+                "before": "1",
+                "after": str(n),
+                "line": 2,
+                "column": 11,
+            }),
         )
         for n, key in enumerate(names, start=2)
     )
     write(
         tmp_path,
         files=FrozenOrderedDict({
-            "src/app.py": source,
             "mutants/checks-mutmut-version": "3.10.0",
             "mutants/src/app.py.meta": dumps(
                 FrozenOrderedDict({
                     "exit_code_by_key": FrozenOrderedDict(
                         (name, None) for name in names
                     ),
-                    "source_span_by_key": FrozenOrderedDict(
-                        (name, (2, 11, 2, 12)) for name in names
-                    ),
                 }),
                 default=dict,
             ),
-            "mutants/src/app.py.diffs": dumps(replaced, default=dict),
+            "mutants/src/app.py.changes": dumps(changes, default=dict),
         }),
     )
 

@@ -16,10 +16,10 @@ from std.result import Err
 from standards_python.languages.lexing import reworded, reworded_keys
 from standards_python.rules.mutmut import (
     FunctionScore,
+    MutationChange,
     MutmutMetadata,
     MutmutResult,
     MutmutRun,
-    SourceSpan,
     function_findings,
     function_results,
     judge_mutmut,
@@ -28,7 +28,6 @@ from standards_python.rules.mutmut import (
     mutation_candidates,
     mutmut_outcome,
     passing_functions,
-    replacement_text,
     status_of,
 )
 
@@ -347,45 +346,21 @@ def test_a_function_without_mutants_passes() -> None:
     assert passing_functions(judged) == (found.scope,)
 
 
-def test_mutation_candidates_use_source_order_and_exact_changed_text() -> None:
+def test_match_arm_deletions_use_actual_replacement_and_source_order() -> None:
     path = "src/app/core.py"
     first = "app.core.x_f__mutmut_9"
-    second = "app.core.x_f__mutmut_2"
-    metadata = MutmutMetadata(
-        exit_code_by_key=FrozenOrderedDict(((second, None), (first, None))),
-        source_span_by_key=FrozenOrderedDict((
-            (second, SourceSpan(4, 15, 4, 16)),
-            (first, SourceSpan(4, 11, 4, 12)),
-        )),
-    )
-    found = mutation_candidates(
-        definition(path, "f"),
-        metadata=metadata,
-        text="\n\ndef f():\n    return 1 + 1\n",
-        diffs=FrozenOrderedDict((
-            (
-                second,
-                "--- a\n+++ a\n@@ -1,2 +1,2 @@\n def f():\n-    return 1 + 1\n+    return 1 + 2",
-            ),
-            (
-                first,
-                "--- a\n+++ a\n@@ -1,2 +1,2 @@\n def f():\n-    return 1 + 1\n+    return 2 + 1",
-            ),
-        )),
-    )
+    last = "app.core.x_f__mutmut_2"
+    left = "match value:\n    case 0: return 0\n"
+    right = "match value:\n    case _: return 1\n"
+    both = "match value:\n    case 0: return 0\n    case _: return 1\n"
+    changes = FrozenOrderedDict((
+        (last, MutationChange(before=both, after=left, line=12, column=4)),
+        (first, MutationChange(before=both, after=right, line=4, column=4)),
+    ))
+    found = mutation_candidates(definition(path, "f"), changes=changes)
     assert FrozenList(
         (each.key, each.replaced, each.replacement) for each in found
     ) == (
-        (first, "1", "2"),
-        (second, "1", "2"),
+        (first, both, right),
+        (last, both, left),
     )
-
-
-def test_replacement_preserves_the_unchanged_text_inside_the_source_span() -> (
-    None
-):
-    diff = (
-        "--- a\n+++ a\n@@ -1,2 +1,2 @@\n def f(value):\n"
-        "-    return value + 1\n+    return value - 1"
-    )
-    assert replacement_text(diff, replaced="value + 1") == "value - 1"
