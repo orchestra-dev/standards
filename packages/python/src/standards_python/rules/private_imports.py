@@ -150,13 +150,13 @@ def allowed_import(
     packages: OrderedSet[Package],
     manifests: OrderedSet[PurePosixPath],
 ) -> bool:
-    if (path := finding.path) is None:
+    if finding.path is None:
         return False
     owners = modules.get(ruff_target(finding) or "")
     if owners is None or len(owners) != 1:
         return False
     return test_owns(
-        path,
+        finding.path,
         owner=next(iter(owners)),
         packages=packages,
         manifests=manifests,
