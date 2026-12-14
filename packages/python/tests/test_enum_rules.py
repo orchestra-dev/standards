@@ -1,5 +1,6 @@
 from ast import parse
 from pathlib import Path
+lazy from collections.abc import Sequence
 
 import pytest
 from checks.base.catalog import supported_kind
@@ -180,7 +181,7 @@ def test_the_enum_rule_ids_accept_exceptions(rule: str) -> None:
     )),
 )
 def test_module_object_sentinels(
-    tmp_path: Path, text: str, locations: tuple[tuple[int, int], ...]
+    tmp_path: Path, text: str, locations: Sequence[tuple[int, int]]
 ) -> None:
     file = tmp_path / "app.py"
     tree = parse(text)

@@ -341,7 +341,7 @@ def sentinel_findings(node: AST, *, kinds: SymbolKinds) -> Iterator[Finding]:
                 isinstance(value, Call)
                 and not value.args
                 and not value.keywords
-                and (factory := kinds.resolve(value.func)) is not None
+                and (factory := kinds.resolve(value.func))
                 and (factory.module, factory.name) == ("builtins", "object")
             ):
                 yield Finding(
