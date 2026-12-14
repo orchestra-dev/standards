@@ -71,10 +71,11 @@ from checks.plan.selection import (
 )
 from checks.plan.units import PerCase, PerMutant, PerRule, PerTest
 from checks.plan.verdicts import explained, verdict_of
-from checks.runtime import durations, notes, pool, process
+from checks.runtime import durations, measurements, notes, pool, process
 from checks.runtime.budget import OverBudgetError, bounded
 from checks.runtime.git import repository, resolved, top, tracks_modes
 from checks.runtime.keying import context_of, declared, project_of
+from checks.runtime.mutation import plan_mutations
 from checks.runtime.stream import Indexing, RunResult, check_line, emit
 from checks.runtime.units import (
     Batch,
@@ -97,6 +98,7 @@ from checks.runtime.units import (
     version_of,
 )
 lazy from checks.base.git_index import GitFailure
+lazy from checks.base.mutation import PlanMutations
 lazy from checks.base.sides import Files, Side
 lazy from checks.plan.command_checks import CommandCheck
 lazy from checks.plan.declaration import (
@@ -251,7 +253,7 @@ def checking_of(check: Check, *, session: Session, language: str) -> Checking:
     home = Path(session.run.home)
     outside = outside_commit(root=repository_root(session), home=home)
     tools = pinned(check.tools, session=session, toolchain=check.toolchain)
-    if isinstance(check.run, PerDefinition):
+    if check.name == MUTATION:
         tools |= FrozenOrderedDict({"mutation-policy": MUTATION_POLICY})
     return Checking(
         check=check_name(language, check=check.name),
@@ -426,6 +428,7 @@ def stepped(host: Host, *, context: Context, name: str, run: WholeStep) -> Ran:
 class Chosen:
     selected: FrozenList[str]
     definitions: FrozenList[Definition] = field(default_factory=FrozenList)
+    plan_mutations: PlanMutations | None = None
     scopes: FrozenOrderedDict[str, str] = field(
         default_factory=FrozenOrderedDict,
     )
@@ -478,7 +481,7 @@ def attempted(
         case PerDefinition(run=run):
             return stepped(
                 host,
-                context=context,
+                context=replace(context, plan_mutations=chosen.plan_mutations),
                 name=check.name,
                 run=partial(run, definitions=chosen.definitions),
             )
@@ -700,6 +703,15 @@ def concluded(
         state=timed(session, state=state, name=reached.name, ran=charged),
         results=results,
     )
+    if counts := charged.verdict.survivors:
+        try:
+            measurements.write(session.run, repo=session.repo, survivors=counts)
+        except OSError as error:
+            return replace(
+                told,
+                errors=told.errors
+                + FrozenList((f"mutation telemetry: {error}",)),
+            )
     return remembered(session, state=told, reached=reached, ran=charged)
 
 
@@ -762,10 +774,21 @@ def chosen_of(
             return Chosen(selected=file_ids(stale_in(scopes), part=part))
         case PerCase() | PerTest() | PerRule(), _:
             return Chosen(selected=FrozenList())
-        case PerMutant(), Opened(part=part):
+        case PerMutant(), Opened(keys=keys, part=part):
+            found = stale_in(scopes)
             return Chosen(
                 selected=FrozenList(),
-                definitions=definitions_in(stale_in(scopes), part=part),
+                definitions=definitions_in(found, part=part),
+                plan_mutations=partial(
+                    plan_mutations,
+                    keys=keys,
+                    part=part,
+                    commit=resolved(
+                        state.project.context.project, revision="HEAD"
+                    )
+                    or "",
+                    scopes=found,
+                ),
             )
         case _:
             return Chosen(selected=state.project.members)
@@ -881,7 +904,7 @@ def batch_checked(
     ran = budgeted(
         session,
         budget=min(budget, remaining),
-        measure=check.measure and deadline is None,
+        measure=check.measure and check.name != MUTATION,
         log=log_of(context, name=check.name),
         attempt=partial(
             executed,

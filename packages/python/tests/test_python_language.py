@@ -178,7 +178,7 @@ class Fake:
                 return Finished(status=0, stdout=b"/usr/bin/python3\n")
             case _ if "os.fork" in given:
                 return Finished(status=self.fork_status)
-            case _ if "mutmut run" in given or "do_not_mutate" in given:
+            case _ if "mutmut_runner.py" in given:
                 return self.mutated(cwd)
             case _ if RECORDER in given:
                 return Finished(status=self.recorder_status)
@@ -1026,14 +1026,13 @@ def test_mutation_runs_only_the_mutants_of_the_functions_it_is_given(
         }),
     )
     assert not (root / "mutants/old").exists()
-    assert calls(root, "uv") == (
-        "run --frozen -q python -c import os; os.fork",
-        (
-            "run --frozen -q mutmut run --max-children 1"
-            " app.core.x_f__mutmut_* app.core.x\u01c1Box\u01c1put__mutmut_*"
-        ),
-        f"run --frozen -q python -c {MUTMUT_DIFFS} src/app/core.py",
+    probe, run, diffs = calls(root, "uv")
+    assert probe == "run --frozen -q python -c import os; os.fork"
+    assert run.endswith(
+        "mutmut_runner.py -- --max-children 1"
+        " app.core.x_f__mutmut_* app.core.xǁBoxǁput__mutmut_*"
     )
+    assert diffs == f"run --frozen -q python -c {MUTMUT_DIFFS} src/app/core.py"
     assert "mutmut ran" in log(given, check="mutation")
     assert "app.core.x_f__mutmut_1: survived" in log(given, check="mutation")
     assert "src/app/core.py::f: 1 killed, 1 survived, 0 untested" in log(
@@ -1143,7 +1142,7 @@ def test_mutation_leaves_the_shell_unmutated(root: Path) -> None:
     )
     assert isinstance(verdict.status, Passed)
     _, run, _ = calls(root, "uv")
-    assert run.startswith("run --frozen -q python -c import sys; ")
+    assert "mutmut_runner.py " in run
     selected = (
         "src/app/__main__.py src/app/shell/[[]io].py -- --max-children 1"
         " app.core.model.x_f__mutmut_*"
