@@ -76,5 +76,5 @@ reason = "This standalone process binds pinned mutmut runner hooks. Failures pro
 [[exception]]
 path = "src/standards_python/languages/mutmut_coverage_runner.py"
 rule = "unused"
-names = ["stats_time", "run_forced_fail", "collect_or_load_stats", "execute_pytest", "collect_source_file_mutation_data", "run_forced_fail_test"]
+names = ["Coverage.native_cache", "stats_time", "run_forced_fail", "collect_or_load_stats"]
 reason = "Mutmut reads these state fields and calls the installed adapter methods from its own process."

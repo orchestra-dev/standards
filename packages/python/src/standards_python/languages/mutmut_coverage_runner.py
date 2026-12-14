@@ -103,10 +103,10 @@ def discover_stats(runner: MutantRunner) -> None:
     started = process_time()
     with CatchOutput(spinner_title="Running stats") as capture:
         status = runner.collect_stats(())
-        if status not in (
+        if status not in {
             pytest.ExitCode.OK,
             pytest.ExitCode.NO_TESTS_COLLECTED,
-        ):
+        }:
             capture.dump_output()
             reason = f"Mutation coverage discovery returned {status}"
             raise RuntimeError(reason)
@@ -355,7 +355,7 @@ def configure_collection(coverage: CoverageRun) -> None:
         self: PytestRunner, params: list[str], **kwargs: object
     ) -> int:
         phase = os.environ.get(MUTANT)
-        options = cast("PytestOptions", kwargs)
+        options: PytestOptions = cast("PytestOptions", kwargs)
         plugins = options.get("plugins", ())
         if phase == "list_all_tests":
             return execute(
