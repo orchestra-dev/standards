@@ -4,7 +4,7 @@ from pathlib import Path
 from time import time_ns
 lazy from collections.abc import Mapping
 
-from std.collections import FrozenList
+from std.collections import FrozenList, FrozenOrderedDict
 from std.result import Ok
 from std.telemetry import TELEMETRY
 lazy from std.result import Result
@@ -22,24 +22,32 @@ def resource(
     project = Path(run.project)
     if isinstance(repo, Ok):
         root = Path(top(repo.value))
-        origin = origin_of(repo.value).partition("?")[0].partition("#")[0]
+        location, *_ = origin_of(repo.value).partition("?")
+        origin, *_ = location.partition("#")
         name = Path(origin.rstrip("/")).name.removesuffix(".git") or root.name
         part = project.relative_to(root).as_posix()
     else:
         name = project.name
         part = "."
-    return {"repo": name, "part": part, "language": run.package.language}
+    return FrozenOrderedDict({
+        "repo": name,
+        "part": part,
+        "language": run.package.language,
+    })
 
 
 def point(count: int, *, attributes: Mapping[str, str], at: int) -> JsonValue:
-    return {
+    return FrozenOrderedDict[str, JsonValue]({
         "asInt": str(count),
         "timeUnixNano": str(at),
         "attributes": FrozenList(
-            {"key": name, "value": {"stringValue": value}}
+            FrozenOrderedDict[str, JsonValue]({
+                "key": name,
+                "value": FrozenOrderedDict({"stringValue": value}),
+            })
             for name, value in attributes.items()
         ),
-    }
+    })
 
 
 def write(
@@ -51,16 +59,27 @@ def write(
     attributes = resource(run, repo=repo)
     at = time_ns()
     points = FrozenList(
-        point(count, attributes={**attributes, "function": function}, at=at)
+        point(
+            count,
+            attributes=FrozenOrderedDict({**attributes, "function": function}),
+            at=at,
+        )
         for function, count in survivors.items()
     )
-    metric = {"name": "mutation.survivors", "gauge": {"dataPoints": points}}
-    scope = {"metrics": (metric,)}
-    payload = {"resourceMetrics": ({"scopeMetrics": (scope,)},)}
+    gauge = FrozenOrderedDict({"dataPoints": points})
+    metric = FrozenOrderedDict[str, JsonValue]({
+        "name": "mutation.survivors",
+        "gauge": gauge,
+    })
+    scope = FrozenOrderedDict({"metrics": FrozenList((metric,))})
+    batch = FrozenOrderedDict({"scopeMetrics": FrozenList((scope,))})
+    payload = FrozenOrderedDict({"resourceMetrics": FrozenList((batch,))})
     root = Path(
         run.environment.get("HOME") or Path.home()
     ) / TELEMETRY.relative_to("~")
     path = root / "standards" / f"metrics-{getpid()}.jsonl"
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.open("a", encoding="utf-8") as file:
-        _ = file.write(dumps(payload, separators=(",", ":")) + "\n")
+        _ = file.write(
+            dumps(payload, separators=(",", ":"), default=dict) + "\n"
+        )
