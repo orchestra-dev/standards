@@ -497,8 +497,10 @@ BREAKS: Final = FrozenOrderedDict.of({
 def test_a_tree_breaking_each_static_check_fails_each_naming_its_file(
     fixtures: Fixtures,
 ) -> None:
-    run = fixtures.check((*STATIC_CHECKS, "unused-tests"), BREAKS)
-    assert run.status == 1
+    project = fixtures.project(COMPLIANT, BREAKS)
+    result = fixtures.run_part(project, *STATIC_CHECKS, "unused-tests")
+    assert result.status == 1, result.output
+    run = checked(result)
     for check, path in BROKEN.items():
         verdict = run.checks.get(check)
         assert verdict is not None
