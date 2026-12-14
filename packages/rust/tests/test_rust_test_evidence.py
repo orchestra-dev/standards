@@ -156,7 +156,7 @@ def mutation_report(file: str, name: str, summary: str) -> Mapping[str, object]:
     })
 
 
-def test_a_missed_mutant_is_counted_and_listed_but_passes() -> None:
+def test_a_missed_mutant_is_listed_and_a_timed_out_mutant_is_untested() -> None:
     texts = FrozenOrderedDict({
         "mutants.json": dumps(
             FrozenList((
@@ -209,11 +209,62 @@ def test_a_missed_mutant_is_counted_and_listed_but_passes() -> None:
     })
     outcome = mutated(texts)
     assert outcome.findings == ()
-    assert outcome.status == 0
+    assert outcome.status == 1
     assert outcome.lines == (
-        "app: 2 killed, 1 survived, 0 untested",
+        "app: 1 killed, 1 survived, 1 untested",
         "src/core.rs: missed: missed",
     )
+
+
+@pytest.mark.parametrize("duplicate", FrozenList((False, True)))
+def test_mutation_reports_only_functions_with_completed_trials(
+    *,
+    duplicate: bool,
+) -> None:
+    cases = FrozenList((
+        ("first", "try_1", "MissedMutant"),
+        ("first", "try_2", "MissedMutant"),
+        ("second", "try_3", "CaughtMutant"),
+        ("third", "try_4", "MissedMutant"),
+        ("third", "try_5", "Timeout"),
+        ("fourth", "try_6", "Unviable"),
+    ))
+    prepared = FrozenList(
+        (
+            FrozenOrderedDict({
+                "file": "src/core.rs",
+                "name": name,
+                "package": "app",
+                "function": FrozenOrderedDict({"function_name": function}),
+            }),
+            summary,
+        )
+        for function, name, summary in cases
+    )
+    mutants = FrozenList(mutant for mutant, _ in prepared)
+    trials = FrozenList(
+        FrozenOrderedDict({
+            "scenario": FrozenOrderedDict({"Mutant": mutant}),
+            "summary": summary,
+        })
+        for mutant, summary in prepared
+    )
+    reported = (
+        FrozenList((*trials, next(iter(trials)))) if duplicate else trials
+    )
+    outcome = mutated(
+        FrozenOrderedDict({
+            "mutants.json": dumps(mutants, default=dict),
+            "outcomes.json": dumps(
+                FrozenOrderedDict({"outcomes": reported}), default=dict
+            ),
+        })
+    )
+    expected = FrozenOrderedDict({
+        "src/core.rs::first": 2,
+        "src/core.rs::second": 0,
+    })
+    assert outcome.survivors == (FrozenOrderedDict() if duplicate else expected)
 
 
 def test_mutation_distinguishes_no_mutants_from_an_incomplete_report() -> None:

@@ -36,7 +36,6 @@ from standards_python.languages import units
 from standards_python.languages.python import (
     HOME,
     LANGUAGE,
-    MUTMUT_DIFFS,
     NO_FORK,
     NO_LOCK,
     NO_UV,
@@ -178,7 +177,7 @@ class Fake:
                 return Finished(status=0, stdout=b"/usr/bin/python3\n")
             case _ if "os.fork" in given:
                 return Finished(status=self.fork_status)
-            case _ if "mutmut run" in given or "do_not_mutate" in given:
+            case _ if "mutmut_runner.py" in given:
                 return self.mutated(cwd)
             case _ if RECORDER in given:
                 return Finished(status=self.recorder_status)
@@ -909,7 +908,9 @@ def test_test_runs_the_selected_files_recorded_under_the_full_profile(
     _, tested = calls(root, "uv")
     junit = Path(given.logs, "test.xml").as_posix()
     assert tested == (
-        f"run --frozen -q python -m pytest -q -p {RECORDER} -m "
+        "run --frozen -q python -m pytest -q "
+        "-p standards_python.languages.pytest_recording "
+        f"-p {RECORDER} -m "
         " --hypothesis-profile=full tests/test_a.py tests/test_b.py"
         f" --junitxml={junit} -o junit_family=xunit1"
     )
@@ -1020,19 +1021,17 @@ def test_mutation_runs_only_the_mutants_of_the_functions_it_is_given(
     assert mutation_ran(given, survived, kept) == Verdict(
         status=Passed(),
         passed=FrozenList((survived.scope, kept.scope)),
+        survivors=FrozenOrderedDict(((survived.scope, 1), (kept.scope, 0))),
         owned=FrozenOrderedDict({
             survived.scope: FrozenList(),
             kept.scope: FrozenList(),
         }),
     )
     assert not (root / "mutants/old").exists()
-    assert calls(root, "uv") == (
-        "run --frozen -q python -c import os; os.fork",
-        (
-            "run --frozen -q mutmut run --max-children 1"
-            " app.core.x_f__mutmut_* app.core.x\u01c1Box\u01c1put__mutmut_*"
-        ),
-        f"run --frozen -q python -c {MUTMUT_DIFFS} src/app/core.py",
+    probe, run = calls(root, "uv")
+    assert probe == "run --frozen -q python -c import os; os.fork"
+    assert run.endswith(
+        "mutmut_runner.py -- --max-children 1 app.core.x_f__mutmut_* app.core.xǁBoxǁput__mutmut_*"
     )
     assert "mutmut ran" in log(given, check="mutation")
     assert "app.core.x_f__mutmut_1: survived" in log(given, check="mutation")
@@ -1084,38 +1083,6 @@ def test_mutation_units_are_the_functions_outside_the_shell(root: Path) -> None:
     ) == ("src/app/core/model.py",)
 
 
-def test_mutation_leaves_reworded_mutants_out_of_the_score(root: Path) -> None:
-    core = "src/app/core.py"
-    key = "app.core.x_f__mutmut_1"
-    write(
-        root,
-        files=FrozenOrderedDict({
-            "uv.lock": "",
-            core: "",
-            f"mocked/{core}.meta": meta(FrozenOrderedDict({key: 0})),
-            f"mocked/{core}.diffs": dumps(
-                FrozenOrderedDict({key: REWORDED}),
-                default=dict,
-            ),
-        }),
-    )
-    given = faked(root, Fake(mutants=root / "mocked"))
-    verdict = mutation_ran(given, definition(core, "f"))
-    assert isinstance(verdict.status, Passed)
-    assert "src/app/core.py::f: 0 killed, 0 survived, 0 untested" in log(
-        given,
-        check="mutation",
-    )
-
-
-REWORDED: Final = """\
---- src/app/core.py
-+++ src/app/core.py
-@@ -1,2 +1,2 @@
- def f():
--    return "a"
-+    return "XXaXX"
-"""
 LAYERS: Final = """\
 [[tool.importlinter.contracts]]
 type = "layers"
@@ -1142,8 +1109,8 @@ def test_mutation_leaves_the_shell_unmutated(root: Path) -> None:
         definition("src/app/core/model.py", "f"),
     )
     assert isinstance(verdict.status, Passed)
-    _, run, _ = calls(root, "uv")
-    assert run.startswith("run --frozen -q python -c import sys; ")
+    _, run = calls(root, "uv")
+    assert "mutmut_runner.py " in run
     selected = (
         "src/app/__main__.py src/app/shell/[[]io].py -- --max-children 1"
         " app.core.model.x_f__mutmut_*"

@@ -1,0 +1,83 @@
+[[exception]]
+path = "src/standards_python/languages/mutmut_runner.py"
+rule = "immutable-annotations"
+names = ["Generated"]
+reason = "mutmut's generator contract returns a list of mutations and sets of ignored names. The adapter preserves that contract."
+
+[[exception]]
+path = "src/standards_python/languages/mutmut_runner.py"
+rule = "keyword-only-tail"
+names = ["install.create", "install_changes.mutated", "install_changes.mutated.combined", "captured_combination.arranged"]
+reason = "These callbacks match mutmut's positional generator APIs."
+
+[[exception]]
+path = "src/standards_python/languages/mutmut*runner.py"
+rule = "accept-abstract"
+names = ["install.create", "install_changes.mutated", "install_changes.mutated.combined", "configure_collection.timed_clean"]
+reason = "These callbacks preserve mutmut's required generator sets and pytest argument list."
+
+[[exception]]
+path = "src/standards_python/languages/mutmut_[pr][ru]*.py"
+rule = "static-imports"
+reason = "These scripts execute by path in the target environment and import their siblings directly. The type checker uses the package-qualified imports."
+
+[[exception]]
+path = "src/standards_python/languages/mutmut_runner.py"
+rule = "IMM005"
+reason = "The runner preserves mutmut's exact set types in the generator callback and result."
+
+[[exception]]
+path = "src/standards_python/languages/mutmut_runner.py"
+rule = "IMM007"
+reason = "LibCST exposes lexical assignments through the Scope vendor mapping, indexed by binding name."
+
+[[exception]]
+path = "src/standards_python/languages/mutmut*runner.py"
+rule = "guarded-vendor-calls"
+reason = "These runner adapters call mutmut and LibCST inside the child process. Standards records a nonzero exit as a failed mutation command and retains the vendor diagnostic."
+
+[[exception]]
+path = "src/standards_python/languages/mutmut_coverage_runner.py"
+rule = "IMM004"
+reason = "Mutmut owns mutable sets of pytest IDs in its pinned state contract. The adapter also deduplicates IDs before sorting them for pytest."
+
+[[exception]]
+path = "src/standards_python/languages/mutmut_coverage_runner.py"
+rule = "immutable-literals"
+names = ["CoverageRun.__init__", "CoverageRun.tests"]
+reason = "The target-side adapter runs independently of std. It indexes the decoded stdlib JSON data with dictionaries and sorts the deduplicated test IDs."
+
+[[exception]]
+path = "src/standards_python/languages/mutmut_coverage_runner.py"
+rule = "immutable-constructors"
+names = ["CoverageRun.__init__"]
+reason = "The target-side runner converts serialized selector and priority pairs to a lookup without importing the Standards environment."
+
+[[exception]]
+path = "src/standards_python/languages/mutmut_coverage_runner.py"
+rule = "keywords-are-declared"
+names = ["configure_collection.timed_clean"]
+reason = "The mutmut pytest executor accepts plugin keyword options via an untyped bag. The adapter forwards it and types the plugins it extends."
+
+[[exception]]
+path = "src/standards_python/languages/mutmut_coverage_runner.py"
+rule = "no-monkeypatch"
+names = ["discover_stats"]
+reason = "Native mutmut stats set PY_IGNORE_IMPORTMISMATCH for pytest in the copied mutant tree. Discovery preserves that process-local behavior."
+
+[[exception]]
+path = "src/standards_python/languages/mutmut_coverage_runner.py"
+rule = "unused"
+names = ["discover_stats.stats_time", "CoverageRun.load.stats_time", "configure_pytest.run_forced_fail", "install.collect_or_load_stats"]
+reason = "Mutmut reads these state fields and calls the installed adapter methods from its own process."
+
+[[exception]]
+path = "src/standards_python/languages/mutmut_runner.py"
+rule = "zip-pairs-by-position"
+names = ["captured_combination.arranged"]
+reason = "mutmut returns one generated name for each input mutation, in input order. Strict pairing binds each native name to its exact CST change."
+
+[[exception]]
+path = "src/standards_python/languages/mutmut*runner.py"
+rule = "name-the-fields"
+reason = "The two standalone adapters preserve the positional tuple returns of mutmut's trampoline builder and metadata collector."

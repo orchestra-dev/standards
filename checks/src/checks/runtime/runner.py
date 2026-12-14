@@ -1,6 +1,7 @@
 from contextlib import nullcontext
 from dataclasses import field, replace
 from functools import partial, reduce
+from math import ceil
 from os import pathsep
 from pathlib import Path
 from typing import Final, Protocol, assert_never, final
@@ -21,6 +22,8 @@ from checks.base.values import (
 )
 from checks.plan.budget import (
     CEILING,
+    LINE_SECONDS,
+    MUTATION_BATCH_SECONDS,
     UNMEASURED,
     batch_room,
     batched,
@@ -51,6 +54,7 @@ from checks.plan.results import (
     status_of,
 )
 from checks.plan.selection import (
+    MUTATION,
     Plan,
     check_name,
     chosen_checks,
@@ -65,12 +69,13 @@ from checks.plan.selection import (
     selection_errors,
     unproven,
 )
-from checks.plan.units import PerCase, PerMutant, PerRule, PerTest
+from checks.plan.units import PerCase, PerMutant, PerRule, PerTest, Standing
 from checks.plan.verdicts import explained, verdict_of
-from checks.runtime import durations, notes, pool, process
+from checks.runtime import durations, measurements, notes, pool, process
 from checks.runtime.budget import OverBudgetError, bounded
 from checks.runtime.git import repository, resolved, top, tracks_modes
 from checks.runtime.keying import context_of, declared, project_of
+from checks.runtime.mutation import plan_mutations
 from checks.runtime.stream import Indexing, RunResult, check_line, emit
 from checks.runtime.units import (
     Batch,
@@ -93,6 +98,7 @@ from checks.runtime.units import (
     version_of,
 )
 lazy from checks.base.git_index import GitFailure
+lazy from checks.base.mutation import PlanMutations
 lazy from checks.base.sides import Files, Side
 lazy from checks.plan.command_checks import CommandCheck
 lazy from checks.plan.declaration import (
@@ -104,12 +110,13 @@ lazy from checks.plan.declaration import (
 )
 lazy from checks.plan.results import Status
 lazy from checks.plan.selection import Mode, Project, Scoped
-lazy from checks.plan.units import Keyed, Standing, Wanted
+lazy from checks.plan.units import Keyed, Wanted
 lazy from checks.runtime.git import Repository
 lazy from checks.runtime.keying import Declared
 lazy from checks.runtime.notes import Failure
 lazy from checks.runtime.package import Run
 
+MUTATION_POLICY: Final = "mutation-outcomes-v2"
 UNSTORED: Final = "outcomes not shared"
 UNFETCHED: Final = (
     "could not fetch recorded outcomes; fix: give this checkout access to"
@@ -189,6 +196,7 @@ class State:
 class Ran:
     verdict: Verdict
     logged: Logged | None = None
+    timed_out: bool = False
 
 
 @final
@@ -206,6 +214,7 @@ class Batching:
     check: Check
     checking: Checking
     jobs: int
+    deadline: float | None
 
 
 def repository_root(session: Session) -> Path | None:
@@ -243,12 +252,19 @@ def pinned(
 def checking_of(check: Check, *, session: Session, language: str) -> Checking:
     home = Path(session.run.home)
     outside = outside_commit(root=repository_root(session), home=home)
+    tools = pinned(check.tools, session=session, toolchain=check.toolchain)
+    policy = (
+        (("mutation-policy", MUTATION_POLICY),)
+        if check.name == MUTATION
+        else ()
+    )
+    versions = FrozenOrderedDict((*tools.items(), *policy))
     return Checking(
         check=check_name(language, check=check.name),
         units=check.units,
         checkers=check.checkers,
         version=version_of(
-            pinned(check.tools, session=session, toolchain=check.toolchain),
+            versions,
             shipped=check.shipped,
             home=home,
             outside=outside,
@@ -321,6 +337,7 @@ def checkings_of(session: Session, *, project: Project) -> FrozenList[Checking]:
         checking_of(check, session=session, language=language)
         for check in session.declared.checks
         if not isinstance(check.run, Verdict)
+        and (session.run.selection.mode == "mutate" or check.name != MUTATION)
     )
 
 
@@ -415,6 +432,7 @@ def stepped(host: Host, *, context: Context, name: str, run: WholeStep) -> Ran:
 class Chosen:
     selected: FrozenList[str]
     definitions: FrozenList[Definition] = field(default_factory=FrozenList)
+    plan_mutations: PlanMutations | None = None
     scopes: FrozenOrderedDict[str, str] = field(
         default_factory=FrozenOrderedDict,
     )
@@ -467,7 +485,7 @@ def attempted(
         case PerDefinition(run=run):
             return stepped(
                 host,
-                context=context,
+                context=replace(context, plan_mutations=chosen.plan_mutations),
                 name=check.name,
                 run=partial(run, definitions=chosen.definitions),
             )
@@ -518,19 +536,22 @@ def pinned_command(
 def budgeted(
     session: Session,
     *,
-    budget: int,
+    budget: float,
     log: str,
     attempt: Callable[[], Ran],
     measure: bool = False,
 ) -> Ran:
     started = session.host.clock()
+    if budget <= 0:
+        told = f"{UNMEASURED}: mutation run budget exhausted"
+        return over(Logged(log=log, seconds=0), told=told, measure=False)
     try:
         with bounded(budget):
             return attempt()
     except OverBudgetError:
         seconds = session.host.clock() - started
         logged = Logged(log=log, seconds=seconds)
-        told = over_budget(round(seconds), budget=budget, log=log)
+        told = over_budget(round(seconds), budget=ceil(budget), log=log)
         return over(logged, told=told, measure=measure)
 
 
@@ -542,6 +563,7 @@ def over(logged: Logged, *, told: str, measure: bool) -> Ran:
     return Ran(
         verdict=Verdict(status=Failed(reason=Reason(text=told))),
         logged=logged,
+        timed_out=True,
     )
 
 
@@ -685,6 +707,15 @@ def concluded(
         state=timed(session, state=state, name=reached.name, ran=charged),
         results=results,
     )
+    if counts := charged.verdict.survivors:
+        try:
+            measurements.write(session.run, repo=session.repo, survivors=counts)
+        except OSError as error:
+            return replace(
+                told,
+                errors=told.errors
+                + FrozenList((f"mutation telemetry: {error}",)),
+            )
     return remembered(session, state=told, reached=reached, ran=charged)
 
 
@@ -747,10 +778,21 @@ def chosen_of(
             return Chosen(selected=file_ids(stale_in(scopes), part=part))
         case PerCase() | PerTest() | PerRule(), _:
             return Chosen(selected=FrozenList())
-        case PerMutant(), Opened(part=part):
+        case PerMutant(), Opened(part=part) as library:
+            found = stale_in(scopes)
             return Chosen(
                 selected=FrozenList(),
-                definitions=definitions_in(stale_in(scopes), part=part),
+                definitions=definitions_in(found, part=part),
+                plan_mutations=partial(
+                    plan_mutations,
+                    library=library,
+                    commit=resolved(
+                        state.project.context.project, revision="HEAD"
+                    )
+                    or "",
+                    scopes=found,
+                    snapshot=state.project.context.snapshot,
+                ),
             )
         case _:
             return Chosen(selected=state.project.members)
@@ -765,9 +807,29 @@ def budget_for(
     jobs: int,
 ) -> int:
     if isinstance(check.run, PerDefinition):
-        lines = sum(definition.lines() for definition in chosen.definitions)
-        return scaled_budget(lines, jobs=jobs)
+        work = sum(
+            estimated_work(definition, name=check.name, lasted=state.lasted)
+            for definition in chosen.definitions
+        )
+        return max(MUTATION_BATCH_SECONDS, scaled_budget(work, jobs=jobs))
     return budget_of(state.lasted.get(check.name), ceiling=session.host.ceiling)
+
+
+def duration_name(name: str, *, definition: Definition) -> str:
+    return f"{name} {definition.scope}"
+
+
+def estimated_work(
+    definition: Definition,
+    *,
+    name: str,
+    lasted: Mapping[str, int],
+) -> int:
+    measured = lasted.get(
+        duration_name(name, definition=definition),
+        definition.lines() * LINE_SECONDS,
+    )
+    return max(measured, 1)
 
 
 def rekeyed(session: Session, *, state: State, checking: Checking) -> State:
@@ -787,6 +849,22 @@ def rekeyed(session: Session, *, state: State, checking: Checking) -> State:
             return state
 
 
+def check_standings(
+    state: State, *, check: Check
+) -> FrozenList[Standing] | None:
+    name = check_name(state.project.language, check=check.name)
+    if (
+        state.library is not None
+        and isinstance(check.run, PerDefinition)
+        and check.run.exact_mutations
+    ):
+        return FrozenList(
+            Standing(keyed=each, outcome=None)
+            for each in state.units.get(name, FrozenList())
+        )
+    return standings_of(state, check=name)
+
+
 def checked(state: State, check: Check, *, session: Session) -> State:
     project = state.project
     checking = checking_of(check, session=session, language=project.language)
@@ -794,7 +872,7 @@ def checked(state: State, check: Check, *, session: Session) -> State:
     planned = planned_check(
         session.run.selection,
         project=project,
-        standings=standings_of(current, check=checking.check),
+        standings=check_standings(current, check=check),
         check=check,
     )
     told = reported(session, state=current, results=planned.results)
@@ -804,12 +882,19 @@ def checked(state: State, check: Check, *, session: Session) -> State:
     slots = pool.slots(session.run.environment)
     claim = pool.granted(slots, owned=1) if check.parallel else nullcontext(1)
     with claim as jobs:
+        deadline = (
+            session.host.clock() + session.host.ceiling
+            if isinstance(check.run, PerDefinition)
+            else None
+        )
+        batching = Batching(
+            check=check,
+            checking=checking,
+            jobs=jobs,
+            deadline=deadline,
+        )
         return reduce(
-            partial(
-                batch_checked,
-                session=session,
-                batching=Batching(check=check, checking=checking, jobs=jobs),
-            ),
+            partial(batch_checked, session=session, batching=batching),
             batches_of(
                 check,
                 state=told,
@@ -830,16 +915,17 @@ def batch_checked(
     check, jobs = batching.check, batching.jobs
     context = replace(state.project.context, jobs=jobs)
     chosen = chosen_of(check, state=state, scopes=scopes)
+    budget = budget_for(
+        session, state=state, check=check, chosen=chosen, jobs=jobs
+    )
+    deadline = batching.deadline
+    remaining = (
+        deadline - session.host.clock() if deadline is not None else budget
+    )
     ran = budgeted(
         session,
-        budget=budget_for(
-            session,
-            state=state,
-            check=check,
-            chosen=chosen,
-            jobs=jobs,
-        ),
-        measure=check.measure,
+        budget=min(budget, remaining),
+        measure=check.measure and check.name != MUTATION,
         log=log_of(context, name=check.name),
         attempt=partial(
             executed,
@@ -849,13 +935,65 @@ def batch_checked(
             chosen=chosen,
         ),
     )
+    if (
+        ran.timed_out
+        and deadline is not None
+        and len(scopes) > 1
+        and remaining > budget
+    ):
+        middle = len(scopes) // 2
+        first = batch_checked(
+            state, scopes[:middle], session=session, batching=batching
+        )
+        return batch_checked(
+            first, scopes[middle:], session=session, batching=batching
+        )
     reached = Reached(
         name=check.name,
         checking=batching.checking,
         scopes=FrozenList(scopes),
         result=LanguageCheckResult,
     )
-    return concluded(session, state=state, reached=reached, ran=ran)
+    tracked = (
+        mutation_timed(
+            session, state=state, batching=batching, chosen=chosen, ran=ran
+        )
+        if deadline is not None
+        else state
+    )
+    return concluded(session, state=tracked, reached=reached, ran=ran)
+
+
+def mutation_timed(
+    session: Session,
+    *,
+    state: State,
+    batching: Batching,
+    chosen: Chosen,
+    ran: Ran,
+) -> State:
+    verdict = ran.verdict
+    if ran.logged is None or ran.timed_out or not chosen.definitions:
+        return state
+    reported = verdict.duration_by_scope
+    total = sum(definition.lines() for definition in chosen.definitions)
+    elapsed = ran.logged.seconds * min(batching.jobs, len(chosen.definitions))
+    measured = FrozenOrderedDict(
+        (
+            duration_name(batching.check.name, definition=definition),
+            reported.get(
+                definition.scope, ceil(elapsed * definition.lines() / total)
+            ),
+        )
+        for definition in chosen.definitions
+        if definition.scope not in verdict.unrun
+        and (definition.scope in reported or isinstance(verdict.status, Passed))
+    )
+    if not measured:
+        return state
+    lasted = state.lasted | measured
+    durations.remember(session.durations, lasted=lasted)
+    return replace(state, lasted=lasted)
 
 
 def batches_of(
@@ -872,7 +1010,11 @@ def batches_of(
                     (
                         scoped,
                         sum(
-                            each.lines()
+                            estimated_work(
+                                each,
+                                name=check.name,
+                                lasted=state.lasted,
+                            )
                             for each in definitions_in(
                                 stale_in((scoped,)),
                                 part=part,
@@ -980,7 +1122,7 @@ def synced(remote: Remote, *, launch: Conclude) -> int:
     failed = notes.notes_fetched(repo, environment=remote.environment)
     complained(remote.tell, failed=failed)
     status = launch(unfetched=failed)
-    if remote.mode != "run":
+    if remote.mode == "verify":
         return status
     return max(status, unshared(repo, remote=remote))
 
@@ -1098,7 +1240,7 @@ def initial(
                 lasted=lasted,
                 indexing=indexing,
             )
-        case NoLibrarian() if mode == "run":
+        case NoLibrarian() if mode != "verify":
             _ = session.host.tell(unkept(started.project))
             return State(
                 project=project,
@@ -1135,6 +1277,6 @@ def run(started: Run, *, host: Host, unfetched: Failure | None = None) -> int:
         project=project_of(started, context=context),
         errors=unread(unfetched, run=started),
     )
-    if started.selection.mode == "run":
+    if started.selection.mode != "verify":
         return finished(session, state=carried(session, state=state))
     return verified(session, state=state)

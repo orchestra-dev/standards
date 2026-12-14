@@ -1143,11 +1143,12 @@ MISSED_FILE: Final = "app/src/main.rs"
 MISSED_NAME: Final = "replace main with ()"
 
 
-def missed() -> Mapping[str, str]:
+def missed() -> Mapping[str, object]:
     return FrozenOrderedDict({
         "file": MISSED_FILE,
         "name": MISSED_NAME,
         "package": "app",
+        "function": FrozenOrderedDict({"function_name": "main"}),
     })
 
 
@@ -1186,7 +1187,10 @@ def test_mutation_runs_cargo_mutants(release: Cargo) -> None:
         mutants=dumps(FrozenList((missed(),)), default=dict),
         outcomes=outcomes("CaughtMutant"),
     )
-    assert caught.ran("mutation") == Verdict(status=Passed())
+    assert caught.ran("mutation") == Verdict(
+        status=Passed(),
+        survivors=FrozenOrderedDict({"app/src/main.rs::main": 0}),
+    )
     options, output = mutants_call(caught)
     assert options == (
         f"{TOOLCHAIN} mutants --config {STANDARDS}/packages/rust/config/mutants.toml"
@@ -1195,12 +1199,43 @@ def test_mutation_runs_cargo_mutants(release: Cargo) -> None:
     assert Path(output).parent == Path(caught.context().logs)
     assert caught.proptests() == ("32",)
     missed_run = replace(caught, outcomes=outcomes("MissedMutant"), mutation=2)
-    assert missed_run.ran("mutation") == Verdict(status=Passed())
+    assert missed_run.ran("mutation") == Verdict(
+        status=Passed(),
+        survivors=FrozenOrderedDict({"app/src/main.rs::main": 1}),
+    )
     log = missed_run.log("mutation")
     assert "app: 0 killed, 1 survived, 0 untested" in log
     assert "app/src/main.rs: replace main with ()" in log
-    timed_out = replace(missed_run, outcomes=outcomes("Timeout"), mutation=3)
-    assert timed_out.ran("mutation") == Verdict(status=Passed())
+    slow = FrozenOrderedDict({
+        "file": MISSED_FILE,
+        "name": "replace slow with ()",
+        "package": "app",
+        "function": FrozenOrderedDict({"function_name": "slow"}),
+    })
+    timed_out = replace(
+        missed_run,
+        mutants=dumps(FrozenList((missed(), slow)), default=dict),
+        outcomes=dumps(
+            FrozenOrderedDict({
+                "outcomes": FrozenList((
+                    FrozenOrderedDict({
+                        "scenario": FrozenOrderedDict({"Mutant": missed()}),
+                        "summary": "MissedMutant",
+                    }),
+                    FrozenOrderedDict({
+                        "scenario": FrozenOrderedDict({"Mutant": slow}),
+                        "summary": "Timeout",
+                    }),
+                )),
+            }),
+            default=dict,
+        ),
+        mutation=3,
+    )
+    assert timed_out.ran("mutation", ("app",)) == Verdict(
+        status=Failed(),
+        survivors=FrozenOrderedDict({"app/src/main.rs::main": 1}),
+    )
     aborted = replace(timed_out, mutation=4)
     assert aborted.ran("mutation") == Verdict(status=Failed())
 

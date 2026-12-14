@@ -48,6 +48,7 @@ def test_the_pin_check_names_a_package_json_not_in_utf8(tmp_path: Path) -> None:
             shell=shells.shell(project),
             pins=PINS,
             project=str(project),
+            mode="run",
         )
         == UNREADABLE
     )

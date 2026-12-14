@@ -451,11 +451,14 @@ def test_the_compliant_tree_passes_the_full_tests_and_mutation(
     )
     _ = git(project, "rm", "-q", "stryker.config.json")
     _ = git(project, "commit", "-q", "-m", "Mutate with the fallback config")
-    run = fixtures.run(project, "test", "mutation")
+    run = fixtures.run(project, "test")
     assert run.status == 0, run.failing()
-    assert FrozenList(run.checks) == ("test", "mutation")
+    assert FrozenList(run.checks) == ("test",)
     assert_full(run.checks.get("test"))
-    mutation = run.checks.get("mutation")
+    measured = checked(fixtures.run_part(project, "mutation", mode="mutate"))
+    assert measured.status == 0, measured.failing()
+    assert FrozenList(measured.checks) == ("mutation",)
+    mutation = measured.checks.get("mutation")
     assert mutation is not None
     assert "vitest test runner" in mutation.findings
     assert "1 killed, 0 survived, 0 untested" in mutation.findings
@@ -563,7 +566,9 @@ def test_a_mutation_run_killed_partway_leaves_the_sources_unchanged(
     )
     deadline = monotonic() + MUTATION_START_SECONDS
     with ThreadPoolExecutor(max_workers=1) as pool:
-        running = pool.submit(fixtures.run_part, project, "mutation")
+        running = pool.submit(
+            fixtures.run_part, project, "mutation", mode="mutate"
+        )
         while not (instrumented(project) or running.done()):
             assert monotonic() < deadline, "Stryker never wrote its mutants"
             sleep(POLL_SECONDS)

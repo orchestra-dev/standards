@@ -13,11 +13,8 @@ IMPORTS: Final = (
     "from importlinter.cli import lint_imports_command\nlint_imports_command()"
 )
 UV_RUN: Final = FrozenList(("uv", "run", "--frozen", "-q"))
-MUTMUT_SHELL: Final = (
-    "import sys; from mutmut.configuration import config;"
-    " given = sys.argv[1:]; split = given.index('--');"
-    " config().do_not_mutate.extend(given[:split]);"
-    " from mutmut.__main__ import cli; cli(['run', *given[split + 1:]])"
+MUTMUT_RUNNER: Final = str(
+    PurePosixPath(__file__).parent.parent / "languages" / "mutmut_runner.py",
 )
 
 
@@ -59,15 +56,16 @@ def mutmut_run(
     *,
     patterns: Sequence[str],
     jobs: int,
+    plugin: str | None = None,
+    coverage: str | None = None,
 ) -> FrozenList[str]:
     names = ("--max-children", str(jobs), *patterns)
-    if not unmutated:
-        return FrozenList((*UV_RUN, "mutmut", "run", *names))
     return FrozenList((
         *UV_RUN,
         "python",
-        "-c",
-        MUTMUT_SHELL,
+        MUTMUT_RUNNER,
+        *(("--plugin", plugin) if plugin is not None else ()),
+        *(("--coverage", coverage) if coverage is not None else ()),
         *unmutated,
         "--",
         *names,

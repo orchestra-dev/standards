@@ -1,3 +1,4 @@
+from collections import Counter
 from collections.abc import Mapping
 from dataclasses import field
 from pathlib import PurePosixPath
@@ -44,7 +45,7 @@ RETRIES: Final = FrozenOrderedSet((
 ))
 MUTATION_FATES: Final[FrozenOrderedDict[str, Fate]] = FrozenOrderedDict({
     "CaughtMutant": "killed",
-    "Timeout": "killed",
+    "Timeout": "uncovered",
     "MissedMutant": "survived",
 })
 
@@ -208,6 +209,7 @@ class Mutant:
     name: str
     package: str
     span: Span | None = None
+    function: str | None = None
 
 
 type Summary = Literal[
@@ -244,20 +246,23 @@ def mutation_trials(
     discovered: Sequence[Mutant],
     *,
     report: MutationReport,
-) -> FrozenList[tuple[Mutant, str]] | None:
-    trials = FrozenList(
+) -> FrozenList[tuple[Mutant, Summary]] | None:
+    trials = FrozenList[tuple[Mutant, Summary]](
         (trial.mutant, trial.summary)
         for trial in report.outcomes
         if trial.mutant is not None
     )
+    planned = FrozenOrderedSet(discovered)
+    completed = FrozenOrderedSet(item for item, _ in trials)
+    baselines = FrozenList(
+        trial.summary for trial in report.outcomes if trial.mutant is None
+    )
     if (
-        sorted((item.file, item.name) for item in discovered)
-        != sorted((item.file, item.name) for item, _ in trials)
-        or any(trial.summary == "Failure" for trial in report.outcomes)
-        or any(
-            trial.mutant is None and trial.summary != "Success"
-            for trial in report.outcomes
-        )
+        len(planned) != len(discovered)
+        or len(completed) != len(trials)
+        or planned ^ completed
+        or baselines not in {(), ("Success",)}
+        or any(summary in {"Failure", "Success"} for _, summary in trials)
     ):
         return None
     return trials
@@ -283,6 +288,31 @@ def package_scores(
     )
 
 
+def function_survivors(
+    trials: Sequence[tuple[Mutant, Summary]],
+) -> FrozenOrderedDict[str, int]:
+    named = FrozenList(
+        (f"{item.file}::{item.function}", summary)
+        for item, summary in trials
+        if item.function
+    )
+    timed_out = FrozenOrderedSet(
+        name for name, summary in named if summary == "Timeout"
+    )
+    completed = (
+        FrozenOrderedSet(
+            name
+            for name, summary in named
+            if summary in {"CaughtMutant", "MissedMutant"}
+        )
+        - timed_out
+    )
+    counts = FrozenOrderedDict(
+        Counter(name for name, summary in named if summary == "MissedMutant")
+    )
+    return FrozenOrderedDict((name, counts.get(name, 0)) for name in completed)
+
+
 def mutation_run(ran: MutantsRun) -> Result[Outcome, Malformed]:
     if isinstance(ran.mutants, Err):
         return Err(ran.mutants.error)
@@ -304,6 +334,8 @@ def mutation_run(ran: MutantsRun) -> Result[Outcome, Malformed]:
         )
     return Ok(
         Outcome(
+            survivors=function_survivors(trials),
+            status=int(any(summary == "Timeout" for _, summary in trials)),
             lines=FrozenList((
                 *(
                     f"{package}: {tally.text()}"

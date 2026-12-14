@@ -22,6 +22,7 @@ from checks.plan.command_checks import CHECKS_TOML
 from checks.plan.declaration import Context
 from checks.plan.parts import failures
 from checks.plan.selection import Selection, stages_of
+from checks.plan.tools import probed
 from checks.runtime.fixing import fixes
 from checks.runtime.forks import UNFINISHED, concurrently
 from checks.runtime.git import worktree
@@ -48,7 +49,7 @@ lazy from checks.runtime.fixing import Fixed
 lazy from checks.runtime.forks import Task
 lazy from checks.runtime.notes import Failure
 
-type Verb = Literal["run", "verify", "fix", "skills"]
+type Verb = Literal["run", "verify", "mutate", "fix", "skills"]
 
 ROOT: Final = "."
 
@@ -77,12 +78,13 @@ def unready(
     shell: Shell,
     pins: Pins,
     project: str,
+    mode: Mode,
 ) -> str | None:
     home = shell.home
     declared = found.tools(home.as_posix(), project=project)
     if isinstance(declared, Err):
         return declared.error.message
-    tools = FrozenList((*RUNTIME, *declared.value))
+    tools = probed(mode, tools=(*RUNTIME, *declared.value))
     return unpinned(
         replace(shell, folder=project),
         tools=tools,
@@ -101,8 +103,8 @@ def blocked(
 ) -> bool:
     project = str(Path(shell.folder, part.path))
     message = (
-        unready(found, shell=shell, pins=pins, project=project)
-        if mode == "run"
+        unready(found, shell=shell, pins=pins, project=project, mode=mode)
+        if mode != "verify"
         else None
     )
     if message is not None:
@@ -244,18 +246,18 @@ def fixed(shell: Shell, *, given: Sequence[str]) -> int:
     if parts is None:
         return 2
     pins = pinned("fix", shell=shell)
-    if pins is None:
-        return 2
-    placed = replace(shell, environment=shell.environment | selected(pins))
-    others = FrozenList(part for part in parts if part.path != ROOT)
-    roots = FrozenList(part for part in parts if part.path == ROOT)
-    return max(
-        (
-            part_fixed(part, shell=placed, pins=pins)
-            for part in (*others, *roots)
-        ),
-        default=0,
-    )
+    if pins is not None:
+        placed = replace(shell, environment=shell.environment | selected(pins))
+        others = FrozenList(part for part in parts if part.path != ROOT)
+        roots = FrozenList(part for part in parts if part.path == ROOT)
+        return max(
+            (
+                part_fixed(part, shell=placed, pins=pins)
+                for part in (*others, *roots)
+            ),
+            default=0,
+        )
+    return 2
 
 
 def read_parts(shell: Shell) -> Parts | None:
@@ -521,7 +523,7 @@ def parser() -> ArgumentParser:
     commands = found.add_subparsers(dest="command", required=True)
     running = commands.add_parser(
         "run",
-        help="run every check without a pass, record the passes and push them",
+        help="run checks without a pass, record the passes and push them",
     )
     _ = running.add_argument(
         "parts",
@@ -532,6 +534,16 @@ def parser() -> ArgumentParser:
     _ = commands.add_parser(
         "verify",
         help="run nothing; fail naming each check without a pass",
+    )
+    mutating = commands.add_parser(
+        "mutate",
+        help="measure mutation survivors",
+    )
+    _ = mutating.add_argument(
+        "parts",
+        nargs="*",
+        metavar="PART",
+        help="the parts to measure, all if none",
     )
     fixing = commands.add_parser(
         "fix",
