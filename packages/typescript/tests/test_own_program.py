@@ -28,6 +28,7 @@ def checked(root: Path, *, runs: int, declared: str) -> Verdict:
     return scanned(
         shells.context(project, tools=SUBPROCESSES, environment=os.environ),
         scans=rule_scans,
+        selected=(),
     )
 
 
