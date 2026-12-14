@@ -49,10 +49,12 @@ def cargo_report(text: str) -> MetadataPayload:
 
 
 def metadata(text: str | None) -> Result[MetadataPayload, Malformed] | None:
-    if text is None:
-        return None
-    return cargo_report(text).failing_as(
-        lambda error: Malformed(message=str(error))
+    return (
+        cargo_report(text).failing_as(
+            lambda error: Malformed(message=str(error))
+        )
+        if text is not None
+        else None
     )
 
 
