@@ -119,12 +119,15 @@ def staged(
     *,
     sides: Sequence[Entry],
 ) -> FrozenList[Entry]:
+    def by_path_and_stage(listed: Entry) -> tuple[bytes, int]:
+        return path_bytes(listed.path), listed.stage
+
     split = FrozenOrderedSet(side.path for side in sides)
     merged = FrozenList(entry(item) for item in index if item.path not in split)
     return FrozenList(
         sorted(
             (*merged, *sides),
-            key=lambda listed: (path_bytes(listed.path), listed.stage),
+            key=by_path_and_stage,
         ),
     )
 

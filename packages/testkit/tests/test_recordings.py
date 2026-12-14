@@ -1,5 +1,6 @@
 from pathlib import Path
 from typing import Final
+lazy from collections.abc import Mapping
 
 import pytest
 from checks.base.schema import EMPTY_MAPPING
@@ -155,11 +156,15 @@ def test_recording_a_case_keeps_its_outputs_with_the_pinned_versions(
 ) -> None:
     work = repository(tmp_path)
     prepared = Spy[Path]()
-    recorder = Recorder(
-        laid=lambda case: FrozenOrderedDict({
+
+    def lay(case: Case) -> FrozenOrderedDict[str, str]:
+        return FrozenOrderedDict({
             "pyproject.toml": "[project]\n",
             **case.files,
-        }),
+        })
+
+    recorder = Recorder(
+        laid=lay,
         folder=work,
         outputs=FrozenOrderedDict({
             "ruff.json": ("RUFF",),
@@ -190,8 +195,12 @@ def test_a_run_that_changes_a_tracked_file_fails_the_recording(
     tmp_path: Path,
 ) -> None:
     work = repository(tmp_path)
+
+    def lay(case: Case) -> Mapping[str, str]:
+        return case.files
+
     recorder = Recorder(
-        laid=lambda case: case.files,
+        laid=lay,
         folder=work,
         outputs=EMPTY_MAPPING,
         tools=faked(ruffed),

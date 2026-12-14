@@ -94,7 +94,10 @@ def ranked(node: str, *, ranking: Mapping[str, int]) -> tuple[int, str]:
 def ordered_tests(
     tests: Iterable[str], *, ranking: Mapping[str, int]
 ) -> Sequence[str]:
-    return sorted(tests, key=lambda node: ranked(node, ranking=ranking))
+    def priority(node: str) -> tuple[int, str]:
+        return ranked(node, ranking=ranking)
+
+    return sorted(tests, key=priority)
 
 
 def compatible_pytest_args(arguments: Sequence[str]) -> bool:

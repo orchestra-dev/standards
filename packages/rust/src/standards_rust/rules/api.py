@@ -1,5 +1,5 @@
 from pathlib import PurePosixPath
-from typing import Final, final
+from typing import Final, NamedTuple, final
 lazy from collections.abc import Iterator, Sequence
 
 import checks.base.stale
@@ -68,6 +68,12 @@ GUIDANCE: Final = FrozenOrderedDict({
 })
 
 
+class FindingOrder(NamedTuple):
+    path: PurePosixPath
+    line: int
+    message: str
+
+
 @final
 @record
 class Finding:
@@ -75,6 +81,9 @@ class Finding:
     line: int
     message: str = ""
     rule: str = ""
+
+    def sort_key(self) -> FindingOrder:
+        return FindingOrder(path=self.path, line=self.line, message=self.message)
 
     def reported(self, check: str) -> values.Finding:
         return values.Finding(
@@ -193,7 +202,7 @@ def run(
                 finding.reported(API)
                 for finding in sorted(
                     findings,
-                    key=lambda f: (f.path, f.line, f.message),
+                    key=Finding.sort_key,
                 )
                 if not exceptions.covers(
                     finding.rule,

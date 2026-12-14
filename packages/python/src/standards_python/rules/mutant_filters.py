@@ -109,6 +109,9 @@ def same_bytecode(codes: Mapping[str, Compiled]) -> FrozenOrderedSet[str]:
 
 
 def spans_of(functions: Mapping[str, Function]) -> FrozenList[Span]:
+    def first_line(span: Span) -> int:
+        return span.first
+
     return FrozenList(
         sorted(
             (
@@ -119,7 +122,7 @@ def spans_of(functions: Mapping[str, Function]) -> FrozenList[Span]:
                 )
                 for name, node in functions.items()
             ),
-            key=lambda span: span.first,
+            key=first_line,
         )
     )
 

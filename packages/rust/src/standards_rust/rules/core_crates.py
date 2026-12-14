@@ -288,7 +288,7 @@ def run(
                 finding.reported("core")
                 for finding in sorted(
                     FrozenOrderedSet(findings),
-                    key=lambda f: (f.path, f.line, f.message),
+                    key=Finding.sort_key,
                 )
                 if not exceptions.covers(
                     finding.rule,

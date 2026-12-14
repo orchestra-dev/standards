@@ -102,7 +102,7 @@ SLUG_PUNCTUATION: Final = FrozenOrderedSet(" _-")
 
 
 def source_breaks(rule: RuleFuncInlineType) -> RuleFuncInlineType:
-    def apply(state: StateInline, *, silent: object) -> bool:
+    def apply(state: StateInline, silent: object) -> bool:
         start = state.pos
         previous = len(state.tokens)
         matched = rule(state, silent is True)
@@ -117,7 +117,7 @@ def source_breaks(rule: RuleFuncInlineType) -> RuleFuncInlineType:
             state.tokens_meta.extend(None for _ in breaks)
         return matched
 
-    return lambda state, silent: apply(state, silent=silent)
+    return apply
 
 
 def markdown() -> MarkdownIt:

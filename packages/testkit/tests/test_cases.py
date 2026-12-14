@@ -194,10 +194,13 @@ def test_running_a_case_judges_its_project_and_keeps_its_findings() -> None:
 
 
 def test_a_case_whose_judge_passes_has_passed() -> None:
+    def pass_case(_case: Case, _given: Mapping[str, str]) -> Outcome:
+        return Outcome()
+
     found = ran(
         PASSING,
         project=FrozenOrderedDict(),
-        judge=lambda _case, _given: Outcome(),
+        judge=pass_case,
     )
 
     assert found == Ran(statuses=FrozenList(("passed",)))

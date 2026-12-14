@@ -279,9 +279,10 @@ class Symbol:
 
     @property
     def implementation(self) -> Implementation | None:
-        after = FrozenList(
-            dropwhile(lambda part: part.name != "impl", self.path),
-        )
+        def before_impl(part: Descriptor) -> bool:
+            return part.name != "impl"
+
+        after = FrozenList(dropwhile(before_impl, self.path))
         if not after:
             return None
         target, trait, *_ = (

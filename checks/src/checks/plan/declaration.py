@@ -117,10 +117,11 @@ def unlocated(_lookup: ProgramLookup) -> None:
     return None
 
 
-NO_TOOLS: Final = Tools(
-    run=lambda _: Finished(status=NOT_STARTED),
-    locate=unlocated,
-)
+def unlaunched(_invocation: Invocation) -> Finished:
+    return Finished(status=NOT_STARTED)
+
+
+NO_TOOLS: Final = Tools(run=unlaunched, locate=unlocated)
 
 
 @final
