@@ -4,7 +4,7 @@ from functools import partial
 from glob import escape
 from hashlib import sha256
 from importlib.resources import files
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from posixpath import relpath
 from sys import stdlib_module_names
 from tempfile import mkdtemp
@@ -481,12 +481,20 @@ def ownership_findings(
     context: Context,
     *,
     found: Sequence[Finding],
+    enforce: bool = False,
 ) -> FrozenList[Finding]:
+    paths = FrozenList(
+        entry.path for entry in project_entries(context.snapshot)
+    )
+    candidates = FrozenList(
+        PurePosixPath(path) for path in paths if PYTHON_CODE.holds(path)
+    )
     return private_imports.private_imports(
         found,
-        paths=FrozenList(
-            entry.path for entry in project_entries(context.snapshot)
-        ),
+        paths=paths,
+        sources=texts(context.project, paths=candidates)
+        if enforce
+        else FrozenOrderedDict(),
     )
 
 
@@ -497,9 +505,12 @@ def lint_report(context: Context, *, status: int) -> Outcome | Verdict:
     )
     if isinstance(found, Err):
         return undecoded(context, check="lint", error=found.error)
-    remaining = ownership_findings(context, found=found.value)
+    remaining = ownership_findings(context, found=found.value, enforce=True)
     cleared = status == 1 and found.value and not remaining
-    return Outcome(findings=remaining, status=0 if cleared else status)
+    return Outcome(
+        findings=remaining,
+        status=0 if cleared else max(status, int(bool(remaining))),
+    )
 
 
 def lint_judged(
