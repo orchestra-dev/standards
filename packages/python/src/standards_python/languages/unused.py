@@ -28,7 +28,7 @@ lazy from checks.base.sides import Side
 from standards_python.rules.catalog import PYTHON_CODE
 from standards_python.rules.dependencies import entry_loaded
 from standards_python.rules.keyed import KeyedField, keyed
-from standards_python.rules.vulture import Swept, swept_outcome, vulture_paths
+from standards_python.rules.vulture import Swept, swept_outcome, vulture_texts
 from vulture import Vulture
 lazy from standards_python.rules.pyproject import Pyproject
 
@@ -295,9 +295,8 @@ def swept(
             report=report,
             other=other,
         ),
-        texts=read_from(
-            sources,
-            paths=vulture_paths(paths, exceptions=excepted),
+        texts=vulture_texts(
+            read_from(sources, paths=paths), exceptions=excepted
         ),
         exceptions=excepted,
         paired=reach.tests is not None,

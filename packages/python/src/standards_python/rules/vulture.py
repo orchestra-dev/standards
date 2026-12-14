@@ -374,15 +374,19 @@ def swept_outcome(
     return replace(outcome, status=1 if failed else 0)
 
 
-def vulture_paths(
-    paths: Sequence[str],
+def holds_pytest_items(path: str, *, content: str) -> bool:
+    return HOOK_PREFIX in content or any_match(path, globs=PYTEST_MODULES)
+
+
+def vulture_texts(
+    sources: Mapping[str, str],
     *,
     exceptions: Exceptions,
-) -> FrozenList[str]:
+) -> FrozenOrderedDict[str, str]:
     entries = unused_by_name(exceptions.entries)
-    return FrozenList(
-        file
-        for file in paths
-        if any_match(path := posix(file), globs=PYTEST_MODULES)
+    return FrozenOrderedDict(
+        (path, content)
+        for path, content in sources.items()
+        if holds_pytest_items(path, content=content)
         or any(entry.path.matches(PurePosixPath(path)) for entry in entries)
     )

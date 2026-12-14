@@ -13,6 +13,7 @@ from standards_testkit.helpers import dotted, entry, excepted, lines, load
 from std.collections import FrozenList, FrozenOrderedDict
 lazy from checks.base.sides import Side
 
+from standards_python.languages import unused
 from standards_python.rules.vulture import (
     Finding,
     Swept,
@@ -22,7 +23,7 @@ from standards_python.rules.vulture import (
     pairs_tests,
     run_by_pytest,
     swept_outcome,
-    vulture_paths,
+    vulture_texts,
 )
 
 
@@ -177,8 +178,10 @@ def test_filter_vulture_drops_a_test_class_pytest_collects_in_a_test_class() -> 
 
 
 def test_filter_vulture_reads_the_modules_pytest_collects() -> None:
-    paths = ("tests/test_a.py", "tests/helpers.py")
-    assert vulture_paths(paths, exceptions=load(None)) == ("tests/test_a.py",)
+    sources = FrozenOrderedDict({"tests/test_a.py": "", "tests/helpers.py": ""})
+    assert vulture_texts(sources, exceptions=load(None)) == FrozenOrderedDict({
+        "tests/test_a.py": ""
+    })
 
 
 PLUGIN: Final = """\
@@ -243,6 +246,24 @@ def test_filter_vulture_drops_a_pytest_hook_method_on_a_plugin_class(
             path,
         ),
     ) == (argument, helper)
+
+
+def test_unused_sweep_includes_plugin_source_when_classifying_hooks() -> None:
+    path = "src/app/plugin.py"
+    outcome = unused.swept(
+        "sources",
+        paths=(path,),
+        reach=unused.Reach(
+            callers=FrozenList(), tests=None, loaded=FrozenList()
+        ),
+        sources=FrozenOrderedDict({path: PLUGIN_CLASS}),
+        excepted=load(None),
+    )
+    assert lines(outcome) == (
+        f"{path}:4: unused class 'Recorder' (60% confidence)",
+        f"{path}:5: unused variable 'report' (100% confidence)",
+        f"{path}:8: unused method 'helper' (60% confidence)",
+    )
 
 
 NESTED_HOOK: Final = """\
@@ -310,8 +331,10 @@ def test_filter_vulture_reads_the_files_a_named_exception_covers() -> None:
     texts = FrozenOrderedDict({
         "exceptions.toml": named_entry("src/**", ("A.f",)),
     })
-    paths = ("src/a.py", "tests/b.py")
-    assert vulture_paths(paths, exceptions=excepted(texts)) == ("src/a.py",)
+    sources = FrozenOrderedDict({"src/a.py": "", "tests/b.py": ""})
+    assert vulture_texts(
+        sources, exceptions=excepted(texts)
+    ) == FrozenOrderedDict({"src/a.py": ""})
 
 
 def test_an_exception_naming_an_item_drops_only_that_items_findings() -> None:
