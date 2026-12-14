@@ -963,13 +963,7 @@ def prepare_mutations(
         plan_mutations=plan_mutations,
         unmutated=unmutated,
     )
-    if (
-        isinstance(work, Verdict)
-        or not work.external_coverage
-        or work.has_membership
-        or work.plan.recorded is not None
-        or not (work.selected or work.plan.kept)
-    ):
+    if not needs_coverage_discovery(work):
         return work
     status = executed(
         context,
@@ -998,6 +992,16 @@ def prepare_mutations(
         if isinstance(discovered, MutationWork)
         and not discovered.has_membership
         else discovered
+    )
+
+
+def needs_coverage_discovery(work: MutationWork | Verdict) -> bool:
+    return (
+        isinstance(work, MutationWork)
+        and work.external_coverage
+        and not work.has_membership
+        and work.plan.recorded is None
+        and bool(work.selected or work.plan.kept)
     )
 
 
