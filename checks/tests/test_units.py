@@ -1,4 +1,4 @@
-lazy from collections.abc import Sequence
+lazy from collections.abc import Mapping, Sequence
 
 from hypothesis import given, strategies
 from std.collections import FrozenList, FrozenOrderedDict
@@ -20,10 +20,10 @@ def has_path(finding: Finding) -> bool:
 
 
 def others(
-    charges: FrozenOrderedDict[str, FrozenList[Finding]] | None,
+    charges: Mapping[str, Sequence[Finding]] | None,
     *,
     place: str,
-) -> FrozenOrderedDict[str, FrozenList[Finding]] | None:
+) -> FrozenOrderedDict[str, Sequence[Finding]] | None:
     match charges:
         case None:
             return None

@@ -795,12 +795,12 @@ def test_an_uncounted_row_beside_counted_rows_keeps_the_limit() -> None:
 
 
 def listed_fields(entry: ExceptionEntry) -> FrozenOrderedDict[str, TomlValue]:
-    lists: FrozenList[tuple[str, Sequence[str]]] = FrozenList((
+    lists = FrozenList[tuple[str, Sequence[str]]]((
         ("names", entry.names),
         ("binaries", entry.binaries),
         ("dependencies", entry.dependencies),
     ))
-    counted = () if entry.count is None else (("count", entry.count),)
+    counted = (("count", entry.count),) if entry.count is not None else ()
     return FrozenOrderedDict((
         *((key, FrozenList(values)) for key, values in lists if values),
         *counted,

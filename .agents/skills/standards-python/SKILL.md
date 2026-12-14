@@ -233,7 +233,7 @@ These rules apply only to core modules. A core module imports only core modules,
 
 - In `checks`, the layer contracts in `checks/pyproject.toml` make `checks.plan`, `checks.rules`, `checks.base` and `checks.rules.docs` core.
 - In `packages/python`, the layer contracts in `packages/python/pyproject.toml` make `standards_python.rules` core.
-- In `packages/testkit`, the layer contracts in `packages/testkit/pyproject.toml` make `standards_testkit.catalogued`, `standards_testkit.contexts`, `standards_testkit.drift`, `standards_testkit.fakes`, `standards_testkit.fixes`, `standards_testkit.recorded` and `standards_testkit.verdicts` core.
+- In `packages/testkit`, the layer contracts in `packages/testkit/pyproject.toml` make `standards_testkit.catalogued`, `standards_testkit.contexts`, `standards_testkit.drift`, `standards_testkit.fakes`, `standards_testkit.fixes`, `standards_testkit.recorded`, `standards_testkit.strategies` and `standards_testkit.verdicts` core.
 - In `packages/rust`, the layer contracts in `packages/rust/pyproject.toml` make `standards_rust.rules` core.
 - In `packages/typescript`, the layer contracts in `packages/typescript/pyproject.toml` make `standards_typescript.rules` core.
 
