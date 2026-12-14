@@ -8,6 +8,7 @@ from checks.base.mutation import (
     MutationSelection,
 )
 from checks.base.values import Finding
+lazy from checks.base.mutation import EffectiveCoverage
 from checks.plan.declaration import Definition
 from standards_testkit.helpers import ok
 from standards_testkit.worktrees import write
@@ -90,7 +91,7 @@ def test_work_selects_protocol_string_mutants_without_kept_fates(
             observe=ignore_observations,
         )
 
-    membership = FrozenOrderedDict((
+    membership: EffectiveCoverage = FrozenOrderedDict((
         ("app.x_f", ("tests/test_app.py::test_value",)),
     ))
     work = ok(
