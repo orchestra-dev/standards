@@ -589,6 +589,29 @@ def test_lint_checks_foreign_private_modules_ruff_does_not_report(
     ]
 
 
+def test_lint_keeps_both_foreign_modules_imported_on_one_line(root: Path) -> None:
+    write(
+        root,
+        files=FrozenOrderedDict({
+            "pyproject.toml": (
+                '[tool.ruff]\npreview = true\n'
+                '[tool.ruff.lint]\nselect = ["PLC2701"]\n'
+            ),
+            "src/std/_placement.py": "",
+            "src/other/_inside.py": "",
+            "src/sibling/consumer.py": (
+                "from other import _inside; import std._placement\n"
+            ),
+        }),
+    )
+    verdict = ran(shells.real(root, tools=SUBPROCESSES), "lint")
+    assert verdict.status == Failed()
+    assert FrozenList(finding.message for finding in verdict.findings) == (
+        "Private name import `_inside` from external module `other`",
+        "Private module `std._placement` belongs to another package",
+    )
+
+
 def test_lint_reports_an_exception_no_ruff_finding_needs(root: Path) -> None:
     write(
         root,
