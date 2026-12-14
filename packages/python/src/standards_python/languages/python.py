@@ -4,7 +4,7 @@ from functools import partial
 from glob import escape
 from hashlib import sha256
 from importlib.resources import files
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from posixpath import relpath
 from sys import stdlib_module_names
 from tempfile import mkdtemp
@@ -128,6 +128,7 @@ from standards_python.rules import (
     banned,
     immutability,
     policy,
+    private_imports,
     purity,
     pyproject,
     structure,
@@ -182,6 +183,7 @@ from standards_python.rules.tool_output import (
     failures,
     lint_outcome,
     reported,
+    ruff_finding,
     test_file,
     uncollected_ids,
 )
@@ -406,14 +408,26 @@ def stale_ruff(
     )
     if status > 1:
         return FAILED
+    report = ruff_violations(
+        logged_text(context, name="ruff-findings.json"),
+        root=context.project,
+    )
+    if isinstance(report, Err):
+        return undecoded(context, check="lint", error=report.error)
+    remaining = FrozenOrderedSet(
+        ownership_findings(
+            context, found=FrozenList(map(ruff_finding, report.value))
+        )
+    )
     ran = RuffRun(
         scanned=ruff_scanned(
             logged_text(context, name="ruff-files"),
             root=context.project,
         ),
-        report=ruff_violations(
-            logged_text(context, name="ruff-findings.json"),
-            root=context.project,
+        report=Ok(
+            FrozenList(
+                item for item in report.value if ruff_finding(item) in remaining
+            )
         ),
     )
     stale = ruff_stale(
@@ -462,6 +476,42 @@ def ruff_stale_of(
     return stale_ruff(context, defaults=configs.defaults, sources=sources)
 
 
+def ownership_findings(
+    context: Context,
+    *,
+    found: Sequence[Finding],
+    enforce: bool = False,
+) -> FrozenList[Finding]:
+    paths = FrozenList(
+        entry.path for entry in project_entries(context.snapshot)
+    )
+    candidates = FrozenList(
+        PurePosixPath(path) for path in paths if PYTHON_CODE.holds(path)
+    )
+    return private_imports.private_imports(
+        found,
+        paths=paths,
+        sources=texts(context.project, paths=candidates)
+        if enforce
+        else FrozenOrderedDict(),
+    )
+
+
+def lint_report(context: Context, *, status: int) -> Outcome | Verdict:
+    found = ruff_findings(
+        logged_text(context, name="ruff.json"),
+        root=context.project,
+    )
+    if isinstance(found, Err):
+        return undecoded(context, check="lint", error=found.error)
+    remaining = ownership_findings(context, found=found.value, enforce=True)
+    cleared = status == 1 and found.value and not remaining
+    return Outcome(
+        findings=remaining,
+        status=0 if cleared else max(status, int(bool(remaining))),
+    )
+
+
 def lint_judged(
     context: Context,
     *,
@@ -469,33 +519,40 @@ def lint_judged(
     sources: Sequence[str],
     status: int,
 ) -> Outcome | Verdict:
-    found = ruff_findings(
-        logged_text(context, name="ruff.json"),
-        root=context.project,
-    )
-    if isinstance(found, Err):
-        return undecoded(context, check="lint", error=found.error)
+    found = lint_report(context, status=status)
+    if isinstance(found, Verdict):
+        return found
     stale = ruff_stale_of(context, configs=configs, sources=sources)
     if isinstance(stale, Verdict):
         return stale
-    return lint_outcome(found.value, status=status, stale=stale)
+    return lint_outcome(found.findings, status=found.status, stale=stale)
 
 
 def relinted(context: Context, *, sources: Sequence[str]) -> Verdict:
     configs = lint_configs(context, sources=sources)
     if isinstance(configs, Err):
         return undecoded(context, check="lint", error=configs.error)
-    status = executed(
+    status = into(
         context,
         check="lint",
+        name="ruff.json",
         argv=ruff(
             context,
             command="check",
             config=configs.value.excepted,
-            flags=("--fix",),
+            flags=("--fix", "--output-format=json"),
         ),
     )
-    return exited(status, missing=NO_UVX)
+    if status != 1:
+        return exited(status, missing=NO_UVX)
+    found = lint_report(context, status=status)
+    if isinstance(found, Verdict):
+        return found
+    return told(
+        context,
+        check="lint",
+        outcome=reported(found.findings, status=found.status),
+    )
 
 
 def linted(context: Context, *, sources: Sequence[str]) -> Verdict:
