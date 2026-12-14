@@ -9,7 +9,17 @@ from checks.base.pins import PinName, Pins
 lazy from checks.plan.selection import Mode
 
 PLACEHOLDER: Final = "{}"
-MUTATION_TOOLS: Final = FrozenOrderedSet(("CARGO_MUTANTS", "STRYKER"))
+MUTATION_ONLY: Final = FrozenOrderedSet(("CARGO_MUTANTS", "STRYKER"))
+MUTATION_TOOLS: Final = FrozenOrderedSet((
+    *MUTATION_ONLY,
+    "UV",
+    "PYTHON",
+    "RUST",
+    "NEXTEST",
+    "NODE",
+    "VITEST",
+    "EFFECT",
+))
 
 
 @final
@@ -23,11 +33,9 @@ class Tool:
 def probed(mode: Mode, *, tools: Sequence[Tool]) -> FrozenList[Tool]:
     if mode == "verify":
         return FrozenList()
-    return FrozenList(
-        tool
-        for tool in tools
-        if mode == "mutate" or tool.pin not in MUTATION_TOOLS
-    )
+    if mode == "mutate":
+        return FrozenList(tool for tool in tools if tool.pin in MUTATION_TOOLS)
+    return FrozenList(tool for tool in tools if tool.pin not in MUTATION_ONLY)
 
 
 def at_pin(found: str, *, pin: str) -> bool:

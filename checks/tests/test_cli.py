@@ -1,19 +1,22 @@
+from dataclasses import replace
 from functools import partial
 from pathlib import Path
 from sys import executable
 from time import sleep
-from typing import Final
+from typing import Final, Unpack
 lazy from collections.abc import Sequence
 
 import pytest
 from standards_testkit.helpers import GIT, decode_json, entry
-from standards_testkit.runner import FakeLanguage, loadable
+from standards_testkit.runner import FakeLanguage, loadable, packaged
 from standards_testkit.shells import AT_PINS, cache_at, committed, faked, shell
 from standards_testkit.worktrees import write
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.result import Ok
 
 from checks.base.values import Failed, Passed, Reason, Skipped, Verdict
 from checks.cli import UNRATCHETED, commanded, ratchet
+from checks.languages.shared import SCC
 from checks.plan.declaration import (
     Check,
     Command,
@@ -23,10 +26,12 @@ from checks.plan.declaration import (
     UnreadableError,
     Whole,
 )
+from checks.plan.tools import Tool
 from checks.runtime.git import git
 from checks.runtime.pool import PAUSE
 from checks.runtime.process import SUBPROCESSES, run
 from checks.runtime.stream import CheckLine, RunResult
+lazy from checks.runtime.package import Project
 
 TIDY: Final = "tidy\n"
 FORMAT: Final = Check(
@@ -333,7 +338,18 @@ def test_run_and_verify_leave_mutation_out_of_the_gate(
     assert '"check":"mutation"' not in capsys.readouterr().out
 
 
-def test_mutate_runs_only_mutation_for_the_chosen_part(
+def volume_tools(_standards: str, **_: Unpack[Project]) -> Ok[FrozenList[Tool]]:
+    return Ok(FrozenList((SCC,)))
+
+
+def without_scc(invocation: Invocation) -> Finished:
+    program, *_ = invocation.argv
+    if program == "scc":
+        return Finished(status=127)
+    return AT_PINS.run(invocation)
+
+
+def test_mutate_runs_the_chosen_python_part_without_scc(
     tmp_path: Path,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
@@ -352,14 +368,15 @@ def test_mutate_runs_only_mutation_for_the_chosen_part(
         run=Whole(run=passing),
         checkers=FrozenList(),
     )
+    fake = FakeLanguage(declared=FrozenList((FORMAT, mutation)))
     known = FrozenOrderedDict({
-        "python": partial(
-            loadable,
-            FakeLanguage(declared=FrozenList((FORMAT, mutation))),
-        ),
+        "python": partial(Ok, replace(packaged(fake), tools=volume_tools)),
     })
     given = shell(
-        tmp_path, known=known, environment=cache_at(tmp_path / "cache")
+        tmp_path,
+        tools=faked(without_scc, "scc"),
+        known=known,
+        environment=cache_at(tmp_path / "cache"),
     )
     assert commanded(given, given=("mutate", "b")) == 0
     check, result = capsys.readouterr().out.splitlines()
