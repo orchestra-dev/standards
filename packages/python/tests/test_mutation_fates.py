@@ -8,11 +8,11 @@ from checks.base.mutation import (
     MutationSelection,
 )
 from checks.base.values import Finding
-lazy from checks.base.mutation import EffectiveCoverage
 from checks.plan.declaration import Definition
 from standards_testkit.helpers import ok
 from standards_testkit.worktrees import write
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+lazy from checks.base.mutation import EffectiveCoverage
 
 from standards_python.languages.mutation_fates import (
     CoverageMembership,

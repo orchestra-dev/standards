@@ -1016,9 +1016,9 @@ def ready_mutations(
 ) -> MutationWork | Verdict:
     effective = effective_coverage(context, unmutated=unmutated)
     recorded = (
-        recorded_membership(context, unmutated=unmutated)
-        if effective is None
-        else None
+        None
+        if effective is not None
+        else recorded_membership(context, unmutated=unmutated)
     )
     prepared = mutation_work(
         context.project,

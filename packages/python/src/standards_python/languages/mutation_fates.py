@@ -382,9 +382,12 @@ def measured_scope(
 ) -> int | None:
     prefix = mutant_prefix(score.definition)
     report = run.metadata.get(mutant_metadata(score.definition.path))
-    if not score.passes() or prefix is None or not isinstance(report, Ok):
-        return None
-    if not report.value.durations_by_key:
+    if (
+        not score.passes()
+        or prefix is None
+        or not isinstance(report, Ok)
+        or not report.value.durations_by_key
+    ):
         return None
     return ceil(
         sum(
