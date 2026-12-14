@@ -251,7 +251,7 @@ def checking_of(check: Check, *, session: Session, language: str) -> Checking:
     home = Path(session.run.home)
     outside = outside_commit(root=repository_root(session), home=home)
     tools = pinned(check.tools, session=session, toolchain=check.toolchain)
-    if isinstance(check.run, PerDefinition):
+    if check.name == MUTATION:
         tools |= FrozenOrderedDict({"mutation-policy": MUTATION_POLICY})
     return Checking(
         check=check_name(language, check=check.name),
@@ -890,7 +890,7 @@ def batch_checked(
     ran = budgeted(
         session,
         budget=min(budget, remaining),
-        measure=check.measure and deadline is None,
+        measure=check.measure and check.name != MUTATION,
         log=log_of(context, name=check.name),
         attempt=partial(
             executed,
