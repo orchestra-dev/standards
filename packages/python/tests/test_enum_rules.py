@@ -8,6 +8,7 @@ from std.collections import FrozenList
 
 from standards_python.rules.catalog import (
     DISPATCH_ON_A_KIND_FIELD,
+    MODULE_OBJECT_SENTINEL,
     PYTHON_RULES,
     RECORD_TAGGED_UNION_DISCRIMINATOR,
 )
@@ -142,7 +143,55 @@ def test_only_records_with_a_discriminator_and_nullable_fields_are_found(
 
 @pytest.mark.parametrize(
     "rule",
-    FrozenList((DISPATCH_ON_A_KIND_FIELD, RECORD_TAGGED_UNION_DISCRIMINATOR)),
+    FrozenList((
+        DISPATCH_ON_A_KIND_FIELD,
+        MODULE_OBJECT_SENTINEL,
+        RECORD_TAGGED_UNION_DISCRIMINATOR,
+    )),
 )
 def test_the_enum_rule_ids_accept_exceptions(rule: str) -> None:
     assert supported_kind(PYTHON_RULES, rule=rule, defined=()) == "rules"
+
+
+@pytest.mark.parametrize(
+    ("text", "locations"),
+    FrozenList((
+        ("MISSING = object()\nOTHER: Final = object()", ((1, 0), (2, 0))),
+        ("MISSING = OTHER = object()", ((1, 0),)),
+        (
+            (
+                "if condition:\n    if nested:\n        FIRST = object()\n"
+                "else:\n    SECOND: Final = object()"
+            ),
+            ((3, 8), (5, 4)),
+        ),
+        ("import builtins\nMISSING = builtins.object()", ((2, 0),)),
+        ("import builtins as bi\nMISSING = bi.object()", ((2, 0),)),
+        ("from builtins import object as make\nMISSING = make()", ((2, 0),)),
+        ("def object(): pass\nMISSING = object()", ()),
+        ("from elsewhere import object\nMISSING = object()", ()),
+        ("import builtins as bi\nbi = other\nMISSING = bi.object()", ()),
+        ("MISSING = object(arg)\nOTHER = object(key=arg)", ()),
+        ("def local():\n    missing = object()", ()),
+        ("async def local():\n    missing = object()", ()),
+        ("class Local:\n    missing = object()", ()),
+        ("MISSING = Missing.TOKEN\nEMPTY = Empty()\nMISSING: Final", ()),
+        ("MISSING = list()\nOTHER = (lambda: None)()", ()),
+    )),
+)
+def test_module_object_sentinels(
+    tmp_path: Path, text: str, locations: tuple[tuple[int, int], ...]
+) -> None:
+    file = tmp_path / "app.py"
+    tree = parse(text)
+    kinds = symbol_kinds(tree, file=file, root=tmp_path)
+
+    found = FrozenList(findings(tree, kinds=kinds, path=file))
+
+    assert FrozenList((item.line, item.column) for item in found) == locations
+    for item in found:
+        assert item.scope == MODULE_OBJECT_SENTINEL
+        assert "one-member enum" in item.message
+        assert "`is`" in item.message
+        assert "frozen record" in item.message
+        assert "`==`" in item.message

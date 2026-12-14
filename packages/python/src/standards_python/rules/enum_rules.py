@@ -1,6 +1,7 @@
 from ast import (
     AnnAssign,
     Assign,
+    AsyncFunctionDef,
     Attribute,
     BinOp,
     BitOr,
@@ -9,6 +10,7 @@ from ast import (
     Compare,
     Constant,
     Eq,
+    FunctionDef,
     In,
     Is,
     IsNot,
@@ -24,10 +26,11 @@ from ast import (
     Set,
     Subscript,
     Tuple,
+    iter_child_nodes,
     walk,
 )
 from typing import Final
-lazy from ast import expr, pattern
+lazy from ast import AST, expr, pattern
 lazy from collections.abc import Iterator, Mapping
 lazy from pathlib import PurePath
 
@@ -39,6 +42,7 @@ lazy from librarian.core.symbol_kinds import SymbolKinds
 
 from standards_python.rules.catalog import (
     DISPATCH_ON_A_KIND_FIELD,
+    MODULE_OBJECT_SENTINEL,
     RECORD_TAGGED_UNION_DISCRIMINATOR,
 )
 from standards_python.rules.source import Finding, dotted, name_of
@@ -67,8 +71,16 @@ DISCRIMINATOR_GUIDANCE: Final = Guided(
     ),
     topic=Topic.TYPES,
 )
+SENTINEL_GUIDANCE: Final = Guided(
+    note=(
+        "use a one-member enum and compare with `is`, or use a frozen record"
+        " and compare with `==`"
+    ),
+    topic=Topic.TYPES,
+)
 GUIDANCE: Final = FrozenOrderedDict({
     DISPATCH_ON_A_KIND_FIELD: DISPATCH_GUIDANCE,
+    MODULE_OBJECT_SENTINEL: SENTINEL_GUIDANCE,
     RECORD_TAGGED_UNION_DISCRIMINATOR: DISCRIMINATOR_GUIDANCE,
 })
 MIN_LITERAL_VALUES: Final = 2
@@ -298,6 +310,7 @@ def findings(
     kinds: SymbolKinds,
     path: PurePath,
 ) -> Iterator[Finding]:
+    yield from sentinel_findings(tree, kinds=kinds)
     assignments = module_assignments(tree)
     for node in walk(tree):
         if isinstance(node, ClassDef) and discriminator(node, kinds=kinds):
@@ -319,3 +332,31 @@ def findings(
                 message=DISPATCH,
                 guide=DISPATCH_GUIDANCE,
             )
+
+
+def sentinel_findings(node: AST, *, kinds: SymbolKinds) -> Iterator[Finding]:
+    match node:
+        case Assign(value=value) | AnnAssign(value=value):
+            if (
+                isinstance(value, Call)
+                and not value.args
+                and not value.keywords
+                and (factory := kinds.resolve(value.func)) is not None
+                and (factory.module, factory.name) == ("builtins", "object")
+            ):
+                yield Finding(
+                    line=node.lineno,
+                    column=node.col_offset,
+                    code=RULES,
+                    message=(
+                        "A module sentinel made with `object()` loses its identity"
+                        f" when copied between interpreters; fix: {SENTINEL_GUIDANCE.note}"
+                    ),
+                    scope=MODULE_OBJECT_SENTINEL,
+                    item=UNNAMED,
+                )
+        case ClassDef() | FunctionDef() | AsyncFunctionDef():
+            pass
+        case _:
+            for child in iter_child_nodes(node):
+                yield from sentinel_findings(child, kinds=kinds)
