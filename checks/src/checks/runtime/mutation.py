@@ -371,9 +371,8 @@ class RuntimeEvidence:
 def runtime_evidence(
     planned: Sequence[PlannedMutation], *, library: Opened, snapshot: Taken
 ) -> RuntimeEvidence | None:
-    if (
-        not (tests := runtime_tests(planned, library=library))
-        or not (stamp := runtime_snapshot(snapshot))
+    if not (tests := runtime_tests(planned, library=library)) or not (
+        stamp := runtime_snapshot(snapshot)
     ):
         return None
     keyed = library.keys.unit_keys(FrozenOrderedSet(tests.values()))
