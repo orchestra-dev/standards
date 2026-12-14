@@ -75,6 +75,7 @@ from checks.runtime import durations, measurements, notes, pool, process
 from checks.runtime.budget import OverBudgetError, bounded
 from checks.runtime.git import repository, resolved, top, tracks_modes
 from checks.runtime.keying import context_of, declared, project_of
+from checks.runtime.mutation import plan_mutations
 from checks.runtime.stream import Indexing, RunResult, check_line, emit
 from checks.runtime.units import (
     Batch,
@@ -97,6 +98,7 @@ from checks.runtime.units import (
     version_of,
 )
 lazy from checks.base.git_index import GitFailure
+lazy from checks.base.mutation import PlanMutations
 lazy from checks.base.sides import Files, Side
 lazy from checks.plan.command_checks import CommandCheck
 lazy from checks.plan.declaration import (
@@ -426,6 +428,7 @@ def stepped(host: Host, *, context: Context, name: str, run: WholeStep) -> Ran:
 class Chosen:
     selected: FrozenList[str]
     definitions: FrozenList[Definition] = field(default_factory=FrozenList)
+    plan_mutations: PlanMutations | None = None
     scopes: FrozenOrderedDict[str, str] = field(
         default_factory=FrozenOrderedDict,
     )
@@ -478,7 +481,7 @@ def attempted(
         case PerDefinition(run=run):
             return stepped(
                 host,
-                context=context,
+                context=replace(context, plan_mutations=chosen.plan_mutations),
                 name=check.name,
                 run=partial(run, definitions=chosen.definitions),
             )
@@ -771,10 +774,21 @@ def chosen_of(
             return Chosen(selected=file_ids(stale_in(scopes), part=part))
         case PerCase() | PerTest() | PerRule(), _:
             return Chosen(selected=FrozenList())
-        case PerMutant(), Opened(part=part):
+        case PerMutant(), Opened(keys=keys, part=part):
+            found = stale_in(scopes)
             return Chosen(
                 selected=FrozenList(),
-                definitions=definitions_in(stale_in(scopes), part=part),
+                definitions=definitions_in(found, part=part),
+                plan_mutations=partial(
+                    plan_mutations,
+                    keys=keys,
+                    part=part,
+                    commit=resolved(
+                        state.project.context.project, revision="HEAD"
+                    )
+                    or "",
+                    scopes=found,
+                ),
             )
         case _:
             return Chosen(selected=state.project.members)

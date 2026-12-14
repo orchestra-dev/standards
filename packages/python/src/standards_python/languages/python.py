@@ -59,9 +59,8 @@ from checks.runtime.process import appended, invoked, removed
 from checks.runtime.runner import log_of
 from checks.runtime.temp import TMPDIR
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
-from std.decode import decoded_json
 from std.record import record
-from std.result import Err, Ok, Result, collected
+from std.result import Err, Ok, Result
 from std.schema import Malformed
 lazy from checks.base.git_index import Entry, Snapshot
 lazy from checks.base.sides import Side
@@ -71,7 +70,19 @@ lazy from checks.runtime.package import Project
 lazy from checks.runtime.schemas import Decoders
 
 from standards_python.languages import profiles, units, unused
-from standards_python.languages.lexing import reworded_keys
+from standards_python.languages.mutation_fates import (
+    KILLERS,
+    KILLERS_DIR,
+    PREPARE,
+    MutationWork,
+    measured_scopes,
+    module_diffs,
+    module_metadata,
+    mutation_observations,
+    mutation_work,
+    reused,
+)
+from standards_python.languages.mutmut_coverage import mutation_coverage
 from standards_python.languages.payloads import decode_pyproject
 from standards_python.languages.sourced import (
     PYPROJECT,
@@ -133,12 +144,9 @@ from standards_python.rules.items import sources_items
 from standards_python.rules.module_reach import package_of
 from standards_python.rules.mutmut import (
     FunctionScore,
-    MutmutMetadata,
     MutmutRun,
     function_findings,
     judge_mutmut,
-    mutant_diffs,
-    mutant_metadata,
     mutant_patterns,
     mutmut_outcome,
     passing_functions,
@@ -799,38 +807,6 @@ def tests(context: Context) -> FrozenList[Check]:
     ))
 
 
-def survived(
-    context: Context,
-    *,
-    definitions: Sequence[Definition],
-) -> Result[FrozenList[FunctionScore], Malformed]:
-    modules = FrozenList(FrozenOrderedSet(each.path for each in definitions))
-    diffs = collected(
-        FrozenList(
-            decoded_json(text, schema=Mapping[str, str])
-            for text in texts(
-                context.project,
-                paths=map(mutant_diffs, modules),
-            ).values()
-        ),
-    )
-    if isinstance(diffs, Err):
-        return Err(diffs.error)
-    ran = MutmutRun(
-        metadata=FrozenOrderedDict(
-            (path, decoded_json(text, schema=MutmutMetadata))
-            for path, text in texts(
-                context.project,
-                paths=map(mutant_metadata, modules),
-            ).items()
-        ),
-        reworded=FrozenOrderedSet(
-            key for diff in diffs.value for key in reworded_keys(diff)
-        ),
-    )
-    return judge_mutmut(ran, definitions=definitions)
-
-
 def mutation_verdict(
     context: Context,
     *,
@@ -877,23 +853,84 @@ def mutated(
     if stop is not None:
         return stop
     run_mutants(context)
+    unmutated = FrozenList(map(escape, shell))
+    plan = prepare_mutations(
+        context, definitions=definitions, unmutated=unmutated
+    )
+    if isinstance(plan, Verdict):
+        return plan
+    work = plan
+    if work is not None and not work.selected:
+        return score_mutants(context, definitions=definitions, work=work)
     run_log = Path(context.logs, "mutmut-run")
     run_log.unlink(missing_ok=True)
+    killers = (
+        Path(mkdtemp(prefix="mutmut-killers.", dir=context.logs)).resolve()
+        if work is not None
+        else None
+    )
     status = appended(
         context,
         argv=mutmut_run(
-            FrozenList(map(escape, shell)),
-            patterns=patterns,
+            unmutated,
+            patterns=work.selected if work is not None else patterns,
             jobs=context.jobs,
+            plugin=KILLERS if killers is not None else None,
+            coverage=mutation_coverage(
+                work.plan, path=killers / "coverage.json"
+            )
+            if work is not None
+            and killers is not None
+            and all(key in work.plan.coverage for key in work.selected)
+            else None,
         ),
         log=str(run_log),
+        env=FrozenOrderedDict(((KILLERS_DIR, str(killers)),))
+        if killers is not None
+        else None,
     )
     return mutants_judged(
         context,
         definitions=definitions,
         status=status,
-        run_log=run_log,
+        work=work,
+        killers=killers,
     )
+
+
+def prepare_mutations(
+    context: Context,
+    *,
+    definitions: Sequence[Definition],
+    unmutated: Sequence[str],
+) -> MutationWork | Verdict | None:
+    plan_mutations = context.plan_mutations
+    if plan_mutations is None:
+        return None
+    modules = FrozenOrderedSet(each.path for each in definitions)
+    status = executed(
+        context,
+        check="mutation",
+        argv=(
+            *UV_RUN,
+            "python",
+            PREPARE,
+            str(context.jobs),
+            *unmutated,
+            "--",
+            *modules,
+        ),
+    )
+    if status:
+        return FAILED
+    prepared = mutation_work(
+        context.project,
+        definitions=definitions,
+        plan_mutations=plan_mutations,
+    )
+    if isinstance(prepared, Err):
+        return undecoded(context, check="mutation", error=prepared.error)
+    return prepared.value
 
 
 def run_mutants(context: Context) -> None:
@@ -913,16 +950,17 @@ def mutants_judged(
     *,
     definitions: Sequence[Definition],
     status: int,
-    run_log: Path,
+    work: MutationWork | None,
+    killers: Path | None,
 ) -> Verdict:
-    told_run = run_log.read_bytes()
+    told_run = Path(context.logs, "mutmut-run").read_bytes()
     with Path(log_of(context, name="mutation")).open("ab") as log:
         _ = log.write(told_run)
-    if NOTHING_MATCHES in told_run:
+    if NOTHING_MATCHES in told_run and work is None:
         return Verdict(status=Passed())
     if status:
         return FAILED
-    diffed = executed(
+    if work is None and executed(
         context,
         check="mutation",
         argv=(
@@ -932,13 +970,51 @@ def mutants_judged(
             MUTMUT_DIFFS,
             *FrozenOrderedSet(each.path for each in definitions),
         ),
-    )
-    if diffed:
+    ):
         return FAILED
-    judged = survived(context, definitions=definitions)
+    return score_mutants(
+        context, definitions=definitions, work=work, killers=killers
+    )
+
+
+def score_mutants(
+    context: Context,
+    *,
+    definitions: Sequence[Definition],
+    work: MutationWork | None,
+    killers: Path | None = None,
+) -> Verdict:
+    modules = FrozenList(FrozenOrderedSet(each.path for each in definitions))
+    diffs = module_diffs(context.project, modules=modules)
+    if isinstance(diffs, Err):
+        return undecoded(context, check="mutation", error=diffs.error)
+    ran = MutmutRun(
+        metadata=reused(
+            module_metadata(context.project, modules=modules), work=work
+        ),
+        reworded=diffs.value.reworded,
+    )
+    judged = judge_mutmut(ran, definitions=definitions)
     if isinstance(judged, Err):
         return undecoded(context, check="mutation", error=judged.error)
-    return mutation_verdict(context, scores=judged.value)
+    if work is not None and killers is not None:
+        work.plan.observe(
+            mutation_observations(
+                ran,
+                definitions=definitions,
+                selected=FrozenOrderedSet(work.selected),
+                killers=killers,
+            )
+        )
+    return replace(
+        mutation_verdict(context, scores=judged.value),
+        duration_by_scope=measured_scopes(judged.value, run=ran, work=work),
+        unrun=FrozenOrderedDict(
+            (each.definition.scope, Reason(text=unfinished.text()))
+            for each in judged.value
+            if (unfinished := next(iter(each.unjudged()), None)) is not None
+        ),
+    )
 
 
 def mutation(context: Context, *, sources: Sequence[str]) -> FrozenList[Check]:

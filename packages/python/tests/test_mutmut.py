@@ -24,8 +24,10 @@ from standards_python.rules.mutmut import (
     judge_mutmut,
     mutant_patterns,
     mutant_prefix,
+    mutation_candidates,
     mutmut_outcome,
     passing_functions,
+    replacement_text,
     status_of,
 )
 
@@ -190,7 +192,14 @@ def test_an_untested_mutant_leaves_its_function_passing() -> None:
 
 @pytest.mark.parametrize(
     "status",
-    FrozenList(("not checked", "check was interrupted by user", "skipped")),
+    FrozenList((
+        "not checked",
+        "check was interrupted by user",
+        "skipped",
+        "timeout",
+        "segfault",
+        "suspicious",
+    )),
 )
 def test_an_unfinished_mutant_is_incomplete(status: str) -> None:
     assert MutmutResult(key=KEY, status=status).incomplete()
@@ -198,7 +207,7 @@ def test_an_unfinished_mutant_is_incomplete(status: str) -> None:
 
 @pytest.mark.parametrize(
     "status",
-    FrozenList(("survived", "no tests", "timeout")),
+    FrozenList(("survived", "no tests", "killed")),
 )
 def test_a_finished_mutant_is_complete(status: str) -> None:
     assert not MutmutResult(key=KEY, status=status).incomplete()
@@ -208,10 +217,10 @@ def test_a_finished_mutant_is_complete(status: str) -> None:
     ("status", "fate"),
     FrozenList((
         ("killed", "killed"),
-        ("timeout", "killed"),
+        ("timeout", None),
         ("caught by type check", "killed"),
         ("survived", "survived"),
-        ("suspicious", "survived"),
+        ("suspicious", None),
         ("no tests", "uncovered"),
         ("not checked", None),
     )),
@@ -335,3 +344,47 @@ def test_a_function_without_mutants_passes() -> None:
     found = definition(path, "f")
     judged = judged_mutmut(mutmut_run(metadata), definitions=(found,))
     assert passing_functions(judged) == (found.scope,)
+
+
+def test_mutation_candidates_use_source_order_and_exact_changed_text() -> None:
+    path = "src/app/core.py"
+    first = "app.core.x_f__mutmut_9"
+    second = "app.core.x_f__mutmut_2"
+    metadata = MutmutMetadata(
+        exit_code_by_key=FrozenOrderedDict(((second, None), (first, None))),
+        source_span_by_key=FrozenOrderedDict((
+            (second, (4, 15, 4, 16)),
+            (first, (4, 11, 4, 12)),
+        )),
+    )
+    found = mutation_candidates(
+        definition(path, "f"),
+        metadata=metadata,
+        text="\n\ndef f():\n    return 1 + 1\n",
+        diffs=FrozenOrderedDict((
+            (
+                second,
+                "--- a\n+++ a\n@@ -1,2 +1,2 @@\n def f():\n-    return 1 + 1\n+    return 1 + 2",
+            ),
+            (
+                first,
+                "--- a\n+++ a\n@@ -1,2 +1,2 @@\n def f():\n-    return 1 + 1\n+    return 2 + 1",
+            ),
+        )),
+    )
+    assert FrozenList(
+        (each.key, each.replaced, each.replacement) for each in found
+    ) == (
+        (first, "1", "2"),
+        (second, "1", "2"),
+    )
+
+
+def test_replacement_preserves_the_unchanged_text_inside_the_source_span() -> (
+    None
+):
+    diff = (
+        "--- a\n+++ a\n@@ -1,2 +1,2 @@\n def f(value):\n"
+        "-    return value + 1\n+    return value - 1"
+    )
+    assert replacement_text(diff, replaced="value + 1") == "value - 1"

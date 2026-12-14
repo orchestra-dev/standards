@@ -43,6 +43,7 @@ from librarian.core.tree import (
 from librarian.core.units import (
     Check,
     Composed,
+    EveryMutation,
     InFile,
     InPart,
     Local,
@@ -99,7 +100,6 @@ lazy from checks.plan.units import (
 
 MOUNTED: Final = RepoPath(parts=FrozenList((DEPENDENCIES,)))
 WHOLE_FILE: Final = ""
-EVERY_MUTANT: Final = "*"
 
 
 @final
@@ -454,7 +454,7 @@ def mutants_in(
     kinds: Container[SymbolKind],
 ) -> FrozenList[Subject]:
     return FrozenList(
-        Mutant(symbol=symbol, mutation=EVERY_MUTANT)
+        Mutant(symbol=symbol, mutation=EveryMutation())
         for file in files
         if file.role is Role.SOURCE
         for symbol in symbols_of(keys, file=file)

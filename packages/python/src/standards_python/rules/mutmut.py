@@ -6,7 +6,7 @@ lazy from collections.abc import Mapping, Sequence
 
 from checks.base import values
 from checks.base.imports import source
-from checks.base.mutation import Fate, Tally, tallied
+from checks.base.mutation import Candidate, Fate, Tally, tallied
 from checks.base.values import Outcome
 from std.collections import (
     FrozenList,
@@ -57,6 +57,87 @@ def mutant_patterns(definitions: Sequence[Definition]) -> FrozenList[str]:
 @record
 class MutmutMetadata:
     exit_code_by_key: Mapping[str, int | None]
+    source_span_by_key: Mapping[str, tuple[int, int, int, int]] = field(
+        default_factory=FrozenOrderedDict
+    )
+    durations_by_key: Mapping[str, float] = field(
+        default_factory=FrozenOrderedDict
+    )
+
+
+def source_span(text: Sequence[str], span: tuple[int, int, int, int]) -> str:
+    first, start, last, end = span
+    if first == last:
+        return text[first - 1][start:end]
+    return "".join((
+        text[first - 1][start:],
+        *text[first : last - 1],
+        text[last - 1][:end],
+    ))
+
+
+def prefix_length(text: str, *, matching: str) -> int:
+    return next(
+        (
+            index
+            for index, (left, right) in enumerate(
+                zip(text, matching, strict=False)
+            )
+            if left != right
+        ),
+        min(len(text), len(matching)),
+    )
+
+
+def replacement_text(diff: str, *, replaced: str) -> str | None:
+    old = diff_side(diff, marker="-", layout=True)
+    new = diff_side(diff, marker="+", layout=True)
+    prefix = prefix_length(old, matching=new)
+    suffix = prefix_length(old[prefix:][::-1], matching=new[prefix:][::-1])
+    old_end = len(old) - suffix
+    removed = old[prefix:old_end]
+    inserted = new[prefix : len(new) - suffix]
+    placements = FrozenList(
+        (replaced[:start], replaced[start + len(removed) :])
+        for start in range(len(replaced) - len(removed) + 1)
+        if replaced.startswith(removed, start)
+        and old[:prefix].endswith(replaced[:start])
+        and old[old_end:].startswith(replaced[start + len(removed) :])
+    )
+    match placements:
+        case [(left, right)]:
+            return f"{left}{inserted}{right}"
+        case _:
+            return None
+
+
+def mutation_candidates(
+    definition: Definition,
+    *,
+    metadata: MutmutMetadata,
+    text: str,
+    diffs: Mapping[str, str],
+) -> FrozenList[Candidate]:
+    prefix = mutant_prefix(definition)
+    lines = text.splitlines(keepends=True)
+    return FrozenList(
+        Candidate(
+            key=key,
+            scope=definition.scope,
+            replaced=replaced,
+            replacement=replacement,
+        )
+        for key, span in sorted(
+            metadata.source_span_by_key.items(),
+            key=lambda pair: (pair[1], int(pair[0].rpartition(NUMBERED)[2])),
+        )
+        if prefix is not None and key.startswith(prefix)
+        if (diff := diffs.get(key))
+        if 1 <= span[0] <= span[2] <= len(lines)
+        if (replaced := source_span(lines, span))
+        if (replacement := replacement_text(diff, replaced=replaced))
+        is not None
+    )
 
 
 def mutant_metadata(path: str) -> str:
@@ -90,17 +171,17 @@ STATUS_BY_EXIT_CODE: Final[FrozenOrderedDict[int | None, str]] = (
 )
 FATE_BY_STATUS: Final[FrozenOrderedDict[str, Fate]] = FrozenOrderedDict({
     KILLED: "killed",
-    "timeout": "killed",
-    "segfault": "killed",
     "caught by type check": "killed",
     "survived": "survived",
-    "suspicious": "survived",
     "no tests": "uncovered",
 })
 INCOMPLETE: Final = FrozenOrderedSet((
     "not checked",
     "check was interrupted by user",
     "skipped",
+    "timeout",
+    "segfault",
+    "suspicious",
 ))
 
 TEXT: Final = FrozenOrderedSet(("STRING", "FSTRING_MIDDLE", "TSTRING_MIDDLE"))
@@ -118,12 +199,11 @@ class Lexeme:
     text: str
 
 
-def diff_side(diff: str, *, marker: str) -> str:
-    return "".join(
-        f"{line[1:].lstrip()}\n"
-        for line in diff.splitlines()[2:]
-        if line[:1] in {" ", marker}
+def diff_side(diff: str, *, marker: str, layout: bool = False) -> str:
+    lines = (
+        line[1:] for line in diff.splitlines()[2:] if line[:1] in {" ", marker}
     )
+    return "".join(f"{line if layout else line.lstrip()}\n" for line in lines)
 
 
 def code(lexemes: Sequence[Lexeme]) -> FrozenList[Lexeme]:
@@ -159,7 +239,7 @@ class MutmutResult:
         return f"{self.key}: {self.status}"
 
     def incomplete(self) -> bool:
-        return self.status in INCOMPLETE
+        return not self.reworded and self.status in INCOMPLETE
 
     def fate(self) -> Fate | None:
         return None if self.reworded else FATE_BY_STATUS.get(self.status)
