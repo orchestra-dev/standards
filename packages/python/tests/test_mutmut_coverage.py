@@ -4,6 +4,7 @@ import pytest
 from std.collections import FrozenList, FrozenOrderedDict
 
 from standards_python.languages.mutmut_coverage_runner import (
+    compatible_pytest_args,
     ordered_tests,
     read_coverage,
     read_dynamic,
@@ -55,3 +56,19 @@ def test_incomplete_native_stats_cannot_prove_effective_coverage(
     path = tmp_path / "native-cache.json"
     _ = path.write_text('{"version": 2, "tests": {}}', encoding="utf-8")
     assert read_dynamic(path) is None
+
+
+def test_recorded_coverage_accepts_only_controlled_pytest_options() -> None:
+    assert compatible_pytest_args(
+        ("-p", "mutmut_killers", "--hypothesis-profile=mutation"),
+    )
+    assert compatible_pytest_args(("--hypothesis-profile", "mutation"))
+    assert not compatible_pytest_args(
+        (
+            "-p",
+            "mutmut_killers",
+            "--hypothesis-profile=mutation",
+            "--backend=stub",
+        ),
+    )
+    assert not compatible_pytest_args(("-o", "pythonpath=alternate"))

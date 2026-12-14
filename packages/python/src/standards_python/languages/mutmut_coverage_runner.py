@@ -86,6 +86,22 @@ def ordered_tests(
     return sorted(tests, key=lambda node: ranked(node, ranking=ranking))
 
 
+def compatible_pytest_args(arguments: Sequence[str]) -> bool:
+    match arguments:
+        case []:
+            return True
+        case ["-p", "mutmut_killers", *rest]:
+            return compatible_pytest_args(rest)
+        case ["--hypothesis-profile", profile, *rest] if not profile.startswith(
+            "-"
+        ):
+            return compatible_pytest_args(rest)
+        case [option, *rest] if option.startswith("--hypothesis-profile="):
+            return compatible_pytest_args(rest)
+        case _:
+            return False
+
+
 def read_coverage(path: Path, *, mutant_names: Sequence[str]) -> Coverage:
     data = cast("Coverage", loads(path.read_text(encoding="utf-8")))
     if data.get("version") == VERSION and sorted(data.get("tests")) == sorted(
@@ -208,7 +224,13 @@ class CoverageRun:
 
     def confirmed_recording(self, runner: MutantRunner) -> bool:
         recorded = self.recorded
-        if recorded is None or config().pytest_add_cli_args_stats_run:
+        options = config()
+        if (
+            recorded is None
+            or options.pytest_add_cli_args_stats_run
+            or options.pytest_add_cli_args_test_selection
+            or not compatible_pytest_args(options.pytest_add_cli_args)
+        ):
             return False
         set_mutant_under_test("list_all_tests")
         if sorted(runner.list_all_tests().ids) != sorted(
@@ -305,7 +327,8 @@ class CoverageRun:
                     (test, timings.get(test, 0.0)) for test in tests
                 )
             self.forced_fail(runner)
-        save_stats()
+        if not self.from_recording:
+            save_stats()
 
 
 @final
