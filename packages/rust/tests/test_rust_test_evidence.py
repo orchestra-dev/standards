@@ -229,23 +229,29 @@ def test_mutation_reports_only_functions_with_completed_trials(
         ("third", "try_5", "Timeout"),
         ("fourth", "try_6", "Unviable"),
     ))
-    mutants = FrozenList(
-        FrozenOrderedDict({
-            "file": "src/core.rs",
-            "name": name,
-            "package": "app",
-            "function": FrozenOrderedDict({"function_name": function}),
-        })
-        for function, name, _ in cases
+    prepared = FrozenList(
+        (
+            FrozenOrderedDict({
+                "file": "src/core.rs",
+                "name": name,
+                "package": "app",
+                "function": FrozenOrderedDict({"function_name": function}),
+            }),
+            summary,
+        )
+        for function, name, summary in cases
     )
+    mutants = FrozenList(mutant for mutant, _ in prepared)
     trials = FrozenList(
         FrozenOrderedDict({
             "scenario": FrozenOrderedDict({"Mutant": mutant}),
             "summary": summary,
         })
-        for mutant, (_, _, summary) in zip(mutants, cases, strict=True)
+        for mutant, summary in prepared
     )
-    reported = FrozenList((*trials, trials[0])) if duplicate else trials
+    reported = (
+        FrozenList((*trials, next(iter(trials)))) if duplicate else trials
+    )
     outcome = mutated(
         FrozenOrderedDict({
             "mutants.json": dumps(mutants, default=dict),
