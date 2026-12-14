@@ -36,7 +36,6 @@ from standards_python.languages import units
 from standards_python.languages.python import (
     HOME,
     LANGUAGE,
-    MUTMUT_DIFFS,
     NO_FORK,
     NO_LOCK,
     NO_UV,
@@ -1034,7 +1033,7 @@ def test_mutation_runs_only_the_mutants_of_the_functions_it_is_given(
     assert run.endswith(
         "mutmut_runner.py -- --max-children 1 app.core.x_f__mutmut_* app.core.xǁBoxǁput__mutmut_*"
     )
-    assert diffs == f"run --frozen -q python -c {MUTMUT_DIFFS} src/app/core.py"
+    assert diffs.endswith("mutmut_prepare.py --diffs src/app/core.py")
     assert "mutmut ran" in log(given, check="mutation")
     assert "app.core.x_f__mutmut_1: survived" in log(given, check="mutation")
     assert "src/app/core.py::f: 1 killed, 1 survived, 0 untested" in log(

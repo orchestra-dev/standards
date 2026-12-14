@@ -219,13 +219,15 @@ def function_selectors(
 
 
 def effective_mutants(
-    identified: Sequence[str], *, effective: EffectiveCoverage | None
+    identified: Iterable[str], *, effective: EffectiveCoverage | None
 ) -> EffectiveCoverage | None:
-    if effective is None:
-        return None
-    return FrozenOrderedDict(
-        (key, function_selectors(key, effective=effective))
-        for key in identified
+    return (
+        FrozenOrderedDict(
+            (key, function_selectors(key, effective=effective))
+            for key in identified
+        )
+        if effective is not None
+        else None
     )
 
 
@@ -251,7 +253,7 @@ def mutation_work(
         for each in definitions
         if isinstance(found := metadata.get(mutant_metadata(each.path)), Ok)
     )
-    identified = FrozenList(
+    identified = FrozenOrderedSet(
         key
         for each, data in known
         for key in relevant_mutants(

@@ -221,15 +221,6 @@ FINDS_RECORDER: Final = (
     "import importlib.util, sys;"
     f" sys.exit(importlib.util.find_spec({RECORDER!r}) is None)"
 )
-MUTMUT_DIFFS: Final = (
-    "import json, sys; from pathlib import Path;"
-    " from mutmut.mutation.diff_apply import get_diff_for_mutant as diff;"
-    " metas = {path: Path(f'mutants/{path}.meta') for path in sys.argv[1:]};"
-    " [Path(f'mutants/{path}.diffs').write_text(json.dumps({"
-    "key: diff(key, path=path)"
-    " for key in json.loads(meta.read_text())['exit_code_by_key']}))"
-    " for path, meta in metas.items() if meta.is_file()]"
-)
 NOTHING_MATCHES: Final = b"Filtered for specific mutants, but nothing matches"
 MUTANTS_RUN: Final = "mutants/checks-run"
 MUTANT_INPUTS: Final = "mutants/checks-generation-inputs"
@@ -1094,8 +1085,8 @@ def mutants_judged(
         argv=(
             *UV_RUN,
             "python",
-            "-c",
-            MUTMUT_DIFFS,
+            PREPARE,
+            "--diffs",
             *FrozenOrderedSet(each.path for each in definitions),
         ),
     ):

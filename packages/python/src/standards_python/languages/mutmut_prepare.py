@@ -1,11 +1,10 @@
 from collections.abc import Sequence
-from importlib import import_module
 from importlib.metadata import version
 from json import dumps
 from pathlib import Path
 from sys import argv
 from tempfile import NamedTemporaryFile
-from typing import Protocol, cast
+from typing import TYPE_CHECKING
 
 from mutmut.__main__ import create_mutants, store_lines_covered_by_tests
 from mutmut.configuration import config
@@ -18,20 +17,17 @@ from mutmut.utils.file_utils import (
     setup_source_paths,
 )
 
-
-class MutationGenerator(Protocol):
-    @staticmethod
-    def install() -> None: ...
+if TYPE_CHECKING:
+    from standards_python.languages import mutmut_runner
+else:
+    lazy import mutmut_runner
 
 
 def generated(*, jobs: int, excluded: Sequence[str], marker: Path) -> None:
     if marker.is_file():
         return
     config().do_not_mutate.extend(excluded)
-    generator = cast(
-        "MutationGenerator", cast("object", import_module("mutmut_runner"))
-    )
-    generator.install()
+    mutmut_runner.install()
     set_mutant_under_test("mutant_generation")
     Path("mutants").mkdir(exist_ok=True)
     copy_src_dir()
@@ -88,6 +84,10 @@ def prepare(
 
 def main() -> None:
     _, jobs, *paths = argv
+    if jobs == "--diffs":
+        for name in paths:
+            prepared_diffs(Path(name))
+        return
     separator = paths.index("--")
     prepare(
         jobs=int(jobs),

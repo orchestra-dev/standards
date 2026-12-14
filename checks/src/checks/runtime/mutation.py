@@ -24,11 +24,8 @@ lazy from checks.runtime.units import Opened
 
 
 def exact_in(
-    unit: Unit, *, ordered: Sequence[Candidate]
+    unit: Unit, *, subject: Mutant, ordered: Sequence[Candidate]
 ) -> FrozenList[tuple[str, Unit]]:
-    subject = unit.subject
-    if not isinstance(subject, Mutant):
-        return FrozenList()
     names = FrozenOrderedDict(
         (index, each.key) for index, each in enumerate(ordered)
     )
@@ -38,10 +35,11 @@ def exact_in(
     )
     return FrozenList(
         (
-            names[index],
+            name,
             replace(unit, subject=replace(subject, mutation=mutation)),
         )
         for index, mutation in enumerate(changes)
+        if (name := names.get(index)) is not None
     )
 
 
@@ -51,7 +49,8 @@ def exact_scope(
     return FrozenList(
         entry
         for unit in scope.keys
-        for entry in exact_in(unit, ordered=ordered)
+        if isinstance(subject := unit.subject, Mutant)
+        for entry in exact_in(unit, subject=subject, ordered=ordered)
     )
 
 
@@ -139,7 +138,7 @@ def covered_keys(
         selected_test(node, units=salted, part=part) for node in ordered
     )
     kills = FrozenOrderedDict(
-        (unit, salted[unit]) for unit in members if unit is not None
+        (unit, key) for unit, key in salted.items() if unit in members
     )
     full = known.full
     complete = None not in members and isinstance(full, str)
@@ -209,17 +208,36 @@ def kept_mutations(
     units: Mapping[str, Unit],
     keys: Keys,
 ) -> FrozenOrderedDict[str, Literal["killed", "survived"]]:
+    available = FrozenOrderedDict(
+        (unit, found)
+        for name, unit in units.items()
+        if (found := known.get(name)) is not None
+    )
     kept = keys.kept(
         FrozenOrderedDict(
-            (units[name], found.keyed) for name, found in known.items()
+            (unit, found.keyed) for unit, found in available.items()
         )
     )
     return FrozenOrderedDict(
-        (name, "killed" if isinstance(fate, Killed) else "survived")
-        for name, entry in known.items()
-        if (fate := kept.get(units[name])) is not None
-        if isinstance(fate, Killed) or entry.complete
+        (name, outcome)
+        for name, unit in units.items()
+        if (outcome := kept_status(kept.get(unit), known=available.get(unit)))
+        is not None
     )
+
+
+def kept_status(
+    fate: Killed | Survived | None,
+    *,
+    known: CoveredKeys | None,
+) -> Literal["killed", "survived"] | None:
+    match fate:
+        case Killed():
+            return "killed"
+        case Survived() if known is not None and known.complete:
+            return "survived"
+        case _:
+            return None
 
 
 def keyed_mutations(

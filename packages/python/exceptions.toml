@@ -95,3 +95,8 @@ path = "src/standards_python/languages/mutmut_coverage_runner.py"
 rule = "unused"
 names = ["discover_stats.stats_time", "CoverageRun.load.stats_time", "configure_pytest.run_forced_fail", "install.collect_or_load_stats"]
 reason = "Mutmut reads these state fields and calls the installed adapter methods from its own process."
+
+[[exception]]
+path = "src/standards_python/languages/mutmut_prepare.py"
+rule = "static-imports"
+reason = "The script executes by path in the target environment and imports its sibling directly. The type checker uses the package-qualified import."

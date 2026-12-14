@@ -95,9 +95,9 @@ def test_work_runs_only_mutants_without_kept_fates(tmp_path: Path) -> None:
     found = reused(
         module_metadata(str(tmp_path), modules=("src/app.py",)), work=work
     )
-    assert ok(
-        found["mutants/src/app.py.meta"]
-    ).exit_code_by_key == FrozenOrderedDict((
+    loaded = found.get("mutants/src/app.py.meta")
+    assert loaded is not None
+    assert ok(loaded).exit_code_by_key == FrozenOrderedDict((
         (survived, 0),
         (killed, 1),
         (stale, None),
@@ -107,8 +107,11 @@ def test_work_runs_only_mutants_without_kept_fates(tmp_path: Path) -> None:
 def test_observations_keep_confirmed_fates_and_leave_unknown_results_unrecorded(
     tmp_path: Path,
 ) -> None:
-    killed, survived, timeout, crashed, unrun = (
-        f"app.x_f__mutmut_{n}" for n in range(1, 6)
+    killed, survived = "app.x_f__mutmut_1", "app.x_f__mutmut_2"
+    timeout, crashed, unrun = (
+        "app.x_f__mutmut_3",
+        "app.x_f__mutmut_4",
+        "app.x_f__mutmut_5",
     )
     node = "tests/test_app.py::test_f[case::extra]"
     write(
