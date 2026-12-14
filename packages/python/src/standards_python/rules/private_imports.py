@@ -9,6 +9,7 @@ from std.collections import (
     FrozenList,
     FrozenOrderedDict,
     FrozenOrderedSet,
+    OrderedSet,
     grouped,
 )
 from std.record import record
@@ -33,7 +34,7 @@ class Package:
 def project_of(
     path: PurePosixPath,
     *,
-    manifests: FrozenOrderedSet[PurePosixPath],
+    manifests: OrderedSet[PurePosixPath],
 ) -> PurePosixPath:
     return next(
         (folder for folder in path.parents if folder in manifests),
@@ -45,7 +46,7 @@ def source_package(
     path: PurePosixPath,
     *,
     project: PurePosixPath,
-    files: FrozenOrderedSet[PurePosixPath],
+    files: OrderedSet[PurePosixPath],
 ) -> Package | None:
     relative = path.relative_to(project)
     match relative.parts:
@@ -64,9 +65,9 @@ def module_name(owned: tuple[str, Package]) -> str:
 
 
 def module_packages(
-    files: FrozenOrderedSet[PurePosixPath],
+    files: OrderedSet[PurePosixPath],
     *,
-    manifests: FrozenOrderedSet[PurePosixPath],
+    manifests: OrderedSet[PurePosixPath],
 ) -> FrozenOrderedDict[str, FrozenOrderedSet[Package]]:
     sources = FrozenList(
         (
@@ -92,47 +93,53 @@ def module_packages(
     )
 
 
+def test_packages(
+    relative: PurePosixPath,
+    *,
+    local: OrderedSet[Package],
+) -> OrderedSet[Package]:
+    match relative.parts:
+        case (folder, name, _, *_) if folder in TEST_FOLDERS:
+            named = FrozenOrderedSet(
+                package for package in local if package.directory.name == name
+            )
+            return named or local
+        case (folder, _, *_) if folder in TEST_FOLDERS:
+            return local
+        case _:
+            return (
+                local
+                if relative.parent == PurePosixPath()
+                else FrozenOrderedSet()
+            )
+
+
 def test_owns(
     path: PurePosixPath,
     *,
     owner: Package,
-    packages: FrozenOrderedSet[Package],
-    manifests: FrozenOrderedSet[PurePosixPath],
+    packages: OrderedSet[Package],
+    manifests: OrderedSet[PurePosixPath],
 ) -> bool:
     if (
         PYTHON_CODE.side(path.as_posix()) != "tests"
         or project_of(path, manifests=manifests) != owner.project
     ):
         return False
-    if path.is_relative_to(owner.directory):
-        return True
-    relative = path.relative_to(owner.project)
-    match relative.parts:
-        case (folder, name, _, *_) if folder in TEST_FOLDERS:
-            named = FrozenOrderedSet(
-                package
-                for package in packages
-                if package.project == owner.project
-                and package.directory.name == name
-            )
-            if named:
-                return named == {owner}
-        case (folder, _, *_) if folder in TEST_FOLDERS:
-            pass
-        case _:
-            if relative.parent != PurePosixPath():
-                return False
-    return FrozenOrderedSet(
+    local = FrozenOrderedSet(
         package for package in packages if package.project == owner.project
-    ) == {owner}
+    )
+    return path.is_relative_to(owner.directory) or test_packages(
+        path.relative_to(owner.project), local=local
+    ) == FrozenOrderedSet((owner,))
 
 
 def allowed_import(
     finding: Finding,
     *,
     modules: Mapping[str, FrozenOrderedSet[Package]],
-    packages: FrozenOrderedSet[Package],
-    manifests: FrozenOrderedSet[PurePosixPath],
+    packages: OrderedSet[Package],
+    manifests: OrderedSet[PurePosixPath],
 ) -> bool:
     if finding.rule != PRIVATE_IMPORT or finding.path is None:
         return False
