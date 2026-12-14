@@ -279,6 +279,11 @@ def failing_findings(score: FunctionScore) -> FrozenList[values.Finding]:
 
 def mutmut_outcome(scores: Sequence[FunctionScore]) -> Outcome:
     return Outcome(
+        survivors=FrozenOrderedDict(
+            (score.definition.scope, score.tally.survived)
+            for score in scores
+            if score.passes()
+        ),
         lines=FrozenList((
             *(score.line() for score in scores),
             *(result.text() for score in scores for result in score.missed),

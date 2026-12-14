@@ -71,7 +71,7 @@ from checks.plan.selection import (
 )
 from checks.plan.units import PerCase, PerMutant, PerRule, PerTest
 from checks.plan.verdicts import explained, verdict_of
-from checks.runtime import durations, notes, pool, process
+from checks.runtime import durations, measurements, notes, pool, process
 from checks.runtime.budget import OverBudgetError, bounded
 from checks.runtime.git import repository, resolved, top, tracks_modes
 from checks.runtime.keying import context_of, declared, project_of
@@ -700,6 +700,15 @@ def concluded(
         state=timed(session, state=state, name=reached.name, ran=charged),
         results=results,
     )
+    if counts := charged.verdict.survivors:
+        try:
+            measurements.write(session.run, repo=session.repo, survivors=counts)
+        except OSError as error:
+            return replace(
+                told,
+                errors=told.errors
+                + FrozenList((f"mutation telemetry: {error}",)),
+            )
     return remembered(session, state=told, reached=reached, ran=charged)
 
 
