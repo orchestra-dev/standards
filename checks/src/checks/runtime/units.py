@@ -979,7 +979,8 @@ def settled(
     for each in ran.after:
         place = place_of(each)
         unchanged = recorded or before.get(each.scope) == each.keys
-        if each.keys and place in own and unchanged:
+        ran_here = place in own and each.scope not in ran.verdict.unrun
+        if each.keys and ran_here and unchanged:
             yield (
                 each,
                 Passed()
@@ -1044,13 +1045,16 @@ def subjects_in(keyed: Iterable[Keyed]) -> FrozenList[Subject]:
     )
 
 
-def test_ids(keyed: Iterable[Keyed], *, part: Part) -> FrozenList[str]:
-    return FrozenList(
-        FrozenOrderedSet(
-            found
-            for subject in subjects_in(keyed)
-            if (found := test_id(subject, part=part)) is not None
-        ),
+def test_scopes(
+    keyed: Iterable[Keyed],
+    *,
+    part: Part,
+) -> FrozenOrderedDict[str, str]:
+    return FrozenOrderedDict(
+        (found, each.scope)
+        for each in keyed
+        for subject in subjects_in((each,))
+        if (found := test_id(subject, part=part)) is not None
     )
 
 

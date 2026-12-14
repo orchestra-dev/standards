@@ -8,7 +8,7 @@ from typing import Final, final
 
 import pytest
 from checks.base.schema import EMPTY_MAPPING
-from checks.base.values import Failed, Finding, Passed, Verdict
+from checks.base.values import Failed, Finding, Passed, Reason, Verdict
 from checks.languages.shared import NO_UVX
 from checks.plan.declaration import (
     Command,
@@ -42,6 +42,7 @@ from standards_python.languages.python import (
     NO_UV,
     NOTHING_MATCHES,
     RECORDER,
+    USAGE_ERROR,
     checks,
     formatted_text,
     locked,
@@ -128,6 +129,8 @@ class Fake:
     mutants: Path | None = None
     meta: tuple[str, str] | None = None
     workspace: str = ""
+    listed: str = ""
+    unfound: str = ""
     missing: FrozenList[str] = field(default_factory=FrozenList)
 
     def run(self, project: Path, invocation: Invocation) -> Finished:
@@ -148,6 +151,8 @@ class Fake:
             )
         if program == "uvx":
             return self.uvx(given)
+        if "--collect-only" in given:
+            return Finished(status=0, stdout=self.listed.encode())
         return self.uv(Path(invocation.cwd), given)
 
     def uvx(self, given: str) -> Finished:
@@ -180,7 +185,11 @@ class Fake:
             case _ if given.startswith("workspace"):
                 return Finished(status=0, stdout=self.workspace.encode())
             case _:
-                return Finished(status=self.test_status)
+                return self.tested(given)
+
+    def tested(self, given: str) -> Finished:
+        unfound = bool(self.unfound) and self.unfound in given
+        return Finished(status=USAGE_ERROR if unfound else self.test_status)
 
     def mutated(self, cwd: Path) -> Finished:
         if self.mutants is not None:
@@ -887,7 +896,12 @@ def test_test_runs_the_selected_files_recorded_under_the_full_profile(
     conftest = 'settings.register_profile(  "full", max_examples=1000)\n'
     write(
         root,
-        files=FrozenOrderedDict({"uv.lock": "", "tests/conftest.py": conftest}),
+        files=FrozenOrderedDict({
+            "uv.lock": "",
+            "tests/conftest.py": conftest,
+            "tests/test_a.py": "",
+            "tests/test_b.py": "",
+        }),
     )
     given = faked(root, Fake(recorder_status=0))
     selected = ("tests/test_a.py", "tests/test_b.py")
@@ -899,6 +913,37 @@ def test_test_runs_the_selected_files_recorded_under_the_full_profile(
         " --hypothesis-profile=full tests/test_a.py tests/test_b.py"
         f" --junitxml={junit} -o junit_family=xunit1"
     )
+
+
+def test_test_reruns_what_pytest_collects_and_names_each_test_it_cannot(
+    root: Path,
+) -> None:
+    write(
+        root,
+        files=FrozenOrderedDict({"uv.lock": "", "tests/test_a.py": ""}),
+    )
+    listed = "tests/test_a.py::test_f\ntests/test_a.py::Cargo::test_g[1]\n"
+    unfound = "tests/test_a.py::Cargo::tested"
+    given = faked(root, Fake(listed=listed, unfound=unfound))
+    kept = (
+        "tests/test_a.py::test_f",
+        "tests/test_a.py::Cargo",
+        "tests/test_a.py::Cargo::test_g[1]",
+    )
+    lost = (unfound, "tests/test_b.py::test_h")
+    assert ran(given, "test", selected=(*kept, *lost)) == Verdict(
+        status=Passed(),
+        unrun=FrozenOrderedDict(
+            (test, Reason(text=f"pytest collects no test {test}"))
+            for test in lost
+        ),
+    )
+    made = calls(root, "uv")
+    first, rerun = (call for call in made if "--junitxml=" in call)
+    (collect,) = (call for call in made if "--collect-only" in call)
+    assert f" -m  {' '.join((*kept, unfound))} --junitxml=" in first
+    assert collect.endswith("pytest -q --collect-only tests/test_a.py")
+    assert f" -m  {' '.join(kept)} --junitxml=" in rerun
 
 
 def test_test_reports_failures_under_the_fast_profile(root: Path) -> None:
