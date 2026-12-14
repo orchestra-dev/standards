@@ -305,7 +305,8 @@ class CoverageRun:
                     (test, timings.get(test, 0.0)) for test in tests
                 )
             self.forced_fail(runner)
-        save_stats()
+        if not self.from_recording:
+            save_stats()
 
 
 @final

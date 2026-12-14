@@ -3,6 +3,7 @@ from json import dumps
 from pathlib import Path
 lazy from collections.abc import Mapping, Sequence
 
+from checks.runtime.cache import cache_root
 from std.collections import FrozenList, FrozenOrderedDict
 lazy from checks.base.mutation import RecordedCoverage
 lazy from checks.plan.declaration import Context
@@ -25,11 +26,8 @@ def cache_path(context: Context, *, unmutated: Sequence[str]) -> Path:
     stamp = coverage_context_stamp(context)
     if stamp is None:
         return Path(context.logs, f"{CACHE_FORMAT}.json")
-    cache = Path(
-        context.environment.get("XDG_CACHE_HOME") or Path.home() / ".cache"
-    )
     key = sha256(dumps((stamp, (*unmutated,))).encode()).hexdigest()
-    return cache / "standards" / CACHE_FORMAT / f"{key}.json"
+    return cache_root(context.environment) / CACHE_FORMAT / f"{key}.json"
 
 
 def effective_coverage(
