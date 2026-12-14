@@ -268,7 +268,7 @@ def test_a_missing_tool_fails_the_check(work: Path) -> None:
 def unable(_: Context) -> Verdict:
     return Verdict(
         status=Skipped(
-            reason=Reason(text="mutmut needs os.fork", fix="run it on Linux"),
+            reason=Reason(text="requires os.fork", fix="run it on Linux"),
         ),
     )
 
@@ -281,12 +281,12 @@ def test_a_step_that_cannot_run_here_fails_when_it_names_a_fix(
     work: Path,
 ) -> None:
     checks = (
-        Check(name="mutation", run=Whole(run=unable), checkers=FrozenList()),
+        Check(name="test", run=Whole(run=unable), checkers=FrozenList()),
         Check(name="unused", run=Whole(run=nothing), checkers=FrozenList()),
     )
     in_ci = run_fake(work, fake=checks)
     assert in_ci.statuses() == (
-        ("mutation", ".", "failed"),
+        ("test", ".", "failed"),
         ("unused", ".", "skipped"),
     )
     assert FrozenList(told.logged for told in in_ci.checks) == (None, None)
@@ -646,6 +646,7 @@ def test_a_logged_command_writes_both_streams_to_its_log(
 
 
 PLAN: Final = Selection(mode="verify")
+MUTATE: Final = Selection(mode="mutate")
 
 
 def handed(_: Context, *, selected: Sequence[str]) -> Verdict:
@@ -1298,18 +1299,18 @@ def test_a_covered_check_hands_its_step_only_its_stale_definitions(
         ),
     )
     failing.record("lib.py::f")
-    assert run_fake(work, fake=(mutation,)).statuses() == (
+    assert run_fake(work, fake=(mutation,), selection=MUTATE).statuses() == (
         ("mutation", "lib.py::f", "failed"),
         ("mutation", "lib.py::g", "passed"),
     )
-    assert run_fake(work, fake=(mutation,)).statuses() == (
+    assert run_fake(work, fake=(mutation,), selection=MUTATE).statuses() == (
         ("mutation", "lib.py::f", "failed"),
         ("mutation", "lib.py::g", "recorded"),
     )
     write(project / "lib.py", text=LIB.replace("return 1", "return 10"))
-    assert run_fake(work, fake=(mutation,)).status == 1
+    assert run_fake(work, fake=(mutation,), selection=MUTATE).status == 1
     write(project / "lib.py", text=LIB.replace("return 2", "return 20"))
-    assert run_fake(work, fake=(mutation,)).status == 1
+    assert run_fake(work, fake=(mutation,), selection=MUTATE).status == 1
     assert given.seen() == (
         ("lib.py::f", "lib.py::g"),
         ("lib.py::f",),

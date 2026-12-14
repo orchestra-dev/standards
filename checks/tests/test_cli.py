@@ -293,3 +293,76 @@ def test_a_run_removes_its_temp_and_keeps_its_logs(tmp_path: Path) -> None:
     (root,) = (tmp_path / "temp").iterdir()
     logs = FrozenOrderedSet(part_of(found) for found in sorted(root.iterdir()))
     assert logs == FrozenOrderedSet(PARTS)
+
+
+def test_run_and_verify_leave_mutation_out_of_the_gate(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    project = tmp_path / "project"
+    project.mkdir()
+    _ = committed(
+        project,
+        files=FrozenOrderedDict({
+            "checks.toml": (
+                '[[part]]\nlanguage = "python"\npath = "."\n'
+                'checks = ["test", "mutation"]\n'
+            ),
+            "app.py": "VALUE = 1\n",
+        }),
+    )
+    origin = str(tmp_path / "origin.git")
+    _ = git(GIT, "init", "-q", "--bare", origin, directory=str(tmp_path))
+    _ = git(GIT, "remote", "add", "origin", origin, directory=str(project))
+    tests = Check(name="test", run=Whole(run=passing), checkers=FrozenList())
+    mutation = Check(
+        name="mutation",
+        run=Command(argv=FrozenList(("mutant",))),
+        checkers=FrozenList(),
+    )
+    known = FrozenOrderedDict({
+        "python": partial(
+            loadable,
+            FakeLanguage(declared=FrozenList((tests, mutation))),
+        ),
+    })
+    given = shell(project, known=known, environment=GIT)
+    assert commanded(given, given=("run",)) == 0
+    assert '"check":"mutation"' not in capsys.readouterr().out
+    assert commanded(given, given=("verify",)) == 0
+    assert '"check":"mutation"' not in capsys.readouterr().out
+
+
+def test_mutate_runs_only_mutation_for_the_chosen_part(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    write(
+        tmp_path,
+        files=FrozenOrderedDict({
+            "checks.toml": "".join(
+                f'[[part]]\nlanguage = "python"\npath = "{name}"\n'
+                for name in PARTS
+            ),
+            **{f"{name}/app.py": "VALUE = 1\n" for name in PARTS},
+        }),
+    )
+    mutation = Check(
+        name="mutation",
+        run=Whole(run=passing),
+        checkers=FrozenList(),
+    )
+    known = FrozenOrderedDict({
+        "python": partial(
+            loadable,
+            FakeLanguage(declared=FrozenList((FORMAT, mutation))),
+        ),
+    })
+    given = shell(
+        tmp_path, known=known, environment=cache_at(tmp_path / "cache")
+    )
+    assert commanded(given, given=("mutate", "b")) == 0
+    check, result = capsys.readouterr().out.splitlines()
+    measured = decode_json(check, schema=CheckLine)
+    assert (measured.check, measured.status) == ("mutation", "passed")
+    assert part_of(Path(decode_json(result, schema=RunResult).logs)) == "b"
