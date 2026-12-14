@@ -162,13 +162,12 @@ def supported_kind(
     rule: str,
     defined: Container[RuleKey],
 ) -> str:
-    known = catalog.known is None or catalog.known(rule, defined=defined)
-    kind = catalog.kind(rule) if known else ""
-    return (
-        ""
-        if kind == RULES and RuleKey(rule_id=RuleId(rule)) not in defined
-        else kind
-    )
+    kind = catalog.kind(rule)
+    if catalog.known is not None:
+        return kind if catalog.known(rule, defined=defined) else ""
+    if kind == RULES and RuleKey(rule_id=RuleId(rule)) not in defined:
+        return ""
+    return kind
 
 
 def rule_problem(

@@ -5,6 +5,7 @@ description = "The standards' Python language: its checks and rules"
 requires-python = ">=3.15"
 dependencies = [
     "checks",
+    "librarian",
     "std",
     "pydantic>=2.13",
     "vulture",
