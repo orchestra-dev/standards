@@ -20,9 +20,11 @@ DISPATCH_ON_A_KIND_FIELD: Final = RuleId("dispatch-on-a-kind-field")
 RECORD_TAGGED_UNION_DISCRIMINATOR: Final = RuleId(
     "record-tagged-union-discriminator"
 )
+SPECIALISE_THE_CALL: Final = RuleId("specialise-the-call")
 SYMBOL_RULE_IDS: Final = FrozenOrderedSet((
     DISPATCH_ON_A_KIND_FIELD,
     RECORD_TAGGED_UNION_DISCRIMINATOR,
+    SPECIALISE_THE_CALL,
 ))
 IMMUTABILITY: Final = re.compile(r"IMM\d{3}")
 IDENTIFIER: Final = r"[^\W\d]\w*"

@@ -128,6 +128,7 @@ from standards_python.rules import (
     policy,
     purity,
     pyproject,
+    specialise,
     structure,
     symbol_rules,
     vendor_calls,
@@ -1499,7 +1500,10 @@ def rules(context: Context) -> FrozenOrderedDict[str, Rule[SourceJudge]]:
                 sourced,
                 judge=partial(immutability.run, root=Path(context.project)),
             ),
-            units=units.SOURCED,
+            units=units.SYMBOL_RULES,
+        ),
+        "symbol-rules": Rule(
+            judge=symbol_rules_judged, units=units.SYMBOL_RULES
         ),
         "purity": Rule(judge=pure, units=units.purity(context)),
         "structure": Rule(
@@ -1623,6 +1627,7 @@ GUIDED: Final = FrozenOrderedDict({
     **purity.GUIDANCE,
     **enum_rules.GUIDANCE,
     **immutability.GUIDANCE,
+    **specialise.GUIDANCE,
     **structure.GUIDANCE,
     **vendor_calls.GUIDANCE,
     **vulture.GUIDANCE,

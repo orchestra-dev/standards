@@ -99,6 +99,7 @@ STATIC: Final = (
     "types",
     "test",
     "immutability",
+    "symbol-rules",
     "purity",
     "structure",
     "guarded-vendor-calls",

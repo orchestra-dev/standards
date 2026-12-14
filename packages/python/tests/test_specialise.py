@@ -3,9 +3,12 @@ from pathlib import Path
 
 import pytest
 from librarian import symbol_kinds
-from std.collections import FrozenList
+from standards_testkit.helpers import entry, load
+from std.collections import FrozenList, FrozenOrderedDict
 
+from standards_python.rules.catalog import SPECIALISE_THE_CALL
 from standards_python.rules.specialise import findings
+from standards_python.rules.symbol_rules import run
 
 
 @pytest.mark.parametrize(
@@ -45,3 +48,18 @@ def test_shadowed_class_name_does_not_specialise_the_call() -> None:
     )
     kinds = symbol_kinds(tree, file=Path("m.py"), root=Path())
     assert FrozenList(findings(tree, kinds=kinds)) == ()
+
+
+def test_the_named_rule_exception_covers_specialising_a_call() -> None:
+    sources = FrozenOrderedDict({
+        "m.py": "from asyncio import Queue\nheld: Queue[int] = Queue()\n",
+    })
+    found = run(Path(), sources=sources, exceptions=load(None))
+    (finding,) = found.findings
+    assert finding.rule == SPECIALISE_THE_CALL
+    waived = run(
+        Path(),
+        sources=sources,
+        exceptions=load(entry("m.py", rule=SPECIALISE_THE_CALL)),
+    )
+    assert waived.status == 0

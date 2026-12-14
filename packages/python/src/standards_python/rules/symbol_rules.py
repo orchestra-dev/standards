@@ -9,7 +9,7 @@ from std.collections import FrozenList, FrozenOrderedDict
 lazy from checks.base.values import Outcome
 lazy from librarian import symbol_kinds
 
-from standards_python.rules import enum_rules
+from standards_python.rules import enum_rules, specialise
 from standards_python.rules.catalog import SYMBOL_RULE_IDS
 from standards_python.rules.items import python_items
 from standards_python.rules.source import Finding, completed
@@ -22,7 +22,10 @@ def file_findings(root: Path, *, path: str, text: str) -> Iterator[Finding]:
         return
     file = root.absolute() / path
     kinds = symbol_kinds(tree, file=file, root=root)
-    found = FrozenList(enum_rules.findings(tree, kinds=kinds, path=file))
+    found = FrozenList((
+        *enum_rules.findings(tree, kinds=kinds, path=file),
+        *specialise.findings(tree, kinds=kinds),
+    ))
     if not found:
         return
     items = python_items(path, text=text)

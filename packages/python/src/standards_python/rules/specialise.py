@@ -3,18 +3,18 @@ from typing import Final
 lazy from ast import Module
 lazy from collections.abc import Iterator
 
-from checks.base.exceptions import RULES, RuleId
+from checks.base.exceptions import RULES
 from checks.base.guidance import Guided, Topic
 from checks.base.items import UNNAMED
 from std.collections import FrozenOrderedDict, FrozenOrderedSet
 lazy from librarian import SymbolKinds
 
+from standards_python.rules.catalog import SPECIALISE_THE_CALL
 from standards_python.rules.source import Finding
 from standards_python.rules.type_applications import type_application
 
-RULE: Final = "specialise-the-call"
 GUIDANCE: Final = FrozenOrderedDict({
-    RuleId(RULE): Guided(
+    SPECIALISE_THE_CALL: Guided(
         note="drop the annotation and specialise the call: `nothing = Jump[range](found=(), resume=0)`",
         topic=Topic.TYPES,
     ),
@@ -43,7 +43,7 @@ def findings(tree: Module, *, kinds: SymbolKinds) -> Iterator[Finding]:
                     line=node.lineno,
                     column=node.col_offset,
                     code=RULES,
-                    scope=RULE,
+                    scope=SPECIALISE_THE_CALL,
                     message=(
                         "an annotation on the binding gives a generic class"
                         " its type argument, which belongs on the call"
