@@ -1,11 +1,14 @@
 from ast import parse
+from functools import partial
 from pathlib import Path
+lazy from collections.abc import Sequence
 
 import pytest
 from librarian.shell.python_symbols import symbol_kinds
 from standards_testkit.helpers import entry, load
 from std.collections import FrozenList, FrozenOrderedDict
 
+from standards_python.languages.sourced import indexed
 from standards_python.rules.catalog import SPECIALISE_THE_CALL
 from standards_python.rules.specialise import findings
 from standards_python.rules.symbol_rules import run
@@ -25,7 +28,7 @@ from standards_python.rules.symbol_rules import run
 )
 def test_type_arguments_belong_on_the_matching_class_call(
     binding: str,
-    lines: tuple[int, ...],
+    lines: Sequence[int],
 ) -> None:
     text = (
         "import asyncio\n"
@@ -56,12 +59,15 @@ def test_the_named_rule_exception_covers_specialising_a_call() -> None:
     sources = FrozenOrderedDict({
         "m.py": "from asyncio import Queue\nheld: Queue[int] = Queue()\n",
     })
-    found = run(Path(), sources=sources, exceptions=load(None))
+    root = Path.cwd()
+    index = partial(indexed, root=root)
+    found = run(root, sources=sources, exceptions=load(None), index=index)
     (finding,) = found.findings
     assert finding.rule == SPECIALISE_THE_CALL
     waived = run(
-        Path(),
+        root,
         sources=sources,
         exceptions=load(entry("m.py", rule=SPECIALISE_THE_CALL)),
+        index=index,
     )
     assert waived.status == 0

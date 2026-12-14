@@ -29,7 +29,7 @@ from ast import (
 from typing import Final
 lazy from ast import expr, pattern
 lazy from collections.abc import Iterator, Mapping
-lazy from pathlib import Path
+lazy from pathlib import PurePath
 
 from checks.base.exceptions import RULES, RuleId
 from checks.base.guidance import Guided, Topic
@@ -140,7 +140,7 @@ def member_collection(
     *,
     kinds: SymbolKinds,
     assignments: Assignments,
-    path: Path,
+    path: PurePath,
 ) -> bool:
     if isinstance(node, Name):
         fact = kinds.resolve(node)
@@ -158,7 +158,7 @@ def compare_dispatch(
     *,
     kinds: SymbolKinds,
     assignments: Assignments,
-    path: Path,
+    path: PurePath,
 ) -> bool:
     match node:
         case Compare(
@@ -295,7 +295,7 @@ def findings(
     tree: Module,
     *,
     kinds: SymbolKinds,
-    path: Path,
+    path: PurePath,
 ) -> Iterator[Finding]:
     assignments = module_assignments(tree)
     for node in walk(tree):

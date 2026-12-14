@@ -1,6 +1,7 @@
+from functools import partial
+from pathlib import Path
 from typing import Final
 lazy from collections.abc import Mapping, Sequence
-lazy from pathlib import Path
 
 import pytest
 from checks.base.schema import EMPTY_MAPPING
@@ -9,6 +10,7 @@ from standards_testkit.helpers import entry, load
 from std.collections import FrozenList, FrozenOrderedDict
 lazy from checks.base.values import Outcome
 
+from standards_python.languages.sourced import indexed
 from standards_python.rules.immutability import run
 
 UNORDERED: Final = (
@@ -22,6 +24,7 @@ def checked(paths: Sequence[str], texts: Mapping[str, str]) -> Outcome:
     return run(
         FrozenOrderedDict((path, texts.get(path, "")) for path in paths),
         exceptions=load(texts.get("exceptions.toml")),
+        index=partial(indexed, root=Path.cwd()),
     )
 
 
@@ -300,7 +303,7 @@ def test_project_bindings_decide_subscript_kind(tmp_path: Path) -> None:
             ),
         }),
         exceptions=load(None),
-        root=tmp_path,
+        index=partial(indexed, root=tmp_path),
     )
     assert FrozenList(item.line for item in outcome.findings) == (3, 4)
 

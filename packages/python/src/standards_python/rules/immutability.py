@@ -24,14 +24,12 @@ from ast import (
     walk,
 )
 from itertools import compress
-from pathlib import Path
 from typing import Final
 lazy from collections.abc import Iterator, Mapping
 
 from checks.base.exceptions import RuleId
 from checks.base.guidance import Guided, Topic
 from checks.base.items import UNNAMED
-from librarian.shell.python_symbols import symbol_kinds
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 lazy from checks.base.exceptions import Exceptions
 lazy from checks.base.values import Outcome
@@ -46,6 +44,7 @@ from standards_python.rules.source import (
     parameters,
     unquoted,
 )
+lazy from standards_python.rules.type_applications import IndexSymbols
 
 HASH_ORDERED_SET: Final = Rule(
     code="IMM004",
@@ -311,16 +310,10 @@ def run(
     sources: Mapping[str, str],
     *,
     exceptions: Exceptions,
-    root: Path | None = None,
+    index: IndexSymbols,
 ) -> Outcome:
-    project = root if root is not None else Path.cwd()
     found = FrozenOrderedDict(
-        (
-            path,
-            findings(
-                tree, kinds=symbol_kinds(tree, file=Path(path), root=project)
-            ),
-        )
+        (path, findings(tree, kinds=index(tree, path)))
         for path, text in sources.items()
         for tree in (parse(text, filename=path),)
     )

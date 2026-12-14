@@ -104,6 +104,7 @@ from standards_python.languages.sourced import (
     SourceJudge,
     checked,
     declared_exceptions,
+    indexed,
     pyproject_at,
     pyproject_loaded,
     sourced,
@@ -1329,9 +1330,10 @@ def symbol_rules_judged(
     root = Path(context.project)
     return Ok(
         symbol_rules.run(
-            root,
+            root.absolute(),
             sources=texts(context.project, paths=files),
             exceptions=declared.value,
+            index=partial(indexed, root=root),
         ),
     )
 
@@ -1498,7 +1500,10 @@ def rules(context: Context) -> FrozenOrderedDict[str, Rule[SourceJudge]]:
         "immutability": Rule(
             judge=partial(
                 sourced,
-                judge=partial(immutability.run, root=Path(context.project)),
+                judge=partial(
+                    immutability.run,
+                    index=partial(indexed, root=Path(context.project)),
+                ),
             ),
             units=units.SYMBOL_RULES,
         ),

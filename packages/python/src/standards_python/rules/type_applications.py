@@ -1,10 +1,13 @@
 from typing import Final
-lazy from ast import Subscript
+lazy from ast import Module, Subscript
+lazy from collections.abc import Callable
 
 from librarian.core.symbols import SymbolKind
 from std.collections import FrozenOrderedSet
 lazy from librarian.core.python_bindings import SymbolFact
 lazy from librarian.core.symbol_kinds import SymbolKinds
+
+type IndexSymbols = Callable[[Module, str], SymbolKinds]
 
 TYPE_APPLICATION_BASES: Final = FrozenOrderedSet((
     SymbolKind.CLASS,

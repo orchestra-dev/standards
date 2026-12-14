@@ -1,27 +1,29 @@
 from ast import parse
 from dataclasses import replace
-from pathlib import Path
 lazy from collections.abc import Iterator, Mapping
+lazy from pathlib import PurePath
 
 from checks.base import ast_grep
 from checks.base.exceptions import RULES, Exceptions
 from std.collections import FrozenList, FrozenOrderedDict
 lazy from checks.base.values import Outcome
-lazy from librarian.shell.python_symbols import symbol_kinds
 
 from standards_python.rules import enum_rules, specialise
 from standards_python.rules.catalog import SYMBOL_RULE_IDS
 from standards_python.rules.items import python_items
 from standards_python.rules.source import Finding, completed
+lazy from standards_python.rules.type_applications import IndexSymbols
 
 
-def file_findings(root: Path, *, path: str, text: str) -> Iterator[Finding]:
+def file_findings(
+    root: PurePath, *, path: str, text: str, index: IndexSymbols
+) -> Iterator[Finding]:
     try:
         tree = parse(text, filename=path)
     except SyntaxError:
         return
-    file = root.absolute() / path
-    kinds = symbol_kinds(tree, file=file, root=root)
+    file = root / path
+    kinds = index(tree, path)
     found = FrozenList((
         *enum_rules.findings(tree, kinds=kinds, path=file),
         *specialise.findings(tree, kinds=kinds),
@@ -38,15 +40,21 @@ def file_findings(root: Path, *, path: str, text: str) -> Iterator[Finding]:
 
 
 def run(
-    root: Path,
+    root: PurePath,
     *,
     sources: Mapping[str, str],
     exceptions: Exceptions,
+    index: IndexSymbols,
 ) -> Outcome:
     return completed(
         RULES,
         found=FrozenOrderedDict(
-            (path, FrozenList(file_findings(root, path=path, text=text)))
+            (
+                path,
+                FrozenList(
+                    file_findings(root, path=path, text=text, index=index)
+                ),
+            )
             for path, text in sources.items()
         ),
         exceptions=replace(
