@@ -1,6 +1,8 @@
-lazy from collections.abc import Mapping
+from pathlib import PurePosixPath
+from typing import assert_never
+lazy from collections.abc import Mapping, Sequence
 
-from librarian.core.edges import EdgeKind
+from librarian.core.edges import EdgeKind, of_kinds
 from librarian.core.reaches import candidates
 from librarian.core.units import Mutant, NamedTest, TestCase
 from librarian.shell.application import Librarian
@@ -23,19 +25,22 @@ def test_path(subject: NamedTest | TestCase) -> RepoPath:
             return file.path
         case TestCase(test=test):
             return test.id.path
+        case _:
+            assert_never(subject)
 
 
 def current_recording(path: RepoPath, *, keys: Keys) -> Recording | None:
-    librarian = keys.librarian
-    if not isinstance(librarian, Librarian):
-        return None
-    recording = librarian.graph.recording(path)
-    return (
-        recording
-        if recording is not None
-        and keys.session.content(path) == recording.content
-        else None
-    )
+    match keys.librarian:
+        case Librarian(graph=graph):
+            recording = graph.recording(path)
+            return (
+                recording
+                if recording is not None
+                and keys.session.content(path) == recording.content
+                else None
+            )
+        case _:
+            return None
 
 
 def recorded_hit(
@@ -61,8 +66,11 @@ def priority(
     recording: Recording | None,
 ) -> int:
     if isinstance(subject, TestCase) and any(
-        edge.dst == symbol and edge.kind == EdgeKind.CALL
-        for edge in keys.session.graph.uses.get(subject.test.id, ())
+        edge.dst == symbol
+        for edge in of_kinds(
+            FrozenList(keys.session.graph.uses.get(subject.test.id, ())),
+            kinds=(EdgeKind.CALL,),
+        )
     ):
         return 0
     return (
@@ -71,7 +79,11 @@ def priority(
 
 
 def candidate_coverage(
-    units: Mapping[str, Unit], *, keys: Keys, part: Part
+    units: Mapping[str, Unit],
+    *,
+    keys: Keys,
+    part: Part,
+    effective: Mapping[str, Sequence[str]] | None = None,
 ) -> FrozenOrderedDict[str, FrozenList[TestPriority]]:
     symbols = FrozenOrderedDict(
         (name, unit.subject.symbol)
@@ -104,19 +116,55 @@ def candidate_coverage(
         )
         for symbol, subjects in covering.items()
     )
+    priorities = FrozenOrderedDict(
+        (name, selected.get(symbol, FrozenList()))
+        for name, symbol in symbols.items()
+    )
+    return (
+        effective_ranking(effective, priorities=priorities)
+        if effective is not None
+        else priorities
+    )
+
+
+def test_rank(node: str, *, ranking: Mapping[str, int]) -> int:
+    path, delimiter, tail = node.partition("::")
+    test, _, _ = tail.partition("[")
+    return ranking.get(path + delimiter + test, ranking.get(path, 2))
+
+
+def effective_ranking(
+    effective: Mapping[str, Sequence[str]],
+    *,
+    priorities: Mapping[str, Sequence[TestPriority]],
+) -> FrozenOrderedDict[str, FrozenList[TestPriority]]:
     return FrozenOrderedDict(
-        (name, selected[symbol]) for name, symbol in symbols.items()
+        (
+            name,
+            ranked_tests(
+                nodes, ranking=FrozenOrderedDict(priorities.get(name, ()))
+            ),
+        )
+        for name, nodes in effective.items()
+    )
+
+
+def ranked_tests(
+    nodes: Sequence[str], *, ranking: Mapping[str, int]
+) -> FrozenList[TestPriority]:
+    return FrozenList(
+        (node, test_rank(node, ranking=ranking)) for node in nodes
     )
 
 
 def in_part(path: RepoPath, *, part: Part) -> bool:
-    return path.parts[: len(part.path.parts)] == part.path.parts
+    return PurePosixPath(str(path)).is_relative_to(str(part.path))
 
 
 def selections(
     symbol: Symbol,
     *,
-    subjects: FrozenList[NamedTest | TestCase],
+    subjects: Sequence[NamedTest | TestCase],
     keys: Keys,
     part: Part,
     recordings: Mapping[RepoPath, Recording | None],
@@ -128,7 +176,7 @@ def selections(
                 subject,
                 symbol=symbol.id,
                 keys=keys,
-                recording=recordings[path],
+                recording=recordings.get(path),
             ),
         )
         for subject in subjects
