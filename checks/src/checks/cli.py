@@ -242,11 +242,9 @@ def part_fixed(part: Part, *, shell: Shell, pins: Pins) -> int:
 
 
 def fixed(shell: Shell, *, given: Sequence[str]) -> int:
-    parts = declared_parts(shell, given=given)
-    if parts is None:
-        return 2
-    pins = pinned("fix", shell=shell)
-    if pins is None:
+    if (parts := declared_parts(shell, given=given)) is None or (
+        pins := pinned("fix", shell=shell)
+    ) is None:
         return 2
     placed = replace(shell, environment=shell.environment | selected(pins))
     others = FrozenList(part for part in parts if part.path != ROOT)
