@@ -1,0 +1,13 @@
+id: named-functions
+valid:
+  - |
+    def row_name(row):
+        return row.name
+
+    rows.sort(key=row_name)
+  - 'text = "lambda: value"'
+  - '# lambda: value'
+invalid:
+  - "row_name = lambda row: row.name"
+  - "rows.sort(key=lambda row: row.name)"
+  - "factory = lambda: (lambda value: value)"
