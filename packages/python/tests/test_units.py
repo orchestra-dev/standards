@@ -35,6 +35,11 @@ LIB: Final = "from app import f\n\n\ndef twice():\n    return f() * 2\n"
 RULE: Final = "id: {name}\nlanguage: python\nrule:\n  pattern: print($A)\n"
 TEST_A: Final = "import app\n\n\ndef test_f():\n    assert app.f() == 1\n"
 TEST_B: Final = "import app\n\n\ndef test_g():\n    assert app.g() == 2\n"
+TEST_C: Final = (
+    "import pytest\n\nimport app\n\n\ndef test_one():\n"
+    "    assert app.f() == 1\n\n\n@pytest.mark.parametrize('n', (1, 2))\n"
+    "def test_many(n):\n    assert app.g() == 2\n"
+)
 SOURCES: Final[FrozenOrderedDict[str, str]] = FrozenOrderedDict((
     ("project/pyproject.toml", PYPROJECT),
     ("project/app.py", APP),
@@ -109,7 +114,7 @@ def keys_of(library: Opened, *, root: Path) -> FrozenOrderedDict[str, str]:
     )
 
 
-def recorded(root: Path) -> None:
+def recorded(root: Path, *, selected: str = "tests") -> None:
     done = run(
         executable,
         "-m",
@@ -117,7 +122,7 @@ def recorded(root: Path) -> None:
         "-q",
         "-p",
         RECORDER,
-        "tests",
+        selected,
         cwd=str(root / "project"),
     )
     assert done.returncode == 0, done.stdout
@@ -244,4 +249,31 @@ def test_a_finding_fails_only_its_rule_in_its_file(root: Path) -> None:
         ("one project/lib.py", True),
         ("two project/app.py", True),
         ("two project/lib.py", True),
+    )
+
+
+def test_a_partial_recording_still_plans_every_test_of_the_file(
+    tmp_path: Path,
+) -> None:
+    files = FrozenOrderedDict((
+        *SOURCES.items(),
+        ("project/tests/test_c.py", TEST_C),
+    ))
+    assert committed(tmp_path, files=files)
+    recorded(tmp_path, selected="tests/test_c.py::test_one")
+    library = opened(tmp_path / "project", root=tmp_path)
+    assert isinstance(library, Opened)
+    found = keyed(
+        (checking("test", given=units.TESTS),),
+        growing=growing(library, root=tmp_path),
+    )
+    scopes = FrozenList(
+        each.scope
+        for grew in found.keyed.values()
+        for each in grew
+        if each.scope.startswith("project/tests/test_c.py")
+    )
+    assert scopes == (
+        "project/tests/test_c.py::test_one",
+        "project/tests/test_c.py::test_many",
     )
