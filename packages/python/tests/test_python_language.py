@@ -898,9 +898,14 @@ def test_unused_counts_the_uses_of_the_packages_around_the_project(
                 "def only_tested() -> None: ...\n"
             ),
             "app/src/app/entry.py": "LOADED = 1\n",
+            "app/src/app/_placement.py": "def _place() -> int:\n    return 1\n",
             "app/tests/test_api.py": (
                 "class Double:\n    def called(self) -> None: ...\n\n\n"
                 "def test_double() -> None:\n    assert Double()\n"
+            ),
+            "app/tests/test_placement.py": (
+                "from app._placement import _place\n\n\n"
+                "def test_place() -> None:\n    assert _place() == 1\n"
             ),
             "app/src/app/runner.py": "def run(x: object) -> None:\n    x.called()\n",
             "user/pyproject.toml": sourced.format(
@@ -925,10 +930,17 @@ def test_unused_counts_the_uses_of_the_packages_around_the_project(
         logs=str(root.parent / "logs"),
     )
     verdict = ran(given, "unused")
+    assert verdict.status == Failed()
     assert [unused_name(found.message) for found in verdict.findings] == [
+        "_place",
         "only_tested",
         "run",
     ]
+    assert verdict.findings[0].message == (
+        "unused function '_place' (60% confidence). Used only by tests."
+        " Fix: connect it to the production code that needs it"
+        " or remove it and its tests."
+    )
     assert ran(given, "unused-tests") == Verdict(status=Passed())
 
 
