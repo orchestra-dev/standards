@@ -270,14 +270,7 @@ class CoverageRun:
             raise ValueError(BAD_GENERATION)
         by_function = state().tests_by_mangled_function_name
         if self.discovered:
-            if by_function and not any(
-                mangled_name_from_mutant_name(name) in by_function
-                for data in metadata.values()
-                for name in data.exit_code_by_key
-            ):
-                raise ValueError(BAD_ASSOCIATIONS)
-            if self.cache is not None:
-                store_dynamic(self.cache)
+            self.store_discovered(metadata)
         if self.discover:
             raise SystemExit(
                 int(self.cache is None or not self.cache.is_file())
@@ -287,6 +280,19 @@ class CoverageRun:
                 mangled_name_from_mutant_name(name), set()
             )
         return mutants, metadata
+
+    def store_discovered(
+        self, metadata: Mapping[str, SourceFileMutationData]
+    ) -> None:
+        by_function = state().tests_by_mangled_function_name
+        if by_function and not any(
+            mangled_name_from_mutant_name(name) in by_function
+            for data in metadata.values()
+            for name in data.exit_code_by_key
+        ):
+            raise ValueError(BAD_ASSOCIATIONS)
+        if self.cache is not None:
+            store_dynamic(self.cache)
 
     def verify_runner(self, runner: MutantRunner) -> None:
         if tests := self.tests:
