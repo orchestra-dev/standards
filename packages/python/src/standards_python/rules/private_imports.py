@@ -136,6 +136,13 @@ def test_owns(
     ) == FrozenOrderedSet((owner,))
 
 
+def ruff_target(finding: Finding) -> str | None:
+    if finding.rule != PRIVATE_IMPORT:
+        return None
+    named = IMPORTED_NAME.fullmatch(finding.message)
+    return f"{named.group('module')}.{named.group('name')}" if named else None
+
+
 def allowed_import(
     finding: Finding,
     *,
@@ -143,12 +150,9 @@ def allowed_import(
     packages: OrderedSet[Package],
     manifests: OrderedSet[PurePosixPath],
 ) -> bool:
-    if finding.rule != PRIVATE_IMPORT or finding.path is None:
+    target = ruff_target(finding)
+    if target is None or finding.path is None:
         return False
-    named = IMPORTED_NAME.fullmatch(finding.message)
-    if named is None:
-        return False
-    target = f"{named.group('module')}.{named.group('name')}"
     owners = modules.get(target)
     if owners is None or len(owners) != 1:
         return False
@@ -209,7 +213,7 @@ def missed_imports(
     manifests: OrderedSet[PurePosixPath],
 ) -> Iterator[Finding]:
     reported = FrozenOrderedSet(
-        (item.path, item.line) for item in found if item.rule == PRIVATE_IMPORT
+        (item.path, item.line, ruff_target(item)) for item in found
     )
     seen = FrozenOrderedSet(
         (path, line, target)
@@ -217,7 +221,7 @@ def missed_imports(
         for line, target in import_targets(
             path.relative_to(project_of(path, manifests=manifests)), text=text
         )
-        if (path, line) not in reported
+        if (path, line, target) not in reported
         if crossed(
             path,
             owners=modules.get(target),
