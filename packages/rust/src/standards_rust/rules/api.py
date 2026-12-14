@@ -83,7 +83,9 @@ class Finding:
     rule: str = ""
 
     def sort_key(self) -> FindingOrder:
-        return FindingOrder(path=self.path, line=self.line, message=self.message)
+        return FindingOrder(
+            path=self.path, line=self.line, message=self.message
+        )
 
     def reported(self, check: str) -> values.Finding:
         return values.Finding(
