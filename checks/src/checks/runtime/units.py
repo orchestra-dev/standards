@@ -43,6 +43,7 @@ from librarian.core.tree import (
 from librarian.core.units import (
     Check,
     Composed,
+    EveryMutation,
     InFile,
     InPart,
     Local,
@@ -61,8 +62,8 @@ from librarian.core.units import (
 from librarian.shell.interfaces.library import Keys
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.record import record
+lazy from librarian.core.keys import KeyingRefused
 lazy from librarian.core.outcomes import Outcome
-lazy from librarian.core.packages import DuplicatePackage
 lazy from librarian.core.selection import Selection
 lazy from librarian.core.symbols import Symbol, SymbolKind
 lazy from librarian.core.tree import FileTree, InvalidPath
@@ -99,7 +100,6 @@ lazy from checks.plan.units import (
 
 MOUNTED: Final = RepoPath(parts=FrozenList((DEPENDENCIES,)))
 WHOLE_FILE: Final = ""
-EVERY_MUTANT: Final = "*"
 
 
 @final
@@ -162,7 +162,7 @@ def opened(
     project: Path,
     *,
     root: Path,
-) -> Opened | NoLibrarian | InvalidPath | DuplicatePackage:
+) -> Opened | NoLibrarian | KeyingRefused:
     match Keys.at(project):
         case None:
             return NoLibrarian(project=project)
@@ -176,7 +176,7 @@ def opened(
             return failed
 
 
-def refreshed(found: Opened) -> Opened | InvalidPath | DuplicatePackage:
+def refreshed(found: Opened) -> Opened | KeyingRefused:
     match found.keys.refreshed():
         case Keys() as keys:
             return Opened(keys=keys, part=found.part)
@@ -454,7 +454,7 @@ def mutants_in(
     kinds: Container[SymbolKind],
 ) -> FrozenList[Subject]:
     return FrozenList(
-        Mutant(symbol=symbol, mutation=EVERY_MUTANT)
+        Mutant(symbol=symbol, mutation=EveryMutation())
         for file in files
         if file.role is Role.SOURCE
         for symbol in symbols_of(keys, file=file)

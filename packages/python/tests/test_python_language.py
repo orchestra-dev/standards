@@ -928,7 +928,7 @@ def test_test_reruns_what_pytest_collects_and_names_each_test_it_cannot(
 ) -> None:
     write(
         root,
-        files=FrozenOrderedDict({"uv.lock": "", "tests/test_a.py": ""}),
+        files=FrozenOrderedDict.of({"uv.lock": "", "tests/test_a.py": ""}),
     )
     listed = "tests/test_a.py::test_f\ntests/test_a.py::Cargo::test_g[1]\n"
     unfound = "tests/test_a.py::Cargo::tested"
