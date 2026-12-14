@@ -36,15 +36,17 @@ def definition() -> Definition:
     )
 
 
-def test_work_runs_only_mutants_without_kept_fates(tmp_path: Path) -> None:
+def test_work_selects_protocol_string_mutants_without_kept_fates(
+    tmp_path: Path,
+) -> None:
     names = FrozenList(f"app.x_f__mutmut_{n}" for n in range(1, 4))
     survived, killed, stale = names
     changes = FrozenOrderedDict(
         (
             key,
             FrozenOrderedDict({
-                "before": "1",
-                "after": str(n),
+                "before": '"init"',
+                "after": f'"XXinit{n}XX"',
                 "line": 2,
                 "column": 11,
             }),

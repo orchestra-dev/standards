@@ -1,5 +1,4 @@
 from dataclasses import field
-from difflib import SequenceMatcher
 from pathlib import PurePosixPath
 from typing import Final, final
 lazy from collections.abc import Mapping, Sequence
@@ -12,7 +11,6 @@ from std.collections import (
     FrozenList,
     FrozenOrderedDict,
     FrozenOrderedSet,
-    OrderedSet,
 )
 from std.record import record
 from std.result import Err, Ok, Result, collected
@@ -144,9 +142,6 @@ INCOMPLETE: Final = FrozenOrderedSet((
     "suspicious",
 ))
 
-TEXT: Final = FrozenOrderedSet(("STRING", "FSTRING_MIDDLE", "TSTRING_MIDDLE"))
-LAYOUT: Final = FrozenOrderedSet(("NL", "NEWLINE", "COMMENT", "ENDMARKER"))
-
 
 def status_of(code: int | None) -> str:
     return STATUS_BY_EXIT_CODE.get(code, "suspicious")
@@ -154,55 +149,18 @@ def status_of(code: int | None) -> str:
 
 @final
 @record
-class Lexeme:
-    kind: str
-    text: str
-
-
-def diff_side(diff: str, *, marker: str, layout: bool = False) -> str:
-    lines = (
-        line[1:] for line in diff.splitlines()[2:] if line[:1] in {" ", marker}
-    )
-    return "".join(f"{line if layout else line.lstrip()}\n" for line in lines)
-
-
-def code(lexemes: Sequence[Lexeme]) -> FrozenList[Lexeme]:
-    return FrozenList(lexeme for lexeme in lexemes if lexeme.kind not in LAYOUT)
-
-
-def rewords(before: Sequence[Lexeme], *, after: Sequence[Lexeme]) -> bool:
-    old, new = code(before), code(after)
-    changes = FrozenList(
-        (tag, (*old[i1:i2], *new[j1:j2]))
-        for tag, i1, i2, j1, j2 in SequenceMatcher(
-            None,
-            old,
-            new,
-            autojunk=False,
-        ).get_opcodes()
-        if tag != "equal"
-    )
-    return bool(changes) and all(
-        tag == "replace" and all(lexeme.kind in TEXT for lexeme in lexemes)
-        for tag, lexemes in changes
-    )
-
-
-@final
-@record
 class MutmutResult:
     key: str
     status: str
-    reworded: bool = False
 
     def text(self) -> str:
         return f"{self.key}: {self.status}"
 
     def incomplete(self) -> bool:
-        return not self.reworded and self.status in INCOMPLETE
+        return self.status in INCOMPLETE
 
     def fate(self) -> Fate | None:
-        return None if self.reworded else FATE_BY_STATUS.get(self.status)
+        return FATE_BY_STATUS.get(self.status)
 
     def missed(self) -> bool:
         return self.incomplete() or self.fate() in {"survived", "uncovered"}
@@ -212,20 +170,16 @@ class MutmutResult:
 @record
 class MutmutRun:
     metadata: Mapping[str, Result[MutmutMetadata, Malformed]]
-    reworded: FrozenOrderedSet[str] = field(
-        default_factory=FrozenOrderedSet[str],
-    )
 
 
 def function_results(
     codes: Mapping[str, int | None],
     *,
     definition: Definition,
-    reworded: OrderedSet[str],
 ) -> FrozenList[MutmutResult]:
     prefix = mutant_prefix(definition)
     return FrozenList(
-        MutmutResult(key=key, status=status_of(code), reworded=key in reworded)
+        MutmutResult(key=key, status=status_of(code))
         for key, code in codes.items()
         if prefix is not None and key.startswith(prefix)
     )
@@ -288,7 +242,6 @@ def judge_mutmut(
                 function_results(
                     codes,
                     definition=definition,
-                    reworded=ran.reworded,
                 ),
                 definition=definition,
             )

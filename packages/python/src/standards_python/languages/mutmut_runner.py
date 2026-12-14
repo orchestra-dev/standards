@@ -1,25 +1,41 @@
 import sys
-from collections.abc import Callable, Container, Iterable, Iterator, Sequence
+from collections.abc import (
+    Callable,
+    Container,
+    Iterable,
+    Iterator,
+    Mapping,
+    Sequence,
+)
+from json import dumps
 from os import getpid
 from pathlib import Path
-from typing import TYPE_CHECKING, Final, NamedTuple
+from typing import TYPE_CHECKING, Final, NamedTuple, Protocol, TypedDict, cast
 
 import libcst
 import libcst.matchers
 from libcst.metadata import (
+    CodeRange,
     GlobalScope,
     MetadataWrapper,
+    PositionProvider,
     QualifiedName,
     QualifiedNameSource,
     Scope,
     ScopeProvider,
 )
+from mutmut import __main__
 from mutmut.__main__ import cli
-from mutmut.configuration import config
+from mutmut.configuration import config, get_mutants_dir
 from mutmut.mutation import file_mutation
 from mutmut.mutation.data import SourceFileMutationData
-from mutmut.mutation.file_mutation import Mutation
+from mutmut.mutation.file_mutation import (
+    MODULE_STATEMENT,
+    MutatedFile,
+    Mutation,
+)
 from mutmut.utils.file_utils import walk_mutatable_files
+from mutmut.utils.format_utils import get_mutant_name
 
 if TYPE_CHECKING:
     from standards_python.languages import mutmut_coverage_runner
@@ -189,6 +205,7 @@ def retained_mutations(
     assertions = (*dead_assertions(module),)
     arms = (*(arm for arm, _ in assertions),)
     calls = (*(call for _, call in assertions),)
+    messages = (*assertion_messages(module),)
 
     def included(mutation: Mutation) -> bool:
         before = mutation.original_node
@@ -196,16 +213,33 @@ def retained_mutations(
         return (
             before not in calls
             and not removed_assertion(before, after, arms=arms)
-            and not wording_only(before, after)
+            and not wording_only(before, after, messages=messages)
         )
 
     return filter(included, mutations)
 
 
-def wording_only(before: libcst.CSTNode, after: libcst.CSTNode) -> bool:
-    return isinstance(before, libcst.SimpleString) and isinstance(
-        after,
-        libcst.SimpleString,
+def assertion_messages(module: libcst.Module) -> Iterator[libcst.SimpleString]:
+    return (
+        found.msg
+        for found in libcst.matchers.findall(module, libcst.matchers.Assert())
+        if isinstance(found, libcst.Assert)
+        and isinstance(found.msg, libcst.SimpleString)
+    )
+
+
+def wording_only(
+    before: libcst.CSTNode,
+    after: libcst.CSTNode,
+    *,
+    messages: Container[libcst.SimpleString],
+) -> bool:
+    return (
+        isinstance(before, libcst.SimpleString)
+        and before in messages
+        and isinstance(after, libcst.SimpleString)
+        and isinstance(before.evaluated_value, str)
+        and isinstance(after.evaluated_value, str)
     )
 
 
@@ -222,6 +256,122 @@ def save_metadata(
     finally:
         data.meta_path = path
         temporary.unlink(missing_ok=True)
+
+
+class Change(TypedDict, closed=True):
+    before: str
+    after: str
+    line: int
+    column: int
+
+
+def recorded_change(
+    module: libcst.Module,
+    mutation: Mutation,
+    *,
+    positions: Mapping[libcst.CSTNode, CodeRange],
+) -> Change | None:
+    if position := positions.get(mutation.original_node):
+        return Change(
+            before=module.code_for_node(mutation.original_node),
+            after=module.code_for_node(mutation.mutated_node),
+            line=position.start.line,
+            column=position.start.column,
+        )
+    return None
+
+
+def write_changes(path: Path, records: Mapping[str, Change]) -> None:
+    report = get_mutants_dir() / f"{path}.changes"
+    temporary = report.with_suffix(f".changes.{getpid()}.tmp")
+    _ = temporary.write_text(dumps(records), encoding="utf-8")
+    _ = temporary.replace(report)
+
+
+def captured_combination(
+    source: Path,
+    module: libcst.Module,
+    *,
+    combine: Callable[[], MutatedFile],
+) -> MutatedFile:
+    original = file_mutation.function_trampoline_arrangement
+    positions = MetadataWrapper(module, unsafe_skip_copy=True).resolve(
+        PositionProvider
+    )
+    records = dict[str, Change]()
+
+    def arranged(
+        function: libcst.FunctionDef,
+        mutants: Iterable[Mutation],
+        class_name: str | None,
+    ) -> tuple[
+        Sequence[MODULE_STATEMENT],
+        Sequence[MODULE_STATEMENT],
+        Sequence[MODULE_STATEMENT],
+        Sequence[str],
+    ]:
+        group = (*mutants,)
+        result = original(function, group, class_name)
+        _, _, _, names = result
+        records.update(
+            (get_mutant_name(source, name), change)
+            for name, item in zip(names, group, strict=True)
+            if (change := recorded_change(module, item, positions=positions))
+        )
+        return result
+
+    file_mutation.function_trampoline_arrangement = arranged
+    try:
+        output = combine()
+    finally:
+        file_mutation.function_trampoline_arrangement = original
+    write_changes(source, records)
+    return output
+
+
+class NativeCommand(Protocol):
+    mutate_file_contents: object
+
+
+def install_cli_mutation(command: object, *, mutation: object) -> None:
+    native: NativeCommand = cast("NativeCommand", command)
+    native.mutate_file_contents = mutation
+
+
+def install_changes() -> None:
+    native = file_mutation.mutate_file_contents
+    combine = file_mutation.combine_mutations_to_source
+
+    def mutated(
+        filename: str,
+        code: str,
+        covered_lines: set[int] | None = None,
+        coverage_excluded_lines: set[int] | None = None,
+    ) -> MutatedFile:
+        def combined(
+            module: libcst.Module,
+            mutations: Sequence[Mutation],
+            ignored_classes: set[str] | None = None,
+            ignored_functions: set[str] | None = None,
+        ) -> MutatedFile:
+            return captured_combination(
+                Path(filename),
+                module,
+                combine=lambda: combine(
+                    module, mutations, ignored_classes, ignored_functions
+                ),
+            )
+
+        file_mutation.combine_mutations_to_source = combined
+        try:
+            return native(
+                filename, code, covered_lines, coverage_excluded_lines
+            )
+        finally:
+            file_mutation.combine_mutations_to_source = combine
+
+    file_mutation.mutate_file_contents = mutated
+    install_cli_mutation(__main__, mutation=mutated)
 
 
 def install() -> None:
@@ -253,6 +403,7 @@ def install() -> None:
 
     SourceFileMutationData.save = atomic_save
     file_mutation.create_mutations = create
+    install_changes()
 
 
 class Option(NamedTuple):

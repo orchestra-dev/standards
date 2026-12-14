@@ -14,10 +14,16 @@ from standards_python.languages.mutmut_runner import (
 )
 
 
-def test_generator_keeps_behavioral_changes_and_removes_wording() -> None:
+def test_generator_keeps_behavioral_strings_and_removes_assertion_wording() -> (
+    None
+):
     module, generated, _, _ = file_mutation.create_mutations(
         filename="labels.py",
-        code='def label(n):\n    return "ready" if n > 3 else "empty"\n',
+        code=(
+            "def label(n, command):\n"
+            '    assert n > 0, "diagnostic"\n'
+            '    return "ready" if n > 3 and command == "init" else "empty"\n'
+        ),
     )
     changes = FrozenOrderedSet(
         (
@@ -28,7 +34,13 @@ def test_generator_keeps_behavioral_changes_and_removes_wording() -> None:
     )
     assert (" > 3", " >= 3") in changes
     assert ("3", "4") in changes
-    assert all(before not in {'"ready"', '"empty"'} for before, _ in changes)
+    assert any(
+        module.code_for_node(mutation.original_node) == '"diagnostic"'
+        for mutation in generated
+    )
+    assert ('"ready"', '"XXreadyXX"') in changes
+    assert ('"init"', '"XXinitXX"') in changes
+    assert all(before != '"diagnostic"' for before, _ in changes)
 
 
 def test_generator_keeps_reachable_or_shadowed_assert_never() -> None:

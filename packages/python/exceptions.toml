@@ -7,20 +7,14 @@ reason = "mutmut's generator contract returns a list of mutations and sets of ig
 [[exception]]
 path = "src/standards_python/languages/mutmut_runner.py"
 rule = "keyword-only-tail"
-names = ["install.create"]
-reason = "mutmut passes the last two generator arguments by position."
+names = ["install.create", "install_changes.mutated", "install_changes.mutated.combined", "captured_combination.arranged"]
+reason = "These callbacks match mutmut's positional generator APIs."
 
 [[exception]]
 path = "src/standards_python/languages/mutmut_runner.py"
 rule = "accept-abstract"
-names = ["install.create"]
-reason = "The adapter forwards the sets of covered and excluded line numbers to mutmut, whose generator requires sets."
-
-[[exception]]
-path = "src/standards_python/languages/mutmut_runner.py"
-rule = "unused"
-names = ["Generated.ignored_classes", "Generated.ignored_functions"]
-reason = "mutmut unpacks these fields from its generator result when it combines mutations into source."
+names = ["install.create", "install_changes.mutated", "install_changes.mutated.combined"]
+reason = "The adapter forwards mutmut's generator sets without changing the callback signatures."
 
 [[exception]]
 path = "src/standards_python/languages/mutmut_runner.py"
@@ -30,7 +24,7 @@ reason = "The runner executes by path in the target environment and imports the 
 [[exception]]
 path = "src/standards_python/languages/mutmut_runner.py"
 rule = "IMM005"
-count = 4
+count = 8
 reason = "The runner preserves mutmut's exact set types in the generator callback and result."
 
 [[exception]]
@@ -100,3 +94,15 @@ reason = "Mutmut reads these state fields and calls the installed adapter method
 path = "src/standards_python/languages/mutmut_prepare.py"
 rule = "static-imports"
 reason = "The script executes by path in the target environment and imports its sibling directly. The type checker uses the package-qualified import."
+
+[[exception]]
+path = "src/standards_python/languages/mutmut_runner.py"
+rule = "zip-pairs-by-position"
+names = ["captured_combination.arranged"]
+reason = "mutmut returns one generated name for each input mutation, in input order. Strict pairing binds each native name to its exact CST change."
+
+[[exception]]
+path = "src/standards_python/languages/mutmut_runner.py"
+rule = "name-the-fields"
+names = ["captured_combination.arranged"]
+reason = "This callback returns the four values defined by mutmut's trampoline builder, preserving the vendor API."
