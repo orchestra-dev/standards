@@ -881,7 +881,7 @@ def mutated(
             )
             if work is not None
             and killers is not None
-            and all(key in work.plan.coverage for key in work.selected)
+            and work.external_coverage
             else None,
         ),
         log=str(run_log),
@@ -1004,6 +1004,7 @@ def score_mutants(
                 definitions=definitions,
                 selected=FrozenOrderedSet(work.selected),
                 killers=killers,
+                external_coverage=work.external_coverage,
             )
         )
     return replace(
@@ -1034,7 +1035,9 @@ def mutation(context: Context, *, sources: Sequence[str]) -> FrozenList[Check]:
     return FrozenList((
         Check(
             name="mutation",
-            run=PerDefinition(run=partial(mutated, shell=shell)),
+            run=PerDefinition(
+                run=partial(mutated, shell=shell), exact_mutations=True
+            ),
             checkers=checkers_of(mutated),
             units=units.mutation(
                 FrozenList(path for path in sources if path not in shell),

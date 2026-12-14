@@ -44,6 +44,7 @@ def test_work_runs_only_mutants_without_kept_fates(tmp_path: Path) -> None:
         tmp_path,
         files=FrozenOrderedDict({
             "src/app.py": source,
+            "mutants/checks-mutmut-version": "3.10.0",
             "mutants/src/app.py.meta": dumps({
                 "exit_code_by_key": dict.fromkeys(names),
                 "source_span_by_key": dict.fromkeys(names, (2, 11, 2, 12)),
@@ -59,7 +60,7 @@ def test_work_runs_only_mutants_without_kept_fates(tmp_path: Path) -> None:
                 (names[0], "survived"),
                 (names[1], "killed"),
             )),
-            coverage=FrozenOrderedDict(),
+            coverage=FrozenOrderedDict((name, FrozenList()) for name in names),
             observe=ignore_observations,
         )
 
@@ -105,6 +106,7 @@ def test_observations_keep_confirmed_fates_and_leave_unknown_results_unrecorded(
         definitions=(definition(),),
         selected=FrozenOrderedSet(names[:-1]),
         killers=tmp_path / "killers",
+        external_coverage=True,
     ) == {
         names[0]: KilledBy(test=node),
         names[1]: Finding(
