@@ -2,7 +2,7 @@ from collections import Counter
 from typing import Literal, final
 lazy from collections.abc import Callable, Mapping, Sequence
 
-from std.collections import FrozenList, FrozenOrderedDict
+from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.record import record
 
 lazy from checks.base.values import Finding
@@ -54,10 +54,19 @@ type ObserveMutations = Callable[[Mapping[str, Observation]], None]
 
 @final
 @record
+class RecordedCoverage:
+    tests: FrozenOrderedDict[str, FrozenList[str]]
+    collected: FrozenOrderedSet[str]
+    profile: str | None = None
+
+
+@final
+@record
 class MutationPlan:
     kept: FrozenOrderedDict[str, Literal["killed", "survived"]]
     coverage: FrozenOrderedDict[str, FrozenList[tuple[str, int]]]
     observe: ObserveMutations
+    recorded: RecordedCoverage | None = None
 
 
 type PlanMutations = Callable[[Sequence[Candidate]], MutationPlan]
