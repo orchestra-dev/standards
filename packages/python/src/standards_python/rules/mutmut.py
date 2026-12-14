@@ -71,10 +71,10 @@ class MutationChange:
     column: int
 
 
-def mutation_order(item: tuple[str, MutationChange]) -> tuple[int, int, int]:
+def mutation_order(item: tuple[str, MutationChange]) -> tuple[tuple[int, int], int]:
     key, change = item
     _, _, number = key.rpartition(NUMBERED)
-    return change.line, change.column, int(number)
+    return (change.line, change.column), int(number)
 
 
 def mutation_candidates(

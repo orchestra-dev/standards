@@ -353,7 +353,7 @@ def test_match_arm_deletions_use_actual_replacement_and_source_order() -> None:
     left = "match value:\n    case 0: return 0\n"
     right = "match value:\n    case _: return 1\n"
     both = "match value:\n    case 0: return 0\n    case _: return 1\n"
-    changes = FrozenOrderedDict((
+    changes = FrozenOrderedDict[str, MutationChange]((
         (last, MutationChange(before=both, after=left, line=12, column=4)),
         (first, MutationChange(before=both, after=right, line=4, column=4)),
     ))
