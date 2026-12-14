@@ -92,10 +92,9 @@ def test_file(test: str) -> str:
 def node_prefixes(node: str) -> FrozenList[str]:
     base, _, _ = node.partition("[")
     parts = base.split("::")
-    return FrozenList((
-        node,
-        *("::".join(parts[:end]) for end in range(1, len(parts) + 1)),
-    ))
+    return FrozenList(
+        "::".join(parts[:end]) for end in range(1, len(parts) + 1)
+    )
 
 
 def collected_ids(listed: str) -> FrozenOrderedSet[str]:

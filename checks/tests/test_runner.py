@@ -575,7 +575,7 @@ def test_recorded_passes_are_pushed_to_origin_at_the_end(work: Path) -> None:
     assert told(work, status=0).statuses() == (("lint", ".", "recorded"),)
 
 
-def test_a_verify_holds_the_recordings_of_origin_before_it_keys(
+def test_a_verify_holds_the_runs_of_origin_before_it_keys(
     work: Path,
 ) -> None:
     _ = pygit2.init_repository(str(work / "origin.git"), bare=True)
@@ -583,7 +583,7 @@ def test_a_verify_holds_the_recordings_of_origin_before_it_keys(
     _ = repo.remotes.create("origin", str(work / "origin.git"))
     signer = pygit2.Signature("test", "test@localhost")
     about = str(repo.create_blob("recorded"))
-    ref = "refs/notes/librarian-recordings"
+    ref = "refs/notes/librarian-runs"
     _ = repo.create_note("recorded", signer, signer, about, ref)
     assert run_fake(work, fake=(check("lint"),)).status == 0
     second = ok(repository(str(cloned(work))))

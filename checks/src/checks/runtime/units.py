@@ -423,19 +423,7 @@ def symbols_of(keys: Keys, *, file: File) -> FrozenList[Symbol]:
             return found
 
 
-def recorded_cases(file: File, *, keys: Keys) -> FrozenList[Subject]:
-    found = keys.recording(file.path)
-    if found is None:
-        return FrozenList()
-    graph = keys.session.graph
-    return FrozenList(
-        TestCase(test=test, case=case.case)
-        for case in found.cases
-        if (test := graph.by_id.get(case.test)) is not None
-    )
-
-
-def listed_cases(file: File, *, keys: Keys) -> FrozenList[Subject]:
+def test_cases(file: File, *, keys: Keys) -> FrozenList[Subject]:
     graph = keys.session.graph
     match file_cases(file.path, graph=graph):
         case None:
@@ -446,10 +434,6 @@ def listed_cases(file: File, *, keys: Keys) -> FrozenList[Subject]:
                 for name in names
                 if (test := graph.by_id.get(name.test)) is not None
             )
-
-
-def test_cases(file: File, *, keys: Keys) -> FrozenList[Subject]:
-    return recorded_cases(file, keys=keys) or listed_cases(file, keys=keys)
 
 
 @final
@@ -1029,12 +1013,11 @@ def test_id(subject: Subject, *, part: Part) -> str | None:
     match subject:
         case NamedTest(file=file):
             return relative_to(part, path=file.path)
-        case TestCase(test=test, case=case):
-            node = "::".join((
+        case TestCase(test=test):
+            return "::".join((
                 relative_to(part, path=test.id.path),
                 *test.id.qualname.parts,
             ))
-            return f"{node}[{case}]" if case is not None else node
         case _:
             return None
 
