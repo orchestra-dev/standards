@@ -2,6 +2,7 @@ from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import replace
 from functools import partial
 from glob import escape
+from hashlib import sha256
 from importlib.resources import files
 from pathlib import Path
 from posixpath import relpath
@@ -71,9 +72,11 @@ lazy from checks.runtime.package import Project
 lazy from checks.runtime.schemas import Decoders
 
 from standards_python.languages import profiles, units, unused
+from standards_python.languages.coverage_context import coverage_context_stamp
 from standards_python.languages.mutation_fates import (
     KILLERS,
     KILLERS_DIR,
+    MUTMUT_VERSION,
     PREPARE,
     MutationWork,
     execution_stamp,
@@ -129,6 +132,7 @@ from standards_python.rules import (
 )
 from standards_python.rules.catalog import GUARDED_VENDOR_CALLS, PYTHON_CODE
 from standards_python.rules.commands import (
+    MUTMUT_RUNNER,
     UV_RUN,
     conftests,
     import_linter,
@@ -228,6 +232,7 @@ MUTMUT_DIFFS: Final = (
 )
 NOTHING_MATCHES: Final = b"Filtered for specific mutants, but nothing matches"
 MUTANTS_RUN: Final = "mutants/checks-run"
+MUTANT_INPUTS: Final = "mutants/checks-generation-inputs"
 
 
 @final
@@ -1032,12 +1037,38 @@ def ready_mutations(
     return work
 
 
+def mutant_inputs(context: Context) -> str | None:
+    if context.plan_mutations is None or not (
+        snapshot := coverage_context_stamp(context)
+    ):
+        return None
+    digest = sha256(snapshot.encode())
+    for script in (PREPARE, MUTMUT_RUNNER, __file__):
+        digest.update(sha256(Path(script).read_bytes()).digest())
+    return digest.hexdigest()
+
+
+def reusable_generation(project: str, *, inputs: str | None) -> bool:
+    return (
+        inputs is not None
+        and read(project, path=MUTANT_INPUTS) == inputs
+        and bool(read(project, path=MUTMUT_VERSION))
+    )
+
+
 def run_mutants(context: Context) -> None:
     if read(context.project, path=MUTANTS_RUN) == context.logs:
         return
-    folder = Path(context.project, "mutants")
-    removed(folder.as_posix())
-    folder.mkdir()
+    inputs = mutant_inputs(context)
+    if not reusable_generation(context.project, inputs=inputs):
+        folder = Path(context.project, "mutants")
+        removed(folder.as_posix())
+        folder.mkdir()
+        if inputs is not None:
+            _ = Path(context.project, MUTANT_INPUTS).write_text(
+                inputs,
+                encoding="utf-8",
+            )
     _ = Path(context.project, MUTANTS_RUN).write_text(
         context.logs,
         encoding="utf-8",

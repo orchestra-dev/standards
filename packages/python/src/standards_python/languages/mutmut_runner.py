@@ -1,5 +1,6 @@
 import sys
-from collections.abc import Container, Iterable, Iterator, Sequence
+from collections.abc import Callable, Container, Iterable, Iterator, Sequence
+from os import getpid
 from pathlib import Path
 from typing import TYPE_CHECKING, Final, NamedTuple
 
@@ -208,8 +209,27 @@ def wording_only(before: libcst.CSTNode, after: libcst.CSTNode) -> bool:
     )
 
 
+def save_metadata(
+    data: SourceFileMutationData,
+    save: Callable[[SourceFileMutationData], None],
+) -> None:
+    path = data.meta_path
+    temporary = path.with_suffix(f".meta.{getpid()}.tmp")
+    data.meta_path = temporary
+    try:
+        save(data)
+        _ = temporary.replace(path)
+    finally:
+        data.meta_path = path
+        temporary.unlink(missing_ok=True)
+
+
 def install() -> None:
+    save = SourceFileMutationData.save
     generate = file_mutation.create_mutations
+
+    def atomic_save(self: SourceFileMutationData) -> None:
+        save_metadata(self, save)
 
     def create(
         filename: str,
@@ -231,6 +251,7 @@ def install() -> None:
         )
         return generated
 
+    SourceFileMutationData.save = atomic_save
     file_mutation.create_mutations = create
 
 
@@ -277,13 +298,13 @@ def main(argv: Sequence[str]) -> None:
     coverage = option(plugin.remaining, "--coverage")
     run = argv[separator + 1 :]
     config().do_not_mutate.extend(coverage.remaining)
+    install()
     if plugin.path is not None:
         sys.path.insert(0, str(plugin.path.parent))
         config().pytest_add_cli_args.extend(("-p", plugin.path.stem))
         reset_native_codes(run[2:])
     if coverage.path is not None:
         mutmut_coverage_runner.install(coverage.path, mutant_names=run[2:])
-    install()
     cli(("run", *run))
 
 

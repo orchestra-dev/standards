@@ -1,11 +1,17 @@
 from collections.abc import Iterable
+from pathlib import Path
 
 import libcst
+import pytest
 from mutmut.mutation import file_mutation
+from mutmut.mutation.data import SourceFileMutationData
 from mutmut.mutation.file_mutation import Mutation
 from std.collections import FrozenOrderedSet
 
-from standards_python.languages.mutmut_runner import retained_mutations
+from standards_python.languages.mutmut_runner import (
+    retained_mutations,
+    save_metadata,
+)
 
 
 def test_generator_keeps_behavioral_changes_and_removes_wording() -> None:
@@ -96,3 +102,22 @@ def removed_wildcard(module: libcst.Module, mutation: Mutation) -> bool:
     return isinstance(
         mutation.mutated_node, libcst.Match
     ) and "case _" not in module.code_for_node(mutation.mutated_node)
+
+
+def test_interrupted_metadata_write_leaves_previous_report(
+    tmp_path: Path,
+) -> None:
+    data = SourceFileMutationData(path="app.py")
+    report = tmp_path / "app.py.meta"
+    data.meta_path = report
+    _ = report.write_text('{"complete": true}', encoding="utf-8")
+
+    def interrupted(found: SourceFileMutationData) -> None:
+        _ = found.meta_path.write_text('{"complete":', encoding="utf-8")
+        message = "interrupted"
+        raise OSError(message)
+
+    with pytest.raises(OSError, match="interrupted"):
+        save_metadata(data, interrupted)
+    assert data.meta_path == report
+    assert report.read_text(encoding="utf-8") == '{"complete": true}'
