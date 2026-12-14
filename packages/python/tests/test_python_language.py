@@ -552,6 +552,43 @@ def test_lint_waives_only_private_modules_of_the_tests_own_package(
         )
 
 
+def test_lint_checks_foreign_private_modules_ruff_does_not_report(
+    root: Path,
+) -> None:
+    write(
+        root,
+        files=FrozenOrderedDict({
+            "pyproject.toml": (
+                "[tool.ruff]\npreview = true\n"
+                '[tool.ruff.lint]\nselect = ["PLC2701"]\n'
+            ),
+            "packages/sample/pyproject.toml": "",
+            "packages/sample/src/namespace/sample/_placement.py": "",
+            "packages/sample/tests/test_owner.py": (
+                "import namespace.sample._placement as owned\n"
+            ),
+            "packages/other/pyproject.toml": "",
+            "packages/other/tests/test_foreign.py": (
+                "import namespace.sample._placement\n"
+            ),
+            "packages/other/src/namespace/other/tests/test_relative.py": (
+                "from ...sample import _placement\n"
+            ),
+        }),
+    )
+    given = shells.real(root, tools=SUBPROCESSES)
+    verdict = ran(given, "lint")
+    assert verdict.status == Failed()
+    assert all(
+        finding.message.startswith("Private module ")
+        for finding in verdict.findings
+    )
+    assert sorted(str(finding.path) for finding in verdict.findings) == [
+        "packages/other/src/namespace/other/tests/test_relative.py",
+        "packages/other/tests/test_foreign.py",
+    ]
+
+
 def test_lint_reports_an_exception_no_ruff_finding_needs(root: Path) -> None:
     write(
         root,

@@ -1,9 +1,11 @@
 import re
+from ast import Import, ImportFrom, parse
 from pathlib import PurePosixPath
 from typing import Final, final
-lazy from collections.abc import Mapping, Sequence
+lazy from collections.abc import Iterator, Mapping, Sequence
 
-from checks.base.imports import source
+from checks.base.imports import imported, source
+from checks.base.modules import ModuleName
 from checks.base.values import Finding
 from std.collections import (
     FrozenList,
@@ -158,12 +160,89 @@ def allowed_import(
     )
 
 
+def private_prefixes(module: ModuleName) -> Iterator[str]:
+    for length, name in enumerate(module.parts, start=1):
+        if name.startswith("_") and not name.startswith("__"):
+            yield ".".join(module.parts[:length])
+
+
+def import_targets(
+    path: PurePosixPath, *, text: str
+) -> Iterator[tuple[int, str]]:
+    try:
+        tree = parse(text)
+    except SyntaxError:
+        return
+    for entry in imported(tree, origin=source(path.as_posix())):
+        node = entry.statement
+        if isinstance(node, Import) or (
+            isinstance(node, ImportFrom) and node.level
+        ):
+            for target in (entry.module, *entry.members):
+                yield from (
+                    (node.lineno, name) for name in private_prefixes(target)
+                )
+
+
+def crossed(
+    path: PurePosixPath,
+    *,
+    owners: OrderedSet[Package] | None,
+    packages: OrderedSet[Package],
+    manifests: OrderedSet[PurePosixPath],
+) -> bool:
+    if owners is None or len(owners) != 1:
+        return False
+    owner = next(iter(owners))
+    return not (
+        path.is_relative_to(owner.directory)
+        or test_owns(path, owner=owner, packages=packages, manifests=manifests)
+    )
+
+
+def missed_imports(
+    sources: Mapping[PurePosixPath, str],
+    *,
+    found: Sequence[Finding],
+    modules: Mapping[str, FrozenOrderedSet[Package]],
+    packages: OrderedSet[Package],
+    manifests: OrderedSet[PurePosixPath],
+) -> Iterator[Finding]:
+    reported = FrozenOrderedSet(
+        (item.path, item.line) for item in found if item.rule == PRIVATE_IMPORT
+    )
+    seen = FrozenOrderedSet(
+        (path, line, target)
+        for path, text in sources.items()
+        for line, target in import_targets(
+            path.relative_to(project_of(path, manifests=manifests)), text=text
+        )
+        if (path, line) not in reported
+        if crossed(
+            path,
+            owners=modules.get(target),
+            packages=packages,
+            manifests=manifests,
+        )
+    )
+    yield from (
+        Finding(
+            rule=PRIVATE_IMPORT,
+            path=path,
+            line=line,
+            message=f"Private module `{target}` belongs to another package",
+        )
+        for path, line, target in seen
+    )
+
+
 def private_imports(
     found: Sequence[Finding],
     *,
     paths: Sequence[str],
+    sources: Mapping[PurePosixPath, str] | None = None,
 ) -> FrozenList[Finding]:
-    if not any(item.rule == PRIVATE_IMPORT for item in found):
+    if not sources and not any(item.rule == PRIVATE_IMPORT for item in found):
         return FrozenList(found)
     files = FrozenOrderedSet(map(PurePosixPath, paths))
     manifests = FrozenOrderedSet(
@@ -173,10 +252,19 @@ def private_imports(
     packages = FrozenOrderedSet(
         package for owners in modules.values() for package in owners
     )
-    return FrozenList(
-        finding
-        for finding in found
-        if not allowed_import(
-            finding, modules=modules, packages=packages, manifests=manifests
-        )
-    )
+    return FrozenList((
+        *(
+            finding
+            for finding in found
+            if not allowed_import(
+                finding, modules=modules, packages=packages, manifests=manifests
+            )
+        ),
+        *missed_imports(
+            sources or FrozenOrderedDict(),
+            found=found,
+            modules=modules,
+            packages=packages,
+            manifests=manifests,
+        ),
+    ))
