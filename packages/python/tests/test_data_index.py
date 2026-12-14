@@ -1,37 +1,30 @@
 from ast import (
     AnnAssign,
-    Expr,
     Import,
     ListComp,
-    Subscript,
     expr,
     parse,
     stmt,
-    unparse,
     walk,
 )
+from pathlib import Path
 from typing import Final
 lazy from collections.abc import Mapping, Sequence
 
 import pytest
 from checks.base.schema import EMPTY_MAPPING
+from librarian.shell.python_symbols import symbol_kinds
 from std.collections import FrozenList, FrozenOrderedDict
 
 from standards_python.rules.data_index import (
-    assigned_value,
     assignments,
     bound_targets,
-    imported_bases,
     imported_module,
-    imported_type_application,
-    is_type_reference,
     reference,
     regex_annotation,
     regex_value,
     scoped_bindings,
     subscriptions,
-    type_argument,
-    type_contexts,
 )
 
 MODULES: Final = FrozenOrderedDict({
@@ -50,32 +43,17 @@ def statement(text: str) -> stmt:
     return node
 
 
-def subscript(text: str) -> Subscript:
-    node = expression(text)
-    assert isinstance(node, Subscript)
-    return node
-
-
 def bound(text: str) -> FrozenList[tuple[str, str]]:
     return FrozenList(assignments(statement(text), bindings=MODULES))
-
-
-def contexts(text: str) -> FrozenList[str]:
-    match statement(text):
-        case Expr(value=node) | node:
-            return FrozenList(
-                unparse(context) for context in type_contexts(node)
-            )
 
 
 @pytest.mark.parametrize(
     ("text", "bindings", "expected"),
     FrozenList((
-        ("dict", EMPTY_MAPPING, "class"),
+        ("dict", EMPTY_MAPPING, ""),
         ("value", EMPTY_MAPPING, ""),
         ("value", FrozenOrderedDict({"value": "re.compile"}), "re.compile"),
         ("typing.List", MODULES, "typing.List"),
-        ("typing.List[int]", MODULES, "class"),
         ("value[0]", EMPTY_MAPPING, ""),
         ("call()", EMPTY_MAPPING, ""),
     )),
@@ -86,22 +64,6 @@ def test_reference(
     expected: str,
 ) -> None:
     assert reference(expression(text), bindings=bindings) == expected
-
-
-@pytest.mark.parametrize(
-    ("name", "expected"),
-    FrozenList((
-        ("re.Match", True),
-        ("typing.List", True),
-        ("collections.abc.Sequence", True),
-        ("std.collections.FrozenList", True),
-        ("std.FrozenList", False),
-        ("std.other.FrozenList", False),
-        ("List", False),
-    )),
-)
-def test_is_type_reference(name: str, *, expected: bool) -> None:
-    assert is_type_reference(name) is expected
 
 
 @pytest.mark.parametrize(
@@ -184,25 +146,12 @@ def test_imported_module(text: str, expected: tuple[str, str]) -> None:
 @pytest.mark.parametrize(
     ("text", "expected"),
     FrozenList((
-        ("typing.List", "class"),
-        ("re.compile('a')", "pattern"),
-        ("value", ""),
-    )),
-)
-def test_assigned_value(text: str, expected: str) -> None:
-    assert assigned_value(expression(text), bindings=MODULES) == expected
-
-
-@pytest.mark.parametrize(
-    ("text", "expected"),
-    FrozenList((
         ("import a.b as c", (("c", "a.b"),)),
         ("from a import b as c, d", (("c", "a.b"), ("d", "a.d"))),
-        ("class A:\n    pass\n", (("A", "class"),)),
+        ("class A:\n    pass\n", (("A", ""),)),
         ("def f():\n    pass\n", (("f", ""),)),
         ("async def f():\n    pass\n", (("f", ""),)),
-        ("type Alias = int", (("Alias", "class"),)),
-        ("A = B = typing.List", (("A", "class"), ("B", "class"))),
+        ("type Alias = int", (("Alias", ""),)),
         ("a, b = re.compile('a'), 1", (("a", ""), ("b", ""))),
         ("found = re.compile('a')", (("found", "pattern"),)),
         ("found: re.Pattern[str] = value", (("found", "pattern"),)),
@@ -237,10 +186,10 @@ def test_assignments_bind_walrus_targets() -> None:
 
 
 def test_scope_sees_later_imports() -> None:
-    tree = parse("Alias = typing.List\nimport typing\n")
+    tree = parse("found = re.compile('a')\nimport re\n")
     assert scoped_bindings(tree, outer=EMPTY_MAPPING) == FrozenOrderedDict({
-        "Alias": "class",
-        "typing": "typing",
+        "found": "pattern",
+        "re": "re",
     })
 
 
@@ -279,92 +228,10 @@ def test_scope_binds_type_parameters_and_parameters() -> None:
         outer=FrozenOrderedDict({"re": "re"}),
     ) == FrozenOrderedDict({
         "re": "re",
-        "T": "class",
+        "T": "",
         "found": "match",
         "other": "",
     })
-
-
-@pytest.mark.parametrize(
-    ("text", "bindings", "expected"),
-    FrozenList((
-        ("[int, str]", EMPTY_MAPPING, True),
-        ("(int, str)", EMPTY_MAPPING, True),
-        ("[int, value]", EMPTY_MAPPING, False),
-        ("[int, int]", FrozenOrderedDict({"int": ""}), False),
-        ("int | str", EMPTY_MAPPING, True),
-        ("int | value", EMPTY_MAPPING, False),
-        ("value | int", EMPTY_MAPPING, False),
-        ("typing.List[int]", MODULES, True),
-        ("value[int]", EMPTY_MAPPING, False),
-        ("typing.List", MODULES, True),
-        ("value.List", EMPTY_MAPPING, False),
-        ("Path", FrozenOrderedDict({"Path": "pathlib.Path"}), True),
-        ("KEY", FrozenOrderedDict({"KEY": "handlers.KEY"}), False),
-    )),
-)
-def test_type_argument(
-    text: str,
-    bindings: Mapping[str, str],
-    *,
-    expected: bool,
-) -> None:
-    assert type_argument(expression(text), bindings=bindings) is expected
-
-
-@pytest.mark.parametrize(
-    ("text", "bindings", "expected"),
-    FrozenList((
-        ("typing.List[int]", MODULES, True),
-        ("typing.List[value]", MODULES, False),
-        ("value.List[int]", EMPTY_MAPPING, False),
-        ("List[int]", FrozenOrderedDict({"List": "List"}), False),
-    )),
-)
-def test_imported_type_application(
-    text: str,
-    bindings: Mapping[str, str],
-    *,
-    expected: bool,
-) -> None:
-    assert (
-        imported_type_application(subscript(text), bindings=bindings)
-        is expected
-    )
-
-
-@pytest.mark.parametrize(
-    ("text", "expected"),
-    FrozenList((
-        ("class A(B, pkg.C[Port], c[Port], pkg.D): ...", ("pkg.C[Port]",)),
-        ("class A(Local[Port]): ...", ()),
-        ("pkg.C[Port]", ()),
-    )),
-)
-def test_imported_bases(text: str, expected: Sequence[str]) -> None:
-    bindings = FrozenOrderedDict({"pkg": "pkg", "Local": ".local.Local"})
-    node = next(iter(parse(text).body))
-    assert (
-        FrozenList(
-            unparse(base) for base in imported_bases(node, bindings=bindings)
-        )
-        == expected
-    )
-
-
-@pytest.mark.parametrize(
-    ("text", "expected"),
-    FrozenList((
-        ("class A(B, C[int]):\n    pass\n", ("B", "C[int]")),
-        ("Alias: int = a.B[int]", ()),
-        ("type Alias = a.B[int]", ("a.B[int]",)),
-        ("other(a.B[int], value)", ()),
-        ("a.B[int](value)", ("a.B[int]",)),
-        ("value + 1", ()),
-    )),
-)
-def test_type_contexts(text: str, expected: Sequence[str]) -> None:
-    assert contexts(text) == expected
 
 
 def test_subscriptions_keep_outer_annotations_in_typed_scopes() -> None:
@@ -372,4 +239,8 @@ def test_subscriptions_keep_outer_annotations_in_typed_scopes() -> None:
     annotations = FrozenList(
         node.annotation for node in walk(tree) if isinstance(node, AnnAssign)
     )
-    assert FrozenList(subscriptions(tree, annotations=annotations)) == ()
+    kinds = symbol_kinds(tree, file=Path("m.py"), root=Path.cwd())
+    assert (
+        FrozenList(subscriptions(tree, annotations=annotations, kinds=kinds))
+        == ()
+    )

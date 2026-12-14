@@ -1,0 +1,5 @@
+[[exception]]
+path = "src/checks/plan/skills.py"
+rule = "record-tagged-union-discriminator"
+names = ["RuleSource"]
+reason = "The language names the source of the rule. Failing and passing snippets can each be present for any language."
