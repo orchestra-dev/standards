@@ -35,6 +35,10 @@ lazy from standards_python.rules.pyproject import Pyproject
 VARIABLE_CONFIDENCE: Final = 60
 PACKAGE: Final = "__init__.py"
 NOQA: Final = re.compile(r"# noqa", IGNORECASE)
+TESTS_ONLY: Final = (
+    ". Used only by tests. Fix: connect it to the production code that needs"
+    " it or remove it and its tests."
+)
 
 
 @final
@@ -244,10 +248,20 @@ def findings(
     entered = FrozenOrderedSet(
         (normalized(path), name) for path, name in loaded
     )
-    return FrozenList(
-        report(item)
+    items = FrozenList(
+        item
         for item in unused_code(scan, sources=scanned)
         if kept(item, reported=reported, entered=entered, fields=fields)
+    )
+    tests = (
+        scanned_all(read_from(sources, paths=sided(paths, side="tests")))
+        if side == "sources" and items
+        else None
+    )
+    return FrozenList(
+        report(item)
+        + (TESTS_ONLY if tests and item.name in tests.used_names else "")
+        for item in items
     )
 
 
