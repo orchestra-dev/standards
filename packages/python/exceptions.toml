@@ -26,3 +26,20 @@ reason = "mutmut unpacks these fields from its generator result when it combines
 path = "src/standards_python/languages/mutmut_runner.py"
 rule = "static-imports"
 reason = "The runner executes by path in the target environment and imports the sibling coverage driver directly. The type checker uses the package-qualified import."
+
+[[exception]]
+path = "src/standards_python/languages/mutmut_runner.py"
+rule = "IMM005"
+count = 4
+reason = "The runner preserves mutmut's exact set types in the generator callback and result."
+
+[[exception]]
+path = "src/standards_python/languages/mutmut_runner.py"
+rule = "IMM007"
+count = 1
+reason = "LibCST exposes lexical assignments through the Scope vendor mapping, indexed by binding name."
+
+[[exception]]
+path = "src/standards_python/languages/mutmut_runner.py"
+rule = "guarded-vendor-calls"
+reason = "This executable runs mutmut and LibCST in a child process. The parent treats any nonzero exit as a failed mutation command and retains the vendor diagnostic."

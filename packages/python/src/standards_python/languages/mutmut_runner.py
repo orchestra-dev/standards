@@ -16,7 +16,9 @@ from libcst.metadata import (
 from mutmut.__main__ import cli
 from mutmut.configuration import config
 from mutmut.mutation import file_mutation
+from mutmut.mutation.data import SourceFileMutationData
 from mutmut.mutation.file_mutation import Mutation
+from mutmut.utils.file_utils import walk_mutatable_files
 
 if TYPE_CHECKING:
     from standards_python.languages import mutmut_coverage_runner
@@ -31,9 +33,9 @@ class Generated(NamedTuple):
     ignored_functions: set[str]
 
 
-ASSERT_NEVER: Final = frozenset(
-    QualifiedName(f"{module}.assert_never", QualifiedNameSource.IMPORT)
-    for module in ("typing", "typing_extensions")
+ASSERT_NEVER: Final = (
+    QualifiedName("typing.assert_never", QualifiedNameSource.IMPORT),
+    QualifiedName("typing_extensions.assert_never", QualifiedNameSource.IMPORT),
 )
 
 
@@ -86,12 +88,17 @@ def binding_names(call: libcst.Call) -> tuple[libcst.Name, libcst.Name] | None:
             return None
 
 
-def boolean_cases(arms: Iterable[libcst.MatchCase]) -> frozenset[str]:
-    return frozenset(
+def boolean_cases(arms: Iterable[libcst.MatchCase]) -> Iterator[str]:
+    return (
         arm.pattern.value.value
         for arm in arms
         if isinstance(arm.pattern, libcst.MatchSingleton) and arm.guard is None
     )
+
+
+def exhaustive_booleans(prior: Sequence[libcst.MatchCase]) -> bool:
+    cases = (*boolean_cases(prior),)
+    return "True" in cases and "False" in cases
 
 
 def unreachable_arms(match_node: libcst.Match) -> Iterator[libcst.MatchCase]:
@@ -103,10 +110,7 @@ def unreachable_arms(match_node: libcst.Match) -> Iterator[libcst.MatchCase]:
         or (
             boolean
             and arm.guard is None
-            and boolean_cases(match_node.cases[:index]).issuperset((
-                "True",
-                "False",
-            ))
+            and exhaustive_booleans(match_node.cases[:index])
         )
     )
 
@@ -117,7 +121,7 @@ def canonical(call: libcst.Call, scope: Scope) -> bool:
     return (
         bindings is not None
         and len(resolved) == 1
-        and ASSERT_NEVER.issuperset(resolved)
+        and all(name in ASSERT_NEVER for name in resolved)
         and all(
             assignment.scope is scope
             or isinstance(assignment.scope, GlobalScope)
@@ -131,14 +135,16 @@ def dead_assertions(
     module: libcst.Module,
 ) -> Iterator[tuple[libcst.MatchCase, libcst.Call]]:
     if not (
-        proposed := frozenset(
-            (arm, call)
-            for match_node in libcst.matchers.findall(
-                module, libcst.matchers.Match()
-            )
-            if isinstance(match_node, libcst.Match)
-            for arm in unreachable_arms(match_node)
-            if (call := assertion_in(arm))
+        proposed := (
+            *(
+                (arm, call)
+                for match_node in libcst.matchers.findall(
+                    module, libcst.matchers.Match()
+                )
+                if isinstance(match_node, libcst.Match)
+                for arm in unreachable_arms(match_node)
+                if (call := assertion_in(arm))
+            ),
         )
     ):
         return
@@ -179,9 +185,9 @@ def retained_mutations(
     module: libcst.Module,
     mutations: Iterable[Mutation],
 ) -> Iterator[Mutation]:
-    assertions = frozenset(dead_assertions(module))
-    arms = frozenset(arm for arm, _ in assertions)
-    calls = frozenset(call for _, call in assertions)
+    assertions = (*dead_assertions(module),)
+    arms = (*(arm for arm, _ in assertions),)
+    calls = (*(call for _, call in assertions),)
 
     def included(mutation: Mutation) -> bool:
         before = mutation.original_node
@@ -234,9 +240,35 @@ class Option(NamedTuple):
 
 
 def option(args: Sequence[str], flag: str) -> Option:
-    if args and args[0] == flag:
-        return Option(path=Path(args[1]), remaining=args[2:])
-    return Option(path=None, remaining=args)
+    match args:
+        case [option_name, path, *remaining] if option_name == flag:
+            return Option(path=Path(path), remaining=remaining)
+        case _:
+            return Option(path=None, remaining=args)
+
+
+def reset_native_codes(names: Container[str]) -> None:
+    for path in walk_mutatable_files():
+        reset_source_codes(path, names=names)
+
+
+def reset_source_codes(path: Path, *, names: Container[str]) -> None:
+    data = SourceFileMutationData(path=path)
+    data.load()
+    if not (
+        selected := (
+            *(
+                key
+                for key, code in data.exit_code_by_key.items()
+                if code is not None and key in names
+            ),
+        )
+    ):
+        return
+    data.exit_code_by_key.update((key, None) for key in selected)
+    for key in selected:
+        _ = data.durations_by_key.pop(key, None)
+    data.save()
 
 
 def main(argv: Sequence[str]) -> None:
@@ -248,6 +280,7 @@ def main(argv: Sequence[str]) -> None:
     if plugin.path is not None:
         sys.path.insert(0, str(plugin.path.parent))
         config().pytest_add_cli_args.extend(("-p", plugin.path.stem))
+        reset_native_codes(run[2:])
     if coverage.path is not None:
         mutmut_coverage_runner.install(coverage.path, mutant_names=run[2:])
     install()

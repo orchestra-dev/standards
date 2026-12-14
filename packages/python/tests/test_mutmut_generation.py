@@ -3,6 +3,7 @@ from collections.abc import Iterable
 import libcst
 from mutmut.mutation import file_mutation
 from mutmut.mutation.file_mutation import Mutation
+from std.collections import FrozenOrderedSet
 
 from standards_python.languages.mutmut_runner import retained_mutations
 
@@ -12,7 +13,7 @@ def test_generator_keeps_behavioral_changes_and_removes_wording() -> None:
         filename="labels.py",
         code='def label(n):\n    return "ready" if n > 3 else "empty"\n',
     )
-    changes = frozenset(
+    changes = FrozenOrderedSet(
         (
             module.code_for_node(mutation.original_node),
             module.code_for_node(mutation.mutated_node),
@@ -59,13 +60,13 @@ def shadowed(x, impossible):
         code=source,
     )
     mutations = (*retained_mutations(module, generated),)
-    changed = frozenset(
+    changed = FrozenOrderedSet(
         mutation.contained_by_top_level_function.name.value
         for mutation in mutations
         if mutation.contained_by_top_level_function is not None
         and module.code_for_node(mutation.mutated_node) == "impossible(None)"
     )
-    assert changed == frozenset(("reachable", "shadowed"))
+    assert changed == FrozenOrderedSet(("reachable", "shadowed"))
     assert any(
         mutation.contained_by_top_level_function is not None
         and mutation.contained_by_top_level_function.name.value == "proven"
@@ -73,7 +74,7 @@ def shadowed(x, impossible):
         for mutation in mutations
     )
 
-    assert removed_catchalls(module, mutations) == frozenset((
+    assert removed_catchalls(module, mutations) == FrozenOrderedSet((
         "reachable",
         "shadowed",
     ))
@@ -82,8 +83,8 @@ def shadowed(x, impossible):
 def removed_catchalls(
     module: libcst.Module,
     mutations: Iterable[Mutation],
-) -> frozenset[str]:
-    return frozenset(
+) -> FrozenOrderedSet[str]:
+    return FrozenOrderedSet(
         mutation.contained_by_top_level_function.name.value
         for mutation in mutations
         if mutation.contained_by_top_level_function is not None
