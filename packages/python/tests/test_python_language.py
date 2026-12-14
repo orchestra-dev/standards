@@ -909,7 +909,9 @@ def test_test_runs_the_selected_files_recorded_under_the_full_profile(
     _, tested = calls(root, "uv")
     junit = Path(given.logs, "test.xml").as_posix()
     assert tested == (
-        f"run --frozen -q python -m pytest -q -p {RECORDER} -m "
+        "run --frozen -q python -m pytest -q "
+        "-p standards_python.languages.pytest_recording "
+        f"-p {RECORDER} -m "
         " --hypothesis-profile=full tests/test_a.py tests/test_b.py"
         f" --junitxml={junit} -o junit_family=xunit1"
     )
