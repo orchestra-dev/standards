@@ -40,10 +40,10 @@ def test_dispatch_recognizes_actual_enum_members(
     *,
     matched: bool,
 ) -> None:
-    (tmp_path / "choices.py").write_text(
+    _ = (tmp_path / "choices.py").write_text(
         "from enum import Enum as Base\nclass choice(Base):\n    ready = 1\n"
     )
-    (tmp_path / "reexport.py").write_text(
+    _ = (tmp_path / "reexport.py").write_text(
         "from choices import choice as chosen\n"
     )
     text = (
@@ -56,7 +56,7 @@ def test_dispatch_recognizes_actual_enum_members(
         f"{statement}\n"
     )
     file = tmp_path / "app.py"
-    file.write_text(text)
+    _ = file.write_text(text)
     tree = parse(text)
     kinds = symbol_kinds(tree, file=file, root=tmp_path)
 
@@ -107,7 +107,7 @@ def test_only_records_with_a_discriminator_and_nullable_fields_are_found(
     *,
     matched: bool,
 ) -> None:
-    (tmp_path / "choices.py").write_text(
+    _ = (tmp_path / "choices.py").write_text(
         "from enum import IntEnum\nclass choice(IntEnum):\n    ready = 1\n"
     )
     text = (
@@ -116,7 +116,7 @@ def test_only_records_with_a_discriminator_and_nullable_fields_are_found(
         f"{header}\n    {fields}\n"
     )
     file = tmp_path / "app.py"
-    file.write_text(text)
+    _ = file.write_text(text)
     tree = parse(text)
     kinds = symbol_kinds(tree, file=file, root=tmp_path)
 
