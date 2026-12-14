@@ -7,6 +7,7 @@ Install [uv](https://docs.astral.sh/uv/), declare the project's parts in its `ch
 ```bash
 uv run --frozen -q --all-packages --project /path/to/standards/checks python -I -m checks run [PART...]
 uv run --frozen -q --all-packages --project /path/to/standards/checks python -I -m checks verify
+uv run --frozen -q --all-packages --project /path/to/standards/checks python -I -m checks mutate [PART...]
 uv run --frozen -q --all-packages --project /path/to/standards/checks python -I -m checks fix [PART...]
 ```
 
@@ -15,6 +16,8 @@ A `[[check]]` table in `checks.toml` adds a command for `checks run` to run. Its
 A check can have several units. For example, the Python test check treats each test function as a unit. Librarian computes a key for each unit from the inputs it reads. When a key changes, `checks run` runs the unit again. It reuses passes for the other keys and pushes the new passes it records.
 
 In this repository, run `checks run` on the branch before `gh pr merge <n>`. The merge queue runs `checks verify` on the proposed merge. It looks up the pass for each unit's key on that tree and reports any missing passes. A missing pass blocks the merge.
+
+Run `checks mutate` in a development job or through cron to measure mutation survivors. It runs for every part by default, or for the parts you name. It reuses recorded passes to skip units whose keys still match. After a measurement completes, it writes per-function survivor counts, including zero, to `~/.local/share/telemetry/standards` for `tuner collect`. The passes required by `checks verify` come from `checks run`.
 
 `checks fix` applies each part's formatters and safe lint fixes with their pinned tools and config and names each file it changes. Record the tool outputs a package's tests replay with:
 

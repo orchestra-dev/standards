@@ -208,6 +208,7 @@ class Mutant:
     name: str
     package: str
     span: Span | None = None
+    function: str | None = None
 
 
 type Summary = Literal[
@@ -244,20 +245,23 @@ def mutation_trials(
     discovered: Sequence[Mutant],
     *,
     report: MutationReport,
-) -> FrozenList[tuple[Mutant, str]] | None:
+) -> FrozenList[tuple[Mutant, Summary]] | None:
     trials = FrozenList(
         (trial.mutant, trial.summary)
         for trial in report.outcomes
         if trial.mutant is not None
     )
+    planned = FrozenOrderedSet(discovered)
+    completed = FrozenOrderedSet(item for item, _ in trials)
+    baselines = FrozenList(
+        trial.summary for trial in report.outcomes if trial.mutant is None
+    )
     if (
-        sorted((item.file, item.name) for item in discovered)
-        != sorted((item.file, item.name) for item, _ in trials)
-        or any(trial.summary == "Failure" for trial in report.outcomes)
-        or any(
-            trial.mutant is None and trial.summary != "Success"
-            for trial in report.outcomes
-        )
+        len(planned) != len(discovered)
+        or len(completed) != len(trials)
+        or planned ^ completed
+        or baselines not in {(), ("Success",)}
+        or any(summary in {"Failure", "Success"} for _, summary in trials)
     ):
         return None
     return trials
@@ -283,6 +287,24 @@ def package_scores(
     )
 
 
+def function_survivors(
+    trials: Sequence[tuple[Mutant, Summary]],
+) -> FrozenOrderedDict[str, int]:
+    counts: dict[str, int] = {}
+    timed_out = FrozenOrderedSet(
+        f"{item.file}::{item.function}"
+        for item, summary in trials
+        if item.function and summary == "Timeout"
+    )
+    for item, summary in trials:
+        if item.function and summary in {"CaughtMutant", "MissedMutant"}:
+            name = f"{item.file}::{item.function}"
+            counts[name] = counts.get(name, 0) + (summary == "MissedMutant")
+    return FrozenOrderedDict(
+        (name, count) for name, count in counts.items() if name not in timed_out
+    )
+
+
 def mutation_run(ran: MutantsRun) -> Result[Outcome, Malformed]:
     if isinstance(ran.mutants, Err):
         return Err(ran.mutants.error)
@@ -304,6 +326,7 @@ def mutation_run(ran: MutantsRun) -> Result[Outcome, Malformed]:
         )
     return Ok(
         Outcome(
+            survivors=function_survivors(trials),
             lines=FrozenList((
                 *(
                     f"{package}: {tally.text()}"
