@@ -42,8 +42,13 @@ def test_a_stale_selection_cannot_leave_a_mutant_uncovered(
 ) -> None:
     document = tmp_path / "coverage.json"
     _ = document.write_text(
-        '{"version": 2, "tests": {"demo.x_result__mutmut_1": []},'
-        ' "native_cache": null, "recorded": null, "discover": false}',
+        """{
+            "version": 2,
+            "tests": {"demo.x_result__mutmut_1": []},
+            "native_cache": null,
+            "recorded": null,
+            "discover": false
+        }""",
         encoding="utf-8",
     )
     with pytest.raises(ValueError, match="name every selected mutant"):
@@ -80,8 +85,13 @@ def test_recorded_coverage_accepts_only_controlled_pytest_options() -> None:
 def test_request_rejects_nested_malformed_priorities(tmp_path: Path) -> None:
     path = tmp_path / "coverage.json"
     _ = path.write_text(
-        '{"version": 2, "tests": {"one": 42}, "native_cache": null,'
-        ' "recorded": null, "discover": false}',
+        """{
+            "version": 2,
+            "tests": {"one": 42},
+            "native_cache": null,
+            "recorded": null,
+            "discover": false
+        }""",
         encoding="utf-8",
     )
     with pytest.raises(ValueError, match="Malformed external mutmut coverage"):
