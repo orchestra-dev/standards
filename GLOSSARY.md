@@ -25,15 +25,19 @@ _Avoid_: presenter, props mapper
 **Item name**: The dotted path of the named items around a finding, outermost first, such as `Store.load`. An impl's trait sits under the impl's type, as in `Config.Deserialize`, and an outer attribute or decorator belongs to the item it precedes. Rust's and TypeScript's `item` ast-grep rules find the items; Python's come from its own parser, so `unused` and the rules name a Python item alike. A finding outside every item, or from a rule that names none, is unnamed. An exception with a `names` list excuses only the findings at those item names.
 
 **Check**: A named step that a language runs over a part, such as `lint` or `test`. It judges one or more rules.
-_Avoid_: unit, suite
+_Avoid_: suite
 
 **Part**: A folder that `checks.toml` declares with its language and, if it names them, the checks it runs.
 
-**Pass**: A Git note recording that a check passed over a scope, keyed by the digest of the inputs it read.
+**Unit**: A check applied to one subject, such as a source file or a test function.
 
-**Run**: `checks run [PART...]` runs each check of the parts that has no pass at its key, and records a pass for each that passes.
+**Key**: The identifier librarian computes for a unit and its inputs. A change to those inputs changes the key.
+
+**Pass**: A recorded successful outcome for a unit at a particular key.
+
+**Run**: `checks run [PART...]` runs the units that lack a pass for their key and records each successful outcome.
 _Avoid_: gate, tier
 
 **Fix**: `checks fix [PART...]` runs the fix of each check of the parts that declares one, such as `format`, with the tools and config the check runs, and records nothing.
 
-**Verify**: `checks verify` runs nothing and fails, naming each check that has no pass at its key.
+**Verify**: `checks verify` looks up each unit's key and fails if any pass is missing.
