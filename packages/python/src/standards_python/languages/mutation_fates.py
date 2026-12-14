@@ -1,4 +1,6 @@
 from dataclasses import replace
+from functools import lru_cache
+from itertools import starmap
 from math import ceil
 from pathlib import Path
 from typing import Final, final
@@ -33,6 +35,7 @@ PREPARE: Final = str(Path(__file__).with_name("mutmut_prepare.py"))
 KILLERS: Final = str(Path(__file__).with_name("mutmut_killers.py"))
 KILLERS_DIR: Final = "CHECKS_MUTMUT_KILLERS"
 MUTMUT_VERSION: Final = "mutants/checks-mutmut-version"
+REPORT_CACHE_SIZE: Final = 16
 
 
 @final
@@ -42,23 +45,59 @@ class MutationDiffs:
     reworded: FrozenOrderedSet[str]
 
 
+@final
+@record
+class ModuleDiffs:
+    path: str
+    by_key: FrozenOrderedDict[str, str]
+    reworded: FrozenOrderedSet[str]
+
+
+@lru_cache(maxsize=REPORT_CACHE_SIZE)
+def decoded_diffs(path: str, text: str) -> Result[ModuleDiffs, Malformed]:
+    loaded = decoded_json(text, schema=Mapping[str, str])
+    if isinstance(loaded, Err):
+        return Err(loaded.error)
+    return Ok(
+        ModuleDiffs(
+            path=path,
+            by_key=FrozenOrderedDict(loaded.value),
+            reworded=reworded_keys(loaded.value),
+        )
+    )
+
+
 def module_diffs(
     project: str, *, modules: Sequence[str]
 ) -> Result[MutationDiffs, Malformed]:
     diffs = texts(project, paths=map(mutant_diffs, modules))
-    loaded = collected(
-        decoded_json(text, schema=Mapping[str, str]) for text in diffs.values()
-    )
+    loaded = collected(starmap(decoded_diffs, diffs.items()))
     if isinstance(loaded, Err):
         return Err(loaded.error)
     return Ok(
         MutationDiffs(
             by_path=FrozenOrderedDict(
-                zip(diffs.keys(), loaded.value, strict=True)
+                (each.path, each.by_key) for each in loaded.value
             ),
             reworded=FrozenOrderedSet(
-                key for diff in loaded.value for key in reworded_keys(diff)
+                key for each in loaded.value for key in each.reworded
             ),
+        )
+    )
+
+
+@lru_cache(maxsize=REPORT_CACHE_SIZE)
+def decoded_metadata(text: str) -> Result[MutmutMetadata, Malformed]:
+    loaded = decoded_json(text, schema=MutmutMetadata)
+    if isinstance(loaded, Err):
+        return Err(loaded.error)
+    return Ok(
+        MutmutMetadata(
+            exit_code_by_key=FrozenOrderedDict(loaded.value.exit_code_by_key),
+            source_span_by_key=FrozenOrderedDict(
+                loaded.value.source_span_by_key
+            ),
+            durations_by_key=FrozenOrderedDict(loaded.value.durations_by_key),
         )
     )
 
@@ -69,7 +108,7 @@ def module_metadata(
     modules: Sequence[str],
 ) -> FrozenOrderedDict[str, Result[MutmutMetadata, Malformed]]:
     return FrozenOrderedDict(
-        (path, decoded_json(text, schema=MutmutMetadata))
+        (path, decoded_metadata(text))
         for path, text in texts(
             project, paths=map(mutant_metadata, modules)
         ).items()
