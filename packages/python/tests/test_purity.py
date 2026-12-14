@@ -15,6 +15,7 @@ from tests.texts import (
     effect_paths,
     purity_run,
     shell_paths,
+    trusted_modules,
 )
 
 ONLY_DATA: Final = (
@@ -98,6 +99,15 @@ def findings(
 )
 def test_core_modules(pyproject: str | None, expected: Sequence[str]) -> None:
     assert core_modules(pyproject) == expected
+
+
+def test_a_dependency_is_trusted_for_its_cores_and_its_pure_list() -> None:
+    declared = (
+        '[tool.standards]\npure = ["lib.record"]\n'
+        '[[tool.importlinter.contracts]]\ntype = "layers"\n'
+        'containers = ["lib"]\nlayers = ["core"]\n'
+    )
+    assert trusted_modules(declared) == ("lib.core", "lib.record")
 
 
 def test_shell_paths_are_the_layered_modules_outside_the_core() -> None:

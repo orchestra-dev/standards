@@ -213,6 +213,10 @@ def core_modules(pyproject: Pyproject) -> FrozenList[ModuleName]:
     )
 
 
+def trusted_modules(pyproject: Pyproject) -> FrozenList[ModuleName]:
+    return FrozenList((*core_modules(pyproject), *pyproject.tools.pure))
+
+
 def product_paths(
     pyproject: Pyproject,
     *,

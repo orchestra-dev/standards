@@ -211,7 +211,7 @@ def trusted_cores(
         FrozenList(
             module
             for declared in loaded.value
-            for module in purity.core_modules(declared)
+            for module in purity.trusted_modules(declared)
         ),
     )
 

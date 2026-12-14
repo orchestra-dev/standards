@@ -423,19 +423,7 @@ def symbols_of(keys: Keys, *, file: File) -> FrozenList[Symbol]:
             return found
 
 
-def recorded_cases(file: File, *, keys: Keys) -> FrozenList[Subject]:
-    found = keys.recording(file.path)
-    if found is None:
-        return FrozenList()
-    graph = keys.session.graph
-    return FrozenList(
-        TestCase(test=test, case=case.case)
-        for case in found.cases
-        if (test := graph.by_id.get(case.test)) is not None
-    )
-
-
-def listed_cases(file: File, *, keys: Keys) -> FrozenList[Subject]:
+def test_cases(file: File, *, keys: Keys) -> FrozenList[Subject]:
     graph = keys.session.graph
     match file_cases(file.path, graph=graph):
         case None:
@@ -446,10 +434,6 @@ def listed_cases(file: File, *, keys: Keys) -> FrozenList[Subject]:
                 for name in names
                 if (test := graph.by_id.get(name.test)) is not None
             )
-
-
-def test_cases(file: File, *, keys: Keys) -> FrozenList[Subject]:
-    return recorded_cases(file, keys=keys) or listed_cases(file, keys=keys)
 
 
 @final
@@ -521,6 +505,10 @@ def rule_of(rule: str, *, path: Path, keys: Keys, root: Path) -> Rule:
     return RuleTool(id=f"{rule} {digest}")
 
 
+def rule_scope(rule: str, *, path: RepoPath) -> str:
+    return f"{rule} {path}"
+
+
 def ruled(
     grain: PerRule,
     *,
@@ -535,10 +523,11 @@ def ruled(
             pass
         case _:
             return FrozenList()
-    return FrozenList(
-        Grown(
-            scope=rule,
-            checks=FrozenList((
+    files = files_of(grain, checking=checking, growing=growing)
+    checks = FrozenOrderedDict(
+        (
+            rule,
+            FrozenList((
                 replace(
                     first,
                     rule=rule_of(
@@ -549,9 +538,17 @@ def ruled(
                     ),
                 ),
             )),
-            subject=InPart(part=part),
         )
         for rule, path in grain.rules().items()
+    )
+    return FrozenList(
+        Grown(
+            scope=rule_scope(rule, path=file.path),
+            checks=ruling,
+            subject=InFile(file=file),
+        )
+        for rule, ruling in checks.items()
+        for file in files
     )
 
 
@@ -612,7 +609,7 @@ def reach_of(grain: PerFile | PerCase | PerTest | PerPart) -> Reach:
 
 
 def files_of(
-    grain: PerFile | PerPart | PerCase | PerTest | PerMutant,
+    grain: PerFile | PerPart | PerRule | PerCase | PerTest | PerMutant,
     *,
     checking: Checking,
     growing: Growing,
@@ -856,7 +853,16 @@ def places(
         case PerPart():
             return FrozenList(place_of(each) for each in ran.ran)
         case PerRule():
-            return FrozenList((finding.rule,))
+            return (
+                FrozenList((
+                    rule_scope(
+                        finding.rule,
+                        path=within(part, path=finding.path),
+                    ),
+                ))
+                if finding.path is not None
+                else FrozenList()
+            )
         case PerFile() | PerTest():
             return (
                 FrozenList((str(within(part, path=finding.path)),))
@@ -890,6 +896,12 @@ def placed(
         )
         for finding in verdict.findings
     )
+    return by_place(found)
+
+
+def by_place(
+    found: Sequence[tuple[values.Finding, Sequence[str]]],
+) -> FrozenOrderedDict[str, FrozenList[values.Finding]] | None:
     if any(not where for _, where in found):
         return None
     return FrozenOrderedDict(
@@ -979,7 +991,8 @@ def settled(
     for each in ran.after:
         place = place_of(each)
         unchanged = recorded or before.get(each.scope) == each.keys
-        if each.keys and place in own and unchanged:
+        ran_here = place in own and each.scope not in ran.verdict.unrun
+        if each.keys and ran_here and unchanged:
             yield (
                 each,
                 Passed()
@@ -1028,12 +1041,11 @@ def test_id(subject: Subject, *, part: Part) -> str | None:
     match subject:
         case NamedTest(file=file):
             return relative_to(part, path=file.path)
-        case TestCase(test=test, case=case):
-            node = "::".join((
+        case TestCase(test=test):
+            return "::".join((
                 relative_to(part, path=test.id.path),
                 *test.id.qualname.parts,
             ))
-            return f"{node}[{case}]" if case is not None else node
         case _:
             return None
 
@@ -1044,12 +1056,33 @@ def subjects_in(keyed: Iterable[Keyed]) -> FrozenList[Subject]:
     )
 
 
-def test_ids(keyed: Iterable[Keyed], *, part: Part) -> FrozenList[str]:
+def file_id(subject: Subject, *, part: Part) -> str | None:
+    match subject:
+        case InFile(file=file):
+            return relative_to(part, path=file.path)
+        case _:
+            return None
+
+
+def test_scopes(
+    keyed: Iterable[Keyed],
+    *,
+    part: Part,
+) -> FrozenOrderedDict[str, str]:
+    return FrozenOrderedDict(
+        (found, each.scope)
+        for each in keyed
+        for subject in subjects_in((each,))
+        if (found := test_id(subject, part=part)) is not None
+    )
+
+
+def file_ids(keyed: Iterable[Keyed], *, part: Part) -> FrozenList[str]:
     return FrozenList(
         FrozenOrderedSet(
-            found
+            each
             for subject in subjects_in(keyed)
-            if (found := test_id(subject, part=part)) is not None
+            if (each := file_id(subject, part=part)) is not None
         ),
     )
 

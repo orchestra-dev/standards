@@ -575,7 +575,7 @@ def test_recorded_passes_are_pushed_to_origin_at_the_end(work: Path) -> None:
     assert told(work, status=0).statuses() == (("lint", ".", "recorded"),)
 
 
-def test_a_verify_holds_the_recordings_of_origin_before_it_keys(
+def test_a_verify_holds_the_runs_of_origin_before_it_keys(
     work: Path,
 ) -> None:
     _ = pygit2.init_repository(str(work / "origin.git"), bare=True)
@@ -583,7 +583,7 @@ def test_a_verify_holds_the_recordings_of_origin_before_it_keys(
     _ = repo.remotes.create("origin", str(work / "origin.git"))
     signer = pygit2.Signature("test", "test@localhost")
     about = str(repo.create_blob("recorded"))
-    ref = "refs/notes/librarian-recordings"
+    ref = "refs/notes/librarian-runs"
     _ = repo.create_note("recorded", signer, signer, about, ref)
     assert run_fake(work, fake=(check("lint"),)).status == 0
     second = ok(repository(str(cloned(work))))
@@ -986,7 +986,7 @@ def whole(_: Context) -> Verdict:
 def mode(context: Context) -> Check:
     found = next(
         check
-        for check in repository_checks(context, policy=whole, scan=whole)
+        for check in repository_checks(context, policy=whole, scan=linted)
         if check.name == "mode"
     )
     return replace(found, checkers=FrozenList())
@@ -1157,6 +1157,48 @@ def test_runs_hand_the_step_only_their_stale_test_files(work: Path) -> None:
     ]
     assert given.seen() == (both, ("tests/test_a.py::test_f",), both)
     assert recorded(work) == ("failed", "passed", "passed", "passed", "passed")
+
+
+def test_a_test_pytest_cannot_collect_fails_only_its_own_unit(
+    work: Path,
+) -> None:
+    write_tested(work / "project")
+    given = Spy[FrozenList[str]]()
+    lost = Spy[str]()
+    told = Reason(text="pytest collects no test tests/test_a.py::test_f")
+
+    def tested(_: Context, *, selected: Sequence[str]) -> Verdict:
+        given.record(FrozenList(selected))
+        return Verdict(
+            status=Passed(),
+            unrun=FrozenOrderedDict(
+                (test, told) for test in selected if test in lost.seen()
+            ),
+        )
+
+    tests = Check(
+        name="test",
+        run=tested,
+        units=Units(grain=PerCase(files=Matching(wanted=collected_module))),
+        checkers=FrozenList(),
+    )
+    lost.record("tests/test_a.py::test_f")
+    found = run_fake(work, fake=(tests,))
+    assert found.statuses() == (
+        ("test", "tests/test_a.py::test_f", "failed"),
+        ("test", "tests/test_b.py::test_g", "passed"),
+    )
+    (uncollected, _) = found.of("test")
+    assert uncollected.reason == told
+    assert recorded(work) == ("passed",)
+    assert run_fake(work, fake=(tests,)).statuses() == (
+        ("test", "tests/test_b.py::test_g", "recorded"),
+        ("test", "tests/test_a.py::test_f", "failed"),
+    )
+    assert given.seen() == (
+        ("tests/test_a.py::test_f", "tests/test_b.py::test_g"),
+        ("tests/test_a.py::test_f",),
+    )
 
 
 RECORDER: Final = "librarian.shell.interfaces.recorder"

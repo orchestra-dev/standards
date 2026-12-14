@@ -63,7 +63,7 @@ lazy from checks.base.exceptions import Exceptions, Issue
 lazy from checks.base.git_index import Entry, GitFailure, Snapshot
 lazy from checks.base.schema import Records, Wanted
 lazy from checks.base.sides import Language
-lazy from checks.plan.declaration import Context, WholeStep
+lazy from checks.plan.declaration import Context, Step, WholeStep
 lazy from checks.plan.end_to_end import EndToEndSuite
 lazy from checks.plan.units import Config
 lazy from checks.rules.docs.doc_links import Scope
@@ -984,14 +984,32 @@ def with_project(
     ))
 
 
-def scanned(context: Context, *, scans: Scans) -> Verdict:
+def picked(files: Sequence[str], *, selected: Sequence[str]) -> FrozenList[str]:
+    if not selected:
+        return FrozenList(files)
+    wanted = FrozenOrderedSet(selected)
+    return FrozenList(path for path in files if path in wanted)
+
+
+def scanned(
+    context: Context,
+    *,
+    scans: Scans,
+    selected: Sequence[str],
+) -> Verdict:
     suites = end_to_end_at(context)
     if suites.problems:
         return told(context, check=RULES, outcome=summarized(suites.problems))
     standard = scans(context)
     if isinstance(standard, Verdict):
         return standard
-    found = with_project(context, scans=standard)
+    found = with_project(
+        context,
+        scans=FrozenList(
+            replace(scan, files=picked(scan.files, selected=selected))
+            for scan in standard
+        ),
+    )
     if isinstance(found, Verdict):
         return found
     report = ast_grep_report(context, scans=found)
@@ -1280,7 +1298,7 @@ def repository_checks(
     context: Context,
     *,
     policy: WholeStep,
-    scan: WholeStep,
+    scan: Step,
     rule_config: Sequence[Config] = (),
     shipped: Sequence[str] = (),
 ) -> FrozenList[Check]:
@@ -1300,7 +1318,7 @@ def repository_checks(
         ),
         Check(
             name=RULES,
-            run=Whole(run=scan),
+            run=scan,
             checkers=checkers_of(scan),
             units=rules_units(context, shipped=shipped, config=rule_config),
             tools=FrozenList(("AST_GREP",)),
