@@ -1318,8 +1318,17 @@ def test_a_covered_check_hands_its_step_only_its_stale_definitions(
     assert recorded(work) == ("failed", "failed", "passed", "passed")
 
 
-def test_a_measure_past_its_budget_records_its_units_unmeasured(
+@pytest.mark.parametrize(
+    ("ceiling", "message"),
+    FrozenList((
+        (1, "not measured: mutation run budget exhausted"),
+        (600, "over budget: "),
+    )),
+)
+def test_a_mutation_measure_past_its_budget_stays_unrecorded(
     work: Path,
+    ceiling: int,
+    message: str,
 ) -> None:
     project = work / "project"
     write(project / "lib.py", text=LIB)
@@ -1342,16 +1351,16 @@ def test_a_measure_past_its_budget_records_its_units_unmeasured(
         ),
         measure=True,
     )
-    found = run_fake(work, fake=(mutation,), ceiling=1)
+    found = run_fake(work, fake=(mutation,), ceiling=ceiling)
     assert found.statuses() == (
-        ("mutation", "lib.py::f", "passed"),
-        ("mutation", "lib.py::g", "passed"),
+        ("mutation", "lib.py::f", "failed"),
+        ("mutation", "lib.py::g", "failed"),
     )
     (unmeasured, _) = found.of("mutation")
     assert unmeasured.logged is not None
     told = Path(unmeasured.logged.log).read_text(encoding="utf-8")
-    assert told.startswith("not measured: over budget: ")
-    assert recorded(work) == ("passed", "passed")
+    assert told.startswith(message)
+    assert recorded(work) == ()
 
 
 def test_a_covered_batch_past_its_budget_fails_only_its_own_units(
@@ -1370,9 +1379,12 @@ def test_a_covered_batch_past_its_budget_fails_only_its_own_units(
     def mutated(_: Context, *, definitions: Sequence[Definition]) -> Verdict:
         scopes = FrozenList(each.scope for each in definitions)
         given.record(scopes)
-        if "lib.py::f" in scopes:
+        if "lib.py::g" in scopes:
             raise OverBudgetError(ended=FrozenList())
-        return Verdict(status=Passed())
+        return Verdict(
+            status=Passed(),
+            duration_by_scope=FrozenOrderedDict({"lib.py::f": 601}),
+        )
 
     mutation = Check(
         name="mutation",
@@ -1385,21 +1397,29 @@ def test_a_covered_batch_past_its_budget_fails_only_its_own_units(
             ),
         ),
     )
-    found = run_fake(work, fake=(mutation,), ceiling=1)
+    found = run_fake(work, fake=(mutation,))
     assert found.statuses() == (
-        ("mutation", "lib.py::f", "failed"),
-        ("mutation", "lib.py::g", "passed"),
+        ("mutation", "lib.py::f", "passed"),
+        ("mutation", "lib.py::g", "failed"),
     )
-    (timed_out, _) = found.of("mutation")
-    assert timed_out.reason is not None
-    assert timed_out.reason.text.startswith("over budget: ")
-    assert given.seen() == (("lib.py::f",), ("lib.py::g",))
+    assert given.seen() == (
+        ("lib.py::f", "lib.py::g"),
+        ("lib.py::f",),
+        ("lib.py::g",),
+    )
     assert recorded(work) == ("passed",)
     assert run_fake(work, fake=(mutation,)).statuses() == (
-        ("mutation", "lib.py::g", "recorded"),
-        ("mutation", "lib.py::f", "failed"),
+        ("mutation", "lib.py::f", "recorded"),
+        ("mutation", "lib.py::g", "failed"),
     )
-    assert given.seen().count(("lib.py::f",)) == 2
+    assert given.seen().count(("lib.py::g",)) == 2
+
+    write(project / "lib.py", text=LIB.replace("return 1", "return 10"))
+    assert run_fake(work, fake=(mutation,)).statuses() == (
+        ("mutation", "lib.py::f", "passed"),
+        ("mutation", "lib.py::g", "failed"),
+    )
+    assert given.seen()[-2:] == (("lib.py::f",), ("lib.py::g",))
 
 
 CHARGED: Final = FrozenOrderedSet(("a.py", "b.py"))
