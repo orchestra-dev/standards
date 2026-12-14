@@ -41,7 +41,7 @@ def located(*missing: str) -> Locate:
 
 
 def cache_at(folder: Path) -> FrozenOrderedDict[str, str]:
-    return FrozenOrderedDict({"XDG_CACHE_HOME": str(folder)})
+    return FrozenOrderedDict.of({"XDG_CACHE_HOME": str(folder)})
 
 
 def faked(run: Faked, *missing: str) -> Tools:
@@ -74,7 +74,7 @@ def context(
         snapshot=worktree(str(project)),
         logs=str(kept),
         tools=tools,
-        environment=FrozenOrderedDict(environment),
+        environment=FrozenOrderedDict.of(environment),
         languages=LANGUAGES,
     )
 
@@ -86,13 +86,13 @@ def shell(
     known: Mapping[str, Loader] | None = None,
     environment: Mapping[str, str] = NO_ENVIRONMENT,
 ) -> Shell:
-    temp = FrozenOrderedDict({"TMPDIR": str(folder.parent)})
+    temp = FrozenOrderedDict.of({"TMPDIR": str(folder.parent)})
     return Shell(
         folder=str(folder),
-        environment=temp | FrozenOrderedDict(environment),
+        environment=temp | FrozenOrderedDict.of(environment),
         tools=tools,
         home=STANDARDS,
-        languages=FrozenOrderedDict(known)
+        languages=FrozenOrderedDict.of(known)
         if known is not None
         else languages(),
         clock=lambda: 0.0,
@@ -120,7 +120,7 @@ def real(project: Path, *, tools: Tools) -> Context:
         project,
         logs=logs,
         tools=tools,
-        environment=FrozenOrderedDict({
+        environment=FrozenOrderedDict.of({
             **os.environ,
             **git_environment(os.environ.get("PATH", defpath)),
         }),

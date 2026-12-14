@@ -49,7 +49,7 @@ def test_the_library_checks_and_their_fixed_verdicts() -> None:
         )
         == UNDESCRIBED
     )
-    assert every(MISSING) == FrozenOrderedDict({
+    assert every(MISSING) == FrozenOrderedDict.of({
         "core": MISSING,
         "api": MISSING,
     })
@@ -63,7 +63,7 @@ def test_libraries_come_only_from_layers() -> None:
 
 def test_library_verdicts_settle_the_checks_without_libraries() -> None:
     assert library_verdicts(MISSING) == every(MISSING)
-    assert library_verdicts(Layers(problem="broken")) == FrozenOrderedDict({
+    assert library_verdicts(Layers(problem="broken")) == FrozenOrderedDict.of({
         "core": Verdict(status=Failed(reason=Reason(text="broken"))),
         "api": UNDESCRIBED,
     })

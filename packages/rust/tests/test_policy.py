@@ -24,7 +24,7 @@ UNKNOWN: Final = "unknown rule for rust; fix: name a rule the rust checks print,
 
 
 def test_policy_validates_rust_exceptions() -> None:
-    texts = FrozenOrderedDict({
+    texts = FrozenOrderedDict.of({
         "exceptions.toml": entry("src/lib.rs", rule="Bad-Rule")
         + entry("src/lib.rs", rule="Worse-Rule")
         + entry("src/lib.rs", rule="clippy::a")
@@ -69,12 +69,12 @@ def test_policy_refuses_an_inline_rust_test_module_and_passes_tests_rs() -> (
     moved = f"{source}mod tests;\n"
     tests = "#[test]\nfn t() {}\n"
     files = ("src/lib.rs", "src/tests.rs")
-    texts = FrozenOrderedDict({
+    texts = FrozenOrderedDict.of({
         "exceptions.toml": entry("src/lib.rs", rule="clippy::a"),
     })
     refused = policy_run(
         Policy(configuration=RUST, standards=STD, files=FrozenList(files)),
-        FrozenOrderedDict({
+        FrozenOrderedDict.of({
             **texts,
             "src/lib.rs": inline,
             "src/tests.rs": tests,
@@ -82,7 +82,7 @@ def test_policy_refuses_an_inline_rust_test_module_and_passes_tests_rs() -> (
     )
     passed = policy_run(
         Policy(configuration=RUST, standards=STD, files=FrozenList(files)),
-        FrozenOrderedDict({
+        FrozenOrderedDict.of({
             **texts,
             "src/lib.rs": moved,
             "src/tests.rs": tests,
@@ -100,7 +100,7 @@ def test_a_test_only_module_under_tests_is_told_to_drop_its_cfg() -> None:
             standards=STD,
             files=FrozenList(("tests/a.rs",)),
         ),
-        FrozenOrderedDict({"tests/a.rs": text}),
+        FrozenOrderedDict.of({"tests/a.rs": text}),
     )
     assert_names_the_fix(WRAPPED_TESTS)
     assert "#![cfg(test)]" in WRAPPED_TESTS
@@ -116,7 +116,7 @@ def test_a_test_only_module_under_tests_is_told_to_drop_its_cfg() -> None:
             standards=STD,
             files=FrozenList(("tests/a.rs",)),
         ),
-        FrozenOrderedDict({"tests/a.rs": file_level}),
+        FrozenOrderedDict.of({"tests/a.rs": file_level}),
     )
     assert lines(passed) == ("All checks passed",)
 
@@ -136,7 +136,7 @@ def test_paths_name_the_definition_of_an_excepted_rule() -> None:
 
 
 def test_policy_validates_core_rules_against_their_definitions() -> None:
-    texts = FrozenOrderedDict({
+    texts = FrozenOrderedDict.of({
         "exceptions.toml": entry("src/lib.rs", rule="core-no-async")
         + entry("src/lib.rs", rule="core-no-such-rule"),
         "Cargo.toml": "",
@@ -160,7 +160,7 @@ def test_policy_validates_core_rules_against_their_definitions() -> None:
 
 
 def test_flaky_tests_are_named_not_tracked_paths() -> None:
-    texts = FrozenOrderedDict({
+    texts = FrozenOrderedDict.of({
         "exceptions.toml": entry("refresh_*", rule="flaky")
         + entry("x", rule="flaky", reason=" "),
         "Cargo.toml": "",
@@ -183,7 +183,7 @@ def test_flaky_tests_are_named_not_tracked_paths() -> None:
 def test_clean_source_reports_its_stale_policy_exception(rule: str) -> None:
     outcome = policy_run(
         Policy(configuration=RUST, standards=STD, files=FrozenList(("a.rs",))),
-        FrozenOrderedDict({
+        FrozenOrderedDict.of({
             "exceptions.toml": entry("a.rs", rule=rule),
             "a.rs": "fn f() {}",
         }),

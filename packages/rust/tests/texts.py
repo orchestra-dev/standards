@@ -41,9 +41,7 @@ staged: Final = rust.staged
 
 
 def metadata(text: str | None) -> Result[MetadataPayload, Malformed] | None:
-    return (
-        decoded_json(text, schema=MetadataPayload) if text is not None else None
-    )
+    return decoded_json(text, MetadataPayload) if text is not None else None
 
 
 def read_metadata(text: str | None) -> CargoMetadata:

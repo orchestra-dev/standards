@@ -16,7 +16,7 @@ from tests.cases import CASES, EXAMPLE, RECORDED, SCANS
 COMMAND: Final = (
     "(cd packages/python && uv run --frozen -q python -m tests.record)"
 )
-OUTPUTS: Final = FrozenOrderedDict({
+OUTPUTS: Final = FrozenOrderedDict.of({
     "ruff.json": FrozenList(("RUFF",)),
     **FrozenOrderedDict((scan, FrozenList(("AST_GREP",))) for scan in SCANS),
     "actionlint.jsonl": FrozenList(("ACTIONLINT", "SHELLCHECK")),

@@ -18,7 +18,7 @@ COMMAND: Final = (
     "(cd packages/typescript && uv run --frozen -q python -m tests.record)"
 )
 KNIP: Final = FrozenList(("KNIP",))
-OUTPUTS: Final = FrozenOrderedDict({
+OUTPUTS: Final = FrozenOrderedDict.of({
     **FrozenOrderedDict(
         (name, typescript.LINT_TOOLS)
         for name in (
@@ -49,7 +49,7 @@ OUTPUTS: Final = FrozenOrderedDict({
     **FrozenOrderedDict((scan, FrozenList(("AST_GREP",))) for scan in SCANS),
 })
 
-WRITERS: Final = FrozenOrderedDict({
+WRITERS: Final = FrozenOrderedDict.of({
     "oxlint.inspection.json": "oxlint.inspection.json.mjs",
 })
 

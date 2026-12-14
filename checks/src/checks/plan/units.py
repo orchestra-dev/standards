@@ -102,8 +102,8 @@ class Matching:
 
 type SubjectFiles = LanguageFiles | Matching
 
-FUNCTIONS: Final = FrozenOrderedSet((SymbolKind.FUNCTION,))
-DEFINITIONS: Final = FrozenOrderedSet((
+FUNCTIONS: Final = FrozenOrderedSet[SymbolKind]((SymbolKind.FUNCTION,))
+DEFINITIONS: Final = FrozenOrderedSet[SymbolKind]((
     SymbolKind.FUNCTION,
     SymbolKind.CLASS,
     SymbolKind.CONSTANT,

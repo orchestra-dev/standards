@@ -22,7 +22,7 @@ from standards_typescript.rules import (
 )
 from standards_typescript.rules.knip import KnipSetup, run, wanted
 from standards_typescript.rules.layering import Mapped
-from standards_typescript.rules.staleness import Audit, LintAudit, LintReport
+from standards_typescript.rules.staleness import Audit, LintAudit
 from standards_typescript.rules.tool_config import OxlintRead, StrykerConfig
 
 DECODERS: Final = typescript.DECODERS
@@ -37,7 +37,7 @@ def layer_maps(
     texts: Mapping[str, str],
 ) -> FrozenOrderedDict[str, Result[Sequence[Mapped], Malformed]]:
     return FrozenOrderedDict(
-        (path, decoded_json(text, schema=Sequence[Mapped]))
+        (path, decoded_json(text, Sequence[Mapped]))
         for path, text in texts.items()
     )
 
@@ -111,7 +111,7 @@ def knip_run(
 
 def audit(report: str, scope: str) -> Audit:
     return Audit(
-        report=decoded_json(report, schema=LintReport),
+        report=typescript.read_lint_report(report),
         scope=typescript.listed_paths(scope),
     )
 

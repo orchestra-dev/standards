@@ -39,7 +39,7 @@ lazy from checks.base.sides import Side
 from standards_python.rules.catalog import PYTEST_MODULES, PYTHON_CODE
 from standards_python.rules.items import first_line, python_items
 
-GUIDANCE: Final = FrozenOrderedDict({
+GUIDANCE: Final = FrozenOrderedDict.of({
     RuleId(UNUSED): Guided(
         note=(
             "delete a function, class, variable or import that no code outside"

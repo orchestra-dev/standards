@@ -11,10 +11,11 @@ from checks.base.ast_grep import AST_GREP_RECORD, ITEM_RECORD
 from checks.base.exceptions import EXCEPTION_DOCUMENT, RULE_DEFINITION
 from checks.base.schema import JSON_TABLE
 from checks.rules.repository.run_steps import STEP_FILE
-from checks.rules.repository.workflows import ACTIONLINT_ERROR, ActionlintError
+from checks.rules.repository.workflows import ACTIONLINT_ERROR
 from checks.runtime import payloads
 from checks.runtime.decoder import Reader, decode_data, decode_yaml
 from checks.runtime.payloads import (
+    ActionlintPayload,
     AstGrepRecord,
     ChecksDocument,
     ExceptionDocument,
@@ -53,8 +54,14 @@ def reader(form: Form) -> Reader:
             assert_never(form)
 
 
+def _read_as[P](
+    text: str, *, read: Reader, payload: type[P]
+) -> Result[P, Malformed]:
+    return read(text, payload)
+
+
 def unconverted[P](form: Form, *, payload: type[P]) -> Decode[P]:
-    return partial(reader(form), schema=payload)
+    return partial(_read_as, read=reader(form), payload=payload)
 
 
 def payload[P, T](
@@ -102,7 +109,11 @@ decode_package: Final[Decode[PackageManifest]] = payload(
 DECODERS: Final[Decoders] = FrozenOrderedDict((
     declared(
         ACTIONLINT_ERROR,
-        decode=unconverted("json", payload=ActionlintError),
+        decode=payload(
+            "json",
+            payload=ActionlintPayload,
+            into=payloads.actionlint_error,
+        ),
     ),
     declared(
         AST_GREP_RECORD,

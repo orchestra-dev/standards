@@ -23,7 +23,7 @@ def test_dynamic_candidates_keep_indirect_callers_and_prioritize_direct_tests() 
     assert FrozenList(
         ordered_tests(
             (incidental, recorded, direct),
-            ranking=FrozenOrderedDict({
+            ranking=FrozenOrderedDict.of({
                 "tests/test_demo.py::test_calls_function": 0,
                 recorded: 1,
             }),

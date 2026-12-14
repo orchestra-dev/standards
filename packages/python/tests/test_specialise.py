@@ -56,7 +56,7 @@ def test_shadowed_class_name_does_not_specialise_the_call() -> None:
 
 
 def test_the_named_rule_exception_covers_specialising_a_call() -> None:
-    sources = FrozenOrderedDict({
+    sources = FrozenOrderedDict.of({
         "m.py": "from asyncio import Queue\nheld: Queue[int] = Queue()\n",
     })
     root = Path.cwd()

@@ -74,7 +74,7 @@ KNOWN: Final[Known] = FrozenOrderedDict(
 
 def declared(*checks: Check) -> Known:
     fake = FakeLanguage(declared=FrozenList(checks), language="rust")
-    return FrozenOrderedDict({"rust": partial(loadable, fake)})
+    return FrozenOrderedDict.of({"rust": partial(loadable, fake)})
 
 
 def ran(
@@ -94,7 +94,7 @@ def ran(
             project,
             tools=tools,
             known=known,
-            environment=FrozenOrderedDict({"UV_PYTHON": "unset"})
+            environment=FrozenOrderedDict.of({"UV_PYTHON": "unset"})
             | cache_at(project / ".cache"),
         ),
         mode=mode,
@@ -111,7 +111,7 @@ def test_an_entry_point_that_is_no_package_stops_the_run(
         "checks.languages.shared:SCC",
         "standards.languages",
     )
-    known = FrozenOrderedDict({"rust": partial(loaded, point)})
+    known = FrozenOrderedDict.of({"rust": partial(loaded, point)})
     assert ran(tmp_path, "run", 'path = "."', known=known) == 2
     told = (
         ".: checks.languages.shared:SCC is no language package; fix:"
@@ -380,7 +380,7 @@ def test_tools_env_without_python_stops_the_run(
     )
     told = capsys.readouterr().err
     assert told.startswith(
-        "checks run: tools.env: Invalid JSON for Pins in PYTHON",
+        "checks run: tools.env: Invalid JSON for Pins: PYTHON: missing",
     )
     assert_names_the_fix(told)
 
@@ -407,7 +407,7 @@ def test_a_tool_that_cannot_start_or_fails_is_not_installed(
 
 
 def versioned(invocation: Invocation) -> Finished:
-    printed = FrozenOrderedDict({
+    printed = FrozenOrderedDict.of({
         "python": "Python 3.15.2",
         "node": "v22.0.0",
         "uv": "uv 0.1.0",
@@ -425,7 +425,7 @@ def test_the_first_tool_missing_or_off_its_pin_is_reported(
     tmp_path: Path,
 ) -> None:
     pins = pinned(
-        FrozenOrderedDict({
+        FrozenOrderedDict.of({
             "PYTHON": "3.15.2",
             "UV": "0.13.8",
             "NODE": "26.13.1",
@@ -459,7 +459,7 @@ def test_the_first_tool_missing_or_off_its_pin_is_reported(
 
 
 def test_a_probe_runs_with_the_pin_in_place_of_its_placeholder() -> None:
-    pins = pinned(FrozenOrderedDict({"RUST": "nightly-2026-11-25"}))
+    pins = pinned(FrozenOrderedDict.of({"RUST": "nightly-2026-11-25"}))
     tool = Tool(
         pin="RUST",
         version=FrozenList(("rustup", "which", "{}")),

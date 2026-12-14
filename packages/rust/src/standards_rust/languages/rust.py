@@ -279,9 +279,9 @@ def environment(
         )
         is None
     ):
-        return FrozenOrderedDict(extra)
+        return FrozenOrderedDict.of(extra)
     _ = invoked(context, argv=("sccache", "--start-server"))
-    return FrozenOrderedDict({"RUSTC_WRAPPER": "sccache", **extra})
+    return FrozenOrderedDict.of({"RUSTC_WRAPPER": "sccache", **extra})
 
 
 def metadata_of(context: Context) -> Result[CargoMetadata, Malformed]:
@@ -449,7 +449,7 @@ def linted(context: Context, *, selected: Sequence[str]) -> Verdict:
         log=log_of(context, name="lint"),
         env=environment(
             context,
-            extra=FrozenOrderedDict({"CLIPPY_CONF_DIR": folder.as_posix()}),
+            extra=FrozenOrderedDict.of({"CLIPPY_CONF_DIR": folder.as_posix()}),
         ),
     )
     if status == NOT_STARTED:
@@ -553,7 +553,7 @@ def cored(
         log=log,
         env=environment(
             context,
-            extra=FrozenOrderedDict({"CLIPPY_CONF_DIR": folder.as_posix()}),
+            extra=FrozenOrderedDict.of({"CLIPPY_CONF_DIR": folder.as_posix()}),
         ),
     )
     if status == NOT_STARTED:
@@ -924,7 +924,7 @@ def mutants_run(
 ) -> Verdict:
     log = log_of(context, name="mutation")
     output = Path(mkdtemp(prefix="mutation.", dir=context.logs))
-    environ = environment(context, extra=FrozenOrderedDict({PROPTEST: "32"}))
+    environ = environment(context, extra=FrozenOrderedDict.of({PROPTEST: "32"}))
     status = appended(
         context,
         argv=(
@@ -1127,7 +1127,7 @@ class LibraryStep(Protocol):
     ) -> Verdict: ...
 
 
-RULES: Final[FrozenOrderedDict[str, Rule[LibraryStep]]] = FrozenOrderedDict({
+RULES: Final[FrozenOrderedDict[str, Rule[LibraryStep]]] = FrozenOrderedDict.of({
     "core": Rule(
         judge=cored,
         units=CORE,
@@ -1299,7 +1299,7 @@ def workspace_packages(context: Context) -> FrozenList[str]:
     return FrozenList(package.name for package in workspace(metadata.value))
 
 
-GUIDED: Final = FrozenOrderedDict({
+GUIDED: Final = FrozenOrderedDict.of({
     **api.GUIDANCE,
     **core_crates.GUIDANCE,
     **syntax.GUIDANCE,

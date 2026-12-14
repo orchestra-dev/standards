@@ -24,7 +24,7 @@ from checks.rules.repository.part_coverage import Covering
 lazy from checks.base.exceptions import Exceptions
 lazy from checks.plan.selection import Mode
 
-PART_KEYS: Final = FrozenOrderedSet(("language", "path", "checks"))
+PART_KEYS: Final = FrozenOrderedSet[str](("language", "path", "checks"))
 SPECS: Final = "specs"
 UNFIT_SPECS: Final = (
     f"{CHECKS_TOML}: `{SPECS}` names no folder below the root; fix: set it to"

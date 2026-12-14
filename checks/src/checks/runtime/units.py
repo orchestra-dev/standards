@@ -62,8 +62,8 @@ from librarian.core.units import (
 from librarian.shell.interfaces.library import Keys
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.record import record
+lazy from librarian.core.keys import KeyingRefused
 lazy from librarian.core.outcomes import Outcome
-lazy from librarian.core.packages import DuplicatePackage
 lazy from librarian.core.selection import Selection
 lazy from librarian.core.symbols import Symbol, SymbolKind
 lazy from librarian.core.tree import FileTree, InvalidPath
@@ -162,7 +162,7 @@ def opened(
     project: Path,
     *,
     root: Path,
-) -> Opened | NoLibrarian | InvalidPath | DuplicatePackage:
+) -> Opened | NoLibrarian | KeyingRefused:
     match Keys.at(project):
         case None:
             return NoLibrarian(project=project)
@@ -176,7 +176,7 @@ def opened(
             return failed
 
 
-def refreshed(found: Opened) -> Opened | InvalidPath | DuplicatePackage:
+def refreshed(found: Opened) -> Opened | KeyingRefused:
     match found.keys.refreshed():
         case Keys() as keys:
             return Opened(keys=keys, part=found.part)
@@ -425,7 +425,9 @@ def symbols_of(keys: Keys, *, file: File) -> FrozenList[Symbol]:
 
 def test_cases(file: File, *, keys: Keys) -> FrozenList[Subject]:
     graph = keys.session.graph
-    match file_cases(file.path, graph=graph):
+    match file_cases(
+        file.path, graph=graph, collection=keys.session.collection
+    ):
         case None:
             return FrozenList((NamedTest(file=file, name=WHOLE_FILE),))
         case names:
@@ -883,7 +885,7 @@ def placed(
 ) -> FrozenOrderedDict[str, FrozenList[values.Finding]] | None:
     verdict = ran.verdict
     if verdict.owned:
-        return FrozenOrderedDict(verdict.owned)
+        return FrozenOrderedDict.of(verdict.owned)
     own = FrozenOrderedSet(place_of(each) for each in ran.ran)
     found = FrozenList(
         (
@@ -926,7 +928,7 @@ def charged(
     verdict = ran.verdict
     return replace(
         verdict,
-        owned=FrozenOrderedDict(found),
+        owned=FrozenOrderedDict.of(found),
         passed=FrozenList(
             FrozenOrderedSet((
                 *verdict.passed,

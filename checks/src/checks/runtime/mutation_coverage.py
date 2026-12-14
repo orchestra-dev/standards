@@ -3,7 +3,7 @@ from typing import assert_never
 lazy from collections.abc import Mapping, Sequence
 
 from librarian.core.edges import EdgeKind, of_kinds
-from librarian.core.reaches import candidates
+from librarian.core.reaches import candidates, keying
 from librarian.core.units import Mutant, NamedTest, TestCase
 from librarian.shell.application import Librarian
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
@@ -32,7 +32,7 @@ def test_path(subject: NamedTest | TestCase) -> RepoPath:
 def current_recording(path: RepoPath, *, keys: Keys) -> Recording | None:
     match keys.librarian:
         case Librarian(graph=graph):
-            recording = graph.recording(path)
+            recording = next(iter(graph.shared_of(path)), None)
             return (
                 recording
                 if recording is not None
@@ -90,8 +90,9 @@ def candidate_coverage(
         for name, unit in units.items()
         if isinstance(unit.subject, Mutant)
     )
+    indexed = keying(keys.session)
     covering = FrozenOrderedDict(
-        (symbol, candidates(symbol, session=keys.session))
+        (symbol, candidates(symbol, keying=indexed))
         for symbol in FrozenOrderedSet(symbols.values())
     )
     recordings = FrozenOrderedDict(

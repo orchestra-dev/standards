@@ -6,7 +6,7 @@ from standards_testkit.shells import checked, real
 from standards_testkit.worktrees import tracked_project
 from std.collections import FrozenList, FrozenOrderedDict
 
-CONSTRUCTS: Final = FrozenOrderedDict({
+CONSTRUCTS: Final = FrozenOrderedDict.of({
     "construct-expr-if-let": (
         "pub const fn chained(first: Option<u8>, second: Option<u8>) -> u8 {"
         " if let Some(a) = first && let Some(b) = second"
@@ -41,7 +41,7 @@ CONSTRUCTS: Final = FrozenOrderedDict({
 def test_each_overlapping_construct_has_one_finding(tmp_path: Path) -> None:
     project = tracked_project(
         tmp_path / "project",
-        files=FrozenOrderedDict({
+        files=FrozenOrderedDict.of({
             "src/lib.rs": "".join(f"{line}\n" for line in CONSTRUCTS.values()),
         }),
     )

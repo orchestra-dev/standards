@@ -130,7 +130,7 @@ def test_a_run_starts_on_the_checkout(work: Path) -> None:
         str(work / "home"),
     )
     assert (begun.pins, begun.logs) == (PINS, str(work / "logs"))
-    assert begun.environment == FrozenOrderedDict({
+    assert begun.environment == FrozenOrderedDict.of({
         "PATH": "/usr/bin",
         "XDG_CACHE_HOME": str(work / "cache"),
     })
@@ -140,7 +140,7 @@ def test_a_run_starts_on_the_checkout(work: Path) -> None:
             work,
             fake=fake,
             selection=chosen,
-            environment=FrozenOrderedDict({"LANG": "sv"}),
+            environment=FrozenOrderedDict.of({"LANG": "sv"}),
         ).selection
         == chosen
     )
@@ -148,7 +148,7 @@ def test_a_run_starts_on_the_checkout(work: Path) -> None:
         started(
             work,
             fake=fake,
-            environment=FrozenOrderedDict({"LANG": "sv"}),
+            environment=FrozenOrderedDict.of({"LANG": "sv"}),
         ).environment.get("LANG")
         == "sv"
     )
@@ -158,7 +158,7 @@ def invocation(work: Path, *argv: str, **env: str) -> Invocation:
     return Invocation(
         argv=FrozenList(argv),
         cwd=str(work / "project"),
-        env=FrozenOrderedDict(env),
+        env=FrozenOrderedDict.of(env),
     )
 
 
@@ -235,7 +235,7 @@ def test_a_fake_run_takes_a_language_a_selection_and_the_environment(
         fake=fake,
         selection=Selection(),
         ceiling=3600,
-        environment=FrozenOrderedDict({"EXTRA": "given"}),
+        environment=FrozenOrderedDict.of({"EXTRA": "given"}),
     )
     assert found.statuses() == (("lint", ".", "passed"),)
     assert read(work / "logs/lint.log") == "pass\n/usr/bin\ngiven\n"

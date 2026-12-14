@@ -52,12 +52,12 @@ SKIPPED_VERDICT: Final = f"""\
 @pytest.mark.parametrize(
     "files",
     FrozenList((
-        FrozenOrderedDict({STANDARDS: VERIFIED}),
-        FrozenOrderedDict({
+        FrozenOrderedDict.of({STANDARDS: VERIFIED}),
+        FrozenOrderedDict.of({
             STANDARDS: VERIFIED,
             PULL_REQUEST: PULL_REQUEST_VERDICT,
         }),
-        FrozenOrderedDict({STANDARDS: VERIFIED + VERDICT}),
+        FrozenOrderedDict.of({STANDARDS: VERIFIED + VERDICT}),
     )),
 )
 def test_ci_that_only_verifies_passes(files: Mapping[str, str]) -> None:
@@ -65,7 +65,9 @@ def test_ci_that_only_verifies_passes(files: Mapping[str, str]) -> None:
 
 
 def test_ci_that_runs_the_checks_fails() -> None:
-    outcome = workflows_run("", load(None), FrozenOrderedDict({STANDARDS: RAN}))
+    outcome = workflows_run(
+        "", load(None), FrozenOrderedDict.of({STANDARDS: RAN})
+    )
     assert outcome.findings == (
         Finding(
             rule="workflows/verify-only",
@@ -86,7 +88,7 @@ def test_a_verdict_that_skips_the_merge_queue_fails() -> None:
     outcome = workflows_run(
         "",
         load(None),
-        FrozenOrderedDict({STANDARDS: SKIPPED_VERDICT}),
+        FrozenOrderedDict.of({STANDARDS: SKIPPED_VERDICT}),
     )
     (finding,) = outcome.findings
     assert finding.rule == "workflows/skipped-check"

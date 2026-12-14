@@ -58,8 +58,8 @@ def test_intensity_names_each_setting_below_the_standard() -> None:
         "p.toml",
         key="profile",
         setting="max_examples",
-        standard=FrozenOrderedDict({"ci": 100, "dev": 10}),
-        project=FrozenOrderedDict({"ci": 99, "dev": 10}),
+        standard=FrozenOrderedDict.of({"ci": 100, "dev": 10}),
+        project=FrozenOrderedDict.of({"ci": 99, "dev": 10}),
     )
     assert FrozenList(found) == (
         drifted(
@@ -75,8 +75,8 @@ def test_ceilings_name_each_limit_above_the_standard() -> None:
     found = ceilings(
         "p.toml",
         prefix="lint",
-        standard=FrozenOrderedDict({"max-a": 20, "max-b": 5, "max-c": 3}),
-        project=FrozenOrderedDict({"max-a": 21, "max-b": 5}),
+        standard=FrozenOrderedDict.of({"max-a": 20, "max-b": 5, "max-c": 3}),
+        project=FrozenOrderedDict.of({"max-a": 21, "max-b": 5}),
     )
     assert FrozenList(found) == (
         drifted(
@@ -110,7 +110,7 @@ def test_recorded_reads_the_record_of_a_present_source() -> None:
         project=FrozenOrderedDict(),
         standards=FrozenOrderedDict(),
         resolved=FrozenOrderedDict(),
-        records=FrozenOrderedDict({
+        records=FrozenOrderedDict.of({
             Wanted(schema=EXCEPTION_DOCUMENT, text="text"): record,
         }),
     )

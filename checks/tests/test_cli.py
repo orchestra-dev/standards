@@ -40,7 +40,7 @@ FORMAT: Final = Check(
     fix=Command(argv=FrozenList(("fmt",))),
     checkers=FrozenList(),
 )
-KNOWN: Final = FrozenOrderedDict({
+KNOWN: Final = FrozenOrderedDict.of({
     "python": partial(loadable, FakeLanguage(declared=FrozenList((FORMAT,)))),
 })
 
@@ -111,7 +111,7 @@ def test_fix_writes_what_a_failing_format_wants_and_records_nothing(
     _ = git(GIT, "remote", "add", "origin", origin, directory=str(project))
     write(
         project,
-        files=FrozenOrderedDict({
+        files=FrozenOrderedDict.of({
             "checks.toml": '[[part]]\nlanguage = "python"\npath = "."\n',
             "a.txt": "messy\n",
             "b.txt": TIDY,
@@ -146,7 +146,7 @@ def test_fix_reports_a_file_not_in_utf8_naming_it(
 ) -> None:
     write(
         tmp_path,
-        files=FrozenOrderedDict({
+        files=FrozenOrderedDict.of({
             "checks.toml": '[[part]]\nlanguage = "python"\npath = "."\n',
         }),
     )
@@ -156,7 +156,7 @@ def test_fix_reports_a_file_not_in_utf8_naming_it(
         fix=Whole(run=unreadable),
         checkers=FrozenList(),
     )
-    known = FrozenOrderedDict({
+    known = FrozenOrderedDict.of({
         "python": partial(loadable, FakeLanguage(declared=FrozenList((read,)))),
     })
     assert commanded(shell(tmp_path, known=known), given=("fix",)) == 1
@@ -181,11 +181,11 @@ def test_verify_fails_a_count_that_rose_since_head_s_parent(
 ) -> None:
     _ = committed(
         tmp_path,
-        files=FrozenOrderedDict({"exceptions.toml": counted_row(3)}),
+        files=FrozenOrderedDict.of({"exceptions.toml": counted_row(3)}),
     )
     _ = committed(
         tmp_path,
-        files=FrozenOrderedDict({"exceptions.toml": counted_row(later)}),
+        files=FrozenOrderedDict.of({"exceptions.toml": counted_row(later)}),
     )
     assert ratchet(shell(tmp_path)) == status
     assert ("raises `count` from 3 to 5" in capsys.readouterr().err) == bool(
@@ -199,7 +199,7 @@ def test_verify_without_head_s_parent_says_it_skipped_the_ratchet(
 ) -> None:
     _ = committed(
         tmp_path,
-        files=FrozenOrderedDict({"exceptions.toml": counted_row(3)}),
+        files=FrozenOrderedDict.of({"exceptions.toml": counted_row(3)}),
     )
     assert ratchet(shell(tmp_path)) == 0
     assert capsys.readouterr().err == UNRATCHETED
@@ -226,7 +226,7 @@ def test_the_parts_slow_checks_run_at_once_and_report_in_part_order(
 ) -> None:
     write(
         tmp_path,
-        files=FrozenOrderedDict({
+        files=FrozenOrderedDict.of({
             "checks.toml": "".join(
                 f'[[part]]\nlanguage = "python"\npath = "{name}"\n'
                 for name in PARTS
@@ -235,7 +235,7 @@ def test_the_parts_slow_checks_run_at_once_and_report_in_part_order(
         }),
     )
     tests = Check(name="test", run=Whole(run=met), checkers=FrozenList())
-    known = FrozenOrderedDict({
+    known = FrozenOrderedDict.of({
         "python": partial(
             loadable,
             FakeLanguage(declared=FrozenList((tests,))),
@@ -259,7 +259,7 @@ def test_the_parts_slow_checks_run_at_once_and_report_in_part_order(
 def run_in_temp(tmp_path: Path, *, check: Check) -> int:
     write(
         tmp_path,
-        files=FrozenOrderedDict({
+        files=FrozenOrderedDict.of({
             "checks.toml": "".join(
                 f'[[part]]\nlanguage = "python"\npath = "{name}"\n'
                 for name in PARTS
@@ -267,14 +267,14 @@ def run_in_temp(tmp_path: Path, *, check: Check) -> int:
             **{f"{name}/app.py": "VALUE = 1\n" for name in PARTS},
         }),
     )
-    known = FrozenOrderedDict({
+    known = FrozenOrderedDict.of({
         "python": partial(
             loadable,
             FakeLanguage(declared=FrozenList((check,))),
         ),
     })
     (tmp_path / "temp").mkdir()
-    temp = FrozenOrderedDict({"TMPDIR": str(tmp_path / "temp")})
+    temp = FrozenOrderedDict.of({"TMPDIR": str(tmp_path / "temp")})
     environment = cache_at(tmp_path / "cache") | temp
     given = shell(tmp_path, known=known, environment=environment)
     return commanded(given, given=("run",))
@@ -308,7 +308,7 @@ def test_run_and_verify_leave_mutation_out_of_the_gate(
     project.mkdir()
     _ = committed(
         project,
-        files=FrozenOrderedDict({
+        files=FrozenOrderedDict.of({
             "checks.toml": (
                 '[[part]]\nlanguage = "python"\npath = "."\n'
                 'checks = ["test", "mutation"]\n'
@@ -325,7 +325,7 @@ def test_run_and_verify_leave_mutation_out_of_the_gate(
         run=Command(argv=FrozenList(("mutant",))),
         checkers=FrozenList(),
     )
-    known = FrozenOrderedDict({
+    known = FrozenOrderedDict.of({
         "python": partial(
             loadable,
             FakeLanguage(declared=FrozenList((tests, mutation))),
@@ -357,7 +357,7 @@ def test_mutate_runs_the_chosen_python_part_without_scc(
 ) -> None:
     write(
         tmp_path,
-        files=FrozenOrderedDict({
+        files=FrozenOrderedDict.of({
             "checks.toml": "".join(
                 f'[[part]]\nlanguage = "python"\npath = "{name}"\n'
                 for name in PARTS
@@ -371,7 +371,7 @@ def test_mutate_runs_the_chosen_python_part_without_scc(
         checkers=FrozenList(),
     )
     fake = FakeLanguage(declared=FrozenList((FORMAT, mutation)))
-    known = FrozenOrderedDict({
+    known = FrozenOrderedDict.of({
         "python": partial(Ok, replace(packaged(fake), tools=volume_tools)),
     })
     given = shell(

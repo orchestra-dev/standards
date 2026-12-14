@@ -40,7 +40,7 @@ from checks.runtime import schemas
 from checks.runtime.package import Readers
 
 STD: Final = "/standards"
-TOOLS: Final = FrozenOrderedDict({re.compile(r"# allow"): "linter"})
+TOOLS: Final = FrozenOrderedDict.of({re.compile(r"# allow"): "linter"})
 
 
 def numbered(text: str, prefix: str) -> Iterator[tuple[int, str]]:
@@ -162,11 +162,11 @@ STANDARD: Final = Standard(
     wanted=nothing_wanted,
     readers=Readers(parse=parse, findings=findings, suppressions=suppressions),
 )
-SHARED: Final = FrozenOrderedDict({"tool.cfg": "", f"{STD}/tool.cfg": ""})
+SHARED: Final = FrozenOrderedDict.of({"tool.cfg": "", f"{STD}/tool.cfg": ""})
 
 
 def run(policy: Policy, texts: Mapping[str, str]) -> Outcome:
-    shared = FrozenOrderedDict({**SHARED, **texts})
+    shared = FrozenOrderedDict.of({**SHARED, **texts})
     held = schemas.staged(
         schemas.DECODERS,
         want=partial(standard_wanted, policy, standard=STANDARD, found=shared),
@@ -211,7 +211,7 @@ def test_paths_list_the_project_then_the_shared_resolved_and_definition_files() 
         configuration=FAKE,
         standards=STD,
         files=FrozenList(("b.src", "README.md", "tool.cfg")),
-        resolved=FrozenOrderedDict({"lint": "/logs/lint.json"}),
+        resolved=FrozenOrderedDict.of({"lint": "/logs/lint.json"}),
     )
     excepted = load(entry("b.src", rule="tidy"))
     assert paths(policy, exceptions=excepted) == (
@@ -235,12 +235,12 @@ def test_paths_list_the_project_then_the_shared_resolved_and_definition_files() 
 def test_a_clean_project_passes() -> None:
     assert run(
         Policy(configuration=FAKE, standards=STD, files=FrozenList(("a.src",))),
-        FrozenOrderedDict({"a.src": "x\n"}),
+        FrozenOrderedDict.of({"a.src": "x\n"}),
     ) == (Outcome(lines=FrozenList(("All checks passed",)), status=0))
 
 
 def test_the_policy_reports_each_kind_of_problem_in_order() -> None:
-    texts = FrozenOrderedDict({
+    texts = FrozenOrderedDict.of({
         "exceptions.toml": "[[exception]]\npath = 'x'\n"
         + entry("gone/**", rule="comment")
         + entry("tool.cfg", rule="drift:other"),
@@ -315,7 +315,7 @@ def test_the_policy_reports_each_kind_of_problem_in_order() -> None:
 
 
 def test_exceptions_cover_findings_by_path_and_fail_when_stale() -> None:
-    texts = FrozenOrderedDict({
+    texts = FrozenOrderedDict.of({
         "exceptions.toml": entry("a.src", rule="comment")
         + entry("b.src", rule="record-format")
         + entry("tool.cfg", rule="drift:setting"),
@@ -327,14 +327,14 @@ def test_exceptions_cover_findings_by_path_and_fail_when_stale() -> None:
 
 
 def test_an_exception_for_a_source_that_does_not_parse_is_not_stale() -> None:
-    texts = FrozenOrderedDict({
+    texts = FrozenOrderedDict.of({
         "exceptions.toml": entry("*.src", rule="comment"),
         "a.src": "broken\n",
     })
     assert checked(texts, files=FrozenList(("a.src", "c.src"))) == (
         "All checks passed",
     )
-    assert checked(FrozenOrderedDict({**texts, "a.src": "x\n"})) == (
+    assert checked(FrozenOrderedDict.of({**texts, "a.src": "x\n"})) == (
         stale("*.src", "comment"),
         "Found 1 issues",
     )
@@ -343,7 +343,7 @@ def test_an_exception_for_a_source_that_does_not_parse_is_not_stale() -> None:
 def test_a_leftover_debug_tag_fails_in_a_source_alone() -> None:
     probe = "a1F2"
     tag = f"[DEBUG-{probe}]"
-    texts = FrozenOrderedDict({
+    texts = FrozenOrderedDict.of({
         "a.src": f"x [DEBUG-123]\ny {tag}\n",
         "README.md": tag,
     })
@@ -354,7 +354,7 @@ def test_a_leftover_debug_tag_fails_in_a_source_alone() -> None:
 
 
 def test_a_rule_exception_needs_its_definition() -> None:
-    texts = FrozenOrderedDict({
+    texts = FrozenOrderedDict.of({
         "exceptions.toml": entry("a.src", rule="tidy"),
         "a.src": "x\n",
     })
@@ -363,7 +363,7 @@ def test_a_rule_exception_needs_its_definition() -> None:
         " rule the fake checks print, or remove the entry"
     )
     assert checked(texts) == (unknown, "Found 1 issues")
-    defined_texts = FrozenOrderedDict({
+    defined_texts = FrozenOrderedDict.of({
         **texts,
         f"{STD}/rules/tidy.yml": "id: tidy\nrule:\n  kind: x\n",
     })
@@ -374,12 +374,12 @@ def test_a_rule_exception_needs_its_definition() -> None:
 
 
 def test_an_attribute_exception_needs_an_expect_of_its_lint() -> None:
-    texts = FrozenOrderedDict({
+    texts = FrozenOrderedDict.of({
         "exceptions.toml": entry("a.src", rule="lint::a"),
         "a.src": "expect(lint::a)\n",
     })
     assert checked(texts) == ("All checks passed",)
-    assert checked(FrozenOrderedDict({**texts, "a.src": "x\n"})) == (
+    assert checked(FrozenOrderedDict.of({**texts, "a.src": "x\n"})) == (
         (
             "exceptions.toml (a.src, lint::a): no matching #[expect] attribute;"
             " fix: remove the entry"
@@ -397,7 +397,7 @@ def test_asked_holds_the_files_resolved_outputs_and_ignored_paths() -> None:
         resolved=None,
         taken=Err(git_index.GitFailure(message="no Git repository at /work")),
     ) == Policy(configuration=FAKE, standards=STD, files=FrozenList(files))
-    resolved = FrozenOrderedDict({"lint": "/logs/lint.json"})
+    resolved = FrozenOrderedDict.of({"lint": "/logs/lint.json"})
     taken = git_index.Snapshot(
         root="/work",
         prefix="part/",
@@ -423,14 +423,14 @@ def test_asked_holds_the_files_resolved_outputs_and_ignored_paths() -> None:
 
 def test_a_snapshot_holds_the_texts_the_policy_reads_and_the_records() -> None:
     files = FrozenList(("a.src",))
-    resolved = FrozenOrderedDict({"lint": "/logs/lint.json", "x": "/none"})
-    texts = FrozenOrderedDict({
+    resolved = FrozenOrderedDict.of({"lint": "/logs/lint.json", "x": "/none"})
+    texts = FrozenOrderedDict.of({
         "a.src": "x\n",
         "tool.cfg": "p",
         f"{STD}/tool.cfg": "s",
         "/logs/lint.json": "[]",
     })
-    records = FrozenOrderedDict({
+    records = FrozenOrderedDict.of({
         Wanted(schema=EXCEPTION_DOCUMENT, text=""): object(),
     })
     taken = snapshot_of(
@@ -445,9 +445,9 @@ def test_a_snapshot_holds_the_texts_the_policy_reads_and_the_records() -> None:
     )
     assert taken == Snapshot(
         files=files,
-        project=FrozenOrderedDict({"tool.cfg": "p", "a.src": "x\n"}),
-        standards=FrozenOrderedDict({"tool.cfg": "s"}),
-        resolved=FrozenOrderedDict({"lint": "[]"}),
+        project=FrozenOrderedDict.of({"tool.cfg": "p", "a.src": "x\n"}),
+        standards=FrozenOrderedDict.of({"tool.cfg": "s"}),
+        resolved=FrozenOrderedDict.of({"lint": "[]"}),
         records=records,
     )
     assert taken.records is records

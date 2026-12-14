@@ -79,13 +79,13 @@ TESTERS: Final = ("cargo-nextest", "cargo-mutants", "cargo-machete")
 UNSTARTED: Final = "[Errno 2] No such file or directory: 'cargo'\n"
 WOBBLY: Final = "core tests::wobbly"
 LISTED_WOBBLY: Final = dumps(
-    FrozenOrderedDict({
-        "rust-suites": FrozenOrderedDict({
-            "core": FrozenOrderedDict({
+    FrozenOrderedDict.of({
+        "rust-suites": FrozenOrderedDict.of({
+            "core": FrozenOrderedDict.of({
                 "status": "listed",
-                "testcases": FrozenOrderedDict({
-                    "tests::wobbly": FrozenOrderedDict({
-                        "filter-match": FrozenOrderedDict({
+                "testcases": FrozenOrderedDict.of({
+                    "tests::wobbly": FrozenOrderedDict.of({
+                        "filter-match": FrozenOrderedDict.of({
                             "status": "matches",
                         }),
                     }),
@@ -224,7 +224,7 @@ class Cargo:
             self.root,
             logs=None,
             tools=faked(self.run, *self.missing),
-            environment=FrozenOrderedDict({
+            environment=FrozenOrderedDict.of({
                 "XDG_CACHE_HOME": str(self.root.parent / "cache"),
                 **self.environment,
             }),
@@ -333,7 +333,7 @@ def real(project: Path) -> Context:
     return context(
         project,
         tools=SUBPROCESSES,
-        environment=FrozenOrderedDict({
+        environment=FrozenOrderedDict.of({
             "PATH": getenv("PATH", ""),
             "HOME": str(Path.home()),
             "XDG_CACHE_HOME": str(project.parent / "cache"),
@@ -351,7 +351,7 @@ def manifests(
     members = '"core", "app"' if library else '"app"'
     write(
         root,
-        files=FrozenOrderedDict({
+        files=FrozenOrderedDict.of({
             "Cargo.toml": f"[workspace]\nmembers = [{members}]\n",
             "core/Cargo.toml": '[package]\nname = "core"\n'
             + (SHELL if layered == "core" else ""),
@@ -367,7 +367,7 @@ def root(tmp_path: Path) -> Path:
     work = repository(tmp_path)
     write(
         work,
-        files=FrozenOrderedDict({
+        files=FrozenOrderedDict.of({
             "core/src/lib.rs": NO_STD,
             "app/src/main.rs": "fn main() {}\n",
         }),
@@ -390,17 +390,17 @@ def message(
     level: str = "error",
 ) -> str:
     return dumps(
-        FrozenOrderedDict({
+        FrozenOrderedDict.of({
             "reason": "compiler-message",
-            "target": FrozenOrderedDict({
+            "target": FrozenOrderedDict.of({
                 "src_path": f"{root}/app/src/main.rs",
             }),
-            "message": FrozenOrderedDict({
+            "message": FrozenOrderedDict.of({
                 "level": level,
                 "message": text,
-                "code": FrozenOrderedDict({"code": code}) if code else None,
+                "code": FrozenOrderedDict.of({"code": code}) if code else None,
                 "spans": FrozenList((
-                    FrozenOrderedDict({
+                    FrozenOrderedDict.of({
                         "file_name": file,
                         "line_start": 3,
                         "is_primary": True,
@@ -419,7 +419,7 @@ def message(
 
 def artifact(root: Path, name: str) -> str:
     return dumps(
-        FrozenOrderedDict({
+        FrozenOrderedDict.of({
             "reason": "compiler-artifact",
             "manifest_path": f"{root}/{name}/Cargo.toml",
         }),
@@ -470,7 +470,7 @@ def test_core_and_api_report_the_libraries_they_cannot_check(
         in core.status.reason.text
     )
     assert cargo.ran("api") == UNDESCRIBED
-    write(root, files=FrozenOrderedDict({"Cargo.toml": "not toml ["}))
+    write(root, files=FrozenOrderedDict.of({"Cargo.toml": "not toml ["}))
     unparsed = cargo.ran("core")
     assert isinstance(unparsed.status, Failed)
     assert unparsed.status.reason is not None
@@ -482,7 +482,7 @@ def test_the_toolchain_is_the_rust_pin_unless_the_project_keeps_its_own(
 ) -> None:
     given = cargo.context()
     assert LANGUAGE.toolchain(given) == f"RUST={RUST}"
-    write(cargo.root, files=FrozenOrderedDict({"rust-toolchain.toml": ""}))
+    write(cargo.root, files=FrozenOrderedDict.of({"rust-toolchain.toml": ""}))
     assert not LANGUAGE.toolchain(given)
     assert not cargo.calls()
 
@@ -490,7 +490,7 @@ def test_the_toolchain_is_the_rust_pin_unless_the_project_keeps_its_own(
 def test_the_packages_are_the_workspace_members_cargo_lists(root: Path) -> None:
     given = context(root)
     assert LANGUAGE.packages(given) == ("core", "app")
-    write(root, files=FrozenOrderedDict({"Cargo.toml": "not toml ["}))
+    write(root, files=FrozenOrderedDict.of({"Cargo.toml": "not toml ["}))
     assert not LANGUAGE.packages(given)
 
 
@@ -512,7 +512,7 @@ def test_format_runs_cargo_fmt_with_the_standard_config_unless_one_is_kept(
     )
     write(
         root,
-        files=FrozenOrderedDict({".rustfmt.toml": "", "rust-toolchain": ""}),
+        files=FrozenOrderedDict.of({".rustfmt.toml": "", "rust-toolchain": ""}),
     )
     assert named(given, "format").run == Command(
         argv=FrozenList(("cargo", "fmt", "--check")),
@@ -556,17 +556,19 @@ def test_lints_come_from_the_fragment_unless_the_manifest_declares_them(
     assert len(found) % 2 == 0
     write(
         root,
-        files=FrozenOrderedDict({
+        files=FrozenOrderedDict.of({
             "Cargo.toml": "[workspace.lints.clippy]\nall = 'deny'\n",
         }),
     )
     assert ok(lints(given)) == BANS
     write(
         root,
-        files=FrozenOrderedDict({"Cargo.toml": "[lints]\nworkspace = true\n"}),
+        files=FrozenOrderedDict.of({
+            "Cargo.toml": "[lints]\nworkspace = true\n"
+        }),
     )
     assert ok(lints(given)) == BANS
-    write(root, files=FrozenOrderedDict({"Cargo.toml": "not toml ["}))
+    write(root, files=FrozenOrderedDict.of({"Cargo.toml": "not toml ["}))
     assert ok(lints(given)) == found
 
 
@@ -651,7 +653,7 @@ def test_lint_names_no_path_for_a_finding_outside_the_project(
 
 
 def test_lint_builds_incrementally_without_sccache(cargo: Cargo) -> None:
-    environment = FrozenOrderedDict({"CARGO_INCREMENTAL": "1"})
+    environment = FrozenOrderedDict.of({"CARGO_INCREMENTAL": "1"})
     incremental = replace(cargo, environment=environment)
     assert incremental.ran("lint", ("core",)) == Verdict(status=Passed())
     (recorded,) = incremental.environments()
@@ -660,7 +662,7 @@ def test_lint_builds_incrementally_without_sccache(cargo: Cargo) -> None:
 
 
 def test_lint_passes_with_the_wrapper_the_caller_set(cargo: Cargo) -> None:
-    environment = FrozenOrderedDict({"RUSTC_WRAPPER": "other"})
+    environment = FrozenOrderedDict.of({"RUSTC_WRAPPER": "other"})
     wrapped = replace(cargo, environment=environment)
     assert wrapped.ran("lint", ("core",)) == Verdict(status=Passed())
     (recorded,) = wrapped.environments()
@@ -688,12 +690,12 @@ def test_lint_runs_cargo_without_sccache_and_skips_without_cargo(
 def test_lint_uses_the_clippy_config_the_project_keeps(cargo: Cargo) -> None:
     write(
         cargo.root,
-        files=FrozenOrderedDict({"clippy.toml": 'msrv = "1.80"\n'}),
+        files=FrozenOrderedDict.of({"clippy.toml": 'msrv = "1.80"\n'}),
     )
     assert cargo.ran("lint") == Verdict(status=Passed())
     config = Path(cargo.context().logs, "lint/clippy.toml")
     assert 'msrv = "1.80"' in config.read_text(encoding="utf-8")
-    write(cargo.root, files=FrozenOrderedDict({"clippy.toml": "not toml ["}))
+    write(cargo.root, files=FrozenOrderedDict.of({"clippy.toml": "not toml ["}))
     verdict = cargo.ran("lint")
     assert isinstance(verdict.status, Failed)
     assert cargo.log("lint").startswith("lint: ")
@@ -717,7 +719,7 @@ def test_core_builds_the_libraries_for_the_no_std_target(cargo: Cargo) -> None:
     assert cargo.log("core").endswith("no_std: core\n")
     write(
         cargo.root,
-        files=FrozenOrderedDict({"core/src/lib.rs": "pub fn f() {}\n"}),
+        files=FrozenOrderedDict.of({"core/src/lib.rs": "pub fn f() {}\n"}),
     )
     verdict = cargo.ran("core", ("core",))
     assert isinstance(verdict.status, Failed)
@@ -728,7 +730,9 @@ def test_core_builds_the_libraries_for_the_no_std_target(cargo: Cargo) -> None:
 def test_core_reads_every_file_of_the_libraries(cargo: Cargo) -> None:
     write(
         cargo.root,
-        files=FrozenOrderedDict({"core/src/extra.rs": "extern crate std;\n"}),
+        files=FrozenOrderedDict.of({
+            "core/src/extra.rs": "extern crate std;\n"
+        }),
     )
     assert isinstance(cargo.ran("core", ("core",)).status, Failed)
     assert "core/src/extra.rs:1: `extern crate std`" in cargo.log("core")
@@ -739,7 +743,7 @@ def test_core_reports_a_stale_exception_only_when_the_build_completed(
 ) -> None:
     write(
         cargo.root,
-        files=FrozenOrderedDict({
+        files=FrozenOrderedDict.of({
             "exceptions.toml": entry("core/**/*.rs", rule="box"),
         }),
     )
@@ -774,7 +778,9 @@ def test_core_names_the_target_to_install(cargo: Cargo) -> None:
 
 
 def test_core_credits_the_libraries_that_built(cargo: Cargo) -> None:
-    write(cargo.root, files=FrozenOrderedDict({".clippy.toml": "not toml ["}))
+    write(
+        cargo.root, files=FrozenOrderedDict.of({".clippy.toml": "not toml ["})
+    )
     verdict = cargo.ran("core", ("core",))
     assert isinstance(verdict.status, Failed)
     assert cargo.log("core").startswith("core: ")
@@ -795,9 +801,9 @@ def test_core_credits_the_libraries_that_built(cargo: Cargo) -> None:
 def documented(project: Path, version: int) -> None:
     write(
         project,
-        files=FrozenOrderedDict({
+        files=FrozenOrderedDict.of({
             "target/doc/core.json": dumps(
-                FrozenOrderedDict({
+                FrozenOrderedDict.of({
                     "format_version": version,
                     "index": EMPTY_MAPPING,
                     "paths": EMPTY_MAPPING,
@@ -833,7 +839,7 @@ def test_api_fails_when_a_library_cannot_be_documented(cargo: Cargo) -> None:
     documented(cargo.root, version)
     write(
         cargo.root,
-        files=FrozenOrderedDict({
+        files=FrozenOrderedDict.of({
             "Cargo.toml": '[workspace]\nmembers = ["core", "base", "app"]\n',
             "base/Cargo.toml": '[package]\nname = "base"\n',
             "base/src/lib.rs": NO_STD,
@@ -860,7 +866,7 @@ def installed() -> bool:
 def test_core_and_api_check_a_real_workspace(root: Path) -> None:
     write(
         root,
-        files=FrozenOrderedDict({
+        files=FrozenOrderedDict.of({
             "Cargo.toml": (
                 '[workspace]\nmembers = ["core", "app"]\nresolver = "3"\n'
             ),
@@ -883,7 +889,7 @@ def test_core_and_api_check_a_real_workspace(root: Path) -> None:
     assert ran(given, "api", ("kernel",)) == Verdict(status=Passed())
     write(
         root,
-        files=FrozenOrderedDict({
+        files=FrozenOrderedDict.of({
             "core/src/lib.rs": "extern crate std;\npub fn f() {}\n",
         }),
     )
@@ -963,9 +969,9 @@ def test_nextest_pins_its_version_and_doctest_needs_a_library(
     assert checks_of(given)[13:16] == ("test", "doctest", "mutation")
     root = nextest.root
     _ = (root / "core/src/lib.rs").rename(root / "core/lib.rs")
-    write(root, files=FrozenOrderedDict({"target/debug/src/lib.rs": NO_STD}))
+    write(root, files=FrozenOrderedDict.of({"target/debug/src/lib.rs": NO_STD}))
     assert "doctest" not in checks_of(given)
-    write(root, files=FrozenOrderedDict({"core/src/inner/lib.rs": NO_STD}))
+    write(root, files=FrozenOrderedDict.of({"core/src/inner/lib.rs": NO_STD}))
     assert "doctest" in checks_of(given)
 
 
@@ -1057,7 +1063,7 @@ def test_a_test_listed_flaky_that_passes_on_retry_is_flaky(
 ) -> None:
     write(
         nextest.root,
-        files=FrozenOrderedDict({
+        files=FrozenOrderedDict.of({
             "exceptions.toml": entry("*wobbly", rule="flaky"),
         }),
     )
@@ -1106,7 +1112,7 @@ def test_a_flaky_exception_no_test_needed_fails_the_tests(
 ) -> None:
     write(
         nextest.root,
-        files=FrozenOrderedDict({
+        files=FrozenOrderedDict.of({
             "exceptions.toml": entry("*wobbly", rule="flaky"),
         }),
     )
@@ -1144,11 +1150,11 @@ MISSED_NAME: Final = "replace main with ()"
 
 
 def missed() -> Mapping[str, object]:
-    return FrozenOrderedDict({
+    return FrozenOrderedDict.of({
         "file": MISSED_FILE,
         "name": MISSED_NAME,
         "package": "app",
-        "function": FrozenOrderedDict({"function_name": "main"}),
+        "function": FrozenOrderedDict.of({"function_name": "main"}),
     })
 
 
@@ -1165,14 +1171,14 @@ def mutants_call(cargo: Cargo) -> tuple[str, str]:
 
 def outcomes(summary: str) -> str:
     return dumps(
-        FrozenOrderedDict({
+        FrozenOrderedDict.of({
             "outcomes": FrozenList((
-                FrozenOrderedDict({
+                FrozenOrderedDict.of({
                     "scenario": "Baseline",
                     "summary": "Success",
                 }),
-                FrozenOrderedDict({
-                    "scenario": FrozenOrderedDict({"Mutant": missed()}),
+                FrozenOrderedDict.of({
+                    "scenario": FrozenOrderedDict.of({"Mutant": missed()}),
                     "summary": summary,
                 }),
             )),
@@ -1189,7 +1195,7 @@ def test_mutation_runs_cargo_mutants(release: Cargo) -> None:
     )
     assert caught.ran("mutation") == Verdict(
         status=Passed(),
-        survivors=FrozenOrderedDict({"app/src/main.rs::main": 0}),
+        survivors=FrozenOrderedDict.of({"app/src/main.rs::main": 0}),
     )
     options, output = mutants_call(caught)
     assert options == (
@@ -1201,29 +1207,29 @@ def test_mutation_runs_cargo_mutants(release: Cargo) -> None:
     missed_run = replace(caught, outcomes=outcomes("MissedMutant"), mutation=2)
     assert missed_run.ran("mutation") == Verdict(
         status=Passed(),
-        survivors=FrozenOrderedDict({"app/src/main.rs::main": 1}),
+        survivors=FrozenOrderedDict.of({"app/src/main.rs::main": 1}),
     )
     log = missed_run.log("mutation")
     assert "app: 0 killed, 1 survived, 0 untested" in log
     assert "app/src/main.rs: replace main with ()" in log
-    slow = FrozenOrderedDict({
+    slow = FrozenOrderedDict.of({
         "file": MISSED_FILE,
         "name": "replace slow with ()",
         "package": "app",
-        "function": FrozenOrderedDict({"function_name": "slow"}),
+        "function": FrozenOrderedDict.of({"function_name": "slow"}),
     })
     timed_out = replace(
         missed_run,
         mutants=dumps(FrozenList((missed(), slow)), default=dict),
         outcomes=dumps(
-            FrozenOrderedDict({
+            FrozenOrderedDict.of({
                 "outcomes": FrozenList((
-                    FrozenOrderedDict({
-                        "scenario": FrozenOrderedDict({"Mutant": missed()}),
+                    FrozenOrderedDict.of({
+                        "scenario": FrozenOrderedDict.of({"Mutant": missed()}),
                         "summary": "MissedMutant",
                     }),
-                    FrozenOrderedDict({
-                        "scenario": FrozenOrderedDict({"Mutant": slow}),
+                    FrozenOrderedDict.of({
+                        "scenario": FrozenOrderedDict.of({"Mutant": slow}),
                         "summary": "Timeout",
                     }),
                 )),
@@ -1234,7 +1240,7 @@ def test_mutation_runs_cargo_mutants(release: Cargo) -> None:
     )
     assert timed_out.ran("mutation", ("app",)) == Verdict(
         status=Failed(),
-        survivors=FrozenOrderedDict({"app/src/main.rs::main": 1}),
+        survivors=FrozenOrderedDict.of({"app/src/main.rs::main": 1}),
     )
     aborted = replace(timed_out, mutation=4)
     assert aborted.ran("mutation") == Verdict(status=Failed())
@@ -1245,7 +1251,7 @@ def test_mutation_keeps_the_project_s_own_config_and_profile(
 ) -> None:
     write(
         release.root,
-        files=FrozenOrderedDict({
+        files=FrozenOrderedDict.of({
             "Cargo.toml": "[profile.mutants]\ninherits = 'test'\n",
         }),
     )
@@ -1254,7 +1260,7 @@ def test_mutation_keeps_the_project_s_own_config_and_profile(
     assert options == (
         f"{TOOLCHAIN} mutants --config {STANDARDS}/packages/rust/config/mutants.toml --test-tool nextest --jobs 1"
     )
-    write(release.root, files=FrozenOrderedDict({".cargo/mutants.toml": ""}))
+    write(release.root, files=FrozenOrderedDict.of({".cargo/mutants.toml": ""}))
     _ = release.ran("mutation")
     own_options, _ = mutants_call(release)
     assert own_options == f"{TOOLCHAIN} mutants --test-tool nextest --jobs 1"
@@ -1345,7 +1351,7 @@ def crate(tmp_path: Path, files: Mapping[str, str]) -> Context:
 def test_core_reuses_the_build_of_an_unchanged_library(tmp_path: Path) -> None:
     given = crate(
         tmp_path,
-        FrozenOrderedDict({
+        FrozenOrderedDict.of({
             "Cargo.toml": (
                 '[package]\nname = "fingerprint_fixture"\nversion = "0.1.0"\n'
                 'edition = "2024"\n'
@@ -1387,7 +1393,7 @@ def test_only_a_crate_wide_cfg_test_lets_a_test_helper_unwrap(
     )
     given = crate(
         tmp_path,
-        FrozenOrderedDict({
+        FrozenOrderedDict.of({
             "Cargo.toml": RUST_MANIFEST,
             "clippy.toml": clippy,
             "src/lib.rs": RUST_LIBRARY,
@@ -1479,7 +1485,7 @@ def test_unused_public_reports_the_planted_items_of_a_real_workspace(
     edition = 'version = "0.1.0"\nedition = "2024"\n'
     write(
         root,
-        files=FrozenOrderedDict({
+        files=FrozenOrderedDict.of({
             "Cargo.toml": (
                 '[workspace]\nmembers = ["lib_a", "app", "published"]\nresolver = "3"\n'
             ),
@@ -1514,11 +1520,11 @@ def test_unused_public_reports_the_planted_items_of_a_real_workspace(
 
 
 def test_rules_reports_each_match_with_its_rules_note(cargo: Cargo) -> None:
-    match = FrozenOrderedDict({
+    match = FrozenOrderedDict.of({
         "file": "core/src/lib.rs",
-        "range": FrozenOrderedDict({
-            "start": FrozenOrderedDict({"line": 0, "column": 0}),
-            "end": FrozenOrderedDict({"line": 0, "column": 5}),
+        "range": FrozenOrderedDict.of({
+            "start": FrozenOrderedDict.of({"line": 0, "column": 0}),
+            "end": FrozenOrderedDict.of({"line": 0, "column": 5}),
         }),
         "ruleId": "pub-field-private-struct",
         "message": "reaches no further",
@@ -1554,7 +1560,7 @@ ASYNC_FORMS: Final = (
 def test_the_core_rules_report_async_in_a_core_file_only(root: Path) -> None:
     write(
         root,
-        files=FrozenOrderedDict({
+        files=FrozenOrderedDict.of({
             "core/src/lib.rs": ASYNC_FORMS,
             "app/src/main.rs": ASYNC_FORMS,
         }),
@@ -1585,7 +1591,7 @@ def binary_runs(
 ) -> FrozenOrderedDict[str, FrozenList[int | None]]:
     write(
         root,
-        files=FrozenOrderedDict({
+        files=FrozenOrderedDict.of({
             END_TO_END: BINARY_RUN * count,
             UNDECLARED: BINARY_RUN * count,
             "checks.toml": f'[[e2e]]\npath = "{END_TO_END}"\n',
@@ -1597,7 +1603,7 @@ def binary_runs(
         for found in ran(real(root), "rules").findings
         if found.rule == "starts-own-program"
     )
-    return FrozenOrderedDict({
+    return FrozenOrderedDict.of({
         path: FrozenList(
             run.line for run in found if run.path == PurePosixPath(path)
         )
@@ -1608,7 +1614,7 @@ def binary_runs(
 def test_a_declared_end_to_end_suite_starts_the_binary_up_to_the_cap(
     root: Path,
 ) -> None:
-    assert binary_runs(root, count=E2E_RUNS) == FrozenOrderedDict({
+    assert binary_runs(root, count=E2E_RUNS) == FrozenOrderedDict.of({
         END_TO_END: FrozenList(),
         UNDECLARED: FrozenList(3 + 4 * index for index in range(E2E_RUNS)),
     })
@@ -1626,7 +1632,9 @@ def test_rules_fails_naming_an_end_to_end_suite_that_is_no_file(
 ) -> None:
     write(
         cargo.root,
-        files=FrozenOrderedDict({"checks.toml": '[[e2e]]\npath = "gone.rs"\n'}),
+        files=FrozenOrderedDict.of({
+            "checks.toml": '[[e2e]]\npath = "gone.rs"\n'
+        }),
     )
     track(cargo.root / "checks.toml")
     assert cargo.ran("rules") == Verdict(status=Failed())
@@ -1647,7 +1655,7 @@ def test_a_crate_moved_from_shell_to_core_is_scanned_as_core(
 ) -> None:
     write(
         root,
-        files=FrozenOrderedDict({
+        files=FrozenOrderedDict.of({
             "core/src/lib.rs": "pub async fn load() {}\n",
         }),
     )
@@ -1660,7 +1668,9 @@ def test_a_crate_moved_from_shell_to_core_is_scanned_as_core(
 
 
 def test_rules_fails_naming_a_manifest_it_cannot_read(cargo: Cargo) -> None:
-    write(cargo.root, files=FrozenOrderedDict({"Cargo.toml": "[workspace\n"}))
+    write(
+        cargo.root, files=FrozenOrderedDict.of({"Cargo.toml": "[workspace\n"})
+    )
     verdict = cargo.ran("rules")
     assert isinstance(verdict.status, Failed)
     assert cargo.log("rules").startswith("rules: ")

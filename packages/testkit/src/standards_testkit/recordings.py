@@ -68,12 +68,12 @@ class Recorder:
 
 
 def decoded(text: str) -> Recording:
-    return ok(decoded_json(text, schema=Recording))
+    return ok(decoded_json(text, Recording))
 
 
 def run_logs(output: str) -> str:
     (logs,) = (
-        ok(decoded_json(line, schema=RunResult)).logs
+        ok(decoded_json(line, RunResult)).logs
         for line in output.splitlines()
         if line.endswith('"record":"run"}')
     )
@@ -129,7 +129,7 @@ class Watch:
 
 
 def statuses_of(seen: Watched, *, texts: Mapping[str, bytes]) -> Statuses:
-    printed = FrozenOrderedDict({
+    printed = FrozenOrderedDict.of({
         name: done.status
         for name, text in texts.items()
         for _, done in seen
@@ -145,7 +145,7 @@ def written_by(
     *,
     writers: Mapping[str, str],
 ) -> FrozenOrderedDict[str, int]:
-    return FrozenOrderedDict(statuses) | FrozenOrderedDict(
+    return FrozenOrderedDict.of(statuses) | FrozenOrderedDict(
         (name, status)
         for name, writer in writers.items()
         if (status := statuses.get(writer)) is not None
@@ -162,7 +162,7 @@ def check_run(language: str) -> CheckRun:
         )
         shell = Shell(
             folder=str(project),
-            environment=FrozenOrderedDict(os.environ),
+            environment=FrozenOrderedDict.of(os.environ),
             tools=tools,
             home=STANDARDS,
             languages=package.languages(),
@@ -214,7 +214,7 @@ def made(
     watch = Watch(recorder.tools)
     logs = Path(run_check(project, check=case.check, tools=watch.tools()))
     unchanged(project)
-    places = FrozenOrderedDict({
+    places = FrozenOrderedDict.of({
         str(logs.resolve()): LOGS,
         str(logs): LOGS,
         str(project.resolve()): PROJECT,
@@ -253,7 +253,7 @@ def record(
     )
     write(
         recorder.folder,
-        files=FrozenOrderedDict({
+        files=FrozenOrderedDict.of({
             f"{name}{SUFFIX}": made(
                 recorder,
                 case=case,

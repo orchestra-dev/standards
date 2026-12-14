@@ -23,7 +23,7 @@ class Element(Protocol):
 def xml_element(element: Element) -> XmlElement:
     return XmlElement(
         tag=element.tag,
-        attributes=FrozenOrderedDict(element.attrib),
+        attributes=FrozenOrderedDict.of(element.attrib),
         children=FrozenList(xml_element(child) for child in element),
     )
 

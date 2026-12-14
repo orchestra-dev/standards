@@ -19,7 +19,7 @@ from standards_typescript.rules.node_commands import (
 from tests.texts import refusal, vitest_report
 
 PATHS: Final = FrozenList(("a.ts", "web/b.ts", "api/c.ts", "README.md"))
-OWNERS: Final = FrozenOrderedDict({
+OWNERS: Final = FrozenOrderedDict.of({
     "a.ts": ".",
     "web/b.ts": "web",
     "api/c.ts": "api",

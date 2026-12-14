@@ -125,9 +125,9 @@ def test_a_pattern_with_any_other_part_is_unsupported(pattern: str) -> None:
     assert not pattern_supported(pattern)
 
 
-NAMED: Final = FrozenOrderedDict({
+NAMED: Final = FrozenOrderedDict.of({
     "package.json": dumps(
-        FrozenOrderedDict({"workspaces": FrozenList(("packages/*",))}),
+        FrozenOrderedDict.of({"workspaces": FrozenList(("packages/*",))}),
         default=dict,
     ),
     "packages/a/package.json": '{"name": "a"}',
@@ -147,12 +147,12 @@ def test_each_uniquely_named_member_is_a_format_scope() -> None:
     FrozenList(("{}", '{"name": ""}', '{"name": "a"}', "[")),
 )
 def test_members_without_unique_names_leave_no_scopes(member: str) -> None:
-    texts = FrozenOrderedDict({**NAMED, "packages/b/package.json": member})
+    texts = FrozenOrderedDict.of({**NAMED, "packages/b/package.json": member})
     assert scopes(FILES, manifests=manifests(texts)) == ()
 
 
 def test_a_member_missing_its_manifest_leaves_no_scopes() -> None:
-    texts = FrozenOrderedDict({
+    texts = FrozenOrderedDict.of({
         key: value for key, value in NAMED.items() if "/b/" not in key
     })
     assert scopes(FILES, manifests=manifests(texts)) == ()
@@ -161,9 +161,9 @@ def test_a_member_missing_its_manifest_leaves_no_scopes() -> None:
 @pytest.mark.parametrize("member", FrozenList((".config", "node_modules")))
 def test_a_hidden_or_installed_member_leaves_no_scopes(member: str) -> None:
     path = f"{member}/package.json"
-    texts: Mapping[str, str] = FrozenOrderedDict({
+    texts: Mapping[str, str] = FrozenOrderedDict.of({
         "package.json": dumps(
-            FrozenOrderedDict({"workspaces": FrozenList(("*",))}),
+            FrozenOrderedDict.of({"workspaces": FrozenList(("*",))}),
             default=dict,
         ),
         path: '{"name": "hidden"}',
@@ -182,9 +182,9 @@ def test_a_path_is_owned_by_its_deepest_scope() -> None:
     assert owner("apps/x.ts", scopes=found) == "."
 
 
-WORKSPACE: Final = FrozenOrderedDict({
+WORKSPACE: Final = FrozenOrderedDict.of({
     "package.json": dumps(
-        FrozenOrderedDict({"workspaces": FrozenList(("packages/*",))}),
+        FrozenOrderedDict.of({"workspaces": FrozenList(("packages/*",))}),
         default=dict,
     ),
     "packages/a/package.json": '{"name":"a"}',
@@ -200,7 +200,7 @@ def test_workspace_format_scopes_the_root_and_each_member() -> None:
         FrozenList((*common, *root, *member)),
         manifests=manifests(WORKSPACE),
     )
-    assert formatting.owners == FrozenOrderedDict({
+    assert formatting.owners == FrozenOrderedDict.of({
         "tools/build.ts": ".",
         "packages/a/src/x.ts": "packages/a",
     })

@@ -13,7 +13,7 @@ from std.schema import Malformed
 COMPILED: Final = re.compile(
     r"(?:(?P<path>.+)\((?P<line>\d+),\d+\): )?error (?P<rule>TS\d+): (?P<message>.*)",
 )
-KNIP_KINDS: Final = FrozenOrderedDict({
+KNIP_KINDS: Final = FrozenOrderedDict.of({
     "files": "unused file",
     "subpaths": "unused subpath",
     "dependencies": "unused dependency",
