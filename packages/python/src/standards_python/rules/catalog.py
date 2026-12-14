@@ -7,14 +7,23 @@ from checks.base.exceptions import (
     PURITY,
     STRUCTURE_CODES,
     UNUSED,
+    RuleId,
     RuleKey,
     StructureKey,
     read_python_key,
 )
 from checks.base.sides import Files
-from std.collections import FrozenList
+from std.collections import FrozenList, FrozenOrderedSet
 
 GUARDED_VENDOR_CALLS: Final = "guarded-vendor-calls"
+DISPATCH_ON_A_KIND_FIELD: Final = RuleId("dispatch-on-a-kind-field")
+RECORD_TAGGED_UNION_DISCRIMINATOR: Final = RuleId(
+    "record-tagged-union-discriminator"
+)
+SYMBOL_RULE_IDS: Final = FrozenOrderedSet((
+    DISPATCH_ON_A_KIND_FIELD,
+    RECORD_TAGGED_UNION_DISCRIMINATOR,
+))
 IMMUTABILITY: Final = re.compile(r"IMM\d{3}")
 IDENTIFIER: Final = r"[^\W\d]\w*"
 STRUCTURE: Final = re.compile(
@@ -35,7 +44,7 @@ def python_rule_is_known(rule: str, *, defined: Container[RuleKey]) -> bool:
         case RuleKey(rule_id=rule_id) if rule_id == GUARDED_VENDOR_CALLS:
             return True
         case RuleKey() as key:
-            return key in defined
+            return key.rule_id in SYMBOL_RULE_IDS or key in defined
         case _:
             return True
 

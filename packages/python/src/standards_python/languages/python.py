@@ -123,11 +123,13 @@ from standards_python.languages.workspace import (
 )
 from standards_python.rules import (
     banned,
+    enum_rules,
     immutability,
     policy,
     purity,
     pyproject,
     structure,
+    symbol_rules,
     vendor_calls,
     vulture,
 )
@@ -1317,6 +1319,22 @@ def banned_judged(
     )
 
 
+def symbol_rules_judged(
+    context: Context, *, files: Sequence[str]
+) -> Result[Outcome, Malformed]:
+    declared = declared_exceptions(context.project)
+    if isinstance(declared, Err):
+        return Err(declared.error)
+    root = Path(context.project)
+    return Ok(
+        symbol_rules.run(
+            root,
+            sources=texts(context.project, paths=files),
+            exceptions=declared.value,
+        ),
+    )
+
+
 def dependency_folders(
     context: Context,
     *,
@@ -1603,6 +1621,7 @@ def checks(context: Context) -> FrozenList[Check]:
 
 GUIDED: Final = FrozenOrderedDict({
     **purity.GUIDANCE,
+    **enum_rules.GUIDANCE,
     **immutability.GUIDANCE,
     **structure.GUIDANCE,
     **vendor_calls.GUIDANCE,

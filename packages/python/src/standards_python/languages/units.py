@@ -55,6 +55,12 @@ UNUSED: Final = Units(
 )
 
 
+SYMBOL_RULES: Final = Units(
+    grain=PerFile(reach=Interface()),
+    config=FrozenList((EXCEPTED, NAMED, LOCK)),
+)
+
+
 SOURCED: Final = Units(grain=PerFile(), config=FrozenList((EXCEPTED, NAMED)))
 
 
