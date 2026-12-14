@@ -742,6 +742,7 @@ version = "0.1.0"
 source = { editable = "packages/testkit" }
 dependencies = [
     { name = "checks" },
+    { name = "hypothesis" },
     { name = "pygit2" },
     { name = "pytest" },
     { name = "std" },
@@ -761,6 +762,7 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "checks", editable = "checks" },
+    { name = "hypothesis" },
     { name = "pygit2", specifier = ">=1.21.0" },
     { name = "pytest" },
     { name = "std", git = "https://github.com/orchestra-dev/std.git?rev=410d883b4f7fe77433eeec6f9f904348d48d275b" },

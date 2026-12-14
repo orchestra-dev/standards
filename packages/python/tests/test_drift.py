@@ -53,7 +53,7 @@ exhaustive = true
 
 STANDARD_CONFTEST: Final = """
 from hypothesis import settings
-settings.register_profile("fast", max_examples=10)
+settings.register_profile("fast", max_examples=50)
 settings.register_profile("full", max_examples=1000)
 """
 
@@ -104,7 +104,7 @@ def test_python_project_without_sections_reports_what_it_needs() -> None:
         Drift(
             PurePosixPath("tests/conftest.py"),
             "hypothesis.fast",
-            "hypothesis `fast` runs fewer than 10 cases; fix: set its max_examples to at least 10",
+            "hypothesis `fast` runs fewer than 50 cases; fix: set its max_examples to at least 50",
         ),
         Drift(
             PurePosixPath("tests/conftest.py"),
@@ -272,7 +272,7 @@ def test_python_project_that_weakens_every_check() -> None:
         Drift(
             PurePosixPath("pkg/tests/conftest.py"),
             "hypothesis.fast",
-            "hypothesis `fast` runs fewer than 10 cases; fix: set its max_examples to at least 10",
+            "hypothesis `fast` runs fewer than 50 cases; fix: set its max_examples to at least 50",
         ),
     )
 
