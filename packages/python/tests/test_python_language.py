@@ -928,7 +928,7 @@ def test_test_reruns_what_pytest_collects_and_names_each_test_it_cannot(
     kept = (
         "tests/test_a.py::test_f",
         "tests/test_a.py::Cargo",
-        "tests/test_a.py::Cargo::test_g[1]",
+        "tests/test_a.py::Cargo::test_g",
     )
     lost = (unfound, "tests/test_b.py::test_h")
     assert ran(given, "test", selected=(*kept, *lost)) == Verdict(
