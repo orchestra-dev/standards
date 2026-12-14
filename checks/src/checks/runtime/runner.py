@@ -253,14 +253,18 @@ def checking_of(check: Check, *, session: Session, language: str) -> Checking:
     home = Path(session.run.home)
     outside = outside_commit(root=repository_root(session), home=home)
     tools = pinned(check.tools, session=session, toolchain=check.toolchain)
-    if check.name == MUTATION:
-        tools |= FrozenOrderedDict({"mutation-policy": MUTATION_POLICY})
+    policy = (
+        (("mutation-policy", MUTATION_POLICY),)
+        if check.name == MUTATION
+        else ()
+    )
+    versions = FrozenOrderedDict((*tools.items(), *policy))
     return Checking(
         check=check_name(language, check=check.name),
         units=check.units,
         checkers=check.checkers,
         version=version_of(
-            tools,
+            versions,
             shipped=check.shipped,
             home=home,
             outside=outside,
@@ -821,9 +825,10 @@ def estimated_work(
     name: str,
     lasted: Mapping[str, int],
 ) -> int:
-    measured = lasted.get(duration_name(name, definition=definition))
-    if measured is None:
-        return definition.lines() * LINE_SECONDS
+    measured = lasted.get(
+        duration_name(name, definition=definition),
+        definition.lines() * LINE_SECONDS,
+    )
     return max(measured, 1)
 
 
