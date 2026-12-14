@@ -3,7 +3,10 @@ name = "standards-testkit"
 version = "0.1.0"
 description = "Test helpers the standards' Python packages share"
 requires-python = ">=3.15"
-dependencies = ["checks", "std", "pygit2>=1.21.0", "pytest"]
+dependencies = ["checks", "std", "pygit2>=1.21.0", "pytest", "hypothesis"]
+
+[project.entry-points.hypothesis]
+standards = "standards_testkit.strategies:register"
 
 [build-system]
 requires = ["uv_build>=0.13,<0.14"]
@@ -30,7 +33,7 @@ layers = [
     "recordings",
     "cases | declarations | end_to_end | shells | runner | snapshots",
     "helpers | worktrees",
-    "catalogued : contexts : drift : fakes : fixes : recorded : verdicts",
+    "catalogued : contexts : drift : fakes : fixes : recorded : strategies : verdicts",
 ]
 exhaustive = true
 

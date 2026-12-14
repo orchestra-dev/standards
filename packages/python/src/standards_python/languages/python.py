@@ -7,7 +7,7 @@ from pathlib import Path
 from posixpath import relpath
 from sys import stdlib_module_names
 from tempfile import mkdtemp
-from typing import Final, TypedDict, Unpack, final
+from typing import Final, TypedDict, Unpack, assert_never, final
 
 from checks.base import ast_grep
 from checks.base.git_index import project_entries
@@ -40,6 +40,7 @@ from checks.languages.shared import (
     duplication,
     into,
     manifest,
+    picked,
     piped,
     policed,
     repository_checks,
@@ -129,6 +130,7 @@ from standards_python.rules.drift import (
     python_wanted,
 )
 from standards_python.rules.items import sources_items
+from standards_python.rules.module_reach import package_of
 from standards_python.rules.mutmut import (
     FunctionScore,
     MutmutMetadata,
@@ -149,7 +151,13 @@ from standards_python.rules.tool_config import (
     ruff_config,
     ruff_stale,
 )
-from standards_python.rules.tool_output import failures, lint_outcome, reported
+from standards_python.rules.tool_output import (
+    failures,
+    lint_outcome,
+    reported,
+    test_file,
+    uncollected_ids,
+)
 from standards_python.rules.vulture import pairs_tests
 lazy from standards_python.rules.dependencies import Use
 
@@ -170,6 +178,7 @@ STANDARD_POLICY: Final = Standard(
 
 
 CONTRACTS: Final = ".importlinter"
+USAGE_ERROR: Final = 4
 NO_LOCK: Final = Verdict(status=Skipped(reason=Reason(text="no uv.lock")))
 NO_UV: Final = Verdict(
     status=Skipped(reason=Reason(text="uv not installed", fix="install uv")),
@@ -626,44 +635,152 @@ def basetemp(context: Context, *, check: str) -> FrozenList[str]:
             return FrozenList((f"--basetemp={folder}",))
 
 
+@final
+@record
+class Unfound:
+    failed: Verdict
+
+
 def pytested(
     context: Context,
     *,
     check: str,
     arguments: Sequence[str],
-) -> Verdict | None:
+) -> Verdict | Unfound | None:
     report = Path(context.logs, f"{check}.xml")
     report.unlink(missing_ok=True)
-    status = executed(
+    argv = (
+        *UV_RUN,
+        "python",
+        "-m",
+        "pytest",
+        "-q",
+        *arguments,
+        *basetemp(context, check=check),
+        f"--junitxml={report.as_posix()}",
+        "-o",
+        "junit_family=xunit1",
+    )
+    match executed(context, check=check, argv=argv):
+        case 0:
+            return None
+        case status if status == NOT_STARTED:
+            return NO_UV
+        case status if status == USAGE_ERROR:
+            return Unfound(
+                failed=failed_tests(context, check=check, report=report)
+            )
+        case _:
+            return failed_tests(context, check=check, report=report)
+
+
+def uncollected(
+    context: Context,
+    *,
+    selected: Sequence[str],
+) -> FrozenList[str] | Verdict:
+    files = FrozenOrderedSet(map(test_file, selected))
+    done = invoked(
         context,
-        check=check,
         argv=(
             *UV_RUN,
             "python",
             "-m",
             "pytest",
             "-q",
-            *arguments,
-            *basetemp(context, check=check),
-            f"--junitxml={report.as_posix()}",
-            "-o",
-            "junit_family=xunit1",
+            "--collect-only",
+            *files,
         ),
     )
-    if status == NOT_STARTED:
-        return NO_UV
-    if status:
-        return failed_tests(context, check=check, report=report)
-    return None
+    match done.status:
+        case 0 | 5:
+            listed = done.stdout.decode(errors="replace")
+            return uncollected_ids(selected, listed=listed)
+        case status if status == NOT_STARTED:
+            return NO_UV
+        case _:
+            return FrozenList()
 
 
-def tested(context: Context, *, selected: Sequence[str]) -> Verdict:
+def pytest_verdict(
+    context: Context,
+    *,
+    selected: Sequence[str],
+) -> Verdict | Unfound:
     failed = pytested(
         context,
         check="test",
         arguments=(*recorder(context), *thorough(context), *selected),
     )
     return failed if failed is not None else Verdict(status=Passed())
+
+
+def unrun_of(ran: Verdict, *, missing: Sequence[str]) -> Verdict:
+    return replace(
+        ran,
+        unrun=FrozenOrderedDict((
+            *ran.unrun.items(),
+            *(
+                (test, Reason(text=f"pytest collects no test {test}"))
+                for test in missing
+            ),
+        )),
+    )
+
+
+def judged(ran: Verdict | Unfound) -> Verdict:
+    match ran:
+        case Unfound(failed=failed):
+            return failed
+        case Verdict() as verdict:
+            return verdict
+        case _:
+            assert_never(ran)
+
+
+def collected_run(
+    context: Context,
+    *,
+    selected: Sequence[str],
+    failed: Verdict,
+) -> Verdict:
+    lost = uncollected(context, selected=selected)
+    if isinstance(lost, Verdict):
+        return lost
+    if not lost:
+        return failed
+    kept = FrozenList(test for test in selected if test not in lost)
+    ran = (
+        judged(pytest_verdict(context, selected=kept))
+        if kept
+        else Verdict(status=Passed())
+    )
+    return unrun_of(ran, missing=lost)
+
+
+def tested(context: Context, *, selected: Sequence[str]) -> Verdict:
+    missing = FrozenList(
+        test
+        for test in selected
+        if not Path(context.project, test_file(test)).is_file()
+    )
+    runnable = FrozenList(test for test in selected if test not in missing)
+    if missing and not runnable:
+        return unrun_of(Verdict(status=Passed()), missing=missing)
+    return unrun_of(
+        judged_run(context, selected=runnable),
+        missing=missing,
+    )
+
+
+def judged_run(context: Context, *, selected: Sequence[str]) -> Verdict:
+    match first := pytest_verdict(context, selected=selected):
+        case Unfound(failed=failed):
+            return collected_run(context, selected=selected, failed=failed)
+        case Verdict():
+            return first
+        case _:
+            assert_never(first)
 
 
 def tests(context: Context) -> FrozenList[Check]:
@@ -909,13 +1026,19 @@ def rule_scans(
     ))
 
 
-def scanned(context: Context, *, files: Sequence[str]) -> Verdict:
+def scanned(
+    context: Context,
+    *,
+    files: Sequence[str],
+    selected: Sequence[str],
+) -> Verdict:
     loaded = pyproject_loaded(context.project)
     if isinstance(loaded, Err):
         return undecoded(context, check="rules", error=loaded.error)
+    chosen = picked(files, selected=selected)
     scans = with_project(
         context,
-        scans=rule_scans(files, declared=loaded.value),
+        scans=rule_scans(chosen, declared=loaded.value),
     )
     if isinstance(scans, Verdict):
         return scans
@@ -925,7 +1048,13 @@ def scanned(context: Context, *, files: Sequence[str]) -> Verdict:
     return ruled(
         context,
         check="rules",
-        judge=partial(banned_judged, context, report=report, files=files),
+        judge=partial(
+            banned_judged,
+            context,
+            report=report,
+            files=chosen,
+            owned=FrozenList(FrozenOrderedSet(map(package_of, files))),
+        ),
     )
 
 
@@ -954,6 +1083,7 @@ def banned_judged(
     *,
     report: str,
     files: Sequence[str],
+    owned: Sequence[str],
 ) -> Result[Outcome, Malformed]:
     declared = declared_exceptions(context.project)
     if isinstance(declared, Err):
@@ -979,7 +1109,7 @@ def banned_judged(
             started(matched.value, suites=suites.suites),
             sources=sources,
             exceptions=declared.value,
-            standard=STANDARD_MODULES,
+            standard=FrozenList((*STANDARD_MODULES, *owned)),
         ),
     )
 

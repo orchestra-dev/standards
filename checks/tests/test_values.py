@@ -3,6 +3,7 @@ lazy from collections.abc import Sequence
 
 import pytest
 from hypothesis import given, strategies
+from librarian.core.tree import RepoPath
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 
 from checks.base.values import (
@@ -66,9 +67,12 @@ def test_normalized(path: str, expected: str) -> None:
     assert normalized(path) == expected
 
 
-@given(segments)
-def test_normalized_is_idempotent_and_drops_dots(parts: Sequence[str]) -> None:
-    once = normalized("/".join(parts))
+@given(strategies.from_type(RepoPath), segments)
+def test_normalized_is_idempotent_and_drops_dots(
+    path: RepoPath,
+    parts: Sequence[str],
+) -> None:
+    once = normalized("/".join((*path.parts, *parts)))
     assert normalized(once) == once
     assert "." not in once.split("/")
 

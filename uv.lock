@@ -10,7 +10,6 @@ members = [
     "standards-testkit",
     "standards-typescript",
 ]
-overrides = [{ name = "std", git = "https://github.com/orchestra-dev/std.git?rev=3bfe4153ba02404989258e7c420b709b3d8a348b" }]
 
 [[package]]
 name = "annotated-types"
@@ -99,7 +98,7 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "defusedxml", specifier = ">=0.7.1" },
-    { name = "librarian", git = "https://github.com/orchestra-dev/librarian.git?rev=a310e5af6db9a1f7c7a28019cbadcc7de15ea7e1" },
+    { name = "librarian", git = "https://github.com/orchestra-dev/librarian.git?rev=9bac7ba9e147cc2ed4fe9d12196e4a879747b129" },
     { name = "markdown-it-py" },
     { name = "pydantic", specifier = ">=2.13" },
     { name = "pygit2", specifier = ">=1.21.0" },
@@ -303,11 +302,12 @@ wheels = [
 [[package]]
 name = "librarian"
 version = "0.3.0"
-source = { git = "https://github.com/orchestra-dev/librarian.git?rev=a310e5af6db9a1f7c7a28019cbadcc7de15ea7e1#a310e5af6db9a1f7c7a28019cbadcc7de15ea7e1" }
+source = { git = "https://github.com/orchestra-dev/librarian.git?rev=9bac7ba9e147cc2ed4fe9d12196e4a879747b129#9bac7ba9e147cc2ed4fe9d12196e4a879747b129" }
 dependencies = [
+    { name = "packaging" },
     { name = "pydantic" },
     { name = "pygit2" },
-    { name = "std" },
+    { name = "std", extra = ["shell"] },
     { name = "tree-sitter" },
     { name = "tree-sitter-python" },
     { name = "tree-sitter-rust" },
@@ -718,7 +718,7 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "checks", editable = "checks" },
-    { name = "librarian", git = "https://github.com/orchestra-dev/librarian.git?rev=a310e5af6db9a1f7c7a28019cbadcc7de15ea7e1" },
+    { name = "librarian", git = "https://github.com/orchestra-dev/librarian.git?rev=9bac7ba9e147cc2ed4fe9d12196e4a879747b129" },
     { name = "std", git = "https://github.com/orchestra-dev/std.git?rev=3bfe4153ba02404989258e7c420b709b3d8a348b" },
     { name = "tomli-w", specifier = ">=1.2" },
     { name = "tree-sitter", specifier = ">=0.27.0" },
@@ -743,6 +743,7 @@ version = "0.1.0"
 source = { editable = "packages/testkit" }
 dependencies = [
     { name = "checks" },
+    { name = "hypothesis" },
     { name = "pygit2" },
     { name = "pytest" },
     { name = "std" },
@@ -762,6 +763,7 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "checks", editable = "checks" },
+    { name = "hypothesis" },
     { name = "pygit2", specifier = ">=1.21.0" },
     { name = "pytest" },
     { name = "std", git = "https://github.com/orchestra-dev/std.git?rev=3bfe4153ba02404989258e7c420b709b3d8a348b" },
@@ -827,6 +829,12 @@ dev = [
 name = "std"
 version = "0.1.0"
 source = { git = "https://github.com/orchestra-dev/std.git?rev=3bfe4153ba02404989258e7c420b709b3d8a348b#3bfe4153ba02404989258e7c420b709b3d8a348b" }
+
+[package.optional-dependencies]
+shell = [
+    { name = "pydantic" },
+    { name = "tomli-w" },
+]
 
 [[package]]
 name = "textual"

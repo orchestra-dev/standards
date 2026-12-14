@@ -17,6 +17,7 @@ RUN: Final = 'spawn("node", ["dist/cli.js"]);\n'
 
 
 def checked(root: Path, *, runs: int, declared: str) -> Verdict:
+    (root / "logs").mkdir()
     project = tracked_project(
         root / "work",
         files=FrozenOrderedDict.of({
@@ -27,6 +28,7 @@ def checked(root: Path, *, runs: int, declared: str) -> Verdict:
     return scanned(
         shells.context(project, tools=SUBPROCESSES, environment=os.environ),
         scans=rule_scans,
+        selected=(),
     )
 
 

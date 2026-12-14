@@ -6,9 +6,14 @@ from pathlib import Path
 from typing import Final, Protocol, assert_never, final
 lazy from collections.abc import Callable, Mapping, Sequence
 
+from librarian.core.declarations import Misdeclared
+from librarian.core.keys import IndexBehind, Unlocked
+from librarian.core.packages import DuplicatePackage
+from librarian.core.tree import InvalidPath
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.record import record
 from std.result import Err, Ok, Result, catching
+lazy from librarian.core.keys import KeyingRefused
 
 from checks.base.values import (
     Failed,
@@ -65,7 +70,7 @@ from checks.plan.selection import (
     selection_errors,
     unproven,
 )
-from checks.plan.units import PerCase, PerMutant, PerTest
+from checks.plan.units import PerCase, PerMutant, PerRule, PerTest
 from checks.plan.verdicts import explained, verdict_of
 from checks.runtime import durations, notes, pool, process
 from checks.runtime.budget import OverBudgetError, bounded
@@ -81,6 +86,7 @@ from checks.runtime.units import (
     Opened,
     attributed,
     definitions_in,
+    file_ids,
     keyed,
     observe,
     observed,
@@ -88,7 +94,7 @@ from checks.runtime.units import (
     recalled,
     refreshed,
     standings,
-    test_ids,
+    test_scopes,
     version_of,
 )
 lazy from checks.base.git_index import GitFailure
@@ -131,10 +137,21 @@ def unverifiable(project: str) -> str:
     )
 
 
-def unopened(project: str, *, failed: object) -> str:
+def unopened(project: str, *, failed: KeyingRefused) -> str:
+    match failed:
+        case InvalidPath() | DuplicatePackage():
+            fix = "repair the path or package librarian names"
+        case IndexBehind():
+            fix = "let librarian reindex the files it names"
+        case Unlocked():
+            fix = "sync the environment with the lock"
+        case Misdeclared():
+            fix = "correct the [tool.librarian] entry it names"
+        case _:
+            assert_never(failed)
     return (
-        f"librarian could not key {project}: {failed}; fix: repair the path"
-        " or package librarian names, then run the checks again"
+        f"librarian could not key {project}: {failed}; fix: {fix},"
+        " then run the checks again"
     )
 
 
@@ -414,6 +431,9 @@ def stepped(host: Host, *, context: Context, name: str, run: WholeStep) -> Ran:
 class Chosen:
     selected: FrozenList[str]
     definitions: FrozenList[Definition] = field(default_factory=FrozenList)
+    scopes: FrozenOrderedDict[str, str] = field(
+        default_factory=FrozenOrderedDict,
+    )
 
 
 def executed(
@@ -472,12 +492,26 @@ def attempted(
                 run=partial(run, definitions=chosen.definitions),
             )
         case step:
-            return stepped(
+            ran = stepped(
                 host,
                 context=context,
                 name=check.name,
                 run=partial(step, selected=chosen.selected),
             )
+            return replace(
+                ran,
+                verdict=unrun_scoped(ran.verdict, scopes=chosen.scopes),
+            )
+
+
+def unrun_scoped(verdict: Verdict, *, scopes: Mapping[str, str]) -> Verdict:
+    return replace(
+        verdict,
+        unrun=FrozenOrderedDict(
+            (scopes.get(test, test), reason)
+            for test, reason in verdict.unrun.items()
+        ),
+    )
 
 
 def pinned_command(
@@ -732,8 +766,11 @@ def chosen_of(
 ) -> Chosen:
     match check.units.grain, state.library:
         case PerCase() | PerTest(), Opened(part=part):
-            return Chosen(selected=test_ids(stale_in(scopes), part=part))
-        case PerCase() | PerTest(), _:
+            named = test_scopes(stale_in(scopes), part=part)
+            return Chosen(selected=FrozenList(named), scopes=named)
+        case PerRule(), Opened(part=part):
+            return Chosen(selected=file_ids(stale_in(scopes), part=part))
+        case PerCase() | PerTest() | PerRule(), _:
             return Chosen(selected=FrozenList())
         case PerMutant(), Opened(part=part):
             return Chosen(
