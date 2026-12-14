@@ -7,7 +7,7 @@ from checks.runtime.markup import decode_xml
 from pydantic import TypeAdapter, ValidationError
 from standards_testkit.helpers import ok
 from std.collections import FrozenList, FrozenOrderedDict
-from std.result import Err, Ok, Result, catching
+from std.result import Ok, Result, catching
 from std.schema import Malformed
 lazy from checks.base.exceptions import Exceptions
 lazy from checks.base.schema import Records
@@ -51,10 +51,9 @@ def cargo_report(text: str) -> MetadataPayload:
 def metadata(text: str | None) -> Result[MetadataPayload, Malformed] | None:
     if text is None:
         return None
-    found = cargo_report(text)
-    if isinstance(found, Err):
-        return Err(Malformed(message=str(found.error)))
-    return Ok(found.value)
+    return cargo_report(text).failing_as(
+        lambda error: Malformed(message=str(error))
+    )
 
 
 def read_metadata(text: str | None) -> CargoMetadata:
