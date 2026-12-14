@@ -1,8 +1,7 @@
 import re
-from operator import itemgetter
 from pathlib import PurePosixPath
 from typing import Final, final
-lazy from collections.abc import Callable, Mapping, Sequence
+lazy from collections.abc import Mapping, Sequence
 
 from checks.base.imports import source
 from checks.base.values import Finding
@@ -59,6 +58,11 @@ def source_package(
     return Package(project=project, directory=directory)
 
 
+def module_name(owned: tuple[str, Package]) -> str:
+    name, _ = owned
+    return name
+
+
 def module_packages(
     files: FrozenOrderedSet[PurePosixPath],
     *,
@@ -82,7 +86,6 @@ def module_packages(
         )
         is not None
     )
-    module_name: Callable[[tuple[str, Package]], str] = itemgetter(0)
     return FrozenOrderedDict(
         (module, FrozenOrderedSet(owner for _, owner in found))
         for module, found in grouped(sources, by=module_name).items()
