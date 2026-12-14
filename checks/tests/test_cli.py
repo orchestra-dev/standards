@@ -331,7 +331,9 @@ def test_run_and_verify_leave_mutation_out_of_the_gate(
             FakeLanguage(declared=FrozenList((tests, mutation))),
         ),
     })
-    given = shell(project, known=known, environment=GIT)
+    given = shell(
+        project, known=known, environment=GIT | cache_at(tmp_path / "cache")
+    )
     assert commanded(given, given=("run",)) == 0
     assert '"check":"mutation"' not in capsys.readouterr().out
     assert commanded(given, given=("verify",)) == 0
