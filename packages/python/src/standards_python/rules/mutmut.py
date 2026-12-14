@@ -18,6 +18,8 @@ from std.schema import Malformed
 lazy from checks.plan.declaration import Definition
 
 KILLED: Final = "killed"
+KILLED_BY_TYPES: Final = 37
+TYPES_STATUS: Final = "killed by types"
 
 
 CLASS_SEPARATOR: Final = "\u01c1"
@@ -119,7 +121,7 @@ STATUS_BY_EXIT_CODE: Final[FrozenOrderedDict[int | None, str]] = (
         34: "skipped",
         35: "suspicious",
         36: "timeout",
-        37: "caught by type check",
+        KILLED_BY_TYPES: TYPES_STATUS,
         -24: "timeout",
         24: "timeout",
         152: "timeout",
@@ -130,7 +132,7 @@ STATUS_BY_EXIT_CODE: Final[FrozenOrderedDict[int | None, str]] = (
 )
 FATE_BY_STATUS: Final[FrozenOrderedDict[str, Fate]] = FrozenOrderedDict({
     KILLED: "killed",
-    "caught by type check": "killed",
+    TYPES_STATUS: "killed",
     "survived": "survived",
     "no tests": "uncovered",
 })
@@ -193,6 +195,7 @@ class FunctionScore:
     definition: Definition
     tally: Tally
     missed: FrozenList[MutmutResult]
+    killed_by_types: int = 0
 
     def unjudged(self) -> FrozenList[MutmutResult]:
         return FrozenList(
@@ -203,7 +206,12 @@ class FunctionScore:
         return not self.unjudged()
 
     def line(self) -> str:
-        return f"{self.definition.scope}: {self.tally.text()}"
+        typed = (
+            f" ({self.killed_by_types} killed by types)"
+            if self.killed_by_types
+            else ""
+        )
+        return f"{self.definition.scope}: {self.tally.text()}{typed}"
 
 
 def function_score(
@@ -217,6 +225,9 @@ def function_score(
             FrozenList(fate for result in results if (fate := result.fate())),
         ),
         missed=FrozenList(result for result in results if result.missed()),
+        killed_by_types=sum(
+            result.status == TYPES_STATUS for result in results
+        ),
     )
 
 
