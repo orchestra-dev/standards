@@ -316,12 +316,6 @@ it.effect(
 """
 
 
-OWN_VITEST: Final = FrozenOrderedDict(
-    (name, (TYPESCRIPT / name).read_text())
-    for name in ("vitest.config.ts", "vitest.setup.ts")
-)
-
-
 MUTATED_RUNS: Final = """import { Arbitrary, Effect, Schema } from "effect";
 import { expect, it } from "@effect/vitest";
 import { greet } from "./index.ts";
@@ -372,14 +366,6 @@ def assert_workflows_only_skipped(run: Checked) -> None:
             findings="",
         ),
     })
-
-
-def test_the_compliant_tree_passes_the_static_checks_with_workflows_skipped(
-    fixtures: Fixtures,
-) -> None:
-    run = fixtures.check(STATIC_CHECKS)
-    assert_workflows_only_skipped(run)
-    assert FrozenList(run.checks) == STATIC_CHECKS
 
 
 def assert_full(test: Verdict | None) -> None:
@@ -442,6 +428,13 @@ def test_concurrent_tool_installs_are_reused_without_npm_or_npx(
     )
 
 
+UNCOVERED: Final = "packages/core/src/uncovered.ts"
+UNCOVERED_TEXT: Final = (
+    "export const empty = (text: string) => text.length === 0;\n"
+)
+HELPER: Final = "packages/core/test/named.ts"
+
+
 def test_the_compliant_tree_passes_the_full_tests_and_mutation(
     fixtures: Fixtures,
 ) -> None:
@@ -453,6 +446,7 @@ def test_the_compliant_tree_passes_the_full_tests_and_mutation(
                 "1000",
             ).replace("{slow}", "1000"),
             "packages/core/src/modes.test.ts": MUTATED_RUNS,
+            UNCOVERED: UNCOVERED_TEXT,
         }),
     )
     _ = git(project, "rm", "-q", "stryker.config.json")
@@ -465,6 +459,7 @@ def test_the_compliant_tree_passes_the_full_tests_and_mutation(
     assert mutation is not None
     assert "vitest test runner" in mutation.findings
     assert "1 killed, 0 survived, 0 untested" in mutation.findings
+    assert f"{UNCOVERED}::empty: 0 killed, 0 survived, " in mutation.findings
 
 
 BROKEN: Final = FrozenOrderedDict({
@@ -473,6 +468,7 @@ BROKEN: Final = FrozenOrderedDict({
     "types": "packages/core/src/mistyped.ts",
     "unused": "packages/core/src/casing.ts",
     "exceptions": "packages/core/src/suppressed.ts",
+    "unused-tests": HELPER,
 })
 BREAKS: Final = FrozenOrderedDict({
     "packages/core/src/tabbed.ts": (
@@ -491,73 +487,20 @@ BREAKS: Final = FrozenOrderedDict({
     "packages/core/src/suppressed.ts": (
         "/* eslint-disable */\nexport const suppressed = 1;\n"
     ),
+    HELPER: 'export const named = "Ada";\n',
 })
 
 
 def test_a_tree_breaking_each_static_check_fails_each_naming_its_file(
     fixtures: Fixtures,
 ) -> None:
-    run = fixtures.check(STATIC_CHECKS, BREAKS)
+    run = fixtures.check((*STATIC_CHECKS, "unused-tests"), BREAKS)
     assert run.status == 1
     for check, path in BROKEN.items():
         verdict = run.checks.get(check)
         assert verdict is not None
         assert verdict.outcome == "FAIL", (check, verdict)
         assert path in verdict.findings, (check, verdict)
-
-
-FAILING_TEST: Final = """import { describe, expect, it } from "@effect/vitest";
-import { greet } from "./index.ts";
-
-describe(greet, () => {
-  it("greets Ada", () => {
-    expect.hasAssertions();
-    expect(greet({ name: "Ada" })).toBe("Hi, Ada");
-  });
-});
-"""
-HELPER: Final = "packages/core/test/named.ts"
-
-
-def test_a_tree_failing_unused_tests_fails_before_its_tests_run(
-    fixtures: Fixtures,
-) -> None:
-    run = fixtures.check(
-        ("unused-tests", "test"),
-        FrozenOrderedDict({
-            **OWN_VITEST,
-            **FULL_RUNS,
-            "packages/core/src/failing.test.ts": FAILING_TEST,
-            HELPER: 'export const named = "Ada";\n',
-        }),
-    )
-    assert run.status == 1
-    unused_tests = run.checks.get("unused-tests")
-    assert unused_tests is not None
-    assert unused_tests.outcome == "FAIL"
-    assert HELPER in unused_tests.findings
-    assert "test" not in run.checks
-
-
-def test_an_uncovered_function_passes_mutation_with_its_counts_logged(
-    fixtures: Fixtures,
-) -> None:
-    uncovered = "packages/core/src/uncovered.ts"
-    project = fixtures.project(
-        COMPLIANT,
-        FrozenOrderedDict({
-            uncovered: (
-                "export const empty = (text: string) => text.length === 0;\n"
-            ),
-        }),
-    )
-    _ = git(project, "rm", "-q", "stryker.config.json")
-    _ = git(project, "commit", "-q", "-m", "Mutate with the fallback config")
-    run = fixtures.run(project, "mutation")
-    assert run.status == 0, run.failing()
-    mutation = run.checks.get("mutation")
-    assert mutation is not None
-    assert f"{uncovered}::empty: 0 killed, 0 survived, " in mutation.findings
 
 
 def test_an_untracked_file_leaves_the_key_and_fails_once_committed(

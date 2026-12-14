@@ -1,8 +1,9 @@
 import subprocess
+from dataclasses import replace
 from pathlib import Path
 from shutil import rmtree, which
 from subprocess import PIPE, STDOUT, CompletedProcess
-from typing import Final
+from typing import IO, Final, assert_never
 lazy from collections.abc import Mapping, Sequence
 
 from std.collections import FrozenList, FrozenOrderedDict
@@ -36,12 +37,24 @@ def pipe(payload: bytes, *arguments: str) -> int:
 
 
 def started(invocation: Invocation) -> Finished:
+    match invocation.output:
+        case str() as output:
+            with Path(output).open("wb") as streamed:
+                done = spawned(invocation, stdout=streamed)
+            return replace(done, stdout=done.stdout + Path(output).read_bytes())
+        case None:
+            return spawned(invocation, stdout=PIPE)
+        case _:
+            assert_never(invocation.output)
+
+
+def spawned(invocation: Invocation, *, stdout: IO[bytes] | int) -> Finished:
     merged = invocation.merged
     try:
         done = subprocess.run(
             invocation.argv,
             input=invocation.stdin,
-            stdout=PIPE,
+            stdout=stdout,
             stderr=STDOUT if merged else PIPE,
             cwd=invocation.cwd,
             env=invocation.env,
@@ -56,7 +69,7 @@ def started(invocation: Invocation) -> Finished:
         )
     return Finished(
         status=done.returncode,
-        stdout=done.stdout,
+        stdout=done.stdout or b"",
         stderr=done.stderr or b"",
     )
 
@@ -102,6 +115,7 @@ def logged(tools: Tools, *, command: Command, log: str) -> int:
             cwd=command.cwd,
             env=command.env,
             merged=True,
+            output=log,
         ),
     )
     kept(log, text=done.stdout, mode="wb")

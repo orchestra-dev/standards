@@ -894,7 +894,8 @@ def test_a_nested_project_catches_a_mode_dropped_at_the_root(
 
 
 def sleeping(context: Context) -> Verdict:
-    argv = FrozenList((executable, "-c", "import time; time.sleep(30)"))
+    script = "import time; print('begun', flush=True); time.sleep(30)"
+    argv = FrozenList((executable, "-c", script))
     log = str(Path(context.logs, "slow.log"))
     done = logged(SUBPROCESSES, command=Command(argv=argv), log=log)
     return Verdict(status=Passed() if done == 0 else Failed())
@@ -911,7 +912,27 @@ def test_a_check_past_its_budget_fails_with_its_time_and_log(
     assert result.reason is not None
     assert result.reason.text.startswith("over budget: ")
     assert result.reason.text.endswith(f"s of 1s; log: {log}")
+    assert read(Path(log)) == f"begun\n{result.reason.text}\n"
     assert not recorded(work)
+
+
+def ended_before_its_log(_: Context) -> Verdict:
+    raise OverBudgetError(ended=FrozenList())
+
+
+def test_a_check_ended_before_it_logs_names_a_log_holding_its_reason(
+    work: Path,
+) -> None:
+    slow = Check(
+        name="slow",
+        run=Whole(run=ended_before_its_log),
+        checkers=FrozenList(),
+    )
+    found = run_fake(work, fake=(slow,), ceiling=1)
+    (result,) = found.of("slow")
+    assert result.reason is not None
+    assert result.reason.text.endswith(f"; log: {work / 'logs/slow.log'}")
+    assert read(work / "logs/slow.log") == f"{result.reason.text}\n"
 
 
 def unreadable(_: Context) -> Verdict:

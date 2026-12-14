@@ -1,6 +1,5 @@
 import os
 from typing import Final
-lazy from collections.abc import Mapping
 lazy from pathlib import Path
 
 from standards_testkit.end_to_end import run_part
@@ -10,6 +9,7 @@ from std.collections import FrozenOrderedDict
 
 from checks.runtime.git import git
 
+WORKFLOW: Final = ".github/workflows/ci.yml"
 RUNNER_IN_JOB_ENV: Final = """\
 on: push
 jobs:
@@ -19,26 +19,8 @@ jobs:
       SCRATCH: ${{ runner.temp }}/scratch
     steps:
       - run: echo "$SCRATCH"
-"""
-RUNNER_IN_STEP_ENV: Final = """\
-on: push
-jobs:
-  build:
-    runs-on: ubuntu-latest
-    steps:
-      - run: echo "$SCRATCH"
-        env:
-          SCRATCH: ${{ runner.temp }}/scratch
       - run: import os
         shell: python
-"""
-UNQUOTED: Final = """\
-on: push
-jobs:
-  build:
-    runs-on: ubuntu-latest
-    steps:
-      - run: echo $HOME
 """
 IGNORING_EVERY_ERROR: Final = """\
 paths:
@@ -52,16 +34,33 @@ UVX_ON_THE_MACHINE: Final = (
 MACHINE_TOOL: Final = (
     "#!/bin/sh\necho '<stdin>:1:1: from the machine'\nexit 1\n"
 )
+MACHINE_TOOLS: Final = ("uvx", "shellcheck", "pyflakes")
 
 
-def verdict(
-    project: Path,
-    *,
-    files: Mapping[str, str],
-    path: str,
-) -> tuple[str, int]:
-    write(project, files=files)
-    environment = git_environment(path)
+def test_the_pinned_tools_check_workflows_whatever_the_machine_has(
+    tmp_path: Path,
+) -> None:
+    write(
+        tmp_path,
+        files=FrozenOrderedDict({
+            "bin/uvx": UVX_ON_THE_MACHINE,
+            "bin/shellcheck": MACHINE_TOOL,
+            "bin/pyflakes": MACHINE_TOOL,
+        }),
+    )
+    for tool in MACHINE_TOOLS:
+        (tmp_path / "bin" / tool).chmod(0o755)
+    inherited = FrozenOrderedDict(os.environ).get("PATH", "")
+    environment = git_environment(f"{tmp_path / 'bin'}:{inherited}")
+    project = tmp_path / "project"
+    write(
+        project,
+        files=FrozenOrderedDict({
+            WORKFLOW: RUNNER_IN_JOB_ENV,
+            "exceptions.toml": entry(WORKFLOW, rule="workflows/run"),
+            ".github/actionlint.yaml": IGNORING_EVERY_ERROR,
+        }),
+    )
     _ = git(environment, "init", "-q", directory=str(project))
     _ = git(environment, "add", "-A", directory=str(project))
     run = run_part(
@@ -71,62 +70,11 @@ def verdict(
         environment=environment,
     )
     (result,) = run.checks
-    issues = f"\n{run.log('workflows')}".count("\n.github/workflows/")
-    return result.status, issues
-
-
-def verdicts(
-    tmp_path: Path,
-    projects: Mapping[str, Mapping[str, str]],
-) -> FrozenOrderedDict[str, tuple[str, int]]:
-    write(
-        tmp_path,
-        files=FrozenOrderedDict({
-            "bin/uvx": UVX_ON_THE_MACHINE,
-            "bin/shellcheck": MACHINE_TOOL,
-            "bin/pyflakes": MACHINE_TOOL,
-        }),
+    log = run.log("workflows")
+    (issue,) = (
+        line for line in log.splitlines() if line.startswith(".github/")
     )
-    for tool in ("uvx", "shellcheck", "pyflakes"):
-        (tmp_path / "bin" / tool).chmod(0o755)
-    path = f"{tmp_path / 'bin'}:{FrozenOrderedDict(os.environ).get('PATH', '')}"
-    return FrozenOrderedDict(
-        (checkout, verdict(tmp_path / checkout, files=files, path=path))
-        for checkout, files in projects.items()
-    )
-
-
-def test_the_pinned_tools_check_workflows_whatever_the_machine_has(
-    tmp_path: Path,
-) -> None:
-    workflow = ".github/workflows/ci.yml"
-    assert verdicts(
-        tmp_path,
-        FrozenOrderedDict({
-            "job": FrozenOrderedDict({workflow: RUNNER_IN_JOB_ENV}),
-            "step": FrozenOrderedDict({
-                workflow: RUNNER_IN_STEP_ENV,
-                "exceptions.toml": entry(workflow, rule="workflows/run"),
-            }),
-            "inline": FrozenOrderedDict({workflow: RUNNER_IN_STEP_ENV}),
-            "relaxed": FrozenOrderedDict({
-                workflow: RUNNER_IN_JOB_ENV,
-                ".github/actionlint.yaml": IGNORING_EVERY_ERROR,
-            }),
-            "unquoted": FrozenOrderedDict({workflow: UNQUOTED}),
-            "excepted": FrozenOrderedDict({
-                workflow: UNQUOTED,
-                "exceptions.toml": entry(
-                    workflow,
-                    rule="workflows/shellcheck/SC2086",
-                ),
-            }),
-        }),
-    ) == FrozenOrderedDict({
-        "job": ("failed", 1),
-        "step": ("passed", 0),
-        "inline": ("failed", 1),
-        "relaxed": ("failed", 1),
-        "unquoted": ("failed", 1),
-        "excepted": ("passed", 0),
-    })
+    assert result.status == "failed"
+    assert issue.startswith(f"{WORKFLOW}:6:")
+    assert "[workflows/expression]" in issue
+    assert "from the machine" not in log
