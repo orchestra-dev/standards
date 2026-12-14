@@ -308,13 +308,17 @@ def findings(tree: Module, *, kinds: SymbolKinds) -> FrozenList[Finding]:
 
 
 def run(
-    sources: Mapping[str, str], *, exceptions: Exceptions, root: Path = Path()
+    sources: Mapping[str, str],
+    *,
+    exceptions: Exceptions,
+    root: Path | None = None,
 ) -> Outcome:
+    project = root if root is not None else Path.cwd()
     found = FrozenOrderedDict(
         (
             path,
             findings(
-                tree, kinds=symbol_kinds(tree, file=Path(path), root=root)
+                tree, kinds=symbol_kinds(tree, file=Path(path), root=project)
             ),
         )
         for path, text in sources.items()

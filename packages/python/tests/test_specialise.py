@@ -27,13 +27,14 @@ def test_type_arguments_belong_on_the_matching_class_call(
     binding: str,
     lines: tuple[int, ...],
 ) -> None:
-    tree = parse(
+    text = (
         "import asyncio\n"
         "from asyncio import Queue\n"
         "from std.result import Result\n"
         "from os import environ as queue_factory\n"
         f"{binding}\n"
     )
+    tree = parse(text)
     kinds = symbol_kinds(tree, file=Path("m.py"), root=Path())
     assert (
         FrozenList(item.line for item in findings(tree, kinds=kinds)) == lines
@@ -41,11 +42,12 @@ def test_type_arguments_belong_on_the_matching_class_call(
 
 
 def test_shadowed_class_name_does_not_specialise_the_call() -> None:
-    tree = parse(
+    text = (
         "from asyncio import Queue\n"
         "def build(Queue):\n"
         "    held: Queue[int] = Queue()\n"
     )
+    tree = parse(text)
     kinds = symbol_kinds(tree, file=Path("m.py"), root=Path())
     assert FrozenList(findings(tree, kinds=kinds)) == ()
 

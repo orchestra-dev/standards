@@ -49,3 +49,5 @@ def findings(tree: Module, *, kinds: SymbolKinds) -> Iterator[Finding]:
                         " its type argument, which belongs on the call"
                     ),
                 )
+            case _:
+                pass
