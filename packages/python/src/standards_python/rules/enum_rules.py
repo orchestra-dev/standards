@@ -102,22 +102,37 @@ def enum_type(node: expr, *, kinds: SymbolKinds) -> bool:
 
 
 def enum_member(node: expr, *, kinds: SymbolKinds) -> bool:
-    if not isinstance(node, Attribute):
-        return False
-    fact = kinds.resolve(node.value)
-    return (
-        fact is not None
-        and fact.enum_members is not None
-        and node.attr in fact.enum_members
-    )
+    match node:
+        case Attribute(value=base, attr=member):
+            fact = kinds.resolve(base)
+            return (
+                fact is not None
+                and fact.enum_members is not None
+                and member in fact.enum_members
+            )
+        case _:
+            return False
 
 
 def aggregate_members(node: expr, *, kinds: SymbolKinds) -> bool:
-    if isinstance(node, Call) and len(node.args) == 1:
-        node = next(iter(node.args))
-    return isinstance(node, Tuple | Set | List) and any(
-        enum_member(element, kinds=kinds) for element in node.elts
-    )
+    match node:
+        case (
+            Tuple(elts=elements)
+            | Set(elts=elements)
+            | List(elts=elements)
+            | Call(
+                args=[
+                    Tuple(elts=elements)
+                    | Set(elts=elements)
+                    | List(elts=elements)
+                ]
+            )
+        ):
+            return any(
+                enum_member(element, kinds=kinds) for element in elements
+            )
+        case _:
+            return False
 
 
 def member_collection(
@@ -145,21 +160,23 @@ def compare_dispatch(
     assignments: Assignments,
     path: Path,
 ) -> bool:
-    operands = (node.left, *node.comparators)
-    for left, operator, right in zip(
-        operands, node.ops, node.comparators, strict=False
-    ):
-        if not kind_field(left):
-            continue
-        if isinstance(operator, Eq | NotEq | Is | IsNot) and enum_member(
-            right, kinds=kinds
+    match node:
+        case Compare(
+            left=left,
+            ops=[Eq() | NotEq() | Is() | IsNot(), *_],
+            comparators=[right, *_],
         ):
-            return True
-        if isinstance(operator, In | NotIn) and member_collection(
-            right, kinds=kinds, assignments=assignments, path=path
+            return kind_field(left) and enum_member(right, kinds=kinds)
+        case Compare(
+            left=left,
+            ops=[In() | NotIn(), *_],
+            comparators=[right, *_],
         ):
-            return True
-    return False
+            return kind_field(left) and member_collection(
+                right, kinds=kinds, assignments=assignments, path=path
+            )
+        case _:
+            return False
 
 
 def enum_pattern(node: pattern, *, kinds: SymbolKinds) -> bool:
@@ -217,22 +234,24 @@ def nullable(annotation: expr) -> bool:
 
 
 def discriminator(node: ClassDef, *, kinds: SymbolKinds) -> bool:
-    if not record_shape(node):
-        return False
     fields = FrozenList(
         field for field in node.body if isinstance(field, AnnAssign)
     )
     optional = sum(nullable(field.annotation) for field in fields)
-    return optional > 0 and any(
-        closed_tag(field.annotation, kinds=kinds)
-        or (
-            optional >= MIN_STR_NULLABLE_FIELDS
-            and isinstance(field.target, Name)
-            and field.target.id in TAG_NAMES
-            and isinstance(field.annotation, Name)
-            and field.annotation.id == "str"
+    return (
+        record_shape(node)
+        and optional > 0
+        and any(
+            closed_tag(field.annotation, kinds=kinds)
+            or (
+                optional >= MIN_STR_NULLABLE_FIELDS
+                and isinstance(field.target, Name)
+                and field.target.id in TAG_NAMES
+                and isinstance(field.annotation, Name)
+                and field.annotation.id == "str"
+            )
+            for field in fields
         )
-        for field in fields
     )
 
 

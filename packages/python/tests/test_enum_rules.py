@@ -19,6 +19,7 @@ from standards_python.rules.enum_rules import findings
     FrozenList((
         ("row.type is choice.ready", True),
         ("row.kind is not choice.ready", True),
+        ("row.kind == choice.ready == choice.other", True),
         ("row.event_kind != choices.choice.ready", True),
         ("row.kind == choice.missing", False),
         ("row.kind == ChoiceKind.READY", False),
