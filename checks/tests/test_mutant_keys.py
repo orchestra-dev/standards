@@ -1,13 +1,24 @@
+from dataclasses import replace
 from pathlib import PurePosixPath
 
 from librarian.core.keys import Key, Part, Version
 from librarian.core.mutants import Killed, MutantKeys
+from librarian.core.symbols import (
+    NO_DIGEST,
+    Function,
+    Name,
+    Position,
+    QualName,
+    Span,
+    SymbolId,
+)
 from librarian.core.tree import ROOT, File, Language, RepoPath, Role, Segment
 from librarian.core.units import (
     Check,
     NamedTest,
     Recorded,
     RuleTool,
+    TestCase,
     Tool,
     ToolName,
     Unit,
@@ -16,7 +27,12 @@ from std.collections import FrozenList, FrozenOrderedDict
 
 from checks.base.mutation import KilledBy
 from checks.base.values import Finding
-from checks.runtime.mutation import covered_keys, observed_fate
+from checks.runtime.mutation import (
+    covered_keys,
+    indexed_tests,
+    observed_fate,
+    selected_test,
+)
 
 
 def named_test_unit(name: str) -> Unit:
@@ -122,3 +138,45 @@ def test_a_different_execution_profile_invalidates_both_kills_and_survivors() ->
     )
     assert old.keyed.kills != changed.keyed.kills
     assert old.keyed.full != changed.keyed.full
+
+
+def test_a_parameterized_case_takes_precedence_over_its_bracketed_test_file() -> (
+    None
+):
+    first_file = named_test_unit("[choices].py")
+    subject = first_file.subject
+    assert isinstance(subject, NamedTest)
+    position = Position(line=1, column=0)
+    symbol = Function(
+        id=SymbolId(
+            path=subject.file.path,
+            qualname=QualName(parts=FrozenList((Name("test_choice"),))),
+        ),
+        parent=None,
+        span=Span(start=position, end=position),
+        name_at=position,
+        signature=NO_DIGEST,
+        body=NO_DIGEST,
+    )
+    first_case = replace(first_file, subject=TestCase(test=symbol, case=None))
+    later_case = replace(
+        first_file, subject=TestCase(test=symbol, case="later")
+    )
+    later_file = replace(first_file, subject=replace(subject, name="later"))
+    indexed = indexed_tests(
+        (first_file, first_case, later_case, later_file), part=Part(path=ROOT)
+    )
+    assert (
+        selected_test(
+            "tests/[choices].py::test_choice[one::two]", indexed=indexed
+        )
+        == first_case
+    )
+    assert (
+        selected_test("tests/[choices].py::test_choice", indexed=indexed)
+        == first_case
+    )
+    assert (
+        selected_test("tests/[choices].py::another", indexed=indexed)
+        == first_file
+    )

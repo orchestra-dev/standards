@@ -69,34 +69,41 @@ def exact_units(
     )
 
 
-def python_test_matches(
-    unit: Unit, *, node: str, filename: str, candidate: str
-) -> bool:
-    if isinstance(unit.subject, NamedTest):
-        return candidate == filename
-    return node == candidate or node.startswith(f"{candidate}[")
+@final
+@record
+class TestIndex:
+    cases: FrozenOrderedDict[str, Unit]
+    files: FrozenOrderedDict[str, Unit]
 
 
-def selected_test(
-    node: str,
-    *,
-    units: Iterable[Unit],
-    part: Part,
-) -> Unit | None:
-    filename, _, _ = node.partition("::")
-    matching = FrozenList(
-        unit
+def indexed_tests(units: Iterable[Unit], *, part: Part) -> TestIndex:
+    named = FrozenList(
+        (name, unit)
         for unit in units
-        if (found := test_id(unit.subject, part=part)) is not None
-        if python_test_matches(
-            unit, node=node, filename=filename, candidate=found
-        )
+        if (name := test_id(unit.subject, part=part)) is not None
     )
-    exact = next(
-        (unit for unit in matching if not isinstance(unit.subject, NamedTest)),
-        None,
+    return TestIndex(
+        cases=FrozenOrderedDict(
+            (name, unit)
+            for name, unit in reversed(named)
+            if not isinstance(unit.subject, NamedTest)
+        ),
+        files=FrozenOrderedDict(
+            (name, unit)
+            for name, unit in reversed(named)
+            if isinstance(unit.subject, NamedTest)
+        ),
     )
-    return exact if exact is not None else next(iter(matching), None)
+
+
+def selected_test(node: str, *, indexed: TestIndex) -> Unit | None:
+    filename, separator, case = node.partition("::")
+    base, _, _ = case.partition("[")
+    return (
+        indexed.cases.get(node)
+        or indexed.cases.get(f"{filename}{separator}{base}")
+        or indexed.files.get(filename)
+    )
 
 
 @final
@@ -134,8 +141,9 @@ def covered_keys(
     if selectors is None:
         return CoveredKeys(keyed=replace(known, kills=salted), complete=False)
     ordered = FrozenList(sorted(FrozenOrderedSet(selectors)))
-    members = FrozenList(
-        selected_test(node, units=salted, part=part) for node in ordered
+    indexed = indexed_tests(salted, part=part)
+    members = FrozenOrderedSet(
+        selected_test(node, indexed=indexed) for node in ordered
     )
     kills = FrozenOrderedDict(
         (unit, key) for unit, key in salted.items() if unit in members
@@ -164,7 +172,9 @@ def observed_fate(
 ) -> Killed | Survived | None:
     match report:
         case KilledBy(test=node):
-            test = selected_test(node, units=known.keyed.kills, part=part)
+            test = selected_test(
+                node, indexed=indexed_tests(known.keyed.kills, part=part)
+            )
             return Killed(by=test) if test is not None else None
         case finding:
             return (
