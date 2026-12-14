@@ -383,7 +383,7 @@ def fixed(given: Context, check: str) -> Verdict:
     ("check", "checking", "fixing"),
     FrozenList((
         ("format", " --check", ""),
-        ("lint", " --output-format=json", " --fix"),
+        ("lint", " --output-format=json", " --fix --output-format=json"),
     )),
 )
 def test_a_fix_runs_ruff_as_its_check_does_with_the_fix_flag(
@@ -456,6 +456,101 @@ def test_lint_reports_the_findings_of_ruff(root: Path) -> None:
     )
     assert call.endswith(" --output-format=json .")
     assert "a.py:3: E501 Line too long" in log(given, check="lint")
+
+
+@pytest.mark.parametrize(
+    ("importer", "statement", "target", "owned"),
+    FrozenList((
+        (
+            "tests/test_placement.py",
+            "from std import _placement as place",
+            "std._placement",
+            True,
+        ),
+        (
+            "tests/test_placement.py",
+            "from std._placement import place",
+            "std._placement",
+            True,
+        ),
+        (
+            "tests/test_placement.py",
+            "from std.public import _attribute",
+            "std.public._attribute",
+            False,
+        ),
+        (
+            "packages/other/tests/test_placement.py",
+            "from other import _placement",
+            "other._placement",
+            True,
+        ),
+        (
+            "packages/other/tests/test_placement.py",
+            "from std import _placement",
+            "std._placement",
+            False,
+        ),
+        (
+            "packages/other/src/other/model.py",
+            "from std import _placement",
+            "std._placement",
+            False,
+        ),
+    )),
+)
+def test_lint_waives_only_private_modules_of_the_tests_own_package(
+    root: Path,
+    importer: str,
+    statement: str,
+    target: str,
+    *,
+    owned: bool,
+) -> None:
+    write(
+        root,
+        files=FrozenOrderedDict({
+            "pyproject.toml": '[project]\nname = "std"\n',
+            "src/std/__init__.py": "",
+            "src/std/_placement.py": "",
+            "src/std/public.py": "_attribute = object()\n",
+            "packages/other/pyproject.toml": '[project]\nname = "other"\n',
+            "packages/other/src/other/__init__.py": "",
+            "packages/other/src/other/_placement.py": "",
+            importer: f"{statement}\n",
+        }),
+    )
+    module, _, name = target.rpartition(".")
+    message = f"Private name import `{name}` from external module `{module}`"
+    report = dumps(
+        FrozenList((
+            FrozenOrderedDict({
+                "code": "PLC2701",
+                "name": "import-private-name",
+                "message": message,
+                "filename": str(root / importer),
+                "location": FrozenOrderedDict({"row": 1}),
+            }),
+        )),
+        default=dict,
+    )
+    given = faked(root, Fake(status=1, probed=report))
+    actual = ran(given, "lint")
+    if owned:
+        assert actual == Verdict(status=Passed())
+        assert fixed(given, "lint") == Verdict(status=Passed())
+    else:
+        assert actual == Verdict(
+            status=Failed(),
+            findings=FrozenList((
+                Finding(
+                    rule="PLC2701",
+                    message=message,
+                    path=PurePosixPath(importer),
+                    line=1,
+                ),
+            )),
+        )
 
 
 def test_lint_reports_an_exception_no_ruff_finding_needs(root: Path) -> None:
@@ -804,9 +899,14 @@ def test_unused_counts_the_uses_of_the_packages_around_the_project(
                 "def only_tested() -> None: ...\n"
             ),
             "app/src/app/entry.py": "LOADED = 1\n",
+            "app/src/app/_placement.py": "def _place() -> int:\n    return 1\n",
             "app/tests/test_api.py": (
                 "class Double:\n    def called(self) -> None: ...\n\n\n"
                 "def test_double() -> None:\n    assert Double()\n"
+            ),
+            "app/tests/test_placement.py": (
+                "from app._placement import _place\n\n\n"
+                "def test_place() -> None:\n    assert _place() == 1\n"
             ),
             "app/src/app/runner.py": "def run(x: object) -> None:\n    x.called()\n",
             "user/pyproject.toml": sourced.format(
@@ -831,10 +931,17 @@ def test_unused_counts_the_uses_of_the_packages_around_the_project(
         logs=str(root.parent / "logs"),
     )
     verdict = ran(given, "unused")
+    assert verdict.status == Failed()
     assert [unused_name(found.message) for found in verdict.findings] == [
+        "_place",
         "only_tested",
         "run",
     ]
+    assert verdict.findings[0].message == (
+        "unused function '_place' (60% confidence). Used only by tests."
+        " Fix: connect it to the production code that needs it"
+        " or remove it and its tests."
+    )
     assert ran(given, "unused-tests") == Verdict(status=Passed())
 
 

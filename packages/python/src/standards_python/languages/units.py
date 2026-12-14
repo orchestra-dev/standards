@@ -35,7 +35,6 @@ FORMAT: Final = Units(
     tool="ruff format",
 )
 LINT: Final = Units(
-    grain=PerFile(),
     config=FrozenList((RUFF, EXCEPTED, NAMED, PURE, CONTRACTS)),
     tool="ruff check",
 )

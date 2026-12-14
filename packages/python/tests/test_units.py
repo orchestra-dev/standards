@@ -173,7 +173,7 @@ def test_a_ruff_config_edit_reruns_the_ruff_units_and_no_other_tool(
         root,
         edits=edited("project/pyproject.toml", old="= 80", new="= 88"),
     )
-    assert found == ("lint project/app.py", "lint project/lib.py")
+    assert found == ("lint project",)
 
 
 def test_a_body_edit_reruns_its_file_its_rules_its_cases_and_its_mutants(
@@ -184,7 +184,7 @@ def test_a_body_edit_reruns_its_file_its_rules_its_cases_and_its_mutants(
         edits=edited("project/app.py", old="return 1", new="return 10"),
     )
     assert found == (
-        "lint project/app.py",
+        "lint project",
         "mutation project/app.py::f",
         *APP_RULES,
         "test project/tests/test_a.py::test_f",
@@ -200,7 +200,7 @@ def test_a_signature_edit_also_reruns_the_interface_units_of_importers(
         edits=edited("project/app.py", old="def f():", new="def f(x=1):"),
     )
     assert found == (
-        "lint project/app.py",
+        "lint project",
         "mutation project/app.py::f",
         *APP_RULES,
         "test project/tests/test_a.py::test_f",
@@ -209,12 +209,13 @@ def test_a_signature_edit_also_reruns_the_interface_units_of_importers(
     )
 
 
-def test_a_test_edit_reruns_the_mutants_it_runs(root: Path) -> None:
+def test_a_test_edit_reruns_lint_and_its_mutants(root: Path) -> None:
     found = changed(
         root,
         edits=edited("project/tests/test_b.py", old="== 2", new=">= 2"),
     )
     assert found == (
+        "lint project",
         "mutation project/app.py::g",
         "test project/tests/test_b.py::test_g",
     )
