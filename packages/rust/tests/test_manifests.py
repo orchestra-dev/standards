@@ -14,7 +14,7 @@ from standards_rust.rules.cargo import (
     MetadataPayload,
     PackageMetadata,
     PackagePayload,
-    StandardsTable,
+    StandardsMetadata,
     TargetPayload,
 )
 
@@ -70,8 +70,7 @@ def packaged(tmp_path: Path, **environment: str) -> MetadataPayload:
 
 def by_name(found: MetadataPayload) -> Mapping[str, PackagePayload]:
     return FrozenOrderedDict.of({
-        package.get("name"): package
-        for package in found.get("packages", FrozenList())
+        package.name: package for package in found.packages
     })
 
 
@@ -115,22 +114,18 @@ def test_a_lone_package_is_its_own_workspace_with_its_targets(
     )
     found = packaged(tmp_path)
     root = tmp_path.as_posix()
-    assert (found.get("workspace_root"), found.get("target_directory")) == (
+    assert (found.workspace_root, found.target_directory) == (
         root,
         f"{root}/target",
     )
-    (package,) = FrozenList(found.get("packages", ()))
-    assert package.get("manifest_path") == PurePosixPath(f"{root}/Cargo.toml")
-    assert (
-        package.get("metadata"),
-        package.get("publish"),
-        package.get("dependencies"),
-    ) == (
+    (package,) = found.packages
+    assert package.manifest_path == PurePosixPath(f"{root}/Cargo.toml")
+    assert (package.metadata, package.publish, package.dependencies) == (
         None,
         None,
         (),
     )
-    assert package.get("targets") == (
+    assert package.targets == (
         TargetPayload(
             name="solo_crate",
             src_path=PurePosixPath(f"{root}/src/lib.rs"),
@@ -190,9 +185,9 @@ def test_a_manifest_can_name_and_turn_off_its_targets(tmp_path: Path) -> None:
     )
     found = packaged(tmp_path, CARGO_TARGET_DIR="out")
     root = tmp_path.as_posix()
-    assert found.get("target_directory") == f"{root}/out"
-    (package,) = FrozenList(found.get("packages", ()))
-    assert package.get("targets") == (
+    assert found.target_directory == f"{root}/out"
+    (package,) = found.packages
+    assert package.targets == (
         TargetPayload(
             name="core_lib",
             src_path=PurePosixPath(f"{root}/x.rs"),
@@ -223,8 +218,8 @@ def test_a_manifest_can_name_and_turn_off_its_targets(tmp_path: Path) -> None:
     write(
         tmp_path, files=FrozenOrderedDict.of({"src/lib.rs": "", "build.rs": ""})
     )
-    (bare,) = FrozenList(packaged(tmp_path).get("packages", ()))
-    assert bare.get("targets") == (
+    (bare,) = packaged(tmp_path).packages
+    assert bare.targets == (
         TargetPayload(
             name="p",
             src_path=PurePosixPath(f"{root}/src/main.rs"),
@@ -261,17 +256,17 @@ def test_a_workspace_lists_its_members_with_their_path_dependencies(
     assert FrozenList(packages) == ("my-app", "shared", "tool")
     app = packages.get("my-app")
     assert app is not None
-    assert app.get("metadata") == PackageMetadata(
-        standards=StandardsTable(layer="shell"),
+    assert app.metadata == PackageMetadata(
+        standards=StandardsMetadata(layer="shell"),
     )
-    assert app.get("publish") == ()
-    assert app.get("dependencies") == (
+    assert app.publish == ()
+    assert app.dependencies == (
         CargoDependency(path=PurePosixPath(f"{root}/crates/shared")),
         CargoDependency(path=PurePosixPath(f"{root}/crates/local")),
         CargoDependency(path=PurePosixPath(f"{root}/helper")),
         CargoDependency(path=PurePosixPath(f"{root}/crates/unix")),
     )
-    assert app.get("targets") == (
+    assert app.targets == (
         TargetPayload(
             name="extra",
             src_path=PurePosixPath(f"{root}/crates/app/cli/extra.rs"),
@@ -290,10 +285,10 @@ def test_a_workspace_lists_its_members_with_their_path_dependencies(
     )
     shared = packages.get("shared")
     assert shared is not None
-    assert shared.get("metadata") == PackageMetadata(
-        standards=StandardsTable(layer=None),
+    assert shared.metadata == PackageMetadata(
+        standards=StandardsMetadata(layer=None),
     )
-    assert FrozenList(shared.get("publish") or ()) == ("mine",)
+    assert FrozenList(shared.publish or ()) == ("mine",)
     tool = packages.get("tool")
     assert tool is not None
-    assert tool.get("publish") == ()
+    assert tool.publish == ()

@@ -1,7 +1,7 @@
 from dataclasses import field
 from json import dumps
 from pathlib import PurePosixPath
-from typing import Final, NotRequired, TypedDict, final
+from typing import Final, final
 lazy from collections.abc import Iterator, Sequence
 
 from checks.base.schema import Records, Schema, Wanted, decoded
@@ -53,14 +53,18 @@ def folder(path: str) -> str:
     return PurePosixPath(normalized(path)).parent.as_posix()
 
 
-class TargetPayload(TypedDict, extra_items=JsonValue):
-    name: NotRequired[str | None]
+@final
+@record
+class TargetPayload:
+    name: str | None = None
     src_path: PurePosixPath
-    kind: NotRequired[Sequence[str]]
+    kind: Sequence[str] = ()
 
 
-class CargoDependency(TypedDict, extra_items=JsonValue):
-    path: NotRequired[PurePosixPath | None]
+@final
+@record
+class CargoDependency:
+    path: PurePosixPath | None = None
 
 
 @final
@@ -69,27 +73,29 @@ class StandardsMetadata:
     layer: JsonValue = None
 
 
-class StandardsTable(TypedDict, total=False, extra_items=JsonValue):
-    layer: JsonValue
+@final
+@record
+class PackageMetadata:
+    standards: StandardsMetadata = StandardsMetadata()
 
 
-class PackageMetadata(TypedDict, total=False, extra_items=JsonValue):
-    standards: StandardsTable
-
-
-class PackagePayload(TypedDict, extra_items=JsonValue):
+@final
+@record
+class PackagePayload:
     name: str
     manifest_path: PurePosixPath
-    targets: NotRequired[Sequence[TargetPayload]]
-    dependencies: NotRequired[Sequence[CargoDependency]]
-    metadata: NotRequired[PackageMetadata | None]
-    publish: NotRequired[Sequence[str] | None]
+    targets: Sequence[TargetPayload] = ()
+    dependencies: Sequence[CargoDependency] = ()
+    metadata: PackageMetadata | None = None
+    publish: Sequence[str] | None = None
 
 
-class MetadataPayload(TypedDict, total=False, extra_items=JsonValue):
-    workspace_root: str
-    target_directory: str | None
-    packages: Sequence[PackagePayload]
+@final
+@record
+class MetadataPayload:
+    workspace_root: str = ""
+    target_directory: str | None = None
+    packages: Sequence[PackagePayload] = ()
 
 
 @final
@@ -120,38 +126,30 @@ class CargoMetadata:
     packages: FrozenList[CargoPackage]
 
 
-def declared_layer(payload: PackagePayload) -> JsonValue:
-    metadata = payload.get("metadata") or PackageMetadata()
-    standards = metadata.get("standards", StandardsTable())
-    return standards.get("layer")
-
-
-def target_of(payload: TargetPayload) -> Target:
-    return Target(
-        name=payload.get("name"),
-        source=str(payload.get("src_path")),
-        kinds=FrozenList(payload.get("kind", ())),
-    )
-
-
 def package_of(payload: PackagePayload) -> CargoPackage:
-    declared = declared_layer(payload)
-    publish = payload.get("publish")
+    declared = payload.metadata.standards.layer if payload.metadata else None
     return CargoPackage(
-        name=payload.get("name"),
-        manifest=str(payload.get("manifest_path")),
-        targets=FrozenList(map(target_of, payload.get("targets", ()))),
+        name=payload.name,
+        manifest=str(payload.manifest_path),
+        targets=FrozenList(
+            Target(
+                name=target.name,
+                source=str(target.src_path),
+                kinds=FrozenList(target.kind),
+            )
+            for target in payload.targets
+        ),
         dependency_paths=FrozenList(
-            path
-            for dependency in payload.get("dependencies", ())
-            if (path := dependency.get("path")) is not None
+            dependency.path
+            for dependency in payload.dependencies
+            if dependency.path is not None
         ),
         shell=declared == "shell",
         layer_problem=None
         if declared is None
         or (isinstance(declared, str) and declared in LAYERS)
         else dumps(declared),
-        publishable=publish is None or bool(publish),
+        publishable=payload.publish is None or bool(payload.publish),
     )
 
 
@@ -169,9 +167,9 @@ def metadata_of(
 
 def metadata_from(payload: MetadataPayload) -> CargoMetadata:
     return CargoMetadata(
-        root=payload.get("workspace_root", ""),
-        target_directory=payload.get("target_directory"),
-        packages=FrozenList(map(package_of, payload.get("packages", ()))),
+        root=payload.workspace_root,
+        target_directory=payload.target_directory,
+        packages=FrozenList(map(package_of, payload.packages)),
     )
 
 

@@ -162,7 +162,9 @@ def decoded_metadata(text: str) -> Result[MutmutMetadata, Malformed]:
                 loaded.value.get("exit_code_by_key")
             ),
             durations_by_key=FrozenOrderedDict.of(
-                loaded.value.get("durations_by_key", {})
+                loaded.value.get(
+                    "durations_by_key", FrozenOrderedDict[str, float]()
+                )
             ),
         )
     )

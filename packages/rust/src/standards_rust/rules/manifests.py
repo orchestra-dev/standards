@@ -18,7 +18,6 @@ from standards_rust.rules.cargo import (
     MetadataPayload,
     PackageMetadata,
     PackagePayload,
-    StandardsTable,
     TargetPayload,
 )
 from standards_rust.rules.config import (
@@ -263,9 +262,7 @@ def published(
 def standards_of(package: CargoPackageTable) -> PackageMetadata | None:
     standards = package.standards
     return (
-        PackageMetadata(standards=StandardsTable(layer=standards.layer))
-        if standards is not None
-        else None
+        PackageMetadata(standards=standards) if standards is not None else None
     )
 
 

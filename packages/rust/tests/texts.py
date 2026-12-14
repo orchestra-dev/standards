@@ -4,15 +4,15 @@ lazy from collections.abc import Mapping, Sequence
 
 from checks.languages.shared import standard_run, standard_wanted
 from checks.runtime.markup import decode_xml
+from pydantic import TypeAdapter, ValidationError
 from standards_testkit.helpers import ok
 from std.collections import FrozenList, FrozenOrderedDict
-from std.decode import decoded_json
-from std.result import Ok, Result
+from std.result import Err, Ok, Result, catching
+from std.schema import Malformed
 lazy from checks.base.exceptions import Exceptions
 lazy from checks.base.schema import Records
 lazy from checks.base.values import Outcome
 lazy from checks.rules.repository.policy import Policy
-lazy from std.schema import Malformed
 
 from standards_rust.languages import payloads, rust
 from standards_rust.rules import (
@@ -40,8 +40,21 @@ known: Final = rust.known
 staged: Final = rust.staged
 
 
+CARGO_METADATA: Final = TypeAdapter[MetadataPayload](MetadataPayload)
+
+
+@catching(ValidationError)
+def cargo_report(text: str) -> MetadataPayload:
+    return CARGO_METADATA.validate_json(text, strict=True, extra="ignore")
+
+
 def metadata(text: str | None) -> Result[MetadataPayload, Malformed] | None:
-    return decoded_json(text, MetadataPayload) if text is not None else None
+    if text is None:
+        return None
+    found = cargo_report(text)
+    if isinstance(found, Err):
+        return Err(Malformed(message=str(found.error)))
+    return Ok(found.value)
 
 
 def read_metadata(text: str | None) -> CargoMetadata:

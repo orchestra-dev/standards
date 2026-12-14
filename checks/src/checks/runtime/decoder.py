@@ -16,15 +16,6 @@ CORE_BOOL: Final = re.compile(r"^(?:true|True|TRUE|false|False|FALSE)$")
 ENV_LINE: Final = re.compile(r"^([A-Z_]+)=(.*)$", MULTILINE)
 
 
-class Reader(Protocol):
-    def __call__[T](
-        self,
-        text: str,
-        schema: type[T],
-        /,
-    ) -> Result[T, Malformed]: ...
-
-
 def decode_env[T](text: str, schema: type[T], /) -> Result[T, Malformed]:
     lines = FrozenOrderedDict(ENV_LINE.findall(text))
     return decoded_json(dumps(lines, default=dict), schema)
