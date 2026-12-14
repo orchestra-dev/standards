@@ -241,12 +241,12 @@ def test_runtime_element_access(source: str, count: int) -> None:
     "source",
     FrozenList((
         "def read(items: Sequence[int]) -> Sequence[int]:\n    return items[1:]\n",
-        "from pkg import Box\nvalue = Box[int | tuple[str, int]]()\n",
+        "class Box[T]: ...\nvalue = Box[int | tuple[str, int]]()\n",
         "from concurrent.futures import Future\nIntFuture = Future[int]\n",
         "from concurrent.futures import Future\nfrom pathlib import Path\nfuture = Future[Path]()\n",
         "from concurrent.futures import Future as Task\nfrom pathlib import Path\nfuture = Task['Path']()\n",
-        "from fakes import Spy\nfrom pathlib import Path\nseen = Spy[Path]()\n",
-        "from pkg import Box\nclass Specialized(Box[int]): ...\n",
+        "from collections import deque\nfrom pathlib import Path\nseen = deque[Path]()\n",
+        "class Box[T]: ...\nclass Specialized(Box[int]): ...\n",
         "from std.effect import Service\nfrom tools import Tools\nclass Processes(Service[Tools]): ...\n",
         "from typing import Sequence as Items\nalias = Items[int]\n",
         "class GenericValue[T]: ...\nvalue = GenericValue[int]()\n",
@@ -256,6 +256,30 @@ def test_runtime_element_access(source: str, count: int) -> None:
     )),
 )
 def test_slice_type_parameter_and_regex_group_access(source: str) -> None:
+    assert findings(source) == ()
+
+
+@pytest.mark.parametrize(
+    "call",
+    FrozenList((
+        "Queue[None]()",
+        "Queue[datetime]()",
+        "Queue[Result[int, str]]()",
+        "Future[Result[T, E]]()",
+        "Queue[Result[T, E]](maxsize=1)",
+        "Queue[Event]()",
+    )),
+)
+def test_imported_class_application_uses_only_the_base(call: str) -> None:
+    source = (
+        "from asyncio import Queue\n"
+        "from concurrent.futures import Future\n"
+        "from datetime import datetime\n"
+        "from std.result import Result\n"
+        "class Event: ...\n"
+        "def construct[T, E]():\n"
+        f"    return {call}\n"
+    )
     assert findings(source) == ()
 
 
@@ -291,6 +315,20 @@ def test_slice_type_parameter_and_regex_group_access(source: str) -> None:
             "3:12",
         ),
         ("def read(list, key):\n    return list[key]\n", "2:12"),
+        ("import os\nhome = os.environ['HOME']\n", "2:8"),
+        (
+            "from missing import Queue\nvalue = Queue[int]()\n",
+            "2:9",
+        ),
+        (
+            (
+                "from types import MappingProxyType\n"
+                "from pathlib import Path\n"
+                "HANDLERS = MappingProxyType({})\n"
+                "value = HANDLERS[Path]()\n"
+            ),
+            "4:9",
+        ),
         (
             "from typing import cast\ndef read(types, key, value):\n    return cast(types[key], value)\n",
             "3:17",
