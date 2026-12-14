@@ -247,7 +247,7 @@ def mutation_trials(
     *,
     report: MutationReport,
 ) -> FrozenList[tuple[Mutant, Summary]] | None:
-    trials: FrozenList[tuple[Mutant, Summary]] = FrozenList(
+    trials = FrozenList[tuple[Mutant, Summary]](
         (trial.mutant, trial.summary)
         for trial in report.outcomes
         if trial.mutant is not None
