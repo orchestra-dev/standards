@@ -51,6 +51,7 @@ from checks.plan.results import (
     status_of,
 )
 from checks.plan.selection import (
+    MUTATION,
     Plan,
     check_name,
     chosen_checks,
@@ -321,6 +322,7 @@ def checkings_of(session: Session, *, project: Project) -> FrozenList[Checking]:
         checking_of(check, session=session, language=language)
         for check in session.declared.checks
         if not isinstance(check.run, Verdict)
+        and (session.run.selection.mode == "mutate" or check.name != MUTATION)
     )
 
 
@@ -980,7 +982,7 @@ def synced(remote: Remote, *, launch: Conclude) -> int:
     failed = notes.notes_fetched(repo, environment=remote.environment)
     complained(remote.tell, failed=failed)
     status = launch(unfetched=failed)
-    if remote.mode != "run":
+    if remote.mode == "verify":
         return status
     return max(status, unshared(repo, remote=remote))
 
@@ -1098,7 +1100,7 @@ def initial(
                 lasted=lasted,
                 indexing=indexing,
             )
-        case NoLibrarian() if mode == "run":
+        case NoLibrarian() if mode != "verify":
             _ = session.host.tell(unkept(started.project))
             return State(
                 project=project,
@@ -1135,6 +1137,6 @@ def run(started: Run, *, host: Host, unfetched: Failure | None = None) -> int:
         project=project_of(started, context=context),
         errors=unread(unfetched, run=started),
     )
-    if started.selection.mode == "run":
+    if started.selection.mode != "verify":
         return finished(session, state=carried(session, state=state))
     return verified(session, state=state)

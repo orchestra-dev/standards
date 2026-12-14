@@ -2,13 +2,14 @@ from re import escape, search
 from typing import Final, final
 lazy from collections.abc import Mapping, Sequence
 
-from std.collections import FrozenList
+from std.collections import FrozenList, FrozenOrderedSet
 from std.record import record
 
 from checks.base.pins import PinName, Pins
 lazy from checks.plan.selection import Mode
 
 PLACEHOLDER: Final = "{}"
+MUTATION_TOOLS: Final = FrozenOrderedSet(("CARGO_MUTANTS", "STRYKER"))
 
 
 @final
@@ -20,7 +21,13 @@ class Tool:
 
 
 def probed(mode: Mode, *, tools: Sequence[Tool]) -> FrozenList[Tool]:
-    return FrozenList(tools) if mode == "run" else FrozenList()
+    if mode == "verify":
+        return FrozenList()
+    return FrozenList(
+        tool
+        for tool in tools
+        if mode == "mutate" or tool.pin not in MUTATION_TOOLS
+    )
 
 
 def at_pin(found: str, *, pin: str) -> bool:
