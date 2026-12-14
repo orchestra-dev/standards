@@ -469,6 +469,12 @@ def plan_mutations(
 ) -> MutationPlan:
     keys, part = library.keys, library.part
     units = exact_units(selection.candidates, scopes=scopes)
+    if selection.defer_keys:
+        return MutationPlan(
+            kept=FrozenOrderedDict(),
+            coverage=candidate_coverage(units, keys=keys, part=part),
+            observe=ignore_observations,
+        )
     known = keyed_mutations(
         units, library=library, selection=selection, snapshot=snapshot
     )
@@ -487,3 +493,7 @@ def plan_mutations(
             keyed=known,
         ),
     )
+
+
+def ignore_observations(_observed: Mapping[str, Observation]) -> None:
+    return
