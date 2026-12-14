@@ -536,17 +536,18 @@ def budgeted(
 
 def over(logged: Logged, *, told: str, measure: bool) -> Ran:
     if measure:
-        unmeasured(logged.log, told=told)
+        noted(logged.log, line=f"{UNMEASURED}: {told}")
         return Ran(verdict=Verdict(status=Passed()), logged=logged)
+    noted(logged.log, line=told)
     return Ran(
         verdict=Verdict(status=Failed(reason=Reason(text=told))),
         logged=logged,
     )
 
 
-def unmeasured(log: str, *, told: str) -> None:
+def noted(log: str, *, line: str) -> None:
     with Path(log).open("a", encoding="utf-8") as written:
-        _ = written.write(f"{UNMEASURED}: {told}\n")
+        _ = written.write(f"{line}\n")
 
 
 def timed(session: Session, *, state: State, name: str, ran: Ran) -> State:
