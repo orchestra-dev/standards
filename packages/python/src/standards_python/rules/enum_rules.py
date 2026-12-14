@@ -81,11 +81,7 @@ RECORD_DECORATORS: Final = FrozenOrderedSet((
     "dataclass",
     "dataclasses.dataclass",
 ))
-LITERALS: Final = FrozenOrderedSet((
-    "Literal",
-    "typing.Literal",
-    "typing_extensions.Literal",
-))
+TYPE_MODULES: Final = FrozenOrderedSet(("typing", "typing_extensions"))
 
 type Assignments = Mapping[tuple[int, int], expr]
 
@@ -214,10 +210,14 @@ def record_shape(node: ClassDef) -> bool:
 
 def closed_tag(annotation: expr, *, kinds: SymbolKinds) -> bool:
     match annotation:
-        case Subscript(value=value, slice=Tuple(elts=values)) if (
-            dotted(value) in LITERALS
-        ):
-            return len(values) >= MIN_LITERAL_VALUES
+        case Subscript(value=value, slice=Tuple(elts=values)):
+            fact = kinds.resolve(value)
+            return (
+                fact is not None
+                and fact.module in TYPE_MODULES
+                and fact.name == "Literal"
+                and len(values) >= MIN_LITERAL_VALUES
+            )
         case _:
             return enum_type(annotation, kinds=kinds)
 
@@ -247,8 +247,9 @@ def discriminator(node: ClassDef, *, kinds: SymbolKinds) -> bool:
                 optional >= MIN_STR_NULLABLE_FIELDS
                 and isinstance(field.target, Name)
                 and field.target.id in TAG_NAMES
-                and isinstance(field.annotation, Name)
-                and field.annotation.id == "str"
+                and (fact := kinds.resolve(field.annotation)) is not None
+                and fact.module == "builtins"
+                and fact.name == "str"
             )
             for field in fields
         )

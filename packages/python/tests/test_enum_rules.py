@@ -79,8 +79,18 @@ def test_dispatch_recognizes_actual_enum_members(
         ),
         ("class Row:", "kind: choice\n    detail: str | None", False),
         (
+            "@record\nclass Row:",
+            "kind: Literal[1, 2]\n    note: str | None",
+            False,
+        ),
+        (
+            "class str: pass\n@record\nclass Row:",
+            "kind: str\n    x: int | None\n    y: int | None",
+            False,
+        ),
+        (
             "class Row(TypedDict):",
-            "state: Literal[1, 2]\n    note: None | str",
+            "state: Choices[1, 2]\n    note: None | str",
             True,
         ),
         (
@@ -113,6 +123,9 @@ def test_only_records_with_a_discriminator_and_nullable_fields_are_found(
     )
     text = (
         "from choices import choice\n"
+        "import typing\n"
+        "from typing import Literal as Choices\n"
+        "class Literal: pass\n"
         "class ChoiceKind: pass\n"
         f"{header}\n    {fields}\n"
     )
