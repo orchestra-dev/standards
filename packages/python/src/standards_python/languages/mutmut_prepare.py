@@ -1,8 +1,10 @@
+from collections.abc import Sequence
 from importlib import import_module
 from importlib.metadata import version
 from json import dumps
 from pathlib import Path
 from sys import argv
+from tempfile import NamedTemporaryFile
 from typing import Protocol, cast
 
 from mutmut.__main__ import create_mutants, store_lines_covered_by_tests
@@ -22,11 +24,13 @@ class MutationGenerator(Protocol):
     def install() -> None: ...
 
 
-def generated(*, jobs: int, excluded: list[str], marker: Path) -> None:
+def generated(*, jobs: int, excluded: Sequence[str], marker: Path) -> None:
     if marker.is_file():
         return
     config().do_not_mutate.extend(excluded)
-    generator = cast("MutationGenerator", import_module("mutmut_runner"))
+    generator = cast(
+        "MutationGenerator", cast("object", import_module("mutmut_runner"))
+    )
     generator.install()
     set_mutant_under_test("mutant_generation")
     Path("mutants").mkdir(exist_ok=True)
@@ -35,29 +39,44 @@ def generated(*, jobs: int, excluded: list[str], marker: Path) -> None:
     setup_source_paths()
     store_lines_covered_by_tests()
     _ = create_mutants(jobs)
-    _ = marker.write_text(version("mutmut"), encoding="utf-8")
+    saved(marker, contents=version("mutmut"))
+
+
+def saved(path: Path, *, contents: str) -> None:
+    with NamedTemporaryFile(
+        mode="w",
+        dir=path.parent,
+        encoding="utf-8",
+        delete=False,
+    ) as temporary:
+        _ = temporary.write(contents)
+    _ = Path(temporary.name).replace(path)
 
 
 def prepared_diffs(source: Path) -> None:
     report = Path(f"mutants/{source}.diffs")
     generated_source = Path("mutants", source)
-    if not generated_source.is_file() or (
+    if not generated_source.is_file():
+        report.parent.mkdir(parents=True, exist_ok=True)
+        saved(report, contents="{}")
+        return
+    if (
         report.is_file()
         and report.stat().st_mtime_ns >= generated_source.stat().st_mtime_ns
     ):
         return
     data = SourceFileMutationData(path=source)
     data.load()
-    _ = report.write_text(
-        dumps({
-            key: get_diff_for_mutant(key, path=source)
-            for key in data.exit_code_by_key
-        }),
-        encoding="utf-8",
+    entries = ",".join(
+        f"{dumps(key)}:{dumps(get_diff_for_mutant(key, path=source))}"
+        for key in data.exit_code_by_key
     )
+    saved(report, contents="{" + entries + "}")
 
 
-def prepare(*, jobs: int, excluded: list[str], sources: list[str]) -> None:
+def prepare(
+    *, jobs: int, excluded: Sequence[str], sources: Sequence[str]
+) -> None:
     generated(
         jobs=jobs,
         excluded=excluded,

@@ -69,4 +69,15 @@ class MutationPlan:
     recorded: RecordedCoverage | None = None
 
 
-type PlanMutations = Callable[[Sequence[Candidate]], MutationPlan]
+type EffectiveCoverage = Mapping[str, Sequence[str]]
+
+
+@final
+@record
+class MutationSelection:
+    candidates: FrozenList[Candidate]
+    effective: EffectiveCoverage | None
+    execution: str
+
+
+type PlanMutations = Callable[[MutationSelection], MutationPlan]
