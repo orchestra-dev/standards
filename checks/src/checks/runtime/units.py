@@ -1,5 +1,4 @@
 from dataclasses import replace
-from functools import partial
 from hashlib import sha256
 from pathlib import Path, PurePosixPath
 from typing import Final, assert_never, final
@@ -1002,7 +1001,8 @@ def settled(
     for each in ran.after:
         place = place_of(each)
         unchanged = recorded or before.get(each.scope) == each.keys
-        if each.keys and place in own and unchanged:
+        ran_here = place in own and each.scope not in ran.verdict.unrun
+        if each.keys and ran_here and unchanged:
             yield (
                 each,
                 Passed()
@@ -1075,26 +1075,27 @@ def file_id(subject: Subject, *, part: Part) -> str | None:
             return None
 
 
-def ids_in(
+def test_scopes(
     keyed: Iterable[Keyed],
     *,
-    found: Callable[[Subject], str | None],
-) -> FrozenList[str]:
+    part: Part,
+) -> FrozenOrderedDict[str, str]:
+    return FrozenOrderedDict(
+        (found, each.scope)
+        for each in keyed
+        for subject in subjects_in((each,))
+        if (found := test_id(subject, part=part)) is not None
+    )
+
+
+def file_ids(keyed: Iterable[Keyed], *, part: Part) -> FrozenList[str]:
     return FrozenList(
         FrozenOrderedSet(
             each
             for subject in subjects_in(keyed)
-            if (each := found(subject)) is not None
+            if (each := file_id(subject, part=part)) is not None
         ),
     )
-
-
-def test_ids(keyed: Iterable[Keyed], *, part: Part) -> FrozenList[str]:
-    return ids_in(keyed, found=partial(test_id, part=part))
-
-
-def file_ids(keyed: Iterable[Keyed], *, part: Part) -> FrozenList[str]:
-    return ids_in(keyed, found=partial(file_id, part=part))
 
 
 def definition_of(
