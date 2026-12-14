@@ -90,7 +90,10 @@ from standards_python.languages.mutmut_coverage import (
     effective_coverage,
     mutation_coverage,
 )
-from standards_python.languages.mutmut_recording import recorded_coverage
+from standards_python.languages.mutmut_recording import (
+    recorded_coverage,
+    recording_run,
+)
 from standards_python.languages.payloads import decode_pyproject
 from standards_python.languages.sourced import (
     PYPROJECT,
@@ -665,19 +668,24 @@ def pytested(
 ) -> Verdict | Unfound | None:
     report = Path(context.logs, f"{check}.xml")
     report.unlink(missing_ok=True)
-    argv = (
-        *UV_RUN,
-        "python",
-        "-m",
-        "pytest",
-        "-q",
+    prefix = (*UV_RUN, "python", "-m", "pytest", "-q")
+    flags = (
         *arguments,
         *basetemp(context, check=check),
         f"--junitxml={report.as_posix()}",
         "-o",
         "junit_family=xunit1",
     )
-    match executed(context, check=check, argv=argv):
+    match (
+        recording_run(
+            context,
+            prefix=prefix,
+            arguments=flags,
+            log=log_of(context, name=check),
+        )
+        if RECORDER in arguments
+        else executed(context, check=check, argv=(*prefix, *flags))
+    ):
         case 0:
             return None
         case status if status == NOT_STARTED:

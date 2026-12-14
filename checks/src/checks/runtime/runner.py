@@ -71,7 +71,7 @@ from checks.plan.selection import (
 )
 from checks.plan.units import PerCase, PerMutant, PerRule, PerTest, Standing
 from checks.plan.verdicts import explained, verdict_of
-from checks.runtime import durations, notes, pool, process
+from checks.runtime import durations, measurements, notes, pool, process
 from checks.runtime.budget import OverBudgetError, bounded
 from checks.runtime.git import repository, resolved, top, tracks_modes
 from checks.runtime.keying import context_of, declared, project_of
@@ -253,14 +253,18 @@ def checking_of(check: Check, *, session: Session, language: str) -> Checking:
     home = Path(session.run.home)
     outside = outside_commit(root=repository_root(session), home=home)
     tools = pinned(check.tools, session=session, toolchain=check.toolchain)
-    if isinstance(check.run, PerDefinition):
-        tools |= FrozenOrderedDict({"mutation-policy": MUTATION_POLICY})
+    policy = (
+        (("mutation-policy", MUTATION_POLICY),)
+        if check.name == MUTATION
+        else ()
+    )
+    versions = FrozenOrderedDict((*tools.items(), *policy))
     return Checking(
         check=check_name(language, check=check.name),
         units=check.units,
         checkers=check.checkers,
         version=version_of(
-            tools,
+            versions,
             shipped=check.shipped,
             home=home,
             outside=outside,
@@ -703,6 +707,15 @@ def concluded(
         state=timed(session, state=state, name=reached.name, ran=charged),
         results=results,
     )
+    if counts := charged.verdict.survivors:
+        try:
+            measurements.write(session.run, repo=session.repo, survivors=counts)
+        except OSError as error:
+            return replace(
+                told,
+                errors=told.errors
+                + FrozenList((f"mutation telemetry: {error}",)),
+            )
     return remembered(session, state=told, reached=reached, ran=charged)
 
 
@@ -811,9 +824,10 @@ def estimated_work(
     name: str,
     lasted: Mapping[str, int],
 ) -> int:
-    measured = lasted.get(duration_name(name, definition=definition))
-    if measured is None:
-        return definition.lines() * LINE_SECONDS
+    measured = lasted.get(
+        duration_name(name, definition=definition),
+        definition.lines() * LINE_SECONDS,
+    )
     return max(measured, 1)
 
 
@@ -837,6 +851,7 @@ def rekeyed(session: Session, *, state: State, checking: Checking) -> State:
 def check_standings(
     state: State, *, check: Check
 ) -> FrozenList[Standing] | None:
+    name = check_name(state.project.language, check=check.name)
     if (
         state.library is not None
         and isinstance(check.run, PerDefinition)
@@ -844,9 +859,9 @@ def check_standings(
     ):
         return FrozenList(
             Standing(keyed=each, outcome=None)
-            for each in state.units.get(check.name, FrozenList())
+            for each in state.units.get(name, FrozenList())
         )
-    return standings_of(state, check=check.name)
+    return standings_of(state, check=name)
 
 
 def checked(state: State, check: Check, *, session: Session) -> State:
@@ -909,7 +924,7 @@ def batch_checked(
     ran = budgeted(
         session,
         budget=min(budget, remaining),
-        measure=check.measure and deadline is None,
+        measure=check.measure and check.name != MUTATION,
         log=log_of(context, name=check.name),
         attempt=partial(
             executed,

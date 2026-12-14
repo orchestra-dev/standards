@@ -1,3 +1,4 @@
+from collections import Counter
 from collections.abc import Mapping
 from dataclasses import field
 from pathlib import PurePosixPath
@@ -44,7 +45,7 @@ RETRIES: Final = FrozenOrderedSet((
 ))
 MUTATION_FATES: Final[FrozenOrderedDict[str, Fate]] = FrozenOrderedDict({
     "CaughtMutant": "killed",
-    "Timeout": "killed",
+    "Timeout": "uncovered",
     "MissedMutant": "survived",
 })
 
@@ -246,7 +247,7 @@ def mutation_trials(
     *,
     report: MutationReport,
 ) -> FrozenList[tuple[Mutant, Summary]] | None:
-    trials = FrozenList(
+    trials = FrozenList[tuple[Mutant, Summary]](
         (trial.mutant, trial.summary)
         for trial in report.outcomes
         if trial.mutant is not None
@@ -290,19 +291,26 @@ def package_scores(
 def function_survivors(
     trials: Sequence[tuple[Mutant, Summary]],
 ) -> FrozenOrderedDict[str, int]:
-    counts: dict[str, int] = {}
-    timed_out = FrozenOrderedSet(
-        f"{item.file}::{item.function}"
+    named = FrozenList(
+        (f"{item.file}::{item.function}", summary)
         for item, summary in trials
-        if item.function and summary == "Timeout"
+        if item.function
     )
-    for item, summary in trials:
-        if item.function and summary in {"CaughtMutant", "MissedMutant"}:
-            name = f"{item.file}::{item.function}"
-            counts[name] = counts.get(name, 0) + (summary == "MissedMutant")
-    return FrozenOrderedDict(
-        (name, count) for name, count in counts.items() if name not in timed_out
+    timed_out = FrozenOrderedSet(
+        name for name, summary in named if summary == "Timeout"
     )
+    completed = (
+        FrozenOrderedSet(
+            name
+            for name, summary in named
+            if summary in {"CaughtMutant", "MissedMutant"}
+        )
+        - timed_out
+    )
+    counts = FrozenOrderedDict(
+        Counter(name for name, summary in named if summary == "MissedMutant")
+    )
+    return FrozenOrderedDict((name, counts.get(name, 0)) for name in completed)
 
 
 def mutation_run(ran: MutantsRun) -> Result[Outcome, Malformed]:
@@ -327,6 +335,7 @@ def mutation_run(ran: MutantsRun) -> Result[Outcome, Malformed]:
     return Ok(
         Outcome(
             survivors=function_survivors(trials),
+            status=int(any(summary == "Timeout" for _, summary in trials)),
             lines=FrozenList((
                 *(
                     f"{package}: {tally.text()}"

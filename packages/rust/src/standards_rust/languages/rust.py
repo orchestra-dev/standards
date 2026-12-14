@@ -921,7 +921,6 @@ def mutants_run(
     context: Context,
     *,
     options: Sequence[str],
-    selected: Sequence[str],
 ) -> Verdict:
     log = log_of(context, name="mutation")
     output = Path(mkdtemp(prefix="mutation.", dir=context.logs))
@@ -945,17 +944,10 @@ def mutants_run(
     report = output / "mutants.out"
     if status not in MUTATED or not (report / "mutants.json").is_file():
         return FAILED
-    checked = ruled(
+    return ruled(
         context,
         check="mutation",
         judge=partial(mutation_outcome, context, report=report),
-    )
-    return outcome_of(
-        context,
-        check="mutation",
-        checked=checked,
-        selected=selected,
-        completed=True,
     )
 
 
@@ -966,7 +958,6 @@ def mutated(context: Context, *, selected: Sequence[str]) -> Verdict:
     return mutants_run(
         context,
         options=mutants_flags(mutation_options(context), selected=selected),
-        selected=selected,
     )
 
 
