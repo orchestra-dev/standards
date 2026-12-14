@@ -24,14 +24,18 @@ from librarian.core.units import (
     Unit,
 )
 from std.collections import FrozenList, FrozenOrderedDict
+from std.result import Ok
 
+from checks.base.git_index import Entry, Snapshot
 from checks.base.mutation import KilledBy
 from checks.base.values import Finding
 from checks.runtime.mutation import (
     covered_keys,
     indexed_tests,
     observed_fate,
+    runtime_snapshot,
     selected_test,
+    snapshot_key,
 )
 
 
@@ -180,3 +184,26 @@ def test_a_parameterized_case_takes_precedence_over_its_bracketed_test_file() ->
         selected_test("tests/[choices].py::another", indexed=indexed)
         == first_file
     )
+
+
+def test_runtime_evidence_changes_with_inputs_outside_the_mutation_part() -> (
+    None
+):
+    indirect = Entry(path="runtime/plugin.py", mode="100644", blob="original")
+    snapshot = Snapshot(
+        root="/checkout",
+        prefix="part/",
+        tree="unchanged-part",
+        index=FrozenList(),
+        worktree=FrozenList((indirect,)),
+        ignored=FrozenList(),
+    )
+    changed = replace(
+        snapshot, worktree=FrozenList((replace(indirect, blob="changed"),))
+    )
+    original = runtime_snapshot(Ok(snapshot))
+    current = runtime_snapshot(Ok(changed))
+    assert original is not None
+    assert current is not None
+    key = Key("1" * 64)
+    assert snapshot_key(key, stamp=original) != snapshot_key(key, stamp=current)

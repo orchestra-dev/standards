@@ -1,24 +1,33 @@
 from dataclasses import replace
 from functools import partial
 from hashlib import sha256
+from pathlib import PurePosixPath
 from typing import Literal, final
 lazy from collections.abc import Iterable, Mapping, Sequence
 
-from librarian.core.holds import Commit
+from librarian.core.holds import Commit, unit_key
 from librarian.core.keys import Key
 from librarian.core.mutants import Killed, MutantKeys, Survived
-from librarian.core.units import Change, Mutant, NamedTest
+from librarian.core.recordings import pytest_file
+from librarian.core.units import Change, Composed, Mutant, NamedTest, Unit
 from librarian.shell.interfaces.library import mutations
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.record import record
+from std.result import Ok
 lazy from librarian.core.keys import Part
-lazy from librarian.core.units import Unit
+lazy from librarian.core.units import Check
 lazy from librarian.shell.interfaces.library import Keys
 
 from checks.base.mutation import KilledBy, MutationPlan
 from checks.runtime.mutation_coverage import candidate_coverage
-from checks.runtime.units import stored, test_id
-lazy from checks.base.mutation import Candidate, MutationSelection, Observation
+from checks.runtime.units import stored, test_cases, test_id, tracked, within
+lazy from checks.base.git_index import Taken
+lazy from checks.base.mutation import (
+    Candidate,
+    EffectiveCoverage,
+    MutationSelection,
+    Observation,
+)
 lazy from checks.plan.units import Keyed
 lazy from checks.runtime.units import Opened
 
@@ -111,6 +120,7 @@ def selected_test(node: str, *, indexed: TestIndex) -> Unit | None:
 class CoveredKeys:
     keyed: MutantKeys
     complete: bool
+    missing: FrozenOrderedSet[str] = FrozenOrderedSet[str]()
 
 
 def invocation_key(key: Key, *, execution: str) -> Key:
@@ -142,14 +152,18 @@ def covered_keys(
         return CoveredKeys(keyed=replace(known, kills=salted), complete=False)
     ordered = FrozenList(sorted(FrozenOrderedSet(selectors)))
     indexed = indexed_tests(salted, part=part)
-    members = FrozenOrderedSet(
-        selected_test(node, indexed=indexed) for node in ordered
+    matched = FrozenOrderedDict(
+        (node, selected_test(node, indexed=indexed)) for node in ordered
     )
+    missing = FrozenOrderedSet(
+        node for node, unit in matched.items() if unit is None
+    )
+    members = FrozenOrderedSet(matched.values())
     kills = FrozenOrderedDict(
         (unit, key) for unit, key in salted.items() if unit in members
     )
     full = known.full
-    complete = None not in members and isinstance(full, str)
+    complete = not missing and isinstance(full, str)
     return CoveredKeys(
         keyed=replace(
             known,
@@ -161,6 +175,7 @@ def covered_keys(
             else full,
         ),
         complete=complete,
+        missing=missing,
     )
 
 
@@ -250,28 +265,195 @@ def kept_status(
             return None
 
 
-def keyed_mutations(
-    units: Mapping[str, Unit],
-    *,
-    keys: Keys,
-    part: Part,
-    selection: MutationSelection,
-) -> FrozenOrderedDict[str, CoveredKeys]:
-    keyed = keys.mutant_keys(units.values())
-    return FrozenOrderedDict(
-        (
-            name,
-            covered_keys(
+@final
+@record
+class PlannedMutation:
+    name: str
+    unit: Unit
+    raw: MutantKeys
+    covered: CoveredKeys
+
+
+def selected_members(
+    name: str, *, effective: EffectiveCoverage | None
+) -> Sequence[str] | None:
+    return effective.get(name) if effective is not None else None
+
+
+def initially_keyed(
+    units: Mapping[str, Unit], *, library: Opened, selection: MutationSelection
+) -> FrozenList[PlannedMutation]:
+    keyed = library.keys.mutant_keys(units.values())
+    return FrozenList(
+        PlannedMutation(
+            name=name,
+            unit=unit,
+            raw=found,
+            covered=covered_keys(
                 found,
-                selectors=effective.get(name)
-                if (effective := selection.effective) is not None
-                else None,
+                selectors=selected_members(name, effective=selection.effective),
                 execution=selection.execution,
-                part=part,
+                part=library.part,
             ),
         )
         for name, unit in units.items()
         if isinstance(found := keyed.get(unit), MutantKeys)
+    )
+
+
+def runtime_test(node: str, *, checking: Check, library: Opened) -> Unit | None:
+    filename, _, _ = node.partition("::")
+    file = tracked(
+        library.keys.tree,
+        path=within(library.part, path=PurePosixPath(filename)),
+    )
+    if file is None or not pytest_file(file):
+        return None
+    known = indexed_tests(
+        (
+            Unit(check=checking, subject=each)
+            for each in test_cases(file, keys=library.keys)
+        ),
+        part=library.part,
+    )
+    return selected_test(node, indexed=known)
+
+
+def missing_tests(each: PlannedMutation) -> FrozenList[tuple[Check, str]]:
+    match each.unit.check.reach:
+        case Composed(by=by):
+            return FrozenList((by, node) for node in each.covered.missing)
+        case _:
+            return FrozenList()
+
+
+def runtime_tests(
+    planned: Sequence[PlannedMutation], *, library: Opened
+) -> FrozenOrderedDict[tuple[Check, str], Unit]:
+    missing = FrozenOrderedSet(
+        item for each in planned for item in missing_tests(each)
+    )
+    return FrozenOrderedDict(
+        ((by, node), test)
+        for by, node in missing
+        if (test := runtime_test(node, checking=by, library=library))
+        is not None
+    )
+
+
+def runtime_snapshot(snapshot: Taken) -> str | None:
+    if isinstance(snapshot, Ok):
+        digest = sha256(b"mutation-runtime-snapshot")
+        for entry in snapshot.value.worktree:
+            digest.update(
+                f"{entry.path}\0{entry.blob}\0{entry.mode}\0".encode(
+                    errors="surrogateescape"
+                )
+            )
+        return digest.hexdigest()
+    return None
+
+
+def snapshot_key(key: Key, *, stamp: str) -> Key:
+    return Key(
+        sha256(f"mutation-runtime-key:{stamp}:{key}".encode()).hexdigest()
+    )
+
+
+@final
+@record
+class RuntimeEvidence:
+    tests: FrozenOrderedDict[tuple[Check, str], Unit]
+    keys: FrozenOrderedDict[Unit, Key]
+    stamp: str
+
+
+def runtime_evidence(
+    planned: Sequence[PlannedMutation], *, library: Opened, snapshot: Taken
+) -> RuntimeEvidence | None:
+    tests = runtime_tests(planned, library=library)
+    if not tests or (stamp := runtime_snapshot(snapshot)) is None:
+        return None
+    keyed = library.keys.unit_keys(FrozenOrderedSet(tests.values()))
+    return RuntimeEvidence(
+        tests=tests,
+        keys=FrozenOrderedDict(
+            (unit, recorded)
+            for unit, recorded in keyed.items()
+            if isinstance(recorded, str)
+        ),
+        stamp=stamp,
+    )
+
+
+def runtime_kills(
+    each: PlannedMutation, *, evidence: RuntimeEvidence, keys: Keys
+) -> FrozenOrderedDict[Unit, Key]:
+    return FrozenOrderedDict(
+        (
+            test,
+            snapshot_key(
+                unit_key(
+                    each.unit,
+                    reads=FrozenList((key,)),
+                    provenance=keys.session.provenance,
+                ),
+                stamp=evidence.stamp,
+            ),
+        )
+        for match in missing_tests(each)
+        if (test := evidence.tests.get(match)) is not None
+        if (key := evidence.keys.get(test)) is not None
+    )
+
+
+def with_runtime_keys(
+    each: PlannedMutation,
+    *,
+    evidence: RuntimeEvidence,
+    library: Opened,
+    selection: MutationSelection,
+) -> CoveredKeys:
+    added = runtime_kills(each, evidence=evidence, keys=library.keys)
+    if not added:
+        return each.covered
+    full = each.raw.full
+    return covered_keys(
+        replace(
+            each.raw,
+            full=snapshot_key(
+                member_key(full, selectors=FrozenList(sorted(added.values()))),
+                stamp=evidence.stamp,
+            )
+            if isinstance(full, str)
+            else full,
+            kills=each.raw.kills | added,
+        ),
+        selectors=selected_members(each.name, effective=selection.effective),
+        execution=selection.execution,
+        part=library.part,
+    )
+
+
+def keyed_mutations(
+    units: Mapping[str, Unit],
+    *,
+    library: Opened,
+    selection: MutationSelection,
+    snapshot: Taken,
+) -> FrozenOrderedDict[str, CoveredKeys]:
+    planned = initially_keyed(units, library=library, selection=selection)
+    evidence = runtime_evidence(planned, library=library, snapshot=snapshot)
+    return FrozenOrderedDict(
+        (
+            each.name,
+            with_runtime_keys(
+                each, evidence=evidence, library=library, selection=selection
+            )
+            if evidence is not None and each.covered.missing
+            else each.covered,
+        )
+        for each in planned
     )
 
 
@@ -281,10 +463,13 @@ def plan_mutations(
     library: Opened,
     commit: str,
     scopes: Sequence[Keyed],
+    snapshot: Taken,
 ) -> MutationPlan:
     keys, part = library.keys, library.part
     units = exact_units(selection.candidates, scopes=scopes)
-    known = keyed_mutations(units, keys=keys, part=part, selection=selection)
+    known = keyed_mutations(
+        units, library=library, selection=selection, snapshot=snapshot
+    )
     return MutationPlan(
         kept=kept_mutations(known, units=units, keys=keys)
         if selection.effective is not None

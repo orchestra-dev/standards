@@ -791,6 +791,7 @@ def chosen_of(
                     )
                     or "",
                     scopes=found,
+                    snapshot=state.project.context.snapshot,
                 ),
             )
         case _:
