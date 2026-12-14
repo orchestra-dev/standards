@@ -23,15 +23,23 @@ else:
 def generated(*, jobs: int, excluded: Sequence[str], marker: Path) -> None:
     if marker.is_file():
         return
-    config().do_not_mutate.extend(excluded)
-    mutmut_runner.install()
-    set_mutant_under_test("mutant_generation")
+    try:
+        config().do_not_mutate.extend(excluded)
+        mutmut_runner.install()
+        set_mutant_under_test("mutant_generation")
+    except Exception as error:
+        message = "mutmut failed to configure mutation preparation"
+        raise RuntimeError(message) from error
     Path("mutants").mkdir(exist_ok=True)
-    copy_src_dir()
-    copy_also_copy_files()
-    setup_source_paths()
-    store_lines_covered_by_tests()
-    _ = create_mutants(jobs)
+    try:
+        copy_src_dir()
+        copy_also_copy_files()
+        setup_source_paths()
+        store_lines_covered_by_tests()
+        _ = create_mutants(jobs)
+    except Exception as error:
+        message = "mutmut failed to prepare mutations"
+        raise RuntimeError(message) from error
     saved(marker, contents=version("mutmut"))
 
 
