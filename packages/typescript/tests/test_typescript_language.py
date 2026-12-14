@@ -1474,13 +1474,15 @@ def test_mutation_logs_the_counts_and_survivors_and_passes(npx: Path) -> None:
                 mutant("Survived", 1, replacement="b !== 1"),
                 mutant("NoCoverage", 2),
                 mutant("Killed", 3),
-                mutant("Timeout", 4),
             )),
             "src/b.ts": FrozenList((mutant("Killed", 1),)),
         }),
     )
     node = Node(texts=FrozenOrderedDict({"stryker": reported}))
-    assert mutation_ran(given(npx, node), (A, B)) == Verdict(status=Passed())
+    assert mutation_ran(given(npx, node), (A, B)) == Verdict(
+        status=Passed(),
+        survivors=FrozenOrderedDict({A.scope: 1, B.scope: 0}),
+    )
     report = (npx.parent / "logs/stryker.json").as_posix()
     (call,) = npx_calls(npx)
     assert call == (
@@ -1500,11 +1502,31 @@ def test_mutation_logs_the_counts_and_survivors_and_passes(npx: Path) -> None:
     assert '"StringLiteral"' in config
     log = (npx.parent / "logs/mutation.log").read_text(encoding="utf-8")
     assert "stryker printed" in log
-    assert "src/a.ts::a: 2 killed, 1 survived, 1 untested" in log
+    assert "src/a.ts::a: 1 killed, 1 survived, 1 untested" in log
     assert "src/b.ts::b: 1 killed, 0 survived, 0 untested" in log
     assert (
         "src/a.ts::a: EqualityOperator mutant survived: b !== 1 (line 1)" in log
     )
+
+
+@pytest.mark.parametrize("incomplete", FrozenList(("Timeout", "Unexpected")))
+def test_mutation_keeps_incomplete_functions_retryable(
+    npx: Path,
+    incomplete: str,
+) -> None:
+    reported = stryker_report(
+        FrozenOrderedDict({
+            A.path: FrozenList((mutant("Survived", 1), mutant(incomplete, 4))),
+            B.path: FrozenList((mutant("Killed", 1),)),
+        }),
+    )
+    node = Node(texts=FrozenOrderedDict({"stryker": reported}))
+    verdict = mutation_ran(given(npx, node), (A, B))
+    assert verdict.status == Passed()
+    assert FrozenList(verdict.unrun) == (A.scope,)
+    assert verdict.survivors == FrozenOrderedDict({B.scope: 0})
+    log = (npx.parent / "logs/mutation.log").read_text(encoding="utf-8")
+    assert "src/a.ts::a: 0 killed, 1 survived, 0 untested" in log
 
 
 def test_a_mutant_counts_for_the_innermost_function_that_holds_it(
@@ -1544,10 +1566,19 @@ def test_mutation_wraps_the_stryker_config_the_project_keeps(
     node = Node(
         texts=FrozenOrderedDict({"stryker": stryker_report(EMPTY_MAPPING)}),
     )
-    assert mutation_ran(given(npx, node), (A,)) == Verdict(status=Passed())
+    assert mutation_ran(given(npx, node), (A,)) == Verdict(
+        status=Passed(),
+        survivors=FrozenOrderedDict({A.scope: 0}),
+    )
     config = generated_config(npx, "stryker.config.mjs")
     assert f'import config from "{(npx / kept).resolve().as_uri()}"' in config
     assert ("configFile" in config) is kept.endswith(".json")
+
+
+def test_mutation_accepts_a_function_without_a_test_import(npx: Path) -> None:
+    assert mutation_ran(given(npx, Node()), (A,)) == Verdict(status=Passed())
+    log = (npx.parent / "logs/mutation.log").read_text(encoding="utf-8")
+    assert "src/a.ts::a: no test imports it" in log
 
 
 @pytest.mark.parametrize(
