@@ -1,0 +1,28 @@
+[[exception]]
+path = "src/standards_python/languages/mutmut_runner.py"
+rule = "immutable-annotations"
+names = ["Generated"]
+reason = "mutmut's generator contract returns a list of mutations and sets of ignored names. The adapter preserves that contract."
+
+[[exception]]
+path = "src/standards_python/languages/mutmut_runner.py"
+rule = "keyword-only-tail"
+names = ["install.create"]
+reason = "mutmut passes the last two generator arguments by position."
+
+[[exception]]
+path = "src/standards_python/languages/mutmut_runner.py"
+rule = "accept-abstract"
+names = ["install.create"]
+reason = "The adapter forwards the sets of covered and excluded line numbers to mutmut, whose generator requires sets."
+
+[[exception]]
+path = "src/standards_python/languages/mutmut_runner.py"
+rule = "unused"
+names = ["Generated.ignored_classes", "Generated.ignored_functions"]
+reason = "mutmut unpacks these fields from its generator result when it combines mutations into source."
+
+[[exception]]
+path = "src/standards_python/languages/mutmut_runner.py"
+rule = "static-imports"
+reason = "The runner executes by path in the target environment and imports the sibling coverage driver directly. The type checker uses the package-qualified import."
