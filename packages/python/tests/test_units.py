@@ -6,7 +6,7 @@ from typing import Final
 
 import pytest
 from checks.base.values import Failed, Finding, Verdict
-from checks.plan.units import PerRule, Units
+from checks.plan.units import PerRule, Units, Wanted
 from checks.runtime.process import run
 from checks.runtime.units import (
     Checking,
@@ -89,6 +89,9 @@ def sources(path: str) -> bool:
 
 
 def growing(library: Opened, *, root: Path) -> Growing:
+    def select_sources(_checking: Checking) -> Wanted:
+        return sources
+
     named = FrozenOrderedDict(
         (each.check.removeprefix("python "), each) for each in checkings(root)
     )
@@ -96,7 +99,7 @@ def growing(library: Opened, *, root: Path) -> Growing:
         keys=library.keys,
         part=library.part,
         root=root.resolve(),
-        otherwise=lambda _: sources,
+        otherwise=select_sources,
         by=named.get,
     )
 

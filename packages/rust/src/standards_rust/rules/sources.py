@@ -43,21 +43,24 @@ def opens_unsafe(statement: Node) -> bool:
 
 
 def siblings(node: Node, *, before: bool) -> Iterator[Node]:
+    def before_node(child: Node) -> bool:
+        return child != node
+
     match node.parent:
         case Node(named_children=children):
             ordered = reversed(children) if before else iter(children)
-            beyond = dropwhile(lambda child: child != node, ordered)
+            beyond = dropwhile(before_node, ordered)
             return islice(beyond, 1, None)
         case _:
             return iter(())
 
 
 def preceded(comment: Node) -> str:
+    def is_comment(node: Node) -> bool:
+        return node.type in RUST_COMMENTS
+
     later = siblings(comment, before=False)
-    sibling = next(
-        dropwhile(lambda node: node.type in RUST_COMMENTS, later),
-        None,
-    )
+    sibling = next(dropwhile(is_comment, later), None)
     if sibling is None:
         return ""
     if sibling.type in STATEMENTS and opens_unsafe(sibling):
@@ -125,8 +128,11 @@ def is_test_only(node: Node) -> bool:
 
 
 def outer_attributes(item: Node) -> Iterator[Node]:
+    def before_item(sibling: Node) -> bool:
+        return sibling.type in BEFORE_ITEM
+
     earlier = siblings(item, before=True)
-    return takewhile(lambda sibling: sibling.type in BEFORE_ITEM, earlier)
+    return takewhile(before_item, earlier)
 
 
 def is_inline_test_module(node: Node) -> bool:

@@ -1,0 +1,10 @@
+id: named-functions
+language: python
+severity: error
+message: "This lambda defines an anonymous function."
+note: "pass an existing named callable or define a function with `def`"
+metadata:
+  category: banned
+  topic: functions
+rule:
+  kind: lambda
