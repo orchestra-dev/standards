@@ -70,6 +70,8 @@ ENTROPY_APIS: Final = FrozenOrderedSet((
     "time.time_ns",
     "uuid.uuid1",
     "uuid.uuid4",
+    "uuid.uuid6",
+    "uuid.uuid7",
     *(
         f"random.{name}"
         for name in (

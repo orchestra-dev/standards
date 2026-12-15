@@ -659,7 +659,7 @@ CASES: Final = FrozenList((
                 "from datetime import datetime as timestamp\n"
                 "from secrets import token_hex as token\n"
                 "from time import time as wall_time, time_ns\n"
-                "from uuid import uuid4 as new_id\n"
+                "from uuid import uuid4 as new_id, uuid6, uuid7\n"
                 "def test_input():\n"
                 "    random.random()\n"
                 "    from random import Random\n"
@@ -669,6 +669,8 @@ CASES: Final = FrozenList((
                 "    timestamp.now()\n"
                 "    token()\n"
                 "    new_id()\n"
+                "    uuid6()\n"
+                "    uuid7()\n"
             ),
         }),
         *(
@@ -677,7 +679,7 @@ CASES: Final = FrozenList((
                 path=PurePosixPath(TEST_CORE),
                 line=line,
             )
-            for line in (7, 9, 10, 11, 12, 13, 14)
+            for line in (7, 9, 10, 11, 12, 13, 14, 15, 16)
         ),
     ),
     case(
