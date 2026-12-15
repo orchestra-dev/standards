@@ -1,17 +1,24 @@
 from asyncio import to_thread
 from functools import partial
-from json import dumps
+from os.path import normpath
 from pathlib import Path
 from typing import Final, TypedDict, final
-lazy from collections.abc import Mapping
+lazy from collections.abc import Iterator
 
 from checks.plan.declaration import Context
 from checks.runtime.process import invoked
-from std.collections import FrozenOrderedSet
-from std.decode import decoded_json
-from std.effect import effect, scoped
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    FrozenOrderedSet,
+    OrderedMapping,
+    OrderedSequence,
+    grouped,
+)
+from std.decode import decoded_json, encoded_json
+from std.effect import catching, scoped
 from std.files import temp_directory
-from std.record import record
+from std.record import record, stateful
 from std.result import Err, Ok, Result
 from std.runtime import run
 from std.schema import JsonValue, Malformed
@@ -41,7 +48,7 @@ DIAGNOSTICS: Final = FrozenOrderedSet((
 
 
 class Report(TypedDict, extra_items=JsonValue):
-    generalDiagnostics: list[Diagnostic]
+    generalDiagnostics: FrozenList[Diagnostic]
 
 
 def mapped(path: Path, *, repo: Path, scratch: Path) -> Path:
@@ -51,13 +58,13 @@ def mapped(path: Path, *, repo: Path, scratch: Path) -> Path:
 
 
 @final
-@record
+@stateful
 class Overlay:
     context: Context
     repo: Path
     project: Path
     config: Path | None
-    sources: Mapping[Path, str]
+    sources: OrderedMapping[Path, str]
 
 
 def input_paths(overlay: Overlay) -> FrozenOrderedSet[Path]:
@@ -90,76 +97,111 @@ async def staged(scratch: Path, *, overlay: Overlay) -> None:
         target = scratch / path.relative_to(overlay.repo)
         with target.open("x", encoding="utf-8") as written:
             _ = written.write(text)
-    for path in links:
-        (scratch / path.relative_to(overlay.repo)).symlink_to(path)
+    for linked in links:
+        (scratch / linked.relative_to(overlay.repo)).symlink_to(linked)
 
 
-def settings(scratch: Path, *, overlay: Overlay) -> dict[str, JsonValue]:
+def settings(
+    scratch: Path, *, overlay: Overlay
+) -> FrozenOrderedDict[str, JsonValue]:
     project = mapped(overlay.project, repo=overlay.repo, scratch=scratch)
     config = overlay.config
-    return {
-        **(
-            {}
-            if config is None
-            else {
-                "extends": str(
-                    mapped(config, repo=overlay.repo, scratch=scratch)
-                ),
-            }
-        ),
-        # The standard fallback config is generated outside the project and
-        # points back to the original sources for CLI checks.
-        **(
-            {"extraPaths": [str(project / "src"), str(project)]}
-            if config is not None
-            and config.parent == Path(overlay.context.logs).absolute()
-            else {}
-        ),
-        "ignore": [],
-        "baselineFile": str(scratch / "unused-baseline.json"),
-        **dict.fromkeys(DIAGNOSTICS, "error"),
-    }
+    base = FrozenOrderedDict[str, JsonValue]((
+        ("ignore", FrozenList[str]()),
+        ("baselineFile", str(scratch / "unused-baseline.json")),
+        *((rule, "error") for rule in DIAGNOSTICS),
+    ))
+    if config is None:
+        return base
+    merged = base | FrozenOrderedDict((
+        ("extends", str(mapped(config, repo=overlay.repo, scratch=scratch))),
+    ))
+    # The generated fallback config's extra paths point into the real tree.
+    return (
+        merged
+        | FrozenOrderedDict((
+            ("extraPaths", (str(project / "src"), str(project))),
+        ))
+        if config.parent == Path(overlay.context.logs).absolute()
+        else merged
+    )
+
+
+type ProbeResults = FrozenOrderedDict[Path, FrozenList[ProbeDiagnostic]]
+
+
+@final
+@record
+class LocatedDiagnostic:
+    path: Path
+    diagnostic: ProbeDiagnostic
+
+
+def location(item: LocatedDiagnostic) -> Path:
+    return item.path
+
+
+def positioned(
+    diagnostics: OrderedSequence[Diagnostic],
+    *,
+    paths: OrderedMapping[str, Path],
+) -> Iterator[LocatedDiagnostic]:
+    for item in diagnostics:
+        path = paths.get(item.get("file"))
+        span = item.get("range")
+        if path is None or span is None:
+            continue
+        start = span.get("start")
+        yield LocatedDiagnostic(
+            path=path,
+            diagnostic=ProbeDiagnostic(
+                line=start.get("line"),
+                code=item.get("rule", ""),
+                message=item.get("message"),
+            ),
+        )
 
 
 def reported(
-    output: str, *, paths: Mapping[str, Path]
-) -> Result[dict[Path, tuple[ProbeDiagnostic, ...]], Malformed]:
+    output: str, *, paths: OrderedMapping[str, Path]
+) -> Result[ProbeResults, Malformed]:
     decoded = decoded_json(output, Report)
     if isinstance(decoded, Err):
         return Err(decoded.error)
-    found: dict[Path, list[ProbeDiagnostic]] = {
-        path: [] for path in paths.values()
-    }
-    for item in decoded.value["generalDiagnostics"]:
-        path = paths.get(item["file"])
-        span = item.get("range")
-        if path is not None and span is not None:
-            found[path].append(
-                ProbeDiagnostic(
-                    line=span["start"]["line"],
-                    code=item.get("rule", ""),
-                    message=item["message"],
-                )
+    indexed = grouped(
+        positioned(decoded.value.get("generalDiagnostics"), paths=paths),
+        by=location,
+    )
+    return Ok(
+        FrozenOrderedDict(
+            (
+                path,
+                FrozenList(item.diagnostic for item in indexed.get(path, ())),
             )
-    return Ok({path: tuple(items) for path, items in found.items()})
+            for path in paths.values()
+        )
+    )
 
 
-@effect
+@catching(OSError)
 async def analyzed(
     scratch: Path, *, overlay: Overlay, pythonpath: str
-) -> Result[dict[Path, tuple[ProbeDiagnostic, ...]], Malformed | OSError]:
+) -> Result[ProbeResults, Malformed]:
     project = mapped(overlay.project, repo=overlay.repo, scratch=scratch)
     config = project / ".standards-failure-overlap.json"
-    try:
-        await staged(scratch, overlay=overlay)
-        with config.open("x", encoding="utf-8") as written:
-            _ = written.write(dumps(settings(scratch, overlay=overlay)))
-    except OSError as err:
-        return Err(err)
-    paths = {
-        str(mapped(path, repo=overlay.repo, scratch=scratch)): path
+    rendered = encoded_json(
+        settings(scratch, overlay=overlay),
+        schema=FrozenOrderedDict[str, JsonValue],
+    )
+    if isinstance(rendered, Err):
+        return Err(rendered.error)
+    await staged(scratch, overlay=overlay)
+    with config.open("x", encoding="utf-8") as written:
+        _ = written.write(rendered.value)
+    paths = FrozenOrderedDict(
+        (str(mapped(path, repo=overlay.repo, scratch=scratch)), path)
         for path in overlay.sources
-    }
+    )
     finished = invoked(
         overlay.context,
         argv=(
@@ -187,18 +229,24 @@ async def analyzed(
     return reported(finished.stdout.decode(errors="replace"), paths=paths)
 
 
+def malformed(error: Malformed | OSError) -> Malformed:
+    return (
+        Malformed(message=str(error)) if isinstance(error, OSError) else error
+    )
+
+
 def analyze_overlays(
     context: Context,
     *,
     pythonpath: str,
     config: str | None,
-    overlays: Mapping[Path, str],
-) -> Result[dict[Path, tuple[ProbeDiagnostic, ...]], Malformed]:
+    overlays: OrderedMapping[Path, str],
+) -> Result[ProbeResults, Malformed]:
     if not overlays:
-        return Ok({})
+        return Ok(FrozenOrderedDict())
     project = Path(context.project).absolute()
     snapshot = context.snapshot
-    if isinstance(snapshot, Err):
+    if not isinstance(snapshot, Ok):
         return Err(Malformed(message=snapshot.error.message))
     repo = Path(snapshot.value.root).absolute()
     if not project.is_relative_to(repo) or ".." in project.parts:
@@ -214,9 +262,7 @@ def analyze_overlays(
         return Err(
             Malformed(message="Failure overlap source is outside its project")
         )
-    selected = project / config if config else None
-    if selected is not None and ".." in selected.parts:
-        selected = selected.resolve()
+    selected = Path(normpath(project / config)) if config else None
     overlay = Overlay(
         context=context,
         repo=repo,
@@ -230,10 +276,4 @@ def analyze_overlays(
             >> partial(analyzed, overlay=overlay, pythonpath=pythonpath)
         )
     )
-    return outcome.failing_as(
-        lambda error: (
-            error
-            if isinstance(error, Malformed)
-            else Malformed(message=str(error))
-        ),
-    )
+    return outcome.failing_as(malformed)
