@@ -178,7 +178,9 @@ def outcome_environment(environment: Mapping[str, str]) -> Mapping[str, str]:
         (name, value) for name, value in environ.items() if name not in scoped
     )
     settings = FrozenOrderedDict(
-        (name, environment[name]) for name in scoped if name in environment
+        (name, value)
+        for name in scoped
+        if (value := environment.get(name)) is not None
     )
     return inherited | settings
 

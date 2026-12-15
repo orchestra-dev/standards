@@ -110,7 +110,13 @@ def publishing(
     unfetched: Failure | None,
 ) -> int:
     status = launch(unfetched=unfetched)
-    revision = Oid(hex=found.commit)
+    try:
+        revision = Oid(hex=found.commit)
+    except ValueError:
+        _ = shell.tell(
+            "checks run: invalid starting revision. Outcomes remain local.\n"
+        )
+        return max(status, 2)
     if (
         staged_tip(
             found.repository, revision=revision, environment=shell.environment
