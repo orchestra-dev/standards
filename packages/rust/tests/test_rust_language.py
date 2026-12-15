@@ -436,7 +436,9 @@ def cargo_check_versions(
                     checkers=FrozenList(),
                     version="1",
                     shipped=Shipped(
-                        paths=check.shipped, home=project, root=root
+                        paths=FrozenList(map(Path, check.shipped)),
+                        home=project,
+                        root=root,
                     ),
                 ),
                 keys=library.keys,
@@ -791,7 +793,9 @@ def lint_config_key(cargo: Cargo, *, keys: Keys) -> str:
         checkers=declaration.checkers,
         version="",
         shipped=Shipped(
-            paths=declaration.shipped, home=STANDARDS, root=cargo.root
+            paths=FrozenList(map(Path, declaration.shipped)),
+            home=STANDARDS,
+            root=cargo.root,
         ),
     )
     return shipped_version(checking, keys=keys)
