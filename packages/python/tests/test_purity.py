@@ -137,7 +137,7 @@ def test_tools_take_effects_as_the_shell_does() -> None:
 
 def test_tools_take_effects_in_a_project_without_layers() -> None:
     paths = ("tools/golden.py", "src/app/m.py")
-    assert effect_paths(None, paths) == ("tools/golden.py",)
+    assert effect_paths(None, iter(paths)) == ("tools/golden.py",)
 
 
 def test_conftest_files_are_neither_core_nor_shell() -> None:
