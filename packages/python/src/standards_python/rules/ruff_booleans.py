@@ -15,28 +15,27 @@ from standards_python.rules.std_chains import (
 
 BOOL_POSITIONAL_TYPE: Final = "FBT001"
 BOOL_POSITIONAL_VALUE: Final = "FBT003"
-CONTEXTUAL: Final = FrozenOrderedSet((
-    BOOL_POSITIONAL_TYPE,
-    BOOL_POSITIONAL_VALUE,
-))
+CONTEXTUAL: Final = FrozenOrderedSet(
+    (
+        BOOL_POSITIONAL_TYPE,
+        BOOL_POSITIONAL_VALUE,
+    )
+)
 type Site = tuple[str, int, int]
 
 
-def allowed(
-    tree: Module, *, kinds: SymbolKinds, file: PurePath
-) -> Iterator[Site]:
+def allowed(tree: Module, *, kinds: SymbolKinds, file: PurePath) -> Iterator[Site]:
     bound = bound_steps(tree, kinds=kinds, file=file)
     for node in walk(tree):
         if (
             isinstance(node, FunctionDef | AsyncFunctionDef)
             and location(node) in bound
+            and (item := pipeline_input(node)) is not None
         ):
-            if item := pipeline_input(node):
-                yield BOOL_POSITIONAL_TYPE, item.lineno, item.col_offset
+            yield BOOL_POSITIONAL_TYPE, item.lineno, item.col_offset
         elif isinstance(node, Call) and result_value(node.func, kinds=kinds):
             yield from (
                 (BOOL_POSITIONAL_VALUE, argument.lineno, argument.col_offset)
                 for argument in node.args
-                if isinstance(argument, Constant)
-                and isinstance(argument.value, bool)
+                if isinstance(argument, Constant) and isinstance(argument.value, bool)
             )
