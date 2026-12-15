@@ -16,6 +16,7 @@ from ast import (
     walk,
 )
 from dataclasses import field, replace
+from enum import Enum, auto
 from itertools import islice
 from typing import Final, NamedTuple, final
 lazy from ast import Module, expr
@@ -95,21 +96,36 @@ EMPTY_TYPES: Final = FrozenOrderedSet(("Never", "NoReturn"))
 TUPLES: Final = FrozenOrderedSet(("builtins.tuple", "typing.Tuple"))
 
 
+class Resolution(Enum):
+    ANNOTATION = auto()
+    DEFINITION = auto()
+
+
+class AnnotationSite(Enum):
+    FIELD = auto()
+    TYPE_ARGUMENT = auto()
+
+
 @final
 @record
 class Scope:
     owner: SymbolFact
     seen: FrozenOrderedSet[SymbolFact]
-    deferred: bool = True
+    resolution: Resolution = Resolution.ANNOTATION
     arguments: FrozenOrderedDict[str, str | None] = field(
         default_factory=FrozenOrderedDict
     )
 
-    def within(self, owner: SymbolFact, *, deferred: bool = True) -> Scope:
+    def within(
+        self,
+        owner: SymbolFact,
+        *,
+        resolution: Resolution = Resolution.ANNOTATION,
+    ) -> Scope:
         return Scope(
             owner=owner,
             seen=self.seen | FrozenOrderedSet((owner,)),
-            deferred=deferred,
+            resolution=resolution,
             arguments=self.arguments,
         )
 
@@ -205,7 +221,7 @@ class Records:
         )
 
     def resolve(self, node: expr, *, scope: Scope) -> SymbolFact | None:
-        if scope.deferred:
+        if scope.resolution is Resolution.ANNOTATION:
             return self.kinds.resolve_annotation(node, owner=scope.owner)
         return self.kinds.resolve(node, module=scope.owner.module)
 
@@ -243,7 +259,7 @@ class Records:
         return unparse(shown)
 
     def parent(self, base: expr, *, child: ClassScope) -> ClassScope | None:
-        outer = replace(child.scope, deferred=False)
+        outer = replace(child.scope, resolution=Resolution.DEFINITION)
         fact = self.resolve(unsubscripted(base), scope=outer)
         if fact is None or fact in outer.seen:
             return None
@@ -291,7 +307,12 @@ class Records:
                 return None
 
     def invalid_reference(
-        self, fact: SymbolFact, *, scope: Scope, shown: expr, field: bool
+        self,
+        fact: SymbolFact,
+        *,
+        scope: Scope,
+        shown: expr,
+        site: AnnotationSite,
     ) -> str | None:
         if fact.kind is SymbolKind.TYPE_PARAMETER and fact not in scope.seen:
             return self.invalid_parameter(fact, scope=scope)
@@ -308,16 +329,14 @@ class Records:
                     node, scope=scope.within(fact), shown=shown
                 )
             case Defined(node=TypeAlias(value=value)):
-                return self.invalid(
-                    value, scope=scope.within(fact), field=field
-                )
+                return self.invalid(value, scope=scope.within(fact), site=site)
             case Defined() as definition if (
                 target := self.assignment_target(definition, fact=fact)
             ) is not None:
                 return self.invalid(
                     target,
-                    scope=scope.within(fact, deferred=False),
-                    field=field,
+                    scope=scope.within(fact, resolution=Resolution.DEFINITION),
+                    site=site,
                 )
             case _:
                 return unparse(shown)
@@ -341,7 +360,10 @@ class Records:
                 )
                 return (
                     self.invalid(
-                        default, scope=scope.within(fact, deferred=False)
+                        default,
+                        scope=scope.within(
+                            fact, resolution=Resolution.DEFINITION
+                        ),
                     )
                     if default is not None
                     else None
@@ -374,16 +396,14 @@ class Records:
         )
 
     def invalid_name(
-        self, node: expr, *, scope: Scope, field: bool
+        self, node: expr, *, scope: Scope, site: AnnotationSite
     ) -> str | None:
         fact = self.resolve(node, scope=scope)
-        if field and typing_form(fact) == "ClassVar":
+        if site is AnnotationSite.FIELD and typing_form(fact) == "ClassVar":
             return None
         if fact is None:
             return unparse(node)
-        return self.invalid_reference(
-            fact, scope=scope, shown=node, field=field
-        )
+        return self.invalid_reference(fact, scope=scope, shown=node, site=site)
 
     def first_invalid(
         self, nodes: Iterable[expr], *, scope: Scope
@@ -404,17 +424,19 @@ class Records:
         )
 
     def invalid_application(
-        self, node: Subscript, *, scope: Scope, field: bool
+        self, node: Subscript, *, scope: Scope, site: AnnotationSite
     ) -> str | None:
         fact = self.resolve(node.value, scope=scope)
         form = typing_form(fact)
         arguments = arguments_of(node)
-        if form == "Literal" or (form == "ClassVar" and field):
+        if form == "Literal" or (
+            form == "ClassVar" and site is AnnotationSite.FIELD
+        ):
             return None
         if form == "Annotated":
             first = next(iter(arguments), None)
             return (
-                self.invalid(first, scope=scope, field=field)
+                self.invalid(first, scope=scope, site=site)
                 if first is not None
                 else unparse(node)
             )
@@ -425,10 +447,10 @@ class Records:
                 fact,
                 scope=replace(scope, arguments=scope.arguments | bound),
                 shown=node,
-                field=field,
+                site=site,
             )
         return self.invalid_reference(
-            fact, scope=scope, shown=node, field=field
+            fact, scope=scope, shown=node, site=site
         ) or self.first_invalid(
             (
                 each
@@ -443,7 +465,11 @@ class Records:
         )
 
     def invalid(
-        self, node: expr, *, scope: Scope, field: bool = False
+        self,
+        node: expr,
+        *,
+        scope: Scope,
+        site: AnnotationSite = AnnotationSite.TYPE_ARGUMENT,
     ) -> str | None:
         match node:
             case Constant(value=None):
@@ -452,7 +478,7 @@ class Records:
                 reference = next(unquoted(text), None)
                 return (
                     self.invalid(
-                        reference, scope=scope.within(scope.owner), field=field
+                        reference, scope=scope.within(scope.owner), site=site
                     )
                     if reference is not None
                     else unparse(node)
@@ -460,9 +486,9 @@ class Records:
             case BinOp(left=left, op=BitOr(), right=right):
                 return self.first_invalid((left, right), scope=scope)
             case Subscript():
-                return self.invalid_application(node, scope=scope, field=field)
+                return self.invalid_application(node, scope=scope, site=site)
             case Name() | Attribute():
-                return self.invalid_name(node, scope=scope, field=field)
+                return self.invalid_name(node, scope=scope, site=site)
             case _:
                 return unparse(node)
 
@@ -489,20 +515,22 @@ class Records:
         self, node: ClassDef, *, scope: Scope
     ) -> Iterator[tuple[AnnAssign | expr, str, str]]:
         all_fields = FrozenList(
-            field
+            declared
             for ancestor in self.ancestors(ClassScope(node=node, scope=scope))
-            for field in self.declared_fields(ancestor)
+            for declared in self.declared_fields(ancestor)
         )
         fields = FrozenOrderedDict(
-            (field.name, field) for field in reversed(all_fields)
+            (declared.name, declared) for declared in reversed(all_fields)
         )
-        for field in reversed(fields.values()):
+        for declared in reversed(fields.values()):
             if (
                 invalid := self.invalid(
-                    field.annotation, scope=field.scope, field=True
+                    declared.annotation,
+                    scope=declared.scope,
+                    site=AnnotationSite.FIELD,
                 )
             ) is not None:
-                yield field.place, field.name, invalid
+                yield declared.place, declared.name, invalid
 
 
 def findings(
