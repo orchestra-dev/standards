@@ -14,7 +14,14 @@ lazy from collections.abc import (
 
 from librarian.core import declared_reads, selection
 from librarian.core.declarations import AlwaysRuns
-from librarian.core.holds import Aspect, Commit, Read, read_digests, unit_key
+from librarian.core.holds import (
+    Aspect,
+    Commit,
+    Read,
+    read_digests,
+    unit_key,
+    unit_keyer,
+)
 from librarian.core.keys import Key, Part, Version
 from librarian.core.outcomes import Failed, Finding, Observed, Passed
 from librarian.core.reaches import Unindexed
@@ -79,6 +86,7 @@ from librarian.shell.infrastructure.notes import OUTCOME_REVISION, OUTCOME_SCOPE
 from librarian.shell.interfaces.library import Keys
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.record import record
+lazy from librarian.core.holds import UnitKeyer
 lazy from librarian.core.keys import KeyingRefused
 lazy from librarian.core.outcomes import Outcome
 lazy from librarian.core.selection import Selection
@@ -398,12 +406,9 @@ def checker_symbol(checker: Checker, *, keys: Keys) -> Symbol | None:
 
 
 def rules_of(checking: Checking, *, keys: Keys) -> FrozenList[Rule] | Unknown:
-    if (
-        checking.units.tool is not None
-        or checking.outside
-        or not checking.checkers
-    ):
-        return FrozenList((RuleTool(id=checking.units.tool or checking.check),))
+    tool = RuleTool(id=checking.units.tool or checking.check)
+    if checking.outside or not checking.checkers:
+        return FrozenList((tool,))
     found = FrozenList(
         (checker, checker_symbol(checker, keys=keys))
         for checker in checking.checkers
@@ -414,8 +419,11 @@ def rules_of(checking: Checking, *, keys: Keys) -> FrozenList[Rule] | Unknown:
             check=checking.check,
             name=f"{missing.module}.{missing.qualname}",
         )
-    return FrozenList(
+    adapters = tuple(
         RuleCode(symbol=symbol) for _, symbol in found if symbol is not None
+    )
+    return FrozenList(
+        (tool, *adapters) if checking.units.tool is not None else adapters
     )
 
 
@@ -574,10 +582,13 @@ def ruled(
     match checks_of(checking, reach=Local(), keys=keys, part=part):
         case Unknown() as unknown:
             return unknown
-        case [first, *_]:
+        case [first, *_] as found:
             pass
         case _:
             return FrozenList()
+    adapters = (
+        found if any(isinstance(each.rule, RuleCode) for each in found) else ()
+    )
     files = files_of(grain, checking=checking, growing=growing)
     checks = FrozenOrderedDict(
         (
@@ -592,6 +603,7 @@ def ruled(
                         root=growing.root,
                     ),
                 ),
+                *adapters,
             )),
         )
         for rule, path in grain.rules().items()
@@ -795,7 +807,7 @@ def missing_key(response: object, *, explicit_inputs: bool) -> str | None:
 
 
 def keyed_of(
-    each: Grown, *, check: str, keys: Mapping[Unit, object]
+    each: Grown, *, check: str, keys: Mapping[Unit, object], combine: UnitKeyer
 ) -> Keyed | str:
     found = FrozenOrderedDict(
         (unit, keys.get(unit)) for unit in units_of((each,))
@@ -809,14 +821,16 @@ def keyed_of(
                 " fix: correct the inputs and refresh librarian"
             )
     complete = all(isinstance(key, str) for key in found.values())
-    return Keyed(
-        scope=each.scope,
-        keys=FrozenOrderedDict(
-            (unit, Key(key))
-            for unit, key in found.items()
-            if complete and isinstance(key, str)
-        ),
+    ready = FrozenOrderedDict(
+        (unit, Key(key))
+        for unit, key in found.items()
+        if complete and isinstance(key, str)
     )
+    if len(ready) > 1:
+        primary = next(iter(ready))
+        key = combine(primary, reads=FrozenList(ready.values()))
+        ready = FrozenOrderedDict(((primary, key),))
+    return Keyed(scope=each.scope, keys=ready)
 
 
 def command_keys(
@@ -885,11 +899,13 @@ def keyed(checkings: Sequence[Checking], *, growing: Growing) -> Batch:
         ).items()
     )
     combined = keys | declared
+    combine = unit_keyer(growing.keys.session.pins)
     planned = FrozenOrderedDict(
         (
             check,
             FrozenList(
-                keyed_of(each, check=check, keys=combined) for each in grew
+                keyed_of(each, check=check, keys=combined, combine=combine)
+                for each in grew
             ),
         )
         for check, grew in known.items()

@@ -6,6 +6,7 @@ from typing import Final
 
 import pytest
 from checks.base.values import Failed, Finding, Verdict
+from checks.plan.declaration import Checker
 from checks.plan.units import PerRule, Units, Wanted
 from checks.runtime.process import run
 from checks.runtime.units import (
@@ -331,3 +332,90 @@ def test_renaming_a_file_changes_only_its_file_rule_keys(root: Path) -> None:
         assert moved not in after
         assert untouched in before
         assert before.get(untouched) == after.get(untouched)
+
+
+@pytest.mark.parametrize(
+    ("path", "expected"),
+    [
+        ("checks/docs.py", {"doc-links"}),
+        ("checks/ruff.py", {"python lint", "rules"}),
+        ("checks/helper.py", {"doc-links", "python lint", "rules"}),
+    ],
+)
+def test_an_adapter_edit_changes_each_dependent_check_key(
+    tmp_path: Path,
+    path: str,
+    expected: set[str],
+) -> None:
+    adapters = FrozenOrderedDict((
+        (
+            "checks/docs.py",
+            "from checks.helper import shared\n\ndef links():\n    return shared() + 1\n",
+        ),
+        (
+            "checks/ruff.py",
+            "from checks.helper import shared\n\ndef lint():\n    return shared() + 1\n",
+        ),
+        ("checks/helper.py", "def shared():\n    return 1\n"),
+    ))
+    assert committed(tmp_path, files=SOURCES | adapters)
+    first = opened(tmp_path / "project", root=tmp_path)
+    assert isinstance(first, Opened)
+    lint = FrozenList((Checker(module="checks.ruff", qualname="lint"),))
+    declarations = (
+        Checking(
+            check="doc-links",
+            units=Units(),
+            checkers=FrozenList((
+                Checker(module="checks.docs", qualname="links"),
+            )),
+            version="1",
+        ),
+        Checking(
+            check="python lint",
+            units=units.LINT,
+            checkers=FrozenList((
+                Checker(module="checks.ruff", qualname="lint"),
+            )),
+            version="ruff=1",
+        ),
+        Checking(
+            check="external lint",
+            units=units.LINT,
+            checkers=FrozenList((
+                Checker(module="checks.ruff", qualname="lint"),
+            )),
+            version="ruff=1 standards=2",
+            outside=True,
+        ),
+        Checking(
+            check="rules",
+            units=Units(
+                grain=PerRule(rules=partial(rules_at, tmp_path)),
+                tool="ast-grep",
+            ),
+            checkers=lint,
+            version="ast-grep=1",
+        ),
+    )
+    before = keyed(declarations, growing=growing(first, root=tmp_path))
+    write(
+        tmp_path,
+        files=FrozenOrderedDict(((path, adapters[path].replace("1", "2")),)),
+    )
+    refreshed = first.keys.refreshed()
+    assert isinstance(refreshed, Keys)
+    after = keyed(
+        declarations,
+        growing=growing(Opened(keys=refreshed, part=first.part), root=tmp_path),
+    )
+    for batch in (before, after):
+        assert not batch.unknown
+        for entries in batch.keyed.values():
+            assert entries
+            assert all(len(each.keys) == 1 for each in entries)
+            found = {key for each in entries for key in each.keys.values()}
+            assert len(found) == len(entries)
+    assert {
+        name for name in before.keyed if before.keyed[name] != after.keyed[name]
+    } == expected
