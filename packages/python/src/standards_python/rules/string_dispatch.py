@@ -21,10 +21,10 @@ lazy from collections.abc import Callable, Iterator, Mapping, Sequence
 lazy from pathlib import PurePath
 
 from checks.base.guidance import Guided, Topic
+from librarian.core.python_bindings import SymbolFact
 from librarian.core.symbols import SymbolKind
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.record import record
-lazy from librarian.core.python_bindings import SymbolFact
 lazy from librarian.core.symbol_kinds import SymbolKinds
 
 from standards_python.rules.catalog import MATCH_STRING_DISPATCH
@@ -149,10 +149,13 @@ def string_key(
 
 
 def handler_of(node: expr, *, kinds: SymbolKinds) -> SymbolFact | str | None:
-    fact = kinds.resolve(node)
-    if fact is not None:
-        return fact if fact.kind == SymbolKind.FUNCTION else None
-    return node.id if isinstance(node, Name) else None
+    match kinds.resolve(node):
+        case SymbolFact(kind=SymbolKind.FUNCTION) as handler:
+            return handler
+        case None if isinstance(node, Name):
+            return node.id
+        case _:
+            return None
 
 
 def arm_of(
