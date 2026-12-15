@@ -6,7 +6,7 @@ import pytest
 from std.collections import FrozenList, FrozenOrderedDict
 
 from standards_python.languages.python import STANDARD_MODULES
-from standards_python.rules.module_reach import module_reaches
+from standards_python.rules.module_reach import IMPORT_THE_NAME, import_findings
 
 OWN: Final = "src/housestyle/shell/names.py"
 CHECKED: Final = "src/housestyle/shell/rules.py"
@@ -16,8 +16,8 @@ def reached(code: str) -> FrozenList[tuple[int, str]]:
     sources = FrozenOrderedDict.of({OWN: "", CHECKED: dedent(code)})
     return FrozenList(
         (finding.line, finding.message)
-        for path, finding in module_reaches(sources, standard=STANDARD_MODULES)
-        if path == CHECKED
+        for path, finding in import_findings(sources, standard=STANDARD_MODULES)
+        if path == CHECKED and finding.scope == IMPORT_THE_NAME
     )
 
 

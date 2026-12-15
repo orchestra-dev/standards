@@ -18,6 +18,7 @@ class RuffViolation:
     code: str | None
     name: str | None
     message: str
+    column: int | None = None
 
 
 def ruff_finding(found: RuffViolation) -> Finding:

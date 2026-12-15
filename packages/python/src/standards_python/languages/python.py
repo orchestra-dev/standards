@@ -103,6 +103,11 @@ from standards_python.languages.mutmut_recording import (
     recording_run,
 )
 from standards_python.languages.payloads import decode_pyproject
+from standards_python.languages.ruff_policy import (
+    ApiPolicy,
+    project_role,
+    scoped_findings,
+)
 from standards_python.languages.sourced import (
     PYPROJECT,
     SourceJudge,
@@ -114,7 +119,6 @@ from standards_python.languages.sourced import (
     sourced,
 )
 from standards_python.languages.tool_reports import (
-    ruff_findings,
     ruff_scanned,
     ruff_violations,
     type_findings,
@@ -389,6 +393,7 @@ def stale_ruff(
     *,
     defaults: str,
     sources: ReadableSequence[str],
+    policy: ApiPolicy,
 ) -> Outcome | Verdict:
     files = into(
         context,
@@ -422,10 +427,11 @@ def stale_ruff(
     )
     if isinstance(report, Err):
         return undecoded(context, check="lint", error=report.error)
+    scoped = scoped_findings(
+        context, report.value, policy=policy, deduplicate=False
+    )
     remaining = FrozenOrderedSet(
-        ownership_findings(
-            context, found=FrozenList(map(ruff_finding, report.value))
-        )
+        ownership_findings(context, found=FrozenList(map(ruff_finding, scoped)))
     )
     ran = RuffRun(
         scanned=ruff_scanned(
@@ -434,7 +440,7 @@ def stale_ruff(
         ),
         report=Ok(
             FrozenList(
-                item for item in report.value if ruff_finding(item) in remaining
+                item for item in scoped if ruff_finding(item) in remaining
             )
         ),
     )
@@ -453,6 +459,7 @@ def stale_ruff(
 class LintConfigs:
     excepted: str
     defaults: str
+    policy: ApiPolicy
 
 
 def lint_configs(
@@ -463,6 +470,9 @@ def lint_configs(
     loaded = pyproject_loaded(context.project)
     if isinstance(loaded, Err):
         return Err(loaded.error)
+    role = project_role(context, part=loaded.value)
+    if isinstance(role, Err):
+        return Err(role.error)
     shell = purity.effect_paths(loaded.value, paths=sources)
     excepted = config_line(context, shell=shell)
     if isinstance(excepted, Err):
@@ -470,7 +480,16 @@ def lint_configs(
     defaults = config_line(context, shell=shell, excepted=False)
     if isinstance(defaults, Err):
         return Err(defaults.error)
-    return Ok(LintConfigs(excepted=excepted.value, defaults=defaults.value))
+    return Ok(
+        LintConfigs(
+            excepted=excepted.value,
+            defaults=defaults.value,
+            policy=ApiPolicy(
+                role=role.value,
+                shell=FrozenOrderedSet(map(PurePosixPath, shell)),
+            ),
+        )
+    )
 
 
 def ruff_stale_of(
@@ -481,7 +500,12 @@ def ruff_stale_of(
 ) -> Outcome | Verdict:
     if configs.defaults == configs.excepted:
         return Outcome()
-    return stale_ruff(context, defaults=configs.defaults, sources=sources)
+    return stale_ruff(
+        context,
+        defaults=configs.defaults,
+        sources=sources,
+        policy=configs.policy,
+    )
 
 
 def ownership_findings(
@@ -505,14 +529,21 @@ def ownership_findings(
     )
 
 
-def lint_report(context: Context, *, status: int) -> Outcome | Verdict:
-    found = ruff_findings(
+def lint_report(
+    context: Context, *, status: int, policy: ApiPolicy
+) -> Outcome | Verdict:
+    found = ruff_violations(
         logged_text(context, name="ruff.json"),
         root=context.project,
     )
     if isinstance(found, Err):
         return undecoded(context, check="lint", error=found.error)
-    remaining = ownership_findings(context, found=found.value, enforce=True)
+    scoped = scoped_findings(
+        context, found.value, policy=policy, deduplicate=True
+    )
+    remaining = ownership_findings(
+        context, found=FrozenList(map(ruff_finding, scoped)), enforce=True
+    )
     cleared = status == 1 and found.value and not remaining
     return Outcome(
         findings=remaining,
@@ -527,7 +558,7 @@ def lint_judged(
     sources: ReadableSequence[str],
     status: int,
 ) -> Outcome | Verdict:
-    found = lint_report(context, status=status)
+    found = lint_report(context, status=status, policy=configs.policy)
     if isinstance(found, Verdict):
         return found
     stale = ruff_stale_of(context, configs=configs, sources=sources)
@@ -553,7 +584,7 @@ def relinted(context: Context, *, sources: ReadableSequence[str]) -> Verdict:
     )
     if status != 1:
         return exited(status, missing=NO_UVX)
-    found = lint_report(context, status=status)
+    found = lint_report(context, status=status, policy=configs.value.policy)
     if isinstance(found, Verdict):
         return found
     return told(

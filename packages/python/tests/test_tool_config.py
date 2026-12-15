@@ -72,7 +72,7 @@ def test_ruff_config_groups_rules_by_path() -> None:
 
 def test_ruff_config_lets_the_shell_take_effects() -> None:
     ignores = ruff_ignores(EMPTY_MAPPING, ("src/app/shell.py",))
-    assert ignores.get("src/app/shell.py") == ("TID251", "S404", "S603")
+    assert ignores.get("src/app/shell.py") == ("S404", "S603")
 
 
 def test_ruff_config_lets_the_companion_skip_its_ruff_rules() -> None:

@@ -16,6 +16,7 @@ from std.collections import FrozenList, FrozenOrderedSet
 lazy from checks.base.collections import Membership
 
 GUARDED_VENDOR_CALLS: Final = "guarded-vendor-calls"
+NO_COLLECTIONS_MODULE: Final = RuleId("no-collections-module")
 DISPATCH_ON_A_KIND_FIELD: Final = RuleId("dispatch-on-a-kind-field")
 MODULE_OBJECT_SENTINEL: Final = RuleId("module-object-sentinel")
 RECORD_TAGGED_UNION_DISCRIMINATOR: Final = RuleId(
@@ -48,7 +49,11 @@ def python_rule_is_known(rule: str, *, defined: Membership[RuleKey]) -> bool:
         case RuleKey(rule_id=rule_id) if rule_id == GUARDED_VENDOR_CALLS:
             return True
         case RuleKey() as key:
-            return key.rule_id in SYMBOL_RULE_IDS or key in defined
+            return (
+                key.rule_id == NO_COLLECTIONS_MODULE
+                or key.rule_id in SYMBOL_RULE_IDS
+                or key in defined
+            )
         case _:
             return True
 

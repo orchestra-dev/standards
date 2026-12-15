@@ -2,7 +2,7 @@ id: accept-abstract
 language: python
 severity: error
 message: "a parameter names a concrete container, so every caller has to build that one class"
-note: "accept the abstract type it reads through: `Sequence`, `Mapping`, or `OrderedSet` from `std.collections`"
+note: "accept the abstract type it reads through, such as `OrderedSequence`, `OrderedMapping`, or `OrderedSet` from `std.collections`"
 metadata:
   category: banned
   topic: types

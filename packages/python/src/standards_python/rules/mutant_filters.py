@@ -2,11 +2,12 @@ from ast import (
     AsyncFunctionDef,
     ClassDef,
     FunctionDef,
+    copy_location,
     parse,
     stmt,
     unparse,
 )
-from copy import replace
+from dataclasses import replace
 from types import CodeType
 from typing import Final, final
 lazy from collections.abc import Iterator
@@ -88,7 +89,21 @@ def original_of(name: str) -> str:
 
 
 def renamed(function: Function) -> str:
-    return unparse(replace(function, name=COMPILED_NAME))
+    constructor = (
+        AsyncFunctionDef
+        if isinstance(function, AsyncFunctionDef)
+        else FunctionDef
+    )
+    renamed = constructor(
+        name=COMPILED_NAME,
+        args=function.args,
+        body=function.body,
+        decorator_list=function.decorator_list,
+        returns=function.returns,
+        type_comment=function.type_comment,
+        type_params=function.type_params,
+    )
+    return unparse(copy_location(renamed, function))
 
 
 def canonical(value: object) -> Compiled:

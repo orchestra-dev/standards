@@ -27,6 +27,8 @@ PYPROJECT: Final = "pyproject.toml"
 LOCK: Final = at_root("uv.lock")
 NAMED: Final = nearest(PYPROJECT, "project", "name")
 PURE: Final = nearest(PYPROJECT, "tool", "standards", "pure")
+ROLE: Final = at_root(PYPROJECT, "tool", "standards", "role")
+PART_ROLE: Final = nearest(PYPROJECT, "tool", "standards", "role")
 CONTRACTS: Final = nearest(PYPROJECT, "tool", "importlinter")
 RUFF: Final = nearest(PYPROJECT, "tool", "ruff")
 
@@ -36,7 +38,15 @@ FORMAT: Final = Units(
     tool="ruff format",
 )
 LINT: Final = Units(
-    config=FrozenList((RUFF, EXCEPTED, NAMED, PURE, CONTRACTS)),
+    config=FrozenList((
+        RUFF,
+        EXCEPTED,
+        NAMED,
+        PURE,
+        CONTRACTS,
+        ROLE,
+        PART_ROLE,
+    )),
     tool="ruff check",
 )
 TYPES: Final = Units(
