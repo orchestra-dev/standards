@@ -14,6 +14,7 @@ from ast import (
     match_case,
     walk,
 )
+from enum import Enum
 from itertools import chain
 from typing import Final, final
 lazy from ast import Module, expr, stmt
@@ -55,12 +56,17 @@ class Member:
     name: str
 
 
+class ArmEffect(Enum):
+    RETURN = "return"
+    DISCARD = "discard"
+
+
 @final
 @record
 class Arm:
     key: str
     handler: SymbolFact | str
-    returns: bool
+    effect: ArmEffect
     arguments: FrozenList[str]
 
 
@@ -180,7 +186,11 @@ def arm_of(
             return Arm(
                 key=key,
                 handler=handler,
-                returns=isinstance(statement, Return),
+                effect=(
+                    ArmEffect.RETURN
+                    if isinstance(statement, Return)
+                    else ArmEffect.DISCARD
+                ),
                 arguments=FrozenList(
                     map(dump, chain(call.args, call.keywords))
                 ),
@@ -214,7 +224,7 @@ def table_dispatch(
         len(arms) == len(cases)
         and len(FrozenOrderedSet(arm.key for arm in arms)) == len(arms)
         and len(FrozenOrderedSet(arm.handler for arm in arms)) == len(arms)
-        and len(FrozenOrderedSet((arm.returns, arm.arguments) for arm in arms))
+        and len(FrozenOrderedSet((arm.effect, arm.arguments) for arm in arms))
         == 1
     )
 
