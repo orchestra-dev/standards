@@ -47,7 +47,9 @@ class Finding:
 
     def key(self) -> ExceptionKey:
         scope = self.scope
-        written = scope.dotted() if isinstance(scope, ItemName) else str(scope or "")
+        written = (
+            scope.dotted() if isinstance(scope, ItemName) else str(scope or "")
+        )
         return python_finding_key(self.code, scope=written)
 
 

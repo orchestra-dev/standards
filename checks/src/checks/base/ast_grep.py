@@ -363,10 +363,7 @@ def judged(
             entry
             for entry in exceptions.entries
             if entry.rule in scanned.rules
-            and any(
-                entry.path.matches(path)
-                for path in scanned.files
-            )
+            and any(entry.path.matches(path) for path in scanned.files)
         ),
         found=FrozenList(
             Finding(path=match.path, rule=match.rule, item=match.item)

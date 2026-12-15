@@ -1,6 +1,6 @@
 from ast import AnnAssign, ClassDef, walk
 from typing import Final
-lazy from collections.abc import Container, Mapping, Sequence
+lazy from collections.abc import Container, Iterator, Mapping, Sequence
 
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 lazy from checks.base.ast_grep import Match
@@ -16,12 +16,19 @@ TYPED_DICTS: Final = FrozenOrderedSet((
 ))
 
 
-def typed_dict_fields(text: str) -> FrozenOrderedSet[tuple[int, int]]:
-    return FrozenOrderedSet(
-        (field.lineno, field.col_offset)
+def typed_dicts(text: str) -> Iterator[ClassDef]:
+    return (
+        node
         for node in walk(parsed(text))
         if isinstance(node, ClassDef)
         and any(dotted(base) in TYPED_DICTS for base in node.bases)
+    )
+
+
+def typed_dict_fields(text: str) -> FrozenOrderedSet[tuple[int, int]]:
+    return FrozenOrderedSet(
+        (field.lineno, field.col_offset)
+        for node in typed_dicts(text)
         for field in node.body
         if isinstance(field, AnnAssign)
     )

@@ -1,5 +1,5 @@
-from pathlib import PurePosixPath
 from dataclasses import replace
+from pathlib import PurePosixPath
 lazy from collections.abc import Mapping, Sequence
 
 from checks.base import ast_grep, stale
@@ -45,7 +45,9 @@ def run(
         *module_reaches(sources, standard=standard),
     ))
     evidence = FrozenList(
-        stale.Finding(path=PurePosixPath(path), rule=judged.key(), item=judged.item)
+        stale.Finding(
+            path=PurePosixPath(path), rule=judged.key(), item=judged.item
+        )
         for path, judged in found
     )
     return concluded(

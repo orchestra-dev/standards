@@ -1332,7 +1332,9 @@ def rule_scans(
         ),
         Scan(
             config=Path(HOME, RULES_CORE_CONFIG).as_posix(),
-            files=FrozenList(map(PurePosixPath, purity.core_paths(declared, paths=files))),
+            files=FrozenList(
+                map(PurePosixPath, purity.core_paths(declared, paths=files))
+            ),
             names_items=False,
         ),
     ))

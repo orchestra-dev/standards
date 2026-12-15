@@ -53,7 +53,11 @@ def project_paths(
         FrozenOrderedSet((
             EXCEPTIONS,
             *configuration.project,
-            *(file for file in map(str, files) if is_source(configuration, file=file)),
+            *(
+                file
+                for file in map(str, files)
+                if is_source(configuration, file=file)
+            ),
         )),
     )
 
@@ -145,7 +149,9 @@ def definition_files(
             ),
             *FrozenOrderedSet(
                 PurePosixPath(rule).parent.as_posix()
-                for rule in ast_grep.rules(FrozenList(map(str, policy.files))).configs
+                for rule in ast_grep.rules(
+                    FrozenList(map(str, policy.files))
+                ).configs
             ),
         )),
         banned=banned,
@@ -307,7 +313,11 @@ def run(
         and not parsed_whole(sources.get(path))
     )
     raw = FrozenList(
-        Finding(path=PurePosixPath(source_path(issue)), rule=issue.rule, item=UNNAMED)
+        Finding(
+            path=PurePosixPath(source_path(issue)),
+            rule=issue.rule,
+            item=UNNAMED,
+        )
         for issue in source_issues
         if issue.rule
     )

@@ -6,7 +6,6 @@ lazy from pathlib import Path
 import checks.runtime.git
 import pytest
 from checks.runtime.process import SUBPROCESSES
-from standards_testkit.catalogued import fixture_files
 from standards_testkit.helpers import GIT
 from standards_testkit.shells import checked, real
 from std.collections import FrozenList, FrozenOrderedDict
@@ -21,6 +20,9 @@ class Case:
     dependencies: str = ""
 
 
+LIBRARY: Final = PurePosixPath("src/lib.rs")
+PASSING_SOURCE: Final = PurePosixPath("src/pass.rs")
+FAILING_SOURCE: Final = PurePosixPath("src/fail.rs")
 MODULES: Final = "pub mod fail;\npub mod pass;\n"
 MANIFEST: Final = """[package]
 name = "{name}"
@@ -39,27 +41,27 @@ publish = false
 
 CASES: Final = FrozenOrderedDict.of({
     "pub": Case(
-        files=fixture_files({
-            "src/lib.rs": (
+        files=FrozenOrderedDict.of({
+            LIBRARY: (
                 "mod fail;\nmod pass;\n\n"
                 "pub const fn seen(seq: u64) -> u64 {\n"
                 "    pass::seen(seq) + fail::seen(seq)\n}\n"
             ),
-            "src/pass.rs": "pub(crate) const fn seen(seq: u64) -> u64 {\n    seq\n}\n",
-            "src/fail.rs": "pub const fn seen(seq: u64) -> u64 {\n    seq\n}\n",
+            PASSING_SOURCE: "pub(crate) const fn seen(seq: u64) -> u64 {\n    seq\n}\n",
+            FAILING_SOURCE: "pub const fn seen(seq: u64) -> u64 {\n    seq\n}\n",
         }),
         findings=FrozenList(("src/fail.rs:1: unreachable_pub",)),
     ),
     "shadow": Case(
-        files=fixture_files({
-            "src/lib.rs": MODULES,
-            "src/pass.rs": (
+        files=FrozenOrderedDict.of({
+            LIBRARY: MODULES,
+            PASSING_SOURCE: (
                 "pub const fn sizes(name: &str, other: &str) -> usize {\n"
                 "    let first = name.len();\n"
                 "    let second = other.len();\n"
                 "    first + second\n}\n"
             ),
-            "src/fail.rs": (
+            FAILING_SOURCE: (
                 "pub const fn sizes(name: &str, other: &str) -> usize {\n"
                 "    let size = name.len();\n"
                 "    let first = size;\n"
@@ -70,12 +72,12 @@ CASES: Final = FrozenOrderedDict.of({
         findings=FrozenList(("src/fail.rs:4: clippy::shadow_unrelated",)),
     ),
     "catch-all": Case(
-        files=fixture_files({
-            "src/lib.rs": (
+        files=FrozenOrderedDict.of({
+            LIBRARY: (
                 f"{MODULES}\npub enum Light {{\n"
                 "    Red,\n    Amber,\n    Green,\n}\n"
             ),
-            "src/pass.rs": (
+            PASSING_SOURCE: (
                 "use crate::Light;\n\n"
                 "pub const fn wait(light: &Light) -> u8 {\n"
                 "    match light {\n"
@@ -84,7 +86,7 @@ CASES: Final = FrozenOrderedDict.of({
                 "        Light::Green => 0,\n"
                 "    }\n}\n"
             ),
-            "src/fail.rs": (
+            FAILING_SOURCE: (
                 "use crate::Light;\n\n"
                 "pub const fn wait(light: &Light) -> u8 {\n"
                 "    match light {\n"
@@ -98,14 +100,14 @@ CASES: Final = FrozenOrderedDict.of({
         )),
     ),
     "discard": Case(
-        files=fixture_files({
-            "src/lib.rs": MODULES,
-            "src/pass.rs": (
+        files=FrozenOrderedDict.of({
+            LIBRARY: MODULES,
+            PASSING_SOURCE: (
                 "use std::fmt::Write as _;\n\n"
                 "pub fn note(text: &mut String) {\n"
                 '    let _ = writeln!(text, "done");\n}\n'
             ),
-            "src/fail.rs": (
+            FAILING_SOURCE: (
                 "use std::fmt::Write as _;\n\n"
                 "pub fn note(text: &mut String) {\n"
                 '    writeln!(text, "done").ok();\n}\n'
@@ -117,16 +119,16 @@ CASES: Final = FrozenOrderedDict.of({
         )),
     ),
     "choose": Case(
-        files=fixture_files({
-            "src/lib.rs": MODULES,
-            "src/pass.rs": (
+        files=FrozenOrderedDict.of({
+            LIBRARY: MODULES,
+            PASSING_SOURCE: (
                 "pub fn sized(size: Option<u8>) -> u32 {\n"
                 "    match size {\n"
                 "        Some(value) => u32::from(value),\n"
                 "        None => 0,\n"
                 "    }\n}\n"
             ),
-            "src/fail.rs": (
+            FAILING_SOURCE: (
                 "pub fn sized(size: Option<u8>, parsed: Result<u8, u8>) -> Vec<u32> {\n"
                 "    let small = u32::from(size.is_some_and(|value| value < 2));\n"
                 "    vec![\n"
@@ -161,9 +163,9 @@ CASES: Final = FrozenOrderedDict.of({
         )),
     ),
     "for": Case(
-        files=fixture_files({
-            "src/lib.rs": MODULES,
-            "src/pass.rs": (
+        files=FrozenOrderedDict.of({
+            LIBRARY: MODULES,
+            PASSING_SOURCE: (
                 "use std::fmt::{self, Write};\n\n"
                 "pub fn record(sizes: &[u8], meter: &mut Vec<u8>) {\n"
                 "    for size in sizes {\n"
@@ -175,7 +177,7 @@ CASES: Final = FrozenOrderedDict.of({
                 "    }\n"
                 "    Ok(())\n}\n"
             ),
-            "src/fail.rs": (
+            FAILING_SOURCE: (
                 "use std::fmt::{self, Write};\n\n"
                 "pub fn record(sizes: &[u8], meter: &mut Vec<u8>) {\n"
                 "    sizes.iter().for_each(|size| meter.push(*size));\n}\n\n"
@@ -190,16 +192,16 @@ CASES: Final = FrozenOrderedDict.of({
         )),
     ),
     "split-at": Case(
-        files=fixture_files({
-            "src/lib.rs": MODULES,
-            "src/pass.rs": (
+        files=FrozenOrderedDict.of({
+            LIBRARY: MODULES,
+            PASSING_SOURCE: (
                 "pub const fn head(bytes: &[u8]) -> &[u8] {\n"
                 "    match bytes.split_at_checked(2) {\n"
                 "        Some((head, _)) => head,\n"
                 "        None => bytes,\n"
                 "    }\n}\n"
             ),
-            "src/fail.rs": (
+            FAILING_SOURCE: (
                 "pub const fn head(bytes: &[u8]) -> &[u8] {\n"
                 "    bytes.split_at(2).0\n}\n\n"
                 "pub const fn word(text: &str) -> &str {\n"
@@ -215,14 +217,14 @@ CASES: Final = FrozenOrderedDict.of({
         )),
     ),
     "readers": Case(
-        files=fixture_files({
-            "src/lib.rs": MODULES,
-            "src/pass.rs": (
+        files=FrozenOrderedDict.of({
+            LIBRARY: MODULES,
+            PASSING_SOURCE: (
                 "pub fn kind(message: &[u8]) -> Option<u16> {\n"
                 "    let (kind, _) = message.split_at_checked(2)?;\n"
                 "    Some(u16::from_be_bytes(kind.try_into().ok()?))\n}\n"
             ),
-            "src/fail.rs": (
+            FAILING_SOURCE: (
                 "use bytes::Buf;\n\n"
                 "pub fn kind(message: &[u8]) -> Option<u16> {\n"
                 "    let mut header = message;\n"
@@ -238,10 +240,10 @@ CASES: Final = FrozenOrderedDict.of({
         dependencies='bytes = "1"\n',
     ),
     "interior": Case(
-        files=fixture_files({
-            "src/lib.rs": MODULES,
-            "src/pass.rs": "pub struct Shared {\n    pub count: u64,\n}\n",
-            "src/fail.rs": (
+        files=FrozenOrderedDict.of({
+            LIBRARY: MODULES,
+            PASSING_SOURCE: "pub struct Shared {\n    pub count: u64,\n}\n",
+            FAILING_SOURCE: (
                 "pub struct Shared {\n"
                 "    pub count: tokio::sync::Mutex<u64>,\n"
                 "    pub names: tokio::sync::RwLock<u64>,\n"
@@ -266,14 +268,14 @@ CASES: Final = FrozenOrderedDict.of({
         ),
     ),
     "glob": Case(
-        files=fixture_files({
-            "src/lib.rs": MODULES,
-            "src/pass.rs": (
+        files=FrozenOrderedDict.of({
+            LIBRARY: MODULES,
+            PASSING_SOURCE: (
                 "use std::collections::BTreeSet;\n\n"
                 "pub const fn names() -> BTreeSet<u8> {\n"
                 "    BTreeSet::new()\n}\n"
             ),
-            "src/fail.rs": (
+            FAILING_SOURCE: (
                 "use std::collections::*;\n"
                 "use std::io::prelude::*;\n\n"
                 "pub const fn names() -> BTreeSet<u8> {\n"
@@ -288,9 +290,9 @@ CASES: Final = FrozenOrderedDict.of({
         )),
     ),
     "depth": Case(
-        files=fixture_files({
-            "src/lib.rs": MODULES,
-            "src/pass.rs": (
+        files=FrozenOrderedDict.of({
+            LIBRARY: MODULES,
+            PASSING_SOURCE: (
                 "pub fn first(rows: &[Vec<u8>]) -> u8 {\n"
                 "    for row in rows {\n"
                 "        if let Some(cell) = row.first() {\n"
@@ -299,7 +301,7 @@ CASES: Final = FrozenOrderedDict.of({
                 "    }\n"
                 "    0\n}\n"
             ),
-            "src/fail.rs": (
+            FAILING_SOURCE: (
                 "pub fn first(rows: &[Vec<u8>]) -> u8 {\n"
                 "    for row in rows {\n"
                 "        for cell in row {\n"
@@ -314,13 +316,13 @@ CASES: Final = FrozenOrderedDict.of({
         findings=FrozenList(("src/fail.rs:4: clippy::excessive_nesting",)),
     ),
     "params": Case(
-        files=fixture_files({
-            "src/lib.rs": MODULES,
-            "src/pass.rs": (
+        files=FrozenOrderedDict.of({
+            LIBRARY: MODULES,
+            PASSING_SOURCE: (
                 "pub fn sum(first: u8, second: u8, third: u8, fourth: u8) -> u32 {\n"
                 "    [first, second, third, fourth].into_iter().map(u32::from).sum()\n}\n"
             ),
-            "src/fail.rs": (
+            FAILING_SOURCE: (
                 "pub fn sum(\n"
                 "    first: u8,\n    second: u8,\n    third: u8,\n    fourth: u8,\n    fifth: u8,\n"
                 ") -> u32 {\n"
@@ -331,15 +333,15 @@ CASES: Final = FrozenOrderedDict.of({
         findings=FrozenList(("src/fail.rs:1: clippy::too_many_arguments",)),
     ),
     "bool": Case(
-        files=fixture_files({
-            "src/lib.rs": MODULES,
-            "src/pass.rs": (
+        files=FrozenOrderedDict.of({
+            LIBRARY: MODULES,
+            PASSING_SOURCE: (
                 "pub enum Liveness {\n    Live,\n    Ended,\n}\n\n"
                 "pub struct Session {\n    pub live: Liveness,\n}\n\n"
                 "pub const fn watched(live: Vec<bool>) -> Vec<bool> {\n"
                 "    live\n}\n"
             ),
-            "src/fail.rs": (
+            FAILING_SOURCE: (
                 "pub struct Session {\n    pub live: bool,\n}\n\n"
                 "pub const fn verbosity(verbose: bool) -> u8 {\n"
                 "    if verbose { 2 } else { 1 }\n}\n"

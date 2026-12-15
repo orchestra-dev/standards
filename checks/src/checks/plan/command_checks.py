@@ -134,9 +134,11 @@ def place(text: str) -> PurePosixPath | None:
 
 def places(value: Sequence[str] | None) -> FrozenList[Place] | None:
     named = texts(value)
-    if named is None:
-        return None
-    return FrozenList(place(text) or InvalidPlace(text=text) for text in named)
+    return (
+        FrozenList(place(text) or InvalidPlace(text=text) for text in named)
+        if named is not None
+        else None
+    )
 
 
 def located(value: Sequence[Place] | None) -> FrozenList[PurePosixPath]:

@@ -12,7 +12,9 @@ lazy from checks.base.values import Outcome
 NO_FILES: Final[FrozenOrderedDict[PurePosixPath, str]] = FrozenOrderedDict()
 
 
-def fixture_files(files: Mapping[str, str]) -> FrozenOrderedDict[PurePosixPath, str]:
+def fixture_files(
+    files: Mapping[str, str],
+) -> FrozenOrderedDict[PurePosixPath, str]:
     return FrozenOrderedDict(
         (PurePosixPath(path), text) for path, text in files.items()
     )

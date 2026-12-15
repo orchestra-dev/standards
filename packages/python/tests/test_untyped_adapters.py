@@ -3,10 +3,10 @@ from typing import Final
 import pytest
 from checks.base.schema import EMPTY_MAPPING
 from checks.rules.repository.policy import Policy
-from standards_python.rules.drift import PYTHON
 from standards_testkit.helpers import entry, posix_paths
 from std.collections import FrozenList, FrozenOrderedDict
 
+from standards_python.rules.drift import PYTHON
 from tests.texts import policy_run
 
 PATH: Final = "src/settings.py"

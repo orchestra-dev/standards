@@ -1239,7 +1239,9 @@ def rule_scans(context: Context) -> FrozenList[Scan]:
         ),
         Scan(
             config=tsx_config(context),
-            files=FrozenList(PurePosixPath(path) for path in scripts if path.endswith(".tsx")),
+            files=FrozenList(
+                PurePosixPath(path) for path in scripts if path.endswith(".tsx")
+            ),
             names_items=False,
         ),
     ))

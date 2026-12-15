@@ -2,12 +2,12 @@ from typing import Final
 
 import pytest
 from checks.rules.repository.policy import Policy, paths
-from standards_rust.rules.drift import RUST
-from standards_rust.rules.policy import INLINE_TESTS, WRAPPED_TESTS
 from standards_testkit.fixes import assert_names_the_fix
 from standards_testkit.helpers import entry, lines, load, posix_paths
 from std.collections import FrozenList, FrozenOrderedDict
 
+from standards_rust.rules.drift import RUST
+from standards_rust.rules.policy import INLINE_TESTS, WRAPPED_TESTS
 from tests.texts import policy_run
 
 STD: Final = "C:/standards"
