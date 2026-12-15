@@ -175,8 +175,8 @@ def command_check_table(fields: CommandCheckFields) -> CommandCheckTable:
         name=fields.get("name"),
         command=optional(fields.get("command")),
         tools=optional(fields.get("tools", ())),
-        reads=optional(places(fields.get("reads", ()))),
-        paths=optional(places(fields.get("paths", ()))),
+        reads=optional(places(fields.get("reads", FrozenList[str]()))),
+        paths=optional(places(fields.get("paths", FrozenList[str]()))),
         packages=optional(fields.get("packages", ())),
         unknown=FrozenList(
             key for key in fields if key not in COMMAND_CHECK_KEYS
