@@ -9,7 +9,7 @@ lazy from checks.base.pins import Pins
 lazy from checks.plan.tools import Tool
 
 PROPTEST: Final = "PROPTEST_CASES"
-PROPTEST_CASES: Final = FrozenOrderedDict({PROPTEST: "1024"})
+PROPTEST_CASES: Final = FrozenOrderedDict.of({PROPTEST: "1024"})
 LIBRARY: Final = "lib.rs"
 SOURCES: Final = "src"
 NEXTEST: Final = "nextest"

@@ -39,7 +39,7 @@ STANDARDS: Final = next(
 
 
 def git_environment(path: str = defpath) -> FrozenOrderedDict[str, str]:
-    return FrozenOrderedDict({
+    return FrozenOrderedDict.of({
         "PATH": path,
         "GIT_CONFIG_GLOBAL": devnull,
         "GIT_CONFIG_NOSYSTEM": "1",
@@ -100,7 +100,7 @@ def pinned(changed: Mapping[PinName, str], *, base: Pins = PINS) -> Pins:
 
 
 def decode_json[T](text: str, *, schema: type[T]) -> T:
-    return ok(decode.decoded_json(text, schema=schema))
+    return ok(decode.decoded_json(text, schema))
 
 
 def as_json(value: Mapping[str, object]) -> Mapping[str, JsonValue]:
@@ -108,7 +108,7 @@ def as_json(value: Mapping[str, object]) -> Mapping[str, JsonValue]:
 
 
 def decode_toml[T](text: str, *, schema: type[T]) -> T:
-    return ok(decode.decoded_toml(text, schema=schema))
+    return ok(decode.decoded_toml(text, schema))
 
 
 def manifests(

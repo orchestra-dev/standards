@@ -1,18 +1,16 @@
 from dataclasses import field
-from difflib import SequenceMatcher
 from pathlib import PurePosixPath
 from typing import Final, final
 lazy from collections.abc import Mapping, Sequence
 
 from checks.base import values
 from checks.base.imports import source
-from checks.base.mutation import Fate, Tally, tallied
+from checks.base.mutation import Candidate, Fate, Tally, tallied
 from checks.base.values import Outcome
 from std.collections import (
     FrozenList,
     FrozenOrderedDict,
     FrozenOrderedSet,
-    OrderedSet,
 )
 from std.record import record
 from std.result import Err, Ok, Result, collected
@@ -20,6 +18,8 @@ from std.schema import Malformed
 lazy from checks.plan.declaration import Definition
 
 KILLED: Final = "killed"
+KILLED_BY_TYPES: Final = 37
+TYPES_STATUS: Final = "killed by types"
 
 
 CLASS_SEPARATOR: Final = "\u01c1"
@@ -57,20 +57,62 @@ def mutant_patterns(definitions: Sequence[Definition]) -> FrozenList[str]:
 @record
 class MutmutMetadata:
     exit_code_by_key: Mapping[str, int | None]
+    durations_by_key: Mapping[str, float] = field(
+        default_factory=FrozenOrderedDict[str, float]
+    )
+
+
+@final
+@record
+class MutationChange:
+    before: str
+    after: str
+    line: int
+    column: int
+
+
+def mutation_order(
+    item: tuple[str, MutationChange],
+) -> tuple[tuple[int, int], int]:
+    key, change = item
+    _, _, number = key.rpartition(NUMBERED)
+    return (change.line, change.column), int(number)
+
+
+def mutation_candidates(
+    definition: Definition,
+    *,
+    changes: Mapping[str, MutationChange],
+) -> FrozenList[Candidate]:
+    prefix = mutant_prefix(definition)
+    matched = (
+        (key, change)
+        for key, change in changes.items()
+        if prefix is not None and key.startswith(prefix)
+    )
+    return FrozenList(
+        Candidate(
+            key=key,
+            scope=definition.scope,
+            replaced=change.before,
+            replacement=change.after,
+        )
+        for key, change in sorted(matched, key=mutation_order)
+    )
 
 
 def mutant_metadata(path: str) -> str:
     return f"mutants/{path}.meta"
 
 
-def mutant_diffs(path: str) -> str:
-    return f"mutants/{path}.diffs"
+def mutant_changes(path: str) -> str:
+    return f"mutants/{path}.changes"
 
 
 STATUS_BY_EXIT_CODE: Final[FrozenOrderedDict[int | None, str]] = (
-    FrozenOrderedDict({
+    FrozenOrderedDict.of({
         1: KILLED,
-        3: KILLED,
+        3: "pytest error",
         0: "survived",
         5: "no tests",
         2: "check was interrupted by user",
@@ -79,7 +121,7 @@ STATUS_BY_EXIT_CODE: Final[FrozenOrderedDict[int | None, str]] = (
         34: "skipped",
         35: "suspicious",
         36: "timeout",
-        37: "caught by type check",
+        KILLED_BY_TYPES: TYPES_STATUS,
         -24: "timeout",
         24: "timeout",
         152: "timeout",
@@ -88,23 +130,21 @@ STATUS_BY_EXIT_CODE: Final[FrozenOrderedDict[int | None, str]] = (
         -9: "segfault",
     })
 )
-FATE_BY_STATUS: Final[FrozenOrderedDict[str, Fate]] = FrozenOrderedDict({
+FATE_BY_STATUS: Final[FrozenOrderedDict[str, Fate]] = FrozenOrderedDict.of({
     KILLED: "killed",
-    "timeout": "killed",
-    "segfault": "killed",
-    "caught by type check": "killed",
+    TYPES_STATUS: "killed",
     "survived": "survived",
-    "suspicious": "survived",
     "no tests": "uncovered",
 })
 INCOMPLETE: Final = FrozenOrderedSet((
+    "pytest error",
     "not checked",
     "check was interrupted by user",
     "skipped",
+    "timeout",
+    "segfault",
+    "suspicious",
 ))
-
-TEXT: Final = FrozenOrderedSet(("STRING", "FSTRING_MIDDLE", "TSTRING_MIDDLE"))
-LAYOUT: Final = FrozenOrderedSet(("NL", "NEWLINE", "COMMENT", "ENDMARKER"))
 
 
 def status_of(code: int | None) -> str:
@@ -113,47 +153,9 @@ def status_of(code: int | None) -> str:
 
 @final
 @record
-class Lexeme:
-    kind: str
-    text: str
-
-
-def diff_side(diff: str, *, marker: str) -> str:
-    return "".join(
-        f"{line[1:].lstrip()}\n"
-        for line in diff.splitlines()[2:]
-        if line[:1] in {" ", marker}
-    )
-
-
-def code(lexemes: Sequence[Lexeme]) -> FrozenList[Lexeme]:
-    return FrozenList(lexeme for lexeme in lexemes if lexeme.kind not in LAYOUT)
-
-
-def rewords(before: Sequence[Lexeme], *, after: Sequence[Lexeme]) -> bool:
-    old, new = code(before), code(after)
-    changes = FrozenList(
-        (tag, (*old[i1:i2], *new[j1:j2]))
-        for tag, i1, i2, j1, j2 in SequenceMatcher(
-            None,
-            old,
-            new,
-            autojunk=False,
-        ).get_opcodes()
-        if tag != "equal"
-    )
-    return bool(changes) and all(
-        tag == "replace" and all(lexeme.kind in TEXT for lexeme in lexemes)
-        for tag, lexemes in changes
-    )
-
-
-@final
-@record
 class MutmutResult:
     key: str
     status: str
-    reworded: bool = False
 
     def text(self) -> str:
         return f"{self.key}: {self.status}"
@@ -162,7 +164,7 @@ class MutmutResult:
         return self.status in INCOMPLETE
 
     def fate(self) -> Fate | None:
-        return None if self.reworded else FATE_BY_STATUS.get(self.status)
+        return FATE_BY_STATUS.get(self.status)
 
     def missed(self) -> bool:
         return self.incomplete() or self.fate() in {"survived", "uncovered"}
@@ -172,20 +174,16 @@ class MutmutResult:
 @record
 class MutmutRun:
     metadata: Mapping[str, Result[MutmutMetadata, Malformed]]
-    reworded: FrozenOrderedSet[str] = field(
-        default_factory=FrozenOrderedSet[str],
-    )
 
 
 def function_results(
     codes: Mapping[str, int | None],
     *,
     definition: Definition,
-    reworded: OrderedSet[str],
 ) -> FrozenList[MutmutResult]:
     prefix = mutant_prefix(definition)
     return FrozenList(
-        MutmutResult(key=key, status=status_of(code), reworded=key in reworded)
+        MutmutResult(key=key, status=status_of(code))
         for key, code in codes.items()
         if prefix is not None and key.startswith(prefix)
     )
@@ -197,6 +195,7 @@ class FunctionScore:
     definition: Definition
     tally: Tally
     missed: FrozenList[MutmutResult]
+    killed_by_types: int = 0
 
     def unjudged(self) -> FrozenList[MutmutResult]:
         return FrozenList(
@@ -207,7 +206,12 @@ class FunctionScore:
         return not self.unjudged()
 
     def line(self) -> str:
-        return f"{self.definition.scope}: {self.tally.text()}"
+        typed = (
+            f" ({self.killed_by_types} killed by types)"
+            if self.killed_by_types
+            else ""
+        )
+        return f"{self.definition.scope}: {self.tally.text()}{typed}"
 
 
 def function_score(
@@ -221,6 +225,9 @@ def function_score(
             FrozenList(fate for result in results if (fate := result.fate())),
         ),
         missed=FrozenList(result for result in results if result.missed()),
+        killed_by_types=sum(
+            result.status == TYPES_STATUS for result in results
+        ),
     )
 
 
@@ -248,7 +255,6 @@ def judge_mutmut(
                 function_results(
                     codes,
                     definition=definition,
-                    reworded=ran.reworded,
                 ),
                 definition=definition,
             )
@@ -279,6 +285,11 @@ def failing_findings(score: FunctionScore) -> FrozenList[values.Finding]:
 
 def mutmut_outcome(scores: Sequence[FunctionScore]) -> Outcome:
     return Outcome(
+        survivors=FrozenOrderedDict(
+            (score.definition.scope, score.tally.survived)
+            for score in scores
+            if score.passes()
+        ),
         lines=FrozenList((
             *(score.line() for score in scores),
             *(result.text() for score in scores for result in score.missed),

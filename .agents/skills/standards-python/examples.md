@@ -78,7 +78,7 @@ Passes:
 
 ```python
 def f(key, flag):
-    return FrozenOrderedDict({key: 1 if flag else 2})
+    return FrozenOrderedDict.of({key: 1 if flag else 2})
 ```
 
 ## `declarations-are-final`
@@ -152,10 +152,10 @@ Passes:
 ```python
 def counted(rows: Sequence[int]) -> None:
     listed = (1, 2)
-    mapped = FrozenOrderedDict({"one": 1})
+    mapped = FrozenOrderedDict.of({"one": 1})
     setted = FrozenOrderedSet((1, 2))
     doubled = FrozenList(row * 2 for row in rows)
-    keyed = FrozenOrderedDict({row: row for row in rows})
+    keyed = FrozenOrderedDict.of({row: row for row in rows})
     unique = FrozenOrderedSet(row for row in rows)
     print(listed, mapped, setted, doubled, keyed, unique)
 ```
@@ -1584,26 +1584,6 @@ class Journal:
         return self._entries
 ```
 
-## `dispatch-on-a-kind-field`
-
-Fails:
-
-```python
-def members(symbol: Symbol) -> bool:
-    return symbol.kind is SymbolKind.CLASS
-```
-
-Passes:
-
-```python
-def render(aspect: Aspect) -> str:
-    match aspect:
-        case Aspect.BODY:
-            return "body"
-        case _:
-            return "head"
-```
-
 ## `function-with-many-type-guards`
 
 Fails:
@@ -1918,32 +1898,6 @@ class A:
         return self.conn
 ```
 
-## `record-tagged-union-discriminator`
-
-Fails:
-
-```python
-from std.record import record
-
-
-@record
-class Shape:
-    kind: str
-    radius: float | None = None
-    side: None | float = None
-```
-
-Passes:
-
-```python
-from std.record import record
-
-
-@record
-class Circle:
-    radius: float
-```
-
 ## `redundant-coerce-to-str`
 
 Fails:
@@ -2046,24 +2000,6 @@ Rate = NewType("Rate", Decimal)
 
 def discounted(total: Money, *, rate: Rate) -> Money:
     return Money(total * (1 - rate))
-```
-
-## `specialise-the-call`
-
-Fails:
-
-```python
-def searched() -> object:
-    nothing: Jump[range] = Jump(found=(), resume=0)
-    return nothing
-```
-
-Passes:
-
-```python
-def searched() -> object:
-    nothing = Jump[range](found=(), resume=0)
-    return nothing
 ```
 
 ## `stream-is-an-iterator`
@@ -2820,7 +2756,7 @@ Passes:
 
 ```python
 def f(words):
-    return FrozenOrderedDict(Counter(words))
+    return FrozenOrderedDict.of(Counter(words))
 ```
 
 ## `manual-find-return-none`
@@ -2941,7 +2877,7 @@ def f(codes):
 Passes:
 
 ```python
-LABELS = FrozenOrderedDict({1: "one", 2: "two", 3: "three"})
+LABELS = FrozenOrderedDict.of({1: "one", 2: "two", 3: "three"})
 
 
 def f(codes):

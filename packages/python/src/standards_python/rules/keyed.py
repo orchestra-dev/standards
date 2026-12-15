@@ -59,7 +59,7 @@ def strings(tree: Module) -> FrozenOrderedSet[str]:
 
 
 def keyed(sources: Mapping[str, str]) -> FrozenOrderedSet[KeyedField]:
-    trees = FrozenOrderedDict({
+    trees = FrozenOrderedDict.of({
         path: parse(text) for path, text in sources.items()
     })
     named = FrozenOrderedSet(

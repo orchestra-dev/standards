@@ -41,7 +41,7 @@ remote = { git = "https://example.com/remote" }
 
 
 def test_dependency_roots_follow_path_and_workspace_sources() -> None:
-    members = FrozenOrderedDict({"member-one": "/ws/one", "other": "/ws/x"})
+    members = FrozenOrderedDict.of({"member-one": "/ws/one", "other": "/ws/x"})
     assert dependency_roots(SOURCED, members) == (
         "../near",
         "/ws/one",

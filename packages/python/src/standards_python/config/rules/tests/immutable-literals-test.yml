@@ -3,10 +3,10 @@ valid:
   - |
     def counted(rows: Sequence[int]) -> None:
         listed = (1, 2)
-        mapped = FrozenOrderedDict({"one": 1})
+        mapped = FrozenOrderedDict.of({"one": 1})
         setted = FrozenOrderedSet((1, 2))
         doubled = FrozenList(row * 2 for row in rows)
-        keyed = FrozenOrderedDict({row: row for row in rows})
+        keyed = FrozenOrderedDict.of({row: row for row in rows})
         unique = FrozenOrderedSet(row for row in rows)
         print(listed, mapped, setted, doubled, keyed, unique)
   - |
@@ -40,12 +40,12 @@ valid:
         return row in {1, 2} or row not in {3}
   - |
     def merged(base: Mapping[str, int], names: Sequence[str]) -> Mapping[str, int]:
-        return FrozenOrderedDict({**base, **{name: 1 for name in names}})
+        return FrozenOrderedDict.of({**base, **{name: 1 for name in names}})
   - "listed = FrozenList((*[1, 2], 3))"
   - |
     def checked(rows: Mapping[str, Sequence[int]]) -> None:
-        assert rows == FrozenOrderedDict({"one": [1, 2]})
-        assert rows != FrozenOrderedDict({"two": [row for row in range(2)]})
+        assert rows == FrozenOrderedDict.of({"one": [1, 2]})
+        assert rows != FrozenOrderedDict.of({"two": [row for row in range(2)]})
         assert counted([1, 2]) == Counted(rows=[1, 2])
   - |
     import pygit2

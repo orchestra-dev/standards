@@ -58,11 +58,11 @@ def findings(
     path: str = "src/app/core/m.py",
     exceptions: str | None = None,
 ) -> FrozenList[str]:
-    texts = FrozenOrderedDict({
+    texts = FrozenOrderedDict.of({
         "pyproject.toml": PYPROJECT,
         path: code,
         **(
-            FrozenOrderedDict({"exceptions.toml": exceptions})
+            FrozenOrderedDict.of({"exceptions.toml": exceptions})
             if exceptions is not None
             else EMPTY_MAPPING
         ),
@@ -281,7 +281,7 @@ def test_classes_and_fields_take_only_data() -> None:
 
 
 def test_ports_defined_in_the_core() -> None:
-    texts = FrozenOrderedDict({
+    texts = FrozenOrderedDict.of({
         "pyproject.toml": PYPROJECT,
         "src/app/core/ports.py": (
             "class Store(Protocol): ...\n"
@@ -304,7 +304,7 @@ def test_ports_defined_in_the_core() -> None:
 
 
 def test_a_callback_protocol_is_not_a_port() -> None:
-    texts = FrozenOrderedDict({
+    texts = FrozenOrderedDict.of({
         "pyproject.toml": PYPROJECT,
         "src/app/core/ports.py": (
             "class Judge(Protocol):\n"
@@ -425,7 +425,7 @@ def test_a_bare_rule_leaves_other_rules() -> None:
 
 
 def test_summary() -> None:
-    texts = FrozenOrderedDict({
+    texts = FrozenOrderedDict.of({
         "pyproject.toml": PYPROJECT,
         "src/app/core/m.py": "import os\n",
     })
@@ -435,7 +435,7 @@ def test_summary() -> None:
     assert outcome.status == 1
     clean = checked(
         ("src/app/core/m.py",),
-        texts | FrozenOrderedDict({"src/app/core/m.py": ""}),
+        texts | FrozenOrderedDict.of({"src/app/core/m.py": ""}),
     )
     assert FrozenList(clean.lines) == ("All checks passed",)
     assert clean.status == 0
@@ -470,7 +470,7 @@ def test_a_bad_string_annotation_does_not_hide_the_rest() -> None:
 
 
 def test_syntax_errors_name_the_file() -> None:
-    texts = FrozenOrderedDict({
+    texts = FrozenOrderedDict.of({
         "pyproject.toml": PYPROJECT,
         "src/app/core/m.py": "def (:\n",
     })
@@ -490,7 +490,7 @@ def test_a_dependency_s_declared_core_is_trusted() -> None:
     code = "from lib.core import x\nfrom lib.shell import y\n"
     outcome = purity_run(
         PYPROJECT,
-        FrozenOrderedDict({"src/app/core/m.py": code}),
+        FrozenOrderedDict.of({"src/app/core/m.py": code}),
         load(None),
         ("lib.core",),
     )
@@ -502,7 +502,7 @@ def test_a_dependency_s_declared_core_is_trusted() -> None:
 def listed(pure: str, code: str, trusted: Sequence[str] = ()) -> Outcome:
     return purity_run(
         f"{PYPROJECT}\n[tool.standards]\npure = {pure}\n",
-        FrozenOrderedDict({"src/app/core/m.py": code}),
+        FrozenOrderedDict.of({"src/app/core/m.py": code}),
         load(None),
         trusted,
     )

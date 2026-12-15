@@ -24,16 +24,16 @@ def entry(
     name: str | None = None,
     **extra: object,
 ) -> Mapping[str, object]:
-    return FrozenOrderedDict({
+    return FrozenOrderedDict.of({
         "crate_id": 0,
         "name": name,
-        "span": FrozenOrderedDict({
+        "span": FrozenOrderedDict.of({
             "filename": "src/lib.rs",
             "begin": FrozenList((3, 1)),
             "end": FrozenList((5, 2)),
         }),
         "visibility": "public",
-        "inner": FrozenOrderedDict({kind: details}),
+        "inner": FrozenOrderedDict.of({kind: details}),
         **extra,
     })
 
@@ -42,7 +42,9 @@ def listed(index: Mapping[str, object]) -> Sequence[PublicItem]:
     document = ok(
         decode_public(
             dumps(
-                FrozenOrderedDict({"index": FrozenOrderedDict({**index})}),
+                FrozenOrderedDict.of({
+                    "index": FrozenOrderedDict.of({**index})
+                }),
                 default=dict,
             ),
         ),
@@ -54,17 +56,17 @@ def listed(index: Mapping[str, object]) -> Sequence[PublicItem]:
     "span",
     FrozenList((
         None,
-        FrozenOrderedDict({
+        FrozenOrderedDict.of({
             "filename": "/rustc/src/lib.rs",
             "begin": FrozenList((3, 1)),
         }),
-        FrozenOrderedDict({"filename": "src/lib.rs", "begin": FrozenList()}),
+        FrozenOrderedDict.of({"filename": "src/lib.rs", "begin": FrozenList()}),
     )),
 )
 def test_an_item_outside_the_crate_s_files_is_not_listed(span: object) -> None:
     assert (
         listed(
-            FrozenOrderedDict({
+            FrozenOrderedDict.of({
                 "1": entry("function", EMPTY_MAPPING, "f", span=span),
             }),
         )
@@ -74,41 +76,41 @@ def test_an_item_outside_the_crate_s_files_is_not_listed(span: object) -> None:
 
 def test_an_item_names_its_file_and_lines() -> None:
     assert listed(
-        FrozenOrderedDict({"1": entry("function", EMPTY_MAPPING)}),
+        FrozenOrderedDict.of({"1": entry("function", EMPTY_MAPPING)}),
     ) == (
         PublicItem(name="", path=PurePosixPath("src/lib.rs"), begin=3, end=5),
     )
 
 
 def test_members_are_listed_under_their_owner() -> None:
-    slots = FrozenOrderedDict({
+    slots = FrozenOrderedDict.of({
         "path": "crate::store::Slots",
-        "args": FrozenOrderedDict({
-            "angle_bracketed": FrozenOrderedDict({
+        "args": FrozenOrderedDict.of({
+            "angle_bracketed": FrozenOrderedDict.of({
                 "args": FrozenList((
-                    FrozenOrderedDict({
-                        "type": FrozenOrderedDict({
-                            "slice": FrozenOrderedDict({"primitive": "u8"}),
+                    FrozenOrderedDict.of({
+                        "type": FrozenOrderedDict.of({
+                            "slice": FrozenOrderedDict.of({"primitive": "u8"}),
                         }),
                     }),
                 )),
             }),
         }),
     })
-    index = FrozenOrderedDict({
+    index = FrozenOrderedDict.of({
         "1": entry(
             "struct",
-            FrozenOrderedDict({
-                "kind": FrozenOrderedDict({
-                    "plain": FrozenOrderedDict({"fields": FrozenList((2,))}),
+            FrozenOrderedDict.of({
+                "kind": FrozenOrderedDict.of({
+                    "plain": FrozenOrderedDict.of({"fields": FrozenList((2,))}),
                 }),
             }),
         ),
         "2": entry("struct_field", EMPTY_MAPPING, "x"),
         "3": entry(
             "impl",
-            FrozenOrderedDict({
-                "for": FrozenOrderedDict({"resolved_path": slots}),
+            FrozenOrderedDict.of({
+                "for": FrozenOrderedDict.of({"resolved_path": slots}),
                 "items": FrozenList((4,)),
             }),
             visibility="default",
@@ -116,9 +118,9 @@ def test_members_are_listed_under_their_owner() -> None:
         "4": entry("function", EMPTY_MAPPING, "get"),
         "5": entry(
             "impl",
-            FrozenOrderedDict({
-                "for": FrozenOrderedDict({
-                    "resolved_path": FrozenOrderedDict({"path": "Plain"}),
+            FrozenOrderedDict.of({
+                "for": FrozenOrderedDict.of({
+                    "resolved_path": FrozenOrderedDict.of({"path": "Plain"}),
                 }),
                 "items": FrozenList((6,)),
             }),
@@ -127,7 +129,7 @@ def test_members_are_listed_under_their_owner() -> None:
         "6": entry("function", EMPTY_MAPPING, "new"),
         "7": entry(
             "impl",
-            FrozenOrderedDict({"for": None}),
+            FrozenOrderedDict.of({"for": None}),
             visibility="default",
         ),
     })
@@ -140,7 +142,7 @@ def test_members_are_listed_under_their_owner() -> None:
 
 
 def test_read_public_names_an_unread_format() -> None:
-    records: Records = FrozenOrderedDict({
+    records: Records = FrozenOrderedDict.of({
         Wanted(schema=RUSTDOC_ENVELOPE, text="doc.json"): Ok(
             RustdocEnvelope(format_version=1),
         ),

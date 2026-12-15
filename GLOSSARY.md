@@ -1,23 +1,18 @@
 # Glossary
 
-**Core**:
-The pure layer of a project: packages that take and return data and run no effects. A core function may return an effect description, and the shell runs it.
+**Core**: The pure layer of a project: packages that take and return data and run no effects. A core function may return an effect description, and the shell runs it.
 _Avoid_: domain, model, lib
 
-**Shell**:
-The imperative layer of a project: binaries and packages that perform effects and call the core. In TypeScript, the code that runs Effect.
+**Shell**: The imperative layer of a project: binaries and packages that perform effects and call the core. In TypeScript, the code that runs Effect.
 _Avoid_: boundary, adapter, infrastructure
 
-**UI**:
-The browser layer of a TypeScript project: React packages that render views and run their effects in atoms. Like the shell, it calls the core and the core never calls it.
+**UI**: The browser layer of a TypeScript project: React packages that render views and run their effects in atoms. Like the shell, it calls the core and the core never calls it.
 _Avoid_: frontend, client, view layer
 
-**Contract**:
-A core definition both the shell and the UI build on: the Schemas and `HttpApi` or `Rpc` group definitions of what crosses between them.
+**Contract**: A core definition both the shell and the UI build on: the Schemas and `HttpApi` or `Rpc` group definitions of what crosses between them.
 _Avoid_: interface, DTO, API types
 
-**View model**:
-The data a core function computes for a component to render, so that the component holds no logic of its own.
+**View model**: The data a core function computes for a component to render, so that the component holds no logic of its own.
 _Avoid_: presenter, props mapper
 
 **Rule**: A statement code must meet, such as a ruff code or an ast-grep rule id. An exception names the rule it waives.
@@ -25,15 +20,19 @@ _Avoid_: presenter, props mapper
 **Item name**: The dotted path of the named items around a finding, outermost first, such as `Store.load`. An impl's trait sits under the impl's type, as in `Config.Deserialize`, and an outer attribute or decorator belongs to the item it precedes. Rust's and TypeScript's `item` ast-grep rules find the items; Python's come from its own parser, so `unused` and the rules name a Python item alike. A finding outside every item, or from a rule that names none, is unnamed. An exception with a `names` list excuses only the findings at those item names.
 
 **Check**: A named step that a language runs over a part, such as `lint` or `test`. It judges one or more rules.
-_Avoid_: unit, suite
+_Avoid_: suite
 
 **Part**: A folder that `checks.toml` declares with its language and, if it names them, the checks it runs.
 
-**Pass**: A Git note recording that a check passed over a scope, keyed by the digest of the inputs it read.
+**Unit**: A check applied to one subject, such as a source file or a test function.
 
-**Run**: `checks run [PART...]` runs each check of the parts that has no pass at its key, and records a pass for each that passes.
+**Key**: The identifier librarian computes for a unit and its inputs. A change to those inputs changes the key.
+
+**Pass**: A recorded successful outcome for a unit at a particular key.
+
+**Run**: `checks run [PART...]` runs the units that lack a pass for their key and records each successful outcome.
 _Avoid_: gate, tier
 
 **Fix**: `checks fix [PART...]` runs the fix of each check of the parts that declares one, such as `format`, with the tools and config the check runs, and records nothing.
 
-**Verify**: `checks verify` runs nothing and fails, naming each check that has no pass at its key.
+**Verify**: `checks verify` looks up each unit's key and fails if any pass is missing.

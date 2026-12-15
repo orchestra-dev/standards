@@ -15,6 +15,7 @@ CEILING: Final = 3600
 HOUR: Final = 3600
 MINUTE: Final = 60
 LINE_SECONDS: Final = 4
+MUTATION_BATCH_SECONDS: Final = 900
 OVER: Final = "over budget"
 UNMEASURED: Final = "not measured"
 
@@ -25,19 +26,19 @@ def budget_of(last: int | None, *, ceiling: int) -> int:
     return min(max(last * MULTIPLE, FLOOR), ceiling)
 
 
-def scaled_budget(lines: int, *, jobs: int) -> int:
-    return FLOOR + lines * LINE_SECONDS // max(jobs, 1)
+def scaled_budget(work: int, *, jobs: int) -> int:
+    return FLOOR + work // max(jobs, 1)
 
 
 def batch_room(ceiling: int, *, jobs: int) -> int:
-    return max(ceiling - FLOOR, 0) * max(jobs, 1) // LINE_SECONDS
+    return max(min(ceiling, MUTATION_BATCH_SECONDS) - FLOOR, 0) * max(jobs, 1)
 
 
 @final
 @record
 class Batch[T]:
     units: FrozenList[T]
-    lines: int
+    work: int
 
 
 def packed[T](
@@ -46,16 +47,16 @@ def packed[T](
     *,
     room: int,
 ) -> FrozenList[Batch[T]]:
-    unit, lines = sized
+    unit, work = sized
     match batches:
-        case [*before, last] if last.lines + lines <= room:
+        case [*before, last] if last.work + work <= room:
             grown = Batch(
                 units=FrozenList((*last.units, unit)),
-                lines=last.lines + lines,
+                work=last.work + work,
             )
             return FrozenList((*before, grown))
         case _:
-            alone = Batch(units=FrozenList((unit,)), lines=lines)
+            alone = Batch(units=FrozenList((unit,)), work=work)
             return FrozenList((*batches, alone))
 
 
@@ -110,7 +111,7 @@ def took(
     name: str,
     seconds: float,
 ) -> FrozenOrderedDict[str, int]:
-    return FrozenOrderedDict({**lasted, name: round(seconds)})
+    return FrozenOrderedDict.of({**lasted, name: round(seconds)})
 
 
 def lasted_after(

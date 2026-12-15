@@ -30,13 +30,14 @@ from checks.plan.results import (
 )
 lazy from checks.plan.units import Keyed, Standing
 
-type Mode = Literal["run", "verify"]
+type Mode = Literal["run", "verify", "mutate"]
 type Action = Literal["run", "recorded", "recalled", "unproven", "declared"]
 type Stage = Literal["fast", "slow", "all"]
 
 COMMAND_CHECK: Final = "command"
 WHOLE: Final = "."
-TESTING: Final = FrozenOrderedSet(("test", "doctest", "mutation"))
+MUTATION: Final = "mutation"
+TESTING: Final = FrozenOrderedSet(("test", "doctest"))
 
 
 @final
@@ -100,7 +101,7 @@ def stages_of(mode: Mode) -> FrozenList[Stage]:
     match mode:
         case "run":
             return FrozenList(("fast", "slow"))
-        case "verify":
+        case "verify" | "mutate":
             return FrozenList(("all",))
         case _:
             assert_never(mode)
@@ -108,11 +109,18 @@ def stages_of(mode: Mode) -> FrozenList[Stage]:
 
 def chosen(selection: Selection, *, check: Check) -> bool:
     named_check = selection.checks is None or check.name in selection.checks
+    if selection.mode == "mutate":
+        return named_check and check.name == MUTATION
     slow = check.name in TESTING
-    return named_check and selection.stage in {
-        "all",
-        "slow" if slow else "fast",
-    }
+    return (
+        named_check
+        and check.name != MUTATION
+        and selection.stage
+        in {
+            "all",
+            "slow" if slow else "fast",
+        }
+    )
 
 
 def chosen_command_checks(
@@ -122,7 +130,7 @@ def chosen_command_checks(
 ) -> FrozenList[CommandCheck]:
     return (
         FrozenList(command_checks)
-        if selection.stage != "fast"
+        if selection.mode != "mutate" and selection.stage != "fast"
         else FrozenList()
     )
 
@@ -145,7 +153,11 @@ def selection_errors(
 ) -> FrozenList[str]:
     offered = FrozenList(check.name for check in checks)
     return FrozenList((
-        *project.command_checks.problems,
+        *(
+            ()
+            if selection.mode == "mutate"
+            else project.command_checks.problems
+        ),
         *(
             (
                 f"the part names the check {name}, which {project.language}"

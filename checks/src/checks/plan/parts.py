@@ -1,3 +1,4 @@
+import re
 from dataclasses import field
 from itertools import chain
 from pathlib import PurePosixPath
@@ -24,7 +25,18 @@ from checks.rules.repository.part_coverage import Covering
 lazy from checks.base.exceptions import Exceptions
 lazy from checks.plan.selection import Mode
 
-PART_KEYS: Final = FrozenOrderedSet(("language", "path", "checks"))
+TEST_ENV: Final = "test-env"
+TEST_FILES: Final = "test-files"
+TEST_TREES: Final = "test-trees"
+ENV_NAME: Final = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
+PART_KEYS: Final = FrozenOrderedSet[str]((
+    "language",
+    "path",
+    "checks",
+    TEST_ENV,
+    TEST_FILES,
+    TEST_TREES,
+))
 SPECS: Final = "specs"
 UNFIT_SPECS: Final = (
     f"{CHECKS_TOML}: `{SPECS}` names no folder below the root; fix: set it to"
@@ -40,6 +52,9 @@ class Part:
     language: str
     path: str
     checks: FrozenList[str] = field(default_factory=FrozenList)
+    test_env: FrozenList[str] = field(default_factory=FrozenList)
+    test_files: FrozenList[str] = field(default_factory=FrozenList)
+    test_trees: FrozenList[str] = field(default_factory=FrozenList)
 
 
 @final
@@ -55,6 +70,9 @@ class PartTable:
     language: str | None = None
     path: PurePosixPath | None = None
     checks: FrozenList[str] | None = field(default_factory=FrozenList)
+    test_env: FrozenList[str] | None = field(default_factory=FrozenList)
+    test_files: FrozenList[str] | None = field(default_factory=FrozenList)
+    test_trees: FrozenList[str] | None = field(default_factory=FrozenList)
     unknown: FrozenList[str] = field(default_factory=FrozenList)
 
 
@@ -103,6 +121,18 @@ def list_problems(where: str, *, fields: PartTable) -> Iterator[str]:
             ' such as `checks = ["doc-links"]`'
         )
 
+    for key, value in (
+        (TEST_ENV, fields.test_env),
+        (TEST_FILES, fields.test_files),
+        (TEST_TREES, fields.test_trees),
+    ):
+        found = texts(value)
+        if found is None or any(not ENV_NAME.fullmatch(name) for name in found):
+            yield (
+                f"{where} `{key}` {STRINGS} of environment variable names,"
+                f' such as `{key} = ["FIXTURE"]`'
+            )
+
 
 def part_problems(
     where: str,
@@ -127,6 +157,9 @@ def parse_part(fields: PartTable) -> Part:
         language=str(fields.language),
         path=str(fields.path),
         checks=texts(fields.checks) or FrozenList(),
+        test_env=texts(fields.test_env) or FrozenList(),
+        test_files=texts(fields.test_files) or FrozenList(),
+        test_trees=texts(fields.test_trees) or FrozenList(),
     )
 
 

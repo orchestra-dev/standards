@@ -13,7 +13,7 @@ CHECKED: Final = "src/housestyle/shell/rules.py"
 
 
 def reached(code: str) -> FrozenList[tuple[int, str]]:
-    sources = FrozenOrderedDict({OWN: "", CHECKED: dedent(code)})
+    sources = FrozenOrderedDict.of({OWN: "", CHECKED: dedent(code)})
     return FrozenList(
         (finding.line, finding.message)
         for path, finding in module_reaches(sources, standard=STANDARD_MODULES)

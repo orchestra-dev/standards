@@ -1,7 +1,7 @@
 id: repetitive-list-append-elif
 valid:
   - |
-    LABELS = FrozenOrderedDict({1: "one", 2: "two", 3: "three"})
+    LABELS = FrozenOrderedDict.of({1: "one", 2: "two", 3: "three"})
 
     def f(codes):
         return FrozenList(

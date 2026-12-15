@@ -1,13 +1,20 @@
 from dataclasses import replace
 from functools import partial
+from pathlib import Path
 from typing import Final, Protocol
+lazy from ast import Module
 lazy from collections.abc import Mapping, Sequence
 
 from checks.base.exceptions import Exceptions
-from checks.languages.judging import exceptions_at, read, ruled, texts
+from checks.base.values import Outcome
+from checks.languages.judging import exceptions_at, read, ruled, texts, told
+from librarian.shell.infrastructure.python_sources import MissingTypeStubsError
+from librarian.shell.python_symbols import symbol_kinds
+from std.collections import FrozenList
 from std.result import Err, Ok, Result
-lazy from checks.base.values import Outcome, Verdict
+lazy from checks.base.values import Verdict
 lazy from checks.plan.declaration import Context
+lazy from librarian.core.symbol_kinds import SymbolKinds
 lazy from std.schema import Malformed
 
 from standards_python.languages.payloads import decode_pyproject
@@ -69,6 +76,10 @@ def sourced(
     return Ok(judge(texts(root, paths=files), exceptions=declared.value))
 
 
+def indexed(tree: Module, path: str, *, root: Path) -> SymbolKinds:
+    return symbol_kinds(tree, file=Path(path), root=root)
+
+
 def checked(
     context: Context,
     *,
@@ -76,8 +87,20 @@ def checked(
     judge: SourceJudge,
     files: Sequence[str],
 ) -> Verdict:
-    return ruled(
-        context,
-        check=check,
-        judge=partial(judge, context, files=files),
-    )
+    try:
+        return ruled(
+            context,
+            check=check,
+            judge=partial(judge, context, files=files),
+        )
+    except MissingTypeStubsError as error:
+        return told(
+            context,
+            check=check,
+            outcome=Outcome(
+                status=1,
+                lines=FrozenList((
+                    f"{check} in {context.project}: {error}; fix: reinstall the pinned typeshed-client package in the checks environment",
+                )),
+            ),
+        )

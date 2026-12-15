@@ -20,7 +20,7 @@ def checked(root: Path, *, runs: int, declared: str) -> Verdict:
     (root / "logs").mkdir()
     project = tracked_project(
         root / "work",
-        files=FrozenOrderedDict({
+        files=FrozenOrderedDict.of({
             "checks.toml": declared,
             SUITE: f'import {{ spawn }} from "node:child_process";\n{RUN * runs}',
         }),

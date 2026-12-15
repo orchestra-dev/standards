@@ -14,7 +14,7 @@ from checks.base.exceptions import (
 )
 from checks.base.guidance import Guided, Topic
 
-GUIDED: Final[FrozenOrderedDict[RuleId, Guided]] = FrozenOrderedDict({
+GUIDED: Final[FrozenOrderedDict[RuleId, Guided]] = FrozenOrderedDict.of({
     RuleId(COMMENT): Guided(
         note=(
             "say what code means through its names, types and structure, and"

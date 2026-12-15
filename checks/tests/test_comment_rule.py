@@ -80,7 +80,7 @@ def test_a_doc_comment_is_reshaped_as_documentation() -> None:
 
 
 def test_record_format_lines_are_reported_once_in_order() -> None:
-    lines = FrozenOrderedDict({
+    lines = FrozenOrderedDict.of({
         "a": FrozenList((3, 1, 3)),
         "b": FrozenList((2,)),
     })
@@ -93,11 +93,11 @@ def test_record_format_lines_are_reported_once_in_order() -> None:
 
 
 def test_a_marker_names_the_tool_it_silences() -> None:
-    tools = FrozenOrderedDict({
+    tools = FrozenOrderedDict.of({
         re.compile(r"# off"): "first",
         re.compile(r"# skip"): "second",
     })
-    marked = FrozenOrderedDict({
+    marked = FrozenOrderedDict.of({
         "a": FrozenList((Comment(line=2, kind="line", text="# skip"),)),
     })
     (issue,) = marker_issues(tools, markers=marked)
@@ -116,7 +116,7 @@ def test_used_attributes_are_the_lints_each_expect_names() -> None:
         Attribute(line=1, name="expect", arguments='(a, b, reason = "x")'),
         Attribute(line=2, name="allow", arguments="(c)"),
     ))
-    sources = FrozenOrderedDict({
+    sources = FrozenOrderedDict.of({
         "a.rs": Source(text="", comments=FrozenList(), attributes=attributes),
     })
     assert FrozenList(used_attributes(sources)) == (

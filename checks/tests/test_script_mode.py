@@ -16,7 +16,7 @@ def shells(shebangs: Mapping[str, str]) -> FrozenList[str]:
         scripts=FrozenOrderedSet(shebangs),
         worktree=files,
         worktree_scripts=FrozenOrderedSet(shebangs),
-        shebangs=FrozenOrderedDict(shebangs),
+        shebangs=FrozenOrderedDict.of(shebangs),
     )
     *found, _ = checked(modes, exceptions=load(None)).lines
     return FrozenList(
@@ -26,7 +26,7 @@ def shells(shebangs: Mapping[str, str]) -> FrozenList[str]:
 
 def test_a_shell_script_is_named_by_the_first_word_its_shebang_runs() -> None:
     found = shells(
-        FrozenOrderedDict({
+        FrozenOrderedDict.of({
             "spaced": "#! /bin/sh",
             "env": "#!/usr/bin/env -S bash -eu",
             "python": "#!/usr/bin/env python3 sh",
@@ -43,7 +43,7 @@ def test_a_mode_exception_for_an_executable_script_is_stale() -> None:
         scripts=FrozenOrderedSet(("run",)),
         worktree=files,
         worktree_scripts=FrozenOrderedSet(("run",)),
-        shebangs=FrozenOrderedDict({"run": "#!/usr/bin/python3"}),
+        shebangs=FrozenOrderedDict.of({"run": "#!/usr/bin/python3"}),
     )
     found = checked(modes, exceptions=load(entry("run", rule="mode")))
     assert found.lines == (
@@ -61,7 +61,7 @@ def test_a_script_without_its_bit_and_a_shell_script_are_findings() -> None:
         scripts=FrozenOrderedSet(("run",)),
         worktree=FrozenList((File(path="run", blob="100755 0"),)),
         worktree_scripts=FrozenOrderedSet(("run",)),
-        shebangs=FrozenOrderedDict({"run": "#!/usr/bin/python3"}),
+        shebangs=FrozenOrderedDict.of({"run": "#!/usr/bin/python3"}),
     )
     found = checked(modes, exceptions=load(None))
     unset = (

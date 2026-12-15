@@ -16,8 +16,10 @@ from standards_testkit.recorded import (
 
 def test_a_recording_is_encoded_as_sorted_indented_json() -> None:
     recording = Recording(
-        tools=FrozenOrderedDict({"RUFF": "2", "OXLINT": "1"}),
-        outputs=FrozenOrderedDict({"ruff.json": Output(status=1, text="{}")}),
+        tools=FrozenOrderedDict.of({"RUFF": "2", "OXLINT": "1"}),
+        outputs=FrozenOrderedDict.of({
+            "ruff.json": Output(status=1, text="{}")
+        }),
     )
 
     assert encoded(recording) == (
@@ -45,19 +47,22 @@ def test_a_word_is_named_by_the_file_after_its_option() -> None:
 
 def test_a_recording_pins_the_tools_of_its_logged_outputs() -> None:
     recording = recording_of(
-        FrozenOrderedDict({"ruff.json": "a", "extra.log": "b"}),
-        statuses=FrozenOrderedDict({"ruff.json": 1, "extra.log": 0}),
-        outputs=FrozenOrderedDict({
+        FrozenOrderedDict.of({"ruff.json": "a", "extra.log": "b"}),
+        statuses=FrozenOrderedDict.of({"ruff.json": 1, "extra.log": 0}),
+        outputs=FrozenOrderedDict.of({
             "ruff.json": ("RUFF", "VULTURE"),
             "absent.json": ("OXLINT",),
         }),
-        versions=pinned(FrozenOrderedDict({"RUFF": "0.9"})),
+        versions=pinned(FrozenOrderedDict.of({"RUFF": "0.9"})),
     )
 
     assert recording == Ok(
         Recording(
-            tools=FrozenOrderedDict({"RUFF": "0.9", "VULTURE": PINS.VULTURE}),
-            outputs=FrozenOrderedDict({
+            tools=FrozenOrderedDict.of({
+                "RUFF": "0.9",
+                "VULTURE": PINS.VULTURE,
+            }),
+            outputs=FrozenOrderedDict.of({
                 "ruff.json": Output(status=1, text="a"),
                 "extra.log": Output(status=0, text="b"),
             }),
@@ -67,9 +72,9 @@ def test_a_recording_pins_the_tools_of_its_logged_outputs() -> None:
 
 def test_an_output_no_command_wrote_has_no_recording() -> None:
     recording = recording_of(
-        FrozenOrderedDict({"ruff.json": "a", "extra.log": "b"}),
-        statuses=FrozenOrderedDict({"ruff.json": 1}),
-        outputs=FrozenOrderedDict({"ruff.json": ("RUFF",)}),
+        FrozenOrderedDict.of({"ruff.json": "a", "extra.log": "b"}),
+        statuses=FrozenOrderedDict.of({"ruff.json": 1}),
+        outputs=FrozenOrderedDict.of({"ruff.json": ("RUFF",)}),
         versions=PINS,
     )
 

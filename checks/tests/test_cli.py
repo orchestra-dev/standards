@@ -1,19 +1,22 @@
+from dataclasses import replace
 from functools import partial
 from pathlib import Path
 from sys import executable
 from time import sleep
-from typing import Final
+from typing import Final, Unpack
 lazy from collections.abc import Sequence
 
 import pytest
 from standards_testkit.helpers import GIT, decode_json, entry
-from standards_testkit.runner import FakeLanguage, loadable
+from standards_testkit.runner import FakeLanguage, loadable, packaged
 from standards_testkit.shells import AT_PINS, cache_at, committed, faked, shell
 from standards_testkit.worktrees import write
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.result import Ok
 
 from checks.base.values import Failed, Passed, Reason, Skipped, Verdict
 from checks.cli import UNRATCHETED, commanded, ratchet
+from checks.languages.shared import SCC
 from checks.plan.declaration import (
     Check,
     Command,
@@ -23,10 +26,12 @@ from checks.plan.declaration import (
     UnreadableError,
     Whole,
 )
+from checks.plan.tools import Tool
 from checks.runtime.git import git
 from checks.runtime.pool import PAUSE
 from checks.runtime.process import SUBPROCESSES, run
 from checks.runtime.stream import CheckLine, RunResult
+lazy from checks.runtime.package import Project
 
 TIDY: Final = "tidy\n"
 FORMAT: Final = Check(
@@ -35,7 +40,7 @@ FORMAT: Final = Check(
     fix=Command(argv=FrozenList(("fmt",))),
     checkers=FrozenList(),
 )
-KNOWN: Final = FrozenOrderedDict({
+KNOWN: Final = FrozenOrderedDict.of({
     "python": partial(loadable, FakeLanguage(declared=FrozenList((FORMAT,)))),
 })
 
@@ -106,7 +111,7 @@ def test_fix_writes_what_a_failing_format_wants_and_records_nothing(
     _ = git(GIT, "remote", "add", "origin", origin, directory=str(project))
     write(
         project,
-        files=FrozenOrderedDict({
+        files=FrozenOrderedDict.of({
             "checks.toml": '[[part]]\nlanguage = "python"\npath = "."\n',
             "a.txt": "messy\n",
             "b.txt": TIDY,
@@ -141,7 +146,7 @@ def test_fix_reports_a_file_not_in_utf8_naming_it(
 ) -> None:
     write(
         tmp_path,
-        files=FrozenOrderedDict({
+        files=FrozenOrderedDict.of({
             "checks.toml": '[[part]]\nlanguage = "python"\npath = "."\n',
         }),
     )
@@ -151,7 +156,7 @@ def test_fix_reports_a_file_not_in_utf8_naming_it(
         fix=Whole(run=unreadable),
         checkers=FrozenList(),
     )
-    known = FrozenOrderedDict({
+    known = FrozenOrderedDict.of({
         "python": partial(loadable, FakeLanguage(declared=FrozenList((read,)))),
     })
     assert commanded(shell(tmp_path, known=known), given=("fix",)) == 1
@@ -176,11 +181,11 @@ def test_verify_fails_a_count_that_rose_since_head_s_parent(
 ) -> None:
     _ = committed(
         tmp_path,
-        files=FrozenOrderedDict({"exceptions.toml": counted_row(3)}),
+        files=FrozenOrderedDict.of({"exceptions.toml": counted_row(3)}),
     )
     _ = committed(
         tmp_path,
-        files=FrozenOrderedDict({"exceptions.toml": counted_row(later)}),
+        files=FrozenOrderedDict.of({"exceptions.toml": counted_row(later)}),
     )
     assert ratchet(shell(tmp_path)) == status
     assert ("raises `count` from 3 to 5" in capsys.readouterr().err) == bool(
@@ -194,7 +199,7 @@ def test_verify_without_head_s_parent_says_it_skipped_the_ratchet(
 ) -> None:
     _ = committed(
         tmp_path,
-        files=FrozenOrderedDict({"exceptions.toml": counted_row(3)}),
+        files=FrozenOrderedDict.of({"exceptions.toml": counted_row(3)}),
     )
     assert ratchet(shell(tmp_path)) == 0
     assert capsys.readouterr().err == UNRATCHETED
@@ -221,7 +226,7 @@ def test_the_parts_slow_checks_run_at_once_and_report_in_part_order(
 ) -> None:
     write(
         tmp_path,
-        files=FrozenOrderedDict({
+        files=FrozenOrderedDict.of({
             "checks.toml": "".join(
                 f'[[part]]\nlanguage = "python"\npath = "{name}"\n'
                 for name in PARTS
@@ -230,7 +235,7 @@ def test_the_parts_slow_checks_run_at_once_and_report_in_part_order(
         }),
     )
     tests = Check(name="test", run=Whole(run=met), checkers=FrozenList())
-    known = FrozenOrderedDict({
+    known = FrozenOrderedDict.of({
         "python": partial(
             loadable,
             FakeLanguage(declared=FrozenList((tests,))),
@@ -254,7 +259,7 @@ def test_the_parts_slow_checks_run_at_once_and_report_in_part_order(
 def run_in_temp(tmp_path: Path, *, check: Check) -> int:
     write(
         tmp_path,
-        files=FrozenOrderedDict({
+        files=FrozenOrderedDict.of({
             "checks.toml": "".join(
                 f'[[part]]\nlanguage = "python"\npath = "{name}"\n'
                 for name in PARTS
@@ -262,14 +267,14 @@ def run_in_temp(tmp_path: Path, *, check: Check) -> int:
             **{f"{name}/app.py": "VALUE = 1\n" for name in PARTS},
         }),
     )
-    known = FrozenOrderedDict({
+    known = FrozenOrderedDict.of({
         "python": partial(
             loadable,
             FakeLanguage(declared=FrozenList((check,))),
         ),
     })
     (tmp_path / "temp").mkdir()
-    temp = FrozenOrderedDict({"TMPDIR": str(tmp_path / "temp")})
+    temp = FrozenOrderedDict.of({"TMPDIR": str(tmp_path / "temp")})
     environment = cache_at(tmp_path / "cache") | temp
     given = shell(tmp_path, known=known, environment=environment)
     return commanded(given, given=("run",))
@@ -293,3 +298,90 @@ def test_a_run_removes_its_temp_and_keeps_its_logs(tmp_path: Path) -> None:
     (root,) = (tmp_path / "temp").iterdir()
     logs = FrozenOrderedSet(part_of(found) for found in sorted(root.iterdir()))
     assert logs == FrozenOrderedSet(PARTS)
+
+
+def test_run_and_verify_leave_mutation_out_of_the_gate(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    project = tmp_path / "project"
+    project.mkdir()
+    _ = committed(
+        project,
+        files=FrozenOrderedDict.of({
+            "checks.toml": (
+                '[[part]]\nlanguage = "python"\npath = "."\n'
+                'checks = ["test", "mutation"]\n'
+            ),
+            "app.py": "VALUE = 1\n",
+        }),
+    )
+    origin = str(tmp_path / "origin.git")
+    _ = git(GIT, "init", "-q", "--bare", origin, directory=str(tmp_path))
+    _ = git(GIT, "remote", "add", "origin", origin, directory=str(project))
+    tests = Check(name="test", run=Whole(run=passing), checkers=FrozenList())
+    mutation = Check(
+        name="mutation",
+        run=Command(argv=FrozenList(("mutant",))),
+        checkers=FrozenList(),
+    )
+    known = FrozenOrderedDict.of({
+        "python": partial(
+            loadable,
+            FakeLanguage(declared=FrozenList((tests, mutation))),
+        ),
+    })
+    given = shell(
+        project, known=known, environment=GIT | cache_at(tmp_path / "cache")
+    )
+    assert commanded(given, given=("run",)) == 0
+    assert '"check":"mutation"' not in capsys.readouterr().out
+    assert commanded(given, given=("verify",)) == 0
+    assert '"check":"mutation"' not in capsys.readouterr().out
+
+
+def volume_tools(_standards: str, **_: Unpack[Project]) -> Ok[FrozenList[Tool]]:
+    return Ok(FrozenList((SCC,)))
+
+
+def without_scc(invocation: Invocation) -> Finished:
+    program, *_ = invocation.argv
+    if program == "scc":
+        return Finished(status=127)
+    return AT_PINS.run(invocation)
+
+
+def test_mutate_runs_the_chosen_python_part_without_scc(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    write(
+        tmp_path,
+        files=FrozenOrderedDict.of({
+            "checks.toml": "".join(
+                f'[[part]]\nlanguage = "python"\npath = "{name}"\n'
+                for name in PARTS
+            ),
+            **{f"{name}/app.py": "VALUE = 1\n" for name in PARTS},
+        }),
+    )
+    mutation = Check(
+        name="mutation",
+        run=Whole(run=passing),
+        checkers=FrozenList(),
+    )
+    fake = FakeLanguage(declared=FrozenList((FORMAT, mutation)))
+    known = FrozenOrderedDict.of({
+        "python": partial(Ok, replace(packaged(fake), tools=volume_tools)),
+    })
+    given = shell(
+        tmp_path,
+        tools=faked(without_scc, "scc"),
+        known=known,
+        environment=cache_at(tmp_path / "cache"),
+    )
+    assert commanded(given, given=("mutate", "b")) == 0
+    check, result = capsys.readouterr().out.splitlines()
+    measured = decode_json(check, schema=CheckLine)
+    assert (measured.check, measured.status) == ("mutation", "passed")
+    assert part_of(Path(decode_json(result, schema=RunResult).logs)) == "b"

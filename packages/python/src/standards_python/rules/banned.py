@@ -1,3 +1,4 @@
+from dataclasses import replace
 lazy from collections.abc import Mapping, Sequence
 
 from checks.base import ast_grep, stale
@@ -5,6 +6,7 @@ from checks.base.exceptions import RULES, Exceptions
 from std.collections import FrozenList
 lazy from checks.base.values import Outcome
 
+from standards_python.rules.catalog import SYMBOL_RULE_IDS
 from standards_python.rules.hook_bases import from_own_package
 from standards_python.rules.module_reach import module_reaches
 from standards_python.rules.source import (
@@ -55,7 +57,14 @@ def run(
         stale=stale_found(
             RULES,
             paths=files,
-            exceptions=exceptions,
+            exceptions=replace(
+                exceptions,
+                entries=FrozenList(
+                    entry
+                    for entry in exceptions.entries
+                    if entry.rule not in SYMBOL_RULE_IDS
+                ),
+            ),
             found=evidence,
         ),
     )

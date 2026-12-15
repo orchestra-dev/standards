@@ -11,10 +11,11 @@ from checks.base.ast_grep import AST_GREP_RECORD, ITEM_RECORD
 from checks.base.exceptions import EXCEPTION_DOCUMENT, RULE_DEFINITION
 from checks.base.schema import JSON_TABLE
 from checks.rules.repository.run_steps import STEP_FILE
-from checks.rules.repository.workflows import ACTIONLINT_ERROR, ActionlintError
+from checks.rules.repository.workflows import ACTIONLINT_ERROR
 from checks.runtime import payloads
-from checks.runtime.decoder import Reader, decode_data, decode_yaml
+from checks.runtime.decoder import decode_data, decode_yaml
 from checks.runtime.payloads import (
+    ActionlintPayload,
     AstGrepRecord,
     ChecksDocument,
     ExceptionDocument,
@@ -39,22 +40,24 @@ class Want(Protocol):
     def __call__(self, *, records: Records) -> Sequence[Wanted]: ...
 
 
-def reader(form: Form) -> Reader:
+def _read_as[P](
+    text: str, *, form: Form, payload: type[P]
+) -> Result[P, Malformed]:
     match form:
         case "json":
-            return decoded_json
+            return decoded_json(text, payload)
         case "toml":
-            return decoded_toml
+            return decoded_toml(text, payload)
         case "yaml":
-            return decode_yaml
+            return decode_yaml(text, payload)
         case "data":
-            return decode_data
+            return decode_data(text, payload)
         case _:
             assert_never(form)
 
 
 def unconverted[P](form: Form, *, payload: type[P]) -> Decode[P]:
-    return partial(reader(form), schema=payload)
+    return partial(_read_as, form=form, payload=payload)
 
 
 def payload[P, T](
@@ -102,7 +105,11 @@ decode_package: Final[Decode[PackageManifest]] = payload(
 DECODERS: Final[Decoders] = FrozenOrderedDict((
     declared(
         ACTIONLINT_ERROR,
-        decode=unconverted("json", payload=ActionlintError),
+        decode=payload(
+            "json",
+            payload=ActionlintPayload,
+            into=payloads.actionlint_error,
+        ),
     ),
     declared(
         AST_GREP_RECORD,

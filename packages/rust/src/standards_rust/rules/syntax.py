@@ -14,7 +14,7 @@ lazy from standards_rust.rules.sources import SyntaxNode
 
 ASSERT_COMPARISON: Final = "assert-comparison"
 ASSERTIONS: Final = FrozenOrderedSet(("assert", "debug_assert"))
-GUIDANCE: Final = FrozenOrderedDict({
+GUIDANCE: Final = FrozenOrderedDict.of({
     RuleId(ASSERT_COMPARISON): Guided(
         note=(
             "assert inequality with `assert_ne!(a, b)`, which shows both values"

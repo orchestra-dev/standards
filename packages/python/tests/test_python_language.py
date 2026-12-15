@@ -36,7 +36,6 @@ from standards_python.languages import units
 from standards_python.languages.python import (
     HOME,
     LANGUAGE,
-    MUTMUT_DIFFS,
     NO_FORK,
     NO_LOCK,
     NO_UV,
@@ -100,6 +99,7 @@ STATIC: Final = (
     "types",
     "test",
     "immutability",
+    "symbol-rules",
     "purity",
     "structure",
     "guarded-vendor-calls",
@@ -178,7 +178,7 @@ class Fake:
                 return Finished(status=0, stdout=b"/usr/bin/python3\n")
             case _ if "os.fork" in given:
                 return Finished(status=self.fork_status)
-            case _ if "mutmut run" in given or "do_not_mutate" in given:
+            case _ if "mutmut_runner.py" in given:
                 return self.mutated(cwd)
             case _ if RECORDER in given:
                 return Finished(status=self.recorder_status)
@@ -198,7 +198,7 @@ class Fake:
             path, text = self.meta
             write(
                 cwd / "mutants",
-                files=FrozenOrderedDict({f"{path}.meta": text}),
+                files=FrozenOrderedDict.of({f"{path}.meta": text}),
             )
         says = f": {self.says}" if self.says else ""
         return Finished(
@@ -244,7 +244,7 @@ def test_the_python_language_is_declared() -> None:
 def test_the_language_declares_its_checks_in_order(root: Path) -> None:
     write(
         root,
-        files=FrozenOrderedDict({
+        files=FrozenOrderedDict.of({
             "src/a.py": "",
             "tests/test_a.py": "",
             "uv.lock": "",
@@ -253,17 +253,17 @@ def test_the_language_declares_its_checks_in_order(root: Path) -> None:
     )
     declared = checks(context(root))
     assert FrozenList(found.name for found in declared) == STATIC
-    sides = FrozenOrderedDict({
+    sides = FrozenOrderedDict.of({
         found.name: found.side for found in declared if found.side
     })
-    assert sides == FrozenOrderedDict({
+    assert sides == FrozenOrderedDict.of({
         "unused": "sources",
         "unused-tests": "tests",
     })
-    tools = FrozenOrderedDict({
+    tools = FrozenOrderedDict.of({
         found.name: found.tools for found in declared if found.tools
     })
-    assert tools == FrozenOrderedDict({
+    assert tools == FrozenOrderedDict.of({
         "workflows": ("ACTIONLINT", "SHELLCHECK"),
         "format": ("RUFF",),
         "lint": ("RUFF",),
@@ -283,7 +283,7 @@ def test_the_language_declares_its_checks_in_order(root: Path) -> None:
 def test_a_project_without_a_lock_tests_or_contracts_declares_less(
     root: Path,
 ) -> None:
-    write(root, files=FrozenOrderedDict({"a.py": "", ".importlinter": ""}))
+    write(root, files=FrozenOrderedDict.of({"a.py": "", ".importlinter": ""}))
     given = context(root)
     names = FrozenList(found.name for found in checks(given))
     assert "unused" in names
@@ -308,7 +308,7 @@ def test_a_project_without_a_lock_tests_or_contracts_declares_less(
 def test_a_project_with_only_tests_declares_only_unused_tests(
     root: Path,
 ) -> None:
-    write(root, files=FrozenOrderedDict({"tests/test_a.py": ""}))
+    write(root, files=FrozenOrderedDict.of({"tests/test_a.py": ""}))
     names = FrozenList(found.name for found in checks(context(root)))
     assert "unused" not in names
     assert "unused-tests" in names
@@ -319,7 +319,7 @@ def test_the_toolchain_is_the_uv_and_python_pins_whatever_is_installed(
 ) -> None:
     write(
         root,
-        files=FrozenOrderedDict({
+        files=FrozenOrderedDict.of({
             "pyproject.toml": '[project]\nname = "a"\nversion = "0"\n',
         }),
     )
@@ -333,7 +333,7 @@ def test_a_workspace_member_is_locked_by_the_workspace_lock(root: Path) -> None:
     member = '[project]\nname = "a"\nversion = "0"\n'
     write(
         root,
-        files=FrozenOrderedDict({
+        files=FrozenOrderedDict.of({
             "pyproject.toml": '[tool.uv.workspace]\nmembers = ["a"]\n',
             "uv.lock": "version = 1\n",
             "a/pyproject.toml": member,
@@ -346,19 +346,19 @@ def test_a_workspace_member_is_locked_by_the_workspace_lock(root: Path) -> None:
 def test_a_project_outside_any_workspace_needs_its_own_lock(root: Path) -> None:
     write(
         root,
-        files=FrozenOrderedDict({
+        files=FrozenOrderedDict.of({
             "pyproject.toml": '[project]\nname = "a"\nversion = "0"\n',
         }),
     )
     assert not locked(context(root))
-    write(root, files=FrozenOrderedDict({"uv.lock": "version = 1\n"}))
+    write(root, files=FrozenOrderedDict.of({"uv.lock": "version = 1\n"}))
     assert locked(context(root))
 
 
 def test_format_checks_with_the_standard_config_and_the_exceptions(
     root: Path,
 ) -> None:
-    write(root, files=FrozenOrderedDict({"a.py": ""}))
+    write(root, files=FrozenOrderedDict.of({"a.py": ""}))
     fake = Fake()
     assert ran(faked(root, fake), "format") == Verdict(status=Passed())
     (call,) = calls(root)
@@ -383,7 +383,7 @@ def fixed(given: Context, check: str) -> Verdict:
     ("check", "checking", "fixing"),
     FrozenList((
         ("format", " --check", ""),
-        ("lint", " --output-format=json", " --fix"),
+        ("lint", " --output-format=json", " --fix --output-format=json"),
     )),
 )
 def test_a_fix_runs_ruff_as_its_check_does_with_the_fix_flag(
@@ -394,7 +394,7 @@ def test_a_fix_runs_ruff_as_its_check_does_with_the_fix_flag(
 ) -> None:
     write(
         root,
-        files=FrozenOrderedDict({
+        files=FrozenOrderedDict.of({
             "a.py": "",
             "exceptions.toml": entry("a.py", rule="E501"),
         }),
@@ -414,12 +414,12 @@ def test_a_fix_runs_ruff_as_its_check_does_with_the_fix_flag(
 def ruff(path: Path, code: str | None, row: int) -> str:
     return dumps(
         FrozenList((
-            FrozenOrderedDict({
+            FrozenOrderedDict.of({
                 "code": code,
                 "name": "line-too-long",
                 "message": "Line too long",
                 "filename": str(path),
-                "location": FrozenOrderedDict({"row": row, "column": 1}),
+                "location": FrozenOrderedDict.of({"row": row, "column": 1}),
             }),
         )),
         default=dict,
@@ -429,7 +429,7 @@ def ruff(path: Path, code: str | None, row: int) -> str:
 def test_lint_reports_the_findings_of_ruff(root: Path) -> None:
     write(
         root,
-        files=FrozenOrderedDict({
+        files=FrozenOrderedDict.of({
             "a.py": "",
             "pyproject.toml": "[tool.ruff]\n",
             "exceptions.toml": "",
@@ -458,10 +458,167 @@ def test_lint_reports_the_findings_of_ruff(root: Path) -> None:
     assert "a.py:3: E501 Line too long" in log(given, check="lint")
 
 
+@pytest.mark.parametrize(
+    ("importer", "statement", "target", "owned"),
+    FrozenList((
+        (
+            "tests/test_placement.py",
+            "from std import _placement as place",
+            "std._placement",
+            True,
+        ),
+        (
+            "tests/test_placement.py",
+            "from std._placement import place",
+            "std._placement",
+            True,
+        ),
+        (
+            "tests/test_placement.py",
+            "from std.public import _attribute",
+            "std.public._attribute",
+            False,
+        ),
+        (
+            "packages/other/tests/test_placement.py",
+            "from other import _placement",
+            "other._placement",
+            True,
+        ),
+        (
+            "packages/other/tests/test_placement.py",
+            "from std import _placement",
+            "std._placement",
+            False,
+        ),
+        (
+            "packages/other/src/other/model.py",
+            "from std import _placement",
+            "std._placement",
+            False,
+        ),
+    )),
+)
+def test_lint_waives_only_private_modules_of_the_tests_own_package(
+    root: Path,
+    importer: str,
+    statement: str,
+    target: str,
+    *,
+    owned: bool,
+) -> None:
+    write(
+        root,
+        files=FrozenOrderedDict.of({
+            "pyproject.toml": '[project]\nname = "std"\n',
+            "src/std/__init__.py": "",
+            "src/std/_placement.py": "",
+            "src/std/public.py": "_attribute = object()\n",
+            "packages/other/pyproject.toml": '[project]\nname = "other"\n',
+            "packages/other/src/other/__init__.py": "",
+            "packages/other/src/other/_placement.py": "",
+            importer: f"{statement}\n",
+        }),
+    )
+    module, _, name = target.rpartition(".")
+    message = f"Private name import `{name}` from external module `{module}`"
+    report = dumps(
+        FrozenList((
+            FrozenOrderedDict.of({
+                "code": "PLC2701",
+                "name": "import-private-name",
+                "message": message,
+                "filename": str(root / importer),
+                "location": FrozenOrderedDict.of({"row": 1}),
+            }),
+        )),
+        default=dict,
+    )
+    given = faked(root, Fake(status=1, probed=report))
+    actual = ran(given, "lint")
+    if owned:
+        assert actual == Verdict(status=Passed())
+        assert fixed(given, "lint") == Verdict(status=Passed())
+    else:
+        assert actual == Verdict(
+            status=Failed(),
+            findings=FrozenList((
+                Finding(
+                    rule="PLC2701",
+                    message=message,
+                    path=PurePosixPath(importer),
+                    line=1,
+                ),
+            )),
+        )
+
+
+def test_lint_checks_foreign_private_modules_ruff_does_not_report(
+    root: Path,
+) -> None:
+    write(
+        root,
+        files=FrozenOrderedDict.of({
+            "pyproject.toml": (
+                "[tool.ruff]\npreview = true\n"
+                '[tool.ruff.lint]\nselect = ["PLC2701"]\n'
+            ),
+            "packages/sample/pyproject.toml": "",
+            "packages/sample/src/namespace/sample/_placement.py": "",
+            "packages/sample/tests/test_owner.py": (
+                "import namespace.sample._placement as owned\n"
+            ),
+            "packages/other/pyproject.toml": "",
+            "packages/other/tests/test_foreign.py": (
+                "import namespace.sample._placement\n"
+            ),
+            "packages/other/src/namespace/other/tests/test_relative.py": (
+                "from ...sample import _placement\n"
+            ),
+        }),
+    )
+    given = shells.real(root, tools=SUBPROCESSES)
+    verdict = ran(given, "lint")
+    assert verdict.status == Failed()
+    assert all(
+        finding.message.startswith("Private module ")
+        for finding in verdict.findings
+    )
+    assert sorted(str(finding.path) for finding in verdict.findings) == [
+        "packages/other/src/namespace/other/tests/test_relative.py",
+        "packages/other/tests/test_foreign.py",
+    ]
+
+
+def test_lint_keeps_both_foreign_modules_imported_on_one_line(
+    root: Path,
+) -> None:
+    write(
+        root,
+        files=FrozenOrderedDict.of({
+            "pyproject.toml": (
+                "[tool.ruff]\npreview = true\n"
+                '[tool.ruff.lint]\nselect = ["PLC2701"]\n'
+            ),
+            "src/std/_placement.py": "",
+            "src/other/_inside.py": "",
+            "src/sibling/consumer.py": (
+                "from other import _inside; import std._placement\n"
+            ),
+        }),
+    )
+    verdict = ran(shells.real(root, tools=SUBPROCESSES), "lint")
+    assert verdict.status == Failed()
+    assert FrozenList(finding.message for finding in verdict.findings) == (
+        "Private name import `_inside` from external module `other`",
+        "Private module `std._placement` belongs to another package",
+    )
+
+
 def test_lint_reports_an_exception_no_ruff_finding_needs(root: Path) -> None:
     write(
         root,
-        files=FrozenOrderedDict({
+        files=FrozenOrderedDict.of({
             "a.py": "",
             "exceptions.toml": entry("a.py", rule="E501"),
         }),
@@ -483,7 +640,7 @@ def test_lint_fails_when_the_stale_exception_probe_cannot_run(
 ) -> None:
     write(
         root,
-        files=FrozenOrderedDict({
+        files=FrozenOrderedDict.of({
             "a.py": "",
             "exceptions.toml": entry("a.py", rule="E501"),
         }),
@@ -499,7 +656,7 @@ def test_lint_fails_when_the_stale_exception_probe_cannot_run(
 
 
 def test_lint_fails_when_ruff_cannot_run(root: Path) -> None:
-    write(root, files=FrozenOrderedDict({"a.py": ""}))
+    write(root, files=FrozenOrderedDict.of({"a.py": ""}))
     assert ran(faked(root, Fake(status=2)), "lint") == Verdict(status=Failed())
     given = faked(root, Fake(probed="not json"))
     assert ran(given, "lint") == Verdict(status=Failed())
@@ -508,20 +665,20 @@ def test_lint_fails_when_ruff_cannot_run(root: Path) -> None:
 
 
 def test_types_reports_the_errors_basedpyright_found(root: Path) -> None:
-    write(root, files=FrozenOrderedDict({"src/a.py": "", "uv.lock": ""}))
+    write(root, files=FrozenOrderedDict.of({"src/a.py": "", "uv.lock": ""}))
     diagnostics = FrozenList(
-        FrozenOrderedDict({
+        FrozenOrderedDict.of({
             "file": str(root / "src/a.py"),
             "severity": severity,
             "message": "wrong",
             "rule": "reportArgumentType",
-            "range": FrozenOrderedDict({
-                "start": FrozenOrderedDict({"line": 4, "character": 0}),
+            "range": FrozenOrderedDict.of({
+                "start": FrozenOrderedDict.of({"line": 4, "character": 0}),
             }),
         })
         for severity in ("error", "information")
     )
-    report = FrozenOrderedDict({
+    report = FrozenOrderedDict.of({
         "version": "1",
         "generalDiagnostics": diagnostics,
     })
@@ -557,7 +714,7 @@ def test_types_reports_the_errors_basedpyright_found(root: Path) -> None:
 def test_types_reads_a_config_the_project_keeps(root: Path) -> None:
     write(
         root,
-        files=FrozenOrderedDict({
+        files=FrozenOrderedDict.of({
             "a.py": "",
             "uv.lock": "",
             "pyproject.toml": "[tool.basedpyright]\n",
@@ -572,7 +729,7 @@ def test_types_reads_a_config_the_project_keeps(root: Path) -> None:
 def test_types_skips_without_uv_and_fails_when_its_environment_does(
     root: Path,
 ) -> None:
-    write(root, files=FrozenOrderedDict({"a.py": "", "uv.lock": ""}))
+    write(root, files=FrozenOrderedDict.of({"a.py": "", "uv.lock": ""}))
     failing = context(root, tools=shells.faked(shells.printed(status=1)))
     assert ran(failing, "types") == Verdict(status=Failed())
     fake = Fake(missing=FrozenList(("uv",)))
@@ -583,7 +740,7 @@ def test_types_skips_without_uv_and_fails_when_its_environment_does(
 def test_the_python_rules_run_in_process_and_report_findings(
     root: Path,
 ) -> None:
-    write(root, files=FrozenOrderedDict({"src/a.py": "x = {1}\n"}))
+    write(root, files=FrozenOrderedDict.of({"src/a.py": "x = {1}\n"}))
     given = context(root)
     verdict = ran(given, "immutability")
     assert isinstance(verdict.status, Failed)
@@ -599,11 +756,11 @@ def test_the_python_rules_run_in_process_and_report_findings(
 
 
 def test_the_companion_skips_the_rules_that_point_to_it(root: Path) -> None:
-    write(root, files=FrozenOrderedDict({"src/a.py": "x = {1}\n"}))
+    write(root, files=FrozenOrderedDict.of({"src/a.py": "x = {1}\n"}))
     assert isinstance(ran(context(root), "immutability").status, Failed)
     write(
         root,
-        files=FrozenOrderedDict({
+        files=FrozenOrderedDict.of({
             "pyproject.toml": '[project]\nname = "std"\n',
         }),
     )
@@ -613,7 +770,7 @@ def test_the_companion_skips_the_rules_that_point_to_it(root: Path) -> None:
 def test_an_adopter_cannot_declare_itself_the_companion(root: Path) -> None:
     write(
         root,
-        files=FrozenOrderedDict({
+        files=FrozenOrderedDict.of({
             "src/a.py": "x = {1}\n",
             "pyproject.toml": (
                 '[project]\nname = "app"\n[tool.standards]\ncompanion = true\n'
@@ -627,11 +784,11 @@ def test_an_adopter_cannot_declare_itself_the_companion(root: Path) -> None:
 def test_purity_trusts_the_core_a_path_dependency_declares(root: Path) -> None:
     write(
         root.parent / "lib",
-        files=FrozenOrderedDict({"pyproject.toml": CONTRACT.format("lib")}),
+        files=FrozenOrderedDict.of({"pyproject.toml": CONTRACT.format("lib")}),
     )
     write(
         root,
-        files=FrozenOrderedDict({
+        files=FrozenOrderedDict.of({
             "pyproject.toml": CONTRACT.format("app")
             + '[tool.uv.sources]\nlib = { path = "../lib" }\n',
             "src/app/core.py": "from lib.core import x\nimport lib.shell\n",
@@ -656,11 +813,11 @@ def test_purity_trusts_the_core_a_git_dependency_declares(root: Path) -> None:
     cache = root.parent / "cache"
     commit = committed(
         cache / "git-v1/db/lib",
-        files=FrozenOrderedDict({"pyproject.toml": CONTRACT.format("lib")}),
+        files=FrozenOrderedDict.of({"pyproject.toml": CONTRACT.format("lib")}),
     )
     write(
         root,
-        files=FrozenOrderedDict({
+        files=FrozenOrderedDict.of({
             "pyproject.toml": CONTRACT.format("app")
             + '[tool.uv.sources]\nlib = { git = "https://lib.invalid" }\n',
             "uv.lock": LOCKED.format(commit),
@@ -672,7 +829,9 @@ def test_purity_trusts_the_core_a_git_dependency_declares(root: Path) -> None:
     assert [(found.rule, found.line) for found in verdict.findings] == [
         ("PUR001:lib.shell", 2),
     ]
-    write(root, files=FrozenOrderedDict({"uv.lock": LOCKED.format("0" * 40)}))
+    write(
+        root, files=FrozenOrderedDict.of({"uv.lock": LOCKED.format("0" * 40)})
+    )
     assert ran(given, "purity") == Verdict(status=Failed())
     assert "git dependency `lib`: no pyproject.toml at 0000" in log(
         given,
@@ -686,12 +845,12 @@ def test_rules_with_no_python_files_passes_without_ast_grep(root: Path) -> None:
 
 
 def test_rules_reports_what_ast_grep_matched(root: Path) -> None:
-    write(root, files=FrozenOrderedDict({"a.py": "x = 1\n"}))
-    match = FrozenOrderedDict({
+    write(root, files=FrozenOrderedDict.of({"a.py": "x = 1\n"}))
+    match = FrozenOrderedDict.of({
         "file": "a.py",
-        "range": FrozenOrderedDict({
-            "start": FrozenOrderedDict({"line": 0, "column": 0}),
-            "end": FrozenOrderedDict({"line": 0, "column": 5}),
+        "range": FrozenOrderedDict.of({
+            "start": FrozenOrderedDict.of({"line": 0, "column": 0}),
+            "end": FrozenOrderedDict.of({"line": 0, "column": 5}),
         }),
         "ruleId": "for-range-len",
         "message": "use enumerate",
@@ -716,7 +875,7 @@ def test_the_rules_fix_rewrites_each_file_no_exception_covers(
 ) -> None:
     write(
         root,
-        files=FrozenOrderedDict({
+        files=FrozenOrderedDict.of({
             "a.py": "",
             "b.py": "",
             "exceptions.toml": entry("b.py", rule="immutable-literals"),
@@ -742,7 +901,7 @@ def test_the_rules_fix_rewrites_each_file_no_exception_covers(
 def test_banned_runs_the_core_rules_over_the_core_alone(root: Path) -> None:
     write(
         root,
-        files=FrozenOrderedDict({
+        files=FrozenOrderedDict.of({
             "pyproject.toml": (
                 '[[tool.importlinter.contracts]]\ntype = "layers"\n'
                 'containers = ["app"]\nlayers = ["shell", "core"]\n'
@@ -763,7 +922,7 @@ def test_banned_runs_the_core_rules_over_the_core_alone(root: Path) -> None:
 def test_unused_reports_what_vulture_found_on_its_side(root: Path) -> None:
     write(
         root,
-        files=FrozenOrderedDict({
+        files=FrozenOrderedDict.of({
             "src/a.py": "def forgotten() -> None:\n    pass\n",
             "tests/test_a.py": "def test_a() -> None:\n    pass\n",
         }),
@@ -792,7 +951,7 @@ def test_unused_counts_the_uses_of_the_packages_around_the_project(
     sourced = '[tool.uv.sources]\napp = {{ path = "../app" }}\n{}'
     write(
         root,
-        files=FrozenOrderedDict({
+        files=FrozenOrderedDict.of({
             "app/pyproject.toml": (
                 '[project]\nname = "app"\n'
                 '[project.entry-points.plugins]\nmain = "app.entry:LOADED"\n'
@@ -804,9 +963,14 @@ def test_unused_counts_the_uses_of_the_packages_around_the_project(
                 "def only_tested() -> None: ...\n"
             ),
             "app/src/app/entry.py": "LOADED = 1\n",
+            "app/src/app/_placement.py": "def _place() -> int:\n    return 1\n",
             "app/tests/test_api.py": (
                 "class Double:\n    def called(self) -> None: ...\n\n\n"
                 "def test_double() -> None:\n    assert Double()\n"
+            ),
+            "app/tests/test_placement.py": (
+                "from app._placement import _place\n\n\n"
+                "def test_place() -> None:\n    assert _place() == 1\n"
             ),
             "app/src/app/runner.py": "def run(x: object) -> None:\n    x.called()\n",
             "user/pyproject.toml": sourced.format(
@@ -831,10 +995,18 @@ def test_unused_counts_the_uses_of_the_packages_around_the_project(
         logs=str(root.parent / "logs"),
     )
     verdict = ran(given, "unused")
+    assert verdict.status == Failed()
     assert [unused_name(found.message) for found in verdict.findings] == [
+        "_place",
         "only_tested",
         "run",
     ]
+    private, *_ = verdict.findings
+    assert private.message == (
+        "unused function '_place' (60% confidence). Used only by tests."
+        " Fix: connect it to the production code that needs it"
+        " or remove it and its tests."
+    )
     assert ran(given, "unused-tests") == Verdict(status=Passed())
 
 
@@ -845,7 +1017,9 @@ PROBE: Final = (
 
 
 def test_test_reports_the_failures_of_the_junit_report(root: Path) -> None:
-    write(root, files=FrozenOrderedDict({"tests/test_a.py": "", "uv.lock": ""}))
+    write(
+        root, files=FrozenOrderedDict.of({"tests/test_a.py": "", "uv.lock": ""})
+    )
     fake = Fake(report=JUNIT, test_status=1)
     given = faked(root, fake)
     assert ran(given, "test") == FAILED
@@ -864,13 +1038,15 @@ def test_test_reports_the_failures_of_the_junit_report(root: Path) -> None:
 def test_test_puts_pytest_s_base_folder_in_the_run_s_temp_folder(
     root: Path,
 ) -> None:
-    write(root, files=FrozenOrderedDict({"tests/test_a.py": "", "uv.lock": ""}))
+    write(
+        root, files=FrozenOrderedDict.of({"tests/test_a.py": "", "uv.lock": ""})
+    )
     temp = root.parent / "temp"
     temp.mkdir()
     given = context(
         root,
         tools=shells.faked(partial(Fake().run, root)),
-        environment=FrozenOrderedDict({"TMPDIR": str(temp)}),
+        environment=FrozenOrderedDict.of({"TMPDIR": str(temp)}),
     )
     assert ran(given, "test") == Verdict(status=Passed())
     _, tested = calls(root, "uv")
@@ -880,7 +1056,9 @@ def test_test_puts_pytest_s_base_folder_in_the_run_s_temp_folder(
 
 
 def test_test_fails_when_the_junit_report_cannot_be_read(root: Path) -> None:
-    write(root, files=FrozenOrderedDict({"tests/test_a.py": "", "uv.lock": ""}))
+    write(
+        root, files=FrozenOrderedDict.of({"tests/test_a.py": "", "uv.lock": ""})
+    )
     fake = Fake(report="<testsuites>", test_status=2)
     given = faked(root, fake)
     assert ran(given, "test") == Verdict(status=Failed())
@@ -896,7 +1074,7 @@ def test_test_runs_the_selected_files_recorded_under_the_full_profile(
     conftest = 'settings.register_profile(  "full", max_examples=1000)\n'
     write(
         root,
-        files=FrozenOrderedDict({
+        files=FrozenOrderedDict.of({
             "uv.lock": "",
             "tests/conftest.py": conftest,
             "tests/test_a.py": "",
@@ -909,7 +1087,9 @@ def test_test_runs_the_selected_files_recorded_under_the_full_profile(
     _, tested = calls(root, "uv")
     junit = Path(given.logs, "test.xml").as_posix()
     assert tested == (
-        f"run --frozen -q python -m pytest -q -p {RECORDER} -m "
+        "run --frozen -q python -m pytest -q "
+        "-p standards_python.languages.pytest_recording "
+        f"-p {RECORDER} -m "
         " --hypothesis-profile=full tests/test_a.py tests/test_b.py"
         f" --junitxml={junit} -o junit_family=xunit1"
     )
@@ -920,7 +1100,7 @@ def test_test_reruns_what_pytest_collects_and_names_each_test_it_cannot(
 ) -> None:
     write(
         root,
-        files=FrozenOrderedDict({"uv.lock": "", "tests/test_a.py": ""}),
+        files=FrozenOrderedDict.of({"uv.lock": "", "tests/test_a.py": ""}),
     )
     listed = "tests/test_a.py::test_f\ntests/test_a.py::Cargo::test_g[1]\n"
     unfound = "tests/test_a.py::Cargo::tested"
@@ -949,7 +1129,7 @@ def test_test_reruns_what_pytest_collects_and_names_each_test_it_cannot(
 def test_test_reports_failures_under_the_fast_profile(root: Path) -> None:
     write(
         root,
-        files=FrozenOrderedDict({
+        files=FrozenOrderedDict.of({
             "uv.lock": "",
             "tests/conftest.py": "import pytest\n",
             "tests/profiles_conftest.py": 'register_profile("full")\n',
@@ -1002,13 +1182,13 @@ def test_mutation_runs_only_the_mutants_of_the_functions_it_is_given(
 ) -> None:
     write(
         root,
-        files=FrozenOrderedDict({
+        files=FrozenOrderedDict.of({
             "uv.lock": "",
             "src/app/core.py": "",
             "mutants/old": "",
         }),
     )
-    codes = FrozenOrderedDict({
+    codes = FrozenOrderedDict.of({
         "app.core.x_f__mutmut_1": 0,
         "app.core.x_f__mutmut_2": 1,
         "app.core.x\u01c1Box\u01c1put__mutmut_1": 1,
@@ -1020,19 +1200,17 @@ def test_mutation_runs_only_the_mutants_of_the_functions_it_is_given(
     assert mutation_ran(given, survived, kept) == Verdict(
         status=Passed(),
         passed=FrozenList((survived.scope, kept.scope)),
-        owned=FrozenOrderedDict({
+        survivors=FrozenOrderedDict(((survived.scope, 1), (kept.scope, 0))),
+        owned=FrozenOrderedDict.of({
             survived.scope: FrozenList(),
             kept.scope: FrozenList(),
         }),
     )
     assert not (root / "mutants/old").exists()
-    assert calls(root, "uv") == (
-        "run --frozen -q python -c import os; os.fork",
-        (
-            "run --frozen -q mutmut run --max-children 1"
-            " app.core.x_f__mutmut_* app.core.x\u01c1Box\u01c1put__mutmut_*"
-        ),
-        f"run --frozen -q python -c {MUTMUT_DIFFS} src/app/core.py",
+    probe, run = calls(root, "uv")
+    assert probe == "run --frozen -q python -c import os; os.fork"
+    assert run.endswith(
+        "mutmut_runner.py -- --max-children 1 app.core.x_f__mutmut_* app.core.xǁBoxǁput__mutmut_*"
     )
     assert "mutmut ran" in log(given, check="mutation")
     assert "app.core.x_f__mutmut_1: survived" in log(given, check="mutation")
@@ -1043,11 +1221,13 @@ def test_mutation_runs_only_the_mutants_of_the_functions_it_is_given(
 
 
 def meta(codes: Mapping[str, int | None]) -> str:
-    return dumps(FrozenOrderedDict({"exit_code_by_key": codes}), default=dict)
+    return dumps(
+        FrozenOrderedDict.of({"exit_code_by_key": codes}), default=dict
+    )
 
 
 def test_mutation_without_mutable_functions_runs_nothing(root: Path) -> None:
-    write(root, files=FrozenOrderedDict({"uv.lock": "", "src/a.py": ""}))
+    write(root, files=FrozenOrderedDict.of({"uv.lock": "", "src/a.py": ""}))
     given = faked(root, Fake())
     assert mutation_ran(given, definition("src/a.py", "A.B.c")) == Verdict(
         status=Passed(),
@@ -1059,7 +1239,7 @@ def test_mutation_without_mutable_functions_runs_nothing(root: Path) -> None:
 def test_mutation_units_are_the_functions_outside_the_shell(root: Path) -> None:
     write(
         root,
-        files=FrozenOrderedDict({
+        files=FrozenOrderedDict.of({
             "uv.lock": "",
             "pyproject.toml": LAYERS,
             "src/app/core/model.py": "",
@@ -1084,38 +1264,6 @@ def test_mutation_units_are_the_functions_outside_the_shell(root: Path) -> None:
     ) == ("src/app/core/model.py",)
 
 
-def test_mutation_leaves_reworded_mutants_out_of_the_score(root: Path) -> None:
-    core = "src/app/core.py"
-    key = "app.core.x_f__mutmut_1"
-    write(
-        root,
-        files=FrozenOrderedDict({
-            "uv.lock": "",
-            core: "",
-            f"mocked/{core}.meta": meta(FrozenOrderedDict({key: 0})),
-            f"mocked/{core}.diffs": dumps(
-                FrozenOrderedDict({key: REWORDED}),
-                default=dict,
-            ),
-        }),
-    )
-    given = faked(root, Fake(mutants=root / "mocked"))
-    verdict = mutation_ran(given, definition(core, "f"))
-    assert isinstance(verdict.status, Passed)
-    assert "src/app/core.py::f: 0 killed, 0 survived, 0 untested" in log(
-        given,
-        check="mutation",
-    )
-
-
-REWORDED: Final = """\
---- src/app/core.py
-+++ src/app/core.py
-@@ -1,2 +1,2 @@
- def f():
--    return "a"
-+    return "XXaXX"
-"""
 LAYERS: Final = """\
 [[tool.importlinter.contracts]]
 type = "layers"
@@ -1127,7 +1275,7 @@ layers = ["shell", "core"]
 def test_mutation_leaves_the_shell_unmutated(root: Path) -> None:
     write(
         root,
-        files=FrozenOrderedDict({
+        files=FrozenOrderedDict.of({
             "uv.lock": "",
             "pyproject.toml": LAYERS,
             "src/app/core/model.py": "",
@@ -1135,15 +1283,15 @@ def test_mutation_leaves_the_shell_unmutated(root: Path) -> None:
             "src/app/__main__.py": "",
         }),
     )
-    codes = meta(FrozenOrderedDict({"app.core.model.x_f__mutmut_1": 0}))
+    codes = meta(FrozenOrderedDict.of({"app.core.model.x_f__mutmut_1": 0}))
     fake = Fake(meta=("src/app/core/model.py", codes))
     verdict = mutation_ran(
         faked(root, fake),
         definition("src/app/core/model.py", "f"),
     )
     assert isinstance(verdict.status, Passed)
-    _, run, _ = calls(root, "uv")
-    assert run.startswith("run --frozen -q python -c import sys; ")
+    _, run = calls(root, "uv")
+    assert "mutmut_runner.py " in run
     selected = (
         "src/app/__main__.py src/app/shell/[[]io].py -- --max-children 1"
         " app.core.model.x_f__mutmut_*"
@@ -1151,7 +1299,7 @@ def test_mutation_leaves_the_shell_unmutated(root: Path) -> None:
     assert run.endswith(selected)
     write(
         root,
-        files=FrozenOrderedDict({"pyproject.toml": "[tool.importlinter\n"}),
+        files=FrozenOrderedDict.of({"pyproject.toml": "[tool.importlinter\n"}),
     )
     assert isinstance(named(context(root), "mutation").run, Verdict)
 
@@ -1159,7 +1307,7 @@ def test_mutation_leaves_the_shell_unmutated(root: Path) -> None:
 def test_mutation_is_skipped_without_fork_and_fails_when_mutmut_fails(
     root: Path,
 ) -> None:
-    write(root, files=FrozenOrderedDict({"uv.lock": "", "src/a.py": ""}))
+    write(root, files=FrozenOrderedDict.of({"uv.lock": "", "src/a.py": ""}))
     given = definition("src/a.py", "f")
     failing = Fake(mutmut_status=1)
     assert mutation_ran(faked(root, failing), given) == Verdict(status=Failed())
@@ -1177,7 +1325,7 @@ def test_mutation_runs_in_the_mutants_of_its_run(
 ) -> None:
     write(
         root,
-        files=FrozenOrderedDict({
+        files=FrozenOrderedDict.of({
             "uv.lock": "",
             "src/a.py": "",
             "src/b.py": "",
@@ -1187,7 +1335,7 @@ def test_mutation_runs_in_the_mutants_of_its_run(
     given = faked(root, Fake())
     _ = mutated(given, shell=(), definitions=(definition("src/a.py", "f"),))
     assert not (root / "mutants/old").exists()
-    write(root, files=FrozenOrderedDict({"mutants/kept": ""}))
+    write(root, files=FrozenOrderedDict.of({"mutants/kept": ""}))
     _ = mutated(given, shell=(), definitions=(definition("src/b.py", "g"),))
     assert (root / "mutants/kept").exists()
     later = context(
@@ -1253,7 +1401,7 @@ def test_vulture_reads_the_uses_in_a_file_excepted_from_unused(
 ) -> None:
     write(
         root,
-        files=FrozenOrderedDict({
+        files=FrozenOrderedDict.of({
             "app/__init__.py": "",
             "app/library.py": LIBRARY,
             "app/user.py": USER,
@@ -1270,7 +1418,7 @@ def test_vulture_reads_the_uses_in_a_file_excepted_from_unused(
 def test_no_finding_left_after_the_excepted_files_passes(root: Path) -> None:
     write(
         root,
-        files=FrozenOrderedDict({
+        files=FrozenOrderedDict.of({
             "app/__init__.py": "",
             "app/library.py": LIBRARY,
             "app/user.py": USER,
@@ -1284,12 +1432,12 @@ def test_no_finding_left_after_the_excepted_files_passes(root: Path) -> None:
 def test_an_exception_for_both_sides_stays_live_while_either_finds_one(
     root: Path,
 ) -> None:
-    tested = FrozenOrderedDict({
+    tested = FrozenOrderedDict.of({
         "tests/test_a.py": "def _dead():\n    return 1\n",
     })
     write(
         root,
-        files=FrozenOrderedDict({
+        files=FrozenOrderedDict.of({
             "src/app/a.py": "",
             **tested,
             "exceptions.toml": entry("**/*.py", rule="unused"),
@@ -1298,7 +1446,7 @@ def test_an_exception_for_both_sides_stays_live_while_either_finds_one(
     track(root / "exceptions.toml")
     assert swept(root) == Verdict(status=Passed())
     assert swept(root, "unused-tests") == Verdict(status=Passed())
-    write(root, files=FrozenOrderedDict({"tests/test_a.py": ""}))
+    write(root, files=FrozenOrderedDict.of({"tests/test_a.py": ""}))
     stale = swept(root)
     assert isinstance(stale.status, Failed)
     assert "exceptions.toml (**/*.py, unused): matches no finding" in log(
@@ -1311,7 +1459,7 @@ def test_an_exception_for_both_sides_stays_live_while_either_finds_one(
 def test_a_project_s_vulture_config_does_not_relax_unused(root: Path) -> None:
     write(
         root,
-        files=FrozenOrderedDict({
+        files=FrozenOrderedDict.of({
             "app/__init__.py": "",
             "app/library.py": LIBRARY,
             "app/user.py": "from app.library import helper\n\nhelper()\n",
@@ -1325,7 +1473,7 @@ def test_a_project_s_vulture_config_does_not_relax_unused(root: Path) -> None:
 def test_unused_reads_an_untracked_file(root: Path) -> None:
     write(
         root,
-        files=FrozenOrderedDict({
+        files=FrozenOrderedDict.of({
             "src/ordered/__init__.py": "",
             "src/ordered/extra.py": EXTRA.replace("never", "_never"),
         }),
@@ -1341,7 +1489,7 @@ def test_test_names_in_a_source_fail_unused_under_a_test_checkout(
     checkout = repository(tmp_path / "test")
     write(
         checkout,
-        files=FrozenOrderedDict({
+        files=FrozenOrderedDict.of({
             "src/ordered/__init__.py": "",
             "src/ordered/able.py": ABLE,
         }),
@@ -1354,7 +1502,7 @@ def test_a_test_function_pytest_never_collects_fails_unused_tests(
 ) -> None:
     write(
         root,
-        files=FrozenOrderedDict({
+        files=FrozenOrderedDict.of({
             "tests/__init__.py": "",
             "tests/helpers.py": "def test_never_collected():\n    return 1\n",
         }),
@@ -1366,7 +1514,7 @@ def test_a_test_function_pytest_never_collects_fails_unused_tests(
 def test_test_names_pytest_never_collects_fail_unused_tests(root: Path) -> None:
     write(
         root,
-        files=FrozenOrderedDict({
+        files=FrozenOrderedDict.of({
             "tests/__init__.py": "",
             "tests/test_mod.py": UNCOLLECTED_TESTS,
         }),
@@ -1377,7 +1525,7 @@ def test_test_names_pytest_never_collects_fail_unused_tests(root: Path) -> None:
 def test_a_noqa_inside_a_string_hides_nothing_from_unused(root: Path) -> None:
     write(
         root,
-        files=FrozenOrderedDict({
+        files=FrozenOrderedDict.of({
             "src/pkg/__init__.py": "",
             "src/pkg/extra.py": NOQA_IN_STRINGS,
         }),
@@ -1388,7 +1536,7 @@ def test_a_noqa_inside_a_string_hides_nothing_from_unused(root: Path) -> None:
 def test_a_dead_private_variable_fails_unused(root: Path) -> None:
     write(
         root,
-        files=FrozenOrderedDict({
+        files=FrozenOrderedDict.of({
             "src/pkg/__init__.py": "",
             "src/pkg/extra.py": "_DEAD = 1\n",
         }),
@@ -1400,7 +1548,7 @@ def test_a_dead_private_variable_fails_unused(root: Path) -> None:
 def test_an_underscore_argument_passes_unused(root: Path) -> None:
     write(
         root,
-        files=FrozenOrderedDict({
+        files=FrozenOrderedDict.of({
             "src/pkg/__init__.py": "",
             "src/pkg/extra.py": IGNORED_ARGUMENTS,
         }),
@@ -1411,7 +1559,7 @@ def test_an_underscore_argument_passes_unused(root: Path) -> None:
 def test_a_vulture_error_fails_the_unused_check(root: Path) -> None:
     write(
         root,
-        files=FrozenOrderedDict({
+        files=FrozenOrderedDict.of({
             "app/__init__.py": "",
             "app/broken.py": "def (:\n",
             "exceptions.toml": entry("app/**", rule="unused"),
@@ -1426,7 +1574,7 @@ def test_a_vulture_error_fails_the_unused_check(root: Path) -> None:
 def test_a_failed_ast_grep_reports_no_stale_exception(root: Path) -> None:
     write(
         root,
-        files=FrozenOrderedDict({
+        files=FrozenOrderedDict.of({
             "a.py": "",
             "exceptions.toml": entry("a.py", rule="x"),
         }),

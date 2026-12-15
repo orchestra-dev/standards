@@ -39,11 +39,11 @@ def json(value: Json) -> str:
 
 
 def package(name: str, kind: str, source: str) -> Json:
-    return FrozenOrderedDict({
+    return FrozenOrderedDict.of({
         "name": name,
         "manifest_path": f"{ROOT}/{name}/Cargo.toml",
         "targets": FrozenList((
-            FrozenOrderedDict({
+            FrozenOrderedDict.of({
                 "name": name,
                 "kind": FrozenList((kind,)),
                 "src_path": f"{ROOT}/{source}",
@@ -53,7 +53,7 @@ def package(name: str, kind: str, source: str) -> Json:
 
 
 METADATA: Final = json(
-    FrozenOrderedDict({
+    FrozenOrderedDict.of({
         "workspace_root": ROOT,
         "packages": FrozenList((
             package("core", "lib", LIBRARY),
@@ -65,15 +65,15 @@ METADATA: Final = json(
 
 def diagnostic(message: str, *, code: str, file: str, line: int) -> str:
     return json(
-        FrozenOrderedDict({
+        FrozenOrderedDict.of({
             "reason": "compiler-message",
-            "target": FrozenOrderedDict({"src_path": f"{ROOT}/{LIBRARY}"}),
-            "message": FrozenOrderedDict({
+            "target": FrozenOrderedDict.of({"src_path": f"{ROOT}/{LIBRARY}"}),
+            "message": FrozenOrderedDict.of({
                 "level": "warning",
                 "message": message,
-                "code": FrozenOrderedDict({"code": code}),
+                "code": FrozenOrderedDict.of({"code": code}),
                 "spans": FrozenList((
-                    FrozenOrderedDict({
+                    FrozenOrderedDict.of({
                         "file_name": file,
                         "line_start": line,
                         "is_primary": True,
@@ -99,29 +99,29 @@ SHADOWED: Final = diagnostic(
 
 
 def rustdoc(*, is_async: bool) -> str:
-    function = FrozenOrderedDict({
-        "sig": FrozenOrderedDict({"inputs": FrozenList(), "output": None}),
-        "generics": FrozenOrderedDict({
+    function = FrozenOrderedDict.of({
+        "sig": FrozenOrderedDict.of({"inputs": FrozenList(), "output": None}),
+        "generics": FrozenOrderedDict.of({
             "params": FrozenList(),
             "where_predicates": FrozenList(),
         }),
-        "header": FrozenOrderedDict({"is_async": is_async}),
+        "header": FrozenOrderedDict.of({"is_async": is_async}),
     })
-    tally = FrozenOrderedDict({
+    tally = FrozenOrderedDict.of({
         "crate_id": 0,
         "name": "tally",
         "visibility": "public",
-        "span": FrozenOrderedDict({
+        "span": FrozenOrderedDict.of({
             "filename": LIBRARY,
             "begin": FrozenList((3, 1)),
             "end": FrozenList((3, 20)),
         }),
-        "inner": FrozenOrderedDict({"function": function}),
+        "inner": FrozenOrderedDict.of({"function": function}),
     })
     return json(
-        FrozenOrderedDict({
+        FrozenOrderedDict.of({
             "format_version": 61,
-            "index": FrozenOrderedDict({"1": tally}),
+            "index": FrozenOrderedDict.of({"1": tally}),
             "paths": FrozenOrderedDict[str, object](),
         }),
     )
@@ -152,13 +152,13 @@ def scip(*uses: str) -> str:
 
 
 def scanned(rule: str) -> str:
-    place = FrozenOrderedDict({
-        "byteOffset": FrozenOrderedDict({"start": 22, "end": 26}),
-        "start": FrozenOrderedDict({"line": 1, "column": 4}),
-        "end": FrozenOrderedDict({"line": 1, "column": 8}),
+    place = FrozenOrderedDict.of({
+        "byteOffset": FrozenOrderedDict.of({"start": 22, "end": 26}),
+        "start": FrozenOrderedDict.of({"line": 1, "column": 4}),
+        "end": FrozenOrderedDict.of({"line": 1, "column": 8}),
     })
     return json(
-        FrozenOrderedDict({
+        FrozenOrderedDict.of({
             "text": "true",
             "range": place,
             "file": LIBRARY,
@@ -183,7 +183,7 @@ def case(
     return Case(
         rule=rule,
         check=check,
-        files=FrozenOrderedDict(files),
+        files=FrozenOrderedDict.of(files),
         findings=FrozenList(findings),
         recorded=FrozenOrderedDict(
             (name, Recorded(output=output)) for name, output in recorded.items()
@@ -192,11 +192,11 @@ def case(
 
 
 def library(text: str = NO_STD) -> FrozenOrderedDict[str, str]:
-    return FrozenOrderedDict({LIBRARY: text})
+    return FrozenOrderedDict.of({LIBRARY: text})
 
 
 def project(app: str) -> FrozenOrderedDict[str, str]:
-    return library() | FrozenOrderedDict({APP: app})
+    return library() | FrozenOrderedDict.of({APP: app})
 
 
 NO_OUTPUT: Final = FrozenOrderedDict[str, str]()
@@ -205,22 +205,22 @@ CASES: Final = FrozenList((
         "api",
         "api",
         library(),
-        FrozenOrderedDict({RUSTDOC: rustdoc(is_async=True)}),
+        FrozenOrderedDict.of({RUSTDOC: rustdoc(is_async=True)}),
         Found(rule="api", path=PurePosixPath(LIBRARY), line=3),
     ),
-    case("api", "api", library(), FrozenOrderedDict({RUSTDOC: DATA_ONLY})),
+    case("api", "api", library(), FrozenOrderedDict.of({RUSTDOC: DATA_ONLY})),
     case(
         "box",
         "core",
         library(),
-        FrozenOrderedDict({METADATA_JSON: METADATA, DIAGNOSTICS: BOXED}),
+        FrozenOrderedDict.of({METADATA_JSON: METADATA, DIAGNOSTICS: BOXED}),
         Found(rule="box", path=PurePosixPath(LIBRARY), line=3),
     ),
     case(
         "box",
         "core",
         library(),
-        FrozenOrderedDict({METADATA_JSON: METADATA, DIAGNOSTICS: ""}),
+        FrozenOrderedDict.of({METADATA_JSON: METADATA, DIAGNOSTICS: ""}),
     ),
     case(
         "assert-comparison",
@@ -234,7 +234,7 @@ CASES: Final = FrozenList((
         "clippy::shadow_unrelated",
         "lint",
         library(),
-        FrozenOrderedDict({LINT: SHADOWED}),
+        FrozenOrderedDict.of({LINT: SHADOWED}),
         Found(
             rule="clippy::shadow_unrelated",
             path=PurePosixPath(LIBRARY),
@@ -245,21 +245,21 @@ CASES: Final = FrozenList((
         "clippy::shadow_unrelated",
         "lint",
         library(),
-        FrozenOrderedDict({LINT: ""}),
+        FrozenOrderedDict.of({LINT: ""}),
     ),
     case(
         "flaky",
         "test",
         library(),
-        FrozenOrderedDict({JUNIT: junit('<flakyFailure message="once"/>')}),
+        FrozenOrderedDict.of({JUNIT: junit('<flakyFailure message="once"/>')}),
         Found(rule="nextest:flaky"),
     ),
-    case("flaky", "test", library(), FrozenOrderedDict({JUNIT: junit("")})),
+    case("flaky", "test", library(), FrozenOrderedDict.of({JUNIT: junit("")})),
     case(
         "unused-public:tally",
         "unused-public",
         project(UNCALLED),
-        FrozenOrderedDict({
+        FrozenOrderedDict.of({
             METADATA_JSON: METADATA,
             RUSTDOC: DATA_ONLY,
             INDEX: scip(),
@@ -270,7 +270,7 @@ CASES: Final = FrozenList((
         "unused-public:tally",
         "unused-public",
         project(CALLED),
-        FrozenOrderedDict({
+        FrozenOrderedDict.of({
             METADATA_JSON: METADATA,
             RUSTDOC: DATA_ONLY,
             INDEX: scip(TALLY),
@@ -280,13 +280,13 @@ CASES: Final = FrozenList((
         "bool-literal",
         "rules",
         library(FLAG),
-        FrozenOrderedDict({SCAN: scanned("bool-literal")}),
+        FrozenOrderedDict.of({SCAN: scanned("bool-literal")}),
         Found(rule="bool-literal", path=PurePosixPath(LIBRARY), line=2),
     ),
     case(
         "bool-literal",
         "rules",
         library(CONSTANT),
-        FrozenOrderedDict({SCAN: ""}),
+        FrozenOrderedDict.of({SCAN: ""}),
     ),
 ))

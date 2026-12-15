@@ -4,19 +4,24 @@ lazy from collections.abc import Sequence
 
 from checks.base.mutation import Fate, Tally, tallied
 from checks.base.values import Finding, normalized
-from std.collections import FrozenList, FrozenOrderedDict
+from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.record import record
 
-UNSCORED: Final = FrozenOrderedDict({
+UNSCORED: Final = FrozenOrderedDict.of({
     "Survived": "survived",
     "NoCoverage": "ran under no test",
 })
-STRYKER_FATES: Final[FrozenOrderedDict[str, Fate]] = FrozenOrderedDict({
+STRYKER_FATES: Final[FrozenOrderedDict[str, Fate]] = FrozenOrderedDict.of({
     "Killed": "killed",
-    "Timeout": "killed",
     "Survived": "survived",
     "NoCoverage": "uncovered",
 })
+
+STRYKER_FINISHED: Final = FrozenOrderedSet((
+    *STRYKER_FATES,
+    "Ignored",
+    "CompileError",
+))
 
 
 def stryker_tally(statuses: Sequence[str]) -> Tally:

@@ -3,7 +3,6 @@ from json import dumps
 from typing import Final, Literal, assert_never, final
 lazy from collections.abc import Callable, Sequence
 
-from std.decode import closed_record
 from std.record import record
 
 from checks.base.values import reason_of
@@ -29,7 +28,6 @@ COMPACT: Final = (",", ":")
 
 
 @final
-@closed_record
 @record
 class CheckLine:
     language: str
@@ -45,7 +43,6 @@ class CheckLine:
 
 
 @final
-@closed_record
 @record
 class Indexing:
     refreshes: int = 0
@@ -53,7 +50,6 @@ class Indexing:
 
 
 @final
-@closed_record
 @record
 class RunResult:
     status: RunStatus
