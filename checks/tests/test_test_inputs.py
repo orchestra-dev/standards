@@ -1,13 +1,15 @@
 from dataclasses import replace
 from pathlib import Path
 from shutil import copytree
-from typing import Final
+from typing import Final, final
 lazy from collections.abc import Mapping
+lazy from typing import Literal
 
 import pytest
 from standards_testkit.fakes import Told, check
 from standards_testkit.runner import FakeLanguage, host, indexed, started, told
-from std.collections import FrozenList
+from std.collections import FrozenList, FrozenOrderedDict
+from std.record import record
 
 from checks.plan.parts import load
 from checks.plan.selection import Selection
@@ -21,10 +23,14 @@ NATIVE: Final = FakeLanguage(
 
 def test_part_reads_test_input_declarations() -> None:
     result = load(
-        decode_parts(
-            '[[part]]\nlanguage = "rust"\npath = "."\n'
-            'test-env = ["MODE"]\ntest-files = ["ROM"]\ntest-trees = ["CACHE"]'
-        ),
+        decode_parts("""\
+[[part]]
+language = "rust"
+path = "."
+test-env = ["MODE"]
+test-files = ["ROM"]
+test-trees = ["CACHE"]
+"""),
         languages=("rust",),
     )
     assert not result.problems
@@ -65,35 +71,52 @@ def exercised(
     return told(work, status=run(selected, host=host(work)))
 
 
+@final
+@record
+class Fixtures:
+    mode: str
+    rom: Path
+    cache: Path
+
+    def environment(self) -> FrozenOrderedDict[str, str]:
+        return FrozenOrderedDict.of({
+            "MODE": self.mode,
+            "ROM": str(self.rom),
+            "CACHE": str(self.cache),
+        })
+
+
 @pytest.fixture
-def fixture_env(tmp_path: Path) -> Mapping[str, str]:
+def fixtures(tmp_path: Path) -> Fixtures:
     rom = tmp_path / "input.bin"
     assert rom.write_bytes(b"rom") == 3
     cache = tmp_path / "cache"
     (cache / "child").mkdir(parents=True)
     assert (cache / "child" / "fixture").write_bytes(b"sample") == 6
-    return {"MODE": "alpha", "ROM": str(rom), "CACHE": str(cache)}
+    return Fixtures(mode="alpha", rom=rom, cache=cache)
 
 
 def test_equivalent_mounts_reuse_test_pass(
-    tmp_path: Path, fixture_env: Mapping[str, str]
+    tmp_path: Path, fixtures: Fixtures
 ) -> None:
     work = indexed(tmp_path / "work")
     first = exercised(
-        work, selection=Selection(mode="run"), environment=fixture_env
+        work,
+        selection=Selection(mode="run"),
+        environment=fixtures.environment(),
     )
     assert first.status == 0
     (baseline,) = first.of("test")
     alias = tmp_path / "alias.bin"
     assert alias.write_bytes(b"rom") == 3
-    copied = copytree(fixture_env["CACHE"], tmp_path / "copied-cache")
+    copied = copytree(fixtures.cache, tmp_path / "copied-cache")
     mounted = tmp_path / "mounted-cache"
     mounted.symlink_to(copied, target_is_directory=True)
     same = exercised(
         work,
         selection=Selection(mode="verify"),
         environment={
-            **fixture_env,
+            **fixtures.environment(),
             "ROM": str(alias),
             "CACHE": str(mounted),
             "OTHER": "ignored",
@@ -107,23 +130,27 @@ def test_equivalent_mounts_reuse_test_pass(
 
 @pytest.mark.parametrize("input_name", FrozenList(("MODE", "ROM", "CACHE")))
 def test_external_input_changes_only_the_test_key(
-    tmp_path: Path, fixture_env: Mapping[str, str], input_name: str
+    tmp_path: Path,
+    fixtures: Fixtures,
+    input_name: Literal["MODE", "ROM", "CACHE"],
 ) -> None:
     work = indexed(tmp_path / "work")
     first = exercised(
-        work, selection=Selection(mode="run"), environment=fixture_env
+        work,
+        selection=Selection(mode="run"),
+        environment=fixtures.environment(),
     )
     assert first.status == 0
     (baseline,) = first.of("test")
     (lint,) = first.of("lint")
-    environment = (
-        {**fixture_env, "MODE": "beta"} if input_name == "MODE" else fixture_env
-    )
+    environment = fixtures.environment()
     match input_name:
+        case "MODE":
+            environment = fixtures.environment() | {"MODE": "beta"}
         case "ROM":
-            _ = Path(environment["ROM"]).write_bytes(b"changed")
+            _ = fixtures.rom.write_bytes(b"changed")
         case "CACHE":
-            child = Path(environment["CACHE"], "child")
+            child = fixtures.cache / "child"
             _ = (child / "fixture").rename(child / "new-name")
     changed = exercised(
         work, selection=Selection(mode="run"), environment=environment
@@ -137,12 +164,14 @@ def test_external_input_changes_only_the_test_key(
 
 
 def test_run_and_verify_require_inputs_before_lookup(
-    tmp_path: Path, fixture_env: Mapping[str, str]
+    tmp_path: Path, fixtures: Fixtures
 ) -> None:
     work = indexed(tmp_path / "work")
     assert (
         exercised(
-            work, selection=Selection(mode="run"), environment=fixture_env
+            work,
+            selection=Selection(mode="run"),
+            environment=fixtures.environment(),
         ).status
         == 0
     )
@@ -153,14 +182,14 @@ def test_run_and_verify_require_inputs_before_lookup(
             selection=selection,
             environment={
                 name: value
-                for name, value in fixture_env.items()
+                for name, value in fixtures.environment().items()
                 if name != "MODE"
             },
         )
         assert missing.status == 2
         assert not missing.checks
         assert "`MODE`" in missing.stderr
-        assert fixture_env["MODE"] not in missing.stderr
+        assert fixtures.mode not in missing.stderr
 
     lint = exercised(
         work,
@@ -172,23 +201,31 @@ def test_run_and_verify_require_inputs_before_lookup(
 
 @pytest.mark.parametrize("input_name", FrozenList(("ROM", "CACHE")))
 def test_path_diagnostics_name_the_variable_without_its_value(
-    tmp_path: Path, fixture_env: Mapping[str, str], input_name: str
+    tmp_path: Path,
+    fixtures: Fixtures,
+    input_name: Literal["ROM", "CACHE"],
 ) -> None:
     work = indexed(tmp_path / "work")
     assert (
         exercised(
-            work, selection=Selection(mode="run"), environment=fixture_env
+            work,
+            selection=Selection(mode="run"),
+            environment=fixtures.environment(),
         ).status
         == 0
     )
     match input_name:
         case "ROM":
-            Path(fixture_env["ROM"]).unlink()
+            path = fixtures.rom
+            path.unlink()
         case "CACHE":
-            Path(fixture_env["CACHE"], "link").symlink_to(fixture_env["ROM"])
+            path = fixtures.cache
+            (path / "link").symlink_to(fixtures.rom)
     refused = exercised(
-        work, selection=Selection(mode="verify"), environment=fixture_env
+        work,
+        selection=Selection(mode="verify"),
+        environment=fixtures.environment(),
     )
     assert refused.status == 2
     assert f"`{input_name}`" in refused.stderr
-    assert fixture_env[input_name] not in refused.stderr
+    assert str(path) not in refused.stderr

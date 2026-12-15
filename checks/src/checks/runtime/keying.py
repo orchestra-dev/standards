@@ -5,7 +5,7 @@ from stat import S_ISDIR, S_ISREG
 from typing import final
 lazy from collections.abc import Sequence
 
-from std.collections import FrozenList
+from std.collections import FrozenList, FrozenOrderedSet
 from std.record import record
 from std.result import Err, Ok, Result
 
@@ -84,7 +84,10 @@ def tree_hash(directory: Path) -> str | None:
     )
 
 
-def fixture_digest(path: Path, *, kind: str) -> str | None:
+def fixture_digest(run: Run, *, value: str, kind: str) -> str | None:
+    if not value:
+        return None
+    path = Path(run.project, value)
     try:
         if kind == "file" and path.is_file():
             return file_hash(path)
@@ -95,37 +98,38 @@ def fixture_digest(path: Path, *, kind: str) -> str | None:
     return None
 
 
+def input_of(run: Run, *, name: str, kind: str) -> Result[Input, str]:
+    value = run.environment.get(name)
+    if value is None:
+        return Err(
+            f"test requires environment variable `{name}`; fix: export it"
+        )
+    if kind == "env":
+        return Ok((kind, name, value))
+    if (digest := fixture_digest(run, value=value, kind=kind)) is not None:
+        return Ok((kind, name, digest))
+    expected = "file" if kind == "file" else "folder of plain files and folders"
+    return Err(
+        f"test requires a readable {expected} named by `{name}`; fix: point it to the fixture"
+    )
+
+
 def test_inputs_of(run: Run) -> Result[str | None, str]:
-    entries = FrozenList[Input]()
-    for kind, names in (
+    declarations = (
         ("env", run.test_env),
         ("file", run.test_files),
         ("tree", run.test_trees),
-    ):
-        for name in sorted(set(names)):
-            value = run.environment.get(name)
-            if value is None:
-                return Err(
-                    f"test requires environment variable `{name}`; fix: export it"
-                )
-            digest = (
-                value
-                if kind == "env"
-                else fixture_digest(Path(run.project, value), kind=kind)
-                if value
-                else None
-            )
-            if digest is None:
-                expected = (
-                    "file"
-                    if kind == "file"
-                    else "folder of plain files and folders"
-                )
-                return Err(
-                    f"test requires a readable {expected} named by `{name}`;"
-                    " fix: point it to the fixture"
-                )
-            entries += ((kind, name, digest),)
+    )
+    inputs = (
+        input_of(run, name=name, kind=kind)
+        for kind, names in declarations
+        for name in FrozenOrderedSet(sorted(names))
+    )
+    entries = FrozenList[Input]()
+    for entry in inputs:
+        if isinstance(entry, Err):
+            return Err(entry.error)
+        entries += (entry.value,)
     return Ok(input_digest(entries) if entries else None)
 
 
