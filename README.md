@@ -4,6 +4,8 @@ Shared tool configuration and checks that hold Python, Rust and TypeScript proje
 
 ## Running
 
+On an origin with bounded outcomes, `checks run` uses the current main revision or the exact head of a unique open GitHub pull request targeting main. If origin is unavailable or no target can be confirmed, observations stay local. Set `LIBRARIAN_OUTCOME_SCOPE=main` or `LIBRARIAN_OUTCOME_SCOPE=pr/<number>` to select a scope explicitly.
+
 Install [uv](https://docs.astral.sh/uv/), declare the project's parts in its `checks.toml`, and run their checks from its root:
 
 ```bash
