@@ -110,7 +110,7 @@ def language_problems(
     language: str | None,
     languages: ReadableSequence[str],
 ) -> Iterator[str]:
-    if language in languages:
+    if language is not None and language in languages:
         return
     names = " or ".join(f"`{name}`" for name in languages)
     yield f"{where} has no known language; fix: set `language` to {names}"

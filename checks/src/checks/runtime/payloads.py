@@ -224,11 +224,13 @@ class PackageDocument(TypedDict, total=False, extra_items=JsonValue):
 
 
 def workspace_patterns(
-    workspaces: Iterable[str] | WorkspacePackages,
+    workspaces: FrozenList[str] | WorkspacePackages | None,
 ) -> FrozenList[str]:
-    if isinstance(workspaces, dict):
-        return FrozenList(workspaces.get("packages", ()))
-    return FrozenList(workspaces)
+    if workspaces is None:
+        return FrozenList()
+    if not isinstance(workspaces, FrozenList):
+        return workspaces.get("packages", FrozenList())
+    return workspaces
 
 
 def table(
@@ -246,7 +248,7 @@ def package_manifest(document: PackageDocument) -> PackageManifest:
     return PackageManifest(
         name=document.get("name"),
         layer=standards.get("layer"),
-        workspaces=workspace_patterns(document.get("workspaces", ())),
+        workspaces=workspace_patterns(document.get("workspaces")),
         imports=table(document.get("imports")),
         dependencies=table(document.get("dependencies")),
         dev_dependencies=table(document.get("devDependencies")),
