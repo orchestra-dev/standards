@@ -1,0 +1,118 @@
+name: Same-commit index trial
+on:
+  push:
+    branches: [prototype/469-index-transfer]
+permissions:
+  contents: read
+env:
+  TARGET: 790cb2ac025fa710c51065665275eeb80c18c3b2
+jobs:
+  cold:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: standards
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          path: harness
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ env.TARGET }}
+          path: standards
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: ./harness/.github/index-trial
+      - name: Verify the target commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TRIAL_TIMINGS: ${{ runner.temp }}/phases
+        run: |
+          mkdir "$TRIAL_TIMINGS"
+          uv run --frozen -q --all-packages --project checks python -I             ../harness/.github/index-trial/verify.py > "$RUNNER_TEMP/verify.log" || {
+              tail -c 5000 "$RUNNER_TEMP/verify.log"
+              exit 1
+            }
+      - name: Check verdicts and report timings
+        env:
+          TRIAL_TIMINGS: ${{ runner.temp }}/phases
+        run: python3 ../harness/.github/index-trial/trial.py summarize
+      - name: Package index
+        run: python3 ../harness/.github/index-trial/trial.py save
+      - name: Upload index
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: index
+          path: ${{ runner.temp }}/index-bundle
+          retention-days: 2
+          if-no-files-found: error
+      - name: Upload cold-report
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: cold-report
+          path: ${{ runner.temp }}/trial-report
+          retention-days: 2
+          if-no-files-found: error
+  restored:
+    needs: cold
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: standards
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          path: harness
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ env.TARGET }}
+          path: standards
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: ./harness/.github/index-trial
+      - name: Download cold-report
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: cold-report
+          path: ${{ runner.temp }}/baseline
+      - name: Download index
+        id: download
+        continue-on-error: true
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: index
+          path: ${{ runner.temp }}/index-bundle
+      - name: Validate and restore index
+        run: |
+          if [[ "${{ steps.download.outcome }}" == success ]] && python3 ../harness/.github/index-trial/trial.py restore; then
+            echo "INDEX_RESTORED=true" >> "$GITHUB_ENV"
+          else
+            rm -rf .git/librarian "$HOME/.cache/librarian/deps"
+            echo "Cold fallback" >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - name: Verify the target commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TRIAL_TIMINGS: ${{ runner.temp }}/phases
+        run: |
+          mkdir "$TRIAL_TIMINGS"
+          uv run --frozen -q --all-packages --project checks python -I             ../harness/.github/index-trial/verify.py > "$RUNNER_TEMP/verify.log" || {
+              tail -c 5000 "$RUNNER_TEMP/verify.log"
+              exit 1
+            }
+      - name: Check verdicts and report timings
+        env:
+          TRIAL_TIMINGS: ${{ runner.temp }}/phases
+        run: python3 ../harness/.github/index-trial/trial.py summarize
+      - name: Upload restored-report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: restored-report
+          path: ${{ runner.temp }}/trial-report
+          retention-days: 2
+          if-no-files-found: error
