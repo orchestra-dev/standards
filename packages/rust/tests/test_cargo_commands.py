@@ -109,7 +109,7 @@ def test_a_library_is_a_lib_rs_below_a_src_folder() -> None:
 
 
 def test_sccache_wraps_only_a_plain_build() -> None:
-    assert wraps_sccache(FrozenOrderedDict())
+    assert wraps_sccache(FrozenOrderedDict[str, str]())
     assert wraps_sccache(FrozenOrderedDict.of({"CARGO_INCREMENTAL": "0"}))
     assert not wraps_sccache(FrozenOrderedDict.of({"CARGO_INCREMENTAL": "1"}))
     assert not wraps_sccache(FrozenOrderedDict.of({"RUSTC_WRAPPER": "other"}))

@@ -18,7 +18,15 @@ from checks.rules.repository.drift import (
     recorded,
     refusal,
 )
-from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet, OrderedMapping, OrderedSequence, OrderedSet, ReadableMapping
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    FrozenOrderedSet,
+    OrderedMapping,
+    OrderedSequence,
+    OrderedSet,
+    ReadableMapping,
+)
 from std.record import record
 from std.result import Err, Ok, Result, collected
 from std.schema import JsonValue, Malformed
@@ -409,11 +417,14 @@ def typescript_wanted(snapshot: Snapshot) -> Iterator[Wanted]:
         (STRYKER_FIELDS, snapshot.standards.get(STRYKER_STANDARD)),
     ))
     configured = config_wanted(snapshot.project, records=snapshot.records)
-    return chain((
-        Wanted(schema=schema, text=source)
-        for schema, source in sources
-        if source is not None
-    ), configured)
+    return chain(
+        (
+            Wanted(schema=schema, text=source)
+            for schema, source in sources
+            if source is not None
+        ),
+        configured,
+    )
 
 
 def tsconfig_drift(snapshot: Snapshot) -> Result[FrozenList[Issue], Malformed]:

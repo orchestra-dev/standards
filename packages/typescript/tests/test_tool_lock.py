@@ -4,7 +4,12 @@ import pytest
 from checks.base.schema import EMPTY_MAPPING
 from standards_testkit.helpers import PINS
 from standards_typescript.rules.tool_lock import LOCKED, Lock, lock_mismatch
-from std.collections import FrozenList, FrozenOrderedDict, OrderedMapping, ReadableMapping
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    OrderedMapping,
+    ReadableMapping,
+)
 lazy from checks.base.pins import PinName
 
 PINNED: Final = FrozenOrderedDict(

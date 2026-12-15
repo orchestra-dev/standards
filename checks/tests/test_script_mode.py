@@ -1,6 +1,9 @@
 from pathlib import PurePosixPath
 lazy from collections.abc import Iterator
 
+from checks.base.git_index import File
+from checks.base.values import Finding, Outcome
+from checks.rules.repository.script_mode import Modes, checked
 from standards_testkit.helpers import entry, load
 from std.collections import (
     FrozenList,
@@ -8,10 +11,6 @@ from std.collections import (
     FrozenOrderedSet,
     ReadableMapping,
 )
-
-from checks.base.git_index import File
-from checks.base.values import Finding, Outcome
-from checks.rules.repository.script_mode import Modes, checked
 
 
 def shells(shebangs: ReadableMapping[str, str]) -> Iterator[str]:

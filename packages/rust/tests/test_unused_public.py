@@ -5,6 +5,10 @@ from typing import Final
 import pytest
 from checks.base.schema import EMPTY_MAPPING
 from checks.base.values import Finding, Passed, Verdict
+from standards_testkit.fixes import assert_findings_name_the_fix
+from standards_testkit.helpers import entry, load, ok
+from std.collections import FrozenList, FrozenOrderedDict, ReadableMapping
+
 from standards_rust.languages.payloads import decode_public
 from standards_rust.rules.public_items import (
     PublicItem,
@@ -24,9 +28,6 @@ from standards_rust.rules.unused_public import (
     stopped,
     workspace,
 )
-from standards_testkit.fixes import assert_findings_name_the_fix
-from standards_testkit.helpers import entry, load, ok
-from std.collections import FrozenList, FrozenOrderedDict, ReadableMapping
 
 LIBRARY: Final = "a/src/lib.rs"
 APP: Final = "b/src/main.rs"

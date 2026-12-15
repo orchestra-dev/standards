@@ -6,6 +6,16 @@ from checks.base.mutation import Tally
 from checks.base.values import Outcome
 from checks.plan.declaration import Definition
 from standards_testkit.helpers import entry, excepted, load, ok
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    ReadableMapping,
+    ReadableSequence,
+)
+from std.result import Result
+from std.schema import JsonValue, Malformed
+lazy from checks.base.exceptions import Exceptions
+
 from standards_typescript.rules import layering, mutation, staleness
 from standards_typescript.rules.reports import (
     Line,
@@ -13,13 +23,8 @@ from standards_typescript.rules.reports import (
     StrykerLocation,
     StrykerMutant,
 )
-from std.collections import FrozenList, FrozenOrderedDict, ReadableMapping, ReadableSequence
-from std.result import Result
-from std.schema import JsonValue, Malformed
-lazy from checks.base.exceptions import Exceptions
-lazy from standards_typescript.rules.staleness import LintAudit
-
 from tests.texts import audit, lint_audit, refusal, stale_knip
+lazy from standards_typescript.rules.staleness import LintAudit
 
 PATH: Final = "src/a.ts"
 GLOB: Final = "src/*.ts"

@@ -10,6 +10,9 @@ lazy from std.collections import OrderedMapping
 from checks.base.values import Finding
 from checks.runtime.units import by_place
 
+from checks.base.values import Finding
+from checks.runtime.units import by_place
+
 
 def at_path(finding: Finding) -> tuple[Finding, FrozenList[str]]:
     match finding.path:

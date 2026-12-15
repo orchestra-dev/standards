@@ -13,6 +13,8 @@ from checks.plan.declaration import (
 from checks.plan.tools import Tool
 from checks.runtime.git import worktree
 from checks.runtime.pins import installed
+from std.collections import FrozenList, FrozenOrderedDict, ReadableCollection
+
 from standards_testkit.helpers import LANGUAGES, NO_ENVIRONMENT, PINS, STANDARDS
 from standards_testkit.shells import (
     calls,
@@ -25,7 +27,6 @@ from standards_testkit.shells import (
 )
 from standards_testkit.verdicts import ran
 from standards_testkit.worktrees import repository, write
-from std.collections import FrozenList, FrozenOrderedDict, ReadableCollection
 
 
 @pytest.fixture
