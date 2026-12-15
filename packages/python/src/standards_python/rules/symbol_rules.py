@@ -7,7 +7,7 @@ from checks.base import ast_grep
 from checks.base.exceptions import RULES, Exceptions
 from std.collections import FrozenList, FrozenOrderedDict, OrderedMapping
 lazy from checks.base.values import Outcome
-lazy from std.collections import FrozenOrderedSet
+lazy from std.collections import OrderedSet
 
 from standards_python.rules import (
     collection_returns,
@@ -28,7 +28,7 @@ def file_findings(
     path: str,
     text: str,
     index: IndexSymbols,
-    decorators: FrozenOrderedSet[str] = record_fields.NO_DECORATORS,
+    decorators: OrderedSet[str] = record_fields.NO_DECORATORS,
 ) -> Iterator[Finding]:
     try:
         tree = parse(text, filename=path)
@@ -60,7 +60,7 @@ def run(
     sources: OrderedMapping[str, str],
     exceptions: Exceptions,
     index: IndexSymbols,
-    decorators: FrozenOrderedSet[str] = record_fields.NO_DECORATORS,
+    decorators: OrderedSet[str] = record_fields.NO_DECORATORS,
 ) -> Outcome:
     return completed(
         RULES,

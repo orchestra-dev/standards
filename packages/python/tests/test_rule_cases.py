@@ -1,7 +1,7 @@
 from functools import partial
 from pathlib import Path, PurePosixPath
 from typing import Final
-lazy from collections.abc import Callable
+lazy from collections.abc import Callable, Iterator
 
 import pytest
 from checks.base import ast_grep
@@ -16,6 +16,25 @@ from checks.rules.repository import markdown, policy, script_mode, workflows
 from checks.rules.repository.script_mode import Modes
 from checks.runtime import schemas
 from checks.runtime.git import headed
+from standards_testkit.cases import ran
+from standards_testkit.helpers import (
+    LANGUAGES,
+    STANDARDS,
+    excepted,
+    ok,
+    posix_paths,
+)
+from standards_testkit.recorded import overlaid
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    FrozenOrderedSet,
+    OrderedMapping,
+    OrderedSequence,
+)
+lazy from standards_testkit.catalogued import Case
+lazy from std.collections import ReadableMapping
+
 from standards_python.languages import python, unused
 from standards_python.languages.payloads import decode_pyproject
 from standards_python.languages.sourced import PYPROJECT, indexed
@@ -31,24 +50,6 @@ from standards_python.rules.catalog import PYTHON_CODE
 from standards_python.rules.pyproject import Pyproject, load_pyproject
 from standards_python.rules.tool_output import lint_outcome, ruff_finding
 from standards_python.rules.vulture import pairs_tests
-from standards_testkit.cases import ran
-from standards_testkit.helpers import (
-    LANGUAGES,
-    STANDARDS,
-    excepted,
-    ok,
-    posix_paths,
-)
-from standards_testkit.recorded import overlaid
-from std.collections import (
-    FrozenList,
-    FrozenOrderedDict,
-    FrozenOrderedSet,
-    OrderedSequence,
-)
-lazy from standards_testkit.catalogued import Case
-lazy from std.collections import ReadableMapping
-
 from tests.cases import CASES, EXAMPLE, SCANS
 
 type Project = ReadableMapping[str, str]
@@ -60,19 +61,17 @@ STD_CORE: Final = FrozenList(
 )
 
 
-def python_files(project: Project, *sides: str) -> FrozenList[str]:
-    return FrozenList(
-        path for path in project if PYTHON_CODE.side(path) in sides
-    )
+def python_files(project: Project, *sides: str) -> Iterator[str]:
+    return (path for path in project if PYTHON_CODE.side(path) in sides)
 
 
-def files(project: Project) -> FrozenList[str]:
-    return python_files(project, "sources", "tests")
+def files(project: Project) -> OrderedSequence[str]:
+    return FrozenList(python_files(project, "sources", "tests"))
 
 
 def among(
     project: Project, paths: OrderedSequence[str]
-) -> FrozenOrderedDict[str, str]:
+) -> OrderedMapping[str, str]:
     return FrozenOrderedDict(
         (path, text)
         for path in paths
@@ -146,7 +145,7 @@ def swept(_: Case, project: Project) -> Outcome:
     paired = pairs_tests("sources", entries=found.entries, paths=paths)
     reach = unused.Reach(
         callers=FrozenList(),
-        tests=python_files(project, "sources") if paired else None,
+        tests=FrozenList(python_files(project, "sources")) if paired else None,
         loaded=unused.loaded_names(
             declared(project),
             paths=paths,
