@@ -125,7 +125,7 @@ def part_table(fields: PartFields) -> PartTable:
         path=relative_path(fields.get(PATH)),
         checks=optional(fields.get("checks", ())),
         test_env=optional(fields.get("test-env", ())),
-        test_files=optional(fields.get("test-files", ())),
+        test_file_variables=optional(fields.get("test-files", ())),
         test_trees=optional(fields.get("test-trees", ())),
         unknown=FrozenList(key for key in fields if key not in PART_KEYS),
     )

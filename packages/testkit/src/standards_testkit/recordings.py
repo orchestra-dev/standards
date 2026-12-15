@@ -1,7 +1,7 @@
 import os
 import sys
 from io import StringIO
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from time import monotonic
 from typing import Final, Protocol, final
 lazy from collections.abc import Callable, Mapping, Sequence
@@ -157,7 +157,7 @@ def check_run(language: str) -> CheckRun:
         printed = StringIO()
         part = Part(
             language=language,
-            path=str(project),
+            path=PurePosixPath(project),
             checks=FrozenList((check,)),
         )
         shell = Shell(
