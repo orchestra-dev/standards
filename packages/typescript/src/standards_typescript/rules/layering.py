@@ -4,7 +4,7 @@ from enum import StrEnum, auto
 from json import dumps
 from pathlib import PurePosixPath
 from typing import Final, Literal, assert_never, final
-lazy from collections.abc import Iterable, Sequence
+lazy from collections.abc import Iterable, Iterator, Sequence
 
 from checks.base.exceptions import RuleId
 from checks.base.guidance import Guided, Reach, Topic
@@ -191,8 +191,8 @@ def named_layer(value: object) -> Layer | None:
     return Layer(value) if value in Layer else None
 
 
-def folders(file: str) -> FrozenList[str]:
-    return FrozenList(
+def folders(file: str) -> Iterator[str]:
+    return (
         "" if folder == PurePosixPath() else str(folder)
         for folder in PurePosixPath(file).parents
     )
@@ -277,8 +277,8 @@ def packages_of(placed: Iterable[Placement]) -> FrozenList[Package]:
     )
 
 
-def layer_issues(unknown: OrderedSet[Unknown]) -> FrozenList[str]:
-    return FrozenList(
+def layer_issues(unknown: OrderedSet[Unknown]) -> Iterator[str]:
+    return (
         f"{manifest(package.folder)}: {LAYER} is {package.written}; {USE}"
         for package in unknown
     )
@@ -287,11 +287,11 @@ def layer_issues(unknown: OrderedSet[Unknown]) -> FrozenList[str]:
 BRACES: Final = re.compile(r"\{([^{}]*)\}")
 
 
-def alternatives(glob: str) -> FrozenList[str]:
+def alternatives(glob: str) -> Iterator[str]:
     found = BRACES.search(glob)
     if found is None:
-        return FrozenList((glob,))
-    return FrozenList(
+        return iter((glob,))
+    return (
         alternative
         for choice in found.group(1).split(",")
         for alternative in alternatives(
@@ -325,7 +325,7 @@ def run(
 
 
 def placed_listing(found: Placed, *, ui: bool) -> Outcome:
-    if issues := layer_issues(found.unknown):
+    if issues := FrozenList(layer_issues(found.unknown)):
         return Outcome(lines=issues, status=1)
     if ui:
         return listing(
@@ -376,8 +376,8 @@ def exactly(name: str) -> FrozenList[str]:
     return FrozenList((f"!{name}", *anchored(name)))
 
 
-def modules(names: Iterable[str]) -> FrozenList[str]:
-    return FrozenList(
+def modules(names: Iterable[str]) -> Iterator[str]:
+    return (
         glob
         for name in names
         for glob in (f"!{name}", f"!{name}/**", *anchored(name))
@@ -447,7 +447,7 @@ def import_pattern(
 
 
 def core_rule(
-    core: ReadableSequence[str],
+    core: Iterable[str],
     *,
     allowed: ReadableSequence[str],
     relative: ReadableSequence[str],
@@ -486,7 +486,7 @@ def core_rule(
 
 
 def scoped(
-    files: ReadableSequence[str], *, excluded: ReadableSequence[str], rules: str
+    files: ReadableSequence[str], *, excluded: Iterable[str], rules: str
 ) -> str:
     excluded_files = dumps(FrozenList((*excluded, *LINT_EXCLUSIONS)))
     return (
@@ -611,8 +611,8 @@ def nested_in(
     package: Package,
     *,
     packages: ReadableSequence[Package],
-) -> FrozenList[str]:
-    return FrozenList(
+) -> Iterator[str]:
+    return (
         folder_glob(other.folder)
         for other in packages
         if other != package
@@ -622,8 +622,8 @@ def nested_in(
     )
 
 
-def names_in(packages: Iterable[Package], *, layer: Layer) -> FrozenList[str]:
-    return FrozenList(
+def names_in(packages: Iterable[Package], *, layer: Layer) -> Iterator[str]:
+    return (
         package.name
         for package in packages
         if package.layer == layer and package.name
@@ -690,15 +690,15 @@ def local_paths(
     names: ReadableSequence[str],
     *,
     message: str,
-) -> FrozenList[FrozenOrderedDict[str, str]]:
-    return FrozenList(
+) -> Iterator[FrozenOrderedDict[str, str]]:
+    return (
         FrozenOrderedDict.of({"name": name, "message": message})
         for name in names
     )
 
 
-def specifiers(syntax: SyntaxNode) -> FrozenList[str]:
-    return FrozenList(
+def specifiers(syntax: SyntaxNode) -> Iterator[str]:
+    return (
         node_text(specifier)[1:-1]
         for node in syntax.named_children
         if node.type in {"import_statement", "export_statement"}
@@ -706,10 +706,10 @@ def specifiers(syntax: SyntaxNode) -> FrozenList[str]:
     )
 
 
-def local_specifiers(file: str, *, source: str | None) -> FrozenList[str]:
+def local_specifiers(file: str, *, source: str | None) -> Iterator[str]:
     if source is None or "./" not in source:
-        return FrozenList()
-    return FrozenList(
+        return iter(())
+    return (
         name
         for name in specifiers(typescript_syntax(file, text=source))
         if name.startswith(("./", "../"))
@@ -758,10 +758,10 @@ def allowed_imports(
     placement: Placement,
     *,
     exceptions: Exceptions,
-) -> FrozenList[str]:
+) -> Iterator[str]:
     if placement.package.layer != Layer.CORE:
-        return FrozenList()
-    return FrozenList(
+        return iter(())
+    return (
         found.group(1)
         for entry in exceptions.entries
         if (found := TYPESCRIPT_PURITY.fullmatch(entry.rule))
@@ -788,7 +788,9 @@ def adjusted(
         (
             FileRules(
                 package=placement.package,
-                allowed=allowed_imports(placement, exceptions=exceptions),
+                allowed=FrozenList(
+                    allowed_imports(placement, exceptions=exceptions)
+                ),
                 relative=relative_imports(
                     placement,
                     packages=packages,
