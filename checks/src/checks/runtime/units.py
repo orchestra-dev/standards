@@ -15,14 +15,7 @@ lazy from collections.abc import (
 from librarian.core import declared_reads, selection
 from librarian.core.declarations import AlwaysRuns
 from librarian.core.digests import blob_id
-from librarian.core.holds import (
-    Aspect,
-    Commit,
-    Read,
-    read_digests,
-    unit_key,
-    unit_keyer,
-)
+from librarian.core.holds import Aspect, Commit, Read, read_digests, unit_key
 from librarian.core.keys import Key, Part, Version
 from librarian.core.outcomes import Failed, Finding, Observed, Passed
 from librarian.core.probes import lookup_digests
@@ -76,6 +69,7 @@ from librarian.core.units import (
     Recorded,
     RuleCode,
     RuleFile,
+    RuleGroup,
     RuleTool,
     TestCase,
     Tool,
@@ -88,13 +82,12 @@ from librarian.shell.infrastructure.notes import OUTCOME_REVISION, OUTCOME_SCOPE
 from librarian.shell.interfaces.library import Keys
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.record import record
-lazy from librarian.core.holds import UnitKeyer
 lazy from librarian.core.keys import KeyingRefused
 lazy from librarian.core.outcomes import Outcome
 lazy from librarian.core.selection import Selection
 lazy from librarian.core.symbols import Symbol, SymbolKind
 lazy from librarian.core.tree import FileTree, InvalidPath
-lazy from librarian.core.units import Reach, Rule, Subject
+lazy from librarian.core.units import Reach, RuleEntry, Subject
 
 from checks.base import values
 from checks.plan import declaration
@@ -437,7 +430,9 @@ def checker_symbol(checker: Checker, *, keys: Keys) -> Symbol | None:
             return None
 
 
-def rules_of(checking: Checking, *, keys: Keys) -> FrozenList[Rule] | Unknown:
+def rules_of(
+    checking: Checking, *, keys: Keys
+) -> FrozenList[RuleEntry] | Unknown:
     tool = RuleTool(id=checking.units.tool or checking.check)
     if checking.outside or not checking.checkers:
         return FrozenList((tool,))
@@ -488,17 +483,19 @@ def checks_of(
     match rules_of(checking, keys=keys):
         case Unknown() as unknown:
             return unknown
+        case [single]:
+            rule = single
         case rules:
-            return FrozenList(
-                Check(
-                    tool=tool,
-                    rule=rule,
-                    config=settings,
-                    reach=reach,
-                    invocation=invocation,
-                )
-                for rule in rules
-            )
+            rule = RuleGroup(rules=rules)
+    return FrozenList((
+        Check(
+            tool=tool,
+            rule=rule,
+            config=settings,
+            reach=reach,
+            invocation=invocation,
+        ),
+    ))
 
 
 def wanted_of(files: SubjectFiles, *, otherwise: Wanted) -> Wanted:
@@ -593,7 +590,7 @@ def mutated(
             )
 
 
-def rule_of(rule: str, *, path: Path, keys: Keys, root: Path) -> Rule:
+def rule_of(rule: str, *, path: Path, keys: Keys, root: Path) -> RuleEntry:
     found = repo_path(path, root=root)
     file = tracked(keys.tree, path=found) if found is not None else None
     if file is not None:
@@ -615,31 +612,38 @@ def ruled(
     match checks_of(checking, reach=Local(), keys=keys, part=part):
         case Unknown() as unknown:
             return unknown
-        case [first, *_] as found:
+        case [first, *_]:
             pass
         case _:
             return FrozenList()
-    adapters = (
-        found if any(isinstance(each.rule, RuleCode) for each in found) else ()
-    )
+    match first.rule:
+        case RuleGroup(rules=adapters):
+            pass
+        case RuleCode() as adapter:
+            adapters = FrozenList((adapter,))
+        case _:
+            adapters = FrozenList()
     files = files_of(grain, checking=checking, growing=growing)
+    definitions = (
+        (
+            name,
+            rule_of(name, path=Path(path), keys=keys, root=growing.root),
+        )
+        for name, path in grain.rules().items()
+    )
     checks = FrozenOrderedDict(
         (
-            rule,
+            name,
             FrozenList((
                 replace(
                     first,
-                    rule=rule_of(
-                        rule,
-                        path=Path(path),
-                        keys=keys,
-                        root=growing.root,
-                    ),
+                    rule=RuleGroup(rules=FrozenList((rule, *adapters)))
+                    if adapters
+                    else rule,
                 ),
-                *adapters,
             )),
         )
-        for rule, path in grain.rules().items()
+        for name, rule in definitions
     )
     return FrozenList(
         Grown(
@@ -842,7 +846,7 @@ def missing_key(response: object, *, explicit_inputs: bool) -> str | None:
 
 
 def keyed_of(
-    each: Grown, *, check: str, keys: Mapping[Unit, object], combine: UnitKeyer
+    each: Grown, *, check: str, keys: Mapping[Unit, object]
 ) -> Keyed | str:
     found = FrozenOrderedDict(
         (unit, keys.get(unit)) for unit in units_of((each,))
@@ -856,16 +860,14 @@ def keyed_of(
                 " fix: correct the inputs and refresh librarian"
             )
     complete = all(isinstance(key, str) for key in found.values())
-    ready = FrozenOrderedDict(
-        (unit, Key(key))
-        for unit, key in found.items()
-        if complete and isinstance(key, str)
+    return Keyed(
+        scope=each.scope,
+        keys=FrozenOrderedDict(
+            (unit, Key(key))
+            for unit, key in found.items()
+            if complete and isinstance(key, str)
+        ),
     )
-    if len(ready) > 1:
-        primary = next(iter(ready))
-        key = combine(primary, reads=FrozenList(ready.values()))
-        ready = FrozenOrderedDict(((primary, key),))
-    return Keyed(scope=each.scope, keys=ready)
 
 
 def projected_key(unit: Unit, *, digest: Key, keys: Keys) -> Key | None:
@@ -978,13 +980,11 @@ def keyed(checkings: Sequence[Checking], *, growing: Growing) -> Batch:
         ).items()
     )
     combined = keys | declared
-    combine = unit_keyer(growing.keys.session.pins)
     planned = FrozenOrderedDict(
         (
             check,
             FrozenList(
-                keyed_of(each, check=check, keys=combined, combine=combine)
-                for each in grew
+                keyed_of(each, check=check, keys=combined) for each in grew
             ),
         )
         for check, grew in known.items()

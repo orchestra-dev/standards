@@ -392,13 +392,16 @@ def runtime_evidence(
 def runtime_kills(
     each: PlannedMutation, *, evidence: RuntimeEvidence, keys: Keys
 ) -> FrozenOrderedDict[Unit, Key]:
+    inputs = each.raw.inputs
     return FrozenOrderedDict(
         (
             test,
             snapshot_key(
                 unit_key(
                     each.unit,
-                    reads=FrozenList((key,)),
+                    reads=FrozenList(
+                        (inputs, key) if inputs is not None else (key,)
+                    ),
                     pins=keys.session.pins,
                 ),
                 stamp=evidence.stamp,
