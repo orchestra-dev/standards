@@ -1,7 +1,7 @@
 from dataclasses import field
 from enum import Enum, auto
 from pathlib import PurePosixPath
-from typing import Final, final
+from typing import Final, Literal, final
 
 from checks.base.schema import Schema
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
@@ -10,6 +10,7 @@ from std.result import Err, Ok, Result
 from std.schema import JsonValue, Malformed
 lazy from checks.base.modules import ModuleName
 
+type ProjectRole = Literal["runtime"]
 type Ignores = FrozenOrderedDict[str, FrozenList[str]]
 
 
@@ -121,6 +122,7 @@ class GitPin:
 class PythonTools:
     interfaces: FrozenList[ModuleName] = field(default_factory=FrozenList)
     pure: FrozenList[ModuleName] = field(default_factory=FrozenList)
+    role: ProjectRole | None = None
     ruff: Ruff | None = None
     basedpyright: Basedpyright | None = None
     pytest_addopts: FrozenList[str] = field(default_factory=FrozenList)

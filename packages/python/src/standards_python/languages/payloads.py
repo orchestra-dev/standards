@@ -19,6 +19,7 @@ from standards_python.rules.pyproject import (
     ImportLinter,
     LayerCoverage,
     Mutmut,
+    ProjectRole,
     Pyproject,
     PythonTools,
     Ruff,
@@ -104,6 +105,7 @@ class UvTable(TypedDict, total=False, extra_items=TomlValue):
 class StandardsTable(TypedDict, total=False, extra_items=TomlValue):
     interfaces: Sequence[str]
     pure: Sequence[str]
+    role: ProjectRole
 
 
 class ToolTables(TypedDict, total=False, extra_items=TomlValue):
@@ -264,6 +266,7 @@ def python_tools(tables: ToolTables) -> PythonTools:
             map(module_name, standards.get("interfaces", ())),
         ),
         pure=FrozenList(map(module_name, standards.get("pure", ()))),
+        role=standards.get("role"),
         ruff=ruff(found_ruff) if found_ruff else None,
         basedpyright=(
             basedpyright(found_basedpyright)

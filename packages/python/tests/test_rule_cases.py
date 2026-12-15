@@ -25,7 +25,7 @@ lazy from standards_testkit.catalogued import Case
 from standards_python.languages import python, unused
 from standards_python.languages.payloads import decode_pyproject
 from standards_python.languages.sourced import PYPROJECT, indexed
-from standards_python.languages.tool_reports import ruff_findings
+from standards_python.languages.tool_reports import ruff_violations
 from standards_python.rules import (
     banned,
     immutability,
@@ -35,7 +35,7 @@ from standards_python.rules import (
 )
 from standards_python.rules.catalog import PYTHON_CODE
 from standards_python.rules.pyproject import Pyproject, load_pyproject
-from standards_python.rules.tool_output import lint_outcome
+from standards_python.rules.tool_output import lint_outcome, ruff_finding
 from standards_python.rules.vulture import pairs_tests
 from tests.cases import CASES, EXAMPLE, SCANS
 
@@ -151,7 +151,8 @@ def swept(_: Case, project: Project) -> Outcome:
 def linted(case: Case, project: Project) -> Outcome:
     ruff = case.recorded.get("ruff.json")
     assert ruff is not None
-    found = ok(ruff_findings(ruff.output, root=ROOT))
+    violations = ok(ruff_violations(ruff.output, root=ROOT))
+    found = FrozenList(map(ruff_finding, violations))
     assert not excepted(project).entries
     return lint_outcome(found, status=ruff.status, stale=Outcome())
 
