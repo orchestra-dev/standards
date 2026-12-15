@@ -23,7 +23,7 @@ class Wanted:
 type Records = FrozenOrderedDict[Wanted, object]
 
 
-ABSENT: Final = object()
+ABSENT: Final = sentinel("ABSENT")
 EMPTY_MAPPING: Final = FrozenOrderedDict[str, Never]()
 
 

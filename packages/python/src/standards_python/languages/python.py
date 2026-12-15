@@ -129,6 +129,7 @@ from standards_python.rules import (
     banned,
     enum_rules,
     immutability,
+    module_sentinels,
     policy,
     private_imports,
     purity,
@@ -1732,6 +1733,7 @@ def checks(context: Context) -> FrozenList[Check]:
 GUIDED: Final = FrozenOrderedDict.of({
     **purity.GUIDANCE,
     **enum_rules.GUIDANCE,
+    **module_sentinels.GUIDANCE,
     **immutability.GUIDANCE,
     **specialise.GUIDANCE,
     **structure.GUIDANCE,
