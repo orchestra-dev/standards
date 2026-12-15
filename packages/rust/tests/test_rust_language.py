@@ -34,7 +34,14 @@ from checks.runtime.process import SUBPROCESSES, run
 from standards_testkit.helpers import PINS, STANDARDS, entry, ok
 from standards_testkit.shells import CALLS, calls, context, faked, log
 from standards_testkit.worktrees import repository, track, write
-from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet, OrderedSequence, ReadableMapping, ReadableSequence
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    FrozenOrderedSet,
+    OrderedSequence,
+    ReadableMapping,
+    ReadableSequence,
+)
 from std.record import record
 lazy from checks.base.pins import PinName
 lazy from checks.plan.declaration import Check
