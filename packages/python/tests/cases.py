@@ -52,7 +52,7 @@ def tallied(text: str) -> FrozenOrderedDict[str, int]:
 RANGE_LEN: Final = """
 
 
-def numbered(text: str) -> None:
+def numbered(text: str, consume) -> None:
     found = words(text)
     for index in range(len(found)):
         consume(index)
@@ -64,6 +64,20 @@ def numbered(text: str) -> FrozenList[str]:
     return FrozenList(
         f"{index} {word}" for index, word in enumerate(words(text))
     )
+"""
+DIRECT_READ: Final = """\
+from pathlib import Path
+
+
+def read(path: Path) -> bytes:
+    return path.read_bytes()
+"""
+ASYNC_READ: Final = """\
+from pathlib import Path
+
+
+async def read(path: Path) -> bytes:
+    return path.read_bytes()
 """
 CLOCK: Final = """
 from datetime import datetime
@@ -470,6 +484,17 @@ CASES: Final = FrozenList((
         "rules",
         FrozenOrderedDict.of({TEST_CORE: HELPED_TEST}),
         record="setup-helper",
+    ),
+    case(
+        "direct-io",
+        "rules",
+        FrozenOrderedDict.of({SHELL: DIRECT_READ}),
+        Found(rule="direct-io", path=PurePosixPath(SHELL), line=5),
+    ),
+    case(
+        "direct-io",
+        "rules",
+        FrozenOrderedDict.of({SHELL: ASYNC_READ}),
     ),
     case(
         "clock-read",
