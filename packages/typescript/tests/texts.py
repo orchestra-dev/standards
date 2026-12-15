@@ -59,7 +59,7 @@ def mutation_exclusions(
 
 def oxlint_read(texts: ReadableMapping[str, str]) -> OxlintRead:
     return OxlintRead(
-        texts=texts,
+        texts=FrozenOrderedDict(texts.items()),
         manifests=manifests(
             FrozenOrderedDict(
                 (path, text)

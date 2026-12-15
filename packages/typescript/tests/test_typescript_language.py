@@ -264,10 +264,10 @@ def after(argv: Sequence[str], flag: str) -> FrozenList[str]:
 @final
 @record
 class Node:
-    texts: Mapping[str, str] = field(
+    texts: FrozenOrderedDict[str, str] = field(
         default_factory=FrozenOrderedDict[str, str],
     )
-    statuses: Mapping[str, int] = field(
+    statuses: FrozenOrderedDict[str, int] = field(
         default_factory=FrozenOrderedDict[str, int],
     )
 

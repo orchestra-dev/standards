@@ -8,7 +8,7 @@ from checks.base.schema import Schema
 from std.collections import FrozenList, FrozenOrderedDict
 from std.record import record
 from std.result import Err, Ok, Result
-from std.schema import JsonValue, Malformed
+from std.schema import FrozenJsonValue, JsonValue, Malformed
 
 type RuleSetting = JsonValue
 type Severity = Literal["off", "allow", "warn", "error", "deny"]
@@ -43,23 +43,23 @@ def oxlint_rank(severity: Severity) -> int:
 @record
 class OxlintOverride:
     files: FrozenList[Glob | InvalidGlob] = FrozenList()
-    rules: FrozenOrderedDict[str, RuleSetting] = field(
-        default_factory=FrozenOrderedDict[str, RuleSetting],
+    rules: FrozenOrderedDict[str, FrozenJsonValue] = field(
+        default_factory=FrozenOrderedDict[str, FrozenJsonValue],
     )
 
 
 @final
 @record
 class OxlintConfig:
-    categories: FrozenOrderedDict[str, JsonValue] = field(
-        default_factory=FrozenOrderedDict[str, JsonValue],
+    categories: FrozenOrderedDict[str, FrozenJsonValue] = field(
+        default_factory=FrozenOrderedDict[str, FrozenJsonValue],
     )
-    rules: FrozenOrderedDict[str, RuleSetting] = field(
-        default_factory=FrozenOrderedDict[str, RuleSetting],
+    rules: FrozenOrderedDict[str, FrozenJsonValue] = field(
+        default_factory=FrozenOrderedDict[str, FrozenJsonValue],
     )
     overrides: FrozenList[OxlintOverride] = FrozenList()
-    options: FrozenOrderedDict[str, JsonValue] = field(
-        default_factory=FrozenOrderedDict[str, JsonValue],
+    options: FrozenOrderedDict[str, FrozenJsonValue] = field(
+        default_factory=FrozenOrderedDict[str, FrozenJsonValue],
     )
     ignore_patterns: FrozenList[str] = FrozenList()
 
@@ -183,6 +183,6 @@ def oxlint_config_of(
 @final
 @record
 class TsConfig:
-    compiler_options: FrozenOrderedDict[str, JsonValue] = field(
-        default_factory=FrozenOrderedDict[str, JsonValue],
+    compiler_options: FrozenOrderedDict[str, FrozenJsonValue] = field(
+        default_factory=FrozenOrderedDict[str, FrozenJsonValue],
     )

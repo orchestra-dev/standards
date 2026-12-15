@@ -365,7 +365,7 @@ def test_a_project_without_a_knip_config_has_an_empty_knip_json() -> None:
     config = ok(knip.config_of(EMPTY_MAPPING, records=FrozenOrderedDict()))
     assert config == knip.Config(
         path=PurePosixPath("knip.json"),
-        table=EMPTY_MAPPING,
+        table=FrozenOrderedDict(),
         fields=KnipFields(),
     )
 

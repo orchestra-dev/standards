@@ -48,7 +48,7 @@ from std.collections import (
 )
 from std.record import record
 from std.result import Err, Ok, Result
-from std.schema import JsonValue, Malformed
+from std.schema import FrozenJsonValue, JsonValue, Malformed
 
 from standards_typescript.rules.catalog import TYPESCRIPT_CODE
 from standards_typescript.rules.config import ConfigPurpose
@@ -112,7 +112,7 @@ class KnipFields:
 @record
 class Config:
     path: PurePosixPath
-    table: ReadableMapping[str, JsonValue]
+    table: FrozenOrderedDict[str, FrozenJsonValue]
     fields: KnipFields
 
 
@@ -177,7 +177,7 @@ def config_of(
             return Ok(
                 Config(
                     path=PurePosixPath(next(iter(CONFIGS))),
-                    table=FrozenOrderedDict[str, JsonValue](),
+                    table=FrozenOrderedDict(),
                     fields=KnipFields(),
                 ),
             )

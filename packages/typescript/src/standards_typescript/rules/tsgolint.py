@@ -8,29 +8,29 @@ from checks.base.values import Outcome, absolute, listing, normalized
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet, OrderedSet, ReadableMapping
 from std.record import record
 from std.result import Err, Ok, Result
-from std.schema import Malformed
+from std.schema import FrozenJsonValue, Malformed
 
 
 @final
 @record
 class Merged:
     extends: tuple[str, str]
-    document: ReadableMapping[str, object]
+    document: FrozenOrderedDict[str, FrozenJsonValue]
 
 
 @final
 @record
 class FileRules:
     files: FrozenList[PurePosixPath]
-    document: ReadableMapping[str, object]
+    document: FrozenOrderedDict[str, FrozenJsonValue]
 
 
 @final
 @record
 class Headless:
     configs: FrozenList[FileRules]
-    source_overrides: ReadableMapping[str, str]
-    document: ReadableMapping[str, object]
+    source_overrides: FrozenOrderedDict[str, str]
+    document: FrozenOrderedDict[str, FrozenJsonValue]
 
 
 def merged(

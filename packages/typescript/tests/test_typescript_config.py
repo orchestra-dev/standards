@@ -2,7 +2,14 @@ from typing import Final
 
 import pytest
 from checks.base.globs import parse_glob
-from standards_typescript.languages.payloads import decode_inspection
+from std.collections import FrozenList, FrozenOrderedDict
+from std.result import Err, Ok
+from std.schema import FrozenJsonValue, JsonValue, Malformed
+
+from standards_typescript.languages.payloads import (
+    decode_inspection,
+    decode_oxlint,
+)
 from standards_typescript.rules.config import (
     OxlintConfig,
     OxlintInheritance,
@@ -56,7 +63,9 @@ def test_a_rule_s_severity_leads_its_options() -> None:
     assert rule_severity(FrozenOrderedDict.of({"level": "warn"})) is None
 
 
-def rules(**settings: JsonValue) -> FrozenOrderedDict[str, JsonValue]:
+def rules(
+    **settings: FrozenJsonValue,
+) -> FrozenOrderedDict[str, FrozenJsonValue]:
     return FrozenOrderedDict.of(settings)
 
 
@@ -125,19 +134,15 @@ LOUD: Final = OxlintConfig(categories=rules(style="loud"))
     FrozenList((
         (
             OxlintInspection(
-                
                 inheritance=OxlintInheritance.EXTENDS_STANDARD,
-                project=FrozenList((CONFIG, LOUD),
-            )
+                project=FrozenList((CONFIG, LOUD)),
             ),
             "p.json",
         ),
         (
             OxlintInspection(
-                
                 inheritance=OxlintInheritance.EXTENDS_STANDARD,
-                standard=FrozenList((CONFIG, LOUD),
-            )
+                standard=FrozenList((CONFIG, LOUD)),
             ),
             "s.json",
         ),
@@ -185,3 +190,18 @@ def test_the_oxlint_inspection_wire_flag_selects_the_inheritance(
     decoded = decode_inspection(payload)
     assert isinstance(decoded, Ok)
     assert decoded.value.inheritance is inheritance
+
+
+def test_decoded_oxlint_rule_options_hold_frozen_collections() -> None:
+    decoded = decode_oxlint(
+        '{"rules":{"quotes":["warn",{"allow":["double"]}]}}'
+    )
+    assert isinstance(decoded, Ok)
+    setting = decoded.value.rules.get("quotes")
+    assert isinstance(setting, FrozenList)
+    level, options = setting
+    assert level == "warn"
+    assert isinstance(options, FrozenOrderedDict)
+    allowed = options.get("allow")
+    assert isinstance(allowed, FrozenList)
+    assert allowed == ("double",)

@@ -12,8 +12,8 @@ from checks.base.values import Outcome, absolute
 from std.collections import FrozenList, FrozenOrderedDict, OrderedMapping, OrderedSequence, ReadableMapping
 from std.record import record
 from std.result import Err, Ok, Result, collected
-from std.schema import JsonValue, Malformed
-lazy from checks.base.package_json import Manifests
+from std.schema import FrozenJsonValue, Malformed
+lazy from checks.base.package_json import PackageManifest
 
 from standards_typescript.rules import layering
 from standards_typescript.rules.catalog import oxlint_rule
@@ -123,8 +123,8 @@ def oxlint_inspected(setup: OxlintSetup, *, inspection: str) -> Outcome:
 @final
 @record
 class OxlintRead:
-    texts: ReadableMapping[str, str]
-    manifests: Manifests
+    texts: FrozenOrderedDict[str, str]
+    manifests: FrozenOrderedDict[str, Result[PackageManifest, Malformed]]
 
 
 def oxlint_config(
@@ -198,8 +198,8 @@ class MutationLocation(StrEnum):
 @record
 class StrykerFields:
     mutate: FrozenList[str] = FrozenList()
-    vitest: FrozenOrderedDict[str, JsonValue] = field(
-        default_factory=FrozenOrderedDict[str, JsonValue],
+    vitest: FrozenOrderedDict[str, FrozenJsonValue] = field(
+        default_factory=FrozenOrderedDict[str, FrozenJsonValue],
     )
     location: MutationLocation = MutationLocation.SANDBOX
 
@@ -209,7 +209,7 @@ class StrykerFields:
 class StrykerConfig:
     fields: StrykerFields
     mutate: FrozenList[str]
-    vitest: FrozenOrderedDict[str, JsonValue]
+    vitest: FrozenOrderedDict[str, FrozenJsonValue]
 
 
 type LayerMaps = FrozenOrderedDict[str, Result[FrozenList[Mapped], Malformed]]

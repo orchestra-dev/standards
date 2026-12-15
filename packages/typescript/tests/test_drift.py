@@ -859,9 +859,8 @@ def test_oxlint_validate_names_the_standard_config_holding_a_bad_severity() -> (
 ):
     bad = OxlintConfig(categories=FrozenOrderedDict.of({"style": "loud"}))
     inspection = OxlintInspection(
-        
-        inheritance=OxlintInheritance.EXTENDS_STANDARD, standard=FrozenList((bad,)
-    )
+        inheritance=OxlintInheritance.EXTENDS_STANDARD,
+        standard=FrozenList((bad,)),
     )
     assert refusal(
         oxlint_validate(Ok(inspection), exceptions=load(None)),

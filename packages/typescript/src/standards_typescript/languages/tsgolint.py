@@ -2,14 +2,13 @@ import sys
 from pathlib import Path, PurePosixPath
 from typing import Literal, NotRequired, TextIO, TypedDict
 
-from checks.base.schema import EMPTY_MAPPING
 from checks.runtime import process
-from std.collections import FrozenList, FrozenOrderedDict, ReadableSequence
+from std.collections import FrozenList, FrozenOrderedDict, ReadableMapping, ReadableSequence
 from std.decode import decoded_json
 from std.effect import Steps, do, settled
 from std.result import Err, Ok, Result
 from std.runtime import run
-from std.schema import JsonValue, Malformed
+from std.schema import FrozenJsonValue, JsonValue, Malformed
 
 from standards_typescript.languages.typescript import COMPILER, TSGOLINT
 from standards_typescript.rules.tsgolint import (
@@ -51,22 +50,40 @@ class ResolvedConfig(TypedDict, extra_items=JsonValue):
     files: NotRequired[FrozenList[str]]
 
 
+def frozen_json(value: JsonValue) -> FrozenJsonValue:
+    match value:
+        case str() | int() | float() | None:
+            return value
+        case {} as document:
+            return frozen_document(document)
+        case _:
+            return FrozenList(map(frozen_json, value))
+
+
+def frozen_document(
+    document: ReadableMapping[str, JsonValue],
+) -> FrozenOrderedDict[str, FrozenJsonValue]:
+    return FrozenOrderedDict(
+        (name, frozen_json(value)) for name, value in document.items()
+    )
+
+
 def merged_of(config: MergedConfig) -> Merged:
-    return Merged(extends=config.get("extends"), document=config)
+    return Merged(extends=config.get("extends"), document=frozen_document(FrozenOrderedDict.of(config)))
 
 
 def file_rules(rules: RulesPayload) -> FileRules:
     return FileRules(
         files=FrozenList(map(PurePosixPath, rules.get("file_paths"))),
-        document=rules,
+        document=frozen_document(FrozenOrderedDict.of(rules)),
     )
 
 
 def headless_of(payload: HeadlessPayload) -> Headless:
     return Headless(
         configs=FrozenList(map(file_rules, payload.get("configs"))),
-        source_overrides=payload.get("source_overrides") or EMPTY_MAPPING,
-        document=payload,
+        source_overrides=payload.get("source_overrides") or FrozenOrderedDict(),
+        document=frozen_document(FrozenOrderedDict.of(payload)),
     )
 
 

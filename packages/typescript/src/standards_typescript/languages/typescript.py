@@ -102,7 +102,7 @@ from std.collections import (
 )
 from std.decode import decoded_json
 from std.effect import Steps, do, settled
-from std.record import record
+from std.record import record, stateful
 from std.result import Err, Ok, Result, failing
 from std.runtime import run
 from std.schema import JsonValue, Malformed
@@ -1056,7 +1056,7 @@ def oxlint_folder(context: Context, *, tools: Path) -> Path:
 
 
 @final
-@record
+@stateful
 class OxlintRun:
     context: Context
     tools: Path
@@ -1756,7 +1756,7 @@ def knip_written(
 
 
 @final
-@record
+@stateful
 class KnipRun:
     context: Context
     tools: Path

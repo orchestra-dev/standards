@@ -5,7 +5,7 @@ from checks.base.globs import parse_glob
 from checks.base.schema import EMPTY_MAPPING
 from checks.runtime import schemas
 from std.collections import FrozenList, FrozenOrderedDict
-from std.schema import JsonValue
+from std.schema import FrozenJsonValue, JsonValue
 lazy from checks.runtime.schemas import Decode
 
 from standards_typescript.rules.config import (
@@ -30,16 +30,19 @@ from standards_typescript.rules.tool_config import (
 EMPTY_SETTINGS: Final = FrozenOrderedDict[str, JsonValue]()
 
 
+EMPTY_SETTINGS: Final = FrozenOrderedDict[str, FrozenJsonValue]()
+
+
 class OverrideDocument(TypedDict, total=False, extra_items=JsonValue):
     files: FrozenList[str]
-    rules: FrozenOrderedDict[str, JsonValue]
+    rules: FrozenOrderedDict[str, FrozenJsonValue]
 
 
 class OxlintDocument(TypedDict, total=False, extra_items=JsonValue):
-    categories: FrozenOrderedDict[str, JsonValue]
-    rules: FrozenOrderedDict[str, JsonValue]
+    categories: FrozenOrderedDict[str, FrozenJsonValue]
+    rules: FrozenOrderedDict[str, FrozenJsonValue]
     overrides: FrozenList[OverrideDocument]
-    options: FrozenOrderedDict[str, JsonValue]
+    options: FrozenOrderedDict[str, FrozenJsonValue]
     ignorePatterns: FrozenList[str]
 
 
@@ -114,7 +117,7 @@ def knip_fields(document: KnipDocument) -> KnipFields:
 
 class StrykerDocument(TypedDict, total=False, extra_items=JsonValue):
     mutate: FrozenList[str]
-    vitest: FrozenOrderedDict[str, JsonValue]
+    vitest: FrozenOrderedDict[str, FrozenJsonValue]
     inPlace: bool
 
 
@@ -131,7 +134,7 @@ def stryker_fields(document: StrykerDocument) -> StrykerFields:
 
 
 class TsConfigDocument(TypedDict, total=False, extra_items=JsonValue):
-    compilerOptions: FrozenOrderedDict[str, JsonValue]
+    compilerOptions: FrozenOrderedDict[str, FrozenJsonValue]
 
 
 def ts_config(document: TsConfigDocument) -> TsConfig:
