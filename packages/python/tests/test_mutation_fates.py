@@ -156,8 +156,8 @@ def test_work_selects_protocol_string_mutants_without_kept_fates(
         }),
     )
     scores = ok(judge_mutmut(ran, definitions=(definition(),)))
-    assert not measured_scopes(scores, run=ran, work=work)
-    assert measured_scopes(scores, run=ran, work=None) == (
+    assert next(measured_scopes(scores, run=ran, work=work), None) is None
+    assert FrozenOrderedDict(measured_scopes(scores, run=ran, work=None)) == (
         FrozenOrderedDict.of({"src/app.py::f": 82})
     )
 
