@@ -107,12 +107,11 @@ def plan_main(path: Path, *, revision: str) -> None:
     _ = path.write_text(text, encoding="utf-8")
 
 
-def historical_project(worktree: Path) -> Path:
-    source = standards()
-    project = repository(str(Path.cwd()))
+def historical_project(worktree: Path, *, project: Path, source: Path) -> Path:
+    current = repository(str(project))
     checkout = repository(str(source))
-    if isinstance(project, Ok) and isinstance(checkout, Ok):
-        root = Path(top(project.value)).resolve()
+    if isinstance(current, Ok) and isinstance(checkout, Ok):
+        root = Path(top(current.value)).resolve()
         if Path(top(checkout.value)).resolve() == root:
             return worktree / source.relative_to(root) / "checks"
     return source / "checks"
@@ -126,9 +125,12 @@ def plan_merge(path: Path, *, revision: str) -> None:
     worktree = path.parent / "merge-tree"
     _ = command("git", "worktree", "add", "--detach", str(worktree), revision)
     try:
+        project = historical_project(
+            worktree, project=Path.cwd(), source=standards()
+        )
         text = command(
             *UV,
-            str(historical_project(worktree)),
+            str(project),
             "python",
             "-I",
             "-m",

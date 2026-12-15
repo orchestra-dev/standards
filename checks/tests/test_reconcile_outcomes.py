@@ -1,40 +1,44 @@
 from pathlib import Path
 
 import pytest
+from standards_testkit.helpers import GIT
 from standards_testkit.shells import committed
-from std.collections import FrozenList
+from std.collections import FrozenList, FrozenOrderedDict
 
-from checks.runtime import reconcile_outcomes
+from checks.runtime.git import git
+from checks.runtime.reconcile_outcomes import historical_project
 
 
 @pytest.mark.parametrize("layout", FrozenList(("nested", "sibling", "in-tree")))
 def test_historical_outcome_plans_use_the_standards_checkout_for_the_revision(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, layout: str
+    tmp_path: Path, layout: str
 ) -> None:
     project = tmp_path / "project"
     historical = tmp_path / "merge-tree"
     revision = committed(
         project,
-        files={"README.md": "project", "standards/checks/pyproject.toml": ""},
+        files=FrozenOrderedDict.of({"standards/checks/pyproject.toml": ""}),
     )
-    source = project / "standards"
+    source = (
+        project / "standards"
+        if layout == "in-tree"
+        else (project if layout == "nested" else tmp_path) / ".standards"
+    )
     if layout != "in-tree":
-        source = (project if layout == "nested" else tmp_path) / ".standards"
-        assert committed(source, files={"checks/pyproject.toml": ""})
+        assert committed(
+            source, files=FrozenOrderedDict.of({"checks/pyproject.toml": ""})
+        )
+    added = git(
+        GIT,
+        "worktree",
+        "add",
+        "--detach",
+        str(historical),
+        revision,
+        directory=str(project),
+    )
+    assert added.returncode == 0, added.stderr
+    selected = historical_project(historical, project=project, source=source)
     expected = historical / "standards" if layout == "in-tree" else source
-    command = reconcile_outcomes.command
-
-    def launch(program: str, *arguments: str, cwd: str | None = None) -> str:
-        if program != "uv":
-            return command(program, *arguments, cwd=cwd)
-        assert cwd == str(historical)
-        selected = Path(arguments[arguments.index("--project") + 1])
-        assert (selected / "pyproject.toml").is_file()
-        return str(selected)
-
-    monkeypatch.chdir(project)
-    monkeypatch.setattr(reconcile_outcomes, "standards", lambda: source)
-    monkeypatch.setattr(reconcile_outcomes, "command", launch)
-    plan = tmp_path / "merge-plan.json"
-    reconcile_outcomes.plan_merge(plan, revision=revision)
-    assert plan.read_text(encoding="utf-8") == str(expected / "checks")
+    assert selected == expected / "checks"
+    assert (selected / "pyproject.toml").is_file()
