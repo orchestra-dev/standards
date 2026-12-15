@@ -114,9 +114,9 @@ def test_the_tools_manifest_declares_exactly_the_locked_tools() -> None:
         (SOURCE / MANIFEST).read_text(encoding="utf-8"),
         schema=Manifest,
     )
-    assert manifest.get("dependencies") == FrozenOrderedDict.of({
-        package: "*" for package in LOCKED
-    })
+    assert manifest.get("dependencies") == FrozenOrderedDict.of(
+        dict.fromkeys(LOCKED, "*")
+    )
 
 
 @pytest.mark.parametrize(
