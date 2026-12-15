@@ -14,11 +14,13 @@ from std.collections import (
 from std.record import record
 from tree_sitter import Parser
 lazy from checks.base.comments import Source
+lazy from checks.base.sides import Side
 
 from standards_rust.rules.sources import (
     RUST,
     RUST_CODE,
     SiblingDirection,
+    attribute_of,
     is_test_only,
     node_text,
     rust_attribute,
@@ -110,12 +112,14 @@ type Bindings = ReadableMapping[str, str]
 @record
 class Scope:
     path: PurePosixPath
-    testing: bool
-    bindings: Bindings = FrozenOrderedDict[str, str]()
+    side: Side
+    bindings: FrozenOrderedDict[str, str] = FrozenOrderedDict()
     offset: int = 0
 
 
-def scope_bindings(node: SyntaxNode, inherited: Bindings) -> Bindings:
+def scope_bindings(
+    node: SyntaxNode, inherited: Bindings
+) -> FrozenOrderedDict[str, str]:
     declarations = FrozenOrderedDict(
         (node_text(name), f"self::{node_text(name)}")
         for child in node.named_children
@@ -185,23 +189,25 @@ def finding(node: SyntaxNode, scope: Scope, *, rule: str, detail: str) -> Issue:
     )
 
 
+def initialized_field(node: SyntaxNode) -> SyntaxNode | None:
+    if node.type == "shorthand_field_initializer":
+        return node
+    return node.child_by_field_name("field")
+
+
 def config_fields(node: SyntaxNode, bindings: Bindings) -> Iterator[SyntaxNode]:
     name = node.child_by_field_name("name")
+    if name is None or canonical(name, bindings) not in CONFIGS:
+        return
     body = node.child_by_field_name("body")
-    if (
-        name is not None
-        and body is not None
-        and canonical(name, bindings) in CONFIGS
-    ):
-        for initializer in body.named_children:
-            field = initializer.child_by_field_name("field")
-            if field is not None and node_text(field) in OWNED_FIELDS:
-                yield field
-            elif (
-                initializer.type == "shorthand_field_initializer"
-                and node_text(initializer) in OWNED_FIELDS
-            ):
-                yield initializer
+    if body is None:
+        return
+    yield from (
+        field
+        for initializer in body.named_children
+        if (field := initialized_field(initializer)) is not None
+        and node_text(field) in OWNED_FIELDS
+    )
 
 
 def config_type(node: SyntaxNode, bindings: Bindings) -> str:
@@ -217,11 +223,10 @@ def config_type(node: SyntaxNode, bindings: Bindings) -> str:
             return canonical(name, bindings) if name is not None else ""
         case "call_expression":
             function = value.child_by_field_name("function")
-            return (
-                canonical(function, bindings).rpartition("::")[0]
-                if function is not None
-                else ""
-            )
+            if function is None:
+                return ""
+            owner, _, _ = canonical(function, bindings).rpartition("::")
+            return owner
         case _:
             return ""
 
@@ -323,28 +328,29 @@ def syntax_findings(node: SyntaxNode, scope: Scope) -> Iterator[Issue]:
 
 
 def node_scope(node: SyntaxNode, enclosing: Scope) -> Scope:
-    testing = enclosing.testing or in_test(node)
+    entered = (
+        replace(enclosing, side="tests")
+        if enclosing.side == "sources" and in_test(node)
+        else enclosing
+    )
     if node.type not in SCOPES:
-        return (
-            enclosing
-            if testing == enclosing.testing
-            else replace(enclosing, testing=testing)
-        )
+        return entered
     return replace(
-        enclosing,
-        bindings=scope_bindings(node, enclosing.bindings),
-        testing=testing
-        or any(
+        entered,
+        bindings=scope_bindings(node, entered.bindings),
+        side="tests"
+        if any(
             is_test_only(child)
             for child in node.named_children
             if child.type == "inner_attribute_item"
-        ),
+        )
+        else entered.side,
     )
 
 
 def checked_syntax(node: SyntaxNode, scope: Scope) -> Iterator[Issue]:
     inside = node_scope(node, scope)
-    if inside.testing:
+    if inside.side == "tests":
         yield from syntax_findings(node, inside)
     if node.type in {"macro_invocation", "inner_attribute_item"}:
         yield from checked_expansion(node, inside)
@@ -359,11 +365,13 @@ def checked_expansion(node: SyntaxNode, scope: Scope) -> Iterator[Issue]:
         yield from checked_macro(
             node, scope, name=canonical(macro, scope.bindings)
         )
-    elif scope.testing and rust_attribute(node).name == "proptest_config":
-        attribute = node.named_children[0]
+    elif (
+        scope.side == "tests" and rust_attribute(node).name == "proptest_config"
+    ):
+        attribute = attribute_of(node)
         arguments = attribute.child_by_field_name("arguments")
         if arguments is not None:
-            yield from checked_tree(arguments, scope, prefix="check(")
+            yield from checked_tree(arguments, scope, prefix="(")
 
 
 def checked_macro(
@@ -378,8 +386,9 @@ def checked_macro(
     if name in PROPERTIES:
         yield from checked_strategies(tree, scope)
         yield from checked_tree(tree, scope)
-    if scope.testing and name.rsplit("::", 1)[-1] in ASSERTIONS:
-        yield from checked_tree(tree, scope, prefix="check(")
+    _, _, macro_name = name.rpartition("::")
+    if scope.side == "tests" and macro_name in ASSERTIONS:
+        yield from checked_tree(tree, scope, prefix="(")
 
 
 def property_parameters(tree: SyntaxNode) -> Iterator[SyntaxNode]:
@@ -393,36 +402,32 @@ def property_parameters(tree: SyntaxNode) -> Iterator[SyntaxNode]:
 
 
 def strategy_arguments(tree: SyntaxNode) -> str:
-    # Replace the property DSL's binding separators with argument separators
-    # so the Rust parser can read the strategy expressions.
     source = node_text(tree).encode()
-    separators = (
+    binding_separators = (
         token.start_byte - tree.start_byte
         for token in tree.children
         if node_text(token) == "in"
     )
-    boundaries = (1, *separators, len(source) - 1)
+    boundaries = (1, *binding_separators, len(source) - 1)
     head, *tail = (source[left:right] for left, right in pairwise(boundaries))
     return b"".join((head, *(b", " + piece[2:] for piece in tail))).decode()
 
 
 def checked_strategies(tree: SyntaxNode, scope: Scope) -> Iterator[Issue]:
     for arguments in property_parameters(tree):
-        text = f"check({strategy_arguments(arguments)})"
+        text = f"({strategy_arguments(arguments)})"
         yield from checked_text(text, scope, row=arguments.start_point.row)
 
 
 def checked_text(text: str, scope: Scope, *, row: int) -> Iterator[Issue]:
     root = Parser(RUST).parse(text.encode()).root_node
-    active = replace(scope, testing=True, offset=scope.offset + row)
+    active = replace(scope, side="tests", offset=scope.offset + row)
     yield from checked_syntax(root, active)
 
 
 def checked_tree(
     tree: SyntaxNode, scope: Scope, *, prefix: str = ""
 ) -> Iterator[Issue]:
-    # Macro bodies are token trees. Parse property items and assertion arguments
-    # as Rust so comments and literals remain opaque and uses resolve normally.
     suffix = ")" if prefix else ""
     text = f"{prefix}{node_text(tree)[1:-1]}{suffix}"
     yield from checked_text(text, scope, row=tree.start_point.row)
@@ -439,6 +444,6 @@ def test_input_issues(sources: ReadableMapping[str, Source]) -> Iterator[Issue]:
             root,
             Scope(
                 path=PurePosixPath(file),
-                testing=RUST_CODE.side(file) == "tests",
+                side=RUST_CODE.side(file) or "sources",
             ),
         )
