@@ -3,11 +3,12 @@ lazy from pathlib import Path
 
 import pytest
 from standards_testkit.helpers import PINS, STANDARDS, decode_json
-from standards_typescript.rules.config_data import json_table
-from standards_typescript.rules.tool_lock import LOCKED
 from std.collections import FrozenOrderedDict
 from std.schema import JsonValue
 lazy from checks.base.pins import PinName
+
+from standards_typescript.rules.config_data import json_table
+from standards_typescript.rules.tool_lock import LOCKED
 
 
 class NpmLock(TypedDict, extra_items=JsonValue):

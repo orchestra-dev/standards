@@ -3,6 +3,13 @@ from typing import Final
 
 import pytest
 from checks.base.schema import EMPTY_MAPPING
+from standards_rust.languages.payloads import effects
+from standards_rust.rules.api import documents
+from standards_rust.rules.rustdoc import (
+    FunctionPointer,
+    TraitObject,
+)
+from standards_rust.rules.verdicts import RunCompletion
 from standards_testkit.fixes import assert_findings_name_the_fix
 from standards_testkit.helpers import entry, load
 from std.collections import (
@@ -14,13 +21,6 @@ from std.collections import (
 from std.result import Ok
 from std.schema import FrozenJsonValue
 
-from standards_rust.languages.payloads import effects
-from standards_rust.rules.api import documents
-from standards_rust.rules.rustdoc import (
-    FunctionPointer,
-    TraitObject,
-)
-from standards_rust.rules.verdicts import RunCompletion
 from tests.cases import FunctionKind
 from tests.texts import api_run, read_metadata
 

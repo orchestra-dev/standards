@@ -251,10 +251,10 @@ def verified_membership(
 ) -> EffectiveCoverage | None:
     if native is not None:
         return effective_mutants(identified, effective=native)
-    if recorded is not None and all(
-        function_name(key) in recorded for key in identified
-    ):
-        return effective_mutants(identified, effective=recorded)
+    if recorded is not None:
+        keys = FrozenList(identified)
+        if all(function_name(key) in recorded for key in keys):
+            return effective_mutants(keys, effective=recorded)
     return None
 
 

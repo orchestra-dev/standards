@@ -1,6 +1,15 @@
 from typing import Final
 
 import pytest
+from hypothesis import given, strategies
+from librarian.core.tree import RepoPath
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    FrozenOrderedSet,
+    ReadableSequence,
+)
+
 from checks.base.values import (
     Outcome,
     absolute,
@@ -12,14 +21,6 @@ from checks.base.values import (
     relative,
     summarized,
     text,
-)
-from hypothesis import given, strategies
-from librarian.core.tree import RepoPath
-from std.collections import (
-    FrozenList,
-    FrozenOrderedDict,
-    FrozenOrderedSet,
-    ReadableSequence,
 )
 
 segments: Final = strategies.lists(

@@ -1,19 +1,24 @@
 from json import dumps
 from pathlib import PurePosixPath
 from typing import Final
+lazy from collections.abc import Iterable, Iterator
 
 import pytest
-from standards_testkit.helpers import entry, load, ok, posix_paths
-from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
-from std.result import Err, Result
-from std.schema import Malformed
-
 from checks.base import ast_grep
 from checks.base.items import UNNAMED
 from checks.base.schema import EMPTY_MAPPING
 from checks.base.values import Finding, Outcome
 from checks.runtime.schemas import DECODERS, known
-from std.collections import ReadableMapping, ReadableSequence
+from standards_testkit.helpers import entry, load, ok, posix_paths
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    FrozenOrderedSet,
+    ReadableMapping,
+    ReadableSequence,
+)
+from std.result import Err, Result
+from std.schema import Malformed
 
 RULE: Final = "pub-field-private-struct"
 MESSAGE: Final = "a `pub` field on a private struct reaches no further"
@@ -331,8 +336,19 @@ def test_a_malformed_record_reports_its_line_and_field(
     assert found.error.message.startswith(message)
 
 
+class OncePaths:
+    def __init__(self, paths: Iterable[str]) -> None:
+        self.remaining: Iterator[str] | None = iter(paths)
+
+    def __iter__(self) -> Iterator[str]:
+        remaining = self.remaining
+        assert remaining is not None
+        self.remaining = None
+        return remaining
+
+
 def test_each_rule_reads_its_case_and_the_files_its_config_shares() -> None:
-    found = ast_grep.rules((
+    paths = (
         "sgconfig.yml",
         "rules/top.yml",
         "tests/top-test.yml",
@@ -345,7 +361,8 @@ def test_each_rule_reads_its_case_and_the_files_its_config_shares() -> None:
         "py/tests/orphan-test.yml",
         "py/utils/shared.yml",
         "loose/rules/free.yml",
-    ))
+    )
+    found = ast_grep.rules(OncePaths(paths))
     shared = (
         "py/sgconfig.yaml",
         "py/rules/notes.md",

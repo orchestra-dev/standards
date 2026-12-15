@@ -11,7 +11,17 @@ from checks.base.guidance import Guided, Reach, Topic
 from checks.base.package_json import MANIFEST, Manifests, load_package_json
 from checks.base.sides import tests_of
 from checks.base.values import Outcome, listing, matches, normalized
-from std.collections import (FrozenList, FrozenOrderedDict, FrozenOrderedSet, Membership, OrderedSequence, OrderedMapping, OrderedSet, ReadableMapping, ReadableSequence)
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    FrozenOrderedSet,
+    Membership,
+    OrderedMapping,
+    OrderedSequence,
+    OrderedSet,
+    ReadableMapping,
+    ReadableSequence,
+)
 from std.record import record
 from std.result import Err, Ok, Result, collected
 from std.schema import Malformed

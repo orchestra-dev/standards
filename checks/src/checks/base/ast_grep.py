@@ -121,7 +121,8 @@ def is_rule(path: PurePosixPath, *, folder: PurePosixPath) -> bool:
 
 
 def rules(paths: Iterable[str]) -> Rules:
-    pure = FrozenList(PurePosixPath(path) for path in paths)
+    file_paths = FrozenList(paths)
+    pure = FrozenList(map(PurePosixPath, file_paths))
     folders = FrozenOrderedDict(
         (path.parent, path.as_posix()) for path in pure if path.name in CONFIGS
     )
@@ -147,7 +148,7 @@ def rules(paths: Iterable[str]) -> Rules:
         )
         for folder in folders
     )
-    present = FrozenOrderedSet(paths)
+    present = FrozenOrderedSet(file_paths)
     return Rules(
         configs=FrozenOrderedDict(
             (rule.as_posix(), config) for rule, _, config in found

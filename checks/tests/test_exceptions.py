@@ -757,10 +757,12 @@ def test_a_count_that_holds_or_falls_passes_the_ratchet(later: int) -> None:
 
 
 def test_a_raised_count_fails_the_ratchet_with_both_counts() -> None:
-    issues = FrozenList(ratcheted(
-        counted_rows(("a/**", 3)).entries,
-        after=counted_rows(("a/**", 4)).entries,
-    ))
+    issues = FrozenList(
+        ratcheted(
+            counted_rows(("a/**", 3)).entries,
+            after=counted_rows(("a/**", 4)).entries,
+        )
+    )
     assert issues == (
         Issue(
             location="exceptions.toml (a/**, tidy)",

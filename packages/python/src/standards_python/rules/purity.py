@@ -254,10 +254,11 @@ def effect_paths(
     *,
     paths: Iterable[str],
 ) -> OrderedSequence[str]:
-    shell = FrozenOrderedSet(shell_paths(pyproject, paths=paths))
+    sources = FrozenList(paths)
+    shell = FrozenOrderedSet(shell_paths(pyproject, paths=sources))
     return FrozenList(
         path
-        for path in paths
+        for path in sources
         if path in shell
         or (
             within(source(path).module, roots=TOOLS)

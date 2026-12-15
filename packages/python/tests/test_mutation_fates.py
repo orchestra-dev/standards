@@ -193,6 +193,19 @@ def test_recorded_membership_never_proves_unseen_functions() -> None:
     )
 
 
+def test_recorded_membership_keeps_tests_for_an_iterator_of_mutant_keys() -> (
+    None
+):
+    key = "app.x_f__mutmut_1"
+    tests = FrozenList(("tests/test_app.py::test_f",))
+    found = verified_membership(
+        iter((key,)),
+        native=None,
+        recorded=FrozenOrderedDict.of({"app.x_f": tests}),
+    )
+    assert found == FrozenOrderedDict.of({key: tests})
+
+
 GENERATED: Final = """def x_f__mutmut_orig(x: int) -> int:
     return g(x)
 

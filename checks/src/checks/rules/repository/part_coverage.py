@@ -38,10 +38,13 @@ def uncovered(
     *,
     parts: Iterable[Covering],
 ) -> OrderedMapping[str, str]:
+    covering = FrozenList(parts)
     return FrozenOrderedDict(
         (path, language)
         for path, language in paths.items()
-        if not any(covers(part, path=path, language=language) for part in parts)
+        if not any(
+            covers(part, path=path, language=language) for part in covering
+        )
     )
 
 

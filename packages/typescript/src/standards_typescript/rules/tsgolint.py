@@ -5,7 +5,13 @@ from typing import final
 lazy from collections.abc import Iterable, Iterator
 
 from checks.base.values import Outcome, absolute, listing, normalized
-from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet, OrderedSet, ReadableMapping
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    FrozenOrderedSet,
+    OrderedSet,
+    ReadableMapping,
+)
 from std.record import record
 from std.result import Err, Ok, Result
 from std.schema import FrozenJsonValue, Malformed

@@ -215,6 +215,7 @@ def stale_drift(
     *,
     found: Iterable[Issue],
 ) -> Iterator[Issue]:
+    findings = FrozenList(found)
     return (
         Issue(
             location=f"{EXCEPTIONS} ({entry.path}, {entry.rule})",
@@ -224,7 +225,7 @@ def stale_drift(
         if entry.rule.startswith("drift:")
         and not any(
             entry.covers(issue.rule, path=issue.location, item=UNNAMED)
-            for issue in found
+            for issue in findings
         )
     )
 
