@@ -63,7 +63,7 @@ def unprepared(_: Path) -> None:
 
 
 @final
-@std.record.record
+@std.record.stateful
 class Recorder:
     laid: Callable[[Case], OrderedMapping[str, str]]
     folder: Path
