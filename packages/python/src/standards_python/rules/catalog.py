@@ -1,6 +1,5 @@
 import re
 from typing import Final
-lazy from collections.abc import Container
 
 from checks.base.catalog import RULE_FAMILY, Family, Rule, catalog
 from checks.base.exceptions import (
@@ -14,6 +13,7 @@ from checks.base.exceptions import (
 )
 from checks.base.sides import Files
 from std.collections import FrozenList, FrozenOrderedSet
+lazy from checks.base.collections import Membership
 
 GUARDED_VENDOR_CALLS: Final = "guarded-vendor-calls"
 DISPATCH_ON_A_KIND_FIELD: Final = RuleId("dispatch-on-a-kind-field")
@@ -41,7 +41,7 @@ PYTHON_CODE: Final = Files(
 )
 
 
-def python_rule_is_known(rule: str, *, defined: Container[RuleKey]) -> bool:
+def python_rule_is_known(rule: str, *, defined: Membership[RuleKey]) -> bool:
     match read_python_key(rule):
         case StructureKey(code=code):
             return code in STRUCTURE_CODES

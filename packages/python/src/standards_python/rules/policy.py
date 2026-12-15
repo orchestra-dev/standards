@@ -16,7 +16,7 @@ from io import StringIO
 from re import IGNORECASE
 from tokenize import COMMENT, TokenError, generate_tokens
 from typing import Final
-lazy from collections.abc import Iterator, Mapping
+lazy from collections.abc import Iterator
 
 from checks.base.comments import Comment, Source
 from checks.rules.repository.comment_rule import file_issues, reshaped
@@ -27,7 +27,7 @@ from checks.rules.repository.record_formats import (
     record_format_issues,
 )
 from checks.rules.repository.suppressions import marker_issues
-from std.collections import FrozenList, FrozenOrderedDict
+from std.collections import FrozenList, FrozenOrderedDict, OrderedMapping
 lazy from checks.base.exceptions import ExceptedSources, Issue
 lazy from checks.rules.repository.drift import Snapshot
 
@@ -191,7 +191,7 @@ def failure(comment: Comment) -> str:
 
 
 def suppressed(
-    parsed: Mapping[str, Source],
+    parsed: OrderedMapping[str, Source],
 ) -> FrozenOrderedDict[str, FrozenList[Comment]]:
     return FrozenOrderedDict(
         (file, FrozenList(filter(is_suppression, source.comments)))
@@ -202,7 +202,7 @@ def suppressed(
 def findings(
     _snapshot: Snapshot,
     *,
-    parsed: Mapping[str, Source],
+    parsed: OrderedMapping[str, Source],
 ) -> Iterator[Issue]:
     for file, source in parsed.items():
         yield from file_issues(

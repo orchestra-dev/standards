@@ -14,7 +14,7 @@ from ast import (
 from dataclasses import replace
 from pathlib import PurePosixPath
 from typing import Final, assert_never, final
-lazy from collections.abc import Mapping, Sequence
+lazy from collections.abc import Iterable
 
 import checks.base.stale
 from checks.base import values
@@ -31,7 +31,13 @@ from checks.base.guidance import Guided, Topic
 from checks.base.items import FindingItem, ItemName, Unnamed, item_at, listed
 from checks.base.stale import issue_line, stale_exceptions
 from checks.base.values import Outcome, any_match, listing, posix, text
-from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    FrozenOrderedSet,
+    OrderedMapping,
+    OrderedSequence,
+)
 from std.record import record
 lazy from checks.base.ast_grep import Item
 lazy from checks.base.sides import Side
@@ -63,7 +69,9 @@ METHOD_HOOKS: Final = FrozenOrderedSet((
 ))
 
 
-def qualified(found: Sequence[Item], *, line: int, name: str) -> ItemName:
+def qualified(
+    found: OrderedSequence[Item], *, line: int, name: str
+) -> ItemName:
     enclosing = sorted(
         (
             item
@@ -89,7 +97,7 @@ class Finding:
     message: str = ""
 
 
-def finding_of(line: str, *, texts: Mapping[str, str]) -> Finding:
+def finding_of(line: str, *, texts: OrderedMapping[str, str]) -> Finding:
     file, _, rest = line.partition(":")
     number, _, message = rest.partition(":")
     before, _, quoted = message.partition("'")
@@ -141,7 +149,7 @@ def run_by_pytest(finding: Finding) -> bool:
             assert_never(finding.item)
 
 
-def pytest_hook(finding: Finding, *, segments: Sequence[str]) -> bool:
+def pytest_hook(finding: Finding, *, segments: OrderedSequence[str]) -> bool:
     match finding.kind, segments:
         case ("function", (name,)) | ("method", (_, name)):
             return name.startswith(HOOK_PREFIX)
@@ -149,7 +157,9 @@ def pytest_hook(finding: Finding, *, segments: Sequence[str]) -> bool:
             return False
 
 
-def collected_by_pytest(finding: Finding, *, segments: Sequence[str]) -> bool:
+def collected_by_pytest(
+    finding: Finding, *, segments: OrderedSequence[str]
+) -> bool:
     *owners, name = segments
     in_classes = all(owner.startswith("Test") for owner in owners)
     match finding.kind:
@@ -216,9 +226,9 @@ class Swept:
 def stale(
     entry: ExceptionEntry,
     *,
-    findings: Sequence[Finding],
+    findings: OrderedSequence[Finding],
     swept: Swept,
-    texts: Mapping[str, str],
+    texts: OrderedMapping[str, str],
 ) -> FrozenList[str]:
     covered = FrozenList(
         file.as_posix() for file in swept.paths if entry.path.matches(file)
@@ -254,9 +264,9 @@ def stale(
 
 
 def vulture_findings(
-    lines: Sequence[str],
+    lines: Iterable[str],
     *,
-    texts: Mapping[str, str],
+    texts: OrderedMapping[str, str],
 ) -> FrozenList[Finding]:
     return FrozenList(
         finding
@@ -265,7 +275,9 @@ def vulture_findings(
     )
 
 
-def broad_entry(entry: ExceptionEntry, *, checked: Sequence[str]) -> bool:
+def broad_entry(
+    entry: ExceptionEntry, *, checked: OrderedSequence[str]
+) -> bool:
     return (
         entry.rule == UNUSED
         and entry.whole_path()
@@ -276,7 +288,7 @@ def broad_entry(entry: ExceptionEntry, *, checked: Sequence[str]) -> bool:
 def filter_vulture(
     swept: Swept,
     *,
-    texts: Mapping[str, str],
+    texts: OrderedMapping[str, str],
     exceptions: Exceptions,
 ) -> Outcome:
     entries = exceptions.entries
@@ -351,8 +363,8 @@ def filter_vulture(
 def pairs_tests(
     side: Side,
     *,
-    entries: Sequence[ExceptionEntry],
-    paths: Sequence[str],
+    entries: OrderedSequence[ExceptionEntry],
+    paths: Iterable[str],
 ) -> bool:
     return side == "sources" and mixed_unused(
         entries,
@@ -365,7 +377,7 @@ def pairs_tests(
 def swept_outcome(
     swept: Swept,
     *,
-    texts: Mapping[str, str],
+    texts: OrderedMapping[str, str],
     exceptions: Exceptions,
     paired: bool,
 ) -> Outcome:
@@ -379,7 +391,7 @@ def holds_pytest_items(path: str, *, content: str) -> bool:
 
 
 def vulture_texts(
-    sources: Mapping[str, str],
+    sources: OrderedMapping[str, str],
     *,
     exceptions: Exceptions,
 ) -> FrozenOrderedDict[str, str]:

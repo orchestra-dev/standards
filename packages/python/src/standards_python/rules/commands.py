@@ -1,7 +1,7 @@
 import re
 from pathlib import PurePosixPath
 from typing import Final
-lazy from collections.abc import Sequence
+lazy from collections.abc import Iterable
 
 from std.collections import FrozenList
 lazy from checks.base.git_index import Entry
@@ -18,7 +18,7 @@ MUTMUT_RUNNER: Final = str(
 )
 
 
-def conftests(entries: Sequence[Entry]) -> FrozenList[str]:
+def conftests(entries: Iterable[Entry]) -> FrozenList[str]:
     return FrozenList(
         entry.path
         for entry in entries
@@ -26,7 +26,7 @@ def conftests(entries: Sequence[Entry]) -> FrozenList[str]:
     )
 
 
-def release_arguments(conftests: Sequence[str]) -> FrozenList[str]:
+def release_arguments(conftests: Iterable[str]) -> FrozenList[str]:
     profiled = any(
         FULL_PROFILE.search(line)
         for text in conftests
@@ -52,9 +52,9 @@ def import_linter(pins: Pins, *, locked: bool) -> FrozenList[str]:
 
 
 def mutmut_run(
-    unmutated: Sequence[str],
+    unmutated: Iterable[str],
     *,
-    patterns: Sequence[str],
+    patterns: Iterable[str],
     jobs: int,
     plugin: str | None = None,
     coverage: str | None = None,
