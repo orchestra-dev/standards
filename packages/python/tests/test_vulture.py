@@ -16,6 +16,7 @@ lazy from checks.base.sides import Side
 from standards_python.languages import unused
 from standards_python.rules.vulture import (
     Finding,
+    SweepPairing,
     Swept,
     filter_vulture,
     finding_of,
@@ -476,38 +477,40 @@ UNUSED_F: Final = "app/core.py:5: unused function 'f' (60% confidence)\n"
 
 
 @pytest.mark.parametrize(
-    ("side", "glob", "paired"),
+    ("side", "glob", "pairing"),
     FrozenList((
-        ("sources", "**", True),
-        ("tests", "**", False),
-        ("sources", "app/**", False),
+        ("sources", "**", SweepPairing.REQUIRED),
+        ("tests", "**", SweepPairing.INDEPENDENT),
+        ("sources", "app/**", SweepPairing.INDEPENDENT),
     )),
 )
 def test_sources_pair_with_tests_only_under_an_unused_glob_over_both(
     side: Side,
     glob: str,
     *,
-    paired: bool,
+    pairing: SweepPairing,
 ) -> None:
     entries = load(entry(glob, rule="unused")).entries
-    assert pairs_tests(side, entries=entries, paths=MIXED) is paired
+    assert pairs_tests(side, entries=entries, paths=MIXED) is (
+        pairing is SweepPairing.REQUIRED
+    )
 
 
 @pytest.mark.parametrize(
-    ("report", "other", "paired", "status"),
+    ("report", "other", "pairing", "status"),
     FrozenList((
-        ("", None, False, 0),
-        ("", None, True, 1),
-        ("", FrozenList[str](), True, 0),
-        (UNUSED_F, FrozenList[str](), True, 1),
-        (UNUSED_F, None, False, 1),
+        ("", None, SweepPairing.INDEPENDENT, 0),
+        ("", None, SweepPairing.REQUIRED, 1),
+        ("", FrozenList[str](), SweepPairing.REQUIRED, 0),
+        (UNUSED_F, FrozenList[str](), SweepPairing.REQUIRED, 1),
+        (UNUSED_F, None, SweepPairing.INDEPENDENT, 1),
     )),
 )
 def test_a_sweep_fails_on_findings_or_a_pairing_without_the_other_side(
     report: str,
     other: Sequence[str] | None,
     *,
-    paired: bool,
+    pairing: SweepPairing,
     status: int,
 ) -> None:
     ran = Swept(
@@ -520,7 +523,7 @@ def test_a_sweep_fails_on_findings_or_a_pairing_without_the_other_side(
         ran,
         texts=EMPTY_MAPPING,
         exceptions=load(None),
-        paired=paired,
+        pairing=pairing,
     )
     assert outcome.status == status
     assert len(outcome.lines) == int(bool(report))

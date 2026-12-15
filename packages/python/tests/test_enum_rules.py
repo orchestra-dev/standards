@@ -15,31 +15,31 @@ from standards_python.rules.enum_rules import findings
 
 
 @pytest.mark.parametrize(
-    ("statement", "matched"),
+    ("statement", "matches"),
     FrozenList((
-        ("row.type is choice.ready", True),
-        ("row.kind is not choice.ready", True),
-        ("row.kind == choice.ready == choice.other", True),
-        ("row.event_kind != choices.choice.ready", True),
-        ("row.kind == choice.missing", False),
-        ("row.kind == ChoiceKind.READY", False),
-        ("row.kind in options", True),
-        ("row.kind not in [choice.ready]", True),
-        ("row.kind in (ChoiceKind.READY,)", False),
-        ("row.kind in invalid", False),
-        ("choice is choice.ready", False),
-        ("match row.kind:\n    case choice.ready: pass", True),
-        ("match row.kind:\n    case ChoiceKind.READY: pass", False),
-        ("match choice:\n    case choice.ready: pass", False),
-        ("def check(choice):\n    return row.kind == choice.ready", False),
-        ("def check(options):\n    return row.kind in options", False),
+        ("row.type is choice.ready", 1),
+        ("row.kind is not choice.ready", 1),
+        ("row.kind == choice.ready == choice.other", 1),
+        ("row.event_kind != choices.choice.ready", 1),
+        ("row.kind == choice.missing", 0),
+        ("row.kind == ChoiceKind.READY", 0),
+        ("row.kind in options", 1),
+        ("row.kind not in [choice.ready]", 1),
+        ("row.kind in (ChoiceKind.READY,)", 0),
+        ("row.kind in invalid", 0),
+        ("choice is choice.ready", 0),
+        ("match row.kind:\n    case choice.ready: pass", 1),
+        ("match row.kind:\n    case ChoiceKind.READY: pass", 0),
+        ("match choice:\n    case choice.ready: pass", 0),
+        ("def check(choice):\n    return row.kind == choice.ready", 0),
+        ("def check(options):\n    return row.kind in options", 0),
     )),
 )
 def test_dispatch_recognizes_actual_enum_members(
     tmp_path: Path,
     statement: str,
     *,
-    matched: bool,
+    matches: int,
 ) -> None:
     _ = (tmp_path / "choices.py").write_text(
         "from enum import Enum as Base\nclass choice(Base):\n    ready = 1\n"
@@ -64,50 +64,50 @@ def test_dispatch_recognizes_actual_enum_members(
     found = FrozenList(
         finding.scope for finding in findings(tree, kinds=kinds, path=file)
     )
-    assert found == ((DISPATCH_ON_A_KIND_FIELD,) if matched else ())
+    assert found == (DISPATCH_ON_A_KIND_FIELD,) * matches
 
 
 @pytest.mark.parametrize(
-    ("header", "fields", "matched"),
+    ("header", "fields", "matches"),
     FrozenList((
-        ("@record\nclass Row:", "other: choice\n    detail: str | None", True),
-        ("@dataclass(frozen=True)\nclass Row:", "kind: choice", False),
+        ("@record\nclass Row:", "other: choice\n    detail: str | None", 1),
+        ("@dataclass(frozen=True)\nclass Row:", "kind: choice", 0),
         (
             "@record\nclass Row:",
             "tag: ChoiceKind\n    detail: str | None",
-            False,
+            0,
         ),
-        ("class Row:", "kind: choice\n    detail: str | None", False),
+        ("class Row:", "kind: choice\n    detail: str | None", 0),
         (
             "@record\nclass Row:",
             "kind: Literal[1, 2]\n    note: str | None",
-            False,
+            0,
         ),
         (
             "class str: pass\n@record\nclass Row:",
             "kind: str\n    x: int | None\n    y: int | None",
-            False,
+            0,
         ),
         (
             "class Row(TypedDict):",
             "state: Choices[1, 2]\n    note: None | str",
-            True,
+            1,
         ),
         (
             "class Row(BaseModel):",
             "state: typing.Literal[1]\n    note: str | None",
-            False,
+            0,
         ),
         (
             "@closed_record\n@record\nclass Row:",
             "tag: choice\n    detail: str | None",
-            False,
+            0,
         ),
-        ("@record\nclass Row:", "tag: str\n    a: str | None", False),
+        ("@record\nclass Row:", "tag: str\n    a: str | None", 0),
         (
             "@record\nclass Row:",
             "tag: str\n    a: str | None\n    b: None | int",
-            True,
+            1,
         ),
     )),
 )
@@ -116,7 +116,7 @@ def test_only_records_with_a_discriminator_and_nullable_fields_are_found(
     header: str,
     fields: str,
     *,
-    matched: bool,
+    matches: int,
 ) -> None:
     _ = (tmp_path / "choices.py").write_text(
         "from enum import IntEnum\nclass choice(IntEnum):\n    ready = 1\n"
@@ -137,7 +137,7 @@ def test_only_records_with_a_discriminator_and_nullable_fields_are_found(
     found = FrozenList(
         finding.scope for finding in findings(tree, kinds=kinds, path=file)
     )
-    assert found == ((RECORD_TAGGED_UNION_DISCRIMINATOR,) if matched else ())
+    assert found == (RECORD_TAGGED_UNION_DISCRIMINATOR,) * matches
 
 
 @pytest.mark.parametrize(

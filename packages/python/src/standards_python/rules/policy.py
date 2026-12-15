@@ -18,7 +18,7 @@ from tokenize import COMMENT, TokenError, generate_tokens
 from typing import Final
 lazy from collections.abc import Iterator, Mapping
 
-from checks.base.comments import Comment, Source
+from checks.base.comments import Comment, ParseStatus, Source
 from checks.rules.repository.comment_rule import file_issues, reshaped
 from checks.rules.repository.record_formats import (
     DELIMITERS,
@@ -108,7 +108,9 @@ def parse(_file: str, *, text: str) -> Source:
     return Source(
         text=text,
         comments=found,
-        complete=tree is not None,
+        parse_status=ParseStatus.COMPLETE
+        if tree is not None
+        else ParseStatus.PARTIAL,
         syntax=tree,
     )
 

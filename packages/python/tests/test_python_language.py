@@ -1,5 +1,6 @@
 from collections.abc import Mapping, Sequence
 from dataclasses import field, replace
+from enum import Enum, auto
 from functools import partial
 from json import dumps
 from pathlib import Path, PurePosixPath
@@ -459,43 +460,43 @@ def test_lint_reports_the_findings_of_ruff(root: Path) -> None:
 
 
 @pytest.mark.parametrize(
-    ("importer", "statement", "target", "owned"),
+    ("importer", "statement", "target", "status"),
     FrozenList((
         (
             "tests/test_placement.py",
             "from std import _placement as place",
             "std._placement",
-            True,
+            Passed,
         ),
         (
             "tests/test_placement.py",
             "from std._placement import place",
             "std._placement",
-            True,
+            Passed,
         ),
         (
             "tests/test_placement.py",
             "from std.public import _attribute",
             "std.public._attribute",
-            False,
+            Failed,
         ),
         (
             "packages/other/tests/test_placement.py",
             "from other import _placement",
             "other._placement",
-            True,
+            Passed,
         ),
         (
             "packages/other/tests/test_placement.py",
             "from std import _placement",
             "std._placement",
-            False,
+            Failed,
         ),
         (
             "packages/other/src/other/model.py",
             "from std import _placement",
             "std._placement",
-            False,
+            Failed,
         ),
     )),
 )
@@ -505,7 +506,7 @@ def test_lint_waives_only_private_modules_of_the_tests_own_package(
     statement: str,
     target: str,
     *,
-    owned: bool,
+    status: type[Passed] | type[Failed],
 ) -> None:
     write(
         root,
@@ -536,7 +537,7 @@ def test_lint_waives_only_private_modules_of_the_tests_own_package(
     )
     given = faked(root, Fake(status=1, probed=report))
     actual = ran(given, "lint")
-    if owned:
+    if status is Passed:
         assert actual == Verdict(status=Passed())
         assert fixed(given, "lint") == Verdict(status=Passed())
     else:
@@ -1141,22 +1142,29 @@ def test_test_reports_failures_under_the_fast_profile(root: Path) -> None:
     assert " -m  --junitxml=" in tested
 
 
+class PytestDiscovery(Enum):
+    COLLECTED = auto()
+    SKIPPED = auto()
+
+
 @pytest.mark.parametrize(
-    ("path", "collected"),
+    ("path", "discovery"),
     FrozenList((
-        ("tests/test_a.py", True),
-        ("test_a.py", True),
-        ("tests/conftest.py", False),
-        ("tests/helpers.py", False),
-        ("tests/data/test_a.py", False),
+        ("tests/test_a.py", PytestDiscovery.COLLECTED),
+        ("test_a.py", PytestDiscovery.COLLECTED),
+        ("tests/conftest.py", PytestDiscovery.SKIPPED),
+        ("tests/helpers.py", PytestDiscovery.SKIPPED),
+        ("tests/data/test_a.py", PytestDiscovery.SKIPPED),
     )),
 )
 def test_the_test_units_are_the_test_files_pytest_collects(
     path: str,
     *,
-    collected: bool,
+    discovery: PytestDiscovery,
 ) -> None:
-    assert units.collected_test(path) is collected
+    assert units.collected_test(path) is (
+        discovery is PytestDiscovery.COLLECTED
+    )
 
 
 def definition(path: str, name: str, *, first: int = 1) -> Definition:

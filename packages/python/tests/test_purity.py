@@ -2,7 +2,7 @@ from typing import Final
 lazy from collections.abc import Mapping, Sequence
 
 import pytest
-from checks.base.imports import source
+from checks.base.imports import ModuleKind, source
 from checks.base.schema import EMPTY_MAPPING
 from standards_testkit.fixes import assert_lines_name_the_fix
 from standards_testkit.helpers import entry, load
@@ -147,18 +147,18 @@ def test_a_test_support_part_is_neither_core_nor_shell() -> None:
 
 
 @pytest.mark.parametrize(
-    ("path", "module", "package"),
+    ("path", "module", "kind"),
     FrozenList((
-        ("src/app/core/m.py", "app.core.m", False),
-        ("app/core/__init__.py", "app.core", True),
-        ("src/app.py", "app", False),
-        ("src/__init__.py", "", True),
-        ("lib/src/app.py", "lib.src.app", False),
+        ("src/app/core/m.py", "app.core.m", ModuleKind.MODULE),
+        ("app/core/__init__.py", "app.core", ModuleKind.PACKAGE),
+        ("src/app.py", "app", ModuleKind.MODULE),
+        ("src/__init__.py", "", ModuleKind.PACKAGE),
+        ("lib/src/app.py", "lib.src.app", ModuleKind.MODULE),
     )),
 )
-def test_source(path: str, module: str, *, package: bool) -> None:
+def test_source(path: str, module: str, *, kind: ModuleKind) -> None:
     found = source(path)
-    assert (str(found.module), found.package) == (module, package)
+    assert (str(found.module), found.kind) == (module, kind)
 
 
 def test_only_core_files_are_checked() -> None:
