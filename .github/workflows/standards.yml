@@ -14,21 +14,30 @@ jobs:
     timeout-minutes: 30
     permissions:
       contents: read
+      pull-requests: read
     env:
       GIT_TERMINAL_PROMPT: "0"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          fetch-depth: 2
+          fetch-depth: ${{ vars.LIBRARIAN_OUTCOME_RETENTION == 'enabled' && '6' || '2' }}
           persist-credentials: false
 
-      - name: Prefetch current verification notes
+      - name: Prefetch current run notes
         continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           git -c credential.helper='!gh auth git-credential' fetch --no-tags --depth=1 origin \
-            refs/notes/librarian-runs:refs/prefetch/librarian-runs \
+            refs/notes/librarian-runs:refs/prefetch/librarian-runs
+
+      - name: Prefetch legacy outcome notes
+        if: vars.LIBRARIAN_OUTCOME_RETENTION != 'enabled'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git -c credential.helper='!gh auth git-credential' fetch --no-tags --depth=1 origin \
             refs/notes/librarian-outcomes:refs/prefetch/librarian-outcomes
 
       - id: pins
@@ -47,6 +56,16 @@ jobs:
           PYTHON: ${{ steps.pins.outputs.PYTHON }}
         run: uv python install "$PYTHON"
 
+      - id: outcomes
+        name: Resolve pull requests whose outcomes apply
+        if: vars.LIBRARIAN_OUTCOME_RETENTION == 'enabled'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >-
+          uv run --frozen -q --all-packages --project checks python -I
+          -m checks.runtime.merge_group_outcomes
+
       - env:
           GH_TOKEN: ${{ github.token }}
+          LIBRARIAN_OUTCOME_SCOPE: ${{ steps.outcomes.outputs.scope || (vars.LIBRARIAN_OUTCOME_RETENTION == 'enabled' && 'main') || '' }}
         run: uv run --frozen -q --all-packages --project checks python -I -m checks verify

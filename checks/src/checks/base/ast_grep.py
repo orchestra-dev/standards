@@ -245,10 +245,13 @@ def item_name(match: Match, *, items: Sequence[Item]) -> FindingItem:
 def item_at_position(
     path: str, *, start: Position, items: Sequence[Item]
 ) -> FindingItem:
+    def by_start(item: Item) -> tuple[int, int]:
+        return ordered(item.span.start)
+
     return item_at(
         FrozenList(
             item.name
-            for item in sorted(items, key=lambda item: ordered(item.span.start))
+            for item in sorted(items, key=by_start)
             if item.path == path
             and ordered(item.span.start)
             <= ordered(start)
@@ -294,6 +297,9 @@ def parsed(
 
 
 def at_threshold(found: Sequence[Match]) -> FrozenList[Match]:
+    def by_location(match: Match) -> tuple[str, tuple[int, int]]:
+        return match.path, (match.line, match.column)
+
     in_file = FrozenOrderedDict.of(
         Counter((match.rule, match.path) for match in found),
     )
@@ -305,7 +311,7 @@ def at_threshold(found: Sequence[Match]) -> FrozenList[Match]:
                 if in_file.get((match.rule, match.path), 0)
                 >= match.min_file_count
             ),
-            key=lambda match: (match.path, match.line, match.column),
+            key=by_location,
         ),
     )
 

@@ -8,8 +8,14 @@ from time import monotonic
 from typing import Final, Literal, final
 lazy from collections.abc import Callable, Mapping, Sequence
 
-from std.collections import FrozenList, FrozenOrderedDict
-from std.result import Err, Ok
+from librarian.shell.infrastructure.outcome_notes.plans import (
+    OutcomePlan,
+    attest_plan,
+    plan_json,
+)
+from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.result import Err, Ok, collected
+lazy from std.result import Result
 
 import checks.plan.parts
 from checks.base.exceptions import ratcheted
@@ -23,9 +29,16 @@ from checks.plan.declaration import Context
 from checks.plan.parts import failures
 from checks.plan.selection import Selection, stages_of
 from checks.plan.tools import probed
+from checks.runtime import notes
 from checks.runtime.fixing import fixes
-from checks.runtime.forks import UNFINISHED, concurrently
-from checks.runtime.git import worktree
+from checks.runtime.forks import ALONE, UNFINISHED, concurrently
+from checks.runtime.git import repository, worktree
+from checks.runtime.outcome_plan import clean_commit
+from checks.runtime.outcome_publication import (
+    publication_at,
+    publishing,
+    staged_at,
+)
 from checks.runtime.package import Loader, Package, Run, languages
 from checks.runtime.pins import (
     RUNTIME,
@@ -36,7 +49,7 @@ from checks.runtime.pins import (
     unpinned,
 )
 from checks.runtime.process import SUBPROCESSES
-from checks.runtime.runner import Host, Remote, run, synced
+from checks.runtime.runner import Host, Remote, plan_keys, run, synced
 from checks.runtime.schemas import decode_parts
 from checks.runtime.shell import Shell
 from checks.runtime.temp import TMPDIR, base_of, logs_in, owned
@@ -48,8 +61,9 @@ lazy from checks.plan.selection import Mode, Stage
 lazy from checks.runtime.fixing import Fixed
 lazy from checks.runtime.forks import Task
 lazy from checks.runtime.notes import Failure
+lazy from checks.runtime.runner import Conclude
 
-type Verb = Literal["run", "verify", "mutate", "fix", "skills"]
+type Verb = Literal["run", "verify", "mutate", "fix", "skills", "outcome-plan"]
 
 ROOT: Final = "."
 
@@ -451,7 +465,11 @@ def concluded(
     unfetched: Failure | None,
 ) -> int:
     placed = replace(shell, unfetched=unfetched)
-    warmed(Path(shell.folder))
+    warmed(
+        Path(shell.folder),
+        prepare=mode == "verify"
+        and sum(part.path != ROOT for part in parts) > ALONE,
+    )
     statuses = staged(mode, parts=parts, shell=placed, pins=pins)
     complain(failures(mode, statuses=statuses))
     return max(statuses.values(), default=0)
@@ -461,19 +479,37 @@ def all_checked(shell: Shell, *, mode: Mode, parts: Sequence[Part]) -> int:
     pins = pinned(mode, shell=shell)
     if pins is None:
         return 2
-    environment = shell.environment | selected(pins)
-    placed = replace(shell, environment=environment)
+    prepared = replace(shell, environment=shell.environment | selected(pins))
+    try:
+        publication = publication_at(prepared, mode=mode)
+    except ValueError as error:
+        _ = shell.tell(f"checks {mode}: {error}\n")
+        return 2
+    placed = (
+        staged_at(prepared, publication=publication)
+        if publication is not None
+        else prepared
+    )
+    run_checks = partial(concluded, mode, parts=parts, shell=placed, pins=pins)
+    launch: Conclude = (
+        partial(
+            publishing,
+            publication,
+            shell=placed,
+            launch=run_checks,
+            plan_at=partial(plan_for, placed, runs_fetched=True),
+        )
+        if publication is not None
+        else run_checks
+    )
     remote = Remote(
         folder=shell.folder,
         mode=mode,
-        environment=environment,
+        environment=placed.environment,
         tools=shell.tools,
         tell=shell.tell,
     )
-    return synced(
-        remote,
-        launch=partial(concluded, mode, parts=parts, shell=placed, pins=pins),
-    )
+    return synced(remote, launch=launch)
 
 
 def skills_context(shell: Shell, *, pins: Pins) -> Context:
@@ -517,6 +553,104 @@ def skills_pinned(shell: Shell, *, pins: Pins) -> int:
     return 0
 
 
+def keys_for(
+    part: Part, *, shell: Shell, pins: Pins, host: Host
+) -> Result[FrozenList[str], FrozenList[str]]:
+    found = package_at(part, shell=shell)
+    if found is None:
+        return Err(FrozenList())
+    selection = Selection(mode="verify", checks=part.checks or None)
+    started = started_run(
+        found, part=part, selection=selection, shell=shell, pins=pins
+    )
+    match plan_keys(started, host=host):
+        case Err(error=errors):
+            return Err(FrozenList(f"{part.path}: {error}" for error in errors))
+        case keys:
+            return keys
+
+
+def attested(shell: Shell, *, plan: OutcomePlan) -> OutcomePlan | None:
+    if not clean_commit(shell, commit=plan.commit):
+        complain(("checks outcome-plan: checkout changed during planning",))
+        return None
+    repo = repository(shell.folder)
+    if isinstance(repo, Err):
+        complain((f"checks outcome-plan: {repo.error.message}",))
+        return None
+    try:
+        attest_plan(repo.value, plan)
+    except (OSError, ValueError) as failure:
+        complain((f"checks outcome-plan: {failure}",))
+        return None
+    return plan
+
+
+def loaded_runs(shell: Shell) -> bool:
+    repo = repository(shell.folder)
+    if isinstance(repo, Err):
+        complain((f"checks outcome-plan: {repo.error.message}",))
+        return False
+    failed = notes.runs_fetched(repo.value, environment=shell.environment)
+    if failed is not None:
+        complain((
+            f"checks outcome-plan: could not load run notes: {failed.diagnostic}",
+        ))
+    return failed is None
+
+
+def planning_inputs(shell: Shell) -> tuple[FrozenList[Part], Pins] | None:
+    parts = declared_parts(shell, given=())
+    if parts is None:
+        return None
+    pins = pinned("outcome-plan", shell=shell)
+    return (parts, pins) if pins is not None else None
+
+
+def plan_for(
+    shell: Shell, *, commit: str, runs_fetched: bool = False
+) -> OutcomePlan | None:
+    if not clean_commit(shell, commit=commit):
+        complain((
+            (
+                "checks outcome-plan: use a complete clean checkout at the"
+                " repository root with HEAD at the named commit"
+            ),
+        ))
+        return None
+    if not runs_fetched and not loaded_runs(shell):
+        return None
+    inputs = planning_inputs(shell)
+    if inputs is None:
+        return None
+    parts, pins = inputs
+    placed = replace(shell, environment=shell.environment | selected(pins))
+    planning = Host(
+        interpreter=None, clock=shell.clock, write=shell.write, tell=shell.tell
+    )
+    warmed(
+        Path(shell.folder),
+        prepare=sum(part.path != ROOT for part in parts) > ALONE,
+    )
+    batches = collected(
+        keys_for(part, shell=placed, pins=pins, host=planning) for part in parts
+    )
+    if isinstance(batches, Err):
+        complain(batches.error)
+        return None
+    keys = FrozenOrderedSet(key for batch in batches.value for key in batch)
+    plan = OutcomePlan(commit=commit, keys=FrozenList(sorted(keys)))
+    return attested(shell, plan=plan)
+
+
+def outcome_plan(shell: Shell, *, commit: str) -> int:
+    found = plan_for(shell, commit=commit)
+    if found is None:
+        return 2
+    _ = shell.write(plan_json(found))
+    return 0
+
+
 def parser() -> ArgumentParser:
     found = ArgumentParser(
         prog="checks",
@@ -538,6 +672,11 @@ def parser() -> ArgumentParser:
         "verify",
         help="run nothing; fail naming each check without a pass",
     )
+    planning = commands.add_parser(
+        "outcome-plan",
+        help="emit the complete verification keys at a clean checkout's commit",
+    )
+    _ = planning.add_argument("commit", help="the full object ID of HEAD")
     mutating = commands.add_parser(
         "mutate",
         help="measure mutation survivors",
@@ -572,6 +711,7 @@ def parser() -> ArgumentParser:
 class Commanded:
     command: Verb = "verify"
     parts: Sequence[str] = ()
+    commit: str = ""
 
 
 def owning(shell: Shell, *, work: Callable[[Shell], int]) -> int:
@@ -589,6 +729,10 @@ def commanded(shell: Shell, *, given: Sequence[str]) -> int:
             return owning(shell, work=partial(fixed, given=command.parts))
         case "skills":
             return skills_written(shell)
+        case "outcome-plan":
+            return owning(
+                shell, work=partial(outcome_plan, commit=command.commit)
+            )
         case mode:
             return owning(
                 shell,

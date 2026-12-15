@@ -431,10 +431,9 @@ def actionlint(context: Context) -> Verdict:
         context.project,
         paths=listed(context.snapshot, globs=STEP_FILES),
     )
-    return ruled(
-        context,
-        check="workflows",
-        judge=lambda: workflows.run(
+
+    def workflow_outcome() -> Result[Outcome, Malformed]:
+        return workflows.run(
             found,
             files=files,
             exceptions=exceptions_at(context.project),
@@ -442,8 +441,9 @@ def actionlint(context: Context) -> Verdict:
                 DECODERS,
                 wanted=workflows.wanted(found, files=files),
             ),
-        ),
-    )
+        )
+
+    return ruled(context, check="workflows", judge=workflow_outcome)
 
 
 def workflow(context: Context) -> Check:
@@ -611,16 +611,16 @@ def executable(context: Context) -> Verdict:
     modes = modes_of(context, taken=taken)
     if isinstance(modes, Err):
         return Verdict(status=Failed(reason=Reason(text=modes.error.message)))
-    return ruled(
-        context,
-        check="mode",
-        judge=lambda: Ok(
+
+    def mode_outcome() -> Result[Outcome, Malformed]:
+        return Ok(
             script_mode.checked(
                 modes.value,
                 exceptions=exceptions_at(taken.root),
             ),
-        ),
-    )
+        )
+
+    return ruled(context, check="mode", judge=mode_outcome)
 
 
 def project_paths(
@@ -663,11 +663,11 @@ def covered(context: Context) -> Verdict:
     if isinstance(snapshot, Err):
         return unworked(snapshot.error)
     taken = snapshot.value
-    return ruled(
-        context,
-        check="parts",
-        judge=lambda: Ok(coverage_outcome(context, taken=taken)),
-    )
+
+    def parts_outcome() -> Result[Outcome, Malformed]:
+        return Ok(coverage_outcome(context, taken=taken))
+
+    return ruled(context, check="parts", judge=parts_outcome)
 
 
 def duplication(context: Context, *, formats: str) -> Check:
@@ -1029,10 +1029,9 @@ def scanned(
         ),
         items=items,
     )
-    return ruled(
-        context,
-        check=RULES,
-        judge=lambda: rules_outcome(
+
+    def scan_outcome() -> Result[Outcome, Malformed]:
+        return rules_outcome(
             judged,
             exceptions=exceptions_at(context.project),
             records=known(
@@ -1041,8 +1040,9 @@ def scanned(
             ),
             suites=suites.suites,
             allowed=allowed,
-        ),
-    )
+        )
+
+    return ruled(context, check=RULES, judge=scan_outcome)
 
 
 def rules_outcome(

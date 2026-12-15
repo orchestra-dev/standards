@@ -235,15 +235,19 @@ def test_filtered_mutants_run_no_test_and_type_kills_count_as_kills(
     assert "hash_by_function_name" in stored
     assert rejected in stored
     assert equivalent not in stored
+
+    def empty_plan(_selection: MutationSelection) -> MutationPlan:
+        return MutationPlan(
+            kept=FrozenOrderedDict(),
+            coverage=FrozenOrderedDict(),
+            observe=ignore_observations,
+        )
+
     work = ok(
         mutation_work(
             str(tmp_path),
             definitions=(definition(),),
-            plan_mutations=lambda _: MutationPlan(
-                kept=FrozenOrderedDict(),
-                coverage=FrozenOrderedDict(),
-                observe=ignore_observations,
-            ),
+            plan_mutations=empty_plan,
             coverage=CoverageMembership(),
         )
     )

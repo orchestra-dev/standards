@@ -6,7 +6,7 @@ from typing import Final
 
 import pytest
 from checks.base.values import Failed, Finding, Verdict
-from checks.plan.units import PerRule, Units
+from checks.plan.units import PerRule, Units, Wanted
 from checks.runtime.process import run
 from checks.runtime.units import (
     Checking,
@@ -20,7 +20,7 @@ from checks.runtime.units import (
 from librarian.core.outcomes import Passed
 from librarian.shell.interfaces.library import Keys
 from standards_testkit.shells import committed
-from standards_testkit.worktrees import write
+from standards_testkit.worktrees import tracked, write
 from std.collections import FrozenList, FrozenOrderedDict
 
 from standards_python.languages import units
@@ -89,6 +89,9 @@ def sources(path: str) -> bool:
 
 
 def growing(library: Opened, *, root: Path) -> Growing:
+    def select_sources(_checking: Checking) -> Wanted:
+        return sources
+
     named = FrozenOrderedDict(
         (each.check.removeprefix("python "), each) for each in checkings(root)
     )
@@ -96,7 +99,7 @@ def growing(library: Opened, *, root: Path) -> Growing:
         keys=library.keys,
         part=library.part,
         root=root.resolve(),
-        otherwise=lambda _: sources,
+        otherwise=select_sources,
         by=named.get,
     )
 
@@ -278,3 +281,27 @@ def test_a_partial_recording_still_plans_every_test_of_the_file(
         "project/tests/test_c.py::test_one",
         "project/tests/test_c.py::test_many",
     )
+
+
+def test_renaming_a_file_changes_only_its_file_rule_keys(root: Path) -> None:
+    original = opened(root / "project", root=root)
+    assert isinstance(original, Opened)
+    before = keys_of(original, root=root)
+
+    _ = (root / "project/lib.py").rename(root / "project/renamed.py")
+    tracked(root)
+
+    renamed = opened(root / "project", root=root)
+    assert isinstance(renamed, Opened)
+    after = keys_of(renamed, root=root)
+
+    for rule in ("one", "two"):
+        moved = f"rules {rule} project/lib.py"
+        destination = f"rules {rule} project/renamed.py"
+        untouched = f"rules {rule} project/app.py"
+        assert moved in before
+        assert destination in after
+        assert before.get(moved) != after.get(destination)
+        assert moved not in after
+        assert untouched in before
+        assert before.get(untouched) == after.get(untouched)

@@ -125,7 +125,11 @@ def located(file: Workflow) -> FrozenList[Located]:
 
 def words(line: str) -> FrozenList[str]:
     found = (match.group() for match in TOKEN.finditer(line))
-    return FrozenList(takewhile(lambda token: not token.startswith("#"), found))
+
+    def uncommented(token: str) -> bool:
+        return not token.startswith("#")
+
+    return FrozenList(takewhile(uncommented, found))
 
 
 def operators(tokens: Sequence[str]) -> FrozenList[str]:

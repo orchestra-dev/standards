@@ -714,13 +714,16 @@ def local_specifiers(file: str, *, source: str | None) -> FrozenList[str]:
 
 
 def target_layer(target: str, *, packages: Sequence[Package]) -> Layer:
+    def folder_length(candidate: Package) -> int:
+        return len(candidate.folder)
+
     package = max(
         (
             package
             for package in packages
             if not package.folder or within(target, root=package.folder)
         ),
-        key=lambda candidate: len(candidate.folder),
+        key=folder_length,
         default=None,
     )
     return package.layer if package is not None else UNDECLARED
