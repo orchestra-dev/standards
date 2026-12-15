@@ -16,6 +16,7 @@ DIAGNOSTICS: Final = "generalDiagnostics"
 
 class Location(TypedDict, extra_items=JsonValue):
     row: int
+    column: NotRequired[int]
 
 
 class RuffFinding(TypedDict, extra_items=JsonValue):
@@ -47,6 +48,7 @@ def ruff_violation(root: str, *, found: RuffFinding) -> RuffViolation:
     return RuffViolation(
         path=PurePosixPath(relative(found.get("filename"), cwd=root)),
         line=location.get("row") if location else None,
+        column=location.get("column") if location else None,
         code=found.get("code"),
         name=found.get("name"),
         message=found.get("message"),

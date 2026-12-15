@@ -34,7 +34,7 @@ TEST_IGNORES: Final = FrozenList((
     "implicit-namespace-package",
     "magic-value-comparison",
 ))
-EFFECTS: Final = FrozenList(("TID251", "S404", "S603"))
+EFFECTS: Final = FrozenList(("S404", "S603"))
 ALL_FILES: Final = "**"
 EVERY_RULE_APPLIES: Final = FrozenOrderedSet[str]()
 RUFF_EXCLUDED: Final = f"extend-exclude = {dumps(DATA_FOLDERS)}"
