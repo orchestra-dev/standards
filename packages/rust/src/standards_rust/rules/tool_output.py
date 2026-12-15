@@ -4,6 +4,7 @@ lazy from collections.abc import Iterable
 
 from checks.base.values import Finding
 from std.collections import FrozenList, FrozenOrderedSet
+lazy from std.collections import OrderedSequence
 
 from standards_rust.rules.cargo import (
     CompilerMessage,
@@ -26,7 +27,7 @@ def primary(message: Diagnostic) -> DiagnosticSpan | None:
 
 def compiler_messages(
     records: Iterable[Artifact | CompilerMessage],
-) -> FrozenList[CompilerMessage]:
+) -> OrderedSequence[CompilerMessage]:
     return FrozenList(
         record for record in records if isinstance(record, CompilerMessage)
     )

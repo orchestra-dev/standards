@@ -3,9 +3,9 @@ from dataclasses import replace
 from json import dumps
 from pathlib import Path
 from typing import Final, TypedDict, assert_never
-lazy from collections.abc import Iterable, Mapping, Sequence
+lazy from collections.abc import Iterable
 
-from std.collections import FrozenList, FrozenOrderedDict
+from std.collections import FrozenList, FrozenOrderedDict, ReadableMapping
 from std.decode import decoded_json, decoded_toml
 from std.result import Err, Ok, Result, collected
 from std.schema import JsonValue, Malformed, TomlValue
@@ -42,7 +42,7 @@ PYTHON_TOOLS: Final = FrozenOrderedDict.of({
 
 
 class Pyproject(TypedDict, extra_items=TomlValue):
-    tool: Mapping[str, Mapping[str, TomlValue]]
+    tool: FrozenOrderedDict[str, FrozenOrderedDict[str, TomlValue]]
 
 
 class Distribution(TypedDict, extra_items=TomlValue):
@@ -51,11 +51,11 @@ class Distribution(TypedDict, extra_items=TomlValue):
 
 
 class PythonLock(TypedDict, extra_items=TomlValue):
-    package: Sequence[Distribution]
+    package: FrozenList[Distribution]
 
 
 class Manifest(TypedDict, extra_items=JsonValue):
-    engines: Mapping[str, str]
+    engines: FrozenOrderedDict[str, str]
 
 
 class NpmPackage(TypedDict, total=False, extra_items=JsonValue):
@@ -63,7 +63,7 @@ class NpmPackage(TypedDict, total=False, extra_items=JsonValue):
 
 
 class NpmLock(TypedDict, extra_items=JsonValue):
-    packages: Mapping[str, NpmPackage]
+    packages: FrozenOrderedDict[str, NpmPackage]
 
 
 class StandaloneTool(TypedDict, closed=True):
@@ -72,7 +72,7 @@ class StandaloneTool(TypedDict, closed=True):
 
 
 class StandaloneTools(TypedDict, extra_items=TomlValue):
-    tools: Mapping[str, StandaloneTool]
+    tools: FrozenOrderedDict[str, StandaloneTool]
 
 
 def text(home: Path, name: str) -> str:
@@ -200,9 +200,9 @@ def resolved_pins(home: Path) -> Result[Pins, Malformed]:
 
 
 def decode_pins(
-    versions: Mapping[str, str],
+    versions: ReadableMapping[str, str],
     *,
-    tools: Mapping[str, StandaloneTool],
+    tools: ReadableMapping[str, StandaloneTool],
 ) -> Result[Pins, Malformed]:
     match parsed := decoded_json(dumps(versions, default=dict), Pins):
         case Err(error):

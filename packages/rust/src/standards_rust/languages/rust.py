@@ -68,7 +68,7 @@ lazy from checks.base.exceptions import Exceptions
 lazy from checks.base.markup import XmlElement
 lazy from checks.base.schema import Wanted
 lazy from checks.plan.declaration import Context
-lazy from std.collections import OrderedMapping
+lazy from std.collections import OrderedMapping, OrderedSet
 
 import standards_rust.rules.cargo
 from standards_rust.languages import profiles
@@ -468,10 +468,10 @@ def lint_unrun(
     *,
     records: ReadableSequence[Artifact | CompilerMessage],
     checked: Verdict,
-) -> FrozenOrderedDict[str, Reason]:
+) -> Iterator[tuple[str, Reason]]:
     snapshot = context.snapshot
     if isinstance(snapshot, Err):
-        return FrozenOrderedDict()
+        return
     metadata = metadata_of(context)
     packages = workspace(metadata.value) if isinstance(metadata, Ok) else ()
     proven = (
@@ -485,7 +485,7 @@ def lint_unrun(
     unverified = FrozenOrderedSet(
         package for package in packages if package.name not in proven
     )
-    return FrozenOrderedDict(
+    yield from (
         (snapshot.value.prefix + file, CLIPPY_UNRUN)
         for file in written_in(context, language="rust")
         if file not in diagnosed
@@ -542,7 +542,9 @@ def linted(context: Context, *, selected: ReadableSequence[str]) -> Verdict:
     )
     return replace(
         judged,
-        unrun=lint_unrun(context, records=decoded.value, checked=judged),
+        unrun=FrozenOrderedDict(
+            lint_unrun(context, records=decoded.value, checked=judged),
+        ),
     )
 
 
@@ -1300,7 +1302,7 @@ def keyed_rules(check: Check, *, standards: str) -> Check:
     )
 
 
-def cargo_configs(context: Context) -> FrozenList[str]:
+def cargo_configs(context: Context) -> Iterator[str]:
     project = Path(context.project).resolve()
     snapshot = context.snapshot
     root = (
@@ -1309,7 +1311,7 @@ def cargo_configs(context: Context) -> FrozenList[str]:
         else project
     )
     directories = (project, *project.parents)
-    return FrozenList(
+    return (
         Path(folder, ".cargo", name).as_posix()
         for folder in directories
         if folder.is_relative_to(root)
@@ -1329,7 +1331,7 @@ def cargo_configs(context: Context) -> FrozenList[str]:
 
 def checks(context: Context) -> FrozenList[Check]:
     layered = layers(context)
-    configured_cargo = cargo_configs(context)
+    configured_cargo = FrozenList(cargo_configs(context))
     declared = (
         *(
             keyed_rules(check, standards=context.standards)
@@ -1435,7 +1437,7 @@ def checks(context: Context) -> FrozenList[Check]:
         duplication(context, formats="rust"),
         volume("rs"),
     )
-    cargo_checks = (
+    cargo_checks = FrozenOrderedSet((
         "format",
         "lint",
         *RULES,
@@ -1444,12 +1446,23 @@ def checks(context: Context) -> FrozenList[Check]:
         "mutation",
         "unused-dependencies",
         UNUSED_PUBLIC,
+    ))
+    add_configs = partial(
+        cargo_check, names=cargo_checks, configured=configured_cargo
     )
-    return FrozenList(
-        replace(check, shipped=check.shipped + configured_cargo)
-        if check.name in cargo_checks
+    return FrozenList(map(add_configs, declared))
+
+
+def cargo_check(
+    check: Check,
+    *,
+    names: OrderedSet[str],
+    configured: ReadableSequence[str],
+) -> Check:
+    return (
+        replace(check, shipped=FrozenList((*check.shipped, *configured)))
+        if check.name in names
         else check
-        for check in declared
     )
 
 

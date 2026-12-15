@@ -48,6 +48,7 @@ from std.collections import (
     FrozenList,
     FrozenOrderedDict,
     FrozenOrderedSet,
+    OrderedMapping,
     OrderedSequence,
     ReadableMapping,
     ReadableSequence,
@@ -422,7 +423,7 @@ def cargo_check_versions(
     root: Path,
     *,
     project: Path,
-) -> FrozenOrderedDict[str, str]:
+) -> OrderedMapping[str, str]:
     library = opened(project, root=root)
     assert isinstance(library, Opened)
     found = checks(context(project))

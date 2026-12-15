@@ -101,7 +101,7 @@ def layered(text: str | None) -> Layers:
 
 def compiler_messages(text: str) -> FrozenList[CompilerMessage]:
     records = ok(cargo.cargo_records(text, records=cargo_known(text)))
-    return tool_output.compiler_messages(records)
+    return FrozenList(tool_output.compiler_messages(records))
 
 
 def api_run(

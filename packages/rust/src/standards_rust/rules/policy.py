@@ -92,13 +92,13 @@ def function(node: SyntaxNode) -> SyntaxNode | None:
     return callee
 
 
-def method(node: SyntaxNode) -> tuple[str | None, SyntaxNode | None]:
+def method(node: SyntaxNode) -> tuple[str, SyntaxNode | None] | None:
     callee = function(node)
     if callee is not None:
         member = callee.child_by_field_name("field")
         if member is not None:
             return node_text(member), callee.child_by_field_name("value")
-    return None, None
+    return None
 
 
 def arguments(node: SyntaxNode) -> OrderedSequence[SyntaxNode]:
@@ -117,7 +117,10 @@ def delimiter(node: SyntaxNode) -> bool:
 
 
 def separated(node: SyntaxNode, *, names: OrderedSet[str]) -> bool:
-    name, _ = method(node)
+    called = method(node)
+    if called is None:
+        return False
+    name, _ = called
     position = int(name == "splitn")
     return name in names and any(
         delimiter(arg) for arg in arguments(node)[position : position + 1]
@@ -126,10 +129,11 @@ def separated(node: SyntaxNode, *, names: OrderedSet[str]) -> bool:
 
 def untrimmed(node: SyntaxNode) -> SyntaxNode:
     found = unwrapped(node)
-    name, receiver = method(found)
-    if name in TRIMS and receiver is not None:
-        return untrimmed(receiver)
-    return found
+    match method(found):
+        case name, receiver if name in TRIMS and receiver is not None:
+            return untrimmed(receiver)
+        case _:
+            return found
 
 
 def reads_file(
@@ -150,12 +154,13 @@ def matches_tree(
             separated(unwrapped(arg), names=JOINS)
             for arg in arguments(node)[1:2]
         )
-    _, receiver = method(node)
-    return (
-        receiver is not None
-        and separated(node, names=SPLITS)
-        and reads_file(receiver, bindings=bindings)
-    )
+    match method(node):
+        case _, receiver if receiver is not None:
+            return separated(node, names=SPLITS) and reads_file(
+                receiver, bindings=bindings
+            )
+        case _:
+            return False
 
 
 def bound_path(
