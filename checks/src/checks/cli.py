@@ -29,10 +29,11 @@ from checks.plan.declaration import Context
 from checks.plan.parts import failures
 from checks.plan.selection import Selection, stages_of
 from checks.plan.tools import probed
-from checks.runtime import notes
+from checks.runtime import notes, queue_proof
 from checks.runtime.fixing import fixes
 from checks.runtime.forks import ALONE, UNFINISHED, concurrently
 from checks.runtime.git import repository, worktree
+from checks.runtime.keying import Input, test_inputs_of
 from checks.runtime.outcome_plan import clean_commit
 from checks.runtime.outcome_publication import (
     publication_at,
@@ -61,6 +62,7 @@ lazy from checks.plan.selection import Mode, Stage
 lazy from checks.runtime.fixing import Fixed
 lazy from checks.runtime.forks import Task
 lazy from checks.runtime.notes import Failure
+lazy from checks.runtime.queue_proof import Proof
 lazy from checks.runtime.runner import Conclude
 
 type Verb = Literal["run", "verify", "mutate", "fix", "skills", "outcome-plan"]
@@ -512,6 +514,104 @@ def all_checked(shell: Shell, *, mode: Mode, parts: Sequence[Part]) -> int:
     return synced(remote, launch=launch)
 
 
+def part_inputs(
+    part: Part, *, shell: Shell, pins: Pins
+) -> Result[str | None, str]:
+    if not (part.test_env or part.test_files or part.test_trees):
+        return Ok(None)
+    package = package_at(part, shell=shell)
+    if package is None:
+        return Err(part.language)
+    run = started_run(
+        package,
+        part=part,
+        selection=Selection(mode="verify"),
+        shell=shell,
+        pins=pins,
+    )
+    return test_inputs_of(run)
+
+
+def proof_for(
+    shell: Shell,
+    *,
+    number: int,
+    parts: Sequence[Part],
+    reuse: bool,
+) -> Proof | None:
+    pins = read_pins(shell.home)
+    if isinstance(pins, Err):
+        return None
+    placed = replace(
+        shell, environment=shell.environment | selected(pins.value)
+    )
+    found = collected(
+        part_inputs(part, shell=placed, pins=pins.value) for part in parts
+    )
+    if isinstance(found, Err):
+        return None
+    inputs = FrozenList(
+        Input("test inputs", part.path, digest)
+        for part, digest in zip(parts, found.value, strict=True)
+        if digest is not None
+    )
+    return queue_proof.proof_at(
+        placed, number=number, inputs=inputs, reuse=reuse
+    )
+
+
+def publish_verified(
+    shell: Shell, *, number: int, parts: Sequence[Part]
+) -> int:
+    readonly = queue_proof.read_only(shell, number=number)
+    before = proof_for(readonly, number=number, parts=parts, reuse=False)
+    status = ratcheted_checks(readonly, mode="verify", parts=parts)
+    if status:
+        return status
+    after = proof_for(readonly, number=number, parts=parts, reuse=False)
+    if (
+        before is not None
+        and after is not None
+        and before.message == after.message
+        and queue_proof.exact_sources(before, shell=readonly)
+        and queue_proof.published(before)
+    ):
+        _ = shell.tell("checks verify: published complete pass for the queue\n")
+        return 0
+    _ = shell.tell("checks verify: could not publish a complete queue pass\n")
+    return 2
+
+
+def verify(shell: Shell, *, publish_proof: bool, reuse_proof: bool) -> int:
+    parts = declared_parts(shell, given=())
+    if parts is None:
+        return 2
+    if publish_proof:
+        number = queue_proof.pr_number(shell, reuse=False)
+        if number is None:
+            _ = shell.tell(
+                "checks verify: proof publication needs LIBRARIAN_OUTCOME_SCOPE=pr/<number>\n"
+            )
+            return 2
+        return publish_verified(shell, number=number, parts=parts)
+    if (
+        reuse_proof
+        and (candidate_number := queue_proof.pr_number(shell, reuse=True))
+        is not None
+    ):
+        started = shell.clock()
+        proof = proof_for(
+            shell, number=candidate_number, parts=parts, reuse=True
+        )
+        if proof is not None and queue_proof.reused(proof):
+            elapsed = shell.clock() - started
+            _ = shell.write(
+                f"checks verify: reused complete pass without per-unit planning ({elapsed:.2f}s)\n"
+            )
+            return ratchet(shell)
+    return ratcheted_checks(shell, mode="verify", parts=parts)
+
+
 def skills_context(shell: Shell, *, pins: Pins) -> Context:
     return Context(
         project=shell.folder,
@@ -668,9 +768,20 @@ def parser() -> ArgumentParser:
         metavar="PART",
         help="the parts to run, all if none",
     )
-    _ = commands.add_parser(
+    verification = commands.add_parser(
         "verify",
         help="run nothing; fail naming each check without a pass",
+    )
+    proofs = verification.add_mutually_exclusive_group()
+    _ = proofs.add_argument(
+        "--publish-proof",
+        action="store_true",
+        help="publish a complete ordinary verification for the open pull request",
+    )
+    _ = proofs.add_argument(
+        "--reuse-proof",
+        action="store_true",
+        help="reuse a complete pass for an identical merge-group tree",
     )
     planning = commands.add_parser(
         "outcome-plan",
@@ -712,6 +823,8 @@ class Commanded:
     command: Verb = "verify"
     parts: Sequence[str] = ()
     commit: str = ""
+    publish_proof: bool = False
+    reuse_proof: bool = False
 
 
 def owning(shell: Shell, *, work: Callable[[Shell], int]) -> int:
@@ -725,6 +838,15 @@ def owning(shell: Shell, *, work: Callable[[Shell], int]) -> int:
 def commanded(shell: Shell, *, given: Sequence[str]) -> int:
     command = parser().parse_args(given, namespace=Commanded())
     match command.command:
+        case "verify":
+            return owning(
+                shell,
+                work=partial(
+                    verify,
+                    publish_proof=command.publish_proof,
+                    reuse_proof=command.reuse_proof,
+                ),
+            )
         case "fix":
             return owning(shell, work=partial(fixed, given=command.parts))
         case "skills":

@@ -68,4 +68,8 @@ jobs:
       - env:
           GH_TOKEN: ${{ github.token }}
           LIBRARIAN_OUTCOME_SCOPE: ${{ steps.outcomes.outputs.scope || (vars.LIBRARIAN_OUTCOME_RETENTION == 'enabled' && 'main') || '' }}
-        run: uv run --frozen -q --all-packages --project checks python -I -m checks verify
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = merge_group ]; then
+            set -- --reuse-proof
+          fi
+          uv run --frozen -q --all-packages --project checks python -I -m checks verify "$@"
