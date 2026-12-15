@@ -332,10 +332,10 @@ def checked_expansion(
             None,
         )
         if tree is not None and name in PROPERTIES:
-            yield from checked_tree(tree, bindings=bindings, offset=offset)
             yield from checked_strategies(
                 tree, bindings=bindings, offset=offset
             )
+            yield from checked_tree(tree, bindings=bindings, offset=offset)
         elif (
             tree is not None
             and testing
