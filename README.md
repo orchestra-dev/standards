@@ -13,6 +13,14 @@ uv run --frozen -q --all-packages --project /path/to/standards/checks python -I 
 
 A `[[check]]` table in `checks.toml` adds a command for `checks run` to run. Its key reads the folders and files it names: `paths` from the part's folder, `reads` from the repository root, as plain paths like `checks` or `checks.toml`, never globs. A check that names none reads its whole part. A root `specs = "docs"` names the project's specs folder from the repository root, where the Markdown check accepts any Markdown file. A named folder or file Git doesn't track fails the run.
 
+A `[[part]]` can declare environment inputs for its built-in `test` check. Both `checks run` and `checks verify` require these inputs when they select `test`.
+
+- `test-env = ["WITNESS_MODE"]` keys the test on the exported value.
+- `test-files = ["ROM_FILE"]` keys the test on the bytes of the named file.
+- `test-trees = ["WITNESS_DIR"]` keys the test on the names and contents within the named directory, including empty directories. Its entries must be regular files or directories.
+
+File and directory variables may use absolute paths or paths relative to the part. Delivery and verification can use different mounts with identical contents. Declare a name in `test-env` as well if the test depends on the spelling of the path. Keep fixtures stable while the test runs.
+
 A check can have several units. For example, the Python test check treats each test function as a unit. Librarian computes a key for each unit from the inputs it reads. When a key changes, `checks run` runs the unit again. It reuses passes for the other keys and pushes the new passes it records.
 
 In this repository, run `checks run` on the branch before `gh pr merge <n>`. The merge queue runs `checks verify` on the proposed merge. It looks up the pass for each unit's key on that tree and reports any missing passes. A missing pass blocks the merge.
