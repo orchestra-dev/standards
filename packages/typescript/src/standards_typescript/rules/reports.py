@@ -1,6 +1,6 @@
 from pathlib import PurePosixPath
 from typing import Final, final
-lazy from collections.abc import Iterable
+lazy from collections.abc import Iterable, Iterator
 
 from checks.base.mutation import Fate, Tally, tallied
 from checks.base.values import Finding, normalized
@@ -111,10 +111,8 @@ def test_file(root: str, *, file: VitestFile) -> FrozenList[Finding]:
     ))
 
 
-def vitest(files: Iterable[VitestFile], *, root: str) -> FrozenList[Finding]:
-    return FrozenList(
-        finding for file in files for finding in test_file(root, file=file)
-    )
+def vitest(files: Iterable[VitestFile], *, root: str) -> Iterator[Finding]:
+    return (finding for file in files for finding in test_file(root, file=file))
 
 
 def survivor(path: str, *, mutant: StrykerMutant, fate: str) -> Finding:

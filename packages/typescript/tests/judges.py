@@ -11,16 +11,16 @@ from checks.languages.shared import policy_judged
 from checks.rules.repository import policy
 from checks.runtime import schemas
 from standards_testkit.helpers import STANDARDS, excepted, ok
+from standards_typescript.languages import payloads, typescript
+from standards_typescript.rules import knip, staleness, tool_output
+from standards_typescript.rules.drift import oxlint_validate
+from standards_typescript.rules.staleness import Audit, LintAudit
 from std.collections import FrozenList, FrozenOrderedDict
 from std.decode import decoded_json
 from std.result import Err, Ok, Result, collected
 from std.schema import Malformed
 lazy from standards_testkit.catalogued import Case, Recorded
 
-from standards_typescript.languages import payloads, typescript
-from standards_typescript.rules import knip, staleness, tool_output
-from standards_typescript.rules.drift import oxlint_validate
-from standards_typescript.rules.staleness import Audit, LintAudit
 from tests import texts
 from tests.cases import SCANS
 
@@ -59,7 +59,7 @@ def audit(case: Case, report: str, scope: str) -> Audit:
 
 def lint_audit(case: Case, project: Project) -> Result[Outcome, Malformed]:
     exceptions = excepted(project)
-    if not staleness.globs("lint", exceptions=exceptions):
+    if next(staleness.globs("lint", exceptions=exceptions), None) is None:
         return Ok(Outcome())
     imported = "oxlint-audit-imports.json" in case.recorded
     rules = case.recorded.get("oxlint-rules.json")
@@ -104,7 +104,7 @@ def unused(case: Case, _: Project) -> Result[Outcome, Malformed]:
 
 def knip_audit(case: Case, project: Project) -> Result[Outcome, Malformed]:
     exceptions = excepted(project)
-    if not staleness.globs(UNUSED, exceptions=exceptions):
+    if next(staleness.globs(UNUSED, exceptions=exceptions), None) is None:
         return Ok(Outcome())
     return staleness.knip(
         FrozenList(
@@ -144,14 +144,14 @@ def scanned(case: Case, project: Project) -> Result[Outcome, Malformed]:
 def formatted(case: Case, _: Project) -> Result[Outcome, Malformed]:
     found = output(case, "oxfmt.txt")
     lines = FrozenList(found.output.splitlines())
-    findings = tool_output.unformatted(lines)
+    findings = FrozenList(tool_output.unformatted(lines))
     return Ok(Outcome(lines=lines, status=found.status, findings=findings))
 
 
 def typed(case: Case, _: Project) -> Result[Outcome, Malformed]:
     found = output(case, "effect-tsgo.txt")
     lines = FrozenList(found.output.splitlines())
-    findings = tool_output.compiled(lines)
+    findings = FrozenList(tool_output.compiled(lines))
     return Ok(Outcome(lines=lines, status=found.status, findings=findings))
 
 

@@ -38,7 +38,12 @@ from checks.base.schema import (
 from checks.base.sides import tests_of
 from checks.base.stale import reported
 from checks.base.values import Outcome, matches
-from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    FrozenOrderedSet,
+    OrderedMapping,
+)
 from std.record import record
 from std.result import Err, Ok, Result
 from std.schema import JsonValue, Malformed
@@ -200,16 +205,16 @@ def patterns(value: str | Iterable[str]) -> FrozenList[str]:
     return FrozenList((value,) if isinstance(value, str) else value)
 
 
-def shown(value: JsonValue) -> FrozenList[str]:
+def shown(value: JsonValue) -> Iterator[str]:
     match value:
         case str():
-            return FrozenList((value,))
+            yield value
         case list() | tuple():
-            return FrozenList(
+            yield from (
                 item if isinstance(item, str) else dumps(item) for item in value
             )
         case _:
-            return FrozenList((dumps(value),))
+            yield dumps(value)
 
 
 def problem(
@@ -301,8 +306,8 @@ def refusals(
     )
 
 
-def excepted(exceptions: Exceptions) -> FrozenList[str]:
-    return FrozenList(
+def excepted(exceptions: Exceptions) -> Iterator[str]:
+    return (
         str(entry.path)
         for entry in exceptions.entries
         if rule_covers(entry.rule, found=UNUSED) and entry.whole_path()
@@ -313,7 +318,7 @@ def workspace_of(path: str) -> str:
     return str(PurePosixPath(path).parent)
 
 
-def manifests(exceptions: Exceptions) -> FrozenOrderedDict[str, str]:
+def manifests(exceptions: Exceptions) -> OrderedMapping[str, str]:
     return FrozenOrderedDict(
         (workspace_of(str(entry.path)), str(entry.path))
         for entry in unused_by_name(exceptions.entries)
@@ -327,7 +332,7 @@ def ignored_names(entry: ExceptionEntry, *, key: str) -> FrozenList[str]:
 
 def named_items(
     exceptions: Exceptions,
-) -> FrozenOrderedDict[str, FrozenOrderedDict[str, FrozenList[str]]]:
+) -> OrderedMapping[str, FrozenOrderedDict[str, FrozenList[str]]]:
     return FrozenOrderedDict(
         (
             workspace,
@@ -441,8 +446,8 @@ def tests_config(
     )
 
 
-def listed(manifest: PackageManifest) -> FrozenList[str]:
-    return FrozenList(
+def listed(manifest: PackageManifest) -> Iterator[str]:
+    return (
         pattern.removeprefix("./")
         for pattern in manifest.workspaces
         if not pattern.startswith("!")
@@ -612,8 +617,8 @@ class IgnoredHint:
     listed_in: str
 
 
-def ignored_hints(hints: Iterable[KnipHint]) -> FrozenList[IgnoredHint]:
-    return FrozenList(
+def ignored_hints(hints: Iterable[KnipHint]) -> Iterator[IgnoredHint]:
+    return (
         IgnoredHint(
             name=hint.identifier,
             workspace=hint.workspace or ROOT,

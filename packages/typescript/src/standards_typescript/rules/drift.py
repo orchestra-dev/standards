@@ -18,7 +18,14 @@ from checks.rules.repository.drift import (
     recorded,
     refusal,
 )
-from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    FrozenOrderedSet,
+    OrderedMapping,
+    OrderedSequence,
+    OrderedSet,
+)
 from std.record import record
 from std.result import Err, Ok, Result, collected
 from std.schema import JsonValue, Malformed
@@ -139,7 +146,7 @@ def option_names(option: JsonValue) -> Iterator[str]:
             pass
 
 
-def restricted(value: RuleSetting | None) -> FrozenList[str]:
+def restricted(value: RuleSetting | None) -> OrderedSequence[str]:
     options = value[1:] if isinstance(value, list | tuple) else FrozenList()
     return FrozenList(
         name for option in options for name in option_names(option)
@@ -157,7 +164,7 @@ class OxlintOverride:
         return ",".join(map(str, self.files))
 
 
-def oxlint_overrides(config: OxlintConfig) -> FrozenOrderedSet[OxlintOverride]:
+def oxlint_overrides(config: OxlintConfig) -> OrderedSet[OxlintOverride]:
     return FrozenOrderedSet(
         OxlintOverride(
             files=FrozenList(
@@ -336,7 +343,7 @@ def oxlint_settings_drift(
             return Err(failed.error)
 
 
-def vitest_runs(source: str) -> FrozenOrderedDict[str, int]:
+def vitest_runs(source: str) -> OrderedMapping[str, int]:
     return FrozenOrderedDict(
         (match.group(1), int(match.group(2)))
         for match in VITEST_MODE_RUNS.finditer(source)
