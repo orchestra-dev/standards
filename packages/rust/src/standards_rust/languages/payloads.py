@@ -1062,9 +1062,9 @@ def clippy_ban(setting: BanSetting) -> ClippyBan:
 def frozen_setting(
     value: FrozenTomlValue | FrozenList[BanSetting] | BanOptions,
 ) -> FrozenTomlValue:
+    if isinstance(value, dict):
+        return FrozenOrderedDict.of(value)
     match value:
-        case dict():
-            return FrozenOrderedDict.of(value)
         case FrozenList():
             return FrozenList(map(frozen_setting, value))
         case _:
