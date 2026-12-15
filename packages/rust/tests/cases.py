@@ -1,3 +1,4 @@
+from enum import Enum
 from json import dumps
 from pathlib import PurePosixPath
 from typing import Final
@@ -6,7 +7,6 @@ lazy from collections.abc import Mapping
 from standards_testkit.catalogued import Case, Found, Recorded
 from std.collections import FrozenList, FrozenOrderedDict
 
-from standards_rust.rules.rustdoc import FunctionKind
 from tests.scip_index import document, occurrence, sized
 
 type Json = FrozenOrderedDict[str, object]
@@ -97,6 +97,11 @@ SHADOWED: Final = diagnostic(
     file=f"{ROOT}/{LIBRARY}",
     line=4,
 )
+
+
+class FunctionKind(Enum):
+    SYNC = "sync"
+    ASYNC = "async"
 
 
 def rustdoc(*, kind: FunctionKind) -> str:

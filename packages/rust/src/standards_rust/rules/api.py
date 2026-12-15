@@ -19,8 +19,8 @@ lazy from checks.base.schema import Records, Wanted
 from standards_rust.rules.cargo import CargoMetadata, is_library
 from standards_rust.rules.catalog import API
 from standards_rust.rules.rustdoc import (
+    AsyncItem,
     Crate,
-    FunctionKind,
     FunctionPointer,
     Item,
     TraitObject,
@@ -88,7 +88,7 @@ class Finding:
 
 
 def problems(item: Item, *, crate: Crate) -> Iterator[str]:
-    if item.function_kind is FunctionKind.ASYNC:
+    if isinstance(item, AsyncItem):
         yield "is async"
     for effect in item.effects:
         match effect:

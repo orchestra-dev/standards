@@ -28,8 +28,9 @@ lazy from checks.base.exceptions import Exceptions
 from standards_rust.rules import scip
 from standards_rust.rules.catalog import UNUSED_PUBLIC
 from standards_rust.rules.public_items import (
-    MemberKind,
     PublicItem,
+    TraitItem,
+    TupleField,
     UnreadDocument,
 )
 from standards_rust.rules.scip import Document, Occurrence, Symbol, base
@@ -300,7 +301,7 @@ def owner_matches(item: PublicItem, *, found: Symbol) -> bool:
     implementation = found.implementation
     if implementation is None:
         return not item.owner or found.owner == item.owner
-    if item.kind is MemberKind.TRAIT_ITEM or implementation.trait:
+    if isinstance(item, TraitItem) or implementation.trait:
         return False
     if "<" in item.owner:
         return compact(implementation.target) == compact(item.owner)
@@ -371,9 +372,7 @@ def item_references(
     symbols: Sequence[str],
 ) -> FrozenList[Reference]:
     through_impls = (
-        implemented(space, item=item)
-        if item.kind is MemberKind.TRAIT_ITEM
-        else ()
+        implemented(space, item=item) if isinstance(item, TraitItem) else ()
     )
     return FrozenList(
         reference
@@ -390,7 +389,7 @@ def tuple_references(
 ) -> FrozenList[Reference]:
     owners = (
         owner_symbols(space, item=item, package=package)
-        if item.kind is MemberKind.TUPLE_FIELD
+        if isinstance(item, TupleField)
         else ()
     )
     return FrozenList(
@@ -422,7 +421,7 @@ def use_of(space: Workspace, *, item: PublicItem, package: str) -> Use:
         *item_references(space, item=item, symbols=symbols),
         *tuple_references(space, item=item, package=package),
     )
-    elsewhere = item.kind is MemberKind.TRAIT_ITEM and implemented_elsewhere(
+    elsewhere = isinstance(item, TraitItem) and implemented_elsewhere(
         space,
         item=item,
         package=package,

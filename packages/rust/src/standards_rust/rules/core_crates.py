@@ -11,7 +11,7 @@ from checks.base.items import UNNAMED
 from checks.base.stale import reported, stale_exceptions
 from checks.base.values import Outcome, normalized, text
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
-from std.record import record
+from std.record import stateful
 from std.result import Err, Ok, Result
 from std.schema import Malformed
 lazy from checks.base.exceptions import Exceptions
@@ -23,7 +23,7 @@ from standards_rust.rules.cargo import (
     CompilerMessage,
     Diagnostic,
     Library,
-    SpanRole,
+    PrimarySpan,
     cargo_records,
     core_packages,
     library_of,
@@ -143,7 +143,7 @@ def source_findings(
 
 def primary(message: Diagnostic, *, root: str) -> Finding | None:
     span = next(
-        (span for span in message.spans if span.role is SpanRole.PRIMARY), None
+        (span for span in message.spans if isinstance(span, PrimarySpan)), None
     )
     return (
         Finding(
@@ -247,7 +247,7 @@ def sources_of(
 
 
 @final
-@record
+@stateful
 class CoreRun:
     metadata: CargoMetadata
     diagnostics: str | None

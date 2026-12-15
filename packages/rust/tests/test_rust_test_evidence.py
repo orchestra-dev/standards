@@ -228,7 +228,9 @@ class TrialReports(Enum):
     DUPLICATE = "duplicate"
 
 
-@pytest.mark.parametrize("reports", FrozenList(TrialReports))
+@pytest.mark.parametrize(
+    "reports", FrozenList((TrialReports.UNIQUE, TrialReports.DUPLICATE))
+)
 def test_mutation_reports_only_functions_with_completed_trials(
     *,
     reports: TrialReports,
