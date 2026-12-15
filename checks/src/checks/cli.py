@@ -309,7 +309,7 @@ def declared_parts(
     if not (found := read_parts(shell)):
         return None
     parts = chosen(found, given=given)
-    return None if parts is None else FrozenList(parts)
+    return FrozenList(parts) if parts is not None else None
 
 
 def pinned(verb: Verb, *, shell: Shell) -> Pins | None:
