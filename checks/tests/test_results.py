@@ -111,7 +111,7 @@ def test_a_field_the_record_does_not_declare_is_an_error() -> None:
     assert isinstance(
         decode.decoded_json(
             SKIPPED.replace("{", '{"extra":1,', 1),
-            schema=CheckLine,
+            CheckLine,
         ),
         Err,
     )
@@ -121,7 +121,7 @@ def test_the_record_field_marks_a_check_line() -> None:
     assert isinstance(
         decode.decoded_json(
             SKIPPED.replace('"record":"check"', '"record":"run"'),
-            schema=CheckLine,
+            CheckLine,
         ),
         Err,
     )
@@ -134,7 +134,7 @@ def test_a_check_that_ran_has_a_log_and_its_seconds() -> None:
     assert isinstance(
         decode.decoded_json(
             SKIPPED.replace('"logged":null', '"logged":{"log":"/logs/a.log"}'),
-            schema=CheckLine,
+            CheckLine,
         ),
         Err,
     )

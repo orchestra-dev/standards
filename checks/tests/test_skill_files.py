@@ -57,7 +57,7 @@ EXAMPLES_MD: Final = ".agents/skills/standards-python/examples.md"
 def rules_home(home: Path) -> str:
     write(
         home,
-        files=FrozenOrderedDict({
+        files=FrozenOrderedDict.of({
             "rules/sgconfig.yml": "ruleDirs:\n  - rules\n",
             "rules/rules/keep.yml": KEEP,
             "rules/rules/drop.yml": KEEP.replace("keep", "drop"),
@@ -76,7 +76,7 @@ def rules_home(home: Path) -> str:
     )
     write(
         home,
-        files=FrozenOrderedDict({
+        files=FrozenOrderedDict.of({
             "tools.env": (STANDARDS / "tools.env").read_text(encoding="utf-8"),
         }),
     )
@@ -91,7 +91,7 @@ def teaching(_standards: str, *, config: str) -> Teaching:
             .parent.parent.joinpath("rules-core/sgconfig.yml")
             .as_posix(),
         )),
-        guided=FrozenOrderedDict({
+        guided=FrozenOrderedDict.of({
             RuleId("PUR001"): Guided(
                 note="keep the core pure",
                 topic=Topic.LAYERS,
@@ -132,7 +132,7 @@ def project(tmp_path: Path) -> Path:
     _ = rules_home(tmp_path / "home")
     write(
         root,
-        files=FrozenOrderedDict({
+        files=FrozenOrderedDict.of({
             "checks.toml": CHECKS,
             "pyproject.toml": "[project]\nname = 'app'\n",
             "exceptions.toml": (
@@ -179,7 +179,7 @@ def loaders(
 ) -> FrozenOrderedDict[str, partial[Result[Package, Malformed]]]:
     config = (tmp_path / "home" / "rules" / "sgconfig.yml").as_posix()
     base = packaged(FakeLanguage(declared=FrozenList()))
-    return FrozenOrderedDict({
+    return FrozenOrderedDict.of({
         "python": partial(
             loaded,
             replace(
@@ -310,7 +310,7 @@ def test_the_skill_lists_the_project_rules_of_an_enabled_language(
     project: Path,
     tmp_path: Path,
 ) -> None:
-    rules = FrozenOrderedDict({
+    rules = FrozenOrderedDict.of({
         "lint/sgconfig.yml": "ruleDirs:\n  - rules\n",
         "lint/rules/own.yml": KEEP.replace("keep", "own"),
         "lint/rules/far.yml": KEEP.replace("keep", "far").replace(

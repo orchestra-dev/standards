@@ -29,21 +29,21 @@ def package(
     kind: str,
     layer: str | None = None,
 ) -> Mapping[str, object]:
-    return FrozenOrderedDict({
+    return FrozenOrderedDict.of({
         "name": name,
         "manifest_path": f"{ROOT}\\{name}\\Cargo.toml",
         "targets": FrozenList((
-            FrozenOrderedDict({
+            FrozenOrderedDict.of({
                 "kind": FrozenList((kind,)),
                 "src_path": f"{ROOT}\\{name}\\src\\lib.rs",
             }),
-            FrozenOrderedDict({
+            FrozenOrderedDict.of({
                 "kind": FrozenList(("test",)),
                 "src_path": f"{ROOT}\\{name}\\tests\\it.rs",
             }),
         )),
-        "metadata": FrozenOrderedDict({
-            "standards": FrozenOrderedDict({"layer": layer}),
+        "metadata": FrozenOrderedDict.of({
+            "standards": FrozenOrderedDict.of({"layer": layer}),
         })
         if layer is not None
         else None,
@@ -51,7 +51,7 @@ def package(
 
 
 METADATA: Final = dumps(
-    FrozenOrderedDict({
+    FrozenOrderedDict.of({
         "workspace_root": ROOT,
         "packages": FrozenList((
             package("core", "lib"),
@@ -74,19 +74,19 @@ def diagnostic(
     file: str | None = CORE_ROOT,
 ) -> str:
     return dumps(
-        FrozenOrderedDict({
+        FrozenOrderedDict.of({
             "reason": "compiler-message",
-            "target": FrozenOrderedDict({
+            "target": FrozenOrderedDict.of({
                 "src_path": f"{ROOT}\\{owner}\\src\\lib.rs",
             }),
-            "message": FrozenOrderedDict({
+            "message": FrozenOrderedDict.of({
                 "level": level,
                 "message": message,
-                "code": FrozenOrderedDict({"code": code})
+                "code": FrozenOrderedDict.of({"code": code})
                 if code is not None
                 else None,
                 "spans": FrozenList((
-                    FrozenOrderedDict({
+                    FrozenOrderedDict.of({
                         "file_name": file,
                         "line_start": 7,
                         "is_primary": True,
@@ -108,7 +108,7 @@ def core(
 ) -> Outcome:
     metadata = read_metadata(texts.get("m.json"))
     found = libraries(metadata)
-    sources = FrozenOrderedDict({
+    sources = FrozenOrderedDict.of({
         path: texts.get(path, "")
         for path in sources_of(found, files=files)
         if path in texts
@@ -131,13 +131,13 @@ def checked(
     other: str = "",
     exceptions: str | None = None,
 ) -> Outcome:
-    texts = FrozenOrderedDict({
+    texts = FrozenOrderedDict.of({
         "m.json": METADATA,
         "d.jsonl": "\n".join(diagnostics),
         CORE_ROOT: root,
         "core/src/a.rs": other,
         **(
-            FrozenOrderedDict({"exceptions.toml": exceptions})
+            FrozenOrderedDict.of({"exceptions.toml": exceptions})
             if exceptions is not None
             else EMPTY_MAPPING
         ),
@@ -154,14 +154,17 @@ def test_the_core_sources_are_the_core_files_the_metadata_names() -> None:
 
 def test_a_clean_core_passes() -> None:
     assert checked(
-        dumps(FrozenOrderedDict({"reason": "build-finished"}), default=dict),
+        dumps(FrozenOrderedDict.of({"reason": "build-finished"}), default=dict),
         "noise",
     ) == (Outcome(lines=FrozenList(("no_std: core",))))
     empty = dumps(
-        FrozenOrderedDict({"workspace_root": ROOT, "packages": FrozenList()}),
+        FrozenOrderedDict.of({
+            "workspace_root": ROOT,
+            "packages": FrozenList(),
+        }),
         default=dict,
     )
-    assert core(FrozenOrderedDict({"m.json": empty}), ()) == Outcome(
+    assert core(FrozenOrderedDict.of({"m.json": empty}), ()) == Outcome(
         lines=FrozenList(("no libraries",)),
     )
 
@@ -214,7 +217,7 @@ def test_core_libraries_use_no_pointers() -> None:
 
 def test_diagnostics_after_a_compiled_artifact_are_read() -> None:
     artifact = dumps(
-        FrozenOrderedDict({
+        FrozenOrderedDict.of({
             "reason": "compiler-artifact",
             "manifest_path": f"{ROOT}\\core\\Cargo.toml",
         }),
@@ -271,7 +274,7 @@ def test_findings_sort_by_line() -> None:
 
 def test_every_core_library_is_named() -> None:
     metadata = dumps(
-        FrozenOrderedDict({
+        FrozenOrderedDict.of({
             "workspace_root": ROOT,
             "packages": FrozenList((
                 package("core", "lib"),
@@ -280,7 +283,7 @@ def test_every_core_library_is_named() -> None:
         }),
         default=dict,
     )
-    texts = FrozenOrderedDict({
+    texts = FrozenOrderedDict.of({
         "m.json": metadata,
         CORE_ROOT: CLEAN,
         "wire/src/lib.rs": CLEAN,
@@ -289,7 +292,7 @@ def test_every_core_library_is_named() -> None:
 
 
 def test_a_completed_core_check_reports_a_stale_box_exception() -> None:
-    texts = FrozenOrderedDict({
+    texts = FrozenOrderedDict.of({
         "m.json": METADATA,
         "d.jsonl": "",
         CORE_ROOT: CLEAN,
@@ -302,13 +305,15 @@ def test_a_completed_core_check_reports_a_stale_box_exception() -> None:
     assert core(texts).status == 0
     rc = diagnostic("use of a disallowed type `alloc::rc::Rc`")
     assert (
-        core(texts | FrozenOrderedDict({"d.jsonl": rc}), completed=True).status
+        core(
+            texts | FrozenOrderedDict.of({"d.jsonl": rc}), completed=True
+        ).status
         == 0
     )
 
 
 def test_a_completed_core_check_leaves_other_rules_exceptions_alone() -> None:
-    texts = FrozenOrderedDict({
+    texts = FrozenOrderedDict.of({
         "m.json": METADATA,
         "d.jsonl": "",
         CORE_ROOT: CLEAN,

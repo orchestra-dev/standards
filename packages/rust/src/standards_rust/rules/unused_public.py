@@ -30,7 +30,7 @@ from standards_rust.rules.catalog import UNUSED_PUBLIC
 from standards_rust.rules.public_items import PublicItem, UnreadDocument
 from standards_rust.rules.scip import Document, Occurrence, Symbol, base
 
-GUIDANCE: Final = FrozenOrderedDict({
+GUIDANCE: Final = FrozenOrderedDict.of({
     RuleId(UNUSED_PUBLIC): Guided(
         note=(
             "make an item `pub` only when code outside its crate, other than"
@@ -265,7 +265,7 @@ def workspace(
         ),
     )
     return Workspace(
-        texts=FrozenOrderedDict(texts),
+        texts=FrozenOrderedDict.of(texts),
         symbols=symbols,
         references=references,
         definitions=definitions,

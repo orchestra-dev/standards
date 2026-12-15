@@ -56,7 +56,7 @@ def test_work_selects_protocol_string_mutants_without_kept_fates(
     changes = FrozenOrderedDict(
         (
             key,
-            FrozenOrderedDict({
+            FrozenOrderedDict.of({
                 "before": '"init"',
                 "after": f'"XXinit{n}XX"',
                 "line": 2,
@@ -67,10 +67,10 @@ def test_work_selects_protocol_string_mutants_without_kept_fates(
     )
     write(
         tmp_path,
-        files=FrozenOrderedDict({
+        files=FrozenOrderedDict.of({
             "mutants/checks-mutmut-version": "3.10.0",
             "mutants/src/app.py.meta": dumps(
-                FrozenOrderedDict({
+                FrozenOrderedDict.of({
                     "exit_code_by_key": FrozenOrderedDict(
                         (name, None) for name in names
                     ),
@@ -136,9 +136,9 @@ def test_observations_keep_confirmed_fates_and_leave_unknown_results_unrecorded(
     node = "tests/test_app.py::test_f[case::extra]"
     write(
         tmp_path,
-        files=FrozenOrderedDict({
+        files=FrozenOrderedDict.of({
             "mutants/src/app.py.meta": dumps(
-                FrozenOrderedDict({
+                FrozenOrderedDict.of({
                     "exit_code_by_key": FrozenOrderedDict((
                         (killed, 1),
                         (survived, 0),
@@ -207,15 +207,15 @@ def test_filtered_mutants_run_no_test_and_type_kills_count_as_kills(
     meta = tmp_path / "mutants/src/app.py.meta"
     write(
         tmp_path,
-        files=FrozenOrderedDict({
+        files=FrozenOrderedDict.of({
             "mutants/checks-mutmut-version": "3.10.0",
             "mutants/src/app.py": GENERATED,
             "mutants/src/app.py.meta": dumps(
-                FrozenOrderedDict({
+                FrozenOrderedDict.of({
                     "exit_code_by_key": FrozenOrderedDict(
                         (name, None) for name in names
                     ),
-                    "hash_by_function_name": FrozenOrderedDict({"x_f": "h"}),
+                    "hash_by_function_name": FrozenOrderedDict.of({"x_f": "h"}),
                 }),
                 default=dict,
             ),

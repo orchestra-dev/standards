@@ -238,20 +238,20 @@ def actionlinted(case: Case, project: Project) -> Outcome:
     )
 
 
-JUDGES: Final = FrozenOrderedDict[str, Judge]({
-    "exceptions": policed,
-    "guarded-vendor-calls": guarded,
-    "immutability": immutable,
-    "lint": linted,
-    "markdown": budgeted,
-    "mode": executable,
-    "parts": covered,
-    "purity": pure,
-    "rules": scanned,
-    "structure": structured,
-    "unused": swept,
-    "workflows": actionlinted,
-})
+JUDGES: Final = FrozenOrderedDict[str, Judge]((
+    ("exceptions", policed),
+    ("guarded-vendor-calls", guarded),
+    ("immutability", immutable),
+    ("lint", linted),
+    ("markdown", budgeted),
+    ("mode", executable),
+    ("parts", covered),
+    ("purity", pure),
+    ("rules", scanned),
+    ("structure", structured),
+    ("unused", swept),
+    ("workflows", actionlinted),
+))
 
 
 def judged(case: Case, project: Project) -> Outcome:

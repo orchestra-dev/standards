@@ -22,11 +22,11 @@ NO_FILES: Final = FrozenList[str]()
 
 def fields(**changed: object) -> Mapping[str, object]:
     return (
-        FrozenOrderedDict({
+        FrozenOrderedDict.of({
             "file": "src/a.rs",
-            "range": FrozenOrderedDict({
-                "start": FrozenOrderedDict({"line": 2, "column": 4}),
-                "end": FrozenOrderedDict({"line": 2, "column": 9}),
+            "range": FrozenOrderedDict.of({
+                "start": FrozenOrderedDict.of({"line": 2, "column": 4}),
+                "end": FrozenOrderedDict.of({"line": 2, "column": 9}),
             }),
             "ruleId": RULE,
             "severity": "error",
@@ -43,7 +43,7 @@ def record(**changed: object) -> str:
 
 def without(key: str) -> str:
     return dumps(
-        FrozenOrderedDict({
+        FrozenOrderedDict.of({
             name: value for name, value in fields().items() if name != key
         }),
         default=dict,
@@ -99,12 +99,12 @@ def spanned(
 ) -> Mapping[str, object]:
     start_line, start_column = start
     end_line, end_column = end
-    return FrozenOrderedDict({
-        "start": FrozenOrderedDict({
+    return FrozenOrderedDict.of({
+        "start": FrozenOrderedDict.of({
             "line": start_line,
             "column": start_column,
         }),
-        "end": FrozenOrderedDict({"line": end_line, "column": end_column}),
+        "end": FrozenOrderedDict.of({"line": end_line, "column": end_column}),
     })
 
 
@@ -112,9 +112,9 @@ def item(name: str, start: tuple[int, int], end: tuple[int, int]) -> str:
     return record(
         range=spanned(start, end),
         ruleId=ast_grep.ITEM,
-        metaVariables=FrozenOrderedDict({
-            "single": FrozenOrderedDict({
-                "NAME": FrozenOrderedDict({"text": name}),
+        metaVariables=FrozenOrderedDict.of({
+            "single": FrozenOrderedDict.of({
+                "NAME": FrozenOrderedDict.of({"text": name}),
             }),
         }),
     )
@@ -150,7 +150,7 @@ def test_a_match_reads_its_place_rule_and_file_count() -> None:
     found = parsed(
         record(
             file="src\\a.rs",
-            metadata=FrozenOrderedDict({"min_file_count": 2}),
+            metadata=FrozenOrderedDict.of({"min_file_count": 2}),
         ),
         without("metadata"),
     )
@@ -248,9 +248,9 @@ def counted(count: int) -> str:
 
 def at_line(line: int) -> str:
     return record(
-        range=FrozenOrderedDict({
-            "start": FrozenOrderedDict({"line": line, "column": 0}),
-            "end": FrozenOrderedDict({"line": line, "column": 1}),
+        range=FrozenOrderedDict.of({
+            "start": FrozenOrderedDict.of({"line": line, "column": 0}),
+            "end": FrozenOrderedDict.of({"line": line, "column": 1}),
         }),
     )
 
@@ -293,7 +293,7 @@ def test_a_counted_exception_without_a_match_is_stale() -> None:
         (without("range"), "range"),
         (record(range=EMPTY_MAPPING), "range"),
         (
-            record(metadata=FrozenOrderedDict({"min_file_count": "2"})),
+            record(metadata=FrozenOrderedDict.of({"min_file_count": "2"})),
             "metadata",
         ),
         ("[1]", ""),
@@ -304,8 +304,7 @@ def test_a_malformed_record_reports_its_line_and_field(
     line: str,
     field: str,
 ) -> None:
-    location = f" in {field}" if field else ""
-    message = f"ast-grep line 2: Invalid JSON for AstGrepRecord{location} "
+    message = f"ast-grep line 2: Invalid JSON for AstGrepRecord: {field}"
     found = parsed_result(record(), line)
     assert isinstance(found, Err)
     assert found.error.message.startswith(message)
@@ -334,12 +333,12 @@ def test_each_rule_reads_its_case_and_the_files_its_config_shares() -> None:
         "py/utils/shared.yml",
     )
     assert found == ast_grep.Rules(
-        configs=FrozenOrderedDict({
+        configs=FrozenOrderedDict.of({
             "rules/top.yml": "sgconfig.yml",
             "py/rules/bare.yml": "py/sgconfig.yaml",
             "py/rules/dotted.name.yml": "py/sgconfig.yaml",
         }),
-        reads=FrozenOrderedDict({
+        reads=FrozenOrderedDict.of({
             "rules/top.yml": FrozenList((
                 "tests/top-test.yml",
                 "sgconfig.yml",
@@ -437,5 +436,5 @@ def test_an_item_that_binds_no_name_reports_its_line() -> None:
     found = judged_result(match_at(2), files=("src/a.rs",), items=(record(),))
     assert isinstance(found, Err)
     assert found.error.message.startswith(
-        "item line 1: Invalid JSON for ItemRecord in metaVariables ",
+        "item line 1: Invalid JSON for ItemRecord: metaVariables: missing",
     )

@@ -52,7 +52,7 @@ def run_part(
         SUBPROCESSES,
         command=Command(
             argv=FrozenList((executable, "-m", "checks", mode)),
-            env=FrozenOrderedDict({
+            env=FrozenOrderedDict.of({
                 **os.environ,
                 **git_environment(os.environ.get("PATH", defpath)),
                 **(environment or EMPTY_MAPPING),

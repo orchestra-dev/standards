@@ -21,7 +21,7 @@ STALE: Final = "matches no drift; fix: remove the entry"
 
 
 def test_policy_rejects_an_oxlint_exception_for_no_tracked_file() -> None:
-    texts = FrozenOrderedDict({
+    texts = FrozenOrderedDict.of({
         "exceptions.toml": entry("src/a.ts", rule="lint/eslint/no-bitwise")
         + entry("gone/*.ts", rule="lint/typescript/no-floating-promises"),
     })
@@ -42,7 +42,7 @@ def test_policy_rejects_an_oxlint_exception_for_no_tracked_file() -> None:
     )
 
 
-RESOLVED: Final = FrozenOrderedDict({
+RESOLVED: Final = FrozenOrderedDict.of({
     "oxlint.config.ts": "/logs/project.json",
     "packages/typescript/config/oxlint.config.ts": "/logs/standard.json",
 })
@@ -61,7 +61,7 @@ def test_paths_list_the_resolved_configs() -> None:
 
 
 def test_policy_reports_drift_between_resolved_oxlint_configs() -> None:
-    texts = FrozenOrderedDict({
+    texts = FrozenOrderedDict.of({
         "oxlint.config.ts": (
             'import standard from "#standards/oxlint";\n'
             "export default { extends: [standard] };\n"
@@ -87,7 +87,7 @@ def test_policy_reports_drift_between_resolved_oxlint_configs() -> None:
 
 
 def test_a_resolved_config_s_file_may_hold_an_equals_sign() -> None:
-    resolved = FrozenOrderedDict({"oxlint.config.ts": "/logs/a=b.json"})
+    resolved = FrozenOrderedDict.of({"oxlint.config.ts": "/logs/a=b.json"})
     policy = Policy(
         configuration=TYPESCRIPT,
         standards=STD,
@@ -99,7 +99,7 @@ def test_a_resolved_config_s_file_may_hold_an_equals_sign() -> None:
 
 
 def test_policy_ignores_attributes_outside_rust() -> None:
-    texts = FrozenOrderedDict({
+    texts = FrozenOrderedDict.of({
         "exceptions.toml": entry("a.ts", rule="lint/style/noVar"),
         "a.ts": '#[expect(clippy::a, reason = "x")]\n',
     })
@@ -121,7 +121,7 @@ KNIP_FILES: Final = ("src/a.ts", "src/cli.ts", "packages/core/src/main.ts")
 
 
 def knip_findings(config: object, exceptions: str = "") -> FrozenList[str]:
-    texts = FrozenOrderedDict({
+    texts = FrozenOrderedDict.of({
         "knip.json": dumps(config, default=dict),
         "exceptions.toml": exceptions,
     })
@@ -139,10 +139,10 @@ def knip_findings(config: object, exceptions: str = "") -> FrozenList[str]:
 
 def test_a_knip_negation_fails_exceptions_naming_its_key_and_pattern() -> None:
     found = knip_findings(
-        FrozenOrderedDict({
+        FrozenOrderedDict.of({
             "ignore": FrozenList(("!src/**",)),
-            "workspaces": FrozenOrderedDict({
-                "packages/core": FrozenOrderedDict({
+            "workspaces": FrozenOrderedDict.of({
+                "packages/core": FrozenOrderedDict.of({
                     "ignoreFiles": FrozenList(("!test/**",)),
                 }),
             }),
@@ -158,10 +158,10 @@ def test_a_knip_negation_fails_exceptions_naming_its_key_and_pattern() -> None:
 
 def test_a_knip_project_fails_exceptions_naming_its_pattern() -> None:
     found = knip_findings(
-        FrozenOrderedDict({
+        FrozenOrderedDict.of({
             "project": FrozenList(("src/index.ts!",)),
-            "workspaces": FrozenOrderedDict({
-                "packages/core": FrozenOrderedDict({"project": "lib/**!"}),
+            "workspaces": FrozenOrderedDict.of({
+                "packages/core": FrozenOrderedDict.of({"project": "lib/**!"}),
             }),
         }),
     )
@@ -174,10 +174,10 @@ def test_a_knip_project_fails_exceptions_naming_its_pattern() -> None:
 
 def test_a_knip_entry_with_a_wildcard_fails_exceptions_naming_it() -> None:
     found = knip_findings(
-        FrozenOrderedDict({
+        FrozenOrderedDict.of({
             "entry": FrozenList(("src/**/*.ts!", "src/cli.ts!")),
-            "workspaces": FrozenOrderedDict({
-                "packages/core": FrozenOrderedDict({
+            "workspaces": FrozenOrderedDict.of({
+                "packages/core": FrozenOrderedDict.of({
                     "entry": FrozenList(("src/main.{ts,tsx}",)),
                 }),
             }),
@@ -199,10 +199,10 @@ DEAD_ENTRY: Final = (
 
 def test_a_knip_entry_without_a_production_suffix_fails_exceptions() -> None:
     found = knip_findings(
-        FrozenOrderedDict({
+        FrozenOrderedDict.of({
             "entry": FrozenList(("src/dead.ts", "src/cli.ts!")),
-            "workspaces": FrozenOrderedDict({
-                "packages/core": FrozenOrderedDict({"entry": "src/main.ts"}),
+            "workspaces": FrozenOrderedDict.of({
+                "packages/core": FrozenOrderedDict.of({"entry": "src/main.ts"}),
             }),
         }),
     )
@@ -215,10 +215,12 @@ def test_a_knip_entry_without_a_production_suffix_fails_exceptions() -> None:
 
 def test_a_knip_production_entry_naming_one_file_passes_exceptions() -> None:
     found = knip_findings(
-        FrozenOrderedDict({
+        FrozenOrderedDict.of({
             "entry": FrozenList(("src/cli.ts!",)),
-            "workspaces": FrozenOrderedDict({
-                "packages/core": FrozenOrderedDict({"entry": "src/main.ts!"}),
+            "workspaces": FrozenOrderedDict.of({
+                "packages/core": FrozenOrderedDict.of({
+                    "entry": "src/main.ts!"
+                }),
             }),
         }),
     )
@@ -229,10 +231,10 @@ def test_a_knip_entry_naming_no_listed_file_fails_exceptions_naming_it() -> (
     None
 ):
     found = knip_findings(
-        FrozenOrderedDict({
+        FrozenOrderedDict.of({
             "entry": FrozenList(("src/hidden.ts!",)),
-            "workspaces": FrozenOrderedDict({
-                "packages/core": FrozenOrderedDict({"entry": "src/cli.ts!"}),
+            "workspaces": FrozenOrderedDict.of({
+                "packages/core": FrozenOrderedDict.of({"entry": "src/cli.ts!"}),
             }),
         }),
     )
@@ -247,7 +249,7 @@ def test_a_knip_entry_naming_no_listed_file_fails_exceptions_naming_it() -> (
 
 
 def test_a_pnpm_workspace_fails_exceptions_naming_it() -> None:
-    texts = FrozenOrderedDict({"knip.json": "{}", "exceptions.toml": ""})
+    texts = FrozenOrderedDict.of({"knip.json": "{}", "exceptions.toml": ""})
     files = (*KNIP_FILES, "pnpm-workspace.yaml")
     found = lines(
         policy_run(
@@ -265,7 +267,7 @@ def test_a_pnpm_workspace_fails_exceptions_naming_it() -> None:
 
 def test_an_unused_exception_no_longer_allows_a_knip_negation() -> None:
     found = knip_findings(
-        FrozenOrderedDict({"project": FrozenList(("!src/**!",))}),
+        FrozenOrderedDict.of({"project": FrozenList(("!src/**!",))}),
         entry("src/**", rule="unused"),
     )
     first, *_ = found
@@ -274,9 +276,9 @@ def test_an_unused_exception_no_longer_allows_a_knip_negation() -> None:
 
 def test_a_workspace_knip_ignore_fails_exceptions_naming_it() -> None:
     found = knip_findings(
-        FrozenOrderedDict({
-            "workspaces": FrozenOrderedDict({
-                "packages/core": FrozenOrderedDict({
+        FrozenOrderedDict.of({
+            "workspaces": FrozenOrderedDict.of({
+                "packages/core": FrozenOrderedDict.of({
                     "ignore": FrozenList(("src/generated/**",)),
                 }),
             }),
@@ -290,7 +292,9 @@ def test_a_workspace_knip_ignore_fails_exceptions_naming_it() -> None:
 
 def test_a_knip_rule_turning_an_issue_type_off_fails_exceptions() -> None:
     found = knip_findings(
-        FrozenOrderedDict({"rules": FrozenOrderedDict({"exports": "off"})}),
+        FrozenOrderedDict.of({
+            "rules": FrozenOrderedDict.of({"exports": "off"})
+        }),
     )
     first, _ = found
     assert first.startswith('knip.json: rules sets `{"exports": "off"}`')
@@ -298,13 +302,13 @@ def test_a_knip_rule_turning_an_issue_type_off_fails_exceptions() -> None:
 
 def test_every_knip_key_but_entry_fails_exceptions() -> None:
     found = knip_findings(
-        FrozenOrderedDict({
+        FrozenOrderedDict.of({
             "$schema": "https://unpkg.com/knip@6/schema.json",
             "ignoreDependencies": FrozenList(("left-pad",)),
             "ignoreExportsUsedInFile": True,
             "vitest": False,
-            "workspaces": FrozenOrderedDict({
-                "packages/core": FrozenOrderedDict({
+            "workspaces": FrozenOrderedDict.of({
+                "packages/core": FrozenOrderedDict.of({
                     "entry": "src/main.ts!",
                     "paths": EMPTY_MAPPING,
                 }),
@@ -325,7 +329,7 @@ def test_every_knip_key_but_entry_fails_exceptions() -> None:
 def test_a_named_unused_exception_on_a_typescript_path_fails_exceptions() -> (
     None
 ):
-    texts = FrozenOrderedDict({
+    texts = FrozenOrderedDict.of({
         "exceptions.toml": entry("src/*", rule="unused") + 'names = ["kept"]\n',
     })
     found = lines(
@@ -347,7 +351,7 @@ MANIFESTS: Final = ("package.json", "packages/web/package.json")
 
 
 def listed_findings(path: str, binaries: str) -> FrozenList[str]:
-    texts = FrozenOrderedDict({
+    texts = FrozenOrderedDict.of({
         "exceptions.toml": entry(path, rule="unused")
         + f"binaries = {binaries}\n",
     })
@@ -389,7 +393,7 @@ def test_a_binary_knip_would_read_as_a_pattern_fails_exceptions() -> None:
 
 
 def test_names_on_a_package_json_fail_exceptions() -> None:
-    texts = FrozenOrderedDict({
+    texts = FrozenOrderedDict.of({
         "exceptions.toml": entry("package.json", rule="unused")
         + 'names = ["cargo"]\n',
     })
@@ -418,7 +422,7 @@ def test_a_tracked_file_git_ignores_fails_exceptions_naming_it() -> None:
     )
     outcome = policy_run(
         policy,
-        FrozenOrderedDict({"src/dead.ts": "export const a = 1;\n"}),
+        FrozenOrderedDict.of({"src/dead.ts": "export const a = 1;\n"}),
     )
     assert lines(outcome) == (
         (
@@ -431,7 +435,7 @@ def test_a_tracked_file_git_ignores_fails_exceptions_naming_it() -> None:
 
 def test_a_drift_exception_no_longer_allows_a_knip_ignore() -> None:
     found = knip_findings(
-        FrozenOrderedDict({"ignore": FrozenList(("src/a.ts",))}),
+        FrozenOrderedDict.of({"ignore": FrozenList(("src/a.ts",))}),
         entry("knip.json", rule="drift:ignore:src/a.ts"),
     )
     assert found == (
@@ -447,7 +451,7 @@ def test_a_drift_exception_no_longer_allows_a_knip_ignore() -> None:
 
 
 def test_a_drift_exception_no_longer_allows_a_pnpm_workspace() -> None:
-    texts = FrozenOrderedDict({
+    texts = FrozenOrderedDict.of({
         "knip.json": "{}",
         "exceptions.toml": entry("**", rule="drift:pnpm-workspace.yaml"),
     })
@@ -477,7 +481,7 @@ def test_clean_source_reports_its_stale_policy_exception(rule: str) -> None:
             standards=STD,
             files=FrozenList(("a.ts",)),
         ),
-        FrozenOrderedDict({
+        FrozenOrderedDict.of({
             "exceptions.toml": entry("a.ts", rule=rule),
             "a.ts": "export const x = 1;",
         }),

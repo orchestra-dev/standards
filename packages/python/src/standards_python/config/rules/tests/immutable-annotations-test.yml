@@ -8,7 +8,7 @@ valid:
         return len(seen) + len(rows)
   - |
     def counted(rows: list[int]) -> dict[str, int]:
-        return FrozenOrderedDict({"rows": len(rows)})
+        return FrozenOrderedDict.of({"rows": len(rows)})
   - |
     def fill(rows: list[int] | None) -> None:
         rows.append(1)
@@ -85,4 +85,4 @@ invalid:
     class Report:
         def __init__(self) -> None:
             self.rows: list[int] = FrozenList(())
-  - "TABLE: Final[dict[str, int]] = FrozenOrderedDict({})"
+  - "TABLE: Final[dict[str, int]] = FrozenOrderedDict.of({})"

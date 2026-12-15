@@ -34,7 +34,7 @@ SKILL_MD: Final = ".agents/skills/standards-python/SKILL.md"
 def generated(tmp_path: Path) -> str:
     write(
         tmp_path,
-        files=FrozenOrderedDict({
+        files=FrozenOrderedDict.of({
             "checks.toml": '[[part]]\nlanguage = "python"\npath = "app"\n',
             "app/pyproject.toml": PYPROJECT,
         }),
@@ -42,7 +42,7 @@ def generated(tmp_path: Path) -> str:
     found = skills.taught(
         str(tmp_path),
         standards=str(tmp_path),
-        loaders=FrozenOrderedDict({
+        loaders=FrozenOrderedDict.of({
             "python": partial(loaded, replace(LANGUAGE, formatter=None)),
         }),
         exceptions=exceptions_at(str(tmp_path)),

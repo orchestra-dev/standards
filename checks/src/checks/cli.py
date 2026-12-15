@@ -573,7 +573,7 @@ class Commanded:
 
 def owning(shell: Shell, *, work: Callable[[Shell], int]) -> int:
     with owned(base_of(shell.environment)) as root:
-        temp = FrozenOrderedDict({TMPDIR: str(root.temp)})
+        temp = FrozenOrderedDict.of({TMPDIR: str(root.temp)})
         return work(
             replace(shell, root=root, environment=shell.environment | temp),
         )
@@ -597,7 +597,7 @@ def main() -> int:
     _, *given = sys.argv
     shell = Shell(
         folder=str(Path.cwd()),
-        environment=FrozenOrderedDict(os.environ),
+        environment=FrozenOrderedDict.of(os.environ),
         tools=SUBPROCESSES,
         home=standards(),
         languages=languages(),

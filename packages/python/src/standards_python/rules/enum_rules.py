@@ -67,7 +67,7 @@ DISCRIMINATOR_GUIDANCE: Final = Guided(
     ),
     topic=Topic.TYPES,
 )
-GUIDANCE: Final = FrozenOrderedDict({
+GUIDANCE: Final = FrozenOrderedDict.of({
     DISPATCH_ON_A_KIND_FIELD: DISPATCH_GUIDANCE,
     RECORD_TAGGED_UNION_DISCRIMINATOR: DISCRIMINATOR_GUIDANCE,
 })

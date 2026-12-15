@@ -62,7 +62,7 @@ RAW_ELEMENT_ACCESS: Final = Rule(
     code="IMM007",
     advice="raw element access; fix: use a named field, mapping lookup, iteration, or unpacking",
 )
-GUIDANCE: Final = FrozenOrderedDict({
+GUIDANCE: Final = FrozenOrderedDict.of({
     RuleId(HASH_ORDERED_SET.code): Guided(
         note=(
             "build a set as `FrozenOrderedSet` from `std.collections`, which"
@@ -102,16 +102,16 @@ UNORDERED_TYPES: Final = FrozenOrderedSet((
     "frozenset",
     "set",
 ))
-NAMED_COLLECTIONS: Final = FrozenOrderedDict({
+NAMED_COLLECTIONS: Final = FrozenOrderedDict.of({
     "MappingProxyType": "FrozenOrderedDict[K, V]",
     "frozendict": "FrozenOrderedDict[K, V]",
 })
 ITEM_AND_ELLIPSIS: Final = 2
 SET_CONSTRUCTORS: Final = FrozenOrderedSet(("set", "frozenset"))
-SET_BUILDERS: Final = FrozenOrderedDict[type[expr], str]({
-    Set: "a set literal",
-    SetComp: "a set comprehension",
-})
+SET_BUILDERS: Final = FrozenOrderedDict[type[expr], str]((
+    (Set, "a set literal"),
+    (SetComp, "a set comprehension"),
+))
 
 
 def node_annotations(node: AST) -> Iterator[expr]:

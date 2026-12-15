@@ -11,7 +11,7 @@ from checks.runtime.markup import decode_xml
 def test_xml_decodes_into_nested_elements_with_their_attributes() -> None:
     leaf = XmlElement(
         tag="b",
-        attributes=FrozenOrderedDict({"x": "1"}),
+        attributes=FrozenOrderedDict.of({"x": "1"}),
         children=FrozenList(),
     )
     nested = XmlElement(
@@ -62,7 +62,7 @@ def test_xml_refuses_malformed_text_and_entities_it_would_resolve(
 def test_an_absent_attribute_reads_as_empty() -> None:
     element = XmlElement(
         tag="a",
-        attributes=FrozenOrderedDict({"x": "1"}),
+        attributes=FrozenOrderedDict.of({"x": "1"}),
         children=FrozenList(),
     )
     assert (element.attribute("x"), element.attribute("y")) == ("1", "")

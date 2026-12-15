@@ -2,7 +2,7 @@ id: mapping-merge
 language: python
 severity: error
 message: "this loop merges each mapping into an empty one with `update`, one at a time"
-note: "construct the merge once and freeze it: `FrozenOrderedDict({key: value for patch in patches for key, value in patch.items()})`"
+note: "construct the merge once and freeze it: `FrozenOrderedDict.of({key: value for patch in patches for key, value in patch.items()})`"
 metadata:
   category: banned
   topic: immutability

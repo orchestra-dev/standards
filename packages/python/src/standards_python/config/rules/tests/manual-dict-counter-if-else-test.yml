@@ -2,7 +2,7 @@ id: manual-dict-counter-if-else
 valid:
   - |
     def f(words):
-        return FrozenOrderedDict(Counter(words))
+        return FrozenOrderedDict.of(Counter(words))
 invalid:
   - |
     def f(words):

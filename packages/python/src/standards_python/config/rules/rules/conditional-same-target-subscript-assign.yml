@@ -1,8 +1,8 @@
 id: conditional-same-target-subscript-assign
 language: python
 severity: error
-message: "`if c: d[k] = a else: d[k] = b` - build the mapping in one expression with `k: a if c else b`, such as `FrozenOrderedDict({k: a if c else b})`"
-note: "build the mapping in one expression with the choice in the value: `FrozenOrderedDict({key: 1 if flag else 2})`"
+message: "`if c: d[k] = a else: d[k] = b` - build the mapping in one expression with `k: a if c else b`, such as `FrozenOrderedDict.of({k: a if c else b})`"
+note: "build the mapping in one expression with the choice in the value: `FrozenOrderedDict.of({key: 1 if flag else 2})`"
 metadata:
   category: banned
   topic: immutability

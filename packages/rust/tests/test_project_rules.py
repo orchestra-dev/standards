@@ -32,7 +32,7 @@ def rule(name: str) -> str:
 
 
 def project(name: str, *, exceptions: str = "") -> FrozenOrderedDict[str, str]:
-    return FrozenOrderedDict({
+    return FrozenOrderedDict.of({
         "src/lib.rs": LIBRARY,
         "lint/sgconfig.yml": "ruleDirs:\n  - rules\n",
         "lint/rules/unfinished.yml": rule(name),

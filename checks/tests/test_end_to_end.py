@@ -18,7 +18,7 @@ from checks.plan.end_to_end import (
 from checks.runtime.schemas import decode_checks
 
 SUITE: Final = "tests/test_cli.py"
-FILES: Final = FrozenOrderedSet((SUITE, "tests/test_rules.py"))
+FILES: Final = FrozenOrderedSet[str]((SUITE, "tests/test_rules.py"))
 
 
 def loaded(text: str) -> EndToEnd:

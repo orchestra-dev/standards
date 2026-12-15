@@ -89,8 +89,8 @@ def test_summarized() -> None:
 
 
 def test_text_of_a_file_not_read_is_empty() -> None:
-    assert text(FrozenOrderedDict({"a": "x"}), path="a") == "x"
-    assert not text(FrozenOrderedDict({"a": "x"}), path="b")
+    assert text(FrozenOrderedDict.of({"a": "x"}), path="a") == "x"
+    assert not text(FrozenOrderedDict.of({"a": "x"}), path="b")
 
 
 def test_normalized_keeps_leading_parents() -> None:
@@ -115,7 +115,7 @@ def test_a_path_is_made_relative_to_its_directory(
 
 
 def test_reach_follows_edges_and_stops_at_names_without_any() -> None:
-    edges = FrozenOrderedDict({"a": ("b",), "b": ("c", "a")})
+    edges = FrozenOrderedDict.of({"a": ("b",), "b": ("c", "a")})
     reached = reach(FrozenOrderedSet(("a",)), edges=edges)
     assert reached == FrozenOrderedSet(("a", "b", "c"))
     assert reach(FrozenOrderedSet(("z",)), edges=edges) == FrozenOrderedSet((

@@ -31,7 +31,7 @@ NAMED: Final = (
 def test_a_decorator_s_finding_is_named_by_the_function_it_decorates(
     tmp_path: Path,
 ) -> None:
-    files = FrozenOrderedDict({
+    files = FrozenOrderedDict.of({
         "tests/test_sizes.py": TESTS,
         "exceptions.toml": NAMED,
     })
@@ -95,6 +95,6 @@ def test_a_match_is_named_by_the_python_items_around_it(
 def test_vulture_and_ast_grep_name_a_decorated_method_alike() -> None:
     vultured = finding_of(
         f"{SIZES_PATH}:5: unused method 'size' (60% confidence)",
-        texts=FrozenOrderedDict({SIZES_PATH: SIZES}),
+        texts=FrozenOrderedDict.of({SIZES_PATH: SIZES}),
     )
     assert vultured.item == matched_at(5) == dotted("Sizes.size")

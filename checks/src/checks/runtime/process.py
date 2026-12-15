@@ -97,7 +97,7 @@ def invoked(
         Invocation(
             argv=FrozenList(argv),
             cwd=cwd if cwd is not None else context.project,
-            env=context.environment | FrozenOrderedDict(env or ()),
+            env=context.environment | (env or FrozenOrderedDict[str, str]()),
             merged=merged,
         ),
     )
@@ -147,7 +147,7 @@ def captured(
         Invocation(
             argv=FrozenList(argv),
             cwd=context.project,
-            env=context.environment | FrozenOrderedDict(env or ()),
+            env=context.environment | (env or FrozenOrderedDict[str, str]()),
             output=output,
         ),
     )

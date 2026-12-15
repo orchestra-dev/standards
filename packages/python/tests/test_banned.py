@@ -22,18 +22,18 @@ def fields(
     metadata: Mapping[str, object] | None = None,
     severity: str = "warning",
 ) -> Mapping[str, object]:
-    return FrozenOrderedDict({
+    return FrozenOrderedDict.of({
         "file": path,
-        "range": FrozenOrderedDict({
-            "start": FrozenOrderedDict({"line": line, "column": 4}),
-            "end": FrozenOrderedDict({"line": line, "column": 9}),
+        "range": FrozenOrderedDict.of({
+            "start": FrozenOrderedDict.of({"line": line, "column": 4}),
+            "end": FrozenOrderedDict.of({"line": line, "column": 9}),
         }),
         "ruleId": rule,
         "severity": severity,
         "message": MESSAGE,
         "metadata": metadata
         if metadata is not None
-        else FrozenOrderedDict({"min_file_count": 2}),
+        else FrozenOrderedDict.of({"min_file_count": 2}),
     })
 
 
@@ -105,7 +105,7 @@ def test_a_rule_with_metadata_but_no_file_count_reports_its_first_finding() -> (
             "src/a.py",
             0,
             "for-range-len",
-            FrozenOrderedDict({"category": "banned"}),
+            FrozenOrderedDict.of({"category": "banned"}),
         ),
     )
     assert outcome.lines == (

@@ -8,7 +8,7 @@ from std.collections import FrozenList, FrozenOrderedDict
 
 from standards_python.rules.catalog import PYTHON_RULES
 
-CATALOGS: Final = FrozenOrderedDict({"python": PYTHON_RULES})
+CATALOGS: Final = FrozenOrderedDict.of({"python": PYTHON_RULES})
 
 
 def test_python_rules_validate_against_their_definitions() -> None:

@@ -20,7 +20,7 @@ lazy from standards_testkit.catalogued import Case, Recorded
 from standards_typescript.languages import payloads, typescript
 from standards_typescript.rules import knip, staleness, tool_output
 from standards_typescript.rules.drift import oxlint_validate
-from standards_typescript.rules.staleness import Audit, LintAudit, LintReport
+from standards_typescript.rules.staleness import Audit, LintAudit
 from tests import texts
 from tests.cases import SCANS
 
@@ -28,7 +28,7 @@ type Project = Mapping[str, str]
 type Judge = Callable[[Case, Project], Result[Outcome, Malformed]]
 
 INSPECTION: Final = "oxlint.inspection.json"
-RESOLVED: Final = FrozenOrderedDict({
+RESOLVED: Final = FrozenOrderedDict.of({
     typescript.OXLINT: "oxlint.project.json",
     f"{typescript.OXLINT}#inspection": INSPECTION,
     f"{typescript.STANDARD}/{typescript.OXLINT}": "oxlint.standard.json",
@@ -52,7 +52,7 @@ def text(case: Case, name: str) -> str:
 
 def audit(case: Case, report: str, scope: str) -> Audit:
     return Audit(
-        report=decoded_json(text(case, report), schema=LintReport),
+        report=typescript.read_lint_report(text(case, report)),
         scope=typescript.listed_paths(text(case, scope)),
     )
 
@@ -119,7 +119,7 @@ def unused_tests(case: Case, project: Project) -> Result[Outcome, Malformed]:
     found = output(case, "knip-tests.json")
     hints = decoded_json(
         text(case, "knip-tests.hints.json"),
-        schema=Sequence[knip.KnipHint],
+        Sequence[knip.KnipHint],
     )
     return joined((
         texts.knip(found.output, found.status),
@@ -215,15 +215,15 @@ def policed(case: Case, project: Project) -> Result[Outcome, Malformed]:
     )
 
 
-JUDGES: Final = FrozenOrderedDict[str, Judge]({
-    "exceptions": policed,
-    "format": formatted,
-    "lint": linted,
-    "rules": scanned,
-    "types": typed,
-    "unused": unused,
-    "unused-tests": unused_tests,
-})
+JUDGES: Final = FrozenOrderedDict[str, Judge]((
+    ("exceptions", policed),
+    ("format", formatted),
+    ("lint", linted),
+    ("rules", scanned),
+    ("types", typed),
+    ("unused", unused),
+    ("unused-tests", unused_tests),
+))
 
 
 def judged(case: Case, project: Project) -> Outcome:

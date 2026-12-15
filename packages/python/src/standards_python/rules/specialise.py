@@ -13,7 +13,7 @@ from standards_python.rules.catalog import SPECIALISE_THE_CALL
 from standards_python.rules.source import Finding
 from standards_python.rules.type_applications import type_application
 
-GUIDANCE: Final = FrozenOrderedDict({
+GUIDANCE: Final = FrozenOrderedDict.of({
     SPECIALISE_THE_CALL: Guided(
         note="drop the annotation and specialise the call: `nothing = Jump[range](found=(), resume=0)`",
         topic=Topic.TYPES,
