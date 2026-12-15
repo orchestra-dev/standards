@@ -96,7 +96,7 @@ class PythonTools:
     interfaces: FrozenList[ModuleName] = field(default_factory=FrozenList)
     pure: FrozenList[ModuleName] = field(default_factory=FrozenList)
     record_decorators: FrozenOrderedSet[str] = field(
-        default_factory=FrozenOrderedSet
+        default_factory=FrozenOrderedSet[str]
     )
     ruff: Ruff | None = None
     basedpyright: Basedpyright | None = None
