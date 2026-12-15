@@ -3,6 +3,7 @@ from typing import Final, Literal, NotRequired, TypedDict
 lazy from collections.abc import Iterable, Iterator
 
 from checks.base.globs import parse_glob
+from checks.base.schema import EMPTY_MAPPING
 from checks.base.values import posix
 from checks.runtime import schemas
 from std.collections import FrozenList, FrozenOrderedDict, ReadableMapping
@@ -109,8 +110,8 @@ type Lint = LintLevel | LintOptions
 
 
 class LintsFields(TypedDict, total=False, extra_items=TomlValue):
-    rust: dict[str, Lint]
-    clippy: dict[str, Lint]
+    rust: FrozenOrderedDict[str, Lint]
+    clippy: FrozenOrderedDict[str, Lint]
     workspace: bool
 
 
@@ -119,7 +120,7 @@ class DependencySpec(TypedDict, total=False, extra_items=TomlValue):
     workspace: bool
 
 
-type DependencyTable = dict[str, str | DependencySpec]
+type DependencyTable = FrozenOrderedDict[str, str | DependencySpec]
 
 
 class Inherited(TypedDict, extra_items=TomlValue):
@@ -136,7 +137,7 @@ class MetadataFields(TypedDict, total=False, extra_items=TomlValue):
 
 class PackageFields(TypedDict, total=False, extra_items=TomlValue):
     name: str
-    publish: bool | list[str] | Inherited
+    publish: bool | FrozenList[str] | Inherited
     build: bool | str
     autolib: bool
     autobins: bool
@@ -148,7 +149,12 @@ class PackageFields(TypedDict, total=False, extra_items=TomlValue):
 
 TargetFields: Final = TypedDict(
     "TargetFields",
-    {"name": str, "path": str, "crate-type": list[str], "proc-macro": bool},
+    {
+        "name": str,
+        "path": str,
+        "crate-type": FrozenList[str],
+        "proc-macro": bool,
+    },
     total=False,
     extra_items=TomlValue,
 )
@@ -167,12 +173,12 @@ PlatformFields: Final = TypedDict(
 
 
 class SharedPackageFields(TypedDict, total=False, extra_items=TomlValue):
-    publish: bool | list[str]
+    publish: bool | FrozenList[str]
 
 
 class WorkspaceFields(TypedDict, total=False, extra_items=TomlValue):
     lints: LintsFields
-    members: list[str]
+    members: FrozenList[str]
     dependencies: DependencyTable
     package: SharedPackageFields
 
@@ -184,14 +190,14 @@ ManifestDocument: Final = TypedDict(
         "workspace": WorkspaceFields,
         "package": PackageFields,
         "lib": TargetFields,
-        "bin": list[TargetFields],
-        "example": list[TargetFields],
-        "test": list[TargetFields],
-        "bench": list[TargetFields],
+        "bin": FrozenList[TargetFields],
+        "example": FrozenList[TargetFields],
+        "test": FrozenList[TargetFields],
+        "bench": FrozenList[TargetFields],
         "dependencies": DependencyTable,
         "dev-dependencies": DependencyTable,
         "build-dependencies": DependencyTable,
-        "target": dict[str, PlatformFields],
+        "target": FrozenOrderedDict[str, PlatformFields],
     },
     total=False,
     extra_items=TomlValue,
@@ -217,8 +223,8 @@ def lint_section(
 
 def lints_table(fields: LintsFields) -> CargoLints:
     return CargoLints(
-        rust=lint_section(fields.get("rust", {})),
-        clippy=lint_section(fields.get("clippy", {})),
+        rust=lint_section(fields.get("rust", EMPTY_MAPPING)),
+        clippy=lint_section(fields.get("clippy", EMPTY_MAPPING)),
         workspace=fields.get("workspace", False),
     )
 
@@ -233,7 +239,9 @@ def dependency(spec: str | DependencySpec) -> Dependency:
     )
 
 
-def dependency_table(table: DependencyTable) -> Dependencies:
+def dependency_table(
+    table: ReadableMapping[str, str | DependencySpec],
+) -> Dependencies:
     return FrozenOrderedDict(
         (name, dependency(spec)) for name, spec in table.items()
     )
@@ -287,21 +295,21 @@ def cargo_workspace(fields: WorkspaceFields) -> CargoWorkspace:
         else None,
         members=FrozenList(fields.get("members", ())),
         dependencies=dependency_table(
-            fields.get("dependencies", {}),
+            fields.get("dependencies", EMPTY_MAPPING),
         ),
         publish=publish(value=shared.get("publish", True)),
     )
 
 
 def dependency_tables(document: ManifestDocument) -> FrozenList[Dependencies]:
-    platforms = document.get("target", {}).values()
+    platforms = document.get("target", EMPTY_MAPPING).values()
     return FrozenList(
         dependency_table(found)
         for table in (document, *platforms)
         for found in (
-            table.get("dependencies", {}),
-            table.get("dev-dependencies", {}),
-            table.get("build-dependencies", {}),
+            table.get("dependencies", EMPTY_MAPPING),
+            table.get("dev-dependencies", EMPTY_MAPPING),
+            table.get("build-dependencies", EMPTY_MAPPING),
         )
     )
 
@@ -356,10 +364,10 @@ def cargo_config(document: CargoConfigDocument) -> CargoConfig:
 
 
 class MutantsDocument(TypedDict, total=False, extra_items=TomlValue):
-    exclude_globs: list[str]
-    exclude_re: list[str]
-    examine_globs: list[str]
-    examine_re: list[str]
+    exclude_globs: FrozenList[str]
+    exclude_re: FrozenList[str]
+    examine_globs: FrozenList[str]
+    examine_re: FrozenList[str]
 
 
 def mutants_config(document: MutantsDocument) -> MutantsConfig:
@@ -381,11 +389,11 @@ class NextestOverride(TypedDict, total=False, extra_items=TomlValue):
 
 class NextestProfileFields(TypedDict, total=False, extra_items=TomlValue):
     retries: TomlValue
-    overrides: list[NextestOverride]
+    overrides: FrozenList[NextestOverride]
 
 
 class NextestDocument(TypedDict, total=False, extra_items=TomlValue):
-    profile: dict[str, NextestProfileFields]
+    profile: FrozenOrderedDict[str, NextestProfileFields]
     retries: TomlValue
 
 
@@ -404,7 +412,7 @@ def nextest_config(document: NextestDocument) -> NextestConfig:
         profiles=FrozenList(
             map(
                 nextest_profile,
-                document.get("profile", {}).values(),
+                document.get("profile", EMPTY_MAPPING).values(),
             ),
         ),
     )
@@ -412,11 +420,11 @@ def nextest_config(document: NextestDocument) -> NextestConfig:
 
 class RustdocSpan(TypedDict, total=False, extra_items=JsonValue):
     filename: str
-    begin: list[JsonValue]
+    begin: FrozenList[JsonValue]
 
 
 class RustdocPath(TypedDict, total=False, extra_items=JsonValue):
-    path: list[JsonValue]
+    path: FrozenList[JsonValue]
 
 
 class TypeOwner(TypedDict, total=False, extra_items=JsonValue):
@@ -439,13 +447,13 @@ class BoundPayload(TypedDict, extra_items=JsonValue):
 
 
 class ObjectPayload(TypedDict, extra_items=JsonValue):
-    traits: list[BoundPayload]
+    traits: FrozenList[BoundPayload]
 
 
 class ImplementationPayload(TypedDict, total=False, extra_items=JsonValue):
     generics: JsonValue
     trait: TraitReference | None
-    items: list[int | str]
+    items: FrozenList[int | str]
     is_synthetic: bool
     blanket_impl: JsonValue
 
@@ -491,8 +499,8 @@ def rustdoc_envelope(payload: RustdocEnvelopePayload) -> RustdocEnvelope:
 
 
 class RustdocPayload(TypedDict, extra_items=JsonValue):
-    index: dict[str, RustdocItem]
-    paths: dict[str, RustdocPath]
+    index: FrozenOrderedDict[str, RustdocItem]
+    paths: FrozenOrderedDict[str, RustdocPath]
 
 
 UNKNOWN_TRAIT: Final = "<unknown trait>"
@@ -521,7 +529,7 @@ def effects(node: JsonValue) -> Iterator[Result[Effect, Malformed]]:
     if isinstance(node, list | tuple):
         for value in node:
             yield from effects(value)
-    if not isinstance(node, ReadableMapping):
+    if not isinstance(node, dict | FrozenOrderedDict):
         return
     match node:
         case {"dyn_trait": payload}:
@@ -641,7 +649,7 @@ def rustdoc_document(
 
 ImplFields: Final = TypedDict(
     "ImplFields",
-    {"for": JsonValue, "items": list[Identifier]},
+    {"for": JsonValue, "items": FrozenList[Identifier]},
     total=False,
     extra_items=JsonValue,
 )
@@ -649,21 +657,21 @@ ImplFields: Final = TypedDict(
 
 class StructFields(TypedDict, total=False, extra_items=JsonValue):
     kind: JsonValue
-    fields: list[Identifier]
+    fields: FrozenList[Identifier]
 
 
 class EnumFields(TypedDict, total=False, extra_items=JsonValue):
-    variants: list[Identifier]
+    variants: FrozenList[Identifier]
 
 
 class TraitFields(TypedDict, total=False, extra_items=JsonValue):
-    items: list[Identifier]
+    items: FrozenList[Identifier]
 
 
 class PublicSpanFields(TypedDict, total=False, extra_items=JsonValue):
     filename: str
-    begin: list[int]
-    end: list[int]
+    begin: FrozenList[int]
+    end: FrozenList[int]
 
 
 class PublicInnerPayload(TypedDict, total=False, extra_items=JsonValue):
@@ -688,7 +696,7 @@ class PublicEntryPayload(TypedDict, extra_items=JsonValue):
 
 
 class PublicPayload(TypedDict, extra_items=JsonValue):
-    index: dict[str, PublicEntryPayload]
+    index: FrozenOrderedDict[str, PublicEntryPayload]
 
 
 def impl_block(fields: ImplFields) -> ImplBlock:
@@ -767,12 +775,12 @@ ListedTest: Final = TypedDict(
 
 class SuitePayload(TypedDict, extra_items=JsonValue):
     status: str
-    testcases: dict[str, ListedTest]
+    testcases: FrozenOrderedDict[str, ListedTest]
 
 
 NextestListing: Final = TypedDict(
     "NextestListing",
-    {"rust-suites": dict[str, SuitePayload]},
+    {"rust-suites": FrozenOrderedDict[str, SuitePayload]},
     extra_items=JsonValue,
 )
 
@@ -831,7 +839,7 @@ class TrialPayload(TypedDict, extra_items=JsonValue):
 
 
 class ReportPayload(TypedDict, extra_items=JsonValue):
-    outcomes: list[TrialPayload]
+    outcomes: FrozenList[TrialPayload]
 
 
 def mutant_span(fields: SpanFields) -> Span:
@@ -896,7 +904,7 @@ class DiagnosticFields(TypedDict, extra_items=JsonValue):
     message: str
     level: str
     code: NotRequired[DiagnosticCodeFields | None]
-    spans: NotRequired[list[DiagnosticSpanFields]]
+    spans: NotRequired[FrozenList[DiagnosticSpanFields]]
     rendered: NotRequired[str | None]
 
 
@@ -963,9 +971,9 @@ type BanSetting = str | BanOptions
 ClippyDocument: Final = TypedDict(
     "ClippyDocument",
     {
-        "disallowed-types": list[BanSetting],
-        "disallowed-methods": list[BanSetting],
-        "disallowed-macros": list[BanSetting],
+        "disallowed-types": FrozenList[BanSetting],
+        "disallowed-methods": FrozenList[BanSetting],
+        "disallowed-macros": FrozenList[BanSetting],
     },
     total=False,
     extra_items=TomlValue,
@@ -1029,7 +1037,7 @@ decode_nextest_list: Final[Decode[NextestList]] = schemas.payload(
 )
 decode_mutants: Final[Decode[FrozenList[Mutant]]] = schemas.payload(
     "json",
-    payload=list[MutantPayload],
+    payload=FrozenList[MutantPayload],
     into=mutants,
 )
 decode_mutation_report: Final[Decode[MutationReport]] = schemas.payload(
