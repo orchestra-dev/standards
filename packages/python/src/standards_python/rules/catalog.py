@@ -17,6 +17,7 @@ from std.collections import FrozenList, FrozenOrderedSet
 
 GUARDED_VENDOR_CALLS: Final = "guarded-vendor-calls"
 DISPATCH_ON_A_KIND_FIELD: Final = RuleId("dispatch-on-a-kind-field")
+MATCH_STRING_DISPATCH: Final = RuleId("match-string-dispatch")
 MODULE_OBJECT_SENTINEL: Final = RuleId("module-object-sentinel")
 RECORD_TAGGED_UNION_DISCRIMINATOR: Final = RuleId(
     "record-tagged-union-discriminator"
@@ -24,6 +25,7 @@ RECORD_TAGGED_UNION_DISCRIMINATOR: Final = RuleId(
 SPECIALISE_THE_CALL: Final = RuleId("specialise-the-call")
 SYMBOL_RULE_IDS: Final = FrozenOrderedSet((
     DISPATCH_ON_A_KIND_FIELD,
+    MATCH_STRING_DISPATCH,
     MODULE_OBJECT_SENTINEL,
     RECORD_TAGGED_UNION_DISCRIMINATOR,
     SPECIALISE_THE_CALL,

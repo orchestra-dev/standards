@@ -1,33 +1,82 @@
 from ast import parse
 from dataclasses import replace
-lazy from collections.abc import Iterator, Mapping
+from functools import cache, partial
+from typing import final
+lazy from ast import Module
+lazy from collections.abc import Callable, Iterator, Mapping
 lazy from pathlib import PurePath
 
 from checks.base import ast_grep
 from checks.base.exceptions import RULES, Exceptions
 from std.collections import FrozenList, FrozenOrderedDict
+from std.record import record
 lazy from checks.base.values import Outcome
+lazy from librarian.core.symbol_kinds import SymbolKinds
 
-from standards_python.rules import enum_rules, module_sentinels, specialise
+from standards_python.rules import (
+    enum_rules,
+    module_sentinels,
+    specialise,
+    string_dispatch,
+)
 from standards_python.rules.catalog import SYMBOL_RULE_IDS
 from standards_python.rules.items import python_items
 from standards_python.rules.source import Finding, completed
 lazy from standards_python.rules.type_applications import IndexSymbols
 
 
+@final
+@record
+class Indexed:
+    tree: Module
+    kinds: SymbolKinds
+
+
+type Prepare = Callable[[str], Indexed | None]
+
+
+def prepare(
+    path: str, *, sources: Mapping[str, str], index: IndexSymbols
+) -> Indexed | None:
+    match sources.get(path):
+        case None:
+            return None
+        case text:
+            try:
+                tree = parse(text, filename=path)
+            except SyntaxError:
+                return None
+            return Indexed(tree=tree, kinds=index(tree, path))
+
+
+def read_enum_keys(
+    file: PurePath, *, root: PurePath, prepared: Prepare
+) -> string_dispatch.EnumKeys:
+    if file.is_relative_to(root) and (
+        source := prepared(file.relative_to(root).as_posix())
+    ):
+        return string_dispatch.enum_keys_in(source.tree, kinds=source.kinds)
+    return FrozenOrderedDict()
+
+
 def file_findings(
-    root: PurePath, *, path: str, text: str, index: IndexSymbols
+    root: PurePath,
+    *,
+    path: str,
+    text: str,
+    prepared: Prepare,
+    enum_keys: string_dispatch.ReadEnumKeys,
 ) -> Iterator[Finding]:
-    try:
-        tree = parse(text, filename=path)
-    except SyntaxError:
+    source = prepared(path)
+    if source is None:
         return
+    tree, kinds = source.tree, source.kinds
     file = root / path
-    kinds = index(tree, path)
     found = FrozenList((
         *enum_rules.findings(tree, kinds=kinds, path=file),
         *module_sentinels.findings(tree, kinds=kinds),
         *specialise.findings(tree, kinds=kinds),
+        *string_dispatch.findings(tree, kinds=kinds, enum_keys=enum_keys),
     ))
     if not found:
         return
@@ -47,13 +96,21 @@ def run(
     exceptions: Exceptions,
     index: IndexSymbols,
 ) -> Outcome:
+    prepared = cache(partial(prepare, sources=sources, index=index))
+    enum_keys = cache(partial(read_enum_keys, root=root, prepared=prepared))
     return completed(
         RULES,
         found=FrozenOrderedDict(
             (
                 path,
                 FrozenList(
-                    file_findings(root, path=path, text=text, index=index)
+                    file_findings(
+                        root,
+                        path=path,
+                        text=text,
+                        prepared=prepared,
+                        enum_keys=enum_keys,
+                    )
                 ),
             )
             for path, text in sources.items()

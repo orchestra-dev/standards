@@ -1,8 +1,8 @@
 id: dispatch-by-string-equality
 language: python
 severity: error
-message: "Long `if op == \"X\":` / `elif op == \"Y\":` string-equality dispatch is open-coded command routing; use a `{name: handler}` table."
-note: "declare the commands as a `StrEnum` and `match` on the member: `match op: case Op.ADD: ...`"
+message: "Adjacent string-equality branches dispatch on command names. Use a `{name: handler}` table."
+note: "use a `{name: handler}` table for string keys. Keep the original matching path for possible non-string inputs. Preserve the fallback or fall-through for unknown keys. Call the handler outside any lookup error handler"
 metadata:
   category: banned
   min_file_count: 2

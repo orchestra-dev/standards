@@ -1,6 +1,6 @@
 from functools import partial
-from typing import Final, Literal, Protocol, assert_never
-lazy from collections.abc import Callable, Sequence
+from typing import Final, Literal, Protocol
+lazy from collections.abc import Callable, Mapping, Sequence
 
 from std.collections import FrozenOrderedDict
 from std.decode import decoded_json, decoded_toml
@@ -33,6 +33,7 @@ lazy from checks.plan.parts import PartsFile
 
 type Form = Literal["json", "toml", "yaml", "data"]
 type Decode[T] = Callable[[str], Result[T, Malformed]]
+type Reader[T] = Callable[[str, type[T]], Result[T, Malformed]]
 type Decoders = FrozenOrderedDict[str, Decode[object]]
 
 
@@ -41,23 +42,27 @@ class Want(Protocol):
 
 
 def _read_as[P](
-    text: str, *, form: Form, payload: type[P]
+    text: str,
+    *,
+    form: object,
+    payload: type[P],
+    readers: Mapping[str, Reader[P]],
 ) -> Result[P, Malformed]:
-    match form:
-        case "json":
-            return decoded_json(text, payload)
-        case "toml":
-            return decoded_toml(text, payload)
-        case "yaml":
-            return decode_yaml(text, payload)
-        case "data":
-            return decode_data(text, payload)
-        case _:
-            assert_never(form)
+    reader = readers.get(form) if isinstance(form, str) else None
+    if reader is None:
+        message = f"Expected code to be unreachable, but got: {form!r}"
+        raise AssertionError(message)
+    return reader(text, payload)
 
 
 def unconverted[P](form: Form, *, payload: type[P]) -> Decode[P]:
-    return partial(_read_as, form=form, payload=payload)
+    readers: Mapping[str, Reader[P]] = FrozenOrderedDict.of({
+        "json": decoded_json,
+        "toml": decoded_toml,
+        "yaml": decode_yaml,
+        "data": decode_data,
+    })
+    return partial(_read_as, form=form, payload=payload, readers=readers)
 
 
 def payload[P, T](
