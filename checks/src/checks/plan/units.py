@@ -23,6 +23,7 @@ lazy from librarian.core.keys import Key
 lazy from librarian.core.outcomes import Outcome
 lazy from librarian.core.tree import RepoPath, Segment
 lazy from librarian.core.units import Subject, Unit
+lazy from std.collections import OrderedMapping
 
 from checks.base.exceptions import EXCEPTIONS
 lazy from checks.base.values import Finding
@@ -126,7 +127,7 @@ class PerPart:
 
 
 class RuleFiles(Protocol):
-    def __call__(self) -> FrozenOrderedDict[str, PurePosixPath]: ...
+    def __call__(self) -> OrderedMapping[str, PurePosixPath]: ...
 
 
 class FoundConfig(Protocol):

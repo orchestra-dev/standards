@@ -127,7 +127,7 @@ class Opened:
 class Checking:
     check: str
     units: Units
-    checkers: FrozenList[Checker]
+    checkers: OrderedSequence[Checker]
     version: str
     outside: bool = False
     side: Side | None = None

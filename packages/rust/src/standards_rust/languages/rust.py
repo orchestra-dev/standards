@@ -1176,7 +1176,7 @@ def core_scan(context: Context, *, files: Sequence[str]) -> Scan | Verdict:
 
 
 def rule_scans(context: Context) -> FrozenList[Scan] | Verdict:
-    files = written_in(context, language="rust")
+    files = FrozenList(written_in(context, language="rust"))
     core = core_scan(context, files=files)
     if isinstance(core, Verdict):
         return core
