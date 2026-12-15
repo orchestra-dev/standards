@@ -110,7 +110,7 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "defusedxml", specifier = ">=0.7.1" },
-    { name = "librarian", git = "https://github.com/orchestra-dev/librarian.git?rev=3b68b6aff13165748f1deb403449081d5f1396f7" },
+    { name = "librarian", git = "https://github.com/orchestra-dev/librarian.git?rev=bcaad6deed87ca3090fef6a8146045579d9a875e" },
     { name = "markdown-it-py" },
     { name = "pydantic", specifier = ">=2.13" },
     { name = "pygit2", specifier = ">=1.21.0" },
@@ -323,7 +323,7 @@ wheels = [
 [[package]]
 name = "librarian"
 version = "0.3.0"
-source = { git = "https://github.com/orchestra-dev/librarian.git?rev=3b68b6aff13165748f1deb403449081d5f1396f7#3b68b6aff13165748f1deb403449081d5f1396f7" }
+source = { git = "https://github.com/orchestra-dev/librarian.git?rev=bcaad6deed87ca3090fef6a8146045579d9a875e#bcaad6deed87ca3090fef6a8146045579d9a875e" }
 dependencies = [
     { name = "packaging" },
     { name = "pydantic" },
@@ -696,7 +696,7 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "checks", editable = "checks" },
-    { name = "librarian", git = "https://github.com/orchestra-dev/librarian.git?rev=3b68b6aff13165748f1deb403449081d5f1396f7" },
+    { name = "librarian", git = "https://github.com/orchestra-dev/librarian.git?rev=bcaad6deed87ca3090fef6a8146045579d9a875e" },
     { name = "pydantic", specifier = ">=2.13" },
     { name = "std", git = "https://github.com/orchestra-dev/std.git?rev=ed032cab787fa2300e2b072044a1f4db820f9599" },
     { name = "vulture" },
@@ -742,7 +742,7 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "checks", editable = "checks" },
-    { name = "librarian", git = "https://github.com/orchestra-dev/librarian.git?rev=3b68b6aff13165748f1deb403449081d5f1396f7" },
+    { name = "librarian", git = "https://github.com/orchestra-dev/librarian.git?rev=bcaad6deed87ca3090fef6a8146045579d9a875e" },
     { name = "std", git = "https://github.com/orchestra-dev/std.git?rev=ed032cab787fa2300e2b072044a1f4db820f9599" },
     { name = "tomli-w", specifier = ">=1.2" },
     { name = "tree-sitter", specifier = ">=0.27.0" },
