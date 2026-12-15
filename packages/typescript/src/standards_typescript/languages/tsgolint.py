@@ -1,16 +1,16 @@
 import sys
 from pathlib import Path, PurePosixPath
 from typing import Literal, NotRequired, TextIO, TypedDict
-lazy from collections.abc import Mapping, Sequence
 
 from checks.base.schema import EMPTY_MAPPING
 from checks.runtime import process
-from std.collections import FrozenList
+from std.collections import FrozenList, FrozenOrderedDict
 from std.decode import decoded_json
 from std.effect import Steps, do, settled
 from std.result import Err, Ok, Result
 from std.runtime import run
 from std.schema import JsonValue, Malformed
+lazy from checks.base.collections import ReadableSequence
 
 from standards_typescript.languages.typescript import COMPILER, TSGOLINT
 from standards_typescript.rules.tsgolint import (
@@ -24,7 +24,7 @@ from standards_typescript.rules.tsgolint import (
 
 
 class CompilerOptions(TypedDict, extra_items=JsonValue):
-    typeRoots: Sequence[str]
+    typeRoots: FrozenList[str]
 
 
 class MergedConfig(TypedDict, extra_items=JsonValue):
@@ -38,18 +38,18 @@ class Rule(TypedDict, extra_items=JsonValue):
 
 
 class RulesPayload(TypedDict, extra_items=JsonValue):
-    file_paths: Sequence[str]
-    rules: Sequence[Rule]
+    file_paths: FrozenList[str]
+    rules: FrozenList[Rule]
 
 
 class HeadlessPayload(TypedDict, extra_items=JsonValue):
     version: Literal[2]
-    configs: Sequence[RulesPayload]
-    source_overrides: Mapping[str, str] | None
+    configs: FrozenList[RulesPayload]
+    source_overrides: FrozenOrderedDict[str, str] | None
 
 
 class ResolvedConfig(TypedDict, extra_items=JsonValue):
-    files: NotRequired[Sequence[str]]
+    files: NotRequired[FrozenList[str]]
 
 
 def merged_of(config: MergedConfig) -> Merged:
@@ -120,7 +120,7 @@ def refused(error: Malformed) -> int:
 def tsgolint(
     text: str,
     *,
-    flags: Sequence[str],
+    flags: ReadableSequence[str],
     stdin: TextIO,
     cwd: str,
 ) -> Steps[int, Malformed]:
@@ -135,7 +135,7 @@ def tsgolint(
     return outcome.status
 
 
-def launched(given: Sequence[str], *, stdin: TextIO, cwd: str) -> int:
+def launched(given: ReadableSequence[str], *, stdin: TextIO, cwd: str) -> int:
     match given:
         case [launcher, *flags] if Path(cwd, f"{launcher}.json").is_file():
             text = Path(cwd, f"{launcher}.json").read_text(encoding="utf-8")
