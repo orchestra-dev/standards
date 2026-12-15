@@ -163,27 +163,30 @@ def edited(path: str, *, old: str, new: str) -> FrozenOrderedDict[str, str]:
 def test_a_new_root_document_keeps_test_and_mutation_keys(root: Path) -> None:
     first = opened(root / "project", root=root)
     assert isinstance(first, Opened)
-    before = {
-        name: key
+    before = FrozenOrderedDict(
+        (name, key)
         for name, key in keys_of(first, root=root).items()
         if name.startswith(("test ", "mutation "))
-    }
-    assert before.keys() == {
-        "test project/tests/test_a.py::test_f",
-        "test project/tests/test_b.py::test_g",
+    )
+    assert FrozenList(sorted(before)) == (
         "mutation project/app.py::f",
         "mutation project/app.py::g",
-    }
+        "test project/tests/test_a.py::test_f",
+        "test project/tests/test_b.py::test_g",
+    )
     assert all(before.values())
 
-    assert committed(root, files={"LANE-NOTES.md": "# Lane notes\n"})
+    assert committed(
+        root, files=FrozenOrderedDict.of({"LANE-NOTES.md": "# Lane notes\n"})
+    )
     fresh = opened(root / "project", root=root)
     assert isinstance(fresh, Opened)
-    assert {
-        name: key
+    after = FrozenOrderedDict(
+        (name, key)
         for name, key in keys_of(fresh, root=root).items()
         if name.startswith(("test ", "mutation "))
-    } == before
+    )
+    assert after == before
 
 
 def test_one_rule_edit_reruns_that_rule_over_every_file_and_no_other(

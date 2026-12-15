@@ -421,7 +421,7 @@ def measured_scope(
     keys = FrozenList(
         key
         for key in relevant_mutants(score.definition, data=data)
-        if data.exit_code_by_key[key] != KILLED_BY_TYPES
+        if data.exit_code_by_key.get(key) != KILLED_BY_TYPES
     )
     if not keys or any(
         key not in data.durations_by_key
@@ -429,7 +429,7 @@ def measured_scope(
         for key in keys
     ):
         return None
-    return ceil(sum(data.durations_by_key[key] for key in keys))
+    return ceil(sum(data.durations_by_key.get(key, 0.0) for key in keys))
 
 
 def measured_scopes(

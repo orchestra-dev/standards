@@ -448,11 +448,11 @@ def assert_passes_until_committed(fixtures: Fixtures, project: Path) -> None:
     committed = fixtures.run(project, *flags)
 
     assert committed.status == 1
-    for check in flags:
-        verdict = committed.checks.get(check)
-        assert verdict is not None
-        assert verdict.outcome == "FAIL"
-        assert broken in verdict.findings
+    for failed_check in flags:
+        failure = committed.checks.get(failed_check)
+        assert failure is not None
+        assert failure.outcome == "FAIL"
+        assert broken in failure.findings
 
 
 UNCOVERED: Final = "packages/core/src/uncovered.ts"
