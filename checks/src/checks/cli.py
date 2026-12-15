@@ -332,9 +332,11 @@ def ratchet(shell: Shell) -> int:
     if before is None:
         _ = shell.tell(UNRATCHETED)
         return 0
-    issues = ratcheted(
-        before.entries,
-        after=exceptions_at(shell.folder).entries,
+    issues = FrozenList(
+        ratcheted(
+            before.entries,
+            after=exceptions_at(shell.folder).entries,
+        )
     )
     complain(FrozenList(map(issue_line, issues)))
     return 1 if issues else 0

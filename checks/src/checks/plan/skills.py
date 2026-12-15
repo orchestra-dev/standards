@@ -175,13 +175,13 @@ def skills(
     *,
     profiles: ReadableMapping[Language, Iterable[Profile]],
     settings: ReadableMapping[Language, Iterable[CoreSettings]],
-) -> FrozenList[Skill]:
+) -> Iterator[Skill]:
     sources = FrozenList(rules)
     languages = FrozenOrderedSet((
         *(source.language for source in sources),
         *profiles,
     ))
-    return FrozenList(
+    return (
         skill_of(
             FrozenList(
                 source for source in sources if source.language == language
@@ -232,8 +232,8 @@ def unguided_line(origin: str, *, rule: str, guide: Unguided) -> str:
     )
 
 
-def unguided(rules: Iterable[RuleSource]) -> FrozenList[str]:
-    return FrozenList(
+def unguided(rules: Iterable[RuleSource]) -> Iterator[str]:
+    return (
         unguided_line(source.origin, rule=source.rule, guide=source.guide)
         for source in rules
         if isinstance(source.guide, Unguided)
@@ -313,7 +313,8 @@ def skill_text(skill: Skill) -> str:
         "",
         f"# The {title(skill.language)} standards",
         "",
-        WRITTEN_BY + (EXAMPLES_IN if examples(skill) else ""),
+        WRITTEN_BY
+        + (EXAMPLES_IN if next(examples(skill), None) is not None else ""),
         "",
         *(
             line
@@ -360,8 +361,8 @@ def every_guidance(skill: Skill) -> Iterator[Guidance]:
         yield from members
 
 
-def examples(skill: Skill) -> FrozenList[str]:
-    return FrozenList(
+def examples(skill: Skill) -> Iterator[str]:
+    return (
         line
         for guidance in every_guidance(skill)
         for line in example_lines(guidance, language=skill.language)
@@ -384,7 +385,7 @@ def folder_of(skill: Skill) -> PurePosixPath:
 def written_files(skill: Skill) -> Iterator[tuple[PurePosixPath, str]]:
     folder = folder_of(skill)
     yield folder / SKILL_FILE, skill_text(skill)
-    if examples(skill):
+    if next(examples(skill), None) is not None:
         yield folder / EXAMPLES_FILE, examples_text(skill)
 
 

@@ -92,8 +92,8 @@ def load(
     )
 
 
-def within(loaded: EndToEnd, *, prefix: str) -> FrozenList[EndToEndSuite]:
-    return FrozenList(
+def within(loaded: EndToEnd, *, prefix: str) -> Iterator[EndToEndSuite]:
+    return (
         EndToEndSuite(path=suite.path.relative_to(prefix))
         for suite in loaded.suites
         if suite.path.is_relative_to(prefix)

@@ -36,7 +36,7 @@ RESOLVED: Final = FrozenOrderedDict.of({
 
 
 def scripts(project: Project) -> FrozenList[str]:
-    return matching(FrozenList(project), globs=typescript.SCRIPTS)
+    return FrozenList(matching(FrozenList(project), globs=typescript.SCRIPTS))
 
 
 def output(case: Case, name: str) -> Recorded:

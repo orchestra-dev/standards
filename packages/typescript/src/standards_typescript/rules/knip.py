@@ -38,7 +38,14 @@ from checks.base.schema import (
 from checks.base.sides import tests_of
 from checks.base.stale import reported
 from checks.base.values import Outcome, matches
-from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet, OrderedMapping, ReadableMapping, ReadableSequence
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    FrozenOrderedSet,
+    OrderedMapping,
+    ReadableMapping,
+    ReadableSequence,
+)
 from std.record import record
 from std.result import Err, Ok, Result
 from std.schema import JsonValue, Malformed
@@ -140,9 +147,11 @@ def table_wanted(table: Wanted, *, records: Records) -> FrozenList[Wanted]:
 def wanted(
     texts: ReadableMapping[str, str], *, records: Records
 ) -> FrozenList[Wanted]:
-    return config_wanted(texts, records=records) + sought(
-        PACKAGE_MANIFEST,
-        texts.get(MANIFEST),
+    return config_wanted(texts, records=records) + FrozenList(
+        sought(
+            PACKAGE_MANIFEST,
+            texts.get(MANIFEST),
+        )
     )
 
 

@@ -163,7 +163,11 @@ def lint(
     found = FrozenList(lint_findings(diagnostics, entries=entries))
     if audit.imports is None:
         return Ok(
-            result(stale_exceptions(entries, found=found, unchecked=unchecked)),
+            result(
+                FrozenList(
+                    stale_exceptions(entries, found=found, unchecked=unchecked)
+                )
+            ),
         )
     imports = lint_report(audit.imports, files=files)
     if isinstance(imports, Err):
@@ -173,12 +177,18 @@ def lint(
     layer_entries = FrozenList(entry for entry in entries if layer_entry(entry))
     return Ok(
         result(
-            stale_exceptions(standard, found=found, unchecked=unchecked)
-            + stale_exceptions(
-                layer_entries,
-                found=found
-                + FrozenList(lint_findings(imported, entries=layer_entries)),
-                unchecked=unchecked + unchecked_imports,
+            FrozenList(
+                stale_exceptions(standard, found=found, unchecked=unchecked)
+            )
+            + FrozenList(
+                stale_exceptions(
+                    layer_entries,
+                    found=found
+                    + FrozenList(
+                        lint_findings(imported, entries=layer_entries)
+                    ),
+                    unchecked=unchecked + unchecked_imports,
+                )
             ),
         ),
     )
@@ -234,9 +244,11 @@ def knip(
     )
     return Ok(
         result(
-            stale_exceptions(
-                FrozenList(audited_entries(UNUSED, exceptions=exceptions)),
-                found=found,
+            FrozenList(
+                stale_exceptions(
+                    FrozenList(audited_entries(UNUSED, exceptions=exceptions)),
+                    found=found,
+                )
             ),
         ),
     )
