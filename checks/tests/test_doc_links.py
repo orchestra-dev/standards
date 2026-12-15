@@ -1,7 +1,6 @@
 from dataclasses import replace
 from pathlib import PurePosixPath
 from typing import Final
-lazy from collections.abc import Mapping, Sequence
 
 import pytest
 from markdown_it import MarkdownIt
@@ -16,28 +15,31 @@ from checks.rules.docs.doc_links import (
     scope_of,
     targets,
 )
+lazy from checks.base.collections import ReadableMapping, ReadableSequence
 lazy from checks.base.values import Outcome
 
 FILES: Final = ("README.md", "docs/guide.md", "docs/image.png")
 GUIDE: Final = "# What's new?\n"
 
 
-def keyed(texts: Mapping[str, str]) -> FrozenOrderedDict[PurePosixPath, str]:
+def keyed(
+    texts: ReadableMapping[str, str],
+) -> FrozenOrderedDict[PurePosixPath, str]:
     return FrozenOrderedDict(
         (PurePosixPath(path), text) for path, text in texts.items()
     )
 
 
 def checked(
-    texts: Mapping[str, str],
+    texts: ReadableMapping[str, str],
     prefix: str = "",
     *,
-    files: Sequence[str] = FILES,
+    files: ReadableSequence[str] = FILES,
 ) -> Outcome:
     return run(scope_of(files, prefix=prefix), texts=keyed(texts))
 
 
-def read(texts: Mapping[str, str], prefix: str = "") -> FrozenList[str]:
+def read(texts: ReadableMapping[str, str], prefix: str = "") -> FrozenList[str]:
     scope = scope_of(FILES, prefix=prefix)
     return FrozenList(
         FrozenOrderedSet(

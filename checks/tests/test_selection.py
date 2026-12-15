@@ -1,7 +1,6 @@
 from dataclasses import replace
 from pathlib import PurePosixPath
 from typing import Final, NamedTuple
-lazy from collections.abc import Mapping, Sequence
 
 from librarian.core import outcomes, units
 from librarian.core.keys import Key, Version
@@ -25,6 +24,7 @@ from checks.plan.selection import (
 )
 from checks.plan.units import Keyed, Standing
 from checks.runtime.stream import CheckLine, check_line
+lazy from checks.base.collections import ReadableMapping, ReadableSequence
 lazy from checks.plan.selection import Mode, Stage
 
 TRUE: Final = Command(argv=FrozenList(("true",)))
@@ -51,7 +51,7 @@ def command_check(name: str) -> CommandCheck:
 
 def project(
     *command_checks: CommandCheck,
-    problems: Sequence[str] = (),
+    problems: ReadableSequence[str] = (),
 ) -> Project:
     return Project(
         language="rust",
@@ -91,7 +91,7 @@ def unit(check: str, key: str, *, scope: str = ROOT) -> Held:
 
 def passes(
     *held: Held,
-    recorded: Sequence[str] = (),
+    recorded: ReadableSequence[str] = (),
 ) -> FrozenOrderedDict[str, FrozenList[Standing]]:
     names = FrozenOrderedSet(each.check for each in held)
     return FrozenOrderedDict(
@@ -114,8 +114,8 @@ def passes(
 
 def planned(
     arguments: Selection,
-    checks: Sequence[Check],
-    proof: Mapping[str, Sequence[Standing]] | None,
+    checks: ReadableSequence[Check],
+    proof: ReadableMapping[str, ReadableSequence[Standing]] | None,
     within: Project | None = None,
 ) -> Plan:
     found = plan(
@@ -181,7 +181,7 @@ def result(
         status=status,
         reason=None,
         logged=None,
-        findings=(),
+        findings=FrozenList(),
     )
 
 

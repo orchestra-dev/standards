@@ -1,5 +1,5 @@
 from typing import Protocol
-lazy from collections.abc import Iterator, Mapping
+lazy from collections.abc import Iterator
 
 from defusedxml import DefusedXmlException
 from defusedxml.ElementTree import ParseError, fromstring
@@ -15,7 +15,7 @@ class Element(Protocol):
     def tag(self) -> str: ...
 
     @property
-    def attrib(self) -> Mapping[str, str]: ...
+    def attrib(self) -> dict[str, str]: ...
 
     def __iter__(self) -> Iterator[Element]: ...
 

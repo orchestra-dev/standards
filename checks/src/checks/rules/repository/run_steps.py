@@ -3,10 +3,11 @@ from dataclasses import field
 from itertools import takewhile
 from pathlib import PurePosixPath
 from typing import Final, final
-lazy from collections.abc import Sequence
+lazy from collections.abc import Iterable
 
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.record import record
+lazy from std.collections import OrderedSequence
 
 from checks.base.schema import Schema
 
@@ -91,7 +92,7 @@ class Located:
 def steps_of(
     place: str,
     *,
-    steps: Sequence[WorkflowStep],
+    steps: Iterable[WorkflowStep],
 ) -> FrozenList[Located]:
     return FrozenList(
         Located(place=f"{place}step {number}", run=step.run, shell=step.shell)
@@ -128,7 +129,7 @@ def words(line: str) -> FrozenList[str]:
     return FrozenList(takewhile(lambda token: not token.startswith("#"), found))
 
 
-def operators(tokens: Sequence[str]) -> FrozenList[str]:
+def operators(tokens: Iterable[str]) -> FrozenList[str]:
     return FrozenList(
         f"`{token}`"
         for token in tokens
@@ -136,7 +137,7 @@ def operators(tokens: Sequence[str]) -> FrozenList[str]:
     )
 
 
-def openings(tokens: Sequence[str]) -> FrozenList[str]:
+def openings(tokens: OrderedSequence[str]) -> FrozenList[str]:
     if not tokens:
         return FrozenList()
     first = next(iter(tokens))
@@ -147,7 +148,7 @@ def openings(tokens: Sequence[str]) -> FrozenList[str]:
     return FrozenList()
 
 
-def expansions(tokens: Sequence[str]) -> FrozenList[str]:
+def expansions(tokens: Iterable[str]) -> FrozenList[str]:
     double = FrozenList(token for token in tokens if not token.startswith("'"))
     return FrozenList(
         name
@@ -165,7 +166,7 @@ def expansions(tokens: Sequence[str]) -> FrozenList[str]:
     )
 
 
-def inline_code(tokens: Sequence[str]) -> FrozenList[str]:
+def inline_code(tokens: OrderedSequence[str]) -> FrozenList[str]:
     names = FrozenList(PurePosixPath(token).name for token in tokens)
     return FrozenList(
         f"inline `{name} {flag}` code"
@@ -204,7 +205,7 @@ def faults(step: Located) -> FrozenList[str]:
     return FrozenList(FrozenOrderedSet((*wrong, *found)))
 
 
-def reported(path: str, *, step: Located, found: Sequence[str]) -> str:
+def reported(path: str, *, step: Located, found: Iterable[str]) -> str:
     return (
         f"{path}: {step.place} uses {', '.join(found)} [{RULE}]; {FIX}, or,"
         f" if it can't apply, a `{RULE}` exception with its reason"

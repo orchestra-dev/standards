@@ -1,6 +1,6 @@
 from pathlib import PurePosixPath
 from typing import final
-lazy from collections.abc import Mapping, Sequence
+lazy from collections.abc import Iterable
 
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.record import record
@@ -10,6 +10,7 @@ from checks.base.items import UNNAMED
 from checks.base.stale import reported
 from checks.base.values import Finding
 from checks.rules.repository.script_mode import stale
+lazy from checks.base.collections import ReadableMapping
 lazy from checks.base.exceptions import Exceptions
 lazy from checks.base.values import Outcome
 
@@ -28,9 +29,9 @@ def covers(part: Covering, *, path: str, language: str) -> bool:
 
 
 def uncovered(
-    paths: Mapping[str, str],
+    paths: ReadableMapping[str, str],
     *,
-    parts: Sequence[Covering],
+    parts: Iterable[Covering],
 ) -> FrozenOrderedDict[str, str]:
     return FrozenOrderedDict(
         (path, language)
@@ -48,9 +49,9 @@ def advice(language: str) -> str:
 
 
 def checked(
-    paths: Mapping[str, str],
+    paths: ReadableMapping[str, str],
     *,
-    parts: Sequence[Covering],
+    parts: Iterable[Covering],
     exceptions: Exceptions,
 ) -> Outcome:
     found = uncovered(paths, parts=parts)

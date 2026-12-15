@@ -2,7 +2,6 @@ from dataclasses import replace
 from functools import partial
 from pathlib import Path
 from typing import Final
-lazy from collections.abc import Sequence
 
 import pygit2
 import pytest
@@ -37,6 +36,7 @@ from checks.plan.parts import UNFIT_SPECS
 from checks.plan.units import PART
 from checks.plan.verdicts import NOT_STARTED
 from checks.runtime.git import worktree
+lazy from checks.base.collections import ReadableSequence
 lazy from checks.plan.declaration import Check
 
 SCRIPT: Final = "#!/usr/bin/env python3\nprint(1)\n"
@@ -73,7 +73,7 @@ def repository_check(name: str, given: Context) -> Check:
     )
 
 
-def unscanned(_context: Context, *, selected: Sequence[str]) -> Verdict:
+def unscanned(_context: Context, *, selected: ReadableSequence[str]) -> Verdict:
     return Verdict(status=Passed(), passed=FrozenList(selected))
 
 

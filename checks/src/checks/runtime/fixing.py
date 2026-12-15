@@ -1,6 +1,6 @@
 from dataclasses import replace
 from typing import final
-lazy from collections.abc import Sequence
+lazy from collections.abc import Iterable
 
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.record import record
@@ -71,7 +71,7 @@ def settled(
     host: Host,
     *,
     context: Context,
-    checks: Sequence[Check],
+    checks: Iterable[Check],
 ) -> FrozenList[Fixed]:
     first = FrozenList(
         (check, fixed(host, context=context, check=check)) for check in checks

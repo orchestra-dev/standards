@@ -5,12 +5,13 @@ from sys import exception
 from tempfile import TemporaryFile
 from traceback import print_exception
 from typing import IO, Final, Never, final
-lazy from collections.abc import Callable, Sequence
+lazy from collections.abc import Callable
 
 from std.collections import FrozenList, FrozenOrderedDict
 from std.record import record
 
 from checks.runtime import pool
+lazy from checks.base.collections import ReadableSequence
 lazy from checks.runtime.shell import Shell
 
 UNFINISHED: Final = 2
@@ -87,7 +88,7 @@ def alone(task: Task, *, shell: Shell) -> int:
 
 
 def concurrently(
-    tasks: Sequence[tuple[str, Task]],
+    tasks: ReadableSequence[tuple[str, Task]],
     *,
     shell: Shell,
 ) -> FrozenOrderedDict[str, int]:

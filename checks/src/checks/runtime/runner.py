@@ -5,7 +5,7 @@ from math import ceil
 from os import pathsep
 from pathlib import Path
 from typing import Final, Protocol, assert_never, final
-lazy from collections.abc import Callable, Mapping, Sequence
+lazy from collections.abc import Callable, Iterable
 
 from librarian.core.collection import Miscollected
 from librarian.core.declarations import Misdeclared
@@ -27,6 +27,7 @@ from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.record import record
 from std.result import Err, Ok, Result
 lazy from librarian.core.keys import KeyingRefused
+lazy from std.collections import OrderedMapping, OrderedSequence
 
 from checks.base.values import (
     Failed,
@@ -118,6 +119,10 @@ from checks.runtime.units import (
     standings,
     test_scopes,
     version_of,
+)
+lazy from checks.base.collections import (
+    Membership,
+    ReadableMapping,
 )
 lazy from checks.base.git_index import GitFailure
 lazy from checks.base.mutation import PlanMutations
@@ -211,7 +216,7 @@ class Session:
 class Remote:
     folder: str
     mode: Mode
-    environment: Mapping[str, str]
+    environment: FrozenOrderedDict[str, str]
     tools: Tools
     tell: Callable[[str], object]
 
@@ -272,7 +277,7 @@ def outside_commit(*, root: Path | None, home: Path) -> str | None:
 
 
 def pinned(
-    tools: Sequence[str],
+    tools: Membership[str],
     *,
     session: Session,
     toolchain: bool,
@@ -358,7 +363,7 @@ def growing_of(
     session: Session,
     *,
     library: Opened,
-    checkings: Sequence[Checking],
+    checkings: Iterable[Checking],
 ) -> Growing:
     named = FrozenOrderedDict(
         (last_word(each.check), each) for each in checkings
@@ -386,7 +391,7 @@ def chosen_checkings(
     session: Session,
     *,
     project: Project,
-    every: Sequence[Checking],
+    every: Iterable[Checking],
 ) -> FrozenList[Checking]:
     language = project.language
     selection = session.run.selection
@@ -543,7 +548,9 @@ def attempted(
             )
 
 
-def unrun_scoped(verdict: Verdict, *, scopes: Mapping[str, str]) -> Verdict:
+def unrun_scoped(
+    verdict: Verdict, *, scopes: ReadableMapping[str, str]
+) -> Verdict:
     return replace(
         verdict,
         unrun=FrozenOrderedDict(
@@ -737,7 +744,7 @@ def reported(
     session: Session,
     *,
     state: State,
-    results: Sequence[CheckResult],
+    results: OrderedSequence[CheckResult],
 ) -> State:
     for told in results:
         emit(session.host.write, record=check_line(told))
@@ -816,7 +823,7 @@ def standings_of(state: State, *, check: str) -> FrozenList[Standing] | None:
     )
 
 
-def stale_in(scopes: Sequence[Scoped]) -> FrozenList[Keyed]:
+def stale_in(scopes: Iterable[Scoped]) -> FrozenList[Keyed]:
     return FrozenList(
         scoped.keyed for scoped in scopes if scoped.keyed is not None
     )
@@ -826,7 +833,7 @@ def chosen_of(
     check: Check,
     *,
     state: State,
-    scopes: Sequence[Scoped],
+    scopes: OrderedSequence[Scoped],
 ) -> Chosen:
     match check.units.grain, state.library:
         case PerCase() | PerTest(), Opened(part=part):
@@ -881,7 +888,7 @@ def estimated_work(
     definition: Definition,
     *,
     name: str,
-    lasted: Mapping[str, int],
+    lasted: OrderedMapping[str, int],
 ) -> int:
     measured = lasted.get(
         duration_name(name, definition=definition),
@@ -965,7 +972,7 @@ def checked(state: State, check: Check, *, session: Session) -> State:
 
 def batch_checked(
     state: State,
-    scopes: Sequence[Scoped],
+    scopes: OrderedSequence[Scoped],
     *,
     session: Session,
     batching: Batching,
@@ -1001,10 +1008,16 @@ def batch_checked(
     ):
         middle = len(scopes) // 2
         first = batch_checked(
-            state, scopes[:middle], session=session, batching=batching
+            state,
+            FrozenList(scopes[:middle]),
+            session=session,
+            batching=batching,
         )
         return batch_checked(
-            first, scopes[middle:], session=session, batching=batching
+            first,
+            FrozenList(scopes[middle:]),
+            session=session,
+            batching=batching,
         )
     reached = Reached(
         name=check.name,
@@ -1058,7 +1071,7 @@ def batches_of(
     check: Check,
     *,
     state: State,
-    scopes: Sequence[Scoped],
+    scopes: OrderedSequence[Scoped],
     room: int,
 ) -> FrozenList[FrozenList[Scoped]]:
     match check.run, state.library:
@@ -1274,7 +1287,7 @@ def initial(
     session: Session,
     *,
     project: Project,
-    errors: Sequence[str],
+    errors: OrderedSequence[str],
 ) -> State:
     started = session.run
     mode = started.selection.mode

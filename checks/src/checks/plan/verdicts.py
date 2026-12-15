@@ -1,6 +1,6 @@
 from dataclasses import replace
 from typing import Final, assert_never
-lazy from collections.abc import Sequence
+lazy from collections.abc import Iterable
 
 from std.collections import FrozenList
 
@@ -27,7 +27,7 @@ def stopped(
             return None
 
 
-def verdict_of(status: int, *, findings: Sequence[Finding] = ()) -> Verdict:
+def verdict_of(status: int, *, findings: Iterable[Finding] = ()) -> Verdict:
     return Verdict(
         status=Passed() if status == 0 else Failed(),
         findings=FrozenList(findings),
@@ -38,7 +38,7 @@ def exited(
     status: int,
     *,
     missing: Verdict,
-    findings: Sequence[Finding] = (),
+    findings: Iterable[Finding] = (),
 ) -> Verdict:
     if status == NOT_STARTED:
         return missing
