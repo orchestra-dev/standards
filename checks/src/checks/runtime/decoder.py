@@ -1,11 +1,8 @@
 import re
 from functools import cache
-from json import dumps
-from re import MULTILINE
 from typing import Final, Protocol, final, override
 lazy from collections.abc import Callable, Mapping
 
-from std.collections import FrozenOrderedDict
 from std.decode import decoded_json, validated
 from std.result import Err, Result
 from std.schema import JsonValue, Malformed
@@ -13,12 +10,6 @@ lazy import yaml
 
 BOOL: Final = "tag:yaml.org,2002:bool"
 CORE_BOOL: Final = re.compile(r"^(?:true|True|TRUE|false|False|FALSE)$")
-ENV_LINE: Final = re.compile(r"^([A-Z_]+)=(.*)$", MULTILINE)
-
-
-def decode_env[T](text: str, schema: type[T], /) -> Result[T, Malformed]:
-    lines = FrozenOrderedDict(ENV_LINE.findall(text))
-    return decoded_json(dumps(lines, default=dict), schema)
 
 
 type YamlLoad = Callable[[str, type[yaml.SafeLoader]], object]

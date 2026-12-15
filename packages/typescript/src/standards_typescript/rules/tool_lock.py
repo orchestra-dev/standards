@@ -20,11 +20,14 @@ class Lock:
 def lock_mismatch(lock: Lock, *, pins: Pins) -> str | None:
     for package, name in LOCKED.items():
         pin = pins.version(name)
-        found = (lock.declared.get(package), lock.resolved.get(package))
-        if found[0] not in ("*", pin) or found[1] != pin:
+        declared = lock.declared.get(package)
+        resolved = lock.resolved.get(package)
+        if declared not in {"*", pin} or resolved != pin:
             locked = " and ".join(
                 FrozenOrderedSet(
-                    version or "nothing" for version in found if version != "*"
+                    version or "nothing"
+                    for version in (declared, resolved)
+                    if version != "*"
                 ),
             )
             return f"locks {package} at {locked}, not {name}={pin}"

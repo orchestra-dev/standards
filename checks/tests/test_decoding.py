@@ -2,7 +2,7 @@ from std.collections import FrozenOrderedDict
 from std.result import Err, Ok, Result
 from std.schema import Malformed
 
-from checks.runtime.decoder import decode_data, decode_env, decode_yaml
+from checks.runtime.decoder import decode_data, decode_yaml
 
 
 def message(record: Result[object, Malformed]) -> str:
@@ -46,17 +46,4 @@ def test_data_validates_a_json_value_as_parsed_data() -> None:
     assert message(decode_data("{", dict[str, int])) == (
         "Invalid JSON for Mapping: invalid JSON: EOF while parsing an object"
         " at line 1 column 1"
-    )
-
-
-def test_an_env_file_decodes_its_name_and_value_lines() -> None:
-    text = "# NODE=1\nNODE=26.13.1\nlower=1\nUV=0.13.8\n"
-    assert decode_env(text, dict[str, str]) == Ok(
-        FrozenOrderedDict.of({"NODE": "26.13.1", "UV": "0.13.8"}),
-    )
-
-
-def test_an_env_file_refusal_names_the_env_file() -> None:
-    assert message(decode_env("UV=1\n", dict[str, int])) == (
-        "Invalid JSON for dict: UV: expected a valid integer"
     )

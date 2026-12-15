@@ -1,7 +1,6 @@
 from dataclasses import replace
 from json import dumps
 from os import defpath, devnull
-from pathlib import Path
 from typing import Final, assert_never
 lazy from collections.abc import Mapping, Sequence
 
@@ -12,8 +11,8 @@ from checks.base.items import ItemName
 from checks.cli import files_of
 from checks.plan import command_checks
 from checks.plan.command_checks import CommandChecks
-from checks.runtime.package import languages
 from checks.runtime.installed_tools import PIN_FILES, read_pins, standards
+from checks.runtime.package import languages
 from checks.runtime.schemas import (
     decode_checks,
     decode_exceptions,

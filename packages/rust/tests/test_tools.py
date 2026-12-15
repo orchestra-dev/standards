@@ -2,8 +2,8 @@ from typing import Final
 lazy from pathlib import Path
 
 from checks.plan.tools import Tool
-from checks.runtime.package import languages
 from checks.runtime.installed_tools import RUNTIME
+from checks.runtime.package import languages
 from standards_testkit.helpers import PINS, STANDARDS, ok, pinned
 from standards_testkit.worktrees import write
 from std.collections import FrozenList, FrozenOrderedDict

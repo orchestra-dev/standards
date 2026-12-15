@@ -4,8 +4,8 @@ from typing import Final, final
 
 import pytest
 from checks.plan.declaration import Finished, Invocation
-from checks.runtime.package import languages
 from checks.runtime.installed_tools import RUNTIME, unpinned
+from checks.runtime.package import languages
 from standards_testkit import shells
 from standards_testkit.helpers import PINS, STANDARDS, decode_json, ok
 from standards_testkit.worktrees import write

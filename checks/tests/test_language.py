@@ -33,7 +33,6 @@ from checks.plan.declaration import (
 from checks.plan.tools import Tool, probe
 from checks.plan.verdicts import NOT_STARTED
 from checks.runtime.git import git, resolved
-from checks.runtime.package import loaded
 from checks.runtime.installed_tools import (
     NPM_MANIFEST,
     RUNTIME,
@@ -42,6 +41,7 @@ from checks.runtime.installed_tools import (
     standards,
     unpinned,
 )
+from checks.runtime.package import loaded
 from checks.runtime.process import SUBPROCESSES
 from checks.runtime.runner import unkept
 from checks.runtime.stream import CheckLine, Indexing, RunResult

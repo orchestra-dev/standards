@@ -359,7 +359,7 @@ tools = ["RUFF"]
     before = FrozenOrderedDict(
         (unit.check, unit.key) for unit in check_lines(capsys.readouterr().out)
     )
-    lock = files["uv.lock"].replace(
+    lock = files.get("uv.lock", "").replace(
         'name = "import-linter"\nversion = "2.17"',
         'name = "import-linter"\nversion = "2.18"',
     )
@@ -368,6 +368,8 @@ tools = ["RUFF"]
     after = FrozenOrderedDict(
         (unit.check, unit.key) for unit in check_lines(capsys.readouterr().out)
     )
-    assert before["imports"] and after["imports"]
-    assert before["imports"] != after["imports"]
-    assert before["lint"] and before["lint"] == after["lint"]
+    assert before.get("imports")
+    assert after.get("imports")
+    assert before.get("imports") != after.get("imports")
+    assert before.get("lint")
+    assert before.get("lint") == after.get("lint")

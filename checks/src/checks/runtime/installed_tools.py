@@ -1,11 +1,12 @@
 import re
 from dataclasses import replace
+from json import dumps
 from pathlib import Path
-from typing import Final, TypedDict
+from typing import Final, TypedDict, assert_never
 lazy from collections.abc import Mapping, Sequence
 
 from std.collections import FrozenList, FrozenOrderedDict
-from std.decode import decoded_json, decoded_toml, validated
+from std.decode import decoded_json, decoded_toml
 from std.result import Err, Ok, Result, collected
 from std.schema import JsonValue, Malformed, TomlValue
 
@@ -65,7 +66,7 @@ class NpmLock(TypedDict, extra_items=JsonValue):
     packages: Mapping[str, NpmPackage]
 
 
-class StandaloneTool(TypedDict):
+class StandaloneTool(TypedDict, closed=True):
     version: str
     install: str
 
@@ -79,11 +80,11 @@ def text(home: Path, name: str) -> str:
 
 
 def source_of(name: str) -> str:
-    if name in PYTHON_TOOLS:
-        return PYTHON_LOCK
-    if name in NPM_TOOLS:
-        return NPM_LOCK
     match name:
+        case _ if name in PYTHON_TOOLS:
+            return PYTHON_LOCK
+        case _ if name in NPM_TOOLS:
+            return NPM_LOCK
         case "PYTHON":
             return PYTHON_VERSION
         case "UV":
@@ -131,20 +132,23 @@ def runtime_versions(
     python = text(home, PYTHON_VERSION).strip()
     project = decoded_toml(text(home, PYPROJECT), Pyproject)
     node = decoded_json(text(home, NPM_MANIFEST), Manifest)
-    if isinstance(project, Err):
-        return Err(project.error)
-    if isinstance(node, Err):
-        return Err(node.error)
-    uv = project.value.get("tool").get("uv", {}).get("required-version")
+    decoded = project & node
+    if isinstance(decoded, Err):
+        return Err(decoded.error)
+    configuration, manifest = decoded.value
+    tools = configuration.get("tool")
+    uv_settings = tools.get("uv")
+    uv = uv_settings.get("required-version") if uv_settings else None
     if not isinstance(uv, str) or not uv.startswith("=="):
         return Err(
             Malformed(
                 message=f"{PYPROJECT}: fix: set tool.uv.required-version to an exact ==version"
             )
         )
+    engines = manifest.get("engines")
     versions = FrozenOrderedDict[str, str]((
         ("UV", uv.removeprefix("==")),
-        ("NODE", node.value.get("engines").get("node", "")),
+        ("NODE", engines.get("node", "")),
         ("PYTHON", python),
     ))
     invalid = next(
@@ -192,23 +196,34 @@ def resolved_pins(home: Path) -> Result[Pins, Malformed]:
             (name, tool.get("version")) for name, tool in tools.items()
         )
     )
-    parsed = validated(dict(versions), Pins)
-    if isinstance(parsed, Err):
-        return Err(
-            Malformed(
-                message=f"{parsed.error.message}; fix: restore the missing or invalid tool pin in its source"
+    return decode_pins(versions, tools=tools)
+
+
+def decode_pins(
+    versions: Mapping[str, str],
+    *,
+    tools: Mapping[str, StandaloneTool],
+) -> Result[Pins, Malformed]:
+    match parsed := decoded_json(dumps(versions, default=dict), Pins):
+        case Err(error):
+            return Err(
+                Malformed(
+                    message=f"{error.message}; fix: restore the missing or invalid tool pin in its source",
+                )
             )
-        )
-    return Ok(
-        replace(
-            parsed.value,
-            installs=FrozenOrderedDict(
-                (name, tool.get("install"))
-                for name, tool in tools.items()
-                if is_pin(name)
-            ),
-        )
-    )
+        case Ok(pins):
+            return Ok(
+                replace(
+                    pins,
+                    installs=FrozenOrderedDict(
+                        (name, tool.get("install"))
+                        for name, tool in tools.items()
+                        if is_pin(name)
+                    ),
+                )
+            )
+        case _:
+            assert_never(parsed)
 
 
 def read_pins(home: Path) -> Result[Pins, Malformed]:
