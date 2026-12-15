@@ -3,8 +3,6 @@ from typing import Final
 
 from checks.base.values import Finding, Outcome
 from standards_testkit.helpers import decode_json, ok
-from std.collections import FrozenList
-
 from standards_typescript.languages.typescript import (
     KnipFile,
     KnipItem,
@@ -23,6 +21,8 @@ from standards_typescript.rules.tool_output import (
     oxlint_line,
     unformatted,
 )
+from std.collections import FrozenList
+
 from tests.texts import knip, oxlint, refusal
 
 DIAGNOSTIC: Final = """{
@@ -48,7 +48,7 @@ ROW: Final = """{
 
 def diagnostic(text: str) -> OxlintDiagnostic:
     item = decode_json(text, schema=OxlintItem)
-    (found,) = oxlint_diagnostics(OxlintReport(diagnostics=(item,)))
+    (found,) = oxlint_diagnostics(OxlintReport(diagnostics=FrozenList((item,))))
     return found
 
 

@@ -1,6 +1,5 @@
 from pathlib import Path, PurePosixPath
 from typing import Final
-lazy from collections.abc import Mapping
 
 from standards_testkit.cases import example_files
 from standards_testkit.catalogued import Case, Found
@@ -8,6 +7,7 @@ from standards_testkit.helpers import STANDARDS
 from standards_testkit.recorded import overlaid
 from standards_testkit.recordings import recorded
 from std.collections import FrozenList, FrozenOrderedDict
+lazy from checks.base.collections import ReadableMapping
 
 INDEX: Final = "packages/core/src/index.ts"
 CASING: Final = "packages/core/src/casing.ts"
@@ -200,14 +200,14 @@ def laid(case: Case) -> FrozenOrderedDict[str, str]:
 def case(
     rule: str,
     check: str,
-    files: Mapping[str, str],
+    files: ReadableMapping[str, str],
     record: str = "",
     *findings: Found,
 ) -> Case:
     return Case(
         rule=rule,
         check=check,
-        files=FrozenOrderedDict.of(files),
+        files=FrozenOrderedDict(files.items()),
         findings=FrozenList(findings),
         recorded=recorded(RECORDED, name=record),
         record=record,

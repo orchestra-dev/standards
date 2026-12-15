@@ -1,6 +1,5 @@
 from json import dumps
 from typing import Final
-lazy from collections.abc import Mapping, Sequence
 
 from checks.base.schema import EMPTY_MAPPING
 from standards_testkit.catalogued import Case
@@ -8,6 +7,7 @@ from standards_testkit.helpers import decode_json, entry
 from standards_testkit.recordings import recorded
 from std.collections import FrozenList, FrozenOrderedDict
 from std.schema import JsonValue
+lazy from checks.base.collections import ReadableMapping, ReadableSequence
 
 from tests.cases import BASELINE, EXAMPLE, RECORDED
 
@@ -652,13 +652,13 @@ TITLED: Final = """export const titled = (): string =>
 def behaviour(
     name: str,
     check: str,
-    files: Mapping[str, str],
-    removed: Sequence[str] = (),
+    files: ReadableMapping[str, str],
+    removed: ReadableSequence[str] = (),
 ) -> tuple[str, Case]:
     return name, Case(
         rule=check,
         check=check,
-        files=FrozenOrderedDict.of(files),
+        files=FrozenOrderedDict(files.items()),
         recorded=recorded(RECORDED, name=name),
         record=name,
         removed=FrozenList(removed),

@@ -1,13 +1,8 @@
 from json import dumps
 from pathlib import PurePosixPath
 from typing import Final
-lazy from collections.abc import Mapping, Sequence
 
 from standards_testkit.helpers import ok
-from std.collections import FrozenList, FrozenOrderedDict
-from std.result import Err, Ok, Result
-from std.schema import Malformed
-
 from standards_typescript.languages.tsgolint import (
     CompilerOptions,
     HeadlessPayload,
@@ -20,6 +15,10 @@ from standards_typescript.languages.tsgolint import (
     resolved_files,
 )
 from standards_typescript.rules.tsgolint import Overlay, overlay
+from std.collections import FrozenList, FrozenOrderedDict
+from std.result import Err, Ok, Result
+from std.schema import Malformed
+lazy from checks.base.collections import ReadableMapping, ReadableSequence
 
 
 def merged() -> MergedConfig:
@@ -39,21 +38,23 @@ OVERRIDES: Final = FrozenOrderedDict.of({"/p/x.ts": "x"})
 CONFIGS: Final = (
     RulesPayload(
         file_paths=FrozenList((*ROOT_FILES, "other/c.ts")),
-        rules=(Rule(name="r"),),
+        rules=FrozenList((Rule(name="r"),)),
     ),
-    RulesPayload(file_paths=("other/d.ts",), rules=()),
-    RulesPayload(file_paths=("/p/top.ts",), rules=()),
+    RulesPayload(file_paths=FrozenList(("other/d.ts",)), rules=FrozenList()),
+    RulesPayload(file_paths=FrozenList(("/p/top.ts",)), rules=FrozenList()),
 )
 
 
 def headless(
-    configs: Sequence[RulesPayload] = CONFIGS,
-    overrides: Mapping[str, str] | None = OVERRIDES,
+    configs: ReadableSequence[RulesPayload] = CONFIGS,
+    overrides: ReadableMapping[str, str] | None = OVERRIDES,
 ) -> HeadlessPayload:
     return HeadlessPayload(
         version=2,
-        configs=configs,
-        source_overrides=overrides,
+        configs=FrozenList(configs),
+        source_overrides=FrozenOrderedDict(overrides.items())
+        if overrides is not None
+        else None,
         report_syntactic=True,
         report_semantic=False,
     )
@@ -155,7 +156,11 @@ def test_the_overlay_scopes_the_root_program_apart_from_the_rest() -> None:
 
 def test_a_root_program_without_declared_files_lists_only_the_linted() -> None:
     payload = headless(
-        (RulesPayload(file_paths=("/p/top.ts",), rules=()),),
+        (
+            RulesPayload(
+                file_paths=FrozenList(("/p/top.ts",)), rules=FrozenList()
+            ),
+        ),
         overrides=None,
     )
     extended = FrozenOrderedDict.of({
@@ -197,7 +202,11 @@ def test_an_overlay_without_root_files_leaves_the_resolved_config_unread() -> (
     None
 ):
     payload = headless(
-        (RulesPayload(file_paths=("other/d.ts",), rules=()),),
+        (
+            RulesPayload(
+                file_paths=FrozenList(("other/d.ts",)), rules=FrozenList()
+            ),
+        ),
         overrides=None,
     )
     assert ok(
