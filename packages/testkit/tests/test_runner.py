@@ -1,6 +1,5 @@
 from os import pathsep
 from typing import Final
-lazy from collections.abc import Sequence
 lazy from pathlib import Path
 
 import pygit2
@@ -16,8 +15,6 @@ from checks.plan.declaration import (
 )
 from checks.plan.selection import Selection
 from checks.runtime.git import worktree
-from std.collections import FrozenList, FrozenOrderedDict
-
 from standards_testkit.fakes import ABSENT, PASS, check, installed
 from standards_testkit.helpers import PINS, ok
 from standards_testkit.runner import (
@@ -37,6 +34,8 @@ from standards_testkit.runner import (
     started,
     write,
 )
+from std.collections import FrozenList, FrozenOrderedDict
+lazy from checks.base.collections import ReadableCollection
 
 FAIL: Final = Command(argv=FrozenList(("fail",)))
 
@@ -248,7 +247,9 @@ def test_checks_run_over_the_project() -> None:
     assert check("lint") == Check(name="lint", run=PASS, checkers=FrozenList())
     assert check("bad", command=FAIL).run == FAIL
 
-    def step(_context: Context, *, selected: Sequence[str]) -> Verdict:
+    def step(
+        _context: Context, *, selected: ReadableCollection[str]
+    ) -> Verdict:
         return Verdict(status=Passed() if selected else Failed())
 
     assert batch("test", step=step) == Check(

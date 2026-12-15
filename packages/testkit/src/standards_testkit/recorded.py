@@ -1,14 +1,18 @@
 from functools import reduce
 from json import dumps
 from typing import Final, assert_never, final
-lazy from collections.abc import Iterable, Mapping, Sequence
+lazy from collections.abc import Iterable
 
-lazy from checks.base.collections import ReadableCollection, ReadableMapping
 from checks.base.pins import PinName
 from std.collections import FrozenList, FrozenOrderedDict
 from std.record import record
 from std.result import Err, Ok, Result, collected
 from std.schema import Malformed
+lazy from checks.base.collections import (
+    Membership,
+    ReadableCollection,
+    ReadableMapping,
+)
 lazy from checks.base.pins import Pins
 
 PROJECT: Final = "/project"
@@ -126,15 +130,16 @@ def recording_of(
 
 
 def overlaid(
-    baseline: Mapping[str, str],
+    baseline: ReadableMapping[str, str],
     *,
-    files: Mapping[str, str],
-    removed: Sequence[str],
+    files: ReadableMapping[str, str],
+    removed: Membership[str],
 ) -> FrozenOrderedDict[str, str]:
+    merged = FrozenOrderedDict(baseline.items()) | FrozenOrderedDict(
+        files.items()
+    )
     return FrozenOrderedDict(
-        (path, text)
-        for path, text in (FrozenOrderedDict.of(baseline) | files).items()
-        if path not in removed
+        (path, text) for path, text in merged.items() if path not in removed
     )
 
 

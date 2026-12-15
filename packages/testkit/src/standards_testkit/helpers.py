@@ -3,7 +3,7 @@ from json import dumps
 from os import defpath, devnull
 from pathlib import Path
 from typing import Final, assert_never
-lazy from collections.abc import Mapping, Sequence
+lazy from collections.abc import Mapping
 
 from checks.base import exceptions
 from checks.base.exceptions import EXCEPTIONS
@@ -23,6 +23,7 @@ from std import decode
 from std.collections import FrozenList, FrozenOrderedDict
 from std.result import Err, Ok, Result
 from std.schema import JsonValue, Malformed
+lazy from checks.base.collections import Membership, ReadableMapping
 lazy from checks.base.exceptions import Exceptions
 lazy from checks.base.package_json import PackageManifest
 lazy from checks.base.pins import PinName, Pins
@@ -71,7 +72,7 @@ def load_command_checks(
     text: str | None,
     *,
     language: str,
-    packages: Sequence[str] | None,
+    packages: Membership[str] | None,
 ) -> CommandChecks:
     return command_checks.load(
         decode_checks(text) if text is not None else None,
@@ -103,7 +104,7 @@ def decode_json[T](text: str, *, schema: type[T]) -> T:
     return ok(decode.decoded_json(text, schema))
 
 
-def as_json(value: Mapping[str, object]) -> Mapping[str, JsonValue]:
+def as_json(value: ReadableMapping[str, object]) -> dict[str, JsonValue]:
     return decode_json(dumps(value, default=dict), schema=dict[str, JsonValue])
 
 
@@ -112,7 +113,7 @@ def decode_toml[T](text: str, *, schema: type[T]) -> T:
 
 
 def manifests(
-    texts: Mapping[str, str],
+    texts: ReadableMapping[str, str],
 ) -> FrozenOrderedDict[str, Result[PackageManifest, Malformed]]:
     return FrozenOrderedDict(
         (path, decode_package(text)) for path, text in texts.items()

@@ -4,8 +4,6 @@ from typing import Final
 import pytest
 from checks.base.schema import EMPTY_MAPPING
 from checks.plan.declaration import Finished, Invocation, ProgramLookup, Tools
-from std.collections import FrozenList, FrozenOrderedDict
-
 from standards_testkit.catalogued import Case, Recorded
 from standards_testkit.fakes import Spy
 from standards_testkit.helpers import PINS
@@ -23,6 +21,7 @@ from standards_testkit.recordings import (
 )
 from standards_testkit.shells import AT_PINS, faked
 from standards_testkit.worktrees import repository, write
+from std.collections import FrozenList, FrozenOrderedDict
 
 CASE: Final = Case(
     rule="F401",
@@ -164,10 +163,10 @@ def test_recording_a_case_keeps_its_outputs_with_the_pinned_versions(
             **case.files,
         }),
         folder=work,
-        outputs=FrozenOrderedDict.of({
-            "ruff.json": ("RUFF",),
-            "absent.json": ("OXLINT",),
-        }),
+        outputs=FrozenOrderedDict((
+            ("ruff.json", FrozenList(("RUFF",))),
+            ("absent.json", FrozenList(("OXLINT",))),
+        )),
         prepare=prepared.record,
         tools=faked(ruffed),
     )
@@ -196,7 +195,7 @@ def test_a_run_that_changes_a_tracked_file_fails_the_recording(
     recorder = Recorder(
         laid=lambda case: case.files,
         folder=work,
-        outputs=EMPTY_MAPPING,
+        outputs=FrozenOrderedDict(),
         tools=faked(ruffed),
     )
 

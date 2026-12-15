@@ -3,7 +3,6 @@ from os import defpath
 from pathlib import Path
 from sys import executable
 from typing import final
-lazy from collections.abc import Mapping
 
 from checks.base.schema import EMPTY_MAPPING
 from checks.plan import command_checks
@@ -12,6 +11,7 @@ from checks.runtime.process import SUBPROCESSES, logged
 from checks.runtime.stream import CheckLine
 from std.collections import FrozenList, FrozenOrderedDict
 from std.record import record
+lazy from checks.base.collections import ReadableMapping
 
 from standards_testkit.helpers import decode_json, git_environment
 
@@ -39,7 +39,7 @@ def run_part(
     *checks: str,
     project: Path,
     mode: str = "run",
-    environment: Mapping[str, str] | None = None,
+    environment: ReadableMapping[str, str] | None = None,
 ) -> PartRun:
     named = ", ".join(f'"{check}"' for check in checks)
     declared = f'language = "{language}"\npath = "{project.name}"\n'
