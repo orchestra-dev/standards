@@ -1433,7 +1433,7 @@ def scanned(
             context,
             report=report,
             files=chosen,
-            owned=FrozenList(FrozenOrderedSet(map(package_of, files))),
+            all_files=files,
         ),
     )
 
@@ -1463,7 +1463,7 @@ def banned_judged(
     *,
     report: str,
     files: Sequence[str],
-    owned: Sequence[str],
+    all_files: Sequence[str],
 ) -> Result[Outcome, Malformed]:
     declared = declared_exceptions(context.project)
     if isinstance(declared, Err):
@@ -1489,7 +1489,13 @@ def banned_judged(
             started(matched.value, suites=suites.suites),
             sources=sources,
             exceptions=declared.value,
-            standard=FrozenList((*STANDARD_MODULES, *owned)),
+            standard=FrozenList((
+                *STANDARD_MODULES,
+                *FrozenOrderedSet(map(package_of, all_files)),
+            )),
+            unchecked=FrozenList(
+                path for path in all_files if path not in sources
+            ),
         ),
     )
 

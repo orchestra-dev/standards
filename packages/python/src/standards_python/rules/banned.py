@@ -34,6 +34,7 @@ def run(
     sources: Mapping[str, str],
     exceptions: Exceptions,
     standard: Sequence[str],
+    unchecked: Sequence[str] = (),
 ) -> Outcome:
     files = FrozenList(sources)
     found = FrozenList((
@@ -66,5 +67,6 @@ def run(
                 ),
             ),
             found=evidence,
+            unchecked=unchecked,
         ),
     )
