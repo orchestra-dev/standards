@@ -4,14 +4,12 @@ from checks.base.comments import Attribute
 from checks.base.exceptions import ExceptedSources, Exceptions, Issue
 from checks.languages.shared import sources_of
 from checks.rules.repository.suppressions import used_attributes
-from standards_testkit.fixes import assert_each_names_the_fix
-from standards_testkit.helpers import load
-from std.collections import FrozenList, FrozenOrderedDict
-lazy from checks.base.collections import ReadableMapping
-
 from standards_rust.languages.rust import STANDARD_POLICY
 from standards_rust.rules.policy import suppressions
 from standards_rust.rules.sources import parse
+from standards_testkit.fixes import assert_each_names_the_fix
+from standards_testkit.helpers import load
+from std.collections import FrozenList, FrozenOrderedDict, ReadableMapping
 
 ALLOW: Final = (
     " silences a lint; fix: change the code so the lint passes, or, if it"

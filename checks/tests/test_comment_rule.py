@@ -1,8 +1,6 @@
 import re
 
 import pytest
-from std.collections import FrozenList, FrozenOrderedDict
-
 from checks.base.comments import Attribute, Comment, Source
 from checks.base.exceptions import Issue
 from checks.rules.repository.comment_rule import RESHAPE, file_issues, reshaped
@@ -12,7 +10,7 @@ from checks.rules.repository.suppressions import (
     marker_issues,
     used_attributes,
 )
-lazy from checks.base.collections import ReadableSequence
+from std.collections import FrozenList, FrozenOrderedDict, ReadableSequence
 
 
 def source(text: str, docstring: int = 0) -> Source:

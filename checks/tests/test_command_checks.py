@@ -2,10 +2,6 @@ from pathlib import PurePosixPath
 from typing import Final
 
 import pytest
-from standards_testkit.fixes import assert_lines_name_the_fix
-from standards_testkit.helpers import load_command_checks, pinned
-from std.collections import FrozenList, FrozenOrderedDict
-
 from checks.plan.command_checks import (
     PART_E2E,
     CommandCheck,
@@ -16,7 +12,14 @@ from checks.plan.command_checks import (
     units_of,
 )
 from checks.plan.units import PerPart, Units
-lazy from checks.base.collections import Membership, ReadableSequence
+from standards_testkit.fixes import assert_lines_name_the_fix
+from standards_testkit.helpers import load_command_checks, pinned
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    Membership,
+    ReadableSequence,
+)
 
 PACKAGES: Final = ("proto", "client", "app")
 CONDUCTOR: Final = """

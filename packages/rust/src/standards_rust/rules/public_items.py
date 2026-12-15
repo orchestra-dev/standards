@@ -3,11 +3,15 @@ from typing import Final, final
 lazy from collections.abc import Iterable, Iterator
 
 from checks.base.schema import Records, Schema, Wanted, decoded
-from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    FrozenOrderedSet,
+    ReadableMapping,
+)
 from std.record import record
 from std.result import Err, Ok, Result
 from std.schema import JsonValue, Malformed
-lazy from checks.base.collections import ReadableMapping
 
 from standards_rust.rules.rustdoc import FORMATS, RUSTDOC_ENVELOPE
 

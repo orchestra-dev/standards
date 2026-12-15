@@ -5,11 +5,10 @@ from typing import Final, final
 lazy from collections.abc import Iterable, Iterator
 
 from checks.base.values import Finding, Outcome, normalized
-from std.collections import FrozenList, FrozenOrderedDict
+from std.collections import FrozenList, FrozenOrderedDict, ReadableSequence
 from std.record import record
 from std.result import Err, Ok, Result
 from std.schema import Malformed
-lazy from checks.base.collections import ReadableSequence
 
 COMPILED: Final = re.compile(
     r"(?:(?P<path>.+)\((?P<line>\d+),\d+\): )?error (?P<rule>TS\d+): (?P<message>.*)",

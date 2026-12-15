@@ -11,18 +11,23 @@ from librarian.core.keys import Key
 from librarian.core.mutants import Killed, MutantKeys, Survived
 from librarian.core.units import Change, Composed, Mutant, NamedTest, Unit
 from librarian.shell.interfaces.library import mutations
-from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    FrozenOrderedSet,
+    OrderedMapping,
+    OrderedSequence,
+    ReadableMapping,
+)
 from std.record import record
 from std.result import Ok
 lazy from librarian.core.keys import Part
 lazy from librarian.core.units import Check
 lazy from librarian.shell.interfaces.library import Keys
-lazy from std.collections import OrderedMapping, OrderedSequence
 
 from checks.base.mutation import KilledBy, MutationPlan
 from checks.runtime.mutation_coverage import candidate_coverage
 from checks.runtime.units import stored, test_cases, test_id, tracked, within
-lazy from checks.base.collections import ReadableMapping
 lazy from checks.base.git_index import Taken
 lazy from checks.base.mutation import (
     Candidate,

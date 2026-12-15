@@ -12,12 +12,17 @@ lazy from collections.abc import Iterable, Iterator
 from checks.base.mutation import KilledBy, MutationSelection
 from checks.base.values import relative
 from checks.languages.judging import read, texts
-from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    FrozenOrderedSet,
+    Membership,
+    ReadableSequence,
+)
 from std.decode import decoded_json
 from std.record import record
 from std.result import Err, Ok, Result, collected
 from std.schema import JsonValue
-lazy from checks.base.collections import Membership, ReadableSequence
 lazy from checks.base.git_index import Snapshot
 lazy from checks.base.mutation import (
     Candidate,

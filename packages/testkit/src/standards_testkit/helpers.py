@@ -19,10 +19,15 @@ from checks.runtime.schemas import (
     decode_package,
 )
 from std import decode
-from std.collections import FrozenList, FrozenOrderedDict, OrderedMapping
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    Membership,
+    OrderedMapping,
+    ReadableMapping,
+)
 from std.result import Err, Ok, Result
 from std.schema import JsonValue, Malformed
-lazy from checks.base.collections import Membership, ReadableMapping
 lazy from checks.base.exceptions import Exceptions
 lazy from checks.base.package_json import PackageManifest
 lazy from checks.base.pins import PinName, Pins

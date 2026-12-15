@@ -43,10 +43,15 @@ from checks.runtime.markup import decode_xml
 from checks.runtime.package import Package, Readers, Teaching
 from checks.runtime.process import appended, captured, invoked
 from checks.runtime.runner import log_of
-from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    FrozenOrderedSet,
+    ReadableMapping,
+    ReadableSequence,
+)
 from std.result import Err, Ok, Result, collected
 from std.schema import Malformed
-lazy from checks.base.collections import ReadableMapping, ReadableSequence
 lazy from checks.base.exceptions import Exceptions
 lazy from checks.base.markup import XmlElement
 lazy from checks.base.schema import Wanted

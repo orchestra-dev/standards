@@ -7,15 +7,10 @@ from urllib.parse import quote
 from checks.base.exceptions import ExceptionEntry, Exceptions
 from checks.base.schema import EMPTY_MAPPING, Schema
 from checks.base.values import Outcome, absolute
-from std.collections import (
-    FrozenList,
-    FrozenOrderedDict,
-    OrderedSequence,
-)
+from std.collections import FrozenList, FrozenOrderedDict, OrderedSequence, ReadableMapping, ReadableSequence
 from std.record import record
 from std.result import Err, Ok, Result, collected
 from std.schema import JsonValue, Malformed
-lazy from checks.base.collections import ReadableMapping, ReadableSequence
 lazy from checks.base.package_json import Manifests
 
 from standards_typescript.rules import layering

@@ -5,11 +5,11 @@ from std.collections import (
     FrozenList,
     FrozenOrderedDict,
     FrozenOrderedSet,
+    ReadableMapping,
     tally,
 )
 from std.record import record
 
-lazy from checks.base.collections import ReadableMapping
 lazy from checks.base.values import Finding
 
 type Fate = Literal["killed", "survived", "uncovered"]

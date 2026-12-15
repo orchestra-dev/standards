@@ -3,8 +3,7 @@ from pathlib import PurePosixPath
 from typing import Final
 
 from standards_testkit.catalogued import Case, Found, Recorded
-from std.collections import FrozenList, FrozenOrderedDict
-lazy from checks.base.collections import ReadableMapping
+from std.collections import FrozenList, FrozenOrderedDict, ReadableMapping
 
 from tests.scip_index import document, occurrence, sized
 

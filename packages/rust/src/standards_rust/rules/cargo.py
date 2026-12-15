@@ -6,17 +6,10 @@ lazy from collections.abc import Iterable, Iterator
 
 from checks.base.schema import Records, Schema, Wanted, decoded
 from checks.base.values import normalized, reach
-from std.collections import (
-    FrozenList,
-    FrozenOrderedDict,
-    FrozenOrderedSet,
-    OrderedSet,
-)
+from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet, OrderedMapping, OrderedSequence, OrderedSet, ReadableSequence
 from std.record import record
 from std.result import Err, Ok, Result, collected
 from std.schema import JsonValue, Malformed
-lazy from checks.base.collections import ReadableSequence
-lazy from std.collections import OrderedMapping, OrderedSequence
 
 LAYERS: Final = FrozenOrderedSet(("core", "shell"))
 LIBRARY_KINDS: Final = FrozenOrderedSet(("lib", "rlib"))

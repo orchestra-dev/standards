@@ -1,8 +1,9 @@
 from pathlib import Path
 from sys import platform
 
+lazy from std.collections import ReadableMapping
+
 from checks.plan.tools import cache_parts
-lazy from checks.base.collections import ReadableMapping
 
 
 def cache_root(environment: ReadableMapping[str, str]) -> Path:

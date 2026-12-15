@@ -10,10 +10,10 @@ from std.collections import (
     FrozenOrderedDict,
     FrozenOrderedSet,
     OrderedSet,
+    ReadableMapping,
+    ReadableSequence,
 )
 from std.record import record
-
-lazy from checks.base.collections import ReadableMapping, ReadableSequence
 
 DRIVE: Final = re.compile(r"[A-Za-z]:/")
 

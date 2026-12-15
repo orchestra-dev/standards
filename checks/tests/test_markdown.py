@@ -1,11 +1,14 @@
 from pathlib import PurePosixPath
 from typing import Final
 
-from std.collections import FrozenList, FrozenOrderedDict
-
 from checks.base.values import Outcome
 from checks.rules.repository.markdown import FIX, Specs, budgeted
-lazy from checks.base.collections import ReadableMapping, ReadableSequence
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    ReadableMapping,
+    ReadableSequence,
+)
 
 OTHER: Final = (
     "is Markdown, which only AGENTS.md, CLAUDE.md, README.md, PRINCIPLES.md,"

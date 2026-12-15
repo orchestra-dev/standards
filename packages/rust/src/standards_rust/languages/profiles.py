@@ -4,9 +4,8 @@ lazy from collections.abc import Iterable, Iterator
 
 from checks.plan.skills import Linter, Profile
 from checks.runtime.package import Teaching
-from std.collections import FrozenList, FrozenOrderedSet
+from std.collections import FrozenList, FrozenOrderedSet, ReadableSequence
 from std.result import Ok
-lazy from checks.base.collections import ReadableSequence
 
 from standards_rust.languages.payloads import decode_clippy, decode_manifest
 from standards_rust.rules.config import NO_LINTS

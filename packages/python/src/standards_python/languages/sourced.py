@@ -9,9 +9,8 @@ from checks.base.values import Outcome
 from checks.languages.judging import exceptions_at, read, ruled, texts, told
 from librarian.shell.infrastructure.python_sources import MissingTypeStubsError
 from librarian.shell.python_symbols import symbol_kinds
-from std.collections import FrozenList
+from std.collections import FrozenList, ReadableMapping, ReadableSequence
 from std.result import Err, Ok, Result
-lazy from checks.base.collections import ReadableMapping, ReadableSequence
 lazy from checks.base.values import Verdict
 lazy from checks.plan.declaration import Context
 lazy from librarian.core.symbol_kinds import SymbolKinds

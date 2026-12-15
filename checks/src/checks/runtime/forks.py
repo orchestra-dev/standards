@@ -7,11 +7,10 @@ from traceback import print_exception
 from typing import IO, Final, Never, final
 lazy from collections.abc import Callable
 
-from std.collections import FrozenList, FrozenOrderedDict
+from std.collections import FrozenList, FrozenOrderedDict, ReadableSequence
 from std.record import record
 
 from checks.runtime import pool
-lazy from checks.base.collections import ReadableSequence
 lazy from checks.runtime.shell import Shell
 
 UNFINISHED: Final = 2

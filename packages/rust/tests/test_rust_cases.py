@@ -6,10 +6,8 @@ import pytest
 from checks.runtime.process import SUBPROCESSES
 from standards_testkit.helpers import GIT
 from standards_testkit.shells import checked, real
-from std.collections import FrozenList, FrozenOrderedDict
+from std.collections import FrozenList, FrozenOrderedDict, OrderedSequence, ReadableSequence
 from std.record import record
-lazy from checks.base.collections import ReadableSequence
-lazy from std.collections import OrderedSequence
 
 
 @final

@@ -13,11 +13,11 @@ from std.collections import (
     FrozenOrderedSet,
     OrderedMapping,
     OrderedSequence,
+    ReadableMapping,
 )
 from std.record import record
 from std.result import Err, Ok, Result, collected
 from std.schema import Malformed
-lazy from checks.base.collections import ReadableMapping
 lazy from checks.plan.declaration import Definition
 
 KILLED: Final = "killed"

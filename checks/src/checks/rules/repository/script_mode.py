@@ -9,6 +9,7 @@ from std.collections import (
     FrozenOrderedDict,
     FrozenOrderedSet,
     OrderedSet,
+    ReadableMapping,
 )
 from std.record import record
 
@@ -16,7 +17,6 @@ from checks.base import ast_grep, values
 from checks.base.exceptions import MODE, SHELL_SCRIPT, YAML_CONFIG
 from checks.base.items import UNNAMED
 from checks.base.stale import Finding, reported, stale_exceptions
-lazy from checks.base.collections import ReadableMapping
 lazy from checks.base.exceptions import Exceptions, Issue
 lazy from checks.base.git_index import File
 lazy from checks.base.values import Outcome

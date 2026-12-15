@@ -5,10 +5,9 @@ from typing import Final, final
 lazy from collections.abc import Iterable, Iterator
 
 from checks.base.catalog import CORE
-from std.collections import FrozenList, FrozenOrderedDict
+from std.collections import FrozenList, FrozenOrderedDict, ReadableCollection
 from std.record import record
 lazy from checks.base.catalog import Catalog, Entry
-lazy from checks.base.collections import ReadableCollection
 lazy from checks.base.values import Outcome
 
 NO_FILES: Final[FrozenOrderedDict[str, str]] = FrozenOrderedDict()

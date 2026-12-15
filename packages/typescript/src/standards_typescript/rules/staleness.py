@@ -7,11 +7,10 @@ from checks.base.exceptions import UNUSED, ExceptionEntry, Exceptions, Issue
 from checks.base.items import UNNAMED
 from checks.base.stale import Finding, reported, stale_exceptions
 from checks.base.values import Outcome, normalized
-from std.collections import FrozenList, FrozenOrderedSet
+from std.collections import FrozenList, FrozenOrderedSet, ReadableSequence
 from std.record import record
 from std.result import Err, Ok, Result, collected
 from std.schema import Malformed
-lazy from checks.base.collections import ReadableSequence
 
 from standards_typescript.rules.catalog import (
     TYPESCRIPT_PURITY,

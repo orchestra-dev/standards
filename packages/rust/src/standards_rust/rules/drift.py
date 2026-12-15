@@ -12,10 +12,9 @@ from checks.rules.repository.drift import (
     missing,
     refusal,
 )
-from std.collections import FrozenList
+from std.collections import FrozenList, ReadableMapping
 from std.result import Err, Ok, Result, collected
 from std.schema import Malformed
-lazy from checks.base.collections import ReadableMapping
 lazy from checks.base.comments import Source
 
 from standards_rust.rules.catalog import RUST_RULES

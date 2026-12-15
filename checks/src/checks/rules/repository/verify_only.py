@@ -4,10 +4,9 @@ from re import Pattern
 from typing import Final, final
 lazy from collections.abc import Iterable, Iterator
 
-from std.collections import FrozenList
+from std.collections import FrozenList, ReadableMapping
 from std.record import record
 
-lazy from checks.base.collections import ReadableMapping
 lazy from checks.rules.repository.run_steps import Workflow, WorkflowJob
 
 RULE: Final = "workflows/verify-only"

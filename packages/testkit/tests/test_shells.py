@@ -25,8 +25,7 @@ from standards_testkit.shells import (
 )
 from standards_testkit.verdicts import ran
 from standards_testkit.worktrees import repository, write
-from std.collections import FrozenList, FrozenOrderedDict
-lazy from checks.base.collections import ReadableCollection
+from std.collections import FrozenList, FrozenOrderedDict, ReadableCollection
 
 
 @pytest.fixture

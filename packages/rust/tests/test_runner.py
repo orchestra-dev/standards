@@ -14,8 +14,7 @@ from standards_testkit.runner import (
     recorded,
     run_fake,
 )
-from std.collections import FrozenList
-lazy from checks.base.collections import ReadableSequence
+from std.collections import FrozenList, ReadableSequence
 lazy from checks.plan.declaration import Context
 
 from tests.test_attribution import METADATA

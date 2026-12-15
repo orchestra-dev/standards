@@ -8,10 +8,9 @@ from typing import Final
 lazy from collections.abc import Callable, Generator, Iterable
 lazy from pathlib import Path
 
-from std.collections import FrozenList
+from std.collections import FrozenList, ReadableMapping
 
 from checks.runtime.cache import cache_root
-lazy from checks.base.collections import ReadableMapping
 
 FOLDER: Final = "slots"
 PAUSE: Final = 0.1

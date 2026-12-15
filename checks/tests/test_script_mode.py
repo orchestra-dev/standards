@@ -1,12 +1,15 @@
 from pathlib import PurePosixPath
 
-from standards_testkit.helpers import entry, load
-from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
-
 from checks.base.git_index import File
 from checks.base.values import Finding, Outcome
 from checks.rules.repository.script_mode import Modes, checked
-lazy from checks.base.collections import ReadableMapping
+from standards_testkit.helpers import entry, load
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    FrozenOrderedSet,
+    ReadableMapping,
+)
 
 
 def shells(shebangs: ReadableMapping[str, str]) -> FrozenList[str]:

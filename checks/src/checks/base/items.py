@@ -1,10 +1,8 @@
 from typing import Final, assert_never, final
 lazy from collections.abc import Iterable
 
-from std.collections import FrozenList
+from std.collections import FrozenList, Membership
 from std.record import record
-
-lazy from checks.base.collections import Membership
 
 
 @final

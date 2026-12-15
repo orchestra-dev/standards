@@ -14,6 +14,7 @@ from std.collections import (
     FrozenOrderedDict,
     FrozenOrderedSet,
     OrderedSet,
+    ReadableMapping,
 )
 from std.record import record
 lazy from markdown_it.parser_inline import RuleFuncInlineType
@@ -21,7 +22,6 @@ lazy from markdown_it.rules_inline import StateInline
 
 from checks.base.guidance import generated
 from checks.base.values import normalized, summarized, text
-lazy from checks.base.collections import ReadableMapping
 lazy from checks.base.values import Outcome
 
 

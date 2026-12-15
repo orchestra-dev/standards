@@ -8,7 +8,12 @@ from time import monotonic
 from typing import Final, Literal, final
 lazy from collections.abc import Callable, Iterable
 
-from std.collections import FrozenList, FrozenOrderedDict
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    ReadableMapping,
+    ReadableSequence,
+)
 from std.result import Err, Ok
 
 import checks.plan.parts
@@ -41,7 +46,6 @@ from checks.runtime.schemas import decode_parts
 from checks.runtime.shell import Shell
 from checks.runtime.temp import TMPDIR, base_of, logs_in, owned
 from checks.runtime.units import warmed
-lazy from checks.base.collections import ReadableMapping, ReadableSequence
 lazy from checks.base.pins import Pins
 lazy from checks.base.sides import Files
 lazy from checks.plan.parts import Part, Parts

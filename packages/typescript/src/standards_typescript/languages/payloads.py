@@ -22,6 +22,8 @@ from standards_typescript.rules.knip import (
 from standards_typescript.rules.staleness import LintRule
 from standards_typescript.rules.tool_config import StrykerFields
 
+EMPTY_SETTINGS: Final = FrozenOrderedDict[str, JsonValue]()
+
 
 class OverrideDocument(TypedDict, total=False, extra_items=JsonValue):
     files: FrozenList[str]
@@ -45,18 +47,18 @@ class InspectionDocument(TypedDict, extra_items=JsonValue):
 def oxlint_override(document: OverrideDocument) -> OxlintOverride:
     return OxlintOverride(
         files=FrozenList(map(parse_glob, document.get("files", ()))),
-        rules=document.get("rules", EMPTY_MAPPING),
+        rules=document.get("rules", EMPTY_SETTINGS),
     )
 
 
 def oxlint_config(document: OxlintDocument) -> OxlintConfig:
     return OxlintConfig(
-        categories=document.get("categories", EMPTY_MAPPING),
-        rules=document.get("rules", EMPTY_MAPPING),
+        categories=document.get("categories", EMPTY_SETTINGS),
+        rules=document.get("rules", EMPTY_SETTINGS),
         overrides=FrozenList(
             map(oxlint_override, document.get("overrides", ())),
         ),
-        options=document.get("options", EMPTY_MAPPING),
+        options=document.get("options", EMPTY_SETTINGS),
         ignore_patterns=FrozenList(document.get("ignorePatterns", ())),
     )
 
@@ -110,7 +112,7 @@ class StrykerDocument(TypedDict, total=False, extra_items=JsonValue):
 def stryker_fields(document: StrykerDocument) -> StrykerFields:
     return StrykerFields(
         mutate=FrozenList(document.get("mutate", ())),
-        vitest=document.get("vitest", EMPTY_MAPPING),
+        vitest=document.get("vitest", EMPTY_SETTINGS),
         in_place=document.get("inPlace", False),
     )
 
@@ -121,7 +123,7 @@ class TsConfigDocument(TypedDict, total=False, extra_items=JsonValue):
 
 def ts_config(document: TsConfigDocument) -> TsConfig:
     return TsConfig(
-        compiler_options=document.get("compilerOptions", EMPTY_MAPPING),
+        compiler_options=document.get("compilerOptions", EMPTY_SETTINGS),
     )
 
 

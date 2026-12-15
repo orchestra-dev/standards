@@ -2,7 +2,12 @@ from dataclasses import field
 from typing import final
 lazy from collections.abc import Iterable, Iterator
 
-from std.collections import FrozenList, FrozenOrderedDict
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    Membership,
+    ReadableMapping,
+)
 from std.record import record
 from std.result import Result
 from std.schema import Malformed
@@ -10,7 +15,6 @@ from std.schema import Malformed
 from checks.base.exceptions import Issue
 from checks.base.schema import Records, Schema, decoded
 lazy from checks.base.catalog import Catalog
-lazy from checks.base.collections import Membership, ReadableMapping
 
 
 @final

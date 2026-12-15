@@ -1,5 +1,4 @@
-from checks.base.collections import ReadableMapping
-from std.collections import FrozenOrderedDict
+from std.collections import FrozenOrderedDict, ReadableMapping
 lazy from std.schema import JsonValue
 
 

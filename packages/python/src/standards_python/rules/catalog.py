@@ -12,8 +12,7 @@ from checks.base.exceptions import (
     read_python_key,
 )
 from checks.base.sides import Files
-from std.collections import FrozenList, FrozenOrderedSet
-lazy from checks.base.collections import Membership
+from std.collections import FrozenList, FrozenOrderedSet, Membership
 
 GUARDED_VENDOR_CALLS: Final = "guarded-vendor-calls"
 NO_COLLECTIONS_MODULE: Final = RuleId("no-collections-module")

@@ -7,9 +7,9 @@ from typing import Final, final
 lazy from collections.abc import Generator
 
 from std.record import record
+lazy from std.collections import ReadableMapping
 
 from checks.runtime.process import removed
-lazy from checks.base.collections import ReadableMapping
 
 PREFIX: Final = "checks-run-"
 TMPDIR: Final = "TMPDIR"

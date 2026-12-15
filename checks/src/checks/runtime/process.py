@@ -6,11 +6,10 @@ from subprocess import PIPE, STDOUT, CompletedProcess
 from typing import IO, Final, assert_never
 lazy from collections.abc import Iterable
 
-from std.collections import FrozenList, FrozenOrderedDict
+from std.collections import FrozenList, FrozenOrderedDict, ReadableMapping
 
 from checks.plan.declaration import Finished, Invocation, Tools
 from checks.plan.verdicts import NOT_STARTED
-lazy from checks.base.collections import ReadableMapping
 lazy from checks.plan.declaration import Command, Context, ProgramLookup
 
 type ProcessResult = CompletedProcess[str]

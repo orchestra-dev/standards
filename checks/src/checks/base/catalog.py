@@ -5,7 +5,13 @@ from re import DOTALL, Pattern
 from typing import Final, Protocol, final
 lazy from collections.abc import Iterable
 
-from std.collections import FrozenList, FrozenOrderedSet
+from std.collections import (
+    FrozenList,
+    FrozenOrderedSet,
+    Membership,
+    ReadableCollection,
+    ReadableSequence,
+)
 from std.record import record
 
 from checks.base.exceptions import (
@@ -29,11 +35,6 @@ from checks.base.exceptions import (
 )
 from checks.base.package_json import MANIFEST
 from checks.base.values import any_match
-lazy from checks.base.collections import (
-    Membership,
-    ReadableCollection,
-    ReadableSequence,
-)
 
 WORKFLOWS: Final = re.compile(r"workflows/[a-z0-9-]+(?:/SC\d+)?")
 DRIFT: Final = re.compile(r"drift:.*", DOTALL)
