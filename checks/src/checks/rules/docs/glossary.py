@@ -18,6 +18,7 @@ from std.collections import (
 )
 from std.record import record, stateful
 lazy from markdown_it.token import Token
+lazy from std.collections import OrderedSet
 
 from checks.base.guidance import generated
 from checks.base.values import summarized, text
@@ -203,7 +204,7 @@ def terms(tokens: Iterable[Token]) -> Iterator[Term]:
 
 
 def markdown_part(
-    token: Token, *, index: int, hidden: FrozenOrderedSet[int]
+    token: Token, *, index: int, hidden: OrderedSet[int]
 ) -> str | None:
     match token.type:
         case "text" if index in hidden:

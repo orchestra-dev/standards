@@ -6,7 +6,7 @@ from pathlib import Path
 from sys import float_info
 from tempfile import NamedTemporaryFile
 from time import process_time
-from typing import Final, Protocol, TypedDict, TypeGuard, Unpack, cast, final
+from typing import Final, Protocol, TypedDict, TypeGuard, cast, final
 lazy from collections.abc import Callable, Iterable, Iterator
 
 lazy import pytest
@@ -47,12 +47,6 @@ type Mutants = tuple[
     list[tuple[SourceFileMutationData, str, int | None]],
     dict[str, SourceFileMutationData],
 ]
-
-
-class StatsOptions(TypedDict, total=False, closed=True):
-    mutants_caught_by_type_checker: dict[str, FailedTypeCheckMutant] | None
-    apply_config_invalidation: bool
-    invalidate_stale_callers: bool
 
 
 class TestsByName[T](Protocol):
@@ -446,9 +440,21 @@ class CoverageRun:
         )
 
     def load(
-        self, runner: MutantRunner, **options: Unpack[StatsOptions]
+        self,
+        runner: MutantRunner,
+        *,
+        mutants_caught_by_type_checker: Mapping[str, FailedTypeCheckMutant]
+        | None = None,
+        apply_config_invalidation: object = False,
+        invalidate_stale_callers: object = True,
     ) -> None:
-        _ = options
+        # These options are for mutmut's native loader. The coverage request
+        # supplies the adapter's loading policy.
+        _ = (
+            mutants_caught_by_type_checker,
+            apply_config_invalidation,
+            invalidate_stale_callers,
+        )
         state().stats_time = 0.0
         if cached := read_dynamic(self.cache):
             load_dynamic(cached)

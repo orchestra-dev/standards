@@ -24,7 +24,7 @@ from checks.plan.declaration import (
     Context,
     Finished,
     Invocation,
-    OutputStreams,
+    MergedStreams,
     PerDefinition,
     UnreadableError,
     Whole,
@@ -136,7 +136,7 @@ def finished(
     out: str = "",
     err: str = "",
 ) -> Finished:
-    if invocation.streams is OutputStreams.MERGED:
+    if isinstance(invocation.streams, MergedStreams):
         return Finished(status=status, stdout=(out + err).encode())
     return Finished(status=status, stdout=out.encode(), stderr=err.encode())
 

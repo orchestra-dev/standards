@@ -1,12 +1,12 @@
 id: bool-field
 valid:
-  - 'interface Options { readonly mode: ReadMode; }'
-  - 'type Run = { readonly result: Result<boolean, Problem> };'
-  - 'type Check = { readonly predicate: () => boolean };'
-  - 'const readable: boolean = true;'
-  - 'const readable = Schema.Struct({ enabled: Schema.Boolean });'
+  - "interface Options { readonly mode: ReadMode; }"
+  - "type Run = { readonly result: Result<boolean, Problem> };"
+  - "type Check = { readonly predicate: () => boolean };"
+  - "const readable: boolean = true;"
+  - "const readable = Schema.Struct({ enabled: Schema.Boolean });"
 invalid:
-  - 'interface Options { readonly enabled: boolean; }'
-  - 'type Options = { readonly strict?: (boolean | null); };'
-  - 'class Options { readonly enabled: boolean = true; }'
-  - 'abstract class Options { abstract readonly enabled: boolean; }'
+  - "interface Options { readonly enabled: boolean; }"
+  - "type Options = { readonly strict?: (boolean | null); };"
+  - "class Options { readonly enabled: boolean = true; }"
+  - "abstract class Options { abstract readonly enabled: boolean; }"

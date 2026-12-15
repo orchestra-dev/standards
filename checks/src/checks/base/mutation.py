@@ -1,4 +1,3 @@
-from enum import Enum, auto
 from typing import Literal, final
 lazy from collections.abc import Callable, Iterable
 
@@ -79,9 +78,17 @@ class MutationPlan:
 type EffectiveCoverage = FrozenOrderedDict[str, FrozenList[str]]
 
 
-class MutationKeying(Enum):
-    IMMEDIATE = auto()
-    DEFERRED = auto()
+@final
+@record
+class ImmediateKeying: ...
+
+
+@final
+@record
+class DeferredKeying: ...
+
+
+type MutationKeying = ImmediateKeying | DeferredKeying
 
 
 @final
@@ -90,7 +97,7 @@ class MutationSelection:
     candidates: FrozenList[Candidate]
     effective: EffectiveCoverage | None
     execution: str
-    keying: MutationKeying = MutationKeying.IMMEDIATE
+    keying: MutationKeying = ImmediateKeying()
 
 
 type PlanMutations = Callable[[MutationSelection], MutationPlan]

@@ -1,6 +1,5 @@
 from contextlib import nullcontext
 from dataclasses import field, replace
-from enum import Enum, auto
 from functools import partial, reduce
 from math import ceil
 from os import pathsep
@@ -109,12 +108,13 @@ from checks.runtime.stream import Indexing, RunResult, check_line, emit
 from checks.runtime.units import (
     Batch,
     Checking,
+    ExternalStandards,
     Growing,
     NoLibrarian,
     Observations,
     Observing,
     Opened,
-    StandardsSource,
+    RepositoryStandards,
     attributed,
     definitions_in,
     file_ids,
@@ -244,17 +244,21 @@ class State:
     indexing: Indexing = field(default_factory=Indexing)
 
 
-class Execution(Enum):
-    FINISHED = auto()
-    TIMED_OUT = auto()
+@final
+@record
+class FinishedRun:
+    verdict: Verdict
+    logged: Logged | None = None
 
 
 @final
 @record
-class Ran:
+class TimedOutRun:
     verdict: Verdict
-    logged: Logged | None = None
-    execution: Execution = Execution.FINISHED
+    logged: Logged
+
+
+type Ran = FinishedRun | TimedOutRun
 
 
 @final
@@ -314,7 +318,9 @@ def pinned(
 def checking_of(check: Check, *, session: Session, language: str) -> Checking:
     home = Path(session.run.home)
     outside = outside_commit(root=repository_root(session), home=home)
-    tools = pinned(check.tools, session=session, toolchain=check.toolchain)
+    tools = pinned(
+        check.tools, session=session, toolchain=check.options.toolchain
+    )
     policy = (
         (("mutation-policy", MUTATION_POLICY),)
         if check.name == MUTATION
@@ -331,9 +337,9 @@ def checking_of(check: Check, *, session: Session, language: str) -> Checking:
             home=home,
             outside=outside,
         ),
-        standards_source=StandardsSource.EXTERNAL
+        standards_source=ExternalStandards()
         if outside is not None
-        else StandardsSource.IN_REPOSITORY,
+        else RepositoryStandards(),
         side=check.side,
         test_inputs=session.test_inputs if check.name == "test" else None,
     )
@@ -455,7 +461,7 @@ def commanded(
 ) -> Ran:
     missing = missing_of(context, command=command)
     if missing is not None:
-        return Ran(
+        return FinishedRun(
             verdict=Verdict(
                 status=Skipped(
                     reason=Reason(
@@ -469,7 +475,7 @@ def commanded(
     started = host.clock()
     status = process.logged(context.tools, command=command, log=log)
     verdict = verdict_of(status)
-    return Ran(
+    return FinishedRun(
         verdict=explained(verdict, log=logged(log)),
         logged=Logged(log=log, seconds=host.clock() - started),
     )
@@ -482,9 +488,9 @@ def stepped(host: Host, *, context: Context, name: str, run: WholeStep) -> Ran:
     verdict = run(context)
     match verdict.status:
         case Skipped():
-            return Ran(verdict=verdict)
+            return FinishedRun(verdict=verdict)
         case Passed() | Failed() | Flaky():
-            return Ran(
+            return FinishedRun(
                 verdict=explained(verdict, log=logged(log)),
                 logged=Logged(log=log, seconds=host.clock() - started),
             )
@@ -514,7 +520,7 @@ def executed(
     try:
         return attempted(host, context=context, check=check, chosen=chosen)
     except UnreadableError as unreadable:
-        return Ran(
+        return FinishedRun(
             verdict=Verdict(status=Failed(reason=Reason(text=str(unreadable)))),
             logged=Logged(
                 log=log_of(context, name=check.name),
@@ -544,7 +550,7 @@ def attempted(
                 command=placed,
             )
         case Verdict() as verdict:
-            return Ran(verdict=verdict)
+            return FinishedRun(verdict=verdict)
         case Whole(run=run):
             return stepped(host, context=context, name=check.name, run=run)
         case PerDefinition(run=run):
@@ -625,12 +631,11 @@ def budgeted(
 def over(logged: Logged, *, told: str, timing: Timing) -> Ran:
     if timing is Timing.REPORT:
         noted(logged.log, line=f"{UNMEASURED}: {told}")
-        return Ran(verdict=Verdict(status=Passed()), logged=logged)
+        return FinishedRun(verdict=Verdict(status=Passed()), logged=logged)
     noted(logged.log, line=told)
-    return Ran(
+    return TimedOutRun(
         verdict=Verdict(status=Failed(reason=Reason(text=told))),
         logged=logged,
-        execution=Execution.TIMED_OUT,
     )
 
 
@@ -966,7 +971,7 @@ def checked(state: State, check: Check, *, session: Session) -> State:
     slots = pool.slots(session.run.environment)
     claim = (
         pool.granted(slots, owned=1)
-        if check.jobs is JobAllocation.SHARED
+        if check.options.jobs is JobAllocation.SHARED
         else nullcontext(1)
     )
     with claim as jobs:
@@ -1013,7 +1018,9 @@ def batch_checked(
     ran = budgeted(
         session,
         budget=min(budget, remaining),
-        timing=check.timing if check.name != MUTATION else Timing.NORMAL,
+        timing=check.options.timing
+        if check.name != MUTATION
+        else Timing.NORMAL,
         log=log_of(context, name=check.name),
         attempt=partial(
             executed,
@@ -1024,7 +1031,7 @@ def batch_checked(
         ),
     )
     if (
-        ran.execution is Execution.TIMED_OUT
+        isinstance(ran, TimedOutRun)
         and deadline is not None
         and len(scopes) > 1
         and remaining > budget
@@ -1069,7 +1076,7 @@ def mutation_timed(
     verdict = ran.verdict
     if (
         ran.logged is None
-        or ran.execution is Execution.TIMED_OUT
+        or isinstance(ran, TimedOutRun)
         or not chosen.definitions
     ):
         return state

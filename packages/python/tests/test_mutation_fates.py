@@ -5,8 +5,8 @@ from typing import Final
 
 import pytest
 from checks.base.mutation import (
+    ImmediateKeying,
     KilledBy,
-    MutationKeying,
     MutationPlan,
     MutationSelection,
     Tally,
@@ -91,7 +91,7 @@ def test_work_selects_protocol_string_mutants_without_kept_fates(
     )
 
     def planned(selection: MutationSelection) -> MutationPlan:
-        assert selection.keying is MutationKeying.IMMEDIATE
+        assert isinstance(selection.keying, ImmediateKeying)
         assert FrozenList(each.key for each in selection.candidates) == names
         assert selection.effective == FrozenOrderedDict(
             (key, ("tests/test_app.py::test_value",)) for key in names

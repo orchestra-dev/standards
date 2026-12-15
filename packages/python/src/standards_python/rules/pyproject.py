@@ -24,19 +24,15 @@ class LayerCoverage(Enum):
     EXHAUSTIVE = auto()
 
 
-class WorkspaceSource(Enum):
-    EXTERNAL = auto()
-    MEMBER = auto()
-
-
-class GitSource(Enum):
-    OTHER = auto()
+class UvOrigin(Enum):
+    WORKSPACE = auto()
     GIT = auto()
 
 
-class VultureConfiguration(Enum):
-    ABSENT = auto()
-    DECLARED = auto()
+@final
+@record
+class VultureConfiguration:
+    pass
 
 
 @final
@@ -85,11 +81,17 @@ class Mutmut:
 
 @final
 @record
+class LayerSettings:
+    coverage: LayerCoverage = LayerCoverage.PARTIAL
+    layers: FrozenList[str] = field(default_factory=FrozenList)
+
+
+@final
+@record
 class ImportContract:
     kind: str | None = None
-    exhaustive: LayerCoverage = LayerCoverage.PARTIAL
     containers: FrozenList[ModuleName] = field(default_factory=FrozenList)
-    layers: FrozenList[str] = field(default_factory=FrozenList)
+    layer_settings: LayerSettings = field(default_factory=LayerSettings)
 
 
 @final
@@ -105,8 +107,9 @@ class ImportLinter:
 class UvSource:
     name: str
     path: PurePosixPath | None = None
-    workspace: WorkspaceSource = WorkspaceSource.EXTERNAL
-    git: GitSource = GitSource.OTHER
+    origins: FrozenOrderedSet[UvOrigin] = field(
+        default_factory=FrozenOrderedSet[UvOrigin]
+    )
 
 
 @final
@@ -131,7 +134,7 @@ class PythonTools:
     pytest_addopts: FrozenList[str] = field(default_factory=FrozenList)
     mutmut: Mutmut = field(default_factory=Mutmut)
     import_linter: ImportLinter = field(default_factory=ImportLinter)
-    vulture: VultureConfiguration = VultureConfiguration.ABSENT
+    vulture: VultureConfiguration | None = None
     uv_sources: FrozenList[UvSource] = field(default_factory=FrozenList)
 
 

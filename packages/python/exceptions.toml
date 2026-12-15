@@ -13,8 +13,8 @@ reason = "These callbacks match mutmut's positional generator APIs."
 [[exception]]
 path = "src/standards_python/languages/mutmut*runner.py"
 rule = "accept-abstract"
-names = ["install.create", "install_changes.mutated", "install_changes.mutated.combined", "configure_collection.timed_clean"]
-reason = "These callbacks preserve mutmut's required generator sets and pytest argument list."
+names = ["configure_collection.timed_clean"]
+reason = "This callback preserves mutmut's required pytest argument list."
 
 [[exception]]
 path = "src/standards_python/languages/mutmut_[pr][ru]*.py"

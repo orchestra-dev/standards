@@ -125,9 +125,17 @@ class Opened:
     part: Part
 
 
-class StandardsSource(Enum):
-    IN_REPOSITORY = auto()
-    EXTERNAL = auto()
+@final
+@record
+class RepositoryStandards: ...
+
+
+@final
+@record
+class ExternalStandards: ...
+
+
+type StandardsSource = RepositoryStandards | ExternalStandards
 
 
 class Observations(Enum):
@@ -142,7 +150,7 @@ class Checking:
     units: Units
     checkers: FrozenList[Checker]
     version: str
-    standards_source: StandardsSource = StandardsSource.IN_REPOSITORY
+    standards_source: StandardsSource = RepositoryStandards()
     side: Side | None = None
     test_inputs: str | None = None
 
@@ -382,7 +390,7 @@ def checker_symbol(checker: Checker, *, keys: Keys) -> Symbol | None:
 def rules_of(checking: Checking, *, keys: Keys) -> FrozenList[Rule] | Unknown:
     if (
         checking.units.tool is not None
-        or checking.standards_source is StandardsSource.EXTERNAL
+        or isinstance(checking.standards_source, ExternalStandards)
         or not checking.checkers
     ):
         return FrozenList((RuleTool(id=checking.units.tool or checking.check),))

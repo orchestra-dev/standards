@@ -70,7 +70,7 @@ def oxlint_inspection(document: InspectionDocument) -> OxlintInspection:
     return OxlintInspection(
         inheritance=(
             OxlintInheritance.EXTENDS_STANDARD
-            if document["extendsStandard"]
+            if document.get("extendsStandard")
             else OxlintInheritance.STANDALONE
         ),
         project=FrozenList(map(oxlint_config, document.get("project", ()))),
@@ -151,7 +151,7 @@ def lint_rules(documents: Iterable[RuleDocument]) -> FrozenList[LintRule]:
             value=document.get("value"),
             analysis=(
                 OxlintAnalysis.TYPE_AWARE
-                if document["type_aware"]
+                if document.get("type_aware")
                 else OxlintAnalysis.SYNTAX
             ),
         )

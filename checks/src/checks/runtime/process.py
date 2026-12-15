@@ -8,7 +8,14 @@ lazy from collections.abc import Iterable
 
 from std.collections import FrozenList, FrozenOrderedDict
 
-from checks.plan.declaration import Finished, Invocation, OutputStreams, Tools
+from checks.plan.declaration import (
+    SEPARATE_STREAMS,
+    Finished,
+    Invocation,
+    MergedStreams,
+    OutputStreams,
+    Tools,
+)
 from checks.plan.verdicts import NOT_STARTED
 lazy from checks.base.collections import ReadableMapping
 lazy from checks.plan.declaration import Command, Context, ProgramLookup
@@ -50,7 +57,7 @@ def started(invocation: Invocation) -> Finished:
 
 
 def spawned(invocation: Invocation, *, stdout: IO[bytes] | int) -> Finished:
-    merged = invocation.streams is OutputStreams.MERGED
+    merged = isinstance(invocation.streams, MergedStreams)
     try:
         done = subprocess.run(
             invocation.argv,
@@ -92,7 +99,7 @@ def invoked(
     argv: Iterable[str],
     cwd: str | None = None,
     env: ReadableMapping[str, str] | None = None,
-    streams: OutputStreams = OutputStreams.SEPARATE,
+    streams: OutputStreams = SEPARATE_STREAMS,
 ) -> Finished:
     return context.tools.run(
         Invocation(
@@ -116,7 +123,7 @@ def logged(tools: Tools, *, command: Command, log: str) -> int:
             argv=command.argv,
             cwd=command.cwd,
             env=command.env,
-            streams=OutputStreams.MERGED,
+            streams=MergedStreams(),
             output=log,
         ),
     )
@@ -133,7 +140,7 @@ def appended(
     env: ReadableMapping[str, str] | None = None,
 ) -> int:
     done = invoked(
-        context, argv=argv, cwd=cwd, env=env, streams=OutputStreams.MERGED
+        context, argv=argv, cwd=cwd, env=env, streams=MergedStreams()
     )
     kept(log, text=done.stdout)
     return done.status

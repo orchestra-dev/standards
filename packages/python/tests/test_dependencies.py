@@ -3,7 +3,7 @@ from typing import Final
 lazy from collections.abc import Iterable, Sequence
 
 from checks.base.git_index import Entry, Snapshot
-from std.collections import FrozenList, FrozenOrderedDict
+from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 
 from standards_python.rules.dependencies import (
     called_side,
@@ -18,7 +18,7 @@ from standards_python.rules.dependencies import (
     python_entries,
     requirement,
 )
-from standards_python.rules.pyproject import GitSource, UvSource
+from standards_python.rules.pyproject import UvOrigin, UvSource
 from tests.texts import (
     dependency_roots,
     entry_points,
@@ -61,7 +61,7 @@ own = { workspace = true }
     member = '[tool.uv.sources]\nOwn = { path = "../own" }\n'
     assert inherited_sources(member, root, "../..") == (
         UvSource(name="own", path=PurePosixPath("../own")),
-        UvSource(name="shared-lib", git=GitSource.GIT),
+        UvSource(name="shared-lib", origins=FrozenOrderedSet((UvOrigin.GIT,))),
         UvSource(name="near", path=PurePosixPath("../../libs/near")),
     )
 

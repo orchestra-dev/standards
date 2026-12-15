@@ -1,5 +1,4 @@
 from ast import AST, Import, ImportFrom, Module, stmt, walk
-from enum import Enum, auto
 from pathlib import PurePosixPath
 from typing import final, override
 lazy from collections.abc import Iterable, Iterator
@@ -11,16 +10,19 @@ from checks.base.modules import ModuleName, module_name
 from checks.base.values import posix
 
 
-class ModuleKind(Enum):
-    MODULE = auto()
-    PACKAGE = auto()
+@final
+@record
+class ModuleSource:
+    module: ModuleName
 
 
 @final
 @record
-class Source:
+class PackageSource:
     module: ModuleName
-    kind: ModuleKind = ModuleKind.MODULE
+
+
+type Source = ModuleSource | PackageSource
 
 
 def source(path: str) -> Source:
@@ -31,10 +33,8 @@ def source(path: str) -> Source:
             module = FrozenList(inside)
         case _:
             module = FrozenList(parts)
-    return Source(
-        module=ModuleName(parts=module),
-        kind=ModuleKind.PACKAGE if package else ModuleKind.MODULE,
-    )
+    name = ModuleName(parts=module)
+    return PackageSource(module=name) if package else ModuleSource(module=name)
 
 
 def resolve(node: ImportFrom, *, origin: Source) -> ModuleName:
@@ -42,7 +42,7 @@ def resolve(node: ImportFrom, *, origin: Source) -> ModuleName:
     if node.level == 0:
         return named
     return origin.module.parent(
-        node.level - 1 if origin.kind is ModuleKind.PACKAGE else node.level,
+        node.level - 1 if isinstance(origin, PackageSource) else node.level,
     ).child(named)
 
 

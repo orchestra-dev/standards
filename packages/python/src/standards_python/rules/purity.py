@@ -196,7 +196,9 @@ def layer_contracts(pyproject: Pyproject) -> FrozenList[ImportContract]:
 def contract_cores(contract: ImportContract) -> FrozenList[ModuleName]:
     layers = FrozenList(
         found.group()
-        for found in LAYER.finditer(next(reversed(contract.layers), ""))
+        for found in LAYER.finditer(
+            next(reversed(contract.layer_settings.layers), "")
+        )
     )
     return FrozenList(
         container.child(module_name(layer))

@@ -74,12 +74,14 @@ def exception_table(fields: ExceptionFields) -> ExceptionTable:
         path=table_path(fields.get("path")),
         rule=trimmed(fields.get("rule")),
         reason=trimmed(fields.get("reason")),
-        names=listed(fields["names"]) if "names" in fields else None,
-        binaries=listed(fields["binaries"]) if "binaries" in fields else None,
-        dependencies=listed(fields["dependencies"])
+        names=listed(fields.get("names")) if "names" in fields else None,
+        binaries=listed(fields.get("binaries"))
+        if "binaries" in fields
+        else None,
+        dependencies=listed(fields.get("dependencies"))
         if "dependencies" in fields
         else None,
-        count=table_count(fields["count"]) if "count" in fields else None,
+        count=table_count(fields.get("count")) if "count" in fields else None,
         unknown=FrozenList(key for key in fields if not known_field(key)),
     )
 
@@ -413,15 +415,20 @@ def workflow_step(step: Step) -> WorkflowStep:
     return WorkflowStep(run=step.get("run"), shell=step.get("shell"))
 
 
+def workflow_condition(job: Job) -> str | LiteralCondition | None:
+    match job.get("if"):
+        case True:
+            return LiteralCondition.ENABLED
+        case False:
+            return LiteralCondition.DISABLED
+        case expression:
+            return expression
+
+
 def workflow_job(job: Job) -> WorkflowJob:
-    condition = job.get("if")
-    if isinstance(condition, bool):
-        condition = (
-            LiteralCondition.ENABLED if condition else LiteralCondition.DISABLED
-        )
     return WorkflowJob(
         name=job.get("name"),
-        condition=condition,
+        condition=workflow_condition(job),
         shell=default_shell(job.get("defaults")),
         steps=FrozenList(map(workflow_step, job.get("steps", ()))),
     )

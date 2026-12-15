@@ -54,6 +54,7 @@ from checks.languages.shared import (
 )
 from checks.plan.declaration import (
     Check,
+    CheckOptions,
     Command,
     JobAllocation,
     MutationPrecision,
@@ -751,7 +752,7 @@ def types(context: Context, *, files: ReadableSequence[str]) -> Check:
         checkers=checkers_of(typed),
         units=units.TYPES,
         tools=FrozenList(("BASEDPYRIGHT",)),
-        toolchain=Toolchain.PINNED,
+        options=CheckOptions(toolchain=Toolchain.PINNED),
         shipped=standard_unless(context, section="[tool.basedpyright]"),
     )
 
@@ -960,7 +961,7 @@ def tests(context: Context) -> FrozenList[Check]:
             run=tested,
             checkers=checkers_of(tested),
             units=units.TESTS,
-            toolchain=Toolchain.PINNED,
+            options=CheckOptions(toolchain=Toolchain.PINNED),
         ),
     ))
 
@@ -1368,9 +1369,11 @@ def mutation(
             units=units.mutation(
                 FrozenList(path for path in sources if path not in shell),
             ),
-            jobs=JobAllocation.SHARED,
-            timing=Timing.REPORT,
-            toolchain=Toolchain.PINNED,
+            options=CheckOptions(
+                jobs=JobAllocation.SHARED,
+                timing=Timing.REPORT,
+                toolchain=Toolchain.PINNED,
+            ),
         ),
     ))
 
@@ -1793,9 +1796,11 @@ def imports(context: Context) -> FrozenList[Check]:
             checkers=checkers_of(imports),
             units=units.IMPORTS,
             tools=FrozenList(("IMPORT_LINTER",)),
-            toolchain=Toolchain.PINNED
-            if environment is ImportEnvironment.LOCKED
-            else Toolchain.SYSTEM,
+            options=CheckOptions(
+                toolchain=Toolchain.PINNED
+                if environment is ImportEnvironment.LOCKED
+                else Toolchain.SYSTEM
+            ),
         ),
     ))
 

@@ -4,8 +4,8 @@ from std.collections import FrozenList
 
 from checks.base.imports import (
     ImportStatement,
-    ModuleKind,
-    Source,
+    ModuleSource,
+    PackageSource,
     imported,
     resolve,
     source,
@@ -14,22 +14,22 @@ from checks.base.modules import module_name
 
 
 def test_a_source_names_the_module_its_path_holds() -> None:
-    assert source("src/checks/base/imports.py") == Source(
+    assert source("src/checks/base/imports.py") == ModuleSource(
         module=module_name("checks.base.imports"),
     )
-    assert source("src/checks/base/__init__.py") == Source(
+    assert source("src/checks/base/__init__.py") == PackageSource(
         module=module_name("checks.base"),
-        kind=ModuleKind.PACKAGE,
     )
-    assert source("tests/test_core.py") == Source(
+    assert source("tests/test_core.py") == ModuleSource(
         module=module_name("tests.test_core"),
     )
-    assert source("tests/__init__.py") == Source(
+    assert source("tests/__init__.py") == PackageSource(
         module=module_name("tests"),
-        kind=ModuleKind.PACKAGE,
     )
-    assert source("tool.py") == Source(module=module_name("tool"))
-    assert source("lib/src/app.py") == Source(module=module_name("lib.src.app"))
+    assert source("tool.py") == ModuleSource(module=module_name("tool"))
+    assert source("lib/src/app.py") == ModuleSource(
+        module=module_name("lib.src.app")
+    )
 
 
 def first(text: str) -> ImportFrom:
@@ -39,8 +39,8 @@ def first(text: str) -> ImportFrom:
 
 
 def test_a_relative_import_resolves_against_its_module() -> None:
-    module = Source(module=module_name("app.core.part"))
-    package = Source(module=module_name("app.core"), kind=ModuleKind.PACKAGE)
+    module = ModuleSource(module=module_name("app.core.part"))
+    package = PackageSource(module=module_name("app.core"))
     assert str(resolve(first("from os import path"), origin=module)) == "os"
     assert str(resolve(first("from . import x"), origin=module)) == "app.core"
     assert (
@@ -66,7 +66,7 @@ def test_every_import_yields_its_statement_module_and_members() -> None:
     assert isinstance(nested, If)
     (inner,) = nested.body
     assert FrozenList(
-        imported(tree, origin=Source(module=module_name("app.core"))),
+        imported(tree, origin=ModuleSource(module=module_name("app.core"))),
     ) == (
         ImportStatement(
             statement=plain,
