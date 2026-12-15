@@ -29,9 +29,7 @@ lazy from standards_python.rules.type_applications import IndexSymbols
 
 @final
 class Indexed:
-    def __init__(
-        self, *, text: str, tree: Module, kinds: SymbolKinds
-    ) -> None:
+    def __init__(self, *, text: str, tree: Module, kinds: SymbolKinds) -> None:
         self.text = text
         self.tree = tree
         self.kinds = kinds
