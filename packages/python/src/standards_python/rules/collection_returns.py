@@ -1,6 +1,37 @@
-import ast
+from ast import (
+    AnnAssign,
+    Assign,
+    AsyncFunctionDef,
+    AsyncWith,
+    Attribute,
+    BinOp,
+    BitOr,
+    Call,
+    ClassDef,
+    Constant,
+    Dict,
+    DictComp,
+    Expr,
+    For,
+    FunctionDef,
+    GeneratorExp,
+    If,
+    List,
+    ListComp,
+    Name,
+    Return,
+    SetComp,
+    Subscript,
+    Try,
+    TryStar,
+    Tuple,
+    With,
+    iter_child_nodes,
+    walk,
+)
 from itertools import pairwise
 from typing import Final
+lazy from ast import AST, Module, expr, stmt
 lazy from collections.abc import Iterable, Iterator
 
 from checks.base.guidance import Guided, Topic
@@ -32,32 +63,31 @@ MATERIALIZERS: Final = FrozenOrderedSet((
     ("std.collections", "FrozenOrderedDict"),
     ("std.collections", "FrozenOrderedSet"),
 ))
-VARIADIC_TUPLE_ARGUMENTS: Final = 2
 STREAM_TYPES: Final = FrozenOrderedSet(("Iterable", "Iterator", "Generator"))
 
 
-def materializer(node: ast.expr, *, kinds: SymbolKinds) -> bool:
+def materializer(node: expr, *, kinds: SymbolKinds) -> bool:
     fact = kinds.resolve(node)
     return fact is not None and (fact.module, fact.name) in MATERIALIZERS
 
 
-def producer(annotation: ast.expr | None, *, kinds: SymbolKinds) -> bool:
+def producer(annotation: expr | None, *, kinds: SymbolKinds) -> bool:
     match annotation:
         case None:
             return True
-        case ast.BinOp(left=left, op=ast.BitOr(), right=right):
+        case BinOp(left=left, op=BitOr(), right=right):
             return producer(left, kinds=kinds) or producer(right, kinds=kinds)
-        case ast.Subscript(value=base, slice=parameters):
+        case Subscript(value=base, slice=parameters):
             fact = kinds.resolve(base)
             if fact is not None and (fact.module, fact.name) == (
                 "builtins",
                 "tuple",
             ):
-                return isinstance(parameters, ast.Tuple) and (
-                    len(parameters.elts) == VARIADIC_TUPLE_ARGUMENTS
-                    and isinstance(final := parameters.elts[-1], ast.Constant)
-                    and final.value is Ellipsis
-                )
+                match parameters:
+                    case Tuple(elts=[_, Constant(value=tail)]):
+                        return tail is Ellipsis
+                    case _:
+                        return False
             return producer(base, kinds=kinds)
         case _:
             fact = kinds.resolve(annotation)
@@ -78,18 +108,13 @@ def borrowed(function: Function, *, kinds: SymbolKinds) -> bool:
     )
 
 
-def comprehended(node: ast.expr | None, *, kinds: SymbolKinds) -> bool:
+def comprehended(node: expr | None, *, kinds: SymbolKinds) -> bool:
     match node:
-        case ast.ListComp() | ast.DictComp() | ast.SetComp():
+        case ListComp() | DictComp() | SetComp():
             return True
-        case ast.Call(
+        case Call(
             func=factory,
-            args=[
-                ast.GeneratorExp()
-                | ast.ListComp()
-                | ast.DictComp()
-                | ast.SetComp()
-            ],
+            args=[GeneratorExp() | ListComp() | DictComp() | SetComp()],
             keywords=[],
         ):
             return materializer(factory, kinds=kinds)
@@ -97,61 +122,59 @@ def comprehended(node: ast.expr | None, *, kinds: SymbolKinds) -> bool:
             return False
 
 
-def returned(node: ast.AST, *, kinds: SymbolKinds) -> Iterator[ast.Return]:
+def returned(node: AST, *, kinds: SymbolKinds) -> Iterator[Return]:
     match node:
-        case ast.Return(value=value) if comprehended(value, kinds=kinds):
+        case Return(value=value) if comprehended(value, kinds=kinds):
             yield node
         case (
-            ast.FunctionDef()
-            | ast.AsyncFunctionDef()
-            | ast.ClassDef()
-            | ast.With()
-            | ast.AsyncWith()
-            | ast.Try()
-            | ast.TryStar()
+            FunctionDef()
+            | AsyncFunctionDef()
+            | ClassDef()
+            | With()
+            | AsyncWith()
+            | Try()
+            | TryStar()
         ):
             pass
         case _:
-            for child in ast.iter_child_nodes(node):
+            for child in iter_child_nodes(node):
                 yield from returned(child, kinds=kinds)
 
 
-def filled_by(node: ast.stmt) -> str | None:
+def filled_by(node: stmt) -> str | None:
     match node:
-        case ast.If(body=[body], orelse=[]):
+        case If(body=[body], orelse=[]):
             return filled_by(body)
-        case ast.Expr(
-            value=ast.Call(
-                func=ast.Attribute(
-                    value=ast.Name(id=name), attr="append" | "extend" | "add"
+        case Expr(
+            value=Call(
+                func=Attribute(
+                    value=Name(id=name), attr="append" | "extend" | "add"
                 )
             )
         ):
             return name
-        case ast.Assign(targets=[ast.Subscript(value=ast.Name(id=name))]):
+        case Assign(targets=[Subscript(value=Name(id=name))]):
             return name
         case _:
             return None
 
 
-def empty_accumulator(node: ast.stmt, *, kinds: SymbolKinds) -> str | None:
+def empty_accumulator(node: stmt, *, kinds: SymbolKinds) -> str | None:
     match node:
         case (
-            ast.Assign(
-                targets=[ast.Name(id=name)],
-                value=ast.List(elts=[]) | ast.Dict(keys=[]),
+            Assign(
+                targets=[Name(id=name)],
+                value=List(elts=[]) | Dict(keys=[]),
             )
-            | ast.AnnAssign(
-                target=ast.Name(id=name),
-                value=ast.List(elts=[]) | ast.Dict(keys=[]),
+            | AnnAssign(
+                target=Name(id=name),
+                value=List(elts=[]) | Dict(keys=[]),
             )
         ):
             return name
         case (
-            ast.Assign(targets=[ast.Name(id=name)], value=ast.Call() as create)
-            | ast.AnnAssign(
-                target=ast.Name(id=name), value=ast.Call() as create
-            )
+            Assign(targets=[Name(id=name)], value=Call() as create)
+            | AnnAssign(target=Name(id=name), value=Call() as create)
         ) if (
             not create.args
             and not create.keywords
@@ -162,11 +185,11 @@ def empty_accumulator(node: ast.stmt, *, kinds: SymbolKinds) -> str | None:
             return None
 
 
-def returned_name(value: ast.expr | None, *, kinds: SymbolKinds) -> str | None:
+def returned_name(value: expr | None, *, kinds: SymbolKinds) -> str | None:
     match value:
-        case ast.Name(id=name):
+        case Name(id=name):
             return name
-        case ast.Call(func=factory, args=[ast.Name(id=name)], keywords=[]) if (
+        case Call(func=factory, args=[Name(id=name)], keywords=[]) if (
             materializer(factory, kinds=kinds)
         ):
             return name
@@ -175,20 +198,20 @@ def returned_name(value: ast.expr | None, *, kinds: SymbolKinds) -> str | None:
 
 
 def accumulated(
-    body: Iterable[ast.stmt], *, kinds: SymbolKinds
-) -> Iterator[ast.Return]:
+    body: Iterable[stmt], *, kinds: SymbolKinds
+) -> Iterator[Return]:
     neighbors = pairwise(body)
     for (initial, _), (loop, result) in pairwise(neighbors):
         match loop, result:
-            case ast.For(body=[fill], orelse=[]), ast.Return(value=value):
+            case For(body=[fill], orelse=[]), Return(value=value):
                 name = empty_accumulator(initial, kinds=kinds)
                 if (
                     name is not None
                     and name == filled_by(fill)
                     and name == returned_name(value, kinds=kinds)
                     and sum(
-                        isinstance(use, ast.Name) and use.id == name
-                        for use in ast.walk(loop)
+                        isinstance(use, Name) and use.id == name
+                        for use in walk(loop)
                     )
                     == 1
                 ):
@@ -197,25 +220,22 @@ def accumulated(
                 pass
 
 
-def collected(
-    function: Function, *, kinds: SymbolKinds
-) -> Iterator[ast.Return]:
+def collected(function: Function, *, kinds: SymbolKinds) -> Iterator[Return]:
     for statement in function.body:
         yield from returned(statement, kinds=kinds)
     yield from accumulated(function.body, kinds=kinds)
 
 
-def producers(tree: ast.Module, *, kinds: SymbolKinds) -> Iterator[Function]:
-    return (
-        node
-        for node in ast.walk(tree)
-        if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef)
-        and producer(node.returns, kinds=kinds)
-        and not borrowed(node, kinds=kinds)
-    )
+def producers(tree: Module, *, kinds: SymbolKinds) -> Iterator[Function]:
+    for node in walk(tree):
+        if isinstance(node, FunctionDef | AsyncFunctionDef) and (
+            producer(node.returns, kinds=kinds)
+            and not borrowed(node, kinds=kinds)
+        ):
+            yield node
 
 
-def findings(tree: ast.Module, *, kinds: SymbolKinds) -> Iterator[Finding]:
+def findings(tree: Module, *, kinds: SymbolKinds) -> Iterator[Finding]:
     return (
         guided_finding(
             result,
