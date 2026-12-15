@@ -21,7 +21,7 @@ from librarian.shell.infrastructure.outcome_notes.transport import (
 from pygit2 import Oid
 from std.collections import FrozenList, FrozenOrderedDict
 from std.record import stateful
-from std.result import Err, catching
+from std.result import Err, Ok, catching, value
 lazy from librarian.shell.infrastructure.outcome_notes.plans import OutcomePlan
 
 from checks.plan.declaration import Finished, Invocation
@@ -66,10 +66,10 @@ def inferred_scope(origin: str, *, commit: str) -> str | None:
     )
     if github is None:
         return None
-    try:
-        number = open_number(commit, repository=github.group(1))
-    except CommandError, OSError, ResolutionError:
-        return None
+    found = catching(CommandError, OSError, ResolutionError)(open_number)(
+        commit, repository=github.group(1)
+    )
+    number = value(found | Ok(None))
     return f"pr/{number}" if number is not None else None
 
 
@@ -94,16 +94,16 @@ def bounded_run(
     remote = SnapshotRemote(
         repository=repo, remote=ORIGIN, environment=shell.environment
     )
-    try:
-        refs = remote.refs(
-            MAIN,
-            MAIN_REF,
-            MAIN_BACKUP,
-            "refs/notes/librarian-outcomes-pr/*",
-            "refs/librarian/outcome-leases/*",
-        )
-    except OSError:
+    found = catching(OSError)(remote.refs)(
+        MAIN,
+        MAIN_REF,
+        MAIN_BACKUP,
+        "refs/notes/librarian-outcomes-pr/*",
+        "refs/librarian/outcome-leases/*",
+    )
+    if isinstance(found, Err):
         return local_run(shell, mode=mode)
+    refs = found.value
     if not any(ref != MAIN for ref in refs):
         return shell, True
     scope = selected_scope(shell, mode=mode, main=refs.get(MAIN), origin=origin)

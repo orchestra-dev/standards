@@ -15,7 +15,7 @@ from pygit2 import Commit, GitError, Signature
 from pygit2.enums import FileMode
 from std.collections import FrozenList, FrozenOrderedDict
 from std.record import stateful
-from std.result import Err
+from std.result import Err, Ok, catching, value
 lazy from pygit2 import IndexEntry, Oid
 lazy from std.collections import OrderedSequence
 
@@ -48,10 +48,9 @@ class Proof:
 
 
 def pr_number(shell: Shell, *, mode: ProofMode) -> int | None:
-    try:
-        scope = outcome_scope(shell.environment)
-    except ValueError:
-        return None
+    scope = value(
+        catching(ValueError)(outcome_scope)(shell.environment) | Ok(None)
+    )
     if scope is None:
         return None
     if mode is ProofMode.PUBLISH:
@@ -85,10 +84,10 @@ def proof_at(
     inputs: OrderedSequence[Input],
     mode: ProofMode,
 ) -> Proof | None:
-    try:
-        return candidate(shell, number=number, inputs=inputs, mode=mode)
-    except GitError, KeyError, OSError, ValueError:
-        return None
+    found = catching(GitError, KeyError, OSError, ValueError)(candidate)(
+        shell, number=number, inputs=inputs, mode=mode
+    )
+    return value(found | Ok(None))
 
 
 def candidate(
@@ -159,23 +158,21 @@ def read_only(shell: Shell, *, number: int) -> Shell:
     )
 
 
+@catching(GitError, KeyError, OSError, ValueError)
 def reused(proof: Proof) -> bool:
-    try:
-        match proof.remote.fetch_tips(
-            (proof.refs.get(proof.ref),),
-            at=proof.refs,
-            watching=FrozenList(proof.refs),
-        ):
-            case [tip]:
-                found = proof.remote.repository.get(tip)
-                return (
-                    found is not None
-                    and found.peel(Commit).message == proof.message
-                )
-            case _:
-                return False
-    except GitError, KeyError, OSError, ValueError:
-        return False
+    match proof.remote.fetch_tips(
+        (proof.refs.get(proof.ref),),
+        at=proof.refs,
+        watching=FrozenList(proof.refs),
+    ):
+        case [tip]:
+            found = proof.remote.repository.get(tip)
+            return (
+                found is not None
+                and found.peel(Commit).message == proof.message
+            )
+        case _:
+            return False
 
 
 def exact_sources(proof: Proof, *, shell: Shell) -> bool:
@@ -196,15 +193,13 @@ def exact_sources(proof: Proof, *, shell: Shell) -> bool:
     )
 
 
+@catching(GitError, KeyError, OSError, ValueError)
 def published(proof: Proof) -> bool:
     repo = proof.remote.repository
-    try:
-        tree = repo.TreeBuilder().write()
-        commit = repo.create_commit(
-            None, RECORDER, RECORDER, proof.message, tree, []
-        )
-        return proof.remote.replace_refs(
-            at=proof.refs, updates=FrozenOrderedDict.of({proof.ref: commit})
-        )
-    except GitError, KeyError, OSError, ValueError:
-        return False
+    tree = repo.TreeBuilder().write()
+    commit = repo.create_commit(
+        None, RECORDER, RECORDER, proof.message, tree, []
+    )
+    return proof.remote.replace_refs(
+        at=proof.refs, updates=FrozenOrderedDict.of({proof.ref: commit})
+    )

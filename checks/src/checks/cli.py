@@ -612,10 +612,15 @@ def publish_complete(
         and after is not None
         and before.message == after.message
         and queue_proof.exact_sources(before, shell=shell)
-        and queue_proof.published(before)
     ):
-        _ = shell.tell("checks verify: published complete pass for the queue\n")
-        return 0
+        match queue_proof.published(before):
+            case Ok(value=True):
+                _ = shell.tell(
+                    "checks verify: published complete pass for the queue\n"
+                )
+                return 0
+            case _:
+                pass
     _ = shell.tell("checks verify: could not publish a complete queue pass\n")
     return 2
 
@@ -639,7 +644,11 @@ def verify(shell: Shell, *, proof_mode: ProofMode | None) -> int:
         proof = proof_for(
             shell, number=candidate_number, parts=parts, mode=ProofMode.REUSE
         )
-        if proof is not None and queue_proof.reused(proof):
+        if (
+            proof is not None
+            and isinstance(reused := queue_proof.reused(proof), Ok)
+            and reused.value
+        ):
             elapsed = shell.clock() - started
             _ = shell.write(
                 f"checks verify: reused complete pass without per-unit planning ({elapsed:.2f}s)\n"
