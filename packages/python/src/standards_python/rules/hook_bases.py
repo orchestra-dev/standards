@@ -1,8 +1,14 @@
 from ast import AST, ClassDef, Import, ImportFrom, parse, walk
 from typing import Final
-lazy from collections.abc import Iterator, Mapping, Sequence
+lazy from collections.abc import Iterator
 
-from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.collections import (
+    FrozenOrderedDict,
+    FrozenOrderedSet,
+    OrderedMapping,
+    OrderedSequence,
+    OrderedSet,
+)
 lazy from checks.base import ast_grep
 
 from standards_python.rules.data_index import imported_module
@@ -31,7 +37,7 @@ def own_names(node: AST, *, package: str) -> Iterator[str]:
             pass
 
 
-def own_bases(path: str, *, text: str) -> FrozenOrderedSet[tuple[int, int]]:
+def own_bases(path: str, *, text: str) -> OrderedSet[tuple[int, int]]:
     tree = parse(text, filename=path)
     package = package_of(path)
     owned = FrozenOrderedSet(
@@ -47,17 +53,21 @@ def own_bases(path: str, *, text: str) -> FrozenOrderedSet[tuple[int, int]]:
 
 
 def from_own_package(
-    matched: Sequence[ast_grep.Match],
+    matched: OrderedSequence[ast_grep.Match],
     *,
-    sources: Mapping[str, str],
-) -> FrozenList[ast_grep.Match]:
+    sources: OrderedMapping[str, str],
+) -> Iterator[ast_grep.Match]:
     hooked = FrozenOrderedSet(
         match.path for match in matched if match.rule == OWN_HOOK_BASE
     )
     owned = FrozenOrderedDict(
-        (path, own_bases(path, text=sources.get(path, ""))) for path in hooked
+        (
+            path,
+            own_bases(path.as_posix(), text=sources.get(path.as_posix(), "")),
+        )
+        for path in hooked
     )
-    return FrozenList(
+    return (
         match
         for match in matched
         if match.rule != OWN_HOOK_BASE

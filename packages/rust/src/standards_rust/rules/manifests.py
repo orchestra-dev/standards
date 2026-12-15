@@ -1,6 +1,6 @@
 from pathlib import PurePosixPath
 from typing import Final, final
-lazy from collections.abc import Iterator, Sequence
+lazy from collections.abc import Iterable, Iterator
 
 from checks.base.values import absolute, normalized
 from std.collections import (
@@ -21,6 +21,7 @@ from standards_rust.rules.cargo import (
     TargetPayload,
 )
 from standards_rust.rules.config import (
+    BuildScript,
     CargoManifest,
     CargoPackageTable,
     CargoTarget,
@@ -28,7 +29,12 @@ from standards_rust.rules.config import (
     Dependencies,
     Dependency,
     FromWorkspace,
+    OrdinaryTarget,
+    ProcMacroTarget,
     Publish,
+    PublishPolicy,
+    TargetDiscovery,
+    WorkspaceDependency,
 )
 
 MANIFEST: Final = "Cargo.toml"
@@ -99,7 +105,7 @@ def discovered(
 
 
 def kinds(target: CargoTarget, *, default: str) -> FrozenList[str]:
-    if target.proc_macro:
+    if isinstance(target, ProcMacroTarget):
         return FrozenList(("proc-macro",))
     return target.crate_types or FrozenList((default,))
 
@@ -113,9 +119,11 @@ class Target:
 
 
 def library(name: str, *, member: Member) -> Iterator[Target]:
-    automatic = package_of(member.manifest).automatic.get("autolib", True)
-    found = automatic and LIBRARY in member.files
-    table = member.manifest.lib or (CargoTarget() if found else None)
+    automatic = package_of(member.manifest).automatic.get(
+        "autolib", TargetDiscovery.AUTOMATIC
+    )
+    found = automatic is TargetDiscovery.AUTOMATIC and LIBRARY in member.files
+    table = member.manifest.lib or (OrdinaryTarget() if found else None)
     if table is not None:
         yield Target(
             name=table.name
@@ -141,7 +149,8 @@ def automatic(
     ))
     return (
         found
-        if package.automatic.get(section.auto, True)
+        if package.automatic.get(section.auto, TargetDiscovery.AUTOMATIC)
+        is TargetDiscovery.AUTOMATIC
         else FrozenOrderedDict()
     )
 
@@ -179,8 +188,13 @@ def declared(
 
 def build_script(member: Member) -> Iterator[Target]:
     build = package_of(member.manifest).build
-    given = build if build is not None else BUILD in member.files
-    if script := BUILD if given is True else given:
+    script = (
+        BUILD
+        if build is BuildScript.DEFAULT
+        or (build is None and BUILD in member.files)
+        else build
+    )
+    if isinstance(script, PurePosixPath):
         yield Target(
             name="build-script-build",
             path=script,
@@ -219,7 +233,7 @@ def dependency_paths(
     spec: Dependency,
     shared: Dependencies,
 ) -> Iterator[PurePosixPath]:
-    if not spec.workspace:
+    if not isinstance(spec, WorkspaceDependency):
         yield from located(folder, spec=spec)
     elif (workspace_spec := shared.get(name)) is not None:
         yield from located(root, spec=workspace_spec)
@@ -249,14 +263,14 @@ def published(
     package: CargoPackageTable,
     *,
     workspace: CargoWorkspace,
-) -> Sequence[str] | None:
+) -> FrozenList[str] | None:
     value = package.publish
     chosen: Publish = (
         workspace.publish if isinstance(value, FromWorkspace) else value
     )
-    if chosen is True:
+    if chosen is PublishPolicy.UNRESTRICTED:
         return None
-    return () if chosen is False else chosen
+    return FrozenList() if chosen is PublishPolicy.DISABLED else chosen
 
 
 def standards_of(package: CargoPackageTable) -> PackageMetadata | None:
@@ -302,7 +316,7 @@ def metadata(
     root: str,
     *,
     manifest: CargoManifest,
-    members: Sequence[Member],
+    members: Iterable[Member],
     target: str | None,
 ) -> Result[MetadataPayload, Malformed]:
     workspace = workspace_of(manifest)

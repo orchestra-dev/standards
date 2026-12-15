@@ -1,12 +1,16 @@
 from functools import partial
 from typing import Final
-lazy from collections.abc import Mapping, Sequence
 
 from checks.languages.shared import standard_run, standard_wanted
 from checks.runtime.markup import decode_xml
 from pydantic import TypeAdapter, ValidationError
 from standards_testkit.helpers import ok
-from std.collections import FrozenList, FrozenOrderedDict
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    ReadableMapping,
+    ReadableSequence,
+)
 from std.result import Ok, Result, catching
 from std.schema import Malformed
 lazy from checks.base.exceptions import Exceptions
@@ -31,6 +35,7 @@ from standards_rust.rules.cargo import (
 )
 from standards_rust.rules.core_crates import CoreRun
 from standards_rust.rules.evidence import MutantsRun
+from standards_rust.rules.verdicts import RunCompletion
 lazy from standards_rust.rules.cargo import CompilerMessage
 lazy from standards_rust.rules.clippy import ClippyConfig
 lazy from standards_rust.rules.layering import Layers
@@ -68,7 +73,7 @@ def cargo_known(text: str) -> Records:
     return staged(partial(cargo_wanted, text))
 
 
-def policy_run(asked: Policy, texts: Mapping[str, str]) -> Outcome:
+def policy_run(asked: Policy, texts: ReadableMapping[str, str]) -> Outcome:
     standard = rust.STANDARD_POLICY
     held = staged(
         partial(standard_wanted, asked, standard=standard, found=texts),
@@ -99,10 +104,10 @@ def compiler_messages(text: str) -> FrozenList[CompilerMessage]:
 
 
 def api_run(
-    documented: Sequence[str | None],
+    documented: ReadableSequence[str | None],
     exceptions: Exceptions,
     *,
-    completed: bool = False,
+    completed: RunCompletion = RunCompletion.INCOMPLETE,
 ) -> Outcome:
     return ok(
         api.run(
@@ -115,7 +120,7 @@ def api_run(
 
 
 def cargo_records(
-    lines: Sequence[str],
+    lines: ReadableSequence[str],
 ) -> FrozenList[Artifact | CompilerMessage]:
     text = "\n".join(lines)
     return ok(cargo.cargo_records(text, records=cargo_known(text)))
@@ -127,7 +132,7 @@ def nextest_run(report: str) -> evidence.NextestRun:
 
 def flaky_run(
     report: str,
-    listings: Mapping[str, str],
+    listings: ReadableMapping[str, str],
     exceptions: Exceptions,
 ) -> Outcome:
     return ok(
@@ -155,7 +160,7 @@ def core_run(
     metadata: CargoMetadata,
     diagnostics: str | None,
     *,
-    completed: bool,
+    completed: RunCompletion,
 ) -> CoreRun:
     return CoreRun(
         metadata=metadata,

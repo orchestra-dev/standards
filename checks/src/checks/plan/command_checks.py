@@ -6,15 +6,21 @@ from pathlib import PurePosixPath
 from re import Match
 from shlex import join
 from typing import Final, final
-lazy from collections.abc import Iterator, Sequence
+lazy from collections.abc import Iterable, Iterator
 
-from std.collections import FrozenList, FrozenOrderedSet, OrderedSet
+from std.collections import (
+    FrozenList,
+    FrozenOrderedSet,
+    Membership,
+    OrderedSequence,
+    OrderedSet,
+)
 from std.record import record
 from std.result import Err, Result
 from std.schema import Malformed
 
 from checks.base.pins import PinName, is_pin
-from checks.plan.units import PerPart, Units
+from checks.plan.units import PartScope, PerPart, Units
 lazy from checks.base.pins import Pins
 
 CHECKS_TOML: Final = "checks.toml"
@@ -64,12 +70,21 @@ class CommandChecks:
 
 @final
 @record
+class InvalidPlace:
+    text: str
+
+
+type Place = PurePosixPath | InvalidPlace
+
+
+@final
+@record
 class CommandCheckTable:
     name: str | None = None
     command: FrozenList[str] | None = None
     tools: FrozenList[str] | None = field(default_factory=FrozenList)
-    reads: FrozenList[str] | None = field(default_factory=FrozenList)
-    paths: FrozenList[str] | None = field(default_factory=FrozenList)
+    reads: FrozenList[Place] | None = field(default_factory=FrozenList)
+    paths: FrozenList[Place] | None = field(default_factory=FrozenList)
     packages: FrozenList[str] | None = field(default_factory=FrozenList)
     unknown: FrozenList[str] = field(default_factory=FrozenList)
 
@@ -91,7 +106,7 @@ class ChecksFile:
     tables: FrozenList[str] = field(default_factory=FrozenList)
 
 
-def unknown_keys(keys: Sequence[str], *, known: OrderedSet[str]) -> str:
+def unknown_keys(keys: Iterable[str], *, known: OrderedSet[str]) -> str:
     return ", ".join(sorted(key for key in keys if key not in known))
 
 
@@ -112,7 +127,7 @@ def unknown_problem(where: str, *, unknown: str, known: str) -> str:
     return f"{where} has unknown keys: {unknown}; fix: remove them, keeping {known}"
 
 
-def texts(value: Sequence[str] | None) -> FrozenList[str] | None:
+def texts(value: OrderedSequence[str] | None) -> FrozenList[str] | None:
     return FrozenList(value) if value is not None and all(value) else None
 
 
@@ -123,33 +138,37 @@ def place(text: str) -> PurePosixPath | None:
     return pure
 
 
-def places(value: Sequence[str] | None) -> FrozenList[PurePosixPath]:
-    return FrozenList(
-        found
-        for text in texts(value) or ()
-        if (found := place(text)) is not None
+def places(value: OrderedSequence[str] | None) -> Iterator[Place] | None:
+    named = texts(value)
+    return (
+        (place(text) or InvalidPlace(text=text) for text in named)
+        if named is not None
+        else None
     )
+
+
+def located(value: Iterable[Place] | None) -> Iterator[PurePosixPath]:
+    return (path for path in value or () if isinstance(path, PurePosixPath))
 
 
 def place_problems(
     where: str,
     *,
     key: str,
-    value: Sequence[str] | None,
+    value: OrderedSequence[Place] | None,
     example: str,
 ) -> Iterator[str]:
-    named = texts(value)
-    if named is None:
+    if value is None:
         yield f'{where} {key} {STRINGS}, such as `{key} = ["{example}"]`'
         return
     yield from (
         (
-            f"{where} {key} names `{text}`, which is no folder or file; fix:"
+            f"{where} {key} names `{path.text}`, which is no folder or file; fix:"
             " name a folder or a file by its relative path, without globs,"
             f" such as `{example}`"
         )
-        for text in named
-        if place(text) is None
+        for path in value
+        if isinstance(path, InvalidPlace)
     )
 
 
@@ -158,7 +177,7 @@ def package_problems(
     *,
     fields: CommandCheckTable,
     language: str,
-    packages: Sequence[str] | None,
+    packages: Membership[str] | None,
 ) -> Iterator[str]:
     named = texts(fields.packages) or FrozenList()
     if not named:
@@ -179,7 +198,9 @@ def package_problems(
     )
 
 
-def tool_problems(where: str, *, value: Sequence[str] | None) -> Iterator[str]:
+def tool_problems(
+    where: str, *, value: OrderedSequence[str] | None
+) -> Iterator[str]:
     tools = texts(value)
     if tools is None:
         yield f'{where} tools {STRINGS}, such as `tools = ["NODE"]`'
@@ -197,7 +218,7 @@ def tool_problems(where: str, *, value: Sequence[str] | None) -> Iterator[str]:
 def command_problems(
     where: str,
     *,
-    command: Sequence[str] | None,
+    command: OrderedSequence[str] | None,
 ) -> Iterator[str]:
     words = texts(command)
     if not words:
@@ -219,7 +240,7 @@ def command_check_problems(
     *,
     fields: CommandCheckTable,
     language: str,
-    packages: Sequence[str] | None,
+    packages: Membership[str] | None,
 ) -> Iterator[str]:
     if unknown := unknown_keys(fields.unknown, known=COMMAND_CHECK_KEYS):
         yield unknown_problem(
@@ -258,8 +279,8 @@ def parse_command_check(fields: CommandCheckTable) -> CommandCheck:
         tools=FrozenList(
             tool for tool in texts(fields.tools) or () if is_pin(tool)
         ),
-        reads=places(fields.reads),
-        paths=places(fields.paths),
+        reads=FrozenList(located(fields.reads)),
+        paths=FrozenList(located(fields.paths)),
         packages=texts(fields.packages) or FrozenList(),
     )
 
@@ -268,7 +289,7 @@ def repeats(
     where: str,
     *,
     fields: CommandCheckTable,
-    earlier: Sequence[str],
+    earlier: Membership[str | None],
 ) -> FrozenList[str]:
     repeat = (
         f"{where} repeats the name `{fields.name}`; fix:"
@@ -281,7 +302,7 @@ def load(
     document: Result[ChecksFile, Malformed] | None,
     *,
     language: str,
-    packages: Sequence[str] | None,
+    packages: Membership[str] | None,
 ) -> CommandChecks:
     if isinstance(document, Err):
         problem = f"{CHECKS_TOML}: {document.error.message}; fix: correct the TOML there"
@@ -339,8 +360,8 @@ def pin(found: Match[str], *, check: CommandCheck, pins: Pins) -> str:
     return found.group()
 
 
-def argv(check: CommandCheck, *, pins: Pins) -> FrozenList[str]:
-    return FrozenList(
+def argv(check: CommandCheck, *, pins: Pins) -> Iterator[str]:
+    return (
         PIN.sub(partial(pin, check=check, pins=pins), word)
         for word in check.command
     )
@@ -349,7 +370,7 @@ def argv(check: CommandCheck, *, pins: Pins) -> FrozenList[str]:
 def units_of(check: CommandCheck) -> Units:
     return Units(
         grain=PerPart(
-            whole=bool(check.reads),
+            scope=PartScope.WHOLE if check.reads else PartScope.PART,
             paths=check.paths,
             reads=check.reads,
         ),
@@ -357,5 +378,20 @@ def units_of(check: CommandCheck) -> Units:
     )
 
 
-def nameable(packages: Sequence[str], *, named: bool) -> FrozenList[str] | None:
-    return FrozenList(packages) if named else None
+@final
+@record
+class WholeProject: ...
+
+
+@final
+@record
+class NamedPackages: ...
+
+
+type CommandCheckScope = WholeProject | NamedPackages
+
+
+def nameable(
+    packages: Iterable[str], *, scope: CommandCheckScope
+) -> FrozenList[str] | None:
+    return FrozenList(packages) if isinstance(scope, NamedPackages) else None

@@ -2,9 +2,9 @@ import re
 from dataclasses import replace
 from pathlib import PurePosixPath
 from typing import Final, final
-lazy from collections.abc import Mapping, Sequence
+lazy from collections.abc import Iterable, Iterator
 
-from std.collections import FrozenList, FrozenOrderedDict
+from std.collections import FrozenList, FrozenOrderedDict, ReadableMapping
 from std.record import record
 from std.result import Err, Ok, Result, collected
 from std.schema import Malformed
@@ -41,11 +41,13 @@ ACTIONLINT_ERROR: Final[Schema[ActionlintError]] = Schema(
 )
 
 
-def reported_lines(errors: str) -> FrozenList[str]:
-    return FrozenList(line for line in errors.splitlines() if line)
+def reported_lines(errors: str) -> Iterator[str]:
+    return (line for line in errors.splitlines() if line)
 
 
-def wanted(errors: str, *, files: Mapping[str, str]) -> FrozenList[Wanted]:
+def wanted(
+    errors: str, *, files: ReadableMapping[str, str]
+) -> FrozenList[Wanted]:
     return FrozenList((
         *(
             Wanted(schema=ACTIONLINT_ERROR, text=line)
@@ -74,7 +76,7 @@ def reported(error: ActionlintError) -> str:
 
 
 def step_findings(
-    files: Mapping[str, str],
+    files: ReadableMapping[str, str],
     *,
     records: Records,
 ) -> FrozenList[StepFinding]:
@@ -103,32 +105,38 @@ def step_findings(
 def stale(
     exceptions: Exceptions,
     *,
-    errors: Sequence[ActionlintError],
-    steps: Sequence[StepFinding],
+    errors: Iterable[ActionlintError],
+    steps: Iterable[StepFinding],
 ) -> FrozenList[Issue]:
-    return stale_exceptions(
-        FrozenList(
-            entry
-            for entry in exceptions.entries
-            if entry.rule.startswith("workflows/")
-        ),
-        found=FrozenList((
-            *(
-                Finding(path=error.filepath, rule=rule_of(error), item=UNNAMED)
-                for error in errors
+    return FrozenList(
+        stale_exceptions(
+            FrozenList(
+                entry
+                for entry in exceptions.entries
+                if entry.rule.startswith("workflows/")
             ),
-            *(
-                Finding(path=str(step.path), rule=step.rule, item=UNNAMED)
-                for step in steps
-            ),
-        )),
+            found=FrozenList((
+                *(
+                    Finding(
+                        path=PurePosixPath(error.filepath),
+                        rule=rule_of(error),
+                        item=UNNAMED,
+                    )
+                    for error in errors
+                ),
+                *(
+                    Finding(path=step.path, rule=step.rule, item=UNNAMED)
+                    for step in steps
+                ),
+            )),
+        )
     )
 
 
 def run(
     errors: str,
     *,
-    files: Mapping[str, str],
+    files: ReadableMapping[str, str],
     exceptions: Exceptions,
     records: Records,
 ) -> Result[Outcome, Malformed]:

@@ -1,11 +1,17 @@
 from dataclasses import replace
 from pathlib import PurePosixPath
 from typing import Final
-lazy from collections.abc import Mapping, Sequence
 
 import pytest
 from markdown_it import MarkdownIt
-from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    FrozenOrderedSet,
+    ReadableMapping,
+    ReadableSequence,
+)
+lazy from std.collections import OrderedMapping
 
 from checks.rules.docs.doc_links import (
     SOURCE_BREAK,
@@ -22,22 +28,24 @@ FILES: Final = ("README.md", "docs/guide.md", "docs/image.png")
 GUIDE: Final = "# What's new?\n"
 
 
-def keyed(texts: Mapping[str, str]) -> FrozenOrderedDict[PurePosixPath, str]:
+def keyed(
+    texts: ReadableMapping[str, str],
+) -> OrderedMapping[PurePosixPath, str]:
     return FrozenOrderedDict(
         (PurePosixPath(path), text) for path, text in texts.items()
     )
 
 
 def checked(
-    texts: Mapping[str, str],
+    texts: ReadableMapping[str, str],
     prefix: str = "",
     *,
-    files: Sequence[str] = FILES,
+    files: ReadableSequence[str] = FILES,
 ) -> Outcome:
     return run(scope_of(files, prefix=prefix), texts=keyed(texts))
 
 
-def read(texts: Mapping[str, str], prefix: str = "") -> FrozenList[str]:
+def read(texts: ReadableMapping[str, str], prefix: str = "") -> FrozenList[str]:
     scope = scope_of(FILES, prefix=prefix)
     return FrozenList(
         FrozenOrderedSet(
@@ -73,7 +81,7 @@ def test_relative_files_directories_and_heading_anchors_resolve() -> None:
         ),
     })
 
-    assert read(FrozenOrderedDict()) == ("README.md", "docs/guide.md")
+    assert read(FrozenOrderedDict[str, str]()) == ("README.md", "docs/guide.md")
     assert read(texts) == ("README.md", "docs/guide.md")
     assert checked(texts).status == 0
 

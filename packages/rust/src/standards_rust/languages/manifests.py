@@ -1,7 +1,6 @@
 from pathlib import Path, PurePosixPath
-lazy from collections.abc import Mapping
 
-from std.collections import FrozenList, FrozenOrderedSet
+from std.collections import FrozenList, FrozenOrderedSet, ReadableMapping
 from std.result import Err, Ok, Result, collected
 from std.schema import Malformed
 
@@ -78,7 +77,7 @@ def payload(
 def described(
     project: str,
     *,
-    environment: Mapping[str, str],
+    environment: ReadableMapping[str, str],
 ) -> Result[MetadataPayload, Malformed] | None:
     root = Path(project).absolute()
     target = environment.get("CARGO_TARGET_DIR")

@@ -1,7 +1,7 @@
 from typing import Final
 
 from checks.rules.repository.policy import Policy
-from standards_testkit.helpers import entry
+from standards_testkit.helpers import entry, posix_paths
 from std.collections import FrozenList, FrozenOrderedDict
 
 from standards_rust.rules.catalog import RUST_RULES
@@ -46,7 +46,7 @@ def test_required_external_value_has_a_file_scoped_exception() -> None:
         Policy(
             configuration=RUST,
             standards="/std",
-            files=FrozenList(("vendor.rs", "internal.rs")),
+            files=posix_paths(("vendor.rs", "internal.rs")),
         ),
         FrozenOrderedDict.of({
             "vendor.rs": source,
@@ -171,7 +171,7 @@ def test_the_policy_reports_an_assert_over_an_inequality() -> None:
         Policy(
             configuration=RUST,
             standards="/std",
-            files=FrozenList(("src/lib.rs",)),
+            files=posix_paths(("src/lib.rs",)),
         ),
         FrozenOrderedDict.of({
             "src/lib.rs": "fn f() { assert!(left != right); }",

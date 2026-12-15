@@ -1,4 +1,3 @@
-from collections.abc import Mapping
 from typing import Final
 
 import pytest
@@ -7,7 +6,7 @@ from standards_testkit.helpers import PINS, STANDARDS, ok
 from std.collections import FrozenList, FrozenOrderedDict
 from std.result import Err, Ok
 
-from checks.plan.tools import Tool, at_pin, cache_parts, mismatch
+from checks.plan.tools import CachePlatform, Tool, at_pin, cache_parts, mismatch
 from checks.runtime.decoder import decode_env
 from checks.runtime.pins import decode_pins
 
@@ -27,7 +26,7 @@ def test_tools_env_decodes_into_every_version_it_pins() -> None:
 
 def test_each_pin_reads_its_own_line_of_tools_env() -> None:
     text = (STANDARDS / "tools.env").read_text(encoding="utf-8")
-    assert ok(decode_env(text, Mapping[str, str])) == PINS.versions()
+    assert ok(decode_env(text, dict[str, str])) == PINS.versions()
 
 
 def test_tools_env_pinning_another_tool_is_invalid() -> None:
@@ -92,9 +91,11 @@ def test_windows_caches_under_the_local_app_data() -> None:
         "LOCALAPPDATA": "/local",
         "XDG_CACHE_HOME": "/xdg",
     })
-    found = cache_parts(variables, home="/home", windows=True)
+    found = cache_parts(variables, home="/home", platform=CachePlatform.WINDOWS)
     assert found == ("/local", "standards")
-    assert cache_parts(variables, home="/home", windows=False) == (
+    assert cache_parts(
+        variables, home="/home", platform=CachePlatform.POSIX
+    ) == (
         "/xdg",
         "standards",
     )
@@ -103,9 +104,12 @@ def test_windows_caches_under_the_local_app_data() -> None:
 def test_without_a_cache_variable_the_cache_is_in_the_home() -> None:
     empty = FrozenOrderedDict.of({"LOCALAPPDATA": "", "XDG_CACHE_HOME": ""})
     expected = ("/home", ".cache", "standards")
-    assert cache_parts(empty, home="/home", windows=True) == expected
+    assert (
+        cache_parts(empty, home="/home", platform=CachePlatform.WINDOWS)
+        == expected
+    )
     assert cache_parts(
         FrozenOrderedDict.of({"LOCALAPPDATA": "/local"}),
         home="/home",
-        windows=False,
+        platform=CachePlatform.POSIX,
     ) == (expected)

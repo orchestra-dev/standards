@@ -1,11 +1,11 @@
-from collections.abc import Mapping, Sequence
 from dataclasses import replace
 from pathlib import PurePosixPath
 from typing import Final, NotRequired, TypedDict
+lazy from collections.abc import Iterable
 
 from std.collections import FrozenList, FrozenOrderedDict
 from std.decode import Recoverable
-from std.schema import JsonValue, TomlValue
+from std.schema import FrozenJsonValue, JsonValue, TomlValue
 
 from checks.base.ast_grep import (
     Item,
@@ -32,11 +32,13 @@ from checks.plan.command_checks import (
     ChecksFile,
     CommandCheckTable,
     EndToEndTable,
+    places,
     relative_path,
 )
 from checks.plan.parts import PART_KEYS, SPECS, PartsFile, PartTable, UnfitSpecs
 from checks.rules.repository.markdown import Specs
 from checks.rules.repository.run_steps import (
+    LiteralCondition,
     Workflow,
     WorkflowJob,
     WorkflowStep,
@@ -51,22 +53,20 @@ class ExceptionFields(TypedDict, total=False, extra_items=TomlValue):
     path: Recoverable[str]
     rule: Recoverable[str]
     reason: Recoverable[str]
-    names: Recoverable[Sequence[str]]
-    binaries: Recoverable[Sequence[str]]
-    dependencies: Recoverable[Sequence[str]]
+    names: Recoverable[FrozenList[str]]
+    binaries: Recoverable[FrozenList[str]]
+    dependencies: Recoverable[FrozenList[str]]
     count: Recoverable[int]
 
 
 class ExceptionDocument(TypedDict, total=False, extra_items=TomlValue):
-    exception: Sequence[Recoverable[ExceptionFields]]
+    exception: FrozenList[Recoverable[ExceptionFields]]
 
 
 def listed(
-    value: Sequence[str] | None,
-    *,
-    given: bool,
-) -> FrozenList[str] | None:
-    return FrozenList(value or ()) if given else None
+    value: Iterable[str] | None,
+) -> FrozenList[str]:
+    return FrozenList(value or ())
 
 
 def exception_table(fields: ExceptionFields) -> ExceptionTable:
@@ -74,13 +74,14 @@ def exception_table(fields: ExceptionFields) -> ExceptionTable:
         path=table_path(fields.get("path")),
         rule=trimmed(fields.get("rule")),
         reason=trimmed(fields.get("reason")),
-        names=listed(fields.get("names"), given="names" in fields),
-        binaries=listed(fields.get("binaries"), given="binaries" in fields),
-        dependencies=listed(
-            fields.get("dependencies"),
-            given="dependencies" in fields,
-        ),
-        count=table_count(fields.get("count"), given="count" in fields),
+        names=listed(fields.get("names")) if "names" in fields else None,
+        binaries=listed(fields.get("binaries"))
+        if "binaries" in fields
+        else None,
+        dependencies=listed(fields.get("dependencies"))
+        if "dependencies" in fields
+        else None,
+        count=table_count(fields.get("count")) if "count" in fields else None,
         unknown=FrozenList(key for key in fields if not known_field(key)),
     )
 
@@ -100,10 +101,10 @@ PartFields: Final = TypedDict(
     {
         "language": Recoverable[str],
         "path": Recoverable[str],
-        "checks": Recoverable[Sequence[str]],
-        "test-env": Recoverable[Sequence[str]],
-        "test-files": Recoverable[Sequence[str]],
-        "test-trees": Recoverable[Sequence[str]],
+        "checks": Recoverable[FrozenList[str]],
+        "test-env": Recoverable[FrozenList[str]],
+        "test-files": Recoverable[FrozenList[str]],
+        "test-trees": Recoverable[FrozenList[str]],
     },
     total=False,
     extra_items=TomlValue,
@@ -111,11 +112,11 @@ PartFields: Final = TypedDict(
 
 
 class PartDocument(TypedDict, total=False, extra_items=TomlValue):
-    part: Sequence[Recoverable[PartFields]]
+    part: FrozenList[Recoverable[PartFields]]
     specs: Recoverable[str]
 
 
-def optional(value: Sequence[str] | None) -> FrozenList[str] | None:
+def optional[T](value: Iterable[T] | None) -> FrozenList[T] | None:
     return FrozenList(value) if value is not None else None
 
 
@@ -125,7 +126,7 @@ def part_table(fields: PartFields) -> PartTable:
         path=relative_path(fields.get(PATH)),
         checks=optional(fields.get("checks", ())),
         test_env=optional(fields.get("test-env", ())),
-        test_files=optional(fields.get("test-files", ())),
+        test_file_variables=optional(fields.get("test-files", ())),
         test_trees=optional(fields.get("test-trees", ())),
         unknown=FrozenList(key for key in fields if key not in PART_KEYS),
     )
@@ -153,11 +154,11 @@ def parts_file(document: PartDocument) -> PartsFile:
 
 class CommandCheckFields(TypedDict, total=False, extra_items=TomlValue):
     name: Recoverable[str]
-    command: Recoverable[Sequence[str]]
-    tools: Recoverable[Sequence[str]]
-    reads: Recoverable[Sequence[str]]
-    paths: Recoverable[Sequence[str]]
-    packages: Recoverable[Sequence[str]]
+    command: Recoverable[FrozenList[str]]
+    tools: Recoverable[FrozenList[str]]
+    reads: Recoverable[FrozenList[str]]
+    paths: Recoverable[FrozenList[str]]
+    packages: Recoverable[FrozenList[str]]
 
 
 class EndToEndFields(TypedDict, total=False, extra_items=TomlValue):
@@ -165,8 +166,8 @@ class EndToEndFields(TypedDict, total=False, extra_items=TomlValue):
 
 
 class ChecksDocument(TypedDict, total=False, extra_items=TomlValue):
-    check: Sequence[Recoverable[CommandCheckFields]]
-    e2e: Sequence[Recoverable[EndToEndFields]]
+    check: FrozenList[Recoverable[CommandCheckFields]]
+    e2e: FrozenList[Recoverable[EndToEndFields]]
 
 
 def command_check_table(fields: CommandCheckFields) -> CommandCheckTable:
@@ -174,8 +175,8 @@ def command_check_table(fields: CommandCheckFields) -> CommandCheckTable:
         name=fields.get("name"),
         command=optional(fields.get("command")),
         tools=optional(fields.get("tools", ())),
-        reads=optional(fields.get("reads", ())),
-        paths=optional(fields.get("paths", ())),
+        reads=optional(places(fields.get("reads", FrozenList[str]()))),
+        paths=optional(places(fields.get("paths", FrozenList[str]()))),
         packages=optional(fields.get("packages", ())),
         unknown=FrozenList(
             key for key in fields if key not in COMMAND_CHECK_KEYS
@@ -205,57 +206,45 @@ def checks_file(document: ChecksDocument) -> ChecksFile:
 
 
 class WorkspacePackages(TypedDict, total=False, extra_items=JsonValue):
-    packages: Sequence[str]
+    packages: FrozenList[str]
 
 
 class PackageStandards(TypedDict, total=False, extra_items=JsonValue):
-    layer: JsonValue
+    layer: FrozenJsonValue
 
 
 class PackageDocument(TypedDict, total=False, extra_items=JsonValue):
     name: Recoverable[str]
     standards: Recoverable[PackageStandards]
     version: str
-    workspaces: Sequence[str] | WorkspacePackages
-    imports: Recoverable[Mapping[str, JsonValue]]
-    dependencies: Recoverable[Mapping[str, JsonValue]]
-    devDependencies: Recoverable[Mapping[str, JsonValue]]
-
-
-def workspace_patterns(
-    workspaces: Sequence[str] | WorkspacePackages,
-) -> FrozenList[str]:
-    if isinstance(workspaces, Mapping):
-        return FrozenList(workspaces.get("packages", ()))
-    return FrozenList(workspaces)
-
-
-def table(
-    value: Mapping[str, JsonValue] | None,
-) -> FrozenOrderedDict[str, JsonValue]:
-    return (
-        FrozenOrderedDict.of(value)
-        if value is not None
-        else FrozenOrderedDict()
-    )
+    workspaces: FrozenList[str] | WorkspacePackages
+    imports: Recoverable[FrozenOrderedDict[str, FrozenJsonValue]]
+    dependencies: Recoverable[FrozenOrderedDict[str, FrozenJsonValue]]
+    devDependencies: Recoverable[FrozenOrderedDict[str, FrozenJsonValue]]
 
 
 def package_manifest(document: PackageDocument) -> PackageManifest:
     standards = document.get("standards") or PackageStandards()
+    workspaces = document.get("workspaces")
+    patterns = (
+        workspaces.get("packages")
+        if isinstance(workspaces, dict)
+        else workspaces
+    )
     return PackageManifest(
         name=document.get("name"),
         layer=standards.get("layer"),
-        workspaces=workspace_patterns(document.get("workspaces", ())),
-        imports=table(document.get("imports")),
-        dependencies=table(document.get("dependencies")),
-        dev_dependencies=table(document.get("devDependencies")),
+        workspaces=patterns or FrozenList(),
+        imports=document.get("imports") or FrozenOrderedDict(),
+        dependencies=document.get("dependencies") or FrozenOrderedDict(),
+        dev_dependencies=document.get("devDependencies") or FrozenOrderedDict(),
     )
 
 
 class RuleMatcher(TypedDict, total=False, extra_items=JsonValue):
     kind: str
-    any: Sequence[RuleMatcher]
-    all: Sequence[RuleMatcher]
+    any: FrozenList[RuleMatcher]
+    all: FrozenList[RuleMatcher]
 
 
 class RuleDefinition(TypedDict, extra_items=JsonValue):
@@ -375,7 +364,7 @@ class Defaults(TypedDict, total=False, extra_items=JsonValue):
 Job: Final = TypedDict(
     "Job",
     {
-        "steps": Sequence[Step],
+        "steps": FrozenList[Step],
         "defaults": Defaults,
         "name": str,
         "uses": str,
@@ -387,29 +376,31 @@ Job: Final = TypedDict(
 
 class Runs(TypedDict, total=False, extra_items=JsonValue):
     using: str
-    steps: Sequence[Step]
+    steps: FrozenList[Step]
 
 
 class Trigger(TypedDict, total=False, extra_items=JsonValue):
-    workflows: str | Sequence[str]
+    workflows: str | FrozenList[str]
 
 
 type Triggers = (
     str
-    | Sequence[str]
-    | Mapping[str, Trigger | Sequence[Mapping[str, str]] | None]
+    | FrozenList[str]
+    | FrozenOrderedDict[
+        str, Trigger | FrozenList[FrozenOrderedDict[str, str]] | None
+    ]
 )
 
 
 class StepFile(TypedDict, total=False, extra_items=JsonValue):
     name: str
     on: Triggers
-    jobs: Mapping[str, Job]
+    jobs: FrozenOrderedDict[str, Job]
     defaults: Defaults
     runs: Runs
 
 
-def trigger_events(on: Triggers) -> FrozenList[str]:
+def trigger_events(on: Iterable[str]) -> FrozenList[str]:
     return FrozenList((on,)) if isinstance(on, str) else FrozenList(on)
 
 
@@ -422,10 +413,20 @@ def workflow_step(step: Step) -> WorkflowStep:
     return WorkflowStep(run=step.get("run"), shell=step.get("shell"))
 
 
+def workflow_condition(job: Job) -> str | LiteralCondition | None:
+    match job.get("if"):
+        case True:
+            return LiteralCondition.ENABLED
+        case False:
+            return LiteralCondition.DISABLED
+        case expression:
+            return expression
+
+
 def workflow_job(job: Job) -> WorkflowJob:
     return WorkflowJob(
         name=job.get("name"),
-        condition=job.get("if"),
+        condition=workflow_condition(job),
         shell=default_shell(job.get("defaults")),
         steps=FrozenList(map(workflow_step, job.get("steps", ()))),
     )

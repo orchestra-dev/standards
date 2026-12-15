@@ -1,6 +1,6 @@
 from pathlib import PurePath, PurePosixPath
 from typing import Final
-lazy from collections.abc import Sequence
+lazy from collections.abc import Iterable
 
 from checks.base.values import Finding
 from std.collections import FrozenList, FrozenOrderedSet
@@ -11,6 +11,7 @@ lazy from checks.base.schema import Records
 from standards_rust.rules.cargo import (
     CompilerMessage,
     DiagnosticSpan,
+    PrimarySpan,
     cargo_records,
     relative,
 )
@@ -22,7 +23,9 @@ EMITTED: Final = ("warning emitted", "warnings emitted")
 
 
 def primary(message: Diagnostic) -> DiagnosticSpan | None:
-    return next((span for span in message.spans if span.is_primary), None)
+    return next(
+        (span for span in message.spans if isinstance(span, PrimarySpan)), None
+    )
 
 
 def compiler_messages(
@@ -48,7 +51,7 @@ def tally(message: Diagnostic) -> bool:
     )
 
 
-def rendered_messages(messages: Sequence[CompilerMessage]) -> str:
+def rendered_messages(messages: Iterable[CompilerMessage]) -> str:
     return "".join(
         FrozenOrderedSet(
             found.message.rendered or ""
@@ -79,7 +82,7 @@ def clippy_finding(
 def clippy_findings(
     root: str,
     *,
-    messages: Sequence[CompilerMessage],
+    messages: Iterable[CompilerMessage],
 ) -> FrozenList[Finding]:
     return FrozenList(
         FrozenOrderedSet(

@@ -2,15 +2,22 @@ import re
 from dataclasses import field, replace
 from pathlib import PurePosixPath
 from re import Match
-from typing import Final, final
-lazy from collections.abc import Iterator, Mapping, Sequence
+from typing import Final, final, override
+lazy from collections.abc import Iterable, Iterator
 
-from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
-from std.record import record
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    FrozenOrderedSet,
+    ReadableMapping,
+)
+from std.record import stateful
 from std.result import Ok
+lazy from std.collections import OrderedMapping
 
 from checks.base import ast_grep, values
 from checks.base.catalog import validate
+from checks.base.comments import ParseStatus
 from checks.base.exceptions import (
     COMMENT,
     EXCEPTION_DOCUMENT,
@@ -47,45 +54,68 @@ def is_source(configuration: Configuration, *, file: str) -> bool:
 def project_paths(
     configuration: Configuration,
     *,
-    files: Sequence[str],
+    files: Iterable[PurePosixPath],
 ) -> FrozenList[str]:
     return FrozenList(
         FrozenOrderedSet((
             EXCEPTIONS,
             *configuration.project,
-            *(file for file in files if is_source(configuration, file=file)),
+            *(
+                file
+                for file in map(str, files)
+                if is_source(configuration, file=file)
+            ),
         )),
     )
 
 
 @final
-@record
+@stateful
 class Policy:
     configuration: Configuration
     standards: str
-    files: FrozenList[str]
+    files: FrozenList[PurePosixPath]
     resolved: FrozenOrderedDict[str, str] = field(
         default_factory=FrozenOrderedDict,
     )
     ignored: FrozenList[str] = field(default_factory=FrozenList)
+
+    def _values(self) -> FrozenList[object]:
+        return FrozenList((
+            self.configuration,
+            self.standards,
+            self.files,
+            self.resolved,
+            self.ignored,
+        ))
+
+    @override
+    def __eq__(self, other: object) -> bool:
+        if isinstance(other, Policy):
+            return self._values() == other._values()
+        return NotImplemented
+
+    @override
+    def __hash__(self) -> int:
+        return hash(self._values())
 
 
 def asked(
     configuration: Configuration,
     *,
     standards: str,
-    files: Sequence[str],
-    resolved: Mapping[str, str] | None,
+    files: Iterable[str],
+    resolved: ReadableMapping[str, str] | None,
     taken: git_index.Taken,
 ) -> Policy:
     return Policy(
         configuration=configuration,
         standards=standards,
-        files=FrozenList(files),
-        resolved=FrozenOrderedDict.of(
-            resolved or FrozenOrderedDict[str, str]()
+        files=FrozenList(map(PurePosixPath, files)),
+        resolved=FrozenOrderedDict(
+            resolved.items() if resolved is not None else ()
         ),
-        ignored=project_ignored(taken.value)
+        ignored=FrozenList(project_ignored(taken.value))
         if isinstance(taken, Ok)
         else FrozenList(),
     )
@@ -98,7 +128,7 @@ def shared_path(policy: Policy, *, path: str) -> str:
 def snapshot_of(
     policy: Policy,
     *,
-    texts: Mapping[str, str],
+    texts: ReadableMapping[str, str],
     records: Records,
 ) -> Snapshot:
     project = FrozenOrderedDict(
@@ -131,7 +161,7 @@ def definition_files(
     policy: Policy,
     *,
     exceptions: Exceptions,
-) -> FrozenOrderedDict[str, RuleKey]:
+) -> OrderedMapping[str, RuleKey]:
     banned = FrozenList(
         entry.rule
         for entry in exceptions.entries
@@ -145,7 +175,9 @@ def definition_files(
             ),
             *FrozenOrderedSet(
                 PurePosixPath(rule).parent.as_posix()
-                for rule in ast_grep.rules(policy.files).configs
+                for rule in ast_grep.rules(
+                    FrozenList(map(str, policy.files))
+                ).configs
             ),
         )),
         banned=banned,
@@ -165,8 +197,8 @@ def paths(policy: Policy, *, exceptions: Exceptions) -> FrozenList[str]:
     ))
 
 
-def ignored(policy: Policy) -> FrozenList[Issue]:
-    return FrozenList(
+def ignored(policy: Policy) -> Iterator[Issue]:
+    return (
         Issue(
             location=path,
             message=(
@@ -181,9 +213,10 @@ def ignored(policy: Policy) -> FrozenList[Issue]:
 def stale_drift(
     exceptions: Exceptions,
     *,
-    found: Sequence[Issue],
-) -> FrozenList[Issue]:
-    return FrozenList(
+    found: Iterable[Issue],
+) -> Iterator[Issue]:
+    findings = FrozenList(found)
+    return (
         Issue(
             location=f"{EXCEPTIONS} ({entry.path}, {entry.rule})",
             message="matches no drift; fix: remove the entry",
@@ -192,12 +225,12 @@ def stale_drift(
         if entry.rule.startswith("drift:")
         and not any(
             entry.covers(issue.rule, path=issue.location, item=UNNAMED)
-            for issue in found
+            for issue in findings
         )
     )
 
 
-def debug_tag_issues(sources: Mapping[str, Source]) -> Iterator[Issue]:
+def debug_tag_issues(sources: ReadableMapping[str, Source]) -> Iterator[Issue]:
     yield from (
         Issue(
             location=f"{file}:{line}",
@@ -217,7 +250,7 @@ def debug_tags(source: str) -> Iterator[tuple[int, Match[str]]]:
 
 
 def parsed_whole(source: Source | None) -> bool:
-    return source is not None and source.complete
+    return source is not None and source.parse_status is ParseStatus.COMPLETE
 
 
 def source_path(issue: Issue) -> str:
@@ -241,7 +274,9 @@ def found_in(issue: Issue) -> values.Finding:
     )
 
 
-def exceptions_of(texts: Mapping[str, str], *, records: Records) -> Exceptions:
+def exceptions_of(
+    texts: ReadableMapping[str, str], *, records: Records
+) -> Exceptions:
     return load(
         recorded(
             records,
@@ -254,26 +289,28 @@ def exceptions_of(texts: Mapping[str, str], *, records: Records) -> Exceptions:
 def wanted(
     policy: Policy,
     *,
-    texts: Mapping[str, str],
+    texts: ReadableMapping[str, str],
     records: Records,
-    configured: Sequence[Wanted],
+    configured: Iterable[Wanted],
 ) -> FrozenList[Wanted]:
-    document = sought(EXCEPTION_DOCUMENT, texts.get(EXCEPTIONS))
+    document = FrozenList(sought(EXCEPTION_DOCUMENT, texts.get(EXCEPTIONS)))
     asked = document + FrozenList(configured)
     if not all(item in records for item in document):
         return asked
     exceptions = exceptions_of(texts, records=records)
-    return asked + rule_wanted(
-        definition_files(policy, exceptions=exceptions),
-        texts=texts,
+    return asked + FrozenList(
+        rule_wanted(
+            definition_files(policy, exceptions=exceptions),
+            texts=texts,
+        )
     )
 
 
 @final
-@record
+@stateful
 class Judged:
     drifted: FrozenList[Issue]
-    parsed: FrozenOrderedDict[str, Source]
+    parsed: OrderedMapping[str, Source]
     sourced: FrozenList[Issue]
     suppressed: FrozenList[Issue]
 
@@ -281,7 +318,7 @@ class Judged:
 def run(
     policy: Policy,
     *,
-    texts: Mapping[str, str],
+    texts: ReadableMapping[str, str],
     records: Records,
     judged: Judged,
 ) -> Outcome:
@@ -299,14 +336,19 @@ def run(
         records=records,
     )
     source_issues = FrozenList((*judged.sourced, *debug_tag_issues(sources)))
+    files = FrozenList(map(str, policy.files))
     unchecked = FrozenList(
         path
-        for path in policy.files
+        for path in files
         if is_source(policy.configuration, file=path)
         and not parsed_whole(sources.get(path))
     )
     raw = FrozenList(
-        Finding(path=source_path(issue), rule=issue.rule, item=UNNAMED)
+        Finding(
+            path=PurePosixPath(source_path(issue)),
+            rule=issue.rule,
+            item=UNNAMED,
+        )
         for issue in source_issues
         if issue.rule
     )
@@ -314,7 +356,7 @@ def run(
         *validate(
             policy.configuration.rules,
             exceptions=exceptions,
-            files=policy.files,
+            files=files,
             attributes=attributes,
             defined=defined,
         ),

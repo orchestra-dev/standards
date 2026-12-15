@@ -1,13 +1,12 @@
 from pathlib import PurePosixPath
 from typing import Final
-lazy from collections.abc import Sequence
 
 import pytest
 from checks.base.schema import EMPTY_MAPPING
 from standards_testkit.drift import Drift, issues, refused
 from standards_testkit.helpers import ok
 from standards_testkit.snapshots import Snapshots
-from std.collections import FrozenList, FrozenOrderedDict
+from std.collections import FrozenList, FrozenOrderedDict, OrderedSequence
 from std.result import Err
 lazy from checks.base.exceptions import Issue
 lazy from checks.rules.repository.drift import Snapshot
@@ -369,7 +368,7 @@ def test_hypothesis_profiles() -> None:
 )
 def test_ruff_settings_either_side_leaves_out_are_empty(
     project: str,
-    expected: Sequence[Drift],
+    expected: OrderedSequence[Drift],
 ) -> None:
     standards = FrozenOrderedDict.of({
         PYTHON_STANDARD: "[tool.ruff]\nline-length = 88\n",

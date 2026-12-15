@@ -4,8 +4,9 @@ from typing import Final
 from checks.base.ast_grep import Match
 from checks.base.catalog import RULE_FAMILY, Family, Rule, catalog
 from checks.base.exceptions import FLAKY
+from checks.base.globs import declared_globs
 from checks.base.sides import Files
-from std.collections import FrozenList, FrozenOrderedSet
+from std.collections import FrozenOrderedSet
 
 from standards_rust.rules.syntax import ASSERT_COMPARISON
 
@@ -13,8 +14,8 @@ API: Final = "api"
 BOX: Final = "box"
 UNUSED_PUBLIC: Final = "unused-public"
 RUST_CODE: Final = Files(
-    files=FrozenList(("**/*.rs",)),
-    tests=FrozenList(("**/tests.rs", "**/*_tests.rs")),
+    files=declared_globs(("**/*.rs",)),
+    tests=declared_globs(("**/tests.rs", "**/*_tests.rs")),
 )
 
 
@@ -32,7 +33,7 @@ def allowed_macro(match: Match) -> bool:
     return (
         match.rule == "construct-macro"
         and match.macro in COMPARISON_MACROS
-        and RUST_CODE.side(match.path) == "tests"
+        and RUST_CODE.side(str(match.path)) == "tests"
     )
 
 

@@ -1,5 +1,7 @@
 from ast import AST, Call, Constant, Name, keyword, parse, walk
+from itertools import chain
 from pathlib import Path
+lazy from collections.abc import Iterator
 lazy from types import ModuleType
 
 from std.collections import FrozenList
@@ -16,31 +18,33 @@ def schema_name(node: AST) -> str | None:
             return None
 
 
-def schema_names(text: str) -> FrozenList[str]:
-    return FrozenList(
+def schema_names(text: str) -> Iterator[str]:
+    return (
         name
         for node in walk(parse(text))
         if (name := schema_name(node)) is not None
     )
 
 
-def modules_of(package: ModuleType) -> FrozenList[Path]:
-    return FrozenList(
-        path
-        for folder in package.__path__
-        for path in sorted(Path(folder).glob("*.py"))
+def modules_of(package: ModuleType) -> Iterator[Path]:
+    return iter(
+        FrozenList(
+            path
+            for folder in package.__path__
+            for path in sorted(Path(folder).glob("*.py"))
+        )
     )
 
 
-def package_schema_names(package: ModuleType) -> FrozenList[str]:
-    return FrozenList(
-        name
-        for path in modules_of(package)
-        for name in schema_names(path.read_text(encoding="utf-8"))
+def package_schema_names(package: ModuleType) -> Iterator[str]:
+    return iter(
+        FrozenList(
+            name
+            for path in modules_of(package)
+            for name in schema_names(path.read_text(encoding="utf-8"))
+        )
     )
 
 
-def declared_schema_names(*packages: ModuleType) -> FrozenList[str]:
-    return FrozenList(
-        name for package in packages for name in package_schema_names(package)
-    )
+def declared_schema_names(*packages: ModuleType) -> Iterator[str]:
+    return chain.from_iterable(FrozenList(map(package_schema_names, packages)))

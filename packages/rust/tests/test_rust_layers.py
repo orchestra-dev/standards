@@ -1,10 +1,14 @@
 from json import dumps
 from typing import Final
-lazy from collections.abc import Mapping, Sequence
 
 from checks.base.values import Outcome
 from standards_testkit.fixes import assert_lines_name_the_fix
-from std.collections import FrozenList, FrozenOrderedDict
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    ReadableMapping,
+    ReadableSequence,
+)
 
 from standards_rust.rules.layering import UNLISTED, Layers
 from tests.texts import layered, layers_run
@@ -18,9 +22,9 @@ CORELESS: Final = (
 
 def package(
     name: str,
-    kinds: Sequence[str],
+    kinds: ReadableSequence[str],
     layer: object = None,
-) -> Mapping[str, object]:
+) -> FrozenOrderedDict[str, object]:
     return FrozenOrderedDict.of({
         "name": name,
         "id": f"path+file:///C:/work/{name}#0.1.0",
@@ -39,7 +43,7 @@ def package(
     })
 
 
-def metadata(*packages: Mapping[str, object]) -> str:
+def metadata(*packages: ReadableMapping[str, object]) -> str:
     return dumps(
         FrozenOrderedDict.of({
             "workspace_root": "C:\\work",
@@ -49,7 +53,7 @@ def metadata(*packages: Mapping[str, object]) -> str:
     )
 
 
-def core_libraries(*packages: Mapping[str, object]) -> Outcome:
+def core_libraries(*packages: ReadableMapping[str, object]) -> Outcome:
     outcome = layers_run(metadata(*packages))
     assert_lines_name_the_fix(outcome.lines if outcome.status else ())
     return outcome

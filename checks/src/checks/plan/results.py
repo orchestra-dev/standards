@@ -1,10 +1,10 @@
 from typing import Final, Literal, assert_never, final
-lazy from collections.abc import Sequence
+lazy from collections.abc import Iterable
 
-from std.collections import FrozenList, FrozenOrderedSet
+from std.collections import FrozenList, FrozenOrderedSet, ReadableCollection
 from std.record import record
 
-from checks.base.values import status_name
+from checks.base.values import ScopeName, status_name
 lazy from checks.base import values
 lazy from checks.base.values import Finding
 
@@ -74,10 +74,10 @@ type Decision = Judged | LoggedRun | Recorded | Recalled | Unproven
 class LanguageCheckResult:
     language: str
     check: str
-    scope: str
+    scope: ScopeName
     key: str | None
     decision: Decision
-    findings: Sequence[Finding]
+    findings: FrozenList[Finding]
 
 
 @final
@@ -85,19 +85,19 @@ class LanguageCheckResult:
 class CommandCheckResult:
     language: str
     check: str
-    scope: str
+    scope: ScopeName
     key: str | None
     decision: Decision
-    findings: Sequence[Finding]
+    findings: FrozenList[Finding]
 
 
 type CheckResult = LanguageCheckResult | CommandCheckResult
 
 
 def run_status(
-    statuses: Sequence[Status],
+    statuses: Iterable[Status],
     *,
-    errors: Sequence[str],
+    errors: ReadableCollection[str],
 ) -> RunStatus:
     if errors:
         return "error"

@@ -1,9 +1,10 @@
+from enum import Enum, auto
 from typing import Final
 
 import pytest
 from checks.base.schema import EMPTY_MAPPING
 from checks.rules.repository.policy import Policy
-from standards_testkit.helpers import entry
+from standards_testkit.helpers import entry, posix_paths
 from std.collections import FrozenList, FrozenOrderedDict
 
 from standards_python.rules.drift import PYTHON
@@ -32,34 +33,39 @@ def checked(source: str, exceptions: str | None = None) -> FrozenList[str]:
         Policy(
             configuration=PYTHON,
             standards="standards",
-            files=FrozenList((PATH,)),
+            files=posix_paths((PATH,)),
         ),
         texts,
     )
     return outcome.lines
 
 
+class SchemaTyping(Enum):
+    TYPED = auto()
+    UNTYPED = auto()
+
+
 @pytest.mark.parametrize(
-    ("schema", "flagged"),
+    ("schema", "expected"),
     FrozenList((
-        ("int | None", False),
-        ("int | dict", True),
-        ("dict | int", True),
-        ("Annotated[int, Any]", False),
-        ("Annotated[dict, 'x']", True),
-        ("te.Annotated[dict, 'x']", True),
-        ("Annotated[()]", True),
-        ("Annotated[int]", False),
-        ("t.Mapping[str, t.Any]", True),
-        ("t.Mapping[str, int]", False),
-        ("list[int]", False),
-        ("factory()", False),
+        ("int | None", SchemaTyping.TYPED),
+        ("int | dict", SchemaTyping.UNTYPED),
+        ("dict | int", SchemaTyping.UNTYPED),
+        ("Annotated[int, Any]", SchemaTyping.TYPED),
+        ("Annotated[dict, 'x']", SchemaTyping.UNTYPED),
+        ("te.Annotated[dict, 'x']", SchemaTyping.UNTYPED),
+        ("Annotated[()]", SchemaTyping.UNTYPED),
+        ("Annotated[int]", SchemaTyping.TYPED),
+        ("t.Mapping[str, t.Any]", SchemaTyping.UNTYPED),
+        ("t.Mapping[str, int]", SchemaTyping.TYPED),
+        ("list[int]", SchemaTyping.TYPED),
+        ("factory()", SchemaTyping.TYPED),
     )),
 )
 def test_a_schema_is_untyped_when_any_part_is_a_bare_type(
     schema: str,
     *,
-    flagged: bool,
+    expected: SchemaTyping,
 ) -> None:
     lines = checked(f"{IMPORTS}adapter = pd.TypeAdapter({schema})\n")
     assert lines == (
@@ -70,7 +76,7 @@ def test_a_schema_is_untyped_when_any_part_is_a_bare_type(
             ),
             "Found 1 issues",
         )
-        if flagged
+        if expected is SchemaTyping.UNTYPED
         else ("All checks passed",)
     )
 
@@ -107,7 +113,7 @@ typed = Adapter(dict[str, list[int]])
         Policy(
             configuration=PYTHON,
             standards="standards",
-            files=FrozenList((path,)),
+            files=posix_paths((path,)),
         ),
         FrozenOrderedDict.of({path: source}),
     )
@@ -126,7 +132,7 @@ def test_a_schema_declared_as_a_model_is_allowed() -> None:
 import pydantic as pd
 
 class Settings(pd.BaseModel):
-    enabled: bool
+    retries: int
 
 adapter = pd.TypeAdapter(Settings)
 """
@@ -134,7 +140,7 @@ adapter = pd.TypeAdapter(Settings)
         Policy(
             configuration=PYTHON,
             standards="standards",
-            files=FrozenList((path,)),
+            files=posix_paths((path,)),
         ),
         FrozenOrderedDict.of({path: source}),
     )
@@ -155,7 +161,7 @@ reader = Reader(Settings)
         Policy(
             configuration=PYTHON,
             standards="standards",
-            files=FrozenList((path,)),
+            files=posix_paths((path,)),
         ),
         FrozenOrderedDict.of({path: source}),
     )

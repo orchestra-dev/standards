@@ -2,7 +2,7 @@ import re
 from dataclasses import field
 from pathlib import PurePosixPath
 from typing import Final, final
-lazy from collections.abc import Mapping, Sequence
+lazy from collections.abc import Iterable
 
 from checks.base.package_json import (
     MANIFEST,
@@ -11,7 +11,14 @@ from checks.base.package_json import (
     load_package_json,
 )
 from checks.base.values import matches
-from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    FrozenOrderedSet,
+    OrderedMapping,
+    OrderedSequence,
+    ReadableSequence,
+)
 from std.record import record
 from std.result import Err, Result, collected
 from std.schema import Malformed
@@ -35,19 +42,30 @@ def pattern_supported(pattern: str) -> bool:
     )
 
 
+def workspace_manifest(file: File, *, patterns: ReadableSequence[str]) -> bool:
+    directory = file.path.parent
+    return (
+        file.path.name == MANIFEST
+        and directory != PurePosixPath()
+        and any(
+            matches(directory.as_posix(), glob=pattern) for pattern in patterns
+        )
+    )
+
+
 def member_manifests(
-    files: Sequence[File],
+    files: ReadableSequence[File],
     *,
     manifest: Result[PackageManifest, Malformed] | None,
-) -> FrozenList[str]:
+) -> OrderedSequence[str]:
     if any(
         file.mode not in {"100644", "100755"}
-        or file.path in CONFIGS
-        or UNSAFE_ARGUMENT.search(file.path)
+        or file.path.as_posix() in CONFIGS
+        or UNSAFE_ARGUMENT.search(file.path.as_posix())
         for file in files
     ):
         return FrozenList()
-    if not any(file.path == MANIFEST for file in files):
+    if not any(file.path == PurePosixPath(MANIFEST) for file in files):
         return FrozenList()
     loaded = load_package_json(manifest)
     if isinstance(loaded, Err):
@@ -59,17 +77,15 @@ def member_manifests(
     if not patterns or not all(map(pattern_supported, patterns)):
         return FrozenList()
     return FrozenList(
-        file.path
+        file.path.as_posix()
         for file in files
-        if file.path.endswith(f"/{MANIFEST}")
-        and any(
-            matches(str(PurePosixPath(file.path).parent), glob=pattern)
-            for pattern in patterns
-        )
+        if workspace_manifest(file, patterns=patterns)
     )
 
 
-def scopes(files: Sequence[File], *, manifests: Manifests) -> FrozenList[str]:
+def scopes(
+    files: ReadableSequence[File], *, manifests: Manifests
+) -> FrozenList[str]:
     candidates = member_manifests(files, manifest=manifests.get(MANIFEST))
     directories = FrozenList(PurePosixPath(path).parent for path in candidates)
     if any(
@@ -91,7 +107,7 @@ def scopes(files: Sequence[File], *, manifests: Manifests) -> FrozenList[str]:
     return FrozenList(map(str, directories))
 
 
-def owner(path: str, *, scopes: Sequence[str]) -> str:
+def owner(path: str, *, scopes: Iterable[str]) -> str:
     return max(
         (scope for scope in scopes if path.startswith(f"{scope}/")),
         default=WHOLE,
@@ -99,11 +115,11 @@ def owner(path: str, *, scopes: Sequence[str]) -> str:
 
 
 def selected_paths(
-    paths: Sequence[str],
+    paths: Iterable[str],
     *,
-    owners: Mapping[str, str],
-    selected: Sequence[str],
-) -> FrozenList[str]:
+    owners: OrderedMapping[str, str],
+    selected: Iterable[str],
+) -> OrderedSequence[str]:
     wanted = FrozenOrderedSet(selected)
     if not wanted:
         return FrozenList(paths)
@@ -114,7 +130,9 @@ def selected_paths(
     )
 
 
-def config_flags(configs: Sequence[str], *, standard: str) -> FrozenList[str]:
+def config_flags(
+    configs: ReadableSequence[str], *, standard: str
+) -> FrozenList[str]:
     return FrozenList(() if configs else (f"--config={standard}",))
 
 
@@ -128,7 +146,7 @@ class Formatting:
 
 
 def workspace_format(
-    files: Sequence[File],
+    files: ReadableSequence[File],
     *,
     manifests: Manifests,
 ) -> Formatting:
@@ -136,10 +154,11 @@ def workspace_format(
     if not found:
         return Formatting()
     scripts = FrozenList(
-        file for file in files if independently_formatted(file.path)
+        file for file in files if independently_formatted(file.path.as_posix())
     )
     owners = FrozenOrderedDict(
-        (file.path, owner(file.path, scopes=found)) for file in scripts
+        (file.path.as_posix(), owner(file.path.as_posix(), scopes=found))
+        for file in scripts
     )
     return Formatting(
         scopes=FrozenList(

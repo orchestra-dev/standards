@@ -16,19 +16,32 @@ from pathlib import Path, PurePosixPath
 from pkgutil import get_data
 from re import IGNORECASE
 from typing import Final, final
-lazy from collections.abc import Container, Iterator, Mapping, Sequence
+lazy from collections.abc import Iterable, Iterator
 
 from checks.base.imports import source
 from checks.base.values import Outcome, normalized, posix
-from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    FrozenOrderedSet,
+    Membership,
+    ReadableMapping,
+    ReadableSequence,
+)
 from std.record import record
 lazy from checks.base.exceptions import Exceptions
 lazy from checks.base.sides import Side
+lazy from std.collections import OrderedMapping
 
 from standards_python.rules.catalog import PYTHON_CODE
 from standards_python.rules.dependencies import entry_loaded
 from standards_python.rules.keyed import KeyedField, keyed
-from standards_python.rules.vulture import Swept, swept_outcome, vulture_texts
+from standards_python.rules.vulture import (
+    SweepPairing,
+    Swept,
+    swept_outcome,
+    vulture_texts,
+)
 from vulture import Vulture
 lazy from standards_python.rules.pyproject import Pyproject
 
@@ -73,7 +86,7 @@ def defined(node: stmt) -> Iterator[str]:
             return
 
 
-def exported(body: Sequence[stmt]) -> Iterator[str]:
+def exported(body: Iterable[stmt]) -> Iterator[str]:
     for node in body:
         for name in defined(node):
             if not private(name):
@@ -85,8 +98,8 @@ def exported(body: Sequence[stmt]) -> Iterator[str]:
 def loaded_names(
     declared: Pyproject,
     *,
-    paths: Sequence[str],
-    sources: Mapping[str, str],
+    paths: ReadableSequence[str],
+    sources: ReadableMapping[str, str],
 ) -> FrozenList[tuple[str, str]]:
     interfaces = declared.tools.interfaces
     return FrozenList((
@@ -110,8 +123,8 @@ def stores_private(node: Name) -> bool:
     return isinstance(node.ctx, Store) and private(node.id)
 
 
-def private_variables(path: str, *, text: str) -> FrozenList[Unused]:
-    return FrozenList(
+def private_variables(path: str, *, text: str) -> Iterator[Unused]:
+    return (
         Unused(
             path=PurePosixPath(path),
             line=node.lineno,
@@ -127,9 +140,9 @@ def private_variables(path: str, *, text: str) -> FrozenList[Unused]:
 def kept(
     item: Unused,
     *,
-    reported: Container[str],
-    entered: Container[tuple[str, str]],
-    fields: Container[KeyedField],
+    reported: Membership[str],
+    entered: Membership[tuple[str, str]],
+    fields: Membership[KeyedField],
 ) -> bool:
     return (
         item.path.as_posix() in reported
@@ -164,7 +177,7 @@ def unsuppressed(text: str) -> str:
     return NOQA.sub("#-noqa", text)
 
 
-def scanned_all(sources: Mapping[str, str]) -> Vulture | None:
+def scanned_all(sources: ReadableMapping[str, str]) -> Vulture | None:
     try:
         scan = Vulture()
         for index, (path, text) in enumerate(sources.items()):
@@ -181,7 +194,7 @@ def scanned_all(sources: Mapping[str, str]) -> Vulture | None:
 def unused_code(
     scan: Vulture,
     *,
-    sources: Mapping[str, str],
+    sources: ReadableMapping[str, str],
 ) -> FrozenList[Unused]:
     def location(item: Unused) -> tuple[str, int]:
         return item.path.as_posix().lower(), item.line
@@ -215,17 +228,17 @@ def unused_code(
     )
 
 
-def sided(paths: Sequence[str], *, side: Side) -> FrozenList[str]:
-    return FrozenList(
+def sided(paths: Iterable[str], *, side: Side) -> Iterator[str]:
+    return (
         posix(file) for file in paths if PYTHON_CODE.side(posix(file)) == side
     )
 
 
 def read_from(
-    sources: Mapping[str, str],
+    sources: ReadableMapping[str, str],
     *,
-    paths: Sequence[str],
-) -> FrozenOrderedDict[str, str]:
+    paths: Iterable[str],
+) -> OrderedMapping[str, str]:
     return FrozenOrderedDict(
         (normalized(path), text)
         for path in paths
@@ -236,12 +249,12 @@ def read_from(
 def findings(
     side: Side,
     *,
-    paths: Sequence[str],
-    sources: Mapping[str, str],
-    callers: Sequence[str] = (),
-    loaded: Sequence[tuple[str, str]] = (),
-) -> FrozenList[str] | None:
-    checked = sided(paths, side=side)
+    paths: ReadableSequence[str],
+    sources: ReadableMapping[str, str],
+    callers: ReadableSequence[str] = (),
+    loaded: ReadableSequence[tuple[str, str]] = (),
+) -> Iterator[str] | None:
+    checked = FrozenList(sided(paths, side=side))
     scanned = read_from(sources, paths=(*checked, *callers))
     scan = scanned_all(scanned)
     if scan is None:
@@ -261,7 +274,7 @@ def findings(
         if side == "sources" and items
         else None
     )
-    return FrozenList(
+    return (
         report(item)
         + (TESTS_ONLY if tests and item.name in tests.used_names else "")
         for item in items
@@ -279,9 +292,9 @@ class Reach:
 def swept(
     side: Side,
     *,
-    paths: Sequence[str],
+    paths: ReadableSequence[str],
     reach: Reach,
-    sources: Mapping[str, str],
+    sources: ReadableMapping[str, str],
     excepted: Exceptions,
 ) -> Outcome:
     found = findings(
@@ -310,11 +323,13 @@ def swept(
             side=side,
             paths=FrozenList(map(PurePosixPath, paths)),
             report=report,
-            other=other,
+            other=FrozenList(other) if other is not None else None,
         ),
         texts=vulture_texts(
             read_from(sources, paths=paths), exceptions=excepted
         ),
         exceptions=excepted,
-        paired=reach.tests is not None,
+        pairing=SweepPairing.REQUIRED
+        if reach.tests is not None
+        else SweepPairing.INDEPENDENT,
     )

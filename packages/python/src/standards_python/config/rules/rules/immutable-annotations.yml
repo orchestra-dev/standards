@@ -2,7 +2,7 @@ id: immutable-annotations
 language: python
 severity: error
 message: an annotation names a mutable container, so it promises every holder that they may change it
-note: "name the read-only type it is read through: `Sequence`, `Mapping`, or `OrderedSet` from std.collections; or a frozen one: `FrozenList`, `FrozenOrderedDict` or `FrozenOrderedSet`"
+note: "use `OrderedSequence`, `OrderedMapping`, or `OrderedSet` to read a collection. Use `FrozenList`, `FrozenOrderedDict`, or `FrozenOrderedSet` when the annotation promises a frozen value"
 metadata:
   category: banned
   topic: immutability

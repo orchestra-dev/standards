@@ -1,10 +1,16 @@
-from collections import Counter
 from dataclasses import field, replace
 from pathlib import PurePosixPath
 from typing import Final, final
-lazy from collections.abc import Sequence
+lazy from collections.abc import Iterable, Iterator
 
-from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    FrozenOrderedSet,
+    OrderedSequence,
+    ReadableCollection,
+    tally,
+)
 from std.record import record
 from std.result import Err, Ok, Result, collected
 from std.schema import Malformed
@@ -35,7 +41,7 @@ class Span:
 @final
 @record
 class Match:
-    path: str
+    path: PurePosixPath
     line: int
     column: int
     rule: str
@@ -48,7 +54,7 @@ class Match:
 @final
 @record
 class Item:
-    path: str
+    path: PurePosixPath
     span: Span
     name: str
 
@@ -57,7 +63,7 @@ class Item:
 @record
 class Scanned:
     report: str
-    files: FrozenList[str]
+    files: FrozenList[PurePosixPath]
     rules: FrozenOrderedSet[str] = field(default_factory=FrozenOrderedSet[str])
     items: str = ""
 
@@ -114,8 +120,9 @@ def is_rule(path: PurePosixPath, *, folder: PurePosixPath) -> bool:
     )
 
 
-def rules(paths: Sequence[str]) -> Rules:
-    pure = FrozenList(PurePosixPath(path) for path in paths)
+def rules(paths: Iterable[str]) -> Rules:
+    file_paths = FrozenList(paths)
+    pure = FrozenList(map(PurePosixPath, file_paths))
     folders = FrozenOrderedDict(
         (path.parent, path.as_posix()) for path in pure if path.name in CONFIGS
     )
@@ -141,7 +148,7 @@ def rules(paths: Sequence[str]) -> Rules:
         )
         for folder in folders
     )
-    present = FrozenOrderedSet(paths)
+    present = FrozenOrderedSet(file_paths)
     return Rules(
         configs=FrozenOrderedDict(
             (rule.as_posix(), config) for rule, _, config in found
@@ -175,7 +182,7 @@ def parse_match(
 ) -> Match:
     start = one_based(span.start)
     return Match(
-        path=posix(file),
+        path=PurePosixPath(posix(file)),
         line=start.line,
         column=start.column,
         rule=rule,
@@ -185,12 +192,12 @@ def parse_match(
     )
 
 
-def named_files(
-    files: Sequence[str],
+def named_files[P: (str, PurePosixPath)](
+    files: Iterable[P],
     *,
     exceptions: Exceptions,
-) -> FrozenList[str]:
-    return FrozenList(
+) -> Iterator[P]:
+    return (
         path
         for path in files
         if any(
@@ -210,7 +217,7 @@ def ordered(position: Position) -> tuple[int, int]:
 
 def parse_item(*, file: str, span: Span, name: str) -> Item:
     return Item(
-        path=posix(file),
+        path=PurePosixPath(posix(file)),
         span=Span(start=one_based(span.start), end=one_based(span.end)),
         name=name,
     )
@@ -234,25 +241,26 @@ def items_of(
     )
 
 
-def item_name(match: Match, *, items: Sequence[Item]) -> FindingItem:
+def item_name(match: Match, *, items: Iterable[Item]) -> FindingItem:
     return item_at_position(
-        match.path,
+        str(match.path),
         start=Position(line=match.line, column=match.column),
         items=items,
     )
 
 
 def item_at_position(
-    path: str, *, start: Position, items: Sequence[Item]
+    path: str, *, start: Position, items: Iterable[Item]
 ) -> FindingItem:
     def by_start(item: Item) -> tuple[int, int]:
         return ordered(item.span.start)
 
+    located = PurePosixPath(path)
     return item_at(
         FrozenList(
             item.name
             for item in sorted(items, key=by_start)
-            if item.path == path
+            if item.path == located
             and ordered(item.span.start)
             <= ordered(start)
             <= ordered(item.span.end)
@@ -260,8 +268,8 @@ def item_at_position(
     )
 
 
-def numbered(report: str) -> FrozenList[tuple[int, str]]:
-    return FrozenList(
+def numbered(report: str) -> Iterator[tuple[int, str]]:
+    return (
         (number, line)
         for number, line in enumerate(report.splitlines(), 1)
         if line.strip()
@@ -296,13 +304,11 @@ def parsed(
     )
 
 
-def at_threshold(found: Sequence[Match]) -> FrozenList[Match]:
+def at_threshold(found: ReadableCollection[Match]) -> FrozenList[Match]:
     def by_location(match: Match) -> tuple[str, tuple[int, int]]:
-        return match.path, (match.line, match.column)
+        return str(match.path), (match.line, match.column)
 
-    in_file = FrozenOrderedDict.of(
-        Counter((match.rule, match.path) for match in found),
-    )
+    in_file = tally((match.rule, match.path) for match in found)
     return FrozenList(
         sorted(
             (
@@ -331,7 +337,7 @@ def named(
 def located(
     report: str,
     *,
-    items: Sequence[Item],
+    items: Iterable[Item],
     records: Records,
 ) -> Result[FrozenList[Match], Malformed]:
     matched = parsed(report, records=records)
@@ -358,7 +364,7 @@ def run(
 
 
 def judged(
-    found: Sequence[Match],
+    found: OrderedSequence[Match],
     *,
     scanned: Scanned,
     exceptions: Exceptions,
@@ -368,10 +374,7 @@ def judged(
             entry
             for entry in exceptions.entries
             if entry.rule in scanned.rules
-            and any(
-                entry.path.matches(PurePosixPath(path))
-                for path in scanned.files
-            )
+            and any(entry.path.matches(path) for path in scanned.files)
         ),
         found=FrozenList(
             Finding(path=match.path, rule=match.rule, item=match.item)
@@ -383,7 +386,7 @@ def judged(
             values.Finding(
                 rule=match.rule,
                 message=match.message,
-                path=PurePosixPath(match.path),
+                path=match.path,
                 line=match.line,
             )
             for match in found

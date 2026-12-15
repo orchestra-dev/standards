@@ -13,9 +13,10 @@ valid:
     def doubled(rows: Iterable[int]) -> Iterator[int]:
         return (row * 2 for row in rows)
   - |
-    from std.collections import FrozenOrderedDict
+    from collections.abc import Iterable
+    from std.collections import FrozenOrderedDict, OrderedMapping
 
-    def indexed(rows: Iterable[str]) -> FrozenOrderedDict[str, int]:
+    def indexed(rows: Iterable[str]) -> OrderedMapping[str, int]:
         return FrozenOrderedDict((row, 1) for row in rows)
   - |
     from typing import Protocol

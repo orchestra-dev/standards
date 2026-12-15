@@ -1,23 +1,24 @@
 from typing import Final
-lazy from collections.abc import Mapping
 
-from std.collections import FrozenList, FrozenOrderedDict
+from std.collections import FrozenOrderedDict
+lazy from std.collections import OrderedMapping
 
+from checks.base.globs import declared_globs
 from checks.base.sides import Files, Side, language_of
 
 LANGUAGES: Final = FrozenOrderedDict.of({
     "script": Files(
-        files=FrozenList(("**/*.py",)),
-        tests=FrozenList(("**/test_*.py",)),
+        files=declared_globs(("**/*.py",)),
+        tests=declared_globs(("**/test_*.py",)),
     ),
     "markup": Files(
-        files=FrozenList(("**/*.ts",)),
-        tests=FrozenList(("**/*.spec.*",)),
+        files=declared_globs(("**/*.ts",)),
+        tests=declared_globs(("**/*.spec.*",)),
     ),
 })
 
 
-def side_of(path: str, *, languages: Mapping[str, Files]) -> Side | None:
+def side_of(path: str, *, languages: OrderedMapping[str, Files]) -> Side | None:
     return next(
         (side for files in languages.values() if (side := files.side(path))),
         None,

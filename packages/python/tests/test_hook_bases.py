@@ -1,3 +1,4 @@
+from pathlib import PurePosixPath
 from typing import Final
 
 import pytest
@@ -15,18 +16,22 @@ def kept(imports: str, *, base: str, rule: str = OWN_HOOK_BASE) -> bool:
     text = f"{imports}\n{HOOK.format(base=base)}"
     line = text.splitlines().index(f"class CsvExporter({base}):") + 1
     match = Match(
-        path=PATH,
+        path=PurePosixPath(PATH),
         line=line,
         column=len("class CsvExporter("),
         rule=rule,
         message="",
         item=UNNAMED,
     )
-    return bool(
-        from_own_package(
-            FrozenList((match,)),
-            sources=FrozenOrderedDict.of({PATH: text}),
-        ),
+    return (
+        next(
+            from_own_package(
+                FrozenList((match,)),
+                sources=FrozenOrderedDict.of({PATH: text}),
+            ),
+            None,
+        )
+        is not None
     )
 
 

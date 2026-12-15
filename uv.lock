@@ -110,12 +110,12 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "defusedxml", specifier = ">=0.7.1" },
-    { name = "librarian", git = "https://github.com/orchestra-dev/librarian.git?rev=4d494a25996fe004637bb8904bcb04b41e720ee1" },
+    { name = "librarian", git = "https://github.com/orchestra-dev/librarian.git?rev=4330d69b120d78e63a4286227b6c74f11feb0d2f" },
     { name = "markdown-it-py" },
     { name = "pydantic", specifier = ">=2.13" },
     { name = "pygit2", specifier = ">=1.21.0" },
     { name = "pyyaml", specifier = ">=6.0.3" },
-    { name = "std", git = "https://github.com/orchestra-dev/std.git?rev=ed032cab787fa2300e2b072044a1f4db820f9599" },
+    { name = "std", git = "https://github.com/orchestra-dev/std.git?rev=43a209fc2bfe7894fc526e41e5bdace4b4fc40a3" },
     { name = "tomli-w", specifier = ">=1.2" },
 ]
 
@@ -323,7 +323,7 @@ wheels = [
 [[package]]
 name = "librarian"
 version = "0.3.0"
-source = { git = "https://github.com/orchestra-dev/librarian.git?rev=4d494a25996fe004637bb8904bcb04b41e720ee1#4d494a25996fe004637bb8904bcb04b41e720ee1" }
+source = { git = "https://github.com/orchestra-dev/librarian.git?rev=4330d69b120d78e63a4286227b6c74f11feb0d2f#4330d69b120d78e63a4286227b6c74f11feb0d2f" }
 dependencies = [
     { name = "packaging" },
     { name = "pydantic" },
@@ -696,9 +696,9 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "checks", editable = "checks" },
-    { name = "librarian", git = "https://github.com/orchestra-dev/librarian.git?rev=4d494a25996fe004637bb8904bcb04b41e720ee1" },
+    { name = "librarian", git = "https://github.com/orchestra-dev/librarian.git?rev=4330d69b120d78e63a4286227b6c74f11feb0d2f" },
     { name = "pydantic", specifier = ">=2.13" },
-    { name = "std", git = "https://github.com/orchestra-dev/std.git?rev=ed032cab787fa2300e2b072044a1f4db820f9599" },
+    { name = "std", git = "https://github.com/orchestra-dev/std.git?rev=43a209fc2bfe7894fc526e41e5bdace4b4fc40a3" },
     { name = "vulture" },
 ]
 
@@ -742,8 +742,8 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "checks", editable = "checks" },
-    { name = "librarian", git = "https://github.com/orchestra-dev/librarian.git?rev=4d494a25996fe004637bb8904bcb04b41e720ee1" },
-    { name = "std", git = "https://github.com/orchestra-dev/std.git?rev=ed032cab787fa2300e2b072044a1f4db820f9599" },
+    { name = "librarian", git = "https://github.com/orchestra-dev/librarian.git?rev=4330d69b120d78e63a4286227b6c74f11feb0d2f" },
+    { name = "std", git = "https://github.com/orchestra-dev/std.git?rev=43a209fc2bfe7894fc526e41e5bdace4b4fc40a3" },
     { name = "tomli-w", specifier = ">=1.2" },
     { name = "tree-sitter", specifier = ">=0.27.0" },
     { name = "tree-sitter-rust", specifier = ">=0.24.2" },
@@ -790,7 +790,7 @@ requires-dist = [
     { name = "hypothesis" },
     { name = "pygit2", specifier = ">=1.21.0" },
     { name = "pytest" },
-    { name = "std", git = "https://github.com/orchestra-dev/std.git?rev=ed032cab787fa2300e2b072044a1f4db820f9599" },
+    { name = "std", git = "https://github.com/orchestra-dev/std.git?rev=43a209fc2bfe7894fc526e41e5bdace4b4fc40a3" },
 ]
 
 [package.metadata.requires-dev]
@@ -832,7 +832,7 @@ dev = [
 requires-dist = [
     { name = "checks", editable = "checks" },
     { name = "pydantic", specifier = ">=2.13" },
-    { name = "std", git = "https://github.com/orchestra-dev/std.git?rev=ed032cab787fa2300e2b072044a1f4db820f9599" },
+    { name = "std", git = "https://github.com/orchestra-dev/std.git?rev=43a209fc2bfe7894fc526e41e5bdace4b4fc40a3" },
     { name = "tree-sitter", specifier = ">=0.27.0" },
     { name = "tree-sitter-typescript", specifier = ">=0.23.2" },
 ]
@@ -852,7 +852,7 @@ dev = [
 [[package]]
 name = "std"
 version = "0.1.0"
-source = { git = "https://github.com/orchestra-dev/std.git?rev=ed032cab787fa2300e2b072044a1f4db820f9599#ed032cab787fa2300e2b072044a1f4db820f9599" }
+source = { git = "https://github.com/orchestra-dev/std.git?rev=43a209fc2bfe7894fc526e41e5bdace4b4fc40a3#43a209fc2bfe7894fc526e41e5bdace4b4fc40a3" }
 dependencies = [
     { name = "anyio" },
 ]

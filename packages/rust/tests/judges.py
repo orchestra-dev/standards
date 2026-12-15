@@ -1,13 +1,13 @@
 from functools import partial
 from typing import Final
-lazy from collections.abc import Callable, Mapping
+lazy from collections.abc import Callable
 
 from checks.base import ast_grep
 from checks.base.values import Outcome, Passed, Verdict
 from checks.rules.repository.policy import Policy
 from checks.runtime import schemas
-from standards_testkit.helpers import excepted, ok
-from std.collections import FrozenList, FrozenOrderedDict
+from standards_testkit.helpers import excepted, ok, posix_paths
+from std.collections import FrozenList, FrozenOrderedDict, ReadableMapping
 lazy from standards_testkit.catalogued import Case
 
 from standards_rust.rules import core_crates, scip, unused_public
@@ -16,7 +16,7 @@ from standards_rust.rules.catalog import RUST_CODE
 from standards_rust.rules.drift import RUST
 from standards_rust.rules.public_items import public_wanted, read_public
 from standards_rust.rules.tool_output import clippy_findings
-from standards_rust.rules.verdicts import nextest_verdict
+from standards_rust.rules.verdicts import RunCompletion, nextest_verdict
 from tests.cases import (
     DIAGNOSTICS,
     INDEX,
@@ -37,7 +37,7 @@ from tests.texts import (
     staged,
 )
 
-type Project = Mapping[str, str]
+type Project = ReadableMapping[str, str]
 type Judge = Callable[[Case, Project], Outcome]
 
 
@@ -48,14 +48,22 @@ def text(case: Case, name: str) -> str:
 
 
 def documented(case: Case, project: Project) -> Outcome:
-    return api_run((text(case, RUSTDOC),), excepted(project), completed=True)
+    return api_run(
+        (text(case, RUSTDOC),),
+        excepted(project),
+        completed=RunCompletion.COMPLETE,
+    )
 
 
 def cored(case: Case, project: Project) -> Outcome:
     metadata = read_metadata(text(case, METADATA_JSON))
     return ok(
         core_crates.run(
-            core_run(metadata, text(case, DIAGNOSTICS), completed=True),
+            core_run(
+                metadata,
+                text(case, DIAGNOSTICS),
+                completed=RunCompletion.COMPLETE,
+            ),
             found=core_crates.libraries(metadata),
             files=FrozenList(project),
             sources=project,
@@ -68,7 +76,7 @@ def policed(_: Case, project: Project) -> Outcome:
     asked = Policy(
         configuration=RUST,
         standards="/std",
-        files=FrozenList(project),
+        files=posix_paths(project),
     )
     return policy_run(asked, project)
 
@@ -86,7 +94,7 @@ def tested(case: Case, _: Project) -> Outcome:
     verdict = nextest_verdict(
         found.findings,
         stale=Verdict(status=Passed()),
-        retried=found.flaky,
+        stability=found.stability,
     )
     return Outcome(
         status=int(not isinstance(verdict.status, Passed)),
@@ -108,7 +116,7 @@ def unused(case: Case, project: Project) -> Outcome:
             unused_public.rooted_libraries((("core", ok(items)),), roots=roots),
         ),
         exceptions=excepted(project),
-        completed=True,
+        completed=RunCompletion.COMPLETE,
     )
 
 
@@ -118,7 +126,7 @@ def scanned(case: Case, project: Project) -> Outcome:
         ast_grep.run(
             ast_grep.Scanned(
                 report=report,
-                files=FrozenList(
+                files=posix_paths(
                     path for path in project if RUST_CODE.side(path)
                 ),
             ),

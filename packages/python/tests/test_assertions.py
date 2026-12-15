@@ -4,7 +4,7 @@ lazy from pathlib import Path
 
 from checks.runtime.process import run
 from standards_testkit.helpers import decode_json
-from std.collections import FrozenList
+from std.collections import FrozenList, OrderedSequence
 
 from standards_python.languages.python import STANDARD
 from standards_python.languages.tool_reports import RuffFinding
@@ -25,7 +25,7 @@ def test_total() -> None:
 """
 
 
-def ruff_codes(folder: Path, text: str) -> FrozenList[str | None]:
+def ruff_codes(folder: Path, text: str) -> OrderedSequence[str | None]:
     path = folder / "test_total.py"
     _ = path.write_text(text, encoding="utf-8")
     done = run(

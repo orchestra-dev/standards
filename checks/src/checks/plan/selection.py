@@ -1,15 +1,21 @@
 from dataclasses import field, replace
 from typing import Final, Literal, assert_never, final
-lazy from collections.abc import Mapping, Sequence
+lazy from collections.abc import Iterable, Iterator
 
-from std.collections import FrozenList, FrozenOrderedSet
-from std.record import record
+from std.collections import (
+    FrozenList,
+    FrozenOrderedSet,
+    ReadableMapping,
+    ReadableSequence,
+)
+from std.record import record, stateful
 
 from checks.base.values import (
     Failed,
     Finding,
     Passed,
     Reason,
+    ScopeName,
     Skipped,
     Status,
     Verdict,
@@ -35,7 +41,7 @@ type Action = Literal["run", "recorded", "recalled", "unproven", "declared"]
 type Stage = Literal["fast", "slow", "all"]
 
 COMMAND_CHECK: Final = "command"
-WHOLE: Final = "."
+WHOLE: Final = ScopeName(".")
 MUTATION: Final = "mutation"
 TESTING: Final = FrozenOrderedSet(("test", "doctest"))
 
@@ -49,7 +55,7 @@ class Selection:
 
 
 @final
-@record
+@stateful
 class Project:
     language: str
     members: FrozenList[str]
@@ -60,7 +66,7 @@ class Project:
 @final
 @record
 class Scoped:
-    scope: str
+    scope: ScopeName
     keyed: Keyed | None
     action: Action
     findings: FrozenList[Finding] = field(default_factory=FrozenList)
@@ -72,7 +78,7 @@ class Scoped:
 
 
 @final
-@record
+@stateful
 class Planned[T: (Check, CommandCheck)]:
     declared: T
     scopes: FrozenList[Scoped]
@@ -80,7 +86,7 @@ class Planned[T: (Check, CommandCheck)]:
 
 
 @final
-@record
+@stateful
 class Plan:
     checks: FrozenList[Planned[Check]] = field(default_factory=FrozenList)
     command_checks: FrozenList[Planned[CommandCheck]] = field(
@@ -126,7 +132,7 @@ def chosen(selection: Selection, *, check: Check) -> bool:
 def chosen_command_checks(
     selection: Selection,
     *,
-    command_checks: Sequence[CommandCheck],
+    command_checks: Iterable[CommandCheck],
 ) -> FrozenList[CommandCheck]:
     return (
         FrozenList(command_checks)
@@ -138,18 +144,16 @@ def chosen_command_checks(
 def chosen_checks(
     selection: Selection,
     *,
-    checks: Sequence[Check],
-) -> FrozenList[Check]:
-    return FrozenList(
-        check for check in checks if chosen(selection, check=check)
-    )
+    checks: Iterable[Check],
+) -> Iterator[Check]:
+    return (check for check in checks if chosen(selection, check=check))
 
 
 def selection_errors(
     selection: Selection,
     *,
     project: Project,
-    checks: Sequence[Check],
+    checks: Iterable[Check],
 ) -> FrozenList[str]:
     offered = FrozenList(check.name for check in checks)
     return FrozenList((
@@ -180,17 +184,17 @@ def action(selection: Selection, *, standing: Standing | None) -> Action:
 def scoped_units(
     selection: Selection,
     *,
-    standings: Sequence[Standing] | None,
-) -> FrozenList[Scoped]:
+    standings: Iterable[Standing] | None,
+) -> Iterator[Scoped]:
     if standings is None:
-        return FrozenList((
+        return iter((
             Scoped(
                 scope=WHOLE,
                 keyed=None,
                 action=action(selection, standing=None),
             ),
         ))
-    return FrozenList(
+    return (
         Scoped(
             scope=standing.keyed.scope,
             keyed=standing.keyed,
@@ -201,8 +205,8 @@ def scoped_units(
     )
 
 
-def running(scopes: Sequence[Scoped]) -> FrozenList[Scoped]:
-    return FrozenList(scoped for scoped in scopes if scoped.action == "run")
+def running(scopes: Iterable[Scoped]) -> Iterator[Scoped]:
+    return (scoped for scoped in scopes if scoped.action == "run")
 
 
 def declared_status(verdict: Verdict) -> Status:
@@ -275,9 +279,9 @@ def settled_checks(
     *,
     kind: Kind,
     name: str,
-    scopes: Sequence[Scoped],
-) -> FrozenList[CheckResult]:
-    return FrozenList(
+    scopes: Iterable[Scoped],
+) -> Iterator[CheckResult]:
+    return (
         settled_result(
             kind,
             language=project.language,
@@ -315,20 +319,22 @@ def planned_check(
     selection: Selection,
     *,
     project: Project,
-    standings: Sequence[Standing] | None,
+    standings: Iterable[Standing] | None,
     check: Check,
 ) -> Planned[Check]:
     if isinstance(check.run, Verdict):
         return declared_check(project, check=check, verdict=check.run)
-    scopes = scoped_units(selection, standings=standings)
+    scopes = FrozenList(scoped_units(selection, standings=standings))
     return Planned(
         declared=check,
         scopes=scopes,
-        results=settled_checks(
-            project,
-            kind="check",
-            name=check.name,
-            scopes=scopes,
+        results=FrozenList(
+            settled_checks(
+                project,
+                kind="check",
+                name=check.name,
+                scopes=scopes,
+            )
         ),
     )
 
@@ -337,18 +343,20 @@ def planned_command_check(
     selection: Selection,
     *,
     project: Project,
-    standings: Sequence[Standing] | None,
+    standings: Iterable[Standing] | None,
     check: CommandCheck,
 ) -> Planned[CommandCheck]:
-    scopes = scoped_units(selection, standings=standings)
+    scopes = FrozenList(scoped_units(selection, standings=standings))
     return Planned(
         declared=check,
         scopes=scopes,
-        results=settled_checks(
-            project,
-            kind="command",
-            name=check.name,
-            scopes=scopes,
+        results=FrozenList(
+            settled_checks(
+                project,
+                kind="command",
+                name=check.name,
+                scopes=scopes,
+            )
         ),
     )
 
@@ -363,9 +371,9 @@ def fix_of(reason: Reason | None) -> str:
 
 
 def results_of(
-    planned: Sequence[Planned[Check] | Planned[CommandCheck]],
-) -> FrozenList[CheckResult]:
-    return FrozenList(result for check in planned for result in check.results)
+    planned: Iterable[Planned[Check] | Planned[CommandCheck]],
+) -> Iterator[CheckResult]:
+    return (result for check in planned for result in check.results)
 
 
 def failed_reason(decision: Decision) -> FrozenList[Reason | None]:
@@ -379,9 +387,9 @@ def failed_reason(decision: Decision) -> FrozenList[Reason | None]:
 
 
 def undecided(
-    planned: Sequence[Planned[Check] | Planned[CommandCheck]],
-) -> FrozenList[str]:
-    return FrozenList(
+    planned: Iterable[Planned[Check] | Planned[CommandCheck]],
+) -> Iterator[str]:
+    return (
         (
             f"{result.check} failed without running, so no recorded pass can"
             f" prove it: {explanation(reason)}; fix: {fix_of(reason)}"
@@ -419,10 +427,10 @@ def unproven(
 
 
 def standings_for(
-    standings: Mapping[str, Sequence[Standing]] | None,
+    standings: ReadableMapping[str, Iterable[Standing]] | None,
     *,
     name: str,
-) -> Sequence[Standing] | None:
+) -> Iterable[Standing] | None:
     return standings.get(name, ()) if standings is not None else None
 
 
@@ -430,8 +438,8 @@ def plan(
     selection: Selection,
     *,
     project: Project,
-    checks: Sequence[Check],
-    standings: Mapping[str, Sequence[Standing]] | None,
+    checks: ReadableSequence[Check],
+    standings: ReadableMapping[str, Iterable[Standing]] | None,
 ) -> Plan:
     errors = selection_errors(selection, project=project, checks=checks)
     if errors:
@@ -466,7 +474,7 @@ def plan(
         )
     )
     if selection.mode == "verify" and (
-        errors := undecided((*planned, *command_checks))
+        errors := FrozenList(undecided((*planned, *command_checks)))
     ):
         return Plan(errors=errors)
     return Plan(checks=planned, command_checks=command_checks)

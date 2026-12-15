@@ -2,17 +2,17 @@ from json import dumps
 from pathlib import PurePosixPath
 from re import search
 from typing import Final
-lazy from collections.abc import Mapping
 
 from checks.base.schema import EMPTY_MAPPING
 from checks.base.values import Outcome
 from standards_testkit.helpers import entry, excepted, lines, ok
-from std.collections import FrozenList, FrozenOrderedDict
+from std.collections import FrozenList, FrozenOrderedDict, ReadableMapping
 from std.result import Err
 from std.schema import Malformed
 
 from standards_typescript.languages import payloads
 from standards_typescript.rules import tool_config
+from standards_typescript.rules.config import ConfigPurpose, OxlintAnalysis
 from standards_typescript.rules.tool_config import (
     OXLINT_AUDIT,
     OXLINT_AUDIT_IMPORTS,
@@ -35,7 +35,7 @@ from tests.texts import (
 )
 
 
-def oxlint(texts: Mapping[str, str], setup: OxlintSetup) -> Outcome:
+def oxlint(texts: ReadableMapping[str, str], setup: OxlintSetup) -> Outcome:
     return ok(
         oxlint_config(
             setup,
@@ -141,7 +141,11 @@ def test_oxlint_config_imports_the_standard_named() -> None:
 def test_oxlint_config_untyped_turns_type_aware_rules_off() -> None:
     outcome = oxlint(
         EMPTY_MAPPING,
-        OxlintSetup(config="/std/oxlint.config.ts", cwd="/work", untyped=True),
+        OxlintSetup(
+            config="/std/oxlint.config.ts",
+            cwd="/work",
+            analysis=OxlintAnalysis.SYNTAX,
+        ),
     )
     (config,) = outcome.writes.values()
     assert config == (
@@ -161,8 +165,10 @@ def test_stryker_config_wraps_a_config_to_write_a_json_report() -> None:
         config="stryker.json",
         vitest="v.ts",
         cwd="/w",
-        layer_maps=layer_maps(FrozenOrderedDict.of({"layers.json": "[]"})),
-        mutate=("packages/b/x.ts:2-5",),
+        layer_maps=FrozenOrderedDict.of(
+            layer_maps(FrozenOrderedDict.of({"layers.json": "[]"}))
+        ),
+        mutate=FrozenList(("packages/b/x.ts:2-5",)),
     )
     outcome = ok(stryker_config(setup, report="logs/stryker.json"))
     written = "node_modules/.cache/standards/stryker.config.mjs"
@@ -267,7 +273,7 @@ def test_a_missing_stryker_config_reads_as_empty() -> None:
     assert ok(stryker_config_of(None)) == StrykerConfig(
         fields=StrykerFields(),
         mutate=FrozenList(),
-        vitest=EMPTY_MAPPING,
+        vitest=FrozenOrderedDict(),
     )
 
 
@@ -357,19 +363,25 @@ LAYER_RULES_OFF: Final = (
 )
 
 
-def layer_overrides(*, audit: bool) -> FrozenList[str]:
+def layer_overrides(*, purpose: ConfigPurpose) -> FrozenList[str]:
     read = oxlint_read(UI_TEXTS)
     outcome = ok(
         oxlint_config(
             UI_SETUP,
             read=read,
             exceptions=excepted(UI_TEXTS),
-            audit=audit,
+            purpose=purpose,
         ),
     )
-    written = OXLINT_AUDIT_IMPORTS if audit else OXLINT_IMPORTS
+    written = (
+        OXLINT_AUDIT_IMPORTS
+        if purpose is ConfigPurpose.AUDIT
+        else OXLINT_IMPORTS
+    )
     assert lines(outcome) == (
-        OXLINT_AUDIT if audit else tool_config.OXLINT_CONFIG,
+        OXLINT_AUDIT
+        if purpose is ConfigPurpose.AUDIT
+        else tool_config.OXLINT_CONFIG,
         written,
     )
     head, _, overrides = outcome.writes.get(written, "").partition(
@@ -382,13 +394,13 @@ def layer_overrides(*, audit: bool) -> FrozenList[str]:
 
 
 def test_a_ui_mount_may_reach_the_document_and_layer_exceptions_hold() -> None:
-    _, _, mount, *excepted_rules = layer_overrides(audit=False)
+    _, _, mount, *excepted_rules = layer_overrides(purpose=ConfigPurpose.CHECK)
     assert '{"files": ["src/main.tsx"]' in mount
     assert '"name": "document"' not in mount
     assert FrozenList(excepted_rules) == LAYER_RULES_OFF
 
 
 def test_an_oxlint_audit_writes_its_own_configs_without_exceptions() -> None:
-    found = layer_overrides(audit=True)
+    found = layer_overrides(purpose=ConfigPurpose.AUDIT)
     assert len(found) == 3
     assert all('"off" }' not in line for line in found)

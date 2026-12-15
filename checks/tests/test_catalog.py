@@ -1,4 +1,4 @@
-lazy from collections.abc import Container
+lazy from std.collections import Membership
 
 from checks.base.catalog import CORE, catalog, supported_kind
 from checks.base.exceptions import MARKDOWN, MODE, RuleKey
@@ -16,7 +16,7 @@ def test_a_catalog_knows_every_rule_its_entries_accept_by_default() -> None:
     )
 
 
-def all_but_mode(rule: str, **_: Container[RuleKey]) -> bool:
+def all_but_mode(rule: str, **_: Membership[RuleKey]) -> bool:
     return rule != MODE
 
 

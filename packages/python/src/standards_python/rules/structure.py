@@ -28,17 +28,24 @@ from ast import (
 )
 from dataclasses import replace
 from typing import Final, final
-lazy from collections.abc import Container, Iterator, Mapping, Sequence
+lazy from collections.abc import Iterable, Iterator
 
 from checks.base.exceptions import STR001, STR002, RuleId
 from checks.base.guidance import Guided, Topic
 from checks.base.imports import Source, resolve, source
-from checks.base.items import UNNAMED
+from checks.base.items import UNNAMED, ItemName
 from checks.base.modules import module_name
-from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
-from std.record import record
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    FrozenOrderedSet,
+    OrderedSequence,
+    ReadableMapping,
+)
+from std.record import stateful
 lazy from checks.base.exceptions import Exceptions
 lazy from checks.base.values import Outcome
+lazy from std.collections import Membership, ReadableCollection
 
 from standards_python.rules.data_index import imported_module
 from standards_python.rules.source import (
@@ -80,7 +87,7 @@ GUIDANCE: Final = FrozenOrderedDict.of({
 
 
 @final
-@record
+@stateful
 class Definition:
     name: str
     node: Function | ClassDef
@@ -88,7 +95,7 @@ class Definition:
 
 
 @final
-@record
+@stateful
 class Module:
     name: str
     imports: FrozenOrderedDict[str, str]
@@ -121,7 +128,7 @@ def imported(statement: stmt, *, origin: Source) -> Iterator[tuple[str, str]]:
 
 
 def bindings(
-    body: Sequence[stmt],
+    body: Iterable[stmt],
     *,
     origin: Source,
 ) -> Iterator[tuple[str, str | None]]:
@@ -133,18 +140,16 @@ def bindings(
 
 
 def imports_bound(
-    body: Sequence[stmt],
+    body: Iterable[stmt],
     *,
     origin: Source,
-) -> FrozenOrderedDict[str, str]:
+) -> Iterator[tuple[str, str]]:
     last = FrozenOrderedDict(bindings(body, origin=origin))
-    return FrozenOrderedDict(
-        (name, bound) for name, bound in last.items() if bound is not None
-    )
+    return ((name, bound) for name, bound in last.items() if bound is not None)
 
 
 def definitions(
-    body: Sequence[stmt],
+    body: Iterable[stmt],
     *,
     prefix: str,
     owner: ClassDef | None,
@@ -170,7 +175,7 @@ def definitions(
 def parsed(path: str, *, text: str) -> Module:
     tree = parse(text, filename=path)
     origin = source(path)
-    imports = imports_bound(tree.body, origin=origin)
+    imports = FrozenOrderedDict(imports_bound(tree.body, origin=origin))
     name = str(origin.module)
     return Module(
         name=name,
@@ -204,7 +209,9 @@ def returned(function: Function) -> expr | None:
     return only.value if isinstance(only, Return) else None
 
 
-def forwarded(definition: Definition, *, function: Function) -> FrozenList[str]:
+def forwarded(
+    definition: Definition, *, function: Function
+) -> OrderedSequence[str]:
     return FrozenList(
         parameter.arg
         for parameter in parameters(function.args)
@@ -217,7 +224,7 @@ def calls_through(
     *,
     definition: Definition,
     module: Module,
-    symbols: Container[str],
+    symbols: Membership[str],
 ) -> bool:
     name = dotted(value.func)
     target = (
@@ -238,7 +245,7 @@ def kept(definition: Definition, *, function: Function) -> bool:
     )
 
 
-def passes_exactly(call: Call, *, names: Sequence[str]) -> bool:
+def passes_exactly(call: Call, *, names: OrderedSequence[str]) -> bool:
     arguments = FrozenList(
         argument.id for argument in call.args if isinstance(argument, Name)
     )
@@ -255,7 +262,7 @@ def trivial_wrapper(
     *,
     function: Function,
     module: Module,
-    symbols: Container[str],
+    symbols: Membership[str],
 ) -> Finding | None:
     value = returned(function)
     names = forwarded(definition, function=function)
@@ -282,11 +289,11 @@ def trivial_wrapper(
     )
 
 
-def scored(nodes: Sequence[AST], *, nesting: int) -> int:
+def scored(nodes: Iterable[AST], *, nesting: int) -> int:
     return sum(cognitive(node, nesting=nesting) for node in nodes)
 
 
-def clause(body: Sequence[stmt], *, nesting: int) -> int:
+def clause(body: ReadableCollection[stmt], *, nesting: int) -> int:
     return 1 + nesting + scored(body, nesting=nesting + 1) if body else 0
 
 
@@ -378,12 +385,13 @@ def function_findings(
     definition: Definition,
     *,
     module: Module,
-    symbols: Container[str],
+    symbols: Membership[str],
 ) -> Iterator[Finding]:
     function = definition.node
     if isinstance(function, ClassDef):
         return
-    qualifier = definition.name.removeprefix(f"{module.name}.")
+    name = definition.name.removeprefix(f"{module.name}.")
+    qualifier = ItemName(segments=FrozenList(name.split(".")))
     found = filter(
         None,
         (
@@ -399,8 +407,8 @@ def function_findings(
     yield from (replace(finding, scope=qualifier) for finding in found)
 
 
-def findings(module: Module, *, symbols: Container[str]) -> FrozenList[Finding]:
-    return FrozenList(
+def findings(module: Module, *, symbols: Membership[str]) -> Iterator[Finding]:
+    return (
         finding
         for definition in module.definitions
         for finding in function_findings(
@@ -411,7 +419,9 @@ def findings(module: Module, *, symbols: Container[str]) -> FrozenList[Finding]:
     )
 
 
-def run(sources: Mapping[str, str], *, exceptions: Exceptions) -> Outcome:
+def run(
+    sources: ReadableMapping[str, str], *, exceptions: Exceptions
+) -> Outcome:
     modules = FrozenOrderedDict(
         (path, parsed(path, text=text)) for path, text in sources.items()
     )
@@ -421,7 +431,7 @@ def run(sources: Mapping[str, str], *, exceptions: Exceptions) -> Outcome:
         for definition in module.definitions
     )
     found = FrozenOrderedDict(
-        (path, findings(module, symbols=symbols))
+        (path, FrozenList(findings(module, symbols=symbols)))
         for path, module in modules.items()
     )
     return completed("structure", found=found, exceptions=exceptions)

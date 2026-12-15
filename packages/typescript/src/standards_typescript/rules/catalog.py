@@ -3,6 +3,7 @@ from typing import Final
 
 from checks.base.catalog import RULE_FAMILY, Family, Rule, catalog
 from checks.base.exceptions import UNUSED
+from checks.base.globs import declared_globs
 from checks.base.sides import Files
 from std.collections import FrozenList
 
@@ -11,8 +12,8 @@ from standards_typescript.rules.format_scopes import SCRIPTS
 OXLINT_PLUGIN: Final = r"(?:@[\w-]+/[\w-]+|@[\w-]+|[\w-]+)"
 OXLINT: Final = re.compile(rf"lint/({OXLINT_PLUGIN}/[\w-]+)")
 TYPESCRIPT_CODE: Final = Files(
-    files=FrozenList(f"**/*{suffix}" for suffix in SCRIPTS),
-    tests=FrozenList(("**/*.test.*", "**/*.spec.*")),
+    files=declared_globs(FrozenList(f"**/*{suffix}" for suffix in SCRIPTS)),
+    tests=declared_globs(("**/*.test.*", "**/*.spec.*")),
 )
 TYPESCRIPT_PURITY: Final = re.compile(
     r"purity:((?:@[\w.-]+/)?[\w.-]+(?:/[\w.-]+)*)",

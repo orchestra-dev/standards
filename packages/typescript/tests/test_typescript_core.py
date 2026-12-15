@@ -136,8 +136,8 @@ def test_a_test_file_failing_without_a_message_says_it_failed() -> None:
 
 
 def test_project_entries_are_empty_without_a_snapshot() -> None:
-    inner = Entry(path="sub/a.ts", mode="100644", blob="a" * 40)
-    outer = Entry(path="b.ts", mode="100644", blob="b" * 40)
+    inner = Entry(path=PurePosixPath("sub/a.ts"), mode="100644", blob="a" * 40)
+    outer = Entry(path=PurePosixPath("b.ts"), mode="100644", blob="b" * 40)
     taken = Snapshot(
         root="/work",
         prefix="sub/",
@@ -148,5 +148,5 @@ def test_project_entries_are_empty_without_a_snapshot() -> None:
     )
     assert project_entries(NO_REPOSITORY) == ()
     assert project_entries(Ok(taken)) == (
-        Entry(path="a.ts", mode="100644", blob="a" * 40),
+        Entry(path=PurePosixPath("a.ts"), mode="100644", blob="a" * 40),
     )

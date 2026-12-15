@@ -5,10 +5,11 @@ from sys import exception
 from tempfile import TemporaryFile
 from traceback import print_exception
 from typing import IO, Final, Never, final
-lazy from collections.abc import Callable, Sequence
+lazy from collections.abc import Callable
 
-from std.collections import FrozenList, FrozenOrderedDict
-from std.record import record
+from std.collections import FrozenList, FrozenOrderedDict, ReadableSequence
+from std.record import stateful
+lazy from std.collections import OrderedMapping
 
 from checks.runtime import pool
 lazy from checks.runtime.shell import Shell
@@ -20,7 +21,7 @@ type Task = Callable[[Shell], int]
 
 
 @final
-@record
+@stateful
 class Forked:
     name: str
     pid: int
@@ -87,10 +88,10 @@ def alone(task: Task, *, shell: Shell) -> int:
 
 
 def concurrently(
-    tasks: Sequence[tuple[str, Task]],
+    tasks: ReadableSequence[tuple[str, Task]],
     *,
     shell: Shell,
-) -> FrozenOrderedDict[str, int]:
+) -> OrderedMapping[str, int]:
     if len(tasks) <= ALONE:
         return FrozenOrderedDict(
             (name, alone(task, shell=shell)) for name, task in tasks

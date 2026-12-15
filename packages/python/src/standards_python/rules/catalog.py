@@ -1,6 +1,5 @@
 import re
 from typing import Final
-lazy from collections.abc import Container
 
 from checks.base.catalog import RULE_FAMILY, Family, Rule, catalog
 from checks.base.exceptions import (
@@ -12,22 +11,31 @@ from checks.base.exceptions import (
     StructureKey,
     read_python_key,
 )
+from checks.base.globs import declared_globs
 from checks.base.sides import Files
-from std.collections import FrozenList, FrozenOrderedSet
+from std.collections import FrozenList, FrozenOrderedSet, Membership
 
 GUARDED_VENDOR_CALLS: Final = "guarded-vendor-calls"
+BOOL_FIELD: Final = RuleId("bool-field")
+BOOL_PARAMETER: Final = RuleId("bool-parameter")
+BOOLEAN_RULE_IDS: Final = FrozenOrderedSet((BOOL_FIELD, BOOL_PARAMETER))
+NO_COLLECTIONS_MODULE: Final = RuleId("no-collections-module")
 DISPATCH_ON_A_KIND_FIELD: Final = RuleId("dispatch-on-a-kind-field")
 MATCH_STRING_DISPATCH: Final = RuleId("match-string-dispatch")
 MODULE_OBJECT_SENTINEL: Final = RuleId("module-object-sentinel")
+RECORD_FIELD_VALUE_TYPE: Final = RuleId("record-field-value-type")
 RECORD_TAGGED_UNION_DISCRIMINATOR: Final = RuleId(
     "record-tagged-union-discriminator"
 )
+RETURN_THE_STREAM: Final = RuleId("return-the-stream")
 SPECIALISE_THE_CALL: Final = RuleId("specialise-the-call")
 SYMBOL_RULE_IDS: Final = FrozenOrderedSet((
     DISPATCH_ON_A_KIND_FIELD,
     MATCH_STRING_DISPATCH,
     MODULE_OBJECT_SENTINEL,
+    RECORD_FIELD_VALUE_TYPE,
     RECORD_TAGGED_UNION_DISCRIMINATOR,
+    RETURN_THE_STREAM,
     SPECIALISE_THE_CALL,
 ))
 IMMUTABILITY: Final = re.compile(r"IMM\d{3}")
@@ -38,19 +46,24 @@ STRUCTURE: Final = re.compile(
 RUFF: Final = re.compile(r"(?!STR)[A-Z]+[0-9]*")
 PYTEST_MODULES: Final = FrozenList(("**/test_*.py",))
 PYTHON_CODE: Final = Files(
-    files=FrozenList(("**/*.py", "**/*.pyw")),
-    tests=PYTEST_MODULES + FrozenList(("**/conftest.py",)),
+    files=declared_globs(("**/*.py", "**/*.pyw")),
+    tests=declared_globs((*PYTEST_MODULES, "**/conftest.py")),
 )
 
 
-def python_rule_is_known(rule: str, *, defined: Container[RuleKey]) -> bool:
+def python_rule_is_known(rule: str, *, defined: Membership[RuleKey]) -> bool:
     match read_python_key(rule):
         case StructureKey(code=code):
             return code in STRUCTURE_CODES
         case RuleKey(rule_id=rule_id) if rule_id == GUARDED_VENDOR_CALLS:
             return True
         case RuleKey() as key:
-            return key.rule_id in SYMBOL_RULE_IDS or key in defined
+            return (
+                key.rule_id == NO_COLLECTIONS_MODULE
+                or key.rule_id in SYMBOL_RULE_IDS
+                or key.rule_id in BOOLEAN_RULE_IDS
+                or key in defined
+            )
         case _:
             return True
 

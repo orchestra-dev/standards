@@ -3,11 +3,12 @@ from pathlib import Path
 from re import fullmatch
 from sys import executable, stderr
 from tempfile import TemporaryDirectory
-from typing import Final, final
-lazy from collections.abc import Sequence
+from typing import Final, TypedDict, final
 
 from std.collections import FrozenList, FrozenOrderedSet
 from std.record import record
+from std.schema import JsonValue
+lazy from std.collections import OrderedSequence
 
 from checks.runtime.merge_group_outcomes import (
     SHA,
@@ -31,12 +32,25 @@ UV: Final = (
 )
 
 
-@final
-@record
-class PullRequest:
+class PullRequestFields(TypedDict, extra_items=JsonValue):
     state: str
     merged: bool
     merge_commit_sha: str | None
+
+
+@final
+@record
+class UnmergedPull:
+    pass
+
+
+@final
+@record
+class MergedPull:
+    merge_commit_sha: str | None
+
+
+type ClosedPull = UnmergedPull | MergedPull
 
 
 def command(program: str, *arguments: str, cwd: str | None = None) -> str:
@@ -71,20 +85,24 @@ def scopes() -> FrozenOrderedSet[int]:
     return FrozenOrderedSet(map(pull_number, refs.splitlines()))
 
 
-def pull_request(number: int, *, repository: str) -> PullRequest:
-    return decode(
+def closed_pull(number: int, *, repository: str) -> ClosedPull | None:
+    fields = decode(
         command("gh", "api", f"repos/{repository}/pulls/{number}"),
-        PullRequest,
+        PullRequestFields,
     )
+    if fields.get("state") != "closed":
+        return None
+    if fields.get("merged"):
+        return MergedPull(merge_commit_sha=fields.get("merge_commit_sha"))
+    return UnmergedPull()
 
 
-def closed() -> FrozenList[tuple[int, PullRequest]]:
+def closed() -> OrderedSequence[tuple[int, ClosedPull]]:
     repository = workflow_value("GITHUB_REPOSITORY")
     return FrozenList(
         (number, pull)
         for number in scopes()
-        if (pull := pull_request(number, repository=repository)).state
-        == "closed"
+        if (pull := closed_pull(number, repository=repository)) is not None
     )
 
 
@@ -142,7 +160,7 @@ def plan_merge(path: Path, *, revision: str) -> None:
 
 def promote(
     number: int,
-    pull: PullRequest,
+    pull: MergedPull,
     *,
     main_plan: Path,
     revision: str,
@@ -169,12 +187,14 @@ def promote(
 
 
 def merged_pulls(
-    pulls: Sequence[tuple[int, PullRequest]],
-) -> FrozenList[tuple[int, PullRequest]]:
+    pulls: OrderedSequence[tuple[int, ClosedPull]],
+) -> OrderedSequence[tuple[int, MergedPull]]:
     for number, pull in pulls:
-        if not pull.merged:
+        if isinstance(pull, UnmergedPull):
             librarian("retire", str(number))
-    return FrozenList((number, pull) for number, pull in pulls if pull.merged)
+    return FrozenList(
+        (number, pull) for number, pull in pulls if isinstance(pull, MergedPull)
+    )
 
 
 def main() -> None:

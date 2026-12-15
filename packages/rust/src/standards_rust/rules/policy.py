@@ -1,6 +1,6 @@
 import re
 from typing import Final
-lazy from collections.abc import Iterator, Mapping, Sequence
+lazy from collections.abc import Iterator
 
 from checks.base.exceptions import ExceptedSources, Exceptions, Issue
 from checks.base.items import UNNAMED
@@ -19,9 +19,12 @@ from std.collections import (
     FrozenOrderedDict,
     FrozenOrderedSet,
     OrderedSet,
+    ReadableMapping,
+    ReadableSequence,
 )
 from tree_sitter import Node
 lazy from checks.base.comments import Attribute, Comment, Source
+lazy from std.collections import OrderedSequence
 
 from standards_rust.rules.sources import (
     UNSAFE,
@@ -98,7 +101,7 @@ def method(node: SyntaxNode) -> tuple[str | None, SyntaxNode | None]:
     return None, None
 
 
-def arguments(node: SyntaxNode) -> FrozenList[SyntaxNode]:
+def arguments(node: SyntaxNode) -> OrderedSequence[SyntaxNode]:
     return FrozenList(
         argument
         for found in node.children_by_field_name("arguments")
@@ -129,12 +132,16 @@ def untrimmed(node: SyntaxNode) -> SyntaxNode:
     return found
 
 
-def reads_file(node: SyntaxNode, *, bindings: Mapping[str, str]) -> bool:
+def reads_file(
+    node: SyntaxNode, *, bindings: ReadableMapping[str, str]
+) -> bool:
     callee = function(untrimmed(node))
     return callee is not None and bound_path(callee, bindings=bindings) in READS
 
 
-def matches_tree(node: SyntaxNode, *, bindings: Mapping[str, str]) -> bool:
+def matches_tree(
+    node: SyntaxNode, *, bindings: ReadableMapping[str, str]
+) -> bool:
     callee = function(node)
     if callee is None:
         return False
@@ -154,7 +161,7 @@ def matches_tree(node: SyntaxNode, *, bindings: Mapping[str, str]) -> bool:
 def bound_path(
     callee: SyntaxNode,
     *,
-    bindings: Mapping[str, str],
+    bindings: ReadableMapping[str, str],
 ) -> str | None:
     text = node_text(callee)
     if text.startswith("std::fs::"):
@@ -193,19 +200,16 @@ def record_lines(source: Source) -> Iterator[int]:
     )
 
 
-def is_safety(block: Sequence[Comment]) -> bool:
+def is_safety(block: ReadableSequence[Comment]) -> bool:
     first = next(iter(block))
     last = next(reversed(block))
     return bool(SAFETY.match(first.text)) and last.precedes == UNSAFE
 
 
-def kept(source: Source) -> FrozenList[Comment]:
-    return FrozenList(
-        comment
-        for block in blocks(source.comments)
-        if is_safety(block)
-        for comment in block
-    )
+def kept(source: Source) -> Iterator[Comment]:
+    for block in blocks(source.comments):
+        if is_safety(block):
+            yield from block
 
 
 def failure(comment: Comment) -> str:
@@ -257,7 +261,9 @@ def suppressions(excepted: ExceptedSources) -> Iterator[Issue]:
     )
 
 
-def test_module_issues(sources: Mapping[str, Source]) -> Iterator[Issue]:
+def test_module_issues(
+    sources: ReadableMapping[str, Source],
+) -> Iterator[Issue]:
     yield from (
         Issue(
             location=f"{file}:{line}",
@@ -270,12 +276,12 @@ def test_module_issues(sources: Mapping[str, Source]) -> Iterator[Issue]:
     )
 
 
-def source_issues(sources: Mapping[str, Source]) -> Iterator[Issue]:
+def source_issues(sources: ReadableMapping[str, Source]) -> Iterator[Issue]:
     for file, source in sources.items():
         yield from file_issues(
             file,
             source=source,
-            kept=kept(source),
+            kept=FrozenList(kept(source)),
             failures=FrozenOrderedDict(
                 (comment, failure(comment)) for comment in source.comments
             ),

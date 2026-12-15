@@ -1,9 +1,14 @@
 from pathlib import PurePosixPath
 from typing import Final
-lazy from collections.abc import Sequence
+lazy from collections.abc import Iterable
 
 from checks.base.git_index import Entry, Snapshot
-from std.collections import FrozenList, FrozenOrderedDict
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    FrozenOrderedSet,
+    OrderedSequence,
+)
 
 from standards_python.rules.dependencies import (
     called_side,
@@ -18,7 +23,7 @@ from standards_python.rules.dependencies import (
     python_entries,
     requirement,
 )
-from standards_python.rules.pyproject import UvSource
+from standards_python.rules.pyproject import UvOrigin, UvSource
 from tests.texts import (
     dependency_roots,
     entry_points,
@@ -61,7 +66,7 @@ own = { workspace = true }
     member = '[tool.uv.sources]\nOwn = { path = "../own" }\n'
     assert inherited_sources(member, root, "../..") == (
         UvSource(name="own", path=PurePosixPath("../own")),
-        UvSource(name="shared-lib", git=True),
+        UvSource(name="shared-lib", origins=FrozenOrderedSet((UvOrigin.GIT,))),
         UvSource(name="near", path=PurePosixPath("../../libs/near")),
     )
 
@@ -136,14 +141,15 @@ def snapshot(prefix: str) -> Snapshot:
         tree="tree",
         index=FrozenList(),
         worktree=FrozenList(
-            Entry(path=path, mode="100644", blob="blob") for path in listed
+            Entry(path=PurePosixPath(path), mode="100644", blob="blob")
+            for path in listed
         ),
         ignored=FrozenList(),
     )
 
 
-def paths(entries: Sequence[Entry]) -> FrozenList[str]:
-    return FrozenList(entry.path for entry in entries)
+def paths(entries: Iterable[Entry]) -> OrderedSequence[str]:
+    return FrozenList(entry.path.as_posix() for entry in entries)
 
 
 def test_a_snapshot_names_the_folder_of_its_project() -> None:
@@ -174,8 +180,14 @@ def test_python_entries_take_one_side_of_a_folder() -> None:
 
 
 def test_manifest_folders_leave_out_the_project_itself() -> None:
-    assert manifest_folders(snapshot(""), folder="app") == ("lib", ".")
-    assert manifest_folders(snapshot(""), folder=".") == ("app", "lib")
+    assert FrozenList(manifest_folders(snapshot(""), folder="app")) == (
+        "lib",
+        ".",
+    )
+    assert FrozenList(manifest_folders(snapshot(""), folder=".")) == (
+        "app",
+        "lib",
+    )
 
 
 DEPENDENT: Final = """
@@ -234,7 +246,7 @@ def test_a_dev_use_is_called_from_the_tests() -> None:
 
 
 def test_the_project_calls_its_tests_from_its_sources() -> None:
-    assert not own_callers(snapshot("app/"), side="sources")
+    assert FrozenList(own_callers(snapshot("app/"), side="sources")) == ()
     assert paths(own_callers(snapshot("app/"), side="tests")) == (
         "app/main.py",
     )

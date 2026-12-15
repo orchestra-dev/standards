@@ -1,9 +1,10 @@
 from dataclasses import replace
 from fnmatch import fnmatchcase
+from pathlib import PurePosixPath
 from typing import final
-lazy from collections.abc import Sequence
+lazy from collections.abc import Iterable, Iterator
 
-from std.collections import FrozenList, FrozenOrderedSet
+from std.collections import FrozenList, FrozenOrderedSet, ReadableSequence
 from std.record import record
 from std.result import Ok, Result
 
@@ -11,7 +12,7 @@ from std.result import Ok, Result
 @final
 @record
 class File:
-    path: str
+    path: PurePosixPath
     blob: str
 
     @property
@@ -23,7 +24,7 @@ class File:
 @final
 @record
 class Entry:
-    path: str
+    path: PurePosixPath
     mode: str
     blob: str
     stage: int = 0
@@ -49,23 +50,24 @@ class GitFailure:
 type Taken = Result[Snapshot, GitFailure]
 
 
-def path_bytes(path: str) -> bytes:
-    return path.encode(errors="surrogateescape")
+def path_bytes(path: PurePosixPath) -> bytes:
+    return path.as_posix().encode(errors="surrogateescape")
 
 
-def project_ignored(taken: Snapshot) -> FrozenList[str]:
-    return FrozenList(
+def project_ignored(taken: Snapshot) -> Iterator[str]:
+    return (
         path.removeprefix(taken.prefix)
         for path in taken.ignored
         if path.startswith(taken.prefix)
     )
 
 
-def project(taken: Snapshot) -> FrozenList[Entry]:
-    return FrozenList(
-        replace(entry, path=entry.path.removeprefix(taken.prefix))
+def project(taken: Snapshot) -> Iterator[Entry]:
+    folder = PurePosixPath(taken.prefix)
+    return (
+        replace(entry, path=entry.path.relative_to(folder))
         for entry in taken.worktree
-        if entry.path.startswith(taken.prefix)
+        if folder in entry.path.parents
     )
 
 
@@ -80,17 +82,27 @@ def tracked(taken: Snapshot) -> Snapshot:
 
 
 def project_entries(taken: Taken) -> FrozenList[Entry]:
-    return project(taken.value) if isinstance(taken, Ok) else FrozenList()
+    return (
+        FrozenList(project(taken.value))
+        if isinstance(taken, Ok)
+        else FrozenList()
+    )
 
 
-def matching(paths: Sequence[str], *, globs: Sequence[str]) -> FrozenList[str]:
-    return FrozenList(
+def matching(
+    paths: Iterable[str], *, globs: ReadableSequence[str]
+) -> Iterator[str]:
+    return (
         path for path in paths if any(fnmatchcase(path, glob) for glob in globs)
     )
 
 
-def listed(taken: Taken, *, globs: Sequence[str]) -> FrozenList[str]:
-    return matching(
-        FrozenList(entry.path for entry in project_entries(taken)),
-        globs=globs,
+def listed(taken: Taken, *, globs: ReadableSequence[str]) -> FrozenList[str]:
+    return FrozenList(
+        matching(
+            FrozenList(
+                entry.path.as_posix() for entry in project_entries(taken)
+            ),
+            globs=globs,
+        )
     )

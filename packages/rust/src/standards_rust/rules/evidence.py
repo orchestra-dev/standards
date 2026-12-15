@@ -1,9 +1,8 @@
-from collections import Counter
-from collections.abc import Mapping
 from dataclasses import field
+from enum import Enum
 from pathlib import PurePosixPath
 from typing import Final, Literal, final
-lazy from collections.abc import Sequence
+lazy from collections.abc import Iterable, Iterator
 
 from checks.base.exceptions import FLAKY, Exceptions, RuleId
 from checks.base.guidance import Guided, Topic
@@ -15,6 +14,9 @@ from std.collections import (
     FrozenOrderedDict,
     FrozenOrderedSet,
     OrderedSet,
+    ReadableMapping,
+    ReadableSequence,
+    tally,
 )
 from std.record import record
 from std.result import Err, Ok, Result, collected
@@ -87,8 +89,8 @@ def no_retry_needed(
     return matched <= finished and not (matched & retried)
 
 
-def junit_cases(report: XmlElement) -> FrozenList[tuple[str, XmlElement]]:
-    return FrozenList(
+def junit_cases(report: XmlElement) -> Iterator[tuple[str, XmlElement]]:
+    return (
         (suite.attribute("name"), case)
         for suite in report.children
         if suite.tag == "testsuite"
@@ -97,11 +99,16 @@ def junit_cases(report: XmlElement) -> FrozenList[tuple[str, XmlElement]]:
     )
 
 
+class NextestStability(Enum):
+    STABLE = "stable"
+    FLAKY = "flaky"
+
+
 @final
 @record
 class NextestRun:
     findings: FrozenList[Finding] = field(default_factory=FrozenList)
-    flaky: bool = False
+    stability: NextestStability = NextestStability.STABLE
 
 
 @final
@@ -142,7 +149,9 @@ def nextest_run(report: XmlElement) -> NextestRun:
             case_finding(binary, case=case, ended=ended)
             for binary, case, ended in outcomes
         ),
-        flaky=any(ended.outcome.tag in FLAKY_RUNS for _, _, ended in outcomes),
+        stability=NextestStability.FLAKY
+        if any(ended.outcome.tag in FLAKY_RUNS for _, _, ended in outcomes)
+        else NextestStability.STABLE,
     )
 
 
@@ -153,7 +162,7 @@ def ran_with(case: XmlElement, *, tags: OrderedSet[str]) -> bool:
 def flaky_run(
     report: XmlElement,
     *,
-    listings: Mapping[str, Result[NextestList, Malformed]],
+    listings: ReadableMapping[str, Result[NextestList, Malformed]],
     exceptions: Exceptions,
 ) -> Result[Outcome, Malformed]:
     listed = collected(
@@ -164,7 +173,7 @@ def flaky_run(
     )
     if isinstance(listed, Err):
         return Err(listed.error)
-    cases = junit_cases(report)
+    cases = FrozenList(junit_cases(report))
     finished = FrozenOrderedSet(
         (binary, case.attribute("name"))
         for binary, case in cases
@@ -238,12 +247,12 @@ class MutationReport:
 @final
 @record
 class MutantsRun:
-    mutants: Result[Sequence[Mutant], Malformed]
+    mutants: Result[FrozenList[Mutant], Malformed]
     outcomes: Result[MutationReport, Malformed] | None = None
 
 
 def mutation_trials(
-    discovered: Sequence[Mutant],
+    discovered: ReadableSequence[Mutant],
     *,
     report: MutationReport,
 ) -> FrozenList[tuple[Mutant, Summary]] | None:
@@ -269,10 +278,10 @@ def mutation_trials(
 
 
 def package_scores(
-    trials: Sequence[tuple[Mutant, str]],
-) -> FrozenOrderedDict[str, Tally]:
+    trials: ReadableSequence[tuple[Mutant, str]],
+) -> Iterator[tuple[str, Tally]]:
     packages = FrozenOrderedSet(item.package for item, _ in trials)
-    return FrozenOrderedDict(
+    return (
         (
             package,
             tallied(
@@ -289,8 +298,8 @@ def package_scores(
 
 
 def function_survivors(
-    trials: Sequence[tuple[Mutant, Summary]],
-) -> FrozenOrderedDict[str, int]:
+    trials: Iterable[tuple[Mutant, Summary]],
+) -> Iterator[tuple[str, int]]:
     named = FrozenList(
         (f"{item.file}::{item.function}", summary)
         for item, summary in trials
@@ -307,10 +316,8 @@ def function_survivors(
         )
         - timed_out
     )
-    counts = FrozenOrderedDict.of(
-        Counter(name for name, summary in named if summary == "MissedMutant")
-    )
-    return FrozenOrderedDict((name, counts.get(name, 0)) for name in completed)
+    counts = tally(name for name, summary in named if summary == "MissedMutant")
+    return ((name, counts.get(name, 0)) for name in completed)
 
 
 def mutation_run(ran: MutantsRun) -> Result[Outcome, Malformed]:
@@ -334,12 +341,12 @@ def mutation_run(ran: MutantsRun) -> Result[Outcome, Malformed]:
         )
     return Ok(
         Outcome(
-            survivors=function_survivors(trials),
+            survivors=FrozenOrderedDict(function_survivors(trials)),
             status=int(any(summary == "Timeout" for _, summary in trials)),
             lines=FrozenList((
                 *(
                     f"{package}: {tally.text()}"
-                    for package, tally in package_scores(trials).items()
+                    for package, tally in package_scores(trials)
                 ),
                 *(
                     f"{item.file}: {item.name}: missed"

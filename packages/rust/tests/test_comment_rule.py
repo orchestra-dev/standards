@@ -1,10 +1,9 @@
 from typing import Final
-lazy from collections.abc import Mapping
 
 import pytest
 from checks.rules.repository.policy import Policy
-from standards_testkit.helpers import entry, lines
-from std.collections import FrozenList, FrozenOrderedDict
+from standards_testkit.helpers import entry, lines, posix_paths
+from std.collections import FrozenList, FrozenOrderedDict, ReadableMapping
 
 from standards_rust.rules.drift import RUST
 from tests.texts import policy_run
@@ -17,11 +16,11 @@ RESHAPE: Final = (
 )
 
 
-def checked(texts: Mapping[str, str]) -> FrozenList[str]:
+def checked(texts: ReadableMapping[str, str]) -> FrozenList[str]:
     files = FrozenList(path for path in texts if path != "exceptions.toml")
     return lines(
         policy_run(
-            Policy(configuration=RUST, standards=STD, files=files),
+            Policy(configuration=RUST, standards=STD, files=posix_paths(files)),
             texts,
         ),
     )

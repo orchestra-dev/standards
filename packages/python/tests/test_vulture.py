@@ -2,20 +2,25 @@ from dataclasses import replace
 from json import dumps
 from pathlib import PurePosixPath
 from typing import Final
-lazy from collections.abc import Mapping, Sequence
+lazy from collections.abc import Iterable
 
 import pytest
 from checks.base import values
-from checks.base.schema import EMPTY_MAPPING
 from checks.base.values import Outcome
 from standards_testkit.fixes import assert_lines_name_the_fix
 from standards_testkit.helpers import dotted, entry, excepted, lines, load
-from std.collections import FrozenList, FrozenOrderedDict
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    OrderedMapping,
+    OrderedSequence,
+)
 lazy from checks.base.sides import Side
 
 from standards_python.languages import unused
 from standards_python.rules.vulture import (
     Finding,
+    SweepPairing,
     Swept,
     filter_vulture,
     finding_of,
@@ -28,7 +33,7 @@ from standards_python.rules.vulture import (
 
 
 def swept(
-    texts: Mapping[str, str],
+    texts: OrderedMapping[str, str],
     report: str,
     side: Side,
     *paths: str,
@@ -312,7 +317,7 @@ NEVER_CALLED: Final = (
 )
 
 
-def named_entry(path: str, names: Sequence[str]) -> str:
+def named_entry(path: str, names: Iterable[str]) -> str:
     return (
         entry(path, rule="unused")
         + f"names = {dumps(FrozenList(names), default=dict)}\n"
@@ -320,9 +325,9 @@ def named_entry(path: str, names: Sequence[str]) -> str:
 
 
 def filtered(
-    names: Sequence[str],
-    findings: Sequence[str],
-    read: Sequence[str],
+    names: Iterable[str],
+    findings: Iterable[str],
+    read: Iterable[str],
 ) -> Outcome:
     texts = FrozenOrderedDict.of({
         "exceptions.toml": named_entry(ORDERED, names),
@@ -399,8 +404,8 @@ def test_keys():
 def check(
     side: Side,
     path: str,
-    names: Sequence[str],
-    findings: Sequence[str],
+    names: Iterable[str],
+    findings: Iterable[str],
 ) -> FrozenList[str]:
     texts = FrozenOrderedDict.of({
         "exceptions.toml": named_entry(path, names),
@@ -476,38 +481,40 @@ UNUSED_F: Final = "app/core.py:5: unused function 'f' (60% confidence)\n"
 
 
 @pytest.mark.parametrize(
-    ("side", "glob", "paired"),
+    ("side", "glob", "pairing"),
     FrozenList((
-        ("sources", "**", True),
-        ("tests", "**", False),
-        ("sources", "app/**", False),
+        ("sources", "**", SweepPairing.REQUIRED),
+        ("tests", "**", SweepPairing.INDEPENDENT),
+        ("sources", "app/**", SweepPairing.INDEPENDENT),
     )),
 )
 def test_sources_pair_with_tests_only_under_an_unused_glob_over_both(
     side: Side,
     glob: str,
     *,
-    paired: bool,
+    pairing: SweepPairing,
 ) -> None:
     entries = load(entry(glob, rule="unused")).entries
-    assert pairs_tests(side, entries=entries, paths=MIXED) is paired
+    assert pairs_tests(side, entries=entries, paths=MIXED) is (
+        pairing is SweepPairing.REQUIRED
+    )
 
 
 @pytest.mark.parametrize(
-    ("report", "other", "paired", "status"),
+    ("report", "other", "pairing", "status"),
     FrozenList((
-        ("", None, False, 0),
-        ("", None, True, 1),
-        ("", FrozenList[str](), True, 0),
-        (UNUSED_F, FrozenList[str](), True, 1),
-        (UNUSED_F, None, False, 1),
+        ("", None, SweepPairing.INDEPENDENT, 0),
+        ("", None, SweepPairing.REQUIRED, 1),
+        ("", FrozenList[str](), SweepPairing.REQUIRED, 0),
+        (UNUSED_F, FrozenList[str](), SweepPairing.REQUIRED, 1),
+        (UNUSED_F, None, SweepPairing.INDEPENDENT, 1),
     )),
 )
 def test_a_sweep_fails_on_findings_or_a_pairing_without_the_other_side(
     report: str,
-    other: Sequence[str] | None,
+    other: OrderedSequence[str] | None,
     *,
-    paired: bool,
+    pairing: SweepPairing,
     status: int,
 ) -> None:
     ran = Swept(
@@ -518,9 +525,9 @@ def test_a_sweep_fails_on_findings_or_a_pairing_without_the_other_side(
     )
     outcome = swept_outcome(
         ran,
-        texts=EMPTY_MAPPING,
+        texts=FrozenOrderedDict(),
         exceptions=load(None),
-        paired=paired,
+        pairing=pairing,
     )
     assert outcome.status == status
     assert len(outcome.lines) == int(bool(report))
@@ -572,7 +579,7 @@ UNUSED_METHOD: Final = "unused method 'f' (60% confidence)"
         ),
         (
             f"a.py:2: {UNUSED_METHOD}",
-            EMPTY_MAPPING,
+            FrozenOrderedDict[str, str](),
             Finding(
                 line="",
                 file=PurePosixPath("a.py"),
@@ -584,7 +591,7 @@ UNUSED_METHOD: Final = "unused method 'f' (60% confidence)"
         ),
         (
             f"a.py:x: {UNUSED_METHOD}",
-            EMPTY_MAPPING,
+            FrozenOrderedDict[str, str](),
             Finding(
                 line="",
                 file=PurePosixPath("a.py"),
@@ -596,7 +603,7 @@ UNUSED_METHOD: Final = "unused method 'f' (60% confidence)"
         ),
         (
             "a.py:2:'f'",
-            EMPTY_MAPPING,
+            FrozenOrderedDict[str, str](),
             Finding(
                 line="",
                 file=PurePosixPath("a.py"),
@@ -608,7 +615,7 @@ UNUSED_METHOD: Final = "unused method 'f' (60% confidence)"
         ),
         (
             "a.py:2: unused function 'f' (see 'g': 1)",
-            EMPTY_MAPPING,
+            FrozenOrderedDict[str, str](),
             Finding(
                 line="",
                 file=PurePosixPath("a.py"),
@@ -622,7 +629,7 @@ UNUSED_METHOD: Final = "unused method 'f' (60% confidence)"
 )
 def test_a_vulture_line_parses_into_a_finding(
     line: str,
-    texts: Mapping[str, str],
+    texts: OrderedMapping[str, str],
     found: Finding,
 ) -> None:
     assert finding_of(line, texts=texts) == replace(found, line=line)
@@ -641,7 +648,7 @@ def test_pytest_runs_no_variable() -> None:
 def test_filter_vulture_reports_each_kept_finding_as_unused() -> None:
     report = "app/core.py:5: unused function 'f' (60% confidence)\n"
     message = "unused function 'f' (60% confidence)"
-    assert swept(EMPTY_MAPPING, report, "sources").findings == (
+    assert swept(FrozenOrderedDict(), report, "sources").findings == (
         values.Finding(
             rule="unused",
             message=message,

@@ -1,4 +1,3 @@
-from collections.abc import Mapping
 from functools import partial
 from pathlib import Path, PurePosixPath
 from sys import executable
@@ -11,6 +10,7 @@ from checks.runtime.process import run
 from checks.runtime.units import (
     Checking,
     Growing,
+    Observations,
     Observing,
     Opened,
     keyed,
@@ -21,7 +21,7 @@ from librarian.core.outcomes import Passed
 from librarian.shell.interfaces.library import Keys
 from standards_testkit.shells import committed
 from standards_testkit.worktrees import tracked, write
-from std.collections import FrozenList, FrozenOrderedDict
+from std.collections import FrozenList, FrozenOrderedDict, OrderedMapping
 
 from standards_python.languages import units
 from standards_python.languages.python import RECORDER
@@ -52,7 +52,7 @@ SOURCES: Final[FrozenOrderedDict[str, str]] = FrozenOrderedDict((
 APP_RULES: Final = ("rules one project/app.py", "rules two project/app.py")
 
 
-def rules_at(root: Path) -> FrozenOrderedDict[str, PurePosixPath]:
+def rules_at(root: Path) -> OrderedMapping[str, PurePosixPath]:
     return FrozenOrderedDict(
         (name, PurePosixPath(root, "rules", f"{name}.yml"))
         for name in ("one", "two")
@@ -104,7 +104,7 @@ def growing(library: Opened, *, root: Path) -> Growing:
     )
 
 
-def keys_of(library: Opened, *, root: Path) -> FrozenOrderedDict[str, str]:
+def keys_of(library: Opened, *, root: Path) -> OrderedMapping[str, str]:
     found = keyed(checkings(root), growing=growing(library, root=root))
     assert not found.unknown
     return FrozenOrderedDict(
@@ -138,7 +138,7 @@ def root(tmp_path: Path) -> Path:
     return tmp_path
 
 
-def changed(root: Path, *, edits: Mapping[str, str]) -> FrozenList[str]:
+def changed(root: Path, *, edits: OrderedMapping[str, str]) -> FrozenList[str]:
     first = opened(root / "project", root=root)
     assert isinstance(first, Opened)
     before = keys_of(first, root=root)
@@ -243,7 +243,7 @@ def test_a_finding_fails_only_its_rule_in_its_file(root: Path) -> None:
         ),
         keys=library.keys,
         part=library.part,
-        passing=False,
+        observations=Observations.FINDINGS,
     )
     assert FrozenList(
         (each.scope, isinstance(outcome, Passed))

@@ -423,6 +423,40 @@ Passes:
 export const isValidName = (name: string): boolean => name.length > 0 && name.trim() === name;
 ```
 
+## `bool-field`
+
+Fails:
+
+```typescript
+interface Options {
+  readonly enabled: boolean;
+}
+```
+
+Passes:
+
+```typescript
+interface Options {
+  readonly mode: ReadMode;
+}
+```
+
+## `bool-parameter`
+
+Fails:
+
+```typescript
+function load(strict: boolean): void {}
+```
+
+Passes:
+
+```typescript
+function isMarkdown(name: string): boolean {
+  return name.endsWith(".md");
+}
+```
+
 ## `deep-dict-access`
 
 Fails:

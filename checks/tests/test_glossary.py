@@ -1,10 +1,15 @@
 from pathlib import PurePosixPath
 from typing import Final
-lazy from collections.abc import Mapping, Sequence
 
 import pytest
 from markdown_it import MarkdownIt
-from std.collections import FrozenList, FrozenOrderedDict
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    ReadableMapping,
+    ReadableSequence,
+)
+lazy from std.collections import OrderedMapping
 
 from checks.rules.docs.doc_links import scope_of
 from checks.rules.docs.glossary import documents, markdown_parts, run
@@ -31,7 +36,9 @@ FILES: Final = (
 COMMAND: Final = "docs/"
 
 
-def keyed(texts: Mapping[str, str]) -> FrozenOrderedDict[PurePosixPath, str]:
+def keyed(
+    texts: ReadableMapping[str, str],
+) -> OrderedMapping[PurePosixPath, str]:
     return FrozenOrderedDict(
         (PurePosixPath(path), text) for path, text in texts.items()
     )
@@ -39,14 +46,16 @@ def keyed(texts: Mapping[str, str]) -> FrozenOrderedDict[PurePosixPath, str]:
 
 def checked(
     prefix: str,
-    texts: Mapping[str, str],
+    texts: ReadableMapping[str, str],
     *,
-    files: Sequence[str] = FILES,
+    files: ReadableSequence[str] = FILES,
 ) -> Outcome:
     return run(scope_of(files, prefix=prefix), texts=keyed(texts))
 
 
-def inputs(markdown: str = "", svg: str = "<svg/>") -> Mapping[str, str]:
+def inputs(
+    markdown: str = "", svg: str = "<svg/>"
+) -> ReadableMapping[str, str]:
     return FrozenOrderedDict.of({
         "GLOSSARY.md": GLOSSARY,
         "docs/guide.md": markdown,
@@ -140,12 +149,13 @@ def test_a_shared_glossary_checks_only_the_docs_its_part_owns() -> None:
         "other/GLOSSARY.md": "# Other",
     })
     files = (*FILES, "README.md")
-    part = scope_of(files, prefix=COMMAND, parts=("", COMMAND))
+    parts = (PurePosixPath(), PurePosixPath(COMMAND))
+    part = scope_of(files, prefix=COMMAND, parts=parts)
     assert run(part, texts=keyed(repository)).lines == (
         'guide.md:1: "Factory"; fix: use "Core"',
         "Found 1 issues",
     )
-    root = scope_of(files, prefix="", parts=("", COMMAND))
+    root = scope_of(files, prefix="", parts=parts)
     assert run(root, texts=keyed(repository)).lines == (
         'README.md:1: "Factory"; fix: use "Core"',
         "Found 1 issues",
@@ -159,7 +169,7 @@ def test_a_folder_glossary_without_a_gate_governs_its_documents() -> None:
         "docs/GLOSSARY.md": GLOSSARY,
         "docs/a.md": "# Factory",
     })
-    root = scope_of(files, prefix="", parts=("",))
+    root = scope_of(files, prefix="", parts=(PurePosixPath(),))
     assert FrozenList(map(str, documents(root))) == (
         "GLOSSARY.md",
         "docs/GLOSSARY.md",
@@ -179,10 +189,10 @@ def test_a_document_outside_every_part_is_checked_once() -> None:
         "one/a.md": "x",
         "two/b.md": "x",
     })
-    parts = ("one/", "two/")
+    parts = (PurePosixPath("one"), PurePosixPath("two"))
     assert FrozenList(
         line
-        for prefix in ("", *parts)
+        for prefix in ("", "one", "two")
         for line in run(
             scope_of(files, prefix=prefix, parts=parts),
             texts=keyed(repository),
@@ -350,7 +360,7 @@ def test_docs_pass_without_a_glossary_or_without_avoided_terms() -> None:
 )
 def test_svg_labels_are_whole_text_elements(
     svg: str,
-    found: Sequence[str],
+    found: ReadableSequence[str],
 ) -> None:
     assert checked(COMMAND, inputs(svg=svg)).lines == found
 
@@ -391,7 +401,7 @@ SVG_NAME: Final = "figure.svg"
 )
 def test_separately_positioned_tspans_end_a_word(
     svg: str,
-    found: Sequence[str],
+    found: ReadableSequence[str],
 ) -> None:
     assert flagged(svg, name=SVG_NAME) == found
 

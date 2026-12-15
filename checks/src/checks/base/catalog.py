@@ -1,12 +1,19 @@
 import re
 from dataclasses import field
+from enum import Enum, auto
 from pathlib import PurePosixPath
 from re import DOTALL, Pattern
-from typing import Final, Protocol, final
-lazy from collections.abc import Container, Sequence
+from typing import Final, Protocol, final, override
+lazy from collections.abc import Iterable
 
-from std.collections import FrozenList, FrozenOrderedSet
-from std.record import record
+from std.collections import (
+    FrozenList,
+    FrozenOrderedSet,
+    Membership,
+    ReadableCollection,
+    ReadableSequence,
+)
+from std.record import record, stateful
 
 from checks.base.exceptions import (
     COMMENT,
@@ -28,7 +35,7 @@ from checks.base.exceptions import (
     RuleKey,
 )
 from checks.base.package_json import MANIFEST
-from checks.base.values import any_match
+lazy from checks.base.globs import Glob
 
 WORKFLOWS: Final = re.compile(r"workflows/[a-z0-9-]+(?:/SC\d+)?")
 DRIFT: Final = re.compile(r"drift:.*", DOTALL)
@@ -37,24 +44,47 @@ NAMING: Final = FrozenOrderedSet((RULES, UNUSED))
 KNIP_PATTERN: Final = re.compile(r"[*+\\(|{^$]")
 
 
+class ExceptionPolicy(Enum):
+    ALLOW = auto()
+    FORBID = auto()
+
+
 @final
 @record
 class Rule:
     kind: str
     statement: str
-    exceptable: bool = True
+    exceptions: ExceptionPolicy = ExceptionPolicy.ALLOW
 
     def accepts(self, rule: str) -> bool:
         return rule == self.kind
 
 
 @final
-@record
+@stateful
 class Family:
     kind: str
     statement: str
     pattern: Pattern[str]
-    exceptable: bool = True
+    exceptions: ExceptionPolicy = ExceptionPolicy.ALLOW
+
+    def _values(self) -> FrozenList[object]:
+        return FrozenList((
+            self.kind,
+            self.statement,
+            self.pattern,
+            self.exceptions,
+        ))
+
+    @override
+    def __eq__(self, other: object) -> bool:
+        if isinstance(other, Family):
+            return self._values() == other._values()
+        return NotImplemented
+
+    @override
+    def __hash__(self) -> int:
+        return hash(self._values())
 
     def accepts(self, rule: str) -> bool:
         return self.pattern.fullmatch(rule) is not None
@@ -72,7 +102,7 @@ type Entry = Rule | Family
 
 class Known(Protocol):
     @staticmethod
-    def __call__(rule: str, /, *, defined: Container[RuleKey]) -> bool: ...
+    def __call__(rule: str, /, *, defined: Membership[RuleKey]) -> bool: ...
 
 
 CORE: Final[FrozenList[Entry]] = FrozenList((
@@ -103,7 +133,7 @@ CORE: Final[FrozenList[Entry]] = FrozenList((
             "A repository keeps only its few Markdown files, each within"
             " budget, and its agent skills' files under .agents/skills."
         ),
-        exceptable=False,
+        exceptions=ExceptionPolicy.FORBID,
     ),
     Family(
         kind="workflows",
@@ -119,12 +149,12 @@ CORE: Final[FrozenList[Entry]] = FrozenList((
 
 
 @final
-@record
+@stateful
 class Catalog:
     language: str
     entries: FrozenList[Entry]
     known: Known | None = None
-    named: FrozenList[str] = field(default_factory=FrozenList)
+    named: FrozenList[Glob] = field(default_factory=FrozenList)
 
     def entry(self, rule: str) -> Entry | None:
         return next(
@@ -138,15 +168,15 @@ class Catalog:
 
     def exceptable(self, rule: str) -> bool:
         found = self.entry(rule)
-        return found is not None and found.exceptable
+        return found is not None and found.exceptions is ExceptionPolicy.ALLOW
 
 
 def catalog(
     language: str,
     *,
-    entries: Sequence[Entry],
+    entries: Iterable[Entry],
     known: Known | None = None,
-    named: Sequence[str] = (),
+    named: Iterable[Glob] = (),
 ) -> Catalog:
     return Catalog(
         language=language,
@@ -160,7 +190,7 @@ def supported_kind(
     catalog: Catalog,
     *,
     rule: str,
-    defined: Container[RuleKey],
+    defined: Membership[RuleKey],
 ) -> str:
     kind = catalog.kind(rule)
     if catalog.known is not None:
@@ -174,7 +204,7 @@ def rule_problem(
     catalog: Catalog,
     *,
     rule: str,
-    defined: Container[RuleKey],
+    defined: Membership[RuleKey],
 ) -> str:
     language = catalog.language
     if not supported_kind(catalog, rule=rule, defined=defined):
@@ -194,7 +224,7 @@ def names_problem(
     catalog: Catalog,
     *,
     entry: ExceptionEntry,
-    matched: Sequence[str],
+    matched: Iterable[str],
 ) -> str:
     if not entry.names:
         return ""
@@ -204,7 +234,11 @@ def names_problem(
             " of a finding; fix: remove `names`"
         )
     other = next(
-        (file for file in matched if not any_match(file, globs=catalog.named)),
+        (
+            path
+            for path in map(PurePosixPath, matched)
+            if not any(glob.matches(path) for glob in catalog.named)
+        ),
         None,
     )
     if entry.rule == UNUSED and other is not None:
@@ -225,7 +259,9 @@ def count_problem(catalog: Catalog, *, entry: ExceptionEntry) -> str:
     )
 
 
-def manifest_problem(entry: ExceptionEntry, *, matched: Sequence[str]) -> str:
+def manifest_problem(
+    entry: ExceptionEntry, *, matched: ReadableSequence[str]
+) -> str:
     if not (entry.binaries or entry.dependencies):
         return ""
     if entry.rule != UNUSED:
@@ -262,7 +298,7 @@ def listing_problem(
     catalog: Catalog,
     *,
     entry: ExceptionEntry,
-    matched: Sequence[str],
+    matched: ReadableSequence[str],
 ) -> str:
     return (
         names_problem(catalog, entry=entry, matched=matched)
@@ -275,9 +311,9 @@ def invalidity(
     catalog: Catalog,
     *,
     entry: ExceptionEntry,
-    files: Sequence[str],
-    attributes: Container[tuple[str, str]],
-    defined: Container[RuleKey],
+    files: Iterable[str],
+    attributes: Membership[tuple[str, str]],
+    defined: Membership[RuleKey],
 ) -> str:
     if problem := rule_problem(catalog, rule=entry.rule, defined=defined):
         return problem
@@ -303,9 +339,9 @@ def validate(
     catalog: Catalog,
     *,
     exceptions: Exceptions,
-    files: Sequence[str],
-    attributes: Container[tuple[str, str]],
-    defined: Container[RuleKey] = (),
+    files: ReadableCollection[str],
+    attributes: Membership[tuple[str, str]],
+    defined: Membership[RuleKey] = (),
 ) -> FrozenList[Issue]:
     return exceptions.problems + FrozenList(
         Issue(

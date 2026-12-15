@@ -1,6 +1,5 @@
 import re
 from typing import Final, final
-lazy from collections.abc import Mapping, Sequence
 
 import std.record
 from librarian.core.observations import Refused
@@ -12,8 +11,9 @@ from librarian.shell.infrastructure.notes import (
     fetched,
     sync,
 )
-from std.collections import FrozenOrderedDict
+from std.collections import FrozenList, FrozenOrderedDict
 lazy from librarian.core.observations import Kind, Synced
+lazy from std.collections import OrderedMapping, OrderedSequence
 
 from checks.runtime.git import has_remote
 lazy from checks.runtime.git import Repository
@@ -45,8 +45,8 @@ def unrefused(found: Synced | Refused) -> Failure | None:
 def received(
     repo: Repository,
     *,
-    kinds: Sequence[Kind],
-    environment: Mapping[str, str],
+    kinds: OrderedSequence[Kind],
+    environment: OrderedMapping[str, str],
 ) -> Failure | None:
     if not has_remote(repo, name=ORIGIN):
         return None
@@ -57,28 +57,28 @@ def received(
 def notes_fetched(
     repo: Repository,
     *,
-    environment: Mapping[str, str],
+    environment: OrderedMapping[str, str],
 ) -> Failure | None:
-    return received(repo, kinds=KINDS, environment=environment)
+    return received(repo, kinds=FrozenList(KINDS), environment=environment)
 
 
 def runs_fetched(
     repo: Repository,
     *,
-    environment: Mapping[str, str],
+    environment: OrderedMapping[str, str],
 ) -> Failure | None:
     unscoped = FrozenOrderedDict(
         (name, value)
         for name, value in environment.items()
         if name not in {OUTCOME_SCOPE, OUTCOME_REVISION}
     )
-    return received(repo, kinds=(RUNS,), environment=unscoped)
+    return received(repo, kinds=FrozenList((RUNS,)), environment=unscoped)
 
 
 def notes_shared(
     repo: Repository,
     *,
-    environment: Mapping[str, str],
+    environment: OrderedMapping[str, str],
 ) -> Failure | None:
     if not has_remote(repo, name=ORIGIN):
         return None

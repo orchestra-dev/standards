@@ -1,6 +1,7 @@
 from dataclasses import field
-from typing import Final, Protocol, assert_never, final
-lazy from collections.abc import Callable
+from enum import Enum, auto
+from typing import Final, Protocol, assert_never, final, override
+lazy from collections.abc import Callable, Iterable
 lazy from pathlib import PurePosixPath
 
 from librarian.core import settings
@@ -18,13 +19,15 @@ from librarian.core.units import (
     Whole,
 )
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
-from std.record import record
+from std.record import record, stateful
 lazy from librarian.core.keys import Key
 lazy from librarian.core.outcomes import Outcome
 lazy from librarian.core.tree import RepoPath, Segment
 lazy from librarian.core.units import Subject, Unit
+lazy from std.collections import OrderedMapping
 
 from checks.base.exceptions import EXCEPTIONS
+from checks.base.values import ScopeName
 lazy from checks.base.values import Finding
 
 
@@ -95,7 +98,7 @@ class LanguageFiles: ...
 
 
 @final
-@record
+@stateful
 class Matching:
     wanted: Wanted
 
@@ -111,43 +114,48 @@ DEFINITIONS: Final = FrozenOrderedSet[SymbolKind]((
 
 
 @final
-@record
+@stateful
 class PerFile:
     reach: Local | Interface = field(default_factory=Local)
     files: SubjectFiles = field(default_factory=LanguageFiles)
 
 
+class PartScope(Enum):
+    PART = auto()
+    WHOLE = auto()
+
+
 @final
 @record
 class PerPart:
-    whole: bool = False
+    scope: PartScope = PartScope.PART
     paths: FrozenList[PurePosixPath] = field(default_factory=FrozenList)
     reads: FrozenList[PurePosixPath] = field(default_factory=FrozenList)
 
 
 class RuleFiles(Protocol):
-    def __call__(self) -> FrozenOrderedDict[str, PurePosixPath]: ...
+    def __call__(self) -> OrderedMapping[str, PurePosixPath]: ...
 
 
 class FoundConfig(Protocol):
-    def __call__(self) -> FrozenList[Config]: ...
+    def __call__(self) -> Iterable[Config]: ...
 
 
 @final
-@record
+@stateful
 class PerRule:
     rules: RuleFiles
     files: SubjectFiles = field(default_factory=LanguageFiles)
 
 
 @final
-@record
+@stateful
 class PerCase:
     files: SubjectFiles = field(default_factory=LanguageFiles)
 
 
 @final
-@record
+@stateful
 class PerTest:
     files: SubjectFiles = field(default_factory=LanguageFiles)
 
@@ -157,7 +165,7 @@ def function_kinds() -> FrozenOrderedSet[SymbolKind]:
 
 
 @final
-@record
+@stateful
 class PerMutant:
     by: str
     files: SubjectFiles = field(default_factory=LanguageFiles)
@@ -170,23 +178,41 @@ type Grain = PerFile | PerPart | PerRule | PerCase | PerTest | PerMutant
 
 
 @final
-@record
+@stateful
 class Units:
     grain: Grain = field(default_factory=PerPart)
     config: FrozenList[Config] = field(default_factory=FrozenList)
     tool: str | None = None
     found: FoundConfig | None = None
 
+    def _bindings(self) -> FrozenList[object]:
+        return FrozenList((
+            self.grain,
+            self.config,
+            self.tool,
+            self.found,
+        ))
+
+    @override
+    def __eq__(self, other: object) -> bool:
+        if isinstance(other, Units):
+            return self._bindings() == other._bindings()
+        return NotImplemented
+
+    @override
+    def __hash__(self) -> int:
+        return hash(self._bindings())
+
 
 PART: Final = Units()
-WHOLE: Final = Units(grain=PerPart(whole=True))
+WHOLE: Final = Units(grain=PerPart(scope=PartScope.WHOLE))
 EXCEPTED: Final = nearest(EXCEPTIONS, "exception")
 
 
 @final
 @record
 class Keyed:
-    scope: str
+    scope: ScopeName
     keys: FrozenOrderedDict[Unit, Key]
 
 
@@ -206,17 +232,19 @@ class Standing:
         return self.outcome if isinstance(self.outcome, Failed) else None
 
 
-def named(subject: Subject) -> str:
+def named(subject: Subject) -> ScopeName:
     match subject:
         case InFile(file=file) | NamedTest(file=file):
-            return str(file.path)
+            return ScopeName(str(file.path))
         case InPart(part=part):
-            return str(part.path) or "."
+            return ScopeName(str(part.path) or ".")
         case Whole():
-            return "."
+            return ScopeName(".")
         case Mutant(symbol=symbol):
-            return str(symbol.id)
+            return ScopeName(str(symbol.id))
         case TestCase(test=test, case=case):
-            return f"{test.id}[{case}]" if case is not None else str(test.id)
+            return ScopeName(
+                f"{test.id}[{case}]" if case is not None else str(test.id)
+            )
         case _:
             assert_never(subject)

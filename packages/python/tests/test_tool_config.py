@@ -1,5 +1,5 @@
 from json import dumps
-lazy from collections.abc import Mapping, Sequence
+lazy from collections.abc import Iterable
 
 from checks.base.schema import EMPTY_MAPPING
 from checks.base.values import Outcome, matches
@@ -11,9 +11,16 @@ from standards_testkit.helpers import (
     load,
     ok,
 )
-from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    FrozenOrderedSet,
+    OrderedMapping,
+    OrderedSequence,
+)
 from std.result import Err, Ok
 from std.schema import JsonValue, Malformed
+lazy from std.collections import ReadableMapping
 
 from standards_python.languages.payloads import RuffTable, ruff
 from standards_python.rules import tool_config
@@ -46,9 +53,9 @@ executionEnvironments = [{ root = "src", pythonVersion = "3.15" }]
 
 
 def ruff_ignores(
-    texts: Mapping[str, str],
-    shell: Sequence[str] = (),
-) -> Mapping[str, FrozenList[str]]:
+    texts: ReadableMapping[str, str],
+    shell: Iterable[str] = (),
+) -> OrderedMapping[str, FrozenList[str]]:
     line = ruff_config(excepted(texts).entries, shell=shell)
     return ruff(
         decode_toml(line, schema=RuffTable),
@@ -72,7 +79,7 @@ def test_ruff_config_groups_rules_by_path() -> None:
 
 def test_ruff_config_lets_the_shell_take_effects() -> None:
     ignores = ruff_ignores(EMPTY_MAPPING, ("src/app/shell.py",))
-    assert ignores.get("src/app/shell.py") == ("TID251", "S404", "S603")
+    assert ignores.get("src/app/shell.py") == ("S404", "S603")
 
 
 def test_ruff_config_lets_the_companion_skip_its_ruff_rules() -> None:
@@ -87,7 +94,7 @@ def test_ruff_config_lets_the_companion_skip_its_ruff_rules() -> None:
     })
 
 
-def ignored_in(path: str) -> FrozenList[str]:
+def ignored_in(path: str) -> OrderedSequence[str]:
     return FrozenList(
         rule
         for glob, rules in ruff_ignores(EMPTY_MAPPING).items()
@@ -144,9 +151,9 @@ def test_basedpyright_names_the_standard_it_cannot_read() -> None:
     assert tool_config.basedpyright_config(
         "std.toml",
         pyproject=Err(Malformed(message="bad")),
-        extra_paths=(),
+        extra_paths=FrozenList(),
     ) == Err(Malformed(message="std.toml: bad"))
-    assert basedpyright_config("std.toml", "", ()) == Err(
+    assert basedpyright_config("std.toml", "", FrozenList()) == Err(
         Malformed(message="std.toml: missing tool.basedpyright"),
     )
 

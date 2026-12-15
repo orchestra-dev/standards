@@ -14,7 +14,7 @@ from ast import (
     walk,
 )
 from typing import Final
-lazy from collections.abc import Container, Iterator
+lazy from collections.abc import Iterator
 
 from checks.base.schema import Wanted
 from checks.rules.repository.drift import (
@@ -29,7 +29,13 @@ from checks.rules.repository.drift import (
     recorded,
     refusal,
 )
-from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    FrozenOrderedSet,
+    Membership,
+    OrderedMapping,
+)
 from std.result import Err, Ok, Result
 from std.schema import Malformed
 lazy from checks.base.exceptions import Issue
@@ -38,7 +44,10 @@ from standards_python.rules.catalog import PYTHON_RULES
 from standards_python.rules.pyproject import (
     PYPROJECT,
     Basedpyright,
+    LayerCoverage,
     Ruff,
+    RuffRules,
+    VultureConfiguration,
     load_pyproject,
 )
 lazy from standards_python.rules.pyproject import ImportLinter, PythonTools
@@ -107,7 +116,10 @@ def ruff_drift(standard: Ruff, *, project: Ruff) -> Iterator[Issue]:
             ("extend-exclude", project.extend_exclude),
         ),
     )
-    if standard.preview and not project.preview:
+    if (
+        standard.preview is RuffRules.PREVIEW
+        and project.preview is RuffRules.STABLE
+    ):
         yield drift(
             path,
             key="tool.ruff.preview",
@@ -160,23 +172,23 @@ def max_examples(argument: ast.keyword) -> int | None:
             return None
 
 
-def profiles(node: AST) -> FrozenList[tuple[str, int]]:
+def profiles(node: AST) -> Iterator[tuple[str, int]]:
     match node:
         case Call(
             func=Attribute(attr="register_profile"),
             args=[Constant(value=str(name)), *_],
             keywords=keywords,
         ):
-            return FrozenList(
+            return (
                 (name, examples)
                 for keyword in keywords
                 if (examples := max_examples(keyword)) is not None
             )
         case _:
-            return FrozenList()
+            return iter(())
 
 
-def hypothesis_profiles(text: str | None) -> FrozenOrderedDict[str, int]:
+def hypothesis_profiles(text: str | None) -> OrderedMapping[str, int]:
     if text is None:
         return FrozenOrderedDict()
     return FrozenOrderedDict(
@@ -186,7 +198,8 @@ def hypothesis_profiles(text: str | None) -> FrozenOrderedDict[str, int]:
 
 def layered(data: ImportLinter) -> bool:
     return any(
-        contract.kind == "layers" and contract.exhaustive
+        contract.kind == "layers"
+        and contract.layer_settings.coverage is LayerCoverage.EXHAUSTIVE
         for contract in data.contracts
     )
 
@@ -207,9 +220,11 @@ def binds_all(text: str) -> bool:
     )
 
 
-def hides(alias: ast.alias, *, read: Container[str], package: bool) -> bool:
+def hides(alias: ast.alias, *, read: Membership[str], filename: str) -> bool:
     return alias.asname == alias.name or (
-        package and alias.asname is not None and alias.asname not in read
+        filename == "__init__.py"
+        and alias.asname is not None
+        and alias.asname not in read
     )
 
 
@@ -221,13 +236,12 @@ def hiding_aliases(file: str, *, text: str) -> Iterator[ast.alias]:
         if isinstance(node, Name) and isinstance(node.ctx, Load)
     )
     _, _, filename = file.rpartition("/")
-    package = filename == "__init__.py"
     return (
         alias
         for node in walk(module)
         if isinstance(node, (Import, ImportFrom))
         for alias in node.names
-        if hides(alias, read=read, package=package)
+        if hides(alias, read=read, filename=filename)
     )
 
 
@@ -242,9 +256,11 @@ RULE_FOLDERS: Final = FrozenList((
 RULES_CORE_CONFIG: Final = f"{CONFIG}/rules-core/sgconfig.yml"
 
 
-def unused_drift(snapshot: Snapshot, *, vulture: bool) -> Iterator[Issue]:
+def unused_drift(
+    snapshot: Snapshot, *, vulture: VultureConfiguration | None
+) -> Iterator[Issue]:
     path = "pyproject.toml"
-    if vulture:
+    if vulture is not None:
         yield refusal(
             path,
             problem="tool.vulture would take code out of unused, and vulture never reads it",
@@ -345,7 +361,9 @@ def pyproject_drift(
             fix="add a `layers` contract with `exhaustive = true`",
         )
     conftests = FrozenList(
-        file for file in snapshot.files if file.endswith("conftest.py")
+        file
+        for file in map(str, snapshot.files)
+        if file.endswith("conftest.py")
     )
     profiles = FrozenOrderedDict(
         (name, value)
@@ -363,8 +381,8 @@ def pyproject_drift(
     )
 
 
-def python_wanted(snapshot: Snapshot) -> FrozenList[Wanted]:
-    return FrozenList(
+def python_wanted(snapshot: Snapshot) -> Iterator[Wanted]:
+    return (
         Wanted(schema=PYPROJECT, text=source)
         for source in (
             snapshot.standards.get(PYTHON_STANDARD),

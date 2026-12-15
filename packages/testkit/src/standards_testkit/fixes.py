@@ -1,6 +1,6 @@
 import re
 from typing import Final
-lazy from collections.abc import Sequence
+lazy from collections.abc import Iterable
 
 lazy from checks.base.exceptions import Issue
 lazy from checks.base.values import Outcome
@@ -24,12 +24,12 @@ def assert_names_the_fix(message: str) -> None:
         raise AssertionError(message)
 
 
-def assert_each_names_the_fix(issues: Sequence[Issue]) -> None:
+def assert_each_names_the_fix(issues: Iterable[Issue]) -> None:
     for issue in issues:
         assert_names_the_fix(issue.message)
 
 
-def assert_lines_name_the_fix(found: Sequence[str]) -> None:
+def assert_lines_name_the_fix(found: Iterable[str]) -> None:
     for line in found:
         assert_names_the_fix(line)
 

@@ -171,7 +171,7 @@ def test_a_part_runs_the_checks_of_its_language(
     assert decode_json(second, schema=CheckLine).status == "skipped"
     assert decode_json(closing, schema=RunResult) == RunResult(
         status="passed",
-        errors=[],
+        errors=FrozenList(),
         logs=str(Path(lint.logged.log).parent),
         indexing=Indexing(),
     )
@@ -465,7 +465,11 @@ def test_a_probe_runs_with_the_pin_in_place_of_its_placeholder() -> None:
         version=FrozenList(("rustup", "which", "{}")),
         install="install",
     )
-    assert probe(tool, pins=pins) == ("rustup", "which", "nightly-2026-11-25")
+    assert FrozenList(probe(tool, pins=pins)) == (
+        "rustup",
+        "which",
+        "nightly-2026-11-25",
+    )
 
 
 def test_a_revision_resolves_to_its_commit(tmp_path: Path) -> None:

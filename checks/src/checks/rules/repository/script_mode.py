@@ -2,13 +2,14 @@ from fnmatch import fnmatchcase
 from pathlib import PurePosixPath
 from shlex import quote
 from typing import Final, final
-lazy from collections.abc import Mapping, Sequence
+lazy from collections.abc import Iterable
 
 from std.collections import (
     FrozenList,
     FrozenOrderedDict,
     FrozenOrderedSet,
     OrderedSet,
+    ReadableMapping,
 )
 from std.record import record
 
@@ -50,21 +51,23 @@ SHELLS: Final = FrozenOrderedSet((
 
 
 def violations(
-    files: Sequence[File],
+    files: Iterable[File],
     *,
     scripts: OrderedSet[str],
-) -> FrozenOrderedSet[str]:
+) -> OrderedSet[str]:
     return FrozenOrderedSet(
-        file.path
+        file.path.as_posix()
         for file in files
-        if file.mode == "100644" and file.path in scripts
+        if file.mode == "100644" and file.path.as_posix() in scripts
     )
 
 
-def advice(path: str, *, in_index: bool, in_worktree: bool) -> str:
+def advice(
+    path: str, *, staged: OrderedSet[str], unstaged: OrderedSet[str]
+) -> str:
     commands = (
-        ("chmod +x", in_worktree),
-        ("git update-index --chmod=+x", in_index),
+        ("chmod +x", path in unstaged),
+        ("git update-index --chmod=+x", path in staged),
     )
     fix = " and ".join(
         f"`{command} -- {quote(path)}`"
@@ -85,18 +88,18 @@ def runs_in_shell(shebang: str) -> bool:
 
 
 def shell_scripts(
-    files: Sequence[File],
+    files: Iterable[File],
     *,
-    shebangs: Mapping[str, str],
-) -> FrozenOrderedSet[str]:
+    shebangs: ReadableMapping[str, str],
+) -> OrderedSet[str]:
     shebanged = FrozenOrderedSet(
         path for path, shebang in shebangs.items() if runs_in_shell(shebang)
     )
     return FrozenOrderedSet(
-        file.path
+        file.path.as_posix()
         for file in files
-        if PurePosixPath(file.path).suffix in SHELL_SUFFIXES
-        or file.path in shebanged
+        if file.path.suffix in SHELL_SUFFIXES
+        or file.path.as_posix() in shebanged
     )
 
 
@@ -120,8 +123,8 @@ YAML_ADVICE: Final = (
 )
 
 
-def yaml_files(files: Sequence[File]) -> FrozenOrderedSet[str]:
-    paths = FrozenList(PurePosixPath(file.path) for file in files)
+def yaml_files(files: Iterable[File]) -> OrderedSet[str]:
+    paths = FrozenList(file.path for file in files)
     configs = FrozenOrderedSet(
         path.parent for path in paths if path.name in ast_grep.CONFIGS
     )
@@ -144,12 +147,15 @@ def stale(
     rule: str,
     paths: OrderedSet[str],
 ) -> FrozenList[Issue]:
-    return stale_exceptions(
-        exceptions.entries,
-        found=FrozenList(
-            Finding(path=path, rule=rule, item=UNNAMED) for path in paths
-        ),
-        rule=rule,
+    return FrozenList(
+        stale_exceptions(
+            exceptions.entries,
+            found=FrozenList(
+                Finding(path=PurePosixPath(path), rule=rule, item=UNNAMED)
+                for path in paths
+            ),
+            rule=rule,
+        )
     )
 
 
@@ -163,13 +169,15 @@ class Flagged:
 
 
 def flagged(modes: Modes) -> Flagged:
-    tracked = FrozenOrderedSet(file.path for file in modes.index)
+    tracked = FrozenOrderedSet(file.path.as_posix() for file in modes.index)
     return Flagged(
-        staged=violations(modes.index, scripts=modes.scripts),
+        staged=FrozenOrderedSet(violations(modes.index, scripts=modes.scripts)),
         unstaged=violations(modes.worktree, scripts=modes.worktree_scripts)
         & tracked,
-        shells=shell_scripts(modes.index, shebangs=modes.shebangs),
-        yamls=yaml_files(modes.index),
+        shells=FrozenOrderedSet(
+            shell_scripts(modes.index, shebangs=modes.shebangs)
+        ),
+        yamls=FrozenOrderedSet(yaml_files(modes.index)),
     )
 
 
@@ -184,8 +192,8 @@ def checked(modes: Modes, *, exceptions: Exceptions) -> Outcome:
                     rule=MODE,
                     message=advice(
                         path,
-                        in_index=path in staged,
-                        in_worktree=path in unstaged,
+                        staged=staged,
+                        unstaged=unstaged,
                     ),
                     path=PurePosixPath(path),
                 )

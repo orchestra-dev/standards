@@ -18,15 +18,24 @@ from ast import (
     parse,
     walk,
 )
+from enum import Enum, auto
 from typing import Final
-lazy from collections.abc import Container, Iterator, Mapping, Sequence
+lazy from collections.abc import Iterable, Iterator
 
 from checks.base.exceptions import RuleId
 from checks.base.guidance import Guided, Topic
 from checks.base.items import UNNAMED
-from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    FrozenOrderedSet,
+    OrderedMapping,
+    OrderedSequence,
+    OrderedSet,
+)
 lazy from checks.base.exceptions import Exceptions
 lazy from checks.base.values import Outcome
+lazy from std.collections import Membership
 
 from standards_python.rules.catalog import GUARDED_VENDOR_CALLS
 from standards_python.rules.dependencies import sourced
@@ -53,7 +62,7 @@ def top_of(module: str) -> str:
     return top
 
 
-def own_packages(pyproject: Pyproject) -> FrozenOrderedSet[str]:
+def own_packages(pyproject: Pyproject) -> OrderedSet[str]:
     linter = pyproject.tools.import_linter
     roots = (linter.root_package,) if linter.root_package is not None else ()
     return FrozenOrderedSet(
@@ -83,7 +92,7 @@ def own_packages(pyproject: Pyproject) -> FrozenOrderedSet[str]:
 def bound_modules(
     node: AST,
     *,
-    known: Container[str],
+    known: Membership[str],
 ) -> Iterator[tuple[str, str]]:
     match node:
         case Import(names=names):
@@ -103,8 +112,8 @@ def bound_modules(
 def vendor_names(
     tree: Module,
     *,
-    known: Container[str],
-) -> FrozenOrderedDict[str, str]:
+    known: Membership[str],
+) -> OrderedMapping[str, str]:
     return FrozenOrderedDict(
         bound
         for node in walk(tree)
@@ -124,40 +133,60 @@ def entry_point(node: If) -> bool:
             return False
 
 
-def calls_within(nodes: Sequence[AST], *, guarded: bool) -> Iterator[Call]:
+class CallProtection(Enum):
+    GUARDED = auto()
+    UNGUARDED = auto()
+
+
+def calls_within(
+    nodes: Iterable[AST], *, protection: CallProtection
+) -> Iterator[Call]:
     for node in nodes:
-        yield from unguarded_calls(node, guarded=guarded)
+        yield from unguarded_calls(node, protection=protection)
 
 
-def tried_calls(node: Try | TryStar, *, guarded: bool) -> Iterator[Call]:
-    yield from calls_within(node.body, guarded=guarded or bool(node.handlers))
+def tried_calls(
+    node: Try | TryStar, *, protection: CallProtection
+) -> Iterator[Call]:
+    yield from calls_within(
+        node.body,
+        protection=CallProtection.GUARDED if node.handlers else protection,
+    )
     yield from calls_within(
         (*node.handlers, *node.orelse, *node.finalbody),
-        guarded=guarded,
+        protection=protection,
     )
 
 
-def deferred_calls(node: Function, *, guarded: bool) -> Iterator[Call]:
+def deferred_calls(
+    node: Function, *, protection: CallProtection
+) -> Iterator[Call]:
     later = node.body if isinstance(node.body, list) else (node.body,)
     for child in iter_child_nodes(node):
         deferred = any(child is statement for statement in later)
-        yield from unguarded_calls(child, guarded=guarded and not deferred)
+        yield from unguarded_calls(
+            child,
+            protection=CallProtection.UNGUARDED if deferred else protection,
+        )
 
 
-def unguarded_calls(node: AST, *, guarded: bool) -> Iterator[Call]:
+def unguarded_calls(node: AST, *, protection: CallProtection) -> Iterator[Call]:
     match node:
         case Try() | TryStar():
-            yield from tried_calls(node, guarded=guarded)
+            yield from tried_calls(node, protection=protection)
         case FunctionDef() | AsyncFunctionDef() | Lambda():
-            yield from deferred_calls(node, guarded=guarded)
+            yield from deferred_calls(node, protection=protection)
         case If() if entry_point(node):
-            yield from calls_within(node.orelse, guarded=guarded)
+            yield from calls_within(node.orelse, protection=protection)
         case _:
-            if isinstance(node, Call) and not guarded:
+            if (
+                isinstance(node, Call)
+                and protection is CallProtection.UNGUARDED
+            ):
                 yield node
             yield from calls_within(
                 FrozenList(iter_child_nodes(node)),
-                guarded=guarded,
+                protection=protection,
             )
 
 
@@ -182,20 +211,20 @@ def file_findings(
     text: str,
     *,
     path: str,
-    known: Container[str],
+    known: Membership[str],
 ) -> Iterator[Finding]:
     tree = parse(text, filename=path)
     names = vendor_names(tree, known=known)
-    for call in unguarded_calls(tree, guarded=True):
+    for call in unguarded_calls(tree, protection=CallProtection.GUARDED):
         if module := names.get(top_of(dotted(call.func) or "")):
             yield unguarded(call, module=module)
 
 
 def check(
-    sources: Mapping[str, str],
+    sources: OrderedMapping[str, str],
     *,
-    known: Container[str],
-) -> FrozenOrderedDict[str, FrozenList[Finding]]:
+    known: Membership[str],
+) -> OrderedMapping[str, FrozenList[Finding]]:
     return FrozenOrderedDict(
         (path, FrozenList(file_findings(text, path=path, known=known)))
         for path, text in sources.items()
@@ -205,9 +234,9 @@ def check(
 def run(
     pyproject: Pyproject,
     *,
-    sources: Mapping[str, str],
+    sources: OrderedMapping[str, str],
     exceptions: Exceptions,
-    standard: Sequence[str],
+    standard: OrderedSequence[str],
 ) -> Outcome:
     shell = FrozenOrderedSet(shell_paths(pyproject, paths=FrozenList(sources)))
     return completed(

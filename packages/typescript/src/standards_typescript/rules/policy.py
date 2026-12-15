@@ -1,9 +1,9 @@
 import re
 from typing import Final
-lazy from collections.abc import Iterator, Mapping
+lazy from collections.abc import Iterator
 
 import tree_sitter_typescript
-from checks.base.comments import Comment, Source
+from checks.base.comments import Comment, ParseStatus, Source
 from checks.base.exceptions import Issue
 from checks.rules.repository.comment_rule import file_issues, reshaped
 from checks.rules.repository.record_formats import (
@@ -18,7 +18,10 @@ from std.collections import (
     FrozenList,
     FrozenOrderedDict,
     FrozenOrderedSet,
+    OrderedMapping,
+    OrderedSequence,
     OrderedSet,
+    ReadableMapping,
 )
 from tree_sitter import Language, Node, Parser
 lazy from checks.base.comments import Kind
@@ -105,7 +108,9 @@ def parse(file: str, *, text: str) -> Source:
     return Source(
         text=text,
         comments=FrozenList(typescript_comments(root)),
-        complete=not root.has_error,
+        parse_status=(
+            ParseStatus.PARTIAL if root.has_error else ParseStatus.COMPLETE
+        ),
         syntax=root,
     )
 
@@ -127,7 +132,7 @@ def method(node: SyntaxNode) -> tuple[str | None, SyntaxNode | None]:
     return None, None
 
 
-def arguments(node: SyntaxNode) -> FrozenList[SyntaxNode]:
+def arguments(node: SyntaxNode) -> OrderedSequence[SyntaxNode]:
     return FrozenList(
         argument
         for found in node.children_by_field_name("arguments")
@@ -155,12 +160,14 @@ def untrimmed(node: SyntaxNode) -> SyntaxNode:
     )
 
 
-def reads_file(node: SyntaxNode, *, bindings: Mapping[str, str]) -> bool:
+def reads_file(node: SyntaxNode, *, bindings: OrderedMapping[str, str]) -> bool:
     callee = untrimmed(node).child_by_field_name("function")
     return callee is not None and bound_path(callee, bindings=bindings) in READS
 
 
-def matches_tree(node: SyntaxNode, *, bindings: Mapping[str, str]) -> bool:
+def matches_tree(
+    node: SyntaxNode, *, bindings: OrderedMapping[str, str]
+) -> bool:
     callee = node.child_by_field_name("function")
     if callee is None:
         return False
@@ -180,7 +187,7 @@ def matches_tree(node: SyntaxNode, *, bindings: Mapping[str, str]) -> bool:
 def bound_path(
     callee: SyntaxNode,
     *,
-    bindings: Mapping[str, str],
+    bindings: OrderedMapping[str, str],
 ) -> str | None:
     base, between, suffix = node_text(callee).partition(".")
     match bindings.get(base):
@@ -283,8 +290,8 @@ def tag_issues(file: str, *, source: Source) -> Iterator[Issue]:
 
 
 def suppressed(
-    parsed: Mapping[str, Source],
-) -> FrozenOrderedDict[str, FrozenList[Comment]]:
+    parsed: ReadableMapping[str, Source],
+) -> OrderedMapping[str, FrozenList[Comment]]:
     return FrozenOrderedDict(
         (file, FrozenList(filter(is_suppression, source.comments)))
         for file, source in parsed.items()
@@ -294,7 +301,7 @@ def suppressed(
 def findings(
     _snapshot: Snapshot,
     *,
-    parsed: Mapping[str, Source],
+    parsed: ReadableMapping[str, Source],
 ) -> Iterator[Issue]:
     for file, source in parsed.items():
         yield from tag_issues(file, source=source)

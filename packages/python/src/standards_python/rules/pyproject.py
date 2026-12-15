@@ -1,15 +1,38 @@
 from dataclasses import field
+from enum import Enum, auto
 from pathlib import PurePosixPath
-from typing import Final, final
+from typing import Final, Literal, final
 
 from checks.base.schema import Schema
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.record import record
 from std.result import Err, Ok, Result
-from std.schema import JsonValue, Malformed
+from std.schema import FrozenJsonValue, Malformed
 lazy from checks.base.modules import ModuleName
 
+type ProjectRole = Literal["runtime"]
 type Ignores = FrozenOrderedDict[str, FrozenList[str]]
+
+
+class RuffRules(Enum):
+    STABLE = auto()
+    PREVIEW = auto()
+
+
+class LayerCoverage(Enum):
+    PARTIAL = auto()
+    EXHAUSTIVE = auto()
+
+
+class UvOrigin(Enum):
+    WORKSPACE = auto()
+    GIT = auto()
+
+
+@final
+@record
+class VultureConfiguration:
+    pass
 
 
 @final
@@ -33,7 +56,7 @@ class Ruff:
     lint: RuffLint = field(default_factory=RuffLint)
     exclude: FrozenList[str] = field(default_factory=FrozenList)
     extend_exclude: FrozenList[str] = field(default_factory=FrozenList)
-    preview: bool = False
+    preview: RuffRules = RuffRules.STABLE
 
 
 @final
@@ -42,7 +65,7 @@ class Basedpyright:
     type_checking_mode: str | None = None
     exclude: FrozenList[str] = field(default_factory=FrozenList)
     ignore: FrozenList[str] = field(default_factory=FrozenList)
-    settings: FrozenOrderedDict[str, JsonValue] = field(
+    settings: FrozenOrderedDict[str, FrozenJsonValue] = field(
         default_factory=FrozenOrderedDict,
     )
 
@@ -58,11 +81,17 @@ class Mutmut:
 
 @final
 @record
+class LayerSettings:
+    coverage: LayerCoverage = LayerCoverage.PARTIAL
+    layers: FrozenList[str] = field(default_factory=FrozenList)
+
+
+@final
+@record
 class ImportContract:
     kind: str | None = None
-    exhaustive: bool = False
     containers: FrozenList[ModuleName] = field(default_factory=FrozenList)
-    layers: FrozenList[str] = field(default_factory=FrozenList)
+    layer_settings: LayerSettings = field(default_factory=LayerSettings)
 
 
 @final
@@ -78,8 +107,9 @@ class ImportLinter:
 class UvSource:
     name: str
     path: PurePosixPath | None = None
-    workspace: bool = False
-    git: bool = False
+    origins: FrozenOrderedSet[UvOrigin] = field(
+        default_factory=FrozenOrderedSet[UvOrigin]
+    )
 
 
 @final
@@ -95,12 +125,16 @@ class GitPin:
 class PythonTools:
     interfaces: FrozenList[ModuleName] = field(default_factory=FrozenList)
     pure: FrozenList[ModuleName] = field(default_factory=FrozenList)
+    role: ProjectRole | None = None
+    record_decorators: FrozenOrderedSet[str] = field(
+        default_factory=FrozenOrderedSet[str]
+    )
     ruff: Ruff | None = None
     basedpyright: Basedpyright | None = None
     pytest_addopts: FrozenList[str] = field(default_factory=FrozenList)
     mutmut: Mutmut = field(default_factory=Mutmut)
     import_linter: ImportLinter = field(default_factory=ImportLinter)
-    vulture: bool = False
+    vulture: VultureConfiguration | None = None
     uv_sources: FrozenList[UvSource] = field(default_factory=FrozenList)
 
 

@@ -3,7 +3,7 @@ from typing import Final
 import pytest
 from checks.rules.repository.policy import Policy, paths
 from standards_testkit.fixes import assert_names_the_fix
-from standards_testkit.helpers import entry, lines, load
+from standards_testkit.helpers import entry, lines, load, posix_paths
 from std.collections import FrozenList, FrozenOrderedDict
 
 from standards_rust.rules.drift import RUST
@@ -38,7 +38,7 @@ def test_policy_validates_rust_exceptions() -> None:
         Policy(
             configuration=RUST,
             standards=STD,
-            files=FrozenList(("Cargo.toml", "src/lib.rs")),
+            files=posix_paths(("Cargo.toml", "src/lib.rs")),
         ),
         texts,
     )
@@ -73,7 +73,7 @@ def test_policy_refuses_an_inline_rust_test_module_and_passes_tests_rs() -> (
         "exceptions.toml": entry("src/lib.rs", rule="clippy::a"),
     })
     refused = policy_run(
-        Policy(configuration=RUST, standards=STD, files=FrozenList(files)),
+        Policy(configuration=RUST, standards=STD, files=posix_paths(files)),
         FrozenOrderedDict.of({
             **texts,
             "src/lib.rs": inline,
@@ -81,7 +81,7 @@ def test_policy_refuses_an_inline_rust_test_module_and_passes_tests_rs() -> (
         }),
     )
     passed = policy_run(
-        Policy(configuration=RUST, standards=STD, files=FrozenList(files)),
+        Policy(configuration=RUST, standards=STD, files=posix_paths(files)),
         FrozenOrderedDict.of({
             **texts,
             "src/lib.rs": moved,
@@ -98,7 +98,7 @@ def test_a_test_only_module_under_tests_is_told_to_drop_its_cfg() -> None:
         Policy(
             configuration=RUST,
             standards=STD,
-            files=FrozenList(("tests/a.rs",)),
+            files=posix_paths(("tests/a.rs",)),
         ),
         FrozenOrderedDict.of({"tests/a.rs": text}),
     )
@@ -114,7 +114,7 @@ def test_a_test_only_module_under_tests_is_told_to_drop_its_cfg() -> None:
         Policy(
             configuration=RUST,
             standards=STD,
-            files=FrozenList(("tests/a.rs",)),
+            files=posix_paths(("tests/a.rs",)),
         ),
         FrozenOrderedDict.of({"tests/a.rs": file_level}),
     )
@@ -126,7 +126,7 @@ def test_paths_name_the_definition_of_an_excepted_rule() -> None:
     policy = Policy(
         configuration=RUST,
         standards=STD,
-        files=FrozenList(("src/a.rs",)),
+        files=posix_paths(("src/a.rs",)),
     )
     *_, shared, core = paths(policy, exceptions=excepted)
     assert (shared, core) == (
@@ -149,7 +149,7 @@ def test_policy_validates_core_rules_against_their_definitions() -> None:
         Policy(
             configuration=RUST,
             standards=STD,
-            files=FrozenList(("Cargo.toml", "src/lib.rs")),
+            files=posix_paths(("Cargo.toml", "src/lib.rs")),
         ),
         texts,
     )
@@ -169,7 +169,7 @@ def test_flaky_tests_are_named_not_tracked_paths() -> None:
         Policy(
             configuration=RUST,
             standards=STD,
-            files=FrozenList(("Cargo.toml",)),
+            files=posix_paths(("Cargo.toml",)),
         ),
         texts,
     )
@@ -182,7 +182,7 @@ def test_flaky_tests_are_named_not_tracked_paths() -> None:
 @pytest.mark.parametrize("rule", FrozenList(("comment", "record-format")))
 def test_clean_source_reports_its_stale_policy_exception(rule: str) -> None:
     outcome = policy_run(
-        Policy(configuration=RUST, standards=STD, files=FrozenList(("a.rs",))),
+        Policy(configuration=RUST, standards=STD, files=posix_paths(("a.rs",))),
         FrozenOrderedDict.of({
             "exceptions.toml": entry("a.rs", rule=rule),
             "a.rs": "fn f() {}",

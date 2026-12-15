@@ -2,7 +2,6 @@ from dataclasses import replace
 from functools import partial
 from pathlib import Path
 from typing import Final
-lazy from collections.abc import Mapping
 
 import pytest
 from librarian.shell.infrastructure.outcome_notes.plans import (
@@ -15,6 +14,7 @@ from standards_testkit.runner import FakeLanguage, loadable
 from standards_testkit.shells import cache_at, committed, shell
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.result import Ok
+lazy from std.collections import OrderedMapping, OrderedSequence
 
 from checks.base.values import Passed, Reason, Skipped, Verdict
 from checks.cli import commanded
@@ -53,7 +53,7 @@ INVALID: Final = 2
 RUN_NOTES: Final = "refs/notes/librarian-runs"
 
 
-def check_lines(output: str) -> FrozenList[CheckLine]:
+def check_lines(output: str) -> OrderedSequence[CheckLine]:
     return FrozenList(
         decode_json(line, schema=CheckLine)
         for line in output.splitlines()
@@ -251,7 +251,7 @@ def test_an_unavailable_origin_prevents_an_outcome_plan(
     assert "could not load run notes" in captured.err
 
 
-def fixture_checks(*checks: Check) -> Mapping[str, Loader]:
+def fixture_checks(*checks: Check) -> OrderedMapping[str, Loader]:
     return FrozenOrderedDict.of({
         "python": partial(loadable, FakeLanguage(declared=FrozenList(checks))),
     })

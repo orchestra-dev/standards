@@ -1,6 +1,6 @@
 from json import dumps
 from typing import Final
-lazy from collections.abc import Sequence
+lazy from collections.abc import Iterator
 
 import pytest
 import tomli_w
@@ -10,13 +10,19 @@ from standards_testkit.fixes import (
     assert_names_the_fix,
 )
 from standards_testkit.helpers import entry, load, ok
-from std.collections import FrozenList, FrozenOrderedDict
+from std.collections import FrozenList, FrozenOrderedDict, ReadableSequence
 from std.decode import decoded_json
 from std.result import Err, Ok, Result
 from std.schema import Malformed, TomlValue
 
 import checks.base.exceptions
-from checks.base.catalog import RULE_FAMILY, Rule, catalog, validate
+from checks.base.catalog import (
+    RULE_FAMILY,
+    ExceptionPolicy,
+    Rule,
+    catalog,
+    validate,
+)
 from checks.base.exceptions import (
     AstGrepRule,
     Count,
@@ -32,6 +38,7 @@ from checks.base.exceptions import (
     ratcheted,
     read_python_key,
 )
+from checks.base.globs import declared_globs
 from checks.base.items import UNNAMED
 from checks.runtime.payloads import ExceptionDocument, exceptions_file
 from tests.texts import glob
@@ -162,14 +169,20 @@ def test_an_unused_exception_keeps_the_names_it_covers() -> None:
         "path": "a.py",
         "rule": "unused",
         "reason": "r",
-        "names": FrozenList((" Mapping.keys", "Mapping.values")),
+        "names": FrozenList((
+            " ReadableMapping.keys",
+            "ReadableMapping.values",
+        )),
     })
     assert parse_entry(0, fields) == Ok(
         ExceptionEntry(
             path=glob("a.py"),
             rule="unused",
             reason="r",
-            names=FrozenList(("Mapping.keys", "Mapping.values")),
+            names=FrozenList((
+                "ReadableMapping.keys",
+                "ReadableMapping.values",
+            )),
         ),
     )
 
@@ -178,12 +191,12 @@ def test_an_unused_exception_keeps_the_names_it_covers() -> None:
     "names",
     FrozenList((
         FrozenList(),
-        FrozenList(("Mapping.keys", " ")),
-        FrozenList(("Mapping.keys", 1)),
-        "Mapping.keys",
+        FrozenList(("ReadableMapping.keys", " ")),
+        FrozenList(("ReadableMapping.keys", 1)),
+        "ReadableMapping.keys",
         FrozenList(("12",)),
         FrozenList(("src/x.py:4",)),
-        FrozenList(("Mapping..keys",)),
+        FrozenList(("ReadableMapping..keys",)),
     )),
 )
 def test_names_must_be_a_list_of_item_paths(names: TomlValue) -> None:
@@ -523,7 +536,7 @@ def test_an_entry_naming_a_rule_no_exception_covers_is_refused() -> None:
             Rule(
                 kind="api",
                 statement="A public API takes only data.",
-                exceptable=False,
+                exceptions=ExceptionPolicy.FORBID,
             ),
         ),
     )
@@ -550,7 +563,7 @@ def test_an_entry_naming_a_rule_no_exception_covers_is_refused() -> None:
 UNUSED_RULES: Final = catalog(
     "fake",
     entries=(Rule(kind="unused", statement="Every item is used."),),
-    named=("**/*.py",),
+    named=declared_globs(("**/*.py",)),
 )
 
 
@@ -711,8 +724,8 @@ def test_paths_lists_the_paths_of_the_entries_for_a_rule() -> None:
         + entry("src/b.rs", rule="api")
         + entry("c", rule="flaky"),
     )
-    assert exceptions.paths("flaky") == (glob("a_*"), glob("c"))
-    assert exceptions.paths("mode") == ()
+    assert FrozenList(exceptions.paths("flaky")) == (glob("a_*"), glob("c"))
+    assert FrozenList(exceptions.paths("mode")) == ()
 
 
 def counted_rows(*counts: tuple[str, int]) -> Exceptions:
@@ -728,8 +741,8 @@ def ratchet_messages(
     before: Exceptions,
     *,
     after: Exceptions,
-) -> FrozenList[str]:
-    return FrozenList(
+) -> Iterator[str]:
+    return (
         issue.message
         for issue in ratcheted(before.entries, after=after.entries)
     )
@@ -738,13 +751,17 @@ def ratchet_messages(
 @pytest.mark.parametrize("later", FrozenList((3, 2)))
 def test_a_count_that_holds_or_falls_passes_the_ratchet(later: int) -> None:
     before = counted_rows(("a/**", 3))
-    assert not ratchet_messages(before, after=counted_rows(("a/**", later)))
+    assert not FrozenList(
+        ratchet_messages(before, after=counted_rows(("a/**", later)))
+    )
 
 
 def test_a_raised_count_fails_the_ratchet_with_both_counts() -> None:
-    issues = ratcheted(
-        counted_rows(("a/**", 3)).entries,
-        after=counted_rows(("a/**", 4)).entries,
+    issues = FrozenList(
+        ratcheted(
+            counted_rows(("a/**", 3)).entries,
+            after=counted_rows(("a/**", 4)).entries,
+        )
     )
     assert issues == (
         Issue(
@@ -762,7 +779,7 @@ def test_a_raised_count_fails_the_ratchet_with_both_counts() -> None:
 def test_an_added_counted_row_fails_the_ratchet() -> None:
     before = counted_rows(("a/**", 3))
     after = counted_rows(("a/**", 3), ("b/**", 1))
-    assert ratchet_messages(before, after=after) == (
+    assert FrozenList(ratchet_messages(before, after=after)) == (
         (
             "adds a counted row with `count = 1`, which HEAD's first parent lacks;"
             " fix: change the code to pass the rule, or remove the row"
@@ -772,7 +789,9 @@ def test_an_added_counted_row_fails_the_ratchet() -> None:
 
 def test_counting_an_uncounted_row_passes_the_ratchet() -> None:
     before = load(entry("a/**", rule="tidy"))
-    assert not ratchet_messages(before, after=counted_rows(("a/**", 3)))
+    assert not FrozenList(
+        ratchet_messages(before, after=counted_rows(("a/**", 3)))
+    )
 
 
 def test_counted_rows_may_share_a_rule() -> None:
@@ -795,7 +814,7 @@ def test_an_uncounted_row_beside_counted_rows_keeps_the_limit() -> None:
 
 
 def listed_fields(entry: ExceptionEntry) -> FrozenOrderedDict[str, TomlValue]:
-    lists = FrozenList[tuple[str, Sequence[str]]]((
+    lists = FrozenList[tuple[str, ReadableSequence[str]]]((
         ("names", entry.names),
         ("binaries", entry.binaries),
         ("dependencies", entry.dependencies),

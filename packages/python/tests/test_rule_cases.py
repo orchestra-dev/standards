@@ -1,7 +1,7 @@
 from functools import partial
 from pathlib import Path, PurePosixPath
 from typing import Final
-lazy from collections.abc import Callable, Mapping, Sequence
+lazy from collections.abc import Callable, Iterator
 
 import pytest
 from checks.base import ast_grep
@@ -17,15 +17,28 @@ from checks.rules.repository.script_mode import Modes
 from checks.runtime import schemas
 from checks.runtime.git import headed
 from standards_testkit.cases import ran
-from standards_testkit.helpers import LANGUAGES, STANDARDS, excepted, ok
+from standards_testkit.helpers import (
+    LANGUAGES,
+    STANDARDS,
+    excepted,
+    ok,
+    posix_paths,
+)
 from standards_testkit.recorded import overlaid
-from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    FrozenOrderedSet,
+    OrderedMapping,
+    OrderedSequence,
+)
 lazy from standards_testkit.catalogued import Case
+lazy from std.collections import ReadableMapping
 
 from standards_python.languages import python, unused
 from standards_python.languages.payloads import decode_pyproject
 from standards_python.languages.sourced import PYPROJECT, indexed
-from standards_python.languages.tool_reports import ruff_findings
+from standards_python.languages.tool_reports import ruff_violations
 from standards_python.rules import (
     banned,
     immutability,
@@ -35,11 +48,11 @@ from standards_python.rules import (
 )
 from standards_python.rules.catalog import PYTHON_CODE
 from standards_python.rules.pyproject import Pyproject, load_pyproject
-from standards_python.rules.tool_output import lint_outcome
+from standards_python.rules.tool_output import lint_outcome, ruff_finding
 from standards_python.rules.vulture import pairs_tests
 from tests.cases import CASES, EXAMPLE, SCANS
 
-type Project = Mapping[str, str]
+type Project = ReadableMapping[str, str]
 type Judge = Callable[[Case, Project], Outcome]
 
 ROOT: Final = "/project"
@@ -48,17 +61,17 @@ STD_CORE: Final = FrozenList(
 )
 
 
-def python_files(project: Project, *sides: str) -> FrozenList[str]:
-    return FrozenList(
-        path for path in project if PYTHON_CODE.side(path) in sides
-    )
+def python_files(project: Project, *sides: str) -> Iterator[str]:
+    return (path for path in project if PYTHON_CODE.side(path) in sides)
 
 
-def files(project: Project) -> FrozenList[str]:
-    return python_files(project, "sources", "tests")
+def files(project: Project) -> OrderedSequence[str]:
+    return FrozenList(python_files(project, "sources", "tests"))
 
 
-def among(project: Project, paths: Sequence[str]) -> Project:
+def among(
+    project: Project, paths: OrderedSequence[str]
+) -> OrderedMapping[str, str]:
     return FrozenOrderedDict(
         (path, text)
         for path in paths
@@ -132,18 +145,18 @@ def swept(_: Case, project: Project) -> Outcome:
     paired = pairs_tests("sources", entries=found.entries, paths=paths)
     reach = unused.Reach(
         callers=FrozenList(),
-        tests=python_files(project, "sources") if paired else None,
+        tests=FrozenList(python_files(project, "sources")) if paired else None,
         loaded=unused.loaded_names(
             declared(project),
             paths=paths,
-            sources=project,
+            sources=FrozenOrderedDict(project.items()),
         ),
     )
     return unused.swept(
         "sources",
         paths=paths,
         reach=reach,
-        sources=project,
+        sources=FrozenOrderedDict(project.items()),
         excepted=found,
     )
 
@@ -151,7 +164,8 @@ def swept(_: Case, project: Project) -> Outcome:
 def linted(case: Case, project: Project) -> Outcome:
     ruff = case.recorded.get("ruff.json")
     assert ruff is not None
-    found = ok(ruff_findings(ruff.output, root=ROOT))
+    violations = ok(ruff_violations(ruff.output, root=ROOT))
+    found = FrozenList(map(ruff_finding, violations))
     assert not excepted(project).entries
     return lint_outcome(found, status=ruff.status, stale=Outcome())
 
@@ -166,7 +180,7 @@ def policed(_: Case, project: Project) -> Outcome:
     asked = policy.Policy(
         configuration=python.STANDARD_POLICY.configuration,
         standards=STANDARDS.as_posix(),
-        files=FrozenList(project),
+        files=posix_paths(project),
     )
     found = FrozenOrderedDict(
         (path, text)
@@ -184,7 +198,9 @@ def policed(_: Case, project: Project) -> Outcome:
 
 
 def executable(_: Case, project: Project) -> Outcome:
-    index = FrozenList(File(path=path, blob="100644 blob") for path in project)
+    index = FrozenList(
+        File(path=PurePosixPath(path), blob="100644 blob") for path in project
+    )
     shebangs = headed((path, text.encode()) for path, text in project.items())
     scripts = FrozenOrderedSet(shebangs)
     modes = Modes(
@@ -192,7 +208,7 @@ def executable(_: Case, project: Project) -> Outcome:
         scripts=scripts,
         worktree=index,
         worktree_scripts=scripts,
-        shebangs=shebangs,
+        shebangs=FrozenOrderedDict.of(shebangs),
     )
     return script_mode.checked(modes, exceptions=excepted(project))
 
@@ -224,7 +240,9 @@ def actionlinted(case: Case, project: Project) -> Outcome:
     recorded = case.recorded.get("actionlint.jsonl")
     assert recorded is not None
     report = recorded.output
-    steps = among(project, matching(FrozenList(project), globs=STEP_FILES))
+    steps = among(
+        project, FrozenList(matching(FrozenList(project), globs=STEP_FILES))
+    )
     return ok(
         workflows.run(
             report,
@@ -268,7 +286,7 @@ def judged(case: Case, project: Project) -> Outcome:
 def test_the_rule_finds_what_the_case_expects(case: Case) -> None:
     found = ran(
         case,
-        project=overlaid(EXAMPLE, files=case.files, removed=case.removed),
+        project=overlaid(EXAMPLE, files=case.sources(), removed=case.removed),
         judge=judged,
     )
     assert found == case.expected

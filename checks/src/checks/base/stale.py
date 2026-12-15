@@ -1,9 +1,9 @@
 from dataclasses import replace
 from pathlib import PurePosixPath
 from typing import Final, final
-lazy from collections.abc import Iterator, Sequence
+lazy from collections.abc import Iterable, Iterator
 
-from std.collections import FrozenList
+from std.collections import FrozenList, ReadableSequence
 from std.record import record
 
 from checks.base import values
@@ -24,7 +24,7 @@ STALE: Final = "stale-exception"
 @final
 @record
 class Finding:
-    path: str
+    path: PurePosixPath
     rule: ExceptionKey
     item: FindingItem
 
@@ -32,7 +32,7 @@ class Finding:
 def unmatched(
     entry: ExceptionEntry,
     *,
-    found: Sequence[Finding],
+    found: Iterable[Finding],
 ) -> Iterator[str]:
     covered = FrozenList(
         finding
@@ -68,13 +68,13 @@ def miscounted(count: Count, *, found: int) -> Iterator[str]:
 
 
 def stale_exceptions(
-    entries: Sequence[ExceptionEntry],
+    entries: Iterable[ExceptionEntry],
     *,
-    found: Sequence[Finding] = (),
-    unchecked: Sequence[str] = (),
+    found: ReadableSequence[Finding] = (),
+    unchecked: ReadableSequence[str] = (),
     rule: str | None = None,
-) -> FrozenList[Issue]:
-    return FrozenList(
+) -> Iterator[Issue]:
+    return (
         Issue(
             location=f"{EXCEPTIONS} ({written(entry)})",
             message=message,
@@ -114,16 +114,17 @@ def shown(finding: values.Finding) -> str:
 
 
 def reported(
-    found: Sequence[values.Finding],
+    found: ReadableSequence[values.Finding],
     *,
-    stale: Sequence[Issue] = (),
+    stale: Iterable[Issue] = (),
     passing: str = "All checks passed",
 ) -> Outcome:
+    issues = FrozenList(stale)
     outcome = summarized(
-        FrozenList((*map(shown, found), *map(issue_line, stale))),
+        FrozenList((*map(shown, found), *map(issue_line, issues))),
         passing=passing,
     )
     return replace(
         outcome,
-        findings=FrozenList((*found, *map(stale_finding, stale))),
+        findings=FrozenList((*found, *map(stale_finding, issues))),
     )

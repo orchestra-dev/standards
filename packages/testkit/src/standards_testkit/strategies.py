@@ -1,6 +1,6 @@
 from pathlib import PurePosixPath
 from typing import Final
-lazy from collections.abc import Sequence
+lazy from collections.abc import Iterable
 
 from checks.base.exceptions import (
     ExceptionEntry,
@@ -32,7 +32,7 @@ IDENTIFIER: Final = strategies.from_regex(
 )
 
 
-def joined(segments: Sequence[str]) -> str:
+def joined(segments: Iterable[str]) -> str:
     return SEPARATOR.join(segments)
 
 
@@ -58,7 +58,7 @@ def posix_path(path: RepoPath) -> PurePosixPath:
     return PurePosixPath(str(path))
 
 
-def listed(texts: Sequence[str]) -> FrozenList[str]:
+def listed(texts: Iterable[str]) -> FrozenList[str]:
     return FrozenList(texts)
 
 

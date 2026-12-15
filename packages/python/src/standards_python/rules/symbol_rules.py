@@ -3,19 +3,21 @@ from dataclasses import replace
 from functools import cache, partial
 from typing import final
 lazy from ast import Module
-lazy from collections.abc import Callable, Iterator, Mapping
+lazy from collections.abc import Callable, Iterator
 lazy from pathlib import PurePath
 
 from checks.base import ast_grep
 from checks.base.exceptions import RULES, Exceptions
-from std.collections import FrozenList, FrozenOrderedDict
-from std.record import record
+from std.collections import FrozenList, FrozenOrderedDict, OrderedMapping
 lazy from checks.base.values import Outcome
 lazy from librarian.core.symbol_kinds import SymbolKinds
+lazy from std.collections import OrderedSet
 
 from standards_python.rules import (
+    collection_returns,
     enum_rules,
     module_sentinels,
+    record_fields,
     specialise,
     string_dispatch,
 )
@@ -26,17 +28,18 @@ lazy from standards_python.rules.type_applications import IndexSymbols
 
 
 @final
-@record
 class Indexed:
-    tree: Module
-    kinds: SymbolKinds
+    def __init__(self, *, text: str, tree: Module, kinds: SymbolKinds) -> None:
+        self.text = text
+        self.tree = tree
+        self.kinds = kinds
 
 
 type Prepare = Callable[[str], Indexed | None]
 
 
 def prepare(
-    path: str, *, sources: Mapping[str, str], index: IndexSymbols
+    path: str, *, sources: OrderedMapping[str, str], index: IndexSymbols
 ) -> Indexed | None:
     match sources.get(path):
         case None:
@@ -46,7 +49,7 @@ def prepare(
                 tree = parse(text, filename=path)
             except SyntaxError:
                 return None
-            return Indexed(tree=tree, kinds=index(tree, path))
+            return Indexed(text=text, tree=tree, kinds=index(tree, path))
 
 
 def read_enum_keys(
@@ -63,9 +66,9 @@ def file_findings(
     root: PurePath,
     *,
     path: str,
-    text: str,
     prepared: Prepare,
     enum_keys: string_dispatch.ReadEnumKeys,
+    decorators: OrderedSet[str] = record_fields.NO_DECORATORS,
 ) -> Iterator[Finding]:
     source = prepared(path)
     if source is None:
@@ -75,12 +78,14 @@ def file_findings(
     found = FrozenList((
         *enum_rules.findings(tree, kinds=kinds, path=file),
         *module_sentinels.findings(tree, kinds=kinds),
+        *record_fields.findings(tree, kinds=kinds, decorators=decorators),
         *specialise.findings(tree, kinds=kinds),
+        *collection_returns.findings(tree, kinds=kinds),
         *string_dispatch.findings(tree, kinds=kinds, enum_keys=enum_keys),
     ))
     if not found:
         return
-    items = python_items(path, text=text)
+    items = FrozenList(python_items(path, text=source.text))
     for judged in found:
         position = ast_grep.Position(line=judged.line, column=judged.column)
         yield replace(
@@ -92,9 +97,10 @@ def file_findings(
 def run(
     root: PurePath,
     *,
-    sources: Mapping[str, str],
+    sources: OrderedMapping[str, str],
     exceptions: Exceptions,
     index: IndexSymbols,
+    decorators: OrderedSet[str] = record_fields.NO_DECORATORS,
 ) -> Outcome:
     prepared = cache(partial(prepare, sources=sources, index=index))
     enum_keys = cache(partial(read_enum_keys, root=root, prepared=prepared))
@@ -107,13 +113,13 @@ def run(
                     file_findings(
                         root,
                         path=path,
-                        text=text,
                         prepared=prepared,
                         enum_keys=enum_keys,
+                        decorators=decorators,
                     )
                 ),
             )
-            for path, text in sources.items()
+            for path in sources
         ),
         exceptions=replace(
             exceptions,

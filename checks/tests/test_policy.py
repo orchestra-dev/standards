@@ -3,16 +3,23 @@ from dataclasses import replace
 from functools import partial
 from pathlib import PurePosixPath
 from typing import Final
-lazy from collections.abc import Container, Iterator, Mapping, Sequence
+lazy from collections.abc import Iterator
 
-from standards_testkit.helpers import entry, lines, load, ok
-from std.collections import FrozenList, FrozenOrderedDict
+from standards_testkit.helpers import entry, lines, load, ok, posix_paths
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    Membership,
+    ReadableMapping,
+    ReadableSequence,
+)
 from std.result import Err, Ok, Result
 from std.schema import Malformed
+lazy from std.collections import OrderedMapping
 
 from checks.base import git_index
 from checks.base.catalog import Family, catalog
-from checks.base.comments import Attribute, Comment, Source
+from checks.base.comments import Attribute, Comment, ParseStatus, Source
 from checks.base.exceptions import (
     EXCEPTION_DOCUMENT,
     ExceptedSources,
@@ -33,6 +40,7 @@ from checks.rules.repository.policy import (
     paths,
     snapshot_of,
     source_path,
+    stale_drift,
 )
 from checks.rules.repository.record_formats import record_format_issues
 from checks.rules.repository.suppressions import marker_issues
@@ -66,7 +74,9 @@ def parse(_file: str, text: str) -> Source:
             )
             for n, line in numbered(text, "expect(")
         ),
-        complete="broken" not in text,
+        parse_status=ParseStatus.PARTIAL
+        if "broken" in text
+        else ParseStatus.COMPLETE,
     )
 
 
@@ -75,8 +85,8 @@ def is_suppression(comment: Comment) -> bool:
 
 
 def suppressed(
-    parsed: Mapping[str, Source],
-) -> FrozenOrderedDict[str, FrozenList[Comment]]:
+    parsed: ReadableMapping[str, Source],
+) -> OrderedMapping[str, FrozenList[Comment]]:
     return FrozenOrderedDict(
         (file, FrozenList(filter(is_suppression, source.comments)))
         for file, source in parsed.items()
@@ -85,7 +95,7 @@ def suppressed(
 
 def findings(
     _snapshot: Snapshot,
-    parsed: Mapping[str, Source],
+    parsed: ReadableMapping[str, Source],
 ) -> Iterator[Issue]:
     for file, source in parsed.items():
         yield from file_issues(
@@ -109,7 +119,7 @@ def suppressions(excepted: ExceptedSources) -> Iterator[Issue]:
     yield from marker_issues(TOOLS, markers=suppressed(excepted.parsed))
 
 
-def defined(rule: str, defined: Container[RuleKey]) -> bool:
+def defined(rule: str, defined: Membership[RuleKey]) -> bool:
     key = read_python_key(rule)
     return not isinstance(key, RuleKey) or key in defined
 
@@ -129,8 +139,8 @@ def drifted(snapshot: Snapshot) -> Result[FrozenList[Issue], Malformed]:
     )
 
 
-def nothing_wanted(_snapshot: Snapshot) -> FrozenList[Wanted]:
-    return FrozenList()
+def nothing_wanted(_snapshot: Snapshot) -> Iterator[Wanted]:
+    return iter(())
 
 
 RULES: Final = catalog(
@@ -165,7 +175,7 @@ STANDARD: Final = Standard(
 SHARED: Final = FrozenOrderedDict.of({"tool.cfg": "", f"{STD}/tool.cfg": ""})
 
 
-def run(policy: Policy, texts: Mapping[str, str]) -> Outcome:
+def run(policy: Policy, texts: ReadableMapping[str, str]) -> Outcome:
     shared = FrozenOrderedDict.of({**SHARED, **texts})
     held = schemas.staged(
         schemas.DECODERS,
@@ -175,8 +185,8 @@ def run(policy: Policy, texts: Mapping[str, str]) -> Outcome:
 
 
 def checked(
-    texts: Mapping[str, str],
-    files: Sequence[str] | None = None,
+    texts: ReadableMapping[str, str],
+    files: ReadableSequence[str] | None = None,
 ) -> FrozenList[str]:
     listed = FrozenList(path for path in texts if path != "exceptions.toml")
     return lines(
@@ -184,7 +194,7 @@ def checked(
             Policy(
                 configuration=FAKE,
                 standards=STD,
-                files=FrozenList(files or listed),
+                files=posix_paths(files or listed),
             ),
             texts,
         ),
@@ -210,7 +220,7 @@ def test_paths_list_the_project_then_the_shared_resolved_and_definition_files() 
     policy = Policy(
         configuration=FAKE,
         standards=STD,
-        files=FrozenList(("b.src", "README.md", "tool.cfg")),
+        files=posix_paths(("b.src", "README.md", "tool.cfg")),
         resolved=FrozenOrderedDict.of({"lint": "/logs/lint.json"}),
     )
     excepted = load(entry("b.src", rule="tidy"))
@@ -234,7 +244,9 @@ def test_paths_list_the_project_then_the_shared_resolved_and_definition_files() 
 
 def test_a_clean_project_passes() -> None:
     assert run(
-        Policy(configuration=FAKE, standards=STD, files=FrozenList(("a.src",))),
+        Policy(
+            configuration=FAKE, standards=STD, files=posix_paths(("a.src",))
+        ),
         FrozenOrderedDict.of({"a.src": "x\n"}),
     ) == (Outcome(lines=FrozenList(("All checks passed",)), status=0))
 
@@ -251,7 +263,7 @@ def test_the_policy_reports_each_kind_of_problem_in_order() -> None:
         Policy(
             configuration=FAKE,
             standards=STD,
-            files=FrozenList(texts),
+            files=posix_paths(texts),
             ignored=FrozenList(("tool.cfg",)),
         ),
         texts,
@@ -368,7 +380,9 @@ def test_a_rule_exception_needs_its_definition() -> None:
         f"{STD}/rules/tidy.yml": "id: tidy\nrule:\n  kind: x\n",
     })
     assert run(
-        Policy(configuration=FAKE, standards=STD, files=FrozenList(("a.src",))),
+        Policy(
+            configuration=FAKE, standards=STD, files=posix_paths(("a.src",))
+        ),
         defined_texts,
     ).lines == ("All checks passed",)
 
@@ -396,7 +410,7 @@ def test_asked_holds_the_files_resolved_outputs_and_ignored_paths() -> None:
         files=files,
         resolved=None,
         taken=Err(git_index.GitFailure(message="no Git repository at /work")),
-    ) == Policy(configuration=FAKE, standards=STD, files=FrozenList(files))
+    ) == Policy(configuration=FAKE, standards=STD, files=posix_paths(files))
     resolved = FrozenOrderedDict.of({"lint": "/logs/lint.json"})
     taken = git_index.Snapshot(
         root="/work",
@@ -415,7 +429,7 @@ def test_asked_holds_the_files_resolved_outputs_and_ignored_paths() -> None:
     ) == Policy(
         configuration=FAKE,
         standards=STD,
-        files=FrozenList(files),
+        files=posix_paths(files),
         resolved=resolved,
         ignored=FrozenList(("a.log",)),
     )
@@ -437,14 +451,14 @@ def test_a_snapshot_holds_the_texts_the_policy_reads_and_the_records() -> None:
         Policy(
             configuration=FAKE,
             standards=STD,
-            files=files,
+            files=posix_paths(files),
             resolved=resolved,
         ),
         texts=texts,
         records=records,
     )
     assert taken == Snapshot(
-        files=files,
+        files=posix_paths(files),
         project=FrozenOrderedDict.of({"tool.cfg": "p", "a.src": "x\n"}),
         standards=FrozenOrderedDict.of({"tool.cfg": "s"}),
         resolved=FrozenOrderedDict.of({"lint": "[]"}),
@@ -465,3 +479,16 @@ def test_a_finding_s_line_is_split_from_the_last_colon() -> None:
     assert found_in(
         Issue(location="c:d", message="bad", rule="rule"),
     ) == Finding(rule="rule", message="bad", path=PurePosixPath("c:d"))
+
+
+def test_each_drift_exception_finds_its_match_in_a_one_pass_input() -> None:
+    first = "drift:first"
+    second = "drift:second"
+    exceptions = load(
+        entry("tool.cfg", rule=first) + entry("tool.cfg", rule=second)
+    )
+    findings = iter((
+        Issue(location="tool.cfg", message="second", rule=second),
+        Issue(location="tool.cfg", message="first", rule=first),
+    ))
+    assert FrozenList(stale_drift(exceptions, found=findings)) == ()

@@ -1,10 +1,10 @@
 from typing import Final, Never, TypeIs, final
-lazy from collections.abc import Mapping
+lazy from collections.abc import Iterator
 
-from std.collections import FrozenList, FrozenOrderedDict
+from std.collections import FrozenOrderedDict
 from std.record import record
 from std.result import Err, Result
-from std.schema import JsonValue, Malformed
+from std.schema import FrozenJsonValue, Malformed
 
 
 @final
@@ -67,14 +67,14 @@ def recorded[T](
     )
 
 
-def sought(schema: Schema[object], *sources: str | None) -> FrozenList[Wanted]:
-    return FrozenList(
+def sought(schema: Schema[object], *sources: str | None) -> Iterator[Wanted]:
+    return (
         Wanted(schema=schema, text=source)
         for source in sources
         if source is not None
     )
 
 
-JSON_TABLE: Final[Schema[Mapping[str, JsonValue]]] = Schema(
+JSON_TABLE: Final[Schema[FrozenOrderedDict[str, FrozenJsonValue]]] = Schema(
     name="dict[str, JsonValue]",
 )

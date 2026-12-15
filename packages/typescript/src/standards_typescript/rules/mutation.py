@@ -1,12 +1,18 @@
 from dataclasses import replace
 from pathlib import PurePosixPath
 from typing import Literal, final
-lazy from collections.abc import Mapping, Sequence
+lazy from collections.abc import Iterable, Iterator
 
 from checks.base import values
 from checks.base.mutation import Tally
 from checks.base.values import Outcome, matches
-from std.collections import FrozenList, FrozenOrderedDict
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    OrderedSequence,
+    ReadableMapping,
+    ReadableSequence,
+)
 from std.record import record
 lazy from checks.plan.declaration import Definition
 
@@ -23,7 +29,7 @@ from standards_typescript.rules.reports import (
 )
 
 
-def globbed(path: str, *, globs: Sequence[str]) -> bool:
+def globbed(path: str, *, globs: Iterable[str]) -> bool:
     return any(
         matches(path, glob=alternative)
         for glob in globs
@@ -31,7 +37,7 @@ def globbed(path: str, *, globs: Sequence[str]) -> bool:
     )
 
 
-def mutated_by(path: str, *, globs: Sequence[str]) -> bool:
+def mutated_by(path: str, *, globs: ReadableSequence[str]) -> bool:
     return globbed(
         path,
         globs=FrozenList(glob for glob in globs if not glob.startswith("!")),
@@ -41,8 +47,10 @@ def mutated_by(path: str, *, globs: Sequence[str]) -> bool:
     )
 
 
-def mutable(scripts: Sequence[str], *, globs: Sequence[str]) -> FrozenList[str]:
-    return FrozenList(
+def mutable(
+    scripts: Iterable[str], *, globs: ReadableSequence[str]
+) -> Iterator[str]:
+    return (
         path
         for path in scripts
         if TYPESCRIPT_CODE.side(path) == "sources"
@@ -50,17 +58,17 @@ def mutable(scripts: Sequence[str], *, globs: Sequence[str]) -> FrozenList[str]:
     )
 
 
-def mutated_ranges(definitions: Sequence[Definition]) -> FrozenList[str]:
-    return FrozenList(
+def mutated_ranges(definitions: Iterable[Definition]) -> Iterator[str]:
+    return (
         f"{definition.path}:{definition.first}-{definition.last}"
         for definition in definitions
     )
 
 
 def holder(
-    definitions: Sequence[Definition],
+    definitions: ReadableSequence[Definition],
     *,
-    path: str,
+    path: PurePosixPath,
     line: int,
 ) -> Definition | None:
     return min(
@@ -100,7 +108,6 @@ def placed_survivor(
 @record
 class Placed:
     held: Definition
-    path: str
     mutant: StrykerMutant
 
 
@@ -108,15 +115,16 @@ def placed_in(
     file: StrykerFile,
     *,
     path: str,
-    definitions: Sequence[Definition],
-) -> FrozenList[Placed]:
-    return FrozenList(
-        Placed(held=held, path=path, mutant=mutant)
+    definitions: ReadableSequence[Definition],
+) -> Iterator[Placed]:
+    source = PurePosixPath(path)
+    return (
+        Placed(held=held, mutant=mutant)
         for mutant in file.mutants
         if (
             held := holder(
                 definitions,
-                path=path,
+                path=source,
                 line=mutant.location.start.line,
             )
         )
@@ -125,11 +133,11 @@ def placed_in(
 
 
 def function_mutants(
-    files: Mapping[str, StrykerFile],
+    files: ReadableMapping[str, StrykerFile],
     *,
     root: str,
-    definitions: Sequence[Definition],
-) -> FrozenList[FunctionMutants]:
+    definitions: ReadableSequence[Definition],
+) -> OrderedSequence[FunctionMutants]:
     placed = FrozenList(
         found
         for name, file in files.items()
@@ -158,7 +166,7 @@ def function_mutants(
             ),
             survivors=FrozenList(
                 placed_survivor(
-                    survivor(each.path, mutant=each.mutant, fate=fate),
+                    survivor(definition.path, mutant=each.mutant, fate=fate),
                     definition=definition,
                 )
                 for each in placed
@@ -170,7 +178,9 @@ def function_mutants(
     )
 
 
-def untested(definitions: Sequence[Definition]) -> FrozenList[FunctionMutants]:
+def untested(
+    definitions: Iterable[Definition],
+) -> OrderedSequence[FunctionMutants]:
     return FrozenList(
         FunctionMutants(
             definition=definition,
@@ -179,7 +189,7 @@ def untested(definitions: Sequence[Definition]) -> FrozenList[FunctionMutants]:
                 values.Finding(
                     rule="stryker/NoCoverage",
                     message="no test imports it",
-                    path=PurePosixPath(definition.path),
+                    path=definition.path,
                     line=definition.first,
                 ),
             )),
@@ -188,7 +198,9 @@ def untested(definitions: Sequence[Definition]) -> FrozenList[FunctionMutants]:
     )
 
 
-def scored(mutants: Sequence[FunctionMutants], *, status: int) -> Outcome:
+def scored(
+    mutants: OrderedSequence[FunctionMutants], *, status: int
+) -> Outcome:
     return Outcome(
         survivors=FrozenOrderedDict(
             (each.definition.scope, each.tally.survived)

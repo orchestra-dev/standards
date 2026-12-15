@@ -1,6 +1,5 @@
 from os import pathsep
 from typing import Final
-lazy from collections.abc import Sequence
 lazy from pathlib import Path
 
 import pygit2
@@ -16,7 +15,7 @@ from checks.plan.declaration import (
 )
 from checks.plan.selection import Selection
 from checks.runtime.git import worktree
-from std.collections import FrozenList, FrozenOrderedDict
+from std.collections import FrozenList, FrozenOrderedDict, ReadableCollection
 
 from standards_testkit.fakes import ABSENT, PASS, check, installed
 from standards_testkit.helpers import PINS, ok
@@ -214,11 +213,14 @@ def test_appending_keeps_what_the_file_held(tmp_path: Path) -> None:
 
 def test_a_fake_run_tells_each_check_and_records_the_passes(work: Path) -> None:
     found = run_fake(work, fake=(check("lint"), check("bad", command=FAIL)))
-    assert found.statuses() == (("lint", ".", "passed"), ("bad", ".", "failed"))
+    assert FrozenList(found.statuses()) == (
+        ("lint", ".", "passed"),
+        ("bad", ".", "failed"),
+    )
     (lint,) = found.of("lint")
     assert lint.logged is not None
     assert lint.logged.log == str(work / "logs/lint.log")
-    assert found.of("other") == ()
+    assert FrozenList(found.of("other")) == ()
     assert (found.status, found.run.status) == (1, "failed")
     assert not found.stderr
     assert recorded(work) == ("passed",)
@@ -237,18 +239,20 @@ def test_a_fake_run_takes_a_language_a_selection_and_the_environment(
         ceiling=3600,
         environment=FrozenOrderedDict.of({"EXTRA": "given"}),
     )
-    assert found.statuses() == (("lint", ".", "passed"),)
+    assert FrozenList(found.statuses()) == (("lint", ".", "passed"),)
     assert read(work / "logs/lint.log") == "pass\n/usr/bin\ngiven\n"
     assert recorded(work) == ("passed",)
     again = run_fake(work, fake=fake, selection=Selection(mode="verify"))
-    assert again.statuses() == (("lint", ".", "recorded"),)
+    assert FrozenList(again.statuses()) == (("lint", ".", "recorded"),)
 
 
 def test_checks_run_over_the_project() -> None:
     assert check("lint") == Check(name="lint", run=PASS, checkers=FrozenList())
     assert check("bad", command=FAIL).run == FAIL
 
-    def step(_context: Context, *, selected: Sequence[str]) -> Verdict:
+    def step(
+        _context: Context, *, selected: ReadableCollection[str]
+    ) -> Verdict:
         return Verdict(status=Passed() if selected else Failed())
 
     assert batch("test", step=step) == Check(
@@ -266,4 +270,4 @@ def test_a_run_told_on_stderr_names_each_check_without_a_pass(
         fake=(check("lint"),),
         selection=Selection(mode="verify"),
     )
-    assert found.missing() == ("python lint",)
+    assert FrozenList(found.missing()) == ("python lint",)

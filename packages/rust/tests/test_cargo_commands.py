@@ -8,6 +8,7 @@ from standards_rust.rules.cargo_commands import (
     NEXTEST,
     PROPTEST_CASES,
     SOURCES,
+    SourceLocation,
     library_file,
     mutants_flags,
     mutation_options,
@@ -100,16 +101,27 @@ def test_mutants_flags_name_the_tester_and_each_package() -> None:
 
 def test_a_library_is_a_lib_rs_below_a_src_folder() -> None:
     assert (LIBRARY, SOURCES) == ("lib.rs", "src")
-    assert library_file("lib.rs", sourced=True)
-    assert not library_file("lib.rs", sourced=False)
-    assert not library_file("main.rs", sourced=True)
-    assert sources_below("src", sourced=False)
-    assert sources_below("nested", sourced=True)
-    assert not sources_below("tests", sourced=False)
+    assert library_file("lib.rs", location=SourceLocation.IN_SOURCE_TREE)
+    assert not library_file(
+        "lib.rs", location=SourceLocation.OUTSIDE_SOURCE_TREE
+    )
+    assert not library_file("main.rs", location=SourceLocation.IN_SOURCE_TREE)
+    assert (
+        sources_below("src", location=SourceLocation.OUTSIDE_SOURCE_TREE)
+        is SourceLocation.IN_SOURCE_TREE
+    )
+    assert (
+        sources_below("nested", location=SourceLocation.IN_SOURCE_TREE)
+        is SourceLocation.IN_SOURCE_TREE
+    )
+    assert (
+        sources_below("tests", location=SourceLocation.OUTSIDE_SOURCE_TREE)
+        is SourceLocation.OUTSIDE_SOURCE_TREE
+    )
 
 
 def test_sccache_wraps_only_a_plain_build() -> None:
-    assert wraps_sccache(FrozenOrderedDict())
+    assert wraps_sccache(FrozenOrderedDict[str, str]())
     assert wraps_sccache(FrozenOrderedDict.of({"CARGO_INCREMENTAL": "0"}))
     assert not wraps_sccache(FrozenOrderedDict.of({"CARGO_INCREMENTAL": "1"}))
     assert not wraps_sccache(FrozenOrderedDict.of({"RUSTC_WRAPPER": "other"}))

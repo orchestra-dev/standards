@@ -2,18 +2,27 @@ import os
 import sys
 from argparse import ArgumentParser
 from dataclasses import replace
+from enum import Enum, auto
 from functools import partial
 from pathlib import Path
 from time import monotonic
 from typing import Final, Literal, final
-lazy from collections.abc import Callable, Mapping, Sequence
+lazy from collections.abc import Callable, Iterable, Iterator
 
 from librarian.shell.infrastructure.outcome_notes.plans import (
     OutcomePlan,
     attest_plan,
     plan_json,
 )
-from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    FrozenOrderedSet,
+    OrderedMapping,
+    OrderedSequence,
+    ReadableMapping,
+    ReadableSequence,
+)
 from std.result import Err, Ok, collected
 lazy from std.result import Result
 
@@ -53,7 +62,7 @@ from checks.runtime.runner import Host, Remote, plan_keys, run, synced
 from checks.runtime.schemas import decode_parts
 from checks.runtime.shell import Shell
 from checks.runtime.temp import TMPDIR, base_of, logs_in, owned
-from checks.runtime.units import warmed
+from checks.runtime.units import Warmup, warmed
 lazy from checks.base.pins import Pins
 lazy from checks.base.sides import Files
 lazy from checks.plan.parts import Part, Parts
@@ -65,15 +74,13 @@ lazy from checks.runtime.runner import Conclude
 
 type Verb = Literal["run", "verify", "mutate", "fix", "skills", "outcome-plan"]
 
-ROOT: Final = "."
-
 
 def told(text: str) -> None:
     _ = sys.stdout.write(text)
     _ = sys.stdout.flush()
 
 
-def complain(lines: Sequence[str]) -> None:
+def complain(lines: Iterable[str]) -> None:
     _ = sys.stderr.write("".join(f"{line}\n" for line in lines))
 
 
@@ -126,8 +133,10 @@ def blocked(
     return message is not None
 
 
-def files_of(loaders: Mapping[str, Loader]) -> FrozenOrderedDict[str, Files]:
-    return FrozenOrderedDict(
+def files_of(
+    loaders: ReadableMapping[str, Loader],
+) -> Iterator[tuple[str, Files]]:
+    return (
         (name, found.value.files)
         for name, load in loaders.items()
         if isinstance(found := load(), Ok)
@@ -135,7 +144,7 @@ def files_of(loaders: Mapping[str, Loader]) -> FrozenOrderedDict[str, Files]:
 
 
 def logs_name(part: Part) -> str:
-    return "root" if part.path == ROOT else part.path.replace("/", "-")
+    return str(part.path).replace("/", "-") if part.path.parts else "root"
 
 
 def started_run(
@@ -155,9 +164,9 @@ def started_run(
         logs=logs_in(shell.root, name=logs_name(part)),
         tools=shell.tools,
         environment=shell.environment,
-        languages=files_of(shell.languages),
+        languages=FrozenOrderedDict(files_of(shell.languages)),
         test_env=part.test_env,
-        test_files=part.test_files,
+        test_file_variables=part.test_file_variables,
         test_trees=part.test_trees,
     )
 
@@ -258,15 +267,15 @@ def part_fixed(part: Part, *, shell: Shell, pins: Pins) -> int:
     )
 
 
-def fixed(shell: Shell, *, given: Sequence[str]) -> int:
+def fixed(shell: Shell, *, given: ReadableSequence[str]) -> int:
     parts = declared_parts(shell, given=given)
     if parts is None:
         return 2
     pins = pinned("fix", shell=shell)
     if pins is not None:
         placed = replace(shell, environment=shell.environment | selected(pins))
-        others = FrozenList(part for part in parts if part.path != ROOT)
-        roots = FrozenList(part for part in parts if part.path == ROOT)
+        others = FrozenList(part for part in parts if part.path.parts)
+        roots = FrozenList(part for part in parts if not part.path.parts)
         return max(
             (
                 part_fixed(part, shell=placed, pins=pins)
@@ -290,8 +299,10 @@ def read_parts(shell: Shell) -> Parts | None:
     return found
 
 
-def chosen(loaded: Parts, *, given: Sequence[str]) -> FrozenList[Part] | None:
-    paths = FrozenList(part.path for part in loaded.entries)
+def chosen(
+    loaded: Parts, *, given: ReadableSequence[str]
+) -> Iterator[Part] | None:
+    paths = FrozenList(str(part.path) for part in loaded.entries)
     if unknown := FrozenList(path for path in given if path not in paths):
         complain(
             FrozenList(
@@ -303,18 +314,20 @@ def chosen(loaded: Parts, *, given: Sequence[str]) -> FrozenList[Part] | None:
             ),
         )
         return None
-    return FrozenList(
-        part for part in loaded.entries if not given or part.path in given
+    return (
+        part for part in loaded.entries if not given or str(part.path) in given
     )
 
 
 def declared_parts(
     shell: Shell,
     *,
-    given: Sequence[str],
-) -> FrozenList[Part] | None:
-    found = read_parts(shell)
-    return chosen(found, given=given) if found is not None else None
+    given: ReadableSequence[str],
+) -> OrderedSequence[Part] | None:
+    if not (found := read_parts(shell)):
+        return None
+    parts = chosen(found, given=given)
+    return FrozenList(parts) if parts is not None else None
 
 
 def pinned(verb: Verb, *, shell: Shell) -> Pins | None:
@@ -337,20 +350,24 @@ def ratchet(shell: Shell) -> int:
     if before is None:
         _ = shell.tell(UNRATCHETED)
         return 0
-    issues = ratcheted(
-        before.entries,
-        after=exceptions_at(shell.folder).entries,
+    issues = FrozenList(
+        ratcheted(
+            before.entries,
+            after=exceptions_at(shell.folder).entries,
+        )
     )
     complain(FrozenList(map(issue_line, issues)))
     return 1 if issues else 0
 
 
-def ratcheted_checks(shell: Shell, *, mode: Mode, parts: Sequence[Part]) -> int:
+def ratcheted_checks(
+    shell: Shell, *, mode: Mode, parts: ReadableSequence[Part]
+) -> int:
     status = all_checked(shell, mode=mode, parts=parts)
     return max(status, ratchet(shell)) if mode == "verify" else status
 
 
-def every(shell: Shell, *, mode: Mode, given: Sequence[str]) -> int:
+def every(shell: Shell, *, mode: Mode, given: ReadableSequence[str]) -> int:
     parts = declared_parts(shell, given=given)
     return (
         ratcheted_checks(shell, mode=mode, parts=parts)
@@ -376,11 +393,11 @@ def tasks_of(
     *,
     stage: Stage,
     pins: Pins,
-    parts: Sequence[Part],
-) -> FrozenList[tuple[str, Task]]:
-    return FrozenList(
+    parts: Iterable[Part],
+) -> Iterator[tuple[str, Task]]:
+    return (
         (
-            part.path,
+            str(part.path),
             partial(part_checked, mode=mode, stage=stage, pins=pins, part=part),
         )
         for part in parts
@@ -391,32 +408,33 @@ def stage_checked(
     mode: Mode,
     *,
     stage: Stage,
-    parts: Sequence[Part],
+    parts: ReadableSequence[Part],
     shell: Shell,
     pins: Pins,
-) -> FrozenOrderedDict[str, int]:
-    others = FrozenList(part for part in parts if part.path != ROOT)
-    roots = FrozenList(part for part in parts if part.path == ROOT)
+) -> OrderedMapping[str, int]:
+    others = FrozenList(part for part in parts if part.path.parts)
+    roots = FrozenList(part for part in parts if not part.path.parts)
     statuses = FrozenOrderedDict(
         done
         for group in (others, roots)
         for done in concurrently(
-            tasks_of(mode, stage=stage, pins=pins, parts=group),
+            FrozenList(tasks_of(mode, stage=stage, pins=pins, parts=group)),
             shell=shell,
         ).items()
     )
     return FrozenOrderedDict(
-        (part.path, statuses.get(part.path, UNFINISHED)) for part in parts
+        (path, statuses.get(path, UNFINISHED))
+        for path in (str(part.path) for part in parts)
     )
 
 
 def staged(
     mode: Mode,
     *,
-    parts: Sequence[Part],
+    parts: ReadableSequence[Part],
     shell: Shell,
     pins: Pins,
-) -> FrozenOrderedDict[str, int]:
+) -> OrderedMapping[str, int]:
     return stages_checked(
         mode,
         stages=stages_of(mode),
@@ -429,37 +447,28 @@ def staged(
 def stages_checked(
     mode: Mode,
     *,
-    stages: Sequence[Stage],
-    parts: Sequence[Part],
+    stages: ReadableSequence[Stage],
+    parts: ReadableSequence[Part],
     shell: Shell,
     pins: Pins,
-) -> FrozenOrderedDict[str, int]:
-    match stages:
-        case [stage, *later]:
-            statuses = stage_checked(
-                mode,
-                stage=stage,
-                parts=parts,
-                shell=shell,
-                pins=pins,
-            )
-            if any(statuses.values()) or not later:
-                return statuses
-            return stages_checked(
-                mode,
-                stages=later,
-                parts=parts,
-                shell=shell,
-                pins=pins,
-            )
-        case _:
-            return FrozenOrderedDict[str, int]()
+) -> OrderedMapping[str, int]:
+    if not stages:
+        return FrozenOrderedDict()
+    stage, *later = stages
+    statuses = stage_checked(
+        mode, stage=stage, parts=parts, shell=shell, pins=pins
+    )
+    if any(statuses.values()) or not later:
+        return statuses
+    return stages_checked(
+        mode, stages=later, parts=parts, shell=shell, pins=pins
+    )
 
 
 def concluded(
     mode: Mode,
     *,
-    parts: Sequence[Part],
+    parts: ReadableSequence[Part],
     shell: Shell,
     pins: Pins,
     unfetched: Failure | None,
@@ -467,15 +476,19 @@ def concluded(
     placed = replace(shell, unfetched=unfetched)
     warmed(
         Path(shell.folder),
-        prepare=mode == "verify"
-        and sum(part.path != ROOT for part in parts) > ALONE,
+        prepare=Warmup.REACHABILITY
+        if mode == "verify"
+        and sum(1 for part in parts if part.path.parts) > ALONE
+        else Warmup.INDEX,
     )
     statuses = staged(mode, parts=parts, shell=placed, pins=pins)
     complain(failures(mode, statuses=statuses))
     return max(statuses.values(), default=0)
 
 
-def all_checked(shell: Shell, *, mode: Mode, parts: Sequence[Part]) -> int:
+def all_checked(
+    shell: Shell, *, mode: Mode, parts: ReadableSequence[Part]
+) -> int:
     pins = pinned(mode, shell=shell)
     if pins is None:
         return 2
@@ -497,7 +510,7 @@ def all_checked(shell: Shell, *, mode: Mode, parts: Sequence[Part]) -> int:
             publication,
             shell=placed,
             launch=run_checks,
-            plan_at=partial(plan_for, placed, runs_fetched=True),
+            plan_at=partial(plan_for, placed, run_notes=RunNotes.FETCHED),
         )
         if publication is not None
         else run_checks
@@ -521,7 +534,7 @@ def skills_context(shell: Shell, *, pins: Pins) -> Context:
         logs=logs_in(shell.root, name="skills"),
         tools=shell.tools,
         environment=shell.environment,
-        languages=files_of(shell.languages),
+        languages=FrozenOrderedDict(files_of(shell.languages)),
     )
 
 
@@ -539,7 +552,8 @@ def skills_pinned(shell: Shell, *, pins: Pins) -> int:
         loaders=shell.languages,
         exceptions=exceptions_at(shell.folder),
         paths=FrozenList(
-            entry.path for entry in project_entries(worktree(shell.folder))
+            entry.path.as_posix()
+            for entry in project_entries(worktree(shell.folder))
         ),
     )
     wanted = skills.wanted(found, context=skills_context(shell, pins=pins))
@@ -599,7 +613,7 @@ def loaded_runs(shell: Shell) -> bool:
     return failed is None
 
 
-def planning_inputs(shell: Shell) -> tuple[FrozenList[Part], Pins] | None:
+def planning_inputs(shell: Shell) -> tuple[OrderedSequence[Part], Pins] | None:
     parts = declared_parts(shell, given=())
     if parts is None:
         return None
@@ -607,8 +621,13 @@ def planning_inputs(shell: Shell) -> tuple[FrozenList[Part], Pins] | None:
     return (parts, pins) if pins is not None else None
 
 
+class RunNotes(Enum):
+    FETCH = auto()
+    FETCHED = auto()
+
+
 def plan_for(
-    shell: Shell, *, commit: str, runs_fetched: bool = False
+    shell: Shell, *, commit: str, run_notes: RunNotes = RunNotes.FETCH
 ) -> OutcomePlan | None:
     if not clean_commit(shell, commit=commit):
         complain((
@@ -618,7 +637,7 @@ def plan_for(
             ),
         ))
         return None
-    if not runs_fetched and not loaded_runs(shell):
+    if run_notes is RunNotes.FETCH and not loaded_runs(shell):
         return None
     inputs = planning_inputs(shell)
     if inputs is None:
@@ -630,7 +649,11 @@ def plan_for(
     )
     warmed(
         Path(shell.folder),
-        prepare=sum(part.path != ROOT for part in parts) > ALONE,
+        prepare=(
+            Warmup.REACHABILITY
+            if sum(1 for part in parts if part.path.parts) > ALONE
+            else Warmup.INDEX
+        ),
     )
     batches = collected(
         keys_for(part, shell=placed, pins=pins, host=planning) for part in parts
@@ -710,7 +733,7 @@ def parser() -> ArgumentParser:
 @final
 class Commanded:
     command: Verb = "verify"
-    parts: Sequence[str] = ()
+    parts: ReadableSequence[str] = ()
     commit: str = ""
 
 
@@ -722,7 +745,7 @@ def owning(shell: Shell, *, work: Callable[[Shell], int]) -> int:
         )
 
 
-def commanded(shell: Shell, *, given: Sequence[str]) -> int:
+def commanded(shell: Shell, *, given: ReadableSequence[str]) -> int:
     command = parser().parse_args(given, namespace=Commanded())
     match command.command:
         case "fix":
@@ -747,7 +770,7 @@ def main() -> int:
         environment=FrozenOrderedDict.of(os.environ),
         tools=SUBPROCESSES,
         home=standards(),
-        languages=languages(),
+        languages=FrozenOrderedDict.of(languages()),
         clock=monotonic,
         write=told,
         tell=sys.stderr.write,

@@ -1,14 +1,14 @@
 from pathlib import PurePosixPath
 from typing import Final, NotRequired, TypedDict
-lazy from collections.abc import Mapping
+lazy from collections.abc import Iterator
 
 from checks.base.values import Finding, relative
-from std.collections import FrozenList, FrozenOrderedSet
+from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.decode import decoded_json, validated
 from std.result import Err, Ok, Result
 from std.schema import JsonValue, Malformed
 
-from standards_python.rules.tool_output import RuffViolation, ruff_finding
+from standards_python.rules.tool_output import RuffViolation
 
 REPORTED: Final = FrozenOrderedSet(("error", "warning"))
 DIAGNOSTICS: Final = "generalDiagnostics"
@@ -16,6 +16,7 @@ DIAGNOSTICS: Final = "generalDiagnostics"
 
 class Location(TypedDict, extra_items=JsonValue):
     row: int
+    column: NotRequired[int]
 
 
 class RuffFinding(TypedDict, extra_items=JsonValue):
@@ -47,6 +48,7 @@ def ruff_violation(root: str, *, found: RuffFinding) -> RuffViolation:
     return RuffViolation(
         path=PurePosixPath(relative(found.get("filename"), cwd=root)),
         line=location.get("row") if location else None,
+        column=location.get("column") if location else None,
         code=found.get("code"),
         name=found.get("name"),
         message=found.get("message"),
@@ -66,19 +68,8 @@ def ruff_violations(
     )
 
 
-def ruff_findings(
-    report: str,
-    *,
-    root: str,
-) -> Result[FrozenList[Finding], Malformed]:
-    found = ruff_violations(report, root=root)
-    if isinstance(found, Err):
-        return Err(found.error)
-    return Ok(FrozenList(map(ruff_finding, found.value)))
-
-
-def ruff_scanned(listing: str, *, root: str) -> FrozenList[PurePosixPath]:
-    return FrozenList(
+def ruff_scanned(listing: str, *, root: str) -> Iterator[PurePosixPath]:
+    return (
         PurePosixPath(relative(path, cwd=root)) for path in listing.splitlines()
     )
 
@@ -104,7 +95,7 @@ def type_findings(
     *,
     root: str,
 ) -> Result[FrozenList[Finding], Malformed]:
-    decoded = decoded_json(report, Mapping[str, JsonValue])
+    decoded = decoded_json(report, FrozenOrderedDict[str, JsonValue])
     if isinstance(decoded, Err):
         return Err(decoded.error)
     diagnostics = validated(

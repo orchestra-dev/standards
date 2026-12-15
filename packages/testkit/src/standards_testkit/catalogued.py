@@ -1,15 +1,29 @@
 from dataclasses import field
+from enum import StrEnum, auto
+from itertools import chain
 from pathlib import PurePosixPath
 from typing import Final, final
-lazy from collections.abc import Mapping, Sequence
+lazy from collections.abc import Iterable, Iterator
 
 from checks.base.catalog import CORE
-from std.collections import FrozenList, FrozenOrderedDict
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    OrderedMapping,
+    ReadableCollection,
+    ReadableMapping,
+)
 from std.record import record
 lazy from checks.base.catalog import Catalog, Entry
 lazy from checks.base.values import Outcome
 
-NO_FILES: Final[FrozenOrderedDict[str, str]] = FrozenOrderedDict()
+NO_FILES: Final[FrozenOrderedDict[PurePosixPath, str]] = FrozenOrderedDict()
+
+
+def fixture_files(
+    files: ReadableMapping[str, str],
+) -> Iterator[tuple[PurePosixPath, str]]:
+    return ((PurePosixPath(path), text) for path, text in files.items())
 
 
 @final
@@ -42,11 +56,16 @@ NO_RECORDS: Final[FrozenOrderedDict[str, Recorded]] = FrozenOrderedDict()
 class Case:
     rule: str
     check: str
-    files: Mapping[str, str] = NO_FILES
+    files: FrozenOrderedDict[PurePosixPath, str] = NO_FILES
     findings: FrozenList[Found] = field(default_factory=FrozenList)
-    recorded: Mapping[str, Recorded] = NO_RECORDS
+    recorded: FrozenOrderedDict[str, Recorded] = NO_RECORDS
     record: str = ""
     removed: FrozenList[str] = field(default_factory=FrozenList)
+
+    def sources(self) -> OrderedMapping[str, str]:
+        return FrozenOrderedDict(
+            (str(path), text) for path, text in self.files.items()
+        )
 
     @property
     def name(self) -> str:
@@ -58,19 +77,25 @@ class Case:
         return Ran(statuses=FrozenList((status,)), findings=self.findings)
 
 
-def own(catalog: Catalog) -> FrozenList[Entry]:
-    return FrozenList(entry for entry in catalog.entries if entry not in CORE)
+def own(catalog: Catalog) -> Iterator[Entry]:
+    return (entry for entry in catalog.entries if entry not in CORE)
+
+
+class CaseKind(StrEnum):
+    FAILING = auto()
+    PASSING = auto()
 
 
 def covered(
     catalog: Catalog,
     *,
     entry: Entry,
-    cases: Sequence[Case],
-    failing: bool,
+    cases: Iterable[Case],
+    kind: CaseKind,
 ) -> bool:
     return any(
-        bool(case.findings) == failing and catalog.entry(case.rule) == entry
+        bool(case.findings) == (kind is CaseKind.FAILING)
+        and catalog.entry(case.rule) == entry
         for case in cases
     )
 
@@ -78,19 +103,19 @@ def covered(
 def uncovered(
     catalog: Catalog,
     *,
-    entries: Sequence[Entry],
-    cases: Sequence[Case],
-) -> FrozenList[str]:
-    return FrozenList(
+    entries: Iterable[Entry],
+    cases: ReadableCollection[Case],
+) -> Iterator[str]:
+    return (
         f"`{entry.kind}` has no {kind} case"
         for entry in entries
-        for kind, failing in (("failing", True), ("passing", False))
-        if not covered(catalog, entry=entry, cases=cases, failing=failing)
+        for kind in CaseKind
+        if not covered(catalog, entry=entry, cases=cases, kind=kind)
     )
 
 
-def misnamed(cases: Sequence[Case]) -> FrozenList[str]:
-    return FrozenList(
+def misnamed(cases: Iterable[Case]) -> Iterator[str]:
+    return (
         f"`{case.name}` expects no finding of `{case.rule}`"
         for case in cases
         if case.findings
@@ -101,15 +126,17 @@ def misnamed(cases: Sequence[Case]) -> FrozenList[str]:
 def gaps(
     catalog: Catalog,
     *,
-    entries: Sequence[Entry],
-    cases: Sequence[Case],
-) -> FrozenList[str]:
-    return uncovered(catalog, entries=entries, cases=cases) + misnamed(cases)
+    entries: Iterable[Entry],
+    cases: ReadableCollection[Case],
+) -> Iterator[str]:
+    return chain(
+        uncovered(catalog, entries=entries, cases=cases), misnamed(cases)
+    )
 
 
-def within(folder: str, *, paths: Sequence[str]) -> FrozenList[str]:
+def within(folder: str, *, paths: Iterable[str]) -> Iterator[str]:
     prefix = "" if folder == "." else f"{folder}/"
-    return FrozenList(
+    return (
         path.removeprefix(prefix) for path in paths if path.startswith(prefix)
     )
 

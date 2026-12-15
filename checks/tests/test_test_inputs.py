@@ -2,7 +2,6 @@ from dataclasses import replace
 from pathlib import Path
 from shutil import copytree
 from typing import Final, final
-lazy from collections.abc import Mapping
 lazy from typing import Literal
 
 import pytest
@@ -10,6 +9,7 @@ from standards_testkit.fakes import Told, check
 from standards_testkit.runner import FakeLanguage, host, indexed, started, told
 from std.collections import FrozenList, FrozenOrderedDict
 from std.record import record
+lazy from std.collections import OrderedMapping
 
 from checks.plan.parts import load
 from checks.plan.selection import Selection
@@ -36,7 +36,7 @@ test-trees = ["CACHE"]
     assert not result.problems
     (part,) = result.entries
     assert part.test_env == ("MODE",)
-    assert part.test_files == ("ROM",)
+    assert part.test_file_variables == ("ROM",)
     assert part.test_trees == ("CACHE",)
 
 
@@ -57,7 +57,7 @@ def test_part_rejects_invalid_test_input_names(key: str, value: str) -> None:
 
 
 def exercised(
-    work: Path, *, selection: Selection, environment: Mapping[str, str]
+    work: Path, *, selection: Selection, environment: OrderedMapping[str, str]
 ) -> Told:
     given = started(
         work, fake=NATIVE, selection=selection, environment=environment
@@ -65,7 +65,7 @@ def exercised(
     selected = replace(
         given,
         test_env=FrozenList(("MODE",)),
-        test_files=FrozenList(("ROM",)),
+        test_file_variables=FrozenList(("ROM",)),
         test_trees=FrozenList(("CACHE",)),
     )
     return told(work, status=run(selected, host=host(work)))
@@ -125,7 +125,7 @@ def test_equivalent_mounts_reuse_test_pass(
         }),
     )
     assert same.status == 0
-    assert same.of("test") == (
+    assert FrozenList(same.of("test")) == (
         replace(baseline, status="recorded", logged=None),
     )
 
@@ -160,7 +160,7 @@ def test_external_input_changes_only_the_test_key(
     (new_test,) = changed.of("test")
     assert new_test.status == "passed"
     assert new_test.key != baseline.key
-    assert changed.of("lint") == (
+    assert FrozenList(changed.of("lint")) == (
         replace(lint, status="recorded", logged=None),
     )
 

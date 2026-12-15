@@ -1,9 +1,15 @@
 from dataclasses import field
-from typing import final
-lazy from collections.abc import Iterator, Mapping, Sequence
+from typing import final, override
+lazy from collections.abc import Iterable, Iterator
+lazy from pathlib import PurePosixPath
 
-from std.collections import FrozenList, FrozenOrderedDict
-from std.record import record
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    Membership,
+    ReadableMapping,
+)
+from std.record import stateful
 from std.result import Result
 from std.schema import Malformed
 
@@ -13,17 +19,36 @@ lazy from checks.base.catalog import Catalog
 
 
 @final
-@record
+@stateful
 class Snapshot:
-    files: FrozenList[str]
+    files: FrozenList[PurePosixPath]
     project: FrozenOrderedDict[str, str]
     standards: FrozenOrderedDict[str, str]
     resolved: FrozenOrderedDict[str, str]
     records: Records = field(default_factory=FrozenOrderedDict)
 
+    def _values(self) -> FrozenList[object]:
+        return FrozenList((
+            self.files,
+            self.project,
+            self.standards,
+            self.resolved,
+            self.records,
+        ))
+
+    @override
+    def __eq__(self, other: object) -> bool:
+        if isinstance(other, Snapshot):
+            return self._values() == other._values()
+        return NotImplemented
+
+    @override
+    def __hash__(self) -> int:
+        return hash(self._values())
+
 
 @final
-@record
+@stateful
 class Configuration:
     extensions: FrozenList[str]
     project: FrozenList[str]
@@ -64,8 +89,8 @@ def missing(
     path: str,
     *,
     key: str,
-    standard: Sequence[str],
-    project: Sequence[str],
+    standard: Iterable[str],
+    project: Membership[str],
 ) -> Iterator[Issue]:
     yield from (
         drift(
@@ -83,8 +108,8 @@ def extra(
     path: str,
     *,
     key: str,
-    project: Sequence[str],
-    standard: Sequence[str],
+    project: Iterable[str],
+    standard: Membership[str],
 ) -> Iterator[Issue]:
     yield from (
         drift(
@@ -102,7 +127,7 @@ def hidden_settings(
     path: str,
     *,
     prefix: str,
-    settings: Sequence[tuple[str, object]],
+    settings: Iterable[tuple[str, object]],
 ) -> Iterator[Issue]:
     yield from (
         drift(
@@ -121,8 +146,8 @@ def intensity(
     *,
     key: str,
     setting: str,
-    standard: Mapping[str, int],
-    project: Mapping[str, int],
+    standard: ReadableMapping[str, int],
+    project: ReadableMapping[str, int],
 ) -> Iterator[Issue]:
     for name, value in standard.items():
         actual = project.get(name)
@@ -139,8 +164,8 @@ def ceilings(
     path: str,
     *,
     prefix: str,
-    standard: Mapping[str, int],
-    project: Mapping[str, int],
+    standard: ReadableMapping[str, int],
+    project: ReadableMapping[str, int],
 ) -> Iterator[Issue]:
     yield from (
         drift(

@@ -2,7 +2,7 @@ from dataclasses import replace
 from enum import Enum
 from pathlib import PurePosixPath
 from typing import Final, NamedTuple, final
-lazy from collections.abc import Iterator, Mapping, Sequence
+lazy from collections.abc import Iterable, Iterator
 
 import checks.base.stale
 from checks.base import values
@@ -19,16 +19,29 @@ from checks.base.values import (
     Verdict,
     text,
 )
-from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    FrozenOrderedSet,
+    ReadableMapping,
+    ReadableSequence,
+)
 from std.record import record
 from std.result import Err, Ok, Result
 from std.schema import Malformed
 lazy from checks.base.exceptions import Exceptions
+lazy from std.collections import OrderedSequence
 
 from standards_rust.rules import scip
 from standards_rust.rules.catalog import UNUSED_PUBLIC
-from standards_rust.rules.public_items import PublicItem, UnreadDocument
+from standards_rust.rules.public_items import (
+    PublicItem,
+    TraitItem,
+    TupleField,
+    UnreadDocument,
+)
 from standards_rust.rules.scip import Document, Occurrence, Symbol, base
+from standards_rust.rules.verdicts import RunCompletion
 
 GUIDANCE: Final = FrozenOrderedDict.of({
     RuleId(UNUSED_PUBLIC): Guided(
@@ -83,18 +96,27 @@ class Library:
     items: FrozenList[PublicItem] | UnreadDocument
 
 
+class ReferenceOrigin(Enum):
+    TEST = "test"
+    PRODUCT = "product"
+
+
 @final
 @record
 class Reference:
     package: str
     path: PurePosixPath
-    tested: bool
+    origin: ReferenceOrigin
     occurrence: Occurrence
 
     @property
     def is_use(self) -> bool:
         occurrence = self.occurrence
-        return not (self.tested or occurrence.defines or occurrence.imports)
+        return not (
+            self.origin is ReferenceOrigin.TEST
+            or occurrence.defines
+            or occurrence.imports
+        )
 
 
 type Grouped[K, V] = FrozenOrderedDict[K, FrozenList[V]]
@@ -112,7 +134,7 @@ def in_tests(path: PurePosixPath, *, root: str) -> bool:
 
 
 def package_of(
-    roots: Mapping[str, str],
+    roots: ReadableMapping[str, str],
     *,
     path: PurePosixPath,
 ) -> tuple[str, str]:
@@ -127,19 +149,19 @@ def package_of(
 
 
 def keyed_groups[K, V](
-    pairs: Sequence[tuple[K, V]],
-) -> FrozenOrderedDict[K, FrozenList[V]]:
+    pairs: ReadableSequence[tuple[K, V]],
+) -> Iterator[tuple[K, FrozenList[V]]]:
     keys = FrozenOrderedSet(key for key, _ in pairs)
-    return FrozenOrderedDict(
+    return (
         (key, FrozenList(value for found, value in pairs if found == key))
         for key in keys
     )
 
 
-def grouped[K, V](pairs: Sequence[tuple[K, V]]) -> Grouped[K, V]:
+def grouped[K, V](pairs: ReadableSequence[tuple[K, V]]) -> Grouped[K, V]:
     return FrozenOrderedDict(
         (key, FrozenList(FrozenOrderedSet(values)))
-        for key, values in keyed_groups(pairs).items()
+        for key, values in keyed_groups(pairs)
     )
 
 
@@ -153,8 +175,8 @@ class Workspace:
     named: Grouped[str, NamedSymbol]
     implementers: Grouped[str, str]
 
-    def uses(self, name: str) -> FrozenList[Reference]:
-        return FrozenList(
+    def uses(self, name: str) -> Iterator[Reference]:
+        return (
             reference
             for reference in self.references.get(name, ())
             if reference.is_use
@@ -180,8 +202,8 @@ class Workspace:
         name: str,
         *,
         found: Symbol,
-    ) -> FrozenList[Reference]:
-        return FrozenList(
+    ) -> Iterator[Reference]:
+        return (
             reference
             for reference in self.uses(name)
             if self.called(reference, found=found)
@@ -191,40 +213,43 @@ class Workspace:
 def document_references(
     document: Document,
     *,
-    roots: Mapping[str, str],
+    roots: ReadableMapping[str, str],
 ) -> Iterator[tuple[str, Reference]]:
     root, package = package_of(roots, path=document.path)
-    tested = in_tests(document.path, root=root)
+    origin = (
+        ReferenceOrigin.TEST
+        if in_tests(document.path, root=root)
+        else ReferenceOrigin.PRODUCT
+    )
     for occurrence in document.occurrences:
         yield (
             occurrence.symbol,
             Reference(
                 package=package,
                 path=document.path,
-                tested=tested,
+                origin=origin,
                 occurrence=occurrence,
             ),
         )
 
 
 def listed_references(
-    documents: Sequence[Document],
+    documents: Iterable[Document],
     *,
-    roots: Mapping[str, str],
+    roots: ReadableMapping[str, str],
 ) -> FrozenOrderedDict[str, FrozenList[Reference]]:
-    return keyed_groups(
-        FrozenList(
-            pair
-            for document in documents
-            for pair in document_references(document, roots=roots)
-        ),
+    references = FrozenList(
+        pair
+        for document in documents
+        for pair in document_references(document, roots=roots)
     )
+    return FrozenOrderedDict(keyed_groups(references))
 
 
 def implementing_packages(
-    symbols: Mapping[str, Symbol],
+    symbols: ReadableMapping[str, Symbol],
     *,
-    references: Mapping[str, Sequence[Reference]],
+    references: ReadableMapping[str, ReadableSequence[Reference]],
 ) -> Grouped[str, str]:
     traits = (
         (name, implementation.trait)
@@ -243,10 +268,10 @@ def implementing_packages(
 
 
 def workspace(
-    documents: Sequence[Document],
+    documents: ReadableSequence[Document],
     *,
-    roots: Mapping[str, str],
-    texts: Mapping[str, str],
+    roots: ReadableMapping[str, str],
+    texts: ReadableMapping[str, str],
 ) -> Workspace:
     symbols = FrozenOrderedDict(
         (occurrence.symbol, found)
@@ -265,7 +290,7 @@ def workspace(
         ),
     )
     return Workspace(
-        texts=FrozenOrderedDict.of(texts),
+        texts=FrozenOrderedDict(texts.items()),
         symbols=symbols,
         references=references,
         definitions=definitions,
@@ -282,7 +307,7 @@ def owner_matches(item: PublicItem, *, found: Symbol) -> bool:
     implementation = found.implementation
     if implementation is None:
         return not item.owner or found.owner == item.owner
-    if item.trait_item or implementation.trait:
+    if isinstance(item, TraitItem) or implementation.trait:
         return False
     if "<" in item.owner:
         return compact(implementation.target) == compact(item.owner)
@@ -304,7 +329,7 @@ def expanded(
     *,
     item: PublicItem,
     package: str,
-) -> FrozenList[str]:
+) -> OrderedSequence[str]:
     return FrozenList(
         name
         for name, found in space.in_package(item.name, package=package)
@@ -313,8 +338,8 @@ def expanded(
     )
 
 
-def implemented(space: Workspace, *, item: PublicItem) -> FrozenList[str]:
-    return FrozenList(
+def implemented(space: Workspace, *, item: PublicItem) -> Iterator[str]:
+    return (
         name
         for name, found in space.named.get(item.name, ())
         if (implementation := found.implementation) is not None
@@ -338,8 +363,8 @@ def owner_symbols(
     *,
     item: PublicItem,
     package: str,
-) -> FrozenList[NamedSymbol]:
-    return FrozenList(
+) -> Iterator[NamedSymbol]:
+    return (
         (name, found)
         for name, found in space.in_package(item.owner, package=package)
         if found.implementation is None and found.last.suffix == "#"
@@ -350,10 +375,12 @@ def item_references(
     space: Workspace,
     *,
     item: PublicItem,
-    symbols: Sequence[str],
-) -> FrozenList[Reference]:
-    through_impls = implemented(space, item=item) if item.trait_item else ()
-    return FrozenList(
+    symbols: Iterable[str],
+) -> Iterator[Reference]:
+    through_impls = (
+        implemented(space, item=item) if isinstance(item, TraitItem) else ()
+    )
+    return (
         reference
         for name in (*symbols, *through_impls)
         for reference in space.uses(name)
@@ -365,13 +392,13 @@ def tuple_references(
     *,
     item: PublicItem,
     package: str,
-) -> FrozenList[Reference]:
+) -> Iterator[Reference]:
     owners = (
         owner_symbols(space, item=item, package=package)
-        if item.tuple_field
+        if isinstance(item, TupleField)
         else ()
     )
-    return FrozenList(
+    return (
         reference
         for name, found in owners
         for reference in space.constructions(name, found=found)
@@ -383,7 +410,7 @@ def symbols_of(
     *,
     item: PublicItem,
     package: str,
-) -> FrozenList[str] | None:
+) -> OrderedSequence[str] | None:
     found = defined(space, item=item) or expanded(
         space,
         item=item,
@@ -400,7 +427,7 @@ def use_of(space: Workspace, *, item: PublicItem, package: str) -> Use:
         *item_references(space, item=item, symbols=symbols),
         *tuple_references(space, item=item, package=package),
     )
-    elsewhere = item.trait_item and implemented_elsewhere(
+    elsewhere = isinstance(item, TraitItem) and implemented_elsewhere(
         space,
         item=item,
         package=package,
@@ -502,7 +529,7 @@ def library_findings(
 def findings(
     space: Workspace,
     *,
-    libraries: Sequence[Library],
+    libraries: Iterable[Library],
 ) -> FrozenList[Finding]:
     def sort_key(found: Finding) -> FindingOrder:
         return FindingOrder(path=found.path, line=found.line, rule=found.rule)
@@ -522,9 +549,9 @@ def findings(
 def run(
     space: Workspace,
     *,
-    libraries: Sequence[Library],
+    libraries: Iterable[Library],
     exceptions: Exceptions,
-    completed: bool,
+    completed: RunCompletion,
 ) -> Outcome:
     found = findings(space, libraries=libraries)
     stale = (
@@ -536,14 +563,14 @@ def run(
             ),
             found=FrozenList(
                 checks.base.stale.Finding(
-                    path=finding.path.as_posix(),
+                    path=finding.path,
                     rule=finding.rule,
                     item=UNNAMED,
                 )
                 for finding in found
             ),
         )
-        if completed
+        if completed is RunCompletion.COMPLETE
         else FrozenList()
     )
     return reported(
@@ -561,9 +588,11 @@ def run(
 
 
 def rooted_libraries(
-    found: Sequence[tuple[str, FrozenList[PublicItem] | UnreadDocument]],
+    found: ReadableSequence[
+        tuple[str, FrozenList[PublicItem] | UnreadDocument]
+    ],
     *,
-    roots: Mapping[str, str],
+    roots: ReadableMapping[str, str],
 ) -> Result[FrozenList[Library], Malformed]:
     if unrooted := FrozenList(name for name, _ in found if name not in roots):
         return Err(
@@ -581,7 +610,7 @@ def rooted_libraries(
 
 
 def stopped(
-    statuses: Mapping[str, int],
+    statuses: ReadableMapping[str, int],
     *,
     indexed: int,
     log: str,
@@ -597,7 +626,9 @@ def stopped(
     return None
 
 
-def settled(checked: Verdict, *, statuses: Mapping[str, int]) -> Verdict:
+def settled(
+    checked: Verdict, *, statuses: ReadableMapping[str, int]
+) -> Verdict:
     if any(statuses.values()):
         return replace(UNINDEXED, findings=checked.findings)
     return checked

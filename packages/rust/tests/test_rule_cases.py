@@ -1,6 +1,6 @@
 import pytest
 from standards_testkit.cases import ran
-from std.collections import FrozenList, FrozenOrderedDict
+from std.collections import FrozenList
 lazy from standards_testkit.catalogued import Case
 
 from tests.cases import CASES
@@ -13,5 +13,5 @@ from tests.judges import judged
     ids=FrozenList(case.name for case in CASES),
 )
 def test_the_rule_finds_what_the_case_expects(case: Case) -> None:
-    found = ran(case, project=FrozenOrderedDict.of(case.files), judge=judged)
+    found = ran(case, project=case.sources(), judge=judged)
     assert found == case.expected

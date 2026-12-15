@@ -1,13 +1,12 @@
 from pathlib import Path
 from typing import Final
-lazy from collections.abc import Mapping
 
 import pytest
 from checks.base.schema import EMPTY_MAPPING
 from checks.plan.declaration import Finished, Invocation, ProgramLookup, Tools
 from std.collections import FrozenList, FrozenOrderedDict
 
-from standards_testkit.catalogued import Case, Recorded
+from standards_testkit.catalogued import Case, Recorded, fixture_files
 from standards_testkit.fakes import Spy
 from standards_testkit.helpers import PINS
 from standards_testkit.recorded import Output, Recording, encoded, named
@@ -28,7 +27,9 @@ from standards_testkit.worktrees import repository, write
 CASE: Final = Case(
     rule="F401",
     check="lint",
-    files=FrozenOrderedDict.of({"src/a.py": "import os\n"}),
+    files=FrozenOrderedDict(
+        fixture_files(FrozenOrderedDict.of({"src/a.py": "import os\n"}))
+    ),
     record="unused-import",
 )
 
@@ -73,7 +74,7 @@ def test_only_a_recording_made_with_another_version_is_stale(
 
     message = f"tools.env pins OXLINT={pinned}; fix: run rec"
 
-    assert stale(tmp_path, versions=PINS, command="rec") == (
+    assert FrozenList(stale(tmp_path, versions=PINS, command="rec")) == (
         f"old.json: recorded with OXLINT=0.1, but {message}",
     )
 
@@ -88,7 +89,7 @@ def test_watching_keeps_each_run_under_the_files_its_argv_names() -> None:
     watched = watch.tools()
     argv = FrozenList(("ruff", "--output-format=json", "/l/ruff.json", "x"))
     done = watched.run(Invocation(argv=argv, cwd="/", env=FrozenOrderedDict()))
-    assert watch.seen == ((named(argv), done),)
+    assert watch.seen == ((FrozenList(named(argv)), done),)
     assert (
         watched.locate(
             ProgramLookup(program="ruff", environment=FrozenOrderedDict()),
@@ -99,7 +100,7 @@ def test_watching_keeps_each_run_under_the_files_its_argv_names() -> None:
         "out.json": b"/l/ruff.json x",
         "none.json": b"",
     })
-    assert statuses_of(watch.seen, texts=texts) == FrozenOrderedDict.of({
+    assert statuses_of(watch.seen, texts=texts.items()) == FrozenOrderedDict.of({
         "out.json": 1,
         "ruff": 1,
         "json": 1,
@@ -119,7 +120,7 @@ def test_watching_keeps_each_run_under_the_output_it_writes() -> None:
     )
     done = watch.tools().run(invocation)
     texts = FrozenOrderedDict.of({"ast-grep-0.jsonl": b""})
-    found = statuses_of(watch.seen, texts=texts)
+    found = statuses_of(watch.seen, texts=texts.items())
     assert found.get("ast-grep-0.jsonl") == done.status
 
 
@@ -163,16 +164,16 @@ def test_recording_a_case_keeps_its_outputs_with_the_pinned_versions(
     def lay(case: Case) -> FrozenOrderedDict[str, str]:
         return FrozenOrderedDict.of({
             "pyproject.toml": "[project]\n",
-            **case.files,
+            **case.sources(),
         })
 
     recorder = Recorder(
         laid=lay,
         folder=work,
-        outputs=FrozenOrderedDict.of({
-            "ruff.json": ("RUFF",),
-            "absent.json": ("OXLINT",),
-        }),
+        outputs=FrozenOrderedDict((
+            ("ruff.json", FrozenList(("RUFF",))),
+            ("absent.json", FrozenList(("OXLINT",))),
+        )),
         prepare=prepared.record,
         tools=faked(ruffed),
     )
@@ -199,13 +200,10 @@ def test_a_run_that_changes_a_tracked_file_fails_the_recording(
 ) -> None:
     work = repository(tmp_path)
 
-    def lay(case: Case) -> Mapping[str, str]:
-        return case.files
-
     recorder = Recorder(
-        laid=lay,
+        laid=Case.sources,
         folder=work,
-        outputs=EMPTY_MAPPING,
+        outputs=FrozenOrderedDict(),
         tools=faked(ruffed),
     )
 

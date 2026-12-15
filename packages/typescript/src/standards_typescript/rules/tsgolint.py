@@ -1,7 +1,8 @@
+from enum import StrEnum, auto
 from json import dumps
 from pathlib import PurePosixPath
 from typing import final
-lazy from collections.abc import Mapping, Sequence
+lazy from collections.abc import Iterable, Iterator
 
 from checks.base.values import Outcome, absolute, listing, normalized
 from std.collections import (
@@ -9,32 +10,33 @@ from std.collections import (
     FrozenOrderedDict,
     FrozenOrderedSet,
     OrderedSet,
+    ReadableMapping,
 )
 from std.record import record
 from std.result import Err, Ok, Result
-from std.schema import JsonValue, Malformed
+from std.schema import FrozenJsonValue, Malformed
 
 
 @final
 @record
 class Merged:
     extends: tuple[str, str]
-    document: Mapping[str, JsonValue]
+    document: FrozenOrderedDict[str, FrozenJsonValue]
 
 
 @final
 @record
 class FileRules:
     files: FrozenList[PurePosixPath]
-    document: Mapping[str, JsonValue]
+    document: FrozenOrderedDict[str, FrozenJsonValue]
 
 
 @final
 @record
 class Headless:
     configs: FrozenList[FileRules]
-    source_overrides: Mapping[str, str]
-    document: Mapping[str, JsonValue]
+    source_overrides: FrozenOrderedDict[str, str]
+    document: FrozenOrderedDict[str, FrozenJsonValue]
 
 
 def merged(
@@ -53,7 +55,7 @@ def merged(
     )
 
 
-def encoded(document: Mapping[str, object]) -> str:
+def encoded(document: ReadableMapping[str, object]) -> str:
     return dumps(document, default=dict)
 
 
@@ -90,18 +92,23 @@ class Scope:
         })
 
 
+class CompilerScope(StrEnum):
+    ROOT = auto()
+    OTHER = auto()
+
+
 def scoped(
     rules: FileRules,
     *,
     root_files: OrderedSet[str],
     cwd: str,
-    root: bool,
+    scope: CompilerScope,
 ) -> FrozenList[Scope]:
     files = FrozenList(
         file
         for file in rules.files
         if (normalized(absolute(file.as_posix(), cwd=cwd)) in root_files)
-        == root
+        == (scope is CompilerScope.ROOT)
     )
     return (
         FrozenList((Scope(rules=rules, files=files),))
@@ -125,7 +132,7 @@ def partition(
                 rules,
                 root_files=root_files,
                 cwd=cwd,
-                root=True,
+                scope=CompilerScope.ROOT,
             )
         ),
         FrozenList(
@@ -135,18 +142,18 @@ def partition(
                 rules,
                 root_files=root_files,
                 cwd=cwd,
-                root=False,
+                scope=CompilerScope.OTHER,
             )
         ),
     )
 
 
 def overrides_for_root(
-    config: Mapping[str, object],
+    config: ReadableMapping[str, object],
     *,
     project_config: str,
-    program: Sequence[Scope],
-    configured_files: Sequence[str],
+    program: Iterable[Scope],
+    configured_files: Iterable[str],
 ) -> FrozenOrderedDict[str, str]:
     directory = PurePosixPath(project_config).parent
     linted = FrozenOrderedSet(
@@ -190,16 +197,16 @@ def declared_roots(given: Overlay) -> Result[FrozenList[str], Malformed]:
 
 
 def documents(
-    scopes: Sequence[Scope],
-) -> FrozenList[FrozenOrderedDict[str, object]]:
-    return FrozenList(scope.document() for scope in scopes)
+    scopes: Iterable[Scope],
+) -> Iterator[FrozenOrderedDict[str, object]]:
+    return (scope.document() for scope in scopes)
 
 
 def scoped_payloads(
     payload: Headless,
     *,
-    overrides: Mapping[str, str],
-    config: Mapping[str, object],
+    overrides: ReadableMapping[str, str],
+    config: ReadableMapping[str, object],
     project_config: str,
     given: Overlay,
 ) -> Result[FrozenList[FrozenOrderedDict[str, object]], Malformed]:
@@ -211,7 +218,7 @@ def scoped_payloads(
         (
             FrozenOrderedDict.of({
                 **payload.document,
-                "configs": documents(other),
+                "configs": FrozenList(documents(other)),
                 "source_overrides": overrides,
             }),
         )
@@ -225,7 +232,7 @@ def scoped_payloads(
         return Err(files.error)
     scoped = FrozenOrderedDict[str, object]((
         *(payload.document).items(),
-        ("configs", documents(root)),
+        ("configs", FrozenList(documents(root))),
         (
             "source_overrides",
             FrozenOrderedDict.of({

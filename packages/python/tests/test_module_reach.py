@@ -1,23 +1,22 @@
 from textwrap import dedent
 from typing import Final
-lazy from collections.abc import Sequence
 
 import pytest
-from std.collections import FrozenList, FrozenOrderedDict
+from std.collections import FrozenList, FrozenOrderedDict, OrderedSequence
 
 from standards_python.languages.python import STANDARD_MODULES
-from standards_python.rules.module_reach import module_reaches
+from standards_python.rules.module_reach import IMPORT_THE_NAME, import_findings
 
 OWN: Final = "src/housestyle/shell/names.py"
 CHECKED: Final = "src/housestyle/shell/rules.py"
 
 
-def reached(code: str) -> FrozenList[tuple[int, str]]:
+def reached(code: str) -> OrderedSequence[tuple[int, str]]:
     sources = FrozenOrderedDict.of({OWN: "", CHECKED: dedent(code)})
     return FrozenList(
         (finding.line, finding.message)
-        for path, finding in module_reaches(sources, standard=STANDARD_MODULES)
-        if path == CHECKED
+        for path, finding in import_findings(sources, standard=STANDARD_MODULES)
+        if path == CHECKED and finding.scope == IMPORT_THE_NAME
     )
 
 
@@ -69,7 +68,7 @@ def told(module: str, name: str) -> str:
 )
 def test_a_name_reached_through_a_module_is_reported_where_it_is_used(
     code: str,
-    expected: Sequence[tuple[int, str]],
+    expected: OrderedSequence[tuple[int, str]],
 ) -> None:
     assert reached(code) == expected
 

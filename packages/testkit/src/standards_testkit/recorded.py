@@ -1,10 +1,16 @@
 from functools import reduce
 from json import dumps
 from typing import Final, assert_never, final
-lazy from collections.abc import Mapping, Sequence
+lazy from collections.abc import Iterable, Iterator
 
 from checks.base.pins import PinName
-from std.collections import FrozenList, FrozenOrderedDict
+from std.collections import (
+    FrozenOrderedDict,
+    Membership,
+    OrderedMapping,
+    ReadableCollection,
+    ReadableMapping,
+)
 from std.record import record
 from std.result import Err, Ok, Result, collected
 from std.schema import Malformed
@@ -24,8 +30,8 @@ class Output:
 @final
 @record
 class Recording:
-    tools: Mapping[PinName, str]
-    outputs: Mapping[str, Output]
+    tools: FrozenOrderedDict[PinName, str]
+    outputs: FrozenOrderedDict[str, Output]
 
 
 def encoded(recording: Recording) -> str:
@@ -48,8 +54,8 @@ def stale_pins(
     recording: Recording,
     versions: Pins,
     command: str,
-) -> FrozenList[str]:
-    return FrozenList(
+) -> Iterator[str]:
+    return (
         " ".join((
             f"{name}: recorded with {pin}={version}, but tools.env pins",
             f"{pin}={versions.version(pin)}; fix: run {command}",
@@ -65,11 +71,11 @@ def basename(word: str) -> str:
     return name
 
 
-def named(words: Sequence[object]) -> FrozenList[str]:
-    return FrozenList(basename(word) for word in words if isinstance(word, str))
+def named(words: Iterable[object]) -> Iterator[str]:
+    return (basename(word) for word in words if isinstance(word, str))
 
 
-def portable(text: str, *, places: Mapping[str, str]) -> str:
+def portable(text: str, *, places: OrderedMapping[str, str]) -> str:
     def substitute(current: str, place: tuple[str, str]) -> str:
         return current.replace(*place)
 
@@ -80,7 +86,7 @@ def output_of(
     name: str,
     *,
     text: str,
-    statuses: Mapping[str, int],
+    statuses: OrderedMapping[str, int],
 ) -> Result[tuple[str, Output], Malformed]:
     match statuses.get(name):
         case None:
@@ -94,11 +100,11 @@ def output_of(
             return Ok((name, Output(status=status, text=text)))
 
 
-def recording_of(
-    texts: Mapping[str, str],
+def recording_of[PinsUsed: Iterable[PinName]](
+    texts: OrderedMapping[str, str],
     *,
-    statuses: Mapping[str, int],
-    outputs: Mapping[str, Sequence[PinName]],
+    statuses: OrderedMapping[str, int],
+    outputs: OrderedMapping[str, PinsUsed],
     versions: Pins,
 ) -> Result[Recording, Malformed]:
     match found := collected(
@@ -124,25 +130,24 @@ def recording_of(
 
 
 def overlaid(
-    baseline: Mapping[str, str],
+    baseline: ReadableMapping[str, str],
     *,
-    files: Mapping[str, str],
-    removed: Sequence[str],
-) -> FrozenOrderedDict[str, str]:
+    files: ReadableMapping[str, str],
+    removed: Membership[str],
+) -> OrderedMapping[str, str]:
+    merged = FrozenOrderedDict(baseline.items()) | FrozenOrderedDict(
+        files.items()
+    )
     return FrozenOrderedDict(
-        (path, text)
-        for path, text in (FrozenOrderedDict.of(baseline) | files).items()
-        if path not in removed
+        (path, text) for path, text in merged.items() if path not in removed
     )
 
 
-def edited(statuses: Mapping[str, int], *, kinds: int) -> FrozenList[str]:
-    return FrozenList(
-        path for path, status in statuses.items() if status & kinds
-    )
+def edited(statuses: ReadableMapping[str, int], *, kinds: int) -> Iterator[str]:
+    return (path for path, status in statuses.items() if status & kinds)
 
 
-def untouched(changed: Sequence[str]) -> None:
+def untouched(changed: ReadableCollection[str]) -> None:
     if changed:
         message = f"the run changed the files {', '.join(changed)}"
         raise RuntimeError(message)

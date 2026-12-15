@@ -2,16 +2,22 @@ from json import dumps
 from pathlib import PurePosixPath
 from re import search
 from typing import Final
-lazy from collections.abc import Mapping, Sequence
 
 from checks.base.schema import EMPTY_MAPPING, JSON_TABLE, Records, Wanted
 from checks.base.values import Finding, Outcome
 from standards_testkit.helpers import as_json, decode_json, entry, excepted, ok
-from std.collections import FrozenList, FrozenOrderedDict
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    OrderedMapping,
+    ReadableMapping,
+    ReadableSequence,
+)
 from std.result import Err, Ok
 from std.schema import JsonValue, Malformed
 
 from standards_typescript.rules import knip
+from standards_typescript.rules.config import ConfigPurpose
 from standards_typescript.rules.config_data import json_table
 from standards_typescript.rules.knip import KnipFields, KnipHint
 from tests.texts import knip_run, refusal
@@ -30,23 +36,25 @@ TESTS: Final = (
 def written(
     run_name: knip.KnipMode,
     path: str,
-    texts: Mapping[str, str],
-) -> Mapping[str, object]:
+    texts: ReadableMapping[str, str],
+) -> OrderedMapping[str, JsonValue]:
     outcome = ok(
         knip_run(knip.KnipSetup(mode=run_name), texts, excepted(texts)),
     )
     assert outcome.lines == (path,)
     return decode_json(
         outcome.writes.get(path, ""),
-        schema=dict[str, JsonValue],
+        schema=FrozenOrderedDict[str, JsonValue],
     )
 
 
-def production(texts: Mapping[str, str]) -> Mapping[str, object]:
+def production(
+    texts: ReadableMapping[str, str],
+) -> OrderedMapping[str, JsonValue]:
     return written("production", WRITTEN, texts)
 
 
-def production_refusal(texts: Mapping[str, str]) -> str:
+def production_refusal(texts: ReadableMapping[str, str]) -> str:
     return refusal(
         knip_run(knip.KnipSetup(mode="production"), texts, excepted(texts)),
     )
@@ -170,9 +178,9 @@ def listed(path: str, **lists: str) -> str:
 
 
 def ignoring(
-    binaries: Sequence[str],
-    dependencies: Sequence[str] = (),
-) -> Mapping[str, object]:
+    binaries: ReadableSequence[str],
+    dependencies: ReadableSequence[str] = (),
+) -> OrderedMapping[str, JsonValue]:
     return as_json(
         FrozenOrderedDict.of({
             "ignoreBinaries": FrozenList(binaries),
@@ -365,13 +373,13 @@ def test_a_project_without_a_knip_config_has_an_empty_knip_json() -> None:
     config = ok(knip.config_of(EMPTY_MAPPING, records=FrozenOrderedDict()))
     assert config == knip.Config(
         path=PurePosixPath("knip.json"),
-        table=EMPTY_MAPPING,
+        table=FrozenOrderedDict(),
         fields=KnipFields(),
     )
 
 
 def test_the_refusals_name_each_pattern_that_hides_files() -> None:
-    config: Mapping[str, JsonValue] = FrozenOrderedDict.of({
+    config: ReadableMapping[str, JsonValue] = FrozenOrderedDict.of({
         "$schema": "s",
         "entry": FrozenList(("./src/cli.ts!", "src/gone.ts!", 3, "src/*.ts!")),
         "ignore": "gen/**",
@@ -490,7 +498,7 @@ def test_an_audit_writes_the_config_without_the_exceptions() -> None:
     path = "node_modules/.cache/standards/knip-tests-audit.json"
     outcome = ok(
         knip_run(
-            knip.KnipSetup(mode="tests", audit=True),
+            knip.KnipSetup(mode="tests", purpose=ConfigPurpose.AUDIT),
             texts,
             excepted(texts),
         ),
@@ -521,7 +529,7 @@ def test_a_name_knip_ignores_outside_the_exceptions_names_its_workspace() -> (
 
 
 def test_a_workspace_s_entries_are_read_under_its_folder() -> None:
-    config: Mapping[str, JsonValue] = FrozenOrderedDict.of({
+    config: ReadableMapping[str, JsonValue] = FrozenOrderedDict.of({
         "ignoreFiles": 3,
         "workspaces": FrozenOrderedDict.of({
             "packages/web": FrozenOrderedDict.of({

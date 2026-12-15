@@ -2,7 +2,7 @@ import re
 from dataclasses import field, replace
 from pathlib import PurePosixPath
 from typing import Final, final
-lazy from collections.abc import Iterator, Mapping, Sequence
+lazy from collections.abc import Iterable, Iterator
 
 import checks.base.stale
 from checks.base.exceptions import RuleId
@@ -10,8 +10,15 @@ from checks.base.guidance import Guided, Reach, Topic
 from checks.base.items import UNNAMED
 from checks.base.stale import reported, stale_exceptions
 from checks.base.values import Outcome, normalized, text
-from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
-from std.record import record
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    FrozenOrderedSet,
+    OrderedSequence,
+    ReadableMapping,
+    ReadableSequence,
+)
+from std.record import stateful
 from std.result import Err, Ok, Result
 from std.schema import Malformed
 lazy from checks.base.exceptions import Exceptions
@@ -23,6 +30,7 @@ from standards_rust.rules.cargo import (
     CompilerMessage,
     Diagnostic,
     Library,
+    PrimarySpan,
     cargo_records,
     core_packages,
     library_of,
@@ -31,6 +39,7 @@ from standards_rust.rules.cargo import (
 from standards_rust.rules.catalog import BOX
 from standards_rust.rules.clippy import KEEP_PLAIN, POINTERS
 from standards_rust.rules.rust_paths import rust_path
+from standards_rust.rules.verdicts import RunCompletion
 
 NO_POINTER: Final = (
     f"{KEEP_PLAIN}, or, if it can't apply, a `box` exception with its reason"
@@ -73,7 +82,7 @@ GUIDANCE: Final = FrozenOrderedDict.of({
 })
 
 
-def libraries(metadata: CargoMetadata) -> FrozenList[Library]:
+def libraries(metadata: CargoMetadata) -> OrderedSequence[Library]:
     return FrozenList(
         library
         for package in core_packages(metadata.packages)
@@ -82,21 +91,22 @@ def libraries(metadata: CargoMetadata) -> FrozenList[Library]:
 
 
 def core_files(
-    found: Sequence[Library],
+    found: ReadableSequence[Library],
     *,
-    files: Sequence[str],
-) -> FrozenList[str]:
-    return FrozenList(
+    files: Iterable[str],
+) -> Iterator[str]:
+    return (
         file for file in files if any(library.holds(file) for library in found)
     )
 
 
-def code_lines(source: str) -> FrozenList[str]:
-    return FrozenList(
-        code.strip()
-        for line in source.splitlines()
-        for code, _, _ in (line.partition("//"),)
-    )
+def before_comment(line: str) -> str:
+    code, _, _ = line.partition("//")
+    return code.strip()
+
+
+def code_lines(source: str) -> Iterator[str]:
+    return map(before_comment, source.splitlines())
 
 
 def std_findings(path: str, *, source: str) -> Iterator[Finding]:
@@ -120,10 +130,10 @@ def std_findings(path: str, *, source: str) -> Iterator[Finding]:
 
 
 def source_findings(
-    found: Sequence[Library],
+    found: ReadableSequence[Library],
     *,
-    files: Sequence[str],
-    texts: Mapping[str, str],
+    files: Iterable[str],
+    texts: ReadableMapping[str, str],
 ) -> Iterator[Finding]:
     for library in found:
         root = texts.get(library.root)
@@ -140,7 +150,9 @@ def source_findings(
 
 
 def primary(message: Diagnostic, *, root: str) -> Finding | None:
-    span = next((span for span in message.spans if span.is_primary), None)
+    span = next(
+        (span for span in message.spans if isinstance(span, PrimarySpan)), None
+    )
     return (
         Finding(
             path=PurePosixPath(relative(span.file_name, root=root)),
@@ -175,7 +187,7 @@ def sourceless_at_target_root(where: Finding, *, target_root: str) -> Finding:
 def diagnostic_finding(
     record: CompilerMessage,
     *,
-    sources: Sequence[str],
+    sources: ReadableSequence[str],
     root: str,
 ) -> Finding | None:
     message = record.message
@@ -206,7 +218,7 @@ def diagnostic_finding(
 def diagnostic_findings(
     ran: CoreRun,
     *,
-    found: Sequence[Library],
+    found: Iterable[Library],
     root: str,
 ) -> Result[FrozenList[Finding], Malformed]:
     if ran.diagnostics is None:
@@ -232,9 +244,9 @@ def diagnostic_findings(
 
 
 def sources_of(
-    found: Sequence[Library],
+    found: ReadableSequence[Library],
     *,
-    files: Sequence[str],
+    files: Iterable[str],
 ) -> FrozenList[str]:
     roots = FrozenList(library.root for library in found)
     return FrozenList(
@@ -243,20 +255,20 @@ def sources_of(
 
 
 @final
-@record
+@stateful
 class CoreRun:
     metadata: CargoMetadata
     diagnostics: str | None
-    completed: bool = False
+    completed: RunCompletion = RunCompletion.INCOMPLETE
     records: Records = field(default_factory=FrozenOrderedDict)
 
 
 def run(
     ran: CoreRun,
     *,
-    found: Sequence[Library],
-    files: Sequence[str],
-    sources: Mapping[str, str],
+    found: ReadableSequence[Library],
+    files: Iterable[str],
+    sources: ReadableMapping[str, str],
     exceptions: Exceptions,
 ) -> Result[Outcome, Malformed]:
     root = ran.metadata.root
@@ -269,7 +281,7 @@ def run(
     ))
     pointers = FrozenList(
         checks.base.stale.Finding(
-            path=finding.path.as_posix(),
+            path=finding.path,
             rule=BOX,
             item=UNNAMED,
         )
@@ -278,7 +290,8 @@ def run(
     )
     stale = (
         stale_exceptions(exceptions.entries, found=pointers, rule=BOX)
-        if ran.completed and ran.diagnostics is not None
+        if ran.completed is RunCompletion.COMPLETE
+        and ran.diagnostics is not None
         else FrozenList()
     )
     names = " ".join(FrozenOrderedSet(library.name for library in found))

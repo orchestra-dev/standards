@@ -1,11 +1,12 @@
 from functools import partial
 from typing import Final, Literal, Protocol
-lazy from collections.abc import Callable, Mapping, Sequence
+lazy from collections.abc import Callable, Iterable
 
 from std.collections import FrozenOrderedDict
 from std.decode import decoded_json, decoded_toml
 from std.result import Err, Result
-from std.schema import JsonValue, Malformed
+from std.schema import FrozenJsonValue, Malformed
+lazy from std.collections import OrderedMapping
 
 from checks.base.ast_grep import AST_GREP_RECORD, ITEM_RECORD
 from checks.base.exceptions import EXCEPTION_DOCUMENT, RULE_DEFINITION
@@ -38,7 +39,7 @@ type Decoders = FrozenOrderedDict[str, Decode[object]]
 
 
 class Want(Protocol):
-    def __call__(self, *, records: Records) -> Sequence[Wanted]: ...
+    def __call__(self, *, records: Records) -> Iterable[Wanted]: ...
 
 
 def _read_as[P](
@@ -46,7 +47,7 @@ def _read_as[P](
     *,
     form: object,
     payload: type[P],
-    readers: Mapping[str, Reader[P]],
+    readers: OrderedMapping[str, Reader[P]],
 ) -> Result[P, Malformed]:
     reader = readers.get(form) if isinstance(form, str) else None
     if reader is None:
@@ -56,7 +57,7 @@ def _read_as[P](
 
 
 def unconverted[P](form: Form, *, payload: type[P]) -> Decode[P]:
-    readers: Mapping[str, Reader[P]] = FrozenOrderedDict.of({
+    readers: OrderedMapping[str, Reader[P]] = FrozenOrderedDict.of({
         "json": decoded_json,
         "toml": decoded_toml,
         "yaml": decode_yaml,
@@ -107,6 +108,11 @@ decode_package: Final[Decode[PackageManifest]] = payload(
     payload=PackageDocument,
     into=payloads.package_manifest,
 )
+decode_table: Final[Decode[FrozenOrderedDict[str, FrozenJsonValue]]] = payload(
+    "json",
+    payload=dict[str, FrozenJsonValue],
+    into=FrozenOrderedDict.of,
+)
 DECODERS: Final[Decoders] = FrozenOrderedDict((
     declared(
         ACTIONLINT_ERROR,
@@ -131,7 +137,7 @@ DECODERS: Final[Decoders] = FrozenOrderedDict((
     declared(EXCEPTION_DOCUMENT, decode=decode_exceptions),
     declared(
         JSON_TABLE,
-        decode=unconverted("json", payload=dict[str, JsonValue]),
+        decode=decode_table,
     ),
     declared(
         RULE_DEFINITION,
@@ -163,7 +169,7 @@ def decode(decoders: Decoders, *, wanted: Wanted) -> object:
 def decoded(
     decoders: Decoders,
     *,
-    wanted: Sequence[Wanted],
+    wanted: Iterable[Wanted],
     held: Records,
 ) -> Records:
     return held | FrozenOrderedDict(
@@ -173,7 +179,7 @@ def decoded(
     )
 
 
-def known(decoders: Decoders, *, wanted: Sequence[Wanted]) -> Records:
+def known(decoders: Decoders, *, wanted: Iterable[Wanted]) -> Records:
     return decoded(decoders, wanted=wanted, held=FrozenOrderedDict())
 
 

@@ -40,19 +40,21 @@ from ast import (
 from functools import reduce
 from itertools import chain
 from typing import Final
-lazy from collections.abc import Iterator, Mapping, Sequence
+lazy from collections.abc import Iterator
 
 from std.collections import (
     FrozenList,
     FrozenOrderedDict,
     FrozenOrderedSet,
+    OrderedMapping,
+    OrderedSequence,
     OrderedSet,
 )
 lazy from librarian.core.symbol_kinds import SymbolKinds
 
 from standards_python.rules.type_applications import type_application
 
-type Bindings = Mapping[str, str]
+type Bindings = OrderedMapping[str, str]
 
 REGEX_RESULTS: Final = FrozenOrderedDict[str, str]((
     ("re.compile", "pattern"),
@@ -271,7 +273,7 @@ def runtime_nodes(
 def subscriptions(
     tree: Module,
     *,
-    annotations: Sequence[expr],
+    annotations: OrderedSequence[expr],
     kinds: SymbolKinds,
 ) -> Iterator[Subscript]:
     return runtime_nodes(

@@ -2,17 +2,25 @@ from ast import (
     AsyncFunctionDef,
     ClassDef,
     FunctionDef,
+    copy_location,
     parse,
     stmt,
     unparse,
 )
-from copy import replace
+from dataclasses import replace
 from types import CodeType
 from typing import Final, final
-lazy from collections.abc import Iterator, Mapping, Sequence
+lazy from collections.abc import Iterable, Iterator
 
 from checks.base.values import Finding
-from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    FrozenOrderedSet,
+    OrderedMapping,
+    OrderedSequence,
+    OrderedSet,
+)
 from std.record import record
 
 from standards_python.rules.mutmut import KILLED_BY_TYPES, NUMBERED
@@ -66,7 +74,7 @@ def defined(statement: stmt) -> Iterator[stmt]:
             return iter((statement,))
 
 
-def mutant_functions(source: str) -> FrozenOrderedDict[str, Function]:
+def mutant_functions(source: str) -> OrderedMapping[str, Function]:
     return FrozenOrderedDict(
         (node.name, node)
         for statement in parse(source).body
@@ -82,7 +90,21 @@ def original_of(name: str) -> str:
 
 
 def renamed(function: Function) -> str:
-    return unparse(replace(function, name=COMPILED_NAME))
+    constructor = (
+        AsyncFunctionDef
+        if isinstance(function, AsyncFunctionDef)
+        else FunctionDef
+    )
+    renamed = constructor(
+        name=COMPILED_NAME,
+        args=function.args,
+        body=function.body,
+        decorator_list=function.decorator_list,
+        returns=function.returns,
+        type_comment=function.type_comment,
+        type_params=function.type_params,
+    )
+    return unparse(copy_location(renamed, function))
 
 
 def canonical(value: object) -> Compiled:
@@ -100,15 +122,17 @@ def canonical(value: object) -> Compiled:
             return f"{type(value).__qualname__}:{value!r}"
 
 
-def same_bytecode(codes: Mapping[str, Compiled]) -> FrozenOrderedSet[str]:
-    return FrozenOrderedSet(
+def same_bytecode(
+    codes: OrderedMapping[str, Compiled],
+) -> Iterator[str]:
+    return (
         name
         for name, code in codes.items()
         if not name.endswith(ORIGINAL) and codes.get(original_of(name)) == code
     )
 
 
-def spans_of(functions: Mapping[str, Function]) -> FrozenList[Span]:
+def spans_of(functions: OrderedMapping[str, Function]) -> FrozenList[Span]:
     def first_line(span: Span) -> int:
         return span.first
 
@@ -127,7 +151,7 @@ def spans_of(functions: Mapping[str, Function]) -> FrozenList[Span]:
     )
 
 
-def enclosing(line: int, *, spans: Sequence[Span]) -> str | None:
+def enclosing(line: int, *, spans: OrderedSequence[Span]) -> str | None:
     match next(
         (span for span in reversed(spans) if span.first <= line),
         None,
@@ -139,10 +163,10 @@ def enclosing(line: int, *, spans: Sequence[Span]) -> str | None:
 
 
 def killed_by_types(
-    functions: Mapping[str, Function],
+    functions: OrderedMapping[str, Function],
     *,
-    findings: Sequence[Finding],
-) -> FrozenOrderedSet[str]:
+    findings: Iterable[Finding],
+) -> OrderedSet[str]:
     spans = spans_of(functions)
     complaints = FrozenList(
         Complaint(
@@ -164,12 +188,12 @@ def killed_by_types(
 
 
 def filtered(
-    functions: Mapping[str, Function],
+    functions: OrderedMapping[str, Function],
     *,
-    codes: Mapping[str, Compiled],
-    findings: Sequence[Finding],
+    codes: OrderedMapping[str, Compiled],
+    findings: Iterable[Finding],
 ) -> Filtered:
-    same = same_bytecode(codes)
+    same = FrozenOrderedSet(same_bytecode(codes))
     return Filtered(
         killed=FrozenOrderedSet(
             name
@@ -186,10 +210,10 @@ def function_of(key: str) -> str:
 
 
 def filtered_codes(
-    codes: Mapping[str, int | None],
+    codes: OrderedMapping[str, int | None],
     *,
     found: Filtered,
-) -> FrozenOrderedDict[str, int | None]:
+) -> OrderedMapping[str, int | None]:
     return FrozenOrderedDict(
         (key, KILLED_BY_TYPES if function in found.killed else code)
         for key, code in codes.items()

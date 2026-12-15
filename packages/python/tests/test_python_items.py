@@ -1,3 +1,4 @@
+from pathlib import PurePosixPath
 from typing import Final
 lazy from pathlib import Path
 
@@ -37,12 +38,14 @@ def test_a_decorator_s_finding_is_named_by_the_function_it_decorates(
     })
     rules = ("list-map-filter",)
     assert (
-        reported_findings(
-            "python",
-            root=tmp_path / "project",
-            files=files,
-            rules=rules,
-            tools=SUBPROCESSES,
+        FrozenList(
+            reported_findings(
+                "python",
+                root=tmp_path / "project",
+                files=files,
+                rules=rules,
+                tools=SUBPROCESSES,
+            )
         )
         == ()
     )
@@ -66,14 +69,16 @@ class Sizes:
 
 def matched_at(line: int) -> FindingItem:
     match = Match(
-        path=SIZES_PATH,
+        path=PurePosixPath(SIZES_PATH),
         line=line,
         column=4,
         rule="list-map-filter",
         message="",
         item=UNNAMED,
     )
-    return item_name(match, items=python_items(SIZES_PATH, text=SIZES))
+    return item_name(
+        match, items=FrozenList(python_items(SIZES_PATH, text=SIZES))
+    )
 
 
 @pytest.mark.parametrize(

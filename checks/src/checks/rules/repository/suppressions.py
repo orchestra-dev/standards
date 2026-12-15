@@ -1,9 +1,14 @@
 import re
 from re import Pattern
 from typing import Final
-lazy from collections.abc import Iterator, Mapping, Sequence
+lazy from collections.abc import Iterator
 
-from std.collections import FrozenList, FrozenOrderedSet
+from std.collections import (
+    FrozenOrderedSet,
+    OrderedSet,
+    ReadableMapping,
+    ReadableSequence,
+)
 
 from checks.base.exceptions import Issue
 lazy from checks.base.comments import Comment, Source
@@ -18,16 +23,18 @@ def silences(tool: str) -> str:
     )
 
 
-def silenced_tool(tools: Mapping[Pattern[str], str], *, marker: str) -> str:
+def silenced_tool(
+    tools: ReadableMapping[Pattern[str], str], *, marker: str
+) -> str:
     return next(
         tool for pattern, tool in tools.items() if pattern.search(marker)
     )
 
 
 def marker_issues(
-    tools: Mapping[Pattern[str], str],
+    tools: ReadableMapping[Pattern[str], str],
     *,
-    markers: Mapping[str, Sequence[Comment]],
+    markers: ReadableMapping[str, ReadableSequence[Comment]],
 ) -> Iterator[Issue]:
     yield from (
         Issue(
@@ -39,14 +46,14 @@ def marker_issues(
     )
 
 
-def attribute_lints(arguments: str) -> FrozenList[str]:
+def attribute_lints(arguments: str) -> Iterator[str]:
     inner = REASON.sub("", arguments.strip()[1:-1])
-    return FrozenList(part.strip() for part in inner.split(",") if part.strip())
+    return (part.strip() for part in inner.split(",") if part.strip())
 
 
 def used_attributes(
-    sources: Mapping[str, Source],
-) -> FrozenOrderedSet[tuple[str, str]]:
+    sources: ReadableMapping[str, Source],
+) -> OrderedSet[tuple[str, str]]:
     return FrozenOrderedSet(
         (file, lint)
         for file, source in sources.items()

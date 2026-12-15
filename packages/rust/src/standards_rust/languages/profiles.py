@@ -1,11 +1,17 @@
 from pathlib import Path
 from typing import Final
-lazy from collections.abc import Iterator, Sequence
+lazy from collections.abc import Iterable, Iterator
 
 from checks.plan.skills import Linter, Profile
 from checks.runtime.package import Teaching
-from std.collections import FrozenList, FrozenOrderedSet
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    FrozenOrderedSet,
+    ReadableSequence,
+)
 from std.result import Ok
+from std.schema import FrozenTomlValue
 
 from standards_rust.languages.payloads import decode_clippy, decode_manifest
 from standards_rust.rules.config import NO_LINTS
@@ -21,7 +27,7 @@ LEVELS: Final[FrozenList[LintLevel]] = FrozenList((
 REASON: Final = "reason"
 
 
-def named(names: Sequence[str]) -> str:
+def named(names: Iterable[str]) -> str:
     return ", ".join(f"`{name}`" for name in names)
 
 
@@ -46,7 +52,7 @@ def reason_of(ban: ClippyBan) -> str:
     return str(ban.options.get(REASON, ""))
 
 
-def ban_lines(bans: Sequence[ClippyBan]) -> Iterator[str]:
+def ban_lines(bans: ReadableSequence[ClippyBan]) -> Iterator[str]:
     for reason in sorted(FrozenOrderedSet(map(reason_of, bans))):
         paths = FrozenList(
             str(ban.path) for ban in bans if reason_of(ban) == reason
@@ -58,10 +64,25 @@ def ban_lines(bans: Sequence[ClippyBan]) -> Iterator[str]:
         )
 
 
-def toml_text(value: object) -> str:
+def toml_repr(value: FrozenTomlValue) -> str:
+    match value:
+        case FrozenList():
+            return f"[{', '.join(map(toml_repr, value))}]"
+        case FrozenOrderedDict():
+            entries = (
+                f"{key!r}: {toml_repr(item)}" for key, item in value.items()
+            )
+            return f"{{{', '.join(entries)}}}"
+        case _:
+            return repr(value)
+
+
+def toml_text(value: FrozenTomlValue) -> str:
     match value:
         case bool():
             return str(value).lower()
+        case FrozenList() | FrozenOrderedDict():
+            return toml_repr(value)
         case _:
             return str(value)
 
@@ -117,8 +138,8 @@ def text_of(path: Path) -> str:
 def teaching(
     standards: str,
     *,
-    configs: Sequence[str],
-    core_configs: Sequence[str],
+    configs: Iterable[str],
+    core_configs: Iterable[str],
     fragment: str,
     clippy: str,
 ) -> Teaching:

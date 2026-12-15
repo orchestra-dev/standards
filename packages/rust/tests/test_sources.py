@@ -1,3 +1,6 @@
+from enum import Enum
+lazy from collections.abc import Iterator
+
 import pytest
 from checks.base.comments import Attribute, Comment
 from checks.rules.repository.policy import is_source
@@ -25,12 +28,17 @@ def found(file: str, text: str) -> FrozenList[Comment]:
     return parse(file, text=text).comments
 
 
+class SourceKind(Enum):
+    RUST = "rust"
+    OTHER = "other"
+
+
 @pytest.mark.parametrize(
     ("file", "expected"),
-    FrozenList((("a.rs", True), ("a.py", False))),
+    FrozenList((("a.rs", SourceKind.RUST), ("a.py", SourceKind.OTHER))),
 )
-def test_is_source(file: str, *, expected: bool) -> None:
-    assert is_source(drift.RUST, file=file) is expected
+def test_is_source(file: str, *, expected: SourceKind) -> None:
+    assert is_source(drift.RUST, file=file) is (expected is SourceKind.RUST)
 
 
 def test_rust_strings_hold_no_comments() -> None:
@@ -152,9 +160,9 @@ def test_a_node_of_an_edited_tree_has_no_text() -> None:
     assert not node_text(tree.root_node)
 
 
-def attribute_items(text: str) -> FrozenList[Node]:
+def attribute_items(text: str) -> Iterator[Node]:
     root = Parser(RUST).parse(text.encode()).root_node
-    return FrozenList(
+    return (
         node for node in named_children(root) if node.type == "attribute_item"
     )
 
