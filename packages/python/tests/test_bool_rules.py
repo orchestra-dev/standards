@@ -1,14 +1,19 @@
 from ast import parse
 from json import dumps
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 lazy from collections.abc import Sequence
 
 import pytest
 from librarian.shell.python_symbols import symbol_kinds
 from standards_testkit.helpers import ok
-from std.collections import FrozenList
+from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 lazy from checks.base.exceptions import RuleId
 
+from standards_python.languages.ruff_policy import (
+    ApiPolicy,
+    Probe,
+    policy_findings,
+)
 from standards_python.languages.tool_reports import (
     Location,
     RuffFinding,
@@ -237,23 +242,38 @@ def positional_value_at(
     )
 
 
+@pytest.mark.parametrize("probe", FrozenList((Probe.ACTIVE, Probe.UNEXCEPTED)))
 def test_ruff_keeps_ordinary_boolean_literals_on_a_line_with_a_std_payload(
     tmp_path: Path,
+    probe: Probe,
 ) -> None:
-    file = tmp_path / "program.py"
+    file = PurePosixPath("program.py")
     statement = "label = 'é'; other(True); Start(False)\n"
-    _ = file.write_text("from std.result import Ok as Start\n" + statement)
+    text = "from std.result import Ok as Start\n" + statement
     report = dumps((
         positional_value_at(
-            file, code="FBT003", row=2, column=statement.index("True") + 1
+            tmp_path / file,
+            code="FBT003",
+            row=2,
+            column=statement.index("True") + 1,
         ),
         positional_value_at(
-            file, code="FBT003", row=2, column=statement.index("False") + 1
+            tmp_path / file,
+            code="FBT003",
+            row=2,
+            column=statement.index("False") + 1,
         ),
     ))
 
-    remaining = ok(ruff_violations(report, root=str(tmp_path)))
+    decoded = ok(ruff_violations(report, root=str(tmp_path)))
+    remaining = policy_findings(
+        decoded,
+        policy=ApiPolicy(role=None, shell=FrozenOrderedSet()),
+        root=tmp_path,
+        sources=FrozenOrderedDict.of({file: text}),
+        probe=probe,
+    )
 
     assert FrozenList(
-        (finding.code, finding.line) for finding in remaining
-    ) == (("FBT003", 2),)
+        (finding.code, finding.line, finding.column) for finding in remaining
+    ) == (("FBT003", 2, statement.index("True") + 1),)

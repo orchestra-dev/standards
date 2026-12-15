@@ -1,4 +1,5 @@
-from ast import Attribute, Call, Import, ImportFrom, Name, parse, walk
+from ast import Attribute, Call, Import, ImportFrom, Name, walk
+from enum import Enum
 from itertools import islice
 from pathlib import Path, PurePosixPath
 from typing import Final, final
@@ -24,6 +25,8 @@ from standards_python.languages.sourced import (
     indexed,
     pyproject_loaded,
 )
+from standards_python.rules import ruff_booleans
+from standards_python.rules.policy import python_syntax
 from standards_python.rules.source import dotted
 from standards_python.rules.vendor_calls import bound_modules, top_of
 lazy from standards_python.rules.pyproject import ProjectRole, Pyproject
@@ -44,6 +47,11 @@ PICKLE_IMPORT: Final = "S403"
 type Point = tuple[int, int]
 
 
+class Probe(Enum):
+    ACTIVE = "active"
+    UNEXCEPTED = "unexcepted"
+
+
 @final
 @record
 class ApiPolicy:
@@ -57,6 +65,15 @@ class PickleImport:
     module: str
     start: Point
     end: Point
+
+
+@final
+@record
+class RuffSource:
+    root: Path
+    path: PurePosixPath
+    tree: Module
+    lines: FrozenOrderedDict[int, str]
 
 
 def project_role(
@@ -205,37 +222,32 @@ def redundant_import(
 def excluded_security(
     findings: Sequence[RuffViolation],
     *,
-    path: PurePosixPath,
-    root: Path,
     role: ProjectRole | None,
-    text: str,
+    source: RuffSource,
 ) -> FrozenOrderedSet[RuffViolation]:
-    try:
-        tree = parse(text, filename=path.as_posix())
-    except SyntaxError:
-        return FrozenOrderedSet()
     imports = pickle_imports(
         FrozenList(
-            node for node in walk(tree) if isinstance(node, Import | ImportFrom)
+            node
+            for node in walk(source.tree)
+            if isinstance(node, Import | ImportFrom)
         )
     )
-    lines = FrozenOrderedDict(enumerate(text.splitlines(), start=1))
     banned = FrozenOrderedDict(
         (point, module)
         for item in findings
         if (module := banned_api(item)) in SERIALIZERS
-        and (point := offset(item, lines=lines)) is not None
+        and (point := offset(item, lines=source.lines)) is not None
     )
     uses = pickle_references(
-        tree,
-        path=path,
-        root=root,
+        source.tree,
+        path=source.path,
+        root=source.root,
         positions=(
             FrozenOrderedSet(
                 point
                 for item in findings
                 if item.code == PICKLE_USE
-                and (point := offset(item, lines=lines)) is not None
+                and (point := offset(item, lines=source.lines)) is not None
             )
             if role == "runtime"
             else FrozenOrderedSet()
@@ -244,22 +256,84 @@ def excluded_security(
     return FrozenOrderedSet(
         item
         for item in findings
-        if (item.code == PICKLE_USE and offset(item, lines=lines) in uses)
+        if (
+            item.code == PICKLE_USE and offset(item, lines=source.lines) in uses
+        )
         or (
             item.code == PICKLE_IMPORT
-            and (origin := matching_import(item, imports=imports, lines=lines))
+            and (
+                origin := matching_import(
+                    item, imports=imports, lines=source.lines
+                )
+            )
             is not None
             and redundant_import(origin, banned=banned, role=role)
         )
     )
 
 
+def excluded_booleans(
+    findings: Sequence[RuffViolation],
+    *,
+    source: RuffSource,
+) -> Iterator[RuffViolation]:
+    candidates = FrozenList(
+        item for item in findings if item.code in ruff_booleans.CONTEXTUAL
+    )
+    if not candidates:
+        return
+    try:
+        kinds = indexed(source.tree, source.path.as_posix(), root=source.root)
+    except MissingTypeStubsError:
+        return
+    allowed = FrozenOrderedSet(
+        ruff_booleans.allowed(
+            source.tree, kinds=kinds, file=source.root.absolute() / source.path
+        )
+    )
+    yield from (
+        item
+        for item in candidates
+        if (point := offset(item, lines=source.lines)) is not None
+        and (item.code, *point) in allowed
+    )
+
+
+def excluded_findings(
+    findings: Sequence[RuffViolation],
+    *,
+    path: PurePosixPath,
+    root: Path,
+    role: ProjectRole | None,
+    text: str,
+) -> Iterator[RuffViolation]:
+    if (tree := python_syntax(text)) is None:
+        return
+    source = RuffSource(
+        root=root,
+        path=path,
+        tree=tree,
+        lines=FrozenOrderedDict(enumerate(text.splitlines(), start=1)),
+    )
+    yield from excluded_security(findings, role=role, source=source)
+    yield from excluded_booleans(findings, source=source)
+
+
 def candidate(
-    item: RuffViolation, *, role: ProjectRole | None, deduplicate: bool
+    item: RuffViolation, *, role: ProjectRole | None, probe: Probe
 ) -> bool:
     return (
-        item.code == PICKLE_IMPORT and (deduplicate or role == "runtime")
-    ) or (role == "runtime" and item.code == PICKLE_USE)
+        (
+            item.code == PICKLE_IMPORT
+            and (probe is Probe.ACTIVE or role == "runtime")
+        )
+        or (role == "runtime" and item.code == PICKLE_USE)
+        or (
+            item.code in ruff_booleans.CONTEXTUAL
+            and not item.path.is_absolute()
+            and ".." not in item.path.parts
+        )
+    )
 
 
 def finding_path(item: RuffViolation) -> PurePosixPath:
@@ -271,7 +345,7 @@ def scoped_findings(
     found: Sequence[RuffViolation],
     *,
     policy: ApiPolicy,
-    deduplicate: bool,
+    probe: Probe,
 ) -> FrozenList[RuffViolation]:
     return policy_findings(
         found,
@@ -282,10 +356,10 @@ def scoped_findings(
             paths=(
                 item.path
                 for item in found
-                if candidate(item, role=policy.role, deduplicate=deduplicate)
+                if candidate(item, role=policy.role, probe=probe)
             ),
         ),
-        deduplicate=deduplicate,
+        probe=probe,
     )
 
 
@@ -295,16 +369,20 @@ def policy_findings(
     policy: ApiPolicy,
     root: Path,
     sources: Mapping[PurePosixPath, str],
-    deduplicate: bool,
+    probe: Probe,
 ) -> FrozenList[RuffViolation]:
     files = grouped(
-        (item for item in found if deduplicate or item.code != BANNED_API),
+        (
+            item
+            for item in found
+            if probe is Probe.ACTIVE or item.code != BANNED_API
+        ),
         by=finding_path,
     )
     allowed = FrozenOrderedSet(
         item
         for path, text in sources.items()
-        for item in excluded_security(
+        for item in excluded_findings(
             files.get(path, FrozenList()),
             path=path,
             root=root,

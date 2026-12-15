@@ -10,7 +10,11 @@ from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.result import Err
 
 from standards_python.languages.python import lint_configs
-from standards_python.languages.ruff_policy import ApiPolicy, policy_findings
+from standards_python.languages.ruff_policy import (
+    ApiPolicy,
+    Probe,
+    policy_findings,
+)
 from standards_python.rules.tool_output import RuffViolation
 lazy from standards_python.rules.pyproject import ProjectRole
 
@@ -105,7 +109,7 @@ def test_copy_policy_keeps_other_lint(
         policy=ApiPolicy(role=role, shell=shell),
         root=tmp_path,
         sources=FrozenOrderedDict.of({path: SOURCE}),
-        deduplicate=True,
+        probe=Probe.ACTIVE,
     )
     shell_omissions = (("TID251", 6, 20),) if shell else ()
     runtime_omissions = (
@@ -188,7 +192,7 @@ def test_security_does_not_depend_on_an_excepted_api_finding(
             policy=ApiPolicy(role=None, shell=FrozenOrderedSet()),
             root=tmp_path,
             sources=FrozenOrderedDict.of({path: SOURCE}),
-            deduplicate=True,
+            probe=Probe.ACTIVE,
         )
         == found
     )
@@ -219,7 +223,7 @@ def test_runtime_allows_parenthesized_and_aliased_pickle_uses(
             policy=ApiPolicy(role="runtime", shell=FrozenOrderedSet()),
             root=tmp_path,
             sources=FrozenOrderedDict.of({path: source}),
-            deduplicate=True,
+            probe=Probe.ACTIVE,
         )
         == ()
     )

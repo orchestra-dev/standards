@@ -22,7 +22,6 @@ from checks.base.imports import source
 from checks.base.values import Outcome, normalized, posix
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.record import record
-from vulture import Vulture
 lazy from checks.base.exceptions import Exceptions
 lazy from checks.base.sides import Side
 
@@ -35,6 +34,7 @@ from standards_python.rules.vulture import (
     swept_outcome,
     vulture_texts,
 )
+from vulture import Vulture
 lazy from standards_python.rules.pyproject import Pyproject
 
 VARIABLE_CONFIDENCE: Final = 60

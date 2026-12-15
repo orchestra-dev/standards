@@ -118,6 +118,7 @@ from standards_python.languages.mutmut_recording import (
 from standards_python.languages.payloads import decode_pyproject
 from standards_python.languages.ruff_policy import (
     ApiPolicy,
+    Probe,
     project_role,
     scoped_findings,
 )
@@ -448,7 +449,7 @@ def stale_ruff(
     if isinstance(report, Err):
         return undecoded(context, check="lint", error=report.error)
     scoped = scoped_findings(
-        context, report.value, policy=policy, deduplicate=False
+        context, report.value, policy=policy, probe=Probe.UNEXCEPTED
     )
     remaining = FrozenOrderedSet(
         ownership_findings(context, found=FrozenList(map(ruff_finding, scoped)))
@@ -566,7 +567,7 @@ def lint_report(
     if isinstance(found, Err):
         return undecoded(context, check="lint", error=found.error)
     scoped = scoped_findings(
-        context, found.value, policy=policy, deduplicate=True
+        context, found.value, policy=policy, probe=Probe.ACTIVE
     )
     remaining = ownership_findings(
         context,
