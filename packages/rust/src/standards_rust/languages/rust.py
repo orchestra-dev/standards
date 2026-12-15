@@ -76,11 +76,15 @@ from standards_rust.rules import (
 from standards_rust.rules.attribution import (
     Evidence,
     analysis_findings,
+    built_packages,
     passed,
     unfinished,
 )
 from standards_rust.rules.cargo import (
+    CompilerMessage,
+    cargo_records,
     cargo_wanted,
+    owner,
     package_roots,
     unpublished_libraries,
     workspace,
@@ -125,7 +129,6 @@ from standards_rust.rules.public_items import public_wanted, read_public
 from standards_rust.rules.sources import parse
 from standards_rust.rules.tool_output import (
     clippy_findings,
-    compiler_messages,
     rendered_messages,
 )
 from standards_rust.rules.unused_public import NO_CARGO, rooted_libraries
@@ -135,7 +138,7 @@ from standards_rust.rules.verdicts import (
     nextest_verdict,
     unstarted,
 )
-lazy from standards_rust.rules.cargo import CargoMetadata
+lazy from standards_rust.rules.cargo import Artifact, CargoMetadata
 lazy from standards_rust.rules.layering import Layers
 
 STANDARD_POLICY: Final = Standard(
@@ -326,11 +329,13 @@ def lint_standards(context: Context) -> FrozenList[str]:
     manifest = decode_manifest(read(context.project, path=MANIFEST) or "")
     own = isinstance(manifest, Ok) and declares_lints(manifest.value)
     fragment = Path(context.standards, CONFIG, "Cargo.fragment.toml")
+    config = existing(context, names=CLIPPY_CONFIGS)
     return FrozenList(
         path.as_posix()
         for path in (
             *(() if own else (fragment,)),
             Path(context.standards, CLIPPY_STANDARD),
+            *((Path(context.project, config),) if config else ()),
         )
     )
 
@@ -424,6 +429,37 @@ def credited(
     return found.value if isinstance(found, Ok) else FrozenList()
 
 
+CLIPPY_UNRUN: Final = Reason(text="Clippy could not verify this crate")
+
+
+def lint_unrun(
+    context: Context,
+    *,
+    records: Sequence[Artifact | CompilerMessage],
+    checked: Verdict,
+) -> FrozenOrderedDict[str, Reason]:
+    snapshot = context.snapshot
+    if isinstance(snapshot, Err):
+        return FrozenOrderedDict()
+    metadata = metadata_of(context)
+    packages = workspace(metadata.value) if isinstance(metadata, Ok) else ()
+    proven = (
+        FrozenOrderedSet(checked.passed)
+        if isinstance(checked.status, Failed)
+        else built_packages(records, packages=packages, root=context.project)
+    )
+    diagnosed = FrozenOrderedSet(
+        str(finding.path) for finding in checked.findings
+    )
+    return FrozenOrderedDict(
+        (snapshot.value.prefix + file, CLIPPY_UNRUN)
+        for file in written_in(context, language="rust")
+        if file not in diagnosed
+        if (package := owner(file, packages=packages)) is not None
+        if package.name not in proven
+    )
+
+
 def linted(context: Context, *, selected: Sequence[str]) -> Verdict:
     folder = Path(context.logs, "lint")
     report = Path(context.logs, "lint.jsonl")
@@ -455,19 +491,25 @@ def linted(context: Context, *, selected: Sequence[str]) -> Verdict:
     if status == NOT_STARTED:
         return NO_CARGO
     emitted = logged_text(str(report))
-    decoded = compiler_messages(emitted, records=cargo_known(emitted))
+    decoded = cargo_records(emitted, records=cargo_known(emitted))
     if isinstance(decoded, Err):
         return undecoded(context, check="lint", error=decoded.error)
-    messages = decoded.value
+    messages = FrozenList(
+        item for item in decoded.value if isinstance(item, CompilerMessage)
+    )
     with Path(log_of(context, name="lint")).open("ab") as log:
         _ = log.write(rendered_messages(messages).encode())
     found = clippy_findings(Path(context.project).as_posix(), messages=messages)
-    return outcome_of(
+    judged = outcome_of(
         context,
         check="lint",
         checked=Verdict(status=Passed(), findings=found),
         selected=selected,
         completed=status == 0,
+    )
+    return replace(
+        judged,
+        unrun=lint_unrun(context, records=decoded.value, checked=judged),
     )
 
 
