@@ -136,7 +136,7 @@ requires-dist = [
     { name = "actionlint-py" },
     { name = "ast-grep-cli" },
     { name = "defusedxml", specifier = ">=0.7.1" },
-    { name = "librarian", git = "https://github.com/orchestra-dev/librarian.git?rev=4d494a25996fe004637bb8904bcb04b41e720ee1" },
+    { name = "librarian", git = "https://github.com/orchestra-dev/librarian.git?rev=92ad2d06c859becd2383f343957ce6ecfc5bfa6a" },
     { name = "markdown-it-py" },
     { name = "pydantic", specifier = ">=2.13" },
     { name = "pygit2", specifier = ">=1.21.0" },
@@ -350,7 +350,7 @@ wheels = [
 [[package]]
 name = "librarian"
 version = "0.3.0"
-source = { git = "https://github.com/orchestra-dev/librarian.git?rev=4d494a25996fe004637bb8904bcb04b41e720ee1#4d494a25996fe004637bb8904bcb04b41e720ee1" }
+source = { git = "https://github.com/orchestra-dev/librarian.git?rev=92ad2d06c859becd2383f343957ce6ecfc5bfa6a#92ad2d06c859becd2383f343957ce6ecfc5bfa6a" }
 dependencies = [
     { name = "packaging" },
     { name = "pydantic" },
@@ -735,7 +735,7 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "checks", editable = "checks" },
-    { name = "librarian", git = "https://github.com/orchestra-dev/librarian.git?rev=4d494a25996fe004637bb8904bcb04b41e720ee1" },
+    { name = "librarian", git = "https://github.com/orchestra-dev/librarian.git?rev=92ad2d06c859becd2383f343957ce6ecfc5bfa6a" },
     { name = "pydantic", specifier = ">=2.13" },
     { name = "std", git = "https://github.com/orchestra-dev/std.git?rev=ed032cab787fa2300e2b072044a1f4db820f9599" },
     { name = "vulture" },
@@ -781,7 +781,7 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "checks", editable = "checks" },
-    { name = "librarian", git = "https://github.com/orchestra-dev/librarian.git?rev=4d494a25996fe004637bb8904bcb04b41e720ee1" },
+    { name = "librarian", git = "https://github.com/orchestra-dev/librarian.git?rev=92ad2d06c859becd2383f343957ce6ecfc5bfa6a" },
     { name = "std", git = "https://github.com/orchestra-dev/std.git?rev=ed032cab787fa2300e2b072044a1f4db820f9599" },
     { name = "tomli-w", specifier = ">=1.2" },
     { name = "tree-sitter", specifier = ">=0.27.0" },
