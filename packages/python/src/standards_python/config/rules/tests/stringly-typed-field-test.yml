@@ -5,6 +5,7 @@ valid:
     class Reads:
         files: FrozenList[Glob]
         modules: FrozenList[ModuleName]
+        paths: std.collections.OrderedSequence[PurePosixPath]
         path: PurePosixPath
         description: str
   - |
@@ -25,6 +26,9 @@ valid:
   - |
     @record
     class Parser:
+        schema_path: ClassVar[str] = "external.json"
+        glob = str
+
         def parse(self, *, path: str) -> str:
             file: str = path
             return file
@@ -67,6 +71,14 @@ invalid:
     @record
     class Read:
         paths: Recoverable[FrozenList[str | None]]
+  - |
+    @record
+    class Read:
+        paths: OrderedSequence[str]
+  - |
+    @record
+    class Read:
+        paths: std.collections.OrderedSequence[builtins.str]
   - |
     @record
     class Read:
