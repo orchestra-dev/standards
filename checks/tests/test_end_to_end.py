@@ -1,9 +1,6 @@
 from pathlib import PurePosixPath
 from typing import Final
 
-from standards_testkit.fixes import assert_lines_name_the_fix
-from std.collections import FrozenList, FrozenOrderedSet
-
 from checks.base.ast_grep import Match
 from checks.base.items import UNNAMED
 from checks.plan.end_to_end import (
@@ -16,6 +13,8 @@ from checks.plan.end_to_end import (
     within,
 )
 from checks.runtime.schemas import decode_checks
+from standards_testkit.fixes import assert_lines_name_the_fix
+from std.collections import FrozenList, FrozenOrderedSet
 
 SUITE: Final = "tests/test_cli.py"
 FILES: Final = FrozenOrderedSet[str]((SUITE, "tests/test_rules.py"))
@@ -80,7 +79,7 @@ def test_a_part_sees_the_suites_in_its_folder_from_its_own_root() -> None:
         )),
         problems=FrozenList(),
     )
-    assert within(found, prefix="packages/web/") == SUITES
+    assert FrozenList(within(found, prefix="packages/web/")) == SUITES
 
 
 def test_a_suite_starts_the_program_up_to_the_cap() -> None:

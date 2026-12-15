@@ -1,7 +1,7 @@
 from dataclasses import field, replace
 from pathlib import PurePosixPath
 from typing import Final, final
-lazy from collections.abc import Iterable
+lazy from collections.abc import Iterable, Iterator
 
 from std.collections import (
     FrozenList,
@@ -195,8 +195,8 @@ def named_files(
     files: Iterable[str],
     *,
     exceptions: Exceptions,
-) -> FrozenList[str]:
-    return FrozenList(
+) -> Iterator[str]:
+    return (
         path
         for path in files
         if any(
@@ -263,8 +263,8 @@ def item_at_position(
     )
 
 
-def numbered(report: str) -> FrozenList[tuple[int, str]]:
-    return FrozenList(
+def numbered(report: str) -> Iterator[tuple[int, str]]:
+    return (
         (number, line)
         for number, line in enumerate(report.splitlines(), 1)
         if line.strip()

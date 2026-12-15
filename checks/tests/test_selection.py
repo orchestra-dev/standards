@@ -391,10 +391,10 @@ def test_a_declared_verdict_reports_its_status_reason_and_findings() -> None:
 def test_the_chosen_checks_are_the_named_checks() -> None:
     lint, types, format_ = check("lint"), check("types"), check("format")
     checks = (lint, types, format_)
-    assert chosen_checks(COMMIT, checks=checks) == checks
+    assert FrozenList(chosen_checks(COMMIT, checks=checks)) == checks
     named = Selection(checks=FrozenList(("format", "types")))
-    assert chosen_checks(named, checks=checks) == (types, format_)
-    assert chosen_checks(COMMIT, checks=()) == ()
+    assert FrozenList(chosen_checks(named, checks=checks)) == (types, format_)
+    assert FrozenList(chosen_checks(COMMIT, checks=())) == ()
 
 
 def stage_running(stage: Stage, *, mode: Mode = "run") -> FrozenList[str]:
