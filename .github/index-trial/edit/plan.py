@@ -2,13 +2,26 @@ import os
 import runpy
 import sys
 from dataclasses import replace
+from functools import lru_cache
 from pathlib import Path
 
 from checks import cli
 from checks.runtime import runner, units
+from librarian.core import reaches
+from librarian.shell.infrastructure import notes
 from librarian.shell.application import Librarian
 from librarian.shell.interfaces.library import Keys
 from std.collections import FrozenList
+
+
+def share_keying(snapshot):
+    build = reaches.keying
+    prepared = build(snapshot)
+
+    def keying(current):
+        return prepared if current is snapshot else build(current)
+
+    reaches.keying = keying
 
 
 def candidate(changed):
@@ -26,6 +39,7 @@ def candidate(changed):
         snapshot = Keys.at(root)
         if not isinstance(snapshot, Keys):
             raise RuntimeError("no verified snapshot for the edited tree")
+        share_keying(snapshot.session)
 
     def opened(project, *, root):
         part = units.part_at(project, root=root)
@@ -34,6 +48,7 @@ def candidate(changed):
             raise RuntimeError("cannot reopen this part")
         return units.Opened(keys=replace(snapshot, librarian=app), part=part)
 
+    notes._noted_tree = lru_cache(maxsize=1)(notes._noted_tree)
     units.files_of = files
     cli.warmed = warm
     runner.opened = opened
