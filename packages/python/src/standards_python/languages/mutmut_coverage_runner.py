@@ -87,7 +87,7 @@ def selector(nodeid: str) -> str:
 
 
 class Ranking(Protocol):
-    def get(self, key: str, default: int, /) -> int: ...
+    def get(self, key: str, _default: int, /) -> int: ...
 
 
 def ranked(node: str, *, ranking: Ranking) -> tuple[int, str]:
