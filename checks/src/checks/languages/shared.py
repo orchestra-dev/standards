@@ -19,7 +19,7 @@ from std.collections import (
     ReadableSequence,
 )
 from std.record import record, stateful
-from std.result import Err, Ok, Result, collected
+from std.result import Err, Ok, Result, catching, collected
 from std.schema import JsonValue, Malformed
 lazy from std.collections import OrderedMapping, OrderedSequence
 
@@ -136,7 +136,7 @@ SKILLS: Final = "skills"
 
 
 class RuleHeadDocument(TypedDict, extra_items=JsonValue):
-    id: str
+    id: RuleId
     language: str
 
 
@@ -166,7 +166,7 @@ def text_at(root: str, *, path: str) -> str:
 def head_of(text: str) -> RuleHead | None:
     match decode_yaml(text, RuleHeadDocument):
         case Ok({"id": rule, "language": language}):
-            return RuleHead(id=RuleId(rule), language=language)
+            return RuleHead(id=rule, language=language)
         case _:
             return None
 
@@ -667,10 +667,12 @@ class DocumentDigest(Protocol):
 def documentation_digest(
     context: Context, *, taken: Snapshot, digest: DocumentDigest
 ) -> Key | None:
-    try:
+    @catching(UnreadableError)
+    def projected() -> Key:
         return digest(taken.root, scope=scoped(context, taken=taken))
-    except UnreadableError:
-        return None
+
+    found = projected()
+    return found.value if isinstance(found, Ok) else None
 
 
 def documentation_check(

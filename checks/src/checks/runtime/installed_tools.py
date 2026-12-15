@@ -7,7 +7,7 @@ lazy from collections.abc import Iterable
 
 from std.collections import FrozenList, FrozenOrderedDict, ReadableMapping
 from std.decode import decoded_json, decoded_toml
-from std.result import Err, Ok, Result, collected
+from std.result import Err, Ok, Result, catching, collected
 from std.schema import JsonValue, Malformed, TomlValue
 
 from checks.base.pins import NPM_TOOLS, Pins, is_pin
@@ -227,14 +227,19 @@ def decode_pins(
 
 
 def read_pins(home: Path) -> Result[Pins, Malformed]:
-    try:
-        return resolved_pins(home)
-    except (OSError, UnicodeError) as error:
-        return Err(
-            Malformed(
-                message=f"{error}; fix: restore the tool pin source in the Standards checkout"
+    match found := catching(OSError, UnicodeError)(resolved_pins)(home):
+        case Ok(pins):
+            return Ok(pins)
+        case Err(Malformed() as problem):
+            return Err(problem)
+        case Err(error):
+            return Err(
+                Malformed(
+                    message=f"{error}; fix: restore the tool pin source in the Standards checkout",
+                )
             )
-        )
+        case _:
+            assert_never(found)
 
 
 RUNTIME: Final = FrozenList((
