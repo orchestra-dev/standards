@@ -6,6 +6,7 @@ from typing import Final, final
 lazy from ast import Module, expr
 lazy from collections.abc import Iterable, Iterator
 
+from checks.base.modules import ModuleName, module_name
 from checks.languages.judging import texts
 from librarian.shell.infrastructure.python_sources import MissingTypeStubsError
 from std.collections import (
@@ -62,7 +63,7 @@ class ApiPolicy:
 @final
 @record
 class PickleImport:
-    module: str
+    module: ModuleName
     start: Point
     end: Point
 
@@ -129,7 +130,7 @@ def pickle_imports(
 ) -> Iterator[PickleImport]:
     return (
         PickleImport(
-            module=module,
+            module=module_name(module),
             start=(node.lineno, node.col_offset),
             end=(node.end_lineno or node.lineno, node.end_col_offset or 0),
         )
@@ -218,7 +219,7 @@ def redundant_import(
     banned: OrderedMapping[Point, str],
     role: ProjectRole | None,
 ) -> bool:
-    return role == "runtime" or banned.get(origin.start) == origin.module
+    return role == "runtime" or banned.get(origin.start) == str(origin.module)
 
 
 def excluded_security(
