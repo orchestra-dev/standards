@@ -4,15 +4,10 @@ from typing import Final, final
 lazy from collections.abc import Iterable, Iterator
 
 from checks.base.schema import Records, Schema, Wanted, decoded
-from std.collections import (
-    FrozenList,
-    FrozenOrderedDict,
-    FrozenOrderedSet,
-    ReadableMapping,
-)
+from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet, ReadableMapping
 from std.record import record
 from std.result import Err, Ok, Result
-from std.schema import JsonValue, Malformed
+from std.schema import FrozenJsonValue, Malformed
 
 from standards_rust.rules.rustdoc import FORMATS, RUSTDOC_ENVELOPE
 
@@ -44,7 +39,7 @@ class PublicSpan:
 @final
 @record
 class StructInner:
-    kind: JsonValue = None
+    kind: FrozenJsonValue = None
     fields: FrozenList[Identifier] = FrozenList()
 
 
@@ -63,7 +58,7 @@ class TraitInner:
 @final
 @record
 class ImplBlock:
-    target: JsonValue = None
+    target: FrozenJsonValue = None
     items: FrozenList[Identifier] = FrozenList()
 
 
@@ -75,11 +70,11 @@ class PublicInner:
     enum: EnumInner | None = None
     trait: TraitInner | None = None
     impl: ImplBlock | None = None
-    function: JsonValue = None
-    constant: JsonValue = None
-    static: JsonValue = None
-    type_alias: JsonValue = None
-    macro: JsonValue = None
+    function: FrozenJsonValue = None
+    constant: FrozenJsonValue = None
+    static: FrozenJsonValue = None
+    type_alias: FrozenJsonValue = None
+    macro: FrozenJsonValue = None
 
 
 @final
@@ -89,7 +84,7 @@ class PublicEntry:
     inner: PublicInner
     name: str | None = None
     span: PublicSpan | None = None
-    visibility: JsonValue = None
+    visibility: FrozenJsonValue = None
 
 
 @final
@@ -133,7 +128,7 @@ def declares(inner: PublicInner) -> bool:
     )
 
 
-def rendered(node: JsonValue) -> str:
+def rendered(node: FrozenJsonValue) -> str:
     match node:
         case {"resolved_path": {"path": str(path), **rest}}:
             *_, name = path.split("::")
@@ -148,7 +143,7 @@ def rendered(node: JsonValue) -> str:
             return "?"
 
 
-def generic_arguments(node: JsonValue) -> str:
+def generic_arguments(node: FrozenJsonValue) -> str:
     match node:
         case {"angle_bracketed": {"args": [_, *_] as arguments}}:
             return f"<{', '.join(map(generic_argument, arguments))}>"
@@ -156,7 +151,7 @@ def generic_arguments(node: JsonValue) -> str:
             return ""
 
 
-def generic_argument(node: JsonValue) -> str:
+def generic_argument(node: FrozenJsonValue) -> str:
     match node:
         case {"type": inner}:
             return rendered(inner)
@@ -198,11 +193,11 @@ def item_of(
 
 def field_ids(inner: StructInner) -> tuple[FrozenList[Identifier], MemberKind]:
     match inner.kind:
-        case {"plain": {"fields": list(found)}}:
+        case {"plain": {"fields": FrozenList(found)}}:
             return FrozenList(
                 field for field in found if isinstance(field, int | str)
             ), MemberKind.ORDINARY
-        case {"tuple": list(found)}:
+        case {"tuple": FrozenList(found)}:
             return FrozenList(
                 field for field in found if isinstance(field, int | str)
             ), MemberKind.TUPLE_FIELD

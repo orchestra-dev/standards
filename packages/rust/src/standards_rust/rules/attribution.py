@@ -5,19 +5,12 @@ lazy from collections.abc import Iterable, Iterator
 
 from checks.base.stale import STALE
 from checks.base.values import DRIVE, Finding, Passed, Verdict, normalized
-from std.collections import (
-    FrozenList,
-    FrozenOrderedDict,
-    FrozenOrderedSet,
-    ReadableMapping,
-    ReadableSequence,
-)
-from std.record import record
+from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet, OrderedMapping, OrderedSet, ReadableMapping, ReadableSequence
+from std.record import stateful
 from std.result import Err, Ok, Result
 from std.schema import Malformed
 lazy from checks.base.markup import XmlElement
 lazy from checks.base.schema import Records
-lazy from std.collections import OrderedMapping, OrderedSet
 
 from standards_rust.rules.cargo import (
     Artifact,
@@ -40,7 +33,7 @@ ERROR: Final = "error"
 
 
 @final
-@record
+@stateful
 class Evidence:
     built: str = ""
     records: Records = field(default_factory=FrozenOrderedDict)

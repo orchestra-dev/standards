@@ -18,7 +18,7 @@ from checks.runtime.stream import CheckLine, RunResult
 from checks.runtime.units import warmed
 from librarian.shell.infrastructure.notes import OBSERVED_WIRE
 from std.collections import FrozenList, FrozenOrderedDict, OrderedMapping
-from std.record import record
+from std.record import stateful
 from std.result import Ok, Result
 lazy from checks.base.sides import Language
 lazy from checks.plan.declaration import Context
@@ -33,7 +33,7 @@ from standards_testkit.worktrees import held, track
 
 
 @final
-@record
+@stateful
 class FakeLanguage:
     declared: FrozenList[Check]
     language: Language = "python"

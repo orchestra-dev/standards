@@ -4,7 +4,7 @@ lazy from collections.abc import Callable, Iterable
 
 from checks.runtime import schemas
 from std.collections import FrozenList, ReadableCollection, ReadableMapping
-from std.record import record
+from std.record import stateful
 lazy from checks.base.schema import Records, Wanted
 lazy from checks.rules.repository.drift import Snapshot
 lazy from checks.runtime.schemas import Decoders
@@ -15,7 +15,7 @@ type Want = Callable[[Snapshot], Iterable[Wanted]]
 
 
 @final
-@record
+@stateful
 class Snapshots:
     decoders: Decoders
     want: Want

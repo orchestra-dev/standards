@@ -6,7 +6,7 @@ import tomli_w
 from checks.base.schema import Schema
 from std.collections import FrozenList, FrozenOrderedDict, ReadableSequence
 from std.record import record
-from std.schema import TomlValue
+from std.schema import FrozenTomlValue
 
 from standards_rust.rules.rust_paths import RustPath, rust_path
 
@@ -37,9 +37,9 @@ BAN_KEYS: Final = FrozenList((
 @record
 class ClippyBan:
     path: RustPath
-    options: FrozenOrderedDict[str, TomlValue]
+    options: FrozenOrderedDict[str, FrozenTomlValue]
 
-    def setting(self) -> FrozenOrderedDict[str, TomlValue] | str:
+    def setting(self) -> FrozenOrderedDict[str, FrozenTomlValue] | str:
         return (
             FrozenOrderedDict.of({"path": str(self.path), **self.options})
             if self.options
@@ -53,7 +53,7 @@ class ClippyConfig:
     disallowed_types: FrozenList[ClippyBan]
     disallowed_methods: FrozenList[ClippyBan]
     disallowed_macros: FrozenList[ClippyBan]
-    settings: FrozenOrderedDict[str, TomlValue]
+    settings: FrozenOrderedDict[str, FrozenTomlValue]
 
 
 CLIPPY: Final[Schema[ClippyConfig]] = Schema(name="ClippyConfig")
@@ -73,7 +73,7 @@ def merged_bans(
 
 def ban_settings(
     bans: Iterable[ClippyBan],
-) -> Iterator[FrozenOrderedDict[str, TomlValue] | str]:
+) -> Iterator[FrozenOrderedDict[str, FrozenTomlValue] | str]:
     return map(ClippyBan.setting, bans)
 
 

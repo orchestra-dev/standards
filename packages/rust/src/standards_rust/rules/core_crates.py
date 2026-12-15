@@ -10,19 +10,12 @@ from checks.base.guidance import Guided, Reach, Topic
 from checks.base.items import UNNAMED
 from checks.base.stale import reported, stale_exceptions
 from checks.base.values import Outcome, normalized, text
-from std.collections import (
-    FrozenList,
-    FrozenOrderedDict,
-    FrozenOrderedSet,
-    ReadableMapping,
-    ReadableSequence,
-)
-from std.record import record
+from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet, OrderedSequence, ReadableMapping, ReadableSequence
+from std.record import stateful
 from std.result import Err, Ok, Result
 from std.schema import Malformed
 lazy from checks.base.exceptions import Exceptions
 lazy from checks.base.schema import Records
-lazy from std.collections import OrderedSequence
 
 from standards_rust.rules.api import Finding
 from standards_rust.rules.cargo import (
@@ -250,7 +243,7 @@ def sources_of(
 
 
 @final
-@record
+@stateful
 class CoreRun:
     metadata: CargoMetadata
     diagnostics: str | None

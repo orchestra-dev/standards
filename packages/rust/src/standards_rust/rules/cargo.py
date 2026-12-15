@@ -10,7 +10,7 @@ from checks.base.values import normalized, reach
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet, OrderedMapping, OrderedSequence, OrderedSet, ReadableSequence
 from std.record import record
 from std.result import Err, Ok, Result, collected
-from std.schema import JsonValue, Malformed
+from std.schema import FrozenJsonValue, Malformed
 
 LIBRARY_KINDS: Final = FrozenOrderedSet(("lib", "rlib"))
 
@@ -65,7 +65,7 @@ class CargoDependency:
 @final
 @record
 class StandardsMetadata:
-    layer: JsonValue = None
+    layer: FrozenJsonValue = None
 
 
 @final
@@ -165,7 +165,7 @@ def package_of(payload: PackagePayload) -> CargoPackage:
         layer=layer,
         layer_problem=None
         if declared is None or layer is not CargoLayer.UNSPECIFIED
-        else dumps(declared),
+        else dumps(declared, default=dict),
         publication=Publication.PUBLISHABLE
         if payload.publish is None or payload.publish
         else Publication.PRIVATE,

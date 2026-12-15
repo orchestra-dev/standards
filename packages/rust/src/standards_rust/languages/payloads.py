@@ -8,7 +8,13 @@ from checks.runtime import schemas
 from std.collections import FrozenList, FrozenOrderedDict, ReadableMapping
 from std.decode import validated
 from std.result import Err, Ok, Result, collected
-from std.schema import JsonValue, Malformed, TomlValue
+from std.schema import (
+    FrozenJsonValue,
+    FrozenTomlValue,
+    JsonValue,
+    Malformed,
+    TomlValue,
+)
 lazy from checks.runtime.schemas import Decode, Decoders
 
 from standards_rust.rules.cargo import (
@@ -136,7 +142,7 @@ class Inherited(TypedDict, extra_items=TomlValue):
 
 
 class StandardsFields(TypedDict, total=False, extra_items=TomlValue):
-    layer: JsonValue
+    layer: FrozenJsonValue
 
 
 class MetadataFields(TypedDict, total=False, extra_items=TomlValue):
@@ -698,14 +704,14 @@ def rustdoc_document(
 
 ImplFields: Final = TypedDict(
     "ImplFields",
-    {"for": JsonValue, "items": list[Identifier]},
+    {"for": FrozenJsonValue, "items": list[Identifier]},
     total=False,
     extra_items=JsonValue,
 )
 
 
 class StructFields(TypedDict, total=False, extra_items=JsonValue):
-    kind: JsonValue
+    kind: FrozenJsonValue
     fields: list[Identifier]
 
 
@@ -729,11 +735,11 @@ class PublicInnerPayload(TypedDict, total=False, extra_items=JsonValue):
     enum: EnumFields | None
     trait: TraitFields | None
     impl: ImplFields | None
-    function: JsonValue
-    constant: JsonValue
-    static: JsonValue
-    type_alias: JsonValue
-    macro: JsonValue
+    function: FrozenJsonValue
+    constant: FrozenJsonValue
+    static: FrozenJsonValue
+    type_alias: FrozenJsonValue
+    macro: FrozenJsonValue
 
 
 class PublicEntryPayload(TypedDict, extra_items=JsonValue):
@@ -741,7 +747,7 @@ class PublicEntryPayload(TypedDict, extra_items=JsonValue):
     inner: PublicInnerPayload
     name: NotRequired[str | None]
     span: NotRequired[PublicSpanFields | None]
-    visibility: NotRequired[JsonValue]
+    visibility: NotRequired[FrozenJsonValue]
 
 
 class PublicPayload(TypedDict, extra_items=JsonValue):
@@ -1013,7 +1019,7 @@ BanOptions: Final = TypedDict(
         "replacement": NotRequired[str],
         "allow-invalid": NotRequired[bool],
     },
-    extra_items=TomlValue,
+    extra_items=FrozenTomlValue,
 )
 
 
@@ -1027,7 +1033,7 @@ ClippyDocument: Final = TypedDict(
         "disallowed-macros": list[BanSetting],
     },
     total=False,
-    extra_items=TomlValue,
+    extra_items=FrozenTomlValue,
 )
 
 
