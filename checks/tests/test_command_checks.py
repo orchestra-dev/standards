@@ -1,5 +1,6 @@
 from pathlib import PurePosixPath
 from typing import Final
+lazy from collections.abc import Iterator
 
 import pytest
 from checks.plan.command_checks import (
@@ -16,7 +17,12 @@ from checks.plan.command_checks import (
 from checks.plan.units import PartScope, PerPart, Units
 from standards_testkit.fixes import assert_lines_name_the_fix
 from standards_testkit.helpers import load_command_checks, pinned
-from std.collections import FrozenList, FrozenOrderedDict, Membership, ReadableSequence
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    Membership,
+    ReadableSequence,
+)
 
 PACKAGES: Final = ("proto", "client", "app")
 CONDUCTOR: Final = """
@@ -46,8 +52,8 @@ def load(
     return loaded
 
 
-def names(command_checks: ReadableSequence[CommandCheck]) -> FrozenList[str]:
-    return FrozenList(command_check.name for command_check in command_checks)
+def names(command_checks: ReadableSequence[CommandCheck]) -> Iterator[str]:
+    return (command_check.name for command_check in command_checks)
 
 
 def test_load_parses_command_checks_in_order() -> None:
@@ -64,7 +70,11 @@ def test_load_parses_command_checks_in_order() -> None:
     )
     _, command_check, *_ = loaded.entries
     assert command_check.packages == ("proto", "app")
-    assert names(loaded.entries) == ("ip-scrub", "wasm-clippy", "browser")
+    assert FrozenList(names(loaded.entries)) == (
+        "ip-scrub",
+        "wasm-clippy",
+        "browser",
+    )
 
 
 def test_load_without_a_file_has_no_command_checks() -> None:
@@ -164,7 +174,7 @@ def test_repeated_names_are_reported_and_the_first_kept() -> None:
     assert loaded.problems == (
         "checks.toml: check 2 repeats the name `a`; fix: give each check its own name",
     )
-    assert names(loaded.entries) == ("a",)
+    assert FrozenList(names(loaded.entries)) == ("a",)
     command_check, *_ = loaded.entries
     assert command_check.command == ("first",)
 
@@ -222,9 +232,13 @@ def test_a_command_takes_the_pins_its_arguments_name() -> None:
     loaded = load(PINNING, "rust", PACKAGES)
     assert loaded.problems == ()
     (command_check,) = loaded.entries
-    assert argv(
-        command_check,
-        pins=pinned(FrozenOrderedDict.of({"DX": "0.7.10", "NODE": "26.13.1"})),
+    assert FrozenList(
+        argv(
+            command_check,
+            pins=pinned(
+                FrozenOrderedDict.of({"DX": "0.7.10", "NODE": "26.13.1"})
+            ),
+        )
     ) == (
         "fetch",
         "--from",

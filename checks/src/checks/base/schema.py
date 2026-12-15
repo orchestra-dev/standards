@@ -1,6 +1,7 @@
 from typing import Final, Never, TypeIs, final
+lazy from collections.abc import Iterator
 
-from std.collections import FrozenList, FrozenOrderedDict
+from std.collections import FrozenOrderedDict
 from std.record import record
 from std.result import Err, Result
 from std.schema import FrozenJsonValue, Malformed
@@ -66,8 +67,8 @@ def recorded[T](
     )
 
 
-def sought(schema: Schema[object], *sources: str | None) -> FrozenList[Wanted]:
-    return FrozenList(
+def sought(schema: Schema[object], *sources: str | None) -> Iterator[Wanted]:
+    return (
         Wanted(schema=schema, text=source)
         for source in sources
         if source is not None

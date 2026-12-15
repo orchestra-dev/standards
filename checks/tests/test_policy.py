@@ -34,9 +34,16 @@ from checks.rules.repository.suppressions import marker_issues
 from checks.runtime import schemas
 from checks.runtime.package import Readers
 from standards_testkit.helpers import entry, lines, load, ok, posix_paths
-from std.collections import FrozenList, FrozenOrderedDict, Membership, ReadableMapping, ReadableSequence
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    Membership,
+    ReadableMapping,
+    ReadableSequence,
+)
 from std.result import Err, Ok, Result
 from std.schema import Malformed
+lazy from std.collections import OrderedMapping
 
 STD: Final = "/standards"
 TOOLS: Final = FrozenOrderedDict.of({re.compile(r"# allow"): "linter"})
@@ -77,7 +84,7 @@ def is_suppression(comment: Comment) -> bool:
 
 def suppressed(
     parsed: ReadableMapping[str, Source],
-) -> FrozenOrderedDict[str, FrozenList[Comment]]:
+) -> OrderedMapping[str, FrozenList[Comment]]:
     return FrozenOrderedDict(
         (file, FrozenList(filter(is_suppression, source.comments)))
         for file, source in parsed.items()

@@ -1,13 +1,19 @@
 from pathlib import PurePosixPath
+lazy from collections.abc import Iterator
 
 from checks.base.git_index import File
 from checks.base.values import Finding, Outcome
 from checks.rules.repository.script_mode import Modes, checked
 from standards_testkit.helpers import entry, load
-from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet, ReadableMapping
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    FrozenOrderedSet,
+    ReadableMapping,
+)
 
 
-def shells(shebangs: ReadableMapping[str, str]) -> FrozenList[str]:
+def shells(shebangs: ReadableMapping[str, str]) -> Iterator[str]:
     files = FrozenList(
         File(path=PurePosixPath(path), blob="100755 0") for path in shebangs
     )
@@ -19,9 +25,7 @@ def shells(shebangs: ReadableMapping[str, str]) -> FrozenList[str]:
         shebangs=FrozenOrderedDict(shebangs.items()),
     )
     *found, _ = checked(modes, exceptions=load(None)).lines
-    return FrozenList(
-        path for path, _, _ in (line.partition(":") for line in found)
-    )
+    return (path for path, _, _ in (line.partition(":") for line in found))
 
 
 def test_a_shell_script_is_named_by_the_first_word_its_shebang_runs() -> None:
@@ -33,7 +37,7 @@ def test_a_shell_script_is_named_by_the_first_word_its_shebang_runs() -> None:
             "bare": "#!",
         }),
     )
-    assert found == ("spaced", "env")
+    assert FrozenList(found) == ("spaced", "env")
 
 
 def test_a_mode_exception_for_an_executable_script_is_stale() -> None:

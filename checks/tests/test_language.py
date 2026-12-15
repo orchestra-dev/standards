@@ -464,7 +464,11 @@ def test_a_probe_runs_with_the_pin_in_place_of_its_placeholder() -> None:
         version=FrozenList(("rustup", "which", "{}")),
         install="install",
     )
-    assert probe(tool, pins=pins) == ("rustup", "which", "nightly-2026-11-25")
+    assert FrozenList(probe(tool, pins=pins)) == (
+        "rustup",
+        "which",
+        "nightly-2026-11-25",
+    )
 
 
 def test_a_revision_resolves_to_its_commit(tmp_path: Path) -> None:

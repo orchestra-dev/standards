@@ -45,8 +45,8 @@ class Told:
     status: int
     stderr: str
 
-    def of(self, name: str) -> FrozenList[CheckLine]:
-        return FrozenList(told for told in self.checks if told.check == name)
+    def of(self, name: str) -> Iterator[CheckLine]:
+        return (told for told in self.checks if told.check == name)
 
     def statuses(self) -> Iterator[Status]:
         return (

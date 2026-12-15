@@ -4,8 +4,21 @@ from pathlib import Path
 from sys import executable
 from time import sleep
 from typing import Final, Unpack
+lazy from collections.abc import Iterator
 
 import pytest
+from standards_testkit.helpers import GIT, decode_json, entry
+from standards_testkit.runner import FakeLanguage, loadable, packaged
+from standards_testkit.shells import AT_PINS, cache_at, committed, faked, shell
+from standards_testkit.worktrees import write
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    FrozenOrderedSet,
+    ReadableSequence,
+)
+from std.result import Ok
+
 from checks.base.values import Failed, Passed, Reason, Skipped, Verdict
 from checks.cli import UNRATCHETED, commanded, ratchet
 from checks.languages.shared import SCC
@@ -23,17 +36,6 @@ from checks.runtime.git import git
 from checks.runtime.pool import PAUSE
 from checks.runtime.process import SUBPROCESSES, run
 from checks.runtime.stream import CheckLine, RunResult
-from standards_testkit.helpers import GIT, decode_json, entry
-from standards_testkit.runner import FakeLanguage, loadable, packaged
-from standards_testkit.shells import AT_PINS, cache_at, committed, faked, shell
-from standards_testkit.worktrees import write
-from std.collections import (
-    FrozenList,
-    FrozenOrderedDict,
-    FrozenOrderedSet,
-    ReadableSequence,
-)
-from std.result import Ok
 lazy from checks.runtime.package import Project
 
 TIDY: Final = "tidy\n"
@@ -77,8 +79,8 @@ def test_module_exits_with_the_status(tmp_path: Path) -> None:
     assert done.stderr.startswith("checks.toml: part 1")
 
 
-def untidy(folder: Path) -> FrozenList[Path]:
-    return FrozenList(
+def untidy(folder: Path) -> Iterator[Path]:
+    return (
         path
         for path in sorted(folder.glob("*.txt"))
         if path.read_text(encoding="utf-8") != TIDY
@@ -90,7 +92,11 @@ def formatter(invocation: Invocation) -> Finished:
         case ("git", *_):
             return SUBPROCESSES.run(invocation)
         case ("fmt", "--check"):
-            return Finished(status=1 if untidy(Path(invocation.cwd)) else 0)
+            return Finished(
+                status=1
+                if next(untidy(Path(invocation.cwd)), None) is not None
+                else 0
+            )
         case ("fmt",):
             for path in untidy(Path(invocation.cwd)):
                 _ = path.write_text(TIDY, encoding="utf-8")
@@ -131,7 +137,7 @@ def test_fix_writes_what_a_failing_format_wants_and_records_nothing(
     _ = capsys.readouterr()
     assert commanded(given, given=("fix",)) == 0
     assert capsys.readouterr().out == ".: format changed a.txt\n"
-    assert not untidy(project)
+    assert not FrozenList(untidy(project))
     assert not notes_of(project)
     assert not notes_of(tmp_path / "origin.git")
     assert commanded(given, given=("run",)) == 0

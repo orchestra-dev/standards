@@ -3,6 +3,16 @@ from pathlib import PurePosixPath
 from typing import Final
 
 import pytest
+from markdown_it import MarkdownIt
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    FrozenOrderedSet,
+    ReadableMapping,
+    ReadableSequence,
+)
+lazy from std.collections import OrderedMapping
+
 from checks.rules.docs.doc_links import (
     SOURCE_BREAK,
     SPAN_FIX,
@@ -12,14 +22,6 @@ from checks.rules.docs.doc_links import (
     scope_of,
     targets,
 )
-from markdown_it import MarkdownIt
-from std.collections import (
-    FrozenList,
-    FrozenOrderedDict,
-    FrozenOrderedSet,
-    ReadableMapping,
-    ReadableSequence,
-)
 lazy from checks.base.values import Outcome
 
 FILES: Final = ("README.md", "docs/guide.md", "docs/image.png")
@@ -28,7 +30,7 @@ GUIDE: Final = "# What's new?\n"
 
 def keyed(
     texts: ReadableMapping[str, str],
-) -> FrozenOrderedDict[PurePosixPath, str]:
+) -> OrderedMapping[PurePosixPath, str]:
     return FrozenOrderedDict(
         (PurePosixPath(path), text) for path, text in texts.items()
     )

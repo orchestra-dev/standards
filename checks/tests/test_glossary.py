@@ -2,8 +2,6 @@ from pathlib import PurePosixPath
 from typing import Final
 
 import pytest
-from checks.rules.docs.doc_links import scope_of
-from checks.rules.docs.glossary import documents, markdown_parts, run
 from markdown_it import MarkdownIt
 from std.collections import (
     FrozenList,
@@ -11,6 +9,10 @@ from std.collections import (
     ReadableMapping,
     ReadableSequence,
 )
+lazy from std.collections import OrderedMapping
+
+from checks.rules.docs.doc_links import scope_of
+from checks.rules.docs.glossary import documents, markdown_parts, run
 lazy from checks.base.values import Outcome
 
 GLOSSARY: Final = (
@@ -36,7 +38,7 @@ COMMAND: Final = "docs/"
 
 def keyed(
     texts: ReadableMapping[str, str],
-) -> FrozenOrderedDict[PurePosixPath, str]:
+) -> OrderedMapping[PurePosixPath, str]:
     return FrozenOrderedDict(
         (PurePosixPath(path), text) for path, text in texts.items()
     )
