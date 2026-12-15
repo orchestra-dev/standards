@@ -709,6 +709,12 @@ def remembered(
         (reached.checking,),
         growing=growing_of(session, library=fresh, checkings=checkings),
     )
+    if after.unknown:
+        return replanned(
+            replace(state, library=fresh, indexing=indexing),
+            checking=reached.checking,
+            batch=after,
+        )
     passing = status_name(declared_status(ran.verdict)) in PASSING
     outcomes = observed(
         Observing(
@@ -898,6 +904,17 @@ def estimated_work(
     return max(measured, 1)
 
 
+def replanned(state: State, *, checking: Checking, batch: Batch) -> State:
+    return replace(
+        state,
+        units=state.units
+        | FrozenOrderedDict((
+            (checking.check, batch.keyed.get(checking.check, FrozenList())),
+        )),
+        errors=state.errors + batch.unknown,
+    )
+
+
 def rekeyed(session: Session, *, state: State, checking: Checking) -> State:
     match checking.units.grain, state.library:
         case PerMutant(), Opened() as library:
@@ -910,7 +927,7 @@ def rekeyed(session: Session, *, state: State, checking: Checking) -> State:
                     checkings=checkings,
                 ),
             )
-            return replace(state, units=state.units | batch.keyed)
+            return replanned(state, checking=checking, batch=batch)
         case _:
             return state
 
@@ -935,6 +952,8 @@ def checked(state: State, check: Check, *, session: Session) -> State:
     project = state.project
     checking = checking_of(check, session=session, language=project.language)
     current = rekeyed(session, state=state, checking=checking)
+    if current.errors != state.errors:
+        return current
     planned = planned_check(
         session.run.selection,
         project=project,

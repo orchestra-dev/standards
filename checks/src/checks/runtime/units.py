@@ -13,9 +13,11 @@ lazy from collections.abc import (
 )
 
 from librarian.core import declared_reads, selection
+from librarian.core.declarations import AlwaysRuns
 from librarian.core.holds import Aspect, Commit, Read, read_digests, unit_key
 from librarian.core.keys import Key, Part, Version
 from librarian.core.outcomes import Failed, Finding, Observed, Passed
+from librarian.core.reaches import Unindexed
 from librarian.core.recordings import file_cases
 from librarian.core.selection import (
     Exactly,
@@ -23,6 +25,8 @@ from librarian.core.selection import (
     Settings,
     Under,
     Union,
+    UnknownName,
+    Unparsed,
     unparsed_in,
 )
 from librarian.core.symbols import (
@@ -43,6 +47,7 @@ from librarian.core.tree import (
     SEPARATOR,
     Directory,
     File,
+    NotADirectory,
     RepoPath,
     Role,
     Untracked,
@@ -67,6 +72,7 @@ from librarian.core.units import (
     Tool,
     ToolName,
     Unit,
+    Unsupported,
     Whole,
 )
 from librarian.shell.infrastructure.notes import OUTCOME_REVISION, OUTCOME_SCOPE
@@ -765,17 +771,50 @@ def units_of(found: Sequence[Grown]) -> FrozenList[Unit]:
     )
 
 
-def keyed_of(each: Grown, *, keys: Mapping[Unit, object]) -> Keyed:
+def missing_key(response: object, *, explicit_inputs: bool) -> str | None:
+    match response:
+        case str() | AlwaysRuns():
+            return None
+        case None if explicit_inputs:
+            return "a declared input could not be read or parsed"
+        case None:
+            return "librarian returned no key"
+        case (
+            UnknownName()
+            | Unparsed()
+            | Unindexed()
+            | Untracked()
+            | NotADirectory()
+            | Unsupported()
+        ):
+            return str(response)
+        case _:
+            return (
+                f"librarian returned {type(response).__name__} instead of a key"
+            )
+
+
+def keyed_of(
+    each: Grown, *, check: str, keys: Mapping[Unit, object]
+) -> Keyed | str:
     found = FrozenOrderedDict(
-        (unit, key)
-        for unit in units_of((each,))
-        if isinstance(key := keys.get(unit), str)
+        (unit, keys.get(unit)) for unit in units_of((each,))
     )
-    complete = bool(found) and len(found) == len(each.checks)
+    for response in found.values():
+        if cause := missing_key(
+            response, explicit_inputs=each.inputs is not None
+        ):
+            return (
+                f"{check} [{each.scope}]: {cause};"
+                " fix: correct the inputs and refresh librarian"
+            )
+    complete = all(isinstance(key, str) for key in found.values())
     return Keyed(
         scope=each.scope,
         keys=FrozenOrderedDict(
-            (unit, Key(key)) for unit, key in found.items() if complete
+            (unit, Key(key))
+            for unit, key in found.items()
+            if complete and isinstance(key, str)
         ),
     )
 
@@ -802,6 +841,27 @@ def command_keys(
     )
 
 
+def empty_plan(checking: Checking, *, growing: Growing) -> str | None:
+    grain = checking.units.grain
+    files = files_of(grain, checking=checking, growing=growing)
+    match grain:
+        case PerPart():
+            scope = named(whole_of(grain, part=growing.part))
+        case PerMutant():
+            subjects = mutants_in(files, keys=growing.keys, kinds=grain.kinds)
+            if not subjects:
+                return None
+            scope = named(subjects[0])
+        case _:
+            if not files:
+                return None
+            scope = str(files[0].path)
+    return (
+        f"{checking.check} [{scope}]: no units were planned for matching subjects;"
+        " fix: correct the check's unit declaration"
+    )
+
+
 def keyed(checkings: Sequence[Checking], *, growing: Growing) -> Batch:
     found = FrozenOrderedDict(
         (checking.check, grown(checking, growing=growing))
@@ -825,16 +885,42 @@ def keyed(checkings: Sequence[Checking], *, growing: Growing) -> Batch:
         ).items()
     )
     combined = keys | declared
+    planned = FrozenOrderedDict(
+        (
+            check,
+            FrozenList(
+                keyed_of(each, check=check, keys=combined) for each in grew
+            ),
+        )
+        for check, grew in known.items()
+    )
     return Batch(
         keyed=FrozenOrderedDict(
-            (check, FrozenList(keyed_of(each, keys=combined) for each in grew))
-            for check, grew in known.items()
+            (
+                check,
+                FrozenList(each for each in scopes if isinstance(each, Keyed)),
+            )
+            for check, scopes in planned.items()
         ),
-        unknown=FrozenList(
-            each.line()
-            for each in found.values()
-            if isinstance(each, Unknown | Unnamed)
-        ),
+        unknown=FrozenList((
+            *(
+                each.line()
+                for each in found.values()
+                if isinstance(each, Unknown | Unnamed)
+            ),
+            *(
+                each
+                for scopes in planned.values()
+                for each in scopes
+                if isinstance(each, str)
+            ),
+            *(
+                error
+                for checking in checkings
+                if known.get(checking.check) == ()
+                and (error := empty_plan(checking, growing=growing)) is not None
+            ),
+        )),
     )
 
 
