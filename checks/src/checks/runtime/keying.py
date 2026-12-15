@@ -6,7 +6,7 @@ from typing import NamedTuple, final
 lazy from collections.abc import Sequence
 
 from std.collections import FrozenList, FrozenOrderedSet
-from std.record import record
+from std.record import stateful
 from std.result import Err, Ok, Result, collected
 
 from checks.plan.command_checks import CHECKS_TOML, load, nameable
@@ -19,7 +19,7 @@ lazy from checks.runtime.package import Run
 
 
 @final
-@record
+@stateful
 class Declared:
     toolchain: str
     checks: FrozenList[Check]

@@ -71,7 +71,7 @@ from librarian.core.units import (
 )
 from librarian.shell.interfaces.library import Keys
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
-from std.record import record
+from std.record import record, stateful
 lazy from librarian.core.keys import KeyingRefused
 lazy from librarian.core.outcomes import Outcome
 lazy from librarian.core.selection import Selection
@@ -121,7 +121,7 @@ class NoLibrarian:
 
 
 @final
-@record
+@stateful
 class Opened:
     keys: Keys
     part: Part
@@ -138,7 +138,7 @@ class Observations(Enum):
 
 
 @final
-@record
+@stateful
 class Checking:
     check: str
     units: Units
@@ -634,7 +634,7 @@ def whole_of(grain: PerPart, *, part: Part) -> Subject:
 
 
 @final
-@record
+@stateful
 class Growing:
     keys: Keys
     part: Part
@@ -914,7 +914,7 @@ def owner_at(
 
 
 @final
-@record
+@stateful
 class Observing:
     grain: Grain
     verdict: values.Verdict

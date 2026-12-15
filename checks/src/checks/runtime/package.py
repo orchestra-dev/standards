@@ -1,11 +1,11 @@
 from dataclasses import field
 from functools import partial
 from importlib.metadata import entry_points
-from typing import Final, Protocol, TypedDict, Unpack, final
+from typing import Final, Protocol, TypedDict, Unpack, final, override
 lazy from collections.abc import Callable, Iterable, Mapping
 
 from std.collections import FrozenList, FrozenOrderedDict
-from std.record import record
+from std.record import record, stateful
 from std.result import Err, Ok, Result
 from std.schema import Malformed
 
@@ -107,15 +107,32 @@ class Formats(Protocol):
 
 
 @final
-@record
+@stateful
 class Formatter:
     pin: PinName
     configs: FrozenList[str]
     format: Formats
 
+    def _bindings(self) -> tuple[object, ...]:
+        return (
+            self.pin,
+            self.configs,
+            self.format,
+        )
+
+    @override
+    def __eq__(self, other: object) -> bool:
+        if isinstance(other, Formatter):
+            return self._bindings() == other._bindings()
+        return NotImplemented
+
+    @override
+    def __hash__(self) -> int:
+        return hash(self._bindings())
+
 
 @final
-@record
+@stateful
 class Readers:
     parse: Parse
     findings: Findings
@@ -123,7 +140,7 @@ class Readers:
 
 
 @final
-@record
+@stateful
 class Package:
     language: str
     files: Files
@@ -136,6 +153,31 @@ class Package:
     teaching: Callable[[str], Teaching] = untaught
     cores: Cores = coreless
     formatter: Formatter | None = None
+
+    def _bindings(self) -> tuple[object, ...]:
+        return (
+            self.language,
+            self.files,
+            self.tools,
+            self.checks,
+            self.toolchain,
+            self.packages,
+            self.unready,
+            self.command_check_scope,
+            self.teaching,
+            self.cores,
+            self.formatter,
+        )
+
+    @override
+    def __eq__(self, other: object) -> bool:
+        if isinstance(other, Package):
+            return self._bindings() == other._bindings()
+        return NotImplemented
+
+    @override
+    def __hash__(self) -> int:
+        return hash(self._bindings())
 
 
 type Loader = Callable[[], Result[Package, Malformed]]
@@ -169,7 +211,7 @@ def languages() -> FrozenOrderedDict[str, Loader]:
 
 
 @final
-@record
+@stateful
 class Run:
     package: Package
     selection: Selection
