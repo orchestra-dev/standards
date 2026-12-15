@@ -185,8 +185,8 @@ def oxlint_config(
 @final
 @record
 class StrykerFields:
-    mutate: ReadableSequence[str] = ()
-    vitest: ReadableMapping[str, JsonValue] = field(
+    mutate: FrozenList[str] = FrozenList()
+    vitest: FrozenOrderedDict[str, JsonValue] = field(
         default_factory=FrozenOrderedDict[str, JsonValue],
     )
     in_place: bool = False
@@ -197,12 +197,10 @@ class StrykerFields:
 class StrykerConfig:
     fields: StrykerFields
     mutate: FrozenList[str]
-    vitest: ReadableMapping[str, JsonValue]
+    vitest: FrozenOrderedDict[str, JsonValue]
 
 
-type LayerMaps = ReadableMapping[
-    str, Result[ReadableSequence[Mapped], Malformed]
-]
+type LayerMaps = FrozenOrderedDict[str, Result[FrozenList[Mapped], Malformed]]
 
 STRYKER_FIELDS: Final[Schema[StrykerFields]] = Schema(name="StrykerFields")
 
@@ -313,10 +311,10 @@ class StrykerSetup:
     layer_maps: LayerMaps = field(
         default_factory=FrozenOrderedDict[
             str,
-            "Result[ReadableSequence[Mapped], Malformed]",
+            "Result[FrozenList[Mapped], Malformed]",
         ],
     )
-    mutate: ReadableSequence[str] = ()
+    mutate: FrozenList[str] = FrozenList()
 
 
 def stryker_config(

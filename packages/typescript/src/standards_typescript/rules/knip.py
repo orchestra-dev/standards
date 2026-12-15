@@ -94,7 +94,7 @@ class WorkspaceFields:
 @record
 class KnipFields:
     entry: FrozenList[str] = FrozenList()
-    workspaces: ReadableMapping[str, WorkspaceFields] = field(
+    workspaces: FrozenOrderedDict[str, WorkspaceFields] = field(
         default_factory=FrozenOrderedDict[str, WorkspaceFields],
     )
     ignore: FrozenList[str] = FrozenList()

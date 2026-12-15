@@ -8,7 +8,6 @@ from std.collections import FrozenList, FrozenOrderedDict
 from std.record import record
 from std.result import Err, Ok, Result
 from std.schema import JsonValue, Malformed
-lazy from checks.base.collections import ReadableMapping, ReadableSequence
 
 type RuleSetting = JsonValue
 type Severity = Literal["off", "allow", "warn", "error", "deny"]
@@ -42,8 +41,8 @@ def oxlint_rank(severity: Severity) -> int:
 @final
 @record
 class OxlintOverride:
-    files: ReadableSequence[Glob | InvalidGlob] = ()
-    rules: ReadableMapping[str, RuleSetting] = field(
+    files: FrozenList[Glob | InvalidGlob] = FrozenList()
+    rules: FrozenOrderedDict[str, RuleSetting] = field(
         default_factory=FrozenOrderedDict[str, RuleSetting],
     )
 
@@ -51,25 +50,25 @@ class OxlintOverride:
 @final
 @record
 class OxlintConfig:
-    categories: ReadableMapping[str, JsonValue] = field(
+    categories: FrozenOrderedDict[str, JsonValue] = field(
         default_factory=FrozenOrderedDict[str, JsonValue],
     )
-    rules: ReadableMapping[str, RuleSetting] = field(
+    rules: FrozenOrderedDict[str, RuleSetting] = field(
         default_factory=FrozenOrderedDict[str, RuleSetting],
     )
-    overrides: ReadableSequence[OxlintOverride] = ()
-    options: ReadableMapping[str, JsonValue] = field(
+    overrides: FrozenList[OxlintOverride] = FrozenList()
+    options: FrozenOrderedDict[str, JsonValue] = field(
         default_factory=FrozenOrderedDict[str, JsonValue],
     )
-    ignore_patterns: ReadableSequence[str] = ()
+    ignore_patterns: FrozenList[str] = FrozenList()
 
 
 @final
 @record
 class OxlintInspection:
     extends_standard: bool
-    project: ReadableSequence[OxlintConfig] = ()
-    standard: ReadableSequence[OxlintConfig] = ()
+    project: FrozenList[OxlintConfig] = FrozenList()
+    standard: FrozenList[OxlintConfig] = FrozenList()
 
 
 def severity(value: JsonValue) -> Severity | None:
@@ -168,6 +167,6 @@ def oxlint_config_of(
 @final
 @record
 class TsConfig:
-    compiler_options: ReadableMapping[str, JsonValue] = field(
+    compiler_options: FrozenOrderedDict[str, JsonValue] = field(
         default_factory=FrozenOrderedDict[str, JsonValue],
     )

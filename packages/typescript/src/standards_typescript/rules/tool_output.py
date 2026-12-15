@@ -9,7 +9,7 @@ from std.collections import FrozenList, FrozenOrderedDict
 from std.record import record
 from std.result import Err, Ok, Result
 from std.schema import Malformed
-lazy from checks.base.collections import ReadableMapping, ReadableSequence
+lazy from checks.base.collections import ReadableSequence
 
 COMPILED: Final = re.compile(
     r"(?:(?P<path>.+)\((?P<line>\d+),\d+\): )?error (?P<rule>TS\d+): (?P<message>.*)",
@@ -68,7 +68,7 @@ class KnipSymbol:
 @record
 class KnipRow:
     file: PurePosixPath
-    issues: ReadableMapping[str, FrozenList[FrozenList[KnipSymbol]]]
+    issues: FrozenOrderedDict[str, FrozenList[FrozenList[KnipSymbol]]]
 
 
 def line_number(found: Match[str]) -> int | None:

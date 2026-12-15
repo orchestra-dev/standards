@@ -6,7 +6,6 @@ from checks.base.mutation import Fate, Tally, tallied
 from checks.base.values import Finding, normalized
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.record import record
-lazy from checks.base.collections import ReadableSequence
 
 UNSCORED: Final = FrozenOrderedDict.of({
     "Survived": "survived",
@@ -44,7 +43,7 @@ class Line:
 class VitestCase:
     full_name: str
     status: str
-    failure_messages: ReadableSequence[str] = ()
+    failure_messages: FrozenList[str] = FrozenList()
     location: Line | None = None
 
 
@@ -53,7 +52,7 @@ class VitestCase:
 class VitestFile:
     name: str
     status: str
-    assertion_results: ReadableSequence[VitestCase]
+    assertion_results: FrozenList[VitestCase]
     message: str = ""
 
 
@@ -75,7 +74,7 @@ class StrykerMutant:
 @final
 @record
 class StrykerFile:
-    mutants: ReadableSequence[StrykerMutant]
+    mutants: FrozenList[StrykerMutant]
 
 
 def first_line(text: str) -> str:

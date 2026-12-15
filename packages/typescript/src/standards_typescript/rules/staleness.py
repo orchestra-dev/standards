@@ -43,7 +43,7 @@ class Diagnostic:
 @final
 @record
 class LintReport:
-    diagnostics: ReadableSequence[Diagnostic]
+    diagnostics: FrozenList[Diagnostic]
 
 
 def result(issues: ReadableSequence[Issue]) -> Outcome:
@@ -123,7 +123,7 @@ class LintRule:
 class LintAudit:
     main: Audit
     imports: Audit | None = None
-    untyped_rules: Result[ReadableSequence[LintRule], Malformed] | None = None
+    untyped_rules: Result[FrozenList[LintRule], Malformed] | None = None
 
 
 def lint_entries(

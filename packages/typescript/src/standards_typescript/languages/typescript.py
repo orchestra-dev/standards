@@ -11,6 +11,7 @@ from typing import Final, NotRequired, TypedDict, TypeIs, assert_never, final
 lazy from collections.abc import Callable, Iterable
 
 from checks.base import package_json
+from checks.base.collections import ReadableMapping
 from checks.base.exceptions import UNUSED
 from checks.base.git_index import listed, project, project_entries
 from checks.base.package_json import (
@@ -95,7 +96,7 @@ from std.record import record
 from std.result import Err, Ok, Result, failing
 from std.runtime import run
 from std.schema import JsonValue, Malformed
-lazy from checks.base.collections import ReadableMapping, ReadableSequence
+lazy from checks.base.collections import ReadableSequence
 lazy from checks.base.git_index import File
 lazy from checks.plan.declaration import Definition
 lazy from checks.runtime.schemas import Decoders
@@ -495,7 +496,7 @@ def lock_of(document: ToolsLock) -> Lock:
     packages = document.get("packages")
     root = packages.get("", LockedPackage())
     return Lock(
-        declared=root.get("dependencies", EMPTY_MAPPING),
+        declared=FrozenOrderedDict.of(root.get("dependencies", EMPTY_MAPPING)),
         resolved=FrozenOrderedDict(
             (path.removeprefix(NODE_MODULES), version)
             for path, package in packages.items()
@@ -586,16 +587,14 @@ class KnipJson(TypedDict, extra_items=JsonValue):
     issues: list[KnipFile]
 
 
-def knip_item(item: KnipItem | Iterable[KnipItem]) -> TypeIs[KnipItem]:
-    return isinstance(item, dict)
+def knip_items(
+    item: KnipItem | Iterable[KnipItem],
+) -> TypeIs[Iterable[KnipItem]]:
+    return not isinstance(item, ReadableMapping)
 
 
 def knip_group(item: KnipItem | Iterable[KnipItem]) -> FrozenList[KnipSymbol]:
-    symbols: Iterable[KnipItem]
-    if knip_item(item):
-        symbols = (item,)
-    else:
-        symbols = item
+    symbols = item if knip_items(item) else (item,)
     return FrozenList(
         KnipSymbol(
             name=symbol.get("name"),
@@ -1980,9 +1979,9 @@ def layer_maps_at(
     root: str,
     *,
     paths: Iterable[str],
-) -> FrozenOrderedDict[str, Result[ReadableSequence[Mapped], Malformed]]:
+) -> FrozenOrderedDict[str, Result[FrozenList[Mapped], Malformed]]:
     return FrozenOrderedDict(
-        (path, decoded_json(text, list[Mapped]))
+        (path, decoded_json(text, FrozenList[Mapped]))
         for path, text in texts(root, paths=paths).items()
     )
 

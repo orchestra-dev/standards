@@ -45,18 +45,20 @@ class InspectionDocument(TypedDict, extra_items=JsonValue):
 def oxlint_override(document: OverrideDocument) -> OxlintOverride:
     return OxlintOverride(
         files=FrozenList(map(parse_glob, document.get("files", ()))),
-        rules=document.get("rules", EMPTY_MAPPING),
+        rules=FrozenOrderedDict.of(document.get("rules", EMPTY_MAPPING)),
     )
 
 
 def oxlint_config(document: OxlintDocument) -> OxlintConfig:
     return OxlintConfig(
-        categories=document.get("categories", EMPTY_MAPPING),
-        rules=document.get("rules", EMPTY_MAPPING),
+        categories=FrozenOrderedDict.of(
+            document.get("categories", EMPTY_MAPPING)
+        ),
+        rules=FrozenOrderedDict.of(document.get("rules", EMPTY_MAPPING)),
         overrides=FrozenList(
             map(oxlint_override, document.get("overrides", ())),
         ),
-        options=document.get("options", EMPTY_MAPPING),
+        options=FrozenOrderedDict.of(document.get("options", EMPTY_MAPPING)),
         ignore_patterns=FrozenList(document.get("ignorePatterns", ())),
     )
 
@@ -110,7 +112,7 @@ class StrykerDocument(TypedDict, total=False, extra_items=JsonValue):
 def stryker_fields(document: StrykerDocument) -> StrykerFields:
     return StrykerFields(
         mutate=FrozenList(document.get("mutate", ())),
-        vitest=document.get("vitest", EMPTY_MAPPING),
+        vitest=FrozenOrderedDict.of(document.get("vitest", EMPTY_MAPPING)),
         in_place=document.get("inPlace", False),
     )
 
@@ -121,7 +123,9 @@ class TsConfigDocument(TypedDict, total=False, extra_items=JsonValue):
 
 def ts_config(document: TsConfigDocument) -> TsConfig:
     return TsConfig(
-        compiler_options=document.get("compilerOptions", EMPTY_MAPPING),
+        compiler_options=FrozenOrderedDict.of(
+            document.get("compilerOptions", EMPTY_MAPPING)
+        ),
     )
 
 
