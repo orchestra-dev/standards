@@ -1,11 +1,9 @@
-lazy from collections.abc import Mapping
-
 import pytest
 from checks.base.exceptions import ExceptedSources, Exceptions, Issue
 from checks.languages.shared import sources_of
 from standards_testkit.fixes import assert_each_names_the_fix
 from standards_testkit.helpers import load
-from std.collections import FrozenList, FrozenOrderedDict
+from std.collections import FrozenList, FrozenOrderedDict, ReadableMapping
 
 from standards_typescript.languages.typescript import STANDARD_POLICY
 from standards_typescript.rules.policy import (
@@ -24,7 +22,7 @@ def silences(marker: str, tool: str) -> str:
 
 
 def found(
-    texts: Mapping[str, str],
+    texts: ReadableMapping[str, str],
     exceptions: Exceptions,
 ) -> FrozenList[Issue]:
     issues = FrozenList(
