@@ -280,7 +280,6 @@ def test_a_partial_recording_still_plans_every_test_of_the_file(
     )
 
 
-
 def test_renaming_a_file_changes_only_its_file_rule_keys(root: Path) -> None:
     original = opened(root / "project", root=root)
     assert isinstance(original, Opened)
