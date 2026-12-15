@@ -147,12 +147,12 @@ def test_the_ignored_files_of_a_project_are_named_from_its_folder(
     write(root, files=FrozenOrderedDict.of({".gitignore": "*.log\n"}))
     whole = ok(worktree(str(root)))
     part = ok(worktree(str(root / "part")))
-    assert project_ignored(whole) == (
+    assert FrozenList(project_ignored(whole)) == (
         "other/kept.log",
         "part/kept.log",
         "top.log",
     )
-    assert project_ignored(part) == ("kept.log",)
+    assert FrozenList(project_ignored(part)) == ("kept.log",)
 
 
 def test_a_project_without_workflows_skips_the_workflows_check(

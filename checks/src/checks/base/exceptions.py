@@ -494,8 +494,8 @@ def repeated(entries: Iterable[ExceptionEntry]) -> Iterator[Issue]:
 
 def unused_by_name(
     entries: Iterable[ExceptionEntry],
-) -> FrozenList[ExceptionEntry]:
-    return FrozenList(
+) -> Iterator[ExceptionEntry]:
+    return (
         entry
         for entry in entries
         if not entry.whole_path() and entry.rule == UNUSED

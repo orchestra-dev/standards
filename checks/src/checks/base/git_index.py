@@ -61,8 +61,8 @@ def project_ignored(taken: Snapshot) -> Iterator[str]:
     )
 
 
-def project(taken: Snapshot) -> FrozenList[Entry]:
-    return FrozenList(
+def project(taken: Snapshot) -> Iterator[Entry]:
+    return (
         replace(entry, path=entry.path.removeprefix(taken.prefix))
         for entry in taken.worktree
         if entry.path.startswith(taken.prefix)

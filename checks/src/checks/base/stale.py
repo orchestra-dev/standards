@@ -73,8 +73,8 @@ def stale_exceptions(
     found: ReadableSequence[Finding] = (),
     unchecked: ReadableSequence[str] = (),
     rule: str | None = None,
-) -> FrozenList[Issue]:
-    return FrozenList(
+) -> Iterator[Issue]:
+    return (
         Issue(
             location=f"{EXCEPTIONS} ({written(entry)})",
             message=message,
@@ -116,14 +116,15 @@ def shown(finding: values.Finding) -> str:
 def reported(
     found: ReadableSequence[values.Finding],
     *,
-    stale: ReadableSequence[Issue] = (),
+    stale: Iterable[Issue] = (),
     passing: str = "All checks passed",
 ) -> Outcome:
+    issues = FrozenList(stale)
     outcome = summarized(
-        FrozenList((*map(shown, found), *map(issue_line, stale))),
+        FrozenList((*map(shown, found), *map(issue_line, issues))),
         passing=passing,
     )
     return replace(
         outcome,
-        findings=FrozenList((*found, *map(stale_finding, stale))),
+        findings=FrozenList((*found, *map(stale_finding, issues))),
     )
