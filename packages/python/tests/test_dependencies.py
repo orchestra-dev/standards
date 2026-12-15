@@ -18,7 +18,7 @@ from standards_python.rules.dependencies import (
     python_entries,
     requirement,
 )
-from standards_python.rules.pyproject import UvSource
+from standards_python.rules.pyproject import GitSource, UvSource
 from tests.texts import (
     dependency_roots,
     entry_points,
@@ -61,7 +61,7 @@ own = { workspace = true }
     member = '[tool.uv.sources]\nOwn = { path = "../own" }\n'
     assert inherited_sources(member, root, "../..") == (
         UvSource(name="own", path=PurePosixPath("../own")),
-        UvSource(name="shared-lib", git=True),
+        UvSource(name="shared-lib", git=GitSource.GIT),
         UvSource(name="near", path=PurePosixPath("../../libs/near")),
     )
 

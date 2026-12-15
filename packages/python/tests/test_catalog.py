@@ -1,3 +1,4 @@
+from enum import Enum, auto
 from typing import Final
 
 import pytest
@@ -10,23 +11,30 @@ from standards_python.rules.catalog import PYTHON_RULES, python_rule_is_known
 RULES: Final = (RuleKey(rule_id=RuleId("bare-except")),)
 
 
+class RuleAvailability(Enum):
+    KNOWN = auto()
+    UNKNOWN = auto()
+
+
 @pytest.mark.parametrize(
-    ("rule", "expected"),
+    ("rule", "availability"),
     FrozenList((
-        ("STR001", True),
-        ("STR002:Reader.read", True),
-        ("STR003", False),
-        ("bare-except", True),
-        ("print-call", False),
-        ("E501", True),
+        ("STR001", RuleAvailability.KNOWN),
+        ("STR002:Reader.read", RuleAvailability.KNOWN),
+        ("STR003", RuleAvailability.UNKNOWN),
+        ("bare-except", RuleAvailability.KNOWN),
+        ("print-call", RuleAvailability.UNKNOWN),
+        ("E501", RuleAvailability.KNOWN),
     )),
 )
 def test_a_python_rule_is_known_by_its_code_or_its_rule_rule(
     rule: str,
     *,
-    expected: bool,
+    availability: RuleAvailability,
 ) -> None:
-    assert python_rule_is_known(rule, defined=RULES) is expected
+    assert python_rule_is_known(rule, defined=RULES) is (
+        availability is RuleAvailability.KNOWN
+    )
 
 
 @pytest.mark.parametrize(

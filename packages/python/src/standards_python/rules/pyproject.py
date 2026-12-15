@@ -1,4 +1,5 @@
 from dataclasses import field
+from enum import Enum, auto
 from pathlib import PurePosixPath
 from typing import Final, final
 
@@ -10,6 +11,31 @@ from std.schema import JsonValue, Malformed
 lazy from checks.base.modules import ModuleName
 
 type Ignores = FrozenOrderedDict[str, FrozenList[str]]
+
+
+class RuffRules(Enum):
+    STABLE = auto()
+    PREVIEW = auto()
+
+
+class LayerCoverage(Enum):
+    PARTIAL = auto()
+    EXHAUSTIVE = auto()
+
+
+class WorkspaceSource(Enum):
+    EXTERNAL = auto()
+    MEMBER = auto()
+
+
+class GitSource(Enum):
+    OTHER = auto()
+    GIT = auto()
+
+
+class VultureConfiguration(Enum):
+    ABSENT = auto()
+    DECLARED = auto()
 
 
 @final
@@ -33,7 +59,7 @@ class Ruff:
     lint: RuffLint = field(default_factory=RuffLint)
     exclude: FrozenList[str] = field(default_factory=FrozenList)
     extend_exclude: FrozenList[str] = field(default_factory=FrozenList)
-    preview: bool = False
+    preview: RuffRules = RuffRules.STABLE
 
 
 @final
@@ -60,7 +86,7 @@ class Mutmut:
 @record
 class ImportContract:
     kind: str | None = None
-    exhaustive: bool = False
+    exhaustive: LayerCoverage = LayerCoverage.PARTIAL
     containers: FrozenList[ModuleName] = field(default_factory=FrozenList)
     layers: FrozenList[str] = field(default_factory=FrozenList)
 
@@ -78,8 +104,8 @@ class ImportLinter:
 class UvSource:
     name: str
     path: PurePosixPath | None = None
-    workspace: bool = False
-    git: bool = False
+    workspace: WorkspaceSource = WorkspaceSource.EXTERNAL
+    git: GitSource = GitSource.OTHER
 
 
 @final
@@ -100,7 +126,7 @@ class PythonTools:
     pytest_addopts: FrozenList[str] = field(default_factory=FrozenList)
     mutmut: Mutmut = field(default_factory=Mutmut)
     import_linter: ImportLinter = field(default_factory=ImportLinter)
-    vulture: bool = False
+    vulture: VultureConfiguration = VultureConfiguration.ABSENT
     uv_sources: FrozenList[UvSource] = field(default_factory=FrozenList)
 
 

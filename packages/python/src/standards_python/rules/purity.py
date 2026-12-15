@@ -479,13 +479,13 @@ class ApiInput:
 def api_inputs(
     body: Sequence[stmt],
     *,
-    in_class: bool = False,
+    owner: ClassDef | None = None,
 ) -> Iterator[ApiInput]:
     for node in body:
-        yield from api_input(node, in_class=in_class)
+        yield from api_input(node, owner=owner)
 
 
-def api_input(node: stmt, *, in_class: bool) -> Iterator[ApiInput]:
+def api_input(node: stmt, *, owner: ClassDef | None) -> Iterator[ApiInput]:
     if isinstance(node, FunctionDef) and is_public(node.name):
         yield ApiInput(
             name=node.name,
@@ -501,9 +501,9 @@ def api_input(node: stmt, *, in_class: bool) -> Iterator[ApiInput]:
             node=node,
             annotations=FrozenList(bounds(node)),
         )
-        yield from api_inputs(node.body, in_class=True)
+        yield from api_inputs(node.body, owner=node)
     elif (
-        in_class
+        owner is not None
         and isinstance(node, AnnAssign)
         and isinstance(node.target, Name)
         and is_public(node.target.id)

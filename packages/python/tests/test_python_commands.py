@@ -7,6 +7,7 @@ from std.collections import FrozenList, FrozenOrderedDict
 
 from standards_python.rules.commands import (
     IMPORTS,
+    ImportEnvironment,
     conftests,
     import_linter,
     release_arguments,
@@ -25,32 +26,34 @@ def test_conftests_are_the_tracked_files_named_conftest() -> None:
 
 
 @pytest.mark.parametrize(
-    ("texts", "profiled"),
+    ("texts", "profile_arguments"),
     FrozenList((
-        ((), False),
-        (("settings.register_profile('full')\n",), False),
-        (("x = 1\n", 'settings.register_profile(\n    "full",\n)\n'), False),
+        ((), ()),
+        (("settings.register_profile('full')\n",), ()),
+        (("x = 1\n", 'settings.register_profile(\n    "full",\n)\n'), ()),
         (
             (
                 "x = 1\n",
                 'settings.register_profile(  "full", max_examples=9)\n',
             ),
-            True,
+            ("--hypothesis-profile=full",),
         ),
-        (('register_profile("fast")\nregister_profile("full")\n',), True),
+        (
+            ('register_profile("fast")\nregister_profile("full")\n',),
+            ("--hypothesis-profile=full",),
+        ),
     )),
 )
 def test_release_tests_run_every_marker_and_the_full_profile_when_registered(
     texts: Sequence[str],
     *,
-    profiled: bool,
+    profile_arguments: Sequence[str],
 ) -> None:
-    full = ("--hypothesis-profile=full",) if profiled else ()
-    assert release_arguments(texts) == ("-m", "", *full)
+    assert release_arguments(texts) == ("-m", "", *profile_arguments)
 
 
 def test_import_linter_runs_in_the_locked_environment() -> None:
-    assert import_linter(PINS, locked=True) == (
+    assert import_linter(PINS, environment=ImportEnvironment.LOCKED) == (
         "uv",
         "run",
         "--frozen",
@@ -63,7 +66,7 @@ def test_import_linter_runs_in_the_locked_environment() -> None:
 
 def test_import_linter_without_a_lock_runs_the_pinned_tool() -> None:
     pins = pinned(FrozenOrderedDict.of({"IMPORT_LINTER": "2.5"}))
-    assert import_linter(pins, locked=False) == (
+    assert import_linter(pins, environment=ImportEnvironment.ISOLATED) == (
         "uvx",
         "-q",
         "--from",

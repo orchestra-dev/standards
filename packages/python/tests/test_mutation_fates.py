@@ -1,3 +1,4 @@
+from enum import Enum, auto
 from json import dumps
 from pathlib import Path, PurePosixPath
 from typing import Final
@@ -5,6 +6,7 @@ from typing import Final
 import pytest
 from checks.base.mutation import (
     KilledBy,
+    MutationKeying,
     MutationPlan,
     MutationSelection,
     Tally,
@@ -45,11 +47,18 @@ def definition() -> Definition:
     )
 
 
-@pytest.mark.parametrize("native", FrozenList((True, False)))
+class MembershipOrigin(Enum):
+    NATIVE = auto()
+    RECORDED = auto()
+
+
+@pytest.mark.parametrize(
+    "origin", FrozenList((MembershipOrigin.NATIVE, MembershipOrigin.RECORDED))
+)
 def test_work_selects_protocol_string_mutants_without_kept_fates(
     tmp_path: Path,
     *,
-    native: bool,
+    origin: MembershipOrigin,
 ) -> None:
     names = FrozenList(f"app.x_f__mutmut_{n}" for n in range(1, 4))
     survived, killed, stale = names
@@ -82,7 +91,7 @@ def test_work_selects_protocol_string_mutants_without_kept_fates(
     )
 
     def planned(selection: MutationSelection) -> MutationPlan:
-        assert not selection.defer_keys
+        assert selection.keying is MutationKeying.IMMEDIATE
         assert FrozenList(each.key for each in selection.candidates) == names
         assert selection.effective == FrozenOrderedDict(
             (key, ("tests/test_app.py::test_value",)) for key in names
@@ -106,7 +115,7 @@ def test_work_selects_protocol_string_mutants_without_kept_fates(
             plan_mutations=planned,
             coverage=(
                 CoverageMembership(native=membership)
-                if native
+                if origin is MembershipOrigin.NATIVE
                 else CoverageMembership(recorded=membership)
             ),
         )

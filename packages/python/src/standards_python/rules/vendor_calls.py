@@ -18,6 +18,7 @@ from ast import (
     parse,
     walk,
 )
+from enum import Enum, auto
 from typing import Final
 lazy from collections.abc import Container, Iterator, Mapping, Sequence
 
@@ -124,40 +125,60 @@ def entry_point(node: If) -> bool:
             return False
 
 
-def calls_within(nodes: Sequence[AST], *, guarded: bool) -> Iterator[Call]:
+class CallProtection(Enum):
+    GUARDED = auto()
+    UNGUARDED = auto()
+
+
+def calls_within(
+    nodes: Sequence[AST], *, protection: CallProtection
+) -> Iterator[Call]:
     for node in nodes:
-        yield from unguarded_calls(node, guarded=guarded)
+        yield from unguarded_calls(node, protection=protection)
 
 
-def tried_calls(node: Try | TryStar, *, guarded: bool) -> Iterator[Call]:
-    yield from calls_within(node.body, guarded=guarded or bool(node.handlers))
+def tried_calls(
+    node: Try | TryStar, *, protection: CallProtection
+) -> Iterator[Call]:
+    yield from calls_within(
+        node.body,
+        protection=CallProtection.GUARDED if node.handlers else protection,
+    )
     yield from calls_within(
         (*node.handlers, *node.orelse, *node.finalbody),
-        guarded=guarded,
+        protection=protection,
     )
 
 
-def deferred_calls(node: Function, *, guarded: bool) -> Iterator[Call]:
+def deferred_calls(
+    node: Function, *, protection: CallProtection
+) -> Iterator[Call]:
     later = node.body if isinstance(node.body, list) else (node.body,)
     for child in iter_child_nodes(node):
         deferred = any(child is statement for statement in later)
-        yield from unguarded_calls(child, guarded=guarded and not deferred)
+        yield from unguarded_calls(
+            child,
+            protection=CallProtection.UNGUARDED if deferred else protection,
+        )
 
 
-def unguarded_calls(node: AST, *, guarded: bool) -> Iterator[Call]:
+def unguarded_calls(node: AST, *, protection: CallProtection) -> Iterator[Call]:
     match node:
         case Try() | TryStar():
-            yield from tried_calls(node, guarded=guarded)
+            yield from tried_calls(node, protection=protection)
         case FunctionDef() | AsyncFunctionDef() | Lambda():
-            yield from deferred_calls(node, guarded=guarded)
+            yield from deferred_calls(node, protection=protection)
         case If() if entry_point(node):
-            yield from calls_within(node.orelse, guarded=guarded)
+            yield from calls_within(node.orelse, protection=protection)
         case _:
-            if isinstance(node, Call) and not guarded:
+            if (
+                isinstance(node, Call)
+                and protection is CallProtection.UNGUARDED
+            ):
                 yield node
             yield from calls_within(
                 FrozenList(iter_child_nodes(node)),
-                guarded=guarded,
+                protection=protection,
             )
 
 
@@ -186,7 +207,7 @@ def file_findings(
 ) -> Iterator[Finding]:
     tree = parse(text, filename=path)
     names = vendor_names(tree, known=known)
-    for call in unguarded_calls(tree, guarded=True):
+    for call in unguarded_calls(tree, protection=CallProtection.GUARDED):
         if module := names.get(top_of(dotted(call.func) or "")):
             yield unguarded(call, module=module)
 

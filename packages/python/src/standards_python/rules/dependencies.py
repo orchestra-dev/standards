@@ -17,8 +17,10 @@ lazy from std.schema import Malformed
 from standards_python.rules.catalog import PYTHON_CODE
 from standards_python.rules.pyproject import (
     GitPin,
+    GitSource,
     Pyproject,
     UvSource,
+    WorkspaceSource,
     load_pyproject,
 )
 
@@ -79,7 +81,9 @@ def dependency_roots(
 
 
 def git_sourced(pyproject: Pyproject) -> FrozenList[str]:
-    return FrozenList(entry.name for entry in sourced(pyproject) if entry.git)
+    return FrozenList(
+        entry.name for entry in sourced(pyproject) if entry.git is GitSource.GIT
+    )
 
 
 def pinned(name: str, *, source: str) -> GitPin | None:
@@ -99,13 +103,16 @@ def git_manifest(pin: GitPin) -> str:
 
 
 def workspace_sourced(pyproject: Pyproject) -> bool:
-    return any(entry.workspace for entry in sourced(pyproject))
+    return any(
+        entry.workspace is WorkspaceSource.MEMBER
+        for entry in sourced(pyproject)
+    )
 
 
 def source_root(entry: UvSource, *, member: str | None) -> Iterator[str]:
     if entry.path is not None:
         yield entry.path.as_posix()
-    elif entry.workspace and member is not None:
+    elif entry.workspace is WorkspaceSource.MEMBER and member is not None:
         yield member
 
 
@@ -119,7 +126,9 @@ def path_sources(pyproject: Pyproject) -> FrozenList[tuple[str, PurePosixPath]]:
 
 def workspace_names(pyproject: Pyproject) -> FrozenList[str]:
     return FrozenList(
-        entry.name for entry in sourced(pyproject) if entry.workspace
+        entry.name
+        for entry in sourced(pyproject)
+        if entry.workspace is WorkspaceSource.MEMBER
     )
 
 

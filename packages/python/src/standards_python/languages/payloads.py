@@ -13,15 +13,20 @@ from standards_python.rules.dependencies import pinned
 from standards_python.rules.pyproject import (
     Basedpyright,
     GitPin,
+    GitSource,
     Ignores,
     ImportContract,
     ImportLinter,
+    LayerCoverage,
     Mutmut,
     Pyproject,
     PythonTools,
     Ruff,
     RuffLint,
+    RuffRules,
     UvSource,
+    VultureConfiguration,
+    WorkspaceSource,
 )
 
 TidyImportsTable: Final = TypedDict(
@@ -177,7 +182,7 @@ def ruff(table: RuffTable) -> Ruff:
         lint=ruff_lint(table.get("lint", RuffLintTable())),
         exclude=FrozenList(table.get("exclude", ())),
         extend_exclude=FrozenList(table.get("extend-exclude", ())),
-        preview=table.get("preview", False),
+        preview=RuffRules.PREVIEW if table.get("preview") else RuffRules.STABLE,
     )
 
 
@@ -208,7 +213,9 @@ def mutmut(table: MutmutTable) -> Mutmut:
 def import_contract(table: ImportContractTable) -> ImportContract:
     return ImportContract(
         kind=table.get("type"),
-        exhaustive=table.get("exhaustive", False),
+        exhaustive=LayerCoverage.EXHAUSTIVE
+        if table.get("exhaustive")
+        else LayerCoverage.PARTIAL,
         containers=FrozenList(map(module_name, table.get("containers", ()))),
         layers=FrozenList(table.get("layers", ())),
     )
@@ -231,8 +238,10 @@ def uv_source(name: str, *, table: UvSourceTable) -> UvSource:
     return UvSource(
         name=name,
         path=PurePosixPath(path) if path else None,
-        workspace=table.get("workspace", False),
-        git="git" in table,
+        workspace=WorkspaceSource.MEMBER
+        if table.get("workspace")
+        else WorkspaceSource.EXTERNAL,
+        git=GitSource.GIT if "git" in table else GitSource.OTHER,
     )
 
 
@@ -266,7 +275,9 @@ def python_tools(tables: ToolTables) -> PythonTools:
         import_linter=import_linter(
             tables.get("importlinter", ImportLinterTable()),
         ),
-        vulture="vulture" in tables,
+        vulture=VultureConfiguration.DECLARED
+        if "vulture" in tables
+        else VultureConfiguration.ABSENT,
         uv_sources=uv_sources(tables.get("uv", UvTable())),
     )
 

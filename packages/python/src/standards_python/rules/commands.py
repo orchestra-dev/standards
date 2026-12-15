@@ -1,4 +1,5 @@
 import re
+from enum import Enum, auto
 from pathlib import PurePosixPath
 from typing import Final
 lazy from collections.abc import Sequence
@@ -39,8 +40,15 @@ def release_arguments(conftests: Sequence[str]) -> FrozenList[str]:
     ))
 
 
-def import_linter(pins: Pins, *, locked: bool) -> FrozenList[str]:
-    if locked:
+class ImportEnvironment(Enum):
+    LOCKED = auto()
+    ISOLATED = auto()
+
+
+def import_linter(
+    pins: Pins, *, environment: ImportEnvironment
+) -> FrozenList[str]:
+    if environment is ImportEnvironment.LOCKED:
         return FrozenList((*UV_RUN, "python", "-c", IMPORTS))
     return FrozenList((
         "uvx",
