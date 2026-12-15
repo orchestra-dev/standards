@@ -14,6 +14,7 @@ from std.schema import Malformed
 
 from checks.base.exceptions import RuleId
 from checks.base.guidance import Guided, Topic
+from checks.base.modules import module_name
 from checks.base.values import Failed, Passed
 from checks.cli import commanded
 from checks.languages import skills
@@ -106,8 +107,8 @@ def cores(root: str, /, *, part: str) -> CoreSettings | None:
         CoreSettings(
             part=PurePosixPath(part),
             source=source,
-            modules=FrozenList(("app.core",)),
-            pure=FrozenList(("yaml",)),
+            modules=FrozenList((module_name("app.core"),)),
+            pure=FrozenList((module_name("yaml"),)),
         )
         if Path(root, source).is_file()
         else None

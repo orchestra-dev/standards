@@ -51,6 +51,7 @@ lazy from checks.runtime.notes import Failure
 
 type Verb = Literal["run", "verify", "mutate", "fix", "skills"]
 
+
 def told(text: str) -> None:
     _ = sys.stdout.write(text)
     _ = sys.stdout.flush()

@@ -6,6 +6,7 @@ from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 
 from checks.base.exceptions import RuleId
 from checks.base.guidance import Guided, Reach, Topic
+from checks.base.modules import module_name
 from checks.base.values import Finding
 from checks.plan.skills import (
     CoreSettings,
@@ -51,8 +52,8 @@ PURE_CORE: Final = RuleSource(
 SETTINGS: Final = CoreSettings(
     part=PurePosixPath("app"),
     source=PurePosixPath("app/pyproject.toml"),
-    modules=FrozenList(("app.core", "app.model")),
-    pure=FrozenList(("yaml",)),
+    modules=FrozenList(map(module_name, ("app.core", "app.model"))),
+    pure=FrozenList((module_name("yaml"),)),
 )
 BARE: Final = RuleSource(
     rule=RuleId("bare"),

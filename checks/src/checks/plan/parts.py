@@ -71,7 +71,9 @@ class PartTable:
     path: PurePosixPath | None = None
     checks: FrozenList[str] | None = field(default_factory=FrozenList)
     test_env: FrozenList[str] | None = field(default_factory=FrozenList)
-    test_file_variables: FrozenList[str] | None = field(default_factory=FrozenList)
+    test_file_variables: FrozenList[str] | None = field(
+        default_factory=FrozenList
+    )
     test_trees: FrozenList[str] | None = field(default_factory=FrozenList)
     unknown: FrozenList[str] = field(default_factory=FrozenList)
 

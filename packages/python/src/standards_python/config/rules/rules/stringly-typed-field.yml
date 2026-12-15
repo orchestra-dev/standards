@@ -40,14 +40,18 @@ utils:
     regex: >-
       (?x) \A ["']?
       (?: None \s* \| \s* )?
-      (?:[\w]+[.])*
-      (?: Optional | Recoverable | Required | NotRequired | Final
-        | list | set | frozenset | tuple | deque
-        | List | Set | FrozenSet | Tuple | Deque
-        | Sequence | MutableSequence | Collection | Iterable | Iterator
-        | FrozenList | FrozenOrderedSet | OrderedSet | AbstractSet
-      ) \s* \[ \s* (?:builtins[.])?str
-      (?: \s* , \s* (?:[.]{3}|(?:builtins[.])?str) )* \s* ,? \s* \]
+      (?:
+        (?:[\w]+[.])*
+        (?: Optional | Recoverable | Required | NotRequired | Final
+          | list | set | frozenset | tuple | deque
+          | List | Set | FrozenSet | Tuple | Deque
+          | Sequence | MutableSequence | Collection | Iterable | Iterator
+          | FrozenList | FrozenOrderedSet | OrderedSet | AbstractSet
+        ) \s* \[ \s* (?: None \s* \| \s* )?
+      )+
+      (?:builtins[.])?str
+      (?: \s* , \s* (?:[.]{3}|(?:builtins[.])?str) )*
+      (?: \s* (?: \| \s* None \s* )? ,? \s* \] )+
       (?: \s* \| \s* None )?
       ["']? \z
   mapping-string-key:

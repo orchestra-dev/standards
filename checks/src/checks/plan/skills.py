@@ -12,6 +12,7 @@ from checks.base.guidance import PREFIX, SKILLS, Guided, Reach, Topic, spelled
 from checks.base.stale import reported
 from checks.base.values import Finding
 lazy from checks.base.exceptions import RuleId
+lazy from checks.base.modules import ModuleName
 lazy from checks.base.sides import Language
 lazy from checks.base.values import Outcome
 
@@ -110,8 +111,8 @@ class Profile:
 class CoreSettings:
     part: PurePosixPath
     source: PurePosixPath
-    modules: FrozenList[str]
-    pure: FrozenList[str]
+    modules: FrozenList[ModuleName]
+    pure: FrozenList[ModuleName]
 
 
 type Grouped = FrozenOrderedDict[Topic, FrozenList[Guidance]]
@@ -253,7 +254,7 @@ def topic_lines(
     yield ""
 
 
-def code_names(names: Sequence[str]) -> str:
+def code_names(names: Sequence[ModuleName]) -> str:
     match FrozenList(f"`{name}`" for name in names):
         case [*others, last] if others:
             return f"{', '.join(others)} and {last}"

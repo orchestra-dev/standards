@@ -89,8 +89,8 @@ def core_settings(root: str, /, *, part: str) -> CoreSettings | None:
             return CoreSettings(
                 part=folder,
                 source=source,
-                modules=FrozenList(FrozenOrderedSet(map(str, modules))),
-                pure=FrozenList(map(str, found.tools.pure)),
+                modules=FrozenList(FrozenOrderedSet(modules)),
+                pure=found.tools.pure,
             )
         case _:
             return None

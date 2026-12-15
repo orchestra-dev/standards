@@ -919,7 +919,7 @@ def test_banned_runs_the_core_rules_over_the_core_alone(root: Path) -> None:
     assert core.endswith("-- src/app/core.py")
 
 
-@pytest.mark.parametrize("package", ["app", "standards-testkit"])
+@pytest.mark.parametrize("package", FrozenList(("app", "standards-testkit")))
 def test_structured_fields_exempt_only_declared_shell_typed_dicts(
     root: Path, package: str
 ) -> None:
