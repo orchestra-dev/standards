@@ -295,7 +295,9 @@ def without_duplicate_loop_findings(
     claimed = FrozenOrderedDict(
         (
             path,
-            FrozenOrderedSet(accumulated_loops(path.as_posix(), text=text, index=index)),
+            FrozenOrderedSet(
+                accumulated_loops(path.as_posix(), text=text, index=index)
+            ),
         )
         for path in candidates
         if (text := sources.get(path.as_posix())) is not None

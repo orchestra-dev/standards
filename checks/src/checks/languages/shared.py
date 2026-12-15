@@ -822,7 +822,9 @@ def item_report(context: Context, *, scans: Iterable[Scan]) -> str | Verdict:
     named = FrozenList(
         replace(
             scan,
-            files=FrozenList(ast_grep.named_files(scan.files, exceptions=exceptions)),
+            files=FrozenList(
+                ast_grep.named_files(scan.files, exceptions=exceptions)
+            ),
         )
         for scan in scans
         if scan.item_matching is ItemMatching.NAMED

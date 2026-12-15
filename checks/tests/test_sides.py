@@ -1,9 +1,10 @@
 from typing import Final
 
-from checks.base.globs import declared_globs
-from checks.base.sides import Files, Side, language_of
 from std.collections import FrozenOrderedDict
 lazy from std.collections import OrderedMapping
+
+from checks.base.globs import declared_globs
+from checks.base.sides import Files, Side, language_of
 
 LANGUAGES: Final = FrozenOrderedDict.of({
     "script": Files(

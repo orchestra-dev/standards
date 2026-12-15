@@ -6,13 +6,14 @@ import pytest
 from checks.base.ast_grep import Match
 from checks.base.items import UNNAMED
 from librarian.shell.python_symbols import symbol_kinds
+from std.collections import FrozenList, FrozenOrderedDict
+lazy from librarian.core.symbol_kinds import SymbolKinds
+
 from standards_python.rules.catalog import RETURN_THE_STREAM
 from standards_python.rules.collection_returns import (
     without_duplicate_loop_findings,
 )
 from standards_python.rules.symbol_rules import file_findings
-from std.collections import FrozenList, FrozenOrderedDict
-lazy from librarian.core.symbol_kinds import SymbolKinds
 
 PREFIX: Final = (
     "from collections.abc import Iterable, Iterator\n"

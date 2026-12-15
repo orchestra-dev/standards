@@ -176,7 +176,7 @@ def entry_problems(
     index: int,
     *,
     fields: PartTable,
-    earlier: Membership[PurePosixPath | None | None],
+    earlier: Membership[PurePosixPath | None],
     languages: ReadableSequence[str],
 ) -> FrozenList[str]:
     where = f"{CHECKS_TOML}: part {index + 1}"

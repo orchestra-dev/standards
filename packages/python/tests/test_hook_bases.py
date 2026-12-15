@@ -4,8 +4,9 @@ from typing import Final
 import pytest
 from checks.base.ast_grep import Match
 from checks.base.items import UNNAMED
-from standards_python.rules.hook_bases import OWN_HOOK_BASE, from_own_package
 from std.collections import FrozenList, FrozenOrderedDict
+
+from standards_python.rules.hook_bases import OWN_HOOK_BASE, from_own_package
 
 PATH: Final = "src/app/shell/exporters.py"
 HOOK: Final = "@final\nclass CsvExporter({base}):\n    pass\n"

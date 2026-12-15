@@ -4,7 +4,13 @@ from pathlib import PurePosixPath
 from typing import Final, NewType, final
 lazy from collections.abc import Iterable, Iterator
 
-from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet, ReadableMapping, ReadableSequence
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    FrozenOrderedSet,
+    ReadableMapping,
+    ReadableSequence,
+)
 from std.record import record, stateful
 from std.result import Err, Ok, Result, collected
 from std.schema import Malformed

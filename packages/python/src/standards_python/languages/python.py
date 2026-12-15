@@ -464,7 +464,9 @@ def stale_ruff(
     if isinstance(report, Err):
         return undecoded(context, check="lint", error=report.error)
     scoped = FrozenList(
-        scoped_findings(context, report.value, policy=policy, probe=Probe.UNEXCEPTED)
+        scoped_findings(
+            context, report.value, policy=policy, probe=Probe.UNEXCEPTED
+        )
     )
     remaining = FrozenOrderedSet(
         ownership_findings(context, found=FrozenList(map(ruff_finding, scoped)))

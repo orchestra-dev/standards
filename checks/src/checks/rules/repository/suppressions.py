@@ -3,7 +3,12 @@ from re import Pattern
 from typing import Final
 lazy from collections.abc import Iterator
 
-from std.collections import FrozenOrderedSet, OrderedSet, ReadableMapping, ReadableSequence
+from std.collections import (
+    FrozenOrderedSet,
+    OrderedSet,
+    ReadableMapping,
+    ReadableSequence,
+)
 
 from checks.base.exceptions import Issue
 lazy from checks.base.comments import Comment, Source

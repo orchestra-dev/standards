@@ -8,7 +8,13 @@ from shlex import join
 from typing import Final, final
 lazy from collections.abc import Iterable, Iterator
 
-from std.collections import FrozenList, FrozenOrderedSet, Membership, OrderedSequence, OrderedSet
+from std.collections import (
+    FrozenList,
+    FrozenOrderedSet,
+    Membership,
+    OrderedSequence,
+    OrderedSet,
+)
 from std.record import record
 from std.result import Err, Result
 from std.schema import Malformed
@@ -142,9 +148,7 @@ def places(value: OrderedSequence[str] | None) -> Iterator[Place] | None:
 
 
 def located(value: Iterable[Place] | None) -> Iterator[PurePosixPath]:
-    return (
-        path for path in value or () if isinstance(path, PurePosixPath)
-    )
+    return (path for path in value or () if isinstance(path, PurePosixPath))
 
 
 def place_problems(

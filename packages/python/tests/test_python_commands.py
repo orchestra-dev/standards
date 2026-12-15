@@ -3,6 +3,9 @@ lazy from collections.abc import Iterator
 
 import pytest
 from checks.base.git_index import Entry
+from standards_testkit.helpers import PINS, pinned
+from std.collections import FrozenList, FrozenOrderedDict, OrderedSequence
+
 from standards_python.rules.commands import (
     IMPORTS,
     ImportEnvironment,
@@ -10,8 +13,6 @@ from standards_python.rules.commands import (
     import_linter,
     release_arguments,
 )
-from standards_testkit.helpers import PINS, pinned
-from std.collections import FrozenList, FrozenOrderedDict, OrderedSequence
 
 
 def test_conftests_are_the_tracked_files_named_conftest() -> None:
@@ -31,7 +32,9 @@ def test_conftests_are_the_tracked_files_named_conftest() -> None:
 
 
 def interrupted_entries() -> Iterator[Entry]:
-    yield Entry(path=PurePosixPath("app/conftest.py"), mode="100644", blob="fixture")
+    yield Entry(
+        path=PurePosixPath("app/conftest.py"), mode="100644", blob="fixture"
+    )
     message = "entry scan interrupted"
     raise OSError(message)
 
