@@ -1,7 +1,7 @@
 from dataclasses import field
 from pathlib import PurePosixPath
 from typing import Final, final
-lazy from collections.abc import Iterable
+lazy from collections.abc import Iterable, Iterator
 
 from checks.base.stale import STALE
 from checks.base.values import DRIVE, Finding, Passed, Verdict, normalized
@@ -12,6 +12,7 @@ from std.schema import Malformed
 lazy from checks.base.collections import ReadableMapping, ReadableSequence
 lazy from checks.base.markup import XmlElement
 lazy from checks.base.schema import Records
+lazy from std.collections import OrderedMapping, OrderedSet
 
 from standards_rust.rules.cargo import (
     Artifact,
@@ -48,7 +49,7 @@ def owners(
     *,
     root: str,
     packages: ReadableSequence[Package],
-) -> FrozenOrderedDict[str, str] | None:
+) -> OrderedMapping[str, str] | None:
     inside = FrozenOrderedDict(
         (path, relative(path, root=root)) for path in paths
     )
@@ -77,7 +78,7 @@ def built_packages(
     *,
     packages: Iterable[Package],
     root: str,
-) -> FrozenOrderedSet[str]:
+) -> OrderedSet[str]:
     manifests = FrozenOrderedDict(
         ((package.path / "Cargo.toml").as_posix(), package.name)
         for package in packages
@@ -93,22 +94,20 @@ def built_packages(
 
 def failed_targets(
     records: Iterable[Artifact | CompilerMessage],
-) -> FrozenList[str]:
-    return FrozenList(
+) -> Iterator[str]:
+    return (
         str(record.target.src_path)
         for record in records
         if isinstance(record, CompilerMessage) and record.message.level == ERROR
     )
 
 
-def found_paths(findings: ReadableSequence[Finding]) -> FrozenList[str] | None:
+def found_paths(findings: ReadableSequence[Finding]) -> Iterator[str] | None:
     if any(
         finding.rule == STALE or finding.path is None for finding in findings
     ):
         return None
-    return FrozenList(
-        finding.path.as_posix() for finding in findings if finding.path
-    )
+    return (finding.path.as_posix() for finding in findings if finding.path)
 
 
 def binary_package(binary: str) -> str:
@@ -144,7 +143,7 @@ def unbuilt(
     *,
     packages: ReadableSequence[Package],
     root: str,
-) -> FrozenOrderedSet[str]:
+) -> OrderedSet[str]:
     built = built_packages(records, packages=packages, root=root)
     return FrozenOrderedSet(
         package.name for package in packages if package.name not in built
@@ -245,8 +244,8 @@ def failed_among(
     )
 
 
-def unfinished(statuses: ReadableMapping[str, int]) -> FrozenList[str]:
-    return FrozenList(name for name, status in statuses.items() if status)
+def unfinished(statuses: ReadableMapping[str, int]) -> Iterator[str]:
+    return (name for name, status in statuses.items() if status)
 
 
 def analysis_findings(

@@ -16,6 +16,7 @@ from std.schema import Malformed
 lazy from checks.base.collections import ReadableSequence
 lazy from checks.base.exceptions import Exceptions
 lazy from checks.base.schema import Records, Wanted
+lazy from std.collections import OrderedSequence
 
 from standards_rust.rules.cargo import CargoMetadata, is_library
 from standards_rust.rules.catalog import API
@@ -125,7 +126,7 @@ def documents(
     metadata: CargoMetadata,
     *,
     packages: ReadableSequence[str],
-) -> FrozenList[str]:
+) -> OrderedSequence[str]:
     if metadata.target_directory is None:
         return FrozenList()
     folder = f"{posix(metadata.target_directory)}/doc"
@@ -146,8 +147,8 @@ def wanted(
     documented: Iterable[str | None],
     *,
     records: Records,
-) -> FrozenList[Wanted]:
-    return FrozenList(
+) -> Iterator[Wanted]:
+    return (
         found
         for document in documented
         for found in crate_wanted(document, records=records)

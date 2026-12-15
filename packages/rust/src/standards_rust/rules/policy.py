@@ -23,6 +23,7 @@ from std.collections import (
 from tree_sitter import Node
 lazy from checks.base.collections import ReadableMapping, ReadableSequence
 lazy from checks.base.comments import Attribute, Comment, Source
+lazy from std.collections import OrderedSequence
 
 from standards_rust.rules.sources import (
     UNSAFE,
@@ -99,7 +100,7 @@ def method(node: SyntaxNode) -> tuple[str | None, SyntaxNode | None]:
     return None, None
 
 
-def arguments(node: SyntaxNode) -> FrozenList[SyntaxNode]:
+def arguments(node: SyntaxNode) -> OrderedSequence[SyntaxNode]:
     return FrozenList(
         argument
         for found in node.children_by_field_name("arguments")
@@ -204,13 +205,10 @@ def is_safety(block: ReadableSequence[Comment]) -> bool:
     return bool(SAFETY.match(first.text)) and last.precedes == UNSAFE
 
 
-def kept(source: Source) -> FrozenList[Comment]:
-    return FrozenList(
-        comment
-        for block in blocks(source.comments)
-        if is_safety(block)
-        for comment in block
-    )
+def kept(source: Source) -> Iterator[Comment]:
+    for block in blocks(source.comments):
+        if is_safety(block):
+            yield from block
 
 
 def failure(comment: Comment) -> str:
@@ -282,7 +280,7 @@ def source_issues(sources: ReadableMapping[str, Source]) -> Iterator[Issue]:
         yield from file_issues(
             file,
             source=source,
-            kept=kept(source),
+            kept=FrozenList(kept(source)),
             failures=FrozenOrderedDict(
                 (comment, failure(comment)) for comment in source.comments
             ),

@@ -25,6 +25,7 @@ from std.result import Err, Ok, Result
 from std.schema import Malformed
 lazy from checks.base.collections import ReadableMapping, ReadableSequence
 lazy from checks.base.exceptions import Exceptions
+lazy from std.collections import OrderedSequence
 
 from standards_rust.rules import scip
 from standards_rust.rules.catalog import UNUSED_PUBLIC
@@ -129,9 +130,9 @@ def package_of(
 
 def keyed_groups[K, V](
     pairs: ReadableSequence[tuple[K, V]],
-) -> FrozenOrderedDict[K, FrozenList[V]]:
+) -> Iterator[tuple[K, FrozenList[V]]]:
     keys = FrozenOrderedSet(key for key, _ in pairs)
-    return FrozenOrderedDict(
+    return (
         (key, FrozenList(value for found, value in pairs if found == key))
         for key in keys
     )
@@ -140,7 +141,7 @@ def keyed_groups[K, V](
 def grouped[K, V](pairs: ReadableSequence[tuple[K, V]]) -> Grouped[K, V]:
     return FrozenOrderedDict(
         (key, FrozenList(FrozenOrderedSet(values)))
-        for key, values in keyed_groups(pairs).items()
+        for key, values in keyed_groups(pairs)
     )
 
 
@@ -154,8 +155,8 @@ class Workspace:
     named: Grouped[str, NamedSymbol]
     implementers: Grouped[str, str]
 
-    def uses(self, name: str) -> FrozenList[Reference]:
-        return FrozenList(
+    def uses(self, name: str) -> Iterator[Reference]:
+        return (
             reference
             for reference in self.references.get(name, ())
             if reference.is_use
@@ -181,8 +182,8 @@ class Workspace:
         name: str,
         *,
         found: Symbol,
-    ) -> FrozenList[Reference]:
-        return FrozenList(
+    ) -> Iterator[Reference]:
+        return (
             reference
             for reference in self.uses(name)
             if self.called(reference, found=found)
@@ -213,13 +214,12 @@ def listed_references(
     *,
     roots: ReadableMapping[str, str],
 ) -> FrozenOrderedDict[str, FrozenList[Reference]]:
-    return keyed_groups(
-        FrozenList(
-            pair
-            for document in documents
-            for pair in document_references(document, roots=roots)
-        ),
+    references = FrozenList(
+        pair
+        for document in documents
+        for pair in document_references(document, roots=roots)
     )
+    return FrozenOrderedDict(keyed_groups(references))
 
 
 def implementing_packages(
@@ -305,7 +305,7 @@ def expanded(
     *,
     item: PublicItem,
     package: str,
-) -> FrozenList[str]:
+) -> OrderedSequence[str]:
     return FrozenList(
         name
         for name, found in space.in_package(item.name, package=package)
@@ -314,8 +314,8 @@ def expanded(
     )
 
 
-def implemented(space: Workspace, *, item: PublicItem) -> FrozenList[str]:
-    return FrozenList(
+def implemented(space: Workspace, *, item: PublicItem) -> Iterator[str]:
+    return (
         name
         for name, found in space.named.get(item.name, ())
         if (implementation := found.implementation) is not None
@@ -339,8 +339,8 @@ def owner_symbols(
     *,
     item: PublicItem,
     package: str,
-) -> FrozenList[NamedSymbol]:
-    return FrozenList(
+) -> Iterator[NamedSymbol]:
+    return (
         (name, found)
         for name, found in space.in_package(item.owner, package=package)
         if found.implementation is None and found.last.suffix == "#"
@@ -352,9 +352,9 @@ def item_references(
     *,
     item: PublicItem,
     symbols: Iterable[str],
-) -> FrozenList[Reference]:
+) -> Iterator[Reference]:
     through_impls = implemented(space, item=item) if item.trait_item else ()
-    return FrozenList(
+    return (
         reference
         for name in (*symbols, *through_impls)
         for reference in space.uses(name)
@@ -366,13 +366,13 @@ def tuple_references(
     *,
     item: PublicItem,
     package: str,
-) -> FrozenList[Reference]:
+) -> Iterator[Reference]:
     owners = (
         owner_symbols(space, item=item, package=package)
         if item.tuple_field
         else ()
     )
-    return FrozenList(
+    return (
         reference
         for name, found in owners
         for reference in space.constructions(name, found=found)
@@ -384,7 +384,7 @@ def symbols_of(
     *,
     item: PublicItem,
     package: str,
-) -> FrozenList[str] | None:
+) -> OrderedSequence[str] | None:
     found = defined(space, item=item) or expanded(
         space,
         item=item,
