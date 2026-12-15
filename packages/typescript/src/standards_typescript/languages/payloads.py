@@ -24,41 +24,39 @@ from standards_typescript.rules.tool_config import StrykerFields
 
 
 class OverrideDocument(TypedDict, total=False, extra_items=JsonValue):
-    files: list[str]
-    rules: dict[str, JsonValue]
+    files: FrozenList[str]
+    rules: FrozenOrderedDict[str, JsonValue]
 
 
 class OxlintDocument(TypedDict, total=False, extra_items=JsonValue):
-    categories: dict[str, JsonValue]
-    rules: dict[str, JsonValue]
-    overrides: list[OverrideDocument]
-    options: dict[str, JsonValue]
-    ignorePatterns: list[str]
+    categories: FrozenOrderedDict[str, JsonValue]
+    rules: FrozenOrderedDict[str, JsonValue]
+    overrides: FrozenList[OverrideDocument]
+    options: FrozenOrderedDict[str, JsonValue]
+    ignorePatterns: FrozenList[str]
 
 
 class InspectionDocument(TypedDict, extra_items=JsonValue):
     extendsStandard: bool
-    project: NotRequired[list[OxlintDocument]]
-    standard: NotRequired[list[OxlintDocument]]
+    project: NotRequired[FrozenList[OxlintDocument]]
+    standard: NotRequired[FrozenList[OxlintDocument]]
 
 
 def oxlint_override(document: OverrideDocument) -> OxlintOverride:
     return OxlintOverride(
         files=FrozenList(map(parse_glob, document.get("files", ()))),
-        rules=FrozenOrderedDict.of(document.get("rules", EMPTY_MAPPING)),
+        rules=document.get("rules", EMPTY_MAPPING),
     )
 
 
 def oxlint_config(document: OxlintDocument) -> OxlintConfig:
     return OxlintConfig(
-        categories=FrozenOrderedDict.of(
-            document.get("categories", EMPTY_MAPPING)
-        ),
-        rules=FrozenOrderedDict.of(document.get("rules", EMPTY_MAPPING)),
+        categories=document.get("categories", EMPTY_MAPPING),
+        rules=document.get("rules", EMPTY_MAPPING),
         overrides=FrozenList(
             map(oxlint_override, document.get("overrides", ())),
         ),
-        options=FrozenOrderedDict.of(document.get("options", EMPTY_MAPPING)),
+        options=document.get("options", EMPTY_MAPPING),
         ignore_patterns=FrozenList(document.get("ignorePatterns", ())),
     )
 
@@ -72,14 +70,14 @@ def oxlint_inspection(document: InspectionDocument) -> OxlintInspection:
 
 
 class WorkspaceDocument(TypedDict, total=False, extra_items=JsonValue):
-    entry: str | list[str]
+    entry: str | FrozenList[str]
 
 
 class KnipDocument(TypedDict, total=False, extra_items=JsonValue):
-    entry: str | list[str]
-    workspaces: dict[str, WorkspaceDocument]
-    ignore: str | list[str]
-    ignoreFiles: str | list[str]
+    entry: str | FrozenList[str]
+    workspaces: FrozenOrderedDict[str, WorkspaceDocument]
+    ignore: str | FrozenList[str]
+    ignoreFiles: str | FrozenList[str]
 
 
 def workspace_fields(document: WorkspaceDocument) -> WorkspaceFields:
@@ -104,28 +102,26 @@ def knip_fields(document: KnipDocument) -> KnipFields:
 
 
 class StrykerDocument(TypedDict, total=False, extra_items=JsonValue):
-    mutate: list[str]
-    vitest: dict[str, JsonValue]
+    mutate: FrozenList[str]
+    vitest: FrozenOrderedDict[str, JsonValue]
     inPlace: bool
 
 
 def stryker_fields(document: StrykerDocument) -> StrykerFields:
     return StrykerFields(
         mutate=FrozenList(document.get("mutate", ())),
-        vitest=FrozenOrderedDict.of(document.get("vitest", EMPTY_MAPPING)),
+        vitest=document.get("vitest", EMPTY_MAPPING),
         in_place=document.get("inPlace", False),
     )
 
 
 class TsConfigDocument(TypedDict, total=False, extra_items=JsonValue):
-    compilerOptions: dict[str, JsonValue]
+    compilerOptions: FrozenOrderedDict[str, JsonValue]
 
 
 def ts_config(document: TsConfigDocument) -> TsConfig:
     return TsConfig(
-        compiler_options=FrozenOrderedDict.of(
-            document.get("compilerOptions", EMPTY_MAPPING)
-        ),
+        compiler_options=document.get("compilerOptions", EMPTY_MAPPING),
     )
 
 

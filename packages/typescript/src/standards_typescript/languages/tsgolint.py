@@ -4,7 +4,7 @@ from typing import Literal, NotRequired, TextIO, TypedDict
 
 from checks.base.schema import EMPTY_MAPPING
 from checks.runtime import process
-from std.collections import FrozenList
+from std.collections import FrozenList, FrozenOrderedDict
 from std.decode import decoded_json
 from std.effect import Steps, do, settled
 from std.result import Err, Ok, Result
@@ -24,7 +24,7 @@ from standards_typescript.rules.tsgolint import (
 
 
 class CompilerOptions(TypedDict, extra_items=JsonValue):
-    typeRoots: list[str]
+    typeRoots: FrozenList[str]
 
 
 class MergedConfig(TypedDict, extra_items=JsonValue):
@@ -38,18 +38,18 @@ class Rule(TypedDict, extra_items=JsonValue):
 
 
 class RulesPayload(TypedDict, extra_items=JsonValue):
-    file_paths: list[str]
-    rules: list[Rule]
+    file_paths: FrozenList[str]
+    rules: FrozenList[Rule]
 
 
 class HeadlessPayload(TypedDict, extra_items=JsonValue):
     version: Literal[2]
-    configs: list[RulesPayload]
-    source_overrides: dict[str, str] | None
+    configs: FrozenList[RulesPayload]
+    source_overrides: FrozenOrderedDict[str, str] | None
 
 
 class ResolvedConfig(TypedDict, extra_items=JsonValue):
-    files: NotRequired[list[str]]
+    files: NotRequired[FrozenList[str]]
 
 
 def merged_of(config: MergedConfig) -> Merged:

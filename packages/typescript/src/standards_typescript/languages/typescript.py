@@ -168,19 +168,19 @@ class LinePayload(TypedDict, extra_items=JsonValue):
 class VitestCasePayload(TypedDict, extra_items=JsonValue):
     fullName: str
     status: str
-    failureMessages: NotRequired[list[str]]
+    failureMessages: NotRequired[FrozenList[str]]
     location: NotRequired[LinePayload | None]
 
 
 class VitestFilePayload(TypedDict, extra_items=JsonValue):
     name: str
     status: str
-    assertionResults: list[VitestCasePayload]
+    assertionResults: FrozenList[VitestCasePayload]
     message: NotRequired[str]
 
 
 class VitestReport(TypedDict, extra_items=JsonValue):
-    testResults: list[VitestFilePayload]
+    testResults: FrozenList[VitestFilePayload]
 
 
 class StrykerLocationPayload(TypedDict, extra_items=JsonValue):
@@ -195,11 +195,11 @@ class StrykerMutantPayload(TypedDict, extra_items=JsonValue):
 
 
 class StrykerFilePayload(TypedDict, extra_items=JsonValue):
-    mutants: list[StrykerMutantPayload]
+    mutants: FrozenList[StrykerMutantPayload]
 
 
 class StrykerReport(TypedDict, extra_items=JsonValue):
-    files: dict[str, StrykerFilePayload]
+    files: FrozenOrderedDict[str, StrykerFilePayload]
 
 
 def line_of(payload: LinePayload) -> Line:
@@ -485,18 +485,18 @@ def tools(
 
 class LockedPackage(TypedDict, total=False, extra_items=JsonValue):
     version: str
-    dependencies: dict[str, str]
+    dependencies: FrozenOrderedDict[str, str]
 
 
 class ToolsLock(TypedDict, extra_items=JsonValue):
-    packages: dict[str, LockedPackage]
+    packages: FrozenOrderedDict[str, LockedPackage]
 
 
 def lock_of(document: ToolsLock) -> Lock:
     packages = document.get("packages")
     root = packages.get("", LockedPackage())
     return Lock(
-        declared=FrozenOrderedDict.of(root.get("dependencies", EMPTY_MAPPING)),
+        declared=root.get("dependencies", EMPTY_MAPPING),
         resolved=FrozenOrderedDict(
             (path.removeprefix(NODE_MODULES), version)
             for path, package in packages.items()
@@ -520,12 +520,12 @@ class OxlintItem(TypedDict, extra_items=JsonValue):
     code: NotRequired[str]
     severity: str
     filename: str
-    labels: NotRequired[list[OxlintLabel]]
+    labels: NotRequired[FrozenList[OxlintLabel]]
     help: NotRequired[str | None]
 
 
 class OxlintReport(TypedDict, extra_items=JsonValue):
-    diagnostics: list[OxlintItem]
+    diagnostics: FrozenList[OxlintItem]
 
 
 def span_of(label: OxlintLabel) -> Span:
@@ -576,7 +576,7 @@ class KnipItem(TypedDict, extra_items=JsonValue):
     line: NotRequired[int]
 
 
-type KnipIssues = list[KnipItem] | list[list[KnipItem]]
+type KnipIssues = FrozenList[KnipItem] | FrozenList[FrozenList[KnipItem]]
 
 
 class KnipFile(TypedDict, extra_items=KnipIssues):
@@ -584,7 +584,7 @@ class KnipFile(TypedDict, extra_items=KnipIssues):
 
 
 class KnipJson(TypedDict, extra_items=JsonValue):
-    issues: list[KnipFile]
+    issues: FrozenList[KnipFile]
 
 
 def knip_items(
