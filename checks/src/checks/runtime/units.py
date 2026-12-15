@@ -1,5 +1,6 @@
 from dataclasses import replace
 from hashlib import sha256
+from os import environ
 from pathlib import Path, PurePosixPath
 from typing import Final, assert_never, final
 lazy from collections.abc import (
@@ -68,6 +69,7 @@ from librarian.core.units import (
     Unit,
     Whole,
 )
+from librarian.shell.infrastructure.notes import OUTCOME_REVISION, OUTCOME_SCOPE
 from librarian.shell.interfaces.library import Keys
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.record import record
@@ -168,12 +170,31 @@ class Unnamed:
 type Unkeyed = Unknown | Unnamed
 
 
+def outcome_environment(environment: Mapping[str, str]) -> Mapping[str, str]:
+    scoped = (OUTCOME_SCOPE, OUTCOME_REVISION)
+    if not any(name in environment or name in environ for name in scoped):
+        return environ
+    inherited = FrozenOrderedDict(
+        (name, value) for name, value in environ.items() if name not in scoped
+    )
+    settings = FrozenOrderedDict(
+        (name, value)
+        for name in scoped
+        if (value := environment.get(name)) is not None
+    )
+    return inherited | settings
+
+
 def opened(
     project: Path,
     *,
     root: Path,
+    environment: Mapping[str, str] | None = None,
 ) -> Opened | NoLibrarian | KeyingRefused:
-    match Keys.at(project):
+    supplied = (
+        outcome_environment(environment) if environment is not None else None
+    )
+    match Keys.at(project, environment=supplied):
         case None:
             return NoLibrarian(project=project)
         case Keys() as found:
