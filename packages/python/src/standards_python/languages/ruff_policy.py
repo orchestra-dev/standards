@@ -278,7 +278,9 @@ def excluded_booleans(
     source: RuffSource,
 ) -> Iterator[RuffViolation]:
     candidates = FrozenList(
-        item for item in findings if item.code in ruff_booleans.CONTEXTUAL
+        (item, code)
+        for item in findings
+        if (code := item.code) and code in ruff_booleans.CONTEXTUAL
     )
     if not candidates:
         return
@@ -293,9 +295,9 @@ def excluded_booleans(
     )
     yield from (
         item
-        for item in candidates
+        for item, code in candidates
         if (point := offset(item, lines=source.lines)) is not None
-        and ruff_booleans.Site(code=item.code, position=point) in allowed
+        and ruff_booleans.Site(code=code, position=point) in allowed
     )
 
 
