@@ -11,8 +11,9 @@ from typing import Final, NotRequired, TypedDict, TypeIs, assert_never, final
 lazy from collections.abc import Callable, Iterable, Iterator
 
 from checks.base import package_json
-from checks.base.exceptions import UNUSED
+from checks.base.exceptions import UNUSED, RuleId
 from checks.base.git_index import listed, project, project_entries
+from checks.base.guidance import Guided, Topic
 from checks.base.package_json import (
     PACKAGE_MANIFEST,
     PackageManifest,
@@ -2488,7 +2489,25 @@ def taught(standards: str) -> Teaching:
         configs=FrozenList((
             Path(standards, RULES_FOLDER, SGCONFIG).as_posix(),
         )),
-        guided=FrozenOrderedDict.of({**layering.GUIDANCE, **knip.GUIDANCE}),
+        guided=FrozenOrderedDict.of({
+            **layering.GUIDANCE,
+            **knip.GUIDANCE,
+            RuleId("lint/standards-test/nondeterministic-input"): Guided(
+                note=(
+                    "pass fixed IDs and controlled clocks to tests and draw"
+                    " varying inputs through property strategies"
+                ),
+                topic=Topic.TESTS,
+            ),
+            RuleId("lint/standards-test/property-profile"): Guided(
+                note=(
+                    "install `fast-check@4.11.0` as a dev dependency in the"
+                    " participating project or workspace, use the shared seed"
+                    " and run count, and commit regression cases with `examples`"
+                ),
+                topic=Topic.TESTS,
+            ),
+        }),
     )
 
 
