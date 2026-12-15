@@ -1,0 +1,229 @@
+from ast import (
+    Assign,
+    Attribute,
+    Call,
+    ClassDef,
+    Constant,
+    Expr,
+    Match,
+    MatchAs,
+    MatchValue,
+    Name,
+    Return,
+    dump,
+    walk,
+)
+from typing import Final, final
+lazy from ast import Module, expr, match_case, stmt
+lazy from collections.abc import Callable, Iterator, Mapping
+lazy from pathlib import PurePath
+
+from checks.base.guidance import Guided, Topic
+from librarian.core.symbols import SymbolKind
+from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.record import record
+lazy from librarian.core.python_bindings import SymbolFact
+lazy from librarian.core.symbol_kinds import SymbolKinds
+
+from standards_python.rules.catalog import MATCH_STRING_DISPATCH
+from standards_python.rules.source import Finding, guided_finding
+
+GUIDE: Final = Guided(
+    note=(
+        "use a `{name: handler}` table for string keys. Keep the original"
+        " matching path for possible non-string inputs. Preserve the fallback"
+        " or fall-through for unknown keys. Call the handler outside any"
+        " lookup error handler"
+    ),
+    topic=Topic.CONTROL_FLOW,
+)
+GUIDANCE: Final = FrozenOrderedDict.of({MATCH_STRING_DISPATCH: GUIDE})
+MIN_HANDLERS: Final = 2
+
+type EnumKeys = Mapping[Member, str]
+type ReadEnumKeys = Callable[[PurePath], EnumKeys]
+
+
+@final
+@record
+class Member:
+    line: int
+    column: int
+    name: str
+
+
+@final
+@record
+class Forwarding:
+    returns: bool
+    positional: FrozenList[str]
+    keywords: FrozenList[str]
+
+
+@final
+@record
+class Arm:
+    key: str
+    handler: SymbolFact | str
+    forwarding: Forwarding
+
+
+def enum_factory(node: expr, *, name: str, kinds: SymbolKinds) -> bool:
+    fact = kinds.resolve(node)
+    return fact is not None and (fact.module, fact.name) == ("enum", name)
+
+
+def member_value(value: expr, *, name: str, kinds: SymbolKinds) -> str | None:
+    match value:
+        case Constant(value=str() as key):
+            return key
+        case Call(func=func, args=[], keywords=[]) if enum_factory(
+            func, name="auto", kinds=kinds
+        ):
+            return name.lower()
+        case _:
+            return None
+
+
+def plain_enum_assignment(node: stmt) -> bool:
+    match node:
+        case Assign(targets=[Name(id=name)]):
+            return not name.startswith("_")
+        case _:
+            return False
+
+
+def enum_members(
+    node: ClassDef, *, kinds: SymbolKinds
+) -> Iterator[tuple[Member, str]]:
+    match node.bases:
+        case [base] if (
+            not node.decorator_list
+            and not node.keywords
+            and enum_factory(base, name="StrEnum", kinds=kinds)
+        ):
+            if not all(plain_enum_assignment(item) for item in node.body):
+                return
+            for assignment in node.body:
+                match assignment:
+                    case Assign(targets=[Name(id=name)], value=value) if (
+                        key := member_value(value, name=name, kinds=kinds)
+                    ) is not None:
+                        yield (
+                            Member(
+                                line=node.lineno,
+                                column=node.col_offset,
+                                name=name,
+                            ),
+                            key,
+                        )
+                    case _:
+                        pass
+        case _:
+            return
+
+
+def enum_keys_in(tree: Module, *, kinds: SymbolKinds) -> EnumKeys:
+    return FrozenOrderedDict(
+        member
+        for node in walk(tree)
+        if isinstance(node, ClassDef)
+        for member in enum_members(node, kinds=kinds)
+    )
+
+
+def string_key(
+    case: match_case, *, kinds: SymbolKinds, enum_keys: ReadEnumKeys
+) -> str | None:
+    match case.pattern:
+        case MatchValue(value=Constant(value=str() as key)):
+            return key
+        case MatchValue(value=Attribute(value=base, attr=name)):
+            fact = kinds.resolve(base)
+            if (
+                fact is not None
+                and fact.enum_members is not None
+                and name in fact.enum_members
+            ):
+                return enum_keys(fact.file).get(
+                    Member(line=fact.line, column=fact.column, name=name)
+                )
+        case _:
+            pass
+    return None
+
+
+def handler_of(node: expr, *, kinds: SymbolKinds) -> SymbolFact | str | None:
+    fact = kinds.resolve(node)
+    if fact is not None:
+        return fact if fact.kind == SymbolKind.FUNCTION else None
+    return node.id if isinstance(node, Name) else None
+
+
+def arm_of(
+    case: match_case, *, kinds: SymbolKinds, enum_keys: ReadEnumKeys
+) -> Arm | None:
+    match case.body:
+        case [Return(value=Call() as call) | Expr(value=Call() as call)] if (
+            (key := string_key(case, kinds=kinds, enum_keys=enum_keys))
+            is not None
+            and (handler := handler_of(call.func, kinds=kinds)) is not None
+            and all(isinstance(arg, Name | Constant) for arg in call.args)
+            and all(
+                kw.arg is not None and isinstance(kw.value, Name | Constant)
+                for kw in call.keywords
+            )
+        ):
+            return Arm(
+                key=key,
+                handler=handler,
+                forwarding=Forwarding(
+                    returns=isinstance(case.body[0], Return),
+                    positional=FrozenList(map(dump, call.args)),
+                    keywords=FrozenList(map(dump, call.keywords)),
+                ),
+            )
+        case _:
+            return None
+
+
+def table_dispatch(
+    node: Match, *, kinds: SymbolKinds, enum_keys: ReadEnumKeys
+) -> bool:
+    if any(case.guard is not None for case in node.cases):
+        return False
+    cases = (
+        node.cases[:-1]
+        if isinstance(node.cases[-1].pattern, MatchAs)
+        and node.cases[-1].pattern.pattern is None
+        and node.cases[-1].pattern.name is None
+        else node.cases
+    )
+    if len(cases) < MIN_HANDLERS:
+        return False
+    arms = FrozenList(
+        arm
+        for case in cases
+        if (arm := arm_of(case, kinds=kinds, enum_keys=enum_keys)) is not None
+    )
+    return (
+        len(arms) == len(cases)
+        and len(FrozenOrderedSet(arm.key for arm in arms)) == len(arms)
+        and len(FrozenOrderedSet(arm.handler for arm in arms)) == len(arms)
+        and all(arm.forwarding == arms[0].forwarding for arm in arms)
+    )
+
+
+def findings(
+    tree: Module, *, kinds: SymbolKinds, enum_keys: ReadEnumKeys
+) -> Iterator[Finding]:
+    for node in walk(tree):
+        if isinstance(node, Match) and table_dispatch(
+            node, kinds=kinds, enum_keys=enum_keys
+        ):
+            yield guided_finding(
+                node,
+                rule=MATCH_STRING_DISPATCH,
+                message="A string match selects distinct handlers and forwards the same arguments",
+                guide=GUIDE,
+            )

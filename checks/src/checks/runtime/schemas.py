@@ -1,5 +1,5 @@
 from functools import partial
-from typing import Final, Literal, Protocol, assert_never
+from typing import Final, Literal, Protocol
 lazy from collections.abc import Callable, Sequence
 
 from std.collections import FrozenOrderedDict
@@ -40,20 +40,28 @@ class Want(Protocol):
     def __call__(self, *, records: Records) -> Sequence[Wanted]: ...
 
 
+class _Reader(Protocol):
+    def __call__[P](
+        self, text: str, payload: type[P], /
+    ) -> Result[P, Malformed]: ...
+
+
+_READERS: Final[FrozenOrderedDict[str, _Reader]] = FrozenOrderedDict.of({
+    "json": decoded_json,
+    "toml": decoded_toml,
+    "yaml": decode_yaml,
+    "data": decode_data,
+})
+
+
 def _read_as[P](
-    text: str, *, form: Form, payload: type[P]
+    text: str, *, form: object, payload: type[P]
 ) -> Result[P, Malformed]:
-    match form:
-        case "json":
-            return decoded_json(text, payload)
-        case "toml":
-            return decoded_toml(text, payload)
-        case "yaml":
-            return decode_yaml(text, payload)
-        case "data":
-            return decode_data(text, payload)
-        case _:
-            assert_never(form)
+    reader = _READERS.get(form) if isinstance(form, str) else None
+    if reader is None:
+        message = f"Expected code to be unreachable, but got: {form!r}"
+        raise AssertionError(message)
+    return reader(text, payload)
 
 
 def unconverted[P](form: Form, *, payload: type[P]) -> Decode[P]:
