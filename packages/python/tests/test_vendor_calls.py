@@ -2,7 +2,12 @@ from typing import Final
 
 import pytest
 from standards_testkit.helpers import entry, load
-from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    FrozenOrderedSet,
+    OrderedSequence,
+)
 
 from standards_python.languages.python import STANDARD_MODULES
 from standards_python.rules.vendor_calls import own_packages, run
@@ -29,7 +34,7 @@ def reported(
     *,
     path: str = SHELL,
     exceptions: str = "",
-) -> FrozenList[int | None]:
+) -> OrderedSequence[int | None]:
     outcome = run(
         loaded(PYPROJECT),
         sources=FrozenOrderedDict.of({path: code}),

@@ -1,9 +1,8 @@
 from dataclasses import replace
-lazy from collections.abc import Mapping, Sequence
 
 from checks.base import ast_grep, stale
 from checks.base.exceptions import RULES, Exceptions
-from std.collections import FrozenList
+from std.collections import FrozenList, OrderedMapping, OrderedSequence
 lazy from checks.base.values import Outcome
 
 from standards_python.rules.catalog import SYMBOL_RULE_IDS
@@ -29,11 +28,11 @@ def finding(match: ast_grep.Match) -> Finding:
 
 
 def run(
-    matched: Sequence[ast_grep.Match],
+    matched: OrderedSequence[ast_grep.Match],
     *,
-    sources: Mapping[str, str],
+    sources: OrderedMapping[str, str],
     exceptions: Exceptions,
-    standard: Sequence[str],
+    standard: OrderedSequence[str],
 ) -> Outcome:
     files = FrozenList(sources)
     found = FrozenList((

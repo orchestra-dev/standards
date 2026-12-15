@@ -265,8 +265,10 @@ def test_a_failed_case_without_a_numeric_line_or_file_has_neither(
 
 
 def test_failures_are_the_failed_and_errored_cases_of_a_report() -> None:
-    assert failures(ROOT, report=element("testsuite", SKIPPED)) == ()
-    assert failures(ROOT, report=REPORT) == (
+    assert (
+        FrozenList(failures(ROOT, report=element("testsuite", SKIPPED))) == ()
+    )
+    assert FrozenList(failures(ROOT, report=REPORT)) == (
         failed_case(ROOT, case=FAILING, outcome=FAILED),
         Finding(
             rule="pytest:error",

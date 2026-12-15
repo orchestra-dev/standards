@@ -6,7 +6,7 @@ import pytest
 from mutmut.mutation import file_mutation
 from mutmut.mutation.data import SourceFileMutationData
 from mutmut.mutation.file_mutation import Mutation
-from std.collections import FrozenOrderedSet
+from std.collections import FrozenOrderedSet, OrderedSet
 
 from standards_python.languages.mutmut_runner import (
     retained_mutations,
@@ -101,7 +101,7 @@ def shadowed(x, impossible):
 def removed_catchalls(
     module: libcst.Module,
     mutations: Iterable[Mutation],
-) -> FrozenOrderedSet[str]:
+) -> OrderedSet[str]:
     return FrozenOrderedSet(
         mutation.contained_by_top_level_function.name.value
         for mutation in mutations

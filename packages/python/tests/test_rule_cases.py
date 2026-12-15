@@ -19,7 +19,12 @@ from checks.runtime.git import headed
 from standards_testkit.cases import ran
 from standards_testkit.helpers import LANGUAGES, STANDARDS, excepted, ok
 from standards_testkit.recorded import overlaid
-from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    FrozenOrderedSet,
+    OrderedSequence,
+)
 lazy from standards_testkit.catalogued import Case
 
 from standards_python.languages import python, unused
@@ -48,7 +53,7 @@ STD_CORE: Final = FrozenList(
 )
 
 
-def python_files(project: Project, *sides: str) -> FrozenList[str]:
+def python_files(project: Project, *sides: str) -> OrderedSequence[str]:
     return FrozenList(
         path for path in project if PYTHON_CODE.side(path) in sides
     )

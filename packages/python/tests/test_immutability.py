@@ -7,7 +7,7 @@ import pytest
 from checks.base.schema import EMPTY_MAPPING
 from standards_testkit.fixes import assert_lines_name_the_fix
 from standards_testkit.helpers import entry, load
-from std.collections import FrozenList, FrozenOrderedDict
+from std.collections import FrozenList, FrozenOrderedDict, OrderedSequence
 lazy from checks.base.values import Outcome
 
 from standards_python.languages.sourced import indexed
@@ -28,7 +28,9 @@ def checked(paths: Sequence[str], texts: Mapping[str, str]) -> Outcome:
     )
 
 
-def findings(source: str, exceptions: str | None = None) -> FrozenList[str]:
+def findings(
+    source: str, exceptions: str | None = None
+) -> OrderedSequence[str]:
     texts = FrozenOrderedDict.of({
         "m.py": source,
         **(

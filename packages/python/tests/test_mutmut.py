@@ -105,9 +105,12 @@ def test_a_function_with_survivors_passes_with_its_counts_logged() -> None:
         f"{TESTKIT}::untouched: 3 killed, 1 survived, 0 untested",
     )
     assert len(survivors) == 7
-    assert passing_functions(judged) == (encoded.scope, untouched.scope)
+    assert FrozenList(passing_functions(judged)) == (
+        encoded.scope,
+        untouched.scope,
+    )
     assert outcome.findings == ()
-    assert function_findings(judged) == FrozenOrderedDict.of({
+    assert FrozenOrderedDict(function_findings(judged)) == FrozenOrderedDict.of({
         encoded.scope: FrozenList(),
         untouched.scope: FrozenList(),
     })
@@ -128,7 +131,7 @@ def test_an_untested_mutant_leaves_its_function_passing() -> None:
     (score,) = judged
     assert score.tally == Tally(killed=1, survived=1, uncovered=1)
     assert mutmut_outcome(judged).status == 0
-    assert passing_functions(judged) == (found.scope,)
+    assert FrozenList(passing_functions(judged)) == (found.scope,)
 
 
 @pytest.mark.parametrize(
@@ -197,9 +200,11 @@ def test_a_function_result_names_each_of_its_mutants() -> None:
         "app.core.x_g__mutmut_1": 1,
         "app.core.x_f_more__mutmut_1": 1,
     })
-    assert function_results(
-        codes,
-        definition=definition("src/app/core.py", "f"),
+    assert FrozenList(
+        function_results(
+            codes,
+            definition=definition("src/app/core.py", "f"),
+        )
     ) == (MutmutResult(key=KEY, status="survived"),)
 
 
@@ -244,7 +249,7 @@ def test_an_unchecked_mutant_fails_only_its_function() -> None:
             line=unfinished.first,
         ),
     )
-    assert passing_functions(judged) == (kept.scope,)
+    assert FrozenList(passing_functions(judged)) == (kept.scope,)
 
 
 def test_a_function_without_mutants_passes() -> None:
@@ -256,7 +261,7 @@ def test_a_function_without_mutants_passes() -> None:
     })
     found = definition(path, "f")
     judged = judged_mutmut(mutmut_run(metadata), definitions=(found,))
-    assert passing_functions(judged) == (found.scope,)
+    assert FrozenList(passing_functions(judged)) == (found.scope,)
 
 
 def test_match_arm_deletions_use_actual_replacement_and_source_order() -> None:

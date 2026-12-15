@@ -72,7 +72,7 @@ def module_packages(
     files: OrderedSet[PurePosixPath],
     *,
     manifests: OrderedSet[PurePosixPath],
-) -> FrozenOrderedDict[str, FrozenOrderedSet[Package]]:
+) -> OrderedMapping[str, FrozenOrderedSet[Package]]:
     sources = FrozenList(
         (
             str(

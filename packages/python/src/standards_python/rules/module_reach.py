@@ -62,7 +62,7 @@ def module_names(
     tree: Module,
     *,
     owned: Membership[str],
-) -> FrozenOrderedDict[str, str]:
+) -> OrderedMapping[str, str]:
     return FrozenOrderedDict(
         bound
         for node in walk(tree)
@@ -209,9 +209,9 @@ def module_reaches(
     sources: OrderedMapping[str, str],
     *,
     standard: Iterable[str],
-) -> FrozenList[tuple[str, Finding]]:
+) -> Iterator[tuple[str, Finding]]:
     owned = FrozenOrderedSet((*standard, *map(package_of, sources)))
-    return FrozenList(
+    return (
         (path, finding)
         for path, text in sources.items()
         for finding in module_findings(path, text=text, owned=owned)

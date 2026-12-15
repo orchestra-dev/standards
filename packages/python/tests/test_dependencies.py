@@ -1,9 +1,9 @@
 from pathlib import PurePosixPath
 from typing import Final
-lazy from collections.abc import Sequence
+lazy from collections.abc import Iterable
 
 from checks.base.git_index import Entry, Snapshot
-from std.collections import FrozenList, FrozenOrderedDict
+from std.collections import FrozenList, FrozenOrderedDict, OrderedSequence
 
 from standards_python.rules.dependencies import (
     called_side,
@@ -142,7 +142,7 @@ def snapshot(prefix: str) -> Snapshot:
     )
 
 
-def paths(entries: Sequence[Entry]) -> FrozenList[str]:
+def paths(entries: Iterable[Entry]) -> OrderedSequence[str]:
     return FrozenList(entry.path for entry in entries)
 
 

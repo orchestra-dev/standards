@@ -73,7 +73,9 @@ def matched_at(line: int) -> FindingItem:
         message="",
         item=UNNAMED,
     )
-    return item_name(match, items=python_items(SIZES_PATH, text=SIZES))
+    return item_name(
+        match, items=FrozenList(python_items(SIZES_PATH, text=SIZES))
+    )
 
 
 @pytest.mark.parametrize(

@@ -20,8 +20,11 @@ def test_conftests_are_the_tracked_files_named_conftest() -> None:
         Entry(path="tests/not_conftest.py", mode="100644", blob="c"),
         Entry(path="conftest.pyi", mode="100644", blob="d"),
     )
-    assert conftests(entries) == ("conftest.py", "tests/conftest.py")
-    assert conftests(()) == ()
+    assert FrozenList(conftests(entries)) == (
+        "conftest.py",
+        "tests/conftest.py",
+    )
+    assert FrozenList(conftests(())) == ()
 
 
 @pytest.mark.parametrize(

@@ -29,7 +29,12 @@ from checks.rules.repository.drift import (
     recorded,
     refusal,
 )
-from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    FrozenOrderedSet,
+    OrderedMapping,
+)
 from std.result import Err, Ok, Result
 from std.schema import Malformed
 lazy from checks.base.collections import Membership
@@ -161,23 +166,23 @@ def max_examples(argument: ast.keyword) -> int | None:
             return None
 
 
-def profiles(node: AST) -> FrozenList[tuple[str, int]]:
+def profiles(node: AST) -> Iterator[tuple[str, int]]:
     match node:
         case Call(
             func=Attribute(attr="register_profile"),
             args=[Constant(value=str(name)), *_],
             keywords=keywords,
         ):
-            return FrozenList(
+            return (
                 (name, examples)
                 for keyword in keywords
                 if (examples := max_examples(keyword)) is not None
             )
         case _:
-            return FrozenList()
+            return iter(())
 
 
-def hypothesis_profiles(text: str | None) -> FrozenOrderedDict[str, int]:
+def hypothesis_profiles(text: str | None) -> OrderedMapping[str, int]:
     if text is None:
         return FrozenOrderedDict()
     return FrozenOrderedDict(

@@ -3,11 +3,11 @@ from typing import Final
 lazy from collections.abc import Iterator
 
 from std.collections import (
-    FrozenList,
     FrozenOrderedDict,
     FrozenOrderedSet,
     OrderedMapping,
     OrderedSequence,
+    OrderedSet,
 )
 lazy from checks.base import ast_grep
 
@@ -37,7 +37,7 @@ def own_names(node: AST, *, package: str) -> Iterator[str]:
             pass
 
 
-def own_bases(path: str, *, text: str) -> FrozenOrderedSet[tuple[int, int]]:
+def own_bases(path: str, *, text: str) -> OrderedSet[tuple[int, int]]:
     tree = parse(text, filename=path)
     package = package_of(path)
     owned = FrozenOrderedSet(
@@ -56,14 +56,14 @@ def from_own_package(
     matched: OrderedSequence[ast_grep.Match],
     *,
     sources: OrderedMapping[str, str],
-) -> FrozenList[ast_grep.Match]:
+) -> Iterator[ast_grep.Match]:
     hooked = FrozenOrderedSet(
         match.path for match in matched if match.rule == OWN_HOOK_BASE
     )
     owned = FrozenOrderedDict(
         (path, own_bases(path, text=sources.get(path, ""))) for path in hooked
     )
-    return FrozenList(
+    return (
         match
         for match in matched
         if match.rule != OWN_HOOK_BASE

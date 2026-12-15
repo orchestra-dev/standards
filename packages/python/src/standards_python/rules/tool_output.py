@@ -1,9 +1,9 @@
 from pathlib import PurePosixPath
 from typing import Final, final
-lazy from collections.abc import Sequence
+lazy from collections.abc import Iterable, Iterator, Sequence
 
 from checks.base.values import Finding, Outcome, relative
-from std.collections import FrozenList, FrozenOrderedSet
+from std.collections import FrozenList, FrozenOrderedSet, OrderedSet
 from std.record import record
 lazy from checks.base.markup import XmlElement
 
@@ -75,8 +75,8 @@ def failed_case(root: str, *, case: XmlElement, outcome: XmlElement) -> Finding:
     )
 
 
-def failures(root: str, *, report: XmlElement) -> FrozenList[Finding]:
-    return FrozenList(
+def failures(root: str, *, report: XmlElement) -> Iterator[Finding]:
+    return (
         failed_case(root, case=case, outcome=outcome)
         for case in junit_cases(report)
         for outcome in case.children
@@ -89,15 +89,13 @@ def test_file(test: str) -> str:
     return file
 
 
-def node_prefixes(node: str) -> FrozenList[str]:
+def node_prefixes(node: str) -> Iterator[str]:
     base, _, _ = node.partition("[")
     parts = base.split("::")
-    return FrozenList(
-        "::".join(parts[:end]) for end in range(1, len(parts) + 1)
-    )
+    return ("::".join(parts[:end]) for end in range(1, len(parts) + 1))
 
 
-def collected_ids(listed: str) -> FrozenOrderedSet[str]:
+def collected_ids(listed: str) -> OrderedSet[str]:
     return FrozenOrderedSet(
         prefix
         for line in listed.splitlines()
@@ -107,9 +105,9 @@ def collected_ids(listed: str) -> FrozenOrderedSet[str]:
 
 
 def uncollected_ids(
-    selected: Sequence[str],
+    selected: Iterable[str],
     *,
     listed: str,
-) -> FrozenList[str]:
+) -> Iterator[str]:
     found = collected_ids(listed)
-    return FrozenList(test for test in selected if test not in found)
+    return (test for test in selected if test not in found)

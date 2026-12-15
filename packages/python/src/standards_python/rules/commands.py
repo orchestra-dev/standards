@@ -1,7 +1,7 @@
 import re
 from pathlib import PurePosixPath
 from typing import Final
-lazy from collections.abc import Iterable
+lazy from collections.abc import Iterable, Iterator
 
 from std.collections import FrozenList
 lazy from checks.base.git_index import Entry
@@ -18,8 +18,8 @@ MUTMUT_RUNNER: Final = str(
 )
 
 
-def conftests(entries: Iterable[Entry]) -> FrozenList[str]:
-    return FrozenList(
+def conftests(entries: Iterable[Entry]) -> Iterator[str]:
+    return (
         entry.path
         for entry in entries
         if PurePosixPath(entry.path).name == CONFTEST

@@ -30,6 +30,7 @@ from std.collections import (
     FrozenList,
     FrozenOrderedDict,
     FrozenOrderedSet,
+    OrderedSequence,
     OrderedSet,
 )
 from std.record import record
@@ -185,27 +186,27 @@ GUIDANCE: Final = FrozenOrderedDict.of({
 })
 
 
-def layer_contracts(pyproject: Pyproject) -> FrozenList[ImportContract]:
-    return FrozenList(
+def layer_contracts(pyproject: Pyproject) -> Iterator[ImportContract]:
+    return (
         contract
         for contract in pyproject.tools.import_linter.contracts
         if contract.kind == "layers"
     )
 
 
-def contract_cores(contract: ImportContract) -> FrozenList[ModuleName]:
+def contract_cores(contract: ImportContract) -> Iterator[ModuleName]:
     layers = FrozenList(
         found.group()
         for found in LAYER.finditer(next(reversed(contract.layers), ""))
     )
-    return FrozenList(
+    return (
         container.child(module_name(layer))
         for container in contract.containers
         for layer in layers
     )
 
 
-def core_modules(pyproject: Pyproject) -> FrozenList[ModuleName]:
+def core_modules(pyproject: Pyproject) -> OrderedSequence[ModuleName]:
     return FrozenList(
         core
         for contract in layer_contracts(pyproject)
@@ -221,26 +222,24 @@ def product_paths(
     pyproject: Pyproject,
     *,
     paths: Sequence[str],
-) -> FrozenList[str]:
+) -> Iterator[str]:
     if pyproject.name == TEST_SUPPORT:
-        return FrozenList()
-    return FrozenList(
-        path for path in paths if PYTHON_CODE.side(path) == "sources"
-    )
+        return iter(())
+    return (path for path in paths if PYTHON_CODE.side(path) == "sources")
 
 
 def shell_paths(
     pyproject: Pyproject,
     *,
     paths: Sequence[str],
-) -> FrozenList[str]:
+) -> Iterator[str]:
     cores = core_modules(pyproject)
     containers = FrozenList(
         container
         for contract in layer_contracts(pyproject)
         for container in contract.containers
     )
-    return FrozenList(
+    return (
         path
         for path in product_paths(pyproject, paths=paths)
         if within(source(path).module, roots=containers)
@@ -252,7 +251,7 @@ def effect_paths(
     pyproject: Pyproject,
     *,
     paths: Sequence[str],
-) -> FrozenList[str]:
+) -> OrderedSequence[str]:
     shell = FrozenOrderedSet(shell_paths(pyproject, paths=paths))
     return FrozenList(
         path
@@ -275,7 +274,7 @@ def type_checking(test: expr) -> bool:
     )
 
 
-def guarded_imports(block: If) -> FrozenOrderedSet[tuple[int, int]]:
+def guarded_imports(block: If) -> OrderedSet[tuple[int, int]]:
     return FrozenOrderedSet(
         (node.lineno, node.col_offset)
         for statement in block.body
@@ -284,7 +283,7 @@ def guarded_imports(block: If) -> FrozenOrderedSet[tuple[int, int]]:
     )
 
 
-def typing_only(tree: Module) -> FrozenOrderedSet[tuple[int, int]]:
+def typing_only(tree: Module) -> OrderedSet[tuple[int, int]]:
     return FrozenOrderedSet(
         position
         for block in walk(tree)
@@ -424,7 +423,7 @@ def port(node: ClassDef) -> bool:
     )
 
 
-def ports(tree: Module) -> FrozenOrderedSet[str]:
+def ports(tree: Module) -> OrderedSet[str]:
     return FrozenOrderedSet(
         node.name
         for node in walk(tree)
@@ -588,9 +587,9 @@ def core_paths(
     pyproject: Pyproject,
     *,
     paths: Sequence[str],
-) -> FrozenList[str]:
+) -> Iterator[str]:
     cores = core_modules(pyproject)
-    return FrozenList(
+    return (
         path
         for path in product_paths(pyproject, paths=paths)
         if in_core(path, cores=cores)

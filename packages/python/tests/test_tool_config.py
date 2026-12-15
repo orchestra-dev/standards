@@ -11,7 +11,12 @@ from standards_testkit.helpers import (
     load,
     ok,
 )
-from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    FrozenOrderedSet,
+    OrderedSequence,
+)
 from std.result import Err, Ok
 from std.schema import JsonValue, Malformed
 
@@ -87,7 +92,7 @@ def test_ruff_config_lets_the_companion_skip_its_ruff_rules() -> None:
     })
 
 
-def ignored_in(path: str) -> FrozenList[str]:
+def ignored_in(path: str) -> OrderedSequence[str]:
     return FrozenList(
         rule
         for glob, rules in ruff_ignores(EMPTY_MAPPING).items()

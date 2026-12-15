@@ -1,7 +1,8 @@
 from ast import AsyncFunctionDef, ClassDef, FunctionDef, parse, walk
+lazy from collections.abc import Iterator
 
 from checks.base.ast_grep import Item, Position, Span
-from std.collections import FrozenList, OrderedMapping
+from std.collections import OrderedMapping
 
 type Definition = ClassDef | FunctionDef | AsyncFunctionDef
 
@@ -13,12 +14,12 @@ def first_line(node: Definition) -> int:
     )
 
 
-def python_items(path: str, *, text: str) -> FrozenList[Item]:
+def python_items(path: str, *, text: str) -> Iterator[Item]:
     try:
         tree = parse(text)
     except SyntaxError:
-        return FrozenList()
-    return FrozenList(
+        return iter(())
+    return (
         Item(
             path=path,
             span=Span(
@@ -35,8 +36,8 @@ def python_items(path: str, *, text: str) -> FrozenList[Item]:
     )
 
 
-def sources_items(sources: OrderedMapping[str, str]) -> FrozenList[Item]:
-    return FrozenList(
+def sources_items(sources: OrderedMapping[str, str]) -> Iterator[Item]:
+    return (
         item
         for path, text in sources.items()
         for item in python_items(path, text=text)

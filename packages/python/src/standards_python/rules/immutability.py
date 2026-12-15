@@ -30,7 +30,12 @@ lazy from collections.abc import Iterator, Mapping
 from checks.base.exceptions import RuleId
 from checks.base.guidance import Guided, Topic
 from checks.base.items import UNNAMED
-from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    FrozenOrderedSet,
+    OrderedSet,
+)
 lazy from checks.base.exceptions import Exceptions
 lazy from checks.base.values import Outcome
 lazy from librarian.core.symbol_kinds import SymbolKinds
@@ -169,7 +174,7 @@ def is_homogeneous_tuple(node: expr) -> bool:
     )
 
 
-def membership_sets(tree: Module) -> FrozenOrderedSet[expr]:
+def membership_sets(tree: Module) -> OrderedSet[expr]:
     return FrozenOrderedSet(
         right
         for node in walk(tree)

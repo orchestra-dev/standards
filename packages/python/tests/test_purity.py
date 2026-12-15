@@ -6,7 +6,7 @@ from checks.base.imports import source
 from checks.base.schema import EMPTY_MAPPING
 from standards_testkit.fixes import assert_lines_name_the_fix
 from standards_testkit.helpers import entry, load
-from std.collections import FrozenList, FrozenOrderedDict
+from std.collections import FrozenList, FrozenOrderedDict, OrderedSequence
 lazy from checks.base.values import Outcome
 
 from tests.texts import (
@@ -57,7 +57,7 @@ def findings(
     code: str,
     path: str = "src/app/core/m.py",
     exceptions: str | None = None,
-) -> FrozenList[str]:
+) -> OrderedSequence[str]:
     texts = FrozenOrderedDict.of({
         "pyproject.toml": PYPROJECT,
         path: code,
@@ -354,7 +354,7 @@ IMPURE: Final = (
 API: Final = "def f(a: Callable) -> None: ...\nasync def g() -> None: ...\n"
 
 
-def codes(code: str, exceptions: str | None) -> FrozenList[str]:
+def codes(code: str, exceptions: str | None) -> OrderedSequence[str]:
     found = findings(code, "src/app/core/m.py", exceptions)
     return FrozenList(
         code
@@ -366,7 +366,7 @@ def codes(code: str, exceptions: str | None) -> FrozenList[str]:
     )
 
 
-def imported_modules(exceptions: str | None) -> FrozenList[str]:
+def imported_modules(exceptions: str | None) -> OrderedSequence[str]:
     found = findings(IMPURE, "src/app/core/m.py", exceptions)
     return FrozenList(
         module

@@ -22,11 +22,15 @@ def kept(imports: str, *, base: str, rule: str = OWN_HOOK_BASE) -> bool:
         message="",
         item=UNNAMED,
     )
-    return bool(
-        from_own_package(
-            FrozenList((match,)),
-            sources=FrozenOrderedDict.of({PATH: text}),
-        ),
+    return (
+        next(
+            from_own_package(
+                FrozenList((match,)),
+                sources=FrozenOrderedDict.of({PATH: text}),
+            ),
+            None,
+        )
+        is not None
     )
 
 
