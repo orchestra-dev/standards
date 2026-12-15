@@ -1,0 +1,37 @@
+[[exception]]
+path = "src/standards_rust/languages/manifests.py"
+rule = "direct-io"
+names = ["member_at", "members"]
+reason = "Cargo workspace discovery resolves member manifests on disk."
+
+[[exception]]
+path = "src/standards_rust/languages/profiles.py"
+rule = "direct-io"
+names = ["text_of"]
+reason = "The Rust profile reads the installed configuration file during planning."
+
+[[exception]]
+path = "src/standards_rust/languages/rust.py"
+rule = "direct-io"
+names = [
+    "cargo_configs",
+    "configured",
+    "cored",
+    "documented",
+    "existing",
+    "indexed",
+    "junit_report",
+    "junit_run",
+    "linted",
+    "listed_children",
+    "mutants_run",
+    "mutation_options",
+    "nextest_settings",
+    "nextested",
+    "rewritten",
+    "rust_tools",
+    "scip_index",
+    "subfolders",
+    "targeted",
+]
+reason = "The Rust tool adapters discover manifests and tools, set up their directories and read reports through the synchronous check interface."

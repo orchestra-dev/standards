@@ -1,0 +1,43 @@
+[[exception]]
+path = "src/standards_typescript/languages/tsgolint.py"
+rule = "direct-io"
+names = ["launched", "read"]
+reason = "The tsgolint launcher resolves the installed tool and runs it with the console script's arguments."
+
+[[exception]]
+path = "src/standards_typescript/languages/typescript.py"
+rule = "direct-io"
+names = [
+    "compiler_config",
+    "completed",
+    "format_configs",
+    "installed_tools",
+    "knip_ran",
+    "knip_reported",
+    "launcher_of",
+    "layer_map",
+    "lint_run",
+    "logged_lines",
+    "mutants_run",
+    "mutated",
+    "mutation_checks",
+    "own",
+    "oxlint_folder",
+    "oxlint_report",
+    "prepared",
+    "project_oxlint",
+    "project_stryker",
+    "raced",
+    "rejected",
+    "root",
+    "shown",
+    "stryker_mutants",
+    "stryker_ran",
+    "tool_checks",
+    "tools_folder",
+    "tsgolint_binary",
+    "type_aware",
+    "vitested",
+    "written_out",
+]
+reason = "The TypeScript tool adapters resolve configuration, prepare work directories and exchange files with the tools through the synchronous check interface."

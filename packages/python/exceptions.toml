@@ -87,3 +87,89 @@ path = "src/standards_python/rules/type_applications.py"
 rule = "dispatch-on-a-kind-field"
 names = ["type_application"]
 reason = "Librarian's symbol kind distinguishes type applications from element access. Every kind exposes the same SymbolFact fields."
+
+[[exception]]
+path = "src/standards_python/languages/mutation_fates.py"
+rule = "direct-io"
+names = ["filter_source", "generated_sources", "mutations_prepared"]
+reason = "The mutation runner reads generated sources and the preparation output."
+
+[[exception]]
+path = "src/standards_python/languages/mutmut_coverage.py"
+rule = "direct-io"
+names = ["write_request"]
+reason = "The coverage adapter exchanges its request with the isolated mutmut process through a file."
+
+[[exception]]
+path = "src/standards_python/languages/mutmut_coverage_runner.py"
+rule = "direct-io"
+names = ["Timings.write", "install", "read_json", "store_dynamic"]
+reason = "The target-side mutmut adapter reads requests and writes coverage timings in the consumer environment."
+
+[[exception]]
+path = "src/standards_python/languages/mutmut_killers.py"
+rule = "direct-io"
+names = ["pytest_runtest_logreport"]
+reason = "The mutmut adapter reads recorded results to identify the tests that kill each mutation."
+
+[[exception]]
+path = "src/standards_python/languages/mutmut_recording.py"
+rule = "direct-io"
+names = ["recording_run", "staging"]
+reason = "The mutmut recording adapter prepares its staging directory."
+
+[[exception]]
+path = "src/standards_python/languages/mutmut_runner.py"
+rule = "direct-io"
+names = ["generated", "saved"]
+reason = "The standalone mutmut adapter reads and writes generated mutation batches in the target environment."
+
+[[exception]]
+path = "src/standards_python/languages/profiles.py"
+rule = "direct-io"
+names = ["core_settings", "teaching"]
+reason = "The Python profile inspects installed configuration and tool files during planning."
+
+[[exception]]
+path = "src/standards_python/languages/pytest_recording.py"
+rule = "direct-io"
+names = ["write_recording"]
+reason = "The recording adapter persists the results returned by the pytest process."
+
+[[exception]]
+path = "src/standards_python/languages/python.py"
+rule = "direct-io"
+names = [
+    "basetemp",
+    "configured",
+    "dependency_folders",
+    "dependents",
+    "failed_tests",
+    "holds",
+    "imports",
+    "logged_text",
+    "mutant_inputs",
+    "mutants_judged",
+    "prepare_mutations",
+    "pytested",
+    "ruff_standalone",
+    "run_mutants",
+    "tested",
+    "tried_mutants",
+    "types_config",
+]
+reason = "The Python tool adapters discover input files, prepare work directories and read subprocess reports through the synchronous check interface."
+
+[[exception]]
+path = "src/standards_python/languages/workspace.py"
+rule = "direct-io"
+names = [
+    "git_pyproject",
+    "lock_of",
+    "member_manifests",
+    "shared_root",
+    "shared_sources",
+    "sourced_pyproject",
+    "trusted_sources",
+]
+reason = "Workspace discovery reads manifests and resolves dependency roots during synchronous planning."

@@ -1,0 +1,41 @@
+[[exception]]
+path = "src/standards_testkit/cases.py"
+rule = "direct-io"
+names = ["example_files"]
+reason = "Rule cases read the example files that belong to their fixture."
+
+[[exception]]
+path = "src/standards_testkit/declarations.py"
+rule = "direct-io"
+names = ["modules_of"]
+reason = "The fixture builder enumerates modules in its temporary project."
+
+[[exception]]
+path = "src/standards_testkit/end_to_end.py"
+rule = "direct-io"
+names = ["PartRun.log"]
+reason = "The end-to-end test harness reads the captured log of the invoked program."
+
+[[exception]]
+path = "src/standards_testkit/recordings.py"
+rule = "direct-io"
+names = ["loaded", "made", "recorded", "stale"]
+reason = "The fixture recorder reads and writes the case's tool outputs."
+
+[[exception]]
+path = "src/standards_testkit/runner.py"
+rule = "direct-io"
+names = ["appended", "copied", "gone", "read", "write"]
+reason = "The test runner implements filesystem actions for replayed tool calls."
+
+[[exception]]
+path = "src/standards_testkit/shells.py"
+rule = "direct-io"
+names = ["log"]
+reason = "The test shell reads the log written by the check under test."
+
+[[exception]]
+path = "src/standards_testkit/worktrees.py"
+rule = "direct-io"
+names = ["held", "track"]
+reason = "The test fixture builds and reads files in a tracked temporary worktree."
