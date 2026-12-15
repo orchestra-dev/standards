@@ -2,6 +2,7 @@ from typing import Final
 
 from checks.plan.units import (
     EXCEPTED,
+    PartScope,
     PerFile,
     PerPart,
     Units,
@@ -51,6 +52,6 @@ API: Final = Units(
     config=FrozenList((*COMPILED, LAYER, EXCEPTED)),
 )
 CRATES: Final = Units(
-    grain=PerPart(whole=True),
+    grain=PerPart(scope=PartScope.WHOLE),
     config=FrozenList((TOOLCHAIN, LOCK)),
 )

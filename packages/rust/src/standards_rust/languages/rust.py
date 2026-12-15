@@ -21,6 +21,7 @@ from checks.languages.judging import (
 )
 from checks.languages.shared import (
     SCC,
+    ItemMatching,
     Scan,
     Standard,
     duplication,
@@ -34,7 +35,17 @@ from checks.languages.shared import (
     volume,
     written_in,
 )
-from checks.plan.declaration import Check, Command, ProgramLookup, Rule, Whole
+from checks.plan.command_checks import CommandCheckScope
+from checks.plan.declaration import (
+    Check,
+    Command,
+    JobAllocation,
+    ProgramLookup,
+    Rule,
+    Timing,
+    Toolchain,
+    Whole,
+)
 from checks.plan.tools import Tool
 from checks.plan.verdicts import FAILED, NOT_STARTED, exited
 from checks.runtime import schemas
@@ -1187,7 +1198,7 @@ def core_scan(context: Context, *, files: Sequence[str]) -> Scan | Verdict:
             core_crates.libraries(metadata.value),
             files=files,
         ),
-        names_items=False,
+        item_matching=ItemMatching.UNNAMED,
     )
 
 
@@ -1200,7 +1211,7 @@ def rule_scans(context: Context) -> FrozenList[Scan] | Verdict:
         Scan(
             config=Path(context.standards, RULES_CONFIG).as_posix(),
             files=files,
-            names_items=True,
+            item_matching=ItemMatching.NAMED,
         ),
         core,
     ))
@@ -1252,7 +1263,7 @@ def checks(context: Context) -> FrozenList[Check]:
             run=rustfmt(context, flags=("--check",)),
             checkers=checkers_of(rustfmt),
             units=FORMAT,
-            toolchain=True,
+            toolchain=Toolchain.PINNED,
             shipped=standard_unless(
                 context,
                 names=RUSTFMT_CONFIGS,
@@ -1265,7 +1276,7 @@ def checks(context: Context) -> FrozenList[Check]:
             run=linted,
             checkers=checkers_of(linted),
             units=LINT,
-            toolchain=True,
+            toolchain=Toolchain.PINNED,
             shipped=lint_standards(context),
         ),
         *(
@@ -1283,8 +1294,8 @@ def checks(context: Context) -> FrozenList[Check]:
             checkers=checkers_of(nextested),
             units=CRATES,
             tools=FrozenList(("NEXTEST",)),
-            parallel=True,
-            toolchain=True,
+            jobs=JobAllocation.SHARED,
+            toolchain=Toolchain.PINNED,
         ),
         *(
             (
@@ -1293,8 +1304,8 @@ def checks(context: Context) -> FrozenList[Check]:
                     run=Whole(run=doctested),
                     checkers=checkers_of(doctested),
                     units=CRATES,
-                    parallel=True,
-                    toolchain=True,
+                    jobs=JobAllocation.SHARED,
+                    toolchain=Toolchain.PINNED,
                 ),
             )
             if has_library(context)
@@ -1311,9 +1322,9 @@ def checks(context: Context) -> FrozenList[Check]:
                 names=(".cargo/mutants.toml",),
                 name="mutants.toml",
             ),
-            parallel=True,
-            measure=True,
-            toolchain=True,
+            jobs=JobAllocation.SHARED,
+            timing=Timing.REPORT,
+            toolchain=Toolchain.PINNED,
         ),
         Check(
             name="unused-dependencies",
@@ -1325,7 +1336,7 @@ def checks(context: Context) -> FrozenList[Check]:
             name=UNUSED_PUBLIC,
             run=Whole(run=unused_public_items),
             checkers=checkers_of(unused_public_items),
-            toolchain=True,
+            toolchain=Toolchain.PINNED,
         ),
         duplication(context, formats="rust"),
         volume("rs"),
@@ -1366,6 +1377,6 @@ LANGUAGE: Final = Package(
     checks=checks,
     toolchain=toolchain,
     packages=workspace_packages,
-    command_check_packages=True,
+    command_check_scope=CommandCheckScope.PACKAGES,
     teaching=taught,
 )

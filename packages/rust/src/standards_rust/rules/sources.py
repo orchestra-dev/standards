@@ -4,7 +4,7 @@ from typing import Final
 lazy from collections.abc import Iterator, Mapping, Sequence
 
 import tree_sitter_rust
-from checks.base.comments import Attribute, Comment, Source
+from checks.base.comments import Attribute, Comment, ParseStatus, Source
 from std.collections import FrozenList, FrozenOrderedSet
 from tree_sitter import Language, Node, Parser
 
@@ -167,7 +167,9 @@ def rust_source(text: str) -> Source:
         attributes=FrozenList(
             rust_attribute(node) for node in nodes if node.type in ATTRIBUTES
         ),
-        complete=not tree.root_node.has_error,
+        parse_status=ParseStatus.PARTIAL
+        if tree.root_node.has_error
+        else ParseStatus.COMPLETE,
         syntax=tree.root_node,
     )
 
