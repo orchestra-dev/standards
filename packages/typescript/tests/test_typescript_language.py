@@ -1537,6 +1537,38 @@ def test_vitest_rekeys_when_a_sibling_workspace_declares_fast_check(
     assert vitest_key(npx, test=test) != before
 
 
+def test_vitest_refuses_a_separate_workspace_fast_check_installation(
+    npx: Path,
+) -> None:
+    workspace = "packages/a"
+    manifest = f"{workspace}/package.json"
+    write(
+        npx,
+        files=FrozenOrderedDict.of({
+            "package.json": '{"name": "root", "workspaces": ["packages/*"]}\n',
+            manifest: '{"name": "a", "devDependencies": {"fast-check": "4.11.0"}}\n',
+        }),
+    )
+    tracked(npx)
+    installed = "node_modules/fast-check/package.json"
+    write(
+        npx,
+        files=FrozenOrderedDict.of({
+            installed: "{}\n",
+            f"{workspace}/{installed}": "{}\n",
+        }),
+    )
+
+    result = ran(given(npx), "test", FrozenList())
+    assert isinstance(result.status, Failed)
+    assert result.status.reason is not None
+    assert (
+        f"A separate installation resolves for {manifest}"
+        in result.status.reason.text
+    )
+    assert not FrozenList(npx_calls(npx))
+
+
 def test_the_tests_fail_naming_a_vitest_report_they_cannot_read(
     npx: Path,
 ) -> None:

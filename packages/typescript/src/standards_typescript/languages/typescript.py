@@ -2014,6 +2014,14 @@ def root(context: Context) -> str:
     return Path(context.project).resolve().as_posix()
 
 
+def installed_fast_check(folder: Path) -> Path | None:
+    for parent in (folder, *folder.parents):
+        package = parent / "node_modules/fast-check"
+        if (package / MANIFEST).is_file():
+            return package.resolve()
+    return None
+
+
 def tracked_fast_check(context: Context) -> bool:
     taken = context.snapshot
     if isinstance(taken, Err):
@@ -2021,14 +2029,30 @@ def tracked_fast_check(context: Context) -> bool:
     declared = manifests(
         context, listing=FrozenList(files(project(taken.value)))
     )
-    return isinstance(declared, Ok) and any(
-        isinstance(manifest, Ok)
+    if isinstance(declared, Err):
+        return False
+    participants = FrozenList(
+        path
+        for path, manifest in declared.value.items()
+        if isinstance(manifest, Ok)
         and (
             "fast-check" in manifest.value.dev_dependencies
             or "fast-check" in manifest.value.dependencies
         )
-        for manifest in declared.value.values()
     )
+    if not participants:
+        return False
+    root = Path(context.project).resolve()
+    shared = installed_fast_check(root)
+    for path in participants:
+        local = installed_fast_check((root / path).parent)
+        if local is not None and local != shared:
+            message = (
+                "Use one fast-check installation shared from the TypeScript"
+                f" project root. A separate installation resolves for {path}."
+            )
+            raise OSError(message)
+    return True
 
 
 def project_vitest(context: Context) -> str:
