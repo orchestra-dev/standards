@@ -1,5 +1,3 @@
-from checks.base.values import Finding
-from checks.runtime.units import by_place
 from hypothesis import given, strategies
 from std.collections import (
     FrozenList,
@@ -7,6 +5,10 @@ from std.collections import (
     ReadableMapping,
     ReadableSequence,
 )
+lazy from std.collections import OrderedMapping
+
+from checks.base.values import Finding
+from checks.runtime.units import by_place
 
 
 def at_path(finding: Finding) -> tuple[Finding, FrozenList[str]]:
@@ -25,7 +27,7 @@ def others(
     charges: ReadableMapping[str, ReadableSequence[Finding]] | None,
     *,
     place: str,
-) -> FrozenOrderedDict[str, ReadableSequence[Finding]] | None:
+) -> OrderedMapping[str, ReadableSequence[Finding]] | None:
     match charges:
         case None:
             return None

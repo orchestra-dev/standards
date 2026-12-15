@@ -1,9 +1,21 @@
 from json import dumps
 from typing import Final
+lazy from collections.abc import Iterator
 
-import checks.base.exceptions
 import pytest
 import tomli_w
+from hypothesis import given, strategies
+from standards_testkit.fixes import (
+    assert_each_names_the_fix,
+    assert_names_the_fix,
+)
+from standards_testkit.helpers import entry, load, ok
+from std.collections import FrozenList, FrozenOrderedDict, ReadableSequence
+from std.decode import decoded_json
+from std.result import Err, Ok, Result
+from std.schema import Malformed, TomlValue
+
+import checks.base.exceptions
 from checks.base.catalog import RULE_FAMILY, Rule, catalog, validate
 from checks.base.exceptions import (
     AstGrepRule,
@@ -22,17 +34,6 @@ from checks.base.exceptions import (
 )
 from checks.base.items import UNNAMED
 from checks.runtime.payloads import ExceptionDocument, exceptions_file
-from hypothesis import given, strategies
-from standards_testkit.fixes import (
-    assert_each_names_the_fix,
-    assert_names_the_fix,
-)
-from standards_testkit.helpers import entry, load, ok
-from std.collections import FrozenList, FrozenOrderedDict, ReadableSequence
-from std.decode import decoded_json
-from std.result import Err, Ok, Result
-from std.schema import Malformed, TomlValue
-
 from tests.texts import glob
 
 CATALOGS: Final = FrozenOrderedDict.of({"go": catalog("go", entries=())})
@@ -733,8 +734,8 @@ def ratchet_messages(
     before: Exceptions,
     *,
     after: Exceptions,
-) -> FrozenList[str]:
-    return FrozenList(
+) -> Iterator[str]:
+    return (
         issue.message
         for issue in ratcheted(before.entries, after=after.entries)
     )
@@ -743,7 +744,9 @@ def ratchet_messages(
 @pytest.mark.parametrize("later", FrozenList((3, 2)))
 def test_a_count_that_holds_or_falls_passes_the_ratchet(later: int) -> None:
     before = counted_rows(("a/**", 3))
-    assert not ratchet_messages(before, after=counted_rows(("a/**", later)))
+    assert not FrozenList(
+        ratchet_messages(before, after=counted_rows(("a/**", later)))
+    )
 
 
 def test_a_raised_count_fails_the_ratchet_with_both_counts() -> None:
@@ -767,7 +770,7 @@ def test_a_raised_count_fails_the_ratchet_with_both_counts() -> None:
 def test_an_added_counted_row_fails_the_ratchet() -> None:
     before = counted_rows(("a/**", 3))
     after = counted_rows(("a/**", 3), ("b/**", 1))
-    assert ratchet_messages(before, after=after) == (
+    assert FrozenList(ratchet_messages(before, after=after)) == (
         (
             "adds a counted row with `count = 1`, which HEAD's first parent lacks;"
             " fix: change the code to pass the rule, or remove the row"
@@ -777,7 +780,9 @@ def test_an_added_counted_row_fails_the_ratchet() -> None:
 
 def test_counting_an_uncounted_row_passes_the_ratchet() -> None:
     before = load(entry("a/**", rule="tidy"))
-    assert not ratchet_messages(before, after=counted_rows(("a/**", 3)))
+    assert not FrozenList(
+        ratchet_messages(before, after=counted_rows(("a/**", 3)))
+    )
 
 
 def test_counted_rows_may_share_a_rule() -> None:

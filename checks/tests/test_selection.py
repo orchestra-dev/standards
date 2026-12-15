@@ -1,6 +1,20 @@
 from dataclasses import replace
 from pathlib import PurePosixPath
 from typing import Final, NamedTuple
+lazy from collections.abc import Iterator
+
+from librarian.core import outcomes, units
+from librarian.core.keys import Key, Version
+from standards_testkit.fixes import assert_lines_name_the_fix
+from standards_testkit.helpers import NO_REPOSITORY, PINS
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    FrozenOrderedSet,
+    ReadableMapping,
+    ReadableSequence,
+)
+lazy from std.collections import OrderedMapping
 
 from checks.base.values import Failed, Finding, Passed, Reason, Skipped, Verdict
 from checks.plan.command_checks import CommandCheck, CommandChecks
@@ -18,17 +32,6 @@ from checks.plan.selection import (
 )
 from checks.plan.units import Keyed, Standing
 from checks.runtime.stream import CheckLine, check_line
-from librarian.core import outcomes, units
-from librarian.core.keys import Key, Version
-from standards_testkit.fixes import assert_lines_name_the_fix
-from standards_testkit.helpers import NO_REPOSITORY, PINS
-from std.collections import (
-    FrozenList,
-    FrozenOrderedDict,
-    FrozenOrderedSet,
-    ReadableMapping,
-    ReadableSequence,
-)
 lazy from checks.plan.selection import Mode, Stage
 
 TRUE: Final = Command(argv=FrozenList(("true",)))
@@ -96,7 +99,7 @@ def unit(check: str, key: str, *, scope: str = ROOT) -> Held:
 def passes(
     *held: Held,
     recorded: ReadableSequence[str] = (),
-) -> FrozenOrderedDict[str, FrozenList[Standing]]:
+) -> OrderedMapping[str, FrozenList[Standing]]:
     names = FrozenOrderedSet(each.check for each in held)
     return FrozenOrderedDict(
         (
@@ -139,8 +142,8 @@ class Action(NamedTuple):
     action: str
 
 
-def actions(found: Plan) -> FrozenList[Action]:
-    return FrozenList(
+def actions(found: Plan) -> Iterator[Action]:
+    return (
         Action(name, scoped.scope, scoped.key, scoped.action)
         for name, scopes in (
             *((check.declared.name, check.scopes) for check in found.checks),
@@ -153,16 +156,16 @@ def actions(found: Plan) -> FrozenList[Action]:
     )
 
 
-def ran(found: Plan) -> FrozenList[tuple[str, FrozenList[str]]]:
-    return FrozenList(
+def ran(found: Plan) -> Iterator[tuple[str, FrozenList[str]]]:
+    return (
         (each.declared.name, FrozenList(scoped.scope for scoped in scopes))
         for each in (*found.checks, *found.command_checks)
-        if (scopes := running(each.scopes))
+        if (scopes := FrozenList(running(each.scopes)))
     )
 
 
-def results(found: Plan) -> FrozenList[CheckLine]:
-    return FrozenList(
+def results(found: Plan) -> Iterator[CheckLine]:
+    return (
         check_line(result)
         for check in (*found.checks, *found.command_checks)
         for result in check.results
@@ -197,7 +200,7 @@ def test_checks_selects_the_named_checks_in_the_declared_order() -> None:
         checks,
         passes(unit("rust format", "k1"), unit("rust types", "k2")),
     )
-    assert ran(found) == (("format", (".",)), ("types", (".",)))
+    assert FrozenList(ran(found)) == (("format", (".",)), ("types", (".",)))
 
 
 def test_an_empty_checks_selection_plans_no_check_and_is_no_error() -> None:
@@ -210,7 +213,7 @@ def test_an_empty_checks_selection_plans_no_check_and_is_no_error() -> None:
     )
     assert found.errors == ()
     assert found.checks == ()
-    assert ran(found) == (("e", (".",)),)
+    assert FrozenList(ran(found)) == (("e", (".",)),)
 
 
 def test_an_unknown_check_is_an_error_naming_the_checks_before_any_runs() -> (
@@ -252,12 +255,12 @@ def test_a_recorded_key_proves_its_unit_and_only_the_others_run() -> None:
             recorded=("k1", "k3"),
         ),
     )
-    assert actions(found) == (
+    assert FrozenList(actions(found)) == (
         ("lint", ".", "k1", "recorded"),
         ("lint", "crate", "k2", "run"),
         ("types", ".", "k3", "recorded"),
     )
-    assert ran(found) == (("lint", ("crate",)),)
+    assert FrozenList(ran(found)) == (("lint", ("crate",)),)
 
 
 def test_a_check_with_no_unit_has_nothing_to_run_or_prove() -> None:
@@ -267,7 +270,7 @@ def test_a_check_with_no_unit_has_nothing_to_run_or_prove() -> None:
 
 def test_without_librarian_every_check_runs_once_without_a_key() -> None:
     found = planned(COMMIT, (check("lint"),), None, project(command_check("a")))
-    assert actions(found) == (
+    assert FrozenList(actions(found)) == (
         ("lint", ".", None, "run"),
         ("a", ".", None, "run"),
     )
@@ -288,8 +291,8 @@ def test_verifying_reports_each_unit_without_a_recorded_pass_as_unproven() -> (
         ),
         project(command_check("a"), command_check("b")),
     )
-    assert ran(found) == ()
-    assert results(found) == (
+    assert FrozenList(ran(found)) == ()
+    assert FrozenList(results(found)) == (
         result("lint", ".", "k1", "unproven"),
         result("types", ".", "k2", "recorded"),
         result("a", ".", "k3", "unproven", "command"),
@@ -353,9 +356,9 @@ def test_a_declared_verdict_is_never_keyed_looked_up_or_run() -> None:
     proof = passes(unit("rust types", "k1"), recorded=("k1",))
     for arguments in (COMMIT, VERIFY):
         found = planned(arguments, checks, proof)
-        assert actions(found) == ()
-        assert ran(found) == ()
-        assert results(found) == (
+        assert FrozenList(actions(found)) == ()
+        assert FrozenList(ran(found)) == ()
+        assert FrozenList(results(found)) == (
             replace(
                 result("types", ".", None, "skipped"),
                 reason=Reason(text="no uv.lock", fix=None),
@@ -379,7 +382,7 @@ def test_a_declared_verdict_reports_its_status_reason_and_findings() -> None:
         (Check(name="types", run=verdict, checkers=FrozenList()),),
         passes(),
     )
-    assert results(found) == (
+    assert FrozenList(results(found)) == (
         replace(
             result("types", ".", None, "failed"),
             reason=Reason(text="cargo metadata failed", fix=None),
@@ -397,7 +400,7 @@ def test_the_chosen_checks_are_the_named_checks() -> None:
     assert chosen_checks(COMMIT, checks=()) == ()
 
 
-def stage_running(stage: Stage, *, mode: Mode = "run") -> FrozenList[str]:
+def stage_running(stage: Stage, *, mode: Mode = "run") -> Iterator[str]:
     checks = (check("rules"), check("test"), check("lint"), check("mutation"))
     found = planned(
         Selection(mode=mode, stage=stage),
@@ -405,19 +408,19 @@ def stage_running(stage: Stage, *, mode: Mode = "run") -> FrozenList[str]:
         None,
         project(command_check("cases")),
     )
-    return FrozenList(name for name, _ in ran(found))
+    return (name for name, _ in ran(found))
 
 
 def test_the_fast_stage_runs_what_the_slow_stage_leaves() -> None:
-    assert stage_running("fast") == ("rules", "lint")
-    assert stage_running("slow") == ("test", "cases")
-    assert stage_running("all") == (
+    assert FrozenList(stage_running("fast")) == ("rules", "lint")
+    assert FrozenList(stage_running("slow")) == ("test", "cases")
+    assert FrozenList(stage_running("all")) == (
         "rules",
         "test",
         "lint",
         "cases",
     )
-    assert stage_running("all", mode="mutate") == ("mutation",)
+    assert FrozenList(stage_running("all", mode="mutate")) == ("mutation",)
 
 
 def test_a_failed_verdict_that_passed_the_scope_credits_it() -> None:

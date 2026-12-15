@@ -4,9 +4,42 @@ from os import pathsep
 from pathlib import Path, PurePosixPath
 from sys import executable
 from typing import Final, final
+lazy from collections.abc import Iterator
 
 import pygit2
 import pytest
+from standards_testkit.fakes import ABSENT, PASS, Spy, Told, check
+from standards_testkit.fixes import assert_lines_name_the_fix
+from standards_testkit.helpers import GIT, PINS, entry, ok
+from standards_testkit.runner import (
+    FakeLanguage,
+    appended,
+    batch,
+    calls,
+    copied,
+    fake_tools,
+    host,
+    indexed,
+    read,
+    recorded,
+    recorded_in,
+    run_fake,
+    started,
+    synced_run,
+    told,
+    write,
+)
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    FrozenOrderedSet,
+    ReadableMapping,
+    ReadableSequence,
+)
+from std.record import record
+from std.result import Ok, Result
+from std.schema import Malformed
+
 from checks.base.sides import Files
 from checks.base.values import (
     Failed,
@@ -50,31 +83,6 @@ from checks.runtime.runner import (
 )
 from checks.runtime.stream import CheckLine, Indexing, RunResult
 from checks.runtime.units import UNPLACED
-from standards_testkit.fakes import ABSENT, PASS, Spy, Told, check
-from standards_testkit.fixes import assert_lines_name_the_fix
-from standards_testkit.helpers import GIT, PINS, entry, ok
-from standards_testkit.runner import (
-    FakeLanguage,
-    appended,
-    batch,
-    calls,
-    copied,
-    fake_tools,
-    host,
-    indexed,
-    read,
-    recorded,
-    recorded_in,
-    run_fake,
-    started,
-    synced_run,
-    told,
-    write,
-)
-from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet, ReadableMapping, ReadableSequence
-from std.record import record
-from std.result import Ok, Result
-from std.schema import Malformed
 lazy from checks.plan.declaration import Context
 lazy from checks.plan.tools import Tool
 
@@ -380,11 +388,11 @@ def test_out_of_git_every_check_runs_unkeyed_and_the_run_says_why(
     assert (verified.status, verified.checks) == (2, ())
 
 
-def keys_at(work: Path, *, home: Path) -> FrozenList[str | None]:
+def keys_at(work: Path, *, home: Path) -> Iterator[str | None]:
     fake = FakeLanguage(declared=FrozenList((check("lint"),)))
     begun = replace(started(work, fake=fake), home=str(home))
     status = synced_run(begun, kept=host(work))
-    return FrozenList(found.key for found in told(work, status=status).checks)
+    return (found.key for found in told(work, status=status).checks)
 
 
 def unstaged(path: Path, *, text: str) -> None:
@@ -394,9 +402,9 @@ def unstaged(path: Path, *, text: str) -> None:
 
 def test_an_untracked_file_in_the_project_leaves_the_key(work: Path) -> None:
     home = work / "home"
-    keys = keys_at(work, home=home)
+    keys = FrozenList(keys_at(work, home=home))
     unstaged(work / "project/.scratch-gate.log", text="first run\n")
-    assert keys_at(work, home=home) == keys
+    assert FrozenList(keys_at(work, home=home)) == keys
 
 
 def test_an_untracked_exception_leaves_the_key(work: Path) -> None:
@@ -421,9 +429,9 @@ def test_an_untracked_exception_leaves_the_key(work: Path) -> None:
 
 def test_an_untracked_checks_toml_leaves_the_keys(work: Path) -> None:
     home = work / "home"
-    keys = keys_at(work, home=home)
+    keys = FrozenList(keys_at(work, home=home))
     unstaged(work / "project/checks.toml", text=COMMAND_CHECK)
-    assert keys_at(work, home=home) == keys
+    assert FrozenList(keys_at(work, home=home)) == keys
 
 
 def test_a_command_check_runs_its_arguments_with_the_pins_and_the_pinned_python_first(
