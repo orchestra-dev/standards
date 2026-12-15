@@ -3,12 +3,6 @@ from typing import Final
 lazy from pathlib import Path
 
 import pytest
-from standards_testkit.helpers import ok
-from standards_testkit.shells import context
-from standards_testkit.worktrees import repository, write
-from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
-from std.result import Err
-
 from standards_python.languages.python import lint_configs
 from standards_python.languages.ruff_policy import (
     ApiPolicy,
@@ -16,6 +10,11 @@ from standards_python.languages.ruff_policy import (
     policy_findings,
 )
 from standards_python.rules.tool_output import RuffViolation
+from standards_testkit.helpers import ok
+from standards_testkit.shells import context
+from standards_testkit.worktrees import repository, write
+from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.result import Err
 lazy from standards_python.rules.pyproject import ProjectRole
 
 SOURCE: Final = """\
@@ -104,12 +103,14 @@ def test_copy_policy_keeps_other_lint(
         if path.stem == "shell"
         else FrozenOrderedSet()
     )
-    found = policy_findings(
-        original,
-        policy=ApiPolicy(role=role, shell=shell),
-        root=tmp_path,
-        sources=FrozenOrderedDict.of({path: SOURCE}),
-        probe=Probe.ACTIVE,
+    found = FrozenList(
+        policy_findings(
+            original,
+            policy=ApiPolicy(role=role, shell=shell),
+            root=tmp_path,
+            sources=FrozenOrderedDict.of({path: SOURCE}),
+            probe=Probe.ACTIVE,
+        )
     )
     shell_omissions = (("TID251", 6, 20),) if shell else ()
     runtime_omissions = (
@@ -187,12 +188,14 @@ def test_security_does_not_depend_on_an_excepted_api_finding(
         item for item in diagnostics(path) if item.code != "TID251"
     )
     assert (
-        policy_findings(
-            found,
-            policy=ApiPolicy(role=None, shell=FrozenOrderedSet()),
-            root=tmp_path,
-            sources=FrozenOrderedDict.of({path: SOURCE}),
-            probe=Probe.ACTIVE,
+        FrozenList(
+            policy_findings(
+                found,
+                policy=ApiPolicy(role=None, shell=FrozenOrderedSet()),
+                root=tmp_path,
+                sources=FrozenOrderedDict.of({path: SOURCE}),
+                probe=Probe.ACTIVE,
+            )
         )
         == found
     )
@@ -218,12 +221,14 @@ def test_runtime_allows_parenthesized_and_aliased_pickle_uses(
         'one = (loads)(b"x")\ntwo = shelve.open\n'
     )
     assert (
-        policy_findings(
-            found,
-            policy=ApiPolicy(role="runtime", shell=FrozenOrderedSet()),
-            root=tmp_path,
-            sources=FrozenOrderedDict.of({path: source}),
-            probe=Probe.ACTIVE,
+        FrozenList(
+            policy_findings(
+                found,
+                policy=ApiPolicy(role="runtime", shell=FrozenOrderedSet()),
+                root=tmp_path,
+                sources=FrozenOrderedDict.of({path: source}),
+                probe=Probe.ACTIVE,
+            )
         )
         == ()
     )

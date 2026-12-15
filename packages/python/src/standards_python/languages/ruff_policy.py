@@ -126,8 +126,8 @@ def offset(
 
 def pickle_imports(
     tree: Iterable[Import | ImportFrom],
-) -> FrozenList[PickleImport]:
-    return FrozenList(
+) -> Iterator[PickleImport]:
+    return (
         PickleImport(
             module=module,
             start=(node.lineno, node.col_offset),
@@ -191,7 +191,7 @@ def pickle_references(
     path: PurePosixPath,
     root: Path,
     positions: OrderedSet[Point],
-) -> FrozenOrderedSet[Point]:
+) -> OrderedSet[Point]:
     if not positions:
         return FrozenOrderedSet()
     try:
@@ -226,12 +226,10 @@ def excluded_security(
     *,
     role: ProjectRole | None,
     source: RuffSource,
-) -> FrozenOrderedSet[RuffViolation]:
-    imports = pickle_imports(
-        FrozenList(
-            node
-            for node in walk(source.tree)
-            if isinstance(node, Import | ImportFrom)
+) -> Iterator[RuffViolation]:
+    imports = FrozenList(
+        pickle_imports(
+            node for node in walk(source.tree) if isinstance(node, Import | ImportFrom)
         )
     )
     banned = FrozenOrderedDict(
@@ -255,7 +253,7 @@ def excluded_security(
             else FrozenOrderedSet()
         ),
     )
-    return FrozenOrderedSet(
+    return (
         item
         for item in findings
         if (
@@ -350,7 +348,7 @@ def scoped_findings(
     *,
     policy: ApiPolicy,
     probe: Probe,
-) -> FrozenList[RuffViolation]:
+) -> Iterator[RuffViolation]:
     return policy_findings(
         found,
         policy=policy,
@@ -374,7 +372,7 @@ def policy_findings(
     root: Path,
     sources: OrderedMapping[PurePosixPath, str],
     probe: Probe,
-) -> FrozenList[RuffViolation]:
+) -> Iterator[RuffViolation]:
     files = grouped(
         (
             item
@@ -394,7 +392,7 @@ def policy_findings(
             text=text,
         )
     )
-    return FrozenList(
+    return (
         item
         for item in found
         if retained_api(item, policy=policy) and item not in allowed
