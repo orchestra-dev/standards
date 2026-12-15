@@ -813,7 +813,7 @@ def item_report(context: Context, *, scans: Iterable[Scan]) -> str | Verdict:
     named = FrozenList(
         replace(
             scan,
-            files=ast_grep.named_files(scan.files, exceptions=exceptions),
+            files=FrozenList(ast_grep.named_files(scan.files, exceptions=exceptions)),
         )
         for scan in scans
         if scan.names_items
@@ -837,7 +837,7 @@ def unexcepted(
     files: Iterable[str],
     exceptions: Exceptions,
 ) -> Iterator[str]:
-    globs = exceptions.paths(rule)
+    globs = FrozenList(exceptions.paths(rule))
     return (
         path
         for path in files
