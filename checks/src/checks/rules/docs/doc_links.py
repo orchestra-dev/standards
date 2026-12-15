@@ -68,8 +68,8 @@ class Scope:
     def links(
         self,
         texts: ReadableMapping[PurePosixPath, str],
-    ) -> FrozenList[tuple[PurePosixPath, Link]]:
-        return FrozenList(
+    ) -> Iterator[tuple[PurePosixPath, Link]]:
+        return (
             (source, link)
             for source in self.sources
             for destination in destinations(parse(text(texts, path=source)))
@@ -411,7 +411,7 @@ def findings(
     *,
     texts: ReadableMapping[PurePosixPath, str],
 ) -> FrozenList[str]:
-    links = scope.links(texts)
+    links = FrozenList(scope.links(texts))
     paths = with_folders(scope.files)
     headings = FrozenOrderedDict(
         (target, anchors(text(texts, path=target)))

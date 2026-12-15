@@ -1,4 +1,5 @@
 import re
+from itertools import chain
 from json import dumps
 from pathlib import PurePosixPath
 from typing import Final, final
@@ -406,7 +407,7 @@ def compiler_options(
     return Ok(found.value.compiler_options)
 
 
-def typescript_wanted(snapshot: Snapshot) -> FrozenList[Wanted]:
+def typescript_wanted(snapshot: Snapshot) -> Iterator[Wanted]:
     sources = FrozenList[tuple[Schema[object], str | None]]((
         (OXLINT_INSPECTION, snapshot.resolved.get(f"{OXLINT}#inspection")),
         (OXLINT_SETTINGS, snapshot.resolved.get(OXLINT)),
@@ -416,11 +417,12 @@ def typescript_wanted(snapshot: Snapshot) -> FrozenList[Wanted]:
         (STRYKER_FIELDS, snapshot.project.get(STRYKER)),
         (STRYKER_FIELDS, snapshot.standards.get(STRYKER_STANDARD)),
     ))
-    return FrozenList(
+    configured = config_wanted(snapshot.project, records=snapshot.records)
+    return chain((
         Wanted(schema=schema, text=source)
         for schema, source in sources
         if source is not None
-    ) + config_wanted(snapshot.project, records=snapshot.records)
+    ), configured)
 
 
 def tsconfig_drift(snapshot: Snapshot) -> Result[FrozenList[Issue], Malformed]:

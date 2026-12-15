@@ -8,6 +8,7 @@ from std.collections import (
     FrozenOrderedSet,
     ReadableMapping,
 )
+lazy from std.collections import OrderedMapping
 from std.record import record
 
 from checks.base.exceptions import PARTS
@@ -36,7 +37,7 @@ def uncovered(
     paths: ReadableMapping[str, str],
     *,
     parts: Iterable[Covering],
-) -> FrozenOrderedDict[str, str]:
+) -> OrderedMapping[str, str]:
     return FrozenOrderedDict(
         (path, language)
         for path, language in paths.items()

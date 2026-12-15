@@ -197,8 +197,8 @@ def paths(policy: Policy, *, exceptions: Exceptions) -> FrozenList[str]:
     ))
 
 
-def ignored(policy: Policy) -> FrozenList[Issue]:
-    return FrozenList(
+def ignored(policy: Policy) -> Iterator[Issue]:
+    return (
         Issue(
             location=path,
             message=(

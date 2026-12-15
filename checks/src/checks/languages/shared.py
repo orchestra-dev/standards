@@ -226,7 +226,7 @@ def accepted(
 class Standard:
     configuration: Configuration
     drift: Callable[[drift.Snapshot], Result[FrozenList[Issue], Malformed]]
-    wanted: Callable[[drift.Snapshot], FrozenList[Wanted]]
+    wanted: Callable[[drift.Snapshot], Iterator[Wanted]]
     readers: Readers
 
 
