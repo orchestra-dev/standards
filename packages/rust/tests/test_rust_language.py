@@ -31,10 +31,17 @@ from checks.plan.end_to_end import E2E_RUNS
 from checks.plan.verdicts import NOT_STARTED
 from checks.runtime.package import languages
 from checks.runtime.process import SUBPROCESSES, run
+from checks.runtime.units import (
+    Checking,
+    Opened,
+    Shipped,
+    opened,
+    shipped_version,
+)
 from checks.runtime.units import version_of
 from standards_testkit.helpers import PINS, STANDARDS, entry, ok
 from standards_testkit.shells import CALLS, calls, context, faked, log
-from standards_testkit.worktrees import repository, track, write
+from standards_testkit.worktrees import repository, track, tracked, write
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.record import record
 lazy from checks.base.pins import PinName
@@ -382,6 +389,75 @@ def root(tmp_path: Path) -> Path:
     )
     manifests(work)
     return work
+
+
+def cargo_check_versions(
+    root: Path,
+    *,
+    project: Path,
+) -> FrozenOrderedDict[str, str]:
+    library = opened(project, root=root)
+    assert isinstance(library, Opened)
+    found = checks(context(project))
+    return FrozenOrderedDict(
+        (
+            check.name,
+            shipped_version(
+                Checking(
+                    check=check.name,
+                    units=check.units,
+                    checkers=FrozenList(),
+                    version="1",
+                    shipped=Shipped(
+                        paths=check.shipped, home=project, root=root
+                    ),
+                ),
+                keys=library.keys,
+            ),
+        )
+        for check in found
+        if check.name in ("format", "lint", "duplication")
+    )
+
+
+def test_cargo_units_read_configs_from_the_part_and_its_ancestors(
+    root: Path,
+) -> None:
+    tracked(root)
+    project = root / "core"
+    before = cargo_check_versions(root, project=project)
+    ancestor = ".cargo/config.toml"
+    sibling = "app/.cargo/config.toml"
+    legacy = ".cargo/config"
+    local = "core/.cargo/config.toml"
+    write(root, files=FrozenOrderedDict(((sibling, "[build]\njobs = 3\n"),)))
+    tracked(root)
+    assert cargo_check_versions(root, project=project) == before
+
+    write(root, files=FrozenOrderedDict(((ancestor, "[build]\njobs = 4\n"),)))
+    tracked(root)
+    inherited = cargo_check_versions(root, project=project)
+    assert inherited["format"] != before["format"]
+    assert inherited["lint"] != before["lint"]
+    assert inherited["duplication"] == before["duplication"]
+
+    write(root, files=FrozenOrderedDict(((legacy, "[build]\njobs = 5\n"),)))
+    tracked(root)
+    preferred = cargo_check_versions(root, project=project)
+    assert preferred["lint"] != inherited["lint"]
+    (root / ancestor).unlink()
+    tracked(root)
+    assert cargo_check_versions(root, project=project) == preferred
+
+    write(root, files=FrozenOrderedDict(((local, "[build]\njobs = 6\n"),)))
+    tracked(root)
+    assert (
+        cargo_check_versions(root, project=project)["lint"] != preferred["lint"]
+    )
+    (root / legacy).unlink()
+    (root / local).unlink()
+    tracked(root)
+    assert cargo_check_versions(root, project=project) == before
 
 
 @pytest.fixture

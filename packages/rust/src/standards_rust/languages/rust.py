@@ -1259,9 +1259,37 @@ def keyed_rules(check: Check, *, standards: str) -> Check:
     )
 
 
+def cargo_configs(context: Context) -> FrozenList[str]:
+    project = Path(context.project).resolve()
+    snapshot = context.snapshot
+    root = (
+        Path(snapshot.value.root).resolve()
+        if isinstance(snapshot, Ok)
+        else project
+    )
+    directories = (project, *project.parents)
+    return FrozenList(
+        Path(folder, ".cargo", name).as_posix()
+        for folder in directories
+        if folder.is_relative_to(root)
+        if (
+            name := next(
+                (
+                    name
+                    for name in ("config", "config.toml")
+                    if Path(folder, ".cargo", name).is_file()
+                ),
+                None,
+            )
+        )
+        is not None
+    )
+
+
 def checks(context: Context) -> FrozenList[Check]:
     layered = layers(context)
-    return FrozenList((
+    configured_cargo = cargo_configs(context)
+    declared = (
         *(
             keyed_rules(check, standards=context.standards)
             for check in repository_checks(
@@ -1361,7 +1389,23 @@ def checks(context: Context) -> FrozenList[Check]:
         ),
         duplication(context, formats="rust"),
         volume("rs"),
-    ))
+    )
+    cargo_checks = (
+        "format",
+        "lint",
+        *RULES,
+        "test",
+        "doctest",
+        "mutation",
+        "unused-dependencies",
+        UNUSED_PUBLIC,
+    )
+    return FrozenList(
+        replace(check, shipped=check.shipped + configured_cargo)
+        if check.name in cargo_checks
+        else check
+        for check in declared
+    )
 
 
 def workspace_packages(context: Context) -> FrozenList[str]:
