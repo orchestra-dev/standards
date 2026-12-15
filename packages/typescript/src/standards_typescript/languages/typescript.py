@@ -818,7 +818,7 @@ def formatting(context: Context) -> Result[Formatting, UnreadableError]:
         or next(format_configs(context), None)
     ):
         return Ok(Formatting())
-    listing = files(project(taken.value))
+    listing = FrozenList(files(project(taken.value)))
     found = manifests(context, listing=listing)
     if isinstance(found, Err):
         return Err(found.error)
