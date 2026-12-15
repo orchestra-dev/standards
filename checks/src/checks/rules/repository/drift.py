@@ -1,10 +1,10 @@
 from dataclasses import field
-from typing import final
+from typing import final, override
 lazy from collections.abc import Iterable, Iterator
 lazy from pathlib import PurePosixPath
 
 from std.collections import FrozenList, FrozenOrderedDict
-from std.record import record, stateful
+from std.record import stateful
 from std.result import Result
 from std.schema import Malformed
 
@@ -15,13 +15,32 @@ lazy from checks.base.collections import Membership, ReadableMapping
 
 
 @final
-@record
+@stateful
 class Snapshot:
     files: FrozenList[PurePosixPath]
     project: FrozenOrderedDict[str, str]
     standards: FrozenOrderedDict[str, str]
     resolved: FrozenOrderedDict[str, str]
     records: Records = field(default_factory=FrozenOrderedDict)
+
+    def _values(self) -> tuple[object, ...]:
+        return (
+            self.files,
+            self.project,
+            self.standards,
+            self.resolved,
+            self.records,
+        )
+
+    @override
+    def __eq__(self, other: object) -> bool:
+        if isinstance(other, Snapshot):
+            return self._values() == other._values()
+        return NotImplemented
+
+    @override
+    def __hash__(self) -> int:
+        return hash(self._values())
 
 
 @final

@@ -143,7 +143,7 @@ CORE: Final[FrozenList[Entry]] = FrozenList((
 
 
 @final
-@record
+@stateful
 class Catalog:
     language: str
     entries: FrozenList[Entry]
