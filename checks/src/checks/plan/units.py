@@ -1,6 +1,6 @@
 from dataclasses import field
 from enum import Enum, auto
-from typing import Final, Protocol, assert_never, final
+from typing import Final, Protocol, assert_never, final, override
 lazy from collections.abc import Callable
 lazy from pathlib import PurePosixPath
 
@@ -19,7 +19,7 @@ from librarian.core.units import (
     Whole,
 )
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
-from std.record import record
+from std.record import record, stateful
 lazy from librarian.core.keys import Key
 lazy from librarian.core.outcomes import Outcome
 lazy from librarian.core.tree import RepoPath, Segment
@@ -97,7 +97,7 @@ class LanguageFiles: ...
 
 
 @final
-@record
+@stateful
 class Matching:
     wanted: Wanted
 
@@ -113,7 +113,7 @@ DEFINITIONS: Final = FrozenOrderedSet[SymbolKind]((
 
 
 @final
-@record
+@stateful
 class PerFile:
     reach: Local | Interface = field(default_factory=Local)
     files: SubjectFiles = field(default_factory=LanguageFiles)
@@ -141,26 +141,26 @@ class FoundConfig(Protocol):
 
 
 @final
-@record
+@stateful
 class PerRule:
     rules: RuleFiles
     files: SubjectFiles = field(default_factory=LanguageFiles)
 
 
 @final
-@record
+@stateful
 class PerCase:
     files: SubjectFiles = field(default_factory=LanguageFiles)
 
 
 @final
-@record
+@stateful
 class PerTest:
     files: SubjectFiles = field(default_factory=LanguageFiles)
 
 
 @final
-@record
+@stateful
 class PerMutant:
     by: str
     files: SubjectFiles = field(default_factory=LanguageFiles)
@@ -173,12 +173,30 @@ type Grain = PerFile | PerPart | PerRule | PerCase | PerTest | PerMutant
 
 
 @final
-@record
+@stateful
 class Units:
     grain: Grain = field(default_factory=PerPart)
     config: FrozenList[Config] = field(default_factory=FrozenList)
     tool: str | None = None
     found: FoundConfig | None = None
+
+    def _bindings(self) -> FrozenList[object]:
+        return FrozenList((
+            self.grain,
+            self.config,
+            self.tool,
+            self.found,
+        ))
+
+    @override
+    def __eq__(self, other: object) -> bool:
+        if isinstance(other, Units):
+            return self._bindings() == other._bindings()
+        return NotImplemented
+
+    @override
+    def __hash__(self) -> int:
+        return hash(self._bindings())
 
 
 PART: Final = Units()

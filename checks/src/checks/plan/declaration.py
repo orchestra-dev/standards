@@ -5,7 +5,7 @@ from typing import Final, Protocol, final, override
 lazy from collections.abc import Callable, Sequence
 
 from std.collections import FrozenList, FrozenOrderedDict
-from std.record import error, record
+from std.record import error, record, stateful
 
 from checks.base.values import ScopeName
 from checks.plan.units import PART
@@ -71,9 +71,19 @@ class Step(Protocol):
 
 
 @final
-@record
+@stateful
 class Whole:
     run: WholeStep
+
+    @override
+    def __eq__(self, other: object) -> bool:
+        if isinstance(other, Whole):
+            return self.run == other.run
+        return NotImplemented
+
+    @override
+    def __hash__(self) -> int:
+        return hash(self.run)
 
 
 @final
@@ -103,7 +113,7 @@ class DefinitionStep(Protocol):
 
 
 @final
-@record
+@stateful
 class PerDefinition:
     run: DefinitionStep
     mutation_selection: MutationPrecision = MutationPrecision.SCOPED
@@ -136,7 +146,7 @@ class Finished:
 
 
 @final
-@record
+@stateful
 class Tools:
     run: Launch
     locate: Locate
@@ -153,7 +163,7 @@ NO_TOOLS: Final = Tools(
 
 
 @final
-@record
+@stateful
 class Context:
     project: str
     standards: str
@@ -194,7 +204,7 @@ class Checker:
 
 
 @final
-@record
+@stateful
 class Rule[Judge]:
     judge: Judge
     units: Units = PART
@@ -204,7 +214,7 @@ class Rule[Judge]:
 
 
 @final
-@record
+@stateful
 class Check:
     name: str
     run: Command | Step | Whole | PerDefinition | Verdict
@@ -217,3 +227,28 @@ class Check:
     jobs: JobAllocation = JobAllocation.SINGLE
     timing: Timing = Timing.NORMAL
     fix: Command | Whole | None = None
+
+    def _bindings(self) -> FrozenList[object]:
+        return FrozenList((
+            self.name,
+            self.run,
+            self.checkers,
+            self.units,
+            self.tools,
+            self.toolchain,
+            self.shipped,
+            self.side,
+            self.jobs,
+            self.timing,
+            self.fix,
+        ))
+
+    @override
+    def __eq__(self, other: object) -> bool:
+        if isinstance(other, Check):
+            return self._bindings() == other._bindings()
+        return NotImplemented
+
+    @override
+    def __hash__(self) -> int:
+        return hash(self._bindings())

@@ -4,7 +4,7 @@ from typing import Literal, final
 lazy from collections.abc import Callable, Mapping, Sequence
 
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
-from std.record import record
+from std.record import record, stateful
 
 from checks.base.values import ScopeName
 lazy from checks.base.values import Finding
@@ -63,7 +63,7 @@ class RecordedCoverage:
 
 
 @final
-@record
+@stateful
 class MutationPlan:
     kept: FrozenOrderedDict[str, Literal["killed", "survived"]]
     coverage: FrozenOrderedDict[str, FrozenList[tuple[str, int]]]
