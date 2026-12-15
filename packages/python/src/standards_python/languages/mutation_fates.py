@@ -114,7 +114,7 @@ def execution_stamp(context: Context, *, excluded: Sequence[str]) -> str:
 @final
 @record
 class ModuleChanges:
-    path: str
+    path: PurePosixPath
     by_key: FrozenOrderedDict[str, MutationChange]
 
 
@@ -124,14 +124,17 @@ def decoded_changes(path: str, text: str) -> Result[ModuleChanges, Malformed]:
     if isinstance(loaded, Err):
         return Err(loaded.error)
     return Ok(
-        ModuleChanges(path=path, by_key=FrozenOrderedDict.of(loaded.value))
+        ModuleChanges(
+            path=PurePosixPath(path), by_key=FrozenOrderedDict.of(loaded.value)
+        )
     )
 
 
 def module_changes(
     project: str, *, modules: Sequence[str]
 ) -> Result[
-    FrozenOrderedDict[str, FrozenOrderedDict[str, MutationChange]], Malformed
+    FrozenOrderedDict[PurePosixPath, FrozenOrderedDict[str, MutationChange]],
+    Malformed,
 ]:
     changes = texts(project, paths=map(mutant_changes, modules))
     loaded = collected(starmap(decoded_changes, changes.items()))
@@ -283,7 +286,8 @@ def mutation_work(
         for candidate in mutation_candidates(
             each,
             changes=changes.value.get(
-                mutant_changes(each.path.as_posix()), FrozenOrderedDict()
+                PurePosixPath(mutant_changes(each.path.as_posix())),
+                FrozenOrderedDict(),
             ),
         )
         if candidate.key in identified

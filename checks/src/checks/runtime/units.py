@@ -360,7 +360,7 @@ def checker_symbol(checker: Checker, *, keys: Keys) -> Symbol | None:
     match parse_qualname(checker.qualname):
         case QualName() as qualname:
             found = selection.select(
-                selection.Named(module=checker.module, qualname=qualname),
+                selection.Named(module=str(checker.module), qualname=qualname),
                 tree=keys.tree,
                 graph=keys.session.graph,
             )

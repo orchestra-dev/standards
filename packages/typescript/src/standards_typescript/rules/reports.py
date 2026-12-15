@@ -117,12 +117,14 @@ def vitest(files: Sequence[VitestFile], *, root: str) -> FrozenList[Finding]:
     )
 
 
-def survivor(path: str, *, mutant: StrykerMutant, fate: str) -> Finding:
+def survivor(
+    path: PurePosixPath, *, mutant: StrykerMutant, fate: str
+) -> Finding:
     replacement = first_line(mutant.replacement)
     return Finding(
         rule=f"stryker/{mutant.status}",
         message=f"{mutant.mutator_name} mutant {fate}"
         + (f": {replacement}" if replacement else ""),
-        path=PurePosixPath(path),
+        path=path,
         line=mutant.location.start.line,
     )

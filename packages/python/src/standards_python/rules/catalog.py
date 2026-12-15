@@ -12,6 +12,7 @@ from checks.base.exceptions import (
     StructureKey,
     read_python_key,
 )
+from checks.base.globs import declared_globs
 from checks.base.sides import Files
 from std.collections import FrozenList, FrozenOrderedSet
 
@@ -36,8 +37,8 @@ STRUCTURE: Final = re.compile(
 RUFF: Final = re.compile(r"(?!STR)[A-Z]+[0-9]*")
 PYTEST_MODULES: Final = FrozenList(("**/test_*.py",))
 PYTHON_CODE: Final = Files(
-    files=FrozenList(("**/*.py", "**/*.pyw")),
-    tests=PYTEST_MODULES + FrozenList(("**/conftest.py",)),
+    files=declared_globs(("**/*.py", "**/*.pyw")),
+    tests=declared_globs((*PYTEST_MODULES, "**/conftest.py")),
 )
 
 

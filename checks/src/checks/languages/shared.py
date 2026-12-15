@@ -12,7 +12,7 @@ from std.result import Err, Ok, Result, collected
 from std.schema import JsonValue, Malformed
 
 from checks.base import ast_grep
-from checks.base.exceptions import RULES, ExceptedSources
+from checks.base.exceptions import RULES, ExceptedSources, RuleId
 from checks.base.git_index import File, listed, project, project_entries
 from checks.base.items import UNNAMED
 from checks.base.pins import PinName
@@ -115,16 +115,16 @@ class RuleHeadDocument(TypedDict, extra_items=JsonValue):
 @final
 @record
 class RuleHead:
-    id: str
+    id: RuleId
     language: str
 
 
 @final
 @record
 class ProjectRule:
-    path: str
-    config: str
-    id: str
+    path: PurePosixPath
+    config: PurePosixPath
+    id: RuleId
 
 
 def text_at(root: str, *, path: str) -> str:
@@ -138,7 +138,7 @@ def text_at(root: str, *, path: str) -> str:
 def head_of(text: str) -> RuleHead | None:
     match decode_yaml(text, RuleHeadDocument):
         case Ok({"id": rule, "language": language}):
-            return RuleHead(id=rule, language=language)
+            return RuleHead(id=RuleId(rule), language=language)
         case _:
             return None
 
@@ -937,7 +937,9 @@ def applying(
 ) -> FrozenList[ProjectRule]:
     suffixes = FrozenOrderedSet(PurePosixPath(path).suffix for path in files)
     return FrozenList(
-        ProjectRule(path=rule, config=config, id=head.id)
+        ProjectRule(
+            path=PurePosixPath(rule), config=PurePosixPath(config), id=head.id
+        )
         for rule, config in foreign_rules(context, scans=scans).items()
         if (head := head_of(text_at(context.project, path=rule))) is not None
         and writes_in(head, suffixes=suffixes)
