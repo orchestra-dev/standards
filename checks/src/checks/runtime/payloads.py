@@ -1,4 +1,5 @@
 from collections.abc import Mapping, Sequence
+from dataclasses import replace
 from pathlib import PurePosixPath
 from typing import Final, NotRequired, TypedDict
 
@@ -318,6 +319,7 @@ class AstGrepRecord(TypedDict, extra_items=JsonValue):
     severity: NotRequired[str]
     replacement: NotRequired[str]
     metadata: NotRequired[Metadata]
+    metaVariables: NotRequired[JsonValue]
 
 
 def file_count(record: AstGrepRecord) -> int:
@@ -329,13 +331,18 @@ def file_count(record: AstGrepRecord) -> int:
 
 
 def ast_grep_match(record: AstGrepRecord) -> Match:
-    return parse_match(
+    match = parse_match(
         file=record.get("file"),
         span=span_of(record.get("range")),
         rule=record.get("ruleId"),
         message=fixed(record.get("message"), note=record.get("note")),
         min_file_count=file_count(record),
     )
+    match record.get("metaVariables"):
+        case {"single": {"MACRO": {"text": str(macro)}}}:
+            return replace(match, macro=macro)
+        case _:
+            return match
 
 
 def captured_name(variables: ItemVariables) -> str:

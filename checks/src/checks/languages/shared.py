@@ -996,6 +996,7 @@ def scanned(
     *,
     scans: Scans,
     selected: Sequence[str],
+    allowed: Callable[[ast_grep.Match], bool] | None = None,
 ) -> Verdict:
     suites = end_to_end_at(context)
     if suites.problems:
@@ -1039,6 +1040,7 @@ def scanned(
                 wanted=ast_grep.wanted(report, items=items),
             ),
             suites=suites.suites,
+            allowed=allowed,
         ),
     )
 
@@ -1049,6 +1051,7 @@ def rules_outcome(
     exceptions: Exceptions,
     records: Records,
     suites: Sequence[EndToEndSuite],
+    allowed: Callable[[ast_grep.Match], bool] | None = None,
 ) -> Result[Outcome, Malformed]:
     matched = ast_grep.named(
         scanned.report,
@@ -1057,9 +1060,16 @@ def rules_outcome(
     )
     if isinstance(matched, Err):
         return Err(matched.error)
+    match allowed:
+        case None:
+            matches = matched.value
+        case _:
+            matches = FrozenList(
+                match for match in matched.value if not allowed(match)
+            )
     return Ok(
         ast_grep.judged(
-            started(matched.value, suites=suites),
+            started(matches, suites=suites),
             scanned=scanned,
             exceptions=exceptions,
         ),
