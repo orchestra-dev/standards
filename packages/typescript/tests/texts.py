@@ -4,6 +4,21 @@ from typing import Final
 from checks.languages.shared import standard_run, standard_wanted
 from checks.runtime import schemas
 from standards_testkit.helpers import manifests, ok
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    FrozenOrderedSet,
+    OrderedMapping,
+    ReadableMapping,
+    ReadableSequence,
+)
+from std.decode import decoded_json
+from std.result import Err, Result
+lazy from checks.base.exceptions import Exceptions
+lazy from checks.base.values import Finding, Outcome
+lazy from checks.rules.repository.policy import Policy
+lazy from std.schema import Malformed
+
 from standards_typescript.languages import payloads, typescript
 from standards_typescript.rules import (
     layering,
@@ -13,15 +28,8 @@ from standards_typescript.rules import (
 )
 from standards_typescript.rules.knip import KnipSetup, run, wanted
 from standards_typescript.rules.layering import Mapped
-from standards_typescript.rules.staleness import Audit, LintAudit
+from standards_typescript.rules.staleness import Audit, LintAudit, LintRule
 from standards_typescript.rules.tool_config import OxlintRead, StrykerConfig
-from std.collections import FrozenList, FrozenOrderedDict, ReadableMapping, ReadableSequence
-from std.decode import decoded_json
-from std.result import Err, Result
-lazy from checks.base.exceptions import Exceptions
-lazy from checks.base.values import Finding, Outcome
-lazy from checks.rules.repository.policy import Policy
-lazy from std.schema import Malformed
 
 DECODERS: Final = typescript.DECODERS
 
@@ -33,7 +41,7 @@ def refusal[T](found: Result[T, Malformed]) -> str:
 
 def layer_maps(
     texts: ReadableMapping[str, str],
-) -> FrozenOrderedDict[str, Result[FrozenList[Mapped], Malformed]]:
+) -> OrderedMapping[str, Result[FrozenList[Mapped], Malformed]]:
     return FrozenOrderedDict(
         (path, decoded_json(text, FrozenList[Mapped]))
         for path, text in texts.items()
@@ -110,7 +118,7 @@ def knip_run(
 def audit(report: str, scope: str) -> Audit:
     return Audit(
         report=typescript.read_lint_report(report),
-        scope=typescript.listed_paths(scope),
+        scope=FrozenOrderedSet(typescript.listed_paths(scope)),
     )
 
 
@@ -122,7 +130,7 @@ def lint_audit(
     return LintAudit(
         main=main,
         imports=imports,
-        untyped_rules=payloads.decode_lint_rules(rules)
+        untyped_rules=payloads.decode_lint_rules(rules) >> FrozenList[LintRule]
         if rules is not None
         else None,
     )

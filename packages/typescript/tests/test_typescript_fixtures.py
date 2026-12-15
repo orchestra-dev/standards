@@ -18,7 +18,14 @@ from checks.runtime import process
 from checks.runtime.budget import family, killed
 from standards_testkit.end_to_end import PartRun, run_part
 from standards_testkit.helpers import GIT, STANDARDS
-from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet, ReadableMapping, ReadableSequence
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    FrozenOrderedSet,
+    OrderedMapping,
+    ReadableMapping,
+    ReadableSequence,
+)
 from std.record import record
 lazy from checks.plan.results import Status
 lazy from checks.runtime.stream import CheckLine
@@ -47,7 +54,7 @@ class Checked:
     status: int
     checks: FrozenOrderedDict[str, Verdict]
 
-    def failing(self) -> FrozenOrderedDict[str, Verdict]:
+    def failing(self) -> OrderedMapping[str, Verdict]:
         return FrozenOrderedDict(
             (name, verdict)
             for name, verdict in self.checks.items()

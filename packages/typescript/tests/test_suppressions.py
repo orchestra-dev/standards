@@ -1,4 +1,4 @@
-lazy from collections.abc import Mapping
+lazy from collections.abc import Iterator, Mapping
 
 import pytest
 from checks.base.exceptions import ExceptedSources, Exceptions, Issue
@@ -39,8 +39,8 @@ def found(
     return issues
 
 
-def markers(text: str) -> FrozenList[tuple[int, str]]:
-    return FrozenList(
+def markers(text: str) -> Iterator[tuple[int, str]]:
+    return (
         (comment.line, comment.text)
         for comment in parse("a.ts", text=text).comments
         if is_suppression(comment)
@@ -63,7 +63,7 @@ def markers(text: str) -> FrozenList[tuple[int, str]]:
 )
 def test_typescript_markers(line: str) -> None:
     text = f"const a = 1;\n  {line}  \n"
-    assert markers(text) == ((2, line),)
+    assert FrozenList(markers(text)) == ((2, line),)
 
 
 @pytest.mark.parametrize("linter", FrozenList(("oxlint", "eslint")))
@@ -84,17 +84,17 @@ def test_typescript_markers_find_lint_disable_comments(
 ) -> None:
     line = f"{opening}{linter}-{form} no-console{closing}"
     text = f"const a = 1;\n  {line}  \n"
-    assert markers(text) == ((2, line),)
+    assert FrozenList(markers(text)) == ((2, line),)
 
 
 def test_typescript_markers_ignore_biome_ignore() -> None:
     text = "// biome-ignore lint: x\n/* biome-ignore lint: x */\n"
-    assert markers(text) == ()
+    assert FrozenList(markers(text)) == ()
 
 
 def test_typescript_markers_need_a_comment() -> None:
     text = 'const a = "oxlint-disable";\n'
-    assert markers(text) == ()
+    assert FrozenList(markers(text)) == ()
 
 
 def test_typescript_suppressions_skip_other_files() -> None:

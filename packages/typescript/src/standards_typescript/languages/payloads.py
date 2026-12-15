@@ -1,5 +1,5 @@
 from typing import Final, NotRequired, TypedDict
-lazy from collections.abc import Iterable
+lazy from collections.abc import Iterable, Iterator
 
 from checks.base.globs import parse_glob
 from checks.base.schema import EMPTY_MAPPING
@@ -133,8 +133,8 @@ class RuleDocument(TypedDict, extra_items=JsonValue):
     type_aware: bool
 
 
-def lint_rules(documents: Iterable[RuleDocument]) -> FrozenList[LintRule]:
-    return FrozenList(
+def lint_rules(documents: Iterable[RuleDocument]) -> Iterator[LintRule]:
+    return (
         LintRule(
             plugin=document.get("scope"),
             value=document.get("value"),
@@ -169,7 +169,7 @@ decode_tsconfig: Final[Decode[TsConfig]] = schemas.payload(
     payload=TsConfigDocument,
     into=ts_config,
 )
-decode_lint_rules: Final[Decode[FrozenList[LintRule]]] = schemas.payload(
+decode_lint_rules: Final[Decode[Iterator[LintRule]]] = schemas.payload(
     "json",
     payload=list[RuleDocument],
     into=lint_rules,
