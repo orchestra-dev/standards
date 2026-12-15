@@ -165,6 +165,7 @@ CLIPPY_STANDARD: Final = f"{CONFIG}/clippy.toml"
 MUTANTS: Final = ".cargo/mutants.toml"
 NEXTEST: Final = ".config/nextest.toml"
 CARGO_SETTINGS: Final = ".cargo/config.toml"
+LEGACY_CARGO_SETTINGS: Final = ".cargo/config"
 
 
 def project_clippy(snapshot: Snapshot) -> str | None:
@@ -172,6 +173,12 @@ def project_clippy(snapshot: Snapshot) -> str | None:
         "clippy.toml",
         snapshot.project.get(".clippy.toml"),
     )
+
+
+def cargo_settings_file(snapshot: Snapshot) -> str:
+    if LEGACY_CARGO_SETTINGS in snapshot.project:
+        return LEGACY_CARGO_SETTINGS
+    return CARGO_SETTINGS
 
 
 def rust_wanted(snapshot: Snapshot) -> Iterator[Wanted]:
@@ -197,7 +204,7 @@ def rust_wanted(snapshot: Snapshot) -> Iterator[Wanted]:
         Wanted(schema=NEXTEST_CONFIG, text=snapshot.project.get(NEXTEST) or ""),
         Wanted(
             schema=CARGO_CONFIG,
-            text=snapshot.project.get(CARGO_SETTINGS) or "",
+            text=snapshot.project.get(cargo_settings_file(snapshot)) or "",
         ),
     ))
 
@@ -294,8 +301,7 @@ def nextest_drift(snapshot: Snapshot) -> Result[FrozenList[Issue], Malformed]:
 
 
 def proptest_drift(snapshot: Snapshot) -> Result[FrozenList[Issue], Malformed]:
-    legacy = ".cargo/config"
-    file = legacy if legacy in snapshot.project else CARGO_SETTINGS
+    file = cargo_settings_file(snapshot)
     settings = decoded(
         snapshot.records,
         schema=CARGO_CONFIG,
