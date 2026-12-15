@@ -313,14 +313,16 @@ def test_fixture_commands_read_their_inputs_without_other_tests() -> None:
     workflow = "workflow-fixtures"
     cases = (
         ("checks/tests/test_globs.py", ()),
-        ("checks/tests/conftest.py", (workflow,)),
         ("checks/tests/test_workflow_fixtures.py", (workflow,)),
         ("checks/src/checks/cli.py", (typescript, workflow)),
         (
             "packages/testkit/src/standards_testkit/end_to_end.py",
             (typescript, workflow),
         ),
-        ("packages/typescript/tests/conftest.py", (typescript,)),
+        (
+            "packages/python/src/standards_python/languages/hypothesis_plugin/standards_hypothesis.py",
+            (typescript, workflow),
+        ),
         (
             "packages/typescript/tests/test_typescript_fixtures.py",
             (typescript,),

@@ -41,7 +41,7 @@ exhaustive = true
 strict = true
 testpaths = ["tests"]
 pythonpath = ["../python/src/standards_python/languages/hypothesis_plugin"]
-addopts = ["--hypothesis-profile=fast", "-m", "not slow"]
+addopts = ["-p", "standards_hypothesis", "--hypothesis-profile=fast", "-m", "not slow"]
 markers = ["slow: runs only in the full profile"]
 
 [tool.mutmut]

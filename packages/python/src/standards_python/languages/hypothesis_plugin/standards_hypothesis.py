@@ -1,10 +1,16 @@
-from importlib.util import find_spec
-from typing import Final
+from importlib.metadata import distributions
+from typing import Final, Protocol, runtime_checkable
 
 import pytest
 lazy from hypothesis import settings
 
 OPTION: Final = "--standards-hypothesis-profile"
+
+
+@runtime_checkable
+class HypothesisOptions(Protocol):
+    hypothesis_profile: str | None
+    hypothesis_seed: int | str | None
 
 
 def pytest_addoption(parser: pytest.Parser) -> None:
@@ -13,22 +19,36 @@ def pytest_addoption(parser: pytest.Parser) -> None:
 
 @pytest.hookimpl(tryfirst=True)
 def pytest_configure(config: pytest.Config) -> None:
-    if find_spec("hypothesis") is None:
+    if not any(distributions(name="hypothesis")):
         return
 
+    value: object = config.getoption(OPTION)
+    profile = value if isinstance(value, str) else None
+    # Project conftests can register the same public names during collection.
+    prefix = "standards-" if profile is not None else ""
     base = settings(
         parent=settings.get_profile("default"),
         derandomize=True,
         database=None,
         deadline=200,
     )
-    settings.register_profile("fast", parent=base, max_examples=50)
-    settings.register_profile("full", parent=base, max_examples=1000)
+    settings.register_profile(f"{prefix}fast", parent=base, max_examples=50)
+    settings.register_profile(f"{prefix}full", parent=base, max_examples=1000)
     settings.register_profile(
-        "mutation", parent=base, max_examples=10, deadline=None
+        f"{prefix}mutation", parent=base, max_examples=10, deadline=None
     )
-    profile: object = config.getoption(OPTION)
-    if isinstance(profile, str):
-        settings.load_profile(profile)
-        config.option.hypothesis_profile = profile
-        config.option.hypothesis_seed = None
+    if profile is None:
+        return
+    selected = prefix + profile
+    settings.load_profile(selected)
+
+    select_options(config.option, name=selected)
+
+
+def select_options(options: object, *, name: str) -> None:
+    if not isinstance(options, HypothesisOptions):
+        return
+    if options.hypothesis_profile == name and options.hypothesis_seed is None:
+        return
+    options.hypothesis_profile = name
+    options.hypothesis_seed = None
