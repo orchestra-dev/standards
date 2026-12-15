@@ -75,10 +75,11 @@ def findings(tree: Module) -> Iterator[Finding]:
                 yield from (
                     restricted(found, name=found.name, advice=IMPORT_PROTOCOLS)
                     for found in names
-                    if found.name.partition(".")[0] == "collections"
+                    if found.name == "collections"
+                    or found.name.startswith("collections.")
                 )
             case ImportFrom(level=0, module=str() as module, names=names) if (
-                module.partition(".")[0] == "collections"
+                module == "collections" or module.startswith("collections.")
             ):
                 yield from (
                     restricted(
