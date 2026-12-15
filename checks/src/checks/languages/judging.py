@@ -5,7 +5,7 @@ from typing import Final, TypeIs
 lazy from collections.abc import Callable, Iterable
 
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
-from std.result import Err, Ok, Result
+from std.result import Err, Ok, Result, catching
 from std.schema import Malformed
 lazy from std.collections import OrderedSequence
 
@@ -32,10 +32,17 @@ def readable(root: str, *, path: str) -> Result[str | None, UnreadableError]:
     found = Path(root, path)
     if not found.is_file():
         return Ok(None)
-    try:
-        return Ok(found.read_bytes().decode().replace("\r\n", "\n"))
-    except UnicodeDecodeError as error:
-        return Err(UnreadableError(path=path, cause=error))
+    unreadable = partial(unreadable_at, path=path)
+    return decoded_text(found).failing_as(unreadable)
+
+
+@catching(UnicodeDecodeError)
+def decoded_text(found: Path) -> str | None:
+    return found.read_bytes().decode().replace("\r\n", "\n")
+
+
+def unreadable_at(error: UnicodeDecodeError, *, path: str) -> UnreadableError:
+    return UnreadableError(path=path, cause=error)
 
 
 def read(root: str, *, path: str) -> str | None:

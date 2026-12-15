@@ -9,6 +9,7 @@ from typing import Final, final
 from pydantic import TypeAdapter, ValidationError
 from std.collections import FrozenList, FrozenOrderedSet
 from std.record import error, record
+from std.result import Err, catching
 lazy from std.collections import OrderedSequence, OrderedSet
 
 from checks.runtime.process import run
@@ -136,15 +137,19 @@ def first_parent_path(revisions: Revisions) -> FrozenList[Revision]:
     return FrozenList(reversed(commits))
 
 
+@catching(ValidationError)
+def decoded_payload[T](text: str, schema: type[T]) -> T:
+    return TypeAdapter(schema).validate_json(text, strict=True, extra="ignore")
+
+
 def decode[T](text: str, schema: type[T]) -> T:
-    try:
-        return TypeAdapter(schema).validate_json(
-            text, strict=True, extra="ignore"
-        )
-    except ValidationError as failure:
+    result = decoded_payload(text, schema)
+    if isinstance(result, Err):
+        failure = result.error
         raise ResolutionError(
             message="GitHub returned malformed verification data"
         ) from failure
+    return result.value
 
 
 def pull_requests(endpoint: str) -> FrozenList[PullRequest]:
@@ -215,6 +220,7 @@ def merged_as(pull: PullRequest, *, sha: str) -> bool:
     )
 
 
+@catching(CommandError)
 def associated(repository: str, *, sha: str) -> int | None:
     requests = pull_requests(
         f"repos/{repository}/commits/{sha}/pulls?per_page=100"
@@ -238,10 +244,11 @@ def from_merge_parent(
 
 
 def pushed_number(commit: Revision, *, repository: str) -> int | None:
-    try:
-        associated_number = associated(repository, sha=commit.sha)
-    except CommandError as failure:
+    result = associated(repository, sha=commit.sha)
+    if isinstance(result, Err):
+        failure = result.error
         return from_merge_parent(commit, repository=repository, failure=failure)
+    associated_number = result.value
     return associated_number or from_merge_parent(commit, repository=repository)
 
 
@@ -320,15 +327,12 @@ def fallback(failure: Exception) -> None:
 
 
 def main() -> None:
-    try:
-        numbers = resolve()
-    except (
-        KeyError,
-        CommandError,
-        ResolutionError,
-    ) as failure:
+    result = catching(KeyError, CommandError, ResolutionError)(resolve)()
+    if isinstance(result, Err):
+        failure = result.error
         fallback(failure)
         return
+    numbers = result.value
     write_scope(FrozenList(numbers))
 
 

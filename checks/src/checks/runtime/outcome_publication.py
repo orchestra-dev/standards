@@ -21,10 +21,10 @@ from librarian.shell.infrastructure.outcome_notes.transport import (
 from pygit2 import Oid
 from std.collections import FrozenList, FrozenOrderedDict
 from std.record import stateful
-from std.result import Err
+from std.result import Err, catching
 lazy from librarian.shell.infrastructure.outcome_notes.plans import OutcomePlan
 
-from checks.plan.declaration import Invocation
+from checks.plan.declaration import Finished, Invocation
 from checks.runtime.git import has_remote, repository, resolved
 from checks.runtime.merge_group_outcomes import (
     MAIN,
@@ -137,6 +137,7 @@ def selected_scope(
     )
 
 
+@catching(ValueError)
 def publication_at(shell: Shell, *, mode: Mode) -> Publication | None:
     scope = outcome_scope(shell.environment)
     if scope is None or mode != "run":
@@ -165,34 +166,41 @@ def staged_at(shell: Shell, *, publication: Publication) -> Shell:
     return replace(shell, environment=shell.environment | revision)
 
 
-def publish(shell: Shell, *, plan: OutcomePlan, number: int | None) -> int:
+@catching(OSError)
+def publish_plan(
+    shell: Shell, *, plan: OutcomePlan, number: int | None
+) -> Finished:
     destination = ("--pr", str(number)) if number is not None else ()
     temporary = shell.root.temp if shell.root is not None else None
-    try:
-        with TemporaryDirectory(dir=temporary) as folder:
-            path = Path(folder, "outcome-plan.json")
-            _ = path.write_text(plan_json(plan), encoding="utf-8")
-            done = shell.tools.run(
-                Invocation(
-                    argv=FrozenList((
-                        executable,
-                        "-I",
-                        "-m",
-                        "librarian",
-                        "notes",
-                        "publish",
-                        str(path),
-                        *destination,
-                    )),
-                    cwd=shell.folder,
-                    env=shell.environment,
-                ),
-            )
-    except OSError:
+    with TemporaryDirectory(dir=temporary) as folder:
+        path = Path(folder, "outcome-plan.json")
+        _ = path.write_text(plan_json(plan), encoding="utf-8")
+        return shell.tools.run(
+            Invocation(
+                argv=FrozenList((
+                    executable,
+                    "-I",
+                    "-m",
+                    "librarian",
+                    "notes",
+                    "publish",
+                    str(path),
+                    *destination,
+                )),
+                cwd=shell.folder,
+                env=shell.environment,
+            ),
+        )
+
+
+def publish(shell: Shell, *, plan: OutcomePlan, number: int | None) -> int:
+    result = publish_plan(shell, plan=plan, number=number)
+    if isinstance(result, Err):
         _ = shell.tell(
             "librarian notes publish failed: could not write the outcome plan\n"
         )
         return 2
+    done = result.value
     if done.status:
         _ = shell.tell(
             f"librarian notes publish failed (exit status {done.status}). Observations remain local.\n"
@@ -210,13 +218,13 @@ def publishing(
     unfetched: Failure | None,
 ) -> int:
     status = launch(unfetched=unfetched)
-    try:
-        revision = Oid(hex=found.commit)
-    except ValueError:
+    result = catching(ValueError)(Oid)(hex=found.commit)
+    if isinstance(result, Err):
         _ = shell.tell(
             "checks run: invalid starting revision. Outcomes remain local.\n"
         )
         return max(status, 2)
+    revision = result.value
     if (
         staged_tip(
             found.repository, revision=revision, environment=shell.environment

@@ -7,6 +7,7 @@ from typing import IO, Final, assert_never
 lazy from collections.abc import Iterable
 
 from std.collections import FrozenList, FrozenOrderedDict, ReadableMapping
+from std.result import Err, catching
 
 from checks.plan.declaration import (
     SEPARATE_STREAMS,
@@ -55,25 +56,35 @@ def started(invocation: Invocation) -> Finished:
             assert_never(invocation.output)
 
 
+@catching(OSError)
+def completed_process(
+    invocation: Invocation, *, stdout: IO[bytes] | int
+) -> CompletedProcess[bytes]:
+    return subprocess.run(
+        invocation.argv,
+        input=invocation.stdin,
+        stdout=stdout,
+        stderr=STDOUT
+        if isinstance(invocation.streams, MergedStreams)
+        else PIPE,
+        cwd=invocation.cwd,
+        env=invocation.env,
+        check=False,
+    )
+
+
 def spawned(invocation: Invocation, *, stdout: IO[bytes] | int) -> Finished:
     merged = isinstance(invocation.streams, MergedStreams)
-    try:
-        done = subprocess.run(
-            invocation.argv,
-            input=invocation.stdin,
-            stdout=stdout,
-            stderr=STDOUT if merged else PIPE,
-            cwd=invocation.cwd,
-            env=invocation.env,
-            check=False,
-        )
-    except OSError as error:
+    result = completed_process(invocation, stdout=stdout)
+    if isinstance(result, Err):
+        error = result.error
         told = f"{error}\n".encode()
         return (
             Finished(status=NOT_STARTED, stdout=told)
             if merged
             else Finished(status=NOT_STARTED, stderr=told)
         )
+    done = result.value
     return Finished(
         status=done.returncode,
         stdout=done.stdout or b"",

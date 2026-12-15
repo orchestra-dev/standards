@@ -27,7 +27,6 @@ from ast import (
     Tuple,
     With,
     iter_child_nodes,
-    parse,
     walk,
 )
 from itertools import pairwise
@@ -43,10 +42,12 @@ from std.collections import (
     OrderedSequence,
 )
 from std.record import stateful
+from std.result import Err
 lazy from checks.base.ast_grep import Match
 lazy from librarian.core.symbol_kinds import SymbolKinds
 
 from standards_python.rules.catalog import RETURN_THE_STREAM
+from standards_python.rules.items import parsed_module
 from standards_python.rules.source import Finding, guided_finding
 lazy from standards_python.rules.structure import Function
 lazy from standards_python.rules.type_applications import IndexSymbols
@@ -273,10 +274,10 @@ def findings(tree: Module, *, kinds: SymbolKinds) -> Iterator[Finding]:
 def accumulated_loops(
     path: str, *, text: str, index: IndexSymbols
 ) -> Iterator[tuple[int, int]]:
-    try:
-        tree = parse(text, filename=path)
-    except SyntaxError:
+    result = parsed_module(text, filename=path)
+    if isinstance(result, Err):
         return
+    tree = result.value
     kinds = index(tree, path)
     for function in producers(tree, kinds=kinds):
         for each in accumulated(function.body, kinds=kinds):

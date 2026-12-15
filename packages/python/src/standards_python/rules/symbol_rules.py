@@ -1,4 +1,3 @@
-from ast import parse
 from dataclasses import replace
 from functools import cache, partial
 from typing import final
@@ -9,6 +8,7 @@ lazy from pathlib import PurePath
 from checks.base import ast_grep
 from checks.base.exceptions import RULES, Exceptions
 from std.collections import FrozenList, FrozenOrderedDict, OrderedMapping
+from std.result import Err
 lazy from checks.base.values import Outcome
 lazy from librarian.core.symbol_kinds import SymbolKinds
 lazy from std.collections import OrderedSet
@@ -22,7 +22,7 @@ from standards_python.rules import (
     string_dispatch,
 )
 from standards_python.rules.catalog import SYMBOL_RULE_IDS
-from standards_python.rules.items import python_items
+from standards_python.rules.items import parsed_module, python_items
 from standards_python.rules.source import Finding, completed
 lazy from standards_python.rules.type_applications import IndexSymbols
 
@@ -45,10 +45,10 @@ def prepare(
         case None:
             return None
         case text:
-            try:
-                tree = parse(text, filename=path)
-            except SyntaxError:
+            result = parsed_module(text, filename=path)
+            if isinstance(result, Err):
                 return None
+            tree = result.value
             return Indexed(text=text, tree=tree, kinds=index(tree, path))
 
 

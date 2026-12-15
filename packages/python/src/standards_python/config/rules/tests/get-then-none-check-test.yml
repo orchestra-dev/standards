@@ -2,9 +2,11 @@ id: get-then-none-check
 valid:
   - |
     def f(d):
-        if "k" not in d:
-            return 0
-        return d["k"]
+        match d.get("k"):
+            case None:
+                return 0
+            case found:
+                return found
 invalid:
   - |
     def f(d):

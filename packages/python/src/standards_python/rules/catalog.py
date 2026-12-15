@@ -20,6 +20,7 @@ BOOL_FIELD: Final = RuleId("bool-field")
 BOOL_PARAMETER: Final = RuleId("bool-parameter")
 BOOLEAN_RULE_IDS: Final = FrozenOrderedSet((BOOL_FIELD, BOOL_PARAMETER))
 NO_COLLECTIONS_MODULE: Final = RuleId("no-collections-module")
+NO_TRY_EXCEPT: Final = RuleId("no-try-except")
 DISPATCH_ON_A_KIND_FIELD: Final = RuleId("dispatch-on-a-kind-field")
 MATCH_STRING_DISPATCH: Final = RuleId("match-string-dispatch")
 MODULE_OBJECT_SENTINEL: Final = RuleId("module-object-sentinel")
@@ -90,8 +91,7 @@ PYTHON_RULES: Final = catalog(
         Rule(
             kind=GUARDED_VENDOR_CALLS,
             statement=(
-                "A shell function calls a vendor inside a handler that"
-                " concludes."
+                "A shell function declares the vendor exceptions it handles."
             ),
         ),
         RULE_FAMILY,

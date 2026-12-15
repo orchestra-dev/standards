@@ -1,3 +1,4 @@
+from contextlib import suppress
 from hashlib import sha256
 from os import environ
 from pathlib import Path
@@ -22,8 +23,5 @@ def pytest_runtest_logreport(report: TestReport) -> None:
     if not report.failed or "__mutmut_" not in key or folder is None:
         return
     path = Path(folder, killer_filename(key))
-    try:
-        with path.open("x", encoding="utf-8") as handle:
-            _ = handle.write(report.nodeid)
-    except FileExistsError:
-        return
+    with suppress(FileExistsError), path.open("x", encoding="utf-8") as handle:
+        _ = handle.write(report.nodeid)

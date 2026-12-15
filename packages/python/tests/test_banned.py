@@ -11,7 +11,7 @@ lazy from std.collections import ReadableMapping
 
 from tests.texts import banned_run
 
-SENTINEL: Final = "sentinel-fallback-function"
+SENTINEL: Final = "defensive-none-return-heavy"
 GUARD: Final = "isinstance-guard-raise"
 MESSAGE: Final = "swallows every error and returns a sentinel"
 
@@ -136,7 +136,7 @@ def test_the_file_count_is_per_file_and_per_rule() -> None:
     outcome = scanned(
         finding("src/a.py", 2),
         finding("src/b.py", 2),
-        finding("src/b.py", 5, "except-return-static-sentinel"),
+        finding("src/b.py", 5, "return-none-guard-ladder"),
     )
     assert outcome.lines == ("All checks passed",)
 

@@ -1,8 +1,10 @@
 import sys
 from collections.abc import Callable, Iterable, Iterator
+from importlib.metadata import version
 from json import dumps
 from os import getpid
 from pathlib import Path
+from tempfile import NamedTemporaryFile
 from typing import TYPE_CHECKING, Final, NamedTuple, Protocol, TypedDict, cast
 
 import libcst
@@ -18,7 +20,7 @@ from libcst.metadata import (
     ScopeProvider,
 )
 from mutmut import __main__
-from mutmut.__main__ import cli
+from mutmut.__main__ import cli, create_mutants, store_lines_covered_by_tests
 from mutmut.configuration import config, get_mutants_dir
 from mutmut.mutation import file_mutation
 from mutmut.mutation.data import SourceFileMutationData
@@ -27,7 +29,13 @@ from mutmut.mutation.file_mutation import (
     MutatedFile,
     Mutation,
 )
-from mutmut.utils.file_utils import walk_mutatable_files
+from mutmut.mutation.trampoline import set_mutant_under_test
+from mutmut.utils.file_utils import (
+    copy_also_copy_files,
+    copy_src_dir,
+    setup_source_paths,
+    walk_mutatable_files,
+)
 from mutmut.utils.format_utils import get_mutant_name
 lazy from std.collections import Membership
 
@@ -463,14 +471,47 @@ def reset_source_codes(path: Path, *, names: Membership[str]) -> None:
     data.save()
 
 
+def configure_mutmut(excluded: Iterable[str]) -> None:
+    config().do_not_mutate.extend(excluded)
+    install()
+
+
+def prepare_mutants(jobs: int) -> None:
+    copy_src_dir()
+    copy_also_copy_files()
+    setup_source_paths()
+    store_lines_covered_by_tests()
+    _ = create_mutants(jobs)
+
+
+def generated(*, jobs: int, excluded: Iterable[str], marker: Path) -> None:
+    if marker.is_file():
+        return
+    configure_mutmut(excluded)
+    set_mutant_under_test("mutant_generation")
+    Path("mutants").mkdir(exist_ok=True)
+    prepare_mutants(jobs)
+    saved(marker, contents=version("mutmut"))
+
+
+def saved(path: Path, *, contents: str) -> None:
+    with NamedTemporaryFile(
+        mode="w",
+        dir=path.parent,
+        encoding="utf-8",
+        delete=False,
+    ) as temporary:
+        _ = temporary.write(contents)
+    _ = Path(temporary.name).replace(path)
+
+
 def main(argv: Iterable[str]) -> None:
     arguments = (*argv,)
     separator = arguments.index("--")
     plugin = option(arguments[:separator], "--plugin")
     coverage = option(plugin.remaining, "--coverage")
     run = arguments[separator + 1 :]
-    config().do_not_mutate.extend(coverage.remaining)
-    install()
+    configure_mutmut(coverage.remaining)
     if plugin.path is not None:
         sys.path.insert(0, str(plugin.path.parent))
         config().pytest_add_cli_args.extend(("-p", plugin.path.stem))
