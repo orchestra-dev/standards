@@ -229,7 +229,9 @@ def excluded_security(
 ) -> Iterator[RuffViolation]:
     imports = FrozenList(
         pickle_imports(
-            node for node in walk(source.tree) if isinstance(node, Import | ImportFrom)
+            node
+            for node in walk(source.tree)
+            if isinstance(node, Import | ImportFrom)
         )
     )
     banned = FrozenOrderedDict(

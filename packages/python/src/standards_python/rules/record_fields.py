@@ -408,7 +408,11 @@ class Records:
                 return None
 
     def bound_arguments(
-        self, fact: SymbolFact, arguments: ReadableSequence[expr], *, scope: Scope
+        self,
+        fact: SymbolFact,
+        arguments: ReadableSequence[expr],
+        *,
+        scope: Scope,
     ) -> OrderedMapping[str, str | None]:
         if fact in scope.seen or qualified(fact) in FROZEN_GENERICS:
             return FrozenOrderedDict()

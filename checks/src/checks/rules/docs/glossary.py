@@ -10,7 +10,15 @@ from xml.parsers.expat import ErrorString
 lazy from collections.abc import Iterable, Iterator
 
 from defusedxml.ElementTree import DefusedXMLParser, ParseError
-from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet, Membership, OrderedMapping, OrderedSequence, ReadableMapping
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    FrozenOrderedSet,
+    Membership,
+    OrderedMapping,
+    OrderedSequence,
+    ReadableMapping,
+)
 from std.record import record, stateful
 lazy from markdown_it.token import Token
 lazy from std.collections import OrderedSet

@@ -16,21 +16,6 @@ from checks.rules.repository import markdown, policy, script_mode, workflows
 from checks.rules.repository.script_mode import Modes
 from checks.runtime import schemas
 from checks.runtime.git import headed
-from standards_python.languages import python, unused
-from standards_python.languages.payloads import decode_pyproject
-from standards_python.languages.sourced import PYPROJECT, indexed
-from standards_python.languages.tool_reports import ruff_violations
-from standards_python.rules import (
-    banned,
-    immutability,
-    purity,
-    structure,
-    vendor_calls,
-)
-from standards_python.rules.catalog import PYTHON_CODE
-from standards_python.rules.pyproject import Pyproject, load_pyproject
-from standards_python.rules.tool_output import lint_outcome, ruff_finding
-from standards_python.rules.vulture import pairs_tests
 from standards_testkit.cases import ran
 from standards_testkit.helpers import (
     LANGUAGES,
@@ -50,6 +35,21 @@ from std.collections import (
 lazy from standards_testkit.catalogued import Case
 lazy from std.collections import ReadableMapping
 
+from standards_python.languages import python, unused
+from standards_python.languages.payloads import decode_pyproject
+from standards_python.languages.sourced import PYPROJECT, indexed
+from standards_python.languages.tool_reports import ruff_violations
+from standards_python.rules import (
+    banned,
+    immutability,
+    purity,
+    structure,
+    vendor_calls,
+)
+from standards_python.rules.catalog import PYTHON_CODE
+from standards_python.rules.pyproject import Pyproject, load_pyproject
+from standards_python.rules.tool_output import lint_outcome, ruff_finding
+from standards_python.rules.vulture import pairs_tests
 from tests.cases import CASES, EXAMPLE, SCANS
 
 type Project = ReadableMapping[str, str]

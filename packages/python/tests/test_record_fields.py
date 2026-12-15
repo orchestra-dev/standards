@@ -5,11 +5,12 @@ lazy from pathlib import Path
 
 import pytest
 from librarian.shell.python_symbols import symbol_kinds
-from standards_python.languages.python import symbol_rules_judged
-from standards_python.rules.record_fields import findings
 from standards_testkit.shells import context
 from std.collections import FrozenList, FrozenOrderedSet, OrderedSet
 from std.result import Ok
+
+from standards_python.languages.python import symbol_rules_judged
+from standards_python.rules.record_fields import findings
 
 IMPORTS: Final = """\
 from queue import Queue

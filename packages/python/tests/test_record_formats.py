@@ -1,10 +1,10 @@
 import pytest
 from checks.rules.repository.policy import Policy
-from standards_python.rules.drift import PYTHON
-from standards_python.rules.policy import parse, record_lines
 from standards_testkit.helpers import entry, posix_paths
 from std.collections import FrozenList, FrozenOrderedDict, OrderedSequence
 
+from standards_python.rules.drift import PYTHON
+from standards_python.rules.policy import parse, record_lines
 from tests.texts import policy_run
 
 

@@ -2,7 +2,12 @@ from dataclasses import field, replace
 from typing import Final, Literal, assert_never, final
 lazy from collections.abc import Iterable, Iterator
 
-from std.collections import FrozenList, FrozenOrderedSet, ReadableMapping, ReadableSequence
+from std.collections import (
+    FrozenList,
+    FrozenOrderedSet,
+    ReadableMapping,
+    ReadableSequence,
+)
 from std.record import record, stateful
 
 from checks.base.values import (

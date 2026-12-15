@@ -1,10 +1,11 @@
 from pathlib import PurePosixPath
 
+from standards_testkit.helpers import dotted, entry, load
+from std.collections import FrozenList
+
 from checks.base import values
 from checks.base.items import UNNAMED
 from checks.base.stale import Finding, reported, stale_exceptions
-from standards_testkit.helpers import dotted, entry, load
-from std.collections import FrozenList
 
 
 def test_an_unchecked_path_leaves_its_matching_exceptions_undecided() -> None:
@@ -36,26 +37,34 @@ def test_each_overlapping_exception_can_cover_the_same_finding() -> None:
     exceptions = load(
         entry("src/**", rule="STR001") + entry("src/a.py", rule="STR001:f"),
     )
-    assert not FrozenList(stale_exceptions(
-        exceptions.entries,
-        found=(
-            Finding(
-                path=PurePosixPath("src/a.py"), rule="STR001:f", item=UNNAMED
+    assert not FrozenList(
+        stale_exceptions(
+            exceptions.entries,
+            found=(
+                Finding(
+                    path=PurePosixPath("src/a.py"),
+                    rule="STR001:f",
+                    item=UNNAMED,
+                ),
             ),
-        ),
-    ))
+        )
+    )
 
 
 def test_each_unused_name_needs_its_own_finding() -> None:
     exceptions = load(entry("a.py", rule="unused") + 'names = ["one", "two"]\n')
-    issues = FrozenList(stale_exceptions(
-        exceptions.entries,
-        found=(
-            Finding(
-                path=PurePosixPath("a.py"), rule="unused", item=dotted("two")
+    issues = FrozenList(
+        stale_exceptions(
+            exceptions.entries,
+            found=(
+                Finding(
+                    path=PurePosixPath("a.py"),
+                    rule="unused",
+                    item=dotted("two"),
+                ),
             ),
-        ),
-    ))
+        )
+    )
     assert len(issues) == 1
     assert "`one`" in next(iter(issues)).message
 

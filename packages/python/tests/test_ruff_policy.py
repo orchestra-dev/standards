@@ -3,6 +3,12 @@ from typing import Final
 lazy from pathlib import Path
 
 import pytest
+from standards_testkit.helpers import ok
+from standards_testkit.shells import context
+from standards_testkit.worktrees import repository, write
+from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.result import Err
+
 from standards_python.languages.python import lint_configs
 from standards_python.languages.ruff_policy import (
     ApiPolicy,
@@ -10,11 +16,6 @@ from standards_python.languages.ruff_policy import (
     policy_findings,
 )
 from standards_python.rules.tool_output import RuffViolation
-from standards_testkit.helpers import ok
-from standards_testkit.shells import context
-from standards_testkit.worktrees import repository, write
-from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
-from std.result import Err
 lazy from standards_python.rules.pyproject import ProjectRole
 
 SOURCE: Final = """\

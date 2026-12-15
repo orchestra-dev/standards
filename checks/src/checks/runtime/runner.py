@@ -23,7 +23,15 @@ from librarian.core.keys import (
 )
 from librarian.core.packages import DuplicatePackage
 from librarian.core.tree import InvalidPath
-from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet, Membership, OrderedMapping, OrderedSequence, ReadableMapping
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    FrozenOrderedSet,
+    Membership,
+    OrderedMapping,
+    OrderedSequence,
+    ReadableMapping,
+)
 from std.record import record, stateful
 from std.result import Err, Ok, Result
 lazy from librarian.core.keys import KeyingRefused

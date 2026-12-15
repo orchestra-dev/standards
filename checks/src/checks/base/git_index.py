@@ -100,7 +100,9 @@ def matching(
 def listed(taken: Taken, *, globs: ReadableSequence[str]) -> FrozenList[str]:
     return FrozenList(
         matching(
-            FrozenList(entry.path.as_posix() for entry in project_entries(taken)),
+            FrozenList(
+                entry.path.as_posix() for entry in project_entries(taken)
+            ),
             globs=globs,
         )
     )
