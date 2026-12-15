@@ -137,14 +137,12 @@ EFFECT_TYPES: Final = FrozenOrderedSet((
     "BinaryIO",
     "Callable",
     "Coroutine",
-    "Generator",
     "IO",
-    "Iterable",
-    "Iterator",
     "TextIO",
     "Type",
     "type",
 ))
+VALUE_STREAMS: Final = FrozenOrderedSet(("Generator", "Iterable", "Iterator"))
 PORT_BASES: Final = FrozenOrderedSet(("ABC", "Protocol"))
 PYPROJECT: Final = "pyproject.toml"
 TOOLS: Final = FrozenList((module_name("tools"),))
@@ -176,8 +174,9 @@ GUIDANCE: Final = FrozenOrderedDict.of({
     ),
     RuleId("PUR003"): Guided(
         note=(
-            "take plain values in a core's public functions, classes and"
-            " fields, in place of files, clients, ports or callbacks, and write"
+            "take plain values or synchronous streams of values in public core"
+            " functions, and keep streams out of fields. Keep files, clients,"
+            " ports and callbacks in the shell. Write"
             " a plain `def` that returns a `std.effect` description for the"
             " shell to run"
         ),
@@ -527,8 +526,10 @@ def api_findings(
     *,
     local_ports: OrderedSet[str],
 ) -> Iterator[Finding]:
-    forbidden = EFFECT_TYPES | local_ports
+    effects = EFFECT_TYPES | local_ports
+    storage = effects | VALUE_STREAMS
     for given in api_inputs(tree.body):
+        forbidden = effects if isinstance(given.node, FunctionDef) else storage
         taken = FrozenOrderedSet(
             found
             for annotation in given.annotations
