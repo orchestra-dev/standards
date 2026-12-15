@@ -2,12 +2,13 @@ import re
 from dataclasses import field, replace
 from pathlib import PurePosixPath
 from typing import Final, NewType, final
-lazy from collections.abc import Iterable
+lazy from collections.abc import Iterable, Iterator
 
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet, ReadableMapping, ReadableSequence
 from std.record import record, stateful
 from std.result import Err, Ok, Result, collected
 from std.schema import Malformed
+lazy from std.collections import OrderedMapping, OrderedSet
 
 from checks.base.globs import Glob, InvalidGlob, parse_glob
 from checks.base.items import listed
@@ -205,8 +206,8 @@ class Exceptions:
             entry.covers(rule, path=path, item=item) for entry in self.entries
         )
 
-    def paths(self, rule: str) -> FrozenList[Glob]:
-        return FrozenList(
+    def paths(self, rule: str) -> Iterator[Glob]:
+        return (
             entry.path
             for entry in self.entries
             if rule_covers(entry.rule, found=rule)
@@ -463,13 +464,13 @@ def load(document: Result[ExceptionsFile, Malformed] | None) -> Exceptions:
     )
     return Exceptions(
         entries=entries,
-        problems=problems + unknown + repeated(entries),
+        problems=problems + unknown + FrozenList(repeated(entries)),
     )
 
 
-def repeated(entries: Iterable[ExceptionEntry]) -> FrozenList[Issue]:
+def repeated(entries: Iterable[ExceptionEntry]) -> Iterator[Issue]:
     rules = FrozenList(entry.rule for entry in entries if entry.count is None)
-    return FrozenList(
+    return (
         Issue(
             location=EXCEPTIONS,
             message=(
@@ -516,7 +517,7 @@ def rule_files(
     folders: ReadableSequence[str],
     *,
     banned: ReadableSequence[str],
-) -> FrozenOrderedDict[str, RuleKey]:
+) -> OrderedMapping[str, RuleKey]:
     return FrozenOrderedDict(
         (f"{folder}/{rule}.yml", RuleKey(rule_id=RuleId(rule)))
         for rule in banned
@@ -537,8 +538,8 @@ def rule_wanted(
     files: ReadableMapping[str, RuleKey],
     *,
     texts: ReadableMapping[str, str],
-) -> FrozenList[Wanted]:
-    return FrozenList(
+) -> Iterator[Wanted]:
+    return (
         Wanted(schema=RULE_DEFINITION, text=source)
         for path in files
         if (source := texts.get(path)) is not None
@@ -558,7 +559,7 @@ def rule_definitions(
     *,
     texts: ReadableMapping[str, str],
     records: Records,
-) -> FrozenOrderedSet[RuleKey]:
+) -> OrderedSet[RuleKey]:
     return FrozenOrderedSet(
         key
         for path, key in files.items()
@@ -607,8 +608,8 @@ def ratcheted(
     before: ReadableSequence[ExceptionEntry],
     *,
     after: Iterable[ExceptionEntry],
-) -> FrozenList[Issue]:
-    return FrozenList(
+) -> Iterator[Issue]:
+    return (
         Issue(
             location=f"{EXCEPTIONS} ({entry.path}, {entry.rule})",
             message=message,

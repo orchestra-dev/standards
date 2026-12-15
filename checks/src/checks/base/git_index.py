@@ -2,7 +2,7 @@ from dataclasses import replace
 from fnmatch import fnmatchcase
 from pathlib import PurePosixPath
 from typing import final
-lazy from collections.abc import Iterable
+lazy from collections.abc import Iterable, Iterator
 
 from std.collections import FrozenList, FrozenOrderedSet, ReadableSequence
 from std.record import record
@@ -54,8 +54,8 @@ def path_bytes(path: PurePosixPath) -> bytes:
     return path.as_posix().encode(errors="surrogateescape")
 
 
-def project_ignored(taken: Snapshot) -> FrozenList[str]:
-    return FrozenList(
+def project_ignored(taken: Snapshot) -> Iterator[str]:
+    return (
         path.removeprefix(taken.prefix)
         for path in taken.ignored
         if path.startswith(taken.prefix)
@@ -82,19 +82,25 @@ def tracked(taken: Snapshot) -> Snapshot:
 
 
 def project_entries(taken: Taken) -> FrozenList[Entry]:
-    return project(taken.value) if isinstance(taken, Ok) else FrozenList()
+    return (
+        FrozenList(project(taken.value))
+        if isinstance(taken, Ok)
+        else FrozenList()
+    )
 
 
 def matching(
     paths: Iterable[str], *, globs: ReadableSequence[str]
-) -> FrozenList[str]:
-    return FrozenList(
+) -> Iterator[str]:
+    return (
         path for path in paths if any(fnmatchcase(path, glob) for glob in globs)
     )
 
 
 def listed(taken: Taken, *, globs: ReadableSequence[str]) -> FrozenList[str]:
-    return matching(
-        FrozenList(entry.path.as_posix() for entry in project_entries(taken)),
-        globs=globs,
+    return FrozenList(
+        matching(
+            FrozenList(entry.path.as_posix() for entry in project_entries(taken)),
+            globs=globs,
+        )
     )
