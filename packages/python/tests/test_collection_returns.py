@@ -6,6 +6,7 @@ import pytest
 from checks.base.ast_grep import Match
 from checks.base.items import UNNAMED
 from librarian.shell.python_symbols import symbol_kinds
+from standards_testkit.helpers import load
 from std.collections import FrozenList, FrozenOrderedDict
 lazy from librarian.core.symbol_kinds import SymbolKinds
 
@@ -13,7 +14,7 @@ from standards_python.rules.catalog import RETURN_THE_STREAM
 from standards_python.rules.collection_returns import (
     without_duplicate_loop_findings,
 )
-from standards_python.rules.symbol_rules import file_findings
+from standards_python.rules.symbol_rules import run
 
 PREFIX: Final = (
     "from collections.abc import Iterable, Iterator\n"
@@ -254,12 +255,16 @@ def test_collection_return_contract(
     def indexed(tree: Module, path: str) -> SymbolKinds:
         return symbol_kinds(tree, file=tmp_path / path, root=tmp_path)
 
+    outcome = run(
+        tmp_path,
+        sources=FrozenOrderedDict.of({"app.py": PREFIX + text}),
+        exceptions=load(None),
+        index=indexed,
+    )
     found = FrozenList(
         item.message
-        for item in file_findings(
-            tmp_path, path="app.py", text=PREFIX + text, index=indexed
-        )
-        if item.scope == RETURN_THE_STREAM
+        for item in outcome.findings
+        if item.rule == RETURN_THE_STREAM
     )
     if expected:
         (message,) = found
