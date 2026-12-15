@@ -15,16 +15,16 @@ from standards_python.rules.std_chains import (
 
 BOOL_POSITIONAL_TYPE: Final = "FBT001"
 BOOL_POSITIONAL_VALUE: Final = "FBT003"
-CONTEXTUAL: Final = FrozenOrderedSet(
-    (
-        BOOL_POSITIONAL_TYPE,
-        BOOL_POSITIONAL_VALUE,
-    )
-)
+CONTEXTUAL: Final = FrozenOrderedSet((
+    BOOL_POSITIONAL_TYPE,
+    BOOL_POSITIONAL_VALUE,
+))
 type Site = tuple[str, int, int]
 
 
-def allowed(tree: Module, *, kinds: SymbolKinds, file: PurePath) -> Iterator[Site]:
+def allowed(
+    tree: Module, *, kinds: SymbolKinds, file: PurePath
+) -> Iterator[Site]:
     bound = bound_steps(tree, kinds=kinds, file=file)
     for node in walk(tree):
         if (
@@ -37,5 +37,6 @@ def allowed(tree: Module, *, kinds: SymbolKinds, file: PurePath) -> Iterator[Sit
             yield from (
                 (BOOL_POSITIONAL_VALUE, argument.lineno, argument.col_offset)
                 for argument in node.args
-                if isinstance(argument, Constant) and isinstance(argument.value, bool)
+                if isinstance(argument, Constant)
+                and isinstance(argument.value, bool)
             )

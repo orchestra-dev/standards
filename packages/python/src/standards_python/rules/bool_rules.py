@@ -59,31 +59,25 @@ PARAMETER_GUIDANCE: Final = Guided(
     note="accept an enum or a union of records so callers can name their choice",
     topic=Topic.TYPES,
 )
-GUIDANCE: Final = FrozenOrderedDict.of(
-    {
-        BOOL_FIELD: FIELD_GUIDANCE,
-        BOOL_PARAMETER: PARAMETER_GUIDANCE,
-    }
-)
+GUIDANCE: Final = FrozenOrderedDict.of({
+    BOOL_FIELD: FIELD_GUIDANCE,
+    BOOL_PARAMETER: PARAMETER_GUIDANCE,
+})
 TYPING: Final = FrozenOrderedSet(("typing", "typing_extensions"))
-WRAPPERS: Final = FrozenOrderedSet(
-    (
-        "Annotated",
-        "Final",
-        "NotRequired",
-        "Optional",
-        "ReadOnly",
-        "Required",
-        "Union",
-    )
-)
-RECORD_DECORATORS: Final = FrozenOrderedSet(
-    (
-        ("dataclasses", "dataclass"),
-        ("std.record", "closed_record"),
-        ("std.record", "record"),
-    )
-)
+WRAPPERS: Final = FrozenOrderedSet((
+    "Annotated",
+    "Final",
+    "NotRequired",
+    "Optional",
+    "ReadOnly",
+    "Required",
+    "Union",
+))
+RECORD_DECORATORS: Final = FrozenOrderedSet((
+    ("dataclasses", "dataclass"),
+    ("std.record", "closed_record"),
+    ("std.record", "record"),
+))
 
 
 class RecordForm(Enum):
@@ -102,7 +96,9 @@ def type_name(node: expr, *, kinds: SymbolKinds) -> str | None:
     return None
 
 
-def argument_types(annotation: Subscript, *, kinds: SymbolKinds) -> Iterator[expr]:
+def argument_types(
+    annotation: Subscript, *, kinds: SymbolKinds
+) -> Iterator[expr]:
     form = type_name(annotation.value, kinds=kinds)
     if form in WRAPPERS:
         match annotation.slice:
@@ -117,14 +113,18 @@ def argument_types(annotation: Subscript, *, kinds: SymbolKinds) -> Iterator[exp
 def boolean_type(annotation: expr, *, kinds: SymbolKinds) -> bool:
     match annotation:
         case BinOp(left=left, op=BitOr(), right=right):
-            return boolean_type(left, kinds=kinds) or boolean_type(right, kinds=kinds)
+            return boolean_type(left, kinds=kinds) or boolean_type(
+                right, kinds=kinds
+            )
         case Subscript():
             return any(
                 boolean_type(part, kinds=kinds)
                 for part in argument_types(annotation, kinds=kinds)
             )
         case Constant(value=str() as quoted):
-            return any(boolean_type(part, kinds=kinds) for part in unquoted(quoted))
+            return any(
+                boolean_type(part, kinds=kinds) for part in unquoted(quoted)
+            )
         case _:
             if (fact := kinds.resolve(annotation)) is not None:
                 return (fact.module, fact.name) == ("builtins", "bool")
@@ -164,7 +164,11 @@ def record_kind(
         (
             form
             for base in node.bases
-            if (form := base_record(base, kinds=kinds, file=file, classes=classes))
+            if (
+                form := base_record(
+                    base, kinds=kinds, file=file, classes=classes
+                )
+            )
             is not None
         ),
         None,
@@ -190,16 +194,24 @@ def base_record(
         "pydantic.v1.main",
     }:
         return RecordForm.MODEL
-    if fact.file == file and (ancestor := classes.get((fact.line, fact.column))):
-        inherited = record_kind(ancestor, kinds=kinds, file=file, classes=classes)
+    if fact.file == file and (
+        ancestor := classes.get((fact.line, fact.column))
+    ):
+        inherited = record_kind(
+            ancestor, kinds=kinds, file=file, classes=classes
+        )
         if inherited in {RecordForm.MODEL, RecordForm.TYPED_DICT}:
             return inherited
     return None
 
 
-def functional_fields(call: Call, *, form: RecordForm) -> Iterator[tuple[expr, expr]]:
+def functional_fields(
+    call: Call, *, form: RecordForm
+) -> Iterator[tuple[expr, expr]]:
     match call.args:
-        case [_, Dict(keys=keys, values=values)] if form is RecordForm.TYPED_DICT:
+        case [_, Dict(keys=keys, values=values)] if (
+            form is RecordForm.TYPED_DICT
+        ):
             yield from (
                 (key, value)
                 for key, value in zip(keys, values, strict=True)
@@ -210,7 +222,10 @@ def functional_fields(call: Call, *, form: RecordForm) -> Iterator[tuple[expr, e
         ):
             for entry in entries:
                 match entry:
-                    case List(elts=[name, annotation]) | Tuple(elts=[name, annotation]):
+                    case (
+                        List(elts=[name, annotation])
+                        | Tuple(elts=[name, annotation])
+                    ):
                         yield name, annotation
                     case _:
                         pass
@@ -324,7 +339,9 @@ def file_findings(
     if tree is None:
         return
     found = FrozenList(
-        findings(tree, kinds=index(tree, path), file=root / path, excluded=excluded)
+        findings(
+            tree, kinds=index(tree, path), file=root / path, excluded=excluded
+        )
     )
     if not found:
         return
@@ -356,7 +373,9 @@ def run(
                         path=path,
                         text=text,
                         index=index,
-                        excluded=(RecordForm.TYPED_DICT,) if path in shell else (),
+                        excluded=(RecordForm.TYPED_DICT,)
+                        if path in shell
+                        else (),
                     )
                 ),
             )
@@ -365,7 +384,9 @@ def run(
         exceptions=replace(
             exceptions,
             entries=FrozenList(
-                entry for entry in exceptions.entries if entry.rule in BOOLEAN_RULE_IDS
+                entry
+                for entry in exceptions.entries
+                if entry.rule in BOOLEAN_RULE_IDS
             ),
         ),
     )
