@@ -2014,16 +2014,16 @@ def root(context: Context) -> str:
     return Path(context.project).resolve().as_posix()
 
 
-def fast_check_manifests(context: Context) -> FrozenList[str]:
+def fast_check_manifests(context: Context) -> Iterator[str]:
     taken = context.snapshot
     if isinstance(taken, Err):
-        return FrozenList()
+        return
     declared = manifests(
         context, listing=FrozenList(files(project(taken.value)))
     )
     if isinstance(declared, Err):
-        return FrozenList()
-    return FrozenList(
+        return
+    yield from (
         path
         for path, manifest in declared.value.items()
         if isinstance(manifest, Ok)
@@ -2058,7 +2058,7 @@ def project_vitest(context: Context) -> str:
 def standard_vitest(context: Context) -> str:
     folder = Path(context.project)
     kept = project_vitest(context)
-    participants = fast_check_manifests(context)
+    participants = FrozenList(fast_check_manifests(context))
     if kept and not participants:
         return ""
     cache = folder / knip.CACHE
