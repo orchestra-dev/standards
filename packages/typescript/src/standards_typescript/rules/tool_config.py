@@ -148,7 +148,7 @@ def oxlint_config(
     if isinstance(found, Err):
         return Err(found.error)
     placed = found.value
-    if issues := layering.layer_issues(placed.unknown):
+    if issues := FrozenList(layering.layer_issues(placed.unknown)):
         return Ok(Outcome(lines=issues, status=1))
     overrides = layering.shell_overrides(placed.placements) + "".join(
         oxlint_override(entry) for entry in applied.entries
