@@ -299,8 +299,9 @@ def pinned(
 
 
 def checking_of(check: Check, *, session: Session, language: str) -> Checking:
-    home = Path(session.run.home)
-    outside = outside_commit(root=repository_root(session), home=home)
+    home = Path(session.run.home).resolve()
+    root = repository_root(session)
+    outside = outside_commit(root=root, home=home)
     tools = pinned(check.tools, session=session, toolchain=check.toolchain)
     policy = (
         (("mutation-policy", MUTATION_POLICY),)
@@ -313,7 +314,7 @@ def checking_of(check: Check, *, session: Session, language: str) -> Checking:
         units=check.units,
         checkers=check.checkers,
         version=version_of(versions, outside=outside),
-        shipped=Shipped(paths=check.shipped, home=home),
+        shipped=Shipped(paths=check.shipped, home=home, root=root),
         outside=outside is not None,
         side=check.side,
         test_inputs=session.test_inputs if check.name == "test" else None,

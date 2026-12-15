@@ -146,6 +146,7 @@ class Opened:
 class Shipped:
     paths: FrozenList[str]
     home: Path
+    root: Path | None
 
 
 @final
@@ -278,29 +279,30 @@ def external_file(path: Path) -> str:
     return blob_id(path.read_bytes()) if path.is_file() else "missing"
 
 
-def shipped_file(path: Path, *, keys: Keys) -> str:
-    relative = keys.librarian.relative(path)
-    if relative is not None and not Path(relative).is_absolute():
-        match parse_path(relative):
-            case RepoPath() as at if (
-                file := tracked(keys.tree, path=at)
-            ) is not None:
-                read = Read(selection=Exactly(file=file), aspect=Aspect.BODY)
-                return read_digests((read,), snapshot=keys.session)[read]
-    return external_file(path)
+def shipped_file(path: Path, *, root: Path | None, keys: Keys) -> str:
+    at = repo_path(path, root=root) if root is not None else None
+    file = tracked(keys.tree, path=at) if at is not None else None
+    if file is None:
+        return external_file(path)
+    read = Read(selection=Exactly(file=file), aspect=Aspect.BODY)
+    return read_digests((read,), snapshot=keys.session)[read]
 
 
 def shipped_entry(
-    path: Path, *, home: Path, keys: Keys
+    path: Path, *, shipped: Shipped, keys: Keys
 ) -> tuple[str, str, tuple[tuple[str, str], ...]]:
-    name = named_by(path, home=home)
+    name = named_by(path, home=shipped.home)
     if not path.is_dir():
-        return name, "file", (("", shipped_file(path, keys=keys)),)
+        identity = shipped_file(path, root=shipped.root, keys=keys)
+        return name, "file", (("", identity),)
     return (
         name,
         "directory",
         tuple(
-            (file.relative_to(path).as_posix(), shipped_file(file, keys=keys))
+            (
+                file.relative_to(path).as_posix(),
+                shipped_file(file, root=shipped.root, keys=keys),
+            )
             for file in sorted(path.rglob("*"))
             if file.is_file()
         ),
@@ -311,9 +313,8 @@ def shipped_version(checking: Checking, *, keys: Keys) -> str:
     shipped = checking.shipped
     if shipped is None or not shipped.paths:
         return checking.version
-    home = shipped.home.resolve()
     entries = tuple(
-        shipped_entry(Path(path).resolve(), home=home, keys=keys)
+        shipped_entry(Path(path).resolve(), shipped=shipped, keys=keys)
         for path in shipped.paths
     )
     return f"{checking.version} shipped={blob_id(dumps(entries).encode())}"
