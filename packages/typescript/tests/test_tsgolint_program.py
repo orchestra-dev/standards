@@ -1,11 +1,13 @@
 from io import StringIO
 from json import dumps
+from pathlib import Path
+from sys import executable
 from typing import TypedDict
-lazy from pathlib import Path
 
 import pytest
+from checks.runtime.process import run
 from standards_testkit.helpers import decode_json
-from std.collections import FrozenList, FrozenOrderedDict
+from std.collections import FrozenList, FrozenOrderedDict, OrderedSequence
 from std.schema import JsonValue
 
 from standards_typescript.languages.tsgolint import launched, read
@@ -87,9 +89,16 @@ def launcher_of(project: Path, source: str) -> Path:
     return project / "launcher"
 
 
+@pytest.mark.parametrize(
+    "program",
+    FrozenList((
+        (str(Path(executable).with_name("checks-tsgolint")),),
+        (executable, "-m", "standards_typescript"),
+    )),
+)
 def test_checks_tsgolint_runs_tsgolint_over_the_merged_compiler_config(
     project: Path,
-    capsysbinary: pytest.CaptureFixture[bytes],
+    program: OrderedSequence[str],
 ) -> None:
     root = project.as_posix()
     source = f"{root}/src/a.ts"
@@ -106,9 +115,15 @@ def test_checks_tsgolint_runs_tsgolint_over_the_merged_compiler_config(
         "report_syntactic": True,
         "report_semantic": True,
     })
-    sent = StringIO(dumps(payload, default=dict))
-    assert launched((str(launcher), "headless"), stdin=sent, cwd=root) == 0
-    assert not capsysbinary.readouterr().out
+    result = run(
+        *program,
+        str(launcher),
+        "headless",
+        stdin=dumps(payload, default=dict),
+        cwd=root,
+    )
+    assert result.returncode == 0
+    assert not result.stdout
     assert (project / "arguments").read_text() == "headless\n"
     received = (project / "received.json").read_text()
     overrides = decode_json(received, schema=Sent).get("source_overrides")
@@ -130,3 +145,22 @@ def test_checks_tsgolint_outside_a_run_names_what_it_needs(
 ) -> None:
     assert launched(("headless",), stdin=StringIO(), cwd=str(tmp_path)) == 2
     assert "the file of its settings" in capsys.readouterr().err
+
+
+def test_both_cli_entry_forms_preserve_the_launcher_status(
+    project: Path,
+) -> None:
+    console = Path(executable).with_name("checks-tsgolint")
+    expected = (
+        "checks-tsgolint: run it through the TypeScript lint, which gives"
+        " it the file of its settings\n"
+    )
+    installed = run(str(console), cwd=str(project))
+    module = run(executable, "-m", "standards_typescript", cwd=str(project))
+    usage_error = 2
+    assert installed.returncode == usage_error
+    assert module.returncode == installed.returncode
+    assert installed.stderr == expected
+    assert module.stderr == installed.stderr
+    assert not installed.stdout
+    assert not module.stdout

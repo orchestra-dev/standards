@@ -8,7 +8,7 @@ lazy from collections.abc import Callable
 
 from checks.runtime.process import SUBPROCESSES, run
 from standards_testkit.recordings import Recorder, check_run, record
-from std.collections import FrozenList, FrozenOrderedDict, ReadableSequence
+from std.collections import FrozenList, FrozenOrderedDict
 lazy from checks.base.pins import PinName
 
 from standards_typescript.languages import typescript
@@ -87,7 +87,8 @@ def preparing(modules: Path) -> Callable[[Path], None]:
     return prepare
 
 
-def main(chosen: ReadableSequence[str]) -> int:
+def main() -> int:
+    _, *chosen = sys.argv
     scratch = Path(mkdtemp(prefix="recorded."))
     recorder = Recorder(
         laid=laid,
@@ -111,7 +112,3 @@ def main(chosen: ReadableSequence[str]) -> int:
     _ = sys.stdout.write(f"recorded {len(names)} cases in {RECORDED}\n")
     rmtree(scratch)
     return 0
-
-
-if __name__ == "__main__":
-    raise SystemExit(main(sys.argv[1:]))

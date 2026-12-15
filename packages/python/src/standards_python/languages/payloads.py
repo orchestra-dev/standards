@@ -131,6 +131,7 @@ ProjectTable: Final = TypedDict(
     {
         "name": str,
         "dependencies": FrozenList[str],
+        "scripts": FrozenOrderedDict[str, str],
         "entry-points": FrozenOrderedDict[str, FrozenOrderedDict[str, str]],
     },
     total=False,
@@ -316,6 +317,7 @@ def pyproject(document: PyprojectDocument) -> Pyproject:
                 EMPTY_MAPPING,
             ).items()
         ),
+        scripts=FrozenOrderedDict.of(project.get("scripts", EMPTY_MAPPING)),
         entry_points=FrozenOrderedDict(
             (group, FrozenOrderedDict.of(points))
             for group, points in project.get(

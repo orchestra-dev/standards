@@ -104,6 +104,17 @@ FAILURE_OVERLAP: Final = Units(
 )
 
 
+CLI_MAIN: Final = Units(
+    grain=PerPart(scope=PartScope.WHOLE),
+    config=FrozenList((
+        EXCEPTED,
+        nearest(PYPROJECT, "project", "scripts"),
+        CONTRACTS,
+        PURE,
+    )),
+)
+
+
 SOURCED: Final = Units(grain=PerFile(), config=FrozenList((EXCEPTED, NAMED)))
 
 

@@ -47,6 +47,7 @@ from standards_python.languages.sourced import PYPROJECT, indexed
 from standards_python.languages.tool_reports import ruff_violations
 from standards_python.rules import (
     banned,
+    cli_main,
     immutability,
     purity,
     structure,
@@ -107,6 +108,14 @@ def pure(_: Case, project: Project) -> Outcome:
         sources=found,
         exceptions=excepted(project),
         trusted=STD_CORE,
+    )
+
+
+def launched(_: Case, project: Project) -> Outcome:
+    return cli_main.run(
+        declared(project),
+        sources=among(project, files(project)),
+        exceptions=excepted(project),
     )
 
 
@@ -263,6 +272,7 @@ def actionlinted(case: Case, project: Project) -> Outcome:
 
 
 JUDGES: Final = FrozenOrderedDict[str, Judge]((
+    ("cli-main", launched),
     ("exceptions", policed),
     ("guarded-vendor-calls", guarded),
     ("immutability", immutable),

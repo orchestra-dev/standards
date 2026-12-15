@@ -1,0 +1,212 @@
+from pathlib import PurePosixPath
+from typing import Final
+
+import pytest
+from checks.base.values import Outcome
+from standards_testkit.helpers import entry, load
+from std.collections import FrozenList, FrozenOrderedDict
+
+from standards_python.rules.banned import FULL_PROJECT, RuleScope, run
+
+SOURCE: Final = "src/app/shell/example.py"
+
+
+def checked(
+    text: str,
+    *,
+    path: str = SOURCE,
+    exceptions: str = "",
+    scope: RuleScope = FULL_PROJECT,
+) -> Outcome:
+    return run(
+        FrozenList(),
+        sources=FrozenOrderedDict.of({path: text}),
+        exceptions=load(exceptions),
+        standard=FrozenList(),
+        scope=scope,
+    )
+
+
+@pytest.mark.parametrize(
+    ("imports", "operation", "api", "alternative"),
+    FrozenList((
+        ("", "open(path)", "builtins.open", "@effect"),
+        ("", "print(path)", "builtins.print", "@effect"),
+        ("import io\n", "io.open(path)", "io.open", "@effect"),
+        (
+            "from subprocess import run as launch\n",
+            "launch(argv)",
+            "subprocess.run",
+            "std.command.command",
+        ),
+        (
+            "import pathlib as disk\n",
+            "disk.Path(path).read_bytes()",
+            "pathlib.Path.read_bytes",
+            "std.files.read_bytes",
+        ),
+        (
+            "from pathlib import Path as File\n",
+            "File(path).write_bytes(data)",
+            "pathlib.Path.write_bytes",
+            "std.files.write_bytes",
+        ),
+        (
+            "import tempfile as tmp\n",
+            "tmp.TemporaryDirectory()",
+            "tempfile.TemporaryDirectory",
+            "std.files.temp_directory",
+        ),
+        ("import os\n", "os.unlink(path)", "os.unlink", "@effect"),
+        ("import shutil\n", "shutil.copy(a, b)", "shutil.copy", "@effect"),
+        ("import socket\n", "socket.socket()", "socket.socket", "@effect"),
+        (
+            "import sqlite3\n",
+            "sqlite3.connect(path)",
+            "sqlite3.connect",
+            "@effect",
+        ),
+    )),
+)
+def test_a_direct_call_requires_an_async_body(
+    imports: str, operation: str, api: str, alternative: str
+) -> None:
+    text = f"{imports}def work():\n    {operation}\n"
+    sync = checked(text)
+    (finding,) = sync.findings
+    assert finding.rule == "direct-io"
+    assert api in finding.message
+    assert alternative in finding.message
+
+    async_text = f"{imports}async def work():\n    {operation}\n"
+    asynchronous = checked(async_text)
+    assert not asynchronous.findings
+
+
+def test_paths_resolve_by_annotation_instead_of_member_name() -> None:
+    text = (
+        "from pathlib import Path as LocalPath\n"
+        "def work(path: LocalPath, other: Page):\n"
+        "    path.read_bytes()\n"
+        "    other.read_bytes()\n"
+    )
+    outcome = checked(text)
+    (finding,) = outcome.findings
+    assert finding.line == 3
+
+
+def test_only_the_async_body_permits_io() -> None:
+    text = (
+        "print('module')\n"
+        "@wrap(open('decorator'))\n"
+        "async def work(default=open('default')):\n"
+        "    print('body')\n"
+        "    def nested():\n"
+        "        print('nested')\n"
+        "    callback = lambda: print('callback')\n"
+        "    async def later(default=open('inside async')):\n"
+        "        print('async again')\n"
+    )
+    outcome = checked(text)
+    assert FrozenList(finding.line for finding in outcome.findings) == (
+        1,
+        2,
+        3,
+        6,
+        7,
+    )
+
+
+def test_local_definitions_and_parameters_shadow_io_names() -> None:
+    text = (
+        "import subprocess as process\n"
+        "def work(process, open):\n"
+        "    process.run(argv)\n"
+        "    open(path)\n"
+        "def other():\n"
+        "    from other import print\n"
+        "    print(path)\n"
+    )
+    outcome = checked(text)
+    assert not outcome.findings
+
+
+def test_a_named_exception_covers_only_its_nested_function() -> None:
+    text = (
+        "class Store:\n"
+        "    def read(self):\n"
+        "        def nested():\n"
+        "            print('accepted')\n"
+        "        print('reported')\n"
+    )
+    exceptions = (
+        entry(SOURCE, rule="direct-io")
+        + 'names = ["app.shell.example.Store.read.nested"]\n'
+    )
+    outcome = checked(text, exceptions=exceptions)
+    (finding,) = outcome.findings
+    assert finding.line == 5
+
+    updated = text.replace("print('accepted')", "pass")
+    stale = checked(updated, exceptions=exceptions)
+    assert any(
+        "names `app.shell.example.Store.read.nested`, which matches no finding"
+        in finding.message
+        for finding in stale.findings
+    )
+
+
+def test_runtime_and_test_code_can_run_their_own_io() -> None:
+    text = "def read():\n    return open(path)\n"
+    assert not checked(text, scope=RuleScope(role="runtime")).findings
+    assert not checked(text, path="tests/test_data.py").findings
+
+
+def test_relative_imports_are_not_standard_library_apis() -> None:
+    text = (
+        "from .subprocess import run as launch\n"
+        "from .pathlib import Path\n"
+        "def work(path: Path):\n"
+        "    launch(argv)\n"
+        "    path.read_bytes()\n"
+        "    Path('local').read_bytes()\n"
+    )
+    assert not checked(text).findings
+
+
+def test_a_class_member_does_not_shadow_the_builtin_in_a_method() -> None:
+    text = "class Store:\n    def open(self):\n        return open('file')\n"
+    (finding,) = checked(text).findings
+    assert "builtins.open" in finding.message
+
+
+def test_path_bindings_follow_constructors_and_comprehension_scopes() -> None:
+    text = (
+        "from pathlib import Path as LocalPath\n"
+        "def work(path: 'LocalPath'):\n"
+        "    values = [path.read_bytes() for path in pages]\n"
+        "    path.read_bytes()\n"
+        "    output = LocalPath('output')\n"
+        "    output.write_bytes(contents)\n"
+        "    transient = LocalPath('other')\n"
+        "    transient = Page()\n"
+        "    transient.read_bytes()\n"
+    )
+    outcome = checked(text)
+    assert FrozenList(finding.line for finding in outcome.findings) == (4, 6)
+
+
+def test_a_named_exception_does_not_cover_a_second_module() -> None:
+    text = "def read():\n    return open(path)\n"
+    other = "src/app/shell/other.py"
+    excepted = entry("src/app/shell/*.py", rule="direct-io") + (
+        'names = ["app.shell.example.read"]\n'
+    )
+    verdict = run(
+        FrozenList(),
+        sources=FrozenOrderedDict.of({SOURCE: text, other: text}),
+        exceptions=load(excepted),
+        standard=FrozenList(),
+    )
+    (finding,) = verdict.findings
+    assert finding.path == PurePosixPath(other)

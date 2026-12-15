@@ -71,6 +71,7 @@ description: The standards' rules for Python code. Use whenever you write or edi
 
 - call the target directly in place of a function that only passes its arguments on to another call (`STR001`)
 - have the closure take the value and return the new one, and bind the result: `total = step(total, item)` (`closures-return-values`)
+- move the call into an async `@effect` function (`direct-io`)
 - delete the `__init__`; the class inherits the default constructor (`empty-init`)
 - give `@failing` or `@effect(failing=...)` a concrete success type that cannot contain the failure class (`failure-overlap`)
 - write one helper that returns the row or `None`, and call it: `row = fetch_one_or_none(cursor)` (`fetchone-none-check`)
@@ -225,6 +226,7 @@ description: The standards' rules for Python code. Use whenever you write or edi
 
 ## Modules
 
+- import `main` from the shell in `__main__.py` and put only raise SystemExit(main()) under if **name** == "**main**"; point each project.scripts entry to its own <package>.**main**:main (`cli-main`)
 - move the call into a function the entry point calls, or under `if __name__ == "__main__":` (`pure-import-time`)
 - write the code in the source and import the module with an `import` statement (`static-builtins`)
 - delete a function, class, variable or import that no code outside tests uses, together with the tests that only exercise it (`unused`)

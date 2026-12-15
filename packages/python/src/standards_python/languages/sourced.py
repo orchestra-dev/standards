@@ -17,6 +17,7 @@ lazy from librarian.core.symbol_kinds import SymbolKinds
 lazy from std.schema import Malformed
 
 from standards_python.languages.payloads import decode_pyproject
+from standards_python.rules import cli_main
 from standards_python.rules.pyproject import (
     Pyproject,
     load_pyproject,
@@ -60,6 +61,23 @@ def declared_exceptions(root: str) -> Result[Exceptions, Malformed]:
     if isinstance(loaded, Err):
         return Err(loaded.error)
     return Ok(replace(exceptions_at(root), skipped=skipped_rules(loaded.value)))
+
+
+def cli_main_judged(
+    context: Context,
+    *,
+    files: ReadableSequence[str],
+) -> Result[Outcome, Malformed]:
+    declared = pyproject_loaded(context.project)
+    if isinstance(declared, Err):
+        return Err(declared.error)
+    return Ok(
+        cli_main.run(
+            declared.value,
+            sources=texts(context.project, paths=files),
+            exceptions=exceptions_at(context.project),
+        ),
+    )
 
 
 def sourced(

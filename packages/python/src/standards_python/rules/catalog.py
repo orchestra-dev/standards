@@ -16,6 +16,8 @@ from checks.base.sides import Files
 from std.collections import FrozenList, FrozenOrderedSet, Membership
 
 GUARDED_VENDOR_CALLS: Final = "guarded-vendor-calls"
+CLI_MAIN: Final = RuleId("cli-main")
+DIRECT_IO: Final = RuleId("direct-io")
 FAILURE_OVERLAP: Final = RuleId("failure-overlap")
 BOOL_FIELD: Final = RuleId("bool-field")
 BOOL_PARAMETER: Final = RuleId("bool-parameter")
@@ -58,13 +60,14 @@ def python_rule_is_known(rule: str, *, defined: Membership[RuleKey]) -> bool:
         case StructureKey(code=code):
             return code in STRUCTURE_CODES
         case RuleKey(rule_id=rule_id) if rule_id in {
+            CLI_MAIN,
             FAILURE_OVERLAP,
             GUARDED_VENDOR_CALLS,
         }:
             return True
         case RuleKey() as key:
             return (
-                key.rule_id == NO_COLLECTIONS_MODULE
+                key.rule_id in {DIRECT_IO, NO_COLLECTIONS_MODULE}
                 or key.rule_id in SYMBOL_RULE_IDS
                 or key.rule_id in BOOLEAN_RULE_IDS
                 or key in defined
@@ -97,6 +100,10 @@ PYTHON_RULES: Final = catalog(
             statement=(
                 "A shell function declares the vendor exceptions it handles."
             ),
+        ),
+        Rule(
+            kind=CLI_MAIN,
+            statement="Each Python program starts in its package's __main__.py.",
         ),
         Rule(
             kind=FAILURE_OVERLAP,

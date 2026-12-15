@@ -65,6 +65,7 @@ from checks.plan.declaration import (
     Whole,
 )
 from checks.plan.end_to_end import started
+from checks.plan.units import PerRule
 from checks.plan.verdicts import FAILED, NOT_STARTED, exited, stopped
 from checks.runtime import schemas
 from checks.runtime.markup import decode_xml
@@ -87,6 +88,7 @@ lazy from checks.base.mutation import PlanMutations
 lazy from checks.base.sides import Side
 lazy from checks.plan.declaration import Context, Definition
 lazy from checks.plan.tools import Tool
+lazy from checks.plan.units import RuleFiles
 lazy from checks.runtime.package import Project
 lazy from checks.runtime.schemas import Decoders
 
@@ -134,6 +136,7 @@ from standards_python.languages.sourced import (
     PYPROJECT,
     SourceJudge,
     checked,
+    cli_main_judged,
     declared_exceptions,
     indexed,
     pyproject_at,
@@ -155,7 +158,9 @@ from standards_python.languages.workspace import (
 from standards_python.rules import (
     banned,
     bool_rules,
+    cli_main,
     collection_returns,
+    direct_io,
     enum_rules,
     failure_overlap,
     failure_probes,
@@ -175,6 +180,8 @@ from standards_python.rules import (
     vulture,
 )
 from standards_python.rules.catalog import (
+    CLI_MAIN,
+    DIRECT_IO,
     FAILURE_OVERLAP,
     GUARDED_VENDOR_CALLS,
     PYTHON_CODE,
@@ -1519,10 +1526,28 @@ def rules_rewritten(
     )
 
 
+def python_rule_paths(
+    *, shipped: RuleFiles
+) -> FrozenOrderedDict[str, PurePosixPath]:
+    return FrozenOrderedDict.of(shipped()) | FrozenOrderedDict.of({
+        DIRECT_IO: PurePosixPath(HOME, "rules/direct_io.py"),
+    })
+
+
 def rewriting(check: Check, *, files: ReadableSequence[str]) -> Check:
-    if check.name != "rules":
+    grain = check.units.grain
+    if check.name != "rules" or not isinstance(grain, PerRule):
         return check
-    return replace(check, fix=Whole(run=partial(rules_rewritten, files=files)))
+    return replace(
+        check,
+        units=replace(
+            check.units,
+            grain=replace(
+                grain, rules=partial(python_rule_paths, shipped=grain.rules)
+            ),
+        ),
+        fix=Whole(run=partial(rules_rewritten, files=files)),
+    )
 
 
 def banned_judged(
@@ -1894,6 +1919,9 @@ def rules(context: Context) -> FrozenOrderedDict[str, Rule[SourceJudge]]:
             judge=guarded_calls,
             units=units.guarded(context),
         ),
+        CLI_MAIN: Rule[SourceJudge](
+            judge=cli_main_judged, units=units.CLI_MAIN
+        ),
         "unused": Rule[SourceJudge](
             judge=partial(vultured, side="sources"),
             units=units.UNUSED,
@@ -2018,11 +2046,13 @@ def checks(context: Context) -> FrozenList[Check]:
 
 GUIDED: Final = FrozenOrderedDict.of({
     **bool_rules.GUIDANCE,
+    **direct_io.GUIDANCE,
     **purity.GUIDANCE,
     **enum_rules.GUIDANCE,
     **failure_overlap.GUIDANCE,
     **module_sentinels.GUIDANCE,
     **collection_returns.GUIDANCE,
+    CLI_MAIN: cli_main.GUIDE,
     **immutability.GUIDANCE,
     **record_fields.GUIDANCE,
     **specialise.GUIDANCE,

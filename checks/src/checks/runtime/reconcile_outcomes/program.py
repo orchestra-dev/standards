@@ -13,7 +13,7 @@ lazy from std.collections import OrderedSequence
 
 from checks.runtime.git import repository, top
 from checks.runtime.installed_tools import standards
-from checks.runtime.merge_group_outcomes import (
+from checks.runtime.merge_group_outcomes.program import (
     SHA,
     CommandError,
     ResolutionError,
@@ -217,7 +217,3 @@ def main() -> None:
             return
         for number, pull in promoted:
             promote(number, pull, main_plan=main_plan, revision=revision)
-
-
-if __name__ == "__main__":
-    main()

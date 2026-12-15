@@ -12,7 +12,7 @@ dependencies = [
 ]
 
 [project.scripts]
-checks-tsgolint = "standards_typescript.languages.tsgolint:main"
+checks-tsgolint = "standards_typescript.__main__:main"
 
 [project.entry-points."standards.languages"]
 typescript = "standards_typescript.languages.typescript:LANGUAGE"
@@ -39,7 +39,7 @@ root_packages = ["standards_typescript", "checks"]
 name = "the language is above the rules"
 type = "layers"
 containers = ["standards_typescript"]
-layers = ["languages", "rules"]
+layers = ["__main__", "languages", "rules"]
 exhaustive = true
 
 [[tool.importlinter.contracts]]

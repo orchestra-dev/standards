@@ -1,0 +1,21 @@
+[[exception]]
+path = "src/standards_testkit/**/*.py"
+rule = "direct-io"
+names = [
+    "standards_testkit.cases.example_files",
+    "standards_testkit.declarations.modules_of",
+    "standards_testkit.end_to_end.PartRun.log",
+    "standards_testkit.recordings.loaded",
+    "standards_testkit.recordings.made",
+    "standards_testkit.recordings.recorded",
+    "standards_testkit.recordings.stale",
+    "standards_testkit.runner.appended",
+    "standards_testkit.runner.copied",
+    "standards_testkit.runner.gone",
+    "standards_testkit.runner.read",
+    "standards_testkit.runner.write",
+    "standards_testkit.shells.log",
+    "standards_testkit.worktrees.held",
+    "standards_testkit.worktrees.track",
+]
+reason = "shell-effect: The fixture harness supplies filesystem and process operations to the synchronous check and recording APIs."

@@ -87,3 +87,55 @@ path = "src/standards_python/rules/type_applications.py"
 rule = "dispatch-on-a-kind-field"
 names = ["type_application"]
 reason = "Librarian's symbol kind distinguishes type applications from element access. Every kind exposes the same SymbolFact fields."
+
+[[exception]]
+path = "src/standards_python/languages/mutmut_[pr][ru]*.py"
+rule = "cli-main"
+reason = "The mutation check runs its prepare and runner scripts by path in the target project's environment, which may lack the Standards packages."
+
+[[exception]]
+path = "src/standards_python/**/*.py"
+rule = "direct-io"
+names = [
+    "standards_python.languages.mutation_fates.filter_source",
+    "standards_python.languages.mutation_fates.generated_sources",
+    "standards_python.languages.mutation_fates.mutations_prepared",
+    "standards_python.languages.mutmut_coverage.write_request",
+    "standards_python.languages.mutmut_coverage_runner.Timings.write",
+    "standards_python.languages.mutmut_coverage_runner.install",
+    "standards_python.languages.mutmut_coverage_runner.read_json",
+    "standards_python.languages.mutmut_coverage_runner.store_dynamic",
+    "standards_python.languages.mutmut_killers.pytest_runtest_logreport",
+    "standards_python.languages.mutmut_recording.recording_run",
+    "standards_python.languages.mutmut_recording.staging",
+    "standards_python.languages.mutmut_runner.generated",
+    "standards_python.languages.mutmut_runner.saved",
+    "standards_python.languages.profiles.core_settings",
+    "standards_python.languages.profiles.teaching",
+    "standards_python.languages.pytest_recording.write_recording",
+    "standards_python.languages.python.basetemp",
+    "standards_python.languages.python.configured",
+    "standards_python.languages.python.dependency_folders",
+    "standards_python.languages.python.dependents",
+    "standards_python.languages.python.failed_tests",
+    "standards_python.languages.python.holds",
+    "standards_python.languages.python.imports",
+    "standards_python.languages.python.logged_text",
+    "standards_python.languages.python.mutant_inputs",
+    "standards_python.languages.python.mutants_judged",
+    "standards_python.languages.python.prepare_mutations",
+    "standards_python.languages.python.pytested",
+    "standards_python.languages.python.ruff_standalone",
+    "standards_python.languages.python.run_mutants",
+    "standards_python.languages.python.tested",
+    "standards_python.languages.python.tried_mutants",
+    "standards_python.languages.python.types_config",
+    "standards_python.languages.workspace.git_pyproject",
+    "standards_python.languages.workspace.lock_of",
+    "standards_python.languages.workspace.member_manifests",
+    "standards_python.languages.workspace.shared_root",
+    "standards_python.languages.workspace.shared_sources",
+    "standards_python.languages.workspace.sourced_pyproject",
+    "standards_python.languages.workspace.trusted_sources",
+]
+reason = "shell-effect: These synchronous Python tool adapters discover inputs, run tools and exchange files with pytest and mutmut."

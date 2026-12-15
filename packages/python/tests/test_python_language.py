@@ -25,7 +25,7 @@ from checks.plan.declaration import (
     Finished,
     Invocation,
 )
-from checks.plan.units import Matching, PerMutant
+from checks.plan.units import Matching, PerMutant, PerRule
 from checks.plan.verdicts import NOT_STARTED
 from checks.runtime.git import worktree
 from checks.runtime.package import languages
@@ -120,6 +120,7 @@ STATIC: Final = (
     "purity",
     "structure",
     "guarded-vendor-calls",
+    "cli-main",
     "unused",
     "unused-tests",
     "imports",
@@ -950,6 +951,31 @@ def test_rules_reports_what_ast_grep_matched(root: Path) -> None:
     assert call.endswith("--json=stream --include-metadata -- a.py")
 
 
+def test_rules_register_and_scan_the_direct_io_file_unit(root: Path) -> None:
+    write(
+        root,
+        files=FrozenOrderedDict.of({
+            "a.py": "def step():\n    open('file')\n",
+            "b.py": "async def step():\n    open('file')\n",
+        }),
+    )
+    given = faked(root, Fake())
+    grain = next(
+        check.units.grain for check in checks(given) if check.name == "rules"
+    )
+    assert isinstance(grain, PerRule)
+    assert grain.rules().get("direct-io") == PurePosixPath(
+        HOME, "rules/direct_io.py"
+    )
+    assert ran(given, "rules", selected=("b.py",)) == Verdict(status=Passed())
+    (finding,) = ran(given, "rules", selected=("a.py",)).findings
+    assert (finding.rule, str(finding.path), finding.line) == (
+        "direct-io",
+        "a.py",
+        2,
+    )
+
+
 @pytest.mark.parametrize(
     ("manifest", "expected"),
     FrozenList((
@@ -959,6 +985,7 @@ def test_rules_reports_what_ast_grep_matched(root: Path) -> None:
                 "import-the-name",
                 "no-collections-module",
                 "no-try-except",
+                "direct-io",
             )),
         ),
         (
@@ -967,6 +994,7 @@ def test_rules_reports_what_ast_grep_matched(root: Path) -> None:
                 "import-the-name",
                 "no-collections-module",
                 "no-try-except",
+                "direct-io",
             )),
         ),
         (
@@ -982,7 +1010,7 @@ def test_only_the_runtime_role_skips_runtime_mechanism_rules(
         root,
         files=FrozenOrderedDict.of({
             "pyproject.toml": manifest,
-            "a.py": "from collections import Counter\nimport math\ntry:\n    math.floor(1)\nexcept ValueError:\n    pass\n",
+            "a.py": "from collections import Counter\nimport math\ntry:\n    math.floor(1)\nexcept ValueError:\n    print(1)\n",
         }),
     )
     match = FrozenOrderedDict.of({

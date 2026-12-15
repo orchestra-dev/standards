@@ -54,10 +54,10 @@ def tallied(text: str) -> FrozenOrderedDict[str, int]:
 RANGE_LEN: Final = """
 
 
-def numbered(text: str) -> None:
+def numbered(text: str, consume) -> None:
     found = words(text)
     for index in range(len(found)):
-        print(index)
+        consume(index)
 """
 ENUMERATED: Final = """
 
@@ -66,6 +66,20 @@ def numbered(text: str) -> FrozenList[str]:
     return FrozenList(
         f"{index} {word}" for index, word in enumerate(words(text))
     )
+"""
+DIRECT_READ: Final = """\
+from pathlib import Path
+
+
+def read(path: Path) -> bytes:
+    return path.read_bytes()
+"""
+ASYNC_READ: Final = """\
+from pathlib import Path
+
+
+async def read(path: Path) -> bytes:
+    return path.read_bytes()
 """
 CLOCK: Final = """
 from datetime import datetime
@@ -347,6 +361,7 @@ def stepped(steps: int) -> str:
     return f"\n\ndef counted(text: str) -> None:\n    total = len(text)\n{body}"
 
 
+CLI: Final = TALLY + '\n[project.scripts]\ntally = "tally.__main__:main"\n'
 OVERLAP_KINDS: Final = """\
 from dataclasses import dataclass
 from typing import Protocol
@@ -418,7 +433,7 @@ EXAMPLE: Final = FrozenOrderedDict.of({
     PYPROJECT: TALLY,
     "src/tally/__init__.py": "",
     "src/tally/__main__.py": (
-        'from tally.shell import main\n\nif __name__ == "__main__":\n    main()\n'
+        'from tally.shell import main\n\nif __name__ == "__main__":\n    raise SystemExit(main())\n'
     ),
     CORE: HEAD,
     SHELL: TALLY_SHELL,
@@ -567,6 +582,17 @@ CASES: Final = FrozenList((
         record="setup-helper",
     ),
     case(
+        "direct-io",
+        "rules",
+        FrozenOrderedDict.of({SHELL: DIRECT_READ}),
+        Found(rule="direct-io", path=PurePosixPath(SHELL), line=5),
+    ),
+    case(
+        "direct-io",
+        "rules",
+        FrozenOrderedDict.of({SHELL: ASYNC_READ}),
+    ),
+    case(
         "clock-read",
         "rules",
         FrozenOrderedDict.of({CORE: CLOCK}),
@@ -602,6 +628,19 @@ CASES: Final = FrozenList((
         "guarded-vendor-calls",
         "guarded-vendor-calls",
         FrozenOrderedDict.of({SHELL: VENDOR_GUARDED}),
+    ),
+    case(
+        "cli-main",
+        "cli-main",
+        FrozenOrderedDict.of({PYPROJECT: CLI}),
+    ),
+    case(
+        "cli-main",
+        "cli-main",
+        FrozenOrderedDict.of({
+            PYPROJECT: CLI.replace("tally.__main__:main", "tally.shell:main"),
+        }),
+        Found(rule="cli-main", path=PurePosixPath(PYPROJECT), line=1),
     ),
     case(
         "unused",

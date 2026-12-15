@@ -3,7 +3,6 @@ from pathlib import Path
 from shutil import rmtree
 from tempfile import mkdtemp
 from typing import Final
-lazy from collections.abc import Iterable
 
 from checks.base.pins import PinName
 from checks.runtime.process import SUBPROCESSES
@@ -37,8 +36,8 @@ def example(case: Case) -> OrderedMapping[str, str]:
     return overlaid(EXAMPLE, files=case.sources(), removed=case.removed)
 
 
-def main(chosen: Iterable[str]) -> int:
-    wanted = FrozenOrderedSet(chosen)
+def main() -> int:
+    wanted = FrozenOrderedSet(sys.argv[1:])
     scratch = Path(mkdtemp(prefix="recorded."))
     recorder = Recorder(
         laid=example,
@@ -58,7 +57,3 @@ def main(chosen: Iterable[str]) -> int:
     _ = sys.stdout.write(f"recorded {len(names)} cases in {RECORDED}\n")
     rmtree(scratch)
     return 0
-
-
-if __name__ == "__main__":
-    raise SystemExit(main(sys.argv[1:]))
