@@ -3,7 +3,8 @@ from re import Pattern
 from typing import Final
 lazy from collections.abc import Iterator
 
-from std.collections import FrozenList, FrozenOrderedSet
+from std.collections import FrozenOrderedSet
+lazy from std.collections import OrderedSet
 
 from checks.base.exceptions import Issue
 lazy from checks.base.collections import ReadableMapping, ReadableSequence
@@ -42,14 +43,14 @@ def marker_issues(
     )
 
 
-def attribute_lints(arguments: str) -> FrozenList[str]:
+def attribute_lints(arguments: str) -> Iterator[str]:
     inner = REASON.sub("", arguments.strip()[1:-1])
-    return FrozenList(part.strip() for part in inner.split(",") if part.strip())
+    return (part.strip() for part in inner.split(",") if part.strip())
 
 
 def used_attributes(
     sources: ReadableMapping[str, Source],
-) -> FrozenOrderedSet[tuple[str, str]]:
+) -> OrderedSet[tuple[str, str]]:
     return FrozenOrderedSet(
         (file, lint)
         for file, source in sources.items()

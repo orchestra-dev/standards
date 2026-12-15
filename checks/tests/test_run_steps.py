@@ -22,7 +22,7 @@ PATH: Final = ".github/workflows/ci.yml"
 
 
 def findings(path: str, *, file: StepFile) -> FrozenList[str]:
-    return run_steps.findings(path, file=workflow(file))
+    return FrozenList(run_steps.findings(path, file=workflow(file)))
 
 
 def named(line: str, end: str) -> str:

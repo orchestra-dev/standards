@@ -2,7 +2,7 @@ import re
 from dataclasses import replace
 from pathlib import PurePosixPath
 from typing import Final, final
-lazy from collections.abc import Iterable
+lazy from collections.abc import Iterable, Iterator
 
 from std.collections import FrozenList, FrozenOrderedDict
 from std.record import record
@@ -42,8 +42,8 @@ ACTIONLINT_ERROR: Final[Schema[ActionlintError]] = Schema(
 )
 
 
-def reported_lines(errors: str) -> FrozenList[str]:
-    return FrozenList(line for line in errors.splitlines() if line)
+def reported_lines(errors: str) -> Iterator[str]:
+    return (line for line in errors.splitlines() if line)
 
 
 def wanted(
