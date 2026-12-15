@@ -1,43 +1,39 @@
 [[exception]]
-path = "src/standards_typescript/languages/tsgolint.py"
-rule = "direct-io"
-names = ["launched", "read"]
-reason = "The tsgolint launcher resolves the installed tool and runs it with the console script's arguments."
-
-[[exception]]
-path = "src/standards_typescript/languages/typescript.py"
+path = "src/standards_typescript/**/*.py"
 rule = "direct-io"
 names = [
-    "compiler_config",
-    "completed",
-    "format_configs",
-    "installed_tools",
-    "knip_ran",
-    "knip_reported",
-    "launcher_of",
-    "layer_map",
-    "lint_run",
-    "logged_lines",
-    "mutants_run",
-    "mutated",
-    "mutation_checks",
-    "own",
-    "oxlint_folder",
-    "oxlint_report",
-    "prepared",
-    "project_oxlint",
-    "project_stryker",
-    "raced",
-    "rejected",
-    "root",
-    "shown",
-    "stryker_mutants",
-    "stryker_ran",
-    "tool_checks",
-    "tools_folder",
-    "tsgolint_binary",
-    "type_aware",
-    "vitested",
-    "written_out",
+    "standards_typescript.languages.tsgolint.launched",
+    "standards_typescript.languages.tsgolint.read",
+    "standards_typescript.languages.typescript.compiler_config",
+    "standards_typescript.languages.typescript.completed",
+    "standards_typescript.languages.typescript.format_configs",
+    "standards_typescript.languages.typescript.installed_tools",
+    "standards_typescript.languages.typescript.knip_ran",
+    "standards_typescript.languages.typescript.knip_reported",
+    "standards_typescript.languages.typescript.launcher_of",
+    "standards_typescript.languages.typescript.layer_map",
+    "standards_typescript.languages.typescript.lint_run",
+    "standards_typescript.languages.typescript.logged_lines",
+    "standards_typescript.languages.typescript.mutants_run",
+    "standards_typescript.languages.typescript.mutated",
+    "standards_typescript.languages.typescript.mutation_checks",
+    "standards_typescript.languages.typescript.own",
+    "standards_typescript.languages.typescript.oxlint_folder",
+    "standards_typescript.languages.typescript.oxlint_report",
+    "standards_typescript.languages.typescript.prepared",
+    "standards_typescript.languages.typescript.project_oxlint",
+    "standards_typescript.languages.typescript.project_stryker",
+    "standards_typescript.languages.typescript.raced",
+    "standards_typescript.languages.typescript.rejected",
+    "standards_typescript.languages.typescript.root",
+    "standards_typescript.languages.typescript.shown",
+    "standards_typescript.languages.typescript.stryker_mutants",
+    "standards_typescript.languages.typescript.stryker_ran",
+    "standards_typescript.languages.typescript.tool_checks",
+    "standards_typescript.languages.typescript.tools_folder",
+    "standards_typescript.languages.typescript.tsgolint_binary",
+    "standards_typescript.languages.typescript.type_aware",
+    "standards_typescript.languages.typescript.vitested",
+    "standards_typescript.languages.typescript.written_out",
 ]
-reason = "The TypeScript tool adapters resolve configuration, prepare work directories and exchange files with the tools through the synchronous check interface."
+reason = "shell-effect: These synchronous TypeScript tool adapters resolve configuration, launch pinned tools and read their reports."

@@ -5,121 +5,70 @@ names = ["Guidance"]
 reason = "The topic groups rules for publication. Failing and passing snippets can each be present for any topic."
 
 [[exception]]
-path = "src/checks/cli.py"
+path = "src/checks/**/*.py"
 rule = "direct-io"
-names = ["read_parts", "started_run"]
-reason = "The CLI prepares the run directory before the check runner starts."
-
-[[exception]]
-path = "src/checks/languages/judging.py"
-rule = "direct-io"
-names = ["applied", "decoded_text", "readable", "told"]
-reason = "The synchronous judge interface reads source bytes and appends verdicts to the check log."
-
-[[exception]]
-path = "src/checks/languages/shared.py"
-rule = "direct-io"
-names = ["cased", "foreign_rules", "linted", "logged_text", "rule_files"]
-reason = "Check planning enumerates the pinned rule files and examples on disk."
-
-[[exception]]
-path = "src/checks/languages/skills.py"
-rule = "direct-io"
-names = ["on_disk", "shown", "text_of", "written"]
-reason = "The skill generator reads the current files and writes the generated skills."
-
-[[exception]]
-path = "src/checks/runtime/budget.py"
-rule = "direct-io"
-names = ["killed"]
-reason = "The timeout callback signals the process that exceeded its budget."
-
-[[exception]]
-path = "src/checks/runtime/durations.py"
-rule = "direct-io"
-names = ["read_durations", "write_durations"]
-reason = "Scheduling reads and writes the measured unit durations."
-
-[[exception]]
-path = "src/checks/runtime/forks.py"
-rule = "direct-io"
-names = ["forked", "joined", "opened"]
-reason = "The runner starts, signals and reaps its worker processes here."
-
-[[exception]]
-path = "src/checks/runtime/git.py"
-rule = "direct-io"
-names = ["add_folder", "add_path", "prefix_of", "untracked"]
-reason = "Repository path resolution checks the current filesystem."
-
-[[exception]]
-path = "src/checks/runtime/installed_tools.py"
-rule = "direct-io"
-names = ["interpreter", "standards"]
-reason = "Tool discovery resolves the installed interpreter and the standards checkout."
-
-[[exception]]
-path = "src/checks/runtime/keying.py"
-rule = "direct-io"
-names = ["digest_at", "read", "tree_entry", "tree_hash"]
-reason = "The synchronous key builder inspects the files and directory entries that contribute to a key."
-
-[[exception]]
-path = "src/checks/runtime/merge_group_outcomes/program.py"
-rule = "direct-io"
-names = ["resolve", "write_scope"]
-reason = "The merge-group entry point resolves its checkout and writes the GitHub Actions output."
-
-[[exception]]
-path = "src/checks/runtime/outcome_plan.py"
-rule = "direct-io"
-names = ["clean_commit"]
-reason = "Plan publication verifies the current checkout before retaining a proof."
-
-[[exception]]
-path = "src/checks/runtime/outcome_publication.py"
-rule = "direct-io"
-names = ["publish_plan"]
-reason = "The publication callback needs a temporary directory for its proposed plan."
-
-[[exception]]
-path = "src/checks/runtime/pool.py"
-rule = "direct-io"
-names = ["granted", "held"]
-reason = "The synchronous worker pool acquires and releases filesystem-backed slots."
-
-[[exception]]
-path = "src/checks/runtime/process.py"
-rule = "direct-io"
-names = ["completed_process", "kept", "pipe", "removed", "run", "started"]
-reason = "These subprocess adapters own child descriptor, process and output lifetimes."
-
-[[exception]]
-path = "src/checks/runtime/queue_proof.py"
-rule = "direct-io"
-names = ["checked_commit"]
-reason = "The proof reader resolves the checked-out tree before deciding whether a pass applies."
-
-[[exception]]
-path = "src/checks/runtime/reconcile_outcomes/program.py"
-rule = "direct-io"
-names = ["historical_project", "main", "plan_main", "plan_merge"]
-reason = "The retention command prepares historical checkouts and writes its result at the CLI boundary."
-
-[[exception]]
-path = "src/checks/runtime/runner.py"
-rule = "direct-io"
-names = ["checking_of", "logged", "noted", "outside_commit", "stepped"]
-reason = "The synchronous runner allocates its working paths, executes checks and records their logs."
-
-[[exception]]
-path = "src/checks/runtime/temp.py"
-rule = "direct-io"
-names = ["logs_in", "made", "signal_process", "stale", "swept"]
-reason = "The temporary-directory manager creates run folders and cleans up abandoned processes and directories."
-
-[[exception]]
-path = "src/checks/runtime/units.py"
-rule = "direct-io"
-names = ["external_file", "part_at", "repo_path", "shipped_entry"]
-reason = "Unit planning resolves repository paths and inspects shipped and external inputs."
+names = [
+    "checks.cli.read_parts",
+    "checks.cli.started_run",
+    "checks.languages.judging.applied",
+    "checks.languages.judging.decoded_text",
+    "checks.languages.judging.readable",
+    "checks.languages.judging.told",
+    "checks.languages.shared.cased",
+    "checks.languages.shared.foreign_rules",
+    "checks.languages.shared.linted",
+    "checks.languages.shared.logged_text",
+    "checks.languages.shared.rule_files",
+    "checks.languages.skills.on_disk",
+    "checks.languages.skills.shown",
+    "checks.languages.skills.text_of",
+    "checks.languages.skills.written",
+    "checks.runtime.budget.killed",
+    "checks.runtime.durations.read_durations",
+    "checks.runtime.durations.write_durations",
+    "checks.runtime.forks.forked",
+    "checks.runtime.forks.joined",
+    "checks.runtime.forks.opened",
+    "checks.runtime.git.add_folder",
+    "checks.runtime.git.add_path",
+    "checks.runtime.git.prefix_of",
+    "checks.runtime.git.untracked",
+    "checks.runtime.installed_tools.interpreter",
+    "checks.runtime.installed_tools.standards",
+    "checks.runtime.keying.digest_at",
+    "checks.runtime.keying.read",
+    "checks.runtime.keying.tree_entry",
+    "checks.runtime.keying.tree_hash",
+    "checks.runtime.merge_group_outcomes.program.resolve",
+    "checks.runtime.merge_group_outcomes.program.write_scope",
+    "checks.runtime.outcome_plan.clean_commit",
+    "checks.runtime.outcome_publication.publish_plan",
+    "checks.runtime.pool.granted",
+    "checks.runtime.pool.held",
+    "checks.runtime.process.completed_process",
+    "checks.runtime.process.kept",
+    "checks.runtime.process.pipe",
+    "checks.runtime.process.removed",
+    "checks.runtime.process.run",
+    "checks.runtime.process.started",
+    "checks.runtime.queue_proof.checked_commit",
+    "checks.runtime.reconcile_outcomes.program.historical_project",
+    "checks.runtime.reconcile_outcomes.program.main",
+    "checks.runtime.reconcile_outcomes.program.plan_main",
+    "checks.runtime.reconcile_outcomes.program.plan_merge",
+    "checks.runtime.runner.checking_of",
+    "checks.runtime.runner.logged",
+    "checks.runtime.runner.noted",
+    "checks.runtime.runner.outside_commit",
+    "checks.runtime.runner.stepped",
+    "checks.runtime.temp.logs_in",
+    "checks.runtime.temp.made",
+    "checks.runtime.temp.signal_process",
+    "checks.runtime.temp.stale",
+    "checks.runtime.temp.swept",
+    "checks.runtime.units.external_file",
+    "checks.runtime.units.part_at",
+    "checks.runtime.units.repo_path",
+    "checks.runtime.units.shipped_entry",
+]
+reason = "shell-effect: The existing synchronous runner and planner read configuration, produce check logs and manage child processes before the framework can run those operations as std effects."

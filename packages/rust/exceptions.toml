@@ -1,37 +1,28 @@
 [[exception]]
-path = "src/standards_rust/languages/manifests.py"
-rule = "direct-io"
-names = ["member_at", "members"]
-reason = "Cargo workspace discovery resolves member manifests on disk."
-
-[[exception]]
-path = "src/standards_rust/languages/profiles.py"
-rule = "direct-io"
-names = ["text_of"]
-reason = "The Rust profile reads the installed configuration file during planning."
-
-[[exception]]
-path = "src/standards_rust/languages/rust.py"
+path = "src/standards_rust/**/*.py"
 rule = "direct-io"
 names = [
-    "cargo_configs",
-    "configured",
-    "cored",
-    "documented",
-    "existing",
-    "indexed",
-    "junit_report",
-    "junit_run",
-    "linted",
-    "listed_children",
-    "mutants_run",
-    "mutation_options",
-    "nextest_settings",
-    "nextested",
-    "rewritten",
-    "rust_tools",
-    "scip_index",
-    "subfolders",
-    "targeted",
+    "standards_rust.languages.manifests.member_at",
+    "standards_rust.languages.manifests.members",
+    "standards_rust.languages.profiles.text_of",
+    "standards_rust.languages.rust.cargo_configs",
+    "standards_rust.languages.rust.configured",
+    "standards_rust.languages.rust.cored",
+    "standards_rust.languages.rust.documented",
+    "standards_rust.languages.rust.existing",
+    "standards_rust.languages.rust.indexed",
+    "standards_rust.languages.rust.junit_report",
+    "standards_rust.languages.rust.junit_run",
+    "standards_rust.languages.rust.linted",
+    "standards_rust.languages.rust.listed_children",
+    "standards_rust.languages.rust.mutants_run",
+    "standards_rust.languages.rust.mutation_options",
+    "standards_rust.languages.rust.nextest_settings",
+    "standards_rust.languages.rust.nextested",
+    "standards_rust.languages.rust.rewritten",
+    "standards_rust.languages.rust.rust_tools",
+    "standards_rust.languages.rust.scip_index",
+    "standards_rust.languages.rust.subfolders",
+    "standards_rust.languages.rust.targeted",
 ]
-reason = "The Rust tool adapters discover manifests and tools, set up their directories and read reports through the synchronous check interface."
+reason = "shell-effect: These synchronous Cargo adapters discover manifests and tools, prepare their work directories and read their reports."
