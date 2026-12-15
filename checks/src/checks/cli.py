@@ -532,7 +532,7 @@ def all_checked(
 def part_inputs(
     part: Part, *, shell: Shell, pins: Pins
 ) -> Result[Input | None, str]:
-    if not (part.test_env or part.test_files or part.test_trees):
+    if not (part.test_env or part.test_file_variables or part.test_trees):
         return Ok(None)
     package = package_at(part, shell=shell)
     if package is None:
@@ -559,7 +559,7 @@ def proof_for(
     shell: Shell,
     *,
     number: int,
-    parts: Sequence[Part],
+    parts: ReadableSequence[Part],
     reuse: bool,
 ) -> Proof | None:
     pins = read_pins(shell.home)
@@ -580,7 +580,7 @@ def proof_for(
 
 
 def publish_verified(
-    shell: Shell, *, number: int, parts: Sequence[Part]
+    shell: Shell, *, number: int, parts: ReadableSequence[Part]
 ) -> int:
     readonly = queue_proof.read_only(shell, number=number)
     before = proof_for(readonly, number=number, parts=parts, reuse=False)
@@ -594,7 +594,11 @@ def publish_verified(
 
 
 def publish_complete(
-    shell: Shell, *, before: Proof | None, number: int, parts: Sequence[Part]
+    shell: Shell,
+    *,
+    before: Proof | None,
+    number: int,
+    parts: ReadableSequence[Part],
 ) -> int:
     after = proof_for(shell, number=number, parts=parts, reuse=False)
     if (

@@ -1,7 +1,7 @@
 from dataclasses import replace
 from pathlib import Path
 from typing import Final, final
-lazy from collections.abc import Iterable, Sequence
+lazy from collections.abc import Iterable
 
 from librarian.shell.infrastructure.notes import OUTCOME_SCOPE, outcome_scope
 from librarian.shell.infrastructure.outcome_notes.transport import (
@@ -16,6 +16,7 @@ from std.collections import FrozenList, FrozenOrderedDict
 from std.record import record
 from std.result import Err
 lazy from pygit2 import IndexEntry, Oid
+lazy from std.collections import OrderedSequence
 
 from checks.runtime.git import repository
 from checks.runtime.keying import Input, input_digest
@@ -75,7 +76,7 @@ def proof_at(
     shell: Shell,
     *,
     number: int,
-    inputs: Sequence[Input],
+    inputs: OrderedSequence[Input],
     reuse: bool,
 ) -> Proof | None:
     try:
@@ -88,7 +89,7 @@ def candidate(
     shell: Shell,
     *,
     number: int,
-    inputs: Sequence[Input],
+    inputs: OrderedSequence[Input],
     reuse: bool,
 ) -> Proof | None:
     opened = repository(shell.folder)
@@ -112,7 +113,7 @@ def candidate(
         or pr_ref(number) not in refs
     ):
         return None
-    facts = (
+    facts = FrozenList((
         Input("tree", "HEAD", str(head.tree_id)),
         Input("pull-request", str(number), str(source.id)),
         *inputs,
@@ -121,7 +122,7 @@ def candidate(
             for name, tip in sorted(refs.items())
             if name != ref
         ),
-    )
+    ))
     return Proof(
         remote=remote,
         refs=refs,

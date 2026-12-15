@@ -20,9 +20,8 @@ lazy from checks.runtime.shell import Shell
 MAIN: Final = "refs/notes/librarian-outcomes-main"
 PROOFS: Final = "refs/notes/standards-queue-proof/*"
 PR: Final = "refs/notes/librarian-outcomes-pr/17"
-PARTS: Final = (
-    '[[part]]\nlanguage = "python"\npath = "."\ntest-env = ["FIXTURE"]\n'
-)
+PART: Final = '[[part]]\nlanguage = "python"\npath = "."\n'
+PARTS: Final = PART + 'test-env = ["FIXTURE"]\n'
 SKIPPED: Final = Check(
     name="test",
     run=Verdict(status=Skipped(reason=Reason(text="fixture"))),
@@ -86,12 +85,12 @@ def tool_lock() -> str:
     )
 
 
-def fixture_files() -> FrozenOrderedDict[str, str]:
+def fixture_files(parts: str) -> FrozenOrderedDict[str, str]:
     pins = pin_files()
     _, heading, tools = pins.get("checks.toml", "").partition("\n[tools]\n")
     return pins | FrozenOrderedDict.of({
         ".gitignore": ".venv\n",
-        "checks.toml": PARTS + heading + tools,
+        "checks.toml": parts + heading + tools,
         "exceptions.toml": counted_row(2),
         "pyproject.toml": f'[tool.uv]\nrequired-version = "=={PINS.UV}"\n',
         "uv.lock": tool_lock(),
@@ -99,10 +98,15 @@ def fixture_files() -> FrozenOrderedDict[str, str]:
 
 
 def queued(
-    tmp_path: Path, *, raised: bool = False, publish: bool = True
+    tmp_path: Path,
+    *,
+    raised: bool = False,
+    publish: bool = True,
+    parts: str = PARTS,
+    fixture: str = "initial",
 ) -> tuple[Path, str]:
     project = tmp_path / "project"
-    _ = committed(project, files=fixture_files())
+    _ = committed(project, files=fixture_files(parts))
     base = git_at(project, "rev-parse", "HEAD")
     _ = git_at(project, "switch", "-c", "topic")
     head = committed(project, files=FrozenOrderedDict.of({"subject": "data"}))
@@ -113,7 +117,7 @@ def queued(
     if publish:
         assert (
             commanded(
-                verify_at(project, scope="pr/17"),
+                verify_at(project, scope="pr/17", fixture=fixture),
                 given=("verify", "--publish-proof"),
             )
             == 0
@@ -162,6 +166,33 @@ def test_queue_reuses_only_matching_declared_inputs(
     output = checked_both_ways(supplied, capsys=capsys)
     assert ("reused complete pass" in output) == (fixture == "initial")
     assert ('"check":"test"' in output) == (fixture == "changed")
+
+
+def test_queue_reuses_a_proof_without_test_inputs(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    fresh, _ = queued(tmp_path, parts=PART)
+    supplied = verify_at(fresh, scope="merge/17")
+    assert "reused complete pass" in checked_both_ways(supplied, capsys=capsys)
+
+
+def test_queue_rechecks_a_file_only_test_input(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    fixture = tmp_path / "fixture.txt"
+    _ = fixture.write_text("initial", encoding="utf-8")
+    fresh, _ = queued(
+        tmp_path,
+        parts=PART + 'test-files = ["FIXTURE"]\n',
+        fixture=str(fixture),
+    )
+    supplied = verify_at(fresh, scope="merge/17", fixture=str(fixture))
+    assert "reused complete pass" in checked_both_ways(supplied, capsys=capsys)
+
+    _ = fixture.write_text("changed", encoding="utf-8")
+    output = checked_both_ways(supplied, capsys=capsys)
+    assert "reused complete pass" not in output
+    assert '"check":"test"' in output
 
 
 def test_queue_rechecks_exception_counts_against_its_first_parent(
