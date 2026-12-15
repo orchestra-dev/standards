@@ -114,6 +114,7 @@ CONTRACTS: Final = FrozenOrderedDict.of({
 })
 TOOLING: Final = FrozenList((
     "**/*.config.{ts,tsx,mts,js,mjs}",
+    "**/vitest.fast-check.projects.ts",
     "**/vitest.fast-check.setup.ts",
     "**/vitest.setup.ts",
 ))

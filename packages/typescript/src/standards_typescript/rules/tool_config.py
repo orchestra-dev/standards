@@ -301,17 +301,22 @@ def stryker_wrapper(
         if options
         else ""
     )
+    cwd = dumps(setup.cwd)
+    expected = dumps(setup.profiled_vitest)
+    message = (
+        "The shared fast-check profile requires the Vitest config selected"
+        " from the project root. Move your Vitest config to a standard"
+        " filename at the project root and remove Stryker vitest.configFile."
+    )
     profile = (
-        'import { resolve } from "node:path";\n'
-        'const configuredVitest = config?.testRunner === "vitest"'
-        " ? config.vitest?.configFile : undefined;\n"
-        "if (configuredVitest &&"
-        f" resolve({dumps(setup.cwd)}, configuredVitest) !=="
-        f" resolve({dumps(setup.cwd)}, {dumps(setup.profiled_vitest)})) {{\n"
-        '  throw new Error("The shared fast-check profile requires the Vitest config'
-        " selected from the project root. Move your Vitest config to a standard"
-        ' filename at the project root and remove Stryker vitest.configFile.");\n'
-        "}\n"
+        "\n".join((
+            'import { resolve } from "node:path";',
+            'const configuredVitest = config?.testRunner === "vitest" ? config.vitest?.configFile : undefined;',
+            f"if (configuredVitest && resolve({cwd}, configuredVitest) !== resolve({cwd}, {expected})) {{",
+            f"  throw new Error({dumps(message)});",
+            "}",
+            "",
+        ))
         if setup.profiled_vitest
         else ""
     )

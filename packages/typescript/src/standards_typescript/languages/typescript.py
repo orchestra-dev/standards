@@ -985,6 +985,14 @@ def reformatted(context: Context) -> Verdict:
 COMPILED: Final = nearest(COMPILER)
 MANIFESTED: Final = nearest(MANIFEST)
 LOCKED: Final = at_root(LOCK)
+FAST_CHECK_KEYS: Final = FrozenList((
+    LOCKED,
+    nearest(MANIFEST, "workspaces"),
+    Config(file=Everywhere(), under=setting_path("dependencies", "fast-check")),
+    Config(
+        file=Everywhere(), under=setting_path("devDependencies", "fast-check")
+    ),
+))
 LAYERS: Final = FrozenList(
     Config(file=Everywhere(), under=under)
     for under in (
@@ -2044,23 +2052,27 @@ def standard_vitest(context: Context) -> str:
     if not fast_check:
         return VITEST_CONFIG
     setup = "vitest.fast-check.setup.ts"
-    source = standard_folder(context) / setup
-    _ = (cache / setup).write_bytes(source.read_bytes())
+    projects = "vitest.fast-check.projects.ts"
+    for name in (setup, projects):
+        source = standard_folder(context) / name
+        _ = (cache / name).write_bytes(source.read_bytes())
     configured = (folder / (kept or VITEST_CONFIG)).resolve()
-    _ = (folder / VITEST_PROFILE).write_text(
-        f"import config from {dumps(configured.resolve().as_posix())};\n"
-        'import { defineConfig, mergeConfig } from "vitest/config";\n'
-        "export default defineConfig(async (env) =>\n"
-        '  mergeConfig(typeof config === "function" ? await config(env) : await config, {\n'
-        '    resolve: { dedupe: ["fast-check"] },\n'
-        "    test: {\n"
-        '      provide: { fastCheckRuns: env.mode === "full" ? 1000 : 10 },\n'
-        f'      setupFiles: [new URL("{setup}", import.meta.url).href],\n'
-        "    },\n"
-        "  }),\n"
-        ");\n",
-        encoding="utf-8",
-    )
+    wrapper = "\n".join((
+        f"import config from {dumps(configured.as_posix())};",
+        'import { defineConfig, mergeConfig } from "vitest/config";',
+        "export default defineConfig(async (env) =>",
+        '  mergeConfig(typeof config === "function" ? await config(env) : await config, {',
+        '    resolve: { dedupe: ["fast-check"] },',
+        "    test: {",
+        f'      globalSetup: [new URL("{projects}", import.meta.url).href],',
+        '      provide: { fastCheckRuns: env.mode === "full" ? 1000 : 10 },',
+        f'      setupFiles: [new URL("{setup}", import.meta.url).href],',
+        "    },",
+        "  }),",
+        ");",
+        "",
+    ))
+    _ = (folder / VITEST_PROFILE).write_text(wrapper, encoding="utf-8")
     return VITEST_PROFILE
 
 
@@ -2307,7 +2319,7 @@ def mutation_units(sources: Iterable[str]) -> Units:
             files=Matching(wanted=partial(contains, FrozenOrderedSet(sources))),
             kinds=DEFINITIONS,
         ),
-        config=FrozenList((COMPILED, MANIFESTED, LOCKED, *LAYERS)),
+        config=FrozenList((COMPILED, MANIFESTED, *FAST_CHECK_KEYS, *LAYERS)),
         tool="stryker",
     )
 
@@ -2389,7 +2401,7 @@ PACKAGE_CHECKS: Final = FrozenList((
         checkers=checkers_of(vitested),
         units=Units(
             grain=PerTest(),
-            config=FrozenList((at_root(MANIFEST), MANIFESTED, LOCKED)),
+            config=FAST_CHECK_KEYS,
             tool="vitest",
         ),
         tools=VITEST_TOOLS,
@@ -2410,6 +2422,7 @@ SHIPPED: Final = FrozenOrderedDict.of({
     "test": (
         "tools",
         "vitest.config.ts",
+        "vitest.fast-check.projects.ts",
         "vitest.fast-check.setup.ts",
         "vitest.setup.ts",
     ),
@@ -2418,6 +2431,7 @@ SHIPPED: Final = FrozenOrderedDict.of({
         "stryker.config.json",
         SHELL,
         "vitest.config.ts",
+        "vitest.fast-check.projects.ts",
         "vitest.fast-check.setup.ts",
         "vitest.setup.ts",
     ),

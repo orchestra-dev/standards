@@ -1510,6 +1510,33 @@ def test_vitest_rekeys_for_the_part_config_only(npx: Path) -> None:
     assert vitest_key(npx, test=test) == before
 
 
+def test_vitest_rekeys_when_a_sibling_workspace_declares_fast_check(
+    npx: Path,
+) -> None:
+    test = "packages/a/src/value.test.ts"
+    sibling = "packages/b/package.json"
+    write(
+        npx,
+        files=FrozenOrderedDict.of({
+            "package.json": '{"name": "root", "workspaces": ["packages/*"]}\n',
+            "packages/a/package.json": '{"name": "a"}\n',
+            sibling: '{"name": "b"}\n',
+            test: "export const value = 1;\n",
+        }),
+    )
+    tracked(npx)
+    before = vitest_key(npx, test=test)
+
+    write(
+        npx,
+        files=FrozenOrderedDict.of({
+            sibling: '{"name": "b", "devDependencies": {"fast-check": "4.11.0"}}\n',
+        }),
+    )
+    tracked(npx)
+    assert vitest_key(npx, test=test) != before
+
+
 def test_the_tests_fail_naming_a_vitest_report_they_cannot_read(
     npx: Path,
 ) -> None:
