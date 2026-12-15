@@ -4,7 +4,7 @@ from os import environ
 from pathlib import Path
 from re import fullmatch
 from sys import stdout
-from typing import Final, Literal, final
+from typing import Final, final
 lazy from collections.abc import Sequence
 
 from pydantic import TypeAdapter, ValidationError
@@ -76,7 +76,7 @@ class PullRequest:
     number: int
     head: Head
     base: Base
-    state: Literal["open", "closed"]
+    state: str
     merge_commit_sha: str | None
     merged_at: str | None
 
@@ -89,10 +89,10 @@ class Revision:
     pull_head: str | None = None
 
 
-def output(*command: str) -> str:
-    result = run(*command)
+def output(program: str, *arguments: str) -> str:
+    result = run(program, *arguments)
     if result.returncode:
-        raise CommandError(command=command[0])
+        raise CommandError(command=program)
     return result.stdout
 
 
@@ -119,10 +119,15 @@ def first_parent_path(revisions: Revisions) -> FrozenList[Revision]:
         f"{revisions.base}..{revisions.head}",
     ).splitlines()
     commits = FrozenList(map(revision_of, lines))
+    if not commits:
+        raise ResolutionError(
+            message="the checkout does not contain the first-parent path"
+        )
+    first = next(iter(commits))
+    last = next(reversed(commits))
     if (
-        not commits
-        or commits[0].sha != revisions.head
-        or commits[-1].parent != revisions.base
+        first.sha != revisions.head
+        or last.parent != revisions.base
         or any(newer.parent != older.sha for newer, older in pairwise(commits))
     ):
         raise ResolutionError(
@@ -148,9 +153,11 @@ def pull_requests(endpoint: str) -> FrozenList[PullRequest]:
         Sequence[Sequence[PullRequest]],
     )
     requests = FrozenList(pr for page in pages for pr in page)
-    if any(pr.number <= 0 for pr in requests):
+    if any(
+        pr.number <= 0 or pr.state not in {"open", "closed"} for pr in requests
+    ):
         raise ResolutionError(
-            message="GitHub returned a nonpositive pull request number"
+            message="GitHub returned an invalid pull request number or state"
         )
     return requests
 
@@ -252,8 +259,14 @@ def pushed_revisions(payload: str) -> Revisions:
     return Revisions(base=push.before, head=push.after)
 
 
+def workflow_value(name: str) -> str:
+    if value := environ.get(name):
+        return value
+    raise ResolutionError(message=f"{name} is missing from the workflow")
+
+
 def event_commits(revisions: Revisions) -> FrozenList[Revision]:
-    if revisions.head != environ["GITHUB_SHA"] or (
+    if revisions.head != workflow_value("GITHUB_SHA") or (
         output("git", "rev-parse", "HEAD").strip() != revisions.head
     ):
         raise ResolutionError(
@@ -263,9 +276,11 @@ def event_commits(revisions: Revisions) -> FrozenList[Revision]:
 
 
 def resolve() -> FrozenOrderedSet[int]:
-    payload = Path(environ["GITHUB_EVENT_PATH"]).read_text(encoding="utf-8")
-    repository = environ["GITHUB_REPOSITORY"]
-    match environ["GITHUB_EVENT_NAME"]:
+    payload = Path(workflow_value("GITHUB_EVENT_PATH")).read_text(
+        encoding="utf-8"
+    )
+    repository = workflow_value("GITHUB_REPOSITORY")
+    match workflow_value("GITHUB_EVENT_NAME"):
         case "merge_group":
             return FrozenOrderedSet(
                 queued_number(commit, repository=repository)
@@ -286,7 +301,9 @@ def resolve() -> FrozenOrderedSet[int]:
 
 def write_scope(numbers: Sequence[int]) -> None:
     scope = "merge/" + ",".join(map(str, numbers)) if numbers else "main"
-    with Path(environ["GITHUB_OUTPUT"]).open("a", encoding="utf-8") as result:
+    with Path(workflow_value("GITHUB_OUTPUT")).open(
+        "a", encoding="utf-8"
+    ) as result:
         _ = result.write(f"scope={scope}\n")
 
 
