@@ -109,13 +109,15 @@ def compatible_pytest_args(arguments: Iterable[str]) -> bool:
     match (*arguments,):
         case []:
             return True
-        case ["-p", "mutmut_killers", *rest]:
+        case ["-p", "mutmut_killers" | "standards_hypothesis", *rest]:
             return compatible_pytest_args(rest)
         case ["--hypothesis-profile", profile, *rest] if not profile.startswith(
             "-"
         ):
             return compatible_pytest_args(rest)
         case [option, *rest] if option.startswith("--hypothesis-profile="):
+            return compatible_pytest_args(rest)
+        case ["--standards-hypothesis-profile=mutation", *rest]:
             return compatible_pytest_args(rest)
         case _:
             return False

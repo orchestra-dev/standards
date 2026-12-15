@@ -1221,6 +1221,11 @@ def test_unused_counts_the_uses_of_the_packages_around_the_project(
     assert ran(given, "unused-tests") == Verdict(status=Passed())
 
 
+RELEASE_COMMAND: Final = (
+    "run --frozen -q python -m pytest -q -p standards_hypothesis"
+)
+
+
 PROBE: Final = (
     "run --frozen -q python -c import importlib.util, sys;"
     f" sys.exit(importlib.util.find_spec({RECORDER!r}) is None)"
@@ -1238,8 +1243,8 @@ def test_test_reports_the_failures_of_the_junit_report(root: Path) -> None:
     assert calls(root, "uv") == (
         PROBE,
         (
-            "run --frozen -q python -m pytest -q -m "
-            f" --junitxml={report} -o junit_family=xunit1"
+            f"{RELEASE_COMMAND} -m "
+            f" --standards-hypothesis-profile=full --junitxml={report} -o junit_family=xunit1"
         ),
     )
     passing = faked(root, replace(fake, test_status=0))
@@ -1298,10 +1303,10 @@ def test_test_runs_the_selected_files_recorded_under_the_full_profile(
     _, tested = calls(root, "uv")
     junit = Path(given.logs, "test.xml").as_posix()
     assert tested == (
-        "run --frozen -q python -m pytest -q "
+        f"{RELEASE_COMMAND} "
         "-p standards_python.languages.pytest_recording "
         f"-p {RECORDER} -m "
-        " --hypothesis-profile=full tests/test_a.py tests/test_b.py"
+        " --standards-hypothesis-profile=full tests/test_a.py tests/test_b.py"
         f" --junitxml={junit} -o junit_family=xunit1"
     )
 
@@ -1332,24 +1337,18 @@ def test_test_reruns_what_pytest_collects_and_names_each_test_it_cannot(
     made = calls(root, "uv")
     first, rerun = (call for call in made if "--junitxml=" in call)
     (collect,) = (call for call in made if "--collect-only" in call)
-    assert f" -m  {' '.join((*kept, unfound))} --junitxml=" in first
-    assert collect.endswith("pytest -q --collect-only tests/test_a.py")
-    assert f" -m  {' '.join(kept)} --junitxml=" in rerun
-
-
-def test_test_reports_failures_under_the_fast_profile(root: Path) -> None:
-    write(
-        root,
-        files=FrozenOrderedDict.of({
-            "uv.lock": "",
-            "tests/conftest.py": "import pytest\n",
-            "tests/profiles_conftest.py": 'register_profile("full")\n',
-        }),
+    assert (
+        f" -m  --standards-hypothesis-profile=full {' '.join((*kept, unfound))} --junitxml="
+        in first
     )
-    fake = Fake(report=JUNIT, test_status=1)
-    assert ran(faked(root, fake), "test") == FAILED
-    _, tested = calls(root, "uv")
-    assert " -m  --junitxml=" in tested
+    assert (
+        collect
+        == f"{RELEASE_COMMAND} -m  --standards-hypothesis-profile=full --collect-only tests/test_a.py"
+    )
+    assert (
+        f" -m  --standards-hypothesis-profile=full {' '.join(kept)} --junitxml="
+        in rerun
+    )
 
 
 class PytestDiscovery(Enum):
