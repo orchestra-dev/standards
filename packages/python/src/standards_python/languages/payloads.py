@@ -1,4 +1,3 @@
-from collections.abc import Mapping, Sequence
 from pathlib import PurePosixPath
 from typing import Final, TypedDict
 
@@ -26,20 +25,20 @@ from standards_python.rules.pyproject import (
 
 TidyImportsTable: Final = TypedDict(
     "TidyImportsTable",
-    {"banned-api": Mapping[str, TomlValue]},
+    {"banned-api": FrozenOrderedDict[str, TomlValue]},
     total=False,
 )
 RuffLintTable: Final = TypedDict(
     "RuffLintTable",
     {
-        "select": Sequence[str],
-        "ignore": Sequence[str],
-        "per-file-ignores": Mapping[str, Sequence[str]],
+        "select": FrozenList[str],
+        "ignore": FrozenList[str],
+        "per-file-ignores": FrozenOrderedDict[str, FrozenList[str]],
         "flake8-tidy-imports": TidyImportsTable,
-        "pylint": Mapping[str, TomlValue],
-        "extend-ignore": Sequence[str],
-        "extend-per-file-ignores": Mapping[str, Sequence[str]],
-        "exclude": Sequence[str],
+        "pylint": FrozenOrderedDict[str, TomlValue],
+        "extend-ignore": FrozenList[str],
+        "extend-per-file-ignores": FrozenOrderedDict[str, FrozenList[str]],
+        "exclude": FrozenList[str],
     },
     total=False,
 )
@@ -47,8 +46,8 @@ RuffTable: Final = TypedDict(
     "RuffTable",
     {
         "lint": RuffLintTable,
-        "exclude": Sequence[str],
-        "extend-exclude": Sequence[str],
+        "exclude": FrozenList[str],
+        "extend-exclude": FrozenList[str],
         "preview": bool,
     },
     total=False,
@@ -58,32 +57,32 @@ RuffTable: Final = TypedDict(
 
 class BasedpyrightTable(TypedDict, total=False, extra_items=JsonValue):
     typeCheckingMode: str
-    exclude: Sequence[str]
-    ignore: Sequence[str]
+    exclude: FrozenList[str]
+    ignore: FrozenList[str]
 
 
 class PytestTable(TypedDict, total=False, extra_items=TomlValue):
-    addopts: Sequence[str]
+    addopts: FrozenList[str]
 
 
 class MutmutTable(TypedDict, total=False, extra_items=TomlValue):
-    do_not_mutate: Sequence[str]
-    only_mutate: Sequence[str]
-    do_not_mutate_patterns: Sequence[str]
-    pytest_add_cli_args: Sequence[str]
+    do_not_mutate: FrozenList[str]
+    only_mutate: FrozenList[str]
+    do_not_mutate_patterns: FrozenList[str]
+    pytest_add_cli_args: FrozenList[str]
 
 
 class ImportContractTable(TypedDict, total=False, extra_items=TomlValue):
     type: str
     exhaustive: bool
-    containers: Sequence[str]
-    layers: Sequence[str]
+    containers: FrozenList[str]
+    layers: FrozenList[str]
 
 
 class ImportLinterTable(TypedDict, total=False, extra_items=TomlValue):
     root_package: str
-    root_packages: Sequence[str]
-    contracts: Sequence[ImportContractTable]
+    root_packages: FrozenList[str]
+    contracts: FrozenList[ImportContractTable]
 
 
 class UvSourceTable(TypedDict, total=False, extra_items=TomlValue):
@@ -93,12 +92,12 @@ class UvSourceTable(TypedDict, total=False, extra_items=TomlValue):
 
 
 class UvTable(TypedDict, total=False, extra_items=TomlValue):
-    sources: Mapping[str, UvSourceTable | Sequence[UvSourceTable]]
+    sources: FrozenOrderedDict[str, UvSourceTable | FrozenList[UvSourceTable]]
 
 
 class StandardsTable(TypedDict, total=False, extra_items=TomlValue):
-    interfaces: Sequence[str]
-    pure: Sequence[str]
+    interfaces: FrozenList[str]
+    pure: FrozenList[str]
 
 
 class ToolTables(TypedDict, total=False, extra_items=TomlValue):
@@ -108,7 +107,7 @@ class ToolTables(TypedDict, total=False, extra_items=TomlValue):
     pytest: PytestTable
     mutmut: MutmutTable
     importlinter: ImportLinterTable
-    vulture: Mapping[str, TomlValue]
+    vulture: FrozenOrderedDict[str, TomlValue]
     uv: UvTable
 
 
@@ -116,8 +115,8 @@ ProjectTable: Final = TypedDict(
     "ProjectTable",
     {
         "name": str,
-        "dependencies": Sequence[str],
-        "entry-points": Mapping[str, Mapping[str, str]],
+        "dependencies": FrozenList[str],
+        "entry-points": FrozenOrderedDict[str, FrozenOrderedDict[str, str]],
     },
     total=False,
     extra_items=TomlValue,
@@ -126,7 +125,9 @@ PyprojectDocument: Final = TypedDict(
     "PyprojectDocument",
     {
         "project": ProjectTable,
-        "dependency-groups": Mapping[str, Sequence[str | Mapping[str, str]]],
+        "dependency-groups": FrozenOrderedDict[
+            str, FrozenList[str | FrozenOrderedDict[str, str]]
+        ],
         "tool": ToolTables,
     },
     total=False,
@@ -144,10 +145,10 @@ class LockPackageTable(TypedDict, total=False, extra_items=TomlValue):
 
 
 class LockDocument(TypedDict, total=False, extra_items=TomlValue):
-    package: Sequence[LockPackageTable]
+    package: FrozenList[LockPackageTable]
 
 
-def ignores(table: Mapping[str, Sequence[str]] | None) -> Ignores:
+def ignores(table: FrozenOrderedDict[str, FrozenList[str]] | None) -> Ignores:
     return FrozenOrderedDict(
         (glob, FrozenList(rules))
         for glob, rules in (table or EMPTY_MAPPING).items()
@@ -240,9 +241,7 @@ def uv_sources(table: UvTable) -> FrozenList[UvSource]:
     return FrozenList(
         uv_source(name, table=entry)
         for name, declared in table.get("sources", EMPTY_MAPPING).items()
-        for entry in (
-            (declared,) if isinstance(declared, Mapping) else declared
-        )
+        for entry in ((declared,) if isinstance(declared, dict) else declared)
     )
 
 

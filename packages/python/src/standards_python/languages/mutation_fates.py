@@ -7,7 +7,7 @@ from math import ceil
 from os import getpid
 from pathlib import Path, PurePosixPath
 from typing import Final, NotRequired, TypedDict, final
-lazy from collections.abc import Container, Iterable, Mapping, Sequence
+lazy from collections.abc import Iterable
 
 from checks.base.mutation import KilledBy, MutationSelection
 from checks.base.values import relative
@@ -17,6 +17,7 @@ from std.decode import decoded_json
 from std.record import record
 from std.result import Err, Ok, Result, collected
 from std.schema import JsonValue
+lazy from checks.base.collections import Membership, ReadableSequence
 lazy from checks.base.git_index import Snapshot
 lazy from checks.base.mutation import (
     Candidate,
@@ -89,7 +90,9 @@ def execution_settings(snapshot: Snapshot) -> FrozenList[tuple[str, str]]:
     )
 
 
-def execution_stamp(context: Context, *, excluded: Sequence[str]) -> str:
+def execution_stamp(
+    context: Context, *, excluded: ReadableSequence[str]
+) -> str:
     settings = (
         execution_settings(taken.value)
         if isinstance(taken := context.snapshot, Ok)
@@ -120,16 +123,14 @@ class ModuleChanges:
 
 @lru_cache(maxsize=REPORT_CACHE_SIZE)
 def decoded_changes(path: str, text: str) -> Result[ModuleChanges, Malformed]:
-    loaded = decoded_json(text, Mapping[str, MutationChange])
+    loaded = decoded_json(text, FrozenOrderedDict[str, MutationChange])
     if isinstance(loaded, Err):
         return Err(loaded.error)
-    return Ok(
-        ModuleChanges(path=path, by_key=FrozenOrderedDict.of(loaded.value))
-    )
+    return Ok(ModuleChanges(path=path, by_key=loaded.value))
 
 
 def module_changes(
-    project: str, *, modules: Sequence[str]
+    project: str, *, modules: Iterable[str]
 ) -> Result[
     FrozenOrderedDict[str, FrozenOrderedDict[str, MutationChange]], Malformed
 ]:
@@ -147,8 +148,8 @@ def mutations_prepared(project: str) -> bool:
 
 
 class MutmutMetadataPayload(TypedDict, extra_items=JsonValue):
-    exit_code_by_key: Mapping[str, int | None]
-    durations_by_key: NotRequired[Mapping[str, float]]
+    exit_code_by_key: FrozenOrderedDict[str, int | None]
+    durations_by_key: NotRequired[FrozenOrderedDict[str, float]]
 
 
 @lru_cache(maxsize=REPORT_CACHE_SIZE)
@@ -158,13 +159,9 @@ def decoded_metadata(text: str) -> Result[MutmutMetadata, Malformed]:
         return Err(loaded.error)
     return Ok(
         MutmutMetadata(
-            exit_code_by_key=FrozenOrderedDict.of(
-                loaded.value.get("exit_code_by_key")
-            ),
-            durations_by_key=FrozenOrderedDict.of(
-                loaded.value.get(
-                    "durations_by_key", FrozenOrderedDict[str, float]()
-                )
+            exit_code_by_key=loaded.value.get("exit_code_by_key"),
+            durations_by_key=loaded.value.get(
+                "durations_by_key", FrozenOrderedDict[str, float]()
             ),
         )
     )
@@ -173,7 +170,7 @@ def decoded_metadata(text: str) -> Result[MutmutMetadata, Malformed]:
 def module_metadata(
     project: str,
     *,
-    modules: Sequence[str],
+    modules: Iterable[str],
 ) -> FrozenOrderedDict[str, Result[MutmutMetadata, Malformed]]:
     return FrozenOrderedDict(
         (path, decoded_metadata(text))
@@ -249,7 +246,7 @@ class CoverageMembership:
 def mutation_work(
     project: str,
     *,
-    definitions: Sequence[Definition],
+    definitions: ReadableSequence[Definition],
     plan_mutations: PlanMutations,
     coverage: CoverageMembership,
     execution: str = "",
@@ -310,12 +307,12 @@ def mutation_work(
 
 
 def reused(
-    metadata: Mapping[str, Result[MutmutMetadata, Malformed]],
+    metadata: FrozenOrderedDict[str, Result[MutmutMetadata, Malformed]],
     *,
     work: MutationWork | None,
 ) -> FrozenOrderedDict[str, Result[MutmutMetadata, Malformed]]:
     if work is None:
-        return FrozenOrderedDict.of(metadata)
+        return metadata
     return FrozenOrderedDict(
         (
             path,
@@ -344,7 +341,7 @@ def observations_of(
     definition: Definition,
     *,
     data: MutmutMetadata,
-    selected: Container[str],
+    selected: Membership[str],
     killers: Path,
 ) -> FrozenList[tuple[str, Observation]]:
     return FrozenList(
@@ -366,8 +363,8 @@ def observations_of(
 def mutation_observations(
     run: MutmutRun,
     *,
-    definitions: Sequence[Definition],
-    selected: Container[str],
+    definitions: ReadableSequence[Definition],
+    selected: Membership[str],
     killers: Path,
 ) -> FrozenOrderedDict[str, Observation]:
     return FrozenOrderedDict(
@@ -434,7 +431,7 @@ def measured_scope(
 
 
 def measured_scopes(
-    scores: Sequence[FunctionScore],
+    scores: Iterable[FunctionScore],
     *,
     run: MutmutRun,
     work: MutationWork | None,
@@ -447,7 +444,7 @@ def measured_scopes(
 
 
 class MutantMeta(TypedDict, extra_items=JsonValue):
-    exit_code_by_key: Mapping[str, int | None]
+    exit_code_by_key: FrozenOrderedDict[str, int | None]
 
 
 @final
@@ -479,7 +476,9 @@ def generated_sources(project: str) -> FrozenList[str]:
     )
 
 
-def source_filtered(text: str, *, findings: Sequence[Finding]) -> Filtered:
+def source_filtered(
+    text: str, *, findings: ReadableSequence[Finding]
+) -> Filtered:
     functions = mutant_functions(text)
     return filtered(
         functions,
@@ -495,7 +494,7 @@ def filter_source(
     project: str,
     *,
     source: str,
-    findings: Sequence[Finding],
+    findings: ReadableSequence[Finding],
 ) -> Result[MutantFilterCounts, Malformed]:
     path = Path(project, source)
     meta = path.with_name(f"{path.name}.meta")
@@ -536,7 +535,7 @@ def filter_source(
 def filter_generated(
     project: str,
     *,
-    findings: Sequence[Finding],
+    findings: ReadableSequence[Finding],
 ) -> Result[MutantFilterCounts, Malformed]:
     counted = collected(
         filter_source(project, source=source, findings=findings)
