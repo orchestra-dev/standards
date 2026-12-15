@@ -23,7 +23,7 @@ from std.collections import (
     ReadableMapping,
     ReadableSequence,
 )
-from std.result import Err, Ok, collected
+from std.result import Err, Ok, catching, collected
 lazy from std.result import Result
 
 import checks.plan.parts
@@ -493,11 +493,12 @@ def all_checked(
     if pins is None:
         return 2
     prepared = replace(shell, environment=shell.environment | selected(pins))
-    try:
-        publication = publication_at(prepared, mode=mode)
-    except ValueError as error:
+    result = publication_at(prepared, mode=mode)
+    if isinstance(result, Err):
+        error = result.error
         _ = shell.tell(f"checks {mode}: {error}\n")
         return 2
+    publication = result.value
     placed = (
         staged_at(prepared, publication=publication)
         if publication is not None
@@ -592,9 +593,9 @@ def attested(shell: Shell, *, plan: OutcomePlan) -> OutcomePlan | None:
     if isinstance(repo, Err):
         complain((f"checks outcome-plan: {repo.error.message}",))
         return None
-    try:
-        attest_plan(repo.value, plan)
-    except (OSError, ValueError) as failure:
+    result = catching(OSError, ValueError)(attest_plan)(repo.value, plan)
+    if isinstance(result, Err):
+        failure = result.error
         complain((f"checks outcome-plan: {failure}",))
         return None
     return plan

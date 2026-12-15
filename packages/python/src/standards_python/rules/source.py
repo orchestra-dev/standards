@@ -1,5 +1,5 @@
 import ast
-from ast import AST, Attribute, Call, Name, arg, expr, parse, stmt
+from ast import AST, Attribute, Call, Expression, Name, arg, expr, parse, stmt
 from dataclasses import replace
 from pathlib import PurePosixPath
 from typing import Final, final
@@ -20,6 +20,7 @@ from checks.base.stale import issue_line, stale_exceptions
 from checks.base.values import Outcome, summarized
 from std.collections import FrozenList, OrderedMapping, OrderedSequence
 from std.record import record
+from std.result import Ok, catching
 lazy from checks.base.exceptions import ExceptionKey, RuleId
 lazy from checks.base.guidance import Guided
 lazy from checks.base.items import FindingItem
@@ -214,12 +215,17 @@ def parameters(arguments: ast.arguments) -> FrozenList[arg]:
     ))
 
 
+@catching(SyntaxError)
+def parsed_expression(text: str) -> Expression:
+    return parse(text, mode="eval")
+
+
 def unquoted(text: str) -> Iterator[expr]:
-    try:
-        parsed = parse(text, mode="eval")
-    except SyntaxError:
-        return
-    yield parsed.body
+    match parsed_expression(text):
+        case Ok(parsed):
+            yield parsed.body
+        case _:
+            return
 
 
 def dotted(node: AST) -> str | None:

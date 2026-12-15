@@ -8,7 +8,6 @@ from ast import (
     Store,
     alias,
     arg,
-    parse,
     walk,
 )
 from dataclasses import replace
@@ -40,11 +39,12 @@ from std.collections import (
     OrderedSequence,
 )
 from std.record import record
+from std.result import Err
 lazy from checks.base.ast_grep import Item
 lazy from checks.base.sides import Side
 
 from standards_python.rules.catalog import PYTEST_MODULES, PYTHON_CODE
-from standards_python.rules.items import first_line, python_items
+from standards_python.rules.items import first_line, parsed_module, python_items
 
 GUIDANCE: Final = FrozenOrderedDict.of({
     RuleId(UNUSED): Guided(
@@ -206,10 +206,10 @@ def bound(node: AST) -> FrozenList[tuple[int, str]]:
 
 
 def items(path: str, *, text: str) -> Iterator[ItemName]:
-    try:
-        tree = parse(text)
-    except SyntaxError:
+    result = parsed_module(text)
+    if isinstance(result, Err):
         return iter(())
+    tree = result.value
     found = FrozenList(python_items(path, text=text))
     return (
         qualified(found, line=line, name=name)

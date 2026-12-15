@@ -6,7 +6,7 @@ from typing import NamedTuple, final
 
 from std.collections import FrozenList, FrozenOrderedSet
 from std.record import stateful
-from std.result import Err, Ok, Result, collected
+from std.result import Err, Ok, Result, catching, collected
 lazy from std.collections import OrderedSequence
 
 from checks.plan.command_checks import CHECKS_TOML, load, nameable
@@ -86,18 +86,23 @@ def tree_hash(directory: Path) -> str | None:
     )
 
 
+@catching(OSError)
+def digest_at(path: Path, *, kind: str) -> str | None:
+    if kind == "file" and path.is_file():
+        return file_hash(path)
+    if kind == "tree" and path.is_dir():
+        return tree_hash(path)
+    return None
+
+
 def fixture_digest(run: Run, *, value: str, kind: str) -> str | None:
     if not value:
         return None
     path = Path(run.project, value)
-    try:
-        if kind == "file" and path.is_file():
-            return file_hash(path)
-        if kind == "tree" and path.is_dir():
-            return tree_hash(path)
-    except OSError:
+    result = digest_at(path, kind=kind)
+    if isinstance(result, Err):
         return None
-    return None
+    return result.value
 
 
 def input_of(run: Run, *, name: str, kind: str) -> Result[Input, str]:

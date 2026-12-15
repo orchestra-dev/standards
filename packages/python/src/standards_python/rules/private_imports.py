@@ -1,5 +1,5 @@
 import re
-from ast import Import, ImportFrom, parse
+from ast import Import, ImportFrom
 from pathlib import PurePosixPath
 from typing import Final, final
 lazy from collections.abc import Iterator
@@ -17,9 +17,11 @@ from std.collections import (
     grouped,
 )
 from std.record import record
+from std.result import Err
 
 from standards_python.rules.catalog import PYTHON_CODE
 from standards_python.rules.dependencies import MANIFEST
+from standards_python.rules.items import parsed_module
 
 PRIVATE_IMPORT: Final = "PLC2701"
 IMPORTED_NAME: Final = re.compile(
@@ -174,10 +176,10 @@ def private_prefixes(module: ModuleName) -> Iterator[str]:
 def import_targets(
     path: PurePosixPath, *, text: str
 ) -> Iterator[tuple[int, str]]:
-    try:
-        tree = parse(text)
-    except SyntaxError:
+    result = parsed_module(text)
+    if isinstance(result, Err):
         return
+    tree = result.value
     for entry in imported(tree, origin=source(path.as_posix())):
         node = entry.statement
         if isinstance(node, Import) or (

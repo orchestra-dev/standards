@@ -8,6 +8,7 @@ from librarian.shell.application import Librarian
 from librarian.shell.interfaces.recorder import RUN_ENV
 from pydantic import TypeAdapter
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.result import catching
 lazy from librarian.core.recordings import CaseRecording, Recording
 
 from standards_python.languages.pytest_recording_data import (
@@ -37,6 +38,11 @@ def recorded_cases(
             )
 
 
+@catching(OSError, TypeError, ValueError)
+def write_recording(path: Path, *, document: TestRecording) -> None:
+    _ = path.write_bytes(TypeAdapter(TestRecording).dump_json(document))
+
+
 def written(session: pytest.Session, *, path: Path, run: str) -> None:
     librarian = Librarian.at(session.config.rootpath, environment=environ)
     if librarian is None:
@@ -58,10 +64,7 @@ def written(session: pytest.Session, *, path: Path, run: str) -> None:
         profile=profile,
         cases=cases,
     )
-    try:
-        _ = path.write_bytes(TypeAdapter(TestRecording).dump_json(document))
-    except OSError, TypeError, ValueError:
-        return
+    _ = write_recording(path, document=document)
 
 
 @pytest.hookimpl(wrapper=True)

@@ -1,3 +1,4 @@
+from functools import partial
 from pathlib import Path, PurePosixPath
 from typing import Final
 lazy from collections.abc import Iterable, Iterator
@@ -10,7 +11,7 @@ from std.collections import (
     ReadableMapping,
     ReadableSequence,
 )
-from std.result import Err, Ok, Result
+from std.result import Err, Ok, Result, catching
 lazy from pygit2.enums import FileMode, FileStatus, RepositoryOpenFlag
 lazy from std.collections import OrderedMapping
 
@@ -42,36 +43,51 @@ def git(
     return run("git", "-C", directory, *IDENTITY, *arguments, env=environment)
 
 
+def failure_of(error: GitFailure | Exception) -> GitFailure:
+    match error:
+        case GitFailure():
+            return error
+        case _:
+            return GitFailure(message=str(error))
+
+
+@catching(pygit2.GitError)
+def discovered(directory: str) -> Result[Repository, GitFailure]:
+    found = pygit2.discover_repository(directory)
+    if not found:
+        return Err(GitFailure(message=f"no Git repository at {directory}"))
+    return Ok(pygit2.Repository(found))
+
+
 def repository(directory: str) -> Result[Repository, GitFailure]:
-    try:
-        found = pygit2.discover_repository(directory)
-        if not found:
-            return Err(GitFailure(message=f"no Git repository at {directory}"))
-        return Ok(pygit2.Repository(found))
-    except pygit2.GitError as failure:
-        return Err(GitFailure(message=str(failure)))
+    return discovered(directory).failing_as(failure_of)
+
+
+@catching(KeyError, ValueError, pygit2.GitError)
+def revision_of(repo: Repository, *, revision: str) -> pygit2.Object:
+    return repo.revparse_single(revision)
+
+
+@catching(KeyError, ValueError, pygit2.GitError)
+def commit_named(repo: Repository, *, revision: str) -> str:
+    return str(repo.revparse_single(revision).peel(pygit2.Commit).id)
 
 
 def resolved(directory: str, *, revision: str) -> str | None:
-    repo = repository(directory)
-    if isinstance(repo, Err):
-        return None
-    try:
-        found = repo.value.revparse_single(revision).peel(pygit2.Commit)
-    except KeyError, ValueError, pygit2.GitError:
-        return None
-    return str(found.id)
+    match repository(directory) >> partial(commit_named, revision=revision):
+        case Ok(found):
+            return found
+        case _:
+            return None
 
 
 def shown(directory: str, *, revision: str, path: str) -> bytes | None:
-    repo = repository(directory)
-    if isinstance(repo, Err):
-        return None
-    try:
-        found = repo.value.revparse_single(f"{revision}:{path}")
-    except KeyError, ValueError, pygit2.GitError:
-        return None
-    return found.data if isinstance(found, pygit2.Blob) else None
+    named = partial(revision_of, revision=f"{revision}:{path}")
+    match repository(directory) >> named:
+        case Ok(pygit2.Blob() as found):
+            return found.data
+        case _:
+            return None
 
 
 def index_paths(index: Iterable[pygit2.IndexEntry]) -> FrozenList[str]:
@@ -150,11 +166,16 @@ def untracked_repositories(repo: Repository) -> Iterator[str]:
 def commit_of(folder: Path) -> Result[pygit2.Oid, GitFailure]:
     if not (folder / ".git").exists():
         return Err(GitFailure(message=f"no Git repository at {folder}"))
-    try:
-        inner = pygit2.Repository(str(folder), RepositoryOpenFlag.NO_SEARCH)
-    except (pygit2.GitError, OSError) as failure:
-        return Err(GitFailure(message=str(failure)))
-    return Ok(inner.revparse_single("HEAD").id)
+    return opened_at(folder).failing_as(failure_of) >> head_of
+
+
+@catching(pygit2.GitError, OSError)
+def opened_at(folder: Path) -> Repository:
+    return pygit2.Repository(str(folder), RepositoryOpenFlag.NO_SEARCH)
+
+
+def head_of(repo: Repository) -> pygit2.Oid:
+    return repo.revparse_single("HEAD").id
 
 
 def gitlink(
@@ -162,13 +183,19 @@ def gitlink(
     *,
     path: str,
 ) -> Result[pygit2.IndexEntry, GitFailure]:
-    commit = commit_of(folder)
-    if isinstance(commit, Err):
-        return Err(commit.error)
-    try:
-        return Ok(pygit2.IndexEntry(path, commit.value, FileMode.COMMIT))
-    except pygit2.GitError as failure:
-        return Err(GitFailure(message=str(failure)))
+    linked = partial(gitlink_entry, path=path)
+    return commit_of(folder) >> linked
+
+
+def gitlink_entry(
+    commit: pygit2.Oid, *, path: str
+) -> Result[pygit2.IndexEntry, GitFailure]:
+    return linked_entry(commit, path=path).failing_as(failure_of)
+
+
+@catching(pygit2.GitError)
+def linked_entry(commit: pygit2.Oid, *, path: str) -> pygit2.IndexEntry:
+    return pygit2.IndexEntry(path, commit, FileMode.COMMIT)
 
 
 def add_folder(repo: Repository, *, index: pygit2.Index, path: str) -> None:
@@ -199,12 +226,16 @@ def add_links(repo: Repository, *, index: pygit2.Index) -> None:
         add_path(repo, index=index, path=path)
 
 
+@catching(pygit2.GitError)
+def added_all(index: pygit2.Index) -> None:
+    index.add_all()
+
+
 def add_worktree(repo: Repository, *, index: pygit2.Index) -> None:
-    try:
-        index.add_all()
-    except pygit2.GitError:
-        add_links(repo, index=index)
-        index.add_all()
+    if isinstance(added_all(index), Ok):
+        return
+    add_links(repo, index=index)
+    index.add_all()
 
 
 def prefix_of(root: str, *, directory: str) -> str:
@@ -264,10 +295,12 @@ def snapshot(directory: str) -> Result[Snapshot, GitFailure]:
 
 
 def worktree(directory: str) -> Result[Snapshot, GitFailure]:
-    try:
-        return snapshot(directory)
-    except (KeyError, pygit2.GitError) as failure:
-        return Err(GitFailure(message=str(failure)))
+    return caught_snapshot(directory).failing_as(failure_of)
+
+
+@catching(KeyError, pygit2.GitError)
+def caught_snapshot(directory: str) -> Result[Snapshot, GitFailure]:
+    return snapshot(directory)
 
 
 def headed(blobs: Iterable[tuple[str, bytes]]) -> OrderedMapping[str, str]:
@@ -319,8 +352,14 @@ def untracked(folder: str, *, name: str) -> bool:
     return path.as_posix() not in repo.index
 
 
+@catching(KeyError)
+def file_mode_setting(root: str) -> bool:
+    return pygit2.Repository(root).config.get_bool("core.filemode")
+
+
 def tracks_modes(root: str) -> bool:
-    try:
-        return pygit2.Repository(root).config.get_bool("core.filemode")
-    except KeyError:
-        return True
+    match file_mode_setting(root):
+        case Ok(tracked):
+            return tracked
+        case _:
+            return True

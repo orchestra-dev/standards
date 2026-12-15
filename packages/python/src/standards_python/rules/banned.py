@@ -16,6 +16,7 @@ lazy from checks.base.values import Outcome
 
 from standards_python.rules.catalog import (
     NO_COLLECTIONS_MODULE,
+    NO_TRY_EXCEPT,
     SYMBOL_RULE_IDS,
 )
 from standards_python.rules.hook_bases import from_own_package
@@ -65,6 +66,7 @@ def run(
         *(
             (str(match.path), finding(match))
             for match in from_own_package(matched, sources=sources)
+            if scope.role != "runtime" or match.rule != NO_TRY_EXCEPT
         ),
         *(
             (path, judged)
@@ -96,7 +98,8 @@ def run(
                     if entry.rule not in SYMBOL_RULE_IDS
                     and (
                         scope.role != "runtime"
-                        or entry.rule != NO_COLLECTIONS_MODULE
+                        or entry.rule
+                        not in {NO_COLLECTIONS_MODULE, NO_TRY_EXCEPT}
                     )
                 ),
             ),

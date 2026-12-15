@@ -90,6 +90,19 @@ def test_a_vendor_call_inside_a_handled_try_passes(body: str) -> None:
     assert not reported(guarded(body))
 
 
+def test_only_the_decorated_body_handles_the_vendor_failure() -> None:
+    code = (
+        "from std.result import catching as catches\n"
+        "import vendor\n"
+        "@catches(ValueError)\n"
+        "def read():\n"
+        "    def later():\n"
+        "        return vendor.deferred()\n"
+        "    return vendor.read()\n"
+    )
+    assert reported(code) == (6,)
+
+
 @pytest.mark.parametrize(
     "code",
     FrozenList((

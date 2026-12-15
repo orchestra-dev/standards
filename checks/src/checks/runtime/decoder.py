@@ -5,11 +5,11 @@ from re import MULTILINE
 from typing import Final, Protocol, final, override
 lazy from collections.abc import Callable
 
+import yaml
 from std.collections import FrozenOrderedDict
 from std.decode import decoded_json, validated
-from std.result import Err, Result
+from std.result import Err, Ok, Result, catching
 from std.schema import JsonValue, Malformed
-lazy import yaml
 
 BOOL: Final = "tag:yaml.org,2002:bool"
 CORE_BOOL: Final = re.compile(r"^(?:true|True|TRUE|false|False|FALSE)$")
@@ -70,12 +70,17 @@ def _yaml_contents(load: YamlLoad, *, text: str) -> object:
     return load(text, _yaml_loader())
 
 
+@catching(yaml.YAMLError)
+def _yaml_loaded(text: str) -> object:
+    return _yaml_contents(yaml.load, text=text)
+
+
 def decode_yaml[T](text: str, schema: type[T], /) -> Result[T, Malformed]:
-    try:
-        contents = _yaml_contents(yaml.load, text=text)
-    except yaml.YAMLError:
-        return Err(Malformed(message="Invalid YAML"))
-    return validated(contents, schema)
+    match _yaml_loaded(text):
+        case Ok(contents):
+            return validated(contents, schema)
+        case _:
+            return Err(Malformed(message="Invalid YAML"))
 
 
 def decode_data[T](text: str, schema: type[T], /) -> Result[T, Malformed]:

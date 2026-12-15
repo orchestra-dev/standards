@@ -10,7 +10,7 @@ from checks.languages.judging import exceptions_at, read, ruled, texts, told
 from librarian.shell.infrastructure.python_sources import MissingTypeStubsError
 from librarian.shell.python_symbols import symbol_kinds
 from std.collections import FrozenList, ReadableMapping, ReadableSequence
-from std.result import Err, Ok, Result
+from std.result import Err, Ok, Result, catching
 lazy from checks.base.values import Verdict
 lazy from checks.plan.declaration import Context
 lazy from librarian.core.symbol_kinds import SymbolKinds
@@ -79,6 +79,21 @@ def indexed(tree: Module, path: str, *, root: Path) -> SymbolKinds:
     return symbol_kinds(tree, file=Path(path), root=root)
 
 
+@catching(MissingTypeStubsError)
+def judge_sources(
+    context: Context,
+    *,
+    check: str,
+    judge: SourceJudge,
+    files: ReadableSequence[str],
+) -> Verdict:
+    return ruled(
+        context,
+        check=check,
+        judge=partial(judge, context, files=files),
+    )
+
+
 def checked(
     context: Context,
     *,
@@ -86,13 +101,9 @@ def checked(
     judge: SourceJudge,
     files: ReadableSequence[str],
 ) -> Verdict:
-    try:
-        return ruled(
-            context,
-            check=check,
-            judge=partial(judge, context, files=files),
-        )
-    except MissingTypeStubsError as error:
+    result = judge_sources(context, check=check, judge=judge, files=files)
+    if isinstance(result, Err):
+        error = result.error
         return told(
             context,
             check=check,
@@ -103,3 +114,4 @@ def checked(
                 )),
             ),
         )
+    return result.value
