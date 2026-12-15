@@ -80,11 +80,11 @@ def context(
     )
 
 
-def shell(
+def shell[L: Loader](
     folder: Path,
     *,
     tools: Tools = AT_PINS,
-    known: OrderedMapping[str, Loader] | None = None,
+    known: OrderedMapping[str, L] | None = None,
     environment: OrderedMapping[str, str] = NO_ENVIRONMENT,
 ) -> Shell:
     temp = FrozenOrderedDict.of({"TMPDIR": str(folder.parent)})
@@ -93,7 +93,7 @@ def shell(
         environment=temp | FrozenOrderedDict.of(environment),
         tools=tools,
         home=STANDARDS,
-        languages=FrozenOrderedDict.of(known)
+        languages=FrozenOrderedDict[str, Loader](known.items())
         if known is not None
         else languages(),
         clock=lambda: 0.0,

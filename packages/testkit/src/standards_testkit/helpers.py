@@ -3,7 +3,6 @@ from json import dumps
 from os import defpath, devnull
 from pathlib import Path
 from typing import Final, assert_never
-lazy from collections.abc import Mapping
 
 from checks.base import exceptions
 from checks.base.exceptions import EXCEPTIONS
@@ -120,7 +119,7 @@ def manifests(
     )
 
 
-def excepted(texts: Mapping[str, str]) -> Exceptions:
+def excepted(texts: ReadableMapping[str, str]) -> Exceptions:
     return load(texts.get(EXCEPTIONS))
 
 
