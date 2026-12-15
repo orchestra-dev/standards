@@ -17,7 +17,7 @@ description: The standards' rules for Python code. Use whenever you write or edi
 
 - build the mapping in one expression with the choice in the value: `FrozenOrderedDict.of({key: 1 if flag else 2})` (`conditional-same-target-subscript-assign`)
 - annotate the module-level name `Final` and decorate the class `@final` (`declarations-are-final`)
-- name the read-only type it is read through: `Sequence`, `Mapping`, or `OrderedSet` from std.collections; or a frozen one: `FrozenList`, `FrozenOrderedDict` or `FrozenOrderedSet` (`immutable-annotations`)
+- use `OrderedSequence`, `OrderedMapping`, or `OrderedSet` to read a collection. Use `FrozenList`, `FrozenOrderedDict`, or `FrozenOrderedSet` when the annotation promises a frozen value (`immutable-annotations`)
 - build a `FrozenList`, `FrozenOrderedDict` or `FrozenOrderedSet` from std.collections (`immutable-constructors`)
 - build a `FrozenList`, `FrozenOrderedDict` or `FrozenOrderedSet` from std.collections; a membership test searches a set display; a module that imports pygit2 may pass a list display straight to a call, since its API demands a list (`immutable-literals`)
 - build the mapping in one expression and iterate that: `totals = FrozenOrderedDict((row.key, row.value) for row in rows)` (`init-populate-iterate-dict`)
@@ -87,9 +87,9 @@ description: The standards' rules for Python code. Use whenever you write or edi
 
 ## Types
 
-- annotate a collection as `OrderedSet` or `OrderedCollection` from `std.collections`, or as `Container` when the code only tests membership (`IMM005`)
+- annotate a collection as `OrderedSet` or `OrderedCollection` from `std.collections`, or as `Membership` from `std.collections` when the code only tests membership (`IMM005`)
 - annotate a homogeneous sequence as `FrozenList[T]` and a read-only mapping as `FrozenOrderedDict[K, V]`, both from `std.collections` (`IMM006`)
-- accept the abstract type it reads through: `Sequence`, `Mapping`, or `OrderedSet` from `std.collections` (`accept-abstract`)
+- accept the abstract type it reads through, such as `OrderedSequence`, `OrderedMapping`, or `OrderedSet` from `std.collections` (`accept-abstract`)
 - write the declared attribute, `self.field = value`, and build a changed frozen record with `dataclasses.replace` (`attributes-are-declared`)
 - name the test once in a predicate that leaves `bool` out, `def is_count(value: object) -> TypeIs[int]:`, and call it (`bool-numeric-triple-guard`)
 - decode the nested payload into `@record`s where it enters, and read named fields: `config.section.name` (`chained-dict-get`)
@@ -241,7 +241,7 @@ These rules apply only to core modules. A core module imports only core modules,
 
 ### Functions
 
-- take plain values in a core's public functions, classes and fields, in place of files, clients, ports or callbacks, and write a plain `def` that returns a `std.effect` description for the shell to run (`PUR003`)
+- take plain values or synchronous streams of values in public core functions, and keep streams out of fields. Keep files, clients, ports and callbacks in the shell. Write a plain `def` that returns a `std.effect` description for the shell to run (`PUR003`)
 
 ### Imports
 
