@@ -26,7 +26,7 @@ lazy from librarian.shell.infrastructure.outcome_notes.plans import OutcomePlan
 
 from checks.plan.declaration import Finished, Invocation
 from checks.runtime.git import has_remote, repository, resolved
-from checks.runtime.merge_group_outcomes import (
+from checks.runtime.merge_group_outcomes.program import (
     MAIN,
     CommandError,
     ResolutionError,
