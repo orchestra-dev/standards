@@ -13,7 +13,7 @@ from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 lazy from librarian.core.keys import Snapshot
 lazy from librarian.core.reaches import UnitKey
 lazy from librarian.core.tree import File
-lazy from librarian.core.units import Check
+lazy from librarian.core.units import Check, Subject
 lazy from librarian.shell.interfaces.library import Keys
 
 type Address = Annotated[str, StringConstraints(pattern=r"^[0-9a-f]{128}$")]
@@ -25,11 +25,11 @@ ROWS: Final = TypeAdapter(Rows)
 def remembered(path: Path) -> Rows:
     try:
         checksum, _, payload = path.read_bytes().partition(b"\n")
-        if checksum == sha256(payload).hexdigest().encode():
-            return ROWS.validate_json(payload)
+        if checksum != sha256(payload).hexdigest().encode():
+            return FrozenOrderedDict()
+        return ROWS.validate_json(payload)
     except OSError, ValidationError:
-        pass
-    return FrozenOrderedDict()
+        return FrozenOrderedDict()
 
 
 def remember(path: Path, rows: Rows) -> None:
@@ -59,11 +59,11 @@ def rule_reads(check: Check, snapshot: Snapshot) -> FrozenList[Read] | None:
         not isinstance(check.reach, Local)
         or check.tool.configs
         or check.tool.scans
-    ):
-        return None
-    if not all(
-        isinstance(setting.of, Exactly) and present(setting.of.file, snapshot)
-        for setting in check.config
+        or not all(
+            isinstance(setting.of, Exactly)
+            and present(setting.of.file, snapshot)
+            for setting in check.config
+        )
     ):
         return None
     config = FrozenList(
@@ -92,15 +92,18 @@ def coordinates(
         for check in checks
         if (reads := rule_reads(check, snapshot)) is not None
     )
-    files = FrozenOrderedSet(
-        unit.subject.file
+    subjects = FrozenOrderedSet(
+        unit.subject
         for unit in units
         if isinstance(unit.subject, InFile) and unit.check in rows
     )
-    columns = FrozenOrderedDict(
-        (file, Read(selection=Exactly(file=file), aspect=Aspect.BODY))
-        for file in files
-        if present(file, snapshot)
+    columns: FrozenOrderedDict[Subject, Read] = FrozenOrderedDict(
+        (
+            subject,
+            Read(selection=Exactly(file=subject.file), aspect=Aspect.BODY),
+        )
+        for subject in subjects
+        if present(subject.file, snapshot)
     )
     reads = FrozenOrderedSet(
         read for row in rows.values() for read in row
@@ -120,9 +123,8 @@ def coordinates(
     return FrozenOrderedDict(
         (unit, stamp + digests[read])
         for unit in units
-        if isinstance(unit.subject, InFile)
-        and (stamp := stamps.get(unit.check)) is not None
-        and (read := columns.get(unit.subject.file)) is not None
+        if (stamp := stamps.get(unit.check)) is not None
+        and (read := columns.get(unit.subject)) is not None
     )
 
 
