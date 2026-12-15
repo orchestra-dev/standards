@@ -179,7 +179,9 @@ def test_verify_does_not_stage_or_publish_scoped_outcomes(
     assert "/local/" not in staged_here(project)
 
 
-@pytest.mark.parametrize("origin_state", FrozenList(("main", "unmatched", "offline")))
+@pytest.mark.parametrize(
+    "origin_state", FrozenList(("main", "unmatched", "offline"))
+)
 def test_unscoped_runs_never_push_legacy_outcomes_to_a_bounded_origin(
     tmp_path: Path,
     origin_state: str,
@@ -198,18 +200,20 @@ def test_unscoped_runs_never_push_legacy_outcomes_to_a_bounded_origin(
     given = checks_at(project, starting="passing checks", scope="")
     assert commanded(given, given=("run", ".")) == 0
     assert (tmp_path / "published.json").exists() == (origin_state == "main")
-    assert f"refs/worktree/librarian/outcomes/main/local/{commit}" in staged_here(
-        project
+    assert (
+        f"refs/worktree/librarian/outcomes/main/local/{commit}"
+        in staged_here(project)
     )
-    if origin_state != "offline":
-        legacy = git(
-            GIT,
-            "for-each-ref",
-            "refs/notes/librarian-outcomes",
-            directory=str(tmp_path / "origin.git"),
-        )
-        assert legacy.returncode == 0
-        assert not legacy.stdout
+    if origin_state == "offline":
+        return
+    legacy = git(
+        GIT,
+        "for-each-ref",
+        "refs/notes/librarian-outcomes",
+        directory=str(tmp_path / "origin.git"),
+    )
+    assert legacy.returncode == 0
+    assert not legacy.stdout
 
 
 def test_invalid_scope_is_reported_through_the_command(

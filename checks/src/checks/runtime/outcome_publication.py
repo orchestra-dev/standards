@@ -62,7 +62,7 @@ def inferred_scope(origin: str, *, commit: str) -> str | None:
         return None
     try:
         number = open_number(commit, repository=github.group(1))
-    except (CommandError, OSError, ResolutionError):
+    except CommandError, OSError, ResolutionError:
         return None
     return f"pr/{number}" if number is not None else None
 
@@ -71,14 +71,23 @@ def scoped_run(shell: Shell, *, mode: Mode) -> tuple[Shell, bool]:
     if mode == "verify" or shell.environment.get(OUTCOME_SCOPE):
         return shell, True
     found = repository(shell.folder)
-    if isinstance(found, Err) or not has_remote(found.value, name=ORIGIN):
+    if isinstance(found, Err):
         return shell, True
     repo = found.value
-    origin = repo.remotes[ORIGIN]
+    origin = next((each for each in repo.remotes if each.name == ORIGIN), None)
+    if origin is None:
+        return shell, True
+    if origin.push_url and origin.push_url != origin.url:
+        return local_run(shell, mode=mode)
+    return bounded_run(shell, mode=mode, repo=repo, origin=origin.url or "")
+
+
+def bounded_run(
+    shell: Shell, *, mode: Mode, repo: Repository, origin: str
+) -> tuple[Shell, bool]:
     remote = SnapshotRemote(
         repository=repo, remote=ORIGIN, environment=shell.environment
     )
-    scope = None
     try:
         refs = remote.refs(
             MAIN,
@@ -87,24 +96,37 @@ def scoped_run(shell: Shell, *, mode: Mode) -> tuple[Shell, bool]:
             "refs/notes/librarian-outcomes-pr/*",
             "refs/librarian/outcome-leases/*",
         )
-        if not origin.push_url or origin.push_url == origin.url:
-            if not any(ref != MAIN for ref in refs):
-                return shell, True
-            commit = resolved(shell.folder, revision="HEAD")
-            if commit is not None and mode == "run":
-                scope = (
-                    "main"
-                    if commit == str(refs.get(MAIN))
-                    else inferred_scope(origin.url or "", commit=commit)
-                )
     except OSError:
-        pass
+        return local_run(shell, mode=mode)
+    if not any(ref != MAIN for ref in refs):
+        return shell, True
+    scope = selected_scope(shell, mode=mode, main=refs.get(MAIN), origin=origin)
     if scope is None:
-        _ = shell.tell(
-            f"checks {mode}: could not identify a publishable outcome scope at origin. Observations remain local.\n"
-        )
-    scoped = FrozenOrderedDict.of({OUTCOME_SCOPE: scope or "main"})
-    return replace(shell, environment=shell.environment | scoped), scope is not None
+        return local_run(shell, mode=mode)
+    return with_scope(shell, scope=scope), True
+
+
+def local_run(shell: Shell, *, mode: Mode) -> tuple[Shell, bool]:
+    _ = shell.tell(
+        f"checks {mode}: could not identify a publishable outcome scope at origin. Observations remain local.\n"
+    )
+    return with_scope(shell, scope="main"), False
+
+
+def with_scope(shell: Shell, *, scope: str) -> Shell:
+    scoped = FrozenOrderedDict.of({OUTCOME_SCOPE: scope})
+    return replace(shell, environment=shell.environment | scoped)
+
+
+def selected_scope(
+    shell: Shell, *, mode: Mode, main: Oid | None, origin: str
+) -> str | None:
+    commit = resolved(shell.folder, revision="HEAD")
+    if commit is None or mode != "run":
+        return None
+    return (
+        "main" if commit == str(main) else inferred_scope(origin, commit=commit)
+    )
 
 
 def publication_at(shell: Shell, *, mode: Mode) -> Publication | None:
