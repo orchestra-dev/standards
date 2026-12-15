@@ -8,7 +8,7 @@ from std.decode import decoded_json, validated
 from std.result import Err, Ok, Result
 from std.schema import JsonValue, Malformed
 
-from standards_python.rules.tool_output import RuffViolation, ruff_finding
+from standards_python.rules.tool_output import RuffViolation
 
 REPORTED: Final = FrozenOrderedSet(("error", "warning"))
 DIAGNOSTICS: Final = "generalDiagnostics"
@@ -66,17 +66,6 @@ def ruff_violations(
     return Ok(
         FrozenList(ruff_violation(root, found=item) for item in decoded.value),
     )
-
-
-def ruff_findings(
-    report: str,
-    *,
-    root: str,
-) -> Result[FrozenList[Finding], Malformed]:
-    found = ruff_violations(report, root=root)
-    if isinstance(found, Err):
-        return Err(found.error)
-    return Ok(FrozenList(map(ruff_finding, found.value)))
 
 
 def ruff_scanned(listing: str, *, root: str) -> FrozenList[PurePosixPath]:
