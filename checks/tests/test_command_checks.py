@@ -320,7 +320,7 @@ def test_fixture_commands_read_their_inputs_without_other_tests() -> None:
             (typescript, workflow),
         ),
         (
-            "packages/python/src/standards_python/languages/hypothesis_plugin/standards_hypothesis.py",
+            "packages/python/src/standards_python/languages/hypothesis_plugin/standards_hypothesis_runner.py",
             (typescript, workflow),
         ),
         (

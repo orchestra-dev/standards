@@ -1222,7 +1222,7 @@ def test_unused_counts_the_uses_of_the_packages_around_the_project(
 
 
 RELEASE_COMMAND: Final = (
-    "run --frozen -q python -m pytest -q -p standards_hypothesis"
+    "run --frozen -q python -m pytest -q -p standards_hypothesis_runner"
 )
 
 
