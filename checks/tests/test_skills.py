@@ -80,8 +80,8 @@ def test_a_skill_lists_each_guided_rule_once_under_its_topic_in_topic_order() ->
 ):
     (skill,) = skills(
         (NAMED, FROZEN, BARE, NAMED),
-        profiles=FrozenOrderedDict(),
-        settings=FrozenOrderedDict(),
+        profiles=FrozenOrderedDict[str, tuple[Profile, ...]](),
+        settings=FrozenOrderedDict[str, tuple[CoreSettings, ...]](),
     )
     assert skill.name == "standards-python"
     assert FrozenList(skill.guidance) == (Topic.NAMING, Topic.IMMUTABILITY)
@@ -102,7 +102,7 @@ def test_a_language_with_only_a_profile_still_gets_a_skill() -> None:
     (skill,) = skills(
         (),
         profiles=FrozenOrderedDict.of({"rust": (profile,)}),
-        settings=FrozenOrderedDict(),
+        settings=FrozenOrderedDict[str, tuple[CoreSettings, ...]](),
     )
     assert skill.name == "standards-rust"
     assert skill.profiles == (profile,)
@@ -114,8 +114,8 @@ def test_a_language_with_only_a_profile_still_gets_a_skill() -> None:
 def test_the_skill_file_holds_each_note_and_the_examples_its_snippets() -> None:
     (skill,) = skills(
         (NAMED, FROZEN),
-        profiles=FrozenOrderedDict(),
-        settings=FrozenOrderedDict(),
+        profiles=FrozenOrderedDict[str, tuple[Profile, ...]](),
+        settings=FrozenOrderedDict[str, tuple[CoreSettings, ...]](),
     )
     files = rendered(skill)
     assert FrozenList(files) == (SKILL_MD, EXAMPLES_MD)
@@ -157,7 +157,7 @@ def test_a_core_rule_renders_under_core_modules_with_the_settings_that_name_them
 ):
     (skill,) = skills(
         (NAMED, PURE_CORE),
-        profiles=FrozenOrderedDict(),
+        profiles=FrozenOrderedDict[str, tuple[Profile, ...]](),
         settings=FrozenOrderedDict.of({"python": (SETTINGS,)}),
     )
     assert FrozenList(skill.guidance) == (Topic.NAMING,)
@@ -197,8 +197,8 @@ def test_a_part_with_no_declared_pure_modules_says_so() -> None:
 def test_a_skill_without_core_rules_or_settings_has_no_core_section() -> None:
     (skill,) = skills(
         (NAMED,),
-        profiles=FrozenOrderedDict(),
-        settings=FrozenOrderedDict(),
+        profiles=FrozenOrderedDict[str, tuple[Profile, ...]](),
+        settings=FrozenOrderedDict[str, tuple[CoreSettings, ...]](),
     )
     assert "In core modules" not in rendered(skill).get(SKILL_MD, "")
 
@@ -206,8 +206,8 @@ def test_a_skill_without_core_rules_or_settings_has_no_core_section() -> None:
 def test_a_skill_without_examples_writes_no_examples_file() -> None:
     (skill,) = skills(
         (NAMED,),
-        profiles=FrozenOrderedDict(),
-        settings=FrozenOrderedDict(),
+        profiles=FrozenOrderedDict[str, tuple[Profile, ...]](),
+        settings=FrozenOrderedDict[str, tuple[CoreSettings, ...]](),
     )
     files = rendered(skill)
     assert FrozenList(files) == (SKILL_MD,)

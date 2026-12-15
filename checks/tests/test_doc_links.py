@@ -79,7 +79,7 @@ def test_relative_files_directories_and_heading_anchors_resolve() -> None:
         ),
     })
 
-    assert read(FrozenOrderedDict()) == ("README.md", "docs/guide.md")
+    assert read(FrozenOrderedDict[str, str]()) == ("README.md", "docs/guide.md")
     assert read(texts) == ("README.md", "docs/guide.md")
     assert checked(texts).status == 0
 

@@ -379,15 +379,17 @@ def test_an_unknown_trait_without_a_path_is_named_unknown() -> None:
 
 
 def test_only_types_outside_function_pointers_are_decoded() -> None:
-    traits = FrozenOrderedDict[str, FrozenJsonValue].of({"traits": FrozenList()})
-    trait = FrozenOrderedDict[str, FrozenJsonValue].of({"dyn_trait": traits})
-    signature = FrozenOrderedDict[str, FrozenJsonValue].of({
-        "inputs": FrozenList[FrozenJsonValue]((trait,)),
-    })
-    pointer = FrozenOrderedDict[str, FrozenJsonValue].of({"sig": signature})
-    inside = FrozenOrderedDict[str, FrozenJsonValue].of({
-        "function_pointer": pointer,
-    })
+    traits = FrozenOrderedDict[str, FrozenJsonValue]((
+        ("traits", FrozenList[FrozenJsonValue]()),
+    ))
+    trait = FrozenOrderedDict[str, FrozenJsonValue]((("dyn_trait", traits),))
+    signature = FrozenOrderedDict[str, FrozenJsonValue]((
+        ("inputs", FrozenList((trait,))),
+    ))
+    pointer = FrozenOrderedDict[str, FrozenJsonValue]((("sig", signature),))
+    inside = FrozenOrderedDict[str, FrozenJsonValue]((
+        ("function_pointer", pointer),
+    ))
     assert FrozenList(effects(inside)) == (Ok(FunctionPointer()),)
     assert FrozenList(
         effects(FrozenList[FrozenJsonValue]((trait, inside))),
