@@ -25,11 +25,13 @@ MODULE_OBJECT_SENTINEL: Final = RuleId("module-object-sentinel")
 RECORD_TAGGED_UNION_DISCRIMINATOR: Final = RuleId(
     "record-tagged-union-discriminator"
 )
+RETURN_THE_STREAM: Final = RuleId("return-the-stream")
 SPECIALISE_THE_CALL: Final = RuleId("specialise-the-call")
 SYMBOL_RULE_IDS: Final = FrozenOrderedSet((
     DISPATCH_ON_A_KIND_FIELD,
     MODULE_OBJECT_SENTINEL,
     RECORD_TAGGED_UNION_DISCRIMINATOR,
+    RETURN_THE_STREAM,
     SPECIALISE_THE_CALL,
 ))
 IMMUTABILITY: Final = re.compile(r"IMM\d{3}")

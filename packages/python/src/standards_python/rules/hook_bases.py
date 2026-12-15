@@ -4,6 +4,7 @@ lazy from collections.abc import Iterator, Mapping, Sequence
 
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 lazy from checks.base import ast_grep
+lazy from std.collections import OrderedSet
 
 from standards_python.rules.data_index import imported_module
 from standards_python.rules.module_reach import package_of
@@ -31,7 +32,7 @@ def own_names(node: AST, *, package: str) -> Iterator[str]:
             pass
 
 
-def own_bases(path: str, *, text: str) -> FrozenOrderedSet[tuple[int, int]]:
+def own_bases(path: str, *, text: str) -> OrderedSet[tuple[int, int]]:
     tree = parse(text, filename=path)
     package = package_of(path)
     owned = FrozenOrderedSet(

@@ -27,7 +27,7 @@ description: The standards' rules for Python code. Use whenever you write or edi
 - build a new container and return it, and leave the parameter as it came (`parameters-are-not-mutated`)
 - build the mapping in one expression: `FrozenOrderedDict((name, g(value)) for name, value in fields.items())` (`repeated-dict-key-assignment`)
 - build a new record with `replace(record, field=value)` (`replace-the-record`)
-- return a frozen one: `FrozenList`, `FrozenOrderedDict` or `FrozenOrderedSet` from `std.collections` (`return-concrete`)
+- return an `Iterator` for a single pass. For a reusable contract, return a frozen value through `std.collections.OrderedSequence`, `std.collections.OrderedMapping` or `std.collections.OrderedSet` (`return-concrete`)
 - return a new collection: `return FrozenList(x + 1 for x in xs)` (`slice-assign-listcomp-self`)
 - build a `FrozenList(...)` from std.collections (`variadic-tuple`)
 - build the mapping in one expression: `FrozenOrderedDict((row.key, row.value) for row in rows)` (`verbose-dict-update`)
@@ -78,11 +78,12 @@ description: The standards' rules for Python code. Use whenever you write or edi
 - declare one parameter per value, or unpack the sequence with a pattern: `match args: case [first, second]: ...` (`len-arity-raise`)
 - read the value from `self` in the method, or make the parameter required (`optional-param-self-getter-fallback`)
 - loop over a constant sequence of validators: `for validate in VALIDATORS: validate(x)` (`repeated-validation-calls`)
+- return an `Iterator` from a single-pass producer, including an exported one, and let the reader collect it where needed. For a reusable or indexed sequence, keyed mapping or ordered set, declare `std.collections.OrderedSequence`, `std.collections.OrderedMapping` or `std.collections.OrderedSet` and return a frozen value (`return-the-stream`)
 - write a function that takes the constructor's arguments with the method's (`too-few-public-methods`)
 - take the fields as required keyword parameters, or pass the caller's updates through as they came (`update-if-present-dict`)
 - give the parameter its default in the signature: `def f(x: int = 1)` (`verbose-none-default`)
 - test at the call site with `re.fullmatch(PATTERN, text)`, or a string method such as `text.isidentifier()` (`wrapper-isvalid-oneliner`)
-- `yield` each value from the loop and let the reader freeze what it needs: `tuple(events(payloads))` (`yield-the-stream`)
+- `yield` each value from the loop. Readers that need to reuse the result collect it with `FrozenList(events(payloads))` (`yield-the-stream`)
 
 ## Types
 

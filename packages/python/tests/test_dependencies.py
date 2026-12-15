@@ -1,6 +1,6 @@
 from pathlib import PurePosixPath
 from typing import Final
-lazy from collections.abc import Sequence
+lazy from collections.abc import Iterable, Sequence
 
 from checks.base.git_index import Entry, Snapshot
 from std.collections import FrozenList, FrozenOrderedDict
@@ -143,7 +143,7 @@ def snapshot(prefix: str) -> Snapshot:
     )
 
 
-def paths(entries: Sequence[Entry]) -> FrozenList[str]:
+def paths(entries: Iterable[Entry]) -> Sequence[str]:
     return FrozenList(entry.path.as_posix() for entry in entries)
 
 
@@ -175,8 +175,14 @@ def test_python_entries_take_one_side_of_a_folder() -> None:
 
 
 def test_manifest_folders_leave_out_the_project_itself() -> None:
-    assert manifest_folders(snapshot(""), folder="app") == ("lib", ".")
-    assert manifest_folders(snapshot(""), folder=".") == ("app", "lib")
+    assert FrozenList(manifest_folders(snapshot(""), folder="app")) == (
+        "lib",
+        ".",
+    )
+    assert FrozenList(manifest_folders(snapshot(""), folder=".")) == (
+        "app",
+        "lib",
+    )
 
 
 DEPENDENT: Final = """
@@ -235,7 +241,7 @@ def test_a_dev_use_is_called_from_the_tests() -> None:
 
 
 def test_the_project_calls_its_tests_from_its_sources() -> None:
-    assert not own_callers(snapshot("app/"), side="sources")
+    assert FrozenList(own_callers(snapshot("app/"), side="sources")) == ()
     assert paths(own_callers(snapshot("app/"), side="tests")) == (
         "app/main.py",
     )

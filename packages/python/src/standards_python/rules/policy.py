@@ -30,6 +30,7 @@ from checks.rules.repository.suppressions import marker_issues
 from std.collections import FrozenList, FrozenOrderedDict
 lazy from checks.base.exceptions import ExceptedSources, Issue
 lazy from checks.rules.repository.drift import Snapshot
+lazy from std.collections import OrderedMapping
 
 from standards_python.rules import untyped_adapters
 
@@ -194,7 +195,7 @@ def failure(comment: Comment) -> str:
 
 def suppressed(
     parsed: Mapping[str, Source],
-) -> FrozenOrderedDict[str, FrozenList[Comment]]:
+) -> OrderedMapping[str, FrozenList[Comment]]:
     return FrozenOrderedDict(
         (file, FrozenList(filter(is_suppression, source.comments)))
         for file, source in parsed.items()

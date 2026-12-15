@@ -15,6 +15,7 @@ from std.collections import (
     grouped,
 )
 from std.record import record
+lazy from std.collections import OrderedMapping
 
 from standards_python.rules.catalog import PYTHON_CODE
 from standards_python.rules.dependencies import MANIFEST
@@ -70,7 +71,7 @@ def module_packages(
     files: OrderedSet[PurePosixPath],
     *,
     manifests: OrderedSet[PurePosixPath],
-) -> FrozenOrderedDict[str, FrozenOrderedSet[Package]]:
+) -> OrderedMapping[str, FrozenOrderedSet[Package]]:
     sources = FrozenList(
         (
             str(

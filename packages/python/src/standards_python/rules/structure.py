@@ -39,6 +39,7 @@ from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.record import record
 lazy from checks.base.exceptions import Exceptions
 lazy from checks.base.values import Outcome
+lazy from std.collections import OrderedSequence
 
 from standards_python.rules.data_index import imported_module
 from standards_python.rules.source import (
@@ -136,11 +137,9 @@ def imports_bound(
     body: Sequence[stmt],
     *,
     origin: Source,
-) -> FrozenOrderedDict[str, str]:
+) -> Iterator[tuple[str, str]]:
     last = FrozenOrderedDict(bindings(body, origin=origin))
-    return FrozenOrderedDict(
-        (name, bound) for name, bound in last.items() if bound is not None
-    )
+    return ((name, bound) for name, bound in last.items() if bound is not None)
 
 
 def definitions(
@@ -170,7 +169,7 @@ def definitions(
 def parsed(path: str, *, text: str) -> Module:
     tree = parse(text, filename=path)
     origin = source(path)
-    imports = imports_bound(tree.body, origin=origin)
+    imports = FrozenOrderedDict(imports_bound(tree.body, origin=origin))
     name = str(origin.module)
     return Module(
         name=name,
@@ -204,7 +203,9 @@ def returned(function: Function) -> expr | None:
     return only.value if isinstance(only, Return) else None
 
 
-def forwarded(definition: Definition, *, function: Function) -> FrozenList[str]:
+def forwarded(
+    definition: Definition, *, function: Function
+) -> OrderedSequence[str]:
     return FrozenList(
         parameter.arg
         for parameter in parameters(function.args)

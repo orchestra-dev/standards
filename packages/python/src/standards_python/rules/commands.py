@@ -2,7 +2,7 @@ import re
 from enum import Enum, auto
 from pathlib import PurePosixPath
 from typing import Final
-lazy from collections.abc import Sequence
+lazy from collections.abc import Iterable, Iterator, Sequence
 
 from std.collections import FrozenList
 lazy from checks.base.git_index import Entry
@@ -19,8 +19,8 @@ MUTMUT_RUNNER: Final = str(
 )
 
 
-def conftests(entries: Sequence[Entry]) -> FrozenList[str]:
-    return FrozenList(
+def conftests(entries: Iterable[Entry]) -> Iterator[str]:
+    return (
         entry.path.as_posix()
         for entry in entries
         if entry.path.name == CONFTEST
