@@ -1,9 +1,8 @@
 from pathlib import PurePosixPath
 from typing import Final, NotRequired, TypedDict
-lazy from collections.abc import Mapping
 
 from checks.base.values import Finding, relative
-from std.collections import FrozenList, FrozenOrderedSet
+from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.decode import decoded_json, validated
 from std.result import Err, Ok, Result
 from std.schema import JsonValue, Malformed
@@ -104,7 +103,7 @@ def type_findings(
     *,
     root: str,
 ) -> Result[FrozenList[Finding], Malformed]:
-    decoded = decoded_json(report, Mapping[str, JsonValue])
+    decoded = decoded_json(report, FrozenOrderedDict[str, JsonValue])
     if isinstance(decoded, Err):
         return Err(decoded.error)
     diagnostics = validated(

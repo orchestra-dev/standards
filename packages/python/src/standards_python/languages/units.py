@@ -1,7 +1,7 @@
 from functools import partial
 from operator import contains
 from typing import Final
-lazy from collections.abc import Sequence
+lazy from collections.abc import Iterable
 
 from checks.base.exceptions import EXCEPTIONS, NAMES
 from checks.base.values import any_match
@@ -99,7 +99,7 @@ TESTS: Final = Units(
 )
 
 
-def mutation(mutable: Sequence[str]) -> Units:
+def mutation(mutable: Iterable[str]) -> Units:
     return Units(
         grain=PerMutant(
             by="test",
