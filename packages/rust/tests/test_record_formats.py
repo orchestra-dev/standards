@@ -1,3 +1,4 @@
+from enum import Enum
 lazy from collections.abc import Sequence
 
 import pytest
@@ -6,6 +7,11 @@ from tree_sitter import Node
 
 from standards_rust.rules.policy import bound_path, record_lines
 from standards_rust.rules.sources import named_children, parse
+
+
+class FindingExpected(Enum):
+    REPORTED = "reported"
+    ABSENT = "absent"
 
 
 @pytest.mark.parametrize(
@@ -47,7 +53,7 @@ def test_only_flags_delimiters_at_file_io(
                 "use std::fs::read_to_string as read;\n"
                 "fn f() { read(path)?.splitn(2, '|'); }\n"
             ),
-            True,
+            FindingExpected.REPORTED,
         ),
         (
             "a.rs",
@@ -55,26 +61,26 @@ def test_only_flags_delimiters_at_file_io(
                 "use std::fs::read_to_string as read;\n"
                 "fn f() { read(path)?.to_lowercase().split_once('|'); }\n"
             ),
-            False,
+            FindingExpected.ABSENT,
         ),
         (
             "a.rs",
             (
                 'use std::fs::write;\nfn f() { write(path, &fields.join("|")); }\n'
             ),
-            True,
+            FindingExpected.REPORTED,
         ),
         (
             "a.rs",
             (
                 'use std::fs::write;\nfn f() { write(path, &mut (fields.join("|"))); }\n'
             ),
-            True,
+            FindingExpected.REPORTED,
         ),
         (
             "a.rs",
             'fn f() { std::fs::write::<_, _>(path, fields.join("|")); }\n',
-            True,
+            FindingExpected.REPORTED,
         ),
         (
             "a.rs",
@@ -82,21 +88,25 @@ def test_only_flags_delimiters_at_file_io(
                 "use std::fs::write;\n"
                 'fn f() { write::<_, _>(path, fields.join("|")); }\n'
             ),
-            True,
+            FindingExpected.REPORTED,
         ),
         (
             "a.rs",
             "fn f() { std::fs::read_to_string::<_>(path)?.split('|'); }\n",
-            True,
+            FindingExpected.REPORTED,
         ),
-        ("a.rs", "fn f() { std::fs::write::<_, _>(path, text); }\n", False),
+        (
+            "a.rs",
+            "fn f() { std::fs::write::<_, _>(path, text); }\n",
+            FindingExpected.ABSENT,
+        ),
         (
             "a.rs",
             (
                 "use std::fs::read_to_string as read;\n"
                 "fn f() { read(path)?.split(a|b); }\n"
             ),
-            False,
+            FindingExpected.ABSENT,
         ),
         (
             "a.rs",
@@ -104,7 +114,7 @@ def test_only_flags_delimiters_at_file_io(
                 "use std::fs::read_to_string as read;\n"
                 "fn f() { read(path)?.find('|'); }\n"
             ),
-            False,
+            FindingExpected.ABSENT,
         ),
         (
             "a.rs",
@@ -112,14 +122,14 @@ def test_only_flags_delimiters_at_file_io(
                 "use std::fs::read_to_string as read;\n"
                 "fn f() { read(path)?.split(other, '|'); }\n"
             ),
-            False,
+            FindingExpected.ABSENT,
         ),
         (
             "a.rs",
             (
                 'use std::fs::write;\nfn f() { write(path, text, &fields.join("|")); }\n'
             ),
-            False,
+            FindingExpected.ABSENT,
         ),
     )),
 )
@@ -127,10 +137,14 @@ def test_only_a_delimiter_in_the_data_or_separator_argument_is_flagged(
     file: str,
     text: str,
     *,
-    flagged: bool,
+    flagged: FindingExpected,
 ) -> None:
     found = FrozenList(record_lines(parse(file, text=text)))
-    assert found == (FrozenList((text.count("\n"),)) if flagged else ())
+    assert found == (
+        FrozenList((text.count("\n"),))
+        if flagged is FindingExpected.REPORTED
+        else ()
+    )
 
 
 def test_a_field_callee_binds_its_base_before_the_dot() -> None:

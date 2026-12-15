@@ -23,6 +23,7 @@ from standards_rust.rules.cargo import (
     CompilerMessage,
     Diagnostic,
     Library,
+    SpanRole,
     cargo_records,
     core_packages,
     library_of,
@@ -31,6 +32,7 @@ from standards_rust.rules.cargo import (
 from standards_rust.rules.catalog import BOX
 from standards_rust.rules.clippy import KEEP_PLAIN, POINTERS
 from standards_rust.rules.rust_paths import rust_path
+from standards_rust.rules.verdicts import RunCompletion
 
 NO_POINTER: Final = (
     f"{KEEP_PLAIN}, or, if it can't apply, a `box` exception with its reason"
@@ -140,7 +142,9 @@ def source_findings(
 
 
 def primary(message: Diagnostic, *, root: str) -> Finding | None:
-    span = next((span for span in message.spans if span.is_primary), None)
+    span = next(
+        (span for span in message.spans if span.role is SpanRole.PRIMARY), None
+    )
     return (
         Finding(
             path=PurePosixPath(relative(span.file_name, root=root)),
@@ -247,7 +251,7 @@ def sources_of(
 class CoreRun:
     metadata: CargoMetadata
     diagnostics: str | None
-    completed: bool = False
+    completed: RunCompletion = RunCompletion.INCOMPLETE
     records: Records = field(default_factory=FrozenOrderedDict)
 
 
@@ -278,7 +282,8 @@ def run(
     )
     stale = (
         stale_exceptions(exceptions.entries, found=pointers, rule=BOX)
-        if ran.completed and ran.diagnostics is not None
+        if ran.completed is RunCompletion.COMPLETE
+        and ran.diagnostics is not None
         else FrozenList()
     )
     names = " ".join(FrozenOrderedSet(library.name for library in found))

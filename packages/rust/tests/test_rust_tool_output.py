@@ -13,6 +13,7 @@ from standards_rust.rules.cargo import (
     Diagnostic,
     DiagnosticCode,
     DiagnosticSpan,
+    SpanRole,
 )
 from standards_rust.rules.tool_output import (
     ABORTING,
@@ -34,12 +35,12 @@ def span(
     file: str = MAIN,
     line: int | None = 3,
     *,
-    primary: bool = True,
+    role: SpanRole = SpanRole.PRIMARY,
 ) -> Mapping[str, object]:
     return FrozenOrderedDict.of({
         "file_name": file,
         "line_start": line,
-        "is_primary": primary,
+        "is_primary": role is SpanRole.PRIMARY,
     })
 
 
@@ -95,9 +96,15 @@ def test_compiler_messages_keep_only_compiler_messages() -> None:
 
 
 def test_the_primary_span_is_the_first_marked_primary() -> None:
-    first = DiagnosticSpan(file_name="a.rs", is_primary=False, line_start=1)
-    second = DiagnosticSpan(file_name="b.rs", is_primary=True, line_start=2)
-    third = DiagnosticSpan(file_name="c.rs", is_primary=True, line_start=3)
+    first = DiagnosticSpan(
+        file_name="a.rs", role=SpanRole.SECONDARY, line_start=1
+    )
+    second = DiagnosticSpan(
+        file_name="b.rs", role=SpanRole.PRIMARY, line_start=2
+    )
+    third = DiagnosticSpan(
+        file_name="c.rs", role=SpanRole.PRIMARY, line_start=3
+    )
     assert primary(diagnostic("x", first, second, third)) is second
     assert primary(diagnostic("x", first)) is None
     assert primary(diagnostic("x")) is None
@@ -129,7 +136,7 @@ def test_rendered_messages_skip_tallies_and_repeats() -> None:
 
 def test_a_clippy_finding_names_the_rule_path_and_line() -> None:
     message = diagnostic("used `unwrap()`")
-    inside = DiagnosticSpan(file_name=MAIN, is_primary=True, line_start=3)
+    inside = DiagnosticSpan(file_name=MAIN, role=SpanRole.PRIMARY, line_start=3)
     assert clippy_finding(message, span=inside, root=ROOT) == Finding(
         rule="rule",
         message="used `unwrap()`",
@@ -148,7 +155,9 @@ def test_a_clippy_finding_names_the_rule_path_and_line() -> None:
 def test_a_clippy_finding_outside_the_project_names_no_path() -> None:
     message = diagnostic("missing")
     for file in ("/elsewhere/Cargo.toml", "../other/src/lib.rs"):
-        outside = DiagnosticSpan(file_name=file, is_primary=True, line_start=1)
+        outside = DiagnosticSpan(
+            file_name=file, role=SpanRole.PRIMARY, line_start=1
+        )
         assert clippy_finding(message, span=outside, root=ROOT) == Finding(
             rule="rule",
             message="missing",
@@ -162,7 +171,7 @@ def test_clippy_findings_keep_reported_levels_with_a_primary_span() -> None:
         record("used `unwrap()`", spans=(span(),)),
         record("unused", level="warning", code=None, spans=(span(line=4),)),
         record("noted", level="note", spans=(span(),)),
-        record("nowhere", spans=(span(primary=False),)),
+        record("nowhere", spans=(span(role=SpanRole.SECONDARY),)),
         record("aborting due to 1 previous error"),
     )
     assert clippy_findings(ROOT, messages=found) == FrozenList((

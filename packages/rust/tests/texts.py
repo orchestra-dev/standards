@@ -31,6 +31,7 @@ from standards_rust.rules.cargo import (
 )
 from standards_rust.rules.core_crates import CoreRun
 from standards_rust.rules.evidence import MutantsRun
+from standards_rust.rules.verdicts import RunCompletion
 lazy from standards_rust.rules.cargo import CompilerMessage
 lazy from standards_rust.rules.clippy import ClippyConfig
 lazy from standards_rust.rules.layering import Layers
@@ -100,7 +101,7 @@ def api_run(
     documented: Sequence[str | None],
     exceptions: Exceptions,
     *,
-    completed: bool = False,
+    completed: RunCompletion = RunCompletion.INCOMPLETE,
 ) -> Outcome:
     return ok(
         api.run(
@@ -153,7 +154,7 @@ def core_run(
     metadata: CargoMetadata,
     diagnostics: str | None,
     *,
-    completed: bool,
+    completed: RunCompletion,
 ) -> CoreRun:
     return CoreRun(
         metadata=metadata,

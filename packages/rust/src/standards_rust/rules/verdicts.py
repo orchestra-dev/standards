@@ -1,4 +1,5 @@
 from dataclasses import replace
+from enum import Enum
 from typing import Final, assert_never
 lazy from collections.abc import Sequence
 
@@ -6,7 +7,14 @@ from checks.base.values import Failed, Flaky, Passed, Reason, Skipped, Verdict
 from std.collections import FrozenList, FrozenOrderedDict
 lazy from checks.base.values import Finding
 
+from standards_rust.rules.evidence import NextestStability
 from standards_rust.rules.layering import Layers
+
+
+class RunCompletion(Enum):
+    COMPLETE = "complete"
+    INCOMPLETE = "incomplete"
+
 
 LIBRARY_CHECKS: Final = FrozenList(("core", "api"))
 NO_LIBRARIES: Final = Verdict(
@@ -54,12 +62,14 @@ def nextest_verdict(
     findings: Sequence[Finding],
     *,
     stale: Verdict,
-    retried: bool,
+    stability: NextestStability,
 ) -> Verdict:
     match stale.status:
         case Passed():
             return Verdict(
-                status=Flaky() if retried else Passed(),
+                status=Flaky()
+                if stability is NextestStability.FLAKY
+                else Passed(),
                 findings=FrozenList(findings),
             )
         case Failed() | Flaky() | Skipped():

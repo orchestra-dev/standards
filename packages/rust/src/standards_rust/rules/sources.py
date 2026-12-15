@@ -1,3 +1,4 @@
+from enum import Enum
 from itertools import dropwhile, groupby, islice, takewhile
 from typing import Final
 lazy from collections.abc import Iterator, Mapping, Sequence
@@ -42,10 +43,19 @@ def opens_unsafe(statement: Node) -> bool:
     )
 
 
-def siblings(node: Node, *, before: bool) -> Iterator[Node]:
+class SiblingDirection(Enum):
+    EARLIER = "earlier"
+    LATER = "later"
+
+
+def siblings(node: Node, *, direction: SiblingDirection) -> Iterator[Node]:
     match node.parent:
         case Node(named_children=children):
-            ordered = reversed(children) if before else iter(children)
+            ordered = (
+                reversed(children)
+                if direction is SiblingDirection.EARLIER
+                else iter(children)
+            )
             beyond = dropwhile(lambda child: child != node, ordered)
             return islice(beyond, 1, None)
         case _:
@@ -53,7 +63,7 @@ def siblings(node: Node, *, before: bool) -> Iterator[Node]:
 
 
 def preceded(comment: Node) -> str:
-    later = siblings(comment, before=False)
+    later = siblings(comment, direction=SiblingDirection.LATER)
     sibling = next(
         dropwhile(lambda node: node.type in RUST_COMMENTS, later),
         None,
@@ -125,7 +135,7 @@ def is_test_only(node: Node) -> bool:
 
 
 def outer_attributes(item: Node) -> Iterator[Node]:
-    earlier = siblings(item, before=True)
+    earlier = siblings(item, direction=SiblingDirection.EARLIER)
     return takewhile(lambda sibling: sibling.type in BEFORE_ITEM, earlier)
 
 

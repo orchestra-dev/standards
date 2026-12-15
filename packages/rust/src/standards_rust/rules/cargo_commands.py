@@ -1,4 +1,5 @@
 import re
+from enum import Enum
 from re import MULTILINE
 from typing import Final
 lazy from collections.abc import Mapping, Sequence
@@ -77,12 +78,17 @@ def mutants_flags(
     ))
 
 
-def library_file(name: str, *, sourced: bool) -> bool:
-    return sourced and name == LIBRARY
+class SourceLocation(Enum):
+    IN_SOURCE_TREE = "in_source_tree"
+    OUTSIDE_SOURCE_TREE = "outside_source_tree"
 
 
-def sources_below(name: str, *, sourced: bool) -> bool:
-    return sourced or name == SOURCES
+def library_file(name: str, *, location: SourceLocation) -> bool:
+    return location is SourceLocation.IN_SOURCE_TREE and name == LIBRARY
+
+
+def sources_below(name: str, *, location: SourceLocation) -> SourceLocation:
+    return SourceLocation.IN_SOURCE_TREE if name == SOURCES else location
 
 
 def program_of(tool: Tool) -> str:

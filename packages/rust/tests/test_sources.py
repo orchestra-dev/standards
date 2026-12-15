@@ -1,3 +1,5 @@
+from enum import Enum
+
 import pytest
 from checks.base.comments import Attribute, Comment
 from checks.rules.repository.policy import is_source
@@ -25,12 +27,17 @@ def found(file: str, text: str) -> FrozenList[Comment]:
     return parse(file, text=text).comments
 
 
+class SourceKind(Enum):
+    RUST = "rust"
+    OTHER = "other"
+
+
 @pytest.mark.parametrize(
     ("file", "expected"),
-    FrozenList((("a.rs", True), ("a.py", False))),
+    FrozenList((("a.rs", SourceKind.RUST), ("a.py", SourceKind.OTHER))),
 )
-def test_is_source(file: str, *, expected: bool) -> None:
-    assert is_source(drift.RUST, file=file) is expected
+def test_is_source(file: str, *, expected: SourceKind) -> None:
+    assert is_source(drift.RUST, file=file) is (expected is SourceKind.RUST)
 
 
 def test_rust_strings_hold_no_comments() -> None:

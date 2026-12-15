@@ -13,6 +13,7 @@ from standards_rust.rules.cargo import (
     Artifact,
     Package,
     PackagePayload,
+    Publication,
     dependencies,
     dependents,
     metadata_of,
@@ -199,13 +200,17 @@ def test_metadata_without_a_cargo_path_is_malformed(text: str) -> None:
 
 
 @pytest.mark.parametrize(
-    ("publish", "publishable"),
-    FrozenList(((None, True), ((), False), (("crates-io",), True))),
+    ("publish", "publication"),
+    FrozenList((
+        (None, Publication.PUBLISHABLE),
+        ((), Publication.PRIVATE),
+        (("crates-io",), Publication.PUBLISHABLE),
+    )),
 )
-def test_a_package_is_publishable_unless_its_registries_are_empty(
+def test_a_package_is_publication_unless_its_registries_are_empty(
     publish: Sequence[str] | None,
     *,
-    publishable: bool,
+    publication: Publication,
 ) -> None:
     package = package_of(
         PackagePayload(
@@ -214,4 +219,4 @@ def test_a_package_is_publishable_unless_its_registries_are_empty(
             publish=publish,
         ),
     )
-    assert package.publishable is publishable
+    assert package.publication is publication
