@@ -1,7 +1,8 @@
 from dataclasses import field
+from itertools import chain
 from pathlib import PurePosixPath
 from typing import Final, final
-lazy from collections.abc import Iterable
+lazy from collections.abc import Iterable, Iterator
 
 from checks.base.catalog import CORE
 from std.collections import FrozenList, FrozenOrderedDict
@@ -81,8 +82,8 @@ def uncovered(
     *,
     entries: Iterable[Entry],
     cases: ReadableCollection[Case],
-) -> FrozenList[str]:
-    return FrozenList(
+) -> Iterator[str]:
+    return (
         f"`{entry.kind}` has no {kind} case"
         for entry in entries
         for kind, failing in (("failing", True), ("passing", False))
@@ -90,8 +91,8 @@ def uncovered(
     )
 
 
-def misnamed(cases: Iterable[Case]) -> FrozenList[str]:
-    return FrozenList(
+def misnamed(cases: Iterable[Case]) -> Iterator[str]:
+    return (
         f"`{case.name}` expects no finding of `{case.rule}`"
         for case in cases
         if case.findings
@@ -104,13 +105,15 @@ def gaps(
     *,
     entries: Iterable[Entry],
     cases: ReadableCollection[Case],
-) -> FrozenList[str]:
-    return uncovered(catalog, entries=entries, cases=cases) + misnamed(cases)
+) -> Iterator[str]:
+    return chain(
+        uncovered(catalog, entries=entries, cases=cases), misnamed(cases)
+    )
 
 
-def within(folder: str, *, paths: Iterable[str]) -> FrozenList[str]:
+def within(folder: str, *, paths: Iterable[str]) -> Iterator[str]:
     prefix = "" if folder == "." else f"{folder}/"
-    return FrozenList(
+    return (
         path.removeprefix(prefix) for path in paths if path.startswith(prefix)
     )
 

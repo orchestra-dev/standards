@@ -1,10 +1,11 @@
 import os
 import sys
 from io import StringIO
+from itertools import chain
 from pathlib import Path
 from time import monotonic
 from typing import Final, Protocol, final
-lazy from collections.abc import Callable, Iterable
+lazy from collections.abc import Callable, Iterable, Iterator
 
 import pygit2
 import std.record
@@ -85,8 +86,8 @@ def run_logs(output: str) -> str:
     return logs
 
 
-def outputs_of(recording: Recording) -> FrozenOrderedDict[str, Recorded]:
-    return FrozenOrderedDict(
+def outputs_of(recording: Recording) -> Iterator[tuple[str, Recorded]]:
+    return (
         (name, Recorded(output=output.text, status=output.status))
         for name, output in recording.outputs.items()
     )
@@ -98,20 +99,22 @@ def loaded(path: Path) -> Recording:
 
 def recorded(folder: Path, *, name: str) -> FrozenOrderedDict[str, Recorded]:
     found = (
-        outputs_of(loaded(path)) for path in folder.glob(f"{name}{SUFFIX}")
+        FrozenOrderedDict(outputs_of(loaded(path)))
+        for path in folder.glob(f"{name}{SUFFIX}")
     )
     return next(found, NO_RECORDS)
 
 
-def stale(folder: Path, *, versions: Pins, command: str) -> FrozenList[str]:
-    return FrozenList(
-        message
-        for path in sorted(folder.glob(f"*{SUFFIX}"))
-        for message in stale_pins(
-            path.name,
-            recording=loaded(path),
-            versions=versions,
-            command=command,
+def stale(folder: Path, *, versions: Pins, command: str) -> Iterator[str]:
+    return chain.from_iterable(
+        tuple(
+            stale_pins(
+                path.name,
+                recording=loaded(path),
+                versions=versions,
+                command=command,
+            )
+            for path in sorted(folder.glob(f"*{SUFFIX}"))
         )
     )
 
@@ -126,7 +129,8 @@ class Watch:
 
     def run(self, invocation: Invocation) -> Finished:
         done = self.watched.run(invocation)
-        self.seen += ((named((*invocation.argv, invocation.output)), done),)
+        names = FrozenList(named((*invocation.argv, invocation.output)))
+        self.seen += ((names, done),)
         return done
 
     def tools(self) -> Tools:
@@ -134,11 +138,11 @@ class Watch:
 
 
 def statuses_of(
-    seen: Watched, *, texts: OrderedMapping[str, bytes]
+    seen: Watched, *, texts: Iterable[tuple[str, bytes]]
 ) -> FrozenOrderedDict[str, int]:
     printed = FrozenOrderedDict.of({
         name: done.status
-        for name, text in texts.items()
+        for name, text in texts
         for _, done in seen
         if text and done.stdout == text
     })
@@ -189,21 +193,23 @@ def check_run(language: str) -> CheckRun:
 
 
 def unchanged(project: Path) -> None:
-    untouched(edited(pygit2.Repository(str(project)).status(), kinds=EDITS))
+    statuses = pygit2.Repository(str(project)).status()
+    untouched(FrozenList(edited(statuses, kinds=EDITS)))
 
 
-def written(recorder: Recorder, *, logs: Path) -> FrozenOrderedDict[str, bytes]:
-    return FrozenOrderedDict(
+def written(recorder: Recorder, *, logs: Path) -> Iterator[tuple[str, bytes]]:
+    files = FrozenList(
         (name, (logs / name).read_bytes())
         for name in recorder.outputs
         if (logs / name).is_file()
     )
+    return iter(files)
 
 
-def logged(recorder: Recorder, *, logs: Path) -> FrozenOrderedDict[str, str]:
-    return FrozenOrderedDict(
+def logged(recorder: Recorder, *, logs: Path) -> Iterator[tuple[str, str]]:
+    return (
         (name, text.decode(errors="replace"))
-        for name, text in written(recorder, logs=logs).items()
+        for name, text in written(recorder, logs=logs)
     )
 
 
@@ -229,7 +235,7 @@ def made(
     })
     texts = FrozenOrderedDict(
         (name, portable(text, places=places))
-        for name, text in logged(recorder, logs=logs).items()
+        for name, text in logged(recorder, logs=logs)
     )
     versions = PINS
     statuses = written_by(

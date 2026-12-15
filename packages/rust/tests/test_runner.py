@@ -6,6 +6,7 @@ import pytest
 from checks.base.values import Failed, Finding, Reason, Verdict
 from checks.plan.selection import Selection
 from checks.runtime.markup import decode_xml
+from standards_rust.rules.attribution import Evidence, passed
 from standards_testkit.helpers import ok
 from standards_testkit.runner import (
     FakeLanguage,
@@ -17,7 +18,6 @@ from standards_testkit.runner import (
 from std.collections import FrozenList
 lazy from checks.plan.declaration import Context
 
-from standards_rust.rules.attribution import Evidence, passed
 from tests.test_attribution import METADATA
 from tests.texts import read_metadata
 
@@ -69,7 +69,7 @@ def test_a_failed_batch_over_the_corpus_fails_its_one_unit_and_records_nothing(
         folders=FrozenList(SELECTED),
     )
     found = run_fake(work, fake=fake)
-    assert found.statuses() == (("test", ".", "failed"),)
+    assert FrozenList(found.statuses()) == (("test", ".", "failed"),)
     (whole,) = found.checks
     assert whole.reason == Reason(text="2 tests failed", fix="fix them")
     assert FrozenList(whole.findings) == (
@@ -78,4 +78,4 @@ def test_a_failed_batch_over_the_corpus_fails_its_one_unit_and_records_nothing(
     assert not recorded(work)
     assert (found.status, found.run.status) == (1, "failed")
     again = run_fake(work, fake=fake, selection=Selection(mode="verify"))
-    assert again.missing() == ("rust test",)
+    assert FrozenList(again.missing()) == ("rust test",)

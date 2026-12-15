@@ -3,6 +3,7 @@ from os import defpath
 from pathlib import Path
 from sys import executable
 from typing import final
+lazy from collections.abc import Iterator
 
 from checks.base.schema import EMPTY_MAPPING
 from checks.plan import command_checks
@@ -22,8 +23,8 @@ class PartRun:
     checks: FrozenList[CheckLine]
     output: str
 
-    def outcome(self, check: str) -> FrozenList[str]:
-        return FrozenList(
+    def outcome(self, check: str) -> Iterator[str]:
+        return (
             result.status for result in self.checks if result.check == check
         )
 

@@ -45,12 +45,14 @@ def named(item: str) -> str:
 
 
 def reported(root: Path, *, exceptions: str = "") -> FrozenList[str]:
-    return reported_findings(
-        "rust",
-        root=root,
-        files=project("unfinished", exceptions=exceptions),
-        rules=("unfinished",),
-        tools=SUBPROCESSES,
+    return FrozenList(
+        reported_findings(
+            "rust",
+            root=root,
+            files=project("unfinished", exceptions=exceptions),
+            rules=("unfinished",),
+            tools=SUBPROCESSES,
+        )
     )
 
 
