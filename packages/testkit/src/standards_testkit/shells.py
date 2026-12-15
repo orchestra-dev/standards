@@ -3,7 +3,7 @@ import sys
 from os import defpath
 from pathlib import Path, PurePosixPath
 from typing import Final
-lazy from collections.abc import Callable, Mapping
+lazy from collections.abc import Callable
 
 from checks.base.exceptions import EXCEPTIONS
 from checks.base.values import Verdict
@@ -84,8 +84,8 @@ def shell(
     folder: Path,
     *,
     tools: Tools = AT_PINS,
-    known: Mapping[str, Loader] | None = None,
-    environment: Mapping[str, str] = NO_ENVIRONMENT,
+    known: OrderedMapping[str, Loader] | None = None,
+    environment: OrderedMapping[str, str] = NO_ENVIRONMENT,
 ) -> Shell:
     temp = FrozenOrderedDict.of({"TMPDIR": str(folder.parent)})
     return Shell(

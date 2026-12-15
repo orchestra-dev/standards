@@ -96,7 +96,7 @@ LANGUAGES: Final = files_of(languages())
 NO_REPOSITORY: Final = Err(GitFailure(message="no Git repository at /outside"))
 
 
-def pinned(changed: Mapping[PinName, str], *, base: Pins = PINS) -> Pins:
+def pinned(changed: OrderedMapping[PinName, str], *, base: Pins = PINS) -> Pins:
     return replace(base, **changed)
 
 
