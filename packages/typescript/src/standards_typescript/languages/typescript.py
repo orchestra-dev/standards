@@ -2330,7 +2330,7 @@ PACKAGE_CHECKS: Final = FrozenList((
         name="test",
         run=Whole(run=partial(vitested, check="test")),
         checkers=checkers_of(vitested),
-        units=Units(grain=PerTest(), tool="vitest", configs=VITEST_CONFIGS),
+        units=Units(grain=PerTest(), tool="vitest"),
         tools=VITEST_TOOLS,
         options=CheckOptions(
             toolchain=Toolchain.PINNED, jobs=JobAllocation.SHARED
