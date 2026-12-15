@@ -8,7 +8,6 @@ from std.record import record
 from std.result import Err, Ok, Result
 from std.schema import JsonValue, Malformed
 lazy from checks.base.collections import ReadableMapping
-lazy from std.collections import OrderedSequence
 
 from standards_rust.rules.rustdoc import FORMATS, RUSTDOC_ENVELOPE
 
@@ -298,8 +297,8 @@ def public_wanted(
     sources: Iterable[str | None],
     *,
     records: Records,
-) -> OrderedSequence[Wanted]:
-    return FrozenList(
+) -> Iterator[Wanted]:
+    return (
         wanted
         for source in sources
         for wanted in source_wanted(source, records=records)

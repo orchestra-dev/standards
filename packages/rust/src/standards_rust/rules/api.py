@@ -147,8 +147,8 @@ def wanted(
     documented: Iterable[str | None],
     *,
     records: Records,
-) -> OrderedSequence[Wanted]:
-    return FrozenList(
+) -> Iterator[Wanted]:
+    return (
         found
         for document in documented
         for found in crate_wanted(document, records=records)
