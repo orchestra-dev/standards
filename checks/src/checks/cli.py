@@ -6,7 +6,7 @@ from functools import partial
 from pathlib import Path
 from time import monotonic
 from typing import Final, Literal, final
-lazy from collections.abc import Callable, Mapping, Sequence
+lazy from collections.abc import Callable, Iterable
 
 from std.collections import FrozenList, FrozenOrderedDict
 from std.result import Err, Ok
@@ -41,6 +41,7 @@ from checks.runtime.schemas import decode_parts
 from checks.runtime.shell import Shell
 from checks.runtime.temp import TMPDIR, base_of, logs_in, owned
 from checks.runtime.units import warmed
+lazy from checks.base.collections import ReadableMapping, ReadableSequence
 lazy from checks.base.pins import Pins
 lazy from checks.base.sides import Files
 lazy from checks.plan.parts import Part, Parts
@@ -59,7 +60,7 @@ def told(text: str) -> None:
     _ = sys.stdout.flush()
 
 
-def complain(lines: Sequence[str]) -> None:
+def complain(lines: Iterable[str]) -> None:
     _ = sys.stderr.write("".join(f"{line}\n" for line in lines))
 
 
@@ -112,7 +113,9 @@ def blocked(
     return message is not None
 
 
-def files_of(loaders: Mapping[str, Loader]) -> FrozenOrderedDict[str, Files]:
+def files_of(
+    loaders: ReadableMapping[str, Loader],
+) -> FrozenOrderedDict[str, Files]:
     return FrozenOrderedDict(
         (name, found.value.files)
         for name, load in loaders.items()
@@ -244,7 +247,7 @@ def part_fixed(part: Part, *, shell: Shell, pins: Pins) -> int:
     )
 
 
-def fixed(shell: Shell, *, given: Sequence[str]) -> int:
+def fixed(shell: Shell, *, given: ReadableSequence[str]) -> int:
     parts = declared_parts(shell, given=given)
     if parts is None:
         return 2
@@ -276,7 +279,9 @@ def read_parts(shell: Shell) -> Parts | None:
     return found
 
 
-def chosen(loaded: Parts, *, given: Sequence[str]) -> FrozenList[Part] | None:
+def chosen(
+    loaded: Parts, *, given: ReadableSequence[str]
+) -> FrozenList[Part] | None:
     paths = FrozenList(part.path for part in loaded.entries)
     if unknown := FrozenList(path for path in given if path not in paths):
         complain(
@@ -297,7 +302,7 @@ def chosen(loaded: Parts, *, given: Sequence[str]) -> FrozenList[Part] | None:
 def declared_parts(
     shell: Shell,
     *,
-    given: Sequence[str],
+    given: ReadableSequence[str],
 ) -> FrozenList[Part] | None:
     found = read_parts(shell)
     return chosen(found, given=given) if found is not None else None
@@ -331,12 +336,14 @@ def ratchet(shell: Shell) -> int:
     return 1 if issues else 0
 
 
-def ratcheted_checks(shell: Shell, *, mode: Mode, parts: Sequence[Part]) -> int:
+def ratcheted_checks(
+    shell: Shell, *, mode: Mode, parts: ReadableSequence[Part]
+) -> int:
     status = all_checked(shell, mode=mode, parts=parts)
     return max(status, ratchet(shell)) if mode == "verify" else status
 
 
-def every(shell: Shell, *, mode: Mode, given: Sequence[str]) -> int:
+def every(shell: Shell, *, mode: Mode, given: ReadableSequence[str]) -> int:
     parts = declared_parts(shell, given=given)
     return (
         ratcheted_checks(shell, mode=mode, parts=parts)
@@ -362,7 +369,7 @@ def tasks_of(
     *,
     stage: Stage,
     pins: Pins,
-    parts: Sequence[Part],
+    parts: Iterable[Part],
 ) -> FrozenList[tuple[str, Task]]:
     return FrozenList(
         (
@@ -377,7 +384,7 @@ def stage_checked(
     mode: Mode,
     *,
     stage: Stage,
-    parts: Sequence[Part],
+    parts: ReadableSequence[Part],
     shell: Shell,
     pins: Pins,
 ) -> FrozenOrderedDict[str, int]:
@@ -399,7 +406,7 @@ def stage_checked(
 def staged(
     mode: Mode,
     *,
-    parts: Sequence[Part],
+    parts: ReadableSequence[Part],
     shell: Shell,
     pins: Pins,
 ) -> FrozenOrderedDict[str, int]:
@@ -415,37 +422,28 @@ def staged(
 def stages_checked(
     mode: Mode,
     *,
-    stages: Sequence[Stage],
-    parts: Sequence[Part],
+    stages: ReadableSequence[Stage],
+    parts: ReadableSequence[Part],
     shell: Shell,
     pins: Pins,
 ) -> FrozenOrderedDict[str, int]:
-    match stages:
-        case [stage, *later]:
-            statuses = stage_checked(
-                mode,
-                stage=stage,
-                parts=parts,
-                shell=shell,
-                pins=pins,
-            )
-            if any(statuses.values()) or not later:
-                return statuses
-            return stages_checked(
-                mode,
-                stages=later,
-                parts=parts,
-                shell=shell,
-                pins=pins,
-            )
-        case _:
-            return FrozenOrderedDict[str, int]()
+    if not stages:
+        return FrozenOrderedDict()
+    stage, *later = stages
+    statuses = stage_checked(
+        mode, stage=stage, parts=parts, shell=shell, pins=pins
+    )
+    if any(statuses.values()) or not later:
+        return statuses
+    return stages_checked(
+        mode, stages=later, parts=parts, shell=shell, pins=pins
+    )
 
 
 def concluded(
     mode: Mode,
     *,
-    parts: Sequence[Part],
+    parts: ReadableSequence[Part],
     shell: Shell,
     pins: Pins,
     unfetched: Failure | None,
@@ -457,7 +455,9 @@ def concluded(
     return max(statuses.values(), default=0)
 
 
-def all_checked(shell: Shell, *, mode: Mode, parts: Sequence[Part]) -> int:
+def all_checked(
+    shell: Shell, *, mode: Mode, parts: ReadableSequence[Part]
+) -> int:
     pins = pinned(mode, shell=shell)
     if pins is None:
         return 2
@@ -571,7 +571,7 @@ def parser() -> ArgumentParser:
 @final
 class Commanded:
     command: Verb = "verify"
-    parts: Sequence[str] = ()
+    parts: ReadableSequence[str] = ()
 
 
 def owning(shell: Shell, *, work: Callable[[Shell], int]) -> int:
@@ -582,7 +582,7 @@ def owning(shell: Shell, *, work: Callable[[Shell], int]) -> int:
         )
 
 
-def commanded(shell: Shell, *, given: Sequence[str]) -> int:
+def commanded(shell: Shell, *, given: ReadableSequence[str]) -> int:
     command = parser().parse_args(given, namespace=Commanded())
     match command.command:
         case "fix":
