@@ -152,6 +152,9 @@ from standards_python.rules import (
     vulture,
 )
 from standards_python.rules.catalog import GUARDED_VENDOR_CALLS, PYTHON_CODE
+from standards_python.rules.collection_returns import (
+    without_duplicate_loop_findings,
+)
 from standards_python.rules.commands import (
     MUTMUT_RUNNER,
     UV_RUN,
@@ -433,8 +436,8 @@ def stale_ruff(
     )
     if isinstance(report, Err):
         return undecoded(context, check="lint", error=report.error)
-    scoped = scoped_findings(
-        context, report.value, policy=policy, deduplicate=False
+    scoped = FrozenList(
+        scoped_findings(context, report.value, policy=policy, deduplicate=False)
     )
     remaining = FrozenOrderedSet(
         ownership_findings(context, found=FrozenList(map(ruff_finding, scoped)))
@@ -1459,7 +1462,9 @@ def banned_judged(
     if isinstance(declared, Err):
         return Err(declared.error)
     sources = texts(context.project, paths=files)
-    named = ast_grep.named_files(FrozenList(files), exceptions=declared.value)
+    named = FrozenOrderedSet(
+        ast_grep.named_files(FrozenList(files), exceptions=declared.value)
+    )
     matched = ast_grep.located(
         report,
         items=FrozenList(
@@ -1478,9 +1483,15 @@ def banned_judged(
     suites = end_to_end_at(context)
     if suites.problems:
         return Ok(summarized(suites.problems))
+    candidates = started(matched.value, suites=suites.suites)
+    chosen = without_duplicate_loop_findings(
+        candidates,
+        sources=sources,
+        index=partial(indexed, root=Path(context.project)),
+    )
     return Ok(
         banned.run(
-            started(matched.value, suites=suites.suites),
+            FrozenList(chosen),
             sources=sources,
             exceptions=declared.value,
             standard=FrozenList((*STANDARD_MODULES, *owned)),

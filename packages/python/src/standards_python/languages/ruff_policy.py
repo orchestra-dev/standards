@@ -109,8 +109,8 @@ def offset(
 
 def pickle_imports(
     tree: Iterable[Import | ImportFrom],
-) -> FrozenList[PickleImport]:
-    return FrozenList(
+) -> Iterator[PickleImport]:
+    return (
         PickleImport(
             module=module,
             start=(node.lineno, node.col_offset),
@@ -174,7 +174,7 @@ def pickle_references(
     path: PurePosixPath,
     root: Path,
     positions: OrderedSet[Point],
-) -> FrozenOrderedSet[Point]:
+) -> OrderedSet[Point]:
     if not positions:
         return FrozenOrderedSet()
     try:
@@ -211,13 +211,13 @@ def excluded_security(
     root: Path,
     role: ProjectRole | None,
     text: str,
-) -> FrozenOrderedSet[RuffViolation]:
+) -> Iterator[RuffViolation]:
     try:
         tree = parse(text, filename=path.as_posix())
     except SyntaxError:
-        return FrozenOrderedSet()
-    imports = pickle_imports(
-        FrozenList(
+        return iter(())
+    imports = FrozenList(
+        pickle_imports(
             node for node in walk(tree) if isinstance(node, Import | ImportFrom)
         )
     )
@@ -243,7 +243,7 @@ def excluded_security(
             else FrozenOrderedSet()
         ),
     )
-    return FrozenOrderedSet(
+    return (
         item
         for item in findings
         if (item.code == PICKLE_USE and offset(item, lines=lines) in uses)
@@ -274,7 +274,7 @@ def scoped_findings(
     *,
     policy: ApiPolicy,
     deduplicate: bool,
-) -> FrozenList[RuffViolation]:
+) -> Iterator[RuffViolation]:
     return policy_findings(
         found,
         policy=policy,
@@ -298,7 +298,7 @@ def policy_findings(
     root: Path,
     sources: OrderedMapping[PurePosixPath, str],
     deduplicate: bool,
-) -> FrozenList[RuffViolation]:
+) -> Iterator[RuffViolation]:
     files = grouped(
         (item for item in found if deduplicate or item.code != BANNED_API),
         by=finding_path,
@@ -314,7 +314,7 @@ def policy_findings(
             text=text,
         )
     )
-    return FrozenList(
+    return (
         item
         for item in found
         if retained_api(item, policy=policy) and item not in allowed
