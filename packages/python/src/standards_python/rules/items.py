@@ -1,4 +1,5 @@
 from ast import AsyncFunctionDef, ClassDef, FunctionDef, parse, walk
+from pathlib import PurePosixPath
 lazy from collections.abc import Mapping
 
 from checks.base.ast_grep import Item, Position, Span
@@ -21,7 +22,7 @@ def python_items(path: str, *, text: str) -> FrozenList[Item]:
         return FrozenList()
     return FrozenList(
         Item(
-            path=path,
+            path=PurePosixPath(path),
             span=Span(
                 start=Position(line=first_line(node), column=0),
                 end=Position(

@@ -6,10 +6,6 @@ from checks.base import ast_grep
 from checks.base.values import Outcome, Passed, Verdict
 from checks.rules.repository.policy import Policy
 from checks.runtime import schemas
-from standards_testkit.helpers import excepted, ok
-from std.collections import FrozenList, FrozenOrderedDict
-lazy from standards_testkit.catalogued import Case
-
 from standards_rust.rules import core_crates, scip, unused_public
 from standards_rust.rules.cargo import package_roots
 from standards_rust.rules.catalog import RUST_CODE
@@ -17,6 +13,10 @@ from standards_rust.rules.drift import RUST
 from standards_rust.rules.public_items import public_wanted, read_public
 from standards_rust.rules.tool_output import clippy_findings
 from standards_rust.rules.verdicts import nextest_verdict
+from standards_testkit.helpers import excepted, ok, posix_paths
+from std.collections import FrozenList, FrozenOrderedDict
+lazy from standards_testkit.catalogued import Case
+
 from tests.cases import (
     DIAGNOSTICS,
     INDEX,
@@ -68,7 +68,7 @@ def policed(_: Case, project: Project) -> Outcome:
     asked = Policy(
         configuration=RUST,
         standards="/std",
-        files=FrozenList(project),
+        files=posix_paths(project),
     )
     return policy_run(asked, project)
 
@@ -118,7 +118,7 @@ def scanned(case: Case, project: Project) -> Outcome:
         ast_grep.run(
             ast_grep.Scanned(
                 report=report,
-                files=FrozenList(
+                files=posix_paths(
                     path for path in project if RUST_CODE.side(path)
                 ),
             ),

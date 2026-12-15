@@ -5,11 +5,6 @@ from pathlib import PurePosixPath
 from typing import Final
 lazy from collections.abc import Container, Iterator, Mapping, Sequence
 
-from standards_testkit.helpers import entry, lines, load, ok
-from std.collections import FrozenList, FrozenOrderedDict
-from std.result import Err, Ok, Result
-from std.schema import Malformed
-
 from checks.base import git_index
 from checks.base.catalog import Family, catalog
 from checks.base.comments import Attribute, Comment, Source
@@ -38,6 +33,10 @@ from checks.rules.repository.record_formats import record_format_issues
 from checks.rules.repository.suppressions import marker_issues
 from checks.runtime import schemas
 from checks.runtime.package import Readers
+from standards_testkit.helpers import entry, lines, load, ok, posix_paths
+from std.collections import FrozenList, FrozenOrderedDict
+from std.result import Err, Ok, Result
+from std.schema import Malformed
 
 STD: Final = "/standards"
 TOOLS: Final = FrozenOrderedDict.of({re.compile(r"# allow"): "linter"})
@@ -184,7 +183,7 @@ def checked(
             Policy(
                 configuration=FAKE,
                 standards=STD,
-                files=FrozenList(files or listed),
+                files=posix_paths(files or listed),
             ),
             texts,
         ),
@@ -210,7 +209,7 @@ def test_paths_list_the_project_then_the_shared_resolved_and_definition_files() 
     policy = Policy(
         configuration=FAKE,
         standards=STD,
-        files=FrozenList(("b.src", "README.md", "tool.cfg")),
+        files=posix_paths(("b.src", "README.md", "tool.cfg")),
         resolved=FrozenOrderedDict.of({"lint": "/logs/lint.json"}),
     )
     excepted = load(entry("b.src", rule="tidy"))
@@ -234,7 +233,9 @@ def test_paths_list_the_project_then_the_shared_resolved_and_definition_files() 
 
 def test_a_clean_project_passes() -> None:
     assert run(
-        Policy(configuration=FAKE, standards=STD, files=FrozenList(("a.src",))),
+        Policy(
+            configuration=FAKE, standards=STD, files=posix_paths(("a.src",))
+        ),
         FrozenOrderedDict.of({"a.src": "x\n"}),
     ) == (Outcome(lines=FrozenList(("All checks passed",)), status=0))
 
@@ -251,7 +252,7 @@ def test_the_policy_reports_each_kind_of_problem_in_order() -> None:
         Policy(
             configuration=FAKE,
             standards=STD,
-            files=FrozenList(texts),
+            files=posix_paths(texts),
             ignored=FrozenList(("tool.cfg",)),
         ),
         texts,
@@ -368,7 +369,9 @@ def test_a_rule_exception_needs_its_definition() -> None:
         f"{STD}/rules/tidy.yml": "id: tidy\nrule:\n  kind: x\n",
     })
     assert run(
-        Policy(configuration=FAKE, standards=STD, files=FrozenList(("a.src",))),
+        Policy(
+            configuration=FAKE, standards=STD, files=posix_paths(("a.src",))
+        ),
         defined_texts,
     ).lines == ("All checks passed",)
 
@@ -396,7 +399,7 @@ def test_asked_holds_the_files_resolved_outputs_and_ignored_paths() -> None:
         files=files,
         resolved=None,
         taken=Err(git_index.GitFailure(message="no Git repository at /work")),
-    ) == Policy(configuration=FAKE, standards=STD, files=FrozenList(files))
+    ) == Policy(configuration=FAKE, standards=STD, files=posix_paths(files))
     resolved = FrozenOrderedDict.of({"lint": "/logs/lint.json"})
     taken = git_index.Snapshot(
         root="/work",
@@ -415,7 +418,7 @@ def test_asked_holds_the_files_resolved_outputs_and_ignored_paths() -> None:
     ) == Policy(
         configuration=FAKE,
         standards=STD,
-        files=FrozenList(files),
+        files=posix_paths(files),
         resolved=resolved,
         ignored=FrozenList(("a.log",)),
     )
@@ -437,14 +440,14 @@ def test_a_snapshot_holds_the_texts_the_policy_reads_and_the_records() -> None:
         Policy(
             configuration=FAKE,
             standards=STD,
-            files=files,
+            files=posix_paths(files),
             resolved=resolved,
         ),
         texts=texts,
         records=records,
     )
     assert taken == Snapshot(
-        files=files,
+        files=posix_paths(files),
         project=FrozenOrderedDict.of({"tool.cfg": "p", "a.src": "x\n"}),
         standards=FrozenOrderedDict.of({"tool.cfg": "s"}),
         resolved=FrozenOrderedDict.of({"lint": "[]"}),

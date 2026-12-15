@@ -1,9 +1,9 @@
 from dataclasses import replace
 from json import dumps
 from os import defpath, devnull
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import Final, assert_never
-lazy from collections.abc import Mapping, Sequence
+lazy from collections.abc import Iterable, Mapping, Sequence
 
 from checks.base import exceptions
 from checks.base.exceptions import EXCEPTIONS
@@ -51,6 +51,10 @@ def git_environment(path: str = defpath) -> FrozenOrderedDict[str, str]:
 
 
 GIT: Final = git_environment()
+
+
+def posix_paths(names: Iterable[str]) -> FrozenList[PurePosixPath]:
+    return FrozenList(map(PurePosixPath, names))
 
 
 def entry(path: str, *, rule: str, reason: str = "r") -> str:

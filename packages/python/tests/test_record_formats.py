@@ -2,11 +2,11 @@ lazy from collections.abc import Sequence
 
 import pytest
 from checks.rules.repository.policy import Policy
-from standards_testkit.helpers import entry
-from std.collections import FrozenList, FrozenOrderedDict
-
 from standards_python.rules.drift import PYTHON
 from standards_python.rules.policy import parse, record_lines
+from standards_testkit.helpers import entry, posix_paths
+from std.collections import FrozenList, FrozenOrderedDict
+
 from tests.texts import policy_run
 
 
@@ -62,7 +62,7 @@ def test_policy_honors_path_scoped_format_exception() -> None:
         Policy(
             configuration=PYTHON,
             standards="/standards",
-            files=FrozenList(("external.py", "internal.py")),
+            files=posix_paths(("external.py", "internal.py")),
         ),
         FrozenOrderedDict.of({
             "exceptions.toml": entry(

@@ -3,10 +3,10 @@ from typing import Final
 import pytest
 from checks.base.schema import EMPTY_MAPPING
 from checks.rules.repository.policy import Policy
-from standards_testkit.helpers import entry
+from standards_python.rules.drift import PYTHON
+from standards_testkit.helpers import entry, posix_paths
 from std.collections import FrozenList, FrozenOrderedDict
 
-from standards_python.rules.drift import PYTHON
 from tests.texts import policy_run
 
 PATH: Final = "src/settings.py"
@@ -32,7 +32,7 @@ def checked(source: str, exceptions: str | None = None) -> FrozenList[str]:
         Policy(
             configuration=PYTHON,
             standards="standards",
-            files=FrozenList((PATH,)),
+            files=posix_paths((PATH,)),
         ),
         texts,
     )
@@ -107,7 +107,7 @@ typed = Adapter(dict[str, list[int]])
         Policy(
             configuration=PYTHON,
             standards="standards",
-            files=FrozenList((path,)),
+            files=posix_paths((path,)),
         ),
         FrozenOrderedDict.of({path: source}),
     )
@@ -134,7 +134,7 @@ adapter = pd.TypeAdapter(Settings)
         Policy(
             configuration=PYTHON,
             standards="standards",
-            files=FrozenList((path,)),
+            files=posix_paths((path,)),
         ),
         FrozenOrderedDict.of({path: source}),
     )
@@ -155,7 +155,7 @@ reader = Reader(Settings)
         Policy(
             configuration=PYTHON,
             standards="standards",
-            files=FrozenList((path,)),
+            files=posix_paths((path,)),
         ),
         FrozenOrderedDict.of({path: source}),
     )

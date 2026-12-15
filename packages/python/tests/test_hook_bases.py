@@ -1,11 +1,11 @@
+from pathlib import PurePosixPath
 from typing import Final
 
 import pytest
 from checks.base.ast_grep import Match
 from checks.base.items import UNNAMED
-from std.collections import FrozenList, FrozenOrderedDict
-
 from standards_python.rules.hook_bases import OWN_HOOK_BASE, from_own_package
+from std.collections import FrozenList, FrozenOrderedDict
 
 PATH: Final = "src/app/shell/exporters.py"
 HOOK: Final = "@final\nclass CsvExporter({base}):\n    pass\n"
@@ -15,7 +15,7 @@ def kept(imports: str, *, base: str, rule: str = OWN_HOOK_BASE) -> bool:
     text = f"{imports}\n{HOOK.format(base=base)}"
     line = text.splitlines().index(f"class CsvExporter({base}):") + 1
     match = Match(
-        path=PATH,
+        path=PurePosixPath(PATH),
         line=line,
         column=len("class CsvExporter("),
         rule=rule,
