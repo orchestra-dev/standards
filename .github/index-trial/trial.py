@@ -49,13 +49,18 @@ def digest(path):
         return hashlib.file_digest(stream, "sha256").hexdigest()
 
 
+def interpreter(path):
+    probe = "import platform,sys; print(sys.implementation.name,platform.python_version(),sys.version,platform.machine(),sep=chr(10))"
+    return subprocess.check_output([path, "-I", "-S", "-c", probe], text=True)
+
+
 def save():
     files = files_in(json.loads((index / source_files[2]).read_text()))
     for key, path in files.items():
         target = bundle / key
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(path, target)
-    manifest.write_text(json.dumps({"identity": identity(), "files": {k: digest(p) for k,p in files.items()}}))
+    manifest.write_text(json.dumps({"identity": identity(), "tree_python": interpreter(index / "tree/venv/bin/python"), "files": {k: digest(p) for k,p in files.items()}}))
 
 
 def restore():
@@ -65,6 +70,11 @@ def restore():
     files = files_in(json.loads((bundle / "repo" / source_files[2]).read_text()))
     if {k: digest(bundle / k) for k in files} != data["files"]:
         raise ValueError("index manifest or content differs")
+    # A cold build prepares the tracked tree's interpreter as a side effect.
+    # Its build identity participates in every unit key, including workflows.
+    subprocess.run([".venv/bin/python", "-I", str(Path(__file__).with_name("tree_env.py"))], check=True)
+    if interpreter(index / "tree/venv/bin/python") != data["tree_python"]:
+        raise ValueError("tracked-tree interpreter differs")
     for key, dest in files.items():
         dest.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(bundle / key, dest)

@@ -31,7 +31,8 @@ jobs:
           TRIAL_TIMINGS: ${{ runner.temp }}/phases
         run: |
           mkdir "$TRIAL_TIMINGS"
-          uv run --frozen -q --all-packages --project checks python -I             ../harness/.github/index-trial/verify.py > "$RUNNER_TEMP/verify.log" || {
+          uv run --frozen -q --all-packages --project checks python -I \
+            ../harness/.github/index-trial/verify.py > "$RUNNER_TEMP/verify.log" || {
               tail -c 5000 "$RUNNER_TEMP/verify.log"
               exit 1
             }
@@ -100,7 +101,8 @@ jobs:
           TRIAL_TIMINGS: ${{ runner.temp }}/phases
         run: |
           mkdir "$TRIAL_TIMINGS"
-          uv run --frozen -q --all-packages --project checks python -I             ../harness/.github/index-trial/verify.py > "$RUNNER_TEMP/verify.log" || {
+          uv run --frozen -q --all-packages --project checks python -I \
+            ../harness/.github/index-trial/verify.py > "$RUNNER_TEMP/verify.log" || {
               tail -c 5000 "$RUNNER_TEMP/verify.log"
               exit 1
             }
