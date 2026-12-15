@@ -142,7 +142,7 @@ def runtime_versions(
                 message=f"{PYPROJECT}: fix: set tool.uv.required-version to an exact ==version"
             )
         )
-    versions = FrozenOrderedDict((
+    versions = FrozenOrderedDict[str, str]((
         ("UV", uv.removeprefix("==")),
         ("NODE", node.value.get("engines").get("node", "")),
         ("PYTHON", python),

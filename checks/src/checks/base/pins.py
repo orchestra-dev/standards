@@ -36,19 +36,19 @@ type PinName = Literal[
 ]
 
 
-NPM_TOOLS: Final = FrozenOrderedDict[PinName, str].of({
-    "CLOUDFLARE_OXLINT_CONFIG": "@cloudflare/oxlint-config",
-    "EFFECT": "effect",
-    "EFFECT_TSGO": "@effect/tsgo",
-    "JSCPD": "jscpd",
-    "KNIP": "knip",
-    "OXFMT": "oxfmt",
-    "OXLINT": "oxlint",
-    "OXLINT_TSGOLINT": "oxlint-tsgolint",
-    "STRYKER": "@stryker-mutator/core",
-    "TYPESCRIPT": "typescript",
-    "VITEST": "vitest",
-})
+NPM_TOOLS: Final = FrozenOrderedDict[PinName, str]((
+    ("CLOUDFLARE_OXLINT_CONFIG", "@cloudflare/oxlint-config"),
+    ("EFFECT", "effect"),
+    ("EFFECT_TSGO", "@effect/tsgo"),
+    ("JSCPD", "jscpd"),
+    ("KNIP", "knip"),
+    ("OXFMT", "oxfmt"),
+    ("OXLINT", "oxlint"),
+    ("OXLINT_TSGOLINT", "oxlint-tsgolint"),
+    ("STRYKER", "@stryker-mutator/core"),
+    ("TYPESCRIPT", "typescript"),
+    ("VITEST", "vitest"),
+))
 
 
 @final
