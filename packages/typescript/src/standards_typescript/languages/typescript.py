@@ -1298,7 +1298,7 @@ def compiler_scope(oxlint: OxlintRun) -> FrozenList[str] | Verdict:
         status = reported(oxlint, output=output, argv=(*compiler, flag))
         if status == NOT_STARTED:
             return NO_NODE
-        if status != 0:
+        elif status != 0:
             return shown_failure(context, check=oxlint.check, output=output)
     return FrozenList(path.as_posix() for path in scope.values())
 
