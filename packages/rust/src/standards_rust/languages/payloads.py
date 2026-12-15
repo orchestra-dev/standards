@@ -580,7 +580,7 @@ def effects(node: JsonValue) -> Iterator[Result[Effect, Malformed]]:
     if isinstance(node, list | tuple):
         for value in node:
             yield from effects(value)
-    if not isinstance(node, ReadableMapping):
+    if not isinstance(node, dict):
         return
     match node:
         case {"dyn_trait": payload}:

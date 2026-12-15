@@ -54,7 +54,7 @@ def violations(
     files: Iterable[File],
     *,
     scripts: OrderedSet[str],
-) -> OrderedSet[str]:
+) -> FrozenOrderedSet[str]:
     return FrozenOrderedSet(
         file.path.as_posix()
         for file in files
@@ -91,7 +91,7 @@ def shell_scripts(
     files: Iterable[File],
     *,
     shebangs: ReadableMapping[str, str],
-) -> OrderedSet[str]:
+) -> FrozenOrderedSet[str]:
     shebanged = FrozenOrderedSet(
         path for path, shebang in shebangs.items() if runs_in_shell(shebang)
     )
@@ -123,7 +123,7 @@ YAML_ADVICE: Final = (
 )
 
 
-def yaml_files(files: Iterable[File]) -> OrderedSet[str]:
+def yaml_files(files: Iterable[File]) -> FrozenOrderedSet[str]:
     paths = FrozenList(file.path for file in files)
     configs = FrozenOrderedSet(
         path.parent for path in paths if path.name in ast_grep.CONFIGS
@@ -160,10 +160,10 @@ def stale(
 @final
 @record
 class Flagged:
-    staged: OrderedSet[str]
-    unstaged: OrderedSet[str]
-    shells: OrderedSet[str]
-    yamls: OrderedSet[str]
+    staged: FrozenOrderedSet[str]
+    unstaged: FrozenOrderedSet[str]
+    shells: FrozenOrderedSet[str]
+    yamls: FrozenOrderedSet[str]
 
 
 def flagged(modes: Modes) -> Flagged:
