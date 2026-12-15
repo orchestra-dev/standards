@@ -22,13 +22,15 @@ from std.result import Ok
 lazy from checks.base.mutation import Candidate
 lazy from checks.plan.declaration import Context
 
-from standards_python.languages.coverage_context import coverage_context_stamp
+from standards_python.languages.coverage_context import (
+    HYPOTHESIS_PLUGIN,
+    coverage_context_stamp,
+)
 from standards_python.languages.pytest_recording_data import (
     RECORDING_OUTPUT,
     RECORDING_VERSION,
     TestRecording,
 )
-from standards_python.rules.commands import HYPOTHESIS_PLUGIN
 
 PLUGIN: Final = "standards_python.languages.pytest_recording"
 

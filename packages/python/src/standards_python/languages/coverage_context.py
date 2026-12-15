@@ -7,8 +7,9 @@ from checks.runtime.units import external_file
 from std.result import Ok
 lazy from checks.plan.declaration import Context
 
-from standards_python.rules.commands import HYPOTHESIS_PLUGIN
-
+HYPOTHESIS_PLUGIN: Final = str(
+    Path(__file__).parent / "hypothesis_plugin" / "standards_hypothesis.py",
+)
 CACHE_FORMAT: Final = "mutmut-3.10-coverage-1"
 
 

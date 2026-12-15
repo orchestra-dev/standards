@@ -24,22 +24,28 @@ def pytest_configure(config: pytest.Config) -> None:
 
     value: object = config.getoption(OPTION)
     profile = value if isinstance(value, str) else None
-    # Project conftests can register the same public names during collection.
-    prefix = "standards-" if profile is not None else ""
+    profile_namespace = "standards-" if profile is not None else ""
     base = settings(
         parent=settings.get_profile("default"),
         derandomize=True,
         database=None,
         deadline=200,
     )
-    settings.register_profile(f"{prefix}fast", parent=base, max_examples=50)
-    settings.register_profile(f"{prefix}full", parent=base, max_examples=1000)
     settings.register_profile(
-        f"{prefix}mutation", parent=base, max_examples=10, deadline=None
+        f"{profile_namespace}fast", parent=base, max_examples=50
+    )
+    settings.register_profile(
+        f"{profile_namespace}full", parent=base, max_examples=1000
+    )
+    settings.register_profile(
+        f"{profile_namespace}mutation",
+        parent=base,
+        max_examples=10,
+        deadline=None,
     )
     if profile is None:
         return
-    selected = prefix + profile
+    selected = profile_namespace + profile
     settings.load_profile(selected)
 
     select_options(config.option, name=selected)

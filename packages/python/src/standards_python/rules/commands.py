@@ -1,5 +1,5 @@
 from enum import Enum, auto
-from pathlib import Path, PurePosixPath
+from pathlib import PurePosixPath
 from typing import Final
 lazy from collections.abc import Iterable
 
@@ -22,13 +22,6 @@ MUTMUT_RUNNER: Final = str(
     PurePosixPath(__file__).parent.parent / "languages" / "mutmut_runner.py",
 )
 
-
-HYPOTHESIS_PLUGIN: Final = str(
-    Path(__file__).parent.parent
-    / "languages"
-    / "hypothesis_plugin"
-    / "standards_hypothesis.py",
-)
 PYTEST_RUN: Final = FrozenList((
     *UV_RUN,
     "python",

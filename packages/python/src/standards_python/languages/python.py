@@ -93,7 +93,10 @@ lazy from checks.runtime.package import Project
 lazy from checks.runtime.schemas import Decoders
 
 from standards_python.languages import profiles, units, unused
-from standards_python.languages.coverage_context import coverage_context_stamp
+from standards_python.languages.coverage_context import (
+    HYPOTHESIS_PLUGIN,
+    coverage_context_stamp,
+)
 from standards_python.languages.failure_overlap_checker import analyze_overlays
 from standards_python.languages.mutation_fates import (
     FILTERS,
@@ -193,7 +196,6 @@ from standards_python.rules.collection_returns import (
     without_duplicate_loop_findings,
 )
 from standards_python.rules.commands import (
-    HYPOTHESIS_PLUGIN,
     MUTMUT_RUNNER,
     PYTEST_RUN,
     RELEASE,
