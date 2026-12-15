@@ -296,6 +296,8 @@ def test_renaming_a_file_changes_only_its_file_rule_keys(root: Path) -> None:
         moved = f"rules {rule} project/lib.py"
         destination = f"rules {rule} project/renamed.py"
         untouched = f"rules {rule} project/app.py"
-        assert before[moved] != after[destination]
+        assert moved in before and destination in after
+        assert before.get(moved) != after.get(destination)
         assert moved not in after
-        assert before[untouched] == after[untouched]
+        assert untouched in before
+        assert before.get(untouched) == after.get(untouched)
