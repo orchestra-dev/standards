@@ -255,6 +255,4 @@ def called_side(use: Use) -> Side:
 def own_callers(taken: Snapshot, *, side: Side) -> Iterator[Entry]:
     if side != "tests":
         return iter(())
-    return FrozenList(
-        python_entries(taken, folder=folder_of(taken), side="sources")
-    )
+    return python_entries(taken, folder=folder_of(taken), side="sources")

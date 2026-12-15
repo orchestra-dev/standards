@@ -1465,7 +1465,7 @@ def scanned(
             report=report,
             files=chosen,
             owned=FrozenList(FrozenOrderedSet(map(package_of, files))),
-            shell=purity.shell_paths(loaded.value, paths=chosen),
+            shell=FrozenList(purity.shell_paths(loaded.value, paths=chosen)),
             role=role.value,
         ),
     )
@@ -1563,7 +1563,7 @@ def symbol_rules_judged(
 
 
 def bool_rules_judged(
-    context: Context, *, files: OrderedSequence[str]
+    context: Context, *, files: ReadableSequence[str]
 ) -> Result[Outcome, Malformed]:
     root = Path(context.project).absolute()
     declared = pyproject_loaded(context.project)
@@ -1747,7 +1747,7 @@ def vultured(
 
 def rules(context: Context) -> FrozenOrderedDict[str, Rule[SourceJudge]]:
     return FrozenOrderedDict.of({
-        "immutability": Rule(
+        "immutability": Rule[SourceJudge](
             judge=partial(
                 sourced,
                 judge=partial(
@@ -1757,26 +1757,28 @@ def rules(context: Context) -> FrozenOrderedDict[str, Rule[SourceJudge]]:
             ),
             units=units.SYMBOL_RULES,
         ),
-        "symbol-rules": Rule(
+        "symbol-rules": Rule[SourceJudge](
             judge=symbol_rules_judged, units=units.SYMBOL_RULES
         ),
-        "bool-rules": Rule(judge=bool_rules_judged, units=units.BOOLEAN_RULES),
-        "purity": Rule(judge=pure, units=units.purity(context)),
-        "structure": Rule(
+        "bool-rules": Rule[SourceJudge](
+            judge=bool_rules_judged, units=units.BOOLEAN_RULES
+        ),
+        "purity": Rule[SourceJudge](judge=pure, units=units.purity(context)),
+        "structure": Rule[SourceJudge](
             judge=partial(sourced, judge=structure.run),
             units=units.SOURCED,
         ),
-        GUARDED_VENDOR_CALLS: Rule(
+        GUARDED_VENDOR_CALLS: Rule[SourceJudge](
             judge=guarded_calls,
             units=units.guarded(context),
         ),
-        "unused": Rule(
+        "unused": Rule[SourceJudge](
             judge=partial(vultured, side="sources"),
             units=units.UNUSED,
             side="sources",
             tools=FrozenList(("VULTURE",)),
         ),
-        "unused-tests": Rule(
+        "unused-tests": Rule[SourceJudge](
             judge=partial(vultured, side="tests"),
             units=units.UNUSED,
             side="tests",

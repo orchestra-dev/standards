@@ -269,7 +269,7 @@ class Records:
         bound = (
             self.bound_arguments(fact, arguments_of(base), scope=outer)
             if isinstance(base, Subscript)
-            else FrozenOrderedDict()
+            else FrozenOrderedDict[str, str | None]()
         )
         return ClassScope(
             node=definition.node,
