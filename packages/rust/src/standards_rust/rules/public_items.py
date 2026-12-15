@@ -213,20 +213,26 @@ def located(entry: PublicEntry) -> PublicSpan | None:
 def item_of(
     entry: PublicEntry,
     *,
-    owner: str = "",
-    variant: type[PublicItem] = OrdinaryItem,
+    member: Member | None = None,
 ) -> PublicItem | None:
     span = located(entry)
     if span is None:
         return None
     begin, *_ = span.begin
     end, *_ = (*span.end, begin)
+    match member:
+        case TraitMember():
+            variant = TraitItem
+        case TupleMember():
+            variant = TupleField
+        case _:
+            variant = OrdinaryItem
     return variant(
         name=entry.name or "",
         path=PurePosixPath(span.filename),
         begin=begin,
         end=end,
-        owner=owner,
+        owner=member.owner if member is not None else "",
     )
 
 
@@ -304,17 +310,6 @@ def exported(entry: PublicEntry) -> bool:
     return public and declares(entry.inner)
 
 
-def member_item(member: Member, *, entry: PublicEntry) -> PublicItem | None:
-    match member:
-        case TraitMember():
-            variant = TraitItem
-        case TupleMember():
-            variant = TupleField
-        case _:
-            variant = OrdinaryItem
-    return item_of(entry, owner=member.owner, variant=variant)
-
-
 def public_items(index: Mapping[str, PublicEntry]) -> FrozenList[PublicItem]:
     owned = FrozenList(owned_items(index))
     nested = FrozenOrderedSet(str(member.identifier) for member in owned)
@@ -324,7 +319,7 @@ def public_items(index: Mapping[str, PublicEntry]) -> FrozenList[PublicItem]:
         if identifier not in nested and exported(entry)
     )
     inner = (
-        member_item(member, entry=entry)
+        item_of(entry, member=member)
         for member in owned
         if (entry := index.get(str(member.identifier))) is not None
     )

@@ -431,8 +431,6 @@ class CoverageRun:
         apply_config_invalidation: object = False,
         invalidate_stale_callers: object = True,
     ) -> None:
-        # These options are for mutmut's native loader. The coverage request
-        # supplies the adapter's loading policy.
         _ = (
             mutants_caught_by_type_checker,
             apply_config_invalidation,

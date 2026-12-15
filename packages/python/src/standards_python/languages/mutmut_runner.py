@@ -1,5 +1,4 @@
 import sys
-from collections import abc
 from collections.abc import (
     Callable,
     Container,
@@ -339,12 +338,6 @@ def install_cli_mutation(command: object, *, mutation: object) -> None:
     native.mutate_file_contents = mutation
 
 
-def native_set[T](values: abc.Set[T] | None) -> set[T] | None:
-    if values is None or isinstance(values, set):
-        return values
-    return set(values)
-
-
 def install_changes() -> None:
     native = file_mutation.mutate_file_contents
     combine = file_mutation.combine_mutations_to_source
@@ -352,14 +345,14 @@ def install_changes() -> None:
     def mutated(
         filename: str,
         code: str,
-        covered_lines: abc.Set[int] | None = None,
-        coverage_excluded_lines: abc.Set[int] | None = None,
+        covered_lines: set[int] | None = None,
+        coverage_excluded_lines: set[int] | None = None,
     ) -> MutatedFile:
         def combined(
             module: libcst.Module,
             mutations: Sequence[Mutation],
-            ignored_classes: abc.Set[str] | None = None,
-            ignored_functions: abc.Set[str] | None = None,
+            ignored_classes: set[str] | None = None,
+            ignored_functions: set[str] | None = None,
         ) -> MutatedFile:
             return captured_combination(
                 Path(filename),
@@ -367,8 +360,8 @@ def install_changes() -> None:
                 combine=lambda: combine(
                     module,
                     mutations,
-                    native_set(ignored_classes),
-                    native_set(ignored_functions),
+                    ignored_classes,
+                    ignored_functions,
                 ),
             )
 
@@ -377,8 +370,8 @@ def install_changes() -> None:
             return native(
                 filename,
                 code,
-                native_set(covered_lines),
-                native_set(coverage_excluded_lines),
+                covered_lines,
+                coverage_excluded_lines,
             )
         finally:
             file_mutation.combine_mutations_to_source = combine
@@ -397,15 +390,15 @@ def install() -> None:
     def create(
         filename: str,
         code: str,
-        covered_lines: abc.Set[int] | None = None,
-        coverage_excluded_lines: abc.Set[int] | None = None,
+        covered_lines: set[int] | None = None,
+        coverage_excluded_lines: set[int] | None = None,
     ) -> Generated:
         generated = Generated(
             *generate(
                 filename,
                 code,
-                native_set(covered_lines),
-                native_set(coverage_excluded_lines),
+                covered_lines,
+                coverage_excluded_lines,
             )
         )
         generated.mutations[:] = retained_mutations(
