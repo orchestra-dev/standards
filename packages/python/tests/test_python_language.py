@@ -341,7 +341,7 @@ def test_the_toolchain_is_the_uv_and_python_pins_whatever_is_installed(
     chain = LANGUAGE.toolchain(context(root))
     assert LANGUAGE.toolchain(faked(root, Fake(missing=MISSING))) == chain
     assert chain == (f"UV={PINS.UV} PYTHON={PINS.PYTHON}")
-    assert not LANGUAGE.packages(context(root))
+    assert FrozenList(LANGUAGE.packages(context(root))) == ()
 
 
 def test_a_workspace_member_is_locked_by_the_workspace_lock(root: Path) -> None:

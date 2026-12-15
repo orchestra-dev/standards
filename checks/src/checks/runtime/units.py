@@ -1129,7 +1129,7 @@ def test_id(subject: Subject, *, part: Part) -> str | None:
 
 def subjects_in(keyed: Iterable[Keyed]) -> Iterator[Subject]:
     for each in keyed:
-        if (unit := next(iter(each.keys), None)) is not None:
+        if unit := next(iter(each.keys), None):
             yield unit.subject
 
 

@@ -306,10 +306,10 @@ def declared_parts(
     *,
     given: ReadableSequence[str],
 ) -> OrderedSequence[Part] | None:
-    found = read_parts(shell)
-    if found is None or (parts := chosen(found, given=given)) is None:
+    if not (found := read_parts(shell)):
         return None
-    return FrozenList(parts)
+    parts = chosen(found, given=given)
+    return None if parts is None else FrozenList(parts)
 
 
 def pinned(verb: Verb, *, shell: Shell) -> Pins | None:
