@@ -31,6 +31,7 @@ from std.collections import (
     FrozenOrderedSet,
     OrderedMapping,
     OrderedSequence,
+    OrderedSet,
     ReadableSequence,
 )
 from std.record import record
@@ -223,7 +224,7 @@ class InvalidField(NamedTuple):
 @final
 class Records:
     def __init__(
-        self, kinds: SymbolKinds, *, decorators: FrozenOrderedSet[str]
+        self, kinds: SymbolKinds, *, decorators: OrderedSet[str]
     ) -> None:
         self.kinds = kinds
         self.decorators = RECORD_DECORATORS | decorators
@@ -255,7 +256,7 @@ class Records:
         return self.kinds.resolve(node, module=scope.owner.module)
 
     def inherits_value_base(
-        self, fact: SymbolFact | None, *, seen: FrozenOrderedSet[SymbolFact]
+        self, fact: SymbolFact | None, *, seen: OrderedSet[SymbolFact]
     ) -> bool:
         if (
             (known := qualified(fact) in VALUE_BASES)
@@ -408,7 +409,11 @@ class Records:
                 return None
 
     def bound_arguments(
-        self, fact: SymbolFact, arguments: ReadableSequence[expr], *, scope: Scope
+        self,
+        fact: SymbolFact,
+        arguments: ReadableSequence[expr],
+        *,
+        scope: Scope,
     ) -> OrderedMapping[str, str | None]:
         if fact in scope.seen or qualified(fact) in FROZEN_GENERICS:
             return FrozenOrderedDict()
@@ -566,7 +571,7 @@ def findings(
     tree: Module,
     *,
     kinds: SymbolKinds,
-    decorators: FrozenOrderedSet[str] = NO_DECORATORS,
+    decorators: OrderedSet[str] = NO_DECORATORS,
 ) -> Iterator[Finding]:
     records = Records(kinds, decorators=decorators)
     for node in walk(tree):

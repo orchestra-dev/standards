@@ -23,6 +23,7 @@ from mutmut.configuration import config, get_mutants_dir
 from mutmut.mutation import file_mutation
 from mutmut.mutation.data import SourceFileMutationData
 from mutmut.mutation.file_mutation import (
+    MODULE_STATEMENT,
     MutatedFile,
     Mutation,
 )
@@ -285,6 +286,46 @@ def write_changes(path: Path, *, document: str) -> None:
     _ = temporary.replace(report)
 
 
+type Arrangement = tuple[
+    Iterable[MODULE_STATEMENT],
+    Iterable[MODULE_STATEMENT],
+    Iterable[MODULE_STATEMENT],
+    Iterable[str],
+]
+type Arrange[T: Arrangement] = Callable[
+    [libcst.FunctionDef, Iterable[Mutation], str | None], T
+]
+
+
+def recording_arrangement[T: Arrangement](
+    original: Arrange[T],
+    *,
+    source: Path,
+    module: libcst.Module,
+    record: Callable[[Iterable[tuple[str, Change]]], None],
+) -> Arrange[T]:
+    positions = MetadataWrapper(module, unsafe_skip_copy=True).resolve(
+        PositionProvider
+    )
+
+    def arranged(
+        function: libcst.FunctionDef,
+        mutants: Iterable[Mutation],
+        class_name: str | None,
+    ) -> T:
+        group = (*mutants,)
+        arrangement = original(function, group, class_name)
+        _, _, _, names = arrangement
+        record(
+            (get_mutant_name(source, name), change)
+            for name, item in zip(names, group, strict=True)
+            if (change := recorded_change(module, item, positions=positions))
+        )
+        return arrangement
+
+    return arranged
+
+
 def captured_combination(
     source: Path,
     module: libcst.Module,
@@ -292,27 +333,10 @@ def captured_combination(
     combine: Callable[[], MutatedFile],
 ) -> MutatedFile:
     original = file_mutation.function_trampoline_arrangement
-    positions = MetadataWrapper(module, unsafe_skip_copy=True).resolve(
-        PositionProvider
-    )
     records = dict[str, Change]()
-
-    def arranged(
-        function: libcst.FunctionDef,
-        mutants: Iterable[Mutation],
-        class_name: str | None,
-    ):
-        group = (*mutants,)
-        arrangement = original(function, group, class_name)
-        _, _, _, names = arrangement
-        records.update(
-            (get_mutant_name(source, name), change)
-            for name, item in zip(names, group, strict=True)
-            if (change := recorded_change(module, item, positions=positions))
-        )
-        return arrangement
-
-    file_mutation.function_trampoline_arrangement = arranged
+    file_mutation.function_trampoline_arrangement = recording_arrangement(
+        original, source=source, module=module, record=records.update
+    )
     try:
         output = combine()
     finally:
@@ -330,12 +354,6 @@ def install_cli_mutation(command: object, *, mutation: object) -> None:
     native.mutate_file_contents = mutation
 
 
-def native_set[T](values: Iterable[T] | None) -> set[T] | None:
-    if values is None or isinstance(values, set):
-        return values
-    return set(values)
-
-
 def install_changes() -> None:
     native = file_mutation.mutate_file_contents
     combine = file_mutation.combine_mutations_to_source
@@ -343,14 +361,14 @@ def install_changes() -> None:
     def mutated(
         filename: str,
         code: str,
-        covered_lines: Iterable[int] | None = None,
-        coverage_excluded_lines: Iterable[int] | None = None,
+        covered_lines: set[int] | None = None,
+        coverage_excluded_lines: set[int] | None = None,
     ) -> MutatedFile:
         def combined(
             module: libcst.Module,
             mutations: Iterable[Mutation],
-            ignored_classes: Iterable[str] | None = None,
-            ignored_functions: Iterable[str] | None = None,
+            ignored_classes: set[str] | None = None,
+            ignored_functions: set[str] | None = None,
         ) -> MutatedFile:
             return captured_combination(
                 Path(filename),
@@ -358,8 +376,8 @@ def install_changes() -> None:
                 combine=lambda: combine(
                     module,
                     (*mutations,),
-                    native_set(ignored_classes),
-                    native_set(ignored_functions),
+                    ignored_classes,
+                    ignored_functions,
                 ),
             )
 
@@ -368,8 +386,8 @@ def install_changes() -> None:
             return native(
                 filename,
                 code,
-                native_set(covered_lines),
-                native_set(coverage_excluded_lines),
+                covered_lines,
+                coverage_excluded_lines,
             )
         finally:
             file_mutation.combine_mutations_to_source = combine
@@ -388,15 +406,15 @@ def install() -> None:
     def create(
         filename: str,
         code: str,
-        covered_lines: Iterable[int] | None = None,
-        coverage_excluded_lines: Iterable[int] | None = None,
+        covered_lines: set[int] | None = None,
+        coverage_excluded_lines: set[int] | None = None,
     ) -> Generated:
         generated = Generated(
             *generate(
                 filename,
                 code,
-                native_set(covered_lines),
-                native_set(coverage_excluded_lines),
+                covered_lines,
+                coverage_excluded_lines,
             )
         )
         generated.mutations[:] = retained_mutations(
