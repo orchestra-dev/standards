@@ -5,6 +5,15 @@ import pytest
 from checks.base.git_index import File
 from checks.base.package_json import PackageManifest
 from standards_testkit.helpers import manifests
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    ReadableMapping,
+    ReadableSequence,
+)
+from std.result import Err, Ok, Result
+from std.schema import Malformed
+
 from standards_typescript.rules.format_scopes import (
     member_manifests,
     owner,
@@ -12,9 +21,6 @@ from standards_typescript.rules.format_scopes import (
     scopes,
     workspace_format,
 )
-from std.collections import FrozenList, FrozenOrderedDict, ReadableMapping, ReadableSequence
-from std.result import Err, Ok, Result
-from std.schema import Malformed
 
 MEMBERS: Final = ("packages/a/package.json", "packages/b/package.json")
 PATHS: Final = (

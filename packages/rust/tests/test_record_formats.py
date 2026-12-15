@@ -1,8 +1,9 @@
 import pytest
-from standards_rust.rules.policy import bound_path, record_lines
-from standards_rust.rules.sources import named_children, parse
 from std.collections import FrozenList, FrozenOrderedDict, ReadableSequence
 from tree_sitter import Node
+
+from standards_rust.rules.policy import bound_path, record_lines
+from standards_rust.rules.sources import named_children, parse
 
 
 @pytest.mark.parametrize(

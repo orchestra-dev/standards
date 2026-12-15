@@ -2,11 +2,11 @@ from pathlib import PurePosixPath
 from typing import Final
 
 import pytest
-from checks.base.values import Finding
 from standards_testkit.fixes import assert_findings_name_the_fix
 from standards_testkit.helpers import load
 from std.collections import FrozenList, FrozenOrderedDict, ReadableMapping
 
+from checks.base.values import Finding
 from tests.texts import workflows_run
 
 STANDARDS: Final = ".github/workflows/standards.yml"

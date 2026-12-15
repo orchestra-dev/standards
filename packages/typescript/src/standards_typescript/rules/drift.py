@@ -17,7 +17,13 @@ from checks.rules.repository.drift import (
     recorded,
     refusal,
 )
-from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet, OrderedMapping, ReadableMapping
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    FrozenOrderedSet,
+    OrderedMapping,
+    ReadableMapping,
+)
 from std.record import record
 from std.result import Err, Ok, Result, collected
 from std.schema import JsonValue, Malformed

@@ -15,6 +15,8 @@ from checks.plan.declaration import (
 )
 from checks.plan.selection import Selection
 from checks.runtime.git import worktree
+from std.collections import FrozenList, FrozenOrderedDict, ReadableCollection
+
 from standards_testkit.fakes import ABSENT, PASS, check, installed
 from standards_testkit.helpers import PINS, ok
 from standards_testkit.runner import (
@@ -34,7 +36,6 @@ from standards_testkit.runner import (
     started,
     write,
 )
-from std.collections import FrozenList, FrozenOrderedDict, ReadableCollection
 
 FAIL: Final = Command(argv=FrozenList(("fail",)))
 

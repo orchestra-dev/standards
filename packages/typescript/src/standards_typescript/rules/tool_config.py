@@ -8,7 +8,12 @@ lazy from collections.abc import Iterable
 from checks.base.exceptions import ExceptionEntry, Exceptions
 from checks.base.schema import EMPTY_MAPPING, Schema
 from checks.base.values import Outcome, absolute
-from std.collections import FrozenList, FrozenOrderedDict, OrderedMapping, ReadableMapping
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    OrderedMapping,
+    ReadableMapping,
+)
 from std.record import record
 from std.result import Err, Ok, Result, collected
 from std.schema import JsonValue, Malformed

@@ -3,15 +3,6 @@ from typing import Final
 
 from checks.base.schema import EMPTY_MAPPING
 from checks.base.values import Outcome
-from standards_rust.rules.core_crates import (
-    BUILDS_NO_STD,
-    NO_POINTER,
-    TESTS_ONLY,
-    UNCONDITIONAL,
-    libraries,
-    run,
-    sources_of,
-)
 from standards_testkit.fixes import assert_findings_name_the_fix
 from standards_testkit.helpers import entry, excepted, ok
 from std.collections import (
@@ -21,6 +12,15 @@ from std.collections import (
     ReadableSequence,
 )
 
+from standards_rust.rules.core_crates import (
+    BUILDS_NO_STD,
+    NO_POINTER,
+    TESTS_ONLY,
+    UNCONDITIONAL,
+    libraries,
+    run,
+    sources_of,
+)
 from tests.texts import core_run, read_metadata
 
 ROOT: Final = "C:\\work"

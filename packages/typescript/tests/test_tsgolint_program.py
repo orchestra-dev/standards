@@ -5,9 +5,10 @@ lazy from pathlib import Path
 
 import pytest
 from standards_testkit.helpers import decode_json
-from standards_typescript.languages.tsgolint import launched, read
 from std.collections import FrozenList, FrozenOrderedDict
 from std.schema import JsonValue
+
+from standards_typescript.languages.tsgolint import launched, read
 
 
 @pytest.fixture

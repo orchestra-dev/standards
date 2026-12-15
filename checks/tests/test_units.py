@@ -1,5 +1,3 @@
-from checks.base.values import Finding
-from checks.runtime.units import by_place
 from hypothesis import given, strategies
 from std.collections import (
     FrozenList,
@@ -7,6 +5,9 @@ from std.collections import (
     ReadableMapping,
     ReadableSequence,
 )
+
+from checks.base.values import Finding
+from checks.runtime.units import by_place
 
 
 def at_path(finding: Finding) -> tuple[Finding, FrozenList[str]]:

@@ -6,7 +6,13 @@ lazy from collections.abc import Iterable
 from checks.base import values
 from checks.base.mutation import Tally
 from checks.base.values import Outcome, matches
-from std.collections import FrozenList, FrozenOrderedDict, OrderedSequence, ReadableMapping, ReadableSequence
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    OrderedSequence,
+    ReadableMapping,
+    ReadableSequence,
+)
 from std.record import record
 lazy from checks.plan.declaration import Definition
 

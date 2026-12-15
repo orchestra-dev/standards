@@ -4,7 +4,6 @@ from typing import Final
 import pytest
 from checks.base.schema import EMPTY_MAPPING
 from checks.base.values import Finding, Outcome
-from standards_rust.rules.evidence import NextestRun, mutation_run
 from standards_testkit.helpers import entry, excepted, ok
 from std.collections import (
     FrozenList,
@@ -13,6 +12,7 @@ from std.collections import (
     ReadableSequence,
 )
 
+from standards_rust.rules.evidence import NextestRun, mutation_run
 from tests.texts import flaky_run, mutants_run, nextest_run
 
 

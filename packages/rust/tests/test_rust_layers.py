@@ -2,7 +2,6 @@ from json import dumps
 from typing import Final
 
 from checks.base.values import Outcome
-from standards_rust.rules.layering import UNLISTED, Layers
 from standards_testkit.fixes import assert_lines_name_the_fix
 from std.collections import (
     FrozenList,
@@ -11,6 +10,7 @@ from std.collections import (
     ReadableSequence,
 )
 
+from standards_rust.rules.layering import UNLISTED, Layers
 from tests.texts import layered, layers_run
 
 CORELESS: Final = (

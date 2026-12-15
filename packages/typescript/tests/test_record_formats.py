@@ -1,12 +1,13 @@
 import pytest
+from std.collections import FrozenList, ReadableSequence
+from tree_sitter import Parser
+
 from standards_typescript.rules.policy import (
     TYPESCRIPT,
     node_text,
     parse,
     record_lines,
 )
-from std.collections import FrozenList, ReadableSequence
-from tree_sitter import Parser
 
 
 @pytest.mark.parametrize(
