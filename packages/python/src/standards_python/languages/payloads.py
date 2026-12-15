@@ -107,7 +107,7 @@ class StandardsTable(TypedDict, total=False, extra_items=TomlValue):
     interfaces: FrozenList[str]
     pure: FrozenList[str]
     role: ProjectRole
-    record_decorators: Sequence[str]
+    record_decorators: FrozenList[str]
 
 
 class ToolTables(TypedDict, total=False, extra_items=TomlValue):

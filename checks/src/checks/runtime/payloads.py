@@ -175,8 +175,8 @@ def command_check_table(fields: CommandCheckFields) -> CommandCheckTable:
         name=fields.get("name"),
         command=optional(fields.get("command")),
         tools=optional(fields.get("tools", ())),
-        reads=places(fields.get("reads", ())),
-        paths=places(fields.get("paths", ())),
+        reads=places(fields.get("reads", FrozenList[str]())),
+        paths=places(fields.get("paths", FrozenList[str]())),
         packages=optional(fields.get("packages", ())),
         unknown=FrozenList(
             key for key in fields if key not in COMMAND_CHECK_KEYS
@@ -224,11 +224,11 @@ class PackageDocument(TypedDict, total=False, extra_items=JsonValue):
 
 
 def workspace_patterns(
-    workspaces: Iterable[str] | WorkspacePackages,
+    workspaces: FrozenList[str] | WorkspacePackages,
 ) -> FrozenList[str]:
-    if isinstance(workspaces, dict):
-        return FrozenList(workspaces.get("packages", ()))
-    return FrozenList(workspaces)
+    if isinstance(workspaces, FrozenList):
+        return workspaces
+    return workspaces.get("packages", FrozenList[str]())
 
 
 def package_manifest(document: PackageDocument) -> PackageManifest:
@@ -236,7 +236,7 @@ def package_manifest(document: PackageDocument) -> PackageManifest:
     return PackageManifest(
         name=document.get("name"),
         layer=standards.get("layer"),
-        workspaces=workspace_patterns(document.get("workspaces", ())),
+        workspaces=workspace_patterns(document.get("workspaces", FrozenList[str]())),
         imports=document.get("imports") or FrozenOrderedDict(),
         dependencies=document.get("dependencies") or FrozenOrderedDict(),
         dev_dependencies=document.get("devDependencies") or FrozenOrderedDict(),

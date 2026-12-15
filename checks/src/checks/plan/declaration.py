@@ -225,7 +225,7 @@ class Rule[Judge]:
 
 
 @final
-@stateful
+@record
 class CheckOptions:
     toolchain: Toolchain = Toolchain.SYSTEM
     jobs: JobAllocation = JobAllocation.SINGLE
@@ -233,7 +233,7 @@ class CheckOptions:
 
 
 @final
-@record
+@stateful
 class Check:
     name: str
     run: Command | Step | Whole | PerDefinition | Verdict
@@ -252,11 +252,9 @@ class Check:
             self.checkers,
             self.units,
             self.tools,
-            self.toolchain,
+            self.options,
             self.shipped,
             self.side,
-            self.jobs,
-            self.timing,
             self.fix,
         ))
 

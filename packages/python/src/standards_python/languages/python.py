@@ -73,6 +73,7 @@ from checks.runtime.process import appended, invoked, kept, removed
 from checks.runtime.runner import log_of
 from checks.runtime.temp import TMPDIR
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+lazy from std.collections import OrderedSequence
 from std.record import record
 from std.result import Err, Ok, Result
 from std.schema import Malformed
