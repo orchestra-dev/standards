@@ -106,7 +106,7 @@ def test_work_selects_protocol_string_mutants_without_kept_fates(
         )
 
     membership: EffectiveCoverage = FrozenOrderedDict((
-        ("app.x_f", ("tests/test_app.py::test_value",)),
+        ("app.x_f", FrozenList(("tests/test_app.py::test_value",))),
     ))
     work = ok(
         mutation_work(
@@ -187,7 +187,7 @@ def test_recorded_membership_never_proves_unseen_functions() -> None:
         verified_membership(
             ("app.x_f__mutmut_1", "app.x_g__mutmut_1"),
             native=None,
-            recorded=FrozenOrderedDict((("app.x_f", ()),)),
+            recorded=FrozenOrderedDict((("app.x_f", FrozenList[str]()),)),
         )
         is None
     )

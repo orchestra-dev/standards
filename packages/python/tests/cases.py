@@ -1,11 +1,9 @@
 from pathlib import Path, PurePosixPath
 from typing import Final
-lazy from collections.abc import Mapping
 
-from checks.base.schema import EMPTY_MAPPING
 from standards_testkit.catalogued import Case, Found, fixture_files
 from standards_testkit.recordings import recorded
-from std.collections import FrozenList, FrozenOrderedDict
+from std.collections import FrozenList, FrozenOrderedDict, OrderedMapping
 
 CORE: Final = "src/tally/core.py"
 SHELL: Final = "src/tally/shell.py"
@@ -376,7 +374,7 @@ SCANS: Final = FrozenList(("ast-grep-0.jsonl", "ast-grep-1.jsonl"))
 def case(
     rule: str,
     check: str,
-    files: Mapping[str, str],
+    files: OrderedMapping[str, str],
     *findings: Found,
     record: str = "",
 ) -> Case:
@@ -421,7 +419,7 @@ CASES: Final = FrozenList((
         FrozenOrderedDict.of({CORE: EFFECT_IMPORT + HEAD}),
         Found(rule="PUR001:os", path=PurePosixPath(CORE), line=1),
     ),
-    case("PUR001:os", "purity", EMPTY_MAPPING),
+    case("PUR001:os", "purity", FrozenOrderedDict()),
     case(
         "PUR001:pydantic",
         "purity",
@@ -557,7 +555,7 @@ CASES: Final = FrozenList((
         Found(rule="F401", path=PurePosixPath(CORE), line=1),
         record="unused-import",
     ),
-    case("F401", "lint", EMPTY_MAPPING, record="no-unused-import"),
+    case("F401", "lint", FrozenOrderedDict(), record="no-unused-import"),
     case(
         "F401",
         "lint",
@@ -617,7 +615,7 @@ CASES: Final = FrozenList((
         FrozenOrderedDict.of({CORE: COMMENTED + HEAD}),
         Found(rule="comment", path=PurePosixPath(CORE), line=1),
     ),
-    case("comment", "exceptions", EMPTY_MAPPING),
+    case("comment", "exceptions", FrozenOrderedDict()),
     case(
         "record-format",
         "exceptions",
@@ -635,14 +633,14 @@ CASES: Final = FrozenList((
         FrozenOrderedDict.of({SCRIPT: SHEBANG}),
         Found(rule="mode", path=PurePosixPath(SCRIPT)),
     ),
-    case("mode", "mode", EMPTY_MAPPING),
+    case("mode", "mode", FrozenOrderedDict()),
     case(
         "shell-script",
         "mode",
         FrozenOrderedDict.of({SHELL_FILE: ECHO}),
         Found(rule="shell-script", path=PurePosixPath(SHELL_FILE)),
     ),
-    case("shell-script", "mode", EMPTY_MAPPING),
+    case("shell-script", "mode", FrozenOrderedDict()),
     case(
         "yaml-config",
         "mode",
@@ -683,5 +681,5 @@ CASES: Final = FrozenList((
         FrozenOrderedDict.of({PYPROJECT: without_profile()}),
         Found(rule=ADDOPTS, path=PurePosixPath(PYPROJECT)),
     ),
-    case(ADDOPTS, "exceptions", EMPTY_MAPPING),
+    case(ADDOPTS, "exceptions", FrozenOrderedDict()),
 ))

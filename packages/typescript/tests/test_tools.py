@@ -1,6 +1,7 @@
 from pathlib import Path
 from re import search
 from typing import Final, Literal, final
+lazy from collections.abc import Iterator
 
 import pytest
 from checks.plan.declaration import Finished, Invocation
@@ -9,22 +10,21 @@ from checks.runtime.pins import RUNTIME, unpinned
 from standards_testkit import shells
 from standards_testkit.helpers import PINS, STANDARDS, decode_json, ok
 from standards_testkit.worktrees import write
+from standards_typescript.languages import typescript
 from std.collections import FrozenList, FrozenOrderedDict
 from std.record import record
 lazy from checks.base.sides import Language
-
-from standards_typescript.languages import typescript
 
 FIXTURE: Final = (
     STANDARDS / "packages/typescript/config/fixtures/compliant"
 ).as_posix()
 
 
-def pins_checked(language: Language) -> FrozenList[str]:
+def pins_checked(language: Language) -> Iterator[str]:
     loaded = languages().get(language)
     assert loaded is not None
     declared = ok(ok(loaded()).tools(STANDARDS.as_posix(), project=FIXTURE))
-    return FrozenList(tool.pin for tool in (*RUNTIME, *declared))
+    return (tool.pin for tool in (*RUNTIME, *declared))
 
 
 def test_every_declared_tool_names_a_pin_of_tools_env() -> None:
@@ -70,7 +70,7 @@ STRYKER: Final = (
 
 
 def test_the_run_checks_the_pins_of_every_tool() -> None:
-    assert pins_checked("typescript") == (
+    assert FrozenList(pins_checked("typescript")) == (
         "UV",
         "PYTHON",
         "NODE",

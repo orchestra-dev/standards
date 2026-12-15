@@ -5,7 +5,12 @@ lazy from collections.abc import Iterator
 from checks.base.modules import module_name
 from checks.base.schema import EMPTY_MAPPING
 from checks.runtime import schemas
-from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    FrozenOrderedSet,
+    OrderedMapping,
+)
 from std.schema import FrozenJsonValue, TomlValue
 lazy from checks.runtime.schemas import Decode
 lazy from std.collections import OrderedSequence
@@ -158,7 +163,7 @@ class LockDocument(TypedDict, total=False, extra_items=TomlValue):
     package: FrozenList[LockPackageTable]
 
 
-def ignores(table: FrozenOrderedDict[str, FrozenList[str]] | None) -> Ignores:
+def ignores(table: OrderedMapping[str, FrozenList[str]] | None) -> Ignores:
     return FrozenOrderedDict(
         (glob, FrozenList(rules))
         for glob, rules in (table or EMPTY_MAPPING).items()

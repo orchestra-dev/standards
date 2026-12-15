@@ -11,16 +11,21 @@ from checks.languages.shared import policy_judged
 from checks.rules.repository import policy
 from checks.runtime import schemas
 from standards_testkit.helpers import STANDARDS, excepted, ok, posix_paths
-from std.collections import FrozenList, FrozenOrderedDict, ReadableMapping
+from standards_typescript.languages import payloads, typescript
+from standards_typescript.rules import knip, staleness, tool_output
+from standards_typescript.rules.drift import oxlint_validate
+from standards_typescript.rules.staleness import Audit, LintAudit, LintRule
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    FrozenOrderedSet,
+    ReadableMapping,
+)
 from std.decode import decoded_json
 from std.result import Err, Ok, Result, collected
 from std.schema import Malformed
 lazy from standards_testkit.catalogued import Case, Recorded
 
-from standards_typescript.languages import payloads, typescript
-from standards_typescript.rules import knip, staleness, tool_output
-from standards_typescript.rules.drift import oxlint_validate
-from standards_typescript.rules.staleness import Audit, LintAudit
 from tests import texts
 from tests.cases import SCANS
 
@@ -53,7 +58,7 @@ def text(case: Case, name: str) -> str:
 def audit(case: Case, report: str, scope: str) -> Audit:
     return Audit(
         report=typescript.read_lint_report(text(case, report)),
-        scope=typescript.listed_paths(text(case, scope)),
+        scope=FrozenOrderedSet(typescript.listed_paths(text(case, scope))),
     )
 
 
@@ -73,6 +78,7 @@ def lint_audit(case: Case, project: Project) -> Result[Outcome, Malformed]:
         if imported
         else None,
         untyped_rules=payloads.decode_lint_rules(rules.output)
+        >> FrozenList[LintRule]
         if rules
         else None,
     )

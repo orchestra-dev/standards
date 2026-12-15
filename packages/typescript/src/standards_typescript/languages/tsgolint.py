@@ -1,6 +1,7 @@
 import sys
 from pathlib import Path, PurePosixPath
 from typing import Literal, NotRequired, TextIO, TypedDict
+lazy from collections.abc import Iterator
 
 from checks.runtime import process
 from std.collections import (
@@ -95,8 +96,8 @@ def headless_of(payload: HeadlessPayload) -> Headless:
     )
 
 
-def resolved_files(config: ResolvedConfig) -> FrozenList[PurePosixPath]:
-    return FrozenList(map(PurePosixPath, config.get("files", ())))
+def resolved_files(config: ResolvedConfig) -> Iterator[PurePosixPath]:
+    return map(PurePosixPath, config.get("files", ()))
 
 
 def read(path: str) -> str | None:
@@ -126,7 +127,8 @@ def overlaid(
                     original=compiler,
                     included=included,
                     resolved=decoded_json(resolved, ResolvedConfig)
-                    >> resolved_files,
+                    >> resolved_files
+                    >> FrozenList[PurePosixPath],
                     cwd=cwd,
                 ),
             )

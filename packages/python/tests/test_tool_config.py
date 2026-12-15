@@ -1,5 +1,5 @@
 from json import dumps
-lazy from collections.abc import Mapping, Sequence
+lazy from collections.abc import Iterable
 
 from checks.base.schema import EMPTY_MAPPING
 from checks.base.values import Outcome, matches
@@ -11,9 +11,15 @@ from standards_testkit.helpers import (
     load,
     ok,
 )
-from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    FrozenOrderedSet,
+    OrderedMapping,
+)
 from std.result import Err, Ok
 from std.schema import JsonValue, Malformed
+lazy from std.collections import ReadableMapping
 
 from standards_python.languages.payloads import RuffTable, ruff
 from standards_python.rules import tool_config
@@ -46,9 +52,9 @@ executionEnvironments = [{ root = "src", pythonVersion = "3.15" }]
 
 
 def ruff_ignores(
-    texts: Mapping[str, str],
-    shell: Sequence[str] = (),
-) -> Mapping[str, FrozenList[str]]:
+    texts: ReadableMapping[str, str],
+    shell: Iterable[str] = (),
+) -> OrderedMapping[str, FrozenList[str]]:
     line = ruff_config(excepted(texts).entries, shell=shell)
     return ruff(
         decode_toml(line, schema=RuffTable),
@@ -144,9 +150,9 @@ def test_basedpyright_names_the_standard_it_cannot_read() -> None:
     assert tool_config.basedpyright_config(
         "std.toml",
         pyproject=Err(Malformed(message="bad")),
-        extra_paths=(),
+        extra_paths=FrozenList(),
     ) == Err(Malformed(message="std.toml: bad"))
-    assert basedpyright_config("std.toml", "", ()) == Err(
+    assert basedpyright_config("std.toml", "", FrozenList()) == Err(
         Malformed(message="std.toml: missing tool.basedpyright"),
     )
 

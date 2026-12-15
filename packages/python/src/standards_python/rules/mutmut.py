@@ -13,6 +13,7 @@ from std.collections import (
     OrderedMapping,
     OrderedSequence,
     ReadableMapping,
+    ReadableSequence,
 )
 from std.record import record
 from std.result import Err, Ok, Result, collected
@@ -287,7 +288,7 @@ def failing_findings(score: FunctionScore) -> FrozenList[values.Finding]:
     )
 
 
-def mutmut_outcome(scores: OrderedSequence[FunctionScore]) -> Outcome:
+def mutmut_outcome(scores: ReadableSequence[FunctionScore]) -> Outcome:
     return Outcome(
         survivors=FrozenOrderedDict(
             (score.definition.scope, score.tally.survived)
@@ -306,7 +307,7 @@ def mutmut_outcome(scores: OrderedSequence[FunctionScore]) -> Outcome:
 
 
 def function_findings(
-    scores: OrderedSequence[FunctionScore],
+    scores: ReadableSequence[FunctionScore],
 ) -> FrozenOrderedDict[str, FrozenList[values.Finding]]:
     return FrozenOrderedDict(
         (score.definition.scope, failing_findings(score)) for score in scores

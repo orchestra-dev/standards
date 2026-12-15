@@ -4,7 +4,7 @@ from itertools import islice
 from pathlib import Path, PurePosixPath
 from typing import Final, final
 lazy from ast import Module, expr
-lazy from collections.abc import Iterator, Mapping, Sequence
+lazy from collections.abc import Iterable, Iterator
 
 from checks.languages.judging import texts
 from librarian.shell.infrastructure.python_sources import MissingTypeStubsError
@@ -18,7 +18,7 @@ from std.record import record, stateful
 from std.result import Err, Ok, Result
 from std.schema import Malformed
 lazy from checks.plan.declaration import Context
-lazy from std.collections import OrderedSet
+lazy from std.collections import OrderedMapping, OrderedSequence, OrderedSet
 
 from standards_python.languages.sourced import (
     PYPROJECT,
@@ -111,7 +111,9 @@ def retained_api(item: RuffViolation, *, policy: ApiPolicy) -> bool:
     )
 
 
-def offset(item: RuffViolation, *, lines: Mapping[int, str]) -> Point | None:
+def offset(
+    item: RuffViolation, *, lines: OrderedMapping[int, str]
+) -> Point | None:
     match item.line, item.column:
         case int() as row, int() as column if (
             column > 0 and (line := lines.get(row)) is not None
@@ -123,7 +125,7 @@ def offset(item: RuffViolation, *, lines: Mapping[int, str]) -> Point | None:
 
 
 def pickle_imports(
-    tree: Sequence[Import | ImportFrom],
+    tree: Iterable[Import | ImportFrom],
 ) -> FrozenList[PickleImport]:
     return FrozenList(
         PickleImport(
@@ -145,8 +147,8 @@ def pickle_imports(
 def matching_import(
     item: RuffViolation,
     *,
-    imports: Sequence[PickleImport],
-    lines: Mapping[int, str],
+    imports: Iterable[PickleImport],
+    lines: OrderedMapping[int, str],
 ) -> PickleImport | None:
     point = offset(item, lines=lines)
     return (
@@ -213,14 +215,14 @@ def pickle_references(
 def redundant_import(
     origin: PickleImport,
     *,
-    banned: Mapping[Point, str],
+    banned: OrderedMapping[Point, str],
     role: ProjectRole | None,
 ) -> bool:
     return role == "runtime" or banned.get(origin.start) == origin.module
 
 
 def excluded_security(
-    findings: Sequence[RuffViolation],
+    findings: OrderedSequence[RuffViolation],
     *,
     role: ProjectRole | None,
     source: RuffSource,
@@ -273,7 +275,7 @@ def excluded_security(
 
 
 def excluded_booleans(
-    findings: Sequence[RuffViolation],
+    findings: OrderedSequence[RuffViolation],
     *,
     source: RuffSource,
 ) -> Iterator[RuffViolation]:
@@ -300,7 +302,7 @@ def excluded_booleans(
 
 
 def excluded_findings(
-    findings: Sequence[RuffViolation],
+    findings: OrderedSequence[RuffViolation],
     *,
     path: PurePosixPath,
     root: Path,
@@ -342,7 +344,7 @@ def finding_path(item: RuffViolation) -> PurePosixPath:
 
 def scoped_findings(
     context: Context,
-    found: Sequence[RuffViolation],
+    found: OrderedSequence[RuffViolation],
     *,
     policy: ApiPolicy,
     probe: Probe,
@@ -364,11 +366,11 @@ def scoped_findings(
 
 
 def policy_findings(
-    found: Sequence[RuffViolation],
+    found: OrderedSequence[RuffViolation],
     *,
     policy: ApiPolicy,
     root: Path,
-    sources: Mapping[PurePosixPath, str],
+    sources: OrderedMapping[PurePosixPath, str],
     probe: Probe,
 ) -> FrozenList[RuffViolation]:
     files = grouped(

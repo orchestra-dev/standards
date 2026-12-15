@@ -1,6 +1,5 @@
 from json import dumps
 from typing import Final
-lazy from collections.abc import Mapping
 
 import pytest
 from checks.base.exceptions import RULES
@@ -8,6 +7,7 @@ from checks.base.schema import EMPTY_MAPPING
 from standards_testkit.helpers import entry, load
 from std.collections import FrozenList, FrozenOrderedDict
 lazy from checks.base.values import Outcome
+lazy from std.collections import ReadableMapping
 
 from tests.texts import banned_run
 
@@ -20,9 +20,9 @@ def fields(
     path: str,
     line: int,
     rule: str = SENTINEL,
-    metadata: Mapping[str, object] | None = None,
+    metadata: ReadableMapping[str, object] | None = None,
     severity: str = "warning",
-) -> Mapping[str, object]:
+) -> ReadableMapping[str, object]:
     return FrozenOrderedDict.of({
         "file": path,
         "range": FrozenOrderedDict.of({
@@ -42,7 +42,7 @@ def finding(
     path: str,
     line: int,
     rule: str = SENTINEL,
-    metadata: Mapping[str, object] | None = None,
+    metadata: ReadableMapping[str, object] | None = None,
     severity: str = "warning",
 ) -> str:
     return dumps(fields(path, line, rule, metadata, severity), default=dict)
@@ -59,7 +59,7 @@ def scanned(*findings: str, exceptions: str | None = None) -> Outcome:
         ("from collections.abc import Mapping as Map", "OrderedMapping"),
         ("from collections.abc import Set as AbstractSet", "OrderedSet"),
         ("from collections.abc import AbstractSet", "OrderedSet"),
-        ("from collections.abc import Container", "__contains__"),
+        ("from collections.abc import Container", "Membership"),
         ("from collections.abc import Hashable", "__hash__"),
         ("from collections.abc import Awaitable", "define a protocol"),
         ("from collections import OrderedDict", "FrozenOrderedDict"),
@@ -106,10 +106,12 @@ def test_collections_protocols_and_unrelated_modules_pass() -> None:
         "",
         ("src/a.py",),
         load(None),
-        "from collections.abc import Callable, Generator, Iterable, Iterator\n"
-        "from .collections import Counter\n"
-        "from collectionsx import Mapping\n"
-        "from std.collections import OrderedMapping\n",
+        (
+            "from collections.abc import Callable, Generator, Iterable, Iterator\n"
+            "from .collections import Counter\n"
+            "from collectionsx import Mapping\n"
+            "from std.collections import OrderedMapping\n"
+        ),
     )
     assert outcome.status == 0
 

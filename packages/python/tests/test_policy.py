@@ -1,14 +1,13 @@
 from pathlib import PurePosixPath
 from typing import Final
-lazy from collections.abc import Mapping
 
 import pytest
 from checks.base.values import Finding, Outcome
 from checks.rules.repository.policy import Policy, paths
-from standards_testkit.helpers import entry, lines, load, posix_paths
-from std.collections import FrozenList, FrozenOrderedDict
-
 from standards_python.languages.python import HOME, STANDARD_POLICY
+from standards_testkit.helpers import entry, lines, load, posix_paths
+from std.collections import FrozenList, FrozenOrderedDict, OrderedMapping
+
 from tests.texts import policy_run
 
 STD: Final = "C:/standards"
@@ -361,7 +360,9 @@ def test_python_has_no_flaky_rule() -> None:
     assert first_line == f"exceptions.toml (test_x, flaky): {UNKNOWN_PYTHON}"
 
 
-def drift_excepted(rule: str, texts: Mapping[str, str]) -> FrozenList[str]:
+def drift_excepted(
+    rule: str, texts: OrderedMapping[str, str]
+) -> FrozenList[str]:
     excepted = FrozenOrderedDict.of({
         "exceptions.toml": entry("**", rule=rule),
         **texts,

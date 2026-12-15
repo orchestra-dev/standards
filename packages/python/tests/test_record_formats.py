@@ -1,12 +1,10 @@
-lazy from collections.abc import Sequence
-
 import pytest
 from checks.rules.repository.policy import Policy
-from standards_testkit.helpers import entry, posix_paths
-from std.collections import FrozenList, FrozenOrderedDict
-
 from standards_python.rules.drift import PYTHON
 from standards_python.rules.policy import parse, record_lines
+from standards_testkit.helpers import entry, posix_paths
+from std.collections import FrozenList, FrozenOrderedDict, OrderedSequence
+
 from tests.texts import policy_run
 
 
@@ -28,7 +26,7 @@ result.stdout.split('|')
 def test_only_flags_delimiters_at_file_io(
     file: str,
     text: str,
-    expected: Sequence[int],
+    expected: OrderedSequence[int],
 ) -> None:
     assert FrozenList(record_lines(parse(file, text=text))) == expected
 
@@ -50,7 +48,7 @@ def test_only_a_delimiter_in_the_data_or_separator_argument_is_flagged(
     file: str,
     text: str,
     *,
-    lines: Sequence[int],
+    lines: OrderedSequence[int],
 ) -> None:
     found = FrozenList(record_lines(parse(file, text=text)))
     assert found == lines

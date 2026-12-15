@@ -1,10 +1,15 @@
 from typing import Final
-lazy from collections.abc import Mapping, Sequence
+lazy from collections.abc import Iterable
 
 import pytest
 from checks.base.schema import EMPTY_MAPPING
 from standards_testkit.helpers import entry, load
-from std.collections import FrozenList, FrozenOrderedDict
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    OrderedMapping,
+    OrderedSequence,
+)
 lazy from checks.base.values import Outcome
 
 from standards_python.rules.structure import run
@@ -13,7 +18,7 @@ WRAPS: Final = "STR001 `f` adds no behaviour; inline it"
 TARGET: Final = "def g(x):\n    return x + 1\n\n"
 
 
-def checked(paths: Sequence[str], texts: Mapping[str, str]) -> Outcome:
+def checked(paths: Iterable[str], texts: OrderedMapping[str, str]) -> Outcome:
     return run(
         FrozenOrderedDict((path, texts.get(path, "")) for path in paths),
         exceptions=load(texts.get("exceptions.toml")),
@@ -21,7 +26,7 @@ def checked(paths: Sequence[str], texts: Mapping[str, str]) -> Outcome:
 
 
 def findings(
-    texts: Mapping[str, str],
+    texts: OrderedMapping[str, str],
     exceptions: str | None = None,
 ) -> FrozenList[str]:
     files = FrozenOrderedDict.of({
@@ -353,8 +358,8 @@ RESOLVED_CALLS: Final = (
 
 @pytest.mark.parametrize(("sources", "expected"), RESOLVED_CALLS)
 def test_a_wrapper_resolves_what_it_calls(
-    sources: Mapping[str, str],
-    expected: Sequence[str],
+    sources: OrderedMapping[str, str],
+    expected: OrderedSequence[str],
 ) -> None:
     located = FrozenList(
         location
@@ -384,8 +389,8 @@ LAST_BINDING: Final = (
 
 @pytest.mark.parametrize(("sources", "expected"), LAST_BINDING)
 def test_a_name_resolves_to_its_last_module_level_binding(
-    sources: Mapping[str, str],
-    expected: Sequence[str],
+    sources: OrderedMapping[str, str],
+    expected: OrderedSequence[str],
 ) -> None:
     located = FrozenList(
         location

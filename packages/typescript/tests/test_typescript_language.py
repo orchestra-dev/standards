@@ -7,7 +7,7 @@ from json import dumps
 from pathlib import Path, PurePosixPath
 from re import fullmatch, search
 from typing import Final, Literal, final
-lazy from collections.abc import Mapping, Sequence
+lazy from collections.abc import Iterator, Mapping, Sequence
 
 import pytest
 from checks.base.schema import EMPTY_MAPPING
@@ -34,12 +34,6 @@ from standards_testkit.helpers import PINS, STANDARDS, decode_json, entry, ok
 from standards_testkit.runner import appended
 from standards_testkit.shells import CALLS, calls, context
 from standards_testkit.worktrees import repository, track, write
-from std.collections import FrozenList, FrozenOrderedDict
-from std.record import record
-from std.result import Err, Ok
-from std.schema import JsonValue, Malformed
-lazy from checks.plan.declaration import Check
-
 from standards_typescript.languages.typescript import (
     LANGUAGE,
     NO_MANIFEST,
@@ -56,6 +50,11 @@ from standards_typescript.languages.typescript import (
     project_paths,
     tools_folder,
 )
+from std.collections import FrozenList, FrozenOrderedDict
+from std.record import record
+from std.result import Err, Ok
+from std.schema import JsonValue, Malformed
+lazy from checks.plan.declaration import Check
 
 ORDER: Final = (
     "exceptions",
@@ -257,8 +256,8 @@ KNIP_CONFIGS: Final = FrozenOrderedDict.of({
 STRYKER_REPORT: Final = re.compile(r'jsonReporter: \{ fileName: "([^"]*)"')
 
 
-def after(argv: Sequence[str], flag: str) -> FrozenList[str]:
-    return FrozenList(value for given, value in pairwise(argv) if given == flag)
+def after(argv: Sequence[str], flag: str) -> Iterator[str]:
+    return (value for given, value in pairwise(argv) if given == flag)
 
 
 @final
@@ -729,7 +728,7 @@ def test_the_standards_own_exceptions_run_policy_without_oxlint(
 
 def test_the_standards_own_check_leaves_out_their_parts() -> None:
     own = context(STANDARDS / "packages/typescript/config")
-    paths = project_paths(own)
+    paths = FrozenList(project_paths(own))
     assert "tsconfig.base.json" in paths
     assert not any(path.startswith("fixtures/") for path in paths)
     assert not LANGUAGE.packages(own)
@@ -877,8 +876,8 @@ def ends(call: str, *argv: str) -> bool:
     return call.endswith(f" {' '.join(argv)}")
 
 
-def knip_calls(project: Path) -> FrozenList[str]:
-    return FrozenList(call for call in calls(project) if "knip.js" in call)
+def knip_calls(project: Path) -> Iterator[str]:
+    return (call for call in calls(project) if "knip.js" in call)
 
 
 def test_unused_reports_the_issues_in_knip_json(tools: Path) -> None:
@@ -1368,8 +1367,8 @@ def npx(tools: Path) -> Path:
     return tools
 
 
-def npx_calls(project: Path) -> FrozenList[str]:
-    return FrozenList(
+def npx_calls(project: Path) -> Iterator[str]:
+    return (
         call.removeprefix("npx ")
         for call in calls(project)
         if call.startswith("npx ")
@@ -1387,7 +1386,7 @@ def test_the_tests_report_the_failures_in_vitest_json(npx: Path) -> None:
     verdict = ran(given(npx, node), check, FrozenList())
     assert verdict == Verdict(status=Failed(), findings=TEST_FINDINGS)
     report = (npx.parent / f"logs/{check}.json").as_posix()
-    assert npx_calls(npx) == (
+    assert FrozenList(npx_calls(npx)) == (
         (
             "--no-install vitest run"
             " --config=node_modules/.cache/standards/vitest.config.ts"
@@ -1461,7 +1460,7 @@ def test_mutation_is_declared_skipped_without_a_package_manifest(
     assert named(given(npx, node), "mutation").run == NO_MANIFEST
     assert isinstance(NO_MANIFEST.status, Skipped)
     assert NO_MANIFEST.status.reason.fix is None
-    assert not npx_calls(npx)
+    assert next(npx_calls(npx), None) is None
 
 
 def test_tests_and_mutation_skip_naming_the_fix_without_their_tools(
@@ -1478,7 +1477,7 @@ def test_tests_and_mutation_skip_naming_the_fix_without_their_tools(
         assert_names_the_fix(
             f"{skipped.status.reason.text}; fix: {skipped.status.reason.fix}",
         )
-    assert not npx_calls(npx)
+    assert next(npx_calls(npx), None) is None
     write(
         npx,
         files=FrozenOrderedDict.of({
@@ -1632,7 +1631,7 @@ def test_mutation_fails_when_stryker_fails(
         statuses=FrozenOrderedDict.of({"stryker": status}),
     )
     assert isinstance(mutation_ran(given(npx, node), (A,)).status, Failed)
-    assert len(npx_calls(npx)) == 1
+    assert len(FrozenList(npx_calls(npx))) == 1
     malformed = Node(texts=FrozenOrderedDict.of({"stryker": "not json"}))
     verdict = mutation_ran(given(npx, malformed), (A,))
     assert isinstance(verdict.status, Failed)

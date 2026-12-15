@@ -1,7 +1,7 @@
 from json import dumps
 from pathlib import Path, PurePosixPath
 from typing import Final
-lazy from collections.abc import Mapping, Sequence
+lazy from collections.abc import Iterable
 
 import pytest
 from checks.base import values
@@ -9,8 +9,13 @@ from checks.base.mutation import Tally
 from checks.base.values import ScopeName
 from checks.plan.declaration import Definition
 from standards_testkit.helpers import lines, ok
-from std.collections import FrozenList, FrozenOrderedDict
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    OrderedMapping,
+)
 from std.result import Err
+lazy from std.collections import ReadableMapping
 
 from standards_python.languages.mutation_fates import decoded_metadata
 from standards_python.rules.mutmut import (
@@ -47,7 +52,7 @@ def definition(path: str, name: str) -> Definition:
 def judged_mutmut(
     ran: MutmutRun,
     *,
-    definitions: Sequence[Definition],
+    definitions: Iterable[Definition],
 ) -> FrozenList[FunctionScore]:
     return ok(judge_mutmut(ran, definitions=definitions))
 
@@ -62,7 +67,7 @@ def recorded_run(name: str, path: str) -> MutmutRun:
     )
 
 
-def mutmut_run(texts: Mapping[str, str]) -> MutmutRun:
+def mutmut_run(texts: OrderedMapping[str, str]) -> MutmutRun:
     return MutmutRun(
         metadata=FrozenOrderedDict(
             (path, decoded_metadata(text)) for path, text in texts.items()
@@ -70,7 +75,7 @@ def mutmut_run(texts: Mapping[str, str]) -> MutmutRun:
     )
 
 
-def meta(codes: Mapping[str, int | None]) -> str:
+def meta(codes: ReadableMapping[str, int | None]) -> str:
     return dumps(
         FrozenOrderedDict.of({"exit_code_by_key": codes}), default=dict
     )

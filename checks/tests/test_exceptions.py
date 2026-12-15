@@ -724,8 +724,8 @@ def test_paths_lists_the_paths_of_the_entries_for_a_rule() -> None:
         + entry("src/b.rs", rule="api")
         + entry("c", rule="flaky"),
     )
-    assert exceptions.paths("flaky") == (glob("a_*"), glob("c"))
-    assert exceptions.paths("mode") == ()
+    assert FrozenList(exceptions.paths("flaky")) == (glob("a_*"), glob("c"))
+    assert FrozenList(exceptions.paths("mode")) == ()
 
 
 def counted_rows(*counts: tuple[str, int]) -> Exceptions:
@@ -757,10 +757,10 @@ def test_a_count_that_holds_or_falls_passes_the_ratchet(later: int) -> None:
 
 
 def test_a_raised_count_fails_the_ratchet_with_both_counts() -> None:
-    issues = ratcheted(
+    issues = FrozenList(ratcheted(
         counted_rows(("a/**", 3)).entries,
         after=counted_rows(("a/**", 4)).entries,
-    )
+    ))
     assert issues == (
         Issue(
             location="exceptions.toml (a/**, tidy)",

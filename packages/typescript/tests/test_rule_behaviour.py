@@ -1,6 +1,7 @@
 from pathlib import PurePosixPath
 from re import escape, search
 from typing import Final, Literal
+lazy from collections.abc import Iterator
 
 import pytest
 from standards_testkit.helpers import ok
@@ -76,8 +77,8 @@ def passes(found: Outcome) -> bool:
     return found.status == 0
 
 
-def lines_naming(found: Outcome, path: str) -> FrozenList[str]:
-    return FrozenList(line for line in found.lines if f"{path}:" in line)
+def lines_naming(found: Outcome, path: str) -> Iterator[str]:
+    return (line for line in found.lines if f"{path}:" in line)
 
 
 def names(found: Outcome, path: str, name: str) -> bool:
@@ -452,7 +453,7 @@ def test_each_ban_fails_lint_in_every_layer_with_one_finding() -> None:
     lines = "\n".join(found.lines)
     assert not passes(found)
     for path, (rule, _) in BANNED.items():
-        assert len(lines_naming(found, path)) == 1, path
+        assert len(FrozenList(lines_naming(found, path))) == 1, path
         assert rule in lines, rule
 
 
@@ -490,8 +491,8 @@ def test_a_layer_crossing_fails_lint_naming_the_import() -> None:
         assert path in lines, path
 
 
-def restrictions(found: Outcome) -> FrozenList[str]:
-    return FrozenList(
+def restrictions(found: Outcome) -> Iterator[str]:
+    return (
         line for line in found.lines if "eslint(no-restricted-imports)" in line
     )
 
@@ -541,7 +542,9 @@ def test_a_core_file_may_describe_effects() -> None:
 def test_a_core_file_that_runs_an_effect_fails_lint() -> None:
     found = outcome("core-runs-effects")
     assert not passes(found)
-    called = FrozenList(lines_naming(found, path) for path in RUN_CALLS)
+    called = FrozenList(
+        FrozenList(lines_naming(found, path)) for path in RUN_CALLS
+    )
     assert called == (
         (
             "packages/core/src/promised.ts:3:22: 'Effect.runPromise' is restricted from being used. [Error/eslint(no-restricted-properties)]",
