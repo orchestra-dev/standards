@@ -3,7 +3,7 @@ from typing import Final, Literal, assert_never, final
 lazy from collections.abc import Mapping, Sequence
 
 from std.collections import FrozenList, FrozenOrderedSet
-from std.record import record
+from std.record import record, stateful
 
 from checks.base.values import (
     Failed,
@@ -50,7 +50,7 @@ class Selection:
 
 
 @final
-@record
+@stateful
 class Project:
     language: str
     members: FrozenList[str]
@@ -73,7 +73,7 @@ class Scoped:
 
 
 @final
-@record
+@stateful
 class Planned[T: (Check, CommandCheck)]:
     declared: T
     scopes: FrozenList[Scoped]
@@ -81,7 +81,7 @@ class Planned[T: (Check, CommandCheck)]:
 
 
 @final
-@record
+@stateful
 class Plan:
     checks: FrozenList[Planned[Check]] = field(default_factory=FrozenList)
     command_checks: FrozenList[Planned[CommandCheck]] = field(

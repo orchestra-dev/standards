@@ -4,6 +4,7 @@ lazy from collections.abc import Sequence
 import pytest
 from checks.base.values import Failed, Reason, Skipped, Verdict
 from checks.plan.declaration import (
+    NO_TOOLS,
     Check,
     Command,
     Context,
@@ -48,14 +49,16 @@ def test_a_context_keeps_its_logs_beside_the_project_or_above_it(
     tmp_path: Path,
 ) -> None:
     given = context(work)
-    assert given == Context(
-        project=str(work),
-        standards=str(STANDARDS),
-        pins=PINS,
-        snapshot=worktree(str(work)),
-        logs=str(tmp_path / "logs"),
-        languages=LANGUAGES,
-    )
+    assert given.project == str(work)
+    assert given.standards == str(STANDARDS)
+    assert given.pins == PINS
+    assert given.snapshot == worktree(str(work))
+    assert given.logs == str(tmp_path / "logs")
+    assert given.languages == LANGUAGES
+    assert given.jobs == 1
+    assert given.tools is NO_TOOLS
+    assert given.plan_mutations is None
+    assert given.environment == FrozenOrderedDict()
     (work / "part").mkdir()
     assert context(work / "part").logs == str(tmp_path / "logs")
     assert context(work, logs=tmp_path / "kept").logs == str(tmp_path / "kept")

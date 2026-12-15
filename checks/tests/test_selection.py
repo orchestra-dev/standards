@@ -223,26 +223,27 @@ def test_an_unknown_check_is_an_error_naming_the_checks_before_any_runs() -> (
     checks = (check("format"), check("mutation"))
     arguments = replace(COMMIT, checks=FrozenList(("format", "nope", "typo")))
     found = planned(arguments, checks, passes(), project(command_check("e")))
-    assert found == Plan(
-        errors=FrozenList((
-            (
-                "the part names the check nope, which rust has none of; fix:"
-                " name one of format, mutation"
-            ),
-            (
-                "the part names the check typo, which rust has none of; fix:"
-                " name one of format, mutation"
-            ),
-        )),
+    assert not found.checks
+    assert not found.command_checks
+    assert found.errors == (
+        (
+            "the part names the check nope, which rust has none of; fix:"
+            " name one of format, mutation"
+        ),
+        (
+            "the part names the check typo, which rust has none of; fix:"
+            " name one of format, mutation"
+        ),
     )
 
 
 def test_a_problem_of_checks_toml_is_an_error_before_any_check_runs() -> None:
     problem = "checks.toml: check 1 has no command; fix: set `command`"
     within = project(command_check("a"), problems=(problem,))
-    assert planned(COMMIT, (check("lint"),), passes(), within) == Plan(
-        errors=FrozenList((problem,)),
-    )
+    found = planned(COMMIT, (check("lint"),), passes(), within)
+    assert not found.checks
+    assert not found.command_checks
+    assert found.errors == (problem,)
 
 
 def test_a_recorded_key_proves_its_unit_and_only_the_others_run() -> None:
@@ -346,9 +347,10 @@ def test_a_check_declared_failed_cannot_be_planned_from_recorded_passes() -> (
     fork = f"fork {unprovable} none; fix: use it"
     bare = f"bare {unprovable} no reason given; {repair}"
     assert planned(VERIFY, checks[:1], proof).errors == ()
-    assert planned(VERIFY, checks, proof) == Plan(
-        errors=FrozenList((core, fork, bare)),
-    )
+    found = planned(VERIFY, checks, proof)
+    assert not found.checks
+    assert not found.command_checks
+    assert found.errors == (core, fork, bare)
 
 
 def test_a_declared_verdict_is_never_keyed_looked_up_or_run() -> None:
