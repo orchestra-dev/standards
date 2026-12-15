@@ -409,6 +409,7 @@ VITEST_CONFIGS: Final = config_names(
 )
 VITEST_FILES: Final = FrozenList(("vitest.config.ts", "vitest.setup.ts"))
 VITEST_CONFIG: Final = f"{knip.CACHE}/vitest.config.ts"
+VITEST_PROFILE: Final = f"{knip.CACHE}/vitest.fast-check.config.ts"
 VITEST_TOOLS: Final = FrozenList(("VITEST", "EFFECT"))
 KNIP_TOOLS: Final = FrozenList(("KNIP",))
 NO_VITEST: Final = Verdict(
@@ -1082,6 +1083,9 @@ def oxlint_folder(context: Context, *, tools: Path) -> Path:
     source = standard_folder(context)
     _ = (run / MANIFEST).write_bytes(b'{"type": "module"}\n')
     _ = (run / OXLINT).write_bytes((source / OXLINT).read_bytes())
+    (run / SHELL).mkdir()
+    plugin = Path(SHELL, "oxlint-test-inputs.config.mjs")
+    _ = (run / plugin).write_bytes((source / plugin).read_bytes())
     for name in ("oxlint-inspection.config.mjs", "oxlint-settings.config.mjs"):
         _ = (run / name).write_bytes((source / SHELL / name).read_bytes())
     return run
@@ -2001,16 +2005,62 @@ def root(context: Context) -> str:
     return Path(context.project).resolve().as_posix()
 
 
+def tracked_fast_check(context: Context) -> bool:
+    taken = context.snapshot
+    if isinstance(taken, Err):
+        return False
+    declared = manifests(
+        context, listing=FrozenList(files(project(taken.value)))
+    )
+    return isinstance(declared, Ok) and any(
+        isinstance(manifest, Ok)
+        and (
+            "fast-check" in manifest.value.dev_dependencies
+            or "fast-check" in manifest.value.dependencies
+        )
+        for manifest in declared.value.values()
+    )
+
+
+def project_vitest(context: Context) -> str:
+    folder = Path(context.project)
+    return next(
+        (name for name in VITEST_CONFIGS if (folder / name).is_file()), ""
+    )
+
+
 def standard_vitest(context: Context) -> str:
     folder = Path(context.project)
-    if any((folder / name).is_file() for name in VITEST_CONFIGS):
+    kept = project_vitest(context)
+    fast_check = tracked_fast_check(context)
+    if kept and not fast_check:
         return ""
     cache = folder / knip.CACHE
     cache.mkdir(parents=True, exist_ok=True)
-    for name in VITEST_FILES:
+    for name in () if kept else VITEST_FILES:
         source = standard_folder(context) / name
         _ = (cache / name).write_bytes(source.read_bytes())
-    return VITEST_CONFIG
+    if not fast_check:
+        return VITEST_CONFIG
+    setup = "vitest.fast-check.setup.ts"
+    source = standard_folder(context) / setup
+    _ = (cache / setup).write_bytes(source.read_bytes())
+    configured = (folder / (kept or VITEST_CONFIG)).resolve()
+    _ = (folder / VITEST_PROFILE).write_text(
+        f"import config from {dumps(configured.resolve().as_posix())};\n"
+        'import { defineConfig, mergeConfig } from "vitest/config";\n'
+        "export default defineConfig(async (env) =>\n"
+        '  mergeConfig(typeof config === "function" ? await config(env) : await config, {\n'
+        '    resolve: { dedupe: ["fast-check"] },\n'
+        "    test: {\n"
+        '      provide: { fastCheckRuns: env.mode === "full" ? 1000 : 10 },\n'
+        f'      setupFiles: [new URL("{setup}", import.meta.url).href],\n'
+        "    },\n"
+        "  }),\n"
+        ");\n",
+        encoding="utf-8",
+    )
+    return VITEST_PROFILE
 
 
 def vitested(context: Context, *, check: str) -> Verdict:
@@ -2109,9 +2159,15 @@ def project_stryker(context: Context) -> str:
 def stryker_setup(
     context: Context, *, layers: Path, definitions: ReadableSequence[Definition]
 ) -> StrykerSetup:
+    vitest = standard_vitest(context)
     return StrykerSetup(
         config=project_stryker(context),
-        vitest=standard_vitest(context),
+        vitest=vitest,
+        profiled_vitest=(
+            project_vitest(context) or VITEST_CONFIG
+            if vitest == VITEST_PROFILE
+            else ""
+        ),
         cwd=context.project,
         layer_maps=FrozenOrderedDict.of(
             layer_maps_at(
@@ -2330,7 +2386,11 @@ PACKAGE_CHECKS: Final = FrozenList((
         name="test",
         run=Whole(run=partial(vitested, check="test")),
         checkers=checkers_of(vitested),
-        units=Units(grain=PerTest(), tool="vitest"),
+        units=Units(
+            grain=PerTest(),
+            config=FrozenList((at_root(MANIFEST), MANIFESTED, LOCKED)),
+            tool="vitest",
+        ),
         tools=VITEST_TOOLS,
         options=CheckOptions(
             toolchain=Toolchain.PINNED, jobs=JobAllocation.SHARED
@@ -2346,12 +2406,18 @@ SHIPPED: Final = FrozenOrderedDict.of({
     "types": ("tools", "tsconfig.base.json"),
     "unused": ("tools", KNIP_HINTS),
     "unused-tests": ("tools", KNIP_HINTS),
-    "test": ("tools", "vitest.config.ts", "vitest.setup.ts"),
+    "test": (
+        "tools",
+        "vitest.config.ts",
+        "vitest.fast-check.setup.ts",
+        "vitest.setup.ts",
+    ),
     "mutation": (
         "tools",
         "stryker.config.json",
         SHELL,
         "vitest.config.ts",
+        "vitest.fast-check.setup.ts",
         "vitest.setup.ts",
     ),
 })

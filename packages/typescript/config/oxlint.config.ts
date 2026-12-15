@@ -6,6 +6,12 @@ const boundary = "side effect: keep I/O at the boundary";
 const nondeterministic = "nondeterministic: pass the value in from the boundary";
 const promise = "a Promise: bridge a Promise library with Effect.tryPromise";
 const tests = ["**/*.test.{ts,tsx}", "**/test/**"] as const;
+const testInputs = [
+  "**/*.{test,spec}.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
+  "**/test/**",
+  "**/tests/**",
+  "**/__tests__/**",
+] as const;
 const olderEngines = "It forbids syntax for older engines than the standard's target, esnext.";
 
 const strictMatchers =
@@ -144,6 +150,15 @@ const restrictedGlobals = [
   { message: nondeterministic, name: "crypto" },
 ] as const;
 
+const restrictedProperties = [
+  { message: promise, property: "then" },
+  ...restrictedGlobals.map(({ message, name }) => ({
+    message,
+    object: "globalThis",
+    property: name,
+  })),
+] as const;
+
 export default defineConfig({
   categories: {
     correctness: "error",
@@ -154,11 +169,22 @@ export default defineConfig({
     suspicious: "error",
   },
   extends: [cloudflare],
+  jsPlugins: [new URL("shell/oxlint-test-inputs.config.mjs", import.meta.url).href],
   options: { respectEslintDisableDirectives: false, typeAware: true },
-  overrides: scoped.map(({ files, off: scopedOff }) => ({
-    files: [...files],
-    rules: Object.fromEntries(scopedOff.map((rule) => [rule, "off" as const])),
-  })),
+  overrides: [
+    ...scoped.map(({ files, off: scopedOff }) => ({
+      files: [...files],
+      rules: Object.fromEntries(scopedOff.map((rule) => [rule, "off" as const])),
+    })),
+    {
+      files: [...testInputs],
+      rules: {
+        "no-restricted-properties": ["error", ...restrictedProperties],
+        "standards-test/nondeterministic-input": "error",
+        "standards-test/property-profile": "error",
+      },
+    },
+  ],
   plugins: [
     "typescript",
     "unicorn",
@@ -183,12 +209,7 @@ export default defineConfig({
     "no-restricted-properties": [
       "error",
       { message: nondeterministic, object: "Math", property: "random" },
-      { message: promise, property: "then" },
-      ...restrictedGlobals.map(({ message, name }) => ({
-        message,
-        object: "globalThis",
-        property: name,
-      })),
+      ...restrictedProperties,
     ],
     "vitest/consistent-test-it": ["error", { fn: "it", withinDescribe: "it" }],
   },

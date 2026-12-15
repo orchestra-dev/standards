@@ -325,6 +325,7 @@ it.effect(
 MUTATED_RUNS: Final = """import { Arbitrary, Effect, Schema } from "effect";
 import { expect, it } from "@effect/vitest";
 import { greet } from "./index.ts";
+import { readConfigureGlobal } from "fast-check";
 
 const runs = Effect.map(
   Arbitrary.checkEffect(Arbitrary.schema(Schema.String), (name) => greet({ name }).endsWith(name)),
@@ -336,8 +337,42 @@ it.effect("checks the cases of a mode of the standard", () =>
     expect([10, 1000]).toContain(count);
   }),
 );
+
+it("uses the shared fast-check mutation profile", () => {
+  expect(readConfigureGlobal()).toStrictEqual({ numRuns: 10, seed: 42 });
+});
 """
+PROPERTY_TEST: Final = "packages/core/src/property-profile.test.ts"
+PROFILE: Final = """\
+import { describe, expect, it } from "@effect/vitest";
+import { check as evaluate, integer, property, readConfigureGlobal, sample } from "fast-check";
+
+const read = (Math: { readonly random: () => number }): number => Math.random();
+
+describe("deterministic tests", () => {
+  it("uses fixed test inputs", () => {
+    expect.hasAssertions();
+    const clock = { now: (): number => 20 };
+    const uuid = "10000000-0000-4000-8000-000000000000";
+    expect(read({ random: clock.now })).toBe(20);
+    expect(uuid).toHaveLength(36);
+  });
+
+  it("uses the shared fast-check profile", () => {
+    expect.hasAssertions();
+    expect(readConfigureGlobal()).toStrictEqual({ numRuns: 1000, seed: 42 });
+    const draws = sample(integer());
+    expect(draws).toHaveLength(1000);
+    expect(draws.slice(0, 3)).toStrictEqual([9, -994_490_854, -1_536_816_376]);
+    const statement = property(integer(), Number.isInteger);
+    expect(evaluate(statement, { examples: [[17]] }).failed).toBe(false);
+  });
+});
+"""
+
+
 FULL_RUNS: Final = FrozenOrderedDict.of({
+    PROPERTY_TEST: PROFILE,
     "packages/core/src/runs.test.ts": RUNS.replace("{fast}", "1000").replace(
         "{slow}",
         "1000",
@@ -377,6 +412,7 @@ def assert_workflows_only_skipped(run: Checked) -> None:
 def assert_full(test: Verdict | None) -> None:
     assert test is not None
     assert "checks 1000 cases when slow" in test.findings
+    assert "uses the shared fast-check profile" in test.findings
     assert "skipped" not in tally(test)
     assert "Coverage report from v8" in test.findings
 
@@ -498,6 +534,30 @@ BROKEN: Final = FrozenOrderedDict.of({
     "exceptions": "packages/core/src/suppressed.ts",
     "unused-tests": HELPER,
 })
+REFUSED: Final = """\
+import { randomUUID as randomId } from "node:crypto";
+import { describe, expect, it } from "@effect/vitest";
+import fc, { assert as verify, configureGlobal as setProfile } from "fast-check";
+
+describe("nondeterministic inputs", () => {
+  it("draws directly from the runtime", () => {
+    expect.hasAssertions();
+    expect(Math.random()).toBeLessThan(1);
+    expect(Date.now()).toBeGreaterThan(0);
+    expect(randomId()).toBeTruthy();
+  });
+
+  it("overrides the property profile", () => {
+    expect.hasAssertions();
+    const statement = fc.property(fc.integer(), Number.isInteger);
+    const defaults = { seed: 12 };
+    verify(statement, { ...defaults });
+    expect(fc.check(statement, { numRuns: 20 }).failed).toBe(false);
+    setProfile({ verbose: true });
+    fc.resetConfigureGlobal();
+  });
+});
+"""
 BREAKS: Final = FrozenOrderedDict.of({
     "packages/core/src/tabbed.ts": (
         "export const double = (value: number): number => {\n"
@@ -516,6 +576,7 @@ BREAKS: Final = FrozenOrderedDict.of({
         "/* eslint-disable */\nexport const suppressed = 1;\n"
     ),
     HELPER: 'export const named = "Ada";\n',
+    PROPERTY_TEST: REFUSED,
 })
 
 
@@ -531,6 +592,24 @@ def test_a_tree_breaking_each_static_check_fails_each_naming_its_file(
         assert verdict is not None
         assert verdict.outcome == "FAIL", (check, verdict)
         assert path in verdict.findings, (check, verdict)
+    lint = run.checks.get("lint")
+    assert lint is not None
+    assert (
+        lint.findings.count("[Error/standards-test(nondeterministic-input)]")
+        == 2
+    )
+    assert "Unexpected use of 'Date'" in lint.findings
+    assert lint.findings.count("[Error/standards-test(property-profile)]") == 4
+    assert (
+        "configureGlobal replaces the shared fast-check profile"
+        in lint.findings
+    )
+    assert (
+        "resetConfigureGlobal replaces the shared fast-check profile"
+        in lint.findings
+    )
+    assert "profile owns seed" in lint.findings
+    assert "profile owns numRuns" in lint.findings
 
 
 INSTRUMENTED: Final = "stryNS_9fa48"

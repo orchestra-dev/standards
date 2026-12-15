@@ -191,6 +191,28 @@ def test_stryker_config_wraps_a_config_to_write_a_json_report() -> None:
     })
 
 
+def test_stryker_wraps_a_kept_vitest_config_to_apply_the_property_profile() -> (
+    None
+):
+    setup = StrykerSetup(
+        config="stryker.config.mjs",
+        vitest="node_modules/.cache/standards/vitest.fast-check.config.ts",
+        profiled_vitest="vitest.config.mts",
+        cwd="/w",
+    )
+    outcome = ok(stryker_config(setup, report="logs/stryker.json"))
+    (wrapper,) = outcome.writes.values()
+    assert (
+        'configFile: "node_modules/.cache/standards/vitest.fast-check.config.ts"'
+        in wrapper
+    )
+    assert (
+        'resolve("/w", configuredVitest) !== resolve("/w", "vitest.config.mts")'
+        in wrapper
+    )
+    assert "remove Stryker vitest.configFile" in wrapper
+
+
 ENFORCED: Final = (
     " inPlace: false,"
     " allowEmpty: true,"
