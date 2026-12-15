@@ -295,7 +295,7 @@ def excluded_booleans(
         item
         for item in candidates
         if (point := offset(item, lines=source.lines)) is not None
-        and (item.code, *point) in allowed
+        and ruff_booleans.Site(code=item.code, position=point) in allowed
     )
 
 

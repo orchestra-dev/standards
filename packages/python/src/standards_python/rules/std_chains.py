@@ -213,10 +213,14 @@ def bound_steps(
         for node in uses
         if (place := step_location(node, kinds=kinds, file=file))
     )
-    ordinary = FrozenOrderedSet(
-        place
+    other_uses = (
+        node
         for node in walk(tree)
         if isinstance(node, Name | Attribute) and node not in uses
+    )
+    ordinary = FrozenOrderedSet(
+        place
+        for node in other_uses
         if (place := step_location(node, kinds=kinds, file=file))
     )
     return bound - ordinary

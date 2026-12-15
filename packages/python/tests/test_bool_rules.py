@@ -19,9 +19,9 @@ from standards_python.languages.tool_reports import (
     RuffFinding,
     ruff_violations,
 )
+from standards_python.rules import ruff_booleans
 from standards_python.rules.bool_rules import RecordForm, findings
 from standards_python.rules.catalog import BOOL_FIELD, BOOL_PARAMETER
-from standards_python.rules.ruff_booleans import allowed as ruff_allowed
 
 
 @pytest.mark.parametrize(
@@ -225,10 +225,10 @@ def test_ruff_exempts_only_std_boolean_payload_sites(tmp_path: Path) -> None:
     file = tmp_path / "shell.py"
     kinds = symbol_kinds(tree, file=file, root=tmp_path)
 
-    assert FrozenList(ruff_allowed(tree, kinds=kinds, file=file)) == (
-        ("FBT001", 3, 9),
-        ("FBT003", 6, 32),
-        ("FBT003", 5, 6),
+    assert FrozenList(ruff_booleans.allowed(tree, kinds=kinds, file=file)) == (
+        ruff_booleans.Site(code="FBT001", position=(3, 9)),
+        ruff_booleans.Site(code="FBT003", position=(6, 32)),
+        ruff_booleans.Site(code="FBT003", position=(5, 6)),
     )
 
 
