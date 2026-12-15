@@ -23,6 +23,7 @@ lazy from mutmut.state import state
 lazy from mutmut.stats import save_stats
 lazy from mutmut.utils.format_utils import mangled_name_from_mutant_name
 lazy from mutmut.workers.isolation import MutantRunner
+lazy from std.collections import ReadableSequence
 
 VERSION: Final = 2
 MUTMUT: Final = "3.10.0"
@@ -72,7 +73,7 @@ class RecordedManifest(TypedDict, closed=True):
 class DynamicCoverage(TypedDict, closed=True):
     version: int
     tests: TestsByName[Iterable[str]]
-    seconds: dict[str, float]
+    seconds: TestsByName[float]
 
 
 class PytestOptions(TypedDict, total=False, closed=True):
@@ -96,12 +97,12 @@ def ranked(node: str, *, ranking: Ranking) -> tuple[int, str]:
     ), node
 
 
-def ordered_tests(tests: Iterable[str], *, ranking: Ranking) -> list[str]:
-    return sorted(tests, key=lambda node: ranked(node, ranking=ranking))
+def ordered_tests(tests: Iterable[str], *, ranking: Ranking) -> Iterator[str]:
+    return iter(sorted(tests, key=lambda node: ranked(node, ranking=ranking)))
 
 
-def compatible_pytest_args(arguments: list[str] | tuple[str, ...]) -> bool:
-    match arguments:
+def compatible_pytest_args(arguments: Iterable[str]) -> bool:
+    match (*arguments,):
         case []:
             return True
         case ["-p", "mutmut_killers", *rest]:
@@ -234,15 +235,17 @@ def duration(value: JsonValue) -> bool:
             return False
 
 
-def valid_timings(value: JsonValue) -> TypeGuard[dict[str, float]]:
+def valid_timings(value: JsonValue) -> TypeGuard[TestsByName[float]]:
     return mapping_of(value, accepts=duration)
 
 
-def read_timings(path: Path, *, tests: Iterable[str]) -> dict[str, float]:
+def read_timings(
+    path: Path, *, tests: Iterable[str]
+) -> Iterator[tuple[str, float]]:
     value = read_json(path)
     if not valid_timings(value) or any(test not in value for test in tests):
         raise ValueError(BAD_TIMINGS)
-    return value
+    return iter(value.items())
 
 
 def profile_matches(path: Path, *, expected: str | None) -> bool:
@@ -270,7 +273,7 @@ def discover_stats(runner: MutantRunner) -> None:
     state().stats_time = process_time() - started
 
 
-def load_recorded(priorities: dict[str, dict[str, int]]) -> None:
+def load_recorded(priorities: TestsByName[Iterable[str]]) -> None:
     by_function = state().tests_by_mangled_function_name
     for mutant, tests in priorities.items():
         function = mangled_name_from_mutant_name(mutant)
@@ -328,7 +331,7 @@ def load_dynamic(cached: DynamicCoverage) -> None:
     current.tests_by_mangled_function_name.update(
         (name, set(tests)) for name, tests in cached.get("tests").items()
     )
-    current.duration_by_test.update(cached.get("seconds"))
+    current.duration_by_test.update(cached.get("seconds").items())
 
 
 def store_recorded(path: Path) -> None:
@@ -411,13 +414,17 @@ class CoverageRun:
         self.scoped = False
 
     @property
-    def tests(self) -> list[str]:
+    def tests(self) -> ReadableSequence[str]:
         by_function = state().tests_by_mangled_function_name
-        return sorted({
-            test
-            for name in self.priorities
-            for test in by_function.get(mangled_name_from_mutant_name(name), ())
-        })
+        return (
+            *sorted({
+                test
+                for name in self.priorities
+                for test in by_function.get(
+                    mangled_name_from_mutant_name(name), ()
+                )
+            }),
+        )
 
     def confirmed_recording(self, runner: MutantRunner) -> bool:
         recorded = self.recorded
@@ -494,34 +501,33 @@ class CoverageRun:
         store_dynamic(self.cache)
         raise SystemExit(0)
 
-    def verify_mutants(
-        self, *, mutant_names: list[str] | tuple[str, ...]
-    ) -> Mutants:
-        mutants, metadata = self.collect(mutant_names=sorted(mutant_names))
+    def verify_mutants(self, *, mutant_names: Iterable[str]) -> Mutants:
+        requested = (*mutant_names,)
+        mutants, metadata = self.collect(mutant_names=sorted(requested))
         if self.coverage_request is CoverageRequest.MUTANTS and sorted(
             name for _, name, _ in mutants
         ) != sorted(self.priorities):
             raise ValueError(BAD_GENERATION)
         by_function = state().tests_by_mangled_function_name
         if self.discovered:
-            self.store_discovered(metadata)
+            self.store_discovered(metadata.values())
         if self.coverage_request is CoverageRequest.DISCOVERY:
             raise SystemExit(
                 int(self.cache is None or not self.cache.is_file())
             )
-        for name in mutant_names:
+        for name in requested:
             _ = by_function.setdefault(
                 mangled_name_from_mutant_name(name), set()
             )
         return mutants, metadata
 
     def store_discovered(
-        self, metadata: dict[str, SourceFileMutationData]
+        self, metadata: Iterable[SourceFileMutationData]
     ) -> None:
         by_function = state().tests_by_mangled_function_name
         if by_function and not any(
             mangled_name_from_mutant_name(name) in by_function
-            for data in metadata.values()
+            for data in metadata
             for name in data.exit_code_by_key
         ):
             raise ValueError(BAD_ASSOCIATIONS)
@@ -613,7 +619,7 @@ def configure_collection(coverage: CoverageRun) -> None:
     PytestRunner.execute_pytest = timed_clean
 
 
-def install(path: Path, *, mutant_names: list[str] | tuple[str, ...]) -> None:
+def install(path: Path, *, mutant_names: Iterable[str]) -> None:
     if version("mutmut") != MUTMUT:
         reason = f"External coverage requires mutmut {MUTMUT}"
         raise ValueError(reason)

@@ -23,12 +23,12 @@ from mutmut.configuration import config, get_mutants_dir
 from mutmut.mutation import file_mutation
 from mutmut.mutation.data import SourceFileMutationData
 from mutmut.mutation.file_mutation import (
-    MODULE_STATEMENT,
     MutatedFile,
     Mutation,
 )
 from mutmut.utils.file_utils import walk_mutatable_files
 from mutmut.utils.format_utils import get_mutant_name
+lazy from std.collections import Membership
 
 if TYPE_CHECKING:
     from standards_python.languages import mutmut_coverage_runner
@@ -172,7 +172,7 @@ def removed_assertion(
     before: libcst.CSTNode,
     after: libcst.CSTNode,
     *,
-    arms: tuple[libcst.MatchCase, ...],
+    arms: Membership[libcst.MatchCase],
 ) -> bool:
     if not isinstance(before, libcst.Match) or not isinstance(
         after, libcst.Match
@@ -225,7 +225,7 @@ def wording_only(
     before: libcst.CSTNode,
     after: libcst.CSTNode,
     *,
-    messages: tuple[libcst.SimpleString, ...],
+    messages: Membership[libcst.SimpleString],
 ) -> bool:
     return (
         isinstance(before, libcst.SimpleString)
@@ -278,10 +278,10 @@ def recorded_change(
     return None
 
 
-def write_changes(path: Path, records: dict[str, Change]) -> None:
+def write_changes(path: Path, *, document: str) -> None:
     report = get_mutants_dir() / f"{path}.changes"
     temporary = report.with_suffix(f".changes.{getpid()}.tmp")
-    _ = temporary.write_text(dumps(records), encoding="utf-8")
+    _ = temporary.write_text(document, encoding="utf-8")
     _ = temporary.replace(report)
 
 
@@ -301,29 +301,23 @@ def captured_combination(
         function: libcst.FunctionDef,
         mutants: Iterable[Mutation],
         class_name: str | None,
-    ) -> tuple[
-        tuple[MODULE_STATEMENT, ...],
-        tuple[MODULE_STATEMENT, ...],
-        tuple[MODULE_STATEMENT, ...],
-        tuple[str, ...],
-    ]:
+    ):
         group = (*mutants,)
-        empty_nodes, methods, assignments, names = original(
-            function, group, class_name
-        )
+        arrangement = original(function, group, class_name)
+        _, _, _, names = arrangement
         records.update(
             (get_mutant_name(source, name), change)
             for name, item in zip(names, group, strict=True)
             if (change := recorded_change(module, item, positions=positions))
         )
-        return (*empty_nodes,), (*methods,), (*assignments,), (*names,)
+        return arrangement
 
     file_mutation.function_trampoline_arrangement = arranged
     try:
         output = combine()
     finally:
         file_mutation.function_trampoline_arrangement = original
-    write_changes(source, records)
+    write_changes(source, document=dumps(records))
     return output
 
 
@@ -418,25 +412,23 @@ def install() -> None:
 
 class Option(NamedTuple):
     path: Path | None
-    remaining: list[str] | tuple[str, ...]
+    remaining: Iterable[str]
 
 
-def option(args: list[str] | tuple[str, ...], flag: str) -> Option:
-    match args:
+def option(args: Iterable[str], flag: str) -> Option:
+    match arguments := (*args,):
         case [option_name, path, *remaining] if option_name == flag:
             return Option(path=Path(path), remaining=remaining)
         case _:
-            return Option(path=None, remaining=args)
+            return Option(path=None, remaining=arguments)
 
 
-def reset_native_codes(names: tuple[str, ...] | list[str]) -> None:
+def reset_native_codes(names: Membership[str]) -> None:
     for path in walk_mutatable_files():
         reset_source_codes(path, names=names)
 
 
-def reset_source_codes(
-    path: Path, *, names: tuple[str, ...] | list[str]
-) -> None:
+def reset_source_codes(path: Path, *, names: Membership[str]) -> None:
     data = SourceFileMutationData(path=path)
     data.load()
     if not (
@@ -455,11 +447,12 @@ def reset_source_codes(
     data.save()
 
 
-def main(argv: list[str] | tuple[str, ...]) -> None:
-    separator = argv.index("--")
-    plugin = option(argv[:separator], "--plugin")
+def main(argv: Iterable[str]) -> None:
+    arguments = (*argv,)
+    separator = arguments.index("--")
+    plugin = option(arguments[:separator], "--plugin")
     coverage = option(plugin.remaining, "--coverage")
-    run = argv[separator + 1 :]
+    run = arguments[separator + 1 :]
     config().do_not_mutate.extend(coverage.remaining)
     install()
     if plugin.path is not None:
