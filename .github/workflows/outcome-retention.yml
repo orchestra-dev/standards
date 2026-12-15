@@ -3,9 +3,11 @@ name: Outcome retention
 on:
   push:
     branches: [main]
-  pull_request_target:
-    branches: [main]
-    types: [closed]
+  workflow_run:
+    workflows: [Outcome close signal]
+    types: [completed]
+  schedule:
+    - cron: '17 * * * *'
   workflow_dispatch:
     inputs:
       migrate:
@@ -23,6 +25,8 @@ jobs:
   reconcile:
     if: >-
       github.ref == 'refs/heads/main' &&
+      (github.event_name != 'workflow_run' ||
+      (github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.conclusion == 'success')) &&
       (vars.LIBRARIAN_OUTCOME_RETENTION == 'enabled' ||
       (github.event_name == 'workflow_dispatch' && (inputs.migrate || inputs.retire_legacy)))
     runs-on: ubuntu-24.04
@@ -41,7 +45,6 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           ref: refs/heads/main
-          fetch-depth: ${{ github.event_name == 'pull_request_target' && github.event.pull_request.merged && '0' || '1' }}
           persist-credentials: false
 
       - id: pins
@@ -53,7 +56,6 @@ jobs:
           python-version: ${{ steps.pins.outputs.PYTHON }}
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
-        if: github.event_name != 'pull_request_target' || github.event.pull_request.merged
         with:
           node-version: ${{ steps.pins.outputs.NODE }}
 
@@ -62,31 +64,13 @@ jobs:
         run: uv python install "$PYTHON"
 
       - name: Plan current main
-        if: github.event_name != 'pull_request_target' || github.event.pull_request.merged
+        if: github.event_name == 'workflow_dispatch' && inputs.migrate
         env:
           GH_TOKEN: ${{ github.token }}
           REVISION: ${{ steps.main.outputs.commit }}
         run: >-
           uv run --frozen -q --all-packages --project checks python -I -m checks
           outcome-plan "$REVISION" > "$RUNNER_TEMP/outcome-plan.json"
-
-      - name: Check out the actual merge from main history
-        if: github.event_name == 'pull_request_target' && github.event.pull_request.merged
-        env:
-          MERGE_REVISION: ${{ github.event.pull_request.merge_commit_sha }}
-        run: |
-          git merge-base --is-ancestor "$MERGE_REVISION" HEAD
-          git worktree add --detach "$RUNNER_TEMP/outcome-merge-tree" "$MERGE_REVISION"
-
-      - name: Plan the actual merge
-        if: github.event_name == 'pull_request_target' && github.event.pull_request.merged
-        working-directory: ${{ runner.temp }}/outcome-merge-tree
-        env:
-          GH_TOKEN: ${{ github.token }}
-          MERGE_REVISION: ${{ github.event.pull_request.merge_commit_sha }}
-        run: >-
-          uv run --frozen -q --all-packages --project checks python -I -m checks
-          outcome-plan "$MERGE_REVISION" > "$RUNNER_TEMP/outcome-merge-plan.json"
 
       - name: Import legacy outcomes
         if: github.event_name == 'workflow_dispatch' && inputs.migrate && !inputs.retire_legacy
@@ -104,29 +88,10 @@ jobs:
           uv run --frozen -q --all-packages --project checks python -I -m librarian
           notes publish "$RUNNER_TEMP/outcome-plan.json" --migrate --retire-legacy
 
-      - name: Publish current main
-        if: github.event_name != 'pull_request_target' && !inputs.migrate && !inputs.retire_legacy
+      - name: Reconcile outcome refs
+        if: '!inputs.migrate && !inputs.retire_legacy'
         env:
           GH_TOKEN: ${{ github.token }}
         run: >-
-          uv run --frozen -q --all-packages --project checks python -I -m librarian
-          notes publish "$RUNNER_TEMP/outcome-plan.json"
-
-      - name: Promote matching outcomes from merged pull request
-        if: github.event_name == 'pull_request_target' && github.event.pull_request.merged
-        env:
-          GH_TOKEN: ${{ github.token }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
-        run: >-
-          uv run --frozen -q --all-packages --project checks python -I -m librarian
-          notes publish "$RUNNER_TEMP/outcome-plan.json" --promote "$PR_NUMBER"
-          --merge-plan "$RUNNER_TEMP/outcome-merge-plan.json"
-
-      - name: Retire outcomes from closed pull request
-        if: github.event_name == 'pull_request_target' && !github.event.pull_request.merged
-        env:
-          GH_TOKEN: ${{ github.token }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
-        run: >-
-          uv run --frozen -q --all-packages --project checks python -I -m librarian
-          notes retire "$PR_NUMBER"
+          uv run --frozen -q --all-packages --project checks python -I
+          -m checks.runtime.reconcile_outcomes
