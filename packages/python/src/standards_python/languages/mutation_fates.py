@@ -7,7 +7,7 @@ from math import ceil
 from os import getpid
 from pathlib import Path, PurePosixPath
 from typing import Final, NotRequired, TypedDict, final
-lazy from collections.abc import Iterable
+lazy from collections.abc import Iterable, Iterator
 
 from checks.base.mutation import KilledBy, MutationSelection
 from checks.base.values import relative
@@ -28,6 +28,7 @@ lazy from checks.base.mutation import (
 )
 lazy from checks.base.values import Finding
 lazy from checks.plan.declaration import Context, Definition
+lazy from std.collections import OrderedMapping, OrderedSequence
 lazy from std.schema import Malformed
 
 from standards_python.languages.mutmut_coverage_runner import MUTMUT
@@ -80,9 +81,9 @@ EXECUTION_SETTINGS: Final = FrozenOrderedSet((
 ))
 
 
-def execution_settings(snapshot: Snapshot) -> FrozenList[tuple[str, str]]:
+def execution_settings(snapshot: Snapshot) -> Iterator[tuple[str, str]]:
     project = PurePosixPath(snapshot.prefix)
-    return FrozenList(
+    return (
         (entry.path, entry.blob)
         for entry in snapshot.worktree
         if (path := PurePosixPath(entry.path)).name in EXECUTION_SETTINGS
@@ -171,7 +172,7 @@ def module_metadata(
     project: str,
     *,
     modules: Iterable[str],
-) -> FrozenOrderedDict[str, Result[MutmutMetadata, Malformed]]:
+) -> OrderedMapping[str, Result[MutmutMetadata, Malformed]]:
     return FrozenOrderedDict(
         (path, decoded_metadata(text))
         for path, text in texts(
@@ -194,13 +195,12 @@ def relevant_mutants(
     definition: Definition,
     *,
     data: MutmutMetadata,
-) -> FrozenList[str]:
+) -> Iterator[str]:
     prefix = mutant_prefix(definition)
-    if prefix is None:
-        return FrozenList()
-    return FrozenList(
-        key for key in data.exit_code_by_key if key.startswith(prefix)
-    )
+    if prefix is not None:
+        yield from (
+            key for key in data.exit_code_by_key if key.startswith(prefix)
+        )
 
 
 def function_name(key: str) -> str:
@@ -307,10 +307,10 @@ def mutation_work(
 
 
 def reused(
-    metadata: FrozenOrderedDict[str, Result[MutmutMetadata, Malformed]],
+    metadata: OrderedMapping[str, Result[MutmutMetadata, Malformed]],
     *,
     work: MutationWork | None,
-) -> FrozenOrderedDict[str, Result[MutmutMetadata, Malformed]]:
+) -> OrderedMapping[str, Result[MutmutMetadata, Malformed]]:
     if work is None:
         return metadata
     return FrozenOrderedDict(
@@ -343,8 +343,8 @@ def observations_of(
     data: MutmutMetadata,
     selected: Membership[str],
     killers: Path,
-) -> FrozenList[tuple[str, Observation]]:
-    return FrozenList(
+) -> Iterator[tuple[str, Observation]]:
+    return (
         (key, found)
         for key in relevant_mutants(definition, data=data)
         if key in selected
@@ -366,7 +366,7 @@ def mutation_observations(
     definitions: ReadableSequence[Definition],
     selected: Membership[str],
     killers: Path,
-) -> FrozenOrderedDict[str, Observation]:
+) -> OrderedMapping[str, Observation]:
     return FrozenOrderedDict(
         entry
         for each in definitions
@@ -435,8 +435,8 @@ def measured_scopes(
     *,
     run: MutmutRun,
     work: MutationWork | None,
-) -> FrozenOrderedDict[str, int]:
-    return FrozenOrderedDict(
+) -> Iterator[tuple[str, int]]:
+    return (
         (each.definition.scope, duration)
         for each in scores
         if (duration := measured_scope(each, run=run, work=work)) is not None
@@ -468,7 +468,7 @@ class MutantFilterCounts:
         )
 
 
-def generated_sources(project: str) -> FrozenList[str]:
+def generated_sources(project: str) -> OrderedSequence[str]:
     return FrozenList(
         relative(str(source), cwd=project)
         for meta in sorted(Path(project, "mutants").rglob("*.py.meta"))

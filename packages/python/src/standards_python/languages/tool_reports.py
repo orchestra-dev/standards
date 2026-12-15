@@ -1,5 +1,6 @@
 from pathlib import PurePosixPath
 from typing import Final, NotRequired, TypedDict
+lazy from collections.abc import Iterator
 
 from checks.base.values import Finding, relative
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
@@ -76,8 +77,8 @@ def ruff_findings(
     return Ok(FrozenList(map(ruff_finding, found.value)))
 
 
-def ruff_scanned(listing: str, *, root: str) -> FrozenList[PurePosixPath]:
-    return FrozenList(
+def ruff_scanned(listing: str, *, root: str) -> Iterator[PurePosixPath]:
+    return (
         PurePosixPath(relative(path, cwd=root)) for path in listing.splitlines()
     )
 

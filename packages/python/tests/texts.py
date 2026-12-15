@@ -145,7 +145,7 @@ def basedpyright_config(
 
 def ruff_run(files: str, report: str, cwd: str) -> tool_config.RuffRun:
     return tool_config.RuffRun(
-        scanned=ruff_scanned(files, root=cwd),
+        scanned=FrozenList(ruff_scanned(files, root=cwd)),
         report=ruff_violations(report, root=cwd),
     )
 
