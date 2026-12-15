@@ -2,20 +2,9 @@ from json import dumps
 from typing import Final
 lazy from collections.abc import Iterator
 
+import checks.base.exceptions
 import pytest
 import tomli_w
-from hypothesis import given, strategies
-from standards_testkit.fixes import (
-    assert_each_names_the_fix,
-    assert_names_the_fix,
-)
-from standards_testkit.helpers import entry, load, ok
-from std.collections import FrozenList, FrozenOrderedDict, ReadableSequence
-from std.decode import decoded_json
-from std.result import Err, Ok, Result
-from std.schema import Malformed, TomlValue
-
-import checks.base.exceptions
 from checks.base.catalog import RULE_FAMILY, Rule, catalog, validate
 from checks.base.exceptions import (
     AstGrepRule,
@@ -34,6 +23,17 @@ from checks.base.exceptions import (
 )
 from checks.base.items import UNNAMED
 from checks.runtime.payloads import ExceptionDocument, exceptions_file
+from hypothesis import given, strategies
+from standards_testkit.fixes import (
+    assert_each_names_the_fix,
+    assert_names_the_fix,
+)
+from standards_testkit.helpers import entry, load, ok
+from std.collections import FrozenList, FrozenOrderedDict, ReadableSequence
+from std.decode import decoded_json
+from std.result import Err, Ok, Result
+from std.schema import Malformed, TomlValue
+
 from tests.texts import glob
 
 CATALOGS: Final = FrozenOrderedDict.of({"go": catalog("go", entries=())})
@@ -717,8 +717,8 @@ def test_paths_lists_the_paths_of_the_entries_for_a_rule() -> None:
         + entry("src/b.rs", rule="api")
         + entry("c", rule="flaky"),
     )
-    assert exceptions.paths("flaky") == (glob("a_*"), glob("c"))
-    assert exceptions.paths("mode") == ()
+    assert FrozenList(exceptions.paths("flaky")) == (glob("a_*"), glob("c"))
+    assert FrozenList(exceptions.paths("mode")) == ()
 
 
 def counted_rows(*counts: tuple[str, int]) -> Exceptions:
@@ -750,10 +750,10 @@ def test_a_count_that_holds_or_falls_passes_the_ratchet(later: int) -> None:
 
 
 def test_a_raised_count_fails_the_ratchet_with_both_counts() -> None:
-    issues = ratcheted(
+    issues = FrozenList(ratcheted(
         counted_rows(("a/**", 3)).entries,
         after=counted_rows(("a/**", 4)).entries,
-    )
+    ))
     assert issues == (
         Issue(
             location="exceptions.toml (a/**, tidy)",
