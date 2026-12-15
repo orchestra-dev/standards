@@ -1,15 +1,15 @@
 from ast import parse
 from typing import Final
+lazy from collections.abc import Iterator
 lazy from pathlib import Path
 
 import pytest
 from librarian.shell.python_symbols import symbol_kinds
-from standards_testkit.shells import context
-from std.collections import FrozenList, FrozenOrderedSet
-from std.result import Ok
-
 from standards_python.languages.python import symbol_rules_judged
 from standards_python.rules.record_fields import findings
+from standards_testkit.shells import context
+from std.collections import FrozenList, FrozenOrderedSet, OrderedSet
+from std.result import Ok
 
 IMPORTS: Final = """\
 from queue import Queue
@@ -30,11 +30,11 @@ def diagnoses(
     root: Path,
     text: str,
     *,
-    decorators: FrozenOrderedSet[str] = NO_DECORATORS,
-) -> FrozenList[str]:
+    decorators: OrderedSet[str] = NO_DECORATORS,
+) -> Iterator[str]:
     tree = parse(text)
     kinds = symbol_kinds(tree, file=root / "app.py", root=root)
-    return FrozenList(
+    return (
         finding.message
         for finding in findings(tree, kinds=kinds, decorators=decorators)
     )
@@ -109,7 +109,7 @@ class Entry[T]:
     legacy: Legacy
     count: Count
 """
-    assert diagnoses(tmp_path, text) == ()
+    assert FrozenList(diagnoses(tmp_path, text)) == ()
 
 
 def test_resolving_imported_records_and_recursive_aliases(

@@ -25,7 +25,13 @@ lazy from collections.abc import Iterable, Iterator
 from checks.base.guidance import Guided, Topic
 from librarian.core.python_bindings import Defined
 from librarian.core.symbols import SymbolKind
-from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet, ReadableSequence
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    FrozenOrderedSet,
+    OrderedSequence,
+    ReadableSequence,
+)
 from std.record import record
 lazy from librarian.core.python_bindings import SymbolFact
 lazy from librarian.core.symbol_kinds import SymbolKinds
@@ -146,7 +152,7 @@ class DeclaredField(NamedTuple):
 
 
 def merged_ancestors(
-    rows: ReadableSequence[FrozenList[ClassScope]],
+    rows: ReadableSequence[OrderedSequence[ClassScope]],
 ) -> Iterator[ClassScope]:
     tails = FrozenOrderedSet(
         item.scope.owner for row in rows for item in islice(row, 1, None)
@@ -191,6 +197,28 @@ def arguments_of(node: Subscript) -> ReadableSequence[expr]:
     return node.slice.elts if isinstance(node.slice, Tuple) else (node.slice,)
 
 
+def payload_arguments(
+    arguments: Iterable[expr],
+    *,
+    factory: SymbolFact,
+) -> Iterator[expr]:
+    if qualified(factory) in TUPLES:
+        yield from (
+            each
+            for each in arguments
+            if not (isinstance(each, Constant) and each.value is Ellipsis)
+        )
+        return
+    yield from arguments
+
+
+@final
+class InvalidField(NamedTuple):
+    place: AnnAssign | expr
+    name: str
+    annotation: str
+
+
 @final
 class Records:
     def __init__(
@@ -228,10 +256,12 @@ class Records:
     def inherits_value_base(
         self, fact: SymbolFact | None, *, seen: FrozenOrderedSet[SymbolFact]
     ) -> bool:
-        if qualified(fact) in VALUE_BASES:
-            return True
-        if fact is None or fact in seen:
-            return False
+        if (
+            (known := qualified(fact) in VALUE_BASES)
+            or fact is None
+            or fact in seen
+        ):
+            return known
         definition = self.kinds.definition(fact)
         if definition is None or not isinstance(definition.node, ClassDef):
             return False
@@ -279,7 +309,7 @@ class Records:
             anchor=child.anchor or base,
         )
 
-    def ancestors(self, shape: ClassScope) -> FrozenList[ClassScope]:
+    def ancestors(self, shape: ClassScope) -> OrderedSequence[ClassScope]:
         parents = FrozenList(
             parent
             for base in shape.node.bases
@@ -293,15 +323,15 @@ class Records:
     def assignment_target(
         self, definition: Defined, *, fact: SymbolFact
     ) -> expr | None:
-        match definition.value:
-            case Name() | Attribute() | Subscript() | BinOp() as target:
+        match definition.value, fact:
+            case (Name() | Attribute() | Subscript() | BinOp()) as target, _:
                 return target
-            case Call(func=maker, args=[_, underlying]) if (
+            case Call(func=maker, args=[_, underlying]), _ if (
                 typing_form(self.kinds.resolve(maker, module=fact.module))
                 == "NewType"
             ):
                 return underlying
-            case Constant() as target if fact.kind is SymbolKind.ALIAS:
+            case Constant() as target, SymbolFact(kind=SymbolKind.ALIAS):
                 return target
             case _:
                 return None
@@ -314,8 +344,13 @@ class Records:
         shown: expr,
         site: AnnotationSite,
     ) -> str | None:
-        if fact.kind is SymbolKind.TYPE_PARAMETER and fact not in scope.seen:
-            return self.invalid_parameter(fact, scope=scope)
+        match fact:
+            case SymbolFact(kind=SymbolKind.TYPE_PARAMETER) if (
+                fact not in scope.seen
+            ):
+                return self.invalid_parameter(fact, scope=scope)
+            case _:
+                pass
         if (
             fact in scope.seen
             or qualified(fact) in VALUE_TYPES | VALUE_BASES | FROZEN_GENERICS
@@ -386,13 +421,15 @@ class Records:
             not isinstance(parameter, TypeVar) for parameter in parameters
         ):
             return FrozenOrderedDict()
+        supplied = iter(arguments)
         return FrozenOrderedDict(
             (
                 f"{qualified(fact)}.{parameter.name}",
                 self.invalid(argument, scope=scope),
             )
-            for parameter, argument in zip(parameters, arguments, strict=False)
+            for parameter in parameters
             if isinstance(parameter, TypeVar)
+            if (argument := next(supplied, None))
         )
 
     def invalid_name(
@@ -452,16 +489,7 @@ class Records:
         return self.invalid_reference(
             fact, scope=scope, shown=node, site=site
         ) or self.first_invalid(
-            (
-                each
-                for each in arguments
-                if not (
-                    qualified(fact) in TUPLES
-                    and isinstance(each, Constant)
-                    and each.value is Ellipsis
-                )
-            ),
-            scope=scope,
+            payload_arguments(arguments, factory=fact), scope=scope
         )
 
     def invalid(
@@ -513,7 +541,7 @@ class Records:
 
     def invalid_fields(
         self, node: ClassDef, *, scope: Scope
-    ) -> Iterator[tuple[AnnAssign | expr, str, str]]:
+    ) -> Iterator[InvalidField]:
         all_fields = FrozenList(
             declared
             for ancestor in self.ancestors(ClassScope(node=node, scope=scope))
@@ -523,14 +551,14 @@ class Records:
             (declared.name, declared) for declared in reversed(all_fields)
         )
         for declared in reversed(fields.values()):
-            if (
-                invalid := self.invalid(
-                    declared.annotation,
-                    scope=declared.scope,
-                    site=AnnotationSite.FIELD,
+            if invalid := self.invalid(
+                declared.annotation,
+                scope=declared.scope,
+                site=AnnotationSite.FIELD,
+            ):
+                yield InvalidField(
+                    place=declared.place, name=declared.name, annotation=invalid
                 )
-            ) is not None:
-                yield declared.place, declared.name, invalid
 
 
 def findings(
@@ -542,17 +570,16 @@ def findings(
     records = Records(kinds, decorators=decorators)
     for node in walk(tree):
         if (
-            isinstance(node, ClassDef)
-            and (owner := kinds.declared(node)) is not None
-            and records.decorated(node, owner=owner)
+            not isinstance(node, ClassDef)
+            or not (owner := kinds.declared(node))
+            or not records.decorated(node, owner=owner)
         ):
-            scope = Scope(owner=owner, seen=FrozenOrderedSet((owner,)))
-            for place, field, invalid in records.invalid_fields(
-                node, scope=scope
-            ):
-                yield guided_finding(
-                    place,
-                    rule=RECORD_FIELD_VALUE_TYPE,
-                    message=f"Record field `{owner.name}.{field}` holds `{invalid}`, which is outside the record value types",
-                    guide=FIELD_GUIDANCE,
-                )
+            continue
+        scope = Scope(owner=owner, seen=FrozenOrderedSet((owner,)))
+        for invalid in records.invalid_fields(node, scope=scope):
+            yield guided_finding(
+                invalid.place,
+                rule=RECORD_FIELD_VALUE_TYPE,
+                message=f"Record field `{owner.name}.{invalid.name}` holds `{invalid.annotation}`, which is outside the record value types",
+                guide=FIELD_GUIDANCE,
+            )

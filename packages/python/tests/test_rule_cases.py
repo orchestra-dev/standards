@@ -1,7 +1,7 @@
 from functools import partial
 from pathlib import Path, PurePosixPath
 from typing import Final
-lazy from collections.abc import Callable
+lazy from collections.abc import Callable, Iterator
 
 import pytest
 from checks.base import ast_grep
@@ -44,10 +44,11 @@ from std.collections import (
     FrozenList,
     FrozenOrderedDict,
     FrozenOrderedSet,
+    OrderedMapping,
     OrderedSequence,
 )
 lazy from standards_testkit.catalogued import Case
-lazy from std.collections import OrderedMapping, ReadableMapping
+lazy from std.collections import ReadableMapping
 
 from tests.cases import CASES, EXAMPLE, SCANS
 
@@ -60,14 +61,12 @@ STD_CORE: Final = FrozenList(
 )
 
 
-def python_files(project: Project, *sides: str) -> FrozenList[str]:
-    return FrozenList(
-        path for path in project if PYTHON_CODE.side(path) in sides
-    )
+def python_files(project: Project, *sides: str) -> Iterator[str]:
+    return (path for path in project if PYTHON_CODE.side(path) in sides)
 
 
-def files(project: Project) -> FrozenList[str]:
-    return python_files(project, "sources", "tests")
+def files(project: Project) -> OrderedSequence[str]:
+    return FrozenList(python_files(project, "sources", "tests"))
 
 
 def among(
@@ -146,7 +145,7 @@ def swept(_: Case, project: Project) -> Outcome:
     paired = pairs_tests("sources", entries=found.entries, paths=paths)
     reach = unused.Reach(
         callers=FrozenList(),
-        tests=python_files(project, "sources") if paired else None,
+        tests=FrozenList(python_files(project, "sources")) if paired else None,
         loaded=unused.loaded_names(
             declared(project),
             paths=paths,

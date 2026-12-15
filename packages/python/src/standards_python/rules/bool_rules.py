@@ -218,11 +218,11 @@ def functional_fields(
         case [_, Dict(keys=keys, values=values)] if (
             form is RecordForm.TYPED_DICT
         ):
-            yield from (
-                (key, values[index])
-                for index, key in enumerate(keys)
-                if key is not None
-            )
+            annotations = iter(values)
+            for key in keys:
+                annotation = next(annotations)
+                if key is not None:
+                    yield key, annotation
         case [_, List(elts=entries) | Tuple(elts=entries)] if (
             form is RecordForm.NAMED_TUPLE
         ):
