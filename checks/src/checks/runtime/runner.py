@@ -687,19 +687,15 @@ def remembered(
         _ = session.host.tell(f"{message}\n")
         return replace(state, errors=state.errors + FrozenList((message,)))
     started = session.host.clock()
-    found = refreshed(library)
+    fresh = refreshed(library)
     indexing = indexed(session, before=state.indexing, started=started)
-    match found:
-        case Opened() as fresh:
-            pass
-        case failed:
-            project = session.run.project
-            return replace(
-                state,
-                errors=state.errors
-                + FrozenList((unopened(project, failed=failed),)),
-                indexing=indexing,
-            )
+    if not isinstance(fresh, Opened):
+        return replace(
+            state,
+            errors=state.errors
+            + FrozenList((unopened(session.run.project, failed=fresh),)),
+            indexing=indexing,
+        )
     checkings = checkings_of(session, project=state.project)
     after = keyed(
         (reached.checking,),
@@ -711,6 +707,12 @@ def remembered(
             checking=reached.checking,
             batch=after,
         )
+    # New recordings can discover dependencies, so compare all keyed files.
+    if (
+        isinstance(reached.checking.units.grain, PerCase | PerTest)
+        and library.keys.session.files != fresh.keys.session.files
+    ):
+        return replace(state, library=fresh, indexing=indexing)
     passing = status_name(declared_status(ran.verdict)) in PASSING
     outcomes = observed(
         Observing(

@@ -1391,7 +1391,7 @@ def test_a_test_pytest_cannot_collect_fails_only_its_own_unit(
 RECORDER: Final = "librarian.shell.interfaces.recorder"
 
 
-def recorded_tests(project: Path) -> None:
+def committed_tests(project: Path) -> None:
     write(
         project / "pyproject.toml",
         text='[tool.pytest]\npythonpath = ["."]\n',
@@ -1409,6 +1409,11 @@ def recorded_tests(project: Path) -> None:
         "tests",
         directory=str(project),
     )
+
+
+def record_tests(
+    project: Path, *, selected: Sequence[str] = ("tests",)
+) -> None:
     ran = process.run(
         executable,
         "-m",
@@ -1418,10 +1423,59 @@ def recorded_tests(project: Path) -> None:
         RECORDER,
         "-p",
         "no:cacheprovider",
-        "tests",
+        *selected,
         cwd=str(project),
     )
     assert ran.returncode == 0, ran.stdout + ran.stderr
+
+
+def recorded_tests(project: Path) -> None:
+    committed_tests(project)
+    record_tests(project)
+
+
+@pytest.mark.parametrize("edit", FrozenList((False, True)))
+def test_a_test_records_its_new_key_only_after_a_run_with_stable_sources(
+    work: Path, *, edit: bool
+) -> None:
+    project = work / "project"
+    source = project / "lib.py"
+    write(source, text=LIB)
+    write(
+        project / "tests/test_a.py",
+        text=TESTED.format(function="f"),
+    )
+    committed_tests(project)
+
+    def tested(_: Context, *, selected: Sequence[str]) -> Verdict:
+        record_tests(project, selected=selected)
+        if edit and read(source) == LIB:
+            _ = source.write_text(
+                LIB.replace("return 1", "return 10"), encoding="utf-8"
+            )
+        return Verdict(status=Passed())
+
+    tests = Check(
+        name="test",
+        run=tested,
+        units=Units(grain=PerCase(files=Matching(wanted=collected_module))),
+        checkers=FrozenList(),
+    )
+    first = run_fake(work, fake=(tests,))
+    assert first.statuses() == (("test", "tests/test_a.py::test_f", "passed"),)
+    assert (
+        "refs/notes/librarian-runs"
+        in pygit2.Repository(str(project)).references
+    )
+    assert recorded(work) == (() if edit else ("passed",))
+    if edit:
+        assert run_fake(work, fake=(tests,)).statuses() == first.statuses()
+    recalled = run_fake(work, fake=(tests,))
+    assert recalled.statuses() == (
+        ("test", "tests/test_a.py::test_f", "recorded"),
+    )
+    if edit:
+        assert recalled.checks[0].key != first.checks[0].key
 
 
 def is_lib_py(path: str) -> bool:
