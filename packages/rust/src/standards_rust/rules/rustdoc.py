@@ -53,8 +53,9 @@ class FunctionPointer:
 type Effect = TraitObject | TraitBound | FunctionPointer
 
 
+@final
 @record
-class Item:
+class SynchronousItem:
     name: str
     path: PurePosixPath
     line: int
@@ -63,18 +64,31 @@ class Item:
 
 @final
 @record
-class AsyncItem(Item): ...
+class AsyncItem:
+    name: str
+    path: PurePosixPath
+    line: int
+    effects: FrozenList[Effect]
 
 
+type Item = SynchronousItem | AsyncItem
+
+
+@final
 @record
-class Implementation:
+class ExplicitImplementation:
     trait: Reference | None = None
     items: FrozenList[ItemId] = FrozenList()
 
 
 @final
 @record
-class GeneratedImplementation(Implementation): ...
+class GeneratedImplementation:
+    trait: Reference | None = None
+    items: FrozenList[ItemId] = FrozenList()
+
+
+type Implementation = ExplicitImplementation | GeneratedImplementation
 
 
 @final

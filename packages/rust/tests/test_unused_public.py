@@ -12,6 +12,7 @@ from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 
 from standards_rust.languages.payloads import decode_public
 from standards_rust.rules.public_items import (
+    OrdinaryItem,
     PublicItem,
     TraitItem,
     TupleField,
@@ -136,7 +137,7 @@ def item(
     line: int,
     owner: str = "",
     *,
-    variant: type[PublicItem] = PublicItem,
+    variant: type[PublicItem] = OrdinaryItem,
 ) -> PublicItem:
     return variant(
         name=item_name,
@@ -161,7 +162,7 @@ ITEMS: Final = FrozenList((
     item("imported", 10),
     item("get", 11, "Bounded<u8,MIN,MAX>"),
     item("get", 12, "Bounded<u16, MIN, MAX>"),
-    PublicItem(name="twin", path=PurePosixPath(LIBRARY), begin=13, end=14),
+    OrdinaryItem(name="twin", path=PurePosixPath(LIBRARY), begin=13, end=14),
     item("twin", 14),
     item("get", 16),
     item("unwrap", 17, "Wrap"),
@@ -476,16 +477,16 @@ def test_public_items_lists_each_public_item_and_its_owner() -> None:
         for listed in public_items(document.index)
     )
     assert found == FrozenOrderedSet([
-        ("", "free", PublicItem),
-        ("", "Point", PublicItem),
-        ("Point", "x", PublicItem),
-        ("", "Wrap", PublicItem),
+        ("", "free", OrdinaryItem),
+        ("", "Point", OrdinaryItem),
+        ("Point", "x", OrdinaryItem),
+        ("", "Wrap", OrdinaryItem),
         ("Wrap", "0", TupleField),
-        ("", "Mode", PublicItem),
-        ("Mode", "On", PublicItem),
-        ("", "Speak", PublicItem),
+        ("", "Mode", OrdinaryItem),
+        ("Mode", "On", OrdinaryItem),
+        ("", "Speak", OrdinaryItem),
         ("Speak", "speak", TraitItem),
-        ("Bounded<u8, MIN, MAX, 'a, &[?], ?>", "get", PublicItem),
-        ("", "Bits", PublicItem),
-        ("Bits", "raw", PublicItem),
+        ("Bounded<u8, MIN, MAX, 'a, &[?], ?>", "get", OrdinaryItem),
+        ("", "Bits", OrdinaryItem),
+        ("Bits", "raw", OrdinaryItem),
     ])

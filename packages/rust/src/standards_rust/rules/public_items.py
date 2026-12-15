@@ -14,20 +14,28 @@ from standards_rust.rules.rustdoc import FORMATS, RUSTDOC_ENVELOPE
 type Identifier = int | str
 
 
+@final
 @record
-class Member:
+class OrdinaryMember:
     identifier: Identifier
     owner: str
 
 
 @final
 @record
-class TraitMember(Member): ...
+class TraitMember:
+    identifier: Identifier
+    owner: str
 
 
 @final
 @record
-class TupleMember(Member): ...
+class TupleMember:
+    identifier: Identifier
+    owner: str
+
+
+type Member = OrdinaryMember | TraitMember | TupleMember
 
 
 @final
@@ -98,8 +106,9 @@ class PublicDocument:
 PUBLIC_DOCUMENT: Final[Schema[PublicDocument]] = Schema(name="PublicDocument")
 
 
+@final
 @record
-class PublicItem:
+class OrdinaryItem:
     name: str
     path: PurePosixPath
     begin: int
@@ -113,12 +122,33 @@ class PublicItem:
 
 @final
 @record
-class TraitItem(PublicItem): ...
+class TraitItem:
+    name: str
+    path: PurePosixPath
+    begin: int
+    end: int
+    owner: str = ""
+
+    @property
+    def qualified(self) -> str:
+        return f"{self.owner}::{self.name}" if self.owner else self.name
 
 
 @final
 @record
-class TupleField(PublicItem): ...
+class TupleField:
+    name: str
+    path: PurePosixPath
+    begin: int
+    end: int
+    owner: str = ""
+
+    @property
+    def qualified(self) -> str:
+        return f"{self.owner}::{self.name}" if self.owner else self.name
+
+
+type PublicItem = OrdinaryItem | TraitItem | TupleField
 
 
 def declares(inner: PublicInner) -> bool:
@@ -184,7 +214,7 @@ def item_of(
     entry: PublicEntry,
     *,
     owner: str = "",
-    variant: type[PublicItem] = PublicItem,
+    variant: type[PublicItem] = OrdinaryItem,
 ) -> PublicItem | None:
     span = located(entry)
     if span is None:
@@ -207,13 +237,13 @@ def field_ids(
         case {"plain": {"fields": list(found)}}:
             return FrozenList(
                 field for field in found if isinstance(field, int | str)
-            ), Member
+            ), OrdinaryMember
         case {"tuple": list(found)}:
             return FrozenList(
                 field for field in found if isinstance(field, int | str)
             ), TupleMember
         case _:
-            return FrozenList(inner.fields), Member
+            return FrozenList(inner.fields), OrdinaryMember
 
 
 def field_members(
@@ -239,7 +269,9 @@ def members(
         if owned is not None:
             yield from field_members(index, name=name, owned=owned)
     variants = inner.enum.variants if inner.enum is not None else ()
-    yield from (Member(identifier=variant, owner=name) for variant in variants)
+    yield from (
+        OrdinaryMember(identifier=variant, owner=name) for variant in variants
+    )
     items = inner.trait.items if inner.trait is not None else ()
     yield from (TraitMember(identifier=member, owner=name) for member in items)
 
@@ -253,7 +285,7 @@ def impl_members(
     for member in implementation.items:
         entry = index.get(str(member))
         if entry is not None and entry.visibility == "public":
-            yield Member(identifier=member, owner=owner)
+            yield OrdinaryMember(identifier=member, owner=owner)
 
 
 def owned_items(index: Mapping[str, PublicEntry]) -> Iterator[Member]:
@@ -279,7 +311,7 @@ def member_item(member: Member, *, entry: PublicEntry) -> PublicItem | None:
         case TupleMember():
             variant = TupleField
         case _:
-            variant = PublicItem
+            variant = OrdinaryItem
     return item_of(entry, owner=member.owner, variant=variant)
 
 

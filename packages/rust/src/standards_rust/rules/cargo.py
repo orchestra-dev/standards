@@ -155,8 +155,11 @@ class CargoMetadata:
 
 
 def package_of(payload: PackagePayload) -> CargoPackage:
-    declared = payload.metadata.standards.layer if payload.metadata else None
-    match declared:
+    match (
+        declared := payload.metadata.standards.layer
+        if payload.metadata
+        else None
+    ):
         case "core":
             layer = CoreLayer()
         case "shell":
@@ -290,20 +293,21 @@ def workspace(metadata: CargoMetadata) -> FrozenList[Package]:
     return members_of(folders_of(metadata.packages), root=metadata.root)
 
 
+@final
 @record
-class DiagnosticSpan:
+class PrimarySpan:
     file_name: str
     line_start: int | None = None
 
 
 @final
 @record
-class PrimarySpan(DiagnosticSpan): ...
+class SecondarySpan:
+    file_name: str
+    line_start: int | None = None
 
 
-@final
-@record
-class SecondarySpan(DiagnosticSpan): ...
+type DiagnosticSpan = PrimarySpan | SecondarySpan
 
 
 @final

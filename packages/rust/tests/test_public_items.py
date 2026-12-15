@@ -10,6 +10,7 @@ from std.result import Ok
 
 from standards_rust.languages.payloads import decode_public
 from standards_rust.rules.public_items import (
+    OrdinaryItem,
     PublicItem,
     UnreadDocument,
     public_items,
@@ -78,7 +79,7 @@ def test_an_item_names_its_file_and_lines() -> None:
     assert listed(
         FrozenOrderedDict.of({"1": entry("function", EMPTY_MAPPING)}),
     ) == (
-        PublicItem(name="", path=PurePosixPath("src/lib.rs"), begin=3, end=5),
+        OrdinaryItem(name="", path=PurePosixPath("src/lib.rs"), begin=3, end=5),
     )
 
 
