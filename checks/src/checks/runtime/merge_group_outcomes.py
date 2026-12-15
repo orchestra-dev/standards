@@ -132,7 +132,14 @@ def first_parent_path(revisions: Revisions) -> FrozenList[Revision]:
 
 
 def decode[T](text: str, schema: type[T]) -> T:
-    return TypeAdapter(schema).validate_json(text, strict=True, extra="ignore")
+    try:
+        return TypeAdapter(schema).validate_json(
+            text, strict=True, extra="ignore"
+        )
+    except ValidationError as failure:
+        raise ResolutionError(
+            message="GitHub returned malformed verification data"
+        ) from failure
 
 
 def pull_requests(endpoint: str) -> FrozenList[PullRequest]:
@@ -300,7 +307,6 @@ def main() -> None:
         numbers = resolve()
     except (
         KeyError,
-        ValidationError,
         CommandError,
         ResolutionError,
     ) as failure:
