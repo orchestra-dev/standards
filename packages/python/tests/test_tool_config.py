@@ -3,6 +3,9 @@ lazy from collections.abc import Iterable
 
 from checks.base.schema import EMPTY_MAPPING
 from checks.base.values import Outcome, matches
+from standards_python.languages.payloads import RuffTable, ruff
+from standards_python.rules import tool_config
+from standards_python.rules.tool_config import ruff_config, ruff_stale
 from standards_testkit.helpers import (
     decode_json,
     decode_toml,
@@ -16,14 +19,12 @@ from std.collections import (
     FrozenOrderedDict,
     FrozenOrderedSet,
     OrderedMapping,
+    OrderedSequence,
 )
 from std.result import Err, Ok
 from std.schema import JsonValue, Malformed
 lazy from std.collections import ReadableMapping
 
-from standards_python.languages.payloads import RuffTable, ruff
-from standards_python.rules import tool_config
-from standards_python.rules.tool_config import ruff_config, ruff_stale
 from tests.texts import basedpyright_config, ruff_run
 
 
@@ -93,7 +94,7 @@ def test_ruff_config_lets_the_companion_skip_its_ruff_rules() -> None:
     })
 
 
-def ignored_in(path: str) -> FrozenList[str]:
+def ignored_in(path: str) -> OrderedSequence[str]:
     return FrozenList(
         rule
         for glob, rules in ruff_ignores(EMPTY_MAPPING).items()

@@ -3,9 +3,8 @@ from typing import Final
 import pytest
 from checks.base.ast_grep import Match
 from checks.base.items import UNNAMED
-from std.collections import FrozenList, FrozenOrderedDict
-
 from standards_python.rules.hook_bases import OWN_HOOK_BASE, from_own_package
+from std.collections import FrozenList, FrozenOrderedDict
 
 PATH: Final = "src/app/shell/exporters.py"
 HOOK: Final = "@final\nclass CsvExporter({base}):\n    pass\n"
@@ -22,11 +21,15 @@ def kept(imports: str, *, base: str, rule: str = OWN_HOOK_BASE) -> bool:
         message="",
         item=UNNAMED,
     )
-    return bool(
-        from_own_package(
-            FrozenList((match,)),
-            sources=FrozenOrderedDict.of({PATH: text}),
-        ),
+    return (
+        next(
+            from_own_package(
+                FrozenList((match,)),
+                sources=FrozenOrderedDict.of({PATH: text}),
+            ),
+            None,
+        )
+        is not None
     )
 
 

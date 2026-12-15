@@ -3,10 +3,14 @@ from typing import Final, final
 lazy from collections.abc import Iterable, Iterator
 
 from checks.base.values import Finding, Outcome, relative
-from std.collections import FrozenList, FrozenOrderedSet, OrderedSequence
+from std.collections import (
+    FrozenList,
+    FrozenOrderedSet,
+    OrderedSequence,
+    OrderedSet,
+)
 from std.record import record
 lazy from checks.base.markup import XmlElement
-lazy from std.collections import OrderedSet
 
 FAILURES: Final = FrozenOrderedSet(("failure", "error"))
 
@@ -77,8 +81,8 @@ def failed_case(root: str, *, case: XmlElement, outcome: XmlElement) -> Finding:
     )
 
 
-def failures(root: str, *, report: XmlElement) -> FrozenList[Finding]:
-    return FrozenList(
+def failures(root: str, *, report: XmlElement) -> Iterator[Finding]:
+    return (
         failed_case(root, case=case, outcome=outcome)
         for case in junit_cases(report)
         for outcome in case.children
@@ -110,6 +114,6 @@ def uncollected_ids(
     selected: Iterable[str],
     *,
     listed: str,
-) -> FrozenList[str]:
+) -> Iterator[str]:
     found = collected_ids(listed)
-    return FrozenList(test for test in selected if test not in found)
+    return (test for test in selected if test not in found)

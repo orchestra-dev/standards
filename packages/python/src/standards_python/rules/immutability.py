@@ -34,6 +34,7 @@ from std.collections import (
     FrozenList,
     FrozenOrderedDict,
     FrozenOrderedSet,
+    OrderedSet,
     ReadableMapping,
 )
 lazy from checks.base.exceptions import Exceptions
@@ -174,7 +175,7 @@ def is_homogeneous_tuple(node: expr) -> bool:
     )
 
 
-def membership_sets(tree: Module) -> FrozenOrderedSet[expr]:
+def membership_sets(tree: Module) -> OrderedSet[expr]:
     return FrozenOrderedSet(
         right
         for node in walk(tree)

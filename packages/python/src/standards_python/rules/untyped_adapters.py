@@ -18,7 +18,6 @@ lazy from collections.abc import Iterator
 
 from checks.base.exceptions import RECORD_FORMAT, Issue
 from std.collections import (
-    FrozenList,
     FrozenOrderedDict,
     FrozenOrderedSet,
     OrderedMapping,

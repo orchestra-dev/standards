@@ -54,7 +54,7 @@ STD_CORE: Final = FrozenList(
 )
 
 
-def python_files(project: Project, *sides: str) -> FrozenList[str]:
+def python_files(project: Project, *sides: str) -> OrderedSequence[str]:
     return FrozenList(
         path for path in project if PYTHON_CODE.side(path) in sides
     )

@@ -37,7 +37,7 @@ def file_findings(
     ))
     if not found:
         return
-    items = python_items(path, text=text)
+    items = FrozenList(python_items(path, text=text))
     for judged in found:
         position = ast_grep.Position(line=judged.line, column=judged.column)
         yield replace(

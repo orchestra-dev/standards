@@ -5,17 +5,17 @@ lazy from collections.abc import Iterable
 
 import pytest
 from checks.base.schema import EMPTY_MAPPING
+from standards_python.languages.sourced import indexed
+from standards_python.rules.immutability import run
 from standards_testkit.fixes import assert_lines_name_the_fix
 from standards_testkit.helpers import entry, load
 from std.collections import (
     FrozenList,
     FrozenOrderedDict,
     OrderedMapping,
+    OrderedSequence,
 )
 lazy from checks.base.values import Outcome
-
-from standards_python.languages.sourced import indexed
-from standards_python.rules.immutability import run
 
 UNORDERED: Final = (
     "promises no order; fix: use OrderedSet or OrderedCollection from std.collections, or "
@@ -32,7 +32,9 @@ def checked(paths: Iterable[str], texts: OrderedMapping[str, str]) -> Outcome:
     )
 
 
-def findings(source: str, exceptions: str | None = None) -> FrozenList[str]:
+def findings(
+    source: str, exceptions: str | None = None
+) -> OrderedSequence[str]:
     texts = FrozenOrderedDict.of({
         "m.py": source,
         **(
