@@ -437,23 +437,23 @@ def test_cargo_units_read_configs_from_the_part_and_its_ancestors(
     write(root, files=FrozenOrderedDict(((ancestor, "[build]\njobs = 4\n"),)))
     tracked(root)
     inherited = cargo_check_versions(root, project=project)
-    assert inherited["format"] != before["format"]
-    assert inherited["lint"] != before["lint"]
-    assert inherited["duplication"] == before["duplication"]
+    assert inherited.get("format") != before.get("format")
+    assert inherited.get("lint") != before.get("lint")
+    assert inherited.get("duplication") == before.get("duplication")
 
     write(root, files=FrozenOrderedDict(((legacy, "[build]\njobs = 5\n"),)))
     tracked(root)
     preferred = cargo_check_versions(root, project=project)
-    assert preferred["lint"] != inherited["lint"]
+    assert preferred.get("lint") != inherited.get("lint")
     (root / ancestor).unlink()
     tracked(root)
     assert cargo_check_versions(root, project=project) == preferred
 
     write(root, files=FrozenOrderedDict(((local, "[build]\njobs = 6\n"),)))
     tracked(root)
-    assert (
-        cargo_check_versions(root, project=project)["lint"] != preferred["lint"]
-    )
+    assert cargo_check_versions(root, project=project).get(
+        "lint"
+    ) != preferred.get("lint")
     (root / legacy).unlink()
     (root / local).unlink()
     tracked(root)

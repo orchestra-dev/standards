@@ -22,7 +22,7 @@ from librarian.core.outcomes import Passed
 from librarian.shell.interfaces.library import Keys
 from standards_testkit.shells import committed
 from standards_testkit.worktrees import tracked, write
-from std.collections import FrozenList, FrozenOrderedDict
+from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 
 from standards_python.languages import units
 from standards_python.languages.python import RECORDER
@@ -235,18 +235,28 @@ def test_adding_and_removing_a_ruff_config_only_rekeys_format_and_lint(
     write(root, files=FrozenOrderedDict(((path, "line-length = 88\n"),)))
     tracked(root)
     after = format_lint_and_types(root)
-    ruff = {
+    ruff = FrozenOrderedSet((
         "python format project/app.py",
         "python format project/lib.py",
         "python lint project",
-    }
+    ))
     assert before.keys() == after.keys()
-    assert {check for check in before if before[check] != after[check]} == ruff
+    assert (
+        FrozenOrderedSet(
+            check for check, key in before.items() if after.get(check) != key
+        )
+        == ruff
+    )
     (root / path).unlink()
     tracked(root)
     removed = format_lint_and_types(root)
     assert after.keys() == removed.keys()
-    assert {check for check in after if after[check] != removed[check]} == ruff
+    assert (
+        FrozenOrderedSet(
+            check for check, key in after.items() if removed.get(check) != key
+        )
+        == ruff
+    )
 
 
 def test_a_body_edit_reruns_its_file_its_rules_its_cases_and_its_mutants(
