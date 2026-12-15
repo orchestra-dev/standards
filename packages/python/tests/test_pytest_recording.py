@@ -60,6 +60,28 @@ def test_other(project_value):
     assert settings.default.deadline.total_seconds() == 0.2
 """,
     )
+    write(
+        project / "tests/nested/conftest.py",
+        text="""\
+from hypothesis import settings
+
+settings.register_profile("full", max_examples=6, derandomize=False)
+""",
+    )
+    write(
+        project / "tests/nested/test_nested.py",
+        text="""\
+from hypothesis import given, settings, strategies as st
+
+
+@settings(print_blob=True)
+@given(st.integers())
+def test_nested(number):
+    assert isinstance(number, int)
+    assert settings.default.max_examples == 1000
+    assert settings.default.derandomize
+""",
+    )
     assert git(GIT, "add", ".", directory=str(project)).returncode == 0
     assert (
         git(GIT, "commit", "-qm", "demo", directory=str(project)).returncode
@@ -96,8 +118,9 @@ def test_other(project_value):
     )
     found = recorded_coverage(begun, candidates)
     assert found is not None
-    assert found.profile == "full"
+    assert found.profile == "standards-full"
     assert found.collected == FrozenOrderedSet((
+        "tests/nested/test_nested.py::test_nested",
         "tests/test_demo.py::test_other",
         "tests/test_demo.py::test_value[answer]",
     ))
