@@ -68,7 +68,7 @@ def inferred_scope(origin: str, *, commit: str) -> str | None:
 
 
 def scoped_run(shell: Shell, *, mode: Mode) -> tuple[Shell, bool]:
-    if mode == "verify" or shell.environment.get(OUTCOME_SCOPE):
+    if shell.environment.get(OUTCOME_SCOPE):
         return shell, True
     found = repository(shell.folder)
     if isinstance(found, Err):
@@ -77,7 +77,7 @@ def scoped_run(shell: Shell, *, mode: Mode) -> tuple[Shell, bool]:
     origin = next((each for each in repo.remotes if each.name == ORIGIN), None)
     if origin is None:
         return shell, True
-    if origin.push_url and origin.push_url != origin.url:
+    if mode != "verify" and origin.push_url and origin.push_url != origin.url:
         return local_run(shell, mode=mode)
     return bounded_run(shell, mode=mode, repo=repo, origin=origin.url or "")
 
@@ -107,6 +107,8 @@ def bounded_run(
 
 
 def local_run(shell: Shell, *, mode: Mode) -> tuple[Shell, bool]:
+    if mode == "verify":
+        return with_scope(shell, scope="main"), False
     _ = shell.tell(
         f"checks {mode}: could not identify a publishable outcome scope at origin. Observations remain local.\n"
     )
@@ -122,7 +124,7 @@ def selected_scope(
     shell: Shell, *, mode: Mode, main: Oid | None, origin: str
 ) -> str | None:
     commit = resolved(shell.folder, revision="HEAD")
-    if commit is None or mode != "run":
+    if commit is None or mode == "mutate":
         return None
     return (
         "main" if commit == str(main) else inferred_scope(origin, commit=commit)

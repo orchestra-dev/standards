@@ -179,6 +179,33 @@ def test_verify_does_not_stage_or_publish_scoped_outcomes(
     assert "/local/" not in staged_here(project)
 
 
+@pytest.mark.parametrize("origin_state", FrozenList(("main", "unmatched")))
+def test_unscoped_verify_reads_bounded_main_without_the_legacy_ref(
+    tmp_path: Path, origin_state: str
+) -> None:
+    project, _ = fixture_at(tmp_path, starting=origin_state)
+    if origin_state == "main":
+        pushed = git(
+            GIT,
+            "push",
+            "-q",
+            "origin",
+            "HEAD:refs/heads/main",
+            directory=str(project),
+        )
+        assert pushed.returncode == 0
+    origin = str(tmp_path / "origin.git")
+    before = git(GIT, "for-each-ref", directory=origin)
+    given = checks_at(project, starting="passing checks", scope="")
+    _ = commanded(given, given=("verify",))
+    assert FrozenList(staged_here(project).splitlines()) == FrozenList((
+        "refs/worktree/librarian/outcomes/main/source/0",
+    ))
+    assert not (tmp_path / "published.json").exists()
+    after = git(GIT, "for-each-ref", directory=origin)
+    assert before.stdout == after.stdout
+
+
 @pytest.mark.parametrize(
     "origin_state", FrozenList(("main", "unmatched", "offline"))
 )
