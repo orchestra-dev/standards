@@ -60,28 +60,7 @@ def test_other(project_value):
     assert settings.default.deadline.total_seconds() == 0.2
 """,
     )
-    write(
-        project / "tests/nested/conftest.py",
-        text="""\
-from hypothesis import settings
-
-settings.register_profile("full", max_examples=6, derandomize=False)
-""",
-    )
-    write(
-        project / "tests/nested/test_nested.py",
-        text="""\
-from hypothesis import given, settings, strategies as st
-
-
-@settings(print_blob=True)
-@given(st.integers())
-def test_nested(number):
-    assert isinstance(number, int)
-    assert settings.default.max_examples == 1000
-    assert settings.default.derandomize
-""",
-    )
+    write_nested_property(project)
     assert git(GIT, "add", ".", directory=str(project)).returncode == 0
     assert (
         git(GIT, "commit", "-qm", "demo", directory=str(project)).returncode
@@ -101,7 +80,7 @@ def test_nested(number):
                 "-p",
                 "no:cacheprovider",
                 "-p",
-                "standards_hypothesis",
+                "standards_hypothesis_runner",
                 "--standards-hypothesis-profile=full",
             ),
             log=str(tmp_path / "test.log"),
@@ -132,4 +111,29 @@ def test_nested(number):
     assert (
         recorded_coverage(context(project, environment=environment), candidates)
         is None
+    )
+
+
+def write_nested_property(project: Path) -> None:
+    write(
+        project / "tests/nested/conftest.py",
+        text="""\
+from hypothesis import settings
+
+settings.register_profile("full", max_examples=6, derandomize=False)
+""",
+    )
+    write(
+        project / "tests/nested/test_nested.py",
+        text="""\
+from hypothesis import given, settings, strategies as st
+
+
+@settings(print_blob=True)
+@given(st.integers())
+def test_nested(number):
+    assert isinstance(number, int)
+    assert settings.default.max_examples == 1000
+    assert settings.default.derandomize
+""",
     )

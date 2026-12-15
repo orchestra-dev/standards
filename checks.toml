@@ -41,7 +41,7 @@ paths = [
     "checks/pyproject.toml",
     "checks/src",
     "packages/python/pyproject.toml",
-    "packages/python/src/standards_python/languages/hypothesis_plugin/standards_hypothesis.py",
+    "packages/python/src/standards_python/languages/hypothesis_plugin/standards_hypothesis_runner.py",
     "packages/rust/pyproject.toml",
     "packages/testkit/pyproject.toml",
     "packages/testkit/src",

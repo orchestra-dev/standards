@@ -29,7 +29,7 @@ PYTEST_RUN: Final = FrozenList((
     "pytest",
     "-q",
     "-p",
-    "standards_hypothesis",
+    "standards_hypothesis_runner",
 ))
 RELEASE: Final = FrozenList(("-m", "", "--standards-hypothesis-profile=full"))
 

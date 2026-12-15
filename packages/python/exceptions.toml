@@ -32,14 +32,9 @@ rule = "IMM007"
 reason = "LibCST exposes lexical assignments through the Scope vendor mapping, indexed by binding name."
 
 [[exception]]
-path = "src/standards_python/languages/hypothesis_plugin/standards_hypothesis.py"
+path = "src/standards_python/languages/**/*runner.py"
 rule = "guarded-vendor-calls"
-reason = "Pytest loads this adapter in the project's interpreter, which may have Hypothesis without std. Pytest reports profile configuration errors and exits unsuccessfully, and Standards retains that diagnostic."
-
-[[exception]]
-path = "src/standards_python/languages/mutmut*runner.py"
-rule = "guarded-vendor-calls"
-reason = "These runner adapters call mutmut and LibCST inside the child process. Standards records a nonzero exit as a failed mutation command and retains the vendor diagnostic."
+reason = "The Hypothesis profile and mutation runner adapters call vendors in the target interpreter, which may lack std. Pytest and mutmut turn vendor failures into unsuccessful commands, and Standards retains those diagnostics."
 
 [[exception]]
 path = "src/standards_python/languages/mutmut_coverage_runner.py"
