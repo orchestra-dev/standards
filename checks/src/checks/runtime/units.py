@@ -957,14 +957,17 @@ def empty_plan(checking: Checking, *, growing: Growing) -> str | None:
         case PerPart():
             scope = named(whole_of(grain, part=growing.part))
         case PerMutant():
-            subjects = mutants_in(files, keys=growing.keys, kinds=grain.kinds)
-            if not subjects:
-                return None
-            scope = named(subjects[0])
+            match mutants_in(files, keys=growing.keys, kinds=grain.kinds):
+                case [first, *_]:
+                    scope = named(first)
+                case _:
+                    return None
         case _:
-            if not files:
-                return None
-            scope = str(files[0].path)
+            match files:
+                case [first_file, *_]:
+                    scope = str(first_file.path)
+                case _:
+                    return None
     return (
         f"{checking.check} [{scope}]: no units were planned for matching subjects;"
         " fix: correct the check's unit declaration"

@@ -1,17 +1,17 @@
 from dataclasses import replace
 from functools import partial
-from itertools import count
 from os import pathsep
 from pathlib import Path, PurePosixPath
 from sys import executable
 from typing import Final, final
-lazy from collections.abc import Iterable, Mapping, Sequence
+lazy from collections.abc import Mapping, Sequence
 
 import pygit2
 import pytest
+from librarian.core import units
+from librarian.core.keys import Key, Version
 from librarian.core.selection import Named, UnknownName
 from librarian.core.symbols import Name, QualName
-from librarian.shell.interfaces.library import Keys
 from standards_testkit.fakes import ABSENT, PASS, Spy, Told, check
 from standards_testkit.fixes import assert_lines_name_the_fix
 from standards_testkit.helpers import GIT, PINS, entry, ok
@@ -37,8 +37,6 @@ from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.record import record
 from std.result import Ok, Result
 from std.schema import Malformed
-lazy from librarian.core.reaches import UnitKey
-lazy from librarian.core.units import Unit
 
 from checks.base.sides import Files
 from checks.base.values import (
@@ -90,11 +88,10 @@ from checks.runtime.runner import (
     unverifiable,
 )
 from checks.runtime.stream import CheckLine, Indexing, RunResult
-from checks.runtime.units import UNPLACED, Batch, keyed
+from checks.runtime.units import UNPLACED, Grown, keyed_of, units_of
 lazy from checks.plan.declaration import Context
 lazy from checks.plan.selection import Mode
 lazy from checks.plan.tools import Tool
-lazy from checks.runtime.units import Checking, Growing
 
 FAIL: Final = Command(argv=FrozenList(("fail",)))
 EDIT: Final = Command(argv=FrozenList(("edit", "app.py")))
@@ -1967,65 +1964,89 @@ def test_a_finding_without_a_path_fails_every_unit_and_says_why(
     assert not recorded(work)
 
 
-@pytest.mark.parametrize("mode", FrozenList(("run", "verify")))
 @pytest.mark.parametrize("missing", FrozenList((True, False)))
-def test_a_unit_without_a_key_fails_the_plan(
-    work: Path, monkeypatch: pytest.MonkeyPatch, mode: Mode, *, missing: bool
-) -> None:
-    def no_keys(
-        _: Keys, units: Iterable[Unit]
-    ) -> FrozenOrderedDict[Unit, UnitKey]:
-        unknown = UnknownName(
-            name=Named(
-                module="checker",
-                qualname=QualName(parts=FrozenList((Name("absent"),))),
-            )
-        )
-        return FrozenOrderedDict(
-            (unit, unknown) for unit in units if not missing
-        )
+def test_a_unit_without_a_key_reports_the_cause(*, missing: bool) -> None:
+    def combined(unit: units.Unit, *, reads: Sequence[Key]) -> Key:
+        return Key(f"{unit.check.tool.name}:{','.join(reads)}")
 
-    monkeypatch.setattr(Keys, "unit_keys", no_keys)
-    found = run_fake(
-        work, fake=(check("lint"),), selection=Selection(mode=mode)
+    unknown = UnknownName(
+        name=Named(
+            module="checker",
+            qualname=QualName(parts=FrozenList((Name("absent"),))),
+        )
     )
-    assert (found.status, found.run.status) == (2, "error")
-    (error,) = found.run.errors
-    assert error.startswith("python lint [.]")
-    assert (
+    scope = Grown(
+        scope=".",
+        checks=FrozenList((
+            units.Check(
+                tool=units.Tool(
+                    name=units.ToolName("lint"), version=Version("1")
+                ),
+                rule=units.RuleTool(id="lint"),
+                config=FrozenList(),
+                reach=units.Local(),
+            ),
+        )),
+        subject=units.Whole(),
+    )
+    keys = FrozenOrderedDict(
+        (unit, unknown) for unit in units_of((scope,)) if not missing
+    )
+    found = keyed_of(
+        scope,
+        check="python lint",
+        keys=keys,
+        combine=combined,
+    )
+    cause = (
         "librarian returned no key"
         if missing
         else "checker:absent names no symbol"
-    ) in error
+    )
+    assert found == (
+        f"python lint [.]: {cause};"
+        " fix: correct the inputs and refresh librarian"
+    )
+
+
+@pytest.mark.parametrize("mode", FrozenList(("run", "verify")))
+def test_a_missing_checker_fails_the_plan(work: Path, mode: Mode) -> None:
+    lint = replace(
+        check("lint"),
+        checkers=FrozenList((Checker(module="app", qualname="judge"),)),
+    )
+    found = run_fake(work, fake=(lint,), selection=Selection(mode=mode))
+    assert (found.status, found.run.status) == (2, "error")
+    (error,) = found.run.errors
+    assert error.startswith("python lint: app.judge names no function")
     assert not found.checks
     assert not calls(work)
 
 
-def test_a_key_missing_after_a_run_fails_without_recording(
-    work: Path, monkeypatch: pytest.MonkeyPatch
+def test_a_checker_lost_after_running_fails_without_recording(
+    work: Path,
 ) -> None:
-    read = Keys.unit_keys
-    seen = count()
+    checker = work / "project/app.py"
+    write(checker, text=LIB)
 
-    def lose_key(
-        keys: Keys, units: Iterable[Unit]
-    ) -> FrozenOrderedDict[Unit, UnitKey]:
-        if next(seen) == 0:
-            return read(keys, units)
-        return FrozenOrderedDict()
+    def rename(_: Context) -> Verdict:
+        write(checker, text=LIB.replace("def f(", "def renamed("))
+        return Verdict(status=Passed())
 
-    monkeypatch.setattr(Keys, "unit_keys", lose_key)
-    found = run_fake(work, fake=(check("lint"),))
-    assert calls(work) == ("pass",)
+    lint = Check(
+        name="lint",
+        run=Whole(run=rename),
+        checkers=FrozenList((Checker(module="app", qualname="f"),)),
+    )
+    found = run_fake(work, fake=(lint,))
+    assert found.statuses() == (("lint", ".", "passed"),)
     assert (found.status, found.run.status) == (2, "error")
     (error,) = found.run.errors
-    assert error.startswith("python lint [.]: librarian returned no key")
+    assert error.startswith("python lint: app.f names no function")
     assert not recorded(work)
 
 
-def test_a_failed_mutation_replan_does_not_run_initial_units(
-    work: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_a_failed_mutation_replan_clears_initial_units(work: Path) -> None:
     write(work / "project/lib.py", text=LIB)
     given = Spy[FrozenList[str]]()
 
@@ -2041,23 +2062,24 @@ def test_a_failed_mutation_replan_does_not_run_initial_units(
             grain=PerMutant(by="test", files=Matching(wanted=is_lib_py))
         ),
     )
-    seen = count()
-    message = "python mutation [lib.py::f]: checker.f names no function"
-
-    def failed_replan(
-        checkings: Sequence[Checking], *, growing: Growing
-    ) -> Batch:
-        if next(seen) == 0:
-            initial = keyed(checkings, growing=growing)
-            assert initial.keyed.get("python mutation")
-            return initial
-        return Batch(keyed=FrozenOrderedDict(), unknown=FrozenList((message,)))
-
-    monkeypatch.setattr(runner, "keyed", failed_replan)
-    found = run_fake(work, fake=(mutation,), selection=MUTATE)
-    assert (found.status, found.run.status) == (2, "error")
-    assert tuple(found.run.errors) == (message,)
-    assert not found.checks
+    begun = started(
+        work,
+        fake=FakeLanguage(declared=FrozenList((mutation,))),
+        selection=MUTATE,
+    )
+    ready = runner.prepared(begun, host=host(work))
+    initial = runner.initial(
+        ready.session, project=ready.project, errors=FrozenList()
+    )
+    assert initial.units.get("python mutation")
+    missing = replace(
+        mutation,
+        checkers=FrozenList((Checker(module="lib", qualname="missing"),)),
+    )
+    replanned = runner.checked(initial, missing, session=ready.session)
+    (error,) = replanned.errors
+    assert error.startswith("python mutation: lib.missing names no function")
+    assert not replanned.units.get("python mutation")
     assert not given.seen()
 
 
