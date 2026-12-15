@@ -929,6 +929,184 @@ def mode_run(
     return told(work, status=run(given, host=host(work)))
 
 
+def documented_check(
+    context: Context,
+    *,
+    name: str,
+    checkers: Sequence[Checker] = (),
+) -> Check:
+    found = next(
+        check
+        for check in repository_checks(context, policy=whole, scan=linted)
+        if check.name == name
+    )
+    return replace(found, checkers=FrozenList(checkers))
+
+
+def docs_run(work: Path, *, project: Path) -> Told:
+    fake = FakeLanguage(
+        declared=FrozenList(),
+        made=FrozenList((
+            partial(documented_check, name="doc-links"),
+            partial(documented_check, name="glossary"),
+            partial(documented_check, name="markdown"),
+        )),
+    )
+    begun = replace(started(work, fake=fake), project=str(project))
+    return told(work, status=run(begun, host=host(work)))
+
+
+def docs_keys(run: Told) -> FrozenOrderedDict[str, str | None]:
+    return FrozenOrderedDict((line.check, line.key) for line in run.checks)
+
+
+def test_documentation_passes_survive_a_python_test_body_edit(
+    work: Path,
+) -> None:
+    project = work / "project"
+    write(project / "README.md", text="See [the test](tests/test_app.py).\n")
+    write(project / "GLOSSARY.md", text="**Check**: A named step.\n")
+    test = project / "tests/test_app.py"
+    write(test, text="def test_app() -> None:\n    assert 1\n")
+    before = docs_run(work, project=project)
+    assert before.status == 0
+    assert all(line.key for line in before.checks)
+
+    write(test, text="def test_app() -> None:\n    assert 2\n")
+    after = docs_run(work, project=project)
+    assert after.status == 0
+    assert docs_keys(after) == docs_keys(before)
+    assert all(line.status == "recorded" for line in after.checks)
+
+
+def documentation_project(work: Path) -> Path:
+    project = work / "project"
+    write(
+        project / "checks.toml",
+        text=(
+            '[[part]]\nlanguage = "python"\npath = "a"\n'
+            '[[part]]\nlanguage = "python"\npath = "."\n'
+        ),
+    )
+    write(project / "README.md", text="See [the child](a/README.md#title).\n")
+    write(project / "GLOSSARY.md", text="**Check**: A named step.\n")
+    write(project / "a/README.md", text="# Title\n")
+    return project
+
+
+def test_documentation_keys_follow_link_targets_across_parts(
+    work: Path,
+) -> None:
+    project = documentation_project(work)
+    child = project / "a"
+    root = docs_keys(docs_run(work, project=project))
+    nested = docs_keys(docs_run(work, project=child))
+    assert all(root.values())
+    assert all(nested.values())
+    assert set(root.values()).isdisjoint(nested.values())
+
+    write(child / "README.md", text="# Changed\n")
+    with_heading = docs_run(work, project=project)
+    assert with_heading.status == 1
+    changed = docs_keys(with_heading)
+    assert changed["doc-links"] != root["doc-links"]
+    assert changed["glossary"] == root["glossary"]
+    assert changed["markdown"] == root["markdown"]
+
+    _ = (child / "README.md").rename(child / "CLAUDE.md")
+    moved = docs_keys(docs_run(work, project=project))
+    assert moved["doc-links"] != changed["doc-links"]
+    assert moved["glossary"] == root["glossary"]
+    assert moved["markdown"] == root["markdown"]
+
+
+def test_glossary_keys_follow_governed_svg_and_ancestor_glossary(
+    work: Path,
+) -> None:
+    project = documentation_project(work)
+    child = project / "a"
+    root = docs_keys(docs_run(work, project=project))
+    nested = docs_keys(docs_run(work, project=child))
+
+    write(child / "drawing.svg", text="<svg><text>Check</text></svg>\n")
+    with_svg = docs_keys(docs_run(work, project=child))
+    assert with_svg["glossary"] != nested["glossary"]
+    assert with_svg["doc-links"] == nested["doc-links"]
+    assert with_svg["markdown"] == nested["markdown"]
+    assert docs_keys(docs_run(work, project=project)) == root
+
+    write(child / "drawing.svg", text="<svg><text>Part</text></svg>\n")
+    edited = docs_keys(docs_run(work, project=child))
+    assert edited["glossary"] != with_svg["glossary"]
+
+    write(
+        project / "GLOSSARY.md",
+        text="**Check**: A named step.\n_Avoid_: Part\n",
+    )
+    assert (
+        docs_keys(docs_run(work, project=child))["glossary"]
+        != edited["glossary"]
+    )
+
+
+def test_documentation_keys_follow_document_membership_and_specs(
+    work: Path,
+) -> None:
+    project = documentation_project(work)
+    before = docs_keys(docs_run(work, project=project))
+    document = project / "PRINCIPLES.md"
+    write(document, text="Another document.\n")
+    added = docs_keys(docs_run(work, project=project))
+    assert all(added[name] != before[name] for name in before)
+    document.unlink()
+    assert docs_keys(docs_run(work, project=project)) == before
+
+    manifest = project / "checks.toml"
+    write(manifest, text='specs = "docs"\n' + read(manifest))
+    configured = docs_keys(docs_run(work, project=project))
+    assert configured["markdown"] != before["markdown"]
+    assert configured["doc-links"] == before["doc-links"]
+    assert configured["glossary"] == before["glossary"]
+
+
+def test_documentation_keys_retain_check_implementation_reads(
+    work: Path,
+) -> None:
+    project = work / "project"
+    checker = project / "app.py"
+    write(checker, text="def judge() -> int:\n    return 1\n")
+    write(project / "README.md", text="# Example\n")
+    links = partial(
+        documented_check,
+        name="doc-links",
+        checkers=(Checker(module="app", qualname="judge"),),
+    )
+    fake = FakeLanguage(declared=FrozenList(), made=FrozenList((links,)))
+    (before,) = run_fake(work, fake=fake).of("doc-links")
+    assert before.key
+    write(checker, text="def judge() -> int:\n    return 2\n")
+    (after,) = run_fake(work, fake=fake).of("doc-links")
+    assert after.key
+    assert after.key != before.key
+
+
+def test_doc_links_key_distinguishes_different_kinds_of_path_targets(
+    work: Path,
+) -> None:
+    project = work / "project"
+    write(project / "README.md", text="See [code](a/tool.py) in `tool.py`.\n")
+    target = project / "a/tool.py"
+    write(target, text="VERSION = 1\n")
+    before = docs_run(work, project=project)
+    assert before.status == 0
+
+    target.unlink()
+    write(target / "inside", text="The link can still resolve to the folder.\n")
+    after = docs_run(work, project=project)
+    assert after.status == 1
+    assert docs_keys(after)["doc-links"] != docs_keys(before)["doc-links"]
+
+
 def mode_log(found: Told) -> str:
     (result,) = found.of("mode")
     assert result.logged is not None

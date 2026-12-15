@@ -126,10 +126,17 @@ class PerFile:
 
 @final
 @record
+class Projected:
+    digest: Callable[[], Key | None]
+
+
+@final
+@record
 class PerPart:
     whole: bool = False
     paths: FrozenList[PurePosixPath] = field(default_factory=FrozenList)
     reads: FrozenList[PurePosixPath] = field(default_factory=FrozenList)
+    projected: Projected | None = None
 
 
 class RuleFiles(Protocol):

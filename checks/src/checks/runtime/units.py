@@ -25,7 +25,8 @@ from librarian.core.holds import (
 )
 from librarian.core.keys import Key, Part, Version
 from librarian.core.outcomes import Failed, Finding, Observed, Passed
-from librarian.core.reaches import Unindexed
+from librarian.core.probes import lookup_digests
+from librarian.core.reaches import Unindexed, unit_reads
 from librarian.core.recordings import file_cases
 from librarian.core.selection import (
     Exactly,
@@ -110,6 +111,7 @@ from checks.plan.units import (
     PerPart,
     PerRule,
     PerTest,
+    Projected,
     Standing,
     named,
 )
@@ -536,7 +538,7 @@ class Grown:
     scope: str
     checks: FrozenList[Check]
     subject: Subject
-    inputs: Union | None = None
+    inputs: Union | Projected | None = None
 
 
 type By = Callable[[str], Checking | None]
@@ -776,11 +778,13 @@ def grown(
             )
         case _:
             pass
-    inputs = (
-        command_inputs(checking, grain=grain, growing=growing)
-        if isinstance(grain, PerPart) and (grain.paths or grain.reads)
-        else None
-    )
+    match grain:
+        case PerPart(projected=Projected() as projected):
+            inputs = projected
+        case PerPart() if grain.paths or grain.reads:
+            inputs = command_inputs(checking, grain=grain, growing=growing)
+        case _:
+            inputs = None
     if isinstance(inputs, Unnamed):
         return inputs
     match checks_of(checking, reach=reach_of(grain), keys=keys, part=part):
@@ -864,9 +868,53 @@ def keyed_of(
     return Keyed(scope=each.scope, keys=ready)
 
 
+def projected_key(unit: Unit, *, digest: Key, keys: Keys) -> Key | None:
+    snapshot = keys.session
+    found = unit_reads(unit, reach=declared_reads.reach_of(snapshot))
+    if not isinstance(found, FrozenList):
+        return None
+    # The projection replaces the local subject read. Keep the check reads.
+    whole = Under(directory=snapshot.tree.root)
+    reads = FrozenList(
+        read
+        for read in found
+        if isinstance(read, Read) and read.selection != whole
+    )
+    if any(
+        unparsed_in(
+            read.selection,
+            errors=snapshot.syntax_errors,
+            tree=snapshot.tree,
+            graph=snapshot.graph,
+        )
+        for read in reads
+    ):
+        return None
+    looked = FrozenList(read for read in found if not isinstance(read, Read))
+    return unit_key(
+        unit,
+        reads=FrozenList((
+            digest,
+            *read_digests(reads, snapshot=snapshot).values(),
+            *lookup_digests(looked, snapshot=snapshot).values(),
+        )),
+        pins=snapshot.pins,
+    )
+
+
 def command_keys(
-    grown: Grown, *, inputs: Union, keys: Keys
+    grown: Grown, *, inputs: Union | Projected, keys: Keys
 ) -> FrozenOrderedDict[Unit, Key]:
+    if isinstance(inputs, Projected):
+        digest = inputs.digest()
+        if digest is None:
+            return FrozenOrderedDict()
+        return FrozenOrderedDict(
+            (unit, key)
+            for unit in units_of((grown,))
+            if (key := projected_key(unit, digest=digest, keys=keys))
+            is not None
+        )
     snapshot = keys.session
     if (
         unparsed_in(

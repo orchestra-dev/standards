@@ -1,11 +1,13 @@
 import hashlib
 from dataclasses import replace
 from functools import partial
+from json import dumps
 from pathlib import Path, PurePosixPath
 from re import escape
 from typing import Final, Protocol, TypedDict, assert_never, final
 lazy from collections.abc import Callable, Container, Mapping, Sequence
 
+from librarian.core.keys import Key
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.record import record
 from std.result import Err, Ok, Result, collected
@@ -40,7 +42,13 @@ from checks.languages.judging import (
     told,
 )
 from checks.plan.command_checks import CHECKS_TOML
-from checks.plan.declaration import Check, Command, Invocation, Whole
+from checks.plan.declaration import (
+    Check,
+    Command,
+    Invocation,
+    UnreadableError,
+    Whole,
+)
 from checks.plan.end_to_end import started
 from checks.plan.parts import PartsFile, coverage, load
 from checks.plan.skills import Unguided, drifted, unguided_line
@@ -48,7 +56,9 @@ from checks.plan.tools import Tool
 from checks.plan.units import (
     EXCEPTED,
     WHOLE,
+    PerPart,
     PerRule,
+    Projected,
     Units,
     at_root,
     config_names,
@@ -580,6 +590,108 @@ def documented(context: Context, *, check: str, judge: ScopeJudge) -> Verdict:
             root=taken.root,
             scope=scoped(context, taken=taken),
         ),
+    )
+
+
+def documents_digest(
+    scope: Scope,
+    *,
+    paths: Sequence[PurePosixPath],
+    found: Mapping[PurePosixPath, str],
+    details: Sequence[str] = (),
+) -> Key:
+    return Key(
+        sha256(
+            dumps((
+                "documentation-inputs-v1",
+                scope.prefix.as_posix(),
+                sorted(
+                    (path.as_posix(), found.get(path))
+                    for path in FrozenOrderedSet(paths)
+                ),
+                tuple(details),
+            )).encode(),
+        ),
+    )
+
+
+def linked_digest(root: str, *, scope: Scope) -> Key:
+    found = link_texts(root, scope=scope)
+    reached = FrozenOrderedSet(
+        target.path
+        for source in scope.sources
+        for target in doc_links.reached(
+            source, text=found.get(source, ""), files=scope.files
+        )
+    )
+    return documents_digest(
+        scope,
+        paths=scope.sources + FrozenList(found),
+        found=found,
+        details=FrozenList(
+            f"{'file' if path in scope.files else 'folder'} {path.as_posix()}"
+            for path in sorted(reached)
+        ),
+    )
+
+
+def glossary_digest(root: str, *, scope: Scope) -> Key:
+    paths = glossary.documents(scope)
+    return documents_digest(scope, paths=paths, found=texts(root, paths=paths))
+
+
+def markdown_digest(root: str, *, scope: Scope) -> Key:
+    specs = specs_at(root)
+    paths = scope.sources
+    return documents_digest(
+        scope,
+        paths=paths,
+        found=texts(root, paths=paths),
+        details=FrozenList((specs.folder.as_posix(),)) if specs else (),
+    )
+
+
+class DocumentDigest(Protocol):
+    @staticmethod
+    def __call__(root: str, /, *, scope: Scope) -> Key: ...
+
+
+def documentation_digest(
+    context: Context, *, taken: Snapshot, digest: DocumentDigest
+) -> Key | None:
+    try:
+        return digest(taken.root, scope=scoped(context, taken=taken))
+    except UnreadableError:
+        return None
+
+
+def documentation_check(
+    context: Context, *, name: str, judge: ScopeJudge, digest: DocumentDigest
+) -> Check:
+    step = partial(documented, check=name, judge=judge)
+    taken = context.snapshot
+    units = (
+        Units(
+            grain=PerPart(
+                whole=True,
+                projected=Projected(
+                    digest=partial(
+                        documentation_digest,
+                        context,
+                        taken=taken.value,
+                        digest=digest,
+                    ),
+                ),
+            ),
+        )
+        if isinstance(taken, Ok)
+        else WHOLE
+    )
+    return Check(
+        name=name,
+        run=worktree_step(context, step=step),
+        checkers=checkers_of(step),
+        units=units,
     )
 
 
@@ -1325,9 +1437,6 @@ def repository_checks(
     shipped: Sequence[str] = (),
 ) -> FrozenList[Check]:
     worktree_checks = FrozenOrderedDict[str, WholeStep]((
-        ("doc-links", partial(documented, check="doc-links", judge=linked)),
-        ("glossary", partial(documented, check="glossary", judge=defined)),
-        ("markdown", partial(documented, check="markdown", judge=budgeted)),
         ("mode", executable),
         ("parts", covered),
     ))
@@ -1347,6 +1456,15 @@ def repository_checks(
         ),
         workflow(context),
         *rule_cases(context),
+        documentation_check(
+            context, name="doc-links", judge=linked, digest=linked_digest
+        ),
+        documentation_check(
+            context, name="glossary", judge=defined, digest=glossary_digest
+        ),
+        documentation_check(
+            context, name="markdown", judge=budgeted, digest=markdown_digest
+        ),
         *(
             Check(
                 name=check,
