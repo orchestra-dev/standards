@@ -1,8 +1,9 @@
+from pathlib import PurePosixPath
 from dataclasses import replace
 lazy from collections.abc import Mapping, Sequence
 
 from checks.base import ast_grep, stale
-from checks.base.exceptions import RULES, Exceptions
+from checks.base.exceptions import RULES, Exceptions, RuleId
 from std.collections import FrozenList
 lazy from checks.base.values import Outcome
 
@@ -23,7 +24,7 @@ def finding(match: ast_grep.Match) -> Finding:
         column=match.column,
         code=RULES,
         message=match.message,
-        scope=match.rule,
+        scope=RuleId(match.rule),
         item=match.item,
     )
 
@@ -38,13 +39,13 @@ def run(
     files = FrozenList(sources)
     found = FrozenList((
         *(
-            (match.path, finding(match))
+            (str(match.path), finding(match))
             for match in from_own_package(matched, sources=sources)
         ),
         *module_reaches(sources, standard=standard),
     ))
     evidence = FrozenList(
-        stale.Finding(path=path, rule=judged.key(), item=judged.item)
+        stale.Finding(path=PurePosixPath(path), rule=judged.key(), item=judged.item)
         for path, judged in found
     )
     return concluded(

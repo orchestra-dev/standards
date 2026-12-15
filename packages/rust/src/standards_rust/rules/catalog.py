@@ -33,7 +33,7 @@ def allowed_macro(match: Match) -> bool:
     return (
         match.rule == "construct-macro"
         and match.macro in COMPARISON_MACROS
-        and RUST_CODE.side(match.path) == "tests"
+        and RUST_CODE.side(str(match.path)) == "tests"
     )
 
 

@@ -33,7 +33,7 @@ lazy from collections.abc import Container, Iterator, Mapping, Sequence
 from checks.base.exceptions import STR001, STR002, RuleId
 from checks.base.guidance import Guided, Topic
 from checks.base.imports import Source, resolve, source
-from checks.base.items import UNNAMED
+from checks.base.items import UNNAMED, ItemName
 from checks.base.modules import module_name
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.record import record
@@ -383,7 +383,8 @@ def function_findings(
     function = definition.node
     if isinstance(function, ClassDef):
         return
-    qualifier = definition.name.removeprefix(f"{module.name}.")
+    name = definition.name.removeprefix(f"{module.name}.")
+    qualifier = ItemName(segments=FrozenList(name.split(".")))
     found = filter(
         None,
         (

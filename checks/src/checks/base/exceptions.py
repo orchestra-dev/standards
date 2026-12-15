@@ -164,7 +164,7 @@ class ExceptionEntry:
         self,
         rule: ExceptionKey,
         *,
-        path: str,
+        path: str | PurePosixPath,
         item: FindingItem,
     ) -> bool:
         return (
@@ -196,7 +196,7 @@ class Exceptions:
         self,
         rule: ExceptionKey,
         *,
-        path: str,
+        path: str | PurePosixPath,
         item: FindingItem,
     ) -> bool:
         return any(

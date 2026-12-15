@@ -331,7 +331,7 @@ def import_findings(
                 f" `{found.module}` is pure, a `PUR001:{found.module}`"
                 " exception with its reason"
             ),
-            scope=str(found.module),
+            scope=found.module,
         )
         for found in imported(tree, origin=origin)
         if (found.statement.lineno, found.statement.col_offset) not in typed

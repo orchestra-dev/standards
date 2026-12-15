@@ -9,7 +9,13 @@ from std.record import record
 lazy from checks.base.catalog import Catalog, Entry
 lazy from checks.base.values import Outcome
 
-NO_FILES: Final[FrozenOrderedDict[str, str]] = FrozenOrderedDict()
+NO_FILES: Final[FrozenOrderedDict[PurePosixPath, str]] = FrozenOrderedDict()
+
+
+def fixture_files(files: Mapping[str, str]) -> FrozenOrderedDict[PurePosixPath, str]:
+    return FrozenOrderedDict(
+        (PurePosixPath(path), text) for path, text in files.items()
+    )
 
 
 @final
@@ -42,11 +48,16 @@ NO_RECORDS: Final[FrozenOrderedDict[str, Recorded]] = FrozenOrderedDict()
 class Case:
     rule: str
     check: str
-    files: Mapping[str, str] = NO_FILES
+    files: Mapping[PurePosixPath, str] = NO_FILES
     findings: FrozenList[Found] = field(default_factory=FrozenList)
     recorded: Mapping[str, Recorded] = NO_RECORDS
     record: str = ""
     removed: FrozenList[str] = field(default_factory=FrozenList)
+
+    def sources(self) -> FrozenOrderedDict[str, str]:
+        return FrozenOrderedDict(
+            (str(path), text) for path, text in self.files.items()
+        )
 
     @property
     def name(self) -> str:

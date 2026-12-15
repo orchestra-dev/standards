@@ -24,7 +24,7 @@ STALE: Final = "stale-exception"
 @final
 @record
 class Finding:
-    path: str
+    path: PurePosixPath
     rule: ExceptionKey
     item: FindingItem
 

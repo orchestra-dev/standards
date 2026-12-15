@@ -1,5 +1,6 @@
 import re
 from json import dumps
+from pathlib import PurePosixPath
 from typing import Final, final
 lazy from collections.abc import Iterator, Mapping
 
@@ -481,7 +482,9 @@ def dead_code_drift(snapshot: Snapshot) -> Result[FrozenList[Issue], Malformed]:
                 " exception for them with its reason"
             ),
         )
-        for found in refusals(knip.table, files=snapshot.files)
+        for found in refusals(
+            knip.table, files=FrozenList(map(str, snapshot.files))
+        )
     )
     pnpm = FrozenList(
         (
@@ -494,7 +497,7 @@ def dead_code_drift(snapshot: Snapshot) -> Result[FrozenList[Issue], Malformed]:
                 fix="remove it, and list the workspaces in package.json",
             ),
         )
-        if PNPM_WORKSPACE in snapshot.files
+        if PurePosixPath(PNPM_WORKSPACE) in snapshot.files
         else (),
     )
     return Ok(refused + pnpm)

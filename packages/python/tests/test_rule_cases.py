@@ -270,7 +270,7 @@ def judged(case: Case, project: Project) -> Outcome:
 def test_the_rule_finds_what_the_case_expects(case: Case) -> None:
     found = ran(
         case,
-        project=overlaid(EXAMPLE, files=case.files, removed=case.removed),
+        project=overlaid(EXAMPLE, files=case.sources(), removed=case.removed),
         judge=judged,
     )
     assert found == case.expected

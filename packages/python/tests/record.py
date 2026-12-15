@@ -24,7 +24,7 @@ OUTPUTS: Final = FrozenOrderedDict.of({
 
 
 def example(case: Case) -> FrozenOrderedDict[str, str]:
-    return overlaid(EXAMPLE, files=case.files, removed=case.removed)
+    return overlaid(EXAMPLE, files=case.sources(), removed=case.removed)
 
 
 def main(chosen: Sequence[str]) -> int:

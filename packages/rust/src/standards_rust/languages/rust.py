@@ -1167,10 +1167,10 @@ def core_scan(context: Context, *, files: Sequence[str]) -> Scan | Verdict:
         return undecoded(context, check="rules", error=metadata.error)
     return Scan(
         config=Path(context.standards, RULES_CORE_CONFIG).as_posix(),
-        files=core_crates.core_files(
-            core_crates.libraries(metadata.value),
-            files=files,
-        ),
+        files=FrozenList(map(
+            PurePosixPath,
+            core_crates.core_files(core_crates.libraries(metadata.value), files=files),
+        )),
         names_items=False,
     )
 
@@ -1183,7 +1183,7 @@ def rule_scans(context: Context) -> FrozenList[Scan] | Verdict:
     return FrozenList((
         Scan(
             config=Path(context.standards, RULES_CONFIG).as_posix(),
-            files=files,
+            files=FrozenList(map(PurePosixPath, files)),
             names_items=True,
         ),
         core,

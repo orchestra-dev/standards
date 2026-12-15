@@ -1,6 +1,7 @@
 from dataclasses import field
 from typing import final
 lazy from collections.abc import Iterator, Mapping, Sequence
+lazy from pathlib import PurePosixPath
 
 from std.collections import FrozenList, FrozenOrderedDict
 from std.record import record
@@ -15,7 +16,7 @@ lazy from checks.base.catalog import Catalog
 @final
 @record
 class Snapshot:
-    files: FrozenList[str]
+    files: FrozenList[PurePosixPath]
     project: FrozenOrderedDict[str, str]
     standards: FrozenOrderedDict[str, str]
     resolved: FrozenOrderedDict[str, str]

@@ -117,7 +117,7 @@ def started(
         match
         for match in found
         if match.rule == STARTS_OWN_PROGRAM
-        and PurePosixPath(match.path) in declared
+        and match.path in declared
     )
     by_path = FrozenList(
         FrozenList(run for run in runs if run.path == path)

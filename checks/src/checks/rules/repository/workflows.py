@@ -114,11 +114,11 @@ def stale(
         ),
         found=FrozenList((
             *(
-                Finding(path=error.filepath, rule=rule_of(error), item=UNNAMED)
+                Finding(path=PurePosixPath(error.filepath), rule=rule_of(error), item=UNNAMED)
                 for error in errors
             ),
             *(
-                Finding(path=str(step.path), rule=step.rule, item=UNNAMED)
+                Finding(path=step.path, rule=step.rule, item=UNNAMED)
                 for step in steps
             ),
         )),

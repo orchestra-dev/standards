@@ -725,7 +725,7 @@ def logged_text(path: str) -> str:
 @record
 class Scan:
     config: str
-    files: FrozenList[str]
+    files: FrozenList[PurePosixPath]
     names_items: bool
 
 
@@ -774,7 +774,7 @@ def scan_report(
             "--json=stream",
             "--include-metadata",
             "--",
-            *scan.files,
+            *map(str, scan.files),
         ),
         output=str(output),
         log=log_of(context, name=RULES),
@@ -829,15 +829,15 @@ def item_report(context: Context, *, scans: Sequence[Scan]) -> str | Verdict:
 def unexcepted(
     rule: str,
     *,
-    files: Sequence[str],
+    files: Sequence[PurePosixPath],
     exceptions: Exceptions,
-) -> FrozenList[str]:
+) -> FrozenList[PurePosixPath]:
     globs = exceptions.paths(rule)
     return FrozenList(
         path
         for path in files
         if not exceptions.covers(rule, path=path, item=UNNAMED)
-        and not any(glob.matches(PurePosixPath(path)) for glob in globs)
+        and not any(glob.matches(path) for glob in globs)
     )
 
 
@@ -845,7 +845,7 @@ def fix_runs(
     scan: Scan,
     *,
     exceptions: Exceptions,
-) -> FrozenOrderedDict[FrozenList[str], FrozenList[str]]:
+) -> FrozenOrderedDict[FrozenList[PurePosixPath], FrozenList[str]]:
     kept = FrozenList(
         (
             rule.stem,
@@ -869,7 +869,7 @@ def rewritten(
     *,
     config: str,
     rules: Sequence[str],
-    files: Sequence[str],
+    files: Sequence[PurePosixPath],
 ) -> Verdict | None:
     ids = "|".join(escape(rule) for rule in rules)
     status = appended(
@@ -883,7 +883,7 @@ def rewritten(
             "--filter",
             f"^(?:{ids})$",
             "--",
-            *files,
+            *map(str, files),
         ),
         log=log_of(context, name=RULES),
     )
@@ -975,7 +975,7 @@ def with_project(
     files = FrozenList(
         FrozenOrderedSet(path for scan in scans for path in scan.files),
     )
-    applied = applying(context, scans=scans, files=files)
+    applied = applying(context, scans=scans, files=FrozenList(map(str, files)))
     if clashes := reused(applied, taken=standards_ids(scans)):
         return told(context, check=RULES, outcome=summarized(clashes))
     return FrozenList((
@@ -991,11 +991,13 @@ def with_project(
     ))
 
 
-def picked(files: Sequence[str], *, selected: Sequence[str]) -> FrozenList[str]:
+def picked[P: (str, PurePosixPath)](
+    files: Sequence[P], *, selected: Sequence[str]
+) -> FrozenList[P]:
     if not selected:
         return FrozenList(files)
     wanted = FrozenOrderedSet(selected)
-    return FrozenList(path for path in files if path in wanted)
+    return FrozenList(path for path in files if str(path) in wanted)
 
 
 def scanned(

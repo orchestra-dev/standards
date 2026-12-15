@@ -3,7 +3,7 @@ from typing import Final
 lazy from collections.abc import Mapping
 
 from checks.base.schema import EMPTY_MAPPING
-from standards_testkit.catalogued import Case, Found
+from standards_testkit.catalogued import Case, Found, fixture_files
 from standards_testkit.recordings import recorded
 from std.collections import FrozenList, FrozenOrderedDict
 
@@ -383,7 +383,7 @@ def case(
     return Case(
         rule=rule,
         check=check,
-        files=FrozenOrderedDict.of(files),
+        files=fixture_files(files),
         findings=FrozenList(findings),
         recorded=recorded(RECORDED, name=record),
         record=record,

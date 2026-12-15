@@ -110,7 +110,7 @@ def ruff_stale(
         if PYTHON_RULES.kind(entry.rule) == "ruff"
     )
     evidence = FrozenList(
-        Finding(path=item.path.as_posix(), rule=rule, item=UNNAMED)
+        Finding(path=item.path, rule=rule, item=UNNAMED)
         for item in found
         if (code := item.code)
         for rule in selectors
