@@ -15,6 +15,8 @@ from checks.plan.declaration import (
 )
 from checks.plan.selection import Selection
 from checks.runtime.git import worktree
+from std.collections import FrozenList, FrozenOrderedDict, ReadableCollection
+
 from standards_testkit.fakes import ABSENT, PASS, check, installed
 from standards_testkit.helpers import PINS, ok
 from standards_testkit.runner import (
@@ -34,7 +36,6 @@ from standards_testkit.runner import (
     started,
     write,
 )
-from std.collections import FrozenList, FrozenOrderedDict, ReadableCollection
 
 FAIL: Final = Command(argv=FrozenList(("fail",)))
 
@@ -219,7 +220,7 @@ def test_a_fake_run_tells_each_check_and_records_the_passes(work: Path) -> None:
     (lint,) = found.of("lint")
     assert lint.logged is not None
     assert lint.logged.log == str(work / "logs/lint.log")
-    assert found.of("other") == ()
+    assert FrozenList(found.of("other")) == ()
     assert (found.status, found.run.status) == (1, "failed")
     assert not found.stderr
     assert recorded(work) == ("passed",)

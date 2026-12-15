@@ -1,5 +1,6 @@
 from pathlib import PurePosixPath
 from typing import Final
+lazy from collections.abc import Iterator
 
 from checks.base.ast_grep import Match
 from checks.base.items import UNNAMED
@@ -37,8 +38,8 @@ def run(path: str, *, line: int, rule: str = STARTS_OWN_PROGRAM) -> Match:
     )
 
 
-def runs(count: int, *, path: str = SUITE) -> FrozenList[Match]:
-    return FrozenList(run(path, line=line) for line in range(1, count + 1))
+def runs(count: int, *, path: str = SUITE) -> Iterator[Match]:
+    return (run(path, line=line) for line in range(1, count + 1))
 
 
 SUITES: Final = FrozenList((EndToEndSuite(path=PurePosixPath(SUITE)),))
@@ -83,11 +84,11 @@ def test_a_part_sees_the_suites_in_its_folder_from_its_own_root() -> None:
 
 
 def test_a_suite_starts_the_program_up_to_the_cap() -> None:
-    assert started(runs(E2E_RUNS), suites=SUITES) == ()
+    assert started(FrozenList(runs(E2E_RUNS)), suites=SUITES) == ()
 
 
 def test_a_suite_past_the_cap_is_reported_once_naming_it() -> None:
-    (found,) = started(runs(E2E_RUNS + 1), suites=SUITES)
+    (found,) = started(FrozenList(runs(E2E_RUNS + 1)), suites=SUITES)
     assert found.line == E2E_RUNS + 1
     assert f"{E2E_RUNS + 1} times" in found.message
     assert f"cap of {E2E_RUNS}" in found.message
@@ -95,5 +96,5 @@ def test_a_suite_past_the_cap_is_reported_once_naming_it() -> None:
 
 def test_runs_outside_a_suite_and_other_rules_are_kept() -> None:
     other = run(SUITE, line=3, rule="assert-meaningful")
-    outside = runs(1, path="tests/test_rules.py")
+    outside = FrozenList(runs(1, path="tests/test_rules.py"))
     assert started((*outside, other), suites=SUITES) == (*outside, other)

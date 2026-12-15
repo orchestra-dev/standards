@@ -2,8 +2,20 @@ from dataclasses import replace
 from os import fsdecode, fsencode
 from pathlib import Path
 from typing import Final, final
+lazy from collections.abc import Iterator
 
 import pytest
+from standards_testkit.helpers import GIT, NO_REPOSITORY, ok
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    FrozenOrderedSet,
+    ReadableSequence,
+)
+from std.record import record
+from std.result import Err, Ok
+lazy from std.collections import OrderedSet
+
 from checks.base.git_index import (
     Entry,
     GitFailure,
@@ -16,15 +28,6 @@ from checks.base.git_index import (
 from checks.plan.declaration import Invocation
 from checks.runtime.git import scripts, snapshot, tracks_modes
 from checks.runtime.process import run, started
-from standards_testkit.helpers import GIT, NO_REPOSITORY, ok
-from std.collections import (
-    FrozenList,
-    FrozenOrderedDict,
-    FrozenOrderedSet,
-    ReadableSequence,
-)
-from std.record import record
-from std.result import Err, Ok
 lazy from checks.runtime.process import ProcessResult
 
 SCRIPT: Final = "#!/bin/sh\necho ran\n"
@@ -48,7 +51,7 @@ GREP: Final = (
 EMPTY_BLOB: Final = "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
 
 
-def shebangs(found: str) -> FrozenOrderedSet[str]:
+def shebangs(found: str) -> OrderedSet[str]:
     return FrozenOrderedSet(
         path
         for path, _, line in (
@@ -209,12 +212,12 @@ def taken_in(directory: Path) -> Snapshot:
     return ok(snapshot(str(directory)))
 
 
-def names(text: bytes) -> FrozenList[str]:
-    return FrozenList(path for path in text.decode().split("\0") if path)
+def names(text: bytes) -> Iterator[str]:
+    return (path for path in text.decode().split("\0") if path)
 
 
-def paths(entries: ReadableSequence[Entry]) -> FrozenList[str]:
-    return FrozenList(entry.path for entry in entries)
+def paths(entries: ReadableSequence[Entry]) -> Iterator[str]:
+    return (entry.path for entry in entries)
 
 
 def at(entries: ReadableSequence[Entry], path: str) -> Entry:
@@ -234,8 +237,8 @@ def records(entries: ReadableSequence[Entry]) -> bytes:
     )
 
 
-def ignored_in_project(taken: Snapshot) -> FrozenList[str]:
-    return FrozenList(
+def ignored_in_project(taken: Snapshot) -> Iterator[str]:
+    return (
         path.removeprefix(taken.prefix)
         for path in taken.ignored
         if path.startswith(taken.prefix)
@@ -251,11 +254,13 @@ def assert_agrees_with_git(
     taken = taken_in(directory)
     top = taken.root
     whole = records(taken.worktree)
-    assert records(project(taken)) == oracle.listing(directory)
+    assert records(FrozenList(project(taken))) == oracle.listing(directory)
     assert taken.tree == oracle.tree(directory)
     assert whole == oracle.listing(top)
-    assert ignored_in_project(taken) == names(
-        output(directory, "ls-files", "-ci", "--exclude-standard", "-z"),
+    assert FrozenList(ignored_in_project(taken)) == FrozenList(
+        names(
+            output(directory, "ls-files", "-ci", "--exclude-standard", "-z"),
+        )
     )
     assert records(taken.index) == output(
         top,
@@ -288,7 +293,8 @@ def test_a_dirty_worktree_gives_the_listing_and_tree_git_gives(
 
 def test_the_snapshot_holds_what_the_fixture_did(root: Path) -> None:
     taken = taken_in(root / "project")
-    tracked, present = paths(taken.index), paths(taken.worktree)
+    tracked = FrozenOrderedSet(paths(taken.index))
+    present = FrozenOrderedSet(paths(taken.worktree))
     assert "deleted.txt" in tracked
     assert "deleted.txt" not in present
     assert at(taken.index, "mode.sh").mode == "100644"
@@ -299,7 +305,7 @@ def test_the_snapshot_holds_what_the_fixture_did(root: Path) -> None:
     for absent in ("scratch.log", "build/out.o", "empty"):
         assert absent not in present
     assert taken.ignored == ("build/tracked.o", "project/debug.log")
-    assert paths(project(taken)) == (
+    assert FrozenList(paths(FrozenList(project(taken)))) == (
         "debug.log",
         "naïve.txt",
         "new.py",
@@ -414,7 +420,7 @@ def test_an_untracked_repository_is_staged_as_a_link_to_its_commit(
     links = FrozenList(
         entry for entry in taken.worktree if entry.mode == "160000"
     )
-    assert paths(links) == ("trees/agent", "vendor/inner")
+    assert FrozenList(paths(links)) == ("trees/agent", "vendor/inner")
     assert at(links, "vendor/inner").blob == head
 
 
@@ -431,7 +437,7 @@ def test_a_folder_whose_git_entry_is_no_repository_is_staged_as_files(
     (root / "hollow/link").symlink_to("kept.txt")
     head = embed(root / "hollow/inner")
     taken = assert_agrees_with_git(oracle, root)
-    present = paths(taken.worktree)
+    present = FrozenOrderedSet(paths(taken.worktree))
     for path in ("moved/tool", "moved/deep/kept.txt", "hollow/kept.txt"):
         assert at(taken.worktree, path).mode.startswith("100")
     assert at(taken.worktree, "hollow/link").mode == "120000"

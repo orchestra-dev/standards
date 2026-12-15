@@ -4,13 +4,14 @@ from pathlib import Path
 from shutil import copytree, ignore_patterns, rmtree
 from tempfile import mkdtemp
 from typing import Final
-lazy from collections.abc import Callable, Sequence
+lazy from collections.abc import Callable
 
 from checks.runtime.process import SUBPROCESSES, run
 from standards_testkit.recordings import Recorder, check_run, record
-from std.collections import FrozenList, FrozenOrderedDict
-
 from standards_typescript.languages import typescript
+from std.collections import FrozenList, FrozenOrderedDict, ReadableSequence
+lazy from checks.base.pins import PinName
+
 from tests.behaviours import BEHAVIOURS
 from tests.cases import CASES, EXAMPLE, RECORDED, SCANS, laid
 
@@ -18,36 +19,40 @@ COMMAND: Final = (
     "(cd packages/typescript && uv run --frozen -q python -m tests.record)"
 )
 KNIP: Final = FrozenList(("KNIP",))
-OUTPUTS: Final = FrozenOrderedDict.of({
-    **FrozenOrderedDict(
-        (name, typescript.LINT_TOOLS)
-        for name in (
-            "oxlint.json",
-            "oxlint-imports.json",
-            "oxlint-audit.json",
-            "oxlint-audit-files",
-            "oxlint-audit-imports.json",
-            "oxlint-audit-import-files",
-            "oxlint-rules.json",
-            "oxlint.project.json",
-            "oxlint.standard.json",
-            "oxlint.inspection.json",
-        )
-    ),
-    **FrozenOrderedDict(
-        (name, KNIP)
-        for name in (
-            "knip.json",
-            "knip-tests.json",
-            "knip-tests.hints.json",
-            "knip-audit.json",
-            "knip-tests-audit.json",
-        )
-    ),
-    "oxfmt.txt": FrozenList(("OXFMT",)),
-    "effect-tsgo.txt": FrozenList(("TYPESCRIPT", "EFFECT_TSGO")),
-    **FrozenOrderedDict((scan, FrozenList(("AST_GREP",))) for scan in SCANS),
-})
+OUTPUTS: Final[FrozenOrderedDict[str, FrozenList[PinName]]] = (
+    FrozenOrderedDict.of({
+        **FrozenOrderedDict(
+            (name, typescript.LINT_TOOLS)
+            for name in (
+                "oxlint.json",
+                "oxlint-imports.json",
+                "oxlint-audit.json",
+                "oxlint-audit-files",
+                "oxlint-audit-imports.json",
+                "oxlint-audit-import-files",
+                "oxlint-rules.json",
+                "oxlint.project.json",
+                "oxlint.standard.json",
+                "oxlint.inspection.json",
+            )
+        ),
+        **FrozenOrderedDict(
+            (name, KNIP)
+            for name in (
+                "knip.json",
+                "knip-tests.json",
+                "knip-tests.hints.json",
+                "knip-audit.json",
+                "knip-tests-audit.json",
+            )
+        ),
+        "oxfmt.txt": FrozenList(("OXFMT",)),
+        "effect-tsgo.txt": FrozenList(("TYPESCRIPT", "EFFECT_TSGO")),
+        **FrozenOrderedDict(
+            (scan, FrozenList(("AST_GREP",))) for scan in SCANS
+        ),
+    })
+)
 
 WRITERS: Final = FrozenOrderedDict.of({
     "oxlint.inspection.json": "oxlint.inspection.json.mjs",
@@ -82,7 +87,7 @@ def preparing(modules: Path) -> Callable[[Path], None]:
     return prepare
 
 
-def main(chosen: Sequence[str]) -> int:
+def main(chosen: ReadableSequence[str]) -> int:
     scratch = Path(mkdtemp(prefix="recorded."))
     recorder = Recorder(
         laid=laid,

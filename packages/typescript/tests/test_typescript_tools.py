@@ -3,10 +3,8 @@ from functools import partial
 from hashlib import sha256
 from pathlib import Path
 from typing import Final, TypedDict, final
-lazy from collections.abc import Mapping
 
 import pytest
-from checks.base.schema import EMPTY_MAPPING
 from checks.base.values import Failed, Reason, Skipped, Verdict
 from checks.cli import checked
 from checks.plan.declaration import Context, Finished, Invocation
@@ -21,10 +19,6 @@ from standards_testkit.helpers import PINS, STANDARDS, decode_json, ok, pinned
 from standards_testkit.runner import appended
 from standards_testkit.shells import CALLS, calls
 from standards_testkit.worktrees import write
-from std.collections import FrozenList, FrozenOrderedDict
-from std.record import record
-from std.schema import JsonValue
-
 from standards_typescript.languages.typescript import (
     LOCK,
     MANIFEST,
@@ -37,6 +31,9 @@ from standards_typescript.languages.typescript import (
     unlocked,
 )
 from standards_typescript.rules.tool_lock import LOCKED, Lock, lock_mismatch
+from std.collections import FrozenList, FrozenOrderedDict
+from std.record import record
+from std.schema import JsonValue
 
 OXFMT: Final = PINS.OXFMT
 KNIP: Final = PINS.KNIP
@@ -90,7 +87,7 @@ def at_versions(declared: str, resolved: str) -> Lock:
 
 
 class Manifest(TypedDict, extra_items=JsonValue):
-    dependencies: Mapping[str, str]
+    dependencies: FrozenOrderedDict[str, str]
 
 
 @pytest.fixture
@@ -163,7 +160,7 @@ def test_a_lock_without_its_root_declares_nothing() -> None:
     first = "@cloudflare/oxlint-config"
     pin = PINS.CLOUDFLARE_OXLINT_CONFIG
     expected = f"locks {first} at nothing, not CLOUDFLARE_OXLINT_CONFIG={pin}"
-    rootless = lock_of(ToolsLock(packages=EMPTY_MAPPING))
+    rootless = lock_of(ToolsLock(packages=FrozenOrderedDict()))
     assert lock_mismatch(rootless, pins=PINS) == expected
     bare = lock_of(
         ToolsLock(

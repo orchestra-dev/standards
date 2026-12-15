@@ -493,9 +493,9 @@ def test_the_toolchain_is_the_rust_pin_unless_the_project_keeps_its_own(
 
 def test_the_packages_are_the_workspace_members_cargo_lists(root: Path) -> None:
     given = context(root)
-    assert LANGUAGE.packages(given) == ("core", "app")
+    assert FrozenList(LANGUAGE.packages(given)) == ("core", "app")
     write(root, files=FrozenOrderedDict.of({"Cargo.toml": "not toml ["}))
-    assert not LANGUAGE.packages(given)
+    assert not FrozenList(LANGUAGE.packages(given))
 
 
 def test_format_runs_cargo_fmt_with_the_standard_config_unless_one_is_kept(
