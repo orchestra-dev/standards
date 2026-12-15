@@ -411,7 +411,7 @@ def test_an_adapter_edit_changes_each_dependent_check_key(
     path: str,
     expected: OrderedSet[str],
 ) -> None:
-    adapters: FrozenOrderedDict[str, str] = FrozenOrderedDict((
+    adapters = FrozenOrderedDict[str, str]((
         (
             "checks/docs.py",
             "from checks.helper import shared\n\ndef links():\n    return shared() + 1\n",
