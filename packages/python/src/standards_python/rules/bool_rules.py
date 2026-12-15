@@ -19,13 +19,19 @@ from dataclasses import replace
 from enum import Enum
 from typing import Final
 lazy from ast import expr
-lazy from collections.abc import Container, Iterator, Mapping
+lazy from collections.abc import Iterator
 lazy from pathlib import PurePath
 
 from checks.base import ast_grep
 from checks.base.exceptions import RULES, Exceptions
 from checks.base.guidance import Guided, Topic
-from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    FrozenOrderedSet,
+    Membership,
+    ReadableMapping,
+)
 lazy from checks.base.values import Outcome
 lazy from librarian.core.symbol_kinds import SymbolKinds
 
@@ -156,7 +162,7 @@ def record_kind(
     *,
     kinds: SymbolKinds,
     file: PurePath,
-    classes: Mapping[tuple[int, int], ClassDef],
+    classes: ReadableMapping[tuple[int, int], ClassDef],
 ) -> RecordForm | None:
     if any(decorator(item, kinds=kinds) for item in node.decorator_list):
         return RecordForm.RECORD
@@ -180,7 +186,7 @@ def base_record(
     *,
     kinds: SymbolKinds,
     file: PurePath,
-    classes: Mapping[tuple[int, int], ClassDef],
+    classes: ReadableMapping[tuple[int, int], ClassDef],
 ) -> RecordForm | None:
     origin = base.value if isinstance(base, Subscript) else base
     if found := type_record(origin, kinds=kinds):
@@ -247,8 +253,8 @@ def field_annotations(
     *,
     kinds: SymbolKinds,
     file: PurePath,
-    classes: Mapping[tuple[int, int], ClassDef],
-    excluded: Container[RecordForm],
+    classes: ReadableMapping[tuple[int, int], ClassDef],
+    excluded: Membership[RecordForm],
 ) -> Iterator[tuple[AnnAssign | expr, expr]]:
     match node:
         case ClassDef() if (
@@ -271,7 +277,7 @@ def parameter_findings(
     node: FunctionDef | AsyncFunctionDef,
     *,
     kinds: SymbolKinds,
-    bound: Container[tuple[int, int]],
+    bound: Membership[tuple[int, int]],
 ) -> Iterator[Finding]:
     data = pipeline_input(node) if location(node) in bound else None
     for parameter in parameters(node.args):
@@ -299,7 +305,7 @@ def findings(
     *,
     kinds: SymbolKinds,
     file: PurePath,
-    excluded: Container[RecordForm] = (),
+    excluded: Membership[RecordForm] = (),
 ) -> Iterator[Finding]:
     bound = bound_steps(tree, kinds=kinds, file=file)
     classes = FrozenOrderedDict(
@@ -333,7 +339,7 @@ def file_findings(
     path: str,
     text: str,
     index: IndexSymbols,
-    excluded: Container[RecordForm],
+    excluded: Membership[RecordForm],
 ) -> Iterator[Finding]:
     tree = python_syntax(text)
     if tree is None:
@@ -357,8 +363,8 @@ def file_findings(
 def run(
     root: PurePath,
     *,
-    sources: Mapping[str, str],
-    shell: Container[str],
+    sources: ReadableMapping[str, str],
+    shell: Membership[str],
     exceptions: Exceptions,
     index: IndexSymbols,
 ) -> Outcome:
