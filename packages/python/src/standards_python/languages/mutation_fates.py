@@ -1,7 +1,6 @@
 from dataclasses import replace
 from enum import Enum, auto
 from functools import lru_cache
-from hashlib import sha256
 from itertools import starmap
 from json import dumps
 from math import ceil
@@ -18,6 +17,7 @@ from checks.base.mutation import (
 )
 from checks.base.values import ScopeName, relative
 from checks.languages.judging import read, texts
+from librarian.core.digests import content_digest
 from std.collections import (
     FrozenList,
     FrozenOrderedDict,
@@ -115,7 +115,7 @@ def execution_stamp(
         for name, value in sorted(context.environment.items())
         if name not in {"TMPDIR", "TMP", "TEMP"}
     )
-    return sha256(
+    return content_digest(
         dumps((
             "mutation-fates-1",
             read(context.project, path=MUTMUT_VERSION),
@@ -123,7 +123,7 @@ def execution_stamp(
             (*excluded,),
             (*environment,),
         )).encode()
-    ).hexdigest()
+    )
 
 
 @final
@@ -445,23 +445,22 @@ def measured_scope(
     run: MutmutRun,
     work: MutationWork | None,
 ) -> int | None:
-    prefix = mutant_prefix(score.definition)
     report = run.metadata.get(mutant_metadata(score.definition.path.as_posix()))
-    if (
-        not score.passes()
-        or prefix is None
-        or not isinstance(report, Ok)
-        or not report.value.durations_by_key
+    if not score.passes() or not isinstance(report, Ok):
+        return None
+    data = report.value
+    keys = FrozenList(
+        key
+        for key in relevant_mutants(score.definition, data=data)
+        if data.exit_code_by_key.get(key) != KILLED_BY_TYPES
+    )
+    if not keys or any(
+        key not in data.durations_by_key
+        or (work is not None and key in work.plan.kept)
+        for key in keys
     ):
         return None
-    return ceil(
-        sum(
-            duration
-            for key, duration in report.value.durations_by_key.items()
-            if key.startswith(prefix)
-            and (work is None or key not in work.plan.kept)
-        )
-    )
+    return ceil(sum(data.durations_by_key.get(key, 0.0) for key in keys))
 
 
 def measured_scopes(

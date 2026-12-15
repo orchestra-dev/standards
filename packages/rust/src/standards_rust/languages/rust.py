@@ -68,7 +68,7 @@ lazy from checks.base.exceptions import Exceptions
 lazy from checks.base.markup import XmlElement
 lazy from checks.base.schema import Wanted
 lazy from checks.plan.declaration import Context
-lazy from std.collections import OrderedMapping
+lazy from std.collections import OrderedMapping, OrderedSet
 
 import standards_rust.rules.cargo
 from standards_rust.languages import profiles
@@ -81,7 +81,15 @@ from standards_rust.languages.payloads import (
     decode_mutation_report,
     decode_nextest_list,
 )
-from standards_rust.languages.units import API, CORE, CRATES, FORMAT, LINT
+from standards_rust.languages.units import (
+    API,
+    CLIPPY_CONFIGS,
+    CORE,
+    CRATES,
+    FORMAT,
+    LINT,
+    RUSTFMT_CONFIGS,
+)
 from standards_rust.rules import (
     api,
     cargo_commands,
@@ -95,11 +103,14 @@ from standards_rust.rules import (
 from standards_rust.rules.attribution import (
     Evidence,
     analysis_findings,
+    built_packages,
     passed,
     unfinished,
 )
 from standards_rust.rules.cargo import (
+    cargo_records,
     cargo_wanted,
+    owner,
     package_roots,
     unpublished_libraries,
     workspace,
@@ -156,7 +167,11 @@ from standards_rust.rules.verdicts import (
     nextest_verdict,
     unstarted,
 )
-lazy from standards_rust.rules.cargo import CargoMetadata
+lazy from standards_rust.rules.cargo import (
+    Artifact,
+    CargoMetadata,
+    CompilerMessage,
+)
 lazy from standards_rust.rules.layering import Layers
 
 STANDARD_POLICY: Final = Standard(
@@ -198,8 +213,6 @@ RUST_TOOLCHAIN: Final = Tool(
     )),
     install=f"rustup toolchain install {{}} --component {COMPONENTS} --target {CORE_TARGET}",
 )
-CLIPPY_CONFIGS: Final = FrozenList(("clippy.toml", ".clippy.toml"))
-RUSTFMT_CONFIGS: Final = FrozenList(("rustfmt.toml", ".rustfmt.toml"))
 INDEX: Final = "index.scip"
 INDEX_SETTINGS: Final = '{"cfg": {"setTest": false}}\n'
 MUTANTS: Final = "cargo-mutants"
@@ -347,8 +360,15 @@ def lint_standards(context: Context) -> Iterator[str]:
     manifest = decode_manifest(read(context.project, path=MANIFEST) or "")
     own = isinstance(manifest, Ok) and declares_lints(manifest.value)
     fragment = Path(context.standards, CONFIG, "Cargo.fragment.toml")
-    clippy = Path(context.standards, CLIPPY_STANDARD)
-    return map(Path.as_posix, (clippy,) if own else (fragment, clippy))
+    config = existing(context, names=CLIPPY_CONFIGS)
+    return map(
+        Path.as_posix,
+        (
+            *(() if own else (fragment,)),
+            Path(context.standards, CLIPPY_STANDARD),
+            *((Path(context.project, config),) if config else ()),
+        ),
+    )
 
 
 def lints(context: Context) -> Result[FrozenList[str], Malformed]:
@@ -440,6 +460,39 @@ def credited(
     return found.value if isinstance(found, Ok) else FrozenList()
 
 
+CLIPPY_UNRUN: Final = Reason(text="Clippy could not verify this crate")
+
+
+def lint_unrun(
+    context: Context,
+    *,
+    records: ReadableSequence[Artifact | CompilerMessage],
+    checked: Verdict,
+) -> Iterator[tuple[str, Reason]]:
+    snapshot = context.snapshot
+    if isinstance(snapshot, Err):
+        return
+    metadata = metadata_of(context)
+    packages = workspace(metadata.value) if isinstance(metadata, Ok) else ()
+    proven = (
+        FrozenOrderedSet(checked.passed)
+        if isinstance(checked.status, Failed)
+        else built_packages(records, packages=packages, root=context.project)
+    )
+    diagnosed = FrozenOrderedSet(
+        str(finding.path) for finding in checked.findings
+    )
+    unverified = FrozenOrderedSet(
+        package for package in packages if package.name not in proven
+    )
+    yield from (
+        (snapshot.value.prefix + file, CLIPPY_UNRUN)
+        for file in written_in(context, language="rust")
+        if file not in diagnosed
+        if owner(file, packages=packages) in unverified
+    )
+
+
 def linted(context: Context, *, selected: ReadableSequence[str]) -> Verdict:
     folder = Path(context.logs, "lint")
     report = Path(context.logs, "lint.jsonl")
@@ -471,14 +524,14 @@ def linted(context: Context, *, selected: ReadableSequence[str]) -> Verdict:
     if status == NOT_STARTED:
         return NO_CARGO
     emitted = logged_text(str(report))
-    decoded = compiler_messages(emitted, records=cargo_known(emitted))
+    decoded = cargo_records(emitted, records=cargo_known(emitted))
     if isinstance(decoded, Err):
         return undecoded(context, check="lint", error=decoded.error)
-    messages = decoded.value
+    messages = compiler_messages(decoded.value)
     with Path(log_of(context, name="lint")).open("ab") as log:
         _ = log.write(rendered_messages(messages).encode())
     found = clippy_findings(Path(context.project).as_posix(), messages=messages)
-    return outcome_of(
+    judged = outcome_of(
         context,
         check="lint",
         checked=Verdict(status=Passed(), findings=found),
@@ -486,6 +539,12 @@ def linted(context: Context, *, selected: ReadableSequence[str]) -> Verdict:
         completed=RunCompletion.COMPLETE
         if status == 0
         else RunCompletion.INCOMPLETE,
+    )
+    return replace(
+        judged,
+        unrun=FrozenOrderedDict(
+            lint_unrun(context, records=decoded.value, checked=judged),
+        ),
     )
 
 
@@ -1249,9 +1308,37 @@ def keyed_rules(check: Check, *, standards: str) -> Check:
     )
 
 
+def cargo_configs(context: Context) -> Iterator[str]:
+    project = Path(context.project).resolve()
+    snapshot = context.snapshot
+    root = (
+        Path(snapshot.value.root).resolve()
+        if isinstance(snapshot, Ok)
+        else project
+    )
+    directories = (project, *project.parents)
+    return (
+        Path(folder, ".cargo", name).as_posix()
+        for folder in directories
+        if folder.is_relative_to(root)
+        if (
+            name := next(
+                (
+                    name
+                    for name in ("config", "config.toml")
+                    if Path(folder, ".cargo", name).is_file()
+                ),
+                None,
+            )
+        )
+        is not None
+    )
+
+
 def checks(context: Context) -> FrozenList[Check]:
     layered = layers(context)
-    return FrozenList((
+    configured_cargo = FrozenList(cargo_configs(context))
+    declared = (
         *(
             keyed_rules(check, standards=context.standards)
             for check in repository_checks(
@@ -1355,7 +1442,34 @@ def checks(context: Context) -> FrozenList[Check]:
         ),
         duplication(context, formats="rust"),
         volume("rs"),
+    )
+    cargo_checks = FrozenOrderedSet((
+        "format",
+        "lint",
+        *RULES,
+        "test",
+        "doctest",
+        "mutation",
+        "unused-dependencies",
+        UNUSED_PUBLIC,
     ))
+    add_configs = partial(
+        cargo_check, names=cargo_checks, configured=configured_cargo
+    )
+    return FrozenList(map(add_configs, declared))
+
+
+def cargo_check(
+    check: Check,
+    *,
+    names: OrderedSet[str],
+    configured: ReadableSequence[str],
+) -> Check:
+    return (
+        replace(check, shipped=FrozenList((*check.shipped, *configured)))
+        if check.name in names
+        else check
+    )
 
 
 def workspace_packages(context: Context) -> Iterator[str]:

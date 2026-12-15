@@ -7,9 +7,12 @@ from typing import Final, TypedDict, final
 
 from std.collections import FrozenList, FrozenOrderedSet
 from std.record import record
+from std.result import Ok
 from std.schema import JsonValue
 lazy from std.collections import OrderedSequence
 
+from checks.runtime.git import repository, top
+from checks.runtime.installed_tools import standards
 from checks.runtime.merge_group_outcomes import (
     SHA,
     CommandError,
@@ -18,7 +21,6 @@ from checks.runtime.merge_group_outcomes import (
     workflow_value,
 )
 from checks.runtime.notes import redacted
-from checks.runtime.pins import standards
 from checks.runtime.process import run
 
 PR_REF: Final = r"refs/notes/librarian-outcomes-pr/([1-9][0-9]*)"
@@ -123,15 +125,14 @@ def plan_main(path: Path, *, revision: str) -> None:
     _ = path.write_text(text, encoding="utf-8")
 
 
-def historical_project(worktree: Path) -> Path:
-    source = standards()
-    current = Path.cwd().resolve()
-    home = (
-        worktree / source.relative_to(current)
-        if source.is_relative_to(current)
-        else source
-    )
-    return home / "checks"
+def historical_project(worktree: Path, *, project: Path, source: Path) -> Path:
+    current = repository(str(project))
+    checkout = repository(str(source))
+    if isinstance(current, Ok) and isinstance(checkout, Ok):
+        root = Path(top(current.value)).resolve()
+        if Path(top(checkout.value)).resolve() == root:
+            return worktree / source.relative_to(root) / "checks"
+    return source / "checks"
 
 
 def plan_merge(path: Path, *, revision: str) -> None:
@@ -142,9 +143,12 @@ def plan_merge(path: Path, *, revision: str) -> None:
     worktree = path.parent / "merge-tree"
     _ = command("git", "worktree", "add", "--detach", str(worktree), revision)
     try:
+        project = historical_project(
+            worktree, project=Path.cwd(), source=standards()
+        )
         text = command(
             *UV,
-            str(historical_project(worktree)),
+            str(project),
             "python",
             "-I",
             "-m",

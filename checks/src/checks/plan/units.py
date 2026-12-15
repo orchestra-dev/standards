@@ -6,8 +6,10 @@ lazy from pathlib import PurePosixPath
 
 from librarian.core import settings
 from librarian.core.outcomes import Failed, Passed
+from librarian.core.probes import NO_NAMES, NO_SCANS
 from librarian.core.settings import ROOT_KEY, ConfigKey, KeyPath
 from librarian.core.symbols import SymbolKind
+from librarian.core.tree import Segment
 from librarian.core.units import (
     InFile,
     InPart,
@@ -22,7 +24,8 @@ from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.record import record, stateful
 lazy from librarian.core.keys import Key
 lazy from librarian.core.outcomes import Outcome
-lazy from librarian.core.tree import RepoPath, Segment
+lazy from librarian.core.probes import Scan
+lazy from librarian.core.tree import RepoPath
 lazy from librarian.core.units import Subject, Unit
 lazy from std.collections import OrderedMapping
 
@@ -89,6 +92,10 @@ def at_root(name: str, *names: str) -> Config:
     return Config(file=AtRoot(name=Segment(name)), under=setting_path(*names))
 
 
+def config_names(*names: str) -> FrozenOrderedSet[Segment]:
+    return FrozenOrderedSet(map(Segment, names))
+
+
 type Wanted = Callable[[str], bool]
 
 
@@ -123,6 +130,17 @@ class PerFile:
 class PartScope(Enum):
     PART = auto()
     WHOLE = auto()
+
+
+class ProjectDigest(Protocol):
+    def __call__(self) -> Key | None: ...
+
+
+@final
+@stateful
+class ProjectedPart:
+    scope: PartScope
+    digest: ProjectDigest
 
 
 @final
@@ -174,7 +192,9 @@ class PerMutant:
     )
 
 
-type Grain = PerFile | PerPart | PerRule | PerCase | PerTest | PerMutant
+type Grain = (
+    PerFile | PerPart | ProjectedPart | PerRule | PerCase | PerTest | PerMutant
+)
 
 
 @final
@@ -184,6 +204,8 @@ class Units:
     config: FrozenList[Config] = field(default_factory=FrozenList)
     tool: str | None = None
     found: FoundConfig | None = None
+    configs: FrozenOrderedSet[Segment] = NO_NAMES
+    scans: FrozenList[Scan] = NO_SCANS
 
     def _bindings(self) -> FrozenList[object]:
         return FrozenList((

@@ -395,6 +395,28 @@ def fixed(given: Context, check: str) -> Verdict:
     return verdicts.ran(replace(found, run=found.fix), given=given)
 
 
+@pytest.mark.parametrize("config", FrozenList(("ruff.toml", ".ruff.toml")))
+@pytest.mark.parametrize("check", FrozenList(("format", "lint")))
+def test_ruff_uses_a_standalone_project_config(
+    root: Path,
+    config: str,
+    check: str,
+) -> None:
+    write(
+        root,
+        files=FrozenOrderedDict.of({
+            "a.py": "",
+            config: "line-length = 88\n",
+        }),
+    )
+    given = faked(root, Fake(probed="[]"))
+    assert not named(given, check).shipped
+    assert ran(given, check) == Verdict(status=Passed())
+    seen = calls(root)
+    assert seen
+    assert all(f"{HOME}/{PYTHON_STANDARD}" not in call for call in seen)
+
+
 @pytest.mark.parametrize(
     ("check", "checking", "fixing"),
     FrozenList((

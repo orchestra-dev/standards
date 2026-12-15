@@ -113,7 +113,7 @@ def host(tmp_path: Path, *, ceiling: int = 3600) -> Host:
 def checkout(tmp_path: Path) -> Path:
     _ = pygit2.init_repository(str(tmp_path / "home"))
     _ = pygit2.init_repository(str(tmp_path / "project"))
-    write(tmp_path / "home/tools.env", text="PYTHON=3.15.2\n")
+    write(tmp_path / "home/.python-version", text="3.15.2\n")
     write(tmp_path / "project/app.py", text="VALUE = 1\n")
     write(tmp_path / "project/a/lib.py", text="A = 1\n")
     write(tmp_path / "project/b/lib.py", text="B = 1\n")

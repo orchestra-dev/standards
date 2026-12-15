@@ -169,15 +169,78 @@ def test_ineligible_runs_keep_observations_in_their_original_revision(
     ))
 
 
-def test_verify_and_unscoped_runs_do_not_stage_or_publish_scoped_outcomes(
+def test_verify_does_not_stage_or_publish_scoped_outcomes(
     tmp_path: Path,
 ) -> None:
     project, _ = fixture_at(tmp_path, starting="clean")
-    for mode, scope in (("verify", "pr/27"), ("run", "")):
-        given = checks_at(project, starting="clean", scope=scope)
-        _ = commanded(given, given=(mode,))
+    given = checks_at(project, starting="clean", scope="pr/27")
+    _ = commanded(given, given=("verify",))
     assert not (tmp_path / "published.json").exists()
     assert "/local/" not in staged_here(project)
+
+
+@pytest.mark.parametrize("origin_state", FrozenList(("main", "unmatched")))
+def test_unscoped_verify_reads_bounded_main_without_the_legacy_ref(
+    tmp_path: Path, origin_state: str
+) -> None:
+    project, _ = fixture_at(tmp_path, starting=origin_state)
+    if origin_state == "main":
+        pushed = git(
+            GIT,
+            "push",
+            "-q",
+            "origin",
+            "HEAD:refs/heads/main",
+            directory=str(project),
+        )
+        assert pushed.returncode == 0
+    origin = str(tmp_path / "origin.git")
+    before = git(GIT, "for-each-ref", directory=origin)
+    given = checks_at(project, starting="passing checks", scope="")
+    _ = commanded(given, given=("verify",))
+    assert FrozenList(staged_here(project).splitlines()) == FrozenList((
+        "refs/worktree/librarian/outcomes/main/source/0",
+    ))
+    assert not (tmp_path / "published.json").exists()
+    after = git(GIT, "for-each-ref", directory=origin)
+    assert before.stdout == after.stdout
+
+
+@pytest.mark.parametrize(
+    "origin_state", FrozenList(("main", "unmatched", "offline"))
+)
+def test_unscoped_runs_never_push_legacy_outcomes_to_a_bounded_origin(
+    tmp_path: Path,
+    origin_state: str,
+) -> None:
+    project, commit = fixture_at(tmp_path, starting=origin_state)
+    if origin_state == "main":
+        pushed = git(
+            GIT,
+            "push",
+            "-q",
+            "origin",
+            "HEAD:refs/heads/main",
+            directory=str(project),
+        )
+        assert pushed.returncode == 0
+    given = checks_at(project, starting="passing checks", scope="")
+    assert commanded(given, given=("run", ".")) == 0
+    assert (tmp_path / "published.json").exists() == (origin_state == "main")
+    assert (
+        f"refs/worktree/librarian/outcomes/main/local/{commit}"
+        in staged_here(project)
+    )
+    if origin_state == "offline":
+        return
+    legacy = git(
+        GIT,
+        "for-each-ref",
+        "refs/notes/librarian-outcomes",
+        directory=str(tmp_path / "origin.git"),
+    )
+    assert legacy.returncode == 0
+    assert not legacy.stdout
 
 
 def test_invalid_scope_is_reported_through_the_command(

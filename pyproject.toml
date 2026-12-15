@@ -1,3 +1,6 @@
+[tool.uv]
+required-version = "==0.13.8"
+
 [tool.uv.workspace]
 members = ["checks", "packages/testkit", "packages/python", "packages/rust", "packages/typescript"]
 
@@ -5,4 +8,4 @@ members = ["checks", "packages/testkit", "packages/python", "packages/rust", "pa
 checks = { workspace = true }
 standards-testkit = { workspace = true }
 std = { git = "https://github.com/orchestra-dev/std.git", rev = "43a209fc2bfe7894fc526e41e5bdace4b4fc40a3" }
-librarian = { git = "https://github.com/orchestra-dev/librarian.git", rev = "4330d69b120d78e63a4286227b6c74f11feb0d2f" }
+librarian = { git = "https://github.com/orchestra-dev/librarian.git", rev = "de17e1a2a5a7e8006ec53a9eeb949e5c68ead1c1" }

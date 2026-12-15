@@ -73,7 +73,7 @@ def test_a_copied_checkout_holds_a_home_and_an_indexed_committed_project(
     project = pygit2.Repository(str(work / "project"))
     assert project.head.peel(pygit2.Commit).message == "fixture"
     assert (work / "project/.git/librarian").is_dir()
-    assert read(work / "home/tools.env") == "PYTHON=3.15.2\n"
+    assert read(work / "home/.python-version") == "3.15.2\n"
     assert read(work / "project/app.py") == "VALUE = 1\n"
     assert read(work / "project/a/lib.py") == "A = 1\n"
     assert read(work / "project/b/lib.py") == "B = 1\n"

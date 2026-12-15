@@ -12,10 +12,15 @@ from checks.plan.parts import Part
 from checks.plan.selection import Selection
 from checks.plan.tools import CachePlatform, cache_parts
 from checks.runtime.cache import cache_root
-from checks.runtime.pins import read_pins
 from standards_testkit import shells
 from standards_testkit.fixes import assert_names_the_fix
-from standards_testkit.helpers import PINS, STANDARDS, decode_json, ok, pinned
+from standards_testkit.helpers import (
+    PINS,
+    STANDARDS,
+    decode_json,
+    pin_files,
+    pinned,
+)
 from standards_testkit.runner import appended
 from standards_testkit.shells import CALLS, calls
 from standards_testkit.worktrees import write
@@ -94,19 +99,7 @@ class Manifest(TypedDict, extra_items=JsonValue):
 @pytest.fixture
 def home(tmp_path: Path) -> Path:
     folder = tmp_path / "standards"
-    for name in (MANIFEST, LOCK):
-        write(
-            folder / TOOLS,
-            files=FrozenOrderedDict.of({
-                name: (SOURCE / name).read_text(encoding="utf-8"),
-            }),
-        )
-    write(
-        folder,
-        files=FrozenOrderedDict.of({
-            "tools.env": (STANDARDS / "tools.env").read_text(encoding="utf-8"),
-        }),
-    )
+    write(folder, files=pin_files())
     return folder
 
 
@@ -119,9 +112,9 @@ def test_the_tools_manifest_declares_exactly_the_locked_tools() -> None:
         (SOURCE / MANIFEST).read_text(encoding="utf-8"),
         schema=Manifest,
     )
-    assert manifest.get("dependencies") == FrozenOrderedDict.of({
-        package: PINS.version(pin) for package, pin in LOCKED.items()
-    })
+    assert manifest.get("dependencies") == FrozenOrderedDict(
+        (package, "*") for package in LOCKED
+    )
 
 
 @pytest.mark.parametrize(
@@ -153,7 +146,7 @@ def test_a_tool_missing_from_the_lock_is_locked_at_nothing() -> None:
         }),
     )
     assert lock_mismatch(lock, pins=PINS) == (
-        f"locks knip at {KNIP} and nothing, not KNIP={KNIP}"
+        f"locks knip at nothing, not KNIP={KNIP}"
     )
 
 
@@ -174,10 +167,7 @@ def test_a_lock_without_its_root_declares_nothing() -> None:
 def test_unlocked_names_the_lock_the_pins_and_the_fix(home: Path) -> None:
     pins = pinned(FrozenOrderedDict.of({"KNIP": "0.0.1"}))
     message = unlocked(str(home), pins=pins) or ""
-    expected = (
-        f"{home / TOOLS / LOCK} locks knip at {KNIP}, not KNIP=0.0.1"
-        f" from {home / 'tools.env'}"
-    )
+    expected = f"{home / TOOLS / LOCK} locks knip at {KNIP}, not KNIP=0.0.1"
     assert message.startswith(expected)
     assert_names_the_fix(message)
     assert unlocked(str(home), pins=PINS) is None
@@ -276,13 +266,6 @@ def test_the_typescript_language_fails_a_lock_off_its_pins_before_any_check_runs
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     (tmp_path / "project").mkdir()
-    pins = (home / "tools.env").read_text(encoding="utf-8")
-    write(
-        home,
-        files=FrozenOrderedDict.of({
-            "tools.env": pins.replace("\nKNIP=", "\nKNIP=0.0.1\n#"),
-        }),
-    )
     shell = shells.shell(
         tmp_path / "project",
         environment=FrozenOrderedDict.of({"UV_PYTHON": "unset"}),
@@ -291,12 +274,12 @@ def test_the_typescript_language_fails_a_lock_off_its_pins_before_any_check_runs
         Part(language="typescript", path=PurePosixPath()),
         selection=Selection(),
         shell=replace(shell, home=home),
-        pins=ok(read_pins(home)),
+        pins=pinned(FrozenOrderedDict.of({"KNIP": "0.0.1"})),
     )
     assert found == 2
     captured = capsys.readouterr()
     assert not captured.out
-    assert f"not KNIP=0.0.1 from {home / 'tools.env'}" in captured.err
+    assert "not KNIP=0.0.1" in captured.err
 
 
 def test_the_cache_root_follows_the_environment(tmp_path: Path) -> None:

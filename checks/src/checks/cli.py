@@ -38,18 +38,11 @@ from checks.plan.declaration import Context
 from checks.plan.parts import failures
 from checks.plan.selection import Selection, stages_of
 from checks.plan.tools import probed
-from checks.runtime import notes
+from checks.runtime import notes, queue_proof
 from checks.runtime.fixing import fixes
 from checks.runtime.forks import ALONE, UNFINISHED, concurrently
 from checks.runtime.git import repository, worktree
-from checks.runtime.outcome_plan import clean_commit
-from checks.runtime.outcome_publication import (
-    publication_at,
-    publishing,
-    staged_at,
-)
-from checks.runtime.package import Loader, Package, Run, languages
-from checks.runtime.pins import (
+from checks.runtime.installed_tools import (
     RUNTIME,
     interpreter,
     read_pins,
@@ -57,8 +50,18 @@ from checks.runtime.pins import (
     standards,
     unpinned,
 )
+from checks.runtime.keying import Input, test_inputs_of
+from checks.runtime.outcome_plan import clean_commit
+from checks.runtime.outcome_publication import (
+    publication_at,
+    publishing,
+    scoped_run,
+    staged_at,
+)
+from checks.runtime.package import Loader, Package, Run, languages
 from checks.runtime.process import SUBPROCESSES
-from checks.runtime.runner import Host, Remote, plan_keys, run, synced
+from checks.runtime.queue_proof import ProofMode
+from checks.runtime.runner import Host, Remote, Sharing, plan_keys, run, synced
 from checks.runtime.schemas import decode_parts
 from checks.runtime.shell import Shell
 from checks.runtime.temp import TMPDIR, base_of, logs_in, owned
@@ -70,6 +73,7 @@ lazy from checks.plan.selection import Mode, Stage
 lazy from checks.runtime.fixing import Fixed
 lazy from checks.runtime.forks import Task
 lazy from checks.runtime.notes import Failure
+lazy from checks.runtime.queue_proof import Proof
 lazy from checks.runtime.runner import Conclude
 
 type Verb = Literal["run", "verify", "mutate", "fix", "skills", "outcome-plan"]
@@ -493,16 +497,17 @@ def all_checked(
     if pins is None:
         return 2
     prepared = replace(shell, environment=shell.environment | selected(pins))
-    result = publication_at(prepared, mode=mode)
+    scoped, share = scoped_run(prepared, mode=mode)
+    result = publication_at(scoped, mode=mode)
     if isinstance(result, Err):
         error = result.error
         _ = shell.tell(f"checks {mode}: {error}\n")
         return 2
     publication = result.value
     placed = (
-        staged_at(prepared, publication=publication)
+        staged_at(scoped, publication=publication)
         if publication is not None
-        else prepared
+        else scoped
     )
     run_checks = partial(concluded, mode, parts=parts, shell=placed, pins=pins)
     launch: Conclude = (
@@ -513,7 +518,7 @@ def all_checked(
             launch=run_checks,
             plan_at=partial(plan_for, placed, run_notes=RunNotes.FETCHED),
         )
-        if publication is not None
+        if publication is not None and share
         else run_checks
     )
     remote = Remote(
@@ -523,7 +528,133 @@ def all_checked(
         tools=shell.tools,
         tell=shell.tell,
     )
-    return synced(remote, launch=launch)
+    return synced(
+        remote,
+        launch=launch,
+        share=Sharing.ALLOWED if share else Sharing.LOCAL_ONLY,
+    )
+
+
+def part_inputs(
+    part: Part, *, shell: Shell, pins: Pins
+) -> Result[Input | None, str]:
+    if not (part.test_env or part.test_file_variables or part.test_trees):
+        return Ok(None)
+    package = package_at(part, shell=shell)
+    if package is None:
+        return Err(part.language)
+    run = started_run(
+        package,
+        part=part,
+        selection=Selection(mode="verify"),
+        shell=shell,
+        pins=pins,
+    )
+    found = test_inputs_of(run)
+    if isinstance(found, Err):
+        return Err(found.error)
+    digest = found.value
+    return Ok(
+        Input("test inputs", part.path.as_posix(), digest)
+        if digest is not None
+        else None
+    )
+
+
+def proof_for(
+    shell: Shell,
+    *,
+    number: int,
+    parts: ReadableSequence[Part],
+    mode: ProofMode,
+) -> Proof | None:
+    pins = read_pins(shell.home)
+    if isinstance(pins, Err):
+        return None
+    placed = replace(
+        shell, environment=shell.environment | selected(pins.value)
+    )
+    found = collected(
+        part_inputs(part, shell=placed, pins=pins.value) for part in parts
+    )
+    if isinstance(found, Err):
+        return None
+    inputs = FrozenList(item for item in found.value if item is not None)
+    return queue_proof.proof_at(placed, number=number, inputs=inputs, mode=mode)
+
+
+def publish_verified(
+    shell: Shell, *, number: int, parts: ReadableSequence[Part]
+) -> int:
+    readonly = queue_proof.read_only(shell, number=number)
+    before = proof_for(
+        readonly, number=number, parts=parts, mode=ProofMode.PUBLISH
+    )
+    match ratcheted_checks(readonly, mode="verify", parts=parts):
+        case 0:
+            return publish_complete(
+                readonly, before=before, number=number, parts=parts
+            )
+        case status:
+            return status
+
+
+def publish_complete(
+    shell: Shell,
+    *,
+    before: Proof | None,
+    number: int,
+    parts: ReadableSequence[Part],
+) -> int:
+    after = proof_for(shell, number=number, parts=parts, mode=ProofMode.PUBLISH)
+    if (
+        before is not None
+        and after is not None
+        and before.message == after.message
+        and queue_proof.exact_sources(before, shell=shell)
+    ):
+        match queue_proof.published(before):
+            case Ok(value=True):
+                _ = shell.tell(
+                    "checks verify: published complete pass for the queue\n"
+                )
+                return 0
+            case _:
+                pass
+    _ = shell.tell("checks verify: could not publish a complete queue pass\n")
+    return 2
+
+
+def verify(shell: Shell, *, proof_mode: ProofMode | None) -> int:
+    parts = declared_parts(shell, given=())
+    if parts is None:
+        return 2
+    if proof_mode is ProofMode.PUBLISH:
+        number = queue_proof.pr_number(shell, mode=proof_mode)
+        if number is None:
+            _ = shell.tell(
+                "checks verify: proof publication needs LIBRARIAN_OUTCOME_SCOPE=pr/<number>\n"
+            )
+            return 2
+        return publish_verified(shell, number=number, parts=parts)
+    if proof_mode is ProofMode.REUSE and (
+        candidate_number := queue_proof.pr_number(shell, mode=proof_mode)
+    ):
+        started = shell.clock()
+        proof = proof_for(
+            shell, number=candidate_number, parts=parts, mode=ProofMode.REUSE
+        )
+        if (
+            proof is not None
+            and isinstance(reused := queue_proof.reused(proof), Ok)
+            and reused.value
+        ):
+            elapsed = shell.clock() - started
+            _ = shell.write(
+                f"checks verify: reused complete pass without per-unit planning ({elapsed:.2f}s)\n"
+            )
+            return ratchet(shell)
+    return ratcheted_checks(shell, mode="verify", parts=parts)
 
 
 def skills_context(shell: Shell, *, pins: Pins) -> Context:
@@ -692,9 +823,24 @@ def parser() -> ArgumentParser:
         metavar="PART",
         help="the parts to run, all if none",
     )
-    _ = commands.add_parser(
+    verification = commands.add_parser(
         "verify",
         help="run nothing; fail naming each check without a pass",
+    )
+    proofs = verification.add_mutually_exclusive_group()
+    _ = proofs.add_argument(
+        "--publish-proof",
+        action="store_const",
+        const=ProofMode.PUBLISH,
+        dest="proof_mode",
+        help="publish a complete ordinary verification for the open pull request",
+    )
+    _ = proofs.add_argument(
+        "--reuse-proof",
+        action="store_const",
+        const=ProofMode.REUSE,
+        dest="proof_mode",
+        help="reuse a complete pass for an identical merge-group tree",
     )
     planning = commands.add_parser(
         "outcome-plan",
@@ -736,6 +882,7 @@ class Commanded:
     command: Verb = "verify"
     parts: ReadableSequence[str] = ()
     commit: str = ""
+    proof_mode: ProofMode | None = None
 
 
 def owning(shell: Shell, *, work: Callable[[Shell], int]) -> int:
@@ -749,6 +896,11 @@ def owning(shell: Shell, *, work: Callable[[Shell], int]) -> int:
 def commanded(shell: Shell, *, given: ReadableSequence[str]) -> int:
     command = parser().parse_args(given, namespace=Commanded())
     match command.command:
+        case "verify":
+            return owning(
+                shell,
+                work=partial(verify, proof_mode=command.proof_mode),
+            )
         case "fix":
             return owning(shell, work=partial(fixed, given=command.parts))
         case "skills":

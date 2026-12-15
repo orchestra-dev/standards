@@ -9,6 +9,10 @@ lazy from collections.abc import Iterator
 
 import pygit2
 import pytest
+from librarian.core import units
+from librarian.core.keys import Version
+from librarian.core.selection import Named, UnknownName
+from librarian.core.symbols import Name, QualName
 from standards_testkit.fakes import ABSENT, PASS, Spy, Told, check
 from standards_testkit.fixes import assert_lines_name_the_fix
 from standards_testkit.helpers import GIT, PINS, entry, ok
@@ -34,6 +38,7 @@ from std.collections import (
     FrozenList,
     FrozenOrderedDict,
     FrozenOrderedSet,
+    OrderedMapping,
     ReadableMapping,
     ReadableSequence,
 )
@@ -73,9 +78,16 @@ from checks.plan.declaration import (
 )
 from checks.plan.results import Logged
 from checks.plan.selection import Selection
-from checks.plan.units import Matching, PerCase, PerFile, PerMutant, Units
+from checks.plan.units import (
+    Matching,
+    PerCase,
+    PerFile,
+    PerMutant,
+    PerRule,
+    Units,
+)
 from checks.plan.verdicts import NOT_STARTED
-from checks.runtime import notes, pool, process
+from checks.runtime import notes, pool, process, runner
 from checks.runtime.budget import OverBudgetError
 from checks.runtime.git import git, repository
 from checks.runtime.package import Package, Run
@@ -90,8 +102,9 @@ from checks.runtime.runner import (
     unverifiable,
 )
 from checks.runtime.stream import CheckLine, Indexing, RunResult
-from checks.runtime.units import UNPLACED
+from checks.runtime.units import UNPLACED, Grown, keyed_of, units_of
 lazy from checks.plan.declaration import Context
+lazy from checks.plan.selection import Mode
 lazy from checks.plan.tools import Tool
 
 FAIL: Final = Command(argv=FrozenList(("fail",)))
@@ -242,6 +255,46 @@ def test_standards_in_a_project_subfolder_looks_up_the_checker_in_the_project(
     found = told(work, status=synced_run(begun, kept=host(work)))
     (error,) = found.run.errors
     assert "standards.lint names no function in the checkout" in error
+
+
+def test_a_shipped_profile_tracks_mode_and_dirty_content(work: Path) -> None:
+    project = work / "project"
+    profile = project / "profile.toml"
+    write(profile, text="threshold = 7\n")
+    path = str(profile)
+    lint = replace(
+        check("lint"),
+        shipped=FrozenList((path,)),
+        units=Units(grain=PerFile()),
+    )
+    recorded_run = run_fake(work, fake=(lint,))
+    assert recorded_run.status == 0
+    verify = Selection(mode="verify")
+    assert run_fake(work, fake=(lint,), selection=verify).status == 0
+
+    profile.chmod(0o755)
+    assert run_fake(work, fake=(lint,), selection=verify).status == 1
+    profile.chmod(0o644)
+    assert run_fake(work, fake=(lint,), selection=verify).status == 0
+
+    unstaged(profile, text="threshold = 8\n")
+    assert run_fake(work, fake=(lint,), selection=verify).status == 1
+    profile.unlink()
+    assert run_fake(work, fake=(lint,), selection=verify).status == 1
+
+
+def test_an_external_shipped_file_tracks_replacement(work: Path) -> None:
+    rule_file = work / "home" / "rule.yml"
+    write(rule_file, text="id: my-lint\n")
+    lint = replace(check("lint"), shipped=FrozenList((str(rule_file),)))
+    assert run_fake(work, fake=(lint,)).status == 0
+    verify = Selection(mode="verify")
+    assert run_fake(work, fake=(lint,), selection=verify).status == 0
+
+    write(rule_file, text="id: my-other-lint\n")
+    assert run_fake(work, fake=(lint,), selection=verify).status == 1
+    rule_file.unlink()
+    assert run_fake(work, fake=(lint,), selection=verify).status == 1
 
 
 def test_a_command_runs_in_its_folder_with_its_environment(work: Path) -> None:
@@ -887,6 +940,185 @@ def mode_run(
     return told(work, status=run(given, host=host(work)))
 
 
+def documented_check(
+    context: Context,
+    *,
+    name: str,
+    checkers: ReadableSequence[Checker] = (),
+) -> Check:
+    found = next(
+        check
+        for check in repository_checks(context, policy=whole, scan=linted)
+        if check.name == name
+    )
+    return replace(found, checkers=FrozenList(checkers))
+
+
+def docs_run(work: Path, *, project: Path) -> Told:
+    fake = FakeLanguage(
+        declared=FrozenList(),
+        made=FrozenList((
+            partial(documented_check, name="doc-links"),
+            partial(documented_check, name="glossary"),
+            partial(documented_check, name="markdown"),
+        )),
+    )
+    begun = replace(started(work, fake=fake), project=str(project))
+    return told(work, status=run(begun, host=host(work)))
+
+
+def docs_keys(run: Told) -> OrderedMapping[str, str | None]:
+    return FrozenOrderedDict((line.check, line.key) for line in run.checks)
+
+
+def test_documentation_passes_survive_a_python_test_body_edit(
+    work: Path,
+) -> None:
+    project = work / "project"
+    write(project / "README.md", text="See [the test](tests/test_app.py).\n")
+    write(project / "GLOSSARY.md", text="**Check**: A named step.\n")
+    test = project / "tests/test_app.py"
+    write(test, text="def test_app() -> None:\n    assert 1\n")
+    before = docs_run(work, project=project)
+    assert before.status == 0
+    assert all(line.key for line in before.checks)
+
+    write(test, text="def test_app() -> None:\n    assert 2\n")
+    after = docs_run(work, project=project)
+    assert after.status == 0
+    assert docs_keys(after) == docs_keys(before)
+    assert all(line.status == "recorded" for line in after.checks)
+
+
+def documentation_project(work: Path) -> Path:
+    project = work / "project"
+    write(
+        project / "checks.toml",
+        text=(
+            '[[part]]\nlanguage = "python"\npath = "a"\n'
+            '[[part]]\nlanguage = "python"\npath = "."\n'
+        ),
+    )
+    write(project / "README.md", text="See [the child](a/README.md#title).\n")
+    write(project / "GLOSSARY.md", text="**Check**: A named step.\n")
+    write(project / "a/README.md", text="# Title\n")
+    return project
+
+
+def test_documentation_keys_follow_link_targets_across_parts(
+    work: Path,
+) -> None:
+    project = documentation_project(work)
+    child = project / "a"
+    root = docs_keys(docs_run(work, project=project))
+    nested = docs_keys(docs_run(work, project=child))
+    assert all(root.values())
+    assert all(nested.values())
+    assert FrozenOrderedSet(root.values()).isdisjoint(nested.values())
+
+    write(child / "README.md", text="# Changed\n")
+    with_heading = docs_run(work, project=project)
+    assert with_heading.status == 1
+    changed = docs_keys(with_heading)
+    assert changed.get("doc-links") != root.get("doc-links")
+    assert changed.get("glossary") == root.get("glossary")
+    assert changed.get("markdown") == root.get("markdown")
+
+    _ = (child / "README.md").rename(child / "CLAUDE.md")
+    moved = docs_keys(docs_run(work, project=project))
+    assert moved.get("doc-links") != changed.get("doc-links")
+    assert moved.get("glossary") == root.get("glossary")
+    assert moved.get("markdown") == root.get("markdown")
+
+
+def test_glossary_keys_follow_governed_svg_and_ancestor_glossary(
+    work: Path,
+) -> None:
+    project = documentation_project(work)
+    child = project / "a"
+    root = docs_keys(docs_run(work, project=project))
+    nested = docs_keys(docs_run(work, project=child))
+
+    write(child / "drawing.svg", text="<svg><text>Check</text></svg>\n")
+    with_svg = docs_keys(docs_run(work, project=child))
+    assert with_svg.get("glossary") != nested.get("glossary")
+    assert with_svg.get("doc-links") == nested.get("doc-links")
+    assert with_svg.get("markdown") == nested.get("markdown")
+    assert docs_keys(docs_run(work, project=project)) == root
+
+    write(child / "drawing.svg", text="<svg><text>Part</text></svg>\n")
+    edited = docs_keys(docs_run(work, project=child))
+    assert edited.get("glossary") != with_svg.get("glossary")
+
+    write(
+        project / "GLOSSARY.md",
+        text="**Check**: A named step.\n_Avoid_: Part\n",
+    )
+    assert docs_keys(docs_run(work, project=child)).get(
+        "glossary"
+    ) != edited.get("glossary")
+
+
+def test_documentation_keys_follow_document_membership_and_specs(
+    work: Path,
+) -> None:
+    project = documentation_project(work)
+    before = docs_keys(docs_run(work, project=project))
+    document = project / "PRINCIPLES.md"
+    write(document, text="Another document.\n")
+    added = docs_keys(docs_run(work, project=project))
+    assert all(added.get(name) != before.get(name) for name in before)
+    document.unlink()
+    assert docs_keys(docs_run(work, project=project)) == before
+
+    manifest = project / "checks.toml"
+    write(manifest, text='specs = "docs"\n' + read(manifest))
+    configured = docs_keys(docs_run(work, project=project))
+    assert configured.get("markdown") != before.get("markdown")
+    assert configured.get("doc-links") == before.get("doc-links")
+    assert configured.get("glossary") == before.get("glossary")
+
+
+def test_documentation_keys_retain_check_implementation_reads(
+    work: Path,
+) -> None:
+    project = work / "project"
+    checker = project / "app.py"
+    write(checker, text="def judge() -> int:\n    return 1\n")
+    write(project / "README.md", text="# Example\n")
+    links = partial(
+        documented_check,
+        name="doc-links",
+        checkers=(Checker(module=module_name("app"), qualname="judge"),),
+    )
+    fake = FakeLanguage(declared=FrozenList(), made=FrozenList((links,)))
+    (before,) = run_fake(work, fake=fake).of("doc-links")
+    assert before.key
+    write(checker, text="def judge() -> int:\n    return 2\n")
+    (after,) = run_fake(work, fake=fake).of("doc-links")
+    assert after.key
+    assert after.key != before.key
+
+
+def test_doc_links_key_distinguishes_different_kinds_of_path_targets(
+    work: Path,
+) -> None:
+    project = work / "project"
+    write(project / "README.md", text="See [code](a/tool.py) in `tool.py`.\n")
+    target = project / "a/tool.py"
+    write(target, text="VERSION = 1\n")
+    before = docs_run(work, project=project)
+    assert before.status == 0
+
+    target.unlink()
+    write(target / "inside", text="The link can still resolve to the folder.\n")
+    after = docs_run(work, project=project)
+    assert after.status == 1
+    assert docs_keys(after).get("doc-links") != docs_keys(before).get(
+        "doc-links"
+    )
+
+
 def mode_log(found: Told) -> str:
     (result,) = found.of("mode")
     assert result.logged is not None
@@ -1276,6 +1508,34 @@ def write_tested(project: Path) -> None:
     write(project / "tests/helpers.py", text="VALUE = 1\n")
 
 
+def test_a_test_pass_is_not_written_after_a_shipped_input_changes(
+    work: Path,
+) -> None:
+    write_tested(work / "project")
+    profile = work / "home" / "runtime.toml"
+    unstaged(profile, text="threshold = 7\n")
+
+    def tested(_: Context, *, selected: ReadableSequence[str]) -> Verdict:
+        assert selected
+        unstaged(profile, text="threshold = 8\n")
+        return Verdict(status=Passed())
+
+    tests = Check(
+        name="test",
+        run=tested,
+        units=Units(grain=PerCase(files=Matching(wanted=collected_module))),
+        checkers=FrozenList(),
+        shipped=FrozenList((str(profile),)),
+    )
+    ran = run_fake(work, fake=(tests,))
+    assert ran.run.status == "error"
+    assert ran.run.errors == (
+        "shipped test inputs changed during the run; fix: restore them and rerun",
+    )
+    verify = Selection(mode="verify")
+    assert run_fake(work, fake=(tests,), selection=verify).status == 1
+
+
 def test_runs_hand_the_step_only_their_stale_test_files(work: Path) -> None:
     project = work / "project"
     write_tested(project)
@@ -1351,7 +1611,7 @@ def test_a_test_pytest_cannot_collect_fails_only_its_own_unit(
 RECORDER: Final = "librarian.shell.interfaces.recorder"
 
 
-def recorded_tests(project: Path) -> None:
+def committed_tests(project: Path) -> None:
     write(
         project / "pyproject.toml",
         text='[tool.pytest]\npythonpath = ["."]\n',
@@ -1369,6 +1629,11 @@ def recorded_tests(project: Path) -> None:
         "tests",
         directory=str(project),
     )
+
+
+def record_tests(
+    project: Path, *, selected: ReadableSequence[str] = ("tests",)
+) -> None:
     ran = process.run(
         executable,
         "-m",
@@ -1378,10 +1643,74 @@ def recorded_tests(project: Path) -> None:
         RECORDER,
         "-p",
         "no:cacheprovider",
-        "tests",
+        *selected,
         cwd=str(project),
     )
     assert ran.returncode == 0, ran.stdout + ran.stderr
+
+
+def recorded_tests(project: Path) -> None:
+    committed_tests(project)
+    record_tests(project)
+
+
+class SourceChange(Enum):
+    UNCHANGED = auto()
+    EDITED = auto()
+
+
+@pytest.mark.parametrize(
+    "change", FrozenList((SourceChange.UNCHANGED, SourceChange.EDITED))
+)
+def test_a_test_records_its_new_key_only_after_a_run_with_stable_sources(
+    work: Path, *, change: SourceChange
+) -> None:
+    project = work / "project"
+    source = project / "lib.py"
+    write(source, text=LIB)
+    write(
+        project / "tests/test_a.py",
+        text=TESTED.format(function="f"),
+    )
+    committed_tests(project)
+
+    def tested(
+        _context: Context, *, selected: ReadableSequence[str]
+    ) -> Verdict:
+        record_tests(project, selected=selected)
+        if change is SourceChange.EDITED and read(source) == LIB:
+            _ = source.write_text(
+                LIB.replace("return 1", "return 10"), encoding="utf-8"
+            )
+        return Verdict(status=Passed())
+
+    tests = Check(
+        name="test",
+        run=tested,
+        units=Units(grain=PerCase(files=Matching(wanted=collected_module))),
+        checkers=FrozenList(),
+    )
+    first = run_fake(work, fake=(tests,))
+    assert FrozenList(first.statuses()) == (
+        ("test", "tests/test_a.py::test_f", "passed"),
+    )
+    assert (
+        "refs/notes/librarian-runs"
+        in pygit2.Repository(str(project)).references
+    )
+    assert recorded(work) == (
+        () if change is SourceChange.EDITED else ("passed",)
+    )
+    if change is SourceChange.EDITED:
+        assert FrozenList(
+            run_fake(work, fake=(tests,)).statuses()
+        ) == FrozenList(first.statuses())
+    recalled = run_fake(work, fake=(tests,))
+    assert FrozenList(recalled.statuses()) == (
+        ("test", "tests/test_a.py::test_f", "recorded"),
+    )
+    if change is SourceChange.EDITED:
+        assert next(iter(recalled.checks)).key != next(iter(first.checks)).key
 
 
 def is_lib_py(path: str) -> bool:
@@ -1395,12 +1724,20 @@ def test_exact_mutation_reconsiders_each_function_on_a_repeat_run(
     write(project / "lib.py", text=LIB)
     write(project / "tests/test_a.py", text=TESTED.format(function="f"))
     recorded_tests(project)
+    seen = Spy[FrozenList[str]]()
 
     def measure(
         _: Context, *, definitions: ReadableSequence[Definition]
     ) -> Verdict:
-        assert definitions
-        return Verdict(status=Passed())
+        seen.record(FrozenList(each.scope for each in definitions))
+        return Verdict(
+            status=Passed(),
+            duration_by_scope=FrozenOrderedDict.of({
+                ScopeName("lib.py::f"): 601
+            })
+            if len(seen.seen()) == 1
+            else FrozenOrderedDict(),
+        )
 
     mutation = Check(
         name="mutation",
@@ -1412,13 +1749,20 @@ def test_exact_mutation_reconsiders_each_function_on_a_repeat_run(
             grain=PerMutant(by="test", files=Matching(wanted=is_lib_py))
         ),
     )
-    for _ in range(2):
+    for _ in range(3):
         assert FrozenList(
             run_fake(work, fake=(mutation,), selection=MUTATE).statuses()
         ) == (
             ("mutation", "lib.py::f", "passed"),
             ("mutation", "lib.py::g", "passed"),
         )
+    assert seen.seen() == (
+        ("lib.py::f", "lib.py::g"),
+        ("lib.py::f",),
+        ("lib.py::g",),
+        ("lib.py::f",),
+        ("lib.py::g",),
+    )
 
 
 def test_a_covered_check_hands_its_step_only_its_stale_definitions(
@@ -1672,3 +2016,157 @@ def test_a_finding_without_a_path_fails_every_unit_and_says_why(
         FrozenOrderedSet((UNPLACED,))
     )
     assert not recorded(work)
+
+
+class LibrarianReply(Enum):
+    MISSING = auto()
+    UNKNOWN_NAME = auto()
+
+
+@pytest.mark.parametrize("reply", FrozenList(LibrarianReply))
+def test_a_unit_without_a_key_reports_the_cause(
+    *, reply: LibrarianReply
+) -> None:
+    unknown = UnknownName(
+        name=Named(
+            module="checker",
+            qualname=QualName(parts=FrozenList((Name("absent"),))),
+        )
+    )
+    scope = Grown(
+        scope=ScopeName("."),
+        checks=FrozenList((
+            units.Check(
+                tool=units.Tool(
+                    name=units.ToolName("lint"), version=Version("1")
+                ),
+                rule=units.RuleTool(id="lint"),
+                config=FrozenList(),
+                reach=units.Local(),
+            ),
+        )),
+        subject=units.Whole(),
+    )
+    keys = FrozenOrderedDict(
+        (unit, unknown)
+        for unit in units_of((scope,))
+        if reply is LibrarianReply.UNKNOWN_NAME
+    )
+    found = keyed_of(
+        scope,
+        check="python lint",
+        keys=keys,
+    )
+    cause = (
+        "librarian returned no key"
+        if reply is LibrarianReply.MISSING
+        else "checker:absent names no symbol"
+    )
+    assert found == (
+        f"python lint [.]: {cause};"
+        " fix: correct the inputs and refresh librarian"
+    )
+
+
+@pytest.mark.parametrize("mode", FrozenList(("run", "verify")))
+def test_a_missing_checker_fails_the_plan(work: Path, mode: Mode) -> None:
+    lint = replace(
+        check("lint"),
+        checkers=FrozenList((
+            Checker(module=module_name("app"), qualname="judge"),
+        )),
+    )
+    found = run_fake(work, fake=(lint,), selection=Selection(mode=mode))
+    assert (found.status, found.run.status) == (2, "error")
+    (error,) = found.run.errors
+    assert error.startswith("python lint: app.judge names no function")
+    assert not found.checks
+    assert not calls(work)
+
+
+def test_a_checker_lost_after_running_fails_without_recording(
+    work: Path,
+) -> None:
+    checker = work / "project/app.py"
+    write(checker, text=LIB)
+
+    def rename(_: Context) -> Verdict:
+        write(checker, text=LIB.replace("def f(", "def renamed("))
+        return Verdict(status=Passed())
+
+    lint = Check(
+        name="lint",
+        run=Whole(run=rename),
+        checkers=FrozenList((
+            Checker(module=module_name("app"), qualname="f"),
+        )),
+    )
+    found = run_fake(work, fake=(lint,))
+    assert FrozenList(found.statuses()) == (("lint", ".", "passed"),)
+    assert (found.status, found.run.status) == (2, "error")
+    (error,) = found.run.errors
+    assert error.startswith("python lint: app.f names no function")
+    assert not recorded(work)
+
+
+def test_a_failed_mutation_replan_clears_initial_units(work: Path) -> None:
+    write(work / "project/lib.py", text=LIB)
+    given = Spy[FrozenList[str]]()
+
+    def measure(
+        _: Context, *, definitions: ReadableSequence[Definition]
+    ) -> Verdict:
+        given.record(FrozenList(each.scope for each in definitions))
+        return Verdict(status=Passed())
+
+    mutation = Check(
+        name="mutation",
+        run=PerDefinition(run=measure),
+        checkers=FrozenList(),
+        units=Units(
+            grain=PerMutant(by="test", files=Matching(wanted=is_lib_py))
+        ),
+    )
+    begun = started(
+        work,
+        fake=FakeLanguage(declared=FrozenList((mutation,))),
+        selection=MUTATE,
+    )
+    ready = runner.prepared(begun, host=host(work))
+    initial = runner.initial(
+        ready.session, project=ready.project, errors=FrozenList()
+    )
+    assert initial.units.get("python mutation")
+    missing = replace(
+        mutation,
+        checkers=FrozenList((
+            Checker(module=module_name("lib"), qualname="missing"),
+        )),
+    )
+    replanned = runner.checked(initial, missing, session=ready.session)
+    (error,) = replanned.errors
+    assert error.startswith("python mutation: lib.missing names no function")
+    assert not replanned.units.get("python mutation")
+    assert not given.seen()
+
+
+def no_rules() -> FrozenOrderedDict[str, PurePosixPath]:
+    return FrozenOrderedDict()
+
+
+def test_matching_files_with_no_rule_units_fail_the_plan(work: Path) -> None:
+    rules = replace(check("lint"), units=Units(grain=PerRule(rules=no_rules)))
+    found = run_fake(work, fake=(rules,))
+    assert (found.status, found.run.status) == (2, "error")
+    (error,) = found.run.errors
+    assert error.startswith("python lint [a/lib.py]: no units were planned")
+    assert not found.checks
+    assert not calls(work)
+
+
+def test_an_empty_test_selection_can_run_and_verify(work: Path) -> None:
+    given = Spy[FrozenList[str]]()
+    tests = case_check(given, failing=Spy[str]())
+    assert run_fake(work, fake=(tests,)).status == 0
+    assert run_fake(work, fake=(tests,), selection=PLAN).status == 0
+    assert not given.seen()

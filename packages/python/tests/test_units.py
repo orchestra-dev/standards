@@ -4,11 +4,14 @@ from sys import executable
 from typing import Final
 
 import pytest
+from checks.base.modules import module_name
 from checks.base.values import Failed, Finding, Verdict
+from checks.plan.declaration import Checker
 from checks.plan.units import PerRule, Units, Wanted
 from checks.runtime.process import run
 from checks.runtime.units import (
     Checking,
+    ExternalStandards,
     Growing,
     Observations,
     Observing,
@@ -21,7 +24,13 @@ from librarian.core.outcomes import Passed
 from librarian.shell.interfaces.library import Keys
 from standards_testkit.shells import committed
 from standards_testkit.worktrees import tracked, write
-from std.collections import FrozenList, FrozenOrderedDict, OrderedMapping
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    FrozenOrderedSet,
+    OrderedMapping,
+    OrderedSet,
+)
 
 from standards_python.languages import units
 from standards_python.languages.python import RECORDER
@@ -159,6 +168,35 @@ def edited(path: str, *, old: str, new: str) -> FrozenOrderedDict[str, str]:
     return FrozenOrderedDict(((path, text.replace(old, new)),))
 
 
+def test_a_new_root_document_keeps_test_and_mutation_keys(root: Path) -> None:
+    first = opened(root / "project", root=root)
+    assert isinstance(first, Opened)
+    before = FrozenOrderedDict(
+        (name, key)
+        for name, key in keys_of(first, root=root).items()
+        if name.startswith(("test ", "mutation "))
+    )
+    assert FrozenList(sorted(before)) == (
+        "mutation project/app.py::f",
+        "mutation project/app.py::g",
+        "test project/tests/test_a.py::test_f",
+        "test project/tests/test_b.py::test_g",
+    )
+    assert all(before.values())
+
+    assert committed(
+        root, files=FrozenOrderedDict.of({"LANE-NOTES.md": "# Lane notes\n"})
+    )
+    fresh = opened(root / "project", root=root)
+    assert isinstance(fresh, Opened)
+    after = FrozenOrderedDict(
+        (name, key)
+        for name, key in keys_of(fresh, root=root).items()
+        if name.startswith(("test ", "mutation "))
+    )
+    assert after == before
+
+
 def test_one_rule_edit_reruns_that_rule_over_every_file_and_no_other(
     root: Path,
 ) -> None:
@@ -177,6 +215,59 @@ def test_a_ruff_config_edit_reruns_the_ruff_units_and_no_other_tool(
         edits=edited("project/pyproject.toml", old="= 80", new="= 88"),
     )
     assert found == ("lint project",)
+
+
+def format_lint_and_types(root: Path) -> OrderedMapping[str, str]:
+    library = opened(root / "project", root=root)
+    assert isinstance(library, Opened)
+    found = keyed(
+        (
+            checking("format", given=units.FORMAT),
+            checking("lint", given=units.LINT),
+            checking("types", given=units.TYPES),
+        ),
+        growing=growing(library, root=root),
+    )
+    assert not found.unknown
+    return FrozenOrderedDict(
+        (f"{check} {each.scope}", " ".join(each.keys.values()))
+        for check, units_for_check in found.keyed.items()
+        for each in units_for_check
+    )
+
+
+@pytest.mark.parametrize("name", FrozenList(("ruff.toml", ".ruff.toml")))
+def test_adding_and_removing_a_ruff_config_only_rekeys_format_and_lint(
+    root: Path,
+    name: str,
+) -> None:
+    path = f"project/{name}"
+    before = format_lint_and_types(root)
+    write(root, files=FrozenOrderedDict(((path, "line-length = 88\n"),)))
+    tracked(root)
+    after = format_lint_and_types(root)
+    ruff = FrozenOrderedSet((
+        "python format project/app.py",
+        "python format project/lib.py",
+        "python lint project",
+    ))
+    assert before.keys() == after.keys()
+    assert (
+        FrozenOrderedSet(
+            check for check, key in before.items() if after.get(check) != key
+        )
+        == ruff
+    )
+    (root / path).unlink()
+    tracked(root)
+    removed = format_lint_and_types(root)
+    assert after.keys() == removed.keys()
+    assert (
+        FrozenOrderedSet(
+            check for check, key in after.items() if removed.get(check) != key
+        )
+        == ruff
+    )
 
 
 def test_a_body_edit_reruns_its_file_its_rules_its_cases_and_its_mutants(
@@ -305,3 +396,104 @@ def test_renaming_a_file_changes_only_its_file_rule_keys(root: Path) -> None:
         assert moved not in after
         assert untouched in before
         assert before.get(untouched) == after.get(untouched)
+
+
+@pytest.mark.parametrize(
+    ("path", "expected"),
+    FrozenList((
+        ("checks/docs.py", FrozenOrderedSet(("doc-links",))),
+        ("checks/ruff.py", FrozenOrderedSet(("python lint", "rules"))),
+        (
+            "checks/helper.py",
+            FrozenOrderedSet(("doc-links", "python lint", "rules")),
+        ),
+    )),
+)
+def test_an_adapter_edit_changes_each_dependent_check_key(
+    tmp_path: Path,
+    path: str,
+    expected: OrderedSet[str],
+) -> None:
+    adapters = FrozenOrderedDict[str, str]((
+        (
+            "checks/docs.py",
+            "from checks.helper import shared\n\ndef links():\n    return shared() + 1\n",
+        ),
+        (
+            "checks/ruff.py",
+            "from checks.helper import shared\n\ndef lint():\n    return shared() + 1\n",
+        ),
+        ("checks/helper.py", "def shared():\n    return 1\n"),
+    ))
+    assert committed(tmp_path, files=SOURCES | adapters)
+    first = opened(tmp_path / "project", root=tmp_path)
+    assert isinstance(first, Opened)
+    lint = FrozenList((
+        Checker(module=module_name("checks.ruff"), qualname="lint"),
+    ))
+    declarations = (
+        Checking(
+            check="doc-links",
+            units=Units(),
+            checkers=FrozenList((
+                Checker(module=module_name("checks.docs"), qualname="links"),
+            )),
+            version="1",
+        ),
+        Checking(
+            check="python lint",
+            units=units.LINT,
+            checkers=FrozenList((
+                Checker(module=module_name("checks.ruff"), qualname="lint"),
+            )),
+            version="ruff=1",
+        ),
+        Checking(
+            check="external lint",
+            units=units.LINT,
+            checkers=FrozenList((
+                Checker(module=module_name("checks.ruff"), qualname="lint"),
+            )),
+            version="ruff=1 standards=2",
+            standards_source=ExternalStandards(),
+        ),
+        Checking(
+            check="rules",
+            units=Units(
+                grain=PerRule(rules=partial(rules_at, tmp_path)),
+                tool="ast-grep",
+            ),
+            checkers=lint,
+            version="ast-grep=1",
+        ),
+    )
+    before = keyed(declarations, growing=growing(first, root=tmp_path))
+    original = adapters.get(path)
+    assert original is not None
+    write(
+        tmp_path,
+        files=FrozenOrderedDict(((path, original.replace("1", "2")),)),
+    )
+    refreshed = first.keys.refreshed()
+    assert isinstance(refreshed, Keys)
+    after = keyed(
+        declarations,
+        growing=growing(Opened(keys=refreshed, part=first.part), root=tmp_path),
+    )
+    for batch in (before, after):
+        assert not batch.unknown
+        for entries in batch.keyed.values():
+            assert entries
+            assert all(len(each.keys) == 1 for each in entries)
+            found = FrozenOrderedSet(
+                key for each in entries for key in each.keys.values()
+            )
+            assert len(found) == len(entries)
+    assert (
+        FrozenOrderedSet(
+            name
+            for name, entries in before.keyed.items()
+            if entries != after.keyed.get(name)
+        )
+        == expected
+    )

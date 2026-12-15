@@ -5,8 +5,8 @@ lazy from collections.abc import Iterator
 
 import pytest
 from checks.plan.declaration import Finished, Invocation
+from checks.runtime.installed_tools import RUNTIME, unpinned
 from checks.runtime.package import languages
-from checks.runtime.pins import RUNTIME, unpinned
 from standards_testkit import shells
 from standards_testkit.helpers import PINS, STANDARDS, decode_json, ok
 from standards_testkit.worktrees import write
@@ -28,7 +28,7 @@ def pins_checked(language: Language) -> Iterator[str]:
     return (tool.pin for tool in (*RUNTIME, *declared))
 
 
-def test_every_declared_tool_names_a_pin_of_tools_env() -> None:
+def test_every_declared_tool_names_a_pin() -> None:
     declared = ok(typescript.tools("home", project=FIXTURE))
     assert all(PINS.version(tool.pin) for tool in declared)
     assert all(tool.version and tool.install for tool in declared)

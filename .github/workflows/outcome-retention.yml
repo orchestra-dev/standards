@@ -47,21 +47,15 @@ jobs:
           ref: refs/heads/main
           persist-credentials: false
 
-      - id: pins
-        run: grep -E '^[A-Z_]+=' tools.env >> "$GITHUB_OUTPUT"
-
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951
         with:
-          version: ${{ steps.pins.outputs.UV }}
-          python-version: ${{ steps.pins.outputs.PYTHON }}
+          version-file: pyproject.toml
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
-          node-version: ${{ steps.pins.outputs.NODE }}
+          node-version-file: packages/typescript/config/tools/package.json
 
-      - env:
-          PYTHON: ${{ steps.pins.outputs.PYTHON }}
-        run: uv python install "$PYTHON"
+      - run: uv python install
 
       - name: Plan current main
         if: github.event_name == 'workflow_dispatch' && inputs.migrate

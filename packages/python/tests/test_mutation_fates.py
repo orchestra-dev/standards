@@ -16,6 +16,7 @@ from checks.plan.declaration import Definition
 from standards_testkit.helpers import ok
 from standards_testkit.worktrees import write
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.result import Ok
 lazy from checks.base.mutation import EffectiveCoverage
 
 from standards_python.languages.mutation_fates import (
@@ -23,6 +24,7 @@ from standards_python.languages.mutation_fates import (
     MutantFilterCounts,
     filter_generated,
     generated_sources,
+    measured_scopes,
     module_metadata,
     mutation_observations,
     mutation_work,
@@ -30,7 +32,11 @@ from standards_python.languages.mutation_fates import (
     verified_membership,
 )
 from standards_python.languages.mutmut_killers import killer_filename
-from standards_python.rules.mutmut import MutmutRun, judge_mutmut
+from standards_python.rules.mutmut import (
+    MutmutMetadata,
+    MutmutRun,
+    judge_mutmut,
+)
 
 
 def ignore_observations(_observed: object) -> None:
@@ -131,6 +137,29 @@ def test_work_selects_protocol_string_mutants_without_kept_fates(
         (killed, 1),
         (stale, None),
     ))
+    ran = MutmutRun(
+        metadata=FrozenOrderedDict.of({
+            "mutants/src/app.py.meta": Ok(
+                MutmutMetadata(
+                    exit_code_by_key=FrozenOrderedDict.of({
+                        survived: 0,
+                        killed: 1,
+                        stale: 1,
+                    }),
+                    durations_by_key=FrozenOrderedDict.of({
+                        survived: 60.0,
+                        killed: 20.0,
+                        stale: 2.0,
+                    }),
+                )
+            ),
+        }),
+    )
+    scores = ok(judge_mutmut(ran, definitions=(definition(),)))
+    assert next(measured_scopes(scores, run=ran, work=work), None) is None
+    assert FrozenOrderedDict(measured_scopes(scores, run=ran, work=None)) == (
+        FrozenOrderedDict.of({"src/app.py::f": 82})
+    )
 
 
 def test_observations_keep_confirmed_fates_and_leave_unknown_results_unrecorded(

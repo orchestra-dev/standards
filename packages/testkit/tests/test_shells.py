@@ -13,7 +13,7 @@ from checks.plan.declaration import (
 )
 from checks.plan.tools import Tool
 from checks.runtime.git import worktree
-from checks.runtime.pins import installed
+from checks.runtime.installed_tools import installed
 from std.collections import FrozenList, FrozenOrderedDict, ReadableCollection
 
 from standards_testkit.helpers import LANGUAGES, NO_ENVIRONMENT, PINS, STANDARDS

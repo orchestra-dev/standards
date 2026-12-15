@@ -1,5 +1,5 @@
 from pathlib import PurePosixPath
-from typing import Final, Literal, NotRequired, TypedDict
+from typing import Final, Literal, NewType, NotRequired, TypedDict
 lazy from collections.abc import Iterable, Iterator
 
 from checks.base.globs import parse_glob
@@ -135,8 +135,11 @@ class LintsFields(TypedDict, total=False, extra_items=TomlValue):
     workspace: bool
 
 
+CargoDependencyPath = NewType("CargoDependencyPath", str)
+
+
 class DependencySpec(TypedDict, total=False, extra_items=TomlValue):
-    path: str
+    path: CargoDependencyPath
     workspace: bool
 
 
@@ -418,10 +421,13 @@ def cargo_config(document: CargoConfigDocument) -> CargoConfig:
     )
 
 
+GlobPattern = NewType("GlobPattern", str)
+
+
 class MutantsDocument(TypedDict, total=False, extra_items=TomlValue):
-    exclude_globs: FrozenList[str]
+    exclude_globs: FrozenList[GlobPattern]
     exclude_re: FrozenList[str]
-    examine_globs: FrozenList[str]
+    examine_globs: FrozenList[GlobPattern]
     examine_re: FrozenList[str]
 
 
@@ -498,9 +504,12 @@ class TypeAlias(TypedDict, total=False, extra_items=JsonValue):
     type: JsonValue
 
 
+RustdocTraitPath = NewType("RustdocTraitPath", str)
+
+
 class TraitReference(TypedDict, total=False, extra_items=JsonValue):
     id: int | str
-    path: str
+    path: RustdocTraitPath
     args: JsonValue
 
 
@@ -560,12 +569,15 @@ def rustdoc_envelope(payload: RustdocEnvelopePayload) -> RustdocEnvelope:
     return RustdocEnvelope(format_version=payload.get("format_version"))
 
 
+RustdocPathId = NewType("RustdocPathId", str)
+
+
 class RustdocPayload(TypedDict, extra_items=JsonValue):
     index: FrozenOrderedDict[str, RustdocItem]
-    paths: FrozenOrderedDict[str, RustdocPath]
+    paths: FrozenOrderedDict[RustdocPathId, RustdocPath]
 
 
-UNKNOWN_TRAIT: Final = "<unknown trait>"
+UNKNOWN_TRAIT: Final = RustdocTraitPath("<unknown trait>")
 
 
 def reference(trait: TraitReference) -> Reference:
@@ -889,8 +901,11 @@ class SpanFields(TypedDict, extra_items=JsonValue):
     start: PositionFields
 
 
+MutantFile = NewType("MutantFile", str)
+
+
 class MutantPayload(TypedDict, extra_items=JsonValue):
-    file: str
+    file: MutantFile
     name: str
     package: str
     span: NotRequired[SpanFields | None]

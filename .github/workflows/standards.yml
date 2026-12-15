@@ -40,21 +40,15 @@ jobs:
           git -c credential.helper='!gh auth git-credential' fetch --no-tags --depth=1 origin \
             refs/notes/librarian-outcomes:refs/prefetch/librarian-outcomes
 
-      - id: pins
-        run: grep -E '^[A-Z_]+=' tools.env >> "$GITHUB_OUTPUT"
-
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951
         with:
-          version: ${{ steps.pins.outputs.UV }}
-          python-version: ${{ steps.pins.outputs.PYTHON }}
+          version-file: pyproject.toml
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
-          node-version: ${{ steps.pins.outputs.NODE }}
+          node-version-file: packages/typescript/config/tools/package.json
 
-      - env:
-          PYTHON: ${{ steps.pins.outputs.PYTHON }}
-        run: uv python install "$PYTHON"
+      - run: uv python install
 
       - id: outcomes
         name: Resolve pull requests whose outcomes apply
@@ -65,7 +59,16 @@ jobs:
           uv run --frozen -q --all-packages --project checks python -I
           -m checks.runtime.merge_group_outcomes
 
-      - env:
+      - name: Verify the merge group
+        if: github.event_name == 'merge_group'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          LIBRARIAN_OUTCOME_SCOPE: ${{ steps.outcomes.outputs.scope || (vars.LIBRARIAN_OUTCOME_RETENTION == 'enabled' && 'main') || '' }}
+        run: uv run --frozen -q --all-packages --project checks python -I -m checks verify --reuse-proof
+
+      - name: Verify the main push
+        if: github.event_name == 'push'
+        env:
           GH_TOKEN: ${{ github.token }}
           LIBRARIAN_OUTCOME_SCOPE: ${{ steps.outcomes.outputs.scope || (vars.LIBRARIAN_OUTCOME_RETENTION == 'enabled' && 'main') || '' }}
         run: uv run --frozen -q --all-packages --project checks python -I -m checks verify

@@ -1,6 +1,7 @@
 from dataclasses import replace
 from enum import Enum, auto
 from pathlib import Path
+from re import fullmatch
 from sys import executable
 from tempfile import TemporaryDirectory
 from typing import Protocol, final
@@ -12,14 +13,25 @@ from librarian.shell.infrastructure.notes import (
     staged_tip,
 )
 from librarian.shell.infrastructure.outcome_notes.plans import plan_json
+from librarian.shell.infrastructure.outcome_notes.transport import (
+    MAIN_BACKUP,
+    MAIN_REF,
+    SnapshotRemote,
+)
 from pygit2 import Oid
 from std.collections import FrozenList, FrozenOrderedDict
 from std.record import stateful
-from std.result import Err, catching
+from std.result import Err, Ok, catching, value
 lazy from librarian.shell.infrastructure.outcome_notes.plans import OutcomePlan
 
 from checks.plan.declaration import Finished, Invocation
 from checks.runtime.git import has_remote, repository, resolved
+from checks.runtime.merge_group_outcomes import (
+    MAIN,
+    CommandError,
+    ResolutionError,
+    open_number,
+)
 from checks.runtime.notes import ORIGIN
 from checks.runtime.outcome_plan import clean_commit
 lazy from checks.plan.selection import Mode
@@ -45,6 +57,84 @@ class Publication:
 
 class PlanAt(Protocol):
     def __call__(self, *, commit: str) -> OutcomePlan | None: ...
+
+
+def inferred_scope(origin: str, *, commit: str) -> str | None:
+    github = fullmatch(
+        r"(?:https://github\.com/|git@github\.com:|ssh://git@github\.com/)([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)",
+        origin.removesuffix(".git"),
+    )
+    if github is None:
+        return None
+    found = catching(CommandError, OSError, ResolutionError)(open_number)(
+        commit, repository=github.group(1)
+    )
+    number = value(found | Ok(None))
+    return f"pr/{number}" if number is not None else None
+
+
+def scoped_run(shell: Shell, *, mode: Mode) -> tuple[Shell, bool]:
+    if shell.environment.get(OUTCOME_SCOPE):
+        return shell, True
+    found = repository(shell.folder)
+    if isinstance(found, Err):
+        return shell, True
+    repo = found.value
+    origin = next((each for each in repo.remotes if each.name == ORIGIN), None)
+    if origin is None:
+        return shell, True
+    if mode != "verify" and origin.push_url and origin.push_url != origin.url:
+        return local_run(shell, mode=mode)
+    return bounded_run(shell, mode=mode, repo=repo, origin=origin.url or "")
+
+
+def bounded_run(
+    shell: Shell, *, mode: Mode, repo: Repository, origin: str
+) -> tuple[Shell, bool]:
+    remote = SnapshotRemote(
+        repository=repo, remote=ORIGIN, environment=shell.environment
+    )
+    found = catching(OSError)(remote.refs)(
+        MAIN,
+        MAIN_REF,
+        MAIN_BACKUP,
+        "refs/notes/librarian-outcomes-pr/*",
+        "refs/librarian/outcome-leases/*",
+    )
+    if isinstance(found, Err):
+        return local_run(shell, mode=mode)
+    refs = found.value
+    if not any(ref != MAIN for ref in refs):
+        return shell, True
+    scope = selected_scope(shell, mode=mode, main=refs.get(MAIN), origin=origin)
+    if scope is None:
+        return local_run(shell, mode=mode)
+    return with_scope(shell, scope=scope), True
+
+
+def local_run(shell: Shell, *, mode: Mode) -> tuple[Shell, bool]:
+    if mode == "verify":
+        return with_scope(shell, scope="main"), False
+    _ = shell.tell(
+        f"checks {mode}: could not identify a publishable outcome scope at origin. Observations remain local.\n"
+    )
+    return with_scope(shell, scope="main"), False
+
+
+def with_scope(shell: Shell, *, scope: str) -> Shell:
+    scoped = FrozenOrderedDict.of({OUTCOME_SCOPE: scope})
+    return replace(shell, environment=shell.environment | scoped)
+
+
+def selected_scope(
+    shell: Shell, *, mode: Mode, main: Oid | None, origin: str
+) -> str | None:
+    commit = resolved(shell.folder, revision="HEAD")
+    if commit is None or mode == "mutate":
+        return None
+    return (
+        "main" if commit == str(main) else inferred_scope(origin, commit=commit)
+    )
 
 
 @catching(ValueError)

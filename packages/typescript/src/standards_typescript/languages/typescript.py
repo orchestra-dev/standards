@@ -82,6 +82,7 @@ from checks.plan.units import (
     PerTest,
     Units,
     at_root,
+    config_names,
     nearest,
     setting_path,
 )
@@ -399,7 +400,13 @@ NO_SCRIPTS: Final = Verdict(
     status=Skipped(reason=Reason(text="no script the Stryker config mutates")),
 )
 VITEST: Final = "node_modules/vitest"
-VITEST_CONFIGS: Final = FrozenList(("vitest.config.*", "vite.config.*"))
+VITEST_CONFIGS: Final = config_names(
+    *(
+        f"{name}.config.{suffix}"
+        for name in ("vitest", "vite")
+        for suffix in ("ts", "mts", "cts", "js", "mjs", "cjs")
+    ),
+)
 VITEST_FILES: Final = FrozenList(("vitest.config.ts", "vitest.setup.ts"))
 VITEST_CONFIG: Final = f"{knip.CACHE}/vitest.config.ts"
 VITEST_TOOLS: Final = FrozenList(("VITEST", "EFFECT"))
@@ -661,7 +668,6 @@ def decoded_knip(text: str) -> Result[FrozenList[KnipRow], Malformed]:
 
 
 def unlocked(standards: str, *, pins: Pins) -> str | None:
-    source = Path(standards, "tools.env")
     lock = Path(standards, TOOLS, LOCK)
     result = catching(OSError)(lock.read_text)(encoding="utf-8")
     if isinstance(result, Err):
@@ -676,7 +682,7 @@ def unlocked(standards: str, *, pins: Pins) -> str | None:
         f"set the version in {TOOLS}/{MANIFEST} and run npm install"
         f" --package-lock-only --prefix {TOOLS}"
     )
-    return mismatch and f"{lock} {mismatch} from {source}; fix: {fix}"
+    return mismatch and f"{lock} {mismatch}; fix: {fix}"
 
 
 def tools_folder(context: Context) -> Path:
@@ -989,11 +995,13 @@ LINT: Final = Units(
     grain=PerFile(reach=Interface()),
     config=FrozenList((COMPILED, MANIFESTED, *LAYERS, EXCEPTED)),
     tool="oxlint",
+    configs=config_names(OXLINT, COMPILER),
 )
 TYPES_UNITS: Final = Units(
     grain=PerFile(reach=Interface()),
     config=FrozenList((COMPILED, LOCKED)),
     tool="tsgo",
+    configs=config_names(COMPILER),
 )
 UNUSED_UNITS: Final = Units(
     config=FrozenList((MANIFESTED, LOCKED, EXCEPTED)),
@@ -1995,7 +2003,7 @@ def root(context: Context) -> str:
 
 def standard_vitest(context: Context) -> str:
     folder = Path(context.project)
-    if any(next(folder.glob(glob), None) for glob in VITEST_CONFIGS):
+    if any((folder / name).is_file() for name in VITEST_CONFIGS):
         return ""
     cache = folder / knip.CACHE
     cache.mkdir(parents=True, exist_ok=True)
@@ -2322,7 +2330,7 @@ PACKAGE_CHECKS: Final = FrozenList((
         name="test",
         run=Whole(run=partial(vitested, check="test")),
         checkers=checkers_of(vitested),
-        units=Units(grain=PerTest(), tool="vitest"),
+        units=Units(grain=PerTest(), tool="vitest", configs=VITEST_CONFIGS),
         tools=VITEST_TOOLS,
         options=CheckOptions(
             toolchain=Toolchain.PINNED, jobs=JobAllocation.SHARED
@@ -2354,6 +2362,7 @@ OWN_CONFIGS: Final = FrozenOrderedDict.of({
     "lint": (OXLINT,),
     "unused": knip.CONFIGS,
     "unused-tests": knip.CONFIGS,
+    "test": VITEST_CONFIGS,
     "mutation": STRYKER_CONFIGS,
 })
 

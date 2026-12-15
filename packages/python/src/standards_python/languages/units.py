@@ -15,8 +15,11 @@ from checks.plan.units import (
     PerPart,
     Units,
     at_root,
+    config_names,
     nearest,
 )
+from librarian.core.probes import Beside, Listing
+from librarian.core.tree import ROOT, Segment
 from librarian.core.units import Interface
 from std.collections import FrozenList, FrozenOrderedSet
 lazy from checks.plan.declaration import Context
@@ -32,15 +35,24 @@ ROLE: Final = at_root(PYPROJECT, "tool", "standards", "role")
 PART_ROLE: Final = nearest(PYPROJECT, "tool", "standards", "role")
 CONTRACTS: Final = nearest(PYPROJECT, "tool", "importlinter")
 RUFF: Final = nearest(PYPROJECT, "tool", "ruff")
+RUFF_FILES: Final = (".ruff.toml", "ruff.toml")
+RUFF_CONFIGS: Final = config_names(*RUFF_FILES, PYPROJECT)
+RUFF_SETTINGS: Final = FrozenList((
+    RUFF,
+    *(nearest(name) for name in RUFF_FILES),
+))
+RUFF_ROOT: Final = Listing(directory=ROOT)
 
 FORMAT: Final = Units(
     grain=PerFile(),
-    config=FrozenList((RUFF,)),
+    config=RUFF_SETTINGS,
     tool="ruff format",
+    configs=RUFF_CONFIGS,
+    scans=FrozenList((RUFF_ROOT,)),
 )
 LINT: Final = Units(
     config=FrozenList((
-        RUFF,
+        *RUFF_SETTINGS,
         EXCEPTED,
         NAMED,
         PURE,
@@ -49,11 +61,14 @@ LINT: Final = Units(
         PART_ROLE,
     )),
     tool="ruff check",
+    configs=RUFF_CONFIGS,
+    scans=FrozenList((RUFF_ROOT, Beside(name=Segment("__init__.py")))),
 )
 TYPES: Final = Units(
     grain=PerFile(reach=Interface()),
     config=FrozenList((nearest(PYPROJECT, "tool", "basedpyright"), LOCK)),
     tool="basedpyright",
+    configs=config_names(PYPROJECT),
 )
 UNUSED: Final = Units(
     config=FrozenList((

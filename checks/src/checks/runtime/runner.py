@@ -1,5 +1,6 @@
 from contextlib import nullcontext
 from dataclasses import field, replace
+from enum import Enum, auto
 from functools import partial, reduce
 from itertools import chain
 from math import ceil
@@ -123,6 +124,7 @@ from checks.runtime.units import (
     Observing,
     Opened,
     RepositoryStandards,
+    Shipped,
     attributed,
     definitions_in,
     file_ids,
@@ -132,6 +134,7 @@ from checks.runtime.units import (
     opened,
     recalled,
     refreshed,
+    shipped_version,
     standings,
     test_scopes,
     version_of,
@@ -272,6 +275,7 @@ class Reached:
     checking: Checking
     scopes: FrozenList[Scoped]
     result: type[LanguageCheckResult | CommandCheckResult]
+    shipped_version: str | None = None
 
 
 @final
@@ -327,8 +331,9 @@ def pinned(
 
 
 def checking_of(check: Check, *, session: Session, language: str) -> Checking:
-    home = Path(session.run.home)
-    outside = outside_commit(root=repository_root(session), home=home)
+    home = Path(session.run.home).resolve()
+    root = repository_root(session)
+    outside = outside_commit(root=root, home=home)
     tools = pinned(
         check.tools, session=session, toolchain=check.options.toolchain
     )
@@ -342,11 +347,15 @@ def checking_of(check: Check, *, session: Session, language: str) -> Checking:
         check=check_name(language, check=check.name),
         units=check.units,
         checkers=check.checkers,
-        version=version_of(
-            versions,
-            shipped=check.shipped,
-            home=home,
-            outside=outside,
+        version=version_of(versions, outside=outside),
+        shipped=(
+            Shipped(
+                paths=FrozenList(Path(path) for path in check.shipped),
+                home=home,
+                root=root,
+            )
+            if check.shipped
+            else None
         ),
         standards_source=ExternalStandards()
         if outside is not None
@@ -368,8 +377,6 @@ def command_checking(
         checkers=FrozenList(),
         version=version_of(
             pinned(check.tools, session=session, toolchain=Toolchain.SYSTEM),
-            shipped=(),
-            home=Path(session.run.home),
             outside=None,
         ),
     )
@@ -712,6 +719,23 @@ def changed_inputs(run: Run, *, expected: str | None) -> str | None:
             return None
 
 
+def changed_test_state(
+    state: State, *, reached: Reached, before: Opened, fresh: Opened
+) -> State | None:
+    shipment = reached.shipped_version
+    if shipment is not None and shipment != shipped_version(
+        reached.checking, keys=fresh.keys
+    ):
+        message = "shipped test inputs changed during the run; fix: restore them and rerun"
+        return replace(state, errors=state.errors + FrozenList((message,)))
+    if (
+        isinstance(reached.checking.units.grain, PerCase | PerTest)
+        and before.keys.session.files != fresh.keys.session.files
+    ):
+        return state
+    return None
+
+
 def remembered(
     session: Session,
     *,
@@ -732,17 +756,16 @@ def remembered(
         _ = session.host.tell(f"{message}\n")
         return replace(state, errors=state.errors + FrozenList((message,)))
     started = session.host.clock()
-    found = refreshed(library)
+    fresh = refreshed(library)
     indexing = indexed(session, before=state.indexing, started=started)
-    match found:
-        case Opened() as fresh:
+    match fresh:
+        case Opened():
             pass
         case failed:
-            project = session.run.project
             return replace(
                 state,
                 errors=state.errors
-                + FrozenList((unopened(project, failed=failed),)),
+                + FrozenList((unopened(session.run.project, failed=failed),)),
                 indexing=indexing,
             )
     checkings = checkings_of(session, project=state.project)
@@ -750,7 +773,15 @@ def remembered(
         (reached.checking,),
         growing=growing_of(session, library=fresh, checkings=checkings),
     )
-    passed = status_name(declared_status(ran.verdict)) in PASSING
+    refreshed_state = replace(state, library=fresh, indexing=indexing)
+    if after.unknown:
+        return replanned(
+            refreshed_state, checking=reached.checking, batch=after
+        )
+    if changed := changed_test_state(
+        refreshed_state, reached=reached, before=library, fresh=fresh
+    ):
+        return changed
     outcomes = observed(
         Observing(
             grain=reached.checking.units.grain,
@@ -760,7 +791,11 @@ def remembered(
         ),
         keys=fresh.keys,
         part=fresh.part,
-        observations=Observations.ALL if passed else Observations.FINDINGS,
+        observations=(
+            Observations.ALL
+            if status_name(declared_status(ran.verdict)) in PASSING
+            else Observations.FINDINGS
+        ),
     )
     kept = observe(
         outcomes,
@@ -768,10 +803,7 @@ def remembered(
         commit=resolved(top(repo.value), revision="HEAD") or "",
     )
     return replace(
-        state,
-        library=fresh,
-        written=FrozenList((*state.written, *kept)),
-        indexing=indexing,
+        refreshed_state, written=FrozenList((*refreshed_state.written, *kept))
     )
 
 
@@ -941,6 +973,17 @@ def estimated_work(
     return max(measured, 1)
 
 
+def replanned(state: State, *, checking: Checking, batch: Batch) -> State:
+    return replace(
+        state,
+        units=state.units
+        | FrozenOrderedDict((
+            (checking.check, batch.keyed.get(checking.check, FrozenList())),
+        )),
+        errors=state.errors + batch.unknown,
+    )
+
+
 def rekeyed(session: Session, *, state: State, checking: Checking) -> State:
     match checking.units.grain, state.library:
         case PerMutant(), Opened() as library:
@@ -953,7 +996,7 @@ def rekeyed(session: Session, *, state: State, checking: Checking) -> State:
                     checkings=checkings,
                 ),
             )
-            return replace(state, units=state.units | batch.keyed)
+            return replanned(state, checking=checking, batch=batch)
         case _:
             return state
 
@@ -976,6 +1019,8 @@ def checked(state: State, check: Check, *, session: Session) -> State:
     project = state.project
     checking = checking_of(check, session=session, language=project.language)
     current = rekeyed(session, state=state, checking=checking)
+    if current.errors != state.errors:
+        return current
     planned = planned_check(
         session.run.selection,
         project=project,
@@ -1033,6 +1078,14 @@ def batch_checked(
     remaining = (
         deadline - session.host.clock() if deadline is not None else budget
     )
+    checking = batching.checking
+    shipment = (
+        shipped_version(checking, keys=state.library.keys)
+        if state.library is not None
+        and checking.shipped is not None
+        and isinstance(checking.units.grain, PerCase | PerTest)
+        else None
+    )
     ran = budgeted(
         session,
         budget=min(budget, remaining),
@@ -1072,6 +1125,7 @@ def batch_checked(
         checking=batching.checking,
         scopes=FrozenList(scopes),
         result=LanguageCheckResult,
+        shipped_version=shipment,
     )
     tracked = (
         mutation_timed(
@@ -1099,6 +1153,10 @@ def mutation_timed(
     ):
         return state
     reported = verdict.duration_by_scope
+    estimate = isinstance(verdict.status, Passed) and not (
+        isinstance(batching.check.run, PerDefinition)
+        and batching.check.run.mutation_selection is MutationPrecision.EXACT
+    )
     total = sum(definition.lines() for definition in chosen.definitions)
     elapsed = ran.logged.seconds * min(batching.jobs, len(chosen.definitions))
     measured = FrozenOrderedDict(
@@ -1110,7 +1168,7 @@ def mutation_timed(
         )
         for definition in chosen.definitions
         if definition.scope not in verdict.unrun
-        and (definition.scope in reported or isinstance(verdict.status, Passed))
+        and (definition.scope in reported or estimate)
     )
     if not measured:
         return state
@@ -1237,7 +1295,14 @@ class Conclude(Protocol):
     def __call__(self, *, unfetched: Failure | None) -> int: ...
 
 
-def synced(remote: Remote, *, launch: Conclude) -> int:
+class Sharing(Enum):
+    ALLOWED = auto()
+    LOCAL_ONLY = auto()
+
+
+def synced(
+    remote: Remote, *, launch: Conclude, share: Sharing = Sharing.ALLOWED
+) -> int:
     found = repository(remote.folder)
     if isinstance(found, Err):
         return launch(unfetched=None)
@@ -1245,7 +1310,7 @@ def synced(remote: Remote, *, launch: Conclude) -> int:
     failed = notes.notes_fetched(repo, environment=remote.environment)
     complained(remote.tell, failed=failed)
     status = launch(unfetched=failed)
-    if remote.mode == "verify":
+    if remote.mode == "verify" or share is Sharing.LOCAL_ONLY:
         return status
     return max(status, unshared(repo, remote=remote))
 

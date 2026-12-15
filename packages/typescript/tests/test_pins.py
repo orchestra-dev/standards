@@ -30,7 +30,7 @@ def test_npm_install_uses_the_tool_pin(package: str, pin: PinName) -> None:
     root = packages.get("")
     assert root is not None
     declared = json_table(root.get("dependencies"))
-    assert declared.get(package) == expected, "lock declaration"
+    assert declared.get(package) == "*", "lock declaration"
     installed = packages.get(f"node_modules/{package}")
     assert installed is not None
     assert installed.get("version") == expected, "lock resolution"
@@ -39,7 +39,7 @@ def test_npm_install_uses_the_tool_pin(package: str, pin: PinName) -> None:
         schema=dict[str, JsonValue],
     )
     manifest_pins = json_table(manifest.get("dependencies"))
-    assert manifest_pins.get(package) == expected, "manifest"
+    assert manifest_pins.get(package) == "*", "manifest"
 
 
 def test_package_fragment_uses_the_tool_pins() -> None:

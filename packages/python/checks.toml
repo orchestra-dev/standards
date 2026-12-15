@@ -1,4 +1,4 @@
 [[check]]
 name = "python-rule-cases"
 command = ["uv", "run", "--frozen", "-q", "python", "-m", "pytest", "-q", "tests/test_rule_cases.py"]
-reads = ["packages/python", "checks", "packages/testkit", "pyproject.toml", "uv.lock", "tools.env"]
+reads = ["packages/python", "checks", "packages/testkit", "pyproject.toml", "uv.lock", ".python-version", "checks.toml", "packages/typescript/config/tools/package.json", "packages/typescript/config/tools/package-lock.json"]

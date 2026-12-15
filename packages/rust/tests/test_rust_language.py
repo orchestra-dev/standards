@@ -33,13 +33,22 @@ from checks.plan.end_to_end import E2E_RUNS
 from checks.plan.verdicts import NOT_STARTED
 from checks.runtime.package import languages
 from checks.runtime.process import SUBPROCESSES, run
+from checks.runtime.units import (
+    Checking,
+    Opened,
+    Shipped,
+    opened,
+    shipped_version,
+)
+from librarian.shell.interfaces.library import Keys
 from standards_testkit.helpers import PINS, STANDARDS, entry, ok
 from standards_testkit.shells import CALLS, calls, context, faked, log
-from standards_testkit.worktrees import repository, track, write
+from standards_testkit.worktrees import repository, track, tracked, write
 from std.collections import (
     FrozenList,
     FrozenOrderedDict,
     FrozenOrderedSet,
+    OrderedMapping,
     OrderedSequence,
     ReadableMapping,
     ReadableSequence,
@@ -217,7 +226,7 @@ class Cargo:
         default_factory=FrozenOrderedDict,
     )
     availability: CargoAvailability = CargoAvailability.RUNS
-    messages: str = ""
+    messages: str | None = None
     errors: str = ""
     clippy: int = 0
     rustdoc: int = 0
@@ -282,7 +291,7 @@ class Cargo:
                 return finished(
                     invocation,
                     self.clippy,
-                    self.messages,
+                    self.clippy_messages(),
                     self.errors,
                 )
             case ["rustdoc", "-q", "--lib", "-p", library, *_]:
@@ -296,6 +305,13 @@ class Cargo:
                 return finished(invocation, self.machete, "unused: none\n")
             case _:
                 return Finished(status=self.doctest)
+
+    def clippy_messages(self) -> str:
+        if self.messages is not None:
+            return self.messages
+        if self.clippy:
+            return ""
+        return "\n".join(artifact(self.root, name) for name in ("app", "core"))
 
     def answered(
         self,
@@ -401,6 +417,94 @@ def root(tmp_path: Path) -> Path:
     )
     manifests(work)
     return work
+
+
+def cargo_check_versions(
+    root: Path,
+    *,
+    project: Path,
+) -> OrderedMapping[str, str]:
+    library = opened(project, root=root)
+    assert isinstance(library, Opened)
+    found = checks(context(project))
+    return FrozenOrderedDict(
+        (
+            check.name,
+            shipped_version(
+                Checking(
+                    check=check.name,
+                    units=check.units,
+                    checkers=FrozenList(),
+                    version="1",
+                    shipped=Shipped(
+                        paths=FrozenList(map(Path, check.shipped)),
+                        home=project,
+                        root=root,
+                    ),
+                ),
+                keys=library.keys,
+            ),
+        )
+        for check in found
+        if check.name in {"format", "lint", "duplication"}
+    )
+
+
+@pytest.mark.parametrize(
+    "config", FrozenList((".cargo/config.toml", "core/.cargo/config.toml"))
+)
+def test_adding_and_removing_a_cargo_config_rekeys_the_cargo_checks(
+    root: Path,
+    config: str,
+) -> None:
+    tracked(root)
+    project = root / "core"
+    before = cargo_check_versions(root, project=project)
+    write(root, files=FrozenOrderedDict(((config, "[build]\njobs = 4\n"),)))
+    tracked(root)
+    configured = cargo_check_versions(root, project=project)
+    assert configured.get("format") != before.get("format")
+    assert configured.get("lint") != before.get("lint")
+    assert configured.get("duplication") == before.get("duplication")
+
+    (root / config).unlink()
+    tracked(root)
+    assert cargo_check_versions(root, project=project) == before
+
+
+def test_a_sibling_cargo_config_does_not_rekey_the_part(root: Path) -> None:
+    tracked(root)
+    project = root / "core"
+    before = cargo_check_versions(root, project=project)
+    write(
+        root,
+        files=FrozenOrderedDict((
+            ("app/.cargo/config.toml", "[build]\njobs = 3\n"),
+        )),
+    )
+    tracked(root)
+    assert cargo_check_versions(root, project=project) == before
+
+
+def test_the_legacy_cargo_config_takes_precedence(root: Path) -> None:
+    tracked(root)
+    project = root / "core"
+    modern = ".cargo/config.toml"
+    write(root, files=FrozenOrderedDict(((modern, "[build]\njobs = 4\n"),)))
+    tracked(root)
+    inherited = cargo_check_versions(root, project=project)
+
+    write(
+        root,
+        files=FrozenOrderedDict(((".cargo/config", "[build]\njobs = 5\n"),)),
+    )
+    tracked(root)
+    preferred = cargo_check_versions(root, project=project)
+    assert preferred.get("lint") != inherited.get("lint")
+
+    (root / modern).unlink()
+    tracked(root)
+    assert cargo_check_versions(root, project=project) == preferred
 
 
 @pytest.fixture
@@ -656,6 +760,64 @@ def test_lint_reports_clippy_findings_from_its_json_messages(
     assert "alloc::rc::Rc" not in config
 
 
+def test_a_clippy_error_does_not_pass_an_unreached_crate(cargo: Cargo) -> None:
+    track(cargo.root / "app/src/main.rs")
+    track(cargo.root / "core/src/lib.rs")
+    failing = message(cargo.root, "used `unwrap()`")
+    verdict = replace(cargo, messages=failing, clippy=101).ran(
+        "lint",
+        ("core", "app"),
+    )
+
+    assert isinstance(verdict.status, Failed)
+    assert FrozenList(verdict.unrun) == ("core/src/lib.rs",)
+    assert FrozenList(finding.path for finding in verdict.findings) == (
+        PurePosixPath("app/src/main.rs"),
+    )
+
+
+def test_a_successful_clippy_run_only_passes_crates_with_artifacts(
+    cargo: Cargo,
+) -> None:
+    only_core = replace(cargo, messages=artifact(cargo.root, "core"))
+    verdict = only_core.ran("lint", ("core", "app"))
+
+    assert isinstance(verdict.status, Passed)
+    assert FrozenList(verdict.unrun) == ("app/src/main.rs",)
+
+
+def lint_config_key(cargo: Cargo, *, keys: Keys) -> str:
+    declaration = named(cargo.context(), "lint")
+    checking = Checking(
+        check="rust lint",
+        units=declaration.units,
+        checkers=declaration.checkers,
+        version="",
+        shipped=Shipped(
+            paths=FrozenList(map(Path, declaration.shipped)),
+            home=STANDARDS,
+            root=cargo.root,
+        ),
+    )
+    return shipped_version(checking, keys=keys)
+
+
+def test_lint_rekeys_when_the_loaded_project_config_changes(
+    cargo: Cargo,
+) -> None:
+    config = cargo.root / "clippy.toml"
+    keys = Keys.at(cargo.root, environment=cargo.context().environment)
+    assert isinstance(keys, Keys)
+    without = lint_config_key(cargo, keys=keys)
+    _ = config.write_text('msrv = "1.80"\n', encoding="utf-8")
+    before = lint_config_key(cargo, keys=keys)
+    _ = config.write_text('msrv = "1.81"\n', encoding="utf-8")
+    after = lint_config_key(cargo, keys=keys)
+
+    assert without != before
+    assert before != after
+
+
 def test_lint_names_no_path_for_a_finding_outside_the_project(
     cargo: Cargo,
 ) -> None:
@@ -697,9 +859,10 @@ def test_lint_passes_with_the_wrapper_the_caller_set(cargo: Cargo) -> None:
     (recorded,) = wrapped.environments()
     assert recorded.startswith("other ")
     assert not FrozenList(wrapped.called("sccache"))
-    assert replace(wrapped, messages="{not json").ran("lint") == Verdict(
-        status=Passed(),
+    noise = replace(
+        wrapped, messages=f"{wrapped.clippy_messages()}\n{{not json"
     )
+    assert noise.ran("lint") == Verdict(status=Passed())
     garbled = replace(wrapped, messages='{"reason": "compiler-message"}')
     verdict = garbled.ran("lint")
     assert isinstance(verdict.status, Failed)
@@ -712,7 +875,7 @@ def test_lint_runs_cargo_without_sccache_and_skips_without_cargo(
     unwrapped = replace(
         cargo, missing=FrozenList((*TESTERS, "sccache")), clippy=101
     )
-    assert unwrapped.ran("lint", ("core",)) == Verdict(status=Failed())
+    assert isinstance(unwrapped.ran("lint", ("core",)).status, Failed)
     (environment,) = unwrapped.environments()
     assert environment.startswith("none ")
     assert (

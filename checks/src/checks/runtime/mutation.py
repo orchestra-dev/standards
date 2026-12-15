@@ -1,12 +1,13 @@
 from dataclasses import replace
 from enum import Enum, auto
 from functools import partial
-from hashlib import sha256
+from itertools import chain
 from pathlib import PurePosixPath
 from typing import Literal, final
 lazy from collections.abc import Iterable, Iterator
 
 from librarian.core.collection import collected_file
+from librarian.core.digests import chunks_digest, content_digest
 from librarian.core.holds import Commit, unit_key
 from librarian.core.keys import Key
 from librarian.core.mutants import Killed, MutantKeys, Survived
@@ -138,15 +139,15 @@ class CoveredKeys:
 
 def invocation_key(key: Key, *, execution: str) -> Key:
     return Key(
-        sha256(f"mutation-invocation:{execution}:{key}".encode()).hexdigest()
+        content_digest(f"mutation-invocation:{execution}:{key}".encode())
     )
 
 
 def member_key(key: Key, *, selectors: Iterable[str]) -> Key:
     return Key(
-        sha256(
+        content_digest(
             "\0".join(("mutation-membership", key, *selectors)).encode()
-        ).hexdigest()
+        )
     )
 
 
@@ -365,21 +366,18 @@ def runtime_tests(
 
 def runtime_snapshot(snapshot: Taken) -> str | None:
     if isinstance(snapshot, Ok):
-        digest = sha256(b"mutation-runtime-snapshot")
-        for entry in snapshot.value.worktree:
-            digest.update(
-                f"{entry.path}\0{entry.blob}\0{entry.mode}\0".encode(
-                    errors="surrogateescape"
-                )
+        entries = (
+            f"{entry.path}\0{entry.blob}\0{entry.mode}\0".encode(
+                errors="surrogateescape"
             )
-        return digest.hexdigest()
+            for entry in snapshot.value.worktree
+        )
+        return chunks_digest(chain((b"mutation-runtime-snapshot",), entries))
     return None
 
 
 def snapshot_key(key: Key, *, stamp: str) -> Key:
-    return Key(
-        sha256(f"mutation-runtime-key:{stamp}:{key}".encode()).hexdigest()
-    )
+    return Key(content_digest(f"mutation-runtime-key:{stamp}:{key}".encode()))
 
 
 @final
@@ -411,13 +409,16 @@ def runtime_evidence(
 def runtime_kills(
     each: PlannedMutation, *, evidence: RuntimeEvidence, keys: Keys
 ) -> OrderedMapping[Unit, Key]:
+    inputs = each.raw.inputs
     return FrozenOrderedDict(
         (
             test,
             snapshot_key(
                 unit_key(
                     each.unit,
-                    reads=FrozenList((key,)),
+                    reads=FrozenList(
+                        (inputs, key) if inputs is not None else (key,)
+                    ),
                     pins=keys.session.pins,
                 ),
                 stamp=evidence.stamp,

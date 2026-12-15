@@ -1,4 +1,4 @@
-from dataclasses import fields
+from dataclasses import field, fields
 from typing import Final, Literal, TypeIs, final
 
 from std.collections import FrozenOrderedDict, FrozenOrderedSet
@@ -36,6 +36,21 @@ type PinName = Literal[
 ]
 
 
+NPM_TOOLS: Final = FrozenOrderedDict[PinName, str]((
+    ("CLOUDFLARE_OXLINT_CONFIG", "@cloudflare/oxlint-config"),
+    ("EFFECT", "effect"),
+    ("EFFECT_TSGO", "@effect/tsgo"),
+    ("JSCPD", "jscpd"),
+    ("KNIP", "knip"),
+    ("OXFMT", "oxfmt"),
+    ("OXLINT", "oxlint"),
+    ("OXLINT_TSGOLINT", "oxlint-tsgolint"),
+    ("STRYKER", "@stryker-mutator/core"),
+    ("TYPESCRIPT", "typescript"),
+    ("VITEST", "vitest"),
+))
+
+
 @final
 @record
 class Pins:
@@ -67,6 +82,10 @@ class Pins:
     JSCPD: str
     ACTIONLINT: str
     SHELLCHECK: str
+
+    installs: FrozenOrderedDict[PinName, str] = field(
+        default_factory=FrozenOrderedDict
+    )
 
     def versions(self) -> FrozenOrderedDict[PinName, str]:
         return FrozenOrderedDict[PinName, str]((
@@ -106,7 +125,9 @@ class Pins:
         )
 
 
-PIN_NAMES: Final = FrozenOrderedSet(field.name for field in fields(Pins))
+PIN_NAMES: Final = FrozenOrderedSet(
+    field.name for field in fields(Pins) if field.name != "installs"
+)
 
 
 def is_pin(name: str) -> TypeIs[PinName]:

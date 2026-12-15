@@ -11,7 +11,15 @@ lazy from checks.base.pins import Pins
 CONFTEST: Final = "conftest.py"
 FULL_PROFILE: Final = re.compile(r'register_profile\(\s*"full"')
 IMPORTS: Final = (
-    "from importlinter.cli import lint_imports_command\nlint_imports_command()"
+    "from importlib.metadata import version\n"
+    "from sys import argv\n"
+    "from importlinter.cli import lint_imports_command\n"
+    "actual = version('import-linter')\n"
+    "if actual != argv[1]:\n"
+    "    raise SystemExit(f'import-linter {actual} differs from the expected "
+    "version {argv[1]}. Update the project lockfile to match the Standards uv.lock.')\n"
+    "del argv[1]\n"
+    "lint_imports_command()"
 )
 UV_RUN: Final = FrozenList(("uv", "run", "--frozen", "-q"))
 MUTMUT_RUNNER: Final = str(
@@ -49,7 +57,13 @@ def import_linter(
     pins: Pins, *, environment: ImportEnvironment
 ) -> FrozenList[str]:
     if environment is ImportEnvironment.LOCKED:
-        return FrozenList((*UV_RUN, "python", "-c", IMPORTS))
+        return FrozenList((
+            *UV_RUN,
+            "python",
+            "-c",
+            IMPORTS,
+            pins.IMPORT_LINTER,
+        ))
     return FrozenList((
         "uvx",
         "-q",

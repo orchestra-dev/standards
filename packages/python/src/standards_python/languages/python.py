@@ -349,10 +349,23 @@ def standard_unless(context: Context, *, section: str) -> FrozenList[str]:
     return FrozenList((STANDARD,))
 
 
-def ruff_base(context: Context) -> FrozenList[str]:
-    if configured(context, section="[tool.ruff"):
+def ruff_standalone(context: Context) -> bool:
+    return any(
+        Path(context.project, name).is_file() for name in units.RUFF_FILES
+    )
+
+
+def ruff_shipped(context: Context) -> FrozenList[str]:
+    if configured(context, section="[tool.ruff") or ruff_standalone(context):
         return FrozenList()
-    return FrozenList(("--config", STANDARD))
+    return FrozenList((STANDARD,))
+
+
+def ruff_base(context: Context) -> FrozenList[str]:
+    if ruff_standalone(context):
+        return FrozenList(("--preview",))
+    shipped = ruff_shipped(context)
+    return FrozenList(("--config", *shipped)) if shipped else FrozenList()
 
 
 def ruff(
@@ -1887,7 +1900,7 @@ def checks(context: Context) -> FrozenList[Check]:
             checkers=checkers_of(formatted),
             units=units.FORMAT,
             tools=FrozenList(("RUFF",)),
-            shipped=standard_unless(context, section="[tool.ruff"),
+            shipped=ruff_shipped(context),
             fix=Whole(run=partial(formatted, flags=())),
         ),
         Check(
@@ -1896,7 +1909,7 @@ def checks(context: Context) -> FrozenList[Check]:
             checkers=checkers_of(linted),
             units=units.LINT,
             tools=FrozenList(("RUFF",)),
-            shipped=standard_unless(context, section="[tool.ruff"),
+            shipped=ruff_shipped(context),
             fix=Whole(run=partial(relinted, sources=found.files())),
         ),
         types(context, files=found.files()),
