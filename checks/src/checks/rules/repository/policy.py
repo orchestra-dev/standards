@@ -8,6 +8,7 @@ lazy from collections.abc import Iterable, Iterator
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.record import record
 from std.result import Ok
+lazy from std.collections import OrderedMapping
 
 from checks.base import ast_grep, values
 from checks.base.catalog import validate
@@ -276,7 +277,7 @@ def wanted(
 @record
 class Judged:
     drifted: FrozenList[Issue]
-    parsed: FrozenOrderedDict[str, Source]
+    parsed: OrderedMapping[str, Source]
     sourced: FrozenList[Issue]
     suppressed: FrozenList[Issue]
 

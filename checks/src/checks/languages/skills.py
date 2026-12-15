@@ -14,11 +14,13 @@ from checks.base import ast_grep
 from checks.base.exceptions import RuleId
 from checks.base.globs import ANY_DEPTH
 from checks.base.guidance import SKILLS, Guided, Reach, generated, topic_named
+from checks.base.sides import Language
 from checks.plan import skills
 from checks.plan.command_checks import CHECKS_TOML
 from checks.plan.parts import load
 from checks.plan.skills import (
     REPOSITORY,
+    CoreSettings,
     Missing,
     RuleSource,
     Snippet,
@@ -29,9 +31,8 @@ from checks.runtime.decoder import decode_yaml
 from checks.runtime.schemas import decode_parts
 lazy from checks.base.collections import ReadableMapping, ReadableSequence
 lazy from checks.base.exceptions import ExceptionEntry, Exceptions
-lazy from checks.base.sides import Language
 lazy from checks.plan.declaration import Context
-lazy from checks.plan.skills import CoreSettings, Guide, Profile
+lazy from checks.plan.skills import Guide, Profile
 lazy from checks.runtime.package import Formatter, Loader, Package, Teaching
 
 HIDDEN: Final = FrozenOrderedSet(("hint", "off"))

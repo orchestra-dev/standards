@@ -1344,7 +1344,7 @@ def scanned(
     loaded = pyproject_loaded(context.project)
     if isinstance(loaded, Err):
         return undecoded(context, check="rules", error=loaded.error)
-    chosen = picked(files, selected=selected)
+    chosen = FrozenList(picked(files, selected=selected))
     scans = with_project(
         context,
         scans=rule_scans(chosen, declared=loaded.value),

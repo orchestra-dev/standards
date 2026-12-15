@@ -8,6 +8,7 @@ from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.record import record
 from std.result import Err, Ok, Result, collected
 from std.schema import Malformed
+lazy from std.collections import OrderedMapping
 
 from checks.base.globs import Glob, InvalidGlob, parse_glob
 from checks.base.items import listed
@@ -217,7 +218,7 @@ class Exceptions:
 @final
 @record
 class ExceptedSources:
-    parsed: FrozenOrderedDict[str, Source]
+    parsed: OrderedMapping[str, Source]
     exceptions: Exceptions
 
 
