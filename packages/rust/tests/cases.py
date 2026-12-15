@@ -190,7 +190,7 @@ def case(
     return Case(
         rule=rule,
         check=check,
-        files=fixture_files(files),
+        files=FrozenOrderedDict(fixture_files(files)),
         findings=FrozenList(findings),
         recorded=FrozenOrderedDict(
             (name, Recorded(output=output)) for name, output in recorded.items()

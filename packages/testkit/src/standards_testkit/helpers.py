@@ -113,8 +113,11 @@ def decode_json[T](text: str, *, schema: type[T]) -> T:
     return ok(decode.decoded_json(text, schema))
 
 
-def as_json[V](value: OrderedMapping[str, V]) -> dict[str, JsonValue]:
-    return decode_json(dumps(value, default=dict), schema=dict[str, JsonValue])
+def as_json[V](value: OrderedMapping[str, V]) -> OrderedMapping[str, JsonValue]:
+    decoded = decode_json(
+        dumps(value, default=dict), schema=dict[str, JsonValue]
+    )
+    return FrozenOrderedDict.of(decoded)
 
 
 def decode_toml[T](text: str, *, schema: type[T]) -> T:

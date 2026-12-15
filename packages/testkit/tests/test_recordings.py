@@ -4,6 +4,8 @@ from typing import Final
 import pytest
 from checks.base.schema import EMPTY_MAPPING
 from checks.plan.declaration import Finished, Invocation, ProgramLookup, Tools
+from std.collections import FrozenList, FrozenOrderedDict
+
 from standards_testkit.catalogued import Case, Recorded, fixture_files
 from standards_testkit.fakes import Spy
 from standards_testkit.helpers import PINS
@@ -21,12 +23,13 @@ from standards_testkit.recordings import (
 )
 from standards_testkit.shells import AT_PINS, faked
 from standards_testkit.worktrees import repository, write
-from std.collections import FrozenList, FrozenOrderedDict
 
 CASE: Final = Case(
     rule="F401",
     check="lint",
-    files=fixture_files(FrozenOrderedDict.of({"src/a.py": "import os\n"})),
+    files=FrozenOrderedDict(
+        fixture_files(FrozenOrderedDict.of({"src/a.py": "import os\n"}))
+    ),
     record="unused-import",
 )
 

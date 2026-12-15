@@ -5,7 +5,12 @@ from checks.base.schema import EMPTY_MAPPING
 from standards_testkit.catalogued import Case, fixture_files
 from standards_testkit.helpers import decode_json, entry
 from standards_testkit.recordings import recorded
-from std.collections import FrozenList, FrozenOrderedDict, ReadableMapping, ReadableSequence
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    ReadableMapping,
+    ReadableSequence,
+)
 from std.schema import JsonValue
 
 from tests.cases import BASELINE, EXAMPLE, RECORDED
@@ -657,7 +662,7 @@ def behaviour(
     return name, Case(
         rule=check,
         check=check,
-        files=fixture_files(files),
+        files=FrozenOrderedDict(fixture_files(files)),
         recorded=recorded(RECORDED, name=name),
         record=name,
         removed=FrozenList(removed),
