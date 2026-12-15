@@ -37,8 +37,8 @@ def clean_commit(shell: Shell, *, commit: str) -> bool:
         "-v",
         directory=shell.folder,
     )
-    # A sparse or assume-unchanged entry can hide a worktree change from status.
-    return flags.returncode == 0 and not any(
+    hidden_from_status = any(
         line[:1].islower() or line.startswith("S ")
         for line in flags.stdout.splitlines()
     )
+    return flags.returncode == 0 and not hidden_from_status

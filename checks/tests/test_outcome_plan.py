@@ -5,13 +5,7 @@ from typing import Final
 lazy from collections.abc import Mapping
 
 import pytest
-from checks.base.values import Passed, Reason, Skipped, Verdict
-from checks.cli import commanded
-from checks.plan.declaration import Check, Command, Context, Whole
-from checks.plan.units import PerFile, Units
-from checks.runtime.git import git, repository, resolved
-from checks.runtime.stream import CheckLine
-from librarian.shell.infrastructure.notes.plans import (
+from librarian.shell.infrastructure.outcome_notes.plans import (
     OutcomePlan,
     plan_is_attested,
     plan_json,
@@ -21,6 +15,13 @@ from standards_testkit.runner import FakeLanguage, loadable
 from standards_testkit.shells import cache_at, committed, shell
 from std.collections import FrozenList, FrozenOrderedDict
 from std.result import Ok
+
+from checks.base.values import Passed, Reason, Skipped, Verdict
+from checks.cli import commanded
+from checks.plan.declaration import Check, Command, Context, Whole
+from checks.plan.units import PerFile, Units
+from checks.runtime.git import git, repository, resolved
+from checks.runtime.stream import CheckLine
 lazy from checks.runtime.package import Loader
 
 TRIM: Final = Check(
@@ -136,9 +137,10 @@ def test_outcome_plan_refuses_a_different_tree(
                 GIT, "update-index", change, "one/a.py", directory=str(project)
             )
         case _:
-            commit = "0" * len(commit)
+            pass
+    revision = "0" * len(commit) if change == "wrong-commit" else commit
     given = shell(project, known=LANGUAGES, environment=GIT)
-    assert commanded(given, given=("outcome-plan", commit)) == INVALID
+    assert commanded(given, given=("outcome-plan", revision)) == INVALID
     actual = capsys.readouterr()
     assert not actual.out
     assert "outcome-plan" in actual.err

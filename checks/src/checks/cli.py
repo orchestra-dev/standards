@@ -8,13 +8,14 @@ from time import monotonic
 from typing import Final, Literal, final
 lazy from collections.abc import Callable, Mapping, Sequence
 
-from librarian.shell.infrastructure.notes.plans import (
+from librarian.shell.infrastructure.outcome_notes.plans import (
     OutcomePlan,
     attest_plan,
     plan_json,
 )
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
-from std.result import Err, Ok
+from std.result import Err, Ok, collected
+lazy from std.result import Result
 
 import checks.plan.parts
 from checks.base.exceptions import ratcheted
@@ -28,10 +29,10 @@ from checks.plan.declaration import Context
 from checks.plan.parts import failures
 from checks.plan.selection import Selection, stages_of
 from checks.plan.tools import probed
+from checks.runtime import notes
 from checks.runtime.fixing import fixes
 from checks.runtime.forks import ALONE, UNFINISHED, concurrently
 from checks.runtime.git import repository, worktree
-from checks.runtime.notes import runs_fetched as fetch_runs
 from checks.runtime.outcome_plan import clean_commit
 from checks.runtime.outcome_publication import (
     publication_at,
@@ -554,19 +555,19 @@ def skills_pinned(shell: Shell, *, pins: Pins) -> int:
 
 def keys_for(
     part: Part, *, shell: Shell, pins: Pins, host: Host
-) -> FrozenList[str] | None:
+) -> Result[FrozenList[str], FrozenList[str]]:
     found = package_at(part, shell=shell)
     if found is None:
-        return None
+        return Err(FrozenList())
     selection = Selection(mode="verify", checks=part.checks or None)
     started = started_run(
         found, part=part, selection=selection, shell=shell, pins=pins
     )
-    keys = plan_keys(started, host=host)
-    if isinstance(keys, Err):
-        complain(FrozenList(f"{part.path}: {error}" for error in keys.error))
-        return None
-    return keys.value
+    match plan_keys(started, host=host):
+        case Err(error=errors):
+            return Err(FrozenList(f"{part.path}: {error}" for error in errors))
+        case keys:
+            return keys
 
 
 def attested(shell: Shell, *, plan: OutcomePlan) -> OutcomePlan | None:
@@ -590,12 +591,20 @@ def loaded_runs(shell: Shell) -> bool:
     if isinstance(repo, Err):
         complain((f"checks outcome-plan: {repo.error.message}",))
         return False
-    failed = fetch_runs(repo.value, environment=shell.environment)
+    failed = notes.runs_fetched(repo.value, environment=shell.environment)
     if failed is not None:
         complain((
             f"checks outcome-plan: could not load run notes: {failed.diagnostic}",
         ))
     return failed is None
+
+
+def planning_inputs(shell: Shell) -> tuple[FrozenList[Part], Pins] | None:
+    parts = declared_parts(shell, given=())
+    if parts is None:
+        return None
+    pins = pinned("outcome-plan", shell=shell)
+    return (parts, pins) if pins is not None else None
 
 
 def plan_for(
@@ -611,24 +620,25 @@ def plan_for(
         return None
     if not runs_fetched and not loaded_runs(shell):
         return None
-    parts = declared_parts(shell, given=())
-    pins = pinned("outcome-plan", shell=shell)
-    if parts is None or pins is None:
+    inputs = planning_inputs(shell)
+    if inputs is None:
         return None
+    parts, pins = inputs
     placed = replace(shell, environment=shell.environment | selected(pins))
     planning = Host(
         interpreter=None, clock=shell.clock, write=shell.write, tell=shell.tell
     )
-    keys = FrozenOrderedSet[str]()
     warmed(
         Path(shell.folder),
         prepare=sum(part.path != ROOT for part in parts) > ALONE,
     )
-    for part in parts:
-        found = keys_for(part, shell=placed, pins=pins, host=planning)
-        if found is None:
-            return None
-        keys |= FrozenOrderedSet(found)
+    batches = collected(
+        keys_for(part, shell=placed, pins=pins, host=planning) for part in parts
+    )
+    if isinstance(batches, Err):
+        complain(batches.error)
+        return None
+    keys = FrozenOrderedSet(key for batch in batches.value for key in batch)
     plan = OutcomePlan(commit=commit, keys=FrozenList(sorted(keys)))
     return attested(shell, plan=plan)
 

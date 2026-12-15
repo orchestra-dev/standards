@@ -1,6 +1,7 @@
 from contextlib import nullcontext
 from dataclasses import field, replace
 from functools import partial, reduce
+from itertools import chain
 from math import ceil
 from os import pathsep
 from pathlib import Path
@@ -1324,9 +1325,15 @@ def initial(
     )
 
 
-def prepared(
-    started: Run, *, host: Host
-) -> tuple[Session, Project, str | None]:
+@final
+@record
+class Prepared:
+    session: Session
+    project: Project
+    input_error: str | None
+
+
+def prepared(started: Run, *, host: Host) -> Prepared:
     repo = repository(started.project)
     context = context_of(started)
     offered = declared(started, context=context)
@@ -1344,10 +1351,10 @@ def prepared(
         durations=durations.location(repo, run=started),
         test_inputs=inputs.value if isinstance(inputs, Ok) else None,
     )
-    return (
-        session,
-        project_of(started, context=context),
-        inputs.error if isinstance(inputs, Err) else None,
+    return Prepared(
+        session=session,
+        project=project_of(started, context=context),
+        input_error=inputs.error if isinstance(inputs, Err) else None,
     )
 
 
@@ -1371,14 +1378,16 @@ def aggregate_mutations(
 def plan_keys(
     started: Run, *, host: Host
 ) -> Result[FrozenList[str], FrozenList[str]]:
-    session, project, input_error = prepared(started, host=host)
-    errors = selection_errors(
+    found = prepared(started, host=host)
+    session, project = found.session, found.project
+    snapshot = project.context.snapshot
+    git_error = snapshot.error.message if isinstance(snapshot, Err) else None
+    declared = selection_errors(
         started.selection, project=project, checks=session.declared.checks
     )
-    if input_error is not None:
-        errors += FrozenList((input_error,))
-    if isinstance(project.context.snapshot, Err):
-        errors += FrozenList((project.context.snapshot.error.message,))
+    errors = declared + FrozenList(
+        error for error in (found.input_error, git_error) if error is not None
+    )
     if errors:
         return Err(errors)
     state = initial(session, project=project, errors=errors)
@@ -1391,28 +1400,26 @@ def plan_keys(
     )
     if mutations.unknown:
         return Err(mutations.unknown)
-    return Ok(
-        FrozenList(
-            key
-            for units in (*state.units.values(), *mutations.keyed.values())
-            for unit in units
-            for key in unit.keys.values()
-        )
-    )
+    units = chain.from_iterable((
+        *state.units.values(),
+        *mutations.keyed.values(),
+    ))
+    return Ok(FrozenList(key for unit in units for key in unit.keys.values()))
 
 
 def run(started: Run, *, host: Host, unfetched: Failure | None = None) -> int:
-    session, project, input_error = prepared(started, host=host)
+    found = prepared(started, host=host)
+    session, project = found.session, found.project
     errors = unread(unfetched, run=started)
-    if input_error is not None:
-        _ = host.tell(f"{input_error}\n")
+    if found.input_error is not None:
+        _ = host.tell(f"{found.input_error}\n")
         return finished(
             session,
             state=State(
                 project=project,
                 library=None,
                 units=FrozenOrderedDict(),
-                errors=errors + FrozenList((input_error,)),
+                errors=errors + FrozenList((found.input_error,)),
             ),
         )
     state = initial(session, project=project, errors=errors)
