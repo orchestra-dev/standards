@@ -8,6 +8,7 @@ from typing import Final, Unpack, final
 lazy from collections.abc import Callable, Mapping, Sequence
 
 import pygit2
+from checks.base.globs import declared_globs
 from checks.base.sides import Files
 from checks.plan.declaration import Check, Finished, Invocation, Step, Tools
 from checks.runtime.package import Package, Run
@@ -138,7 +139,7 @@ def copied(template: Path, *, to: Path) -> Path:
 def packaged(fake: FakeLanguage) -> Package:
     return Package(
         language=fake.language,
-        files=Files(files=FrozenList(("**/*.py",)), tests=FrozenList()),
+        files=Files(files=declared_globs(("**/*.py",)), tests=FrozenList()),
         tools=fake.tools,
         checks=fake.checks,
         toolchain=fake.toolchain,

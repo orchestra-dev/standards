@@ -132,6 +132,7 @@ description: The standards' rules for Python code. Use whenever you write or edi
 - wrap the result in the domain type: `return Money(total * (1 - rate))` (`rewrap-the-domain-type`)
 - drop the annotation and specialise the call: `nothing = Jump[range](found=(), resume=0)` (`specialise-the-call`)
 - annotate it `Iterator[...]`, `AsyncIterator[...]`, `Generator[...]`, `AsyncGenerator[...]` or std's `Steps[...]`: one pass consumes a stream (`stream-is-an-iterator`)
+- parse the text where it enters into a domain type such as `PurePosixPath`, `Glob`, `ModuleName` or a typed identifier (`stringly-typed-field`)
 - hold the other object in a field and call it, or name the shared shape as a `Protocol` the class satisfies; to fill a framework's hooks, make the class `@final` and give it only `@override` methods, with no `__init__` and no state (`structural-inheritance`)
 - dispatch with class patterns: `match x: case int(): ... case str(): ...` (`type-probe-ladder`)
 - declare the union and dispatch on it with `match subject: case A(): ... case B(): ...` (`type-tests-are-variants`)

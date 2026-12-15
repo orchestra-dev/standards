@@ -1,4 +1,4 @@
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import Final
 lazy from collections.abc import Iterable, Mapping, Sequence
 
@@ -90,7 +90,7 @@ def has_remote(repo: Repository, *, name: str) -> bool:
 
 def entry(item: pygit2.IndexEntry, *, stage: int = 0) -> Entry:
     return Entry(
-        path=str(item.path),
+        path=PurePosixPath(item.path),
         mode=f"{item.mode:06o}",
         blob=str(item.id),
         stage=stage,
@@ -119,7 +119,7 @@ def staged(
     *,
     sides: Sequence[Entry],
 ) -> FrozenList[Entry]:
-    split = FrozenOrderedSet(side.path for side in sides)
+    split = FrozenOrderedSet(side.path.as_posix() for side in sides)
     merged = FrozenList(entry(item) for item in index if item.path not in split)
     return FrozenList(
         sorted(
@@ -211,16 +211,18 @@ def tree_of(
 ) -> str:
     if not prefix:
         return whole
-    if not any(listed.path.startswith(prefix) for listed in worktree):
+    folder = PurePosixPath(prefix)
+    if not any(folder in listed.path.parents for listed in worktree):
         return EMPTY_TREE
-    folder = prefix.removesuffix("/")
     return str(repo.revparse_single(f"{whole}:{folder}").id)
 
 
 def ignored(repo: Repository, *, tracked: Iterable[Entry]) -> FrozenList[str]:
     return FrozenList(
         path
-        for path in FrozenOrderedSet(listed.path for listed in tracked)
+        for path in FrozenOrderedSet(
+            listed.path.as_posix() for listed in tracked
+        )
         if repo.path_is_ignored(path)
     )
 
@@ -277,7 +279,7 @@ def shebangs(
         return Err(repo.error)
     return Ok(
         headed(
-            (listed.path, blob.data)
+            (listed.path.as_posix(), blob.data)
             for listed in among
             for blob in (repo.value.get(listed.blob),)
             if isinstance(blob, pygit2.Blob)

@@ -1,3 +1,4 @@
+from pathlib import PurePosixPath
 lazy from collections.abc import Sequence
 
 import pytest
@@ -16,10 +17,12 @@ from standards_python.rules.commands import (
 
 def test_conftests_are_the_tracked_files_named_conftest() -> None:
     entries = (
-        Entry(path="conftest.py", mode="100644", blob="a"),
-        Entry(path="tests/conftest.py", mode="100644", blob="b"),
-        Entry(path="tests/not_conftest.py", mode="100644", blob="c"),
-        Entry(path="conftest.pyi", mode="100644", blob="d"),
+        Entry(path=PurePosixPath("conftest.py"), mode="100644", blob="a"),
+        Entry(path=PurePosixPath("tests/conftest.py"), mode="100644", blob="b"),
+        Entry(
+            path=PurePosixPath("tests/not_conftest.py"), mode="100644", blob="c"
+        ),
+        Entry(path=PurePosixPath("conftest.pyi"), mode="100644", blob="d"),
     )
     assert conftests(entries) == ("conftest.py", "tests/conftest.py")
     assert conftests(()) == ()

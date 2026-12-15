@@ -1,10 +1,11 @@
-from ast import AnnAssign, ClassDef, parse, walk
+from ast import AnnAssign, ClassDef, walk
 from typing import Final
 lazy from collections.abc import Container, Mapping, Sequence
 
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 lazy from checks.base.ast_grep import Match
 
+from standards_python.rules.drift import parsed
 from standards_python.rules.source import dotted
 
 RULE: Final = "stringly-typed-field"
@@ -18,7 +19,7 @@ TYPED_DICTS: Final = FrozenOrderedSet((
 def typed_dict_fields(text: str) -> FrozenOrderedSet[tuple[int, int]]:
     return FrozenOrderedSet(
         (field.lineno, field.col_offset)
-        for node in walk(parse(text))
+        for node in walk(parsed(text))
         if isinstance(node, ClassDef)
         and any(dotted(base) in TYPED_DICTS for base in node.bases)
         for field in node.body

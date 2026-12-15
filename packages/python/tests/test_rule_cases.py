@@ -185,7 +185,9 @@ def policed(_: Case, project: Project) -> Outcome:
 
 
 def executable(_: Case, project: Project) -> Outcome:
-    index = FrozenList(File(path=path, blob="100644 blob") for path in project)
+    index = FrozenList(
+        File(path=PurePosixPath(path), blob="100644 blob") for path in project
+    )
     shebangs = headed((path, text.encode()) for path, text in project.items())
     scripts = FrozenOrderedSet(shebangs)
     modes = Modes(

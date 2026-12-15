@@ -83,7 +83,7 @@ def exact_units(
 @record
 class TestIndex:
     cases: FrozenOrderedDict[str, Unit]
-    files: FrozenOrderedDict[str, Unit]
+    files: FrozenOrderedDict[PurePosixPath, Unit]
 
 
 def indexed_tests(units: Iterable[Unit], *, part: Part) -> TestIndex:
@@ -99,7 +99,7 @@ def indexed_tests(units: Iterable[Unit], *, part: Part) -> TestIndex:
             if not isinstance(unit.subject, NamedTest)
         ),
         files=FrozenOrderedDict(
-            (name, unit)
+            (PurePosixPath(name), unit)
             for name, unit in reversed(named)
             if isinstance(unit.subject, NamedTest)
         ),
@@ -112,7 +112,7 @@ def selected_test(node: str, *, indexed: TestIndex) -> Unit | None:
     return (
         indexed.cases.get(node)
         or indexed.cases.get(f"{filename}{separator}{base}")
-        or indexed.files.get(filename)
+        or indexed.files.get(PurePosixPath(filename))
     )
 
 

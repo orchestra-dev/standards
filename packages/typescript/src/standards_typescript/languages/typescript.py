@@ -716,9 +716,9 @@ def own(context: Context) -> bool:
 def project_paths(context: Context) -> FrozenList[str]:
     skipped = OWN_PARTS if own(context) else ()
     return FrozenList(
-        entry.path
+        entry.path.as_posix()
         for entry in project_entries(context.snapshot)
-        if not entry.path.startswith(skipped)
+        if not entry.path.as_posix().startswith(skipped)
     )
 
 
@@ -763,7 +763,8 @@ def manifests(
     UnreadableError,
 ]:
     if not any(
-        file.path == package_json.MANIFEST and file.mode in REGULAR
+        file.path == PurePosixPath(package_json.MANIFEST)
+        and file.mode in REGULAR
         for file in listing
     ):
         return Ok(FrozenOrderedDict())

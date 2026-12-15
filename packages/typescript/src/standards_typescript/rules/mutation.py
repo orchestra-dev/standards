@@ -60,14 +60,14 @@ def mutated_ranges(definitions: Sequence[Definition]) -> FrozenList[str]:
 def holder(
     definitions: Sequence[Definition],
     *,
-    path: str,
+    path: PurePosixPath,
     line: int,
 ) -> Definition | None:
     return min(
         (
             definition
             for definition in definitions
-            if definition.path == PurePosixPath(path)
+            if definition.path == path
             and definition.first <= line <= definition.last
         ),
         key=Definition.lines,
@@ -100,7 +100,6 @@ def placed_survivor(
 @record
 class Placed:
     held: Definition
-    path: str
     mutant: StrykerMutant
 
 
@@ -110,13 +109,14 @@ def placed_in(
     path: str,
     definitions: Sequence[Definition],
 ) -> FrozenList[Placed]:
+    source = PurePosixPath(path)
     return FrozenList(
-        Placed(held=held, path=path, mutant=mutant)
+        Placed(held=held, mutant=mutant)
         for mutant in file.mutants
         if (
             held := holder(
                 definitions,
-                path=path,
+                path=source,
                 line=mutant.location.start.line,
             )
         )
@@ -158,7 +158,7 @@ def function_mutants(
             ),
             survivors=FrozenList(
                 placed_survivor(
-                    survivor(each.path, mutant=each.mutant, fate=fate),
+                    survivor(definition.path, mutant=each.mutant, fate=fate),
                     definition=definition,
                 )
                 for each in placed

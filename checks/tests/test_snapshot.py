@@ -1,6 +1,6 @@
 from dataclasses import replace
 from os import fsdecode, fsencode
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import Final, Literal, final
 lazy from collections.abc import Sequence
 
@@ -211,11 +211,11 @@ def names(text: bytes) -> FrozenList[str]:
 
 
 def paths(entries: Sequence[Entry]) -> FrozenList[str]:
-    return FrozenList(entry.path for entry in entries)
+    return FrozenList(entry.path.as_posix() for entry in entries)
 
 
 def at(entries: Sequence[Entry], path: str) -> Entry:
-    return next(entry for entry in entries if entry.path == path)
+    return next(entry for entry in entries if entry.path == PurePosixPath(path))
 
 
 def records(entries: Sequence[Entry]) -> bytes:
@@ -377,7 +377,9 @@ def test_an_unmerged_path_keeps_its_three_sides_in_the_index(
     assert attempt(root, "merge", "-q", "theirs").returncode == 1
     taken = assert_agrees_with_git(oracle, root)
     sides = FrozenList(
-        entry.stage for entry in taken.index if entry.path == "kept.txt"
+        entry.stage
+        for entry in taken.index
+        if entry.path == PurePosixPath("kept.txt")
     )
     assert sides == (1, 2, 3)
     assert all(entry.stage == 0 for entry in taken.worktree)
@@ -494,8 +496,10 @@ def test_a_folder_with_no_files_has_the_empty_tree(root: Path) -> None:
 
 
 def test_project_entries_are_the_project_s_worktree_entries_or_none() -> None:
-    inside = Entry(path="app/a.py", mode="100644", blob="blob")
-    outside = Entry(path="lib/b.py", mode="100644", blob="blob")
+    inside = Entry(path=PurePosixPath("app/a.py"), mode="100644", blob="blob")
+    outside = Entry(
+        path=PurePosixPath("app-old/b.py"), mode="100644", blob="blob"
+    )
     worktree = FrozenList((inside, outside))
     taken = Snapshot(
         root="/work",
@@ -506,14 +510,14 @@ def test_project_entries_are_the_project_s_worktree_entries_or_none() -> None:
         ignored=FrozenList(),
     )
     assert project_entries(Ok(taken)) == (
-        Entry(path="a.py", mode="100644", blob="blob"),
+        Entry(path=PurePosixPath("a.py"), mode="100644", blob="blob"),
     )
     assert project_entries(NO_REPOSITORY) == ()
 
 
 def test_tracked_keeps_the_worktree_entries_the_index_holds() -> None:
-    kept = Entry(path="a.py", mode="100644", blob="blob")
-    loose = Entry(path="b.py", mode="100644", blob="blob")
+    kept = Entry(path=PurePosixPath("a.py"), mode="100644", blob="blob")
+    loose = Entry(path=PurePosixPath("b.py"), mode="100644", blob="blob")
     taken = Snapshot(
         root="/work",
         prefix="",

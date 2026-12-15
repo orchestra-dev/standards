@@ -11,6 +11,7 @@ from checks.base.values import ScopeName
 from checks.plan.units import PART
 from checks.plan.verdicts import NOT_STARTED
 lazy from checks.base.git_index import Taken
+lazy from checks.base.modules import ModuleName
 lazy from checks.base.mutation import PlanMutations
 lazy from checks.base.pins import PinName, Pins
 lazy from checks.base.sides import Files, Language, Side
@@ -188,7 +189,7 @@ def program_path(command: Command) -> str:
 @final
 @record
 class Checker:
-    module: str
+    module: ModuleName
     qualname: str
 
 

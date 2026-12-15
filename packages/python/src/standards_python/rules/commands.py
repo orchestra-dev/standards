@@ -21,9 +21,9 @@ MUTMUT_RUNNER: Final = str(
 
 def conftests(entries: Sequence[Entry]) -> FrozenList[str]:
     return FrozenList(
-        entry.path
+        entry.path.as_posix()
         for entry in entries
-        if PurePosixPath(entry.path).name == CONFTEST
+        if entry.path.name == CONFTEST
     )
 
 

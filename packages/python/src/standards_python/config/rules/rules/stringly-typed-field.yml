@@ -46,7 +46,7 @@ utils:
           | list | set | frozenset | tuple | deque
           | List | Set | FrozenSet | Tuple | Deque
           | Sequence | MutableSequence | Collection | Iterable | Iterator
-          | FrozenList | FrozenOrderedSet | OrderedSet | AbstractSet
+          | FrozenList | OrderedSequence | FrozenOrderedSet | OrderedSet | AbstractSet
         ) \s* \[ \s* (?: None \s* \| \s* )?
       )+
       (?:builtins[.])?str

@@ -13,7 +13,7 @@ from std.result import Err, Ok, Result, collected
 from std.schema import JsonValue, Malformed
 
 from checks.base import ast_grep
-from checks.base.exceptions import RULES, ExceptedSources
+from checks.base.exceptions import RULES, ExceptedSources, RuleId
 from checks.base.git_index import File, listed, project, project_entries
 from checks.base.items import UNNAMED
 from checks.base.pins import PinName
@@ -116,16 +116,16 @@ class RuleHeadDocument(TypedDict, extra_items=JsonValue):
 @final
 @record
 class RuleHead:
-    id: str
+    id: RuleId
     language: str
 
 
 @final
 @record
 class ProjectRule:
-    path: str
-    config: str
-    id: str
+    path: PurePosixPath
+    config: PurePosixPath
+    id: RuleId
 
 
 def text_at(root: str, *, path: str) -> str:
@@ -139,7 +139,7 @@ def text_at(root: str, *, path: str) -> str:
 def head_of(text: str) -> RuleHead | None:
     match decode_yaml(text, RuleHeadDocument):
         case Ok({"id": rule, "language": language}):
-            return RuleHead(id=rule, language=language)
+            return RuleHead(id=RuleId(rule), language=language)
         case _:
             return None
 
@@ -482,16 +482,14 @@ def specs_at(folder: str) -> Specs | None:
 
 def scoped(context: Context, *, taken: Snapshot) -> Scope:
     return scope_of(
-        FrozenList(entry.path for entry in taken.worktree),
+        FrozenList(entry.path.as_posix() for entry in taken.worktree),
         prefix=taken.prefix,
         parts=parts_of(context, folder=taken.root),
     )
 
 
 def owned(scope: Scope, *, entries: Sequence[Entry]) -> FrozenList[Entry]:
-    return FrozenList(
-        entry for entry in entries if scope.owns(PurePosixPath(entry.path))
-    )
+    return FrozenList(entry for entry in entries if scope.owns(entry.path))
 
 
 def unworked(failure: GitFailure) -> Verdict:
@@ -630,9 +628,13 @@ def project_paths(
     taken: Snapshot,
 ) -> FrozenOrderedDict[str, Language]:
     return FrozenOrderedDict(
-        (entry.path, language)
+        (entry.path.as_posix(), language)
         for entry in project(taken)
-        if (language := language_of(entry.path, languages=context.languages))
+        if (
+            language := language_of(
+                entry.path.as_posix(), languages=context.languages
+            )
+        )
     )
 
 
@@ -742,9 +744,10 @@ def written_in(context: Context, *, language: Language) -> FrozenList[str]:
         return FrozenList()
     taken = snapshot.value
     return FrozenList(
-        entry.path
+        entry.path.as_posix()
         for entry in project(taken)
-        if language_of(entry.path, languages=context.languages) == language
+        if language_of(entry.path.as_posix(), languages=context.languages)
+        == language
     )
 
 
@@ -908,7 +911,9 @@ def rules_fixed(
 
 
 def tracked_paths(context: Context) -> FrozenList[str]:
-    return FrozenList(entry.path for entry in project_entries(context.snapshot))
+    return FrozenList(
+        entry.path.as_posix() for entry in project_entries(context.snapshot)
+    )
 
 
 def standards_ids(scans: Sequence[Scan]) -> FrozenOrderedDict[str, str]:
@@ -943,7 +948,9 @@ def applying(
 ) -> FrozenList[ProjectRule]:
     suffixes = FrozenOrderedSet(PurePosixPath(path).suffix for path in files)
     return FrozenList(
-        ProjectRule(path=rule, config=config, id=head.id)
+        ProjectRule(
+            path=PurePosixPath(rule), config=PurePosixPath(config), id=head.id
+        )
         for rule, config in foreign_rules(context, scans=scans).items()
         if (head := head_of(text_at(context.project, path=rule))) is not None
         and writes_in(head, suffixes=suffixes)
@@ -1090,9 +1097,9 @@ def ruled_files(context: Context) -> ast_grep.Rules:
     scope = scoped(context, taken=taken)
     return ast_grep.rules(
         FrozenList(
-            entry.path.removeprefix(taken.prefix)
+            entry.path.relative_to(taken.prefix).as_posix()
             for entry in owned(scope, entries=taken.worktree)
-            if entry.path.startswith(taken.prefix)
+            if entry.path.is_relative_to(taken.prefix)
         ),
     )
 
@@ -1215,7 +1222,9 @@ def skills_drifted(
         return unworked(snapshot.error)
     committed = skills.committed(
         context.project,
-        paths=FrozenList(entry.path for entry in project(snapshot.value)),
+        paths=FrozenList(
+            entry.path.as_posix() for entry in project(snapshot.value)
+        ),
     )
     found = skills_taught(context, loaders=loaders)
     return ruled(

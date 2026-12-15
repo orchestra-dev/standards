@@ -9,6 +9,7 @@ from std.result import Err, Ok, Result
 from std.schema import Malformed
 
 from checks.base.exceptions import EXCEPTIONS, load
+from checks.base.modules import module_name
 from checks.base.values import Outcome, Verdict
 from checks.plan import end_to_end
 from checks.plan.command_checks import CHECKS_TOML
@@ -106,7 +107,9 @@ def end_to_end_at(context: Context) -> EndToEnd:
     )
     loaded = end_to_end.load(
         decode_checks(text) if text is not None else None,
-        files=FrozenOrderedSet(entry.path for entry in taken.worktree),
+        files=FrozenOrderedSet(
+            entry.path.as_posix() for entry in taken.worktree
+        ),
     )
     return EndToEnd(
         suites=end_to_end.within(loaded, prefix=taken.prefix),
@@ -160,7 +163,10 @@ def bound[**P, R](function: Callable[P, R]) -> TypeIs[partial[R]]:
 def checkers_of[**P, R](function: Callable[P, R]) -> FrozenList[Checker]:
     if not bound(function):
         return FrozenList((
-            Checker(module=function.__module__, qualname=function.__qualname__),
+            Checker(
+                module=module_name(function.__module__),
+                qualname=function.__qualname__,
+            ),
         ))
     return FrozenList(
         checker

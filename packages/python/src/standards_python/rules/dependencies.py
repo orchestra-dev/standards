@@ -197,15 +197,15 @@ def python_entries(
     return FrozenList(
         entry
         for entry in taken.worktree
-        if python_on(inside(folder, path=entry.path), side=side)
+        if python_on(inside(folder, path=entry.path.as_posix()), side=side)
     )
 
 
 def manifest_folders(taken: Snapshot, *, folder: str) -> FrozenList[str]:
     found = FrozenList(
-        str(PurePosixPath(entry.path).parent)
+        str(entry.path.parent)
         for entry in taken.worktree
-        if PurePosixPath(entry.path).name == MANIFEST
+        if entry.path.name == MANIFEST
     )
     return FrozenList(other for other in found if other != folder)
 
