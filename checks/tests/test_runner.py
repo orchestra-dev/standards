@@ -7,32 +7,6 @@ from typing import Final, final
 
 import pygit2
 import pytest
-from standards_testkit.fakes import ABSENT, PASS, Spy, Told, check
-from standards_testkit.fixes import assert_lines_name_the_fix
-from standards_testkit.helpers import GIT, PINS, entry, ok
-from standards_testkit.runner import (
-    FakeLanguage,
-    appended,
-    batch,
-    calls,
-    copied,
-    fake_tools,
-    host,
-    indexed,
-    read,
-    recorded,
-    recorded_in,
-    run_fake,
-    started,
-    synced_run,
-    told,
-    write,
-)
-from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
-from std.record import record
-from std.result import Ok, Result
-from std.schema import Malformed
-
 from checks.base.sides import Files
 from checks.base.values import (
     Failed,
@@ -77,6 +51,31 @@ from checks.runtime.runner import (
 from checks.runtime.stream import CheckLine, Indexing, RunResult
 from checks.runtime.units import UNPLACED
 lazy from checks.base.collections import ReadableMapping, ReadableSequence
+from standards_testkit.fakes import ABSENT, PASS, Spy, Told, check
+from standards_testkit.fixes import assert_lines_name_the_fix
+from standards_testkit.helpers import GIT, PINS, entry, ok
+from standards_testkit.runner import (
+    FakeLanguage,
+    appended,
+    batch,
+    calls,
+    copied,
+    fake_tools,
+    host,
+    indexed,
+    read,
+    recorded,
+    recorded_in,
+    run_fake,
+    started,
+    synced_run,
+    told,
+    write,
+)
+from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.record import record
+from std.result import Ok, Result
+from std.schema import Malformed
 lazy from checks.plan.declaration import Context
 lazy from checks.plan.tools import Tool
 
@@ -122,7 +121,7 @@ def test_a_run_writes_a_result_for_each_check_and_one_for_the_run(
     found = run_fake(work, fake=(check("format"), check("lint", command=FAIL)))
     (passing,) = found.of("format")
     (failing,) = found.of("lint")
-    assert found.statuses() == (
+    assert FrozenList(found.statuses()) == (
         ("format", ".", "passed"),
         ("lint", ".", "failed"),
     )
@@ -193,7 +192,7 @@ def test_a_file_changed_during_the_run_leaves_every_unit_it_reads_unrecorded(
 ) -> None:
     found = run_fake(work, fake=(check("lint", command=EDIT), check("format")))
     (lint,) = found.of("lint")
-    assert found.statuses() == (
+    assert FrozenList(found.statuses()) == (
         ("lint", ".", "passed"),
         ("format", ".", "passed"),
     )
@@ -203,7 +202,7 @@ def test_a_file_changed_during_the_run_leaves_every_unit_it_reads_unrecorded(
         fake=(check("lint", command=EDIT), check("format")),
         selection=Selection(mode="verify"),
     )
-    assert verified.statuses() == (
+    assert FrozenList(verified.statuses()) == (
         ("lint", ".", "unproven"),
         ("format", ".", "unproven"),
     )
@@ -227,7 +226,7 @@ def test_a_step_is_handed_the_members_and_an_edit_leaves_it_unrecorded(
         folders=FrozenList(("a", "b")),
     )
     found = run_fake(work, fake=fake)
-    assert found.statuses() == (("lint", ".", "passed"),)
+    assert FrozenList(found.statuses()) == (("lint", ".", "passed"),)
     assert not recorded(work)
     assert found.status == 0
 
@@ -285,7 +284,7 @@ def test_a_step_that_cannot_run_here_fails_when_it_names_a_fix(
         Check(name="unused", run=Whole(run=nothing), checkers=FrozenList()),
     )
     in_ci = run_fake(work, fake=checks)
-    assert in_ci.statuses() == (
+    assert FrozenList(in_ci.statuses()) == (
         ("test", ".", "failed"),
         ("unused", ".", "skipped"),
     )
@@ -321,7 +320,7 @@ def test_only_the_chosen_checks_run(work: Path) -> None:
         fake=checks,
         selection=Selection(checks=FrozenList(("lint",))),
     )
-    assert found.statuses() == (("lint", ".", "passed"),)
+    assert FrozenList(found.statuses()) == (("lint", ".", "passed"),)
 
 
 def test_an_unknown_check_ends_the_run_as_an_error_before_any_runs(
@@ -348,7 +347,7 @@ def test_a_check_the_run_leaves_out_is_not_keyed(work: Path) -> None:
         fake=(check("lint"), mutation, unpicked),
         selection=Selection(checks=FrozenList(("lint",))),
     )
-    assert found.statuses() == (("lint", ".", "passed"),)
+    assert FrozenList(found.statuses()) == (("lint", ".", "passed"),)
     assert (found.status, found.run.errors) == (0, ())
     assert len(recorded(work)) == 1
 
@@ -359,9 +358,9 @@ def test_a_declared_check_is_keyed_and_recorded(work: Path) -> None:
     (scrub,) = found.checks
     assert scrub.status == "passed"
     assert recorded(work) == ("passed",)
-    assert run_fake(work, fake=(), selection=Selection()).statuses() == (
-        ("scrub", ".", "recorded"),
-    )
+    assert FrozenList(
+        run_fake(work, fake=(), selection=Selection()).statuses()
+    ) == (("scrub", ".", "recorded"),)
 
 
 def test_out_of_git_every_check_runs_unkeyed_and_the_run_says_why(
@@ -462,7 +461,7 @@ def test_a_command_check_runs_its_arguments_with_the_pins_and_the_pinned_python_
     })
     assert recorded(work) == ("passed", "passed")
     again = run_fake(work, fake=(check("lint"),))
-    assert again.statuses() == (
+    assert FrozenList(again.statuses()) == (
         ("lint", ".", "recorded"),
         ("scrub", ".", "recorded"),
     )
@@ -541,7 +540,7 @@ def test_a_program_is_looked_for_on_its_path_or_in_its_folder(
     begun = started(work, fake=fake)
     tools = Tools(run=begun.tools.run, locate=asking)
     assert run(replace(begun, tools=tools), host=host(work)) == 0
-    assert told(work, status=0).statuses() == (
+    assert FrozenList(told(work, status=0).statuses()) == (
         ("lint", ".", "passed"),
         ("scrub", ".", "passed"),
         ("local", ".", "passed"),
@@ -592,7 +591,9 @@ def test_recorded_passes_are_pushed_to_origin_at_the_end(work: Path) -> None:
     fake = FakeLanguage(declared=FrozenList((check("lint"),)))
     there = replace(started(work, fake=fake), project=str(cloned(work)))
     assert synced_run(there, kept=host(work)) == 0
-    assert told(work, status=0).statuses() == (("lint", ".", "recorded"),)
+    assert FrozenList(told(work, status=0).statuses()) == (
+        ("lint", ".", "recorded"),
+    )
 
 
 def test_a_verify_holds_the_runs_of_origin_before_it_keys(
@@ -704,15 +705,15 @@ def test_verify_names_each_check_without_a_pass_and_runs_nothing(
         "python test",
         "python command scrub",
     )
-    assert first.missing() == every
+    assert FrozenList(first.missing()) == every
     assert_lines_name_the_fix(first.stderr.splitlines())
     _ = run_fake(work, fake=fake)
     again = run_fake(work, fake=fake, selection=PLAN)
     assert again.status == 1
-    assert again.missing() == ("python test",)
+    assert FrozenList(again.missing()) == ("python test",)
     write(work / "project/b/lib.py", text="B = 2\n")
     changed = run_fake(work, fake=fake, selection=PLAN)
-    assert changed.missing() == every
+    assert FrozenList(changed.missing()) == every
 
 
 def test_a_plan_that_cannot_be_made_is_an_error_told_on_stderr(
@@ -774,12 +775,16 @@ def absent(_lookup: ProgramLookup) -> None:
 
 def test_a_recorded_pass_needs_no_program_to_prove_it(work: Path) -> None:
     lint = FakeLanguage(declared=FrozenList((check("lint"),)))
-    assert run_fake(work, fake=lint).statuses() == (("lint", ".", "passed"),)
+    assert FrozenList(run_fake(work, fake=lint).statuses()) == (
+        ("lint", ".", "passed"),
+    )
     assert calls(work) == ("pass",)
     begun = started(work, fake=lint)
     bare = replace(begun, tools=Tools(run=begun.tools.run, locate=absent))
     status = run(bare, host=host(work))
-    assert told(work, status=status).statuses() == (("lint", ".", "recorded"),)
+    assert FrozenList(told(work, status=status).statuses()) == (
+        ("lint", ".", "recorded"),
+    )
     assert status == 0
     assert not calls(work)
 
@@ -827,7 +832,9 @@ def test_a_script_mode_change_invalidates_the_mode_pass(work: Path) -> None:
     project = work / "project"
     script = staged_script(project)
     verify = Selection(mode="verify")
-    assert mode_run(work, project).statuses() == (("mode", ".", "passed"),)
+    assert FrozenList(mode_run(work, project).statuses()) == (
+        ("mode", ".", "passed"),
+    )
     assert mode_run(work, project, verify).status == 0
     _ = git(
         GIT,
@@ -965,7 +972,7 @@ def test_a_whole_mutation_past_its_budget_can_be_retried(work: Path) -> None:
     )
     for _ in range(2):
         found = run_fake(work, fake=(mutation,), selection=MUTATE, ceiling=1)
-        assert found.statuses() == (("mutation", ".", "failed"),)
+        assert FrozenList(found.statuses()) == (("mutation", ".", "failed"),)
         assert not recorded(work)
 
 
@@ -1084,18 +1091,18 @@ def test_the_core_plans_keys_records_and_verifies_a_fixture_language(
     write(work / "project/lib/core.fx", text="lib\n")
     write(work / "project/app/main.fx", text="app\n")
     ran = told(work, status=fixture_run(work, Selection()))
-    assert ran.statuses() == (("lint", ".", "passed"),)
+    assert FrozenList(ran.statuses()) == (("lint", ".", "passed"),)
     assert FrozenOrderedSet(result.language for result in ran.checks) == (
         FrozenOrderedSet(("fixture",))
     )
     assert recorded(work) == ("passed",)
     verified = told(work, status=fixture_run(work, Selection(mode="verify")))
     assert verified.status == 0
-    assert verified.statuses() == (("lint", ".", "recorded"),)
+    assert FrozenList(verified.statuses()) == (("lint", ".", "recorded"),)
     write(work / "project/lib/core.fx", text="lib 2\n")
     unproven = told(work, status=fixture_run(work, Selection(mode="verify")))
     assert unproven.status == 1
-    assert unproven.statuses() == (("lint", ".", "unproven"),)
+    assert FrozenList(unproven.statuses()) == (("lint", ".", "unproven"),)
 
 
 def test_a_parallel_check_is_given_its_part_slot_and_every_free_one(
@@ -1191,7 +1198,7 @@ def test_runs_hand_the_step_only_their_stale_test_files(work: Path) -> None:
     failing = Spy[str]()
     tests = case_check(given, failing=failing)
     both = ("tests/test_a.py::test_f", "tests/test_b.py::test_g")
-    assert run_fake(work, fake=(tests,)).statuses() == (
+    assert FrozenList(run_fake(work, fake=(tests,)).statuses()) == (
         ("test", "tests/test_a.py::test_f", "passed"),
         ("test", "tests/test_b.py::test_g", "passed"),
     )
@@ -1202,7 +1209,7 @@ def test_runs_hand_the_step_only_their_stale_test_files(work: Path) -> None:
     failing.record("tests/test_a.py::test_f")
     assert run_fake(work, fake=(tests,)).status == 1
     stored = run_fake(work, fake=(tests,))
-    assert stored.statuses() == (
+    assert FrozenList(stored.statuses()) == (
         ("test", "tests/test_a.py::test_f", "failed"),
         ("test", "tests/test_b.py::test_g", "recorded"),
     )
@@ -1239,14 +1246,14 @@ def test_a_test_pytest_cannot_collect_fails_only_its_own_unit(
     )
     lost.record("tests/test_a.py::test_f")
     found = run_fake(work, fake=(tests,))
-    assert found.statuses() == (
+    assert FrozenList(found.statuses()) == (
         ("test", "tests/test_a.py::test_f", "failed"),
         ("test", "tests/test_b.py::test_g", "passed"),
     )
     (uncollected, _) = found.of("test")
     assert uncollected.reason == told
     assert recorded(work) == ("passed",)
-    assert run_fake(work, fake=(tests,)).statuses() == (
+    assert FrozenList(run_fake(work, fake=(tests,)).statuses()) == (
         ("test", "tests/test_b.py::test_g", "recorded"),
         ("test", "tests/test_a.py::test_f", "failed"),
     )
@@ -1317,9 +1324,9 @@ def test_exact_mutation_reconsiders_each_function_on_a_repeat_run(
         ),
     )
     for _ in range(2):
-        assert run_fake(
-            work, fake=(mutation,), selection=MUTATE
-        ).statuses() == (
+        assert FrozenList(
+            run_fake(work, fake=(mutation,), selection=MUTATE).statuses()
+        ) == (
             ("mutation", "lib.py::f", "passed"),
             ("mutation", "lib.py::g", "passed"),
         )
@@ -1367,11 +1374,15 @@ def test_a_covered_check_hands_its_step_only_its_stale_definitions(
         ),
     )
     failing.record("lib.py::f")
-    assert run_fake(work, fake=(mutation,), selection=MUTATE).statuses() == (
+    assert FrozenList(
+        run_fake(work, fake=(mutation,), selection=MUTATE).statuses()
+    ) == (
         ("mutation", "lib.py::f", "failed"),
         ("mutation", "lib.py::g", "passed"),
     )
-    assert run_fake(work, fake=(mutation,), selection=MUTATE).statuses() == (
+    assert FrozenList(
+        run_fake(work, fake=(mutation,), selection=MUTATE).statuses()
+    ) == (
         ("mutation", "lib.py::f", "failed"),
         ("mutation", "lib.py::g", "recorded"),
     )
@@ -1423,7 +1434,7 @@ def test_a_mutation_measure_past_its_budget_stays_unrecorded(
         measure=True,
     )
     found = run_fake(work, fake=(mutation,), selection=MUTATE, ceiling=ceiling)
-    assert found.statuses() == (
+    assert FrozenList(found.statuses()) == (
         ("mutation", "lib.py::f", "failed"),
         ("mutation", "lib.py::g", "failed"),
     )
@@ -1471,7 +1482,7 @@ def test_a_covered_batch_past_its_budget_fails_only_its_own_units(
         ),
     )
     found = run_fake(work, fake=(mutation,), selection=MUTATE)
-    assert found.statuses() == (
+    assert FrozenList(found.statuses()) == (
         ("mutation", "lib.py::f", "passed"),
         ("mutation", "lib.py::g", "failed"),
     )
@@ -1481,14 +1492,18 @@ def test_a_covered_batch_past_its_budget_fails_only_its_own_units(
         ("lib.py::g",),
     )
     assert recorded(work) == ("passed",)
-    assert run_fake(work, fake=(mutation,), selection=MUTATE).statuses() == (
+    assert FrozenList(
+        run_fake(work, fake=(mutation,), selection=MUTATE).statuses()
+    ) == (
         ("mutation", "lib.py::f", "recorded"),
         ("mutation", "lib.py::g", "failed"),
     )
     assert given.seen().count(("lib.py::g",)) == 2
 
     write(project / "lib.py", text=LIB.replace("return 1", "return 10"))
-    assert run_fake(work, fake=(mutation,), selection=MUTATE).statuses() == (
+    assert FrozenList(
+        run_fake(work, fake=(mutation,), selection=MUTATE).statuses()
+    ) == (
         ("mutation", "lib.py::f", "passed"),
         ("mutation", "lib.py::g", "failed"),
     )
@@ -1538,7 +1553,7 @@ def test_a_finding_fails_only_the_unit_of_the_file_that_holds_it(
         line=1,
     )
     found = run_fake(work, fake=(per_file(finding),))
-    assert found.statuses() == (
+    assert FrozenList(found.statuses()) == (
         ("lint", "a.py", "failed"),
         ("lint", "b.py", "passed"),
     )
@@ -1558,7 +1573,7 @@ def test_a_finding_without_a_path_fails_every_unit_and_says_why(
     write(project / "b.py", text=LIB)
     finding = Finding(rule="lint", message="something is wrong")
     found = run_fake(work, fake=(per_file(finding),))
-    assert found.statuses() == (
+    assert FrozenList(found.statuses()) == (
         ("lint", "a.py", "failed"),
         ("lint", "b.py", "failed"),
     )

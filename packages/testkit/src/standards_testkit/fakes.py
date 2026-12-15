@@ -1,5 +1,5 @@
 from typing import Final, NamedTuple, final
-lazy from collections.abc import Iterable
+lazy from collections.abc import Iterable, Iterator
 lazy from pathlib import PurePath
 
 from checks.plan.declaration import Check, Command
@@ -47,13 +47,13 @@ class Told:
     def of(self, name: str) -> FrozenList[CheckLine]:
         return FrozenList(told for told in self.checks if told.check == name)
 
-    def statuses(self) -> FrozenList[Status]:
-        return FrozenList(
+    def statuses(self) -> Iterator[Status]:
+        return (
             Status(told.check, told.scope, told.status) for told in self.checks
         )
 
-    def missing(self) -> FrozenList[str]:
-        return FrozenList(
+    def missing(self) -> Iterator[str]:
+        return (
             check
             for line in self.stderr.splitlines()
             for check, _, rest in (line.partition(": "),)
@@ -69,9 +69,9 @@ def check(name: str, *, command: Command = PASS) -> Check:
     return Check(name=name, run=command, checkers=FrozenList())
 
 
-def edited(argv: Iterable[str]) -> FrozenList[str]:
+def edited(argv: Iterable[str]) -> Iterator[str]:
     program, *arguments = argv
-    return FrozenList(arguments if program == "edit" else ())
+    return iter(arguments if program == "edit" else ())
 
 
 def chosen(selection: Selection | None) -> Selection:

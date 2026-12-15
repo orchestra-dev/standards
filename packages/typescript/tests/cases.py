@@ -7,7 +7,7 @@ from standards_testkit.catalogued import Case, Found
 from standards_testkit.helpers import STANDARDS
 from standards_testkit.recorded import overlaid
 from standards_testkit.recordings import recorded
-from std.collections import FrozenList, FrozenOrderedDict
+from std.collections import FrozenList, FrozenOrderedDict, OrderedMapping
 
 INDEX: Final = "packages/core/src/index.ts"
 CASING: Final = "packages/core/src/casing.ts"
@@ -187,13 +187,15 @@ RECORDED: Final = Path(__file__).parent / "recorded"
 SCANS: Final = FrozenList(("ast-grep-0.jsonl", "ast-grep-1.jsonl"))
 CONFIG: Final = STANDARDS / "packages/typescript/config"
 EXAMPLE: Final = CONFIG / "fixtures/compliant"
-BASELINE: Final = example_files(EXAMPLE) | FrozenOrderedDict(
+BASELINE: Final = FrozenOrderedDict.of(
+    example_files(EXAMPLE)
+) | FrozenOrderedDict(
     (name, (CONFIG / name).read_text(encoding="utf-8"))
     for name in ("stryker.config.json", "tsconfig.base.json")
 )
 
 
-def laid(case: Case) -> FrozenOrderedDict[str, str]:
+def laid(case: Case) -> OrderedMapping[str, str]:
     return overlaid(BASELINE, files=case.files, removed=case.removed)
 
 

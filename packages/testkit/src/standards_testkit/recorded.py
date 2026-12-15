@@ -1,10 +1,10 @@
 from functools import reduce
 from json import dumps
 from typing import Final, assert_never, final
-lazy from collections.abc import Iterable
+lazy from collections.abc import Iterable, Iterator
 
 from checks.base.pins import PinName
-from std.collections import FrozenList, FrozenOrderedDict, OrderedMapping
+from std.collections import FrozenOrderedDict, OrderedMapping
 from std.record import record
 from std.result import Err, Ok, Result, collected
 from std.schema import Malformed
@@ -53,8 +53,8 @@ def stale_pins(
     recording: Recording,
     versions: Pins,
     command: str,
-) -> FrozenList[str]:
-    return FrozenList(
+) -> Iterator[str]:
+    return (
         " ".join((
             f"{name}: recorded with {pin}={version}, but tools.env pins",
             f"{pin}={versions.version(pin)}; fix: run {command}",
@@ -70,8 +70,8 @@ def basename(word: str) -> str:
     return name
 
 
-def named(words: Iterable[object]) -> FrozenList[str]:
-    return FrozenList(basename(word) for word in words if isinstance(word, str))
+def named(words: Iterable[object]) -> Iterator[str]:
+    return (basename(word) for word in words if isinstance(word, str))
 
 
 def portable(text: str, *, places: OrderedMapping[str, str]) -> str:
@@ -134,7 +134,7 @@ def overlaid(
     *,
     files: ReadableMapping[str, str],
     removed: Membership[str],
-) -> FrozenOrderedDict[str, str]:
+) -> OrderedMapping[str, str]:
     merged = FrozenOrderedDict(baseline.items()) | FrozenOrderedDict(
         files.items()
     )
@@ -143,12 +143,8 @@ def overlaid(
     )
 
 
-def edited(
-    statuses: ReadableMapping[str, int], *, kinds: int
-) -> FrozenList[str]:
-    return FrozenList(
-        path for path, status in statuses.items() if status & kinds
-    )
+def edited(statuses: ReadableMapping[str, int], *, kinds: int) -> Iterator[str]:
+    return (path for path, status in statuses.items() if status & kinds)
 
 
 def untouched(changed: ReadableCollection[str]) -> None:

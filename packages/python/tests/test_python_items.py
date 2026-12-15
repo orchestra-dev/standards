@@ -5,13 +5,12 @@ import pytest
 from checks.base.ast_grep import Match, item_name
 from checks.base.items import UNNAMED
 from checks.runtime.process import SUBPROCESSES
+from standards_python.rules.items import python_items
+from standards_python.rules.vulture import finding_of
 from standards_testkit.helpers import dotted, entry
 from standards_testkit.shells import reported_findings
 from std.collections import FrozenList, FrozenOrderedDict
 lazy from checks.base.items import FindingItem
-
-from standards_python.rules.items import python_items
-from standards_python.rules.vulture import finding_of
 
 TESTS: Final = """\
 import pytest
@@ -37,12 +36,14 @@ def test_a_decorator_s_finding_is_named_by_the_function_it_decorates(
     })
     rules = ("list-map-filter",)
     assert (
-        reported_findings(
-            "python",
-            root=tmp_path / "project",
-            files=files,
-            rules=rules,
-            tools=SUBPROCESSES,
+        FrozenList(
+            reported_findings(
+                "python",
+                root=tmp_path / "project",
+                files=files,
+                rules=rules,
+                tools=SUBPROCESSES,
+            )
         )
         == ()
     )

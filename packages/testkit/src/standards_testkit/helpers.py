@@ -113,7 +113,7 @@ def decode_toml[T](text: str, *, schema: type[T]) -> T:
 
 def manifests(
     texts: ReadableMapping[str, str],
-) -> FrozenOrderedDict[str, Result[PackageManifest, Malformed]]:
+) -> OrderedMapping[str, Result[PackageManifest, Malformed]]:
     return FrozenOrderedDict(
         (path, decode_package(text)) for path, text in texts.items()
     )

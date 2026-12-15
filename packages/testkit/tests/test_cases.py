@@ -61,20 +61,25 @@ def test_a_case_without_findings_is_named_passing_and_expects_none() -> None:
 
 def test_a_catalogs_own_entries_leave_out_the_cores() -> None:
     assert CORE
-    assert own(RULES) == (SHELL, STRUCTURE, OTHER)
+    assert FrozenList(own(RULES)) == (SHELL, STRUCTURE, OTHER)
 
 
 def test_an_entry_with_both_cases_is_covered() -> None:
-    assert uncovered(RULES, entries=(SHELL,), cases=(FAILING, PASSING)) == ()
+    assert (
+        FrozenList(uncovered(RULES, entries=(SHELL,), cases=(FAILING, PASSING)))
+        == ()
+    )
 
 
 def test_an_entry_is_named_for_each_case_it_lacks() -> None:
-    assert uncovered(RULES, entries=(SHELL, STRUCTURE), cases=(FAILING,)) == (
+    assert FrozenList(
+        uncovered(RULES, entries=(SHELL, STRUCTURE), cases=(FAILING,))
+    ) == (
         "`shell` has no passing case",
         "`structure` has no failing case",
         "`structure` has no passing case",
     )
-    assert uncovered(RULES, entries=(SHELL,), cases=(PASSING,)) == (
+    assert FrozenList(uncovered(RULES, entries=(SHELL,), cases=(PASSING,))) == (
         "`shell` has no failing case",
     )
 
@@ -88,7 +93,9 @@ def test_a_case_counts_for_the_first_entry_that_accepts_its_rule() -> None:
         ),
         Case(rule="STR1", check="structure"),
     )
-    assert uncovered(RULES, entries=(STRUCTURE, OTHER), cases=cases) == (
+    assert FrozenList(
+        uncovered(RULES, entries=(STRUCTURE, OTHER), cases=cases)
+    ) == (
         "`ruff` has no failing case",
         "`ruff` has no passing case",
     )
@@ -105,7 +112,7 @@ def test_a_failing_case_expects_a_finding_of_its_own_rule() -> None:
         check="shell",
         findings=FrozenList((Found(rule="F401"), Found(rule="shell"))),
     )
-    assert misnamed((FAILING, PASSING, other, both)) == (
+    assert FrozenList(misnamed((FAILING, PASSING, other, both))) == (
         "`shell-fails` expects no finding of `shell`",
     )
 
@@ -116,7 +123,7 @@ def test_the_gaps_are_the_uncovered_entries_then_the_misnamed_cases() -> None:
         check="shell",
         findings=FrozenList((Found(rule="F401"),)),
     )
-    assert gaps(RULES, entries=(SHELL,), cases=(other,)) == (
+    assert FrozenList(gaps(RULES, entries=(SHELL,), cases=(other,))) == (
         "`shell` has no passing case",
         "`shell-fails` expects no finding of `shell`",
     )
