@@ -1320,7 +1320,9 @@ def initial(
     )
 
 
-def run(started: Run, *, host: Host, unfetched: Failure | None = None) -> int:
+def prepared(
+    started: Run, *, host: Host
+) -> tuple[Session, Project, str | None]:
     repo = repository(started.project)
     context = context_of(started)
     offered = declared(started, context=context)
@@ -1338,17 +1340,75 @@ def run(started: Run, *, host: Host, unfetched: Failure | None = None) -> int:
         durations=durations.location(repo, run=started),
         test_inputs=inputs.value if isinstance(inputs, Ok) else None,
     )
-    project = project_of(started, context=context)
+    return (
+        session,
+        project_of(started, context=context),
+        inputs.error if isinstance(inputs, Err) else None,
+    )
+
+
+def aggregate_mutations(
+    session: Session, *, project: Project, library: Opened
+) -> Batch:
+    selection = replace(session.run.selection, mode="mutate")
+    relevant = chosen_checks(selection, checks=session.declared.checks)
+    if not relevant:
+        return Batch(keyed=FrozenOrderedDict(), unknown=FrozenList())
+    mutation = replace(
+        session, run=replace(session.run, selection=selection), test_inputs=None
+    )
+    every = checkings_of(mutation, project=project)
+    return keyed(
+        chosen_checkings(mutation, project=project, every=every),
+        growing=growing_of(mutation, library=library, checkings=every),
+    )
+
+
+def plan_keys(
+    started: Run, *, host: Host
+) -> Result[FrozenList[str], FrozenList[str]]:
+    session, project, input_error = prepared(started, host=host)
+    errors = selection_errors(
+        started.selection, project=project, checks=session.declared.checks
+    )
+    if input_error is not None:
+        errors += FrozenList((input_error,))
+    if isinstance(project.context.snapshot, Err):
+        errors += FrozenList((project.context.snapshot.error.message,))
+    if errors:
+        return Err(errors)
+    state = initial(session, project=project, errors=errors)
+    if state.errors:
+        return Err(state.errors)
+    if state.library is None:
+        return Err(FrozenList((unverifiable(started.project),)))
+    mutations = aggregate_mutations(
+        session, project=project, library=state.library
+    )
+    if mutations.unknown:
+        return Err(mutations.unknown)
+    return Ok(
+        FrozenList(
+            key
+            for units in (*state.units.values(), *mutations.keyed.values())
+            for unit in units
+            for key in unit.keys.values()
+        )
+    )
+
+
+def run(started: Run, *, host: Host, unfetched: Failure | None = None) -> int:
+    session, project, input_error = prepared(started, host=host)
     errors = unread(unfetched, run=started)
-    if isinstance(inputs, Err):
-        _ = host.tell(f"{inputs.error}\n")
+    if input_error is not None:
+        _ = host.tell(f"{input_error}\n")
         return finished(
             session,
             state=State(
                 project=project,
                 library=None,
                 units=FrozenOrderedDict(),
-                errors=errors + FrozenList((inputs.error,)),
+                errors=errors + FrozenList((input_error,)),
             ),
         )
     state = initial(session, project=project, errors=errors)
