@@ -267,9 +267,16 @@ def repository_root(session: Session) -> Path | None:
 
 
 def outside_commit(*, root: Path | None, home: Path) -> str | None:
-    if root is None or home.resolve().is_relative_to(root.resolve()):
+    if root is None:
         return None
-    return resolved(str(home), revision="HEAD")
+    folder = str(home.resolve())
+    found = repository(folder)
+    if (
+        isinstance(found, Err)
+        or Path(top(found.value)).resolve() == root.resolve()
+    ):
+        return None
+    return resolved(folder, revision="HEAD")
 
 
 def pinned(
