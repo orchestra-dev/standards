@@ -5,7 +5,7 @@ from typing import Final, NotRequired, TypedDict
 
 from std.collections import FrozenList, FrozenOrderedDict
 from std.decode import Recoverable
-from std.schema import JsonValue, TomlValue
+from std.schema import FrozenJsonValue, JsonValue, TomlValue
 
 from checks.base.ast_grep import (
     Item,
@@ -208,7 +208,7 @@ class WorkspacePackages(TypedDict, total=False, extra_items=JsonValue):
 
 
 class PackageStandards(TypedDict, total=False, extra_items=JsonValue):
-    layer: JsonValue
+    layer: FrozenJsonValue
 
 
 class PackageDocument(TypedDict, total=False, extra_items=JsonValue):
@@ -216,9 +216,9 @@ class PackageDocument(TypedDict, total=False, extra_items=JsonValue):
     standards: Recoverable[PackageStandards]
     version: str
     workspaces: Sequence[str] | WorkspacePackages
-    imports: Recoverable[Mapping[str, JsonValue]]
-    dependencies: Recoverable[Mapping[str, JsonValue]]
-    devDependencies: Recoverable[Mapping[str, JsonValue]]
+    imports: Recoverable[FrozenOrderedDict[str, FrozenJsonValue]]
+    dependencies: Recoverable[FrozenOrderedDict[str, FrozenJsonValue]]
+    devDependencies: Recoverable[FrozenOrderedDict[str, FrozenJsonValue]]
 
 
 def workspace_patterns(
@@ -229,25 +229,15 @@ def workspace_patterns(
     return FrozenList(workspaces)
 
 
-def table(
-    value: Mapping[str, JsonValue] | None,
-) -> FrozenOrderedDict[str, JsonValue]:
-    return (
-        FrozenOrderedDict.of(value)
-        if value is not None
-        else FrozenOrderedDict()
-    )
-
-
 def package_manifest(document: PackageDocument) -> PackageManifest:
     standards = document.get("standards") or PackageStandards()
     return PackageManifest(
         name=document.get("name"),
         layer=standards.get("layer"),
         workspaces=workspace_patterns(document.get("workspaces", ())),
-        imports=table(document.get("imports")),
-        dependencies=table(document.get("dependencies")),
-        dev_dependencies=table(document.get("devDependencies")),
+        imports=document.get("imports") or FrozenOrderedDict(),
+        dependencies=document.get("dependencies") or FrozenOrderedDict(),
+        dev_dependencies=document.get("devDependencies") or FrozenOrderedDict(),
     )
 
 
