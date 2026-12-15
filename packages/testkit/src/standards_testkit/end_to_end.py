@@ -9,9 +9,8 @@ from checks.plan import command_checks
 from checks.plan.declaration import Command
 from checks.runtime.process import SUBPROCESSES, logged
 from checks.runtime.stream import CheckLine
-from std.collections import FrozenList, FrozenOrderedDict
+from std.collections import FrozenList, FrozenOrderedDict, OrderedMapping
 from std.record import record
-lazy from checks.base.collections import ReadableMapping
 
 from standards_testkit.helpers import decode_json, git_environment
 
@@ -39,7 +38,7 @@ def run_part(
     *checks: str,
     project: Path,
     mode: str = "run",
-    environment: ReadableMapping[str, str] | None = None,
+    environment: OrderedMapping[str, str] | None = None,
 ) -> PartRun:
     named = ", ".join(f'"{check}"' for check in checks)
     declared = f'language = "{language}"\npath = "{project.name}"\n'

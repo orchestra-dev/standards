@@ -6,21 +6,24 @@ from time import monotonic
 from typing import Final, Protocol, final
 lazy from collections.abc import Callable, Iterable
 
-
 import pygit2
-lazy from checks.base.collections import ReadableCollection, ReadableMapping
 import std.record
-from checks import cli
 from checks.plan.declaration import Finished, Invocation, Tools
 from checks.plan.parts import Part
 from checks.plan.selection import Selection
 from checks.runtime import package
 from checks.runtime.shell import Shell
 from checks.runtime.stream import RunResult
-from std.collections import FrozenList, FrozenOrderedDict
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    OrderedMapping,
+    OrderedSequence,
+)
 from std.decode import decoded_json
 lazy from checks.base.pins import PinName, Pins
 
+from checks import cli
 from standards_testkit.catalogued import NO_RECORDS, Recorded
 from standards_testkit.helpers import PINS, STANDARDS, ok
 from standards_testkit.recorded import (
@@ -45,8 +48,8 @@ EDITS: Final = (
     | pygit2.enums.FileStatus.WT_TYPECHANGE
 )
 
-type Statuses = ReadableMapping[str, int]
-type Watched = ReadableCollection[tuple[FrozenList[str], Finished]]
+type Statuses = OrderedMapping[str, int]
+type Watched = OrderedSequence[tuple[FrozenList[str], Finished]]
 
 
 class CheckRun(Protocol):
@@ -61,7 +64,7 @@ def unprepared(_: Path) -> None:
 @final
 @std.record.record
 class Recorder:
-    laid: Callable[[Case], ReadableMapping[str, str]]
+    laid: Callable[[Case], OrderedMapping[str, str]]
     folder: Path
     outputs: FrozenOrderedDict[str, FrozenList[PinName]]
     tools: Tools
@@ -131,7 +134,7 @@ class Watch:
 
 
 def statuses_of(
-    seen: Watched, *, texts: ReadableMapping[str, bytes]
+    seen: Watched, *, texts: OrderedMapping[str, bytes]
 ) -> FrozenOrderedDict[str, int]:
     printed = FrozenOrderedDict.of({
         name: done.status
@@ -147,7 +150,7 @@ def statuses_of(
 def written_by(
     statuses: Statuses,
     *,
-    writers: ReadableMapping[str, str],
+    writers: OrderedMapping[str, str],
 ) -> FrozenOrderedDict[str, int]:
     return FrozenOrderedDict(statuses.items()) | FrozenOrderedDict(
         (name, status)

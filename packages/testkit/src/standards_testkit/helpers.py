@@ -20,7 +20,7 @@ from checks.runtime.schemas import (
     decode_package,
 )
 from std import decode
-from std.collections import FrozenList, FrozenOrderedDict
+from std.collections import FrozenList, FrozenOrderedDict, OrderedMapping
 from std.result import Err, Ok, Result
 from std.schema import JsonValue, Malformed
 lazy from checks.base.collections import Membership, ReadableMapping
@@ -104,7 +104,7 @@ def decode_json[T](text: str, *, schema: type[T]) -> T:
     return ok(decode.decoded_json(text, schema))
 
 
-def as_json(value: ReadableMapping[str, object]) -> dict[str, JsonValue]:
+def as_json[V](value: OrderedMapping[str, V]) -> dict[str, JsonValue]:
     return decode_json(dumps(value, default=dict), schema=dict[str, JsonValue])
 
 

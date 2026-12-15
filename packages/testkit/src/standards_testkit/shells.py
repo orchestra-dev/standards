@@ -11,7 +11,7 @@ from checks.plan.declaration import NO_TOOLS, Context, Finished, Locate, Tools
 from checks.runtime.git import git, resolved, worktree
 from checks.runtime.package import languages
 from checks.runtime.shell import Shell
-from std.collections import FrozenList, FrozenOrderedDict
+from std.collections import FrozenList, FrozenOrderedDict, OrderedMapping
 lazy from checks.base.collections import Membership, ReadableMapping
 lazy from checks.plan.declaration import Invocation, ProgramLookup
 lazy from checks.runtime.package import Loader
@@ -61,7 +61,7 @@ def context(
     *,
     logs: Path | None = None,
     tools: Tools = NO_TOOLS,
-    environment: ReadableMapping[str, str] = NO_ENVIRONMENT,
+    environment: OrderedMapping[str, str] = NO_ENVIRONMENT,
 ) -> Context:
     kept = logs_of(
         project,
