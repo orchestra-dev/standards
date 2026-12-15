@@ -1,4 +1,3 @@
-from collections.abc import Mapping
 from functools import partial
 from pathlib import Path, PurePosixPath
 from sys import executable
@@ -6,12 +5,15 @@ from typing import Final
 
 import pytest
 from checks.base.values import Failed, Finding, Verdict
+from checks.base.modules import module_name
 from checks.plan.declaration import Checker
 from checks.plan.units import PerRule, Units, Wanted
 from checks.runtime.process import run
 from checks.runtime.units import (
     Checking,
+    ExternalStandards,
     Growing,
+    Observations,
     Observing,
     Opened,
     keyed,
@@ -26,6 +28,7 @@ from std.collections import (
     FrozenList,
     FrozenOrderedDict,
     FrozenOrderedSet,
+    OrderedMapping,
     OrderedSet,
 )
 
@@ -58,7 +61,7 @@ SOURCES: Final[FrozenOrderedDict[str, str]] = FrozenOrderedDict((
 APP_RULES: Final = ("rules one project/app.py", "rules two project/app.py")
 
 
-def rules_at(root: Path) -> FrozenOrderedDict[str, PurePosixPath]:
+def rules_at(root: Path) -> OrderedMapping[str, PurePosixPath]:
     return FrozenOrderedDict(
         (name, PurePosixPath(root, "rules", f"{name}.yml"))
         for name in ("one", "two")
@@ -110,7 +113,7 @@ def growing(library: Opened, *, root: Path) -> Growing:
     )
 
 
-def keys_of(library: Opened, *, root: Path) -> FrozenOrderedDict[str, str]:
+def keys_of(library: Opened, *, root: Path) -> OrderedMapping[str, str]:
     found = keyed(checkings(root), growing=growing(library, root=root))
     assert not found.unknown
     return FrozenOrderedDict(
@@ -144,7 +147,7 @@ def root(tmp_path: Path) -> Path:
     return tmp_path
 
 
-def changed(root: Path, *, edits: Mapping[str, str]) -> FrozenList[str]:
+def changed(root: Path, *, edits: OrderedMapping[str, str]) -> FrozenList[str]:
     first = opened(root / "project", root=root)
     assert isinstance(first, Opened)
     before = keys_of(first, root=root)
@@ -331,7 +334,7 @@ def test_a_finding_fails_only_its_rule_in_its_file(root: Path) -> None:
         ),
         keys=library.keys,
         part=library.part,
-        passing=False,
+        observations=Observations.FINDINGS,
     )
     assert FrozenList(
         (each.scope, isinstance(outcome, Passed))
@@ -425,13 +428,15 @@ def test_an_adapter_edit_changes_each_dependent_check_key(
     assert committed(tmp_path, files=SOURCES | adapters)
     first = opened(tmp_path / "project", root=tmp_path)
     assert isinstance(first, Opened)
-    lint = FrozenList((Checker(module="checks.ruff", qualname="lint"),))
+    lint = FrozenList((
+        Checker(module=module_name("checks.ruff"), qualname="lint"),
+    ))
     declarations = (
         Checking(
             check="doc-links",
             units=Units(),
             checkers=FrozenList((
-                Checker(module="checks.docs", qualname="links"),
+                Checker(module=module_name("checks.docs"), qualname="links"),
             )),
             version="1",
         ),
@@ -439,7 +444,7 @@ def test_an_adapter_edit_changes_each_dependent_check_key(
             check="python lint",
             units=units.LINT,
             checkers=FrozenList((
-                Checker(module="checks.ruff", qualname="lint"),
+                Checker(module=module_name("checks.ruff"), qualname="lint"),
             )),
             version="ruff=1",
         ),
@@ -447,10 +452,10 @@ def test_an_adapter_edit_changes_each_dependent_check_key(
             check="external lint",
             units=units.LINT,
             checkers=FrozenList((
-                Checker(module="checks.ruff", qualname="lint"),
+                Checker(module=module_name("checks.ruff"), qualname="lint"),
             )),
             version="ruff=1 standards=2",
-            outside=True,
+            standards_source=ExternalStandards(),
         ),
         Checking(
             check="rules",

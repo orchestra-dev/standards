@@ -2,7 +2,7 @@ from typing import final
 lazy from collections.abc import Callable
 lazy from pathlib import Path
 
-from std.record import record
+from std.record import stateful
 lazy from std.collections import FrozenOrderedDict
 
 lazy from checks.plan.declaration import Tools
@@ -12,7 +12,7 @@ lazy from checks.runtime.temp import RunRoot
 
 
 @final
-@record
+@stateful
 class Shell:
     folder: str
     environment: FrozenOrderedDict[str, str]

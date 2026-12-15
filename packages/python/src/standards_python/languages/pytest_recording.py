@@ -1,7 +1,7 @@
 from itertools import chain
 from os import environ
 from pathlib import Path
-lazy from collections.abc import Generator, Iterable
+lazy from collections.abc import Generator, Iterable, Iterator
 
 import pytest
 from librarian.shell.application import Librarian
@@ -25,20 +25,16 @@ def case_node_id(case: CaseRecording, *, prefix: str) -> str:
 
 def recorded_cases(
     recordings: Iterable[Recording], *, prefix: str
-) -> FrozenOrderedDict[str, FrozenList[str]]:
-    return FrozenOrderedDict(
-        (
-            case_node_id(case, prefix=prefix),
-            FrozenList(
-                str(symbol)
-                for symbol in FrozenOrderedSet(
-                    chain(recording.module.symbols, case.symbols)
-                )
-            ),
-        )
-        for recording in recordings
-        for case in recording.cases
-    )
+) -> Iterator[tuple[str, FrozenList[str]]]:
+    for recording in recordings:
+        for case in recording.cases:
+            symbols = FrozenOrderedSet(
+                chain(recording.module.symbols, case.symbols)
+            )
+            yield (
+                case_node_id(case, prefix=prefix),
+                FrozenList(map(str, symbols)),
+            )
 
 
 def written(session: pytest.Session, *, path: Path, run: str) -> None:
@@ -47,7 +43,8 @@ def written(session: pytest.Session, *, path: Path, run: str) -> None:
         return
     relative = librarian.checkout.relative(session.config.rootpath)
     prefix = f"{relative.rstrip('/')}/" if relative else ""
-    cases = recorded_cases(librarian.graph.shared_of(run), prefix=prefix)
+    recordings = librarian.graph.shared_of(run)
+    cases = FrozenOrderedDict(recorded_cases(recordings, prefix=prefix))
     collected = FrozenOrderedSet(item.nodeid for item in session.items)
     if len(cases) != len(session.items) or FrozenOrderedSet(cases) != collected:
         return

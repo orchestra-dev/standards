@@ -1,7 +1,8 @@
 import re
+from enum import Enum, auto
 from pathlib import PurePosixPath
 from typing import Final
-lazy from collections.abc import Sequence
+lazy from collections.abc import Iterable, Iterator
 
 from std.collections import FrozenList
 lazy from checks.base.git_index import Entry
@@ -26,15 +27,15 @@ MUTMUT_RUNNER: Final = str(
 )
 
 
-def conftests(entries: Sequence[Entry]) -> FrozenList[str]:
-    return FrozenList(
-        entry.path
+def conftests(entries: Iterable[Entry]) -> Iterator[str]:
+    return (
+        entry.path.as_posix()
         for entry in entries
-        if PurePosixPath(entry.path).name == CONFTEST
+        if entry.path.name == CONFTEST
     )
 
 
-def release_arguments(conftests: Sequence[str]) -> FrozenList[str]:
+def release_arguments(conftests: Iterable[str]) -> FrozenList[str]:
     profiled = any(
         FULL_PROFILE.search(line)
         for text in conftests
@@ -47,8 +48,15 @@ def release_arguments(conftests: Sequence[str]) -> FrozenList[str]:
     ))
 
 
-def import_linter(pins: Pins, *, locked: bool) -> FrozenList[str]:
-    if locked:
+class ImportEnvironment(Enum):
+    LOCKED = auto()
+    ISOLATED = auto()
+
+
+def import_linter(
+    pins: Pins, *, environment: ImportEnvironment
+) -> FrozenList[str]:
+    if environment is ImportEnvironment.LOCKED:
         return FrozenList((
             *UV_RUN,
             "python",
@@ -66,9 +74,9 @@ def import_linter(pins: Pins, *, locked: bool) -> FrozenList[str]:
 
 
 def mutmut_run(
-    unmutated: Sequence[str],
+    unmutated: Iterable[str],
     *,
-    patterns: Sequence[str],
+    patterns: Iterable[str],
     jobs: int,
     plugin: str | None = None,
     coverage: str | None = None,

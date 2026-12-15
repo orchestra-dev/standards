@@ -66,6 +66,25 @@ def test_a_schema_is_decoded_from_the_form_it_declares() -> None:
     ) == Err(Malformed(message="Invalid TOML at line 1, column 12"))
 
 
+def test_staged_json_tables_freeze_nested_arrays_and_objects() -> None:
+    text = '{"nested":[{"answer":42},true,null]}'
+    staged_table = ok(
+        decoded(
+            known(FrozenList(sought(JSON_TABLE, text))),
+            schema=JSON_TABLE,
+            source=text,
+        )
+    )
+    assert type(staged_table) is FrozenOrderedDict
+    nested = staged_table.get("nested")
+    assert isinstance(nested, FrozenList)
+    child, flag, empty = nested
+    assert isinstance(child, FrozenOrderedDict)
+    assert child.get("answer") == 42
+    assert flag is True
+    assert empty is None
+
+
 def test_records_keep_what_is_known_and_add_what_is_wanted() -> None:
     first = Wanted(schema=JSON_TABLE, text=TABLE)
     stale: Records = FrozenOrderedDict.of({first: KEPT})
@@ -108,10 +127,10 @@ def test_staging_decodes_until_nothing_new_is_wanted() -> None:
 
 
 def test_a_text_that_was_not_read_is_not_decoded() -> None:
-    assert sought(JSON_TABLE, None, TABLE) == (
+    assert FrozenList(sought(JSON_TABLE, None, TABLE)) == (
         Wanted(schema=JSON_TABLE, text=TABLE),
     )
-    records = known(sought(JSON_TABLE, TABLE))
+    records = known(FrozenList(sought(JSON_TABLE, TABLE)))
     assert recorded(records, schema=JSON_TABLE, source=None) is None
     assert recorded(records, schema=JSON_TABLE, source=TABLE) == A_IS_ONE
 
@@ -123,7 +142,7 @@ def test_a_record_the_shell_did_not_decode_is_malformed() -> None:
 
 
 def test_a_malformed_record_is_refused_where_the_core_needs_it() -> None:
-    records = known(sought(JSON_TABLE, COMMENTED, TABLE))
+    records = known(FrozenList(sought(JSON_TABLE, COMMENTED, TABLE)))
     assert (
         decoded(records, schema=JSON_TABLE, source=TABLE, origin="a.json")
         == A_IS_ONE

@@ -1,12 +1,12 @@
+from pathlib import PurePosixPath
 from typing import Final, NamedTuple
-lazy from collections.abc import Sequence
 lazy from pathlib import Path
 
 import pytest
 from standards_testkit.fixes import assert_lines_name_the_fix
 from standards_testkit.helpers import STANDARDS, load_command_checks
 from standards_testkit.shells import shell
-from std.collections import FrozenList
+from std.collections import FrozenList, ReadableSequence
 
 from checks.cli import commanded
 from checks.plan.parts import Part, Parts, load
@@ -43,10 +43,10 @@ def parts(text: str | None) -> Parts:
 def test_load_reads_parts_in_order() -> None:
     assert parts(DECLARED) == Parts(
         entries=FrozenList((
-            Part(language="python", path="checks"),
+            Part(language="python", path=PurePosixPath("checks")),
             Part(
                 language="python",
-                path=".",
+                path=PurePosixPath(),
                 checks=FrozenList(("workflows", "doc-links")),
             ),
         )),
@@ -89,7 +89,10 @@ def test_load_names_each_problem(text: str, problem: str) -> None:
 
 def test_a_part_with_problems_is_not_declared() -> None:
     loaded = parts(f'{DECLARED}\n[[part]]\nlanguage = "go"\npath = "x"')
-    assert [part.path for part in loaded.entries] == ["checks", "."]
+    assert [part.path for part in loaded.entries] == [
+        PurePosixPath("checks"),
+        PurePosixPath(),
+    ]
 
 
 def test_command_checks_accept_the_part_table_beside_them() -> None:
@@ -203,7 +206,7 @@ UNKNOWN: Final = (
 )
 def test_load_words_each_problem_in_full(
     text: str,
-    problems: Sequence[str],
+    problems: ReadableSequence[str],
 ) -> None:
     assert FrozenList(parts(text).problems) == FrozenList(problems)
 

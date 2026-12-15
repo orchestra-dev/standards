@@ -1,13 +1,17 @@
-from collections.abc import Sequence
 from pathlib import PurePosixPath
 from typing import Final, final
-lazy from collections.abc import Iterator, Mapping
+lazy from collections.abc import Iterable, Iterator
 
 from checks.base.schema import Records, Schema, Wanted, decoded
-from std.collections import FrozenList, FrozenOrderedSet
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    FrozenOrderedSet,
+    ReadableMapping,
+)
 from std.record import record
 from std.result import Err, Ok, Result
-from std.schema import JsonValue, Malformed
+from std.schema import FrozenJsonValue, Malformed
 
 from standards_rust.rules.rustdoc import FORMATS, RUSTDOC_ENVELOPE
 
@@ -16,45 +20,60 @@ type Identifier = int | str
 
 @final
 @record
-class Member:
+class OrdinaryMember:
     identifier: Identifier
     owner: str
-    trait_item: bool = False
-    tuple_field: bool = False
+
+
+@final
+@record
+class TraitMember:
+    identifier: Identifier
+    owner: str
+
+
+@final
+@record
+class TupleMember:
+    identifier: Identifier
+    owner: str
+
+
+type Member = OrdinaryMember | TraitMember | TupleMember
 
 
 @final
 @record
 class PublicSpan:
     filename: str = "?"
-    begin: Sequence[int] = ()
-    end: Sequence[int] = ()
+    begin: FrozenList[int] = FrozenList()
+    end: FrozenList[int] = FrozenList()
 
 
 @final
 @record
 class StructInner:
-    kind: JsonValue = None
-    fields: Sequence[Identifier] = ()
+    kind: FrozenJsonValue = None
+    fields: FrozenList[Identifier] = FrozenList()
 
 
 @final
 @record
 class EnumInner:
-    variants: Sequence[Identifier] = ()
+    variants: FrozenList[Identifier] = FrozenList()
 
 
 @final
 @record
 class TraitInner:
-    items: Sequence[Identifier] = ()
+    items: FrozenList[Identifier] = FrozenList()
 
 
 @final
 @record
 class ImplBlock:
-    target: JsonValue = None
-    items: Sequence[Identifier] = ()
+    target: FrozenJsonValue = None
+    items: FrozenList[Identifier] = FrozenList()
 
 
 @final
@@ -65,11 +84,11 @@ class PublicInner:
     enum: EnumInner | None = None
     trait: TraitInner | None = None
     impl: ImplBlock | None = None
-    function: JsonValue = None
-    constant: JsonValue = None
-    static: JsonValue = None
-    type_alias: JsonValue = None
-    macro: JsonValue = None
+    function: FrozenJsonValue = None
+    constant: FrozenJsonValue = None
+    static: FrozenJsonValue = None
+    type_alias: FrozenJsonValue = None
+    macro: FrozenJsonValue = None
 
 
 @final
@@ -79,13 +98,13 @@ class PublicEntry:
     inner: PublicInner
     name: str | None = None
     span: PublicSpan | None = None
-    visibility: JsonValue = None
+    visibility: FrozenJsonValue = None
 
 
 @final
 @record
 class PublicDocument:
-    index: Mapping[str, PublicEntry]
+    index: FrozenOrderedDict[str, PublicEntry]
 
 
 PUBLIC_DOCUMENT: Final[Schema[PublicDocument]] = Schema(name="PublicDocument")
@@ -93,18 +112,47 @@ PUBLIC_DOCUMENT: Final[Schema[PublicDocument]] = Schema(name="PublicDocument")
 
 @final
 @record
-class PublicItem:
+class OrdinaryItem:
     name: str
     path: PurePosixPath
     begin: int
     end: int
     owner: str = ""
-    trait_item: bool = False
-    tuple_field: bool = False
 
     @property
     def qualified(self) -> str:
         return f"{self.owner}::{self.name}" if self.owner else self.name
+
+
+@final
+@record
+class TraitItem:
+    name: str
+    path: PurePosixPath
+    begin: int
+    end: int
+    owner: str = ""
+
+    @property
+    def qualified(self) -> str:
+        return f"{self.owner}::{self.name}" if self.owner else self.name
+
+
+@final
+@record
+class TupleField:
+    name: str
+    path: PurePosixPath
+    begin: int
+    end: int
+    owner: str = ""
+
+    @property
+    def qualified(self) -> str:
+        return f"{self.owner}::{self.name}" if self.owner else self.name
+
+
+type PublicItem = OrdinaryItem | TraitItem | TupleField
 
 
 def declares(inner: PublicInner) -> bool:
@@ -124,7 +172,7 @@ def declares(inner: PublicInner) -> bool:
     )
 
 
-def rendered(node: JsonValue) -> str:
+def rendered(node: FrozenJsonValue) -> str:
     match node:
         case {"resolved_path": {"path": str(path), **rest}}:
             *_, name = path.split("::")
@@ -139,7 +187,7 @@ def rendered(node: JsonValue) -> str:
             return "?"
 
 
-def generic_arguments(node: JsonValue) -> str:
+def generic_arguments(node: FrozenJsonValue) -> str:
     match node:
         case {"angle_bracketed": {"args": [_, *_] as arguments}}:
             return f"<{', '.join(map(generic_argument, arguments))}>"
@@ -147,7 +195,7 @@ def generic_arguments(node: JsonValue) -> str:
             return ""
 
 
-def generic_argument(node: JsonValue) -> str:
+def generic_argument(node: FrozenJsonValue) -> str:
     match node:
         case {"type": inner}:
             return rendered(inner)
@@ -169,55 +217,60 @@ def located(entry: PublicEntry) -> PublicSpan | None:
 def item_of(
     entry: PublicEntry,
     *,
-    owner: str = "",
-    trait_item: bool = False,
-    tuple_field: bool = False,
+    member: Member | None = None,
 ) -> PublicItem | None:
     span = located(entry)
     if span is None:
         return None
     begin, *_ = span.begin
     end, *_ = (*span.end, begin)
-    return PublicItem(
+    match member:
+        case TraitMember():
+            variant = TraitItem
+        case TupleMember():
+            variant = TupleField
+        case _:
+            variant = OrdinaryItem
+    return variant(
         name=entry.name or "",
         path=PurePosixPath(span.filename),
         begin=begin,
         end=end,
-        owner=owner,
-        trait_item=trait_item,
-        tuple_field=tuple_field,
+        owner=member.owner if member is not None else "",
     )
 
 
-def field_ids(inner: StructInner) -> tuple[FrozenList[Identifier], bool]:
+def field_ids(
+    inner: StructInner,
+) -> tuple[FrozenList[Identifier], type[Member]]:
     match inner.kind:
-        case {"plain": {"fields": list(found)}}:
+        case {"plain": {"fields": FrozenList(found)}}:
             return FrozenList(
                 field for field in found if isinstance(field, int | str)
-            ), False
-        case {"tuple": list(found)}:
+            ), OrdinaryMember
+        case {"tuple": FrozenList(found)}:
             return FrozenList(
                 field for field in found if isinstance(field, int | str)
-            ), True
+            ), TupleMember
         case _:
-            return FrozenList(inner.fields), False
+            return FrozenList(inner.fields), OrdinaryMember
 
 
 def field_members(
-    index: Mapping[str, PublicEntry],
+    index: ReadableMapping[str, PublicEntry],
     *,
     name: str,
     owned: StructInner,
 ) -> Iterator[Member]:
-    found, tuple_field = field_ids(owned)
+    found, variant = field_ids(owned)
     for field in found:
         entry = index.get(str(field))
         if entry is not None and entry.visibility == "public":
-            yield Member(identifier=field, owner=name, tuple_field=tuple_field)
+            yield variant(identifier=field, owner=name)
 
 
 def members(
-    index: Mapping[str, PublicEntry],
+    index: ReadableMapping[str, PublicEntry],
     *,
     name: str,
     inner: PublicInner,
@@ -226,16 +279,15 @@ def members(
         if owned is not None:
             yield from field_members(index, name=name, owned=owned)
     variants = inner.enum.variants if inner.enum is not None else ()
-    yield from (Member(identifier=variant, owner=name) for variant in variants)
-    items = inner.trait.items if inner.trait is not None else ()
     yield from (
-        Member(identifier=member, owner=name, trait_item=True)
-        for member in items
+        OrdinaryMember(identifier=variant, owner=name) for variant in variants
     )
+    items = inner.trait.items if inner.trait is not None else ()
+    yield from (TraitMember(identifier=member, owner=name) for member in items)
 
 
 def impl_members(
-    index: Mapping[str, PublicEntry],
+    index: ReadableMapping[str, PublicEntry],
     *,
     implementation: ImplBlock,
 ) -> Iterator[Member]:
@@ -243,10 +295,10 @@ def impl_members(
     for member in implementation.items:
         entry = index.get(str(member))
         if entry is not None and entry.visibility == "public":
-            yield Member(identifier=member, owner=owner)
+            yield OrdinaryMember(identifier=member, owner=owner)
 
 
-def owned_items(index: Mapping[str, PublicEntry]) -> Iterator[Member]:
+def owned_items(index: ReadableMapping[str, PublicEntry]) -> Iterator[Member]:
     for entry in index.values():
         if entry.crate_id != 0:
             continue
@@ -262,7 +314,9 @@ def exported(entry: PublicEntry) -> bool:
     return public and declares(entry.inner)
 
 
-def public_items(index: Mapping[str, PublicEntry]) -> FrozenList[PublicItem]:
+def public_items(
+    index: ReadableMapping[str, PublicEntry],
+) -> FrozenList[PublicItem]:
     owned = FrozenList(owned_items(index))
     nested = FrozenOrderedSet(str(member.identifier) for member in owned)
     top = (
@@ -271,12 +325,7 @@ def public_items(index: Mapping[str, PublicEntry]) -> FrozenList[PublicItem]:
         if identifier not in nested and exported(entry)
     )
     inner = (
-        item_of(
-            entry,
-            owner=member.owner,
-            trait_item=member.trait_item,
-            tuple_field=member.tuple_field,
-        )
+        item_of(entry, member=member)
         for member in owned
         if (entry := index.get(str(member.identifier))) is not None
     )
@@ -292,11 +341,11 @@ class UnreadDocument:
 
 
 def public_wanted(
-    sources: Sequence[str | None],
+    sources: Iterable[str | None],
     *,
     records: Records,
-) -> FrozenList[Wanted]:
-    return FrozenList(
+) -> Iterator[Wanted]:
+    return (
         wanted
         for source in sources
         for wanted in source_wanted(source, records=records)

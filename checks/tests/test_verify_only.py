@@ -1,13 +1,14 @@
 from pathlib import PurePosixPath
 from typing import Final
-lazy from collections.abc import Mapping
 
 import pytest
 from standards_testkit.fixes import assert_findings_name_the_fix
 from standards_testkit.helpers import load
-from std.collections import FrozenList, FrozenOrderedDict
+from std.collections import FrozenList, FrozenOrderedDict, ReadableMapping
 
 from checks.base.values import Finding
+from checks.rules.repository.run_steps import WorkflowJob
+from checks.rules.repository.verify_only import is_placeholder
 from tests.texts import workflows_run
 
 STANDARDS: Final = ".github/workflows/standards.yml"
@@ -60,7 +61,7 @@ SKIPPED_VERDICT: Final = f"""\
         FrozenOrderedDict.of({STANDARDS: VERIFIED + VERDICT}),
     )),
 )
-def test_ci_that_only_verifies_passes(files: Mapping[str, str]) -> None:
+def test_ci_that_only_verifies_passes(files: ReadableMapping[str, str]) -> None:
     assert workflows_run("", load(None), files).lines == ("All checks passed",)
 
 
@@ -100,3 +101,8 @@ def test_a_verdict_that_skips_the_merge_queue_fails() -> None:
         " apply, a `workflows/skipped-check` exception with its reason"
     )
     assert_findings_name_the_fix(outcome)
+
+
+def test_an_eligible_merge_queue_job_accepts_a_one_pass_event_input() -> None:
+    events = iter(("pull_request", "merge_group"))
+    assert not is_placeholder(WorkflowJob(), every=events)

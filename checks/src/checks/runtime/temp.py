@@ -4,9 +4,10 @@ from pathlib import Path
 from tempfile import gettempdir, mkdtemp
 from time import time
 from typing import Final, final
-lazy from collections.abc import Generator, Mapping
+lazy from collections.abc import Generator
 
 from std.record import record
+lazy from std.collections import ReadableMapping
 
 from checks.runtime.process import removed
 
@@ -55,7 +56,7 @@ def swept(base: Path) -> None:
             removed(str(found))
 
 
-def base_of(environment: Mapping[str, str]) -> Path:
+def base_of(environment: ReadableMapping[str, str]) -> Path:
     return Path(environment.get(TMPDIR) or gettempdir())
 
 

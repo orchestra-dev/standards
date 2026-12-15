@@ -1,11 +1,15 @@
 from json import dumps
 from pathlib import PurePosixPath
 from typing import Final
-lazy from collections.abc import Mapping, Sequence
 
 import pytest
 from checks.base.values import reach
-from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    FrozenOrderedSet,
+    ReadableSequence,
+)
 from std.result import Err
 
 from standards_rust.rules import cargo
@@ -13,6 +17,7 @@ from standards_rust.rules.cargo import (
     Artifact,
     Package,
     PackagePayload,
+    Publication,
     dependencies,
     dependents,
     metadata_of,
@@ -35,7 +40,7 @@ def member(
     name: str,
     *dependencies: str,
     path: str = "",
-) -> Mapping[str, object]:
+) -> FrozenOrderedDict[str, object]:
     folder = path or f"crates\\{name}"
     return FrozenOrderedDict.of({
         "name": name,
@@ -199,19 +204,23 @@ def test_metadata_without_a_cargo_path_is_malformed(text: str) -> None:
 
 
 @pytest.mark.parametrize(
-    ("publish", "publishable"),
-    FrozenList(((None, True), ((), False), (("crates-io",), True))),
+    ("publish", "publication"),
+    FrozenList((
+        (None, Publication.PUBLISHABLE),
+        ((), Publication.PRIVATE),
+        (("crates-io",), Publication.PUBLISHABLE),
+    )),
 )
-def test_a_package_is_publishable_unless_its_registries_are_empty(
-    publish: Sequence[str] | None,
+def test_a_package_is_publication_unless_its_registries_are_empty(
+    publish: ReadableSequence[str] | None,
     *,
-    publishable: bool,
+    publication: Publication,
 ) -> None:
     package = package_of(
         PackagePayload(
             name="p",
             manifest_path=PurePosixPath("/p/Cargo.toml"),
-            publish=publish,
+            publish=FrozenList(publish) if publish is not None else None,
         ),
     )
-    assert package.publishable is publishable
+    assert package.publication is publication

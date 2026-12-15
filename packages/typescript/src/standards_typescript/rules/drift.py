@@ -1,7 +1,9 @@
 import re
+from itertools import chain
 from json import dumps
+from pathlib import PurePosixPath
 from typing import Final, final
-lazy from collections.abc import Iterator, Mapping
+lazy from collections.abc import Iterator
 
 from checks.base.globs import Glob, InvalidGlob
 from checks.base.items import UNNAMED
@@ -17,7 +19,15 @@ from checks.rules.repository.drift import (
     recorded,
     refusal,
 )
-from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    FrozenOrderedSet,
+    OrderedMapping,
+    OrderedSequence,
+    OrderedSet,
+    ReadableMapping,
+)
 from std.record import record
 from std.result import Err, Ok, Result, collected
 from std.schema import JsonValue, Malformed
@@ -28,6 +38,7 @@ from standards_typescript.rules.config import (
     OXLINT_INSPECTION,
     OXLINT_SETTINGS,
     OxlintConfig,
+    OxlintInheritance,
     OxlintInspection,
     RuleSetting,
     Severity,
@@ -37,10 +48,12 @@ from standards_typescript.rules.config import (
     oxlint_rank,
     rule_severity,
 )
+from standards_typescript.rules.config_data import is_json_table
 from standards_typescript.rules.jsonc import json_source
 from standards_typescript.rules.knip import config_of, config_wanted, refusals
 from standards_typescript.rules.tool_config import (
     STRYKER_FIELDS,
+    MutationLocation,
     StrykerConfig,
     stryker_config_of,
 )
@@ -91,7 +104,9 @@ def printed(configured: str) -> str:
     return f"{PRINTED_PLUGIN_NAMES.get(plugin, plugin)}/{name}"
 
 
-def by_printed(rules: Mapping[str, RuleSetting]) -> Mapping[str, RuleSetting]:
+def by_printed(
+    rules: ReadableMapping[str, RuleSetting],
+) -> OrderedMapping[str, RuleSetting]:
     return FrozenOrderedDict(
         (printed(rule), value) for rule, value in rules.items()
     )
@@ -105,8 +120,8 @@ def weaker(
     path: str,
     *,
     key: str,
-    standard: Mapping[str, RuleSetting],
-    project: Mapping[str, RuleSetting],
+    standard: ReadableMapping[str, RuleSetting],
+    project: ReadableMapping[str, RuleSetting],
 ) -> Iterator[Issue]:
     for name, value in standard.items():
         wanted, actual = severity_of(value), severity_of(project.get(name))
@@ -122,21 +137,18 @@ def weaker(
 
 
 def option_names(option: JsonValue) -> Iterator[str]:
-    match option:
-        case str():
-            yield option
-        case Mapping():
-            if isinstance(name := option.get("name"), str):
-                yield name
-            if isinstance(paths := option.get("paths"), list | tuple):
-                yield from (
-                    name for path in paths for name in option_names(path)
-                )
-        case _:
-            pass
+    if isinstance(option, str):
+        yield option
+        return
+    if not is_json_table(option):
+        return
+    if isinstance(name := option.get("name"), str):
+        yield name
+    if isinstance(paths := option.get("paths"), list | tuple):
+        yield from (name for path in paths for name in option_names(path))
 
 
-def restricted(value: RuleSetting | None) -> FrozenList[str]:
+def restricted(value: RuleSetting | None) -> OrderedSequence[str]:
     options = value[1:] if isinstance(value, list | tuple) else FrozenList()
     return FrozenList(
         name for option in options for name in option_names(option)
@@ -154,7 +166,7 @@ class OxlintOverride:
         return ",".join(map(str, self.files))
 
 
-def oxlint_overrides(config: OxlintConfig) -> FrozenOrderedSet[OxlintOverride]:
+def oxlint_overrides(config: OxlintConfig) -> OrderedSet[OxlintOverride]:
     return FrozenOrderedSet(
         OxlintOverride(
             files=FrozenList(
@@ -252,7 +264,7 @@ def oxlint_inspection_drift(
     *,
     inspected: OxlintInspection,
 ) -> Iterator[Issue]:
-    if not inspected.extends_standard:
+    if inspected.inheritance is OxlintInheritance.STANDALONE:
         yield drift(
             path,
             key="extends",
@@ -333,7 +345,7 @@ def oxlint_settings_drift(
             return Err(failed.error)
 
 
-def vitest_runs(source: str) -> FrozenOrderedDict[str, int]:
+def vitest_runs(source: str) -> OrderedMapping[str, int]:
     return FrozenOrderedDict(
         (match.group(1), int(match.group(2)))
         for match in VITEST_MODE_RUNS.finditer(source)
@@ -353,7 +365,7 @@ def stryker_drift(
         ),
         standard=standard.mutate,
     )
-    if project.fields.in_place:
+    if project.fields.location is MutationLocation.IN_PLACE:
         yield refusal(
             "stryker.config.json",
             problem=(
@@ -385,16 +397,16 @@ def compiler_options(
     source: str | None,
     *,
     records: Records,
-) -> Result[Mapping[str, JsonValue], Malformed]:
+) -> Result[ReadableMapping[str, JsonValue], Malformed]:
     if source is None:
-        return Ok(FrozenOrderedDict())
+        return Ok(FrozenOrderedDict[str, JsonValue]())
     found = decoded(records, schema=TSCONFIG, source=json_source(source))
     if isinstance(found, Err):
         return Err(found.error)
     return Ok(found.value.compiler_options)
 
 
-def typescript_wanted(snapshot: Snapshot) -> FrozenList[Wanted]:
+def typescript_wanted(snapshot: Snapshot) -> Iterator[Wanted]:
     sources = FrozenList[tuple[Schema[object], str | None]]((
         (OXLINT_INSPECTION, snapshot.resolved.get(f"{OXLINT}#inspection")),
         (OXLINT_SETTINGS, snapshot.resolved.get(OXLINT)),
@@ -404,11 +416,15 @@ def typescript_wanted(snapshot: Snapshot) -> FrozenList[Wanted]:
         (STRYKER_FIELDS, snapshot.project.get(STRYKER)),
         (STRYKER_FIELDS, snapshot.standards.get(STRYKER_STANDARD)),
     ))
-    return FrozenList(
-        Wanted(schema=schema, text=source)
-        for schema, source in sources
-        if source is not None
-    ) + config_wanted(snapshot.project, records=snapshot.records)
+    configured = config_wanted(snapshot.project, records=snapshot.records)
+    return chain(
+        (
+            Wanted(schema=schema, text=source)
+            for schema, source in sources
+            if source is not None
+        ),
+        configured,
+    )
 
 
 def tsconfig_drift(snapshot: Snapshot) -> Result[FrozenList[Issue], Malformed]:
@@ -481,7 +497,9 @@ def dead_code_drift(snapshot: Snapshot) -> Result[FrozenList[Issue], Malformed]:
                 " exception for them with its reason"
             ),
         )
-        for found in refusals(knip.table, files=snapshot.files)
+        for found in refusals(
+            knip.table, files=FrozenList(map(str, snapshot.files))
+        )
     )
     pnpm = FrozenList(
         (
@@ -494,7 +512,7 @@ def dead_code_drift(snapshot: Snapshot) -> Result[FrozenList[Issue], Malformed]:
                 fix="remove it, and list the workspaces in package.json",
             ),
         )
-        if PNPM_WORKSPACE in snapshot.files
+        if PurePosixPath(PNPM_WORKSPACE) in snapshot.files
         else (),
     )
     return Ok(refused + pnpm)

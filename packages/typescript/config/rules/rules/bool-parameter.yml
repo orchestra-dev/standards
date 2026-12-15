@@ -1,0 +1,34 @@
+id: bool-parameter
+language: typescript
+severity: error
+message: a boolean parameter leaves the meaning of its two cases to each caller
+note: accept an enum or a union of records so callers can name their choice
+metadata:
+  topic: types
+utils:
+  boolean-type:
+    kind: predefined_type
+    regex: ^boolean$
+rule:
+  pattern: $NAME
+  any:
+    - kind: identifier
+    - kind: this
+    - kind: rest_pattern
+    - kind: object_pattern
+    - kind: array_pattern
+  inside:
+    field: pattern
+    any:
+      - kind: required_parameter
+      - kind: optional_parameter
+    has:
+      field: type
+      kind: type_annotation
+      has:
+        matches: boolean-type
+        stopBy:
+          not:
+            any:
+              - kind: union_type
+              - kind: parenthesized_type

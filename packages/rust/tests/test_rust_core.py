@@ -1,12 +1,16 @@
 from json import dumps
 from typing import Final
-lazy from collections.abc import Mapping, Sequence
 
 from checks.base.schema import EMPTY_MAPPING
 from checks.base.values import Outcome
 from standards_testkit.fixes import assert_findings_name_the_fix
 from standards_testkit.helpers import entry, excepted, ok
-from std.collections import FrozenList, FrozenOrderedDict
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    ReadableMapping,
+    ReadableSequence,
+)
 
 from standards_rust.rules.core_crates import (
     BUILDS_NO_STD,
@@ -17,6 +21,7 @@ from standards_rust.rules.core_crates import (
     run,
     sources_of,
 )
+from standards_rust.rules.verdicts import RunCompletion
 from tests.texts import core_run, read_metadata
 
 ROOT: Final = "C:\\work"
@@ -28,7 +33,7 @@ def package(
     name: str,
     kind: str,
     layer: str | None = None,
-) -> Mapping[str, object]:
+) -> FrozenOrderedDict[str, object]:
     return FrozenOrderedDict.of({
         "name": name,
         "manifest_path": f"{ROOT}\\{name}\\Cargo.toml",
@@ -101,10 +106,10 @@ def diagnostic(
 
 
 def core(
-    texts: Mapping[str, str],
-    files: Sequence[str] = FILES,
+    texts: ReadableMapping[str, str],
+    files: ReadableSequence[str] = FILES,
     *,
-    completed: bool = False,
+    completed: RunCompletion = RunCompletion.INCOMPLETE,
 ) -> Outcome:
     metadata = read_metadata(texts.get("m.json"))
     found = libraries(metadata)
@@ -298,7 +303,7 @@ def test_a_completed_core_check_reports_a_stale_box_exception() -> None:
         CORE_ROOT: CLEAN,
         "exceptions.toml": entry("core/**/*.rs", rule="box"),
     })
-    completed = core(texts, completed=True)
+    completed = core(texts, completed=RunCompletion.COMPLETE)
     first, *_ = completed.lines
     assert completed.status == 1
     assert "exceptions.toml (core/**/*.rs, box)" in first
@@ -306,7 +311,8 @@ def test_a_completed_core_check_reports_a_stale_box_exception() -> None:
     rc = diagnostic("use of a disallowed type `alloc::rc::Rc`")
     assert (
         core(
-            texts | FrozenOrderedDict.of({"d.jsonl": rc}), completed=True
+            texts | FrozenOrderedDict.of({"d.jsonl": rc}),
+            completed=RunCompletion.COMPLETE,
         ).status
         == 0
     )
@@ -319,4 +325,4 @@ def test_a_completed_core_check_leaves_other_rules_exceptions_alone() -> None:
         CORE_ROOT: CLEAN,
         "exceptions.toml": entry("core/**/*.rs", rule="api"),
     })
-    assert core(texts, completed=True).status == 0
+    assert core(texts, completed=RunCompletion.COMPLETE).status == 0

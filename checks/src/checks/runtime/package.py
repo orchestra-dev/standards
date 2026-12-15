@@ -1,14 +1,16 @@
 from dataclasses import field
 from functools import partial
 from importlib import metadata
-from typing import Final, Protocol, TypedDict, Unpack, final
-lazy from collections.abc import Callable, Iterable, Mapping
+from typing import Final, Protocol, TypedDict, Unpack, final, override
+lazy from collections.abc import Callable, Iterable
 
-from std.collections import FrozenList, FrozenOrderedDict
-from std.record import record
+from std.collections import FrozenList, FrozenOrderedDict, ReadableMapping
+from std.record import record, stateful
 from std.result import Err, Ok, Result
 from std.schema import Malformed
+lazy from std.collections import OrderedMapping
 
+from checks.plan.command_checks import CommandCheckScope, WholeProject
 lazy from checks.base.comments import Source
 lazy from checks.base.exceptions import ExceptedSources, Issue, RuleId
 lazy from checks.base.guidance import Guided
@@ -32,7 +34,7 @@ class Findings(Protocol):
         snapshot: Snapshot,
         /,
         *,
-        parsed: Mapping[str, Source],
+        parsed: ReadableMapping[str, Source],
     ) -> Iterable[Issue]: ...
 
 
@@ -106,15 +108,32 @@ class Formats(Protocol):
 
 
 @final
-@record
+@stateful
 class Formatter:
     pin: PinName
     configs: FrozenList[str]
     format: Formats
 
+    def _bindings(self) -> FrozenList[object]:
+        return FrozenList((
+            self.pin,
+            self.configs,
+            self.format,
+        ))
+
+    @override
+    def __eq__(self, other: object) -> bool:
+        if isinstance(other, Formatter):
+            return self._bindings() == other._bindings()
+        return NotImplemented
+
+    @override
+    def __hash__(self) -> int:
+        return hash(self._bindings())
+
 
 @final
-@record
+@stateful
 class Readers:
     parse: Parse
     findings: Findings
@@ -126,19 +145,44 @@ def no_packages(_context: Context) -> FrozenList[str]:
 
 
 @final
-@record
+@stateful
 class Package:
     language: str
     files: Files
     tools: ToolsOf
     checks: Callable[[Context], FrozenList[Check]]
     toolchain: Callable[[Context], str]
-    packages: Callable[[Context], FrozenList[str]] = no_packages
+    packages: Callable[[Context], Iterable[str]] = no_packages
     unready: Unready = always_ready
-    command_check_packages: bool = False
+    command_check_scope: CommandCheckScope = WholeProject()
     teaching: Callable[[str], Teaching] = untaught
     cores: Cores = coreless
     formatter: Formatter | None = None
+
+    def _bindings(self) -> FrozenList[object]:
+        return FrozenList((
+            self.language,
+            self.files,
+            self.tools,
+            self.checks,
+            self.toolchain,
+            self.packages,
+            self.unready,
+            self.command_check_scope,
+            self.teaching,
+            self.cores,
+            self.formatter,
+        ))
+
+    @override
+    def __eq__(self, other: object) -> bool:
+        if isinstance(other, Package):
+            return self._bindings() == other._bindings()
+        return NotImplemented
+
+    @override
+    def __hash__(self) -> int:
+        return hash(self._bindings())
 
 
 type Loader = Callable[[], Result[Package, Malformed]]
@@ -164,7 +208,7 @@ def loaded(point: EntryPoint) -> Result[Package, Malformed]:
     return declared(point.load(), source=point.value)
 
 
-def languages() -> FrozenOrderedDict[str, Loader]:
+def languages() -> OrderedMapping[str, Loader]:
     def by_name(point: metadata.EntryPoint) -> str:
         return point.name
 
@@ -175,7 +219,7 @@ def languages() -> FrozenOrderedDict[str, Loader]:
 
 
 @final
-@record
+@stateful
 class Run:
     package: Package
     selection: Selection
@@ -187,5 +231,5 @@ class Run:
     environment: FrozenOrderedDict[str, str]
     languages: FrozenOrderedDict[str, Files]
     test_env: FrozenList[str] = field(default_factory=FrozenList)
-    test_files: FrozenList[str] = field(default_factory=FrozenList)
+    test_file_variables: FrozenList[str] = field(default_factory=FrozenList)
     test_trees: FrozenList[str] = field(default_factory=FrozenList)

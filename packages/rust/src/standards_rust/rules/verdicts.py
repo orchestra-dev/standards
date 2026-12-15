@@ -1,12 +1,20 @@
 from dataclasses import replace
+from enum import Enum
 from typing import Final, assert_never
-lazy from collections.abc import Sequence
 
 from checks.base.values import Failed, Flaky, Passed, Reason, Skipped, Verdict
-from std.collections import FrozenList, FrozenOrderedDict
+from std.collections import FrozenList, FrozenOrderedDict, ReadableSequence
 lazy from checks.base.values import Finding
+lazy from std.collections import OrderedMapping
 
+from standards_rust.rules.evidence import NextestStability
 from standards_rust.rules.layering import Layers
+
+
+class RunCompletion(Enum):
+    COMPLETE = "complete"
+    INCOMPLETE = "incomplete"
+
 
 LIBRARY_CHECKS: Final = FrozenList(("core", "api"))
 NO_LIBRARIES: Final = Verdict(
@@ -26,13 +34,13 @@ def libraries_of(layered: Layers | Verdict) -> FrozenList[str]:
     return layered.libraries if isinstance(layered, Layers) else FrozenList()
 
 
-def every(verdict: Verdict) -> FrozenOrderedDict[str, Verdict]:
+def every(verdict: Verdict) -> OrderedMapping[str, Verdict]:
     return FrozenOrderedDict((check, verdict) for check in LIBRARY_CHECKS)
 
 
 def library_verdicts(
     layered: Layers | Verdict,
-) -> FrozenOrderedDict[str, Verdict]:
+) -> OrderedMapping[str, Verdict]:
     if isinstance(layered, Verdict):
         return every(layered)
     if layered.problem is not None:
@@ -51,15 +59,17 @@ def unstarted(log: str) -> Verdict:
 
 
 def nextest_verdict(
-    findings: Sequence[Finding],
+    findings: ReadableSequence[Finding],
     *,
     stale: Verdict,
-    retried: bool,
+    stability: NextestStability,
 ) -> Verdict:
     match stale.status:
         case Passed():
             return Verdict(
-                status=Flaky() if retried else Passed(),
+                status=Flaky()
+                if stability is NextestStability.FLAKY
+                else Passed(),
                 findings=FrozenList(findings),
             )
         case Failed() | Flaky() | Skipped():

@@ -1,4 +1,5 @@
 from dataclasses import replace
+from enum import Enum, auto
 from pathlib import Path
 from re import fullmatch
 from sys import executable
@@ -19,7 +20,7 @@ from librarian.shell.infrastructure.outcome_notes.transport import (
 )
 from pygit2 import Oid
 from std.collections import FrozenList, FrozenOrderedDict
-from std.record import record
+from std.record import stateful
 from std.result import Err
 lazy from librarian.shell.infrastructure.outcome_notes.plans import OutcomePlan
 
@@ -40,13 +41,18 @@ lazy from checks.runtime.runner import Conclude
 lazy from checks.runtime.shell import Shell
 
 
+class StartingCheckout(Enum):
+    CLEAN = auto()
+    DIRTY = auto()
+
+
 @final
-@record
+@stateful
 class Publication:
     repository: Repository
     commit: str
     number: int | None
-    initially_clean: bool
+    starting_checkout: StartingCheckout
 
 
 class PlanAt(Protocol):
@@ -146,7 +152,11 @@ def publication_at(shell: Shell, *, mode: Mode) -> Publication | None:
         repository=repo.value,
         commit=commit,
         number=scope.number,
-        initially_clean=clean_commit(shell, commit=commit),
+        starting_checkout=(
+            StartingCheckout.CLEAN
+            if clean_commit(shell, commit=commit)
+            else StartingCheckout.DIRTY
+        ),
     )
 
 
@@ -219,7 +229,7 @@ def publishing(
             "checks run: outcomes remain local because origin outcomes are unavailable\n"
         )
         return status
-    if not found.initially_clean or not clean_commit(
+    if found.starting_checkout is StartingCheckout.DIRTY or not clean_commit(
         shell, commit=found.commit
     ):
         _ = shell.tell(

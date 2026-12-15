@@ -1,18 +1,27 @@
 from json import dumps
 from typing import Final
-lazy from collections.abc import Mapping, Sequence
 
 import pytest
 from checks.base.schema import EMPTY_MAPPING
 from standards_testkit.fixes import assert_findings_name_the_fix
 from standards_testkit.helpers import entry, load
-from std.collections import FrozenList, FrozenOrderedDict
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    ReadableMapping,
+    ReadableSequence,
+)
 from std.result import Ok
-from std.schema import JsonValue
+from std.schema import FrozenJsonValue
 
 from standards_rust.languages.payloads import effects
 from standards_rust.rules.api import documents
-from standards_rust.rules.rustdoc import FunctionPointer, TraitObject
+from standards_rust.rules.rustdoc import (
+    FunctionPointer,
+    TraitObject,
+)
+from standards_rust.rules.verdicts import RunCompletion
+from tests.cases import FunctionKind
 from tests.texts import api_run, read_metadata
 
 ONLY_DATA: Final = (
@@ -45,7 +54,7 @@ PATHS: Final = FrozenOrderedDict.of({
 })
 
 
-def pointer() -> Mapping[str, object]:
+def pointer() -> FrozenOrderedDict[str, object]:
     return FrozenOrderedDict.of({"function_pointer": EMPTY_MAPPING})
 
 
@@ -74,7 +83,7 @@ def dyn(*traits: str) -> object:
     })
 
 
-def generics(*params: object, where: Sequence[object] = ()) -> object:
+def generics(*params: object, where: ReadableSequence[object] = ()) -> object:
     return FrozenOrderedDict.of({
         "params": FrozenList(params),
         "where_predicates": FrozenList(where),
@@ -100,10 +109,10 @@ def span(line: int, filename: str = "core/src/lib.rs") -> object:
 def function(
     name: str,
     at: object,
-    inputs: Sequence[object] = (),
+    inputs: ReadableSequence[object] = (),
     types: object = None,
     *,
-    is_async: bool = False,
+    kind: FunctionKind = FunctionKind.SYNC,
 ) -> object:
     signature = FrozenOrderedDict.of({
         "inputs": FrozenList(FrozenList(("x", kind)) for kind in inputs),
@@ -112,7 +121,9 @@ def function(
     details = FrozenOrderedDict.of({
         "sig": signature,
         "generics": types or generics(),
-        "header": FrozenOrderedDict.of({"is_async": is_async}),
+        "header": FrozenOrderedDict.of({
+            "is_async": kind is FunctionKind.ASYNC
+        }),
     })
     return FrozenOrderedDict.of({
         "crate_id": 0,
@@ -133,7 +144,7 @@ def item(name: str | None, line: int, **inner: object) -> object:
 
 def implementation(
     line: int,
-    items: Sequence[str] = (),
+    items: ReadableSequence[str] = (),
     **details: object,
 ) -> object:
     return item(
@@ -147,7 +158,7 @@ def implementation(
     )
 
 
-def document(index: Mapping[str, object], version: int = 61) -> str:
+def document(index: ReadableMapping[str, object], version: int = 61) -> str:
     return dumps(
         FrozenOrderedDict.of({
             "format_version": version,
@@ -203,11 +214,11 @@ DOC: Final = "C:/work/target/doc/demo_core.json"
 
 
 def check(
-    index: Mapping[str, object],
+    index: ReadableMapping[str, object],
     exceptions: str = "",
     version: int = 61,
     *,
-    completed: bool = True,
+    completed: RunCompletion = RunCompletion.COMPLETE,
 ) -> FrozenList[str]:
     outcome = api_run(
         (document(index, version),),
@@ -300,7 +311,7 @@ def test_every_way_to_hand_the_core_an_effect() -> None:
         ),
         "22": function("callback", span(7), FrozenList((callback,))),
         "23": function("pointer", span(8), FrozenList((pointer(),))),
-        "24": function("later", span(9), is_async=True),
+        "24": function("later", span(9), kind=FunctionKind.ASYNC),
         "25": function(
             "lines",
             span(10),
@@ -373,19 +384,20 @@ def test_an_unknown_trait_without_a_path_is_named_unknown() -> None:
 
 
 def test_only_types_outside_function_pointers_are_decoded() -> None:
-    traits: JsonValue = FrozenOrderedDict.of({"traits": FrozenList()})
-    inside: JsonValue = FrozenOrderedDict.of({
-        "function_pointer": FrozenOrderedDict.of({
-            "sig": FrozenOrderedDict.of({
-                "inputs": FrozenList((
-                    FrozenOrderedDict.of({"dyn_trait": traits}),
-                )),
-            }),
-        }),
-    })
+    traits = FrozenOrderedDict[str, FrozenJsonValue]((
+        ("traits", FrozenList[FrozenJsonValue]()),
+    ))
+    trait = FrozenOrderedDict[str, FrozenJsonValue]((("dyn_trait", traits),))
+    signature = FrozenOrderedDict[str, FrozenJsonValue]((
+        ("inputs", FrozenList((trait,))),
+    ))
+    pointer = FrozenOrderedDict[str, FrozenJsonValue]((("sig", signature),))
+    inside = FrozenOrderedDict[str, FrozenJsonValue]((
+        ("function_pointer", pointer),
+    ))
     assert FrozenList(effects(inside)) == (Ok(FunctionPointer()),)
     assert FrozenList(
-        effects([FrozenOrderedDict.of({"dyn_trait": traits}), inside]),
+        effects(FrozenList[FrozenJsonValue]((trait, inside))),
     ) == (Ok(TraitObject(traits=FrozenList())), Ok(FunctionPointer()))
 
 
@@ -548,9 +560,9 @@ def test_an_api_exception_stays_live_until_the_last_match_disappears() -> None:
         next(reversed(check(EMPTY_MAPPING, entries, version=62)))
         == "Found 1 issues"
     )
-    assert check(EMPTY_MAPPING, entries, completed=False) == (
-        "All checks passed",
-    )
+    assert check(
+        EMPTY_MAPPING, entries, completed=RunCompletion.INCOMPLETE
+    ) == ("All checks passed",)
     assert check(EMPTY_MAPPING) == ("All checks passed",)
 
 

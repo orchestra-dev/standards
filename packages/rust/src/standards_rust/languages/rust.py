@@ -1,10 +1,10 @@
 from dataclasses import replace
 from functools import partial
 from os import fdopen
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from tempfile import mkdtemp, mkstemp
 from typing import Final, Protocol
-lazy from collections.abc import Mapping, Sequence
+lazy from collections.abc import Iterable, Iterator
 
 from checks.base.exceptions import FLAKY
 from checks.base.git_index import listed
@@ -21,6 +21,7 @@ from checks.languages.judging import (
 )
 from checks.languages.shared import (
     SCC,
+    ItemMatching,
     Scan,
     Standard,
     duplication,
@@ -34,7 +35,18 @@ from checks.languages.shared import (
     volume,
     written_in,
 )
-from checks.plan.declaration import Check, Command, ProgramLookup, Rule, Whole
+from checks.plan.command_checks import NamedPackages
+from checks.plan.declaration import (
+    Check,
+    CheckOptions,
+    Command,
+    JobAllocation,
+    ProgramLookup,
+    Rule,
+    Timing,
+    Toolchain,
+    Whole,
+)
 from checks.plan.tools import Tool
 from checks.plan.verdicts import FAILED, NOT_STARTED, exited
 from checks.runtime import schemas
@@ -43,13 +55,20 @@ from checks.runtime.markup import decode_xml
 from checks.runtime.package import Package, Readers, Teaching
 from checks.runtime.process import appended, captured, invoked
 from checks.runtime.runner import log_of
-from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    FrozenOrderedSet,
+    ReadableMapping,
+    ReadableSequence,
+)
 from std.result import Err, Ok, Result, collected
 from std.schema import Malformed
 lazy from checks.base.exceptions import Exceptions
 lazy from checks.base.markup import XmlElement
 lazy from checks.base.schema import Wanted
 lazy from checks.plan.declaration import Context
+lazy from std.collections import OrderedMapping
 
 import standards_rust.rules.cargo
 from standards_rust.languages import profiles
@@ -101,6 +120,7 @@ from standards_rust.rules.cargo_commands import (
     NEXTEST,
     PROPTEST,
     PROPTEST_CASES,
+    SourceLocation,
     install_fix,
     library_file,
     mutants_flags,
@@ -108,7 +128,7 @@ from standards_rust.rules.cargo_commands import (
     wraps_sccache,
 )
 from standards_rust.rules.catalog import RUST_CODE, UNUSED_PUBLIC, allowed_macro
-from standards_rust.rules.clippy import rendered
+from standards_rust.rules.clippy import ClippyScope, rendered
 from standards_rust.rules.config import (
     BANS,
     declares_lints,
@@ -141,6 +161,7 @@ from standards_rust.rules.tool_output import (
 )
 from standards_rust.rules.unused_public import NO_CARGO, rooted_libraries
 from standards_rust.rules.verdicts import (
+    RunCompletion,
     libraries_of,
     library_verdicts,
     nextest_verdict,
@@ -167,7 +188,7 @@ STANDARD_POLICY: Final = Standard(
 NO_EXTRA: Final = FrozenOrderedDict[str, str]()
 
 
-def known(wanted: Sequence[Wanted]) -> Records:
+def known(wanted: Iterable[Wanted]) -> Records:
     return schemas.known(DECODERS, wanted=wanted)
 
 
@@ -234,7 +255,7 @@ def tools(
     return Ok(rust_tools(project))
 
 
-def existing(context: Context, *, names: Sequence[str]) -> str | None:
+def existing(context: Context, *, names: Iterable[str]) -> str | None:
     return next(
         (name for name in names if Path(context.project, name).exists()),
         None,
@@ -282,7 +303,7 @@ def toolchain(context: Context) -> str:
 def environment(
     context: Context,
     *,
-    extra: Mapping[str, str] = NO_EXTRA,
+    extra: ReadableMapping[str, str] = NO_EXTRA,
 ) -> FrozenOrderedDict[str, str]:
     current = context.environment
     if (
@@ -292,7 +313,7 @@ def environment(
         )
         is None
     ):
-        return FrozenOrderedDict.of(extra)
+        return FrozenOrderedDict(extra.items())
     _ = invoked(context, argv=("sccache", "--start-server"))
     return FrozenOrderedDict.of({"RUSTC_WRAPPER": "sccache", **extra})
 
@@ -309,7 +330,7 @@ def layers(context: Context) -> Layers:
     )
 
 
-def rustfmt(context: Context, *, flags: Sequence[str] = ()) -> Command:
+def rustfmt(context: Context, *, flags: Iterable[str] = ()) -> Command:
     options = (
         ()
         if existing(context, names=RUSTFMT_CONFIGS)
@@ -327,7 +348,7 @@ def rustfmt(context: Context, *, flags: Sequence[str] = ()) -> Command:
 def standard_unless(
     context: Context,
     *,
-    names: Sequence[str],
+    names: Iterable[str],
     name: str,
 ) -> FrozenList[str]:
     if existing(context, names=names):
@@ -335,18 +356,18 @@ def standard_unless(
     return FrozenList((Path(context.standards, CONFIG, name).as_posix(),))
 
 
-def lint_standards(context: Context) -> FrozenList[str]:
+def lint_standards(context: Context) -> Iterator[str]:
     manifest = decode_manifest(read(context.project, path=MANIFEST) or "")
     own = isinstance(manifest, Ok) and declares_lints(manifest.value)
     fragment = Path(context.standards, CONFIG, "Cargo.fragment.toml")
     config = existing(context, names=CLIPPY_CONFIGS)
-    return FrozenList(
-        path.as_posix()
-        for path in (
+    return map(
+        Path.as_posix,
+        (
             *(() if own else (fragment,)),
             Path(context.standards, CLIPPY_STANDARD),
             *((Path(context.project, config),) if config else ()),
-        )
+        ),
     )
 
 
@@ -380,7 +401,7 @@ def rewritten(target: Path, *, data: bytes) -> None:
 def configured(
     context: Context,
     *,
-    layer: str,
+    scope: ClippyScope,
     folder: Path,
 ) -> Result[None, Malformed]:
     standard = Path(context.standards, CLIPPY_STANDARD)
@@ -392,7 +413,7 @@ def configured(
     wanted = decode_clippy(text_at(standard))
     if isinstance(wanted, Err):
         return Err(wanted.error)
-    config = rendered(based.value, standard=wanted.value, core=layer == "core")
+    config = rendered(based.value, standard=wanted.value, scope=scope)
     folder.mkdir(parents=True, exist_ok=True)
     rewritten(folder / "clippy.toml", data=config.encode())
     return Ok(None)
@@ -414,9 +435,9 @@ def credited(
     context: Context,
     *,
     check: str,
-    selected: Sequence[str],
+    selected: ReadableSequence[str],
     checked: Verdict | None = None,
-    undocumented: Sequence[str] = (),
+    undocumented: Iterable[str] = (),
 ) -> FrozenList[str]:
     metadata = metadata_of(context)
     if isinstance(metadata, Err):
@@ -445,7 +466,7 @@ CLIPPY_UNRUN: Final = Reason(text="Clippy could not verify this crate")
 def lint_unrun(
     context: Context,
     *,
-    records: Sequence[Artifact | CompilerMessage],
+    records: ReadableSequence[Artifact | CompilerMessage],
     checked: Verdict,
 ) -> FrozenOrderedDict[str, Reason]:
     snapshot = context.snapshot
@@ -472,13 +493,13 @@ def lint_unrun(
     )
 
 
-def linted(context: Context, *, selected: Sequence[str]) -> Verdict:
+def linted(context: Context, *, selected: ReadableSequence[str]) -> Verdict:
     folder = Path(context.logs, "lint")
     report = Path(context.logs, "lint.jsonl")
     flags = lints(context)
     if isinstance(flags, Err):
         return undecoded(context, check="lint", error=flags.error)
-    unconfigured = configured(context, layer="lint", folder=folder)
+    unconfigured = configured(context, scope=ClippyScope.LINT, folder=folder)
     if isinstance(unconfigured, Err):
         return undecoded(context, check="lint", error=unconfigured.error)
     status = captured(
@@ -515,7 +536,9 @@ def linted(context: Context, *, selected: Sequence[str]) -> Verdict:
         check="lint",
         checked=Verdict(status=Passed(), findings=found),
         selected=selected,
-        completed=status == 0,
+        completed=RunCompletion.COMPLETE
+        if status == 0
+        else RunCompletion.INCOMPLETE,
     )
     return replace(
         judged,
@@ -528,10 +551,12 @@ def outcome_of(
     *,
     check: str,
     checked: Verdict,
-    selected: Sequence[str],
-    completed: bool,
+    selected: ReadableSequence[str],
+    completed: RunCompletion,
 ) -> Verdict:
-    if completed and isinstance(checked.status, Passed):
+    if completed is RunCompletion.COMPLETE and isinstance(
+        checked.status, Passed
+    ):
         return checked
     return batch_failed(
         context,
@@ -546,8 +571,8 @@ def batch_failed(
     *,
     check: str,
     checked: Verdict,
-    selected: Sequence[str],
-    undocumented: Sequence[str] = (),
+    selected: ReadableSequence[str],
+    undocumented: Iterable[str] = (),
 ) -> Verdict:
     return Verdict(
         status=Failed(),
@@ -575,12 +600,12 @@ def targeted(log: str, *, status: int) -> Verdict | None:
 def cored(
     context: Context,
     *,
-    libraries: Sequence[str],
-    selected: Sequence[str],
+    libraries: Iterable[str],
+    selected: ReadableSequence[str],
 ) -> Verdict:
     checkout = sha256(Path(context.project).resolve().as_posix().encode())
     folder = cache_root(context.environment) / "clippy" / checkout / "core"
-    unconfigured = configured(context, layer="core", folder=folder)
+    unconfigured = configured(context, scope=ClippyScope.CORE, folder=folder)
     if isinstance(unconfigured, Err):
         return undecoded(context, check="core", error=unconfigured.error)
     log = log_of(context, name="core")
@@ -622,7 +647,9 @@ def cored(
             context,
             messages=messages,
             tracked=tracked,
-            completed=not status,
+            completed=RunCompletion.COMPLETE
+            if not status
+            else RunCompletion.INCOMPLETE,
         ),
     )
     return outcome_of(
@@ -630,7 +657,9 @@ def cored(
         check="core",
         checked=checked,
         selected=selected,
-        completed=not status,
+        completed=RunCompletion.COMPLETE
+        if not status
+        else RunCompletion.INCOMPLETE,
     )
 
 
@@ -638,8 +667,8 @@ def core_outcome(
     context: Context,
     *,
     messages: Path,
-    tracked: Sequence[str],
-    completed: bool,
+    tracked: ReadableSequence[str],
+    completed: RunCompletion,
 ) -> Result[Outcome, Malformed]:
     root = context.project
     metadata = metadata_of(context)
@@ -669,8 +698,8 @@ def core_outcome(
 def api_of(
     context: Context,
     *,
-    built: Sequence[str],
-    completed: bool,
+    built: ReadableSequence[str],
+    completed: RunCompletion,
 ) -> Result[Outcome, Malformed]:
     root = context.project
     metadata = metadata_of(context)
@@ -690,7 +719,7 @@ def api_of(
 def documented(
     context: Context,
     *,
-    environ: Mapping[str, str],
+    environ: ReadableMapping[str, str],
     library: str,
     check: str = "api",
 ) -> int:
@@ -724,8 +753,8 @@ def documented(
 def apis(
     context: Context,
     *,
-    libraries: Sequence[str],
-    selected: Sequence[str],
+    libraries: ReadableSequence[str],
+    selected: ReadableSequence[str],
 ) -> Verdict:
     environ = environment(context)
     statuses = FrozenOrderedDict(
@@ -735,21 +764,25 @@ def apis(
     if NOT_STARTED in statuses.values():
         return NO_CARGO
     built = FrozenList(name for name, status in statuses.items() if not status)
-    completed = len(built) == len(libraries)
+    completed = (
+        RunCompletion.COMPLETE
+        if len(built) == len(libraries)
+        else RunCompletion.INCOMPLETE
+    )
     if not built:
         return outcome_of(
             context,
             check="api",
             checked=Verdict(status=Failed()),
             selected=selected,
-            completed=False,
+            completed=RunCompletion.INCOMPLETE,
         )
     checked = ruled(
         context,
         check="api",
         judge=partial(api_of, context, built=built, completed=completed),
     )
-    undocumented = unfinished(statuses)
+    undocumented = FrozenList(unfinished(statuses))
     if not undocumented and isinstance(checked.status, Passed):
         return checked
     return batch_failed(
@@ -779,7 +812,7 @@ def listed_flaky(
     *,
     check: str,
     config: Path,
-    globs: Sequence[str],
+    globs: Iterable[str],
 ) -> Verdict:
     junit = Path(context.logs, f"{check}.junit.xml")
     reports = FrozenList(
@@ -820,7 +853,7 @@ def flaked(
     context: Context,
     *,
     junit: Path,
-    reports: Sequence[tuple[str, Path]],
+    reports: Iterable[tuple[str, Path]],
 ) -> Result[Outcome, Malformed]:
     root = context.project
     listings = FrozenOrderedDict(
@@ -855,7 +888,7 @@ def nextested(
     context: Context,
     *,
     check: str,
-    selected: Sequence[str],
+    selected: ReadableSequence[str],
 ) -> Verdict:
     absent = installed(context, TESTER)
     if absent is not None:
@@ -895,7 +928,7 @@ def nextested(
         if globs
         else PASSED
     )
-    return nextest_verdict(run.findings, stale=stale, retried=run.flaky)
+    return nextest_verdict(run.findings, stale=stale, stability=run.stability)
 
 
 def doctested(context: Context) -> Verdict:
@@ -926,16 +959,16 @@ def subfolders(child: Path) -> FrozenList[Path]:
     return FrozenList() if child.is_symlink() else children_of(child)
 
 
-def holds_library(child: Path, *, sourced: bool) -> bool:
-    inner = sources_below(child.name, sourced=sourced)
-    return library_file(child.name, sourced=sourced) or any(
-        holds_library(found, sourced=inner) for found in subfolders(child)
+def holds_library(child: Path, *, location: SourceLocation) -> bool:
+    inner = sources_below(child.name, location=location)
+    return library_file(child.name, location=location) or any(
+        holds_library(found, location=inner) for found in subfolders(child)
     )
 
 
 def has_library(context: Context) -> bool:
     return any(
-        holds_library(child, sourced=False)
+        holds_library(child, location=SourceLocation.OUTSIDE_SOURCE_TREE)
         for child in children_of(Path(context.project))
         if child.name != "target"
     )
@@ -972,7 +1005,7 @@ def mutation_outcome(
 def mutants_run(
     context: Context,
     *,
-    options: Sequence[str],
+    options: Iterable[str],
 ) -> Verdict:
     log = log_of(context, name="mutation")
     output = Path(mkdtemp(prefix="mutation.", dir=context.logs))
@@ -1003,7 +1036,7 @@ def mutants_run(
     )
 
 
-def mutated(context: Context, *, selected: Sequence[str]) -> Verdict:
+def mutated(context: Context, *, selected: ReadableSequence[str]) -> Verdict:
     absent = installed(context, MUTANTS, TESTER)
     if absent is not None:
         return absent
@@ -1024,13 +1057,13 @@ def unused_dependencies(context: Context) -> Verdict:
     return Verdict(status=Passed() if status == 0 else Failed())
 
 
-def analyzer_of(context: Context) -> FrozenList[str]:
-    return FrozenList(
+def analyzer_of(context: Context) -> Iterator[str]:
+    return (
         word.replace("cargo", "rust-analyzer") for word in cargo_of(context)
     )
 
 
-def indexed(context: Context, *, libraries: Sequence[str]) -> int:
+def indexed(context: Context, *, libraries: ReadableSequence[str]) -> int:
     if not libraries:
         return 0
     settings = Path(context.logs, "rust-analyzer.json")
@@ -1054,8 +1087,8 @@ def indexed(context: Context, *, libraries: Sequence[str]) -> int:
 def public_documents(
     context: Context,
     *,
-    libraries: Sequence[str],
-) -> FrozenOrderedDict[str, int]:
+    libraries: Iterable[str],
+) -> OrderedMapping[str, int]:
     environ = environment(context)
     return FrozenOrderedDict(
         (
@@ -1081,8 +1114,8 @@ def public_of(
     context: Context,
     *,
     metadata: CargoMetadata,
-    built: Sequence[str],
-    completed: bool,
+    built: Iterable[str],
+    completed: RunCompletion,
 ) -> Result[Outcome, Malformed]:
     root = context.project
     documents = FrozenOrderedDict(
@@ -1162,7 +1195,9 @@ def unused_public_items(context: Context) -> Verdict:
             context,
             metadata=metadata.value,
             built=built,
-            completed=len(built) == len(libraries),
+            completed=RunCompletion.COMPLETE
+            if len(built) == len(libraries)
+            else RunCompletion.INCOMPLETE,
         ),
     )
     return unused_public.settled(checked, statuses=statuses)
@@ -1174,8 +1209,8 @@ class LibraryStep(Protocol):
         context: Context,
         /,
         *,
-        libraries: Sequence[str],
-        selected: Sequence[str],
+        libraries: ReadableSequence[str],
+        selected: ReadableSequence[str],
     ) -> Verdict: ...
 
 
@@ -1213,30 +1248,32 @@ def rule_check(
     )
 
 
-def core_scan(context: Context, *, files: Sequence[str]) -> Scan | Verdict:
+def core_scan(
+    context: Context, *, files: ReadableSequence[str]
+) -> Scan | Verdict:
     metadata = metadata_of(context)
     if isinstance(metadata, Err):
         return undecoded(context, check="rules", error=metadata.error)
+    libraries = core_crates.libraries(metadata.value)
     return Scan(
         config=Path(context.standards, RULES_CORE_CONFIG).as_posix(),
-        files=core_crates.core_files(
-            core_crates.libraries(metadata.value),
-            files=files,
+        files=FrozenList(
+            map(PurePosixPath, core_crates.core_files(libraries, files=files))
         ),
-        names_items=False,
+        item_matching=ItemMatching.UNNAMED,
     )
 
 
 def rule_scans(context: Context) -> FrozenList[Scan] | Verdict:
-    files = written_in(context, language="rust")
+    files = FrozenList(written_in(context, language="rust"))
     core = core_scan(context, files=files)
     if isinstance(core, Verdict):
         return core
     return FrozenList((
         Scan(
             config=Path(context.standards, RULES_CONFIG).as_posix(),
-            files=files,
-            names_items=True,
+            files=FrozenList(map(PurePosixPath, files)),
+            item_matching=ItemMatching.NAMED,
         ),
         core,
     ))
@@ -1316,7 +1353,7 @@ def checks(context: Context) -> FrozenList[Check]:
             run=rustfmt(context, flags=("--check",)),
             checkers=checkers_of(rustfmt),
             units=FORMAT,
-            toolchain=True,
+            options=CheckOptions(toolchain=Toolchain.PINNED),
             shipped=standard_unless(
                 context,
                 names=RUSTFMT_CONFIGS,
@@ -1329,8 +1366,8 @@ def checks(context: Context) -> FrozenList[Check]:
             run=linted,
             checkers=checkers_of(linted),
             units=LINT,
-            toolchain=True,
-            shipped=lint_standards(context),
+            options=CheckOptions(toolchain=Toolchain.PINNED),
+            shipped=FrozenList(lint_standards(context)),
         ),
         *(
             rule_check(
@@ -1347,8 +1384,9 @@ def checks(context: Context) -> FrozenList[Check]:
             checkers=checkers_of(nextested),
             units=CRATES,
             tools=FrozenList(("NEXTEST",)),
-            parallel=True,
-            toolchain=True,
+            options=CheckOptions(
+                jobs=JobAllocation.SHARED, toolchain=Toolchain.PINNED
+            ),
         ),
         *(
             (
@@ -1357,8 +1395,9 @@ def checks(context: Context) -> FrozenList[Check]:
                     run=Whole(run=doctested),
                     checkers=checkers_of(doctested),
                     units=CRATES,
-                    parallel=True,
-                    toolchain=True,
+                    options=CheckOptions(
+                        jobs=JobAllocation.SHARED, toolchain=Toolchain.PINNED
+                    ),
                 ),
             )
             if has_library(context)
@@ -1375,9 +1414,11 @@ def checks(context: Context) -> FrozenList[Check]:
                 names=(".cargo/mutants.toml",),
                 name="mutants.toml",
             ),
-            parallel=True,
-            measure=True,
-            toolchain=True,
+            options=CheckOptions(
+                jobs=JobAllocation.SHARED,
+                timing=Timing.REPORT,
+                toolchain=Toolchain.PINNED,
+            ),
         ),
         Check(
             name="unused-dependencies",
@@ -1389,7 +1430,7 @@ def checks(context: Context) -> FrozenList[Check]:
             name=UNUSED_PUBLIC,
             run=Whole(run=unused_public_items),
             checkers=checkers_of(unused_public_items),
-            toolchain=True,
+            options=CheckOptions(toolchain=Toolchain.PINNED),
         ),
         duplication(context, formats="rust"),
         volume("rs"),
@@ -1412,11 +1453,11 @@ def checks(context: Context) -> FrozenList[Check]:
     )
 
 
-def workspace_packages(context: Context) -> FrozenList[str]:
+def workspace_packages(context: Context) -> Iterator[str]:
     metadata = metadata_of(context)
     if isinstance(metadata, Err):
-        return FrozenList()
-    return FrozenList(package.name for package in workspace(metadata.value))
+        return iter(())
+    return (package.name for package in workspace(metadata.value))
 
 
 GUIDED: Final = FrozenOrderedDict.of({
@@ -1446,6 +1487,6 @@ LANGUAGE: Final = Package(
     checks=checks,
     toolchain=toolchain,
     packages=workspace_packages,
-    command_check_packages=True,
+    command_check_scope=NamedPackages(),
     teaching=taught,
 )

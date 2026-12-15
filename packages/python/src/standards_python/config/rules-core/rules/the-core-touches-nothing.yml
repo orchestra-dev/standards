@@ -51,6 +51,33 @@ utils:
           stopBy: end
           kind: identifier
           pattern: $NAME
+  hash-method:
+    kind: function_definition
+    all:
+      - has: { field: name, regex: "^__hash__$" }
+      - has:
+          field: parameters
+          regex: '^\(self\)$'
+      - any:
+          - inside:
+              kind: block
+              inside: { kind: class_definition, field: body }
+          - inside:
+              kind: decorated_definition
+              inside:
+                kind: block
+                inside: { kind: class_definition, field: body }
+  hash-result:
+    regex: "^hash$"
+    inside:
+      kind: call
+      field: function
+      inside:
+        kind: return_statement
+        inside:
+          kind: block
+          inside: { matches: hash-method, field: body }
+
 rule:
   all:
     - kind: identifier
@@ -59,3 +86,4 @@ rule:
     - not: { matches: bound-here }
     - not: { matches: shadowed }
     - not: { matches: comprehended }
+    - not: { matches: hash-result }

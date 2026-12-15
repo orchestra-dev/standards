@@ -3,9 +3,16 @@ from dataclasses import field
 from itertools import chain
 from pathlib import PurePosixPath
 from typing import Final, final
-lazy from collections.abc import Iterator, Mapping, Sequence
+lazy from collections.abc import Iterator
 
-from std.collections import FrozenList, FrozenOrderedSet
+from std.collections import (
+    FrozenList,
+    FrozenOrderedSet,
+    Membership,
+    OrderedSequence,
+    ReadableMapping,
+    ReadableSequence,
+)
 from std.record import record
 from std.result import Err, Result
 from std.schema import Malformed
@@ -50,10 +57,10 @@ PART_KEY_NAMES: Final = ", ".join(f"`{key}`" for key in PART_KEYS)
 @record
 class Part:
     language: str
-    path: str
+    path: PurePosixPath
     checks: FrozenList[str] = field(default_factory=FrozenList)
     test_env: FrozenList[str] = field(default_factory=FrozenList)
-    test_files: FrozenList[str] = field(default_factory=FrozenList)
+    test_file_variables: FrozenList[str] = field(default_factory=FrozenList)
     test_trees: FrozenList[str] = field(default_factory=FrozenList)
 
 
@@ -71,7 +78,9 @@ class PartTable:
     path: PurePosixPath | None = None
     checks: FrozenList[str] | None = field(default_factory=FrozenList)
     test_env: FrozenList[str] | None = field(default_factory=FrozenList)
-    test_files: FrozenList[str] | None = field(default_factory=FrozenList)
+    test_file_variables: FrozenList[str] | None = field(
+        default_factory=FrozenList
+    )
     test_trees: FrozenList[str] | None = field(default_factory=FrozenList)
     unknown: FrozenList[str] = field(default_factory=FrozenList)
 
@@ -101,15 +110,15 @@ def language_problems(
     where: str,
     *,
     language: str | None,
-    languages: Sequence[str],
+    languages: ReadableSequence[str],
 ) -> Iterator[str]:
-    if language in languages:
+    if language is not None and language in languages:
         return
     names = " or ".join(f"`{name}`" for name in languages)
     yield f"{where} has no known language; fix: set `language` to {names}"
 
 
-def names(value: Sequence[str] | None) -> bool:
+def names(value: OrderedSequence[str] | None) -> bool:
     found = texts(value)
     return found is not None and all(NAME.fullmatch(name) for name in found)
 
@@ -123,7 +132,7 @@ def list_problems(where: str, *, fields: PartTable) -> Iterator[str]:
 
     for key, value in (
         (TEST_ENV, fields.test_env),
-        (TEST_FILES, fields.test_files),
+        (TEST_FILES, fields.test_file_variables),
         (TEST_TREES, fields.test_trees),
     ):
         found = texts(value)
@@ -138,7 +147,7 @@ def part_problems(
     where: str,
     *,
     fields: PartTable,
-    languages: Sequence[str],
+    languages: ReadableSequence[str],
 ) -> Iterator[str]:
     if unknown := unknown_keys(fields.unknown, known=PART_KEYS):
         yield unknown_problem(where, unknown=unknown, known=PART_KEY_NAMES)
@@ -155,10 +164,10 @@ def part_problems(
 def parse_part(fields: PartTable) -> Part:
     return Part(
         language=str(fields.language),
-        path=str(fields.path),
+        path=fields.path or PurePosixPath(),
         checks=texts(fields.checks) or FrozenList(),
         test_env=texts(fields.test_env) or FrozenList(),
-        test_files=texts(fields.test_files) or FrozenList(),
+        test_file_variables=texts(fields.test_file_variables) or FrozenList(),
         test_trees=texts(fields.test_trees) or FrozenList(),
     )
 
@@ -167,8 +176,8 @@ def entry_problems(
     index: int,
     *,
     fields: PartTable,
-    earlier: Sequence[str],
-    languages: Sequence[str],
+    earlier: Membership[PurePosixPath | None],
+    languages: ReadableSequence[str],
 ) -> FrozenList[str]:
     where = f"{CHECKS_TOML}: part {index + 1}"
     repeat = (
@@ -177,21 +186,21 @@ def entry_problems(
     )
     return FrozenList((
         *part_problems(where, fields=fields, languages=languages),
-        *((repeat,) if str(fields.path) in earlier else ()),
+        *((repeat,) if fields.path in earlier else ()),
     ))
 
 
 def load(
     document: Result[PartsFile, Malformed] | None,
     *,
-    languages: Sequence[str],
+    languages: ReadableSequence[str],
 ) -> Parts:
     if isinstance(document, Err):
         problem = f"{CHECKS_TOML}: {document.error.message}; fix: correct the TOML there"
         return Parts(entries=FrozenList(), problems=FrozenList((problem,)))
     data = document.value if document is not None else PartsFile()
     entries = FrozenList(entry or PartTable() for entry in data.parts)
-    paths = FrozenList(str(fields.path) for fields in entries)
+    paths = FrozenList(fields.path for fields in entries)
     checked = FrozenList(
         (
             fields,
@@ -219,7 +228,7 @@ def load(
 def coverage(
     loaded: Parts,
     *,
-    paths: Mapping[str, str],
+    paths: ReadableMapping[str, str],
     exceptions: Exceptions,
 ) -> Outcome:
     if loaded.problems:
@@ -229,7 +238,7 @@ def coverage(
     return part_coverage.checked(
         paths,
         parts=FrozenList(
-            Covering(language=part.language, path=PurePosixPath(part.path))
+            Covering(language=part.language, path=part.path)
             for part in loaded.entries
             if not part.checks
         ),
@@ -243,7 +252,9 @@ RERUN: Final = (
 )
 
 
-def failures(mode: Mode, *, statuses: Mapping[str, int]) -> FrozenList[str]:
+def failures(
+    mode: Mode, *, statuses: ReadableMapping[str, int]
+) -> FrozenList[str]:
     failed = FrozenList(path for path, status in statuses.items() if status)
     if not failed:
         return FrozenList()

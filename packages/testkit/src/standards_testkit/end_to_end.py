@@ -3,14 +3,14 @@ from os import defpath
 from pathlib import Path
 from sys import executable
 from typing import final
-lazy from collections.abc import Mapping
+lazy from collections.abc import Iterator
 
 from checks.base.schema import EMPTY_MAPPING
 from checks.plan import command_checks
 from checks.plan.declaration import Command
 from checks.runtime.process import SUBPROCESSES, logged
 from checks.runtime.stream import CheckLine
-from std.collections import FrozenList, FrozenOrderedDict
+from std.collections import FrozenList, FrozenOrderedDict, OrderedMapping
 from std.record import record
 
 from standards_testkit.helpers import decode_json, git_environment
@@ -23,8 +23,8 @@ class PartRun:
     checks: FrozenList[CheckLine]
     output: str
 
-    def outcome(self, check: str) -> FrozenList[str]:
-        return FrozenList(
+    def outcome(self, check: str) -> Iterator[str]:
+        return (
             result.status for result in self.checks if result.check == check
         )
 
@@ -39,7 +39,7 @@ def run_part(
     *checks: str,
     project: Path,
     mode: str = "run",
-    environment: Mapping[str, str] | None = None,
+    environment: OrderedMapping[str, str] | None = None,
 ) -> PartRun:
     named = ", ".join(f'"{check}"' for check in checks)
     declared = f'language = "{language}"\npath = "{project.name}"\n'

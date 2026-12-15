@@ -5,9 +5,10 @@ from os import pathsep
 from pathlib import Path
 from shutil import copytree
 from typing import Final, Unpack, final
-lazy from collections.abc import Callable, Mapping, Sequence
+lazy from collections.abc import Callable, Iterable, Iterator
 
 import pygit2
+from checks.base.globs import declared_globs
 from checks.base.sides import Files
 from checks.plan.declaration import Check, Finished, Invocation, Step, Tools
 from checks.runtime.package import Package, Run
@@ -16,8 +17,8 @@ from checks.runtime.runner import Host, Remote, run, synced
 from checks.runtime.stream import CheckLine, RunResult
 from checks.runtime.units import warmed
 from librarian.shell.infrastructure.notes import OBSERVED_WIRE
-from std.collections import FrozenList, FrozenOrderedDict
-from std.record import record
+from std.collections import FrozenList, FrozenOrderedDict, OrderedMapping
+from std.record import stateful
 from std.result import Ok, Result
 lazy from checks.base.sides import Language
 lazy from checks.plan.declaration import Context
@@ -32,7 +33,7 @@ from standards_testkit.worktrees import held, track
 
 
 @final
-@record
+@stateful
 class FakeLanguage:
     declared: FrozenList[Check]
     language: Language = "python"
@@ -142,7 +143,7 @@ def copied(template: Path, *, to: Path) -> Path:
 def packaged(fake: FakeLanguage) -> Package:
     return Package(
         language=fake.language,
-        files=Files(files=FrozenList(("**/*.py",)), tests=FrozenList()),
+        files=Files(files=declared_globs(("**/*.py",)), tests=FrozenList()),
         tools=fake.tools,
         checks=fake.checks,
         toolchain=fake.toolchain,
@@ -160,7 +161,7 @@ def started(
     *,
     fake: FakeLanguage,
     selection: Selection | None = None,
-    environment: Mapping[str, str] = NO_ENVIRONMENT,
+    environment: OrderedMapping[str, str] = NO_ENVIRONMENT,
 ) -> Run:
     return Run(
         package=packaged(fake),
@@ -200,10 +201,10 @@ def told(work: Path, *, status: int) -> Told:
 def run_fake(
     work: Path,
     *,
-    fake: FakeLanguage | Sequence[Check],
+    fake: FakeLanguage | Iterable[Check],
     selection: Selection | None = None,
     ceiling: int = 3600,
-    environment: Mapping[str, str] = NO_ENVIRONMENT,
+    environment: OrderedMapping[str, str] = NO_ENVIRONMENT,
 ) -> Told:
     given = (
         fake
@@ -238,16 +239,15 @@ def calls(work: Path) -> FrozenList[str]:
 OUTCOMES: Final = "refs/notes/librarian-outcomes"
 
 
-def texts(tree: pygit2.Tree) -> FrozenList[str]:
-    return FrozenList(
-        text
-        for entry in tree
-        for text in (
-            texts(entry)
-            if isinstance(entry, pygit2.Tree)
-            else (entry.peel(pygit2.Blob).data.decode(),)
-        )
-    )
+def texts(tree: pygit2.Tree) -> Iterator[str]:
+    def walk_texts(folder: pygit2.Tree) -> Iterator[str]:
+        for entry in folder:
+            if isinstance(entry, pygit2.Tree):
+                yield from walk_texts(entry)
+            else:
+                yield entry.peel(pygit2.Blob).data.decode()
+
+    return iter(FrozenList(walk_texts(tree)))
 
 
 def kind_of(line: str) -> str:

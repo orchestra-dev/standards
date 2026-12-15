@@ -1,4 +1,4 @@
-lazy from collections.abc import Sequence
+lazy from collections.abc import Iterable
 
 from checks.base.values import Verdict
 from checks.plan.declaration import Command, PerDefinition, Whole
@@ -10,8 +10,8 @@ def ran(
     check: Check,
     *,
     given: Context,
-    selected: Sequence[str] = (),
-    definitions: Sequence[Definition] = (),
+    selected: Iterable[str] = (),
+    definitions: Iterable[Definition] = (),
 ) -> Verdict:
     match check.run:
         case Command():

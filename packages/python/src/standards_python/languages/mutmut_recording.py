@@ -4,14 +4,19 @@ from os import pathsep
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import Final
-lazy from collections.abc import Sequence
+lazy from collections.abc import Iterable
 
 from checks.base.mutation import RecordedCoverage
 from checks.runtime.cache import cache_root
 from checks.runtime.git import worktree
 from checks.runtime.process import appended
 from librarian.core.grouping import group
-from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    FrozenOrderedSet,
+    ReadableCollection,
+)
 from std.decode import decoded_json
 from std.result import Ok
 lazy from checks.base.mutation import Candidate
@@ -63,8 +68,8 @@ def staging(parent: Path) -> TemporaryDirectory[str] | None:
 def recording_run(
     context: Context,
     *,
-    prefix: Sequence[str],
-    arguments: Sequence[str],
+    prefix: Iterable[str],
+    arguments: Iterable[str],
     log: str,
 ) -> int:
     stamp = coverage_context_stamp(context)
@@ -89,7 +94,7 @@ def recording_run(
 
 
 def recorded_coverage(
-    context: Context, candidates: Sequence[Candidate]
+    context: Context, candidates: ReadableCollection[Candidate]
 ) -> RecordedCoverage | None:
     stamp = coverage_context_stamp(context)
     if stamp is None:

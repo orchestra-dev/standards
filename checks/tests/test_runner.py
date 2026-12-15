@@ -1,10 +1,11 @@
 from dataclasses import replace
+from enum import Enum, auto
 from functools import partial
 from os import pathsep
 from pathlib import Path, PurePosixPath
 from sys import executable
 from typing import Final, final
-lazy from collections.abc import Mapping, Sequence
+lazy from collections.abc import Iterator
 
 import pygit2
 import pytest
@@ -33,11 +34,18 @@ from standards_testkit.runner import (
     told,
     write,
 )
-from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    FrozenOrderedSet,
+    ReadableMapping,
+    ReadableSequence,
+)
 from std.record import record
 from std.result import Ok, Result
 from std.schema import Malformed
 
+from checks.base.modules import module_name
 from checks.base.sides import Files
 from checks.base.values import (
     Failed,
@@ -45,6 +53,7 @@ from checks.base.values import (
     Flaky,
     Passed,
     Reason,
+    ScopeName,
     Skipped,
     Verdict,
 )
@@ -52,12 +61,16 @@ from checks.languages.shared import repository_checks
 from checks.plan.declaration import (
     Check,
     Checker,
+    CheckOptions,
     Command,
     Definition,
     Finished,
     Invocation,
+    JobAllocation,
+    MutationPrecision,
     PerDefinition,
     ProgramLookup,
+    Timing,
     Tools,
     UnreadableError,
     Whole,
@@ -135,7 +148,7 @@ def test_a_run_writes_a_result_for_each_check_and_one_for_the_run(
     found = run_fake(work, fake=(check("format"), check("lint", command=FAIL)))
     (passing,) = found.of("format")
     (failing,) = found.of("lint")
-    assert found.statuses() == (
+    assert FrozenList(found.statuses()) == (
         ("format", ".", "passed"),
         ("lint", ".", "failed"),
     )
@@ -143,19 +156,19 @@ def test_a_run_writes_a_result_for_each_check_and_one_for_the_run(
         language="python",
         kind="check",
         check="format",
-        scope=".",
+        scope=ScopeName("."),
         key=passing.key,
         status="passed",
         reason=None,
         logged=Logged(log=str(work / "logs/format.log"), seconds=1.0),
-        findings=[],
+        findings=FrozenList(),
     )
     assert failing.logged is not None
     assert failing.logged.log == str(work / "logs/lint.log")
     assert failing.key != passing.key
     assert found.run == RunResult(
         status="failed",
-        errors=[],
+        errors=FrozenList(),
         logs=str(work / "logs"),
         indexing=Indexing(refreshes=3, seconds=3.0),
     )
@@ -173,28 +186,36 @@ def test_a_recorded_pass_is_not_run_again(work: Path) -> None:
     assert not calls(work)
 
 
-@pytest.mark.parametrize(
-    ("checkout", "linked"),
-    [
-        ("home", False),
-        ("project/.standards", False),
-        ("project/.standards", True),
-    ],
-    ids=("sibling", "nested", "linked-worktree"),
-)
+class StandardsCheckout(Enum):
+    SIBLING = auto()
+    NESTED = auto()
+    LINKED_WORKTREE = auto()
+
+
+def with_standards_check(work: Path, *, home: Path) -> Run:
+    checker = Checker(module=module_name("standards"), qualname="lint")
+    lint = Check(name="lint", run=PASS, checkers=FrozenList((checker,)))
+    return replace(
+        started(work, fake=FakeLanguage(declared=FrozenList((lint,)))),
+        home=str(home),
+    )
+
+
+@pytest.mark.parametrize("checkout", StandardsCheckout)
 def test_an_external_standards_check_uses_its_checkout_head(
-    work: Path,
-    checkout: str,
-    *,
-    linked: bool,
+    work: Path, checkout: StandardsCheckout
 ) -> None:
-    home = work / checkout
     source = work / "home"
+    home = (
+        source
+        if checkout is StandardsCheckout.SIBLING
+        else work / "project/.standards"
+    )
     initial = git(
         GIT, "commit", "--allow-empty", "-m", "standards", directory=str(source)
     )
     assert initial.returncode == 0
-    if linked:
+    if checkout is StandardsCheckout.LINKED_WORKTREE:
         added = git(
             GIT,
             "worktree",
@@ -206,16 +227,9 @@ def test_an_external_standards_check_uses_its_checkout_head(
         )
         assert added.returncode == 0
         assert (home / ".git").is_file()
-    elif home != source:
+    elif checkout is StandardsCheckout.NESTED:
         _ = copied(source, to=home)
-    lint = replace(
-        check("lint"),
-        checkers=FrozenList((Checker(module="standards", qualname="lint"),)),
-    )
-    begun = replace(
-        started(work, fake=FakeLanguage(declared=FrozenList((lint,)))),
-        home=str(home),
-    )
+    begun = with_standards_check(work, home=home)
 
     ran = told(work, status=synced_run(begun, kept=host(work)))
     assert ran.status == 0, ran.run.errors
@@ -236,14 +250,7 @@ def test_standards_in_a_project_subfolder_looks_up_the_checker_in_the_project(
 ) -> None:
     home = work / "project/standards"
     home.mkdir()
-    lint = replace(
-        check("lint"),
-        checkers=FrozenList((Checker(module="standards", qualname="lint"),)),
-    )
-    begun = replace(
-        started(work, fake=FakeLanguage(declared=FrozenList((lint,)))),
-        home=str(home),
-    )
+    begun = with_standards_check(work, home=home)
     found = told(work, status=synced_run(begun, kept=host(work)))
     (error,) = found.run.errors
     assert "standards.lint names no function in the checkout" in error
@@ -322,7 +329,7 @@ def test_a_file_changed_during_the_run_leaves_every_unit_it_reads_unrecorded(
 ) -> None:
     found = run_fake(work, fake=(check("lint", command=EDIT), check("format")))
     (lint,) = found.of("lint")
-    assert found.statuses() == (
+    assert FrozenList(found.statuses()) == (
         ("lint", ".", "passed"),
         ("format", ".", "passed"),
     )
@@ -332,7 +339,7 @@ def test_a_file_changed_during_the_run_leaves_every_unit_it_reads_unrecorded(
         fake=(check("lint", command=EDIT), check("format")),
         selection=Selection(mode="verify"),
     )
-    assert verified.statuses() == (
+    assert FrozenList(verified.statuses()) == (
         ("lint", ".", "unproven"),
         ("format", ".", "unproven"),
     )
@@ -342,7 +349,7 @@ def test_a_file_changed_during_the_run_leaves_every_unit_it_reads_unrecorded(
     assert calls(work) == ("edit", "pass")
 
 
-def editing(context: Context, *, selected: Sequence[str]) -> Verdict:
+def editing(context: Context, *, selected: ReadableSequence[str]) -> Verdict:
     assert selected == ("a", "b")
     appended("# edited\n", path=Path(context.project, "a/lib.py"))
     return Verdict(status=Passed())
@@ -356,12 +363,12 @@ def test_a_step_is_handed_the_members_and_an_edit_leaves_it_unrecorded(
         folders=FrozenList(("a", "b")),
     )
     found = run_fake(work, fake=fake)
-    assert found.statuses() == (("lint", ".", "passed"),)
+    assert FrozenList(found.statuses()) == (("lint", ".", "passed"),)
     assert not recorded(work)
     assert found.status == 0
 
 
-def flaky(context: Context, *, selected: Sequence[str]) -> Verdict:
+def flaky(context: Context, *, selected: ReadableSequence[str]) -> Verdict:
     assert not selected
     assert context.snapshot is not None
     return Verdict(status=Flaky())
@@ -414,7 +421,7 @@ def test_a_step_that_cannot_run_here_fails_when_it_names_a_fix(
         Check(name="unused", run=Whole(run=nothing), checkers=FrozenList()),
     )
     in_ci = run_fake(work, fake=checks)
-    assert in_ci.statuses() == (
+    assert FrozenList(in_ci.statuses()) == (
         ("test", ".", "failed"),
         ("unused", ".", "skipped"),
     )
@@ -450,7 +457,7 @@ def test_only_the_chosen_checks_run(work: Path) -> None:
         fake=checks,
         selection=Selection(checks=FrozenList(("lint",))),
     )
-    assert found.statuses() == (("lint", ".", "passed"),)
+    assert FrozenList(found.statuses()) == (("lint", ".", "passed"),)
 
 
 def test_an_unknown_check_ends_the_run_as_an_error_before_any_runs(
@@ -477,8 +484,8 @@ def test_a_check_the_run_leaves_out_is_not_keyed(work: Path) -> None:
         fake=(check("lint"), mutation, unpicked),
         selection=Selection(checks=FrozenList(("lint",))),
     )
-    assert found.statuses() == (("lint", ".", "passed"),)
-    assert (found.status, found.run.errors) == (0, [])
+    assert FrozenList(found.statuses()) == (("lint", ".", "passed"),)
+    assert (found.status, found.run.errors) == (0, ())
     assert len(recorded(work)) == 1
 
 
@@ -488,9 +495,9 @@ def test_a_declared_check_is_keyed_and_recorded(work: Path) -> None:
     (scrub,) = found.checks
     assert scrub.status == "passed"
     assert recorded(work) == ("passed",)
-    assert run_fake(work, fake=(), selection=Selection()).statuses() == (
-        ("scrub", ".", "recorded"),
-    )
+    assert FrozenList(
+        run_fake(work, fake=(), selection=Selection()).statuses()
+    ) == (("scrub", ".", "recorded"),)
 
 
 def test_out_of_git_every_check_runs_unkeyed_and_the_run_says_why(
@@ -511,11 +518,11 @@ def test_out_of_git_every_check_runs_unkeyed_and_the_run_says_why(
     assert (verified.status, verified.checks) == (2, ())
 
 
-def keys_at(work: Path, *, home: Path) -> FrozenList[str | None]:
+def keys_at(work: Path, *, home: Path) -> Iterator[str | None]:
     fake = FakeLanguage(declared=FrozenList((check("lint"),)))
     begun = replace(started(work, fake=fake), home=str(home))
     status = synced_run(begun, kept=host(work))
-    return FrozenList(found.key for found in told(work, status=status).checks)
+    return (found.key for found in told(work, status=status).checks)
 
 
 def unstaged(path: Path, *, text: str) -> None:
@@ -525,9 +532,9 @@ def unstaged(path: Path, *, text: str) -> None:
 
 def test_an_untracked_file_in_the_project_leaves_the_key(work: Path) -> None:
     home = work / "home"
-    keys = keys_at(work, home=home)
+    keys = FrozenList(keys_at(work, home=home))
     unstaged(work / "project/.scratch-gate.log", text="first run\n")
-    assert keys_at(work, home=home) == keys
+    assert FrozenList(keys_at(work, home=home)) == keys
 
 
 def test_an_untracked_exception_leaves_the_key(work: Path) -> None:
@@ -552,9 +559,9 @@ def test_an_untracked_exception_leaves_the_key(work: Path) -> None:
 
 def test_an_untracked_checks_toml_leaves_the_keys(work: Path) -> None:
     home = work / "home"
-    keys = keys_at(work, home=home)
+    keys = FrozenList(keys_at(work, home=home))
     unstaged(work / "project/checks.toml", text=COMMAND_CHECK)
-    assert keys_at(work, home=home) == keys
+    assert FrozenList(keys_at(work, home=home)) == keys
 
 
 def test_a_command_check_runs_its_arguments_with_the_pins_and_the_pinned_python_first(
@@ -591,7 +598,7 @@ def test_a_command_check_runs_its_arguments_with_the_pins_and_the_pinned_python_
     })
     assert recorded(work) == ("passed", "passed")
     again = run_fake(work, fake=(check("lint"),))
-    assert again.statuses() == (
+    assert FrozenList(again.statuses()) == (
         ("lint", ".", "recorded"),
         ("scrub", ".", "recorded"),
     )
@@ -670,7 +677,7 @@ def test_a_program_is_looked_for_on_its_path_or_in_its_folder(
     begun = started(work, fake=fake)
     tools = Tools(run=begun.tools.run, locate=asking)
     assert run(replace(begun, tools=tools), host=host(work)) == 0
-    assert told(work, status=0).statuses() == (
+    assert FrozenList(told(work, status=0).statuses()) == (
         ("lint", ".", "passed"),
         ("scrub", ".", "passed"),
         ("local", ".", "passed"),
@@ -721,7 +728,9 @@ def test_recorded_passes_are_pushed_to_origin_at_the_end(work: Path) -> None:
     fake = FakeLanguage(declared=FrozenList((check("lint"),)))
     there = replace(started(work, fake=fake), project=str(cloned(work)))
     assert synced_run(there, kept=host(work)) == 0
-    assert told(work, status=0).statuses() == (("lint", ".", "recorded"),)
+    assert FrozenList(told(work, status=0).statuses()) == (
+        ("lint", ".", "recorded"),
+    )
 
 
 def test_a_verify_holds_the_runs_of_origin_before_it_keys(
@@ -798,7 +807,7 @@ PLAN: Final = Selection(mode="verify")
 MUTATE: Final = Selection(mode="mutate")
 
 
-def handed(_: Context, *, selected: Sequence[str]) -> Verdict:
+def handed(_: Context, *, selected: ReadableSequence[str]) -> Verdict:
     return Verdict(status=Passed() if selected == ("a", "b") else Failed())
 
 
@@ -833,15 +842,15 @@ def test_verify_names_each_check_without_a_pass_and_runs_nothing(
         "python test",
         "python command scrub",
     )
-    assert first.missing() == every
+    assert FrozenList(first.missing()) == every
     assert_lines_name_the_fix(first.stderr.splitlines())
     _ = run_fake(work, fake=fake)
     again = run_fake(work, fake=fake, selection=PLAN)
     assert again.status == 1
-    assert again.missing() == ("python test",)
+    assert FrozenList(again.missing()) == ("python test",)
     write(work / "project/b/lib.py", text="B = 2\n")
     changed = run_fake(work, fake=fake, selection=PLAN)
-    assert changed.missing() == every
+    assert FrozenList(changed.missing()) == every
 
 
 def test_a_plan_that_cannot_be_made_is_an_error_told_on_stderr(
@@ -903,12 +912,16 @@ def absent(_lookup: ProgramLookup) -> None:
 
 def test_a_recorded_pass_needs_no_program_to_prove_it(work: Path) -> None:
     lint = FakeLanguage(declared=FrozenList((check("lint"),)))
-    assert run_fake(work, fake=lint).statuses() == (("lint", ".", "passed"),)
+    assert FrozenList(run_fake(work, fake=lint).statuses()) == (
+        ("lint", ".", "passed"),
+    )
     assert calls(work) == ("pass",)
     begun = started(work, fake=lint)
     bare = replace(begun, tools=Tools(run=begun.tools.run, locate=absent))
     status = run(bare, host=host(work))
-    assert told(work, status=status).statuses() == (("lint", ".", "recorded"),)
+    assert FrozenList(told(work, status=status).statuses()) == (
+        ("lint", ".", "recorded"),
+    )
     assert status == 0
     assert not calls(work)
 
@@ -930,7 +943,7 @@ def documented_check(
     context: Context,
     *,
     name: str,
-    checkers: Sequence[Checker] = (),
+    checkers: ReadableSequence[Checker] = (),
 ) -> Check:
     found = next(
         check
@@ -1075,7 +1088,7 @@ def test_documentation_keys_retain_check_implementation_reads(
     links = partial(
         documented_check,
         name="doc-links",
-        checkers=(Checker(module="app", qualname="judge"),),
+        checkers=(Checker(module=module_name("app"), qualname="judge"),),
     )
     fake = FakeLanguage(declared=FrozenList(), made=FrozenList((links,)))
     (before,) = run_fake(work, fake=fake).of("doc-links")
@@ -1135,7 +1148,9 @@ def test_a_script_mode_change_invalidates_the_mode_pass(work: Path) -> None:
     project = work / "project"
     script = staged_script(project)
     verify = Selection(mode="verify")
-    assert mode_run(work, project).statuses() == (("mode", ".", "passed"),)
+    assert FrozenList(mode_run(work, project).statuses()) == (
+        ("mode", ".", "passed"),
+    )
     assert mode_run(work, project, verify).status == 0
     _ = git(
         GIT,
@@ -1269,11 +1284,11 @@ def test_a_whole_mutation_past_its_budget_can_be_retried(work: Path) -> None:
         name="mutation",
         run=Whole(run=ended_before_its_log),
         checkers=FrozenList(),
-        measure=True,
+        options=CheckOptions(timing=Timing.REPORT),
     )
     for _ in range(2):
         found = run_fake(work, fake=(mutation,), selection=MUTATE, ceiling=1)
-        assert found.statuses() == (("mutation", ".", "failed"),)
+        assert FrozenList(found.statuses()) == (("mutation", ".", "failed"),)
         assert not recorded(work)
 
 
@@ -1323,7 +1338,7 @@ class FixtureLanguage:
         return Ok(FrozenList())
 
     @staticmethod
-    def unready(_: str, _pins: Mapping[str, str], /) -> None:
+    def unready(_: str, _pins: ReadableMapping[str, str], /) -> None:
         return None
 
     @staticmethod
@@ -1338,7 +1353,7 @@ class FixtureLanguage:
         return FrozenList((batch("lint", step=linted),))
 
 
-def linted(_: Context, *, selected: Sequence[str]) -> Verdict:
+def linted(_: Context, *, selected: ReadableSequence[str]) -> Verdict:
     return Verdict(status=Passed() if selected == ("lib", "app") else Failed())
 
 
@@ -1392,18 +1407,18 @@ def test_the_core_plans_keys_records_and_verifies_a_fixture_language(
     write(work / "project/lib/core.fx", text="lib\n")
     write(work / "project/app/main.fx", text="app\n")
     ran = told(work, status=fixture_run(work, Selection()))
-    assert ran.statuses() == (("lint", ".", "passed"),)
+    assert FrozenList(ran.statuses()) == (("lint", ".", "passed"),)
     assert FrozenOrderedSet(result.language for result in ran.checks) == (
         FrozenOrderedSet(("fixture",))
     )
     assert recorded(work) == ("passed",)
     verified = told(work, status=fixture_run(work, Selection(mode="verify")))
     assert verified.status == 0
-    assert verified.statuses() == (("lint", ".", "recorded"),)
+    assert FrozenList(verified.statuses()) == (("lint", ".", "recorded"),)
     write(work / "project/lib/core.fx", text="lib 2\n")
     unproven = told(work, status=fixture_run(work, Selection(mode="verify")))
     assert unproven.status == 1
-    assert unproven.statuses() == (("lint", ".", "unproven"),)
+    assert FrozenList(unproven.statuses()) == (("lint", ".", "unproven"),)
 
 
 def test_a_parallel_check_is_given_its_part_slot_and_every_free_one(
@@ -1419,7 +1434,7 @@ def test_a_parallel_check_is_given_its_part_slot_and_every_free_one(
         Check(
             name="test",
             run=Whole(run=seen),
-            parallel=True,
+            options=CheckOptions(jobs=JobAllocation.SHARED),
             checkers=FrozenList(),
         ),
         Check(name="lint", run=Whole(run=seen), checkers=FrozenList()),
@@ -1435,7 +1450,7 @@ def test_a_parallel_check_is_given_its_part_slot_and_every_free_one(
                     Check(
                         name="format",
                         run=Whole(run=seen),
-                        parallel=True,
+                        options=CheckOptions(jobs=JobAllocation.SHARED),
                         checkers=FrozenList(),
                     ),
                 ),
@@ -1460,7 +1475,7 @@ def collected_module(path: str) -> bool:
 
 
 def case_check(given: Spy[FrozenList[str]], *, failing: Spy[str]) -> Check:
-    def tested(_: Context, *, selected: Sequence[str]) -> Verdict:
+    def tested(_: Context, *, selected: ReadableSequence[str]) -> Verdict:
         given.record(FrozenList(selected))
         found = FrozenList(
             Finding(
@@ -1499,7 +1514,7 @@ def test_a_test_pass_is_not_written_after_a_shipped_input_changes(
     profile = work / "home" / "runtime.toml"
     unstaged(profile, text="threshold = 7\n")
 
-    def tested(_: Context, *, selected: Sequence[str]) -> Verdict:
+    def tested(_: Context, *, selected: ReadableSequence[str]) -> Verdict:
         assert selected
         unstaged(profile, text="threshold = 8\n")
         return Verdict(status=Passed())
@@ -1527,7 +1542,7 @@ def test_runs_hand_the_step_only_their_stale_test_files(work: Path) -> None:
     failing = Spy[str]()
     tests = case_check(given, failing=failing)
     both = ("tests/test_a.py::test_f", "tests/test_b.py::test_g")
-    assert run_fake(work, fake=(tests,)).statuses() == (
+    assert FrozenList(run_fake(work, fake=(tests,)).statuses()) == (
         ("test", "tests/test_a.py::test_f", "passed"),
         ("test", "tests/test_b.py::test_g", "passed"),
     )
@@ -1538,7 +1553,7 @@ def test_runs_hand_the_step_only_their_stale_test_files(work: Path) -> None:
     failing.record("tests/test_a.py::test_f")
     assert run_fake(work, fake=(tests,)).status == 1
     stored = run_fake(work, fake=(tests,))
-    assert stored.statuses() == (
+    assert FrozenList(stored.statuses()) == (
         ("test", "tests/test_a.py::test_f", "failed"),
         ("test", "tests/test_b.py::test_g", "recorded"),
     )
@@ -1558,7 +1573,7 @@ def test_a_test_pytest_cannot_collect_fails_only_its_own_unit(
     lost = Spy[str]()
     told = Reason(text="pytest collects no test tests/test_a.py::test_f")
 
-    def tested(_: Context, *, selected: Sequence[str]) -> Verdict:
+    def tested(_: Context, *, selected: ReadableSequence[str]) -> Verdict:
         given.record(FrozenList(selected))
         return Verdict(
             status=Passed(),
@@ -1575,14 +1590,14 @@ def test_a_test_pytest_cannot_collect_fails_only_its_own_unit(
     )
     lost.record("tests/test_a.py::test_f")
     found = run_fake(work, fake=(tests,))
-    assert found.statuses() == (
+    assert FrozenList(found.statuses()) == (
         ("test", "tests/test_a.py::test_f", "failed"),
         ("test", "tests/test_b.py::test_g", "passed"),
     )
     (uncollected, _) = found.of("test")
     assert uncollected.reason == told
     assert recorded(work) == ("passed",)
-    assert run_fake(work, fake=(tests,)).statuses() == (
+    assert FrozenList(run_fake(work, fake=(tests,)).statuses()) == (
         ("test", "tests/test_b.py::test_g", "recorded"),
         ("test", "tests/test_a.py::test_f", "failed"),
     )
@@ -1616,7 +1631,7 @@ def committed_tests(project: Path) -> None:
 
 
 def record_tests(
-    project: Path, *, selected: Sequence[str] = ("tests",)
+    project: Path, *, selected: ReadableSequence[str] = ("tests",)
 ) -> None:
     ran = process.run(
         executable,
@@ -1651,7 +1666,9 @@ def test_a_test_records_its_new_key_only_after_a_run_with_stable_sources(
     )
     committed_tests(project)
 
-    def tested(_context: Context, *, selected: Sequence[str]) -> Verdict:
+    def tested(
+        _context: Context, *, selected: ReadableSequence[str]
+    ) -> Verdict:
         record_tests(project, selected=selected)
         if edit and read(source) == LIB:
             _ = source.write_text(
@@ -1695,27 +1712,33 @@ def test_exact_mutation_reconsiders_each_function_on_a_repeat_run(
     recorded_tests(project)
     seen = Spy[FrozenList[str]]()
 
-    def measure(_: Context, *, definitions: Sequence[Definition]) -> Verdict:
+    def measure(
+        _: Context, *, definitions: ReadableSequence[Definition]
+    ) -> Verdict:
         seen.record(FrozenList(each.scope for each in definitions))
         return Verdict(
             status=Passed(),
-            duration_by_scope=FrozenOrderedDict.of({"lib.py::f": 601})
+            duration_by_scope=FrozenOrderedDict.of({
+                ScopeName("lib.py::f"): 601
+            })
             if len(seen.seen()) == 1
             else FrozenOrderedDict(),
         )
 
     mutation = Check(
         name="mutation",
-        run=PerDefinition(run=measure, exact_mutations=True),
+        run=PerDefinition(
+            run=measure, mutation_selection=MutationPrecision.EXACT
+        ),
         checkers=FrozenList(),
         units=Units(
             grain=PerMutant(by="test", files=Matching(wanted=is_lib_py))
         ),
     )
     for _ in range(3):
-        assert run_fake(
-            work, fake=(mutation,), selection=MUTATE
-        ).statuses() == (
+        assert FrozenList(
+            run_fake(work, fake=(mutation,), selection=MUTATE).statuses()
+        ) == (
             ("mutation", "lib.py::f", "passed"),
             ("mutation", "lib.py::g", "passed"),
         )
@@ -1742,7 +1765,9 @@ def test_a_covered_check_hands_its_step_only_its_stale_definitions(
     given = Spy[FrozenList[str]]()
     failing = Spy[str]()
 
-    def mutated(_: Context, *, definitions: Sequence[Definition]) -> Verdict:
+    def mutated(
+        _: Context, *, definitions: ReadableSequence[Definition]
+    ) -> Verdict:
         given.record(FrozenList(each.scope for each in definitions))
         found = FrozenList(
             Finding(
@@ -1768,11 +1793,15 @@ def test_a_covered_check_hands_its_step_only_its_stale_definitions(
         ),
     )
     failing.record("lib.py::f")
-    assert run_fake(work, fake=(mutation,), selection=MUTATE).statuses() == (
+    assert FrozenList(
+        run_fake(work, fake=(mutation,), selection=MUTATE).statuses()
+    ) == (
         ("mutation", "lib.py::f", "failed"),
         ("mutation", "lib.py::g", "passed"),
     )
-    assert run_fake(work, fake=(mutation,), selection=MUTATE).statuses() == (
+    assert FrozenList(
+        run_fake(work, fake=(mutation,), selection=MUTATE).statuses()
+    ) == (
         ("mutation", "lib.py::f", "failed"),
         ("mutation", "lib.py::g", "recorded"),
     )
@@ -1805,7 +1834,9 @@ def test_a_mutation_measure_past_its_budget_stays_unrecorded(
     write(project / "tests/test_a.py", text=TESTED.format(function="f"))
     recorded_tests(project)
 
-    def mutated(_: Context, *, definitions: Sequence[Definition]) -> Verdict:
+    def mutated(
+        _: Context, *, definitions: ReadableSequence[Definition]
+    ) -> Verdict:
         assert definitions
         raise OverBudgetError(ended=FrozenList())
 
@@ -1819,10 +1850,10 @@ def test_a_mutation_measure_past_its_budget_stays_unrecorded(
                 files=Matching(wanted=is_lib_py),
             ),
         ),
-        measure=True,
+        options=CheckOptions(timing=Timing.REPORT),
     )
     found = run_fake(work, fake=(mutation,), selection=MUTATE, ceiling=ceiling)
-    assert found.statuses() == (
+    assert FrozenList(found.statuses()) == (
         ("mutation", "lib.py::f", "failed"),
         ("mutation", "lib.py::g", "failed"),
     )
@@ -1846,14 +1877,18 @@ def test_a_covered_batch_past_its_budget_fails_only_its_own_units(
     recorded_tests(project)
     given = Spy[FrozenList[str]]()
 
-    def mutated(_: Context, *, definitions: Sequence[Definition]) -> Verdict:
+    def mutated(
+        _: Context, *, definitions: ReadableSequence[Definition]
+    ) -> Verdict:
         scopes = FrozenList(each.scope for each in definitions)
         given.record(scopes)
         if "lib.py::g" in scopes:
             raise OverBudgetError(ended=FrozenList())
         return Verdict(
             status=Passed(),
-            duration_by_scope=FrozenOrderedDict.of({"lib.py::f": 601}),
+            duration_by_scope=FrozenOrderedDict.of({
+                ScopeName("lib.py::f"): 601
+            }),
         )
 
     mutation = Check(
@@ -1868,7 +1903,7 @@ def test_a_covered_batch_past_its_budget_fails_only_its_own_units(
         ),
     )
     found = run_fake(work, fake=(mutation,), selection=MUTATE)
-    assert found.statuses() == (
+    assert FrozenList(found.statuses()) == (
         ("mutation", "lib.py::f", "passed"),
         ("mutation", "lib.py::g", "failed"),
     )
@@ -1878,14 +1913,18 @@ def test_a_covered_batch_past_its_budget_fails_only_its_own_units(
         ("lib.py::g",),
     )
     assert recorded(work) == ("passed",)
-    assert run_fake(work, fake=(mutation,), selection=MUTATE).statuses() == (
+    assert FrozenList(
+        run_fake(work, fake=(mutation,), selection=MUTATE).statuses()
+    ) == (
         ("mutation", "lib.py::f", "recorded"),
         ("mutation", "lib.py::g", "failed"),
     )
     assert given.seen().count(("lib.py::g",)) == 2
 
     write(project / "lib.py", text=LIB.replace("return 1", "return 10"))
-    assert run_fake(work, fake=(mutation,), selection=MUTATE).statuses() == (
+    assert FrozenList(
+        run_fake(work, fake=(mutation,), selection=MUTATE).statuses()
+    ) == (
         ("mutation", "lib.py::f", "passed"),
         ("mutation", "lib.py::g", "failed"),
     )
@@ -1902,7 +1941,7 @@ def charged_file(path: str) -> bool:
 def finding_once(
     _: Context,
     *,
-    selected: Sequence[str],
+    selected: ReadableSequence[str],
     finding: Finding,
 ) -> Verdict:
     assert not selected
@@ -1935,7 +1974,7 @@ def test_a_finding_fails_only_the_unit_of_the_file_that_holds_it(
         line=1,
     )
     found = run_fake(work, fake=(per_file(finding),))
-    assert found.statuses() == (
+    assert FrozenList(found.statuses()) == (
         ("lint", "a.py", "failed"),
         ("lint", "b.py", "passed"),
     )
@@ -1955,7 +1994,7 @@ def test_a_finding_without_a_path_fails_every_unit_and_says_why(
     write(project / "b.py", text=LIB)
     finding = Finding(rule="lint", message="something is wrong")
     found = run_fake(work, fake=(per_file(finding),))
-    assert found.statuses() == (
+    assert FrozenList(found.statuses()) == (
         ("lint", "a.py", "failed"),
         ("lint", "b.py", "failed"),
     )
@@ -1974,7 +2013,7 @@ def test_a_unit_without_a_key_reports_the_cause(*, missing: bool) -> None:
         )
     )
     scope = Grown(
-        scope=".",
+        scope=ScopeName("."),
         checks=FrozenList((
             units.Check(
                 tool=units.Tool(
@@ -2010,7 +2049,9 @@ def test_a_unit_without_a_key_reports_the_cause(*, missing: bool) -> None:
 def test_a_missing_checker_fails_the_plan(work: Path, mode: Mode) -> None:
     lint = replace(
         check("lint"),
-        checkers=FrozenList((Checker(module="app", qualname="judge"),)),
+        checkers=FrozenList((
+            Checker(module=module_name("app"), qualname="judge"),
+        )),
     )
     found = run_fake(work, fake=(lint,), selection=Selection(mode=mode))
     assert (found.status, found.run.status) == (2, "error")
@@ -2033,7 +2074,9 @@ def test_a_checker_lost_after_running_fails_without_recording(
     lint = Check(
         name="lint",
         run=Whole(run=rename),
-        checkers=FrozenList((Checker(module="app", qualname="f"),)),
+        checkers=FrozenList((
+            Checker(module=module_name("app"), qualname="f"),
+        )),
     )
     found = run_fake(work, fake=(lint,))
     assert found.statuses() == (("lint", ".", "passed"),)
@@ -2047,7 +2090,9 @@ def test_a_failed_mutation_replan_clears_initial_units(work: Path) -> None:
     write(work / "project/lib.py", text=LIB)
     given = Spy[FrozenList[str]]()
 
-    def measure(_: Context, *, definitions: Sequence[Definition]) -> Verdict:
+    def measure(
+        _: Context, *, definitions: ReadableSequence[Definition]
+    ) -> Verdict:
         given.record(FrozenList(each.scope for each in definitions))
         return Verdict(status=Passed())
 
@@ -2071,7 +2116,9 @@ def test_a_failed_mutation_replan_clears_initial_units(work: Path) -> None:
     assert initial.units.get("python mutation")
     missing = replace(
         mutation,
-        checkers=FrozenList((Checker(module="lib", qualname="missing"),)),
+        checkers=FrozenList((
+            Checker(module=module_name("lib"), qualname="missing"),
+        )),
     )
     replanned = runner.checked(initial, missing, session=ready.session)
     (error,) = replanned.errors

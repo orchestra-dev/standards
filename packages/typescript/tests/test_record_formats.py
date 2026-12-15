@@ -1,7 +1,5 @@
-lazy from collections.abc import Sequence
-
 import pytest
-from std.collections import FrozenList
+from std.collections import FrozenList, ReadableSequence
 from tree_sitter import Parser
 
 from standards_typescript.rules.policy import (
@@ -36,13 +34,13 @@ result.stdout.split("|");
 def test_only_flags_delimiters_at_file_io(
     file: str,
     text: str,
-    expected: Sequence[int],
+    expected: ReadableSequence[int],
 ) -> None:
     assert FrozenList(record_lines(parse(file, text=text))) == expected
 
 
 @pytest.mark.parametrize(
-    ("file", "text", "flagged"),
+    ("file", "text", "expected"),
     FrozenList((
         (
             "a.ts",
@@ -50,7 +48,7 @@ def test_only_flags_delimiters_at_file_io(
                 'import {readFileSync as read} from "fs";\n'
                 'read(path, "utf8")!.split("|");\n'
             ),
-            True,
+            (2,),
         ),
         (
             "a.ts",
@@ -58,7 +56,7 @@ def test_only_flags_delimiters_at_file_io(
                 'import disk from "node:fs";\n'
                 'disk.writeFileSync(path, fields.join("|"));\n'
             ),
-            True,
+            (2,),
         ),
         (
             "a.ts",
@@ -66,7 +64,7 @@ def test_only_flags_delimiters_at_file_io(
                 'import type disk from "node:fs";\n'
                 'disk.writeFileSync(path, fields.join("|"));\n'
             ),
-            False,
+            (),
         ),
         (
             "a.ts",
@@ -74,7 +72,7 @@ def test_only_flags_delimiters_at_file_io(
                 'import {type readFile as read} from "node:fs/promises";\n'
                 'read(path).split("|");\n'
             ),
-            False,
+            (),
         ),
         (
             "a.ts",
@@ -82,7 +80,7 @@ def test_only_flags_delimiters_at_file_io(
                 'import disk from "other";\n'
                 'disk.writeFileSync(path, fields.join("|"));\n'
             ),
-            False,
+            (),
         ),
         (
             "a.ts",
@@ -92,7 +90,7 @@ def test_only_flags_delimiters_at_file_io(
                 "read(path).split(a|b);\n"
                 'read(path).indexOf("|");\n'
             ),
-            False,
+            (),
         ),
         (
             "a.ts",
@@ -100,14 +98,14 @@ def test_only_flags_delimiters_at_file_io(
                 'import {writeFileSync as write} from "fs";\n'
                 'write(path, text, fields.join("|"));\n'
             ),
-            False,
+            (),
         ),
         (
             "a.ts",
             (
                 'import {readFileSync as read} from "fs";\nread(path).splitn(2, "|");\n'
             ),
-            True,
+            (2,),
         ),
         (
             "a.ts",
@@ -115,7 +113,7 @@ def test_only_flags_delimiters_at_file_io(
                 'import {readFileSync as read} from "fs";\n'
                 'read(path).toLowerCase().split("|");\n'
             ),
-            False,
+            (),
         ),
         (
             "a.ts",
@@ -123,7 +121,7 @@ def test_only_flags_delimiters_at_file_io(
                 'import disk = require("fs");\n'
                 'disk.writeFileSync(path, fields.join("|"));\n'
             ),
-            False,
+            (),
         ),
     )),
 )
@@ -131,10 +129,10 @@ def test_only_a_delimiter_in_the_data_or_separator_argument_is_flagged(
     file: str,
     text: str,
     *,
-    flagged: bool,
+    expected: ReadableSequence[int],
 ) -> None:
     found = FrozenList(record_lines(parse(file, text=text)))
-    assert found == (FrozenList((text.count("\n"),)) if flagged else ())
+    assert found == expected
 
 
 def test_a_node_of_an_edited_tree_reads_as_empty_text() -> None:

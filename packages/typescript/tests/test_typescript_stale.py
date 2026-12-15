@@ -1,13 +1,18 @@
 from json import dumps
-from typing import Final
-lazy from collections.abc import Mapping, Sequence
+from pathlib import PurePosixPath
+from typing import Final, Literal
 
 import pytest
 from checks.base.mutation import Tally
-from checks.base.values import Outcome
+from checks.base.values import Outcome, ScopeName
 from checks.plan.declaration import Definition
 from standards_testkit.helpers import entry, excepted, load, ok
-from std.collections import FrozenList, FrozenOrderedDict
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    ReadableMapping,
+    ReadableSequence,
+)
 from std.result import Result
 from std.schema import JsonValue, Malformed
 lazy from checks.base.exceptions import Exceptions
@@ -31,38 +36,44 @@ MAIN_FILES: Final = "main-files"
 IMPORT_FILES: Final = "import-files"
 
 
-def audited(texts: Mapping[str, str], *, imports: bool) -> LintAudit:
+def audited(
+    texts: ReadableMapping[str, str],
+    *,
+    reports: Literal["main", "main-and-imports"],
+) -> LintAudit:
     return lint_audit(
         audit(texts.get(MAIN, ""), texts.get(MAIN_FILES, "")),
         audit(texts.get(IMPORTS, ""), texts.get(IMPORT_FILES, ""))
-        if imports
+        if reports == "main-and-imports"
         else None,
         texts.get("rules.json"),
     )
 
 
 def lint_result(
-    texts: Mapping[str, str],
+    texts: ReadableMapping[str, str],
     *files: str,
-    imports: bool = False,
+    reports: Literal["main", "main-and-imports"] = "main",
 ) -> Result[Outcome, Malformed]:
-    audit = audited(texts, imports=imports)
+    audit = audited(texts, reports=reports)
     return staleness.lint(audit, files=files, exceptions=excepted(texts))
 
 
 def linted(
-    texts: Mapping[str, str],
+    texts: ReadableMapping[str, str],
     *files: str,
-    imports: bool = False,
+    reports: Literal["main", "main-and-imports"] = "main",
 ) -> Outcome:
-    return ok(lint_result(texts, *files, imports=imports))
+    return ok(lint_result(texts, *files, reports=reports))
 
 
-def stale_unused(reports: Sequence[str], exceptions: Exceptions) -> Outcome:
+def stale_unused(
+    reports: ReadableSequence[str], exceptions: Exceptions
+) -> Outcome:
     return ok(stale_knip(reports, exceptions))
 
 
-def oxlint_report(*diagnostics: Mapping[str, str]) -> str:
+def oxlint_report(*diagnostics: ReadableMapping[str, str]) -> str:
     return dumps(
         FrozenOrderedDict.of({"diagnostics": diagnostics}), default=dict
     )
@@ -95,11 +106,11 @@ def test_lint_and_purity_exceptions_each_need_a_matching_diagnostic() -> None:
         MAIN_FILES: PATH,
         IMPORT_FILES: PATH,
     })
-    assert linted(texts, PATH, imports=True).status == 0
+    assert linted(texts, PATH, reports="main-and-imports").status == 0
     outcome = linted(
         FrozenOrderedDict.of({**texts, MAIN: oxlint_report()}),
         PATH,
-        imports=True,
+        reports="main-and-imports",
     )
     assert outcome.status == 1
     assert outcome.lines == (
@@ -225,7 +236,7 @@ def test_only_a_layer_exception_is_kept_live_by_the_imports_audit() -> None:
         IMPORT_FILES: PATH,
     })
     debugger = stale_lint(PATH, "lint/eslint/no-debugger")
-    assert linted(texts, PATH, imports=True).lines == (
+    assert linted(texts, PATH, reports="main-and-imports").lines == (
         debugger,
         "Found 1 issues",
     )
@@ -234,12 +245,12 @@ def test_only_a_layer_exception_is_kept_live_by_the_imports_audit() -> None:
         IMPORTS: oxlint_report(),
         IMPORT_FILES: "",
     })
-    assert linted(unchecked, PATH, imports=True).lines == (
+    assert linted(unchecked, PATH, reports="main-and-imports").lines == (
         debugger,
         "Found 1 issues",
     )
     checked = FrozenOrderedDict.of({**unchecked, IMPORT_FILES: PATH})
-    assert linted(checked, PATH, imports=True).lines == (
+    assert linted(checked, PATH, reports="main-and-imports").lines == (
         debugger,
         *(
             stale_lint(PATH, f"lint/eslint/{rule}")
@@ -255,7 +266,7 @@ def test_only_a_layer_exception_is_kept_live_by_the_imports_audit() -> None:
 
 def test_knip_counts_only_an_issue_listing_something_besides_owners() -> None:
     texts = FrozenOrderedDict.of({EXCEPTIONS: entry(PATH, rule="unused")})
-    issues = FrozenList[Mapping[str, JsonValue]]((
+    issues = FrozenList[ReadableMapping[str, JsonValue]]((
         FrozenOrderedDict.of({
             "file": PATH,
             "owners": FrozenList((FrozenOrderedDict.of({"name": "team"}),)),
@@ -345,7 +356,7 @@ def test_a_restricted_import_judges_only_purity_exceptions() -> None:
         IMPORTS: restricted("some-package"),
         IMPORT_FILES: PATH,
     })
-    assert linted(texts, PATH, imports=True).lines == (
+    assert linted(texts, PATH, reports="main-and-imports").lines == (
         stale_lint(PATH, "purity:other"),
         "Found 1 issues",
     )
@@ -381,14 +392,14 @@ def test_an_unaudited_file_leaves_a_standard_exception_unjudged() -> None:
         IMPORTS: oxlint_report(),
         IMPORT_FILES: f"{PATH}\n{skipped}",
     })
-    assert linted(texts, PATH, skipped, imports=True).status == 0
+    assert linted(texts, PATH, skipped, reports="main-and-imports").status == 0
 
 
 def definition(name: str, *, lines: tuple[int, int]) -> Definition:
     first, last = lines
     return Definition(
-        scope=f"src/x.ts::{name}",
-        path="src/x.ts",
+        scope=ScopeName(f"src/x.ts::{name}"),
+        path=PurePosixPath("src/x.ts"),
         name=FrozenList((name,)),
         first=first,
         last=last,
@@ -444,16 +455,16 @@ def test_each_definition_scores_the_mutants_inside_it() -> None:
 @pytest.mark.parametrize(
     ("path", "expected"),
     FrozenList((
-        ("src/a.ts", True),
-        ("lib/b/c.ts", True),
-        ("src/a.test.ts", False),
-        ("main.ts", False),
+        ("src/a.ts", "mutated"),
+        ("lib/b/c.ts", "mutated"),
+        ("src/a.test.ts", "skipped"),
+        ("main.ts", "skipped"),
     )),
 )
 def test_a_script_is_mutated_when_a_glob_and_no_negation_match_it(
     path: str,
     *,
-    expected: bool,
+    expected: Literal["mutated", "skipped"],
 ) -> None:
     globs = ("{src,lib}/**/*.ts", "!**/*.test.ts")
-    assert mutation.mutated_by(path, globs=globs) is expected
+    assert mutation.mutated_by(path, globs=globs) is (expected == "mutated")

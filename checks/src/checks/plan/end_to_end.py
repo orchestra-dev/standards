@@ -2,9 +2,14 @@ from dataclasses import replace
 from itertools import chain
 from pathlib import PurePosixPath
 from typing import Final, final
-lazy from collections.abc import Iterator, Sequence
+lazy from collections.abc import Iterator
 
-from std.collections import FrozenList, FrozenOrderedSet, OrderedSet
+from std.collections import (
+    FrozenList,
+    FrozenOrderedSet,
+    OrderedSet,
+    ReadableSequence,
+)
 from std.record import record
 from std.result import Err, Result
 from std.schema import Malformed
@@ -87,8 +92,8 @@ def load(
     )
 
 
-def within(loaded: EndToEnd, *, prefix: str) -> FrozenList[EndToEndSuite]:
-    return FrozenList(
+def within(loaded: EndToEnd, *, prefix: str) -> Iterator[EndToEndSuite]:
+    return (
         EndToEndSuite(path=suite.path.relative_to(prefix))
         for suite in loaded.suites
         if suite.path.is_relative_to(prefix)
@@ -108,16 +113,15 @@ def over_cap(run: Match, *, runs: int) -> Match:
 
 
 def started(
-    found: Sequence[Match],
+    found: ReadableSequence[Match],
     *,
-    suites: Sequence[EndToEndSuite],
+    suites: ReadableSequence[EndToEndSuite],
 ) -> FrozenList[Match]:
     declared = FrozenOrderedSet(suite.path for suite in suites)
     runs = FrozenList(
         match
         for match in found
-        if match.rule == STARTS_OWN_PROGRAM
-        and PurePosixPath(match.path) in declared
+        if match.rule == STARTS_OWN_PROGRAM and match.path in declared
     )
     by_path = FrozenList(
         FrozenList(run for run in runs if run.path == path)

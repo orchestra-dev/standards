@@ -28,11 +28,16 @@ from ast import (
 )
 from typing import Final
 lazy from ast import expr, pattern
-lazy from collections.abc import Iterator, Mapping
+lazy from collections.abc import Iterator
 lazy from pathlib import PurePath
 
 from checks.base.guidance import Guided, Topic
-from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    FrozenOrderedSet,
+    OrderedMapping,
+)
 lazy from librarian.core.symbol_kinds import SymbolKinds
 
 from standards_python.rules.catalog import (
@@ -86,7 +91,7 @@ RECORD_DECORATORS: Final = FrozenOrderedSet((
 ))
 TYPE_MODULES: Final = FrozenOrderedSet(("typing", "typing_extensions"))
 
-type Assignments = Mapping[tuple[int, int], expr]
+type Assignments = OrderedMapping[tuple[int, int], expr]
 
 
 def kind_field(node: expr) -> bool:

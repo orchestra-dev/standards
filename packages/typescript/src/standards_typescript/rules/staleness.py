@@ -1,13 +1,18 @@
 import re
 from pathlib import PurePosixPath
 from typing import Final, final
-lazy from collections.abc import Iterator, Sequence
+lazy from collections.abc import Iterable, Iterator
 
 from checks.base.exceptions import UNUSED, ExceptionEntry, Exceptions, Issue
 from checks.base.items import UNNAMED
 from checks.base.stale import Finding, reported, stale_exceptions
 from checks.base.values import Outcome, normalized
-from std.collections import FrozenList, FrozenOrderedSet
+from std.collections import (
+    FrozenList,
+    FrozenOrderedSet,
+    OrderedSequence,
+    ReadableSequence,
+)
 from std.record import record
 from std.result import Err, Ok, Result, collected
 from std.schema import Malformed
@@ -17,6 +22,7 @@ from standards_typescript.rules.catalog import (
     TYPESCRIPT_RULES,
     oxlint_rule,
 )
+from standards_typescript.rules.config import OxlintAnalysis
 from standards_typescript.rules.layering import (
     CORE,
     IMPORT_RULE,
@@ -42,19 +48,19 @@ class Diagnostic:
 @final
 @record
 class LintReport:
-    diagnostics: Sequence[Diagnostic]
+    diagnostics: FrozenList[Diagnostic]
 
 
-def result(issues: Sequence[Issue]) -> Outcome:
+def result(issues: OrderedSequence[Issue]) -> Outcome:
     if not issues:
         return Outcome()
     return reported((), stale=issues)
 
 
 def lint_findings(
-    diagnostics: Sequence[Diagnostic],
+    diagnostics: Iterable[Diagnostic],
     *,
-    entries: Sequence[ExceptionEntry],
+    entries: ReadableSequence[ExceptionEntry],
 ) -> Iterator[Finding]:
     for item in diagnostics:
         path = normalized(item.filename)
@@ -63,7 +69,7 @@ def lint_findings(
             continue
         plugin, name = code.groups()
         rule = f"lint/{plugin}/{name}"
-        yield Finding(path=path, rule=rule, item=UNNAMED)
+        yield Finding(path=PurePosixPath(path), rule=rule, item=UNNAMED)
         if rule == RESTRICTED and item.help == CORE:
             yield from purity_findings(item.message, path=path, entries=entries)
 
@@ -72,13 +78,13 @@ def purity_findings(
     message: str,
     *,
     path: str,
-    entries: Sequence[ExceptionEntry],
+    entries: Iterable[ExceptionEntry],
 ) -> Iterator[Finding]:
     module = IMPORT.search(message)
     if module is None or module.group(1).startswith("."):
         return
     yield from (
-        Finding(path=path, rule=entry.rule, item=UNNAMED)
+        Finding(path=PurePosixPath(path), rule=entry.rule, item=UNNAMED)
         for entry in entries
         if (purity := TYPESCRIPT_PURITY.fullmatch(entry.rule))
         and within(module.group(1), root=purity.group(1))
@@ -95,8 +101,8 @@ class Audit:
 def lint_report(
     audit: Audit,
     *,
-    files: Sequence[str],
-) -> Result[tuple[Sequence[Diagnostic], FrozenList[str]], Malformed]:
+    files: Iterable[str],
+) -> Result[tuple[FrozenList[Diagnostic], FrozenList[str]], Malformed]:
     report = audit.report
     if isinstance(report, Err):
         return Err(report.error)
@@ -114,7 +120,7 @@ def lint_report(
 class LintRule:
     plugin: str
     value: str
-    type_aware: bool
+    analysis: OxlintAnalysis
 
 
 @final
@@ -122,7 +128,7 @@ class LintRule:
 class LintAudit:
     main: Audit
     imports: Audit | None = None
-    untyped_rules: Result[Sequence[LintRule], Malformed] | None = None
+    untyped_rules: Result[FrozenList[LintRule], Malformed] | None = None
 
 
 def lint_entries(
@@ -133,13 +139,13 @@ def lint_entries(
     entries = audited_entries("lint", exceptions=exceptions)
     rules = audit.untyped_rules
     if rules is None:
-        return Ok(entries)
+        return Ok(FrozenList(entries))
     if isinstance(rules, Err):
         return Err(rules.error)
     skipped = FrozenOrderedSet(
         f"lint/{rule.plugin}/{rule.value}"
         for rule in rules.value
-        if rule.type_aware
+        if rule.analysis is OxlintAnalysis.TYPE_AWARE
     )
     return Ok(
         FrozenList(entry for entry in entries if entry.rule not in skipped),
@@ -149,7 +155,7 @@ def lint_entries(
 def lint(
     audit: LintAudit,
     *,
-    files: Sequence[str],
+    files: ReadableSequence[str],
     exceptions: Exceptions,
 ) -> Result[Outcome, Malformed]:
     audited = lint_entries(audit, exceptions=exceptions)
@@ -163,7 +169,11 @@ def lint(
     found = FrozenList(lint_findings(diagnostics, entries=entries))
     if audit.imports is None:
         return Ok(
-            result(stale_exceptions(entries, found=found, unchecked=unchecked)),
+            result(
+                FrozenList(
+                    stale_exceptions(entries, found=found, unchecked=unchecked)
+                )
+            ),
         )
     imports = lint_report(audit.imports, files=files)
     if isinstance(imports, Err):
@@ -173,12 +183,18 @@ def lint(
     layer_entries = FrozenList(entry for entry in entries if layer_entry(entry))
     return Ok(
         result(
-            stale_exceptions(standard, found=found, unchecked=unchecked)
-            + stale_exceptions(
-                layer_entries,
-                found=found
-                + FrozenList(lint_findings(imported, entries=layer_entries)),
-                unchecked=unchecked + unchecked_imports,
+            FrozenList(
+                stale_exceptions(standard, found=found, unchecked=unchecked)
+            )
+            + FrozenList(
+                stale_exceptions(
+                    layer_entries,
+                    found=found
+                    + FrozenList(
+                        lint_findings(imported, entries=layer_entries)
+                    ),
+                    unchecked=unchecked + unchecked_imports,
+                )
             ),
         ),
     )
@@ -195,31 +211,31 @@ def audited_entries(
     family: str,
     *,
     exceptions: Exceptions,
-) -> FrozenList[ExceptionEntry]:
+) -> Iterator[ExceptionEntry]:
     entries = exceptions.entries
     if family == "lint":
-        return FrozenList(
+        return (
             entry
             for entry in entries
             if TYPESCRIPT_RULES.kind(entry.rule) == "oxlint"
             or layer_entry(entry)
         )
-    return FrozenList(
+    return (
         entry
         for entry in entries
         if entry.rule == family and entry.whole_path()
     )
 
 
-def globs(family: str, *, exceptions: Exceptions) -> FrozenList[str]:
-    return FrozenList(
+def globs(family: str, *, exceptions: Exceptions) -> Iterator[str]:
+    return (
         str(entry.path)
         for entry in audited_entries(family, exceptions=exceptions)
     )
 
 
 def knip(
-    reports: Sequence[Result[Sequence[KnipRow], Malformed]],
+    reports: ReadableSequence[Result[ReadableSequence[KnipRow], Malformed]],
     *,
     exceptions: Exceptions,
 ) -> Result[Outcome, Malformed]:
@@ -227,16 +243,18 @@ def knip(
     if isinstance(checked, Err):
         return Err(checked.error)
     found = FrozenList(
-        Finding(path=row.file.as_posix(), rule=UNUSED, item=UNNAMED)
+        Finding(path=row.file, rule=UNUSED, item=UNNAMED)
         for report in checked.value
         for row in report
         if row.issues
     )
     return Ok(
         result(
-            stale_exceptions(
-                audited_entries(UNUSED, exceptions=exceptions),
-                found=found,
+            FrozenList(
+                stale_exceptions(
+                    FrozenList(audited_entries(UNUSED, exceptions=exceptions)),
+                    found=found,
+                )
             ),
         ),
     )

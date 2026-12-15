@@ -1,19 +1,59 @@
 from dataclasses import field
+from enum import Enum, auto
 from pathlib import PurePosixPath
 from typing import Final, Protocol, final, override
-lazy from collections.abc import Callable, Sequence
+lazy from collections.abc import Callable
 
-from std.collections import FrozenList, FrozenOrderedDict
-from std.record import error, record
+from std.collections import FrozenList, FrozenOrderedDict, ReadableSequence
+from std.record import error, record, stateful
+lazy from std.collections import OrderedSequence
 
+from checks.base.values import ScopeName
 from checks.plan.units import PART
 from checks.plan.verdicts import NOT_STARTED
 lazy from checks.base.git_index import Taken
+lazy from checks.base.modules import ModuleName
 lazy from checks.base.mutation import PlanMutations
 lazy from checks.base.pins import PinName, Pins
 lazy from checks.base.sides import Files, Language, Side
 lazy from checks.base.values import Verdict
 lazy from checks.plan.units import Units
+
+
+class MutationPrecision(Enum):
+    SCOPED = auto()
+    EXACT = auto()
+
+
+@final
+@record
+class SeparateStreams: ...
+
+
+@final
+@record
+class MergedStreams: ...
+
+
+type OutputStreams = SeparateStreams | MergedStreams
+
+SEPARATE_STREAMS: Final = SeparateStreams()
+
+
+class Toolchain(Enum):
+    SYSTEM = auto()
+    PINNED = auto()
+
+
+class JobAllocation(Enum):
+    SINGLE = auto()
+    SHARED = auto()
+
+
+class Timing(Enum):
+    NORMAL = auto()
+    REPORT = auto()
+
 
 type Launch = Callable[[Invocation], Finished]
 type Locate = Callable[[ProgramLookup], str | None]
@@ -37,21 +77,31 @@ class Step(Protocol):
         context: Context,
         /,
         *,
-        selected: Sequence[str],
+        selected: ReadableSequence[str],
     ) -> Verdict: ...
 
 
 @final
-@record
+@stateful
 class Whole:
     run: WholeStep
+
+    @override
+    def __eq__(self, other: object) -> bool:
+        if isinstance(other, Whole):
+            return self.run == other.run
+        return NotImplemented
+
+    @override
+    def __hash__(self) -> int:
+        return hash(self.run)
 
 
 @final
 @record
 class Definition:
-    scope: str
-    path: str
+    scope: ScopeName
+    path: PurePosixPath
     name: FrozenList[str]
     first: int
     last: int
@@ -69,15 +119,15 @@ class DefinitionStep(Protocol):
         context: Context,
         /,
         *,
-        definitions: Sequence[Definition],
+        definitions: ReadableSequence[Definition],
     ) -> Verdict: ...
 
 
 @final
-@record
+@stateful
 class PerDefinition:
     run: DefinitionStep
-    exact_mutations: bool = False
+    mutation_selection: MutationPrecision = MutationPrecision.SCOPED
 
 
 @final
@@ -94,7 +144,7 @@ class Invocation:
     cwd: str
     env: FrozenOrderedDict[str, str]
     stdin: bytes | None = None
-    merged: bool = False
+    streams: OutputStreams = SEPARATE_STREAMS
     output: str | None = None
 
 
@@ -107,7 +157,7 @@ class Finished:
 
 
 @final
-@record
+@stateful
 class Tools:
     run: Launch
     locate: Locate
@@ -125,7 +175,7 @@ NO_TOOLS: Final = Tools(run=unlaunched, locate=unlocated)
 
 
 @final
-@record
+@stateful
 class Context:
     project: str
     standards: str
@@ -161,12 +211,12 @@ def program_path(command: Command) -> str:
 @final
 @record
 class Checker:
-    module: str
+    module: ModuleName
     qualname: str
 
 
 @final
-@record
+@stateful
 class Rule[Judge]:
     judge: Judge
     units: Units = PART
@@ -177,15 +227,44 @@ class Rule[Judge]:
 
 @final
 @record
+class CheckOptions:
+    toolchain: Toolchain = Toolchain.SYSTEM
+    jobs: JobAllocation = JobAllocation.SINGLE
+    timing: Timing = Timing.NORMAL
+
+
+@final
+@stateful
 class Check:
     name: str
     run: Command | Step | Whole | PerDefinition | Verdict
-    checkers: FrozenList[Checker]
+    checkers: OrderedSequence[Checker]
     units: Units = PART
     tools: FrozenList[PinName] = field(default_factory=FrozenList)
-    toolchain: bool = False
+    options: CheckOptions = CheckOptions()
     shipped: FrozenList[str] = field(default_factory=FrozenList)
     side: Side | None = None
-    parallel: bool = False
-    measure: bool = False
     fix: Command | Whole | None = None
+
+    def _bindings(self) -> FrozenList[object]:
+        return FrozenList((
+            self.name,
+            self.run,
+            self.checkers,
+            self.units,
+            self.tools,
+            self.options,
+            self.shipped,
+            self.side,
+            self.fix,
+        ))
+
+    @override
+    def __eq__(self, other: object) -> bool:
+        if isinstance(other, Check):
+            return self._bindings() == other._bindings()
+        return NotImplemented
+
+    @override
+    def __hash__(self) -> int:
+        return hash(self._bindings())

@@ -1,0 +1,34 @@
+id: bool-field
+language: typescript
+severity: error
+message: a boolean field leaves the meaning of its two cases to each reader
+note: give the field an enum or a union of records whose cases name its values
+metadata:
+  topic: types
+utils:
+  boolean-type:
+    kind: predefined_type
+    regex: ^boolean$
+rule:
+  pattern: $NAME
+  any:
+    - kind: property_identifier
+    - kind: private_property_identifier
+    - kind: string
+    - kind: number
+    - kind: computed_property_name
+  inside:
+    field: name
+    any:
+      - kind: property_signature
+      - kind: public_field_definition
+    has:
+      field: type
+      kind: type_annotation
+      has:
+        matches: boolean-type
+        stopBy:
+          not:
+            any:
+              - kind: union_type
+              - kind: parenthesized_type

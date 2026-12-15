@@ -1,8 +1,9 @@
 from dataclasses import field
-from typing import Literal, final
+from enum import Enum, auto
+from typing import Literal, final, override
 
 from std.collections import FrozenList
-from std.record import record
+from std.record import record, stateful
 
 type Kind = Literal["line", "block", "doc", "docstring"]
 
@@ -24,11 +25,34 @@ class Attribute:
     arguments: str
 
 
+class ParseStatus(Enum):
+    PARTIAL = auto()
+    COMPLETE = auto()
+
+
 @final
-@record
+@stateful
 class Source:
     text: str
     comments: FrozenList[Comment]
     attributes: FrozenList[Attribute] = field(default_factory=FrozenList)
-    complete: bool = False
-    syntax: object = field(default=None, compare=False, repr=False)
+    parse_status: ParseStatus = ParseStatus.PARTIAL
+    syntax: object = field(default=None, repr=False)
+
+    def _values(self) -> FrozenList[object]:
+        return FrozenList((
+            self.text,
+            self.comments,
+            self.attributes,
+            self.parse_status,
+        ))
+
+    @override
+    def __eq__(self, other: object) -> bool:
+        if isinstance(other, Source):
+            return self._values() == other._values()
+        return NotImplemented
+
+    @override
+    def __hash__(self) -> int:
+        return hash(self._values())

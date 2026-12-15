@@ -1,9 +1,10 @@
 from dataclasses import replace
 from typing import final
-lazy from collections.abc import Sequence
+lazy from collections.abc import Iterable, Iterator
 
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.record import record
+lazy from std.collections import OrderedMapping, OrderedSequence
 
 from checks.base.git_index import project_entries
 from checks.plan.selection import chosen_checks
@@ -25,9 +26,10 @@ class Fixed:
     log: str | None = None
 
 
-def blobs(project: str) -> FrozenOrderedDict[str, str]:
+def blobs(project: str) -> OrderedMapping[str, str]:
     return FrozenOrderedDict(
-        (entry.path, entry.blob) for entry in project_entries(worktree(project))
+        (entry.path.as_posix(), entry.blob)
+        for entry in project_entries(worktree(project))
     )
 
 
@@ -71,27 +73,29 @@ def settled(
     host: Host,
     *,
     context: Context,
-    checks: Sequence[Check],
-) -> FrozenList[Fixed]:
+    checks: Iterable[Check],
+) -> Iterator[Fixed]:
     first = FrozenList(
         (check, fixed(host, context=context, check=check)) for check in checks
     )
     if not any(found.changed for _, found in first[1:]):
-        return FrozenList(found for _, found in first)
-    return FrozenList(
+        return (found for _, found in first)
+    return (
         refixed(host, context=context, check=check, earlier=earlier)
         for check, earlier in first
     )
 
 
-def fixes(started: Run, *, host: Host) -> FrozenList[Fixed]:
+def fixes(started: Run, *, host: Host) -> OrderedSequence[Fixed]:
     context = context_of(started)
     declared = chosen_checks(
         started.selection,
         checks=started.package.checks(context),
     )
-    return settled(
-        host,
-        context=context,
-        checks=FrozenList(check for check in declared if check.fix),
+    return FrozenList(
+        settled(
+            host,
+            context=context,
+            checks=(check for check in declared if check.fix),
+        )
     )

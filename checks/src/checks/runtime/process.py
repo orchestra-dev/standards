@@ -4,11 +4,18 @@ from pathlib import Path
 from shutil import rmtree, which
 from subprocess import PIPE, STDOUT, CompletedProcess
 from typing import IO, Final, assert_never
-lazy from collections.abc import Mapping, Sequence
+lazy from collections.abc import Iterable
 
-from std.collections import FrozenList, FrozenOrderedDict
+from std.collections import FrozenList, FrozenOrderedDict, ReadableMapping
 
-from checks.plan.declaration import Finished, Invocation, Tools
+from checks.plan.declaration import (
+    SEPARATE_STREAMS,
+    Finished,
+    Invocation,
+    MergedStreams,
+    OutputStreams,
+    Tools,
+)
 from checks.plan.verdicts import NOT_STARTED
 lazy from checks.plan.declaration import Command, Context, ProgramLookup
 
@@ -19,7 +26,7 @@ def run(
     *arguments: str,
     cwd: str | None = None,
     stdin: str | None = None,
-    env: Mapping[str, str] | None = None,
+    env: ReadableMapping[str, str] | None = None,
 ) -> ProcessResult:
     return subprocess.run(
         arguments,
@@ -27,7 +34,7 @@ def run(
         capture_output=True,
         text=True,
         cwd=cwd,
-        env=env,
+        env=FrozenOrderedDict(env.items()) if env is not None else None,
         check=False,
     )
 
@@ -49,7 +56,7 @@ def started(invocation: Invocation) -> Finished:
 
 
 def spawned(invocation: Invocation, *, stdout: IO[bytes] | int) -> Finished:
-    merged = invocation.merged
+    merged = isinstance(invocation.streams, MergedStreams)
     try:
         done = subprocess.run(
             invocation.argv,
@@ -88,17 +95,18 @@ def removed(path: str) -> None:
 def invoked(
     context: Context,
     *,
-    argv: Sequence[str],
+    argv: Iterable[str],
     cwd: str | None = None,
-    env: Mapping[str, str] | None = None,
-    merged: bool = False,
+    env: ReadableMapping[str, str] | None = None,
+    streams: OutputStreams = SEPARATE_STREAMS,
 ) -> Finished:
     return context.tools.run(
         Invocation(
             argv=FrozenList(argv),
             cwd=cwd if cwd is not None else context.project,
-            env=context.environment | (env or FrozenOrderedDict[str, str]()),
-            merged=merged,
+            env=context.environment
+            | FrozenOrderedDict(env.items() if env is not None else ()),
+            streams=streams,
         ),
     )
 
@@ -114,7 +122,7 @@ def logged(tools: Tools, *, command: Command, log: str) -> int:
             argv=command.argv,
             cwd=command.cwd,
             env=command.env,
-            merged=True,
+            streams=MergedStreams(),
             output=log,
         ),
     )
@@ -125,12 +133,14 @@ def logged(tools: Tools, *, command: Command, log: str) -> int:
 def appended(
     context: Context,
     *,
-    argv: Sequence[str],
+    argv: Iterable[str],
     log: str,
     cwd: str | None = None,
-    env: Mapping[str, str] | None = None,
+    env: ReadableMapping[str, str] | None = None,
 ) -> int:
-    done = invoked(context, argv=argv, cwd=cwd, env=env, merged=True)
+    done = invoked(
+        context, argv=argv, cwd=cwd, env=env, streams=MergedStreams()
+    )
     kept(log, text=done.stdout)
     return done.status
 
@@ -138,16 +148,17 @@ def appended(
 def captured(
     context: Context,
     *,
-    argv: Sequence[str],
+    argv: Iterable[str],
     output: str,
     log: str,
-    env: Mapping[str, str] | None = None,
+    env: ReadableMapping[str, str] | None = None,
 ) -> int:
     done = context.tools.run(
         Invocation(
             argv=FrozenList(argv),
             cwd=context.project,
-            env=context.environment | (env or FrozenOrderedDict[str, str]()),
+            env=context.environment
+            | FrozenOrderedDict(env.items() if env is not None else ()),
             output=output,
         ),
     )

@@ -30,6 +30,7 @@ from checks.base.git_index import Entry, Snapshot
 from checks.base.mutation import KilledBy
 from checks.base.values import Finding
 from checks.runtime.mutation import (
+    KeyCoverage,
     covered_keys,
     indexed_tests,
     observed_fate,
@@ -85,8 +86,8 @@ def test_membership_uses_only_current_killers_and_changes_the_survivor_key() -> 
         execution="stable profile",
         part=part,
     )
-    assert one.complete
-    assert two.complete
+    assert one.coverage is KeyCoverage.COMPLETE
+    assert two.coverage is KeyCoverage.COMPLETE
     assert one.keyed.full != two.keyed.full
     assert FrozenList(one.keyed.kills) == (first,)
     assert FrozenList(two.keyed.kills) == (second,)
@@ -189,7 +190,9 @@ def test_a_parameterized_case_takes_precedence_over_its_bracketed_test_file() ->
 def test_runtime_evidence_changes_with_inputs_outside_the_mutation_part() -> (
     None
 ):
-    indirect = Entry(path="runtime/plugin.py", mode="100644", blob="original")
+    indirect = Entry(
+        path=PurePosixPath("runtime/plugin.py"), mode="100644", blob="original"
+    )
     snapshot = Snapshot(
         root="/checkout",
         prefix="part/",

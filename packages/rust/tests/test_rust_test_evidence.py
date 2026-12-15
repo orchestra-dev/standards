@@ -1,18 +1,29 @@
+from enum import Enum
 from json import dumps
 from typing import Final
-lazy from collections.abc import Mapping, Sequence
 
 import pytest
 from checks.base.schema import EMPTY_MAPPING
 from checks.base.values import Finding, Outcome
 from standards_testkit.helpers import entry, excepted, ok
-from std.collections import FrozenList, FrozenOrderedDict
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    ReadableMapping,
+    ReadableSequence,
+)
 
-from standards_rust.rules.evidence import NextestRun, mutation_run
+from standards_rust.rules.evidence import (
+    NextestRun,
+    NextestStability,
+    mutation_run,
+)
 from tests.texts import flaky_run, mutants_run, nextest_run
 
 
-def flaky(texts: Mapping[str, str], *listed: tuple[str, str]) -> Outcome:
+def flaky(
+    texts: ReadableMapping[str, str], *listed: tuple[str, str]
+) -> Outcome:
     listings = FrozenOrderedDict.of({
         glob: texts.get(path, "") for glob, path in listed
     })
@@ -61,16 +72,18 @@ def test_a_flaky_first_outcome_marks_the_run_flaky(retried: str) -> None:
         findings=FrozenList((
             Finding(rule="nextest:flaky", message="app retried: "),
         )),
-        flaky=True,
+        stability=NextestStability.FLAKY,
     )
 
 
 def test_a_run_without_a_report_found_nothing() -> None:
-    assert NextestRun() == NextestRun(findings=FrozenList(), flaky=False)
+    assert NextestRun() == NextestRun(
+        findings=FrozenList(), stability=NextestStability.STABLE
+    )
     assert nextest_run(junit(case("passes"))) == NextestRun()
 
 
-def mutated(texts: Mapping[str, str]) -> Outcome:
+def mutated(texts: ReadableMapping[str, str]) -> Outcome:
     ran = mutants_run(texts.get("mutants.json", ""), texts.get("outcomes.json"))
     return ok(mutation_run(ran))
 
@@ -143,7 +156,9 @@ def test_nextest_does_not_use_a_skipped_suite_as_evidence() -> None:
     assert flaky(texts, ("old_*", "report.json")).status == 0
 
 
-def mutation_report(file: str, name: str, summary: str) -> Mapping[str, object]:
+def mutation_report(
+    file: str, name: str, summary: str
+) -> FrozenOrderedDict[str, object]:
     return FrozenOrderedDict.of({
         "scenario": FrozenOrderedDict.of({
             "Mutant": FrozenOrderedDict.of({
@@ -216,10 +231,17 @@ def test_a_missed_mutant_is_listed_and_a_timed_out_mutant_is_untested() -> None:
     )
 
 
-@pytest.mark.parametrize("duplicate", FrozenList((False, True)))
+class TrialReports(Enum):
+    UNIQUE = "unique"
+    DUPLICATE = "duplicate"
+
+
+@pytest.mark.parametrize(
+    "reports", FrozenList((TrialReports.UNIQUE, TrialReports.DUPLICATE))
+)
 def test_mutation_reports_only_functions_with_completed_trials(
     *,
-    duplicate: bool,
+    reports: TrialReports,
 ) -> None:
     cases = FrozenList((
         ("first", "try_1", "MissedMutant"),
@@ -250,7 +272,9 @@ def test_mutation_reports_only_functions_with_completed_trials(
         for mutant, summary in prepared
     )
     reported = (
-        FrozenList((*trials, next(iter(trials)))) if duplicate else trials
+        FrozenList((*trials, next(iter(trials))))
+        if reports is TrialReports.DUPLICATE
+        else trials
     )
     outcome = mutated(
         FrozenOrderedDict.of({
@@ -264,7 +288,9 @@ def test_mutation_reports_only_functions_with_completed_trials(
         "src/core.rs::first": 2,
         "src/core.rs::second": 0,
     })
-    assert outcome.survivors == (FrozenOrderedDict() if duplicate else expected)
+    assert outcome.survivors == (
+        FrozenOrderedDict() if reports is TrialReports.DUPLICATE else expected
+    )
 
 
 def test_mutation_distinguishes_no_mutants_from_an_incomplete_report() -> None:
@@ -338,7 +364,7 @@ CAUGHT: Final = mutation_report("src/lib.rs", "mutant", "CaughtMutant")
     )),
 )
 def test_a_failed_trial_or_baseline_makes_the_run_incomplete(
-    outcomes: Sequence[Mapping[str, object]],
+    outcomes: ReadableSequence[ReadableMapping[str, object]],
 ) -> None:
     texts = FrozenOrderedDict.of({
         "mutants.json": dumps(

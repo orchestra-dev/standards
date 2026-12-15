@@ -2,9 +2,15 @@ import re
 from functools import partial
 from itertools import groupby, takewhile
 from typing import Final
-lazy from collections.abc import Iterator, Mapping, Sequence
+lazy from collections.abc import Iterable, Iterator
 
-from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    FrozenOrderedSet,
+    OrderedMapping,
+    ReadableSequence,
+)
 
 from checks.base.exceptions import COMMENT, Issue
 lazy from checks.base.comments import Comment, Source
@@ -22,12 +28,14 @@ def run_start(pair: tuple[int, Comment]) -> int:
     return comment.line - index
 
 
-def blocks(found: Sequence[Comment]) -> Iterator[FrozenList[Comment]]:
+def blocks(found: Iterable[Comment]) -> Iterator[FrozenList[Comment]]:
     for _, run in groupby(enumerate(found), run_start):
         yield FrozenList(comment for _, comment in run)
 
 
-def opens_file(lines: Sequence[str], *, block: Sequence[Comment]) -> bool:
+def opens_file(
+    lines: ReadableSequence[str], *, block: ReadableSequence[Comment]
+) -> bool:
     first = next(iter(block))
     return all(
         not line.strip() or (number == 0 and line.startswith("#!"))
@@ -42,7 +50,7 @@ def is_whole_line(comment: Comment, *, line: str) -> bool:
     return line.strip() == first
 
 
-def whole_line(comment: Comment, *, numbered: Mapping[int, str]) -> bool:
+def whole_line(comment: Comment, *, numbered: OrderedMapping[int, str]) -> bool:
     match numbered.get(comment.line):
         case None:
             return False
@@ -50,7 +58,9 @@ def whole_line(comment: Comment, *, numbered: Mapping[int, str]) -> bool:
             return is_whole_line(comment, line=line)
 
 
-def licence(text: str, *, found: Sequence[Comment]) -> FrozenList[Comment]:
+def licence(
+    text: str, *, found: ReadableSequence[Comment]
+) -> FrozenList[Comment]:
     lines = FrozenList(text.splitlines())
     if not found:
         return FrozenList()
@@ -75,8 +85,8 @@ def file_issues(
     file: str,
     *,
     source: Source,
-    kept: Sequence[Comment],
-    failures: Mapping[Comment, str],
+    kept: Iterable[Comment],
+    failures: OrderedMapping[Comment, str],
 ) -> Iterator[Issue]:
     allowed = FrozenOrderedSet((
         *licence(source.text, found=source.comments),

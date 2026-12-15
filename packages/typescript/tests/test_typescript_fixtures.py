@@ -9,7 +9,6 @@ from signal import SIGKILL
 from tempfile import mkdtemp
 from time import monotonic, sleep
 from typing import Final, assert_never, final
-lazy from collections.abc import Mapping, Sequence
 
 import checks.runtime.git
 import pytest
@@ -19,7 +18,14 @@ from checks.runtime import process
 from checks.runtime.budget import family, killed
 from standards_testkit.end_to_end import PartRun, run_part
 from standards_testkit.helpers import GIT, STANDARDS
-from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    FrozenOrderedSet,
+    OrderedMapping,
+    ReadableMapping,
+    ReadableSequence,
+)
 from std.record import record
 lazy from checks.plan.results import Status
 lazy from checks.runtime.stream import CheckLine
@@ -48,7 +54,7 @@ class Checked:
     status: int
     checks: FrozenOrderedDict[str, Verdict]
 
-    def failing(self) -> FrozenOrderedDict[str, Verdict]:
+    def failing(self) -> OrderedMapping[str, Verdict]:
         return FrozenOrderedDict(
             (name, verdict)
             for name, verdict in self.checks.items()
@@ -65,8 +71,8 @@ class Fixtures:
 
     def check(
         self,
-        checks: Sequence[str],
-        files: Mapping[str, str] = NO_FILES,
+        checks: ReadableSequence[str],
+        files: ReadableMapping[str, str] = NO_FILES,
     ) -> Checked:
         return self.run(self.project(COMPLIANT, files), *checks)
 
@@ -90,7 +96,7 @@ class Fixtures:
             }),
         )
 
-    def path(self) -> Mapping[str, str]:
+    def path(self) -> ReadableMapping[str, str]:
         if self.blocked is None:
             return EMPTY_MAPPING
         inherited = getenv("PATH", defpath)
@@ -98,7 +104,7 @@ class Fixtures:
             "PATH": f"{self.blocked}{pathsep}{inherited}",
         })
 
-    def project(self, tree: str, files: Mapping[str, str]) -> Path:
+    def project(self, tree: str, files: ReadableMapping[str, str]) -> Path:
         work = Path(mkdtemp(prefix=f"{tree}.", dir=self.root))
         project = work / "project"
         lay(self.template, work)

@@ -1,15 +1,17 @@
-from collections.abc import Mapping, Sequence
 from typing import Final, NotRequired, TypedDict
+lazy from collections.abc import Iterable, Iterator
 
 from checks.base.globs import parse_glob
 from checks.base.schema import EMPTY_MAPPING
 from checks.runtime import schemas
 from std.collections import FrozenList, FrozenOrderedDict
-from std.schema import JsonValue
+from std.schema import FrozenJsonValue, JsonValue
 lazy from checks.runtime.schemas import Decode
 
 from standards_typescript.rules.config import (
+    OxlintAnalysis,
     OxlintConfig,
+    OxlintInheritance,
     OxlintInspection,
     OxlintOverride,
     TsConfig,
@@ -20,64 +22,73 @@ from standards_typescript.rules.knip import (
     patterns,
 )
 from standards_typescript.rules.staleness import LintRule
-from standards_typescript.rules.tool_config import StrykerFields
+from standards_typescript.rules.tool_config import (
+    MutationLocation,
+    StrykerFields,
+)
+
+EMPTY_SETTINGS: Final = FrozenOrderedDict[str, FrozenJsonValue]()
 
 
 class OverrideDocument(TypedDict, total=False, extra_items=JsonValue):
-    files: Sequence[str]
-    rules: Mapping[str, JsonValue]
+    files: FrozenList[str]
+    rules: FrozenOrderedDict[str, FrozenJsonValue]
 
 
 class OxlintDocument(TypedDict, total=False, extra_items=JsonValue):
-    categories: Mapping[str, JsonValue]
-    rules: Mapping[str, JsonValue]
-    overrides: Sequence[OverrideDocument]
-    options: Mapping[str, JsonValue]
-    ignorePatterns: Sequence[str]
+    categories: FrozenOrderedDict[str, FrozenJsonValue]
+    rules: FrozenOrderedDict[str, FrozenJsonValue]
+    overrides: FrozenList[OverrideDocument]
+    options: FrozenOrderedDict[str, FrozenJsonValue]
+    ignorePatterns: FrozenList[str]
 
 
 class InspectionDocument(TypedDict, extra_items=JsonValue):
     extendsStandard: bool
-    project: NotRequired[Sequence[OxlintDocument]]
-    standard: NotRequired[Sequence[OxlintDocument]]
+    project: NotRequired[FrozenList[OxlintDocument]]
+    standard: NotRequired[FrozenList[OxlintDocument]]
 
 
 def oxlint_override(document: OverrideDocument) -> OxlintOverride:
     return OxlintOverride(
         files=FrozenList(map(parse_glob, document.get("files", ()))),
-        rules=document.get("rules", EMPTY_MAPPING),
+        rules=document.get("rules", EMPTY_SETTINGS),
     )
 
 
 def oxlint_config(document: OxlintDocument) -> OxlintConfig:
     return OxlintConfig(
-        categories=document.get("categories", EMPTY_MAPPING),
-        rules=document.get("rules", EMPTY_MAPPING),
+        categories=document.get("categories", EMPTY_SETTINGS),
+        rules=document.get("rules", EMPTY_SETTINGS),
         overrides=FrozenList(
             map(oxlint_override, document.get("overrides", ())),
         ),
-        options=document.get("options", EMPTY_MAPPING),
+        options=document.get("options", EMPTY_SETTINGS),
         ignore_patterns=FrozenList(document.get("ignorePatterns", ())),
     )
 
 
 def oxlint_inspection(document: InspectionDocument) -> OxlintInspection:
     return OxlintInspection(
-        extends_standard=document.get("extendsStandard"),
+        inheritance=(
+            OxlintInheritance.EXTENDS_STANDARD
+            if document.get("extendsStandard")
+            else OxlintInheritance.STANDALONE
+        ),
         project=FrozenList(map(oxlint_config, document.get("project", ()))),
         standard=FrozenList(map(oxlint_config, document.get("standard", ()))),
     )
 
 
 class WorkspaceDocument(TypedDict, total=False, extra_items=JsonValue):
-    entry: str | Sequence[str]
+    entry: str | FrozenList[str]
 
 
 class KnipDocument(TypedDict, total=False, extra_items=JsonValue):
-    entry: str | Sequence[str]
-    workspaces: Mapping[str, WorkspaceDocument]
-    ignore: str | Sequence[str]
-    ignoreFiles: str | Sequence[str]
+    entry: str | FrozenList[str]
+    workspaces: FrozenOrderedDict[str, WorkspaceDocument]
+    ignore: str | FrozenList[str]
+    ignoreFiles: str | FrozenList[str]
 
 
 def workspace_fields(document: WorkspaceDocument) -> WorkspaceFields:
@@ -102,26 +113,30 @@ def knip_fields(document: KnipDocument) -> KnipFields:
 
 
 class StrykerDocument(TypedDict, total=False, extra_items=JsonValue):
-    mutate: Sequence[str]
-    vitest: Mapping[str, JsonValue]
+    mutate: FrozenList[str]
+    vitest: FrozenOrderedDict[str, FrozenJsonValue]
     inPlace: bool
 
 
 def stryker_fields(document: StrykerDocument) -> StrykerFields:
     return StrykerFields(
         mutate=FrozenList(document.get("mutate", ())),
-        vitest=document.get("vitest", EMPTY_MAPPING),
-        in_place=document.get("inPlace", False),
+        vitest=document.get("vitest", EMPTY_SETTINGS),
+        location=(
+            MutationLocation.IN_PLACE
+            if document.get("inPlace", False)
+            else MutationLocation.SANDBOX
+        ),
     )
 
 
 class TsConfigDocument(TypedDict, total=False, extra_items=JsonValue):
-    compilerOptions: Mapping[str, JsonValue]
+    compilerOptions: FrozenOrderedDict[str, FrozenJsonValue]
 
 
 def ts_config(document: TsConfigDocument) -> TsConfig:
     return TsConfig(
-        compiler_options=document.get("compilerOptions", EMPTY_MAPPING),
+        compiler_options=document.get("compilerOptions", EMPTY_SETTINGS),
     )
 
 
@@ -131,12 +146,16 @@ class RuleDocument(TypedDict, extra_items=JsonValue):
     type_aware: bool
 
 
-def lint_rules(documents: Sequence[RuleDocument]) -> FrozenList[LintRule]:
-    return FrozenList(
+def lint_rules(documents: Iterable[RuleDocument]) -> Iterator[LintRule]:
+    return (
         LintRule(
             plugin=document.get("scope"),
             value=document.get("value"),
-            type_aware=document.get("type_aware"),
+            analysis=(
+                OxlintAnalysis.TYPE_AWARE
+                if document.get("type_aware")
+                else OxlintAnalysis.SYNTAX
+            ),
         )
         for document in documents
     )
@@ -167,7 +186,7 @@ decode_tsconfig: Final[Decode[TsConfig]] = schemas.payload(
     payload=TsConfigDocument,
     into=ts_config,
 )
-decode_lint_rules: Final[Decode[FrozenList[LintRule]]] = schemas.payload(
+decode_lint_rules: Final[Decode[Iterator[LintRule]]] = schemas.payload(
     "json",
     payload=list[RuleDocument],
     into=lint_rules,

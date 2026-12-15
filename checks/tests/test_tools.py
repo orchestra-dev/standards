@@ -8,7 +8,7 @@ from standards_testkit.worktrees import write
 from std.collections import FrozenList, FrozenOrderedDict
 from std.result import Err
 
-from checks.plan.tools import Tool, at_pin, cache_parts, mismatch
+from checks.plan.tools import CachePlatform, Tool, at_pin, cache_parts, mismatch
 from checks.runtime.installed_tools import read_pins
 
 NODE: Final = Tool(
@@ -66,9 +66,11 @@ def test_windows_caches_under_the_local_app_data() -> None:
         "LOCALAPPDATA": "/local",
         "XDG_CACHE_HOME": "/xdg",
     })
-    found = cache_parts(variables, home="/home", windows=True)
+    found = cache_parts(variables, home="/home", platform=CachePlatform.WINDOWS)
     assert found == ("/local", "standards")
-    assert cache_parts(variables, home="/home", windows=False) == (
+    assert cache_parts(
+        variables, home="/home", platform=CachePlatform.POSIX
+    ) == (
         "/xdg",
         "standards",
     )
@@ -77,11 +79,14 @@ def test_windows_caches_under_the_local_app_data() -> None:
 def test_without_a_cache_variable_the_cache_is_in_the_home() -> None:
     empty = FrozenOrderedDict.of({"LOCALAPPDATA": "", "XDG_CACHE_HOME": ""})
     expected = ("/home", ".cache", "standards")
-    assert cache_parts(empty, home="/home", windows=True) == expected
+    assert (
+        cache_parts(empty, home="/home", platform=CachePlatform.WINDOWS)
+        == expected
+    )
     assert cache_parts(
         FrozenOrderedDict.of({"LOCALAPPDATA": "/local"}),
         home="/home",
-        windows=False,
+        platform=CachePlatform.POSIX,
     ) == (expected)
 
 

@@ -3,7 +3,7 @@ from dataclasses import replace
 from json import dumps
 from pathlib import Path
 from typing import Final, TypedDict, assert_never
-lazy from collections.abc import Mapping, Sequence
+lazy from collections.abc import Iterable, Mapping, Sequence
 
 from std.collections import FrozenList, FrozenOrderedDict
 from std.decode import decoded_json, decoded_toml
@@ -259,7 +259,7 @@ def standards() -> Path:
     )
 
 
-def probed(shell: Shell, *, argv: Sequence[str]) -> Finished:
+def probed(shell: Shell, *, argv: Iterable[str]) -> Finished:
     return shell.tools.run(
         Invocation(
             argv=FrozenList(argv),
@@ -269,7 +269,7 @@ def probed(shell: Shell, *, argv: Sequence[str]) -> Finished:
     )
 
 
-def installed(shell: Shell, *, argv: Sequence[str]) -> str | None:
+def installed(shell: Shell, *, argv: Iterable[str]) -> str | None:
     found = probed(shell, argv=argv)
     if found.status != 0:
         return None
@@ -280,7 +280,7 @@ def installed(shell: Shell, *, argv: Sequence[str]) -> str | None:
 def unpinned(
     shell: Shell,
     *,
-    tools: Sequence[Tool],
+    tools: Iterable[Tool],
     pins: Pins,
     home: Path,
 ) -> str | None:

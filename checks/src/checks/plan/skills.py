@@ -3,15 +3,22 @@ from enum import StrEnum, auto
 from itertools import groupby
 from pathlib import PurePosixPath
 from typing import Final, NewType, assert_never, final
-lazy from collections.abc import Iterator, Mapping, Sequence
+lazy from collections.abc import Iterable, Iterator
 
-from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    FrozenOrderedSet,
+    OrderedSequence,
+    ReadableMapping,
+)
 from std.record import record
 
 from checks.base.guidance import PREFIX, SKILLS, Guided, Reach, Topic, spelled
 from checks.base.stale import reported
 from checks.base.values import Finding
 lazy from checks.base.exceptions import RuleId
+lazy from checks.base.modules import ModuleName
 lazy from checks.base.sides import Language
 lazy from checks.base.values import Outcome
 
@@ -110,8 +117,8 @@ class Profile:
 class CoreSettings:
     part: PurePosixPath
     source: PurePosixPath
-    modules: FrozenList[str]
-    pure: FrozenList[str]
+    modules: FrozenList[ModuleName]
+    pure: FrozenList[ModuleName]
 
 
 type Grouped = FrozenOrderedDict[Topic, FrozenList[Guidance]]
@@ -148,7 +155,7 @@ def guidance_of(source: RuleSource, *, reach: Reach) -> Guidance | None:
             assert_never(source.guide)
 
 
-def grouped(rules: Sequence[RuleSource], *, reach: Reach) -> Grouped:
+def grouped(rules: OrderedSequence[RuleSource], *, reach: Reach) -> Grouped:
     def by_topic_and_rule(guidance: Guidance) -> tuple[int, str]:
         return ORDER.get(guidance.topic, 0), guidance.rule
 
@@ -171,19 +178,20 @@ def grouped(rules: Sequence[RuleSource], *, reach: Reach) -> Grouped:
 
 
 def skills(
-    rules: Sequence[RuleSource],
+    rules: Iterable[RuleSource],
     *,
-    profiles: Mapping[Language, Sequence[Profile]],
-    settings: Mapping[Language, Sequence[CoreSettings]],
-) -> FrozenList[Skill]:
+    profiles: ReadableMapping[Language, Iterable[Profile]],
+    settings: ReadableMapping[Language, Iterable[CoreSettings]],
+) -> Iterator[Skill]:
+    sources = FrozenList(rules)
     languages = FrozenOrderedSet((
-        *(source.language for source in rules),
+        *(source.language for source in sources),
         *profiles,
     ))
-    return FrozenList(
+    return (
         skill_of(
             FrozenList(
-                source for source in rules if source.language == language
+                source for source in sources if source.language == language
             ),
             language=language,
             profiles=profiles.get(language, ()),
@@ -194,11 +202,11 @@ def skills(
 
 
 def skill_of(
-    rules: Sequence[RuleSource],
+    rules: OrderedSequence[RuleSource],
     *,
     language: Language,
-    profiles: Sequence[Profile],
-    settings: Sequence[CoreSettings],
+    profiles: Iterable[Profile],
+    settings: Iterable[CoreSettings],
 ) -> Skill:
     return Skill(
         name=skill_name(language),
@@ -231,8 +239,8 @@ def unguided_line(origin: str, *, rule: str, guide: Unguided) -> str:
     )
 
 
-def unguided(rules: Sequence[RuleSource]) -> FrozenList[str]:
-    return FrozenList(
+def unguided(rules: Iterable[RuleSource]) -> Iterator[str]:
+    return (
         unguided_line(source.origin, rule=source.rule, guide=source.guide)
         for source in rules
         if isinstance(source.guide, Unguided)
@@ -250,7 +258,7 @@ def subject(language: Language) -> str:
 def topic_lines(
     topic: Topic,
     *,
-    members: Sequence[Guidance],
+    members: Iterable[Guidance],
     level: str = "##",
 ) -> Iterator[str]:
     yield f"{level} {topic.name.replace('_', ' ').capitalize()}"
@@ -259,7 +267,7 @@ def topic_lines(
     yield ""
 
 
-def code_names(names: Sequence[str]) -> str:
+def code_names(names: Iterable[ModuleName]) -> str:
     match FrozenList(f"`{name}`" for name in names):
         case [*others, last] if others:
             return f"{', '.join(others)} and {last}"
@@ -312,7 +320,8 @@ def skill_text(skill: Skill) -> str:
         "",
         f"# The {title(skill.language)} standards",
         "",
-        WRITTEN_BY + (EXAMPLES_IN if examples(skill) else ""),
+        WRITTEN_BY
+        + (EXAMPLES_IN if next(examples(skill), None) is not None else ""),
         "",
         *(
             line
@@ -359,8 +368,8 @@ def every_guidance(skill: Skill) -> Iterator[Guidance]:
         yield from members
 
 
-def examples(skill: Skill) -> FrozenList[str]:
-    return FrozenList(
+def examples(skill: Skill) -> Iterator[str]:
+    return (
         line
         for guidance in every_guidance(skill)
         for line in example_lines(guidance, language=skill.language)
@@ -383,7 +392,7 @@ def folder_of(skill: Skill) -> PurePosixPath:
 def written_files(skill: Skill) -> Iterator[tuple[PurePosixPath, str]]:
     folder = folder_of(skill)
     yield folder / SKILL_FILE, skill_text(skill)
-    if examples(skill):
+    if next(examples(skill), None) is not None:
         yield folder / EXAMPLES_FILE, examples_text(skill)
 
 
@@ -394,8 +403,8 @@ def rendered(skill: Skill) -> FrozenOrderedDict[PurePosixPath, str]:
 def drift_message(
     path: PurePosixPath,
     *,
-    wanted: Mapping[PurePosixPath, str],
-    committed: Mapping[PurePosixPath, str],
+    wanted: ReadableMapping[PurePosixPath, str],
+    committed: ReadableMapping[PurePosixPath, str],
 ) -> str:
     match path in committed, path in wanted:
         case False, _:
@@ -407,9 +416,9 @@ def drift_message(
 
 
 def drifted(
-    wanted: Mapping[PurePosixPath, str],
+    wanted: ReadableMapping[PurePosixPath, str],
     *,
-    committed: Mapping[PurePosixPath, str],
+    committed: ReadableMapping[PurePosixPath, str],
 ) -> Outcome:
     paths = FrozenOrderedSet((*wanted, *committed))
     return reported(

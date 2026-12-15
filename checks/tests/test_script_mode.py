@@ -1,27 +1,32 @@
 from pathlib import PurePosixPath
-lazy from collections.abc import Mapping
+lazy from collections.abc import Iterator
 
 from standards_testkit.helpers import entry, load
-from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    FrozenOrderedSet,
+    ReadableMapping,
+)
 
 from checks.base.git_index import File
 from checks.base.values import Finding, Outcome
 from checks.rules.repository.script_mode import Modes, checked
 
 
-def shells(shebangs: Mapping[str, str]) -> FrozenList[str]:
-    files = FrozenList(File(path=path, blob="100755 0") for path in shebangs)
+def shells(shebangs: ReadableMapping[str, str]) -> Iterator[str]:
+    files = FrozenList(
+        File(path=PurePosixPath(path), blob="100755 0") for path in shebangs
+    )
     modes = Modes(
         index=files,
         scripts=FrozenOrderedSet(shebangs),
         worktree=files,
         worktree_scripts=FrozenOrderedSet(shebangs),
-        shebangs=FrozenOrderedDict.of(shebangs),
+        shebangs=FrozenOrderedDict(shebangs.items()),
     )
     *found, _ = checked(modes, exceptions=load(None)).lines
-    return FrozenList(
-        path for path, _, _ in (line.partition(":") for line in found)
-    )
+    return (path for path, _, _ in (line.partition(":") for line in found))
 
 
 def test_a_shell_script_is_named_by_the_first_word_its_shebang_runs() -> None:
@@ -33,11 +38,11 @@ def test_a_shell_script_is_named_by_the_first_word_its_shebang_runs() -> None:
             "bare": "#!",
         }),
     )
-    assert found == ("spaced", "env")
+    assert FrozenList(found) == ("spaced", "env")
 
 
 def test_a_mode_exception_for_an_executable_script_is_stale() -> None:
-    files = FrozenList((File(path="run", blob="100755 0"),))
+    files = FrozenList((File(path=PurePosixPath("run"), blob="100755 0"),))
     modes = Modes(
         index=files,
         scripts=FrozenOrderedSet(("run",)),
@@ -55,11 +60,13 @@ def test_a_mode_exception_for_an_executable_script_is_stale() -> None:
 def test_a_script_without_its_bit_and_a_shell_script_are_findings() -> None:
     modes = Modes(
         index=FrozenList((
-            File(path="run", blob="100644 0"),
-            File(path="build.sh", blob="100644 1"),
+            File(path=PurePosixPath("run"), blob="100644 0"),
+            File(path=PurePosixPath("build.sh"), blob="100644 1"),
         )),
         scripts=FrozenOrderedSet(("run",)),
-        worktree=FrozenList((File(path="run", blob="100755 0"),)),
+        worktree=FrozenList((
+            File(path=PurePosixPath("run"), blob="100755 0"),
+        )),
         worktree_scripts=FrozenOrderedSet(("run",)),
         shebangs=FrozenOrderedDict.of({"run": "#!/usr/bin/python3"}),
     )
@@ -97,7 +104,9 @@ def test_a_script_without_its_bit_and_a_shell_script_are_findings() -> None:
 
 
 def yaml_modes(*paths: str) -> Modes:
-    files = FrozenList(File(path=path, blob="100644 0") for path in paths)
+    files = FrozenList(
+        File(path=PurePosixPath(path), blob="100644 0") for path in paths
+    )
     return Modes(
         index=files,
         scripts=FrozenOrderedSet(),

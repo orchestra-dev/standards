@@ -1,6 +1,7 @@
 from functools import cache
 from pathlib import PurePosixPath
 from typing import Final, assert_never, final, override
+lazy from collections.abc import Iterable
 
 from std.collections import FrozenList, FrozenOrderedSet
 from std.record import record
@@ -78,6 +79,14 @@ def refusal(text: str) -> str | None:
 def parse_glob(text: str) -> Glob | InvalidGlob:
     match refusal(text):
         case None:
-            return Glob(parts=FrozenList(map(glob_part, text.split(SEPARATOR))))
+            return declared_glob(text)
         case reason:
             return InvalidGlob(text=text, reason=reason)
+
+
+def declared_glob(text: str) -> Glob:
+    return Glob(parts=FrozenList(map(glob_part, text.split(SEPARATOR))))
+
+
+def declared_globs(patterns: Iterable[str]) -> FrozenList[Glob]:
+    return FrozenList(map(declared_glob, patterns))

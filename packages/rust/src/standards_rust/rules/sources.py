@@ -1,10 +1,16 @@
+from enum import Enum
 from itertools import dropwhile, groupby, islice, takewhile
 from typing import Final
-lazy from collections.abc import Iterator, Mapping, Sequence
+lazy from collections.abc import Iterator
 
 import tree_sitter_rust
-from checks.base.comments import Attribute, Comment, Source
-from std.collections import FrozenList, FrozenOrderedSet
+from checks.base.comments import Attribute, Comment, ParseStatus, Source
+from std.collections import (
+    FrozenList,
+    FrozenOrderedSet,
+    ReadableMapping,
+    ReadableSequence,
+)
 from tree_sitter import Language, Node, Parser
 
 type SyntaxNode = Node
@@ -42,13 +48,22 @@ def opens_unsafe(statement: Node) -> bool:
     )
 
 
-def siblings(node: Node, *, before: bool) -> Iterator[Node]:
+class SiblingDirection(Enum):
+    EARLIER = "earlier"
+    LATER = "later"
+
+
+def siblings(node: Node, *, direction: SiblingDirection) -> Iterator[Node]:
     def before_node(child: Node) -> bool:
         return child != node
 
     match node.parent:
         case Node(named_children=children):
-            ordered = reversed(children) if before else iter(children)
+            ordered = (
+                reversed(children)
+                if direction is SiblingDirection.EARLIER
+                else iter(children)
+            )
             beyond = dropwhile(before_node, ordered)
             return islice(beyond, 1, None)
         case _:
@@ -59,7 +74,7 @@ def preceded(comment: Node) -> str:
     def is_comment(node: Node) -> bool:
         return node.type in RUST_COMMENTS
 
-    later = siblings(comment, before=False)
+    later = siblings(comment, direction=SiblingDirection.LATER)
     sibling = next(dropwhile(is_comment, later), None)
     if sibling is None:
         return ""
@@ -105,7 +120,7 @@ def is_comma(node: Node) -> bool:
     return node.type == ","
 
 
-def requires_test(predicate: Sequence[Node]) -> bool:
+def requires_test(predicate: ReadableSequence[Node]) -> bool:
     match predicate:
         case (token,) if node_text(token) == "test":
             return True
@@ -131,7 +146,7 @@ def outer_attributes(item: Node) -> Iterator[Node]:
     def before_item(sibling: Node) -> bool:
         return sibling.type in BEFORE_ITEM
 
-    earlier = siblings(item, before=True)
+    earlier = siblings(item, direction=SiblingDirection.EARLIER)
     return takewhile(before_item, earlier)
 
 
@@ -163,7 +178,9 @@ def rust_source(text: str) -> Source:
         attributes=FrozenList(
             rust_attribute(node) for node in nodes if node.type in ATTRIBUTES
         ),
-        complete=not tree.root_node.has_error,
+        parse_status=ParseStatus.PARTIAL
+        if tree.root_node.has_error
+        else ParseStatus.COMPLETE,
         syntax=tree.root_node,
     )
 
@@ -173,7 +190,7 @@ def parse(_file: str, *, text: str) -> Source:
 
 
 def rust_trees(
-    sources: Mapping[str, Source],
+    sources: ReadableMapping[str, Source],
 ) -> Iterator[tuple[str, SyntaxNode]]:
     for file, source in sources.items():
         if file.endswith(".rs") and isinstance(source.syntax, Node):

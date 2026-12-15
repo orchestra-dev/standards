@@ -28,7 +28,7 @@ def test_a_rule_judges_only_the_exceptions_it_owns() -> None:
         + entry("a.py", rule="api")
         + entry("c.py", rule="box"),
     )
-    found = (Finding(path="a.py", rule="api", item=UNNAMED),)
+    found = (Finding(path=PurePosixPath("a.py"), rule="api", item=UNNAMED),)
     issues = stale_exceptions(exceptions.entries, found=found, rule="api")
     assert FrozenList(issue.entry for issue in issues) == ("b.py, api",)
 
@@ -37,17 +37,33 @@ def test_each_overlapping_exception_can_cover_the_same_finding() -> None:
     exceptions = load(
         entry("src/**", rule="STR001") + entry("src/a.py", rule="STR001:f"),
     )
-    assert not stale_exceptions(
-        exceptions.entries,
-        found=(Finding(path="src/a.py", rule="STR001:f", item=UNNAMED),),
+    assert not FrozenList(
+        stale_exceptions(
+            exceptions.entries,
+            found=(
+                Finding(
+                    path=PurePosixPath("src/a.py"),
+                    rule="STR001:f",
+                    item=UNNAMED,
+                ),
+            ),
+        )
     )
 
 
 def test_each_unused_name_needs_its_own_finding() -> None:
     exceptions = load(entry("a.py", rule="unused") + 'names = ["one", "two"]\n')
-    issues = stale_exceptions(
-        exceptions.entries,
-        found=(Finding(path="a.py", rule="unused", item=dotted("two")),),
+    issues = FrozenList(
+        stale_exceptions(
+            exceptions.entries,
+            found=(
+                Finding(
+                    path=PurePosixPath("a.py"),
+                    rule="unused",
+                    item=dotted("two"),
+                ),
+            ),
+        )
     )
     assert len(issues) == 1
     assert "`one`" in next(iter(issues)).message

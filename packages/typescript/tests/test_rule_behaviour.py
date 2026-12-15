@@ -1,6 +1,7 @@
 from pathlib import PurePosixPath
 from re import escape, search
-from typing import Final
+from typing import Final, Literal
+lazy from collections.abc import Iterator
 
 import pytest
 from standards_testkit.helpers import ok
@@ -76,8 +77,8 @@ def passes(found: Outcome) -> bool:
     return found.status == 0
 
 
-def lines_naming(found: Outcome, path: str) -> FrozenList[str]:
-    return FrozenList(line for line in found.lines if f"{path}:" in line)
+def lines_naming(found: Outcome, path: str) -> Iterator[str]:
+    return (line for line in found.lines if f"{path}:" in line)
 
 
 def names(found: Outcome, path: str, name: str) -> bool:
@@ -139,18 +140,20 @@ def test_a_name_on_package_json_that_matches_no_knip_finding_fails_as_stale() ->
     assert "Unlisted binaries" not in text
 
 
-@pytest.mark.parametrize("unused_package", FrozenList((False, True)))
+@pytest.mark.parametrize("unused_package", FrozenList(("used", "unused")))
 def test_knip_checks_the_dependencies_of_the_fallback_stryker_config(
     *,
-    unused_package: bool,
+    unused_package: Literal["used", "unused"],
 ) -> None:
     found = outcome(
-        "fallback-stryker-unused" if unused_package else "fallback-stryker",
+        "fallback-stryker-unused"
+        if unused_package == "unused"
+        else "fallback-stryker",
     )
     text = shown(found)
-    assert passes(found) is not unused_package, text
+    assert passes(found) is (unused_package == "used"), text
     assert "@stryker-mutator/" not in text
-    assert ("picocolors" in text) is unused_package
+    assert ("picocolors" in text) is (unused_package == "unused")
 
 
 def test_a_test_helper_a_test_imports_passes_unused() -> None:
@@ -240,14 +243,17 @@ def test_a_break_of_each_kind_of_rule_fails_lint_naming_the_rule() -> None:
 
 
 @pytest.mark.parametrize(
-    "strict",
-    FrozenList((True, False)),
-    ids=FrozenList(("strict", "loose")),
+    "matchers",
+    FrozenList(("strict", "loose")),
 )
-def test_boolean_assertions_require_strict_matchers(*, strict: bool) -> None:
-    found = outcome("strict-booleans" if strict else "loose-booleans")
-    assert passes(found) is strict, shown(found)
-    if not strict:
+def test_boolean_assertions_require_strict_matchers(
+    *, matchers: Literal["strict", "loose"]
+) -> None:
+    found = outcome(
+        "strict-booleans" if matchers == "strict" else "loose-booleans"
+    )
+    assert passes(found) is (matchers == "strict"), shown(found)
+    if matchers == "loose":
         assert (
             "\n".join(found.lines).count(
                 "vitest(prefer-strict-boolean-matchers)",
@@ -257,14 +263,15 @@ def test_boolean_assertions_require_strict_matchers(*, strict: bool) -> None:
 
 
 @pytest.mark.parametrize(
-    "shown_values",
-    FrozenList((True, False)),
-    ids=FrozenList(("shown", "hidden")),
+    "values",
+    FrozenList(("shown", "hidden")),
 )
-def test_assertions_show_the_values_they_compare(*, shown_values: bool) -> None:
-    found = outcome("shown-values" if shown_values else "hidden-values")
-    assert passes(found) is shown_values, shown(found)
-    if not shown_values:
+def test_assertions_show_the_values_they_compare(
+    *, values: Literal["shown", "hidden"]
+) -> None:
+    found = outcome("shown-values" if values == "shown" else "hidden-values")
+    assert passes(found) is (values == "shown"), shown(found)
+    if values == "hidden":
         assert (
             "\n".join(found.lines).count("vitest(prefer-equality-matcher)") == 2
         )
@@ -446,7 +453,7 @@ def test_each_ban_fails_lint_in_every_layer_with_one_finding() -> None:
     lines = "\n".join(found.lines)
     assert not passes(found)
     for path, (rule, _) in BANNED.items():
-        assert len(lines_naming(found, path)) == 1, path
+        assert len(FrozenList(lines_naming(found, path))) == 1, path
         assert rule in lines, rule
 
 
@@ -484,8 +491,8 @@ def test_a_layer_crossing_fails_lint_naming_the_import() -> None:
         assert path in lines, path
 
 
-def restrictions(found: Outcome) -> FrozenList[str]:
-    return FrozenList(
+def restrictions(found: Outcome) -> Iterator[str]:
+    return (
         line for line in found.lines if "eslint(no-restricted-imports)" in line
     )
 
@@ -535,7 +542,9 @@ def test_a_core_file_may_describe_effects() -> None:
 def test_a_core_file_that_runs_an_effect_fails_lint() -> None:
     found = outcome("core-runs-effects")
     assert not passes(found)
-    called = FrozenList(lines_naming(found, path) for path in RUN_CALLS)
+    called = FrozenList(
+        FrozenList(lines_naming(found, path)) for path in RUN_CALLS
+    )
     assert called == (
         (
             "packages/core/src/promised.ts:3:22: 'Effect.runPromise' is restricted from being used. [Error/eslint(no-restricted-properties)]",

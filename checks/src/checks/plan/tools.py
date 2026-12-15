@@ -1,8 +1,14 @@
+from enum import Enum, auto
 from re import escape, search
 from typing import Final, final
-lazy from collections.abc import Mapping, Sequence
+lazy from collections.abc import Iterator
 
-from std.collections import FrozenList, FrozenOrderedSet
+from std.collections import (
+    FrozenList,
+    FrozenOrderedSet,
+    ReadableMapping,
+    ReadableSequence,
+)
 from std.record import record
 
 from checks.base.pins import PinName, Pins
@@ -30,18 +36,14 @@ class Tool:
     install: str
 
 
-def probed(mode: Mode, *, tools: Sequence[Tool]) -> FrozenList[Tool]:
+def probed(mode: Mode, *, tools: ReadableSequence[Tool]) -> Iterator[Tool]:
     match mode:
         case "verify":
-            return FrozenList()
+            return iter(())
         case "mutate":
-            return FrozenList(
-                tool for tool in tools if tool.pin in MUTATION_TOOLS
-            )
+            return (tool for tool in tools if tool.pin in MUTATION_TOOLS)
         case _:
-            return FrozenList(
-                tool for tool in tools if tool.pin not in MUTATION_ONLY
-            )
+            return (tool for tool in tools if tool.pin not in MUTATION_ONLY)
 
 
 def at_pin(found: str, *, pin: str) -> bool:
@@ -49,9 +51,9 @@ def at_pin(found: str, *, pin: str) -> bool:
     return search(pattern, f" {found} ") is not None
 
 
-def probe(tool: Tool, *, pins: Pins) -> FrozenList[str]:
+def probe(tool: Tool, *, pins: Pins) -> Iterator[str]:
     pin = pins.version(tool.pin)
-    return FrozenList(word.replace(PLACEHOLDER, pin) for word in tool.version)
+    return (word.replace(PLACEHOLDER, pin) for word in tool.version)
 
 
 def mismatch(
@@ -74,14 +76,19 @@ def mismatch(
     )
 
 
+class CachePlatform(Enum):
+    WINDOWS = auto()
+    POSIX = auto()
+
+
 def cache_parts(
-    variables: Mapping[str, str],
+    variables: ReadableMapping[str, str],
     *,
     home: str,
-    windows: bool,
+    platform: CachePlatform,
 ) -> FrozenList[str]:
     local = variables.get("LOCALAPPDATA")
-    if local and windows:
+    if local and platform is CachePlatform.WINDOWS:
         return FrozenList((local, "standards"))
     xdg = variables.get("XDG_CACHE_HOME")
     return FrozenList(

@@ -1,20 +1,20 @@
 import re
 from pathlib import PurePosixPath
 from typing import Final
-lazy from collections.abc import Mapping
 lazy from pathlib import Path
 
 import pytest
 from checks.base.catalog import CORE, Family, Rule, catalog
 from checks.base.schema import EMPTY_MAPPING
 from checks.base.values import Finding, Outcome
-from std.collections import FrozenList, FrozenOrderedDict
+from std.collections import FrozenList, FrozenOrderedDict, ReadableMapping
 
 from standards_testkit.cases import example_files, ran
 from standards_testkit.catalogued import (
     Case,
     Found,
     Ran,
+    fixture_files,
     gaps,
     misnamed,
     own,
@@ -62,20 +62,25 @@ def test_a_case_without_findings_is_named_passing_and_expects_none() -> None:
 
 def test_a_catalogs_own_entries_leave_out_the_cores() -> None:
     assert CORE
-    assert own(RULES) == (SHELL, STRUCTURE, OTHER)
+    assert FrozenList(own(RULES)) == (SHELL, STRUCTURE, OTHER)
 
 
 def test_an_entry_with_both_cases_is_covered() -> None:
-    assert uncovered(RULES, entries=(SHELL,), cases=(FAILING, PASSING)) == ()
+    assert (
+        FrozenList(uncovered(RULES, entries=(SHELL,), cases=(FAILING, PASSING)))
+        == ()
+    )
 
 
 def test_an_entry_is_named_for_each_case_it_lacks() -> None:
-    assert uncovered(RULES, entries=(SHELL, STRUCTURE), cases=(FAILING,)) == (
+    assert FrozenList(
+        uncovered(RULES, entries=(SHELL, STRUCTURE), cases=(FAILING,))
+    ) == (
         "`shell` has no passing case",
         "`structure` has no failing case",
         "`structure` has no passing case",
     )
-    assert uncovered(RULES, entries=(SHELL,), cases=(PASSING,)) == (
+    assert FrozenList(uncovered(RULES, entries=(SHELL,), cases=(PASSING,))) == (
         "`shell` has no failing case",
     )
 
@@ -89,7 +94,9 @@ def test_a_case_counts_for_the_first_entry_that_accepts_its_rule() -> None:
         ),
         Case(rule="STR1", check="structure"),
     )
-    assert uncovered(RULES, entries=(STRUCTURE, OTHER), cases=cases) == (
+    assert FrozenList(
+        uncovered(RULES, entries=(STRUCTURE, OTHER), cases=cases)
+    ) == (
         "`ruff` has no failing case",
         "`ruff` has no passing case",
     )
@@ -106,7 +113,7 @@ def test_a_failing_case_expects_a_finding_of_its_own_rule() -> None:
         check="shell",
         findings=FrozenList((Found(rule="F401"), Found(rule="shell"))),
     )
-    assert misnamed((FAILING, PASSING, other, both)) == (
+    assert FrozenList(misnamed((FAILING, PASSING, other, both))) == (
         "`shell-fails` expects no finding of `shell`",
     )
 
@@ -117,7 +124,7 @@ def test_the_gaps_are_the_uncovered_entries_then_the_misnamed_cases() -> None:
         check="shell",
         findings=FrozenList((Found(rule="F401"),)),
     )
-    assert gaps(RULES, entries=(SHELL,), cases=(other,)) == (
+    assert FrozenList(gaps(RULES, entries=(SHELL,), cases=(other,))) == (
         "`shell` has no passing case",
         "`shell-fails` expects no finding of `shell`",
     )
@@ -164,9 +171,9 @@ def test_a_folder_outside_a_repository_has_no_example_files(
 
 def test_running_a_case_judges_its_project_and_keeps_its_findings() -> None:
     project = FrozenOrderedDict.of({"src/a.py": "A = 1\n"})
-    seen = Spy[tuple[Case, Mapping[str, str]]]()
+    seen = Spy[tuple[Case, ReadableMapping[str, str]]]()
 
-    def judge(case: Case, given: Mapping[str, str]) -> Outcome:
+    def judge(case: Case, given: ReadableMapping[str, str]) -> Outcome:
         seen.record((case, given))
         return Outcome(
             status=1,
@@ -194,12 +201,12 @@ def test_running_a_case_judges_its_project_and_keeps_its_findings() -> None:
 
 
 def test_a_case_whose_judge_passes_has_passed() -> None:
-    def pass_case(_case: Case, _given: Mapping[str, str]) -> Outcome:
+    def pass_case(_case: Case, _given: ReadableMapping[str, str]) -> Outcome:
         return Outcome()
 
     found = ran(
         PASSING,
-        project=FrozenOrderedDict(),
+        project=FrozenOrderedDict[str, str](),
         judge=pass_case,
     )
 
@@ -210,7 +217,9 @@ def test_a_case_removes_its_removed_files_from_the_baseline() -> None:
     case = Case(
         rule="shell",
         check="shell",
-        files=FrozenOrderedDict.of({"b.py": "B = 2\n"}),
+        files=FrozenOrderedDict(
+            fixture_files(FrozenOrderedDict.of({"b.py": "B = 2\n"}))
+        ),
         removed=FrozenList(("a.py",)),
     )
 
@@ -218,6 +227,6 @@ def test_a_case_removes_its_removed_files_from_the_baseline() -> None:
 
     assert overlaid(
         baseline,
-        files=case.files,
+        files=case.sources(),
         removed=case.removed,
     ) == FrozenOrderedDict.of({"c.py": "C = 3\n", "b.py": "B = 2\n"})

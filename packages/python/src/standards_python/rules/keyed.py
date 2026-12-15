@@ -10,9 +10,13 @@ from ast import (
 )
 from pathlib import PurePosixPath
 from typing import final
-lazy from collections.abc import Mapping
 
-from std.collections import FrozenOrderedDict, FrozenOrderedSet
+from std.collections import (
+    FrozenOrderedDict,
+    FrozenOrderedSet,
+    OrderedMapping,
+    OrderedSet,
+)
 from std.record import record
 
 
@@ -32,7 +36,7 @@ def typed_dict(node: ClassDef) -> bool:
     )
 
 
-def fields(node: ClassDef) -> FrozenOrderedSet[tuple[int, str]]:
+def fields(node: ClassDef) -> OrderedSet[tuple[int, str]]:
     return FrozenOrderedSet(
         (statement.lineno, target.id)
         for statement in node.body
@@ -41,7 +45,7 @@ def fields(node: ClassDef) -> FrozenOrderedSet[tuple[int, str]]:
     )
 
 
-def key_fields(tree: Module) -> FrozenOrderedSet[tuple[int, str]]:
+def key_fields(tree: Module) -> OrderedSet[tuple[int, str]]:
     return FrozenOrderedSet(
         field
         for node in walk(tree)
@@ -50,7 +54,7 @@ def key_fields(tree: Module) -> FrozenOrderedSet[tuple[int, str]]:
     )
 
 
-def strings(tree: Module) -> FrozenOrderedSet[str]:
+def strings(tree: Module) -> OrderedSet[str]:
     return FrozenOrderedSet(
         node.value
         for node in walk(tree)
@@ -58,7 +62,7 @@ def strings(tree: Module) -> FrozenOrderedSet[str]:
     )
 
 
-def keyed(sources: Mapping[str, str]) -> FrozenOrderedSet[KeyedField]:
+def keyed(sources: OrderedMapping[str, str]) -> OrderedSet[KeyedField]:
     trees = FrozenOrderedDict.of({
         path: parse(text) for path, text in sources.items()
     })

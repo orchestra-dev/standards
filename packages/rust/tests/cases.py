@@ -1,10 +1,10 @@
+from enum import Enum
 from json import dumps
 from pathlib import PurePosixPath
 from typing import Final
-lazy from collections.abc import Mapping
 
-from standards_testkit.catalogued import Case, Found, Recorded
-from std.collections import FrozenList, FrozenOrderedDict
+from standards_testkit.catalogued import Case, Found, Recorded, fixture_files
+from std.collections import FrozenList, FrozenOrderedDict, ReadableMapping
 
 from tests.scip_index import document, occurrence, sized
 
@@ -98,14 +98,21 @@ SHADOWED: Final = diagnostic(
 )
 
 
-def rustdoc(*, is_async: bool) -> str:
+class FunctionKind(Enum):
+    SYNC = "sync"
+    ASYNC = "async"
+
+
+def rustdoc(*, kind: FunctionKind) -> str:
     function = FrozenOrderedDict.of({
         "sig": FrozenOrderedDict.of({"inputs": FrozenList(), "output": None}),
         "generics": FrozenOrderedDict.of({
             "params": FrozenList(),
             "where_predicates": FrozenList(),
         }),
-        "header": FrozenOrderedDict.of({"is_async": is_async}),
+        "header": FrozenOrderedDict.of({
+            "is_async": kind is FunctionKind.ASYNC
+        }),
     })
     tally = FrozenOrderedDict.of({
         "crate_id": 0,
@@ -127,7 +134,7 @@ def rustdoc(*, is_async: bool) -> str:
     )
 
 
-DATA_ONLY: Final = rustdoc(is_async=False)
+DATA_ONLY: Final = rustdoc(kind=FunctionKind.SYNC)
 
 
 def junit(outcome: str) -> str:
@@ -176,14 +183,14 @@ def scanned(rule: str) -> str:
 def case(
     rule: str,
     check: str,
-    files: Mapping[str, str],
-    recorded: Mapping[str, str],
+    files: ReadableMapping[str, str],
+    recorded: ReadableMapping[str, str],
     *findings: Found,
 ) -> Case:
     return Case(
         rule=rule,
         check=check,
-        files=FrozenOrderedDict.of(files),
+        files=FrozenOrderedDict(fixture_files(files)),
         findings=FrozenList(findings),
         recorded=FrozenOrderedDict(
             (name, Recorded(output=output)) for name, output in recorded.items()
@@ -205,7 +212,7 @@ CASES: Final = FrozenList((
         "api",
         "api",
         library(),
-        FrozenOrderedDict.of({RUSTDOC: rustdoc(is_async=True)}),
+        FrozenOrderedDict.of({RUSTDOC: rustdoc(kind=FunctionKind.ASYNC)}),
         Found(rule="api", path=PurePosixPath(LIBRARY), line=3),
     ),
     case("api", "api", library(), FrozenOrderedDict.of({RUSTDOC: DATA_ONLY})),

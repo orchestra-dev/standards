@@ -1,6 +1,7 @@
 from pathlib import Path
 from re import search
-from typing import Final, final
+from typing import Final, Literal, final
+lazy from collections.abc import Iterator
 
 import pytest
 from checks.plan.declaration import Finished, Invocation
@@ -20,11 +21,11 @@ FIXTURE: Final = (
 ).as_posix()
 
 
-def pins_checked(language: Language) -> FrozenList[str]:
+def pins_checked(language: Language) -> Iterator[str]:
     loaded = languages().get(language)
     assert loaded is not None
     declared = ok(ok(loaded()).tools(STANDARDS.as_posix(), project=FIXTURE))
-    return FrozenList(tool.pin for tool in (*RUNTIME, *declared))
+    return (tool.pin for tool in (*RUNTIME, *declared))
 
 
 def test_every_declared_tool_names_a_pin() -> None:
@@ -70,7 +71,7 @@ STRYKER: Final = (
 
 
 def test_the_run_checks_the_pins_of_every_tool() -> None:
-    assert pins_checked("typescript") == (
+    assert FrozenList(pins_checked("typescript")) == (
         "UV",
         "PYTHON",
         "NODE",
@@ -113,20 +114,22 @@ def test_the_language_probes_each_tool_for_its_version() -> None:
 
 
 @pytest.mark.parametrize(
-    ("declared", "held"),
-    FrozenList(((True, True), (False, False))),
-    ids=FrozenList(("with-effect-vitest", "without-effect-vitest")),
+    "dependency",
+    FrozenList(("with-effect-vitest", "without-effect-vitest")),
 )
 def test_effect_is_held_to_its_pin_only_beside_effect_vitest(
     tmp_path: Path,
     *,
-    declared: bool,
-    held: bool,
+    dependency: Literal["with-effect-vitest", "without-effect-vitest"],
 ) -> None:
     pins = PINS
     effect = '{"version": "4.0.0"}\n'
     bridge = f'{{"version": "{pins.EFFECT}"}}\n'
-    used = '{"@effect/vitest": "*"}' if declared else "{}"
+    used = (
+        '{"@effect/vitest": "*"}'
+        if dependency == "with-effect-vitest"
+        else "{}"
+    )
     write(
         tmp_path,
         files=FrozenOrderedDict.of({
@@ -136,7 +139,9 @@ def test_effect_is_held_to_its_pin_only_beside_effect_vitest(
         }),
     )
     message = probed(tmp_path, "EFFECT")
-    assert ("is not EFFECT=" in message) is held, message
+    assert ("is not EFFECT=" in message) is (
+        dependency == "with-effect-vitest"
+    ), message
 
 
 def test_a_declared_tool_that_is_not_installed_fails_naming_its_install(

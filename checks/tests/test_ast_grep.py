@@ -1,11 +1,16 @@
 from json import dumps
 from pathlib import PurePosixPath
 from typing import Final
-lazy from collections.abc import Mapping, Sequence
 
 import pytest
-from standards_testkit.helpers import entry, load, ok
-from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from standards_testkit.helpers import entry, load, ok, posix_paths
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    FrozenOrderedSet,
+    ReadableMapping,
+    ReadableSequence,
+)
 from std.result import Err, Result
 from std.schema import Malformed
 
@@ -20,7 +25,7 @@ MESSAGE: Final = "a `pub` field on a private struct reaches no further"
 NO_FILES: Final = FrozenList[str]()
 
 
-def fields(**changed: object) -> Mapping[str, object]:
+def fields(**changed: object) -> ReadableMapping[str, object]:
     return (
         FrozenOrderedDict.of({
             "file": "src/a.rs",
@@ -64,9 +69,9 @@ def parsed(*lines: str) -> FrozenList[ast_grep.Match]:
 
 def judged(
     *lines: str,
-    files: Sequence[str] = NO_FILES,
+    files: ReadableSequence[str] = NO_FILES,
     exceptions: str | None = None,
-    items: Sequence[str] = (),
+    items: ReadableSequence[str] = (),
 ) -> FrozenList[Finding]:
     return ok(
         judged_result(*lines, files=files, exceptions=exceptions, items=items),
@@ -75,16 +80,16 @@ def judged(
 
 def judged_result(
     *lines: str,
-    files: Sequence[str] = NO_FILES,
+    files: ReadableSequence[str] = NO_FILES,
     exceptions: str | None = None,
-    items: Sequence[str] = (),
+    items: ReadableSequence[str] = (),
 ) -> Result[Outcome, Malformed]:
     report = "".join(f"{line}\n" for line in lines)
     listed = "".join(f"{line}\n" for line in items)
     return ast_grep.run(
         ast_grep.Scanned(
             report=report,
-            files=FrozenList(files),
+            files=posix_paths(files),
             rules=FrozenOrderedSet((RULE,)),
             items=listed,
         ),
@@ -96,7 +101,7 @@ def judged_result(
 def spanned(
     start: tuple[int, int],
     end: tuple[int, int],
-) -> Mapping[str, object]:
+) -> ReadableMapping[str, object]:
     start_line, start_column = start
     end_line, end_column = end
     return FrozenOrderedDict.of({
@@ -177,7 +182,7 @@ def test_a_match_reads_its_place_rule_and_file_count() -> None:
     )
     assert found == (
         ast_grep.Match(
-            path="src/a.rs",
+            path=PurePosixPath("src/a.rs"),
             line=3,
             column=4,
             rule=RULE,
@@ -186,7 +191,7 @@ def test_a_match_reads_its_place_rule_and_file_count() -> None:
             min_file_count=2,
         ),
         ast_grep.Match(
-            path="src/a.rs",
+            path=PurePosixPath("src/a.rs"),
             line=3,
             column=4,
             rule=RULE,
@@ -199,7 +204,7 @@ def test_a_match_reads_its_place_rule_and_file_count() -> None:
 
 def at(path: str, line: int, column: int, rule: str = RULE) -> ast_grep.Match:
     return ast_grep.Match(
-        path=path,
+        path=PurePosixPath(path),
         line=line,
         column=column,
         rule=rule,
@@ -332,7 +337,7 @@ def test_a_malformed_record_reports_its_line_and_field(
 
 
 def test_each_rule_reads_its_case_and_the_files_its_config_shares() -> None:
-    found = ast_grep.rules((
+    paths = (
         "sgconfig.yml",
         "rules/top.yml",
         "tests/top-test.yml",
@@ -345,7 +350,8 @@ def test_each_rule_reads_its_case_and_the_files_its_config_shares() -> None:
         "py/tests/orphan-test.yml",
         "py/utils/shared.yml",
         "loose/rules/free.yml",
-    ))
+    )
+    found = ast_grep.rules(iter(paths))
     shared = (
         "py/sgconfig.yaml",
         "py/rules/notes.md",

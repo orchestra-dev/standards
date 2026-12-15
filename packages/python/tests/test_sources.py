@@ -1,3 +1,5 @@
+from enum import Enum, auto
+
 import pytest
 from checks.base.comments import Comment
 from checks.rules.repository.policy import is_source
@@ -11,12 +13,21 @@ def found(file: str, text: str) -> FrozenList[Comment]:
     return parse(file, text=text).comments
 
 
+class FileKind(Enum):
+    SOURCE = auto()
+    OTHER = auto()
+
+
 @pytest.mark.parametrize(
-    ("file", "expected"),
-    FrozenList((("a.py", True), ("a.pyw", True), ("a.pyi", False))),
+    ("file", "kind"),
+    FrozenList((
+        ("a.py", FileKind.SOURCE),
+        ("a.pyw", FileKind.SOURCE),
+        ("a.pyi", FileKind.OTHER),
+    )),
 )
-def test_is_source(file: str, *, expected: bool) -> None:
-    assert is_source(PYTHON, file=file) is expected
+def test_is_source(file: str, *, kind: FileKind) -> None:
+    assert is_source(PYTHON, file=file) is (kind is FileKind.SOURCE)
 
 
 def test_python_comments_and_docstrings() -> None:

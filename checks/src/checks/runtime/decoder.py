@@ -1,7 +1,7 @@
 import re
 from functools import cache
 from typing import Final, Protocol, final, override
-lazy from collections.abc import Callable, Mapping
+lazy from collections.abc import Callable
 
 from std.decode import decoded_json, validated
 from std.result import Err, Result
@@ -70,7 +70,10 @@ def decode_yaml[T](text: str, schema: type[T], /) -> Result[T, Malformed]:
 
 
 def decode_data[T](text: str, schema: type[T], /) -> Result[T, Malformed]:
-    parsed = decoded_json(text, Mapping[str, JsonValue])
+    parsed = decoded_json(text, dict[str, JsonValue])
     if isinstance(parsed, Err):
-        return Err(parsed.error)
+        message = parsed.error.message.replace(
+            "Invalid JSON for dict:", "Invalid JSON for Mapping:", 1
+        )
+        return Err(Malformed(message=message))
     return validated(parsed.value, schema)

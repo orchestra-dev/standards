@@ -1,13 +1,14 @@
 from functools import partial
 from operator import contains
 from typing import Final
-lazy from collections.abc import Sequence
+lazy from collections.abc import Iterable
 
 from checks.base.exceptions import EXCEPTIONS, NAMES
 from checks.base.values import any_match
 from checks.plan.units import (
     EXCEPTED,
     Matching,
+    PartScope,
     PerCase,
     PerFile,
     PerMutant,
@@ -30,6 +31,8 @@ PYPROJECT: Final = "pyproject.toml"
 LOCK: Final = at_root("uv.lock")
 NAMED: Final = nearest(PYPROJECT, "project", "name")
 PURE: Final = nearest(PYPROJECT, "tool", "standards", "pure")
+ROLE: Final = at_root(PYPROJECT, "tool", "standards", "role")
+PART_ROLE: Final = nearest(PYPROJECT, "tool", "standards", "role")
 CONTRACTS: Final = nearest(PYPROJECT, "tool", "importlinter")
 RUFF: Final = nearest(PYPROJECT, "tool", "ruff")
 RUFF_FILES: Final = (".ruff.toml", "ruff.toml")
@@ -48,7 +51,15 @@ FORMAT: Final = Units(
     scans=FrozenList((RUFF_ROOT,)),
 )
 LINT: Final = Units(
-    config=FrozenList((*RUFF_SETTINGS, EXCEPTED, NAMED, PURE, CONTRACTS)),
+    config=FrozenList((
+        *RUFF_SETTINGS,
+        EXCEPTED,
+        NAMED,
+        PURE,
+        CONTRACTS,
+        ROLE,
+        PART_ROLE,
+    )),
     tool="ruff check",
     configs=RUFF_CONFIGS,
     scans=FrozenList((RUFF_ROOT, Beside(name=Segment("__init__.py")))),
@@ -71,8 +82,18 @@ UNUSED: Final = Units(
 
 
 SYMBOL_RULES: Final = Units(
-    grain=PerPart(whole=True),
-    config=FrozenList((EXCEPTED, NAMED, LOCK)),
+    grain=PerPart(scope=PartScope.WHOLE),
+    config=FrozenList((
+        EXCEPTED,
+        NAMED,
+        LOCK,
+        at_root(PYPROJECT, "tool", "standards", "record_decorators"),
+    )),
+)
+
+BOOLEAN_RULES: Final = Units(
+    grain=SYMBOL_RULES.grain,
+    config=FrozenList((*SYMBOL_RULES.config, CONTRACTS)),
 )
 
 
@@ -114,7 +135,7 @@ TESTS: Final = Units(
 )
 
 
-def mutation(mutable: Sequence[str]) -> Units:
+def mutation(mutable: Iterable[str]) -> Units:
     return Units(
         grain=PerMutant(
             by="test",

@@ -2,12 +2,19 @@ import re
 from dataclasses import field, replace
 from pathlib import PurePosixPath
 from typing import Final, NewType, final
-lazy from collections.abc import Mapping, Sequence
+lazy from collections.abc import Iterable, Iterator
 
-from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
-from std.record import record
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    FrozenOrderedSet,
+    ReadableMapping,
+    ReadableSequence,
+)
+from std.record import record, stateful
 from std.result import Err, Ok, Result, collected
 from std.schema import Malformed
+lazy from std.collections import OrderedMapping, OrderedSet
 
 from checks.base.globs import Glob, InvalidGlob, parse_glob
 from checks.base.items import listed
@@ -164,7 +171,7 @@ class ExceptionEntry:
         self,
         rule: ExceptionKey,
         *,
-        path: str,
+        path: str | PurePosixPath,
         item: FindingItem,
     ) -> bool:
         return (
@@ -196,7 +203,7 @@ class Exceptions:
         self,
         rule: ExceptionKey,
         *,
-        path: str,
+        path: str | PurePosixPath,
         item: FindingItem,
     ) -> bool:
         return any(
@@ -205,8 +212,8 @@ class Exceptions:
             entry.covers(rule, path=path, item=item) for entry in self.entries
         )
 
-    def paths(self, rule: str) -> FrozenList[Glob]:
-        return FrozenList(
+    def paths(self, rule: str) -> Iterator[Glob]:
+        return (
             entry.path
             for entry in self.entries
             if rule_covers(entry.rule, found=rule)
@@ -214,9 +221,9 @@ class Exceptions:
 
 
 @final
-@record
+@stateful
 class ExceptedSources:
-    parsed: FrozenOrderedDict[str, Source]
+    parsed: OrderedMapping[str, Source]
     exceptions: Exceptions
 
 
@@ -227,7 +234,7 @@ def item_path(name: str) -> bool:
 def parse_names(
     where: str,
     *,
-    names: Sequence[str] | None,
+    names: Iterable[str] | None,
 ) -> Result[FrozenList[str], Issue]:
     texts = FrozenList(item.strip() for item in names or ())
     if texts and all(map(item_path, texts)):
@@ -248,7 +255,7 @@ def parse_manifest_names(
     where: str,
     *,
     key: str,
-    values: Sequence[str] | None,
+    values: Iterable[str] | None,
 ) -> Result[FrozenList[str], Issue]:
     texts = FrozenList(item.strip() for item in values or ())
     if texts and all(texts):
@@ -284,9 +291,7 @@ def unlisted() -> Result[FrozenList[str], Issue]:
 class UnreadCount: ...
 
 
-def table_count(value: int | None, *, given: bool) -> int | UnreadCount | None:
-    if not given:
-        return None
+def table_count(value: int | None) -> int | UnreadCount:
     return value if value is not None else UnreadCount()
 
 
@@ -465,13 +470,13 @@ def load(document: Result[ExceptionsFile, Malformed] | None) -> Exceptions:
     )
     return Exceptions(
         entries=entries,
-        problems=problems + unknown + repeated(entries),
+        problems=problems + unknown + FrozenList(repeated(entries)),
     )
 
 
-def repeated(entries: Sequence[ExceptionEntry]) -> FrozenList[Issue]:
+def repeated(entries: Iterable[ExceptionEntry]) -> Iterator[Issue]:
     rules = FrozenList(entry.rule for entry in entries if entry.count is None)
-    return FrozenList(
+    return (
         Issue(
             location=EXCEPTIONS,
             message=(
@@ -486,9 +491,9 @@ def repeated(entries: Sequence[ExceptionEntry]) -> FrozenList[Issue]:
 
 
 def unused_by_name(
-    entries: Sequence[ExceptionEntry],
-) -> FrozenList[ExceptionEntry]:
-    return FrozenList(
+    entries: Iterable[ExceptionEntry],
+) -> Iterator[ExceptionEntry]:
+    return (
         entry
         for entry in entries
         if not entry.whole_path() and entry.rule == UNUSED
@@ -496,9 +501,9 @@ def unused_by_name(
 
 
 def mixed_unused(
-    entries: Sequence[ExceptionEntry],
+    entries: Iterable[ExceptionEntry],
     *,
-    sided: Sequence[tuple[str, Side]],
+    sided: ReadableSequence[tuple[str, Side]],
 ) -> bool:
     return any(
         len(
@@ -515,10 +520,10 @@ def mixed_unused(
 
 
 def rule_files(
-    folders: Sequence[str],
+    folders: ReadableSequence[str],
     *,
-    banned: Sequence[str],
-) -> FrozenOrderedDict[str, RuleKey]:
+    banned: ReadableSequence[str],
+) -> OrderedMapping[str, RuleKey]:
     return FrozenOrderedDict(
         (f"{folder}/{rule}.yml", RuleKey(rule_id=RuleId(rule)))
         for rule in banned
@@ -536,11 +541,11 @@ RULE_DEFINITION: Final[Schema[AstGrepRule]] = Schema(name="RuleDefinition")
 
 
 def rule_wanted(
-    files: Mapping[str, RuleKey],
+    files: ReadableMapping[str, RuleKey],
     *,
-    texts: Mapping[str, str],
-) -> FrozenList[Wanted]:
-    return FrozenList(
+    texts: ReadableMapping[str, str],
+) -> Iterator[Wanted]:
+    return (
         Wanted(schema=RULE_DEFINITION, text=source)
         for path in files
         if (source := texts.get(path)) is not None
@@ -556,11 +561,11 @@ def defines_rule(
 
 
 def rule_definitions(
-    files: Mapping[str, RuleKey],
+    files: ReadableMapping[str, RuleKey],
     *,
-    texts: Mapping[str, str],
+    texts: ReadableMapping[str, str],
     records: Records,
-) -> FrozenOrderedSet[RuleKey]:
+) -> OrderedSet[RuleKey]:
     return FrozenOrderedSet(
         key
         for path, key in files.items()
@@ -584,7 +589,7 @@ def risen(
     entry: ExceptionEntry,
     *,
     count: Count,
-    before: Sequence[ExceptionEntry],
+    before: Iterable[ExceptionEntry],
 ) -> str:
     earlier = next(
         (other for other in before if same_row(entry, other=other)),
@@ -606,11 +611,11 @@ def risen(
 
 
 def ratcheted(
-    before: Sequence[ExceptionEntry],
+    before: ReadableSequence[ExceptionEntry],
     *,
-    after: Sequence[ExceptionEntry],
-) -> FrozenList[Issue]:
-    return FrozenList(
+    after: Iterable[ExceptionEntry],
+) -> Iterator[Issue]:
+    return (
         Issue(
             location=f"{EXCEPTIONS} ({entry.path}, {entry.rule})",
             message=message,

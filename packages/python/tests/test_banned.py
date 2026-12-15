@@ -1,12 +1,13 @@
 from json import dumps
 from typing import Final
-lazy from collections.abc import Mapping
 
+import pytest
 from checks.base.exceptions import RULES
 from checks.base.schema import EMPTY_MAPPING
 from standards_testkit.helpers import entry, load
 from std.collections import FrozenList, FrozenOrderedDict
 lazy from checks.base.values import Outcome
+lazy from std.collections import ReadableMapping
 
 from tests.texts import banned_run
 
@@ -19,9 +20,9 @@ def fields(
     path: str,
     line: int,
     rule: str = SENTINEL,
-    metadata: Mapping[str, object] | None = None,
+    metadata: ReadableMapping[str, object] | None = None,
     severity: str = "warning",
-) -> Mapping[str, object]:
+) -> ReadableMapping[str, object]:
     return FrozenOrderedDict.of({
         "file": path,
         "range": FrozenOrderedDict.of({
@@ -41,7 +42,7 @@ def finding(
     path: str,
     line: int,
     rule: str = SENTINEL,
-    metadata: Mapping[str, object] | None = None,
+    metadata: ReadableMapping[str, object] | None = None,
     severity: str = "warning",
 ) -> str:
     return dumps(fields(path, line, rule, metadata, severity), default=dict)
@@ -49,6 +50,70 @@ def finding(
 
 def scanned(*findings: str, exceptions: str | None = None) -> Outcome:
     return banned_run("".join(f"{f}\n" for f in findings), (), load(exceptions))
+
+
+@pytest.mark.parametrize(
+    ("source", "replacement"),
+    FrozenList((
+        ("from collections.abc import Sequence", "OrderedSequence"),
+        ("from collections.abc import Mapping as Map", "OrderedMapping"),
+        ("from collections.abc import Set as AbstractSet", "OrderedSet"),
+        ("from collections.abc import AbstractSet", "OrderedSet"),
+        ("from collections.abc import Container", "Membership"),
+        ("from collections.abc import Hashable", "__hash__"),
+        ("from collections.abc import Awaitable", "define a protocol"),
+        ("from collections import OrderedDict", "FrozenOrderedDict"),
+        ("from collections import ChainMap", "a | b"),
+        ("from collections import namedtuple", "@record"),
+        ("from collections import Counter", "tally(items)"),
+        ("lazy from collections import defaultdict", "grouped(items, by=key)"),
+        ("from collections import deque", "FrozenList"),
+        ("from collections.abc import *", "Iterable"),
+        ("lazy import collections.abc as abc", "Iterable"),
+        ("import os, collections as col", "std.collections"),
+        ("from collections import abc", "Iterable"),
+    )),
+)
+def test_collections_imports_name_their_replacements(
+    source: str, replacement: str
+) -> None:
+    outcome = banned_run("", ("src/a.py",), load(None), source)
+    issue, summary = outcome.lines
+    assert "no-collections-module" in issue
+    assert replacement in issue
+    assert summary == "Found 1 issues"
+
+
+def test_each_restricted_name_in_a_grouped_import_gets_its_own_finding() -> (
+    None
+):
+    outcome = banned_run(
+        "",
+        ("src/a.py",),
+        load(None),
+        "lazy from collections.abc import (\n    Iterator,\n    Mapping,\n    Set,\n)",
+    )
+    mapping, ordered_set, summary = outcome.lines
+    assert mapping.startswith("src/a.py:3:5: no-collections-module")
+    assert "OrderedMapping" in mapping
+    assert ordered_set.startswith("src/a.py:4:5: no-collections-module")
+    assert "OrderedSet" in ordered_set
+    assert summary == "Found 2 issues"
+
+
+def test_collections_protocols_and_unrelated_modules_pass() -> None:
+    outcome = banned_run(
+        "",
+        ("src/a.py",),
+        load(None),
+        (
+            "from collections.abc import Callable, Generator, Iterable, Iterator\n"
+            "from .collections import Counter\n"
+            "from collectionsx import Mapping\n"
+            "from std.collections import OrderedMapping\n"
+        ),
+    )
+    assert outcome.status == 0
 
 
 def test_a_rule_below_its_file_count_passes() -> None:

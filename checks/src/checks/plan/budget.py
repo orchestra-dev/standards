@@ -1,10 +1,13 @@
-from functools import partial, reduce
+from dataclasses import replace
+from functools import partial
 from hashlib import sha256
+from itertools import accumulate, groupby
 from typing import Final, final
-lazy from collections.abc import Mapping, Sequence
+lazy from collections.abc import Iterable, Iterator
 
 from std.collections import FrozenList, FrozenOrderedDict
 from std.record import record
+lazy from std.collections import OrderedMapping
 
 from checks.plan.results import PASSING
 lazy from checks.plan.results import Status
@@ -36,43 +39,34 @@ def batch_room(ceiling: int, *, jobs: int) -> int:
 
 @final
 @record
-class Batch[T]:
-    units: FrozenList[T]
+class BatchItem[T]:
+    unit: T
     work: int
+    number: int = 0
 
 
-def packed[T](
-    batches: Sequence[Batch[T]],
-    sized: tuple[T, int],
-    *,
-    room: int,
-) -> FrozenList[Batch[T]]:
-    unit, work = sized
-    match batches:
-        case [*before, last] if last.work + work <= room:
-            grown = Batch(
-                units=FrozenList((*last.units, unit)),
-                work=last.work + work,
-            )
-            return FrozenList((*before, grown))
-        case _:
-            alone = Batch(units=FrozenList((unit,)), work=work)
-            return FrozenList((*batches, alone))
+def placed[T](
+    previous: BatchItem[T], item: BatchItem[T], *, room: int
+) -> BatchItem[T]:
+    total = previous.work + item.work
+    if total > room:
+        return replace(item, number=previous.number + 1)
+    return replace(item, number=previous.number, work=total)
+
+
+def batch_number[T](item: BatchItem[T]) -> int:
+    return item.number
 
 
 def batched[T](
-    sized: Sequence[tuple[T, int]],
+    sized: Iterable[tuple[T, int]],
     *,
     room: int,
-) -> FrozenList[FrozenList[T]]:
-    return FrozenList(
-        FrozenList(batch.units)
-        for batch in reduce(
-            partial(packed, room=room),
-            sized,
-            FrozenList[Batch[T]](),
-        )
-    )
+) -> Iterator[FrozenList[T]]:
+    items = (BatchItem(unit=unit, work=work) for unit, work in sized)
+    placed_items = accumulate(items, partial(placed, room=room))
+    for _, group in groupby(placed_items, key=batch_number):
+        yield FrozenList(item.unit for item in group)
 
 
 def span(seconds: int) -> str:
@@ -92,7 +86,7 @@ def place_of(origin: str, *, prefix: str, language: str) -> str:
     return sha256(place.encode()).hexdigest()[:32]
 
 
-def durations_of(text: str) -> FrozenOrderedDict[str, int]:
+def durations_of(text: str) -> OrderedMapping[str, int]:
     return FrozenOrderedDict(
         (name, int(seconds))
         for line in text.splitlines()
@@ -101,12 +95,12 @@ def durations_of(text: str) -> FrozenOrderedDict[str, int]:
     )
 
 
-def durations_text(lasted: Mapping[str, int]) -> str:
+def durations_text(lasted: OrderedMapping[str, int]) -> str:
     return "".join(f"{seconds}\t{name}\n" for name, seconds in lasted.items())
 
 
 def took(
-    lasted: Mapping[str, int],
+    lasted: OrderedMapping[str, int],
     *,
     name: str,
     seconds: float,
@@ -115,7 +109,7 @@ def took(
 
 
 def lasted_after(
-    lasted: Mapping[str, int],
+    lasted: OrderedMapping[str, int],
     *,
     name: str,
     seconds: float | None,
@@ -126,7 +120,7 @@ def lasted_after(
     return took(lasted, name=name, seconds=seconds)
 
 
-def parents_of(table: str) -> FrozenOrderedDict[int, int]:
+def parents_of(table: str) -> OrderedMapping[int, int]:
     return FrozenOrderedDict(
         (int(pid), int(parent.strip()))
         for line in table.splitlines()
@@ -135,10 +129,11 @@ def parents_of(table: str) -> FrozenOrderedDict[int, int]:
     )
 
 
-def descendants(parents: Mapping[int, int], *, root: int) -> FrozenList[int]:
-    return FrozenList(
-        found
-        for pid, parent in parents.items()
-        if parent == root and pid != root
-        for found in (pid, *descendants(parents, root=pid))
-    )
+def descendants(
+    parents: OrderedMapping[int, int], *, root: int
+) -> Iterator[int]:
+    for pid, parent in parents.items():
+        if parent != root or pid == root:
+            continue
+        yield pid
+        yield from descendants(parents, root=pid)

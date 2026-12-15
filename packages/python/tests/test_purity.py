@@ -1,12 +1,17 @@
 from typing import Final
-lazy from collections.abc import Mapping, Sequence
+lazy from collections.abc import Iterable
 
 import pytest
-from checks.base.imports import source
+from checks.base.imports import ModuleSource, PackageSource, Source, source
 from checks.base.schema import EMPTY_MAPPING
 from standards_testkit.fixes import assert_lines_name_the_fix
 from standards_testkit.helpers import entry, load
-from std.collections import FrozenList, FrozenOrderedDict
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    OrderedMapping,
+    OrderedSequence,
+)
 lazy from checks.base.values import Outcome
 
 from tests.texts import (
@@ -45,7 +50,7 @@ layers = ["(__main__)", "shell", "core"]
 """
 
 
-def checked(paths: Sequence[str], texts: Mapping[str, str]) -> Outcome:
+def checked(paths: Iterable[str], texts: OrderedMapping[str, str]) -> Outcome:
     return purity_run(
         texts.get("pyproject.toml"),
         FrozenOrderedDict((path, texts.get(path, "")) for path in paths),
@@ -57,7 +62,7 @@ def findings(
     code: str,
     path: str = "src/app/core/m.py",
     exceptions: str | None = None,
-) -> FrozenList[str]:
+) -> OrderedSequence[str]:
     texts = FrozenOrderedDict.of({
         "pyproject.toml": PYPROJECT,
         path: code,
@@ -97,7 +102,9 @@ def findings(
         (None, ()),
     )),
 )
-def test_core_modules(pyproject: str | None, expected: Sequence[str]) -> None:
+def test_core_modules(
+    pyproject: str | None, expected: OrderedSequence[str]
+) -> None:
     assert core_modules(pyproject) == expected
 
 
@@ -130,7 +137,7 @@ def test_tools_take_effects_as_the_shell_does() -> None:
 
 def test_tools_take_effects_in_a_project_without_layers() -> None:
     paths = ("tools/golden.py", "src/app/m.py")
-    assert effect_paths(None, paths) == ("tools/golden.py",)
+    assert effect_paths(None, iter(paths)) == ("tools/golden.py",)
 
 
 def test_conftest_files_are_neither_core_nor_shell() -> None:
@@ -147,18 +154,19 @@ def test_a_test_support_part_is_neither_core_nor_shell() -> None:
 
 
 @pytest.mark.parametrize(
-    ("path", "module", "package"),
+    ("path", "module", "variant"),
     FrozenList((
-        ("src/app/core/m.py", "app.core.m", False),
-        ("app/core/__init__.py", "app.core", True),
-        ("src/app.py", "app", False),
-        ("src/__init__.py", "", True),
-        ("lib/src/app.py", "lib.src.app", False),
+        ("src/app/core/m.py", "app.core.m", ModuleSource),
+        ("app/core/__init__.py", "app.core", PackageSource),
+        ("src/app.py", "app", ModuleSource),
+        ("src/__init__.py", "", PackageSource),
+        ("lib/src/app.py", "lib.src.app", ModuleSource),
     )),
 )
-def test_source(path: str, module: str, *, package: bool) -> None:
+def test_source(path: str, module: str, *, variant: type[Source]) -> None:
     found = source(path)
-    assert (str(found.module), found.package) == (module, package)
+    assert str(found.module) == module
+    assert isinstance(found, variant)
 
 
 def test_only_core_files_are_checked() -> None:
@@ -244,10 +252,14 @@ def test_relative_imports_from_a_package() -> None:
     ("code", "taken"),
     FrozenList((
         ("def f(x: Callable[[], int]) -> None: ...\n", "Callable"),
-        ("def f(*, x: Iterable[int]) -> None: ...\n", "Iterable"),
-        ("def f(x, /, y: typing.Iterator[int]) -> None: ...\n", "Iterator"),
-        ("def f(*x: Generator) -> None: ...\n", "Generator"),
         ("def f(**x: IO[str]) -> None: ...\n", "IO"),
+        ("def f(x: Iterable[IO[str]]) -> None: ...\n", "IO"),
+        ("def f(x: Iterable[Callable[[], int]]) -> None: ...\n", "Callable"),
+        ("def f(x: AsyncIterator[int]) -> None: ...\n", "AsyncIterator"),
+        (
+            "def f(x: AsyncGenerator[int, None]) -> None: ...\n",
+            "AsyncGenerator",
+        ),
         ("def f(x: 'type[int]') -> None: ...\n", "type"),
         ("def f[T: AsyncIterable[int]](x: T) -> None: ...\n", "AsyncIterable"),
         ("def __init__(x: Awaitable[int]) -> None: ...\n", "Awaitable"),
@@ -259,6 +271,29 @@ def test_functions_take_only_data(code: str, taken: str) -> None:
     name, _, _ = signature.partition("[")
     assert findings(code) == (
         f"1:1: PUR003 `{name}` takes `{taken}`; {ONLY_DATA}",
+    )
+
+
+@pytest.mark.parametrize(
+    "code",
+    FrozenList((
+        "def f(*, x: Iterable[int]) -> None: ...\n",
+        "def f(x, /, y: typing.Iterator[int]) -> None: ...\n",
+        "def f(*x: Generator[int, None, None]) -> None: ...\n",
+        "def f[T: Iterable[int]](x: T) -> None: ...\n",
+    )),
+)
+def test_public_functions_can_read_synchronous_value_streams(code: str) -> None:
+    assert findings(code) == ()
+
+
+@pytest.mark.parametrize(
+    "stream", FrozenList(("Iterable", "Iterator", "Generator"))
+)
+def test_record_fields_reject_synchronous_streams(stream: str) -> None:
+    code = f"@record\nclass Report:\n    values: {stream}[int]\n"
+    assert findings(code) == (
+        f"3:5: PUR003 `values` takes `{stream}`; {ONLY_DATA}",
     )
 
 
@@ -324,10 +359,12 @@ def test_a_callback_protocol_is_not_a_port() -> None:
 
 
 def test_each_forbidden_type_is_reported_once() -> None:
-    code = "def f(a: Callable, b: Callable, c: Iterable) -> Callable: ...\n"
+    code = (
+        "def f(a: Callable, b: Callable, c: AsyncIterable) -> Callable: ...\n"
+    )
     assert findings(code) == (
         f"1:1: PUR003 `f` takes `Callable`; {ONLY_DATA}",
-        f"1:1: PUR003 `f` takes `Iterable`; {ONLY_DATA}",
+        f"1:1: PUR003 `f` takes `AsyncIterable`; {ONLY_DATA}",
     )
 
 
@@ -354,7 +391,7 @@ IMPURE: Final = (
 API: Final = "def f(a: Callable) -> None: ...\nasync def g() -> None: ...\n"
 
 
-def codes(code: str, exceptions: str | None) -> FrozenList[str]:
+def codes(code: str, exceptions: str | None) -> OrderedSequence[str]:
     found = findings(code, "src/app/core/m.py", exceptions)
     return FrozenList(
         code
@@ -366,7 +403,7 @@ def codes(code: str, exceptions: str | None) -> FrozenList[str]:
     )
 
 
-def imported_modules(exceptions: str | None) -> FrozenList[str]:
+def imported_modules(exceptions: str | None) -> OrderedSequence[str]:
     found = findings(IMPURE, "src/app/core/m.py", exceptions)
     return FrozenList(
         module
@@ -394,7 +431,7 @@ def test_no_exceptions_file_covers_nothing() -> None:
 def test_a_module_exception_covers_the_module_and_its_submodules(
     path: str,
     rule: str,
-    kept: Sequence[str],
+    kept: OrderedSequence[str],
 ) -> None:
     assert imported_modules(entry(path, rule=rule)) == kept
 
@@ -411,7 +448,7 @@ def test_a_module_exception_covers_the_module_and_its_submodules(
 def test_a_bare_rule_covers_its_findings_in_matching_paths(
     path: str,
     rule: str,
-    kept: Sequence[str],
+    kept: OrderedSequence[str],
 ) -> None:
     assert codes(API, entry(path, rule=rule)) == kept
 
@@ -448,9 +485,11 @@ def test_unparseable_string_annotations_are_skipped() -> None:
 
 
 def test_both_variadic_parameters_are_read() -> None:
-    assert findings("def f(*a: Callable, **k: Iterable) -> None: ...\n") == (
+    assert findings(
+        "def f(*a: Callable, **k: AsyncIterable) -> None: ...\n"
+    ) == (
         f"1:1: PUR003 `f` takes `Callable`; {ONLY_DATA}",
-        f"1:1: PUR003 `f` takes `Iterable`; {ONLY_DATA}",
+        f"1:1: PUR003 `f` takes `AsyncIterable`; {ONLY_DATA}",
     )
 
 
@@ -499,7 +538,7 @@ def test_a_dependency_s_declared_core_is_trusted() -> None:
     )
 
 
-def listed(pure: str, code: str, trusted: Sequence[str] = ()) -> Outcome:
+def listed(pure: str, code: str, trusted: Iterable[str] = ()) -> Outcome:
     return purity_run(
         f"{PYPROJECT}\n[tool.standards]\npure = {pure}\n",
         FrozenOrderedDict.of({"src/app/core/m.py": code}),

@@ -1,14 +1,22 @@
-from collections.abc import Mapping, Sequence
 from dataclasses import field, replace
+from enum import Enum, auto
 from functools import partial
 from json import dumps
 from pathlib import Path, PurePosixPath
 from shutil import copytree
 from typing import Final, final
+lazy from collections.abc import Iterable
 
 import pytest
 from checks.base.schema import EMPTY_MAPPING
-from checks.base.values import Failed, Finding, Passed, Reason, Verdict
+from checks.base.values import (
+    Failed,
+    Finding,
+    Passed,
+    Reason,
+    ScopeName,
+    Verdict,
+)
 from checks.languages.shared import NO_UVX
 from checks.plan.declaration import (
     Command,
@@ -26,11 +34,18 @@ from standards_testkit import shells, verdicts
 from standards_testkit.helpers import PINS, STANDARDS, decode_json, entry, ok
 from standards_testkit.shells import Faked, committed, context, log
 from standards_testkit.worktrees import repository, track, write
-from std.collections import FrozenList, FrozenOrderedDict
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    FrozenOrderedSet,
+    OrderedSequence,
+    OrderedSet,
+)
 from std.record import record
 from std.result import Ok
 from std.schema import JsonValue
 lazy from checks.plan.declaration import Check
+lazy from std.collections import ReadableMapping
 
 from standards_python.languages import units
 from standards_python.languages.python import (
@@ -100,6 +115,7 @@ STATIC: Final = (
     "test",
     "immutability",
     "symbol-rules",
+    "bool-rules",
     "purity",
     "structure",
     "guarded-vendor-calls",
@@ -216,7 +232,7 @@ def faked(project: Path, fake: Fake) -> Context:
     return context(project, tools=shells.faked(partial(fake.run, project)))
 
 
-def calls(project: Path, program: str = "uvx") -> FrozenList[str]:
+def calls(project: Path, program: str = "uvx") -> OrderedSequence[str]:
     seen = shells.recorded(project, name=shells.CALLS)
     argvs = (decode_json(line, schema=tuple[str, ...]) for line in seen)
     return FrozenList(
@@ -228,7 +244,7 @@ def named(given: Context, name: str) -> Check:
     return next(found for found in checks(given) if found.name == name)
 
 
-def ran(given: Context, check: str, *, selected: Sequence[str] = ()) -> Verdict:
+def ran(given: Context, check: str, *, selected: Iterable[str] = ()) -> Verdict:
     found = named(given, check)
     return verdicts.ran(found, given=given, selected=selected)
 
@@ -326,7 +342,7 @@ def test_the_toolchain_is_the_uv_and_python_pins_whatever_is_installed(
     chain = LANGUAGE.toolchain(context(root))
     assert LANGUAGE.toolchain(faked(root, Fake(missing=MISSING))) == chain
     assert chain == (f"UV={PINS.UV} PYTHON={PINS.PYTHON}")
-    assert not LANGUAGE.packages(context(root))
+    assert FrozenList(LANGUAGE.packages(context(root))) == ()
 
 
 def test_a_workspace_member_is_locked_by_the_workspace_lock(root: Path) -> None:
@@ -480,44 +496,84 @@ def test_lint_reports_the_findings_of_ruff(root: Path) -> None:
     assert "a.py:3: E501 Line too long" in log(given, check="lint")
 
 
+def test_lint_and_fix_distinguish_allowed_boolean_findings_from_no_report(
+    root: Path,
+) -> None:
+    path = root / "a.py"
+    write(
+        root,
+        files=FrozenOrderedDict.of({
+            "a.py": (
+                "from std.result import Ok\n"
+                "def step(held: bool):\n    return Ok(held)\n"
+                "Ok(True) >> step\n"
+            ),
+            "pyproject.toml": "[tool.ruff]\n",
+        }),
+    )
+    report = dumps(
+        FrozenList(
+            FrozenOrderedDict.of({
+                "code": code,
+                "name": None,
+                "message": "boolean positional input",
+                "filename": str(path),
+                "location": FrozenOrderedDict.of({
+                    "row": row,
+                    "column": column,
+                }),
+            })
+            for code, row, column in (("FBT001", 2, 10), ("FBT003", 4, 4))
+        ),
+        default=dict,
+    )
+    allowed = faked(root, Fake(status=1, probed=report))
+    empty = faked(root, Fake(status=1, probed="[]"))
+
+    assert ran(allowed, "lint").status == Passed()
+    assert fixed(allowed, "lint").status == Passed()
+    assert ran(empty, "lint").status == Failed()
+    assert fixed(empty, "lint").status == Failed()
+
+
 @pytest.mark.parametrize(
-    ("importer", "statement", "target", "owned"),
+    ("importer", "statement", "target", "status"),
     FrozenList((
         (
             "tests/test_placement.py",
             "from std import _placement as place",
             "std._placement",
-            True,
+            Passed,
         ),
         (
             "tests/test_placement.py",
             "from std._placement import place",
             "std._placement",
-            True,
+            Passed,
         ),
         (
             "tests/test_placement.py",
             "from std.public import _attribute",
             "std.public._attribute",
-            False,
+            Failed,
         ),
         (
             "packages/other/tests/test_placement.py",
             "from other import _placement",
             "other._placement",
-            True,
+            Passed,
         ),
         (
             "packages/other/tests/test_placement.py",
             "from std import _placement",
             "std._placement",
-            False,
+            Failed,
         ),
         (
             "packages/other/src/other/model.py",
             "from std import _placement",
             "std._placement",
-            False,
+            Failed,
         ),
     )),
 )
@@ -527,7 +583,7 @@ def test_lint_waives_only_private_modules_of_the_tests_own_package(
     statement: str,
     target: str,
     *,
-    owned: bool,
+    status: type[Passed | Failed],
 ) -> None:
     write(
         root,
@@ -558,7 +614,7 @@ def test_lint_waives_only_private_modules_of_the_tests_own_package(
     )
     given = faked(root, Fake(status=1, probed=report))
     actual = ran(given, "lint")
-    if owned:
+    if status is Passed:
         assert actual == Verdict(status=Passed())
         assert fixed(given, "lint") == Verdict(status=Passed())
     else:
@@ -725,7 +781,7 @@ def test_types_reports_the_errors_basedpyright_found(root: Path) -> None:
     )
     config = decode_json(
         Path(given.logs, "pyrightconfig.json").read_text(encoding="utf-8"),
-        schema=Mapping[str, JsonValue],
+        schema=FrozenOrderedDict[str, JsonValue],
     )
     assert config.get("extraPaths") == [
         f"{root.as_posix()}/src",
@@ -892,6 +948,56 @@ def test_rules_reports_what_ast_grep_matched(root: Path) -> None:
     assert call.endswith("--json=stream --include-metadata -- a.py")
 
 
+@pytest.mark.parametrize(
+    ("manifest", "expected"),
+    FrozenList((
+        ("", FrozenOrderedSet(("import-the-name", "no-collections-module"))),
+        (
+            '[project]\nname = "std"\n',
+            FrozenOrderedSet(("import-the-name", "no-collections-module")),
+        ),
+        (
+            '[tool.standards]\nrole = "runtime"\n',
+            FrozenOrderedSet(("import-the-name",)),
+        ),
+    )),
+)
+def test_only_the_runtime_role_skips_the_collections_import_rule(
+    root: Path, manifest: str, expected: OrderedSet[str]
+) -> None:
+    write(
+        root,
+        files=FrozenOrderedDict.of({
+            "pyproject.toml": manifest,
+            "a.py": "from collections import Counter\nimport math\nmath.floor(1)\n",
+        }),
+    )
+    verdict = ran(faked(root, Fake()), "rules")
+    assert (
+        FrozenOrderedSet(finding.rule for finding in verdict.findings)
+        == expected
+    )
+
+
+def test_rules_check_a_named_exception_after_scanning_its_files(
+    root: Path,
+) -> None:
+    write(
+        root,
+        files=FrozenOrderedDict.of({
+            "a.py": "",
+            "b.py": "",
+            "exceptions.toml": entry("*.py", rule="accept-abstract")
+            + 'names = ["vendor_callback"]\n',
+        }),
+    )
+    track(root / "exceptions.toml")
+    given = faked(root, Fake())
+    assert ran(given, "rules", selected=("a.py",)) == Verdict(status=Passed())
+    (stale,) = ran(given, "rules").findings
+    assert "vendor_callback" in stale.message
+
+
 def test_the_rules_fix_rewrites_each_file_no_exception_covers(
     root: Path,
 ) -> None:
@@ -939,6 +1045,37 @@ def test_banned_runs_the_core_rules_over_the_core_alone(root: Path) -> None:
     config = Path(HOME, "config/rules-core/sgconfig.yml").as_posix()
     assert f"--config {config} " in core
     assert core.endswith("-- src/app/core.py")
+
+
+@pytest.mark.parametrize("package", FrozenList(("app", "standards-testkit")))
+def test_structured_fields_exempt_only_declared_shell_typed_dicts(
+    root: Path, package: str
+) -> None:
+    payload = "from typing import TypedDict\n\nclass Payload(TypedDict):\n    path: str\n"
+    domain = "\nfrom std.record import record\n\n@record\nclass File:\n    path: str\n"
+    shell = "src/app/shell.py"
+    write(
+        root,
+        files=FrozenOrderedDict.of({
+            "pyproject.toml": f'[project]\nname = "{package}"\n'
+            + CONTRACT.format("app"),
+            "src/app/core.py": payload,
+            shell: payload + domain,
+            "src/other/payload.py": payload,
+        }),
+    )
+    verdict = ran(shells.real(root, tools=SUBPROCESSES), "rules")
+    expected = FrozenList((
+        "src/app/core.py:4",
+        f"{shell}:10",
+        "src/other/payload.py:4",
+        *((f"{shell}:4",) if package == "standards-testkit" else ()),
+    ))
+    assert sorted(
+        f"{found.path}:{found.line}"
+        for found in verdict.findings
+        if found.rule == "stringly-typed-field"
+    ) == sorted(expected)
 
 
 def test_unused_reports_what_vulture_found_on_its_side(root: Path) -> None:
@@ -1163,28 +1300,35 @@ def test_test_reports_failures_under_the_fast_profile(root: Path) -> None:
     assert " -m  --junitxml=" in tested
 
 
+class PytestDiscovery(Enum):
+    COLLECTED = auto()
+    SKIPPED = auto()
+
+
 @pytest.mark.parametrize(
-    ("path", "collected"),
+    ("path", "discovery"),
     FrozenList((
-        ("tests/test_a.py", True),
-        ("test_a.py", True),
-        ("tests/conftest.py", False),
-        ("tests/helpers.py", False),
-        ("tests/data/test_a.py", False),
+        ("tests/test_a.py", PytestDiscovery.COLLECTED),
+        ("test_a.py", PytestDiscovery.COLLECTED),
+        ("tests/conftest.py", PytestDiscovery.SKIPPED),
+        ("tests/helpers.py", PytestDiscovery.SKIPPED),
+        ("tests/data/test_a.py", PytestDiscovery.SKIPPED),
     )),
 )
 def test_the_test_units_are_the_test_files_pytest_collects(
     path: str,
     *,
-    collected: bool,
+    discovery: PytestDiscovery,
 ) -> None:
-    assert units.collected_test(path) is collected
+    assert units.collected_test(path) is (
+        discovery is PytestDiscovery.COLLECTED
+    )
 
 
 def definition(path: str, name: str, *, first: int = 1) -> Definition:
     return Definition(
-        scope=f"{path}::{name}",
-        path=path,
+        scope=ScopeName(f"{path}::{name}"),
+        path=PurePosixPath(path),
         name=FrozenList(name.split(".")),
         first=first,
         last=first + 1,
@@ -1242,7 +1386,7 @@ def test_mutation_runs_only_the_mutants_of_the_functions_it_is_given(
     )
 
 
-def meta(codes: Mapping[str, int | None]) -> str:
+def meta(codes: ReadableMapping[str, int | None]) -> str:
     return dumps(
         FrozenOrderedDict.of({"exit_code_by_key": codes}), default=dict
     )
@@ -1411,7 +1555,7 @@ def swept(project: Path, check: str = "unused") -> Verdict:
     return ran(context(project), check)
 
 
-def found(verdict: Verdict) -> FrozenList[str]:
+def found(verdict: Verdict) -> OrderedSequence[str]:
     return FrozenList(
         f"{finding.path}:{finding.line} {finding.message}"
         for finding in verdict.findings

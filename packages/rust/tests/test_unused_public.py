@@ -1,18 +1,25 @@
 from json import dumps
 from pathlib import PurePosixPath
 from typing import Final
-lazy from collections.abc import Mapping
 
 import pytest
 from checks.base.schema import EMPTY_MAPPING
 from checks.base.values import Finding, Passed, Verdict
 from standards_testkit.fixes import assert_findings_name_the_fix
 from standards_testkit.helpers import entry, load, ok
-from std.collections import FrozenList, FrozenOrderedDict
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    FrozenOrderedSet,
+    ReadableMapping,
+)
 
 from standards_rust.languages.payloads import decode_public
 from standards_rust.rules.public_items import (
+    OrdinaryItem,
     PublicItem,
+    TraitItem,
+    TupleField,
     UnreadDocument,
     public_items,
 )
@@ -29,6 +36,7 @@ from standards_rust.rules.unused_public import (
     stopped,
     workspace,
 )
+from standards_rust.rules.verdicts import RunCompletion
 
 LIBRARY: Final = "a/src/lib.rs"
 APP: Final = "b/src/main.rs"
@@ -133,17 +141,14 @@ def item(
     line: int,
     owner: str = "",
     *,
-    trait_item: bool = False,
-    tuple_field: bool = False,
+    variant: type[PublicItem] = OrdinaryItem,
 ) -> PublicItem:
-    return PublicItem(
+    return variant(
         name=item_name,
         path=PurePosixPath(LIBRARY),
         begin=line,
         end=line,
         owner=owner,
-        trait_item=trait_item,
-        tuple_field=tuple_field,
     )
 
 
@@ -151,23 +156,23 @@ ITEMS: Final = FrozenList((
     item("only_tests", 1),
     item("Point", 2),
     item("x", 2, "Point"),
-    item("speak", 4, "Speak", trait_item=True),
-    item("other", 5, "Other", trait_item=True),
-    item("0", 6, "Wrap", tuple_field=True),
-    item("0", 7, "Tuple", tuple_field=True),
+    item("speak", 4, "Speak", variant=TraitItem),
+    item("other", 5, "Other", variant=TraitItem),
+    item("0", 6, "Wrap", variant=TupleField),
+    item("0", 7, "Tuple", variant=TupleField),
     item("get", 8, "G1"),
     item("get", 8, "G2"),
     item("helper", 9),
     item("imported", 10),
     item("get", 11, "Bounded<u8,MIN,MAX>"),
     item("get", 12, "Bounded<u16, MIN, MAX>"),
-    PublicItem(name="twin", path=PurePosixPath(LIBRARY), begin=13, end=14),
+    OrdinaryItem(name="twin", path=PurePosixPath(LIBRARY), begin=13, end=14),
     item("twin", 14),
     item("get", 16),
     item("unwrap", 17, "Wrap"),
     item("new", 18, "Other"),
-    item("gone", 19, "Quiet", trait_item=True),
-    item("0", 20, "Ghost", tuple_field=True),
+    item("gone", 19, "Quiet", variant=TraitItem),
+    item("0", 20, "Ghost", variant=TupleField),
 ))
 
 
@@ -249,20 +254,25 @@ def test_run_honours_exceptions_and_reports_stale_ones() -> None:
         space,
         libraries=libraries,
         exceptions=exceptions,
-        completed=True,
+        completed=RunCompletion.COMPLETE,
     )
     rules = FrozenList(found.rule for found in outcome.findings)
     assert "unused-public:only_tests" not in rules
     assert rules.count("stale-exception") == 1
     assert LIBRARY in FrozenList(str(found.path) for found in outcome.findings)
     assert_findings_name_the_fix(
-        run(space, libraries=libraries, exceptions=load(None), completed=True),
+        run(
+            space,
+            libraries=libraries,
+            exceptions=load(None),
+            completed=RunCompletion.COMPLETE,
+        ),
     )
     unfinished = run(
         space,
         libraries=libraries,
         exceptions=exceptions,
-        completed=False,
+        completed=RunCompletion.INCOMPLETE,
     )
     assert "stale-exception" not in FrozenList(
         found.rule for found in unfinished.findings
@@ -287,7 +297,7 @@ def test_run_honours_exceptions_and_reports_stale_ones() -> None:
     )),
 )
 def test_stopped_names_why_the_check_cannot_run(
-    statuses: Mapping[str, int],
+    statuses: ReadableMapping[str, int],
     indexed: int,
     log: str,
     expected: Verdict | None,
@@ -312,7 +322,7 @@ def test_settled_fails_when_a_library_was_not_documented() -> None:
     ) == Verdict(status=UNINDEXED.status, findings=found)
 
 
-def span(line: int, end: int | None = None) -> Mapping[str, object]:
+def span(line: int, end: int | None = None) -> FrozenOrderedDict[str, object]:
     return FrozenOrderedDict.of({
         "filename": LIBRARY,
         "begin": FrozenList((line, 1)),
@@ -325,7 +335,7 @@ def entry_of(
     details: object,
     item_name: str | None = None,
     **extra: object,
-) -> Mapping[str, object]:
+) -> FrozenOrderedDict[str, object]:
     return FrozenOrderedDict.of({
         "crate_id": 0,
         "name": item_name,
@@ -466,21 +476,21 @@ def test_public_items_lists_each_public_item_and_its_owner() -> None:
             ),
         ),
     )
-    found = sorted(
-        (listed.owner, listed.name, listed.trait_item, listed.tuple_field)
+    found = FrozenOrderedSet(
+        (listed.owner, listed.name, type(listed))
         for listed in public_items(document.index)
     )
-    assert found == sorted([
-        ("", "free", False, False),
-        ("", "Point", False, False),
-        ("Point", "x", False, False),
-        ("", "Wrap", False, False),
-        ("Wrap", "0", False, True),
-        ("", "Mode", False, False),
-        ("Mode", "On", False, False),
-        ("", "Speak", False, False),
-        ("Speak", "speak", True, False),
-        ("Bounded<u8, MIN, MAX, 'a, &[?], ?>", "get", False, False),
-        ("", "Bits", False, False),
-        ("Bits", "raw", False, False),
+    assert found == FrozenOrderedSet([
+        ("", "free", OrdinaryItem),
+        ("", "Point", OrdinaryItem),
+        ("Point", "x", OrdinaryItem),
+        ("", "Wrap", OrdinaryItem),
+        ("Wrap", "0", TupleField),
+        ("", "Mode", OrdinaryItem),
+        ("Mode", "On", OrdinaryItem),
+        ("", "Speak", OrdinaryItem),
+        ("Speak", "speak", TraitItem),
+        ("Bounded<u8, MIN, MAX, 'a, &[?], ?>", "get", OrdinaryItem),
+        ("", "Bits", OrdinaryItem),
+        ("Bits", "raw", OrdinaryItem),
     ])

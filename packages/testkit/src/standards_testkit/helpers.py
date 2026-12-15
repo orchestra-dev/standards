@@ -1,8 +1,9 @@
 from dataclasses import replace
 from json import dumps
 from os import defpath, devnull
+from pathlib import PurePosixPath
 from typing import Final, assert_never
-lazy from collections.abc import Mapping, Sequence
+lazy from collections.abc import Iterable
 
 from checks.base import exceptions
 from checks.base.exceptions import EXCEPTIONS
@@ -19,7 +20,13 @@ from checks.runtime.schemas import (
     decode_package,
 )
 from std import decode
-from std.collections import FrozenList, FrozenOrderedDict
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    Membership,
+    OrderedMapping,
+    ReadableMapping,
+)
 from std.result import Err, Ok, Result
 from std.schema import JsonValue, Malformed
 lazy from checks.base.exceptions import Exceptions
@@ -48,6 +55,10 @@ def git_environment(path: str = defpath) -> FrozenOrderedDict[str, str]:
 GIT: Final = git_environment()
 
 
+def posix_paths(names: Iterable[str]) -> FrozenList[PurePosixPath]:
+    return FrozenList(map(PurePosixPath, names))
+
+
 def entry(path: str, *, rule: str, reason: str = "r") -> str:
     return f'[[exception]]\npath = "{path}"\nrule = "{rule}"\nreason = "{reason}"\n'
 
@@ -66,7 +77,7 @@ def load_command_checks(
     text: str | None,
     *,
     language: str,
-    packages: Sequence[str] | None,
+    packages: Membership[str] | None,
 ) -> CommandChecks:
     return command_checks.load(
         decode_checks(text) if text is not None else None,
@@ -93,11 +104,11 @@ def pin_files() -> FrozenOrderedDict[str, str]:
 
 
 PINS: Final = ok(read_pins(STANDARDS))
-LANGUAGES: Final = files_of(languages())
+LANGUAGES: Final = FrozenOrderedDict(files_of(languages()))
 NO_REPOSITORY: Final = Err(GitFailure(message="no Git repository at /outside"))
 
 
-def pinned(changed: Mapping[PinName, str], *, base: Pins = PINS) -> Pins:
+def pinned(changed: OrderedMapping[PinName, str], *, base: Pins = PINS) -> Pins:
     return replace(base, **changed)
 
 
@@ -105,8 +116,11 @@ def decode_json[T](text: str, *, schema: type[T]) -> T:
     return ok(decode.decoded_json(text, schema))
 
 
-def as_json(value: Mapping[str, object]) -> Mapping[str, JsonValue]:
-    return decode_json(dumps(value, default=dict), schema=dict[str, JsonValue])
+def as_json[V](value: OrderedMapping[str, V]) -> OrderedMapping[str, JsonValue]:
+    decoded = decode_json(
+        dumps(value, default=dict), schema=dict[str, JsonValue]
+    )
+    return FrozenOrderedDict.of(decoded)
 
 
 def decode_toml[T](text: str, *, schema: type[T]) -> T:
@@ -114,14 +128,14 @@ def decode_toml[T](text: str, *, schema: type[T]) -> T:
 
 
 def manifests(
-    texts: Mapping[str, str],
-) -> FrozenOrderedDict[str, Result[PackageManifest, Malformed]]:
+    texts: ReadableMapping[str, str],
+) -> OrderedMapping[str, Result[PackageManifest, Malformed]]:
     return FrozenOrderedDict(
         (path, decode_package(text)) for path, text in texts.items()
     )
 
 
-def excepted(texts: Mapping[str, str]) -> Exceptions:
+def excepted(texts: ReadableMapping[str, str]) -> Exceptions:
     return load(texts.get(EXCEPTIONS))
 
 

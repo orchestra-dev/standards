@@ -4,10 +4,15 @@ import pytest
 from checks.base.globs import parse_glob
 from std.collections import FrozenList, FrozenOrderedDict
 from std.result import Err, Ok
-from std.schema import JsonValue, Malformed
+from std.schema import FrozenJsonValue, JsonValue, Malformed
 
+from standards_typescript.languages.payloads import (
+    decode_inspection,
+    decode_oxlint,
+)
 from standards_typescript.rules.config import (
     OxlintConfig,
+    OxlintInheritance,
     OxlintInspection,
     OxlintOverride,
     Severity,
@@ -55,17 +60,23 @@ def test_a_rule_s_severity_leads_its_options() -> None:
     assert rule_severity(FrozenOrderedDict.of({"level": "warn"})) is None
 
 
-def rules(**settings: JsonValue) -> FrozenOrderedDict[str, JsonValue]:
+def rules(
+    **settings: FrozenJsonValue,
+) -> FrozenOrderedDict[str, FrozenJsonValue]:
     return FrozenOrderedDict.of(settings)
 
 
 CONFIG: Final = OxlintConfig(
     categories=rules(correctness="error", style=0),
     rules=rules(eqeqeq=FrozenList(("deny", "smart"))),
-    overrides=(
-        OxlintOverride(files=(parse_glob("a.ts"),), rules=rules(semi="warn")),
-        OxlintOverride(files=(parse_glob("b.ts"),), rules=rules(quotes=1)),
-    ),
+    overrides=FrozenList((
+        OxlintOverride(
+            files=FrozenList((parse_glob("a.ts"),)), rules=rules(semi="warn")
+        ),
+        OxlintOverride(
+            files=FrozenList((parse_glob("b.ts"),)), rules=rules(quotes=1)
+        ),
+    )),
 )
 
 
@@ -86,10 +97,10 @@ def test_a_config_with_known_severities_is_accepted() -> None:
         ),
         (
             OxlintConfig(
-                overrides=(
+                overrides=FrozenList((
                     OxlintOverride(rules=rules(semi="warn")),
                     OxlintOverride(rules=rules(quotes="warn", eqeqeq=7)),
-                ),
+                )),
             ),
             "overrides[1].rules.eqeqeq has unknown Oxlint severity in 7",
         ),
@@ -119,11 +130,17 @@ LOUD: Final = OxlintConfig(categories=rules(style="loud"))
     ("inspection", "path"),
     FrozenList((
         (
-            OxlintInspection(extends_standard=True, project=(CONFIG, LOUD)),
+            OxlintInspection(
+                inheritance=OxlintInheritance.EXTENDS_STANDARD,
+                project=FrozenList((CONFIG, LOUD)),
+            ),
             "p.json",
         ),
         (
-            OxlintInspection(extends_standard=True, standard=(CONFIG, LOUD)),
+            OxlintInspection(
+                inheritance=OxlintInheritance.EXTENDS_STANDARD,
+                standard=FrozenList((CONFIG, LOUD)),
+            ),
             "s.json",
         ),
     )),
@@ -145,12 +162,43 @@ def test_an_inspection_names_the_config_with_the_unknown_severity(
 
 def test_an_inspection_with_known_severities_is_accepted() -> None:
     inspection = OxlintInspection(
-        extends_standard=True,
-        project=(CONFIG,),
-        standard=(CONFIG,),
+        inheritance=OxlintInheritance.EXTENDS_STANDARD,
+        project=FrozenList((CONFIG,)),
+        standard=FrozenList((CONFIG,)),
     )
     assert oxlint_inspection_of(
         Ok(inspection),
         path="p.json",
         standard_path="s.json",
     ) == Ok(inspection)
+
+
+@pytest.mark.parametrize(
+    ("payload", "inheritance"),
+    FrozenList((
+        ('{"extendsStandard": true}', OxlintInheritance.EXTENDS_STANDARD),
+        ('{"extendsStandard": false}', OxlintInheritance.STANDALONE),
+    )),
+)
+def test_the_oxlint_inspection_wire_flag_selects_the_inheritance(
+    payload: str,
+    inheritance: OxlintInheritance,
+) -> None:
+    decoded = decode_inspection(payload)
+    assert isinstance(decoded, Ok)
+    assert decoded.value.inheritance is inheritance
+
+
+def test_decoded_oxlint_rule_options_hold_frozen_collections() -> None:
+    decoded = decode_oxlint(
+        '{"rules":{"quotes":["warn",{"allow":["double"]}]}}'
+    )
+    assert isinstance(decoded, Ok)
+    setting = decoded.value.rules.get("quotes")
+    assert isinstance(setting, FrozenList)
+    level, options = setting
+    assert level == "warn"
+    assert isinstance(options, FrozenOrderedDict)
+    allowed = options.get("allow")
+    assert isinstance(allowed, FrozenList)
+    assert allowed == ("double",)

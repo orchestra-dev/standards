@@ -1,12 +1,5 @@
 import sys
-from collections.abc import (
-    Callable,
-    Container,
-    Iterable,
-    Iterator,
-    Mapping,
-    Sequence,
-)
+from collections.abc import Callable, Iterable, Iterator
 from json import dumps
 from os import getpid
 from pathlib import Path
@@ -36,6 +29,7 @@ from mutmut.mutation.file_mutation import (
 )
 from mutmut.utils.file_utils import walk_mutatable_files
 from mutmut.utils.format_utils import get_mutant_name
+lazy from std.collections import Membership
 
 if TYPE_CHECKING:
     from standards_python.languages import mutmut_coverage_runner
@@ -113,7 +107,7 @@ def boolean_cases(arms: Iterable[libcst.MatchCase]) -> Iterator[str]:
     )
 
 
-def exhaustive_booleans(prior: Sequence[libcst.MatchCase]) -> bool:
+def exhaustive_booleans(prior: Iterable[libcst.MatchCase]) -> bool:
     cases = (*boolean_cases(prior),)
     return "True" in cases and "False" in cases
 
@@ -179,7 +173,7 @@ def removed_assertion(
     before: libcst.CSTNode,
     after: libcst.CSTNode,
     *,
-    arms: Container[libcst.MatchCase],
+    arms: Membership[libcst.MatchCase],
 ) -> bool:
     if not isinstance(before, libcst.Match) or not isinstance(
         after, libcst.Match
@@ -232,7 +226,7 @@ def wording_only(
     before: libcst.CSTNode,
     after: libcst.CSTNode,
     *,
-    messages: Container[libcst.SimpleString],
+    messages: Membership[libcst.SimpleString],
 ) -> bool:
     return (
         isinstance(before, libcst.SimpleString)
@@ -265,11 +259,15 @@ class Change(TypedDict, closed=True):
     column: int
 
 
+class Positions(Protocol):
+    def get(self, key: libcst.CSTNode, /) -> CodeRange | None: ...
+
+
 def recorded_change(
     module: libcst.Module,
     mutation: Mutation,
     *,
-    positions: Mapping[libcst.CSTNode, CodeRange],
+    positions: Positions,
 ) -> Change | None:
     if position := positions.get(mutation.original_node):
         return Change(
@@ -281,11 +279,51 @@ def recorded_change(
     return None
 
 
-def write_changes(path: Path, records: Mapping[str, Change]) -> None:
+def write_changes(path: Path, *, document: str) -> None:
     report = get_mutants_dir() / f"{path}.changes"
     temporary = report.with_suffix(f".changes.{getpid()}.tmp")
-    _ = temporary.write_text(dumps(records), encoding="utf-8")
+    _ = temporary.write_text(document, encoding="utf-8")
     _ = temporary.replace(report)
+
+
+type Arrangement = tuple[
+    Iterable[MODULE_STATEMENT],
+    Iterable[MODULE_STATEMENT],
+    Iterable[MODULE_STATEMENT],
+    Iterable[str],
+]
+type Arrange[T: Arrangement] = Callable[
+    [libcst.FunctionDef, Iterable[Mutation], str | None], T
+]
+
+
+def recording_arrangement[T: Arrangement](
+    original: Arrange[T],
+    *,
+    source: Path,
+    module: libcst.Module,
+    record: Callable[[Iterable[tuple[str, Change]]], None],
+) -> Arrange[T]:
+    positions = MetadataWrapper(module, unsafe_skip_copy=True).resolve(
+        PositionProvider
+    )
+
+    def arranged(
+        function: libcst.FunctionDef,
+        mutants: Iterable[Mutation],
+        class_name: str | None,
+    ) -> T:
+        group = (*mutants,)
+        arrangement = original(function, group, class_name)
+        _, _, _, names = arrangement
+        record(
+            (get_mutant_name(source, name), change)
+            for name, item in zip(names, group, strict=True)
+            if (change := recorded_change(module, item, positions=positions))
+        )
+        return arrangement
+
+    return arranged
 
 
 def captured_combination(
@@ -295,37 +333,15 @@ def captured_combination(
     combine: Callable[[], MutatedFile],
 ) -> MutatedFile:
     original = file_mutation.function_trampoline_arrangement
-    positions = MetadataWrapper(module, unsafe_skip_copy=True).resolve(
-        PositionProvider
-    )
     records = dict[str, Change]()
-
-    def arranged(
-        function: libcst.FunctionDef,
-        mutants: Iterable[Mutation],
-        class_name: str | None,
-    ) -> tuple[
-        Sequence[MODULE_STATEMENT],
-        Sequence[MODULE_STATEMENT],
-        Sequence[MODULE_STATEMENT],
-        Sequence[str],
-    ]:
-        group = (*mutants,)
-        result = original(function, group, class_name)
-        _, _, _, names = result
-        records.update(
-            (get_mutant_name(source, name), change)
-            for name, item in zip(names, group, strict=True)
-            if (change := recorded_change(module, item, positions=positions))
-        )
-        return result
-
-    file_mutation.function_trampoline_arrangement = arranged
+    file_mutation.function_trampoline_arrangement = recording_arrangement(
+        original, source=source, module=module, record=records.update
+    )
     try:
         output = combine()
     finally:
         file_mutation.function_trampoline_arrangement = original
-    write_changes(source, records)
+    write_changes(source, document=dumps(records))
     return output
 
 
@@ -350,13 +366,13 @@ def install_changes() -> None:
     ) -> MutatedFile:
         def combined(
             module: libcst.Module,
-            mutations: Sequence[Mutation],
+            mutations: Iterable[Mutation],
             ignored_classes: set[str] | None = None,
             ignored_functions: set[str] | None = None,
         ) -> MutatedFile:
             def combine_source() -> MutatedFile:
                 return combine(
-                    module, mutations, ignored_classes, ignored_functions
+                    module, (*mutations,), ignored_classes, ignored_functions
                 )
 
             return captured_combination(
@@ -366,7 +382,10 @@ def install_changes() -> None:
         file_mutation.combine_mutations_to_source = combined
         try:
             return native(
-                filename, code, covered_lines, coverage_excluded_lines
+                filename,
+                code,
+                covered_lines,
+                coverage_excluded_lines,
             )
         finally:
             file_mutation.combine_mutations_to_source = combine
@@ -409,23 +428,23 @@ def install() -> None:
 
 class Option(NamedTuple):
     path: Path | None
-    remaining: Sequence[str]
+    remaining: Iterable[str]
 
 
-def option(args: Sequence[str], flag: str) -> Option:
-    match args:
+def option(args: Iterable[str], flag: str) -> Option:
+    match arguments := (*args,):
         case [option_name, path, *remaining] if option_name == flag:
             return Option(path=Path(path), remaining=remaining)
         case _:
-            return Option(path=None, remaining=args)
+            return Option(path=None, remaining=arguments)
 
 
-def reset_native_codes(names: Container[str]) -> None:
+def reset_native_codes(names: Membership[str]) -> None:
     for path in walk_mutatable_files():
         reset_source_codes(path, names=names)
 
 
-def reset_source_codes(path: Path, *, names: Container[str]) -> None:
+def reset_source_codes(path: Path, *, names: Membership[str]) -> None:
     data = SourceFileMutationData(path=path)
     data.load()
     if not (
@@ -444,11 +463,12 @@ def reset_source_codes(path: Path, *, names: Container[str]) -> None:
     data.save()
 
 
-def main(argv: Sequence[str]) -> None:
-    separator = argv.index("--")
-    plugin = option(argv[:separator], "--plugin")
+def main(argv: Iterable[str]) -> None:
+    arguments = (*argv,)
+    separator = arguments.index("--")
+    plugin = option(arguments[:separator], "--plugin")
     coverage = option(plugin.remaining, "--coverage")
-    run = argv[separator + 1 :]
+    run = arguments[separator + 1 :]
     config().do_not_mutate.extend(coverage.remaining)
     install()
     if plugin.path is not None:

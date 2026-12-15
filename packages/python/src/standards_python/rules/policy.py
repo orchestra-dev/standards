@@ -16,9 +16,9 @@ from io import StringIO
 from re import IGNORECASE
 from tokenize import COMMENT, TokenError, generate_tokens
 from typing import Final
-lazy from collections.abc import Iterator, Mapping
+lazy from collections.abc import Iterator
 
-from checks.base.comments import Comment, Source
+from checks.base.comments import Comment, ParseStatus, Source
 from checks.rules.repository.comment_rule import file_issues, reshaped
 from checks.rules.repository.record_formats import (
     DELIMITERS,
@@ -27,9 +27,10 @@ from checks.rules.repository.record_formats import (
     record_format_issues,
 )
 from checks.rules.repository.suppressions import marker_issues
-from std.collections import FrozenList, FrozenOrderedDict
+from std.collections import FrozenList, FrozenOrderedDict, ReadableMapping
 lazy from checks.base.exceptions import ExceptedSources, Issue
 lazy from checks.rules.repository.drift import Snapshot
+lazy from std.collections import OrderedMapping
 
 from standards_python.rules import untyped_adapters
 
@@ -111,7 +112,9 @@ def parse(_file: str, *, text: str) -> Source:
     return Source(
         text=text,
         comments=found,
-        complete=tree is not None,
+        parse_status=ParseStatus.COMPLETE
+        if tree is not None
+        else ParseStatus.PARTIAL,
         syntax=tree,
     )
 
@@ -194,8 +197,8 @@ def failure(comment: Comment) -> str:
 
 
 def suppressed(
-    parsed: Mapping[str, Source],
-) -> FrozenOrderedDict[str, FrozenList[Comment]]:
+    parsed: ReadableMapping[str, Source],
+) -> OrderedMapping[str, FrozenList[Comment]]:
     return FrozenOrderedDict(
         (file, FrozenList(filter(is_suppression, source.comments)))
         for file, source in parsed.items()
@@ -205,7 +208,7 @@ def suppressed(
 def findings(
     _snapshot: Snapshot,
     *,
-    parsed: Mapping[str, Source],
+    parsed: ReadableMapping[str, Source],
 ) -> Iterator[Issue]:
     for file, source in parsed.items():
         yield from file_issues(
@@ -222,7 +225,7 @@ def findings(
             for file, source in parsed.items()
         ),
     )
-    yield from untyped_adapters.issues(parsed)
+    yield from untyped_adapters.issues(FrozenOrderedDict(parsed.items()))
 
 
 def suppressions(excepted: ExceptedSources) -> Iterator[Issue]:

@@ -1,5 +1,4 @@
 from typing import Final, final
-lazy from collections.abc import Mapping
 
 from checks.base.pins import NPM_TOOLS, PinName, Pins
 from std.collections import FrozenOrderedDict, FrozenOrderedSet
@@ -13,8 +12,8 @@ LOCKED: Final[FrozenOrderedDict[str, PinName]] = FrozenOrderedDict(
 @final
 @record
 class Lock:
-    declared: Mapping[str, str]
-    resolved: Mapping[str, str]
+    declared: FrozenOrderedDict[str, str]
+    resolved: FrozenOrderedDict[str, str]
 
 
 def lock_mismatch(lock: Lock, *, pins: Pins) -> str | None:

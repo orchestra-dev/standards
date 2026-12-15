@@ -18,17 +18,24 @@ from ast import (
     walk,
 )
 from typing import Final
-lazy from collections.abc import Container, Iterator, Mapping, Sequence
+lazy from collections.abc import Iterable, Iterator
 
-from checks.base.exceptions import RULES
+from checks.base.exceptions import RULES, RuleId
 from checks.base.imports import source
 from checks.base.items import UNNAMED
-from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    FrozenOrderedSet,
+    Membership,
+    OrderedMapping,
+)
 
+from standards_python.rules import collections_imports
 from standards_python.rules.data_index import imported_module
 from standards_python.rules.source import Finding, dotted
 
-IMPORT_THE_NAME: Final = "import-the-name"
+IMPORT_THE_NAME: Final = RuleId("import-the-name")
 BUILTIN_LOOKALIKES: Final = FrozenOrderedSet(("Set",))
 LIVE_SLOTS: Final = FrozenOrderedSet((
     "os.environ",
@@ -43,7 +50,7 @@ LIVE_SLOTS: Final = FrozenOrderedSet((
 def plain_modules(
     statement: Import,
     *,
-    owned: Container[str],
+    owned: Membership[str],
 ) -> Iterator[tuple[str, str]]:
     for alias in statement.names:
         local, module = imported_module(alias)
@@ -55,8 +62,8 @@ def plain_modules(
 def module_names(
     tree: Module,
     *,
-    owned: Container[str],
-) -> FrozenOrderedDict[str, str]:
+    owned: Membership[str],
+) -> OrderedMapping[str, str]:
     return FrozenOrderedDict(
         bound
         for node in walk(tree)
@@ -87,8 +94,8 @@ def prefixes(module: str) -> Iterator[str]:
 def reached_module(
     node: Attribute,
     *,
-    names: Mapping[str, str],
-    modules: Container[str],
+    names: OrderedMapping[str, str],
+    modules: Membership[str],
 ) -> str | None:
     base, _, rest = (dotted(node.value) or "").partition(".")
     match names.get(base):
@@ -124,8 +131,8 @@ def bound_names(node: AST) -> Iterator[str]:
 def module_reached(
     tree: Module,
     *,
-    names: Mapping[str, str],
-    modules: Container[str],
+    names: OrderedMapping[str, str],
+    modules: Membership[str],
 ) -> Iterator[tuple[Attribute, str]]:
     for node in walk(tree):
         match node:
@@ -143,7 +150,7 @@ def module_reached(
 def clashing(
     tree: Module,
     *,
-    reached: Sequence[tuple[Attribute, str]],
+    reached: Iterable[tuple[Attribute, str]],
 ) -> FrozenOrderedSet[str]:
     attributes = FrozenList(
         attribute
@@ -161,8 +168,8 @@ def clashing(
 def reaches(
     tree: Module,
     *,
-    names: Mapping[str, str],
-    modules: Container[str],
+    names: OrderedMapping[str, str],
+    modules: Membership[str],
 ) -> Iterator[Finding]:
     reached = FrozenList(module_reached(tree, names=names, modules=modules))
     clashes = clashing(tree, reached=reached)
@@ -184,7 +191,7 @@ def module_findings(
     path: str,
     *,
     text: str,
-    owned: Container[str],
+    owned: Membership[str],
 ) -> Iterator[Finding]:
     tree = parse(text, filename=path)
     names = module_names(tree, owned=owned)
@@ -193,19 +200,20 @@ def module_findings(
         *(prefix for node in walk(tree) for prefix in import_prefixes(node)),
     ))
     yield from reaches(tree, names=names, modules=known)
+    yield from collections_imports.findings(tree)
 
 
 def package_of(path: str) -> str:
     return source(path).module.top()
 
 
-def module_reaches(
-    sources: Mapping[str, str],
+def import_findings(
+    sources: OrderedMapping[str, str],
     *,
-    standard: Sequence[str],
-) -> FrozenList[tuple[str, Finding]]:
+    standard: Iterable[str],
+) -> Iterator[tuple[str, Finding]]:
     owned = FrozenOrderedSet((*standard, *map(package_of, sources)))
-    return FrozenList(
+    return (
         (path, finding)
         for path, text in sources.items()
         for finding in module_findings(path, text=text, owned=owned)

@@ -2,58 +2,63 @@ from ast import parse
 from functools import partial
 from pathlib import Path, PurePath
 from textwrap import indent
+from typing import Final
 
 import pytest
 from librarian.shell.python_symbols import symbol_kinds
 from standards_testkit.helpers import load
 from std.collections import FrozenList, FrozenOrderedDict
+lazy from std.collections import OrderedSequence
 
 from standards_python.languages.sourced import indexed
 from standards_python.rules.catalog import MATCH_STRING_DISPATCH
-from standards_python.rules.string_dispatch import Member, findings
+from standards_python.rules.string_dispatch import EnumKeys, findings
 from standards_python.rules.symbol_rules import run
+
+REPORTED: Final = FrozenList((MATCH_STRING_DISPATCH,))
+CLEAR: Final = FrozenList[str]()
 
 
 @pytest.mark.parametrize(
-    ("cases", "matched"),
+    ("cases", "expected"),
     FrozenList((
-        ('case "a": return alpha(x)\ncase "b": return beta(x)', True),
+        ('case "a": return alpha(x)\ncase "b": return beta(x)', REPORTED),
         (
             (
                 'case "a": alpha(value=x)\ncase "b": beta(value=x)\n'
                 "case _: missed.append(x)"
             ),
-            True,
+            REPORTED,
         ),
         (
             (
                 'case "a": return alpha(x)\ncase "b": return beta(x)\n'
                 "case _: raise KeyError(op)"
             ),
-            True,
+            REPORTED,
         ),
-        ('case "a": return x + 1\ncase "b": return x - 1', False),
-        ('case "a": emit(x); alpha(x)\ncase "b": beta(x)', False),
-        ('case "a" if x: alpha(x)\ncase "b": beta(x)', False),
-        ('case "a": alpha(x)\ncase "b": beta(x)\ncase _ if x: fail(x)', False),
-        ('case "a": alpha(x)\ncase "b": beta(y)', False),
-        ('case "a": alpha(x)\ncase "b": beta(y=x)', False),
-        ('case "a": alpha(value=x)\ncase "b": beta(other=x)', False),
-        ('case "a": alpha(work())\ncase "b": beta(work())', False),
-        ('case "a": alpha(x)\ncase "b": return beta(x)', False),
-        ('case "a": alpha(x)\ncase "b": alpha(x)', False),
-        ('case "a": alpha(x)\ncase "a": beta(x)', False),
-        ('case "a": alpha(x)\ncase 1: beta(x)', False),
-        ('case "a" | "b": alpha(x)\ncase "c": beta(x)', False),
+        ('case "a": return x + 1\ncase "b": return x - 1', CLEAR),
+        ('case "a": emit(x); alpha(x)\ncase "b": beta(x)', CLEAR),
+        ('case "a" if x: alpha(x)\ncase "b": beta(x)', CLEAR),
+        ('case "a": alpha(x)\ncase "b": beta(x)\ncase _ if x: fail(x)', CLEAR),
+        ('case "a": alpha(x)\ncase "b": beta(y)', CLEAR),
+        ('case "a": alpha(x)\ncase "b": beta(y=x)', CLEAR),
+        ('case "a": alpha(value=x)\ncase "b": beta(other=x)', CLEAR),
+        ('case "a": alpha(work())\ncase "b": beta(work())', CLEAR),
+        ('case "a": alpha(x)\ncase "b": return beta(x)', CLEAR),
+        ('case "a": alpha(x)\ncase "b": alpha(x)', CLEAR),
+        ('case "a": alpha(x)\ncase "a": beta(x)', CLEAR),
+        ('case "a": alpha(x)\ncase 1: beta(x)', CLEAR),
+        ('case "a" | "b": alpha(x)\ncase "c": beta(x)', CLEAR),
         (
             'case "a": alpha(x)\ncase "b": beta(x)\ncase other: fail(other)',
-            False,
+            CLEAR,
         ),
-        ('case "a": alpha(x)\ncase _: beta(x)', False),
+        ('case "a": alpha(x)\ncase _: beta(x)', CLEAR),
     )),
 )
 def test_match_string_dispatch_requires_uniform_call_arms(
-    cases: str, *, matched: bool
+    cases: str, *, expected: OrderedSequence[str]
 ) -> None:
     tree = parse(
         f"def route(op, x, y):\n    match op:\n{indent(cases, ' ' * 8)}"
@@ -63,28 +68,31 @@ def test_match_string_dispatch_requires_uniform_call_arms(
         item.scope
         for item in findings(tree, kinds=kinds, enum_keys=empty_enum_keys)
     )
-    assert found == ((MATCH_STRING_DISPATCH,) if matched else ())
+    assert found == expected
 
 
-def empty_enum_keys(
-    _file: PurePath,
-) -> FrozenOrderedDict[Member, str]:
+def empty_enum_keys(_file: PurePath) -> EnumKeys:
     return FrozenOrderedDict()
 
 
 @pytest.mark.parametrize(
-    ("base", "declarations", "pattern", "matched"),
+    ("base", "declarations", "pattern", "expected"),
     FrozenList((
-        ("StrEnum", "A = auto()\nB = auto()", "Op.B", True),
-        ("StrEnum", 'A = "a"\nB = "b"', "Op.B", True),
-        ("StrEnum", 'A = "a"\nB = "a"', "Op.B", False),
-        ("StrEnum", 'A = "a"\nB = "b"', "Op.ABSENT", False),
-        ("StrEnum", '_ignore_ = "B"\nA = "a"\nB = "b"', "Op.B", False),
-        ("Enum", 'A = "a"\nB = "b"', "Op.B", False),
+        ("StrEnum", "A = auto()\nB = auto()", "Op.B", REPORTED),
+        ("StrEnum", 'A = "a"\nB = "b"', "Op.B", REPORTED),
+        ("StrEnum", 'A = "a"\nB = "a"', "Op.B", CLEAR),
+        ("StrEnum", 'A = "a"\nB = "b"', "Op.ABSENT", CLEAR),
+        ("StrEnum", '_ignore_ = "B"\nA = "a"\nB = "b"', "Op.B", CLEAR),
+        ("Enum", 'A = "a"\nB = "b"', "Op.B", CLEAR),
     )),
 )
 def test_match_string_dispatch_resolves_imported_enum_members(
-    tmp_path: Path, base: str, declarations: str, pattern: str, *, matched: bool
+    tmp_path: Path,
+    base: str,
+    declarations: str,
+    pattern: str,
+    *,
+    expected: OrderedSequence[str],
 ) -> None:
     module = (
         f"from enum import {base} as Base, auto\n"
@@ -104,9 +112,7 @@ def test_match_string_dispatch_resolves_imported_enum_members(
         exceptions=load(None),
         index=partial(indexed, root=tmp_path),
     ).findings
-    assert FrozenList(finding.rule for finding in found) == (
-        (MATCH_STRING_DISPATCH,) if matched else ()
-    )
+    assert FrozenList(finding.rule for finding in found) == expected
 
 
 def test_match_string_dispatch_rejects_known_nonfunction_bindings() -> None:

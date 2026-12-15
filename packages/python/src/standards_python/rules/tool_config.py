@@ -2,7 +2,7 @@ from functools import reduce
 from json import dumps
 from pathlib import PurePosixPath
 from typing import Final, final
-lazy from collections.abc import Sequence
+lazy from collections.abc import Iterable
 
 from checks.base.items import UNNAMED
 from checks.base.sides import DATA_FOLDERS, tests_of
@@ -34,7 +34,7 @@ TEST_IGNORES: Final = FrozenList((
     "implicit-namespace-package",
     "magic-value-comparison",
 ))
-EFFECTS: Final = FrozenList(("TID251", "S404", "S603"))
+EFFECTS: Final = FrozenList(("S404", "S603"))
 ALL_FILES: Final = "**"
 EVERY_RULE_APPLIES: Final = FrozenOrderedSet[str]()
 RUFF_EXCLUDED: Final = f"extend-exclude = {dumps(DATA_FOLDERS)}"
@@ -48,9 +48,9 @@ def with_ignore(rules: Ignores, entry: ExceptionEntry) -> Ignores:
 
 
 def ruff_config(
-    entries: Sequence[ExceptionEntry],
+    entries: Iterable[ExceptionEntry],
     *,
-    shell: Sequence[str] = (),
+    shell: Iterable[str] = (),
     skipped: OrderedSet[str] = EVERY_RULE_APPLIES,
 ) -> str:
     companion = FrozenList(
@@ -87,7 +87,7 @@ def selects(rule: str, *, name: str | None, code: str) -> bool:
 def ruff_stale(
     ran: RuffRun,
     *,
-    tracked: Sequence[str],
+    tracked: Iterable[str],
     exceptions: Exceptions,
 ) -> Result[Outcome, Malformed]:
     report = ran.report
@@ -110,7 +110,7 @@ def ruff_stale(
         if PYTHON_RULES.kind(entry.rule) == "ruff"
     )
     evidence = FrozenList(
-        Finding(path=item.path.as_posix(), rule=rule, item=UNNAMED)
+        Finding(path=item.path, rule=rule, item=UNNAMED)
         for item in found
         if (code := item.code)
         for rule in selectors
@@ -123,14 +123,18 @@ def ruff_stale(
         found=evidence,
         unchecked=unchecked,
     )
-    return Ok(concluded("ruff", found=(), stale=stale) if stale else Outcome())
+    return Ok(
+        concluded("ruff", found=FrozenList(), stale=stale)
+        if stale
+        else Outcome()
+    )
 
 
 def basedpyright_config(
     path: str,
     *,
     pyproject: Result[Pyproject, Malformed],
-    extra_paths: Sequence[str],
+    extra_paths: Iterable[str],
 ) -> Result[str, Malformed]:
     loaded = load_pyproject(pyproject, path=path)
     if isinstance(loaded, Err):

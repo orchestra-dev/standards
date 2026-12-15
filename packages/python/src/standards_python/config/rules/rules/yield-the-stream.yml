@@ -2,7 +2,7 @@ id: yield-the-stream
 language: python
 severity: error
 message: "this loop only fills a list bound above it, in a shape no comprehension says, so it is a generator"
-note: "`yield` each value from the loop and let the reader freeze what it needs: `tuple(events(payloads))`"
+note: "`yield` each value from the loop. Readers that need to reuse the result collect it with `FrozenList(events(payloads))`"
 metadata:
   category: banned
   topic: functions

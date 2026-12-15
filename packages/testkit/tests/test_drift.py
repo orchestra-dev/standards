@@ -28,7 +28,7 @@ def test_a_drifted_snapshot_holds_its_files_and_their_staged_records() -> None:
         FrozenOrderedDict.of({"a.json": FIRST}),
         FrozenOrderedDict.of({"std.toml": "x"}),
     )
-    assert found.files == ("a.json",)
+    assert found.files == (PurePosixPath("a.json"),)
     assert found.project == FrozenOrderedDict.of({"a.json": FIRST})
     assert found.standards == FrozenOrderedDict.of({"std.toml": "x"})
     assert found.resolved == EMPTY_MAPPING
@@ -50,7 +50,7 @@ def test_a_drifted_snapshot_may_list_more_files_and_resolve_some() -> None:
         ("a.json", "b.txt"),
         FrozenOrderedDict.of({"b": "c"}),
     )
-    assert found.files == ("a.json", "b.txt")
+    assert found.files == (PurePosixPath("a.json"), PurePosixPath("b.txt"))
     assert found.resolved == FrozenOrderedDict.of({"b": "c"})
 
 

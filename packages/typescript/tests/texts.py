@@ -1,11 +1,17 @@
 from functools import partial
 from typing import Final
-lazy from collections.abc import Mapping, Sequence
 
 from checks.languages.shared import standard_run, standard_wanted
 from checks.runtime import schemas
 from standards_testkit.helpers import manifests, ok
-from std.collections import FrozenList, FrozenOrderedDict
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    FrozenOrderedSet,
+    OrderedMapping,
+    ReadableMapping,
+    ReadableSequence,
+)
 from std.decode import decoded_json
 from std.result import Err, Result
 lazy from checks.base.exceptions import Exceptions
@@ -22,7 +28,7 @@ from standards_typescript.rules import (
 )
 from standards_typescript.rules.knip import KnipSetup, run, wanted
 from standards_typescript.rules.layering import Mapped
-from standards_typescript.rules.staleness import Audit, LintAudit
+from standards_typescript.rules.staleness import Audit, LintAudit, LintRule
 from standards_typescript.rules.tool_config import OxlintRead, StrykerConfig
 
 DECODERS: Final = typescript.DECODERS
@@ -34,10 +40,10 @@ def refusal[T](found: Result[T, Malformed]) -> str:
 
 
 def layer_maps(
-    texts: Mapping[str, str],
-) -> FrozenOrderedDict[str, Result[Sequence[Mapped], Malformed]]:
+    texts: ReadableMapping[str, str],
+) -> OrderedMapping[str, Result[FrozenList[Mapped], Malformed]]:
     return FrozenOrderedDict(
-        (path, decoded_json(text, Sequence[Mapped]))
+        (path, decoded_json(text, FrozenList[Mapped]))
         for path, text in texts.items()
     )
 
@@ -54,21 +60,22 @@ def stryker_config_of(
 
 
 def mutation_exclusions(
-    texts: Mapping[str, str],
+    texts: ReadableMapping[str, str],
 ) -> Result[FrozenList[str], Malformed]:
     return tool_config.mutation_exclusions(layer_maps(texts))
 
 
-def oxlint_read(texts: Mapping[str, str]) -> OxlintRead:
-    return OxlintRead(
-        texts=texts,
-        manifests=manifests(
-            FrozenOrderedDict(
-                (path, text)
-                for path, text in texts.items()
-                if path.endswith("package.json")
-            ),
+def oxlint_read(texts: ReadableMapping[str, str]) -> OxlintRead:
+    declared = manifests(
+        FrozenOrderedDict(
+            (path, text)
+            for path, text in texts.items()
+            if path.endswith("package.json")
         ),
+    )
+    return OxlintRead(
+        texts=FrozenOrderedDict(texts.items()),
+        manifests=FrozenOrderedDict(declared.items()),
     )
 
 
@@ -88,17 +95,19 @@ def vitest_report(
 
 
 def layers_of(
-    files: Sequence[str],
-    texts: Mapping[str, str],
+    files: ReadableSequence[str],
+    texts: ReadableMapping[str, str],
     *,
-    ui: bool = False,
+    listing_kind: layering.LayerListing = layering.LayerListing.ALL,
 ) -> Result[Outcome, Malformed]:
-    return layering.run(files, manifests=manifests(texts), ui=ui)
+    return layering.run(
+        files, manifests=manifests(texts), listing_kind=listing_kind
+    )
 
 
 def knip_run(
     setup: KnipSetup,
-    texts: Mapping[str, str],
+    texts: ReadableMapping[str, str],
     exceptions: Exceptions,
 ) -> Result[Outcome, Malformed]:
     return run(
@@ -112,7 +121,7 @@ def knip_run(
 def audit(report: str, scope: str) -> Audit:
     return Audit(
         report=typescript.read_lint_report(report),
-        scope=typescript.listed_paths(scope),
+        scope=FrozenOrderedSet(typescript.listed_paths(scope)),
     )
 
 
@@ -124,14 +133,14 @@ def lint_audit(
     return LintAudit(
         main=main,
         imports=imports,
-        untyped_rules=payloads.decode_lint_rules(rules)
+        untyped_rules=payloads.decode_lint_rules(rules) >> FrozenList[LintRule]
         if rules is not None
         else None,
     )
 
 
 def stale_knip(
-    reports: Sequence[str],
+    reports: ReadableSequence[str],
     exceptions: Exceptions,
 ) -> Result[Outcome, Malformed]:
     return staleness.knip(
@@ -140,7 +149,7 @@ def stale_knip(
     )
 
 
-def policy_run(asked: Policy, texts: Mapping[str, str]) -> Outcome:
+def policy_run(asked: Policy, texts: ReadableMapping[str, str]) -> Outcome:
     standard = typescript.STANDARD_POLICY
     held = schemas.staged(
         DECODERS,

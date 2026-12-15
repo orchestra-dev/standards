@@ -1,0 +1,84 @@
+id: stringly-typed-field
+language: python
+severity: error
+message: a record field stores structured data as a bare string
+note: parse the text where it enters into a domain type such as `PurePosixPath`, `Glob`, `ModuleName` or a typed identifier
+metadata:
+  category: banned
+  topic: types
+utils:
+  record-decorator:
+    any:
+      - matches: record-name
+      - matches: dataclass-name
+      - kind: call
+        has:
+          field: function
+          any:
+            - matches: record-name
+            - matches: dataclass-name
+  record-base:
+    any:
+      - kind: identifier
+      - kind: attribute
+    regex: "^((typing|typing_extensions)[.])?(NamedTuple|TypedDict)$|^(pydantic[.])?BaseModel$"
+  record-class:
+    kind: class_definition
+    any:
+      - has: { field: superclasses, has: { matches: record-base } }
+      - inside:
+          kind: decorated_definition
+          has: { kind: decorator, has: { matches: record-decorator } }
+  scalar-string:
+    regex: >-
+      (?x) \A ["']?
+      (?: (?:builtins[.])?str
+        | (?:builtins[.])?str \s* \| \s* None
+        | None \s* \| \s* (?:builtins[.])?str
+      ) ["']? \z
+  wrapped-string:
+    regex: >-
+      (?x) \A ["']?
+      (?: None \s* \| \s* )?
+      (?:
+        (?:[\w]+[.])*
+        (?: Optional | Recoverable | Required | NotRequired | Final
+          | list | set | frozenset | tuple | deque
+          | List | Set | FrozenSet | Tuple | Deque
+          | Sequence | MutableSequence | Collection | Iterable | Iterator
+          | FrozenList | OrderedSequence | FrozenOrderedSet | OrderedSet | AbstractSet
+        ) \s* \[ \s* (?: None \s* \| \s* )?
+      )+
+      (?:builtins[.])?str
+      (?: \s* , \s* (?:[.]{3}|(?:builtins[.])?str) )*
+      (?: \s* (?: \| \s* None \s* )? ,? \s* \] )+
+      (?: \s* \| \s* None )?
+      ["']? \z
+  mapping-string-key:
+    regex: >-
+      (?xs) \A ["']?
+      (?: None \s* \| \s* )?
+      (?:[\w]+[.])*
+      (?: dict | Dict | Mapping | MutableMapping | OrderedDict | FrozenOrderedDict )
+      \s* \[ \s* (?:builtins[.])?str \s* , .+ \]
+      (?: \s* \| \s* None )?
+      ["']? \z
+rule:
+  kind: assignment
+  inside:
+    kind: expression_statement
+    inside:
+      kind: block
+      inside: { matches: record-class, field: body }
+  all:
+    - has:
+        field: left
+        kind: identifier
+        regex: "^(\\w+_)?(path|paths|file|files|glob|globs|module|modules|dir|scope|id|url)$"
+    - has:
+        field: type
+        kind: type
+        any:
+          - matches: scalar-string
+          - matches: wrapped-string
+          - matches: mapping-string-key

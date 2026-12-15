@@ -14,10 +14,11 @@ from ast import (
     match_case,
     walk,
 )
+from enum import Enum
 from itertools import chain
 from typing import Final, final
 lazy from ast import Module, expr, stmt
-lazy from collections.abc import Callable, Iterator, Mapping, Sequence
+lazy from collections.abc import Callable, Iterator
 lazy from pathlib import PurePath
 
 from checks.base.guidance import Guided, Topic
@@ -26,6 +27,7 @@ from librarian.core.symbols import SymbolKind
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.record import record
 lazy from librarian.core.symbol_kinds import SymbolKinds
+lazy from std.collections import OrderedMapping, OrderedSequence
 
 from standards_python.rules.catalog import MATCH_STRING_DISPATCH
 from standards_python.rules.source import Finding, guided_finding
@@ -42,7 +44,7 @@ GUIDE: Final = Guided(
 GUIDANCE: Final = FrozenOrderedDict.of({MATCH_STRING_DISPATCH: GUIDE})
 MIN_HANDLERS: Final = 2
 
-type EnumKeys = Mapping[Member, str]
+type EnumKeys = OrderedMapping[Member, str]
 type ReadEnumKeys = Callable[[PurePath], EnumKeys]
 
 
@@ -54,12 +56,17 @@ class Member:
     name: str
 
 
+class ArmEffect(Enum):
+    RETURN = "return"
+    DISCARD = "discard"
+
+
 @final
 @record
 class Arm:
     key: str
     handler: SymbolFact | str
-    returns: bool
+    effect: ArmEffect
     arguments: FrozenList[str]
 
 
@@ -179,7 +186,11 @@ def arm_of(
             return Arm(
                 key=key,
                 handler=handler,
-                returns=isinstance(statement, Return),
+                effect=(
+                    ArmEffect.RETURN
+                    if isinstance(statement, Return)
+                    else ArmEffect.DISCARD
+                ),
                 arguments=FrozenList(
                     map(dump, chain(call.args, call.keywords))
                 ),
@@ -188,7 +199,7 @@ def arm_of(
             return None
 
 
-def explicit_cases(node: Match) -> Sequence[match_case]:
+def explicit_cases(node: Match) -> OrderedSequence[match_case]:
     match node.cases:
         case [*cases, match_case(pattern=MatchAs(pattern=None, name=None))]:
             return FrozenList(cases)
@@ -213,7 +224,7 @@ def table_dispatch(
         len(arms) == len(cases)
         and len(FrozenOrderedSet(arm.key for arm in arms)) == len(arms)
         and len(FrozenOrderedSet(arm.handler for arm in arms)) == len(arms)
-        and len(FrozenOrderedSet((arm.returns, arm.arguments) for arm in arms))
+        and len(FrozenOrderedSet((arm.effect, arm.arguments) for arm in arms))
         == 1
     )
 

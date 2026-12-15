@@ -1,11 +1,15 @@
 from json import dumps
 from pathlib import PurePosixPath
 from typing import Final
-lazy from collections.abc import Mapping, Sequence
 
 from checks.base.values import Finding
 from standards_testkit.helpers import decode_json
-from std.collections import FrozenList, FrozenOrderedDict
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    ReadableMapping,
+    ReadableSequence,
+)
 
 from standards_rust.languages import payloads
 from standards_rust.rules.cargo import (
@@ -13,6 +17,8 @@ from standards_rust.rules.cargo import (
     Diagnostic,
     DiagnosticCode,
     DiagnosticSpan,
+    PrimarySpan,
+    SecondarySpan,
 )
 from standards_rust.rules.tool_output import (
     ABORTING,
@@ -34,12 +40,12 @@ def span(
     file: str = MAIN,
     line: int | None = 3,
     *,
-    primary: bool = True,
-) -> Mapping[str, object]:
+    variant: type[DiagnosticSpan] = PrimarySpan,
+) -> FrozenOrderedDict[str, object]:
     return FrozenOrderedDict.of({
         "file_name": file,
         "line_start": line,
-        "is_primary": primary,
+        "is_primary": variant is PrimarySpan,
     })
 
 
@@ -48,7 +54,7 @@ def record(
     *,
     level: str = "error",
     code: str | None = "clippy::unwrap_used",
-    spans: Sequence[Mapping[str, object]] = (),
+    spans: ReadableSequence[ReadableMapping[str, object]] = (),
     rendered: str | None = None,
 ) -> str:
     return dumps(
@@ -76,7 +82,7 @@ def diagnostic(text: str, *spans: DiagnosticSpan) -> Diagnostic:
         message=text,
         level="error",
         code=DiagnosticCode(code="rule"),
-        spans=spans,
+        spans=FrozenList(spans),
     )
 
 
@@ -95,9 +101,9 @@ def test_compiler_messages_keep_only_compiler_messages() -> None:
 
 
 def test_the_primary_span_is_the_first_marked_primary() -> None:
-    first = DiagnosticSpan(file_name="a.rs", is_primary=False, line_start=1)
-    second = DiagnosticSpan(file_name="b.rs", is_primary=True, line_start=2)
-    third = DiagnosticSpan(file_name="c.rs", is_primary=True, line_start=3)
+    first = SecondarySpan(file_name="a.rs", line_start=1)
+    second = PrimarySpan(file_name="b.rs", line_start=2)
+    third = PrimarySpan(file_name="c.rs", line_start=3)
     assert primary(diagnostic("x", first, second, third)) is second
     assert primary(diagnostic("x", first)) is None
     assert primary(diagnostic("x")) is None
@@ -129,7 +135,7 @@ def test_rendered_messages_skip_tallies_and_repeats() -> None:
 
 def test_a_clippy_finding_names_the_rule_path_and_line() -> None:
     message = diagnostic("used `unwrap()`")
-    inside = DiagnosticSpan(file_name=MAIN, is_primary=True, line_start=3)
+    inside = PrimarySpan(file_name=MAIN, line_start=3)
     assert clippy_finding(message, span=inside, root=ROOT) == Finding(
         rule="rule",
         message="used `unwrap()`",
@@ -148,7 +154,7 @@ def test_a_clippy_finding_names_the_rule_path_and_line() -> None:
 def test_a_clippy_finding_outside_the_project_names_no_path() -> None:
     message = diagnostic("missing")
     for file in ("/elsewhere/Cargo.toml", "../other/src/lib.rs"):
-        outside = DiagnosticSpan(file_name=file, is_primary=True, line_start=1)
+        outside = PrimarySpan(file_name=file, line_start=1)
         assert clippy_finding(message, span=outside, root=ROOT) == Finding(
             rule="rule",
             message="missing",
@@ -162,7 +168,7 @@ def test_clippy_findings_keep_reported_levels_with_a_primary_span() -> None:
         record("used `unwrap()`", spans=(span(),)),
         record("unused", level="warning", code=None, spans=(span(line=4),)),
         record("noted", level="note", spans=(span(),)),
-        record("nowhere", spans=(span(primary=False),)),
+        record("nowhere", spans=(span(variant=SecondarySpan),)),
         record("aborting due to 1 previous error"),
     )
     assert clippy_findings(ROOT, messages=found) == FrozenList((

@@ -1,15 +1,15 @@
 from json import dumps
 from pathlib import PurePosixPath
-lazy from collections.abc import Mapping, Sequence
 
 import pytest
 from checks.base.schema import EMPTY_MAPPING, Records, Wanted
 from standards_testkit.helpers import ok
-from std.collections import FrozenList, FrozenOrderedDict
+from std.collections import FrozenList, FrozenOrderedDict, ReadableMapping
 from std.result import Ok
 
 from standards_rust.languages.payloads import decode_public
 from standards_rust.rules.public_items import (
+    OrdinaryItem,
     PublicItem,
     UnreadDocument,
     public_items,
@@ -23,7 +23,7 @@ def entry(
     details: object,
     name: str | None = None,
     **extra: object,
-) -> Mapping[str, object]:
+) -> FrozenOrderedDict[str, object]:
     return FrozenOrderedDict.of({
         "crate_id": 0,
         "name": name,
@@ -38,7 +38,7 @@ def entry(
     })
 
 
-def listed(index: Mapping[str, object]) -> Sequence[PublicItem]:
+def listed(index: ReadableMapping[str, object]) -> FrozenList[PublicItem]:
     document = ok(
         decode_public(
             dumps(
@@ -78,7 +78,7 @@ def test_an_item_names_its_file_and_lines() -> None:
     assert listed(
         FrozenOrderedDict.of({"1": entry("function", EMPTY_MAPPING)}),
     ) == (
-        PublicItem(name="", path=PurePosixPath("src/lib.rs"), begin=3, end=5),
+        OrdinaryItem(name="", path=PurePosixPath("src/lib.rs"), begin=3, end=5),
     )
 
 

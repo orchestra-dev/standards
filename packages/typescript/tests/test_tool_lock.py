@@ -1,10 +1,14 @@
 from typing import Final
-lazy from collections.abc import Mapping
 
 import pytest
 from checks.base.schema import EMPTY_MAPPING
 from standards_testkit.helpers import PINS
-from std.collections import FrozenList, FrozenOrderedDict
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    OrderedMapping,
+    ReadableMapping,
+)
 lazy from checks.base.pins import PinName
 
 from standards_typescript.rules.tool_lock import LOCKED, Lock, lock_mismatch
@@ -14,11 +18,16 @@ PINNED: Final = FrozenOrderedDict(
 )
 
 
-def lock_at(declared: Mapping[str, str], resolved: Mapping[str, str]) -> Lock:
-    return Lock(declared=declared, resolved=resolved)
+def lock_at(
+    declared: ReadableMapping[str, str], resolved: ReadableMapping[str, str]
+) -> Lock:
+    return Lock(
+        declared=FrozenOrderedDict(declared.items()),
+        resolved=FrozenOrderedDict(resolved.items()),
+    )
 
 
-def without(package: str) -> Mapping[str, str]:
+def without(package: str) -> OrderedMapping[str, str]:
     return FrozenOrderedDict(
         (name, pin) for name, pin in PINNED.items() if name != package
     )

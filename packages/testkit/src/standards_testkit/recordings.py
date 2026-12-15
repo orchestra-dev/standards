@@ -1,10 +1,11 @@
 import os
 import sys
 from io import StringIO
-from pathlib import Path
+from itertools import chain
+from pathlib import Path, PurePosixPath
 from time import monotonic
 from typing import Final, Protocol, final
-lazy from collections.abc import Callable, Mapping, Sequence
+lazy from collections.abc import Callable, Iterable, Iterator
 
 import pygit2
 import std.record
@@ -15,7 +16,12 @@ from checks.plan.selection import Selection
 from checks.runtime import package
 from checks.runtime.shell import Shell
 from checks.runtime.stream import RunResult
-from std.collections import FrozenList, FrozenOrderedDict
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    OrderedMapping,
+    OrderedSequence,
+)
 from std.decode import decoded_json
 lazy from checks.base.pins import PinName, Pins
 
@@ -43,8 +49,8 @@ EDITS: Final = (
     | pygit2.enums.FileStatus.WT_TYPECHANGE
 )
 
-type Statuses = Mapping[str, int]
-type Watched = Sequence[tuple[FrozenList[str], Finished]]
+type Statuses = OrderedMapping[str, int]
+type Watched = OrderedSequence[tuple[FrozenList[str], Finished]]
 
 
 class CheckRun(Protocol):
@@ -57,14 +63,14 @@ def unprepared(_: Path) -> None:
 
 
 @final
-@std.record.record
+@std.record.stateful
 class Recorder:
-    laid: Callable[[Case], Mapping[str, str]]
+    laid: Callable[[Case], OrderedMapping[str, str]]
     folder: Path
-    outputs: Mapping[str, Sequence[PinName]]
+    outputs: FrozenOrderedDict[str, FrozenList[PinName]]
     tools: Tools
     prepare: Callable[[Path], None] = unprepared
-    writers: Mapping[str, str] = FrozenOrderedDict()
+    writers: FrozenOrderedDict[str, str] = FrozenOrderedDict()
 
 
 def decoded(text: str) -> Recording:
@@ -80,8 +86,8 @@ def run_logs(output: str) -> str:
     return logs
 
 
-def outputs_of(recording: Recording) -> FrozenOrderedDict[str, Recorded]:
-    return FrozenOrderedDict(
+def outputs_of(recording: Recording) -> Iterator[tuple[str, Recorded]]:
+    return (
         (name, Recorded(output=output.text, status=output.status))
         for name, output in recording.outputs.items()
     )
@@ -93,27 +99,27 @@ def loaded(path: Path) -> Recording:
 
 def recorded(folder: Path, *, name: str) -> FrozenOrderedDict[str, Recorded]:
     found = (
-        outputs_of(loaded(path)) for path in folder.glob(f"{name}{SUFFIX}")
+        FrozenOrderedDict(outputs_of(loaded(path)))
+        for path in folder.glob(f"{name}{SUFFIX}")
     )
     return next(found, NO_RECORDS)
 
 
-def stale(folder: Path, *, versions: Pins, command: str) -> FrozenList[str]:
-    return FrozenList(
-        message
-        for path in sorted(folder.glob(f"*{SUFFIX}"))
-        for message in stale_pins(
+def stale(folder: Path, *, versions: Pins, command: str) -> Iterator[str]:
+    return chain.from_iterable(
+        stale_pins(
             path.name,
             recording=loaded(path),
             versions=versions,
             command=command,
         )
+        for path in sorted(folder.glob(f"*{SUFFIX}"))
     )
 
 
 @final
 class Watch:
-    __slots__: Sequence[str] = ("seen", "watched")
+    __slots__: tuple[str, ...] = ("seen", "watched")
 
     def __init__(self, tools: Tools) -> None:
         self.watched = tools
@@ -121,17 +127,20 @@ class Watch:
 
     def run(self, invocation: Invocation) -> Finished:
         done = self.watched.run(invocation)
-        self.seen += ((named((*invocation.argv, invocation.output)), done),)
+        names = FrozenList(named((*invocation.argv, invocation.output)))
+        self.seen += ((names, done),)
         return done
 
     def tools(self) -> Tools:
         return Tools(run=self.run, locate=self.watched.locate)
 
 
-def statuses_of(seen: Watched, *, texts: Mapping[str, bytes]) -> Statuses:
+def statuses_of(
+    seen: Watched, *, texts: Iterable[tuple[str, bytes]]
+) -> FrozenOrderedDict[str, int]:
     printed = FrozenOrderedDict.of({
         name: done.status
-        for name, text in texts.items()
+        for name, text in texts
         for _, done in seen
         if text and done.stdout == text
     })
@@ -143,9 +152,9 @@ def statuses_of(seen: Watched, *, texts: Mapping[str, bytes]) -> Statuses:
 def written_by(
     statuses: Statuses,
     *,
-    writers: Mapping[str, str],
+    writers: OrderedMapping[str, str],
 ) -> FrozenOrderedDict[str, int]:
-    return FrozenOrderedDict.of(statuses) | FrozenOrderedDict(
+    return FrozenOrderedDict(statuses.items()) | FrozenOrderedDict(
         (name, status)
         for name, writer in writers.items()
         if (status := statuses.get(writer)) is not None
@@ -157,7 +166,7 @@ def check_run(language: str) -> CheckRun:
         printed = StringIO()
         part = Part(
             language=language,
-            path=str(project),
+            path=PurePosixPath(project),
             checks=FrozenList((check,)),
         )
         shell = Shell(
@@ -165,7 +174,7 @@ def check_run(language: str) -> CheckRun:
             environment=FrozenOrderedDict.of(os.environ),
             tools=tools,
             home=STANDARDS,
-            languages=package.languages(),
+            languages=FrozenOrderedDict.of(package.languages()),
             clock=monotonic,
             write=printed.write,
             tell=sys.stderr.write,
@@ -182,21 +191,23 @@ def check_run(language: str) -> CheckRun:
 
 
 def unchanged(project: Path) -> None:
-    untouched(edited(pygit2.Repository(str(project)).status(), kinds=EDITS))
+    statuses = pygit2.Repository(str(project)).status()
+    untouched(FrozenList(edited(statuses, kinds=EDITS)))
 
 
-def written(recorder: Recorder, *, logs: Path) -> FrozenOrderedDict[str, bytes]:
-    return FrozenOrderedDict(
+def written(recorder: Recorder, *, logs: Path) -> Iterator[tuple[str, bytes]]:
+    files = FrozenList(
         (name, (logs / name).read_bytes())
         for name in recorder.outputs
         if (logs / name).is_file()
     )
+    return iter(files)
 
 
-def logged(recorder: Recorder, *, logs: Path) -> FrozenOrderedDict[str, str]:
-    return FrozenOrderedDict(
+def logged(recorder: Recorder, *, logs: Path) -> Iterator[tuple[str, str]]:
+    return (
         (name, text.decode(errors="replace"))
-        for name, text in written(recorder, logs=logs).items()
+        for name, text in written(recorder, logs=logs)
     )
 
 
@@ -222,7 +233,7 @@ def made(
     })
     texts = FrozenOrderedDict(
         (name, portable(text, places=places))
-        for name, text in logged(recorder, logs=logs).items()
+        for name, text in logged(recorder, logs=logs)
     )
     versions = PINS
     statuses = written_by(
@@ -244,7 +255,7 @@ def made(
 def record(
     recorder: Recorder,
     *,
-    cases: Sequence[Case],
+    cases: Iterable[Case],
     scratch: Path,
     run_check: CheckRun,
 ) -> FrozenList[str]:

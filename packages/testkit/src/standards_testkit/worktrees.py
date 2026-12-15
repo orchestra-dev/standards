@@ -1,10 +1,10 @@
 from pathlib import Path
-lazy from collections.abc import Mapping
 
 import pygit2
+lazy from std.collections import ReadableMapping
 
 
-def write(folder: Path, *, files: Mapping[str, str]) -> None:
+def write(folder: Path, *, files: ReadableMapping[str, str]) -> None:
     for path, text in files.items():
         (folder / path).parent.mkdir(parents=True, exist_ok=True)
         _ = (folder / path).write_text(text, encoding="utf-8", newline="\n")
@@ -38,7 +38,7 @@ def held(path: Path) -> str:
     return path.read_text(encoding="utf-8") if path.is_file() else ""
 
 
-def tracked_project(root: Path, *, files: Mapping[str, str]) -> Path:
+def tracked_project(root: Path, *, files: ReadableMapping[str, str]) -> Path:
     _ = pygit2.init_repository(str(root))
     write(root, files=files)
     tracked(root)

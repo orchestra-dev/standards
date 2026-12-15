@@ -1,21 +1,28 @@
 from dataclasses import field, replace
+from enum import StrEnum, auto
 from json import dumps
 from pathlib import PurePosixPath
 from typing import Final, final
 from urllib.parse import quote
-lazy from collections.abc import Mapping, Sequence
+lazy from collections.abc import Iterable
 
 from checks.base.exceptions import ExceptionEntry, Exceptions
 from checks.base.schema import EMPTY_MAPPING, Schema
 from checks.base.values import Outcome, absolute
-from std.collections import FrozenList, FrozenOrderedDict
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    OrderedMapping,
+    OrderedSequence,
+)
 from std.record import record
 from std.result import Err, Ok, Result, collected
-from std.schema import JsonValue, Malformed
-lazy from checks.base.package_json import Manifests
+from std.schema import FrozenJsonValue, Malformed
+lazy from checks.base.package_json import PackageManifest
 
 from standards_typescript.rules import layering
 from standards_typescript.rules.catalog import oxlint_rule
+from standards_typescript.rules.config import ConfigPurpose, OxlintAnalysis
 from standards_typescript.rules.layering import Mapped
 
 OXLINT_CONFIG: Final = "node_modules/.cache/standards/oxlint.config.mjs"
@@ -91,9 +98,9 @@ class OxlintSetup:
     cwd: str
     standard: str = ""
     files: FrozenList[PurePosixPath] = field(default_factory=FrozenList)
-    untyped: bool = False
+    analysis: OxlintAnalysis = OxlintAnalysis.TYPE_AWARE
 
-    def scripts(self) -> FrozenList[str]:
+    def scripts(self) -> OrderedSequence[str]:
         return FrozenList(file.as_posix() for file in self.files)
 
     def imports(self) -> str:
@@ -121,8 +128,8 @@ def oxlint_inspected(setup: OxlintSetup, *, inspection: str) -> Outcome:
 @final
 @record
 class OxlintRead:
-    texts: Mapping[str, str]
-    manifests: Manifests
+    texts: FrozenOrderedDict[str, str]
+    manifests: FrozenOrderedDict[str, Result[PackageManifest, Malformed]]
 
 
 def oxlint_config(
@@ -130,13 +137,18 @@ def oxlint_config(
     *,
     read: OxlintRead,
     exceptions: Exceptions,
-    audit: bool = False,
+    purpose: ConfigPurpose = ConfigPurpose.CHECK,
 ) -> Result[Outcome, Malformed]:
+    audit = purpose is ConfigPurpose.AUDIT
     texts = read.texts
     imports = setup.imports()
     options = (
         "\toptions: { ...standard.options, ...config.options,"
-        + (" typeAware: false," if setup.untyped else "")
+        + (
+            " typeAware: false,"
+            if setup.analysis is OxlintAnalysis.SYNTAX
+            else ""
+        )
         + ' reportUnusedDisableDirectives: "error" },\n'
     )
     applied = replace(exceptions, entries=FrozenList()) if audit else exceptions
@@ -144,7 +156,7 @@ def oxlint_config(
     if isinstance(found, Err):
         return Err(found.error)
     placed = found.value
-    if issues := layering.layer_issues(placed.unknown):
+    if issues := FrozenList(layering.layer_issues(placed.unknown)):
         return Ok(Outcome(lines=issues, status=1))
     overrides = layering.shell_overrides(placed.placements) + "".join(
         oxlint_override(entry) for entry in applied.entries
@@ -182,14 +194,19 @@ def oxlint_config(
     return Ok(Outcome(lines=FrozenList(configs), writes=configs))
 
 
+class MutationLocation(StrEnum):
+    SANDBOX = auto()
+    IN_PLACE = auto()
+
+
 @final
 @record
 class StrykerFields:
-    mutate: Sequence[str] = ()
-    vitest: Mapping[str, JsonValue] = field(
-        default_factory=FrozenOrderedDict[str, JsonValue],
+    mutate: FrozenList[str] = FrozenList()
+    vitest: FrozenOrderedDict[str, FrozenJsonValue] = field(
+        default_factory=FrozenOrderedDict[str, FrozenJsonValue],
     )
-    in_place: bool = False
+    location: MutationLocation = MutationLocation.SANDBOX
 
 
 @final
@@ -197,10 +214,10 @@ class StrykerFields:
 class StrykerConfig:
     fields: StrykerFields
     mutate: FrozenList[str]
-    vitest: Mapping[str, JsonValue]
+    vitest: FrozenOrderedDict[str, FrozenJsonValue]
 
 
-type LayerMaps = Mapping[str, Result[Sequence[Mapped], Malformed]]
+type LayerMaps = FrozenOrderedDict[str, Result[FrozenList[Mapped], Malformed]]
 
 STRYKER_FIELDS: Final[Schema[StrykerFields]] = Schema(name="StrykerFields")
 
@@ -228,7 +245,7 @@ def fields_config(fields: StrykerFields) -> StrykerConfig:
 
 
 def mutation_exclusions(
-    layer_maps: LayerMaps,
+    layer_maps: OrderedMapping[str, Result[FrozenList[Mapped], Malformed]],
 ) -> Result[FrozenList[str], Malformed]:
     outer = collected(
         FrozenList(
@@ -267,7 +284,7 @@ def stryker_report(report: str) -> str:
 def stryker_wrapper(
     setup: StrykerSetup,
     *,
-    excluded: Sequence[str],
+    excluded: Iterable[str],
     report: str,
 ) -> Outcome:
     json_config = setup.config.endswith(".json")
@@ -311,10 +328,10 @@ class StrykerSetup:
     layer_maps: LayerMaps = field(
         default_factory=FrozenOrderedDict[
             str,
-            "Result[Sequence[Mapped], Malformed]",
+            "Result[FrozenList[Mapped], Malformed]",
         ],
     )
-    mutate: Sequence[str] = ()
+    mutate: FrozenList[str] = FrozenList()
 
 
 def stryker_config(

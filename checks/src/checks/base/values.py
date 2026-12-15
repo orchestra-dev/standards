@@ -2,16 +2,20 @@ import re
 from dataclasses import field
 from functools import cache, reduce
 from pathlib import PurePosixPath
-from typing import Final, Literal, assert_never, final
-lazy from collections.abc import Mapping, Sequence
+from typing import Final, Literal, NewType, assert_never, final
+lazy from collections.abc import Iterable
 
 from std.collections import (
     FrozenList,
     FrozenOrderedDict,
     FrozenOrderedSet,
     OrderedSet,
+    ReadableMapping,
+    ReadableSequence,
 )
 from std.record import record
+
+ScopeName = NewType("ScopeName", str)
 
 DRIVE: Final = re.compile(r"[A-Za-z]:/")
 
@@ -70,7 +74,7 @@ class Verdict:
     owned: FrozenOrderedDict[str, FrozenList[Finding]] = field(
         default_factory=FrozenOrderedDict,
     )
-    duration_by_scope: FrozenOrderedDict[str, int] = field(
+    duration_by_scope: FrozenOrderedDict[ScopeName, int] = field(
         default_factory=FrozenOrderedDict,
     )
     unrun: FrozenOrderedDict[str, Reason] = field(
@@ -127,7 +131,7 @@ def posix(path: str) -> str:
     return path.replace("\\", "/")
 
 
-def resolve_part(parts: Sequence[str], part: str) -> FrozenList[str]:
+def resolve_part(parts: ReadableSequence[str], part: str) -> FrozenList[str]:
     if part == "." or (not part and parts):
         return FrozenList(parts)
     if part == ".." and parts and next(reversed(parts)) != "..":
@@ -154,7 +158,7 @@ def relative(path: str, *, cwd: str) -> str:
 
 
 def summarized(
-    lines: Sequence[str],
+    lines: ReadableSequence[str],
     *,
     passing: str = "All checks passed",
 ) -> Outcome:
@@ -165,18 +169,18 @@ def summarized(
     )
 
 
-def listing(lines: Sequence[str]) -> Outcome:
+def listing(lines: Iterable[str]) -> Outcome:
     return Outcome(lines=FrozenList(line for line in lines if line))
 
 
-def text[P](texts: Mapping[P, str], *, path: P) -> str:
+def text[P](texts: ReadableMapping[P, str], *, path: P) -> str:
     return texts.get(path, "")
 
 
 def reach(
     names: OrderedSet[str],
     *,
-    edges: Mapping[str, Sequence[str]],
+    edges: ReadableMapping[str, ReadableSequence[str]],
 ) -> FrozenOrderedSet[str]:
     more = FrozenOrderedSet(
         other
@@ -191,5 +195,5 @@ def reach(
     )
 
 
-def any_match(path: str, *, globs: Sequence[str]) -> bool:
+def any_match(path: str, *, globs: Iterable[str]) -> bool:
     return any(matches(path, glob=glob) for glob in globs)

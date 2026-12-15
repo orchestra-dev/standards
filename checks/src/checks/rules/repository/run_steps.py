@@ -1,12 +1,14 @@
 import re
 from dataclasses import field
+from enum import Enum, auto
 from itertools import takewhile
 from pathlib import PurePosixPath
 from typing import Final, final
-lazy from collections.abc import Sequence
+lazy from collections.abc import Iterable, Iterator
 
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.record import record
+lazy from std.collections import OrderedSequence
 
 from checks.base.schema import Schema
 
@@ -56,11 +58,16 @@ class WorkflowStep:
     shell: str | None = None
 
 
+class LiteralCondition(Enum):
+    ENABLED = auto()
+    DISABLED = auto()
+
+
 @final
 @record
 class WorkflowJob:
     name: str | None = None
-    condition: str | bool | None = None
+    condition: str | LiteralCondition | None = None
     shell: str | None = None
     steps: FrozenList[WorkflowStep] = field(default_factory=FrozenList)
 
@@ -91,9 +98,9 @@ class Located:
 def steps_of(
     place: str,
     *,
-    steps: Sequence[WorkflowStep],
-) -> FrozenList[Located]:
-    return FrozenList(
+    steps: Iterable[WorkflowStep],
+) -> Iterator[Located]:
+    return (
         Located(place=f"{place}step {number}", run=step.run, shell=step.shell)
         for number, step in enumerate(steps, 1)
     )
@@ -132,15 +139,15 @@ def words(line: str) -> FrozenList[str]:
     return FrozenList(takewhile(uncommented, found))
 
 
-def operators(tokens: Sequence[str]) -> FrozenList[str]:
-    return FrozenList(
+def operators(tokens: Iterable[str]) -> Iterator[str]:
+    return (
         f"`{token}`"
         for token in tokens
         if OPERATOR.fullmatch(token) and token not in REDIRECTS
     )
 
 
-def openings(tokens: Sequence[str]) -> FrozenList[str]:
+def openings(tokens: OrderedSequence[str]) -> FrozenList[str]:
     if not tokens:
         return FrozenList()
     first = next(iter(tokens))
@@ -151,9 +158,9 @@ def openings(tokens: Sequence[str]) -> FrozenList[str]:
     return FrozenList()
 
 
-def expansions(tokens: Sequence[str]) -> FrozenList[str]:
+def expansions(tokens: Iterable[str]) -> Iterator[str]:
     double = FrozenList(token for token in tokens if not token.startswith("'"))
-    return FrozenList(
+    return (
         name
         for name, found in (
             (
@@ -169,7 +176,7 @@ def expansions(tokens: Sequence[str]) -> FrozenList[str]:
     )
 
 
-def inline_code(tokens: Sequence[str]) -> FrozenList[str]:
+def inline_code(tokens: OrderedSequence[str]) -> FrozenList[str]:
     names = FrozenList(PurePosixPath(token).name for token in tokens)
     return FrozenList(
         f"inline `{name} {flag}` code"
@@ -208,15 +215,15 @@ def faults(step: Located) -> FrozenList[str]:
     return FrozenList(FrozenOrderedSet((*wrong, *found)))
 
 
-def reported(path: str, *, step: Located, found: Sequence[str]) -> str:
+def reported(path: str, *, step: Located, found: OrderedSequence[str]) -> str:
     return (
         f"{path}: {step.place} uses {', '.join(found)} [{RULE}]; {FIX}, or,"
         f" if it can't apply, a `{RULE}` exception with its reason"
     )
 
 
-def findings(path: str, *, file: Workflow) -> FrozenList[str]:
-    return FrozenList(
+def findings(path: str, *, file: Workflow) -> Iterator[str]:
+    return (
         reported(path, step=step, found=found)
         for step in located(file)
         if (found := faults(step))

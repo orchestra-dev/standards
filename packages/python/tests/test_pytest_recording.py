@@ -3,6 +3,7 @@ from sys import executable
 
 import pygit2
 from checks.base.mutation import Candidate
+from checks.base.values import ScopeName
 from checks.runtime.git import git
 from checks.runtime.process import SUBPROCESSES
 from standards_testkit.helpers import GIT
@@ -62,7 +63,7 @@ def test_other():
     candidates = (
         Candidate(
             key="value_1",
-            scope="demo.py::value",
+            scope=ScopeName("demo.py::value"),
             replaced="42",
             replacement="43",
         ),

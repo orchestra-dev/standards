@@ -1,7 +1,6 @@
 from dataclasses import field
-from pathlib import PurePosixPath
 from typing import Final, final
-lazy from collections.abc import Mapping, Sequence
+lazy from collections.abc import Iterable, Iterator
 
 from checks.base import values
 from checks.base.imports import source
@@ -11,6 +10,10 @@ from std.collections import (
     FrozenList,
     FrozenOrderedDict,
     FrozenOrderedSet,
+    OrderedMapping,
+    OrderedSequence,
+    ReadableMapping,
+    ReadableSequence,
 )
 from std.record import record
 from std.result import Err, Ok, Result, collected
@@ -26,7 +29,7 @@ CLASS_SEPARATOR: Final = "\u01c1"
 NUMBERED: Final = "__mutmut_"
 
 
-def mangled(name: Sequence[str]) -> str | None:
+def mangled(name: OrderedSequence[str]) -> str | None:
     match name:
         case [definition]:
             return f"x_{definition}"
@@ -39,13 +42,13 @@ def mangled(name: Sequence[str]) -> str | None:
 def mutant_prefix(definition: Definition) -> str | None:
     found = mangled(definition.name)
     return (
-        f"{source(definition.path).module}.{found}{NUMBERED}"
+        f"{source(definition.path.as_posix()).module}.{found}{NUMBERED}"
         if found is not None
         else None
     )
 
 
-def mutant_patterns(definitions: Sequence[Definition]) -> FrozenList[str]:
+def mutant_patterns(definitions: Iterable[Definition]) -> OrderedSequence[str]:
     return FrozenList(
         f"{prefix}*"
         for definition in definitions
@@ -56,8 +59,8 @@ def mutant_patterns(definitions: Sequence[Definition]) -> FrozenList[str]:
 @final
 @record
 class MutmutMetadata:
-    exit_code_by_key: Mapping[str, int | None]
-    durations_by_key: Mapping[str, float] = field(
+    exit_code_by_key: FrozenOrderedDict[str, int | None]
+    durations_by_key: FrozenOrderedDict[str, float] = field(
         default_factory=FrozenOrderedDict[str, float]
     )
 
@@ -82,15 +85,15 @@ def mutation_order(
 def mutation_candidates(
     definition: Definition,
     *,
-    changes: Mapping[str, MutationChange],
-) -> FrozenList[Candidate]:
+    changes: OrderedMapping[str, MutationChange],
+) -> Iterator[Candidate]:
     prefix = mutant_prefix(definition)
     matched = (
         (key, change)
         for key, change in changes.items()
         if prefix is not None and key.startswith(prefix)
     )
-    return FrozenList(
+    return (
         Candidate(
             key=key,
             scope=definition.scope,
@@ -173,16 +176,16 @@ class MutmutResult:
 @final
 @record
 class MutmutRun:
-    metadata: Mapping[str, Result[MutmutMetadata, Malformed]]
+    metadata: FrozenOrderedDict[str, Result[MutmutMetadata, Malformed]]
 
 
 def function_results(
-    codes: Mapping[str, int | None],
+    codes: ReadableMapping[str, int | None],
     *,
     definition: Definition,
-) -> FrozenList[MutmutResult]:
+) -> Iterator[MutmutResult]:
     prefix = mutant_prefix(definition)
-    return FrozenList(
+    return (
         MutmutResult(key=key, status=status_of(code))
         for key, code in codes.items()
         if prefix is not None and key.startswith(prefix)
@@ -197,13 +200,11 @@ class FunctionScore:
     missed: FrozenList[MutmutResult]
     killed_by_types: int = 0
 
-    def unjudged(self) -> FrozenList[MutmutResult]:
-        return FrozenList(
-            result for result in self.missed if result.incomplete()
-        )
+    def unjudged(self) -> Iterator[MutmutResult]:
+        return (result for result in self.missed if result.incomplete())
 
     def passes(self) -> bool:
-        return not self.unjudged()
+        return next(self.unjudged(), None) is None
 
     def line(self) -> str:
         typed = (
@@ -215,18 +216,19 @@ class FunctionScore:
 
 
 def function_score(
-    results: Sequence[MutmutResult],
+    results: Iterable[MutmutResult],
     *,
     definition: Definition,
 ) -> FunctionScore:
+    measured = FrozenList(results)
     return FunctionScore(
         definition=definition,
         tally=tallied(
-            FrozenList(fate for result in results if (fate := result.fate())),
+            FrozenList(fate for result in measured if (fate := result.fate())),
         ),
-        missed=FrozenList(result for result in results if result.missed()),
+        missed=FrozenList(result for result in measured if result.missed()),
         killed_by_types=sum(
-            result.status == TYPES_STATUS for result in results
+            result.status == TYPES_STATUS for result in measured
         ),
     )
 
@@ -234,13 +236,15 @@ def function_score(
 def judge_mutmut(
     ran: MutmutRun,
     *,
-    definitions: Sequence[Definition],
+    definitions: Iterable[Definition],
 ) -> Result[FrozenList[FunctionScore], Malformed]:
-    paths = FrozenOrderedSet(definition.path for definition in definitions)
+    ordered = FrozenList(definitions)
+    paths = FrozenOrderedSet(definition.path for definition in ordered)
     found = collected(
         Ok(data.value) if isinstance(data, Ok) else Err(data.error)
         for path in paths
-        if (data := ran.metadata.get(mutant_metadata(path))) is not None
+        if (data := ran.metadata.get(mutant_metadata(path.as_posix())))
+        is not None
     )
     if isinstance(found, Err):
         return Err(found.error)
@@ -258,7 +262,7 @@ def judge_mutmut(
                 ),
                 definition=definition,
             )
-            for definition in definitions
+            for definition in ordered
         ),
     )
 
@@ -271,19 +275,19 @@ def mutant_finding(
     return values.Finding(
         rule="mutation",
         message=result.text(),
-        path=PurePosixPath(definition.path),
+        path=definition.path,
         line=definition.first,
     )
 
 
-def failing_findings(score: FunctionScore) -> FrozenList[values.Finding]:
-    return FrozenList(
+def failing_findings(score: FunctionScore) -> Iterator[values.Finding]:
+    return (
         mutant_finding(result, definition=score.definition)
         for result in score.unjudged()
     )
 
 
-def mutmut_outcome(scores: Sequence[FunctionScore]) -> Outcome:
+def mutmut_outcome(scores: ReadableSequence[FunctionScore]) -> Outcome:
     return Outcome(
         survivors=FrozenOrderedDict(
             (score.definition.scope, score.tally.survived)
@@ -302,14 +306,13 @@ def mutmut_outcome(scores: Sequence[FunctionScore]) -> Outcome:
 
 
 def function_findings(
-    scores: Sequence[FunctionScore],
-) -> FrozenOrderedDict[str, FrozenList[values.Finding]]:
-    return FrozenOrderedDict(
-        (score.definition.scope, failing_findings(score)) for score in scores
+    scores: Iterable[FunctionScore],
+) -> Iterator[tuple[str, FrozenList[values.Finding]]]:
+    return (
+        (score.definition.scope, FrozenList(failing_findings(score)))
+        for score in scores
     )
 
 
-def passing_functions(scores: Sequence[FunctionScore]) -> FrozenList[str]:
-    return FrozenList(
-        score.definition.scope for score in scores if score.passes()
-    )
+def passing_functions(scores: Iterable[FunctionScore]) -> Iterator[str]:
+    return (score.definition.scope for score in scores if score.passes())

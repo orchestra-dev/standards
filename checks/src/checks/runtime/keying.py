@@ -2,13 +2,13 @@ from json import dumps
 from pathlib import Path
 from stat import S_ISDIR, S_ISREG
 from typing import NamedTuple, final
-lazy from collections.abc import Sequence
 
 from librarian.core.digests import content_digest
 from librarian.shell.interfaces.digests import file_content_digest
 from std.collections import FrozenList, FrozenOrderedSet
-from std.record import record
+from std.record import stateful
 from std.result import Err, Ok, Result, collected
+lazy from std.collections import OrderedSequence
 
 from checks.plan.command_checks import CHECKS_TOML, load, nameable
 from checks.plan.declaration import Context
@@ -20,7 +20,7 @@ lazy from checks.runtime.package import Run
 
 
 @final
-@record
+@stateful
 class Declared:
     toolchain: str
     checks: FrozenList[Check]
@@ -59,7 +59,7 @@ class Input(NamedTuple):
     value: str
 
 
-def input_digest(entries: Sequence[Input]) -> str:
+def input_digest(entries: OrderedSequence[Input]) -> str:
     return content_digest(dumps(entries, separators=(",", ":")).encode())
 
 
@@ -121,7 +121,7 @@ def input_of(run: Run, *, name: str, kind: str) -> Result[Input, str]:
 def test_inputs_of(run: Run) -> Result[str | None, str]:
     declarations = (
         ("env", run.test_env),
-        ("file", run.test_files),
+        ("file", run.test_file_variables),
         ("tree", run.test_trees),
     )
     inputs = collected(
@@ -136,7 +136,7 @@ def test_inputs_of(run: Run) -> Result[str | None, str]:
 
 def project_of(run: Run, *, context: Context) -> Project:
     language = run.package.language
-    members = run.package.packages(context)
+    members = FrozenList(run.package.packages(context))
     declared_checks = (
         None
         if untracked(run.project, name=CHECKS_TOML)
@@ -152,7 +152,7 @@ def project_of(run: Run, *, context: Context) -> Project:
             language=language,
             packages=nameable(
                 members,
-                named=run.package.command_check_packages,
+                scope=run.package.command_check_scope,
             ),
         ),
         context=context,

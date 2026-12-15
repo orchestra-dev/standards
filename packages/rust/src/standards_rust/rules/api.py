@@ -1,6 +1,6 @@
 from pathlib import PurePosixPath
 from typing import Final, NamedTuple, final
-lazy from collections.abc import Iterator, Sequence
+lazy from collections.abc import Iterable, Iterator
 
 import checks.base.stale
 from checks.base import values
@@ -9,16 +9,23 @@ from checks.base.guidance import Guided, Reach, Topic
 from checks.base.items import UNNAMED
 from checks.base.stale import reported, stale_exceptions
 from checks.base.values import Outcome, posix
-from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    FrozenOrderedSet,
+    ReadableSequence,
+)
 from std.record import record
 from std.result import Err, Ok, Result, collected
 from std.schema import Malformed
 lazy from checks.base.exceptions import Exceptions
 lazy from checks.base.schema import Records, Wanted
+lazy from std.collections import OrderedSequence
 
 from standards_rust.rules.cargo import CargoMetadata, is_library
 from standards_rust.rules.catalog import API
 from standards_rust.rules.rustdoc import (
+    AsyncItem,
     Crate,
     FunctionPointer,
     Item,
@@ -27,6 +34,7 @@ from standards_rust.rules.rustdoc import (
     crate_wanted,
     read_crate,
 )
+from standards_rust.rules.verdicts import RunCompletion
 
 ALLOWED: Final = FrozenOrderedSet((
     "core::borrow::Borrow",
@@ -97,7 +105,7 @@ class Finding:
 
 
 def problems(item: Item, *, crate: Crate) -> Iterator[str]:
-    if item.async_function:
+    if isinstance(item, AsyncItem):
         yield "is async"
     for effect in item.effects:
         match effect:
@@ -134,8 +142,8 @@ def crate_findings(crate: Crate | UnsupportedFormat) -> Iterator[Finding]:
 def documents(
     metadata: CargoMetadata,
     *,
-    packages: Sequence[str],
-) -> FrozenList[str]:
+    packages: ReadableSequence[str],
+) -> OrderedSequence[str]:
     if metadata.target_directory is None:
         return FrozenList()
     folder = f"{posix(metadata.target_directory)}/doc"
@@ -153,11 +161,11 @@ def documents(
 
 
 def wanted(
-    documented: Sequence[str | None],
+    documented: Iterable[str | None],
     *,
     records: Records,
-) -> FrozenList[Wanted]:
-    return FrozenList(
+) -> Iterator[Wanted]:
+    return (
         found
         for document in documented
         for found in crate_wanted(document, records=records)
@@ -165,11 +173,11 @@ def wanted(
 
 
 def run(
-    documented: Sequence[str | None],
+    documented: Iterable[str | None],
     *,
     exceptions: Exceptions,
     records: Records,
-    completed: bool,
+    completed: RunCompletion,
 ) -> Result[Outcome, Malformed]:
     read = collected(
         read_crate(document, records=records) for document in documented
@@ -185,7 +193,7 @@ def run(
             exceptions.entries,
             found=FrozenList(
                 checks.base.stale.Finding(
-                    path=finding.path.as_posix(),
+                    path=finding.path,
                     rule=finding.rule,
                     item=UNNAMED,
                 )
@@ -193,7 +201,7 @@ def run(
             ),
             rule=API,
         )
-        if completed
+        if completed is RunCompletion.COMPLETE
         and crates
         and all(isinstance(crate, Crate) for crate in crates)
         else FrozenList()

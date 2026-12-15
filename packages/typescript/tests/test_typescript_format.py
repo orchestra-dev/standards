@@ -1,12 +1,18 @@
 from json import dumps
+from pathlib import PurePosixPath
 from typing import Final
-lazy from collections.abc import Mapping, Sequence
 
 import pytest
 from checks.base.git_index import File
 from checks.base.package_json import PackageManifest
 from standards_testkit.helpers import manifests
-from std.collections import FrozenList, FrozenOrderedDict
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    OrderedSequence,
+    ReadableMapping,
+    ReadableSequence,
+)
 from std.result import Err, Ok, Result
 from std.schema import Malformed
 
@@ -29,14 +35,18 @@ PATHS: Final = (
 )
 
 
-def tracked(*paths: str, mode: str = "100644") -> FrozenList[File]:
-    return FrozenList(File(path=path, blob=f"{mode} sha") for path in paths)
+def tracked(*paths: str, mode: str = "100644") -> OrderedSequence[File]:
+    return FrozenList(
+        File(path=PurePosixPath(path), blob=f"{mode} sha") for path in paths
+    )
 
 
 FILES: Final = tracked(*PATHS)
 
 
-def workspaces(declared: Sequence[str]) -> Result[PackageManifest, Malformed]:
+def workspaces(
+    declared: ReadableSequence[str],
+) -> Result[PackageManifest, Malformed]:
     return Ok(PackageManifest(workspaces=FrozenList(declared)))
 
 
@@ -49,7 +59,7 @@ def workspaces(declared: Sequence[str]) -> Result[PackageManifest, Malformed]:
     )),
 )
 def test_the_members_are_the_manifests_the_workspaces_match(
-    declared: Sequence[str],
+    declared: ReadableSequence[str],
 ) -> None:
     assert member_manifests(FILES, manifest=workspaces(declared)) == MEMBERS
 
@@ -58,24 +68,24 @@ def test_the_members_are_the_manifests_the_workspaces_match(
     "files",
     FrozenList((
         FILES[1:],
-        FILES + tracked("packages/a/link", mode="120000"),
-        FILES + tracked(".oxfmtrc.json"),
-        FILES + tracked(".oxfmtrc.jsonc"),
-        FILES + tracked("src/[id].ts"),
-        FILES + tracked("src/a?.ts"),
-        FILES + tracked("-rf.ts"),
-        FILES + tracked("!a.ts"),
-        FILES + tracked("src\\a.ts"),
+        FrozenList((*FILES, *tracked("packages/a/link", mode="120000"))),
+        FrozenList((*FILES, *tracked(".oxfmtrc.json"))),
+        FrozenList((*FILES, *tracked(".oxfmtrc.jsonc"))),
+        FrozenList((*FILES, *tracked("src/[id].ts"))),
+        FrozenList((*FILES, *tracked("src/a?.ts"))),
+        FrozenList((*FILES, *tracked("-rf.ts"))),
+        FrozenList((*FILES, *tracked("!a.ts"))),
+        FrozenList((*FILES, *tracked("src\\a.ts"))),
     )),
 )
 def test_files_formatting_cannot_name_safely_leave_no_members(
-    files: Sequence[File],
+    files: ReadableSequence[File],
 ) -> None:
     assert member_manifests(files, manifest=workspaces(["packages/*"])) == ()
 
 
 def test_an_executable_file_keeps_the_members() -> None:
-    files = FILES + tracked("bin/run.ts", mode="100755")
+    files = FrozenList((*FILES, *tracked("bin/run.ts", mode="100755")))
     assert (
         member_manifests(files, manifest=workspaces(["packages/*"])) == MEMBERS
     )
@@ -161,7 +171,7 @@ def test_a_member_missing_its_manifest_leaves_no_scopes() -> None:
 @pytest.mark.parametrize("member", FrozenList((".config", "node_modules")))
 def test_a_hidden_or_installed_member_leaves_no_scopes(member: str) -> None:
     path = f"{member}/package.json"
-    texts: Mapping[str, str] = FrozenOrderedDict.of({
+    texts: ReadableMapping[str, str] = FrozenOrderedDict.of({
         "package.json": dumps(
             FrozenOrderedDict.of({"workspaces": FrozenList(("*",))}),
             default=dict,

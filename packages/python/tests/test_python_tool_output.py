@@ -1,13 +1,12 @@
 from json import dumps
 from pathlib import PurePosixPath
 from typing import Final
-lazy from collections.abc import Mapping
 
 import pytest
 from checks.base.markup import XmlElement
 from checks.base.values import Finding, Outcome
 from standards_testkit.helpers import ok
-from std.collections import FrozenList, FrozenOrderedDict
+from std.collections import FrozenList, FrozenOrderedDict, OrderedMapping
 from std.result import Err, Ok
 
 from standards_python.languages.tool_reports import (
@@ -16,11 +15,12 @@ from standards_python.languages.tool_reports import (
     RuffFinding,
     Span,
     line_of,
-    ruff_findings,
     ruff_violation,
+    ruff_violations,
     type_findings,
 )
 from standards_python.rules.tool_output import (
+    RuffViolation,
     failed_case,
     failures,
     finding_line,
@@ -95,7 +95,7 @@ def test_a_ruff_finding_without_a_code_or_location_is_a_syntax_error() -> None:
     )
 
 
-def test_ruff_findings_decode_the_json_report() -> None:
+def test_ruff_violations_decode_the_json_report() -> None:
     report = dumps(
         FrozenList((
             FrozenOrderedDict.of({
@@ -103,14 +103,22 @@ def test_ruff_findings_decode_the_json_report() -> None:
                 "name": "line-too-long",
                 "message": "line too long",
                 "filename": "/work/a.py",
-                "location": FrozenOrderedDict.of({"row": 3}),
+                "location": FrozenOrderedDict.of({"row": 3, "column": 8}),
             }),
         )),
         default=dict,
     )
-    assert ruff_findings(report, root=ROOT) == Ok((FOUND,))
-    assert ruff_findings("[]", root=ROOT) == Ok(())
-    assert isinstance(ruff_findings("{}", root=ROOT), Err)
+    expected = RuffViolation(
+        path=PurePosixPath("a.py"),
+        line=3,
+        column=8,
+        code="E501",
+        name="line-too-long",
+        message="line too long",
+    )
+    assert ruff_violations(report, root=ROOT) == Ok((expected,))
+    assert ruff_violations("[]", root=ROOT) == Ok(())
+    assert isinstance(ruff_violations("{}", root=ROOT), Err)
 
 
 def test_a_finding_line_names_its_place_rule_and_message() -> None:
@@ -118,12 +126,12 @@ def test_a_finding_line_names_its_place_rule_and_message() -> None:
 
 
 def test_reported_findings_keep_the_status_and_list_each_finding() -> None:
-    assert reported((FOUND,), status=1) == Outcome(
+    assert reported(FrozenList((FOUND,)), status=1) == Outcome(
         lines=FrozenList(("a.py:3: E501 line too long",)),
         status=1,
         findings=FrozenList((FOUND,)),
     )
-    assert reported((), status=-9) == Outcome(status=-9)
+    assert reported(FrozenList(), status=-9) == Outcome(status=-9)
 
 
 @pytest.mark.parametrize(("status", "merged"), FrozenList(((0, 1), (2, 2))))
@@ -131,7 +139,7 @@ def test_a_lint_outcome_adds_the_stale_exceptions_after_the_findings(
     status: int,
     merged: int,
 ) -> None:
-    found = lint_outcome((FOUND,), status=status, stale=STALE)
+    found = lint_outcome(FrozenList((FOUND,)), status=status, stale=STALE)
     assert found.lines == (
         "a.py:3: E501 line too long",
         "exceptions.toml: stale",
@@ -141,7 +149,9 @@ def test_a_lint_outcome_adds_the_stale_exceptions_after_the_findings(
 
 
 def test_a_lint_outcome_without_stale_exceptions_keeps_its_status() -> None:
-    assert lint_outcome((), status=1, stale=Outcome()) == Outcome(status=1)
+    assert lint_outcome(FrozenList(), status=1, stale=Outcome()) == Outcome(
+        status=1
+    )
 
 
 def test_a_diagnostic_line_counts_from_one() -> None:
@@ -150,7 +160,7 @@ def test_a_diagnostic_line_counts_from_one() -> None:
     assert line_of(Span(start=Position(line=4))) == 5
 
 
-def diagnostic(severity: str, **fields: object) -> Mapping[str, object]:
+def diagnostic(severity: str, **fields: object) -> OrderedMapping[str, object]:
     return FrozenOrderedDict.of({
         "file": "/work/src/a.py",
         "severity": severity,
@@ -265,8 +275,10 @@ def test_a_failed_case_without_a_numeric_line_or_file_has_neither(
 
 
 def test_failures_are_the_failed_and_errored_cases_of_a_report() -> None:
-    assert failures(ROOT, report=element("testsuite", SKIPPED)) == ()
-    assert failures(ROOT, report=REPORT) == (
+    assert (
+        FrozenList(failures(ROOT, report=element("testsuite", SKIPPED))) == ()
+    )
+    assert FrozenList(failures(ROOT, report=REPORT)) == (
         failed_case(ROOT, case=FAILING, outcome=FAILED),
         Finding(
             rule="pytest:error",

@@ -1,7 +1,8 @@
 from typing import Final, NamedTuple, final
-lazy from collections.abc import Sequence
+lazy from collections.abc import Iterable, Iterator
 lazy from pathlib import PurePath
 
+from checks.base.values import ScopeName
 from checks.plan.declaration import Check, Command
 from checks.plan.selection import Selection
 from std.collections import FrozenList
@@ -18,7 +19,7 @@ PASS: Final = Command(argv=FrozenList(("pass",)))
 
 @final
 class Spy[T]:
-    __slots__: Sequence[str] = ("recorded",)
+    __slots__: tuple[str, ...] = ("recorded",)
 
     def __init__(self) -> None:
         self.recorded = FrozenList[T]()
@@ -32,7 +33,7 @@ class Spy[T]:
 
 class Status(NamedTuple):
     check: str
-    scope: str
+    scope: ScopeName
     status: str
 
 
@@ -44,16 +45,16 @@ class Told:
     status: int
     stderr: str
 
-    def of(self, name: str) -> FrozenList[CheckLine]:
-        return FrozenList(told for told in self.checks if told.check == name)
+    def of(self, name: str) -> Iterator[CheckLine]:
+        return (told for told in self.checks if told.check == name)
 
-    def statuses(self) -> FrozenList[Status]:
-        return FrozenList(
+    def statuses(self) -> Iterator[Status]:
+        return (
             Status(told.check, told.scope, told.status) for told in self.checks
         )
 
-    def missing(self) -> FrozenList[str]:
-        return FrozenList(
+    def missing(self) -> Iterator[str]:
+        return (
             check
             for line in self.stderr.splitlines()
             for check, _, rest in (line.partition(": "),)
@@ -69,9 +70,9 @@ def check(name: str, *, command: Command = PASS) -> Check:
     return Check(name=name, run=command, checkers=FrozenList())
 
 
-def edited(argv: Sequence[str]) -> FrozenList[str]:
+def edited(argv: Iterable[str]) -> Iterator[str]:
     program, *arguments = argv
-    return FrozenList(arguments if program == "edit" else ())
+    return iter(arguments if program == "edit" else ())
 
 
 def chosen(selection: Selection | None) -> Selection:

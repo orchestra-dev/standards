@@ -7,7 +7,7 @@ reason = "mutmut's generator contract returns a list of mutations and sets of ig
 [[exception]]
 path = "src/standards_python/languages/mutmut_runner.py"
 rule = "keyword-only-tail"
-names = ["install.create", "install_changes.mutated", "install_changes.mutated.combined", "captured_combination.arranged"]
+names = ["install.create", "install_changes.mutated", "install_changes.mutated.combined", "recording_arrangement.arranged"]
 reason = "These callbacks match mutmut's positional generator APIs."
 
 [[exception]]
@@ -51,7 +51,7 @@ reason = "The target-side adapter runs independently of std. It indexes the deco
 path = "src/standards_python/languages/mutmut_coverage_runner.py"
 rule = "immutable-constructors"
 names = ["CoverageRun.__init__"]
-reason = "The target-side runner converts serialized selector and priority pairs to a lookup without importing the Standards environment."
+reason = "The target-side mutation runner indexes priorities in its own environment."
 
 [[exception]]
 path = "src/standards_python/languages/mutmut_coverage_runner.py"
@@ -74,7 +74,7 @@ reason = "Mutmut reads these state fields and calls the installed adapter method
 [[exception]]
 path = "src/standards_python/languages/mutmut_runner.py"
 rule = "zip-pairs-by-position"
-names = ["captured_combination.arranged"]
+names = ["recording_arrangement.arranged"]
 reason = "mutmut returns one generated name for each input mutation, in input order. Strict pairing binds each native name to its exact CST change."
 
 [[exception]]

@@ -1,20 +1,43 @@
 from dataclasses import replace
-lazy from collections.abc import Mapping, Sequence
+from pathlib import PurePosixPath
+from typing import Final, final
+lazy from collections.abc import Iterable
 
 from checks.base import ast_grep, stale
-from checks.base.exceptions import RULES, Exceptions
-from std.collections import FrozenList
+from checks.base.exceptions import RULES, Exceptions, RuleId
+from std.collections import (
+    FrozenList,
+    FrozenOrderedSet,
+    OrderedMapping,
+    OrderedSequence,
+)
+from std.record import record
 lazy from checks.base.values import Outcome
 
-from standards_python.rules.catalog import SYMBOL_RULE_IDS
+from standards_python.rules.catalog import (
+    NO_COLLECTIONS_MODULE,
+    SYMBOL_RULE_IDS,
+)
 from standards_python.rules.hook_bases import from_own_package
-from standards_python.rules.module_reach import module_reaches
+from standards_python.rules.module_reach import import_findings
 from standards_python.rules.source import (
     Finding,
     concluded,
     excepted,
     stale_found,
 )
+lazy from standards_python.rules.pyproject import ProjectRole
+
+
+@final
+@record
+class RuleScope:
+    role: ProjectRole | None = None
+    shell: FrozenOrderedSet[str] = FrozenOrderedSet[str]()
+    unchecked: FrozenList[str] = FrozenList[str]()
+
+
+FULL_PROJECT: Final = RuleScope()
 
 
 def finding(match: ast_grep.Match) -> Finding:
@@ -23,28 +46,36 @@ def finding(match: ast_grep.Match) -> Finding:
         column=match.column,
         code=RULES,
         message=match.message,
-        scope=match.rule,
+        scope=RuleId(match.rule),
         item=match.item,
     )
 
 
 def run(
-    matched: Sequence[ast_grep.Match],
+    matched: OrderedSequence[ast_grep.Match],
     *,
-    sources: Mapping[str, str],
+    sources: OrderedMapping[str, str],
     exceptions: Exceptions,
-    standard: Sequence[str],
+    standard: Iterable[str],
+    scope: RuleScope = FULL_PROJECT,
 ) -> Outcome:
     files = FrozenList(sources)
+    imports = import_findings(sources, standard=standard)
     found = FrozenList((
         *(
-            (match.path, finding(match))
+            (str(match.path), finding(match))
             for match in from_own_package(matched, sources=sources)
         ),
-        *module_reaches(sources, standard=standard),
+        *(
+            (path, judged)
+            for path, judged in imports
+            if scope.role != "runtime" or judged.scope != NO_COLLECTIONS_MODULE
+        ),
     ))
     evidence = FrozenList(
-        stale.Finding(path=path, rule=judged.key(), item=judged.item)
+        stale.Finding(
+            path=PurePosixPath(path), rule=judged.key(), item=judged.item
+        )
         for path, judged in found
     )
     return concluded(
@@ -63,8 +94,13 @@ def run(
                     entry
                     for entry in exceptions.entries
                     if entry.rule not in SYMBOL_RULE_IDS
+                    and (
+                        scope.role != "runtime"
+                        or entry.rule != NO_COLLECTIONS_MODULE
+                    )
                 ),
             ),
             found=evidence,
+            unchecked=scope.unchecked,
         ),
     )

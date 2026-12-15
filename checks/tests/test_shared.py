@@ -2,7 +2,6 @@ from dataclasses import replace
 from functools import partial
 from pathlib import Path
 from typing import Final
-lazy from collections.abc import Sequence
 
 import pygit2
 import pytest
@@ -10,7 +9,7 @@ from standards_testkit.helpers import NO_REPOSITORY, PINS, STANDARDS, entry, ok
 from standards_testkit.shells import context, faked, log, printed
 from standards_testkit.verdicts import ran
 from standards_testkit.worktrees import repository, tracked, write
-from std.collections import FrozenList, FrozenOrderedDict
+from std.collections import FrozenList, FrozenOrderedDict, ReadableSequence
 from std.result import Err, Ok
 from std.schema import Malformed
 
@@ -73,7 +72,7 @@ def repository_check(name: str, given: Context) -> Check:
     )
 
 
-def unscanned(_context: Context, *, selected: Sequence[str]) -> Verdict:
+def unscanned(_context: Context, *, selected: ReadableSequence[str]) -> Verdict:
     return Verdict(status=Passed(), passed=FrozenList(selected))
 
 
@@ -149,12 +148,12 @@ def test_the_ignored_files_of_a_project_are_named_from_its_folder(
     write(root, files=FrozenOrderedDict.of({".gitignore": "*.log\n"}))
     whole = ok(worktree(str(root)))
     part = ok(worktree(str(root / "part")))
-    assert project_ignored(whole) == (
+    assert FrozenList(project_ignored(whole)) == (
         "other/kept.log",
         "part/kept.log",
         "top.log",
     )
-    assert project_ignored(part) == ("kept.log",)
+    assert FrozenList(project_ignored(part)) == ("kept.log",)
 
 
 def test_a_project_without_workflows_skips_the_workflows_check(

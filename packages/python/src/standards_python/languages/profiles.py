@@ -1,9 +1,14 @@
 from pathlib import Path, PurePosixPath
-lazy from collections.abc import Iterator, Mapping, Sequence
+lazy from collections.abc import Iterable, Iterator
 
 from checks.plan.skills import CoreSettings, Linter, Profile
 from checks.runtime.package import Teaching
-from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    FrozenOrderedSet,
+    ReadableMapping,
+)
 from std.result import Ok
 lazy from checks.base.exceptions import RuleId
 lazy from checks.base.guidance import Guided
@@ -13,7 +18,7 @@ from standards_python.rules.purity import PYPROJECT, core_modules
 lazy from standards_python.rules.pyproject import Basedpyright, Ruff
 
 
-def listed(names: Sequence[str]) -> str:
+def listed(names: Iterable[str]) -> str:
     return ", ".join(f"`{name}`" for name in names)
 
 
@@ -34,13 +39,13 @@ def checker_lines(checker: Basedpyright) -> Iterator[str]:
         yield f"basedpyright checks in `{checker.type_checking_mode}` mode."
 
 
-def profiles(text: str) -> FrozenList[Profile]:
+def profiles(text: str) -> Iterator[Profile]:
     match decode_pyproject(text):
         case Ok(found):
             tools = found.tools
         case _:
-            return FrozenList()
-    return FrozenList(
+            return iter(())
+    return (
         profile
         for profile in (
             Profile(
@@ -61,10 +66,10 @@ def profiles(text: str) -> FrozenList[Profile]:
 def teaching(
     home: str,
     *,
-    configs: Sequence[str],
-    core_configs: Sequence[str],
+    configs: Iterable[str],
+    core_configs: Iterable[str],
     profile: str,
-    guided: Mapping[RuleId, Guided],
+    guided: ReadableMapping[RuleId, Guided],
 ) -> Teaching:
     path = Path(home, profile)
     return Teaching(
@@ -72,8 +77,8 @@ def teaching(
         core_configs=FrozenList(
             Path(home, config).as_posix() for config in core_configs
         ),
-        guided=FrozenOrderedDict.of(guided),
-        profiles=profiles(path.read_bytes().decode()),
+        guided=FrozenOrderedDict(guided.items()),
+        profiles=FrozenList(profiles(path.read_bytes().decode())),
         sources=FrozenList((path.as_posix(),)),
     )
 
@@ -89,8 +94,8 @@ def core_settings(root: str, /, *, part: str) -> CoreSettings | None:
             return CoreSettings(
                 part=folder,
                 source=source,
-                modules=FrozenList(FrozenOrderedSet(map(str, modules))),
-                pure=FrozenList(map(str, found.tools.pure)),
+                modules=FrozenList(FrozenOrderedSet(modules)),
+                pure=found.tools.pure,
             )
         case _:
             return None

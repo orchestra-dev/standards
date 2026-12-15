@@ -1,12 +1,18 @@
 from pathlib import PurePosixPath
 from typing import assert_never
-lazy from collections.abc import Mapping, Sequence
+lazy from collections.abc import Iterable, Iterator
 
 from librarian.core.edges import EdgeKind, of_kinds
 from librarian.core.reaches import candidates, keying
 from librarian.core.units import Mutant, NamedTest, TestCase
 from librarian.shell.application import Librarian
-from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    FrozenOrderedSet,
+    OrderedMapping,
+    ReadableMapping,
+)
 lazy from librarian.core.keys import Part
 lazy from librarian.core.recordings import Recording
 lazy from librarian.core.symbols import Symbol, SymbolId
@@ -79,11 +85,11 @@ def priority(
 
 
 def candidate_coverage(
-    units: Mapping[str, Unit],
+    units: OrderedMapping[str, Unit],
     *,
     keys: Keys,
     part: Part,
-    effective: Mapping[str, Sequence[str]] | None = None,
+    effective: OrderedMapping[str, FrozenList[str]] | None = None,
 ) -> FrozenOrderedDict[str, FrozenList[TestPriority]]:
     symbols = FrozenOrderedDict(
         (name, unit.subject.symbol)
@@ -107,12 +113,14 @@ def candidate_coverage(
     selected = FrozenOrderedDict(
         (
             symbol,
-            selections(
-                symbol,
-                subjects=subjects,
-                keys=keys,
-                part=part,
-                recordings=recordings,
+            FrozenList(
+                selections(
+                    symbol,
+                    subjects=subjects,
+                    keys=keys,
+                    part=part,
+                    recordings=recordings,
+                )
             ),
         )
         for symbol, subjects in covering.items()
@@ -122,28 +130,30 @@ def candidate_coverage(
         for name, symbol in symbols.items()
     )
     return (
-        effective_ranking(effective, priorities=priorities)
+        FrozenOrderedDict(effective_ranking(effective, priorities=priorities))
         if effective is not None
         else priorities
     )
 
 
-def test_rank(node: str, *, ranking: Mapping[str, int]) -> int:
+def test_rank(node: str, *, ranking: OrderedMapping[str, int]) -> int:
     path, delimiter, tail = node.partition("::")
     test, _, _ = tail.partition("[")
     return ranking.get(path + delimiter + test, ranking.get(path, 2))
 
 
 def effective_ranking(
-    effective: Mapping[str, Sequence[str]],
+    effective: OrderedMapping[str, FrozenList[str]],
     *,
-    priorities: Mapping[str, Sequence[TestPriority]],
-) -> FrozenOrderedDict[str, FrozenList[TestPriority]]:
-    return FrozenOrderedDict(
+    priorities: OrderedMapping[str, FrozenList[TestPriority]],
+) -> Iterator[tuple[str, FrozenList[TestPriority]]]:
+    return (
         (
             name,
-            ranked_tests(
-                nodes, ranking=FrozenOrderedDict(priorities.get(name, ()))
+            FrozenList(
+                ranked_tests(
+                    nodes, ranking=FrozenOrderedDict(priorities.get(name, ()))
+                )
             ),
         )
         for name, nodes in effective.items()
@@ -151,11 +161,9 @@ def effective_ranking(
 
 
 def ranked_tests(
-    nodes: Sequence[str], *, ranking: Mapping[str, int]
-) -> FrozenList[TestPriority]:
-    return FrozenList(
-        (node, test_rank(node, ranking=ranking)) for node in nodes
-    )
+    nodes: Iterable[str], *, ranking: OrderedMapping[str, int]
+) -> Iterator[TestPriority]:
+    yield from ((node, test_rank(node, ranking=ranking)) for node in nodes)
 
 
 def in_part(path: RepoPath, *, part: Part) -> bool:
@@ -165,12 +173,12 @@ def in_part(path: RepoPath, *, part: Part) -> bool:
 def selections(
     symbol: Symbol,
     *,
-    subjects: Sequence[NamedTest | TestCase],
+    subjects: Iterable[NamedTest | TestCase],
     keys: Keys,
     part: Part,
-    recordings: Mapping[RepoPath, Recording | None],
-) -> FrozenList[TestPriority]:
-    return FrozenList(
+    recordings: ReadableMapping[RepoPath, Recording | None],
+) -> Iterator[TestPriority]:
+    yield from (
         (
             found,
             priority(

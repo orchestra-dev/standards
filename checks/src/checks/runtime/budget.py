@@ -2,7 +2,7 @@ from contextlib import contextmanager, suppress
 from os import getpid, kill
 from signal import ITIMER_REAL, SIGALRM, SIGKILL, setitimer, signal
 from typing import final, override
-lazy from collections.abc import Generator, Sequence
+lazy from collections.abc import Generator, Iterable
 
 from std.collections import FrozenList
 from std.record import error
@@ -23,10 +23,10 @@ class OverBudgetError(Exception):
 
 def family() -> FrozenList[int]:
     table = run("ps", "-e", "-o", "pid=", "-o", "ppid=").stdout
-    return descendants(parents_of(table), root=getpid())
+    return FrozenList(descendants(parents_of(table), root=getpid()))
 
 
-def killed(pids: Sequence[int]) -> None:
+def killed(pids: Iterable[int]) -> None:
     for pid in pids:
         with suppress(ProcessLookupError, PermissionError):
             kill(pid, SIGKILL)

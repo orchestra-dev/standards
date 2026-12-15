@@ -1,5 +1,5 @@
 from typing import Final, assert_never
-lazy from collections.abc import Iterator, Mapping
+lazy from collections.abc import Iterator
 
 from checks.base.exceptions import Issue
 from checks.base.schema import Wanted, decoded
@@ -12,7 +12,7 @@ from checks.rules.repository.drift import (
     missing,
     refusal,
 )
-from std.collections import FrozenList
+from std.collections import FrozenList, ReadableMapping
 from std.result import Err, Ok, Result, collected
 from std.schema import Malformed
 lazy from checks.base.comments import Source
@@ -60,7 +60,9 @@ def rank(level: LintLevel) -> int:
             assert_never(level)
 
 
-def overridden(lints: Mapping[str, LintSetting], *, value: LintSetting) -> bool:
+def overridden(
+    lints: ReadableMapping[str, LintSetting], *, value: LintSetting
+) -> bool:
     return any(
         rank(other.level) > ALLOW_RANK and other.priority > value.priority
         for other in lints.values()
@@ -72,7 +74,7 @@ def rust_lint_problem(
     *,
     value: LintSetting,
     setting: LintSetting | None,
-    actual: Mapping[str, LintSetting],
+    actual: ReadableMapping[str, LintSetting],
 ) -> Iterator[Issue]:
     needed = rank(value.level)
     current = rank(setting.level) if setting is not None else None
@@ -170,9 +172,9 @@ def project_clippy(snapshot: Snapshot) -> str | None:
     )
 
 
-def rust_wanted(snapshot: Snapshot) -> FrozenList[Wanted]:
+def rust_wanted(snapshot: Snapshot) -> Iterator[Wanted]:
     clippy = project_clippy(snapshot)
-    return FrozenList((
+    return iter((
         Wanted(
             schema=CARGO_MANIFEST,
             text=snapshot.standards.get(CARGO_FRAGMENT) or "",
@@ -342,7 +344,7 @@ def rust_drift(snapshot: Snapshot) -> Result[FrozenList[Issue], Malformed]:
 def rust_sources(
     snapshot: Snapshot,
     *,
-    parsed: Mapping[str, Source],
+    parsed: ReadableMapping[str, Source],
 ) -> Iterator[Issue]:
     standard = decoded(
         snapshot.records,

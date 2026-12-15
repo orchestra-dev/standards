@@ -1,4 +1,5 @@
 from dataclasses import replace
+from pathlib import PurePosixPath
 lazy from pathlib import Path
 
 from checks.cli import checked
@@ -37,7 +38,7 @@ def test_the_python_language_reads_no_typescript_lock_pin(
         environment=FrozenOrderedDict.of({"UV_PYTHON": "unset"}),
     )
     found = checked(
-        Part(language="python", path="."),
+        Part(language="python", path=PurePosixPath()),
         selection=Selection(mode="verify"),
         shell=replace(shell, home=home),
         pins=ok(read_pins(home)),

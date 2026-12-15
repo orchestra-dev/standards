@@ -1,15 +1,17 @@
+from enum import Enum, auto
 from json import dumps
 from pathlib import Path, PurePosixPath
 from typing import Final
 
 import pytest
 from checks.base.mutation import (
+    ImmediateKeying,
     KilledBy,
     MutationPlan,
     MutationSelection,
     Tally,
 )
-from checks.base.values import Finding
+from checks.base.values import Finding, ScopeName
 from checks.plan.declaration import Definition
 from standards_testkit.helpers import ok
 from standards_testkit.worktrees import write
@@ -43,19 +45,26 @@ def ignore_observations(_observed: object) -> None:
 
 def definition() -> Definition:
     return Definition(
-        scope="src/app.py::f",
-        path="src/app.py",
+        scope=ScopeName("src/app.py::f"),
+        path=PurePosixPath("src/app.py"),
         name=FrozenList(("f",)),
         first=1,
         last=2,
     )
 
 
-@pytest.mark.parametrize("native", FrozenList((True, False)))
+class MembershipOrigin(Enum):
+    NATIVE = auto()
+    RECORDED = auto()
+
+
+@pytest.mark.parametrize(
+    "origin", FrozenList((MembershipOrigin.NATIVE, MembershipOrigin.RECORDED))
+)
 def test_work_selects_protocol_string_mutants_without_kept_fates(
     tmp_path: Path,
     *,
-    native: bool,
+    origin: MembershipOrigin,
 ) -> None:
     names = FrozenList(f"app.x_f__mutmut_{n}" for n in range(1, 4))
     survived, killed, stale = names
@@ -88,7 +97,7 @@ def test_work_selects_protocol_string_mutants_without_kept_fates(
     )
 
     def planned(selection: MutationSelection) -> MutationPlan:
-        assert not selection.defer_keys
+        assert isinstance(selection.keying, ImmediateKeying)
         assert FrozenList(each.key for each in selection.candidates) == names
         assert selection.effective == FrozenOrderedDict(
             (key, ("tests/test_app.py::test_value",)) for key in names
@@ -103,7 +112,7 @@ def test_work_selects_protocol_string_mutants_without_kept_fates(
         )
 
     membership: EffectiveCoverage = FrozenOrderedDict((
-        ("app.x_f", ("tests/test_app.py::test_value",)),
+        ("app.x_f", FrozenList(("tests/test_app.py::test_value",))),
     ))
     work = ok(
         mutation_work(
@@ -112,7 +121,7 @@ def test_work_selects_protocol_string_mutants_without_kept_fates(
             plan_mutations=planned,
             coverage=(
                 CoverageMembership(native=membership)
-                if native
+                if origin is MembershipOrigin.NATIVE
                 else CoverageMembership(recorded=membership)
             ),
         )
@@ -181,9 +190,8 @@ def test_observations_keep_confirmed_fates_and_leave_unknown_results_unrecorded(
             f"killers/{killer_filename(killed)}": node,
         }),
     )
-    ran = MutmutRun(
-        metadata=module_metadata(str(tmp_path), modules=("src/app.py",))
-    )
+    metadata = module_metadata(str(tmp_path), modules=("src/app.py",))
+    ran = MutmutRun(metadata=FrozenOrderedDict.of(metadata))
     assert mutation_observations(
         ran,
         definitions=(definition(),),
@@ -208,10 +216,23 @@ def test_recorded_membership_never_proves_unseen_functions() -> None:
         verified_membership(
             ("app.x_f__mutmut_1", "app.x_g__mutmut_1"),
             native=None,
-            recorded=FrozenOrderedDict((("app.x_f", ()),)),
+            recorded=FrozenOrderedDict((("app.x_f", FrozenList[str]()),)),
         )
         is None
     )
+
+
+def test_recorded_membership_keeps_tests_for_an_iterator_of_mutant_keys() -> (
+    None
+):
+    key = "app.x_f__mutmut_1"
+    tests = FrozenList(("tests/test_app.py::test_f",))
+    found = verified_membership(
+        iter((key,)),
+        native=None,
+        recorded=FrozenOrderedDict.of({"app.x_f": tests}),
+    )
+    assert found == FrozenOrderedDict.of({key: tests})
 
 
 GENERATED: Final = """def x_f__mutmut_orig(x: int) -> int:
@@ -281,11 +302,10 @@ def test_filtered_mutants_run_no_test_and_type_kills_count_as_kills(
         )
     )
     assert work.selected == (kept,)
+    metadata = module_metadata(str(tmp_path), modules=("src/app.py",))
     scores = ok(
         judge_mutmut(
-            MutmutRun(
-                metadata=module_metadata(str(tmp_path), modules=("src/app.py",))
-            ),
+            MutmutRun(metadata=FrozenOrderedDict.of(metadata)),
             definitions=(definition(),),
         )
     )

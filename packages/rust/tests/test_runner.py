@@ -1,5 +1,4 @@
 from typing import Final
-lazy from collections.abc import Sequence
 lazy from pathlib import Path
 
 import pytest
@@ -14,7 +13,7 @@ from standards_testkit.runner import (
     recorded,
     run_fake,
 )
-from std.collections import FrozenList
+from std.collections import FrozenList, ReadableSequence
 lazy from checks.plan.declaration import Context
 
 from standards_rust.rules.attribution import Evidence, passed
@@ -37,7 +36,7 @@ NEXTEST: Final = (
 )
 
 
-def nextest(_: Context, *, selected: Sequence[str]) -> Verdict:
+def nextest(_: Context, *, selected: ReadableSequence[str]) -> Verdict:
     credited = ok(
         passed(
             "test",
@@ -69,7 +68,7 @@ def test_a_failed_batch_over_the_corpus_fails_its_one_unit_and_records_nothing(
         folders=FrozenList(SELECTED),
     )
     found = run_fake(work, fake=fake)
-    assert found.statuses() == (("test", ".", "failed"),)
+    assert FrozenList(found.statuses()) == (("test", ".", "failed"),)
     (whole,) = found.checks
     assert whole.reason == Reason(text="2 tests failed", fix="fix them")
     assert FrozenList(whole.findings) == (
@@ -78,4 +77,4 @@ def test_a_failed_batch_over_the_corpus_fails_its_one_unit_and_records_nothing(
     assert not recorded(work)
     assert (found.status, found.run.status) == (1, "failed")
     again = run_fake(work, fake=fake, selection=Selection(mode="verify"))
-    assert again.missing() == ("rust test",)
+    assert FrozenList(again.missing()) == ("rust test",)

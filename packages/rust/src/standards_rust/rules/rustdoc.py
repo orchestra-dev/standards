@@ -1,9 +1,15 @@
 from pathlib import PurePosixPath
 from typing import Final, final
-lazy from collections.abc import Container, Mapping
 
 from checks.base.schema import Records, Schema, Wanted, decoded
-from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    FrozenOrderedSet,
+    Membership,
+    OrderedSet,
+    ReadableMapping,
+)
 from std.record import record
 from std.result import Err, Ok, Result
 from std.schema import Malformed
@@ -55,20 +61,40 @@ type Effect = TraitObject | TraitBound | FunctionPointer
 
 @final
 @record
-class Item:
+class SynchronousItem:
     name: str
     path: PurePosixPath
     line: int
-    async_function: bool
     effects: FrozenList[Effect]
 
 
 @final
 @record
-class Implementation:
+class AsyncItem:
+    name: str
+    path: PurePosixPath
+    line: int
+    effects: FrozenList[Effect]
+
+
+type Item = SynchronousItem | AsyncItem
+
+
+@final
+@record
+class ExplicitImplementation:
     trait: Reference | None = None
     items: FrozenList[ItemId] = FrozenList()
-    skipped: bool = False
+
+
+@final
+@record
+class GeneratedImplementation:
+    trait: Reference | None = None
+    items: FrozenList[ItemId] = FrozenList()
+
+
+type Implementation = ExplicitImplementation | GeneratedImplementation
 
 
 @final
@@ -89,17 +115,17 @@ class RustdocDocument:
 def foreign(
     implementation: Implementation,
     *,
-    local: Container[ItemId],
+    local: Membership[ItemId],
 ) -> bool:
     trait = implementation.trait
-    return implementation.skipped or (
+    return isinstance(implementation, GeneratedImplementation) or (
         trait is not None and trait.id not in local
     )
 
 
 def foreign_methods(
-    index: Mapping[ItemId, DocumentedItem],
-) -> FrozenOrderedSet[ItemId]:
+    index: ReadableMapping[ItemId, DocumentedItem],
+) -> OrderedSet[ItemId]:
     local = FrozenOrderedSet(
         identifier for identifier, item in index.items() if item.crate_id == 0
     )
@@ -149,7 +175,9 @@ def crate_wanted(source: str | None, *, records: Records) -> FrozenList[Wanted]:
 
 
 def own_item(item: DocumentedItem) -> bool:
-    return item.crate_id == 0 and not item.implementation.skipped
+    return item.crate_id == 0 and not isinstance(
+        item.implementation, GeneratedImplementation
+    )
 
 
 def read_crate(

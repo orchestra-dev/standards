@@ -1,5 +1,4 @@
 from typing import Final
-lazy from collections.abc import Mapping
 lazy from pathlib import Path, PurePosixPath
 
 from checks.base.schema import EMPTY_MAPPING
@@ -68,7 +67,7 @@ def packaged(tmp_path: Path, **environment: str) -> MetadataPayload:
     return ok(found)
 
 
-def by_name(found: MetadataPayload) -> Mapping[str, PackagePayload]:
+def by_name(found: MetadataPayload) -> FrozenOrderedDict[str, PackagePayload]:
     return FrozenOrderedDict.of({
         package.name: package for package in found.packages
     })
@@ -129,42 +128,42 @@ def test_a_lone_package_is_its_own_workspace_with_its_targets(
         TargetPayload(
             name="solo_crate",
             src_path=PurePosixPath(f"{root}/src/lib.rs"),
-            kind=("lib",),
+            kind=FrozenList(("lib",)),
         ),
         TargetPayload(
             name="solo-crate",
             src_path=PurePosixPath(f"{root}/src/main.rs"),
-            kind=("bin",),
+            kind=FrozenList(("bin",)),
         ),
         TargetPayload(
             name="nested",
             src_path=PurePosixPath(f"{root}/src/bin/nested/main.rs"),
-            kind=("bin",),
+            kind=FrozenList(("bin",)),
         ),
         TargetPayload(
             name="tool",
             src_path=PurePosixPath(f"{root}/src/bin/tool.rs"),
-            kind=("bin",),
+            kind=FrozenList(("bin",)),
         ),
         TargetPayload(
             name="demo",
             src_path=PurePosixPath(f"{root}/examples/demo/main.rs"),
-            kind=("example",),
+            kind=FrozenList(("example",)),
         ),
         TargetPayload(
             name="it",
             src_path=PurePosixPath(f"{root}/tests/it.rs"),
-            kind=("test",),
+            kind=FrozenList(("test",)),
         ),
         TargetPayload(
             name="speed",
             src_path=PurePosixPath(f"{root}/benches/speed.rs"),
-            kind=("bench",),
+            kind=FrozenList(("bench",)),
         ),
         TargetPayload(
             name="build-script-build",
             src_path=PurePosixPath(f"{root}/build.rs"),
-            kind=("custom-build",),
+            kind=FrozenList(("custom-build",)),
         ),
     )
 
@@ -191,22 +190,22 @@ def test_a_manifest_can_name_and_turn_off_its_targets(tmp_path: Path) -> None:
         TargetPayload(
             name="core_lib",
             src_path=PurePosixPath(f"{root}/x.rs"),
-            kind=("rlib", "cdylib"),
+            kind=FrozenList(("rlib", "cdylib")),
         ),
         TargetPayload(
             name="show",
             src_path=PurePosixPath(f"{root}/examples/show.rs"),
-            kind=("proc-macro",),
+            kind=FrozenList(("proc-macro",)),
         ),
         TargetPayload(
             name="it",
             src_path=PurePosixPath(f"{root}/tests/it.rs"),
-            kind=("test",),
+            kind=FrozenList(("test",)),
         ),
         TargetPayload(
             name="build-script-build",
             src_path=PurePosixPath(f"{root}/gen.rs"),
-            kind=("custom-build",),
+            kind=FrozenList(("custom-build",)),
         ),
     )
     write(
@@ -223,12 +222,12 @@ def test_a_manifest_can_name_and_turn_off_its_targets(tmp_path: Path) -> None:
         TargetPayload(
             name="p",
             src_path=PurePosixPath(f"{root}/src/main.rs"),
-            kind=("bin",),
+            kind=FrozenList(("bin",)),
         ),
         TargetPayload(
             name="other",
             src_path=PurePosixPath(f"{root}/tests/other.rs"),
-            kind=("test",),
+            kind=FrozenList(("test",)),
         ),
     )
 
@@ -270,17 +269,17 @@ def test_a_workspace_lists_its_members_with_their_path_dependencies(
         TargetPayload(
             name="extra",
             src_path=PurePosixPath(f"{root}/crates/app/cli/extra.rs"),
-            kind=("bin",),
+            kind=FrozenList(("bin",)),
         ),
         TargetPayload(
             name="second",
             src_path=PurePosixPath(f"{root}/crates/app/src/bin/second.rs"),
-            kind=("bin",),
+            kind=FrozenList(("bin",)),
         ),
         TargetPayload(
             name="renamed",
             src_path=PurePosixPath(f"{root}/crates/app/src/main.rs"),
-            kind=("bin",),
+            kind=FrozenList(("bin",)),
         ),
     )
     shared = packages.get("shared")

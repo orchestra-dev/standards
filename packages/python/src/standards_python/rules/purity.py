@@ -19,7 +19,7 @@ from ast import (
     walk,
 )
 from typing import Final, final
-lazy from collections.abc import Iterator, Mapping, Sequence
+lazy from collections.abc import Iterable, Iterator
 
 from checks.base.exceptions import RuleId
 from checks.base.guidance import Guided, Reach, Topic
@@ -30,9 +30,11 @@ from std.collections import (
     FrozenList,
     FrozenOrderedDict,
     FrozenOrderedSet,
+    OrderedMapping,
+    OrderedSequence,
     OrderedSet,
 )
-from std.record import record
+from std.record import stateful
 lazy from checks.base.exceptions import Exceptions
 lazy from checks.base.values import Outcome
 
@@ -135,14 +137,12 @@ EFFECT_TYPES: Final = FrozenOrderedSet((
     "BinaryIO",
     "Callable",
     "Coroutine",
-    "Generator",
     "IO",
-    "Iterable",
-    "Iterator",
     "TextIO",
     "Type",
     "type",
 ))
+VALUE_STREAMS: Final = FrozenOrderedSet(("Generator", "Iterable", "Iterator"))
 PORT_BASES: Final = FrozenOrderedSet(("ABC", "Protocol"))
 PYPROJECT: Final = "pyproject.toml"
 TOOLS: Final = FrozenList((module_name("tools"),))
@@ -174,8 +174,9 @@ GUIDANCE: Final = FrozenOrderedDict.of({
     ),
     RuleId("PUR003"): Guided(
         note=(
-            "take plain values in a core's public functions, classes and"
-            " fields, in place of files, clients, ports or callbacks, and write"
+            "take plain values or synchronous streams of values in public core"
+            " functions, and keep streams out of fields. Keep files, clients,"
+            " ports and callbacks in the shell. Write"
             " a plain `def` that returns a `std.effect` description for the"
             " shell to run"
         ),
@@ -185,27 +186,29 @@ GUIDANCE: Final = FrozenOrderedDict.of({
 })
 
 
-def layer_contracts(pyproject: Pyproject) -> FrozenList[ImportContract]:
-    return FrozenList(
+def layer_contracts(pyproject: Pyproject) -> Iterator[ImportContract]:
+    return (
         contract
         for contract in pyproject.tools.import_linter.contracts
         if contract.kind == "layers"
     )
 
 
-def contract_cores(contract: ImportContract) -> FrozenList[ModuleName]:
+def contract_cores(contract: ImportContract) -> Iterator[ModuleName]:
     layers = FrozenList(
         found.group()
-        for found in LAYER.finditer(next(reversed(contract.layers), ""))
+        for found in LAYER.finditer(
+            next(reversed(contract.layer_settings.layers), "")
+        )
     )
-    return FrozenList(
+    return (
         container.child(module_name(layer))
         for container in contract.containers
         for layer in layers
     )
 
 
-def core_modules(pyproject: Pyproject) -> FrozenList[ModuleName]:
+def core_modules(pyproject: Pyproject) -> OrderedSequence[ModuleName]:
     return FrozenList(
         core
         for contract in layer_contracts(pyproject)
@@ -220,27 +223,25 @@ def trusted_modules(pyproject: Pyproject) -> FrozenList[ModuleName]:
 def product_paths(
     pyproject: Pyproject,
     *,
-    paths: Sequence[str],
-) -> FrozenList[str]:
+    paths: Iterable[str],
+) -> Iterator[str]:
     if pyproject.name == TEST_SUPPORT:
-        return FrozenList()
-    return FrozenList(
-        path for path in paths if PYTHON_CODE.side(path) == "sources"
-    )
+        return iter(())
+    return (path for path in paths if PYTHON_CODE.side(path) == "sources")
 
 
 def shell_paths(
     pyproject: Pyproject,
     *,
-    paths: Sequence[str],
-) -> FrozenList[str]:
+    paths: Iterable[str],
+) -> Iterator[str]:
     cores = core_modules(pyproject)
     containers = FrozenList(
         container
         for contract in layer_contracts(pyproject)
         for container in contract.containers
     )
-    return FrozenList(
+    return (
         path
         for path in product_paths(pyproject, paths=paths)
         if within(source(path).module, roots=containers)
@@ -251,12 +252,13 @@ def shell_paths(
 def effect_paths(
     pyproject: Pyproject,
     *,
-    paths: Sequence[str],
-) -> FrozenList[str]:
-    shell = FrozenOrderedSet(shell_paths(pyproject, paths=paths))
+    paths: Iterable[str],
+) -> OrderedSequence[str]:
+    sources = FrozenList(paths)
+    shell = FrozenOrderedSet(shell_paths(pyproject, paths=sources))
     return FrozenList(
         path
-        for path in paths
+        for path in sources
         if path in shell
         or (
             within(source(path).module, roots=TOOLS)
@@ -265,7 +267,7 @@ def effect_paths(
     )
 
 
-def in_shell(path: str, *, cores: Sequence[ModuleName]) -> bool:
+def in_shell(path: str, *, cores: OrderedSequence[ModuleName]) -> bool:
     return bool(cores) and not within(source(path).module, roots=cores)
 
 
@@ -275,7 +277,7 @@ def type_checking(test: expr) -> bool:
     )
 
 
-def guarded_imports(block: If) -> FrozenOrderedSet[tuple[int, int]]:
+def guarded_imports(block: If) -> OrderedSet[tuple[int, int]]:
     return FrozenOrderedSet(
         (node.lineno, node.col_offset)
         for statement in block.body
@@ -284,7 +286,7 @@ def guarded_imports(block: If) -> FrozenOrderedSet[tuple[int, int]]:
     )
 
 
-def typing_only(tree: Module) -> FrozenOrderedSet[tuple[int, int]]:
+def typing_only(tree: Module) -> OrderedSet[tuple[int, int]]:
     return FrozenOrderedSet(
         position
         for block in walk(tree)
@@ -294,9 +296,9 @@ def typing_only(tree: Module) -> FrozenOrderedSet[tuple[int, int]]:
 
 
 def pure_members(
-    members: Sequence[ModuleName],
+    members: OrderedSequence[ModuleName],
     *,
-    pure: Sequence[ModuleName],
+    pure: OrderedSequence[ModuleName],
 ) -> bool:
     return bool(members) and all(
         member in PURE_NAMES or within(member, roots=pure) for member in members
@@ -306,8 +308,8 @@ def pure_members(
 def pure_import(
     name: ModuleName,
     *,
-    members: Sequence[ModuleName],
-    pure: Sequence[ModuleName],
+    members: OrderedSequence[ModuleName],
+    pure: OrderedSequence[ModuleName],
 ) -> bool:
     return within(name, roots=pure) or pure_members(members, pure=pure)
 
@@ -316,7 +318,7 @@ def import_findings(
     tree: Module,
     *,
     origin: Source,
-    pure: Sequence[ModuleName],
+    pure: OrderedSequence[ModuleName],
 ) -> Iterator[Finding]:
     typed = typing_only(tree)
     yield from (
@@ -331,7 +333,7 @@ def import_findings(
                 f" `{found.module}` is pure, a `PUR001:{found.module}`"
                 " exception with its reason"
             ),
-            scope=str(found.module),
+            scope=found.module,
         )
         for found in imported(tree, origin=origin)
         if (found.statement.lineno, found.statement.col_offset) not in typed
@@ -342,8 +344,8 @@ def import_findings(
 def coverage(
     entry: ModuleName,
     *,
-    cores: Sequence[ModuleName],
-    trusted: Sequence[ModuleName],
+    cores: OrderedSequence[ModuleName],
+    trusted: OrderedSequence[ModuleName],
 ) -> str | None:
     covers = (
         ("the `PURE_MODULES` entry", FrozenList(PURE_MODULES)),
@@ -361,9 +363,13 @@ def coverage(
     )
 
 
-def imported_by(entry: ModuleName, *, trees: Mapping[str, Module]) -> bool:
+def imported_by(
+    entry: ModuleName, *, trees: OrderedMapping[str, Module]
+) -> bool:
     return any(
-        pure_import(found.module, members=found.members, pure=(entry,))
+        pure_import(
+            found.module, members=found.members, pure=FrozenList((entry,))
+        )
         for path, tree in trees.items()
         for found in imported(tree, origin=source(path))
     )
@@ -383,11 +389,11 @@ def declared_finding(entry: ModuleName, *, reason: str) -> Finding:
 
 
 def declared_findings(
-    declared: Sequence[ModuleName],
+    declared: OrderedSequence[ModuleName],
     *,
-    trees: Mapping[str, Module],
-    cores: Sequence[ModuleName],
-    trusted: Sequence[ModuleName],
+    trees: OrderedMapping[str, Module],
+    cores: OrderedSequence[ModuleName],
+    trusted: OrderedSequence[ModuleName],
 ) -> Iterator[Finding]:
     for entry in declared:
         if covered := coverage(entry, cores=cores, trusted=trusted):
@@ -424,7 +430,7 @@ def port(node: ClassDef) -> bool:
     )
 
 
-def ports(tree: Module) -> FrozenOrderedSet[str]:
+def ports(tree: Module) -> OrderedSet[str]:
     return FrozenOrderedSet(
         node.name
         for node in walk(tree)
@@ -469,7 +475,7 @@ def bounds(node: FunctionDef | ClassDef) -> Iterator[expr | None]:
 
 
 @final
-@record
+@stateful
 class ApiInput:
     name: str
     node: stmt
@@ -477,15 +483,15 @@ class ApiInput:
 
 
 def api_inputs(
-    body: Sequence[stmt],
+    body: Iterable[stmt],
     *,
-    in_class: bool = False,
+    owner: ClassDef | None = None,
 ) -> Iterator[ApiInput]:
     for node in body:
-        yield from api_input(node, in_class=in_class)
+        yield from api_input(node, owner=owner)
 
 
-def api_input(node: stmt, *, in_class: bool) -> Iterator[ApiInput]:
+def api_input(node: stmt, *, owner: ClassDef | None) -> Iterator[ApiInput]:
     if isinstance(node, FunctionDef) and is_public(node.name):
         yield ApiInput(
             name=node.name,
@@ -501,9 +507,9 @@ def api_input(node: stmt, *, in_class: bool) -> Iterator[ApiInput]:
             node=node,
             annotations=FrozenList(bounds(node)),
         )
-        yield from api_inputs(node.body, in_class=True)
+        yield from api_inputs(node.body, owner=node)
     elif (
-        in_class
+        owner is not None
         and isinstance(node, AnnAssign)
         and isinstance(node.target, Name)
         and is_public(node.target.id)
@@ -520,8 +526,10 @@ def api_findings(
     *,
     local_ports: OrderedSet[str],
 ) -> Iterator[Finding]:
-    forbidden = EFFECT_TYPES | local_ports
+    effects = EFFECT_TYPES | local_ports
+    storage = effects | VALUE_STREAMS
     for given in api_inputs(tree.body):
+        forbidden = effects if isinstance(given.node, FunctionDef) else storage
         taken = FrozenOrderedSet(
             found
             for annotation in given.annotations
@@ -551,12 +559,15 @@ def api_findings(
     )
 
 
+NO_MODULES: Final = FrozenList[ModuleName]()
+
+
 def check(
-    trees: Mapping[str, Module],
+    trees: OrderedMapping[str, Module],
     *,
-    cores: Sequence[ModuleName],
-    trusted: Sequence[ModuleName] = (),
-    declared: Sequence[ModuleName] = (),
+    cores: OrderedSequence[ModuleName],
+    trusted: OrderedSequence[ModuleName] = NO_MODULES,
+    declared: OrderedSequence[ModuleName] = NO_MODULES,
 ) -> FrozenOrderedDict[str, FrozenList[Finding]]:
     pure = FrozenList((*PURE_MODULES, *declared, *cores, *trusted))
     local_ports = FrozenOrderedSet(
@@ -580,17 +591,17 @@ def check(
     ))
 
 
-def in_core(path: str, *, cores: Sequence[ModuleName]) -> bool:
+def in_core(path: str, *, cores: OrderedSequence[ModuleName]) -> bool:
     return within(source(path).module, roots=cores)
 
 
 def core_paths(
     pyproject: Pyproject,
     *,
-    paths: Sequence[str],
-) -> FrozenList[str]:
+    paths: Iterable[str],
+) -> Iterator[str]:
     cores = core_modules(pyproject)
-    return FrozenList(
+    return (
         path
         for path in product_paths(pyproject, paths=paths)
         if in_core(path, cores=cores)
@@ -600,9 +611,9 @@ def core_paths(
 def run(
     pyproject: Pyproject,
     *,
-    sources: Mapping[str, str],
+    sources: OrderedMapping[str, str],
     exceptions: Exceptions,
-    trusted: Sequence[ModuleName] = (),
+    trusted: OrderedSequence[ModuleName] = NO_MODULES,
 ) -> Outcome:
     cores = core_modules(pyproject)
     core = FrozenOrderedSet(core_paths(pyproject, paths=FrozenList(sources)))

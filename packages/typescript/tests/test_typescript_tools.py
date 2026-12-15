@@ -1,18 +1,16 @@
 from dataclasses import replace
 from functools import partial
 from hashlib import sha256
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import Final, TypedDict, final
-lazy from collections.abc import Mapping
 
 import pytest
-from checks.base.schema import EMPTY_MAPPING
 from checks.base.values import Failed, Reason, Skipped, Verdict
 from checks.cli import checked
 from checks.plan.declaration import Context, Finished, Invocation
 from checks.plan.parts import Part
 from checks.plan.selection import Selection
-from checks.plan.tools import cache_parts
+from checks.plan.tools import CachePlatform, cache_parts
 from checks.runtime.cache import cache_root
 from standards_testkit import shells
 from standards_testkit.fixes import assert_names_the_fix
@@ -95,7 +93,7 @@ def at_versions(declared: str, resolved: str) -> Lock:
 
 
 class Manifest(TypedDict, extra_items=JsonValue):
-    dependencies: Mapping[str, str]
+    dependencies: FrozenOrderedDict[str, str]
 
 
 @pytest.fixture
@@ -156,7 +154,7 @@ def test_a_lock_without_its_root_declares_nothing() -> None:
     first = "@cloudflare/oxlint-config"
     pin = PINS.CLOUDFLARE_OXLINT_CONFIG
     expected = f"locks {first} at nothing, not CLOUDFLARE_OXLINT_CONFIG={pin}"
-    rootless = lock_of(ToolsLock(packages=EMPTY_MAPPING))
+    rootless = lock_of(ToolsLock(packages=FrozenOrderedDict()))
     assert lock_mismatch(rootless, pins=PINS) == expected
     bare = lock_of(
         ToolsLock(
@@ -273,7 +271,7 @@ def test_the_typescript_language_fails_a_lock_off_its_pins_before_any_check_runs
         environment=FrozenOrderedDict.of({"UV_PYTHON": "unset"}),
     )
     found = checked(
-        Part(language="typescript", path="."),
+        Part(language="typescript", path=PurePosixPath()),
         selection=Selection(),
         shell=replace(shell, home=home),
         pins=pinned(FrozenOrderedDict.of({"KNIP": "0.0.1"})),
@@ -288,7 +286,10 @@ def test_the_cache_root_follows_the_environment(tmp_path: Path) -> None:
     xdg, local, home = (str(tmp_path / name) for name in ("xdg", "local", "h"))
     both = FrozenOrderedDict.of({"XDG_CACHE_HOME": xdg, "LOCALAPPDATA": local})
     assert cache_root(both) == tmp_path / "xdg" / "standards"
-    assert cache_parts(both, home=home, windows=True) == (local, "standards")
+    assert cache_parts(both, home=home, platform=CachePlatform.WINDOWS) == (
+        local,
+        "standards",
+    )
     assert (
         cache_root(FrozenOrderedDict.of({"HOME": home}))
         == tmp_path / "h" / ".cache" / "standards"

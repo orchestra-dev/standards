@@ -1,11 +1,12 @@
-from collections.abc import Sequence
+from enum import Enum
 from typing import Final, final
+lazy from collections.abc import Iterable
 
 import tomli_w
 from checks.base.schema import Schema
-from std.collections import FrozenList, FrozenOrderedDict
+from std.collections import FrozenList, FrozenOrderedDict, ReadableSequence
 from std.record import record
-from std.schema import TomlValue
+from std.schema import FrozenTomlValue
 
 from standards_rust.rules.rust_paths import RustPath, rust_path
 
@@ -36,9 +37,9 @@ BAN_KEYS: Final = FrozenList((
 @record
 class ClippyBan:
     path: RustPath
-    options: FrozenOrderedDict[str, TomlValue]
+    options: FrozenOrderedDict[str, FrozenTomlValue]
 
-    def setting(self) -> FrozenOrderedDict[str, TomlValue] | str:
+    def setting(self) -> FrozenOrderedDict[str, FrozenTomlValue] | str:
         return (
             FrozenOrderedDict.of({"path": str(self.path), **self.options})
             if self.options
@@ -52,16 +53,16 @@ class ClippyConfig:
     disallowed_types: FrozenList[ClippyBan]
     disallowed_methods: FrozenList[ClippyBan]
     disallowed_macros: FrozenList[ClippyBan]
-    settings: FrozenOrderedDict[str, TomlValue]
+    settings: FrozenOrderedDict[str, FrozenTomlValue]
 
 
 CLIPPY: Final[Schema[ClippyConfig]] = Schema(name="ClippyConfig")
 
 
 def merged_bans(
-    base: Sequence[ClippyBan],
+    base: Iterable[ClippyBan],
     *,
-    standard: Sequence[ClippyBan],
+    standard: ReadableSequence[ClippyBan],
 ) -> FrozenList[ClippyBan]:
     paths = FrozenList(item.path for item in standard)
     return FrozenList((
@@ -71,12 +72,19 @@ def merged_bans(
 
 
 def ban_settings(
-    bans: Sequence[ClippyBan],
-) -> FrozenList[FrozenOrderedDict[str, TomlValue] | str]:
-    return FrozenList(item.setting() for item in bans)
+    bans: Iterable[ClippyBan],
+) -> FrozenList[FrozenOrderedDict[str, FrozenTomlValue] | str]:
+    return FrozenList(map(ClippyBan.setting, bans))
 
 
-def rendered(base: ClippyConfig, *, standard: ClippyConfig, core: bool) -> str:
+class ClippyScope(Enum):
+    CORE = "core"
+    LINT = "lint"
+
+
+def rendered(
+    base: ClippyConfig, *, standard: ClippyConfig, scope: ClippyScope
+) -> str:
     types = merged_bans(
         base.disallowed_types,
         standard=standard.disallowed_types,
@@ -85,23 +93,19 @@ def rendered(base: ClippyConfig, *, standard: ClippyConfig, core: bool) -> str:
     pointers = FrozenList(
         ClippyBan(path=pointer, options=FrozenOrderedDict.of({"reason": PLAIN}))
         for pointer in POINTERS
-        if core and pointer not in known
+        if scope is ClippyScope.CORE and pointer not in known
+    )
+    methods = merged_bans(
+        base.disallowed_methods, standard=standard.disallowed_methods
+    )
+    macros = merged_bans(
+        base.disallowed_macros, standard=standard.disallowed_macros
     )
     merged = FrozenOrderedDict.of({
         **base.settings,
         **standard.settings,
         "disallowed-types": ban_settings((*types, *pointers)),
-        "disallowed-methods": ban_settings(
-            merged_bans(
-                base.disallowed_methods,
-                standard=standard.disallowed_methods,
-            ),
-        ),
-        "disallowed-macros": ban_settings(
-            merged_bans(
-                base.disallowed_macros,
-                standard=standard.disallowed_macros,
-            ),
-        ),
+        "disallowed-methods": ban_settings(methods),
+        "disallowed-macros": ban_settings(macros),
     })
     return tomli_w.dumps(merged)
