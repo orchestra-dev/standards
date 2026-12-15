@@ -1414,12 +1414,13 @@ def configured_oxlint(
     purpose: ConfigPurpose,
 ) -> Result[Outcome, Malformed]:
     found = texts(context.project, paths=oxlint_paths(setup))
+    declared = manifests_at(
+        context.project,
+        paths=layering.manifests(setup.scripts()),
+    )
     read = OxlintRead(
         texts=found,
-        manifests=manifests_at(
-            context.project,
-            paths=layering.manifests(setup.scripts()),
-        ),
+        manifests=FrozenOrderedDict(declared.items()),
     )
     return oxlint_config(
         setup,
