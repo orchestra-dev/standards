@@ -1,4 +1,5 @@
 import sys
+from collections import abc
 from collections.abc import (
     Callable,
     Container,
@@ -6,7 +7,6 @@ from collections.abc import (
     Iterator,
     Mapping,
     Sequence,
-    Set,
 )
 from json import dumps
 from os import getpid
@@ -339,7 +339,7 @@ def install_cli_mutation(command: object, *, mutation: object) -> None:
     native.mutate_file_contents = mutation
 
 
-def native_set[T](values: Set[T] | None) -> set[T] | None:
+def native_set[T](values: abc.Set[T] | None) -> set[T] | None:
     if values is None or isinstance(values, set):
         return values
     return set(values)
@@ -352,14 +352,14 @@ def install_changes() -> None:
     def mutated(
         filename: str,
         code: str,
-        covered_lines: Set[int] | None = None,
-        coverage_excluded_lines: Set[int] | None = None,
+        covered_lines: abc.Set[int] | None = None,
+        coverage_excluded_lines: abc.Set[int] | None = None,
     ) -> MutatedFile:
         def combined(
             module: libcst.Module,
             mutations: Sequence[Mutation],
-            ignored_classes: Set[str] | None = None,
-            ignored_functions: Set[str] | None = None,
+            ignored_classes: abc.Set[str] | None = None,
+            ignored_functions: abc.Set[str] | None = None,
         ) -> MutatedFile:
             return captured_combination(
                 Path(filename),
@@ -397,8 +397,8 @@ def install() -> None:
     def create(
         filename: str,
         code: str,
-        covered_lines: Set[int] | None = None,
-        coverage_excluded_lines: Set[int] | None = None,
+        covered_lines: abc.Set[int] | None = None,
+        coverage_excluded_lines: abc.Set[int] | None = None,
     ) -> Generated:
         generated = Generated(
             *generate(
