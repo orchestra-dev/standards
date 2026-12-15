@@ -8,7 +8,7 @@ from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.record import record
 from std.result import Err, Ok, Result, collected
 from std.schema import JsonValue, Malformed
-lazy from std.collections import OrderedMapping, OrderedSequence
+lazy from std.collections import OrderedMapping, OrderedSequence, OrderedSet
 
 from checks.base import ast_grep
 from checks.base.exceptions import RuleId
@@ -158,8 +158,8 @@ def rule_source(
             return None
 
 
-def rule_files(configs: Iterable[str]) -> FrozenList[Path]:
-    return FrozenList(
+def rule_files(configs: Iterable[str]) -> Iterator[Path]:
+    return (
         rule
         for config in configs
         for rule in sorted(Path(config).parent.glob(RULE_FILES))
@@ -216,7 +216,7 @@ def switched_off(entry: ExceptionEntry) -> bool:
     )
 
 
-def disabled(exceptions: Exceptions) -> FrozenOrderedSet[str]:
+def disabled(exceptions: Exceptions) -> OrderedSet[str]:
     return FrozenOrderedSet(
         entry.rule for entry in exceptions.entries if switched_off(entry)
     )
@@ -288,13 +288,13 @@ def foreign_rules(
     *,
     paths: ReadableSequence[str],
     found: OrderedMapping[Language, Teaching],
-) -> FrozenList[Path]:
+) -> Iterator[Path]:
     own = FrozenOrderedSet(
         rule.resolve()
         for teaching in found.values()
         for rule in rule_files((*teaching.configs, *teaching.core_configs))
     )
-    return FrozenList(
+    return (
         rule
         for path in ast_grep.rules(paths).configs
         if (rule := Path(folder, path)).resolve() not in own
@@ -306,7 +306,7 @@ def project_rules(
     *,
     paths: ReadableSequence[str],
     found: OrderedMapping[Language, Teaching],
-) -> FrozenList[tuple[Path, Language]]:
+) -> OrderedSequence[tuple[Path, Language]]:
     return FrozenList(
         (rule, grammar.language)
         for rule in foreign_rules(folder, paths=paths, found=found)
@@ -466,7 +466,7 @@ def committed(
     folder: str,
     *,
     paths: Iterable[str],
-) -> FrozenOrderedDict[PurePosixPath, str]:
+) -> OrderedMapping[PurePosixPath, str]:
     return FrozenOrderedDict(
         (path, text_of(Path(folder, path)))
         for path in map(PurePosixPath, paths)
@@ -474,9 +474,9 @@ def committed(
     )
 
 
-def on_disk(folder: str) -> FrozenList[str]:
+def on_disk(folder: str) -> Iterator[str]:
     root = Path(folder)
-    return FrozenList(
+    return (
         path.relative_to(root).as_posix()
         for path in sorted(Path(root, SKILLS).glob("*/**/*"))
         if path.is_file()
