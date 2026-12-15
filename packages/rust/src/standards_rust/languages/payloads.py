@@ -33,6 +33,7 @@ from standards_rust.rules.cargo import (
     SecondarySpan,
     StandardsMetadata,
 )
+from standards_rust.rules.cargo_commands import PROPTEST_GATE
 from standards_rust.rules.clippy import (
     BAN_KEYS,
     CLIPPY,
@@ -401,10 +402,14 @@ def cargo_manifest(document: ManifestDocument) -> CargoManifest:
 
 class EnvValue(TypedDict, extra_items=TomlValue):
     value: str | int
+    force: NotRequired[bool]
 
 
 class EnvFields(TypedDict, total=False, extra_items=TomlValue):
     PROPTEST_CASES: str | int | EnvValue
+    PROPTEST_RNG_SEED: str | int | EnvValue
+    PROPTEST_RNG_ALGORITHM: str | EnvValue
+    PROPTEST_DISABLE_FAILURE_PERSISTENCE: str | EnvValue
 
 
 class CargoConfigDocument(TypedDict, total=False, extra_items=TomlValue):
@@ -418,6 +423,12 @@ def cargo_config(document: CargoConfigDocument) -> CargoConfig:
         proptest_cases=setting.get("value")
         if isinstance(setting, dict)
         else setting,
+        forced_proptest_settings=FrozenList(
+            key
+            for key in PROPTEST_GATE
+            if isinstance(value := env.get(key), dict)
+            and value.get("force") is True
+        ),
     )
 
 

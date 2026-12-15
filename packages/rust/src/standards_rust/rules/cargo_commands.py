@@ -16,7 +16,18 @@ lazy from checks.base.pins import Pins
 lazy from checks.plan.tools import Tool
 
 PROPTEST: Final = "PROPTEST_CASES"
-PROPTEST_CASES: Final = FrozenOrderedDict.of({PROPTEST: "1024"})
+PROPTEST_SEED: Final = "PROPTEST_RNG_SEED"
+PROPTEST_ALGORITHM: Final = "PROPTEST_RNG_ALGORITHM"
+PROPTEST_PERSISTENCE: Final = "PROPTEST_DISABLE_FAILURE_PERSISTENCE"
+PROPTEST_GATE: Final = FrozenOrderedDict.of({
+    PROPTEST: "1024",
+    PROPTEST_SEED: "1",
+    PROPTEST_ALGORITHM: "cc",
+    PROPTEST_PERSISTENCE: "1",
+})
+PROPTEST_MUTATION: Final = PROPTEST_GATE | FrozenOrderedDict.of({
+    PROPTEST: "32"
+})
 LIBRARY: Final = "lib.rs"
 SOURCES: Final = "src"
 NEXTEST: Final = "nextest"
