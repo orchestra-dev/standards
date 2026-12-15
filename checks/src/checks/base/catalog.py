@@ -6,7 +6,13 @@ from re import DOTALL, Pattern
 from typing import Final, Protocol, final, override
 lazy from collections.abc import Iterable
 
-from std.collections import FrozenList, FrozenOrderedSet, Membership, ReadableCollection, ReadableSequence
+from std.collections import (
+    FrozenList,
+    FrozenOrderedSet,
+    Membership,
+    ReadableCollection,
+    ReadableSequence,
+)
 from std.record import record, stateful
 
 from checks.base.exceptions import (
@@ -62,8 +68,13 @@ class Family:
     pattern: Pattern[str]
     exceptions: ExceptionPolicy = ExceptionPolicy.ALLOW
 
-    def _values(self) -> tuple[object, ...]:
-        return (self.kind, self.statement, self.pattern, self.exceptions)
+    def _values(self) -> FrozenList[object]:
+        return FrozenList((
+            self.kind,
+            self.statement,
+            self.pattern,
+            self.exceptions,
+        ))
 
     @override
     def __eq__(self, other: object) -> bool:

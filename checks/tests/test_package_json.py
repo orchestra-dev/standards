@@ -37,8 +37,8 @@ def test_a_manifest_reads_workspace_packages_and_its_layer() -> None:
     assert manifest.workspaces == ("a/*",)
     assert manifest.dependencies == FrozenOrderedDict()
     assert manifest.dev_dependencies == FrozenOrderedDict.of({"b": "1"})
-    target = manifest.imports["#entry"]
+    target = manifest.imports.get("#entry")
     assert isinstance(target, FrozenOrderedDict)
-    alternatives = target["all"]
+    alternatives = target.get("all")
     assert isinstance(alternatives, FrozenList)
     assert alternatives == ("./src/index.js", None)

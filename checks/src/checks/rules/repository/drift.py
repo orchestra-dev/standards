@@ -3,7 +3,12 @@ from typing import final, override
 lazy from collections.abc import Iterable, Iterator
 lazy from pathlib import PurePosixPath
 
-from std.collections import FrozenList, FrozenOrderedDict, Membership, ReadableMapping
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    Membership,
+    ReadableMapping,
+)
 from std.record import stateful
 from std.result import Result
 from std.schema import Malformed
@@ -22,14 +27,14 @@ class Snapshot:
     resolved: FrozenOrderedDict[str, str]
     records: Records = field(default_factory=FrozenOrderedDict)
 
-    def _values(self) -> tuple[object, ...]:
-        return (
+    def _values(self) -> FrozenList[object]:
+        return FrozenList((
             self.files,
             self.project,
             self.standards,
             self.resolved,
             self.records,
-        )
+        ))
 
     @override
     def __eq__(self, other: object) -> bool:

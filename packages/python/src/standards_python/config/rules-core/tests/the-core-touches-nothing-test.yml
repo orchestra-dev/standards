@@ -26,6 +26,15 @@ valid:
     match node:
         case Name(id=name):
             return name
+  - |
+    class Pair:
+        def __hash__(self) -> int:
+            return hash((self.left, self.right))
+  - |
+    class Pair:
+        @override
+        def __hash__(self) -> int:
+            return hash((self.left, self.right))
 invalid:
   - "x = open"
   - "x = input"
@@ -59,7 +68,16 @@ invalid:
     class Pair:
         def __hash__(self) -> int:
             return id(self)
+
   - |
     class Pair:
         def __hash__(self) -> int:
-            return hash((self.left, self.right))
+            code = hash(self.left)
+            return code
+  - |
+    def __hash__(self) -> int:
+        return hash(self.left)
+  - |
+    class Pair:
+        def __hash__(self, value: str) -> int:
+            return hash(value)

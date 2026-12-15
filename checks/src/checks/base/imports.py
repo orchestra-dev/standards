@@ -53,8 +53,8 @@ class ImportStatement:
     module: ModuleName
     members: FrozenList[ModuleName]
 
-    def _values(self) -> tuple[object, ...]:
-        return (self.statement, self.module, self.members)
+    def _values(self) -> FrozenList[object]:
+        return FrozenList((self.statement, self.module, self.members))
 
     @override
     def __eq__(self, other: object) -> bool:
