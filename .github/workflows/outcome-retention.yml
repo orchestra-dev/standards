@@ -64,6 +64,7 @@ jobs:
       - name: Plan current main
         if: github.event_name != 'pull_request_target' || github.event.pull_request.merged
         env:
+          GH_TOKEN: ${{ github.token }}
           REVISION: ${{ steps.main.outputs.commit }}
         run: >-
           uv run --frozen -q --all-packages --project checks python -I -m checks
@@ -81,9 +82,10 @@ jobs:
         if: github.event_name == 'pull_request_target' && github.event.pull_request.merged
         working-directory: ${{ runner.temp }}/outcome-merge-tree
         env:
+          GH_TOKEN: ${{ github.token }}
           MERGE_REVISION: ${{ github.event.pull_request.merge_commit_sha }}
         run: >-
-          uv run --frozen -q --all-packages --project "$GITHUB_WORKSPACE/checks" python -I -m checks
+          uv run --frozen -q --all-packages --project checks python -I -m checks
           outcome-plan "$MERGE_REVISION" > "$RUNNER_TEMP/outcome-merge-plan.json"
 
       - name: Import legacy outcomes
