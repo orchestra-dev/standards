@@ -2,10 +2,10 @@ from dataclasses import replace
 from typing import final
 lazy from collections.abc import Callable, Iterable
 
-lazy from checks.base.collections import ReadableCollection, ReadableMapping
 from checks.runtime import schemas
 from std.collections import FrozenList
 from std.record import record
+lazy from checks.base.collections import ReadableCollection, ReadableMapping
 lazy from checks.base.schema import Records, Wanted
 lazy from checks.rules.repository.drift import Snapshot
 lazy from checks.runtime.schemas import Decoders

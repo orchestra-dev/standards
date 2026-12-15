@@ -1,6 +1,5 @@
 from typing import Final, NamedTuple, final
 lazy from collections.abc import Iterable
-
 lazy from pathlib import PurePath
 
 from checks.plan.declaration import Check, Command
