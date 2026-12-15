@@ -356,7 +356,7 @@ def install_changes() -> None:
                 Path(filename),
                 module,
                 combine=lambda: combine(
-                    module, tuple(mutations), ignored_classes, ignored_functions
+                    module, (*mutations,), ignored_classes, ignored_functions
                 ),
             )
 

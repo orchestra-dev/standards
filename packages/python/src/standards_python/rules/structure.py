@@ -28,17 +28,24 @@ from ast import (
 )
 from dataclasses import replace
 from typing import Final, final
-lazy from collections.abc import Container, Iterator, Mapping, Sequence
+lazy from collections.abc import Iterable, Iterator
 
 from checks.base.exceptions import STR001, STR002, RuleId
 from checks.base.guidance import Guided, Topic
 from checks.base.imports import Source, resolve, source
 from checks.base.items import UNNAMED
 from checks.base.modules import module_name
-from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    FrozenOrderedSet,
+    OrderedSequence,
+    ReadableMapping,
+)
 from std.record import record
 lazy from checks.base.exceptions import Exceptions
 lazy from checks.base.values import Outcome
+lazy from std.collections import Membership, ReadableCollection
 
 from standards_python.rules.data_index import imported_module
 from standards_python.rules.source import (
@@ -121,7 +128,7 @@ def imported(statement: stmt, *, origin: Source) -> Iterator[tuple[str, str]]:
 
 
 def bindings(
-    body: Sequence[stmt],
+    body: Iterable[stmt],
     *,
     origin: Source,
 ) -> Iterator[tuple[str, str | None]]:
@@ -133,7 +140,7 @@ def bindings(
 
 
 def imports_bound(
-    body: Sequence[stmt],
+    body: Iterable[stmt],
     *,
     origin: Source,
 ) -> FrozenOrderedDict[str, str]:
@@ -144,7 +151,7 @@ def imports_bound(
 
 
 def definitions(
-    body: Sequence[stmt],
+    body: Iterable[stmt],
     *,
     prefix: str,
     owner: ClassDef | None,
@@ -217,7 +224,7 @@ def calls_through(
     *,
     definition: Definition,
     module: Module,
-    symbols: Container[str],
+    symbols: Membership[str],
 ) -> bool:
     name = dotted(value.func)
     target = (
@@ -238,7 +245,7 @@ def kept(definition: Definition, *, function: Function) -> bool:
     )
 
 
-def passes_exactly(call: Call, *, names: Sequence[str]) -> bool:
+def passes_exactly(call: Call, *, names: OrderedSequence[str]) -> bool:
     arguments = FrozenList(
         argument.id for argument in call.args if isinstance(argument, Name)
     )
@@ -255,7 +262,7 @@ def trivial_wrapper(
     *,
     function: Function,
     module: Module,
-    symbols: Container[str],
+    symbols: Membership[str],
 ) -> Finding | None:
     value = returned(function)
     names = forwarded(definition, function=function)
@@ -282,11 +289,11 @@ def trivial_wrapper(
     )
 
 
-def scored(nodes: Sequence[AST], *, nesting: int) -> int:
+def scored(nodes: Iterable[AST], *, nesting: int) -> int:
     return sum(cognitive(node, nesting=nesting) for node in nodes)
 
 
-def clause(body: Sequence[stmt], *, nesting: int) -> int:
+def clause(body: ReadableCollection[stmt], *, nesting: int) -> int:
     return 1 + nesting + scored(body, nesting=nesting + 1) if body else 0
 
 
@@ -378,7 +385,7 @@ def function_findings(
     definition: Definition,
     *,
     module: Module,
-    symbols: Container[str],
+    symbols: Membership[str],
 ) -> Iterator[Finding]:
     function = definition.node
     if isinstance(function, ClassDef):
@@ -399,7 +406,9 @@ def function_findings(
     yield from (replace(finding, scope=qualifier) for finding in found)
 
 
-def findings(module: Module, *, symbols: Container[str]) -> FrozenList[Finding]:
+def findings(
+    module: Module, *, symbols: Membership[str]
+) -> FrozenList[Finding]:
     return FrozenList(
         finding
         for definition in module.definitions
@@ -411,7 +420,9 @@ def findings(module: Module, *, symbols: Container[str]) -> FrozenList[Finding]:
     )
 
 
-def run(sources: Mapping[str, str], *, exceptions: Exceptions) -> Outcome:
+def run(
+    sources: ReadableMapping[str, str], *, exceptions: Exceptions
+) -> Outcome:
     modules = FrozenOrderedDict(
         (path, parsed(path, text=text)) for path, text in sources.items()
     )

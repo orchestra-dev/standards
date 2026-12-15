@@ -1,12 +1,11 @@
 from ast import parse
 from functools import partial
 from pathlib import Path
-lazy from collections.abc import Sequence
 
 import pytest
 from librarian.shell.python_symbols import symbol_kinds
 from standards_testkit.helpers import entry, load
-from std.collections import FrozenList, FrozenOrderedDict
+from std.collections import FrozenList, FrozenOrderedDict, OrderedSequence
 
 from standards_python.languages.sourced import indexed
 from standards_python.rules.catalog import SPECIALISE_THE_CALL
@@ -28,7 +27,7 @@ from standards_python.rules.symbol_rules import run
 )
 def test_type_arguments_belong_on_the_matching_class_call(
     binding: str,
-    lines: Sequence[int],
+    lines: OrderedSequence[int],
 ) -> None:
     text = (
         "import asyncio\n"

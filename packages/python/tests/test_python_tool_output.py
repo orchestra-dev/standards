@@ -1,13 +1,12 @@
 from json import dumps
 from pathlib import PurePosixPath
 from typing import Final
-lazy from collections.abc import Mapping
 
 import pytest
 from checks.base.markup import XmlElement
 from checks.base.values import Finding, Outcome
 from standards_testkit.helpers import ok
-from std.collections import FrozenList, FrozenOrderedDict
+from std.collections import FrozenList, FrozenOrderedDict, OrderedMapping
 from std.result import Err, Ok
 
 from standards_python.languages.tool_reports import (
@@ -127,12 +126,12 @@ def test_a_finding_line_names_its_place_rule_and_message() -> None:
 
 
 def test_reported_findings_keep_the_status_and_list_each_finding() -> None:
-    assert reported((FOUND,), status=1) == Outcome(
+    assert reported(FrozenList((FOUND,)), status=1) == Outcome(
         lines=FrozenList(("a.py:3: E501 line too long",)),
         status=1,
         findings=FrozenList((FOUND,)),
     )
-    assert reported((), status=-9) == Outcome(status=-9)
+    assert reported(FrozenList(), status=-9) == Outcome(status=-9)
 
 
 @pytest.mark.parametrize(("status", "merged"), FrozenList(((0, 1), (2, 2))))
@@ -140,7 +139,7 @@ def test_a_lint_outcome_adds_the_stale_exceptions_after_the_findings(
     status: int,
     merged: int,
 ) -> None:
-    found = lint_outcome((FOUND,), status=status, stale=STALE)
+    found = lint_outcome(FrozenList((FOUND,)), status=status, stale=STALE)
     assert found.lines == (
         "a.py:3: E501 line too long",
         "exceptions.toml: stale",
@@ -150,7 +149,9 @@ def test_a_lint_outcome_adds_the_stale_exceptions_after_the_findings(
 
 
 def test_a_lint_outcome_without_stale_exceptions_keeps_its_status() -> None:
-    assert lint_outcome((), status=1, stale=Outcome()) == Outcome(status=1)
+    assert lint_outcome(FrozenList(), status=1, stale=Outcome()) == Outcome(
+        status=1
+    )
 
 
 def test_a_diagnostic_line_counts_from_one() -> None:
@@ -159,7 +160,7 @@ def test_a_diagnostic_line_counts_from_one() -> None:
     assert line_of(Span(start=Position(line=4))) == 5
 
 
-def diagnostic(severity: str, **fields: object) -> Mapping[str, object]:
+def diagnostic(severity: str, **fields: object) -> OrderedMapping[str, object]:
     return FrozenOrderedDict.of({
         "file": "/work/src/a.py",
         "severity": severity,

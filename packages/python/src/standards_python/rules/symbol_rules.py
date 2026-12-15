@@ -1,11 +1,11 @@
 from ast import parse
 from dataclasses import replace
-lazy from collections.abc import Iterator, Mapping
+lazy from collections.abc import Iterator
 lazy from pathlib import PurePath
 
 from checks.base import ast_grep
 from checks.base.exceptions import RULES, Exceptions
-from std.collections import FrozenList, FrozenOrderedDict
+from std.collections import FrozenList, FrozenOrderedDict, OrderedMapping
 lazy from checks.base.values import Outcome
 
 from standards_python.rules import enum_rules, module_sentinels, specialise
@@ -43,7 +43,7 @@ def file_findings(
 def run(
     root: PurePath,
     *,
-    sources: Mapping[str, str],
+    sources: OrderedMapping[str, str],
     exceptions: Exceptions,
     index: IndexSymbols,
 ) -> Outcome:

@@ -1,6 +1,6 @@
 from functools import partial
 from typing import Final
-lazy from collections.abc import Mapping, Sequence
+lazy from collections.abc import Iterable
 lazy from pathlib import PurePosixPath
 
 from checks.base import ast_grep
@@ -8,7 +8,11 @@ from checks.base.modules import module_name
 from checks.languages.shared import standard_run, standard_wanted
 from checks.runtime import schemas
 from standards_testkit.helpers import ok
-from std.collections import FrozenList, FrozenOrderedDict
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    OrderedMapping,
+)
 from std.result import Result
 lazy from checks.base.exceptions import Exceptions
 lazy from checks.base.values import Outcome
@@ -39,7 +43,7 @@ def loaded(text: str | None) -> Pyproject:
 
 def banned_run(
     report: str,
-    files: Sequence[str],
+    files: Iterable[str],
     exceptions: Exceptions,
     source: str = "",
 ) -> Outcome:
@@ -59,9 +63,9 @@ def banned_run(
 
 def purity_run(
     text: str | None,
-    sources: Mapping[str, str],
+    sources: OrderedMapping[str, str],
     exceptions: Exceptions,
-    trusted: Sequence[str] = (),
+    trusted: Iterable[str] = (),
 ) -> Outcome:
     return purity.run(
         loaded(text),
@@ -73,7 +77,7 @@ def purity_run(
 
 def dependency_roots(
     text: str | None,
-    members: Mapping[str, str],
+    members: OrderedMapping[str, str],
 ) -> FrozenList[str]:
     return dependencies.dependency_roots(loaded(text), members=members)
 
@@ -119,22 +123,22 @@ def trusted_modules(text: str | None) -> FrozenList[str]:
     return FrozenList(map(str, purity.trusted_modules(loaded(text))))
 
 
-def core_paths(text: str | None, paths: Sequence[str]) -> FrozenList[str]:
+def core_paths(text: str | None, paths: Iterable[str]) -> FrozenList[str]:
     return purity.core_paths(loaded(text), paths=paths)
 
 
-def shell_paths(text: str | None, paths: Sequence[str]) -> FrozenList[str]:
+def shell_paths(text: str | None, paths: Iterable[str]) -> FrozenList[str]:
     return purity.shell_paths(loaded(text), paths=paths)
 
 
-def effect_paths(text: str | None, paths: Sequence[str]) -> FrozenList[str]:
+def effect_paths(text: str | None, paths: Iterable[str]) -> FrozenList[str]:
     return purity.effect_paths(loaded(text), paths=paths)
 
 
 def basedpyright_config(
     path: str,
     text: str,
-    extra_paths: Sequence[str],
+    extra_paths: Iterable[str],
 ) -> Result[str, Malformed]:
     return tool_config.basedpyright_config(
         path,
@@ -150,7 +154,7 @@ def ruff_run(files: str, report: str, cwd: str) -> tool_config.RuffRun:
     )
 
 
-def policy_run(asked: Policy, texts: Mapping[str, str]) -> Outcome:
+def policy_run(asked: Policy, texts: OrderedMapping[str, str]) -> Outcome:
     standard = python.STANDARD_POLICY
     held = schemas.staged(
         DECODERS,

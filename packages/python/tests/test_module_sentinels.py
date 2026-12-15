@@ -1,11 +1,10 @@
 from ast import parse
 from pathlib import Path
-lazy from collections.abc import Sequence
 
 import pytest
 from checks.base.catalog import supported_kind
 from librarian.shell.python_symbols import symbol_kinds
-from std.collections import FrozenList
+from std.collections import FrozenList, OrderedSequence
 
 from standards_python.rules.catalog import MODULE_OBJECT_SENTINEL, PYTHON_RULES
 from standards_python.rules.module_sentinels import findings
@@ -46,7 +45,7 @@ def test_module_object_sentinel_rule_accepts_exceptions() -> None:
     )),
 )
 def test_module_object_sentinels(
-    tmp_path: Path, text: str, locations: Sequence[tuple[int, int]]
+    tmp_path: Path, text: str, locations: OrderedSequence[tuple[int, int]]
 ) -> None:
     file = tmp_path / "app.py"
     tree = parse(text)

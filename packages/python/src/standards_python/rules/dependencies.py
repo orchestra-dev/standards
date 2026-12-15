@@ -3,7 +3,7 @@ from dataclasses import replace
 from pathlib import PurePosixPath
 from typing import Final, Literal
 from urllib.parse import parse_qs, urlsplit
-lazy from collections.abc import Iterator
+lazy from collections.abc import Iterable, Iterator
 
 from checks.base.imports import source
 from checks.base.modules import module_name
@@ -13,7 +13,6 @@ from std.collections import (
     FrozenOrderedDict,
     FrozenOrderedSet,
     OrderedMapping,
-    OrderedSequence,
 )
 from std.result import Err, Result
 lazy from checks.base.git_index import Entry, Snapshot
@@ -159,7 +158,7 @@ def entry_points(pyproject: Pyproject) -> FrozenList[tuple[str, str]]:
 def entry_loaded(
     declared: Pyproject,
     *,
-    paths: OrderedSequence[str],
+    paths: Iterable[str],
 ) -> FrozenList[tuple[str, str]]:
     found = entry_points(declared)
     return FrozenList(

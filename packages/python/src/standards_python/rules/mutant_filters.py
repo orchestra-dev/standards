@@ -10,7 +10,7 @@ from ast import (
 from dataclasses import replace
 from types import CodeType
 from typing import Final, final
-lazy from collections.abc import Iterator
+lazy from collections.abc import Iterable, Iterator
 
 from checks.base.values import Finding
 from std.collections import (
@@ -161,7 +161,7 @@ def enclosing(line: int, *, spans: OrderedSequence[Span]) -> str | None:
 def killed_by_types(
     functions: OrderedMapping[str, Function],
     *,
-    findings: OrderedSequence[Finding],
+    findings: Iterable[Finding],
 ) -> FrozenOrderedSet[str]:
     spans = spans_of(functions)
     complaints = FrozenList(
@@ -187,7 +187,7 @@ def filtered(
     functions: OrderedMapping[str, Function],
     *,
     codes: OrderedMapping[str, Compiled],
-    findings: OrderedSequence[Finding],
+    findings: Iterable[Finding],
 ) -> Filtered:
     same = same_bytecode(codes)
     return Filtered(

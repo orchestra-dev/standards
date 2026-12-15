@@ -4,7 +4,7 @@ from typing import Final, TypedDict
 from checks.base.modules import module_name
 from checks.base.schema import EMPTY_MAPPING
 from checks.runtime import schemas
-from std.collections import FrozenList, FrozenOrderedDict
+from std.collections import FrozenList, FrozenOrderedDict, OrderedMapping
 from std.schema import JsonValue, TomlValue
 lazy from checks.runtime.schemas import Decode
 
@@ -150,7 +150,7 @@ class LockDocument(TypedDict, total=False, extra_items=TomlValue):
     package: FrozenList[LockPackageTable]
 
 
-def ignores(table: FrozenOrderedDict[str, FrozenList[str]] | None) -> Ignores:
+def ignores(table: OrderedMapping[str, FrozenList[str]] | None) -> Ignores:
     return FrozenOrderedDict(
         (glob, FrozenList(rules))
         for glob, rules in (table or EMPTY_MAPPING).items()

@@ -9,12 +9,15 @@ from ast import (
 )
 from pathlib import Path
 from typing import Final
-lazy from collections.abc import Mapping, Sequence
 
 import pytest
-from checks.base.schema import EMPTY_MAPPING
 from librarian.shell.python_symbols import symbol_kinds
-from std.collections import FrozenList, FrozenOrderedDict
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    OrderedMapping,
+    OrderedSequence,
+)
 
 from standards_python.rules.data_index import (
     assignments,
@@ -50,17 +53,17 @@ def bound(text: str) -> FrozenList[tuple[str, str]]:
 @pytest.mark.parametrize(
     ("text", "bindings", "expected"),
     FrozenList((
-        ("dict", EMPTY_MAPPING, ""),
-        ("value", EMPTY_MAPPING, ""),
+        ("dict", FrozenOrderedDict[str, str](), ""),
+        ("value", FrozenOrderedDict[str, str](), ""),
         ("value", FrozenOrderedDict.of({"value": "re.compile"}), "re.compile"),
         ("typing.List", MODULES, "typing.List"),
-        ("value[0]", EMPTY_MAPPING, ""),
-        ("call()", EMPTY_MAPPING, ""),
+        ("value[0]", FrozenOrderedDict[str, str](), ""),
+        ("call()", FrozenOrderedDict[str, str](), ""),
     )),
 )
 def test_reference(
     text: str,
-    bindings: Mapping[str, str],
+    bindings: OrderedMapping[str, str],
     expected: str,
 ) -> None:
     assert reference(expression(text), bindings=bindings) == expected
@@ -70,16 +73,16 @@ def test_reference(
     ("text", "bindings", "expected"),
     FrozenList((
         ("found", FrozenOrderedDict.of({"found": "pattern"}), "pattern"),
-        ("found", EMPTY_MAPPING, ""),
+        ("found", FrozenOrderedDict[str, str](), ""),
         ("re.compile('a')", MODULES, "pattern"),
         ("re.search('a', b)", MODULES, "match"),
-        ("compile('a')", EMPTY_MAPPING, ""),
-        ("'a'", EMPTY_MAPPING, ""),
+        ("compile('a')", FrozenOrderedDict[str, str](), ""),
+        ("'a'", FrozenOrderedDict[str, str](), ""),
     )),
 )
 def test_regex_value(
     text: str,
-    bindings: Mapping[str, str],
+    bindings: OrderedMapping[str, str],
     expected: str,
 ) -> None:
     assert regex_value(expression(text), bindings=bindings) == expected
@@ -121,7 +124,9 @@ def test_regex_annotation_of_nothing() -> None:
         ("owner.field", ()),
     )),
 )
-def test_bound_targets(text: str, expected: Sequence[tuple[str, str]]) -> None:
+def test_bound_targets(
+    text: str, expected: OrderedSequence[tuple[str, str]]
+) -> None:
     assert (
         FrozenList(bound_targets(expression(text), value="value")) == expected
     )
@@ -165,7 +170,9 @@ def test_imported_module(text: str, expected: tuple[str, str]) -> None:
         ("value + 1", ()),
     )),
 )
-def test_assignments(text: str, expected: Sequence[tuple[str, str]]) -> None:
+def test_assignments(
+    text: str, expected: OrderedSequence[tuple[str, str]]
+) -> None:
     assert bound(text) == expected
 
 
@@ -187,7 +194,9 @@ def test_assignments_bind_walrus_targets() -> None:
 
 def test_scope_sees_later_imports() -> None:
     tree = parse("found = re.compile('a')\nimport re\n")
-    assert scoped_bindings(tree, outer=EMPTY_MAPPING) == FrozenOrderedDict.of({
+    assert scoped_bindings(
+        tree, outer=FrozenOrderedDict()
+    ) == FrozenOrderedDict.of({
         "found": "pattern",
         "re": "re",
     })
@@ -195,7 +204,9 @@ def test_scope_sees_later_imports() -> None:
 
 def test_scope_forgets_conflicting_bindings() -> None:
     tree = parse("import re\nfound = re.compile('a')\nfound = 1\n")
-    assert scoped_bindings(tree, outer=EMPTY_MAPPING) == FrozenOrderedDict.of({
+    assert scoped_bindings(
+        tree, outer=FrozenOrderedDict()
+    ) == FrozenOrderedDict.of({
         "re": "re",
         "found": "",
     })
@@ -203,7 +214,9 @@ def test_scope_forgets_conflicting_bindings() -> None:
 
 def test_scope_forgets_bindings_that_disagree_with_earlier_ones() -> None:
     tree = parse("import re\nfound = 1\nfound = re.compile('a')\n")
-    assert scoped_bindings(tree, outer=EMPTY_MAPPING) == FrozenOrderedDict.of({
+    assert scoped_bindings(
+        tree, outer=FrozenOrderedDict()
+    ) == FrozenOrderedDict.of({
         "re": "re",
         "found": "",
     })
@@ -213,7 +226,9 @@ def test_scope_keeps_agreeing_bindings() -> None:
     tree = parse(
         "import re\nfound = re.compile('a')\nfound = re.compile('b')\n",
     )
-    assert scoped_bindings(tree, outer=EMPTY_MAPPING) == FrozenOrderedDict.of({
+    assert scoped_bindings(
+        tree, outer=FrozenOrderedDict()
+    ) == FrozenOrderedDict.of({
         "re": "re",
         "found": "pattern",
     })

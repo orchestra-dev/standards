@@ -1,12 +1,17 @@
 from typing import Final
-lazy from collections.abc import Mapping, Sequence
+lazy from collections.abc import Iterable
 
 import pytest
 from checks.base.imports import source
 from checks.base.schema import EMPTY_MAPPING
 from standards_testkit.fixes import assert_lines_name_the_fix
 from standards_testkit.helpers import entry, load
-from std.collections import FrozenList, FrozenOrderedDict
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    OrderedMapping,
+    OrderedSequence,
+)
 lazy from checks.base.values import Outcome
 
 from tests.texts import (
@@ -45,7 +50,7 @@ layers = ["(__main__)", "shell", "core"]
 """
 
 
-def checked(paths: Sequence[str], texts: Mapping[str, str]) -> Outcome:
+def checked(paths: Iterable[str], texts: OrderedMapping[str, str]) -> Outcome:
     return purity_run(
         texts.get("pyproject.toml"),
         FrozenOrderedDict((path, texts.get(path, "")) for path in paths),
@@ -97,7 +102,9 @@ def findings(
         (None, ()),
     )),
 )
-def test_core_modules(pyproject: str | None, expected: Sequence[str]) -> None:
+def test_core_modules(
+    pyproject: str | None, expected: OrderedSequence[str]
+) -> None:
     assert core_modules(pyproject) == expected
 
 
@@ -394,7 +401,7 @@ def test_no_exceptions_file_covers_nothing() -> None:
 def test_a_module_exception_covers_the_module_and_its_submodules(
     path: str,
     rule: str,
-    kept: Sequence[str],
+    kept: OrderedSequence[str],
 ) -> None:
     assert imported_modules(entry(path, rule=rule)) == kept
 
@@ -411,7 +418,7 @@ def test_a_module_exception_covers_the_module_and_its_submodules(
 def test_a_bare_rule_covers_its_findings_in_matching_paths(
     path: str,
     rule: str,
-    kept: Sequence[str],
+    kept: OrderedSequence[str],
 ) -> None:
     assert codes(API, entry(path, rule=rule)) == kept
 
@@ -499,7 +506,7 @@ def test_a_dependency_s_declared_core_is_trusted() -> None:
     )
 
 
-def listed(pure: str, code: str, trusted: Sequence[str] = ()) -> Outcome:
+def listed(pure: str, code: str, trusted: Iterable[str] = ()) -> Outcome:
     return purity_run(
         f"{PYPROJECT}\n[tool.standards]\npure = {pure}\n",
         FrozenOrderedDict.of({"src/app/core/m.py": code}),

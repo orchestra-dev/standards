@@ -1,5 +1,4 @@
 from typing import Final
-lazy from collections.abc import Mapping
 lazy from pathlib import Path
 
 from checks.base.values import Failed
@@ -7,7 +6,7 @@ from checks.runtime.process import SUBPROCESSES
 from standards_testkit.helpers import entry
 from standards_testkit.shells import checked, log, real, reported_findings
 from standards_testkit.worktrees import tracked_project
-from std.collections import FrozenList, FrozenOrderedDict
+from std.collections import FrozenList, FrozenOrderedDict, OrderedMapping
 
 RULE: Final = """\
 id: {rule}
@@ -44,7 +43,7 @@ def excepted(name: str) -> FrozenOrderedDict[str, str]:
     return FrozenOrderedDict.of({**OWN, "exceptions.toml": row})
 
 
-def found(root: Path, *, files: Mapping[str, str]) -> FrozenList[str]:
+def found(root: Path, *, files: OrderedMapping[str, str]) -> FrozenList[str]:
     return reported_findings(
         "python",
         root=root,

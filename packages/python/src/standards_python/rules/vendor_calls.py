@@ -19,14 +19,21 @@ from ast import (
     walk,
 )
 from typing import Final
-lazy from collections.abc import Container, Iterator, Mapping, Sequence
+lazy from collections.abc import Iterable, Iterator
 
 from checks.base.exceptions import RuleId
 from checks.base.guidance import Guided, Topic
 from checks.base.items import UNNAMED
-from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    FrozenOrderedSet,
+    OrderedMapping,
+    OrderedSequence,
+)
 lazy from checks.base.exceptions import Exceptions
 lazy from checks.base.values import Outcome
+lazy from std.collections import Membership
 
 from standards_python.rules.catalog import GUARDED_VENDOR_CALLS
 from standards_python.rules.dependencies import sourced
@@ -83,7 +90,7 @@ def own_packages(pyproject: Pyproject) -> FrozenOrderedSet[str]:
 def bound_modules(
     node: AST,
     *,
-    known: Container[str],
+    known: Membership[str],
 ) -> Iterator[tuple[str, str]]:
     match node:
         case Import(names=names):
@@ -103,7 +110,7 @@ def bound_modules(
 def vendor_names(
     tree: Module,
     *,
-    known: Container[str],
+    known: Membership[str],
 ) -> FrozenOrderedDict[str, str]:
     return FrozenOrderedDict(
         bound
@@ -124,7 +131,7 @@ def entry_point(node: If) -> bool:
             return False
 
 
-def calls_within(nodes: Sequence[AST], *, guarded: bool) -> Iterator[Call]:
+def calls_within(nodes: Iterable[AST], *, guarded: bool) -> Iterator[Call]:
     for node in nodes:
         yield from unguarded_calls(node, guarded=guarded)
 
@@ -182,7 +189,7 @@ def file_findings(
     text: str,
     *,
     path: str,
-    known: Container[str],
+    known: Membership[str],
 ) -> Iterator[Finding]:
     tree = parse(text, filename=path)
     names = vendor_names(tree, known=known)
@@ -192,9 +199,9 @@ def file_findings(
 
 
 def check(
-    sources: Mapping[str, str],
+    sources: OrderedMapping[str, str],
     *,
-    known: Container[str],
+    known: Membership[str],
 ) -> FrozenOrderedDict[str, FrozenList[Finding]]:
     return FrozenOrderedDict(
         (path, FrozenList(file_findings(text, path=path, known=known)))
@@ -205,9 +212,9 @@ def check(
 def run(
     pyproject: Pyproject,
     *,
-    sources: Mapping[str, str],
+    sources: OrderedMapping[str, str],
     exceptions: Exceptions,
-    standard: Sequence[str],
+    standard: OrderedSequence[str],
 ) -> Outcome:
     shell = FrozenOrderedSet(shell_paths(pyproject, paths=FrozenList(sources)))
     return completed(
