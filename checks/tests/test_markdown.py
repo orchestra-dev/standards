@@ -38,7 +38,7 @@ def found(texts: Mapping[str, str]) -> Sequence[tuple[str | None, str]]:
 
 def test_each_allowed_file_passes_at_its_budget() -> None:
     outcome = judged(
-        FrozenOrderedDict({
+        FrozenOrderedDict.of({
             "AGENTS.md": lines(15),
             "CLAUDE.md": lines(15),
             "README.md": lines(20),
@@ -52,7 +52,10 @@ def test_each_allowed_file_passes_at_its_budget() -> None:
 
 def test_a_file_one_line_over_its_budget_fails() -> None:
     assert found(
-        FrozenOrderedDict({"AGENTS.md": lines(16), "GLOSSARY.md": lines(41)}),
+        FrozenOrderedDict.of({
+            "AGENTS.md": lines(16),
+            "GLOSSARY.md": lines(41),
+        }),
     ) == (
         ("AGENTS.md", f"has 16 lines, over its budget of 15; {FIX}"),
         ("GLOSSARY.md", f"has 41 lines, over its budget of 40; {FIX}"),
@@ -61,7 +64,7 @@ def test_a_file_one_line_over_its_budget_fails() -> None:
 
 def test_any_other_markdown_fails_wherever_it_is() -> None:
     assert found(
-        FrozenOrderedDict({
+        FrozenOrderedDict.of({
             "docs/research/engines.md": "",
             "CHANGELOG.md": "",
             "notes.markdown": "",
@@ -75,7 +78,7 @@ def test_any_other_markdown_fails_wherever_it_is() -> None:
 
 def test_a_subfolder_file_counts_by_its_name_against_its_own_budget() -> None:
     assert found(
-        FrozenOrderedDict({
+        FrozenOrderedDict.of({
             "README.md": lines(20),
             "packages/a/README.md": lines(20),
             "packages/b/README.md": lines(21),
@@ -88,14 +91,14 @@ def test_a_subfolder_file_counts_by_its_name_against_its_own_budget() -> None:
 def test_files_that_are_not_markdown_are_not_judged() -> None:
     assert (
         judged(
-            FrozenOrderedDict({"notes.txt": lines(100), "README.mdx": ""}),
+            FrozenOrderedDict.of({"notes.txt": lines(100), "README.mdx": ""}),
         ).status
         == 0
     )
 
 
 def test_a_failure_reports_the_rule_and_a_count() -> None:
-    outcome = judged(FrozenOrderedDict({"guide.md": ""}))
+    outcome = judged(FrozenOrderedDict.of({"guide.md": ""}))
     assert outcome.status == 1
     assert [finding.rule for finding in outcome.findings] == ["markdown"]
     assert outcome.lines == (f"guide.md: {OTHER}", "Found 1 issues")
@@ -103,7 +106,7 @@ def test_a_failure_reports_the_rule_and_a_count() -> None:
 
 def test_a_skill_and_the_markdown_beside_it_pass() -> None:
     assert not found(
-        FrozenOrderedDict({
+        FrozenOrderedDict.of({
             ".agents/skills/build/SKILL.md": lines(100),
             ".agents/skills/build/WORKER.md": lines(100),
             ".agents/skills/land/queue.markdown": "",
@@ -113,7 +116,7 @@ def test_a_skill_and_the_markdown_beside_it_pass() -> None:
 
 def test_markdown_outside_a_skill_folder_still_fails() -> None:
     assert found(
-        FrozenOrderedDict({
+        FrozenOrderedDict.of({
             ".agents/notes.md": "",
             ".agents/skills/SKILL.md": "",
             ".claude/skills/land/SKILL.md": "",
@@ -133,7 +136,7 @@ def test_markdown_outside_a_skill_folder_still_fails() -> None:
 
 def test_specs_folder_markdown_passes_and_other_markdown_fails() -> None:
     assert judged(
-        FrozenOrderedDict({
+        FrozenOrderedDict.of({
             "docs/behaviours/x.md": lines(500),
             "docs/design.md": "",
             "notes.md": "",
@@ -145,7 +148,7 @@ def test_specs_folder_markdown_passes_and_other_markdown_fails() -> None:
 
 def test_a_project_below_the_root_names_its_findings_from_its_folder() -> None:
     assert budgeted(
-        FrozenOrderedDict({
+        FrozenOrderedDict.of({
             PurePosixPath("tool/docs/a.md"): "",
             PurePosixPath("tool/notes.md"): "",
         }),

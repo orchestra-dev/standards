@@ -5,10 +5,10 @@ from pathlib import PurePosixPath
 from typing import Literal, final
 lazy from collections.abc import Iterable, Mapping, Sequence
 
+from librarian.core.collection import collected_file
 from librarian.core.holds import Commit, unit_key
 from librarian.core.keys import Key
 from librarian.core.mutants import Killed, MutantKeys, Survived
-from librarian.core.recordings import pytest_file
 from librarian.core.units import Change, Composed, Mutant, NamedTest, Unit
 from librarian.shell.interfaces.library import mutations
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
@@ -307,7 +307,9 @@ def runtime_test(node: str, *, checking: Check, library: Opened) -> Unit | None:
         library.keys.tree,
         path=within(library.part, path=PurePosixPath(filename)),
     )
-    if file is None or not pytest_file(file):
+    if file is None or not collected_file(
+        file, collection=library.keys.session.collection
+    ):
         return None
     known = indexed_tests(
         (
@@ -397,7 +399,7 @@ def runtime_kills(
                 unit_key(
                     each.unit,
                     reads=FrozenList((key,)),
-                    provenance=keys.session.provenance,
+                    pins=keys.session.pins,
                 ),
                 stamp=evidence.stamp,
             ),

@@ -58,7 +58,7 @@ def ruff_violations(
     *,
     root: str,
 ) -> Result[FrozenList[RuffViolation], Malformed]:
-    decoded = decoded_json(report, schema=list[RuffFinding])
+    decoded = decoded_json(report, list[RuffFinding])
     if isinstance(decoded, Err):
         return Err(decoded.error)
     return Ok(
@@ -104,12 +104,12 @@ def type_findings(
     *,
     root: str,
 ) -> Result[FrozenList[Finding], Malformed]:
-    decoded = decoded_json(report, schema=Mapping[str, JsonValue])
+    decoded = decoded_json(report, Mapping[str, JsonValue])
     if isinstance(decoded, Err):
         return Err(decoded.error)
     diagnostics = validated(
         decoded.value.get(DIAGNOSTICS),
-        schema=list[Diagnostic],
+        list[Diagnostic],
     )
     if isinstance(diagnostics, Err):
         return Err(diagnostics.error)

@@ -28,7 +28,7 @@ def shout():
 def whisper():
     print("lo")
 """
-OWN: Final = FrozenOrderedDict({
+OWN: Final = FrozenOrderedDict.of({
     "lint/sgconfig.yml": "ruleDirs:\n  - rules\n",
     "lint/rules/no-print.yml": RULE.format(rule="no-print"),
     "app/main.py": SOURCE,
@@ -41,7 +41,7 @@ CLASH: Final = (
 
 def excepted(name: str) -> FrozenOrderedDict[str, str]:
     row = entry("app/main.py", rule="no-print") + f'names = ["{name}"]\n'
-    return FrozenOrderedDict({**OWN, "exceptions.toml": row})
+    return FrozenOrderedDict.of({**OWN, "exceptions.toml": row})
 
 
 def found(root: Path, *, files: Mapping[str, str]) -> FrozenList[str]:
@@ -83,7 +83,7 @@ def test_the_exceptions_check_knows_a_project_rule(tmp_path: Path) -> None:
 def test_a_project_rule_reusing_a_standards_id_fails_naming_both(
     tmp_path: Path,
 ) -> None:
-    files = FrozenOrderedDict({
+    files = FrozenOrderedDict.of({
         **OWN,
         "lint/rules/no-print.yml": RULE.format(rule="assert-meaningful"),
     })

@@ -32,6 +32,6 @@ def test_a_manifest_reads_workspace_packages_and_its_layer() -> None:
         PackageManifest(
             layer="core",
             workspaces=FrozenList(("a/*",)),
-            dev_dependencies=FrozenOrderedDict({"b": "1"}),
+            dev_dependencies=FrozenOrderedDict.of({"b": "1"}),
         ),
     )

@@ -74,10 +74,10 @@ def output(
     *arguments: str,
     index: Path | None = None,
 ) -> bytes:
-    environment = FrozenOrderedDict({
+    environment = FrozenOrderedDict.of({
         **GIT,
         **(
-            FrozenOrderedDict({"GIT_INDEX_FILE": str(index)})
+            FrozenOrderedDict.of({"GIT_INDEX_FILE": str(index)})
             if index
             else FrozenOrderedDict()
         ),

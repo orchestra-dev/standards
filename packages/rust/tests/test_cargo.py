@@ -37,13 +37,13 @@ def member(
     path: str = "",
 ) -> Mapping[str, object]:
     folder = path or f"crates\\{name}"
-    return FrozenOrderedDict({
+    return FrozenOrderedDict.of({
         "name": name,
         "manifest_path": f"{ROOT}\\{folder}\\Cargo.toml",
         "dependencies": FrozenList((
-            FrozenOrderedDict({"name": "serde", "path": None}),
+            FrozenOrderedDict.of({"name": "serde", "path": None}),
             *(
-                FrozenOrderedDict({
+                FrozenOrderedDict.of({
                     "name": dependency,
                     "path": f"{ROOT}\\crates\\{dependency}",
                 })
@@ -54,7 +54,7 @@ def member(
 
 
 METADATA: Final = dumps(
-    FrozenOrderedDict({
+    FrozenOrderedDict.of({
         "workspace_root": ROOT,
         "packages": FrozenList((
             member("proto"),
@@ -87,14 +87,14 @@ def test_workspace_reads_members_and_their_path_dependencies() -> None:
 
 
 def test_a_root_package_and_an_outside_member() -> None:
-    metadata = FrozenOrderedDict({
+    metadata = FrozenOrderedDict.of({
         "workspace_root": "/work",
         "packages": FrozenList((
-            FrozenOrderedDict({
+            FrozenOrderedDict.of({
                 "name": "root",
                 "manifest_path": "/work/Cargo.toml",
             }),
-            FrozenOrderedDict({
+            FrozenOrderedDict.of({
                 "name": "far",
                 "manifest_path": "/elsewhere/far/Cargo.toml",
             }),
@@ -146,7 +146,7 @@ def test_owned_files_are_every_file_in_a_package_s_folder() -> None:
 
 
 def test_reach_follows_edges_and_keeps_names_without_any() -> None:
-    edges = FrozenOrderedDict({"a": ("b",), "b": ("c", "a")})
+    edges = FrozenOrderedDict.of({"a": ("b",), "b": ("c", "a")})
     assert reach(FrozenOrderedSet(("a",)), edges=edges) == FrozenOrderedSet((
         "a",
         "b",

@@ -2,4 +2,4 @@
 name = "rust-cases"
 command = ["uv", "run", "--frozen", "-q", "python", "-m", "pytest", "-q", "tests/test_rust_cases.py"]
 tools = ["RUST"]
-reads = ["packages/testkit"]
+reads = ["packages/rust", "checks", "packages/testkit", "pyproject.toml", "uv.lock", "tools.env"]

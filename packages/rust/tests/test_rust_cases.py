@@ -35,9 +35,9 @@ publish = false
 [dependencies]
 {dependencies}"""
 
-CASES: Final = FrozenOrderedDict({
+CASES: Final = FrozenOrderedDict.of({
     "pub": Case(
-        files=FrozenOrderedDict({
+        files=FrozenOrderedDict.of({
             "src/lib.rs": (
                 "mod fail;\nmod pass;\n\n"
                 "pub const fn seen(seq: u64) -> u64 {\n"
@@ -49,7 +49,7 @@ CASES: Final = FrozenOrderedDict({
         findings=FrozenList(("src/fail.rs:1: unreachable_pub",)),
     ),
     "shadow": Case(
-        files=FrozenOrderedDict({
+        files=FrozenOrderedDict.of({
             "src/lib.rs": MODULES,
             "src/pass.rs": (
                 "pub const fn sizes(name: &str, other: &str) -> usize {\n"
@@ -68,7 +68,7 @@ CASES: Final = FrozenOrderedDict({
         findings=FrozenList(("src/fail.rs:4: clippy::shadow_unrelated",)),
     ),
     "catch-all": Case(
-        files=FrozenOrderedDict({
+        files=FrozenOrderedDict.of({
             "src/lib.rs": (
                 f"{MODULES}\npub enum Light {{\n"
                 "    Red,\n    Amber,\n    Green,\n}\n"
@@ -96,7 +96,7 @@ CASES: Final = FrozenOrderedDict({
         )),
     ),
     "discard": Case(
-        files=FrozenOrderedDict({
+        files=FrozenOrderedDict.of({
             "src/lib.rs": MODULES,
             "src/pass.rs": (
                 "use std::fmt::Write as _;\n\n"
@@ -115,7 +115,7 @@ CASES: Final = FrozenOrderedDict({
         )),
     ),
     "choose": Case(
-        files=FrozenOrderedDict({
+        files=FrozenOrderedDict.of({
             "src/lib.rs": MODULES,
             "src/pass.rs": (
                 "pub fn sized(size: Option<u8>) -> u32 {\n"
@@ -159,7 +159,7 @@ CASES: Final = FrozenOrderedDict({
         )),
     ),
     "for": Case(
-        files=FrozenOrderedDict({
+        files=FrozenOrderedDict.of({
             "src/lib.rs": MODULES,
             "src/pass.rs": (
                 "use std::fmt::{self, Write};\n\n"
@@ -188,7 +188,7 @@ CASES: Final = FrozenOrderedDict({
         )),
     ),
     "split-at": Case(
-        files=FrozenOrderedDict({
+        files=FrozenOrderedDict.of({
             "src/lib.rs": MODULES,
             "src/pass.rs": (
                 "pub const fn head(bytes: &[u8]) -> &[u8] {\n"
@@ -213,7 +213,7 @@ CASES: Final = FrozenOrderedDict({
         )),
     ),
     "readers": Case(
-        files=FrozenOrderedDict({
+        files=FrozenOrderedDict.of({
             "src/lib.rs": MODULES,
             "src/pass.rs": (
                 "pub fn kind(message: &[u8]) -> Option<u16> {\n"
@@ -236,7 +236,7 @@ CASES: Final = FrozenOrderedDict({
         dependencies='bytes = "1"\n',
     ),
     "interior": Case(
-        files=FrozenOrderedDict({
+        files=FrozenOrderedDict.of({
             "src/lib.rs": MODULES,
             "src/pass.rs": "pub struct Shared {\n    pub count: u64,\n}\n",
             "src/fail.rs": (
@@ -264,7 +264,7 @@ CASES: Final = FrozenOrderedDict({
         ),
     ),
     "glob": Case(
-        files=FrozenOrderedDict({
+        files=FrozenOrderedDict.of({
             "src/lib.rs": MODULES,
             "src/pass.rs": (
                 "use std::collections::BTreeSet;\n\n"
@@ -286,7 +286,7 @@ CASES: Final = FrozenOrderedDict({
         )),
     ),
     "depth": Case(
-        files=FrozenOrderedDict({
+        files=FrozenOrderedDict.of({
             "src/lib.rs": MODULES,
             "src/pass.rs": (
                 "pub fn first(rows: &[Vec<u8>]) -> u8 {\n"
@@ -312,7 +312,7 @@ CASES: Final = FrozenOrderedDict({
         findings=FrozenList(("src/fail.rs:4: clippy::excessive_nesting",)),
     ),
     "params": Case(
-        files=FrozenOrderedDict({
+        files=FrozenOrderedDict.of({
             "src/lib.rs": MODULES,
             "src/pass.rs": (
                 "pub fn sum(first: u8, second: u8, third: u8, fourth: u8) -> u32 {\n"
@@ -329,7 +329,7 @@ CASES: Final = FrozenOrderedDict({
         findings=FrozenList(("src/fail.rs:1: clippy::too_many_arguments",)),
     ),
     "bool": Case(
-        files=FrozenOrderedDict({
+        files=FrozenOrderedDict.of({
             "src/lib.rs": MODULES,
             "src/pass.rs": (
                 "pub enum Liveness {\n    Live,\n    Ended,\n}\n\n"

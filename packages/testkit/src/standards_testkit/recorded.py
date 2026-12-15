@@ -5,7 +5,6 @@ lazy from collections.abc import Mapping, Sequence
 
 from checks.base.pins import PinName
 from std.collections import FrozenList, FrozenOrderedDict
-from std.decode import closed_record
 from std.record import record
 from std.result import Err, Ok, Result, collected
 from std.schema import Malformed
@@ -16,7 +15,6 @@ LOGS: Final = "/logs"
 
 
 @final
-@closed_record
 @record
 class Output:
     status: int
@@ -24,7 +22,6 @@ class Output:
 
 
 @final
-@closed_record
 @record
 class Recording:
     tools: Mapping[PinName, str]
@@ -32,10 +29,10 @@ class Recording:
 
 
 def encoded(recording: Recording) -> str:
-    fields = FrozenOrderedDict({
+    fields = FrozenOrderedDict.of({
         "tools": recording.tools,
-        "outputs": FrozenOrderedDict({
-            name: FrozenOrderedDict({
+        "outputs": FrozenOrderedDict.of({
+            name: FrozenOrderedDict.of({
                 "status": output.status,
                 "text": output.text,
             })
@@ -111,7 +108,7 @@ def recording_of(
         case Ok(written):
             return Ok(
                 Recording(
-                    tools=FrozenOrderedDict({
+                    tools=FrozenOrderedDict.of({
                         pin: versions.version(pin)
                         for name, pins in outputs.items()
                         if name in texts
@@ -134,7 +131,7 @@ def overlaid(
 ) -> FrozenOrderedDict[str, str]:
     return FrozenOrderedDict(
         (path, text)
-        for path, text in (FrozenOrderedDict(baseline) | files).items()
+        for path, text in (FrozenOrderedDict.of(baseline) | files).items()
         if path not in removed
     )
 

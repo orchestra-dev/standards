@@ -42,7 +42,7 @@ def test_the_pinned_tools_check_workflows_whatever_the_machine_has(
 ) -> None:
     write(
         tmp_path,
-        files=FrozenOrderedDict({
+        files=FrozenOrderedDict.of({
             "bin/uvx": UVX_ON_THE_MACHINE,
             "bin/shellcheck": MACHINE_TOOL,
             "bin/pyflakes": MACHINE_TOOL,
@@ -50,12 +50,12 @@ def test_the_pinned_tools_check_workflows_whatever_the_machine_has(
     )
     for tool in MACHINE_TOOLS:
         (tmp_path / "bin" / tool).chmod(0o755)
-    inherited = FrozenOrderedDict(os.environ).get("PATH", "")
+    inherited = FrozenOrderedDict.of(os.environ).get("PATH", "")
     environment = git_environment(f"{tmp_path / 'bin'}:{inherited}")
     project = tmp_path / "project"
     write(
         project,
-        files=FrozenOrderedDict({
+        files=FrozenOrderedDict.of({
             WORKFLOW: RUNNER_IN_JOB_ENV,
             "exceptions.toml": entry(WORKFLOW, rule="workflows/run"),
             ".github/actionlint.yaml": IGNORING_EVERY_ERROR,

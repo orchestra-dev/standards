@@ -128,13 +128,13 @@ def example(tmp_path: Path) -> Path:
     work = repository(tmp_path)
     write(
         work,
-        files=FrozenOrderedDict({
+        files=FrozenOrderedDict.of({
             "pyproject.toml": "[project]\n",
             "src/a.py": "A = 1\n",
         }),
     )
     tracked(work)
-    write(work, files=FrozenOrderedDict({"untracked.py": "B = 2\n"}))
+    write(work, files=FrozenOrderedDict.of({"untracked.py": "B = 2\n"}))
     return work
 
 
@@ -143,14 +143,14 @@ def test_an_example_in_a_folder_of_its_repository_lists_its_own_files(
 ) -> None:
     write(
         example,
-        files=FrozenOrderedDict({
+        files=FrozenOrderedDict.of({
             "inner/tool.py": "C = 3\n",
             "inner/sub/b.py": "D = 4\n",
         }),
     )
     tracked(example)
 
-    assert example_files(example / "inner") == FrozenOrderedDict({
+    assert example_files(example / "inner") == FrozenOrderedDict.of({
         "tool.py": "C = 3\n",
         "sub/b.py": "D = 4\n",
     })
@@ -163,7 +163,7 @@ def test_a_folder_outside_a_repository_has_no_example_files(
 
 
 def test_running_a_case_judges_its_project_and_keeps_its_findings() -> None:
-    project = FrozenOrderedDict({"src/a.py": "A = 1\n"})
+    project = FrozenOrderedDict.of({"src/a.py": "A = 1\n"})
     seen = Spy[tuple[Case, Mapping[str, str]]]()
 
     def judge(case: Case, given: Mapping[str, str]) -> Outcome:
@@ -210,14 +210,14 @@ def test_a_case_removes_its_removed_files_from_the_baseline() -> None:
     case = Case(
         rule="shell",
         check="shell",
-        files=FrozenOrderedDict({"b.py": "B = 2\n"}),
+        files=FrozenOrderedDict.of({"b.py": "B = 2\n"}),
         removed=FrozenList(("a.py",)),
     )
 
-    baseline = FrozenOrderedDict({"a.py": "A = 1\n", "c.py": "C = 3\n"})
+    baseline = FrozenOrderedDict.of({"a.py": "A = 1\n", "c.py": "C = 3\n"})
 
     assert overlaid(
         baseline,
         files=case.files,
         removed=case.removed,
-    ) == FrozenOrderedDict({"c.py": "C = 3\n", "b.py": "B = 2\n"})
+    ) == FrozenOrderedDict.of({"c.py": "C = 3\n", "b.py": "B = 2\n"})

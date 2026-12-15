@@ -46,7 +46,9 @@ def test_other():
         git(GIT, "commit", "-qm", "demo", directory=str(project)).returncode
         == 0
     )
-    environment = FrozenOrderedDict({"XDG_CACHE_HOME": str(tmp_path / "cache")})
+    environment = FrozenOrderedDict.of({
+        "XDG_CACHE_HOME": str(tmp_path / "cache")
+    })
     begun = context(project, environment=environment, tools=SUBPROCESSES)
     assert (
         recording_run(

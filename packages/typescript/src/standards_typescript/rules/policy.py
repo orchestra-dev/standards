@@ -31,7 +31,7 @@ TYPESCRIPT: Final = Language(tree_sitter_typescript.language_typescript())
 TSX: Final = Language(tree_sitter_typescript.language_tsx())
 WITHOUT_JSX: Final = FrozenList((".ts", ".mts", ".cts"))
 
-MARKERS: Final = FrozenOrderedDict({
+MARKERS: Final = FrozenOrderedDict.of({
     r"@ts-(?:ignore|expect-error|nocheck)": "tsc",
     r"Stryker\s+(?:disable|restore)": "Stryker",
     r"(?:c8|istanbul|node:coverage)\s+ignore": "coverage",
@@ -40,7 +40,7 @@ MARKERS: Final = FrozenOrderedDict({
 })
 OPENING: Final = r"(?://|/\*)\s*"
 MARKER: Final = re.compile(rf"{OPENING}(?:{'|'.join(MARKERS)})")
-TOOLS: Final = FrozenOrderedDict({
+TOOLS: Final = FrozenOrderedDict.of({
     re.compile(rf"{OPENING}(?:{pattern})"): tool
     for pattern, tool in MARKERS.items()
 })
@@ -61,7 +61,7 @@ WRAPPERS: Final = FrozenOrderedSet((
     "non_null_expression",
     "parenthesized_expression",
 ))
-NODE_MODULES: Final = FrozenOrderedDict({
+NODE_MODULES: Final = FrozenOrderedDict.of({
     "fs": "fs",
     "fs/promises": "fs.promises",
 })

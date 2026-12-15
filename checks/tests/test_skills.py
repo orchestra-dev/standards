@@ -100,7 +100,7 @@ def test_a_language_with_only_a_profile_still_gets_a_skill() -> None:
     profile = Profile(tool=Linter.CLIPPY, summary=FrozenList(("deny all",)))
     (skill,) = skills(
         (),
-        profiles=FrozenOrderedDict({"rust": (profile,)}),
+        profiles=FrozenOrderedDict.of({"rust": (profile,)}),
         settings=FrozenOrderedDict(),
     )
     assert skill.name == "standards-rust"
@@ -134,8 +134,8 @@ def test_a_rule_without_a_note_or_topic_is_named_with_what_it_lacks() -> None:
 
 
 def test_drift_names_each_skill_file_that_differs_or_is_missing() -> None:
-    wanted = FrozenOrderedDict({SKILL_MD: "new\n", EXAMPLES_MD: "same\n"})
-    committed = FrozenOrderedDict({SKILL_MD: "old\n", EXAMPLES_MD: "same\n"})
+    wanted = FrozenOrderedDict.of({SKILL_MD: "new\n", EXAMPLES_MD: "same\n"})
+    committed = FrozenOrderedDict.of({SKILL_MD: "old\n", EXAMPLES_MD: "same\n"})
     outcome = drifted(wanted, committed=committed)
     assert outcome.status == 1
     assert outcome.findings == (
@@ -157,7 +157,7 @@ def test_a_core_rule_renders_under_core_modules_with_the_settings_that_name_them
     (skill,) = skills(
         (NAMED, PURE_CORE),
         profiles=FrozenOrderedDict(),
-        settings=FrozenOrderedDict({"python": (SETTINGS,)}),
+        settings=FrozenOrderedDict.of({"python": (SETTINGS,)}),
     )
     assert FrozenList(skill.guidance) == (Topic.NAMING,)
     text = rendered(skill).get(SKILL_MD, "")
@@ -176,8 +176,8 @@ def test_a_core_rule_renders_under_core_modules_with_the_settings_that_name_them
 def test_a_part_with_no_declared_pure_modules_says_so() -> None:
     (skill,) = skills(
         (),
-        profiles=FrozenOrderedDict({"python": ()}),
-        settings=FrozenOrderedDict({
+        profiles=FrozenOrderedDict.of({"python": ()}),
+        settings=FrozenOrderedDict.of({
             "python": (
                 replace(
                     SETTINGS,

@@ -8,7 +8,7 @@ from checks.base.exceptions import RULES, Exceptions
 from std.collections import FrozenList, FrozenOrderedDict
 lazy from checks.base.values import Outcome
 
-from standards_python.rules import enum_rules, specialise
+from standards_python.rules import enum_rules, module_sentinels, specialise
 from standards_python.rules.catalog import SYMBOL_RULE_IDS
 from standards_python.rules.items import python_items
 from standards_python.rules.source import Finding, completed
@@ -26,6 +26,7 @@ def file_findings(
     kinds = index(tree, path)
     found = FrozenList((
         *enum_rules.findings(tree, kinds=kinds, path=file),
+        *module_sentinels.findings(tree, kinds=kinds),
         *specialise.findings(tree, kinds=kinds),
     ))
     if not found:

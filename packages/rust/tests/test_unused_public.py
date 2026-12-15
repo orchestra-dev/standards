@@ -32,8 +32,8 @@ from standards_rust.rules.unused_public import (
 
 LIBRARY: Final = "a/src/lib.rs"
 APP: Final = "b/src/main.rs"
-ROOTS: Final = FrozenOrderedDict({"a": "a", "b": "b"})
-TEXTS: Final = FrozenOrderedDict({
+ROOTS: Final = FrozenOrderedDict.of({"a": "a", "b": "b"})
+TEXTS: Final = FrozenOrderedDict.of({
     APP: (
         "let w = a::Wrap (4);\nlet tt: a::Tuple = x;\n"
         "let p = b::Tuple(1);\nlet q = a::Tuple(2);\n"
@@ -273,17 +273,17 @@ def test_run_honours_exceptions_and_reports_stale_ones() -> None:
     ("statuses", "indexed", "log", "expected"),
     FrozenList((
         (EMPTY_MAPPING, 0, "", NO_LIBRARIES),
-        (FrozenOrderedDict({"a": 127}), 0, "", NO_CARGO),
-        (FrozenOrderedDict({"a": 0}), 127, "", NO_ANALYZER),
+        (FrozenOrderedDict.of({"a": 127}), 0, "", NO_CARGO),
+        (FrozenOrderedDict.of({"a": 0}), 127, "", NO_ANALYZER),
         (
-            FrozenOrderedDict({"a": 0}),
+            FrozenOrderedDict.of({"a": 0}),
             1,
             "error: Unknown binary 'rust-analyzer'",
             NO_ANALYZER,
         ),
-        (FrozenOrderedDict({"a": 0}), 1, "error", UNINDEXED),
-        (FrozenOrderedDict({"a": 1}), 0, "", UNINDEXED),
-        (FrozenOrderedDict({"a": 0, "b": 1}), 0, "", None),
+        (FrozenOrderedDict.of({"a": 0}), 1, "error", UNINDEXED),
+        (FrozenOrderedDict.of({"a": 1}), 0, "", UNINDEXED),
+        (FrozenOrderedDict.of({"a": 0, "b": 1}), 0, "", None),
     )),
 )
 def test_stopped_names_why_the_check_cannot_run(
@@ -305,15 +305,15 @@ def test_settled_fails_when_a_library_was_not_documented() -> None:
         ),
     ))
     passed = Verdict(status=Passed(), findings=found)
-    assert settled(passed, statuses=FrozenOrderedDict({"a": 0})) == passed
+    assert settled(passed, statuses=FrozenOrderedDict.of({"a": 0})) == passed
     assert settled(
         passed,
-        statuses=FrozenOrderedDict({"a": 0, "b": 1}),
+        statuses=FrozenOrderedDict.of({"a": 0, "b": 1}),
     ) == Verdict(status=UNINDEXED.status, findings=found)
 
 
 def span(line: int, end: int | None = None) -> Mapping[str, object]:
-    return FrozenOrderedDict({
+    return FrozenOrderedDict.of({
         "filename": LIBRARY,
         "begin": FrozenList((line, 1)),
         "end": FrozenList((end or line, 9)),
@@ -326,25 +326,25 @@ def entry_of(
     item_name: str | None = None,
     **extra: object,
 ) -> Mapping[str, object]:
-    return FrozenOrderedDict({
+    return FrozenOrderedDict.of({
         "crate_id": 0,
         "name": item_name,
         "span": span(1),
         "visibility": "public",
-        "inner": FrozenOrderedDict({kind: details}),
+        "inner": FrozenOrderedDict.of({kind: details}),
         **extra,
     })
 
 
 def resolved(path: str, *arguments: object) -> object:
-    angle = FrozenOrderedDict({
-        "angle_bracketed": FrozenOrderedDict({
+    angle = FrozenOrderedDict.of({
+        "angle_bracketed": FrozenOrderedDict.of({
             "args": FrozenList(arguments),
             "constraints": FrozenList(),
         }),
     })
-    return FrozenOrderedDict({
-        "resolved_path": FrozenOrderedDict({
+    return FrozenOrderedDict.of({
+        "resolved_path": FrozenOrderedDict.of({
             "path": path,
             "id": 9,
             "args": angle,
@@ -352,13 +352,13 @@ def resolved(path: str, *arguments: object) -> object:
     })
 
 
-RUSTDOC: Final = FrozenOrderedDict({
+RUSTDOC: Final = FrozenOrderedDict.of({
     "1": entry_of("function", EMPTY_MAPPING, "free"),
     "2": entry_of(
         "struct",
-        FrozenOrderedDict({
-            "kind": FrozenOrderedDict({
-                "plain": FrozenOrderedDict({"fields": FrozenList((3, 4))}),
+        FrozenOrderedDict.of({
+            "kind": FrozenOrderedDict.of({
+                "plain": FrozenOrderedDict.of({"fields": FrozenList((3, 4))}),
             }),
             "impls": FrozenList(),
         }),
@@ -368,56 +368,56 @@ RUSTDOC: Final = FrozenOrderedDict({
     "4": entry_of("struct_field", EMPTY_MAPPING, "y", visibility="default"),
     "5": entry_of(
         "struct",
-        FrozenOrderedDict({
-            "kind": FrozenOrderedDict({"tuple": FrozenList((6, None))}),
+        FrozenOrderedDict.of({
+            "kind": FrozenOrderedDict.of({"tuple": FrozenList((6, None))}),
         }),
         "Wrap",
     ),
     "6": entry_of("struct_field", EMPTY_MAPPING, "0"),
     "7": entry_of(
         "enum",
-        FrozenOrderedDict({"variants": FrozenList((8,))}),
+        FrozenOrderedDict.of({"variants": FrozenList((8,))}),
         "Mode",
     ),
     "8": entry_of(
         "variant",
-        FrozenOrderedDict({"kind": "plain"}),
+        FrozenOrderedDict.of({"kind": "plain"}),
         "On",
         visibility="default",
     ),
     "10": entry_of(
         "trait",
-        FrozenOrderedDict({"items": FrozenList((11,))}),
+        FrozenOrderedDict.of({"items": FrozenList((11,))}),
         "Speak",
     ),
     "11": entry_of("function", EMPTY_MAPPING, "speak", visibility="default"),
     "12": entry_of(
         "impl",
-        FrozenOrderedDict({
+        FrozenOrderedDict.of({
             "for": resolved(
                 "crate::Bounded",
-                FrozenOrderedDict({
-                    "type": FrozenOrderedDict({"primitive": "u8"}),
+                FrozenOrderedDict.of({
+                    "type": FrozenOrderedDict.of({"primitive": "u8"}),
                 }),
-                FrozenOrderedDict({
-                    "const": FrozenOrderedDict({"expr": "MIN"}),
+                FrozenOrderedDict.of({
+                    "const": FrozenOrderedDict.of({"expr": "MIN"}),
                 }),
-                FrozenOrderedDict({
-                    "type": FrozenOrderedDict({"generic": "MAX"}),
+                FrozenOrderedDict.of({
+                    "type": FrozenOrderedDict.of({"generic": "MAX"}),
                 }),
-                FrozenOrderedDict({"lifetime": "'a"}),
-                FrozenOrderedDict({
-                    "type": FrozenOrderedDict({
-                        "borrowed_ref": FrozenOrderedDict({
-                            "type": FrozenOrderedDict({
-                                "slice": FrozenOrderedDict({
+                FrozenOrderedDict.of({"lifetime": "'a"}),
+                FrozenOrderedDict.of({
+                    "type": FrozenOrderedDict.of({
+                        "borrowed_ref": FrozenOrderedDict.of({
+                            "type": FrozenOrderedDict.of({
+                                "slice": FrozenOrderedDict.of({
                                     "tuple": FrozenList(),
                                 }),
                             }),
                         }),
                     }),
                 }),
-                FrozenOrderedDict({"infer": EMPTY_MAPPING}),
+                FrozenOrderedDict.of({"infer": EMPTY_MAPPING}),
             ),
             "trait": None,
             "items": FrozenList((13, 14)),
@@ -430,25 +430,25 @@ RUSTDOC: Final = FrozenOrderedDict({
     "14": entry_of("function", EMPTY_MAPPING, "hidden", visibility="crate"),
     "15": entry_of(
         "impl",
-        FrozenOrderedDict({
+        FrozenOrderedDict.of({
             "for": resolved("Wrap"),
-            "trait": FrozenOrderedDict({"path": "Clone"}),
+            "trait": FrozenOrderedDict.of({"path": "Clone"}),
             "items": FrozenList((16,)),
         }),
     ),
     "16": entry_of("function", EMPTY_MAPPING, "clone", visibility="default"),
-    "17": FrozenOrderedDict({
+    "17": FrozenOrderedDict.of({
         **entry_of("function", EMPTY_MAPPING, "foreign"),
         "crate_id": 1,
     }),
-    "18": FrozenOrderedDict({
+    "18": FrozenOrderedDict.of({
         **entry_of("function", EMPTY_MAPPING, "std"),
-        "span": FrozenOrderedDict({"filename": "/rustc/x"}),
+        "span": FrozenOrderedDict.of({"filename": "/rustc/x"}),
     }),
     "19": entry_of("module", EMPTY_MAPPING, "inner"),
     "20": entry_of(
         "union",
-        FrozenOrderedDict({"fields": FrozenList((21,))}),
+        FrozenOrderedDict.of({"fields": FrozenList((21,))}),
         "Bits",
     ),
     "21": entry_of("struct_field", EMPTY_MAPPING, "raw"),
@@ -459,7 +459,9 @@ def test_public_items_lists_each_public_item_and_its_owner() -> None:
     document = ok(
         decode_public(
             dumps(
-                FrozenOrderedDict({"index": FrozenOrderedDict({**RUSTDOC})}),
+                FrozenOrderedDict.of({
+                    "index": FrozenOrderedDict.of({**RUSTDOC})
+                }),
                 default=dict,
             ),
         ),

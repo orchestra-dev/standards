@@ -12,8 +12,8 @@ TRIMS: Final = FrozenOrderedSet((
     "trim_end",
     "trimEnd",
 ))
-JOINS: Final = FrozenOrderedSet(("join",))
-SPLITS: Final = FrozenOrderedSet((
+JOINS: Final = FrozenOrderedSet[str](("join",))
+SPLITS: Final = FrozenOrderedSet[str]((
     "split",
     "splitn",
     "rsplit",

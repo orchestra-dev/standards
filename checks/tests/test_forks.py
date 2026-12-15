@@ -43,7 +43,7 @@ def test_tasks_run_in_their_own_processes_keeping_their_lines_together(
         ("b", partial(telling, "b", 3)),
         ("c", broken),
     )
-    assert concurrently(tasks, shell=given) == FrozenOrderedDict({
+    assert concurrently(tasks, shell=given) == FrozenOrderedDict.of({
         "a": 0,
         "b": 3,
         "c": UNFINISHED,
@@ -65,7 +65,7 @@ def test_one_task_runs_in_this_process(tmp_path: Path) -> None:
     assert concurrently(
         (("a", partial(telling, "a", 1)),),
         shell=given,
-    ) == FrozenOrderedDict({"a": 1})
+    ) == FrozenOrderedDict.of({"a": 1})
     assert seen.seen() == (f"a {getpid()}\n", "a told\n", "a done\n")
 
 
@@ -96,7 +96,7 @@ def test_two_runs_of_a_part_per_slot_run_no_more_parts_than_slots(
         for run in ("a", "b")
     )
     statuses = concurrently(runs, shell=pooled(tmp_path / "runs"))
-    assert statuses == FrozenOrderedDict({"a": 0, "b": 0})
+    assert statuses == FrozenOrderedDict.of({"a": 0, "b": 0})
     found = FrozenList(
         FrozenList(float(time) for time in path.read_text().split())
         for path in spans.iterdir()

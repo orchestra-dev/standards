@@ -56,7 +56,7 @@ def oxlint_inspection(path: str, *, shared: str, imports: str) -> Outcome:
     wrapper = f"{path}.mjs"
     return Outcome(
         lines=FrozenList((wrapper,)),
-        writes=FrozenOrderedDict({wrapper: source}),
+        writes=FrozenOrderedDict.of({wrapper: source}),
     )
 
 
@@ -163,7 +163,7 @@ def oxlint_config(
         texts=texts,
     ) + layering.ui_overrides(placed.placements)
     layered = (
-        FrozenOrderedDict({
+        FrozenOrderedDict.of({
             (OXLINT_AUDIT_IMPORTS if audit else OXLINT_IMPORTS): (
                 oxlint_layer_config(
                     imports,
@@ -175,7 +175,7 @@ def oxlint_config(
         if layer
         else EMPTY_MAPPING
     )
-    configs = FrozenOrderedDict({
+    configs = FrozenOrderedDict.of({
         OXLINT_AUDIT if audit else OXLINT_CONFIG: source,
         **layered,
     })
@@ -298,7 +298,7 @@ def stryker_wrapper(
     )
     return Outcome(
         lines=FrozenList((STRYKER_JS_CONFIG,)),
-        writes=FrozenOrderedDict({STRYKER_JS_CONFIG: source}),
+        writes=FrozenOrderedDict.of({STRYKER_JS_CONFIG: source}),
     )
 
 

@@ -1,5 +1,5 @@
 import ast
-from ast import AST, Attribute, Call, Name, arg, expr, parse
+from ast import AST, Attribute, Call, Name, arg, expr, parse, stmt
 from dataclasses import replace
 from pathlib import PurePosixPath
 from typing import final
@@ -9,16 +9,19 @@ import checks.base.stale
 from checks.base import values
 from checks.base.exceptions import (
     EXCEPTIONS,
+    RULES,
     ExceptionEntry,
     Exceptions,
     Issue,
     python_finding_key,
 )
+from checks.base.items import UNNAMED
 from checks.base.stale import issue_line, stale_exceptions
 from checks.base.values import Outcome, summarized
 from std.collections import FrozenList
 from std.record import record
-lazy from checks.base.exceptions import ExceptionKey
+lazy from checks.base.exceptions import ExceptionKey, RuleId
+lazy from checks.base.guidance import Guided
 lazy from checks.base.items import FindingItem
 
 from standards_python.rules.catalog import PYTHON_RULES
@@ -43,6 +46,23 @@ class Finding:
 
     def key(self) -> ExceptionKey:
         return python_finding_key(self.code, scope=self.scope)
+
+
+def guided_finding(
+    node: stmt | expr,
+    *,
+    rule: RuleId,
+    message: str,
+    guide: Guided,
+) -> Finding:
+    return Finding(
+        line=node.lineno,
+        column=node.col_offset,
+        code=RULES,
+        message=f"{message}; fix: {guide.note}",
+        scope=rule,
+        item=UNNAMED,
+    )
 
 
 def code_of(finding: Finding) -> str:

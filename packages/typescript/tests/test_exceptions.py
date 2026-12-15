@@ -6,7 +6,7 @@ from std.collections import FrozenList, FrozenOrderedDict
 
 from standards_typescript.rules.catalog import TYPESCRIPT_RULES
 
-CATALOGS: Final = FrozenOrderedDict({"typescript": TYPESCRIPT_RULES})
+CATALOGS: Final = FrozenOrderedDict.of({"typescript": TYPESCRIPT_RULES})
 
 
 def test_a_known_rule_is_exceptable_and_an_unknown_one_is_not() -> None:

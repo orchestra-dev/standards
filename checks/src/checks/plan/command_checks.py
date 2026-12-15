@@ -18,7 +18,7 @@ from checks.plan.units import PerPart, Units
 lazy from checks.base.pins import Pins
 
 CHECKS_TOML: Final = "checks.toml"
-COMMAND_CHECK_KEYS: Final = FrozenOrderedSet((
+COMMAND_CHECK_KEYS: Final = FrozenOrderedSet[str]((
     "name",
     "command",
     "tools",

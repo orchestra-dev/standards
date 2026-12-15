@@ -31,9 +31,7 @@ lazy from ast import expr, pattern
 lazy from collections.abc import Iterator, Mapping
 lazy from pathlib import PurePath
 
-from checks.base.exceptions import RULES, RuleId
 from checks.base.guidance import Guided, Topic
-from checks.base.items import UNNAMED
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 lazy from librarian.core.symbol_kinds import SymbolKinds
 
@@ -41,7 +39,12 @@ from standards_python.rules.catalog import (
     DISPATCH_ON_A_KIND_FIELD,
     RECORD_TAGGED_UNION_DISCRIMINATOR,
 )
-from standards_python.rules.source import Finding, dotted, name_of
+from standards_python.rules.source import (
+    Finding,
+    dotted,
+    guided_finding,
+    name_of,
+)
 
 DISPATCH: Final = "Branching on a record's kind field: the record's kind decides its fields and behaviour"
 DISCRIMINATOR: Final = (
@@ -67,7 +70,7 @@ DISCRIMINATOR_GUIDANCE: Final = Guided(
     ),
     topic=Topic.TYPES,
 )
-GUIDANCE: Final = FrozenOrderedDict({
+GUIDANCE: Final = FrozenOrderedDict.of({
     DISPATCH_ON_A_KIND_FIELD: DISPATCH_GUIDANCE,
     RECORD_TAGGED_UNION_DISCRIMINATOR: DISCRIMINATOR_GUIDANCE,
 })
@@ -275,23 +278,6 @@ def assigned_value(node: object) -> Iterator[tuple[expr, expr]]:
             pass
 
 
-def finding(
-    node: ClassDef | Compare | Match,
-    *,
-    rule: RuleId,
-    message: str,
-    guide: Guided,
-) -> Finding:
-    return Finding(
-        line=node.lineno,
-        column=node.col_offset,
-        code=RULES,
-        message=f"{message}; fix: {guide.note}",
-        scope=rule,
-        item=UNNAMED,
-    )
-
-
 def findings(
     tree: Module,
     *,
@@ -301,7 +287,7 @@ def findings(
     assignments = module_assignments(tree)
     for node in walk(tree):
         if isinstance(node, ClassDef) and discriminator(node, kinds=kinds):
-            yield finding(
+            yield guided_finding(
                 node,
                 rule=RECORD_TAGGED_UNION_DISCRIMINATOR,
                 message=DISCRIMINATOR,
@@ -313,7 +299,7 @@ def findings(
                 node, kinds=kinds, assignments=assignments, path=path
             )
         ) or (isinstance(node, Match) and match_dispatch(node, kinds=kinds)):
-            yield finding(
+            yield guided_finding(
                 node,
                 rule=DISPATCH_ON_A_KIND_FIELD,
                 message=DISPATCH,

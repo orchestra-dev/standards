@@ -36,7 +36,7 @@ lazy from standards_python.rules.pyproject import Pyproject
 
 type Function = FunctionDef | AsyncFunctionDef | Lambda
 
-GUIDANCE: Final = FrozenOrderedDict({
+GUIDANCE: Final = FrozenOrderedDict.of({
     RuleId(GUARDED_VENDOR_CALLS): Guided(
         note=(
             "call a vendor library in the shell inside a `try` whose handler"

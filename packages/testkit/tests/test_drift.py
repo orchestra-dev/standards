@@ -25,29 +25,33 @@ def wanted(snapshot: Snapshot) -> Iterator[Wanted]:
 
 def test_a_drifted_snapshot_holds_its_files_and_their_staged_records() -> None:
     found = Snapshots(decoders=DECODERS, want=wanted)(
-        FrozenOrderedDict({"a.json": FIRST}),
-        FrozenOrderedDict({"std.toml": "x"}),
+        FrozenOrderedDict.of({"a.json": FIRST}),
+        FrozenOrderedDict.of({"std.toml": "x"}),
     )
     assert found.files == ("a.json",)
-    assert found.project == FrozenOrderedDict({"a.json": FIRST})
-    assert found.standards == FrozenOrderedDict({"std.toml": "x"})
+    assert found.project == FrozenOrderedDict.of({"a.json": FIRST})
+    assert found.standards == FrozenOrderedDict.of({"std.toml": "x"})
     assert found.resolved == EMPTY_MAPPING
-    assert found.records == FrozenOrderedDict({
-        Wanted(schema=JSON_TABLE, text=FIRST): Ok(FrozenOrderedDict({"a": 1})),
-        Wanted(schema=JSON_TABLE, text=SECOND): Ok(FrozenOrderedDict({"b": 2})),
+    assert found.records == FrozenOrderedDict.of({
+        Wanted(schema=JSON_TABLE, text=FIRST): Ok(
+            FrozenOrderedDict.of({"a": 1})
+        ),
+        Wanted(schema=JSON_TABLE, text=SECOND): Ok(
+            FrozenOrderedDict.of({"b": 2})
+        ),
     })
 
 
 def test_a_drifted_snapshot_may_list_more_files_and_resolve_some() -> None:
     snapshot = Snapshots(decoders=DECODERS, want=wanted)
     found = snapshot(
-        FrozenOrderedDict({"a.json": FIRST}),
+        FrozenOrderedDict.of({"a.json": FIRST}),
         EMPTY_MAPPING,
         ("a.json", "b.txt"),
-        FrozenOrderedDict({"b": "c"}),
+        FrozenOrderedDict.of({"b": "c"}),
     )
     assert found.files == ("a.json", "b.txt")
-    assert found.resolved == FrozenOrderedDict({"b": "c"})
+    assert found.resolved == FrozenOrderedDict.of({"b": "c"})
 
 
 def test_a_drift_issue_names_its_key_and_the_exception_it_allows() -> None:

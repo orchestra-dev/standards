@@ -64,7 +64,7 @@ def test_policy_honors_path_scoped_format_exception() -> None:
             standards="/standards",
             files=FrozenList(("external.py", "internal.py")),
         ),
-        FrozenOrderedDict({
+        FrozenOrderedDict.of({
             "exceptions.toml": entry(
                 "external.py",
                 rule="record-format",

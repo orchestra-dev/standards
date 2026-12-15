@@ -307,7 +307,7 @@ ARTIFACT: Final[Schema[Artifact]] = Schema(name="Artifact")
 COMPILER_MESSAGE: Final[Schema[CompilerMessage]] = Schema(
     name="CompilerMessage",
 )
-DETAILED: Final[FrozenOrderedDict[str, Schema[object]]] = FrozenOrderedDict({
+DETAILED: Final[FrozenOrderedDict[str, Schema[object]]] = FrozenOrderedDict.of({
     "compiler-artifact": ARTIFACT,
     "compiler-message": COMPILER_MESSAGE,
 })

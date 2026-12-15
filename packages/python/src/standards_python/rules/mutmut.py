@@ -110,7 +110,7 @@ def mutant_changes(path: str) -> str:
 
 
 STATUS_BY_EXIT_CODE: Final[FrozenOrderedDict[int | None, str]] = (
-    FrozenOrderedDict({
+    FrozenOrderedDict.of({
         1: KILLED,
         3: "pytest error",
         0: "survived",
@@ -130,7 +130,7 @@ STATUS_BY_EXIT_CODE: Final[FrozenOrderedDict[int | None, str]] = (
         -9: "segfault",
     })
 )
-FATE_BY_STATUS: Final[FrozenOrderedDict[str, Fate]] = FrozenOrderedDict({
+FATE_BY_STATUS: Final[FrozenOrderedDict[str, Fate]] = FrozenOrderedDict.of({
     KILLED: "killed",
     TYPES_STATUS: "killed",
     "survived": "survived",

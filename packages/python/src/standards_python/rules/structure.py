@@ -60,7 +60,7 @@ TRIVIAL_WRAPPER: Final = Rule(
 )
 COGNITIVE_COMPLEXITY: Final = Rule(code=STR002, advice="flatten it")
 COGNITIVE_LIMIT: Final = 10
-GUIDANCE: Final = FrozenOrderedDict({
+GUIDANCE: Final = FrozenOrderedDict.of({
     RuleId(STR001): Guided(
         note=(
             "call the target directly in place of a function that only passes"

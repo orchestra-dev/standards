@@ -44,10 +44,10 @@ def exceptions(given: Context) -> Check:
 def test_exceptions_reports_a_tracked_file_git_ignores(root: Path) -> None:
     write(
         root,
-        files=FrozenOrderedDict({"part/kept.log": "", "other/kept.log": ""}),
+        files=FrozenOrderedDict.of({"part/kept.log": "", "other/kept.log": ""}),
     )
     tracked(root)
-    write(root, files=FrozenOrderedDict({".gitignore": "*.log\n"}))
+    write(root, files=FrozenOrderedDict.of({".gitignore": "*.log\n"}))
     given = context(root / "part")
     assert ran(exceptions(given), given=given) == Verdict(status=Failed())
     finding, summary = log(given, check="exceptions").splitlines()
@@ -60,7 +60,9 @@ def test_exceptions_runs_out_of_git(tmp_path: Path) -> None:
     (tmp_path / "logs").mkdir()
     write(
         tmp_path / "work",
-        files=FrozenOrderedDict({"app.rs": f"const VALUE: u8 = 1; // {TAG}\n"}),
+        files=FrozenOrderedDict.of({
+            "app.rs": f"const VALUE: u8 = 1; // {TAG}\n"
+        }),
     )
     given = replace(context(tmp_path / "work"), snapshot=NO_REPOSITORY)
     assert ran(exceptions(given), given=given) == Verdict(status=Passed())

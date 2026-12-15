@@ -20,7 +20,7 @@ from checks.runtime.units import (
 from librarian.core.outcomes import Passed
 from librarian.shell.interfaces.library import Keys
 from standards_testkit.shells import committed
-from standards_testkit.worktrees import write
+from standards_testkit.worktrees import tracked, write
 from std.collections import FrozenList, FrozenOrderedDict
 
 from standards_python.languages import units
@@ -281,3 +281,27 @@ def test_a_partial_recording_still_plans_every_test_of_the_file(
         "project/tests/test_c.py::test_one",
         "project/tests/test_c.py::test_many",
     )
+
+
+def test_renaming_a_file_changes_only_its_file_rule_keys(root: Path) -> None:
+    original = opened(root / "project", root=root)
+    assert isinstance(original, Opened)
+    before = keys_of(original, root=root)
+
+    _ = (root / "project/lib.py").rename(root / "project/renamed.py")
+    tracked(root)
+
+    renamed = opened(root / "project", root=root)
+    assert isinstance(renamed, Opened)
+    after = keys_of(renamed, root=root)
+
+    for rule in ("one", "two"):
+        moved = f"rules {rule} project/lib.py"
+        destination = f"rules {rule} project/renamed.py"
+        untouched = f"rules {rule} project/app.py"
+        assert moved in before
+        assert destination in after
+        assert before.get(moved) != after.get(destination)
+        assert moved not in after
+        assert untouched in before
+        assert before.get(untouched) == after.get(untouched)

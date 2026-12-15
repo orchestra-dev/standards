@@ -20,10 +20,10 @@ from typing import Annotated, Any, Final
 
 
 def checked(source: str, exceptions: str | None = None) -> FrozenList[str]:
-    texts = FrozenOrderedDict({
+    texts = FrozenOrderedDict.of({
         PATH: source,
         **(
-            FrozenOrderedDict({"exceptions.toml": exceptions})
+            FrozenOrderedDict.of({"exceptions.toml": exceptions})
             if exceptions
             else EMPTY_MAPPING
         ),
@@ -109,7 +109,7 @@ typed = Adapter(dict[str, list[int]])
             standards="standards",
             files=FrozenList((path,)),
         ),
-        FrozenOrderedDict({path: source}),
+        FrozenOrderedDict.of({path: source}),
     )
     assert outcome.status == 1
     assert FrozenList(
@@ -136,7 +136,7 @@ adapter = pd.TypeAdapter(Settings)
             standards="standards",
             files=FrozenList((path,)),
         ),
-        FrozenOrderedDict({path: source}),
+        FrozenOrderedDict.of({path: source}),
     )
     assert outcome.status == 0
 
@@ -157,7 +157,7 @@ reader = Reader(Settings)
             standards="standards",
             files=FrozenList((path,)),
         ),
-        FrozenOrderedDict({path: source}),
+        FrozenOrderedDict.of({path: source}),
     )
     assert FrozenList(
         location

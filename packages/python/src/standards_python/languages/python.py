@@ -129,6 +129,7 @@ from standards_python.rules import (
     banned,
     enum_rules,
     immutability,
+    module_sentinels,
     policy,
     private_imports,
     purity,
@@ -1597,7 +1598,7 @@ def vultured(
 
 
 def rules(context: Context) -> FrozenOrderedDict[str, Rule[SourceJudge]]:
-    return FrozenOrderedDict({
+    return FrozenOrderedDict.of({
         "immutability": Rule(
             judge=partial(
                 sourced,
@@ -1729,9 +1730,10 @@ def checks(context: Context) -> FrozenList[Check]:
     ))
 
 
-GUIDED: Final = FrozenOrderedDict({
+GUIDED: Final = FrozenOrderedDict.of({
     **purity.GUIDANCE,
     **enum_rules.GUIDANCE,
+    **module_sentinels.GUIDANCE,
     **immutability.GUIDANCE,
     **specialise.GUIDANCE,
     **structure.GUIDANCE,

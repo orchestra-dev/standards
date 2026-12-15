@@ -2,7 +2,7 @@ id: conditional-same-target-subscript-assign
 valid:
   - |
     def f(key, flag):
-        return FrozenOrderedDict({key: 1 if flag else 2})
+        return FrozenOrderedDict.of({key: 1 if flag else 2})
 invalid:
   - |
     def f(d, key, flag):

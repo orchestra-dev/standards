@@ -9,7 +9,7 @@ from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 
 from standards_rust.rules.catalog import RUST_RULES
 
-CATALOGS: Final = FrozenOrderedDict({"rust": RUST_RULES})
+CATALOGS: Final = FrozenOrderedDict.of({"rust": RUST_RULES})
 
 
 def test_validate_names_the_fix_for_each_entry_that_applies_to_nothing() -> (

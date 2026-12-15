@@ -224,7 +224,7 @@ def test_a_command_takes_the_pins_its_arguments_name() -> None:
     (command_check,) = loaded.entries
     assert argv(
         command_check,
-        pins=pinned(FrozenOrderedDict({"DX": "0.7.10", "NODE": "26.13.1"})),
+        pins=pinned(FrozenOrderedDict.of({"DX": "0.7.10", "NODE": "26.13.1"})),
     ) == (
         "fetch",
         "--from",

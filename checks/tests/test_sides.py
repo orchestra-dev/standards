@@ -5,7 +5,7 @@ from std.collections import FrozenList, FrozenOrderedDict
 
 from checks.base.sides import Files, Side, language_of
 
-LANGUAGES: Final = FrozenOrderedDict({
+LANGUAGES: Final = FrozenOrderedDict.of({
     "script": Files(
         files=FrozenList(("**/*.py",)),
         tests=FrozenList(("**/test_*.py",)),
