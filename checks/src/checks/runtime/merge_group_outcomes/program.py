@@ -334,7 +334,3 @@ def main() -> None:
         return
     numbers = result.value
     write_scope(FrozenList(numbers))
-
-
-if __name__ == "__main__":
-    main()

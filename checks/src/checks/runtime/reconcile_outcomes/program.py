@@ -217,7 +217,3 @@ def main() -> None:
             return
         for number, pull in promoted:
             promote(number, pull, main_plan=main_plan, revision=revision)
-
-
-if __name__ == "__main__":
-    main()

@@ -146,6 +146,9 @@ class Pyproject:
     dependency_groups: FrozenOrderedDict[str, FrozenList[str]] = field(
         default_factory=FrozenOrderedDict,
     )
+    scripts: FrozenOrderedDict[str, str] = field(
+        default_factory=FrozenOrderedDict
+    )
     entry_points: FrozenOrderedDict[str, FrozenOrderedDict[str, str]] = field(
         default_factory=FrozenOrderedDict,
     )
