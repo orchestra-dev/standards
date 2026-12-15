@@ -5,7 +5,6 @@ from json import dumps
 from os import getenv
 from pathlib import Path, PurePosixPath
 from typing import Final, final
-lazy from collections.abc import Mapping, Sequence
 
 import pytest
 from checks.base.schema import EMPTY_MAPPING
@@ -36,6 +35,7 @@ from standards_testkit.shells import CALLS, calls, context, faked, log
 from standards_testkit.worktrees import repository, track, write
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.record import record
+lazy from checks.base.collections import ReadableMapping, ReadableSequence
 lazy from checks.base.pins import PinName
 lazy from checks.plan.declaration import Check
 
@@ -137,7 +137,7 @@ def finished(
     return Finished(status=status, stdout=out.encode(), stderr=err.encode())
 
 
-def junit_path(words: Sequence[str]) -> Path:
+def junit_path(words: ReadableSequence[str]) -> Path:
     (config,) = (
         word.removeprefix("standards:")
         for word in words
@@ -150,7 +150,9 @@ def named(given: Context, name: str) -> Check:
     return next(found for found in checks(given) if found.name == name)
 
 
-def ran(given: Context, check: str, selected: Sequence[str] = ()) -> Verdict:
+def ran(
+    given: Context, check: str, selected: ReadableSequence[str] = ()
+) -> Verdict:
     match named(given, check).run:
         case Command() as command:
             raise AssertionError(command)
@@ -196,7 +198,7 @@ def recorded(line: str) -> Call:
 @record
 class Cargo:
     root: Path
-    missing: Sequence[str] = TESTERS
+    missing: ReadableSequence[str] = TESTERS
     environment: FrozenOrderedDict[str, str] = field(
         default_factory=FrozenOrderedDict,
     )
@@ -230,7 +232,7 @@ class Cargo:
             }),
         )
 
-    def ran(self, check: str, selected: Sequence[str] = ()) -> Verdict:
+    def ran(self, check: str, selected: ReadableSequence[str] = ()) -> Verdict:
         (self.root.parent / CALLS).unlink(missing_ok=True)
         return ran(self.context(), check, selected)
 
@@ -256,7 +258,9 @@ class Cargo:
             case _:
                 return Finished(status=0)
 
-    def cargo(self, invocation: Invocation, words: Sequence[str]) -> Finished:
+    def cargo(
+        self, invocation: Invocation, words: ReadableSequence[str]
+    ) -> Finished:
         match words:
             case ["clippy", *_]:
                 return finished(
@@ -280,7 +284,7 @@ class Cargo:
     def answered(
         self,
         invocation: Invocation,
-        words: Sequence[str],
+        words: ReadableSequence[str],
     ) -> Finished:
         _, mode, *_ = words
         if mode == "list":
@@ -289,7 +293,7 @@ class Cargo:
             _ = junit_path(words).write_text(self.junit, "utf-8")
         return finished(invocation, self.nextest, err=self.nextest_log)
 
-    def mutated(self, words: Sequence[str]) -> Finished:
+    def mutated(self, words: ReadableSequence[str]) -> Finished:
         (output,) = (
             path for flag, path in pairwise(words) if flag == "--output"
         )
@@ -921,7 +925,7 @@ def case(name: str, outcome: str = "", message: str = "") -> str:
     )
 
 
-def junit(**suites: Sequence[str]) -> str:
+def junit(**suites: ReadableSequence[str]) -> str:
     return "".join((
         '<?xml version="1.0" encoding="UTF-8"?><testsuites>',
         *(
@@ -1149,7 +1153,7 @@ MISSED_FILE: Final = "app/src/main.rs"
 MISSED_NAME: Final = "replace main with ()"
 
 
-def missed() -> Mapping[str, object]:
+def missed() -> FrozenOrderedDict[str, object]:
     return FrozenOrderedDict.of({
         "file": MISSED_FILE,
         "name": MISSED_NAME,
@@ -1338,7 +1342,7 @@ fn unwrapping_helper_runs() {
 """
 
 
-def crate(tmp_path: Path, files: Mapping[str, str]) -> Context:
+def crate(tmp_path: Path, files: ReadableMapping[str, str]) -> Context:
     project = repository(tmp_path)
     write(project, files=files)
     return real(project)

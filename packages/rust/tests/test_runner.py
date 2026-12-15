@@ -1,5 +1,4 @@
 from typing import Final
-lazy from collections.abc import Sequence
 lazy from pathlib import Path
 
 import pytest
@@ -15,6 +14,7 @@ from standards_testkit.runner import (
     run_fake,
 )
 from std.collections import FrozenList
+lazy from checks.base.collections import ReadableSequence
 lazy from checks.plan.declaration import Context
 
 from standards_rust.rules.attribution import Evidence, passed
@@ -37,7 +37,7 @@ NEXTEST: Final = (
 )
 
 
-def nextest(_: Context, *, selected: Sequence[str]) -> Verdict:
+def nextest(_: Context, *, selected: ReadableSequence[str]) -> Verdict:
     credited = ok(
         passed(
             "test",

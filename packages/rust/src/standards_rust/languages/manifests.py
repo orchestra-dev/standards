@@ -1,9 +1,9 @@
 from pathlib import Path, PurePosixPath
-lazy from collections.abc import Mapping
 
 from std.collections import FrozenList, FrozenOrderedSet
 from std.result import Err, Ok, Result, collected
 from std.schema import Malformed
+lazy from checks.base.collections import ReadableMapping
 
 from standards_rust.languages.payloads import decode_manifest
 from standards_rust.rules.config import CargoManifest
@@ -78,7 +78,7 @@ def payload(
 def described(
     project: str,
     *,
-    environment: Mapping[str, str],
+    environment: ReadableMapping[str, str],
 ) -> Result[MetadataPayload, Malformed] | None:
     root = Path(project).absolute()
     target = environment.get("CARGO_TARGET_DIR")

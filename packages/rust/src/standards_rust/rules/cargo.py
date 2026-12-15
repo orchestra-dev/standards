@@ -2,7 +2,7 @@ from dataclasses import field
 from json import dumps
 from pathlib import PurePosixPath
 from typing import Final, final
-lazy from collections.abc import Iterator, Sequence
+lazy from collections.abc import Iterable, Iterator
 
 from checks.base.schema import Records, Schema, Wanted, decoded
 from checks.base.values import normalized, reach
@@ -15,6 +15,7 @@ from std.collections import (
 from std.record import record
 from std.result import Err, Ok, Result, collected
 from std.schema import JsonValue, Malformed
+lazy from checks.base.collections import ReadableSequence
 
 LAYERS: Final = FrozenOrderedSet(("core", "shell"))
 LIBRARY_KINDS: Final = FrozenOrderedSet(("lib", "rlib"))
@@ -58,7 +59,7 @@ def folder(path: str) -> str:
 class TargetPayload:
     name: str | None = None
     src_path: PurePosixPath
-    kind: Sequence[str] = ()
+    kind: FrozenList[str] = FrozenList()
 
 
 @final
@@ -84,10 +85,10 @@ class PackageMetadata:
 class PackagePayload:
     name: str
     manifest_path: PurePosixPath
-    targets: Sequence[TargetPayload] = ()
-    dependencies: Sequence[CargoDependency] = ()
+    targets: FrozenList[TargetPayload] = FrozenList()
+    dependencies: FrozenList[CargoDependency] = FrozenList()
     metadata: PackageMetadata | None = None
-    publish: Sequence[str] | None = None
+    publish: FrozenList[str] | None = None
 
 
 @final
@@ -95,7 +96,7 @@ class PackagePayload:
 class MetadataPayload:
     workspace_root: str = ""
     target_directory: str | None = None
-    packages: Sequence[PackagePayload] = ()
+    packages: FrozenList[PackagePayload] = FrozenList()
 
 
 @final
@@ -213,7 +214,7 @@ def package_roots(metadata: CargoMetadata) -> FrozenOrderedDict[str, str]:
     )
 
 
-def core_packages(packages: Sequence[CargoPackage]) -> FrozenList[CargoPackage]:
+def core_packages(packages: Iterable[CargoPackage]) -> FrozenList[CargoPackage]:
     return FrozenList(
         package
         for package in packages
@@ -222,7 +223,7 @@ def core_packages(packages: Sequence[CargoPackage]) -> FrozenList[CargoPackage]:
 
 
 def folders_of(
-    packages: Sequence[CargoPackage],
+    packages: Iterable[CargoPackage],
 ) -> FrozenList[tuple[CargoPackage, str]]:
     return FrozenList(
         (package, folder(package.manifest)) for package in packages
@@ -230,7 +231,7 @@ def folders_of(
 
 
 def members_of(
-    folders: Sequence[tuple[CargoPackage, str]],
+    folders: ReadableSequence[tuple[CargoPackage, str]],
     *,
     root: str,
 ) -> FrozenList[Package]:
@@ -273,7 +274,7 @@ class Diagnostic:
     message: str
     level: str
     code: DiagnosticCode | None = None
-    spans: Sequence[DiagnosticSpan] = ()
+    spans: FrozenList[DiagnosticSpan] = FrozenList()
     rendered: str | None = None
 
 
@@ -357,7 +358,7 @@ def detailed(
         yield decoded(records, schema=COMPILER_MESSAGE, source=line)
 
 
-def owner(file: str, *, packages: Sequence[Package]) -> Package | None:
+def owner(file: str, *, packages: Iterable[Package]) -> Package | None:
     owners = FrozenList(
         package
         for package in packages
@@ -370,7 +371,7 @@ def owner(file: str, *, packages: Sequence[Package]) -> Package | None:
     )
 
 
-def owned(file: str, *, packages: Sequence[Package]) -> str:
+def owned(file: str, *, packages: Iterable[Package]) -> str:
     package = owner(file, packages=packages)
     return package.name if package else ""
 
@@ -378,7 +379,7 @@ def owned(file: str, *, packages: Sequence[Package]) -> str:
 def dependencies(
     names: OrderedSet[str],
     *,
-    packages: Sequence[Package],
+    packages: Iterable[Package],
 ) -> FrozenOrderedSet[str]:
     return reach(
         names,
@@ -391,7 +392,7 @@ def dependencies(
 def dependents(
     names: OrderedSet[str],
     *,
-    packages: Sequence[Package],
+    packages: ReadableSequence[Package],
 ) -> FrozenOrderedSet[str]:
     return reach(
         names,

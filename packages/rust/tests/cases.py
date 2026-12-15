@@ -1,10 +1,10 @@
 from json import dumps
 from pathlib import PurePosixPath
 from typing import Final
-lazy from collections.abc import Mapping
 
 from standards_testkit.catalogued import Case, Found, Recorded
 from std.collections import FrozenList, FrozenOrderedDict
+lazy from checks.base.collections import ReadableMapping
 
 from tests.scip_index import document, occurrence, sized
 
@@ -176,14 +176,14 @@ def scanned(rule: str) -> str:
 def case(
     rule: str,
     check: str,
-    files: Mapping[str, str],
-    recorded: Mapping[str, str],
+    files: ReadableMapping[str, str],
+    recorded: ReadableMapping[str, str],
     *findings: Found,
 ) -> Case:
     return Case(
         rule=rule,
         check=check,
-        files=FrozenOrderedDict.of(files),
+        files=FrozenOrderedDict(files.items()),
         findings=FrozenList(findings),
         recorded=FrozenOrderedDict(
             (name, Recorded(output=output)) for name, output in recorded.items()

@@ -1,5 +1,4 @@
 from typing import Final, final
-lazy from collections.abc import Sequence
 lazy from pathlib import Path
 
 import checks.runtime.git
@@ -9,6 +8,7 @@ from standards_testkit.helpers import GIT
 from standards_testkit.shells import checked, real
 from std.collections import FrozenList, FrozenOrderedDict
 from std.record import record
+lazy from checks.base.collections import ReadableSequence
 
 
 @final
@@ -401,7 +401,9 @@ def crate_findings(tmp_path_factory: pytest.TempPathFactory) -> FrozenList[str]:
     )
 
 
-def test_every_finding_belongs_to_a_case(crate_findings: Sequence[str]) -> None:
+def test_every_finding_belongs_to_a_case(
+    crate_findings: ReadableSequence[str],
+) -> None:
     cases = FrozenList(f"{name}/src/" for name in CASES)
     assert [
         finding for finding in crate_findings if not finding.startswith(cases)
@@ -412,7 +414,7 @@ def test_every_finding_belongs_to_a_case(crate_findings: Sequence[str]) -> None:
 def test_the_profile_reports_each_case_only_in_its_failing_file(
     name: str,
     case: Case,
-    crate_findings: Sequence[str],
+    crate_findings: ReadableSequence[str],
 ) -> None:
     reported = sorted(
         finding.removeprefix(f"{name}/")

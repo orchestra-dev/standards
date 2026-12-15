@@ -1,12 +1,12 @@
 from json import dumps
 from pathlib import PurePosixPath
-lazy from collections.abc import Mapping, Sequence
 
 import pytest
 from checks.base.schema import EMPTY_MAPPING, Records, Wanted
 from standards_testkit.helpers import ok
 from std.collections import FrozenList, FrozenOrderedDict
 from std.result import Ok
+lazy from checks.base.collections import ReadableMapping
 
 from standards_rust.languages.payloads import decode_public
 from standards_rust.rules.public_items import (
@@ -23,7 +23,7 @@ def entry(
     details: object,
     name: str | None = None,
     **extra: object,
-) -> Mapping[str, object]:
+) -> FrozenOrderedDict[str, object]:
     return FrozenOrderedDict.of({
         "crate_id": 0,
         "name": name,
@@ -38,7 +38,7 @@ def entry(
     })
 
 
-def listed(index: Mapping[str, object]) -> Sequence[PublicItem]:
+def listed(index: ReadableMapping[str, object]) -> FrozenList[PublicItem]:
     document = ok(
         decode_public(
             dumps(

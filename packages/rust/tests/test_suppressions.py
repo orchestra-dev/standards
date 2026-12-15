@@ -1,5 +1,4 @@
 from typing import Final
-lazy from collections.abc import Mapping
 
 from checks.base.comments import Attribute
 from checks.base.exceptions import ExceptedSources, Exceptions, Issue
@@ -8,6 +7,7 @@ from checks.rules.repository.suppressions import used_attributes
 from standards_testkit.fixes import assert_each_names_the_fix
 from standards_testkit.helpers import load
 from std.collections import FrozenList, FrozenOrderedDict
+lazy from checks.base.collections import ReadableMapping
 
 from standards_rust.languages.rust import STANDARD_POLICY
 from standards_rust.rules.policy import suppressions
@@ -21,7 +21,7 @@ ALLOW: Final = (
 
 
 def found(
-    texts: Mapping[str, str],
+    texts: ReadableMapping[str, str],
     exceptions: Exceptions,
 ) -> FrozenList[Issue]:
     issues = FrozenList(

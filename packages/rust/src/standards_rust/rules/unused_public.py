@@ -2,7 +2,7 @@ from dataclasses import replace
 from enum import Enum
 from pathlib import PurePosixPath
 from typing import Final, final
-lazy from collections.abc import Iterator, Mapping, Sequence
+lazy from collections.abc import Iterable, Iterator
 
 import checks.base.stale
 from checks.base import values
@@ -23,6 +23,7 @@ from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.record import record
 from std.result import Err, Ok, Result
 from std.schema import Malformed
+lazy from checks.base.collections import ReadableMapping, ReadableSequence
 lazy from checks.base.exceptions import Exceptions
 
 from standards_rust.rules import scip
@@ -112,7 +113,7 @@ def in_tests(path: PurePosixPath, *, root: str) -> bool:
 
 
 def package_of(
-    roots: Mapping[str, str],
+    roots: ReadableMapping[str, str],
     *,
     path: PurePosixPath,
 ) -> tuple[str, str]:
@@ -127,7 +128,7 @@ def package_of(
 
 
 def keyed_groups[K, V](
-    pairs: Sequence[tuple[K, V]],
+    pairs: ReadableSequence[tuple[K, V]],
 ) -> FrozenOrderedDict[K, FrozenList[V]]:
     keys = FrozenOrderedSet(key for key, _ in pairs)
     return FrozenOrderedDict(
@@ -136,7 +137,7 @@ def keyed_groups[K, V](
     )
 
 
-def grouped[K, V](pairs: Sequence[tuple[K, V]]) -> Grouped[K, V]:
+def grouped[K, V](pairs: ReadableSequence[tuple[K, V]]) -> Grouped[K, V]:
     return FrozenOrderedDict(
         (key, FrozenList(FrozenOrderedSet(values)))
         for key, values in keyed_groups(pairs).items()
@@ -191,7 +192,7 @@ class Workspace:
 def document_references(
     document: Document,
     *,
-    roots: Mapping[str, str],
+    roots: ReadableMapping[str, str],
 ) -> Iterator[tuple[str, Reference]]:
     root, package = package_of(roots, path=document.path)
     tested = in_tests(document.path, root=root)
@@ -208,9 +209,9 @@ def document_references(
 
 
 def listed_references(
-    documents: Sequence[Document],
+    documents: Iterable[Document],
     *,
-    roots: Mapping[str, str],
+    roots: ReadableMapping[str, str],
 ) -> FrozenOrderedDict[str, FrozenList[Reference]]:
     return keyed_groups(
         FrozenList(
@@ -222,9 +223,9 @@ def listed_references(
 
 
 def implementing_packages(
-    symbols: Mapping[str, Symbol],
+    symbols: ReadableMapping[str, Symbol],
     *,
-    references: Mapping[str, Sequence[Reference]],
+    references: ReadableMapping[str, ReadableSequence[Reference]],
 ) -> Grouped[str, str]:
     traits = (
         (name, implementation.trait)
@@ -243,10 +244,10 @@ def implementing_packages(
 
 
 def workspace(
-    documents: Sequence[Document],
+    documents: ReadableSequence[Document],
     *,
-    roots: Mapping[str, str],
-    texts: Mapping[str, str],
+    roots: ReadableMapping[str, str],
+    texts: ReadableMapping[str, str],
 ) -> Workspace:
     symbols = FrozenOrderedDict(
         (occurrence.symbol, found)
@@ -265,7 +266,7 @@ def workspace(
         ),
     )
     return Workspace(
-        texts=FrozenOrderedDict.of(texts),
+        texts=FrozenOrderedDict(texts.items()),
         symbols=symbols,
         references=references,
         definitions=definitions,
@@ -350,7 +351,7 @@ def item_references(
     space: Workspace,
     *,
     item: PublicItem,
-    symbols: Sequence[str],
+    symbols: Iterable[str],
 ) -> FrozenList[Reference]:
     through_impls = implemented(space, item=item) if item.trait_item else ()
     return FrozenList(
@@ -496,7 +497,7 @@ def library_findings(
 def findings(
     space: Workspace,
     *,
-    libraries: Sequence[Library],
+    libraries: Iterable[Library],
 ) -> FrozenList[Finding]:
     return FrozenList(
         sorted(
@@ -513,7 +514,7 @@ def findings(
 def run(
     space: Workspace,
     *,
-    libraries: Sequence[Library],
+    libraries: Iterable[Library],
     exceptions: Exceptions,
     completed: bool,
 ) -> Outcome:
@@ -552,9 +553,11 @@ def run(
 
 
 def rooted_libraries(
-    found: Sequence[tuple[str, FrozenList[PublicItem] | UnreadDocument]],
+    found: ReadableSequence[
+        tuple[str, FrozenList[PublicItem] | UnreadDocument]
+    ],
     *,
-    roots: Mapping[str, str],
+    roots: ReadableMapping[str, str],
 ) -> Result[FrozenList[Library], Malformed]:
     if unrooted := FrozenList(name for name, _ in found if name not in roots):
         return Err(
@@ -572,7 +575,7 @@ def rooted_libraries(
 
 
 def stopped(
-    statuses: Mapping[str, int],
+    statuses: ReadableMapping[str, int],
     *,
     indexed: int,
     log: str,
@@ -588,7 +591,9 @@ def stopped(
     return None
 
 
-def settled(checked: Verdict, *, statuses: Mapping[str, int]) -> Verdict:
+def settled(
+    checked: Verdict, *, statuses: ReadableMapping[str, int]
+) -> Verdict:
     if any(statuses.values()):
         return replace(UNINDEXED, findings=checked.findings)
     return checked

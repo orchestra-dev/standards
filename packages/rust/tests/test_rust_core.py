@@ -1,12 +1,12 @@
 from json import dumps
 from typing import Final
-lazy from collections.abc import Mapping, Sequence
 
 from checks.base.schema import EMPTY_MAPPING
 from checks.base.values import Outcome
 from standards_testkit.fixes import assert_findings_name_the_fix
 from standards_testkit.helpers import entry, excepted, ok
 from std.collections import FrozenList, FrozenOrderedDict
+lazy from checks.base.collections import ReadableMapping, ReadableSequence
 
 from standards_rust.rules.core_crates import (
     BUILDS_NO_STD,
@@ -28,7 +28,7 @@ def package(
     name: str,
     kind: str,
     layer: str | None = None,
-) -> Mapping[str, object]:
+) -> FrozenOrderedDict[str, object]:
     return FrozenOrderedDict.of({
         "name": name,
         "manifest_path": f"{ROOT}\\{name}\\Cargo.toml",
@@ -101,8 +101,8 @@ def diagnostic(
 
 
 def core(
-    texts: Mapping[str, str],
-    files: Sequence[str] = FILES,
+    texts: ReadableMapping[str, str],
+    files: ReadableSequence[str] = FILES,
     *,
     completed: bool = False,
 ) -> Outcome:
