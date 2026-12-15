@@ -216,3 +216,57 @@ class Row:
     (finding,) = result.value.findings
     assert finding.rule == "record-field-value-type"
     assert "Row.held` holds `object`" in finding.message
+
+
+def test_inherited_fields_are_checked_at_each_record_declaration(
+    tmp_path: Path,
+) -> None:
+    text = f"""{IMPORTS}
+@row
+class Box[T]:
+    value: T
+
+@row
+class Bad(Box[list[int]]):
+    pass
+
+@row
+class Middle[T](Box[T]):
+    pass
+
+@row
+class Distant(Middle[dict[str, int]]):
+    pass
+
+@row
+class Overridden(Box[list[int]]):
+    value: str
+"""
+    direct, distant = diagnoses(tmp_path, text)
+    assert "Bad.value` holds `list[int]`" in direct
+    assert "Distant.value` holds `dict[str, int]`" in distant
+
+
+def test_inherited_field_overrides_follow_method_resolution_order(
+    tmp_path: Path,
+) -> None:
+    text = f"""{IMPORTS}
+@row
+class Ancestor:
+    value: object
+
+@row
+class Left(Ancestor):
+    pass
+
+@row
+class Right(Ancestor):
+    value: str
+
+@row
+class Diamond(Left, Right):
+    pass
+"""
+    original, inherited = diagnoses(tmp_path, text)
+    assert "Ancestor.value` holds `object`" in original
+    assert "Left.value` holds `object`" in inherited

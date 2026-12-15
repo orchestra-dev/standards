@@ -66,6 +66,21 @@ def test_a_schema_is_decoded_from_the_form_it_declares() -> None:
     ) == Err(Malformed(message="Invalid TOML at line 1, column 12"))
 
 
+def test_staged_json_tables_freeze_nested_arrays_and_objects() -> None:
+    text = '{"nested":[{"answer":42},true,null]}'
+    staged_table = ok(
+        decoded(known(sought(JSON_TABLE, text)), schema=JSON_TABLE, source=text)
+    )
+    assert type(staged_table) is FrozenOrderedDict
+    nested = staged_table["nested"]
+    assert isinstance(nested, FrozenList)
+    child, flag, empty = nested
+    assert isinstance(child, FrozenOrderedDict)
+    assert child["answer"] == 42
+    assert flag is True
+    assert empty is None
+
+
 def test_records_keep_what_is_known_and_add_what_is_wanted() -> None:
     first = Wanted(schema=JSON_TABLE, text=TABLE)
     stale: Records = FrozenOrderedDict.of({first: KEPT})
