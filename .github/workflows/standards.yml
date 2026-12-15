@@ -20,7 +20,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          fetch-depth: ${{ vars.LIBRARIAN_OUTCOME_RETENTION == 'enabled' && github.event_name == 'merge_group' && '6' || '2' }}
+          fetch-depth: ${{ vars.LIBRARIAN_OUTCOME_RETENTION == 'enabled' && '6' || '2' }}
           persist-credentials: false
 
       - name: Prefetch current run notes
@@ -56,14 +56,14 @@ jobs:
           PYTHON: ${{ steps.pins.outputs.PYTHON }}
         run: uv python install "$PYTHON"
 
-      - id: queue
-        name: Resolve queued pull requests
-        if: vars.LIBRARIAN_OUTCOME_RETENTION == 'enabled' && github.event_name == 'merge_group'
+      - id: outcomes
+        name: Resolve pull requests whose outcomes apply
+        if: vars.LIBRARIAN_OUTCOME_RETENTION == 'enabled'
         env:
           GH_TOKEN: ${{ github.token }}
         run: uv run --no-project python -I .github/merge_group_outcomes.py
 
       - env:
           GH_TOKEN: ${{ github.token }}
-          LIBRARIAN_OUTCOME_SCOPE: ${{ steps.queue.outputs.scope || (vars.LIBRARIAN_OUTCOME_RETENTION == 'enabled' && 'main') || '' }}
+          LIBRARIAN_OUTCOME_SCOPE: ${{ steps.outcomes.outputs.scope || (vars.LIBRARIAN_OUTCOME_RETENTION == 'enabled' && 'main') || '' }}
         run: uv run --frozen -q --all-packages --project checks python -I -m checks verify

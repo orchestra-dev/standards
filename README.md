@@ -31,4 +31,6 @@ After cutover, use `LIBRARIAN_OUTCOME_SCOPE=pr/123` at the open pull request's h
 
 The plan covers every declared verification key and current aggregate mutation keys. Exact mutation kills and survivors depend on generated mutants and runtime test membership. Regenerate that evidence with `checks mutate` after migration if you use it.
 
+Verification for a push to `main` also reads snapshots from pull requests merged in that push. This keeps their evidence available while the retention workflow promotes it.
+
 In a disposable Standards fixture on a shared VM, the bounded snapshot retained 87,703 outcomes and reduced the largest tree from 43.8 MB to 26.8 KB. Cold local Git fetch took 0.35 s with the bounded snapshot and 3.83 s with the legacy ref. Importing and publishing through the migration CLI took 9.08 s. Publishing the legacy ref took 4.70 s. Fresh verification agreed on recorded, unproven and skipped results. Full warm verification took 80.90 s with bounded outcomes and 78.12 s with legacy outcomes in the single paired measurement. [Librarian issue #284](https://github.com/orchestra-dev/librarian/issues/284)
