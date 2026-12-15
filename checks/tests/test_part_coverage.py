@@ -30,7 +30,7 @@ def test_the_root_part_covers_its_language_everywhere() -> None:
 def test_an_uncovered_source_is_a_parts_finding_at_its_path() -> None:
     found = checked(
         FrozenOrderedDict.of({"tools/run.py": "python", "app/a.py": "python"}),
-        parts=(Covering(language="python", path=PurePosixPath("app")),),
+        parts=iter((Covering(language="python", path=PurePosixPath("app")),)),
         exceptions=load(None),
     )
     assert found == Outcome(

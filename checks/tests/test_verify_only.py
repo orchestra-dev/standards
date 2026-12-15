@@ -7,6 +7,8 @@ from standards_testkit.helpers import load
 from std.collections import FrozenList, FrozenOrderedDict, ReadableMapping
 
 from checks.base.values import Finding
+from checks.rules.repository.run_steps import WorkflowJob
+from checks.rules.repository.verify_only import is_placeholder
 from tests.texts import workflows_run
 
 STANDARDS: Final = ".github/workflows/standards.yml"
@@ -99,3 +101,8 @@ def test_a_verdict_that_skips_the_merge_queue_fails() -> None:
         " apply, a `workflows/skipped-check` exception with its reason"
     )
     assert_findings_name_the_fix(outcome)
+
+
+def test_an_eligible_merge_queue_job_accepts_a_one_pass_event_input() -> None:
+    events = iter(("pull_request", "merge_group"))
+    assert not is_placeholder(WorkflowJob(), every=events)

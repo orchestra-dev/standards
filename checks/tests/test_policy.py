@@ -39,6 +39,7 @@ from checks.rules.repository.policy import (
     paths,
     snapshot_of,
     source_path,
+    stale_drift,
 )
 from checks.rules.repository.record_formats import record_format_issues
 from checks.rules.repository.suppressions import marker_issues
@@ -471,3 +472,16 @@ def test_a_finding_s_line_is_split_from_the_last_colon() -> None:
     assert found_in(
         Issue(location="c:d", message="bad", rule="rule"),
     ) == Finding(rule="rule", message="bad", path=PurePosixPath("c:d"))
+
+
+def test_each_drift_exception_finds_its_match_in_a_one_pass_input() -> None:
+    first = "drift:first"
+    second = "drift:second"
+    exceptions = load(
+        entry("tool.cfg", rule=first) + entry("tool.cfg", rule=second)
+    )
+    findings = iter((
+        Issue(location="tool.cfg", message="second", rule=second),
+        Issue(location="tool.cfg", message="first", rule=first),
+    ))
+    assert FrozenList(stale_drift(exceptions, found=findings)) == ()

@@ -79,7 +79,7 @@ def is_placeholder(job: WorkflowJob, *, every: Iterable[str]) -> bool:
     return (
         MERGE_GROUP in every
         and not runs(job, command=VERIFY)
-        and MERGE_GROUP not in allowed(job, every=every)
+        and MERGE_GROUP not in allowed(job, every=(MERGE_GROUP,))
     )
 
 
