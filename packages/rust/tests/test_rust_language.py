@@ -30,6 +30,20 @@ from checks.plan.end_to_end import E2E_RUNS
 from checks.plan.verdicts import NOT_STARTED
 from checks.runtime.package import languages
 from checks.runtime.process import SUBPROCESSES, run
+from standards_testkit.helpers import PINS, STANDARDS, entry, ok
+from standards_testkit.shells import CALLS, calls, context, faked, log
+from standards_testkit.worktrees import repository, track, write
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    FrozenOrderedSet,
+    ReadableMapping,
+    ReadableSequence,
+)
+from std.record import record
+lazy from checks.base.pins import PinName
+lazy from checks.plan.declaration import Check
+
 from standards_rust.languages.rust import (
     CORE_TARGET,
     LANGUAGE,
@@ -47,19 +61,6 @@ from standards_rust.rules.verdicts import (
     UNDESCRIBED,
     libraries_of,
 )
-from standards_testkit.helpers import PINS, STANDARDS, entry, ok
-from standards_testkit.shells import CALLS, calls, context, faked, log
-from standards_testkit.worktrees import repository, track, write
-from std.collections import (
-    FrozenList,
-    FrozenOrderedDict,
-    FrozenOrderedSet,
-    ReadableMapping,
-    ReadableSequence,
-)
-from std.record import record
-lazy from checks.base.pins import PinName
-lazy from checks.plan.declaration import Check
 
 
 def uninstalled(program: str, install: str) -> Verdict:
