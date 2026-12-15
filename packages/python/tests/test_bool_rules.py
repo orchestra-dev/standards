@@ -1,7 +1,6 @@
 from ast import parse
 from json import dumps
 from pathlib import Path, PurePosixPath
-lazy from collections.abc import Sequence
 
 import pytest
 from librarian.shell.python_symbols import symbol_kinds
@@ -19,7 +18,7 @@ from standards_python.rules import ruff_booleans
 from standards_python.rules.bool_rules import RecordForm, findings
 from standards_python.rules.catalog import BOOL_FIELD, BOOL_PARAMETER
 from standards_testkit.helpers import ok
-from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet, ReadableSequence
 lazy from checks.base.exceptions import RuleId
 
 
@@ -168,7 +167,7 @@ lazy from checks.base.exceptions import RuleId
 def test_bool_fields_and_parameters(
     tmp_path: Path,
     text: str,
-    locations: Sequence[tuple[RuleId, tuple[int, int]]],
+    locations: ReadableSequence[tuple[RuleId, tuple[int, int]]],
 ) -> None:
     file = tmp_path / "app.py"
     tree = parse(text)

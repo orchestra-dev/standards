@@ -20,12 +20,12 @@ from enum import Enum, auto
 from itertools import islice
 from typing import Final, NamedTuple, final
 lazy from ast import Module, expr
-lazy from collections.abc import Iterable, Iterator, Sequence
+lazy from collections.abc import Iterable, Iterator
 
 from checks.base.guidance import Guided, Topic
 from librarian.core.python_bindings import Defined
 from librarian.core.symbols import SymbolKind
-from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet, ReadableSequence
 from std.record import record
 lazy from librarian.core.python_bindings import SymbolFact
 lazy from librarian.core.symbol_kinds import SymbolKinds
@@ -146,7 +146,7 @@ class DeclaredField(NamedTuple):
 
 
 def merged_ancestors(
-    rows: Sequence[FrozenList[ClassScope]],
+    rows: ReadableSequence[FrozenList[ClassScope]],
 ) -> Iterator[ClassScope]:
     tails = FrozenOrderedSet(
         item.scope.owner for row in rows for item in islice(row, 1, None)
@@ -187,7 +187,7 @@ def unsubscripted(node: expr) -> expr:
     return node.value if isinstance(node, Subscript) else node
 
 
-def arguments_of(node: Subscript) -> Sequence[expr]:
+def arguments_of(node: Subscript) -> ReadableSequence[expr]:
     return node.slice.elts if isinstance(node.slice, Tuple) else (node.slice,)
 
 
@@ -372,7 +372,7 @@ class Records:
                 return None
 
     def bound_arguments(
-        self, fact: SymbolFact, arguments: Sequence[expr], *, scope: Scope
+        self, fact: SymbolFact, arguments: ReadableSequence[expr], *, scope: Scope
     ) -> FrozenOrderedDict[str, str | None]:
         if fact in scope.seen or qualified(fact) in FROZEN_GENERICS:
             return FrozenOrderedDict()

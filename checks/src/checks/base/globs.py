@@ -1,7 +1,7 @@
 from functools import cache
 from pathlib import PurePosixPath
 from typing import Final, assert_never, final, override
-lazy from collections.abc import Sequence
+lazy from collections.abc import Iterable
 
 from std.collections import FrozenList, FrozenOrderedSet
 from std.record import record
@@ -88,5 +88,5 @@ def declared_glob(text: str) -> Glob:
     return Glob(parts=FrozenList(map(glob_part, text.split(SEPARATOR))))
 
 
-def declared_globs(patterns: Sequence[str]) -> FrozenList[Glob]:
+def declared_globs(patterns: Iterable[str]) -> FrozenList[Glob]:
     return FrozenList(map(declared_glob, patterns))
