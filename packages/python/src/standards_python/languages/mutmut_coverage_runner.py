@@ -7,14 +7,13 @@ from sys import float_info
 from tempfile import NamedTemporaryFile
 from time import process_time
 from typing import Final, Protocol, TypedDict, TypeGuard, cast, final
-lazy from collections.abc import Callable, Iterable, Iterator, Mapping
+lazy from collections.abc import Callable, Iterable, Iterator
 
 lazy import pytest
 lazy from mutmut import __main__
 lazy from mutmut.__main__ import CatchOutput
 lazy from mutmut.configuration import config
 lazy from mutmut.mutation.data import SourceFileMutationData
-lazy from mutmut.mutation.file_mutation import FailedTypeCheckMutant
 lazy from mutmut.mutation.trampoline import (
     set_dependency_tracking_depth,
     set_mutant_under_test,
@@ -443,8 +442,7 @@ class CoverageRun:
         self,
         runner: MutantRunner,
         *,
-        mutants_caught_by_type_checker: Mapping[str, FailedTypeCheckMutant]
-        | None = None,
+        mutants_caught_by_type_checker: object = None,
         apply_config_invalidation: object = False,
         invalidate_stale_callers: object = True,
     ) -> None:
