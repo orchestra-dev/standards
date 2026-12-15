@@ -5,7 +5,7 @@ from typing import Final, TypedDict
 from checks.base.modules import module_name
 from checks.base.schema import EMPTY_MAPPING
 from checks.runtime import schemas
-from std.collections import FrozenList, FrozenOrderedDict
+from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.schema import JsonValue, TomlValue
 lazy from checks.runtime.schemas import Decode
 
@@ -106,6 +106,7 @@ class StandardsTable(TypedDict, total=False, extra_items=TomlValue):
     interfaces: Sequence[str]
     pure: Sequence[str]
     role: ProjectRole
+    record_decorators: Sequence[str]
 
 
 class ToolTables(TypedDict, total=False, extra_items=TomlValue):
@@ -267,6 +268,9 @@ def python_tools(tables: ToolTables) -> PythonTools:
         ),
         pure=FrozenList(map(module_name, standards.get("pure", ()))),
         role=standards.get("role"),
+        record_decorators=FrozenOrderedSet(
+            standards.get("record_decorators", ())
+        ),
         ruff=ruff(found_ruff) if found_ruff else None,
         basedpyright=(
             basedpyright(found_basedpyright)

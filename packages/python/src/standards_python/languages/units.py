@@ -68,7 +68,12 @@ UNUSED: Final = Units(
 
 SYMBOL_RULES: Final = Units(
     grain=PerPart(scope=PartScope.WHOLE),
-    config=FrozenList((EXCEPTED, NAMED, LOCK)),
+    config=FrozenList((
+        EXCEPTED,
+        NAMED,
+        LOCK,
+        at_root(PYPROJECT, "tool", "standards", "record_decorators"),
+    )),
 )
 
 BOOLEAN_RULES: Final = Units(

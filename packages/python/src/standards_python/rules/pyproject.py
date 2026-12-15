@@ -123,6 +123,9 @@ class PythonTools:
     interfaces: FrozenList[ModuleName] = field(default_factory=FrozenList)
     pure: FrozenList[ModuleName] = field(default_factory=FrozenList)
     role: ProjectRole | None = None
+    record_decorators: FrozenOrderedSet[str] = field(
+        default_factory=FrozenOrderedSet
+    )
     ruff: Ruff | None = None
     basedpyright: Basedpyright | None = None
     pytest_addopts: FrozenList[str] = field(default_factory=FrozenList)

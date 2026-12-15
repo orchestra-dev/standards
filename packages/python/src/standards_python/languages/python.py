@@ -155,6 +155,7 @@ from standards_python.rules import (
     private_imports,
     purity,
     pyproject,
+    record_fields,
     specialise,
     structure,
     structured_fields,
@@ -199,7 +200,7 @@ from standards_python.rules.mutmut import (
     mutmut_outcome,
     passing_functions,
 )
-from standards_python.rules.pyproject import Pyproject
+from standards_python.rules.pyproject import Pyproject, skipped_rules
 from standards_python.rules.tool_config import (
     RUFF_EXCLUDED,
     RuffRun,
@@ -1505,16 +1506,20 @@ def banned_judged(
 def symbol_rules_judged(
     context: Context, *, files: Sequence[str]
 ) -> Result[Outcome, Malformed]:
-    declared = declared_exceptions(context.project)
+    declared = pyproject_loaded(context.project)
     if isinstance(declared, Err):
         return Err(declared.error)
     root = Path(context.project)
+    exceptions = replace(
+        exceptions_at(context.project), skipped=skipped_rules(declared.value)
+    )
     return Ok(
         symbol_rules.run(
             root.absolute(),
             sources=texts(context.project, paths=files),
-            exceptions=declared.value,
+            exceptions=exceptions,
             index=partial(indexed, root=root),
+            decorators=declared.value.tools.record_decorators,
         ),
     )
 
@@ -1850,6 +1855,7 @@ GUIDED: Final = FrozenOrderedDict.of({
     **module_sentinels.GUIDANCE,
     **collection_returns.GUIDANCE,
     **immutability.GUIDANCE,
+    **record_fields.GUIDANCE,
     **specialise.GUIDANCE,
     **structure.GUIDANCE,
     **vendor_calls.GUIDANCE,

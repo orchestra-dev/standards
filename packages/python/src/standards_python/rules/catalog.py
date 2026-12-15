@@ -22,6 +22,7 @@ BOOL_PARAMETER: Final = RuleId("bool-parameter")
 BOOLEAN_RULE_IDS: Final = FrozenOrderedSet((BOOL_FIELD, BOOL_PARAMETER))
 DISPATCH_ON_A_KIND_FIELD: Final = RuleId("dispatch-on-a-kind-field")
 MODULE_OBJECT_SENTINEL: Final = RuleId("module-object-sentinel")
+RECORD_FIELD_VALUE_TYPE: Final = RuleId("record-field-value-type")
 RECORD_TAGGED_UNION_DISCRIMINATOR: Final = RuleId(
     "record-tagged-union-discriminator"
 )
@@ -30,6 +31,7 @@ SPECIALISE_THE_CALL: Final = RuleId("specialise-the-call")
 SYMBOL_RULE_IDS: Final = FrozenOrderedSet((
     DISPATCH_ON_A_KIND_FIELD,
     MODULE_OBJECT_SENTINEL,
+    RECORD_FIELD_VALUE_TYPE,
     RECORD_TAGGED_UNION_DISCRIMINATOR,
     RETURN_THE_STREAM,
     SPECIALISE_THE_CALL,

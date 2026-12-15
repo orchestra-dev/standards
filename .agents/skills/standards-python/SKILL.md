@@ -125,6 +125,7 @@ description: The standards' rules for Python code. Use whenever you write or edi
 - read a declared field, call the operation the dunder stands for, or keep the name in a field of its own; `__await__` may hand over another awaitable's `__await__`, since `await` has no synchronous form (`no-reflection`)
 - hold the other object in a field and call it, or name the shared shape as a `Protocol` the class satisfies; the check reports this only when the base comes from the file's own package (`own-hook-base`)
 - set the attribute in `__init__` and annotate it without `None`, so every method can read it as it is (`per-method-assert-not-none`)
+- use a frozen collection of value types or a record. Keep live runtime objects in a regular class (`record-field-value-type`)
 - make it a union of one frozen record per kind, each with only its own fields, and `match` on the record. A `kind`, `type` or `tag` field annotated with `str` needs two nullable fields beside it. An enum or a `Literal` of two or more values needs one. A `@closed_record` class keeps the layout its wire format fixes, so convert it to and from the per-kind records at one seam (`record-tagged-union-discriminator`)
 - annotate the value without `None` and convert it as it is: `str(x)` (`redundant-coerce-to-str`)
 - annotate the parameters with the types they need, and decode untyped input into them in the shell where it enters (`repeated-isinstance-validation`)

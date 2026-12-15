@@ -7,11 +7,13 @@ from checks.base import ast_grep
 from checks.base.exceptions import RULES, Exceptions
 from std.collections import FrozenList, FrozenOrderedDict
 lazy from checks.base.values import Outcome
+lazy from std.collections import FrozenOrderedSet
 
 from standards_python.rules import (
     collection_returns,
     enum_rules,
     module_sentinels,
+    record_fields,
     specialise,
 )
 from standards_python.rules.catalog import SYMBOL_RULE_IDS
@@ -21,7 +23,12 @@ lazy from standards_python.rules.type_applications import IndexSymbols
 
 
 def file_findings(
-    root: PurePath, *, path: str, text: str, index: IndexSymbols
+    root: PurePath,
+    *,
+    path: str,
+    text: str,
+    index: IndexSymbols,
+    decorators: FrozenOrderedSet[str],
 ) -> Iterator[Finding]:
     try:
         tree = parse(text, filename=path)
@@ -32,6 +39,7 @@ def file_findings(
     found = FrozenList((
         *enum_rules.findings(tree, kinds=kinds, path=file),
         *module_sentinels.findings(tree, kinds=kinds),
+        *record_fields.findings(tree, kinds=kinds, decorators=decorators),
         *specialise.findings(tree, kinds=kinds),
         *collection_returns.findings(tree, kinds=kinds),
     ))
@@ -52,6 +60,7 @@ def run(
     sources: Mapping[str, str],
     exceptions: Exceptions,
     index: IndexSymbols,
+    decorators: FrozenOrderedSet[str] = record_fields.NO_DECORATORS,
 ) -> Outcome:
     return completed(
         RULES,
@@ -59,7 +68,13 @@ def run(
             (
                 path,
                 FrozenList(
-                    file_findings(root, path=path, text=text, index=index)
+                    file_findings(
+                        root,
+                        path=path,
+                        text=text,
+                        index=index,
+                        decorators=decorators,
+                    )
                 ),
             )
             for path, text in sources.items()
