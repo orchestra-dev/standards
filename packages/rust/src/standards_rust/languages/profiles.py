@@ -4,8 +4,9 @@ lazy from collections.abc import Iterable, Iterator
 
 from checks.plan.skills import Linter, Profile
 from checks.runtime.package import Teaching
-from std.collections import FrozenList, FrozenOrderedSet
+from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.result import Ok
+from std.schema import FrozenTomlValue, TomlValue
 lazy from checks.base.collections import ReadableSequence
 
 from standards_rust.languages.payloads import decode_clippy, decode_manifest
@@ -59,12 +60,22 @@ def ban_lines(bans: ReadableSequence[ClippyBan]) -> Iterator[str]:
         )
 
 
-def toml_text(value: object) -> str:
+def toml_display(value: FrozenTomlValue) -> TomlValue:
+    match value:
+        case FrozenList():
+            return FrozenList(map(toml_display, value))
+        case FrozenOrderedDict():
+            return {key: toml_display(item) for key, item in value.items()}
+        case _:
+            return value
+
+
+def toml_text(value: FrozenTomlValue) -> str:
     match value:
         case bool():
             return str(value).lower()
         case _:
-            return str(value)
+            return str(toml_display(value))
 
 
 def clippy_lines(config: ClippyConfig) -> Iterator[str]:

@@ -52,7 +52,7 @@ def test_workspace_clippy_keeps_the_standard_bans_alongside_project_settings() -
         (
             'msrv = "1.90"\n'
             'disallowed-types = ["project::Record", "serde_json::Value"]\n'
-            "[custom]\n\u0022date ü\u0022 = 2026-11-30\n"
+            "[custom]\n\u0022date ü\u0022 = 2026-11-30\nvalues = [{ threshold = 2 }]\n"
         ),
         (
             'disallowed-types = [{ path = "serde_json::Value", reason = "typed payloads" }]\n'
@@ -62,9 +62,13 @@ def test_workspace_clippy_keeps_the_standard_bans_alongside_project_settings() -
         scope=ClippyScope.LINT,
     )
     config = clippy_config(written)
+    assert hash(config.settings) == hash(clippy_config(written).settings)
     assert config.settings == FrozenOrderedDict.of({
         "msrv": "1.90",
-        "custom": FrozenOrderedDict.of({"date ü": date(2026, 11, 30)}),
+        "custom": FrozenOrderedDict.of({
+            "date ü": date(2026, 11, 30),
+            "values": FrozenList((FrozenOrderedDict.of({"threshold": 2}),)),
+        }),
     })
     assert [ban.setting() for ban in config.disallowed_types] == [
         FrozenOrderedDict.of({

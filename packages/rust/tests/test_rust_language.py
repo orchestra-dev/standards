@@ -207,7 +207,7 @@ class CargoAvailability(Enum):
 @record
 class Cargo:
     root: Path
-    missing: ReadableSequence[str] = TESTERS
+    missing: tuple[str, ...] = TESTERS
     environment: FrozenOrderedDict[str, str] = field(
         default_factory=FrozenOrderedDict,
     )

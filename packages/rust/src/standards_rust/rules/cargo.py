@@ -15,7 +15,7 @@ from std.collections import (
 )
 from std.record import record
 from std.result import Err, Ok, Result, collected
-from std.schema import JsonValue, Malformed
+from std.schema import FrozenJsonValue, Malformed
 lazy from checks.base.collections import ReadableSequence
 lazy from std.collections import OrderedMapping, OrderedSequence
 
@@ -72,7 +72,7 @@ class CargoDependency:
 @final
 @record
 class StandardsMetadata:
-    layer: JsonValue = None
+    layer: FrozenJsonValue = None
 
 
 @final
@@ -172,7 +172,7 @@ def package_of(payload: PackagePayload) -> CargoPackage:
         layer=layer,
         layer_problem=None
         if declared is None or layer is not CargoLayer.UNSPECIFIED
-        else dumps(declared),
+        else dumps(declared, default=dict),
         publication=Publication.PUBLISHABLE
         if payload.publish is None or payload.publish
         else Publication.PRIVATE,

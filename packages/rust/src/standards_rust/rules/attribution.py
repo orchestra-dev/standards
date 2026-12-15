@@ -6,7 +6,7 @@ lazy from collections.abc import Iterable, Iterator
 from checks.base.stale import STALE
 from checks.base.values import DRIVE, Finding, Passed, Verdict, normalized
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
-from std.record import record
+from std.record import stateful
 from std.result import Err, Ok, Result
 from std.schema import Malformed
 lazy from checks.base.collections import ReadableMapping, ReadableSequence
@@ -35,7 +35,7 @@ ERROR: Final = "error"
 
 
 @final
-@record
+@stateful
 class Evidence:
     built: str = ""
     records: Records = field(default_factory=FrozenOrderedDict)

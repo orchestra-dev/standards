@@ -11,7 +11,7 @@ from checks.base.items import UNNAMED
 from checks.base.stale import reported, stale_exceptions
 from checks.base.values import Outcome, normalized, text
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
-from std.record import record
+from std.record import stateful
 from std.result import Err, Ok, Result
 from std.schema import Malformed
 lazy from checks.base.collections import ReadableMapping, ReadableSequence
@@ -245,7 +245,7 @@ def sources_of(
 
 
 @final
-@record
+@stateful
 class CoreRun:
     metadata: CargoMetadata
     diagnostics: str | None
