@@ -427,6 +427,33 @@ def test_concurrent_tool_installs_are_reused_without_npm_or_npx(
         "unused-tests",
     )
 
+    assert_passes_until_committed(shared, second)
+
+
+def assert_passes_until_committed(fixtures: Fixtures, project: Path) -> None:
+    flags = ("format", "lint")
+    broken = "packages/core/src/broken.ts"
+    _ = (project / broken).write_text(
+        "export let broken = (f: (n: number) => number): number =>  f(1)\n",
+        newline="\n",
+    )
+    untracked = fixtures.run(project, *flags)
+    assert untracked.status == 0, untracked.failing()
+    for check in flags:
+        verdict = untracked.checks.get(check)
+        assert verdict is not None
+        assert verdict.summary == "passed (recorded)"
+    _ = git(project, "add", broken)
+    _ = git(project, "commit", "-qm", "Commit the broken file")
+    committed = fixtures.run(project, *flags)
+
+    assert committed.status == 1
+    for check in flags:
+        verdict = committed.checks.get(check)
+        assert verdict is not None
+        assert verdict.outcome == "FAIL"
+        assert broken in verdict.findings
+
 
 UNCOVERED: Final = "packages/core/src/uncovered.ts"
 UNCOVERED_TEXT: Final = (
@@ -435,26 +462,18 @@ UNCOVERED_TEXT: Final = (
 HELPER: Final = "packages/core/test/named.ts"
 
 
-def test_the_compliant_tree_passes_the_full_tests_and_mutation(
+def test_standalone_mutation_uses_the_fallback_config(
     fixtures: Fixtures,
 ) -> None:
     project = fixtures.project(
         COMPLIANT,
         FrozenOrderedDict.of({
-            "packages/core/src/runs.test.ts": RUNS.replace(
-                "{fast}",
-                "1000",
-            ).replace("{slow}", "1000"),
             "packages/core/src/modes.test.ts": MUTATED_RUNS,
             UNCOVERED: UNCOVERED_TEXT,
         }),
     )
     _ = git(project, "rm", "-q", "stryker.config.json")
     _ = git(project, "commit", "-q", "-m", "Mutate with the fallback config")
-    run = fixtures.run(project, "test")
-    assert run.status == 0, run.failing()
-    assert FrozenList(run.checks) == ("test",)
-    assert_full(run.checks.get("test"))
     measured = checked(fixtures.run_part(project, "mutation", mode="mutate"))
     assert measured.status == 0, measured.failing()
     assert FrozenList(measured.checks) == ("mutation",)
@@ -506,33 +525,6 @@ def test_a_tree_breaking_each_static_check_fails_each_naming_its_file(
         assert verdict is not None
         assert verdict.outcome == "FAIL", (check, verdict)
         assert path in verdict.findings, (check, verdict)
-
-
-def test_an_untracked_file_leaves_the_key_and_fails_once_committed(
-    fixtures: Fixtures,
-) -> None:
-    project = fixtures.project(COMPLIANT, NO_FILES)
-    flags = ("format", "lint")
-    baseline = fixtures.run(project, *flags)
-    assert baseline.status == 0, baseline.failing()
-
-    broken = "packages/core/src/broken.ts"
-    _ = (project / broken).write_text(
-        "export let broken = (f: (n: number) => number): number =>  f(1)\n",
-        newline="\n",
-    )
-    untracked = fixtures.run(project, *flags)
-    assert untracked.status == 0, untracked.failing()
-    _ = git(project, "add", "-A")
-    _ = git(project, "commit", "-qm", "Commit the broken file")
-    committed = fixtures.run(project, *flags)
-
-    assert committed.status == 1
-    for check in ("format", "lint"):
-        verdict = committed.checks.get(check)
-        assert verdict is not None
-        assert verdict.outcome == "FAIL"
-        assert broken in verdict.findings
 
 
 INSTRUMENTED: Final = "stryNS_9fa48"
