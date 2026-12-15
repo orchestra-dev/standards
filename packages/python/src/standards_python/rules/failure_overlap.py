@@ -12,6 +12,7 @@ from ast import (
     unparse,
     walk,
 )
+from pathlib import PurePosixPath
 from typing import Final, final
 lazy from ast import Module, expr
 lazy from collections.abc import Iterator
@@ -52,7 +53,7 @@ GUIDANCE: Final = FrozenOrderedDict.of({FAILURE_OVERLAP: GUIDE})
 @final
 @record
 class Candidate:
-    path: str
+    path: PurePosixPath
     line: int
     column: int
     after: int
@@ -118,17 +119,19 @@ def members(
             yield annotation
 
 
+def has_failure_decorator(function: FunctionDef | AsyncFunctionDef) -> bool:
+    return function.returns is not None and any(
+        isinstance(decorator, Call) and failure_argument(decorator) is not None
+        for decorator in function.decorator_list
+    )
+
+
 def decorated(tree: Module) -> Iterator[FunctionDef | AsyncFunctionDef]:
     return (
         node
         for node in walk(tree)
         if isinstance(node, FunctionDef | AsyncFunctionDef)
-        and node.returns is not None
-        and any(
-            isinstance(decorator, Call)
-            and failure_argument(decorator) is not None
-            for decorator in node.decorator_list
-        )
+        and has_failure_decorator(node)
     )
 
 
@@ -144,7 +147,7 @@ def failure_decorators(
     for call in function.decorator_list:
         if (
             isinstance(call, Call)
-            and (argument := failure_argument(call)) is not None
+            and (argument := failure_argument(call))
             and (spelling := decorator_name(call, kinds=kinds))
         ):
             yield spelling, unparse(argument)
@@ -153,18 +156,21 @@ def failure_decorators(
 def function_candidates(
     function: FunctionDef | AsyncFunctionDef,
     *,
-    path: str,
+    path: PurePosixPath,
     tree: Module,
     kinds: SymbolKinds,
     lines: OrderedMapping[int, str],
 ) -> Iterator[Candidate]:
     annotation = function.returns
-    owner = kinds.declared(function)
-    if annotation is None or owner is None:
+    if annotation is None:
+        return
+    if not (owner := kinds.declared(function)):
         return
     position = Position(line=annotation.lineno, column=annotation.col_offset)
     item = item_at_position(
-        path, start=position, items=FrozenList(module_items(path, tree=tree))
+        str(path),
+        start=position,
+        items=FrozenList(module_items(str(path), tree=tree)),
     )
     types = FrozenOrderedSet(
         map(unparse, members(annotation, owner=owner, kinds=kinds))
@@ -199,9 +205,10 @@ def file_candidates(
     tree = parsed.value
     kinds = index(tree, path)
     lines = FrozenOrderedDict(enumerate(text.splitlines(), start=1))
+    location = PurePosixPath(path)
     for function in functions:
         yield from function_candidates(
-            function, path=path, tree=tree, kinds=kinds, lines=lines
+            function, path=location, tree=tree, kinds=kinds, lines=lines
         )
 
 
@@ -230,17 +237,24 @@ def finding(candidate: Candidate) -> Finding:
     )
 
 
+def candidate_path(candidate: Candidate) -> PurePosixPath:
+    return candidate.path
+
+
 def outcome(
     candidates: OrderedSequence[Candidate],
     *,
     paths: OrderedSequence[str],
     exceptions: Exceptions,
 ) -> Outcome:
-    groups = grouped(candidates, by=lambda candidate: candidate.path)
+    groups = grouped(candidates, by=candidate_path)
     return completed(
         FAILURE_OVERLAP,
         found=FrozenOrderedDict(
-            (path, FrozenList(map(finding, groups.get(path, ()))))
+            (
+                path,
+                FrozenList(map(finding, groups.get(PurePosixPath(path), ()))),
+            )
             for path in paths
         ),
         exceptions=exceptions,

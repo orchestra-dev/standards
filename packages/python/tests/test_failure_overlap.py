@@ -2,7 +2,7 @@ from functools import partial
 from pathlib import Path
 from typing import Final
 
-from std.collections import FrozenOrderedDict
+from std.collections import FrozenList, FrozenOrderedDict
 
 from standards_python.languages.sourced import indexed
 from standards_python.rules.failure_overlap import candidates
@@ -38,7 +38,9 @@ def test_the_rule_reads_aliased_decorators_and_quoted_union_members() -> None:
         FrozenOrderedDict.of({"app.py": IMPORTED}),
         index=partial(indexed, root=Path.cwd()),
     )
-    assert tuple((row.decorator, row.failure, row.member) for row in found) == (
+    assert FrozenList(
+        (row.decorator, row.failure, row.member) for row in found
+    ) == (
         ("@failing", "Kind", "Value"),
         ("@effect", "Kind", "object"),
     )

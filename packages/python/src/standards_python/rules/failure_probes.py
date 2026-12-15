@@ -1,19 +1,21 @@
 from enum import Enum, auto
+from itertools import chain
 from pathlib import Path
 from typing import final
-lazy from collections.abc import Iterator, Mapping
+lazy from collections.abc import Iterator
 
 from std.collections import FrozenList, FrozenOrderedDict, grouped
 from std.record import record
-from std.result import Err, Ok, Result
+from std.result import Err, Ok, Result, collected
 from std.schema import Malformed
 lazy from std.collections import (
     OrderedMapping,
     OrderedSequence,
+    ReadableMapping,
     ReadableSequence,
 )
 
-lazy from standards_python.rules.failure_overlap import Candidate
+from standards_python.rules.failure_overlap import Candidate, candidate_path
 
 
 @final
@@ -45,15 +47,13 @@ class Evidence(Enum):
     UNKNOWN = auto()
 
 
-def witness(candidate: Candidate, *, prefix: str, line: int) -> Iterator[str]:
-    name = f"{prefix}_probe_{line}"
+def witness(candidate: Candidate, *, prefix: str, name: str) -> Iterator[str]:
     signature = (
         f"def {name}{candidate.parameters}(value: {candidate.member}, "
         f"failure: {candidate.failure}, "
         f"is_failure: {prefix}_callable[[{prefix}_object], "
         f"{prefix}_type_is[{candidate.failure}]], /) -> None:"
     )
-    # Narrow away the failure alternative, then ask whether the remainder admits it.
     for content in (
         "@staticmethod",
         signature,
@@ -65,24 +65,40 @@ def witness(candidate: Candidate, *, prefix: str, line: int) -> Iterator[str]:
         yield f"{candidate.indent}{content}"
 
 
-def overlay(text: str, *, candidates: OrderedSequence[Candidate]) -> Overlay:
-    prefix = "_standards_overlap"
-    while prefix in text:
-        prefix += "_"
-    locations = grouped(candidates, by=lambda candidate: candidate.after)
-    lines: list[str] = []
-    probes: list[Probe] = []
+def prefix_for(text: str) -> str:
+    stem = "_standards_overlap_"
+    return next(
+        prefix
+        for index in range(text.count(stem) + 1)
+        if (prefix := f"{stem}{index}_") not in text
+    )
+
+
+def after(candidate: Candidate) -> int:
+    return candidate.after
+
+
+def depth(candidate: Candidate) -> int:
+    return len(candidate.indent)
+
+
+def rewritten(
+    text: str, *, prefix: str, candidates: OrderedSequence[Candidate]
+) -> Iterator[tuple[str, Candidate | None]]:
+    locations = grouped(candidates, by=after)
     for line, original in enumerate(text.splitlines(), start=1):
-        lines.append(original)
-        for candidate in sorted(
-            locations.get(line, ()),
-            key=lambda each: len(each.indent),
-            reverse=True,
-        ):
-            start = len(lines)
-            probes.append(Probe(candidate=candidate, line=start))
-            lines.extend(witness(candidate, prefix=prefix, line=start))
-    lines.extend((
+        yield original, None
+        choices = sorted(locations.get(line, ()), key=depth, reverse=True)
+        for index, candidate in enumerate(choices):
+            name = f"{prefix}_probe_{line}_{index}"
+            for offset, generated in enumerate(
+                witness(candidate, prefix=prefix, name=name)
+            ):
+                yield generated, candidate if offset == 0 else None
+
+
+def control_lines(prefix: str) -> OrderedSequence[str]:
+    return FrozenList((
         f"from builtins import int as {prefix}_int, object as {prefix}_object, str as {prefix}_str",
         f"from collections.abc import Callable as {prefix}_callable",
         f"from typing import reveal_type as {prefix}_reveal",
@@ -90,10 +106,20 @@ def overlay(text: str, *, candidates: OrderedSequence[Candidate]) -> Overlay:
         f"def {prefix}_control(value: {prefix}_int, wrong: {prefix}_str) -> None:",
         "    [value].append(wrong)",
     ))
+
+
+def overlay(text: str, *, candidates: OrderedSequence[Candidate]) -> Overlay:
+    prefix = prefix_for(text)
+    expanded = FrozenList(rewritten(text, prefix=prefix, candidates=candidates))
+    tail = control_lines(prefix)
     return Overlay(
-        text="\n".join(lines) + "\n",
-        probes=FrozenList(probes),
-        control=len(lines) - 1,
+        text="\n".join(chain((line for line, _ in expanded), tail)) + "\n",
+        probes=FrozenList(
+            Probe(candidate=candidate, line=index)
+            for index, (_, candidate) in enumerate(expanded)
+            if candidate is not None
+        ),
+        control=len(expanded) + len(tail) - 1,
     )
 
 
@@ -103,11 +129,11 @@ def overlays(
     sources: OrderedMapping[str, str],
     candidates: OrderedSequence[Candidate],
 ) -> OrderedMapping[Path, Overlay]:
-    groups = grouped(candidates, by=lambda candidate: candidate.path)
+    groups = grouped(candidates, by=candidate_path)
     return FrozenOrderedDict(
         (root / path, overlay(text, candidates=hits))
         for path, hits in groups.items()
-        if (text := sources.get(path)) is not None
+        if (text := sources.get(path.as_posix())) is not None
     )
 
 
@@ -145,37 +171,50 @@ def evidence(
     )
 
 
+def file_results(
+    path: Path,
+    *,
+    expanded: Overlay,
+    diagnostics: ReadableSequence[ProbeDiagnostic],
+) -> Iterator[Result[Candidate, Malformed]]:
+    if not any(
+        row.line == expanded.control and row.code == "reportArgumentType"
+        for row in diagnostics
+    ):
+        yield Err(
+            Malformed(
+                message=f"basedpyright did not validate failure overlap probes for {path}"
+            )
+        )
+        return
+    for probe in expanded.probes:
+        candidate = probe.candidate
+        match evidence(probe, diagnostics=diagnostics):
+            case Evidence.OVERLAP:
+                yield Ok(candidate)
+            case Evidence.UNKNOWN:
+                yield Err(
+                    Malformed(
+                        message=(
+                            f"{candidate.path}:{candidate.line}: basedpyright could not compare "
+                            f"`{candidate.failure}` to `{candidate.member}`"
+                        )
+                    )
+                )
+                return
+            case _:
+                pass
+
+
 def confirmed(
     prepared: OrderedMapping[Path, Overlay],
     *,
-    reported: Mapping[Path, ReadableSequence[ProbeDiagnostic]],
+    reported: ReadableMapping[Path, ReadableSequence[ProbeDiagnostic]],
 ) -> Result[FrozenList[Candidate], Malformed]:
-    found: list[Candidate] = []
-    for path, expanded in prepared.items():
-        diagnostics = reported.get(path, ())
-        if not any(
-            row.line == expanded.control and row.code == "reportArgumentType"
-            for row in diagnostics
-        ):
-            return Err(
-                Malformed(
-                    message=f"basedpyright did not validate failure overlap probes for {path}"
-                )
-            )
-        for probe in expanded.probes:
-            candidate = probe.candidate
-            match evidence(probe, diagnostics=diagnostics):
-                case Evidence.OVERLAP:
-                    found.append(candidate)
-                case Evidence.UNKNOWN:
-                    return Err(
-                        Malformed(
-                            message=(
-                                f"{candidate.path}:{candidate.line}: basedpyright could not compare "
-                                f"`{candidate.failure}` to `{candidate.member}`"
-                            )
-                        )
-                    )
-                case Evidence.DISJOINT:
-                    pass
-    return Ok(FrozenList(found))
+    return collected(
+        result
+        for path, expanded in prepared.items()
+        for result in file_results(
+            path, expanded=expanded, diagnostics=reported.get(path, ())
+        )
+    )
