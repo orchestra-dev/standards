@@ -62,9 +62,9 @@ def project_ignored(taken: Snapshot) -> Iterator[str]:
     )
 
 
-def project(taken: Snapshot) -> FrozenList[Entry]:
+def project(taken: Snapshot) -> Iterator[Entry]:
     folder = PurePosixPath(taken.prefix)
-    return FrozenList(
+    return (
         replace(entry, path=entry.path.relative_to(folder))
         for entry in taken.worktree
         if folder in entry.path.parents

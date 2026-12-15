@@ -499,7 +499,7 @@ def test_a_folder_with_no_files_has_the_empty_tree(root: Path) -> None:
     taken = taken_in(root / "empty")
     empty = git(root, "hash-object", "-t", "tree", "/dev/null").strip()
     assert taken.prefix == "empty/"
-    assert project(taken) == ()
+    assert FrozenList(project(taken)) == ()
     assert taken.tree == empty
 
 
