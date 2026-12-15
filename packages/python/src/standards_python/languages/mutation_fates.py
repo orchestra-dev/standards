@@ -34,7 +34,7 @@ lazy from checks.base.mutation import (
 )
 lazy from checks.base.values import Finding
 lazy from checks.plan.declaration import Context, Definition
-lazy from std.collections import OrderedMapping, OrderedSequence
+lazy from std.collections import OrderedSequence
 lazy from std.schema import Malformed
 
 from standards_python.languages.mutmut_coverage_runner import MUTMUT

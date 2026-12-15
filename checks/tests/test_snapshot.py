@@ -14,6 +14,7 @@ from std.collections import (
 )
 from std.record import record
 from std.result import Err, Ok
+lazy from std.collections import OrderedSet
 
 from checks.base.git_index import (
     Entry,
@@ -28,7 +29,6 @@ from checks.plan.declaration import Invocation
 from checks.runtime.git import scripts, snapshot, tracks_modes
 from checks.runtime.process import run, started
 lazy from checks.runtime.process import ProcessResult
-lazy from std.collections import OrderedSet
 
 SCRIPT: Final = "#!/bin/sh\necho ran\n"
 GREP: Final = (

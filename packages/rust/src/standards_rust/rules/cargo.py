@@ -6,7 +6,15 @@ lazy from collections.abc import Iterable, Iterator
 
 from checks.base.schema import Records, Schema, Wanted, decoded
 from checks.base.values import normalized, reach
-from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet, OrderedMapping, OrderedSequence, OrderedSet, ReadableSequence
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    FrozenOrderedSet,
+    OrderedMapping,
+    OrderedSequence,
+    OrderedSet,
+    ReadableSequence,
+)
 from std.record import record
 from std.result import Err, Ok, Result, collected
 from std.schema import JsonValue, Malformed

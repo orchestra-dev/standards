@@ -17,7 +17,6 @@ from std.collections import (
     grouped,
 )
 from std.record import record
-lazy from std.collections import OrderedMapping
 
 from standards_python.rules.catalog import PYTHON_CODE
 from standards_python.rules.dependencies import MANIFEST

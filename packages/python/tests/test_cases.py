@@ -1,7 +1,7 @@
-from standards_python.rules.catalog import PYTHON_RULES
 from standards_testkit.catalogued import gaps
 from std.collections import FrozenList
 
+from standards_python.rules.catalog import PYTHON_RULES
 from tests.cases import CASES
 
 

@@ -3,10 +3,11 @@ from typing import Final
 lazy from pathlib import Path
 
 from checks.runtime.process import run
-from standards_python.languages.python import STANDARD
-from standards_python.languages.tool_reports import RuffFinding
 from standards_testkit.helpers import decode_json
 from std.collections import FrozenList, OrderedSequence
+
+from standards_python.languages.python import STANDARD
+from standards_python.languages.tool_reports import RuffFinding
 
 UNITTEST: Final = """\
 import unittest

@@ -2,6 +2,8 @@ from dataclasses import replace
 from pathlib import PurePosixPath
 from typing import Final
 
+from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+
 from checks.base.exceptions import RuleId
 from checks.base.guidance import Guided, Reach, Topic
 from checks.base.values import Finding
@@ -19,7 +21,6 @@ from checks.plan.skills import (
     skills,
     unguided,
 )
-from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 
 FAILING: Final = Snippet(code="items = []\n")
 PASSING: Final = Snippet(code="items = ()\n")

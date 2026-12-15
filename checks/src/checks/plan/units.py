@@ -1,6 +1,6 @@
 from dataclasses import field
 from typing import Final, Protocol, assert_never, final
-lazy from collections.abc import Callable
+lazy from collections.abc import Callable, Iterable
 lazy from pathlib import PurePosixPath
 
 from librarian.core import settings
@@ -131,7 +131,7 @@ class RuleFiles(Protocol):
 
 
 class FoundConfig(Protocol):
-    def __call__(self) -> FrozenList[Config]: ...
+    def __call__(self) -> Iterable[Config]: ...
 
 
 @final

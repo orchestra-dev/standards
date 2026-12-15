@@ -107,7 +107,7 @@ def recorded(folder: Path, *, name: str) -> FrozenOrderedDict[str, Recorded]:
 
 def stale(folder: Path, *, versions: Pins, command: str) -> Iterator[str]:
     return chain.from_iterable(
-        tuple(
+        FrozenList(
             stale_pins(
                 path.name,
                 recording=loaded(path),

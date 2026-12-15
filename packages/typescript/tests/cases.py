@@ -6,7 +6,12 @@ from standards_testkit.catalogued import Case, Found
 from standards_testkit.helpers import STANDARDS
 from standards_testkit.recorded import overlaid
 from standards_testkit.recordings import recorded
-from std.collections import FrozenList, FrozenOrderedDict, OrderedMapping, ReadableMapping
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    OrderedMapping,
+    ReadableMapping,
+)
 
 INDEX: Final = "packages/core/src/index.ts"
 CASING: Final = "packages/core/src/casing.ts"

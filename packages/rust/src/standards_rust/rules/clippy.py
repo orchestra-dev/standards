@@ -96,8 +96,8 @@ def rendered(base: ClippyConfig, *, standard: ClippyConfig, core: bool) -> str:
     merged = FrozenOrderedDict.of({
         **base.settings,
         **standard.settings,
-        "disallowed-types": tuple(ban_settings((*types, *pointers))),
-        "disallowed-methods": tuple(ban_settings(methods)),
-        "disallowed-macros": tuple(ban_settings(macros)),
+        "disallowed-types": FrozenList(ban_settings((*types, *pointers))),
+        "disallowed-methods": FrozenList(ban_settings(methods)),
+        "disallowed-macros": FrozenList(ban_settings(macros)),
     })
     return tomli_w.dumps(merged)

@@ -3,9 +3,6 @@ lazy from collections.abc import Iterable
 
 from checks.base.schema import EMPTY_MAPPING
 from checks.base.values import Outcome, matches
-from standards_python.languages.payloads import RuffTable, ruff
-from standards_python.rules import tool_config
-from standards_python.rules.tool_config import ruff_config, ruff_stale
 from standards_testkit.helpers import (
     decode_json,
     decode_toml,
@@ -25,6 +22,9 @@ from std.result import Err, Ok
 from std.schema import JsonValue, Malformed
 lazy from std.collections import ReadableMapping
 
+from standards_python.languages.payloads import RuffTable, ruff
+from standards_python.rules import tool_config
+from standards_python.rules.tool_config import ruff_config, ruff_stale
 from tests.texts import basedpyright_config, ruff_run
 
 

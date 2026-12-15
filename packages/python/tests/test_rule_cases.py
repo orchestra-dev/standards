@@ -60,7 +60,7 @@ def python_files(project: Project, *sides: str) -> OrderedSequence[str]:
     )
 
 
-def files(project: Project) -> FrozenList[str]:
+def files(project: Project) -> OrderedSequence[str]:
     return python_files(project, "sources", "tests")
 
 
@@ -140,7 +140,7 @@ def swept(_: Case, project: Project) -> Outcome:
     paired = pairs_tests("sources", entries=found.entries, paths=paths)
     reach = unused.Reach(
         callers=FrozenList(),
-        tests=python_files(project, "sources") if paired else None,
+        tests=FrozenList(python_files(project, "sources")) if paired else None,
         loaded=unused.loaded_names(
             declared(project),
             paths=paths,
@@ -201,7 +201,7 @@ def executable(_: Case, project: Project) -> Outcome:
         scripts=scripts,
         worktree=index,
         worktree_scripts=scripts,
-        shebangs=shebangs,
+        shebangs=FrozenOrderedDict.of(shebangs),
     )
     return script_mode.checked(modes, exceptions=excepted(project))
 

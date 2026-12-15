@@ -2,7 +2,14 @@ from pathlib import PurePosixPath
 from typing import Final, final
 
 from checks.base.schema import Records, Schema, Wanted, decoded
-from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet, Membership, OrderedSet, ReadableMapping
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    FrozenOrderedSet,
+    Membership,
+    OrderedSet,
+    ReadableMapping,
+)
 from std.record import record
 from std.result import Err, Ok, Result
 from std.schema import Malformed
