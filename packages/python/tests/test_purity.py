@@ -252,10 +252,14 @@ def test_relative_imports_from_a_package() -> None:
     ("code", "taken"),
     FrozenList((
         ("def f(x: Callable[[], int]) -> None: ...\n", "Callable"),
-        ("def f(*, x: Iterable[int]) -> None: ...\n", "Iterable"),
-        ("def f(x, /, y: typing.Iterator[int]) -> None: ...\n", "Iterator"),
-        ("def f(*x: Generator) -> None: ...\n", "Generator"),
         ("def f(**x: IO[str]) -> None: ...\n", "IO"),
+        ("def f(x: Iterable[IO[str]]) -> None: ...\n", "IO"),
+        ("def f(x: Iterable[Callable[[], int]]) -> None: ...\n", "Callable"),
+        ("def f(x: AsyncIterator[int]) -> None: ...\n", "AsyncIterator"),
+        (
+            "def f(x: AsyncGenerator[int, None]) -> None: ...\n",
+            "AsyncGenerator",
+        ),
         ("def f(x: 'type[int]') -> None: ...\n", "type"),
         ("def f[T: AsyncIterable[int]](x: T) -> None: ...\n", "AsyncIterable"),
         ("def __init__(x: Awaitable[int]) -> None: ...\n", "Awaitable"),
@@ -267,6 +271,29 @@ def test_functions_take_only_data(code: str, taken: str) -> None:
     name, _, _ = signature.partition("[")
     assert findings(code) == (
         f"1:1: PUR003 `{name}` takes `{taken}`; {ONLY_DATA}",
+    )
+
+
+@pytest.mark.parametrize(
+    "code",
+    FrozenList((
+        "def f(*, x: Iterable[int]) -> None: ...\n",
+        "def f(x, /, y: typing.Iterator[int]) -> None: ...\n",
+        "def f(*x: Generator[int, None, None]) -> None: ...\n",
+        "def f[T: Iterable[int]](x: T) -> None: ...\n",
+    )),
+)
+def test_public_functions_can_read_synchronous_value_streams(code: str) -> None:
+    assert findings(code) == ()
+
+
+@pytest.mark.parametrize(
+    "stream", FrozenList(("Iterable", "Iterator", "Generator"))
+)
+def test_record_fields_reject_synchronous_streams(stream: str) -> None:
+    code = f"@record\nclass Report:\n    values: {stream}[int]\n"
+    assert findings(code) == (
+        f"3:5: PUR003 `values` takes `{stream}`; {ONLY_DATA}",
     )
 
 
@@ -332,10 +359,12 @@ def test_a_callback_protocol_is_not_a_port() -> None:
 
 
 def test_each_forbidden_type_is_reported_once() -> None:
-    code = "def f(a: Callable, b: Callable, c: Iterable) -> Callable: ...\n"
+    code = (
+        "def f(a: Callable, b: Callable, c: AsyncIterable) -> Callable: ...\n"
+    )
     assert findings(code) == (
         f"1:1: PUR003 `f` takes `Callable`; {ONLY_DATA}",
-        f"1:1: PUR003 `f` takes `Iterable`; {ONLY_DATA}",
+        f"1:1: PUR003 `f` takes `AsyncIterable`; {ONLY_DATA}",
     )
 
 
@@ -456,9 +485,11 @@ def test_unparseable_string_annotations_are_skipped() -> None:
 
 
 def test_both_variadic_parameters_are_read() -> None:
-    assert findings("def f(*a: Callable, **k: Iterable) -> None: ...\n") == (
+    assert findings(
+        "def f(*a: Callable, **k: AsyncIterable) -> None: ...\n"
+    ) == (
         f"1:1: PUR003 `f` takes `Callable`; {ONLY_DATA}",
-        f"1:1: PUR003 `f` takes `Iterable`; {ONLY_DATA}",
+        f"1:1: PUR003 `f` takes `AsyncIterable`; {ONLY_DATA}",
     )
 
 
