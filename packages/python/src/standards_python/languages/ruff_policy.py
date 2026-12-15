@@ -1,8 +1,9 @@
 from ast import Attribute, Call, Import, ImportFrom, Name, parse, walk
+from itertools import islice
 from pathlib import Path, PurePosixPath
 from typing import Final, final
-lazy from ast import Module
-lazy from collections.abc import Mapping, Sequence
+lazy from ast import Module, expr
+lazy from collections.abc import Iterator, Mapping, Sequence
 
 from checks.languages.judging import texts
 from librarian.shell.infrastructure.python_sources import MissingTypeStubsError
@@ -16,6 +17,7 @@ from std.record import record
 from std.result import Err, Ok, Result
 from std.schema import Malformed
 lazy from checks.plan.declaration import Context
+lazy from std.collections import OrderedSet
 
 from standards_python.languages.sourced import (
     PYPROJECT,
@@ -81,26 +83,30 @@ def banned_api(item: RuffViolation) -> str:
     if item.code != BANNED_API:
         return ""
     name, _, _ = item.message.removeprefix("`").partition("` is banned:")
-    return name.partition(".")[0]
+    return top_of(name)
 
 
 def retained_api(item: RuffViolation, *, policy: ApiPolicy) -> bool:
-    if item.code != BANNED_API:
-        return True
-    if banned_api(item) in MECHANISMS:
-        return policy.role != "runtime"
-    return item.path not in policy.shell
+    return item.code != BANNED_API or (
+        policy.role != "runtime"
+        if banned_api(item) in MECHANISMS
+        else item.path not in policy.shell
+    )
 
 
-def offset(item: RuffViolation, *, lines: Sequence[str]) -> Point | None:
-    row, column = item.line, item.column
-    if row is None or column is None or column < 1 or not 0 < row <= len(lines):
-        return None
-    return row, len(lines[row - 1][: column - 1].encode())
+def offset(item: RuffViolation, *, lines: Mapping[int, str]) -> Point | None:
+    match item.line, item.column:
+        case int() as row, int() as column if (
+            column > 0 and (line := lines.get(row)) is not None
+        ):
+            prefix = "".join(islice(line, column - 1))
+            return row, len(prefix.encode())
+        case _:
+            return None
 
 
 def pickle_imports(
-    tree: FrozenList[Import | ImportFrom],
+    tree: Sequence[Import | ImportFrom],
 ) -> FrozenList[PickleImport]:
     return FrozenList(
         PickleImport(
@@ -123,13 +129,13 @@ def matching_import(
     item: RuffViolation,
     *,
     imports: Sequence[PickleImport],
-    lines: Sequence[str],
+    lines: Mapping[int, str],
 ) -> PickleImport | None:
     point = offset(item, lines=lines)
-    if point is None:
-        return None
-    return next(
-        (node for node in imports if node.start <= point < node.end), None
+    return (
+        next((node for node in imports if node.start <= point < node.end), None)
+        if point is not None
+        else None
     )
 
 
@@ -147,12 +153,25 @@ def serializer_bindings(tree: Module) -> FrozenOrderedSet[str]:
     )
 
 
+def candidate_references(
+    tree: Module,
+    *,
+    positions: OrderedSet[Point],
+) -> Iterator[tuple[Point, expr]]:
+    return (
+        (point, node.func if isinstance(node, Call) else node)
+        for node in walk(tree)
+        if isinstance(node, Name | Attribute | Call)
+        and (point := (node.lineno, node.col_offset)) in positions
+    )
+
+
 def pickle_references(
     tree: Module,
     *,
     path: PurePosixPath,
     root: Path,
-    positions: FrozenOrderedSet[Point],
+    positions: OrderedSet[Point],
 ) -> FrozenOrderedSet[Point]:
     if not positions:
         return FrozenOrderedSet()
@@ -161,14 +180,15 @@ def pickle_references(
     except MissingTypeStubsError:
         return FrozenOrderedSet()
     bindings = serializer_bindings(tree)
+    subjects = (
+        (point, subject)
+        for point, subject in candidate_references(tree, positions=positions)
+        if top_of(dotted(subject) or "") in bindings
+    )
     return FrozenOrderedSet(
         point
-        for node in walk(tree)
-        if isinstance(node, Name | Attribute | Call)
-        and (point := (node.lineno, node.col_offset)) in positions
-        for subject in (node.func if isinstance(node, Call) else node,)
-        if top_of(dotted(subject) or "") in bindings
-        and (symbol := resolved.resolve(subject)) is not None
+        for point, subject in subjects
+        if (symbol := resolved.resolve(subject)) is not None
         and symbol.module in SERIALIZERS
     )
 
@@ -199,7 +219,7 @@ def excluded_security(
             node for node in walk(tree) if isinstance(node, Import | ImportFrom)
         )
     )
-    lines = FrozenList(text.splitlines())
+    lines = FrozenOrderedDict(enumerate(text.splitlines(), start=1))
     banned = FrozenOrderedDict(
         (point, module)
         for item in findings
@@ -210,12 +230,15 @@ def excluded_security(
         tree,
         path=path,
         root=root,
-        positions=FrozenOrderedSet(
-            point
-            for item in findings
+        positions=(
+            FrozenOrderedSet(
+                point
+                for item in findings
+                if item.code == PICKLE_USE
+                and (point := offset(item, lines=lines)) is not None
+            )
             if role == "runtime"
-            and item.code == PICKLE_USE
-            and (point := offset(item, lines=lines)) is not None
+            else FrozenOrderedSet()
         ),
     )
     return FrozenOrderedSet(

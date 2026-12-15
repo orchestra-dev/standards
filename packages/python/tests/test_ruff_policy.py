@@ -79,19 +79,18 @@ def diagnostics(path: PurePosixPath) -> FrozenList[RuffViolation]:
 
 
 @pytest.mark.parametrize(
-    ("location", "role", "allowed"),
+    ("location", "role"),
     FrozenList((
-        ("src/app/api.py", None, ()),
-        ("tests/test_api.py", None, ()),
-        ("src/app/shell.py", None, (("TID251", 6, 20),)),
-        ("src/app/api.py", "runtime", ()),
-        ("src/app/shell.py", "runtime", (("TID251", 6, 20),)),
+        ("src/app/api.py", None),
+        ("tests/test_api.py", None),
+        ("src/app/shell.py", None),
+        ("src/app/api.py", "runtime"),
+        ("src/app/shell.py", "runtime"),
     )),
 )
 def test_copy_policy_keeps_other_lint(
     location: str,
     role: ProjectRole | None,
-    allowed: tuple[tuple[str, int, int], ...],
     tmp_path: Path,
 ) -> None:
     path = PurePosixPath(location)
@@ -108,10 +107,9 @@ def test_copy_policy_keeps_other_lint(
         sources=FrozenOrderedDict.of({path: SOURCE}),
         deduplicate=True,
     )
-    omitted = (("S403", 1, 8), ("S403", 2, 6), *allowed)
-    if role == "runtime":
-        omitted = (
-            *omitted,
+    shell_omissions = (("TID251", 6, 20),) if shell else ()
+    runtime_omissions = (
+        (
             ("TID251", 1, 8),
             ("TID251", 2, 1),
             ("TID251", 3, 1),
@@ -119,6 +117,15 @@ def test_copy_policy_keeps_other_lint(
             ("S301", 8, 1),
             ("S301", 9, 1),
         )
+        if role == "runtime"
+        else ()
+    )
+    omitted = (
+        ("S403", 1, 8),
+        ("S403", 2, 6),
+        *shell_omissions,
+        *runtime_omissions,
+    )
     assert found == FrozenList(
         item
         for item in original

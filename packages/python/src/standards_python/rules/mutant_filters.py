@@ -83,7 +83,12 @@ def original_of(name: str) -> str:
 
 
 def renamed(function: Function) -> str:
-    renamed = type(function)(
+    constructor = (
+        AsyncFunctionDef
+        if isinstance(function, AsyncFunctionDef)
+        else FunctionDef
+    )
+    renamed = constructor(
         name=COMPILED_NAME,
         args=function.args,
         body=function.body,
