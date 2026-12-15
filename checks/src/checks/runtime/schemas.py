@@ -5,7 +5,7 @@ lazy from collections.abc import Callable, Sequence
 from std.collections import FrozenOrderedDict
 from std.decode import decoded_json, decoded_toml
 from std.result import Err, Result
-from std.schema import JsonValue, Malformed
+from std.schema import FrozenJsonValue, Malformed
 
 from checks.base.ast_grep import AST_GREP_RECORD, ITEM_RECORD
 from checks.base.exceptions import EXCEPTION_DOCUMENT, RULE_DEFINITION
@@ -102,6 +102,11 @@ decode_package: Final[Decode[PackageManifest]] = payload(
     payload=PackageDocument,
     into=payloads.package_manifest,
 )
+decode_table: Final[Decode[FrozenOrderedDict[str, FrozenJsonValue]]] = payload(
+    "json",
+    payload=dict[str, FrozenJsonValue],
+    into=FrozenOrderedDict.of,
+)
 DECODERS: Final[Decoders] = FrozenOrderedDict((
     declared(
         ACTIONLINT_ERROR,
@@ -126,7 +131,7 @@ DECODERS: Final[Decoders] = FrozenOrderedDict((
     declared(EXCEPTION_DOCUMENT, decode=decode_exceptions),
     declared(
         JSON_TABLE,
-        decode=unconverted("json", payload=dict[str, JsonValue]),
+        decode=decode_table,
     ),
     declared(
         RULE_DEFINITION,
