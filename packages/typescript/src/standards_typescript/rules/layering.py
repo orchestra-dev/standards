@@ -15,6 +15,8 @@ from std.collections import (
     FrozenList,
     FrozenOrderedDict,
     FrozenOrderedSet,
+    OrderedMapping,
+    OrderedSequence,
     OrderedSet,
 )
 from std.record import record
@@ -308,7 +310,7 @@ def tooling(file: str) -> bool:
     )
 
 
-def code(files: Iterable[str]) -> FrozenList[str]:
+def code(files: Iterable[str]) -> OrderedSequence[str]:
     return FrozenList(file for file in files if not tooling(file))
 
 
@@ -783,7 +785,7 @@ def adjusted(
     packages: ReadableSequence[Package],
     exceptions: Exceptions,
     texts: ReadableMapping[str, str],
-) -> FrozenOrderedDict[FileRules, FrozenList[str]]:
+) -> OrderedMapping[FileRules, FrozenList[str]]:
     policies = FrozenList(
         (
             FileRules(
