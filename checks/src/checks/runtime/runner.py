@@ -117,6 +117,7 @@ from checks.runtime.units import (
     opened,
     recalled,
     refreshed,
+    shipped_version,
     standings,
     test_scopes,
     version_of,
@@ -248,6 +249,7 @@ class Reached:
     checking: Checking
     scopes: FrozenList[Scoped]
     result: type[LanguageCheckResult | CommandCheckResult]
+    shipped_version: str | None = None
 
 
 @final
@@ -314,7 +316,11 @@ def checking_of(check: Check, *, session: Session, language: str) -> Checking:
         units=check.units,
         checkers=check.checkers,
         version=version_of(versions, outside=outside),
-        shipped=Shipped(paths=check.shipped, home=home, root=root),
+        shipped=(
+            Shipped(paths=check.shipped, home=home, root=root)
+            if check.shipped
+            else None
+        ),
         outside=outside is not None,
         side=check.side,
         test_inputs=session.test_inputs if check.name == "test" else None,
@@ -707,12 +713,29 @@ def remembered(
             checking=reached.checking,
             batch=after,
         )
+    changed_shipment = (
+        reached.shipped_version is not None
+        and reached.shipped_version
+        != shipped_version(reached.checking, keys=fresh.keys)
+    )
     # New recordings can discover dependencies, so compare all keyed files.
-    if (
+    if changed_shipment or (
         isinstance(reached.checking.units.grain, PerCase | PerTest)
         and library.keys.session.files != fresh.keys.session.files
     ):
-        return replace(state, library=fresh, indexing=indexing)
+        message = (
+            (
+                "shipped test inputs changed during the run; fix: restore them and rerun",
+            )
+            if changed_shipment
+            else ()
+        )
+        return replace(
+            state,
+            library=fresh,
+            errors=state.errors + FrozenList(message),
+            indexing=indexing,
+        )
     passing = status_name(declared_status(ran.verdict)) in PASSING
     outcomes = observed(
         Observing(
@@ -1005,6 +1028,14 @@ def batch_checked(
     remaining = (
         deadline - session.host.clock() if deadline is not None else budget
     )
+    checking = batching.checking
+    shipment = (
+        shipped_version(checking, keys=state.library.keys)
+        if state.library is not None
+        and checking.shipped is not None
+        and isinstance(checking.units.grain, PerCase | PerTest)
+        else None
+    )
     ran = budgeted(
         session,
         budget=min(budget, remaining),
@@ -1036,6 +1067,7 @@ def batch_checked(
         checking=batching.checking,
         scopes=FrozenList(scopes),
         result=LanguageCheckResult,
+        shipped_version=shipment,
     )
     tracked = (
         mutation_timed(

@@ -1316,6 +1316,34 @@ def write_tested(project: Path) -> None:
     write(project / "tests/helpers.py", text="VALUE = 1\n")
 
 
+def test_a_test_pass_is_not_written_after_a_shipped_input_changes(
+    work: Path,
+) -> None:
+    write_tested(work / "project")
+    profile = work / "home" / "runtime.toml"
+    unstaged(profile, text="threshold = 7\n")
+
+    def tested(_: Context, *, selected: Sequence[str]) -> Verdict:
+        assert selected
+        unstaged(profile, text="threshold = 8\n")
+        return Verdict(status=Passed())
+
+    tests = Check(
+        name="test",
+        run=tested,
+        units=Units(grain=PerCase(files=Matching(wanted=collected_module))),
+        checkers=FrozenList(),
+        shipped=FrozenList((str(profile),)),
+    )
+    ran = run_fake(work, fake=(tests,))
+    assert ran.run.status == "error"
+    assert ran.run.errors == [
+        "shipped test inputs changed during the run; fix: restore them and rerun"
+    ]
+    verify = Selection(mode="verify")
+    assert run_fake(work, fake=(tests,), selection=verify).status == 1
+
+
 def test_runs_hand_the_step_only_their_stale_test_files(work: Path) -> None:
     project = work / "project"
     write_tested(project)
