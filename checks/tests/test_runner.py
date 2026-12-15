@@ -9,7 +9,7 @@ lazy from collections.abc import Mapping, Sequence
 import pygit2
 import pytest
 from librarian.core import units
-from librarian.core.keys import Key, Version
+from librarian.core.keys import Version
 from librarian.core.selection import Named, UnknownName
 from librarian.core.symbols import Name, QualName
 from standards_testkit.fakes import ABSENT, PASS, Spy, Told, check
@@ -1967,9 +1967,6 @@ def test_a_finding_without_a_path_fails_every_unit_and_says_why(
 
 @pytest.mark.parametrize("missing", FrozenList((True, False)))
 def test_a_unit_without_a_key_reports_the_cause(*, missing: bool) -> None:
-    def combined(unit: units.Unit, *, reads: Sequence[Key]) -> Key:
-        return Key(f"{unit.check.tool.name}:{','.join(reads)}")
-
     unknown = UnknownName(
         name=Named(
             module="checker",
@@ -1997,7 +1994,6 @@ def test_a_unit_without_a_key_reports_the_cause(*, missing: bool) -> None:
         scope,
         check="python lint",
         keys=keys,
-        combine=combined,
     )
     cause = (
         "librarian returned no key"
