@@ -422,15 +422,20 @@ def workflow_step(step: Step) -> WorkflowStep:
     return WorkflowStep(run=step.get("run"), shell=step.get("shell"))
 
 
+def workflow_condition(job: Job) -> str | LiteralCondition | None:
+    match job.get("if"):
+        case True:
+            return LiteralCondition.ENABLED
+        case False:
+            return LiteralCondition.DISABLED
+        case expression:
+            return expression
+
+
 def workflow_job(job: Job) -> WorkflowJob:
-    condition = job.get("if")
-    if isinstance(condition, bool):
-        condition = (
-            LiteralCondition.ENABLED if condition else LiteralCondition.DISABLED
-        )
     return WorkflowJob(
         name=job.get("name"),
-        condition=condition,
+        condition=workflow_condition(job),
         shell=default_shell(job.get("defaults")),
         steps=FrozenList(map(workflow_step, job.get("steps", ()))),
     )
