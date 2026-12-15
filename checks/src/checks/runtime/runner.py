@@ -5,7 +5,7 @@ from math import ceil
 from os import pathsep
 from pathlib import Path
 from typing import Final, Protocol, assert_never, final
-lazy from collections.abc import Callable, Iterable
+lazy from collections.abc import Callable, Iterable, Iterator
 
 from librarian.core.collection import Miscollected
 from librarian.core.declarations import Misdeclared
@@ -377,9 +377,9 @@ def growing_of(
     )
 
 
-def checkings_of(session: Session, *, project: Project) -> FrozenList[Checking]:
+def checkings_of(session: Session, *, project: Project) -> Iterator[Checking]:
     language = project.language
-    return FrozenList(
+    yield from (
         checking_of(check, session=session, language=language)
         for check in session.declared.checks
         if not isinstance(check.run, Verdict)
@@ -728,7 +728,7 @@ def remembered(
     return replace(
         state,
         library=fresh,
-        written=state.written + kept,
+        written=FrozenList((*state.written, *kept)),
         indexing=indexing,
     )
 
@@ -793,7 +793,7 @@ def charged_of(state: State, *, reached: Reached, ran: Ran) -> Ran:
                     Observing(
                         grain=reached.checking.units.grain,
                         verdict=ran.verdict,
-                        ran=stale_in(reached.scopes),
+                        ran=FrozenList(stale_in(reached.scopes)),
                         after=FrozenList(),
                     ),
                     keys=keys,
@@ -804,12 +804,12 @@ def charged_of(state: State, *, reached: Reached, ran: Ran) -> Ran:
             return ran
 
 
-def standings_of(state: State, *, check: str) -> FrozenList[Standing] | None:
+def standings_of(state: State, *, check: str) -> Iterator[Standing] | None:
     library = state.library
     if library is None:
         return None
     found = standings(state.units.get(check, FrozenList()), keys=library.keys)
-    return FrozenList(
+    return (
         replace(
             each,
             findings=FrozenList(
@@ -823,10 +823,8 @@ def standings_of(state: State, *, check: str) -> FrozenList[Standing] | None:
     )
 
 
-def stale_in(scopes: Iterable[Scoped]) -> FrozenList[Keyed]:
-    return FrozenList(
-        scoped.keyed for scoped in scopes if scoped.keyed is not None
-    )
+def stale_in(scopes: Iterable[Scoped]) -> Iterator[Keyed]:
+    yield from (scoped.keyed for scoped in scopes if scoped.keyed is not None)
 
 
 def chosen_of(
@@ -838,16 +836,18 @@ def chosen_of(
     match check.units.grain, state.library:
         case PerCase() | PerTest(), Opened(part=part):
             named = test_scopes(stale_in(scopes), part=part)
-            return Chosen(selected=FrozenList(named), scopes=named)
+            return Chosen(
+                selected=FrozenList(named), scopes=FrozenOrderedDict.of(named)
+            )
         case PerRule(), Opened(part=part):
             return Chosen(selected=file_ids(stale_in(scopes), part=part))
         case PerCase() | PerTest() | PerRule(), _:
             return Chosen(selected=FrozenList())
         case PerMutant(), Opened(part=part) as library:
-            found = stale_in(scopes)
+            found = FrozenList(stale_in(scopes))
             return Chosen(
                 selected=FrozenList(),
-                definitions=definitions_in(found, part=part),
+                definitions=FrozenList(definitions_in(found, part=part)),
                 plan_mutations=partial(
                     plan_mutations,
                     library=library,
@@ -914,16 +914,14 @@ def rekeyed(session: Session, *, state: State, checking: Checking) -> State:
             return state
 
 
-def check_standings(
-    state: State, *, check: Check
-) -> FrozenList[Standing] | None:
+def check_standings(state: State, *, check: Check) -> Iterator[Standing] | None:
     name = check_name(state.project.language, check=check.name)
     if (
         state.library is not None
         and isinstance(check.run, PerDefinition)
         and check.run.exact_mutations
     ):
-        return FrozenList(
+        return (
             Standing(keyed=each, outcome=None)
             for each in state.units.get(name, FrozenList())
         )
@@ -1298,7 +1296,7 @@ def initial(
     indexing = indexed(session, before=Indexing(), started=opening)
     match found:
         case Opened() as library:
-            every = checkings_of(session, project=project)
+            every = FrozenList(checkings_of(session, project=project))
             batch: Batch = keyed(
                 chosen_checkings(session, project=project, every=every),
                 growing=growing_of(session, library=library, checkings=every),

@@ -1,11 +1,12 @@
 from pathlib import Path
 from typing import Final
-lazy from collections.abc import Iterable
+lazy from collections.abc import Iterable, Iterator
 
 import pygit2
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.result import Err, Ok, Result
 lazy from pygit2.enums import FileMode, FileStatus, RepositoryOpenFlag
+lazy from std.collections import OrderedMapping
 
 from checks.base.git_index import Entry, GitFailure, Snapshot, path_bytes
 from checks.runtime.process import run
@@ -99,11 +100,11 @@ def entry(item: pygit2.IndexEntry, *, stage: int = 0) -> Entry:
 
 
 def unmerged(index: pygit2.Index) -> FrozenList[Entry]:
-    return conflicted(index.conflicts)
+    return FrozenList(conflicted(index.conflicts))
 
 
-def conflicted(conflicts: Iterable[Sides] | None) -> FrozenList[Entry]:
-    return FrozenList(
+def conflicted(conflicts: Iterable[Sides] | None) -> Iterator[Entry]:
+    yield from (
         entry(side, stage=stage)
         for conflict in conflicts or ()
         for stage, side in enumerate(conflict, start=1)
@@ -130,8 +131,8 @@ def staged(
     )
 
 
-def untracked_repositories(repo: Repository) -> FrozenList[str]:
-    return FrozenList(
+def untracked_repositories(repo: Repository) -> Iterator[str]:
+    yield from (
         path.removesuffix("/")
         for path, status in repo.status(untracked_files="all").items()
         if status == FileStatus.WT_NEW and path.endswith("/")
@@ -218,8 +219,8 @@ def tree_of(
     return str(repo.revparse_single(f"{whole}:{folder}").id)
 
 
-def ignored(repo: Repository, *, tracked: Iterable[Entry]) -> FrozenList[str]:
-    return FrozenList(
+def ignored(repo: Repository, *, tracked: Iterable[Entry]) -> Iterator[str]:
+    yield from (
         path
         for path in FrozenOrderedSet(listed.path for listed in tracked)
         if repo.path_is_ignored(path)
@@ -247,7 +248,7 @@ def snapshot(directory: str) -> Result[Snapshot, GitFailure]:
             tree=tree_of(repo, whole=whole, worktree=worktree, prefix=prefix),
             index=before,
             worktree=worktree,
-            ignored=ignored(repo, tracked=before),
+            ignored=FrozenList(ignored(repo, tracked=before)),
         ),
     )
 
@@ -259,7 +260,7 @@ def worktree(directory: str) -> Result[Snapshot, GitFailure]:
         return Err(GitFailure(message=str(failure)))
 
 
-def headed(blobs: Iterable[tuple[str, bytes]]) -> FrozenOrderedDict[str, str]:
+def headed(blobs: Iterable[tuple[str, bytes]]) -> OrderedMapping[str, str]:
     return FrozenOrderedDict(
         (path, first.decode(errors="replace"))
         for path, data in blobs
@@ -272,7 +273,7 @@ def shebangs(
     root: str,
     *,
     among: Iterable[Entry],
-) -> Result[FrozenOrderedDict[str, str], GitFailure]:
+) -> Result[OrderedMapping[str, str], GitFailure]:
     repo = repository(root)
     if isinstance(repo, Err):
         return Err(repo.error)

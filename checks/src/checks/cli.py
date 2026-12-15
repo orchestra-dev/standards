@@ -603,7 +603,7 @@ def main() -> int:
         environment=FrozenOrderedDict.of(os.environ),
         tools=SUBPROCESSES,
         home=standards(),
-        languages=languages(),
+        languages=FrozenOrderedDict.of(languages()),
         clock=monotonic,
         write=told,
         tell=sys.stderr.write,

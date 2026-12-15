@@ -420,10 +420,10 @@ def unproven(
 
 
 def standings_for(
-    standings: ReadableMapping[str, ReadableSequence[Standing]] | None,
+    standings: ReadableMapping[str, Iterable[Standing]] | None,
     *,
     name: str,
-) -> ReadableSequence[Standing] | None:
+) -> Iterable[Standing] | None:
     return standings.get(name, ()) if standings is not None else None
 
 
@@ -432,7 +432,7 @@ def plan(
     *,
     project: Project,
     checks: ReadableSequence[Check],
-    standings: ReadableMapping[str, ReadableSequence[Standing]] | None,
+    standings: ReadableMapping[str, Iterable[Standing]] | None,
 ) -> Plan:
     errors = selection_errors(selection, project=project, checks=checks)
     if errors:
