@@ -1,3 +1,4 @@
+from dataclasses import replace
 from typing import Final, final
 lazy from collections.abc import Sequence
 lazy from pathlib import Path
@@ -391,10 +392,15 @@ def crate_findings(tmp_path_factory: pytest.TempPathFactory) -> FrozenList[str]:
         "-m",
         "cases",
     )
+    given = real(project, tools=SUBPROCESSES)
+    environment = given.environment | FrozenOrderedDict.of({
+        "CARGO_INCREMENTAL": "1",
+        "RUSTC_WRAPPER": "",
+    })
     verdict = checked(
         "rust",
         check="lint",
-        given=real(project, tools=SUBPROCESSES),
+        given=replace(given, environment=environment),
     )
     return FrozenList(
         f"{found.path}:{found.line}: {found.rule}" for found in verdict.findings
