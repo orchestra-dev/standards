@@ -349,7 +349,7 @@ EXAMPLE: Final = FrozenOrderedDict.of({
     PYPROJECT: TALLY,
     "src/tally/__init__.py": "",
     "src/tally/__main__.py": (
-        'from tally.shell import main\n\nif __name__ == "__main__":\n    main()\n'
+        'from tally.shell import main\n\nif __name__ == "__main__":\n    raise SystemExit(main())\n'
     ),
     CORE: HEAD,
     SHELL: TALLY_SHELL,

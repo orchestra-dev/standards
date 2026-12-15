@@ -119,6 +119,7 @@ STATIC: Final = (
     "purity",
     "structure",
     "guarded-vendor-calls",
+    "cli-main",
     "unused",
     "unused-tests",
     "imports",

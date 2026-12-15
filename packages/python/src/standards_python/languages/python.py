@@ -135,6 +135,7 @@ from standards_python.languages.sourced import (
     PYPROJECT,
     SourceJudge,
     checked,
+    cli_main_judged,
     declared_exceptions,
     indexed,
     pyproject_at,
@@ -156,6 +157,7 @@ from standards_python.languages.workspace import (
 from standards_python.rules import (
     banned,
     bool_rules,
+    cli_main,
     collection_returns,
     direct_io,
     enum_rules,
@@ -175,6 +177,7 @@ from standards_python.rules import (
     vulture,
 )
 from standards_python.rules.catalog import (
+    CLI_MAIN,
     DIRECT_IO,
     GUARDED_VENDOR_CALLS,
     PYTHON_CODE,
@@ -1829,6 +1832,9 @@ def rules(context: Context) -> FrozenOrderedDict[str, Rule[SourceJudge]]:
             judge=guarded_calls,
             units=units.guarded(context),
         ),
+        CLI_MAIN: Rule[SourceJudge](
+            judge=cli_main_judged, units=units.CLI_MAIN
+        ),
         "unused": Rule[SourceJudge](
             judge=partial(vultured, side="sources"),
             units=units.UNUSED,
@@ -1958,6 +1964,7 @@ GUIDED: Final = FrozenOrderedDict.of({
     **enum_rules.GUIDANCE,
     **module_sentinels.GUIDANCE,
     **collection_returns.GUIDANCE,
+    CLI_MAIN: cli_main.GUIDE,
     **immutability.GUIDANCE,
     **record_fields.GUIDANCE,
     **specialise.GUIDANCE,

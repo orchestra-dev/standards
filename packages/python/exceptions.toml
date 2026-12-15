@@ -173,3 +173,13 @@ names = [
     "trusted_sources",
 ]
 reason = "Workspace discovery reads manifests and resolves dependency roots during synchronous planning."
+
+[[exception]]
+path = "src/standards_python/languages/mutmut_prepare.py"
+rule = "cli-main"
+reason = "The mutation check runs this script by path in the target project's environment, which may lack the Standards packages."
+
+[[exception]]
+path = "src/standards_python/languages/mutmut_runner.py"
+rule = "cli-main"
+reason = "The mutation check runs this script by path in the target project's environment, which may lack the Standards packages."

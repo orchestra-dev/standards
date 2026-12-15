@@ -16,6 +16,7 @@ from checks.base.sides import Files
 from std.collections import FrozenList, FrozenOrderedSet, Membership
 
 GUARDED_VENDOR_CALLS: Final = "guarded-vendor-calls"
+CLI_MAIN: Final = RuleId("cli-main")
 DIRECT_IO: Final = RuleId("direct-io")
 BOOL_FIELD: Final = RuleId("bool-field")
 BOOL_PARAMETER: Final = RuleId("bool-parameter")
@@ -57,7 +58,10 @@ def python_rule_is_known(rule: str, *, defined: Membership[RuleKey]) -> bool:
     match read_python_key(rule):
         case StructureKey(code=code):
             return code in STRUCTURE_CODES
-        case RuleKey(rule_id=rule_id) if rule_id == GUARDED_VENDOR_CALLS:
+        case RuleKey(rule_id=rule_id) if rule_id in {
+            GUARDED_VENDOR_CALLS,
+            CLI_MAIN,
+        }:
             return True
         case RuleKey() as key:
             return (
@@ -94,6 +98,10 @@ PYTHON_RULES: Final = catalog(
             statement=(
                 "A shell function declares the vendor exceptions it handles."
             ),
+        ),
+        Rule(
+            kind=CLI_MAIN,
+            statement="Each Python program starts in its package's __main__.py.",
         ),
         RULE_FAMILY,
         Family(

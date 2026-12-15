@@ -65,7 +65,7 @@ names = ["digest_at", "read", "tree_entry", "tree_hash"]
 reason = "The synchronous key builder inspects the files and directory entries that contribute to a key."
 
 [[exception]]
-path = "src/checks/runtime/merge_group_outcomes.py"
+path = "src/checks/runtime/merge_group_outcomes/program.py"
 rule = "direct-io"
 names = ["resolve", "write_scope"]
 reason = "The merge-group entry point resolves its checkout and writes the GitHub Actions output."
@@ -101,7 +101,7 @@ names = ["checked_commit"]
 reason = "The proof reader resolves the checked-out tree before deciding whether a pass applies."
 
 [[exception]]
-path = "src/checks/runtime/reconcile_outcomes.py"
+path = "src/checks/runtime/reconcile_outcomes/program.py"
 rule = "direct-io"
 names = ["historical_project", "main", "plan_main", "plan_merge"]
 reason = "The retention command prepares historical checkouts and writes its result at the CLI boundary."
