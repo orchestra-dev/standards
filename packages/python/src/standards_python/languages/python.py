@@ -1438,13 +1438,6 @@ def rule_scans(
     ))
 
 
-@final
-@record
-class BannedPolicy:
-    role: pyproject.ProjectRole | None
-    shell: FrozenOrderedSet[str]
-
-
 def scanned(
     context: Context,
     *,
@@ -1476,7 +1469,10 @@ def scanned(
             report=report,
             files=chosen,
             owned=FrozenList(FrozenOrderedSet(map(package_of, files))),
-            policy=BannedPolicy(
+            policy=banned.RuleScope(
+                unchecked=FrozenList(
+                    FrozenOrderedSet(files) - FrozenOrderedSet(chosen)
+                ),
                 role=role.value,
                 shell=FrozenOrderedSet(
                     purity.shell_paths(loaded.value, paths=chosen)
@@ -1514,7 +1510,7 @@ def banned_judged(
     report: str,
     files: ReadableSequence[str],
     owned: Iterable[str],
-    policy: BannedPolicy,
+    policy: banned.RuleScope,
 ) -> Result[Outcome, Malformed]:
     declared = declared_exceptions(context.project)
     if isinstance(declared, Err):
@@ -1558,7 +1554,7 @@ def banned_judged(
             sources=sources,
             exceptions=declared.value,
             standard=FrozenList((*STANDARD_MODULES, *owned)),
-            role=policy.role,
+            scope=policy,
         ),
     )
 
