@@ -1,6 +1,5 @@
 import sys
-from collections.abc import Callable, Iterable, Iterator
-    Set,
+from collections.abc import Callable, Iterable, Iterator, Set
 from json import dumps
 from os import getpid
 from pathlib import Path
