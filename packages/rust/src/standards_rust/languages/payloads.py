@@ -24,6 +24,7 @@ from standards_rust.rules.cargo import (
     DiagnosticCode,
     DiagnosticSpan,
     DiagnosticTarget,
+    SpanRole,
     StandardsMetadata,
 )
 from standards_rust.rules.clippy import (
@@ -37,11 +38,14 @@ from standards_rust.rules.config import (
     CARGO_MANIFEST,
     MUTANTS_CONFIG,
     NEXTEST_CONFIG,
+    BuildScript,
     CargoConfig,
+    CargoInheritance,
     CargoLints,
     CargoManifest,
     CargoPackageTable,
     CargoTarget,
+    CargoTargetKind,
     CargoWorkspace,
     Dependencies,
     Dependency,
@@ -52,6 +56,9 @@ from standards_rust.rules.config import (
     NextestConfig,
     NextestProfile,
     Publish,
+    PublishPolicy,
+    RetryDeclaration,
+    TargetDiscovery,
 )
 from standards_rust.rules.evidence import (
     FilterMatch,
@@ -82,8 +89,10 @@ from standards_rust.rules.rustdoc import (
     RUSTDOC_ENVELOPE,
     DocumentedItem,
     Effect,
+    FunctionKind,
     FunctionPointer,
     Implementation,
+    ImplementationKind,
     Item,
     ItemId,
     Reference,
@@ -221,7 +230,9 @@ def lints_table(fields: LintsFields) -> CargoLints:
     return CargoLints(
         rust=lint_section(fields.get("rust", EMPTY_MAPPING)),
         clippy=lint_section(fields.get("clippy", EMPTY_MAPPING)),
-        workspace=fields.get("workspace", False),
+        inheritance=CargoInheritance.WORKSPACE
+        if fields.get("workspace", False)
+        else CargoInheritance.LOCAL,
     )
 
 
@@ -231,7 +242,9 @@ def dependency(spec: str | DependencySpec) -> Dependency:
     path = spec.get("path")
     return Dependency(
         path=PurePosixPath(path) if path else None,
-        workspace=spec.get("workspace", False),
+        inheritance=CargoInheritance.WORKSPACE
+        if spec.get("workspace", False)
+        else CargoInheritance.LOCAL,
     )
 
 
@@ -247,12 +260,34 @@ def cargo_target(fields: TargetFields) -> CargoTarget:
         name=fields.get("name"),
         path=PurePosixPath(path) if path is not None else None,
         crate_types=FrozenList(fields.get("crate-type", ())),
-        proc_macro=fields.get("proc-macro", False),
+        kind=CargoTargetKind.PROC_MACRO
+        if fields.get("proc-macro", False)
+        else CargoTargetKind.ORDINARY,
     )
 
 
-def publish(*, value: bool | Sequence[str]) -> Publish:
-    return value if isinstance(value, bool) else FrozenList(value)
+def package_publication(fields: PackageFields) -> Publish | FromWorkspace:
+    value = fields.get("publish", True)
+    match value:
+        case Mapping():
+            return FromWorkspace()
+        case True:
+            return PublishPolicy.UNRESTRICTED
+        case False:
+            return PublishPolicy.DISABLED
+        case _:
+            return FrozenList(value)
+
+
+def workspace_publication(fields: SharedPackageFields) -> Publish:
+    value = fields.get("publish", True)
+    match value:
+        case True:
+            return PublishPolicy.UNRESTRICTED
+        case False:
+            return PublishPolicy.DISABLED
+        case _:
+            return FrozenList(value)
 
 
 def standards_metadata(fields: PackageFields) -> StandardsMetadata | None:
@@ -263,17 +298,30 @@ def standards_metadata(fields: PackageFields) -> StandardsMetadata | None:
     return StandardsMetadata(layer=standards.get("layer"))
 
 
+def build_setting(fields: PackageFields) -> BuildScript | PurePosixPath | None:
+    match fields.get("build"):
+        case True:
+            return BuildScript.DEFAULT
+        case False:
+            return BuildScript.DISABLED
+        case str(path):
+            return PurePosixPath(path)
+        case None:
+            return None
+
+
 def package_table(fields: PackageFields) -> CargoPackageTable:
-    given = fields.get("publish", True)
-    build = fields.get("build")
     return CargoPackageTable(
         name=fields.get("name"),
-        publish=FromWorkspace()
-        if isinstance(given, Mapping)
-        else publish(value=given),
-        build=PurePosixPath(build) if isinstance(build, str) else build,
+        publish=package_publication(fields),
+        build=build_setting(fields),
         automatic=FrozenOrderedDict(
-            (key, value)
+            (
+                key,
+                TargetDiscovery.AUTOMATIC
+                if value
+                else TargetDiscovery.EXPLICIT,
+            )
             for key in AUTOMATIC
             if isinstance(value := fields.get(key), bool)
         ),
@@ -291,7 +339,7 @@ def cargo_workspace(fields: WorkspaceFields) -> CargoWorkspace:
         dependencies=dependency_table(
             fields.get("dependencies", EMPTY_MAPPING),
         ),
-        publish=publish(value=shared.get("publish", True)),
+        publish=workspace_publication(shared),
     )
 
 
@@ -393,16 +441,23 @@ class NextestDocument(TypedDict, total=False, extra_items=TomlValue):
 
 def nextest_profile(fields: NextestProfileFields) -> NextestProfile:
     return NextestProfile(
-        retries="retries" in fields,
+        retries=RetryDeclaration.PRESENT
+        if "retries" in fields
+        else RetryDeclaration.ABSENT,
         overrides=FrozenList(
-            "retries" in entry for entry in fields.get("overrides", ())
+            RetryDeclaration.PRESENT
+            if "retries" in entry
+            else RetryDeclaration.ABSENT
+            for entry in fields.get("overrides", ())
         ),
     )
 
 
 def nextest_config(document: NextestDocument) -> NextestConfig:
     return NextestConfig(
-        retries="retries" in document,
+        retries=RetryDeclaration.PRESENT
+        if "retries" in document
+        else RetryDeclaration.ABSENT,
         profiles=FrozenList(
             map(
                 nextest_profile,
@@ -568,8 +623,10 @@ def implementation(payload: ImplementationPayload) -> Implementation:
         items=FrozenList(
             ItemId(text=str(member)) for member in payload.get("items", ())
         ),
-        skipped=payload.get("is_synthetic", False)
-        or payload.get("blanket_impl") is not None,
+        kind=ImplementationKind.GENERATED
+        if payload.get("is_synthetic", False)
+        or payload.get("blanket_impl") is not None
+        else ImplementationKind.EXPLICIT,
     )
 
 
@@ -605,7 +662,9 @@ def documented_item(
                 line=line
                 if isinstance(line, int) and not isinstance(line, bool)
                 else 0,
-                async_function=is_async(inner),
+                function_kind=FunctionKind.ASYNC
+                if is_async(inner)
+                else FunctionKind.SYNC,
                 effects=found.value,
             ),
         ),
@@ -922,7 +981,9 @@ def artifact(payload: ArtifactPayload) -> Artifact:
 def diagnostic_span(fields: DiagnosticSpanFields) -> DiagnosticSpan:
     return DiagnosticSpan(
         file_name=fields.get("file_name"),
-        is_primary=fields.get("is_primary"),
+        role=SpanRole.PRIMARY
+        if fields.get("is_primary")
+        else SpanRole.SECONDARY,
         line_start=fields.get("line_start"),
     )
 

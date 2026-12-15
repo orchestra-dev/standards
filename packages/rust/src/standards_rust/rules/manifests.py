@@ -21,14 +21,19 @@ from standards_rust.rules.cargo import (
     TargetPayload,
 )
 from standards_rust.rules.config import (
+    BuildScript,
+    CargoInheritance,
     CargoManifest,
     CargoPackageTable,
     CargoTarget,
+    CargoTargetKind,
     CargoWorkspace,
     Dependencies,
     Dependency,
     FromWorkspace,
     Publish,
+    PublishPolicy,
+    TargetDiscovery,
 )
 
 MANIFEST: Final = "Cargo.toml"
@@ -99,7 +104,7 @@ def discovered(
 
 
 def kinds(target: CargoTarget, *, default: str) -> FrozenList[str]:
-    if target.proc_macro:
+    if target.kind is CargoTargetKind.PROC_MACRO:
         return FrozenList(("proc-macro",))
     return target.crate_types or FrozenList((default,))
 
@@ -113,8 +118,10 @@ class Target:
 
 
 def library(name: str, *, member: Member) -> Iterator[Target]:
-    automatic = package_of(member.manifest).automatic.get("autolib", True)
-    found = automatic and LIBRARY in member.files
+    automatic = package_of(member.manifest).automatic.get(
+        "autolib", TargetDiscovery.AUTOMATIC
+    )
+    found = automatic is TargetDiscovery.AUTOMATIC and LIBRARY in member.files
     table = member.manifest.lib or (CargoTarget() if found else None)
     if table is not None:
         yield Target(
@@ -141,7 +148,8 @@ def automatic(
     ))
     return (
         found
-        if package.automatic.get(section.auto, True)
+        if package.automatic.get(section.auto, TargetDiscovery.AUTOMATIC)
+        is TargetDiscovery.AUTOMATIC
         else FrozenOrderedDict()
     )
 
@@ -179,8 +187,13 @@ def declared(
 
 def build_script(member: Member) -> Iterator[Target]:
     build = package_of(member.manifest).build
-    given = build if build is not None else BUILD in member.files
-    if script := BUILD if given is True else given:
+    script = (
+        BUILD
+        if build is BuildScript.DEFAULT
+        or (build is None and BUILD in member.files)
+        else build
+    )
+    if isinstance(script, PurePosixPath):
         yield Target(
             name="build-script-build",
             path=script,
@@ -219,7 +232,7 @@ def dependency_paths(
     spec: Dependency,
     shared: Dependencies,
 ) -> Iterator[PurePosixPath]:
-    if not spec.workspace:
+    if spec.inheritance is CargoInheritance.LOCAL:
         yield from located(folder, spec=spec)
     elif (workspace_spec := shared.get(name)) is not None:
         yield from located(root, spec=workspace_spec)
@@ -254,9 +267,9 @@ def published(
     chosen: Publish = (
         workspace.publish if isinstance(value, FromWorkspace) else value
     )
-    if chosen is True:
+    if chosen is PublishPolicy.UNRESTRICTED:
         return None
-    return () if chosen is False else chosen
+    return () if chosen is PublishPolicy.DISABLED else chosen
 
 
 def standards_of(package: CargoPackageTable) -> PackageMetadata | None:

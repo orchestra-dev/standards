@@ -20,6 +20,7 @@ from standards_rust.rules.cargo import CargoMetadata, is_library
 from standards_rust.rules.catalog import API
 from standards_rust.rules.rustdoc import (
     Crate,
+    FunctionKind,
     FunctionPointer,
     Item,
     TraitObject,
@@ -27,6 +28,7 @@ from standards_rust.rules.rustdoc import (
     crate_wanted,
     read_crate,
 )
+from standards_rust.rules.verdicts import RunCompletion
 
 ALLOWED: Final = FrozenOrderedSet((
     "core::borrow::Borrow",
@@ -86,7 +88,7 @@ class Finding:
 
 
 def problems(item: Item, *, crate: Crate) -> Iterator[str]:
-    if item.async_function:
+    if item.function_kind is FunctionKind.ASYNC:
         yield "is async"
     for effect in item.effects:
         match effect:
@@ -158,7 +160,7 @@ def run(
     *,
     exceptions: Exceptions,
     records: Records,
-    completed: bool,
+    completed: RunCompletion,
 ) -> Result[Outcome, Malformed]:
     read = collected(
         read_crate(document, records=records) for document in documented
@@ -182,7 +184,7 @@ def run(
             ),
             rule=API,
         )
-        if completed
+        if completed is RunCompletion.COMPLETE
         and crates
         and all(isinstance(crate, Crate) for crate in crates)
         else FrozenList()

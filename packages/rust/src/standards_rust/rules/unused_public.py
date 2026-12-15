@@ -27,8 +27,13 @@ lazy from checks.base.exceptions import Exceptions
 
 from standards_rust.rules import scip
 from standards_rust.rules.catalog import UNUSED_PUBLIC
-from standards_rust.rules.public_items import PublicItem, UnreadDocument
+from standards_rust.rules.public_items import (
+    MemberKind,
+    PublicItem,
+    UnreadDocument,
+)
 from standards_rust.rules.scip import Document, Occurrence, Symbol, base
+from standards_rust.rules.verdicts import RunCompletion
 
 GUIDANCE: Final = FrozenOrderedDict.of({
     RuleId(UNUSED_PUBLIC): Guided(
@@ -83,18 +88,27 @@ class Library:
     items: FrozenList[PublicItem] | UnreadDocument
 
 
+class ReferenceOrigin(Enum):
+    TEST = "test"
+    PRODUCT = "product"
+
+
 @final
 @record
 class Reference:
     package: str
     path: PurePosixPath
-    tested: bool
+    origin: ReferenceOrigin
     occurrence: Occurrence
 
     @property
     def is_use(self) -> bool:
         occurrence = self.occurrence
-        return not (self.tested or occurrence.defines or occurrence.imports)
+        return not (
+            self.origin is ReferenceOrigin.TEST
+            or occurrence.defines
+            or occurrence.imports
+        )
 
 
 type Grouped[K, V] = FrozenOrderedDict[K, FrozenList[V]]
@@ -194,14 +208,18 @@ def document_references(
     roots: Mapping[str, str],
 ) -> Iterator[tuple[str, Reference]]:
     root, package = package_of(roots, path=document.path)
-    tested = in_tests(document.path, root=root)
+    origin = (
+        ReferenceOrigin.TEST
+        if in_tests(document.path, root=root)
+        else ReferenceOrigin.PRODUCT
+    )
     for occurrence in document.occurrences:
         yield (
             occurrence.symbol,
             Reference(
                 package=package,
                 path=document.path,
-                tested=tested,
+                origin=origin,
                 occurrence=occurrence,
             ),
         )
@@ -282,7 +300,7 @@ def owner_matches(item: PublicItem, *, found: Symbol) -> bool:
     implementation = found.implementation
     if implementation is None:
         return not item.owner or found.owner == item.owner
-    if item.trait_item or implementation.trait:
+    if item.kind is MemberKind.TRAIT_ITEM or implementation.trait:
         return False
     if "<" in item.owner:
         return compact(implementation.target) == compact(item.owner)
@@ -352,7 +370,11 @@ def item_references(
     item: PublicItem,
     symbols: Sequence[str],
 ) -> FrozenList[Reference]:
-    through_impls = implemented(space, item=item) if item.trait_item else ()
+    through_impls = (
+        implemented(space, item=item)
+        if item.kind is MemberKind.TRAIT_ITEM
+        else ()
+    )
     return FrozenList(
         reference
         for name in (*symbols, *through_impls)
@@ -368,7 +390,7 @@ def tuple_references(
 ) -> FrozenList[Reference]:
     owners = (
         owner_symbols(space, item=item, package=package)
-        if item.tuple_field
+        if item.kind is MemberKind.TUPLE_FIELD
         else ()
     )
     return FrozenList(
@@ -400,7 +422,7 @@ def use_of(space: Workspace, *, item: PublicItem, package: str) -> Use:
         *item_references(space, item=item, symbols=symbols),
         *tuple_references(space, item=item, package=package),
     )
-    elsewhere = item.trait_item and implemented_elsewhere(
+    elsewhere = item.kind is MemberKind.TRAIT_ITEM and implemented_elsewhere(
         space,
         item=item,
         package=package,
@@ -515,7 +537,7 @@ def run(
     *,
     libraries: Sequence[Library],
     exceptions: Exceptions,
-    completed: bool,
+    completed: RunCompletion,
 ) -> Outcome:
     found = findings(space, libraries=libraries)
     stale = (
@@ -534,7 +556,7 @@ def run(
                 for finding in found
             ),
         )
-        if completed
+        if completed is RunCompletion.COMPLETE
         else FrozenList()
     )
     return reported(

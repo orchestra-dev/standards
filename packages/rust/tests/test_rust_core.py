@@ -17,6 +17,7 @@ from standards_rust.rules.core_crates import (
     run,
     sources_of,
 )
+from standards_rust.rules.verdicts import RunCompletion
 from tests.texts import core_run, read_metadata
 
 ROOT: Final = "C:\\work"
@@ -104,7 +105,7 @@ def core(
     texts: Mapping[str, str],
     files: Sequence[str] = FILES,
     *,
-    completed: bool = False,
+    completed: RunCompletion = RunCompletion.INCOMPLETE,
 ) -> Outcome:
     metadata = read_metadata(texts.get("m.json"))
     found = libraries(metadata)
@@ -298,7 +299,7 @@ def test_a_completed_core_check_reports_a_stale_box_exception() -> None:
         CORE_ROOT: CLEAN,
         "exceptions.toml": entry("core/**/*.rs", rule="box"),
     })
-    completed = core(texts, completed=True)
+    completed = core(texts, completed=RunCompletion.COMPLETE)
     first, *_ = completed.lines
     assert completed.status == 1
     assert "exceptions.toml (core/**/*.rs, box)" in first
@@ -306,7 +307,8 @@ def test_a_completed_core_check_reports_a_stale_box_exception() -> None:
     rc = diagnostic("use of a disallowed type `alloc::rc::Rc`")
     assert (
         core(
-            texts | FrozenOrderedDict.of({"d.jsonl": rc}), completed=True
+            texts | FrozenOrderedDict.of({"d.jsonl": rc}),
+            completed=RunCompletion.COMPLETE,
         ).status
         == 0
     )
@@ -319,4 +321,4 @@ def test_a_completed_core_check_leaves_other_rules_exceptions_alone() -> None:
         CORE_ROOT: CLEAN,
         "exceptions.toml": entry("core/**/*.rs", rule="api"),
     })
-    assert core(texts, completed=True).status == 0
+    assert core(texts, completed=RunCompletion.COMPLETE).status == 0

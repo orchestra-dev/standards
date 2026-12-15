@@ -1,3 +1,4 @@
+from enum import Enum
 from pathlib import PurePosixPath
 from typing import Final, final
 lazy from collections.abc import Container, Mapping
@@ -17,6 +18,16 @@ FORMATS: Final = FrozenOrderedSet((61,))
 @record
 class RustdocEnvelope:
     format_version: int | None = None
+
+
+class FunctionKind(Enum):
+    SYNC = "sync"
+    ASYNC = "async"
+
+
+class ImplementationKind(Enum):
+    EXPLICIT = "explicit"
+    GENERATED = "generated"
 
 
 @final
@@ -59,7 +70,7 @@ class Item:
     name: str
     path: PurePosixPath
     line: int
-    async_function: bool
+    function_kind: FunctionKind
     effects: FrozenList[Effect]
 
 
@@ -68,7 +79,7 @@ class Item:
 class Implementation:
     trait: Reference | None = None
     items: FrozenList[ItemId] = FrozenList()
-    skipped: bool = False
+    kind: ImplementationKind = ImplementationKind.EXPLICIT
 
 
 @final
@@ -92,7 +103,7 @@ def foreign(
     local: Container[ItemId],
 ) -> bool:
     trait = implementation.trait
-    return implementation.skipped or (
+    return implementation.kind is ImplementationKind.GENERATED or (
         trait is not None and trait.id not in local
     )
 
@@ -149,7 +160,10 @@ def crate_wanted(source: str | None, *, records: Records) -> FrozenList[Wanted]:
 
 
 def own_item(item: DocumentedItem) -> bool:
-    return item.crate_id == 0 and not item.implementation.skipped
+    return (
+        item.crate_id == 0
+        and item.implementation.kind is ImplementationKind.EXPLICIT
+    )
 
 
 def read_crate(

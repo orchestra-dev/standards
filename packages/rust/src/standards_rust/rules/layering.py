@@ -9,6 +9,7 @@ from std.result import Err, Ok, Result
 from std.schema import Malformed
 
 from standards_rust.rules.cargo import (
+    CargoLayer,
     CargoPackage,
     MetadataPayload,
     core_packages,
@@ -51,7 +52,8 @@ def coreless_issues(
     return (
         issue(root, package=package, problem=CORELESS)
         for package in packages
-        if "bin" in target_kinds(package) and not package.shell
+        if "bin" in target_kinds(package)
+        and package.layer is not CargoLayer.SHELL
     )
 
 

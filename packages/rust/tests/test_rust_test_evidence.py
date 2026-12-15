@@ -1,3 +1,4 @@
+from enum import Enum
 from json import dumps
 from typing import Final
 lazy from collections.abc import Mapping, Sequence
@@ -8,7 +9,11 @@ from checks.base.values import Finding, Outcome
 from standards_testkit.helpers import entry, excepted, ok
 from std.collections import FrozenList, FrozenOrderedDict
 
-from standards_rust.rules.evidence import NextestRun, mutation_run
+from standards_rust.rules.evidence import (
+    NextestRun,
+    NextestStability,
+    mutation_run,
+)
 from tests.texts import flaky_run, mutants_run, nextest_run
 
 
@@ -61,12 +66,14 @@ def test_a_flaky_first_outcome_marks_the_run_flaky(retried: str) -> None:
         findings=FrozenList((
             Finding(rule="nextest:flaky", message="app retried: "),
         )),
-        flaky=True,
+        stability=NextestStability.FLAKY,
     )
 
 
 def test_a_run_without_a_report_found_nothing() -> None:
-    assert NextestRun() == NextestRun(findings=FrozenList(), flaky=False)
+    assert NextestRun() == NextestRun(
+        findings=FrozenList(), stability=NextestStability.STABLE
+    )
     assert nextest_run(junit(case("passes"))) == NextestRun()
 
 
@@ -216,10 +223,15 @@ def test_a_missed_mutant_is_listed_and_a_timed_out_mutant_is_untested() -> None:
     )
 
 
-@pytest.mark.parametrize("duplicate", FrozenList((False, True)))
+class TrialReports(Enum):
+    UNIQUE = "unique"
+    DUPLICATE = "duplicate"
+
+
+@pytest.mark.parametrize("reports", FrozenList(TrialReports))
 def test_mutation_reports_only_functions_with_completed_trials(
     *,
-    duplicate: bool,
+    reports: TrialReports,
 ) -> None:
     cases = FrozenList((
         ("first", "try_1", "MissedMutant"),
@@ -250,7 +262,9 @@ def test_mutation_reports_only_functions_with_completed_trials(
         for mutant, summary in prepared
     )
     reported = (
-        FrozenList((*trials, next(iter(trials)))) if duplicate else trials
+        FrozenList((*trials, next(iter(trials))))
+        if reports is TrialReports.DUPLICATE
+        else trials
     )
     outcome = mutated(
         FrozenOrderedDict.of({
@@ -264,7 +278,9 @@ def test_mutation_reports_only_functions_with_completed_trials(
         "src/core.rs::first": 2,
         "src/core.rs::second": 0,
     })
-    assert outcome.survivors == (FrozenOrderedDict() if duplicate else expected)
+    assert outcome.survivors == (
+        FrozenOrderedDict() if reports is TrialReports.DUPLICATE else expected
+    )
 
 
 def test_mutation_distinguishes_no_mutants_from_an_incomplete_report() -> None:

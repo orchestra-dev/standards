@@ -1,6 +1,7 @@
 from collections import Counter
 from collections.abc import Mapping
 from dataclasses import field
+from enum import Enum
 from pathlib import PurePosixPath
 from typing import Final, Literal, final
 lazy from collections.abc import Sequence
@@ -97,11 +98,16 @@ def junit_cases(report: XmlElement) -> FrozenList[tuple[str, XmlElement]]:
     )
 
 
+class NextestStability(Enum):
+    STABLE = "stable"
+    FLAKY = "flaky"
+
+
 @final
 @record
 class NextestRun:
     findings: FrozenList[Finding] = field(default_factory=FrozenList)
-    flaky: bool = False
+    stability: NextestStability = NextestStability.STABLE
 
 
 @final
@@ -142,7 +148,9 @@ def nextest_run(report: XmlElement) -> NextestRun:
             case_finding(binary, case=case, ended=ended)
             for binary, case, ended in outcomes
         ),
-        flaky=any(ended.outcome.tag in FLAKY_RUNS for _, _, ended in outcomes),
+        stability=NextestStability.FLAKY
+        if any(ended.outcome.tag in FLAKY_RUNS for _, _, ended in outcomes)
+        else NextestStability.STABLE,
     )
 
 

@@ -1,4 +1,5 @@
 from dataclasses import field, replace
+from enum import Enum
 from hashlib import sha256
 from itertools import pairwise
 from json import dumps
@@ -23,6 +24,7 @@ from checks.plan.declaration import (
     Context,
     Finished,
     Invocation,
+    OutputStreams,
     PerDefinition,
     UnreadableError,
     Whole,
@@ -132,7 +134,7 @@ def finished(
     out: str = "",
     err: str = "",
 ) -> Finished:
-    if invocation.merged:
+    if invocation.streams is OutputStreams.MERGED:
         return Finished(status=status, stdout=(out + err).encode())
     return Finished(status=status, stdout=out.encode(), stderr=err.encode())
 
@@ -192,6 +194,11 @@ def recorded(line: str) -> Call:
     )
 
 
+class CargoAvailability(Enum):
+    RUNS = "runs"
+    BROKEN = "broken"
+
+
 @final
 @record
 class Cargo:
@@ -200,7 +207,7 @@ class Cargo:
     environment: FrozenOrderedDict[str, str] = field(
         default_factory=FrozenOrderedDict,
     )
-    broken: bool = False
+    availability: CargoAvailability = CargoAvailability.RUNS
     messages: str = ""
     errors: str = ""
     clippy: int = 0
@@ -239,7 +246,9 @@ class Cargo:
 
     def run(self, invocation: Invocation) -> Finished:
         program, *words = invocation.argv
-        if program in self.missing or (self.broken and program == "cargo"):
+        if program in self.missing or (
+            self.availability is CargoAvailability.BROKEN and program == "cargo"
+        ):
             return finished(invocation, NOT_STARTED, err=UNSTARTED)
         with (self.root.parent / CALLS).open("a", encoding="utf-8") as record:
             watched = (invocation.env.get(name, "none") for name in WATCHED)
@@ -342,13 +351,20 @@ def real(project: Path) -> Context:
     )
 
 
+class WorkspaceShape(Enum):
+    APP_AND_LIBRARY = "app_and_library"
+    APP_ONLY = "app_only"
+
+
 def manifests(
     root: Path,
     *,
-    library: bool = True,
+    shape: WorkspaceShape = WorkspaceShape.APP_AND_LIBRARY,
     layered: str = "app",
 ) -> None:
-    members = '"core", "app"' if library else '"app"'
+    members = (
+        '"core", "app"' if shape is WorkspaceShape.APP_AND_LIBRARY else '"app"'
+    )
     write(
         root,
         files=FrozenOrderedDict.of({
@@ -453,7 +469,7 @@ def test_core_and_api_report_the_libraries_they_cannot_check(
     cargo: Cargo,
 ) -> None:
     root = cargo.root
-    manifests(root, library=False)
+    manifests(root, shape=WorkspaceShape.APP_ONLY)
     assert cargo.ran("core") == NO_LIBRARIES
     assert cargo.ran("api") == NO_LIBRARIES
     (root / "Cargo.toml").unlink()
@@ -1269,7 +1285,9 @@ def test_mutation_keeps_the_project_s_own_config_and_profile(
 def test_mutation_skips_without_cargo_or_its_tool_and_fails_when_cargo_cannot_start(
     release: Cargo,
 ) -> None:
-    failed = replace(release, broken=True).ran("mutation")
+    failed = replace(release, availability=CargoAvailability.BROKEN).ran(
+        "mutation"
+    )
     assert isinstance(failed.status, Failed)
     assert failed.status.reason is not None
     assert "No such file or directory" in failed.status.reason.text
@@ -1292,7 +1310,9 @@ def test_unused_dependencies_runs_cargo_machete_and_skips_without_it(
     assert release.log("unused-dependencies") == "unused: none\n"
     unused = replace(release, machete=1)
     assert unused.ran("unused-dependencies") == Verdict(status=Failed())
-    failed = replace(release, broken=True).ran("unused-dependencies")
+    failed = replace(release, availability=CargoAvailability.BROKEN).ran(
+        "unused-dependencies"
+    )
     assert isinstance(failed.status, Failed)
     assert failed.status.reason is not None
     assert "No such file or directory" in failed.status.reason.text
@@ -1368,15 +1388,20 @@ def test_core_reuses_the_build_of_an_unchanged_library(tmp_path: Path) -> None:
     assert log(given, check="core").count(checked) == 1
 
 
+class GuardScope(Enum):
+    MODULE = "module"
+    CRATE = "crate"
+
+
 @pytest.mark.skipif(
     not installed(),
     reason="the nightly toolchain isn't installed",
 )
-@pytest.mark.parametrize("guarded", FrozenList((False, True)))
+@pytest.mark.parametrize("guard", FrozenList(GuardScope))
 def test_only_a_crate_wide_cfg_test_lets_a_test_helper_unwrap(
     tmp_path: Path,
     *,
-    guarded: bool,
+    guard: GuardScope,
 ) -> None:
     clippy = (
         f"{(STANDARDS / 'packages/rust/config/clippy.toml').read_text(encoding='utf-8')}\n"
@@ -1388,7 +1413,7 @@ def test_only_a_crate_wide_cfg_test_lets_a_test_helper_unwrap(
     )
     test = (
         f"#![cfg(test)]\n\n{UNWRAPPING_INTEGRATION_TEST}"
-        if guarded
+        if guard is GuardScope.CRATE
         else f"#[cfg(test)]\nmod integration {{\n{wrapped}\n}}\n"
     )
     given = crate(
@@ -1402,8 +1427,10 @@ def test_only_a_crate_wide_cfg_test_lets_a_test_helper_unwrap(
         }),
     )
     exceptions = ran(given, "exceptions")
-    assert exceptions.status == (Passed() if guarded else Failed())
-    if guarded:
+    assert exceptions.status == (
+        Passed() if guard is GuardScope.CRATE else Failed()
+    )
+    if guard is GuardScope.CRATE:
         assert ran(given, "lint", ("fixture",)) == Verdict(status=Passed())
 
 

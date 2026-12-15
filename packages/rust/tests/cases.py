@@ -6,6 +6,7 @@ lazy from collections.abc import Mapping
 from standards_testkit.catalogued import Case, Found, Recorded
 from std.collections import FrozenList, FrozenOrderedDict
 
+from standards_rust.rules.rustdoc import FunctionKind
 from tests.scip_index import document, occurrence, sized
 
 type Json = FrozenOrderedDict[str, object]
@@ -98,14 +99,16 @@ SHADOWED: Final = diagnostic(
 )
 
 
-def rustdoc(*, is_async: bool) -> str:
+def rustdoc(*, kind: FunctionKind) -> str:
     function = FrozenOrderedDict.of({
         "sig": FrozenOrderedDict.of({"inputs": FrozenList(), "output": None}),
         "generics": FrozenOrderedDict.of({
             "params": FrozenList(),
             "where_predicates": FrozenList(),
         }),
-        "header": FrozenOrderedDict.of({"is_async": is_async}),
+        "header": FrozenOrderedDict.of({
+            "is_async": kind is FunctionKind.ASYNC
+        }),
     })
     tally = FrozenOrderedDict.of({
         "crate_id": 0,
@@ -127,7 +130,7 @@ def rustdoc(*, is_async: bool) -> str:
     )
 
 
-DATA_ONLY: Final = rustdoc(is_async=False)
+DATA_ONLY: Final = rustdoc(kind=FunctionKind.SYNC)
 
 
 def junit(outcome: str) -> str:
@@ -205,7 +208,7 @@ CASES: Final = FrozenList((
         "api",
         "api",
         library(),
-        FrozenOrderedDict.of({RUSTDOC: rustdoc(is_async=True)}),
+        FrozenOrderedDict.of({RUSTDOC: rustdoc(kind=FunctionKind.ASYNC)}),
         Found(rule="api", path=PurePosixPath(LIBRARY), line=3),
     ),
     case("api", "api", library(), FrozenOrderedDict.of({RUSTDOC: DATA_ONLY})),

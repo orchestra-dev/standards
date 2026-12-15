@@ -21,6 +21,7 @@ from checks.languages.judging import (
 )
 from checks.languages.shared import (
     SCC,
+    ItemMatching,
     Scan,
     Standard,
     duplication,
@@ -34,7 +35,17 @@ from checks.languages.shared import (
     volume,
     written_in,
 )
-from checks.plan.declaration import Check, Command, ProgramLookup, Rule, Whole
+from checks.plan.command_checks import CommandCheckScope
+from checks.plan.declaration import (
+    Check,
+    Command,
+    JobAllocation,
+    ProgramLookup,
+    Rule,
+    Timing,
+    Toolchain,
+    Whole,
+)
 from checks.plan.tools import Tool
 from checks.plan.verdicts import FAILED, NOT_STARTED, exited
 from checks.runtime import schemas
@@ -90,6 +101,7 @@ from standards_rust.rules.cargo_commands import (
     NEXTEST,
     PROPTEST,
     PROPTEST_CASES,
+    SourceLocation,
     install_fix,
     library_file,
     mutants_flags,
@@ -97,7 +109,7 @@ from standards_rust.rules.cargo_commands import (
     wraps_sccache,
 )
 from standards_rust.rules.catalog import RUST_CODE, UNUSED_PUBLIC, allowed_macro
-from standards_rust.rules.clippy import rendered
+from standards_rust.rules.clippy import ClippyScope, rendered
 from standards_rust.rules.config import (
     BANS,
     declares_lints,
@@ -130,6 +142,7 @@ from standards_rust.rules.tool_output import (
 )
 from standards_rust.rules.unused_public import NO_CARGO, rooted_libraries
 from standards_rust.rules.verdicts import (
+    RunCompletion,
     libraries_of,
     library_verdicts,
     nextest_verdict,
@@ -365,7 +378,7 @@ def rewritten(target: Path, *, data: bytes) -> None:
 def configured(
     context: Context,
     *,
-    layer: str,
+    scope: ClippyScope,
     folder: Path,
 ) -> Result[None, Malformed]:
     standard = Path(context.standards, CLIPPY_STANDARD)
@@ -377,7 +390,7 @@ def configured(
     wanted = decode_clippy(text_at(standard))
     if isinstance(wanted, Err):
         return Err(wanted.error)
-    config = rendered(based.value, standard=wanted.value, core=layer == "core")
+    config = rendered(based.value, standard=wanted.value, scope=scope)
     folder.mkdir(parents=True, exist_ok=True)
     rewritten(folder / "clippy.toml", data=config.encode())
     return Ok(None)
@@ -430,7 +443,7 @@ def linted(context: Context, *, selected: Sequence[str]) -> Verdict:
     flags = lints(context)
     if isinstance(flags, Err):
         return undecoded(context, check="lint", error=flags.error)
-    unconfigured = configured(context, layer="lint", folder=folder)
+    unconfigured = configured(context, scope=ClippyScope.LINT, folder=folder)
     if isinstance(unconfigured, Err):
         return undecoded(context, check="lint", error=unconfigured.error)
     status = captured(
@@ -467,7 +480,9 @@ def linted(context: Context, *, selected: Sequence[str]) -> Verdict:
         check="lint",
         checked=Verdict(status=Passed(), findings=found),
         selected=selected,
-        completed=status == 0,
+        completed=RunCompletion.COMPLETE
+        if status == 0
+        else RunCompletion.INCOMPLETE,
     )
 
 
@@ -477,9 +492,11 @@ def outcome_of(
     check: str,
     checked: Verdict,
     selected: Sequence[str],
-    completed: bool,
+    completed: RunCompletion,
 ) -> Verdict:
-    if completed and isinstance(checked.status, Passed):
+    if completed is RunCompletion.COMPLETE and isinstance(
+        checked.status, Passed
+    ):
         return checked
     return batch_failed(
         context,
@@ -528,7 +545,7 @@ def cored(
 ) -> Verdict:
     checkout = sha256(Path(context.project).resolve().as_posix().encode())
     folder = cache_root(context.environment) / "clippy" / checkout / "core"
-    unconfigured = configured(context, layer="core", folder=folder)
+    unconfigured = configured(context, scope=ClippyScope.CORE, folder=folder)
     if isinstance(unconfigured, Err):
         return undecoded(context, check="core", error=unconfigured.error)
     log = log_of(context, name="core")
@@ -570,7 +587,9 @@ def cored(
             context,
             messages=messages,
             tracked=tracked,
-            completed=not status,
+            completed=RunCompletion.COMPLETE
+            if not status
+            else RunCompletion.INCOMPLETE,
         ),
     )
     return outcome_of(
@@ -578,7 +597,9 @@ def cored(
         check="core",
         checked=checked,
         selected=selected,
-        completed=not status,
+        completed=RunCompletion.COMPLETE
+        if not status
+        else RunCompletion.INCOMPLETE,
     )
 
 
@@ -587,7 +608,7 @@ def core_outcome(
     *,
     messages: Path,
     tracked: Sequence[str],
-    completed: bool,
+    completed: RunCompletion,
 ) -> Result[Outcome, Malformed]:
     root = context.project
     metadata = metadata_of(context)
@@ -618,7 +639,7 @@ def api_of(
     context: Context,
     *,
     built: Sequence[str],
-    completed: bool,
+    completed: RunCompletion,
 ) -> Result[Outcome, Malformed]:
     root = context.project
     metadata = metadata_of(context)
@@ -683,14 +704,18 @@ def apis(
     if NOT_STARTED in statuses.values():
         return NO_CARGO
     built = FrozenList(name for name, status in statuses.items() if not status)
-    completed = len(built) == len(libraries)
+    completed = (
+        RunCompletion.COMPLETE
+        if len(built) == len(libraries)
+        else RunCompletion.INCOMPLETE
+    )
     if not built:
         return outcome_of(
             context,
             check="api",
             checked=Verdict(status=Failed()),
             selected=selected,
-            completed=False,
+            completed=RunCompletion.INCOMPLETE,
         )
     checked = ruled(
         context,
@@ -843,7 +868,7 @@ def nextested(
         if globs
         else PASSED
     )
-    return nextest_verdict(run.findings, stale=stale, retried=run.flaky)
+    return nextest_verdict(run.findings, stale=stale, stability=run.stability)
 
 
 def doctested(context: Context) -> Verdict:
@@ -874,16 +899,16 @@ def subfolders(child: Path) -> FrozenList[Path]:
     return FrozenList() if child.is_symlink() else children_of(child)
 
 
-def holds_library(child: Path, *, sourced: bool) -> bool:
-    inner = sources_below(child.name, sourced=sourced)
-    return library_file(child.name, sourced=sourced) or any(
-        holds_library(found, sourced=inner) for found in subfolders(child)
+def holds_library(child: Path, *, location: SourceLocation) -> bool:
+    inner = sources_below(child.name, location=location)
+    return library_file(child.name, location=location) or any(
+        holds_library(found, location=inner) for found in subfolders(child)
     )
 
 
 def has_library(context: Context) -> bool:
     return any(
-        holds_library(child, sourced=False)
+        holds_library(child, location=SourceLocation.OUTSIDE_SOURCE_TREE)
         for child in children_of(Path(context.project))
         if child.name != "target"
     )
@@ -1030,7 +1055,7 @@ def public_of(
     *,
     metadata: CargoMetadata,
     built: Sequence[str],
-    completed: bool,
+    completed: RunCompletion,
 ) -> Result[Outcome, Malformed]:
     root = context.project
     documents = FrozenOrderedDict(
@@ -1110,7 +1135,9 @@ def unused_public_items(context: Context) -> Verdict:
             context,
             metadata=metadata.value,
             built=built,
-            completed=len(built) == len(libraries),
+            completed=RunCompletion.COMPLETE
+            if len(built) == len(libraries)
+            else RunCompletion.INCOMPLETE,
         ),
     )
     return unused_public.settled(checked, statuses=statuses)
@@ -1171,7 +1198,7 @@ def core_scan(context: Context, *, files: Sequence[str]) -> Scan | Verdict:
             core_crates.libraries(metadata.value),
             files=files,
         ),
-        names_items=False,
+        item_matching=ItemMatching.UNNAMED,
     )
 
 
@@ -1184,7 +1211,7 @@ def rule_scans(context: Context) -> FrozenList[Scan] | Verdict:
         Scan(
             config=Path(context.standards, RULES_CONFIG).as_posix(),
             files=files,
-            names_items=True,
+            item_matching=ItemMatching.NAMED,
         ),
         core,
     ))
@@ -1236,7 +1263,7 @@ def checks(context: Context) -> FrozenList[Check]:
             run=rustfmt(context, flags=("--check",)),
             checkers=checkers_of(rustfmt),
             units=FORMAT,
-            toolchain=True,
+            toolchain=Toolchain.PINNED,
             shipped=standard_unless(
                 context,
                 names=RUSTFMT_CONFIGS,
@@ -1249,7 +1276,7 @@ def checks(context: Context) -> FrozenList[Check]:
             run=linted,
             checkers=checkers_of(linted),
             units=LINT,
-            toolchain=True,
+            toolchain=Toolchain.PINNED,
             shipped=lint_standards(context),
         ),
         *(
@@ -1267,8 +1294,8 @@ def checks(context: Context) -> FrozenList[Check]:
             checkers=checkers_of(nextested),
             units=CRATES,
             tools=FrozenList(("NEXTEST",)),
-            parallel=True,
-            toolchain=True,
+            jobs=JobAllocation.SHARED,
+            toolchain=Toolchain.PINNED,
         ),
         *(
             (
@@ -1277,8 +1304,8 @@ def checks(context: Context) -> FrozenList[Check]:
                     run=Whole(run=doctested),
                     checkers=checkers_of(doctested),
                     units=CRATES,
-                    parallel=True,
-                    toolchain=True,
+                    jobs=JobAllocation.SHARED,
+                    toolchain=Toolchain.PINNED,
                 ),
             )
             if has_library(context)
@@ -1295,9 +1322,9 @@ def checks(context: Context) -> FrozenList[Check]:
                 names=(".cargo/mutants.toml",),
                 name="mutants.toml",
             ),
-            parallel=True,
-            measure=True,
-            toolchain=True,
+            jobs=JobAllocation.SHARED,
+            timing=Timing.REPORT,
+            toolchain=Toolchain.PINNED,
         ),
         Check(
             name="unused-dependencies",
@@ -1309,7 +1336,7 @@ def checks(context: Context) -> FrozenList[Check]:
             name=UNUSED_PUBLIC,
             run=Whole(run=unused_public_items),
             checkers=checkers_of(unused_public_items),
-            toolchain=True,
+            toolchain=Toolchain.PINNED,
         ),
         duplication(context, formats="rust"),
         volume("rs"),
@@ -1350,6 +1377,6 @@ LANGUAGE: Final = Package(
     checks=checks,
     toolchain=toolchain,
     packages=workspace_packages,
-    command_check_packages=True,
+    command_check_scope=CommandCheckScope.PACKAGES,
     teaching=taught,
 )

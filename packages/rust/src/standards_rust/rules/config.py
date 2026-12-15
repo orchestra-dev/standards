@@ -1,3 +1,4 @@
+from enum import Enum
 from json import dumps
 from pathlib import PurePosixPath
 from typing import Final, Literal, final
@@ -27,12 +28,42 @@ class LintSetting:
 type Lints = FrozenOrderedDict[str, LintSetting]
 
 
+class CargoInheritance(Enum):
+    LOCAL = "local"
+    WORKSPACE = "workspace"
+
+
+class CargoTargetKind(Enum):
+    ORDINARY = "ordinary"
+    PROC_MACRO = "proc_macro"
+
+
+class PublishPolicy(Enum):
+    UNRESTRICTED = "unrestricted"
+    DISABLED = "disabled"
+
+
+class BuildScript(Enum):
+    DEFAULT = "default"
+    DISABLED = "disabled"
+
+
+class TargetDiscovery(Enum):
+    AUTOMATIC = "automatic"
+    EXPLICIT = "explicit"
+
+
+class RetryDeclaration(Enum):
+    ABSENT = "absent"
+    PRESENT = "present"
+
+
 @final
 @record
 class CargoLints:
     rust: Lints = FrozenOrderedDict()
     clippy: Lints = FrozenOrderedDict()
-    workspace: bool = False
+    inheritance: CargoInheritance = CargoInheritance.LOCAL
 
     def declares(self) -> bool:
         return bool(self.rust or self.clippy)
@@ -45,7 +76,7 @@ NO_LINTS: Final = CargoLints()
 @record
 class Dependency:
     path: PurePosixPath | None = None
-    workspace: bool = False
+    inheritance: CargoInheritance = CargoInheritance.LOCAL
 
 
 type Dependencies = FrozenOrderedDict[str, Dependency]
@@ -56,7 +87,7 @@ type Dependencies = FrozenOrderedDict[str, Dependency]
 class FromWorkspace: ...
 
 
-type Publish = bool | FrozenList[str]
+type Publish = PublishPolicy | FrozenList[str]
 
 
 @final
@@ -65,16 +96,16 @@ class CargoTarget:
     name: str | None = None
     path: PurePosixPath | None = None
     crate_types: FrozenList[str] = FrozenList()
-    proc_macro: bool = False
+    kind: CargoTargetKind = CargoTargetKind.ORDINARY
 
 
 @final
 @record
 class CargoPackageTable:
     name: str | None = None
-    publish: Publish | FromWorkspace = True
-    build: bool | PurePosixPath | None = None
-    automatic: FrozenOrderedDict[str, bool] = FrozenOrderedDict()
+    publish: Publish | FromWorkspace = PublishPolicy.UNRESTRICTED
+    build: BuildScript | PurePosixPath | None = None
+    automatic: FrozenOrderedDict[str, TargetDiscovery] = FrozenOrderedDict()
     standards: StandardsMetadata | None = None
 
 
@@ -84,7 +115,7 @@ class CargoWorkspace:
     lints: CargoLints | None = None
     members: FrozenList[str] = FrozenList()
     dependencies: Dependencies = FrozenOrderedDict()
-    publish: Publish = True
+    publish: Publish = PublishPolicy.UNRESTRICTED
 
 
 @final
@@ -118,14 +149,14 @@ class MutantsConfig:
 @final
 @record
 class NextestProfile:
-    retries: bool = False
-    overrides: FrozenList[bool] = FrozenList()
+    retries: RetryDeclaration = RetryDeclaration.ABSENT
+    overrides: FrozenList[RetryDeclaration] = FrozenList()
 
 
 @final
 @record
 class NextestConfig:
-    retries: bool = False
+    retries: RetryDeclaration = RetryDeclaration.ABSENT
     profiles: FrozenList[NextestProfile] = FrozenList()
 
 
@@ -137,7 +168,11 @@ MUTANTS_CONFIG: Final[Schema[MutantsConfig]] = Schema(name="MutantsConfig")
 
 def cargo_lints(manifest: CargoManifest) -> CargoLints:
     package = manifest.lints
-    if package is not None and package.declares() and not package.workspace:
+    if (
+        package is not None
+        and package.declares()
+        and package.inheritance is CargoInheritance.LOCAL
+    ):
         return package
     workspace = manifest.workspace
     shared = workspace.lints if workspace is not None else None
@@ -162,8 +197,10 @@ def proptest_cases(config: CargoConfig) -> Result[int | None, Malformed]:
 
 
 def nextest_retries(config: NextestConfig) -> bool:
-    return config.retries or any(
-        profile.retries or any(profile.overrides) for profile in config.profiles
+    return config.retries is RetryDeclaration.PRESENT or any(
+        profile.retries is RetryDeclaration.PRESENT
+        or RetryDeclaration.PRESENT in profile.overrides
+        for profile in config.profiles
     )
 
 

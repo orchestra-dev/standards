@@ -1,4 +1,5 @@
 from dataclasses import field
+from enum import Enum
 from json import dumps
 from pathlib import PurePosixPath
 from typing import Final, final
@@ -16,7 +17,6 @@ from std.record import record
 from std.result import Err, Ok, Result, collected
 from std.schema import JsonValue, Malformed
 
-LAYERS: Final = FrozenOrderedSet(("core", "shell"))
 LIBRARY_KINDS: Final = FrozenOrderedSet(("lib", "rlib"))
 
 
@@ -106,6 +106,22 @@ class Target:
     kinds: FrozenList[str]
 
 
+class CargoLayer(Enum):
+    CORE = "core"
+    SHELL = "shell"
+    UNSPECIFIED = "unspecified"
+
+
+class Publication(Enum):
+    PUBLISHABLE = "publishable"
+    PRIVATE = "private"
+
+
+class SpanRole(Enum):
+    PRIMARY = "primary"
+    SECONDARY = "secondary"
+
+
 @final
 @record
 class CargoPackage:
@@ -113,9 +129,9 @@ class CargoPackage:
     manifest: str
     targets: FrozenList[Target]
     dependency_paths: FrozenList[PurePosixPath]
-    shell: bool
+    layer: CargoLayer
     layer_problem: str | None
-    publishable: bool = True
+    publication: Publication = Publication.PUBLISHABLE
 
 
 @final
@@ -128,6 +144,13 @@ class CargoMetadata:
 
 def package_of(payload: PackagePayload) -> CargoPackage:
     declared = payload.metadata.standards.layer if payload.metadata else None
+    match declared:
+        case "core":
+            layer = CargoLayer.CORE
+        case "shell":
+            layer = CargoLayer.SHELL
+        case _:
+            layer = CargoLayer.UNSPECIFIED
     return CargoPackage(
         name=payload.name,
         manifest=str(payload.manifest_path),
@@ -144,12 +167,13 @@ def package_of(payload: PackagePayload) -> CargoPackage:
             for dependency in payload.dependencies
             if dependency.path is not None
         ),
-        shell=declared == "shell",
+        layer=layer,
         layer_problem=None
-        if declared is None
-        or (isinstance(declared, str) and declared in LAYERS)
+        if declared is None or layer is not CargoLayer.UNSPECIFIED
         else dumps(declared),
-        publishable=payload.publish is None or bool(payload.publish),
+        publication=Publication.PUBLISHABLE
+        if payload.publish is None or payload.publish
+        else Publication.PRIVATE,
     )
 
 
@@ -202,7 +226,8 @@ def unpublished_libraries(metadata: CargoMetadata) -> FrozenList[str]:
     return FrozenList(
         package.name
         for package in metadata.packages
-        if any(map(is_library, package.targets)) and not package.publishable
+        if any(map(is_library, package.targets))
+        and package.publication is Publication.PRIVATE
     )
 
 
@@ -217,7 +242,8 @@ def core_packages(packages: Sequence[CargoPackage]) -> FrozenList[CargoPackage]:
     return FrozenList(
         package
         for package in packages
-        if any(map(is_library, package.targets)) and not package.shell
+        if any(map(is_library, package.targets))
+        and package.layer is not CargoLayer.SHELL
     )
 
 
@@ -257,7 +283,7 @@ def workspace(metadata: CargoMetadata) -> FrozenList[Package]:
 @record
 class DiagnosticSpan:
     file_name: str
-    is_primary: bool
+    role: SpanRole
     line_start: int | None = None
 
 
