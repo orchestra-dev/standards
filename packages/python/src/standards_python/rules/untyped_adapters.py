@@ -14,12 +14,16 @@ from ast import (
     walk,
 )
 from typing import Final
-lazy from collections.abc import Iterator, Mapping
+lazy from collections.abc import Iterator
 
 from checks.base.exceptions import RECORD_FORMAT, Issue
-from std.collections import FrozenOrderedDict, FrozenOrderedSet
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    FrozenOrderedSet,
+    OrderedMapping,
+)
 lazy from checks.base.comments import Source
-lazy from std.collections import OrderedMapping
 
 ADVICE: Final = (
     "untyped decoder; fix: supply a schema that "
@@ -83,7 +87,7 @@ def imported_names(tree: AST) -> OrderedMapping[str, str]:
     )
 
 
-def qualified(node: expr, *, names: Mapping[str, str]) -> str:
+def qualified(node: expr, *, names: OrderedMapping[str, str]) -> str:
     match node:
         case Attribute(value=base, attr=attribute):
             return f"{qualified(base, names=names)}.{attribute}"
@@ -92,7 +96,7 @@ def qualified(node: expr, *, names: Mapping[str, str]) -> str:
             return names.get(name, name)
 
 
-def untyped(node: expr, *, names: Mapping[str, str]) -> bool:
+def untyped(node: expr, *, names: OrderedMapping[str, str]) -> bool:
     match node:
         case BinOp(left=left, op=BitOr(), right=right):
             return untyped(left, names=names) or untyped(right, names=names)
@@ -133,7 +137,7 @@ def untyped_calls(tree: Module) -> Iterator[Call]:
             yield call
 
 
-def issues(sources: Mapping[str, Source]) -> Iterator[Issue]:
+def issues(sources: OrderedMapping[str, Source]) -> Iterator[Issue]:
     yield from (
         Issue(
             location=f"{path}:{call.lineno}",

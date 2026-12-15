@@ -1,13 +1,12 @@
 import os
-from collections import defaultdict
 from importlib.metadata import version
 from json import dumps, loads
 from pathlib import Path
 from sys import float_info
 from tempfile import NamedTemporaryFile
 from time import process_time
-from typing import Final, TypedDict, cast, final
-lazy from collections.abc import Callable, Iterable, Mapping, Sequence
+from typing import Final, Protocol, TypedDict, TypeGuard, cast, final
+lazy from collections.abc import Callable, Iterable, Iterator
 
 lazy import pytest
 lazy from mutmut import __main__
@@ -40,42 +39,44 @@ BAD_GENERATION: Final = (
 )
 
 type JsonValue = (
-    str
-    | int
-    | float
-    | bool
-    | Sequence[JsonValue]
-    | Mapping[str, JsonValue]
-    | None
+    str | int | float | bool | list[JsonValue] | dict[str, JsonValue] | None
 )
-type TestPriority = tuple[str, int]
+type TestPriority = tuple[str, int] | list[str | int]
 type Mutants = tuple[
     list[tuple[SourceFileMutationData, str, int | None]],
     dict[str, SourceFileMutationData],
 ]
 
 
+class TestsByName[T](Protocol):
+    def __iter__(self) -> Iterator[str]: ...
+
+    def items(self) -> Iterable[tuple[str, T]]: ...
+
+    def values(self) -> Iterable[T]: ...
+
+
 class Coverage(TypedDict, closed=True):
     version: int
-    tests: Mapping[str, Sequence[TestPriority]]
+    tests: TestsByName[Iterable[TestPriority]]
     native_cache: str | None
     recorded: RecordedManifest | None
     discover: bool
 
 
 class RecordedManifest(TypedDict, closed=True):
-    collected: Sequence[str]
+    collected: Iterable[str]
     profile: str | None
 
 
 class DynamicCoverage(TypedDict, closed=True):
     version: int
-    tests: Mapping[str, Iterable[str]]
-    seconds: Mapping[str, float]
+    tests: TestsByName[Iterable[str]]
+    seconds: dict[str, float]
 
 
 class PytestOptions(TypedDict, total=False, closed=True):
-    plugins: Sequence[object]
+    plugins: Iterable[object]
 
 
 def selector(nodeid: str) -> str:
@@ -84,20 +85,22 @@ def selector(nodeid: str) -> str:
     return path + separator + name
 
 
-def ranked(node: str, *, ranking: Mapping[str, int]) -> tuple[int, str]:
+class Ranking(Protocol):
+    def get(self, key: str, default: int, /) -> int: ...
+
+
+def ranked(node: str, *, ranking: Ranking) -> tuple[int, str]:
     path, _, _ = node.partition("::")
     return ranking.get(
         node, ranking.get(selector(node), ranking.get(path, 2))
     ), node
 
 
-def ordered_tests(
-    tests: Iterable[str], *, ranking: Mapping[str, int]
-) -> Sequence[str]:
+def ordered_tests(tests: Iterable[str], *, ranking: Ranking) -> list[str]:
     return sorted(tests, key=lambda node: ranked(node, ranking=ranking))
 
 
-def compatible_pytest_args(arguments: Sequence[str]) -> bool:
+def compatible_pytest_args(arguments: list[str] | tuple[str, ...]) -> bool:
     match arguments:
         case []:
             return True
@@ -126,7 +129,7 @@ def sequence_of(
 def mapping_of(
     value: JsonValue, *, accepts: Callable[[JsonValue], bool]
 ) -> bool:
-    return isinstance(value, Mapping) and all(
+    return isinstance(value, dict) and all(
         test_id(name) and accepts(item) for name, item in value.items()
     )
 
@@ -163,7 +166,7 @@ def valid_manifest(value: JsonValue) -> bool:
             return False
 
 
-def valid_request(value: JsonValue) -> bool:
+def valid_request(value: JsonValue) -> TypeGuard[Coverage]:
     match value:
         case {
             "version": int() as version_found,
@@ -191,19 +194,32 @@ def consistent_request(data: Coverage) -> bool:
 
 
 def recorded_contains(
-    recorded: RecordedManifest, *, tests: Mapping[str, Sequence[TestPriority]]
+    recorded: RecordedManifest, *, tests: TestsByName[Iterable[TestPriority]]
 ) -> bool:
     collected = set(recorded.get("collected"))
     return all(
-        test in collected for items in tests.values() for test, _ in items
+        test in collected
+        for items in tests.values()
+        for test, _ in priority_entries(items)
     )
 
 
-def read_coverage(path: Path, *, mutant_names: Sequence[str]) -> Coverage:
+def priority_entries(
+    items: Iterable[TestPriority],
+) -> Iterator[tuple[str, int]]:
+    for item in items:
+        match item:
+            case [str() as test, int() as rank]:
+                yield test, rank
+            case _:
+                raise ValueError(BAD_REQUEST)
+
+
+def read_coverage(path: Path, *, mutant_names: Iterable[str]) -> Coverage:
     raw = read_json(path)
-    if valid_request(raw) and consistent_request(data := cast("Coverage", raw)):
-        if sorted(data.get("tests")) == sorted(mutant_names):
-            return data
+    if valid_request(raw) and consistent_request(raw):
+        if sorted(raw.get("tests")) == sorted(mutant_names):
+            return raw
         raise ValueError(BAD_SELECTION)
     raise ValueError(BAD_REQUEST)
 
@@ -218,14 +234,15 @@ def duration(value: JsonValue) -> bool:
             return False
 
 
-def read_timings(path: Path, *, tests: Sequence[str]) -> Mapping[str, float]:
+def valid_timings(value: JsonValue) -> TypeGuard[dict[str, float]]:
+    return mapping_of(value, accepts=duration)
+
+
+def read_timings(path: Path, *, tests: Iterable[str]) -> dict[str, float]:
     value = read_json(path)
-    if not mapping_of(value, accepts=duration):
+    if not valid_timings(value) or any(test not in value for test in tests):
         raise ValueError(BAD_TIMINGS)
-    known = cast("Mapping[str, float]", value)
-    if any(test not in known for test in tests):
-        raise ValueError(BAD_TIMINGS)
-    return known
+    return value
 
 
 def profile_matches(path: Path, *, expected: str | None) -> bool:
@@ -253,7 +270,7 @@ def discover_stats(runner: MutantRunner) -> None:
     state().stats_time = process_time() - started
 
 
-def load_recorded(priorities: Mapping[str, Mapping[str, int]]) -> None:
+def load_recorded(priorities: dict[str, dict[str, int]]) -> None:
     by_function = state().tests_by_mangled_function_name
     for mutant, tests in priorities.items():
         function = mangled_name_from_mutant_name(mutant)
@@ -263,7 +280,7 @@ def load_recorded(priorities: Mapping[str, Mapping[str, int]]) -> None:
             raise ValueError(reason)
 
 
-def valid_dynamic(value: JsonValue) -> bool:
+def valid_dynamic(value: JsonValue) -> TypeGuard[DynamicCoverage]:
     match value:
         case {
             "version": int() as found,
@@ -299,8 +316,7 @@ def read_dynamic(path: Path | None) -> DynamicCoverage | None:
         return None
     if not valid_dynamic(raw):
         return None
-    data = cast("DynamicCoverage", raw)
-    return data if complete_dynamic(data) else None
+    return raw if complete_dynamic(raw) else None
 
 
 def recorded_cache_path(path: Path) -> Path:
@@ -347,7 +363,7 @@ def store_dynamic(path: Path) -> None:
 @final
 class Timings:
     def __init__(self) -> None:
-        self.seconds = defaultdict[str, float](float)
+        self.seconds = dict[str, float]()
 
     def pytest_runtest_logreport(self, report: pytest.TestReport) -> None:
         self.seconds.update((
@@ -363,10 +379,11 @@ class Timings:
 
 @final
 class CoverageRun:
-    def __init__(self, path: Path, *, mutant_names: Sequence[str]) -> None:
+    def __init__(self, path: Path, *, mutant_names: Iterable[str]) -> None:
         data = read_coverage(path, mutant_names=mutant_names)
         self.priorities = {
-            name: dict(tests) for name, tests in data.get("tests").items()
+            name: dict(priority_entries(tests))
+            for name, tests in data.get("tests").items()
         }
         self.recorded = data.get("recorded")
         self.discover = data.get("discover", False)
@@ -385,7 +402,7 @@ class CoverageRun:
         self.scoped = False
 
     @property
-    def tests(self) -> Sequence[str]:
+    def tests(self) -> list[str]:
         by_function = state().tests_by_mangled_function_name
         return sorted({
             test
@@ -416,7 +433,7 @@ class CoverageRun:
         self,
         runner: MutantRunner,
         *,
-        mutants_caught_by_type_checker: Mapping[str, FailedTypeCheckMutant]
+        mutants_caught_by_type_checker: dict[str, FailedTypeCheckMutant]
         | None = None,
         apply_config_invalidation: bool = False,
         invalidate_stale_callers: bool = True,
@@ -464,7 +481,9 @@ class CoverageRun:
         store_dynamic(self.cache)
         raise SystemExit(0)
 
-    def verify_mutants(self, *, mutant_names: Sequence[str]) -> Mutants:
+    def verify_mutants(
+        self, *, mutant_names: list[str] | tuple[str, ...]
+    ) -> Mutants:
         mutants, metadata = self.collect(mutant_names=sorted(mutant_names))
         if not self.discover and sorted(
             name for _, name, _ in mutants
@@ -484,7 +503,7 @@ class CoverageRun:
         return mutants, metadata
 
     def store_discovered(
-        self, metadata: Mapping[str, SourceFileMutationData]
+        self, metadata: dict[str, SourceFileMutationData]
     ) -> None:
         by_function = state().tests_by_mangled_function_name
         if by_function and not any(
@@ -581,7 +600,7 @@ def configure_collection(coverage: CoverageRun) -> None:
     PytestRunner.execute_pytest = timed_clean
 
 
-def install(path: Path, *, mutant_names: Sequence[str]) -> None:
+def install(path: Path, *, mutant_names: list[str] | tuple[str, ...]) -> None:
     if version("mutmut") != MUTMUT:
         reason = f"External coverage requires mutmut {MUTMUT}"
         raise ValueError(reason)

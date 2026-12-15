@@ -5,7 +5,7 @@ from os import pathsep
 from pathlib import Path
 from shutil import copytree
 from typing import Final, Unpack, final
-lazy from collections.abc import Callable, Mapping, Sequence
+lazy from collections.abc import Callable, Iterable
 
 import pygit2
 from checks.base.sides import Files
@@ -16,7 +16,7 @@ from checks.runtime.runner import Host, Remote, run, synced
 from checks.runtime.stream import CheckLine, RunResult
 from checks.runtime.units import warmed
 from librarian.shell.infrastructure.notes import OBSERVED_WIRE
-from std.collections import FrozenList, FrozenOrderedDict
+from std.collections import FrozenList, FrozenOrderedDict, OrderedMapping
 from std.record import record
 from std.result import Ok, Result
 lazy from checks.base.sides import Language
@@ -156,7 +156,7 @@ def started(
     *,
     fake: FakeLanguage,
     selection: Selection | None = None,
-    environment: Mapping[str, str] = NO_ENVIRONMENT,
+    environment: OrderedMapping[str, str] = NO_ENVIRONMENT,
 ) -> Run:
     return Run(
         package=packaged(fake),
@@ -196,10 +196,10 @@ def told(work: Path, *, status: int) -> Told:
 def run_fake(
     work: Path,
     *,
-    fake: FakeLanguage | Sequence[Check],
+    fake: FakeLanguage | Iterable[Check],
     selection: Selection | None = None,
     ceiling: int = 3600,
-    environment: Mapping[str, str] = NO_ENVIRONMENT,
+    environment: OrderedMapping[str, str] = NO_ENVIRONMENT,
 ) -> Told:
     given = (
         fake

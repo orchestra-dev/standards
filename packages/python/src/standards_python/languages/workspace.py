@@ -1,7 +1,7 @@
 from os.path import relpath
 from pathlib import Path, PurePosixPath
 from typing import Final
-lazy from collections.abc import Sequence
+lazy from collections.abc import Iterable
 
 from checks.languages.judging import texts
 from checks.plan.units import At, Config, item_path, setting_path
@@ -219,7 +219,7 @@ def trusted_cores(
 def pure(
     context: Context,
     *,
-    files: Sequence[str],
+    files: Iterable[str],
 ) -> Result[Outcome, Malformed]:
     root = context.project
     declared = pyproject_loaded(root)

@@ -1,7 +1,7 @@
 from ast import AST, Import, ImportFrom, Module, stmt, walk
 from pathlib import PurePosixPath
 from typing import final
-lazy from collections.abc import Iterator, Sequence
+lazy from collections.abc import Iterable, Iterator
 
 from std.collections import FrozenList
 from std.record import record
@@ -46,7 +46,7 @@ class ImportStatement:
 
 
 def statements(
-    nodes: Sequence[AST],
+    nodes: Iterable[AST],
     *,
     origin: Source,
 ) -> Iterator[ImportStatement]:

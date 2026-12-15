@@ -16,12 +16,18 @@ from pathlib import Path, PurePosixPath
 from pkgutil import get_data
 from re import IGNORECASE
 from typing import Final, final
-lazy from collections.abc import Container, Iterator, Mapping, Sequence
+lazy from collections.abc import Iterable, Iterator
 
 from checks.base.imports import source
 from checks.base.values import Outcome, normalized, posix
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.record import record
+from vulture import Vulture
+lazy from checks.base.collections import (
+    Membership,
+    ReadableMapping,
+    ReadableSequence,
+)
 lazy from checks.base.exceptions import Exceptions
 lazy from checks.base.sides import Side
 
@@ -29,7 +35,6 @@ from standards_python.rules.catalog import PYTHON_CODE
 from standards_python.rules.dependencies import entry_loaded
 from standards_python.rules.keyed import KeyedField, keyed
 from standards_python.rules.vulture import Swept, swept_outcome, vulture_texts
-from vulture import Vulture
 lazy from standards_python.rules.pyproject import Pyproject
 
 VARIABLE_CONFIDENCE: Final = 60
@@ -73,7 +78,7 @@ def defined(node: stmt) -> Iterator[str]:
             return
 
 
-def exported(body: Sequence[stmt]) -> Iterator[str]:
+def exported(body: Iterable[stmt]) -> Iterator[str]:
     for node in body:
         for name in defined(node):
             if not private(name):
@@ -85,8 +90,8 @@ def exported(body: Sequence[stmt]) -> Iterator[str]:
 def loaded_names(
     declared: Pyproject,
     *,
-    paths: Sequence[str],
-    sources: Mapping[str, str],
+    paths: ReadableSequence[str],
+    sources: ReadableMapping[str, str],
 ) -> FrozenList[tuple[str, str]]:
     interfaces = declared.tools.interfaces
     return FrozenList((
@@ -127,9 +132,9 @@ def private_variables(path: str, *, text: str) -> FrozenList[Unused]:
 def kept(
     item: Unused,
     *,
-    reported: Container[str],
-    entered: Container[tuple[str, str]],
-    fields: Container[KeyedField],
+    reported: Membership[str],
+    entered: Membership[tuple[str, str]],
+    fields: Membership[KeyedField],
 ) -> bool:
     return (
         item.path.as_posix() in reported
@@ -164,7 +169,7 @@ def unsuppressed(text: str) -> str:
     return NOQA.sub("#-noqa", text)
 
 
-def scanned_all(sources: Mapping[str, str]) -> Vulture | None:
+def scanned_all(sources: ReadableMapping[str, str]) -> Vulture | None:
     try:
         scan = Vulture()
         for index, (path, text) in enumerate(sources.items()):
@@ -181,7 +186,7 @@ def scanned_all(sources: Mapping[str, str]) -> Vulture | None:
 def unused_code(
     scan: Vulture,
     *,
-    sources: Mapping[str, str],
+    sources: ReadableMapping[str, str],
 ) -> FrozenList[Unused]:
     paths = FrozenOrderedDict(
         (neutral_path(index, path=path), path)
@@ -212,16 +217,16 @@ def unused_code(
     )
 
 
-def sided(paths: Sequence[str], *, side: Side) -> FrozenList[str]:
+def sided(paths: Iterable[str], *, side: Side) -> FrozenList[str]:
     return FrozenList(
         posix(file) for file in paths if PYTHON_CODE.side(posix(file)) == side
     )
 
 
 def read_from(
-    sources: Mapping[str, str],
+    sources: ReadableMapping[str, str],
     *,
-    paths: Sequence[str],
+    paths: ReadableSequence[str],
 ) -> FrozenOrderedDict[str, str]:
     return FrozenOrderedDict(
         (normalized(path), text)
@@ -233,10 +238,10 @@ def read_from(
 def findings(
     side: Side,
     *,
-    paths: Sequence[str],
-    sources: Mapping[str, str],
-    callers: Sequence[str] = (),
-    loaded: Sequence[tuple[str, str]] = (),
+    paths: ReadableSequence[str],
+    sources: ReadableMapping[str, str],
+    callers: ReadableSequence[str] = (),
+    loaded: ReadableSequence[tuple[str, str]] = (),
 ) -> FrozenList[str] | None:
     checked = sided(paths, side=side)
     scanned = read_from(sources, paths=(*checked, *callers))
@@ -276,9 +281,9 @@ class Reach:
 def swept(
     side: Side,
     *,
-    paths: Sequence[str],
+    paths: ReadableSequence[str],
     reach: Reach,
-    sources: Mapping[str, str],
+    sources: ReadableMapping[str, str],
     excepted: Exceptions,
 ) -> Outcome:
     found = findings(

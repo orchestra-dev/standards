@@ -2,7 +2,7 @@ import re
 from ast import Import, ImportFrom, parse
 from pathlib import PurePosixPath
 from typing import Final, final
-lazy from collections.abc import Iterator, Mapping, Sequence
+lazy from collections.abc import Iterator
 
 from checks.base.imports import imported, source
 from checks.base.modules import ModuleName
@@ -11,6 +11,8 @@ from std.collections import (
     FrozenList,
     FrozenOrderedDict,
     FrozenOrderedSet,
+    OrderedMapping,
+    OrderedSequence,
     OrderedSet,
     grouped,
 )
@@ -147,7 +149,7 @@ def ruff_target(finding: Finding) -> str | None:
 def allowed_import(
     finding: Finding,
     *,
-    modules: Mapping[str, FrozenOrderedSet[Package]],
+    modules: OrderedMapping[str, FrozenOrderedSet[Package]],
     packages: OrderedSet[Package],
     manifests: OrderedSet[PurePosixPath],
 ) -> bool:
@@ -205,10 +207,10 @@ def crossed(
 
 
 def missed_imports(
-    sources: Mapping[PurePosixPath, str],
+    sources: OrderedMapping[PurePosixPath, str],
     *,
-    found: Sequence[Finding],
-    modules: Mapping[str, FrozenOrderedSet[Package]],
+    found: OrderedSequence[Finding],
+    modules: OrderedMapping[str, FrozenOrderedSet[Package]],
     packages: OrderedSet[Package],
     manifests: OrderedSet[PurePosixPath],
 ) -> Iterator[Finding]:
@@ -241,10 +243,10 @@ def missed_imports(
 
 
 def private_imports(
-    found: Sequence[Finding],
+    found: OrderedSequence[Finding],
     *,
-    paths: Sequence[str],
-    sources: Mapping[PurePosixPath, str] | None = None,
+    paths: OrderedSequence[str],
+    sources: OrderedMapping[PurePosixPath, str] | None = None,
 ) -> FrozenList[Finding]:
     if not sources and not any(item.rule == PRIVATE_IMPORT for item in found):
         return FrozenList(found)

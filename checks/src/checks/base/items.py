@@ -1,8 +1,10 @@
 from typing import Final, assert_never, final
-lazy from collections.abc import Container, Sequence
+lazy from collections.abc import Iterable
 
 from std.collections import FrozenList
 from std.record import record
+
+lazy from checks.base.collections import Membership
 
 
 @final
@@ -25,11 +27,12 @@ type FindingItem = ItemName | Unnamed
 UNNAMED: Final = Unnamed()
 
 
-def item_at(segments: Sequence[str]) -> FindingItem:
-    return ItemName(segments=FrozenList(segments)) if segments else UNNAMED
+def item_at(segments: Iterable[str]) -> FindingItem:
+    names = FrozenList(segments)
+    return ItemName(segments=names) if names else UNNAMED
 
 
-def listed(item: FindingItem, *, names: Container[str]) -> bool:
+def listed(item: FindingItem, *, names: Membership[str]) -> bool:
     match item:
         case ItemName():
             return item.dotted() in names

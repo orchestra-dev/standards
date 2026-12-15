@@ -2,7 +2,7 @@ from dataclasses import replace
 from itertools import chain
 from pathlib import PurePosixPath
 from typing import Final, final
-lazy from collections.abc import Iterator, Sequence
+lazy from collections.abc import Iterator
 
 from std.collections import FrozenList, FrozenOrderedSet, OrderedSet
 from std.record import record
@@ -17,6 +17,7 @@ from checks.plan.command_checks import (
     unknown_problem,
 )
 lazy from checks.base.ast_grep import Match
+lazy from checks.base.collections import ReadableSequence
 
 E2E_RUNS: Final = 8
 STARTS_OWN_PROGRAM: Final = "starts-own-program"
@@ -108,9 +109,9 @@ def over_cap(run: Match, *, runs: int) -> Match:
 
 
 def started(
-    found: Sequence[Match],
+    found: ReadableSequence[Match],
     *,
-    suites: Sequence[EndToEndSuite],
+    suites: ReadableSequence[EndToEndSuite],
 ) -> FrozenList[Match]:
     declared = FrozenOrderedSet(suite.path for suite in suites)
     runs = FrozenList(

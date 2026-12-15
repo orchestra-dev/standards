@@ -1,11 +1,11 @@
 from json import dumps
 from pathlib import PurePosixPath
 from typing import Final
-lazy from collections.abc import Mapping, Sequence
 
 from checks.base.values import Finding
 from standards_testkit.helpers import decode_json
 from std.collections import FrozenList, FrozenOrderedDict
+lazy from checks.base.collections import ReadableMapping, ReadableSequence
 
 from standards_rust.languages import payloads
 from standards_rust.rules.cargo import (
@@ -35,7 +35,7 @@ def span(
     line: int | None = 3,
     *,
     primary: bool = True,
-) -> Mapping[str, object]:
+) -> FrozenOrderedDict[str, object]:
     return FrozenOrderedDict.of({
         "file_name": file,
         "line_start": line,
@@ -48,7 +48,7 @@ def record(
     *,
     level: str = "error",
     code: str | None = "clippy::unwrap_used",
-    spans: Sequence[Mapping[str, object]] = (),
+    spans: ReadableSequence[ReadableMapping[str, object]] = (),
     rendered: str | None = None,
 ) -> str:
     return dumps(
@@ -76,7 +76,7 @@ def diagnostic(text: str, *spans: DiagnosticSpan) -> Diagnostic:
         message=text,
         level="error",
         code=DiagnosticCode(code="rule"),
-        spans=spans,
+        spans=FrozenList(spans),
     )
 
 

@@ -16,11 +16,12 @@ from standards_python.languages.tool_reports import (
     RuffFinding,
     Span,
     line_of,
-    ruff_findings,
     ruff_violation,
+    ruff_violations,
     type_findings,
 )
 from standards_python.rules.tool_output import (
+    RuffViolation,
     failed_case,
     failures,
     finding_line,
@@ -95,7 +96,7 @@ def test_a_ruff_finding_without_a_code_or_location_is_a_syntax_error() -> None:
     )
 
 
-def test_ruff_findings_decode_the_json_report() -> None:
+def test_ruff_violations_decode_the_json_report() -> None:
     report = dumps(
         FrozenList((
             FrozenOrderedDict.of({
@@ -103,14 +104,22 @@ def test_ruff_findings_decode_the_json_report() -> None:
                 "name": "line-too-long",
                 "message": "line too long",
                 "filename": "/work/a.py",
-                "location": FrozenOrderedDict.of({"row": 3}),
+                "location": FrozenOrderedDict.of({"row": 3, "column": 8}),
             }),
         )),
         default=dict,
     )
-    assert ruff_findings(report, root=ROOT) == Ok((FOUND,))
-    assert ruff_findings("[]", root=ROOT) == Ok(())
-    assert isinstance(ruff_findings("{}", root=ROOT), Err)
+    expected = RuffViolation(
+        path=PurePosixPath("a.py"),
+        line=3,
+        column=8,
+        code="E501",
+        name="line-too-long",
+        message="line too long",
+    )
+    assert ruff_violations(report, root=ROOT) == Ok((expected,))
+    assert ruff_violations("[]", root=ROOT) == Ok(())
+    assert isinstance(ruff_violations("{}", root=ROOT), Err)
 
 
 def test_a_finding_line_names_its_place_rule_and_message() -> None:

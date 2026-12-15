@@ -1,5 +1,4 @@
 from typing import Final, Never, TypeIs, final
-lazy from collections.abc import Mapping
 
 from std.collections import FrozenList, FrozenOrderedDict
 from std.record import record
@@ -75,6 +74,6 @@ def sought(schema: Schema[object], *sources: str | None) -> FrozenList[Wanted]:
     )
 
 
-JSON_TABLE: Final[Schema[Mapping[str, JsonValue]]] = Schema(
+JSON_TABLE: Final[Schema[FrozenOrderedDict[str, JsonValue]]] = Schema(
     name="dict[str, JsonValue]",
 )

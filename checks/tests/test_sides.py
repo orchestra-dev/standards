@@ -1,7 +1,7 @@
 from typing import Final
-lazy from collections.abc import Mapping
 
 from std.collections import FrozenList, FrozenOrderedDict
+lazy from std.collections import OrderedMapping
 
 from checks.base.sides import Files, Side, language_of
 
@@ -17,7 +17,7 @@ LANGUAGES: Final = FrozenOrderedDict.of({
 })
 
 
-def side_of(path: str, *, languages: Mapping[str, Files]) -> Side | None:
+def side_of(path: str, *, languages: OrderedMapping[str, Files]) -> Side | None:
     return next(
         (side for files in languages.values() if (side := files.side(path))),
         None,

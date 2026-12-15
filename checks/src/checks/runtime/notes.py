@@ -1,11 +1,11 @@
 import re
 from typing import Final, final
-lazy from collections.abc import Mapping
 
 import std.record
 from librarian.core.observations import Refused
 from librarian.shell.infrastructure.notes import KINDS, fetched, sync
 lazy from librarian.core.observations import Synced
+lazy from std.collections import OrderedMapping
 
 from checks.runtime.git import has_remote
 lazy from checks.runtime.git import Repository
@@ -37,7 +37,7 @@ def unrefused(found: Synced | Refused) -> Failure | None:
 def notes_fetched(
     repo: Repository,
     *,
-    environment: Mapping[str, str],
+    environment: OrderedMapping[str, str],
 ) -> Failure | None:
     if not has_remote(repo, name=ORIGIN):
         return None
@@ -48,7 +48,7 @@ def notes_fetched(
 def notes_shared(
     repo: Repository,
     *,
-    environment: Mapping[str, str],
+    environment: OrderedMapping[str, str],
 ) -> Failure | None:
     if not has_remote(repo, name=ORIGIN):
         return None

@@ -1,6 +1,5 @@
 from json import dumps
 from typing import Final
-lazy from collections.abc import Sequence
 
 import pytest
 import tomli_w
@@ -35,6 +34,7 @@ from checks.base.exceptions import (
 from checks.base.items import UNNAMED
 from checks.runtime.payloads import ExceptionDocument, exceptions_file
 from tests.texts import glob
+lazy from checks.base.collections import ReadableSequence
 
 CATALOGS: Final = FrozenOrderedDict.of({"go": catalog("go", entries=())})
 
@@ -162,14 +162,20 @@ def test_an_unused_exception_keeps_the_names_it_covers() -> None:
         "path": "a.py",
         "rule": "unused",
         "reason": "r",
-        "names": FrozenList((" Mapping.keys", "Mapping.values")),
+        "names": FrozenList((
+            " ReadableMapping.keys",
+            "ReadableMapping.values",
+        )),
     })
     assert parse_entry(0, fields) == Ok(
         ExceptionEntry(
             path=glob("a.py"),
             rule="unused",
             reason="r",
-            names=FrozenList(("Mapping.keys", "Mapping.values")),
+            names=FrozenList((
+                "ReadableMapping.keys",
+                "ReadableMapping.values",
+            )),
         ),
     )
 
@@ -178,12 +184,12 @@ def test_an_unused_exception_keeps_the_names_it_covers() -> None:
     "names",
     FrozenList((
         FrozenList(),
-        FrozenList(("Mapping.keys", " ")),
-        FrozenList(("Mapping.keys", 1)),
-        "Mapping.keys",
+        FrozenList(("ReadableMapping.keys", " ")),
+        FrozenList(("ReadableMapping.keys", 1)),
+        "ReadableMapping.keys",
         FrozenList(("12",)),
         FrozenList(("src/x.py:4",)),
-        FrozenList(("Mapping..keys",)),
+        FrozenList(("ReadableMapping..keys",)),
     )),
 )
 def test_names_must_be_a_list_of_item_paths(names: TomlValue) -> None:
@@ -795,7 +801,7 @@ def test_an_uncounted_row_beside_counted_rows_keeps_the_limit() -> None:
 
 
 def listed_fields(entry: ExceptionEntry) -> FrozenOrderedDict[str, TomlValue]:
-    lists = FrozenList[tuple[str, Sequence[str]]]((
+    lists = FrozenList[tuple[str, ReadableSequence[str]]]((
         ("names", entry.names),
         ("binaries", entry.binaries),
         ("dependencies", entry.dependencies),

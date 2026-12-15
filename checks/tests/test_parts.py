@@ -1,5 +1,4 @@
 from typing import Final, NamedTuple
-lazy from collections.abc import Sequence
 lazy from pathlib import Path
 
 import pytest
@@ -12,6 +11,7 @@ from checks.cli import commanded
 from checks.plan.parts import Part, Parts, load
 from checks.runtime.schemas import decode_parts
 from tests.test_language import KNOWN
+lazy from checks.base.collections import ReadableSequence
 
 LANGUAGES: Final = ("python", "rust", "typescript")
 DECLARED: Final = """
@@ -203,7 +203,7 @@ UNKNOWN: Final = (
 )
 def test_load_words_each_problem_in_full(
     text: str,
-    problems: Sequence[str],
+    problems: ReadableSequence[str],
 ) -> None:
     assert FrozenList(parts(text).problems) == FrozenList(problems)
 

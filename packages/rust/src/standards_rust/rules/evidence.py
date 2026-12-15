@@ -1,9 +1,7 @@
-from collections import Counter
-from collections.abc import Mapping
 from dataclasses import field
 from pathlib import PurePosixPath
 from typing import Final, Literal, final
-lazy from collections.abc import Sequence
+lazy from collections.abc import Iterable
 
 from checks.base.exceptions import FLAKY, Exceptions, RuleId
 from checks.base.guidance import Guided, Topic
@@ -15,10 +13,12 @@ from std.collections import (
     FrozenOrderedDict,
     FrozenOrderedSet,
     OrderedSet,
+    tally,
 )
 from std.record import record
 from std.result import Err, Ok, Result, collected
 from std.schema import Malformed
+lazy from checks.base.collections import ReadableMapping, ReadableSequence
 lazy from checks.base.markup import XmlElement
 
 GUIDANCE: Final = FrozenOrderedDict.of({
@@ -153,7 +153,7 @@ def ran_with(case: XmlElement, *, tags: OrderedSet[str]) -> bool:
 def flaky_run(
     report: XmlElement,
     *,
-    listings: Mapping[str, Result[NextestList, Malformed]],
+    listings: ReadableMapping[str, Result[NextestList, Malformed]],
     exceptions: Exceptions,
 ) -> Result[Outcome, Malformed]:
     listed = collected(
@@ -238,12 +238,12 @@ class MutationReport:
 @final
 @record
 class MutantsRun:
-    mutants: Result[Sequence[Mutant], Malformed]
+    mutants: Result[FrozenList[Mutant], Malformed]
     outcomes: Result[MutationReport, Malformed] | None = None
 
 
 def mutation_trials(
-    discovered: Sequence[Mutant],
+    discovered: ReadableSequence[Mutant],
     *,
     report: MutationReport,
 ) -> FrozenList[tuple[Mutant, Summary]] | None:
@@ -269,7 +269,7 @@ def mutation_trials(
 
 
 def package_scores(
-    trials: Sequence[tuple[Mutant, str]],
+    trials: ReadableSequence[tuple[Mutant, str]],
 ) -> FrozenOrderedDict[str, Tally]:
     packages = FrozenOrderedSet(item.package for item, _ in trials)
     return FrozenOrderedDict(
@@ -289,7 +289,7 @@ def package_scores(
 
 
 def function_survivors(
-    trials: Sequence[tuple[Mutant, Summary]],
+    trials: Iterable[tuple[Mutant, Summary]],
 ) -> FrozenOrderedDict[str, int]:
     named = FrozenList(
         (f"{item.file}::{item.function}", summary)
@@ -307,9 +307,7 @@ def function_survivors(
         )
         - timed_out
     )
-    counts = FrozenOrderedDict.of(
-        Counter(name for name, summary in named if summary == "MissedMutant")
-    )
+    counts = tally(name for name, summary in named if summary == "MissedMutant")
     return FrozenOrderedDict((name, counts.get(name, 0)) for name in completed)
 
 

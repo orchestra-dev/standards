@@ -1,13 +1,13 @@
-from collections.abc import Sequence
 from pathlib import PurePosixPath
 from typing import Final, final
-lazy from collections.abc import Iterator, Mapping
+lazy from collections.abc import Iterable, Iterator
 
 from checks.base.schema import Records, Schema, Wanted, decoded
-from std.collections import FrozenList, FrozenOrderedSet
+from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.record import record
 from std.result import Err, Ok, Result
 from std.schema import JsonValue, Malformed
+lazy from checks.base.collections import ReadableMapping
 
 from standards_rust.rules.rustdoc import FORMATS, RUSTDOC_ENVELOPE
 
@@ -27,34 +27,34 @@ class Member:
 @record
 class PublicSpan:
     filename: str = "?"
-    begin: Sequence[int] = ()
-    end: Sequence[int] = ()
+    begin: FrozenList[int] = FrozenList()
+    end: FrozenList[int] = FrozenList()
 
 
 @final
 @record
 class StructInner:
     kind: JsonValue = None
-    fields: Sequence[Identifier] = ()
+    fields: FrozenList[Identifier] = FrozenList()
 
 
 @final
 @record
 class EnumInner:
-    variants: Sequence[Identifier] = ()
+    variants: FrozenList[Identifier] = FrozenList()
 
 
 @final
 @record
 class TraitInner:
-    items: Sequence[Identifier] = ()
+    items: FrozenList[Identifier] = FrozenList()
 
 
 @final
 @record
 class ImplBlock:
     target: JsonValue = None
-    items: Sequence[Identifier] = ()
+    items: FrozenList[Identifier] = FrozenList()
 
 
 @final
@@ -85,7 +85,7 @@ class PublicEntry:
 @final
 @record
 class PublicDocument:
-    index: Mapping[str, PublicEntry]
+    index: FrozenOrderedDict[str, PublicEntry]
 
 
 PUBLIC_DOCUMENT: Final[Schema[PublicDocument]] = Schema(name="PublicDocument")
@@ -204,7 +204,7 @@ def field_ids(inner: StructInner) -> tuple[FrozenList[Identifier], bool]:
 
 
 def field_members(
-    index: Mapping[str, PublicEntry],
+    index: ReadableMapping[str, PublicEntry],
     *,
     name: str,
     owned: StructInner,
@@ -217,7 +217,7 @@ def field_members(
 
 
 def members(
-    index: Mapping[str, PublicEntry],
+    index: ReadableMapping[str, PublicEntry],
     *,
     name: str,
     inner: PublicInner,
@@ -235,7 +235,7 @@ def members(
 
 
 def impl_members(
-    index: Mapping[str, PublicEntry],
+    index: ReadableMapping[str, PublicEntry],
     *,
     implementation: ImplBlock,
 ) -> Iterator[Member]:
@@ -246,7 +246,7 @@ def impl_members(
             yield Member(identifier=member, owner=owner)
 
 
-def owned_items(index: Mapping[str, PublicEntry]) -> Iterator[Member]:
+def owned_items(index: ReadableMapping[str, PublicEntry]) -> Iterator[Member]:
     for entry in index.values():
         if entry.crate_id != 0:
             continue
@@ -262,7 +262,9 @@ def exported(entry: PublicEntry) -> bool:
     return public and declares(entry.inner)
 
 
-def public_items(index: Mapping[str, PublicEntry]) -> FrozenList[PublicItem]:
+def public_items(
+    index: ReadableMapping[str, PublicEntry],
+) -> FrozenList[PublicItem]:
     owned = FrozenList(owned_items(index))
     nested = FrozenOrderedSet(str(member.identifier) for member in owned)
     top = (
@@ -292,7 +294,7 @@ class UnreadDocument:
 
 
 def public_wanted(
-    sources: Sequence[str | None],
+    sources: Iterable[str | None],
     *,
     records: Records,
 ) -> FrozenList[Wanted]:

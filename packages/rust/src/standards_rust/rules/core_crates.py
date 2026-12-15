@@ -2,7 +2,7 @@ import re
 from dataclasses import field, replace
 from pathlib import PurePosixPath
 from typing import Final, final
-lazy from collections.abc import Iterator, Mapping, Sequence
+lazy from collections.abc import Iterable, Iterator
 
 import checks.base.stale
 from checks.base.exceptions import RuleId
@@ -14,6 +14,7 @@ from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.record import record
 from std.result import Err, Ok, Result
 from std.schema import Malformed
+lazy from checks.base.collections import ReadableMapping, ReadableSequence
 lazy from checks.base.exceptions import Exceptions
 lazy from checks.base.schema import Records
 
@@ -82,9 +83,9 @@ def libraries(metadata: CargoMetadata) -> FrozenList[Library]:
 
 
 def core_files(
-    found: Sequence[Library],
+    found: ReadableSequence[Library],
     *,
-    files: Sequence[str],
+    files: Iterable[str],
 ) -> FrozenList[str]:
     return FrozenList(
         file for file in files if any(library.holds(file) for library in found)
@@ -120,10 +121,10 @@ def std_findings(path: str, *, source: str) -> Iterator[Finding]:
 
 
 def source_findings(
-    found: Sequence[Library],
+    found: ReadableSequence[Library],
     *,
-    files: Sequence[str],
-    texts: Mapping[str, str],
+    files: Iterable[str],
+    texts: ReadableMapping[str, str],
 ) -> Iterator[Finding]:
     for library in found:
         root = texts.get(library.root)
@@ -175,7 +176,7 @@ def sourceless_at_target_root(where: Finding, *, target_root: str) -> Finding:
 def diagnostic_finding(
     record: CompilerMessage,
     *,
-    sources: Sequence[str],
+    sources: ReadableSequence[str],
     root: str,
 ) -> Finding | None:
     message = record.message
@@ -206,7 +207,7 @@ def diagnostic_finding(
 def diagnostic_findings(
     ran: CoreRun,
     *,
-    found: Sequence[Library],
+    found: Iterable[Library],
     root: str,
 ) -> Result[FrozenList[Finding], Malformed]:
     if ran.diagnostics is None:
@@ -232,9 +233,9 @@ def diagnostic_findings(
 
 
 def sources_of(
-    found: Sequence[Library],
+    found: ReadableSequence[Library],
     *,
-    files: Sequence[str],
+    files: Iterable[str],
 ) -> FrozenList[str]:
     roots = FrozenList(library.root for library in found)
     return FrozenList(
@@ -254,9 +255,9 @@ class CoreRun:
 def run(
     ran: CoreRun,
     *,
-    found: Sequence[Library],
-    files: Sequence[str],
-    sources: Mapping[str, str],
+    found: ReadableSequence[Library],
+    files: Iterable[str],
+    sources: ReadableMapping[str, str],
     exceptions: Exceptions,
 ) -> Result[Outcome, Malformed]:
     root = ran.metadata.root

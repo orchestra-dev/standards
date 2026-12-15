@@ -3,7 +3,7 @@ import sys
 from os import defpath
 from pathlib import Path, PurePosixPath
 from typing import Final
-lazy from collections.abc import Callable, Container, Mapping
+lazy from collections.abc import Callable
 
 from checks.base.exceptions import EXCEPTIONS
 from checks.base.values import Verdict
@@ -11,7 +11,8 @@ from checks.plan.declaration import NO_TOOLS, Context, Finished, Locate, Tools
 from checks.runtime.git import git, resolved, worktree
 from checks.runtime.package import languages
 from checks.runtime.shell import Shell
-from std.collections import FrozenList, FrozenOrderedDict
+from std.collections import FrozenList, FrozenOrderedDict, OrderedMapping
+lazy from checks.base.collections import Membership, ReadableMapping
 lazy from checks.plan.declaration import Invocation, ProgramLookup
 lazy from checks.runtime.package import Loader
 
@@ -60,7 +61,7 @@ def context(
     *,
     logs: Path | None = None,
     tools: Tools = NO_TOOLS,
-    environment: Mapping[str, str] = NO_ENVIRONMENT,
+    environment: OrderedMapping[str, str] = NO_ENVIRONMENT,
 ) -> Context:
     kept = logs_of(
         project,
@@ -74,17 +75,17 @@ def context(
         snapshot=worktree(str(project)),
         logs=str(kept),
         tools=tools,
-        environment=FrozenOrderedDict.of(environment),
+        environment=FrozenOrderedDict(environment.items()),
         languages=LANGUAGES,
     )
 
 
-def shell(
+def shell[L: Loader](
     folder: Path,
     *,
     tools: Tools = AT_PINS,
-    known: Mapping[str, Loader] | None = None,
-    environment: Mapping[str, str] = NO_ENVIRONMENT,
+    known: OrderedMapping[str, L] | None = None,
+    environment: OrderedMapping[str, str] = NO_ENVIRONMENT,
 ) -> Shell:
     temp = FrozenOrderedDict.of({"TMPDIR": str(folder.parent)})
     return Shell(
@@ -92,7 +93,7 @@ def shell(
         environment=temp | FrozenOrderedDict.of(environment),
         tools=tools,
         home=STANDARDS,
-        languages=FrozenOrderedDict.of(known)
+        languages=FrozenOrderedDict[str, Loader](known.items())
         if known is not None
         else languages(),
         clock=lambda: 0.0,
@@ -138,8 +139,8 @@ def reported_findings(
     language: str,
     *,
     root: Path,
-    files: Mapping[str, str],
-    rules: Container[str],
+    files: ReadableMapping[str, str],
+    rules: Membership[str],
     tools: Tools,
 ) -> FrozenList[str]:
     project = tracked_project(root, files=files)
@@ -151,7 +152,7 @@ def reported_findings(
     )
 
 
-def committed(folder: Path, *, files: Mapping[str, str]) -> str:
+def committed(folder: Path, *, files: ReadableMapping[str, str]) -> str:
     _ = tracked_project(folder, files=files)
     _ = git(GIT, "commit", "-q", "-m", "fixture", directory=str(folder))
     return resolved(str(folder), revision="HEAD") or ""

@@ -1,5 +1,5 @@
 from typing import Final, final, override
-lazy from collections.abc import Sequence
+lazy from collections.abc import Iterable
 
 from std.collections import FrozenList
 from std.record import record
@@ -35,5 +35,5 @@ def module_name(text: str) -> ModuleName:
     )
 
 
-def within(module: ModuleName, *, roots: Sequence[ModuleName]) -> bool:
+def within(module: ModuleName, *, roots: Iterable[ModuleName]) -> bool:
     return any(module.within(root) for root in roots)

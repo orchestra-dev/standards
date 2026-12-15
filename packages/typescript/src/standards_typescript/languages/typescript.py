@@ -7,10 +7,11 @@ from operator import contains
 from pathlib import Path, PurePosixPath
 from sys import executable
 from tempfile import mkdtemp
-from typing import Final, NotRequired, TypedDict, assert_never, final
-lazy from collections.abc import Callable, Iterable, Mapping, Sequence
+from typing import Final, NotRequired, TypedDict, TypeIs, assert_never, final
+lazy from collections.abc import Callable, Iterable
 
 from checks.base import package_json
+from checks.base.collections import ReadableMapping
 from checks.base.exceptions import UNUSED
 from checks.base.git_index import listed, project, project_entries
 from checks.base.package_json import (
@@ -95,6 +96,7 @@ from std.record import record
 from std.result import Err, Ok, Result, failing
 from std.runtime import run
 from std.schema import JsonValue, Malformed
+lazy from checks.base.collections import ReadableSequence
 lazy from checks.base.git_index import File
 lazy from checks.plan.declaration import Definition
 lazy from checks.runtime.schemas import Decoders
@@ -166,19 +168,19 @@ class LinePayload(TypedDict, extra_items=JsonValue):
 class VitestCasePayload(TypedDict, extra_items=JsonValue):
     fullName: str
     status: str
-    failureMessages: NotRequired[Sequence[str]]
+    failureMessages: NotRequired[FrozenList[str]]
     location: NotRequired[LinePayload | None]
 
 
 class VitestFilePayload(TypedDict, extra_items=JsonValue):
     name: str
     status: str
-    assertionResults: Sequence[VitestCasePayload]
+    assertionResults: FrozenList[VitestCasePayload]
     message: NotRequired[str]
 
 
 class VitestReport(TypedDict, extra_items=JsonValue):
-    testResults: Sequence[VitestFilePayload]
+    testResults: FrozenList[VitestFilePayload]
 
 
 class StrykerLocationPayload(TypedDict, extra_items=JsonValue):
@@ -193,11 +195,11 @@ class StrykerMutantPayload(TypedDict, extra_items=JsonValue):
 
 
 class StrykerFilePayload(TypedDict, extra_items=JsonValue):
-    mutants: Sequence[StrykerMutantPayload]
+    mutants: FrozenList[StrykerMutantPayload]
 
 
 class StrykerReport(TypedDict, extra_items=JsonValue):
-    files: Mapping[str, StrykerFilePayload]
+    files: FrozenOrderedDict[str, StrykerFilePayload]
 
 
 def line_of(payload: LinePayload) -> Line:
@@ -483,11 +485,11 @@ def tools(
 
 class LockedPackage(TypedDict, total=False, extra_items=JsonValue):
     version: str
-    dependencies: Mapping[str, str]
+    dependencies: FrozenOrderedDict[str, str]
 
 
 class ToolsLock(TypedDict, extra_items=JsonValue):
-    packages: Mapping[str, LockedPackage]
+    packages: FrozenOrderedDict[str, LockedPackage]
 
 
 def lock_of(document: ToolsLock) -> Lock:
@@ -518,12 +520,12 @@ class OxlintItem(TypedDict, extra_items=JsonValue):
     code: NotRequired[str]
     severity: str
     filename: str
-    labels: NotRequired[Sequence[OxlintLabel]]
+    labels: NotRequired[FrozenList[OxlintLabel]]
     help: NotRequired[str | None]
 
 
 class OxlintReport(TypedDict, extra_items=JsonValue):
-    diagnostics: Sequence[OxlintItem]
+    diagnostics: FrozenList[OxlintItem]
 
 
 def span_of(label: OxlintLabel) -> Span:
@@ -574,7 +576,7 @@ class KnipItem(TypedDict, extra_items=JsonValue):
     line: NotRequired[int]
 
 
-type KnipIssues = Sequence[KnipItem] | Sequence[Sequence[KnipItem]]
+type KnipIssues = FrozenList[KnipItem] | FrozenList[FrozenList[KnipItem]]
 
 
 class KnipFile(TypedDict, extra_items=KnipIssues):
@@ -582,17 +584,24 @@ class KnipFile(TypedDict, extra_items=KnipIssues):
 
 
 class KnipJson(TypedDict, extra_items=JsonValue):
-    issues: Sequence[KnipFile]
+    issues: FrozenList[KnipFile]
 
 
-def knip_group(item: KnipItem | Sequence[KnipItem]) -> FrozenList[KnipSymbol]:
+def knip_items(
+    item: KnipItem | Iterable[KnipItem],
+) -> TypeIs[Iterable[KnipItem]]:
+    return not isinstance(item, ReadableMapping)
+
+
+def knip_group(item: KnipItem | Iterable[KnipItem]) -> FrozenList[KnipSymbol]:
+    symbols = item if knip_items(item) else (item,)
     return FrozenList(
         KnipSymbol(
             name=symbol.get("name"),
             namespace=symbol.get("namespace"),
             line=symbol.get("line"),
         )
-        for symbol in ((item,) if isinstance(item, Mapping) else item)
+        for symbol in symbols
     )
 
 
@@ -730,7 +739,7 @@ def format_configs(context: Context) -> FrozenList[str]:
 
 
 def decoded_manifests(
-    found: Mapping[str, str],
+    found: ReadableMapping[str, str],
 ) -> FrozenOrderedDict[str, Result[PackageManifest, Malformed]]:
     return FrozenOrderedDict(
         (path, schemas.decode_package(text)) for path, text in found.items()
@@ -748,7 +757,7 @@ def manifests_at(
 def manifests(
     context: Context,
     *,
-    listing: Sequence[File],
+    listing: ReadableSequence[File],
 ) -> Result[
     FrozenOrderedDict[str, Result[PackageManifest, Malformed]],
     UnreadableError,
@@ -833,7 +842,7 @@ def oxfmt(
     *,
     tools: Path,
     flag: str,
-    paths: Sequence[str],
+    paths: ReadableSequence[str],
 ) -> FrozenList[str]:
     config = format_scopes.config_flags(
         format_configs(context),
@@ -852,8 +861,8 @@ def oxfmt(
 def formatted(
     context: Context,
     *,
-    owners: Mapping[str, str],
-    selected: Sequence[str],
+    owners: ReadableMapping[str, str],
+    selected: ReadableSequence[str],
 ) -> Verdict:
     paths = format_scopes.selected_paths(
         format_paths(context),
@@ -1042,7 +1051,7 @@ class OxlintRun:
 def oxlint_argv(
     oxlint: OxlintRun,
     *,
-    flags: Sequence[str],
+    flags: ReadableSequence[str],
     virtual: str,
     source: str,
 ) -> FrozenList[str]:
@@ -1063,7 +1072,7 @@ def prepared(
     oxlint: OxlintRun,
     *,
     config: str,
-    flags: Sequence[str],
+    flags: ReadableSequence[str],
 ) -> FrozenList[str]:
     root = Path(oxlint.context.project).resolve()
     virtual = (root / f".standards-{oxlint.run.name}.config.mjs").as_posix()
@@ -1079,15 +1088,17 @@ def reported(
     oxlint: OxlintRun,
     *,
     output: Path,
-    argv: Sequence[str],
-    env: Mapping[str, str] | None = None,
+    argv: ReadableSequence[str],
+    env: ReadableMapping[str, str] | None = None,
 ) -> int:
     context = oxlint.context
     log = log_of(context, name=oxlint.check)
     return captured(context, argv=argv, output=str(output), log=log, env=env)
 
 
-def printed(oxlint: OxlintRun, *, output: Path, argv: Sequence[str]) -> int:
+def printed(
+    oxlint: OxlintRun, *, output: Path, argv: ReadableSequence[str]
+) -> int:
     status = reported(oxlint, output=output, argv=argv)
     if status:
         shown(oxlint.context, check=oxlint.check, output=output)
@@ -1099,7 +1110,7 @@ def shown(context: Context, *, check: str, output: Path) -> None:
         _ = written.write(output.read_bytes())
 
 
-def written_out(writes: Mapping[str, str]) -> None:
+def written_out(writes: ReadableMapping[str, str]) -> None:
     for path, text in writes.items():
         _ = Path(path).write_bytes(text.encode())
 
@@ -1120,7 +1131,7 @@ def rejected(context: Context, *, inspection: Path) -> Verdict:
     return Verdict(status=Failed(), findings=validated.findings)
 
 
-def resolved(oxlint: OxlintRun, *, paths: Sequence[str]) -> Verdict:
+def resolved(oxlint: OxlintRun, *, paths: ReadableSequence[str]) -> Verdict:
     context = oxlint.context
     logs = Path(context.logs)
     inspection = logs / "oxlint.inspection.json"
@@ -1247,7 +1258,7 @@ def rule_scans(context: Context) -> FrozenList[Scan]:
 def layered(
     context: Context,
     *,
-    scripts: Sequence[str],
+    scripts: ReadableSequence[str],
     ui: bool = False,
 ) -> Result[Outcome, Malformed]:
     code = layering.code(scripts)
@@ -1259,7 +1270,7 @@ def layer_map(
     context: Context,
     *,
     check: str,
-    scripts: Sequence[str],
+    scripts: ReadableSequence[str],
 ) -> Path | Verdict:
     layers = Path(context.logs, "layers.json")
     if layers.is_file():
@@ -1408,8 +1419,8 @@ def oxlint_report(
     oxlint: OxlintRun,
     *,
     name: str,
-    argv: Sequence[str],
-    env: Mapping[str, str] | None = None,
+    argv: ReadableSequence[str],
+    env: ReadableMapping[str, str] | None = None,
 ) -> Outcome | Verdict:
     output = Path(oxlint.context.logs, name)
     status = reported(oxlint, output=output, argv=argv, env=env)
@@ -1431,8 +1442,8 @@ def audit_report(
     *,
     names: tuple[str, str],
     config: str,
-    scripts: Sequence[str],
-    env: Mapping[str, str] | None = None,
+    scripts: ReadableSequence[str],
+    env: ReadableMapping[str, str] | None = None,
 ) -> tuple[str, str] | Verdict:
     report, scope = (Path(oxlint.context.logs, name) for name in names)
     unmatched = "--no-error-on-unmatched-pattern"
@@ -1509,7 +1520,7 @@ def stale_lint(
     context: Context,
     *,
     paths: AuditPaths,
-    scripts: Sequence[str],
+    scripts: ReadableSequence[str],
 ) -> Result[Outcome, Malformed]:
     root = context.project
     rules = read(root, path=paths.rules) if paths.rules else None
@@ -1550,9 +1561,9 @@ def audit_paths(
     oxlint: OxlintRun,
     *,
     setup: OxlintSetup,
-    configs: Sequence[str],
-    scripts: Sequence[str],
-    env: Mapping[str, str],
+    configs: ReadableSequence[str],
+    scripts: ReadableSequence[str],
+    env: ReadableMapping[str, str],
 ) -> Steps[AuditPaths, Verdict]:
     main, *imports = configs
     reported = yield from settled(
@@ -1592,8 +1603,8 @@ def audited(
     oxlint: OxlintRun,
     *,
     setup: OxlintSetup,
-    scripts: Sequence[str],
-    env: Mapping[str, str],
+    scripts: ReadableSequence[str],
+    env: ReadableMapping[str, str],
 ) -> Steps[Outcome | Verdict, Verdict]:
     context = oxlint.context
     globs = yield from settled(
@@ -1617,7 +1628,7 @@ def audited(
 def lint_run(
     oxlint: OxlintRun,
     *,
-    scripts: Sequence[str],
+    scripts: ReadableSequence[str],
 ) -> Steps[Verdict, Verdict]:
     context = oxlint.context
     tsgolint = yield from settled(tsgolint_binary(oxlint))
@@ -1666,7 +1677,9 @@ def lint_run(
     return combined(context, check="lint", parts=(*reports, found))
 
 
-def lint_verdict(oxlint: OxlintRun, *, scripts: Sequence[str]) -> Verdict:
+def lint_verdict(
+    oxlint: OxlintRun, *, scripts: ReadableSequence[str]
+) -> Verdict:
     flow = lint_run(oxlint, scripts=scripts).merged()
     return run(flow).value
 
@@ -1675,7 +1688,7 @@ def combined(
     context: Context,
     *,
     check: str,
-    parts: Sequence[Outcome | Verdict],
+    parts: ReadableSequence[Outcome | Verdict],
 ) -> Verdict:
     verdicts = FrozenList(part for part in parts if isinstance(part, Verdict))
     skipped = next(
@@ -1767,7 +1780,7 @@ def knip_ran(
     *,
     report: Path,
     mode: KnipMode,
-    flags: Sequence[str],
+    flags: ReadableSequence[str],
     audit: bool = False,
 ) -> int | Verdict:
     context = knip_run.context
@@ -1811,7 +1824,7 @@ def knip_reported(
     *,
     name: str,
     mode: KnipMode,
-    flags: Sequence[str],
+    flags: ReadableSequence[str],
 ) -> Outcome | Verdict:
     context = knip_run.context
     report = Path(context.logs, f"{name}.json")
@@ -1966,9 +1979,9 @@ def layer_maps_at(
     root: str,
     *,
     paths: Iterable[str],
-) -> FrozenOrderedDict[str, Result[Sequence[Mapped], Malformed]]:
+) -> FrozenOrderedDict[str, Result[FrozenList[Mapped], Malformed]]:
     return FrozenOrderedDict(
-        (path, decoded_json(text, Sequence[Mapped]))
+        (path, decoded_json(text, FrozenList[Mapped]))
         for path, text in texts(root, paths=paths).items()
     )
 
@@ -2030,7 +2043,7 @@ def mutation_run(
     context: Context,
     *,
     layers: Path,
-    definitions: Sequence[Definition],
+    definitions: ReadableSequence[Definition],
 ) -> Steps[Verdict, Verdict]:
     try:
         setup = StrykerSetup(
@@ -2085,7 +2098,7 @@ def stryker_mutants(
     context: Context,
     *,
     report: Path,
-    definitions: Sequence[Definition],
+    definitions: ReadableSequence[Definition],
 ) -> FrozenList[mutation.FunctionMutants] | Verdict:
     if not report.is_file():
         return mutation.untested(definitions)
@@ -2102,7 +2115,9 @@ def stryker_mutants(
     )
 
 
-def mutated(context: Context, *, definitions: Sequence[Definition]) -> Verdict:
+def mutated(
+    context: Context, *, definitions: ReadableSequence[Definition]
+) -> Verdict:
     if not definitions:
         return Verdict(status=Passed())
     if not Path(context.project, STRYKER_CORE).exists():
@@ -2149,7 +2164,7 @@ def mutable(context: Context) -> Result[FrozenList[str], Malformed]:
     return Ok(mutation.mutable(script_paths(context), globs=globs.value))
 
 
-def mutation_units(sources: Sequence[str]) -> Units:
+def mutation_units(sources: Iterable[str]) -> Units:
     return Units(
         grain=PerMutant(
             by="test",

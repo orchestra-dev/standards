@@ -1,8 +1,14 @@
 from ast import AST, ClassDef, Import, ImportFrom, parse, walk
 from typing import Final
-lazy from collections.abc import Iterator, Mapping, Sequence
+lazy from collections.abc import Iterator
 
-from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    FrozenOrderedSet,
+    OrderedMapping,
+    OrderedSequence,
+)
 lazy from checks.base import ast_grep
 lazy from std.collections import OrderedSet
 
@@ -48,9 +54,9 @@ def own_bases(path: str, *, text: str) -> OrderedSet[tuple[int, int]]:
 
 
 def from_own_package(
-    matched: Sequence[ast_grep.Match],
+    matched: OrderedSequence[ast_grep.Match],
     *,
-    sources: Mapping[str, str],
+    sources: OrderedMapping[str, str],
 ) -> FrozenList[ast_grep.Match]:
     hooked = FrozenOrderedSet(
         match.path for match in matched if match.rule == OWN_HOOK_BASE

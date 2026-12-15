@@ -1,11 +1,13 @@
 from dataclasses import replace
 from fnmatch import fnmatchcase
 from typing import final
-lazy from collections.abc import Sequence
+lazy from collections.abc import Iterable
 
 from std.collections import FrozenList, FrozenOrderedSet
 from std.record import record
 from std.result import Ok, Result
+
+lazy from checks.base.collections import ReadableSequence
 
 
 @final
@@ -83,13 +85,15 @@ def project_entries(taken: Taken) -> FrozenList[Entry]:
     return project(taken.value) if isinstance(taken, Ok) else FrozenList()
 
 
-def matching(paths: Sequence[str], *, globs: Sequence[str]) -> FrozenList[str]:
+def matching(
+    paths: Iterable[str], *, globs: ReadableSequence[str]
+) -> FrozenList[str]:
     return FrozenList(
         path for path in paths if any(fnmatchcase(path, glob) for glob in globs)
     )
 
 
-def listed(taken: Taken, *, globs: Sequence[str]) -> FrozenList[str]:
+def listed(taken: Taken, *, globs: ReadableSequence[str]) -> FrozenList[str]:
     return matching(
         FrozenList(entry.path for entry in project_entries(taken)),
         globs=globs,

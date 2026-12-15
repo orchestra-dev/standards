@@ -3,7 +3,6 @@ from functools import partial
 from pathlib import Path
 from typing import Final, Protocol
 lazy from ast import Module
-lazy from collections.abc import Mapping, Sequence
 
 from checks.base.exceptions import Exceptions
 from checks.base.values import Outcome
@@ -12,6 +11,7 @@ from librarian.shell.infrastructure.python_sources import MissingTypeStubsError
 from librarian.shell.python_symbols import symbol_kinds
 from std.collections import FrozenList
 from std.result import Err, Ok, Result
+lazy from checks.base.collections import ReadableMapping, ReadableSequence
 lazy from checks.base.values import Verdict
 lazy from checks.plan.declaration import Context
 lazy from librarian.core.symbol_kinds import SymbolKinds
@@ -26,7 +26,7 @@ from standards_python.rules.pyproject import (
 
 PYPROJECT: Final = "pyproject.toml"
 
-type Sources = Mapping[str, str]
+type Sources = ReadableMapping[str, str]
 
 
 class SourceJudge(Protocol):
@@ -35,7 +35,7 @@ class SourceJudge(Protocol):
         context: Context,
         /,
         *,
-        files: Sequence[str],
+        files: ReadableSequence[str],
     ) -> Result[Outcome, Malformed]: ...
 
 
@@ -66,7 +66,7 @@ def declared_exceptions(root: str) -> Result[Exceptions, Malformed]:
 def sourced(
     context: Context,
     *,
-    files: Sequence[str],
+    files: ReadableSequence[str],
     judge: SourcesJudge,
 ) -> Result[Outcome, Malformed]:
     root = context.project
@@ -85,7 +85,7 @@ def checked(
     *,
     check: str,
     judge: SourceJudge,
-    files: Sequence[str],
+    files: ReadableSequence[str],
 ) -> Verdict:
     try:
         return ruled(

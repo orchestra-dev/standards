@@ -1,15 +1,12 @@
 import re
 from pathlib import PurePosixPath
 from typing import Final
-lazy from collections.abc import Mapping
 lazy from pathlib import Path
 
 import pytest
 from checks.base.catalog import CORE, Family, Rule, catalog
 from checks.base.schema import EMPTY_MAPPING
 from checks.base.values import Finding, Outcome
-from std.collections import FrozenList, FrozenOrderedDict
-
 from standards_testkit.cases import example_files, ran
 from standards_testkit.catalogued import (
     Case,
@@ -23,6 +20,8 @@ from standards_testkit.catalogued import (
 from standards_testkit.fakes import Spy
 from standards_testkit.recorded import overlaid
 from standards_testkit.worktrees import repository, tracked, write
+from std.collections import FrozenList, FrozenOrderedDict
+lazy from checks.base.collections import ReadableMapping
 
 SHELL: Final = Rule(kind="shell", statement="Shell functions stay simple.")
 STRUCTURE: Final = Family(
@@ -164,9 +163,9 @@ def test_a_folder_outside_a_repository_has_no_example_files(
 
 def test_running_a_case_judges_its_project_and_keeps_its_findings() -> None:
     project = FrozenOrderedDict.of({"src/a.py": "A = 1\n"})
-    seen = Spy[tuple[Case, Mapping[str, str]]]()
+    seen = Spy[tuple[Case, ReadableMapping[str, str]]]()
 
-    def judge(case: Case, given: Mapping[str, str]) -> Outcome:
+    def judge(case: Case, given: ReadableMapping[str, str]) -> Outcome:
         seen.record((case, given))
         return Outcome(
             status=1,
@@ -196,7 +195,7 @@ def test_running_a_case_judges_its_project_and_keeps_its_findings() -> None:
 def test_a_case_whose_judge_passes_has_passed() -> None:
     found = ran(
         PASSING,
-        project=FrozenOrderedDict(),
+        project=FrozenOrderedDict[str, str](),
         judge=lambda _case, _given: Outcome(),
     )
 

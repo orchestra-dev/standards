@@ -8,7 +8,7 @@ lazy from checks.base.values import Outcome
 
 from standards_python.rules.catalog import SYMBOL_RULE_IDS
 from standards_python.rules.hook_bases import from_own_package
-from standards_python.rules.module_reach import module_reaches
+from standards_python.rules.module_reach import import_findings
 from standards_python.rules.source import (
     Finding,
     concluded,
@@ -41,7 +41,7 @@ def run(
             (match.path, finding(match))
             for match in from_own_package(matched, sources=sources)
         ),
-        *module_reaches(sources, standard=standard),
+        *import_findings(sources, standard=standard),
     ))
     evidence = FrozenList(
         stale.Finding(path=path, rule=judged.key(), item=judged.item)

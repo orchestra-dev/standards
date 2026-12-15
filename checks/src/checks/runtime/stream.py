@@ -1,8 +1,9 @@
 from dataclasses import asdict
 from json import dumps
 from typing import Final, Literal, assert_never, final
-lazy from collections.abc import Callable, Sequence
+lazy from collections.abc import Callable
 
+from std.collections import FrozenList
 from std.record import record
 
 from checks.base.values import reason_of
@@ -38,7 +39,7 @@ class CheckLine:
     status: Status
     reason: Reason | None
     logged: Logged | None
-    findings: Sequence[Finding]
+    findings: FrozenList[Finding]
     record: Literal["check"] = "check"
 
 
@@ -53,7 +54,7 @@ class Indexing:
 @record
 class RunResult:
     status: RunStatus
-    errors: Sequence[str]
+    errors: FrozenList[str]
     logs: str
     indexing: Indexing
     record: Literal["run"] = "run"

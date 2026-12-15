@@ -1,11 +1,12 @@
-from collections.abc import Sequence
 from typing import Final, final
+lazy from collections.abc import Iterable
 
 import tomli_w
 from checks.base.schema import Schema
 from std.collections import FrozenList, FrozenOrderedDict
 from std.record import record
 from std.schema import TomlValue
+lazy from checks.base.collections import ReadableSequence
 
 from standards_rust.rules.rust_paths import RustPath, rust_path
 
@@ -59,9 +60,9 @@ CLIPPY: Final[Schema[ClippyConfig]] = Schema(name="ClippyConfig")
 
 
 def merged_bans(
-    base: Sequence[ClippyBan],
+    base: Iterable[ClippyBan],
     *,
-    standard: Sequence[ClippyBan],
+    standard: ReadableSequence[ClippyBan],
 ) -> FrozenList[ClippyBan]:
     paths = FrozenList(item.path for item in standard)
     return FrozenList((
@@ -71,7 +72,7 @@ def merged_bans(
 
 
 def ban_settings(
-    bans: Sequence[ClippyBan],
+    bans: Iterable[ClippyBan],
 ) -> FrozenList[FrozenOrderedDict[str, TomlValue] | str]:
     return FrozenList(item.setting() for item in bans)
 
