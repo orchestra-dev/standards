@@ -4,8 +4,8 @@ from sys import executable
 from typing import Final
 
 import pytest
-from checks.base.values import Failed, Finding, Verdict
 from checks.base.modules import module_name
+from checks.base.values import Failed, Finding, Verdict
 from checks.plan.declaration import Checker
 from checks.plan.units import PerRule, Units, Wanted
 from checks.runtime.process import run
@@ -217,7 +217,7 @@ def test_a_ruff_config_edit_reruns_the_ruff_units_and_no_other_tool(
     assert found == ("lint project",)
 
 
-def format_lint_and_types(root: Path) -> FrozenOrderedDict[str, str]:
+def format_lint_and_types(root: Path) -> OrderedMapping[str, str]:
     library = opened(root / "project", root=root)
     assert isinstance(library, Opened)
     found = keyed(

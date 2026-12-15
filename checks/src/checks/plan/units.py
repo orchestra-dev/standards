@@ -137,13 +137,13 @@ class ProjectDigest(Protocol):
 
 
 @final
-@record
+@stateful
 class Projected:
     digest: ProjectDigest
 
 
 @final
-@record
+@stateful
 class PerPart:
     scope: PartScope = PartScope.PART
     paths: FrozenList[PurePosixPath] = field(default_factory=FrozenList)

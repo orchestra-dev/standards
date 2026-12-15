@@ -1,5 +1,6 @@
 from contextlib import nullcontext
 from dataclasses import field, replace
+from enum import Enum, auto
 from functools import partial, reduce
 from itertools import chain
 from math import ceil
@@ -1285,7 +1286,14 @@ class Conclude(Protocol):
     def __call__(self, *, unfetched: Failure | None) -> int: ...
 
 
-def synced(remote: Remote, *, launch: Conclude, share: bool = True) -> int:
+class Sharing(Enum):
+    ALLOWED = auto()
+    LOCAL_ONLY = auto()
+
+
+def synced(
+    remote: Remote, *, launch: Conclude, share: Sharing = Sharing.ALLOWED
+) -> int:
     found = repository(remote.folder)
     if isinstance(found, Err):
         return launch(unfetched=None)
@@ -1293,7 +1301,7 @@ def synced(remote: Remote, *, launch: Conclude, share: bool = True) -> int:
     failed = notes.notes_fetched(repo, environment=remote.environment)
     complained(remote.tell, failed=failed)
     status = launch(unfetched=failed)
-    if remote.mode == "verify" or not share:
+    if remote.mode == "verify" or share is Sharing.LOCAL_ONLY:
         return status
     return max(status, unshared(repo, remote=remote))
 

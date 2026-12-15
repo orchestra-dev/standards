@@ -60,7 +60,7 @@ from checks.runtime.outcome_publication import (
 )
 from checks.runtime.package import Loader, Package, Run, languages
 from checks.runtime.process import SUBPROCESSES
-from checks.runtime.runner import Host, Remote, plan_keys, run, synced
+from checks.runtime.runner import Host, Remote, Sharing, plan_keys, run, synced
 from checks.runtime.schemas import decode_parts
 from checks.runtime.shell import Shell
 from checks.runtime.temp import TMPDIR, base_of, logs_in, owned
@@ -526,7 +526,11 @@ def all_checked(
         tools=shell.tools,
         tell=shell.tell,
     )
-    return synced(remote, launch=launch, share=share)
+    return synced(
+        remote,
+        launch=launch,
+        share=Sharing.ALLOWED if share else Sharing.LOCAL_ONLY,
+    )
 
 
 def part_inputs(

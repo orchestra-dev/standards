@@ -38,6 +38,7 @@ from std.collections import (
     FrozenList,
     FrozenOrderedDict,
     FrozenOrderedSet,
+    OrderedMapping,
     ReadableMapping,
     ReadableSequence,
 )
@@ -966,7 +967,7 @@ def docs_run(work: Path, *, project: Path) -> Told:
     return told(work, status=run(begun, host=host(work)))
 
 
-def docs_keys(run: Told) -> FrozenOrderedDict[str, str | None]:
+def docs_keys(run: Told) -> OrderedMapping[str, str | None]:
     return FrozenOrderedDict((line.check, line.key) for line in run.checks)
 
 
@@ -1653,9 +1654,14 @@ def recorded_tests(project: Path) -> None:
     record_tests(project)
 
 
-@pytest.mark.parametrize("edit", FrozenList((False, True)))
+class SourceChange(Enum):
+    UNCHANGED = auto()
+    EDITED = auto()
+
+
+@pytest.mark.parametrize("change", FrozenList(SourceChange))
 def test_a_test_records_its_new_key_only_after_a_run_with_stable_sources(
-    work: Path, *, edit: bool
+    work: Path, *, change: SourceChange
 ) -> None:
     project = work / "project"
     source = project / "lib.py"
@@ -1670,7 +1676,7 @@ def test_a_test_records_its_new_key_only_after_a_run_with_stable_sources(
         _context: Context, *, selected: ReadableSequence[str]
     ) -> Verdict:
         record_tests(project, selected=selected)
-        if edit and read(source) == LIB:
+        if change is SourceChange.EDITED and read(source) == LIB:
             _ = source.write_text(
                 LIB.replace("return 1", "return 10"), encoding="utf-8"
             )
@@ -1690,8 +1696,10 @@ def test_a_test_records_its_new_key_only_after_a_run_with_stable_sources(
         "refs/notes/librarian-runs"
         in pygit2.Repository(str(project)).references
     )
-    assert recorded(work) == (() if edit else ("passed",))
-    if edit:
+    assert recorded(work) == (
+        () if change is SourceChange.EDITED else ("passed",)
+    )
+    if change is SourceChange.EDITED:
         assert FrozenList(
             run_fake(work, fake=(tests,)).statuses()
         ) == FrozenList(first.statuses())
@@ -1699,7 +1707,7 @@ def test_a_test_records_its_new_key_only_after_a_run_with_stable_sources(
     assert FrozenList(recalled.statuses()) == (
         ("test", "tests/test_a.py::test_f", "recorded"),
     )
-    if edit:
+    if change is SourceChange.EDITED:
         assert next(iter(recalled.checks)).key != next(iter(first.checks)).key
 
 
@@ -2008,8 +2016,15 @@ def test_a_finding_without_a_path_fails_every_unit_and_says_why(
     assert not recorded(work)
 
 
-@pytest.mark.parametrize("missing", FrozenList((True, False)))
-def test_a_unit_without_a_key_reports_the_cause(*, missing: bool) -> None:
+class LibrarianReply(Enum):
+    MISSING = auto()
+    UNKNOWN_NAME = auto()
+
+
+@pytest.mark.parametrize("reply", FrozenList(LibrarianReply))
+def test_a_unit_without_a_key_reports_the_cause(
+    *, reply: LibrarianReply
+) -> None:
     unknown = UnknownName(
         name=Named(
             module="checker",
@@ -2031,7 +2046,9 @@ def test_a_unit_without_a_key_reports_the_cause(*, missing: bool) -> None:
         subject=units.Whole(),
     )
     keys = FrozenOrderedDict(
-        (unit, unknown) for unit in units_of((scope,)) if not missing
+        (unit, unknown)
+        for unit in units_of((scope,))
+        if reply is LibrarianReply.UNKNOWN_NAME
     )
     found = keyed_of(
         scope,
@@ -2040,7 +2057,7 @@ def test_a_unit_without_a_key_reports_the_cause(*, missing: bool) -> None:
     )
     cause = (
         "librarian returned no key"
-        if missing
+        if reply is LibrarianReply.MISSING
         else "checker:absent names no symbol"
     )
     assert found == (

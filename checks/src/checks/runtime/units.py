@@ -577,7 +577,7 @@ def test_cases(file: File, *, keys: Keys) -> Iterator[Subject]:
 
 
 @final
-@record
+@stateful
 class Grown:
     scope: ScopeName
     checks: FrozenList[Check]
@@ -871,11 +871,13 @@ def units_of(found: Iterable[Grown]) -> Iterator[Unit]:
     )
 
 
-def missing_key(response: object, *, explicit_inputs: bool) -> str | None:
+def missing_key(
+    response: object, *, inputs: Union | Projected | None
+) -> str | None:
     match response:
         case str() | AlwaysRuns():
             return None
-        case None if explicit_inputs:
+        case None if inputs is not None:
             return "a declared input could not be read or parsed"
         case None:
             return "librarian returned no key"
@@ -901,9 +903,7 @@ def keyed_of[V](
         (unit, keys.get(unit)) for unit in units_of((each,))
     )
     for response in found.values():
-        if cause := missing_key(
-            response, explicit_inputs=each.inputs is not None
-        ):
+        if cause := missing_key(response, inputs=each.inputs):
             return (
                 f"{check} [{each.scope}]: {cause};"
                 " fix: correct the inputs and refresh librarian"
@@ -993,11 +993,13 @@ def empty_plan(checking: Checking, *, growing: Growing) -> str | None:
         case PerPart():
             scope = named(whole_of(grain, part=growing.part))
         case PerMutant():
-            match mutants_in(files, keys=growing.keys, kinds=grain.kinds):
-                case [first, *_]:
-                    scope = named(first)
-                case _:
+            match next(
+                mutants_in(files, keys=growing.keys, kinds=grain.kinds), None
+            ):
+                case None:
                     return None
+                case first:
+                    scope = named(first)
         case _:
             match files:
                 case [first_file, *_]:
