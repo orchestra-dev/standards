@@ -73,8 +73,8 @@ DISCRIMINATOR_GUIDANCE: Final = Guided(
 )
 SENTINEL_GUIDANCE: Final = Guided(
     note=(
-        "use a one-member enum and compare with `is`, or use a frozen record"
-        " and compare with `==`"
+        'define `MISSING: Final = sentinel("MISSING")` at module level'
+        " and compare with `is`"
     ),
     topic=Topic.TYPES,
 )

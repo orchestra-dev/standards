@@ -1,4 +1,3 @@
-from enum import Enum, auto
 from typing import Final, Never, TypeIs, final
 lazy from collections.abc import Mapping
 
@@ -24,11 +23,7 @@ class Wanted:
 type Records = FrozenOrderedDict[Wanted, object]
 
 
-class _Missing(Enum):
-    ABSENT = auto()
-
-
-ABSENT: Final = _Missing.ABSENT
+ABSENT: Final = sentinel("ABSENT")
 EMPTY_MAPPING: Final = FrozenOrderedDict[str, Never]()
 
 

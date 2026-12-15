@@ -176,6 +176,7 @@ def test_the_enum_rule_ids_accept_exceptions(rule: str) -> None:
         ("def local():\n    missing = object()", ()),
         ("async def local():\n    missing = object()", ()),
         ("class Local:\n    missing = object()", ()),
+        ('MISSING: Final = sentinel("MISSING")', ()),
         ("MISSING = Missing.TOKEN\nEMPTY = Empty()\nMISSING: Final", ()),
         ("MISSING = list()\nOTHER = (lambda: None)()", ()),
     )),
@@ -192,7 +193,5 @@ def test_module_object_sentinels(
     assert FrozenList((item.line, item.column) for item in found) == locations
     for item in found:
         assert item.scope == MODULE_OBJECT_SENTINEL
-        assert "one-member enum" in item.message
+        assert 'MISSING: Final = sentinel("MISSING")' in item.message
         assert "`is`" in item.message
-        assert "frozen record" in item.message
-        assert "`==`" in item.message
