@@ -1528,9 +1528,9 @@ def test_a_test_pass_is_not_written_after_a_shipped_input_changes(
     )
     ran = run_fake(work, fake=(tests,))
     assert ran.run.status == "error"
-    assert ran.run.errors == [
-        "shipped test inputs changed during the run; fix: restore them and rerun"
-    ]
+    assert ran.run.errors == (
+        "shipped test inputs changed during the run; fix: restore them and rerun",
+    )
     verify = Selection(mode="verify")
     assert run_fake(work, fake=(tests,), selection=verify).status == 1
 
@@ -1683,16 +1683,20 @@ def test_a_test_records_its_new_key_only_after_a_run_with_stable_sources(
         checkers=FrozenList(),
     )
     first = run_fake(work, fake=(tests,))
-    assert first.statuses() == (("test", "tests/test_a.py::test_f", "passed"),)
+    assert FrozenList(first.statuses()) == (
+        ("test", "tests/test_a.py::test_f", "passed"),
+    )
     assert (
         "refs/notes/librarian-runs"
         in pygit2.Repository(str(project)).references
     )
     assert recorded(work) == (() if edit else ("passed",))
     if edit:
-        assert run_fake(work, fake=(tests,)).statuses() == first.statuses()
+        assert FrozenList(
+            run_fake(work, fake=(tests,)).statuses()
+        ) == FrozenList(first.statuses())
     recalled = run_fake(work, fake=(tests,))
-    assert recalled.statuses() == (
+    assert FrozenList(recalled.statuses()) == (
         ("test", "tests/test_a.py::test_f", "recorded"),
     )
     if edit:
@@ -2079,7 +2083,7 @@ def test_a_checker_lost_after_running_fails_without_recording(
         )),
     )
     found = run_fake(work, fake=(lint,))
-    assert found.statuses() == (("lint", ".", "passed"),)
+    assert FrozenList(found.statuses()) == (("lint", ".", "passed"),)
     assert (found.status, found.run.status) == (2, "error")
     (error,) = found.run.errors
     assert error.startswith("python lint: app.f names no function")
