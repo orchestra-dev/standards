@@ -48,7 +48,7 @@ ROW: Final = """{
 
 def diagnostic(text: str) -> OxlintDiagnostic:
     item = decode_json(text, schema=OxlintItem)
-    (found,) = oxlint_diagnostics(OxlintReport(diagnostics=(item,)))
+    (found,) = oxlint_diagnostics(OxlintReport(diagnostics=FrozenList((item,))))
     return found
 
 

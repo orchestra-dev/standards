@@ -3,7 +3,7 @@ from fnmatch import fnmatchcase
 from json import dumps
 from pathlib import PurePosixPath
 from typing import Final, Literal, Protocol, assert_never, final
-lazy from collections.abc import Iterable, Iterator, Mapping
+lazy from collections.abc import Iterable, Iterator
 
 from checks.base.exceptions import (
     BINARIES,
@@ -137,7 +137,9 @@ def table_wanted(table: Wanted, *, records: Records) -> FrozenList[Wanted]:
             return FrozenList((table,))
 
 
-def wanted(texts: Mapping[str, str], *, records: Records) -> FrozenList[Wanted]:
+def wanted(
+    texts: ReadableMapping[str, str], *, records: Records
+) -> FrozenList[Wanted]:
     return config_wanted(texts, records=records) + sought(
         PACKAGE_MANIFEST,
         texts.get(MANIFEST),
@@ -216,7 +218,7 @@ def problem(
     *,
     pattern: str,
     named: str,
-    files: ReadableSequence[str],
+    files: Iterable[str],
 ) -> tuple[str, str] | None:
     if pattern.startswith("!"):
         return "negates", REMOVE
@@ -373,7 +375,7 @@ def covering(
 def with_names(
     workspaces: ReadableMapping[str, JsonValue],
     *,
-    items: ReadableMapping[str, ReadableMapping[str, ReadableSequence[str]]],
+    items: OrderedMapping[str, FrozenOrderedDict[str, FrozenList[str]]],
 ) -> FrozenOrderedDict[str, JsonValue]:
     return FrozenOrderedDict.of({
         **workspaces,
@@ -571,7 +573,7 @@ class KnipSetup:
 def run(
     setup: KnipSetup,
     *,
-    texts: Mapping[str, str],
+    texts: ReadableMapping[str, str],
     exceptions: Exceptions,
     records: Records,
 ) -> Result[Outcome, Malformed]:

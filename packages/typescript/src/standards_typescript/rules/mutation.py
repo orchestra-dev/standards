@@ -23,7 +23,7 @@ from standards_typescript.rules.reports import (
 )
 
 
-def globbed(path: str, *, globs: ReadableSequence[str]) -> bool:
+def globbed(path: str, *, globs: Iterable[str]) -> bool:
     return any(
         matches(path, glob=alternative)
         for glob in globs
@@ -42,7 +42,7 @@ def mutated_by(path: str, *, globs: ReadableSequence[str]) -> bool:
 
 
 def mutable(
-    scripts: ReadableSequence[str], *, globs: ReadableSequence[str]
+    scripts: Iterable[str], *, globs: ReadableSequence[str]
 ) -> Iterator[str]:
     return (
         path
@@ -193,7 +193,7 @@ def untested(
 
 
 def scored(
-    mutants: ReadableSequence[FunctionMutants], *, status: int
+    mutants: OrderedSequence[FunctionMutants], *, status: int
 ) -> Outcome:
     return Outcome(
         survivors=FrozenOrderedDict(

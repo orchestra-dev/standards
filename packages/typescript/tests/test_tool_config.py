@@ -2,15 +2,10 @@ from json import dumps
 from pathlib import PurePosixPath
 from re import search
 from typing import Final
-lazy from collections.abc import Mapping
 
 from checks.base.schema import EMPTY_MAPPING
 from checks.base.values import Outcome
 from standards_testkit.helpers import entry, excepted, lines, ok
-from std.collections import FrozenList, FrozenOrderedDict
-from std.result import Err
-from std.schema import Malformed
-
 from standards_typescript.languages import payloads
 from standards_typescript.rules import tool_config
 from standards_typescript.rules.tool_config import (
@@ -26,6 +21,10 @@ from standards_typescript.rules.tool_config import (
     oxlint_inspected,
     stryker_config,
 )
+from std.collections import FrozenList, FrozenOrderedDict, ReadableMapping
+from std.result import Err
+from std.schema import Malformed
+
 from tests.texts import (
     layer_maps,
     mutation_exclusions,
@@ -35,7 +34,7 @@ from tests.texts import (
 )
 
 
-def oxlint(texts: Mapping[str, str], setup: OxlintSetup) -> Outcome:
+def oxlint(texts: ReadableMapping[str, str], setup: OxlintSetup) -> Outcome:
     return ok(
         oxlint_config(
             setup,
@@ -162,7 +161,7 @@ def test_stryker_config_wraps_a_config_to_write_a_json_report() -> None:
         vitest="v.ts",
         cwd="/w",
         layer_maps=layer_maps(FrozenOrderedDict.of({"layers.json": "[]"})),
-        mutate=("packages/b/x.ts:2-5",),
+        mutate=FrozenList(("packages/b/x.ts:2-5",)),
     )
     outcome = ok(stryker_config(setup, report="logs/stryker.json"))
     written = "node_modules/.cache/standards/stryker.config.mjs"
@@ -267,7 +266,7 @@ def test_a_missing_stryker_config_reads_as_empty() -> None:
     assert ok(stryker_config_of(None)) == StrykerConfig(
         fields=StrykerFields(),
         mutate=FrozenList(),
-        vitest=EMPTY_MAPPING,
+        vitest=FrozenOrderedDict(),
     )
 
 

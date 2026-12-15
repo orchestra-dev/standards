@@ -1,15 +1,13 @@
 from io import StringIO
 from json import dumps
 from typing import TypedDict
-lazy from collections.abc import Mapping, Sequence
 lazy from pathlib import Path
 
 import pytest
 from standards_testkit.helpers import decode_json
+from standards_typescript.languages.tsgolint import launched, read
 from std.collections import FrozenList, FrozenOrderedDict
 from std.schema import JsonValue
-
-from standards_typescript.languages.tsgolint import launched, read
 
 
 @pytest.fixture
@@ -35,11 +33,11 @@ def test_read_normalizes_windows_line_endings(tmp_path: Path) -> None:
 
 
 class Sent(TypedDict, extra_items=JsonValue):
-    source_overrides: Mapping[str, str]
+    source_overrides: FrozenOrderedDict[str, str]
 
 
 class Extending(TypedDict, extra_items=JsonValue):
-    extends: Sequence[str]
+    extends: FrozenList[str]
 
 
 def fake_tsgolint(project: Path) -> Path:
@@ -119,10 +117,10 @@ def test_checks_tsgolint_runs_tsgolint_over_the_merged_compiler_config(
         overrides.get(f"{root}/tsconfig.json", ""),
         schema=Extending,
     )
-    assert redirected.get("extends") == [
+    assert redirected.get("extends") == (
         original,
         "/standard/tsconfig.base.json",
-    ]
+    )
 
 
 def test_checks_tsgolint_outside_a_run_names_what_it_needs(
