@@ -60,6 +60,7 @@ from checks.runtime.outcome_publication import (
 )
 from checks.runtime.package import Loader, Package, Run, languages
 from checks.runtime.process import SUBPROCESSES
+from checks.runtime.queue_proof import ProofMode
 from checks.runtime.runner import Host, Remote, Sharing, plan_keys, run, synced
 from checks.runtime.schemas import decode_parts
 from checks.runtime.shell import Shell
@@ -564,7 +565,7 @@ def proof_for(
     *,
     number: int,
     parts: ReadableSequence[Part],
-    reuse: bool,
+    mode: ProofMode,
 ) -> Proof | None:
     pins = read_pins(shell.home)
     if isinstance(pins, Err):
@@ -578,16 +579,16 @@ def proof_for(
     if isinstance(found, Err):
         return None
     inputs = FrozenList(item for item in found.value if item is not None)
-    return queue_proof.proof_at(
-        placed, number=number, inputs=inputs, reuse=reuse
-    )
+    return queue_proof.proof_at(placed, number=number, inputs=inputs, mode=mode)
 
 
 def publish_verified(
     shell: Shell, *, number: int, parts: ReadableSequence[Part]
 ) -> int:
     readonly = queue_proof.read_only(shell, number=number)
-    before = proof_for(readonly, number=number, parts=parts, reuse=False)
+    before = proof_for(
+        readonly, number=number, parts=parts, mode=ProofMode.PUBLISH
+    )
     match ratcheted_checks(readonly, mode="verify", parts=parts):
         case 0:
             return publish_complete(
@@ -604,7 +605,7 @@ def publish_complete(
     number: int,
     parts: ReadableSequence[Part],
 ) -> int:
-    after = proof_for(shell, number=number, parts=parts, reuse=False)
+    after = proof_for(shell, number=number, parts=parts, mode=ProofMode.PUBLISH)
     if (
         before is not None
         and after is not None
@@ -618,24 +619,24 @@ def publish_complete(
     return 2
 
 
-def verify(shell: Shell, *, publish_proof: bool, reuse_proof: bool) -> int:
+def verify(shell: Shell, *, proof_mode: ProofMode | None) -> int:
     parts = declared_parts(shell, given=())
     if parts is None:
         return 2
-    if publish_proof:
-        number = queue_proof.pr_number(shell, reuse=False)
+    if proof_mode is ProofMode.PUBLISH:
+        number = queue_proof.pr_number(shell, mode=proof_mode)
         if number is None:
             _ = shell.tell(
                 "checks verify: proof publication needs LIBRARIAN_OUTCOME_SCOPE=pr/<number>\n"
             )
             return 2
         return publish_verified(shell, number=number, parts=parts)
-    if reuse_proof and (
-        candidate_number := queue_proof.pr_number(shell, reuse=True)
+    if proof_mode is ProofMode.REUSE and (
+        candidate_number := queue_proof.pr_number(shell, mode=proof_mode)
     ):
         started = shell.clock()
         proof = proof_for(
-            shell, number=candidate_number, parts=parts, reuse=True
+            shell, number=candidate_number, parts=parts, mode=ProofMode.REUSE
         )
         if proof is not None and queue_proof.reused(proof):
             elapsed = shell.clock() - started
@@ -819,12 +820,16 @@ def parser() -> ArgumentParser:
     proofs = verification.add_mutually_exclusive_group()
     _ = proofs.add_argument(
         "--publish-proof",
-        action="store_true",
+        action="store_const",
+        const=ProofMode.PUBLISH,
+        dest="proof_mode",
         help="publish a complete ordinary verification for the open pull request",
     )
     _ = proofs.add_argument(
         "--reuse-proof",
-        action="store_true",
+        action="store_const",
+        const=ProofMode.REUSE,
+        dest="proof_mode",
         help="reuse a complete pass for an identical merge-group tree",
     )
     planning = commands.add_parser(
@@ -867,8 +872,7 @@ class Commanded:
     command: Verb = "verify"
     parts: ReadableSequence[str] = ()
     commit: str = ""
-    publish_proof: bool = False
-    reuse_proof: bool = False
+    proof_mode: ProofMode | None = None
 
 
 def owning(shell: Shell, *, work: Callable[[Shell], int]) -> int:
@@ -885,11 +889,7 @@ def commanded(shell: Shell, *, given: ReadableSequence[str]) -> int:
         case "verify":
             return owning(
                 shell,
-                work=partial(
-                    verify,
-                    publish_proof=command.publish_proof,
-                    reuse_proof=command.reuse_proof,
-                ),
+                work=partial(verify, proof_mode=command.proof_mode),
             )
         case "fix":
             return owning(shell, work=partial(fixed, given=command.parts))

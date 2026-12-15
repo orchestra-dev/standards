@@ -1,4 +1,5 @@
 from dataclasses import replace
+from enum import Enum, auto
 from pathlib import Path
 from typing import Final, final
 lazy from collections.abc import Iterable
@@ -13,7 +14,7 @@ from librarian.shell.infrastructure.outcome_notes.transport import (
 from pygit2 import Commit, GitError, Signature
 from pygit2.enums import FileMode
 from std.collections import FrozenList, FrozenOrderedDict
-from std.record import record
+from std.record import stateful
 from std.result import Err
 lazy from pygit2 import IndexEntry, Oid
 lazy from std.collections import OrderedSequence
@@ -31,8 +32,13 @@ PROOF_VERSION: Final = "standards queue proof v1"
 RECORDER: Final = Signature("Standards", "checks@standards.invalid")
 
 
+class ProofMode(Enum):
+    PUBLISH = auto()
+    REUSE = auto()
+
+
 @final
-@record
+@stateful
 class Proof:
     remote: SnapshotRemote
     refs: FrozenOrderedDict[str, Oid]
@@ -41,14 +47,14 @@ class Proof:
     number: int
 
 
-def pr_number(shell: Shell, *, reuse: bool) -> int | None:
+def pr_number(shell: Shell, *, mode: ProofMode) -> int | None:
     try:
         scope = outcome_scope(shell.environment)
     except ValueError:
         return None
     if scope is None:
         return None
-    if not reuse:
+    if mode is ProofMode.PUBLISH:
         return scope.number
     match scope.included:
         case [number]:
@@ -77,10 +83,10 @@ def proof_at(
     *,
     number: int,
     inputs: OrderedSequence[Input],
-    reuse: bool,
+    mode: ProofMode,
 ) -> Proof | None:
     try:
-        return candidate(shell, number=number, inputs=inputs, reuse=reuse)
+        return candidate(shell, number=number, inputs=inputs, mode=mode)
     except GitError, KeyError, OSError, ValueError:
         return None
 
@@ -90,7 +96,7 @@ def candidate(
     *,
     number: int,
     inputs: OrderedSequence[Input],
-    reuse: bool,
+    mode: ProofMode,
 ) -> Proof | None:
     opened = repository(shell.folder)
     if isinstance(opened, Err):
@@ -99,7 +105,7 @@ def candidate(
     head = checked_commit(shell, repo=repo)
     if head is None:
         return None
-    source = source_at(repo, head=head, reuse=reuse)
+    source = source_at(repo, head=head, mode=mode)
     if source is None or source.tree_id != head.tree_id:
         return None
     remote = SnapshotRemote(
@@ -132,8 +138,10 @@ def candidate(
     )
 
 
-def source_at(repo: Repository, *, head: Commit, reuse: bool) -> Commit | None:
-    if not reuse:
+def source_at(
+    repo: Repository, *, head: Commit, mode: ProofMode
+) -> Commit | None:
+    if mode is ProofMode.PUBLISH:
         return head
     match head.parent_ids:
         case [_, source]:

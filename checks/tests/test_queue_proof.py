@@ -1,7 +1,9 @@
 from dataclasses import replace
+from enum import Enum, auto
 from functools import partial
 from pathlib import Path
 from typing import Final
+lazy from collections.abc import Iterator
 
 import pytest
 from standards_testkit.helpers import GIT, PINS, entry, pin_files
@@ -40,7 +42,7 @@ def git_at(project: Path, *args: str) -> str:
 
 def verify_at(project: Path, *, scope: str, fixture: str = "initial") -> Shell:
     if not (project / ".venv").exists():
-        write(project, files=tool_metadata())
+        write(project, files=FrozenOrderedDict(tool_metadata()))
     environment = GIT | cache_at(project.parent / f"{project.name}-cache")
     return replace(
         shell(
@@ -60,28 +62,28 @@ def counted_row(count: int) -> str:
     return entry("subject", rule="tidy") + f"count = {count}\n"
 
 
-def distribution_versions() -> FrozenOrderedDict[str, str]:
-    return FrozenOrderedDict(
+def distribution_versions() -> Iterator[tuple[str, str]]:
+    return (
         (name, version)
         for tool, version in PINS.versions().items()
         if (name := PYTHON_TOOLS.get(tool)) is not None
     )
 
 
-def tool_metadata() -> FrozenOrderedDict[str, str]:
-    return FrozenOrderedDict(
+def tool_metadata() -> Iterator[tuple[str, str]]:
+    return (
         (
             f".venv/lib/python3/site-packages/{name}-{version}.dist-info/METADATA",
             f"Name: {name}\nVersion: {version}\n",
         )
-        for name, version in distribution_versions().items()
+        for name, version in distribution_versions()
     )
 
 
 def tool_lock() -> str:
     return "version = 1\n" + "".join(
         f'\n[[package]]\nname = "{name}"\nversion = "{version}"\n'
-        for name, version in distribution_versions().items()
+        for name, version in distribution_versions()
     )
 
 
@@ -98,11 +100,16 @@ def fixture_files(parts: str) -> FrozenOrderedDict[str, str]:
     })
 
 
+class QueueCase(Enum):
+    MATCHED = auto()
+    RAISED_COUNTS = auto()
+    UNPROVEN = auto()
+
+
 def queued(
     tmp_path: Path,
     *,
-    raised: bool = False,
-    publish: bool = True,
+    scenario: QueueCase = QueueCase.MATCHED,
     parts: str = PARTS,
     fixture: str = "initial",
 ) -> tuple[Path, str]:
@@ -115,7 +122,7 @@ def queued(
     _ = git_at(project, "init", "--bare", origin)
     _ = git_at(project, "remote", "add", "origin", origin)
     _ = git_at(project, "push", "origin", f"{base}:{MAIN}", f"{head}:{PR}")
-    if publish:
+    if scenario is not QueueCase.UNPROVEN:
         assert (
             commanded(
                 verify_at(project, scope="pr/17", fixture=fixture),
@@ -124,7 +131,7 @@ def queued(
             == 0
         )
     _ = git_at(project, "switch", "--detach", base)
-    if raised:
+    if scenario is QueueCase.RAISED_COUNTS:
         _ = committed(
             project,
             files=FrozenOrderedDict.of({"exceptions.toml": counted_row(1)}),
@@ -199,7 +206,7 @@ def test_queue_rechecks_a_file_only_test_input(
 def test_queue_rechecks_exception_counts_against_its_first_parent(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    fresh, _ = queued(tmp_path, raised=True)
+    fresh, _ = queued(tmp_path, scenario=QueueCase.RAISED_COUNTS)
     _ = capsys.readouterr()
     supplied = verify_at(fresh, scope="merge/17")
     assert commanded(supplied, given=("verify",)) == 1
@@ -238,7 +245,7 @@ def test_queue_falls_back_for_a_different_tree(
 def test_unproven_checks_cannot_publish_a_queue_proof(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    fresh, head = queued(tmp_path, publish=False)
+    fresh, head = queued(tmp_path, scenario=QueueCase.UNPROVEN)
     _ = git_at(fresh, "switch", "--detach", head)
     unproven = replace(SKIPPED, run=Command(argv=FrozenList(("test",))))
     supplied = replace(
