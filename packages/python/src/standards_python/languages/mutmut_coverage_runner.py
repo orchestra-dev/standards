@@ -1,12 +1,13 @@
 import os
 from collections import defaultdict
+from enum import Enum, auto
 from importlib.metadata import version
 from json import dumps, loads
 from pathlib import Path
 from sys import float_info
 from tempfile import NamedTemporaryFile
 from time import process_time
-from typing import Final, TypedDict, cast, final
+from typing import Final, TypedDict, Unpack, cast, final
 lazy from collections.abc import Callable, Iterable, Mapping, Sequence
 
 lazy import pytest
@@ -53,6 +54,12 @@ type Mutants = tuple[
     list[tuple[SourceFileMutationData, str, int | None]],
     dict[str, SourceFileMutationData],
 ]
+
+
+class StatsOptions(TypedDict, total=False, closed=True):
+    mutants_caught_by_type_checker: Mapping[str, FailedTypeCheckMutant] | None
+    apply_config_invalidation: bool
+    invalidate_stale_callers: bool
 
 
 class Coverage(TypedDict, closed=True):
@@ -361,6 +368,11 @@ class Timings:
         _ = path.write_text(dumps(self.seconds), encoding="utf-8")
 
 
+class CoverageRequest(Enum):
+    DISCOVERY = auto()
+    MUTANTS = auto()
+
+
 @final
 class CoverageRun:
     def __init__(self, path: Path, *, mutant_names: Sequence[str]) -> None:
@@ -369,7 +381,11 @@ class CoverageRun:
             name: dict(tests) for name, tests in data.get("tests").items()
         }
         self.recorded = data.get("recorded")
-        self.discover = data.get("discover", False)
+        self.coverage_request = (
+            CoverageRequest.DISCOVERY
+            if data.get("discover")
+            else CoverageRequest.MUTANTS
+        )
         self.cache = (
             Path(cache)
             if (cache := data.get("native_cache")) is not None
@@ -413,19 +429,9 @@ class CoverageRun:
         )
 
     def load(
-        self,
-        runner: MutantRunner,
-        *,
-        mutants_caught_by_type_checker: Mapping[str, FailedTypeCheckMutant]
-        | None = None,
-        apply_config_invalidation: bool = False,
-        invalidate_stale_callers: bool = True,
+        self, runner: MutantRunner, **options: Unpack[StatsOptions]
     ) -> None:
-        _ = (
-            mutants_caught_by_type_checker,
-            apply_config_invalidation,
-            invalidate_stale_callers,
-        )
+        _ = options
         state().stats_time = 0.0
         if cached := read_dynamic(self.cache):
             load_dynamic(cached)
@@ -440,7 +446,10 @@ class CoverageRun:
             self.discover_native(runner)
 
     def read_scoped(self) -> DynamicCoverage | None:
-        if self.cache is None or self.discover:
+        if (
+            self.cache is None
+            or self.coverage_request is CoverageRequest.DISCOVERY
+        ):
             return None
         cached = read_dynamic(recorded_cache_path(self.cache))
         if cached is not None and all(
@@ -451,7 +460,7 @@ class CoverageRun:
         return None
 
     def discover_native(self, runner: MutantRunner) -> None:
-        if self.discover:
+        if self.coverage_request is CoverageRequest.DISCOVERY:
             mutants, _ = self.collect(mutant_names=())
             if not mutants:
                 self.finish_discovery()
@@ -466,14 +475,14 @@ class CoverageRun:
 
     def verify_mutants(self, *, mutant_names: Sequence[str]) -> Mutants:
         mutants, metadata = self.collect(mutant_names=sorted(mutant_names))
-        if not self.discover and sorted(
+        if self.coverage_request is CoverageRequest.MUTANTS and sorted(
             name for _, name, _ in mutants
         ) != sorted(self.priorities):
             raise ValueError(BAD_GENERATION)
         by_function = state().tests_by_mangled_function_name
         if self.discovered:
             self.store_discovered(metadata)
-        if self.discover:
+        if self.coverage_request is CoverageRequest.DISCOVERY:
             raise SystemExit(
                 int(self.cache is None or not self.cache.is_file())
             )
