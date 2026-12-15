@@ -5,10 +5,6 @@ from typing import Final
 import pytest
 from checks.base.markup import XmlElement
 from checks.base.values import Finding, Outcome
-from standards_testkit.helpers import ok
-from std.collections import FrozenList, FrozenOrderedDict, OrderedMapping
-from std.result import Err, Ok
-
 from standards_python.languages.tool_reports import (
     Location,
     Position,
@@ -29,6 +25,9 @@ from standards_python.rules.tool_output import (
     reported,
     ruff_finding,
 )
+from standards_testkit.helpers import ok
+from std.collections import FrozenList, FrozenOrderedDict, OrderedMapping
+from std.result import Err, Ok
 
 ROOT: Final = "/work"
 FOUND: Final = Finding(
@@ -275,8 +274,10 @@ def test_a_failed_case_without_a_numeric_line_or_file_has_neither(
 
 
 def test_failures_are_the_failed_and_errored_cases_of_a_report() -> None:
-    assert failures(ROOT, report=element("testsuite", SKIPPED)) == ()
-    assert failures(ROOT, report=REPORT) == (
+    assert (
+        FrozenList(failures(ROOT, report=element("testsuite", SKIPPED))) == ()
+    )
+    assert FrozenList(failures(ROOT, report=REPORT)) == (
         failed_case(ROOT, case=FAILING, outcome=FAILED),
         Finding(
             rule="pytest:error",

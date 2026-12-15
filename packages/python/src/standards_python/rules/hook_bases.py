@@ -3,14 +3,13 @@ from typing import Final
 lazy from collections.abc import Iterator
 
 from std.collections import (
-    FrozenList,
     FrozenOrderedDict,
     FrozenOrderedSet,
     OrderedMapping,
     OrderedSequence,
+    OrderedSet,
 )
 lazy from checks.base import ast_grep
-lazy from std.collections import OrderedSet
 
 from standards_python.rules.data_index import imported_module
 from standards_python.rules.module_reach import package_of
@@ -57,7 +56,7 @@ def from_own_package(
     matched: OrderedSequence[ast_grep.Match],
     *,
     sources: OrderedMapping[str, str],
-) -> FrozenList[ast_grep.Match]:
+) -> Iterator[ast_grep.Match]:
     hooked = FrozenOrderedSet(
         match.path for match in matched if match.rule == OWN_HOOK_BASE
     )
@@ -68,7 +67,7 @@ def from_own_package(
         )
         for path in hooked
     )
-    return FrozenList(
+    return (
         match
         for match in matched
         if match.rule != OWN_HOOK_BASE

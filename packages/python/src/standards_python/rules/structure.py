@@ -407,10 +407,8 @@ def function_findings(
     yield from (replace(finding, scope=qualifier) for finding in found)
 
 
-def findings(
-    module: Module, *, symbols: Membership[str]
-) -> FrozenList[Finding]:
-    return FrozenList(
+def findings(module: Module, *, symbols: Membership[str]) -> Iterator[Finding]:
+    return (
         finding
         for definition in module.definitions
         for finding in function_findings(
@@ -433,7 +431,7 @@ def run(
         for definition in module.definitions
     )
     found = FrozenOrderedDict(
-        (path, findings(module, symbols=symbols))
+        (path, FrozenList(findings(module, symbols=symbols)))
         for path, module in modules.items()
     )
     return completed("structure", found=found, exceptions=exceptions)

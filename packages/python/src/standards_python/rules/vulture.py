@@ -15,7 +15,7 @@ from dataclasses import replace
 from enum import Enum, auto
 from pathlib import PurePosixPath
 from typing import Final, assert_never, final
-lazy from collections.abc import Iterable
+lazy from collections.abc import Iterable, Iterator
 
 import checks.base.stale
 from checks.base import values
@@ -128,7 +128,7 @@ def finding_of(line: str, *, texts: OrderedMapping[str, str]) -> Finding:
         file=PurePosixPath(path),
         kind=kind,
         item=qualified(
-            python_items(path, text=text),
+            FrozenList(python_items(path, text=text)),
             line=int(number),
             name=name,
         ),
@@ -202,13 +202,13 @@ def bound(node: AST) -> FrozenList[tuple[int, str]]:
             return FrozenList()
 
 
-def items(path: str, *, text: str) -> FrozenList[ItemName]:
+def items(path: str, *, text: str) -> Iterator[ItemName]:
     try:
         tree = parse(text)
     except SyntaxError:
-        return FrozenList()
-    found = python_items(path, text=text)
-    return FrozenList(
+        return iter(())
+    found = FrozenList(python_items(path, text=text))
+    return (
         qualified(found, line=line, name=name)
         for node in walk(tree)
         for line, name in bound(node)
@@ -230,7 +230,7 @@ def stale(
     findings: OrderedSequence[Finding],
     swept: Swept,
     texts: OrderedMapping[str, str],
-) -> FrozenList[str]:
+) -> Iterator[str]:
     covered = FrozenList(
         file.as_posix() for file in swept.paths if entry.path.matches(file)
     )
@@ -238,7 +238,7 @@ def stale(
         path for path in covered if PYTHON_CODE.side(path) == swept.side
     )
     if not here:
-        return FrozenList()
+        return iter(())
     defined_here = FrozenOrderedSet(
         item.dotted()
         for path in here
@@ -249,7 +249,7 @@ def stale(
         for path in covered
         for item in items(path, text=text(texts, path=path))
     )
-    return FrozenList(
+    return (
         (
             f"{EXCEPTIONS} ({entry.path}): unused name `{name}` matches no"
             " finding; fix: remove it from `names`"
@@ -268,8 +268,8 @@ def vulture_findings(
     lines: Iterable[str],
     *,
     texts: OrderedMapping[str, str],
-) -> FrozenList[Finding]:
-    return FrozenList(
+) -> Iterator[Finding]:
+    return (
         finding
         for line in lines
         if not run_by_pytest(finding := finding_of(line, texts=texts))
@@ -293,8 +293,10 @@ def filter_vulture(
     exceptions: Exceptions,
 ) -> Outcome:
     entries = exceptions.entries
-    findings = vulture_findings(swept.report.splitlines(), texts=texts)
-    complete = findings + vulture_findings(swept.other or (), texts=texts)
+    findings = FrozenList(
+        vulture_findings(swept.report.splitlines(), texts=texts)
+    )
+    complete = (*findings, *vulture_findings(swept.other or (), texts=texts))
     kept = FrozenList(
         finding
         for finding in findings
@@ -402,8 +404,8 @@ def vulture_texts(
     sources: OrderedMapping[str, str],
     *,
     exceptions: Exceptions,
-) -> FrozenOrderedDict[str, str]:
-    entries = unused_by_name(exceptions.entries)
+) -> OrderedMapping[str, str]:
+    entries = FrozenList(unused_by_name(exceptions.entries))
     return FrozenOrderedDict(
         (path, content)
         for path, content in sources.items()

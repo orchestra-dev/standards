@@ -34,6 +34,7 @@ from std.collections import (
     FrozenOrderedDict,
     FrozenOrderedSet,
     Membership,
+    OrderedMapping,
 )
 from std.result import Err, Ok, Result
 from std.schema import Malformed
@@ -187,7 +188,7 @@ def profiles(node: AST) -> Iterator[tuple[str, int]]:
             return iter(())
 
 
-def hypothesis_profiles(text: str | None) -> FrozenOrderedDict[str, int]:
+def hypothesis_profiles(text: str | None) -> OrderedMapping[str, int]:
     if text is None:
         return FrozenOrderedDict()
     return FrozenOrderedDict(

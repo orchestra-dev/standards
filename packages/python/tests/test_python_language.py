@@ -30,22 +30,6 @@ from checks.plan.verdicts import NOT_STARTED
 from checks.runtime.git import worktree
 from checks.runtime.package import languages
 from checks.runtime.process import SUBPROCESSES
-from standards_testkit import shells, verdicts
-from standards_testkit.helpers import PINS, STANDARDS, decode_json, entry, ok
-from standards_testkit.shells import Faked, committed, context, log
-from standards_testkit.worktrees import repository, track, write
-from std.collections import (
-    FrozenList,
-    FrozenOrderedDict,
-    FrozenOrderedSet,
-    OrderedSet,
-)
-from std.record import record
-from std.result import Ok
-from std.schema import JsonValue
-lazy from checks.plan.declaration import Check
-lazy from std.collections import ReadableMapping
-
 from standards_python.languages import units
 from standards_python.languages.python import (
     HOME,
@@ -63,6 +47,22 @@ from standards_python.languages.python import (
 )
 from standards_python.rules.drift import PYTHON_STANDARD
 from standards_python.rules.tool_config import RUFF_EXCLUDED
+from standards_testkit import shells, verdicts
+from standards_testkit.helpers import PINS, STANDARDS, decode_json, entry, ok
+from standards_testkit.shells import Faked, committed, context, log
+from standards_testkit.worktrees import repository, track, write
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    FrozenOrderedSet,
+    OrderedSequence,
+    OrderedSet,
+)
+from std.record import record
+from std.result import Ok
+from std.schema import JsonValue
+lazy from checks.plan.declaration import Check
+lazy from std.collections import ReadableMapping
 
 JUNIT_AT: Final = "--junitxml="
 CONTRACT: Final = (
@@ -231,7 +231,7 @@ def faked(project: Path, fake: Fake) -> Context:
     return context(project, tools=shells.faked(partial(fake.run, project)))
 
 
-def calls(project: Path, program: str = "uvx") -> FrozenList[str]:
+def calls(project: Path, program: str = "uvx") -> OrderedSequence[str]:
     seen = shells.recorded(project, name=shells.CALLS)
     argvs = (decode_json(line, schema=tuple[str, ...]) for line in seen)
     return FrozenList(
@@ -1513,7 +1513,7 @@ def swept(project: Path, check: str = "unused") -> Verdict:
     return ran(context(project), check)
 
 
-def found(verdict: Verdict) -> FrozenList[str]:
+def found(verdict: Verdict) -> OrderedSequence[str]:
     return FrozenList(
         f"{finding.path}:{finding.line} {finding.message}"
         for finding in verdict.findings

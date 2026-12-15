@@ -505,7 +505,7 @@ def lint_configs(
     role = project_role(context, part=loaded.value)
     if isinstance(role, Err):
         return Err(role.error)
-    shell = purity.effect_paths(loaded.value, paths=sources)
+    shell = purity.effect_paths(loaded.value, paths=FrozenList(sources))
     excepted = config_line(context, shell=shell)
     if isinstance(excepted, Err):
         return Err(excepted.error)
@@ -785,7 +785,7 @@ def failed_tests(context: Context, *, check: str, report: Path) -> Verdict:
         return undecoded(context, check=check, error=decoded.error)
     return Verdict(
         status=Failed(),
-        findings=failures(context.project, report=decoded.value),
+        findings=FrozenList(failures(context.project, report=decoded.value)),
     )
 
 
@@ -868,7 +868,7 @@ def uncollected(
     match done.status:
         case 0 | 5:
             listed = done.stdout.decode(errors="replace")
-            return uncollected_ids(selected, listed=listed)
+            return FrozenList(uncollected_ids(selected, listed=listed))
         case status if status == NOT_STARTED:
             return NO_UV
         case _:
@@ -978,9 +978,13 @@ def mutation_verdict(
     scores: ReadableSequence[FunctionScore],
 ) -> Verdict:
     return replace(
-        told(context, check="mutation", outcome=mutmut_outcome(scores)),
-        passed=passing_functions(scores),
-        owned=function_findings(scores),
+        told(
+            context,
+            check="mutation",
+            outcome=mutmut_outcome(FrozenList(scores)),
+        ),
+        passed=FrozenList(passing_functions(scores)),
+        owned=FrozenOrderedDict(function_findings(scores)),
     )
 
 
@@ -1502,13 +1506,17 @@ def banned_judged(
     if isinstance(declared, Err):
         return Err(declared.error)
     sources = texts(context.project, paths=files)
-    named = ast_grep.named_files(files, exceptions=declared.value)
+    named = ast_grep.named_files(FrozenList(files), exceptions=declared.value)
     matched = ast_grep.located(
         report,
-        items=sources_items(
-            FrozenOrderedDict(
-                (path, text) for path, text in sources.items() if path in named
-            ),
+        items=FrozenList(
+            sources_items(
+                FrozenOrderedDict(
+                    (path, text)
+                    for path, text in sources.items()
+                    if path in named
+                ),
+            )
         ),
         records=schemas.known(DECODERS, wanted=ast_grep.wanted(report)),
     )

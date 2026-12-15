@@ -2,16 +2,15 @@ from textwrap import dedent
 from typing import Final
 
 import pytest
-from std.collections import FrozenList, FrozenOrderedDict, OrderedSequence
-
 from standards_python.languages.python import STANDARD_MODULES
 from standards_python.rules.module_reach import IMPORT_THE_NAME, import_findings
+from std.collections import FrozenList, FrozenOrderedDict, OrderedSequence
 
 OWN: Final = "src/housestyle/shell/names.py"
 CHECKED: Final = "src/housestyle/shell/rules.py"
 
 
-def reached(code: str) -> FrozenList[tuple[int, str]]:
+def reached(code: str) -> OrderedSequence[tuple[int, str]]:
     sources = FrozenOrderedDict.of({OWN: "", CHECKED: dedent(code)})
     return FrozenList(
         (finding.line, finding.message)

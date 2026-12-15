@@ -19,6 +19,7 @@ from std.collections import (
     FrozenOrderedSet,
     OrderedMapping,
     OrderedSequence,
+    OrderedSet,
 )
 from std.record import record
 
@@ -73,7 +74,7 @@ def defined(statement: stmt) -> Iterator[stmt]:
             return iter((statement,))
 
 
-def mutant_functions(source: str) -> FrozenOrderedDict[str, Function]:
+def mutant_functions(source: str) -> OrderedMapping[str, Function]:
     return FrozenOrderedDict(
         (node.name, node)
         for statement in parse(source).body
@@ -123,8 +124,8 @@ def canonical(value: object) -> Compiled:
 
 def same_bytecode(
     codes: OrderedMapping[str, Compiled],
-) -> FrozenOrderedSet[str]:
-    return FrozenOrderedSet(
+) -> Iterator[str]:
+    return (
         name
         for name, code in codes.items()
         if not name.endswith(ORIGINAL) and codes.get(original_of(name)) == code
@@ -162,7 +163,7 @@ def killed_by_types(
     functions: OrderedMapping[str, Function],
     *,
     findings: Iterable[Finding],
-) -> FrozenOrderedSet[str]:
+) -> OrderedSet[str]:
     spans = spans_of(functions)
     complaints = FrozenList(
         Complaint(
@@ -189,7 +190,7 @@ def filtered(
     codes: OrderedMapping[str, Compiled],
     findings: Iterable[Finding],
 ) -> Filtered:
-    same = same_bytecode(codes)
+    same = FrozenOrderedSet(same_bytecode(codes))
     return Filtered(
         killed=FrozenOrderedSet(
             name
@@ -209,7 +210,7 @@ def filtered_codes(
     codes: OrderedMapping[str, int | None],
     *,
     found: Filtered,
-) -> FrozenOrderedDict[str, int | None]:
+) -> OrderedMapping[str, int | None]:
     return FrozenOrderedDict(
         (key, KILLED_BY_TYPES if function in found.killed else code)
         for key, code in codes.items()

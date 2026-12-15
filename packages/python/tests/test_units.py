@@ -19,12 +19,11 @@ from checks.runtime.units import (
 )
 from librarian.core.outcomes import Passed
 from librarian.shell.interfaces.library import Keys
+from standards_python.languages import units
+from standards_python.languages.python import RECORDER
 from standards_testkit.shells import committed
 from standards_testkit.worktrees import write
 from std.collections import FrozenList, FrozenOrderedDict, OrderedMapping
-
-from standards_python.languages import units
-from standards_python.languages.python import RECORDER
 
 PYPROJECT: Final = (
     '[project]\nname = "sample"\n\n[tool.ruff]\nline-length = 80\n\n'
@@ -52,7 +51,7 @@ SOURCES: Final[FrozenOrderedDict[str, str]] = FrozenOrderedDict((
 APP_RULES: Final = ("rules one project/app.py", "rules two project/app.py")
 
 
-def rules_at(root: Path) -> FrozenOrderedDict[str, PurePosixPath]:
+def rules_at(root: Path) -> OrderedMapping[str, PurePosixPath]:
     return FrozenOrderedDict(
         (name, PurePosixPath(root, "rules", f"{name}.yml"))
         for name in ("one", "two")
@@ -101,7 +100,7 @@ def growing(library: Opened, *, root: Path) -> Growing:
     )
 
 
-def keys_of(library: Opened, *, root: Path) -> FrozenOrderedDict[str, str]:
+def keys_of(library: Opened, *, root: Path) -> OrderedMapping[str, str]:
     found = keyed(checkings(root), growing=growing(library, root=root))
     assert not found.unknown
     return FrozenOrderedDict(

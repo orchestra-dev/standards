@@ -112,7 +112,9 @@ def stale_found(
     found: OrderedSequence[checks.base.stale.Finding],
     unchecked: OrderedSequence[str] = NO_PATHS,
 ) -> FrozenList[Issue]:
-    entries = stale_entries(family, paths=paths, exceptions=exceptions)
+    entries = FrozenList(
+        stale_entries(family, paths=paths, exceptions=exceptions)
+    )
     return FrozenList(
         stale_exceptions(entries, found=found, unchecked=unchecked)
     )
@@ -123,8 +125,8 @@ def stale_entries(
     *,
     paths: OrderedSequence[str],
     exceptions: Exceptions,
-) -> FrozenList[ExceptionEntry]:
-    return FrozenList(
+) -> Iterator[ExceptionEntry]:
+    return (
         entry
         for entry in exceptions.entries
         if PYTHON_RULES.kind(entry.rule) == family

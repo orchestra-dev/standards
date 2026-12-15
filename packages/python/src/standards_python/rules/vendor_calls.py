@@ -31,6 +31,7 @@ from std.collections import (
     FrozenOrderedSet,
     OrderedMapping,
     OrderedSequence,
+    OrderedSet,
 )
 lazy from checks.base.exceptions import Exceptions
 lazy from checks.base.values import Outcome
@@ -61,7 +62,7 @@ def top_of(module: str) -> str:
     return top
 
 
-def own_packages(pyproject: Pyproject) -> FrozenOrderedSet[str]:
+def own_packages(pyproject: Pyproject) -> OrderedSet[str]:
     linter = pyproject.tools.import_linter
     roots = (linter.root_package,) if linter.root_package is not None else ()
     return FrozenOrderedSet(
@@ -112,7 +113,7 @@ def vendor_names(
     tree: Module,
     *,
     known: Membership[str],
-) -> FrozenOrderedDict[str, str]:
+) -> OrderedMapping[str, str]:
     return FrozenOrderedDict(
         bound
         for node in walk(tree)
@@ -223,7 +224,7 @@ def check(
     sources: OrderedMapping[str, str],
     *,
     known: Membership[str],
-) -> FrozenOrderedDict[str, FrozenList[Finding]]:
+) -> OrderedMapping[str, FrozenList[Finding]]:
     return FrozenOrderedDict(
         (path, FrozenList(file_findings(text, path=path, known=known)))
         for path, text in sources.items()

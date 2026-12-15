@@ -13,6 +13,7 @@ from std.collections import (
     FrozenOrderedDict,
     FrozenOrderedSet,
     OrderedMapping,
+    OrderedSequence,
 )
 from std.result import Err, Result
 lazy from checks.base.git_index import Entry, Snapshot
@@ -84,7 +85,7 @@ def dependency_roots(
     )
 
 
-def git_sourced(pyproject: Pyproject) -> FrozenList[str]:
+def git_sourced(pyproject: Pyproject) -> OrderedSequence[str]:
     return FrozenList(
         entry.name
         for entry in sourced(pyproject)
@@ -254,4 +255,6 @@ def called_side(use: Use) -> Side:
 def own_callers(taken: Snapshot, *, side: Side) -> Iterator[Entry]:
     if side != "tests":
         return iter(())
-    return python_entries(taken, folder=folder_of(taken), side="sources")
+    return FrozenList(
+        python_entries(taken, folder=folder_of(taken), side="sources")
+    )

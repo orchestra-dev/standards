@@ -1,6 +1,6 @@
 from dataclasses import field
 from typing import Final, final
-lazy from collections.abc import Iterable
+lazy from collections.abc import Iterable, Iterator
 
 from checks.base import values
 from checks.base.imports import source
@@ -48,7 +48,7 @@ def mutant_prefix(definition: Definition) -> str | None:
     )
 
 
-def mutant_patterns(definitions: Iterable[Definition]) -> FrozenList[str]:
+def mutant_patterns(definitions: Iterable[Definition]) -> OrderedSequence[str]:
     return FrozenList(
         f"{prefix}*"
         for definition in definitions
@@ -86,14 +86,14 @@ def mutation_candidates(
     definition: Definition,
     *,
     changes: OrderedMapping[str, MutationChange],
-) -> FrozenList[Candidate]:
+) -> Iterator[Candidate]:
     prefix = mutant_prefix(definition)
     matched = (
         (key, change)
         for key, change in changes.items()
         if prefix is not None and key.startswith(prefix)
     )
-    return FrozenList(
+    return (
         Candidate(
             key=key,
             scope=definition.scope,
@@ -183,9 +183,9 @@ def function_results(
     codes: ReadableMapping[str, int | None],
     *,
     definition: Definition,
-) -> FrozenList[MutmutResult]:
+) -> Iterator[MutmutResult]:
     prefix = mutant_prefix(definition)
-    return FrozenList(
+    return (
         MutmutResult(key=key, status=status_of(code))
         for key, code in codes.items()
         if prefix is not None and key.startswith(prefix)
@@ -200,13 +200,11 @@ class FunctionScore:
     missed: FrozenList[MutmutResult]
     killed_by_types: int = 0
 
-    def unjudged(self) -> FrozenList[MutmutResult]:
-        return FrozenList(
-            result for result in self.missed if result.incomplete()
-        )
+    def unjudged(self) -> Iterator[MutmutResult]:
+        return (result for result in self.missed if result.incomplete())
 
     def passes(self) -> bool:
-        return not self.unjudged()
+        return next(self.unjudged(), None) is None
 
     def line(self) -> str:
         typed = (
@@ -218,18 +216,19 @@ class FunctionScore:
 
 
 def function_score(
-    results: OrderedSequence[MutmutResult],
+    results: Iterable[MutmutResult],
     *,
     definition: Definition,
 ) -> FunctionScore:
+    measured = FrozenList(results)
     return FunctionScore(
         definition=definition,
         tally=tallied(
-            FrozenList(fate for result in results if (fate := result.fate())),
+            FrozenList(fate for result in measured if (fate := result.fate())),
         ),
-        missed=FrozenList(result for result in results if result.missed()),
+        missed=FrozenList(result for result in measured if result.missed()),
         killed_by_types=sum(
-            result.status == TYPES_STATUS for result in results
+            result.status == TYPES_STATUS for result in measured
         ),
     )
 
@@ -281,8 +280,8 @@ def mutant_finding(
     )
 
 
-def failing_findings(score: FunctionScore) -> FrozenList[values.Finding]:
-    return FrozenList(
+def failing_findings(score: FunctionScore) -> Iterator[values.Finding]:
+    return (
         mutant_finding(result, definition=score.definition)
         for result in score.unjudged()
     )
@@ -307,14 +306,13 @@ def mutmut_outcome(scores: ReadableSequence[FunctionScore]) -> Outcome:
 
 
 def function_findings(
-    scores: ReadableSequence[FunctionScore],
-) -> FrozenOrderedDict[str, FrozenList[values.Finding]]:
-    return FrozenOrderedDict(
-        (score.definition.scope, failing_findings(score)) for score in scores
+    scores: Iterable[FunctionScore],
+) -> Iterator[tuple[str, FrozenList[values.Finding]]]:
+    return (
+        (score.definition.scope, FrozenList(failing_findings(score)))
+        for score in scores
     )
 
 
-def passing_functions(scores: Iterable[FunctionScore]) -> FrozenList[str]:
-    return FrozenList(
-        score.definition.scope for score in scores if score.passes()
-    )
+def passing_functions(scores: Iterable[FunctionScore]) -> Iterator[str]:
+    return (score.definition.scope for score in scores if score.passes())
