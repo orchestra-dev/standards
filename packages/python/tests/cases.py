@@ -345,6 +345,9 @@ def stepped(steps: int) -> str:
     return f"\n\ndef counted(text: str) -> None:\n    total = len(text)\n{body}"
 
 
+CLI: Final = TALLY + '\n[project.scripts]\ntally = "tally.__main__:main"\n'
+
+
 EXAMPLE: Final = FrozenOrderedDict.of({
     PYPROJECT: TALLY,
     "src/tally/__init__.py": "",
@@ -507,6 +510,19 @@ CASES: Final = FrozenList((
         "guarded-vendor-calls",
         "guarded-vendor-calls",
         FrozenOrderedDict.of({SHELL: VENDOR_GUARDED}),
+    ),
+    case(
+        "cli-main",
+        "cli-main",
+        FrozenOrderedDict.of({PYPROJECT: CLI}),
+    ),
+    case(
+        "cli-main",
+        "cli-main",
+        FrozenOrderedDict.of({
+            PYPROJECT: CLI.replace("tally.__main__:main", "tally.shell:main"),
+        }),
+        Found(rule="cli-main", path=PurePosixPath(PYPROJECT), line=1),
     ),
     case(
         "unused",
