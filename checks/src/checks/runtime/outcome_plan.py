@@ -1,30 +1,9 @@
-from json import dumps
 from pathlib import Path
-from typing import Literal, final
 
-from std.collections import FrozenList
-from std.record import record
 from std.result import Err
 
 from checks.runtime.git import git, repository, resolved, top
 lazy from checks.runtime.shell import Shell
-
-
-@final
-@record
-class OutcomePlan:
-    commit: str
-    keys: FrozenList[str]
-    version: Literal[1] = 1
-
-
-def plan_json(plan: OutcomePlan) -> str:
-    fields = {
-        "version": plan.version,
-        "commit": plan.commit,
-        "keys": tuple(plan.keys),
-    }
-    return f"{dumps(fields)}\n"
 
 
 def clean_commit(shell: Shell, *, commit: str) -> bool:

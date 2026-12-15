@@ -8,6 +8,7 @@ from time import monotonic
 from typing import Final, Literal, final
 lazy from collections.abc import Callable, Mapping, Sequence
 
+from librarian.shell.outcome_plans import OutcomePlan, attest_plan, plan_json
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.result import Err, Ok
 
@@ -25,8 +26,8 @@ from checks.plan.selection import Selection, stages_of
 from checks.plan.tools import probed
 from checks.runtime.fixing import fixes
 from checks.runtime.forks import ALONE, UNFINISHED, concurrently
-from checks.runtime.git import worktree
-from checks.runtime.outcome_plan import OutcomePlan, clean_commit, plan_json
+from checks.runtime.git import repository, worktree
+from checks.runtime.outcome_plan import clean_commit
 from checks.runtime.outcome_publication import (
     publication_at,
     publishing,
@@ -559,6 +560,22 @@ def keys_for(
     return keys.value
 
 
+def attested(shell: Shell, *, plan: OutcomePlan) -> OutcomePlan | None:
+    if not clean_commit(shell, commit=plan.commit):
+        complain(("checks outcome-plan: checkout changed during planning",))
+        return None
+    repo = repository(shell.folder)
+    if isinstance(repo, Err):
+        complain((f"checks outcome-plan: {repo.error.message}",))
+        return None
+    try:
+        attest_plan(repo.value, plan)
+    except (OSError, ValueError) as failure:
+        complain((f"checks outcome-plan: {failure}",))
+        return None
+    return plan
+
+
 def plan_for(shell: Shell, *, commit: str) -> OutcomePlan | None:
     if not clean_commit(shell, commit=commit):
         complain((
@@ -586,10 +603,8 @@ def plan_for(shell: Shell, *, commit: str) -> OutcomePlan | None:
         if found is None:
             return None
         keys |= FrozenOrderedSet(found)
-    if not clean_commit(shell, commit=commit):
-        complain(("checks outcome-plan: checkout changed during planning",))
-        return None
-    return OutcomePlan(commit=commit, keys=FrozenList(sorted(keys)))
+    plan = OutcomePlan(commit=commit, keys=FrozenList(sorted(keys)))
+    return attested(shell, plan=plan)
 
 
 def outcome_plan(shell: Shell, *, commit: str) -> int:

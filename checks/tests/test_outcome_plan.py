@@ -1,7 +1,7 @@
 from dataclasses import replace
 from functools import partial
 from pathlib import Path
-from typing import Final, Literal, final
+from typing import Final
 lazy from collections.abc import Mapping
 
 import pytest
@@ -9,13 +9,18 @@ from checks.base.values import Passed, Reason, Skipped, Verdict
 from checks.cli import commanded
 from checks.plan.declaration import Check, Command, Context, Whole
 from checks.plan.units import PerFile, Units
-from checks.runtime.git import git
+from checks.runtime.git import git, repository
 from checks.runtime.stream import CheckLine
+from librarian.shell.outcome_plans import (
+    OutcomePlan,
+    plan_is_attested,
+    plan_json,
+)
 from standards_testkit.helpers import GIT, decode_json
 from standards_testkit.runner import FakeLanguage, loadable
 from standards_testkit.shells import cache_at, committed, shell
 from std.collections import FrozenList, FrozenOrderedDict
-from std.record import record
+from std.result import Ok
 lazy from checks.runtime.package import Loader
 
 TRIM: Final = Check(
@@ -44,14 +49,6 @@ path = "two"
 """
 ROOT_PART: Final = '[[part]]\nlanguage = "python"\npath = "."\n'
 INVALID: Final = 2
-
-
-@final
-@record
-class Manifest:
-    commit: str
-    keys: FrozenList[str]
-    version: Literal[1]
 
 
 def check_lines(output: str) -> FrozenList[CheckLine]:
@@ -90,8 +87,14 @@ def test_outcome_plan_lists_all_keys_even_without_observations(
         sorted(key for each in lines if (key := each.key) is not None)
     )
     assert commanded(given, given=("outcome-plan", commit)) == 0
-    actual = decode_json(capsys.readouterr().out, schema=Manifest)
-    assert actual == Manifest(commit=commit, keys=keys, version=1)
+    output = capsys.readouterr().out
+    actual = decode_json(output, schema=OutcomePlan)
+    assert actual == OutcomePlan(commit=commit, keys=keys, version=1)
+    assert output == plan_json(actual)
+    repo = repository(str(project))
+    assert isinstance(repo, Ok)
+    assert plan_is_attested(repo.value, actual)
+    assert not plan_is_attested(repo.value, replace(actual, keys=FrozenList()))
 
 
 @pytest.mark.parametrize(
@@ -160,6 +163,11 @@ def test_a_part_with_an_invalid_check_blocks_the_entire_manifest(
     actual = capsys.readouterr()
     assert not actual.out
     assert "two: the part names the check missing" in actual.err
+    repo = repository(str(project))
+    assert isinstance(repo, Ok)
+    assert not plan_is_attested(
+        repo.value, OutcomePlan(commit=commit, keys=FrozenList())
+    )
 
 
 def fixture_checks(*checks: Check) -> Mapping[str, Loader]:
@@ -199,7 +207,7 @@ def test_plan_covers_current_aggregate_mutation_keys(
     assert done.check == "mutation"
     assert done.key
     assert commanded(given, given=("outcome-plan", commit)) == 0
-    actual = decode_json(capsys.readouterr().out, schema=Manifest)
+    actual = decode_json(capsys.readouterr().out, schema=OutcomePlan)
     assert actual.keys == (done.key,)
 
 
@@ -223,13 +231,13 @@ def test_a_new_commit_keeps_unchanged_keys_and_retires_changed_or_removed_keys(
         environment=GIT | cache_at(tmp_path / "cache"),
     )
     assert commanded(given, given=("outcome-plan", before)) == 0
-    prior = decode_json(capsys.readouterr().out, schema=Manifest)
+    prior = decode_json(capsys.readouterr().out, schema=OutcomePlan)
     _ = git(GIT, "rm", "removed.py", directory=str(project))
     after = committed(
         project,
         files=FrozenOrderedDict.of({"edited.py": "EDITED = 3\n"}),
     )
     assert commanded(given, given=("outcome-plan", after)) == 0
-    current = decode_json(capsys.readouterr().out, schema=Manifest)
+    current = decode_json(capsys.readouterr().out, schema=OutcomePlan)
     assert (len(prior.keys), len(current.keys)) == (3, 2)
     assert len(set(prior.keys).intersection(current.keys)) == 1
