@@ -6,12 +6,18 @@ from checks.plan.units import (
     PerPart,
     Units,
     at_root,
+    config_names,
     nearest,
 )
 from librarian.core.units import Interface
 from std.collections import FrozenList
 
 CARGO: Final = "Cargo.toml"
+CARGO_CONFIGS: Final = config_names(
+    CARGO, "rust-toolchain.toml", "rust-toolchain"
+)
+CLIPPY_CONFIGS: Final = ("clippy.toml", ".clippy.toml")
+RUSTFMT_CONFIGS: Final = ("rustfmt.toml", ".rustfmt.toml")
 TOOLCHAIN: Final = nearest("rust-toolchain.toml")
 LOCK: Final = at_root("Cargo.lock")
 EDITION: Final = FrozenList((
@@ -23,24 +29,24 @@ COMPILED: Final = FrozenList((nearest(CARGO, "features"), LOCK, *EDITION))
 LINTS: Final = FrozenList((
     nearest(CARGO, "lints"),
     at_root(CARGO, "workspace", "lints"),
-    at_root("clippy.toml"),
-    at_root(".clippy.toml"),
+    *(at_root(name) for name in CLIPPY_CONFIGS),
 ))
 LAYER: Final = nearest(CARGO, "package", "metadata", "standards")
 
 FORMAT: Final = Units(
     grain=PerFile(),
     config=FrozenList((
-        nearest("rustfmt.toml"),
-        nearest(".rustfmt.toml"),
+        *(nearest(name) for name in RUSTFMT_CONFIGS),
         *EDITION,
     )),
     tool="rustfmt",
+    configs=CARGO_CONFIGS | config_names(*RUSTFMT_CONFIGS),
 )
 LINT: Final = Units(
     grain=PerFile(reach=Interface()),
     config=FrozenList((*COMPILED, *LINTS)),
     tool="clippy",
+    configs=CARGO_CONFIGS | config_names(*CLIPPY_CONFIGS),
 )
 CORE: Final = Units(
     grain=PerFile(reach=Interface()),
@@ -53,4 +59,5 @@ API: Final = Units(
 CRATES: Final = Units(
     grain=PerPart(whole=True),
     config=FrozenList((TOOLCHAIN, LOCK)),
+    configs=CARGO_CONFIGS,
 )

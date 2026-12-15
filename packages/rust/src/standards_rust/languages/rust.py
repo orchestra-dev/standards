@@ -62,7 +62,15 @@ from standards_rust.languages.payloads import (
     decode_mutation_report,
     decode_nextest_list,
 )
-from standards_rust.languages.units import API, CORE, CRATES, FORMAT, LINT
+from standards_rust.languages.units import (
+    API,
+    CLIPPY_CONFIGS,
+    CORE,
+    CRATES,
+    FORMAT,
+    LINT,
+    RUSTFMT_CONFIGS,
+)
 from standards_rust.rules import (
     api,
     cargo_commands,
@@ -180,8 +188,6 @@ RUST_TOOLCHAIN: Final = Tool(
     )),
     install=f"rustup toolchain install {{}} --component {COMPONENTS} --target {CORE_TARGET}",
 )
-CLIPPY_CONFIGS: Final = FrozenList(("clippy.toml", ".clippy.toml"))
-RUSTFMT_CONFIGS: Final = FrozenList(("rustfmt.toml", ".rustfmt.toml"))
 INDEX: Final = "index.scip"
 INDEX_SETTINGS: Final = '{"cfg": {"setTest": false}}\n'
 MUTANTS: Final = "cargo-mutants"

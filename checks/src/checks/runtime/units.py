@@ -471,6 +471,8 @@ def checks_of(
     tool = Tool(
         name=ToolName(checking.check),
         version=Version(shipped_version(checking, keys=keys)),
+        configs=units.configs,
+        scans=units.scans,
     )
     settings = settings_of(config, part=part, tree=keys.tree)
     invocation = (

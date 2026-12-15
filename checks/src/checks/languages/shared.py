@@ -45,7 +45,15 @@ from checks.plan.end_to_end import started
 from checks.plan.parts import PartsFile, coverage, load
 from checks.plan.skills import Unguided, drifted, unguided_line
 from checks.plan.tools import Tool
-from checks.plan.units import EXCEPTED, WHOLE, PerRule, Units, at_root, nearest
+from checks.plan.units import (
+    EXCEPTED,
+    WHOLE,
+    PerRule,
+    Units,
+    at_root,
+    config_names,
+    nearest,
+)
 from checks.plan.verdicts import FAILED, NOT_STARTED, stopped
 from checks.rules.docs import doc_links, glossary
 from checks.rules.docs.doc_links import scope_of
@@ -204,6 +212,7 @@ def rules_units(
         grain=PerRule(rules=partial(rule_paths, context, shipped=shipped)),
         config=FrozenList((EXCEPTED, at_root(CHECKS_TOML, "e2e"), *config)),
         tool="ast-grep",
+        configs=config_names(*ast_grep.CONFIGS),
     )
 
 
@@ -453,7 +462,10 @@ def workflow(context: Context) -> Check:
         run=Whole(run=actionlint) if steps else NO_WORKFLOWS,
         checkers=checkers_of(actionlint),
         tools=FrozenList(FETCHED.values()),
-        units=WHOLE,
+        units=replace(
+            WHOLE,
+            configs=config_names(".shellcheckrc", "shellcheckrc"),
+        ),
     )
 
 
@@ -1180,7 +1192,7 @@ def rule_cases(context: Context) -> FrozenList[Check]:
             run=Whole(run=partial(cased, selected=rules)),
             checkers=checkers_of(cased),
             tools=FrozenList(("AST_GREP",)),
-            units=WHOLE,
+            units=replace(WHOLE, configs=config_names(*ast_grep.CONFIGS)),
         ),
     ))
 

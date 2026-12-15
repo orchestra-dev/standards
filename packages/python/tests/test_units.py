@@ -206,6 +206,49 @@ def test_a_ruff_config_edit_reruns_the_ruff_units_and_no_other_tool(
     assert found == ("lint project",)
 
 
+def format_lint_and_types(root: Path) -> FrozenOrderedDict[str, str]:
+    library = opened(root / "project", root=root)
+    assert isinstance(library, Opened)
+    found = keyed(
+        (
+            checking("format", given=units.FORMAT),
+            checking("lint", given=units.LINT),
+            checking("types", given=units.TYPES),
+        ),
+        growing=growing(library, root=root),
+    )
+    assert not found.unknown
+    return FrozenOrderedDict(
+        (f"{check} {each.scope}", " ".join(each.keys.values()))
+        for check, units_for_check in found.keyed.items()
+        for each in units_for_check
+    )
+
+
+@pytest.mark.parametrize("name", FrozenList(("ruff.toml", ".ruff.toml")))
+def test_adding_and_removing_a_ruff_config_only_rekeys_format_and_lint(
+    root: Path,
+    name: str,
+) -> None:
+    path = f"project/{name}"
+    before = format_lint_and_types(root)
+    write(root, files=FrozenOrderedDict(((path, "line-length = 88\n"),)))
+    tracked(root)
+    after = format_lint_and_types(root)
+    ruff = {
+        "python format project/app.py",
+        "python format project/lib.py",
+        "python lint project",
+    }
+    assert before.keys() == after.keys()
+    assert {check for check in before if before[check] != after[check]} == ruff
+    (root / path).unlink()
+    tracked(root)
+    removed = format_lint_and_types(root)
+    assert after.keys() == removed.keys()
+    assert {check for check in after if after[check] != removed[check]} == ruff
+
+
 def test_a_body_edit_reruns_its_file_its_rules_its_cases_and_its_mutants(
     root: Path,
 ) -> None:
