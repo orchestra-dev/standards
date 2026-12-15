@@ -1,8 +1,13 @@
+from dataclasses import replace
+from functools import partial
 from hashlib import sha256
-from typing import Final
+from itertools import accumulate, groupby
+from operator import attrgetter
+from typing import Final, final
 lazy from collections.abc import Iterable, Iterator
 
 from std.collections import FrozenList, FrozenOrderedDict
+from std.record import record
 lazy from std.collections import OrderedMapping
 
 from checks.plan.results import PASSING
@@ -33,22 +38,32 @@ def batch_room(ceiling: int, *, jobs: int) -> int:
     return max(min(ceiling, MUTATION_BATCH_SECONDS) - FLOOR, 0) * max(jobs, 1)
 
 
+@final
+@record
+class BatchItem[T]:
+    unit: T
+    work: int
+    number: int = 0
+
+
+def placed[T](
+    previous: BatchItem[T], item: BatchItem[T], *, room: int
+) -> BatchItem[T]:
+    total = previous.work + item.work
+    if total > room:
+        return replace(item, number=previous.number + 1)
+    return replace(item, number=previous.number, work=total)
+
+
 def batched[T](
     sized: Iterable[tuple[T, int]],
     *,
     room: int,
 ) -> Iterator[FrozenList[T]]:
-    units = FrozenList[T]()
-    total = 0
-    for unit, work in sized:
-        if units and total + work > room:
-            yield units
-            units = FrozenList[T]()
-            total = 0
-        units += FrozenList((unit,))
-        total += work
-    if units:
-        yield units
+    items = (BatchItem(unit=unit, work=work) for unit, work in sized)
+    placed_items = accumulate(items, partial(placed, room=room))
+    for _, group in groupby(placed_items, key=attrgetter("number")):
+        yield FrozenList(item.unit for item in group)
 
 
 def span(seconds: int) -> str:
@@ -115,6 +130,7 @@ def descendants(
     parents: OrderedMapping[int, int], *, root: int
 ) -> Iterator[int]:
     for pid, parent in parents.items():
-        if parent == root and pid != root:
-            yield pid
-            yield from descendants(parents, root=pid)
+        if parent != root or pid == root:
+            continue
+        yield pid
+        yield from descendants(parents, root=pid)
