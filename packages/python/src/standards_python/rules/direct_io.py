@@ -27,6 +27,7 @@ from std.collections import (
 )
 from std.record import stateful
 from std.result import Ok
+lazy from std.collections import OrderedSequence
 
 from standards_python.rules.catalog import DIRECT_IO
 from standards_python.rules.data_index import (
@@ -233,18 +234,21 @@ def resolved(node: expr, *, bindings: Bindings) -> str:
             return reference(node, bindings=bindings)
 
 
-def diagnostic(node: Call, *, api: str, names: FrozenList[str]) -> Finding:
-    note = EFFECT.note
+def advice(api: str) -> str:
     if alternative := ALTERNATIVES.get(api):
-        note = f"use `{alternative}` or {note}"
-    elif api == f"{PATH_TYPE}.read_text":
-        note = f"use `std.stream.file_lines` for line-by-line reads or {note}"
+        return f"use `{alternative}` or {EFFECT.note}"
+    if api == f"{PATH_TYPE}.read_text":
+        return f"use `std.stream.file_lines` for line-by-line reads or {EFFECT.note}"
+    return EFFECT.note
+
+
+def diagnostic(node: Call, *, api: str, names: OrderedSequence[str]) -> Finding:
     return replace(
         guided_finding(
             node,
             rule=DIRECT_IO,
             message=f"`{api}` does I/O outside an async body",
-            guide=replace(EFFECT, note=note),
+            guide=replace(EFFECT, note=advice(api)),
         ),
         item=item_at(names),
     )
@@ -353,11 +357,11 @@ def scan_children(node: AST, *, scope: Scope) -> Iterator[Finding]:
     if isinstance(node, COMPREHENSIONS):
         yield from scan_comprehension(node, scope=scope)
         return
-    scoped = scope
-    if isinstance(node, Module):
-        scoped = replace(
-            scope, bindings=scoped_bindings(node, outer=scope.bindings)
-        )
+    scoped = (
+        replace(scope, bindings=scoped_bindings(node, outer=scope.bindings))
+        if isinstance(node, Module)
+        else scope
+    )
     for child in iter_child_nodes(node):
         yield from scan(child, scope=scoped)
 
