@@ -25,7 +25,7 @@ from librarian.core.keys import (
 from librarian.core.packages import DuplicatePackage
 from librarian.core.tree import InvalidPath
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
-from std.record import record
+from std.record import record, stateful
 from std.result import Err, Ok, Result
 lazy from librarian.core.keys import KeyingRefused
 
@@ -194,7 +194,7 @@ def unopened(project: str, *, failed: KeyingRefused) -> str:
 
 
 @final
-@record
+@stateful
 class Host:
     interpreter: str | None
     clock: Callable[[], float]
@@ -204,7 +204,7 @@ class Host:
 
 
 @final
-@record
+@stateful
 class Session:
     run: Run
     host: Host
@@ -215,7 +215,7 @@ class Session:
 
 
 @final
-@record
+@stateful
 class Remote:
     folder: str
     mode: Mode
@@ -225,7 +225,7 @@ class Remote:
 
 
 @final
-@record
+@stateful
 class State:
     project: Project
     library: Opened | None
@@ -253,7 +253,7 @@ class Ran:
 
 
 @final
-@record
+@stateful
 class Reached:
     name: str
     checking: Checking
@@ -262,7 +262,7 @@ class Reached:
 
 
 @final
-@record
+@stateful
 class Batching:
     check: Check
     checking: Checking
@@ -488,7 +488,7 @@ def stepped(host: Host, *, context: Context, name: str, run: WholeStep) -> Ran:
 
 
 @final
-@record
+@stateful
 class Chosen:
     selected: FrozenList[str]
     definitions: FrozenList[Definition] = field(default_factory=FrozenList)

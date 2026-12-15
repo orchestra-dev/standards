@@ -8,7 +8,7 @@ from typing import IO, Final, Never, final
 lazy from collections.abc import Callable, Sequence
 
 from std.collections import FrozenList, FrozenOrderedDict
-from std.record import record
+from std.record import stateful
 
 from checks.runtime import pool
 lazy from checks.runtime.shell import Shell
@@ -20,7 +20,7 @@ type Task = Callable[[Shell], int]
 
 
 @final
-@record
+@stateful
 class Forked:
     name: str
     pid: int
