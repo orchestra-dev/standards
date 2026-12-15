@@ -148,6 +148,7 @@ class CargoManifest:
 @record
 class CargoConfig:
     proptest_cases: str | int | None = None
+    forced_proptest_settings: FrozenList[str] = FrozenList()
 
 
 @final

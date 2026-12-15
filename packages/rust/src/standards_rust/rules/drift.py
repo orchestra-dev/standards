@@ -28,6 +28,7 @@ from standards_rust.rules.config import (
     nextest_retries,
     proptest_cases,
 )
+from standards_rust.rules.determinism import test_input_issues
 from standards_rust.rules.policy import source_issues, test_module_issues
 from standards_rust.rules.syntax import assertion_issues, type_issues
 lazy from standards_rust.rules.config import CargoLints, LintLevel, LintSetting
@@ -42,6 +43,7 @@ RUST_FILES: Final = FrozenList((
     ".clippy.toml",
     ".cargo/mutants.toml",
     ".cargo/config.toml",
+    ".cargo/config",
     ".config/nextest.toml",
 ))
 
@@ -292,19 +294,33 @@ def nextest_drift(snapshot: Snapshot) -> Result[FrozenList[Issue], Malformed]:
 
 
 def proptest_drift(snapshot: Snapshot) -> Result[FrozenList[Issue], Malformed]:
+    legacy = ".cargo/config"
+    file = legacy if legacy in snapshot.project else CARGO_SETTINGS
     settings = decoded(
         snapshot.records,
         schema=CARGO_CONFIG,
-        source=snapshot.project.get(CARGO_SETTINGS) or "",
+        source=snapshot.project.get(file) or "",
     )
     if isinstance(settings, Err):
         return Err(settings.error)
+    if settings.value.forced_proptest_settings:
+        return Ok(
+            FrozenList(
+                drift(
+                    file,
+                    key=f"env.{key}.force",
+                    problem="Cargo overrides the shared proptest profile",
+                    fix="remove force = true",
+                )
+                for key in settings.value.forced_proptest_settings
+            )
+        )
     match proptest_cases(settings.value):
         case Ok(int() as cases) if cases < PROPTEST_CASES:
             return Ok(
                 FrozenList((
                     drift(
-                        CARGO_SETTINGS,
+                        file,
                         key="env.PROPTEST_CASES",
                         problem=f"PROPTEST_CASES is below {PROPTEST_CASES}",
                         fix=f"set it to at least {PROPTEST_CASES}",
@@ -315,7 +331,7 @@ def proptest_drift(snapshot: Snapshot) -> Result[FrozenList[Issue], Malformed]:
             return Ok(
                 FrozenList((
                     refusal(
-                        CARGO_SETTINGS,
+                        file,
                         problem=uncounted.message,
                         fix=f"set it to a whole number of at least {PROPTEST_CASES}",
                     ),
@@ -357,6 +373,7 @@ def rust_sources(
     yield from source_issues(parsed)
     yield from type_issues(parsed, bans=bans.disallowed_types)
     yield from assertion_issues(parsed)
+    yield from test_input_issues(parsed)
     yield from test_module_issues(parsed)
 
 

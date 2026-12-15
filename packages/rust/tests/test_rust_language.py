@@ -138,7 +138,14 @@ ORDER: Final = (
 )
 
 
-WATCHED: Final = ("RUSTC_WRAPPER", "CLIPPY_CONF_DIR", "PROPTEST_CASES")
+WATCHED: Final = (
+    "RUSTC_WRAPPER",
+    "CLIPPY_CONF_DIR",
+    "PROPTEST_CASES",
+    "PROPTEST_RNG_SEED",
+    "PROPTEST_RNG_ALGORITHM",
+    "PROPTEST_DISABLE_FAILURE_PERSISTENCE",
+)
 RUST: Final = PINS.RUST
 TOOLCHAIN: Final = f"+{RUST}"
 SHELL: Final = '[package.metadata.standards]\nlayer = "shell"\n'
@@ -191,7 +198,7 @@ class Call:
     words: FrozenList[str]
     wrapper: str
     clippy_config: str
-    proptest_cases: str
+    proptest: FrozenList[str]
 
     @property
     def runs_tests(self) -> bool:
@@ -202,13 +209,13 @@ class Call:
 def recorded(line: str) -> Call:
     watched, argv = line.split("\x1f")
     program, *words = argv.split("\t")
-    wrapper, config, cases = watched.split("\t")
+    wrapper, config, *proptest = watched.split("\t")
     return Call(
         program=program,
         words=FrozenList(words),
         wrapper=wrapper,
         clippy_config=config,
-        proptest_cases=cases,
+        proptest=FrozenList(proptest),
     )
 
 
@@ -353,9 +360,9 @@ class Cargo:
             if call.program == "cargo"
         )
 
-    def proptests(self) -> Iterator[str]:
+    def proptests(self) -> Iterator[FrozenList[str]]:
         return (
-            call.proptest_cases
+            call.proptest
             for call in self.calls()
             if call.program == "cargo" and call.runs_tests
         )
@@ -1182,7 +1189,7 @@ def test_doctest_runs_the_documentation_tests_with_the_release_cases(
         nextest.last_call()
         == f"{TOOLCHAIN} test --doc --quiet -- --test-threads=1"
     )
-    assert FrozenList(nextest.proptests()) == ("1024",)
+    assert FrozenList(nextest.proptests()) == (("1024", "1", "cc", "1"),)
     assert replace(nextest, doctest=101).ran("doctest") == Verdict(
         status=Failed(),
     )
@@ -1200,7 +1207,7 @@ def test_nextest_runs_the_selected_packages_with_the_standard_config(
     assert passing.ran("test", ("core", "app")) == Verdict(status=Passed())
     expression = "-E package(=core) | package(=app)"
     assert passing.last_call() == run_call(given, expression)
-    assert FrozenList(passing.proptests()) == ("1024",)
+    assert FrozenList(passing.proptests()) == (("1024", "1", "cc", "1"),)
     report = Path(given.logs, "test.junit.xml").as_posix()
     assert configs(passing) == ("[profile.default.junit]", f'path = "{report}"')
     assert passing.ran("test") == Verdict(status=Passed())
@@ -1405,7 +1412,7 @@ def test_mutation_runs_cargo_mutants(release: Cargo) -> None:
         " --profile test --test-tool nextest --jobs 1"
     )
     assert Path(output).parent == Path(caught.context().logs)
-    assert FrozenList(caught.proptests()) == ("32",)
+    assert FrozenList(caught.proptests()) == (("32", "1", "cc", "1"),)
     missed_run = replace(caught, outcomes=outcomes("MissedMutant"), mutation=2)
     assert missed_run.ran("mutation") == Verdict(
         status=Passed(),
