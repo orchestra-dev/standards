@@ -6,6 +6,7 @@ lazy from collections.abc import Mapping, Sequence
 import pytest
 from checks.base import values
 from checks.base.mutation import Tally
+from checks.base.values import ScopeName
 from checks.plan.declaration import Definition
 from standards_testkit.helpers import lines, ok
 from std.collections import FrozenList, FrozenOrderedDict
@@ -35,8 +36,8 @@ TESTKIT: Final = "src/standards_testkit/recorded.py"
 
 def definition(path: str, name: str) -> Definition:
     return Definition(
-        scope=f"{path}::{name}",
-        path=path,
+        scope=ScopeName(f"{path}::{name}"),
+        path=PurePosixPath(path),
         name=FrozenList(name.split(".")),
         first=3,
         last=9,

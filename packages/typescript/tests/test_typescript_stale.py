@@ -1,10 +1,11 @@
 from json import dumps
+from pathlib import PurePosixPath
 from typing import Final
 lazy from collections.abc import Mapping, Sequence
 
 import pytest
 from checks.base.mutation import Tally
-from checks.base.values import Outcome
+from checks.base.values import Outcome, ScopeName
 from checks.plan.declaration import Definition
 from standards_testkit.helpers import entry, excepted, load, ok
 from std.collections import FrozenList, FrozenOrderedDict
@@ -387,8 +388,8 @@ def test_an_unaudited_file_leaves_a_standard_exception_unjudged() -> None:
 def definition(name: str, *, lines: tuple[int, int]) -> Definition:
     first, last = lines
     return Definition(
-        scope=f"src/x.ts::{name}",
-        path="src/x.ts",
+        scope=ScopeName(f"src/x.ts::{name}"),
+        path=PurePosixPath("src/x.ts"),
         name=FrozenList((name,)),
         first=first,
         last=last,

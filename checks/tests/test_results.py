@@ -11,7 +11,7 @@ from std import decode
 from std.collections import FrozenList
 from std.result import Err
 
-from checks.base.values import Finding, Reason, Skipped
+from checks.base.values import Finding, Reason, ScopeName, Skipped
 from checks.plan.results import (
     Judged,
     LanguageCheckResult,
@@ -42,7 +42,7 @@ def check(status: Status, *findings: Finding) -> CheckLine:
         language="rust",
         kind="check",
         check="unused-dependencies",
-        scope=".",
+        scope=ScopeName("."),
         key="3f9c",
         status=status,
         reason=Reason(
@@ -67,7 +67,7 @@ def test_a_judged_result_writes_its_status_and_reason_as_the_line() -> None:
     judged = LanguageCheckResult(
         language="rust",
         check="unused-dependencies",
-        scope=".",
+        scope=ScopeName("."),
         key="3f9c",
         decision=Judged(
             status=Skipped(

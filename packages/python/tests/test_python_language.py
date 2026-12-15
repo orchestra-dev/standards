@@ -8,7 +8,14 @@ from typing import Final, final
 
 import pytest
 from checks.base.schema import EMPTY_MAPPING
-from checks.base.values import Failed, Finding, Passed, Reason, Verdict
+from checks.base.values import (
+    Failed,
+    Finding,
+    Passed,
+    Reason,
+    ScopeName,
+    Verdict,
+)
 from checks.languages.shared import NO_UVX
 from checks.plan.declaration import (
     Command,
@@ -1192,8 +1199,8 @@ def test_the_test_units_are_the_test_files_pytest_collects(
 
 def definition(path: str, name: str, *, first: int = 1) -> Definition:
     return Definition(
-        scope=f"{path}::{name}",
-        path=path,
+        scope=ScopeName(f"{path}::{name}"),
+        path=PurePosixPath(path),
         name=FrozenList(name.split(".")),
         first=first,
         last=first + 1,

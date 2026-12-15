@@ -5,6 +5,7 @@ lazy from collections.abc import Callable, Mapping, Sequence
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.record import record
 
+from checks.base.values import ScopeName
 lazy from checks.base.values import Finding
 
 type Fate = Literal["killed", "survived", "uncovered"]
@@ -37,7 +38,7 @@ def tallied(fates: Sequence[Fate]) -> Tally:
 @record
 class Candidate:
     key: str
-    scope: str
+    scope: ScopeName
     replaced: str
     replacement: str
 

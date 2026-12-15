@@ -4,7 +4,7 @@ lazy from collections.abc import Sequence
 from std.collections import FrozenList, FrozenOrderedSet
 from std.record import record
 
-from checks.base.values import status_name
+from checks.base.values import ScopeName, status_name
 lazy from checks.base import values
 lazy from checks.base.values import Finding
 
@@ -74,7 +74,7 @@ type Decision = Judged | LoggedRun | Recorded | Recalled | Unproven
 class LanguageCheckResult:
     language: str
     check: str
-    scope: str
+    scope: ScopeName
     key: str | None
     decision: Decision
     findings: Sequence[Finding]
@@ -85,7 +85,7 @@ class LanguageCheckResult:
 class CommandCheckResult:
     language: str
     check: str
-    scope: str
+    scope: ScopeName
     key: str | None
     decision: Decision
     findings: Sequence[Finding]

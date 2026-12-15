@@ -11,7 +11,14 @@ lazy from collections.abc import Mapping, Sequence
 
 import pytest
 from checks.base.schema import EMPTY_MAPPING
-from checks.base.values import Failed, Finding, Passed, Skipped, Verdict
+from checks.base.values import (
+    Failed,
+    Finding,
+    Passed,
+    ScopeName,
+    Skipped,
+    Verdict,
+)
 from checks.plan.declaration import (
     NO_TOOLS,
     Context,
@@ -358,8 +365,8 @@ def ran(context: Context, check: str, selected: Sequence[str]) -> Verdict:
 def definition(path: str, name: str, *, lines: tuple[int, int]) -> Definition:
     first, last = lines
     return Definition(
-        scope=f"{path}::{name}",
-        path=path,
+        scope=ScopeName(f"{path}::{name}"),
+        path=PurePosixPath(path),
         name=FrozenList((name,)),
         first=first,
         last=last,
@@ -1537,8 +1544,11 @@ def test_mutation_keeps_incomplete_functions_retryable(
 ) -> None:
     reported = stryker_report(
         FrozenOrderedDict.of({
-            A.path: FrozenList((mutant("Survived", 1), mutant(incomplete, 4))),
-            B.path: FrozenList((mutant("Killed", 1),)),
+            A.path.as_posix(): FrozenList((
+                mutant("Survived", 1),
+                mutant(incomplete, 4),
+            )),
+            B.path.as_posix(): FrozenList((mutant("Killed", 1),)),
         }),
     )
     node = Node(texts=FrozenOrderedDict.of({"stryker": reported}))

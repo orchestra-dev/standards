@@ -1,5 +1,4 @@
 from dataclasses import field
-from pathlib import PurePosixPath
 from typing import Final, final
 lazy from collections.abc import Mapping, Sequence
 
@@ -39,7 +38,7 @@ def mangled(name: Sequence[str]) -> str | None:
 def mutant_prefix(definition: Definition) -> str | None:
     found = mangled(definition.name)
     return (
-        f"{source(definition.path).module}.{found}{NUMBERED}"
+        f"{source(definition.path.as_posix()).module}.{found}{NUMBERED}"
         if found is not None
         else None
     )
@@ -240,7 +239,8 @@ def judge_mutmut(
     found = collected(
         Ok(data.value) if isinstance(data, Ok) else Err(data.error)
         for path in paths
-        if (data := ran.metadata.get(mutant_metadata(path))) is not None
+        if (data := ran.metadata.get(mutant_metadata(path.as_posix())))
+        is not None
     )
     if isinstance(found, Err):
         return Err(found.error)
@@ -271,7 +271,7 @@ def mutant_finding(
     return values.Finding(
         rule="mutation",
         message=result.text(),
-        path=PurePosixPath(definition.path),
+        path=definition.path,
         line=definition.first,
     )
 

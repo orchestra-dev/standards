@@ -41,6 +41,7 @@ from checks.base.values import (
     Flaky,
     Passed,
     Reason,
+    ScopeName,
     Skipped,
     Verdict,
 )
@@ -130,7 +131,7 @@ def test_a_run_writes_a_result_for_each_check_and_one_for_the_run(
         language="python",
         kind="check",
         check="format",
-        scope=".",
+        scope=ScopeName("."),
         key=passing.key,
         status="passed",
         reason=None,
@@ -1448,7 +1449,9 @@ def test_a_covered_batch_past_its_budget_fails_only_its_own_units(
             raise OverBudgetError(ended=FrozenList())
         return Verdict(
             status=Passed(),
-            duration_by_scope=FrozenOrderedDict.of({"lib.py::f": 601}),
+            duration_by_scope=FrozenOrderedDict.of({
+                ScopeName("lib.py::f"): 601
+            }),
         )
 
     mutation = Check(

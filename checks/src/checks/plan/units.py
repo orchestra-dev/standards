@@ -25,6 +25,7 @@ lazy from librarian.core.tree import RepoPath, Segment
 lazy from librarian.core.units import Subject, Unit
 
 from checks.base.exceptions import EXCEPTIONS
+from checks.base.values import ScopeName
 lazy from checks.base.values import Finding
 
 
@@ -182,7 +183,7 @@ EXCEPTED: Final = nearest(EXCEPTIONS, "exception")
 @final
 @record
 class Keyed:
-    scope: str
+    scope: ScopeName
     keys: FrozenOrderedDict[Unit, Key]
 
 
@@ -202,17 +203,19 @@ class Standing:
         return self.outcome if isinstance(self.outcome, Failed) else None
 
 
-def named(subject: Subject) -> str:
+def named(subject: Subject) -> ScopeName:
     match subject:
         case InFile(file=file) | NamedTest(file=file):
-            return str(file.path)
+            return ScopeName(str(file.path))
         case InPart(part=part):
-            return str(part.path) or "."
+            return ScopeName(str(part.path) or ".")
         case Whole():
-            return "."
+            return ScopeName(".")
         case Mutant(symbol=symbol):
-            return str(symbol.id)
+            return ScopeName(str(symbol.id))
         case TestCase(test=test, case=case):
-            return f"{test.id}[{case}]" if case is not None else str(test.id)
+            return ScopeName(
+                f"{test.id}[{case}]" if case is not None else str(test.id)
+            )
         case _:
             assert_never(subject)
