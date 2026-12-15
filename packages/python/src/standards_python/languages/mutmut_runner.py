@@ -473,6 +473,12 @@ def reset_source_codes(path: Path, *, names: Membership[str]) -> None:
 
 def configure_mutmut(excluded: Iterable[str]) -> None:
     config().do_not_mutate.extend(excluded)
+    sys.path.insert(0, str(Path(__file__).parent / "hypothesis_plugin"))
+    config().pytest_add_cli_args.extend((
+        "-p",
+        "standards_hypothesis",
+        "--standards-hypothesis-profile=mutation",
+    ))
     install()
 
 

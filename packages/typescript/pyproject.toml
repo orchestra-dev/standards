@@ -58,6 +58,7 @@ allow_indirect_imports = "True"
 [tool.pytest]
 strict = true
 testpaths = ["tests"]
+pythonpath = ["../python/src/standards_python/languages/hypothesis_plugin"]
 addopts = [
     "--hypothesis-profile=fast",
     "-m",

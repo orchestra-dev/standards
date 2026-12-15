@@ -62,6 +62,7 @@ forbidden_modules = ["standards_python", "standards_rust", "standards_typescript
 [tool.pytest]
 strict = true
 testpaths = ["tests"]
+pythonpath = ["../packages/python/src/standards_python/languages/hypothesis_plugin"]
 addopts = [
     "--hypothesis-profile=fast",
     "-m",

@@ -28,6 +28,7 @@ from standards_python.languages.pytest_recording_data import (
     RECORDING_VERSION,
     TestRecording,
 )
+from standards_python.rules.commands import HYPOTHESIS_PLUGIN
 
 PLUGIN: Final = "standards_python.languages.pytest_recording"
 
@@ -46,16 +47,27 @@ def stamp_now(context: Context) -> str | None:
     )
 
 
-def producer_environment(
-    context: Context, *, output: Path
+def pytest_environment(
+    context: Context, *, output: Path | None = None
 ) -> FrozenOrderedDict[str, str]:
-    module = str(Path(__file__).parent.parent.parent)
-    current = context.environment.get("PYTHONPATH")
-    paths = pathsep.join((module, current)) if current else module
-    return FrozenOrderedDict.of({
-        "PYTHONPATH": paths,
-        RECORDING_OUTPUT: str(output),
-    })
+    profile = str(Path(HYPOTHESIS_PLUGIN).parent)
+    recorder = (
+        str(Path(__file__).parent.parent.parent) if output is not None else ""
+    )
+    paths = pathsep.join(
+        filter(
+            None,
+            (
+                profile,
+                recorder,
+                context.environment.get("PYTHONPATH", ""),
+            ),
+        )
+    )
+    environment = FrozenOrderedDict.of({"PYTHONPATH": paths})
+    if output is None:
+        return environment
+    return environment | FrozenOrderedDict.of({RECORDING_OUTPUT: str(output)})
 
 
 def staging(parent: Path) -> TemporaryDirectory[str] | None:
@@ -74,18 +86,28 @@ def recording_run(
 ) -> int:
     stamp = coverage_context_stamp(context)
     if stamp is None or stamp_now(context) != stamp:
-        return appended(context, argv=(*prefix, *arguments), log=log)
+        return appended(
+            context,
+            argv=(*prefix, *arguments),
+            log=log,
+            env=pytest_environment(context),
+        )
     destination = witness_of(context, stamp=stamp)
     temporary = staging(destination.parent)
     if temporary is None:
-        return appended(context, argv=(*prefix, *arguments), log=log)
+        return appended(
+            context,
+            argv=(*prefix, *arguments),
+            log=log,
+            env=pytest_environment(context),
+        )
     with temporary as staged:
         output = Path(staged, "recording.json")
         status = appended(
             context,
             argv=(*prefix, "-p", PLUGIN, *arguments),
             log=log,
-            env=producer_environment(context, output=output),
+            env=pytest_environment(context, output=output),
         )
         if status == 0 and output.is_file() and stamp_now(context) == stamp:
             with suppress(OSError):

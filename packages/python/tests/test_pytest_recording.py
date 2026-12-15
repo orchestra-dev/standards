@@ -26,9 +26,23 @@ def test_the_test_recorder_attests_hits_and_collection_for_its_snapshot(
     write(project / ".gitignore", text="__pycache__/\n")
     write(project / "demo.py", text="def value():\n    return 42\n")
     write(
+        project / "tests/conftest.py",
+        text="""\
+import pytest
+from hypothesis import settings
+
+settings.register_profile("full", max_examples=3, derandomize=False, deadline=None)
+
+@pytest.fixture
+def project_value():
+    return 42
+""",
+    )
+    write(
         project / "tests/test_demo.py",
         text="""\
 import pytest
+from hypothesis import settings
 
 from demo import value
 
@@ -38,8 +52,12 @@ def test_value(n):
     assert value() == n
 
 
-def test_other():
-    assert True
+def test_other(project_value):
+    assert project_value == 42
+    assert settings.default.max_examples == 1000
+    assert settings.default.derandomize
+    assert settings.default.database is None
+    assert settings.default.deadline.total_seconds() == 0.2
 """,
     )
     assert git(GIT, "add", ".", directory=str(project)).returncode == 0
@@ -55,7 +73,15 @@ def test_other():
         recording_run(
             begun,
             prefix=(executable, "-m", "pytest", "-q"),
-            arguments=("-p", RECORDER, "-p", "no:cacheprovider"),
+            arguments=(
+                "-p",
+                RECORDER,
+                "-p",
+                "no:cacheprovider",
+                "-p",
+                "standards_hypothesis",
+                "--standards-hypothesis-profile=full",
+            ),
             log=str(tmp_path / "test.log"),
         )
         == 0
@@ -70,7 +96,7 @@ def test_other():
     )
     found = recorded_coverage(begun, candidates)
     assert found is not None
-    assert found.profile is None
+    assert found.profile == "full"
     assert found.collected == FrozenOrderedSet((
         "tests/test_demo.py::test_other",
         "tests/test_demo.py::test_value[answer]",
