@@ -6,7 +6,12 @@ from standards_testkit.catalogued import Case, Found, fixture_files
 from standards_testkit.helpers import STANDARDS
 from standards_testkit.recorded import overlaid
 from standards_testkit.recordings import recorded
-from std.collections import FrozenList, FrozenOrderedDict, OrderedMapping, ReadableMapping
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    OrderedMapping,
+    ReadableMapping,
+)
 
 INDEX: Final = "packages/core/src/index.ts"
 CASING: Final = "packages/core/src/casing.ts"
@@ -208,7 +213,7 @@ def case(
     return Case(
         rule=rule,
         check=check,
-        files=fixture_files(files),
+        files=FrozenOrderedDict(fixture_files(files)),
         findings=FrozenList(findings),
         recorded=recorded(RECORDED, name=record),
         record=record,

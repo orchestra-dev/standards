@@ -6,7 +6,13 @@ from typing import Final, final
 lazy from collections.abc import Iterable, Iterator
 
 from checks.base.catalog import CORE
-from std.collections import FrozenList, FrozenOrderedDict, ReadableCollection, ReadableMapping
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    OrderedMapping,
+    ReadableCollection,
+    ReadableMapping,
+)
 from std.record import record
 lazy from checks.base.catalog import Catalog, Entry
 lazy from checks.base.values import Outcome
@@ -16,10 +22,8 @@ NO_FILES: Final[FrozenOrderedDict[PurePosixPath, str]] = FrozenOrderedDict()
 
 def fixture_files(
     files: ReadableMapping[str, str],
-) -> FrozenOrderedDict[PurePosixPath, str]:
-    return FrozenOrderedDict(
-        (PurePosixPath(path), text) for path, text in files.items()
-    )
+) -> Iterator[tuple[PurePosixPath, str]]:
+    return ((PurePosixPath(path), text) for path, text in files.items())
 
 
 @final
@@ -58,7 +62,7 @@ class Case:
     record: str = ""
     removed: FrozenList[str] = field(default_factory=FrozenList)
 
-    def sources(self) -> FrozenOrderedDict[str, str]:
+    def sources(self) -> OrderedMapping[str, str]:
         return FrozenOrderedDict(
             (str(path), text) for path, text in self.files.items()
         )

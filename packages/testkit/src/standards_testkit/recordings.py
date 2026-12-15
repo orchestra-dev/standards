@@ -9,6 +9,7 @@ lazy from collections.abc import Callable, Iterable, Iterator
 
 import pygit2
 import std.record
+from checks import cli
 from checks.plan.declaration import Finished, Invocation, Tools
 from checks.plan.parts import Part
 from checks.plan.selection import Selection
@@ -24,7 +25,6 @@ from std.collections import (
 from std.decode import decoded_json
 lazy from checks.base.pins import PinName, Pins
 
-from checks import cli
 from standards_testkit.catalogued import NO_RECORDS, Recorded
 from standards_testkit.helpers import PINS, STANDARDS, ok
 from standards_testkit.recorded import (
@@ -107,15 +107,13 @@ def recorded(folder: Path, *, name: str) -> FrozenOrderedDict[str, Recorded]:
 
 def stale(folder: Path, *, versions: Pins, command: str) -> Iterator[str]:
     return chain.from_iterable(
-        tuple(
-            stale_pins(
-                path.name,
-                recording=loaded(path),
-                versions=versions,
-                command=command,
-            )
-            for path in sorted(folder.glob(f"*{SUFFIX}"))
+        stale_pins(
+            path.name,
+            recording=loaded(path),
+            versions=versions,
+            command=command,
         )
+        for path in sorted(folder.glob(f"*{SUFFIX}"))
     )
 
 

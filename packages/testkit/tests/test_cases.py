@@ -7,6 +7,8 @@ import pytest
 from checks.base.catalog import CORE, Family, Rule, catalog
 from checks.base.schema import EMPTY_MAPPING
 from checks.base.values import Finding, Outcome
+from std.collections import FrozenList, FrozenOrderedDict, ReadableMapping
+
 from standards_testkit.cases import example_files, ran
 from standards_testkit.catalogued import (
     Case,
@@ -21,7 +23,6 @@ from standards_testkit.catalogued import (
 from standards_testkit.fakes import Spy
 from standards_testkit.recorded import overlaid
 from standards_testkit.worktrees import repository, tracked, write
-from std.collections import FrozenList, FrozenOrderedDict, ReadableMapping
 
 SHELL: Final = Rule(kind="shell", statement="Shell functions stay simple.")
 STRUCTURE: Final = Family(
@@ -213,7 +214,9 @@ def test_a_case_removes_its_removed_files_from_the_baseline() -> None:
     case = Case(
         rule="shell",
         check="shell",
-        files=fixture_files(FrozenOrderedDict.of({"b.py": "B = 2\n"})),
+        files=FrozenOrderedDict(
+            fixture_files(FrozenOrderedDict.of({"b.py": "B = 2\n"}))
+        ),
         removed=FrozenList(("a.py",)),
     )
 
