@@ -223,16 +223,6 @@ class PackageDocument(TypedDict, total=False, extra_items=JsonValue):
     devDependencies: Recoverable[FrozenOrderedDict[str, JsonValue]]
 
 
-def workspace_patterns(
-    workspaces: FrozenList[str] | WorkspacePackages | None,
-) -> FrozenList[str]:
-    if workspaces is None:
-        return FrozenList()
-    if not isinstance(workspaces, FrozenList):
-        return workspaces.get("packages", FrozenList())
-    return workspaces
-
-
 def table(
     value: OrderedMapping[str, JsonValue] | None,
 ) -> FrozenOrderedDict[str, JsonValue]:
@@ -245,10 +235,14 @@ def table(
 
 def package_manifest(document: PackageDocument) -> PackageManifest:
     standards = document.get("standards") or PackageStandards()
+    workspaces = document.get("workspaces")
+    patterns = (
+        workspaces.get("packages") if isinstance(workspaces, dict) else workspaces
+    )
     return PackageManifest(
         name=document.get("name"),
         layer=standards.get("layer"),
-        workspaces=workspace_patterns(document.get("workspaces")),
+        workspaces=patterns or FrozenList(),
         imports=table(document.get("imports")),
         dependencies=table(document.get("dependencies")),
         dev_dependencies=table(document.get("devDependencies")),
