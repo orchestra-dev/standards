@@ -89,14 +89,9 @@ names = ["type_application"]
 reason = "Librarian's symbol kind distinguishes type applications from element access. Every kind exposes the same SymbolFact fields."
 
 [[exception]]
-path = "src/standards_python/languages/mutmut_prepare.py"
+path = "src/standards_python/languages/mutmut_[pr][ru]*.py"
 rule = "cli-main"
-reason = "The mutation check runs this script by path in the target project's environment, which may lack the Standards packages."
-
-[[exception]]
-path = "src/standards_python/languages/mutmut_runner.py"
-rule = "cli-main"
-reason = "The mutation check runs this script by path in the target project's environment, which may lack the Standards packages."
+reason = "The mutation check runs its prepare and runner scripts by path in the target project's environment, which may lack the Standards packages."
 
 [[exception]]
 path = "src/standards_python/**/*.py"

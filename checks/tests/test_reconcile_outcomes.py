@@ -6,7 +6,7 @@ from standards_testkit.shells import committed
 from std.collections import FrozenList, FrozenOrderedDict
 
 from checks.runtime.git import git
-from checks.runtime.reconcile_outcomes import historical_project
+from checks.runtime.reconcile_outcomes.program import historical_project
 
 
 @pytest.mark.parametrize("layout", FrozenList(("nested", "sibling", "in-tree")))
