@@ -506,7 +506,7 @@ def test_lint_waives_only_private_modules_of_the_tests_own_package(
     statement: str,
     target: str,
     *,
-    status: type[Passed] | type[Failed],
+    status: type[Passed | Failed],
 ) -> None:
     write(
         root,

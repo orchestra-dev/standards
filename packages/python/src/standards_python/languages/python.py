@@ -1692,12 +1692,12 @@ def imports(context: Context) -> FrozenList[Check]:
         and not Path(context.project, CONTRACTS).is_file()
     ):
         return FrozenList()
-    argv = import_linter(
-        context.pins,
-        environment=ImportEnvironment.LOCKED
+    environment = (
+        ImportEnvironment.LOCKED
         if locked(context)
-        else ImportEnvironment.ISOLATED,
+        else ImportEnvironment.ISOLATED
     )
+    argv = import_linter(context.pins, environment=environment)
     return FrozenList((
         Check(
             name="imports",
@@ -1705,7 +1705,9 @@ def imports(context: Context) -> FrozenList[Check]:
             checkers=checkers_of(imports),
             units=units.IMPORTS,
             tools=FrozenList(("IMPORT_LINTER",)),
-            toolchain=locked(context),
+            toolchain=Toolchain.PINNED
+            if environment is ImportEnvironment.LOCKED
+            else Toolchain.SYSTEM,
         ),
     ))
 
