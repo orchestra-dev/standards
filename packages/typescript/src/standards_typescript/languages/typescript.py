@@ -45,6 +45,7 @@ from checks.languages.judging import (
 )
 from checks.languages.shared import (
     SCC,
+    ItemMatching,
     Scan,
     Standard,
     accepted,
@@ -61,8 +62,11 @@ from checks.languages.shared import (
 from checks.plan.declaration import (
     Check,
     Context,
+    JobAllocation,
     PerDefinition,
     ProgramLookup,
+    Timing,
+    Toolchain,
     UnreadableError,
     Whole,
 )
@@ -112,7 +116,12 @@ from standards_typescript.rules import (
     tool_output,
 )
 from standards_typescript.rules.catalog import TYPESCRIPT_CODE
-from standards_typescript.rules.config import OXLINT_INSPECTION, OXLINT_SETTINGS
+from standards_typescript.rules.config import (
+    OXLINT_INSPECTION,
+    OXLINT_SETTINGS,
+    ConfigPurpose,
+    OxlintAnalysis,
+)
 from standards_typescript.rules.drift import (
     CONFIG,
     TSCONFIG,
@@ -809,10 +818,7 @@ def shown_failure(
     *,
     check: str,
     output: Path,
-    failed: bool,
-) -> Verdict | None:
-    if not failed:
-        return None
+) -> Verdict:
     shown(context, check=check, output=output)
     return FAILED
 
@@ -970,7 +976,7 @@ def format_check(context: Context) -> Check:
         checkers=checkers_of(formatted),
         units=FORMAT,
         tools=FrozenList(("OXFMT",)),
-        toolchain=True,
+        toolchain=Toolchain.PINNED,
         fix=Whole(run=reformatted),
     )
 
@@ -1234,12 +1240,12 @@ def rule_scans(context: Context) -> FrozenList[Scan]:
         Scan(
             config=Path(context.standards, RULES_FOLDER, SGCONFIG).as_posix(),
             files=scripts,
-            names_items=True,
+            item_matching=ItemMatching.NAMED,
         ),
         Scan(
             config=tsx_config(context),
             files=FrozenList(path for path in scripts if path.endswith(".tsx")),
-            names_items=False,
+            item_matching=ItemMatching.UNNAMED,
         ),
     ))
 
@@ -1248,11 +1254,12 @@ def layered(
     context: Context,
     *,
     scripts: Sequence[str],
-    ui: bool = False,
 ) -> Result[Outcome, Malformed]:
     code = layering.code(scripts)
     found = manifests_at(context.project, paths=layering.manifests(code))
-    return layering.run(code, manifests=found, ui=ui)
+    return layering.run(
+        code, manifests=found, listing_kind=layering.LayerListing.ALL
+    )
 
 
 def layer_map(
@@ -1290,14 +1297,8 @@ def compiler_scope(oxlint: OxlintRun) -> FrozenList[str] | Verdict:
         status = reported(oxlint, output=output, argv=(*compiler, flag))
         if status == NOT_STARTED:
             return NO_NODE
-        stopped = shown_failure(
-            context,
-            check=oxlint.check,
-            output=output,
-            failed=status != 0,
-        )
-        if stopped is not None:
-            return stopped
+        if status != 0:
+            return shown_failure(context, check=oxlint.check, output=output)
     return FrozenList(path.as_posix() for path in scope.values())
 
 
@@ -1371,7 +1372,7 @@ def configured_oxlint(
     context: Context,
     *,
     setup: OxlintSetup,
-    audit: bool,
+    purpose: ConfigPurpose,
 ) -> Result[Outcome, Malformed]:
     found = texts(context.project, paths=oxlint_paths(setup))
     read = OxlintRead(
@@ -1385,7 +1386,7 @@ def configured_oxlint(
         setup,
         read=read,
         exceptions=exceptions_at(context.project),
-        audit=audit,
+        purpose=purpose,
     )
 
 
@@ -1394,12 +1395,12 @@ def lint_configs(
     context: Context,
     *,
     setup: OxlintSetup,
-    audit: bool = False,
+    purpose: ConfigPurpose = ConfigPurpose.CHECK,
 ) -> FrozenList[str] | Verdict:
     found = accepted(
         context,
         check="lint",
-        judge=partial(configured_oxlint, context, setup=setup, audit=audit),
+        judge=partial(configured_oxlint, context, setup=setup, purpose=purpose),
     )
     return found if isinstance(found, Verdict) else found.lines
 
@@ -1456,14 +1457,8 @@ def audit_report(
         ),
         env=env,
     )
-    stopped = shown_failure(
-        oxlint.context,
-        check=oxlint.check,
-        output=report,
-        failed=status > 1,
-    )
-    if stopped is not None:
-        return stopped
+    if status > 1:
+        return shown_failure(oxlint.context, check=oxlint.check, output=report)
     return report.as_posix(), scope.as_posix()
 
 
@@ -1582,7 +1577,9 @@ def audit_paths(
         ),
     )
     rules = yield from settled(
-        untyped_rules(oxlint, config=main) if setup.untyped else Ok(None),
+        untyped_rules(oxlint, config=main)
+        if setup.analysis is OxlintAnalysis.SYNTAX
+        else Ok(None),
     )
     return AuditPaths(main=reported, imports=imported, rules=rules)
 
@@ -1601,7 +1598,9 @@ def audited(
     )
     if not globs:
         return Outcome()
-    configs = yield from settled(lint_configs(context, setup=setup, audit=True))
+    configs = yield from settled(
+        lint_configs(context, setup=setup, purpose=ConfigPurpose.AUDIT)
+    )
     paths = yield from audit_paths(
         oxlint,
         setup=setup,
@@ -1628,7 +1627,7 @@ def lint_run(
         cwd=context.project,
         standard=(oxlint.run / OXLINT).as_posix(),
         files=FrozenList(map(PurePosixPath, scripts)),
-        untyped=not typed,
+        analysis=OxlintAnalysis.TYPE_AWARE if typed else OxlintAnalysis.SYNTAX,
     )
     configs = yield from settled(lint_configs(context, setup=setup))
     env = yield from type_aware(oxlint, tsgolint=tsgolint)
@@ -1743,14 +1742,14 @@ def knip_config(
     knip_run: KnipRun,
     *,
     mode: KnipMode,
-    audit: bool,
+    purpose: ConfigPurpose,
 ) -> str | Verdict:
     context = knip_run.context
     try:
         fallbacks = stryker_fallback(context)
     except OSError as error:
         return Verdict(status=Failed(reason=Reason(text=str(error))))
-    setup = knip.KnipSetup(mode=mode, fallbacks=fallbacks, audit=audit)
+    setup = knip.KnipSetup(mode=mode, fallbacks=fallbacks, purpose=purpose)
     found = applied(
         context,
         check=knip_run.check,
@@ -1768,10 +1767,10 @@ def knip_ran(
     report: Path,
     mode: KnipMode,
     flags: Sequence[str],
-    audit: bool = False,
+    purpose: ConfigPurpose = ConfigPurpose.CHECK,
 ) -> int | Verdict:
     context = knip_run.context
-    config = knip_config(knip_run, mode=mode, audit=audit)
+    config = knip_config(knip_run, mode=mode, purpose=purpose)
     if isinstance(config, Verdict):
         return config
     report.unlink(missing_ok=True)
@@ -1851,7 +1850,7 @@ def knip_audited(knip_run: KnipRun) -> Outcome | Verdict:
             report=Path(context.logs, name),
             mode=mode,
             flags=(*flags, "--no-exit-code"),
-            audit=True,
+            purpose=ConfigPurpose.AUDIT,
         )
         if isinstance(status, Verdict):
             return status
@@ -2186,9 +2185,9 @@ def mutation_checks(context: Context) -> FrozenList[Check]:
             checkers=checkers_of(mutated),
             units=mutation_units(sources),
             tools=STRYKER_TOOLS,
-            parallel=True,
-            measure=True,
-            toolchain=True,
+            jobs=JobAllocation.SHARED,
+            timing=Timing.REPORT,
+            toolchain=Toolchain.PINNED,
         ),
     ))
 
@@ -2210,7 +2209,7 @@ TYPES: Final = Check(
     checkers=checkers_of(typed),
     units=TYPES_UNITS,
     tools=FrozenList(("TYPESCRIPT", "EFFECT_TSGO")),
-    toolchain=True,
+    toolchain=Toolchain.PINNED,
 )
 PACKAGE_CHECKS: Final = FrozenList((
     Check(
@@ -2220,7 +2219,7 @@ PACKAGE_CHECKS: Final = FrozenList((
         units=UNUSED_UNITS,
         tools=KNIP_TOOLS,
         side="sources",
-        toolchain=True,
+        toolchain=Toolchain.PINNED,
     ),
     Check(
         name="unused-tests",
@@ -2228,7 +2227,7 @@ PACKAGE_CHECKS: Final = FrozenList((
         checkers=checkers_of(unused_tests),
         units=UNUSED_UNITS,
         tools=KNIP_TOOLS,
-        toolchain=True,
+        toolchain=Toolchain.PINNED,
     ),
     Check(
         name="test",
@@ -2236,9 +2235,9 @@ PACKAGE_CHECKS: Final = FrozenList((
         checkers=checkers_of(vitested),
         units=Units(grain=PerTest(), tool="vitest"),
         tools=VITEST_TOOLS,
-        toolchain=True,
+        toolchain=Toolchain.PINNED,
         side="tests",
-        parallel=True,
+        jobs=JobAllocation.SHARED,
     ),
 ))
 
@@ -2311,7 +2310,7 @@ def tool_checks(context: Context) -> FrozenList[Check]:
             checkers=checkers_of(linted),
             units=LINT,
             tools=LINT_TOOLS,
-            toolchain=True,
+            toolchain=Toolchain.PINNED,
         ),
         *((TYPES,) if Path(context.project, COMPILER).is_file() else ()),
         *(PACKAGE_CHECKS if Path(context.project, MANIFEST).is_file() else ()),

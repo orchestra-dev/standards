@@ -9,7 +9,9 @@ from std.schema import JsonValue
 lazy from checks.runtime.schemas import Decode
 
 from standards_typescript.rules.config import (
+    OxlintAnalysis,
     OxlintConfig,
+    OxlintInheritance,
     OxlintInspection,
     OxlintOverride,
     TsConfig,
@@ -20,7 +22,10 @@ from standards_typescript.rules.knip import (
     patterns,
 )
 from standards_typescript.rules.staleness import LintRule
-from standards_typescript.rules.tool_config import StrykerFields
+from standards_typescript.rules.tool_config import (
+    MutationLocation,
+    StrykerFields,
+)
 
 
 class OverrideDocument(TypedDict, total=False, extra_items=JsonValue):
@@ -63,7 +68,11 @@ def oxlint_config(document: OxlintDocument) -> OxlintConfig:
 
 def oxlint_inspection(document: InspectionDocument) -> OxlintInspection:
     return OxlintInspection(
-        extends_standard=document.get("extendsStandard"),
+        inheritance=(
+            OxlintInheritance.EXTENDS_STANDARD
+            if document["extendsStandard"]
+            else OxlintInheritance.STANDALONE
+        ),
         project=FrozenList(map(oxlint_config, document.get("project", ()))),
         standard=FrozenList(map(oxlint_config, document.get("standard", ()))),
     )
@@ -111,7 +120,11 @@ def stryker_fields(document: StrykerDocument) -> StrykerFields:
     return StrykerFields(
         mutate=FrozenList(document.get("mutate", ())),
         vitest=document.get("vitest", EMPTY_MAPPING),
-        in_place=document.get("inPlace", False),
+        location=(
+            MutationLocation.IN_PLACE
+            if document.get("inPlace", False)
+            else MutationLocation.SANDBOX
+        ),
     )
 
 
@@ -136,7 +149,11 @@ def lint_rules(documents: Sequence[RuleDocument]) -> FrozenList[LintRule]:
         LintRule(
             plugin=document.get("scope"),
             value=document.get("value"),
-            type_aware=document.get("type_aware"),
+            analysis=(
+                OxlintAnalysis.TYPE_AWARE
+                if document["type_aware"]
+                else OxlintAnalysis.SYNTAX
+            ),
         )
         for document in documents
     )

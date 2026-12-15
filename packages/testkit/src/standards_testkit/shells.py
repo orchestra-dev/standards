@@ -15,7 +15,7 @@ from std.collections import FrozenList, FrozenOrderedDict
 lazy from checks.plan.declaration import Invocation, ProgramLookup
 lazy from checks.runtime.package import Loader
 
-from standards_testkit.contexts import logs_of
+from standards_testkit.contexts import LogsLocation, logs_of
 from standards_testkit.helpers import (
     GIT,
     LANGUAGES,
@@ -65,7 +65,11 @@ def context(
     kept = logs_of(
         project,
         logs=logs,
-        beside=(project.parent / "logs").is_dir(),
+        location=(
+            LogsLocation.BESIDE_PROJECT
+            if (project.parent / "logs").is_dir()
+            else LogsLocation.BESIDE_WORKSPACE
+        ),
     )
     return Context(
         project=str(project),

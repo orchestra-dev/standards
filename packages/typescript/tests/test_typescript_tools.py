@@ -12,7 +12,7 @@ from checks.cli import checked
 from checks.plan.declaration import Context, Finished, Invocation
 from checks.plan.parts import Part
 from checks.plan.selection import Selection
-from checks.plan.tools import cache_parts
+from checks.plan.tools import CachePlatform, cache_parts
 from checks.runtime.cache import cache_root
 from checks.runtime.pins import read_pins
 from standards_testkit import shells
@@ -305,7 +305,10 @@ def test_the_cache_root_follows_the_environment(tmp_path: Path) -> None:
     xdg, local, home = (str(tmp_path / name) for name in ("xdg", "local", "h"))
     both = FrozenOrderedDict.of({"XDG_CACHE_HOME": xdg, "LOCALAPPDATA": local})
     assert cache_root(both) == tmp_path / "xdg" / "standards"
-    assert cache_parts(both, home=home, windows=True) == (local, "standards")
+    assert cache_parts(both, home=home, platform=CachePlatform.WINDOWS) == (
+        local,
+        "standards",
+    )
     assert (
         cache_root(FrozenOrderedDict.of({"HOME": home}))
         == tmp_path / "h" / ".cache" / "standards"

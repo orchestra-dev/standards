@@ -28,6 +28,7 @@ from standards_typescript.rules.config import (
     OXLINT_INSPECTION,
     OXLINT_SETTINGS,
     OxlintConfig,
+    OxlintInheritance,
     OxlintInspection,
     RuleSetting,
     Severity,
@@ -41,6 +42,7 @@ from standards_typescript.rules.jsonc import json_source
 from standards_typescript.rules.knip import config_of, config_wanted, refusals
 from standards_typescript.rules.tool_config import (
     STRYKER_FIELDS,
+    MutationLocation,
     StrykerConfig,
     stryker_config_of,
 )
@@ -252,7 +254,7 @@ def oxlint_inspection_drift(
     *,
     inspected: OxlintInspection,
 ) -> Iterator[Issue]:
-    if not inspected.extends_standard:
+    if inspected.inheritance is OxlintInheritance.STANDALONE:
         yield drift(
             path,
             key="extends",
@@ -353,7 +355,7 @@ def stryker_drift(
         ),
         standard=standard.mutate,
     )
-    if project.fields.in_place:
+    if project.fields.location is MutationLocation.IN_PLACE:
         yield refusal(
             "stryker.config.json",
             problem=(

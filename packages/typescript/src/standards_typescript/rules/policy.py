@@ -3,7 +3,7 @@ from typing import Final
 lazy from collections.abc import Iterator, Mapping
 
 import tree_sitter_typescript
-from checks.base.comments import Comment, Source
+from checks.base.comments import Comment, ParseStatus, Source
 from checks.base.exceptions import Issue
 from checks.rules.repository.comment_rule import file_issues, reshaped
 from checks.rules.repository.record_formats import (
@@ -105,7 +105,9 @@ def parse(file: str, *, text: str) -> Source:
     return Source(
         text=text,
         comments=FrozenList(typescript_comments(root)),
-        complete=not root.has_error,
+        parse_status=(
+            ParseStatus.PARTIAL if root.has_error else ParseStatus.COMPLETE
+        ),
         syntax=root,
     )
 

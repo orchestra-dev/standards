@@ -17,6 +17,7 @@ from standards_typescript.rules.catalog import (
     TYPESCRIPT_RULES,
     oxlint_rule,
 )
+from standards_typescript.rules.config import OxlintAnalysis
 from standards_typescript.rules.layering import (
     CORE,
     IMPORT_RULE,
@@ -114,7 +115,7 @@ def lint_report(
 class LintRule:
     plugin: str
     value: str
-    type_aware: bool
+    analysis: OxlintAnalysis
 
 
 @final
@@ -139,7 +140,7 @@ def lint_entries(
     skipped = FrozenOrderedSet(
         f"lint/{rule.plugin}/{rule.value}"
         for rule in rules.value
-        if rule.type_aware
+        if rule.analysis is OxlintAnalysis.TYPE_AWARE
     )
     return Ok(
         FrozenList(entry for entry in entries if entry.rule not in skipped),
