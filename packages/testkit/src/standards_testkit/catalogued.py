@@ -60,8 +60,8 @@ class Case:
         return Ran(statuses=FrozenList((status,)), findings=self.findings)
 
 
-def own(catalog: Catalog) -> FrozenList[Entry]:
-    return FrozenList(entry for entry in catalog.entries if entry not in CORE)
+def own(catalog: Catalog) -> Iterator[Entry]:
+    return (entry for entry in catalog.entries if entry not in CORE)
 
 
 def covered(
