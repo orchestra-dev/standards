@@ -5,7 +5,7 @@ lazy from collections.abc import Mapping
 from std.collections import FrozenList, FrozenOrderedDict
 from std.record import record
 from std.result import Err, Ok, Result
-from std.schema import JsonValue, Malformed
+from std.schema import FrozenJsonValue, Malformed
 
 from checks.base.schema import Schema
 
@@ -16,15 +16,15 @@ MANIFEST: Final = "package.json"
 @record
 class PackageManifest:
     name: str | None = None
-    layer: JsonValue = None
+    layer: FrozenJsonValue = None
     workspaces: FrozenList[str] = field(default_factory=FrozenList)
-    imports: FrozenOrderedDict[str, JsonValue] = field(
+    imports: FrozenOrderedDict[str, FrozenJsonValue] = field(
         default_factory=FrozenOrderedDict,
     )
-    dependencies: FrozenOrderedDict[str, JsonValue] = field(
+    dependencies: FrozenOrderedDict[str, FrozenJsonValue] = field(
         default_factory=FrozenOrderedDict,
     )
-    dev_dependencies: FrozenOrderedDict[str, JsonValue] = field(
+    dev_dependencies: FrozenOrderedDict[str, FrozenJsonValue] = field(
         default_factory=FrozenOrderedDict,
     )
 

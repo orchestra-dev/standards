@@ -1,3 +1,4 @@
+from standards_testkit.helpers import ok
 from std.collections import FrozenList, FrozenOrderedDict
 from std.result import Err, Ok
 from std.schema import Malformed
@@ -24,14 +25,20 @@ def test_a_malformed_manifest_is_refused_at_its_path() -> None:
 
 
 def test_a_manifest_reads_workspace_packages_and_its_layer() -> None:
-    text = (
-        '{"workspaces": {"packages": ["a/*"]}, "standards": {"layer": "core"},'
-        ' "devDependencies": {"b": "1"}}'
-    )
-    assert decode_package(text) == Ok(
-        PackageManifest(
-            layer="core",
-            workspaces=FrozenList(("a/*",)),
-            dev_dependencies=FrozenOrderedDict.of({"b": "1"}),
-        ),
-    )
+    text = """{
+        "workspaces": {"packages": ["a/*"]},
+        "standards": {"layer": "core"},
+        "imports": {"#entry": {"all": ["./src/index.js", null]}},
+        "dependencies": 23,
+        "devDependencies": {"b": "1"}
+    }"""
+    manifest = ok(decode_package(text))
+    assert manifest.layer == "core"
+    assert manifest.workspaces == ("a/*",)
+    assert manifest.dependencies == FrozenOrderedDict()
+    assert manifest.dev_dependencies == FrozenOrderedDict.of({"b": "1"})
+    target = manifest.imports["#entry"]
+    assert isinstance(target, FrozenOrderedDict)
+    alternatives = target["all"]
+    assert isinstance(alternatives, FrozenList)
+    assert alternatives == ("./src/index.js", None)
