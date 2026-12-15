@@ -3,15 +3,16 @@ from json import dumps
 from pathlib import PurePosixPath
 from typing import Final, final
 from urllib.parse import quote
+lazy from collections.abc import Iterable
 
 from checks.base.exceptions import ExceptionEntry, Exceptions
 from checks.base.schema import EMPTY_MAPPING, Schema
 from checks.base.values import Outcome, absolute
-from std.collections import FrozenList, FrozenOrderedDict
+from std.collections import FrozenList, FrozenOrderedDict, OrderedMapping
 from std.record import record
 from std.result import Err, Ok, Result, collected
 from std.schema import JsonValue, Malformed
-lazy from checks.base.collections import ReadableMapping, ReadableSequence
+lazy from checks.base.collections import ReadableMapping
 lazy from checks.base.package_json import Manifests
 
 from standards_typescript.rules import layering
@@ -228,7 +229,7 @@ def fields_config(fields: StrykerFields) -> StrykerConfig:
 
 
 def mutation_exclusions(
-    layer_maps: LayerMaps,
+    layer_maps: OrderedMapping[str, Result[FrozenList[Mapped], Malformed]],
 ) -> Result[FrozenList[str], Malformed]:
     outer = collected(
         FrozenList(
@@ -267,7 +268,7 @@ def stryker_report(report: str) -> str:
 def stryker_wrapper(
     setup: StrykerSetup,
     *,
-    excluded: ReadableSequence[str],
+    excluded: Iterable[str],
     report: str,
 ) -> Outcome:
     json_config = setup.config.endswith(".json")
