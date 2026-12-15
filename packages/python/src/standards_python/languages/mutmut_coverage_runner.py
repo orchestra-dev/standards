@@ -7,7 +7,7 @@ from sys import float_info
 from tempfile import NamedTemporaryFile
 from time import process_time
 from typing import Final, Protocol, TypedDict, TypeGuard, cast, final
-lazy from collections.abc import Callable, Iterable, Iterator
+lazy from collections.abc import Callable, Iterable, Iterator, Mapping
 
 lazy import pytest
 lazy from mutmut import __main__
