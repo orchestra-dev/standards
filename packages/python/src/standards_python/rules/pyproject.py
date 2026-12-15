@@ -108,7 +108,7 @@ class UvSource:
     name: str
     path: PurePosixPath | None = None
     origins: FrozenOrderedSet[UvOrigin] = field(
-        default_factory=FrozenOrderedSet
+        default_factory=FrozenOrderedSet[UvOrigin]
     )
 
 
