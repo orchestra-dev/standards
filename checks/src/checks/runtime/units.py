@@ -11,7 +11,7 @@ lazy from collections.abc import (
     Sequence,
 )
 
-from librarian.core import selection
+from librarian.core import declared_reads, selection
 from librarian.core.holds import Aspect, Commit, Read, read_digests, unit_key
 from librarian.core.keys import Key, Part, Version
 from librarian.core.outcomes import Failed, Finding, Observed, Passed
@@ -194,8 +194,10 @@ def refreshed(found: Opened) -> Opened | KeyingRefused:
             return failed
 
 
-def warmed(folder: Path) -> None:
-    _ = Keys.at(folder)
+def warmed(folder: Path, *, prepare: bool = False) -> None:
+    keys = Keys.at(folder)
+    if prepare and isinstance(keys, Keys):
+        _ = declared_reads.reach_of(keys.session)
 
 
 def part_at(project: Path, *, root: Path) -> Part | InvalidPath:
