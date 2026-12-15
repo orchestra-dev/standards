@@ -8,9 +8,11 @@ from checks.base.values import Reason, Skipped, Verdict
 from checks.cli import commanded
 from checks.plan.declaration import Check, Command
 from checks.runtime.git import git
-from standards_testkit.helpers import GIT, entry
+from checks.runtime.installed_tools import PYTHON_TOOLS
+from standards_testkit.helpers import GIT, PINS, entry, pin_files
 from standards_testkit.runner import FakeLanguage, loadable
 from standards_testkit.shells import cache_at, committed, shell
+from standards_testkit.worktrees import write
 from std.collections import FrozenList, FrozenOrderedDict
 lazy from checks.runtime.shell import Shell
 
@@ -37,6 +39,8 @@ def git_at(project: Path, *args: str) -> str:
 
 
 def verify_at(project: Path, *, scope: str, fixture: str = "initial") -> Shell:
+    if not (project / ".venv").exists():
+        write(project, files=tool_metadata())
     environment = GIT | cache_at(project.parent / f"{project.name}-cache")
     return replace(
         shell(
@@ -56,20 +60,48 @@ def counted_row(count: int) -> str:
     return entry("subject", rule="tidy") + f"count = {count}\n"
 
 
+def distribution_versions() -> FrozenOrderedDict[str, str]:
+    return FrozenOrderedDict(
+        (name, version)
+        for tool, version in PINS.versions().items()
+        if (name := PYTHON_TOOLS.get(tool)) is not None
+    )
+
+
+def tool_metadata() -> FrozenOrderedDict[str, str]:
+    return FrozenOrderedDict(
+        (
+            f".venv/lib/python3/site-packages/{name}-{version}.dist-info/METADATA",
+            f"Name: {name}\nVersion: {version}\n",
+        )
+        for name, version in distribution_versions().items()
+    )
+
+
+def tool_lock() -> str:
+    return "version = 1\n" + "".join(
+        f'\n[[package]]\nname = "{name}"\nversion = "{version}"\n'
+        for name, version in distribution_versions().items()
+    )
+
+
+def fixture_files() -> FrozenOrderedDict[str, str]:
+    pins = pin_files()
+    _, heading, tools = pins["checks.toml"].partition("\n[tools]\n")
+    return pins | FrozenOrderedDict.of({
+        ".gitignore": ".venv\n",
+        "checks.toml": PARTS + heading + tools,
+        "exceptions.toml": counted_row(2),
+        "pyproject.toml": f'[tool.uv]\nrequired-version = "=={PINS.UV}"\n',
+        "uv.lock": tool_lock(),
+    })
+
+
 def queued(
     tmp_path: Path, *, raised: bool = False, publish: bool = True
 ) -> tuple[Path, str]:
     project = tmp_path / "project"
-    _ = committed(
-        project,
-        files=FrozenOrderedDict.of({
-            "checks.toml": PARTS,
-            "exceptions.toml": counted_row(2),
-            "tools.env": (
-                Path(__file__).resolve().parents[2] / "tools.env"
-            ).read_text(encoding="utf-8"),
-        }),
-    )
+    _ = committed(project, files=fixture_files())
     base = git_at(project, "rev-parse", "HEAD")
     _ = git_at(project, "switch", "-c", "topic")
     head = committed(project, files=FrozenOrderedDict.of({"subject": "data"}))
