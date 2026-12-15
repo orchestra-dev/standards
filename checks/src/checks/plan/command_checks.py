@@ -141,7 +141,7 @@ def places(value: OrderedSequence[str] | None) -> Iterator[Place] | None:
     )
 
 
-def located(value: Iterable[Place] | None) -> FrozenList[PurePosixPath]:
+def located(value: Iterable[Place] | None) -> Iterator[PurePosixPath]:
     return (
         path for path in value or () if isinstance(path, PurePosixPath)
     )
