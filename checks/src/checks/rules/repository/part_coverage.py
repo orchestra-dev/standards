@@ -2,7 +2,12 @@ from pathlib import PurePosixPath
 from typing import final
 lazy from collections.abc import Iterable
 
-from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    FrozenOrderedSet,
+    ReadableMapping,
+)
 from std.record import record
 
 from checks.base.exceptions import PARTS
@@ -10,7 +15,6 @@ from checks.base.items import UNNAMED
 from checks.base.stale import reported
 from checks.base.values import Finding
 from checks.rules.repository.script_mode import stale
-lazy from checks.base.collections import ReadableMapping
 lazy from checks.base.exceptions import Exceptions
 lazy from checks.base.values import Outcome
 

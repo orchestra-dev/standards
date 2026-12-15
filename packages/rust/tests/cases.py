@@ -4,8 +4,7 @@ from typing import Final
 
 from standards_rust.rules.rustdoc import FunctionKind
 from standards_testkit.catalogued import Case, Found, Recorded, fixture_files
-from std.collections import FrozenList, FrozenOrderedDict
-lazy from checks.base.collections import ReadableMapping
+from std.collections import FrozenList, FrozenOrderedDict, ReadableMapping
 
 from tests.scip_index import document, occurrence, sized
 

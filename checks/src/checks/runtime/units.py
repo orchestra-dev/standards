@@ -63,7 +63,7 @@ from librarian.core.units import (
     Whole,
 )
 from librarian.shell.interfaces.library import Keys
-from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet, Membership, OrderedMapping, OrderedSequence, ReadableSequence
 from std.record import record, stateful
 lazy from librarian.core.keys import KeyingRefused
 lazy from librarian.core.outcomes import Outcome
@@ -71,7 +71,6 @@ lazy from librarian.core.selection import Selection
 lazy from librarian.core.symbols import Symbol, SymbolKind
 lazy from librarian.core.tree import FileTree, InvalidPath
 lazy from librarian.core.units import Reach, Rule, Subject
-lazy from std.collections import OrderedMapping, OrderedSequence
 
 from checks.base import values
 from checks.base.values import ScopeName
@@ -92,10 +91,6 @@ from checks.plan.units import (
     PerTest,
     Standing,
     named,
-)
-lazy from checks.base.collections import (
-    Membership,
-    ReadableSequence,
 )
 lazy from checks.base.sides import Side
 lazy from checks.plan.declaration import Checker

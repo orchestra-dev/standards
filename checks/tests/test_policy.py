@@ -34,14 +34,9 @@ from checks.rules.repository.suppressions import marker_issues
 from checks.runtime import schemas
 from checks.runtime.package import Readers
 from standards_testkit.helpers import entry, lines, load, ok, posix_paths
-from std.collections import FrozenList, FrozenOrderedDict
+from std.collections import FrozenList, FrozenOrderedDict, Membership, ReadableMapping, ReadableSequence
 from std.result import Err, Ok, Result
 from std.schema import Malformed
-lazy from checks.base.collections import (
-    Membership,
-    ReadableMapping,
-    ReadableSequence,
-)
 
 STD: Final = "/standards"
 TOOLS: Final = FrozenOrderedDict.of({re.compile(r"# allow"): "linter"})

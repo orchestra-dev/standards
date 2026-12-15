@@ -4,7 +4,7 @@ from pathlib import PurePosixPath
 from typing import Final, NewType, final
 lazy from collections.abc import Iterable
 
-from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet, ReadableMapping, ReadableSequence
 from std.record import record, stateful
 from std.result import Err, Ok, Result, collected
 from std.schema import Malformed
@@ -14,7 +14,6 @@ from checks.base.items import listed
 from checks.base.modules import module_name, within
 from checks.base.schema import Records, Schema, Wanted, decoded
 from checks.base.sides import SIDES
-lazy from checks.base.collections import ReadableMapping, ReadableSequence
 lazy from checks.base.comments import Source
 lazy from checks.base.items import FindingItem
 lazy from checks.base.sides import Side

@@ -9,7 +9,7 @@ from standards_testkit.fixes import (
     assert_names_the_fix,
 )
 from standards_testkit.helpers import entry, load, ok
-from std.collections import FrozenList, FrozenOrderedDict
+from std.collections import FrozenList, FrozenOrderedDict, ReadableSequence
 from std.decode import decoded_json
 from std.result import Err, Ok, Result
 from std.schema import Malformed, TomlValue
@@ -41,7 +41,6 @@ from checks.base.globs import declared_globs
 from checks.base.items import UNNAMED
 from checks.runtime.payloads import ExceptionDocument, exceptions_file
 from tests.texts import glob
-lazy from checks.base.collections import ReadableSequence
 
 CATALOGS: Final = FrozenOrderedDict.of({"go": catalog("go", entries=())})
 

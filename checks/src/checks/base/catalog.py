@@ -6,7 +6,7 @@ from re import DOTALL, Pattern
 from typing import Final, Protocol, final, override
 lazy from collections.abc import Iterable
 
-from std.collections import FrozenList, FrozenOrderedSet
+from std.collections import FrozenList, FrozenOrderedSet, Membership, ReadableCollection, ReadableSequence
 from std.record import record, stateful
 
 from checks.base.exceptions import (
@@ -29,11 +29,6 @@ from checks.base.exceptions import (
     RuleKey,
 )
 from checks.base.package_json import MANIFEST
-lazy from checks.base.collections import (
-    Membership,
-    ReadableCollection,
-    ReadableSequence,
-)
 lazy from checks.base.globs import Glob
 
 WORKFLOWS: Final = re.compile(r"workflows/[a-z0-9-]+(?:/SC\d+)?")

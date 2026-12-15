@@ -5,11 +5,17 @@ from pathlib import PurePosixPath
 from typing import Final, final
 lazy from collections.abc import Iterator
 
-from std.collections import FrozenList, FrozenOrderedSet
+from std.collections import (
+    FrozenList,
+    FrozenOrderedSet,
+    Membership,
+    OrderedSequence,
+    ReadableMapping,
+    ReadableSequence,
+)
 from std.record import record
 from std.result import Err, Result
 from std.schema import Malformed
-lazy from std.collections import OrderedSequence
 
 from checks.base.values import Outcome, summarized
 from checks.plan.command_checks import (
@@ -23,11 +29,6 @@ from checks.plan.command_checks import (
 from checks.rules.repository import part_coverage
 from checks.rules.repository.markdown import Specs
 from checks.rules.repository.part_coverage import Covering
-lazy from checks.base.collections import (
-    Membership,
-    ReadableMapping,
-    ReadableSequence,
-)
 lazy from checks.base.exceptions import Exceptions
 lazy from checks.plan.selection import Mode
 

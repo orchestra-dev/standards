@@ -3,7 +3,7 @@ from pathlib import PurePosixPath
 from typing import Final, final
 lazy from collections.abc import Iterable, Iterator
 
-from std.collections import FrozenList
+from std.collections import FrozenList, ReadableSequence
 from std.record import record
 
 from checks.base import values
@@ -16,7 +16,6 @@ from checks.base.exceptions import (
 )
 from checks.base.items import listed
 from checks.base.values import Outcome, summarized
-lazy from checks.base.collections import ReadableSequence
 lazy from checks.base.items import FindingItem
 
 STALE: Final = "stale-exception"

@@ -9,6 +9,7 @@ from std.collections import (
     FrozenOrderedDict,
     FrozenOrderedSet,
     OrderedSet,
+    ReadableMapping,
 )
 from std.record import record
 
@@ -16,7 +17,6 @@ from checks.base import ast_grep, values
 from checks.base.exceptions import MODE, SHELL_SCRIPT, YAML_CONFIG
 from checks.base.items import UNNAMED
 from checks.base.stale import Finding, reported, stale_exceptions
-lazy from checks.base.collections import ReadableMapping
 lazy from checks.base.exceptions import Exceptions, Issue
 lazy from checks.base.git_index import File
 lazy from checks.base.values import Outcome
@@ -54,7 +54,7 @@ def violations(
     files: Iterable[File],
     *,
     scripts: OrderedSet[str],
-) -> FrozenOrderedSet[str]:
+) -> OrderedSet[str]:
     return FrozenOrderedSet(
         file.path.as_posix()
         for file in files
@@ -91,7 +91,7 @@ def shell_scripts(
     files: Iterable[File],
     *,
     shebangs: ReadableMapping[str, str],
-) -> FrozenOrderedSet[str]:
+) -> OrderedSet[str]:
     shebanged = FrozenOrderedSet(
         path for path, shebang in shebangs.items() if runs_in_shell(shebang)
     )
@@ -123,7 +123,7 @@ YAML_ADVICE: Final = (
 )
 
 
-def yaml_files(files: Iterable[File]) -> FrozenOrderedSet[str]:
+def yaml_files(files: Iterable[File]) -> OrderedSet[str]:
     paths = FrozenList(file.path for file in files)
     configs = FrozenOrderedSet(
         path.parent for path in paths if path.name in ast_grep.CONFIGS
@@ -160,10 +160,10 @@ def stale(
 @final
 @record
 class Flagged:
-    staged: FrozenOrderedSet[str]
-    unstaged: FrozenOrderedSet[str]
-    shells: FrozenOrderedSet[str]
-    yamls: FrozenOrderedSet[str]
+    staged: OrderedSet[str]
+    unstaged: OrderedSet[str]
+    shells: OrderedSet[str]
+    yamls: OrderedSet[str]
 
 
 def flagged(modes: Modes) -> Flagged:

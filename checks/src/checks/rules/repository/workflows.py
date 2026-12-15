@@ -2,9 +2,9 @@ import re
 from dataclasses import replace
 from pathlib import PurePosixPath
 from typing import Final, final
-lazy from collections.abc import Iterable
+lazy from collections.abc import Iterable, Iterator
 
-from std.collections import FrozenList, FrozenOrderedDict
+from std.collections import FrozenList, FrozenOrderedDict, ReadableMapping
 from std.record import record
 from std.result import Err, Ok, Result, collected
 from std.schema import Malformed
@@ -17,7 +17,6 @@ from checks.base.values import Outcome, summarized
 from checks.rules.repository import run_steps, verify_only
 from checks.rules.repository.run_steps import STEP_FILE
 from checks.rules.repository.verify_only import StepFinding
-lazy from checks.base.collections import ReadableMapping
 lazy from checks.base.exceptions import Exceptions, Issue
 
 SHELLCHECK_CODE: Final = re.compile(r"\bSC\d+\b")
@@ -42,8 +41,8 @@ ACTIONLINT_ERROR: Final[Schema[ActionlintError]] = Schema(
 )
 
 
-def reported_lines(errors: str) -> FrozenList[str]:
-    return FrozenList(line for line in errors.splitlines() if line)
+def reported_lines(errors: str) -> Iterator[str]:
+    return (line for line in errors.splitlines() if line)
 
 
 def wanted(

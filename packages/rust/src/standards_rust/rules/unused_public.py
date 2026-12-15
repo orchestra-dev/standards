@@ -19,11 +19,16 @@ from checks.base.values import (
     Verdict,
     text,
 )
-from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    FrozenOrderedSet,
+    ReadableMapping,
+    ReadableSequence,
+)
 from std.record import record
 from std.result import Err, Ok, Result
 from std.schema import Malformed
-lazy from checks.base.collections import ReadableMapping, ReadableSequence
 lazy from checks.base.exceptions import Exceptions
 lazy from std.collections import OrderedSequence
 

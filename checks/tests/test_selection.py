@@ -6,7 +6,7 @@ from librarian.core import outcomes, units
 from librarian.core.keys import Key, Version
 from standards_testkit.fixes import assert_lines_name_the_fix
 from standards_testkit.helpers import NO_REPOSITORY, PINS
-from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet, ReadableMapping, ReadableSequence
 
 from checks.base.values import (
     Failed,
@@ -32,7 +32,6 @@ from checks.plan.selection import (
 )
 from checks.plan.units import Keyed, Standing
 from checks.runtime.stream import CheckLine, check_line
-lazy from checks.base.collections import ReadableMapping, ReadableSequence
 lazy from checks.plan.selection import Mode, Stage
 
 TRUE: Final = Command(argv=FrozenList(("true",)))

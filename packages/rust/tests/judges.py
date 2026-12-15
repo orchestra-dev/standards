@@ -14,8 +14,7 @@ from standards_rust.rules.public_items import public_wanted, read_public
 from standards_rust.rules.tool_output import clippy_findings
 from standards_rust.rules.verdicts import RunCompletion, nextest_verdict
 from standards_testkit.helpers import excepted, ok, posix_paths
-from std.collections import FrozenList, FrozenOrderedDict
-lazy from checks.base.collections import ReadableMapping
+from std.collections import FrozenList, FrozenOrderedDict, ReadableMapping
 lazy from standards_testkit.catalogued import Case
 
 from tests.cases import (

@@ -22,8 +22,7 @@ from standards_rust.rules.tool_output import (
     tally,
 )
 from standards_testkit.helpers import decode_json
-from std.collections import FrozenList, FrozenOrderedDict
-lazy from checks.base.collections import ReadableMapping, ReadableSequence
+from std.collections import FrozenList, FrozenOrderedDict, ReadableMapping, ReadableSequence
 
 from tests.texts import compiler_messages
 

@@ -2,7 +2,7 @@ from dataclasses import field, replace
 from typing import Final, Literal, assert_never, final
 lazy from collections.abc import Iterable
 
-from std.collections import FrozenList, FrozenOrderedSet
+from std.collections import FrozenList, FrozenOrderedSet, ReadableMapping, ReadableSequence
 from std.record import record, stateful
 
 from checks.base.values import (
@@ -29,7 +29,6 @@ from checks.plan.results import (
     Recorded,
     Unproven,
 )
-lazy from checks.base.collections import ReadableMapping, ReadableSequence
 lazy from checks.plan.units import Keyed, Standing
 
 type Mode = Literal["run", "verify", "mutate"]

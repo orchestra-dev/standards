@@ -5,15 +5,9 @@ from pathlib import PurePosixPath
 from typing import Final, Literal, NewType, assert_never, final
 lazy from collections.abc import Iterable
 
-from std.collections import (
-    FrozenList,
-    FrozenOrderedDict,
-    FrozenOrderedSet,
-    OrderedSet,
-)
+from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet, OrderedSet, ReadableMapping, ReadableSequence
 from std.record import record
 
-lazy from checks.base.collections import ReadableMapping, ReadableSequence
 
 ScopeName = NewType("ScopeName", str)
 

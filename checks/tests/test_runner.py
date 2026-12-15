@@ -55,7 +55,6 @@ from checks.runtime.runner import (
 )
 from checks.runtime.stream import CheckLine, Indexing, RunResult
 from checks.runtime.units import UNPLACED
-lazy from checks.base.collections import ReadableMapping, ReadableSequence
 from standards_testkit.fakes import ABSENT, PASS, Spy, Told, check
 from standards_testkit.fixes import assert_lines_name_the_fix
 from standards_testkit.helpers import GIT, PINS, entry, ok
@@ -77,7 +76,7 @@ from standards_testkit.runner import (
     told,
     write,
 )
-from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet, ReadableMapping, ReadableSequence
 from std.record import record
 from std.result import Ok, Result
 from std.schema import Malformed

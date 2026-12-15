@@ -4,8 +4,12 @@ from typing import NamedTuple
 from checks.base.exceptions import Issue
 from checks.base.schema import EMPTY_MAPPING
 from checks.rules.repository.drift import Snapshot
-from std.collections import FrozenList, FrozenOrderedDict
-lazy from checks.base.collections import ReadableCollection, ReadableMapping
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    ReadableCollection,
+    ReadableMapping,
+)
 
 from standards_testkit.fixes import assert_each_names_the_fix
 

@@ -2,12 +2,15 @@ from pathlib import PurePosixPath
 from typing import Final
 
 import pytest
-from markdown_it import MarkdownIt
-from std.collections import FrozenList, FrozenOrderedDict
-
 from checks.rules.docs.doc_links import scope_of
 from checks.rules.docs.glossary import documents, markdown_parts, run
-lazy from checks.base.collections import ReadableMapping, ReadableSequence
+from markdown_it import MarkdownIt
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    ReadableMapping,
+    ReadableSequence,
+)
 lazy from checks.base.values import Outcome
 
 GLOSSARY: Final = (

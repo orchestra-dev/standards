@@ -19,9 +19,8 @@ from standards_rust.rules.cargo import (
     relative,
     workspace,
 )
-from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet, ReadableSequence
 from std.result import Err
-lazy from checks.base.collections import ReadableSequence
 
 from tests.texts import cargo_known, cargo_records, metadata, read_metadata
 

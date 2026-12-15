@@ -11,10 +11,14 @@ from checks.runtime.cache import cache_root
 from checks.runtime.git import worktree
 from checks.runtime.process import appended
 from librarian.core.grouping import group
-from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    FrozenOrderedSet,
+    ReadableCollection,
+)
 from std.decode import decoded_json
 from std.result import Ok
-lazy from checks.base.collections import ReadableCollection
 lazy from checks.base.mutation import Candidate
 lazy from checks.plan.declaration import Context
 

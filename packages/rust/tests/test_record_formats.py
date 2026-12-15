@@ -3,9 +3,8 @@ from enum import Enum
 import pytest
 from standards_rust.rules.policy import bound_path, record_lines
 from standards_rust.rules.sources import named_children, parse
-from std.collections import FrozenList, FrozenOrderedDict
+from std.collections import FrozenList, FrozenOrderedDict, ReadableSequence
 from tree_sitter import Node
-lazy from checks.base.collections import ReadableSequence
 
 
 class FindingExpected(Enum):

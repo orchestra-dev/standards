@@ -3,9 +3,6 @@ from pathlib import PurePosixPath
 from typing import Final
 
 import pytest
-from markdown_it import MarkdownIt
-from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
-
 from checks.rules.docs.doc_links import (
     SOURCE_BREAK,
     SPAN_FIX,
@@ -15,7 +12,14 @@ from checks.rules.docs.doc_links import (
     scope_of,
     targets,
 )
-lazy from checks.base.collections import ReadableMapping, ReadableSequence
+from markdown_it import MarkdownIt
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    FrozenOrderedSet,
+    ReadableMapping,
+    ReadableSequence,
+)
 lazy from checks.base.values import Outcome
 
 FILES: Final = ("README.md", "docs/guide.md", "docs/image.png")

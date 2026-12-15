@@ -14,12 +14,13 @@ from std.collections import (
     FrozenOrderedDict,
     FrozenOrderedSet,
     OrderedSet,
+    ReadableMapping,
+    ReadableSequence,
     tally,
 )
 from std.record import record
 from std.result import Err, Ok, Result, collected
 from std.schema import Malformed
-lazy from checks.base.collections import ReadableMapping, ReadableSequence
 lazy from checks.base.markup import XmlElement
 
 GUIDANCE: Final = FrozenOrderedDict.of({

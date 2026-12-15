@@ -4,7 +4,6 @@ from pathlib import PurePosixPath
 from typing import Final, final
 lazy from collections.abc import Iterator
 
-from checks.base.collections import ReadableMapping
 from checks.base.globs import Glob, InvalidGlob
 from checks.base.items import UNNAMED
 from checks.base.schema import Records, Schema, Wanted, decoded
@@ -19,14 +18,7 @@ from checks.rules.repository.drift import (
     recorded,
     refusal,
 )
-from std.collections import (
-    FrozenList,
-    FrozenOrderedDict,
-    FrozenOrderedSet,
-    OrderedMapping,
-    OrderedSequence,
-    OrderedSet,
-)
+from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet, OrderedMapping, OrderedSequence, OrderedSet, ReadableMapping
 from std.record import record
 from std.result import Err, Ok, Result, collected
 from std.schema import JsonValue, Malformed

@@ -1,12 +1,11 @@
 from typing import Final, Literal, assert_never, final
 lazy from collections.abc import Iterable
 
-from std.collections import FrozenList, FrozenOrderedSet
+from std.collections import FrozenList, FrozenOrderedSet, ReadableCollection
 from std.record import record
 
 from checks.base.values import ScopeName, status_name
 lazy from checks.base import values
-lazy from checks.base.collections import ReadableCollection
 lazy from checks.base.values import Finding
 
 type Kind = Literal["check", "command"]

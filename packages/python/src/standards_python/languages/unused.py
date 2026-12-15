@@ -20,14 +20,16 @@ lazy from collections.abc import Iterable, Iterator
 
 from checks.base.imports import source
 from checks.base.values import Outcome, normalized, posix
-from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
-from std.record import record
-from vulture import Vulture
-lazy from checks.base.collections import (
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    FrozenOrderedSet,
     Membership,
     ReadableMapping,
     ReadableSequence,
 )
+from std.record import record
+from vulture import Vulture
 lazy from checks.base.exceptions import Exceptions
 lazy from checks.base.sides import Side
 lazy from std.collections import OrderedMapping

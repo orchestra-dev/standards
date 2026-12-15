@@ -4,7 +4,12 @@ from pathlib import PurePosixPath
 from typing import Final, final
 lazy from collections.abc import Iterator
 
-from std.collections import FrozenList, FrozenOrderedSet, OrderedSet
+from std.collections import (
+    FrozenList,
+    FrozenOrderedSet,
+    OrderedSet,
+    ReadableSequence,
+)
 from std.record import record
 from std.result import Err, Result
 from std.schema import Malformed
@@ -17,7 +22,6 @@ from checks.plan.command_checks import (
     unknown_problem,
 )
 lazy from checks.base.ast_grep import Match
-lazy from checks.base.collections import ReadableSequence
 
 E2E_RUNS: Final = 8
 STARTS_OWN_PROGRAM: Final = "starts-own-program"

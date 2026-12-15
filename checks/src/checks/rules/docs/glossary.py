@@ -10,12 +10,7 @@ from xml.parsers.expat import ErrorString
 lazy from collections.abc import Iterable, Iterator
 
 from defusedxml.ElementTree import DefusedXMLParser, ParseError
-from std.collections import (
-    FrozenList,
-    FrozenOrderedDict,
-    FrozenOrderedSet,
-    OrderedSequence,
-)
+from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet, Membership, OrderedMapping, OrderedSequence, ReadableMapping
 from std.record import record, stateful
 lazy from markdown_it.token import Token
 lazy from std.collections import OrderedSet
@@ -29,10 +24,6 @@ from checks.rules.docs.doc_links import (
     line_breaks,
     markdown,
     parse,
-)
-lazy from checks.base.collections import (
-    Membership,
-    ReadableMapping,
 )
 lazy from checks.base.values import Outcome
 
@@ -120,7 +111,7 @@ def is_read(path: PurePosixPath, *, scope: Scope) -> bool:
 
 def governed(
     scope: Scope,
-) -> FrozenOrderedDict[PurePosixPath, FrozenList[PurePosixPath]]:
+) -> OrderedMapping[PurePosixPath, FrozenList[PurePosixPath]]:
     pairs = FrozenList(
         (path, glossary)
         for path in scope.files

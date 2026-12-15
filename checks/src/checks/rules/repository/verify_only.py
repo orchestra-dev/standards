@@ -2,13 +2,12 @@ import re
 from pathlib import PurePosixPath
 from re import Pattern
 from typing import Final, final
-lazy from collections.abc import Iterable
+lazy from collections.abc import Iterable, Iterator
 
-from std.collections import FrozenList
+from std.collections import FrozenList, ReadableMapping
 from std.record import record
 
 from checks.rules.repository.run_steps import LiteralCondition
-lazy from checks.base.collections import ReadableMapping
 lazy from checks.rules.repository.run_steps import Workflow, WorkflowJob
 
 RULE: Final = "workflows/verify-only"
@@ -29,17 +28,17 @@ PLACEHOLDER: Final = (
 )
 
 
-def allowed(job: WorkflowJob, *, every: Iterable[str]) -> FrozenList[str]:
+def allowed(job: WorkflowJob, *, every: Iterable[str]) -> Iterator[str]:
     condition = job.condition
     if condition is LiteralCondition.DISABLED:
-        return FrozenList()
+        return iter(())
     found = FrozenList(
         (match.group("sign"), match.group("event"))
         for match in CONDITION.finditer(str(condition))
     )
     wanted = FrozenList(event for sign, event in found if sign == "==")
     excluded = FrozenList(event for sign, event in found if sign == "!=")
-    return FrozenList(
+    return (
         event
         for event in every
         if (event in wanted or not wanted) and event not in excluded
@@ -50,8 +49,8 @@ def runs(job: WorkflowJob, *, command: Pattern[str]) -> bool:
     return any(command.search(run) for step in job.steps if (run := step.run))
 
 
-def ran(path: str, *, file: Workflow) -> FrozenList[str]:
-    return FrozenList(
+def ran(path: str, *, file: Workflow) -> Iterator[str]:
+    return (
         (
             f"{path}: job `{name}` runs `checks run`, so CI runs the checks"
             f" [{RULE}]; {FIX}, or, if it can't apply, a `{RULE}` exception"
@@ -62,14 +61,14 @@ def ran(path: str, *, file: Workflow) -> FrozenList[str]:
     )
 
 
-def placeholders(path: str, *, file: Workflow) -> FrozenList[str]:
+def placeholders(path: str, *, file: Workflow) -> Iterator[str]:
     every = file.events
     checks = FrozenList(
         f"{job.name or name} / "
         for name, job in file.jobs.items()
         if runs(job, command=VERIFY)
     )
-    return FrozenList(
+    return (
         skipped(path, job=name, title=title)
         for name, job in file.jobs.items()
         if (title := job.name or "").startswith(checks)

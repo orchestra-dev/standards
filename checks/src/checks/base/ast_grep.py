@@ -7,19 +7,19 @@ from std.collections import (
     FrozenList,
     FrozenOrderedDict,
     FrozenOrderedSet,
+    OrderedSequence,
+    ReadableCollection,
     tally,
 )
 from std.record import record
 from std.result import Err, Ok, Result, collected
 from std.schema import Malformed
-lazy from std.collections import OrderedSequence
 
 from checks.base import values
 from checks.base.items import UNNAMED, FindingItem, item_at
 from checks.base.schema import Records, Schema, Wanted, decoded
 from checks.base.stale import Finding, reported, stale_exceptions
 from checks.base.values import Outcome, posix
-lazy from checks.base.collections import ReadableCollection
 lazy from checks.base.exceptions import Exceptions
 lazy from checks.base.sides import Language
 

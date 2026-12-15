@@ -15,6 +15,7 @@ from std.collections import (
     FrozenOrderedDict,
     FrozenOrderedSet,
     OrderedSet,
+    ReadableMapping,
 )
 from std.record import record
 lazy from markdown_it.parser_inline import RuleFuncInlineType
@@ -22,7 +23,6 @@ lazy from markdown_it.rules_inline import StateInline
 
 from checks.base.guidance import generated
 from checks.base.values import normalized, summarized, text
-lazy from checks.base.collections import ReadableMapping
 lazy from checks.base.values import Outcome
 
 
@@ -138,8 +138,8 @@ def parse(source: str) -> FrozenList[Token]:
     return FrozenList(markdown().parse(source))
 
 
-def destinations(tokens: Iterable[Token]) -> FrozenList[str]:
-    return FrozenList(
+def destinations(tokens: Iterable[Token]) -> Iterator[str]:
+    return (
         target
         for token in tokens
         for target in (
@@ -266,8 +266,8 @@ def inline_spans(inline: Token) -> Iterator[Span]:
     )
 
 
-def path_spans(tokens: Iterable[Token]) -> FrozenList[Span]:
-    return FrozenList(
+def path_spans(tokens: Iterable[Token]) -> Iterator[Span]:
+    return (
         span
         for token in tokens
         if token.type == "inline"
@@ -323,9 +323,9 @@ def span_findings(
     *,
     texts: ReadableMapping[PurePosixPath, str],
     paths: OrderedSet[PurePosixPath],
-) -> FrozenList[str]:
+) -> Iterator[str]:
     names = named(scope.files)
-    return FrozenList(
+    return (
         f"{source.relative_to(scope.prefix)}:{span.line}: `{span.content}`; {SPAN_FIX}"
         for source in scope.sources
         for span in path_spans(parse(text(texts, path=source)))
@@ -428,4 +428,4 @@ def findings(
                 headings=headings,
             )
         )
-    ) + span_findings(scope, texts=texts, paths=paths)
+    ) + FrozenList(span_findings(scope, texts=texts, paths=paths))

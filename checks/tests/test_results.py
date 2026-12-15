@@ -7,7 +7,7 @@ import pytest
 from standards_testkit.fakes import Spy
 from standards_testkit.helpers import decode_json
 from std import decode
-from std.collections import FrozenList
+from std.collections import FrozenList, ReadableSequence
 from std.result import Err
 
 from checks.base.values import Finding, Reason, ScopeName, Skipped
@@ -26,7 +26,6 @@ from checks.runtime.stream import (
     check_line,
     emit,
 )
-lazy from checks.base.collections import ReadableSequence
 
 SKIPPED: Final = (
     '{"language":"rust","kind":"check","check":"unused-dependencies",'

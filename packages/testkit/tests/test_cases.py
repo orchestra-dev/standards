@@ -21,8 +21,7 @@ from standards_testkit.catalogued import (
 from standards_testkit.fakes import Spy
 from standards_testkit.recorded import overlaid
 from standards_testkit.worktrees import repository, tracked, write
-from std.collections import FrozenList, FrozenOrderedDict
-lazy from checks.base.collections import ReadableMapping
+from std.collections import FrozenList, FrozenOrderedDict, ReadableMapping
 
 SHELL: Final = Rule(kind="shell", statement="Shell functions stay simple.")
 STRUCTURE: Final = Family(

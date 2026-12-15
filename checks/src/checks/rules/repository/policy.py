@@ -5,7 +5,12 @@ from re import Match
 from typing import Final, final, override
 lazy from collections.abc import Iterable, Iterator
 
-from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    FrozenOrderedSet,
+    ReadableMapping,
+)
 from std.record import stateful
 from std.result import Ok
 
@@ -35,7 +40,6 @@ from checks.base.values import Outcome, summarized
 from checks.rules.repository.drift import Configuration, Snapshot
 from checks.rules.repository.suppressions import used_attributes
 lazy from checks.base import git_index
-lazy from checks.base.collections import ReadableMapping
 lazy from checks.base.comments import Source
 
 DEBUG_TAG: Final = re.compile(r"\[DEBUG-[^\s\[\]]{4}\]")
@@ -209,8 +213,8 @@ def stale_drift(
     exceptions: Exceptions,
     *,
     found: Iterable[Issue],
-) -> FrozenList[Issue]:
-    return FrozenList(
+) -> Iterator[Issue]:
+    return (
         Issue(
             location=f"{EXCEPTIONS} ({entry.path}, {entry.rule})",
             message="matches no drift; fix: remove the entry",

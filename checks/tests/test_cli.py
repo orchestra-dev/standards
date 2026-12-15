@@ -6,13 +6,6 @@ from time import sleep
 from typing import Final, Unpack
 
 import pytest
-from standards_testkit.helpers import GIT, decode_json, entry
-from standards_testkit.runner import FakeLanguage, loadable, packaged
-from standards_testkit.shells import AT_PINS, cache_at, committed, faked, shell
-from standards_testkit.worktrees import write
-from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
-from std.result import Ok
-
 from checks.base.values import Failed, Passed, Reason, Skipped, Verdict
 from checks.cli import UNRATCHETED, commanded, ratchet
 from checks.languages.shared import SCC
@@ -30,7 +23,17 @@ from checks.runtime.git import git
 from checks.runtime.pool import PAUSE
 from checks.runtime.process import SUBPROCESSES, run
 from checks.runtime.stream import CheckLine, RunResult
-lazy from checks.base.collections import ReadableSequence
+from standards_testkit.helpers import GIT, decode_json, entry
+from standards_testkit.runner import FakeLanguage, loadable, packaged
+from standards_testkit.shells import AT_PINS, cache_at, committed, faked, shell
+from standards_testkit.worktrees import write
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    FrozenOrderedSet,
+    ReadableSequence,
+)
+from std.result import Ok
 lazy from checks.runtime.package import Project
 
 TIDY: Final = "tidy\n"

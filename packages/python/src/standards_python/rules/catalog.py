@@ -13,8 +13,7 @@ from checks.base.exceptions import (
 )
 from checks.base.globs import declared_globs
 from checks.base.sides import Files
-from std.collections import FrozenList, FrozenOrderedSet
-lazy from checks.base.collections import Membership
+from std.collections import FrozenList, FrozenOrderedSet, Membership
 
 GUARDED_VENDOR_CALLS: Final = "guarded-vendor-calls"
 BOOL_FIELD: Final = RuleId("bool-field")

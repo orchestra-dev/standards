@@ -11,8 +11,13 @@ from checks.plan.declaration import NO_TOOLS, Context, Finished, Locate, Tools
 from checks.runtime.git import git, resolved, worktree
 from checks.runtime.package import languages
 from checks.runtime.shell import Shell
-from std.collections import FrozenList, FrozenOrderedDict, OrderedMapping
-lazy from checks.base.collections import Membership, ReadableMapping
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    Membership,
+    OrderedMapping,
+    ReadableMapping,
+)
 lazy from checks.plan.declaration import Invocation, ProgramLookup
 lazy from checks.runtime.package import Loader
 

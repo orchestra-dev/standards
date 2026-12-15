@@ -1,13 +1,12 @@
 from dataclasses import field
 from typing import Final, final
 
-from std.collections import FrozenList, FrozenOrderedDict
+from std.collections import FrozenList, FrozenOrderedDict, ReadableMapping
 from std.record import record
 from std.result import Err, Ok, Result
 from std.schema import FrozenJsonValue, Malformed
 
 from checks.base.schema import Schema
-lazy from checks.base.collections import ReadableMapping
 
 MANIFEST: Final = "package.json"
 

@@ -4,13 +4,12 @@ from typing import Literal, NotRequired, TextIO, TypedDict
 
 from checks.base.schema import EMPTY_MAPPING
 from checks.runtime import process
-from std.collections import FrozenList, FrozenOrderedDict
+from std.collections import FrozenList, FrozenOrderedDict, ReadableSequence
 from std.decode import decoded_json
 from std.effect import Steps, do, settled
 from std.result import Err, Ok, Result
 from std.runtime import run
 from std.schema import JsonValue, Malformed
-lazy from checks.base.collections import ReadableSequence
 
 from standards_typescript.languages.typescript import COMPILER, TSGOLINT
 from standards_typescript.rules.tsgolint import (

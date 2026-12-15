@@ -3,13 +3,18 @@ from typing import Final
 lazy from collections.abc import Iterable
 
 import pygit2
-from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    FrozenOrderedSet,
+    ReadableMapping,
+    ReadableSequence,
+)
 from std.result import Err, Ok, Result
 lazy from pygit2.enums import FileMode, FileStatus, RepositoryOpenFlag
 
 from checks.base.git_index import Entry, GitFailure, Snapshot, path_bytes
 from checks.runtime.process import run
-lazy from checks.base.collections import ReadableMapping, ReadableSequence
 lazy from checks.runtime.process import ProcessResult
 
 type Repository = pygit2.Repository

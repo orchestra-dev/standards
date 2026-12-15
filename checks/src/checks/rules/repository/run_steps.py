@@ -4,7 +4,7 @@ from enum import Enum, auto
 from itertools import takewhile
 from pathlib import PurePosixPath
 from typing import Final, final
-lazy from collections.abc import Iterable
+lazy from collections.abc import Iterable, Iterator
 
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.record import record
@@ -99,8 +99,8 @@ def steps_of(
     place: str,
     *,
     steps: Iterable[WorkflowStep],
-) -> FrozenList[Located]:
-    return FrozenList(
+) -> Iterator[Located]:
+    return (
         Located(place=f"{place}step {number}", run=step.run, shell=step.shell)
         for number, step in enumerate(steps, 1)
     )
@@ -135,8 +135,8 @@ def words(line: str) -> FrozenList[str]:
     return FrozenList(takewhile(lambda token: not token.startswith("#"), found))
 
 
-def operators(tokens: Iterable[str]) -> FrozenList[str]:
-    return FrozenList(
+def operators(tokens: Iterable[str]) -> Iterator[str]:
+    return (
         f"`{token}`"
         for token in tokens
         if OPERATOR.fullmatch(token) and token not in REDIRECTS
@@ -154,9 +154,9 @@ def openings(tokens: OrderedSequence[str]) -> FrozenList[str]:
     return FrozenList()
 
 
-def expansions(tokens: Iterable[str]) -> FrozenList[str]:
+def expansions(tokens: Iterable[str]) -> Iterator[str]:
     double = FrozenList(token for token in tokens if not token.startswith("'"))
-    return FrozenList(
+    return (
         name
         for name, found in (
             (
@@ -218,8 +218,8 @@ def reported(path: str, *, step: Located, found: Iterable[str]) -> str:
     )
 
 
-def findings(path: str, *, file: Workflow) -> FrozenList[str]:
-    return FrozenList(
+def findings(path: str, *, file: Workflow) -> Iterator[str]:
+    return (
         reported(path, step=step, found=found)
         for step in located(file)
         if (found := faults(step))

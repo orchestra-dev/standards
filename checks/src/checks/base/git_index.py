@@ -4,11 +4,9 @@ from pathlib import PurePosixPath
 from typing import final
 lazy from collections.abc import Iterable
 
-from std.collections import FrozenList, FrozenOrderedSet
+from std.collections import FrozenList, FrozenOrderedSet, ReadableSequence
 from std.record import record
 from std.result import Ok, Result
-
-lazy from checks.base.collections import ReadableSequence
 
 
 @final

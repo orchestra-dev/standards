@@ -34,8 +34,7 @@ from standards_testkit.runner import (
     started,
     write,
 )
-from std.collections import FrozenList, FrozenOrderedDict
-lazy from checks.base.collections import ReadableCollection
+from std.collections import FrozenList, FrozenOrderedDict, ReadableCollection
 
 FAIL: Final = Command(argv=FrozenList(("fail",)))
 

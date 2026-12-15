@@ -21,9 +21,9 @@ from std.collections import (
     OrderedMapping,
     OrderedSequence,
     OrderedSet,
+    ReadableMapping,
 )
 from tree_sitter import Language, Node, Parser
-lazy from checks.base.collections import ReadableMapping
 lazy from checks.base.comments import Kind
 lazy from checks.base.exceptions import ExceptedSources
 lazy from checks.rules.repository.drift import Snapshot

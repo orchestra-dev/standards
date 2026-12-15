@@ -5,14 +5,18 @@ from pathlib import PurePosixPath
 from typing import Final, NewType, assert_never, final
 lazy from collections.abc import Iterable, Iterator
 
-from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    FrozenOrderedSet,
+    OrderedSequence,
+    ReadableMapping,
+)
 from std.record import record
-lazy from std.collections import OrderedSequence
 
 from checks.base.guidance import PREFIX, SKILLS, Guided, Reach, Topic, spelled
 from checks.base.stale import reported
 from checks.base.values import Finding
-lazy from checks.base.collections import ReadableMapping
 lazy from checks.base.exceptions import RuleId
 lazy from checks.base.modules import ModuleName
 lazy from checks.base.sides import Language

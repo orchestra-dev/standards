@@ -2,11 +2,10 @@ from pathlib import PurePosixPath
 from typing import Final, Literal, NotRequired, TypedDict
 lazy from collections.abc import Iterable, Iterator
 
-from checks.base.collections import ReadableMapping
 from checks.base.globs import parse_glob
 from checks.base.values import posix
 from checks.runtime import schemas
-from std.collections import FrozenList, FrozenOrderedDict
+from std.collections import FrozenList, FrozenOrderedDict, ReadableMapping
 from std.decode import validated
 from std.result import Err, Ok, Result, collected
 from std.schema import JsonValue, Malformed, TomlValue
