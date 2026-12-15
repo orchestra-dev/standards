@@ -1,7 +1,7 @@
 from dataclasses import field
 from pathlib import PurePosixPath
 from typing import Final, final
-lazy from collections.abc import Mapping, Sequence
+lazy from collections.abc import Iterable
 
 from checks.base.stale import STALE
 from checks.base.values import DRIVE, Finding, Passed, Verdict, normalized
@@ -9,6 +9,7 @@ from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.record import record
 from std.result import Err, Ok, Result
 from std.schema import Malformed
+lazy from checks.base.collections import ReadableMapping, ReadableSequence
 lazy from checks.base.markup import XmlElement
 lazy from checks.base.schema import Records
 
@@ -37,16 +38,16 @@ ERROR: Final = "error"
 class Evidence:
     built: str = ""
     records: Records = field(default_factory=FrozenOrderedDict)
-    findings: Sequence[Finding] | None = None
+    findings: FrozenList[Finding] | None = None
     tests: XmlElement | None = None
-    undocumented: Sequence[str] = ()
+    undocumented: FrozenList[str] = FrozenList()
 
 
 def owners(
-    paths: Sequence[str],
+    paths: Iterable[str],
     *,
     root: str,
-    packages: Sequence[Package],
+    packages: ReadableSequence[Package],
 ) -> FrozenOrderedDict[str, str] | None:
     inside = FrozenOrderedDict(
         (path, relative(path, root=root)) for path in paths
@@ -72,9 +73,9 @@ def outside(path: str) -> bool:
 
 
 def built_packages(
-    records: Sequence[Artifact | CompilerMessage],
+    records: Iterable[Artifact | CompilerMessage],
     *,
-    packages: Sequence[Package],
+    packages: Iterable[Package],
     root: str,
 ) -> FrozenOrderedSet[str]:
     manifests = FrozenOrderedDict(
@@ -91,7 +92,7 @@ def built_packages(
 
 
 def failed_targets(
-    records: Sequence[Artifact | CompilerMessage],
+    records: Iterable[Artifact | CompilerMessage],
 ) -> FrozenList[str]:
     return FrozenList(
         str(record.target.src_path)
@@ -100,7 +101,7 @@ def failed_targets(
     )
 
 
-def found_paths(findings: Sequence[Finding]) -> FrozenList[str] | None:
+def found_paths(findings: ReadableSequence[Finding]) -> FrozenList[str] | None:
     if any(
         finding.rule == STALE or finding.path is None for finding in findings
     ):
@@ -123,7 +124,7 @@ def failed_case(case: XmlElement) -> bool:
 def tests_failed(
     report: XmlElement | None,
     *,
-    packages: Sequence[Package],
+    packages: Iterable[Package],
 ) -> FrozenOrderedSet[str] | None:
     if report is None:
         return None
@@ -139,9 +140,9 @@ def tests_failed(
 
 
 def unbuilt(
-    records: Sequence[Artifact | CompilerMessage],
+    records: Iterable[Artifact | CompilerMessage],
     *,
-    packages: Sequence[Package],
+    packages: ReadableSequence[Package],
     root: str,
 ) -> FrozenOrderedSet[str]:
     built = built_packages(records, packages=packages, root=root)
@@ -154,7 +155,7 @@ def analysed(
     check: str,
     *,
     evidence: Evidence,
-    packages: Sequence[Package],
+    packages: ReadableSequence[Package],
     root: str,
 ) -> Result[FrozenOrderedSet[str] | None, Malformed]:
     records = cargo_records(evidence.built, records=evidence.records)
@@ -179,19 +180,19 @@ def analysed(
 
 
 def owning(
-    paths: Sequence[str],
+    paths: Iterable[str],
     *,
     root: str,
-    packages: Sequence[Package],
+    packages: ReadableSequence[Package],
 ) -> FrozenOrderedSet[str] | None:
     named = owners(paths, root=root, packages=packages)
     return FrozenOrderedSet(named.values()) if named is not None else None
 
 
 def found_in(
-    findings: Sequence[Finding],
+    findings: ReadableSequence[Finding],
     *,
-    packages: Sequence[Package],
+    packages: ReadableSequence[Package],
     root: str,
 ) -> FrozenOrderedSet[str] | None:
     paths = found_paths(findings)
@@ -220,7 +221,7 @@ def failed_among(
     check: str,
     *,
     evidence: Evidence,
-    packages: Sequence[Package],
+    packages: ReadableSequence[Package],
     root: str,
 ) -> Result[FrozenOrderedSet[str] | None, Malformed]:
     if check in TESTS:
@@ -244,11 +245,13 @@ def failed_among(
     )
 
 
-def unfinished(statuses: Mapping[str, int]) -> FrozenList[str]:
+def unfinished(statuses: ReadableMapping[str, int]) -> FrozenList[str]:
     return FrozenList(name for name, status in statuses.items() if status)
 
 
-def analysis_findings(checked: Verdict | None) -> Sequence[Finding] | None:
+def analysis_findings(
+    checked: Verdict | None,
+) -> FrozenList[Finding] | None:
     if checked is None:
         return None
     finished = isinstance(checked.status, Passed) or bool(checked.findings)
@@ -260,7 +263,7 @@ def passed(
     *,
     status: str,
     evidence: Evidence,
-    selected: Sequence[str],
+    selected: ReadableSequence[str],
     metadata: CargoMetadata,
 ) -> Result[FrozenList[str], Malformed]:
     if status == "0":

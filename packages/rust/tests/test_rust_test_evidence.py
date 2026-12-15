@@ -1,18 +1,20 @@
 from json import dumps
 from typing import Final
-lazy from collections.abc import Mapping, Sequence
 
 import pytest
 from checks.base.schema import EMPTY_MAPPING
 from checks.base.values import Finding, Outcome
 from standards_testkit.helpers import entry, excepted, ok
 from std.collections import FrozenList, FrozenOrderedDict
+lazy from checks.base.collections import ReadableMapping, ReadableSequence
 
 from standards_rust.rules.evidence import NextestRun, mutation_run
 from tests.texts import flaky_run, mutants_run, nextest_run
 
 
-def flaky(texts: Mapping[str, str], *listed: tuple[str, str]) -> Outcome:
+def flaky(
+    texts: ReadableMapping[str, str], *listed: tuple[str, str]
+) -> Outcome:
     listings = FrozenOrderedDict.of({
         glob: texts.get(path, "") for glob, path in listed
     })
@@ -70,7 +72,7 @@ def test_a_run_without_a_report_found_nothing() -> None:
     assert nextest_run(junit(case("passes"))) == NextestRun()
 
 
-def mutated(texts: Mapping[str, str]) -> Outcome:
+def mutated(texts: ReadableMapping[str, str]) -> Outcome:
     ran = mutants_run(texts.get("mutants.json", ""), texts.get("outcomes.json"))
     return ok(mutation_run(ran))
 
@@ -143,7 +145,9 @@ def test_nextest_does_not_use_a_skipped_suite_as_evidence() -> None:
     assert flaky(texts, ("old_*", "report.json")).status == 0
 
 
-def mutation_report(file: str, name: str, summary: str) -> Mapping[str, object]:
+def mutation_report(
+    file: str, name: str, summary: str
+) -> FrozenOrderedDict[str, object]:
     return FrozenOrderedDict.of({
         "scenario": FrozenOrderedDict.of({
             "Mutant": FrozenOrderedDict.of({
@@ -338,7 +342,7 @@ CAUGHT: Final = mutation_report("src/lib.rs", "mutant", "CaughtMutant")
     )),
 )
 def test_a_failed_trial_or_baseline_makes_the_run_incomplete(
-    outcomes: Sequence[Mapping[str, object]],
+    outcomes: ReadableSequence[ReadableMapping[str, object]],
 ) -> None:
     texts = FrozenOrderedDict.of({
         "mutants.json": dumps(

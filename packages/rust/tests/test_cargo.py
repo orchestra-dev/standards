@@ -1,12 +1,12 @@
 from json import dumps
 from pathlib import PurePosixPath
 from typing import Final
-lazy from collections.abc import Mapping, Sequence
 
 import pytest
 from checks.base.values import reach
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.result import Err
+lazy from checks.base.collections import ReadableSequence
 
 from standards_rust.rules import cargo
 from standards_rust.rules.cargo import (
@@ -35,7 +35,7 @@ def member(
     name: str,
     *dependencies: str,
     path: str = "",
-) -> Mapping[str, object]:
+) -> FrozenOrderedDict[str, object]:
     folder = path or f"crates\\{name}"
     return FrozenOrderedDict.of({
         "name": name,
@@ -203,7 +203,7 @@ def test_metadata_without_a_cargo_path_is_malformed(text: str) -> None:
     FrozenList(((None, True), ((), False), (("crates-io",), True))),
 )
 def test_a_package_is_publishable_unless_its_registries_are_empty(
-    publish: Sequence[str] | None,
+    publish: ReadableSequence[str] | None,
     *,
     publishable: bool,
 ) -> None:
@@ -211,7 +211,7 @@ def test_a_package_is_publishable_unless_its_registries_are_empty(
         PackagePayload(
             name="p",
             manifest_path=PurePosixPath("/p/Cargo.toml"),
-            publish=publish,
+            publish=FrozenList(publish) if publish is not None else None,
         ),
     )
     assert package.publishable is publishable

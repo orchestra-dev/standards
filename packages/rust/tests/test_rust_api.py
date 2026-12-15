@@ -1,6 +1,5 @@
 from json import dumps
 from typing import Final
-lazy from collections.abc import Mapping, Sequence
 
 import pytest
 from checks.base.schema import EMPTY_MAPPING
@@ -9,6 +8,7 @@ from standards_testkit.helpers import entry, load
 from std.collections import FrozenList, FrozenOrderedDict
 from std.result import Ok
 from std.schema import JsonValue
+lazy from checks.base.collections import ReadableMapping, ReadableSequence
 
 from standards_rust.languages.payloads import effects
 from standards_rust.rules.api import documents
@@ -45,7 +45,7 @@ PATHS: Final = FrozenOrderedDict.of({
 })
 
 
-def pointer() -> Mapping[str, object]:
+def pointer() -> FrozenOrderedDict[str, object]:
     return FrozenOrderedDict.of({"function_pointer": EMPTY_MAPPING})
 
 
@@ -74,7 +74,7 @@ def dyn(*traits: str) -> object:
     })
 
 
-def generics(*params: object, where: Sequence[object] = ()) -> object:
+def generics(*params: object, where: ReadableSequence[object] = ()) -> object:
     return FrozenOrderedDict.of({
         "params": FrozenList(params),
         "where_predicates": FrozenList(where),
@@ -100,7 +100,7 @@ def span(line: int, filename: str = "core/src/lib.rs") -> object:
 def function(
     name: str,
     at: object,
-    inputs: Sequence[object] = (),
+    inputs: ReadableSequence[object] = (),
     types: object = None,
     *,
     is_async: bool = False,
@@ -133,7 +133,7 @@ def item(name: str | None, line: int, **inner: object) -> object:
 
 def implementation(
     line: int,
-    items: Sequence[str] = (),
+    items: ReadableSequence[str] = (),
     **details: object,
 ) -> object:
     return item(
@@ -147,7 +147,7 @@ def implementation(
     )
 
 
-def document(index: Mapping[str, object], version: int = 61) -> str:
+def document(index: ReadableMapping[str, object], version: int = 61) -> str:
     return dumps(
         FrozenOrderedDict.of({
             "format_version": version,
@@ -203,7 +203,7 @@ DOC: Final = "C:/work/target/doc/demo_core.json"
 
 
 def check(
-    index: Mapping[str, object],
+    index: ReadableMapping[str, object],
     exceptions: str = "",
     version: int = 61,
     *,

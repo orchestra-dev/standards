@@ -1,6 +1,5 @@
 from functools import partial
 from typing import Final
-lazy from collections.abc import Mapping, Sequence
 
 from checks.languages.shared import standard_run, standard_wanted
 from checks.runtime.markup import decode_xml
@@ -9,6 +8,7 @@ from standards_testkit.helpers import ok
 from std.collections import FrozenList, FrozenOrderedDict
 from std.result import Ok, Result, catching
 from std.schema import Malformed
+lazy from checks.base.collections import ReadableMapping, ReadableSequence
 lazy from checks.base.exceptions import Exceptions
 lazy from checks.base.schema import Records
 lazy from checks.base.values import Outcome
@@ -66,7 +66,7 @@ def cargo_known(text: str) -> Records:
     return staged(partial(cargo_wanted, text))
 
 
-def policy_run(asked: Policy, texts: Mapping[str, str]) -> Outcome:
+def policy_run(asked: Policy, texts: ReadableMapping[str, str]) -> Outcome:
     standard = rust.STANDARD_POLICY
     held = staged(
         partial(standard_wanted, asked, standard=standard, found=texts),
@@ -97,7 +97,7 @@ def compiler_messages(text: str) -> FrozenList[CompilerMessage]:
 
 
 def api_run(
-    documented: Sequence[str | None],
+    documented: ReadableSequence[str | None],
     exceptions: Exceptions,
     *,
     completed: bool = False,
@@ -113,7 +113,7 @@ def api_run(
 
 
 def cargo_records(
-    lines: Sequence[str],
+    lines: ReadableSequence[str],
 ) -> FrozenList[Artifact | CompilerMessage]:
     text = "\n".join(lines)
     return ok(cargo.cargo_records(text, records=cargo_known(text)))
@@ -125,7 +125,7 @@ def nextest_run(report: str) -> evidence.NextestRun:
 
 def flaky_run(
     report: str,
-    listings: Mapping[str, str],
+    listings: ReadableMapping[str, str],
     exceptions: Exceptions,
 ) -> Outcome:
     return ok(

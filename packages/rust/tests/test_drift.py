@@ -1,6 +1,5 @@
 from pathlib import PurePosixPath
 from typing import Final
-lazy from collections.abc import Sequence
 
 import pytest
 from checks.base.exceptions import Issue
@@ -11,6 +10,7 @@ from standards_testkit.helpers import ok
 from standards_testkit.snapshots import Snapshots
 from std.collections import FrozenList, FrozenOrderedDict
 from std.result import Err, Ok
+lazy from checks.base.collections import ReadableSequence
 
 from standards_rust.rules.drift import rust_drift, rust_sources, rust_wanted
 from standards_rust.rules.sources import rust_source
@@ -318,7 +318,7 @@ def test_rust_project_allowing_the_doc_lints_has_no_drift() -> None:
 )
 def test_an_allowed_lint_is_overridden_only_by_a_stricter_later_entry(
     lints: str,
-    drifted: Sequence[str],
+    drifted: ReadableSequence[str],
 ) -> None:
     project = FrozenOrderedDict.of({"Cargo.toml": f"[lints.clippy]\n{lints}"})
     found = ok(rust_drift(snapshot(project, DOC_LINT_STANDARDS)))
