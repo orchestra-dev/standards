@@ -16,6 +16,7 @@ from checks.base.sides import Files
 from std.collections import FrozenList, FrozenOrderedSet, Membership
 
 GUARDED_VENDOR_CALLS: Final = "guarded-vendor-calls"
+FAILURE_OVERLAP: Final = RuleId("failure-overlap")
 BOOL_FIELD: Final = RuleId("bool-field")
 BOOL_PARAMETER: Final = RuleId("bool-parameter")
 BOOLEAN_RULE_IDS: Final = FrozenOrderedSet((BOOL_FIELD, BOOL_PARAMETER))
@@ -56,7 +57,10 @@ def python_rule_is_known(rule: str, *, defined: Membership[RuleKey]) -> bool:
     match read_python_key(rule):
         case StructureKey(code=code):
             return code in STRUCTURE_CODES
-        case RuleKey(rule_id=rule_id) if rule_id == GUARDED_VENDOR_CALLS:
+        case RuleKey(rule_id=rule_id) if rule_id in {
+            FAILURE_OVERLAP,
+            GUARDED_VENDOR_CALLS,
+        }:
             return True
         case RuleKey() as key:
             return (
@@ -93,6 +97,10 @@ PYTHON_RULES: Final = catalog(
             statement=(
                 "A shell function declares the vendor exceptions it handles."
             ),
+        ),
+        Rule(
+            kind=FAILURE_OVERLAP,
+            statement="A success type cannot contain the decorator's failure class.",
         ),
         RULE_FAMILY,
         Family(

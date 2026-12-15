@@ -92,6 +92,7 @@ lazy from checks.runtime.schemas import Decoders
 
 from standards_python.languages import profiles, units, unused
 from standards_python.languages.coverage_context import coverage_context_stamp
+from standards_python.languages.failure_overlap_checker import analyze_overlays
 from standards_python.languages.mutation_fates import (
     FILTERS,
     KILLERS,
@@ -156,6 +157,8 @@ from standards_python.rules import (
     bool_rules,
     collection_returns,
     enum_rules,
+    failure_overlap,
+    failure_probes,
     immutability,
     module_sentinels,
     policy,
@@ -171,7 +174,11 @@ from standards_python.rules import (
     vendor_calls,
     vulture,
 )
-from standards_python.rules.catalog import GUARDED_VENDOR_CALLS, PYTHON_CODE
+from standards_python.rules.catalog import (
+    FAILURE_OVERLAP,
+    GUARDED_VENDOR_CALLS,
+    PYTHON_CODE,
+)
 from standards_python.rules.collection_returns import (
     without_duplicate_loop_findings,
 )
@@ -1594,6 +1601,84 @@ def symbol_rules_judged(
     )
 
 
+def overlaps_checked(
+    context: Context,
+    *,
+    prepared: OrderedMapping[PurePosixPath, failure_probes.Overlay],
+) -> Result[FrozenList[failure_overlap.Candidate], Malformed]:
+    config = types_config(context)
+    if config is None:
+        return Err(
+            Malformed(
+                message="could not configure basedpyright for failure overlap"
+            )
+        )
+    path = (
+        Path(context.project, config)
+        if config == PYPROJECT
+        else Path(config, "pyrightconfig.json")
+    )
+    name = "failure-overlap-environment"
+    status = into(
+        context,
+        check=FAILURE_OVERLAP,
+        name=name,
+        argv=("uv", "run", "--frozen", "-q", "python", "-c", ENVIRONMENT),
+    )
+    if status:
+        return Err(
+            Malformed(
+                message="could not resolve the project interpreter for failure overlap"
+            )
+        )
+    root = Path(context.project).absolute()
+    reported = analyze_overlays(
+        context,
+        pythonpath=logged_text(context, name=name).strip(),
+        config=path.as_posix(),
+        overlays=FrozenOrderedDict(
+            (root / file, each.text) for file, each in prepared.items()
+        ),
+    )
+    if isinstance(reported, Err):
+        return Err(reported.error)
+    return failure_probes.confirmed(
+        prepared,
+        reported=FrozenOrderedDict(
+            (PurePosixPath(file.relative_to(root)), diagnostics)
+            for file, diagnostics in reported.value.items()
+        ),
+    )
+
+
+def failure_overlap_judged(
+    context: Context, *, files: ReadableSequence[str]
+) -> Result[Outcome, Malformed]:
+    exceptions = declared_exceptions(context.project)
+    if isinstance(exceptions, Err):
+        return Err(exceptions.error)
+    root = Path(context.project).absolute()
+    sources = texts(context.project, paths=files)
+    candidates = FrozenList(
+        failure_overlap.candidates(sources, index=partial(indexed, root=root))
+    )
+    prepared = failure_probes.overlays(sources=sources, candidates=candidates)
+    checked = (
+        overlaps_checked(context, prepared=prepared)
+        if prepared
+        else Ok(FrozenList[failure_overlap.Candidate]())
+    )
+    if isinstance(checked, Err):
+        return Err(checked.error)
+    return Ok(
+        failure_overlap.outcome(
+            checked.value,
+            paths=FrozenList(sources),
+            exceptions=exceptions.value,
+        )
+    )
+
+
 def bool_rules_judged(
     context: Context, *, files: ReadableSequence[str]
 ) -> Result[Outcome, Malformed]:
@@ -1792,6 +1877,11 @@ def rules(context: Context) -> FrozenOrderedDict[str, Rule[SourceJudge]]:
         "symbol-rules": Rule[SourceJudge](
             judge=symbol_rules_judged, units=units.SYMBOL_RULES
         ),
+        FAILURE_OVERLAP: Rule[SourceJudge](
+            judge=failure_overlap_judged,
+            units=units.FAILURE_OVERLAP,
+            tools=FrozenList(("BASEDPYRIGHT",)),
+        ),
         "bool-rules": Rule[SourceJudge](
             judge=bool_rules_judged, units=units.BOOLEAN_RULES
         ),
@@ -1930,6 +2020,7 @@ GUIDED: Final = FrozenOrderedDict.of({
     **bool_rules.GUIDANCE,
     **purity.GUIDANCE,
     **enum_rules.GUIDANCE,
+    **failure_overlap.GUIDANCE,
     **module_sentinels.GUIDANCE,
     **collection_returns.GUIDANCE,
     **immutability.GUIDANCE,

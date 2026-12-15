@@ -96,6 +96,13 @@ BOOLEAN_RULES: Final = Units(
     config=FrozenList((*SYMBOL_RULES.config, CONTRACTS)),
 )
 
+FAILURE_OVERLAP: Final = Units(
+    grain=SYMBOL_RULES.grain,
+    config=FrozenList((EXCEPTED, NAMED, *TYPES.config)),
+    tool=TYPES.tool,
+    configs=TYPES.configs,
+)
+
 
 SOURCED: Final = Units(grain=PerFile(), config=FrozenList((EXCEPTED, NAMED)))
 
