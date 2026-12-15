@@ -3,7 +3,7 @@ from pathlib import PurePosixPath
 from typing import Final, NotRequired, TypedDict
 lazy from collections.abc import Iterable
 
-from std.collections import FrozenList, FrozenOrderedDict, OrderedSequence
+from std.collections import FrozenList, FrozenOrderedDict
 from std.decode import Recoverable
 from std.schema import FrozenJsonValue, JsonValue, TomlValue
 
@@ -223,22 +223,18 @@ class PackageDocument(TypedDict, total=False, extra_items=JsonValue):
     devDependencies: Recoverable[FrozenOrderedDict[str, FrozenJsonValue]]
 
 
-def workspace_patterns(
-    workspaces: OrderedSequence[str] | WorkspacePackages,
-) -> FrozenList[str]:
-    if isinstance(workspaces, dict):
-        return workspaces.get("packages", FrozenList[str]())
-    return FrozenList(workspaces)
-
-
 def package_manifest(document: PackageDocument) -> PackageManifest:
     standards = document.get("standards") or PackageStandards()
+    workspaces = document.get("workspaces")
+    patterns = (
+        workspaces.get("packages")
+        if isinstance(workspaces, dict)
+        else workspaces
+    )
     return PackageManifest(
         name=document.get("name"),
         layer=standards.get("layer"),
-        workspaces=workspace_patterns(
-            document.get("workspaces", FrozenList[str]())
-        ),
+        workspaces=patterns or FrozenList(),
         imports=document.get("imports") or FrozenOrderedDict(),
         dependencies=document.get("dependencies") or FrozenOrderedDict(),
         dev_dependencies=document.get("devDependencies") or FrozenOrderedDict(),
