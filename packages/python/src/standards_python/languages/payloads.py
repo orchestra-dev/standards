@@ -5,7 +5,7 @@ from typing import Final, TypedDict
 from checks.base.modules import module_name
 from checks.base.schema import EMPTY_MAPPING
 from checks.runtime import schemas
-from std.collections import FrozenList, FrozenOrderedDict
+from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.schema import JsonValue, TomlValue
 lazy from checks.runtime.schemas import Decode
 
@@ -13,11 +13,11 @@ from standards_python.rules.dependencies import pinned
 from standards_python.rules.pyproject import (
     Basedpyright,
     GitPin,
-    GitSource,
     Ignores,
     ImportContract,
     ImportLinter,
     LayerCoverage,
+    LayerSettings,
     Mutmut,
     ProjectRole,
     Pyproject,
@@ -25,9 +25,9 @@ from standards_python.rules.pyproject import (
     Ruff,
     RuffLint,
     RuffRules,
+    UvOrigin,
     UvSource,
     VultureConfiguration,
-    WorkspaceSource,
 )
 
 TidyImportsTable: Final = TypedDict(
@@ -215,11 +215,13 @@ def mutmut(table: MutmutTable) -> Mutmut:
 def import_contract(table: ImportContractTable) -> ImportContract:
     return ImportContract(
         kind=table.get("type"),
-        exhaustive=LayerCoverage.EXHAUSTIVE
-        if table.get("exhaustive")
-        else LayerCoverage.PARTIAL,
         containers=FrozenList(map(module_name, table.get("containers", ()))),
-        layers=FrozenList(table.get("layers", ())),
+        layer_settings=LayerSettings(
+            coverage=LayerCoverage.EXHAUSTIVE
+            if table.get("exhaustive")
+            else LayerCoverage.PARTIAL,
+            layers=FrozenList(table.get("layers", ())),
+        ),
     )
 
 
@@ -240,10 +242,14 @@ def uv_source(name: str, *, table: UvSourceTable) -> UvSource:
     return UvSource(
         name=name,
         path=PurePosixPath(path) if path else None,
-        workspace=WorkspaceSource.MEMBER
-        if table.get("workspace")
-        else WorkspaceSource.EXTERNAL,
-        git=GitSource.GIT if "git" in table else GitSource.OTHER,
+        origins=FrozenOrderedSet(
+            origin
+            for origin, present in (
+                (UvOrigin.WORKSPACE, table.get("workspace")),
+                (UvOrigin.GIT, "git" in table),
+            )
+            if present
+        ),
     )
 
 
@@ -278,9 +284,7 @@ def python_tools(tables: ToolTables) -> PythonTools:
         import_linter=import_linter(
             tables.get("importlinter", ImportLinterTable()),
         ),
-        vulture=VultureConfiguration.DECLARED
-        if "vulture" in tables
-        else VultureConfiguration.ABSENT,
+        vulture=VultureConfiguration() if "vulture" in tables else None,
         uv_sources=uv_sources(tables.get("uv", UvTable())),
     )
 

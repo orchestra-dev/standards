@@ -193,7 +193,7 @@ def hypothesis_profiles(text: str | None) -> FrozenOrderedDict[str, int]:
 def layered(data: ImportLinter) -> bool:
     return any(
         contract.kind == "layers"
-        and contract.exhaustive is LayerCoverage.EXHAUSTIVE
+        and contract.layer_settings.coverage is LayerCoverage.EXHAUSTIVE
         for contract in data.contracts
     )
 
@@ -251,10 +251,10 @@ RULES_CORE_CONFIG: Final = f"{CONFIG}/rules-core/sgconfig.yml"
 
 
 def unused_drift(
-    snapshot: Snapshot, *, vulture: VultureConfiguration
+    snapshot: Snapshot, *, vulture: VultureConfiguration | None
 ) -> Iterator[Issue]:
     path = "pyproject.toml"
-    if vulture is VultureConfiguration.DECLARED:
+    if vulture is not None:
         yield refusal(
             path,
             problem="tool.vulture would take code out of unused, and vulture never reads it",
