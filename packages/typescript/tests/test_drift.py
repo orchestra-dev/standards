@@ -9,6 +9,10 @@ from checks.base.values import Outcome
 from standards_testkit.drift import Drift, issues, refused
 from standards_testkit.helpers import entry, load, ok
 from standards_testkit.snapshots import Snapshots
+from std.collections import FrozenList, FrozenOrderedDict, ReadableMapping
+from std.result import Ok
+lazy from checks.base.exceptions import Exceptions, Issue
+
 from standards_typescript.rules.config import (
     OxlintConfig,
     OxlintInheritance,
@@ -21,10 +25,6 @@ from standards_typescript.rules.drift import (
     typescript_wanted,
     vitest_runs,
 )
-from std.collections import FrozenList, FrozenOrderedDict, ReadableMapping
-from std.result import Ok
-lazy from checks.base.exceptions import Exceptions, Issue
-
 from tests.texts import DECODERS, refusal
 
 snapshot: Final = Snapshots(decoders=DECODERS, want=typescript_wanted)

@@ -2,6 +2,10 @@ from typing import Final
 
 import pytest
 from checks.base.globs import parse_glob
+from std.collections import FrozenList, FrozenOrderedDict
+from std.result import Err, Ok
+from std.schema import FrozenJsonValue, JsonValue, Malformed
+
 from standards_typescript.languages.payloads import (
     decode_inspection,
     decode_oxlint,
@@ -17,9 +21,6 @@ from standards_typescript.rules.config import (
     rule_severity,
     severity,
 )
-from std.collections import FrozenList, FrozenOrderedDict
-from std.result import Err, Ok
-from std.schema import FrozenJsonValue, JsonValue, Malformed
 
 
 @pytest.mark.parametrize(

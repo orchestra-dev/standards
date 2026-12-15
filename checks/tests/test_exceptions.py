@@ -2,9 +2,20 @@ from json import dumps
 from typing import Final
 lazy from collections.abc import Iterator
 
-import checks.base.exceptions
 import pytest
 import tomli_w
+from hypothesis import given, strategies
+from standards_testkit.fixes import (
+    assert_each_names_the_fix,
+    assert_names_the_fix,
+)
+from standards_testkit.helpers import entry, load, ok
+from std.collections import FrozenList, FrozenOrderedDict, ReadableSequence
+from std.decode import decoded_json
+from std.result import Err, Ok, Result
+from std.schema import Malformed, TomlValue
+
+import checks.base.exceptions
 from checks.base.catalog import (
     RULE_FAMILY,
     ExceptionPolicy,
@@ -30,17 +41,6 @@ from checks.base.exceptions import (
 from checks.base.globs import declared_globs
 from checks.base.items import UNNAMED
 from checks.runtime.payloads import ExceptionDocument, exceptions_file
-from hypothesis import given, strategies
-from standards_testkit.fixes import (
-    assert_each_names_the_fix,
-    assert_names_the_fix,
-)
-from standards_testkit.helpers import entry, load, ok
-from std.collections import FrozenList, FrozenOrderedDict, ReadableSequence
-from std.decode import decoded_json
-from std.result import Err, Ok, Result
-from std.schema import Malformed, TomlValue
-
 from tests.texts import glob
 
 CATALOGS: Final = FrozenOrderedDict.of({"go": catalog("go", entries=())})

@@ -3,6 +3,15 @@ from typing import Final
 lazy from collections.abc import Iterator
 
 import pytest
+from standards_testkit.fixes import assert_lines_name_the_fix
+from standards_testkit.helpers import load_command_checks, pinned
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    Membership,
+    ReadableSequence,
+)
+
 from checks.plan.command_checks import (
     PART_E2E,
     CommandCheck,
@@ -15,14 +24,6 @@ from checks.plan.command_checks import (
     units_of,
 )
 from checks.plan.units import PartScope, PerPart, Units
-from standards_testkit.fixes import assert_lines_name_the_fix
-from standards_testkit.helpers import load_command_checks, pinned
-from std.collections import (
-    FrozenList,
-    FrozenOrderedDict,
-    Membership,
-    ReadableSequence,
-)
 
 PACKAGES: Final = ("proto", "client", "app")
 CONDUCTOR: Final = """

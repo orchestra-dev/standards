@@ -1336,7 +1336,7 @@ def compiler_scope(oxlint: OxlintRun) -> Iterator[str] | Verdict:
         status = reported(oxlint, output=output, argv=(*compiler, flag))
         if status == NOT_STARTED:
             return NO_NODE
-        elif status != 0:
+        if status != 0:
             return shown_failure(context, check=oxlint.check, output=output)
     return (path.as_posix() for path in scope.values())
 

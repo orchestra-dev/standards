@@ -37,7 +37,9 @@ IMPORT_FILES: Final = "import-files"
 
 
 def audited(
-    texts: ReadableMapping[str, str], *, reports: Literal["main", "main-and-imports"]
+    texts: ReadableMapping[str, str],
+    *,
+    reports: Literal["main", "main-and-imports"],
 ) -> LintAudit:
     return lint_audit(
         audit(texts.get(MAIN, ""), texts.get(MAIN_FILES, "")),
