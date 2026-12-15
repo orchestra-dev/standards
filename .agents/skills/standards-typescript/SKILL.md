@@ -113,6 +113,8 @@ description: The standards' rules for TypeScript code. Use whenever you write or
 
 ## Tests
 
+- pass fixed IDs and controlled clocks to tests and draw varying inputs through property strategies (`lint/standards-test/nondeterministic-input`)
+- install `fast-check@4.11.0` as a dev dependency in the participating project or workspace, use the shared seed and run count, and commit regression cases with `examples` (`lint/standards-test/property-profile`)
 - pass the collaborator or the environment in as a parameter, and hand the test a fake of it (`no-monkeypatch`)
 - call the shared setup from the test as a helper function; build an expensive result that no test mutates once, in a module-level constant or a cached helper (`setup-from-helpers`)
 - call the function under test, or run its case in process; only a test file declared in `[[e2e]]` in checks.toml starts the program, at most 8 times (`starts-own-program`)
