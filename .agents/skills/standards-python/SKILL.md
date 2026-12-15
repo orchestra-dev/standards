@@ -245,7 +245,7 @@ These rules apply only to core modules. A core module imports only core modules,
 
 ### Functions
 
-- take plain values in a core's public functions, classes and fields, in place of files, clients, ports or callbacks, and write a plain `def` that returns a `std.effect` description for the shell to run (`PUR003`)
+- take plain values or synchronous streams of values in public core functions, and keep streams out of fields. Keep files, clients, ports and callbacks in the shell. Write a plain `def` that returns a `std.effect` description for the shell to run (`PUR003`)
 
 ### Imports
 
