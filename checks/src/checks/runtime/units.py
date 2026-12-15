@@ -760,21 +760,21 @@ def keyed_of(each: Grown, *, keys: Mapping[Unit, object]) -> Keyed:
 def command_keys(
     grown: Grown, *, inputs: Union, keys: Keys
 ) -> FrozenOrderedDict[Unit, Key]:
-    session = keys.session
+    snapshot = keys.session
     if (
         unparsed_in(
             inputs,
-            errors=session.syntax_errors,
-            tree=session.tree,
-            graph=session.graph,
+            errors=snapshot.syntax_errors,
+            tree=snapshot.tree,
+            graph=snapshot.graph,
         )
         is not None
     ):
         return FrozenOrderedDict()
     read = Read(selection=inputs, aspect=Aspect.BODY)
-    digests = FrozenList(read_digests((read,), session=session).values())
+    digests = FrozenList(read_digests((read,), snapshot=snapshot).values())
     return FrozenOrderedDict(
-        (unit, unit_key(unit, reads=digests, provenance=session.provenance))
+        (unit, unit_key(unit, reads=digests, pins=snapshot.pins))
         for unit in units_of((grown,))
     )
 
