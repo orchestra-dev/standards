@@ -16,14 +16,15 @@ from ast import (
     walk,
 )
 from dataclasses import field, replace
-from typing import Final, final
+from itertools import islice
+from typing import Final, NamedTuple, final
 lazy from ast import Module, expr
 lazy from collections.abc import Iterable, Iterator, Sequence
 
 from checks.base.guidance import Guided, Topic
 from librarian.core.python_bindings import Defined
 from librarian.core.symbols import SymbolKind
-from std.collections import FrozenOrderedDict, FrozenOrderedSet
+from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.record import record
 lazy from librarian.core.python_bindings import SymbolFact
 lazy from librarian.core.symbol_kinds import SymbolKinds
@@ -44,6 +45,10 @@ GUIDANCE: Final = FrozenOrderedDict.of({
 RECORD_DECORATORS: Final = FrozenOrderedSet((
     "std.record.record",
     "std.record.error",
+))
+DATACLASS_DECORATORS: Final = FrozenOrderedSet((
+    "dataclasses.dataclass",
+    "std.record.stateful",
 ))
 NO_DECORATORS: Final = FrozenOrderedSet[str]()
 VALUE_TYPES: Final = FrozenOrderedSet((
@@ -109,6 +114,49 @@ class Scope:
         )
 
 
+@final
+class ClassScope(NamedTuple):
+    node: ClassDef
+    scope: Scope
+    anchor: expr | None = None
+
+
+@final
+class DeclaredField(NamedTuple):
+    name: str
+    annotation: expr
+    place: AnnAssign | expr
+    scope: Scope
+
+
+def merged_ancestors(
+    rows: Sequence[FrozenList[ClassScope]],
+) -> Iterator[ClassScope]:
+    tails = FrozenOrderedSet(
+        item.scope.owner for row in rows for item in islice(row, 1, None)
+    )
+    head = next(
+        (
+            item
+            for row in rows
+            if (item := next(iter(row), None)) is not None
+            and item.scope.owner not in tails
+        ),
+        None,
+    )
+    if head is None:
+        return
+    yield head
+    yield from merged_ancestors(
+        FrozenList(
+            FrozenList(islice(row, 1, None))
+            if row and next(iter(row)).scope.owner == head.scope.owner
+            else row
+            for row in rows
+        )
+    )
+
+
 def qualified(fact: SymbolFact | None) -> str:
     return f"{fact.module}.{fact.name}" if fact is not None else ""
 
@@ -123,6 +171,10 @@ def unsubscripted(node: expr) -> expr:
     return node.value if isinstance(node, Subscript) else node
 
 
+def arguments_of(node: Subscript) -> Sequence[expr]:
+    return node.slice.elts if isinstance(node.slice, Tuple) else (node.slice,)
+
+
 @final
 class Records:
     def __init__(
@@ -131,8 +183,10 @@ class Records:
         self.kinds = kinds
         self.decorators = RECORD_DECORATORS | decorators
 
-    def decorated(self, node: ClassDef, *, owner: SymbolFact) -> bool:
-        return any(
+    def names_of_decorators(
+        self, node: ClassDef, *, owner: SymbolFact
+    ) -> Iterator[str]:
+        return (
             qualified(
                 self.kinds.resolve(
                     decorator.func
@@ -141,8 +195,13 @@ class Records:
                     module=owner.module,
                 )
             )
-            in self.decorators
             for decorator in node.decorator_list
+        )
+
+    def decorated(self, node: ClassDef, *, owner: SymbolFact) -> bool:
+        return any(
+            name in self.decorators
+            for name in self.names_of_decorators(node, owner=owner)
         )
 
     def resolve(self, node: expr, *, scope: Scope) -> SymbolFact | None:
@@ -175,37 +234,45 @@ class Records:
             return next(
                 (
                     invalid
-                    for _, invalid in self.invalid_fields(node, scope=scope)
+                    for _, _, invalid in self.invalid_fields(node, scope=scope)
                 ),
                 None,
-            ) or self.invalid_record_bases(node, scope=scope)
+            )
         if self.inherits_value_base(scope.owner, seen=FrozenOrderedSet()):
             return None
         return unparse(shown)
 
-    def invalid_record_bases(
-        self, node: ClassDef, *, scope: Scope
-    ) -> str | None:
-        outer = scope.within(scope.owner, deferred=False)
-        return self.first_invalid(
-            (
-                base
-                for base in node.bases
-                if self.record_base(base, scope=outer)
+    def parent(self, base: expr, *, child: ClassScope) -> ClassScope | None:
+        outer = replace(child.scope, deferred=False)
+        fact = self.resolve(unsubscripted(base), scope=outer)
+        if fact is None or fact in outer.seen:
+            return None
+        definition = self.kinds.definition(fact)
+        if definition is None or not isinstance(definition.node, ClassDef):
+            return None
+        bound = (
+            self.bound_arguments(fact, arguments_of(base), scope=outer)
+            if isinstance(base, Subscript)
+            else FrozenOrderedDict()
+        )
+        return ClassScope(
+            node=definition.node,
+            scope=replace(
+                outer.within(fact), arguments=outer.arguments | bound
             ),
-            scope=outer,
+            anchor=child.anchor or base,
         )
 
-    def record_base(self, node: expr, *, scope: Scope) -> bool:
-        base = self.resolve(unsubscripted(node), scope=scope)
-        if base is None:
-            return False
-        definition = self.kinds.definition(base)
-        return (
-            definition is not None
-            and isinstance(definition.node, ClassDef)
-            and self.decorated(definition.node, owner=base)
+    def ancestors(self, shape: ClassScope) -> FrozenList[ClassScope]:
+        parents = FrozenList(
+            parent
+            for base in shape.node.bases
+            if (parent := self.parent(base, child=shape)) is not None
         )
+        return FrozenList((
+            shape,
+            *merged_ancestors((*map(self.ancestors, parents), parents)),
+        ))
 
     def assignment_target(
         self, definition: Defined, *, fact: SymbolFact
@@ -341,9 +408,7 @@ class Records:
     ) -> str | None:
         fact = self.resolve(node.value, scope=scope)
         form = typing_form(fact)
-        arguments = (
-            node.slice.elts if isinstance(node.slice, Tuple) else (node.slice,)
-        )
+        arguments = arguments_of(node)
         if form == "Literal" or (form == "ClassVar" and field):
             return None
         if form == "Annotated":
@@ -401,21 +466,43 @@ class Records:
             case _:
                 return unparse(node)
 
+    def declared_fields(self, shape: ClassScope) -> Iterator[DeclaredField]:
+        makers = self.decorators | DATACLASS_DECORATORS
+        if any(
+            name in makers
+            for name in self.names_of_decorators(
+                shape.node, owner=shape.scope.owner
+            )
+        ):
+            for member in shape.node.body:
+                if isinstance(member, AnnAssign) and isinstance(
+                    member.target, Name
+                ):
+                    yield DeclaredField(
+                        name=member.target.id,
+                        annotation=member.annotation,
+                        place=shape.anchor or member,
+                        scope=shape.scope,
+                    )
+
     def invalid_fields(
         self, node: ClassDef, *, scope: Scope
-    ) -> Iterator[tuple[AnnAssign, str]]:
-        for member in node.body:
+    ) -> Iterator[tuple[AnnAssign | expr, str, str]]:
+        all_fields = FrozenList(
+            field
+            for ancestor in self.ancestors(ClassScope(node=node, scope=scope))
+            for field in self.declared_fields(ancestor)
+        )
+        fields = FrozenOrderedDict(
+            (field.name, field) for field in reversed(all_fields)
+        )
+        for field in reversed(fields.values()):
             if (
-                isinstance(member, AnnAssign)
-                and isinstance(member.target, Name)
-                and (
-                    invalid := self.invalid(
-                        member.annotation, scope=scope, field=True
-                    )
+                invalid := self.invalid(
+                    field.annotation, scope=field.scope, field=True
                 )
-                is not None
-            ):
-                yield member, invalid
+            ) is not None:
+                yield field.place, field.name, invalid
 
 
 def findings(
@@ -432,10 +519,11 @@ def findings(
             and records.decorated(node, owner=owner)
         ):
             scope = Scope(owner=owner, seen=FrozenOrderedSet((owner,)))
-            for member, invalid in records.invalid_fields(node, scope=scope):
-                field = unparse(member.target)
+            for place, field, invalid in records.invalid_fields(
+                node, scope=scope
+            ):
                 yield guided_finding(
-                    member,
+                    place,
                     rule=RECORD_FIELD_VALUE_TYPE,
                     message=f"Record field `{owner.name}.{field}` holds `{invalid}`, which is outside the record value types",
                     guide=FIELD_GUIDANCE,
