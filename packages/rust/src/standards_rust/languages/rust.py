@@ -96,7 +96,7 @@ from standards_rust.rules.cargo_commands import (
     sources_below,
     wraps_sccache,
 )
-from standards_rust.rules.catalog import RUST_CODE, UNUSED_PUBLIC
+from standards_rust.rules.catalog import RUST_CODE, UNUSED_PUBLIC, allowed_macro
 from standards_rust.rules.clippy import rendered
 from standards_rust.rules.config import (
     BANS,
@@ -1190,22 +1190,46 @@ def rule_scans(context: Context) -> FrozenList[Scan] | Verdict:
     ))
 
 
+def keyed_rules(check: Check, *, standards: str) -> Check:
+    if check.name != "rules":
+        return check
+    return replace(
+        check,
+        shipped=check.shipped
+        + FrozenList(
+            Path(standards, path).as_posix()
+            for path in (
+                "checks/src/checks/base/ast_grep.py",
+                "checks/src/checks/base/sides.py",
+                "checks/src/checks/languages/shared.py",
+                "checks/src/checks/runtime/payloads.py",
+                "packages/rust/config/rules/utils/in-test.yml",
+                "packages/rust/src/standards_rust/languages/rust.py",
+                "packages/rust/src/standards_rust/rules/catalog.py",
+            )
+        ),
+    )
+
+
 def checks(context: Context) -> FrozenList[Check]:
     layered = layers(context)
     return FrozenList((
-        *repository_checks(
-            context,
-            policy=partial(
-                policed,
-                standard=STANDARD_POLICY,
-                decoders=DECODERS,
-            ),
-            scan=partial(scanned, scans=rule_scans),
-            rule_config=manifest(MANIFEST),
-            shipped=shipped_standards(
-                STANDARD_POLICY.configuration,
-                standards=context.standards,
-            ),
+        *(
+            keyed_rules(check, standards=context.standards)
+            for check in repository_checks(
+                context,
+                policy=partial(
+                    policed,
+                    standard=STANDARD_POLICY,
+                    decoders=DECODERS,
+                ),
+                scan=partial(scanned, scans=rule_scans, allowed=allowed_macro),
+                rule_config=manifest(MANIFEST),
+                shipped=shipped_standards(
+                    STANDARD_POLICY.configuration,
+                    standards=context.standards,
+                ),
+            )
         ),
         Check(
             name="format",

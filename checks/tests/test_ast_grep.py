@@ -141,6 +141,27 @@ def test_a_match_prints_the_rules_note_as_its_fix() -> None:
     assert match.message == f"{MESSAGE}; fix: drop the field's `pub`"
 
 
+@pytest.mark.parametrize(
+    "variables",
+    FrozenList((
+        None,
+        FrozenOrderedDict.of({
+            "transformed": FrozenOrderedDict.of({"NAME": "field"})
+        }),
+        FrozenOrderedDict.of({
+            "single": FrozenOrderedDict.of({
+                "NAME": FrozenOrderedDict.of({"text": "field"}),
+            }),
+        }),
+    )),
+)
+def test_unrelated_metavariables_keep_the_match(variables: object) -> None:
+    note = "drop the field's `pub`"
+    assert parsed(record(metaVariables=variables, note=note)) == parsed(
+        record(note=note),
+    )
+
+
 def test_a_match_without_a_note_keeps_its_message() -> None:
     (match,) = parsed(without("note"))
     assert match.message == MESSAGE

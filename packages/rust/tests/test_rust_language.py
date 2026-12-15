@@ -1548,6 +1548,48 @@ def test_rules_reports_each_match_with_its_rules_note(cargo: Cargo) -> None:
     assert core.endswith("-- core/src/lib.rs")
 
 
+MACRO_SCOPE: Final = (
+    "fn helper() {\n"
+    "    assert_eq /* test comparison */ !(1, 1);\n"
+    "    core::assert_ne!(1, 2);\n"
+    "    assert!(true);\n"
+    '    panic!("unexpected");\n'
+    "    foreign::assert_eq!(1, 1);\n"
+    "    vec![1];\n"
+    '    format!("{}", 1);\n'
+    "}\n"
+)
+
+
+def test_rules_use_test_file_role_for_comparison_macros(root: Path) -> None:
+    write(
+        root,
+        files=FrozenOrderedDict.of({
+            "app/src/main.rs": (
+                MACRO_SCOPE
+                + "#[test] fn unit_test() { std::assert_eq!(1, 1); }\n"
+            ),
+            "app/src/helper_tests.rs": MACRO_SCOPE,
+            "app/tests/support/helper.rs": MACRO_SCOPE,
+            "app/tests/data/inert.rs": MACRO_SCOPE,
+        }),
+    )
+    reported = ran(real(root), "rules")
+    assert FrozenList(
+        (str(found.path), found.line)
+        for found in reported.findings
+        if found.rule == "construct-macro"
+    ) == FrozenList(
+        (path, line)
+        for path, lines in (
+            ("app/src/helper_tests.rs", (4, 5, 6, 7)),
+            ("app/src/main.rs", (2, 3, 4, 5, 6, 7)),
+            ("app/tests/support/helper.rs", (4, 5, 6, 7)),
+        )
+        for line in lines
+    )
+
+
 ASYNC_FORMS: Final = (
     "pub async fn load(key: u8) -> u8 {\n"
     "    let pending = async move { key };\n"

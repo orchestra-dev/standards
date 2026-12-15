@@ -42,6 +42,7 @@ class Match:
     message: str
     item: FindingItem
     min_file_count: int = 0
+    macro: str | None = None
 
 
 @final
