@@ -16,7 +16,7 @@ from std.collections import (
     grouped,
 )
 from std.record import record, stateful
-from std.result import Err, Ok, Result
+from std.result import Err, Ok, Result, catching
 from std.schema import Malformed
 lazy from checks.plan.declaration import Context
 lazy from std.collections import OrderedMapping, OrderedSequence, OrderedSet
@@ -195,10 +195,12 @@ def pickle_references(
 ) -> OrderedSet[Point]:
     if not positions:
         return FrozenOrderedSet()
-    try:
-        resolved = indexed(tree, path.as_posix(), root=root)
-    except MissingTypeStubsError:
+    result = catching(MissingTypeStubsError)(indexed)(
+        tree, path.as_posix(), root=root
+    )
+    if isinstance(result, Err):
         return FrozenOrderedSet()
+    resolved = result.value
     bindings = serializer_bindings(tree)
     subjects = (
         (point, subject)
@@ -287,10 +289,12 @@ def excluded_booleans(
     )
     if not candidates:
         return
-    try:
-        kinds = indexed(source.tree, source.path.as_posix(), root=source.root)
-    except MissingTypeStubsError:
+    result = catching(MissingTypeStubsError)(indexed)(
+        source.tree, source.path.as_posix(), root=source.root
+    )
+    if isinstance(result, Err):
         return
+    kinds = result.value
     allowed = FrozenOrderedSet(
         ruff_booleans.allowed(
             source.tree, kinds=kinds, file=source.root.absolute() / source.path

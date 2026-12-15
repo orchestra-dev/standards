@@ -34,7 +34,7 @@ from std.collections import (
     ReadableMapping,
 )
 from std.record import record, stateful
-from std.result import Err, Ok, Result
+from std.result import Err, Ok, Result, catching
 lazy from librarian.core.keys import KeyingRefused
 
 from checks.base.values import (
@@ -528,9 +528,9 @@ def executed(
     chosen: Chosen,
 ) -> Ran:
     started = host.clock()
-    try:
-        return attempted(host, context=context, check=check, chosen=chosen)
-    except UnreadableError as unreadable:
+    result = attempted(host, context=context, check=check, chosen=chosen)
+    if isinstance(result, Err):
+        unreadable = result.error
         return FinishedRun(
             verdict=Verdict(status=Failed(reason=Reason(text=str(unreadable)))),
             logged=Logged(
@@ -538,8 +538,10 @@ def executed(
                 seconds=host.clock() - started,
             ),
         )
+    return result.value
 
 
+@catching(UnreadableError)
 def attempted(
     host: Host,
     *,
@@ -617,6 +619,12 @@ def pinned_command(
     )
 
 
+@catching(OverBudgetError)
+def bounded_attempt(attempt: Callable[[], Ran], *, budget: float) -> Ran:
+    with bounded(budget):
+        return attempt()
+
+
 def budgeted(
     session: Session,
     *,
@@ -629,14 +637,13 @@ def budgeted(
     if budget <= 0:
         told = f"{UNMEASURED}: mutation run budget exhausted"
         return over(Logged(log=log, seconds=0), told=told, timing=Timing.NORMAL)
-    try:
-        with bounded(budget):
-            return attempt()
-    except OverBudgetError:
+    result = bounded_attempt(attempt, budget=budget)
+    if isinstance(result, Err):
         seconds = session.host.clock() - started
         logged = Logged(log=log, seconds=seconds)
         told = over_budget(round(seconds), budget=ceil(budget), log=log)
         return over(logged, told=told, timing=timing)
+    return result.value
 
 
 def over(logged: Logged, *, told: str, timing: Timing) -> Ran:
@@ -808,9 +815,11 @@ def concluded(
         results=results,
     )
     if counts := charged.verdict.survivors:
-        try:
-            measurements.write(session.run, repo=session.repo, survivors=counts)
-        except OSError as error:
+        recorded = catching(OSError)(measurements.write)(
+            session.run, repo=session.repo, survivors=counts
+        )
+        if isinstance(recorded, Err):
+            error = recorded.error
             return replace(
                 told,
                 errors=told.errors

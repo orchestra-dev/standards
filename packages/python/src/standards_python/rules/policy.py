@@ -1,4 +1,3 @@
-import ast
 import re
 from ast import (
     AsyncFunctionDef,
@@ -28,11 +27,13 @@ from checks.rules.repository.record_formats import (
 )
 from checks.rules.repository.suppressions import marker_issues
 from std.collections import FrozenList, FrozenOrderedDict, ReadableMapping
+from std.result import Ok, catching
 lazy from checks.base.exceptions import ExceptedSources, Issue
 lazy from checks.rules.repository.drift import Snapshot
-lazy from std.collections import OrderedMapping
+lazy from std.collections import OrderedMapping, OrderedSequence
 
 from standards_python.rules import untyped_adapters
+from standards_python.rules.items import parsed_module
 
 DOCUMENTED: Final = (Module, ClassDef, FunctionDef, AsyncFunctionDef)
 MARKERS: Final = FrozenOrderedDict.of({
@@ -56,10 +57,11 @@ TYPE_COMMENT: Final = re.compile(r"#\s*type\s*:")
 
 
 def python_syntax(text: str) -> Module | None:
-    try:
-        return ast.parse(text)
-    except SyntaxError:
-        return None
+    match parsed_module(text):
+        case Ok(tree):
+            return tree
+        case _:
+            return None
 
 
 def python_docstrings(text: str, *, tree: Module) -> Iterator[Comment]:
@@ -83,18 +85,23 @@ def python_docstrings(text: str, *, tree: Module) -> Iterator[Comment]:
                 pass
 
 
-def python_comments(text: str) -> Iterator[Comment]:
-    try:
-        tokens = FrozenList(generate_tokens(StringIO(text).readline))
-    except SyntaxError, TokenError:
-        return
-    yield from (
+@catching(SyntaxError, TokenError)
+def comment_tokens(text: str) -> OrderedSequence[Comment]:
+    return FrozenList(
         Comment(line=line, kind="line", text=token.string.strip())
-        for token in tokens
+        for token in generate_tokens(StringIO(text).readline)
         if token.type == COMMENT
         and not (token.start == (1, 0) and token.string.startswith("#!"))
         for line, _ in (token.start,)
     )
+
+
+def python_comments(text: str) -> Iterator[Comment]:
+    match comment_tokens(text):
+        case Ok(comments):
+            yield from comments
+        case _:
+            return
 
 
 def parse(_file: str, *, text: str) -> Source:

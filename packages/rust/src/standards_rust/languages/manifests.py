@@ -1,7 +1,7 @@
 from pathlib import Path, PurePosixPath
 
 from std.collections import FrozenList, FrozenOrderedSet, ReadableMapping
-from std.result import Err, Ok, Result, collected
+from std.result import Err, Ok, Result, catching, collected
 from std.schema import Malformed
 
 from standards_rust.languages.payloads import decode_manifest
@@ -81,9 +81,21 @@ def described(
 ) -> Result[MetadataPayload, Malformed] | None:
     root = Path(project).absolute()
     target = environment.get("CARGO_TARGET_DIR")
-    try:
-        return payload(root, target=target)
-    except FileNotFoundError:
-        return None
-    except OSError as error:
-        return Err(Malformed(message=str(error)))
+    match read_payload(root, target=target):
+        case Ok(found):
+            return Ok(found)
+        case Err(Malformed() as malformed):
+            return Err(malformed)
+        case Err(FileNotFoundError()):
+            return None
+        case unreadable:
+            return Err(Malformed(message=str(unreadable.error)))
+
+
+@catching(OSError)
+def read_payload(
+    root: Path,
+    *,
+    target: str | None,
+) -> Result[MetadataPayload, Malformed]:
+    return payload(root, target=target)

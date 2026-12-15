@@ -20,7 +20,7 @@ from ast import (
 )
 from enum import Enum, auto
 from typing import Final
-lazy from collections.abc import Iterable, Iterator
+lazy from collections.abc import Iterator
 
 from checks.base.exceptions import RuleId
 from checks.base.guidance import Guided, Topic
@@ -38,19 +38,22 @@ lazy from checks.base.values import Outcome
 lazy from std.collections import Membership
 
 from standards_python.rules.catalog import GUARDED_VENDOR_CALLS
+from standards_python.rules.data_index import (
+    LEXICAL_SCOPES,
+    Bindings,
+    reference,
+    scoped_bindings,
+)
 from standards_python.rules.dependencies import sourced
 from standards_python.rules.purity import shell_paths
 from standards_python.rules.source import Finding, completed, dotted
 lazy from standards_python.rules.pyproject import Pyproject
 
-type Function = FunctionDef | AsyncFunctionDef | Lambda
-
 GUIDANCE: Final = FrozenOrderedDict.of({
     RuleId(GUARDED_VENDOR_CALLS): Guided(
         note=(
-            "call a vendor library in the shell inside a `try` whose handler"
-            " returns `Err(...)` from `std.result` or raises the project's own"
-            " error"
+            "declare the vendor exceptions a shell function handles with std's"
+            " `@catching(...)` decorator"
         ),
         topic=Topic.ERRORS,
     ),
@@ -138,56 +141,61 @@ class CallProtection(Enum):
     UNGUARDED = auto()
 
 
-def calls_within(
-    nodes: Iterable[AST], *, protection: CallProtection
-) -> Iterator[Call]:
-    for node in nodes:
-        yield from unguarded_calls(node, protection=protection)
-
-
-def tried_calls(
-    node: Try | TryStar, *, protection: CallProtection
-) -> Iterator[Call]:
-    yield from calls_within(
-        node.body,
-        protection=CallProtection.GUARDED if node.handlers else protection,
+def body_protection(
+    node: FunctionDef | AsyncFunctionDef, *, bindings: Bindings
+) -> CallProtection:
+    decorator_name = (
+        "std.effect.catching"
+        if isinstance(node, AsyncFunctionDef)
+        else "std.result.catching"
     )
-    yield from calls_within(
-        (*node.handlers, *node.orelse, *node.finalbody),
-        protection=protection,
-    )
+    if any(
+        isinstance(decorator, Call)
+        and decorator.args
+        and reference(decorator.func, bindings=bindings) == decorator_name
+        for decorator in node.decorator_list
+    ):
+        return CallProtection.GUARDED
+    return CallProtection.UNGUARDED
 
 
-def deferred_calls(
-    node: Function, *, protection: CallProtection
+def unguarded_calls(
+    node: AST, *, protection: CallProtection, bindings: Bindings
 ) -> Iterator[Call]:
-    later = node.body if isinstance(node.body, list) else (node.body,)
-    for child in iter_child_nodes(node):
-        deferred = any(child is statement for statement in later)
+    if isinstance(node, Call) and protection is CallProtection.UNGUARDED:
+        yield node
+    scoped = (
+        scoped_bindings(node, outer=bindings)
+        if isinstance(node, (Module, *LEXICAL_SCOPES))
+        else bindings
+    )
+    children = (
+        node.orelse
+        if isinstance(node, If) and entry_point(node)
+        else iter_child_nodes(node)
+    )
+    for child in children:
         yield from unguarded_calls(
             child,
-            protection=CallProtection.UNGUARDED if deferred else protection,
+            protection=child_protection(
+                node, child=child, inherited=protection, bindings=bindings
+            ),
+            bindings=scoped,
         )
 
 
-def unguarded_calls(node: AST, *, protection: CallProtection) -> Iterator[Call]:
+def child_protection(
+    node: AST, *, child: AST, inherited: CallProtection, bindings: Bindings
+) -> CallProtection:
     match node:
-        case Try() | TryStar():
-            yield from tried_calls(node, protection=protection)
-        case FunctionDef() | AsyncFunctionDef() | Lambda():
-            yield from deferred_calls(node, protection=protection)
-        case If() if entry_point(node):
-            yield from calls_within(node.orelse, protection=protection)
+        case FunctionDef() | AsyncFunctionDef() if child in node.body:
+            return body_protection(node, bindings=bindings)
+        case Lambda() if child is node.body:
+            return CallProtection.UNGUARDED
+        case Try() | TryStar() if node.handlers and child in node.body:
+            return CallProtection.GUARDED
         case _:
-            if (
-                isinstance(node, Call)
-                and protection is CallProtection.UNGUARDED
-            ):
-                yield node
-            yield from calls_within(
-                FrozenList(iter_child_nodes(node)),
-                protection=protection,
-            )
+            return inherited
 
 
 def unguarded(call: Call, *, module: str) -> Finding:
@@ -197,10 +205,8 @@ def unguarded(call: Call, *, module: str) -> Finding:
         column=call.col_offset,
         code=GUARDED_VENDOR_CALLS,
         message=(
-            f"the shell calls `{module}` outside a `try` whose handler returns"
-            " or raises, so the vendor's own exception escapes; fix: call it"
-            " in a `try` whose handler returns `Err(...)` from"
-            " `std.result` or raises the project's own error,"
+            f"the shell calls `{module}` without declaring its failures;"
+            " fix: use std's `@catching(...)` on the function that calls it,"
             f" or, for a reviewed boundary, a `{GUARDED_VENDOR_CALLS}`"
             " exception with its reason"
         ),
@@ -215,7 +221,9 @@ def file_findings(
 ) -> Iterator[Finding]:
     tree = parse(text, filename=path)
     names = vendor_names(tree, known=known)
-    for call in unguarded_calls(tree, protection=CallProtection.GUARDED):
+    for call in unguarded_calls(
+        tree, protection=CallProtection.GUARDED, bindings=FrozenOrderedDict()
+    ):
         if module := names.get(top_of(dotted(call.func) or "")):
             yield unguarded(call, module=module)
 

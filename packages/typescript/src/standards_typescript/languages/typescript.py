@@ -104,7 +104,7 @@ from std.collections import (
 from std.decode import decoded_json
 from std.effect import Steps, do, settled
 from std.record import record, stateful
-from std.result import Err, Ok, Result, failing
+from std.result import Err, Ok, Result, catching, failing
 from std.runtime import run
 from std.schema import JsonValue, Malformed
 lazy from checks.base.git_index import File
@@ -663,10 +663,11 @@ def decoded_knip(text: str) -> Result[FrozenList[KnipRow], Malformed]:
 def unlocked(standards: str, *, pins: Pins) -> str | None:
     source = Path(standards, "tools.env")
     lock = Path(standards, TOOLS, LOCK)
-    try:
-        text = lock.read_text(encoding="utf-8")
-    except OSError as error:
+    result = catching(OSError)(lock.read_text)(encoding="utf-8")
+    if isinstance(result, Err):
+        error = result.error
         return f"{lock}: {error}"
+    text = result.value
     decoded = decoded_json(text, ToolsLock)
     if isinstance(decoded, Err):
         return f"{lock}: {decoded.error.message}"
@@ -690,10 +691,10 @@ def raced(folder: Path, *, error: OSError) -> None:
 
 
 def renamed(fresh: Path, *, folder: Path) -> None:
-    try:
-        _ = fresh.rename(folder)
-    except OSError as error:
-        return raced(folder, error=error)
+    result = catching(OSError)(fresh.rename)(folder)
+    if isinstance(result, Ok):
+        return
+    raced(folder, error=result.error)
 
 
 def carried(source: Path, *, target: Path, name: str) -> None:
@@ -825,6 +826,11 @@ def formatting(context: Context) -> Result[Formatting, UnreadableError]:
     return Ok(workspace_format(listing, manifests=found.value))
 
 
+@catching(OSError)
+def tools_for_check(context: Context, *, check: str) -> Path | Verdict:
+    return installed_tools(context, log=log_of(context, name=check))
+
+
 def prepared_tools(context: Context, *, check: str) -> Path | Verdict:
     if (
         context.tools.locate(
@@ -833,10 +839,11 @@ def prepared_tools(context: Context, *, check: str) -> Path | Verdict:
         is None
     ):
         return NO_NODE
-    try:
-        return installed_tools(context, log=log_of(context, name=check))
-    except OSError as error:
+    result = tools_for_check(context, check=check)
+    if isinstance(result, Err):
+        error = result.error
         return Verdict(status=Failed(reason=Reason(text=str(error))))
+    return result.value
 
 
 def logged_lines(context: Context, *, name: str) -> FrozenList[str]:
@@ -1061,6 +1068,7 @@ def typed(context: Context) -> Verdict:
     )
 
 
+@catching(OSError)
 def oxlint_folder(context: Context, *, tools: Path) -> Path:
     run = Path(mkdtemp(prefix="run.", dir=tools))
     source = standard_folder(context)
@@ -1224,10 +1232,11 @@ def oxlinted(
     tools = prepared_tools(context, check=check)
     if isinstance(tools, Verdict):
         return tools
-    try:
-        run = oxlint_folder(context, tools=tools)
-    except OSError as error:
+    result = oxlint_folder(context, tools=tools)
+    if isinstance(result, Err):
+        error = result.error
         return Verdict(status=Failed(reason=Reason(text=str(error))))
+    run = result.value
     try:
         return judge(
             OxlintRun(context=context, tools=tools, run=run, check=check),
@@ -1755,6 +1764,7 @@ def linted(context: Context) -> Verdict:
     )
 
 
+@catching(OSError)
 def stryker_fallback(context: Context) -> FrozenList[str]:
     root = Path(context.project)
     if (
@@ -1798,10 +1808,11 @@ def knip_config(
     purpose: ConfigPurpose,
 ) -> str | Verdict:
     context = knip_run.context
-    try:
-        fallbacks = stryker_fallback(context)
-    except OSError as error:
+    result = stryker_fallback(context)
+    if isinstance(result, Err):
+        error = result.error
         return Verdict(status=Failed(reason=Reason(text=str(error))))
+    fallbacks = result.value
     setup = knip.KnipSetup(mode=mode, fallbacks=fallbacks, purpose=purpose)
     found = applied(
         context,
@@ -1997,10 +2008,11 @@ def standard_vitest(context: Context) -> str:
 def vitested(context: Context, *, check: str) -> Verdict:
     if not Path(context.project, VITEST).exists():
         return NO_VITEST
-    try:
-        config = standard_vitest(context)
-    except OSError as error:
+    result = catching(OSError)(standard_vitest)(context)
+    if isinstance(result, Err):
+        error = result.error
         return Verdict(status=Failed(reason=Reason(text=str(error))))
+    config = result.value
     report = Path(context.logs, f"{check}.json")
     report.unlink(missing_ok=True)
     status = appended(
@@ -2085,6 +2097,24 @@ def project_stryker(context: Context) -> str:
     )
 
 
+@catching(OSError)
+def stryker_setup(
+    context: Context, *, layers: Path, definitions: ReadableSequence[Definition]
+) -> StrykerSetup:
+    return StrykerSetup(
+        config=project_stryker(context),
+        vitest=standard_vitest(context),
+        cwd=context.project,
+        layer_maps=FrozenOrderedDict.of(
+            layer_maps_at(
+                context.project,
+                paths=(layers.as_posix(),),
+            )
+        ),
+        mutate=FrozenList(mutation.mutated_ranges(definitions)),
+    )
+
+
 @do
 def mutation_run(
     context: Context,
@@ -2092,21 +2122,11 @@ def mutation_run(
     layers: Path,
     definitions: ReadableSequence[Definition],
 ) -> Steps[Verdict, Verdict]:
-    try:
-        setup = StrykerSetup(
-            config=project_stryker(context),
-            vitest=standard_vitest(context),
-            cwd=context.project,
-            layer_maps=FrozenOrderedDict.of(
-                layer_maps_at(
-                    context.project,
-                    paths=(layers.as_posix(),),
-                )
-            ),
-            mutate=FrozenList(mutation.mutated_ranges(definitions)),
-        )
-    except OSError as error:
+    result = stryker_setup(context, layers=layers, definitions=definitions)
+    if isinstance(result, Err):
+        error = result.error
         return Verdict(status=Failed(reason=Reason(text=str(error))))
+    setup = result.value
     report = Path(context.logs, "stryker.json")
     ran = stryker_ran(
         context,

@@ -7,6 +7,7 @@ from typing import Final, final
 lazy from collections.abc import Generator
 
 from std.record import record
+from std.result import Err, catching
 lazy from std.collections import ReadableMapping
 
 from checks.runtime.process import removed
@@ -30,13 +31,15 @@ def owner_of(name: str) -> int | None:
     return int(pid) if owned else None
 
 
+@catching(ProcessLookupError)
+def signal_process(pid: int) -> None:
+    with suppress(PermissionError):
+        kill(pid, 0)
+
+
 def alive(pid: int) -> bool:
-    try:
-        with suppress(PermissionError):
-            kill(pid, 0)
-    except ProcessLookupError:
-        return False
-    return True
+    result = signal_process(pid)
+    return not isinstance(result, Err)
 
 
 def stale(found: Path, *, before: float) -> bool:

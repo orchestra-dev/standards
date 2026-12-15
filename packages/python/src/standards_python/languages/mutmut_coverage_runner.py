@@ -1,4 +1,5 @@
 import os
+from contextlib import suppress
 from enum import Enum, auto
 from importlib.metadata import version
 from json import dumps, loads
@@ -252,11 +253,10 @@ def read_timings(
 
 
 def profile_matches(path: Path, *, expected: str | None) -> bool:
-    try:
+    with suppress(FileNotFoundError, ValueError, RecursionError):
         found = read_json(path)
-    except FileNotFoundError, ValueError, RecursionError:
-        return False
-    return (found is None or isinstance(found, str)) and found == expected
+        return (found is None or isinstance(found, str)) and found == expected
+    return False
 
 
 def discover_stats(runner: MutantRunner) -> None:
@@ -316,13 +316,11 @@ def complete_dynamic(data: DynamicCoverage) -> bool:
 def read_dynamic(path: Path | None) -> DynamicCoverage | None:
     if path is None:
         return None
-    try:
+    with suppress(FileNotFoundError, ValueError, RecursionError):
         raw = read_json(path)
-    except FileNotFoundError, ValueError, RecursionError:
-        return None
-    if not valid_dynamic(raw):
-        return None
-    return raw if complete_dynamic(raw) else None
+        if valid_dynamic(raw) and complete_dynamic(raw):
+            return raw
+    return None
 
 
 def recorded_cache_path(path: Path) -> Path:

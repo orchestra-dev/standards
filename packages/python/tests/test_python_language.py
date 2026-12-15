@@ -929,10 +929,21 @@ def test_rules_reports_what_ast_grep_matched(root: Path) -> None:
 @pytest.mark.parametrize(
     ("manifest", "expected"),
     FrozenList((
-        ("", FrozenOrderedSet(("import-the-name", "no-collections-module"))),
+        (
+            "",
+            FrozenOrderedSet((
+                "import-the-name",
+                "no-collections-module",
+                "no-try-except",
+            )),
+        ),
         (
             '[project]\nname = "std"\n',
-            FrozenOrderedSet(("import-the-name", "no-collections-module")),
+            FrozenOrderedSet((
+                "import-the-name",
+                "no-collections-module",
+                "no-try-except",
+            )),
         ),
         (
             '[tool.standards]\nrole = "runtime"\n',
@@ -940,17 +951,28 @@ def test_rules_reports_what_ast_grep_matched(root: Path) -> None:
         ),
     )),
 )
-def test_only_the_runtime_role_skips_the_collections_import_rule(
+def test_only_the_runtime_role_skips_runtime_mechanism_rules(
     root: Path, manifest: str, expected: OrderedSet[str]
 ) -> None:
     write(
         root,
         files=FrozenOrderedDict.of({
             "pyproject.toml": manifest,
-            "a.py": "from collections import Counter\nimport math\nmath.floor(1)\n",
+            "a.py": "from collections import Counter\nimport math\ntry:\n    math.floor(1)\nexcept ValueError:\n    pass\n",
         }),
     )
-    verdict = ran(faked(root, Fake()), "rules")
+    match = FrozenOrderedDict.of({
+        "file": "a.py",
+        "range": FrozenOrderedDict.of({
+            "start": FrozenOrderedDict.of({"line": 2, "column": 0}),
+            "end": FrozenOrderedDict.of({"line": 2, "column": 5}),
+        }),
+        "ruleId": "no-try-except",
+        "message": "use @catching",
+        "metadata": EMPTY_MAPPING,
+    })
+    fake = Fake(probed=f"{dumps(match, default=dict)}\n")
+    verdict = ran(faked(root, fake), "rules")
     assert (
         FrozenOrderedSet(finding.rule for finding in verdict.findings)
         == expected

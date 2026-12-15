@@ -20,6 +20,7 @@ from std.collections import (
     ReadableMapping,
 )
 from std.record import record, stateful
+from std.result import Err, catching
 lazy from markdown_it.token import Token
 lazy from std.collections import OrderedSet
 
@@ -395,6 +396,20 @@ def findings(
         yield f'{path}:{line}: "{used}"; fix: use "{found.replacement}"'
 
 
+@catching(ParseError)
+def labels_of(
+    path: PurePosixPath, *, source: str, tokens: OrderedSequence[Token]
+) -> Iterable[Label]:
+    return (
+        markdown_labels(
+            tokens or parse(source),
+            role=MarkdownRole.GLOSSARY if tokens else MarkdownRole.DOCUMENT,
+        )
+        if tokens or is_markdown(path)
+        else svg_labels(source)
+    )
+
+
 def document_findings(
     path: PurePosixPath,
     *,
@@ -403,19 +418,13 @@ def document_findings(
     glossary: OrderedSequence[Term],
     protections: OrderedSequence[Pattern[str]],
 ) -> Iterator[str]:
-    try:
-        labels = (
-            markdown_labels(
-                tokens or parse(source),
-                role=MarkdownRole.GLOSSARY if tokens else MarkdownRole.DOCUMENT,
-            )
-            if tokens or is_markdown(path)
-            else svg_labels(source)
-        )
-    except ParseError as error:
+    result = labels_of(path, source=source, tokens=tokens)
+    if isinstance(result, Err):
+        error = result.error
         line, _ = error.position
         yield f"{path}:{line}: invalid SVG XML ({ErrorString(error.code)})"
         return
+    labels = result.value
     for label in labels:
         yield from findings(
             path,
