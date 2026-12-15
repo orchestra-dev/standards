@@ -4,7 +4,6 @@ from os import pathsep
 from pathlib import Path, PurePosixPath
 from sys import executable
 from typing import Final, final
-lazy from collections.abc import Mapping, Sequence
 
 import pygit2
 import pytest
@@ -77,6 +76,7 @@ from checks.runtime.runner import (
 )
 from checks.runtime.stream import CheckLine, Indexing, RunResult
 from checks.runtime.units import UNPLACED
+lazy from checks.base.collections import ReadableMapping, ReadableSequence
 lazy from checks.plan.declaration import Context
 lazy from checks.plan.tools import Tool
 
@@ -135,14 +135,14 @@ def test_a_run_writes_a_result_for_each_check_and_one_for_the_run(
         status="passed",
         reason=None,
         logged=Logged(log=str(work / "logs/format.log"), seconds=1.0),
-        findings=[],
+        findings=FrozenList(),
     )
     assert failing.logged is not None
     assert failing.logged.log == str(work / "logs/lint.log")
     assert failing.key != passing.key
     assert found.run == RunResult(
         status="failed",
-        errors=[],
+        errors=FrozenList(),
         logs=str(work / "logs"),
         indexing=Indexing(refreshes=3, seconds=3.0),
     )
@@ -213,7 +213,7 @@ def test_a_file_changed_during_the_run_leaves_every_unit_it_reads_unrecorded(
     assert calls(work) == ("edit", "pass")
 
 
-def editing(context: Context, *, selected: Sequence[str]) -> Verdict:
+def editing(context: Context, *, selected: ReadableSequence[str]) -> Verdict:
     assert selected == ("a", "b")
     appended("# edited\n", path=Path(context.project, "a/lib.py"))
     return Verdict(status=Passed())
@@ -232,7 +232,7 @@ def test_a_step_is_handed_the_members_and_an_edit_leaves_it_unrecorded(
     assert found.status == 0
 
 
-def flaky(context: Context, *, selected: Sequence[str]) -> Verdict:
+def flaky(context: Context, *, selected: ReadableSequence[str]) -> Verdict:
     assert not selected
     assert context.snapshot is not None
     return Verdict(status=Flaky())
@@ -349,7 +349,7 @@ def test_a_check_the_run_leaves_out_is_not_keyed(work: Path) -> None:
         selection=Selection(checks=FrozenList(("lint",))),
     )
     assert found.statuses() == (("lint", ".", "passed"),)
-    assert (found.status, found.run.errors) == (0, [])
+    assert (found.status, found.run.errors) == (0, ())
     assert len(recorded(work)) == 1
 
 
@@ -669,7 +669,7 @@ PLAN: Final = Selection(mode="verify")
 MUTATE: Final = Selection(mode="mutate")
 
 
-def handed(_: Context, *, selected: Sequence[str]) -> Verdict:
+def handed(_: Context, *, selected: ReadableSequence[str]) -> Verdict:
     return Verdict(status=Passed() if selected == ("a", "b") else Failed())
 
 
@@ -1015,7 +1015,7 @@ class FixtureLanguage:
         return Ok(FrozenList())
 
     @staticmethod
-    def unready(_: str, _pins: Mapping[str, str], /) -> None:
+    def unready(_: str, _pins: ReadableMapping[str, str], /) -> None:
         return None
 
     @staticmethod
@@ -1030,7 +1030,7 @@ class FixtureLanguage:
         return FrozenList((batch("lint", step=linted),))
 
 
-def linted(_: Context, *, selected: Sequence[str]) -> Verdict:
+def linted(_: Context, *, selected: ReadableSequence[str]) -> Verdict:
     return Verdict(status=Passed() if selected == ("lib", "app") else Failed())
 
 
@@ -1152,7 +1152,7 @@ def collected_module(path: str) -> bool:
 
 
 def case_check(given: Spy[FrozenList[str]], *, failing: Spy[str]) -> Check:
-    def tested(_: Context, *, selected: Sequence[str]) -> Verdict:
+    def tested(_: Context, *, selected: ReadableSequence[str]) -> Verdict:
         given.record(FrozenList(selected))
         found = FrozenList(
             Finding(
@@ -1222,7 +1222,7 @@ def test_a_test_pytest_cannot_collect_fails_only_its_own_unit(
     lost = Spy[str]()
     told = Reason(text="pytest collects no test tests/test_a.py::test_f")
 
-    def tested(_: Context, *, selected: Sequence[str]) -> Verdict:
+    def tested(_: Context, *, selected: ReadableSequence[str]) -> Verdict:
         given.record(FrozenList(selected))
         return Verdict(
             status=Passed(),
@@ -1300,7 +1300,9 @@ def test_exact_mutation_reconsiders_each_function_on_a_repeat_run(
     write(project / "tests/test_a.py", text=TESTED.format(function="f"))
     recorded_tests(project)
 
-    def measure(_: Context, *, definitions: Sequence[Definition]) -> Verdict:
+    def measure(
+        _: Context, *, definitions: ReadableSequence[Definition]
+    ) -> Verdict:
         assert definitions
         return Verdict(status=Passed())
 
@@ -1337,7 +1339,9 @@ def test_a_covered_check_hands_its_step_only_its_stale_definitions(
     given = Spy[FrozenList[str]]()
     failing = Spy[str]()
 
-    def mutated(_: Context, *, definitions: Sequence[Definition]) -> Verdict:
+    def mutated(
+        _: Context, *, definitions: ReadableSequence[Definition]
+    ) -> Verdict:
         given.record(FrozenList(each.scope for each in definitions))
         found = FrozenList(
             Finding(
@@ -1400,7 +1404,9 @@ def test_a_mutation_measure_past_its_budget_stays_unrecorded(
     write(project / "tests/test_a.py", text=TESTED.format(function="f"))
     recorded_tests(project)
 
-    def mutated(_: Context, *, definitions: Sequence[Definition]) -> Verdict:
+    def mutated(
+        _: Context, *, definitions: ReadableSequence[Definition]
+    ) -> Verdict:
         assert definitions
         raise OverBudgetError(ended=FrozenList())
 
@@ -1441,7 +1447,9 @@ def test_a_covered_batch_past_its_budget_fails_only_its_own_units(
     recorded_tests(project)
     given = Spy[FrozenList[str]]()
 
-    def mutated(_: Context, *, definitions: Sequence[Definition]) -> Verdict:
+    def mutated(
+        _: Context, *, definitions: ReadableSequence[Definition]
+    ) -> Verdict:
         scopes = FrozenList(each.scope for each in definitions)
         given.record(scopes)
         if "lib.py::g" in scopes:
@@ -1497,7 +1505,7 @@ def charged_file(path: str) -> bool:
 def finding_once(
     _: Context,
     *,
-    selected: Sequence[str],
+    selected: ReadableSequence[str],
     finding: Finding,
 ) -> Verdict:
     assert not selected

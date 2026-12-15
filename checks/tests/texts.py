@@ -1,5 +1,3 @@
-lazy from collections.abc import Mapping, Sequence
-
 from standards_testkit.helpers import ok
 from std.result import Result
 lazy from std.schema import Malformed
@@ -8,6 +6,7 @@ from checks.base.globs import Glob, parse_glob
 from checks.base.schema import EMPTY_MAPPING
 from checks.rules.repository import workflows
 from checks.runtime import schemas
+lazy from checks.base.collections import ReadableMapping, ReadableSequence
 lazy from checks.base.exceptions import Exceptions
 lazy from checks.base.schema import Records, Wanted
 lazy from checks.base.values import Outcome
@@ -19,7 +18,7 @@ def glob(text: str) -> Glob:
     return found
 
 
-def known(wanted: Sequence[Wanted]) -> Records:
+def known(wanted: ReadableSequence[Wanted]) -> Records:
     return schemas.known(schemas.DECODERS, wanted=wanted)
 
 
@@ -30,7 +29,7 @@ def staged(want: schemas.Want) -> Records:
 def workflows_result(
     errors: str,
     exceptions: Exceptions,
-    files: Mapping[str, str] | None = None,
+    files: ReadableMapping[str, str] | None = None,
 ) -> Result[Outcome, Malformed]:
     given = files or EMPTY_MAPPING
     return workflows.run(
@@ -44,6 +43,6 @@ def workflows_result(
 def workflows_run(
     errors: str,
     exceptions: Exceptions,
-    files: Mapping[str, str] | None = None,
+    files: ReadableMapping[str, str] | None = None,
 ) -> Outcome:
     return ok(workflows_result(errors, exceptions, files))

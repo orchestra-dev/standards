@@ -2,7 +2,6 @@ from dataclasses import asdict, replace
 from json import dumps
 from pathlib import PurePosixPath
 from typing import Final
-lazy from collections.abc import Sequence
 
 import pytest
 from standards_testkit.fakes import Spy
@@ -27,6 +26,7 @@ from checks.runtime.stream import (
     check_line,
     emit,
 )
+lazy from checks.base.collections import ReadableSequence
 
 SKIPPED: Final = (
     '{"language":"rust","kind":"check","check":"unused-dependencies",'
@@ -50,7 +50,7 @@ def check(status: Status, *findings: Finding) -> CheckLine:
             fix="install cargo-machete",
         ),
         logged=None,
-        findings=findings,
+        findings=FrozenList(findings),
     )
 
 
@@ -60,7 +60,9 @@ def compact(record: CheckLine) -> str:
 
 def test_a_check_result_is_the_json_line_of_the_decision() -> None:
     assert compact(check("skipped")) == SKIPPED
-    assert compact(decode_json(SKIPPED, schema=CheckLine)) == SKIPPED
+    decoded = decode_json(SKIPPED, schema=CheckLine)
+    assert compact(decoded) == SKIPPED
+    assert isinstance(decoded.findings, FrozenList)
 
 
 def test_a_judged_result_writes_its_status_and_reason_as_the_line() -> None:
@@ -77,7 +79,7 @@ def test_a_judged_result_writes_its_status_and_reason_as_the_line() -> None:
                 ),
             ),
         ),
-        findings=(),
+        findings=FrozenList(),
     )
     assert compact(check_line(judged)) == SKIPPED
 
@@ -151,14 +153,16 @@ def test_a_run_result_closes_the_stream_as_the_decision_writes_it() -> None:
         written.record,
         record=RunResult(
             status="passed",
-            errors=(),
+            errors=FrozenList(),
             logs="/logs/run",
             indexing=Indexing(refreshes=2, seconds=3.5),
         ),
     )
     emit(written.record, record=check("skipped"))
     assert written.seen() == (line, f"{SKIPPED}\n")
-    assert decode_json(line, schema=RunResult).record == "run"
+    decoded = decode_json(line, schema=RunResult)
+    assert decoded.record == "run"
+    assert isinstance(decoded.errors, FrozenList)
 
 
 @pytest.mark.parametrize(
@@ -173,8 +177,8 @@ def test_a_run_result_closes_the_stream_as_the_decision_writes_it() -> None:
     )),
 )
 def test_the_run_fails_on_a_failed_or_unproven_check_and_errs_on_an_error(
-    statuses: Sequence[Status],
-    errors: Sequence[str],
+    statuses: ReadableSequence[Status],
+    errors: ReadableSequence[str],
     status: str,
     code: int,
 ) -> None:

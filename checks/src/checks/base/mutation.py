@@ -1,10 +1,15 @@
-from collections import Counter
 from typing import Literal, final
-lazy from collections.abc import Callable, Mapping, Sequence
+lazy from collections.abc import Callable, Iterable
 
-from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    FrozenOrderedSet,
+    tally,
+)
 from std.record import record
 
+lazy from checks.base.collections import ReadableMapping
 lazy from checks.base.values import Finding
 
 type Fate = Literal["killed", "survived", "uncovered"]
@@ -24,8 +29,8 @@ class Tally:
         )
 
 
-def tallied(fates: Sequence[Fate]) -> Tally:
-    counts = FrozenOrderedDict.of(Counter(fates))
+def tallied(fates: Iterable[Fate]) -> Tally:
+    counts = tally(fates)
     return Tally(
         killed=counts.get("killed", 0),
         survived=counts.get("survived", 0),
@@ -49,7 +54,7 @@ class KilledBy:
 
 
 type Observation = KilledBy | Finding
-type ObserveMutations = Callable[[Mapping[str, Observation]], None]
+type ObserveMutations = Callable[[ReadableMapping[str, Observation]], None]
 
 
 @final
@@ -69,7 +74,7 @@ class MutationPlan:
     recorded: RecordedCoverage | None = None
 
 
-type EffectiveCoverage = Mapping[str, Sequence[str]]
+type EffectiveCoverage = FrozenOrderedDict[str, FrozenList[str]]
 
 
 @final

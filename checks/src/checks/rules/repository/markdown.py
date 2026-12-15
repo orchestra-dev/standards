@@ -1,6 +1,5 @@
 from pathlib import PurePosixPath
 from typing import Final, final
-lazy from collections.abc import Mapping
 
 from std.collections import FrozenList, FrozenOrderedDict
 from std.record import record
@@ -10,6 +9,7 @@ from checks.base.guidance import SKILLS
 from checks.base.stale import reported
 from checks.base.values import Finding
 from checks.rules.docs.doc_links import is_markdown
+lazy from checks.base.collections import ReadableMapping
 lazy from checks.base.values import Outcome
 
 BUDGETS: Final = FrozenOrderedDict[str, int]((
@@ -69,7 +69,7 @@ def judged(path: PurePosixPath, *, specs: Specs | None) -> bool:
 
 
 def budgeted(
-    texts: Mapping[PurePosixPath, str],
+    texts: ReadableMapping[PurePosixPath, str],
     *,
     prefix: PurePosixPath,
     specs: Specs | None,

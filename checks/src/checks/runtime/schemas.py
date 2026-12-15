@@ -1,6 +1,6 @@
 from functools import partial
 from typing import Final, Literal, Protocol, assert_never
-lazy from collections.abc import Callable, Sequence
+lazy from collections.abc import Callable, Iterable
 
 from std.collections import FrozenOrderedDict
 from std.decode import decoded_json, decoded_toml
@@ -37,7 +37,7 @@ type Decoders = FrozenOrderedDict[str, Decode[object]]
 
 
 class Want(Protocol):
-    def __call__(self, *, records: Records) -> Sequence[Wanted]: ...
+    def __call__(self, *, records: Records) -> Iterable[Wanted]: ...
 
 
 def _read_as[P](
@@ -126,7 +126,9 @@ DECODERS: Final[Decoders] = FrozenOrderedDict((
     declared(EXCEPTION_DOCUMENT, decode=decode_exceptions),
     declared(
         JSON_TABLE,
-        decode=unconverted("json", payload=dict[str, JsonValue]),
+        decode=payload(
+            "json", payload=dict[str, JsonValue], into=FrozenOrderedDict.of
+        ),
     ),
     declared(
         RULE_DEFINITION,
@@ -158,7 +160,7 @@ def decode(decoders: Decoders, *, wanted: Wanted) -> object:
 def decoded(
     decoders: Decoders,
     *,
-    wanted: Sequence[Wanted],
+    wanted: Iterable[Wanted],
     held: Records,
 ) -> Records:
     return held | FrozenOrderedDict(
@@ -168,7 +170,7 @@ def decoded(
     )
 
 
-def known(decoders: Decoders, *, wanted: Sequence[Wanted]) -> Records:
+def known(decoders: Decoders, *, wanted: Iterable[Wanted]) -> Records:
     return decoded(decoders, wanted=wanted, held=FrozenOrderedDict())
 
 

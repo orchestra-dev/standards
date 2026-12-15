@@ -9,6 +9,7 @@ from std.collections import FrozenList, FrozenOrderedSet
 from std.record import record
 from std.result import Err, Result
 from std.schema import Malformed
+lazy from std.collections import OrderedSequence
 
 from checks.base.values import Outcome, summarized
 from checks.plan.command_checks import (
@@ -114,7 +115,7 @@ def language_problems(
     yield f"{where} has no known language; fix: set `language` to {names}"
 
 
-def names(value: FrozenList[str] | None) -> bool:
+def names(value: OrderedSequence[str] | None) -> bool:
     found = texts(value)
     return found is not None and all(NAME.fullmatch(name) for name in found)
 

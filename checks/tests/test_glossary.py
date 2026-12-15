@@ -1,6 +1,5 @@
 from pathlib import PurePosixPath
 from typing import Final
-lazy from collections.abc import Mapping, Sequence
 
 import pytest
 from markdown_it import MarkdownIt
@@ -8,6 +7,7 @@ from std.collections import FrozenList, FrozenOrderedDict
 
 from checks.rules.docs.doc_links import scope_of
 from checks.rules.docs.glossary import documents, markdown_parts, run
+lazy from checks.base.collections import ReadableMapping, ReadableSequence
 lazy from checks.base.values import Outcome
 
 GLOSSARY: Final = (
@@ -31,7 +31,9 @@ FILES: Final = (
 COMMAND: Final = "docs/"
 
 
-def keyed(texts: Mapping[str, str]) -> FrozenOrderedDict[PurePosixPath, str]:
+def keyed(
+    texts: ReadableMapping[str, str],
+) -> FrozenOrderedDict[PurePosixPath, str]:
     return FrozenOrderedDict(
         (PurePosixPath(path), text) for path, text in texts.items()
     )
@@ -39,14 +41,16 @@ def keyed(texts: Mapping[str, str]) -> FrozenOrderedDict[PurePosixPath, str]:
 
 def checked(
     prefix: str,
-    texts: Mapping[str, str],
+    texts: ReadableMapping[str, str],
     *,
-    files: Sequence[str] = FILES,
+    files: ReadableSequence[str] = FILES,
 ) -> Outcome:
     return run(scope_of(files, prefix=prefix), texts=keyed(texts))
 
 
-def inputs(markdown: str = "", svg: str = "<svg/>") -> Mapping[str, str]:
+def inputs(
+    markdown: str = "", svg: str = "<svg/>"
+) -> ReadableMapping[str, str]:
     return FrozenOrderedDict.of({
         "GLOSSARY.md": GLOSSARY,
         "docs/guide.md": markdown,
@@ -350,7 +354,7 @@ def test_docs_pass_without_a_glossary_or_without_avoided_terms() -> None:
 )
 def test_svg_labels_are_whole_text_elements(
     svg: str,
-    found: Sequence[str],
+    found: ReadableSequence[str],
 ) -> None:
     assert checked(COMMAND, inputs(svg=svg)).lines == found
 
@@ -391,7 +395,7 @@ SVG_NAME: Final = "figure.svg"
 )
 def test_separately_positioned_tspans_end_a_word(
     svg: str,
-    found: Sequence[str],
+    found: ReadableSequence[str],
 ) -> None:
     assert flagged(svg, name=SVG_NAME) == found
 

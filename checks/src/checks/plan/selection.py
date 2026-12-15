@@ -1,6 +1,6 @@
 from dataclasses import field, replace
 from typing import Final, Literal, assert_never, final
-lazy from collections.abc import Mapping, Sequence
+lazy from collections.abc import Iterable
 
 from std.collections import FrozenList, FrozenOrderedSet
 from std.record import record
@@ -28,6 +28,7 @@ from checks.plan.results import (
     Recorded,
     Unproven,
 )
+lazy from checks.base.collections import ReadableMapping, ReadableSequence
 lazy from checks.plan.units import Keyed, Standing
 
 type Mode = Literal["run", "verify", "mutate"]
@@ -126,7 +127,7 @@ def chosen(selection: Selection, *, check: Check) -> bool:
 def chosen_command_checks(
     selection: Selection,
     *,
-    command_checks: Sequence[CommandCheck],
+    command_checks: Iterable[CommandCheck],
 ) -> FrozenList[CommandCheck]:
     return (
         FrozenList(command_checks)
@@ -138,7 +139,7 @@ def chosen_command_checks(
 def chosen_checks(
     selection: Selection,
     *,
-    checks: Sequence[Check],
+    checks: Iterable[Check],
 ) -> FrozenList[Check]:
     return FrozenList(
         check for check in checks if chosen(selection, check=check)
@@ -149,7 +150,7 @@ def selection_errors(
     selection: Selection,
     *,
     project: Project,
-    checks: Sequence[Check],
+    checks: Iterable[Check],
 ) -> FrozenList[str]:
     offered = FrozenList(check.name for check in checks)
     return FrozenList((
@@ -180,7 +181,7 @@ def action(selection: Selection, *, standing: Standing | None) -> Action:
 def scoped_units(
     selection: Selection,
     *,
-    standings: Sequence[Standing] | None,
+    standings: Iterable[Standing] | None,
 ) -> FrozenList[Scoped]:
     if standings is None:
         return FrozenList((
@@ -201,7 +202,7 @@ def scoped_units(
     )
 
 
-def running(scopes: Sequence[Scoped]) -> FrozenList[Scoped]:
+def running(scopes: Iterable[Scoped]) -> FrozenList[Scoped]:
     return FrozenList(scoped for scoped in scopes if scoped.action == "run")
 
 
@@ -275,7 +276,7 @@ def settled_checks(
     *,
     kind: Kind,
     name: str,
-    scopes: Sequence[Scoped],
+    scopes: Iterable[Scoped],
 ) -> FrozenList[CheckResult]:
     return FrozenList(
         settled_result(
@@ -315,7 +316,7 @@ def planned_check(
     selection: Selection,
     *,
     project: Project,
-    standings: Sequence[Standing] | None,
+    standings: Iterable[Standing] | None,
     check: Check,
 ) -> Planned[Check]:
     if isinstance(check.run, Verdict):
@@ -337,7 +338,7 @@ def planned_command_check(
     selection: Selection,
     *,
     project: Project,
-    standings: Sequence[Standing] | None,
+    standings: Iterable[Standing] | None,
     check: CommandCheck,
 ) -> Planned[CommandCheck]:
     scopes = scoped_units(selection, standings=standings)
@@ -363,7 +364,7 @@ def fix_of(reason: Reason | None) -> str:
 
 
 def results_of(
-    planned: Sequence[Planned[Check] | Planned[CommandCheck]],
+    planned: Iterable[Planned[Check] | Planned[CommandCheck]],
 ) -> FrozenList[CheckResult]:
     return FrozenList(result for check in planned for result in check.results)
 
@@ -379,7 +380,7 @@ def failed_reason(decision: Decision) -> FrozenList[Reason | None]:
 
 
 def undecided(
-    planned: Sequence[Planned[Check] | Planned[CommandCheck]],
+    planned: Iterable[Planned[Check] | Planned[CommandCheck]],
 ) -> FrozenList[str]:
     return FrozenList(
         (
@@ -419,10 +420,10 @@ def unproven(
 
 
 def standings_for(
-    standings: Mapping[str, Sequence[Standing]] | None,
+    standings: ReadableMapping[str, ReadableSequence[Standing]] | None,
     *,
     name: str,
-) -> Sequence[Standing] | None:
+) -> ReadableSequence[Standing] | None:
     return standings.get(name, ()) if standings is not None else None
 
 
@@ -430,8 +431,8 @@ def plan(
     selection: Selection,
     *,
     project: Project,
-    checks: Sequence[Check],
-    standings: Mapping[str, Sequence[Standing]] | None,
+    checks: ReadableSequence[Check],
+    standings: ReadableMapping[str, ReadableSequence[Standing]] | None,
 ) -> Plan:
     errors = selection_errors(selection, project=project, checks=checks)
     if errors:

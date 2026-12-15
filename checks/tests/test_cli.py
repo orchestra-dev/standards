@@ -4,7 +4,6 @@ from pathlib import Path
 from sys import executable
 from time import sleep
 from typing import Final, Unpack
-lazy from collections.abc import Sequence
 
 import pytest
 from standards_testkit.helpers import GIT, decode_json, entry
@@ -31,6 +30,7 @@ from checks.runtime.git import git
 from checks.runtime.pool import PAUSE
 from checks.runtime.process import SUBPROCESSES, run
 from checks.runtime.stream import CheckLine, RunResult
+lazy from checks.base.collections import ReadableSequence
 lazy from checks.runtime.package import Project
 
 TIDY: Final = "tidy\n"
@@ -57,7 +57,7 @@ KNOWN: Final = FrozenOrderedDict.of({
 def test_any_other_command_is_refused_with_the_usage(
     tmp_path: Path,
     capsys: pytest.CaptureFixture[str],
-    arguments: Sequence[str],
+    arguments: ReadableSequence[str],
 ) -> None:
     with pytest.raises(SystemExit) as exit_info:
         _ = commanded(shell(tmp_path), given=arguments)

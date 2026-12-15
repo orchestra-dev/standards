@@ -2,14 +2,7 @@ from dataclasses import replace
 from hashlib import sha256
 from pathlib import Path, PurePosixPath
 from typing import Final, assert_never, final
-lazy from collections.abc import (
-    Callable,
-    Container,
-    Iterable,
-    Iterator,
-    Mapping,
-    Sequence,
-)
+lazy from collections.abc import Callable, Iterable, Iterator
 
 from librarian.core import selection
 from librarian.core.holds import Aspect, Commit, Read, read_digests, unit_key
@@ -77,6 +70,7 @@ lazy from librarian.core.selection import Selection
 lazy from librarian.core.symbols import Symbol, SymbolKind
 lazy from librarian.core.tree import FileTree, InvalidPath
 lazy from librarian.core.units import Reach, Rule, Subject
+lazy from std.collections import OrderedMapping, OrderedSequence
 
 from checks.base import values
 from checks.plan import declaration
@@ -95,6 +89,10 @@ from checks.plan.units import (
     PerTest,
     Standing,
     named,
+)
+lazy from checks.base.collections import (
+    Membership,
+    ReadableSequence,
 )
 lazy from checks.base.sides import Side
 lazy from checks.plan.declaration import Checker
@@ -236,7 +234,7 @@ def named_by(file: Path, *, home: Path) -> str:
     )
 
 
-def shipped_digest(paths: Sequence[str], *, home: Path) -> str:
+def shipped_digest(paths: Iterable[str], *, home: Path) -> str:
     inside = home.resolve()
     lines = (
         f"{named_by(file, home=inside)} {sha256(file.read_bytes()).hexdigest()}"
@@ -247,9 +245,9 @@ def shipped_digest(paths: Sequence[str], *, home: Path) -> str:
 
 
 def version_of(
-    pins: Mapping[str, str],
+    pins: OrderedMapping[str, str],
     *,
-    shipped: Sequence[str],
+    shipped: ReadableSequence[str],
     home: Path,
     outside: str | None,
 ) -> str:
@@ -342,7 +340,7 @@ def config_selection(
 
 
 def settings_of(
-    config: Sequence[Config],
+    config: Iterable[Config],
     *,
     part: Part,
     tree: FileTree,
@@ -474,10 +472,10 @@ type By = Callable[[str], Checking | None]
 
 
 def mutants_in(
-    files: Sequence[File],
+    files: Iterable[File],
     *,
     keys: Keys,
-    kinds: Container[SymbolKind],
+    kinds: Membership[SymbolKind],
 ) -> FrozenList[Subject]:
     return FrozenList(
         Mutant(symbol=symbol, mutation=EveryMutation())
@@ -493,7 +491,7 @@ def mutated(
     *,
     checking: Checking,
     growing: Growing,
-    files: Sequence[File],
+    files: OrderedSequence[File],
 ) -> FrozenList[Grown] | Unknown:
     keys, part = growing.keys, growing.part
     match growing.by(grain.by):
@@ -663,7 +661,7 @@ def files_of(
 def subjects_of(
     grain: PerFile | PerPart | PerCase | PerTest,
     *,
-    files: Sequence[File],
+    files: OrderedSequence[File],
     growing: Growing,
 ) -> FrozenList[Subject]:
     match grain:
@@ -734,7 +732,7 @@ class Batch:
     unknown: FrozenList[str]
 
 
-def units_of(found: Sequence[Grown]) -> FrozenList[Unit]:
+def units_of(found: Iterable[Grown]) -> FrozenList[Unit]:
     return FrozenList(
         Unit(check=check, subject=each.subject)
         for each in found
@@ -742,7 +740,7 @@ def units_of(found: Sequence[Grown]) -> FrozenList[Unit]:
     )
 
 
-def keyed_of(each: Grown, *, keys: Mapping[Unit, object]) -> Keyed:
+def keyed_of[V](each: Grown, *, keys: OrderedMapping[Unit, V]) -> Keyed:
     found = FrozenOrderedDict(
         (unit, key)
         for unit in units_of((each,))
@@ -779,7 +777,7 @@ def command_keys(
     )
 
 
-def keyed(checkings: Sequence[Checking], *, growing: Growing) -> Batch:
+def keyed(checkings: Iterable[Checking], *, growing: Growing) -> Batch:
     found = FrozenOrderedDict(
         (checking.check, grown(checking, growing=growing))
         for checking in checkings
@@ -815,7 +813,7 @@ def keyed(checkings: Sequence[Checking], *, growing: Growing) -> Batch:
     )
 
 
-def agreed(keyed: Keyed, *, noted: Mapping[Key, object]) -> Outcome | None:
+def agreed[V](keyed: Keyed, *, noted: OrderedMapping[Key, V]) -> Outcome | None:
     found = FrozenList(noted.get(key) for key in keyed.keys.values())
     outcomes = FrozenList(
         each.outcome for each in found if isinstance(each, Observed)
@@ -828,7 +826,9 @@ def agreed(keyed: Keyed, *, noted: Mapping[Key, object]) -> Outcome | None:
     )
 
 
-def standings(keyed: Sequence[Keyed], *, keys: Keys) -> FrozenList[Standing]:
+def standings(
+    keyed: OrderedSequence[Keyed], *, keys: Keys
+) -> FrozenList[Standing]:
     noted = keys.outcomes(
         FrozenOrderedSet(key for each in keyed for key in each.keys.values()),
     )
@@ -967,7 +967,7 @@ def placed(
 
 
 def by_place(
-    found: Sequence[tuple[values.Finding, Sequence[str]]],
+    found: OrderedSequence[tuple[values.Finding, OrderedSequence[str]]],
 ) -> FrozenOrderedDict[str, FrozenList[values.Finding]] | None:
     if any(not where for _, where in found):
         return None
@@ -988,7 +988,7 @@ UNPLACED: Final = values.Reason(
 def charged(
     ran: Observing,
     *,
-    found: Mapping[str, Sequence[values.Finding]],
+    found: OrderedMapping[str, FrozenList[values.Finding]],
 ) -> values.Verdict:
     verdict = ran.verdict
     return replace(
@@ -1033,7 +1033,7 @@ def attributed(ran: Observing, *, keys: Keys, part: Part) -> values.Verdict:
 
 
 def outcome_of(
-    findings: Sequence[values.Finding],
+    findings: OrderedSequence[values.Finding],
     *,
     part: Part,
 ) -> Outcome | None:
@@ -1050,7 +1050,7 @@ def settled(
     ran: Observing,
     *,
     part: Part,
-    found: Mapping[str, Sequence[values.Finding]],
+    found: OrderedMapping[str, FrozenList[values.Finding]],
 ) -> Iterator[tuple[Keyed, Outcome | None]]:
     before = FrozenOrderedDict((each.scope, each.keys) for each in ran.ran)
     own = FrozenOrderedSet(place_of(each) for each in ran.ran)
@@ -1064,7 +1064,7 @@ def settled(
                 each,
                 Passed()
                 if place in ran.verdict.passed
-                else outcome_of(found.get(place, ()), part=part),
+                else outcome_of(found.get(place, FrozenList()), part=part),
             )
 
 
@@ -1086,7 +1086,7 @@ def observed(
 
 
 def observe(
-    outcomes: Mapping[Keyed, Outcome],
+    outcomes: OrderedMapping[Keyed, Outcome],
     *,
     keys: Keys,
     commit: str,

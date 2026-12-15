@@ -1,8 +1,8 @@
 from typing import Final, Literal, final
-lazy from collections.abc import Mapping
 
 from std.collections import FrozenList, FrozenOrderedDict
 from std.record import record
+lazy from std.collections import OrderedMapping
 
 from checks.base.values import any_match
 
@@ -36,7 +36,7 @@ class Files:
         return "tests" if any_match(path, globs=tests_of(self)) else "sources"
 
 
-type Languages = Mapping[Language, Files]
+type Languages = OrderedMapping[Language, Files]
 
 
 def is_data(path: str) -> bool:

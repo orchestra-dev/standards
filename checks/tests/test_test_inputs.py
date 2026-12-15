@@ -5,15 +5,16 @@ from typing import Final, final
 lazy from typing import Literal
 
 import pytest
-from checks.plan.parts import load
-from checks.plan.selection import Selection
-from checks.runtime.runner import run
-from checks.runtime.schemas import decode_parts
 from standards_testkit.fakes import Told, check
 from standards_testkit.runner import FakeLanguage, host, indexed, started, told
 from std.collections import FrozenList, FrozenOrderedDict
 from std.record import record
-lazy from checks.base.collections import ReadableMapping
+lazy from std.collections import OrderedMapping
+
+from checks.plan.parts import load
+from checks.plan.selection import Selection
+from checks.runtime.runner import run
+from checks.runtime.schemas import decode_parts
 
 NATIVE: Final = FakeLanguage(
     declared=FrozenList((check("lint"), check("test")))
@@ -56,7 +57,7 @@ def test_part_rejects_invalid_test_input_names(key: str, value: str) -> None:
 
 
 def exercised(
-    work: Path, *, selection: Selection, environment: ReadableMapping[str, str]
+    work: Path, *, selection: Selection, environment: OrderedMapping[str, str]
 ) -> Told:
     given = started(
         work, fake=NATIVE, selection=selection, environment=environment

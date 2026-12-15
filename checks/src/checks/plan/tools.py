@@ -1,11 +1,11 @@
 from re import escape, search
 from typing import Final, final
-lazy from collections.abc import Mapping, Sequence
 
 from std.collections import FrozenList, FrozenOrderedSet
 from std.record import record
 
 from checks.base.pins import PinName, Pins
+lazy from checks.base.collections import ReadableMapping, ReadableSequence
 lazy from checks.plan.selection import Mode
 
 PLACEHOLDER: Final = "{}"
@@ -30,7 +30,7 @@ class Tool:
     install: str
 
 
-def probed(mode: Mode, *, tools: Sequence[Tool]) -> FrozenList[Tool]:
+def probed(mode: Mode, *, tools: ReadableSequence[Tool]) -> FrozenList[Tool]:
     match mode:
         case "verify":
             return FrozenList()
@@ -73,7 +73,7 @@ def mismatch(
 
 
 def cache_parts(
-    variables: Mapping[str, str],
+    variables: ReadableMapping[str, str],
     *,
     home: str,
     windows: bool,

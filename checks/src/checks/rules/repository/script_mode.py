@@ -2,7 +2,7 @@ from fnmatch import fnmatchcase
 from pathlib import PurePosixPath
 from shlex import quote
 from typing import Final, final
-lazy from collections.abc import Mapping, Sequence
+lazy from collections.abc import Iterable
 
 from std.collections import (
     FrozenList,
@@ -16,6 +16,7 @@ from checks.base import ast_grep, values
 from checks.base.exceptions import MODE, SHELL_SCRIPT, YAML_CONFIG
 from checks.base.items import UNNAMED
 from checks.base.stale import Finding, reported, stale_exceptions
+lazy from checks.base.collections import ReadableMapping
 lazy from checks.base.exceptions import Exceptions, Issue
 lazy from checks.base.git_index import File
 lazy from checks.base.values import Outcome
@@ -50,7 +51,7 @@ SHELLS: Final = FrozenOrderedSet((
 
 
 def violations(
-    files: Sequence[File],
+    files: Iterable[File],
     *,
     scripts: OrderedSet[str],
 ) -> FrozenOrderedSet[str]:
@@ -85,9 +86,9 @@ def runs_in_shell(shebang: str) -> bool:
 
 
 def shell_scripts(
-    files: Sequence[File],
+    files: Iterable[File],
     *,
-    shebangs: Mapping[str, str],
+    shebangs: ReadableMapping[str, str],
 ) -> FrozenOrderedSet[str]:
     shebanged = FrozenOrderedSet(
         path for path, shebang in shebangs.items() if runs_in_shell(shebang)
@@ -120,7 +121,7 @@ YAML_ADVICE: Final = (
 )
 
 
-def yaml_files(files: Sequence[File]) -> FrozenOrderedSet[str]:
+def yaml_files(files: Iterable[File]) -> FrozenOrderedSet[str]:
     paths = FrozenList(PurePosixPath(file.path) for file in files)
     configs = FrozenOrderedSet(
         path.parent for path in paths if path.name in ast_grep.CONFIGS

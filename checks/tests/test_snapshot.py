@@ -2,7 +2,6 @@ from dataclasses import replace
 from os import fsdecode, fsencode
 from pathlib import Path
 from typing import Final, final
-lazy from collections.abc import Sequence
 
 import pytest
 from standards_testkit.helpers import GIT, NO_REPOSITORY, ok
@@ -22,6 +21,7 @@ from checks.base.git_index import (
 from checks.plan.declaration import Invocation
 from checks.runtime.git import scripts, snapshot, tracks_modes
 from checks.runtime.process import run, started
+lazy from checks.base.collections import ReadableSequence
 lazy from checks.runtime.process import ProcessResult
 
 SCRIPT: Final = "#!/bin/sh\necho ran\n"
@@ -210,15 +210,15 @@ def names(text: bytes) -> FrozenList[str]:
     return FrozenList(path for path in text.decode().split("\0") if path)
 
 
-def paths(entries: Sequence[Entry]) -> FrozenList[str]:
+def paths(entries: ReadableSequence[Entry]) -> FrozenList[str]:
     return FrozenList(entry.path for entry in entries)
 
 
-def at(entries: Sequence[Entry], path: str) -> Entry:
+def at(entries: ReadableSequence[Entry], path: str) -> Entry:
     return next(entry for entry in entries if entry.path == path)
 
 
-def records(entries: Sequence[Entry]) -> bytes:
+def records(entries: ReadableSequence[Entry]) -> bytes:
     return b"".join(
         b"%s %s %d\t%s\0"
         % (

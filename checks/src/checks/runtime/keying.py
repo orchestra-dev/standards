@@ -3,11 +3,11 @@ from json import dumps
 from pathlib import Path
 from stat import S_ISDIR, S_ISREG
 from typing import NamedTuple, final
-lazy from collections.abc import Sequence
 
 from std.collections import FrozenList, FrozenOrderedSet
 from std.record import record
 from std.result import Err, Ok, Result, collected
+lazy from std.collections import OrderedSequence
 
 from checks.plan.command_checks import CHECKS_TOML, load, nameable
 from checks.plan.declaration import Context
@@ -58,7 +58,7 @@ class Input(NamedTuple):
     value: str
 
 
-def input_digest(entries: Sequence[Input]) -> str:
+def input_digest(entries: OrderedSequence[Input]) -> str:
     return sha256(dumps(entries, separators=(",", ":")).encode()).hexdigest()
 
 

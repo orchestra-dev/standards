@@ -13,6 +13,8 @@ class ReadableCollection[T](Protocol):
 
 
 class ReadableSequence[T](ReadableCollection[T], Protocol):
+    def __contains__(self, value: object, /) -> bool: ...
+
     @overload
     def __getitem__(self, index: int, /) -> T: ...
     @overload

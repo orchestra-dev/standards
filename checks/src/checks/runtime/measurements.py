@@ -2,11 +2,11 @@ from json import dumps
 from os import getpid
 from pathlib import Path
 from time import time_ns
-lazy from collections.abc import Mapping
 
 from std.collections import FrozenList, FrozenOrderedDict
 from std.result import Ok
 from std.telemetry import TELEMETRY
+lazy from std.collections import OrderedMapping
 lazy from std.result import Result
 lazy from std.schema import JsonValue
 
@@ -18,7 +18,7 @@ lazy from checks.runtime.package import Run
 
 def resource(
     run: Run, *, repo: Result[Repository, GitFailure]
-) -> Mapping[str, str]:
+) -> FrozenOrderedDict[str, str]:
     project = Path(run.project)
     if isinstance(repo, Ok):
         root = Path(top(repo.value))
@@ -36,7 +36,9 @@ def resource(
     })
 
 
-def point(count: int, *, attributes: Mapping[str, str], at: int) -> JsonValue:
+def point(
+    count: int, *, attributes: OrderedMapping[str, str], at: int
+) -> JsonValue:
     return FrozenOrderedDict[str, JsonValue].of({
         "asInt": str(count),
         "timeUnixNano": str(at),
@@ -54,7 +56,7 @@ def write(
     run: Run,
     *,
     repo: Result[Repository, GitFailure],
-    survivors: Mapping[str, int],
+    survivors: OrderedMapping[str, int],
 ) -> None:
     attributes = resource(run, repo=repo)
     at = time_ns()

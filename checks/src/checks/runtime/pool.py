@@ -5,18 +5,19 @@ from itertools import chain, islice
 from os import O_CREAT, O_RDWR, close, process_cpu_count
 from time import sleep
 from typing import Final
-lazy from collections.abc import Callable, Generator, Mapping, Sequence
+lazy from collections.abc import Callable, Generator, Iterable
 lazy from pathlib import Path
 
 from std.collections import FrozenList
 
 from checks.runtime.cache import cache_root
+lazy from checks.base.collections import ReadableMapping
 
 FOLDER: Final = "slots"
 PAUSE: Final = 0.1
 
 
-def slots(environment: Mapping[str, str]) -> Path:
+def slots(environment: ReadableMapping[str, str]) -> Path:
     return cache_root(environment) / FOLDER
 
 
@@ -34,7 +35,7 @@ def held(path: Path) -> FrozenList[int]:
     return FrozenList((descriptor,))
 
 
-def taken(paths: Sequence[Path], *, wanted: int) -> Sequence[int]:
+def taken(paths: Iterable[Path], *, wanted: int) -> FrozenList[int]:
     return FrozenList(
         islice(chain.from_iterable(held(path) for path in paths), wanted),
     )

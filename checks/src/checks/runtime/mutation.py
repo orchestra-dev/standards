@@ -3,7 +3,7 @@ from functools import partial
 from hashlib import sha256
 from pathlib import PurePosixPath
 from typing import Literal, final
-lazy from collections.abc import Iterable, Mapping, Sequence
+lazy from collections.abc import Iterable
 
 from librarian.core.collection import collected_file
 from librarian.core.holds import Commit, unit_key
@@ -17,10 +17,12 @@ from std.result import Ok
 lazy from librarian.core.keys import Part
 lazy from librarian.core.units import Check
 lazy from librarian.shell.interfaces.library import Keys
+lazy from std.collections import OrderedMapping, OrderedSequence
 
 from checks.base.mutation import KilledBy, MutationPlan
 from checks.runtime.mutation_coverage import candidate_coverage
 from checks.runtime.units import stored, test_cases, test_id, tracked, within
+lazy from checks.base.collections import ReadableMapping
 lazy from checks.base.git_index import Taken
 lazy from checks.base.mutation import (
     Candidate,
@@ -33,7 +35,7 @@ lazy from checks.runtime.units import Opened
 
 
 def exact_in(
-    unit: Unit, *, subject: Mutant, ordered: Sequence[Candidate]
+    unit: Unit, *, subject: Mutant, ordered: OrderedSequence[Candidate]
 ) -> FrozenList[tuple[str, Unit]]:
     names = FrozenOrderedDict(
         (index, each.key) for index, each in enumerate(ordered)
@@ -53,7 +55,7 @@ def exact_in(
 
 
 def exact_scope(
-    scope: Keyed, *, ordered: Sequence[Candidate]
+    scope: Keyed, *, ordered: OrderedSequence[Candidate]
 ) -> FrozenList[tuple[str, Unit]]:
     return FrozenList(
         entry
@@ -64,7 +66,7 @@ def exact_scope(
 
 
 def exact_units(
-    candidates: Sequence[Candidate], *, scopes: Iterable[Keyed]
+    candidates: OrderedSequence[Candidate], *, scopes: Iterable[Keyed]
 ) -> FrozenOrderedDict[str, Unit]:
     return FrozenOrderedDict(
         entry
@@ -129,7 +131,7 @@ def invocation_key(key: Key, *, execution: str) -> Key:
     )
 
 
-def member_key(key: Key, *, selectors: Sequence[str]) -> Key:
+def member_key(key: Key, *, selectors: Iterable[str]) -> Key:
     return Key(
         sha256(
             "\0".join(("mutation-membership", key, *selectors)).encode()
@@ -140,7 +142,7 @@ def member_key(key: Key, *, selectors: Sequence[str]) -> Key:
 def covered_keys(
     known: MutantKeys,
     *,
-    selectors: Sequence[str] | None,
+    selectors: Iterable[str] | None,
     execution: str,
     part: Part,
 ) -> CoveredKeys:
@@ -200,10 +202,10 @@ def observed_fate(
 
 
 def mutation_observed(
-    report: Mapping[str, Observation],
+    report: ReadableMapping[str, Observation],
     *,
     part: Part,
-    keyed: Mapping[str, CoveredKeys],
+    keyed: OrderedMapping[str, CoveredKeys],
 ) -> FrozenOrderedDict[MutantKeys, Killed | Survived]:
     return FrozenOrderedDict(
         (known.keyed, fate)
@@ -214,12 +216,12 @@ def mutation_observed(
 
 
 def observe_mutations(
-    observed: Mapping[str, Observation],
+    observed: ReadableMapping[str, Observation],
     *,
     keys: Keys,
     part: Part,
     commit: str,
-    keyed: Mapping[str, CoveredKeys],
+    keyed: OrderedMapping[str, CoveredKeys],
 ) -> None:
     keys.observe_fates(
         mutation_observed(observed, part=part, keyed=keyed),
@@ -228,9 +230,9 @@ def observe_mutations(
 
 
 def kept_mutations(
-    known: Mapping[str, CoveredKeys],
+    known: OrderedMapping[str, CoveredKeys],
     *,
-    units: Mapping[str, Unit],
+    units: OrderedMapping[str, Unit],
     keys: Keys,
 ) -> FrozenOrderedDict[str, Literal["killed", "survived"]]:
     available = FrozenOrderedDict(
@@ -276,12 +278,15 @@ class PlannedMutation:
 
 def selected_members(
     name: str, *, effective: EffectiveCoverage | None
-) -> Sequence[str] | None:
+) -> FrozenList[str] | None:
     return effective.get(name) if effective is not None else None
 
 
 def initially_keyed(
-    units: Mapping[str, Unit], *, library: Opened, selection: MutationSelection
+    units: OrderedMapping[str, Unit],
+    *,
+    library: Opened,
+    selection: MutationSelection,
 ) -> FrozenList[PlannedMutation]:
     keyed = library.keys.mutant_keys(units.values())
     return FrozenList(
@@ -330,7 +335,7 @@ def missing_tests(each: PlannedMutation) -> FrozenList[tuple[Check, str]]:
 
 
 def runtime_tests(
-    planned: Sequence[PlannedMutation], *, library: Opened
+    planned: Iterable[PlannedMutation], *, library: Opened
 ) -> FrozenOrderedDict[tuple[Check, str], Unit]:
     missing = FrozenOrderedSet(
         item for each in planned for item in missing_tests(each)
@@ -371,7 +376,7 @@ class RuntimeEvidence:
 
 
 def runtime_evidence(
-    planned: Sequence[PlannedMutation], *, library: Opened, snapshot: Taken
+    planned: Iterable[PlannedMutation], *, library: Opened, snapshot: Taken
 ) -> RuntimeEvidence | None:
     if not (tests := runtime_tests(planned, library=library)) or not (
         stamp := runtime_snapshot(snapshot)
@@ -439,7 +444,7 @@ def with_runtime_keys(
 
 
 def keyed_mutations(
-    units: Mapping[str, Unit],
+    units: OrderedMapping[str, Unit],
     *,
     library: Opened,
     selection: MutationSelection,
@@ -465,7 +470,7 @@ def plan_mutations(
     *,
     library: Opened,
     commit: str,
-    scopes: Sequence[Keyed],
+    scopes: OrderedSequence[Keyed],
     snapshot: Taken,
 ) -> MutationPlan:
     keys, part = library.keys, library.part
@@ -496,5 +501,5 @@ def plan_mutations(
     )
 
 
-def ignore_observations(_observed: Mapping[str, Observation]) -> None:
+def ignore_observations(_observed: ReadableMapping[str, Observation]) -> None:
     return

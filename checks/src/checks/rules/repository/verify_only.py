@@ -2,11 +2,12 @@ import re
 from pathlib import PurePosixPath
 from re import Pattern
 from typing import Final, final
-lazy from collections.abc import Mapping, Sequence
+lazy from collections.abc import Iterable
 
 from std.collections import FrozenList
 from std.record import record
 
+lazy from checks.base.collections import ReadableMapping
 lazy from checks.rules.repository.run_steps import Workflow, WorkflowJob
 
 RULE: Final = "workflows/verify-only"
@@ -27,7 +28,7 @@ PLACEHOLDER: Final = (
 )
 
 
-def allowed(job: WorkflowJob, *, every: Sequence[str]) -> FrozenList[str]:
+def allowed(job: WorkflowJob, *, every: Iterable[str]) -> FrozenList[str]:
     condition = job.condition
     if condition is False:
         return FrozenList()
@@ -75,7 +76,7 @@ def placeholders(path: str, *, file: Workflow) -> FrozenList[str]:
     )
 
 
-def is_placeholder(job: WorkflowJob, *, every: Sequence[str]) -> bool:
+def is_placeholder(job: WorkflowJob, *, every: Iterable[str]) -> bool:
     return (
         MERGE_GROUP in every
         and not runs(job, command=VERIFY)
@@ -100,7 +101,7 @@ class StepFinding:
     line: str
 
 
-def findings(files: Mapping[str, Workflow]) -> FrozenList[StepFinding]:
+def findings(files: ReadableMapping[str, Workflow]) -> FrozenList[StepFinding]:
     return FrozenList((
         *(
             StepFinding(rule=RULE, path=PurePosixPath(path), line=found)

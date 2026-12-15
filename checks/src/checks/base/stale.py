@@ -1,7 +1,7 @@
 from dataclasses import replace
 from pathlib import PurePosixPath
 from typing import Final, final
-lazy from collections.abc import Iterator, Sequence
+lazy from collections.abc import Iterable, Iterator
 
 from std.collections import FrozenList
 from std.record import record
@@ -16,6 +16,7 @@ from checks.base.exceptions import (
 )
 from checks.base.items import listed
 from checks.base.values import Outcome, summarized
+lazy from checks.base.collections import ReadableSequence
 lazy from checks.base.items import FindingItem
 
 STALE: Final = "stale-exception"
@@ -32,7 +33,7 @@ class Finding:
 def unmatched(
     entry: ExceptionEntry,
     *,
-    found: Sequence[Finding],
+    found: Iterable[Finding],
 ) -> Iterator[str]:
     covered = FrozenList(
         finding
@@ -68,10 +69,10 @@ def miscounted(count: Count, *, found: int) -> Iterator[str]:
 
 
 def stale_exceptions(
-    entries: Sequence[ExceptionEntry],
+    entries: Iterable[ExceptionEntry],
     *,
-    found: Sequence[Finding] = (),
-    unchecked: Sequence[str] = (),
+    found: ReadableSequence[Finding] = (),
+    unchecked: ReadableSequence[str] = (),
     rule: str | None = None,
 ) -> FrozenList[Issue]:
     return FrozenList(
@@ -114,9 +115,9 @@ def shown(finding: values.Finding) -> str:
 
 
 def reported(
-    found: Sequence[values.Finding],
+    found: ReadableSequence[values.Finding],
     *,
-    stale: Sequence[Issue] = (),
+    stale: ReadableSequence[Issue] = (),
     passing: str = "All checks passed",
 ) -> Outcome:
     outcome = summarized(

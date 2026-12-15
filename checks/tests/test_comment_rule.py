@@ -1,5 +1,4 @@
 import re
-lazy from collections.abc import Sequence
 
 import pytest
 from std.collections import FrozenList, FrozenOrderedDict
@@ -13,6 +12,7 @@ from checks.rules.repository.suppressions import (
     marker_issues,
     used_attributes,
 )
+lazy from checks.base.collections import ReadableSequence
 
 
 def source(text: str, docstring: int = 0) -> Source:
@@ -52,7 +52,7 @@ def failed(found: Source) -> FrozenList[Issue]:
 )
 def test_a_licence_header_and_kept_comments_pass(
     text: str,
-    lines: Sequence[str],
+    lines: ReadableSequence[str],
 ) -> None:
     assert FrozenList(issue.location for issue in failed(source(text))) == lines
 

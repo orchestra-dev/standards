@@ -1,6 +1,5 @@
 from pathlib import PurePosixPath
 from typing import Final
-lazy from collections.abc import Mapping
 
 import pytest
 from standards_testkit.fixes import assert_findings_name_the_fix
@@ -9,6 +8,7 @@ from std.collections import FrozenList, FrozenOrderedDict
 
 from checks.base.values import Finding
 from tests.texts import workflows_run
+lazy from checks.base.collections import ReadableMapping
 
 STANDARDS: Final = ".github/workflows/standards.yml"
 PULL_REQUEST: Final = ".github/workflows/pull-request.yml"
@@ -60,7 +60,7 @@ SKIPPED_VERDICT: Final = f"""\
         FrozenOrderedDict.of({STANDARDS: VERIFIED + VERDICT}),
     )),
 )
-def test_ci_that_only_verifies_passes(files: Mapping[str, str]) -> None:
+def test_ci_that_only_verifies_passes(files: ReadableMapping[str, str]) -> None:
     assert workflows_run("", load(None), files).lines == ("All checks passed",)
 
 
