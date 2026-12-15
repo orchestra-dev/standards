@@ -189,7 +189,7 @@ def test_a_parameterized_case_takes_precedence_over_its_bracketed_test_file() ->
 def test_runtime_evidence_changes_with_inputs_outside_the_mutation_part() -> (
     None
 ):
-    indirect = Entry(path="runtime/plugin.py", mode="100644", blob="original")
+    indirect = Entry(path=PurePosixPath("runtime/plugin.py"), mode="100644", blob="original")
     snapshot = Snapshot(
         root="/checkout",
         prefix="part/",

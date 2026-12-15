@@ -14,7 +14,7 @@ def coverage_context_stamp(context: Context) -> str | None:
             state = sha256(dumps((CACHE_FORMAT, context.project)).encode())
             for entry in taken.worktree:
                 state.update(
-                    dumps((entry.path, entry.blob, entry.mode)).encode()
+                    dumps((entry.path.as_posix(), entry.blob, entry.mode)).encode()
                 )
             for name, value in sorted(context.environment.items()):
                 if name != "TMPDIR":

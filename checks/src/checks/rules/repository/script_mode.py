@@ -55,9 +55,9 @@ def violations(
     scripts: OrderedSet[str],
 ) -> FrozenOrderedSet[str]:
     return FrozenOrderedSet(
-        file.path
+        file.path.as_posix()
         for file in files
-        if file.mode == "100644" and file.path in scripts
+        if file.mode == "100644" and file.path.as_posix() in scripts
     )
 
 
@@ -93,10 +93,10 @@ def shell_scripts(
         path for path, shebang in shebangs.items() if runs_in_shell(shebang)
     )
     return FrozenOrderedSet(
-        file.path
+        file.path.as_posix()
         for file in files
-        if PurePosixPath(file.path).suffix in SHELL_SUFFIXES
-        or file.path in shebanged
+        if file.path.suffix in SHELL_SUFFIXES
+        or file.path.as_posix() in shebanged
     )
 
 
@@ -121,7 +121,7 @@ YAML_ADVICE: Final = (
 
 
 def yaml_files(files: Sequence[File]) -> FrozenOrderedSet[str]:
-    paths = FrozenList(PurePosixPath(file.path) for file in files)
+    paths = FrozenList(file.path for file in files)
     configs = FrozenOrderedSet(
         path.parent for path in paths if path.name in ast_grep.CONFIGS
     )
@@ -163,7 +163,7 @@ class Flagged:
 
 
 def flagged(modes: Modes) -> Flagged:
-    tracked = FrozenOrderedSet(file.path for file in modes.index)
+    tracked = FrozenOrderedSet(file.path.as_posix() for file in modes.index)
     return Flagged(
         staged=violations(modes.index, scripts=modes.scripts),
         unstaged=violations(modes.worktree, scripts=modes.worktree_scripts)

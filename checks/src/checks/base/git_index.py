@@ -1,3 +1,4 @@
+from pathlib import PurePosixPath
 from dataclasses import replace
 from fnmatch import fnmatchcase
 from typing import final
@@ -11,7 +12,7 @@ from std.result import Ok, Result
 @final
 @record
 class File:
-    path: str
+    path: PurePosixPath
     blob: str
 
     @property
@@ -23,7 +24,7 @@ class File:
 @final
 @record
 class Entry:
-    path: str
+    path: PurePosixPath
     mode: str
     blob: str
     stage: int = 0
@@ -49,8 +50,8 @@ class GitFailure:
 type Taken = Result[Snapshot, GitFailure]
 
 
-def path_bytes(path: str) -> bytes:
-    return path.encode(errors="surrogateescape")
+def path_bytes(path: PurePosixPath) -> bytes:
+    return path.as_posix().encode(errors="surrogateescape")
 
 
 def project_ignored(taken: Snapshot) -> FrozenList[str]:
@@ -62,10 +63,11 @@ def project_ignored(taken: Snapshot) -> FrozenList[str]:
 
 
 def project(taken: Snapshot) -> FrozenList[Entry]:
+    folder = PurePosixPath(taken.prefix)
     return FrozenList(
-        replace(entry, path=entry.path.removeprefix(taken.prefix))
+        replace(entry, path=entry.path.relative_to(folder))
         for entry in taken.worktree
-        if entry.path.startswith(taken.prefix)
+        if folder in entry.path.parents
     )
 
 
@@ -91,6 +93,6 @@ def matching(paths: Sequence[str], *, globs: Sequence[str]) -> FrozenList[str]:
 
 def listed(taken: Taken, *, globs: Sequence[str]) -> FrozenList[str]:
     return matching(
-        FrozenList(entry.path for entry in project_entries(taken)),
+        FrozenList(entry.path.as_posix() for entry in project_entries(taken)),
         globs=globs,
     )
