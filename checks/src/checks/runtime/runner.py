@@ -1286,9 +1286,20 @@ def initial(
     match found:
         case Opened() as library:
             every = checkings_of(session, project=project)
+            cache = (
+                Path(session.repo.value.path)
+                / "librarian"
+                / "rule-keys-v1"
+                / session.durations.name
+                if mode == "verify"
+                and started.environment.get("CHECKS_REUSE_RULE_KEYS") == "1"
+                and isinstance(session.repo, Ok)
+                else None
+            )
             batch: Batch = keyed(
                 chosen_checkings(session, project=project, every=every),
                 growing=growing_of(session, library=library, checkings=every),
+                rule_cache=cache,
             )
             return State(
                 project=project,
