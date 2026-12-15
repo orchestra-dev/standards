@@ -8,6 +8,7 @@ from checks.base.values import any_match
 from checks.plan.units import (
     EXCEPTED,
     Matching,
+    PartScope,
     PerCase,
     PerFile,
     PerMutant,
@@ -66,8 +67,13 @@ UNUSED: Final = Units(
 
 
 SYMBOL_RULES: Final = Units(
-    grain=PerPart(whole=True),
+    grain=PerPart(scope=PartScope.WHOLE),
     config=FrozenList((EXCEPTED, NAMED, LOCK)),
+)
+
+BOOLEAN_RULES: Final = Units(
+    grain=SYMBOL_RULES.grain,
+    config=FrozenList((*SYMBOL_RULES.config, CONTRACTS)),
 )
 
 

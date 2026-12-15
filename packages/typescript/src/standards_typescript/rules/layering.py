@@ -311,22 +311,27 @@ def code(files: Sequence[str]) -> FrozenList[str]:
     return FrozenList(file for file in files if not tooling(file))
 
 
+class LayerListing(StrEnum):
+    ALL = auto()
+    UI = auto()
+
+
 def run(
     files: Sequence[str],
     *,
     manifests: Manifests,
-    ui: bool,
+    listing_kind: LayerListing,
 ) -> Result[Outcome, Malformed]:
     located = placed(files, manifests=manifests)
     if isinstance(located, Err):
         return Err(located.error)
-    return Ok(placed_listing(located.value, ui=ui))
+    return Ok(placed_listing(located.value, listing_kind=listing_kind))
 
 
-def placed_listing(found: Placed, *, ui: bool) -> Outcome:
+def placed_listing(found: Placed, *, listing_kind: LayerListing) -> Outcome:
     if issues := layer_issues(found.unknown):
         return Outcome(lines=issues, status=1)
-    if ui:
+    if listing_kind is LayerListing.UI:
         return listing(
             FrozenList(
                 placement.file.as_posix()
@@ -571,9 +576,16 @@ def core_bans(rule: object) -> str:
     )
 
 
-def ui_bans(*, mount: bool = False) -> str:
+class UiEntry(StrEnum):
+    COMPONENT = auto()
+    MOUNT = auto()
+
+
+def ui_bans(*, entry: UiEntry = UiEntry.COMPONENT) -> str:
     browser = FrozenList(
-        name for name in BROWSER if not mount or name != "document"
+        name
+        for name in BROWSER
+        if entry is UiEntry.COMPONENT or name != "document"
     )
     return dumps(
         FrozenOrderedDict.of({
@@ -887,5 +899,7 @@ def ui_overrides(placed: Sequence[Placement]) -> str:
         if package.layer == Layer.UI
     )
     return in_ui(placed, rules=ui_bans()) + (
-        scoped(mounts, excluded=(), rules=ui_bans(mount=True)) if mounts else ""
+        scoped(mounts, excluded=(), rules=ui_bans(entry=UiEntry.MOUNT))
+        if mounts
+        else ""
     )

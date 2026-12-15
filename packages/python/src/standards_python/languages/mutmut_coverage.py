@@ -20,7 +20,10 @@ lazy from standards_python.languages.coverage_context import (
     CACHE_FORMAT,
     coverage_context_stamp,
 )
-lazy from standards_python.languages.mutation_fates import MutationWork
+lazy from standards_python.languages.mutation_fates import (
+    CoverageProvider,
+    MutationWork,
+)
 
 
 def cache_path(context: Context, *, unmutated: Sequence[str]) -> Path:
@@ -63,7 +66,7 @@ def mutation_coverage(
     context: Context,
     unmutated: Sequence[str],
 ) -> str | None:
-    if not work.external_coverage:
+    if work.coverage_provider is CoverageProvider.MUTMUT:
         return None
     cache = cache_path(context, unmutated=unmutated)
     recorded = complete_recording(work)

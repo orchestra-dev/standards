@@ -45,6 +45,7 @@ from std.result import Err, Ok, Result
 from std.schema import JsonValue, Malformed
 
 from standards_typescript.rules.catalog import TYPESCRIPT_CODE
+from standards_typescript.rules.config import ConfigPurpose
 from standards_typescript.rules.config_data import json_table
 from standards_typescript.rules.jsonc import json_source
 
@@ -519,8 +520,8 @@ class Configure(Protocol):
     ) -> Result[Mapping[str, JsonValue], Malformed]: ...
 
 
-def written_path(mode: KnipMode, *, audit: bool) -> str:
-    suffix = "-audit" if audit else ""
+def written_path(mode: KnipMode, *, purpose: ConfigPurpose) -> str:
+    suffix = "-audit" if purpose is ConfigPurpose.AUDIT else ""
     match mode:
         case "production":
             return f"{CACHE}/knip{suffix}.json"
@@ -566,7 +567,7 @@ def with_fallback_stryker(
 class KnipSetup:
     mode: KnipMode
     fallbacks: FrozenList[str] = FrozenList()
-    audit: bool = False
+    purpose: ConfigPurpose = ConfigPurpose.CHECK
 
 
 def run(
@@ -576,12 +577,14 @@ def run(
     exceptions: Exceptions,
     records: Records,
 ) -> Result[Outcome, Malformed]:
-    audit = setup.audit
-    written = written_path(setup.mode, audit=audit)
+    purpose = setup.purpose
+    written = written_path(setup.mode, purpose=purpose)
     configured = configure(setup.mode)(
         texts,
         exceptions=(
-            replace(exceptions, entries=FrozenList()) if audit else exceptions
+            replace(exceptions, entries=FrozenList())
+            if purpose is ConfigPurpose.AUDIT
+            else exceptions
         ),
         records=records,
     )

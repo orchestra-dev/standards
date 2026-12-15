@@ -61,10 +61,12 @@ def violations(
     )
 
 
-def advice(path: str, *, in_index: bool, in_worktree: bool) -> str:
+def advice(
+    path: str, *, staged: OrderedSet[str], unstaged: OrderedSet[str]
+) -> str:
     commands = (
-        ("chmod +x", in_worktree),
-        ("git update-index --chmod=+x", in_index),
+        ("chmod +x", path in unstaged),
+        ("git update-index --chmod=+x", path in staged),
     )
     fix = " and ".join(
         f"`{command} -- {quote(path)}`"
@@ -184,8 +186,8 @@ def checked(modes: Modes, *, exceptions: Exceptions) -> Outcome:
                     rule=MODE,
                     message=advice(
                         path,
-                        in_index=path in staged,
-                        in_worktree=path in unstaged,
+                        staged=staged,
+                        unstaged=unstaged,
                     ),
                     path=PurePosixPath(path),
                 )

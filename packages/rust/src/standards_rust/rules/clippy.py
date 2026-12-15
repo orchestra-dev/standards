@@ -1,4 +1,5 @@
 from collections.abc import Sequence
+from enum import Enum
 from typing import Final, final
 
 import tomli_w
@@ -76,7 +77,14 @@ def ban_settings(
     return FrozenList(item.setting() for item in bans)
 
 
-def rendered(base: ClippyConfig, *, standard: ClippyConfig, core: bool) -> str:
+class ClippyScope(Enum):
+    CORE = "core"
+    LINT = "lint"
+
+
+def rendered(
+    base: ClippyConfig, *, standard: ClippyConfig, scope: ClippyScope
+) -> str:
     types = merged_bans(
         base.disallowed_types,
         standard=standard.disallowed_types,
@@ -85,7 +93,7 @@ def rendered(base: ClippyConfig, *, standard: ClippyConfig, core: bool) -> str:
     pointers = FrozenList(
         ClippyBan(path=pointer, options=FrozenOrderedDict.of({"reason": PLAIN}))
         for pointer in POINTERS
-        if core and pointer not in known
+        if scope is ClippyScope.CORE and pointer not in known
     )
     merged = FrozenOrderedDict.of({
         **base.settings,

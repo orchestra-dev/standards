@@ -1,5 +1,7 @@
+from typing import Literal
+
 import pytest
-from checks.base.comments import Comment
+from checks.base.comments import Comment, ParseStatus
 from checks.base.exceptions import ExceptedSources, Issue
 from checks.languages.shared import sources_of
 from checks.rules.repository.policy import is_source
@@ -18,18 +20,18 @@ def found(file: str, text: str) -> FrozenList[Comment]:
 @pytest.mark.parametrize(
     ("file", "expected"),
     FrozenList((
-        ("a.ts", True),
-        ("a.tsx", True),
-        ("a.mts", True),
-        ("a.cts", True),
-        ("a.js", True),
-        ("a.jsx", True),
-        ("a.mjs", True),
-        ("a.json", False),
+        ("a.ts", "source"),
+        ("a.tsx", "source"),
+        ("a.mts", "source"),
+        ("a.cts", "source"),
+        ("a.js", "source"),
+        ("a.jsx", "source"),
+        ("a.mjs", "source"),
+        ("a.json", "other"),
     )),
 )
-def test_is_source(file: str, *, expected: bool) -> None:
-    assert is_source(TYPESCRIPT, file=file) is expected
+def test_is_source(file: str, *, expected: Literal["source", "other"]) -> None:
+    assert is_source(TYPESCRIPT, file=file) is (expected == "source")
 
 
 @pytest.mark.parametrize(
@@ -88,6 +90,9 @@ def test_a_typescript_type_assertion_is_no_comment() -> None:
 
 
 def test_a_tsx_file_parses_jsx_and_a_ts_file_type_assertions() -> None:
-    assert parse("a.tsx", text="const a = <div>a</div>;\n").complete
-    assert parse("a.ts", text="const n = <number>x;\n").complete
-    assert not parse("a.ts", text="const a = <div>a</div>;\n").complete
+    jsx = parse("a.tsx", text="const a = <div>a</div>;\n")
+    assertion = parse("a.ts", text="const n = <number>x;\n")
+    invalid = parse("a.ts", text="const a = <div>a</div>;\n")
+    assert jsx.parse_status is ParseStatus.COMPLETE
+    assert assertion.parse_status is ParseStatus.COMPLETE
+    assert invalid.parse_status is ParseStatus.PARTIAL

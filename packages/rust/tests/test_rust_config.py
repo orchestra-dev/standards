@@ -12,6 +12,7 @@ from standards_rust.rules.config import (
     NO_LINTS,
     CargoLints,
     LintSetting,
+    RetryDeclaration,
     cargo_lints,
     nextest_config,
     nextest_retries,
@@ -45,20 +46,25 @@ def test_a_manifest_without_lints_has_none() -> None:
 @pytest.mark.parametrize(
     ("text", "expected"),
     FrozenList((
-        ("retries = 2\n", True),
-        ("[profile.ci]\nretries = 1\n", True),
-        ("[[profile.ci.overrides]]\nretries = 1\n", True),
-        ('[profile.ci]\nslow-timeout = "60s"\n', False),
-        ('[[profile.ci.overrides]]\nfilter = "all()"\n', False),
-        ("", False),
+        ("retries = 2\n", RetryDeclaration.PRESENT),
+        ("[profile.ci]\nretries = 1\n", RetryDeclaration.PRESENT),
+        ("[[profile.ci.overrides]]\nretries = 1\n", RetryDeclaration.PRESENT),
+        ('[profile.ci]\nslow-timeout = "60s"\n', RetryDeclaration.ABSENT),
+        (
+            '[[profile.ci.overrides]]\nfilter = "all()"\n',
+            RetryDeclaration.ABSENT,
+        ),
+        ("", RetryDeclaration.ABSENT),
     )),
 )
 def test_nextest_retries_anywhere_in_the_config(
     text: str,
     *,
-    expected: bool,
+    expected: RetryDeclaration,
 ) -> None:
-    assert nextest_retries(ok(decode_nextest_config(text))) is expected
+    assert nextest_retries(ok(decode_nextest_config(text))) is (
+        expected is RetryDeclaration.PRESENT
+    )
 
 
 @pytest.mark.parametrize(

@@ -6,8 +6,10 @@ from std.collections import FrozenList, FrozenOrderedDict
 from std.result import Err, Ok
 from std.schema import JsonValue, Malformed
 
+from standards_typescript.languages.payloads import decode_inspection
 from standards_typescript.rules.config import (
     OxlintConfig,
+    OxlintInheritance,
     OxlintInspection,
     OxlintOverride,
     Severity,
@@ -119,11 +121,17 @@ LOUD: Final = OxlintConfig(categories=rules(style="loud"))
     ("inspection", "path"),
     FrozenList((
         (
-            OxlintInspection(extends_standard=True, project=(CONFIG, LOUD)),
+            OxlintInspection(
+                inheritance=OxlintInheritance.EXTENDS_STANDARD,
+                project=(CONFIG, LOUD),
+            ),
             "p.json",
         ),
         (
-            OxlintInspection(extends_standard=True, standard=(CONFIG, LOUD)),
+            OxlintInspection(
+                inheritance=OxlintInheritance.EXTENDS_STANDARD,
+                standard=(CONFIG, LOUD),
+            ),
             "s.json",
         ),
     )),
@@ -145,7 +153,7 @@ def test_an_inspection_names_the_config_with_the_unknown_severity(
 
 def test_an_inspection_with_known_severities_is_accepted() -> None:
     inspection = OxlintInspection(
-        extends_standard=True,
+        inheritance=OxlintInheritance.EXTENDS_STANDARD,
         project=(CONFIG,),
         standard=(CONFIG,),
     )
@@ -154,3 +162,19 @@ def test_an_inspection_with_known_severities_is_accepted() -> None:
         path="p.json",
         standard_path="s.json",
     ) == Ok(inspection)
+
+
+@pytest.mark.parametrize(
+    ("payload", "inheritance"),
+    FrozenList((
+        ('{"extendsStandard": true}', OxlintInheritance.EXTENDS_STANDARD),
+        ('{"extendsStandard": false}', OxlintInheritance.STANDALONE),
+    )),
+)
+def test_the_oxlint_inspection_wire_flag_selects_the_inheritance(
+    payload: str,
+    inheritance: OxlintInheritance,
+) -> None:
+    decoded = decode_inspection(payload)
+    assert isinstance(decoded, Ok)
+    assert decoded.value.inheritance is inheritance

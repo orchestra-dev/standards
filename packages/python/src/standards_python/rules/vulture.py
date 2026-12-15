@@ -12,6 +12,7 @@ from ast import (
     walk,
 )
 from dataclasses import replace
+from enum import Enum, auto
 from pathlib import PurePosixPath
 from typing import Final, assert_never, final
 lazy from collections.abc import Mapping, Sequence
@@ -362,15 +363,22 @@ def pairs_tests(
     )
 
 
+class SweepPairing(Enum):
+    INDEPENDENT = auto()
+    REQUIRED = auto()
+
+
 def swept_outcome(
     swept: Swept,
     *,
     texts: Mapping[str, str],
     exceptions: Exceptions,
-    paired: bool,
+    pairing: SweepPairing,
 ) -> Outcome:
     outcome = filter_vulture(swept, texts=texts, exceptions=exceptions)
-    failed = bool(outcome.lines) or (paired and swept.other is None)
+    failed = bool(outcome.lines) or (
+        pairing is SweepPairing.REQUIRED and swept.other is None
+    )
     return replace(outcome, status=1 if failed else 0)
 
 

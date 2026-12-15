@@ -14,7 +14,11 @@ from std.collections import FrozenList, FrozenOrderedDict
 from std.result import Ok
 lazy from checks.base.exceptions import Exceptions, Issue
 
-from standards_typescript.rules.config import OxlintConfig, OxlintInspection
+from standards_typescript.rules.config import (
+    OxlintConfig,
+    OxlintInheritance,
+    OxlintInspection,
+)
 from standards_typescript.rules.drift import (
     oxlint_validate,
     printed,
@@ -144,7 +148,7 @@ def oxlint_drift_of(
     source: str,
     project: Mapping[str, object],
     *,
-    extends: bool = True,
+    inheritance: OxlintInheritance = OxlintInheritance.EXTENDS_STANDARD,
 ) -> FrozenList[Issue]:
     files = FrozenOrderedDict.of({
         OXLINT: source,
@@ -153,7 +157,10 @@ def oxlint_drift_of(
     resolved = FrozenOrderedDict.of({
         OXLINT: dumps(FrozenOrderedDict.of({**project}), default=dict),
         f"{OXLINT}#inspection": dumps(
-            FrozenOrderedDict.of({"extendsStandard": extends}),
+            FrozenOrderedDict.of({
+                "extendsStandard": inheritance
+                is OxlintInheritance.EXTENDS_STANDARD
+            }),
             default=dict,
         ),
         "packages/typescript/config/oxlint.config.ts": dumps(
@@ -272,7 +279,7 @@ def test_an_oxlint_config_that_weakens_every_check() -> None:
     assert oxlint_drift_of(
         STANDARD_OXLINT_SOURCE + "\n",
         weak,
-        extends=False,
+        inheritance=OxlintInheritance.STANDALONE,
     ) == issues(
         NOT_EXTENDED,
         Drift(
@@ -456,7 +463,9 @@ def test_an_oxlint_config_importing_the_standard_must_extend_it() -> None:
         'import other from "./other.ts";\n\n'
         "export default { extends: [other], rules: standard.rules };\n"
     )
-    assert oxlint_drift_of(source, STANDARD_OXLINT, extends=False) == issues(
+    assert oxlint_drift_of(
+        source, STANDARD_OXLINT, inheritance=OxlintInheritance.STANDALONE
+    ) == issues(
         NOT_EXTENDED,
     )
 
@@ -819,7 +828,7 @@ EXTENDS: Final = (
 
 def test_oxlint_validate_fails_a_config_that_extends_no_standard() -> None:
     outcome = validated(
-        OxlintInspection(extends_standard=False),
+        OxlintInspection(inheritance=OxlintInheritance.STANDALONE),
         exceptions=load(None),
     )
     assert outcome.status == 1
@@ -831,12 +840,15 @@ def test_oxlint_validate_passes_an_excepted_or_extending_config() -> None:
     excepted = load(entry("oxlint.config.ts", rule="drift:extends"))
     clean = Outcome(lines=FrozenList(), status=0)
     assert (
-        validated(OxlintInspection(extends_standard=False), exceptions=excepted)
+        validated(
+            OxlintInspection(inheritance=OxlintInheritance.STANDALONE),
+            exceptions=excepted,
+        )
         == clean
     )
     assert (
         validated(
-            OxlintInspection(extends_standard=True),
+            OxlintInspection(inheritance=OxlintInheritance.EXTENDS_STANDARD),
             exceptions=load(None),
         )
         == clean
@@ -847,7 +859,9 @@ def test_oxlint_validate_names_the_standard_config_holding_a_bad_severity() -> (
     None
 ):
     bad = OxlintConfig(categories=FrozenOrderedDict.of({"style": "loud"}))
-    inspection = OxlintInspection(extends_standard=True, standard=(bad,))
+    inspection = OxlintInspection(
+        inheritance=OxlintInheritance.EXTENDS_STANDARD, standard=(bad,)
+    )
     assert refusal(
         oxlint_validate(Ok(inspection), exceptions=load(None)),
     ).startswith(
@@ -858,7 +872,7 @@ def test_oxlint_validate_names_the_standard_config_holding_a_bad_severity() -> (
 def test_oxlint_validate_holds_only_to_an_exception_for_its_rule_and_file() -> (
     None
 ):
-    unextended = OxlintInspection(extends_standard=False)
+    unextended = OxlintInspection(inheritance=OxlintInheritance.STANDALONE)
     for exceptions in (
         entry("oxlint.config.ts", rule="drift:other"),
         entry("other.config.ts", rule="drift:extends"),

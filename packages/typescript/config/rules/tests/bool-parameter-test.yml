@@ -1,0 +1,12 @@
+id: bool-parameter
+valid:
+  - 'function isMarkdown(name: string): boolean { return name.endsWith(".md"); }'
+  - 'const isEnabled = (input: unknown): input is boolean => typeof input === "boolean";'
+  - 'const load = (mode: ReadMode): string => mode.file;'
+  - 'const read = (job: Result<boolean, Problem>): boolean => job.value;'
+invalid:
+  - 'function load(strict: boolean): void {}'
+  - 'const load = (strict: boolean = false): void => {};'
+  - 'const load = (strict?: (boolean | undefined)): void => {};'
+  - 'type Load = (strict: boolean) => void;'
+  - 'class Options { constructor(readonly enabled: boolean) {} }'

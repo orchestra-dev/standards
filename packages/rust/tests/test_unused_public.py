@@ -12,6 +12,7 @@ from std.collections import FrozenList, FrozenOrderedDict
 
 from standards_rust.languages.payloads import decode_public
 from standards_rust.rules.public_items import (
+    MemberKind,
     PublicItem,
     UnreadDocument,
     public_items,
@@ -29,6 +30,7 @@ from standards_rust.rules.unused_public import (
     stopped,
     workspace,
 )
+from standards_rust.rules.verdicts import RunCompletion
 
 LIBRARY: Final = "a/src/lib.rs"
 APP: Final = "b/src/main.rs"
@@ -133,8 +135,7 @@ def item(
     line: int,
     owner: str = "",
     *,
-    trait_item: bool = False,
-    tuple_field: bool = False,
+    kind: MemberKind = MemberKind.ORDINARY,
 ) -> PublicItem:
     return PublicItem(
         name=item_name,
@@ -142,8 +143,7 @@ def item(
         begin=line,
         end=line,
         owner=owner,
-        trait_item=trait_item,
-        tuple_field=tuple_field,
+        kind=kind,
     )
 
 
@@ -151,10 +151,10 @@ ITEMS: Final = FrozenList((
     item("only_tests", 1),
     item("Point", 2),
     item("x", 2, "Point"),
-    item("speak", 4, "Speak", trait_item=True),
-    item("other", 5, "Other", trait_item=True),
-    item("0", 6, "Wrap", tuple_field=True),
-    item("0", 7, "Tuple", tuple_field=True),
+    item("speak", 4, "Speak", kind=MemberKind.TRAIT_ITEM),
+    item("other", 5, "Other", kind=MemberKind.TRAIT_ITEM),
+    item("0", 6, "Wrap", kind=MemberKind.TUPLE_FIELD),
+    item("0", 7, "Tuple", kind=MemberKind.TUPLE_FIELD),
     item("get", 8, "G1"),
     item("get", 8, "G2"),
     item("helper", 9),
@@ -166,8 +166,8 @@ ITEMS: Final = FrozenList((
     item("get", 16),
     item("unwrap", 17, "Wrap"),
     item("new", 18, "Other"),
-    item("gone", 19, "Quiet", trait_item=True),
-    item("0", 20, "Ghost", tuple_field=True),
+    item("gone", 19, "Quiet", kind=MemberKind.TRAIT_ITEM),
+    item("0", 20, "Ghost", kind=MemberKind.TUPLE_FIELD),
 ))
 
 
@@ -249,20 +249,25 @@ def test_run_honours_exceptions_and_reports_stale_ones() -> None:
         space,
         libraries=libraries,
         exceptions=exceptions,
-        completed=True,
+        completed=RunCompletion.COMPLETE,
     )
     rules = FrozenList(found.rule for found in outcome.findings)
     assert "unused-public:only_tests" not in rules
     assert rules.count("stale-exception") == 1
     assert LIBRARY in FrozenList(str(found.path) for found in outcome.findings)
     assert_findings_name_the_fix(
-        run(space, libraries=libraries, exceptions=load(None), completed=True),
+        run(
+            space,
+            libraries=libraries,
+            exceptions=load(None),
+            completed=RunCompletion.COMPLETE,
+        ),
     )
     unfinished = run(
         space,
         libraries=libraries,
         exceptions=exceptions,
-        completed=False,
+        completed=RunCompletion.INCOMPLETE,
     )
     assert "stale-exception" not in FrozenList(
         found.rule for found in unfinished.findings
@@ -467,20 +472,20 @@ def test_public_items_lists_each_public_item_and_its_owner() -> None:
         ),
     )
     found = sorted(
-        (listed.owner, listed.name, listed.trait_item, listed.tuple_field)
+        (listed.owner, listed.name, listed.kind)
         for listed in public_items(document.index)
     )
     assert found == sorted([
-        ("", "free", False, False),
-        ("", "Point", False, False),
-        ("Point", "x", False, False),
-        ("", "Wrap", False, False),
-        ("Wrap", "0", False, True),
-        ("", "Mode", False, False),
-        ("Mode", "On", False, False),
-        ("", "Speak", False, False),
-        ("Speak", "speak", True, False),
-        ("Bounded<u8, MIN, MAX, 'a, &[?], ?>", "get", False, False),
-        ("", "Bits", False, False),
-        ("Bits", "raw", False, False),
+        ("", "free", MemberKind.ORDINARY),
+        ("", "Point", MemberKind.ORDINARY),
+        ("Point", "x", MemberKind.ORDINARY),
+        ("", "Wrap", MemberKind.ORDINARY),
+        ("Wrap", "0", MemberKind.TUPLE_FIELD),
+        ("", "Mode", MemberKind.ORDINARY),
+        ("Mode", "On", MemberKind.ORDINARY),
+        ("", "Speak", MemberKind.ORDINARY),
+        ("Speak", "speak", MemberKind.TRAIT_ITEM),
+        ("Bounded<u8, MIN, MAX, 'a, &[?], ?>", "get", MemberKind.ORDINARY),
+        ("", "Bits", MemberKind.ORDINARY),
+        ("Bits", "raw", MemberKind.ORDINARY),
     ])

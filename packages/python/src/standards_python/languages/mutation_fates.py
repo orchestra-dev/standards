@@ -1,4 +1,5 @@
 from dataclasses import replace
+from enum import Enum, auto
 from functools import lru_cache
 from hashlib import sha256
 from itertools import starmap
@@ -9,7 +10,7 @@ from pathlib import Path, PurePosixPath
 from typing import Final, NotRequired, TypedDict, final
 lazy from collections.abc import Container, Iterable, Mapping, Sequence
 
-from checks.base.mutation import KilledBy, MutationSelection
+from checks.base.mutation import KilledBy, MutationKeying, MutationSelection
 from checks.base.values import ScopeName, relative
 from checks.languages.judging import read, texts
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
@@ -183,14 +184,24 @@ def module_metadata(
     )
 
 
+class CoverageProvider(Enum):
+    MUTMUT = auto()
+    EXTERNAL = auto()
+
+
+class MembershipStatus(Enum):
+    PENDING = auto()
+    VERIFIED = auto()
+
+
 @final
 @record
 class MutationWork:
     candidates: FrozenList[Candidate]
     plan: MutationPlan
     selected: FrozenList[str]
-    external_coverage: bool
-    has_membership: bool
+    coverage_provider: CoverageProvider
+    membership: MembershipStatus
 
 
 def relevant_mutants(
@@ -297,7 +308,9 @@ def mutation_work(
             candidates=candidates,
             effective=membership,
             execution=execution,
-            defer_keys=external and membership is None,
+            keying=MutationKeying.DEFERRED
+            if external and membership is None
+            else MutationKeying.IMMEDIATE,
         )
     )
     return Ok(
@@ -307,8 +320,12 @@ def mutation_work(
             selected=FrozenList(
                 key for key in identified if key not in plan.kept
             ),
-            external_coverage=external,
-            has_membership=membership is not None,
+            coverage_provider=CoverageProvider.EXTERNAL
+            if external
+            else CoverageProvider.MUTMUT,
+            membership=MembershipStatus.VERIFIED
+            if membership is not None
+            else MembershipStatus.PENDING,
         )
     )
 

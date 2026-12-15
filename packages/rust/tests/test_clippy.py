@@ -5,22 +5,28 @@ from std.collections import FrozenList, FrozenOrderedDict
 from std.result import Err
 
 from standards_rust.languages.payloads import decode_clippy
-from standards_rust.rules.clippy import PLAIN, POINTERS, ClippyBan, rendered
+from standards_rust.rules.clippy import (
+    PLAIN,
+    POINTERS,
+    ClippyBan,
+    ClippyScope,
+    rendered,
+)
 from standards_rust.rules.rust_paths import rust_path
 from tests.texts import clippy_config
 
 
-def merged(base: str, standard: str, *, core: bool) -> str:
+def merged(base: str, standard: str, *, scope: ClippyScope) -> str:
     return rendered(
         clippy_config(base),
         standard=clippy_config(standard),
-        core=core,
+        scope=scope,
     )
 
 
 def test_the_core_config_adds_the_pointers_to_the_base() -> None:
     base = 'msrv = "1.90"\ndisallowed-types = ["core::cell::Cell", "alloc::boxed::Box", { path = "alloc::rc::Rc", reason = "mine" }]\n'
-    config = clippy_config(merged(base, "", core=True))
+    config = clippy_config(merged(base, "", scope=ClippyScope.CORE))
     assert config.settings.get("msrv") == "1.90"
     assert [ban.setting() for ban in config.disallowed_types] == [
         "core::cell::Cell",
@@ -32,7 +38,7 @@ def test_the_core_config_adds_the_pointers_to_the_base() -> None:
             if str(pointer) not in {"alloc::rc::Rc", "alloc::boxed::Box"}
         ),
     ]
-    fresh = clippy_config(merged("", "", core=True))
+    fresh = clippy_config(merged("", "", scope=ClippyScope.CORE))
     assert [ban.setting() for ban in fresh.disallowed_types] == [
         FrozenOrderedDict.of({"path": str(pointer), "reason": PLAIN})
         for pointer in POINTERS
@@ -53,7 +59,7 @@ def test_workspace_clippy_keeps_the_standard_bans_alongside_project_settings() -
             'disallowed-macros = ["serde_json::json"]\n'
             'disallowed-methods = ["serde_json::to_value"]\n'
         ),
-        core=False,
+        scope=ClippyScope.LINT,
     )
     config = clippy_config(written)
     assert config.settings == FrozenOrderedDict.of({
@@ -80,7 +86,7 @@ def test_the_standard_settings_win_over_the_project_settings() -> None:
         merged(
             'too-many-arguments-threshold = 9\nmsrv = "1.90"\n',
             "too-many-arguments-threshold = 4\n",
-            core=False,
+            scope=ClippyScope.LINT,
         ),
     )
     assert config.settings == FrozenOrderedDict.of({

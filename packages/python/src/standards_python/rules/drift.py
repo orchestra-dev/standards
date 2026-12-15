@@ -38,7 +38,10 @@ from standards_python.rules.catalog import PYTHON_RULES
 from standards_python.rules.pyproject import (
     PYPROJECT,
     Basedpyright,
+    LayerCoverage,
     Ruff,
+    RuffRules,
+    VultureConfiguration,
     load_pyproject,
 )
 lazy from standards_python.rules.pyproject import ImportLinter, PythonTools
@@ -107,7 +110,10 @@ def ruff_drift(standard: Ruff, *, project: Ruff) -> Iterator[Issue]:
             ("extend-exclude", project.extend_exclude),
         ),
     )
-    if standard.preview and not project.preview:
+    if (
+        standard.preview is RuffRules.PREVIEW
+        and project.preview is RuffRules.STABLE
+    ):
         yield drift(
             path,
             key="tool.ruff.preview",
@@ -186,7 +192,8 @@ def hypothesis_profiles(text: str | None) -> FrozenOrderedDict[str, int]:
 
 def layered(data: ImportLinter) -> bool:
     return any(
-        contract.kind == "layers" and contract.exhaustive
+        contract.kind == "layers"
+        and contract.exhaustive is LayerCoverage.EXHAUSTIVE
         for contract in data.contracts
     )
 
@@ -207,9 +214,11 @@ def binds_all(text: str) -> bool:
     )
 
 
-def hides(alias: ast.alias, *, read: Container[str], package: bool) -> bool:
+def hides(alias: ast.alias, *, read: Container[str], filename: str) -> bool:
     return alias.asname == alias.name or (
-        package and alias.asname is not None and alias.asname not in read
+        filename == "__init__.py"
+        and alias.asname is not None
+        and alias.asname not in read
     )
 
 
@@ -221,13 +230,12 @@ def hiding_aliases(file: str, *, text: str) -> Iterator[ast.alias]:
         if isinstance(node, Name) and isinstance(node.ctx, Load)
     )
     _, _, filename = file.rpartition("/")
-    package = filename == "__init__.py"
     return (
         alias
         for node in walk(module)
         if isinstance(node, (Import, ImportFrom))
         for alias in node.names
-        if hides(alias, read=read, package=package)
+        if hides(alias, read=read, filename=filename)
     )
 
 
@@ -242,9 +250,11 @@ RULE_FOLDERS: Final = FrozenList((
 RULES_CORE_CONFIG: Final = f"{CONFIG}/rules-core/sgconfig.yml"
 
 
-def unused_drift(snapshot: Snapshot, *, vulture: bool) -> Iterator[Issue]:
+def unused_drift(
+    snapshot: Snapshot, *, vulture: VultureConfiguration
+) -> Iterator[Issue]:
     path = "pyproject.toml"
-    if vulture:
+    if vulture is VultureConfiguration.DECLARED:
         yield refusal(
             path,
             problem="tool.vulture would take code out of unused, and vulture never reads it",

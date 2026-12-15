@@ -1,3 +1,4 @@
+from enum import StrEnum, auto
 from json import dumps
 from pathlib import PurePosixPath
 from typing import final
@@ -90,18 +91,23 @@ class Scope:
         })
 
 
+class CompilerScope(StrEnum):
+    ROOT = auto()
+    OTHER = auto()
+
+
 def scoped(
     rules: FileRules,
     *,
     root_files: OrderedSet[str],
     cwd: str,
-    root: bool,
+    scope: CompilerScope,
 ) -> FrozenList[Scope]:
     files = FrozenList(
         file
         for file in rules.files
         if (normalized(absolute(file.as_posix(), cwd=cwd)) in root_files)
-        == root
+        == (scope is CompilerScope.ROOT)
     )
     return (
         FrozenList((Scope(rules=rules, files=files),))
@@ -125,7 +131,7 @@ def partition(
                 rules,
                 root_files=root_files,
                 cwd=cwd,
-                root=True,
+                scope=CompilerScope.ROOT,
             )
         ),
         FrozenList(
@@ -135,7 +141,7 @@ def partition(
                 rules,
                 root_files=root_files,
                 cwd=cwd,
-                root=False,
+                scope=CompilerScope.OTHER,
             )
         ),
     )

@@ -1,4 +1,5 @@
 from dataclasses import field
+from enum import StrEnum, auto
 from pathlib import PurePosixPath
 from typing import Final, final
 lazy from collections.abc import Mapping, Sequence
@@ -62,15 +63,21 @@ def own(catalog: Catalog) -> FrozenList[Entry]:
     return FrozenList(entry for entry in catalog.entries if entry not in CORE)
 
 
+class CaseKind(StrEnum):
+    FAILING = auto()
+    PASSING = auto()
+
+
 def covered(
     catalog: Catalog,
     *,
     entry: Entry,
     cases: Sequence[Case],
-    failing: bool,
+    kind: CaseKind,
 ) -> bool:
     return any(
-        bool(case.findings) == failing and catalog.entry(case.rule) == entry
+        bool(case.findings) == (kind is CaseKind.FAILING)
+        and catalog.entry(case.rule) == entry
         for case in cases
     )
 
@@ -84,8 +91,8 @@ def uncovered(
     return FrozenList(
         f"`{entry.kind}` has no {kind} case"
         for entry in entries
-        for kind, failing in (("failing", True), ("passing", False))
-        if not covered(catalog, entry=entry, cases=cases, failing=failing)
+        for kind in CaseKind
+        if not covered(catalog, entry=entry, cases=cases, kind=kind)
     )
 
 

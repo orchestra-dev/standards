@@ -1,4 +1,5 @@
 from dataclasses import field
+from enum import Enum, auto
 from pathlib import PurePosixPath
 from typing import Final, Protocol, final, override
 lazy from collections.abc import Callable, Sequence
@@ -15,6 +16,32 @@ lazy from checks.base.pins import PinName, Pins
 lazy from checks.base.sides import Files, Language, Side
 lazy from checks.base.values import Verdict
 lazy from checks.plan.units import Units
+
+
+class MutationPrecision(Enum):
+    SCOPED = auto()
+    EXACT = auto()
+
+
+class OutputStreams(Enum):
+    SEPARATE = auto()
+    MERGED = auto()
+
+
+class Toolchain(Enum):
+    SYSTEM = auto()
+    PINNED = auto()
+
+
+class JobAllocation(Enum):
+    SINGLE = auto()
+    SHARED = auto()
+
+
+class Timing(Enum):
+    NORMAL = auto()
+    REPORT = auto()
+
 
 type Launch = Callable[[Invocation], Finished]
 type Locate = Callable[[ProgramLookup], str | None]
@@ -78,7 +105,7 @@ class DefinitionStep(Protocol):
 @record
 class PerDefinition:
     run: DefinitionStep
-    exact_mutations: bool = False
+    mutation_selection: MutationPrecision = MutationPrecision.SCOPED
 
 
 @final
@@ -95,7 +122,7 @@ class Invocation:
     cwd: str
     env: FrozenOrderedDict[str, str]
     stdin: bytes | None = None
-    merged: bool = False
+    streams: OutputStreams = OutputStreams.SEPARATE
     output: str | None = None
 
 
@@ -183,9 +210,9 @@ class Check:
     checkers: FrozenList[Checker]
     units: Units = PART
     tools: FrozenList[PinName] = field(default_factory=FrozenList)
-    toolchain: bool = False
+    toolchain: Toolchain = Toolchain.SYSTEM
     shipped: FrozenList[str] = field(default_factory=FrozenList)
     side: Side | None = None
-    parallel: bool = False
-    measure: bool = False
+    jobs: JobAllocation = JobAllocation.SINGLE
+    timing: Timing = Timing.NORMAL
     fix: Command | Whole | None = None

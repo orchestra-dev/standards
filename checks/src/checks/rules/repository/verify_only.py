@@ -7,6 +7,7 @@ lazy from collections.abc import Mapping, Sequence
 from std.collections import FrozenList
 from std.record import record
 
+from checks.rules.repository.run_steps import LiteralCondition
 lazy from checks.rules.repository.run_steps import Workflow, WorkflowJob
 
 RULE: Final = "workflows/verify-only"
@@ -29,7 +30,7 @@ PLACEHOLDER: Final = (
 
 def allowed(job: WorkflowJob, *, every: Sequence[str]) -> FrozenList[str]:
     condition = job.condition
-    if condition is False:
+    if condition is LiteralCondition.DISABLED:
         return FrozenList()
     found = FrozenList(
         (match.group("sign"), match.group("event"))

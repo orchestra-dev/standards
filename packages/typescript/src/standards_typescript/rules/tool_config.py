@@ -1,4 +1,5 @@
 from dataclasses import field, replace
+from enum import StrEnum, auto
 from json import dumps
 from pathlib import PurePosixPath
 from typing import Final, final
@@ -16,6 +17,7 @@ lazy from checks.base.package_json import Manifests
 
 from standards_typescript.rules import layering
 from standards_typescript.rules.catalog import oxlint_rule
+from standards_typescript.rules.config import ConfigPurpose, OxlintAnalysis
 from standards_typescript.rules.layering import Mapped
 
 OXLINT_CONFIG: Final = "node_modules/.cache/standards/oxlint.config.mjs"
@@ -91,7 +93,7 @@ class OxlintSetup:
     cwd: str
     standard: str = ""
     files: FrozenList[PurePosixPath] = field(default_factory=FrozenList)
-    untyped: bool = False
+    analysis: OxlintAnalysis = OxlintAnalysis.TYPE_AWARE
 
     def scripts(self) -> FrozenList[str]:
         return FrozenList(file.as_posix() for file in self.files)
@@ -130,13 +132,18 @@ def oxlint_config(
     *,
     read: OxlintRead,
     exceptions: Exceptions,
-    audit: bool = False,
+    purpose: ConfigPurpose = ConfigPurpose.CHECK,
 ) -> Result[Outcome, Malformed]:
+    audit = purpose is ConfigPurpose.AUDIT
     texts = read.texts
     imports = setup.imports()
     options = (
         "\toptions: { ...standard.options, ...config.options,"
-        + (" typeAware: false," if setup.untyped else "")
+        + (
+            " typeAware: false,"
+            if setup.analysis is OxlintAnalysis.SYNTAX
+            else ""
+        )
         + ' reportUnusedDisableDirectives: "error" },\n'
     )
     applied = replace(exceptions, entries=FrozenList()) if audit else exceptions
@@ -182,6 +189,11 @@ def oxlint_config(
     return Ok(Outcome(lines=FrozenList(configs), writes=configs))
 
 
+class MutationLocation(StrEnum):
+    SANDBOX = auto()
+    IN_PLACE = auto()
+
+
 @final
 @record
 class StrykerFields:
@@ -189,7 +201,7 @@ class StrykerFields:
     vitest: Mapping[str, JsonValue] = field(
         default_factory=FrozenOrderedDict[str, JsonValue],
     )
-    in_place: bool = False
+    location: MutationLocation = MutationLocation.SANDBOX
 
 
 @final

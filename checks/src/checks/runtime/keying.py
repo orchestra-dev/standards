@@ -152,7 +152,7 @@ def project_of(run: Run, *, context: Context) -> Project:
             language=language,
             packages=nameable(
                 members,
-                named=run.package.command_check_packages,
+                scope=run.package.command_check_scope,
             ),
         ),
         context=context,

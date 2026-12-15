@@ -16,7 +16,13 @@ from std.result import Err, Ok, Result
 from std.schema import Malformed, TomlValue
 
 import checks.base.exceptions
-from checks.base.catalog import RULE_FAMILY, Rule, catalog, validate
+from checks.base.catalog import (
+    RULE_FAMILY,
+    ExceptionPolicy,
+    Rule,
+    catalog,
+    validate,
+)
 from checks.base.exceptions import (
     AstGrepRule,
     Count,
@@ -523,7 +529,7 @@ def test_an_entry_naming_a_rule_no_exception_covers_is_refused() -> None:
             Rule(
                 kind="api",
                 statement="A public API takes only data.",
-                exceptable=False,
+                exceptions=ExceptionPolicy.FORBID,
             ),
         ),
     )

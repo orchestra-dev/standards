@@ -38,6 +38,7 @@ from checks.plan.command_checks import (
 from checks.plan.parts import PART_KEYS, SPECS, PartsFile, PartTable, UnfitSpecs
 from checks.rules.repository.markdown import Specs
 from checks.rules.repository.run_steps import (
+    LiteralCondition,
     Workflow,
     WorkflowJob,
     WorkflowStep,
@@ -64,10 +65,8 @@ class ExceptionDocument(TypedDict, total=False, extra_items=TomlValue):
 
 def listed(
     value: Sequence[str] | None,
-    *,
-    given: bool,
-) -> FrozenList[str] | None:
-    return FrozenList(value or ()) if given else None
+) -> FrozenList[str]:
+    return FrozenList(value or ())
 
 
 def exception_table(fields: ExceptionFields) -> ExceptionTable:
@@ -75,13 +74,12 @@ def exception_table(fields: ExceptionFields) -> ExceptionTable:
         path=table_path(fields.get("path")),
         rule=trimmed(fields.get("rule")),
         reason=trimmed(fields.get("reason")),
-        names=listed(fields.get("names"), given="names" in fields),
-        binaries=listed(fields.get("binaries"), given="binaries" in fields),
-        dependencies=listed(
-            fields.get("dependencies"),
-            given="dependencies" in fields,
-        ),
-        count=table_count(fields.get("count"), given="count" in fields),
+        names=listed(fields["names"]) if "names" in fields else None,
+        binaries=listed(fields["binaries"]) if "binaries" in fields else None,
+        dependencies=listed(fields["dependencies"])
+        if "dependencies" in fields
+        else None,
+        count=table_count(fields["count"]) if "count" in fields else None,
         unknown=FrozenList(key for key in fields if not known_field(key)),
     )
 
@@ -424,9 +422,14 @@ def workflow_step(step: Step) -> WorkflowStep:
 
 
 def workflow_job(job: Job) -> WorkflowJob:
+    condition = job.get("if")
+    if isinstance(condition, bool):
+        condition = (
+            LiteralCondition.ENABLED if condition else LiteralCondition.DISABLED
+        )
     return WorkflowJob(
         name=job.get("name"),
-        condition=job.get("if"),
+        condition=condition,
         shell=default_shell(job.get("defaults")),
         steps=FrozenList(map(workflow_step, job.get("steps", ()))),
     )

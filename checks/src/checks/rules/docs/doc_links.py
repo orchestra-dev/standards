@@ -1,4 +1,5 @@
 import re
+from enum import Enum, auto
 from functools import reduce
 from itertools import pairwise
 from pathlib import PurePosixPath
@@ -349,11 +350,16 @@ def named(
     return FrozenOrderedDict((file.name, file) for file in files)
 
 
+class TargetLookup(Enum):
+    PATH = auto()
+    HEADINGS = auto()
+
+
 @final
 @record
 class Target:
     path: PurePosixPath
-    headings: bool
+    lookup: TargetLookup
 
 
 def reached(
@@ -376,12 +382,14 @@ def reached(
             *(
                 Target(
                     path=link.target,
-                    headings=heading_target(link, files=files),
+                    lookup=TargetLookup.HEADINGS
+                    if heading_target(link, files=files)
+                    else TargetLookup.PATH,
                 )
                 for link in links
             ),
             *(
-                Target(path=found, headings=False)
+                Target(path=found, lookup=TargetLookup.PATH)
                 for span in path_spans(tokens)
                 if (
                     found := span_target(

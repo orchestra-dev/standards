@@ -91,9 +91,11 @@ def layers_of(
     files: Sequence[str],
     texts: Mapping[str, str],
     *,
-    ui: bool = False,
+    listing_kind: layering.LayerListing = layering.LayerListing.ALL,
 ) -> Result[Outcome, Malformed]:
-    return layering.run(files, manifests=manifests(texts), ui=ui)
+    return layering.run(
+        files, manifests=manifests(texts), listing_kind=listing_kind
+    )
 
 
 def knip_run(

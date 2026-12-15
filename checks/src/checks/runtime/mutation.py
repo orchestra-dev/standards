@@ -1,4 +1,5 @@
 from dataclasses import replace
+from enum import Enum, auto
 from functools import partial
 from hashlib import sha256
 from pathlib import PurePosixPath
@@ -18,7 +19,7 @@ lazy from librarian.core.keys import Part
 lazy from librarian.core.units import Check
 lazy from librarian.shell.interfaces.library import Keys
 
-from checks.base.mutation import KilledBy, MutationPlan
+from checks.base.mutation import KilledBy, MutationKeying, MutationPlan
 from checks.runtime.mutation_coverage import candidate_coverage
 from checks.runtime.units import stored, test_cases, test_id, tracked, within
 lazy from checks.base.git_index import Taken
@@ -115,11 +116,16 @@ def selected_test(node: str, *, indexed: TestIndex) -> Unit | None:
     )
 
 
+class KeyCoverage(Enum):
+    PARTIAL = auto()
+    COMPLETE = auto()
+
+
 @final
 @record
 class CoveredKeys:
     keyed: MutantKeys
-    complete: bool
+    coverage: KeyCoverage
     missing: FrozenOrderedSet[str] = FrozenOrderedSet[str]()
 
 
@@ -149,7 +155,9 @@ def covered_keys(
         for unit, key in known.kills.items()
     )
     if selectors is None:
-        return CoveredKeys(keyed=replace(known, kills=salted), complete=False)
+        return CoveredKeys(
+            keyed=replace(known, kills=salted), coverage=KeyCoverage.PARTIAL
+        )
     ordered = FrozenList(sorted(FrozenOrderedSet(selectors)))
     indexed = indexed_tests(salted, part=part)
     matched = FrozenOrderedDict(
@@ -174,7 +182,7 @@ def covered_keys(
             if complete and isinstance(full, str)
             else full,
         ),
-        complete=complete,
+        coverage=KeyCoverage.COMPLETE if complete else KeyCoverage.PARTIAL,
         missing=missing,
     )
 
@@ -194,7 +202,7 @@ def observed_fate(
         case finding:
             return (
                 Survived(finding=stored(finding, part=part))
-                if known.complete
+                if known.coverage is KeyCoverage.COMPLETE
                 else None
             )
 
@@ -259,7 +267,9 @@ def kept_status(
     match fate:
         case Killed():
             return "killed"
-        case Survived() if known is not None and known.complete:
+        case Survived() if (
+            known is not None and known.coverage is KeyCoverage.COMPLETE
+        ):
             return "survived"
         case _:
             return None
@@ -470,7 +480,7 @@ def plan_mutations(
 ) -> MutationPlan:
     keys, part = library.keys, library.part
     units = exact_units(selection.candidates, scopes=scopes)
-    if selection.defer_keys:
+    if selection.keying is MutationKeying.DEFERRED:
         return MutationPlan(
             kept=FrozenOrderedDict(),
             coverage=candidate_coverage(units, keys=keys, part=part),

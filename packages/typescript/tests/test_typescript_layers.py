@@ -32,9 +32,9 @@ def laid_out(
     files: Sequence[str],
     texts: Mapping[str, str],
     *,
-    ui: bool = False,
+    listing_kind: layering.LayerListing = layering.LayerListing.ALL,
 ) -> Outcome:
-    return ok(layers_of(files, texts, ui=ui))
+    return ok(layers_of(files, texts, listing_kind=listing_kind))
 
 
 def manifest(layer: object = None) -> str:
@@ -165,7 +165,6 @@ TYPE_IMPORTS: Final = '"allowTypeImports": true'
 
 class ImportPattern(TypedDict, extra_items=JsonValue):
     group: Sequence[str]
-    caseSensitive: bool
     message: str
 
 

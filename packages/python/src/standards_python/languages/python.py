@@ -1,5 +1,6 @@
 from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import replace
+from enum import Enum, auto
 from functools import partial
 from glob import escape
 from hashlib import sha256
@@ -35,6 +36,7 @@ from checks.languages.judging import (
 from checks.languages.shared import (
     NO_UVX,
     SCC,
+    ItemMatching,
     Scan,
     Standard,
     ast_grep_report,
@@ -50,7 +52,17 @@ from checks.languages.shared import (
     volume,
     with_project,
 )
-from checks.plan.declaration import Check, Command, PerDefinition, Rule, Whole
+from checks.plan.declaration import (
+    Check,
+    Command,
+    JobAllocation,
+    MutationPrecision,
+    PerDefinition,
+    Rule,
+    Timing,
+    Toolchain,
+    Whole,
+)
 from checks.plan.end_to_end import started
 from checks.plan.verdicts import FAILED, NOT_STARTED, exited, stopped
 from checks.runtime import schemas
@@ -80,6 +92,8 @@ from standards_python.languages.mutation_fates import (
     MUTMUT_VERSION,
     PREPARE,
     CoverageMembership,
+    CoverageProvider,
+    MembershipStatus,
     MutationWork,
     execution_stamp,
     filter_generated,
@@ -131,6 +145,7 @@ from standards_python.languages.workspace import (
 )
 from standards_python.rules import (
     banned,
+    bool_rules,
     enum_rules,
     immutability,
     module_sentinels,
@@ -149,6 +164,7 @@ from standards_python.rules.catalog import GUARDED_VENDOR_CALLS, PYTHON_CODE
 from standards_python.rules.commands import (
     MUTMUT_RUNNER,
     UV_RUN,
+    ImportEnvironment,
     conftests,
     import_linter,
     mutmut_run,
@@ -197,7 +213,7 @@ from standards_python.rules.tool_output import (
     test_file,
     uncollected_ids,
 )
-from standards_python.rules.vulture import pairs_tests
+from standards_python.rules.vulture import SweepPairing, pairs_tests
 lazy from standards_python.rules.dependencies import Use
 
 DECODERS: Final[Decoders] = schemas.DECODERS | FrozenOrderedDict((
@@ -293,16 +309,23 @@ def ruff_of(context: Context) -> FrozenList[str]:
     return FrozenList(("uvx", "-q", f"ruff@{context.pins.RUFF}"))
 
 
+class RuffExceptions(Enum):
+    PROJECT = auto()
+    DEFAULTS = auto()
+
+
 def config_line(
     context: Context,
     *,
     shell: Sequence[str] = (),
-    excepted: bool = True,
+    exceptions: RuffExceptions = RuffExceptions.PROJECT,
 ) -> Result[str, Malformed]:
     declared = declared_exceptions(context.project)
     if isinstance(declared, Err):
         return Err(declared.error)
-    entries = declared.value.entries if excepted else ()
+    entries = (
+        declared.value.entries if exceptions is RuffExceptions.PROJECT else ()
+    )
     return Ok(ruff_config(entries, shell=shell, skipped=declared.value.skipped))
 
 
@@ -475,7 +498,9 @@ def lint_configs(
     excepted = config_line(context, shell=shell)
     if isinstance(excepted, Err):
         return Err(excepted.error)
-    defaults = config_line(context, shell=shell, excepted=False)
+    defaults = config_line(
+        context, shell=shell, exceptions=RuffExceptions.DEFAULTS
+    )
     if isinstance(defaults, Err):
         return Err(defaults.error)
     return Ok(
@@ -506,11 +531,16 @@ def ruff_stale_of(
     )
 
 
+class ImportOwnership(Enum):
+    REPORT = auto()
+    ENFORCE = auto()
+
+
 def ownership_findings(
     context: Context,
     *,
     found: Sequence[Finding],
-    enforce: bool = False,
+    ownership: ImportOwnership = ImportOwnership.REPORT,
 ) -> FrozenList[Finding]:
     paths = FrozenList(
         entry.path for entry in project_entries(context.snapshot)
@@ -522,7 +552,7 @@ def ownership_findings(
         found,
         paths=paths,
         sources=texts(context.project, paths=candidates)
-        if enforce
+        if ownership is ImportOwnership.ENFORCE
         else FrozenOrderedDict(),
     )
 
@@ -540,7 +570,9 @@ def lint_report(
         context, found.value, policy=policy, deduplicate=True
     )
     remaining = ownership_findings(
-        context, found=FrozenList(map(ruff_finding, scoped)), enforce=True
+        context,
+        found=FrozenList(map(ruff_finding, scoped)),
+        ownership=ImportOwnership.ENFORCE,
     )
     cleared = status == 1 and found.value and not remaining
     return Outcome(
@@ -715,7 +747,7 @@ def types(context: Context, *, files: Sequence[str]) -> Check:
         checkers=checkers_of(typed),
         units=units.TYPES,
         tools=FrozenList(("BASEDPYRIGHT",)),
-        toolchain=True,
+        toolchain=Toolchain.PINNED,
         shipped=standard_unless(context, section="[tool.basedpyright]"),
     )
 
@@ -924,7 +956,7 @@ def tests(context: Context) -> FrozenList[Check]:
             run=tested,
             checkers=checkers_of(tested),
             units=units.TESTS,
-            toolchain=True,
+            toolchain=Toolchain.PINNED,
         ),
     ))
 
@@ -1105,7 +1137,7 @@ def prepare_mutations(
     return (
         FAILED
         if isinstance(discovered, MutationWork)
-        and not discovered.has_membership
+        and discovered.membership is MembershipStatus.PENDING
         else discovered
     )
 
@@ -1138,8 +1170,8 @@ def types_filtered(context: Context) -> Verdict | None:
 def needs_coverage_discovery(work: MutationWork | Verdict) -> bool:
     return (
         isinstance(work, MutationWork)
-        and work.external_coverage
-        and not work.has_membership
+        and work.coverage_provider is CoverageProvider.EXTERNAL
+        and work.membership is MembershipStatus.PENDING
         and work.plan.recorded is None
         and bool(work.selected or work.plan.kept)
     )
@@ -1168,7 +1200,10 @@ def ready_mutations(
     if isinstance(prepared, Err):
         return undecoded(context, check="mutation", error=prepared.error)
     work = prepared.value
-    if work.external_coverage and not work.has_membership:
+    if (
+        work.coverage_provider is CoverageProvider.EXTERNAL
+        and work.membership is MembershipStatus.PENDING
+    ):
         witness = recorded_coverage(context, work.candidates)
         return replace(work, plan=replace(work.plan, recorded=witness))
     return work
@@ -1240,8 +1275,8 @@ def observed_work(
     plan_mutations = context.plan_mutations
     if (
         work is None
-        or work.has_membership
-        or not work.external_coverage
+        or work.membership is MembershipStatus.VERIFIED
+        or work.coverage_provider is CoverageProvider.MUTMUT
         or plan_mutations is None
     ):
         return work
@@ -1310,15 +1345,16 @@ def mutation(context: Context, *, sources: Sequence[str]) -> FrozenList[Check]:
         Check(
             name="mutation",
             run=PerDefinition(
-                run=partial(mutated, shell=shell), exact_mutations=True
+                run=partial(mutated, shell=shell),
+                mutation_selection=MutationPrecision.EXACT,
             ),
             checkers=checkers_of(mutated),
             units=units.mutation(
                 FrozenList(path for path in sources if path not in shell),
             ),
-            parallel=True,
-            measure=True,
-            toolchain=True,
+            jobs=JobAllocation.SHARED,
+            timing=Timing.REPORT,
+            toolchain=Toolchain.PINNED,
         ),
     ))
 
@@ -1357,12 +1393,12 @@ def rule_scans(
         Scan(
             config=Path(HOME, RULES_CONFIG).as_posix(),
             files=FrozenList(files),
-            names_items=False,
+            item_matching=ItemMatching.UNNAMED,
         ),
         Scan(
             config=Path(HOME, RULES_CORE_CONFIG).as_posix(),
             files=purity.core_paths(declared, paths=files),
-            names_items=False,
+            item_matching=ItemMatching.UNNAMED,
         ),
     ))
 
@@ -1479,6 +1515,29 @@ def symbol_rules_judged(
     )
 
 
+def bool_rules_judged(
+    context: Context, *, files: Sequence[str]
+) -> Result[Outcome, Malformed]:
+    root = Path(context.project).absolute()
+    declared = pyproject_loaded(context.project)
+    if isinstance(declared, Err):
+        return Err(declared.error)
+    excepted = declared_exceptions(context.project)
+    if isinstance(excepted, Err):
+        return Err(excepted.error)
+    return Ok(
+        bool_rules.run(
+            root,
+            sources=texts(context.project, paths=files),
+            shell=FrozenOrderedSet(
+                purity.shell_paths(declared.value, paths=files)
+            ),
+            exceptions=excepted.value,
+            index=partial(indexed, root=root),
+        ),
+    )
+
+
 def dependency_folders(
     context: Context,
     *,
@@ -1587,9 +1646,9 @@ def callers(
 def tested_callers(
     context: Context,
     *,
-    paired: bool,
+    pairing: SweepPairing,
 ) -> Result[FrozenList[str] | None, Malformed]:
-    if not paired:
+    if pairing is SweepPairing.INDEPENDENT:
         return Ok(None)
     found = callers(context, side="tests")
     if isinstance(found, Err):
@@ -1609,7 +1668,10 @@ def vultured(
     found = callers(context, side=side)
     if isinstance(found, Err):
         return Err(found.error)
-    tested = tested_callers(context, paired=paired)
+    tested = tested_callers(
+        context,
+        pairing=SweepPairing.REQUIRED if paired else SweepPairing.INDEPENDENT,
+    )
     if isinstance(tested, Err):
         return Err(tested.error)
     declared = pyproject_loaded(cwd)
@@ -1651,6 +1713,7 @@ def rules(context: Context) -> FrozenOrderedDict[str, Rule[SourceJudge]]:
         "symbol-rules": Rule(
             judge=symbol_rules_judged, units=units.SYMBOL_RULES
         ),
+        "bool-rules": Rule(judge=bool_rules_judged, units=units.BOOLEAN_RULES),
         "purity": Rule(judge=pure, units=units.purity(context)),
         "structure": Rule(
             judge=partial(sourced, judge=structure.run),
@@ -1693,7 +1756,12 @@ def imports(context: Context) -> FrozenList[Check]:
         and not Path(context.project, CONTRACTS).is_file()
     ):
         return FrozenList()
-    argv = import_linter(context.pins, locked=locked(context))
+    environment = (
+        ImportEnvironment.LOCKED
+        if locked(context)
+        else ImportEnvironment.ISOLATED
+    )
+    argv = import_linter(context.pins, environment=environment)
     return FrozenList((
         Check(
             name="imports",
@@ -1701,7 +1769,9 @@ def imports(context: Context) -> FrozenList[Check]:
             checkers=checkers_of(imports),
             units=units.IMPORTS,
             tools=FrozenList(("IMPORT_LINTER",)),
-            toolchain=locked(context),
+            toolchain=Toolchain.PINNED
+            if environment is ImportEnvironment.LOCKED
+            else Toolchain.SYSTEM,
         ),
     ))
 
@@ -1770,6 +1840,7 @@ def checks(context: Context) -> FrozenList[Check]:
 
 
 GUIDED: Final = FrozenOrderedDict.of({
+    **bool_rules.GUIDANCE,
     **purity.GUIDANCE,
     **enum_rules.GUIDANCE,
     **module_sentinels.GUIDANCE,

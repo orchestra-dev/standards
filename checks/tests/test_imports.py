@@ -4,6 +4,7 @@ from std.collections import FrozenList
 
 from checks.base.imports import (
     ImportStatement,
+    ModuleKind,
     Source,
     imported,
     resolve,
@@ -18,14 +19,14 @@ def test_a_source_names_the_module_its_path_holds() -> None:
     )
     assert source("src/checks/base/__init__.py") == Source(
         module=module_name("checks.base"),
-        package=True,
+        kind=ModuleKind.PACKAGE,
     )
     assert source("tests/test_core.py") == Source(
         module=module_name("tests.test_core"),
     )
     assert source("tests/__init__.py") == Source(
         module=module_name("tests"),
-        package=True,
+        kind=ModuleKind.PACKAGE,
     )
     assert source("tool.py") == Source(module=module_name("tool"))
     assert source("lib/src/app.py") == Source(module=module_name("lib.src.app"))
@@ -39,7 +40,7 @@ def first(text: str) -> ImportFrom:
 
 def test_a_relative_import_resolves_against_its_module() -> None:
     module = Source(module=module_name("app.core.part"))
-    package = Source(module=module_name("app.core"), package=True)
+    package = Source(module=module_name("app.core"), kind=ModuleKind.PACKAGE)
     assert str(resolve(first("from os import path"), origin=module)) == "os"
     assert str(resolve(first("from . import x"), origin=module)) == "app.core"
     assert (

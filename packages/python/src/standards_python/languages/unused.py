@@ -22,14 +22,19 @@ from checks.base.imports import source
 from checks.base.values import Outcome, normalized, posix
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.record import record
+from vulture import Vulture
 lazy from checks.base.exceptions import Exceptions
 lazy from checks.base.sides import Side
 
 from standards_python.rules.catalog import PYTHON_CODE
 from standards_python.rules.dependencies import entry_loaded
 from standards_python.rules.keyed import KeyedField, keyed
-from standards_python.rules.vulture import Swept, swept_outcome, vulture_texts
-from vulture import Vulture
+from standards_python.rules.vulture import (
+    SweepPairing,
+    Swept,
+    swept_outcome,
+    vulture_texts,
+)
 lazy from standards_python.rules.pyproject import Pyproject
 
 VARIABLE_CONFIDENCE: Final = 60
@@ -313,5 +318,7 @@ def swept(
             read_from(sources, paths=paths), exceptions=excepted
         ),
         exceptions=excepted,
-        paired=reach.tests is not None,
+        pairing=SweepPairing.REQUIRED
+        if reach.tests is not None
+        else SweepPairing.INDEPENDENT,
     )
