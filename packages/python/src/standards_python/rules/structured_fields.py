@@ -1,0 +1,48 @@
+from ast import AnnAssign, ClassDef, parse, walk
+from typing import Final
+lazy from collections.abc import Container, Mapping, Sequence
+
+from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+lazy from checks.base.ast_grep import Match
+
+from standards_python.rules.source import dotted
+
+RULE: Final = "stringly-typed-field"
+TYPED_DICTS: Final = FrozenOrderedSet((
+    "TypedDict",
+    "typing.TypedDict",
+    "typing_extensions.TypedDict",
+))
+
+
+def typed_dict_fields(text: str) -> FrozenOrderedSet[tuple[int, int]]:
+    return FrozenOrderedSet(
+        (field.lineno, field.col_offset)
+        for node in walk(parse(text))
+        if isinstance(node, ClassDef)
+        and any(dotted(base) in TYPED_DICTS for base in node.bases)
+        for field in node.body
+        if isinstance(field, AnnAssign)
+    )
+
+
+def reported(
+    matches: Sequence[Match],
+    *,
+    sources: Mapping[str, str],
+    shell: Container[str],
+) -> FrozenList[Match]:
+    paths = FrozenOrderedSet(
+        str(match.path)
+        for match in matches
+        if match.rule == RULE and str(match.path) in shell
+    )
+    fields = FrozenOrderedDict(
+        (path, typed_dict_fields(sources.get(path, ""))) for path in paths
+    )
+    return FrozenList(
+        match
+        for match in matches
+        if match.rule != RULE
+        or (match.line, match.column) not in fields.get(str(match.path), ())
+    )

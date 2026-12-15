@@ -136,6 +136,7 @@ from standards_python.rules import (
     pyproject,
     specialise,
     structure,
+    structured_fields,
     symbol_rules,
     vendor_calls,
     vulture,
@@ -1363,6 +1364,7 @@ def scanned(
             report=report,
             files=chosen,
             owned=FrozenList(FrozenOrderedSet(map(package_of, files))),
+            shell=purity.shell_paths(loaded.value, paths=chosen),
         ),
     )
 
@@ -1393,6 +1395,7 @@ def banned_judged(
     report: str,
     files: Sequence[str],
     owned: Sequence[str],
+    shell: Sequence[str],
 ) -> Result[Outcome, Malformed]:
     declared = declared_exceptions(context.project)
     if isinstance(declared, Err):
@@ -1415,7 +1418,12 @@ def banned_judged(
         return Ok(summarized(suites.problems))
     return Ok(
         banned.run(
-            started(matched.value, suites=suites.suites),
+            started(
+                structured_fields.reported(
+                    matched.value, sources=sources, shell=shell
+                ),
+                suites=suites.suites,
+            ),
             sources=sources,
             exceptions=declared.value,
             standard=FrozenList((*STANDARD_MODULES, *owned)),

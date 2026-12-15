@@ -1,0 +1,140 @@
+id: stringly-typed-field
+valid:
+  - |
+    @record
+    class Reads:
+        files: FrozenList[Glob]
+        modules: FrozenList[ModuleName]
+        path: PurePosixPath
+        description: str
+  - |
+    @record
+    class Read:
+        path: Mapping[PurePosixPath, str]
+        file: PurePosixPath | str
+        id: Literal["str"]
+        scope: Callable[[str], Scope]
+  - |
+    class Parser:
+        path: str
+
+        def parse(self, *, path: str) -> str:
+            file: str = path
+            return file
+  - |
+    @record
+    class Parser:
+        def parse(self, *, path: str) -> str:
+            file: str = path
+            return file
+invalid:
+  - |
+    @record
+    class Reads:
+        files: FrozenList[str]
+  - |
+    @final
+    @std.record.record
+    class Reads:
+        modules: FrozenList[str]
+  - |
+    @dataclasses.dataclass(frozen=True)
+    class Read:
+        path: Recoverable[str]
+  - |
+    class Read(typing.NamedTuple):
+        input_file: str | None
+  - |
+    class Read(pydantic.BaseModel):
+        output_dir: typing.Optional[str] = None
+  - |
+    class Read(TypedDict, closed=True):
+        glob: NotRequired[str]
+  - |
+    @record
+    class Read:
+        files: Mapping[str, str]
+  - |
+    @record
+    class Read:
+        paths: FrozenList[str] | None
+  - |
+    @record
+    class Read:
+        files: "typing.Sequence[str]"
+  - |
+    @record
+    class Read:
+        file: str
+  - |
+    @record
+    class Read:
+        globs: str
+  - |
+    @record
+    class Read:
+        module: str
+  - |
+    @record
+    class Read:
+        dir: str
+  - |
+    @record
+    class Read:
+        scope: str
+  - |
+    @record
+    class Read:
+        id: str
+  - |
+    @record
+    class Read:
+        url: str
+  - |
+    @record
+    class Read:
+        source_path: str
+  - |
+    @record
+    class Read:
+        source_paths: str
+  - |
+    @record
+    class Read:
+        source_file: str
+  - |
+    @record
+    class Read:
+        source_files: str
+  - |
+    @record
+    class Read:
+        source_glob: str
+  - |
+    @record
+    class Read:
+        source_globs: str
+  - |
+    @record
+    class Read:
+        source_module: str
+  - |
+    @record
+    class Read:
+        source_modules: str
+  - |
+    @record
+    class Read:
+        source_dir: str
+  - |
+    @record
+    class Read:
+        source_scope: str
+  - |
+    @record
+    class Read:
+        source_id: str
+  - |
+    @record
+    class Read:
+        source_url: str
