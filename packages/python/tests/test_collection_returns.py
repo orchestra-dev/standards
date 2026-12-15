@@ -3,11 +3,16 @@ from typing import Final
 lazy from ast import Module
 
 import pytest
+from checks.base.ast_grep import Match
+from checks.base.items import UNNAMED
 from librarian.shell.python_symbols import symbol_kinds
-from std.collections import FrozenList
+from std.collections import FrozenList, FrozenOrderedDict
 lazy from librarian.core.symbol_kinds import SymbolKinds
 
 from standards_python.rules.catalog import RETURN_THE_STREAM
+from standards_python.rules.collection_returns import (
+    without_duplicate_loop_findings,
+)
 from standards_python.rules.symbol_rules import file_findings
 
 PREFIX: Final = (
@@ -261,3 +266,43 @@ def test_collection_return_contract(
         assert expected in message
     else:
         assert found == ()
+
+
+def test_an_accumulator_report_replaces_only_its_overlapping_loop(
+    tmp_path: Path,
+) -> None:
+    def indexed(tree: Module, path: str) -> SymbolKinds:
+        return symbol_kinds(tree, file=tmp_path / path, root=tmp_path)
+
+    path = "app.py"
+    text = PREFIX + (
+        "def names(rows) -> FrozenList[str]:\n"
+        "    found = []\n"
+        "    for row in rows:\n"
+        "        if row.active:\n"
+        "            if row.ready:\n"
+        "                found.append(row.name)\n"
+        "    return FrozenList(found)\n"
+        "def retained(rows) -> OrderedSequence[str]:\n"
+        "    found = []\n"
+        "    for row in rows:\n"
+        "        if row.active:\n"
+        "            if row.ready:\n"
+        "                found.append(row.name)\n"
+        "    return FrozenList(found)\n"
+    )
+    hits = FrozenList(
+        Match(
+            path=path,
+            line=line,
+            column=4,
+            rule="yield-the-stream",
+            message="old loop message",
+            item=UNNAMED,
+        )
+        for line in (6, 13)
+    )
+    retained = without_duplicate_loop_findings(
+        hits, sources=FrozenOrderedDict.of({path: text}), index=indexed
+    )
+    assert FrozenList(item.line for item in retained) == (13,)
