@@ -1,7 +1,7 @@
 from functools import cache
 from pathlib import Path
 from re import fullmatch
-from sys import executable
+from sys import executable, stderr
 from tempfile import TemporaryDirectory
 from typing import Final, final
 lazy from collections.abc import Sequence
@@ -16,6 +16,8 @@ from checks.runtime.merge_group_outcomes import (
     decode,
     workflow_value,
 )
+from checks.runtime.notes import redacted
+from checks.runtime.pins import standards
 from checks.runtime.process import run
 
 PR_REF: Final = r"refs/notes/librarian-outcomes-pr/([1-9][0-9]*)"
@@ -26,7 +28,6 @@ UV: Final = (
     "-q",
     "--all-packages",
     "--project",
-    "checks",
 )
 
 
@@ -41,6 +42,7 @@ class PullRequest:
 def command(program: str, *arguments: str, cwd: str | None = None) -> str:
     result = run(program, *arguments, cwd=cwd)
     if result.returncode:
+        _ = stderr.write(f"{redacted(result.stderr)}\n")
         raise CommandError(command=program)
     return result.stdout
 
@@ -103,6 +105,17 @@ def plan_main(path: Path, *, revision: str) -> None:
     _ = path.write_text(text, encoding="utf-8")
 
 
+def historical_project(worktree: Path) -> Path:
+    source = standards()
+    current = Path.cwd().resolve()
+    home = (
+        worktree / source.relative_to(current)
+        if source.is_relative_to(current)
+        else source
+    )
+    return home / "checks"
+
+
 def plan_merge(path: Path, *, revision: str) -> None:
     if not fullmatch(SHA, revision):
         raise ResolutionError(message="GitHub returned an invalid merge commit")
@@ -113,6 +126,7 @@ def plan_merge(path: Path, *, revision: str) -> None:
     try:
         text = command(
             *UV,
+            str(historical_project(worktree)),
             "python",
             "-I",
             "-m",
