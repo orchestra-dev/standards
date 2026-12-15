@@ -29,6 +29,7 @@ from std.collections import (
     FrozenList,
     FrozenOrderedDict,
     FrozenOrderedSet,
+    OrderedMapping,
     OrderedSequence,
     OrderedSet,
 )
@@ -408,7 +409,7 @@ class Records:
 
     def bound_arguments(
         self, fact: SymbolFact, arguments: Sequence[expr], *, scope: Scope
-    ) -> FrozenOrderedDict[str, str | None]:
+    ) -> OrderedMapping[str, str | None]:
         if fact in scope.seen or qualified(fact) in FROZEN_GENERICS:
             return FrozenOrderedDict()
         definition = self.kinds.definition(fact)
