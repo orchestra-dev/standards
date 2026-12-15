@@ -252,6 +252,46 @@ def test_standards_in_a_project_subfolder_looks_up_the_checker_in_the_project(
     assert "standards.lint names no function in the checkout" in error
 
 
+def test_a_shipped_profile_tracks_mode_and_dirty_content(work: Path) -> None:
+    project = work / "project"
+    profile = project / "profile.toml"
+    write(profile, text="threshold = 7\n")
+    path = str(profile)
+    lint = replace(
+        check("lint"),
+        shipped=FrozenList((path,)),
+        units=Units(grain=PerFile()),
+    )
+    recorded_run = run_fake(work, fake=(lint,))
+    assert recorded_run.status == 0
+    verify = Selection(mode="verify")
+    assert run_fake(work, fake=(lint,), selection=verify).status == 0
+
+    profile.chmod(0o755)
+    assert run_fake(work, fake=(lint,), selection=verify).status == 1
+    profile.chmod(0o644)
+    assert run_fake(work, fake=(lint,), selection=verify).status == 0
+
+    unstaged(profile, text="threshold = 8\n")
+    assert run_fake(work, fake=(lint,), selection=verify).status == 1
+    profile.unlink()
+    assert run_fake(work, fake=(lint,), selection=verify).status == 1
+
+
+def test_an_external_shipped_file_tracks_replacement(work: Path) -> None:
+    rule_file = work / "home" / "rule.yml"
+    write(rule_file, text="id: my-lint\n")
+    lint = replace(check("lint"), shipped=FrozenList((str(rule_file),)))
+    assert run_fake(work, fake=(lint,)).status == 0
+    verify = Selection(mode="verify")
+    assert run_fake(work, fake=(lint,), selection=verify).status == 0
+
+    write(rule_file, text="id: my-other-lint\n")
+    assert run_fake(work, fake=(lint,), selection=verify).status == 1
+    rule_file.unlink()
+    assert run_fake(work, fake=(lint,), selection=verify).status == 1
+
+
 def test_a_command_runs_in_its_folder_with_its_environment(work: Path) -> None:
     command = Command(
         argv=FrozenList(("pass", "--quiet")),

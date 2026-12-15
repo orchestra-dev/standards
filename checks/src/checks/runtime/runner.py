@@ -107,6 +107,7 @@ from checks.runtime.units import (
     NoLibrarian,
     Observing,
     Opened,
+    Shipped,
     attributed,
     definitions_in,
     file_ids,
@@ -311,12 +312,8 @@ def checking_of(check: Check, *, session: Session, language: str) -> Checking:
         check=check_name(language, check=check.name),
         units=check.units,
         checkers=check.checkers,
-        version=version_of(
-            versions,
-            shipped=check.shipped,
-            home=home,
-            outside=outside,
-        ),
+        version=version_of(versions, outside=outside),
+        shipped=Shipped(paths=check.shipped, home=home),
         outside=outside is not None,
         side=check.side,
         test_inputs=session.test_inputs if check.name == "test" else None,
@@ -335,8 +332,6 @@ def command_checking(
         checkers=FrozenList(),
         version=version_of(
             pinned(check.tools, session=session, toolchain=False),
-            shipped=(),
-            home=Path(session.run.home),
             outside=None,
         ),
     )

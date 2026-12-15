@@ -1,5 +1,5 @@
 from dataclasses import replace
-from hashlib import sha256
+from json import dumps
 from os import environ
 from pathlib import Path, PurePosixPath
 from typing import Final, assert_never, final
@@ -14,6 +14,7 @@ lazy from collections.abc import (
 
 from librarian.core import declared_reads, selection
 from librarian.core.declarations import AlwaysRuns
+from librarian.core.digests import blob_id
 from librarian.core.holds import (
     Aspect,
     Commit,
@@ -142,12 +143,20 @@ class Opened:
 
 @final
 @record
+class Shipped:
+    paths: FrozenList[str]
+    home: Path
+
+
+@final
+@record
 class Checking:
     check: str
     units: Units
     checkers: FrozenList[Checker]
     version: str
     outside: bool = False
+    shipped: Shipped | None = None
     side: Side | None = None
     test_inputs: str | None = None
 
@@ -257,14 +266,6 @@ def repo_path(path: Path, *, root: Path) -> RepoPath | None:
             return None
 
 
-def files_under(path: Path) -> FrozenList[Path]:
-    if path.is_dir():
-        return FrozenList(
-            sorted(each for each in path.rglob("*") if each.is_file()),
-        )
-    return FrozenList((path,) if path.is_file() else ())
-
-
 def named_by(file: Path, *, home: Path) -> str:
     return (
         file.relative_to(home).as_posix()
@@ -273,30 +274,58 @@ def named_by(file: Path, *, home: Path) -> str:
     )
 
 
-def shipped_digest(paths: Sequence[str], *, home: Path) -> str:
-    inside = home.resolve()
-    lines = (
-        f"{named_by(file, home=inside)} {sha256(file.read_bytes()).hexdigest()}"
-        for path in paths
-        for file in files_under(Path(path).resolve())
+def external_file(path: Path) -> str:
+    return blob_id(path.read_bytes()) if path.is_file() else "missing"
+
+
+def shipped_file(path: Path, *, keys: Keys) -> str:
+    relative = keys.librarian.relative(path)
+    if relative is not None and not Path(relative).is_absolute():
+        match parse_path(relative):
+            case RepoPath() as at if (
+                file := tracked(keys.tree, path=at)
+            ) is not None:
+                read = Read(selection=Exactly(file=file), aspect=Aspect.BODY)
+                return read_digests((read,), snapshot=keys.session)[read]
+    return external_file(path)
+
+
+def shipped_entry(
+    path: Path, *, home: Path, keys: Keys
+) -> tuple[str, str, tuple[tuple[str, str], ...]]:
+    name = named_by(path, home=home)
+    if not path.is_dir():
+        return name, "file", (("", shipped_file(path, keys=keys)),)
+    return (
+        name,
+        "directory",
+        tuple(
+            (file.relative_to(path).as_posix(), shipped_file(file, keys=keys))
+            for file in sorted(path.rglob("*"))
+            if file.is_file()
+        ),
     )
-    return sha256("\n".join(lines).encode()).hexdigest()
+
+
+def shipped_version(checking: Checking, *, keys: Keys) -> str:
+    shipped = checking.shipped
+    if shipped is None or not shipped.paths:
+        return checking.version
+    home = shipped.home.resolve()
+    entries = tuple(
+        shipped_entry(Path(path).resolve(), home=home, keys=keys)
+        for path in shipped.paths
+    )
+    return f"{checking.version} shipped={blob_id(dumps(entries).encode())}"
 
 
 def version_of(
     pins: Mapping[str, str],
     *,
-    shipped: Sequence[str],
-    home: Path,
     outside: str | None,
 ) -> str:
     return " ".join((
         *(f"{name}={version}" for name, version in pins.items()),
-        *(
-            (f"shipped={shipped_digest(shipped, home=home)}",)
-            if shipped
-            else ()
-        ),
         *((f"standards={outside}",) if outside is not None else ()),
     ))
 
@@ -441,7 +470,7 @@ def checks_of(
     ))
     tool = Tool(
         name=ToolName(checking.check),
-        version=Version(checking.version),
+        version=Version(shipped_version(checking, keys=keys)),
     )
     settings = settings_of(config, part=part, tree=keys.tree)
     invocation = (
@@ -564,8 +593,7 @@ def rule_of(rule: str, *, path: Path, keys: Keys, root: Path) -> Rule:
     file = tracked(keys.tree, path=found) if found is not None else None
     if file is not None:
         return RuleFile(file=file)
-    digest = sha256(path.read_bytes()).hexdigest() if path.is_file() else ""
-    return RuleTool(id=f"{rule} {digest}")
+    return RuleTool(id=f"{rule} {external_file(path)}")
 
 
 def rule_scope(rule: str, *, path: RepoPath) -> str:
