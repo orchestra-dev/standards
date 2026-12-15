@@ -77,7 +77,6 @@ from std.collections import (
     FrozenOrderedDict,
     FrozenOrderedSet,
     OrderedMapping,
-    OrderedSequence,
     ReadableSequence,
 )
 from std.record import record, stateful
@@ -1437,6 +1436,13 @@ def rule_scans(
     ))
 
 
+@final
+@record
+class BannedPolicy:
+    role: pyproject.ProjectRole | None
+    shell: FrozenOrderedSet[str]
+
+
 def scanned(
     context: Context,
     *,
@@ -1468,8 +1474,12 @@ def scanned(
             report=report,
             files=chosen,
             owned=FrozenList(FrozenOrderedSet(map(package_of, files))),
-            shell=FrozenList(purity.shell_paths(loaded.value, paths=chosen)),
-            role=role.value,
+            policy=BannedPolicy(
+                role=role.value,
+                shell=FrozenOrderedSet(
+                    purity.shell_paths(loaded.value, paths=chosen)
+                ),
+            ),
         ),
     )
 
@@ -1502,8 +1512,7 @@ def banned_judged(
     report: str,
     files: ReadableSequence[str],
     owned: Iterable[str],
-    role: pyproject.ProjectRole | None,
-    shell: OrderedSequence[str],
+    policy: BannedPolicy,
 ) -> Result[Outcome, Malformed]:
     declared = declared_exceptions(context.project)
     if isinstance(declared, Err):
@@ -1531,7 +1540,9 @@ def banned_judged(
     if suites.problems:
         return Ok(summarized(suites.problems))
     candidates = started(
-        structured_fields.reported(matched.value, sources=sources, shell=shell),
+        structured_fields.reported(
+            matched.value, sources=sources, shell=policy.shell
+        ),
         suites=suites.suites,
     )
     chosen = without_duplicate_loop_findings(
@@ -1545,7 +1556,7 @@ def banned_judged(
             sources=sources,
             exceptions=declared.value,
             standard=FrozenList((*STANDARD_MODULES, *owned)),
-            role=role,
+            role=policy.role,
         ),
     )
 
