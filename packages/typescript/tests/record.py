@@ -6,6 +6,7 @@ from tempfile import mkdtemp
 from typing import Final
 lazy from collections.abc import Callable
 
+from checks.base.pins import PinName
 from checks.runtime.process import SUBPROCESSES, run
 from standards_testkit.recordings import Recorder, check_run, record
 from standards_typescript.languages import typescript

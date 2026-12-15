@@ -217,10 +217,11 @@ def shown(value: JsonValue) -> Iterator[str]:
             yield value
         case list() | tuple():
             yield from (
-                item if isinstance(item, str) else dumps(item) for item in value
+                item if isinstance(item, str) else dumps(item, default=dict)
+                for item in value
             )
         case _:
-            yield dumps(value)
+            yield dumps(value, default=dict)
 
 
 def problem(

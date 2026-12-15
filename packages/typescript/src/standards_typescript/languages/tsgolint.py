@@ -3,7 +3,12 @@ from pathlib import Path, PurePosixPath
 from typing import Literal, NotRequired, TextIO, TypedDict
 
 from checks.runtime import process
-from std.collections import FrozenList, FrozenOrderedDict, ReadableMapping, ReadableSequence
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    ReadableMapping,
+    ReadableSequence,
+)
 from std.decode import decoded_json
 from std.effect import Steps, do, settled
 from std.result import Err, Ok, Result
@@ -54,7 +59,7 @@ def frozen_json(value: JsonValue) -> FrozenJsonValue:
     match value:
         case str() | int() | float() | None:
             return value
-        case {} as document:
+        case {**document}:
             return frozen_document(document)
         case _:
             return FrozenList(map(frozen_json, value))
@@ -69,7 +74,10 @@ def frozen_document(
 
 
 def merged_of(config: MergedConfig) -> Merged:
-    return Merged(extends=config.get("extends"), document=frozen_document(FrozenOrderedDict.of(config)))
+    return Merged(
+        extends=config.get("extends"),
+        document=frozen_document(FrozenOrderedDict.of(config)),
+    )
 
 
 def file_rules(rules: RulesPayload) -> FileRules:

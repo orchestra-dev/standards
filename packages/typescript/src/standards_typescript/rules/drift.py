@@ -18,7 +18,15 @@ from checks.rules.repository.drift import (
     recorded,
     refusal,
 )
-from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet, OrderedMapping, OrderedSequence, OrderedSet, ReadableMapping
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    FrozenOrderedSet,
+    OrderedMapping,
+    OrderedSequence,
+    OrderedSet,
+    ReadableMapping,
+)
 from std.record import record
 from std.result import Err, Ok, Result, collected
 from std.schema import JsonValue, Malformed
@@ -138,8 +146,6 @@ def option_names(option: JsonValue) -> Iterator[str]:
                 yield from (
                     name for path in paths for name in option_names(path)
                 )
-        case _:
-            pass
 
 
 def restricted(value: RuleSetting | None) -> OrderedSequence[str]:

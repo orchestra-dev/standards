@@ -96,9 +96,9 @@ from std.collections import (
     FrozenList,
     FrozenOrderedDict,
     FrozenOrderedSet,
-    ReadableSequence,
     OrderedMapping,
     OrderedSequence,
+    ReadableSequence,
 )
 from std.decode import decoded_json
 from std.effect import Steps, do, settled

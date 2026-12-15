@@ -191,8 +191,8 @@ class ImportOverride(TypedDict, extra_items=JsonValue):
 
 
 class UiOverride(TypedDict, extra_items=JsonValue):
-    files: Sequence[ConfigGlob]
-    excludeFiles: Sequence[ConfigGlob]
+    files: FrozenList[ConfigGlob]
+    excludeFiles: FrozenList[ConfigGlob]
     rules: Mapping[str, Sequence[JsonValue]]
 
 

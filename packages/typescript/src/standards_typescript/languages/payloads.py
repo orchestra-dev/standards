@@ -27,9 +27,6 @@ from standards_typescript.rules.tool_config import (
     StrykerFields,
 )
 
-EMPTY_SETTINGS: Final = FrozenOrderedDict[str, JsonValue]()
-
-
 EMPTY_SETTINGS: Final = FrozenOrderedDict[str, FrozenJsonValue]()
 
 

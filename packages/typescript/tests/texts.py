@@ -58,15 +58,16 @@ def mutation_exclusions(
 
 
 def oxlint_read(texts: ReadableMapping[str, str]) -> OxlintRead:
+    declared = manifests(
+        FrozenOrderedDict(
+            (path, text)
+            for path, text in texts.items()
+            if path.endswith("package.json")
+        ),
+    )
     return OxlintRead(
         texts=FrozenOrderedDict(texts.items()),
-        manifests=manifests(
-            FrozenOrderedDict(
-                (path, text)
-                for path, text in texts.items()
-                if path.endswith("package.json")
-            ),
-        ),
+        manifests=FrozenOrderedDict(declared.items()),
     )
 
 
