@@ -5,17 +5,6 @@ from typing import Final, final
 lazy from collections.abc import Iterator
 
 import pytest
-from standards_testkit.helpers import GIT, NO_REPOSITORY, ok
-from std.collections import (
-    FrozenList,
-    FrozenOrderedDict,
-    FrozenOrderedSet,
-    ReadableSequence,
-)
-from std.record import record
-from std.result import Err, Ok
-lazy from std.collections import OrderedSet
-
 from checks.base.git_index import (
     Entry,
     GitFailure,
@@ -28,7 +17,17 @@ from checks.base.git_index import (
 from checks.plan.declaration import Invocation
 from checks.runtime.git import scripts, snapshot, tracks_modes
 from checks.runtime.process import run, started
+from standards_testkit.helpers import GIT, NO_REPOSITORY, ok
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    FrozenOrderedSet,
+    ReadableSequence,
+)
+from std.record import record
+from std.result import Err, Ok
 lazy from checks.runtime.process import ProcessResult
+lazy from std.collections import OrderedSet
 
 SCRIPT: Final = "#!/bin/sh\necho ran\n"
 GREP: Final = (
@@ -498,7 +497,7 @@ def test_a_folder_with_no_files_has_the_empty_tree(root: Path) -> None:
     taken = taken_in(root / "empty")
     empty = git(root, "hash-object", "-t", "tree", "/dev/null").strip()
     assert taken.prefix == "empty/"
-    assert project(taken) == ()
+    assert FrozenList(project(taken)) == ()
     assert taken.tree == empty
 
 
