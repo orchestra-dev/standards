@@ -1,23 +1,18 @@
 # Glossary
 
-**Core**:
-The pure layer of a project: packages that take and return data and run no effects. A core function may return an effect description, and the shell runs it.
+**Core**: The pure layer of a project: packages that take and return data and run no effects. A core function may return an effect description, and the shell runs it.
 _Avoid_: domain, model, lib
 
-**Shell**:
-The imperative layer of a project: binaries and packages that perform effects and call the core. In TypeScript, the code that runs Effect.
+**Shell**: The imperative layer of a project: binaries and packages that perform effects and call the core. In TypeScript, the code that runs Effect.
 _Avoid_: boundary, adapter, infrastructure
 
-**UI**:
-The browser layer of a TypeScript project: React packages that render views and run their effects in atoms. Like the shell, it calls the core and the core never calls it.
+**UI**: The browser layer of a TypeScript project: React packages that render views and run their effects in atoms. Like the shell, it calls the core and the core never calls it.
 _Avoid_: frontend, client, view layer
 
-**Contract**:
-A core definition both the shell and the UI build on: the Schemas and `HttpApi` or `Rpc` group definitions of what crosses between them.
+**Contract**: A core definition both the shell and the UI build on: the Schemas and `HttpApi` or `Rpc` group definitions of what crosses between them.
 _Avoid_: interface, DTO, API types
 
-**View model**:
-The data a core function computes for a component to render, so that the component holds no logic of its own.
+**View model**: The data a core function computes for a component to render, so that the component holds no logic of its own.
 _Avoid_: presenter, props mapper
 
 **Rule**: A statement code must meet, such as a ruff code or an ast-grep rule id. An exception names the rule it waives.
