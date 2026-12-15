@@ -1261,7 +1261,11 @@ def library_of(
     project = Path(started.project)
     match repo:
         case Ok(found):
-            match opened(project, root=Path(top(found))):
+            match opened(
+                project,
+                root=Path(top(found)),
+                environment=started.environment,
+            ):
                 case Opened() | NoLibrarian() as library:
                     return library
                 case failed:

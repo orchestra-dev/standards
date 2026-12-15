@@ -27,6 +27,11 @@ from checks.runtime.fixing import fixes
 from checks.runtime.forks import ALONE, UNFINISHED, concurrently
 from checks.runtime.git import worktree
 from checks.runtime.outcome_plan import OutcomePlan, clean_commit, plan_json
+from checks.runtime.outcome_publication import (
+    publication_at,
+    publishing,
+    staged_at,
+)
 from checks.runtime.package import Loader, Package, Run, languages
 from checks.runtime.pins import (
     RUNTIME,
@@ -49,6 +54,7 @@ lazy from checks.plan.selection import Mode, Stage
 lazy from checks.runtime.fixing import Fixed
 lazy from checks.runtime.forks import Task
 lazy from checks.runtime.notes import Failure
+lazy from checks.runtime.runner import Conclude
 
 type Verb = Literal["run", "verify", "mutate", "fix", "skills", "outcome-plan"]
 
@@ -466,19 +472,33 @@ def all_checked(shell: Shell, *, mode: Mode, parts: Sequence[Part]) -> int:
     pins = pinned(mode, shell=shell)
     if pins is None:
         return 2
-    environment = shell.environment | selected(pins)
-    placed = replace(shell, environment=environment)
+    placed = replace(shell, environment=shell.environment | selected(pins))
+    try:
+        publication = publication_at(placed, mode=mode)
+    except ValueError as error:
+        _ = shell.tell(f"checks {mode}: {error}\n")
+        return 2
+    if publication is not None:
+        placed = staged_at(placed, publication=publication)
+    launch: Conclude = partial(
+        concluded, mode, parts=parts, shell=placed, pins=pins
+    )
+    if publication is not None:
+        launch = partial(
+            publishing,
+            publication,
+            shell=placed,
+            launch=launch,
+            plan_at=partial(plan_for, placed),
+        )
     remote = Remote(
         folder=shell.folder,
         mode=mode,
-        environment=environment,
+        environment=placed.environment,
         tools=shell.tools,
         tell=shell.tell,
     )
-    return synced(
-        remote,
-        launch=partial(concluded, mode, parts=parts, shell=placed, pins=pins),
-    )
+    return synced(remote, launch=launch)
 
 
 def skills_context(shell: Shell, *, pins: Pins) -> Context:

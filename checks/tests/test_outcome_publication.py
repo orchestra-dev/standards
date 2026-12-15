@@ -1,0 +1,203 @@
+from functools import partial
+from pathlib import Path
+from sys import executable
+from typing import Final
+
+import pytest
+from checks.cli import commanded
+from checks.plan.declaration import Check, Command, Finished, Invocation
+from checks.runtime.git import git
+from checks.runtime.outcome_plan import OutcomePlan
+from standards_testkit.helpers import GIT, decode_json
+from standards_testkit.runner import FakeLanguage, loadable
+from standards_testkit.shells import AT_PINS, cache_at, committed, faked, shell
+from std.collections import FrozenList, FrozenOrderedDict
+lazy from checks.runtime.shell import Shell
+
+SCOPE: Final = "LIBRARIAN_OUTCOME_SCOPE"
+MAIN: Final = "refs/notes/librarian-outcomes-main"
+PARTS: Final = (
+    '[[part]]\nlanguage = "python"\npath = "."\n'
+    '[[part]]\nlanguage = "python"\npath = "extra"\n'
+)
+PART_COUNT: Final = 2
+REFUSED: Final = 2
+REJECTED: Final = b"fixture-credential"
+CHECKS: Final = FrozenList(
+    Check(
+        name=name,
+        run=Command(argv=FrozenList((program,))),
+        checkers=FrozenList(),
+    )
+    for name, program in (("quick", "passing"), ("slow", "failing"))
+)
+KNOWN: Final = FrozenOrderedDict.of({
+    "python": partial(loadable, FakeLanguage(declared=CHECKS)),
+})
+
+
+def fixture_at(folder: Path, *, starting: str) -> tuple[Path, str]:
+    project = folder / "project"
+    revision = committed(
+        project,
+        files=FrozenOrderedDict.of({
+            "checks.toml": PARTS,
+            "source.txt": "before\n",
+            "extra/other.txt": "extra\n",
+        }),
+    )
+    origin = str(folder / "origin.git")
+    _ = git(GIT, "remote", "add", "origin", origin, directory=str(project))
+    if starting != "offline":
+        _ = git(GIT, "init", "-q", "--bare", origin, directory=str(folder))
+        _ = git(
+            GIT, "push", "-q", "origin", f"HEAD:{MAIN}", directory=str(project)
+        )
+    if starting == "dirty":
+        _ = (project / "source.txt").write_text("dirty\n", encoding="utf-8")
+    return project, revision
+
+
+def checks_at(project: Path, *, starting: str, scope: str) -> Shell:
+    def invoke(invocation: Invocation) -> Finished:
+        match invocation.argv:
+            case (
+                program,
+                "-I",
+                "-m",
+                "librarian",
+                "notes",
+                "publish",
+                path,
+                *destination,
+            ) if program == executable:
+                with (project.parent / "published.json").open("xb") as output:
+                    _ = output.write(Path(path).read_bytes())
+                _ = (project.parent / "destination").write_text(
+                    " ".join(destination)
+                )
+                if starting == "rejected":
+                    return Finished(status=1, stderr=REJECTED)
+                return Finished(status=0)
+            case ("passing",):
+                if starting == "head changed":
+                    _ = git(
+                        GIT,
+                        "commit",
+                        "-q",
+                        "--allow-empty",
+                        "-m",
+                        "changed",
+                        directory=str(project),
+                    )
+                return Finished(status=0)
+            case ("failing",):
+                if starting == "dirty":
+                    _ = (project / "source.txt").write_text(
+                        "before\n", encoding="utf-8"
+                    )
+                if starting == "dirtied":
+                    _ = (project / "source.txt").write_text(
+                        "after\n", encoding="utf-8"
+                    )
+                return Finished(status=int(starting == "clean"))
+            case _:
+                return AT_PINS.run(invocation)
+
+    return shell(
+        project,
+        tools=faked(invoke),
+        known=KNOWN,
+        environment=GIT
+        | cache_at(project.parent / "cache")
+        | FrozenOrderedDict.of({SCOPE: scope}),
+    )
+
+
+@pytest.mark.parametrize(
+    ("starting", "scope", "destination", "status"),
+    FrozenList((
+        ("clean", "pr/27", "--pr 27", 1),
+        ("passing checks", "main", "", 0),
+    )),
+)
+def test_a_scoped_run_publishes_its_complete_revision_plan(
+    tmp_path: Path,
+    starting: str,
+    scope: str,
+    destination: str,
+    status: int,
+) -> None:
+    project, commit = fixture_at(tmp_path, starting=starting)
+    given = checks_at(project, starting=starting, scope=scope)
+    assert commanded(given, given=("run", ".")) == status
+    text = (tmp_path / "published.json").read_text(encoding="utf-8")
+    plan = decode_json(text, schema=OutcomePlan)
+    assert plan.commit == commit
+    assert plan.version == 1
+    assert len(plan.keys) == len(CHECKS) * PART_COUNT
+    assert (tmp_path / "destination").read_text(encoding="utf-8") == destination
+
+
+def staged_here(project: Path) -> str:
+    return git(
+        GIT,
+        "for-each-ref",
+        "--format=%(refname)",
+        "refs/worktree/librarian/outcomes",
+        directory=str(project),
+    ).stdout
+
+
+@pytest.mark.parametrize(
+    "starting", FrozenList(("dirty", "dirtied", "head changed", "offline"))
+)
+def test_ineligible_runs_keep_observations_in_their_original_revision(
+    tmp_path: Path,
+    starting: str,
+) -> None:
+    project, commit = fixture_at(tmp_path, starting=starting)
+    given = checks_at(project, starting=starting, scope="pr/27")
+    _ = commanded(given, given=("run", "."))
+    assert not (tmp_path / "published.json").exists()
+    local = FrozenList(
+        ref for ref in staged_here(project).splitlines() if "/local/" in ref
+    )
+    assert local == FrozenList((
+        f"refs/worktree/librarian/outcomes/pr/27/local/{commit}",
+    ))
+
+
+def test_verify_and_unscoped_runs_do_not_stage_or_publish_scoped_outcomes(
+    tmp_path: Path,
+) -> None:
+    project, _ = fixture_at(tmp_path, starting="clean")
+    for mode, scope in (("verify", "pr/27"), ("run", "")):
+        given = checks_at(project, starting="clean", scope=scope)
+        _ = commanded(given, given=(mode,))
+    assert not (tmp_path / "published.json").exists()
+    assert "/local/" not in staged_here(project)
+
+
+def test_invalid_scope_is_reported_through_the_command(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    project, _ = fixture_at(tmp_path, starting="clean")
+    given = checks_at(project, starting="clean", scope="pr/invalid")
+    assert commanded(given, given=("run",)) == REFUSED
+    assert f"checks run: {SCOPE} must be" in capsys.readouterr().err
+    assert not (tmp_path / "published.json").exists()
+    assert "/local/" not in staged_here(project)
+
+
+def test_refused_publication_reports_failure_without_child_output(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    project, _ = fixture_at(tmp_path, starting="rejected")
+    given = checks_at(project, starting="rejected", scope="pr/27")
+    assert commanded(given, given=("run", ".")) == REFUSED
+    diagnostic = capsys.readouterr().err
+    assert "librarian notes publish failed" in diagnostic
+    assert REJECTED.decode() not in diagnostic

@@ -172,8 +172,9 @@ def opened(
     project: Path,
     *,
     root: Path,
+    environment: Mapping[str, str] | None = None,
 ) -> Opened | NoLibrarian | KeyingRefused:
-    match Keys.at(project):
+    match Keys.at(project, environment=environment):
         case None:
             return NoLibrarian(project=project)
         case Keys() as found:
