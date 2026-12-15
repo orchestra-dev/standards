@@ -4,9 +4,10 @@ from functools import partial
 from pathlib import Path, PurePosixPath
 from re import escape
 from typing import Final, Protocol, TypedDict, assert_never, final
-lazy from collections.abc import Callable, Iterable
+lazy from collections.abc import Callable, Iterable, Iterator
 
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+lazy from std.collections import OrderedMapping, OrderedSequence
 from std.record import record
 from std.result import Err, Ok, Result, collected
 from std.schema import JsonValue, Malformed
@@ -173,7 +174,7 @@ def rules_in(
     context: Context,
     *,
     shipped: Iterable[str],
-) -> FrozenOrderedDict[str, Path]:
+) -> OrderedMapping[str, Path]:
     found = FrozenList((
         *(rule for folder in shipped for rule in rule_files(Path(folder))),
         *(
@@ -833,9 +834,9 @@ def unexcepted(
     *,
     files: Iterable[str],
     exceptions: Exceptions,
-) -> FrozenList[str]:
+) -> Iterator[str]:
     globs = exceptions.paths(rule)
-    return FrozenList(
+    return (
         path
         for path in files
         if not exceptions.covers(rule, path=path, item=UNNAMED)
@@ -847,11 +848,13 @@ def fix_runs(
     scan: Scan,
     *,
     exceptions: Exceptions,
-) -> FrozenOrderedDict[FrozenList[str], FrozenList[str]]:
+) -> OrderedMapping[FrozenList[str], FrozenList[str]]:
     kept = FrozenList(
         (
             rule.stem,
-            unexcepted(rule.stem, files=scan.files, exceptions=exceptions),
+            FrozenList(
+                unexcepted(rule.stem, files=scan.files, exceptions=exceptions)
+            ),
         )
         for rule in sorted(Path(scan.config).parent.glob("rules/*.yml"))
     )
@@ -906,11 +909,11 @@ def rules_fixed(
     return next(filter(None, stops), Verdict(status=Passed()))
 
 
-def tracked_paths(context: Context) -> FrozenList[str]:
+def tracked_paths(context: Context) -> OrderedSequence[str]:
     return FrozenList(entry.path for entry in project_entries(context.snapshot))
 
 
-def standards_ids(scans: Iterable[Scan]) -> FrozenOrderedDict[str, str]:
+def standards_ids(scans: Iterable[Scan]) -> OrderedMapping[str, str]:
     return FrozenOrderedDict(
         (head.id, rule.as_posix())
         for scan in scans
@@ -923,7 +926,7 @@ def foreign_rules(
     context: Context,
     *,
     scans: Iterable[Scan],
-) -> FrozenOrderedDict[str, str]:
+) -> OrderedMapping[str, str]:
     own = FrozenOrderedSet(Path(scan.config).resolve() for scan in scans)
     return FrozenOrderedDict(
         (rule, config)
@@ -939,7 +942,7 @@ def applying(
     *,
     scans: ReadableSequence[Scan],
     files: ReadableSequence[str],
-) -> FrozenList[ProjectRule]:
+) -> OrderedSequence[ProjectRule]:
     suffixes = FrozenOrderedSet(PurePosixPath(path).suffix for path in files)
     return FrozenList(
         ProjectRule(path=rule, config=config, id=head.id)
@@ -953,8 +956,8 @@ def reused(
     applied: Iterable[ProjectRule],
     *,
     taken: ReadableMapping[str, str],
-) -> FrozenList[str]:
-    return FrozenList(
+) -> Iterator[str]:
+    return (
         (
             f"{rule.path}: project rule `{rule.id}` reuses the id of the"
             f" standards rule {standard}; fix: give the project rule its"
@@ -974,7 +977,7 @@ def with_project(
         FrozenOrderedSet(path for scan in scans for path in scan.files),
     )
     applied = applying(context, scans=scans, files=files)
-    if clashes := reused(applied, taken=standards_ids(scans)):
+    if clashes := FrozenList(reused(applied, taken=standards_ids(scans))):
         return told(context, check=RULES, outcome=summarized(clashes))
     return FrozenList((
         *scans,
@@ -1126,7 +1129,7 @@ def unguided_rules(
     context: Context,
     *,
     selected: Iterable[str],
-) -> FrozenOrderedDict[str, Unguided]:
+) -> OrderedMapping[str, Unguided]:
     return FrozenOrderedDict(
         (rule, guide)
         for rule in selected
