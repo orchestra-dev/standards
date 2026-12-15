@@ -45,6 +45,7 @@ from checks.languages.judging import (
 )
 from checks.languages.shared import (
     SCC,
+    ItemMatching,
     Scan,
     Standard,
     accepted,
@@ -61,8 +62,11 @@ from checks.languages.shared import (
 from checks.plan.declaration import (
     Check,
     Context,
+    JobAllocation,
     PerDefinition,
     ProgramLookup,
+    Timing,
+    Toolchain,
     UnreadableError,
     Whole,
 )
@@ -972,7 +976,7 @@ def format_check(context: Context) -> Check:
         checkers=checkers_of(formatted),
         units=FORMAT,
         tools=FrozenList(("OXFMT",)),
-        toolchain=True,
+        toolchain=Toolchain.PINNED,
         fix=Whole(run=reformatted),
     )
 
@@ -1236,12 +1240,12 @@ def rule_scans(context: Context) -> FrozenList[Scan]:
         Scan(
             config=Path(context.standards, RULES_FOLDER, SGCONFIG).as_posix(),
             files=scripts,
-            names_items=True,
+            item_matching=ItemMatching.NAMED,
         ),
         Scan(
             config=tsx_config(context),
             files=FrozenList(path for path in scripts if path.endswith(".tsx")),
-            names_items=False,
+            item_matching=ItemMatching.UNNAMED,
         ),
     ))
 
@@ -2181,9 +2185,9 @@ def mutation_checks(context: Context) -> FrozenList[Check]:
             checkers=checkers_of(mutated),
             units=mutation_units(sources),
             tools=STRYKER_TOOLS,
-            parallel=True,
-            measure=True,
-            toolchain=True,
+            jobs=JobAllocation.SHARED,
+            timing=Timing.REPORT,
+            toolchain=Toolchain.PINNED,
         ),
     ))
 
@@ -2205,7 +2209,7 @@ TYPES: Final = Check(
     checkers=checkers_of(typed),
     units=TYPES_UNITS,
     tools=FrozenList(("TYPESCRIPT", "EFFECT_TSGO")),
-    toolchain=True,
+    toolchain=Toolchain.PINNED,
 )
 PACKAGE_CHECKS: Final = FrozenList((
     Check(
@@ -2215,7 +2219,7 @@ PACKAGE_CHECKS: Final = FrozenList((
         units=UNUSED_UNITS,
         tools=KNIP_TOOLS,
         side="sources",
-        toolchain=True,
+        toolchain=Toolchain.PINNED,
     ),
     Check(
         name="unused-tests",
@@ -2223,7 +2227,7 @@ PACKAGE_CHECKS: Final = FrozenList((
         checkers=checkers_of(unused_tests),
         units=UNUSED_UNITS,
         tools=KNIP_TOOLS,
-        toolchain=True,
+        toolchain=Toolchain.PINNED,
     ),
     Check(
         name="test",
@@ -2231,9 +2235,9 @@ PACKAGE_CHECKS: Final = FrozenList((
         checkers=checkers_of(vitested),
         units=Units(grain=PerTest(), tool="vitest"),
         tools=VITEST_TOOLS,
-        toolchain=True,
+        toolchain=Toolchain.PINNED,
         side="tests",
-        parallel=True,
+        jobs=JobAllocation.SHARED,
     ),
 ))
 
@@ -2306,7 +2310,7 @@ def tool_checks(context: Context) -> FrozenList[Check]:
             checkers=checkers_of(linted),
             units=LINT,
             tools=LINT_TOOLS,
-            toolchain=True,
+            toolchain=Toolchain.PINNED,
         ),
         *((TYPES,) if Path(context.project, COMPILER).is_file() else ()),
         *(PACKAGE_CHECKS if Path(context.project, MANIFEST).is_file() else ()),
