@@ -1,12 +1,13 @@
 from dataclasses import field
 from pathlib import PurePosixPath
 from typing import Final, final
-lazy from collections.abc import Mapping, Sequence
+lazy from collections.abc import Iterable
 
 from checks.base.catalog import CORE
 from std.collections import FrozenList, FrozenOrderedDict
 from std.record import record
 lazy from checks.base.catalog import Catalog, Entry
+lazy from checks.base.collections import ReadableCollection
 lazy from checks.base.values import Outcome
 
 NO_FILES: Final[FrozenOrderedDict[str, str]] = FrozenOrderedDict()
@@ -42,9 +43,9 @@ NO_RECORDS: Final[FrozenOrderedDict[str, Recorded]] = FrozenOrderedDict()
 class Case:
     rule: str
     check: str
-    files: Mapping[str, str] = NO_FILES
+    files: FrozenOrderedDict[str, str] = NO_FILES
     findings: FrozenList[Found] = field(default_factory=FrozenList)
-    recorded: Mapping[str, Recorded] = NO_RECORDS
+    recorded: FrozenOrderedDict[str, Recorded] = NO_RECORDS
     record: str = ""
     removed: FrozenList[str] = field(default_factory=FrozenList)
 
@@ -66,7 +67,7 @@ def covered(
     catalog: Catalog,
     *,
     entry: Entry,
-    cases: Sequence[Case],
+    cases: Iterable[Case],
     failing: bool,
 ) -> bool:
     return any(
@@ -78,8 +79,8 @@ def covered(
 def uncovered(
     catalog: Catalog,
     *,
-    entries: Sequence[Entry],
-    cases: Sequence[Case],
+    entries: Iterable[Entry],
+    cases: ReadableCollection[Case],
 ) -> FrozenList[str]:
     return FrozenList(
         f"`{entry.kind}` has no {kind} case"
@@ -89,7 +90,7 @@ def uncovered(
     )
 
 
-def misnamed(cases: Sequence[Case]) -> FrozenList[str]:
+def misnamed(cases: Iterable[Case]) -> FrozenList[str]:
     return FrozenList(
         f"`{case.name}` expects no finding of `{case.rule}`"
         for case in cases
@@ -101,13 +102,13 @@ def misnamed(cases: Sequence[Case]) -> FrozenList[str]:
 def gaps(
     catalog: Catalog,
     *,
-    entries: Sequence[Entry],
-    cases: Sequence[Case],
+    entries: Iterable[Entry],
+    cases: ReadableCollection[Case],
 ) -> FrozenList[str]:
     return uncovered(catalog, entries=entries, cases=cases) + misnamed(cases)
 
 
-def within(folder: str, *, paths: Sequence[str]) -> FrozenList[str]:
+def within(folder: str, *, paths: Iterable[str]) -> FrozenList[str]:
     prefix = "" if folder == "." else f"{folder}/"
     return FrozenList(
         path.removeprefix(prefix) for path in paths if path.startswith(prefix)
