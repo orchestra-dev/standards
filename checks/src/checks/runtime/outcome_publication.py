@@ -10,12 +10,12 @@ from librarian.shell.infrastructure.notes import (
     outcome_scope,
     staged_tip,
 )
-from librarian.shell.infrastructure.notes.plans import plan_json
+from librarian.shell.infrastructure.outcome_notes.plans import plan_json
 from pygit2 import Oid
 from std.collections import FrozenList, FrozenOrderedDict
 from std.record import record
 from std.result import Err
-lazy from librarian.shell.infrastructure.notes.plans import OutcomePlan
+lazy from librarian.shell.infrastructure.outcome_notes.plans import OutcomePlan
 
 from checks.plan.declaration import Invocation
 from checks.runtime.git import has_remote, repository, resolved
@@ -66,8 +66,8 @@ def staged_at(shell: Shell, *, publication: Publication) -> Shell:
 
 
 def publish(shell: Shell, *, plan: OutcomePlan, number: int | None) -> int:
-    destination = () if number is None else ("--pr", str(number))
-    temporary = None if shell.root is None else shell.root.temp
+    destination = ("--pr", str(number)) if number is not None else ()
+    temporary = shell.root.temp if shell.root is not None else None
     try:
         with TemporaryDirectory(dir=temporary) as folder:
             path = Path(folder, "outcome-plan.json")

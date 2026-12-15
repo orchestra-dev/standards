@@ -478,25 +478,29 @@ def all_checked(shell: Shell, *, mode: Mode, parts: Sequence[Part]) -> int:
     pins = pinned(mode, shell=shell)
     if pins is None:
         return 2
-    placed = replace(shell, environment=shell.environment | selected(pins))
+    prepared = replace(shell, environment=shell.environment | selected(pins))
     try:
-        publication = publication_at(placed, mode=mode)
+        publication = publication_at(prepared, mode=mode)
     except ValueError as error:
         _ = shell.tell(f"checks {mode}: {error}\n")
         return 2
-    if publication is not None:
-        placed = staged_at(placed, publication=publication)
-    launch: Conclude = partial(
-        concluded, mode, parts=parts, shell=placed, pins=pins
+    placed = (
+        staged_at(prepared, publication=publication)
+        if publication is not None
+        else prepared
     )
-    if publication is not None:
-        launch = partial(
+    run_checks = partial(concluded, mode, parts=parts, shell=placed, pins=pins)
+    launch: Conclude = (
+        partial(
             publishing,
             publication,
             shell=placed,
-            launch=launch,
+            launch=run_checks,
             plan_at=partial(plan_for, placed, runs_fetched=True),
         )
+        if publication is not None
+        else run_checks
+    )
     remote = Remote(
         folder=shell.folder,
         mode=mode,
