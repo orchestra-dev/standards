@@ -1,4 +1,3 @@
-from enum import Enum, auto
 from functools import cache
 from pathlib import Path
 from re import fullmatch
@@ -39,17 +38,19 @@ class PullRequestFields(TypedDict, extra_items=JsonValue):
     merge_commit_sha: str | None
 
 
-class MergeState(Enum):
-    MERGED = auto()
-    UNMERGED = auto()
+@final
+@record
+class UnmergedPull:
+    pass
 
 
 @final
 @record
-class PullRequest:
-    state: str
-    merge: MergeState
+class MergedPull:
     merge_commit_sha: str | None
+
+
+type ClosedPull = UnmergedPull | MergedPull
 
 
 def command(program: str, *arguments: str, cwd: str | None = None) -> str:
@@ -84,27 +85,24 @@ def scopes() -> FrozenOrderedSet[int]:
     return FrozenOrderedSet(map(pull_number, refs.splitlines()))
 
 
-def pull_request(number: int, *, repository: str) -> PullRequest:
+def closed_pull(number: int, *, repository: str) -> ClosedPull | None:
     fields = decode(
         command("gh", "api", f"repos/{repository}/pulls/{number}"),
         PullRequestFields,
     )
-    return PullRequest(
-        state=fields.get("state"),
-        merge=MergeState.MERGED
-        if fields.get("merged")
-        else MergeState.UNMERGED,
-        merge_commit_sha=fields.get("merge_commit_sha"),
-    )
+    if fields.get("state") != "closed":
+        return None
+    if fields.get("merged"):
+        return MergedPull(merge_commit_sha=fields.get("merge_commit_sha"))
+    return UnmergedPull()
 
 
-def closed() -> OrderedSequence[tuple[int, PullRequest]]:
+def closed() -> OrderedSequence[tuple[int, ClosedPull]]:
     repository = workflow_value("GITHUB_REPOSITORY")
     return FrozenList(
         (number, pull)
         for number in scopes()
-        if (pull := pull_request(number, repository=repository)).state
-        == "closed"
+        if (pull := closed_pull(number, repository=repository)) is not None
     )
 
 
@@ -162,7 +160,7 @@ def plan_merge(path: Path, *, revision: str) -> None:
 
 def promote(
     number: int,
-    pull: PullRequest,
+    pull: MergedPull,
     *,
     main_plan: Path,
     revision: str,
@@ -189,15 +187,13 @@ def promote(
 
 
 def merged_pulls(
-    pulls: OrderedSequence[tuple[int, PullRequest]],
-) -> OrderedSequence[tuple[int, PullRequest]]:
+    pulls: OrderedSequence[tuple[int, ClosedPull]],
+) -> OrderedSequence[tuple[int, MergedPull]]:
     for number, pull in pulls:
-        if pull.merge is MergeState.UNMERGED:
+        if isinstance(pull, UnmergedPull):
             librarian("retire", str(number))
     return FrozenList(
-        (number, pull)
-        for number, pull in pulls
-        if pull.merge is MergeState.MERGED
+        (number, pull) for number, pull in pulls if isinstance(pull, MergedPull)
     )
 
 
