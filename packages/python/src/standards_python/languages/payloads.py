@@ -6,7 +6,7 @@ from checks.base.modules import module_name
 from checks.base.schema import EMPTY_MAPPING
 from checks.runtime import schemas
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
-from std.schema import JsonValue, TomlValue
+from std.schema import FrozenJsonValue, TomlValue
 lazy from checks.runtime.schemas import Decode
 lazy from std.collections import OrderedSequence
 
@@ -63,7 +63,7 @@ RuffTable: Final = TypedDict(
 )
 
 
-class BasedpyrightTable(TypedDict, total=False, extra_items=JsonValue):
+class BasedpyrightTable(TypedDict, total=False, extra_items=FrozenJsonValue):
     typeCheckingMode: str
     exclude: FrozenList[str]
     ignore: FrozenList[str]

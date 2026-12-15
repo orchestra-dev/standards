@@ -7,7 +7,7 @@ from checks.base.schema import Schema
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.record import record
 from std.result import Err, Ok, Result
-from std.schema import JsonValue, Malformed
+from std.schema import FrozenJsonValue, Malformed
 lazy from checks.base.modules import ModuleName
 
 type ProjectRole = Literal["runtime"]
@@ -65,7 +65,7 @@ class Basedpyright:
     type_checking_mode: str | None = None
     exclude: FrozenList[str] = field(default_factory=FrozenList)
     ignore: FrozenList[str] = field(default_factory=FrozenList)
-    settings: FrozenOrderedDict[str, JsonValue] = field(
+    settings: FrozenOrderedDict[str, FrozenJsonValue] = field(
         default_factory=FrozenOrderedDict,
     )
 

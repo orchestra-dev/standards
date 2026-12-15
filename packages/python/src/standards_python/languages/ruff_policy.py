@@ -14,7 +14,7 @@ from std.collections import (
     FrozenOrderedSet,
     grouped,
 )
-from std.record import record
+from std.record import record, stateful
 from std.result import Err, Ok, Result
 from std.schema import Malformed
 lazy from checks.plan.declaration import Context
@@ -68,7 +68,7 @@ class PickleImport:
 
 
 @final
-@record
+@stateful
 class RuffSource:
     root: Path
     path: PurePosixPath

@@ -73,8 +73,7 @@ from checks.runtime.process import appended, invoked, kept, removed
 from checks.runtime.runner import log_of
 from checks.runtime.temp import TMPDIR
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
-lazy from std.collections import OrderedSequence
-from std.record import record
+from std.record import record, stateful
 from std.result import Err, Ok, Result
 from std.schema import Malformed
 lazy from checks.base.collections import ReadableSequence
@@ -85,6 +84,7 @@ lazy from checks.plan.declaration import Context, Definition
 lazy from checks.plan.tools import Tool
 lazy from checks.runtime.package import Project
 lazy from checks.runtime.schemas import Decoders
+lazy from std.collections import OrderedSequence
 
 from standards_python.languages import profiles, units, unused
 from standards_python.languages.coverage_context import coverage_context_stamp
@@ -1032,7 +1032,7 @@ def mutated(
 
 
 @final
-@record
+@stateful
 class MutationTrial:
     status: int
     work: MutationWork | None

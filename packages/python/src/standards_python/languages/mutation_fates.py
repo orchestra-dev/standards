@@ -20,7 +20,7 @@ from checks.base.values import ScopeName, relative
 from checks.languages.judging import read, texts
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.decode import decoded_json
-from std.record import record
+from std.record import record, stateful
 from std.result import Err, Ok, Result, collected
 from std.schema import JsonValue
 lazy from checks.base.collections import Membership, ReadableSequence
@@ -199,7 +199,7 @@ class MembershipStatus(Enum):
 
 
 @final
-@record
+@stateful
 class MutationWork:
     candidates: FrozenList[Candidate]
     plan: MutationPlan

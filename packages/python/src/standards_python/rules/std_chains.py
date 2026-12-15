@@ -18,7 +18,7 @@ lazy from collections.abc import Iterator
 lazy from pathlib import PurePath
 
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
-from std.record import record
+from std.record import stateful
 lazy from librarian.core.symbol_kinds import SymbolKinds
 
 from standards_python.rules.source import parameters
@@ -121,7 +121,7 @@ def chain_declarations(
 
 
 @final
-@record
+@stateful
 class Receivers:
     file: PurePath
     kinds: SymbolKinds
