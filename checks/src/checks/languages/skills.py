@@ -515,8 +515,8 @@ def written(
 
 
 def unguided_lines(found: Taught, *, folder: str) -> FrozenList[str]:
-    return skills.unguided(
-        FrozenList(
+    return FrozenList(
+        skills.unguided(
             replace(source, origin=shown(source.origin, folder=folder))
             for source in found.sources
         ),

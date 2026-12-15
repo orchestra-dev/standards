@@ -368,8 +368,8 @@ def pyproject_drift(
     )
 
 
-def python_wanted(snapshot: Snapshot) -> FrozenList[Wanted]:
-    return FrozenList(
+def python_wanted(snapshot: Snapshot) -> Iterator[Wanted]:
+    return (
         Wanted(schema=PYPROJECT, text=source)
         for source in (
             snapshot.standards.get(PYTHON_STANDARD),
