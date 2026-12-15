@@ -13,7 +13,7 @@ from librarian.shell.infrastructure.outcome_notes.plans import (
 from standards_testkit.helpers import GIT, decode_json
 from standards_testkit.runner import FakeLanguage, loadable
 from standards_testkit.shells import cache_at, committed, shell
-from std.collections import FrozenList, FrozenOrderedDict
+from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.result import Ok
 
 from checks.base.values import Passed, Reason, Skipped, Verdict
@@ -321,4 +321,6 @@ def test_a_new_commit_keeps_unchanged_keys_and_retires_changed_or_removed_keys(
     assert commanded(given, given=("outcome-plan", after)) == 0
     current = decode_json(capsys.readouterr().out, schema=OutcomePlan)
     assert (len(prior.keys), len(current.keys)) == (3, 2)
-    assert len(set(prior.keys).intersection(current.keys)) == 1
+    assert (
+        len(FrozenOrderedSet(prior.keys) & FrozenOrderedSet(current.keys)) == 1
+    )
