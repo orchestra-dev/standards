@@ -75,7 +75,7 @@ def test_every_declared_tool_names_a_pin_of_tools_env() -> None:
 
 
 def test_the_run_checks_the_pins_of_every_tool() -> None:
-    assert tuple(pins_checked("rust")) == (
+    assert FrozenList(pins_checked("rust")) == (
         "UV",
         "PYTHON",
         "RUST",

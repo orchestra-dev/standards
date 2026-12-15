@@ -5,7 +5,12 @@ lazy from collections.abc import Iterator
 
 import tree_sitter_rust
 from checks.base.comments import Attribute, Comment, ParseStatus, Source
-from std.collections import FrozenList, FrozenOrderedSet, ReadableMapping, ReadableSequence
+from std.collections import (
+    FrozenList,
+    FrozenOrderedSet,
+    ReadableMapping,
+    ReadableSequence,
+)
 from tree_sitter import Language, Node, Parser
 
 type SyntaxNode = Node

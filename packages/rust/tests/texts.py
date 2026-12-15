@@ -5,7 +5,12 @@ from checks.languages.shared import standard_run, standard_wanted
 from checks.runtime.markup import decode_xml
 from pydantic import TypeAdapter, ValidationError
 from standards_testkit.helpers import ok
-from std.collections import FrozenList, FrozenOrderedDict, ReadableMapping, ReadableSequence
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    ReadableMapping,
+    ReadableSequence,
+)
 from std.result import Ok, Result, catching
 from std.schema import Malformed
 lazy from checks.base.exceptions import Exceptions

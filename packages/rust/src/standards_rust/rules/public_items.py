@@ -3,7 +3,12 @@ from typing import Final, final
 lazy from collections.abc import Iterable, Iterator
 
 from checks.base.schema import Records, Schema, Wanted, decoded
-from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet, ReadableMapping
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    FrozenOrderedSet,
+    ReadableMapping,
+)
 from std.record import record
 from std.result import Err, Ok, Result
 from std.schema import FrozenJsonValue, Malformed

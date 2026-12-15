@@ -1,5 +1,4 @@
 from enum import Enum
-
 lazy from collections.abc import Iterator
 
 import pytest

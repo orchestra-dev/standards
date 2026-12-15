@@ -1,7 +1,7 @@
-from standards_rust.rules.catalog import RUST_RULES
 from standards_testkit.catalogued import own, uncovered
 from std.collections import FrozenList
 
+from standards_rust.rules.catalog import RUST_RULES
 from tests.cases import CASES
 
 
