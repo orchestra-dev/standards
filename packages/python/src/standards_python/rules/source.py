@@ -15,7 +15,7 @@ from checks.base.exceptions import (
     Issue,
     python_finding_key,
 )
-from checks.base.items import UNNAMED
+from checks.base.items import UNNAMED, ItemName
 from checks.base.stale import issue_line, stale_exceptions
 from checks.base.values import Outcome, summarized
 from std.collections import FrozenList
@@ -23,6 +23,7 @@ from std.record import record
 lazy from checks.base.exceptions import ExceptionKey, RuleId
 lazy from checks.base.guidance import Guided
 lazy from checks.base.items import FindingItem
+lazy from checks.base.modules import ModuleName
 
 from standards_python.rules.catalog import PYTHON_RULES
 
@@ -41,11 +42,13 @@ class Finding:
     column: int
     code: str
     message: str
-    scope: str = ""
+    scope: RuleId | ModuleName | ItemName | None = None
     item: FindingItem
 
     def key(self) -> ExceptionKey:
-        return python_finding_key(self.code, scope=self.scope)
+        scope = self.scope
+        written = scope.dotted() if isinstance(scope, ItemName) else str(scope or "")
+        return python_finding_key(self.code, scope=written)
 
 
 def guided_finding(
@@ -168,7 +171,7 @@ def completed(
 ) -> Outcome:
     evidence = FrozenList(
         checks.base.stale.Finding(
-            path=path,
+            path=PurePosixPath(path),
             rule=finding.key(),
             item=finding.item,
         )

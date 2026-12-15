@@ -1,7 +1,7 @@
 from dataclasses import replace
 from functools import partial
 from os import fdopen
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from tempfile import mkdtemp, mkstemp
 from typing import Final, Protocol
 lazy from collections.abc import Mapping, Sequence
@@ -1194,9 +1194,13 @@ def core_scan(context: Context, *, files: Sequence[str]) -> Scan | Verdict:
         return undecoded(context, check="rules", error=metadata.error)
     return Scan(
         config=Path(context.standards, RULES_CORE_CONFIG).as_posix(),
-        files=core_crates.core_files(
-            core_crates.libraries(metadata.value),
-            files=files,
+        files=FrozenList(
+            map(
+                PurePosixPath,
+                core_crates.core_files(
+                    core_crates.libraries(metadata.value), files=files
+                ),
+            )
         ),
         item_matching=ItemMatching.UNNAMED,
     )
@@ -1210,7 +1214,7 @@ def rule_scans(context: Context) -> FrozenList[Scan] | Verdict:
     return FrozenList((
         Scan(
             config=Path(context.standards, RULES_CONFIG).as_posix(),
-            files=files,
+            files=FrozenList(map(PurePosixPath, files)),
             item_matching=ItemMatching.NAMED,
         ),
         core,

@@ -273,7 +273,7 @@ def run(
     ))
     pointers = FrozenList(
         checks.base.stale.Finding(
-            path=finding.path.as_posix(),
+            path=finding.path,
             rule=BOX,
             item=UNNAMED,
         )

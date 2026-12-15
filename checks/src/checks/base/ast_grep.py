@@ -35,7 +35,7 @@ class Span:
 @final
 @record
 class Match:
-    path: str
+    path: PurePosixPath
     line: int
     column: int
     rule: str
@@ -48,7 +48,7 @@ class Match:
 @final
 @record
 class Item:
-    path: str
+    path: PurePosixPath
     span: Span
     name: str
 
@@ -57,7 +57,7 @@ class Item:
 @record
 class Scanned:
     report: str
-    files: FrozenList[str]
+    files: FrozenList[PurePosixPath]
     rules: FrozenOrderedSet[str] = field(default_factory=FrozenOrderedSet[str])
     items: str = ""
 
@@ -175,7 +175,7 @@ def parse_match(
 ) -> Match:
     start = one_based(span.start)
     return Match(
-        path=posix(file),
+        path=PurePosixPath(posix(file)),
         line=start.line,
         column=start.column,
         rule=rule,
@@ -185,11 +185,11 @@ def parse_match(
     )
 
 
-def named_files(
-    files: Sequence[str],
+def named_files[P: (str, PurePosixPath)](
+    files: Sequence[P],
     *,
     exceptions: Exceptions,
-) -> FrozenList[str]:
+) -> FrozenList[P]:
     return FrozenList(
         path
         for path in files
@@ -210,7 +210,7 @@ def ordered(position: Position) -> tuple[int, int]:
 
 def parse_item(*, file: str, span: Span, name: str) -> Item:
     return Item(
-        path=posix(file),
+        path=PurePosixPath(posix(file)),
         span=Span(start=one_based(span.start), end=one_based(span.end)),
         name=name,
     )
@@ -236,7 +236,7 @@ def items_of(
 
 def item_name(match: Match, *, items: Sequence[Item]) -> FindingItem:
     return item_at_position(
-        match.path,
+        str(match.path),
         start=Position(line=match.line, column=match.column),
         items=items,
     )
@@ -245,11 +245,12 @@ def item_name(match: Match, *, items: Sequence[Item]) -> FindingItem:
 def item_at_position(
     path: str, *, start: Position, items: Sequence[Item]
 ) -> FindingItem:
+    located = PurePosixPath(path)
     return item_at(
         FrozenList(
             item.name
             for item in sorted(items, key=lambda item: ordered(item.span.start))
-            if item.path == path
+            if item.path == located
             and ordered(item.span.start)
             <= ordered(start)
             <= ordered(item.span.end)
@@ -305,7 +306,7 @@ def at_threshold(found: Sequence[Match]) -> FrozenList[Match]:
                 if in_file.get((match.rule, match.path), 0)
                 >= match.min_file_count
             ),
-            key=lambda match: (match.path, match.line, match.column),
+            key=lambda match: (str(match.path), match.line, match.column),
         ),
     )
 
@@ -363,7 +364,7 @@ def judged(
             for entry in exceptions.entries
             if entry.rule in scanned.rules
             and any(
-                entry.path.matches(PurePosixPath(path))
+                entry.path.matches(path)
                 for path in scanned.files
             )
         ),
@@ -377,7 +378,7 @@ def judged(
             values.Finding(
                 rule=match.rule,
                 message=match.message,
-                path=PurePosixPath(match.path),
+                path=match.path,
                 line=match.line,
             )
             for match in found

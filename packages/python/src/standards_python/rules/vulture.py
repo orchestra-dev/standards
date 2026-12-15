@@ -304,7 +304,7 @@ def filter_vulture(
         broad,
         found=FrozenList(
             checks.base.stale.Finding(
-                path=finding.file.as_posix(),
+                path=finding.file,
                 rule=UNUSED,
                 item=finding.item,
             )

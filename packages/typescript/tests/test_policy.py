@@ -6,10 +6,10 @@ from checks.base.schema import EMPTY_MAPPING
 from checks.base.values import Outcome
 from checks.rules.repository.policy import Policy, paths
 from standards_testkit.fixes import assert_lines_name_the_fix
-from standards_testkit.helpers import entry, lines, load
+from standards_testkit.helpers import entry, lines, load, posix_paths
+from standards_typescript.rules.drift import TYPESCRIPT
 from std.collections import FrozenList, FrozenOrderedDict
 
-from standards_typescript.rules.drift import TYPESCRIPT
 from tests.texts import policy_run
 
 STD: Final = "C:/standards"
@@ -29,7 +29,7 @@ def test_policy_rejects_an_oxlint_exception_for_no_tracked_file() -> None:
         Policy(
             configuration=TYPESCRIPT,
             standards=STD,
-            files=FrozenList(("src/a.ts",)),
+            files=posix_paths(("src/a.ts",)),
         ),
         texts,
     )
@@ -52,7 +52,7 @@ def test_paths_list_the_resolved_configs() -> None:
     policy = Policy(
         configuration=TYPESCRIPT,
         standards=STD,
-        files=FrozenList(("a.ts",)),
+        files=posix_paths(("a.ts",)),
         resolved=RESOLVED,
     )
     found = paths(policy, exceptions=load(None))
@@ -107,7 +107,7 @@ def test_policy_ignores_attributes_outside_rust() -> None:
         Policy(
             configuration=TYPESCRIPT,
             standards=STD,
-            files=FrozenList(("a.ts",)),
+            files=posix_paths(("a.ts",)),
         ),
         texts,
     )
@@ -130,7 +130,7 @@ def knip_findings(config: object, exceptions: str = "") -> FrozenList[str]:
             Policy(
                 configuration=TYPESCRIPT,
                 standards=STD,
-                files=FrozenList(KNIP_FILES),
+                files=posix_paths(KNIP_FILES),
             ),
             texts,
         ),
@@ -256,7 +256,7 @@ def test_a_pnpm_workspace_fails_exceptions_naming_it() -> None:
             Policy(
                 configuration=TYPESCRIPT,
                 standards=STD,
-                files=FrozenList(files),
+                files=posix_paths(files),
             ),
             texts,
         ),
@@ -337,7 +337,7 @@ def test_a_named_unused_exception_on_a_typescript_path_fails_exceptions() -> (
             Policy(
                 configuration=TYPESCRIPT,
                 standards=STD,
-                files=FrozenList(KNIP_FILES),
+                files=posix_paths(KNIP_FILES),
             ),
             texts,
         ),
@@ -360,7 +360,7 @@ def listed_findings(path: str, binaries: str) -> FrozenList[str]:
             Policy(
                 configuration=TYPESCRIPT,
                 standards=STD,
-                files=FrozenList(MANIFESTS),
+                files=posix_paths(MANIFESTS),
             ),
             texts,
         ),
@@ -402,7 +402,7 @@ def test_names_on_a_package_json_fail_exceptions() -> None:
             Policy(
                 configuration=TYPESCRIPT,
                 standards=STD,
-                files=FrozenList(MANIFESTS),
+                files=posix_paths(MANIFESTS),
             ),
             texts,
         ),
@@ -417,7 +417,7 @@ def test_a_tracked_file_git_ignores_fails_exceptions_naming_it() -> None:
     policy = Policy(
         configuration=TYPESCRIPT,
         standards=STD,
-        files=files,
+        files=posix_paths(files),
         ignored=files,
     )
     outcome = policy_run(
@@ -461,7 +461,7 @@ def test_a_drift_exception_no_longer_allows_a_pnpm_workspace() -> None:
             Policy(
                 configuration=TYPESCRIPT,
                 standards=STD,
-                files=FrozenList(files),
+                files=posix_paths(files),
             ),
             texts,
         ),
@@ -479,7 +479,7 @@ def test_clean_source_reports_its_stale_policy_exception(rule: str) -> None:
         Policy(
             configuration=TYPESCRIPT,
             standards=STD,
-            files=FrozenList(("a.ts",)),
+            files=posix_paths(("a.ts",)),
         ),
         FrozenOrderedDict.of({
             "exceptions.toml": entry("a.ts", rule=rule),

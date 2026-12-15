@@ -176,7 +176,7 @@ def run(
             exceptions.entries,
             found=FrozenList(
                 checks.base.stale.Finding(
-                    path=finding.path.as_posix(),
+                    path=finding.path,
                     rule=finding.rule,
                     item=UNNAMED,
                 )

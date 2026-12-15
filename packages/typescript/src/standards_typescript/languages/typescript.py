@@ -1240,12 +1240,12 @@ def rule_scans(context: Context) -> FrozenList[Scan]:
     return FrozenList((
         Scan(
             config=Path(context.standards, RULES_FOLDER, SGCONFIG).as_posix(),
-            files=scripts,
+            files=FrozenList(map(PurePosixPath, scripts)),
             item_matching=ItemMatching.NAMED,
         ),
         Scan(
             config=tsx_config(context),
-            files=FrozenList(path for path in scripts if path.endswith(".tsx")),
+            files=FrozenList(PurePosixPath(path) for path in scripts if path.endswith(".tsx")),
             item_matching=ItemMatching.UNNAMED,
         ),
     ))

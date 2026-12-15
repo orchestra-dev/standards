@@ -48,7 +48,7 @@ def bare(
     resolved: Mapping[str, str] | None = None,
 ) -> Snapshot:
     return Snapshot(
-        files=FrozenList(files or FrozenList(project)),
+        files=FrozenList(map(PurePosixPath, files or FrozenList(project))),
         project=FrozenOrderedDict.of(project),
         standards=FrozenOrderedDict.of(standards),
         resolved=FrozenOrderedDict.of(resolved or EMPTY_MAPPING),

@@ -5,10 +5,10 @@ lazy from collections.abc import Mapping
 import pytest
 from checks.base.values import Finding, Outcome
 from checks.rules.repository.policy import Policy, paths
-from standards_testkit.helpers import entry, lines, load
+from standards_python.languages.python import HOME, STANDARD_POLICY
+from standards_testkit.helpers import entry, lines, load, posix_paths
 from std.collections import FrozenList, FrozenOrderedDict
 
-from standards_python.languages.python import HOME, STANDARD_POLICY
 from tests.texts import policy_run
 
 STD: Final = "C:/standards"
@@ -30,7 +30,7 @@ def test_paths_list_project_then_standard_files() -> None:
     policy = Policy(
         configuration=PYTHON,
         standards=STD,
-        files=FrozenList(files),
+        files=posix_paths(files),
     )
     assert paths(policy, exceptions=load(None)) == (
         FrozenList((
@@ -49,7 +49,7 @@ def test_policy_passes_a_clean_project() -> None:
         Policy(
             configuration=PYTHON,
             standards=STD,
-            files=FrozenList(("a.py",)),
+            files=posix_paths(("a.py",)),
         ),
         FrozenOrderedDict.of({"a.py": "x = 1\n"}),
     )
@@ -76,7 +76,7 @@ def test_policy_reports_problems_exceptions_suppressions_and_drift_in_order() ->
         Policy(
             configuration=PYTHON,
             standards=STD,
-            files=FrozenList(("src/a.py", "pyproject.toml")),
+            files=posix_paths(("src/a.py", "pyproject.toml")),
         ),
         texts,
     )
@@ -118,7 +118,7 @@ def test_policy_reports_a_comment_as_a_finding_at_its_line() -> None:
         Policy(
             configuration=PYTHON,
             standards=STD,
-            files=FrozenList(("src/a:b.py",)),
+            files=posix_paths(("src/a:b.py",)),
         ),
         texts,
     )
@@ -144,7 +144,7 @@ def test_paths_name_the_definitions_of_excepted_rule_rules() -> None:
     policy = Policy(
         configuration=PYTHON,
         standards=STD,
-        files=FrozenList(("src/a.py",)),
+        files=posix_paths(("src/a.py",)),
     )
     found = paths(policy, exceptions=load(texts.get("exceptions.toml")))
     assert found[-4:] == (
@@ -166,7 +166,7 @@ def test_policy_validates_core_rules_against_their_definitions() -> None:
         Policy(
             configuration=PYTHON,
             standards=STD,
-            files=FrozenList(("src/a.py",)),
+            files=posix_paths(("src/a.py",)),
         ),
         texts,
     )
@@ -196,7 +196,7 @@ def test_policy_validates_rule_and_structure_rules_against_their_definitions(
         Policy(
             configuration=PYTHON,
             standards=STD,
-            files=FrozenList(("src/a.py",)),
+            files=posix_paths(("src/a.py",)),
         ),
         texts,
     )
@@ -219,7 +219,7 @@ def test_policy_validates_rule_and_structure_paths() -> None:
         Policy(
             configuration=PYTHON,
             standards=STD,
-            files=FrozenList(("src/a.py",)),
+            files=posix_paths(("src/a.py",)),
         ),
         texts,
     )
@@ -243,7 +243,7 @@ def test_a_drift_exception_that_covers_a_drift_is_not_stale() -> None:
         Policy(
             configuration=PYTHON,
             standards=STD,
-            files=FrozenList(("pyproject.toml",)),
+            files=posix_paths(("pyproject.toml",)),
         ),
         texts,
     )
@@ -266,7 +266,7 @@ def test_a_drift_exception_that_covers_no_drift_fails_as_stale() -> None:
         Policy(
             configuration=PYTHON,
             standards=STD,
-            files=FrozenList(("pyproject.toml",)),
+            files=posix_paths(("pyproject.toml",)),
         ),
         texts,
     )
@@ -300,7 +300,7 @@ def test_policy_rejects_a_rule_definition_without_the_excepted_id(
             Policy(
                 configuration=PYTHON,
                 standards=STD,
-                files=FrozenList(("src/a.py",)),
+                files=posix_paths(("src/a.py",)),
             ),
             texts,
         ),
@@ -323,7 +323,7 @@ def test_policy_rejects_malformed_reserved_python_keys() -> None:
             Policy(
                 configuration=PYTHON,
                 standards=STD,
-                files=FrozenList(("src/a.py",)),
+                files=posix_paths(("src/a.py",)),
             ),
             notes,
         ),
@@ -338,7 +338,7 @@ def test_policy_rejects_malformed_reserved_python_keys() -> None:
 def test_a_comment_exception_covers_a_path_holding_a_colon() -> None:
     path = "src/odd:name.py"
     outcome = policy_run(
-        Policy(configuration=PYTHON, standards=STD, files=FrozenList((path,))),
+        Policy(configuration=PYTHON, standards=STD, files=posix_paths((path,))),
         FrozenOrderedDict.of({
             "exceptions.toml": entry(path, rule="comment"),
             path: "x = 1\n# note\n",
@@ -372,7 +372,7 @@ def drift_excepted(rule: str, texts: Mapping[str, str]) -> FrozenList[str]:
             Policy(
                 configuration=PYTHON,
                 standards=STD,
-                files=FrozenList(files),
+                files=posix_paths(files),
             ),
             excepted,
         ),
@@ -385,7 +385,7 @@ def test_clean_source_reports_its_stale_policy_exception(rule: str) -> None:
         Policy(
             configuration=PYTHON,
             standards=STD,
-            files=FrozenList(("a.py",)),
+            files=posix_paths(("a.py",)),
         ),
         FrozenOrderedDict.of({
             "exceptions.toml": entry("a.py", rule=rule),

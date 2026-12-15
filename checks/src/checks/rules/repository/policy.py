@@ -48,13 +48,13 @@ def is_source(configuration: Configuration, *, file: str) -> bool:
 def project_paths(
     configuration: Configuration,
     *,
-    files: Sequence[str],
+    files: Sequence[PurePosixPath],
 ) -> FrozenList[str]:
     return FrozenList(
         FrozenOrderedSet((
             EXCEPTIONS,
             *configuration.project,
-            *(file for file in files if is_source(configuration, file=file)),
+            *(file for file in map(str, files) if is_source(configuration, file=file)),
         )),
     )
 
@@ -64,7 +64,7 @@ def project_paths(
 class Policy:
     configuration: Configuration
     standards: str
-    files: FrozenList[str]
+    files: FrozenList[PurePosixPath]
     resolved: FrozenOrderedDict[str, str] = field(
         default_factory=FrozenOrderedDict,
     )
@@ -82,7 +82,7 @@ def asked(
     return Policy(
         configuration=configuration,
         standards=standards,
-        files=FrozenList(files),
+        files=FrozenList(map(PurePosixPath, files)),
         resolved=FrozenOrderedDict.of(
             resolved or FrozenOrderedDict[str, str]()
         ),
@@ -146,7 +146,7 @@ def definition_files(
             ),
             *FrozenOrderedSet(
                 PurePosixPath(rule).parent.as_posix()
-                for rule in ast_grep.rules(policy.files).configs
+                for rule in ast_grep.rules(FrozenList(map(str, policy.files))).configs
             ),
         )),
         banned=banned,
@@ -300,14 +300,15 @@ def run(
         records=records,
     )
     source_issues = FrozenList((*judged.sourced, *debug_tag_issues(sources)))
+    files = FrozenList(map(str, policy.files))
     unchecked = FrozenList(
         path
-        for path in policy.files
+        for path in files
         if is_source(policy.configuration, file=path)
         and not parsed_whole(sources.get(path))
     )
     raw = FrozenList(
-        Finding(path=source_path(issue), rule=issue.rule, item=UNNAMED)
+        Finding(path=PurePosixPath(source_path(issue)), rule=issue.rule, item=UNNAMED)
         for issue in source_issues
         if issue.rule
     )
@@ -315,7 +316,7 @@ def run(
         *validate(
             policy.configuration.rules,
             exceptions=exceptions,
-            files=policy.files,
+            files=files,
             attributes=attributes,
             defined=defined,
         ),

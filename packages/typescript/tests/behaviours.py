@@ -3,7 +3,7 @@ from typing import Final
 lazy from collections.abc import Mapping, Sequence
 
 from checks.base.schema import EMPTY_MAPPING
-from standards_testkit.catalogued import Case
+from standards_testkit.catalogued import Case, fixture_files
 from standards_testkit.helpers import decode_json, entry
 from standards_testkit.recordings import recorded
 from std.collections import FrozenList, FrozenOrderedDict
@@ -658,7 +658,7 @@ def behaviour(
     return name, Case(
         rule=check,
         check=check,
-        files=FrozenOrderedDict.of(files),
+        files=fixture_files(files),
         recorded=recorded(RECORDED, name=name),
         record=name,
         removed=FrozenList(removed),

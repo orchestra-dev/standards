@@ -355,7 +355,7 @@ def pyproject_drift(
             fix="add a `layers` contract with `exhaustive = true`",
         )
     conftests = FrozenList(
-        file for file in snapshot.files if file.endswith("conftest.py")
+        file for file in map(str, snapshot.files) if file.endswith("conftest.py")
     )
     profiles = FrozenOrderedDict(
         (name, value)

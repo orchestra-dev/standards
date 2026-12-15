@@ -16,12 +16,6 @@ from checks.rules.repository import markdown, policy, script_mode, workflows
 from checks.rules.repository.script_mode import Modes
 from checks.runtime import schemas
 from checks.runtime.git import headed
-from standards_testkit.cases import ran
-from standards_testkit.helpers import LANGUAGES, STANDARDS, excepted, ok
-from standards_testkit.recorded import overlaid
-from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
-lazy from standards_testkit.catalogued import Case
-
 from standards_python.languages import python, unused
 from standards_python.languages.payloads import decode_pyproject
 from standards_python.languages.sourced import PYPROJECT, indexed
@@ -37,6 +31,18 @@ from standards_python.rules.catalog import PYTHON_CODE
 from standards_python.rules.pyproject import Pyproject, load_pyproject
 from standards_python.rules.tool_output import lint_outcome, ruff_finding
 from standards_python.rules.vulture import pairs_tests
+from standards_testkit.cases import ran
+from standards_testkit.helpers import (
+    LANGUAGES,
+    STANDARDS,
+    excepted,
+    ok,
+    posix_paths,
+)
+from standards_testkit.recorded import overlaid
+from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+lazy from standards_testkit.catalogued import Case
+
 from tests.cases import CASES, EXAMPLE, SCANS
 
 type Project = Mapping[str, str]
@@ -167,7 +173,7 @@ def policed(_: Case, project: Project) -> Outcome:
     asked = policy.Policy(
         configuration=python.STANDARD_POLICY.configuration,
         standards=STANDARDS.as_posix(),
-        files=FrozenList(project),
+        files=posix_paths(project),
     )
     found = FrozenOrderedDict(
         (path, text)
@@ -271,7 +277,7 @@ def judged(case: Case, project: Project) -> Outcome:
 def test_the_rule_finds_what_the_case_expects(case: Case) -> None:
     found = ran(
         case,
-        project=overlaid(EXAMPLE, files=case.files, removed=case.removed),
+        project=overlaid(EXAMPLE, files=case.sources(), removed=case.removed),
         judge=judged,
     )
     assert found == case.expected

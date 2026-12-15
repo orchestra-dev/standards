@@ -12,6 +12,7 @@ from std.collections import FrozenList, FrozenOrderedDict
 
 from standards_testkit.cases import example_files, ran
 from standards_testkit.catalogued import (
+    fixture_files,
     Case,
     Found,
     Ran,
@@ -207,7 +208,7 @@ def test_a_case_removes_its_removed_files_from_the_baseline() -> None:
     case = Case(
         rule="shell",
         check="shell",
-        files=FrozenOrderedDict.of({"b.py": "B = 2\n"}),
+        files=fixture_files({"b.py": "B = 2\n"}),
         removed=FrozenList(("a.py",)),
     )
 
@@ -215,6 +216,6 @@ def test_a_case_removes_its_removed_files_from_the_baseline() -> None:
 
     assert overlaid(
         baseline,
-        files=case.files,
+        files=case.sources(),
         removed=case.removed,
     ) == FrozenOrderedDict.of({"c.py": "C = 3\n", "b.py": "B = 2\n"})

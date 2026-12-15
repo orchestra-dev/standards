@@ -56,7 +56,11 @@ def from_own_package(
         match.path for match in matched if match.rule == OWN_HOOK_BASE
     )
     owned = FrozenOrderedDict(
-        (path, own_bases(path, text=sources.get(path, ""))) for path in hooked
+        (
+            path,
+            own_bases(path.as_posix(), text=sources.get(path.as_posix(), "")),
+        )
+        for path in hooked
     )
     return FrozenList(
         match

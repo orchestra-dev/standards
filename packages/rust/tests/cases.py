@@ -3,7 +3,7 @@ from pathlib import PurePosixPath
 from typing import Final
 lazy from collections.abc import Mapping
 
-from standards_testkit.catalogued import Case, Found, Recorded
+from standards_testkit.catalogued import Case, Found, Recorded, fixture_files
 from std.collections import FrozenList, FrozenOrderedDict
 
 from standards_rust.rules.rustdoc import FunctionKind
@@ -186,7 +186,7 @@ def case(
     return Case(
         rule=rule,
         check=check,
-        files=FrozenOrderedDict.of(files),
+        files=fixture_files(files),
         findings=FrozenList(findings),
         recorded=FrozenOrderedDict(
             (name, Recorded(output=output)) for name, output in recorded.items()

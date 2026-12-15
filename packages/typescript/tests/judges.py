@@ -10,17 +10,17 @@ from checks.languages.judging import read
 from checks.languages.shared import policy_judged
 from checks.rules.repository import policy
 from checks.runtime import schemas
-from standards_testkit.helpers import STANDARDS, excepted, ok
+from standards_testkit.helpers import STANDARDS, excepted, ok, posix_paths
+from standards_typescript.languages import payloads, typescript
+from standards_typescript.rules import knip, staleness, tool_output
+from standards_typescript.rules.drift import oxlint_validate
+from standards_typescript.rules.staleness import Audit, LintAudit
 from std.collections import FrozenList, FrozenOrderedDict
 from std.decode import decoded_json
 from std.result import Err, Ok, Result, collected
 from std.schema import Malformed
 lazy from standards_testkit.catalogued import Case, Recorded
 
-from standards_typescript.languages import payloads, typescript
-from standards_typescript.rules import knip, staleness, tool_output
-from standards_typescript.rules.drift import oxlint_validate
-from standards_typescript.rules.staleness import Audit, LintAudit
 from tests import texts
 from tests.cases import SCANS
 
@@ -135,7 +135,7 @@ def scanned(case: Case, project: Project) -> Result[Outcome, Malformed]:
         if (found := case.recorded.get(name)) is not None
     )
     return ast_grep.run(
-        ast_grep.Scanned(report=report, files=scripts(project)),
+        ast_grep.Scanned(report=report, files=posix_paths(scripts(project))),
         exceptions=excepted(project),
         records=schemas.known(schemas.DECODERS, wanted=ast_grep.wanted(report)),
     )
@@ -199,7 +199,7 @@ def policed(case: Case, project: Project) -> Result[Outcome, Malformed]:
     asked = policy.Policy(
         configuration=typescript.STANDARD_POLICY.configuration,
         standards=STANDARDS.as_posix(),
-        files=FrozenList(project),
+        files=posix_paths(project),
         resolved=RESOLVED if configured else FrozenOrderedDict(),
     )
     found = FrozenOrderedDict(

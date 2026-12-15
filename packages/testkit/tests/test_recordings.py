@@ -6,7 +6,7 @@ from checks.base.schema import EMPTY_MAPPING
 from checks.plan.declaration import Finished, Invocation, ProgramLookup, Tools
 from std.collections import FrozenList, FrozenOrderedDict
 
-from standards_testkit.catalogued import Case, Recorded
+from standards_testkit.catalogued import Case, Recorded, fixture_files
 from standards_testkit.fakes import Spy
 from standards_testkit.helpers import PINS
 from standards_testkit.recorded import Output, Recording, encoded, named
@@ -27,7 +27,7 @@ from standards_testkit.worktrees import repository, write
 CASE: Final = Case(
     rule="F401",
     check="lint",
-    files=FrozenOrderedDict.of({"src/a.py": "import os\n"}),
+    files=fixture_files({"src/a.py": "import os\n"}),
     record="unused-import",
 )
 
@@ -161,7 +161,7 @@ def test_recording_a_case_keeps_its_outputs_with_the_pinned_versions(
     recorder = Recorder(
         laid=lambda case: FrozenOrderedDict.of({
             "pyproject.toml": "[project]\n",
-            **case.files,
+            **case.sources(),
         }),
         folder=work,
         outputs=FrozenOrderedDict.of({
@@ -194,7 +194,7 @@ def test_a_run_that_changes_a_tracked_file_fails_the_recording(
 ) -> None:
     work = repository(tmp_path)
     recorder = Recorder(
-        laid=lambda case: case.files,
+        laid=lambda case: case.sources(),
         folder=work,
         outputs=EMPTY_MAPPING,
         tools=faked(ruffed),

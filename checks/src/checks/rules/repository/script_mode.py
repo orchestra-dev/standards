@@ -149,7 +149,7 @@ def stale(
     return stale_exceptions(
         exceptions.entries,
         found=FrozenList(
-            Finding(path=path, rule=rule, item=UNNAMED) for path in paths
+            Finding(path=PurePosixPath(path), rule=rule, item=UNNAMED) for path in paths
         ),
         rule=rule,
     )

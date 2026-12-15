@@ -64,7 +64,7 @@ def lint_findings(
             continue
         plugin, name = code.groups()
         rule = f"lint/{plugin}/{name}"
-        yield Finding(path=path, rule=rule, item=UNNAMED)
+        yield Finding(path=PurePosixPath(path), rule=rule, item=UNNAMED)
         if rule == RESTRICTED and item.help == CORE:
             yield from purity_findings(item.message, path=path, entries=entries)
 
@@ -79,7 +79,7 @@ def purity_findings(
     if module is None or module.group(1).startswith("."):
         return
     yield from (
-        Finding(path=path, rule=entry.rule, item=UNNAMED)
+        Finding(path=PurePosixPath(path), rule=entry.rule, item=UNNAMED)
         for entry in entries
         if (purity := TYPESCRIPT_PURITY.fullmatch(entry.rule))
         and within(module.group(1), root=purity.group(1))
@@ -228,7 +228,7 @@ def knip(
     if isinstance(checked, Err):
         return Err(checked.error)
     found = FrozenList(
-        Finding(path=row.file.as_posix(), rule=UNUSED, item=UNNAMED)
+        Finding(path=row.file, rule=UNUSED, item=UNNAMED)
         for report in checked.value
         for row in report
         if row.issues

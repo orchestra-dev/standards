@@ -4,16 +4,15 @@ from typing import Final
 lazy from collections.abc import Mapping, Sequence
 
 import pytest
-from standards_testkit.helpers import entry, load, ok
-from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
-from std.result import Err, Result
-from std.schema import Malformed
-
 from checks.base import ast_grep
 from checks.base.items import UNNAMED
 from checks.base.schema import EMPTY_MAPPING
 from checks.base.values import Finding, Outcome
 from checks.runtime.schemas import DECODERS, known
+from standards_testkit.helpers import entry, load, ok, posix_paths
+from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.result import Err, Result
+from std.schema import Malformed
 
 RULE: Final = "pub-field-private-struct"
 MESSAGE: Final = "a `pub` field on a private struct reaches no further"
@@ -84,7 +83,7 @@ def judged_result(
     return ast_grep.run(
         ast_grep.Scanned(
             report=report,
-            files=FrozenList(files),
+            files=posix_paths(files),
             rules=FrozenOrderedSet((RULE,)),
             items=listed,
         ),
@@ -177,7 +176,7 @@ def test_a_match_reads_its_place_rule_and_file_count() -> None:
     )
     assert found == (
         ast_grep.Match(
-            path="src/a.rs",
+            path=PurePosixPath("src/a.rs"),
             line=3,
             column=4,
             rule=RULE,
@@ -186,7 +185,7 @@ def test_a_match_reads_its_place_rule_and_file_count() -> None:
             min_file_count=2,
         ),
         ast_grep.Match(
-            path="src/a.rs",
+            path=PurePosixPath("src/a.rs"),
             line=3,
             column=4,
             rule=RULE,
@@ -199,7 +198,7 @@ def test_a_match_reads_its_place_rule_and_file_count() -> None:
 
 def at(path: str, line: int, column: int, rule: str = RULE) -> ast_grep.Match:
     return ast_grep.Match(
-        path=path,
+        path=PurePosixPath(path),
         line=line,
         column=column,
         rule=rule,

@@ -1,10 +1,12 @@
 from json import dumps
 from pathlib import PurePosixPath
-from typing import Final, TypedDict
+from typing import Annotated, Final, TypedDict
 lazy from collections.abc import Mapping, Sequence
 
+from checks.base.globs import Glob, declared_glob, declared_globs
 from checks.base.schema import EMPTY_MAPPING
 from checks.base.values import Outcome
+from pydantic import BeforeValidator
 from standards_testkit.helpers import (
     as_json,
     decode_json,
@@ -179,15 +181,18 @@ ImportRules: Final = TypedDict(
 )
 
 
+type ConfigGlob = Annotated[Glob, BeforeValidator(declared_glob)]
+
+
 class ImportOverride(TypedDict, extra_items=JsonValue):
-    files: Sequence[str]
-    excludeFiles: Sequence[str]
+    files: Sequence[ConfigGlob]
+    excludeFiles: Sequence[ConfigGlob]
     rules: ImportRules
 
 
 class UiOverride(TypedDict, extra_items=JsonValue):
-    files: Sequence[str]
-    excludeFiles: Sequence[str]
+    files: Sequence[ConfigGlob]
+    excludeFiles: Sequence[ConfigGlob]
     rules: Mapping[str, Sequence[JsonValue]]
 
 
@@ -237,8 +242,8 @@ def scope(
     override: ImportOverride | UiOverride,
 ) -> tuple[FrozenList[str], FrozenList[str]]:
     return (
-        FrozenList(override.get("files")),
-        FrozenList(override.get("excludeFiles")),
+        FrozenList(map(str, override.get("files"))),
+        FrozenList(map(str, override.get("excludeFiles"))),
     )
 
 
@@ -369,8 +374,8 @@ def test_only_a_ui_package_bans_browser_globals() -> None:
     config = outcome.writes.get(OXLINT_IMPORTS, "")
     assert ui_bans(config) == (
         FrozenOrderedDict.of({
-            "files": ["packages/app/**"],
-            "excludeFiles": [*TOOLING],
+            "files": declared_globs(("packages/app/**",)),
+            "excludeFiles": declared_globs(TOOLING),
             "rules": FrozenOrderedDict.of({
                 "no-restricted-globals": [
                     "error",
@@ -401,8 +406,8 @@ def test_only_a_ui_package_bans_browser_globals() -> None:
             }),
         }),
         FrozenOrderedDict.of({
-            "files": ["packages/app/src/main.tsx"],
-            "excludeFiles": [*TOOLING],
+            "files": declared_globs(("packages/app/src/main.tsx",)),
+            "excludeFiles": declared_globs(TOOLING),
             "rules": browser_bans("window", "localStorage"),
         }),
     )
@@ -893,13 +898,13 @@ def test_a_mount_may_reach_the_document_but_no_other_browser_global() -> None:
     ).placements
     assert ui_bans(layering.ui_overrides(placements)) == (
         FrozenOrderedDict.of({
-            "files": ["packages/app/**"],
-            "excludeFiles": [*TOOLING],
+            "files": declared_globs(("packages/app/**",)),
+            "excludeFiles": declared_globs(TOOLING),
             "rules": browser_bans("window", "document", "localStorage"),
         }),
         FrozenOrderedDict.of({
-            "files": ["packages/app/src/main.tsx"],
-            "excludeFiles": [*TOOLING],
+            "files": declared_globs(("packages/app/src/main.tsx",)),
+            "excludeFiles": declared_globs(TOOLING),
             "rules": browser_bans("window", "localStorage"),
         }),
     )
