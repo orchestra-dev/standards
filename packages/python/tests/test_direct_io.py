@@ -76,8 +76,8 @@ def test_a_direct_call_requires_an_async_body(
     assert api in finding.message
     assert alternative in finding.message
 
-    text = f"{imports}async def work():\n    {operation}\n"
-    asynchronous = checked(text)
+    async_text = f"{imports}async def work():\n    {operation}\n"
+    asynchronous = checked(async_text)
     assert not asynchronous.findings
 
 
