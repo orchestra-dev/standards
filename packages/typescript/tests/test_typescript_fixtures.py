@@ -507,13 +507,28 @@ HELPER: Final = "packages/core/test/named.ts"
 def test_standalone_mutation_uses_the_fallback_config(
     fixtures: Fixtures,
 ) -> None:
+    shell_manifest = "packages/shell/package.json"
+    shell = (FIXTURES / COMPLIANT / shell_manifest).read_text(encoding="utf-8")
     project = fixtures.project(
         COMPLIANT,
         FrozenOrderedDict.of({
             "packages/core/src/modes.test.ts": MUTATED_RUNS,
+            "packages/shell/src/property-profile.test.ts": PROFILE.replace(
+                "1000", "10"
+            ),
+            shell_manifest: shell.replace(
+                '  "engines": {',
+                '  "devDependencies": {"fast-check": "4.11.0"},\n  "engines": {',
+            ),
             UNCOVERED: UNCOVERED_TEXT,
         }),
     )
+    installed = project / "node_modules/fast-check"
+    core = project / "packages/core/node_modules/fast-check"
+    shell_install = project / "packages/shell/node_modules/fast-check"
+    _ = copytree(installed, shell_install)
+    core.parent.mkdir()
+    _ = installed.rename(core)
     _ = git(project, "rm", "-q", "stryker.config.json")
     _ = git(project, "commit", "-q", "-m", "Mutate with the fallback config")
     measured = checked(fixtures.run_part(project, "mutation", mode="mutate"))

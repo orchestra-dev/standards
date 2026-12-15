@@ -2014,24 +2014,16 @@ def root(context: Context) -> str:
     return Path(context.project).resolve().as_posix()
 
 
-def installed_fast_check(folder: Path) -> Path | None:
-    for parent in (folder, *folder.parents):
-        package = parent / "node_modules/fast-check"
-        if (package / MANIFEST).is_file():
-            return package.resolve()
-    return None
-
-
-def tracked_fast_check(context: Context) -> bool:
+def fast_check_manifests(context: Context) -> FrozenList[str]:
     taken = context.snapshot
     if isinstance(taken, Err):
-        return False
+        return FrozenList()
     declared = manifests(
         context, listing=FrozenList(files(project(taken.value)))
     )
     if isinstance(declared, Err):
-        return False
-    participants = FrozenList(
+        return FrozenList()
+    return FrozenList(
         path
         for path, manifest in declared.value.items()
         if isinstance(manifest, Ok)
@@ -2040,19 +2032,20 @@ def tracked_fast_check(context: Context) -> bool:
             or "fast-check" in manifest.value.dependencies
         )
     )
-    if not participants:
-        return False
-    root = Path(context.project).resolve()
-    shared = installed_fast_check(root)
-    for path in participants:
-        local = installed_fast_check((root / path).parent)
-        if local is not None and local != shared:
-            message = (
-                "Use one fast-check installation shared from the TypeScript"
-                f" project root. A separate installation resolves for {path}."
-            )
-            raise OSError(message)
-    return True
+
+
+def fast_check_setups(
+    context: Context, *, participants: ReadableSequence[str]
+) -> Iterator[str]:
+    name = "vitest.fast-check.setup.ts"
+    source = (standard_folder(context) / name).read_bytes()
+    for manifest in participants:
+        workspace = Path(context.project, manifest).parent
+        cache = workspace / knip.CACHE
+        cache.mkdir(parents=True, exist_ok=True)
+        setup = cache / name
+        _ = setup.write_bytes(source)
+        yield setup.absolute().as_posix()
 
 
 def project_vitest(context: Context) -> str:
@@ -2065,32 +2058,31 @@ def project_vitest(context: Context) -> str:
 def standard_vitest(context: Context) -> str:
     folder = Path(context.project)
     kept = project_vitest(context)
-    fast_check = tracked_fast_check(context)
-    if kept and not fast_check:
+    participants = fast_check_manifests(context)
+    if kept and not participants:
         return ""
     cache = folder / knip.CACHE
     cache.mkdir(parents=True, exist_ok=True)
     for name in () if kept else VITEST_FILES:
         source = standard_folder(context) / name
         _ = (cache / name).write_bytes(source.read_bytes())
-    if not fast_check:
+    if not participants:
         return VITEST_CONFIG
-    setup = "vitest.fast-check.setup.ts"
+    setups = FrozenList(fast_check_setups(context, participants=participants))
     projects = "vitest.fast-check.projects.ts"
-    for name in (setup, projects):
-        source = standard_folder(context) / name
-        _ = (cache / name).write_bytes(source.read_bytes())
+    _ = (cache / projects).write_bytes(
+        (standard_folder(context) / projects).read_bytes()
+    )
     configured = (folder / (kept or VITEST_CONFIG)).resolve()
     wrapper = "\n".join((
         f"import config from {dumps(configured.as_posix())};",
         'import { defineConfig, mergeConfig } from "vitest/config";',
         "export default defineConfig(async (env) =>",
         '  mergeConfig(typeof config === "function" ? await config(env) : await config, {',
-        '    resolve: { dedupe: ["fast-check"] },',
         "    test: {",
         f'      globalSetup: [new URL("{projects}", import.meta.url).href],',
         '      provide: { fastCheckRuns: env.mode === "full" ? 1000 : 10 },',
-        f'      setupFiles: [new URL("{setup}", import.meta.url).href],',
+        f"      setupFiles: {dumps(setups)},",
         "    },",
         "  }),",
         ");",
