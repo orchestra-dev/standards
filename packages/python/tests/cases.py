@@ -582,6 +582,128 @@ CASES: Final = FrozenList((
         record="setup-helper",
     ),
     case(
+        "hypothesis-profile-owned",
+        "rules",
+        FrozenOrderedDict.of({
+            TEST_CORE: (
+                "from hypothesis import settings as options\n"
+                "@options(max_examples=3)\n"
+                "@options(derandomize=False)\n"
+                "@options(database=None)\n"
+                "@options(**{'deadline': None})\n"
+                "@options(options(deadline=None))\n"
+                "def test_property(): pass\n"
+            ),
+        }),
+        *(
+            Found(
+                rule="hypothesis-profile-owned",
+                path=PurePosixPath(TEST_CORE),
+                line=line,
+            )
+            for line in (2, 3, 4, 5, 6)
+        ),
+    ),
+    case(
+        "hypothesis-profile-owned",
+        "rules",
+        FrozenOrderedDict.of({
+            TEST_CORE: (
+                "import hypothesis as h\n"
+                "@h.settings(print_blob=True)\n"
+                "@h.given(h.strategies.integers())\n"
+                "def test_property(value): assert isinstance(value, int)\n"
+                "def extra_settings(): return {'print_blob': True}\n"
+                "@h.settings(**extra_settings())\n"
+                "@h.given(h.strategies.booleans())\n"
+                "def test_dynamic_settings(value): assert isinstance(value, bool)\n"
+                "def with_local_decorator(h):\n"
+                "    @h.settings(deadline=None)\n"
+                "    def test_shadowed_settings(): pass\n"
+            ),
+        }),
+    ),
+    case(
+        "hypothesis-explicit-seed",
+        "rules",
+        FrozenOrderedDict.of({
+            TEST_CORE: "import hypothesis as h\n@h.seed(4)\nasync def test_property(): pass\n",
+        }),
+        Found(
+            rule="hypothesis-explicit-seed",
+            path=PurePosixPath(TEST_CORE),
+            line=2,
+        ),
+    ),
+    case(
+        "hypothesis-explicit-seed",
+        "rules",
+        FrozenOrderedDict.of({
+            TEST_CORE: (
+                "from hypothesis import example, given, seed, strategies\n"
+                "@given(strategies.integers())\n"
+                "@example(4)\n"
+                "def test_property(value): assert isinstance(value, int)\n"
+                "def with_local_decorator(seed):\n"
+                "    @seed(4)\n"
+                "    def test_shadowed_seed(): pass\n"
+            ),
+        }),
+    ),
+    case(
+        "deterministic-test-input",
+        "rules",
+        FrozenOrderedDict.of({
+            TEST_CORE: (
+                "import random\n"
+                "from datetime import datetime as timestamp\n"
+                "from secrets import token_hex as token\n"
+                "from time import time as wall_time, time_ns\n"
+                "from uuid import uuid4 as new_id\n"
+                "def test_input():\n"
+                "    random.random()\n"
+                "    from random import Random\n"
+                "    Random()\n"
+                "    wall_time()\n"
+                "    time_ns()\n"
+                "    timestamp.now()\n"
+                "    token()\n"
+                "    new_id()\n"
+            ),
+        }),
+        *(
+            Found(
+                rule="deterministic-test-input",
+                path=PurePosixPath(TEST_CORE),
+                line=line,
+            )
+            for line in (7, 9, 10, 11, 12, 13, 14)
+        ),
+    ),
+    case(
+        "deterministic-test-input",
+        "rules",
+        FrozenOrderedDict.of({
+            TEST_CORE: (
+                "from datetime import date, datetime\n"
+                "from uuid import UUID, uuid4\n"
+                "import time\n"
+                "from random import Random, random\n"
+                "class ManualClock:\n"
+                "    def time(self): return 7.0\n"
+                "def test_input(time=ManualClock(), random=lambda: 4):\n"
+                "    uuid4 = lambda: UUID(int=1)\n"
+                "    assert uuid4() == UUID(int=1)\n"
+                "    assert time.time() == 7.0\n"
+                "    assert random() == 4\n"
+                "    assert Random(4).random() == Random(4).random()\n"
+                "def test_fixed_date():\n"
+                "    assert datetime(2026, 12, 15).date() == date(2026, 12, 15)\n"
+            ),
+            CORE: "import time\n\ndef observed():\n    return time.time()\n",
+        }),
+    ),
+    case(
         "direct-io",
         "rules",
         FrozenOrderedDict.of({SHELL: DIRECT_READ}),

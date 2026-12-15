@@ -14,6 +14,7 @@ from std.collections import (
 from std.record import record
 lazy from checks.base.values import Outcome
 
+from standards_python.rules import deterministic_tests
 from standards_python.rules.catalog import (
     DIRECT_IO,
     NO_COLLECTIONS_MODULE,
@@ -89,6 +90,12 @@ def run(
             if scope.role != "runtime" or judged.scope != NO_COLLECTIONS_MODULE
         ),
         *io_findings(sources, scope=scope),
+        *(
+            (path, finding)
+            for path, text in sources.items()
+            if PYTHON_CODE.side(path) == "tests"
+            for finding in deterministic_tests.file_findings(text, path=path)
+        ),
     ))
     evidence = FrozenList(
         stale.Finding(

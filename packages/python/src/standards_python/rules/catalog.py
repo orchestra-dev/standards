@@ -18,6 +18,14 @@ from std.collections import FrozenList, FrozenOrderedSet, Membership
 GUARDED_VENDOR_CALLS: Final = "guarded-vendor-calls"
 CLI_MAIN: Final = RuleId("cli-main")
 DIRECT_IO: Final = RuleId("direct-io")
+DIRECT_TEST_ENTROPY: Final = RuleId("deterministic-test-input")
+HYPOTHESIS_PROFILE: Final = RuleId("hypothesis-profile-owned")
+HYPOTHESIS_SEED: Final = RuleId("hypothesis-explicit-seed")
+DETERMINISTIC_TEST_RULE_IDS: Final = FrozenOrderedSet((
+    DIRECT_TEST_ENTROPY,
+    HYPOTHESIS_PROFILE,
+    HYPOTHESIS_SEED,
+))
 FAILURE_OVERLAP: Final = RuleId("failure-overlap")
 BOOL_FIELD: Final = RuleId("bool-field")
 BOOL_PARAMETER: Final = RuleId("bool-parameter")
@@ -70,6 +78,7 @@ def python_rule_is_known(rule: str, *, defined: Membership[RuleKey]) -> bool:
                 key.rule_id in {DIRECT_IO, NO_COLLECTIONS_MODULE}
                 or key.rule_id in SYMBOL_RULE_IDS
                 or key.rule_id in BOOLEAN_RULE_IDS
+                or key.rule_id in DETERMINISTIC_TEST_RULE_IDS
                 or key in defined
             )
         case _:

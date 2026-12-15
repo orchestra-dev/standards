@@ -160,6 +160,7 @@ from standards_python.rules import (
     bool_rules,
     cli_main,
     collection_returns,
+    deterministic_tests,
     direct_io,
     enum_rules,
     failure_overlap,
@@ -181,6 +182,7 @@ from standards_python.rules import (
 )
 from standards_python.rules.catalog import (
     CLI_MAIN,
+    DETERMINISTIC_TEST_RULE_IDS,
     DIRECT_IO,
     FAILURE_OVERLAP,
     GUARDED_VENDOR_CALLS,
@@ -1531,6 +1533,10 @@ def python_rule_paths(
 ) -> FrozenOrderedDict[str, PurePosixPath]:
     return FrozenOrderedDict.of(shipped()) | FrozenOrderedDict.of({
         DIRECT_IO: PurePosixPath(HOME, "rules/direct_io.py"),
+        **FrozenOrderedDict(
+            (rule, PurePosixPath(HOME, "rules/deterministic_tests.py"))
+            for rule in DETERMINISTIC_TEST_RULE_IDS
+        ),
     })
 
 
@@ -2047,6 +2053,7 @@ def checks(context: Context) -> FrozenList[Check]:
 GUIDED: Final = FrozenOrderedDict.of({
     **bool_rules.GUIDANCE,
     **direct_io.GUIDANCE,
+    **deterministic_tests.GUIDANCE,
     **purity.GUIDANCE,
     **enum_rules.GUIDANCE,
     **failure_overlap.GUIDANCE,
