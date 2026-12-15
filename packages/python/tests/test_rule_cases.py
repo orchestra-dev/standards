@@ -16,12 +16,6 @@ from checks.rules.repository import markdown, policy, script_mode, workflows
 from checks.rules.repository.script_mode import Modes
 from checks.runtime import schemas
 from checks.runtime.git import headed
-from standards_testkit.cases import ran
-from standards_testkit.helpers import LANGUAGES, STANDARDS, excepted, ok
-from standards_testkit.recorded import overlaid
-from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
-lazy from standards_testkit.catalogued import Case
-
 from standards_python.languages import python, unused
 from standards_python.languages.payloads import decode_pyproject
 from standards_python.languages.sourced import PYPROJECT, indexed
@@ -37,6 +31,12 @@ from standards_python.rules.catalog import PYTHON_CODE
 from standards_python.rules.pyproject import Pyproject, load_pyproject
 from standards_python.rules.tool_output import lint_outcome, ruff_finding
 from standards_python.rules.vulture import pairs_tests
+from standards_testkit.cases import ran
+from standards_testkit.helpers import LANGUAGES, STANDARDS, excepted, ok
+from standards_testkit.recorded import overlaid
+from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+lazy from standards_testkit.catalogued import Case
+
 from tests.cases import CASES, EXAMPLE, SCANS
 
 type Project = Mapping[str, str]
@@ -225,7 +225,9 @@ def actionlinted(case: Case, project: Project) -> Outcome:
     recorded = case.recorded.get("actionlint.jsonl")
     assert recorded is not None
     report = recorded.output
-    steps = among(project, matching(FrozenList(project), globs=STEP_FILES))
+    steps = among(
+        project, FrozenList(matching(FrozenList(project), globs=STEP_FILES))
+    )
     return ok(
         workflows.run(
             report,

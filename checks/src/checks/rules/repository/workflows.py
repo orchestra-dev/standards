@@ -108,22 +108,26 @@ def stale(
     errors: Iterable[ActionlintError],
     steps: Iterable[StepFinding],
 ) -> FrozenList[Issue]:
-    return stale_exceptions(
-        FrozenList(
-            entry
-            for entry in exceptions.entries
-            if entry.rule.startswith("workflows/")
-        ),
-        found=FrozenList((
-            *(
-                Finding(path=error.filepath, rule=rule_of(error), item=UNNAMED)
-                for error in errors
+    return FrozenList(
+        stale_exceptions(
+            FrozenList(
+                entry
+                for entry in exceptions.entries
+                if entry.rule.startswith("workflows/")
             ),
-            *(
-                Finding(path=str(step.path), rule=step.rule, item=UNNAMED)
-                for step in steps
-            ),
-        )),
+            found=FrozenList((
+                *(
+                    Finding(
+                        path=error.filepath, rule=rule_of(error), item=UNNAMED
+                    )
+                    for error in errors
+                ),
+                *(
+                    Finding(path=str(step.path), rule=step.rule, item=UNNAMED)
+                    for step in steps
+                ),
+            )),
+        )
     )
 
 

@@ -108,7 +108,9 @@ def stale_found(
     unchecked: OrderedSequence[str] = NO_PATHS,
 ) -> FrozenList[Issue]:
     entries = stale_entries(family, paths=paths, exceptions=exceptions)
-    return stale_exceptions(entries, found=found, unchecked=unchecked)
+    return FrozenList(
+        stale_exceptions(entries, found=found, unchecked=unchecked)
+    )
 
 
 def stale_entries(

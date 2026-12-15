@@ -109,7 +109,7 @@ def end_to_end_at(context: Context) -> EndToEnd:
         files=FrozenOrderedSet(entry.path for entry in taken.worktree),
     )
     return EndToEnd(
-        suites=end_to_end.within(loaded, prefix=taken.prefix),
+        suites=FrozenList(end_to_end.within(loaded, prefix=taken.prefix)),
         problems=loaded.problems,
     )
 

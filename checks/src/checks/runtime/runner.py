@@ -578,7 +578,7 @@ def pinned_command(
         else pinned
     )
     return Command(
-        argv=argv(check, pins=context.pins),
+        argv=FrozenList(argv(check, pins=context.pins)),
         env=env,
         cwd=context.project,
     )
@@ -942,7 +942,7 @@ def checked(state: State, check: Check, *, session: Session) -> State:
         check=check,
     )
     told = reported(session, state=current, results=planned.results)
-    scopes = running(planned.scopes)
+    scopes = FrozenList(running(planned.scopes))
     if not scopes:
         return told
     slots = pool.slots(session.run.environment)
@@ -1074,11 +1074,11 @@ def batches_of(
     state: State,
     scopes: OrderedSequence[Scoped],
     room: int,
-) -> FrozenList[FrozenList[Scoped]]:
+) -> Iterator[FrozenList[Scoped]]:
     match check.run, state.library:
         case PerDefinition(), Opened(part=part):
             return batched(
-                FrozenList(
+                (
                     (
                         scoped,
                         sum(
@@ -1098,7 +1098,7 @@ def batches_of(
                 room=room,
             )
         case _:
-            return FrozenList((FrozenList(scopes),))
+            return iter((FrozenList(scopes),))
 
 
 def command_checked(
@@ -1120,7 +1120,7 @@ def command_checked(
         check=check,
     )
     told = reported(session, state=state, results=planned.results)
-    scopes = running(planned.scopes)
+    scopes = FrozenList(running(planned.scopes))
     if not scopes:
         return told
     command = pinned_command(session.host, context=project.context, check=check)
