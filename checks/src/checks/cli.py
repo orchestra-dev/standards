@@ -549,7 +549,9 @@ def part_inputs(
         return Err(found.error)
     digest = found.value
     return Ok(
-        Input("test inputs", part.path, digest) if digest is not None else None
+        Input("test inputs", part.path.as_posix(), digest)
+        if digest is not None
+        else None
     )
 
 
