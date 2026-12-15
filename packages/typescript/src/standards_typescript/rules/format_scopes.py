@@ -42,12 +42,12 @@ def member_manifests(
 ) -> FrozenList[str]:
     if any(
         file.mode not in {"100644", "100755"}
-        or file.path in CONFIGS
-        or UNSAFE_ARGUMENT.search(file.path)
+        or file.path.as_posix() in CONFIGS
+        or UNSAFE_ARGUMENT.search(file.path.as_posix())
         for file in files
     ):
         return FrozenList()
-    if not any(file.path == MANIFEST for file in files):
+    if not any(file.path == PurePosixPath(MANIFEST) for file in files):
         return FrozenList()
     loaded = load_package_json(manifest)
     if isinstance(loaded, Err):
@@ -59,11 +59,12 @@ def member_manifests(
     if not patterns or not all(map(pattern_supported, patterns)):
         return FrozenList()
     return FrozenList(
-        file.path
+        file.path.as_posix()
         for file in files
-        if file.path.endswith(f"/{MANIFEST}")
+        if file.path.name == MANIFEST
+        and file.path.parent != PurePosixPath()
         and any(
-            matches(str(PurePosixPath(file.path).parent), glob=pattern)
+            matches(file.path.parent.as_posix(), glob=pattern)
             for pattern in patterns
         )
     )
@@ -136,10 +137,11 @@ def workspace_format(
     if not found:
         return Formatting()
     scripts = FrozenList(
-        file for file in files if independently_formatted(file.path)
+        file for file in files if independently_formatted(file.path.as_posix())
     )
     owners = FrozenOrderedDict(
-        (file.path, owner(file.path, scopes=found)) for file in scripts
+        (file.path.as_posix(), owner(file.path.as_posix(), scopes=found))
+        for file in scripts
     )
     return Formatting(
         scopes=FrozenList(

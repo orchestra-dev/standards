@@ -107,7 +107,9 @@ def end_to_end_at(context: Context) -> EndToEnd:
     )
     loaded = end_to_end.load(
         decode_checks(text) if text is not None else None,
-        files=FrozenOrderedSet(entry.path.as_posix() for entry in taken.worktree),
+        files=FrozenOrderedSet(
+            entry.path.as_posix() for entry in taken.worktree
+        ),
     )
     return EndToEnd(
         suites=end_to_end.within(loaded, prefix=taken.prefix),

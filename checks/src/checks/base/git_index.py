@@ -1,6 +1,6 @@
-from pathlib import PurePosixPath
 from dataclasses import replace
 from fnmatch import fnmatchcase
+from pathlib import PurePosixPath
 from typing import final
 lazy from collections.abc import Sequence
 

@@ -502,7 +502,8 @@ def skills_pinned(shell: Shell, *, pins: Pins) -> int:
         loaders=shell.languages,
         exceptions=exceptions_at(shell.folder),
         paths=FrozenList(
-            entry.path.as_posix() for entry in project_entries(worktree(shell.folder))
+            entry.path.as_posix()
+            for entry in project_entries(worktree(shell.folder))
         ),
     )
     wanted = skills.wanted(found, context=skills_context(shell, pins=pins))

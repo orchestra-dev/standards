@@ -1,7 +1,6 @@
-from pathlib import PurePosixPath
 from dataclasses import replace
 from os import fsdecode, fsencode
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import Final, final
 lazy from collections.abc import Sequence
 
@@ -378,7 +377,9 @@ def test_an_unmerged_path_keeps_its_three_sides_in_the_index(
     assert attempt(root, "merge", "-q", "theirs").returncode == 1
     taken = assert_agrees_with_git(oracle, root)
     sides = FrozenList(
-        entry.stage for entry in taken.index if entry.path == PurePosixPath("kept.txt")
+        entry.stage
+        for entry in taken.index
+        if entry.path == PurePosixPath("kept.txt")
     )
     assert sides == (1, 2, 3)
     assert all(entry.stage == 0 for entry in taken.worktree)
@@ -496,7 +497,9 @@ def test_a_folder_with_no_files_has_the_empty_tree(root: Path) -> None:
 
 def test_project_entries_are_the_project_s_worktree_entries_or_none() -> None:
     inside = Entry(path=PurePosixPath("app/a.py"), mode="100644", blob="blob")
-    outside = Entry(path=PurePosixPath("app-old/b.py"), mode="100644", blob="blob")
+    outside = Entry(
+        path=PurePosixPath("app-old/b.py"), mode="100644", blob="blob"
+    )
     worktree = FrozenList((inside, outside))
     taken = Snapshot(
         root="/work",

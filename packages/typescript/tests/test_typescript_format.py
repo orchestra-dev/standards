@@ -1,4 +1,5 @@
 from json import dumps
+from pathlib import PurePosixPath
 from typing import Final
 lazy from collections.abc import Mapping, Sequence
 
@@ -30,7 +31,9 @@ PATHS: Final = (
 
 
 def tracked(*paths: str, mode: str = "100644") -> FrozenList[File]:
-    return FrozenList(File(path=path, blob=f"{mode} sha") for path in paths)
+    return FrozenList(
+        File(path=PurePosixPath(path), blob=f"{mode} sha") for path in paths
+    )
 
 
 FILES: Final = tracked(*PATHS)

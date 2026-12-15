@@ -1,5 +1,4 @@
-from pathlib import PurePosixPath
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import Final
 lazy from collections.abc import Iterable, Mapping, Sequence
 
@@ -221,7 +220,9 @@ def tree_of(
 def ignored(repo: Repository, *, tracked: Iterable[Entry]) -> FrozenList[str]:
     return FrozenList(
         path
-        for path in FrozenOrderedSet(listed.path.as_posix() for listed in tracked)
+        for path in FrozenOrderedSet(
+            listed.path.as_posix() for listed in tracked
+        )
         if repo.path_is_ignored(path)
     )
 

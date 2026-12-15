@@ -82,9 +82,9 @@ EXECUTION_SETTINGS: Final = FrozenOrderedSet((
 def execution_settings(snapshot: Snapshot) -> FrozenList[tuple[str, str]]:
     project = PurePosixPath(snapshot.prefix)
     return FrozenList(
-        (entry.path, entry.blob)
+        (entry.path.as_posix(), entry.blob)
         for entry in snapshot.worktree
-        if (path := PurePosixPath(entry.path)).name in EXECUTION_SETTINGS
+        if (path := entry.path).name in EXECUTION_SETTINGS
         if project.is_relative_to(path.parent)
     )
 

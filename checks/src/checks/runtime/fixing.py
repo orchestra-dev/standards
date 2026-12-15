@@ -27,7 +27,8 @@ class Fixed:
 
 def blobs(project: str) -> FrozenOrderedDict[str, str]:
     return FrozenOrderedDict(
-        (entry.path.as_posix(), entry.blob) for entry in project_entries(worktree(project))
+        (entry.path.as_posix(), entry.blob)
+        for entry in project_entries(worktree(project))
     )
 
 

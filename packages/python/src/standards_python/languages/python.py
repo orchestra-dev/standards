@@ -255,9 +255,9 @@ class Sides:
 
 def sides_of(context: Context) -> Sides:
     found = FrozenList(
-        (side, entry.path)
+        (side, entry.path.as_posix())
         for entry in project_entries(context.snapshot)
-        if (side := PYTHON_CODE.side(entry.path))
+        if (side := PYTHON_CODE.side(entry.path.as_posix()))
     )
     return Sides(
         sources=FrozenList(path for side, path in found if side == "sources"),
@@ -489,7 +489,7 @@ def ownership_findings(
     enforce: bool = False,
 ) -> FrozenList[Finding]:
     paths = FrozenList(
-        entry.path for entry in project_entries(context.snapshot)
+        entry.path.as_posix() for entry in project_entries(context.snapshot)
     )
     candidates = FrozenList(
         PurePosixPath(path) for path in paths if PYTHON_CODE.holds(path)
@@ -1230,7 +1230,9 @@ def score_mutants(
     work: MutationWork | None,
     trial: MutationTrial | None = None,
 ) -> Verdict:
-    modules = FrozenList(FrozenOrderedSet(each.path for each in definitions))
+    modules = FrozenList(
+        FrozenOrderedSet(each.path.as_posix() for each in definitions)
+    )
     ran = MutmutRun(
         metadata=reused(
             module_metadata(context.project, modules=modules), work=work

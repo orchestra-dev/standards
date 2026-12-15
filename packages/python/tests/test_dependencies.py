@@ -136,14 +136,15 @@ def snapshot(prefix: str) -> Snapshot:
         tree="tree",
         index=FrozenList(),
         worktree=FrozenList(
-            Entry(path=path, mode="100644", blob="blob") for path in listed
+            Entry(path=PurePosixPath(path), mode="100644", blob="blob")
+            for path in listed
         ),
         ignored=FrozenList(),
     )
 
 
 def paths(entries: Sequence[Entry]) -> FrozenList[str]:
-    return FrozenList(entry.path for entry in entries)
+    return FrozenList(entry.path.as_posix() for entry in entries)
 
 
 def test_a_snapshot_names_the_folder_of_its_project() -> None:

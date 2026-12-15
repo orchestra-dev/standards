@@ -10,7 +10,9 @@ from checks.rules.repository.script_mode import Modes, checked
 
 
 def shells(shebangs: Mapping[str, str]) -> FrozenList[str]:
-    files = FrozenList(File(path=PurePosixPath(path), blob="100755 0") for path in shebangs)
+    files = FrozenList(
+        File(path=PurePosixPath(path), blob="100755 0") for path in shebangs
+    )
     modes = Modes(
         index=files,
         scripts=FrozenOrderedSet(shebangs),
@@ -59,7 +61,9 @@ def test_a_script_without_its_bit_and_a_shell_script_are_findings() -> None:
             File(path=PurePosixPath("build.sh"), blob="100644 1"),
         )),
         scripts=FrozenOrderedSet(("run",)),
-        worktree=FrozenList((File(path=PurePosixPath("run"), blob="100755 0"),)),
+        worktree=FrozenList((
+            File(path=PurePosixPath("run"), blob="100755 0"),
+        )),
         worktree_scripts=FrozenOrderedSet(("run",)),
         shebangs=FrozenOrderedDict.of({"run": "#!/usr/bin/python3"}),
     )
@@ -97,7 +101,9 @@ def test_a_script_without_its_bit_and_a_shell_script_are_findings() -> None:
 
 
 def yaml_modes(*paths: str) -> Modes:
-    files = FrozenList(File(path=PurePosixPath(path), blob="100644 0") for path in paths)
+    files = FrozenList(
+        File(path=PurePosixPath(path), blob="100644 0") for path in paths
+    )
     return Modes(
         index=files,
         scripts=FrozenOrderedSet(),

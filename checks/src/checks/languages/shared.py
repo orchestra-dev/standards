@@ -488,9 +488,7 @@ def scoped(context: Context, *, taken: Snapshot) -> Scope:
 
 
 def owned(scope: Scope, *, entries: Sequence[Entry]) -> FrozenList[Entry]:
-    return FrozenList(
-        entry for entry in entries if scope.owns(entry.path)
-    )
+    return FrozenList(entry for entry in entries if scope.owns(entry.path))
 
 
 def unworked(failure: GitFailure) -> Verdict:
@@ -631,7 +629,11 @@ def project_paths(
     return FrozenOrderedDict(
         (entry.path.as_posix(), language)
         for entry in project(taken)
-        if (language := language_of(entry.path.as_posix(), languages=context.languages))
+        if (
+            language := language_of(
+                entry.path.as_posix(), languages=context.languages
+            )
+        )
     )
 
 
@@ -738,7 +740,8 @@ def written_in(context: Context, *, language: Language) -> FrozenList[str]:
     return FrozenList(
         entry.path.as_posix()
         for entry in project(taken)
-        if language_of(entry.path.as_posix(), languages=context.languages) == language
+        if language_of(entry.path.as_posix(), languages=context.languages)
+        == language
     )
 
 
@@ -902,7 +905,9 @@ def rules_fixed(
 
 
 def tracked_paths(context: Context) -> FrozenList[str]:
-    return FrozenList(entry.path.as_posix() for entry in project_entries(context.snapshot))
+    return FrozenList(
+        entry.path.as_posix() for entry in project_entries(context.snapshot)
+    )
 
 
 def standards_ids(scans: Sequence[Scan]) -> FrozenOrderedDict[str, str]:
@@ -1211,7 +1216,9 @@ def skills_drifted(
         return unworked(snapshot.error)
     committed = skills.committed(
         context.project,
-        paths=FrozenList(entry.path.as_posix() for entry in project(snapshot.value)),
+        paths=FrozenList(
+            entry.path.as_posix() for entry in project(snapshot.value)
+        ),
     )
     found = skills_taught(context, loaders=loaders)
     return ruled(
