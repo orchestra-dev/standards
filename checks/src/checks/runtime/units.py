@@ -401,11 +401,11 @@ def checks_of(
     )
     settings = settings_of(config, part=part, tree=keys.tree)
     invocation = (
-        UNSTATED
-        if checking.test_inputs is None
-        else Invocation(
+        Invocation(
             arguments=FrozenList(("test-inputs-v1", checking.test_inputs))
         )
+        if checking.test_inputs is not None
+        else UNSTATED
     )
     match rules_of(checking, keys=keys):
         case Unknown() as unknown:

@@ -78,9 +78,11 @@ class Fixtures:
     rom: Path
     cache: Path
 
-    def environment(self) -> FrozenOrderedDict[str, str]:
+    def environment(
+        self, *, mode: str | None = None
+    ) -> FrozenOrderedDict[str, str]:
         return FrozenOrderedDict.of({
-            "MODE": self.mode,
+            "MODE": mode if mode is not None else self.mode,
             "ROM": str(self.rom),
             "CACHE": str(self.cache),
         })
@@ -115,12 +117,12 @@ def test_equivalent_mounts_reuse_test_pass(
     same = exercised(
         work,
         selection=Selection(mode="verify"),
-        environment={
-            **fixtures.environment(),
+        environment=fixtures.environment()
+        | FrozenOrderedDict.of({
             "ROM": str(alias),
             "CACHE": str(mounted),
             "OTHER": "ignored",
-        },
+        }),
     )
     assert same.status == 0
     assert same.of("test") == (
@@ -143,17 +145,17 @@ def test_external_input_changes_only_the_test_key(
     assert first.status == 0
     (baseline,) = first.of("test")
     (lint,) = first.of("lint")
-    environment = fixtures.environment()
-    match input_name:
-        case "MODE":
-            environment = fixtures.environment() | {"MODE": "beta"}
-        case "ROM":
-            _ = fixtures.rom.write_bytes(b"changed")
-        case "CACHE":
-            child = fixtures.cache / "child"
-            _ = (child / "fixture").rename(child / "new-name")
+    if input_name == "ROM":
+        _ = fixtures.rom.write_bytes(b"changed")
+    elif input_name == "CACHE":
+        child = fixtures.cache / "child"
+        _ = (child / "fixture").rename(child / "new-name")
     changed = exercised(
-        work, selection=Selection(mode="run"), environment=environment
+        work,
+        selection=Selection(mode="run"),
+        environment=fixtures.environment(
+            mode="beta" if input_name == "MODE" else None
+        ),
     )
     (new_test,) = changed.of("test")
     assert new_test.status == "passed"
@@ -180,11 +182,11 @@ def test_run_and_verify_require_inputs_before_lookup(
         missing = exercised(
             work,
             selection=selection,
-            environment={
-                name: value
+            environment=FrozenOrderedDict(
+                (name, value)
                 for name, value in fixtures.environment().items()
                 if name != "MODE"
-            },
+            ),
         )
         assert missing.status == 2
         assert not missing.checks
@@ -194,7 +196,7 @@ def test_run_and_verify_require_inputs_before_lookup(
     lint = exercised(
         work,
         selection=Selection(mode="verify", checks=FrozenList(("lint",))),
-        environment={},
+        environment=FrozenOrderedDict(),
     )
     assert lint.status == 0
 
@@ -214,13 +216,11 @@ def test_path_diagnostics_name_the_variable_without_its_value(
         ).status
         == 0
     )
-    match input_name:
-        case "ROM":
-            path = fixtures.rom
-            path.unlink()
-        case "CACHE":
-            path = fixtures.cache
-            (path / "link").symlink_to(fixtures.rom)
+    path = fixtures.rom if input_name == "ROM" else fixtures.cache
+    if input_name == "ROM":
+        path.unlink()
+    else:
+        (path / "link").symlink_to(fixtures.rom)
     refused = exercised(
         work,
         selection=Selection(mode="verify"),

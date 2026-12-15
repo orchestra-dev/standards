@@ -1,7 +1,7 @@
+import re
 from dataclasses import field
 from itertools import chain
 from pathlib import PurePosixPath
-from re import compile as pattern
 from typing import Final, final
 lazy from collections.abc import Iterator, Mapping, Sequence
 
@@ -28,7 +28,7 @@ lazy from checks.plan.selection import Mode
 TEST_ENV: Final = "test-env"
 TEST_FILES: Final = "test-files"
 TEST_TREES: Final = "test-trees"
-ENV_NAME: Final = pattern(r"[A-Za-z_][A-Za-z0-9_]*")
+ENV_NAME: Final = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
 PART_KEYS: Final = FrozenOrderedSet[str]((
     "language",
     "path",
