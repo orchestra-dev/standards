@@ -69,7 +69,11 @@ def test_a_schema_is_decoded_from_the_form_it_declares() -> None:
 def test_staged_json_tables_freeze_nested_arrays_and_objects() -> None:
     text = '{"nested":[{"answer":42},true,null]}'
     staged_table = ok(
-        decoded(known(sought(JSON_TABLE, text)), schema=JSON_TABLE, source=text)
+        decoded(
+            known(FrozenList(sought(JSON_TABLE, text))),
+            schema=JSON_TABLE,
+            source=text,
+        )
     )
     assert type(staged_table) is FrozenOrderedDict
     nested = staged_table["nested"]

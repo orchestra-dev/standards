@@ -137,8 +137,8 @@ def drifted(snapshot: Snapshot) -> Result[FrozenList[Issue], Malformed]:
     )
 
 
-def nothing_wanted(_snapshot: Snapshot) -> FrozenList[Wanted]:
-    return FrozenList()
+def nothing_wanted(_snapshot: Snapshot) -> Iterator[Wanted]:
+    return iter(())
 
 
 RULES: Final = catalog(

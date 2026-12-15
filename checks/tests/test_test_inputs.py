@@ -125,7 +125,7 @@ def test_equivalent_mounts_reuse_test_pass(
         }),
     )
     assert same.status == 0
-    assert same.of("test") == (
+    assert FrozenList(same.of("test")) == (
         replace(baseline, status="recorded", logged=None),
     )
 
@@ -160,7 +160,7 @@ def test_external_input_changes_only_the_test_key(
     (new_test,) = changed.of("test")
     assert new_test.status == "passed"
     assert new_test.key != baseline.key
-    assert changed.of("lint") == (
+    assert FrozenList(changed.of("lint")) == (
         replace(lint, status="recorded", logged=None),
     )
 
