@@ -8,7 +8,7 @@ from typing import Final, Protocol, TypedDict, assert_never, final
 lazy from collections.abc import Callable, Container, Mapping, Sequence
 
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
-from std.record import record
+from std.record import record, stateful
 from std.result import Err, Ok, Result, collected
 from std.schema import JsonValue, Malformed
 
@@ -221,7 +221,7 @@ def accepted(
 
 
 @final
-@record
+@stateful
 class Standard:
     configuration: Configuration
     drift: Callable[[drift.Snapshot], Result[FrozenList[Issue], Malformed]]

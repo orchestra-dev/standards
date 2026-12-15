@@ -4,7 +4,7 @@ lazy from collections.abc import Iterator, Mapping, Sequence
 lazy from pathlib import PurePosixPath
 
 from std.collections import FrozenList, FrozenOrderedDict
-from std.record import record
+from std.record import record, stateful
 from std.result import Result
 from std.schema import Malformed
 
@@ -24,7 +24,7 @@ class Snapshot:
 
 
 @final
-@record
+@stateful
 class Configuration:
     extensions: FrozenList[str]
     project: FrozenList[str]

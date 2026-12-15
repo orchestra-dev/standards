@@ -6,7 +6,7 @@ from typing import Final, final
 lazy from collections.abc import Iterator, Mapping, Sequence
 
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
-from std.record import record
+from std.record import record, stateful
 from std.result import Ok
 
 from checks.base import ast_grep, values
@@ -271,7 +271,7 @@ def wanted(
 
 
 @final
-@record
+@stateful
 class Judged:
     drifted: FrozenList[Issue]
     parsed: FrozenOrderedDict[str, Source]
