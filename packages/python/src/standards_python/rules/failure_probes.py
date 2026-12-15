@@ -1,6 +1,6 @@
 from enum import Enum, auto
 from itertools import chain
-from pathlib import Path
+from pathlib import PurePosixPath
 from typing import final
 lazy from collections.abc import Iterator
 
@@ -124,14 +124,13 @@ def overlay(text: str, *, candidates: OrderedSequence[Candidate]) -> Overlay:
 
 
 def overlays(
-    root: Path,
     *,
     sources: OrderedMapping[str, str],
     candidates: OrderedSequence[Candidate],
-) -> OrderedMapping[Path, Overlay]:
+) -> OrderedMapping[PurePosixPath, Overlay]:
     groups = grouped(candidates, by=candidate_path)
     return FrozenOrderedDict(
-        (root / path, overlay(text, candidates=hits))
+        (path, overlay(text, candidates=hits))
         for path, hits in groups.items()
         if (text := sources.get(path.as_posix())) is not None
     )
@@ -172,7 +171,7 @@ def evidence(
 
 
 def file_results(
-    path: Path,
+    path: PurePosixPath,
     *,
     expanded: Overlay,
     diagnostics: ReadableSequence[ProbeDiagnostic],
@@ -207,9 +206,9 @@ def file_results(
 
 
 def confirmed(
-    prepared: OrderedMapping[Path, Overlay],
+    prepared: OrderedMapping[PurePosixPath, Overlay],
     *,
-    reported: ReadableMapping[Path, ReadableSequence[ProbeDiagnostic]],
+    reported: ReadableMapping[PurePosixPath, ReadableSequence[ProbeDiagnostic]],
 ) -> Result[FrozenList[Candidate], Malformed]:
     return collected(
         result

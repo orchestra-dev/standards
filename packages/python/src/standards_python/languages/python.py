@@ -1602,7 +1602,9 @@ def symbol_rules_judged(
 
 
 def overlaps_checked(
-    context: Context, *, prepared: OrderedMapping[Path, failure_probes.Overlay]
+    context: Context,
+    *,
+    prepared: OrderedMapping[PurePosixPath, failure_probes.Overlay],
 ) -> Result[FrozenList[failure_overlap.Candidate], Malformed]:
     config = types_config(context)
     if config is None:
@@ -1629,17 +1631,24 @@ def overlaps_checked(
                 message="could not resolve the project interpreter for failure overlap"
             )
         )
+    root = Path(context.project).absolute()
     reported = analyze_overlays(
         context,
         pythonpath=logged_text(context, name=name).strip(),
         config=path.as_posix(),
         overlays=FrozenOrderedDict(
-            (file, each.text) for file, each in prepared.items()
+            (root / file, each.text) for file, each in prepared.items()
         ),
     )
     if isinstance(reported, Err):
         return Err(reported.error)
-    return failure_probes.confirmed(prepared, reported=reported.value)
+    return failure_probes.confirmed(
+        prepared,
+        reported=FrozenOrderedDict(
+            (PurePosixPath(file.relative_to(root)), diagnostics)
+            for file, diagnostics in reported.value.items()
+        ),
+    )
 
 
 def failure_overlap_judged(
@@ -1653,9 +1662,7 @@ def failure_overlap_judged(
     candidates = FrozenList(
         failure_overlap.candidates(sources, index=partial(indexed, root=root))
     )
-    prepared = failure_probes.overlays(
-        root, sources=sources, candidates=candidates
-    )
+    prepared = failure_probes.overlays(sources=sources, candidates=candidates)
     checked = (
         overlaps_checked(context, prepared=prepared)
         if prepared
