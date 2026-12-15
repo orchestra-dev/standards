@@ -268,7 +268,7 @@ def scoped_bindings(
     visible = FrozenOrderedDict.of(outer) | declared
     parameters = FrozenOrderedDict(
         parameter_bindings(
-            node, visible=visible if annotations is None else annotations
+            node, visible=annotations if annotations is not None else visible
         )
     )
     _, found = reduce(
