@@ -7,7 +7,7 @@ from json import dumps
 from pathlib import Path, PurePosixPath
 from re import fullmatch, search
 from typing import Final, final
-lazy from collections.abc import Iterator, Mapping, Sequence
+lazy from collections.abc import Iterator
 
 import pytest
 from checks.base.schema import EMPTY_MAPPING
@@ -27,12 +27,6 @@ from standards_testkit.helpers import PINS, STANDARDS, decode_json, entry, ok
 from standards_testkit.runner import appended
 from standards_testkit.shells import CALLS, calls, context
 from standards_testkit.worktrees import repository, track, write
-from std.collections import FrozenList, FrozenOrderedDict
-from std.record import record
-from std.result import Err, Ok
-from std.schema import JsonValue, Malformed
-lazy from checks.plan.declaration import Check
-
 from standards_typescript.languages.typescript import (
     LANGUAGE,
     NO_MANIFEST,
@@ -49,6 +43,16 @@ from standards_typescript.languages.typescript import (
     project_paths,
     tools_folder,
 )
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    ReadableMapping,
+    ReadableSequence,
+)
+from std.record import record
+from std.result import Err, Ok
+from std.schema import JsonValue, Malformed
+lazy from checks.plan.declaration import Check
 
 ORDER: Final = (
     "exceptions",
@@ -250,17 +254,17 @@ KNIP_CONFIGS: Final = FrozenOrderedDict.of({
 STRYKER_REPORT: Final = re.compile(r'jsonReporter: \{ fileName: "([^"]*)"')
 
 
-def after(argv: Sequence[str], flag: str) -> Iterator[str]:
+def after(argv: ReadableSequence[str], flag: str) -> Iterator[str]:
     return (value for given, value in pairwise(argv) if given == flag)
 
 
 @final
 @record
 class Node:
-    texts: Mapping[str, str] = field(
+    texts: ReadableMapping[str, str] = field(
         default_factory=FrozenOrderedDict[str, str],
     )
-    statuses: Mapping[str, int] = field(
+    statuses: ReadableMapping[str, int] = field(
         default_factory=FrozenOrderedDict[str, int],
     )
 
@@ -275,7 +279,7 @@ class Node:
         if text := self.text(key):
             _ = Path(path).write_text(text, encoding="utf-8")
 
-    def knip(self, argv: Sequence[str]) -> Finished:
+    def knip(self, argv: ReadableSequence[str]) -> Finished:
         (_, _, report), (_, _, hints) = (
             output.partition("=") for output in after(argv, "--output-file")
         )
@@ -284,7 +288,7 @@ class Node:
         self.wrote(hints, "knip-hints")
         return self.said("knip", self.text("knip-text"))
 
-    def npx(self, cwd: str, argv: Sequence[str]) -> Finished:
+    def npx(self, cwd: str, argv: ReadableSequence[str]) -> Finished:
         if "vitest" in argv:
             (report,) = (
                 given.removeprefix("--outputFile.json=")
@@ -346,7 +350,9 @@ def named(context: Context, name: str) -> Check:
     return next(found for found in checks(context) if found.name == name)
 
 
-def ran(context: Context, check: str, selected: Sequence[str]) -> Verdict:
+def ran(
+    context: Context, check: str, selected: ReadableSequence[str]
+) -> Verdict:
     return verdicts.ran(
         named(context, check),
         given=context,
@@ -372,7 +378,7 @@ B: Final = definition("src/b.ts", "b", lines=(1, 1))
 
 def mutation_ran(
     context: Context,
-    definitions: Sequence[Definition],
+    definitions: ReadableSequence[Definition],
 ) -> Verdict:
     return mutated(context, definitions=definitions)
 
@@ -1327,7 +1333,9 @@ def mutant(status: str, line: int, **fields: str) -> JsonValue:
     })
 
 
-def stryker_report(files: Mapping[str, Sequence[JsonValue]]) -> str:
+def stryker_report(
+    files: ReadableMapping[str, ReadableSequence[JsonValue]],
+) -> str:
     return dumps(
         FrozenOrderedDict.of({
             "schemaVersion": "2",
