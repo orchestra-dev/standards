@@ -1679,7 +1679,7 @@ def test_a_test_records_its_new_key_only_after_a_run_with_stable_sources(
         ("test", "tests/test_a.py::test_f", "recorded"),
     )
     if edit:
-        assert recalled.checks[0].key != first.checks[0].key
+        assert next(iter(recalled.checks)).key != next(iter(first.checks)).key
 
 
 def is_lib_py(path: str) -> bool:

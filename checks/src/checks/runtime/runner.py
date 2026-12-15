@@ -682,7 +682,6 @@ def changed_test_state(
     ):
         message = "shipped test inputs changed during the run; fix: restore them and rerun"
         return replace(state, errors=state.errors + FrozenList((message,)))
-    # New recordings can discover dependencies, so compare all keyed files.
     if (
         isinstance(reached.checking.units.grain, PerCase | PerTest)
         and before.keys.session.files != fresh.keys.session.files
@@ -728,11 +727,13 @@ def remembered(
         (reached.checking,),
         growing=growing_of(session, library=fresh, checkings=checkings),
     )
-    state = replace(state, library=fresh, indexing=indexing)
+    refreshed_state = replace(state, library=fresh, indexing=indexing)
     if after.unknown:
-        return replanned(state, checking=reached.checking, batch=after)
+        return replanned(
+            refreshed_state, checking=reached.checking, batch=after
+        )
     if changed := changed_test_state(
-        state, reached=reached, before=library, fresh=fresh
+        refreshed_state, reached=reached, before=library, fresh=fresh
     ):
         return changed
     outcomes = observed(
@@ -751,7 +752,7 @@ def remembered(
         keys=fresh.keys,
         commit=resolved(top(repo.value), revision="HEAD") or "",
     )
-    return replace(state, written=state.written + kept)
+    return replace(refreshed_state, written=refreshed_state.written + kept)
 
 
 def indexed(session: Session, *, before: Indexing, started: float) -> Indexing:
