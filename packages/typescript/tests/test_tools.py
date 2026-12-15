@@ -10,10 +10,11 @@ from checks.runtime.pins import RUNTIME, unpinned
 from standards_testkit import shells
 from standards_testkit.helpers import PINS, STANDARDS, decode_json, ok
 from standards_testkit.worktrees import write
-from standards_typescript.languages import typescript
 from std.collections import FrozenList, FrozenOrderedDict
 from std.record import record
 lazy from checks.base.sides import Language
+
+from standards_typescript.languages import typescript
 
 FIXTURE: Final = (
     STANDARDS / "packages/typescript/config/fixtures/compliant"

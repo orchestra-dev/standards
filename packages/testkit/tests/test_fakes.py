@@ -2,9 +2,10 @@ from pathlib import PurePath
 from typing import Final
 
 from checks.plan.selection import Selection
+from std.collections import FrozenList
+
 from standards_testkit.contexts import LogsLocation, logs_of
 from standards_testkit.fakes import chosen, edited, path_of
-from std.collections import FrozenList
 
 WORK: Final = PurePath("/t/work")
 
