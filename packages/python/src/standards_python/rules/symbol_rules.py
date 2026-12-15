@@ -38,21 +38,22 @@ type Prepare = Callable[[str], Indexed | None]
 def prepare(
     path: str, *, sources: Mapping[str, str], index: IndexSymbols
 ) -> Indexed | None:
-    if (text := sources.get(path)) is None:
-        return None
-    try:
-        tree = parse(text, filename=path)
-    except SyntaxError:
-        return None
-    return Indexed(tree=tree, kinds=index(tree, path))
+    match sources.get(path):
+        case None:
+            return None
+        case text:
+            try:
+                tree = parse(text, filename=path)
+            except SyntaxError:
+                return None
+            return Indexed(tree=tree, kinds=index(tree, path))
 
 
 def read_enum_keys(
     file: PurePath, *, root: PurePath, prepared: Prepare
 ) -> string_dispatch.EnumKeys:
-    if (
-        file.is_relative_to(root)
-        and (source := prepared(file.relative_to(root).as_posix())) is not None
+    if file.is_relative_to(root) and (
+        source := prepared(file.relative_to(root).as_posix())
     ):
         return string_dispatch.enum_keys_in(source.tree, kinds=source.kinds)
     return FrozenOrderedDict()

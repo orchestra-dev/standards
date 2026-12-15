@@ -87,3 +87,9 @@ path = "src/standards_python/rules/type_applications.py"
 rule = "dispatch-on-a-kind-field"
 names = ["type_application"]
 reason = "Librarian's symbol kind distinguishes type applications from element access. Every kind exposes the same SymbolFact fields."
+
+[[exception]]
+path = "src/standards_python/rules/string_dispatch.py"
+rule = "dispatch-on-a-kind-field"
+names = ["handler_of"]
+reason = "Librarian marks functions by SymbolKind on a shared SymbolFact record. The kind identifies a callable target without changing the record's fields."

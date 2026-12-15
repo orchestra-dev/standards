@@ -11,11 +11,13 @@ from ast import (
     Name,
     Return,
     dump,
+    match_case,
     walk,
 )
+from itertools import chain
 from typing import Final, final
-lazy from ast import Module, expr, match_case, stmt
-lazy from collections.abc import Callable, Iterator, Mapping
+lazy from ast import Module, expr, stmt
+lazy from collections.abc import Callable, Iterator, Mapping, Sequence
 lazy from pathlib import PurePath
 
 from checks.base.guidance import Guided, Topic
@@ -54,18 +56,11 @@ class Member:
 
 @final
 @record
-class Forwarding:
-    returns: bool
-    positional: FrozenList[str]
-    keywords: FrozenList[str]
-
-
-@final
-@record
 class Arm:
     key: str
     handler: SymbolFact | str
-    forwarding: Forwarding
+    returns: bool
+    arguments: FrozenList[str]
 
 
 def enum_factory(node: expr, *, name: str, kinds: SymbolKinds) -> bool:
@@ -164,7 +159,11 @@ def arm_of(
     case: match_case, *, kinds: SymbolKinds, enum_keys: ReadEnumKeys
 ) -> Arm | None:
     match case.body:
-        case [Return(value=Call() as call) | Expr(value=Call() as call)] if (
+        case [
+            (
+                Return(value=Call() as call) | Expr(value=Call() as call)
+            ) as statement
+        ] if (
             (key := string_key(case, kinds=kinds, enum_keys=enum_keys))
             is not None
             and (handler := handler_of(call.func, kinds=kinds)) is not None
@@ -177,14 +176,21 @@ def arm_of(
             return Arm(
                 key=key,
                 handler=handler,
-                forwarding=Forwarding(
-                    returns=isinstance(case.body[0], Return),
-                    positional=FrozenList(map(dump, call.args)),
-                    keywords=FrozenList(map(dump, call.keywords)),
+                returns=isinstance(statement, Return),
+                arguments=FrozenList(
+                    map(dump, chain(call.args, call.keywords))
                 ),
             )
         case _:
             return None
+
+
+def explicit_cases(node: Match) -> Sequence[match_case]:
+    match node.cases:
+        case [*cases, match_case(pattern=MatchAs(pattern=None, name=None))]:
+            return FrozenList(cases)
+        case _:
+            return FrozenList(node.cases)
 
 
 def table_dispatch(
@@ -192,13 +198,7 @@ def table_dispatch(
 ) -> bool:
     if any(case.guard is not None for case in node.cases):
         return False
-    cases = (
-        node.cases[:-1]
-        if isinstance(node.cases[-1].pattern, MatchAs)
-        and node.cases[-1].pattern.pattern is None
-        and node.cases[-1].pattern.name is None
-        else node.cases
-    )
+    cases = explicit_cases(node)
     if len(cases) < MIN_HANDLERS:
         return False
     arms = FrozenList(
@@ -210,7 +210,8 @@ def table_dispatch(
         len(arms) == len(cases)
         and len(FrozenOrderedSet(arm.key for arm in arms)) == len(arms)
         and len(FrozenOrderedSet(arm.handler for arm in arms)) == len(arms)
-        and all(arm.forwarding == arms[0].forwarding for arm in arms)
+        and len(FrozenOrderedSet((arm.returns, arm.arguments) for arm in arms))
+        == 1
     )
 
 
