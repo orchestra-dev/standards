@@ -48,7 +48,6 @@ paths = [
     "packages/typescript/config",
     "packages/typescript/pyproject.toml",
     "packages/typescript/src",
-    "packages/typescript/tests/conftest.py",
     "packages/typescript/tests/test_typescript_fixtures.py",
     "pyproject.toml",
     "uv.lock",
@@ -61,7 +60,6 @@ tools = ["UV", "PYTHON", "ACTIONLINT", "SHELLCHECK"]
 paths = [
     "checks/pyproject.toml",
     "checks/src",
-    "checks/tests/conftest.py",
     "checks/tests/test_workflow_fixtures.py",
     "packages/python/pyproject.toml",
     "packages/python/src",

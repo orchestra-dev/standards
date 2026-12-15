@@ -1,10 +1,16 @@
 from importlib.metadata import distributions
-from typing import Final
+from typing import Final, Protocol, runtime_checkable
 
 import pytest
 lazy from hypothesis import settings
 
 OPTION: Final = "--standards-hypothesis-profile"
+
+
+@runtime_checkable
+class HypothesisOptions(Protocol):
+    hypothesis_profile: str | None
+    hypothesis_seed: int | str | None
 
 
 def pytest_addoption(parser: pytest.Parser) -> None:
@@ -16,9 +22,10 @@ def pytest_configure(config: pytest.Config) -> None:
     if not any(distributions(name="hypothesis")):
         return
 
-    profile: object = config.getoption(OPTION)
+    value: object = config.getoption(OPTION)
+    profile = value if isinstance(value, str) else None
     # Project conftests can register the same public names during collection.
-    prefix = "standards-" if isinstance(profile, str) else ""
+    prefix = "standards-" if profile is not None else ""
     base = settings(
         parent=settings.get_profile("default"),
         derandomize=True,
@@ -30,9 +37,18 @@ def pytest_configure(config: pytest.Config) -> None:
     settings.register_profile(
         f"{prefix}mutation", parent=base, max_examples=10, deadline=None
     )
-    if not isinstance(profile, str):
+    if profile is None:
         return
     selected = prefix + profile
     settings.load_profile(selected)
-    config.option.hypothesis_profile = selected
-    config.option.hypothesis_seed = None
+
+    select_options(config.option, name=selected)
+
+
+def select_options(options: object, *, name: str) -> None:
+    if not isinstance(options, HypothesisOptions):
+        return
+    if options.hypothesis_profile == name and options.hypothesis_seed is None:
+        return
+    options.hypothesis_profile = name
+    options.hypothesis_seed = None

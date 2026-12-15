@@ -60,6 +60,7 @@ strict = true
 testpaths = ["tests"]
 pythonpath = ["../python/src/standards_python/languages/hypothesis_plugin"]
 addopts = [
+    "-p", "standards_hypothesis",
     "--hypothesis-profile=fast",
     "-m",
     "not slow",
