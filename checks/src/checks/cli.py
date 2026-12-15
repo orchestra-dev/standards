@@ -483,16 +483,16 @@ def all_checked(shell: Shell, *, mode: Mode, parts: Sequence[Part]) -> int:
     if pins is None:
         return 2
     prepared = replace(shell, environment=shell.environment | selected(pins))
-    prepared, share = scoped_run(prepared, mode=mode)
+    scoped, share = scoped_run(prepared, mode=mode)
     try:
-        publication = publication_at(prepared, mode=mode)
+        publication = publication_at(scoped, mode=mode)
     except ValueError as error:
         _ = shell.tell(f"checks {mode}: {error}\n")
         return 2
     placed = (
-        staged_at(prepared, publication=publication)
+        staged_at(scoped, publication=publication)
         if publication is not None
-        else prepared
+        else scoped
     )
     run_checks = partial(concluded, mode, parts=parts, shell=placed, pins=pins)
     launch: Conclude = (
