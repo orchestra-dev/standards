@@ -574,7 +574,9 @@ def trait_bound(found: BoundPayload) -> Effect:
     return TraitBound(trait=reference(found.get("trait")))
 
 
-def effects(node: JsonValue | FrozenJsonValue) -> Iterator[Result[Effect, Malformed]]:
+def effects(
+    node: JsonValue | FrozenJsonValue,
+) -> Iterator[Result[Effect, Malformed]]:
     if isinstance(node, list | tuple | FrozenList):
         for value in node:
             yield from effects(value)
@@ -1058,7 +1060,7 @@ def clippy_config(document: ClippyDocument) -> ClippyConfig:
         settings=FrozenOrderedDict(
             (key, value)
             for key, value in document.items()
-            if key not in BAN_KEYS
+            if key not in BAN_KEYS and not isinstance(value, list)
         ),
     )
 
