@@ -35,9 +35,10 @@ from checks.languages.shared import (
     volume,
     written_in,
 )
-from checks.plan.command_checks import CommandCheckScope
+from checks.plan.command_checks import NamedPackages
 from checks.plan.declaration import (
     Check,
+    CheckOptions,
     Command,
     JobAllocation,
     ProgramLookup,
@@ -1263,7 +1264,7 @@ def checks(context: Context) -> FrozenList[Check]:
             run=rustfmt(context, flags=("--check",)),
             checkers=checkers_of(rustfmt),
             units=FORMAT,
-            toolchain=Toolchain.PINNED,
+            options=CheckOptions(toolchain=Toolchain.PINNED),
             shipped=standard_unless(
                 context,
                 names=RUSTFMT_CONFIGS,
@@ -1276,7 +1277,7 @@ def checks(context: Context) -> FrozenList[Check]:
             run=linted,
             checkers=checkers_of(linted),
             units=LINT,
-            toolchain=Toolchain.PINNED,
+            options=CheckOptions(toolchain=Toolchain.PINNED),
             shipped=lint_standards(context),
         ),
         *(
@@ -1294,8 +1295,9 @@ def checks(context: Context) -> FrozenList[Check]:
             checkers=checkers_of(nextested),
             units=CRATES,
             tools=FrozenList(("NEXTEST",)),
-            jobs=JobAllocation.SHARED,
-            toolchain=Toolchain.PINNED,
+            options=CheckOptions(
+                jobs=JobAllocation.SHARED, toolchain=Toolchain.PINNED
+            ),
         ),
         *(
             (
@@ -1304,8 +1306,9 @@ def checks(context: Context) -> FrozenList[Check]:
                     run=Whole(run=doctested),
                     checkers=checkers_of(doctested),
                     units=CRATES,
-                    jobs=JobAllocation.SHARED,
-                    toolchain=Toolchain.PINNED,
+                    options=CheckOptions(
+                        jobs=JobAllocation.SHARED, toolchain=Toolchain.PINNED
+                    ),
                 ),
             )
             if has_library(context)
@@ -1322,9 +1325,11 @@ def checks(context: Context) -> FrozenList[Check]:
                 names=(".cargo/mutants.toml",),
                 name="mutants.toml",
             ),
-            jobs=JobAllocation.SHARED,
-            timing=Timing.REPORT,
-            toolchain=Toolchain.PINNED,
+            options=CheckOptions(
+                jobs=JobAllocation.SHARED,
+                timing=Timing.REPORT,
+                toolchain=Toolchain.PINNED,
+            ),
         ),
         Check(
             name="unused-dependencies",
@@ -1336,7 +1341,7 @@ def checks(context: Context) -> FrozenList[Check]:
             name=UNUSED_PUBLIC,
             run=Whole(run=unused_public_items),
             checkers=checkers_of(unused_public_items),
-            toolchain=Toolchain.PINNED,
+            options=CheckOptions(toolchain=Toolchain.PINNED),
         ),
         duplication(context, formats="rust"),
         volume("rs"),
@@ -1377,6 +1382,6 @@ LANGUAGE: Final = Package(
     checks=checks,
     toolchain=toolchain,
     packages=workspace_packages,
-    command_check_scope=CommandCheckScope.PACKAGES,
+    command_check_scope=NamedPackages(),
     teaching=taught,
 )

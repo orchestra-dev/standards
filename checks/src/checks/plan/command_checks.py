@@ -1,6 +1,5 @@
 import re
 from dataclasses import field
-from enum import Enum, auto
 from functools import partial
 from itertools import chain
 from pathlib import PurePosixPath
@@ -358,12 +357,20 @@ def units_of(check: CommandCheck) -> Units:
     )
 
 
-class CommandCheckScope(Enum):
-    PROJECT = auto()
-    PACKAGES = auto()
+@final
+@record
+class WholeProject: ...
+
+
+@final
+@record
+class NamedPackages: ...
+
+
+type CommandCheckScope = WholeProject | NamedPackages
 
 
 def nameable(
     packages: Sequence[str], *, scope: CommandCheckScope
 ) -> FrozenList[str] | None:
-    return FrozenList(packages) if scope is CommandCheckScope.PACKAGES else None
+    return FrozenList(packages) if isinstance(scope, NamedPackages) else None

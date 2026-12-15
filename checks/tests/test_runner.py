@@ -47,6 +47,7 @@ from checks.base.values import (
 from checks.languages.shared import repository_checks
 from checks.plan.declaration import (
     Check,
+    CheckOptions,
     Command,
     Definition,
     Finished,
@@ -964,7 +965,7 @@ def test_a_whole_mutation_past_its_budget_can_be_retried(work: Path) -> None:
         name="mutation",
         run=Whole(run=ended_before_its_log),
         checkers=FrozenList(),
-        timing=Timing.REPORT,
+        options=CheckOptions(timing=Timing.REPORT),
     )
     for _ in range(2):
         found = run_fake(work, fake=(mutation,), selection=MUTATE, ceiling=1)
@@ -1114,7 +1115,7 @@ def test_a_parallel_check_is_given_its_part_slot_and_every_free_one(
         Check(
             name="test",
             run=Whole(run=seen),
-            jobs=JobAllocation.SHARED,
+            options=CheckOptions(jobs=JobAllocation.SHARED),
             checkers=FrozenList(),
         ),
         Check(name="lint", run=Whole(run=seen), checkers=FrozenList()),
@@ -1130,7 +1131,7 @@ def test_a_parallel_check_is_given_its_part_slot_and_every_free_one(
                     Check(
                         name="format",
                         run=Whole(run=seen),
-                        jobs=JobAllocation.SHARED,
+                        options=CheckOptions(jobs=JobAllocation.SHARED),
                         checkers=FrozenList(),
                     ),
                 ),
@@ -1419,7 +1420,7 @@ def test_a_mutation_measure_past_its_budget_stays_unrecorded(
                 files=Matching(wanted=lambda path: path == "lib.py"),
             ),
         ),
-        timing=Timing.REPORT,
+        options=CheckOptions(timing=Timing.REPORT),
     )
     found = run_fake(work, fake=(mutation,), selection=MUTATE, ceiling=ceiling)
     assert found.statuses() == (

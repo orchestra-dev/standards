@@ -10,7 +10,12 @@ from pathlib import Path, PurePosixPath
 from typing import Final, NotRequired, TypedDict, final
 lazy from collections.abc import Container, Iterable, Mapping, Sequence
 
-from checks.base.mutation import KilledBy, MutationKeying, MutationSelection
+from checks.base.mutation import (
+    DeferredKeying,
+    ImmediateKeying,
+    KilledBy,
+    MutationSelection,
+)
 from checks.base.values import relative
 from checks.languages.judging import read, texts
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
@@ -304,9 +309,9 @@ def mutation_work(
             candidates=candidates,
             effective=membership,
             execution=execution,
-            keying=MutationKeying.DEFERRED
+            keying=DeferredKeying()
             if external and membership is None
-            else MutationKeying.IMMEDIATE,
+            else ImmediateKeying(),
         )
     )
     return Ok(

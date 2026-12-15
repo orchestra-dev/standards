@@ -22,9 +22,19 @@ class MutationPrecision(Enum):
     EXACT = auto()
 
 
-class OutputStreams(Enum):
-    SEPARATE = auto()
-    MERGED = auto()
+@final
+@record
+class SeparateStreams: ...
+
+
+@final
+@record
+class MergedStreams: ...
+
+
+type OutputStreams = SeparateStreams | MergedStreams
+
+SEPARATE_STREAMS: Final = SeparateStreams()
 
 
 class Toolchain(Enum):
@@ -121,7 +131,7 @@ class Invocation:
     cwd: str
     env: FrozenOrderedDict[str, str]
     stdin: bytes | None = None
-    streams: OutputStreams = OutputStreams.SEPARATE
+    streams: OutputStreams = SEPARATE_STREAMS
     output: str | None = None
 
 
@@ -203,15 +213,21 @@ class Rule[Judge]:
 
 @final
 @record
+class CheckOptions:
+    toolchain: Toolchain = Toolchain.SYSTEM
+    jobs: JobAllocation = JobAllocation.SINGLE
+    timing: Timing = Timing.NORMAL
+
+
+@final
+@record
 class Check:
     name: str
     run: Command | Step | Whole | PerDefinition | Verdict
     checkers: FrozenList[Checker]
     units: Units = PART
     tools: FrozenList[PinName] = field(default_factory=FrozenList)
-    toolchain: Toolchain = Toolchain.SYSTEM
+    options: CheckOptions = CheckOptions()
     shipped: FrozenList[str] = field(default_factory=FrozenList)
     side: Side | None = None
-    jobs: JobAllocation = JobAllocation.SINGLE
-    timing: Timing = Timing.NORMAL
     fix: Command | Whole | None = None

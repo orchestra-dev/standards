@@ -11,7 +11,8 @@ from checks.plan.command_checks import (
     PART_E2E,
     CommandCheck,
     CommandChecks,
-    CommandCheckScope,
+    NamedPackages,
+    WholeProject,
     argv,
     line,
     nameable,
@@ -248,11 +249,11 @@ def test_a_command_is_keyed_as_the_line_a_shell_would_read() -> None:
 
 
 def test_packages_are_nameable_only_where_command_checks_name_them() -> None:
-    assert nameable(("proto", "app"), scope=CommandCheckScope.PACKAGES) == (
+    assert nameable(("proto", "app"), scope=NamedPackages()) == (
         "proto",
         "app",
     )
-    assert nameable(("proto", "app"), scope=CommandCheckScope.PROJECT) is None
+    assert nameable(("proto", "app"), scope=WholeProject()) is None
 
 
 NAMING: Final = """

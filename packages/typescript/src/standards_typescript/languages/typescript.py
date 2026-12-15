@@ -61,6 +61,7 @@ from checks.languages.shared import (
 )
 from checks.plan.declaration import (
     Check,
+    CheckOptions,
     Context,
     JobAllocation,
     PerDefinition,
@@ -976,7 +977,7 @@ def format_check(context: Context) -> Check:
         checkers=checkers_of(formatted),
         units=FORMAT,
         tools=FrozenList(("OXFMT",)),
-        toolchain=Toolchain.PINNED,
+        options=CheckOptions(toolchain=Toolchain.PINNED),
         fix=Whole(run=reformatted),
     )
 
@@ -2185,9 +2186,11 @@ def mutation_checks(context: Context) -> FrozenList[Check]:
             checkers=checkers_of(mutated),
             units=mutation_units(sources),
             tools=STRYKER_TOOLS,
-            jobs=JobAllocation.SHARED,
-            timing=Timing.REPORT,
-            toolchain=Toolchain.PINNED,
+            options=CheckOptions(
+                jobs=JobAllocation.SHARED,
+                timing=Timing.REPORT,
+                toolchain=Toolchain.PINNED,
+            ),
         ),
     ))
 
@@ -2209,7 +2212,7 @@ TYPES: Final = Check(
     checkers=checkers_of(typed),
     units=TYPES_UNITS,
     tools=FrozenList(("TYPESCRIPT", "EFFECT_TSGO")),
-    toolchain=Toolchain.PINNED,
+    options=CheckOptions(toolchain=Toolchain.PINNED),
 )
 PACKAGE_CHECKS: Final = FrozenList((
     Check(
@@ -2219,7 +2222,7 @@ PACKAGE_CHECKS: Final = FrozenList((
         units=UNUSED_UNITS,
         tools=KNIP_TOOLS,
         side="sources",
-        toolchain=Toolchain.PINNED,
+        options=CheckOptions(toolchain=Toolchain.PINNED),
     ),
     Check(
         name="unused-tests",
@@ -2227,7 +2230,7 @@ PACKAGE_CHECKS: Final = FrozenList((
         checkers=checkers_of(unused_tests),
         units=UNUSED_UNITS,
         tools=KNIP_TOOLS,
-        toolchain=Toolchain.PINNED,
+        options=CheckOptions(toolchain=Toolchain.PINNED),
     ),
     Check(
         name="test",
@@ -2235,9 +2238,10 @@ PACKAGE_CHECKS: Final = FrozenList((
         checkers=checkers_of(vitested),
         units=Units(grain=PerTest(), tool="vitest"),
         tools=VITEST_TOOLS,
-        toolchain=Toolchain.PINNED,
+        options=CheckOptions(
+            toolchain=Toolchain.PINNED, jobs=JobAllocation.SHARED
+        ),
         side="tests",
-        jobs=JobAllocation.SHARED,
     ),
 ))
 
@@ -2310,7 +2314,7 @@ def tool_checks(context: Context) -> FrozenList[Check]:
             checkers=checkers_of(linted),
             units=LINT,
             tools=LINT_TOOLS,
-            toolchain=Toolchain.PINNED,
+            options=CheckOptions(toolchain=Toolchain.PINNED),
         ),
         *((TYPES,) if Path(context.project, COMPILER).is_file() else ()),
         *(PACKAGE_CHECKS if Path(context.project, MANIFEST).is_file() else ()),

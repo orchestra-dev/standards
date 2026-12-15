@@ -19,7 +19,7 @@ lazy from librarian.core.keys import Part
 lazy from librarian.core.units import Check
 lazy from librarian.shell.interfaces.library import Keys
 
-from checks.base.mutation import KilledBy, MutationKeying, MutationPlan
+from checks.base.mutation import DeferredKeying, KilledBy, MutationPlan
 from checks.runtime.mutation_coverage import candidate_coverage
 from checks.runtime.units import stored, test_cases, test_id, tracked, within
 lazy from checks.base.git_index import Taken
@@ -480,7 +480,7 @@ def plan_mutations(
 ) -> MutationPlan:
     keys, part = library.keys, library.part
     units = exact_units(selection.candidates, scopes=scopes)
-    if selection.keying is MutationKeying.DEFERRED:
+    if isinstance(selection.keying, DeferredKeying):
         return MutationPlan(
             kept=FrozenOrderedDict(),
             coverage=candidate_coverage(units, keys=keys, part=part),
