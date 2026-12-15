@@ -220,6 +220,9 @@ description: The standards' rules for Python code. Use whenever you write or edi
 ## Tests
 
 - assert on the value the code under test returns, such as `assert parsed(raw) == expected` (`assert-meaningful`)
+- use a Hypothesis strategy, fixed test data or a controlled clock (`deterministic-test-input`)
+- commit the input as a Hypothesis `@example` (`hypothesis-explicit-seed`)
+- leave the example budget, deadline, database and seed policy to the active Hypothesis profile (`hypothesis-profile-owned`)
 - pass the collaborator or the environment in as a parameter, and hand the test a fake runner or a temporary folder (`no-monkeypatch`)
 - call the shared setup from the test as a helper function; build an expensive result that no test mutates once, in a helper cached with `functools.cache` (`setup-from-helpers`)
 - call the rule's function, or run its case through the in-process case runner `standards_testkit.cases.ran`; only a test file declared in `[[e2e]]` in checks.toml starts the program, at most 8 times (`starts-own-program`)
