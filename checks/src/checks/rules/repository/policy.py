@@ -2,11 +2,11 @@ import re
 from dataclasses import field, replace
 from pathlib import PurePosixPath
 from re import Match
-from typing import Final, final
+from typing import Final, final, override
 lazy from collections.abc import Iterator, Mapping, Sequence
 
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
-from std.record import record, stateful
+from std.record import stateful
 from std.result import Ok
 
 from checks.base import ast_grep, values
@@ -60,7 +60,7 @@ def project_paths(
 
 
 @final
-@record
+@stateful
 class Policy:
     configuration: Configuration
     standards: str
@@ -69,6 +69,25 @@ class Policy:
         default_factory=FrozenOrderedDict,
     )
     ignored: FrozenList[str] = field(default_factory=FrozenList)
+
+    def _values(self) -> tuple[object, ...]:
+        return (
+            self.configuration,
+            self.standards,
+            self.files,
+            self.resolved,
+            self.ignored,
+        )
+
+    @override
+    def __eq__(self, other: object) -> bool:
+        if isinstance(other, Policy):
+            return self._values() == other._values()
+        return NotImplemented
+
+    @override
+    def __hash__(self) -> int:
+        return hash(self._values())
 
 
 def asked(

@@ -5,7 +5,7 @@ from typing import Final, NotRequired, TypedDict, final
 lazy from collections.abc import Iterator, Mapping, Sequence
 
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
-from std.record import record, stateful
+from std.record import stateful
 from std.result import Err, Ok, Result, collected
 from std.schema import JsonValue, Malformed
 
@@ -66,7 +66,7 @@ class Taught:
 
 
 @final
-@record
+@stateful
 class Enabled:
     package: Package
     parts: FrozenList[PurePosixPath]
