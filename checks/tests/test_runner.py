@@ -47,6 +47,7 @@ from checks.base.values import (
 from checks.languages.shared import repository_checks
 from checks.plan.declaration import (
     Check,
+    Checker,
     Command,
     Definition,
     Finished,
@@ -158,6 +159,82 @@ def test_a_recorded_pass_is_not_run_again(work: Path) -> None:
     assert again.checks == (replace(first, status="recorded", logged=None),)
     assert (again.status, again.run.status) == (0, "passed")
     assert not calls(work)
+
+
+@pytest.mark.parametrize(
+    ("checkout", "linked"),
+    [
+        ("home", False),
+        ("project/.standards", False),
+        ("project/.standards", True),
+    ],
+    ids=("sibling", "nested", "linked-worktree"),
+)
+def test_an_external_standards_check_uses_its_checkout_head(
+    work: Path,
+    checkout: str,
+    *,
+    linked: bool,
+) -> None:
+    home = work / checkout
+    source = work / "home"
+    initial = git(
+        GIT, "commit", "--allow-empty", "-m", "standards", directory=str(source)
+    )
+    assert initial.returncode == 0
+    if linked:
+        added = git(
+            GIT,
+            "worktree",
+            "add",
+            "--detach",
+            str(home),
+            "HEAD",
+            directory=str(source),
+        )
+        assert added.returncode == 0
+        assert (home / ".git").is_file()
+    elif home != source:
+        _ = copied(source, to=home)
+    lint = replace(
+        check("lint"),
+        checkers=FrozenList((Checker(module="standards", qualname="lint"),)),
+    )
+    begun = replace(
+        started(work, fake=FakeLanguage(declared=FrozenList((lint,)))),
+        home=str(home),
+    )
+
+    ran = told(work, status=synced_run(begun, kept=host(work)))
+    assert ran.status == 0, ran.run.errors
+    (first,) = ran.of("lint")
+    advanced = git(
+        GIT, "commit", "--allow-empty", "-m", "next", directory=str(home)
+    )
+    assert advanced.returncode == 0
+    (next_head,) = told(work, status=synced_run(begun, kept=host(work))).of(
+        "lint"
+    )
+    assert next_head.status == "passed"
+    assert next_head.key != first.key
+
+
+def test_standards_in_a_project_subfolder_looks_up_the_checker_in_the_project(
+    work: Path,
+) -> None:
+    home = work / "project/standards"
+    home.mkdir()
+    lint = replace(
+        check("lint"),
+        checkers=FrozenList((Checker(module="standards", qualname="lint"),)),
+    )
+    begun = replace(
+        started(work, fake=FakeLanguage(declared=FrozenList((lint,)))),
+        home=str(home),
+    )
+    found = told(work, status=synced_run(begun, kept=host(work)))
+    (error,) = found.run.errors
+    assert "standards.lint names no function in the checkout" in error
 
 
 def test_a_command_runs_in_its_folder_with_its_environment(work: Path) -> None:
