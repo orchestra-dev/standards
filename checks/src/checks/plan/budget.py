@@ -2,7 +2,6 @@ from dataclasses import replace
 from functools import partial
 from hashlib import sha256
 from itertools import accumulate, groupby
-from operator import attrgetter
 from typing import Final, final
 lazy from collections.abc import Iterable, Iterator
 
@@ -55,6 +54,10 @@ def placed[T](
     return replace(item, number=previous.number, work=total)
 
 
+def batch_number[T](item: BatchItem[T]) -> int:
+    return item.number
+
+
 def batched[T](
     sized: Iterable[tuple[T, int]],
     *,
@@ -62,7 +65,7 @@ def batched[T](
 ) -> Iterator[FrozenList[T]]:
     items = (BatchItem(unit=unit, work=work) for unit, work in sized)
     placed_items = accumulate(items, partial(placed, room=room))
-    for _, group in groupby(placed_items, key=attrgetter("number")):
+    for _, group in groupby(placed_items, key=batch_number):
         yield FrozenList(item.unit for item in group)
 
 
