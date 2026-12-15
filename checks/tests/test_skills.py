@@ -2,8 +2,6 @@ from dataclasses import replace
 from pathlib import PurePosixPath
 from typing import Final
 
-from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
-
 from checks.base.exceptions import RuleId
 from checks.base.guidance import Guided, Reach, Topic
 from checks.base.values import Finding
@@ -21,6 +19,7 @@ from checks.plan.skills import (
     skills,
     unguided,
 )
+from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 
 FAILING: Final = Snippet(code="items = []\n")
 PASSING: Final = Snippet(code="items = ()\n")
@@ -128,7 +127,7 @@ def test_the_skill_file_holds_each_note_and_the_examples_its_snippets() -> None:
 
 
 def test_a_rule_without_a_note_or_topic_is_named_with_what_it_lacks() -> None:
-    assert unguided((NAMED, BARE)) == (
+    assert FrozenList(unguided((NAMED, BARE))) == (
         "rules/bare.yml: bare has no topic; fix: give it a topic",
     )
 

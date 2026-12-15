@@ -2,8 +2,6 @@ from os import kill
 from sys import executable
 
 import pytest
-from std.collections import FrozenList, FrozenOrderedDict
-
 from checks.plan.budget import (
     CEILING,
     FLOOR,
@@ -23,6 +21,7 @@ from checks.plan.budget import (
 )
 from checks.runtime.budget import OverBudgetError, bounded
 from checks.runtime.process import run
+from std.collections import FrozenList, FrozenOrderedDict
 
 
 def test_a_budget_is_four_times_the_last_run_within_its_bounds() -> None:
@@ -54,10 +53,23 @@ def test_a_batch_holds_only_the_work_that_fits_its_target() -> None:
 
 def test_units_are_batched_in_order_within_the_room() -> None:
     sized = (("a", 400), ("b", 300), ("c", 100), ("d", 900), ("e", 1))
-    assert batched(sized, room=750) == (("a", "b"), ("c",), ("d",), ("e",))
-    assert batched(sized, room=0) == (("a",), ("b",), ("c",), ("d",), ("e",))
-    assert batched(sized, room=10_000) == (("a", "b", "c", "d", "e"),)
-    assert batched((), room=750) == ()
+    assert FrozenList(batched(sized, room=750)) == (
+        ("a", "b"),
+        ("c",),
+        ("d",),
+        ("e",),
+    )
+    assert FrozenList(batched(sized, room=0)) == (
+        ("a",),
+        ("b",),
+        ("c",),
+        ("d",),
+        ("e",),
+    )
+    assert FrozenList(batched(sized, room=10_000)) == (
+        ("a", "b", "c", "d", "e"),
+    )
+    assert FrozenList(batched(FrozenList[tuple[str, int]](), room=750)) == ()
 
 
 @pytest.mark.parametrize(
@@ -106,9 +118,14 @@ def test_the_family_of_a_process_is_its_descendants() -> None:
     parents = parents_of(
         "  1     0\n 10     1\n 11    10\n 12    11\n 20     1\nbad\n 30 x\n",
     )
-    assert descendants(parents, root=10) == FrozenList((11, 12))
-    assert descendants(parents, root=1) == FrozenList((10, 11, 12, 20))
-    assert descendants(parents, root=12) == FrozenList()
+    assert FrozenList(descendants(parents, root=10)) == FrozenList((11, 12))
+    assert FrozenList(descendants(parents, root=1)) == FrozenList((
+        10,
+        11,
+        12,
+        20,
+    ))
+    assert FrozenList(descendants(parents, root=12)) == FrozenList()
 
 
 def test_a_check_past_its_budget_has_its_processes_ended() -> None:
