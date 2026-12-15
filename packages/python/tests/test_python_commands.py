@@ -1,4 +1,4 @@
-lazy from collections.abc import Sequence
+lazy from collections.abc import Iterator, Sequence
 
 import pytest
 from checks.base.git_index import Entry
@@ -20,8 +20,24 @@ def test_conftests_are_the_tracked_files_named_conftest() -> None:
         Entry(path="tests/not_conftest.py", mode="100644", blob="c"),
         Entry(path="conftest.pyi", mode="100644", blob="d"),
     )
-    assert conftests(entries) == ("conftest.py", "tests/conftest.py")
-    assert conftests(()) == ()
+    assert FrozenList(conftests(entries)) == (
+        "conftest.py",
+        "tests/conftest.py",
+    )
+    assert FrozenList(conftests(())) == ()
+
+
+def interrupted_entries() -> Iterator[Entry]:
+    yield Entry(path="app/conftest.py", mode="100644", blob="fixture")
+    message = "entry scan interrupted"
+    raise OSError(message)
+
+
+def test_conftests_yields_before_reading_later_entries() -> None:
+    paths = conftests(interrupted_entries())
+    assert next(paths) == "app/conftest.py"
+    with pytest.raises(OSError, match="entry scan interrupted"):
+        _ = next(paths)
 
 
 @pytest.mark.parametrize(

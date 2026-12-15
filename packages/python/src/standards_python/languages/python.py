@@ -127,6 +127,7 @@ from standards_python.languages.workspace import (
 )
 from standards_python.rules import (
     banned,
+    collection_returns,
     enum_rules,
     immutability,
     module_sentinels,
@@ -1734,6 +1735,7 @@ GUIDED: Final = FrozenOrderedDict.of({
     **purity.GUIDANCE,
     **enum_rules.GUIDANCE,
     **module_sentinels.GUIDANCE,
+    **collection_returns.GUIDANCE,
     **immutability.GUIDANCE,
     **specialise.GUIDANCE,
     **structure.GUIDANCE,

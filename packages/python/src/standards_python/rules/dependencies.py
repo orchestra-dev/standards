@@ -67,11 +67,11 @@ def dependency_roots(
     pyproject: Pyproject,
     *,
     members: Mapping[str, str],
-) -> FrozenList[str]:
+) -> Iterator[str]:
     named = FrozenOrderedDict(
         (distribution(name), path) for name, path in members.items()
     )
-    return FrozenList(
+    return (
         root
         for entry in sourced(pyproject)
         for root in source_root(entry, member=named.get(entry.name))
@@ -109,18 +109,16 @@ def source_root(entry: UvSource, *, member: str | None) -> Iterator[str]:
         yield member
 
 
-def path_sources(pyproject: Pyproject) -> FrozenList[tuple[str, PurePosixPath]]:
-    return FrozenList(
+def path_sources(pyproject: Pyproject) -> Iterator[tuple[str, PurePosixPath]]:
+    return (
         (entry.name, entry.path)
         for entry in sourced(pyproject)
         if entry.path is not None
     )
 
 
-def workspace_names(pyproject: Pyproject) -> FrozenList[str]:
-    return FrozenList(
-        entry.name for entry in sourced(pyproject) if entry.workspace
-    )
+def workspace_names(pyproject: Pyproject) -> Iterator[str]:
+    return (entry.name for entry in sourced(pyproject) if entry.workspace)
 
 
 def use_of(loaded: Pyproject, *, name: str) -> Use | None:
@@ -141,8 +139,8 @@ def attribute_of(target: str) -> tuple[str, str]:
     return module, head
 
 
-def entry_points(pyproject: Pyproject) -> FrozenList[tuple[str, str]]:
-    return FrozenList(
+def entry_points(pyproject: Pyproject) -> Iterator[tuple[str, str]]:
+    return (
         (module, attribute)
         for group in pyproject.entry_points.values()
         for module, attribute in map(attribute_of, group.values())
@@ -154,9 +152,9 @@ def entry_loaded(
     declared: Pyproject,
     *,
     paths: Sequence[str],
-) -> FrozenList[tuple[str, str]]:
-    found = entry_points(declared)
-    return FrozenList(
+) -> Iterator[tuple[str, str]]:
+    found = FrozenList(entry_points(declared))
+    return (
         (posix(path), attribute)
         for path in paths
         for module, attribute in found
@@ -184,21 +182,21 @@ def python_entries(
     *,
     folder: str,
     side: Side,
-) -> FrozenList[Entry]:
-    return FrozenList(
+) -> Iterator[Entry]:
+    return (
         entry
         for entry in taken.worktree
         if python_on(inside(folder, path=entry.path), side=side)
     )
 
 
-def manifest_folders(taken: Snapshot, *, folder: str) -> FrozenList[str]:
-    found = FrozenList(
-        str(PurePosixPath(entry.path).parent)
+def manifest_folders(taken: Snapshot, *, folder: str) -> Iterator[str]:
+    return (
+        parent
         for entry in taken.worktree
-        if PurePosixPath(entry.path).name == MANIFEST
+        if (path := PurePosixPath(entry.path)).name == MANIFEST
+        if (parent := path.parent.as_posix()) != folder
     )
-    return FrozenList(other for other in found if other != folder)
 
 
 def reaches(
@@ -237,7 +235,7 @@ def called_side(use: Use) -> Side:
     return "sources" if use == "runtime" else "tests"
 
 
-def own_callers(taken: Snapshot, *, side: Side) -> FrozenList[Entry]:
+def own_callers(taken: Snapshot, *, side: Side) -> Iterator[Entry]:
     if side != "tests":
-        return FrozenList()
+        return iter(())
     return python_entries(taken, folder=folder_of(taken), side="sources")

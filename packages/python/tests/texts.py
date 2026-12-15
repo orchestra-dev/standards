@@ -75,7 +75,9 @@ def dependency_roots(
     text: str | None,
     members: Mapping[str, str],
 ) -> FrozenList[str]:
-    return dependencies.dependency_roots(loaded(text), members=members)
+    return FrozenList(
+        dependencies.dependency_roots(loaded(text), members=members)
+    )
 
 
 def inherited_sources(
@@ -96,11 +98,11 @@ def workspace_sourced(text: str | None) -> bool:
 
 
 def path_sources(text: str | None) -> FrozenList[tuple[str, PurePosixPath]]:
-    return dependencies.path_sources(loaded(text))
+    return FrozenList(dependencies.path_sources(loaded(text)))
 
 
 def workspace_names(text: str | None) -> FrozenList[str]:
-    return dependencies.workspace_names(loaded(text))
+    return FrozenList(dependencies.workspace_names(loaded(text)))
 
 
 def use_of(text: str | None, name: str) -> dependencies.Use | None:
@@ -108,7 +110,7 @@ def use_of(text: str | None, name: str) -> dependencies.Use | None:
 
 
 def entry_points(text: str | None) -> FrozenList[tuple[str, str]]:
-    return dependencies.entry_points(loaded(text))
+    return FrozenList(dependencies.entry_points(loaded(text)))
 
 
 def core_modules(text: str | None) -> FrozenList[str]:

@@ -2,7 +2,7 @@ id: return-concrete
 language: python
 severity: error
 message: "the return type promises a mutable container, so a caller may change what it was handed"
-note: "return a frozen one: `FrozenList`, `FrozenOrderedDict` or `FrozenOrderedSet` from `std.collections`"
+note: "return an `Iterator` for a single pass. Use a frozen value through `Sequence`, `Mapping` or `OrderedSet` for a reusable contract"
 metadata:
   category: banned
   topic: immutability

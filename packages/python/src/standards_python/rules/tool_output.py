@@ -1,11 +1,12 @@
 from pathlib import PurePosixPath
 from typing import Final, final
-lazy from collections.abc import Sequence
+lazy from collections.abc import Iterator, Sequence
 
 from checks.base.values import Finding, Outcome, relative
 from std.collections import FrozenList, FrozenOrderedSet
 from std.record import record
 lazy from checks.base.markup import XmlElement
+lazy from std.collections import OrderedSet
 
 FAILURES: Final = FrozenOrderedSet(("failure", "error"))
 
@@ -89,15 +90,13 @@ def test_file(test: str) -> str:
     return file
 
 
-def node_prefixes(node: str) -> FrozenList[str]:
+def node_prefixes(node: str) -> Iterator[str]:
     base, _, _ = node.partition("[")
     parts = base.split("::")
-    return FrozenList(
-        "::".join(parts[:end]) for end in range(1, len(parts) + 1)
-    )
+    return ("::".join(parts[:end]) for end in range(1, len(parts) + 1))
 
 
-def collected_ids(listed: str) -> FrozenOrderedSet[str]:
+def collected_ids(listed: str) -> OrderedSet[str]:
     return FrozenOrderedSet(
         prefix
         for line in listed.splitlines()

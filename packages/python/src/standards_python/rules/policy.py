@@ -192,7 +192,7 @@ def failure(comment: Comment) -> str:
 
 def suppressed(
     parsed: Mapping[str, Source],
-) -> FrozenOrderedDict[str, FrozenList[Comment]]:
+) -> Mapping[str, FrozenList[Comment]]:
     return FrozenOrderedDict(
         (file, FrozenList(filter(is_suppression, source.comments)))
         for file, source in parsed.items()
