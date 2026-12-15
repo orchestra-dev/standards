@@ -414,23 +414,22 @@ def measured_scope(
     run: MutmutRun,
     work: MutationWork | None,
 ) -> int | None:
-    prefix = mutant_prefix(score.definition)
     report = run.metadata.get(mutant_metadata(score.definition.path))
-    if (
-        not score.passes()
-        or prefix is None
-        or not isinstance(report, Ok)
-        or not report.value.durations_by_key
+    if not score.passes() or not isinstance(report, Ok):
+        return None
+    data = report.value
+    keys = FrozenList(
+        key
+        for key in relevant_mutants(score.definition, data=data)
+        if data.exit_code_by_key[key] != KILLED_BY_TYPES
+    )
+    if not keys or any(
+        key not in data.durations_by_key
+        or (work is not None and key in work.plan.kept)
+        for key in keys
     ):
         return None
-    return ceil(
-        sum(
-            duration
-            for key, duration in report.value.durations_by_key.items()
-            if key.startswith(prefix)
-            and (work is None or key not in work.plan.kept)
-        )
-    )
+    return ceil(sum(data.durations_by_key[key] for key in keys))
 
 
 def measured_scopes(

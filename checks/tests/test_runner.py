@@ -1380,10 +1380,16 @@ def test_exact_mutation_reconsiders_each_function_on_a_repeat_run(
     write(project / "lib.py", text=LIB)
     write(project / "tests/test_a.py", text=TESTED.format(function="f"))
     recorded_tests(project)
+    seen = Spy[FrozenList[str]]()
 
     def measure(_: Context, *, definitions: Sequence[Definition]) -> Verdict:
-        assert definitions
-        return Verdict(status=Passed())
+        seen.record(FrozenList(each.scope for each in definitions))
+        return Verdict(
+            status=Passed(),
+            duration_by_scope=FrozenOrderedDict.of({"lib.py::f": 601})
+            if len(seen.seen()) == 1
+            else FrozenOrderedDict(),
+        )
 
     mutation = Check(
         name="mutation",
@@ -1393,13 +1399,20 @@ def test_exact_mutation_reconsiders_each_function_on_a_repeat_run(
             grain=PerMutant(by="test", files=Matching(wanted=is_lib_py))
         ),
     )
-    for _ in range(2):
+    for _ in range(3):
         assert run_fake(
             work, fake=(mutation,), selection=MUTATE
         ).statuses() == (
             ("mutation", "lib.py::f", "passed"),
             ("mutation", "lib.py::g", "passed"),
         )
+    assert seen.seen() == (
+        ("lib.py::f", "lib.py::g"),
+        ("lib.py::f",),
+        ("lib.py::g",),
+        ("lib.py::f",),
+        ("lib.py::g",),
+    )
 
 
 def test_a_covered_check_hands_its_step_only_its_stale_definitions(

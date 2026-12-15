@@ -1042,6 +1042,10 @@ def mutation_timed(
     if ran.logged is None or ran.timed_out or not chosen.definitions:
         return state
     reported = verdict.duration_by_scope
+    estimate = isinstance(verdict.status, Passed) and not (
+        isinstance(batching.check.run, PerDefinition)
+        and batching.check.run.exact_mutations
+    )
     total = sum(definition.lines() for definition in chosen.definitions)
     elapsed = ran.logged.seconds * min(batching.jobs, len(chosen.definitions))
     measured = FrozenOrderedDict(
@@ -1053,7 +1057,7 @@ def mutation_timed(
         )
         for definition in chosen.definitions
         if definition.scope not in verdict.unrun
-        and (definition.scope in reported or isinstance(verdict.status, Passed))
+        and (definition.scope in reported or estimate)
     )
     if not measured:
         return state
