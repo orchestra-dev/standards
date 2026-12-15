@@ -205,7 +205,7 @@ def faults(step: Located) -> FrozenList[str]:
     return FrozenList(FrozenOrderedSet((*wrong, *found)))
 
 
-def reported(path: str, *, step: Located, found: Iterable[str]) -> str:
+def reported(path: str, *, step: Located, found: OrderedSequence[str]) -> str:
     return (
         f"{path}: {step.place} uses {', '.join(found)} [{RULE}]; {FIX}, or,"
         f" if it can't apply, a `{RULE}` exception with its reason"
