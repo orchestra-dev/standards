@@ -99,7 +99,9 @@ def core_files(
 
 
 def code_lines(source: str) -> Iterator[str]:
-    return (line.partition("//")[0].strip() for line in source.splitlines())
+    for line in source.splitlines():
+        code, _, _ = line.partition("//")
+        yield code.strip()
 
 
 def std_findings(path: str, *, source: str) -> Iterator[Finding]:
