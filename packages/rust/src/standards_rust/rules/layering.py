@@ -9,9 +9,10 @@ from std.result import Err, Ok, Result
 from std.schema import Malformed
 
 from standards_rust.rules.cargo import (
-    CargoLayer,
     CargoPackage,
+    InvalidLayer,
     MetadataPayload,
+    ShellLayer,
     core_packages,
     metadata_of,
     relative,
@@ -38,9 +39,9 @@ def layer_issues(
     packages: Iterable[CargoPackage],
 ) -> Iterator[str]:
     return (
-        issue(root, package=package, problem=f"{LAYER} is {problem}; {USE}")
+        issue(root, package=package, problem=f"{LAYER} is {layer.value}; {USE}")
         for package in packages
-        if (problem := package.layer_problem) is not None
+        if isinstance(layer := package.layer, InvalidLayer)
     )
 
 
@@ -53,7 +54,7 @@ def coreless_issues(
         issue(root, package=package, problem=CORELESS)
         for package in packages
         if "bin" in target_kinds(package)
-        and package.layer is not CargoLayer.SHELL
+        and not isinstance(package.layer, ShellLayer)
     )
 
 

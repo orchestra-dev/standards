@@ -12,11 +12,11 @@ from std.schema import JsonValue
 from standards_rust.languages.payloads import effects
 from standards_rust.rules.api import documents
 from standards_rust.rules.rustdoc import (
-    FunctionKind,
     FunctionPointer,
     TraitObject,
 )
 from standards_rust.rules.verdicts import RunCompletion
+from tests.cases import FunctionKind
 from tests.texts import api_run, read_metadata
 
 ONLY_DATA: Final = (

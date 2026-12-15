@@ -11,7 +11,7 @@ lazy from checks.base.schema import Records
 from standards_rust.rules.cargo import (
     CompilerMessage,
     DiagnosticSpan,
-    SpanRole,
+    PrimarySpan,
     cargo_records,
     relative,
 )
@@ -24,7 +24,7 @@ EMITTED: Final = ("warning emitted", "warnings emitted")
 
 def primary(message: Diagnostic) -> DiagnosticSpan | None:
     return next(
-        (span for span in message.spans if span.role is SpanRole.PRIMARY), None
+        (span for span in message.spans if isinstance(span, PrimarySpan)), None
     )
 
 

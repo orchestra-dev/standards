@@ -28,7 +28,8 @@ from standards_rust.rules.cargo import (
     DiagnosticCode,
     DiagnosticSpan,
     DiagnosticTarget,
-    SpanRole,
+    PrimarySpan,
+    SecondarySpan,
     StandardsMetadata,
 )
 from standards_rust.rules.clippy import (
@@ -49,7 +50,6 @@ from standards_rust.rules.config import (
     CargoManifest,
     CargoPackageTable,
     CargoTarget,
-    CargoTargetKind,
     CargoWorkspace,
     Dependencies,
     Dependency,
@@ -59,10 +59,12 @@ from standards_rust.rules.config import (
     MutantsConfig,
     NextestConfig,
     NextestProfile,
+    ProcMacroTarget,
     Publish,
     PublishPolicy,
     RetryDeclaration,
     TargetDiscovery,
+    WorkspaceDependency,
 )
 from standards_rust.rules.evidence import (
     FilterMatch,
@@ -91,12 +93,12 @@ from standards_rust.rules.rust_paths import RustPath, rust_path
 from standards_rust.rules.rustdoc import (
     RUSTDOC_DOCUMENT,
     RUSTDOC_ENVELOPE,
+    AsyncItem,
     DocumentedItem,
     Effect,
-    FunctionKind,
     FunctionPointer,
+    GeneratedImplementation,
     Implementation,
-    ImplementationKind,
     Item,
     ItemId,
     Reference,
@@ -242,12 +244,10 @@ def dependency(spec: str | DependencySpec) -> Dependency:
     if isinstance(spec, str):
         return Dependency()
     path = spec.get("path")
-    return Dependency(
-        path=PurePosixPath(path) if path else None,
-        inheritance=CargoInheritance.WORKSPACE
-        if spec.get("workspace", False)
-        else CargoInheritance.LOCAL,
+    variant = (
+        WorkspaceDependency if spec.get("workspace", False) else Dependency
     )
+    return variant(path=PurePosixPath(path) if path else None)
 
 
 def dependency_table(table: DependencyTable) -> Dependencies:
@@ -258,38 +258,36 @@ def dependency_table(table: DependencyTable) -> Dependencies:
 
 def cargo_target(fields: TargetFields) -> CargoTarget:
     path = fields.get("path")
-    return CargoTarget(
+    variant = (
+        ProcMacroTarget if fields.get("proc-macro", False) else CargoTarget
+    )
+    return variant(
         name=fields.get("name"),
         path=PurePosixPath(path) if path is not None else None,
         crate_types=FrozenList(fields.get("crate-type", ())),
-        kind=CargoTargetKind.PROC_MACRO
-        if fields.get("proc-macro", False)
-        else CargoTargetKind.ORDINARY,
     )
 
 
 def package_publication(fields: PackageFields) -> Publish | FromWorkspace:
-    value = fields.get("publish", True)
-    match value:
+    match fields.get("publish", True):
         case {}:
             return FromWorkspace()
         case True:
             return PublishPolicy.UNRESTRICTED
         case False:
             return PublishPolicy.DISABLED
-        case _:
-            return FrozenList(value)
+        case registries:
+            return FrozenList(registries)
 
 
 def workspace_publication(fields: SharedPackageFields) -> Publish:
-    value = fields.get("publish", True)
-    match value:
+    match fields.get("publish", True):
         case True:
             return PublishPolicy.UNRESTRICTED
         case False:
             return PublishPolicy.DISABLED
-        case _:
-            return FrozenList(value)
+        case registries:
+            return FrozenList(registries)
 
 
 def standards_metadata(fields: PackageFields) -> StandardsMetadata | None:
@@ -620,15 +618,17 @@ def item_parts(inner: RustdocInner) -> Iterator[JsonValue]:
 
 def implementation(payload: ImplementationPayload) -> Implementation:
     trait = payload.get("trait")
-    return Implementation(
+    variant = (
+        GeneratedImplementation
+        if payload.get("is_synthetic", False)
+        or payload.get("blanket_impl") is not None
+        else Implementation
+    )
+    return variant(
         trait=reference(trait) if trait is not None else None,
         items=FrozenList(
             ItemId(text=str(member)) for member in payload.get("items", ())
         ),
-        kind=ImplementationKind.GENERATED
-        if payload.get("is_synthetic", False)
-        or payload.get("blanket_impl") is not None
-        else ImplementationKind.EXPLICIT,
     )
 
 
@@ -651,6 +651,7 @@ def documented_item(
         return Err(found.error)
     span = item.get("span") or RustdocSpan()
     line = next(iter(span.get("begin", ())), None)
+    variant = AsyncItem if is_async(inner) else Item
     return Ok((
         ItemId(text=key),
         DocumentedItem(
@@ -658,15 +659,12 @@ def documented_item(
             implementation=implementation(
                 inner.get("impl", ImplementationPayload()),
             ),
-            item=Item(
+            item=variant(
                 name=item.get("name") or "impl",
                 path=PurePosixPath(span.get("filename", "?")),
                 line=line
                 if isinstance(line, int) and not isinstance(line, bool)
                 else 0,
-                function_kind=FunctionKind.ASYNC
-                if is_async(inner)
-                else FunctionKind.SYNC,
                 effects=found.value,
             ),
         ),
@@ -981,11 +979,9 @@ def artifact(payload: ArtifactPayload) -> Artifact:
 
 
 def diagnostic_span(fields: DiagnosticSpanFields) -> DiagnosticSpan:
-    return DiagnosticSpan(
+    variant = PrimarySpan if fields.get("is_primary") else SecondarySpan
+    return variant(
         file_name=fields.get("file_name"),
-        role=SpanRole.PRIMARY
-        if fields.get("is_primary")
-        else SpanRole.SECONDARY,
         line_start=fields.get("line_start"),
     )
 

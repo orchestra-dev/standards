@@ -33,11 +33,6 @@ class CargoInheritance(Enum):
     WORKSPACE = "workspace"
 
 
-class CargoTargetKind(Enum):
-    ORDINARY = "ordinary"
-    PROC_MACRO = "proc_macro"
-
-
 class PublishPolicy(Enum):
     UNRESTRICTED = "unrestricted"
     DISABLED = "disabled"
@@ -72,11 +67,14 @@ class CargoLints:
 NO_LINTS: Final = CargoLints()
 
 
-@final
 @record
 class Dependency:
     path: PurePosixPath | None = None
-    inheritance: CargoInheritance = CargoInheritance.LOCAL
+
+
+@final
+@record
+class WorkspaceDependency(Dependency): ...
 
 
 type Dependencies = FrozenOrderedDict[str, Dependency]
@@ -90,13 +88,16 @@ class FromWorkspace: ...
 type Publish = PublishPolicy | FrozenList[str]
 
 
-@final
 @record
 class CargoTarget:
     name: str | None = None
     path: PurePosixPath | None = None
     crate_types: FrozenList[str] = FrozenList()
-    kind: CargoTargetKind = CargoTargetKind.ORDINARY
+
+
+@final
+@record
+class ProcMacroTarget(CargoTarget): ...
 
 
 @final

@@ -23,7 +23,7 @@ from standards_rust.rules.cargo import (
     CompilerMessage,
     Diagnostic,
     Library,
-    SpanRole,
+    PrimarySpan,
     cargo_records,
     core_packages,
     library_of,
@@ -139,7 +139,7 @@ def source_findings(
 
 def primary(message: Diagnostic, *, root: str) -> Finding | None:
     span = next(
-        (span for span in message.spans if span.role is SpanRole.PRIMARY), None
+        (span for span in message.spans if isinstance(span, PrimarySpan)), None
     )
     return (
         Finding(

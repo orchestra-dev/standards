@@ -1,4 +1,3 @@
-from enum import Enum
 from pathlib import PurePosixPath
 from typing import Final, final
 lazy from collections.abc import Iterable, Iterator
@@ -14,18 +13,20 @@ from standards_rust.rules.rustdoc import FORMATS, RUSTDOC_ENVELOPE
 type Identifier = int | str
 
 
-class MemberKind(Enum):
-    ORDINARY = "ordinary"
-    TRAIT_ITEM = "trait_item"
-    TUPLE_FIELD = "tuple_field"
-
-
-@final
 @record
 class Member:
     identifier: Identifier
     owner: str
-    kind: MemberKind = MemberKind.ORDINARY
+
+
+@final
+@record
+class TraitMember(Member): ...
+
+
+@final
+@record
+class TupleMember(Member): ...
 
 
 @final
@@ -96,7 +97,6 @@ class PublicDocument:
 PUBLIC_DOCUMENT: Final[Schema[PublicDocument]] = Schema(name="PublicDocument")
 
 
-@final
 @record
 class PublicItem:
     name: str
@@ -104,11 +104,20 @@ class PublicItem:
     begin: int
     end: int
     owner: str = ""
-    kind: MemberKind = MemberKind.ORDINARY
 
     @property
     def qualified(self) -> str:
         return f"{self.owner}::{self.name}" if self.owner else self.name
+
+
+@final
+@record
+class TraitItem(PublicItem): ...
+
+
+@final
+@record
+class TupleField(PublicItem): ...
 
 
 def declares(inner: PublicInner) -> bool:
@@ -174,35 +183,36 @@ def item_of(
     entry: PublicEntry,
     *,
     owner: str = "",
-    kind: MemberKind = MemberKind.ORDINARY,
+    variant: type[PublicItem] = PublicItem,
 ) -> PublicItem | None:
     span = located(entry)
     if span is None:
         return None
     begin, *_ = span.begin
     end, *_ = (*span.end, begin)
-    return PublicItem(
+    return variant(
         name=entry.name or "",
         path=PurePosixPath(span.filename),
         begin=begin,
         end=end,
         owner=owner,
-        kind=kind,
     )
 
 
-def field_ids(inner: StructInner) -> tuple[FrozenList[Identifier], MemberKind]:
+def field_ids(
+    inner: StructInner,
+) -> tuple[FrozenList[Identifier], type[Member]]:
     match inner.kind:
         case {"plain": {"fields": FrozenList(found)}}:
             return FrozenList(
                 field for field in found if isinstance(field, int | str)
-            ), MemberKind.ORDINARY
+            ), Member
         case {"tuple": FrozenList(found)}:
             return FrozenList(
                 field for field in found if isinstance(field, int | str)
-            ), MemberKind.TUPLE_FIELD
+            ), TupleMember
         case _:
-            return FrozenList(inner.fields), MemberKind.ORDINARY
+            return FrozenList(inner.fields), Member
 
 
 def field_members(
@@ -211,11 +221,11 @@ def field_members(
     name: str,
     owned: StructInner,
 ) -> Iterator[Member]:
-    found, kind = field_ids(owned)
+    found, variant = field_ids(owned)
     for field in found:
         entry = index.get(str(field))
         if entry is not None and entry.visibility == "public":
-            yield Member(identifier=field, owner=name, kind=kind)
+            yield variant(identifier=field, owner=name)
 
 
 def members(
@@ -230,10 +240,7 @@ def members(
     variants = inner.enum.variants if inner.enum is not None else ()
     yield from (Member(identifier=variant, owner=name) for variant in variants)
     items = inner.trait.items if inner.trait is not None else ()
-    yield from (
-        Member(identifier=member, owner=name, kind=MemberKind.TRAIT_ITEM)
-        for member in items
-    )
+    yield from (TraitMember(identifier=member, owner=name) for member in items)
 
 
 def impl_members(
@@ -264,6 +271,17 @@ def exported(entry: PublicEntry) -> bool:
     return public and declares(entry.inner)
 
 
+def member_item(member: Member, *, entry: PublicEntry) -> PublicItem | None:
+    match member:
+        case TraitMember():
+            variant = TraitItem
+        case TupleMember():
+            variant = TupleField
+        case _:
+            variant = PublicItem
+    return item_of(entry, owner=member.owner, variant=variant)
+
+
 def public_items(
     index: ReadableMapping[str, PublicEntry],
 ) -> FrozenList[PublicItem]:
@@ -275,11 +293,7 @@ def public_items(
         if identifier not in nested and exported(entry)
     )
     inner = (
-        item_of(
-            entry,
-            owner=member.owner,
-            kind=member.kind,
-        )
+        member_item(member, entry=entry)
         for member in owned
         if (entry := index.get(str(member.identifier))) is not None
     )

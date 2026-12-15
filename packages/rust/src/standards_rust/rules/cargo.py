@@ -101,20 +101,33 @@ class Target:
     kinds: FrozenList[str]
 
 
-class CargoLayer(Enum):
-    CORE = "core"
-    SHELL = "shell"
-    UNSPECIFIED = "unspecified"
+@final
+@record
+class CoreLayer: ...
+
+
+@final
+@record
+class ShellLayer: ...
+
+
+@final
+@record
+class UndeclaredLayer: ...
+
+
+@final
+@record
+class InvalidLayer:
+    value: str
+
+
+type CargoLayer = CoreLayer | ShellLayer | UndeclaredLayer | InvalidLayer
 
 
 class Publication(Enum):
     PUBLISHABLE = "publishable"
     PRIVATE = "private"
-
-
-class SpanRole(Enum):
-    PRIMARY = "primary"
-    SECONDARY = "secondary"
 
 
 @final
@@ -125,7 +138,6 @@ class CargoPackage:
     targets: FrozenList[Target]
     dependency_paths: FrozenList[PurePosixPath]
     layer: CargoLayer
-    layer_problem: str | None
     publication: Publication = Publication.PUBLISHABLE
 
 
@@ -141,11 +153,13 @@ def package_of(payload: PackagePayload) -> CargoPackage:
     declared = payload.metadata.standards.layer if payload.metadata else None
     match declared:
         case "core":
-            layer = CargoLayer.CORE
+            layer = CoreLayer()
         case "shell":
-            layer = CargoLayer.SHELL
+            layer = ShellLayer()
+        case None:
+            layer = UndeclaredLayer()
         case _:
-            layer = CargoLayer.UNSPECIFIED
+            layer = InvalidLayer(value=dumps(declared, default=dict))
     return CargoPackage(
         name=payload.name,
         manifest=str(payload.manifest_path),
@@ -163,9 +177,6 @@ def package_of(payload: PackagePayload) -> CargoPackage:
             if dependency.path is not None
         ),
         layer=layer,
-        layer_problem=None
-        if declared is None or layer is not CargoLayer.UNSPECIFIED
-        else dumps(declared, default=dict),
         publication=Publication.PUBLISHABLE
         if payload.publish is None or payload.publish
         else Publication.PRIVATE,
@@ -238,7 +249,7 @@ def core_packages(packages: Iterable[CargoPackage]) -> Iterator[CargoPackage]:
         package
         for package in packages
         if any(map(is_library, package.targets))
-        and package.layer is not CargoLayer.SHELL
+        and not isinstance(package.layer, ShellLayer)
     )
 
 
@@ -273,12 +284,20 @@ def workspace(metadata: CargoMetadata) -> FrozenList[Package]:
     return FrozenList(members_of(folders, root=metadata.root))
 
 
-@final
 @record
 class DiagnosticSpan:
     file_name: str
-    role: SpanRole
     line_start: int | None = None
+
+
+@final
+@record
+class PrimarySpan(DiagnosticSpan): ...
+
+
+@final
+@record
+class SecondarySpan(DiagnosticSpan): ...
 
 
 @final

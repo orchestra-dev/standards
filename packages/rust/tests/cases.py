@@ -1,8 +1,8 @@
+from enum import Enum
 from json import dumps
 from pathlib import PurePosixPath
 from typing import Final
 
-from standards_rust.rules.rustdoc import FunctionKind
 from standards_testkit.catalogued import Case, Found, Recorded, fixture_files
 from std.collections import FrozenList, FrozenOrderedDict, ReadableMapping
 
@@ -96,6 +96,11 @@ SHADOWED: Final = diagnostic(
     file=f"{ROOT}/{LIBRARY}",
     line=4,
 )
+
+
+class FunctionKind(Enum):
+    SYNC = "sync"
+    ASYNC = "async"
 
 
 def rustdoc(*, kind: FunctionKind) -> str:
