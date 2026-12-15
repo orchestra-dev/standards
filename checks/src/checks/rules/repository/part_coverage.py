@@ -8,8 +8,8 @@ from std.collections import (
     FrozenOrderedSet,
     ReadableMapping,
 )
-lazy from std.collections import OrderedMapping
 from std.record import record
+lazy from std.collections import OrderedMapping
 
 from checks.base.exceptions import PARTS
 from checks.base.items import UNNAMED

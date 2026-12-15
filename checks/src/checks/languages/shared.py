@@ -14,10 +14,10 @@ from std.collections import (
     ReadableMapping,
     ReadableSequence,
 )
-lazy from std.collections import OrderedMapping, OrderedSequence
 from std.record import record
 from std.result import Err, Ok, Result, collected
 from std.schema import JsonValue, Malformed
+lazy from std.collections import OrderedMapping, OrderedSequence
 
 from checks.base import ast_grep
 from checks.base.exceptions import RULES, ExceptedSources
@@ -195,7 +195,7 @@ def rule_paths(
     context: Context,
     *,
     shipped: Iterable[str],
-) -> FrozenOrderedDict[str, PurePosixPath]:
+) -> OrderedMapping[str, PurePosixPath]:
     return FrozenOrderedDict(
         (rule, PurePosixPath(path))
         for rule, path in rules_in(context, shipped=shipped).items()
@@ -469,13 +469,13 @@ def sha256(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
-def parts_of(context: Context, *, folder: str) -> FrozenList[str]:
+def parts_of(context: Context, *, folder: str) -> Iterator[str]:
     text = read(folder, path=CHECKS_TOML)
     loaded = load(
         decode_parts(text) if text is not None else None,
         languages=FrozenList(context.languages),
     )
-    return FrozenList(part.path for part in loaded.entries)
+    return (part.path for part in loaded.entries)
 
 
 def specs_at(folder: str) -> Specs | None:
@@ -495,7 +495,7 @@ def scoped(context: Context, *, taken: Snapshot) -> Scope:
     )
 
 
-def owned(scope: Scope, *, entries: Iterable[Entry]) -> FrozenList[Entry]:
+def owned(scope: Scope, *, entries: Iterable[Entry]) -> OrderedSequence[Entry]:
     return FrozenList(
         entry for entry in entries if scope.owns(PurePosixPath(entry.path))
     )
@@ -595,17 +595,17 @@ def modes_of(context: Context, *, taken: Snapshot) -> Result[Modes, GitFailure]:
         return Err(unstaged.error)
     return Ok(
         Modes(
-            index=files(index),
+            index=FrozenList(files(index)),
             scripts=FrozenOrderedSet(staged.value),
-            worktree=files(worktree),
+            worktree=FrozenList(files(worktree)),
             worktree_scripts=unstaged.value,
-            shebangs=staged.value,
+            shebangs=FrozenOrderedDict.of(staged.value),
         ),
     )
 
 
-def files(entries: Iterable[Entry]) -> FrozenList[File]:
-    return FrozenList(
+def files(entries: Iterable[Entry]) -> Iterator[File]:
+    return (
         File(path=entry.path, blob=f"{entry.mode} {entry.blob}")
         for entry in entries
     )
@@ -635,7 +635,7 @@ def project_paths(
     context: Context,
     *,
     taken: Snapshot,
-) -> FrozenOrderedDict[str, Language]:
+) -> OrderedMapping[str, Language]:
     return FrozenOrderedDict(
         (entry.path, language)
         for entry in project(taken)
@@ -738,12 +738,12 @@ class Scan:
 type Scans = Callable[[Context], ReadableSequence[Scan] | Verdict]
 
 
-def written_in(context: Context, *, language: Language) -> FrozenList[str]:
+def written_in(context: Context, *, language: Language) -> Iterator[str]:
     snapshot = context.snapshot
     if isinstance(snapshot, Err):
-        return FrozenList()
+        return iter(())
     taken = snapshot.value
-    return FrozenList(
+    return (
         entry.path
         for entry in project(taken)
         if language_of(entry.path, languages=context.languages) == language

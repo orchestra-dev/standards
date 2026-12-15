@@ -68,8 +68,8 @@ class Taught:
     sources: FrozenList[RuleSource]
     profiles: FrozenOrderedDict[Language, FrozenList[Profile]]
     reads: FrozenList[Path]
-    settings: FrozenOrderedDict[Language, FrozenList[CoreSettings]] = field(
-        default_factory=FrozenOrderedDict,
+    settings: OrderedMapping[Language, FrozenList[CoreSettings]] = field(
+        default_factory=FrozenOrderedDict[Language, FrozenList[CoreSettings]],
     )
     formatters: FrozenList[Formatter] = field(default_factory=FrozenList)
 
@@ -233,7 +233,7 @@ def enabled_parts(
     folder: str,
     *,
     loaders: ReadableMapping[str, Loader],
-) -> FrozenOrderedDict[Language, FrozenList[str]]:
+) -> OrderedMapping[Language, FrozenList[str]]:
     text = text_of(Path(folder, CHECKS_TOML))
     if not text:
         return FrozenOrderedDict()
@@ -253,7 +253,7 @@ def enabled(
     folder: str,
     *,
     loaders: ReadableMapping[str, Loader],
-) -> FrozenOrderedDict[Language, Enabled]:
+) -> OrderedMapping[Language, Enabled]:
     return FrozenOrderedDict(
         (language, Enabled(package=loaded.value, parts=parts))
         for language, parts in enabled_parts(folder, loaders=loaders).items()
@@ -266,7 +266,7 @@ def core_settings(
     folder: str,
     *,
     found: OrderedMapping[Language, Enabled],
-) -> FrozenOrderedDict[Language, FrozenList[CoreSettings]]:
+) -> OrderedMapping[Language, FrozenList[CoreSettings]]:
     return FrozenOrderedDict(
         (
             language,
