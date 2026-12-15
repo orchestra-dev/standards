@@ -19,7 +19,6 @@ from checks.base.package_json import (
     load_package_json,
 )
 from checks.base.pins import PinName, Pins
-from checks.base.schema import EMPTY_MAPPING
 from checks.base.values import (
     Failed,
     Finding,
@@ -92,8 +91,9 @@ from std.collections import (
     FrozenList,
     FrozenOrderedDict,
     FrozenOrderedSet,
-    ReadableMapping,
     ReadableSequence,
+    OrderedMapping,
+    OrderedSequence,
 )
 from std.decode import decoded_json
 from std.effect import Steps, do, settled
@@ -500,7 +500,7 @@ def lock_of(document: ToolsLock) -> Lock:
     packages = document.get("packages")
     root = packages.get("", LockedPackage())
     return Lock(
-        declared=root.get("dependencies", EMPTY_MAPPING),
+        declared=root.get("dependencies", FrozenOrderedDict[str, str]()),
         resolved=FrozenOrderedDict(
             (path.removeprefix(NODE_MODULES), version)
             for path, package in packages.items()
@@ -594,7 +594,7 @@ class KnipJson(TypedDict, extra_items=JsonValue):
 def knip_items(
     item: KnipItem | Iterable[KnipItem],
 ) -> TypeIs[Iterable[KnipItem]]:
-    return not isinstance(item, ReadableMapping)
+    return not isinstance(item, dict)
 
 
 def knip_group(item: KnipItem | Iterable[KnipItem]) -> FrozenList[KnipSymbol]:
@@ -743,7 +743,7 @@ def format_configs(context: Context) -> FrozenList[str]:
 
 
 def decoded_manifests(
-    found: ReadableMapping[str, str],
+    found: OrderedMapping[str, str],
 ) -> FrozenOrderedDict[str, Result[PackageManifest, Malformed]]:
     return FrozenOrderedDict(
         (path, schemas.decode_package(text)) for path, text in found.items()
@@ -846,7 +846,7 @@ def oxfmt(
     *,
     tools: Path,
     flag: str,
-    paths: ReadableSequence[str],
+    paths: Iterable[str],
 ) -> FrozenList[str]:
     config = format_scopes.config_flags(
         format_configs(context),
@@ -865,8 +865,8 @@ def oxfmt(
 def formatted(
     context: Context,
     *,
-    owners: ReadableMapping[str, str],
-    selected: ReadableSequence[str],
+    owners: OrderedMapping[str, str],
+    selected: Iterable[str],
 ) -> Verdict:
     paths = format_scopes.selected_paths(
         format_paths(context),
@@ -1055,7 +1055,7 @@ class OxlintRun:
 def oxlint_argv(
     oxlint: OxlintRun,
     *,
-    flags: ReadableSequence[str],
+    flags: Iterable[str],
     virtual: str,
     source: str,
 ) -> FrozenList[str]:
@@ -1076,7 +1076,7 @@ def prepared(
     oxlint: OxlintRun,
     *,
     config: str,
-    flags: ReadableSequence[str],
+    flags: Iterable[str],
 ) -> FrozenList[str]:
     root = Path(oxlint.context.project).resolve()
     virtual = (root / f".standards-{oxlint.run.name}.config.mjs").as_posix()
@@ -1092,17 +1092,15 @@ def reported(
     oxlint: OxlintRun,
     *,
     output: Path,
-    argv: ReadableSequence[str],
-    env: ReadableMapping[str, str] | None = None,
+    argv: Iterable[str],
+    env: OrderedMapping[str, str] | None = None,
 ) -> int:
     context = oxlint.context
     log = log_of(context, name=oxlint.check)
     return captured(context, argv=argv, output=str(output), log=log, env=env)
 
 
-def printed(
-    oxlint: OxlintRun, *, output: Path, argv: ReadableSequence[str]
-) -> int:
+def printed(oxlint: OxlintRun, *, output: Path, argv: Iterable[str]) -> int:
     status = reported(oxlint, output=output, argv=argv)
     if status:
         shown(oxlint.context, check=oxlint.check, output=output)
@@ -1114,7 +1112,7 @@ def shown(context: Context, *, check: str, output: Path) -> None:
         _ = written.write(output.read_bytes())
 
 
-def written_out(writes: ReadableMapping[str, str]) -> None:
+def written_out(writes: OrderedMapping[str, str]) -> None:
     for path, text in writes.items():
         _ = Path(path).write_bytes(text.encode())
 
@@ -1135,7 +1133,7 @@ def rejected(context: Context, *, inspection: Path) -> Verdict:
     return Verdict(status=Failed(), findings=validated.findings)
 
 
-def resolved(oxlint: OxlintRun, *, paths: ReadableSequence[str]) -> Verdict:
+def resolved(oxlint: OxlintRun, *, paths: OrderedSequence[str]) -> Verdict:
     context = oxlint.context
     logs = Path(context.logs)
     inspection = logs / "oxlint.inspection.json"
@@ -1262,7 +1260,7 @@ def rule_scans(context: Context) -> FrozenList[Scan]:
 def layered(
     context: Context,
     *,
-    scripts: ReadableSequence[str],
+    scripts: Iterable[str],
     ui: bool = False,
 ) -> Result[Outcome, Malformed]:
     code = layering.code(scripts)
@@ -1274,7 +1272,7 @@ def layer_map(
     context: Context,
     *,
     check: str,
-    scripts: ReadableSequence[str],
+    scripts: Iterable[str],
 ) -> Path | Verdict:
     layers = Path(context.logs, "layers.json")
     if layers.is_file():
@@ -1423,8 +1421,8 @@ def oxlint_report(
     oxlint: OxlintRun,
     *,
     name: str,
-    argv: ReadableSequence[str],
-    env: ReadableMapping[str, str] | None = None,
+    argv: Iterable[str],
+    env: OrderedMapping[str, str] | None = None,
 ) -> Outcome | Verdict:
     output = Path(oxlint.context.logs, name)
     status = reported(oxlint, output=output, argv=argv, env=env)
@@ -1447,7 +1445,7 @@ def audit_report(
     names: tuple[str, str],
     config: str,
     scripts: ReadableSequence[str],
-    env: ReadableMapping[str, str] | None = None,
+    env: OrderedMapping[str, str] | None = None,
 ) -> tuple[str, str] | Verdict:
     report, scope = (Path(oxlint.context.logs, name) for name in names)
     unmatched = "--no-error-on-unmatched-pattern"
@@ -1565,9 +1563,9 @@ def audit_paths(
     oxlint: OxlintRun,
     *,
     setup: OxlintSetup,
-    configs: ReadableSequence[str],
+    configs: OrderedSequence[str],
     scripts: ReadableSequence[str],
-    env: ReadableMapping[str, str],
+    env: OrderedMapping[str, str],
 ) -> Steps[AuditPaths, Verdict]:
     main, *imports = configs
     reported = yield from settled(
@@ -1608,7 +1606,7 @@ def audited(
     *,
     setup: OxlintSetup,
     scripts: ReadableSequence[str],
-    env: ReadableMapping[str, str],
+    env: OrderedMapping[str, str],
 ) -> Steps[Outcome | Verdict, Verdict]:
     context = oxlint.context
     globs = yield from settled(
@@ -1784,7 +1782,7 @@ def knip_ran(
     *,
     report: Path,
     mode: KnipMode,
-    flags: ReadableSequence[str],
+    flags: Iterable[str],
     audit: bool = False,
 ) -> int | Verdict:
     context = knip_run.context
@@ -1828,7 +1826,7 @@ def knip_reported(
     *,
     name: str,
     mode: KnipMode,
-    flags: ReadableSequence[str],
+    flags: Iterable[str],
 ) -> Outcome | Verdict:
     context = knip_run.context
     report = Path(context.logs, f"{name}.json")
