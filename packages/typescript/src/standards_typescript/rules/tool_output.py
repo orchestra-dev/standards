@@ -2,7 +2,7 @@ import re
 from pathlib import PurePosixPath
 from re import Match
 from typing import Final, final
-lazy from collections.abc import Iterable
+lazy from collections.abc import Iterable, Iterator
 
 from checks.base.values import Finding, Outcome, normalized
 from std.collections import FrozenList, FrozenOrderedDict
@@ -75,8 +75,8 @@ def line_number(found: Match[str]) -> int | None:
     return int(found["line"]) if found["line"] else None
 
 
-def unformatted(paths: Iterable[str]) -> FrozenList[Finding]:
-    return FrozenList(
+def unformatted(paths: Iterable[str]) -> Iterator[Finding]:
+    return (
         Finding(
             rule="oxfmt",
             message="not formatted as oxfmt formats it; fix: run oxfmt on it",
@@ -87,8 +87,8 @@ def unformatted(paths: Iterable[str]) -> FrozenList[Finding]:
     )
 
 
-def compiled(lines: Iterable[str]) -> FrozenList[Finding]:
-    return FrozenList(
+def compiled(lines: Iterable[str]) -> Iterator[Finding]:
+    return (
         Finding(
             rule=found["rule"],
             message=found["message"],
@@ -137,8 +137,8 @@ def oxlint(
     )
 
 
-def knip_findings(row: KnipRow) -> FrozenList[Finding]:
-    return FrozenList(
+def knip_findings(row: KnipRow) -> Iterator[Finding]:
+    return (
         Finding(
             rule=f"knip/{kind}",
             message=f"{KNIP_KINDS.get(kind, kind)} `{', '.join(item.named() for item in group)}`",

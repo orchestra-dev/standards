@@ -134,7 +134,7 @@ def lint_entries(
     entries = audited_entries("lint", exceptions=exceptions)
     rules = audit.untyped_rules
     if rules is None:
-        return Ok(entries)
+        return Ok(FrozenList(entries))
     if isinstance(rules, Err):
         return Err(rules.error)
     skipped = FrozenOrderedSet(
@@ -196,24 +196,24 @@ def audited_entries(
     family: str,
     *,
     exceptions: Exceptions,
-) -> FrozenList[ExceptionEntry]:
+) -> Iterator[ExceptionEntry]:
     entries = exceptions.entries
     if family == "lint":
-        return FrozenList(
+        return (
             entry
             for entry in entries
             if TYPESCRIPT_RULES.kind(entry.rule) == "oxlint"
             or layer_entry(entry)
         )
-    return FrozenList(
+    return (
         entry
         for entry in entries
         if entry.rule == family and entry.whole_path()
     )
 
 
-def globs(family: str, *, exceptions: Exceptions) -> FrozenList[str]:
-    return FrozenList(
+def globs(family: str, *, exceptions: Exceptions) -> Iterator[str]:
+    return (
         str(entry.path)
         for entry in audited_entries(family, exceptions=exceptions)
     )
@@ -236,7 +236,7 @@ def knip(
     return Ok(
         result(
             stale_exceptions(
-                audited_entries(UNUSED, exceptions=exceptions),
+                FrozenList(audited_entries(UNUSED, exceptions=exceptions)),
                 found=found,
             ),
         ),

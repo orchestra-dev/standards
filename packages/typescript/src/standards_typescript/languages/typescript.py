@@ -89,7 +89,12 @@ from checks.runtime.package import Formatter, Package, Readers, Teaching
 from checks.runtime.process import appended, captured, invoked, kept, removed
 from checks.runtime.runner import log_of
 from librarian.core.units import Interface
-from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    FrozenOrderedSet,
+    OrderedSequence,
+)
 from std.decode import decoded_json
 from std.effect import Steps, do, settled
 from std.record import record
@@ -261,7 +266,7 @@ def vitest_findings(
             return Ok(FrozenList())
         case Ok(report):
             files = FrozenList(map(vitest_file, report.get("testResults")))
-            return Ok(reports.vitest(files, root=root))
+            return Ok(FrozenList(reports.vitest(files, root=root)))
         case failed:
             return Err(failed.error)
 
@@ -884,8 +889,10 @@ def formatted(
     return exited(
         status,
         missing=NO_NODE,
-        findings=tool_output.unformatted(
-            logged_lines(context, name="oxfmt.txt"),
+        findings=FrozenList(
+            tool_output.unformatted(
+                logged_lines(context, name="oxfmt.txt"),
+            )
         ),
     )
 
@@ -1023,8 +1030,10 @@ def typed(context: Context) -> Verdict:
     return exited(
         status,
         missing=NO_NODE,
-        findings=tool_output.compiled(
-            logged_lines(context, name="effect-tsgo.txt"),
+        findings=FrozenList(
+            tool_output.compiled(
+                logged_lines(context, name="effect-tsgo.txt"),
+            )
         ),
     )
 
@@ -1546,9 +1555,11 @@ def audit_globs(
         check=check,
         judge=lambda: Ok(
             Outcome(
-                lines=staleness.globs(
-                    family,
-                    exceptions=exceptions_at(context.project),
+                lines=FrozenList(
+                    staleness.globs(
+                        family,
+                        exceptions=exceptions_at(context.project),
+                    )
                 ),
             ),
         ),
@@ -2054,7 +2065,7 @@ def mutation_run(
                 context.project,
                 paths=(layers.as_posix(),),
             ),
-            mutate=mutation.mutated_ranges(definitions),
+            mutate=FrozenList(mutation.mutated_ranges(definitions)),
         )
     except OSError as error:
         return Verdict(status=Failed(reason=Reason(text=str(error))))
@@ -2099,7 +2110,7 @@ def stryker_mutants(
     *,
     report: Path,
     definitions: ReadableSequence[Definition],
-) -> FrozenList[mutation.FunctionMutants] | Verdict:
+) -> OrderedSequence[mutation.FunctionMutants] | Verdict:
     if not report.is_file():
         return mutation.untested(definitions)
     checked = decoded_json(
@@ -2161,7 +2172,9 @@ def mutable(context: Context) -> Result[FrozenList[str], Malformed]:
     globs = own if own.value else mutate_globs(context, config=standard)
     if isinstance(globs, Err):
         return globs
-    return Ok(mutation.mutable(script_paths(context), globs=globs.value))
+    return Ok(
+        FrozenList(mutation.mutable(script_paths(context), globs=globs.value))
+    )
 
 
 def mutation_units(sources: Iterable[str]) -> Units:
