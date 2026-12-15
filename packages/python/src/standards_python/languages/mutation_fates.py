@@ -17,6 +17,7 @@ from std.collections import (
     FrozenOrderedDict,
     FrozenOrderedSet,
     Membership,
+    OrderedMapping,
     ReadableSequence,
 )
 from std.decode import decoded_json
@@ -317,7 +318,7 @@ def reused(
     work: MutationWork | None,
 ) -> OrderedMapping[str, Result[MutmutMetadata, Malformed]]:
     if work is None:
-        return metadata
+        return FrozenOrderedDict.of(metadata)
     return FrozenOrderedDict(
         (
             path,

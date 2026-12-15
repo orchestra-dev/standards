@@ -237,7 +237,9 @@ def package_manifest(document: PackageDocument) -> PackageManifest:
     standards = document.get("standards") or PackageStandards()
     workspaces = document.get("workspaces")
     patterns = (
-        workspaces.get("packages") if isinstance(workspaces, dict) else workspaces
+        workspaces.get("packages")
+        if isinstance(workspaces, dict)
+        else workspaces
     )
     return PackageManifest(
         name=document.get("name"),
