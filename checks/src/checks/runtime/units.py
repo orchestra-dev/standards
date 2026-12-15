@@ -1,4 +1,5 @@
 from dataclasses import replace
+from enum import Enum, auto
 from hashlib import sha256
 from pathlib import Path, PurePosixPath
 from typing import Final, assert_never, final
@@ -87,6 +88,7 @@ from checks.plan.units import (
     Keyed,
     Matching,
     Nearest,
+    PartScope,
     PerCase,
     PerFile,
     PerMutant,
@@ -124,6 +126,16 @@ class Opened:
     part: Part
 
 
+class StandardsSource(Enum):
+    IN_REPOSITORY = auto()
+    EXTERNAL = auto()
+
+
+class Observations(Enum):
+    ALL = auto()
+    FINDINGS = auto()
+
+
 @final
 @record
 class Checking:
@@ -131,7 +143,7 @@ class Checking:
     units: Units
     checkers: FrozenList[Checker]
     version: str
-    outside: bool = False
+    standards_source: StandardsSource = StandardsSource.IN_REPOSITORY
     side: Side | None = None
     test_inputs: str | None = None
 
@@ -371,7 +383,7 @@ def checker_symbol(checker: Checker, *, keys: Keys) -> Symbol | None:
 def rules_of(checking: Checking, *, keys: Keys) -> FrozenList[Rule] | Unknown:
     if (
         checking.units.tool is not None
-        or checking.outside
+        or checking.standards_source is StandardsSource.EXTERNAL
         or not checking.checkers
     ):
         return FrozenList((RuleTool(id=checking.units.tool or checking.check),))
@@ -617,7 +629,7 @@ def command_inputs(
 
 
 def whole_of(grain: PerPart, *, part: Part) -> Subject:
-    return Whole() if grain.whole else InPart(part=part)
+    return Whole() if grain.scope is PartScope.WHOLE else InPart(part=part)
 
 
 @final
@@ -1073,10 +1085,10 @@ def observed(
     *,
     keys: Keys,
     part: Part,
-    passing: bool,
+    observations: Observations,
 ) -> FrozenOrderedDict[Keyed, Outcome]:
     found = placed(ran, keys=keys, part=part)
-    if found is None or (not passing and not found):
+    if found is None or (observations is Observations.FINDINGS and not found):
         return FrozenOrderedDict()
     return FrozenOrderedDict(
         (each, outcome)

@@ -12,7 +12,7 @@ from std.schema import Malformed
 
 from checks.base import git_index
 from checks.base.catalog import Family, catalog
-from checks.base.comments import Attribute, Comment, Source
+from checks.base.comments import Attribute, Comment, ParseStatus, Source
 from checks.base.exceptions import (
     EXCEPTION_DOCUMENT,
     ExceptedSources,
@@ -66,7 +66,9 @@ def parse(_file: str, text: str) -> Source:
             )
             for n, line in numbered(text, "expect(")
         ),
-        complete="broken" not in text,
+        parse_status=ParseStatus.PARTIAL
+        if "broken" in text
+        else ParseStatus.COMPLETE,
     )
 
 

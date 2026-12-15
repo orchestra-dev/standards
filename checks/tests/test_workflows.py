@@ -1,6 +1,6 @@
 from json import dumps
 from pathlib import PurePosixPath
-from typing import Final
+from typing import Final, Literal
 
 import pytest
 from standards_testkit.fixes import assert_findings_name_the_fix
@@ -132,20 +132,20 @@ def test_clean_actionlint_output_reports_the_stale_workflow_exception() -> None:
 
 
 @pytest.mark.parametrize(
-    ("status", "errors", "failed"),
+    ("status", "errors", "outcome"),
     FrozenList((
-        (0, "", False),
-        (0, "{}", False),
-        (1, "{}", False),
-        (1, "", True),
-        (2, "{}", True),
-        (127, "", True),
+        (0, "", "reported"),
+        (0, "{}", "reported"),
+        (1, "{}", "reported"),
+        (1, "", "crashed"),
+        (2, "{}", "crashed"),
+        (127, "", "crashed"),
     )),
 )
 def test_actionlint_fails_on_a_crash_or_an_error_status_without_errors(
     status: int,
     errors: str,
     *,
-    failed: bool,
+    outcome: Literal["crashed", "reported"],
 ) -> None:
-    assert actionlint_failed(status, errors=errors) is failed
+    assert actionlint_failed(status, errors=errors) is (outcome == "crashed")

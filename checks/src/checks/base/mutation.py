@@ -1,4 +1,5 @@
 from collections import Counter
+from enum import Enum, auto
 from typing import Literal, final
 lazy from collections.abc import Callable, Mapping, Sequence
 
@@ -72,13 +73,18 @@ class MutationPlan:
 type EffectiveCoverage = Mapping[str, Sequence[str]]
 
 
+class MutationKeying(Enum):
+    IMMEDIATE = auto()
+    DEFERRED = auto()
+
+
 @final
 @record
 class MutationSelection:
     candidates: FrozenList[Candidate]
     effective: EffectiveCoverage | None
     execution: str
-    defer_keys: bool = False
+    keying: MutationKeying = MutationKeying.IMMEDIATE
 
 
 type PlanMutations = Callable[[MutationSelection], MutationPlan]

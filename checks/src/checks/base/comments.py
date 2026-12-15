@@ -1,4 +1,5 @@
 from dataclasses import field
+from enum import Enum, auto
 from typing import Literal, final
 
 from std.collections import FrozenList
@@ -24,11 +25,16 @@ class Attribute:
     arguments: str
 
 
+class ParseStatus(Enum):
+    PARTIAL = auto()
+    COMPLETE = auto()
+
+
 @final
 @record
 class Source:
     text: str
     comments: FrozenList[Comment]
     attributes: FrozenList[Attribute] = field(default_factory=FrozenList)
-    complete: bool = False
+    parse_status: ParseStatus = ParseStatus.PARTIAL
     syntax: object = field(default=None, compare=False, repr=False)

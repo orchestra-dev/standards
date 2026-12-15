@@ -284,9 +284,7 @@ def unlisted() -> Result[FrozenList[str], Issue]:
 class UnreadCount: ...
 
 
-def table_count(value: int | None, *, given: bool) -> int | UnreadCount | None:
-    if not given:
-        return None
+def table_count(value: int | None) -> int | UnreadCount:
     return value if value is not None else UnreadCount()
 
 

@@ -11,12 +11,13 @@ from checks.plan.command_checks import (
     PART_E2E,
     CommandCheck,
     CommandChecks,
+    CommandCheckScope,
     argv,
     line,
     nameable,
     units_of,
 )
-from checks.plan.units import PerPart, Units
+from checks.plan.units import PartScope, PerPart, Units
 
 PACKAGES: Final = ("proto", "client", "app")
 CONDUCTOR: Final = """
@@ -247,8 +248,11 @@ def test_a_command_is_keyed_as_the_line_a_shell_would_read() -> None:
 
 
 def test_packages_are_nameable_only_where_command_checks_name_them() -> None:
-    assert nameable(("proto", "app"), named=True) == ("proto", "app")
-    assert nameable(("proto", "app"), named=False) is None
+    assert nameable(("proto", "app"), scope=CommandCheckScope.PACKAGES) == (
+        "proto",
+        "app",
+    )
+    assert nameable(("proto", "app"), scope=CommandCheckScope.PROJECT) is None
 
 
 NAMING: Final = """
@@ -269,7 +273,7 @@ def test_a_command_check_reads_the_folders_and_files_it_names() -> None:
     browser, scrub = load(NAMING, "python", None).entries
     assert (units_of(browser).grain, units_of(scrub).grain) == (
         PerPart(
-            whole=True,
+            scope=PartScope.WHOLE,
             paths=FrozenList((
                 PurePosixPath("web"),
                 PurePosixPath("crates/app/web"),

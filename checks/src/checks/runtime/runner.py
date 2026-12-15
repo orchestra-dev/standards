@@ -1,5 +1,6 @@
 from contextlib import nullcontext
 from dataclasses import field, replace
+from enum import Enum, auto
 from functools import partial, reduce
 from math import ceil
 from os import pathsep
@@ -52,8 +53,12 @@ from checks.plan.budget import (
 from checks.plan.command_checks import argv, units_of
 from checks.plan.declaration import (
     Command,
+    JobAllocation,
+    MutationPrecision,
     PerDefinition,
     ProgramLookup,
+    Timing,
+    Toolchain,
     UnreadableError,
     Whole,
     program_path,
@@ -104,8 +109,10 @@ from checks.runtime.units import (
     Checking,
     Growing,
     NoLibrarian,
+    Observations,
     Observing,
     Opened,
+    StandardsSource,
     attributed,
     definitions_in,
     file_ids,
@@ -231,12 +238,17 @@ class State:
     indexing: Indexing = field(default_factory=Indexing)
 
 
+class Execution(Enum):
+    FINISHED = auto()
+    TIMED_OUT = auto()
+
+
 @final
 @record
 class Ran:
     verdict: Verdict
     logged: Logged | None = None
-    timed_out: bool = False
+    execution: Execution = Execution.FINISHED
 
 
 @final
@@ -275,14 +287,18 @@ def pinned(
     tools: Sequence[str],
     *,
     session: Session,
-    toolchain: bool,
+    toolchain: Toolchain,
 ) -> FrozenOrderedDict[str, str]:
     chosen = FrozenList(
         (str(tool), version)
         for tool, version in session.run.pins.versions().items()
         if tool in tools
     )
-    chain = (("toolchain", session.declared.toolchain),) if toolchain else ()
+    chain = (
+        (("toolchain", session.declared.toolchain),)
+        if toolchain is Toolchain.PINNED
+        else ()
+    )
     root = repository_root(session)
     tracked = root is None or tracks_modes(str(root))
     modes = () if tracked else (("filemode", "off"),)
@@ -309,7 +325,9 @@ def checking_of(check: Check, *, session: Session, language: str) -> Checking:
             home=home,
             outside=outside,
         ),
-        outside=outside is not None,
+        standards_source=StandardsSource.EXTERNAL
+        if outside is not None
+        else StandardsSource.IN_REPOSITORY,
         side=check.side,
         test_inputs=session.test_inputs if check.name == "test" else None,
     )
@@ -326,7 +344,7 @@ def command_checking(
         units=units_of(check),
         checkers=FrozenList(),
         version=version_of(
-            pinned(check.tools, session=session, toolchain=False),
+            pinned(check.tools, session=session, toolchain=Toolchain.SYSTEM),
             shipped=(),
             home=Path(session.run.home),
             outside=None,
@@ -580,12 +598,12 @@ def budgeted(
     budget: float,
     log: str,
     attempt: Callable[[], Ran],
-    measure: bool = False,
+    timing: Timing = Timing.NORMAL,
 ) -> Ran:
     started = session.host.clock()
     if budget <= 0:
         told = f"{UNMEASURED}: mutation run budget exhausted"
-        return over(Logged(log=log, seconds=0), told=told, measure=False)
+        return over(Logged(log=log, seconds=0), told=told, timing=Timing.NORMAL)
     try:
         with bounded(budget):
             return attempt()
@@ -593,18 +611,18 @@ def budgeted(
         seconds = session.host.clock() - started
         logged = Logged(log=log, seconds=seconds)
         told = over_budget(round(seconds), budget=ceil(budget), log=log)
-        return over(logged, told=told, measure=measure)
+        return over(logged, told=told, timing=timing)
 
 
-def over(logged: Logged, *, told: str, measure: bool) -> Ran:
-    if measure:
+def over(logged: Logged, *, told: str, timing: Timing) -> Ran:
+    if timing is Timing.REPORT:
         noted(logged.log, line=f"{UNMEASURED}: {told}")
         return Ran(verdict=Verdict(status=Passed()), logged=logged)
     noted(logged.log, line=told)
     return Ran(
         verdict=Verdict(status=Failed(reason=Reason(text=told))),
         logged=logged,
-        timed_out=True,
+        execution=Execution.TIMED_OUT,
     )
 
 
@@ -701,7 +719,7 @@ def remembered(
         (reached.checking,),
         growing=growing_of(session, library=fresh, checkings=checkings),
     )
-    passing = status_name(declared_status(ran.verdict)) in PASSING
+    passed = status_name(declared_status(ran.verdict)) in PASSING
     outcomes = observed(
         Observing(
             grain=reached.checking.units.grain,
@@ -711,7 +729,7 @@ def remembered(
         ),
         keys=fresh.keys,
         part=fresh.part,
-        passing=passing,
+        observations=Observations.ALL if passed else Observations.FINDINGS,
     )
     kept = observe(
         outcomes,
@@ -914,7 +932,7 @@ def check_standings(
     if (
         state.library is not None
         and isinstance(check.run, PerDefinition)
-        and check.run.exact_mutations
+        and check.run.mutation_selection is MutationPrecision.EXACT
     ):
         return FrozenList(
             Standing(keyed=each, outcome=None)
@@ -938,7 +956,11 @@ def checked(state: State, check: Check, *, session: Session) -> State:
     if not scopes:
         return told
     slots = pool.slots(session.run.environment)
-    claim = pool.granted(slots, owned=1) if check.parallel else nullcontext(1)
+    claim = (
+        pool.granted(slots, owned=1)
+        if check.jobs is JobAllocation.SHARED
+        else nullcontext(1)
+    )
     with claim as jobs:
         deadline = (
             session.host.clock() + session.host.ceiling
@@ -983,7 +1005,7 @@ def batch_checked(
     ran = budgeted(
         session,
         budget=min(budget, remaining),
-        measure=check.measure and check.name != MUTATION,
+        timing=check.timing if check.name != MUTATION else Timing.NORMAL,
         log=log_of(context, name=check.name),
         attempt=partial(
             executed,
@@ -994,7 +1016,7 @@ def batch_checked(
         ),
     )
     if (
-        ran.timed_out
+        ran.execution is Execution.TIMED_OUT
         and deadline is not None
         and len(scopes) > 1
         and remaining > budget
@@ -1031,7 +1053,11 @@ def mutation_timed(
     ran: Ran,
 ) -> State:
     verdict = ran.verdict
-    if ran.logged is None or ran.timed_out or not chosen.definitions:
+    if (
+        ran.logged is None
+        or ran.execution is Execution.TIMED_OUT
+        or not chosen.definitions
+    ):
         return state
     reported = verdict.duration_by_scope
     total = sum(definition.lines() for definition in chosen.definitions)
