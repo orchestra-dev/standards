@@ -147,19 +147,18 @@ def positioned(
     paths: OrderedMapping[str, Path],
 ) -> Iterator[LocatedDiagnostic]:
     for item in diagnostics:
-        path = paths.get(item.get("file"))
-        span = item.get("range")
-        if path is None or span is None:
-            continue
-        start = span.get("start")
-        yield LocatedDiagnostic(
-            path=path,
-            diagnostic=ProbeDiagnostic(
-                line=start.get("line"),
-                code=item.get("rule", ""),
-                message=item.get("message"),
-            ),
-        )
+        match paths.get(item.get("file")), item.get("range"):
+            case Path() as path, {"start": {"line": int() as line}}:
+                yield LocatedDiagnostic(
+                    path=path,
+                    diagnostic=ProbeDiagnostic(
+                        line=line,
+                        code=item.get("rule", ""),
+                        message=item.get("message"),
+                    ),
+                )
+            case _:
+                pass
 
 
 def reported(
@@ -245,10 +244,11 @@ def analyze_overlays(
     if not overlays:
         return Ok(FrozenOrderedDict())
     project = Path(context.project).absolute()
-    snapshot = context.snapshot
-    if not isinstance(snapshot, Ok):
-        return Err(Malformed(message=snapshot.error.message))
-    repo = Path(snapshot.value.root).absolute()
+    match snapshot := context.snapshot:
+        case Ok(found):
+            repo = Path(found.root).absolute()
+        case _:
+            return Err(Malformed(message=snapshot.error.message))
     if not project.is_relative_to(repo) or ".." in project.parts:
         return Err(
             Malformed(
