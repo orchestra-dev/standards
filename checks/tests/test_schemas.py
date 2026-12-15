@@ -1,11 +1,5 @@
 from typing import Final
 
-from standards_testkit.declarations import declared_schema_names
-from standards_testkit.helpers import entry, ok
-from std.collections import FrozenList, FrozenOrderedDict
-from std.result import Err, Ok
-from std.schema import Malformed
-
 import checks.base
 import checks.plan
 import checks.rules.repository
@@ -18,8 +12,14 @@ from checks.base.package_json import PACKAGE_MANIFEST
 from checks.base.schema import JSON_TABLE, Wanted, decoded, recorded, sought
 from checks.runtime import schemas
 from checks.runtime.schemas import DECODERS, decode
-from tests.texts import glob, known, staged
+from standards_testkit.declarations import declared_schema_names
+from standards_testkit.helpers import entry, ok
+from std.collections import FrozenList, FrozenOrderedDict
+from std.result import Err, Ok
+from std.schema import Malformed
 lazy from checks.base.schema import Records
+
+from tests.texts import glob, known, staged
 
 CORE: Final = (checks.base, checks.plan, checks.rules.repository)
 TABLE: Final = '{"a": 1}'
@@ -108,10 +108,10 @@ def test_staging_decodes_until_nothing_new_is_wanted() -> None:
 
 
 def test_a_text_that_was_not_read_is_not_decoded() -> None:
-    assert sought(JSON_TABLE, None, TABLE) == (
+    assert FrozenList(sought(JSON_TABLE, None, TABLE)) == (
         Wanted(schema=JSON_TABLE, text=TABLE),
     )
-    records = known(sought(JSON_TABLE, TABLE))
+    records = known(FrozenList(sought(JSON_TABLE, TABLE)))
     assert recorded(records, schema=JSON_TABLE, source=None) is None
     assert recorded(records, schema=JSON_TABLE, source=TABLE) == A_IS_ONE
 
@@ -123,7 +123,7 @@ def test_a_record_the_shell_did_not_decode_is_malformed() -> None:
 
 
 def test_a_malformed_record_is_refused_where_the_core_needs_it() -> None:
-    records = known(sought(JSON_TABLE, COMMENTED, TABLE))
+    records = known(FrozenList(sought(JSON_TABLE, COMMENTED, TABLE)))
     assert (
         decoded(records, schema=JSON_TABLE, source=TABLE, origin="a.json")
         == A_IS_ONE
