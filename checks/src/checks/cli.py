@@ -6,11 +6,13 @@ from functools import partial
 from pathlib import Path
 from time import monotonic
 from typing import Final, Literal, final
-lazy from collections.abc import Callable, Iterable
+lazy from collections.abc import Callable, Iterable, Iterator
 
 from std.collections import (
     FrozenList,
     FrozenOrderedDict,
+    OrderedMapping,
+    OrderedSequence,
     ReadableMapping,
     ReadableSequence,
 )
@@ -119,8 +121,8 @@ def blocked(
 
 def files_of(
     loaders: ReadableMapping[str, Loader],
-) -> FrozenOrderedDict[str, Files]:
-    return FrozenOrderedDict(
+) -> Iterator[tuple[str, Files]]:
+    return (
         (name, found.value.files)
         for name, load in loaders.items()
         if isinstance(found := load(), Ok)
@@ -148,7 +150,7 @@ def started_run(
         logs=logs_in(shell.root, name=logs_name(part)),
         tools=shell.tools,
         environment=shell.environment,
-        languages=files_of(shell.languages),
+        languages=FrozenOrderedDict(files_of(shell.languages)),
         test_env=part.test_env,
         test_files=part.test_files,
         test_trees=part.test_trees,
@@ -285,7 +287,7 @@ def read_parts(shell: Shell) -> Parts | None:
 
 def chosen(
     loaded: Parts, *, given: ReadableSequence[str]
-) -> FrozenList[Part] | None:
+) -> Iterator[Part] | None:
     paths = FrozenList(part.path for part in loaded.entries)
     if unknown := FrozenList(path for path in given if path not in paths):
         complain(
@@ -298,18 +300,18 @@ def chosen(
             ),
         )
         return None
-    return FrozenList(
-        part for part in loaded.entries if not given or part.path in given
-    )
+    return (part for part in loaded.entries if not given or part.path in given)
 
 
 def declared_parts(
     shell: Shell,
     *,
     given: ReadableSequence[str],
-) -> FrozenList[Part] | None:
+) -> OrderedSequence[Part] | None:
     found = read_parts(shell)
-    return chosen(found, given=given) if found is not None else None
+    if found is None or (parts := chosen(found, given=given)) is None:
+        return None
+    return FrozenList(parts)
 
 
 def pinned(verb: Verb, *, shell: Shell) -> Pins | None:
@@ -376,8 +378,8 @@ def tasks_of(
     stage: Stage,
     pins: Pins,
     parts: Iterable[Part],
-) -> FrozenList[tuple[str, Task]]:
-    return FrozenList(
+) -> Iterator[tuple[str, Task]]:
+    return (
         (
             part.path,
             partial(part_checked, mode=mode, stage=stage, pins=pins, part=part),
@@ -393,14 +395,14 @@ def stage_checked(
     parts: ReadableSequence[Part],
     shell: Shell,
     pins: Pins,
-) -> FrozenOrderedDict[str, int]:
+) -> OrderedMapping[str, int]:
     others = FrozenList(part for part in parts if part.path != ROOT)
     roots = FrozenList(part for part in parts if part.path == ROOT)
     statuses = FrozenOrderedDict(
         done
         for group in (others, roots)
         for done in concurrently(
-            tasks_of(mode, stage=stage, pins=pins, parts=group),
+            FrozenList(tasks_of(mode, stage=stage, pins=pins, parts=group)),
             shell=shell,
         ).items()
     )
@@ -415,7 +417,7 @@ def staged(
     parts: ReadableSequence[Part],
     shell: Shell,
     pins: Pins,
-) -> FrozenOrderedDict[str, int]:
+) -> OrderedMapping[str, int]:
     return stages_checked(
         mode,
         stages=stages_of(mode),
@@ -432,7 +434,7 @@ def stages_checked(
     parts: ReadableSequence[Part],
     shell: Shell,
     pins: Pins,
-) -> FrozenOrderedDict[str, int]:
+) -> OrderedMapping[str, int]:
     if not stages:
         return FrozenOrderedDict()
     stage, *later = stages
@@ -491,7 +493,7 @@ def skills_context(shell: Shell, *, pins: Pins) -> Context:
         logs=logs_in(shell.root, name="skills"),
         tools=shell.tools,
         environment=shell.environment,
-        languages=files_of(shell.languages),
+        languages=FrozenOrderedDict(files_of(shell.languages)),
     )
 
 
