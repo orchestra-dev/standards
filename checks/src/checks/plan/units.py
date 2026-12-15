@@ -124,10 +124,14 @@ class PerFile:
     files: SubjectFiles = field(default_factory=LanguageFiles)
 
 
+class ProjectDigest(Protocol):
+    def __call__(self) -> Key | None: ...
+
+
 @final
 @record
 class Projected:
-    digest: Callable[[], Key | None]
+    digest: ProjectDigest
 
 
 @final

@@ -609,7 +609,7 @@ def documents_digest(
                     (path.as_posix(), found.get(path))
                     for path in FrozenOrderedSet(paths)
                 ),
-                tuple(details),
+                FrozenList(details),
             )).encode(),
         ),
     )

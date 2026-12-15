@@ -1000,21 +1000,21 @@ def test_documentation_keys_follow_link_targets_across_parts(
     nested = docs_keys(docs_run(work, project=child))
     assert all(root.values())
     assert all(nested.values())
-    assert set(root.values()).isdisjoint(nested.values())
+    assert FrozenOrderedSet(root.values()).isdisjoint(nested.values())
 
     write(child / "README.md", text="# Changed\n")
     with_heading = docs_run(work, project=project)
     assert with_heading.status == 1
     changed = docs_keys(with_heading)
-    assert changed["doc-links"] != root["doc-links"]
-    assert changed["glossary"] == root["glossary"]
-    assert changed["markdown"] == root["markdown"]
+    assert changed.get("doc-links") != root.get("doc-links")
+    assert changed.get("glossary") == root.get("glossary")
+    assert changed.get("markdown") == root.get("markdown")
 
     _ = (child / "README.md").rename(child / "CLAUDE.md")
     moved = docs_keys(docs_run(work, project=project))
-    assert moved["doc-links"] != changed["doc-links"]
-    assert moved["glossary"] == root["glossary"]
-    assert moved["markdown"] == root["markdown"]
+    assert moved.get("doc-links") != changed.get("doc-links")
+    assert moved.get("glossary") == root.get("glossary")
+    assert moved.get("markdown") == root.get("markdown")
 
 
 def test_glossary_keys_follow_governed_svg_and_ancestor_glossary(
@@ -1027,23 +1027,22 @@ def test_glossary_keys_follow_governed_svg_and_ancestor_glossary(
 
     write(child / "drawing.svg", text="<svg><text>Check</text></svg>\n")
     with_svg = docs_keys(docs_run(work, project=child))
-    assert with_svg["glossary"] != nested["glossary"]
-    assert with_svg["doc-links"] == nested["doc-links"]
-    assert with_svg["markdown"] == nested["markdown"]
+    assert with_svg.get("glossary") != nested.get("glossary")
+    assert with_svg.get("doc-links") == nested.get("doc-links")
+    assert with_svg.get("markdown") == nested.get("markdown")
     assert docs_keys(docs_run(work, project=project)) == root
 
     write(child / "drawing.svg", text="<svg><text>Part</text></svg>\n")
     edited = docs_keys(docs_run(work, project=child))
-    assert edited["glossary"] != with_svg["glossary"]
+    assert edited.get("glossary") != with_svg.get("glossary")
 
     write(
         project / "GLOSSARY.md",
         text="**Check**: A named step.\n_Avoid_: Part\n",
     )
-    assert (
-        docs_keys(docs_run(work, project=child))["glossary"]
-        != edited["glossary"]
-    )
+    assert docs_keys(docs_run(work, project=child)).get(
+        "glossary"
+    ) != edited.get("glossary")
 
 
 def test_documentation_keys_follow_document_membership_and_specs(
@@ -1054,16 +1053,16 @@ def test_documentation_keys_follow_document_membership_and_specs(
     document = project / "PRINCIPLES.md"
     write(document, text="Another document.\n")
     added = docs_keys(docs_run(work, project=project))
-    assert all(added[name] != before[name] for name in before)
+    assert all(added.get(name) != before.get(name) for name in before)
     document.unlink()
     assert docs_keys(docs_run(work, project=project)) == before
 
     manifest = project / "checks.toml"
     write(manifest, text='specs = "docs"\n' + read(manifest))
     configured = docs_keys(docs_run(work, project=project))
-    assert configured["markdown"] != before["markdown"]
-    assert configured["doc-links"] == before["doc-links"]
-    assert configured["glossary"] == before["glossary"]
+    assert configured.get("markdown") != before.get("markdown")
+    assert configured.get("doc-links") == before.get("doc-links")
+    assert configured.get("glossary") == before.get("glossary")
 
 
 def test_documentation_keys_retain_check_implementation_reads(
@@ -1101,7 +1100,9 @@ def test_doc_links_key_distinguishes_different_kinds_of_path_targets(
     write(target / "inside", text="The link can still resolve to the folder.\n")
     after = docs_run(work, project=project)
     assert after.status == 1
-    assert docs_keys(after)["doc-links"] != docs_keys(before)["doc-links"]
+    assert docs_keys(after).get("doc-links") != docs_keys(before).get(
+        "doc-links"
+    )
 
 
 def mode_log(found: Told) -> str:

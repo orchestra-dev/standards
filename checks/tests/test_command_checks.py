@@ -314,12 +314,12 @@ def test_fixture_commands_read_their_inputs_without_other_tests() -> None:
         ("uv.lock", (typescript, workflow)),
     )
     for changed, expected in cases:
-        found = tuple(
+        found = FrozenList(
             name
             for name in (typescript, workflow)
             if any(
                 PurePosixPath(changed).is_relative_to(path)
-                for path in fixtures[name]
+                for path in fixtures.get(name, ())
             )
         )
         assert found == expected, changed

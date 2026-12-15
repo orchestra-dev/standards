@@ -886,15 +886,16 @@ def keyed_of(
 
 def projected_key(unit: Unit, *, digest: Key, keys: Keys) -> Key | None:
     snapshot = keys.session
-    found = unit_reads(unit, reach=declared_reads.reach_of(snapshot))
-    if not isinstance(found, FrozenList):
-        return None
-    # The projection replaces the local subject read. Keep the check reads.
-    whole = Under(directory=snapshot.tree.root)
+    match unit_reads(unit, reach=declared_reads.reach_of(snapshot)):
+        case FrozenList() as found:
+            pass
+        case _:
+            return None
+    local_subject = Under(directory=snapshot.tree.root)
     reads = FrozenList(
         read
         for read in found
-        if isinstance(read, Read) and read.selection != whole
+        if isinstance(read, Read) and read.selection != local_subject
     )
     if any(
         unparsed_in(
