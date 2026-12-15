@@ -5,7 +5,7 @@ from pathlib import Path, PurePosixPath
 from typing import Final, assert_never, final
 lazy from collections.abc import Callable, Iterable, Iterator
 
-from librarian.core import selection
+from librarian.core import declared_reads, selection
 from librarian.core.holds import Aspect, Commit, Read, read_digests, unit_key
 from librarian.core.keys import Key, Part, Version
 from librarian.core.outcomes import Failed, Finding, Observed, Passed
@@ -63,7 +63,15 @@ from librarian.core.units import (
     Whole,
 )
 from librarian.shell.interfaces.library import Keys
-from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet, Membership, OrderedMapping, OrderedSequence, ReadableSequence
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    FrozenOrderedSet,
+    Membership,
+    OrderedMapping,
+    OrderedSequence,
+    ReadableSequence,
+)
 from std.record import record, stateful
 lazy from librarian.core.keys import KeyingRefused
 lazy from librarian.core.outcomes import Outcome
@@ -208,8 +216,15 @@ def refreshed(found: Opened) -> Opened | KeyingRefused:
             return failed
 
 
-def warmed(folder: Path) -> None:
-    _ = Keys.at(folder)
+class Warmup(Enum):
+    INDEX = auto()
+    REACHABILITY = auto()
+
+
+def warmed(folder: Path, *, prepare: Warmup = Warmup.INDEX) -> None:
+    keys = Keys.at(folder)
+    if prepare is Warmup.REACHABILITY and isinstance(keys, Keys):
+        _ = declared_reads.reach_of(keys.session)
 
 
 def part_at(project: Path, *, root: Path) -> Part | InvalidPath:

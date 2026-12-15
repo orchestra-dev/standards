@@ -31,7 +31,7 @@ from checks.plan.parts import failures
 from checks.plan.selection import Selection, stages_of
 from checks.plan.tools import probed
 from checks.runtime.fixing import fixes
-from checks.runtime.forks import UNFINISHED, concurrently
+from checks.runtime.forks import ALONE, UNFINISHED, concurrently
 from checks.runtime.git import worktree
 from checks.runtime.package import Loader, Package, Run, languages
 from checks.runtime.pins import (
@@ -47,7 +47,7 @@ from checks.runtime.runner import Host, Remote, run, synced
 from checks.runtime.schemas import decode_parts
 from checks.runtime.shell import Shell
 from checks.runtime.temp import TMPDIR, base_of, logs_in, owned
-from checks.runtime.units import warmed
+from checks.runtime.units import Warmup, warmed
 lazy from checks.base.pins import Pins
 lazy from checks.base.sides import Files
 lazy from checks.plan.parts import Part, Parts
@@ -298,7 +298,9 @@ def chosen(
             ),
         )
         return None
-    return (part for part in loaded.entries if not given or str(part.path) in given)
+    return (
+        part for part in loaded.entries if not given or str(part.path) in given
+    )
 
 
 def declared_parts(
@@ -456,7 +458,13 @@ def concluded(
     unfetched: Failure | None,
 ) -> int:
     placed = replace(shell, unfetched=unfetched)
-    warmed(Path(shell.folder))
+    warmed(
+        Path(shell.folder),
+        prepare=Warmup.REACHABILITY
+        if mode == "verify"
+        and sum(1 for part in parts if part.path.parts) > ALONE
+        else Warmup.INDEX,
+    )
     statuses = staged(mode, parts=parts, shell=placed, pins=pins)
     complain(failures(mode, statuses=statuses))
     return max(statuses.values(), default=0)
