@@ -9,7 +9,6 @@ lazy from pathlib import PurePath
 from checks.base import ast_grep
 from checks.base.exceptions import RULES, Exceptions
 from std.collections import FrozenList, FrozenOrderedDict, OrderedMapping
-from std.record import record
 lazy from checks.base.values import Outcome
 lazy from librarian.core.symbol_kinds import SymbolKinds
 lazy from std.collections import OrderedSet
@@ -29,10 +28,13 @@ lazy from standards_python.rules.type_applications import IndexSymbols
 
 
 @final
-@record
 class Indexed:
-    tree: Module
-    kinds: SymbolKinds
+    def __init__(
+        self, *, text: str, tree: Module, kinds: SymbolKinds
+    ) -> None:
+        self.text = text
+        self.tree = tree
+        self.kinds = kinds
 
 
 type Prepare = Callable[[str], Indexed | None]
@@ -49,7 +51,7 @@ def prepare(
                 tree = parse(text, filename=path)
             except SyntaxError:
                 return None
-            return Indexed(tree=tree, kinds=index(tree, path))
+            return Indexed(text=text, tree=tree, kinds=index(tree, path))
 
 
 def read_enum_keys(
@@ -66,7 +68,6 @@ def file_findings(
     root: PurePath,
     *,
     path: str,
-    text: str,
     prepared: Prepare,
     enum_keys: string_dispatch.ReadEnumKeys,
     decorators: OrderedSet[str] = record_fields.NO_DECORATORS,
@@ -86,7 +87,7 @@ def file_findings(
     ))
     if not found:
         return
-    items = FrozenList(python_items(path, text=text))
+    items = FrozenList(python_items(path, text=source.text))
     for judged in found:
         position = ast_grep.Position(line=judged.line, column=judged.column)
         yield replace(
@@ -114,14 +115,13 @@ def run(
                     file_findings(
                         root,
                         path=path,
-                        text=text,
                         prepared=prepared,
                         enum_keys=enum_keys,
                         decorators=decorators,
                     )
                 ),
             )
-            for path, text in sources.items()
+            for path in sources
         ),
         exceptions=replace(
             exceptions,
