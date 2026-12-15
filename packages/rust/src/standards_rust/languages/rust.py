@@ -1318,11 +1318,11 @@ def checks(context: Context) -> FrozenList[Check]:
     ))
 
 
-def workspace_packages(context: Context) -> FrozenList[str]:
+def workspace_packages(context: Context) -> Iterator[str]:
     metadata = metadata_of(context)
     if isinstance(metadata, Err):
-        return FrozenList()
-    return FrozenList(package.name for package in workspace(metadata.value))
+        return iter(())
+    return (package.name for package in workspace(metadata.value))
 
 
 GUIDED: Final = FrozenOrderedDict.of({
