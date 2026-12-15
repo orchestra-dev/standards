@@ -1,7 +1,6 @@
 from json import dumps
 from pathlib import PurePosixPath
 from typing import final
-lazy from collections.abc import Mapping, Sequence
 
 from checks.base.values import Outcome, absolute, listing, normalized
 from std.collections import (
@@ -12,29 +11,30 @@ from std.collections import (
 )
 from std.record import record
 from std.result import Err, Ok, Result
-from std.schema import JsonValue, Malformed
+from std.schema import Malformed
+lazy from checks.base.collections import ReadableMapping, ReadableSequence
 
 
 @final
 @record
 class Merged:
     extends: tuple[str, str]
-    document: Mapping[str, JsonValue]
+    document: ReadableMapping[str, object]
 
 
 @final
 @record
 class FileRules:
     files: FrozenList[PurePosixPath]
-    document: Mapping[str, JsonValue]
+    document: ReadableMapping[str, object]
 
 
 @final
 @record
 class Headless:
     configs: FrozenList[FileRules]
-    source_overrides: Mapping[str, str]
-    document: Mapping[str, JsonValue]
+    source_overrides: ReadableMapping[str, str]
+    document: ReadableMapping[str, object]
 
 
 def merged(
@@ -53,7 +53,7 @@ def merged(
     )
 
 
-def encoded(document: Mapping[str, object]) -> str:
+def encoded(document: ReadableMapping[str, object]) -> str:
     return dumps(document, default=dict)
 
 
@@ -142,11 +142,11 @@ def partition(
 
 
 def overrides_for_root(
-    config: Mapping[str, object],
+    config: ReadableMapping[str, object],
     *,
     project_config: str,
-    program: Sequence[Scope],
-    configured_files: Sequence[str],
+    program: ReadableSequence[Scope],
+    configured_files: ReadableSequence[str],
 ) -> FrozenOrderedDict[str, str]:
     directory = PurePosixPath(project_config).parent
     linted = FrozenOrderedSet(
@@ -190,7 +190,7 @@ def declared_roots(given: Overlay) -> Result[FrozenList[str], Malformed]:
 
 
 def documents(
-    scopes: Sequence[Scope],
+    scopes: ReadableSequence[Scope],
 ) -> FrozenList[FrozenOrderedDict[str, object]]:
     return FrozenList(scope.document() for scope in scopes)
 
@@ -198,8 +198,8 @@ def documents(
 def scoped_payloads(
     payload: Headless,
     *,
-    overrides: Mapping[str, str],
-    config: Mapping[str, object],
+    overrides: ReadableMapping[str, str],
+    config: ReadableMapping[str, object],
     project_config: str,
     given: Overlay,
 ) -> Result[FrozenList[FrozenOrderedDict[str, object]], Malformed]:

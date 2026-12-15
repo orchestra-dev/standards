@@ -1,9 +1,9 @@
 from typing import Final, final
-lazy from collections.abc import Mapping
 
 from checks.base.pins import PinName, Pins
 from std.collections import FrozenOrderedDict, FrozenOrderedSet
 from std.record import record
+lazy from checks.base.collections import ReadableMapping
 
 LOCKED: Final[FrozenOrderedDict[str, PinName]] = FrozenOrderedDict.of({
     "@cloudflare/oxlint-config": "CLOUDFLARE_OXLINT_CONFIG",
@@ -19,8 +19,8 @@ LOCKED: Final[FrozenOrderedDict[str, PinName]] = FrozenOrderedDict.of({
 @final
 @record
 class Lock:
-    declared: Mapping[str, str]
-    resolved: Mapping[str, str]
+    declared: ReadableMapping[str, str]
+    resolved: ReadableMapping[str, str]
 
 
 def lock_mismatch(lock: Lock, *, pins: Pins) -> str | None:

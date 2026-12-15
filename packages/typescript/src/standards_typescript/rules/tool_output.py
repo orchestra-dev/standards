@@ -2,13 +2,14 @@ import re
 from pathlib import PurePosixPath
 from re import Match
 from typing import Final, final
-lazy from collections.abc import Mapping, Sequence
+lazy from collections.abc import Iterable
 
 from checks.base.values import Finding, Outcome, normalized
 from std.collections import FrozenList, FrozenOrderedDict
 from std.record import record
 from std.result import Err, Ok, Result
 from std.schema import Malformed
+lazy from checks.base.collections import ReadableMapping, ReadableSequence
 
 COMPILED: Final = re.compile(
     r"(?:(?P<path>.+)\((?P<line>\d+),\d+\): )?error (?P<rule>TS\d+): (?P<message>.*)",
@@ -67,14 +68,14 @@ class KnipSymbol:
 @record
 class KnipRow:
     file: PurePosixPath
-    issues: Mapping[str, FrozenList[FrozenList[KnipSymbol]]]
+    issues: ReadableMapping[str, FrozenList[FrozenList[KnipSymbol]]]
 
 
 def line_number(found: Match[str]) -> int | None:
     return int(found["line"]) if found["line"] else None
 
 
-def unformatted(paths: Sequence[str]) -> FrozenList[Finding]:
+def unformatted(paths: Iterable[str]) -> FrozenList[Finding]:
     return FrozenList(
         Finding(
             rule="oxfmt",
@@ -86,7 +87,7 @@ def unformatted(paths: Sequence[str]) -> FrozenList[Finding]:
     )
 
 
-def compiled(lines: Sequence[str]) -> FrozenList[Finding]:
+def compiled(lines: Iterable[str]) -> FrozenList[Finding]:
     return FrozenList(
         Finding(
             rule=found["rule"],
@@ -120,7 +121,7 @@ def oxlint_line(diagnostic: OxlintDiagnostic) -> str:
 
 
 def oxlint(
-    report: Result[Sequence[OxlintDiagnostic], Malformed],
+    report: Result[ReadableSequence[OxlintDiagnostic], Malformed],
     *,
     status: int,
 ) -> Result[Outcome, Malformed]:
@@ -150,7 +151,7 @@ def knip_findings(row: KnipRow) -> FrozenList[Finding]:
 
 
 def knip(
-    report: Result[Sequence[KnipRow], Malformed],
+    report: Result[Iterable[KnipRow], Malformed],
     *,
     status: int,
 ) -> Result[Outcome, Malformed]:
@@ -168,7 +169,7 @@ def knip(
     )
 
 
-def joined(outcomes: Sequence[Outcome]) -> Outcome:
+def joined(outcomes: ReadableSequence[Outcome]) -> Outcome:
     return Outcome(
         lines=FrozenList(line for part in outcomes for line in part.lines),
         status=max((0, *(part.status for part in outcomes))),

@@ -1,7 +1,7 @@
 import re
 from pathlib import PurePosixPath
 from typing import Final, final
-lazy from collections.abc import Iterator, Sequence
+lazy from collections.abc import Iterator
 
 from checks.base.exceptions import UNUSED, ExceptionEntry, Exceptions, Issue
 from checks.base.items import UNNAMED
@@ -11,6 +11,7 @@ from std.collections import FrozenList, FrozenOrderedSet
 from std.record import record
 from std.result import Err, Ok, Result, collected
 from std.schema import Malformed
+lazy from checks.base.collections import ReadableSequence
 
 from standards_typescript.rules.catalog import (
     TYPESCRIPT_PURITY,
@@ -42,19 +43,19 @@ class Diagnostic:
 @final
 @record
 class LintReport:
-    diagnostics: Sequence[Diagnostic]
+    diagnostics: ReadableSequence[Diagnostic]
 
 
-def result(issues: Sequence[Issue]) -> Outcome:
+def result(issues: ReadableSequence[Issue]) -> Outcome:
     if not issues:
         return Outcome()
     return reported((), stale=issues)
 
 
 def lint_findings(
-    diagnostics: Sequence[Diagnostic],
+    diagnostics: ReadableSequence[Diagnostic],
     *,
-    entries: Sequence[ExceptionEntry],
+    entries: ReadableSequence[ExceptionEntry],
 ) -> Iterator[Finding]:
     for item in diagnostics:
         path = normalized(item.filename)
@@ -72,7 +73,7 @@ def purity_findings(
     message: str,
     *,
     path: str,
-    entries: Sequence[ExceptionEntry],
+    entries: ReadableSequence[ExceptionEntry],
 ) -> Iterator[Finding]:
     module = IMPORT.search(message)
     if module is None or module.group(1).startswith("."):
@@ -95,8 +96,8 @@ class Audit:
 def lint_report(
     audit: Audit,
     *,
-    files: Sequence[str],
-) -> Result[tuple[Sequence[Diagnostic], FrozenList[str]], Malformed]:
+    files: ReadableSequence[str],
+) -> Result[tuple[ReadableSequence[Diagnostic], FrozenList[str]], Malformed]:
     report = audit.report
     if isinstance(report, Err):
         return Err(report.error)
@@ -122,7 +123,7 @@ class LintRule:
 class LintAudit:
     main: Audit
     imports: Audit | None = None
-    untyped_rules: Result[Sequence[LintRule], Malformed] | None = None
+    untyped_rules: Result[ReadableSequence[LintRule], Malformed] | None = None
 
 
 def lint_entries(
@@ -149,7 +150,7 @@ def lint_entries(
 def lint(
     audit: LintAudit,
     *,
-    files: Sequence[str],
+    files: ReadableSequence[str],
     exceptions: Exceptions,
 ) -> Result[Outcome, Malformed]:
     audited = lint_entries(audit, exceptions=exceptions)
@@ -219,7 +220,7 @@ def globs(family: str, *, exceptions: Exceptions) -> FrozenList[str]:
 
 
 def knip(
-    reports: Sequence[Result[Sequence[KnipRow], Malformed]],
+    reports: ReadableSequence[Result[ReadableSequence[KnipRow], Malformed]],
     *,
     exceptions: Exceptions,
 ) -> Result[Outcome, Malformed]:
