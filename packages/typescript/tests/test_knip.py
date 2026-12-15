@@ -6,14 +6,20 @@ from typing import Final
 from checks.base.schema import EMPTY_MAPPING, JSON_TABLE, Records, Wanted
 from checks.base.values import Finding, Outcome
 from standards_testkit.helpers import as_json, decode_json, entry, excepted, ok
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    OrderedMapping,
+    ReadableMapping,
+    ReadableSequence,
+)
+from std.result import Err, Ok
+from std.schema import JsonValue, Malformed
+
 from standards_typescript.rules import knip
 from standards_typescript.rules.config import ConfigPurpose
 from standards_typescript.rules.config_data import json_table
 from standards_typescript.rules.knip import KnipFields, KnipHint
-from std.collections import FrozenList, FrozenOrderedDict, ReadableMapping, ReadableSequence
-from std.result import Err, Ok
-from std.schema import JsonValue, Malformed
-
 from tests.texts import knip_run, refusal
 
 WRITTEN: Final = "node_modules/.cache/standards/knip.json"
@@ -31,18 +37,20 @@ def written(
     run_name: knip.KnipMode,
     path: str,
     texts: ReadableMapping[str, str],
-) -> dict[str, JsonValue]:
+) -> OrderedMapping[str, JsonValue]:
     outcome = ok(
         knip_run(knip.KnipSetup(mode=run_name), texts, excepted(texts)),
     )
     assert outcome.lines == (path,)
     return decode_json(
         outcome.writes.get(path, ""),
-        schema=dict[str, JsonValue],
+        schema=FrozenOrderedDict[str, JsonValue],
     )
 
 
-def production(texts: ReadableMapping[str, str]) -> dict[str, JsonValue]:
+def production(
+    texts: ReadableMapping[str, str],
+) -> OrderedMapping[str, JsonValue]:
     return written("production", WRITTEN, texts)
 
 

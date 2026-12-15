@@ -61,30 +61,32 @@ def frozen_json(value: JsonValue) -> FrozenJsonValue:
         case str() | int() | float() | None:
             return value
         case {**document}:
-            return frozen_document(document)
+            return FrozenOrderedDict(frozen_document(document))
         case _:
             return FrozenList(map(frozen_json, value))
 
 
 def frozen_document(
     document: ReadableMapping[str, JsonValue],
-) -> FrozenOrderedDict[str, FrozenJsonValue]:
-    return FrozenOrderedDict(
-        (name, frozen_json(value)) for name, value in document.items()
-    )
+) -> Iterator[tuple[str, FrozenJsonValue]]:
+    return ((name, frozen_json(value)) for name, value in document.items())
 
 
 def merged_of(config: MergedConfig) -> Merged:
     return Merged(
         extends=config.get("extends"),
-        document=frozen_document(FrozenOrderedDict.of(config)),
+        document=FrozenOrderedDict(
+            frozen_document(FrozenOrderedDict.of(config))
+        ),
     )
 
 
 def file_rules(rules: RulesPayload) -> FileRules:
     return FileRules(
         files=FrozenList(map(PurePosixPath, rules.get("file_paths"))),
-        document=frozen_document(FrozenOrderedDict.of(rules)),
+        document=FrozenOrderedDict(
+            frozen_document(FrozenOrderedDict.of(rules))
+        ),
     )
 
 
@@ -92,7 +94,9 @@ def headless_of(payload: HeadlessPayload) -> Headless:
     return Headless(
         configs=FrozenList(map(file_rules, payload.get("configs"))),
         source_overrides=payload.get("source_overrides") or FrozenOrderedDict(),
-        document=frozen_document(FrozenOrderedDict.of(payload)),
+        document=FrozenOrderedDict(
+            frozen_document(FrozenOrderedDict.of(payload))
+        ),
     )
 
 
