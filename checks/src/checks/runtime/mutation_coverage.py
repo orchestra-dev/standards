@@ -6,17 +6,21 @@ from librarian.core.edges import EdgeKind, of_kinds
 from librarian.core.reaches import candidates, keying
 from librarian.core.units import Mutant, NamedTest, TestCase
 from librarian.shell.application import Librarian
-from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    FrozenOrderedSet,
+    OrderedMapping,
+    ReadableMapping,
+)
 lazy from librarian.core.keys import Part
 lazy from librarian.core.recordings import Recording
 lazy from librarian.core.symbols import Symbol, SymbolId
 lazy from librarian.core.tree import RepoPath
 lazy from librarian.core.units import Unit
 lazy from librarian.shell.interfaces.library import Keys
-lazy from std.collections import OrderedMapping
 
 from checks.runtime.units import test_id
-lazy from checks.base.collections import ReadableMapping
 
 type TestPriority = tuple[str, int]
 

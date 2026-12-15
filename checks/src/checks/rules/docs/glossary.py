@@ -13,7 +13,9 @@ from std.collections import (
     FrozenList,
     FrozenOrderedDict,
     FrozenOrderedSet,
+    Membership,
     OrderedSequence,
+    ReadableMapping,
 )
 from std.record import record
 lazy from markdown_it.token import Token
@@ -27,10 +29,6 @@ from checks.rules.docs.doc_links import (
     line_breaks,
     markdown,
     parse,
-)
-lazy from checks.base.collections import (
-    Membership,
-    ReadableMapping,
 )
 lazy from checks.base.values import Outcome
 

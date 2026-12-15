@@ -23,11 +23,18 @@ from librarian.core.keys import (
 )
 from librarian.core.packages import DuplicatePackage
 from librarian.core.tree import InvalidPath
-from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    FrozenOrderedSet,
+    Membership,
+    OrderedMapping,
+    OrderedSequence,
+    ReadableMapping,
+)
 from std.record import record
 from std.result import Err, Ok, Result
 lazy from librarian.core.keys import KeyingRefused
-lazy from std.collections import OrderedMapping, OrderedSequence
 
 from checks.base.values import (
     Failed,
@@ -119,10 +126,6 @@ from checks.runtime.units import (
     standings,
     test_scopes,
     version_of,
-)
-lazy from checks.base.collections import (
-    Membership,
-    ReadableMapping,
 )
 lazy from checks.base.git_index import GitFailure
 lazy from checks.base.mutation import PlanMutations

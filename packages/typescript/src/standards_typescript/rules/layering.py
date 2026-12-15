@@ -16,11 +16,12 @@ from std.collections import (
     FrozenOrderedDict,
     FrozenOrderedSet,
     OrderedSet,
+    ReadableMapping,
+    ReadableSequence,
 )
 from std.record import record
 from std.result import Err, Ok, Result, collected
 from std.schema import Malformed
-lazy from checks.base.collections import ReadableMapping, ReadableSequence
 lazy from checks.base.exceptions import Exceptions
 
 from standards_typescript.rules.catalog import (

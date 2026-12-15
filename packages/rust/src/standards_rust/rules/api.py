@@ -9,11 +9,15 @@ from checks.base.guidance import Guided, Reach, Topic
 from checks.base.items import UNNAMED
 from checks.base.stale import reported, stale_exceptions
 from checks.base.values import Outcome, posix
-from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    FrozenOrderedSet,
+    ReadableSequence,
+)
 from std.record import record
 from std.result import Err, Ok, Result, collected
 from std.schema import Malformed
-lazy from checks.base.collections import ReadableSequence
 lazy from checks.base.exceptions import Exceptions
 lazy from checks.base.schema import Records, Wanted
 

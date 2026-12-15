@@ -6,7 +6,14 @@ from re import escape
 from typing import Final, Protocol, TypedDict, assert_never, final
 lazy from collections.abc import Callable, Iterable
 
-from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    FrozenOrderedSet,
+    Membership,
+    ReadableMapping,
+    ReadableSequence,
+)
 from std.record import record
 from std.result import Err, Ok, Result, collected
 from std.schema import JsonValue, Malformed
@@ -58,11 +65,6 @@ from checks.runtime.package import languages
 from checks.runtime.process import appended, captured
 from checks.runtime.runner import log_of
 from checks.runtime.schemas import DECODERS, decode_parts, known, staged
-lazy from checks.base.collections import (
-    Membership,
-    ReadableMapping,
-    ReadableSequence,
-)
 lazy from checks.base.comments import Source
 lazy from checks.base.exceptions import Exceptions, Issue
 lazy from checks.base.git_index import Entry, GitFailure, Snapshot

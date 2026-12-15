@@ -4,10 +4,6 @@ from typing import Final
 
 import pytest
 from checks.base.values import reach
-from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
-from std.result import Err
-lazy from checks.base.collections import ReadableSequence
-
 from standards_rust.rules import cargo
 from standards_rust.rules.cargo import (
     Artifact,
@@ -22,6 +18,14 @@ from standards_rust.rules.cargo import (
     relative,
     workspace,
 )
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    FrozenOrderedSet,
+    ReadableSequence,
+)
+from std.result import Err
+
 from tests.texts import cargo_known, cargo_records, metadata, read_metadata
 
 ROOT: Final = "C:\\work"

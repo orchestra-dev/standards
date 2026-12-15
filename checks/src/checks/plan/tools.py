@@ -1,11 +1,15 @@
 from re import escape, search
 from typing import Final, final
 
-from std.collections import FrozenList, FrozenOrderedSet
+from std.collections import (
+    FrozenList,
+    FrozenOrderedSet,
+    ReadableMapping,
+    ReadableSequence,
+)
 from std.record import record
 
 from checks.base.pins import PinName, Pins
-lazy from checks.base.collections import ReadableMapping, ReadableSequence
 lazy from checks.plan.selection import Mode
 
 PLACEHOLDER: Final = "{}"

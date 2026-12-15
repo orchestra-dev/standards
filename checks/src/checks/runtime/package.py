@@ -4,12 +4,11 @@ from importlib.metadata import entry_points
 from typing import Final, Protocol, TypedDict, Unpack, final
 lazy from collections.abc import Callable, Iterable
 
-from std.collections import FrozenList, FrozenOrderedDict
+from std.collections import FrozenList, FrozenOrderedDict, ReadableMapping
 from std.record import record
 from std.result import Err, Ok, Result
 from std.schema import Malformed
 
-lazy from checks.base.collections import ReadableMapping
 lazy from checks.base.comments import Source
 lazy from checks.base.exceptions import ExceptedSources, Issue, RuleId
 lazy from checks.base.guidance import Guided

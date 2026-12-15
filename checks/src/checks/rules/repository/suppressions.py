@@ -3,10 +3,14 @@ from re import Pattern
 from typing import Final
 lazy from collections.abc import Iterator
 
-from std.collections import FrozenList, FrozenOrderedSet
+from std.collections import (
+    FrozenList,
+    FrozenOrderedSet,
+    ReadableMapping,
+    ReadableSequence,
+)
 
 from checks.base.exceptions import Issue
-lazy from checks.base.collections import ReadableMapping, ReadableSequence
 lazy from checks.base.comments import Comment, Source
 
 REASON: Final = re.compile(r'reason\s*=\s*"(?:[^"\\]|\\.)*"')

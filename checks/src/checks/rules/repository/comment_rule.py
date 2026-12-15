@@ -4,11 +4,15 @@ from itertools import groupby, takewhile
 from typing import Final
 lazy from collections.abc import Iterable, Iterator
 
-from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
-lazy from std.collections import OrderedMapping
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    FrozenOrderedSet,
+    OrderedMapping,
+    ReadableSequence,
+)
 
 from checks.base.exceptions import COMMENT, Issue
-lazy from checks.base.collections import ReadableSequence
 lazy from checks.base.comments import Comment, Source
 
 RESHAPE: Final = (

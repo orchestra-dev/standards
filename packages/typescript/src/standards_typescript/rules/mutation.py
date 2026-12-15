@@ -6,9 +6,13 @@ lazy from collections.abc import Iterable
 from checks.base import values
 from checks.base.mutation import Tally
 from checks.base.values import Outcome, matches
-from std.collections import FrozenList, FrozenOrderedDict
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    ReadableMapping,
+    ReadableSequence,
+)
 from std.record import record
-lazy from checks.base.collections import ReadableMapping, ReadableSequence
 lazy from checks.plan.declaration import Definition
 
 from standards_typescript.rules.catalog import TYPESCRIPT_CODE

@@ -3,17 +3,21 @@ from pathlib import PurePosixPath
 from typing import Final
 
 import pytest
-from standards_testkit.helpers import entry, load, ok
-from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
-from std.result import Err, Result
-from std.schema import Malformed
-
 from checks.base import ast_grep
 from checks.base.items import UNNAMED
 from checks.base.schema import EMPTY_MAPPING
 from checks.base.values import Finding, Outcome
 from checks.runtime.schemas import DECODERS, known
-lazy from checks.base.collections import ReadableMapping, ReadableSequence
+from standards_testkit.helpers import entry, load, ok
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    FrozenOrderedSet,
+    ReadableMapping,
+    ReadableSequence,
+)
+from std.result import Err, Result
+from std.schema import Malformed
 
 RULE: Final = "pub-field-private-struct"
 MESSAGE: Final = "a `pub` field on a private struct reaches no further"

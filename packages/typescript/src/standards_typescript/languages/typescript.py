@@ -11,7 +11,6 @@ from typing import Final, NotRequired, TypedDict, TypeIs, assert_never, final
 lazy from collections.abc import Callable, Iterable
 
 from checks.base import package_json
-from checks.base.collections import ReadableMapping
 from checks.base.exceptions import UNUSED
 from checks.base.git_index import listed, project, project_entries
 from checks.base.package_json import (
@@ -89,14 +88,19 @@ from checks.runtime.package import Formatter, Package, Readers, Teaching
 from checks.runtime.process import appended, captured, invoked, kept, removed
 from checks.runtime.runner import log_of
 from librarian.core.units import Interface
-from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    FrozenOrderedSet,
+    ReadableMapping,
+    ReadableSequence,
+)
 from std.decode import decoded_json
 from std.effect import Steps, do, settled
 from std.record import record
 from std.result import Err, Ok, Result, failing
 from std.runtime import run
 from std.schema import JsonValue, Malformed
-lazy from checks.base.collections import ReadableSequence
 lazy from checks.base.git_index import File
 lazy from checks.plan.declaration import Definition
 lazy from checks.runtime.schemas import Decoders

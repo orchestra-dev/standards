@@ -1,10 +1,9 @@
 from typing import Final
 lazy from collections.abc import Iterator
 
-from std.collections import FrozenOrderedSet
+from std.collections import FrozenOrderedSet, ReadableMapping, ReadableSequence
 
 from checks.base.exceptions import RECORD_FORMAT, Issue
-lazy from checks.base.collections import ReadableMapping, ReadableSequence
 
 TRIMS: Final = FrozenOrderedSet((
     "strip",

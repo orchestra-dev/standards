@@ -1,7 +1,7 @@
 from pathlib import Path
 
 import pygit2
-lazy from checks.base.collections import ReadableMapping
+lazy from std.collections import ReadableMapping
 
 
 def write(folder: Path, *, files: ReadableMapping[str, str]) -> None:

@@ -4,15 +4,17 @@ from typing import Final, assert_never, final
 lazy from collections.abc import Iterable
 
 from checks.base.pins import PinName
-from std.collections import FrozenList, FrozenOrderedDict, OrderedMapping
-from std.record import record
-from std.result import Err, Ok, Result, collected
-from std.schema import Malformed
-lazy from checks.base.collections import (
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
     Membership,
+    OrderedMapping,
     ReadableCollection,
     ReadableMapping,
 )
+from std.record import record
+from std.result import Err, Ok, Result, collected
+from std.schema import Malformed
 lazy from checks.base.pins import Pins
 
 PROJECT: Final = "/project"

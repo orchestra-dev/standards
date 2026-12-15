@@ -19,9 +19,10 @@ from std.collections import (
     FrozenOrderedDict,
     FrozenOrderedSet,
     OrderedSet,
+    ReadableMapping,
+    ReadableSequence,
 )
 from tree_sitter import Node
-lazy from checks.base.collections import ReadableMapping, ReadableSequence
 lazy from checks.base.comments import Attribute, Comment, Source
 
 from standards_rust.rules.sources import (

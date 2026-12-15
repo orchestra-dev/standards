@@ -1,9 +1,8 @@
 from pathlib import Path, PurePosixPath
 
-from std.collections import FrozenList, FrozenOrderedSet
+from std.collections import FrozenList, FrozenOrderedSet, ReadableMapping
 from std.result import Err, Ok, Result, collected
 from std.schema import Malformed
-lazy from checks.base.collections import ReadableMapping
 
 from standards_rust.languages.payloads import decode_manifest
 from standards_rust.rules.config import CargoManifest

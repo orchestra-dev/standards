@@ -1,7 +1,7 @@
 from pathlib import PurePosixPath
 from typing import Final, final
 
-from std.collections import FrozenList, FrozenOrderedDict
+from std.collections import FrozenList, FrozenOrderedDict, ReadableMapping
 from std.record import record
 
 from checks.base.exceptions import MARKDOWN
@@ -9,7 +9,6 @@ from checks.base.guidance import SKILLS
 from checks.base.stale import reported
 from checks.base.values import Finding
 from checks.rules.docs.doc_links import is_markdown
-lazy from checks.base.collections import ReadableMapping
 lazy from checks.base.values import Outcome
 
 BUDGETS: Final = FrozenOrderedDict[str, int]((

@@ -29,10 +29,14 @@ from checks.rules.repository.drift import (
     recorded,
     refusal,
 )
-from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    FrozenOrderedSet,
+    Membership,
+)
 from std.result import Err, Ok, Result
 from std.schema import Malformed
-lazy from checks.base.collections import Membership
 lazy from checks.base.exceptions import Issue
 
 from standards_python.rules.catalog import PYTHON_RULES

@@ -4,11 +4,18 @@ from pathlib import Path, PurePosixPath
 from typing import Final, NotRequired, TypedDict, final
 lazy from collections.abc import Iterable, Iterator
 
-from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    FrozenOrderedSet,
+    OrderedMapping,
+    OrderedSequence,
+    ReadableMapping,
+    ReadableSequence,
+)
 from std.record import record
 from std.result import Err, Ok, Result, collected
 from std.schema import JsonValue, Malformed
-lazy from std.collections import OrderedMapping, OrderedSequence
 
 from checks.base import ast_grep
 from checks.base.exceptions import RuleId
@@ -27,7 +34,6 @@ from checks.plan.skills import (
 from checks.rules.repository.guidance import GUIDED
 from checks.runtime.decoder import decode_yaml
 from checks.runtime.schemas import decode_parts
-lazy from checks.base.collections import ReadableMapping, ReadableSequence
 lazy from checks.base.exceptions import ExceptionEntry, Exceptions
 lazy from checks.base.sides import Language
 lazy from checks.plan.declaration import Context

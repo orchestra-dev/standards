@@ -1,6 +1,6 @@
 from checks.base.catalog import CORE, catalog, supported_kind
 from checks.base.exceptions import MARKDOWN, MODE, RuleKey
-lazy from checks.base.collections import Membership
+lazy from std.collections import Membership
 
 
 def test_a_catalog_keeps_its_language_and_the_core_rules() -> None:

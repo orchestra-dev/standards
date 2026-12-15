@@ -3,10 +3,9 @@ lazy from collections.abc import Iterable
 
 import tomli_w
 from checks.base.schema import Schema
-from std.collections import FrozenList, FrozenOrderedDict
+from std.collections import FrozenList, FrozenOrderedDict, ReadableSequence
 from std.record import record
 from std.schema import TomlValue
-lazy from checks.base.collections import ReadableSequence
 
 from standards_rust.rules.rust_paths import RustPath, rust_path
 

@@ -59,11 +59,15 @@ from checks.runtime.package import Formatter, Package, Readers, Teaching
 from checks.runtime.process import appended, invoked, kept, removed
 from checks.runtime.runner import log_of
 from checks.runtime.temp import TMPDIR
-from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    FrozenOrderedSet,
+    ReadableSequence,
+)
 from std.record import record
 from std.result import Err, Ok, Result
 from std.schema import Malformed
-lazy from checks.base.collections import ReadableSequence
 lazy from checks.base.git_index import Entry, Snapshot
 lazy from checks.base.mutation import PlanMutations
 lazy from checks.base.sides import Side

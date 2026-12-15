@@ -8,15 +8,19 @@ from shlex import join
 from typing import Final, final
 lazy from collections.abc import Iterable, Iterator
 
-from std.collections import FrozenList, FrozenOrderedSet, OrderedSet
+from std.collections import (
+    FrozenList,
+    FrozenOrderedSet,
+    Membership,
+    OrderedSequence,
+    OrderedSet,
+)
 from std.record import record
 from std.result import Err, Result
 from std.schema import Malformed
-lazy from std.collections import OrderedSequence
 
 from checks.base.pins import PinName, is_pin
 from checks.plan.units import PerPart, Units
-lazy from checks.base.collections import Membership
 lazy from checks.base.pins import Pins
 
 CHECKS_TOML: Final = "checks.toml"

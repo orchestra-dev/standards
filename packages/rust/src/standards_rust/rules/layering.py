@@ -3,11 +3,10 @@ from typing import Final, assert_never, final
 lazy from collections.abc import Iterable, Iterator
 
 from checks.base.values import Outcome, listing
-from std.collections import FrozenList
+from std.collections import FrozenList, ReadableSequence
 from std.record import record
 from std.result import Err, Ok, Result
 from std.schema import Malformed
-lazy from checks.base.collections import ReadableSequence
 
 from standards_rust.rules.cargo import (
     CargoPackage,

@@ -27,9 +27,9 @@ from std.collections import (
     FrozenList,
     FrozenOrderedDict,
     FrozenOrderedSet,
+    Membership,
     OrderedMapping,
 )
-lazy from checks.base.collections import Membership
 
 from standards_python.rules import collections_imports
 from standards_python.rules.data_index import imported_module

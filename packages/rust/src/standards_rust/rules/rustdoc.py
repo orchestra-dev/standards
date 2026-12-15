@@ -2,11 +2,16 @@ from pathlib import PurePosixPath
 from typing import Final, final
 
 from checks.base.schema import Records, Schema, Wanted, decoded
-from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    FrozenOrderedSet,
+    Membership,
+    ReadableMapping,
+)
 from std.record import record
 from std.result import Err, Ok, Result
 from std.schema import Malformed
-lazy from checks.base.collections import Membership, ReadableMapping
 
 from standards_rust.rules.rust_paths import RustPath
 

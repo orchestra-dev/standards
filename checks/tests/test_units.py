@@ -1,9 +1,12 @@
-from hypothesis import given, strategies
-from std.collections import FrozenList, FrozenOrderedDict
-
 from checks.base.values import Finding
 from checks.runtime.units import by_place
-lazy from checks.base.collections import ReadableMapping, ReadableSequence
+from hypothesis import given, strategies
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    ReadableMapping,
+    ReadableSequence,
+)
 
 
 def at_path(finding: Finding) -> tuple[Finding, FrozenList[str]]:

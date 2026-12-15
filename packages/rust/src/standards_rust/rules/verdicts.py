@@ -2,8 +2,7 @@ from dataclasses import replace
 from typing import Final, assert_never
 
 from checks.base.values import Failed, Flaky, Passed, Reason, Skipped, Verdict
-from std.collections import FrozenList, FrozenOrderedDict
-lazy from checks.base.collections import ReadableSequence
+from std.collections import FrozenList, FrozenOrderedDict, ReadableSequence
 lazy from checks.base.values import Finding
 
 from standards_rust.rules.layering import Layers
