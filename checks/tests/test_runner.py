@@ -1653,7 +1653,7 @@ def test_a_test_records_its_new_key_only_after_a_run_with_stable_sources(
     )
     committed_tests(project)
 
-    def tested(_: Context, *, selected: Sequence[str]) -> Verdict:
+    def tested(_context: Context, *, selected: Sequence[str]) -> Verdict:
         record_tests(project, selected=selected)
         if edit and read(source) == LIB:
             _ = source.write_text(

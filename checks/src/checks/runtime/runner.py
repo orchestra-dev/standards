@@ -673,6 +673,24 @@ def changed_inputs(run: Run, *, expected: str | None) -> str | None:
             return None
 
 
+def changed_test_state(
+    state: State, *, reached: Reached, before: Opened, fresh: Opened
+) -> State | None:
+    shipment = reached.shipped_version
+    if shipment is not None and shipment != shipped_version(
+        reached.checking, keys=fresh.keys
+    ):
+        message = "shipped test inputs changed during the run; fix: restore them and rerun"
+        return replace(state, errors=state.errors + FrozenList((message,)))
+    # New recordings can discover dependencies, so compare all keyed files.
+    if (
+        isinstance(reached.checking.units.grain, PerCase | PerTest)
+        and before.keys.session.files != fresh.keys.session.files
+    ):
+        return state
+    return None
+
+
 def remembered(
     session: Session,
     *,
@@ -695,48 +713,28 @@ def remembered(
     started = session.host.clock()
     fresh = refreshed(library)
     indexing = indexed(session, before=state.indexing, started=started)
-    if not isinstance(fresh, Opened):
-        return replace(
-            state,
-            errors=state.errors
-            + FrozenList((unopened(session.run.project, failed=fresh),)),
-            indexing=indexing,
-        )
+    match fresh:
+        case Opened():
+            pass
+        case failed:
+            return replace(
+                state,
+                errors=state.errors
+                + FrozenList((unopened(session.run.project, failed=failed),)),
+                indexing=indexing,
+            )
     checkings = checkings_of(session, project=state.project)
     after = keyed(
         (reached.checking,),
         growing=growing_of(session, library=fresh, checkings=checkings),
     )
+    state = replace(state, library=fresh, indexing=indexing)
     if after.unknown:
-        return replanned(
-            replace(state, library=fresh, indexing=indexing),
-            checking=reached.checking,
-            batch=after,
-        )
-    changed_shipment = (
-        reached.shipped_version is not None
-        and reached.shipped_version
-        != shipped_version(reached.checking, keys=fresh.keys)
-    )
-    # New recordings can discover dependencies, so compare all keyed files.
-    if changed_shipment or (
-        isinstance(reached.checking.units.grain, PerCase | PerTest)
-        and library.keys.session.files != fresh.keys.session.files
+        return replanned(state, checking=reached.checking, batch=after)
+    if changed := changed_test_state(
+        state, reached=reached, before=library, fresh=fresh
     ):
-        message = (
-            (
-                "shipped test inputs changed during the run; fix: restore them and rerun",
-            )
-            if changed_shipment
-            else ()
-        )
-        return replace(
-            state,
-            library=fresh,
-            errors=state.errors + FrozenList(message),
-            indexing=indexing,
-        )
-    passing = status_name(declared_status(ran.verdict)) in PASSING
+        return changed
     outcomes = observed(
         Observing(
             grain=reached.checking.units.grain,
@@ -746,19 +744,14 @@ def remembered(
         ),
         keys=fresh.keys,
         part=fresh.part,
-        passing=passing,
+        passing=status_name(declared_status(ran.verdict)) in PASSING,
     )
     kept = observe(
         outcomes,
         keys=fresh.keys,
         commit=resolved(top(repo.value), revision="HEAD") or "",
     )
-    return replace(
-        state,
-        library=fresh,
-        written=state.written + kept,
-        indexing=indexing,
-    )
+    return replace(state, written=state.written + kept)
 
 
 def indexed(session: Session, *, before: Indexing, started: float) -> Indexing:
