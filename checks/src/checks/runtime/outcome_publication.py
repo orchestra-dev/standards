@@ -10,19 +10,20 @@ from librarian.shell.infrastructure.notes import (
     outcome_scope,
     staged_tip,
 )
+from librarian.shell.outcome_plans import plan_json
 from pygit2 import Oid
 from std.collections import FrozenList, FrozenOrderedDict
 from std.record import record
 from std.result import Err
+lazy from librarian.shell.outcome_plans import OutcomePlan
 
 from checks.plan.declaration import Invocation
 from checks.runtime.git import has_remote, repository, resolved
 from checks.runtime.notes import ORIGIN
-from checks.runtime.outcome_plan import clean_commit, plan_json
+from checks.runtime.outcome_plan import clean_commit
 lazy from checks.plan.selection import Mode
 lazy from checks.runtime.git import Repository
 lazy from checks.runtime.notes import Failure
-lazy from checks.runtime.outcome_plan import OutcomePlan
 lazy from checks.runtime.runner import Conclude
 lazy from checks.runtime.shell import Shell
 
