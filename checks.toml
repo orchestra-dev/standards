@@ -1,3 +1,5 @@
+specs = "docs"
+
 [[part]]
 language = "python"
 path = "checks"

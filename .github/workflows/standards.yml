@@ -61,7 +61,9 @@ jobs:
         if: vars.LIBRARIAN_OUTCOME_RETENTION == 'enabled'
         env:
           GH_TOKEN: ${{ github.token }}
-        run: uv run --no-project python -I .github/merge_group_outcomes.py
+        run: >-
+          uv run --frozen -q --all-packages --project checks python -I
+          -m checks.runtime.merge_group_outcomes
 
       - env:
           GH_TOKEN: ${{ github.token }}
