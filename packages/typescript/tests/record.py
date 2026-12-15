@@ -6,13 +6,12 @@ from tempfile import mkdtemp
 from typing import Final
 lazy from collections.abc import Callable
 
-from checks.base.pins import PinName
 from checks.runtime.process import SUBPROCESSES, run
 from standards_testkit.recordings import Recorder, check_run, record
-from standards_typescript.languages import typescript
 from std.collections import FrozenList, FrozenOrderedDict, ReadableSequence
 lazy from checks.base.pins import PinName
 
+from standards_typescript.languages import typescript
 from tests.behaviours import BEHAVIOURS
 from tests.cases import CASES, EXAMPLE, RECORDED, SCANS, laid
 

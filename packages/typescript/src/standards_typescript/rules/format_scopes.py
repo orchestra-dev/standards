@@ -11,7 +11,14 @@ from checks.base.package_json import (
     load_package_json,
 )
 from checks.base.values import matches
-from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet, OrderedMapping, OrderedSequence, ReadableSequence
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    FrozenOrderedSet,
+    OrderedMapping,
+    OrderedSequence,
+    ReadableSequence,
+)
 from std.record import record
 from std.result import Err, Result, collected
 from std.schema import Malformed
@@ -35,7 +42,7 @@ def pattern_supported(pattern: str) -> bool:
     )
 
 
-def workspace_manifest(file: File, *, patterns: Sequence[str]) -> bool:
+def workspace_manifest(file: File, *, patterns: ReadableSequence[str]) -> bool:
     directory = file.path.parent
     return (
         file.path.name == MANIFEST

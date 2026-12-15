@@ -105,7 +105,7 @@ def printed(configured: str) -> str:
 
 
 def by_printed(
-    rules: OrderedMapping[str, RuleSetting],
+    rules: ReadableMapping[str, RuleSetting],
 ) -> OrderedMapping[str, RuleSetting]:
     return FrozenOrderedDict(
         (printed(rule), value) for rule, value in rules.items()
@@ -120,8 +120,8 @@ def weaker(
     path: str,
     *,
     key: str,
-    standard: OrderedMapping[str, RuleSetting],
-    project: OrderedMapping[str, RuleSetting],
+    standard: ReadableMapping[str, RuleSetting],
+    project: ReadableMapping[str, RuleSetting],
 ) -> Iterator[Issue]:
     for name, value in standard.items():
         wanted, actual = severity_of(value), severity_of(project.get(name))
@@ -137,16 +137,15 @@ def weaker(
 
 
 def option_names(option: JsonValue) -> Iterator[str]:
-    match option:
-        case str():
-            yield option
-        case _ if is_json_table(option):
-            if isinstance(name := option.get("name"), str):
-                yield name
-            if isinstance(paths := option.get("paths"), list | tuple):
-                yield from (
-                    name for path in paths for name in option_names(path)
-                )
+    if isinstance(option, str):
+        yield option
+        return
+    if not is_json_table(option):
+        return
+    if isinstance(name := option.get("name"), str):
+        yield name
+    if isinstance(paths := option.get("paths"), list | tuple):
+        yield from (name for path in paths for name in option_names(path))
 
 
 def restricted(value: RuleSetting | None) -> OrderedSequence[str]:
@@ -418,11 +417,14 @@ def typescript_wanted(snapshot: Snapshot) -> Iterator[Wanted]:
         (STRYKER_FIELDS, snapshot.standards.get(STRYKER_STANDARD)),
     ))
     configured = config_wanted(snapshot.project, records=snapshot.records)
-    return chain((
-        Wanted(schema=schema, text=source)
-        for schema, source in sources
-        if source is not None
-    ), configured)
+    return chain(
+        (
+            Wanted(schema=schema, text=source)
+            for schema, source in sources
+            if source is not None
+        ),
+        configured,
+    )
 
 
 def tsconfig_drift(snapshot: Snapshot) -> Result[FrozenList[Issue], Malformed]:
