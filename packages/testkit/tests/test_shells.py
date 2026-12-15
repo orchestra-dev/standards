@@ -91,7 +91,7 @@ def test_a_check_that_runs_a_command_fails_naming_it(work: Path) -> None:
 
 def test_a_check_s_log_is_read_from_the_logs(work: Path) -> None:
     given = context(work)
-    write(Path(given.logs), files=FrozenOrderedDict({"lint.log": "found\n"}))
+    write(Path(given.logs), files=FrozenOrderedDict.of({"lint.log": "found\n"}))
     assert log(given, check="lint") == "found\n"
 
 
@@ -100,7 +100,7 @@ def test_recorded_lines_are_read_beside_the_project(work: Path) -> None:
     assert calls(work) == ()
     write(
         work.parent,
-        files=FrozenOrderedDict({"calls": "a\nb\n", "other": "c\n"}),
+        files=FrozenOrderedDict.of({"calls": "a\nb\n", "other": "c\n"}),
     )
     assert recorded(work, name="other") == ("c",)
     assert calls(work) == ("a", "b")

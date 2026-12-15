@@ -29,7 +29,7 @@ def resource(
     else:
         name = project.name
         part = "."
-    return FrozenOrderedDict({
+    return FrozenOrderedDict.of({
         "repo": name,
         "part": part,
         "language": run.package.language,
@@ -37,13 +37,13 @@ def resource(
 
 
 def point(count: int, *, attributes: Mapping[str, str], at: int) -> JsonValue:
-    return FrozenOrderedDict[str, JsonValue]({
+    return FrozenOrderedDict[str, JsonValue].of({
         "asInt": str(count),
         "timeUnixNano": str(at),
         "attributes": FrozenList(
-            FrozenOrderedDict[str, JsonValue]({
+            FrozenOrderedDict[str, JsonValue].of({
                 "key": name,
-                "value": FrozenOrderedDict({"stringValue": value}),
+                "value": FrozenOrderedDict.of({"stringValue": value}),
             })
             for name, value in attributes.items()
         ),
@@ -61,19 +61,22 @@ def write(
     points = FrozenList(
         point(
             count,
-            attributes=FrozenOrderedDict({**attributes, "function": function}),
+            attributes=FrozenOrderedDict.of({
+                **attributes,
+                "function": function,
+            }),
             at=at,
         )
         for function, count in survivors.items()
     )
-    gauge = FrozenOrderedDict({"dataPoints": points})
-    metric = FrozenOrderedDict[str, JsonValue]({
+    gauge = FrozenOrderedDict.of({"dataPoints": points})
+    metric = FrozenOrderedDict[str, JsonValue].of({
         "name": "mutation.survivors",
         "gauge": gauge,
     })
-    scope = FrozenOrderedDict({"metrics": FrozenList((metric,))})
-    batch = FrozenOrderedDict({"scopeMetrics": FrozenList((scope,))})
-    payload = FrozenOrderedDict({"resourceMetrics": FrozenList((batch,))})
+    scope = FrozenOrderedDict.of({"metrics": FrozenList((metric,))})
+    batch = FrozenOrderedDict.of({"scopeMetrics": FrozenList((scope,))})
+    payload = FrozenOrderedDict.of({"resourceMetrics": FrozenList((batch,))})
     root = Path(
         run.environment.get("HOME") or Path.home()
     ) / TELEMETRY.relative_to("~")

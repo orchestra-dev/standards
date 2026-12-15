@@ -44,9 +44,11 @@ def merged(
     type_roots: str,
 ) -> str:
     return encoded(
-        FrozenOrderedDict({
+        FrozenOrderedDict.of({
             "extends": (project_config, standard_config),
-            "compilerOptions": FrozenOrderedDict({"typeRoots": (type_roots,)}),
+            "compilerOptions": FrozenOrderedDict.of({
+                "typeRoots": (type_roots,)
+            }),
         }),
     )
 
@@ -82,7 +84,7 @@ class Scope:
     files: FrozenList[PurePosixPath]
 
     def document(self) -> FrozenOrderedDict[str, object]:
-        return FrozenOrderedDict({
+        return FrozenOrderedDict.of({
             **self.rules.document,
             "file_paths": FrozenList(file.as_posix() for file in self.files),
         })
@@ -153,9 +155,9 @@ def overrides_for_root(
         for path in scope.files
     )
     redirect = encoded(
-        FrozenOrderedDict({
+        FrozenOrderedDict.of({
             "files": (),
-            "references": (FrozenOrderedDict({"path": project_config}),),
+            "references": (FrozenOrderedDict.of({"path": project_config}),),
         }),
     )
     parents = FrozenOrderedSet(PurePosixPath(path).parent for path in linted)
@@ -164,12 +166,12 @@ def overrides_for_root(
         for parent in parents
         if parent != directory and parent.is_relative_to(directory)
     )
-    listed = FrozenOrderedDict({
+    listed = FrozenOrderedDict.of({
         **config,
         "include": (),
         "files": FrozenList(FrozenOrderedSet((*configured_files, *linted))),
     })
-    return redirects | FrozenOrderedDict({project_config: encoded(listed)})
+    return redirects | FrozenOrderedDict.of({project_config: encoded(listed)})
 
 
 def declared_roots(given: Overlay) -> Result[FrozenList[str], Malformed]:
@@ -207,7 +209,7 @@ def scoped_payloads(
     root, other = partition(payload, root_files=root_files, cwd=given.cwd)
     others = FrozenList[FrozenOrderedDict[str, object]](
         (
-            FrozenOrderedDict({
+            FrozenOrderedDict.of({
                 **payload.document,
                 "configs": documents(other),
                 "source_overrides": overrides,
@@ -221,19 +223,22 @@ def scoped_payloads(
     files = declared_roots(given)
     if isinstance(files, Err):
         return Err(files.error)
-    scoped = FrozenOrderedDict[str, object]({
-        **payload.document,
-        "configs": documents(root),
-        "source_overrides": FrozenOrderedDict({
-            **overrides,
-            **overrides_for_root(
-                config,
-                project_config=project_config,
-                program=root,
-                configured_files=files.value,
-            ),
-        }),
-    })
+    scoped = FrozenOrderedDict[str, object]((
+        *(payload.document).items(),
+        ("configs", documents(root)),
+        (
+            "source_overrides",
+            FrozenOrderedDict.of({
+                **overrides,
+                **overrides_for_root(
+                    config,
+                    project_config=project_config,
+                    program=root,
+                    configured_files=files.value,
+                ),
+            }),
+        ),
+    ))
     return Ok(FrozenList((scoped, *others)))
 
 
@@ -255,11 +260,11 @@ def overlay(
     original_in_project_directory = (
         project_config.removesuffix(".json") + ".standards-original.json"
     )
-    merged_config = FrozenOrderedDict({
+    merged_config = FrozenOrderedDict.of({
         **config,
         "extends": (original_in_project_directory, standard_config),
     })
-    overrides = FrozenOrderedDict({
+    overrides = FrozenOrderedDict.of({
         **payload.source_overrides,
         project_config: encoded(merged_config),
         original_in_project_directory: given.original,

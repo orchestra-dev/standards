@@ -11,7 +11,7 @@ jobs:
   verify:
     name: gate / verdict
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 30
     permissions:
       contents: read
     env:
@@ -21,6 +21,15 @@ jobs:
         with:
           fetch-depth: 2
           persist-credentials: false
+
+      - name: Prefetch current verification notes
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git -c credential.helper='!gh auth git-credential' fetch --no-tags --depth=1 origin \
+            refs/notes/librarian-runs:refs/prefetch/librarian-runs \
+            refs/notes/librarian-outcomes:refs/prefetch/librarian-outcomes
 
       - id: pins
         run: grep -E '^[A-Z_]+=' tools.env >> "$GITHUB_OUTPUT"

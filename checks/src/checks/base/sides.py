@@ -9,7 +9,7 @@ from checks.base.values import any_match
 type Side = Literal["sources", "tests"]
 type Language = str
 
-SIDES: Final[FrozenOrderedDict[str, Side]] = FrozenOrderedDict({
+SIDES: Final[FrozenOrderedDict[str, Side]] = FrozenOrderedDict.of({
     "sources": "sources",
     "tests": "tests",
 })

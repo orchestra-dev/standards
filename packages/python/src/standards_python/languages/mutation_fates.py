@@ -6,7 +6,7 @@ from json import dumps
 from math import ceil
 from os import getpid
 from pathlib import Path, PurePosixPath
-from typing import Final, TypedDict, final
+from typing import Final, NotRequired, TypedDict, final
 lazy from collections.abc import Container, Iterable, Mapping, Sequence
 
 from checks.base.mutation import KilledBy, MutationSelection
@@ -120,10 +120,12 @@ class ModuleChanges:
 
 @lru_cache(maxsize=REPORT_CACHE_SIZE)
 def decoded_changes(path: str, text: str) -> Result[ModuleChanges, Malformed]:
-    loaded = decoded_json(text, schema=Mapping[str, MutationChange])
+    loaded = decoded_json(text, Mapping[str, MutationChange])
     if isinstance(loaded, Err):
         return Err(loaded.error)
-    return Ok(ModuleChanges(path=path, by_key=FrozenOrderedDict(loaded.value)))
+    return Ok(
+        ModuleChanges(path=path, by_key=FrozenOrderedDict.of(loaded.value))
+    )
 
 
 def module_changes(
@@ -144,15 +146,26 @@ def mutations_prepared(project: str) -> bool:
     return Path(project, MUTMUT_VERSION).is_file()
 
 
+class MutmutMetadataPayload(TypedDict, extra_items=JsonValue):
+    exit_code_by_key: Mapping[str, int | None]
+    durations_by_key: NotRequired[Mapping[str, float]]
+
+
 @lru_cache(maxsize=REPORT_CACHE_SIZE)
 def decoded_metadata(text: str) -> Result[MutmutMetadata, Malformed]:
-    loaded = decoded_json(text, schema=MutmutMetadata)
+    loaded = decoded_json(text, MutmutMetadataPayload)
     if isinstance(loaded, Err):
         return Err(loaded.error)
     return Ok(
         MutmutMetadata(
-            exit_code_by_key=FrozenOrderedDict(loaded.value.exit_code_by_key),
-            durations_by_key=FrozenOrderedDict(loaded.value.durations_by_key),
+            exit_code_by_key=FrozenOrderedDict.of(
+                loaded.value.get("exit_code_by_key")
+            ),
+            durations_by_key=FrozenOrderedDict.of(
+                loaded.value.get(
+                    "durations_by_key", FrozenOrderedDict[str, float]()
+                )
+            ),
         )
     )
 
@@ -302,7 +315,7 @@ def reused(
     work: MutationWork | None,
 ) -> FrozenOrderedDict[str, Result[MutmutMetadata, Malformed]]:
     if work is None:
-        return FrozenOrderedDict(metadata)
+        return FrozenOrderedDict.of(metadata)
     return FrozenOrderedDict(
         (
             path,
@@ -486,7 +499,7 @@ def filter_source(
 ) -> Result[MutantFilterCounts, Malformed]:
     path = Path(project, source)
     meta = path.with_name(f"{path.name}.meta")
-    loaded = decoded_json(meta.read_text(encoding="utf-8"), schema=MutantMeta)
+    loaded = decoded_json(meta.read_text(encoding="utf-8"), MutantMeta)
     if isinstance(loaded, Err):
         return Err(loaded.error)
     value = loaded.value

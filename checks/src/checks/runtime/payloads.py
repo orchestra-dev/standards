@@ -1,15 +1,16 @@
 from collections.abc import Mapping, Sequence
+from dataclasses import replace
 from pathlib import PurePosixPath
-from typing import Final, NotRequired, TypedDict, final
+from typing import Final, NotRequired, TypedDict
 
 from std.collections import FrozenList, FrozenOrderedDict
 from std.decode import Recoverable
-from std.record import record
 from std.schema import JsonValue, TomlValue
 
 from checks.base.ast_grep import (
     Item,
     Match,
+    Position,
     Span,
     fixed,
     parse_item,
@@ -40,6 +41,7 @@ from checks.rules.repository.run_steps import (
     WorkflowJob,
     WorkflowStep,
 )
+from checks.rules.repository.workflows import ActionlintError
 
 EXCEPTION: Final = "exception"
 PATH: Final = "path"
@@ -93,10 +95,19 @@ def exceptions_file(document: ExceptionDocument) -> ExceptionsFile:
     )
 
 
-class PartFields(TypedDict, total=False, extra_items=TomlValue):
-    language: Recoverable[str]
-    path: Recoverable[str]
-    checks: Recoverable[Sequence[str]]
+PartFields: Final = TypedDict(
+    "PartFields",
+    {
+        "language": Recoverable[str],
+        "path": Recoverable[str],
+        "checks": Recoverable[Sequence[str]],
+        "test-env": Recoverable[Sequence[str]],
+        "test-files": Recoverable[Sequence[str]],
+        "test-trees": Recoverable[Sequence[str]],
+    },
+    total=False,
+    extra_items=TomlValue,
+)
 
 
 class PartDocument(TypedDict, total=False, extra_items=TomlValue):
@@ -113,6 +124,9 @@ def part_table(fields: PartFields) -> PartTable:
         language=fields.get("language"),
         path=relative_path(fields.get(PATH)),
         checks=optional(fields.get("checks", ())),
+        test_env=optional(fields.get("test-env", ())),
+        test_files=optional(fields.get("test-files", ())),
+        test_trees=optional(fields.get("test-trees", ())),
         unknown=FrozenList(key for key in fields if key not in PART_KEYS),
     )
 
@@ -220,7 +234,9 @@ def table(
     value: Mapping[str, JsonValue] | None,
 ) -> FrozenOrderedDict[str, JsonValue]:
     return (
-        FrozenOrderedDict(value) if value is not None else FrozenOrderedDict()
+        FrozenOrderedDict.of(value)
+        if value is not None
+        else FrozenOrderedDict()
     )
 
 
@@ -251,60 +267,95 @@ def ast_grep_rule(definition: RuleDefinition) -> AstGrepRule:
     return AstGrepRule(id=RuleId(definition.get("id")))
 
 
-@final
-@record
-class Captured:
+class Captured(TypedDict, extra_items=JsonValue):
     text: str
 
 
-@final
-@record
-class Metadata:
-    min_file_count: int = 0
+class Metadata(TypedDict, extra_items=JsonValue):
+    min_file_count: NotRequired[int]
 
 
 class ItemBindings(TypedDict, extra_items=JsonValue):
     NAME: Captured
 
 
-@final
-@record
-class ItemVariables:
+class ItemVariables(TypedDict, extra_items=JsonValue):
     single: ItemBindings
+
+
+class PositionPayload(TypedDict, extra_items=JsonValue):
+    line: int
+    column: int
+
+
+class SpanPayload(TypedDict, extra_items=JsonValue):
+    start: PositionPayload
+    end: PositionPayload
+
+
+def position_of(payload: PositionPayload) -> Position:
+    return Position(line=payload.get("line"), column=payload.get("column"))
+
+
+def span_of(payload: SpanPayload) -> Span:
+    return Span(
+        start=position_of(payload.get("start")),
+        end=position_of(payload.get("end")),
+    )
 
 
 class ItemRecord(TypedDict, extra_items=JsonValue):
     file: str
-    range: Span
+    range: SpanPayload
     metaVariables: ItemVariables
 
 
 class AstGrepRecord(TypedDict, extra_items=JsonValue):
     file: str
-    range: Span
+    range: SpanPayload
     ruleId: str
     message: str
     note: NotRequired[str | None]
     severity: NotRequired[str]
     replacement: NotRequired[str]
     metadata: NotRequired[Metadata]
+    metaVariables: NotRequired[JsonValue]
+
+
+def file_count(record: AstGrepRecord) -> int:
+    match record.get("metadata"):
+        case None:
+            return 0
+        case metadata:
+            return metadata.get("min_file_count", 0)
 
 
 def ast_grep_match(record: AstGrepRecord) -> Match:
-    return parse_match(
+    match = parse_match(
         file=record.get("file"),
-        span=record.get("range"),
+        span=span_of(record.get("range")),
         rule=record.get("ruleId"),
         message=fixed(record.get("message"), note=record.get("note")),
-        min_file_count=record.get("metadata", Metadata()).min_file_count,
+        min_file_count=file_count(record),
     )
+    match record.get("metaVariables"):
+        case {"single": {"MACRO": {"text": str(macro)}}}:
+            return replace(match, macro=macro)
+        case _:
+            return match
+
+
+def captured_name(variables: ItemVariables) -> str:
+    bindings = variables.get("single")
+    name = bindings.get("NAME")
+    return name.get("text")
 
 
 def ast_grep_item(record: ItemRecord) -> Item:
     return parse_item(
         file=record.get("file"),
-        span=record.get("range"),
-        name=record.get("metaVariables").single.get("NAME").text,
+        span=span_of(record.get("range")),
+        name=captured_name(record.get("metaVariables")),
     )
 
 
@@ -394,4 +445,22 @@ def workflow(file: StepFile) -> Workflow:
                 FrozenOrderedDict[str, Job](),
             ).items()
         ),
+    )
+
+
+class ActionlintPayload(TypedDict, extra_items=JsonValue):
+    message: str
+    filepath: str
+    line: int
+    column: int
+    kind: str
+
+
+def actionlint_error(payload: ActionlintPayload) -> ActionlintError:
+    return ActionlintError(
+        message=payload.get("message"),
+        filepath=payload.get("filepath"),
+        line=payload.get("line"),
+        column=payload.get("column"),
+        kind=payload.get("kind"),
     )

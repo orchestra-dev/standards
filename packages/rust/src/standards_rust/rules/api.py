@@ -54,7 +54,7 @@ ONLY_DATA: Final = (
     " or future in the shell, or, if it can't apply, an `api` exception with"
     " its reason"
 )
-GUIDANCE: Final = FrozenOrderedDict({
+GUIDANCE: Final = FrozenOrderedDict.of({
     RuleId(API): Guided(
         note=(
             "take and return plain data in a core library's public API, with"

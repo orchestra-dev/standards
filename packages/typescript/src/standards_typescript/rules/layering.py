@@ -42,7 +42,7 @@ class Layer(StrEnum):
 UNDECLARED: Final = Layer.CORE
 LAYER: Final = "standards.layer"
 USE: Final = f'use "{Layer.CORE}", "{Layer.SHELL}" or "{Layer.UI}"'
-OUTER_LAYERS: Final = FrozenOrderedSet((Layer.SHELL, Layer.UI))
+OUTER_LAYERS: Final = FrozenOrderedSet[Layer]((Layer.SHELL, Layer.UI))
 
 PURE: Final = FrozenList((
     "Array",
@@ -76,7 +76,7 @@ PURE: Final = FrozenList((
 ))
 FUNCTIONS: Final = FrozenList(("flow", "pipe"))
 HASHED: Final = FrozenList(("HashMap", "HashSet"))
-RUNNERS: Final = FrozenOrderedDict({
+RUNNERS: Final = FrozenOrderedDict.of({
     "Effect": FrozenList((
         "runCallback",
         "runCallbackWith",
@@ -95,7 +95,7 @@ RUNNERS: Final = FrozenOrderedDict({
     "Ref": FrozenList(("getUnsafe", "makeUnsafe")),
     "Scope": FrozenList(("closeUnsafe", "forkUnsafe", "makeUnsafe")),
 })
-CONTRACTS: Final = FrozenOrderedDict({
+CONTRACTS: Final = FrozenOrderedDict.of({
     "effect/http-api": FrozenList((
         "HttpApi",
         "HttpApiEndpoint",
@@ -384,7 +384,7 @@ def modules(names: Sequence[str]) -> FrozenList[str]:
 
 
 def core_paths(allowed: Sequence[str]) -> FrozenList[object]:
-    named = FrozenOrderedDict({
+    named = FrozenOrderedDict.of({
         "effect": (*PURE, *FUNCTIONS),
         "effect/Function": FUNCTIONS,
         **CONTRACTS,
@@ -398,7 +398,7 @@ def core_paths(allowed: Sequence[str]) -> FrozenList[object]:
         ()
         if "effect" in kept
         else (
-            FrozenOrderedDict({
+            FrozenOrderedDict.of({
                 "name": "effect",
                 "importNames": FrozenList(HASHED),
                 "message": UNORDERED,
@@ -408,7 +408,7 @@ def core_paths(allowed: Sequence[str]) -> FrozenList[object]:
     return FrozenList((
         *barrel,
         *(
-            FrozenOrderedDict({
+            FrozenOrderedDict.of({
                 "name": name,
                 "allowImportNames": FrozenList(names),
                 "message": CORE,
@@ -416,11 +416,14 @@ def core_paths(allowed: Sequence[str]) -> FrozenList[object]:
             for name, names in kept.items()
         ),
         *(
-            FrozenOrderedDict({"name": f"effect/{name}", "message": UNORDERED})
+            FrozenOrderedDict.of({
+                "name": f"effect/{name}",
+                "message": UNORDERED,
+            })
             for name in HASHED
         ),
         *(
-            FrozenOrderedDict({
+            FrozenOrderedDict.of({
                 "name": f"effect/{module}",
                 "importNames": FrozenList(names),
                 "message": RUNS,
@@ -435,7 +438,7 @@ def import_pattern(
     *,
     message: str,
 ) -> Mapping[str, object]:
-    return FrozenOrderedDict({
+    return FrozenOrderedDict.of({
         "group": FrozenList(group),
         "caseSensitive": True,
         "message": message,
@@ -467,13 +470,13 @@ def core_rule(
         ),
         *modules(allowed),
     )
-    return FrozenOrderedDict({
+    return FrozenOrderedDict.of({
         "paths": FrozenList((
             *core_paths(allowed),
             *local_paths(relative, message=CORE),
         )),
         "patterns": FrozenList((
-            FrozenOrderedDict({
+            FrozenOrderedDict.of({
                 **import_pattern(group, message=CORE),
                 "allowTypeImports": True,
             }),
@@ -496,7 +499,7 @@ NODE_MODULES_RULE: Final = "import/no-nodejs-modules"
 LAYER_LINT_RULES: Final = FrozenOrderedSet(
     f"eslint/{rule}" for rule in (IMPORT_RULE, GLOBAL_RULE, PROPERTY_RULE)
 )
-GUIDANCE: Final = FrozenOrderedDict({
+GUIDANCE: Final = FrozenOrderedDict.of({
     RuleId("purity"): Guided(
         note=(
             "import in the core only core packages, Effect's modules that hold"
@@ -542,19 +545,19 @@ GUIDANCE: Final = FrozenOrderedDict({
 
 def imports(rule: object) -> str:
     return dumps(
-        FrozenOrderedDict({IMPORT_RULE: FrozenList(("error", rule))}),
+        FrozenOrderedDict.of({IMPORT_RULE: FrozenList(("error", rule))}),
         default=dict,
     )
 
 
 def core_bans(rule: object) -> str:
     return dumps(
-        FrozenOrderedDict({
+        FrozenOrderedDict.of({
             IMPORT_RULE: FrozenList(("error", rule)),
             PROPERTY_RULE: FrozenList((
                 "error",
                 *(
-                    FrozenOrderedDict({
+                    FrozenOrderedDict.of({
                         "message": RUNS,
                         "object": module,
                         "property": name,
@@ -573,18 +576,18 @@ def ui_bans(*, mount: bool = False) -> str:
         name for name in BROWSER if not mount or name != "document"
     )
     return dumps(
-        FrozenOrderedDict({
+        FrozenOrderedDict.of({
             GLOBAL_RULE: FrozenList((
                 "error",
                 *(
-                    FrozenOrderedDict({"message": IN_BROWSER, "name": name})
+                    FrozenOrderedDict.of({"message": IN_BROWSER, "name": name})
                     for name in browser
                 ),
             )),
             PROPERTY_RULE: FrozenList((
                 "error",
                 *(
-                    FrozenOrderedDict({
+                    FrozenOrderedDict.of({
                         "message": IN_BROWSER,
                         "object": "globalThis",
                         "property": name,
@@ -645,7 +648,7 @@ def layer_rule(
     )
     paths = (
         FrozenList((
-            FrozenOrderedDict({
+            FrozenOrderedDict.of({
                 "name": "react",
                 "importNames": FrozenList(EFFECT_HOOKS),
                 "message": IN_ATOMS,
@@ -659,7 +662,7 @@ def layer_rule(
         if group
         else FrozenList()
     )
-    rule = FrozenOrderedDict({
+    rule = FrozenOrderedDict.of({
         key: value
         for key, value in (
             (
@@ -686,7 +689,8 @@ def local_paths(
     message: str,
 ) -> FrozenList[FrozenOrderedDict[str, str]]:
     return FrozenList(
-        FrozenOrderedDict({"name": name, "message": message}) for name in names
+        FrozenOrderedDict.of({"name": name, "message": message})
+        for name in names
     )
 
 

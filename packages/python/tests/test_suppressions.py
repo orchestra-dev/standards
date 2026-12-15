@@ -86,7 +86,7 @@ def test_python_markers_ignore_other_text(text: str) -> None:
 
 
 def test_python_suppressions_skip_other_files() -> None:
-    texts = FrozenOrderedDict({
+    texts = FrozenOrderedDict.of({
         "a.py": "x = 1  # noqa\n",
         "b.ts": "// oxlint-disable-next-line x\n",
         "notes.txt": "# noqa\n",
@@ -119,7 +119,7 @@ def test_a_suppression_names_the_tool_it_silences(
     comment: str,
     tool: str,
 ) -> None:
-    texts = FrozenOrderedDict({file: f"x\n{comment}\n"})
+    texts = FrozenOrderedDict.of({file: f"x\n{comment}\n"})
     assert found(texts, load(None)) == (
         Issue(location=f"{file}:2", message=silences(comment, tool)),
     )

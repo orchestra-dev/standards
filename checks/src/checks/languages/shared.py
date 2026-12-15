@@ -96,7 +96,7 @@ NO_UVX: Final = Verdict(
     status=Skipped(reason=Reason(text="uvx not installed", fix="install uvx")),
 )
 RULE_CASES: Final = "rule-cases"
-FETCHED: Final[FrozenOrderedDict[str, PinName]] = FrozenOrderedDict({
+FETCHED: Final[FrozenOrderedDict[str, PinName]] = FrozenOrderedDict.of({
     "actionlint": "ACTIONLINT",
     "shellcheck": "SHELLCHECK",
 })
@@ -136,7 +136,7 @@ def text_at(root: str, *, path: str) -> str:
 
 
 def head_of(text: str) -> RuleHead | None:
-    match decode_yaml(text, schema=RuleHeadDocument):
+    match decode_yaml(text, RuleHeadDocument):
         case Ok({"id": rule, "language": language}):
             return RuleHead(id=rule, language=language)
         case _:
@@ -996,6 +996,7 @@ def scanned(
     *,
     scans: Scans,
     selected: Sequence[str],
+    allowed: Callable[[ast_grep.Match], bool] | None = None,
 ) -> Verdict:
     suites = end_to_end_at(context)
     if suites.problems:
@@ -1039,6 +1040,7 @@ def scanned(
                 wanted=ast_grep.wanted(report, items=items),
             ),
             suites=suites.suites,
+            allowed=allowed,
         ),
     )
 
@@ -1049,6 +1051,7 @@ def rules_outcome(
     exceptions: Exceptions,
     records: Records,
     suites: Sequence[EndToEndSuite],
+    allowed: Callable[[ast_grep.Match], bool] | None = None,
 ) -> Result[Outcome, Malformed]:
     matched = ast_grep.named(
         scanned.report,
@@ -1057,9 +1060,16 @@ def rules_outcome(
     )
     if isinstance(matched, Err):
         return Err(matched.error)
+    match allowed:
+        case None:
+            matches = matched.value
+        case _:
+            matches = FrozenList(
+                match for match in matched.value if not allowed(match)
+            )
     return Ok(
         ast_grep.judged(
-            started(matched.value, suites=suites),
+            started(matches, suites=suites),
             scanned=scanned,
             exceptions=exceptions,
         ),
@@ -1302,13 +1312,13 @@ def repository_checks(
     rule_config: Sequence[Config] = (),
     shipped: Sequence[str] = (),
 ) -> FrozenList[Check]:
-    worktree_checks = FrozenOrderedDict[str, WholeStep]({
-        "doc-links": partial(documented, check="doc-links", judge=linked),
-        "glossary": partial(documented, check="glossary", judge=defined),
-        "markdown": partial(documented, check="markdown", judge=budgeted),
-        "mode": executable,
-        "parts": covered,
-    })
+    worktree_checks = FrozenOrderedDict[str, WholeStep]((
+        ("doc-links", partial(documented, check="doc-links", judge=linked)),
+        ("glossary", partial(documented, check="glossary", judge=defined)),
+        ("markdown", partial(documented, check="markdown", judge=budgeted)),
+        ("mode", executable),
+        ("parts", covered),
+    ))
     return FrozenList((
         Check(
             name="exceptions",

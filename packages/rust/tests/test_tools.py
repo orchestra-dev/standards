@@ -39,7 +39,9 @@ def test_a_missing_tool_s_fix_runs_its_pinned_install() -> None:
         version=FrozenList(("cargo", "nextest", "--version")),
         install="cargo install --locked cargo-nextest@{}",
     )
-    pins = pinned(FrozenOrderedDict({"NEXTEST": "0.9.152", "NODE": "26.13.1"}))
+    pins = pinned(
+        FrozenOrderedDict.of({"NEXTEST": "0.9.152", "NODE": "26.13.1"})
+    )
     tools = FrozenList((NODE, nextest))
     assert install_fix("cargo-nextest", tools=tools, pins=pins) == (
         "run cargo install --locked cargo-nextest@0.9.152"
@@ -87,7 +89,7 @@ def test_the_run_checks_the_pins_of_every_tool() -> None:
 def test_a_project_with_its_own_toolchain_needs_no_rust_pin(
     tmp_path: Path,
 ) -> None:
-    write(tmp_path, files=FrozenOrderedDict({"rust-toolchain.toml": ""}))
+    write(tmp_path, files=FrozenOrderedDict.of({"rust-toolchain.toml": ""}))
     assert "RUST" not in pins_checked("rust", tmp_path.as_posix())
 
 

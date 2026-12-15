@@ -25,16 +25,16 @@ def test_the_core_config_adds_the_pointers_to_the_base() -> None:
     assert [ban.setting() for ban in config.disallowed_types] == [
         "core::cell::Cell",
         "alloc::boxed::Box",
-        FrozenOrderedDict({"path": "alloc::rc::Rc", "reason": "mine"}),
+        FrozenOrderedDict.of({"path": "alloc::rc::Rc", "reason": "mine"}),
         *(
-            FrozenOrderedDict({"path": str(pointer), "reason": PLAIN})
+            FrozenOrderedDict.of({"path": str(pointer), "reason": PLAIN})
             for pointer in POINTERS
             if str(pointer) not in {"alloc::rc::Rc", "alloc::boxed::Box"}
         ),
     ]
     fresh = clippy_config(merged("", "", core=True))
     assert [ban.setting() for ban in fresh.disallowed_types] == [
-        FrozenOrderedDict({"path": str(pointer), "reason": PLAIN})
+        FrozenOrderedDict.of({"path": str(pointer), "reason": PLAIN})
         for pointer in POINTERS
     ]
 
@@ -56,12 +56,12 @@ def test_workspace_clippy_keeps_the_standard_bans_alongside_project_settings() -
         core=False,
     )
     config = clippy_config(written)
-    assert config.settings == FrozenOrderedDict({
+    assert config.settings == FrozenOrderedDict.of({
         "msrv": "1.90",
-        "custom": FrozenOrderedDict({"date ü": date(2026, 11, 30)}),
+        "custom": FrozenOrderedDict.of({"date ü": date(2026, 11, 30)}),
     })
     assert [ban.setting() for ban in config.disallowed_types] == [
-        FrozenOrderedDict({
+        FrozenOrderedDict.of({
             "path": "serde_json::Value",
             "reason": "typed payloads",
         }),
@@ -83,7 +83,7 @@ def test_the_standard_settings_win_over_the_project_settings() -> None:
             core=False,
         ),
     )
-    assert config.settings == FrozenOrderedDict({
+    assert config.settings == FrozenOrderedDict.of({
         "too-many-arguments-threshold": 4,
         "msrv": "1.90",
     })

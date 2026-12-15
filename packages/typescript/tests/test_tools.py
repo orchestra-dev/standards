@@ -129,7 +129,7 @@ def test_effect_is_held_to_its_pin_only_beside_effect_vitest(
     used = '{"@effect/vitest": "*"}' if declared else "{}"
     write(
         tmp_path,
-        files=FrozenOrderedDict({
+        files=FrozenOrderedDict.of({
             "package.json": f'{{"devDependencies": {used}}}\n',
             "node_modules/effect/package.json": effect,
             "node_modules/@effect/vitest/package.json": bridge,
@@ -144,7 +144,7 @@ def test_a_declared_tool_that_is_not_installed_fails_naming_its_install(
 ) -> None:
     write(
         tmp_path,
-        files=FrozenOrderedDict({
+        files=FrozenOrderedDict.of({
             "package.json": '{"devDependencies": {"vitest": "*"}}\n',
         }),
     )

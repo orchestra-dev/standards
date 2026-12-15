@@ -25,7 +25,7 @@ class Tally:
 
 
 def tallied(fates: Sequence[Fate]) -> Tally:
-    counts = FrozenOrderedDict(Counter(fates))
+    counts = FrozenOrderedDict.of(Counter(fates))
     return Tally(
         killed=counts.get("killed", 0),
         survived=counts.get("survived", 0),

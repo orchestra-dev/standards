@@ -49,7 +49,7 @@ from standards_typescript.rules.config_data import json_table
 from standards_typescript.rules.jsonc import json_source
 
 CONFIGS: Final = FrozenList(("knip.json", "knip.jsonc"))
-GUIDANCE: Final = FrozenOrderedDict({
+GUIDANCE: Final = FrozenOrderedDict.of({
     RuleId(UNUSED): Guided(
         note=(
             "delete an export, file or dependency that no code outside tests"
@@ -376,10 +376,10 @@ def with_names(
     *,
     items: Mapping[str, Mapping[str, Sequence[str]]],
 ) -> Mapping[str, JsonValue]:
-    return FrozenOrderedDict({
+    return FrozenOrderedDict.of({
         **workspaces,
         **{
-            workspace: FrozenOrderedDict({
+            workspace: FrozenOrderedDict.of({
                 **covering(workspaces, workspace=workspace),
                 **{key: FrozenList(names) for key, names in ignores.items()},
             })
@@ -393,7 +393,7 @@ def ignored(
     *,
     exceptions: Exceptions,
 ) -> Mapping[str, JsonValue]:
-    return FrozenOrderedDict({
+    return FrozenOrderedDict.of({
         **config.table,
         "ignore": FrozenList((*config.fields.ignore, *excepted(exceptions))),
     })
@@ -414,7 +414,7 @@ def tests_config(
         return Ok(config)
     if WORKSPACES in config:
         return Ok(
-            FrozenOrderedDict({
+            FrozenOrderedDict.of({
                 **config,
                 WORKSPACES: with_names(
                     json_table(config.get(WORKSPACES)),
@@ -423,7 +423,7 @@ def tests_config(
             }),
         )
     root = (
-        FrozenOrderedDict({ENTRY: config.get(ENTRY)})
+        FrozenOrderedDict.of({ENTRY: config.get(ENTRY)})
         if ENTRY in config
         else EMPTY_MAPPING
     )
@@ -432,9 +432,9 @@ def tests_config(
     )
     return Ok(
         rest
-        | FrozenOrderedDict({
+        | FrozenOrderedDict.of({
             WORKSPACES: with_names(
-                FrozenOrderedDict({ROOT: root}),
+                FrozenOrderedDict.of({ROOT: root}),
                 items=items,
             ),
         }),
@@ -456,16 +456,16 @@ def declared_entries(
 ) -> Mapping[str, JsonValue]:
     workspaces = config.workspaces
     root = workspaces.get(ROOT, WorkspaceFields())
-    return FrozenOrderedDict({
+    return FrozenOrderedDict.of({
         **{
-            pattern: FrozenOrderedDict({ENTRY: FrozenList()})
+            pattern: FrozenOrderedDict.of({ENTRY: FrozenList()})
             for pattern in listed(manifest)
         },
         **{
-            name: FrozenOrderedDict({ENTRY: workspace.entry})
+            name: FrozenOrderedDict.of({ENTRY: workspace.entry})
             for name, workspace in workspaces.items()
         },
-        ROOT: FrozenOrderedDict({ENTRY: config.entry + root.entry}),
+        ROOT: FrozenOrderedDict.of({ENTRY: config.entry + root.entry}),
     })
 
 
@@ -485,7 +485,7 @@ def production_config(
         return Err(manifest.error)
     config = found.value
     return Ok(
-        FrozenOrderedDict({
+        FrozenOrderedDict.of({
             **{
                 key: value
                 for key, value in ignored(config, exceptions=exceptions).items()
@@ -547,16 +547,16 @@ def with_fallback_stryker(
 ) -> Mapping[str, JsonValue]:
     if not paths:
         return config
-    plugin: JsonValue = FrozenOrderedDict({"config": FrozenList(paths)})
+    plugin: JsonValue = FrozenOrderedDict.of({"config": FrozenList(paths)})
     if WORKSPACES not in config:
-        return FrozenOrderedDict({**config, "stryker": plugin})
+        return FrozenOrderedDict.of({**config, "stryker": plugin})
     workspaces = json_table(config.get(WORKSPACES))
     root = json_table(workspaces.get(ROOT))
-    return FrozenOrderedDict({
+    return FrozenOrderedDict.of({
         **config,
-        WORKSPACES: FrozenOrderedDict({
+        WORKSPACES: FrozenOrderedDict.of({
             **workspaces,
-            ROOT: FrozenOrderedDict({**root, "stryker": plugin}),
+            ROOT: FrozenOrderedDict.of({**root, "stryker": plugin}),
         }),
     })
 
@@ -591,7 +591,7 @@ def run(
     return Ok(
         Outcome(
             lines=FrozenList((written,)),
-            writes=FrozenOrderedDict({written: dumps(config, default=dict)}),
+            writes=FrozenOrderedDict.of({written: dumps(config, default=dict)}),
         ),
     )
 

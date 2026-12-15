@@ -36,7 +36,7 @@ def failed(*places: str, why: str = "comment") -> FrozenList[str]:
 
 def test_a_rust_doc_comment_fails() -> None:
     text = "/// Public.\npub fn a() {}\n"
-    assert checked(FrozenOrderedDict({"src/lib.rs": text})) == failed(
+    assert checked(FrozenOrderedDict.of({"src/lib.rs": text})) == failed(
         "src/lib.rs:1",
         why="doc comment",
     )
@@ -44,7 +44,7 @@ def test_a_rust_doc_comment_fails() -> None:
 
 def test_an_inner_doc_comment_atop_a_library_root_fails() -> None:
     text = "//! The crate.\n\npub fn a() {}\n"
-    assert checked(FrozenOrderedDict({"src/lib.rs": text})) == failed(
+    assert checked(FrozenOrderedDict.of({"src/lib.rs": text})) == failed(
         "src/lib.rs:1",
         why="doc comment",
     )
@@ -67,7 +67,7 @@ SAFE: Final = (
 
 
 def test_a_safety_comment_passes_only_directly_before_an_unsafe_block() -> None:
-    assert checked(FrozenOrderedDict({"a.rs": SAFE})) == failed(
+    assert checked(FrozenOrderedDict.of({"a.rs": SAFE})) == failed(
         "a.rs:7",
         "a.rs:9",
         "a.rs:10",
@@ -79,7 +79,7 @@ HEADER: Final = "// SPDX-License-Identifier: MIT\n// Copyright 2026 Someone\n"
 
 def test_a_licence_header_further_down_fails() -> None:
     text = "fn f() {}\n" + HEADER
-    assert checked(FrozenOrderedDict({"a.rs": text})) == failed(
+    assert checked(FrozenOrderedDict.of({"a.rs": text})) == failed(
         "a.rs:2",
         "a.rs:3",
     )
@@ -87,7 +87,7 @@ def test_a_licence_header_further_down_fails() -> None:
 
 def test_a_licence_naming_comment_after_the_first_block_fails() -> None:
     text = "// note\n\n" + HEADER
-    assert checked(FrozenOrderedDict({"a.rs": text})) == failed(
+    assert checked(FrozenOrderedDict.of({"a.rs": text})) == failed(
         "a.rs:1",
         "a.rs:3",
         "a.rs:4",
@@ -96,12 +96,14 @@ def test_a_licence_naming_comment_after_the_first_block_fails() -> None:
 
 def test_an_attribute_inside_a_rust_comment_is_reported_once() -> None:
     text = "fn f() {}\n// #[allow(x)] was here\n"
-    assert checked(FrozenOrderedDict({"a.rs": text})) == failed("a.rs:2")
+    assert checked(FrozenOrderedDict.of({"a.rs": text})) == failed("a.rs:2")
 
 
 def test_an_attribute_inside_a_rust_string_is_not_reported() -> None:
     text = 'const A: &str = "#[allow(x)]";\n'
-    assert checked(FrozenOrderedDict({"a.rs": text})) == ("All checks passed",)
+    assert checked(FrozenOrderedDict.of({"a.rs": text})) == (
+        "All checks passed",
+    )
 
 
 @pytest.mark.parametrize(
@@ -116,7 +118,7 @@ def test_a_comment_fails_by_file_and_line_with_the_fix(
     text: str,
     why: str,
 ) -> None:
-    assert checked(FrozenOrderedDict({file: text})) == failed(
+    assert checked(FrozenOrderedDict.of({file: text})) == failed(
         f"{file}:2",
         why=why,
     )
@@ -130,17 +132,19 @@ def test_a_comment_fails_by_file_and_line_with_the_fix(
     )),
 )
 def test_a_comment_marker_inside_a_literal_passes(text: str) -> None:
-    assert checked(FrozenOrderedDict({"a.rs": text})) == ("All checks passed",)
+    assert checked(FrozenOrderedDict.of({"a.rs": text})) == (
+        "All checks passed",
+    )
 
 
 def test_a_licence_header_passes() -> None:
-    assert checked(FrozenOrderedDict({"a.rs": HEADER + "fn f() {}\n"})) == (
+    assert checked(FrozenOrderedDict.of({"a.rs": HEADER + "fn f() {}\n"})) == (
         "All checks passed",
     )
 
 
 def test_a_comment_exception_is_a_known_rule() -> None:
-    texts = FrozenOrderedDict({
+    texts = FrozenOrderedDict.of({
         "exceptions.toml": entry("a.rs", rule="comment"),
         "a.rs": "// x\n",
     })

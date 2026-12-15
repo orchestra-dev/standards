@@ -20,7 +20,7 @@ lazy from checks.base.ast_grep import Match
 
 E2E_RUNS: Final = 8
 STARTS_OWN_PROGRAM: Final = "starts-own-program"
-E2E_KEYS: Final = FrozenOrderedSet(("path",))
+E2E_KEYS: Final = FrozenOrderedSet[str](("path",))
 
 
 @final

@@ -31,13 +31,13 @@ checks = ["workflows", "doc-links", "glossary", "markdown", "mode", "parts", "sk
 name = "typescript-fixtures"
 command = ["uv", "run", "--frozen", "-q", "--project", "packages/typescript", "python", "-m", "pytest", "-q", "packages/typescript/tests/test_typescript_fixtures.py"]
 tools = ["NODE", "AST_GREP"]
-paths = ["packages/typescript", "packages/testkit", "checks", "pyproject.toml", "uv.lock", "tools.env"]
+paths = ["packages/typescript", "packages/testkit", "packages/python/pyproject.toml", "packages/rust/pyproject.toml", "checks", "pyproject.toml", "uv.lock", "tools.env"]
 
 [[check]]
 name = "workflow-fixtures"
 command = ["uv", "run", "--frozen", "-q", "--all-packages", "--project", "checks", "python", "-m", "pytest", "-q", "checks/tests/test_workflow_fixtures.py"]
 tools = ["ACTIONLINT", "SHELLCHECK"]
-paths = ["checks", "packages/testkit", "pyproject.toml", "packages/python/pyproject.toml", "packages/rust/pyproject.toml", "packages/typescript/pyproject.toml", "uv.lock", "tools.env"]
+paths = ["checks", "packages/testkit", "pyproject.toml", "packages/python", "packages/rust/pyproject.toml", "packages/typescript/pyproject.toml", "uv.lock", "tools.env"]
 
 [[e2e]]
 path = "checks/tests/test_workflow_fixtures.py"

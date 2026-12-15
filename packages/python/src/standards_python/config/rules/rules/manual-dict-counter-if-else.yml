@@ -1,8 +1,8 @@
 id: manual-dict-counter-if-else
 language: python
 severity: error
-message: "Manual dict counter - count in one expression, `FrozenOrderedDict(Counter(iterable))`"
-note: "count in one expression: `FrozenOrderedDict(Counter(words))`"
+message: "Manual dict counter - count in one expression, `FrozenOrderedDict.of(Counter(iterable))`"
+note: "count in one expression: `FrozenOrderedDict.of(Counter(words))`"
 metadata:
   category: banned
   topic: collections

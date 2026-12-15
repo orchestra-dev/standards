@@ -5,7 +5,7 @@ from checks.base.pins import PinName, Pins
 from std.collections import FrozenOrderedDict, FrozenOrderedSet
 from std.record import record
 
-LOCKED: Final[FrozenOrderedDict[str, PinName]] = FrozenOrderedDict({
+LOCKED: Final[FrozenOrderedDict[str, PinName]] = FrozenOrderedDict.of({
     "@cloudflare/oxlint-config": "CLOUDFLARE_OXLINT_CONFIG",
     "@effect/tsgo": "EFFECT_TSGO",
     "knip": "KNIP",

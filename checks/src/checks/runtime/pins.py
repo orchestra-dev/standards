@@ -29,8 +29,8 @@ RUNTIME: Final = FrozenList((
 
 
 def decode_pins(text: str) -> Result[Pins, Malformed]:
-    pins = decode_env(text, schema=Pins)
-    named = decode_env(text, schema=Mapping[PinName, str])
+    pins = decode_env(text, Pins)
+    named = decode_env(text, Mapping[PinName, str])
     match named if isinstance(pins, Ok) else pins:
         case Err(Malformed(message=message)):
             fix = "pin each tool of the standards on its own NAME=version line"
@@ -107,4 +107,4 @@ def interpreter(shell: Shell, *, pins: Pins) -> str | None:
 
 
 def selected(pins: Pins) -> FrozenOrderedDict[str, str]:
-    return FrozenOrderedDict({"UV_PYTHON": pins.PYTHON})
+    return FrozenOrderedDict.of({"UV_PYTHON": pins.PYTHON})

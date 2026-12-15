@@ -47,7 +47,7 @@ def checked(
 
 
 def inputs(markdown: str = "", svg: str = "<svg/>") -> Mapping[str, str]:
-    return FrozenOrderedDict({
+    return FrozenOrderedDict.of({
         "GLOSSARY.md": GLOSSARY,
         "docs/guide.md": markdown,
         "docs/figure.svg": svg,
@@ -131,7 +131,7 @@ def test_svg_locations_follow_multiline_tags() -> None:
 
 
 def test_a_shared_glossary_checks_only_the_docs_its_part_owns() -> None:
-    repository = FrozenOrderedDict({
+    repository = FrozenOrderedDict.of({
         "GLOSSARY.md": GLOSSARY,
         "README.md": "# Factory",
         "docs/guide.md": "# Factory",
@@ -154,7 +154,7 @@ def test_a_shared_glossary_checks_only_the_docs_its_part_owns() -> None:
 
 def test_a_folder_glossary_without_a_gate_governs_its_documents() -> None:
     files = ("GLOSSARY.md", "docs/GLOSSARY.md", "docs/a.md")
-    repository = FrozenOrderedDict({
+    repository = FrozenOrderedDict.of({
         "GLOSSARY.md": "## Shell\n",
         "docs/GLOSSARY.md": GLOSSARY,
         "docs/a.md": "# Factory",
@@ -173,7 +173,7 @@ def test_a_folder_glossary_without_a_gate_governs_its_documents() -> None:
 
 def test_a_document_outside_every_part_is_checked_once() -> None:
     files = ("GLOSSARY.md", "README.md", "one/a.md", "two/b.md")
-    repository = FrozenOrderedDict({
+    repository = FrozenOrderedDict.of({
         "GLOSSARY.md": GLOSSARY,
         "README.md": "# Factory",
         "one/a.md": "x",
@@ -218,7 +218,7 @@ def flagged(
     glossary: str = TERMS,
     name: str = "doc.md",
 ) -> FrozenList[str]:
-    texts = FrozenOrderedDict({"GLOSSARY.md": glossary, name: markdown})
+    texts = FrozenOrderedDict.of({"GLOSSARY.md": glossary, name: markdown})
     return checked("", texts, files=("GLOSSARY.md", name)).lines
 
 
@@ -311,7 +311,7 @@ def test_an_avoid_line_outside_the_glossary_is_checked() -> None:
 
 def test_docs_pass_without_a_glossary_or_without_avoided_terms() -> None:
     files = ("docs/guide.md",)
-    texts = FrozenOrderedDict({"docs/guide.md": "x"})
+    texts = FrozenOrderedDict.of({"docs/guide.md": "x"})
     assert FrozenList(map(str, documents(scope_of(files, prefix="")))) == ()
     assert checked("", texts, files=files).lines == ("All checks passed",)
     assert flagged("A factory.", "## Core\n") == ("All checks passed",)

@@ -7,9 +7,26 @@ from pathlib import Path
 from typing import Final, Protocol, assert_never, final
 lazy from collections.abc import Callable, Mapping, Sequence
 
+from librarian.core.collection import Miscollected
+from librarian.core.declarations import Misdeclared
+from librarian.core.dependencies import (
+    DependencyBehind,
+    DependencyUnindexed,
+    Reinstalled,
+)
+from librarian.core.keys import (
+    IndexBehind,
+    IndexerMissing,
+    InterpreterLags,
+    NoIndex,
+    Unlocked,
+)
+from librarian.core.packages import DuplicatePackage
+from librarian.core.tree import InvalidPath
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.record import record
 from std.result import Err, Ok, Result
+lazy from librarian.core.keys import KeyingRefused
 
 from checks.base.values import (
     Failed,
@@ -74,7 +91,12 @@ from checks.plan.verdicts import explained, verdict_of
 from checks.runtime import durations, measurements, notes, pool, process
 from checks.runtime.budget import OverBudgetError, bounded
 from checks.runtime.git import repository, resolved, top, tracks_modes
-from checks.runtime.keying import context_of, declared, project_of
+from checks.runtime.keying import (
+    context_of,
+    declared,
+    project_of,
+    test_inputs_of,
+)
 from checks.runtime.mutation import plan_mutations
 from checks.runtime.stream import Indexing, RunResult, check_line, emit
 from checks.runtime.units import (
@@ -139,10 +161,27 @@ def unverifiable(project: str) -> str:
     )
 
 
-def unopened(project: str, *, failed: object) -> str:
+def unopened(project: str, *, failed: KeyingRefused) -> str:
+    match failed:
+        case InvalidPath() | DuplicatePackage():
+            fix = "repair the path or package librarian names"
+        case IndexBehind() | DependencyBehind():
+            fix = "let librarian reindex the files it names"
+        case NoIndex() | IndexerMissing() | DependencyUnindexed():
+            fix = (
+                "build the pinned indexes for the checkout and its dependencies"
+            )
+        case Unlocked() | Reinstalled() | InterpreterLags():
+            fix = "sync the environment with the lock"
+        case Miscollected():
+            fix = "correct the pytest collection settings"
+        case Misdeclared():
+            fix = "correct the [tool.librarian] entry it names"
+        case _:
+            assert_never(failed)
     return (
-        f"librarian could not key {project}: {failed}; fix: repair the path"
-        " or package librarian names, then run the checks again"
+        f"librarian could not key {project}: {failed}; fix: {fix},"
+        " then run the checks again"
     )
 
 
@@ -164,6 +203,7 @@ class Session:
     declared: Declared
     repo: Result[Repository, GitFailure]
     durations: Path
+    test_inputs: str | None = None
 
 
 @final
@@ -271,6 +311,7 @@ def checking_of(check: Check, *, session: Session, language: str) -> Checking:
         ),
         outside=outside is not None,
         side=check.side,
+        test_inputs=session.test_inputs if check.name == "test" else None,
     )
 
 
@@ -522,7 +563,7 @@ def pinned_command(
     path = pinned.get("PATH", "")
     env = (
         pinned
-        | FrozenOrderedDict({"PATH": f"{host.interpreter}{pathsep}{path}"})
+        | FrozenOrderedDict.of({"PATH": f"{host.interpreter}{pathsep}{path}"})
         if host.interpreter
         else pinned
     )
@@ -610,6 +651,18 @@ def result(
     )
 
 
+def changed_inputs(run: Run, *, expected: str | None) -> str | None:
+    if expected is None:
+        return None
+    match test_inputs_of(run):
+        case Err(error):
+            return error
+        case Ok(actual) if actual != expected:
+            return "declared test inputs changed during the run; fix: restore them and rerun"
+        case _:
+            return None
+
+
 def remembered(
     session: Session,
     *,
@@ -624,6 +677,11 @@ def remembered(
     )
     if library is None or isinstance(repo, Err) or not ran_units:
         return state
+    if message := changed_inputs(
+        session.run, expected=reached.checking.test_inputs
+    ):
+        _ = session.host.tell(f"{message}\n")
+        return replace(state, errors=state.errors + FrozenList((message,)))
     started = session.host.clock()
     found = refreshed(library)
     indexing = indexed(session, before=state.indexing, started=started)
@@ -1265,18 +1323,35 @@ def initial(
 def run(started: Run, *, host: Host, unfetched: Failure | None = None) -> int:
     repo = repository(started.project)
     context = context_of(started)
+    offered = declared(started, context=context)
+    selected = chosen_checks(started.selection, checks=offered.checks)
+    inputs = (
+        test_inputs_of(started)
+        if any(check.name == "test" for check in selected)
+        else Ok(None)
+    )
     session = Session(
         run=started,
         host=host,
-        declared=declared(started, context=context),
+        declared=offered,
         repo=repo,
         durations=durations.location(repo, run=started),
+        test_inputs=inputs.value if isinstance(inputs, Ok) else None,
     )
-    state = initial(
-        session,
-        project=project_of(started, context=context),
-        errors=unread(unfetched, run=started),
-    )
+    project = project_of(started, context=context)
+    errors = unread(unfetched, run=started)
+    if isinstance(inputs, Err):
+        _ = host.tell(f"{inputs.error}\n")
+        return finished(
+            session,
+            state=State(
+                project=project,
+                library=None,
+                units=FrozenOrderedDict(),
+                errors=errors + FrozenList((inputs.error,)),
+            ),
+        )
+    state = initial(session, project=project, errors=errors)
     if started.selection.mode != "verify":
         return finished(session, state=carried(session, state=state))
     return verified(session, state=state)

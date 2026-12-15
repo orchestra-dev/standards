@@ -144,6 +144,6 @@ def test_a_field_callee_binds_its_base_before_the_dot() -> None:
     callee = call.child_by_field_name("function")
     assert callee is not None
     assert (
-        bound_path(callee, bindings=FrozenOrderedDict({"disk": "std::fs"}))
+        bound_path(callee, bindings=FrozenOrderedDict.of({"disk": "std::fs"}))
         == "std::fs.write"
     )

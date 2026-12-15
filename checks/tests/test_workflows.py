@@ -13,7 +13,7 @@ from checks.rules.repository.workflows import actionlint_failed
 from tests.texts import workflows_result, workflows_run
 
 FINDING: Final = dumps(
-    FrozenOrderedDict({
+    FrozenOrderedDict.of({
         "message": 'context "runner" is not allowed here',
         "filepath": ".github/workflows/ci.yml",
         "line": 7,
@@ -67,7 +67,7 @@ def test_a_run_step_finding_is_reported_at_its_file_without_the_path() -> None:
     outcome = workflows_run(
         "",
         load(None),
-        FrozenOrderedDict({ACTION: SCRIPTED}),
+        FrozenOrderedDict.of({ACTION: SCRIPTED}),
     )
     (line, _) = outcome.lines
     assert line.startswith(f"{ACTION}: ")
@@ -81,13 +81,13 @@ def test_a_run_step_finding_is_reported_at_its_file_without_the_path() -> None:
     excepted = workflows_run(
         "",
         load(entry(ACTION, rule="workflows/run")),
-        FrozenOrderedDict({ACTION: SCRIPTED}),
+        FrozenOrderedDict.of({ACTION: SCRIPTED}),
     )
     assert excepted == Outcome(lines=FrozenList(("All checks passed",)))
 
 
 SHELLCHECK: Final = dumps(
-    FrozenOrderedDict({
+    FrozenOrderedDict.of({
         "message": (
             "shellcheck reported issue in this script: SC2086:info:1:6: Double"
             " quote to prevent globbing and word splitting"
@@ -121,7 +121,7 @@ def test_actionlint_fields_are_validated_before_reporting() -> None:
     malformed = FINDING.replace('"line": 7', '"line": "7"')
     found = workflows_result(malformed, load(None))
     assert isinstance(found, Err)
-    assert "ActionlintError in line" in found.error.message
+    assert "ActionlintPayload: line:" in found.error.message
 
 
 def test_clean_actionlint_output_reports_the_stale_workflow_exception() -> None:

@@ -120,7 +120,7 @@ class Pyproject:
 
 COMPANION: Final = "std"
 TEST_SUPPORT: Final = "standards-testkit"
-COMPANION_RULES: Final = FrozenOrderedSet((
+COMPANION_RULES: Final = FrozenOrderedSet[str]((
     "IMM004",
     "IMM005",
     "IMM006",

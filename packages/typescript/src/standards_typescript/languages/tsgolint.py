@@ -98,11 +98,10 @@ def overlaid(
             return Ok(
                 Overlay(
                     merged_path=PurePosixPath(launch.merged),
-                    merged=decoded_json(merged, schema=MergedConfig)
-                    >> merged_of,
+                    merged=decoded_json(merged, MergedConfig) >> merged_of,
                     original=compiler,
                     included=included,
-                    resolved=decoded_json(resolved, schema=ResolvedConfig)
+                    resolved=decoded_json(resolved, ResolvedConfig)
                     >> resolved_files,
                     cwd=cwd,
                 ),
@@ -125,10 +124,10 @@ def tsgolint(
     stdin: TextIO,
     cwd: str,
 ) -> Steps[int, Malformed]:
-    launch = yield from settled(decoded_json(text, schema=Launch))
+    launch = yield from settled(decoded_json(text, Launch))
     original = str(Path(cwd, COMPILER))
     found = yield from settled(overlaid(launch, original=original, cwd=cwd))
-    headless = decoded_json(stdin.read(), schema=HeadlessPayload) >> headless_of
+    headless = decoded_json(stdin.read(), HeadlessPayload) >> headless_of
     outcome = yield from settled(overlay(found, headless=headless))
     for payload in outcome.lines:
         if status := process.pipe(payload.encode(), launch.binary, *flags):

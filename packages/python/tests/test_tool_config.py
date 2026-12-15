@@ -35,12 +35,12 @@ executionEnvironments = [{ root = "src", pythonVersion = "3.15" }]
     assert decode_json(
         encoded.value,
         schema=dict[str, JsonValue],
-    ) == FrozenOrderedDict({
+    ) == FrozenOrderedDict.of({
         "typeCheckingMode": "recommended",
         "extraPaths": [*extra_paths],
         "reportMissingImports": "error",
         "executionEnvironments": [
-            FrozenOrderedDict({"root": "src", "pythonVersion": "3.15"}),
+            FrozenOrderedDict.of({"root": "src", "pythonVersion": "3.15"}),
         ],
     })
 
@@ -56,7 +56,7 @@ def ruff_ignores(
 
 
 def test_ruff_config_groups_rules_by_path() -> None:
-    texts = FrozenOrderedDict({
+    texts = FrozenOrderedDict.of({
         "exceptions.toml": entry("a.py", rule="E501")
         + entry("b.py", rule="F401")
         + entry("a.py", rule="T201")
@@ -81,7 +81,7 @@ def test_ruff_config_lets_the_companion_skip_its_ruff_rules() -> None:
         skipped=FrozenOrderedSet(("FURB180", "IMM004", "no-dataclass")),
     )
     ignores = ruff(decode_toml(line, schema=RuffTable)).lint
-    assert ignores.extend_per_file_ignores == FrozenOrderedDict({
+    assert ignores.extend_per_file_ignores == FrozenOrderedDict.of({
         **ruff_ignores(EMPTY_MAPPING),
         "**": ("FURB180",),
     })
@@ -103,7 +103,7 @@ def test_ruff_config_gives_test_files_the_test_ignores() -> None:
 
 
 def test_ruff_live_selectors_and_stale_entries_follow_checked_paths() -> None:
-    texts = FrozenOrderedDict({
+    texts = FrozenOrderedDict.of({
         "exceptions.toml": (
             entry("src/**", rule="F")
             + entry("src/a.py", rule="unused-import")
@@ -113,7 +113,7 @@ def test_ruff_live_selectors_and_stale_entries_follow_checked_paths() -> None:
     })
     found = dumps(
         FrozenList((
-            FrozenOrderedDict({
+            FrozenOrderedDict.of({
                 "code": "F401",
                 "name": "unused-import",
                 "message": "unused",
@@ -152,20 +152,20 @@ def test_basedpyright_names_the_standard_it_cannot_read() -> None:
 
 
 def test_ruff_skips_entries_over_a_file_it_could_not_parse() -> None:
-    texts = FrozenOrderedDict({
+    texts = FrozenOrderedDict.of({
         "exceptions.toml": entry("src/**", rule="E501")
         + entry("src/a.py", rule="ALL"),
     })
     found = dumps(
         FrozenList((
-            FrozenOrderedDict({
+            FrozenOrderedDict.of({
                 "code": "F401",
                 "name": "unused-import",
                 "message": "unused",
                 "filename": "/work/src/a.py",
                 "location": None,
             }),
-            FrozenOrderedDict({
+            FrozenOrderedDict.of({
                 "code": "invalid-syntax",
                 "name": None,
                 "message": "bad",

@@ -47,7 +47,7 @@ def producer_environment(
     module = str(Path(__file__).parent.parent.parent)
     current = context.environment.get("PYTHONPATH")
     paths = pathsep.join((module, current)) if current else module
-    return FrozenOrderedDict({
+    return FrozenOrderedDict.of({
         "PYTHONPATH": paths,
         RECORDING_OUTPUT: str(output),
     })
@@ -97,9 +97,7 @@ def recorded_coverage(
     path = witness_of(context, stamp=stamp)
     if not path.is_file():
         return None
-    decoded = decoded_json(
-        path.read_text(encoding="utf-8"), schema=TestRecording
-    )
+    decoded = decoded_json(path.read_text(encoding="utf-8"), TestRecording)
     if (
         not isinstance(decoded, Ok)
         or decoded.value.version != RECORDING_VERSION

@@ -69,7 +69,7 @@ def packaged(tmp_path: Path, **environment: str) -> MetadataPayload:
 
 
 def by_name(found: MetadataPayload) -> Mapping[str, PackagePayload]:
-    return FrozenOrderedDict({
+    return FrozenOrderedDict.of({
         package.name: package for package in found.packages
     })
 
@@ -81,11 +81,13 @@ def test_a_folder_without_a_manifest_is_described_by_nothing(
 
 
 def test_an_unreadable_manifest_is_malformed(tmp_path: Path) -> None:
-    write(tmp_path, files=FrozenOrderedDict({"Cargo.toml": "not toml ["}))
+    write(tmp_path, files=FrozenOrderedDict.of({"Cargo.toml": "not toml ["}))
     assert isinstance(described(str(tmp_path), environment=EMPTY_MAPPING), Err)
     write(
         tmp_path,
-        files=FrozenOrderedDict({"Cargo.toml": "[package]\nversion = '1'\n"}),
+        files=FrozenOrderedDict.of({
+            "Cargo.toml": "[package]\nversion = '1'\n"
+        }),
     )
     found = described(str(tmp_path), environment=EMPTY_MAPPING)
     assert isinstance(found, Err)
@@ -97,7 +99,7 @@ def test_a_lone_package_is_its_own_workspace_with_its_targets(
 ) -> None:
     write(
         tmp_path,
-        files=FrozenOrderedDict({
+        files=FrozenOrderedDict.of({
             "Cargo.toml": '[package]\nname = "solo-crate"\n',
             "src/lib.rs": "",
             "src/main.rs": "",
@@ -170,7 +172,7 @@ def test_a_lone_package_is_its_own_workspace_with_its_targets(
 def test_a_manifest_can_name_and_turn_off_its_targets(tmp_path: Path) -> None:
     write(
         tmp_path,
-        files=FrozenOrderedDict({
+        files=FrozenOrderedDict.of({
             "Cargo.toml": (
                 '[package]\nname = "p"\nautobins = false\nautotests = false\n'
                 'build = "gen.rs"\n[lib]\nname = "core_lib"\npath = "x.rs"\n'
@@ -209,11 +211,13 @@ def test_a_manifest_can_name_and_turn_off_its_targets(tmp_path: Path) -> None:
     )
     write(
         tmp_path,
-        files=FrozenOrderedDict({
+        files=FrozenOrderedDict.of({
             "Cargo.toml": '[package]\nname = "p"\nautolib = false\nbuild = false\n',
         }),
     )
-    write(tmp_path, files=FrozenOrderedDict({"src/lib.rs": "", "build.rs": ""}))
+    write(
+        tmp_path, files=FrozenOrderedDict.of({"src/lib.rs": "", "build.rs": ""})
+    )
     (bare,) = packaged(tmp_path).packages
     assert bare.targets == (
         TargetPayload(
@@ -234,7 +238,7 @@ def test_a_workspace_lists_its_members_with_their_path_dependencies(
 ) -> None:
     write(
         tmp_path,
-        files=FrozenOrderedDict({
+        files=FrozenOrderedDict.of({
             "Cargo.toml": WORKSPACE,
             "crates/app/Cargo.toml": APP,
             "crates/app/cli/extra.rs": "",

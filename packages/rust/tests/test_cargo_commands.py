@@ -22,7 +22,7 @@ CONFIG: Final = "/standards/packages/rust/config/mutants.toml"
 
 
 def test_the_property_tests_run_their_release_cases() -> None:
-    assert FrozenOrderedDict({"PROPTEST_CASES": "1024"}) == PROPTEST_CASES
+    assert FrozenOrderedDict.of({"PROPTEST_CASES": "1024"}) == PROPTEST_CASES
 
 
 def test_the_package_filter_selects_each_package() -> None:
@@ -110,6 +110,6 @@ def test_a_library_is_a_lib_rs_below_a_src_folder() -> None:
 
 def test_sccache_wraps_only_a_plain_build() -> None:
     assert wraps_sccache(FrozenOrderedDict())
-    assert wraps_sccache(FrozenOrderedDict({"CARGO_INCREMENTAL": "0"}))
-    assert not wraps_sccache(FrozenOrderedDict({"CARGO_INCREMENTAL": "1"}))
-    assert not wraps_sccache(FrozenOrderedDict({"RUSTC_WRAPPER": "other"}))
+    assert wraps_sccache(FrozenOrderedDict.of({"CARGO_INCREMENTAL": "0"}))
+    assert not wraps_sccache(FrozenOrderedDict.of({"CARGO_INCREMENTAL": "1"}))
+    assert not wraps_sccache(FrozenOrderedDict.of({"RUSTC_WRAPPER": "other"}))

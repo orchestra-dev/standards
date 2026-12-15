@@ -2,7 +2,7 @@ id: manual-bool-str-parse
 language: python
 severity: error
 message: "`if s == 'true': ... elif s == 'false': ...` - use `{'true': True, 'false': False}.get(s)`"
-note: "look the text up in a constant mapping: `FLAGS.get(text)` with `FLAGS = FrozenOrderedDict({\"true\": True, \"false\": False})`"
+note: "look the text up in a constant mapping: `FLAGS.get(text)` with `FLAGS = FrozenOrderedDict.of({\"true\": True, \"false\": False})`"
 metadata:
   category: banned
   topic: text

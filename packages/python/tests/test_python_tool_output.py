@@ -53,7 +53,7 @@ STALE: Final = Outcome(
 def element(tag: str, *children: XmlElement, **attributes: str) -> XmlElement:
     return XmlElement(
         tag=tag,
-        attributes=FrozenOrderedDict(attributes),
+        attributes=FrozenOrderedDict.of(attributes),
         children=FrozenList(children),
     )
 
@@ -98,12 +98,12 @@ def test_a_ruff_finding_without_a_code_or_location_is_a_syntax_error() -> None:
 def test_ruff_findings_decode_the_json_report() -> None:
     report = dumps(
         FrozenList((
-            FrozenOrderedDict({
+            FrozenOrderedDict.of({
                 "code": "E501",
                 "name": "line-too-long",
                 "message": "line too long",
                 "filename": "/work/a.py",
-                "location": FrozenOrderedDict({"row": 3}),
+                "location": FrozenOrderedDict.of({"row": 3}),
             }),
         )),
         default=dict,
@@ -151,7 +151,7 @@ def test_a_diagnostic_line_counts_from_one() -> None:
 
 
 def diagnostic(severity: str, **fields: object) -> Mapping[str, object]:
-    return FrozenOrderedDict({
+    return FrozenOrderedDict.of({
         "file": "/work/src/a.py",
         "severity": severity,
         "message": "wrong type",
@@ -161,13 +161,13 @@ def diagnostic(severity: str, **fields: object) -> Mapping[str, object]:
 
 def test_type_findings_keep_errors_and_warnings_with_their_rule() -> None:
     report = dumps(
-        FrozenOrderedDict({
+        FrozenOrderedDict.of({
             "generalDiagnostics": FrozenList((
                 diagnostic(
                     "error",
                     rule="reportArgumentType",
-                    range=FrozenOrderedDict({
-                        "start": FrozenOrderedDict({"line": 2}),
+                    range=FrozenOrderedDict.of({
+                        "start": FrozenOrderedDict.of({"line": 2}),
                     }),
                 ),
                 diagnostic("warning"),

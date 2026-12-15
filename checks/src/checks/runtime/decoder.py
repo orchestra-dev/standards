@@ -16,18 +16,9 @@ CORE_BOOL: Final = re.compile(r"^(?:true|True|TRUE|false|False|FALSE)$")
 ENV_LINE: Final = re.compile(r"^([A-Z_]+)=(.*)$", MULTILINE)
 
 
-class Reader(Protocol):
-    def __call__[T](
-        self,
-        text: str,
-        *,
-        schema: type[T],
-    ) -> Result[T, Malformed]: ...
-
-
-def decode_env[T](text: str, *, schema: type[T]) -> Result[T, Malformed]:
+def decode_env[T](text: str, schema: type[T], /) -> Result[T, Malformed]:
     lines = FrozenOrderedDict(ENV_LINE.findall(text))
-    return decoded_json(dumps(lines, default=dict), schema=schema)
+    return decoded_json(dumps(lines, default=dict), schema)
 
 
 type YamlLoad = Callable[[str, type[yaml.SafeLoader]], object]
@@ -79,16 +70,16 @@ def _yaml_contents(load: YamlLoad, *, text: str) -> object:
     return load(text, _yaml_loader())
 
 
-def decode_yaml[T](text: str, *, schema: type[T]) -> Result[T, Malformed]:
+def decode_yaml[T](text: str, schema: type[T], /) -> Result[T, Malformed]:
     try:
         contents = _yaml_contents(yaml.load, text=text)
     except yaml.YAMLError:
         return Err(Malformed(message="Invalid YAML"))
-    return validated(contents, schema=schema)
+    return validated(contents, schema)
 
 
-def decode_data[T](text: str, *, schema: type[T]) -> Result[T, Malformed]:
-    parsed = decoded_json(text, schema=Mapping[str, JsonValue])
+def decode_data[T](text: str, schema: type[T], /) -> Result[T, Malformed]:
+    parsed = decoded_json(text, Mapping[str, JsonValue])
     if isinstance(parsed, Err):
         return Err(parsed.error)
-    return validated(parsed.value, schema=schema)
+    return validated(parsed.value, schema)

@@ -1,6 +1,6 @@
 from collections.abc import Mapping, Sequence
 from pathlib import PurePosixPath
-from typing import Final, Literal, NotRequired, TypedDict, final
+from typing import Final, Literal, NotRequired, TypedDict
 lazy from collections.abc import Iterator
 
 from checks.base.globs import parse_glob
@@ -9,7 +9,6 @@ from checks.base.values import posix
 from checks.runtime import schemas
 from std.collections import FrozenList, FrozenOrderedDict
 from std.decode import validated
-from std.record import record
 from std.result import Err, Ok, Result, collected
 from std.schema import JsonValue, Malformed, TomlValue
 lazy from checks.runtime.schemas import Decode, Decoders
@@ -21,6 +20,10 @@ from standards_rust.rules.cargo import (
     Artifact,
     CargoRecord,
     CompilerMessage,
+    Diagnostic,
+    DiagnosticCode,
+    DiagnosticSpan,
+    DiagnosticTarget,
     StandardsMetadata,
 )
 from standards_rust.rules.clippy import (
@@ -55,6 +58,7 @@ from standards_rust.rules.evidence import (
     Mutant,
     MutationReport,
     NextestList,
+    Position,
     Span,
     Summary,
     TestSuite,
@@ -408,30 +412,22 @@ def nextest_config(document: NextestDocument) -> NextestConfig:
     )
 
 
-@final
-@record
-class RustdocSpan:
-    filename: str = "?"
-    begin: Sequence[JsonValue] = ()
+class RustdocSpan(TypedDict, total=False, extra_items=JsonValue):
+    filename: str
+    begin: Sequence[JsonValue]
 
 
-@final
-@record
-class RustdocPath:
-    path: Sequence[JsonValue] = ()
+class RustdocPath(TypedDict, total=False, extra_items=JsonValue):
+    path: Sequence[JsonValue]
 
 
-@final
-@record
-class TypeOwner:
-    generics: JsonValue = None
+class TypeOwner(TypedDict, total=False, extra_items=JsonValue):
+    generics: JsonValue
 
 
-@final
-@record
-class TypeAlias:
-    generics: JsonValue = None
-    type: JsonValue = None
+class TypeAlias(TypedDict, total=False, extra_items=JsonValue):
+    generics: JsonValue
+    type: JsonValue
 
 
 class TraitReference(TypedDict, total=False, extra_items=JsonValue):
@@ -448,56 +444,52 @@ class ObjectPayload(TypedDict, extra_items=JsonValue):
     traits: Sequence[BoundPayload]
 
 
-@final
-@record
-class ImplementationPayload:
-    generics: JsonValue = None
-    trait: TraitReference | None = None
-    items: Sequence[int | str] = ()
-    is_synthetic: bool = False
-    blanket_impl: JsonValue = None
+class ImplementationPayload(TypedDict, total=False, extra_items=JsonValue):
+    generics: JsonValue
+    trait: TraitReference | None
+    items: Sequence[int | str]
+    is_synthetic: bool
+    blanket_impl: JsonValue
 
 
-@final
-@record
-class Signature:
-    inputs: JsonValue = None
+class Signature(TypedDict, total=False, extra_items=JsonValue):
+    inputs: JsonValue
 
 
-@final
-@record
-class FunctionHeader:
-    is_async: bool = False
+class FunctionHeader(TypedDict, total=False, extra_items=JsonValue):
+    is_async: bool
 
 
-@final
-@record
-class Function:
-    generics: JsonValue = None
-    sig: Signature = Signature()
-    header: FunctionHeader = FunctionHeader()
+class Function(TypedDict, total=False, extra_items=JsonValue):
+    generics: JsonValue
+    sig: Signature
+    header: FunctionHeader
 
 
-@final
-@record
-class RustdocInner:
-    function: Function = Function()
-    struct_field: JsonValue = None
-    struct: TypeOwner = TypeOwner()
-    enum: TypeOwner = TypeOwner()
-    union: TypeOwner = TypeOwner()
-    trait: TypeOwner = TypeOwner()
-    type_alias: TypeAlias = TypeAlias()
-    impl: ImplementationPayload = ImplementationPayload()
+class RustdocInner(TypedDict, total=False, extra_items=JsonValue):
+    function: Function
+    struct_field: JsonValue
+    struct: TypeOwner
+    enum: TypeOwner
+    union: TypeOwner
+    trait: TypeOwner
+    type_alias: TypeAlias
+    impl: ImplementationPayload
 
 
-@final
-@record
-class RustdocItem:
+class RustdocItem(TypedDict, extra_items=JsonValue):
     crate_id: int
     inner: RustdocInner
-    name: str | None = None
-    span: RustdocSpan | None = None
+    name: NotRequired[str | None]
+    span: NotRequired[RustdocSpan | None]
+
+
+class RustdocEnvelopePayload(TypedDict, total=False, extra_items=JsonValue):
+    format_version: int | None
+
+
+def rustdoc_envelope(payload: RustdocEnvelopePayload) -> RustdocEnvelope:
+    return RustdocEnvelope(format_version=payload.get("format_version"))
 
 
 class RustdocPayload(TypedDict, extra_items=JsonValue):
@@ -535,36 +527,56 @@ def effects(node: JsonValue) -> Iterator[Result[Effect, Malformed]]:
         return
     match node:
         case {"dyn_trait": payload}:
-            yield validated(payload, schema=ObjectPayload) >> trait_object
+            yield validated(payload, ObjectPayload) >> trait_object
         case {"function_pointer": _}:
             yield Ok(FunctionPointer())
         case fields:
             if "trait_bound" in fields:
                 bound = fields.get("trait_bound")
-                yield validated(bound, schema=BoundPayload) >> trait_bound
+                yield validated(bound, BoundPayload) >> trait_bound
             for value in fields.values():
                 yield from effects(value)
 
 
 def item_parts(inner: RustdocInner) -> Iterator[JsonValue]:
-    yield inner.function.sig.inputs
-    yield inner.function.generics
-    yield inner.struct_field
-    for owner in (inner.struct, inner.enum, inner.union, inner.trait):
-        yield owner.generics
-    yield inner.type_alias.generics
-    yield inner.type_alias.type
-    yield inner.impl.generics
-    if inner.impl.trait is not None:
-        yield inner.impl.trait.get("args")
+    function = inner.get("function", Function())
+    signature = function.get("sig", Signature())
+    yield signature.get("inputs")
+    yield function.get("generics")
+    yield inner.get("struct_field")
+    owners = (
+        inner.get("struct"),
+        inner.get("enum"),
+        inner.get("union"),
+        inner.get("trait"),
+    )
+    yield from (owner.get("generics") for owner in owners if owner is not None)
+    alias = inner.get("type_alias", TypeAlias())
+    yield alias.get("generics")
+    yield alias.get("type")
+    impl = inner.get("impl", ImplementationPayload())
+    yield impl.get("generics")
+    trait = impl.get("trait")
+    if trait is not None:
+        yield trait.get("args")
 
 
 def implementation(payload: ImplementationPayload) -> Implementation:
+    trait = payload.get("trait")
     return Implementation(
-        trait=reference(payload.trait) if payload.trait is not None else None,
-        items=FrozenList(ItemId(text=str(member)) for member in payload.items),
-        skipped=payload.is_synthetic or payload.blanket_impl is not None,
+        trait=reference(trait) if trait is not None else None,
+        items=FrozenList(
+            ItemId(text=str(member)) for member in payload.get("items", ())
+        ),
+        skipped=payload.get("is_synthetic", False)
+        or payload.get("blanket_impl") is not None,
     )
+
+
+def is_async(inner: RustdocInner) -> bool:
+    function = inner.get("function", Function())
+    header = function.get("header", FunctionHeader())
+    return header.get("is_async", False)
 
 
 def documented_item(
@@ -572,25 +584,28 @@ def documented_item(
     *,
     item: RustdocItem,
 ) -> Result[tuple[ItemId, DocumentedItem], Malformed]:
+    inner = item.get("inner")
     found = collected(
-        effect for part in item_parts(item.inner) for effect in effects(part)
+        effect for part in item_parts(inner) for effect in effects(part)
     )
     if isinstance(found, Err):
         return Err(found.error)
-    span = item.span or RustdocSpan()
-    line = next(iter(span.begin), None)
+    span = item.get("span") or RustdocSpan()
+    line = next(iter(span.get("begin", ())), None)
     return Ok((
         ItemId(text=key),
         DocumentedItem(
-            crate_id=item.crate_id,
-            implementation=implementation(item.inner.impl),
+            crate_id=item.get("crate_id"),
+            implementation=implementation(
+                inner.get("impl", ImplementationPayload()),
+            ),
             item=Item(
-                name=item.name or "impl",
-                path=PurePosixPath(span.filename),
+                name=item.get("name") or "impl",
+                path=PurePosixPath(span.get("filename", "?")),
                 line=line
                 if isinstance(line, int) and not isinstance(line, bool)
                 else 0,
-                async_function=item.inner.function.header.is_async,
+                async_function=is_async(inner),
                 effects=found.value,
             ),
         ),
@@ -600,7 +615,7 @@ def documented_item(
 def item_path(entry: RustdocPath) -> RustPath:
     return RustPath(
         segments=FrozenList(
-            part for part in entry.path if isinstance(part, str)
+            part for part in entry.get("path", ()) if isinstance(part, str)
         ),
     )
 
@@ -630,84 +645,129 @@ ImplFields: Final = TypedDict(
     "ImplFields",
     {"for": JsonValue, "items": Sequence[Identifier]},
     total=False,
+    extra_items=JsonValue,
 )
 
 
-@final
-@record
-class PublicInnerPayload:
-    struct: StructInner | None = None
-    union: StructInner | None = None
-    enum: EnumInner | None = None
-    trait: TraitInner | None = None
-    impl: ImplFields | None = None
-    function: JsonValue = None
-    constant: JsonValue = None
-    static: JsonValue = None
-    type_alias: JsonValue = None
-    macro: JsonValue = None
+class StructFields(TypedDict, total=False, extra_items=JsonValue):
+    kind: JsonValue
+    fields: Sequence[Identifier]
 
 
-@final
-@record
-class PublicEntryPayload:
+class EnumFields(TypedDict, total=False, extra_items=JsonValue):
+    variants: Sequence[Identifier]
+
+
+class TraitFields(TypedDict, total=False, extra_items=JsonValue):
+    items: Sequence[Identifier]
+
+
+class PublicSpanFields(TypedDict, total=False, extra_items=JsonValue):
+    filename: str
+    begin: Sequence[int]
+    end: Sequence[int]
+
+
+class PublicInnerPayload(TypedDict, total=False, extra_items=JsonValue):
+    struct: StructFields | None
+    union: StructFields | None
+    enum: EnumFields | None
+    trait: TraitFields | None
+    impl: ImplFields | None
+    function: JsonValue
+    constant: JsonValue
+    static: JsonValue
+    type_alias: JsonValue
+    macro: JsonValue
+
+
+class PublicEntryPayload(TypedDict, extra_items=JsonValue):
     crate_id: int
     inner: PublicInnerPayload
-    name: str | None = None
-    span: PublicSpan | None = None
-    visibility: JsonValue = None
+    name: NotRequired[str | None]
+    span: NotRequired[PublicSpanFields | None]
+    visibility: NotRequired[JsonValue]
 
 
-@final
-@record
-class PublicPayload:
+class PublicPayload(TypedDict, extra_items=JsonValue):
     index: Mapping[str, PublicEntryPayload]
 
 
 def impl_block(fields: ImplFields) -> ImplBlock:
-    return ImplBlock(target=fields.get("for"), items=fields.get("items", ()))
+    return ImplBlock(
+        target=fields.get("for"),
+        items=FrozenList(fields.get("items", ())),
+    )
+
+
+def struct_inner(fields: StructFields) -> StructInner:
+    return StructInner(
+        kind=fields.get("kind"),
+        fields=FrozenList(fields.get("fields", ())),
+    )
+
+
+def public_span(fields: PublicSpanFields) -> PublicSpan:
+    return PublicSpan(
+        filename=fields.get("filename", "?"),
+        begin=FrozenList(fields.get("begin", ())),
+        end=FrozenList(fields.get("end", ())),
+    )
+
+
+def public_inner(inner: PublicInnerPayload) -> PublicInner:
+    struct, union = inner.get("struct"), inner.get("union")
+    enum, trait, impl = inner.get("enum"), inner.get("trait"), inner.get("impl")
+    return PublicInner(
+        struct=struct_inner(struct) if struct is not None else None,
+        union=struct_inner(union) if union is not None else None,
+        enum=EnumInner(variants=FrozenList(enum.get("variants", ())))
+        if enum is not None
+        else None,
+        trait=TraitInner(items=FrozenList(trait.get("items", ())))
+        if trait is not None
+        else None,
+        impl=impl_block(impl) if impl is not None else None,
+        function=inner.get("function"),
+        constant=inner.get("constant"),
+        static=inner.get("static"),
+        type_alias=inner.get("type_alias"),
+        macro=inner.get("macro"),
+    )
 
 
 def public_entry(payload: PublicEntryPayload) -> PublicEntry:
-    inner = payload.inner
+    span = payload.get("span")
     return PublicEntry(
-        crate_id=payload.crate_id,
-        inner=PublicInner(
-            struct=inner.struct,
-            union=inner.union,
-            enum=inner.enum,
-            trait=inner.trait,
-            impl=impl_block(inner.impl) if inner.impl is not None else None,
-            function=inner.function,
-            constant=inner.constant,
-            static=inner.static,
-            type_alias=inner.type_alias,
-            macro=inner.macro,
-        ),
-        name=payload.name,
-        span=payload.span,
-        visibility=payload.visibility,
+        crate_id=payload.get("crate_id"),
+        inner=public_inner(payload.get("inner")),
+        name=payload.get("name"),
+        span=public_span(span) if span is not None else None,
+        visibility=payload.get("visibility"),
     )
 
 
 def public_document(payload: PublicPayload) -> PublicDocument:
     return PublicDocument(
         index=FrozenOrderedDict(
-            (key, public_entry(entry)) for key, entry in payload.index.items()
+            (key, public_entry(entry))
+            for key, entry in payload.get("index").items()
         ),
     )
 
 
+class FilterMatchFields(TypedDict, extra_items=JsonValue):
+    status: Literal["matches", "mismatch"]
+
+
 ListedTest: Final = TypedDict(
     "ListedTest",
-    {"filter-match": FilterMatch},
+    {"filter-match": FilterMatchFields},
     extra_items=JsonValue,
 )
 
 
-@final
-@record
-class SuitePayload:
+class SuitePayload(TypedDict, extra_items=JsonValue):
     status: str
     testcases: Mapping[str, ListedTest]
 
@@ -719,19 +779,25 @@ NextestListing: Final = TypedDict(
 )
 
 
+def filter_match(case: ListedTest) -> FilterMatch:
+    found = case.get("filter-match")
+    return FilterMatch(status=found.get("status"))
+
+
+def test_suite(suite: SuitePayload) -> TestSuite:
+    return TestSuite(
+        status=suite.get("status"),
+        testcases=FrozenOrderedDict(
+            (name, filter_match(case))
+            for name, case in suite.get("testcases").items()
+        ),
+    )
+
+
 def nextest_list(listing: NextestListing) -> NextestList:
     return NextestList(
         suites=FrozenOrderedDict(
-            (
-                binary,
-                TestSuite(
-                    status=suite.status,
-                    testcases=FrozenOrderedDict(
-                        (name, case.get("filter-match"))
-                        for name, case in suite.testcases.items()
-                    ),
-                ),
-            )
+            (binary, test_suite(suite))
             for binary, suite in listing.get("rust-suites").items()
         ),
     )
@@ -741,11 +807,19 @@ class MutatedFunction(TypedDict, extra_items=JsonValue):
     function_name: str
 
 
+class PositionFields(TypedDict, extra_items=JsonValue):
+    line: int
+
+
+class SpanFields(TypedDict, extra_items=JsonValue):
+    start: PositionFields
+
+
 class MutantPayload(TypedDict, extra_items=JsonValue):
     file: str
     name: str
     package: str
-    span: NotRequired[Span | None]
+    span: NotRequired[SpanFields | None]
     function: NotRequired[MutatedFunction | None]
 
 
@@ -753,17 +827,18 @@ class Mutated(TypedDict, extra_items=JsonValue):
     Mutant: MutantPayload
 
 
-@final
-@record
-class TrialPayload:
+class TrialPayload(TypedDict, extra_items=JsonValue):
     scenario: Literal["Baseline"] | Mutated
     summary: Summary
 
 
-@final
-@record
-class ReportPayload:
+class ReportPayload(TypedDict, extra_items=JsonValue):
     outcomes: Sequence[TrialPayload]
+
+
+def mutant_span(fields: SpanFields) -> Span:
+    start = fields.get("start")
+    return Span(start=Position(line=start.get("line")))
 
 
 def mutant(payload: MutantPayload) -> Mutant:
@@ -772,7 +847,9 @@ def mutant(payload: MutantPayload) -> Mutant:
         file=PurePosixPath(posix(payload.get("file"))),
         name=payload.get("name"),
         package=payload.get("package"),
-        span=payload.get("span"),
+        span=mutant_span(span)
+        if (span := payload.get("span")) is not None
+        else None,
         function=function.get("function_name")
         if function is not None
         else None,
@@ -783,17 +860,91 @@ def mutants(payload: Sequence[MutantPayload]) -> FrozenList[Mutant]:
     return FrozenList(map(mutant, payload))
 
 
+def trial(payload: TrialPayload) -> Trial:
+    scenario = payload.get("scenario")
+    return Trial(
+        mutant=None
+        if scenario == "Baseline"
+        else mutant(scenario.get("Mutant")),
+        summary=payload.get("summary"),
+    )
+
+
 def mutation_report(payload: ReportPayload) -> MutationReport:
     return MutationReport(
-        outcomes=FrozenList(
-            Trial(
-                mutant=None
-                if trial.scenario == "Baseline"
-                else mutant(trial.scenario.get("Mutant")),
-                summary=trial.summary,
-            )
-            for trial in payload.outcomes
-        ),
+        outcomes=FrozenList(map(trial, payload.get("outcomes"))),
+    )
+
+
+class CargoRecordPayload(TypedDict, extra_items=JsonValue):
+    reason: str
+
+
+class ArtifactPayload(TypedDict, extra_items=JsonValue):
+    manifest_path: PurePosixPath
+
+
+class DiagnosticSpanFields(TypedDict, extra_items=JsonValue):
+    file_name: str
+    is_primary: bool
+    line_start: NotRequired[int | None]
+
+
+class DiagnosticCodeFields(TypedDict, extra_items=JsonValue):
+    code: str
+
+
+class DiagnosticFields(TypedDict, extra_items=JsonValue):
+    message: str
+    level: str
+    code: NotRequired[DiagnosticCodeFields | None]
+    spans: NotRequired[Sequence[DiagnosticSpanFields]]
+    rendered: NotRequired[str | None]
+
+
+class DiagnosticTargetFields(TypedDict, extra_items=JsonValue):
+    src_path: PurePosixPath
+
+
+class CompilerMessagePayload(TypedDict, extra_items=JsonValue):
+    target: DiagnosticTargetFields
+    message: DiagnosticFields
+
+
+def cargo_record(payload: CargoRecordPayload) -> CargoRecord:
+    return CargoRecord(reason=payload.get("reason"))
+
+
+def artifact(payload: ArtifactPayload) -> Artifact:
+    return Artifact(manifest_path=payload.get("manifest_path"))
+
+
+def diagnostic_span(fields: DiagnosticSpanFields) -> DiagnosticSpan:
+    return DiagnosticSpan(
+        file_name=fields.get("file_name"),
+        is_primary=fields.get("is_primary"),
+        line_start=fields.get("line_start"),
+    )
+
+
+def diagnostic(fields: DiagnosticFields) -> Diagnostic:
+    code = fields.get("code")
+    return Diagnostic(
+        message=fields.get("message"),
+        level=fields.get("level"),
+        code=DiagnosticCode(code=code.get("code"))
+        if code is not None
+        else None,
+        spans=FrozenList(map(diagnostic_span, fields.get("spans", ()))),
+        rendered=fields.get("rendered"),
+    )
+
+
+def compiler_message(payload: CompilerMessagePayload) -> CompilerMessage:
+    target = payload.get("target")
+    return CompilerMessage(
+        target=DiagnosticTarget(src_path=target.get("src_path")),
+        message=diagnostic(payload.get("message")),
     )
 
 
@@ -903,18 +1054,30 @@ def decode_rustdoc(text: str) -> Result[RustdocDocument, Malformed]:
 DECODERS: Final[Decoders] = schemas.DECODERS | FrozenOrderedDict((
     schemas.declared(
         ARTIFACT,
-        decode=schemas.unconverted("json", payload=Artifact),
+        decode=schemas.payload(
+            "json",
+            payload=ArtifactPayload,
+            into=artifact,
+        ),
     ),
     schemas.declared(CARGO_CONFIG, decode=decode_cargo_config),
     schemas.declared(CARGO_MANIFEST, decode=decode_manifest),
     schemas.declared(
         CARGO_RECORD,
-        decode=schemas.unconverted("json", payload=CargoRecord),
+        decode=schemas.payload(
+            "json",
+            payload=CargoRecordPayload,
+            into=cargo_record,
+        ),
     ),
     schemas.declared(CLIPPY, decode=decode_clippy),
     schemas.declared(
         COMPILER_MESSAGE,
-        decode=schemas.unconverted("json", payload=CompilerMessage),
+        decode=schemas.payload(
+            "json",
+            payload=CompilerMessagePayload,
+            into=compiler_message,
+        ),
     ),
     schemas.declared(
         MUTANTS_CONFIG,
@@ -928,7 +1091,11 @@ DECODERS: Final[Decoders] = schemas.DECODERS | FrozenOrderedDict((
     schemas.declared(PUBLIC_DOCUMENT, decode=decode_public),
     schemas.declared(
         RUSTDOC_ENVELOPE,
-        decode=schemas.unconverted("json", payload=RustdocEnvelope),
+        decode=schemas.payload(
+            "json",
+            payload=RustdocEnvelopePayload,
+            into=rustdoc_envelope,
+        ),
     ),
     schemas.declared(RUSTDOC_DOCUMENT, decode=decode_rustdoc),
 ))

@@ -25,7 +25,7 @@ def kept(imports: str, *, base: str, rule: str = OWN_HOOK_BASE) -> bool:
     return bool(
         from_own_package(
             FrozenList((match,)),
-            sources=FrozenOrderedDict({PATH: text}),
+            sources=FrozenOrderedDict.of({PATH: text}),
         ),
     )
 

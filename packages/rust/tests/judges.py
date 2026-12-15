@@ -131,15 +131,15 @@ def scanned(case: Case, project: Project) -> Outcome:
     )
 
 
-JUDGES: Final = FrozenOrderedDict[str, Judge]({
-    "api": documented,
-    "core": cored,
-    "exceptions": policed,
-    "lint": linted,
-    "rules": scanned,
-    "test": tested,
-    "unused-public": unused,
-})
+JUDGES: Final = FrozenOrderedDict[str, Judge]((
+    ("api", documented),
+    ("core", cored),
+    ("exceptions", policed),
+    ("lint", linted),
+    ("rules", scanned),
+    ("test", tested),
+    ("unused-public", unused),
+))
 
 
 def judged(case: Case, project: Project) -> Outcome:
