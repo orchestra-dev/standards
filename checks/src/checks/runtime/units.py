@@ -192,10 +192,12 @@ class Unnamed:
 type Unkeyed = Unknown | Unnamed
 
 
-def outcome_environment(environment: Mapping[str, str]) -> Mapping[str, str]:
+def outcome_environment(
+    environment: OrderedMapping[str, str],
+) -> OrderedMapping[str, str]:
     scoped = (OUTCOME_SCOPE, OUTCOME_REVISION)
     if not any(name in environment or name in environ for name in scoped):
-        return environ
+        return FrozenOrderedDict.of(environ)
     inherited = FrozenOrderedDict(
         (name, value) for name, value in environ.items() if name not in scoped
     )
@@ -211,7 +213,7 @@ def opened(
     project: Path,
     *,
     root: Path,
-    environment: Mapping[str, str] | None = None,
+    environment: OrderedMapping[str, str] | None = None,
 ) -> Opened | NoLibrarian | KeyingRefused:
     supplied = (
         outcome_environment(environment) if environment is not None else None

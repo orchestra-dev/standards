@@ -5,11 +5,11 @@ from pathlib import Path
 from re import fullmatch
 from sys import stdout
 from typing import Final, final
-lazy from collections.abc import Sequence
 
 from pydantic import TypeAdapter, ValidationError
 from std.collections import FrozenList, FrozenOrderedSet
 from std.record import error, record
+lazy from std.collections import OrderedSequence, OrderedSet
 
 from checks.runtime.process import run
 
@@ -150,7 +150,7 @@ def decode[T](text: str, schema: type[T]) -> T:
 def pull_requests(endpoint: str) -> FrozenList[PullRequest]:
     pages = decode(
         output("gh", "api", "--paginate", "--slurp", endpoint),
-        Sequence[Sequence[PullRequest]],
+        FrozenList[FrozenList[PullRequest]],
     )
     requests = FrozenList(pr for page in pages for pr in page)
     if any(
@@ -163,7 +163,7 @@ def pull_requests(endpoint: str) -> FrozenList[PullRequest]:
 
 
 @cache
-def opened(repository: str) -> FrozenList[PullRequest]:
+def opened(repository: str) -> OrderedSequence[PullRequest]:
     return FrozenList(
         pr
         for pr in pull_requests(
@@ -173,7 +173,7 @@ def opened(repository: str) -> FrozenList[PullRequest]:
     )
 
 
-def unique(numbers: Sequence[int]) -> int | None:
+def unique(numbers: OrderedSequence[int]) -> int | None:
     match numbers:
         case (number,):
             return number
@@ -275,7 +275,7 @@ def event_commits(revisions: Revisions) -> FrozenList[Revision]:
     return first_parent_path(revisions)
 
 
-def resolve() -> FrozenOrderedSet[int]:
+def resolve() -> OrderedSet[int]:
     payload = Path(workflow_value("GITHUB_EVENT_PATH")).read_text(
         encoding="utf-8"
     )
@@ -299,7 +299,7 @@ def resolve() -> FrozenOrderedSet[int]:
             )
 
 
-def write_scope(numbers: Sequence[int]) -> None:
+def write_scope(numbers: OrderedSequence[int]) -> None:
     scope = "merge/" + ",".join(map(str, numbers)) if numbers else "main"
     with Path(workflow_value("GITHUB_OUTPUT")).open(
         "a", encoding="utf-8"

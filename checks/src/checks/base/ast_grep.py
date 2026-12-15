@@ -305,8 +305,8 @@ def parsed(
 
 
 def at_threshold(found: ReadableCollection[Match]) -> FrozenList[Match]:
-    def by_location(match: Match) -> tuple[str, int, int]:
-        return str(match.path), match.line, match.column
+    def by_location(match: Match) -> tuple[str, tuple[int, int]]:
+        return str(match.path), (match.line, match.column)
 
     in_file = tally((match.rule, match.path) for match in found)
     return FrozenList(

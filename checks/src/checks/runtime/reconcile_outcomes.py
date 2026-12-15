@@ -1,13 +1,15 @@
+from enum import Enum, auto
 from functools import cache
 from pathlib import Path
 from re import fullmatch
 from sys import executable, stderr
 from tempfile import TemporaryDirectory
-from typing import Final, final
-lazy from collections.abc import Sequence
+from typing import Final, TypedDict, final
 
 from std.collections import FrozenList, FrozenOrderedSet
 from std.record import record
+from std.schema import JsonValue
+lazy from std.collections import OrderedSequence
 
 from checks.runtime.merge_group_outcomes import (
     SHA,
@@ -31,11 +33,22 @@ UV: Final = (
 )
 
 
+class PullRequestFields(TypedDict, extra_items=JsonValue):
+    state: str
+    merged: bool
+    merge_commit_sha: str | None
+
+
+class MergeState(Enum):
+    MERGED = auto()
+    UNMERGED = auto()
+
+
 @final
 @record
 class PullRequest:
     state: str
-    merged: bool
+    merge: MergeState
     merge_commit_sha: str | None
 
 
@@ -72,13 +85,20 @@ def scopes() -> FrozenOrderedSet[int]:
 
 
 def pull_request(number: int, *, repository: str) -> PullRequest:
-    return decode(
+    fields = decode(
         command("gh", "api", f"repos/{repository}/pulls/{number}"),
-        PullRequest,
+        PullRequestFields,
+    )
+    return PullRequest(
+        state=fields.get("state"),
+        merge=MergeState.MERGED
+        if fields.get("merged")
+        else MergeState.UNMERGED,
+        merge_commit_sha=fields.get("merge_commit_sha"),
     )
 
 
-def closed() -> FrozenList[tuple[int, PullRequest]]:
+def closed() -> OrderedSequence[tuple[int, PullRequest]]:
     repository = workflow_value("GITHUB_REPOSITORY")
     return FrozenList(
         (number, pull)
@@ -169,12 +189,16 @@ def promote(
 
 
 def merged_pulls(
-    pulls: Sequence[tuple[int, PullRequest]],
-) -> FrozenList[tuple[int, PullRequest]]:
+    pulls: OrderedSequence[tuple[int, PullRequest]],
+) -> OrderedSequence[tuple[int, PullRequest]]:
     for number, pull in pulls:
-        if not pull.merged:
+        if pull.merge is MergeState.UNMERGED:
             librarian("retire", str(number))
-    return FrozenList((number, pull) for number, pull in pulls if pull.merged)
+    return FrozenList(
+        (number, pull)
+        for number, pull in pulls
+        if pull.merge is MergeState.MERGED
+    )
 
 
 def main() -> None:

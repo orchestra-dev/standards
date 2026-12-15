@@ -2,6 +2,7 @@ import os
 import sys
 from argparse import ArgumentParser
 from dataclasses import replace
+from enum import Enum, auto
 from functools import partial
 from pathlib import Path
 from time import monotonic
@@ -509,7 +510,7 @@ def all_checked(
             publication,
             shell=placed,
             launch=run_checks,
-            plan_at=partial(plan_for, placed, runs_fetched=True),
+            plan_at=partial(plan_for, placed, run_notes=RunNotes.FETCHED),
         )
         if publication is not None
         else run_checks
@@ -612,7 +613,7 @@ def loaded_runs(shell: Shell) -> bool:
     return failed is None
 
 
-def planning_inputs(shell: Shell) -> tuple[FrozenList[Part], Pins] | None:
+def planning_inputs(shell: Shell) -> tuple[OrderedSequence[Part], Pins] | None:
     parts = declared_parts(shell, given=())
     if parts is None:
         return None
@@ -620,8 +621,13 @@ def planning_inputs(shell: Shell) -> tuple[FrozenList[Part], Pins] | None:
     return (parts, pins) if pins is not None else None
 
 
+class RunNotes(Enum):
+    FETCH = auto()
+    FETCHED = auto()
+
+
 def plan_for(
-    shell: Shell, *, commit: str, runs_fetched: bool = False
+    shell: Shell, *, commit: str, run_notes: RunNotes = RunNotes.FETCH
 ) -> OutcomePlan | None:
     if not clean_commit(shell, commit=commit):
         complain((
@@ -631,7 +637,7 @@ def plan_for(
             ),
         ))
         return None
-    if not runs_fetched and not loaded_runs(shell):
+    if run_notes is RunNotes.FETCH and not loaded_runs(shell):
         return None
     inputs = planning_inputs(shell)
     if inputs is None:
@@ -643,7 +649,11 @@ def plan_for(
     )
     warmed(
         Path(shell.folder),
-        prepare=sum(bool(part.path.parts) for part in parts) > ALONE,
+        prepare=(
+            Warmup.REACHABILITY
+            if sum(1 for part in parts if part.path.parts) > ALONE
+            else Warmup.INDEX
+        ),
     )
     batches = collected(
         keys_for(part, shell=placed, pins=pins, host=planning) for part in parts

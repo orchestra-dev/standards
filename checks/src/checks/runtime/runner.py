@@ -1374,7 +1374,7 @@ def initial(
 
 
 @final
-@record
+@stateful
 class Prepared:
     session: Session
     project: Project
