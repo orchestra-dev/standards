@@ -1,4 +1,5 @@
 from dataclasses import replace
+from enum import Enum, auto
 from functools import partial
 from os import pathsep
 from pathlib import Path, PurePosixPath
@@ -40,6 +41,7 @@ from std.record import record
 from std.result import Ok, Result
 from std.schema import Malformed
 
+from checks.base.modules import module_name
 from checks.base.sides import Files
 from checks.base.values import (
     Failed,
@@ -54,6 +56,7 @@ from checks.base.values import (
 from checks.languages.shared import repository_checks
 from checks.plan.declaration import (
     Check,
+    Checker,
     CheckOptions,
     Command,
     Definition,
@@ -169,6 +172,76 @@ def test_a_recorded_pass_is_not_run_again(work: Path) -> None:
     assert again.checks == (replace(first, status="recorded", logged=None),)
     assert (again.status, again.run.status) == (0, "passed")
     assert not calls(work)
+
+
+class StandardsCheckout(Enum):
+    SIBLING = auto()
+    NESTED = auto()
+    LINKED_WORKTREE = auto()
+
+
+def with_standards_check(work: Path, *, home: Path) -> Run:
+    checker = Checker(module=module_name("standards"), qualname="lint")
+    lint = Check(name="lint", run=PASS, checkers=FrozenList((checker,)))
+    return replace(
+        started(work, fake=FakeLanguage(declared=FrozenList((lint,)))),
+        home=str(home),
+    )
+
+
+@pytest.mark.parametrize("checkout", StandardsCheckout)
+def test_an_external_standards_check_uses_its_checkout_head(
+    work: Path, checkout: StandardsCheckout
+) -> None:
+    source = work / "home"
+    home = (
+        source
+        if checkout is StandardsCheckout.SIBLING
+        else work / "project/.standards"
+    )
+    initial = git(
+        GIT, "commit", "--allow-empty", "-m", "standards", directory=str(source)
+    )
+    assert initial.returncode == 0
+    if checkout is StandardsCheckout.LINKED_WORKTREE:
+        added = git(
+            GIT,
+            "worktree",
+            "add",
+            "--detach",
+            str(home),
+            "HEAD",
+            directory=str(source),
+        )
+        assert added.returncode == 0
+        assert (home / ".git").is_file()
+    elif checkout is StandardsCheckout.NESTED:
+        _ = copied(source, to=home)
+    begun = with_standards_check(work, home=home)
+
+    ran = told(work, status=synced_run(begun, kept=host(work)))
+    assert ran.status == 0, ran.run.errors
+    (first,) = ran.of("lint")
+    advanced = git(
+        GIT, "commit", "--allow-empty", "-m", "next", directory=str(home)
+    )
+    assert advanced.returncode == 0
+    (next_head,) = told(work, status=synced_run(begun, kept=host(work))).of(
+        "lint"
+    )
+    assert next_head.status == "passed"
+    assert next_head.key != first.key
+
+
+def test_standards_in_a_project_subfolder_looks_up_the_checker_in_the_project(
+    work: Path,
+) -> None:
+    home = work / "project/standards"
+    home.mkdir()
+    begun = with_standards_check(work, home=home)
+    found = told(work, status=synced_run(begun, kept=host(work)))
+    (error,) = found.run.errors
+    assert "standards.lint names no function in the checkout" in error
 
 
 def test_a_command_runs_in_its_folder_with_its_environment(work: Path) -> None:
