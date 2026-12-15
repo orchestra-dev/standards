@@ -37,18 +37,20 @@ def written(
     run_name: knip.KnipMode,
     path: str,
     texts: ReadableMapping[str, str],
-) -> dict[str, JsonValue]:
+) -> OrderedMapping[str, JsonValue]:
     outcome = ok(
         knip_run(knip.KnipSetup(mode=run_name), texts, excepted(texts)),
     )
     assert outcome.lines == (path,)
     return decode_json(
         outcome.writes.get(path, ""),
-        schema=dict[str, JsonValue],
+        schema=FrozenOrderedDict[str, JsonValue],
     )
 
 
-def production(texts: ReadableMapping[str, str]) -> dict[str, JsonValue]:
+def production(
+    texts: ReadableMapping[str, str],
+) -> OrderedMapping[str, JsonValue]:
     return written("production", WRITTEN, texts)
 
 
