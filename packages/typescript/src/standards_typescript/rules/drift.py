@@ -2,8 +2,9 @@ import re
 from json import dumps
 from pathlib import PurePosixPath
 from typing import Final, final
-lazy from collections.abc import Iterator, Mapping
+lazy from collections.abc import Iterator
 
+from checks.base.collections import ReadableMapping
 from checks.base.globs import Glob, InvalidGlob
 from checks.base.items import UNNAMED
 from checks.base.schema import Records, Schema, Wanted, decoded
@@ -94,7 +95,9 @@ def printed(configured: str) -> str:
     return f"{PRINTED_PLUGIN_NAMES.get(plugin, plugin)}/{name}"
 
 
-def by_printed(rules: Mapping[str, RuleSetting]) -> Mapping[str, RuleSetting]:
+def by_printed(
+    rules: ReadableMapping[str, RuleSetting],
+) -> FrozenOrderedDict[str, RuleSetting]:
     return FrozenOrderedDict(
         (printed(rule), value) for rule, value in rules.items()
     )
@@ -108,8 +111,8 @@ def weaker(
     path: str,
     *,
     key: str,
-    standard: Mapping[str, RuleSetting],
-    project: Mapping[str, RuleSetting],
+    standard: ReadableMapping[str, RuleSetting],
+    project: ReadableMapping[str, RuleSetting],
 ) -> Iterator[Issue]:
     for name, value in standard.items():
         wanted, actual = severity_of(value), severity_of(project.get(name))
@@ -128,7 +131,7 @@ def option_names(option: JsonValue) -> Iterator[str]:
     match option:
         case str():
             yield option
-        case Mapping():
+        case ReadableMapping():
             if isinstance(name := option.get("name"), str):
                 yield name
             if isinstance(paths := option.get("paths"), list | tuple):
@@ -388,7 +391,7 @@ def compiler_options(
     source: str | None,
     *,
     records: Records,
-) -> Result[Mapping[str, JsonValue], Malformed]:
+) -> Result[ReadableMapping[str, JsonValue], Malformed]:
     if source is None:
         return Ok(FrozenOrderedDict())
     found = decoded(records, schema=TSCONFIG, source=json_source(source))

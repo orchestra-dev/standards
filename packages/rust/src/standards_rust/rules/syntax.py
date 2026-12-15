@@ -1,10 +1,11 @@
 from itertools import pairwise
 from typing import Final
-lazy from collections.abc import Iterator, Mapping, Sequence
+lazy from collections.abc import Iterable, Iterator
 
 from checks.base.exceptions import RECORD_FORMAT, Issue, RuleId
 from checks.base.guidance import Guided, Topic
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+lazy from checks.base.collections import ReadableMapping
 lazy from checks.base.comments import Source
 
 from standards_rust.rules.sources import named_children, node_text, rust_trees
@@ -51,9 +52,9 @@ def explain_ban(ban: ClippyBan) -> str:
 
 
 def type_issues(
-    sources: Mapping[str, Source],
+    sources: ReadableMapping[str, Source],
     *,
-    bans: Sequence[ClippyBan],
+    bans: Iterable[ClippyBan],
 ) -> Iterator[Issue]:
     messages = FrozenOrderedDict(
         (str(ban.path), explain_ban(ban))
@@ -113,7 +114,7 @@ def assertion_issue(file: str, *, macro: str, arguments: SyntaxNode) -> Issue:
     )
 
 
-def assertion_issues(sources: Mapping[str, Source]) -> Iterator[Issue]:
+def assertion_issues(sources: ReadableMapping[str, Source]) -> Iterator[Issue]:
     for file, syntax in rust_trees(sources):
         yield from (
             assertion_issue(file, macro=macro, arguments=arguments)

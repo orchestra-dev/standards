@@ -7,15 +7,17 @@ from pathlib import PurePosixPath
 from re import Match
 from shlex import join
 from typing import Final, final
-lazy from collections.abc import Iterator, Sequence
+lazy from collections.abc import Iterable, Iterator
 
 from std.collections import FrozenList, FrozenOrderedSet, OrderedSet
 from std.record import record
 from std.result import Err, Result
 from std.schema import Malformed
+lazy from std.collections import OrderedSequence
 
 from checks.base.pins import PinName, is_pin
 from checks.plan.units import PartScope, PerPart, Units
+lazy from checks.base.collections import Membership
 lazy from checks.base.pins import Pins
 
 CHECKS_TOML: Final = "checks.toml"
@@ -101,7 +103,7 @@ class ChecksFile:
     tables: FrozenList[str] = field(default_factory=FrozenList)
 
 
-def unknown_keys(keys: Sequence[str], *, known: OrderedSet[str]) -> str:
+def unknown_keys(keys: Iterable[str], *, known: OrderedSet[str]) -> str:
     return ", ".join(sorted(key for key in keys if key not in known))
 
 
@@ -122,7 +124,7 @@ def unknown_problem(where: str, *, unknown: str, known: str) -> str:
     return f"{where} has unknown keys: {unknown}; fix: remove them, keeping {known}"
 
 
-def texts(value: Sequence[str] | None) -> FrozenList[str] | None:
+def texts(value: OrderedSequence[str] | None) -> FrozenList[str] | None:
     return FrozenList(value) if value is not None and all(value) else None
 
 
@@ -133,14 +135,14 @@ def place(text: str) -> PurePosixPath | None:
     return pure
 
 
-def places(value: Sequence[str] | None) -> FrozenList[Place] | None:
+def places(value: OrderedSequence[str] | None) -> FrozenList[Place] | None:
     named = texts(value)
     if named is None:
         return None
     return FrozenList(place(text) or InvalidPlace(text=text) for text in named)
 
 
-def located(value: Sequence[Place] | None) -> FrozenList[PurePosixPath]:
+def located(value: Iterable[Place] | None) -> FrozenList[PurePosixPath]:
     return FrozenList(
         path for path in value or () if isinstance(path, PurePosixPath)
     )
@@ -150,7 +152,7 @@ def place_problems(
     where: str,
     *,
     key: str,
-    value: Sequence[Place] | None,
+    value: OrderedSequence[Place] | None,
     example: str,
 ) -> Iterator[str]:
     if value is None:
@@ -172,7 +174,7 @@ def package_problems(
     *,
     fields: CommandCheckTable,
     language: str,
-    packages: Sequence[str] | None,
+    packages: Membership[str] | None,
 ) -> Iterator[str]:
     named = texts(fields.packages) or FrozenList()
     if not named:
@@ -193,7 +195,9 @@ def package_problems(
     )
 
 
-def tool_problems(where: str, *, value: Sequence[str] | None) -> Iterator[str]:
+def tool_problems(
+    where: str, *, value: OrderedSequence[str] | None
+) -> Iterator[str]:
     tools = texts(value)
     if tools is None:
         yield f'{where} tools {STRINGS}, such as `tools = ["NODE"]`'
@@ -211,7 +215,7 @@ def tool_problems(where: str, *, value: Sequence[str] | None) -> Iterator[str]:
 def command_problems(
     where: str,
     *,
-    command: Sequence[str] | None,
+    command: OrderedSequence[str] | None,
 ) -> Iterator[str]:
     words = texts(command)
     if not words:
@@ -233,7 +237,7 @@ def command_check_problems(
     *,
     fields: CommandCheckTable,
     language: str,
-    packages: Sequence[str] | None,
+    packages: Membership[str] | None,
 ) -> Iterator[str]:
     if unknown := unknown_keys(fields.unknown, known=COMMAND_CHECK_KEYS):
         yield unknown_problem(
@@ -282,7 +286,7 @@ def repeats(
     where: str,
     *,
     fields: CommandCheckTable,
-    earlier: Sequence[str],
+    earlier: Membership[str | None],
 ) -> FrozenList[str]:
     repeat = (
         f"{where} repeats the name `{fields.name}`; fix:"
@@ -295,7 +299,7 @@ def load(
     document: Result[ChecksFile, Malformed] | None,
     *,
     language: str,
-    packages: Sequence[str] | None,
+    packages: Membership[str] | None,
 ) -> CommandChecks:
     if isinstance(document, Err):
         problem = f"{CHECKS_TOML}: {document.error.message}; fix: correct the TOML there"
@@ -377,6 +381,6 @@ class CommandCheckScope(Enum):
 
 
 def nameable(
-    packages: Sequence[str], *, scope: CommandCheckScope
+    packages: Iterable[str], *, scope: CommandCheckScope
 ) -> FrozenList[str] | None:
     return FrozenList(packages) if scope is CommandCheckScope.PACKAGES else None

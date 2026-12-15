@@ -2,12 +2,13 @@ from dataclasses import field, replace
 from functools import partial, reduce
 from pathlib import Path, PurePosixPath
 from typing import Final, NotRequired, TypedDict, final
-lazy from collections.abc import Iterator, Mapping, Sequence
+lazy from collections.abc import Iterable, Iterator
 
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.record import record, stateful
 from std.result import Err, Ok, Result, collected
 from std.schema import JsonValue, Malformed
+lazy from std.collections import OrderedMapping, OrderedSequence
 
 from checks.base import ast_grep
 from checks.base.exceptions import RuleId
@@ -26,6 +27,7 @@ from checks.plan.skills import (
 from checks.rules.repository.guidance import GUIDED
 from checks.runtime.decoder import decode_yaml
 from checks.runtime.schemas import decode_parts
+lazy from checks.base.collections import ReadableMapping, ReadableSequence
 lazy from checks.base.exceptions import ExceptionEntry, Exceptions
 lazy from checks.base.sides import Language
 lazy from checks.plan.declaration import Context
@@ -49,8 +51,8 @@ class GuidedRule(TypedDict, extra_items=JsonValue):
 
 
 class RuleCases(TypedDict, extra_items=JsonValue):
-    valid: NotRequired[Sequence[str]]
-    invalid: NotRequired[Sequence[str]]
+    valid: NotRequired[FrozenList[str]]
+    invalid: NotRequired[FrozenList[str]]
 
 
 @final
@@ -118,7 +120,7 @@ def rule_guide(rule: Path) -> Unguided | None:
     return guide if isinstance(guide, Unguided) else None
 
 
-def first(cases: Sequence[str] | None) -> Snippet | None:
+def first(cases: OrderedSequence[str] | None) -> Snippet | None:
     match cases:
         case [code, *_]:
             return Snippet(code=code)
@@ -156,7 +158,7 @@ def rule_source(
             return None
 
 
-def rule_files(configs: Sequence[str]) -> FrozenList[Path]:
+def rule_files(configs: Iterable[str]) -> FrozenList[Path]:
     return FrozenList(
         rule
         for config in configs
@@ -165,7 +167,7 @@ def rule_files(configs: Sequence[str]) -> FrozenList[Path]:
 
 
 def guided_sources(
-    guided: Mapping[RuleId, Guided],
+    guided: OrderedMapping[RuleId, Guided],
     *,
     language: Language,
 ) -> Iterator[RuleSource]:
@@ -223,7 +225,7 @@ def disabled(exceptions: Exceptions) -> FrozenOrderedSet[str]:
 def enabled_parts(
     folder: str,
     *,
-    loaders: Mapping[str, Loader],
+    loaders: ReadableMapping[str, Loader],
 ) -> FrozenOrderedDict[Language, FrozenList[PurePosixPath]]:
     text = text_of(Path(folder, CHECKS_TOML))
     if not text:
@@ -243,7 +245,7 @@ def enabled_parts(
 def enabled(
     folder: str,
     *,
-    loaders: Mapping[str, Loader],
+    loaders: ReadableMapping[str, Loader],
 ) -> FrozenOrderedDict[Language, Enabled]:
     return FrozenOrderedDict(
         (language, Enabled(package=loaded.value, parts=parts))
@@ -256,7 +258,7 @@ def enabled(
 def core_settings(
     folder: str,
     *,
-    found: Mapping[Language, Enabled],
+    found: OrderedMapping[Language, Enabled],
 ) -> FrozenOrderedDict[Language, FrozenList[CoreSettings]]:
     return FrozenOrderedDict(
         (
@@ -286,8 +288,8 @@ def grammar_in(rule: Path) -> ast_grep.Grammar | None:
 def foreign_rules(
     folder: str,
     *,
-    paths: Sequence[str],
-    found: Mapping[Language, Teaching],
+    paths: ReadableSequence[str],
+    found: OrderedMapping[Language, Teaching],
 ) -> FrozenList[Path]:
     own = FrozenOrderedSet(
         rule.resolve()
@@ -304,8 +306,8 @@ def foreign_rules(
 def project_rules(
     folder: str,
     *,
-    paths: Sequence[str],
-    found: Mapping[Language, Teaching],
+    paths: ReadableSequence[str],
+    found: OrderedMapping[Language, Teaching],
 ) -> FrozenList[tuple[Path, Language]]:
     return FrozenList(
         (rule, grammar.language)
@@ -316,7 +318,7 @@ def project_rules(
 
 
 def project_sources(
-    rules: Sequence[tuple[Path, Language]],
+    rules: Iterable[tuple[Path, Language]],
 ) -> Iterator[RuleSource]:
     for rule, language in rules:
         source = rule_source(rule, language=language, reach=Reach.EVERYWHERE)
@@ -328,9 +330,9 @@ def taught(
     folder: str,
     *,
     standards: str,
-    loaders: Mapping[str, Loader],
+    loaders: ReadableMapping[str, Loader],
     exceptions: Exceptions,
-    paths: Sequence[str],
+    paths: ReadableSequence[str],
 ) -> Taught:
     packages = enabled(folder, loaders=loaders)
     if not packages:
@@ -395,7 +397,9 @@ def taught(
     )
 
 
-def every_source(found: Mapping[Language, Teaching]) -> Iterator[RuleSource]:
+def every_source(
+    found: OrderedMapping[Language, Teaching],
+) -> Iterator[RuleSource]:
     for language, teaching in found.items():
         yield from taught_sources(teaching, language=language)
     yield from guided_sources(GUIDED, language=REPOSITORY)
@@ -463,7 +467,7 @@ def wanted(
 def committed(
     folder: str,
     *,
-    paths: Sequence[str],
+    paths: Iterable[str],
 ) -> FrozenOrderedDict[PurePosixPath, str]:
     return FrozenOrderedDict(
         (path, text_of(Path(folder, path)))
@@ -484,7 +488,7 @@ def on_disk(folder: str) -> FrozenList[str]:
 def written(
     folder: str,
     *,
-    wanted: Mapping[PurePosixPath, str],
+    wanted: ReadableMapping[PurePosixPath, str],
 ) -> FrozenList[PurePosixPath]:
     stale = FrozenList(
         path

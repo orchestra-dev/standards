@@ -3,12 +3,18 @@ from dataclasses import replace
 from pathlib import PurePosixPath
 from typing import Final, Literal
 from urllib.parse import parse_qs, urlsplit
-lazy from collections.abc import Iterator, Mapping, Sequence
+lazy from collections.abc import Iterator
 
 from checks.base.imports import source
 from checks.base.modules import module_name
 from checks.base.values import normalized, posix
-from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    FrozenOrderedSet,
+    OrderedMapping,
+    OrderedSequence,
+)
 from std.result import Err, Result
 lazy from checks.base.git_index import Entry, Snapshot
 lazy from checks.base.sides import Side
@@ -68,7 +74,7 @@ def inherited(
 def dependency_roots(
     pyproject: Pyproject,
     *,
-    members: Mapping[str, str],
+    members: OrderedMapping[str, str],
 ) -> Iterator[str]:
     named = FrozenOrderedDict(
         (distribution(name), path) for name, path in members.items()
@@ -162,7 +168,7 @@ def entry_points(pyproject: Pyproject) -> Iterator[tuple[str, str]]:
 def entry_loaded(
     declared: Pyproject,
     *,
-    paths: Sequence[str],
+    paths: OrderedSequence[str],
 ) -> Iterator[tuple[str, str]]:
     found = FrozenList(entry_points(declared))
     return (

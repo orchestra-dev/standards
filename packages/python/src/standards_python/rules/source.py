@@ -2,8 +2,8 @@ import ast
 from ast import AST, Attribute, Call, Name, arg, expr, parse, stmt
 from dataclasses import replace
 from pathlib import PurePosixPath
-from typing import final
-lazy from collections.abc import Iterator, Mapping, Sequence
+from typing import Final, final
+lazy from collections.abc import Iterable, Iterator
 
 import checks.base.stale
 from checks.base import values
@@ -18,7 +18,7 @@ from checks.base.exceptions import (
 from checks.base.items import UNNAMED, ItemName
 from checks.base.stale import issue_line, stale_exceptions
 from checks.base.values import Outcome, summarized
-from std.collections import FrozenList
+from std.collections import FrozenList, OrderedMapping, OrderedSequence
 from std.record import record
 lazy from checks.base.exceptions import ExceptionKey, RuleId
 lazy from checks.base.guidance import Guided
@@ -26,6 +26,8 @@ lazy from checks.base.items import FindingItem
 lazy from checks.base.modules import ModuleName
 
 from standards_python.rules.catalog import PYTHON_RULES
+
+NO_PATHS: Final = FrozenList[str]()
 
 
 @final
@@ -90,7 +92,7 @@ def excepted(path: str, *, finding: Finding, exceptions: Exceptions) -> bool:
 def kept(
     path: str,
     *,
-    findings: Sequence[Finding],
+    findings: Iterable[Finding],
     exceptions: Exceptions,
 ) -> Iterator[Finding]:
     yield from (
@@ -103,10 +105,10 @@ def kept(
 def stale_found(
     family: str,
     *,
-    paths: Sequence[str],
+    paths: OrderedSequence[str],
     exceptions: Exceptions,
-    found: Sequence[checks.base.stale.Finding],
-    unchecked: Sequence[str] = (),
+    found: OrderedSequence[checks.base.stale.Finding],
+    unchecked: OrderedSequence[str] = NO_PATHS,
 ) -> FrozenList[Issue]:
     entries = stale_entries(family, paths=paths, exceptions=exceptions)
     return stale_exceptions(entries, found=found, unchecked=unchecked)
@@ -115,7 +117,7 @@ def stale_found(
 def stale_entries(
     family: str,
     *,
-    paths: Sequence[str],
+    paths: OrderedSequence[str],
     exceptions: Exceptions,
 ) -> FrozenList[ExceptionEntry]:
     return FrozenList(
@@ -137,8 +139,8 @@ def stale_finding(family: str, *, issue: Issue) -> values.Finding:
 def concluded(
     family: str,
     *,
-    found: Sequence[tuple[str, Finding]],
-    stale: Sequence[Issue],
+    found: OrderedSequence[tuple[str, Finding]],
+    stale: OrderedSequence[Issue],
 ) -> Outcome:
     outcome = summarized(
         FrozenList((
@@ -166,7 +168,7 @@ def concluded(
 def completed(
     family: str,
     *,
-    found: Mapping[str, Sequence[Finding]],
+    found: OrderedMapping[str, FrozenList[Finding]],
     exceptions: Exceptions,
 ) -> Outcome:
     evidence = FrozenList(

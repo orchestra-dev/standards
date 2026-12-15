@@ -1,9 +1,9 @@
 from pathlib import PurePosixPath
 from typing import Final, Literal, final
-lazy from collections.abc import Mapping
 
 from std.collections import FrozenList, FrozenOrderedDict
 from std.record import record
+lazy from std.collections import OrderedMapping
 
 from checks.base.globs import declared_globs
 from checks.base.values import any_match
@@ -46,7 +46,7 @@ class Files:
         )
 
 
-type Languages = Mapping[Language, Files]
+type Languages = OrderedMapping[Language, Files]
 
 
 def is_data(path: str) -> bool:

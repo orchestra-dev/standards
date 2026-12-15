@@ -1,6 +1,5 @@
 import re
 from typing import Final
-lazy from collections.abc import Container
 
 from checks.base.catalog import RULE_FAMILY, Family, Rule, catalog
 from checks.base.exceptions import (
@@ -15,11 +14,13 @@ from checks.base.exceptions import (
 from checks.base.globs import declared_globs
 from checks.base.sides import Files
 from std.collections import FrozenList, FrozenOrderedSet
+lazy from checks.base.collections import Membership
 
 GUARDED_VENDOR_CALLS: Final = "guarded-vendor-calls"
 BOOL_FIELD: Final = RuleId("bool-field")
 BOOL_PARAMETER: Final = RuleId("bool-parameter")
 BOOLEAN_RULE_IDS: Final = FrozenOrderedSet((BOOL_FIELD, BOOL_PARAMETER))
+NO_COLLECTIONS_MODULE: Final = RuleId("no-collections-module")
 DISPATCH_ON_A_KIND_FIELD: Final = RuleId("dispatch-on-a-kind-field")
 MODULE_OBJECT_SENTINEL: Final = RuleId("module-object-sentinel")
 RECORD_FIELD_VALUE_TYPE: Final = RuleId("record-field-value-type")
@@ -49,7 +50,7 @@ PYTHON_CODE: Final = Files(
 )
 
 
-def python_rule_is_known(rule: str, *, defined: Container[RuleKey]) -> bool:
+def python_rule_is_known(rule: str, *, defined: Membership[RuleKey]) -> bool:
     match read_python_key(rule):
         case StructureKey(code=code):
             return code in STRUCTURE_CODES
@@ -57,7 +58,8 @@ def python_rule_is_known(rule: str, *, defined: Container[RuleKey]) -> bool:
             return True
         case RuleKey() as key:
             return (
-                key.rule_id in SYMBOL_RULE_IDS
+                key.rule_id == NO_COLLECTIONS_MODULE
+                or key.rule_id in SYMBOL_RULE_IDS
                 or key.rule_id in BOOLEAN_RULE_IDS
                 or key in defined
             )

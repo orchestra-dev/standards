@@ -1,5 +1,4 @@
 from typing import Final
-lazy from collections.abc import Sequence
 
 import pytest
 from hypothesis import given, strategies
@@ -18,6 +17,7 @@ from checks.base.values import (
     summarized,
     text,
 )
+lazy from checks.base.collections import ReadableSequence
 
 segments: Final = strategies.lists(
     strategies.sampled_from(("a", "b", ".", "..", "")),
@@ -70,7 +70,7 @@ def test_normalized(path: str, expected: str) -> None:
 @given(strategies.from_type(RepoPath), segments)
 def test_normalized_is_idempotent_and_drops_dots(
     path: RepoPath,
-    parts: Sequence[str],
+    parts: ReadableSequence[str],
 ) -> None:
     once = normalized("/".join((*path.parts, *parts)))
     assert normalized(once) == once

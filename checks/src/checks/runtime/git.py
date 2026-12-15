@@ -1,6 +1,6 @@
 from pathlib import Path, PurePosixPath
 from typing import Final
-lazy from collections.abc import Iterable, Mapping, Sequence
+lazy from collections.abc import Iterable
 
 import pygit2
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
@@ -9,10 +9,11 @@ lazy from pygit2.enums import FileMode, FileStatus, RepositoryOpenFlag
 
 from checks.base.git_index import Entry, GitFailure, Snapshot, path_bytes
 from checks.runtime.process import run
+lazy from checks.base.collections import ReadableMapping, ReadableSequence
 lazy from checks.runtime.process import ProcessResult
 
 type Repository = pygit2.Repository
-type Sides = Sequence[pygit2.IndexEntry | None]
+type Sides = ReadableSequence[pygit2.IndexEntry | None]
 
 
 NAME: Final = "standards"
@@ -28,7 +29,7 @@ EMPTY_TREE: Final = "4b825dc642cb6eb9a060e54bf8d69288fbee4904"
 
 
 def git(
-    environment: Mapping[str, str],
+    environment: ReadableMapping[str, str],
     *arguments: str,
     directory: str,
 ) -> ProcessResult:
@@ -117,7 +118,7 @@ def entries(index: pygit2.Index) -> FrozenList[Entry]:
 def staged(
     index: Iterable[pygit2.IndexEntry],
     *,
-    sides: Sequence[Entry],
+    sides: ReadableSequence[Entry],
 ) -> FrozenList[Entry]:
     split = FrozenOrderedSet(side.path.as_posix() for side in sides)
     merged = FrozenList(entry(item) for item in index if item.path not in split)
@@ -206,7 +207,7 @@ def tree_of(
     repo: Repository,
     *,
     whole: str,
-    worktree: Sequence[Entry],
+    worktree: Iterable[Entry],
     prefix: str,
 ) -> str:
     if not prefix:

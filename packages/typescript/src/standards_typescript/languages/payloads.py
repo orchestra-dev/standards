@@ -1,5 +1,5 @@
-from collections.abc import Mapping, Sequence
 from typing import Final, NotRequired, TypedDict
+lazy from collections.abc import Iterable
 
 from checks.base.globs import parse_glob
 from checks.base.schema import EMPTY_MAPPING
@@ -29,22 +29,22 @@ from standards_typescript.rules.tool_config import (
 
 
 class OverrideDocument(TypedDict, total=False, extra_items=JsonValue):
-    files: Sequence[str]
-    rules: Mapping[str, JsonValue]
+    files: FrozenList[str]
+    rules: FrozenOrderedDict[str, JsonValue]
 
 
 class OxlintDocument(TypedDict, total=False, extra_items=JsonValue):
-    categories: Mapping[str, JsonValue]
-    rules: Mapping[str, JsonValue]
-    overrides: Sequence[OverrideDocument]
-    options: Mapping[str, JsonValue]
-    ignorePatterns: Sequence[str]
+    categories: FrozenOrderedDict[str, JsonValue]
+    rules: FrozenOrderedDict[str, JsonValue]
+    overrides: FrozenList[OverrideDocument]
+    options: FrozenOrderedDict[str, JsonValue]
+    ignorePatterns: FrozenList[str]
 
 
 class InspectionDocument(TypedDict, extra_items=JsonValue):
     extendsStandard: bool
-    project: NotRequired[Sequence[OxlintDocument]]
-    standard: NotRequired[Sequence[OxlintDocument]]
+    project: NotRequired[FrozenList[OxlintDocument]]
+    standard: NotRequired[FrozenList[OxlintDocument]]
 
 
 def oxlint_override(document: OverrideDocument) -> OxlintOverride:
@@ -79,14 +79,14 @@ def oxlint_inspection(document: InspectionDocument) -> OxlintInspection:
 
 
 class WorkspaceDocument(TypedDict, total=False, extra_items=JsonValue):
-    entry: str | Sequence[str]
+    entry: str | FrozenList[str]
 
 
 class KnipDocument(TypedDict, total=False, extra_items=JsonValue):
-    entry: str | Sequence[str]
-    workspaces: Mapping[str, WorkspaceDocument]
-    ignore: str | Sequence[str]
-    ignoreFiles: str | Sequence[str]
+    entry: str | FrozenList[str]
+    workspaces: FrozenOrderedDict[str, WorkspaceDocument]
+    ignore: str | FrozenList[str]
+    ignoreFiles: str | FrozenList[str]
 
 
 def workspace_fields(document: WorkspaceDocument) -> WorkspaceFields:
@@ -111,8 +111,8 @@ def knip_fields(document: KnipDocument) -> KnipFields:
 
 
 class StrykerDocument(TypedDict, total=False, extra_items=JsonValue):
-    mutate: Sequence[str]
-    vitest: Mapping[str, JsonValue]
+    mutate: FrozenList[str]
+    vitest: FrozenOrderedDict[str, JsonValue]
     inPlace: bool
 
 
@@ -129,7 +129,7 @@ def stryker_fields(document: StrykerDocument) -> StrykerFields:
 
 
 class TsConfigDocument(TypedDict, total=False, extra_items=JsonValue):
-    compilerOptions: Mapping[str, JsonValue]
+    compilerOptions: FrozenOrderedDict[str, JsonValue]
 
 
 def ts_config(document: TsConfigDocument) -> TsConfig:
@@ -144,7 +144,7 @@ class RuleDocument(TypedDict, extra_items=JsonValue):
     type_aware: bool
 
 
-def lint_rules(documents: Sequence[RuleDocument]) -> FrozenList[LintRule]:
+def lint_rules(documents: Iterable[RuleDocument]) -> FrozenList[LintRule]:
     return FrozenList(
         LintRule(
             plugin=document.get("scope"),

@@ -1,6 +1,6 @@
 from pathlib import PurePosixPath
 from typing import Final, final
-lazy from collections.abc import Sequence
+lazy from collections.abc import Iterable
 
 from checks.base.mutation import Fate, Tally, tallied
 from checks.base.values import Finding, normalized
@@ -24,7 +24,7 @@ STRYKER_FINISHED: Final = FrozenOrderedSet((
 ))
 
 
-def stryker_tally(statuses: Sequence[str]) -> Tally:
+def stryker_tally(statuses: Iterable[str]) -> Tally:
     return tallied(
         FrozenList(
             fate for status in statuses if (fate := STRYKER_FATES.get(status))
@@ -43,7 +43,7 @@ class Line:
 class VitestCase:
     full_name: str
     status: str
-    failure_messages: Sequence[str] = ()
+    failure_messages: FrozenList[str] = FrozenList()
     location: Line | None = None
 
 
@@ -52,7 +52,7 @@ class VitestCase:
 class VitestFile:
     name: str
     status: str
-    assertion_results: Sequence[VitestCase]
+    assertion_results: FrozenList[VitestCase]
     message: str = ""
 
 
@@ -74,7 +74,7 @@ class StrykerMutant:
 @final
 @record
 class StrykerFile:
-    mutants: Sequence[StrykerMutant]
+    mutants: FrozenList[StrykerMutant]
 
 
 def first_line(text: str) -> str:
@@ -111,7 +111,7 @@ def test_file(root: str, *, file: VitestFile) -> FrozenList[Finding]:
     ))
 
 
-def vitest(files: Sequence[VitestFile], *, root: str) -> FrozenList[Finding]:
+def vitest(files: Iterable[VitestFile], *, root: str) -> FrozenList[Finding]:
     return FrozenList(
         finding for file in files for finding in test_file(root, file=file)
     )

@@ -10,10 +10,16 @@ from ast import (
 from dataclasses import replace
 from types import CodeType
 from typing import Final, final
-lazy from collections.abc import Iterator, Mapping, Sequence
+lazy from collections.abc import Iterator
 
 from checks.base.values import Finding
-from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    FrozenOrderedSet,
+    OrderedMapping,
+    OrderedSequence,
+)
 from std.record import record
 
 from standards_python.rules.mutmut import KILLED_BY_TYPES, NUMBERED
@@ -115,7 +121,9 @@ def canonical(value: object) -> Compiled:
             return f"{type(value).__qualname__}:{value!r}"
 
 
-def same_bytecode(codes: Mapping[str, Compiled]) -> FrozenOrderedSet[str]:
+def same_bytecode(
+    codes: OrderedMapping[str, Compiled],
+) -> FrozenOrderedSet[str]:
     return FrozenOrderedSet(
         name
         for name, code in codes.items()
@@ -123,7 +131,7 @@ def same_bytecode(codes: Mapping[str, Compiled]) -> FrozenOrderedSet[str]:
     )
 
 
-def spans_of(functions: Mapping[str, Function]) -> FrozenList[Span]:
+def spans_of(functions: OrderedMapping[str, Function]) -> FrozenList[Span]:
     return FrozenList(
         sorted(
             (
@@ -139,7 +147,7 @@ def spans_of(functions: Mapping[str, Function]) -> FrozenList[Span]:
     )
 
 
-def enclosing(line: int, *, spans: Sequence[Span]) -> str | None:
+def enclosing(line: int, *, spans: OrderedSequence[Span]) -> str | None:
     match next(
         (span for span in reversed(spans) if span.first <= line),
         None,
@@ -151,9 +159,9 @@ def enclosing(line: int, *, spans: Sequence[Span]) -> str | None:
 
 
 def killed_by_types(
-    functions: Mapping[str, Function],
+    functions: OrderedMapping[str, Function],
     *,
-    findings: Sequence[Finding],
+    findings: OrderedSequence[Finding],
 ) -> FrozenOrderedSet[str]:
     spans = spans_of(functions)
     complaints = FrozenList(
@@ -176,10 +184,10 @@ def killed_by_types(
 
 
 def filtered(
-    functions: Mapping[str, Function],
+    functions: OrderedMapping[str, Function],
     *,
-    codes: Mapping[str, Compiled],
-    findings: Sequence[Finding],
+    codes: OrderedMapping[str, Compiled],
+    findings: OrderedSequence[Finding],
 ) -> Filtered:
     same = same_bytecode(codes)
     return Filtered(
@@ -198,7 +206,7 @@ def function_of(key: str) -> str:
 
 
 def filtered_codes(
-    codes: Mapping[str, int | None],
+    codes: OrderedMapping[str, int | None],
     *,
     found: Filtered,
 ) -> FrozenOrderedDict[str, int | None]:

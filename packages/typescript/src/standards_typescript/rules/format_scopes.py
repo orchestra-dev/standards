@@ -2,7 +2,7 @@ import re
 from dataclasses import field
 from pathlib import PurePosixPath
 from typing import Final, final
-lazy from collections.abc import Mapping, Sequence
+lazy from collections.abc import Iterable
 
 from checks.base.package_json import (
     MANIFEST,
@@ -15,6 +15,7 @@ from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.record import record
 from std.result import Err, Result, collected
 from std.schema import Malformed
+lazy from checks.base.collections import ReadableMapping, ReadableSequence
 lazy from checks.base.git_index import File
 
 WHOLE: Final = "."
@@ -36,7 +37,7 @@ def pattern_supported(pattern: str) -> bool:
 
 
 def member_manifests(
-    files: Sequence[File],
+    files: ReadableSequence[File],
     *,
     manifest: Result[PackageManifest, Malformed] | None,
 ) -> FrozenList[str]:
@@ -70,7 +71,9 @@ def member_manifests(
     )
 
 
-def scopes(files: Sequence[File], *, manifests: Manifests) -> FrozenList[str]:
+def scopes(
+    files: ReadableSequence[File], *, manifests: Manifests
+) -> FrozenList[str]:
     candidates = member_manifests(files, manifest=manifests.get(MANIFEST))
     directories = FrozenList(PurePosixPath(path).parent for path in candidates)
     if any(
@@ -92,7 +95,7 @@ def scopes(files: Sequence[File], *, manifests: Manifests) -> FrozenList[str]:
     return FrozenList(map(str, directories))
 
 
-def owner(path: str, *, scopes: Sequence[str]) -> str:
+def owner(path: str, *, scopes: Iterable[str]) -> str:
     return max(
         (scope for scope in scopes if path.startswith(f"{scope}/")),
         default=WHOLE,
@@ -100,10 +103,10 @@ def owner(path: str, *, scopes: Sequence[str]) -> str:
 
 
 def selected_paths(
-    paths: Sequence[str],
+    paths: Iterable[str],
     *,
-    owners: Mapping[str, str],
-    selected: Sequence[str],
+    owners: ReadableMapping[str, str],
+    selected: Iterable[str],
 ) -> FrozenList[str]:
     wanted = FrozenOrderedSet(selected)
     if not wanted:
@@ -115,7 +118,9 @@ def selected_paths(
     )
 
 
-def config_flags(configs: Sequence[str], *, standard: str) -> FrozenList[str]:
+def config_flags(
+    configs: ReadableSequence[str], *, standard: str
+) -> FrozenList[str]:
     return FrozenList(() if configs else (f"--config={standard}",))
 
 
@@ -129,7 +134,7 @@ class Formatting:
 
 
 def workspace_format(
-    files: Sequence[File],
+    files: ReadableSequence[File],
     *,
     manifests: Manifests,
 ) -> Formatting:

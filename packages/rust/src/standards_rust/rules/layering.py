@@ -1,12 +1,13 @@
 from dataclasses import field
 from typing import Final, assert_never, final
-lazy from collections.abc import Iterator, Sequence
+lazy from collections.abc import Iterable, Iterator
 
 from checks.base.values import Outcome, listing
 from std.collections import FrozenList
 from std.record import record
 from std.result import Err, Ok, Result
 from std.schema import Malformed
+lazy from checks.base.collections import ReadableSequence
 
 from standards_rust.rules.cargo import (
     CargoLayer,
@@ -35,7 +36,7 @@ def issue(root: str, *, package: CargoPackage, problem: str) -> str:
 def layer_issues(
     root: str,
     *,
-    packages: Sequence[CargoPackage],
+    packages: Iterable[CargoPackage],
 ) -> Iterator[str]:
     return (
         issue(root, package=package, problem=f"{LAYER} is {problem}; {USE}")
@@ -47,7 +48,7 @@ def layer_issues(
 def coreless_issues(
     root: str,
     *,
-    packages: Sequence[CargoPackage],
+    packages: Iterable[CargoPackage],
 ) -> Iterator[str]:
     return (
         issue(root, package=package, problem=CORELESS)
@@ -57,7 +58,9 @@ def coreless_issues(
     )
 
 
-def judged(libraries: Sequence[str], *, issues: Sequence[str]) -> Outcome:
+def judged(
+    libraries: ReadableSequence[str], *, issues: ReadableSequence[str]
+) -> Outcome:
     if issues:
         return Outcome(lines=FrozenList(issues), status=1)
     return listing(libraries)

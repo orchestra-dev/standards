@@ -1,19 +1,25 @@
-from collections import Counter
 from dataclasses import field, replace
 from pathlib import PurePosixPath
 from typing import Final, final
-lazy from collections.abc import Sequence
+lazy from collections.abc import Iterable
 
-from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    FrozenOrderedSet,
+    tally,
+)
 from std.record import record
 from std.result import Err, Ok, Result, collected
 from std.schema import Malformed
+lazy from std.collections import OrderedSequence
 
 from checks.base import values
 from checks.base.items import UNNAMED, FindingItem, item_at
 from checks.base.schema import Records, Schema, Wanted, decoded
 from checks.base.stale import Finding, reported, stale_exceptions
 from checks.base.values import Outcome, posix
+lazy from checks.base.collections import ReadableCollection
 lazy from checks.base.exceptions import Exceptions
 lazy from checks.base.sides import Language
 
@@ -114,7 +120,7 @@ def is_rule(path: PurePosixPath, *, folder: PurePosixPath) -> bool:
     )
 
 
-def rules(paths: Sequence[str]) -> Rules:
+def rules(paths: Iterable[str]) -> Rules:
     pure = FrozenList(PurePosixPath(path) for path in paths)
     folders = FrozenOrderedDict(
         (path.parent, path.as_posix()) for path in pure if path.name in CONFIGS
@@ -186,7 +192,7 @@ def parse_match(
 
 
 def named_files[P: (str, PurePosixPath)](
-    files: Sequence[P],
+    files: Iterable[P],
     *,
     exceptions: Exceptions,
 ) -> FrozenList[P]:
@@ -234,7 +240,7 @@ def items_of(
     )
 
 
-def item_name(match: Match, *, items: Sequence[Item]) -> FindingItem:
+def item_name(match: Match, *, items: Iterable[Item]) -> FindingItem:
     return item_at_position(
         str(match.path),
         start=Position(line=match.line, column=match.column),
@@ -243,7 +249,7 @@ def item_name(match: Match, *, items: Sequence[Item]) -> FindingItem:
 
 
 def item_at_position(
-    path: str, *, start: Position, items: Sequence[Item]
+    path: str, *, start: Position, items: Iterable[Item]
 ) -> FindingItem:
     located = PurePosixPath(path)
     return item_at(
@@ -294,10 +300,8 @@ def parsed(
     )
 
 
-def at_threshold(found: Sequence[Match]) -> FrozenList[Match]:
-    in_file = FrozenOrderedDict.of(
-        Counter((match.rule, match.path) for match in found),
-    )
+def at_threshold(found: ReadableCollection[Match]) -> FrozenList[Match]:
+    in_file = tally((match.rule, match.path) for match in found)
     return FrozenList(
         sorted(
             (
@@ -326,7 +330,7 @@ def named(
 def located(
     report: str,
     *,
-    items: Sequence[Item],
+    items: Iterable[Item],
     records: Records,
 ) -> Result[FrozenList[Match], Malformed]:
     matched = parsed(report, records=records)
@@ -353,7 +357,7 @@ def run(
 
 
 def judged(
-    found: Sequence[Match],
+    found: OrderedSequence[Match],
     *,
     scanned: Scanned,
     exceptions: Exceptions,
@@ -363,10 +367,7 @@ def judged(
             entry
             for entry in exceptions.entries
             if entry.rule in scanned.rules
-            and any(
-                entry.path.matches(path)
-                for path in scanned.files
-            )
+            and any(entry.path.matches(path) for path in scanned.files)
         ),
         found=FrozenList(
             Finding(path=match.path, rule=match.rule, item=match.item)

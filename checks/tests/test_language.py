@@ -7,19 +7,6 @@ from typing import Final
 lazy from collections.abc import Callable
 
 import pytest
-from standards_testkit.fakes import Spy
-from standards_testkit.fixes import (
-    assert_lines_name_the_fix,
-    assert_names_the_fix,
-)
-from standards_testkit.helpers import GIT, PINS, STANDARDS, decode_json, pinned
-from standards_testkit.runner import FakeLanguage, loadable, recorded_in
-from standards_testkit.shells import AT_PINS, cache_at, faked, printed, shell
-from standards_testkit.worktrees import tracked
-from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
-from std.result import Result
-from std.schema import Malformed
-
 from checks.base.values import Failed, Reason, Skipped, Verdict
 from checks.cli import every
 from checks.plan.declaration import (
@@ -44,6 +31,18 @@ from checks.runtime.pins import (
 from checks.runtime.process import SUBPROCESSES
 from checks.runtime.runner import unkept
 from checks.runtime.stream import CheckLine, Indexing, RunResult
+from standards_testkit.fakes import Spy
+from standards_testkit.fixes import (
+    assert_lines_name_the_fix,
+    assert_names_the_fix,
+)
+from standards_testkit.helpers import GIT, PINS, STANDARDS, decode_json, pinned
+from standards_testkit.runner import FakeLanguage, loadable, recorded_in
+from standards_testkit.shells import AT_PINS, cache_at, faked, printed, shell
+from standards_testkit.worktrees import tracked
+from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.result import Result
+from std.schema import Malformed
 lazy from checks.base.sides import Language
 lazy from checks.plan.selection import Mode
 lazy from checks.runtime.package import Package
@@ -171,7 +170,7 @@ def test_a_part_runs_the_checks_of_its_language(
     assert decode_json(second, schema=CheckLine).status == "skipped"
     assert decode_json(closing, schema=RunResult) == RunResult(
         status="passed",
-        errors=[],
+        errors=FrozenList(),
         logs=str(Path(lint.logged.log).parent),
         indexing=Indexing(),
     )

@@ -4,12 +4,13 @@ from pathlib import Path
 from shutil import rmtree, which
 from subprocess import PIPE, STDOUT, CompletedProcess
 from typing import IO, Final, assert_never
-lazy from collections.abc import Mapping, Sequence
+lazy from collections.abc import Iterable
 
 from std.collections import FrozenList, FrozenOrderedDict
 
 from checks.plan.declaration import Finished, Invocation, OutputStreams, Tools
 from checks.plan.verdicts import NOT_STARTED
+lazy from checks.base.collections import ReadableMapping
 lazy from checks.plan.declaration import Command, Context, ProgramLookup
 
 type ProcessResult = CompletedProcess[str]
@@ -19,7 +20,7 @@ def run(
     *arguments: str,
     cwd: str | None = None,
     stdin: str | None = None,
-    env: Mapping[str, str] | None = None,
+    env: ReadableMapping[str, str] | None = None,
 ) -> ProcessResult:
     return subprocess.run(
         arguments,
@@ -27,7 +28,7 @@ def run(
         capture_output=True,
         text=True,
         cwd=cwd,
-        env=env,
+        env=dict(env) if env is not None else None,
         check=False,
     )
 
@@ -88,16 +89,17 @@ def removed(path: str) -> None:
 def invoked(
     context: Context,
     *,
-    argv: Sequence[str],
+    argv: Iterable[str],
     cwd: str | None = None,
-    env: Mapping[str, str] | None = None,
+    env: ReadableMapping[str, str] | None = None,
     streams: OutputStreams = OutputStreams.SEPARATE,
 ) -> Finished:
     return context.tools.run(
         Invocation(
             argv=FrozenList(argv),
             cwd=cwd if cwd is not None else context.project,
-            env=context.environment | (env or FrozenOrderedDict[str, str]()),
+            env=context.environment
+            | FrozenOrderedDict(env.items() if env is not None else ()),
             streams=streams,
         ),
     )
@@ -125,10 +127,10 @@ def logged(tools: Tools, *, command: Command, log: str) -> int:
 def appended(
     context: Context,
     *,
-    argv: Sequence[str],
+    argv: Iterable[str],
     log: str,
     cwd: str | None = None,
-    env: Mapping[str, str] | None = None,
+    env: ReadableMapping[str, str] | None = None,
 ) -> int:
     done = invoked(
         context, argv=argv, cwd=cwd, env=env, streams=OutputStreams.MERGED
@@ -140,16 +142,17 @@ def appended(
 def captured(
     context: Context,
     *,
-    argv: Sequence[str],
+    argv: Iterable[str],
     output: str,
     log: str,
-    env: Mapping[str, str] | None = None,
+    env: ReadableMapping[str, str] | None = None,
 ) -> int:
     done = context.tools.run(
         Invocation(
             argv=FrozenList(argv),
             cwd=context.project,
-            env=context.environment | (env or FrozenOrderedDict[str, str]()),
+            env=context.environment
+            | FrozenOrderedDict(env.items() if env is not None else ()),
             output=output,
         ),
     )

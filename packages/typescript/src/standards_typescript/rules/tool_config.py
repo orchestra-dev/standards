@@ -4,7 +4,6 @@ from json import dumps
 from pathlib import PurePosixPath
 from typing import Final, final
 from urllib.parse import quote
-lazy from collections.abc import Mapping, Sequence
 
 from checks.base.exceptions import ExceptionEntry, Exceptions
 from checks.base.schema import EMPTY_MAPPING, Schema
@@ -13,6 +12,7 @@ from std.collections import FrozenList, FrozenOrderedDict
 from std.record import record
 from std.result import Err, Ok, Result, collected
 from std.schema import JsonValue, Malformed
+lazy from checks.base.collections import ReadableMapping, ReadableSequence
 lazy from checks.base.package_json import Manifests
 
 from standards_typescript.rules import layering
@@ -123,7 +123,7 @@ def oxlint_inspected(setup: OxlintSetup, *, inspection: str) -> Outcome:
 @final
 @record
 class OxlintRead:
-    texts: Mapping[str, str]
+    texts: ReadableMapping[str, str]
     manifests: Manifests
 
 
@@ -197,8 +197,8 @@ class MutationLocation(StrEnum):
 @final
 @record
 class StrykerFields:
-    mutate: Sequence[str] = ()
-    vitest: Mapping[str, JsonValue] = field(
+    mutate: FrozenList[str] = FrozenList()
+    vitest: FrozenOrderedDict[str, JsonValue] = field(
         default_factory=FrozenOrderedDict[str, JsonValue],
     )
     location: MutationLocation = MutationLocation.SANDBOX
@@ -209,10 +209,10 @@ class StrykerFields:
 class StrykerConfig:
     fields: StrykerFields
     mutate: FrozenList[str]
-    vitest: Mapping[str, JsonValue]
+    vitest: FrozenOrderedDict[str, JsonValue]
 
 
-type LayerMaps = Mapping[str, Result[Sequence[Mapped], Malformed]]
+type LayerMaps = FrozenOrderedDict[str, Result[FrozenList[Mapped], Malformed]]
 
 STRYKER_FIELDS: Final[Schema[StrykerFields]] = Schema(name="StrykerFields")
 
@@ -279,7 +279,7 @@ def stryker_report(report: str) -> str:
 def stryker_wrapper(
     setup: StrykerSetup,
     *,
-    excluded: Sequence[str],
+    excluded: ReadableSequence[str],
     report: str,
 ) -> Outcome:
     json_config = setup.config.endswith(".json")
@@ -323,10 +323,10 @@ class StrykerSetup:
     layer_maps: LayerMaps = field(
         default_factory=FrozenOrderedDict[
             str,
-            "Result[Sequence[Mapped], Malformed]",
+            "Result[FrozenList[Mapped], Malformed]",
         ],
     )
-    mutate: Sequence[str] = ()
+    mutate: FrozenList[str] = FrozenList()
 
 
 def stryker_config(

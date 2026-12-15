@@ -3,7 +3,7 @@ from json import dumps
 from os import defpath, devnull
 from pathlib import Path, PurePosixPath
 from typing import Final, assert_never
-lazy from collections.abc import Iterable, Mapping, Sequence
+lazy from collections.abc import Iterable
 
 from checks.base import exceptions
 from checks.base.exceptions import EXCEPTIONS
@@ -20,9 +20,10 @@ from checks.runtime.schemas import (
     decode_package,
 )
 from std import decode
-from std.collections import FrozenList, FrozenOrderedDict
+from std.collections import FrozenList, FrozenOrderedDict, OrderedMapping
 from std.result import Err, Ok, Result
 from std.schema import JsonValue, Malformed
+lazy from checks.base.collections import Membership, ReadableMapping
 lazy from checks.base.exceptions import Exceptions
 lazy from checks.base.package_json import PackageManifest
 lazy from checks.base.pins import PinName, Pins
@@ -75,7 +76,7 @@ def load_command_checks(
     text: str | None,
     *,
     language: str,
-    packages: Sequence[str] | None,
+    packages: Membership[str] | None,
 ) -> CommandChecks:
     return command_checks.load(
         decode_checks(text) if text is not None else None,
@@ -99,7 +100,7 @@ LANGUAGES: Final = files_of(languages())
 NO_REPOSITORY: Final = Err(GitFailure(message="no Git repository at /outside"))
 
 
-def pinned(changed: Mapping[PinName, str], *, base: Pins = PINS) -> Pins:
+def pinned(changed: OrderedMapping[PinName, str], *, base: Pins = PINS) -> Pins:
     return replace(base, **changed)
 
 
@@ -107,7 +108,7 @@ def decode_json[T](text: str, *, schema: type[T]) -> T:
     return ok(decode.decoded_json(text, schema))
 
 
-def as_json(value: Mapping[str, object]) -> Mapping[str, JsonValue]:
+def as_json[V](value: OrderedMapping[str, V]) -> dict[str, JsonValue]:
     return decode_json(dumps(value, default=dict), schema=dict[str, JsonValue])
 
 
@@ -116,14 +117,14 @@ def decode_toml[T](text: str, *, schema: type[T]) -> T:
 
 
 def manifests(
-    texts: Mapping[str, str],
+    texts: ReadableMapping[str, str],
 ) -> FrozenOrderedDict[str, Result[PackageManifest, Malformed]]:
     return FrozenOrderedDict(
         (path, decode_package(text)) for path, text in texts.items()
     )
 
 
-def excepted(texts: Mapping[str, str]) -> Exceptions:
+def excepted(texts: ReadableMapping[str, str]) -> Exceptions:
     return load(texts.get(EXCEPTIONS))
 
 

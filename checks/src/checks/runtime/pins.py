@@ -1,7 +1,6 @@
-from collections.abc import Mapping
 from pathlib import Path
 from typing import Final
-lazy from collections.abc import Sequence
+lazy from collections.abc import Iterable
 
 from std.collections import FrozenList, FrozenOrderedDict
 from std.result import Err, Ok, Result
@@ -30,7 +29,7 @@ RUNTIME: Final = FrozenList((
 
 def decode_pins(text: str) -> Result[Pins, Malformed]:
     pins = decode_env(text, Pins)
-    named = decode_env(text, Mapping[PinName, str])
+    named = decode_env(text, dict[PinName, str])
     match named if isinstance(pins, Ok) else pins:
         case Err(Malformed(message=message)):
             fix = "pin each tool of the standards on its own NAME=version line"
@@ -51,7 +50,7 @@ def read_pins(home: Path) -> Result[Pins, Malformed]:
     return decode_pins((home / PINS).read_text(encoding="utf-8"))
 
 
-def probed(shell: Shell, *, argv: Sequence[str]) -> Finished:
+def probed(shell: Shell, *, argv: Iterable[str]) -> Finished:
     return shell.tools.run(
         Invocation(
             argv=FrozenList(argv),
@@ -61,7 +60,7 @@ def probed(shell: Shell, *, argv: Sequence[str]) -> Finished:
     )
 
 
-def installed(shell: Shell, *, argv: Sequence[str]) -> str | None:
+def installed(shell: Shell, *, argv: Iterable[str]) -> str | None:
     found = probed(shell, argv=argv)
     if found.status != 0:
         return None
@@ -72,7 +71,7 @@ def installed(shell: Shell, *, argv: Sequence[str]) -> str | None:
 def unpinned(
     shell: Shell,
     *,
-    tools: Sequence[Tool],
+    tools: Iterable[Tool],
     pins: Pins,
     home: Path,
 ) -> str | None:

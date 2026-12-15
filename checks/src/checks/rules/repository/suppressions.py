@@ -1,11 +1,12 @@
 import re
 from re import Pattern
 from typing import Final
-lazy from collections.abc import Iterator, Mapping, Sequence
+lazy from collections.abc import Iterator
 
 from std.collections import FrozenList, FrozenOrderedSet
 
 from checks.base.exceptions import Issue
+lazy from checks.base.collections import ReadableMapping, ReadableSequence
 lazy from checks.base.comments import Comment, Source
 
 REASON: Final = re.compile(r'reason\s*=\s*"(?:[^"\\]|\\.)*"')
@@ -18,16 +19,18 @@ def silences(tool: str) -> str:
     )
 
 
-def silenced_tool(tools: Mapping[Pattern[str], str], *, marker: str) -> str:
+def silenced_tool(
+    tools: ReadableMapping[Pattern[str], str], *, marker: str
+) -> str:
     return next(
         tool for pattern, tool in tools.items() if pattern.search(marker)
     )
 
 
 def marker_issues(
-    tools: Mapping[Pattern[str], str],
+    tools: ReadableMapping[Pattern[str], str],
     *,
-    markers: Mapping[str, Sequence[Comment]],
+    markers: ReadableMapping[str, ReadableSequence[Comment]],
 ) -> Iterator[Issue]:
     yield from (
         Issue(
@@ -45,7 +48,7 @@ def attribute_lints(arguments: str) -> FrozenList[str]:
 
 
 def used_attributes(
-    sources: Mapping[str, Source],
+    sources: ReadableMapping[str, Source],
 ) -> FrozenOrderedSet[tuple[str, str]]:
     return FrozenOrderedSet(
         (file, lint)

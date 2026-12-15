@@ -1,12 +1,13 @@
 from enum import Enum
 from itertools import dropwhile, groupby, islice, takewhile
 from typing import Final
-lazy from collections.abc import Iterator, Mapping, Sequence
+lazy from collections.abc import Iterator
 
 import tree_sitter_rust
 from checks.base.comments import Attribute, Comment, ParseStatus, Source
 from std.collections import FrozenList, FrozenOrderedSet
 from tree_sitter import Language, Node, Parser
+lazy from checks.base.collections import ReadableMapping, ReadableSequence
 
 type SyntaxNode = Node
 
@@ -112,7 +113,7 @@ def is_comma(node: Node) -> bool:
     return node.type == ","
 
 
-def requires_test(predicate: Sequence[Node]) -> bool:
+def requires_test(predicate: ReadableSequence[Node]) -> bool:
     match predicate:
         case (token,) if node_text(token) == "test":
             return True
@@ -179,7 +180,7 @@ def parse(_file: str, *, text: str) -> Source:
 
 
 def rust_trees(
-    sources: Mapping[str, Source],
+    sources: ReadableMapping[str, Source],
 ) -> Iterator[tuple[str, SyntaxNode]]:
     for file, source in sources.items():
         if file.endswith(".rs") and isinstance(source.syntax, Node):

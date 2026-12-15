@@ -1,7 +1,6 @@
 from json import dumps
 from pathlib import PurePosixPath
 from typing import Final
-lazy from collections.abc import Mapping, Sequence
 
 import pytest
 from checks.base import ast_grep
@@ -13,13 +12,14 @@ from standards_testkit.helpers import entry, load, ok, posix_paths
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.result import Err, Result
 from std.schema import Malformed
+lazy from checks.base.collections import ReadableMapping, ReadableSequence
 
 RULE: Final = "pub-field-private-struct"
 MESSAGE: Final = "a `pub` field on a private struct reaches no further"
 NO_FILES: Final = FrozenList[str]()
 
 
-def fields(**changed: object) -> Mapping[str, object]:
+def fields(**changed: object) -> ReadableMapping[str, object]:
     return (
         FrozenOrderedDict.of({
             "file": "src/a.rs",
@@ -63,9 +63,9 @@ def parsed(*lines: str) -> FrozenList[ast_grep.Match]:
 
 def judged(
     *lines: str,
-    files: Sequence[str] = NO_FILES,
+    files: ReadableSequence[str] = NO_FILES,
     exceptions: str | None = None,
-    items: Sequence[str] = (),
+    items: ReadableSequence[str] = (),
 ) -> FrozenList[Finding]:
     return ok(
         judged_result(*lines, files=files, exceptions=exceptions, items=items),
@@ -74,9 +74,9 @@ def judged(
 
 def judged_result(
     *lines: str,
-    files: Sequence[str] = NO_FILES,
+    files: ReadableSequence[str] = NO_FILES,
     exceptions: str | None = None,
-    items: Sequence[str] = (),
+    items: ReadableSequence[str] = (),
 ) -> Result[Outcome, Malformed]:
     report = "".join(f"{line}\n" for line in lines)
     listed = "".join(f"{line}\n" for line in items)
@@ -95,7 +95,7 @@ def judged_result(
 def spanned(
     start: tuple[int, int],
     end: tuple[int, int],
-) -> Mapping[str, object]:
+) -> ReadableMapping[str, object]:
     start_line, start_column = start
     end_line, end_column = end
     return FrozenOrderedDict.of({

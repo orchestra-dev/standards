@@ -1,6 +1,6 @@
 import re
 from typing import Final
-lazy from collections.abc import Iterator, Mapping
+lazy from collections.abc import Iterator
 
 import tree_sitter_typescript
 from checks.base.comments import Comment, ParseStatus, Source
@@ -21,6 +21,7 @@ from std.collections import (
     OrderedSet,
 )
 from tree_sitter import Language, Node, Parser
+lazy from checks.base.collections import ReadableMapping
 lazy from checks.base.comments import Kind
 lazy from checks.base.exceptions import ExceptedSources
 lazy from checks.rules.repository.drift import Snapshot
@@ -157,12 +158,16 @@ def untrimmed(node: SyntaxNode) -> SyntaxNode:
     )
 
 
-def reads_file(node: SyntaxNode, *, bindings: Mapping[str, str]) -> bool:
+def reads_file(
+    node: SyntaxNode, *, bindings: ReadableMapping[str, str]
+) -> bool:
     callee = untrimmed(node).child_by_field_name("function")
     return callee is not None and bound_path(callee, bindings=bindings) in READS
 
 
-def matches_tree(node: SyntaxNode, *, bindings: Mapping[str, str]) -> bool:
+def matches_tree(
+    node: SyntaxNode, *, bindings: ReadableMapping[str, str]
+) -> bool:
     callee = node.child_by_field_name("function")
     if callee is None:
         return False
@@ -182,7 +187,7 @@ def matches_tree(node: SyntaxNode, *, bindings: Mapping[str, str]) -> bool:
 def bound_path(
     callee: SyntaxNode,
     *,
-    bindings: Mapping[str, str],
+    bindings: ReadableMapping[str, str],
 ) -> str | None:
     base, between, suffix = node_text(callee).partition(".")
     match bindings.get(base):
@@ -285,7 +290,7 @@ def tag_issues(file: str, *, source: Source) -> Iterator[Issue]:
 
 
 def suppressed(
-    parsed: Mapping[str, Source],
+    parsed: ReadableMapping[str, Source],
 ) -> FrozenOrderedDict[str, FrozenList[Comment]]:
     return FrozenOrderedDict(
         (file, FrozenList(filter(is_suppression, source.comments)))
@@ -296,7 +301,7 @@ def suppressed(
 def findings(
     _snapshot: Snapshot,
     *,
-    parsed: Mapping[str, Source],
+    parsed: ReadableMapping[str, Source],
 ) -> Iterator[Issue]:
     for file, source in parsed.items():
         yield from tag_issues(file, source=source)

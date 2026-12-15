@@ -1,9 +1,10 @@
 from pathlib import Path
-lazy from collections.abc import Callable, Mapping
+lazy from collections.abc import Callable
 
 from checks.runtime.git import listed, repository
 from std.collections import FrozenOrderedDict
 from std.result import Err
+lazy from checks.base.collections import ReadableMapping
 lazy from checks.base.values import Outcome
 
 from standards_testkit.catalogued import reported, within
@@ -22,10 +23,10 @@ def example_files(example: Path) -> FrozenOrderedDict[str, str]:
     )
 
 
-def ran(
+def ran[Project: ReadableMapping[str, str]](
     case: Case,
     *,
-    project: Mapping[str, str],
-    judge: Callable[[Case, Mapping[str, str]], Outcome],
+    project: Project,
+    judge: Callable[[Case, Project], Outcome],
 ) -> Ran:
     return reported(judge(case, project))

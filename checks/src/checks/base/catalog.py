@@ -4,7 +4,7 @@ from enum import Enum, auto
 from pathlib import PurePosixPath
 from re import DOTALL, Pattern
 from typing import Final, Protocol, final, override
-lazy from collections.abc import Container, Sequence
+lazy from collections.abc import Iterable
 
 from std.collections import FrozenList, FrozenOrderedSet
 from std.record import record, stateful
@@ -29,6 +29,11 @@ from checks.base.exceptions import (
     RuleKey,
 )
 from checks.base.package_json import MANIFEST
+lazy from checks.base.collections import (
+    Membership,
+    ReadableCollection,
+    ReadableSequence,
+)
 lazy from checks.base.globs import Glob
 
 WORKFLOWS: Final = re.compile(r"workflows/[a-z0-9-]+(?:/SC\d+)?")
@@ -91,7 +96,7 @@ type Entry = Rule | Family
 
 class Known(Protocol):
     @staticmethod
-    def __call__(rule: str, /, *, defined: Container[RuleKey]) -> bool: ...
+    def __call__(rule: str, /, *, defined: Membership[RuleKey]) -> bool: ...
 
 
 CORE: Final[FrozenList[Entry]] = FrozenList((
@@ -163,9 +168,9 @@ class Catalog:
 def catalog(
     language: str,
     *,
-    entries: Sequence[Entry],
+    entries: Iterable[Entry],
     known: Known | None = None,
-    named: Sequence[Glob] = (),
+    named: Iterable[Glob] = (),
 ) -> Catalog:
     return Catalog(
         language=language,
@@ -179,7 +184,7 @@ def supported_kind(
     catalog: Catalog,
     *,
     rule: str,
-    defined: Container[RuleKey],
+    defined: Membership[RuleKey],
 ) -> str:
     kind = catalog.kind(rule)
     if catalog.known is not None:
@@ -193,7 +198,7 @@ def rule_problem(
     catalog: Catalog,
     *,
     rule: str,
-    defined: Container[RuleKey],
+    defined: Membership[RuleKey],
 ) -> str:
     language = catalog.language
     if not supported_kind(catalog, rule=rule, defined=defined):
@@ -213,7 +218,7 @@ def names_problem(
     catalog: Catalog,
     *,
     entry: ExceptionEntry,
-    matched: Sequence[str],
+    matched: Iterable[str],
 ) -> str:
     if not entry.names:
         return ""
@@ -248,7 +253,9 @@ def count_problem(catalog: Catalog, *, entry: ExceptionEntry) -> str:
     )
 
 
-def manifest_problem(entry: ExceptionEntry, *, matched: Sequence[str]) -> str:
+def manifest_problem(
+    entry: ExceptionEntry, *, matched: ReadableSequence[str]
+) -> str:
     if not (entry.binaries or entry.dependencies):
         return ""
     if entry.rule != UNUSED:
@@ -285,7 +292,7 @@ def listing_problem(
     catalog: Catalog,
     *,
     entry: ExceptionEntry,
-    matched: Sequence[str],
+    matched: ReadableSequence[str],
 ) -> str:
     return (
         names_problem(catalog, entry=entry, matched=matched)
@@ -298,9 +305,9 @@ def invalidity(
     catalog: Catalog,
     *,
     entry: ExceptionEntry,
-    files: Sequence[str],
-    attributes: Container[tuple[str, str]],
-    defined: Container[RuleKey],
+    files: Iterable[str],
+    attributes: Membership[tuple[str, str]],
+    defined: Membership[RuleKey],
 ) -> str:
     if problem := rule_problem(catalog, rule=entry.rule, defined=defined):
         return problem
@@ -326,9 +333,9 @@ def validate(
     catalog: Catalog,
     *,
     exceptions: Exceptions,
-    files: Sequence[str],
-    attributes: Container[tuple[str, str]],
-    defined: Container[RuleKey] = (),
+    files: ReadableCollection[str],
+    attributes: Membership[tuple[str, str]],
+    defined: Membership[RuleKey] = (),
 ) -> FrozenList[Issue]:
     return exceptions.problems + FrozenList(
         Issue(

@@ -1,13 +1,13 @@
 from json import dumps
 from pathlib import PurePosixPath
 from typing import Final
-lazy from collections.abc import Mapping, Sequence
 
 import pytest
 from checks.base.values import Failed, Finding, Passed, Verdict
 from checks.runtime.markup import decode_xml
 from standards_testkit.helpers import ok
 from std.collections import FrozenList, FrozenOrderedDict
+lazy from checks.base.collections import ReadableSequence
 
 from standards_rust.rules.attribution import Evidence, analysis_findings, passed
 from tests.texts import cargo_known, read_metadata
@@ -19,7 +19,7 @@ def member(
     name: str,
     *dependencies: str,
     source: str = "",
-) -> Mapping[str, object]:
+) -> FrozenOrderedDict[str, object]:
     return FrozenOrderedDict.of({
         "name": name,
         "manifest_path": f"{ROOT}/crates/{name}/Cargo.toml",
@@ -98,7 +98,7 @@ def failed(name: str) -> str:
     return message(f"{ROOT}/crates/{name}/src/lib.rs")
 
 
-def built(*names: str, messages: Sequence[str] = ()) -> str:
+def built(*names: str, messages: ReadableSequence[str] = ()) -> str:
     finished = dumps(
         FrozenOrderedDict.of({"reason": "build-finished", "success": False}),
         default=dict,
@@ -113,14 +113,14 @@ EVERY: Final = built(*SELECTED)
 
 def evidence(
     records: str = "",
-    findings: Sequence[Finding] | None = None,
+    findings: ReadableSequence[Finding] | None = None,
     tests: str | None = None,
-    undocumented: Sequence[str] = (),
+    undocumented: ReadableSequence[str] = (),
 ) -> Evidence:
     return Evidence(
         built=records,
         records=cargo_known(records),
-        findings=findings,
+        findings=FrozenList(findings) if findings is not None else None,
         tests=ok(decode_xml(tests)) if tests is not None else None,
         undocumented=FrozenList(undocumented),
     )
@@ -130,7 +130,7 @@ def attributed(
     check: str,
     status: str,
     given: Evidence,
-    selected: Sequence[str] = SELECTED,
+    selected: ReadableSequence[str] = SELECTED,
     metadata: str = METADATA,
 ) -> FrozenList[str]:
     return ok(

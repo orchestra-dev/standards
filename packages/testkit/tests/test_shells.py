@@ -1,5 +1,4 @@
 from pathlib import Path
-lazy from collections.abc import Sequence
 
 import pytest
 from checks.base.values import Failed, Reason, Skipped, Verdict
@@ -15,8 +14,6 @@ from checks.plan.declaration import (
 from checks.plan.tools import Tool
 from checks.runtime.git import worktree
 from checks.runtime.pins import installed
-from std.collections import FrozenList, FrozenOrderedDict
-
 from standards_testkit.helpers import LANGUAGES, NO_ENVIRONMENT, PINS, STANDARDS
 from standards_testkit.shells import (
     calls,
@@ -29,6 +26,8 @@ from standards_testkit.shells import (
 )
 from standards_testkit.verdicts import ran
 from standards_testkit.worktrees import repository, write
+from std.collections import FrozenList, FrozenOrderedDict
+lazy from checks.base.collections import ReadableCollection
 
 
 @pytest.fixture
@@ -36,7 +35,7 @@ def work(tmp_path: Path) -> Path:
     return repository(tmp_path)
 
 
-def selected(given: Context, *, selected: Sequence[str]) -> Verdict:
+def selected(given: Context, *, selected: ReadableCollection[str]) -> Verdict:
     return Verdict(
         status=Failed(
             reason=Reason(text=f"{given.project} {','.join(selected)}"),

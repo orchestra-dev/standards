@@ -1,6 +1,6 @@
 from dataclasses import field
 from typing import Final, final
-lazy from collections.abc import Mapping, Sequence
+lazy from collections.abc import Iterable
 
 from checks.base import values
 from checks.base.imports import source
@@ -10,10 +10,13 @@ from std.collections import (
     FrozenList,
     FrozenOrderedDict,
     FrozenOrderedSet,
+    OrderedMapping,
+    OrderedSequence,
 )
 from std.record import record
 from std.result import Err, Ok, Result, collected
 from std.schema import Malformed
+lazy from checks.base.collections import ReadableMapping
 lazy from checks.plan.declaration import Definition
 
 KILLED: Final = "killed"
@@ -25,7 +28,7 @@ CLASS_SEPARATOR: Final = "\u01c1"
 NUMBERED: Final = "__mutmut_"
 
 
-def mangled(name: Sequence[str]) -> str | None:
+def mangled(name: OrderedSequence[str]) -> str | None:
     match name:
         case [definition]:
             return f"x_{definition}"
@@ -44,7 +47,7 @@ def mutant_prefix(definition: Definition) -> str | None:
     )
 
 
-def mutant_patterns(definitions: Sequence[Definition]) -> FrozenList[str]:
+def mutant_patterns(definitions: Iterable[Definition]) -> FrozenList[str]:
     return FrozenList(
         f"{prefix}*"
         for definition in definitions
@@ -55,8 +58,8 @@ def mutant_patterns(definitions: Sequence[Definition]) -> FrozenList[str]:
 @final
 @record
 class MutmutMetadata:
-    exit_code_by_key: Mapping[str, int | None]
-    durations_by_key: Mapping[str, float] = field(
+    exit_code_by_key: FrozenOrderedDict[str, int | None]
+    durations_by_key: FrozenOrderedDict[str, float] = field(
         default_factory=FrozenOrderedDict[str, float]
     )
 
@@ -81,7 +84,7 @@ def mutation_order(
 def mutation_candidates(
     definition: Definition,
     *,
-    changes: Mapping[str, MutationChange],
+    changes: OrderedMapping[str, MutationChange],
 ) -> FrozenList[Candidate]:
     prefix = mutant_prefix(definition)
     matched = (
@@ -172,11 +175,11 @@ class MutmutResult:
 @final
 @record
 class MutmutRun:
-    metadata: Mapping[str, Result[MutmutMetadata, Malformed]]
+    metadata: FrozenOrderedDict[str, Result[MutmutMetadata, Malformed]]
 
 
 def function_results(
-    codes: Mapping[str, int | None],
+    codes: ReadableMapping[str, int | None],
     *,
     definition: Definition,
 ) -> FrozenList[MutmutResult]:
@@ -214,7 +217,7 @@ class FunctionScore:
 
 
 def function_score(
-    results: Sequence[MutmutResult],
+    results: OrderedSequence[MutmutResult],
     *,
     definition: Definition,
 ) -> FunctionScore:
@@ -233,9 +236,10 @@ def function_score(
 def judge_mutmut(
     ran: MutmutRun,
     *,
-    definitions: Sequence[Definition],
+    definitions: Iterable[Definition],
 ) -> Result[FrozenList[FunctionScore], Malformed]:
-    paths = FrozenOrderedSet(definition.path for definition in definitions)
+    ordered = FrozenList(definitions)
+    paths = FrozenOrderedSet(definition.path for definition in ordered)
     found = collected(
         Ok(data.value) if isinstance(data, Ok) else Err(data.error)
         for path in paths
@@ -258,7 +262,7 @@ def judge_mutmut(
                 ),
                 definition=definition,
             )
-            for definition in definitions
+            for definition in ordered
         ),
     )
 
@@ -283,7 +287,7 @@ def failing_findings(score: FunctionScore) -> FrozenList[values.Finding]:
     )
 
 
-def mutmut_outcome(scores: Sequence[FunctionScore]) -> Outcome:
+def mutmut_outcome(scores: OrderedSequence[FunctionScore]) -> Outcome:
     return Outcome(
         survivors=FrozenOrderedDict(
             (score.definition.scope, score.tally.survived)
@@ -302,14 +306,14 @@ def mutmut_outcome(scores: Sequence[FunctionScore]) -> Outcome:
 
 
 def function_findings(
-    scores: Sequence[FunctionScore],
+    scores: OrderedSequence[FunctionScore],
 ) -> FrozenOrderedDict[str, FrozenList[values.Finding]]:
     return FrozenOrderedDict(
         (score.definition.scope, failing_findings(score)) for score in scores
     )
 
 
-def passing_functions(scores: Sequence[FunctionScore]) -> FrozenList[str]:
+def passing_functions(scores: Iterable[FunctionScore]) -> FrozenList[str]:
     return FrozenList(
         score.definition.scope for score in scores if score.passes()
     )

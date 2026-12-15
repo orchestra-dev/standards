@@ -2,7 +2,7 @@ from dataclasses import field
 from functools import partial
 from importlib.metadata import entry_points
 from typing import Final, Protocol, TypedDict, Unpack, final, override
-lazy from collections.abc import Callable, Iterable, Mapping
+lazy from collections.abc import Callable, Iterable
 
 from std.collections import FrozenList, FrozenOrderedDict
 from std.record import record, stateful
@@ -10,6 +10,7 @@ from std.result import Err, Ok, Result
 from std.schema import Malformed
 
 from checks.plan.command_checks import CommandCheckScope
+lazy from checks.base.collections import ReadableMapping
 lazy from checks.base.comments import Source
 lazy from checks.base.exceptions import ExceptedSources, Issue, RuleId
 lazy from checks.base.guidance import Guided
@@ -33,7 +34,7 @@ class Findings(Protocol):
         snapshot: Snapshot,
         /,
         *,
-        parsed: Mapping[str, Source],
+        parsed: ReadableMapping[str, Source],
     ) -> Iterable[Issue]: ...
 
 

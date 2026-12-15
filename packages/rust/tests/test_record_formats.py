@@ -1,12 +1,11 @@
 from enum import Enum
-lazy from collections.abc import Sequence
 
 import pytest
-from std.collections import FrozenList, FrozenOrderedDict
-from tree_sitter import Node
-
 from standards_rust.rules.policy import bound_path, record_lines
 from standards_rust.rules.sources import named_children, parse
+from std.collections import FrozenList, FrozenOrderedDict
+from tree_sitter import Node
+lazy from checks.base.collections import ReadableSequence
 
 
 class FindingExpected(Enum):
@@ -39,7 +38,7 @@ fn data() {
 def test_only_flags_delimiters_at_file_io(
     file: str,
     text: str,
-    expected: Sequence[int],
+    expected: ReadableSequence[int],
 ) -> None:
     assert FrozenList(record_lines(parse(file, text=text))) == expected
 

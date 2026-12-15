@@ -1,10 +1,11 @@
 from pathlib import Path, PurePosixPath
-lazy from collections.abc import Iterator, Mapping, Sequence
+lazy from collections.abc import Iterable, Iterator
 
 from checks.plan.skills import CoreSettings, Linter, Profile
 from checks.runtime.package import Teaching
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.result import Ok
+lazy from checks.base.collections import ReadableMapping
 lazy from checks.base.exceptions import RuleId
 lazy from checks.base.guidance import Guided
 
@@ -13,7 +14,7 @@ from standards_python.rules.purity import PYPROJECT, core_modules
 lazy from standards_python.rules.pyproject import Basedpyright, Ruff
 
 
-def listed(names: Sequence[str]) -> str:
+def listed(names: Iterable[str]) -> str:
     return ", ".join(f"`{name}`" for name in names)
 
 
@@ -61,10 +62,10 @@ def profiles(text: str) -> FrozenList[Profile]:
 def teaching(
     home: str,
     *,
-    configs: Sequence[str],
-    core_configs: Sequence[str],
+    configs: Iterable[str],
+    core_configs: Iterable[str],
     profile: str,
-    guided: Mapping[RuleId, Guided],
+    guided: ReadableMapping[RuleId, Guided],
 ) -> Teaching:
     path = Path(home, profile)
     return Teaching(
@@ -72,7 +73,7 @@ def teaching(
         core_configs=FrozenList(
             Path(home, config).as_posix() for config in core_configs
         ),
-        guided=FrozenOrderedDict.of(guided),
+        guided=FrozenOrderedDict(guided.items()),
         profiles=profiles(path.read_bytes().decode()),
         sources=FrozenList((path.as_posix(),)),
     )

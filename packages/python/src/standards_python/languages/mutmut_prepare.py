@@ -1,4 +1,4 @@
-from collections.abc import Sequence
+from collections.abc import Iterable
 from importlib.metadata import version
 from pathlib import Path
 from sys import argv
@@ -20,7 +20,7 @@ else:
     lazy import mutmut_runner
 
 
-def generated(*, jobs: int, excluded: Sequence[str], marker: Path) -> None:
+def generated(*, jobs: int, excluded: Iterable[str], marker: Path) -> None:
     if marker.is_file():
         return
     try:

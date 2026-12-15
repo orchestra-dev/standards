@@ -1,6 +1,6 @@
 from pathlib import PurePosixPath
 from typing import Final, final
-lazy from collections.abc import Iterator, Sequence
+lazy from collections.abc import Iterable, Iterator
 
 from checks.base.values import absolute, normalized
 from std.collections import (
@@ -262,14 +262,14 @@ def published(
     package: CargoPackageTable,
     *,
     workspace: CargoWorkspace,
-) -> Sequence[str] | None:
+) -> FrozenList[str] | None:
     value = package.publish
     chosen: Publish = (
         workspace.publish if isinstance(value, FromWorkspace) else value
     )
     if chosen is PublishPolicy.UNRESTRICTED:
         return None
-    return () if chosen is PublishPolicy.DISABLED else chosen
+    return FrozenList() if chosen is PublishPolicy.DISABLED else chosen
 
 
 def standards_of(package: CargoPackageTable) -> PackageMetadata | None:
@@ -315,7 +315,7 @@ def metadata(
     root: str,
     *,
     manifest: CargoManifest,
-    members: Sequence[Member],
+    members: Iterable[Member],
     target: str | None,
 ) -> Result[MetadataPayload, Malformed]:
     workspace = workspace_of(manifest)

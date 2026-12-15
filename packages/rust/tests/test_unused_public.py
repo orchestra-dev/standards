@@ -1,7 +1,6 @@
 from json import dumps
 from pathlib import PurePosixPath
 from typing import Final
-lazy from collections.abc import Mapping
 
 import pytest
 from checks.base.schema import EMPTY_MAPPING
@@ -9,6 +8,7 @@ from checks.base.values import Finding, Passed, Verdict
 from standards_testkit.fixes import assert_findings_name_the_fix
 from standards_testkit.helpers import entry, load, ok
 from std.collections import FrozenList, FrozenOrderedDict
+lazy from checks.base.collections import ReadableMapping
 
 from standards_rust.languages.payloads import decode_public
 from standards_rust.rules.public_items import (
@@ -292,7 +292,7 @@ def test_run_honours_exceptions_and_reports_stale_ones() -> None:
     )),
 )
 def test_stopped_names_why_the_check_cannot_run(
-    statuses: Mapping[str, int],
+    statuses: ReadableMapping[str, int],
     indexed: int,
     log: str,
     expected: Verdict | None,
@@ -317,7 +317,7 @@ def test_settled_fails_when_a_library_was_not_documented() -> None:
     ) == Verdict(status=UNINDEXED.status, findings=found)
 
 
-def span(line: int, end: int | None = None) -> Mapping[str, object]:
+def span(line: int, end: int | None = None) -> FrozenOrderedDict[str, object]:
     return FrozenOrderedDict.of({
         "filename": LIBRARY,
         "begin": FrozenList((line, 1)),
@@ -330,7 +330,7 @@ def entry_of(
     details: object,
     item_name: str | None = None,
     **extra: object,
-) -> Mapping[str, object]:
+) -> FrozenOrderedDict[str, object]:
     return FrozenOrderedDict.of({
         "crate_id": 0,
         "name": item_name,

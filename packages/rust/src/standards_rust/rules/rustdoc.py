@@ -1,13 +1,13 @@
 from enum import Enum
 from pathlib import PurePosixPath
 from typing import Final, final
-lazy from collections.abc import Container, Mapping
 
 from checks.base.schema import Records, Schema, Wanted, decoded
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.record import record
 from std.result import Err, Ok, Result
 from std.schema import Malformed
+lazy from checks.base.collections import Membership, ReadableMapping
 
 from standards_rust.rules.rust_paths import RustPath
 
@@ -100,7 +100,7 @@ class RustdocDocument:
 def foreign(
     implementation: Implementation,
     *,
-    local: Container[ItemId],
+    local: Membership[ItemId],
 ) -> bool:
     trait = implementation.trait
     return implementation.kind is ImplementationKind.GENERATED or (
@@ -109,7 +109,7 @@ def foreign(
 
 
 def foreign_methods(
-    index: Mapping[ItemId, DocumentedItem],
+    index: ReadableMapping[ItemId, DocumentedItem],
 ) -> FrozenOrderedSet[ItemId]:
     local = FrozenOrderedSet(
         identifier for identifier, item in index.items() if item.crate_id == 0

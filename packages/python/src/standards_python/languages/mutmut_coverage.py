@@ -1,7 +1,7 @@
 from hashlib import sha256
 from json import dumps
 from pathlib import Path
-lazy from collections.abc import Mapping, Sequence
+lazy from collections.abc import Iterable
 
 from checks.runtime.cache import cache_root
 from std.collections import FrozenList, FrozenOrderedDict
@@ -26,7 +26,7 @@ lazy from standards_python.languages.mutation_fates import (
 )
 
 
-def cache_path(context: Context, *, unmutated: Sequence[str]) -> Path:
+def cache_path(context: Context, *, unmutated: Iterable[str]) -> Path:
     stamp = coverage_context_stamp(context)
     if stamp is None:
         return Path(context.logs, f"{CACHE_FORMAT}.json")
@@ -35,20 +35,22 @@ def cache_path(context: Context, *, unmutated: Sequence[str]) -> Path:
 
 
 def effective_coverage(
-    context: Context, *, unmutated: Sequence[str]
-) -> Mapping[str, Sequence[str]] | None:
+    context: Context, *, unmutated: Iterable[str]
+) -> FrozenOrderedDict[str, FrozenList[str]] | None:
     return coverage_members(cache_path(context, unmutated=unmutated))
 
 
 def recorded_membership(
-    context: Context, *, unmutated: Sequence[str]
-) -> Mapping[str, Sequence[str]] | None:
+    context: Context, *, unmutated: Iterable[str]
+) -> FrozenOrderedDict[str, FrozenList[str]] | None:
     return coverage_members(
         recorded_cache_path(cache_path(context, unmutated=unmutated))
     )
 
 
-def coverage_members(path: Path) -> Mapping[str, Sequence[str]] | None:
+def coverage_members(
+    path: Path,
+) -> FrozenOrderedDict[str, FrozenList[str]] | None:
     match read_dynamic(path):
         case None:
             return None
@@ -64,7 +66,7 @@ def mutation_coverage(
     *,
     path: Path,
     context: Context,
-    unmutated: Sequence[str],
+    unmutated: Iterable[str],
 ) -> str | None:
     if work.coverage_provider is CoverageProvider.MUTMUT:
         return None
@@ -111,10 +113,10 @@ def recorded_manifest(
 
 def recorded_priorities(
     work: MutationWork, *, name: str, recorded: RecordedCoverage | None
-) -> Sequence[tuple[str, int]]:
+) -> FrozenList[tuple[str, int]]:
     candidates = work.plan.coverage.get(name, ())
     if recorded is None:
-        return candidates
+        return FrozenList(candidates)
     ranking = FrozenOrderedDict(candidates)
     return FrozenList(
         (test, priority)
@@ -124,12 +126,12 @@ def recorded_priorities(
 
 
 def coverage_discovery(
-    context: Context, *, path: Path, unmutated: Sequence[str]
+    context: Context, *, path: Path, unmutated: Iterable[str]
 ) -> str:
     return write_request(
         Coverage(
             version=VERSION,
-            tests=FrozenOrderedDict(),
+            tests=FrozenOrderedDict[str, FrozenList[tuple[str, int]]](),
             native_cache=str(cache_path(context, unmutated=unmutated)),
             recorded=None,
             discover=True,

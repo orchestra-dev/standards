@@ -1,11 +1,11 @@
 from pathlib import PurePosixPath
 from typing import Final
-lazy from collections.abc import Mapping, Sequence
 
 from std.collections import FrozenList, FrozenOrderedDict
 
 from checks.base.values import Outcome
 from checks.rules.repository.markdown import FIX, Specs, budgeted
+lazy from checks.base.collections import ReadableMapping, ReadableSequence
 
 OTHER: Final = (
     "is Markdown, which only AGENTS.md, CLAUDE.md, README.md, PRINCIPLES.md,"
@@ -15,7 +15,9 @@ OTHER: Final = (
 ROOT: Final = PurePosixPath()
 
 
-def judged(texts: Mapping[str, str], *, specs: Specs | None = None) -> Outcome:
+def judged(
+    texts: ReadableMapping[str, str], *, specs: Specs | None = None
+) -> Outcome:
     return budgeted(
         FrozenOrderedDict(
             (PurePosixPath(path), text) for path, text in texts.items()
@@ -29,7 +31,9 @@ def lines(count: int) -> str:
     return "line\n" * count
 
 
-def found(texts: Mapping[str, str]) -> Sequence[tuple[str | None, str]]:
+def found(
+    texts: ReadableMapping[str, str],
+) -> ReadableSequence[tuple[str | None, str]]:
     return FrozenList(
         (str(finding.path) if finding.path else None, finding.message)
         for finding in judged(texts).findings

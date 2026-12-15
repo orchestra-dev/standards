@@ -2,7 +2,7 @@ from dataclasses import field
 from enum import Enum, auto
 from pathlib import PurePosixPath
 from typing import Final, Protocol, final, override
-lazy from collections.abc import Callable, Sequence
+lazy from collections.abc import Callable
 
 from std.collections import FrozenList, FrozenOrderedDict
 from std.record import error, record, stateful
@@ -10,6 +10,7 @@ from std.record import error, record, stateful
 from checks.base.values import ScopeName
 from checks.plan.units import PART
 from checks.plan.verdicts import NOT_STARTED
+lazy from checks.base.collections import ReadableSequence
 lazy from checks.base.git_index import Taken
 lazy from checks.base.modules import ModuleName
 lazy from checks.base.mutation import PlanMutations
@@ -66,7 +67,7 @@ class Step(Protocol):
         context: Context,
         /,
         *,
-        selected: Sequence[str],
+        selected: ReadableSequence[str],
     ) -> Verdict: ...
 
 
@@ -108,7 +109,7 @@ class DefinitionStep(Protocol):
         context: Context,
         /,
         *,
-        definitions: Sequence[Definition],
+        definitions: ReadableSequence[Definition],
     ) -> Verdict: ...
 
 

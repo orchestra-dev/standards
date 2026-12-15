@@ -3,14 +3,16 @@ from enum import StrEnum, auto
 from itertools import groupby
 from pathlib import PurePosixPath
 from typing import Final, NewType, assert_never, final
-lazy from collections.abc import Iterator, Mapping, Sequence
+lazy from collections.abc import Iterable, Iterator
 
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.record import record
+lazy from std.collections import OrderedSequence
 
 from checks.base.guidance import PREFIX, SKILLS, Guided, Reach, Topic, spelled
 from checks.base.stale import reported
 from checks.base.values import Finding
+lazy from checks.base.collections import ReadableMapping
 lazy from checks.base.exceptions import RuleId
 lazy from checks.base.modules import ModuleName
 lazy from checks.base.sides import Language
@@ -149,7 +151,7 @@ def guidance_of(source: RuleSource, *, reach: Reach) -> Guidance | None:
             assert_never(source.guide)
 
 
-def grouped(rules: Sequence[RuleSource], *, reach: Reach) -> Grouped:
+def grouped(rules: OrderedSequence[RuleSource], *, reach: Reach) -> Grouped:
     found = FrozenOrderedDict(
         (guidance.rule, guidance)
         for source in reversed(rules)
@@ -166,19 +168,20 @@ def grouped(rules: Sequence[RuleSource], *, reach: Reach) -> Grouped:
 
 
 def skills(
-    rules: Sequence[RuleSource],
+    rules: Iterable[RuleSource],
     *,
-    profiles: Mapping[Language, Sequence[Profile]],
-    settings: Mapping[Language, Sequence[CoreSettings]],
+    profiles: ReadableMapping[Language, Iterable[Profile]],
+    settings: ReadableMapping[Language, Iterable[CoreSettings]],
 ) -> FrozenList[Skill]:
+    sources = FrozenList(rules)
     languages = FrozenOrderedSet((
-        *(source.language for source in rules),
+        *(source.language for source in sources),
         *profiles,
     ))
     return FrozenList(
         skill_of(
             FrozenList(
-                source for source in rules if source.language == language
+                source for source in sources if source.language == language
             ),
             language=language,
             profiles=profiles.get(language, ()),
@@ -189,11 +192,11 @@ def skills(
 
 
 def skill_of(
-    rules: Sequence[RuleSource],
+    rules: OrderedSequence[RuleSource],
     *,
     language: Language,
-    profiles: Sequence[Profile],
-    settings: Sequence[CoreSettings],
+    profiles: Iterable[Profile],
+    settings: Iterable[CoreSettings],
 ) -> Skill:
     return Skill(
         name=skill_name(language),
@@ -226,7 +229,7 @@ def unguided_line(origin: str, *, rule: str, guide: Unguided) -> str:
     )
 
 
-def unguided(rules: Sequence[RuleSource]) -> FrozenList[str]:
+def unguided(rules: Iterable[RuleSource]) -> FrozenList[str]:
     return FrozenList(
         unguided_line(source.origin, rule=source.rule, guide=source.guide)
         for source in rules
@@ -245,7 +248,7 @@ def subject(language: Language) -> str:
 def topic_lines(
     topic: Topic,
     *,
-    members: Sequence[Guidance],
+    members: Iterable[Guidance],
     level: str = "##",
 ) -> Iterator[str]:
     yield f"{level} {topic.name.replace('_', ' ').capitalize()}"
@@ -254,7 +257,7 @@ def topic_lines(
     yield ""
 
 
-def code_names(names: Sequence[ModuleName]) -> str:
+def code_names(names: Iterable[ModuleName]) -> str:
     match FrozenList(f"`{name}`" for name in names):
         case [*others, last] if others:
             return f"{', '.join(others)} and {last}"
@@ -389,8 +392,8 @@ def rendered(skill: Skill) -> FrozenOrderedDict[PurePosixPath, str]:
 def drift_message(
     path: PurePosixPath,
     *,
-    wanted: Mapping[PurePosixPath, str],
-    committed: Mapping[PurePosixPath, str],
+    wanted: ReadableMapping[PurePosixPath, str],
+    committed: ReadableMapping[PurePosixPath, str],
 ) -> str:
     match path in committed, path in wanted:
         case False, _:
@@ -402,9 +405,9 @@ def drift_message(
 
 
 def drifted(
-    wanted: Mapping[PurePosixPath, str],
+    wanted: ReadableMapping[PurePosixPath, str],
     *,
-    committed: Mapping[PurePosixPath, str],
+    committed: ReadableMapping[PurePosixPath, str],
 ) -> Outcome:
     paths = FrozenOrderedSet((*wanted, *committed))
     return reported(

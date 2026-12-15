@@ -1,7 +1,7 @@
 from dataclasses import field
 from enum import StrEnum, auto
 from typing import Final, Literal, assert_never, final
-lazy from collections.abc import Iterator, Mapping, Sequence
+lazy from collections.abc import Iterable, Iterator
 
 from checks.base.globs import Glob, InvalidGlob
 from checks.base.schema import Schema
@@ -20,7 +20,7 @@ SEVERITIES: Final[FrozenList[Severity]] = FrozenList((
     "error",
     "deny",
 ))
-NUMERIC_LEVELS: Final[Mapping[int, Severity]] = FrozenOrderedDict.of({
+NUMERIC_LEVELS: Final[FrozenOrderedDict[int, Severity]] = FrozenOrderedDict.of({
     0: "off",
     1: "warn",
     2: "deny",
@@ -42,8 +42,8 @@ def oxlint_rank(severity: Severity) -> int:
 @final
 @record
 class OxlintOverride:
-    files: Sequence[Glob | InvalidGlob] = ()
-    rules: Mapping[str, RuleSetting] = field(
+    files: FrozenList[Glob | InvalidGlob] = FrozenList()
+    rules: FrozenOrderedDict[str, RuleSetting] = field(
         default_factory=FrozenOrderedDict[str, RuleSetting],
     )
 
@@ -51,17 +51,17 @@ class OxlintOverride:
 @final
 @record
 class OxlintConfig:
-    categories: Mapping[str, JsonValue] = field(
+    categories: FrozenOrderedDict[str, JsonValue] = field(
         default_factory=FrozenOrderedDict[str, JsonValue],
     )
-    rules: Mapping[str, RuleSetting] = field(
+    rules: FrozenOrderedDict[str, RuleSetting] = field(
         default_factory=FrozenOrderedDict[str, RuleSetting],
     )
-    overrides: Sequence[OxlintOverride] = ()
-    options: Mapping[str, JsonValue] = field(
+    overrides: FrozenList[OxlintOverride] = FrozenList()
+    options: FrozenOrderedDict[str, JsonValue] = field(
         default_factory=FrozenOrderedDict[str, JsonValue],
     )
-    ignore_patterns: Sequence[str] = ()
+    ignore_patterns: FrozenList[str] = FrozenList()
 
 
 class ConfigPurpose(StrEnum):
@@ -83,8 +83,8 @@ class OxlintInheritance(StrEnum):
 @record
 class OxlintInspection:
     inheritance: OxlintInheritance
-    project: Sequence[OxlintConfig] = ()
-    standard: Sequence[OxlintConfig] = ()
+    project: FrozenList[OxlintConfig] = FrozenList()
+    standard: FrozenList[OxlintConfig] = FrozenList()
 
 
 def severity(value: JsonValue) -> Severity | None:
@@ -134,7 +134,7 @@ def unknown_severity(path: str, *, setting: str, value: JsonValue) -> Malformed:
 def checked_severities[T](
     config: T,
     *,
-    checked: Sequence[tuple[OxlintConfig, str]],
+    checked: Iterable[tuple[OxlintConfig, str]],
 ) -> Result[T, Malformed]:
     unknown = next(
         (
@@ -183,6 +183,6 @@ def oxlint_config_of(
 @final
 @record
 class TsConfig:
-    compiler_options: Mapping[str, JsonValue] = field(
+    compiler_options: FrozenOrderedDict[str, JsonValue] = field(
         default_factory=FrozenOrderedDict[str, JsonValue],
     )

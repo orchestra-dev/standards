@@ -10,9 +10,8 @@ from ast import (
 )
 from pathlib import PurePosixPath
 from typing import final
-lazy from collections.abc import Mapping
 
-from std.collections import FrozenOrderedDict, FrozenOrderedSet
+from std.collections import FrozenOrderedDict, FrozenOrderedSet, OrderedMapping
 from std.record import record
 
 
@@ -58,7 +57,7 @@ def strings(tree: Module) -> FrozenOrderedSet[str]:
     )
 
 
-def keyed(sources: Mapping[str, str]) -> FrozenOrderedSet[KeyedField]:
+def keyed(sources: OrderedMapping[str, str]) -> FrozenOrderedSet[KeyedField]:
     trees = FrozenOrderedDict.of({
         path: parse(text) for path, text in sources.items()
     })

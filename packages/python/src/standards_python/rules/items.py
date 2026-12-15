@@ -1,9 +1,8 @@
 from ast import AsyncFunctionDef, ClassDef, FunctionDef, parse, walk
 from pathlib import PurePosixPath
-lazy from collections.abc import Mapping
 
 from checks.base.ast_grep import Item, Position, Span
-from std.collections import FrozenList
+from std.collections import FrozenList, OrderedMapping
 
 type Definition = ClassDef | FunctionDef | AsyncFunctionDef
 
@@ -37,7 +36,7 @@ def python_items(path: str, *, text: str) -> FrozenList[Item]:
     )
 
 
-def sources_items(sources: Mapping[str, str]) -> FrozenList[Item]:
+def sources_items(sources: OrderedMapping[str, str]) -> FrozenList[Item]:
     return FrozenList(
         item
         for path, text in sources.items()

@@ -1,10 +1,10 @@
 from dataclasses import replace
 from enum import Enum
 from typing import Final, assert_never
-lazy from collections.abc import Sequence
 
 from checks.base.values import Failed, Flaky, Passed, Reason, Skipped, Verdict
 from std.collections import FrozenList, FrozenOrderedDict
+lazy from checks.base.collections import ReadableSequence
 lazy from checks.base.values import Finding
 
 from standards_rust.rules.evidence import NextestStability
@@ -59,7 +59,7 @@ def unstarted(log: str) -> Verdict:
 
 
 def nextest_verdict(
-    findings: Sequence[Finding],
+    findings: ReadableSequence[Finding],
     *,
     stale: Verdict,
     stability: NextestStability,

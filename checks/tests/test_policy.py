@@ -3,7 +3,7 @@ from dataclasses import replace
 from functools import partial
 from pathlib import PurePosixPath
 from typing import Final
-lazy from collections.abc import Container, Iterator, Mapping, Sequence
+lazy from collections.abc import Iterator
 
 from checks.base import git_index
 from checks.base.catalog import Family, catalog
@@ -37,6 +37,11 @@ from standards_testkit.helpers import entry, lines, load, ok, posix_paths
 from std.collections import FrozenList, FrozenOrderedDict
 from std.result import Err, Ok, Result
 from std.schema import Malformed
+lazy from checks.base.collections import (
+    Membership,
+    ReadableMapping,
+    ReadableSequence,
+)
 
 STD: Final = "/standards"
 TOOLS: Final = FrozenOrderedDict.of({re.compile(r"# allow"): "linter"})
@@ -76,7 +81,7 @@ def is_suppression(comment: Comment) -> bool:
 
 
 def suppressed(
-    parsed: Mapping[str, Source],
+    parsed: ReadableMapping[str, Source],
 ) -> FrozenOrderedDict[str, FrozenList[Comment]]:
     return FrozenOrderedDict(
         (file, FrozenList(filter(is_suppression, source.comments)))
@@ -86,7 +91,7 @@ def suppressed(
 
 def findings(
     _snapshot: Snapshot,
-    parsed: Mapping[str, Source],
+    parsed: ReadableMapping[str, Source],
 ) -> Iterator[Issue]:
     for file, source in parsed.items():
         yield from file_issues(
@@ -110,7 +115,7 @@ def suppressions(excepted: ExceptedSources) -> Iterator[Issue]:
     yield from marker_issues(TOOLS, markers=suppressed(excepted.parsed))
 
 
-def defined(rule: str, defined: Container[RuleKey]) -> bool:
+def defined(rule: str, defined: Membership[RuleKey]) -> bool:
     key = read_python_key(rule)
     return not isinstance(key, RuleKey) or key in defined
 
@@ -166,7 +171,7 @@ STANDARD: Final = Standard(
 SHARED: Final = FrozenOrderedDict.of({"tool.cfg": "", f"{STD}/tool.cfg": ""})
 
 
-def run(policy: Policy, texts: Mapping[str, str]) -> Outcome:
+def run(policy: Policy, texts: ReadableMapping[str, str]) -> Outcome:
     shared = FrozenOrderedDict.of({**SHARED, **texts})
     held = schemas.staged(
         schemas.DECODERS,
@@ -176,8 +181,8 @@ def run(policy: Policy, texts: Mapping[str, str]) -> Outcome:
 
 
 def checked(
-    texts: Mapping[str, str],
-    files: Sequence[str] | None = None,
+    texts: ReadableMapping[str, str],
+    files: ReadableSequence[str] | None = None,
 ) -> FrozenList[str]:
     listed = FrozenList(path for path in texts if path != "exceptions.toml")
     return lines(

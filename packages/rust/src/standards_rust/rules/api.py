@@ -1,6 +1,6 @@
 from pathlib import PurePosixPath
 from typing import Final, final
-lazy from collections.abc import Iterator, Sequence
+lazy from collections.abc import Iterable, Iterator
 
 import checks.base.stale
 from checks.base import values
@@ -13,6 +13,7 @@ from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.record import record
 from std.result import Err, Ok, Result, collected
 from std.schema import Malformed
+lazy from checks.base.collections import ReadableSequence
 lazy from checks.base.exceptions import Exceptions
 lazy from checks.base.schema import Records, Wanted
 
@@ -125,7 +126,7 @@ def crate_findings(crate: Crate | UnsupportedFormat) -> Iterator[Finding]:
 def documents(
     metadata: CargoMetadata,
     *,
-    packages: Sequence[str],
+    packages: ReadableSequence[str],
 ) -> FrozenList[str]:
     if metadata.target_directory is None:
         return FrozenList()
@@ -144,7 +145,7 @@ def documents(
 
 
 def wanted(
-    documented: Sequence[str | None],
+    documented: Iterable[str | None],
     *,
     records: Records,
 ) -> FrozenList[Wanted]:
@@ -156,7 +157,7 @@ def wanted(
 
 
 def run(
-    documented: Sequence[str | None],
+    documented: Iterable[str | None],
     *,
     exceptions: Exceptions,
     records: Records,

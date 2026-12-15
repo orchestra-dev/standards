@@ -1,5 +1,5 @@
 from typing import Final, NamedTuple, final
-lazy from collections.abc import Sequence
+lazy from collections.abc import Iterable
 lazy from pathlib import PurePath
 
 from checks.base.values import ScopeName
@@ -19,7 +19,7 @@ PASS: Final = Command(argv=FrozenList(("pass",)))
 
 @final
 class Spy[T]:
-    __slots__: Sequence[str] = ("recorded",)
+    __slots__: tuple[str, ...] = ("recorded",)
 
     def __init__(self) -> None:
         self.recorded = FrozenList[T]()
@@ -70,7 +70,7 @@ def check(name: str, *, command: Command = PASS) -> Check:
     return Check(name=name, run=command, checkers=FrozenList())
 
 
-def edited(argv: Sequence[str]) -> FrozenList[str]:
+def edited(argv: Iterable[str]) -> FrozenList[str]:
     program, *arguments = argv
     return FrozenList(arguments if program == "edit" else ())
 

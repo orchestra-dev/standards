@@ -2,7 +2,7 @@ from functools import reduce
 from json import dumps
 from pathlib import PurePosixPath
 from typing import Final, final
-lazy from collections.abc import Sequence
+lazy from collections.abc import Iterable
 
 from checks.base.items import UNNAMED
 from checks.base.sides import DATA_FOLDERS, tests_of
@@ -48,9 +48,9 @@ def with_ignore(rules: Ignores, entry: ExceptionEntry) -> Ignores:
 
 
 def ruff_config(
-    entries: Sequence[ExceptionEntry],
+    entries: Iterable[ExceptionEntry],
     *,
-    shell: Sequence[str] = (),
+    shell: Iterable[str] = (),
     skipped: OrderedSet[str] = EVERY_RULE_APPLIES,
 ) -> str:
     companion = FrozenList(
@@ -87,7 +87,7 @@ def selects(rule: str, *, name: str | None, code: str) -> bool:
 def ruff_stale(
     ran: RuffRun,
     *,
-    tracked: Sequence[str],
+    tracked: Iterable[str],
     exceptions: Exceptions,
 ) -> Result[Outcome, Malformed]:
     report = ran.report
@@ -123,14 +123,18 @@ def ruff_stale(
         found=evidence,
         unchecked=unchecked,
     )
-    return Ok(concluded("ruff", found=(), stale=stale) if stale else Outcome())
+    return Ok(
+        concluded("ruff", found=FrozenList(), stale=stale)
+        if stale
+        else Outcome()
+    )
 
 
 def basedpyright_config(
     path: str,
     *,
     pyproject: Result[Pyproject, Malformed],
-    extra_paths: Sequence[str],
+    extra_paths: Iterable[str],
 ) -> Result[str, Malformed]:
     loaded = load_pyproject(pyproject, path=path)
     if isinstance(loaded, Err):

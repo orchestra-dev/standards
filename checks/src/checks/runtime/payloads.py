@@ -1,7 +1,7 @@
-from collections.abc import Mapping, Sequence
 from dataclasses import replace
 from pathlib import PurePosixPath
 from typing import Final, NotRequired, TypedDict
+lazy from collections.abc import Iterable
 
 from std.collections import FrozenList, FrozenOrderedDict
 from std.decode import Recoverable
@@ -53,18 +53,18 @@ class ExceptionFields(TypedDict, total=False, extra_items=TomlValue):
     path: Recoverable[str]
     rule: Recoverable[str]
     reason: Recoverable[str]
-    names: Recoverable[Sequence[str]]
-    binaries: Recoverable[Sequence[str]]
-    dependencies: Recoverable[Sequence[str]]
+    names: Recoverable[FrozenList[str]]
+    binaries: Recoverable[FrozenList[str]]
+    dependencies: Recoverable[FrozenList[str]]
     count: Recoverable[int]
 
 
 class ExceptionDocument(TypedDict, total=False, extra_items=TomlValue):
-    exception: Sequence[Recoverable[ExceptionFields]]
+    exception: FrozenList[Recoverable[ExceptionFields]]
 
 
 def listed(
-    value: Sequence[str] | None,
+    value: Iterable[str] | None,
 ) -> FrozenList[str]:
     return FrozenList(value or ())
 
@@ -99,10 +99,10 @@ PartFields: Final = TypedDict(
     {
         "language": Recoverable[str],
         "path": Recoverable[str],
-        "checks": Recoverable[Sequence[str]],
-        "test-env": Recoverable[Sequence[str]],
-        "test-files": Recoverable[Sequence[str]],
-        "test-trees": Recoverable[Sequence[str]],
+        "checks": Recoverable[FrozenList[str]],
+        "test-env": Recoverable[FrozenList[str]],
+        "test-files": Recoverable[FrozenList[str]],
+        "test-trees": Recoverable[FrozenList[str]],
     },
     total=False,
     extra_items=TomlValue,
@@ -110,11 +110,11 @@ PartFields: Final = TypedDict(
 
 
 class PartDocument(TypedDict, total=False, extra_items=TomlValue):
-    part: Sequence[Recoverable[PartFields]]
+    part: FrozenList[Recoverable[PartFields]]
     specs: Recoverable[str]
 
 
-def optional(value: Sequence[str] | None) -> FrozenList[str] | None:
+def optional(value: Iterable[str] | None) -> FrozenList[str] | None:
     return FrozenList(value) if value is not None else None
 
 
@@ -152,11 +152,11 @@ def parts_file(document: PartDocument) -> PartsFile:
 
 class CommandCheckFields(TypedDict, total=False, extra_items=TomlValue):
     name: Recoverable[str]
-    command: Recoverable[Sequence[str]]
-    tools: Recoverable[Sequence[str]]
-    reads: Recoverable[Sequence[str]]
-    paths: Recoverable[Sequence[str]]
-    packages: Recoverable[Sequence[str]]
+    command: Recoverable[FrozenList[str]]
+    tools: Recoverable[FrozenList[str]]
+    reads: Recoverable[FrozenList[str]]
+    paths: Recoverable[FrozenList[str]]
+    packages: Recoverable[FrozenList[str]]
 
 
 class EndToEndFields(TypedDict, total=False, extra_items=TomlValue):
@@ -164,8 +164,8 @@ class EndToEndFields(TypedDict, total=False, extra_items=TomlValue):
 
 
 class ChecksDocument(TypedDict, total=False, extra_items=TomlValue):
-    check: Sequence[Recoverable[CommandCheckFields]]
-    e2e: Sequence[Recoverable[EndToEndFields]]
+    check: FrozenList[Recoverable[CommandCheckFields]]
+    e2e: FrozenList[Recoverable[EndToEndFields]]
 
 
 def command_check_table(fields: CommandCheckFields) -> CommandCheckTable:
@@ -204,7 +204,7 @@ def checks_file(document: ChecksDocument) -> ChecksFile:
 
 
 class WorkspacePackages(TypedDict, total=False, extra_items=JsonValue):
-    packages: Sequence[str]
+    packages: FrozenList[str]
 
 
 class PackageStandards(TypedDict, total=False, extra_items=JsonValue):
@@ -215,16 +215,16 @@ class PackageDocument(TypedDict, total=False, extra_items=JsonValue):
     name: Recoverable[str]
     standards: Recoverable[PackageStandards]
     version: str
-    workspaces: Sequence[str] | WorkspacePackages
+    workspaces: FrozenList[str] | WorkspacePackages
     imports: Recoverable[FrozenOrderedDict[str, FrozenJsonValue]]
     dependencies: Recoverable[FrozenOrderedDict[str, FrozenJsonValue]]
     devDependencies: Recoverable[FrozenOrderedDict[str, FrozenJsonValue]]
 
 
 def workspace_patterns(
-    workspaces: Sequence[str] | WorkspacePackages,
+    workspaces: Iterable[str] | WorkspacePackages,
 ) -> FrozenList[str]:
-    if isinstance(workspaces, Mapping):
+    if isinstance(workspaces, dict):
         return FrozenList(workspaces.get("packages", ()))
     return FrozenList(workspaces)
 
@@ -243,8 +243,8 @@ def package_manifest(document: PackageDocument) -> PackageManifest:
 
 class RuleMatcher(TypedDict, total=False, extra_items=JsonValue):
     kind: str
-    any: Sequence[RuleMatcher]
-    all: Sequence[RuleMatcher]
+    any: FrozenList[RuleMatcher]
+    all: FrozenList[RuleMatcher]
 
 
 class RuleDefinition(TypedDict, extra_items=JsonValue):
@@ -364,7 +364,7 @@ class Defaults(TypedDict, total=False, extra_items=JsonValue):
 Job: Final = TypedDict(
     "Job",
     {
-        "steps": Sequence[Step],
+        "steps": FrozenList[Step],
         "defaults": Defaults,
         "name": str,
         "uses": str,
@@ -376,29 +376,31 @@ Job: Final = TypedDict(
 
 class Runs(TypedDict, total=False, extra_items=JsonValue):
     using: str
-    steps: Sequence[Step]
+    steps: FrozenList[Step]
 
 
 class Trigger(TypedDict, total=False, extra_items=JsonValue):
-    workflows: str | Sequence[str]
+    workflows: str | FrozenList[str]
 
 
 type Triggers = (
     str
-    | Sequence[str]
-    | Mapping[str, Trigger | Sequence[Mapping[str, str]] | None]
+    | FrozenList[str]
+    | FrozenOrderedDict[
+        str, Trigger | FrozenList[FrozenOrderedDict[str, str]] | None
+    ]
 )
 
 
 class StepFile(TypedDict, total=False, extra_items=JsonValue):
     name: str
     on: Triggers
-    jobs: Mapping[str, Job]
+    jobs: FrozenOrderedDict[str, Job]
     defaults: Defaults
     runs: Runs
 
 
-def trigger_events(on: Triggers) -> FrozenList[str]:
+def trigger_events(on: Iterable[str]) -> FrozenList[str]:
     return FrozenList((on,)) if isinstance(on, str) else FrozenList(on)
 
 

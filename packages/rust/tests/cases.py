@@ -1,12 +1,12 @@
 from json import dumps
 from pathlib import PurePosixPath
 from typing import Final
-lazy from collections.abc import Mapping
-
-from standards_testkit.catalogued import Case, Found, Recorded, fixture_files
-from std.collections import FrozenList, FrozenOrderedDict
 
 from standards_rust.rules.rustdoc import FunctionKind
+from standards_testkit.catalogued import Case, Found, Recorded, fixture_files
+from std.collections import FrozenList, FrozenOrderedDict
+lazy from checks.base.collections import ReadableMapping
+
 from tests.scip_index import document, occurrence, sized
 
 type Json = FrozenOrderedDict[str, object]
@@ -179,8 +179,8 @@ def scanned(rule: str) -> str:
 def case(
     rule: str,
     check: str,
-    files: Mapping[str, str],
-    recorded: Mapping[str, str],
+    files: ReadableMapping[str, str],
+    recorded: ReadableMapping[str, str],
     *findings: Found,
 ) -> Case:
     return Case(

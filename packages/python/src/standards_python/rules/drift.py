@@ -14,7 +14,7 @@ from ast import (
     walk,
 )
 from typing import Final
-lazy from collections.abc import Container, Iterator
+lazy from collections.abc import Iterator
 
 from checks.base.schema import Wanted
 from checks.rules.repository.drift import (
@@ -32,6 +32,7 @@ from checks.rules.repository.drift import (
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.result import Err, Ok, Result
 from std.schema import Malformed
+lazy from checks.base.collections import Membership
 lazy from checks.base.exceptions import Issue
 
 from standards_python.rules.catalog import PYTHON_RULES
@@ -214,7 +215,7 @@ def binds_all(text: str) -> bool:
     )
 
 
-def hides(alias: ast.alias, *, read: Container[str], filename: str) -> bool:
+def hides(alias: ast.alias, *, read: Membership[str], filename: str) -> bool:
     return alias.asname == alias.name or (
         filename == "__init__.py"
         and alias.asname is not None
@@ -355,7 +356,9 @@ def pyproject_drift(
             fix="add a `layers` contract with `exhaustive = true`",
         )
     conftests = FrozenList(
-        file for file in map(str, snapshot.files) if file.endswith("conftest.py")
+        file
+        for file in map(str, snapshot.files)
+        if file.endswith("conftest.py")
     )
     profiles = FrozenOrderedDict(
         (name, value)

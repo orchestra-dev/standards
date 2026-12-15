@@ -3,7 +3,7 @@ from dataclasses import field, replace
 from pathlib import PurePosixPath
 from re import Match
 from typing import Final, final
-lazy from collections.abc import Iterator, Mapping, Sequence
+lazy from collections.abc import Iterable, Iterator
 
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.record import record, stateful
@@ -35,6 +35,7 @@ from checks.base.values import Outcome, summarized
 from checks.rules.repository.drift import Configuration, Snapshot
 from checks.rules.repository.suppressions import used_attributes
 lazy from checks.base import git_index
+lazy from checks.base.collections import ReadableMapping
 lazy from checks.base.comments import Source
 
 DEBUG_TAG: Final = re.compile(r"\[DEBUG-[^\s\[\]]{4}\]")
@@ -48,13 +49,17 @@ def is_source(configuration: Configuration, *, file: str) -> bool:
 def project_paths(
     configuration: Configuration,
     *,
-    files: Sequence[PurePosixPath],
+    files: Iterable[PurePosixPath],
 ) -> FrozenList[str]:
     return FrozenList(
         FrozenOrderedSet((
             EXCEPTIONS,
             *configuration.project,
-            *(file for file in map(str, files) if is_source(configuration, file=file)),
+            *(
+                file
+                for file in map(str, files)
+                if is_source(configuration, file=file)
+            ),
         )),
     )
 
@@ -75,16 +80,16 @@ def asked(
     configuration: Configuration,
     *,
     standards: str,
-    files: Sequence[str],
-    resolved: Mapping[str, str] | None,
+    files: Iterable[str],
+    resolved: ReadableMapping[str, str] | None,
     taken: git_index.Taken,
 ) -> Policy:
     return Policy(
         configuration=configuration,
         standards=standards,
         files=FrozenList(map(PurePosixPath, files)),
-        resolved=FrozenOrderedDict.of(
-            resolved or FrozenOrderedDict[str, str]()
+        resolved=FrozenOrderedDict(
+            resolved.items() if resolved is not None else ()
         ),
         ignored=project_ignored(taken.value)
         if isinstance(taken, Ok)
@@ -99,7 +104,7 @@ def shared_path(policy: Policy, *, path: str) -> str:
 def snapshot_of(
     policy: Policy,
     *,
-    texts: Mapping[str, str],
+    texts: ReadableMapping[str, str],
     records: Records,
 ) -> Snapshot:
     project = FrozenOrderedDict(
@@ -146,7 +151,9 @@ def definition_files(
             ),
             *FrozenOrderedSet(
                 PurePosixPath(rule).parent.as_posix()
-                for rule in ast_grep.rules(FrozenList(map(str, policy.files))).configs
+                for rule in ast_grep.rules(
+                    FrozenList(map(str, policy.files))
+                ).configs
             ),
         )),
         banned=banned,
@@ -182,7 +189,7 @@ def ignored(policy: Policy) -> FrozenList[Issue]:
 def stale_drift(
     exceptions: Exceptions,
     *,
-    found: Sequence[Issue],
+    found: Iterable[Issue],
 ) -> FrozenList[Issue]:
     return FrozenList(
         Issue(
@@ -198,7 +205,7 @@ def stale_drift(
     )
 
 
-def debug_tag_issues(sources: Mapping[str, Source]) -> Iterator[Issue]:
+def debug_tag_issues(sources: ReadableMapping[str, Source]) -> Iterator[Issue]:
     yield from (
         Issue(
             location=f"{file}:{line}",
@@ -242,7 +249,9 @@ def found_in(issue: Issue) -> values.Finding:
     )
 
 
-def exceptions_of(texts: Mapping[str, str], *, records: Records) -> Exceptions:
+def exceptions_of(
+    texts: ReadableMapping[str, str], *, records: Records
+) -> Exceptions:
     return load(
         recorded(
             records,
@@ -255,9 +264,9 @@ def exceptions_of(texts: Mapping[str, str], *, records: Records) -> Exceptions:
 def wanted(
     policy: Policy,
     *,
-    texts: Mapping[str, str],
+    texts: ReadableMapping[str, str],
     records: Records,
-    configured: Sequence[Wanted],
+    configured: Iterable[Wanted],
 ) -> FrozenList[Wanted]:
     document = sought(EXCEPTION_DOCUMENT, texts.get(EXCEPTIONS))
     asked = document + FrozenList(configured)
@@ -282,7 +291,7 @@ class Judged:
 def run(
     policy: Policy,
     *,
-    texts: Mapping[str, str],
+    texts: ReadableMapping[str, str],
     records: Records,
     judged: Judged,
 ) -> Outcome:
@@ -308,7 +317,11 @@ def run(
         and not parsed_whole(sources.get(path))
     )
     raw = FrozenList(
-        Finding(path=PurePosixPath(source_path(issue)), rule=issue.rule, item=UNNAMED)
+        Finding(
+            path=PurePosixPath(source_path(issue)),
+            rule=issue.rule,
+            item=UNNAMED,
+        )
         for issue in source_issues
         if issue.rule
     )

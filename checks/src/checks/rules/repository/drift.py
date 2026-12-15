@@ -1,6 +1,6 @@
 from dataclasses import field
 from typing import final
-lazy from collections.abc import Iterator, Mapping, Sequence
+lazy from collections.abc import Iterable, Iterator
 lazy from pathlib import PurePosixPath
 
 from std.collections import FrozenList, FrozenOrderedDict
@@ -11,6 +11,7 @@ from std.schema import Malformed
 from checks.base.exceptions import Issue
 from checks.base.schema import Records, Schema, decoded
 lazy from checks.base.catalog import Catalog
+lazy from checks.base.collections import Membership, ReadableMapping
 
 
 @final
@@ -65,8 +66,8 @@ def missing(
     path: str,
     *,
     key: str,
-    standard: Sequence[str],
-    project: Sequence[str],
+    standard: Iterable[str],
+    project: Membership[str],
 ) -> Iterator[Issue]:
     yield from (
         drift(
@@ -84,8 +85,8 @@ def extra(
     path: str,
     *,
     key: str,
-    project: Sequence[str],
-    standard: Sequence[str],
+    project: Iterable[str],
+    standard: Membership[str],
 ) -> Iterator[Issue]:
     yield from (
         drift(
@@ -103,7 +104,7 @@ def hidden_settings(
     path: str,
     *,
     prefix: str,
-    settings: Sequence[tuple[str, object]],
+    settings: Iterable[tuple[str, object]],
 ) -> Iterator[Issue]:
     yield from (
         drift(
@@ -122,8 +123,8 @@ def intensity(
     *,
     key: str,
     setting: str,
-    standard: Mapping[str, int],
-    project: Mapping[str, int],
+    standard: ReadableMapping[str, int],
+    project: ReadableMapping[str, int],
 ) -> Iterator[Issue]:
     for name, value in standard.items():
         actual = project.get(name)
@@ -140,8 +141,8 @@ def ceilings(
     path: str,
     *,
     prefix: str,
-    standard: Mapping[str, int],
-    project: Mapping[str, int],
+    standard: ReadableMapping[str, int],
+    project: ReadableMapping[str, int],
 ) -> Iterator[Issue]:
     yield from (
         drift(

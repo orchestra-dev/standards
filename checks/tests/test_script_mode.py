@@ -1,15 +1,14 @@
 from pathlib import PurePosixPath
-lazy from collections.abc import Mapping
-
-from standards_testkit.helpers import entry, load
-from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 
 from checks.base.git_index import File
 from checks.base.values import Finding, Outcome
 from checks.rules.repository.script_mode import Modes, checked
+from standards_testkit.helpers import entry, load
+from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+lazy from checks.base.collections import ReadableMapping
 
 
-def shells(shebangs: Mapping[str, str]) -> FrozenList[str]:
+def shells(shebangs: ReadableMapping[str, str]) -> FrozenList[str]:
     files = FrozenList(
         File(path=PurePosixPath(path), blob="100755 0") for path in shebangs
     )
@@ -18,7 +17,7 @@ def shells(shebangs: Mapping[str, str]) -> FrozenList[str]:
         scripts=FrozenOrderedSet(shebangs),
         worktree=files,
         worktree_scripts=FrozenOrderedSet(shebangs),
-        shebangs=FrozenOrderedDict.of(shebangs),
+        shebangs=FrozenOrderedDict(shebangs.items()),
     )
     *found, _ = checked(modes, exceptions=load(None)).lines
     return FrozenList(

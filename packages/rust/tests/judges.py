@@ -1,6 +1,6 @@
 from functools import partial
 from typing import Final
-lazy from collections.abc import Callable, Mapping
+lazy from collections.abc import Callable
 
 from checks.base import ast_grep
 from checks.base.values import Outcome, Passed, Verdict
@@ -15,6 +15,7 @@ from standards_rust.rules.tool_output import clippy_findings
 from standards_rust.rules.verdicts import RunCompletion, nextest_verdict
 from standards_testkit.helpers import excepted, ok, posix_paths
 from std.collections import FrozenList, FrozenOrderedDict
+lazy from checks.base.collections import ReadableMapping
 lazy from standards_testkit.catalogued import Case
 
 from tests.cases import (
@@ -37,7 +38,7 @@ from tests.texts import (
     staged,
 )
 
-type Project = Mapping[str, str]
+type Project = ReadableMapping[str, str]
 type Judge = Callable[[Case, Project], Outcome]
 
 
