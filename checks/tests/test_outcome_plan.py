@@ -9,9 +9,9 @@ from checks.base.values import Passed, Reason, Skipped, Verdict
 from checks.cli import commanded
 from checks.plan.declaration import Check, Command, Context, Whole
 from checks.plan.units import PerFile, Units
-from checks.runtime.git import git, repository
+from checks.runtime.git import git, repository, resolved
 from checks.runtime.stream import CheckLine
-from librarian.shell.outcome_plans import (
+from librarian.shell.infrastructure.notes.plans import (
     OutcomePlan,
     plan_is_attested,
     plan_json,
@@ -49,6 +49,7 @@ path = "two"
 """
 ROOT_PART: Final = '[[part]]\nlanguage = "python"\npath = "."\n'
 INVALID: Final = 2
+RUN_NOTES: Final = "refs/notes/librarian-runs"
 
 
 def check_lines(output: str) -> FrozenList[CheckLine]:
@@ -168,6 +169,84 @@ def test_a_part_with_an_invalid_check_blocks_the_entire_manifest(
     assert not plan_is_attested(
         repo.value, OutcomePlan(commit=commit, keys=FrozenList())
     )
+
+
+def test_a_fresh_checkout_plan_fetches_run_notes_before_outcomes_exist(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    source = tmp_path / "source"
+    source.mkdir()
+    commit = committed(
+        source,
+        files=FrozenOrderedDict.of({
+            "checks.toml": ROOT_PART,
+            "app.py": "VALUE = 1\n",
+        }),
+    )
+    origin = str(tmp_path / "origin.git")
+    project = tmp_path / "project"
+    _ = git(GIT, "init", "-q", "--bare", origin, directory=str(tmp_path))
+    _ = git(
+        GIT,
+        "notes",
+        "--ref",
+        RUN_NOTES,
+        "add",
+        "-m",
+        "fixture",
+        directory=str(source),
+    )
+    _ = git(
+        GIT,
+        "push",
+        "-q",
+        origin,
+        "HEAD:refs/heads/main",
+        RUN_NOTES,
+        directory=str(source),
+    )
+    _ = git(
+        GIT,
+        "clone",
+        "-q",
+        "--branch",
+        "main",
+        origin,
+        str(project),
+        directory=str(tmp_path),
+    )
+    assert resolved(str(project), revision=RUN_NOTES) is None
+    given = shell(
+        project,
+        known=LANGUAGES,
+        environment=GIT
+        | cache_at(tmp_path / "cache")
+        | FrozenOrderedDict.of({"LIBRARIAN_OUTCOME_SCOPE": "main"}),
+    )
+    assert commanded(given, given=("outcome-plan", commit)) == 0
+    assert decode_json(capsys.readouterr().out, schema=OutcomePlan).keys
+    expected = resolved(str(source), revision=RUN_NOTES)
+    assert expected is not None
+    assert resolved(str(project), revision=RUN_NOTES) == expected
+
+
+def test_an_unavailable_origin_prevents_an_outcome_plan(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    commit = committed(
+        tmp_path,
+        files=FrozenOrderedDict.of({
+            "checks.toml": ROOT_PART,
+            "app.py": "VALUE = 1\n",
+        }),
+    )
+    origin = str(tmp_path / "absent.git")
+    _ = git(GIT, "remote", "add", "origin", origin, directory=str(tmp_path))
+    given = shell(tmp_path, known=LANGUAGES, environment=GIT)
+    assert commanded(given, given=("outcome-plan", commit)) == INVALID
+    captured = capsys.readouterr()
+    assert not captured.out
+    assert "could not load run notes" in captured.err
 
 
 def fixture_checks(*checks: Check) -> Mapping[str, Loader]:

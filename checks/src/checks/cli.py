@@ -8,7 +8,11 @@ from time import monotonic
 from typing import Final, Literal, final
 lazy from collections.abc import Callable, Mapping, Sequence
 
-from librarian.shell.outcome_plans import OutcomePlan, attest_plan, plan_json
+from librarian.shell.infrastructure.notes.plans import (
+    OutcomePlan,
+    attest_plan,
+    plan_json,
+)
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.result import Err, Ok
 
@@ -27,6 +31,7 @@ from checks.plan.tools import probed
 from checks.runtime.fixing import fixes
 from checks.runtime.forks import ALONE, UNFINISHED, concurrently
 from checks.runtime.git import repository, worktree
+from checks.runtime.notes import runs_fetched as fetch_runs
 from checks.runtime.outcome_plan import clean_commit
 from checks.runtime.outcome_publication import (
     publication_at,
@@ -576,7 +581,22 @@ def attested(shell: Shell, *, plan: OutcomePlan) -> OutcomePlan | None:
     return plan
 
 
-def plan_for(shell: Shell, *, commit: str) -> OutcomePlan | None:
+def loaded_runs(shell: Shell) -> bool:
+    repo = repository(shell.folder)
+    if isinstance(repo, Err):
+        complain((f"checks outcome-plan: {repo.error.message}",))
+        return False
+    failed = fetch_runs(repo.value, environment=shell.environment)
+    if failed is not None:
+        complain((
+            f"checks outcome-plan: could not load run notes: {failed.diagnostic}",
+        ))
+    return failed is None
+
+
+def plan_for(
+    shell: Shell, *, commit: str, runs_fetched: bool = False
+) -> OutcomePlan | None:
     if not clean_commit(shell, commit=commit):
         complain((
             (
@@ -584,6 +604,8 @@ def plan_for(shell: Shell, *, commit: str) -> OutcomePlan | None:
                 " repository root with HEAD at the named commit"
             ),
         ))
+        return None
+    if not runs_fetched and not loaded_runs(shell):
         return None
     parts = declared_parts(shell, given=())
     pins = pinned("outcome-plan", shell=shell)
