@@ -469,6 +469,26 @@ def test_a_command_check_runs_its_arguments_with_the_pins_and_the_pinned_python_
     assert calls(work) == ("pass", "scrub")
 
 
+def test_a_fixture_command_reuses_only_its_declared_inputs(work: Path) -> None:
+    project = work / "project"
+    write(
+        project / "checks.toml",
+        text=f'{COMMAND_CHECK}paths = ["a"]\nreads = ["app.py"]\n',
+    )
+    fake = (check("lint"),)
+    _, original = run_fake(work, fake=fake).checks
+    write(project / "b/lib.py", text="VALUE = 2\n")
+    _, reused = run_fake(work, fake=fake).checks
+    assert (reused.status, reused.key) == ("recorded", original.key)
+    write(project / "a/new.py", text="VALUE = 3\n")
+    _, added = run_fake(work, fake=fake).checks
+    assert added.status == "passed"
+    assert added.key != original.key
+    write(project / "app.py", text="VALUE = 4\n")
+    _, edited = run_fake(work, fake=fake).checks
+    assert edited.key != added.key
+
+
 def test_a_command_check_naming_an_untracked_path_fails_the_run(
     work: Path,
 ) -> None:

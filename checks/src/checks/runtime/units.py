@@ -12,11 +12,18 @@ lazy from collections.abc import (
 )
 
 from librarian.core import selection
-from librarian.core.holds import Commit
+from librarian.core.holds import Aspect, Commit, Read, read_digests, unit_key
 from librarian.core.keys import Key, Part, Version
 from librarian.core.outcomes import Failed, Finding, Observed, Passed
 from librarian.core.recordings import file_cases
-from librarian.core.selection import Exactly, Minus, Settings, Under
+from librarian.core.selection import (
+    Exactly,
+    Minus,
+    Settings,
+    Under,
+    Union,
+    unparsed_in,
+)
 from librarian.core.symbols import (
     Alias,
     Class,
@@ -460,6 +467,7 @@ class Grown:
     scope: str
     checks: FrozenList[Check]
     subject: Subject
+    inputs: Union | None = None
 
 
 type By = Callable[[str], Checking | None]
@@ -570,35 +578,41 @@ def ruled(
     )
 
 
-def named_in(tree: FileTree, *, base: RepoPath, path: PurePosixPath) -> bool:
+def named_in(
+    tree: FileTree, *, base: RepoPath, path: PurePosixPath
+) -> Selection | None:
     match parse_path(SEPARATOR.join((*base.parts, *path.parts))):
         case RepoPath() as at:
-            return isinstance(tree.file(at), File) or isinstance(
-                tree.directory(at),
-                Directory,
-            )
+            match tree.file(at), tree.directory(at):
+                case File() as file, _:
+                    return Exactly(file=file)
+                case _, Directory() as directory:
+                    return Under(directory=directory)
+                case _:
+                    return None
         case _:
-            return False
+            return None
 
 
-def unnamed(
-    grain: PerPart,
-    *,
-    check: str,
-    tree: FileTree,
-    part: Part,
-) -> Unnamed | None:
+def command_inputs(
+    checking: Checking, *, grain: PerPart, growing: Growing
+) -> Union | Unnamed:
+    selected = FrozenList(
+        named_in(growing.keys.tree, base=at, path=path)
+        or Unnamed(check=checking.check, path=path, base=base)
+        for paths, at, base in (
+            (grain.paths, growing.part.path, "the part's folder"),
+            (grain.reads, ROOT, "the repository root"),
+        )
+        for path in paths
+    )
     return next(
-        (
-            Unnamed(check=check, path=path, base=base)
-            for paths, at, base in (
-                (grain.paths, part.path, "the part's folder"),
-                (grain.reads, ROOT, "the repository root"),
+        (each for each in selected if isinstance(each, Unnamed)),
+        Union(
+            parts=FrozenList(
+                each for each in selected if not isinstance(each, Unnamed)
             )
-            for path in paths
-            if not named_in(tree, base=at, path=path)
         ),
-        None,
     )
 
 
@@ -681,15 +695,6 @@ def grown(
     match grain:
         case PerRule():
             return ruled(grain, checking=checking, growing=growing)
-        case PerPart() if (
-            missing := unnamed(
-                grain,
-                check=checking.check,
-                tree=keys.tree,
-                part=part,
-            )
-        ) is not None:
-            return missing
         case PerMutant():
             return mutated(
                 grain,
@@ -699,13 +704,25 @@ def grown(
             )
         case _:
             pass
+    inputs = (
+        command_inputs(checking, grain=grain, growing=growing)
+        if isinstance(grain, PerPart) and (grain.paths or grain.reads)
+        else None
+    )
+    if isinstance(inputs, Unnamed):
+        return inputs
     match checks_of(checking, reach=reach_of(grain), keys=keys, part=part):
         case Unknown() as unknown:
             return unknown
         case checks:
             files = files_of(grain, checking=checking, growing=growing)
             return FrozenList(
-                Grown(scope=named(subject), checks=checks, subject=subject)
+                Grown(
+                    scope=named(subject),
+                    checks=checks,
+                    subject=subject,
+                    inputs=inputs,
+                )
                 for subject in subjects_of(grain, files=files, growing=growing)
             )
 
@@ -740,6 +757,28 @@ def keyed_of(each: Grown, *, keys: Mapping[Unit, object]) -> Keyed:
     )
 
 
+def command_keys(
+    grown: Grown, *, inputs: Union, keys: Keys
+) -> FrozenOrderedDict[Unit, Key]:
+    snapshot = keys.session
+    if (
+        unparsed_in(
+            inputs,
+            errors=snapshot.syntax_errors,
+            tree=snapshot.tree,
+            graph=snapshot.graph,
+        )
+        is not None
+    ):
+        return FrozenOrderedDict()
+    read = Read(selection=inputs, aspect=Aspect.BODY)
+    digests = FrozenList(read_digests((read,), snapshot=snapshot).values())
+    return FrozenOrderedDict(
+        (unit, unit_key(unit, reads=digests, pins=snapshot.pins))
+        for unit in units_of((grown,))
+    )
+
+
 def keyed(checkings: Sequence[Checking], *, growing: Growing) -> Batch:
     found = FrozenOrderedDict(
         (checking.check, grown(checking, growing=growing))
@@ -750,12 +789,22 @@ def keyed(checkings: Sequence[Checking], *, growing: Growing) -> Batch:
         for check, each in found.items()
         if not isinstance(each, Unknown | Unnamed)
     )
+    units = FrozenList(each for group in known.values() for each in group)
     keys = growing.keys.unit_keys(
-        unit for each in known.values() for unit in units_of(each)
+        units_of(FrozenList(each for each in units if each.inputs is None))
     )
+    declared = FrozenOrderedDict(
+        (unit, key)
+        for each in units
+        if each.inputs is not None
+        for unit, key in command_keys(
+            each, inputs=each.inputs, keys=growing.keys
+        ).items()
+    )
+    combined = keys | declared
     return Batch(
         keyed=FrozenOrderedDict(
-            (check, FrozenList(keyed_of(each, keys=keys) for each in grew))
+            (check, FrozenList(keyed_of(each, keys=combined) for each in grew))
             for check, grew in known.items()
         ),
         unknown=FrozenList(
