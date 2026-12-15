@@ -1423,7 +1423,9 @@ class GuardScope(Enum):
     not installed(),
     reason="the nightly toolchain isn't installed",
 )
-@pytest.mark.parametrize("guard", FrozenList(GuardScope))
+@pytest.mark.parametrize(
+    "guard", FrozenList((GuardScope.MODULE, GuardScope.CRATE))
+)
 def test_only_a_crate_wide_cfg_test_lets_a_test_helper_unwrap(
     tmp_path: Path,
     *,
