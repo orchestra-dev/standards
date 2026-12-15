@@ -39,6 +39,8 @@ description: The standards' rules for TypeScript code. Use whenever you write or
 
 ## Types
 
+- give the field an enum or a union of records whose cases name its values (`bool-field`)
+- accept an enum or a union of records so callers can name their choice (`bool-parameter`)
 - decode the data into a Schema struct and read its named fields (`deep-dict-access`)
 - decode unknown input with Schema at the boundary and pass the decoded type on; narrow a union with `Match` or its `_tag` (`defensive-function-isinstance-heavy`)
 - settle absence once at the boundary: a required field in the Schema, a default, or one `Option` the function maps over (`defensive-function-nullable-heavy`)

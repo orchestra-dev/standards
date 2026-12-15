@@ -16,6 +16,9 @@ from checks.base.sides import Files
 from std.collections import FrozenList, FrozenOrderedSet
 
 GUARDED_VENDOR_CALLS: Final = "guarded-vendor-calls"
+BOOL_FIELD: Final = RuleId("bool-field")
+BOOL_PARAMETER: Final = RuleId("bool-parameter")
+BOOLEAN_RULE_IDS: Final = FrozenOrderedSet((BOOL_FIELD, BOOL_PARAMETER))
 DISPATCH_ON_A_KIND_FIELD: Final = RuleId("dispatch-on-a-kind-field")
 MODULE_OBJECT_SENTINEL: Final = RuleId("module-object-sentinel")
 RECORD_TAGGED_UNION_DISCRIMINATOR: Final = RuleId(
@@ -48,7 +51,11 @@ def python_rule_is_known(rule: str, *, defined: Container[RuleKey]) -> bool:
         case RuleKey(rule_id=rule_id) if rule_id == GUARDED_VENDOR_CALLS:
             return True
         case RuleKey() as key:
-            return key.rule_id in SYMBOL_RULE_IDS or key in defined
+            return (
+                key.rule_id in SYMBOL_RULE_IDS
+                or key.rule_id in BOOLEAN_RULE_IDS
+                or key in defined
+            )
         case _:
             return True
 

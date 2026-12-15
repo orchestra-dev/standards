@@ -1,0 +1,74 @@
+id: bool-field
+snapshots:
+  'abstract class Options { abstract readonly enabled: boolean; }':
+    labels:
+    - source: enabled
+      style: primary
+      start: 43
+      end: 50
+    - source: boolean
+      style: secondary
+      start: 52
+      end: 59
+    - source: ': boolean'
+      style: secondary
+      start: 50
+      end: 59
+    - source: 'abstract readonly enabled: boolean'
+      style: secondary
+      start: 25
+      end: 59
+  'class Options { readonly enabled: boolean = true; }':
+    labels:
+    - source: enabled
+      style: primary
+      start: 25
+      end: 32
+    - source: boolean
+      style: secondary
+      start: 34
+      end: 41
+    - source: ': boolean'
+      style: secondary
+      start: 32
+      end: 41
+    - source: 'readonly enabled: boolean = true'
+      style: secondary
+      start: 16
+      end: 48
+  'interface Options { readonly enabled: boolean; }':
+    labels:
+    - source: enabled
+      style: primary
+      start: 29
+      end: 36
+    - source: boolean
+      style: secondary
+      start: 38
+      end: 45
+    - source: ': boolean'
+      style: secondary
+      start: 36
+      end: 45
+    - source: 'readonly enabled: boolean'
+      style: secondary
+      start: 20
+      end: 45
+  'type Options = { readonly strict?: (boolean | null); };':
+    labels:
+    - source: strict
+      style: primary
+      start: 26
+      end: 32
+    - source: boolean
+      style: secondary
+      start: 36
+      end: 43
+    - source: ': (boolean | null)'
+      style: secondary
+      start: 33
+      end: 51
+    - source: 'readonly strict?: (boolean | null)'
+      style: secondary
+      start: 17
+      end: 51

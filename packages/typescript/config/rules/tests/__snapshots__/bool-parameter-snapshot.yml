@@ -1,0 +1,92 @@
+id: bool-parameter
+snapshots:
+  'class Options { constructor(readonly enabled: boolean) {} }':
+    labels:
+    - source: enabled
+      style: primary
+      start: 37
+      end: 44
+    - source: boolean
+      style: secondary
+      start: 46
+      end: 53
+    - source: ': boolean'
+      style: secondary
+      start: 44
+      end: 53
+    - source: 'readonly enabled: boolean'
+      style: secondary
+      start: 28
+      end: 53
+  'const load = (strict: boolean = false): void => {};':
+    labels:
+    - source: strict
+      style: primary
+      start: 14
+      end: 20
+    - source: boolean
+      style: secondary
+      start: 22
+      end: 29
+    - source: ': boolean'
+      style: secondary
+      start: 20
+      end: 29
+    - source: 'strict: boolean = false'
+      style: secondary
+      start: 14
+      end: 37
+  'const load = (strict?: (boolean | undefined)): void => {};':
+    labels:
+    - source: strict
+      style: primary
+      start: 14
+      end: 20
+    - source: boolean
+      style: secondary
+      start: 24
+      end: 31
+    - source: ': (boolean | undefined)'
+      style: secondary
+      start: 21
+      end: 44
+    - source: 'strict?: (boolean | undefined)'
+      style: secondary
+      start: 14
+      end: 44
+  'function load(strict: boolean): void {}':
+    labels:
+    - source: strict
+      style: primary
+      start: 14
+      end: 20
+    - source: boolean
+      style: secondary
+      start: 22
+      end: 29
+    - source: ': boolean'
+      style: secondary
+      start: 20
+      end: 29
+    - source: 'strict: boolean'
+      style: secondary
+      start: 14
+      end: 29
+  'type Load = (strict: boolean) => void;':
+    labels:
+    - source: strict
+      style: primary
+      start: 13
+      end: 19
+    - source: boolean
+      style: secondary
+      start: 21
+      end: 28
+    - source: ': boolean'
+      style: secondary
+      start: 19
+      end: 28
+    - source: 'strict: boolean'
+      style: secondary
+      start: 13
+      end: 28

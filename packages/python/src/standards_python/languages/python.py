@@ -127,6 +127,7 @@ from standards_python.languages.workspace import (
 )
 from standards_python.rules import (
     banned,
+    bool_rules,
     enum_rules,
     immutability,
     module_sentinels,
@@ -1440,6 +1441,29 @@ def symbol_rules_judged(
     )
 
 
+def bool_rules_judged(
+    context: Context, *, files: Sequence[str]
+) -> Result[Outcome, Malformed]:
+    root = Path(context.project).absolute()
+    declared = pyproject_loaded(context.project)
+    if isinstance(declared, Err):
+        return Err(declared.error)
+    excepted = declared_exceptions(context.project)
+    if isinstance(excepted, Err):
+        return Err(excepted.error)
+    return Ok(
+        bool_rules.run(
+            root,
+            sources=texts(context.project, paths=files),
+            shell=FrozenOrderedSet(
+                purity.shell_paths(declared.value, paths=files)
+            ),
+            exceptions=excepted.value,
+            index=partial(indexed, root=root),
+        ),
+    )
+
+
 def dependency_folders(
     context: Context,
     *,
@@ -1612,6 +1636,7 @@ def rules(context: Context) -> FrozenOrderedDict[str, Rule[SourceJudge]]:
         "symbol-rules": Rule(
             judge=symbol_rules_judged, units=units.SYMBOL_RULES
         ),
+        "bool-rules": Rule(judge=bool_rules_judged, units=units.BOOLEAN_RULES),
         "purity": Rule(judge=pure, units=units.purity(context)),
         "structure": Rule(
             judge=partial(sourced, judge=structure.run),
@@ -1731,6 +1756,7 @@ def checks(context: Context) -> FrozenList[Check]:
 
 
 GUIDED: Final = FrozenOrderedDict.of({
+    **bool_rules.GUIDANCE,
     **purity.GUIDANCE,
     **enum_rules.GUIDANCE,
     **module_sentinels.GUIDANCE,

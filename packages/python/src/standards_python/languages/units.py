@@ -60,6 +60,11 @@ SYMBOL_RULES: Final = Units(
     config=FrozenList((EXCEPTED, NAMED, LOCK)),
 )
 
+BOOLEAN_RULES: Final = Units(
+    grain=SYMBOL_RULES.grain,
+    config=FrozenList((*SYMBOL_RULES.config, CONTRACTS)),
+)
+
 
 SOURCED: Final = Units(grain=PerFile(), config=FrozenList((EXCEPTED, NAMED)))
 
