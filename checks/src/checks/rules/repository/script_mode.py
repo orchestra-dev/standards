@@ -54,7 +54,7 @@ def violations(
     files: Iterable[File],
     *,
     scripts: OrderedSet[str],
-) -> FrozenOrderedSet[str]:
+) -> OrderedSet[str]:
     return FrozenOrderedSet(
         file.path.as_posix()
         for file in files
@@ -91,7 +91,7 @@ def shell_scripts(
     files: Iterable[File],
     *,
     shebangs: ReadableMapping[str, str],
-) -> FrozenOrderedSet[str]:
+) -> OrderedSet[str]:
     shebanged = FrozenOrderedSet(
         path for path, shebang in shebangs.items() if runs_in_shell(shebang)
     )
@@ -123,7 +123,7 @@ YAML_ADVICE: Final = (
 )
 
 
-def yaml_files(files: Iterable[File]) -> FrozenOrderedSet[str]:
+def yaml_files(files: Iterable[File]) -> OrderedSet[str]:
     paths = FrozenList(file.path for file in files)
     configs = FrozenOrderedSet(
         path.parent for path in paths if path.name in ast_grep.CONFIGS
@@ -152,7 +152,7 @@ def stale(
             exceptions.entries,
             found=FrozenList(
                 Finding(path=PurePosixPath(path), rule=rule, item=UNNAMED)
-            for path in paths
+                for path in paths
             ),
             rule=rule,
         )
@@ -171,11 +171,13 @@ class Flagged:
 def flagged(modes: Modes) -> Flagged:
     tracked = FrozenOrderedSet(file.path.as_posix() for file in modes.index)
     return Flagged(
-        staged=violations(modes.index, scripts=modes.scripts),
+        staged=FrozenOrderedSet(violations(modes.index, scripts=modes.scripts)),
         unstaged=violations(modes.worktree, scripts=modes.worktree_scripts)
         & tracked,
-        shells=shell_scripts(modes.index, shebangs=modes.shebangs),
-        yamls=yaml_files(modes.index),
+        shells=FrozenOrderedSet(
+            shell_scripts(modes.index, shebangs=modes.shebangs)
+        ),
+        yamls=FrozenOrderedSet(yaml_files(modes.index)),
     )
 
 

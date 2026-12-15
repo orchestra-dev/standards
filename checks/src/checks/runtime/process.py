@@ -34,7 +34,7 @@ def run(
         capture_output=True,
         text=True,
         cwd=cwd,
-        env=dict(env) if env is not None else None,
+        env=FrozenOrderedDict(env.items()) if env is not None else None,
         check=False,
     )
 
