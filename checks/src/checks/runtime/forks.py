@@ -9,6 +9,7 @@ lazy from collections.abc import Callable
 
 from std.collections import FrozenList, FrozenOrderedDict, ReadableSequence
 from std.record import record
+lazy from std.collections import OrderedMapping
 
 from checks.runtime import pool
 lazy from checks.runtime.shell import Shell
@@ -90,7 +91,7 @@ def concurrently(
     tasks: ReadableSequence[tuple[str, Task]],
     *,
     shell: Shell,
-) -> FrozenOrderedDict[str, int]:
+) -> OrderedMapping[str, int]:
     if len(tasks) <= ALONE:
         return FrozenOrderedDict(
             (name, alone(task, shell=shell)) for name, task in tasks

@@ -3,7 +3,7 @@ from functools import partial
 from hashlib import sha256
 from pathlib import PurePosixPath
 from typing import Literal, final
-lazy from collections.abc import Iterable
+lazy from collections.abc import Iterable, Iterator
 
 from librarian.core.collection import collected_file
 from librarian.core.holds import Commit, unit_key
@@ -41,7 +41,7 @@ lazy from checks.runtime.units import Opened
 
 def exact_in(
     unit: Unit, *, subject: Mutant, ordered: OrderedSequence[Candidate]
-) -> FrozenList[tuple[str, Unit]]:
+) -> Iterator[tuple[str, Unit]]:
     names = FrozenOrderedDict(
         (index, each.key) for index, each in enumerate(ordered)
     )
@@ -49,7 +49,7 @@ def exact_in(
         Change(replaced=each.replaced, replacement=each.replacement)
         for each in ordered
     )
-    return FrozenList(
+    yield from (
         (
             name,
             replace(unit, subject=replace(subject, mutation=mutation)),
@@ -61,8 +61,8 @@ def exact_in(
 
 def exact_scope(
     scope: Keyed, *, ordered: OrderedSequence[Candidate]
-) -> FrozenList[tuple[str, Unit]]:
-    return FrozenList(
+) -> Iterator[tuple[str, Unit]]:
+    yield from (
         entry
         for unit in scope.keys
         if isinstance(subject := unit.subject, Mutant)
@@ -72,7 +72,7 @@ def exact_scope(
 
 def exact_units(
     candidates: OrderedSequence[Candidate], *, scopes: Iterable[Keyed]
-) -> FrozenOrderedDict[str, Unit]:
+) -> OrderedMapping[str, Unit]:
     return FrozenOrderedDict(
         entry
         for scope in scopes
@@ -211,7 +211,7 @@ def mutation_observed(
     *,
     part: Part,
     keyed: OrderedMapping[str, CoveredKeys],
-) -> FrozenOrderedDict[MutantKeys, Killed | Survived]:
+) -> OrderedMapping[MutantKeys, Killed | Survived]:
     return FrozenOrderedDict(
         (known.keyed, fate)
         for name, result in report.items()
@@ -239,7 +239,7 @@ def kept_mutations(
     *,
     units: OrderedMapping[str, Unit],
     keys: Keys,
-) -> FrozenOrderedDict[str, Literal["killed", "survived"]]:
+) -> Iterator[tuple[str, Literal["killed", "survived"]]]:
     available = FrozenOrderedDict(
         (unit, found)
         for name, unit in units.items()
@@ -250,7 +250,7 @@ def kept_mutations(
             (unit, found.keyed) for unit, found in available.items()
         )
     )
-    return FrozenOrderedDict(
+    return (
         (name, outcome)
         for name, unit in units.items()
         if (outcome := kept_status(kept.get(unit), known=available.get(unit)))
@@ -292,9 +292,9 @@ def initially_keyed(
     *,
     library: Opened,
     selection: MutationSelection,
-) -> FrozenList[PlannedMutation]:
+) -> Iterator[PlannedMutation]:
     keyed = library.keys.mutant_keys(units.values())
-    return FrozenList(
+    yield from (
         PlannedMutation(
             name=name,
             unit=unit,
@@ -331,21 +331,21 @@ def runtime_test(node: str, *, checking: Check, library: Opened) -> Unit | None:
     return selected_test(node, indexed=known)
 
 
-def missing_tests(each: PlannedMutation) -> FrozenList[tuple[Check, str]]:
+def missing_tests(each: PlannedMutation) -> Iterator[tuple[Check, str]]:
     match each.unit.check.reach:
         case Composed(by=by):
-            return FrozenList((by, node) for node in each.covered.missing)
+            yield from ((by, node) for node in each.covered.missing)
         case _:
-            return FrozenList()
+            return
 
 
 def runtime_tests(
     planned: Iterable[PlannedMutation], *, library: Opened
-) -> FrozenOrderedDict[tuple[Check, str], Unit]:
+) -> Iterator[tuple[tuple[Check, str], Unit]]:
     missing = FrozenOrderedSet(
         item for each in planned for item in missing_tests(each)
     )
-    return FrozenOrderedDict(
+    return (
         ((by, node), test)
         for by, node in missing
         if (test := runtime_test(node, checking=by, library=library))
@@ -383,9 +383,8 @@ class RuntimeEvidence:
 def runtime_evidence(
     planned: Iterable[PlannedMutation], *, library: Opened, snapshot: Taken
 ) -> RuntimeEvidence | None:
-    if not (tests := runtime_tests(planned, library=library)) or not (
-        stamp := runtime_snapshot(snapshot)
-    ):
+    tests = FrozenOrderedDict(runtime_tests(planned, library=library))
+    if not tests or not (stamp := runtime_snapshot(snapshot)):
         return None
     keyed = library.keys.unit_keys(FrozenOrderedSet(tests.values()))
     return RuntimeEvidence(
@@ -401,7 +400,7 @@ def runtime_evidence(
 
 def runtime_kills(
     each: PlannedMutation, *, evidence: RuntimeEvidence, keys: Keys
-) -> FrozenOrderedDict[Unit, Key]:
+) -> OrderedMapping[Unit, Key]:
     return FrozenOrderedDict(
         (
             test,
@@ -454,8 +453,10 @@ def keyed_mutations(
     library: Opened,
     selection: MutationSelection,
     snapshot: Taken,
-) -> FrozenOrderedDict[str, CoveredKeys]:
-    planned = initially_keyed(units, library=library, selection=selection)
+) -> OrderedMapping[str, CoveredKeys]:
+    planned = FrozenList(
+        initially_keyed(units, library=library, selection=selection)
+    )
     evidence = runtime_evidence(planned, library=library, snapshot=snapshot)
     return FrozenOrderedDict(
         (
@@ -490,7 +491,7 @@ def plan_mutations(
         units, library=library, selection=selection, snapshot=snapshot
     )
     return MutationPlan(
-        kept=kept_mutations(known, units=units, keys=keys)
+        kept=FrozenOrderedDict(kept_mutations(known, units=units, keys=keys))
         if selection.effective is not None
         else FrozenOrderedDict(),
         coverage=candidate_coverage(

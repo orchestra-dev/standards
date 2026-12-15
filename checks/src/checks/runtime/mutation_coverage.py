@@ -1,6 +1,6 @@
 from pathlib import PurePosixPath
 from typing import assert_never
-lazy from collections.abc import Iterable
+lazy from collections.abc import Iterable, Iterator
 
 from librarian.core.edges import EdgeKind, of_kinds
 from librarian.core.reaches import candidates, keying
@@ -113,12 +113,14 @@ def candidate_coverage(
     selected = FrozenOrderedDict(
         (
             symbol,
-            selections(
-                symbol,
-                subjects=subjects,
-                keys=keys,
-                part=part,
-                recordings=recordings,
+            FrozenList(
+                selections(
+                    symbol,
+                    subjects=subjects,
+                    keys=keys,
+                    part=part,
+                    recordings=recordings,
+                )
             ),
         )
         for symbol, subjects in covering.items()
@@ -128,7 +130,7 @@ def candidate_coverage(
         for name, symbol in symbols.items()
     )
     return (
-        effective_ranking(effective, priorities=priorities)
+        FrozenOrderedDict(effective_ranking(effective, priorities=priorities))
         if effective is not None
         else priorities
     )
@@ -144,12 +146,14 @@ def effective_ranking(
     effective: OrderedMapping[str, FrozenList[str]],
     *,
     priorities: OrderedMapping[str, FrozenList[TestPriority]],
-) -> FrozenOrderedDict[str, FrozenList[TestPriority]]:
-    return FrozenOrderedDict(
+) -> Iterator[tuple[str, FrozenList[TestPriority]]]:
+    return (
         (
             name,
-            ranked_tests(
-                nodes, ranking=FrozenOrderedDict(priorities.get(name, ()))
+            FrozenList(
+                ranked_tests(
+                    nodes, ranking=FrozenOrderedDict(priorities.get(name, ()))
+                )
             ),
         )
         for name, nodes in effective.items()
@@ -158,10 +162,8 @@ def effective_ranking(
 
 def ranked_tests(
     nodes: Iterable[str], *, ranking: OrderedMapping[str, int]
-) -> FrozenList[TestPriority]:
-    return FrozenList(
-        (node, test_rank(node, ranking=ranking)) for node in nodes
-    )
+) -> Iterator[TestPriority]:
+    yield from ((node, test_rank(node, ranking=ranking)) for node in nodes)
 
 
 def in_part(path: RepoPath, *, part: Part) -> bool:
@@ -175,8 +177,8 @@ def selections(
     keys: Keys,
     part: Part,
     recordings: ReadableMapping[RepoPath, Recording | None],
-) -> FrozenList[TestPriority]:
-    return FrozenList(
+) -> Iterator[TestPriority]:
+    yield from (
         (
             found,
             priority(

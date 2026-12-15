@@ -8,6 +8,7 @@ from std.collections import FrozenList, FrozenOrderedDict, ReadableMapping
 from std.record import record
 from std.result import Err, Ok, Result
 from std.schema import Malformed
+lazy from std.collections import OrderedMapping
 
 lazy from checks.base.comments import Source
 lazy from checks.base.exceptions import ExceptedSources, Issue, RuleId
@@ -129,7 +130,7 @@ class Package:
     tools: ToolsOf
     checks: Callable[[Context], FrozenList[Check]]
     toolchain: Callable[[Context], str]
-    packages: Callable[[Context], FrozenList[str]] = lambda _: FrozenList()
+    packages: Callable[[Context], Iterable[str]] = lambda _: iter(())
     unready: Unready = always_ready
     command_check_packages: bool = False
     teaching: Callable[[str], Teaching] = untaught
@@ -160,7 +161,7 @@ def loaded(point: EntryPoint) -> Result[Package, Malformed]:
     return declared(point.load(), source=point.value)
 
 
-def languages() -> FrozenOrderedDict[str, Loader]:
+def languages() -> OrderedMapping[str, Loader]:
     points = sorted(entry_points(group=LANGUAGES), key=lambda found: found.name)
     return FrozenOrderedDict(
         (point.name, partial(loaded, point)) for point in points
