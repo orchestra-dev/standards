@@ -1,4 +1,5 @@
 from dataclasses import field
+from enum import StrEnum, auto
 from typing import Final, Literal, assert_never, final
 lazy from collections.abc import Iterator, Mapping, Sequence
 
@@ -63,10 +64,25 @@ class OxlintConfig:
     ignore_patterns: Sequence[str] = ()
 
 
+class ConfigPurpose(StrEnum):
+    CHECK = auto()
+    AUDIT = auto()
+
+
+class OxlintAnalysis(StrEnum):
+    TYPE_AWARE = auto()
+    SYNTAX = auto()
+
+
+class OxlintInheritance(StrEnum):
+    EXTENDS_STANDARD = auto()
+    STANDALONE = auto()
+
+
 @final
 @record
 class OxlintInspection:
-    extends_standard: bool
+    inheritance: OxlintInheritance
     project: Sequence[OxlintConfig] = ()
     standard: Sequence[OxlintConfig] = ()
 

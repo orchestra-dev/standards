@@ -12,6 +12,7 @@ from std.result import Err, Ok
 from std.schema import JsonValue, Malformed
 
 from standards_typescript.rules import knip
+from standards_typescript.rules.config import ConfigPurpose
 from standards_typescript.rules.config_data import json_table
 from standards_typescript.rules.knip import KnipFields, KnipHint
 from tests.texts import knip_run, refusal
@@ -490,7 +491,7 @@ def test_an_audit_writes_the_config_without_the_exceptions() -> None:
     path = "node_modules/.cache/standards/knip-tests-audit.json"
     outcome = ok(
         knip_run(
-            knip.KnipSetup(mode="tests", audit=True),
+            knip.KnipSetup(mode="tests", purpose=ConfigPurpose.AUDIT),
             texts,
             excepted(texts),
         ),

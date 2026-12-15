@@ -13,6 +13,7 @@ from std.schema import Malformed
 
 from standards_typescript.languages import payloads
 from standards_typescript.rules import tool_config
+from standards_typescript.rules.config import ConfigPurpose, OxlintAnalysis
 from standards_typescript.rules.tool_config import (
     OXLINT_AUDIT,
     OXLINT_AUDIT_IMPORTS,
@@ -141,7 +142,11 @@ def test_oxlint_config_imports_the_standard_named() -> None:
 def test_oxlint_config_untyped_turns_type_aware_rules_off() -> None:
     outcome = oxlint(
         EMPTY_MAPPING,
-        OxlintSetup(config="/std/oxlint.config.ts", cwd="/work", untyped=True),
+        OxlintSetup(
+            config="/std/oxlint.config.ts",
+            cwd="/work",
+            analysis=OxlintAnalysis.SYNTAX,
+        ),
     )
     (config,) = outcome.writes.values()
     assert config == (
@@ -357,19 +362,25 @@ LAYER_RULES_OFF: Final = (
 )
 
 
-def layer_overrides(*, audit: bool) -> FrozenList[str]:
+def layer_overrides(*, purpose: ConfigPurpose) -> FrozenList[str]:
     read = oxlint_read(UI_TEXTS)
     outcome = ok(
         oxlint_config(
             UI_SETUP,
             read=read,
             exceptions=excepted(UI_TEXTS),
-            audit=audit,
+            purpose=purpose,
         ),
     )
-    written = OXLINT_AUDIT_IMPORTS if audit else OXLINT_IMPORTS
+    written = (
+        OXLINT_AUDIT_IMPORTS
+        if purpose is ConfigPurpose.AUDIT
+        else OXLINT_IMPORTS
+    )
     assert lines(outcome) == (
-        OXLINT_AUDIT if audit else tool_config.OXLINT_CONFIG,
+        OXLINT_AUDIT
+        if purpose is ConfigPurpose.AUDIT
+        else tool_config.OXLINT_CONFIG,
         written,
     )
     head, _, overrides = outcome.writes.get(written, "").partition(
@@ -382,13 +393,13 @@ def layer_overrides(*, audit: bool) -> FrozenList[str]:
 
 
 def test_a_ui_mount_may_reach_the_document_and_layer_exceptions_hold() -> None:
-    _, _, mount, *excepted_rules = layer_overrides(audit=False)
+    _, _, mount, *excepted_rules = layer_overrides(purpose=ConfigPurpose.CHECK)
     assert '{"files": ["src/main.tsx"]' in mount
     assert '"name": "document"' not in mount
     assert FrozenList(excepted_rules) == LAYER_RULES_OFF
 
 
 def test_an_oxlint_audit_writes_its_own_configs_without_exceptions() -> None:
-    found = layer_overrides(audit=True)
+    found = layer_overrides(purpose=ConfigPurpose.AUDIT)
     assert len(found) == 3
     assert all('"off" }' not in line for line in found)

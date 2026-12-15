@@ -6,7 +6,7 @@ from itertools import pairwise
 from json import dumps
 from pathlib import Path, PurePosixPath
 from re import fullmatch, search
-from typing import Final, final
+from typing import Final, Literal, final
 lazy from collections.abc import Mapping, Sequence
 
 import pytest
@@ -944,11 +944,11 @@ def test_unused_fails_naming_what_knip_printed_without_a_report(
     assert not verdict.findings
 
 
-@pytest.mark.parametrize("kept", FrozenList((False, True)))
+@pytest.mark.parametrize("availability", FrozenList(("absent", "present")))
 def test_knip_reads_the_fallback_stryker_config_when_the_project_has_none(
     tools: Path,
     *,
-    kept: bool,
+    availability: Literal["absent", "present"],
 ) -> None:
     write(
         tools,
@@ -959,7 +959,7 @@ def test_knip_reads_the_fallback_stryker_config_when_the_project_has_none(
                 FrozenOrderedDict.of({
                     ".stryker.conf.mjs": "export default {};\n"
                 })
-                if kept
+                if availability == "present"
                 else EMPTY_MAPPING
             ),
         }),
@@ -971,8 +971,8 @@ def test_knip_reads_the_fallback_stryker_config_when_the_project_has_none(
         schema=dict[str, JsonValue],
     )
     fallback = tools / "node_modules/.cache/standards/stryker-fallback.json"
-    assert fallback.is_file() is not kept
-    if kept:
+    assert fallback.is_file() is (availability == "absent")
+    if availability == "present":
         assert "stryker" not in dumps(config, default=dict)
         return
     workspaces = config.get("workspaces")
@@ -1234,11 +1234,11 @@ def test_lint_passes_an_exception_the_audit_report_finds_a_problem_for(
     )
 
 
-@pytest.mark.parametrize("kept", FrozenList((False, True)))
+@pytest.mark.parametrize("availability", FrozenList(("absent", "present")))
 def test_lint_extends_the_project_oxlint_config_when_it_keeps_one(
     tools: Path,
     *,
-    kept: bool,
+    availability: Literal["absent", "present"],
 ) -> None:
     write(
         tools,
@@ -1246,7 +1246,7 @@ def test_lint_extends_the_project_oxlint_config_when_it_keeps_one(
             "src/a.ts": "",
             **(
                 FrozenOrderedDict.of({OXLINT_NAME: OXLINT_CONFIG})
-                if kept
+                if availability == "present"
                 else EMPTY_MAPPING
             ),
         }),
@@ -1254,7 +1254,9 @@ def test_lint_extends_the_project_oxlint_config_when_it_keeps_one(
     assert ran(given(tools), "lint", FrozenList()) == Verdict(status=Passed())
     generated = tools / "node_modules/.cache/standards/oxlint.config.mjs"
     project = (tools / OXLINT_NAME).resolve().as_uri()
-    assert (project in generated.read_text(encoding="utf-8")) is kept
+    assert (project in generated.read_text(encoding="utf-8")) is (
+        availability == "present"
+    )
 
 
 VITEST_REPORT: Final = """{

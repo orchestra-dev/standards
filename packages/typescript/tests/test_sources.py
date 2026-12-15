@@ -1,3 +1,5 @@
+from typing import Literal
+
 import pytest
 from checks.base.comments import Comment
 from checks.base.exceptions import ExceptedSources, Issue
@@ -18,18 +20,18 @@ def found(file: str, text: str) -> FrozenList[Comment]:
 @pytest.mark.parametrize(
     ("file", "expected"),
     FrozenList((
-        ("a.ts", True),
-        ("a.tsx", True),
-        ("a.mts", True),
-        ("a.cts", True),
-        ("a.js", True),
-        ("a.jsx", True),
-        ("a.mjs", True),
-        ("a.json", False),
+        ("a.ts", "source"),
+        ("a.tsx", "source"),
+        ("a.mts", "source"),
+        ("a.cts", "source"),
+        ("a.js", "source"),
+        ("a.jsx", "source"),
+        ("a.mjs", "source"),
+        ("a.json", "other"),
     )),
 )
-def test_is_source(file: str, *, expected: bool) -> None:
-    assert is_source(TYPESCRIPT, file=file) is expected
+def test_is_source(file: str, *, expected: Literal["source", "other"]) -> None:
+    assert is_source(TYPESCRIPT, file=file) is (expected == "source")
 
 
 @pytest.mark.parametrize(
