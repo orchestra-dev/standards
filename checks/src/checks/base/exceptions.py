@@ -217,7 +217,7 @@ class Exceptions:
 @final
 @stateful
 class ExceptedSources:
-    parsed: FrozenOrderedDict[str, Source]
+    parsed: OrderedMapping[str, Source]
     exceptions: Exceptions
 
 

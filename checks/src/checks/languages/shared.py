@@ -241,7 +241,7 @@ def sources_of(
     standard: Standard,
     *,
     texts: ReadableMapping[str, str],
-) -> FrozenOrderedDict[str, Source]:
+) -> OrderedMapping[str, Source]:
     return FrozenOrderedDict(
         (file, standard.readers.parse(file, text=text))
         for file, text in texts.items()
@@ -1009,11 +1009,11 @@ def with_project(
 
 def picked[P: (str, PurePosixPath)](
     files: Iterable[P], *, selected: Iterable[str]
-) -> FrozenList[P]:
+) -> Iterator[P]:
     wanted = FrozenOrderedSet(selected)
     if not wanted:
-        return FrozenList(files)
-    return FrozenList(path for path in files if str(path) in wanted)
+        return iter(files)
+    return (path for path in files if str(path) in wanted)
 
 
 def scanned(
@@ -1032,7 +1032,9 @@ def scanned(
     found = with_project(
         context,
         scans=FrozenList(
-            replace(scan, files=picked(scan.files, selected=selected))
+            replace(
+                scan, files=FrozenList(picked(scan.files, selected=selected))
+            )
             for scan in standard
         ),
     )
@@ -1325,9 +1327,9 @@ def shipped_standards(
     configuration: Configuration,
     *,
     standards: str,
-) -> FrozenList[str]:
+) -> Iterator[str]:
     home = configuration.home or standards
-    return FrozenList(
+    return (
         Path(home, path).as_posix()
         for path in (*configuration.standards, *configuration.rule_folders)
     )
@@ -1339,8 +1341,9 @@ def repository_checks(
     policy: WholeStep,
     scan: Step,
     rule_config: ReadableSequence[Config] = (),
-    shipped: ReadableSequence[str] = (),
+    shipped: Iterable[str] = (),
 ) -> FrozenList[Check]:
+    shipped_paths = FrozenList(shipped)
     worktree_checks = FrozenOrderedDict[str, WholeStep]((
         ("doc-links", partial(documented, check="doc-links", judge=linked)),
         ("glossary", partial(documented, check="glossary", judge=defined)),
@@ -1353,13 +1356,15 @@ def repository_checks(
             name="exceptions",
             run=Whole(run=policy),
             checkers=checkers_of(policy),
-            shipped=FrozenList(shipped),
+            shipped=shipped_paths,
         ),
         Check(
             name=RULES,
             run=scan,
             checkers=checkers_of(scan),
-            units=rules_units(context, shipped=shipped, config=rule_config),
+            units=rules_units(
+                context, shipped=shipped_paths, config=rule_config
+            ),
             tools=FrozenList(("AST_GREP",)),
         ),
         workflow(context),

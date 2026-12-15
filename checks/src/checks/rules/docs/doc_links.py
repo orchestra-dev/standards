@@ -14,6 +14,7 @@ from std.collections import (
     FrozenList,
     FrozenOrderedDict,
     FrozenOrderedSet,
+    OrderedMapping,
     OrderedSet,
     ReadableMapping,
 )
@@ -347,7 +348,7 @@ def with_folders(
 
 def named(
     files: OrderedSet[PurePosixPath],
-) -> FrozenOrderedDict[str, PurePosixPath]:
+) -> OrderedMapping[str, PurePosixPath]:
     return FrozenOrderedDict((file.name, file) for file in files)
 
 
