@@ -47,7 +47,7 @@ from std.collections import (
     OrderedSequence,
 )
 lazy from standards_testkit.catalogued import Case
-lazy from std.collections import ReadableMapping
+lazy from std.collections import OrderedMapping, ReadableMapping
 
 from tests.cases import CASES, EXAMPLE, SCANS
 
@@ -72,7 +72,7 @@ def files(project: Project) -> FrozenList[str]:
 
 def among(
     project: Project, paths: OrderedSequence[str]
-) -> FrozenOrderedDict[str, str]:
+) -> OrderedMapping[str, str]:
     return FrozenOrderedDict(
         (path, text)
         for path in paths
