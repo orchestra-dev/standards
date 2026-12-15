@@ -5,6 +5,16 @@ import pytest
 from checks.base.git_index import File
 from checks.base.package_json import PackageManifest
 from standards_testkit.helpers import manifests
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    OrderedSequence,
+    ReadableMapping,
+    ReadableSequence,
+)
+from std.result import Err, Ok, Result
+from std.schema import Malformed
+
 from standards_typescript.rules.format_scopes import (
     member_manifests,
     owner,
@@ -12,9 +22,6 @@ from standards_typescript.rules.format_scopes import (
     scopes,
     workspace_format,
 )
-from std.collections import FrozenList, FrozenOrderedDict, ReadableMapping, ReadableSequence
-from std.result import Err, Ok, Result
-from std.schema import Malformed
 
 MEMBERS: Final = ("packages/a/package.json", "packages/b/package.json")
 PATHS: Final = (
@@ -27,7 +34,7 @@ PATHS: Final = (
 )
 
 
-def tracked(*paths: str, mode: str = "100644") -> FrozenList[File]:
+def tracked(*paths: str, mode: str = "100644") -> OrderedSequence[File]:
     return FrozenList(File(path=path, blob=f"{mode} sha") for path in paths)
 
 
@@ -58,14 +65,14 @@ def test_the_members_are_the_manifests_the_workspaces_match(
     "files",
     FrozenList((
         FILES[1:],
-        FILES + tracked("packages/a/link", mode="120000"),
-        FILES + tracked(".oxfmtrc.json"),
-        FILES + tracked(".oxfmtrc.jsonc"),
-        FILES + tracked("src/[id].ts"),
-        FILES + tracked("src/a?.ts"),
-        FILES + tracked("-rf.ts"),
-        FILES + tracked("!a.ts"),
-        FILES + tracked("src\\a.ts"),
+        FrozenList((*FILES, *tracked("packages/a/link", mode="120000"))),
+        FrozenList((*FILES, *tracked(".oxfmtrc.json"))),
+        FrozenList((*FILES, *tracked(".oxfmtrc.jsonc"))),
+        FrozenList((*FILES, *tracked("src/[id].ts"))),
+        FrozenList((*FILES, *tracked("src/a?.ts"))),
+        FrozenList((*FILES, *tracked("-rf.ts"))),
+        FrozenList((*FILES, *tracked("!a.ts"))),
+        FrozenList((*FILES, *tracked("src\\a.ts"))),
     )),
 )
 def test_files_formatting_cannot_name_safely_leave_no_members(
@@ -75,7 +82,7 @@ def test_files_formatting_cannot_name_safely_leave_no_members(
 
 
 def test_an_executable_file_keeps_the_members() -> None:
-    files = FILES + tracked("bin/run.ts", mode="100755")
+    files = FrozenList((*FILES, *tracked("bin/run.ts", mode="100755")))
     assert (
         member_manifests(files, manifest=workspaces(["packages/*"])) == MEMBERS
     )
