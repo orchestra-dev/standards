@@ -2,7 +2,7 @@ from dataclasses import replace
 from json import dumps
 from os import environ
 from pathlib import Path, PurePosixPath
-from typing import Final, assert_never, final
+from typing import Final, Literal, NamedTuple, assert_never, final
 lazy from collections.abc import (
     Callable,
     Container,
@@ -144,6 +144,17 @@ class Shipped:
     root: Path | None
 
 
+class ShippedFile(NamedTuple):
+    name: str
+    identity: str
+
+
+class ShippedEntry(NamedTuple):
+    name: str
+    kind: Literal["file", "directory"]
+    files: FrozenList[ShippedFile]
+
+
 @final
 @record
 class Checking:
@@ -280,23 +291,26 @@ def shipped_file(path: Path, *, root: Path | None, keys: Keys) -> str:
     if file is None:
         return external_file(path)
     read = Read(selection=Exactly(file=file), aspect=Aspect.BODY)
-    return read_digests((read,), snapshot=keys.session)[read]
+    digests = read_digests((read,), snapshot=keys.session)
+    return next(iter(digests.values()))
 
 
-def shipped_entry(
-    path: Path, *, shipped: Shipped, keys: Keys
-) -> tuple[str, str, tuple[tuple[str, str], ...]]:
+def shipped_entry(path: Path, *, shipped: Shipped, keys: Keys) -> ShippedEntry:
     name = named_by(path, home=shipped.home)
     if not path.is_dir():
         identity = shipped_file(path, root=shipped.root, keys=keys)
-        return name, "file", (("", identity),)
-    return (
-        name,
-        "directory",
-        tuple(
-            (
-                file.relative_to(path).as_posix(),
-                shipped_file(file, root=shipped.root, keys=keys),
+        return ShippedEntry(
+            name=name,
+            kind="file",
+            files=FrozenList((ShippedFile(name="", identity=identity),)),
+        )
+    return ShippedEntry(
+        name=name,
+        kind="directory",
+        files=FrozenList(
+            ShippedFile(
+                name=file.relative_to(path).as_posix(),
+                identity=shipped_file(file, root=shipped.root, keys=keys),
             )
             for file in sorted(path.rglob("*"))
             if file.is_file()
@@ -308,7 +322,7 @@ def shipped_version(checking: Checking, *, keys: Keys) -> str:
     shipped = checking.shipped
     if shipped is None or not shipped.paths:
         return checking.version
-    entries = tuple(
+    entries = FrozenList(
         shipped_entry(Path(path).resolve(), shipped=shipped, keys=keys)
         for path in shipped.paths
     )
