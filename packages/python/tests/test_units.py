@@ -6,7 +6,7 @@ from typing import Final
 
 import pytest
 from checks.base.values import Failed, Finding, Verdict
-from checks.plan.units import PerRule, Units, nearest
+from checks.plan.units import PerRule, Units
 from checks.runtime.process import run
 from checks.runtime.units import (
     Checking,
@@ -280,60 +280,23 @@ def test_a_partial_recording_still_plans_every_test_of_the_file(
     )
 
 
-@pytest.mark.parametrize(
-    "edits",
-    FrozenList((
-        FrozenOrderedDict((
-            ("project/app.py", APP + "\nEXTRA = 1\n"),
-            ("project/lib.py", LIB + "\nMORE = 2\n"),
-        )),
-        edited("rules/one.yml", old="print($A)", new="exec($A)"),
-        edited("project/pyproject.toml", old="= 80", new="= 88"),
-        FrozenOrderedDict((("project/app.py", "def broken(:\n"),)),
-    )),
-)
-def test_cached_file_rule_keys_match_full_keying_after_edits(
-    root: Path, edits: Mapping[str, str]
-) -> None:
-    cache = root / ".git" / "file-rule-keys"
-    rules = checking(
-        "rules",
-        given=Units(
-            grain=PerRule(rules=partial(rules_at, root)),
-            config=FrozenList((nearest("pyproject.toml", "tool", "ruff"),)),
-        ),
-    )
-    before = opened(root / "project", root=root)
-    assert isinstance(before, Opened)
-    first = growing(before, root=root)
-    assert keyed((rules,), growing=first, rule_cache=cache) == keyed(
-        (rules,), growing=first
-    )
-    assert cache.is_file()
-    write(root, files=edits)
-    after = opened(root / "project", root=root)
-    assert isinstance(after, Opened)
-    fresh = growing(after, root=root)
-    expected = keyed((rules,), growing=fresh)
-    assert keyed((rules,), growing=fresh, rule_cache=cache) == expected
-    assert keyed((rules,), growing=fresh, rule_cache=cache) == expected
 
+def test_renaming_a_file_changes_only_its_file_rule_keys(root: Path) -> None:
+    original = opened(root / "project", root=root)
+    assert isinstance(original, Opened)
+    before = keys_of(original, root=root)
 
-def test_a_renamed_file_uses_the_new_path_in_cached_rule_keys(
-    root: Path,
-) -> None:
-    cache = root / ".git" / "file-rule-keys"
-    rules = checking(
-        "rules", given=Units(grain=PerRule(rules=partial(rules_at, root)))
-    )
-    before = opened(root / "project", root=root)
-    assert isinstance(before, Opened)
-    old = keyed((rules,), growing=growing(before, root=root), rule_cache=cache)
     _ = (root / "project/lib.py").rename(root / "project/renamed.py")
     tracked(root)
-    after = opened(root / "project", root=root)
-    assert isinstance(after, Opened)
-    fresh = growing(after, root=root)
-    result = keyed((rules,), growing=fresh, rule_cache=cache)
-    assert result == keyed((rules,), growing=fresh)
-    assert result != old
+
+    renamed = opened(root / "project", root=root)
+    assert isinstance(renamed, Opened)
+    after = keys_of(renamed, root=root)
+
+    for rule in ("one", "two"):
+        moved = f"rules {rule} project/lib.py"
+        destination = f"rules {rule} project/renamed.py"
+        untouched = f"rules {rule} project/app.py"
+        assert before[moved] != after[destination]
+        assert moved not in after
+        assert before[untouched] == after[untouched]

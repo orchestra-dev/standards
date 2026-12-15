@@ -96,7 +96,6 @@ from checks.plan.units import (
     Standing,
     named,
 )
-from checks.runtime import rule_keys
 lazy from checks.base.sides import Side
 lazy from checks.plan.declaration import Checker
 lazy from checks.plan.units import (
@@ -782,12 +781,7 @@ def command_keys(
     )
 
 
-def keyed(
-    checkings: Sequence[Checking],
-    *,
-    growing: Growing,
-    rule_cache: Path | None = None,
-) -> Batch:
+def keyed(checkings: Sequence[Checking], *, growing: Growing) -> Batch:
     found = FrozenOrderedDict(
         (checking.check, grown(checking, growing=growing))
         for checking in checkings
@@ -798,20 +792,9 @@ def keyed(
         if not isinstance(each, Unknown | Unnamed)
     )
     units = FrozenList(each for group in known.values() for each in group)
-    requested = units_of(
-        FrozenList(each for each in units if each.inputs is None)
+    keys = growing.keys.unit_keys(
+        units_of(FrozenList(each for each in units if each.inputs is None))
     )
-    if rule_cache is None:
-        keys = growing.keys.unit_keys(requested)
-    else:
-        names = FrozenOrderedSet(
-            checking.check
-            for checking in checkings
-            if isinstance(checking.units.grain, PerRule)
-        )
-        keys = rule_keys.file_keys(
-            requested, names=names, keys=growing.keys, path=rule_cache
-        )
     declared = FrozenOrderedDict(
         (unit, key)
         for each in units
