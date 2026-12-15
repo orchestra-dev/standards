@@ -233,7 +233,9 @@ def actionlinted(case: Case, project: Project) -> Outcome:
     recorded = case.recorded.get("actionlint.jsonl")
     assert recorded is not None
     report = recorded.output
-    steps = among(project, matching(FrozenList(project), globs=STEP_FILES))
+    steps = among(
+        project, FrozenList(matching(FrozenList(project), globs=STEP_FILES))
+    )
     return ok(
         workflows.run(
             report,

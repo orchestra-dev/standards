@@ -1,16 +1,11 @@
 from json import dumps
 from pathlib import PurePosixPath
 from typing import Final
-lazy from collections.abc import Mapping, Sequence
 
 import pytest
 from checks.base.git_index import File
 from checks.base.package_json import PackageManifest
 from standards_testkit.helpers import manifests
-from std.collections import FrozenList, FrozenOrderedDict
-from std.result import Err, Ok, Result
-from std.schema import Malformed
-
 from standards_typescript.rules.format_scopes import (
     member_manifests,
     owner,
@@ -18,6 +13,9 @@ from standards_typescript.rules.format_scopes import (
     scopes,
     workspace_format,
 )
+from std.collections import FrozenList, FrozenOrderedDict, ReadableMapping, ReadableSequence
+from std.result import Err, Ok, Result
+from std.schema import Malformed
 
 MEMBERS: Final = ("packages/a/package.json", "packages/b/package.json")
 PATHS: Final = (
@@ -39,7 +37,9 @@ def tracked(*paths: str, mode: str = "100644") -> FrozenList[File]:
 FILES: Final = tracked(*PATHS)
 
 
-def workspaces(declared: Sequence[str]) -> Result[PackageManifest, Malformed]:
+def workspaces(
+    declared: ReadableSequence[str],
+) -> Result[PackageManifest, Malformed]:
     return Ok(PackageManifest(workspaces=FrozenList(declared)))
 
 
@@ -52,7 +52,7 @@ def workspaces(declared: Sequence[str]) -> Result[PackageManifest, Malformed]:
     )),
 )
 def test_the_members_are_the_manifests_the_workspaces_match(
-    declared: Sequence[str],
+    declared: ReadableSequence[str],
 ) -> None:
     assert member_manifests(FILES, manifest=workspaces(declared)) == MEMBERS
 
@@ -72,7 +72,7 @@ def test_the_members_are_the_manifests_the_workspaces_match(
     )),
 )
 def test_files_formatting_cannot_name_safely_leave_no_members(
-    files: Sequence[File],
+    files: ReadableSequence[File],
 ) -> None:
     assert member_manifests(files, manifest=workspaces(["packages/*"])) == ()
 
@@ -164,7 +164,7 @@ def test_a_member_missing_its_manifest_leaves_no_scopes() -> None:
 @pytest.mark.parametrize("member", FrozenList((".config", "node_modules")))
 def test_a_hidden_or_installed_member_leaves_no_scopes(member: str) -> None:
     path = f"{member}/package.json"
-    texts: Mapping[str, str] = FrozenOrderedDict.of({
+    texts: ReadableMapping[str, str] = FrozenOrderedDict.of({
         "package.json": dumps(
             FrozenOrderedDict.of({"workspaces": FrozenList(("*",))}),
             default=dict,

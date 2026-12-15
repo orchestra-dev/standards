@@ -1,6 +1,7 @@
 from enum import Enum, auto
 from re import escape, search
 from typing import Final, final
+lazy from collections.abc import Iterator
 
 from std.collections import (
     FrozenList,
@@ -35,18 +36,14 @@ class Tool:
     install: str
 
 
-def probed(mode: Mode, *, tools: ReadableSequence[Tool]) -> FrozenList[Tool]:
+def probed(mode: Mode, *, tools: ReadableSequence[Tool]) -> Iterator[Tool]:
     match mode:
         case "verify":
-            return FrozenList()
+            return iter(())
         case "mutate":
-            return FrozenList(
-                tool for tool in tools if tool.pin in MUTATION_TOOLS
-            )
+            return (tool for tool in tools if tool.pin in MUTATION_TOOLS)
         case _:
-            return FrozenList(
-                tool for tool in tools if tool.pin not in MUTATION_ONLY
-            )
+            return (tool for tool in tools if tool.pin not in MUTATION_ONLY)
 
 
 def at_pin(found: str, *, pin: str) -> bool:
@@ -54,9 +51,9 @@ def at_pin(found: str, *, pin: str) -> bool:
     return search(pattern, f" {found} ") is not None
 
 
-def probe(tool: Tool, *, pins: Pins) -> FrozenList[str]:
+def probe(tool: Tool, *, pins: Pins) -> Iterator[str]:
     pin = pins.version(tool.pin)
-    return FrozenList(word.replace(PLACEHOLDER, pin) for word in tool.version)
+    return (word.replace(PLACEHOLDER, pin) for word in tool.version)
 
 
 def mismatch(

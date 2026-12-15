@@ -2,10 +2,6 @@ from typing import Final
 
 import pytest
 from checks.base.globs import parse_glob
-from std.collections import FrozenList, FrozenOrderedDict
-from std.result import Err, Ok
-from std.schema import JsonValue, Malformed
-
 from standards_typescript.languages.payloads import decode_inspection
 from standards_typescript.rules.config import (
     OxlintConfig,
@@ -18,6 +14,9 @@ from standards_typescript.rules.config import (
     rule_severity,
     severity,
 )
+from std.collections import FrozenList, FrozenOrderedDict
+from std.result import Err, Ok
+from std.schema import JsonValue, Malformed
 
 
 @pytest.mark.parametrize(
@@ -64,10 +63,14 @@ def rules(**settings: JsonValue) -> FrozenOrderedDict[str, JsonValue]:
 CONFIG: Final = OxlintConfig(
     categories=rules(correctness="error", style=0),
     rules=rules(eqeqeq=FrozenList(("deny", "smart"))),
-    overrides=(
-        OxlintOverride(files=(parse_glob("a.ts"),), rules=rules(semi="warn")),
-        OxlintOverride(files=(parse_glob("b.ts"),), rules=rules(quotes=1)),
-    ),
+    overrides=FrozenList((
+        OxlintOverride(
+            files=FrozenList((parse_glob("a.ts"),)), rules=rules(semi="warn")
+        ),
+        OxlintOverride(
+            files=FrozenList((parse_glob("b.ts"),)), rules=rules(quotes=1)
+        ),
+    )),
 )
 
 
@@ -88,10 +91,10 @@ def test_a_config_with_known_severities_is_accepted() -> None:
         ),
         (
             OxlintConfig(
-                overrides=(
+                overrides=FrozenList((
                     OxlintOverride(rules=rules(semi="warn")),
                     OxlintOverride(rules=rules(quotes="warn", eqeqeq=7)),
-                ),
+                )),
             ),
             "overrides[1].rules.eqeqeq has unknown Oxlint severity in 7",
         ),
@@ -122,15 +125,19 @@ LOUD: Final = OxlintConfig(categories=rules(style="loud"))
     FrozenList((
         (
             OxlintInspection(
+                
                 inheritance=OxlintInheritance.EXTENDS_STANDARD,
-                project=(CONFIG, LOUD),
+                project=FrozenList((CONFIG, LOUD),
+            )
             ),
             "p.json",
         ),
         (
             OxlintInspection(
+                
                 inheritance=OxlintInheritance.EXTENDS_STANDARD,
-                standard=(CONFIG, LOUD),
+                standard=FrozenList((CONFIG, LOUD),
+            )
             ),
             "s.json",
         ),
@@ -154,8 +161,8 @@ def test_an_inspection_names_the_config_with_the_unknown_severity(
 def test_an_inspection_with_known_severities_is_accepted() -> None:
     inspection = OxlintInspection(
         inheritance=OxlintInheritance.EXTENDS_STANDARD,
-        project=(CONFIG,),
-        standard=(CONFIG,),
+        project=FrozenList((CONFIG,)),
+        standard=FrozenList((CONFIG,)),
     )
     assert oxlint_inspection_of(
         Ok(inspection),

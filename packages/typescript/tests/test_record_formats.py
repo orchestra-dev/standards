@@ -1,15 +1,12 @@
-lazy from collections.abc import Sequence
-
 import pytest
-from std.collections import FrozenList
-from tree_sitter import Parser
-
 from standards_typescript.rules.policy import (
     TYPESCRIPT,
     node_text,
     parse,
     record_lines,
 )
+from std.collections import FrozenList, ReadableSequence
+from tree_sitter import Parser
 
 
 @pytest.mark.parametrize(
@@ -36,7 +33,7 @@ result.stdout.split("|");
 def test_only_flags_delimiters_at_file_io(
     file: str,
     text: str,
-    expected: Sequence[int],
+    expected: ReadableSequence[int],
 ) -> None:
     assert FrozenList(record_lines(parse(file, text=text))) == expected
 

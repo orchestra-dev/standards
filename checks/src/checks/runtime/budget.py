@@ -23,7 +23,7 @@ class OverBudgetError(Exception):
 
 def family() -> FrozenList[int]:
     table = run("ps", "-e", "-o", "pid=", "-o", "ppid=").stdout
-    return descendants(parents_of(table), root=getpid())
+    return FrozenList(descendants(parents_of(table), root=getpid()))
 
 
 def killed(pids: Iterable[int]) -> None:

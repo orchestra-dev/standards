@@ -108,7 +108,7 @@ def stale(
     errors: Iterable[ActionlintError],
     steps: Iterable[StepFinding],
 ) -> FrozenList[Issue]:
-    return stale_exceptions(
+    return FrozenList(stale_exceptions(
         FrozenList(
             entry
             for entry in exceptions.entries
@@ -124,7 +124,7 @@ def stale(
                 for step in steps
             ),
         )),
-    )
+    ))
 
 
 def run(

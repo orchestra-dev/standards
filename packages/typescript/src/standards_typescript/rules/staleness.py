@@ -1,13 +1,13 @@
 import re
 from pathlib import PurePosixPath
 from typing import Final, final
-lazy from collections.abc import Iterator
+lazy from collections.abc import Iterable, Iterator
 
 from checks.base.exceptions import UNUSED, ExceptionEntry, Exceptions, Issue
 from checks.base.items import UNNAMED
 from checks.base.stale import Finding, reported, stale_exceptions
 from checks.base.values import Outcome, normalized
-from std.collections import FrozenList, FrozenOrderedSet, ReadableSequence
+from std.collections import FrozenList, FrozenOrderedSet, OrderedSequence, ReadableSequence
 from std.record import record
 from std.result import Err, Ok, Result, collected
 from std.schema import Malformed
@@ -46,14 +46,14 @@ class LintReport:
     diagnostics: FrozenList[Diagnostic]
 
 
-def result(issues: ReadableSequence[Issue]) -> Outcome:
+def result(issues: OrderedSequence[Issue]) -> Outcome:
     if not issues:
         return Outcome()
     return reported((), stale=issues)
 
 
 def lint_findings(
-    diagnostics: ReadableSequence[Diagnostic],
+    diagnostics: Iterable[Diagnostic],
     *,
     entries: ReadableSequence[ExceptionEntry],
 ) -> Iterator[Finding]:
@@ -73,7 +73,7 @@ def purity_findings(
     message: str,
     *,
     path: str,
-    entries: ReadableSequence[ExceptionEntry],
+    entries: Iterable[ExceptionEntry],
 ) -> Iterator[Finding]:
     module = IMPORT.search(message)
     if module is None or module.group(1).startswith("."):
@@ -96,8 +96,8 @@ class Audit:
 def lint_report(
     audit: Audit,
     *,
-    files: ReadableSequence[str],
-) -> Result[tuple[ReadableSequence[Diagnostic], FrozenList[str]], Malformed]:
+    files: Iterable[str],
+) -> Result[tuple[FrozenList[Diagnostic], FrozenList[str]], Malformed]:
     report = audit.report
     if isinstance(report, Err):
         return Err(report.error)
@@ -164,7 +164,11 @@ def lint(
     found = FrozenList(lint_findings(diagnostics, entries=entries))
     if audit.imports is None:
         return Ok(
-            result(stale_exceptions(entries, found=found, unchecked=unchecked)),
+            result(
+                FrozenList(
+                    stale_exceptions(entries, found=found, unchecked=unchecked)
+                )
+            ),
         )
     imports = lint_report(audit.imports, files=files)
     if isinstance(imports, Err):
@@ -174,12 +178,18 @@ def lint(
     layer_entries = FrozenList(entry for entry in entries if layer_entry(entry))
     return Ok(
         result(
-            stale_exceptions(standard, found=found, unchecked=unchecked)
-            + stale_exceptions(
-                layer_entries,
-                found=found
-                + FrozenList(lint_findings(imported, entries=layer_entries)),
-                unchecked=unchecked + unchecked_imports,
+            FrozenList(
+                stale_exceptions(standard, found=found, unchecked=unchecked)
+            )
+            + FrozenList(
+                stale_exceptions(
+                    layer_entries,
+                    found=found
+                    + FrozenList(
+                        lint_findings(imported, entries=layer_entries)
+                    ),
+                    unchecked=unchecked + unchecked_imports,
+                )
             ),
         ),
     )
@@ -235,9 +245,11 @@ def knip(
     )
     return Ok(
         result(
-            stale_exceptions(
-                FrozenList(audited_entries(UNUSED, exceptions=exceptions)),
-                found=found,
+            FrozenList(
+                stale_exceptions(
+                    FrozenList(audited_entries(UNUSED, exceptions=exceptions)),
+                    found=found,
+                )
             ),
         ),
     )

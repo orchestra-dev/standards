@@ -1,18 +1,12 @@
 from json import dumps
 from pathlib import PurePosixPath
 from typing import Final, Literal
-lazy from collections.abc import Mapping, Sequence
 
 import pytest
 from checks.base.mutation import Tally
 from checks.base.values import Outcome, ScopeName
 from checks.plan.declaration import Definition
 from standards_testkit.helpers import entry, excepted, load, ok
-from std.collections import FrozenList, FrozenOrderedDict
-from std.result import Result
-from std.schema import JsonValue, Malformed
-lazy from checks.base.exceptions import Exceptions
-
 from standards_typescript.rules import layering, mutation, staleness
 from standards_typescript.rules.reports import (
     Line,
@@ -20,8 +14,13 @@ from standards_typescript.rules.reports import (
     StrykerLocation,
     StrykerMutant,
 )
-from tests.texts import audit, lint_audit, refusal, stale_knip
+from std.collections import FrozenList, FrozenOrderedDict, ReadableMapping, ReadableSequence
+from std.result import Result
+from std.schema import JsonValue, Malformed
+lazy from checks.base.exceptions import Exceptions
 lazy from standards_typescript.rules.staleness import LintAudit
+
+from tests.texts import audit, lint_audit, refusal, stale_knip
 
 PATH: Final = "src/a.ts"
 GLOB: Final = "src/*.ts"
@@ -33,7 +32,7 @@ IMPORT_FILES: Final = "import-files"
 
 
 def audited(
-    texts: Mapping[str, str], *, reports: Literal["main", "main-and-imports"]
+    texts: ReadableMapping[str, str], *, reports: Literal["main", "main-and-imports"]
 ) -> LintAudit:
     return lint_audit(
         audit(texts.get(MAIN, ""), texts.get(MAIN_FILES, "")),
@@ -45,7 +44,7 @@ def audited(
 
 
 def lint_result(
-    texts: Mapping[str, str],
+    texts: ReadableMapping[str, str],
     *files: str,
     reports: Literal["main", "main-and-imports"] = "main",
 ) -> Result[Outcome, Malformed]:
@@ -54,18 +53,20 @@ def lint_result(
 
 
 def linted(
-    texts: Mapping[str, str],
+    texts: ReadableMapping[str, str],
     *files: str,
     reports: Literal["main", "main-and-imports"] = "main",
 ) -> Outcome:
     return ok(lint_result(texts, *files, reports=reports))
 
 
-def stale_unused(reports: Sequence[str], exceptions: Exceptions) -> Outcome:
+def stale_unused(
+    reports: ReadableSequence[str], exceptions: Exceptions
+) -> Outcome:
     return ok(stale_knip(reports, exceptions))
 
 
-def oxlint_report(*diagnostics: Mapping[str, str]) -> str:
+def oxlint_report(*diagnostics: ReadableMapping[str, str]) -> str:
     return dumps(
         FrozenOrderedDict.of({"diagnostics": diagnostics}), default=dict
     )
@@ -258,7 +259,7 @@ def test_only_a_layer_exception_is_kept_live_by_the_imports_audit() -> None:
 
 def test_knip_counts_only_an_issue_listing_something_besides_owners() -> None:
     texts = FrozenOrderedDict.of({EXCEPTIONS: entry(PATH, rule="unused")})
-    issues = FrozenList[Mapping[str, JsonValue]]((
+    issues = FrozenList[ReadableMapping[str, JsonValue]]((
         FrozenOrderedDict.of({
             "file": PATH,
             "owners": FrozenList((FrozenOrderedDict.of({"name": "team"}),)),

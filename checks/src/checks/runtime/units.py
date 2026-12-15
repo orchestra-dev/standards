@@ -301,8 +301,8 @@ def kept(file: File, *, path: RepoPath, part: Part, wanted: Wanted) -> bool:
     )
 
 
-def files_in(tree: FileTree, *, part: Part, wanted: Wanted) -> FrozenList[File]:
-    return FrozenList(
+def files_in(tree: FileTree, *, part: Part, wanted: Wanted) -> Iterator[File]:
+    yield from (
         node
         for path, node in tree.nodes.items()
         if isinstance(node, File)
@@ -319,9 +319,9 @@ def repository_under(directory: Directory, *, tree: FileTree) -> Selection:
             return whole
 
 
-def folders_up(part: Part) -> FrozenList[RepoPath]:
+def folders_up(part: Part) -> Iterator[RepoPath]:
     parts = part.path.parts
-    return FrozenList(
+    yield from (
         RepoPath(parts=FrozenList(parts[:level]))
         for level in range(len(parts), -1, -1)
     )
@@ -360,8 +360,8 @@ def settings_of(
     *,
     part: Part,
     tree: FileTree,
-) -> FrozenList[Settings]:
-    return FrozenList(
+) -> Iterator[Settings]:
+    yield from (
         Settings(of=found, under=each.under)
         for each in config
         if (found := config_selection(each.file, part=part, tree=tree))
@@ -382,13 +382,13 @@ def checker_symbol(checker: Checker, *, keys: Keys) -> Symbol | None:
             return None
 
 
-def rules_of(checking: Checking, *, keys: Keys) -> FrozenList[Rule] | Unknown:
+def rules_of(checking: Checking, *, keys: Keys) -> Iterator[Rule] | Unknown:
     if (
         checking.units.tool is not None
         or isinstance(checking.standards_source, ExternalStandards)
         or not checking.checkers
     ):
-        return FrozenList((RuleTool(id=checking.units.tool or checking.check),))
+        return iter((RuleTool(id=checking.units.tool or checking.check),))
     found = FrozenList(
         (checker, checker_symbol(checker, keys=keys))
         for checker in checking.checkers
@@ -399,7 +399,7 @@ def rules_of(checking: Checking, *, keys: Keys) -> FrozenList[Rule] | Unknown:
             check=checking.check,
             name=f"{missing.module}.{missing.qualname}",
         )
-    return FrozenList(
+    return (
         RuleCode(symbol=symbol) for _, symbol in found if symbol is not None
     )
 
@@ -410,7 +410,7 @@ def checks_of(
     reach: Reach,
     keys: Keys,
     part: Part,
-) -> FrozenList[Check] | Unknown:
+) -> OrderedSequence[Check] | Unknown:
     units = checking.units
     config = FrozenList((
         *units.config,
@@ -420,7 +420,7 @@ def checks_of(
         name=ToolName(checking.check),
         version=Version(checking.version),
     )
-    settings = settings_of(config, part=part, tree=keys.tree)
+    settings = FrozenList(settings_of(config, part=part, tree=keys.tree))
     invocation = (
         Invocation(
             arguments=FrozenList(("test-inputs-v1", checking.test_inputs))
@@ -460,15 +460,15 @@ def symbols_of(keys: Keys, *, file: File) -> FrozenList[Symbol]:
             return found
 
 
-def test_cases(file: File, *, keys: Keys) -> FrozenList[Subject]:
+def test_cases(file: File, *, keys: Keys) -> Iterator[Subject]:
     graph = keys.session.graph
     match file_cases(
         file.path, graph=graph, collection=keys.session.collection
     ):
         case None:
-            return FrozenList((NamedTest(file=file, name=WHOLE_FILE),))
+            yield NamedTest(file=file, name=WHOLE_FILE)
         case names:
-            return FrozenList(
+            yield from (
                 TestCase(test=test, case=None)
                 for name in names
                 if (test := graph.by_id.get(name.test)) is not None
@@ -492,8 +492,8 @@ def mutants_in(
     *,
     keys: Keys,
     kinds: Membership[SymbolKind],
-) -> FrozenList[Subject]:
-    return FrozenList(
+) -> Iterator[Subject]:
+    yield from (
         Mutant(symbol=symbol, mutation=EveryMutation())
         for file in files
         if file.role is Role.SOURCE
@@ -507,8 +507,8 @@ def mutated(
     *,
     checking: Checking,
     growing: Growing,
-    files: OrderedSequence[File],
-) -> FrozenList[Grown] | Unknown:
+    files: Iterable[File],
+) -> Iterator[Grown] | Unknown:
     keys, part = growing.keys, growing.part
     match growing.by(grain.by):
         case None:
@@ -525,13 +525,16 @@ def mutated(
                 case [tested, *_]:
                     pass
                 case _:
-                    return FrozenList()
+                    return iter(())
     match checks_of(checking, reach=Composed(by=tested), keys=keys, part=part):
         case Unknown() as unknown:
             return unknown
         case checks:
-            return FrozenList(
-                Grown(scope=named(subject), checks=checks, subject=subject)
+            stored_checks = FrozenList(checks)
+            return (
+                Grown(
+                    scope=named(subject), checks=stored_checks, subject=subject
+                )
                 for subject in mutants_in(files, keys=keys, kinds=grain.kinds)
             )
 
@@ -554,7 +557,7 @@ def ruled(
     *,
     checking: Checking,
     growing: Growing,
-) -> FrozenList[Grown] | Unknown:
+) -> Iterator[Grown] | Unknown:
     keys, part = growing.keys, growing.part
     match checks_of(checking, reach=Local(), keys=keys, part=part):
         case Unknown() as unknown:
@@ -562,8 +565,8 @@ def ruled(
         case [first, *_]:
             pass
         case _:
-            return FrozenList()
-    files = files_of(grain, checking=checking, growing=growing)
+            return iter(())
+    files = FrozenList(files_of(grain, checking=checking, growing=growing))
     checks = FrozenOrderedDict(
         (
             rule,
@@ -581,7 +584,7 @@ def ruled(
         )
         for rule, path in grain.rules().items()
     )
-    return FrozenList(
+    return (
         Grown(
             scope=rule_scope(rule, path=file.path),
             checks=ruling,
@@ -659,12 +662,12 @@ def files_of(
     *,
     checking: Checking,
     growing: Growing,
-) -> FrozenList[File]:
+) -> Iterator[File]:
     match grain:
         case PerPart():
-            return FrozenList()
+            return
         case _:
-            return files_in(
+            yield from files_in(
                 growing.keys.tree,
                 part=growing.part,
                 wanted=wanted_of(
@@ -677,24 +680,22 @@ def files_of(
 def subjects_of(
     grain: PerFile | PerPart | PerCase | PerTest,
     *,
-    files: OrderedSequence[File],
+    files: Iterable[File],
     growing: Growing,
-) -> FrozenList[Subject]:
+) -> Iterator[Subject]:
     match grain:
         case PerPart():
-            return FrozenList((whole_of(grain, part=growing.part),))
+            yield whole_of(grain, part=growing.part)
         case PerCase():
-            return FrozenList(
+            yield from (
                 subject
                 for file in files
                 for subject in test_cases(file, keys=growing.keys)
             )
         case PerTest():
-            return FrozenList(
-                NamedTest(file=file, name=WHOLE_FILE) for file in files
-            )
+            yield from (NamedTest(file=file, name=WHOLE_FILE) for file in files)
         case PerFile():
-            return FrozenList(InFile(file=file) for file in files)
+            yield from (InFile(file=file) for file in files)
         case _:
             assert_never(grain)
 
@@ -703,7 +704,7 @@ def grown(
     checking: Checking,
     *,
     growing: Growing,
-) -> FrozenList[Grown] | Unkeyed:
+) -> Iterator[Grown] | Unkeyed:
     keys, part = growing.keys, growing.part
     grain = checking.units.grain
     match grain:
@@ -730,10 +731,11 @@ def grown(
             return unknown
         case checks:
             files = files_of(grain, checking=checking, growing=growing)
-            return FrozenList(
+            stored_checks = FrozenList(checks)
+            return (
                 Grown(
                     scope=named(subject),
-                    checks=checks,
+                    checks=stored_checks,
                     subject=subject,
                     inputs=inputs,
                 )
@@ -748,8 +750,8 @@ class Batch:
     unknown: FrozenList[str]
 
 
-def units_of(found: Iterable[Grown]) -> FrozenList[Unit]:
-    return FrozenList(
+def units_of(found: Iterable[Grown]) -> Iterator[Unit]:
+    yield from (
         Unit(check=check, subject=each.subject)
         for each in found
         for check in each.checks
@@ -773,7 +775,7 @@ def keyed_of[V](each: Grown, *, keys: OrderedMapping[Unit, V]) -> Keyed:
 
 def command_keys(
     grown: Grown, *, inputs: Union, keys: Keys
-) -> FrozenOrderedDict[Unit, Key]:
+) -> OrderedMapping[Unit, Key]:
     snapshot = keys.session
     if (
         unparsed_in(
@@ -799,13 +801,13 @@ def keyed(checkings: Iterable[Checking], *, growing: Growing) -> Batch:
         for checking in checkings
     )
     known = FrozenOrderedDict(
-        (check, each)
+        (check, FrozenList(each))
         for check, each in found.items()
         if not isinstance(each, Unknown | Unnamed)
     )
     units = FrozenList(each for group in known.values() for each in group)
     keys = growing.keys.unit_keys(
-        units_of(FrozenList(each for each in units if each.inputs is None))
+        units_of(each for each in units if each.inputs is None)
     )
     declared = FrozenOrderedDict(
         (unit, key)
@@ -844,11 +846,11 @@ def agreed[V](keyed: Keyed, *, noted: OrderedMapping[Key, V]) -> Outcome | None:
 
 def standings(
     keyed: OrderedSequence[Keyed], *, keys: Keys
-) -> FrozenList[Standing]:
+) -> Iterator[Standing]:
     noted = keys.outcomes(
         FrozenOrderedSet(key for each in keyed for key in each.keys.values()),
     )
-    return FrozenList(
+    yield from (
         Standing(keyed=each, outcome=agreed(each, noted=noted))
         for each in keyed
     )
@@ -931,29 +933,21 @@ def places(
     ran: Observing,
     keys: Keys,
     part: Part,
-) -> FrozenList[str]:
+) -> Iterator[str]:
     match ran.grain:
         case PerPart():
-            return FrozenList(place_of(each) for each in ran.ran)
+            yield from (place_of(each) for each in ran.ran)
         case PerRule():
-            return (
-                FrozenList((
-                    rule_scope(
-                        finding.rule,
-                        path=within(part, path=finding.path),
-                    ),
-                ))
-                if finding.path is not None
-                else FrozenList()
-            )
+            if finding.path is not None:
+                yield rule_scope(
+                    finding.rule,
+                    path=within(part, path=finding.path),
+                )
         case PerFile() | PerTest():
-            return (
-                FrozenList((str(within(part, path=finding.path)),))
-                if finding.path is not None
-                else FrozenList()
-            )
+            if finding.path is not None:
+                yield str(within(part, path=finding.path))
         case PerCase() | PerMutant():
-            return owner_at(finding, keys=keys, part=part)
+            yield from owner_at(finding, keys=keys, part=part)
         case _:
             assert_never(ran.grain)
 
@@ -963,7 +957,7 @@ def placed(
     *,
     keys: Keys,
     part: Part,
-) -> FrozenOrderedDict[str, FrozenList[values.Finding]] | None:
+) -> OrderedMapping[str, FrozenList[values.Finding]] | None:
     verdict = ran.verdict
     if verdict.owned:
         return FrozenOrderedDict.of(verdict.owned)
@@ -984,7 +978,7 @@ def placed(
 
 def by_place(
     found: OrderedSequence[tuple[values.Finding, OrderedSequence[str]]],
-) -> FrozenOrderedDict[str, FrozenList[values.Finding]] | None:
+) -> OrderedMapping[str, FrozenList[values.Finding]] | None:
     if any(not where for _, where in found):
         return None
     return FrozenOrderedDict(
@@ -1090,7 +1084,7 @@ def observed(
     keys: Keys,
     part: Part,
     observations: Observations,
-) -> FrozenOrderedDict[Keyed, Outcome]:
+) -> OrderedMapping[Keyed, Outcome]:
     found = placed(ran, keys=keys, part=part)
     if found is None or (observations is Observations.FINDINGS and not found):
         return FrozenOrderedDict()
@@ -1106,14 +1100,14 @@ def observe(
     *,
     keys: Keys,
     commit: str,
-) -> FrozenList[Key]:
+) -> Iterator[Key]:
     told = FrozenList(
         (key, Observed(outcome=outcome, commit=Commit(commit)))
         for each, outcome in outcomes.items()
         for key in each.keys.values()
     )
     keys.observe_all(FrozenOrderedDict(told))
-    return FrozenList(key for key, _ in told)
+    return (key for key, _ in told)
 
 
 def relative_to(part: Part, *, path: RepoPath) -> str:
@@ -1133,10 +1127,10 @@ def test_id(subject: Subject, *, part: Part) -> str | None:
             return None
 
 
-def subjects_in(keyed: Iterable[Keyed]) -> FrozenList[Subject]:
-    return FrozenList(
-        unit.subject for each in keyed for unit in FrozenList(each.keys)[:1]
-    )
+def subjects_in(keyed: Iterable[Keyed]) -> Iterator[Subject]:
+    for each in keyed:
+        if (unit := next(iter(each.keys), None)) is not None:
+            yield unit.subject
 
 
 def file_id(subject: Subject, *, part: Part) -> str | None:
@@ -1151,7 +1145,7 @@ def test_scopes(
     keyed: Iterable[Keyed],
     *,
     part: Part,
-) -> FrozenOrderedDict[str, ScopeName]:
+) -> OrderedMapping[str, ScopeName]:
     return FrozenOrderedDict(
         (found, each.scope)
         for each in keyed
@@ -1198,8 +1192,8 @@ def definitions_in(
     keyed: Iterable[Keyed],
     *,
     part: Part,
-) -> FrozenList[declaration.Definition]:
-    return FrozenList(
+) -> Iterator[declaration.Definition]:
+    yield from (
         found
         for subject in subjects_in(keyed)
         if (found := definition_of(subject, part=part)) is not None

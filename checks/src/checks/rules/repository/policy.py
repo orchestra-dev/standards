@@ -13,6 +13,7 @@ from std.collections import (
 )
 from std.record import stateful
 from std.result import Ok
+lazy from std.collections import OrderedMapping
 
 from checks.base import ast_grep, values
 from checks.base.catalog import validate
@@ -114,7 +115,7 @@ def asked(
         resolved=FrozenOrderedDict(
             resolved.items() if resolved is not None else ()
         ),
-        ignored=project_ignored(taken.value)
+        ignored=FrozenList(project_ignored(taken.value))
         if isinstance(taken, Ok)
         else FrozenList(),
     )
@@ -160,7 +161,7 @@ def definition_files(
     policy: Policy,
     *,
     exceptions: Exceptions,
-) -> FrozenOrderedDict[str, RuleKey]:
+) -> OrderedMapping[str, RuleKey]:
     banned = FrozenList(
         entry.rule
         for entry in exceptions.entries
@@ -291,14 +292,16 @@ def wanted(
     records: Records,
     configured: Iterable[Wanted],
 ) -> FrozenList[Wanted]:
-    document = sought(EXCEPTION_DOCUMENT, texts.get(EXCEPTIONS))
+    document = FrozenList(sought(EXCEPTION_DOCUMENT, texts.get(EXCEPTIONS)))
     asked = document + FrozenList(configured)
     if not all(item in records for item in document):
         return asked
     exceptions = exceptions_of(texts, records=records)
-    return asked + rule_wanted(
-        definition_files(policy, exceptions=exceptions),
-        texts=texts,
+    return asked + FrozenList(
+        rule_wanted(
+            definition_files(policy, exceptions=exceptions),
+            texts=texts,
+        )
     )
 
 

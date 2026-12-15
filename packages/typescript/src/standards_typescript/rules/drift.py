@@ -39,6 +39,7 @@ from standards_typescript.rules.config import (
     oxlint_rank,
     rule_severity,
 )
+from standards_typescript.rules.config_data import is_json_table
 from standards_typescript.rules.jsonc import json_source
 from standards_typescript.rules.knip import config_of, config_wanted, refusals
 from standards_typescript.rules.tool_config import (
@@ -95,7 +96,7 @@ def printed(configured: str) -> str:
 
 
 def by_printed(
-    rules: ReadableMapping[str, RuleSetting],
+    rules: OrderedMapping[str, RuleSetting],
 ) -> OrderedMapping[str, RuleSetting]:
     return FrozenOrderedDict(
         (printed(rule), value) for rule, value in rules.items()
@@ -110,8 +111,8 @@ def weaker(
     path: str,
     *,
     key: str,
-    standard: ReadableMapping[str, RuleSetting],
-    project: ReadableMapping[str, RuleSetting],
+    standard: OrderedMapping[str, RuleSetting],
+    project: OrderedMapping[str, RuleSetting],
 ) -> Iterator[Issue]:
     for name, value in standard.items():
         wanted, actual = severity_of(value), severity_of(project.get(name))
@@ -130,7 +131,7 @@ def option_names(option: JsonValue) -> Iterator[str]:
     match option:
         case str():
             yield option
-        case ReadableMapping():
+        case _ if is_json_table(option):
             if isinstance(name := option.get("name"), str):
                 yield name
             if isinstance(paths := option.get("paths"), list | tuple):
@@ -392,7 +393,7 @@ def compiler_options(
     records: Records,
 ) -> Result[ReadableMapping[str, JsonValue], Malformed]:
     if source is None:
-        return Ok(FrozenOrderedDict())
+        return Ok(FrozenOrderedDict[str, JsonValue]())
     found = decoded(records, schema=TSCONFIG, source=json_source(source))
     if isinstance(found, Err):
         return Err(found.error)

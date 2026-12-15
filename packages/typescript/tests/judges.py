@@ -1,6 +1,6 @@
 from pathlib import PurePosixPath
 from typing import Final
-lazy from collections.abc import Callable, Iterable, Mapping, Sequence
+lazy from collections.abc import Callable, Iterable
 
 from checks.base import ast_grep
 from checks.base.exceptions import UNUSED
@@ -15,7 +15,7 @@ from standards_typescript.languages import payloads, typescript
 from standards_typescript.rules import knip, staleness, tool_output
 from standards_typescript.rules.drift import oxlint_validate
 from standards_typescript.rules.staleness import Audit, LintAudit
-from std.collections import FrozenList, FrozenOrderedDict
+from std.collections import FrozenList, FrozenOrderedDict, ReadableMapping
 from std.decode import decoded_json
 from std.result import Err, Ok, Result, collected
 from std.schema import Malformed
@@ -24,7 +24,7 @@ lazy from standards_testkit.catalogued import Case, Recorded
 from tests import texts
 from tests.cases import SCANS
 
-type Project = Mapping[str, str]
+type Project = ReadableMapping[str, str]
 type Judge = Callable[[Case, Project], Result[Outcome, Malformed]]
 
 INSPECTION: Final = "oxlint.inspection.json"
@@ -36,7 +36,7 @@ RESOLVED: Final = FrozenOrderedDict.of({
 
 
 def scripts(project: Project) -> FrozenList[str]:
-    return matching(FrozenList(project), globs=typescript.SCRIPTS)
+    return FrozenList(matching(FrozenList(project), globs=typescript.SCRIPTS))
 
 
 def output(case: Case, name: str) -> Recorded:
@@ -119,7 +119,7 @@ def unused_tests(case: Case, project: Project) -> Result[Outcome, Malformed]:
     found = output(case, "knip-tests.json")
     hints = decoded_json(
         text(case, "knip-tests.hints.json"),
-        Sequence[knip.KnipHint],
+        list[knip.KnipHint],
     )
     return joined((
         texts.knip(found.output, found.status),

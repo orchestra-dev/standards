@@ -2,7 +2,6 @@ from json import dumps
 from pathlib import PurePosixPath
 from re import search
 from typing import Final
-lazy from collections.abc import Mapping
 
 import pytest
 from checks.base.schema import EMPTY_MAPPING
@@ -10,10 +9,6 @@ from checks.base.values import Outcome
 from standards_testkit.drift import Drift, issues, refused
 from standards_testkit.helpers import entry, load, ok
 from standards_testkit.snapshots import Snapshots
-from std.collections import FrozenList, FrozenOrderedDict
-from std.result import Ok
-lazy from checks.base.exceptions import Exceptions, Issue
-
 from standards_typescript.rules.config import (
     OxlintConfig,
     OxlintInheritance,
@@ -26,6 +21,10 @@ from standards_typescript.rules.drift import (
     typescript_wanted,
     vitest_runs,
 )
+from std.collections import FrozenList, FrozenOrderedDict, ReadableMapping
+from std.result import Ok
+lazy from checks.base.exceptions import Exceptions, Issue
+
 from tests.texts import DECODERS, refusal
 
 snapshot: Final = Snapshots(decoders=DECODERS, want=typescript_wanted)
@@ -79,7 +78,7 @@ OX_OVERRIDES: Final = FrozenList((
         "rules": FrozenOrderedDict.of({"no-magic-numbers": "allow"}),
     }),
 ))
-STANDARD_OXLINT: Final[Mapping[str, object]] = FrozenOrderedDict.of({
+STANDARD_OXLINT: Final[FrozenOrderedDict[str, object]] = FrozenOrderedDict.of({
     "plugins": OX_PLUGINS,
     "categories": FrozenOrderedDict.of({
         "correctness": "deny",
@@ -146,7 +145,7 @@ def validated(
 
 def oxlint_drift_of(
     source: str,
-    project: Mapping[str, object],
+    project: ReadableMapping[str, object],
     *,
     inheritance: OxlintInheritance = OxlintInheritance.EXTENDS_STANDARD,
 ) -> FrozenList[Issue]:
@@ -341,8 +340,8 @@ def test_an_oxlint_config_that_weakens_every_check() -> None:
 
 
 def resolved_drift(
-    standard: Mapping[str, object],
-    project: Mapping[str, object],
+    standard: ReadableMapping[str, object],
+    project: ReadableMapping[str, object],
 ) -> FrozenList[Issue]:
     files = FrozenOrderedDict.of({
         OXLINT: EXTENDING,
@@ -643,7 +642,7 @@ def test_compiler_flags_in_a_commented_tsconfig_are_checked() -> None:
         ("", EMPTY_MAPPING),
     )),
 )
-def test_vitest_runs(text: str, expected: Mapping[str, int]) -> None:
+def test_vitest_runs(text: str, expected: ReadableMapping[str, int]) -> None:
     assert vitest_runs(text) == expected
 
 
@@ -712,7 +711,7 @@ def test_a_stryker_config_that_mutates_in_place_is_refused() -> None:
 )
 def test_oxlint_rejects_an_unknown_severity_naming_its_setting(
     stage: str,
-    config: Mapping[str, object],
+    config: ReadableMapping[str, object],
     setting: str,
 ) -> None:
     inspection = FrozenOrderedDict.of({
@@ -860,7 +859,9 @@ def test_oxlint_validate_names_the_standard_config_holding_a_bad_severity() -> (
 ):
     bad = OxlintConfig(categories=FrozenOrderedDict.of({"style": "loud"}))
     inspection = OxlintInspection(
-        inheritance=OxlintInheritance.EXTENDS_STANDARD, standard=(bad,)
+        
+        inheritance=OxlintInheritance.EXTENDS_STANDARD, standard=FrozenList((bad,)
+    )
     )
     assert refusal(
         oxlint_validate(Ok(inspection), exceptions=load(None)),

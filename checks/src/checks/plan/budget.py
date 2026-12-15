@@ -1,11 +1,9 @@
-from functools import partial, reduce
 from hashlib import sha256
-from typing import Final, final
-lazy from collections.abc import Iterable
+from typing import Final
+lazy from collections.abc import Iterable, Iterator
 
 from std.collections import FrozenList, FrozenOrderedDict
-from std.record import record
-lazy from std.collections import OrderedMapping, OrderedSequence
+lazy from std.collections import OrderedMapping
 
 from checks.plan.results import PASSING
 lazy from checks.plan.results import Status
@@ -35,45 +33,22 @@ def batch_room(ceiling: int, *, jobs: int) -> int:
     return max(min(ceiling, MUTATION_BATCH_SECONDS) - FLOOR, 0) * max(jobs, 1)
 
 
-@final
-@record
-class Batch[T]:
-    units: FrozenList[T]
-    work: int
-
-
-def packed[T](
-    batches: OrderedSequence[Batch[T]],
-    sized: tuple[T, int],
-    *,
-    room: int,
-) -> FrozenList[Batch[T]]:
-    unit, work = sized
-    match batches:
-        case [*before, last] if last.work + work <= room:
-            grown = Batch(
-                units=FrozenList((*last.units, unit)),
-                work=last.work + work,
-            )
-            return FrozenList((*before, grown))
-        case _:
-            alone = Batch(units=FrozenList((unit,)), work=work)
-            return FrozenList((*batches, alone))
-
-
 def batched[T](
     sized: Iterable[tuple[T, int]],
     *,
     room: int,
-) -> FrozenList[FrozenList[T]]:
-    return FrozenList(
-        FrozenList(batch.units)
-        for batch in reduce(
-            partial(packed, room=room),
-            sized,
-            FrozenList[Batch[T]](),
-        )
-    )
+) -> Iterator[FrozenList[T]]:
+    units = FrozenList[T]()
+    total = 0
+    for unit, work in sized:
+        if units and total + work > room:
+            yield units
+            units = FrozenList[T]()
+            total = 0
+        units += FrozenList((unit,))
+        total += work
+    if units:
+        yield units
 
 
 def span(seconds: int) -> str:
@@ -93,7 +68,7 @@ def place_of(origin: str, *, prefix: str, language: str) -> str:
     return sha256(place.encode()).hexdigest()[:32]
 
 
-def durations_of(text: str) -> FrozenOrderedDict[str, int]:
+def durations_of(text: str) -> OrderedMapping[str, int]:
     return FrozenOrderedDict(
         (name, int(seconds))
         for line in text.splitlines()
@@ -127,7 +102,7 @@ def lasted_after(
     return took(lasted, name=name, seconds=seconds)
 
 
-def parents_of(table: str) -> FrozenOrderedDict[int, int]:
+def parents_of(table: str) -> OrderedMapping[int, int]:
     return FrozenOrderedDict(
         (int(pid), int(parent.strip()))
         for line in table.splitlines()
@@ -138,10 +113,8 @@ def parents_of(table: str) -> FrozenOrderedDict[int, int]:
 
 def descendants(
     parents: OrderedMapping[int, int], *, root: int
-) -> FrozenList[int]:
-    return FrozenList(
-        found
-        for pid, parent in parents.items()
-        if parent == root and pid != root
-        for found in (pid, *descendants(parents, root=pid))
-    )
+) -> Iterator[int]:
+    for pid, parent in parents.items():
+        if parent == root and pid != root:
+            yield pid
+            yield from descendants(parents, root=pid)

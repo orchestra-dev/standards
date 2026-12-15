@@ -29,7 +29,9 @@ def location(repo: Result[Repository, GitFailure], *, run: Run) -> Path:
 
 def remembered(path: Path) -> FrozenOrderedDict[str, int]:
     try:
-        return durations_of(path.read_text(encoding="utf-8"))
+        return FrozenOrderedDict.of(
+            durations_of(path.read_text(encoding="utf-8"))
+        )
     except OSError:
         return FrozenOrderedDict()
 

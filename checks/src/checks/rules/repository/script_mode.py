@@ -147,13 +147,15 @@ def stale(
     rule: str,
     paths: OrderedSet[str],
 ) -> FrozenList[Issue]:
-    return stale_exceptions(
-        exceptions.entries,
-        found=FrozenList(
-            Finding(path=PurePosixPath(path), rule=rule, item=UNNAMED)
+    return FrozenList(
+        stale_exceptions(
+            exceptions.entries,
+            found=FrozenList(
+                Finding(path=PurePosixPath(path), rule=rule, item=UNNAMED)
             for path in paths
-        ),
-        rule=rule,
+            ),
+            rule=rule,
+        )
     )
 
 

@@ -132,7 +132,7 @@ def place(text: str) -> PurePosixPath | None:
     return pure
 
 
-def places(value: OrderedSequence[str] | None) -> FrozenList[Place] | None:
+def places(value: OrderedSequence[str] | None) -> Iterator[Place] | None:
     named = texts(value)
     if named is None:
         return None
@@ -140,7 +140,7 @@ def places(value: OrderedSequence[str] | None) -> FrozenList[Place] | None:
 
 
 def located(value: Iterable[Place] | None) -> FrozenList[PurePosixPath]:
-    return FrozenList(
+    return (
         path for path in value or () if isinstance(path, PurePosixPath)
     )
 
@@ -273,8 +273,8 @@ def parse_command_check(fields: CommandCheckTable) -> CommandCheck:
         tools=FrozenList(
             tool for tool in texts(fields.tools) or () if is_pin(tool)
         ),
-        reads=located(fields.reads),
-        paths=located(fields.paths),
+        reads=FrozenList(located(fields.reads)),
+        paths=FrozenList(located(fields.paths)),
         packages=texts(fields.packages) or FrozenList(),
     )
 
@@ -354,8 +354,8 @@ def pin(found: Match[str], *, check: CommandCheck, pins: Pins) -> str:
     return found.group()
 
 
-def argv(check: CommandCheck, *, pins: Pins) -> FrozenList[str]:
-    return FrozenList(
+def argv(check: CommandCheck, *, pins: Pins) -> Iterator[str]:
+    return (
         PIN.sub(partial(pin, check=check, pins=pins), word)
         for word in check.command
     )

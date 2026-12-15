@@ -1,11 +1,11 @@
 from typing import Final
-lazy from collections.abc import Mapping
 
 import pytest
 from checks.rules.repository.policy import Policy
 from standards_testkit.helpers import entry, lines, posix_paths
 from standards_typescript.rules.drift import TYPESCRIPT
-from std.collections import FrozenList, FrozenOrderedDict
+from standards_typescript.rules.drift import TYPESCRIPT
+from std.collections import FrozenList, FrozenOrderedDict, ReadableMapping
 
 from tests.texts import policy_run
 
@@ -17,7 +17,7 @@ RESHAPE: Final = (
 )
 
 
-def checked(texts: Mapping[str, str]) -> FrozenList[str]:
+def checked(texts: ReadableMapping[str, str]) -> FrozenList[str]:
     files = FrozenList(path for path in texts if path != "exceptions.toml")
     return lines(
         policy_run(

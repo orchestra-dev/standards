@@ -136,7 +136,7 @@ def test_inputs_of(run: Run) -> Result[str | None, str]:
 
 def project_of(run: Run, *, context: Context) -> Project:
     language = run.package.language
-    members = run.package.packages(context)
+    members = FrozenList(run.package.packages(context))
     declared_checks = (
         None
         if untracked(run.project, name=CHECKS_TOML)

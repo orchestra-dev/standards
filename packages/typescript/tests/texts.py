@@ -1,18 +1,9 @@
 from functools import partial
 from typing import Final
-lazy from collections.abc import Mapping, Sequence
 
 from checks.languages.shared import standard_run, standard_wanted
 from checks.runtime import schemas
 from standards_testkit.helpers import manifests, ok
-from std.collections import FrozenList, FrozenOrderedDict
-from std.decode import decoded_json
-from std.result import Err, Result
-lazy from checks.base.exceptions import Exceptions
-lazy from checks.base.values import Finding, Outcome
-lazy from checks.rules.repository.policy import Policy
-lazy from std.schema import Malformed
-
 from standards_typescript.languages import payloads, typescript
 from standards_typescript.rules import (
     layering,
@@ -24,6 +15,13 @@ from standards_typescript.rules.knip import KnipSetup, run, wanted
 from standards_typescript.rules.layering import Mapped
 from standards_typescript.rules.staleness import Audit, LintAudit
 from standards_typescript.rules.tool_config import OxlintRead, StrykerConfig
+from std.collections import FrozenList, FrozenOrderedDict, ReadableMapping, ReadableSequence
+from std.decode import decoded_json
+from std.result import Err, Result
+lazy from checks.base.exceptions import Exceptions
+lazy from checks.base.values import Finding, Outcome
+lazy from checks.rules.repository.policy import Policy
+lazy from std.schema import Malformed
 
 DECODERS: Final = typescript.DECODERS
 
@@ -34,10 +32,10 @@ def refusal[T](found: Result[T, Malformed]) -> str:
 
 
 def layer_maps(
-    texts: Mapping[str, str],
-) -> FrozenOrderedDict[str, Result[Sequence[Mapped], Malformed]]:
+    texts: ReadableMapping[str, str],
+) -> FrozenOrderedDict[str, Result[FrozenList[Mapped], Malformed]]:
     return FrozenOrderedDict(
-        (path, decoded_json(text, Sequence[Mapped]))
+        (path, decoded_json(text, FrozenList[Mapped]))
         for path, text in texts.items()
     )
 
@@ -54,12 +52,12 @@ def stryker_config_of(
 
 
 def mutation_exclusions(
-    texts: Mapping[str, str],
+    texts: ReadableMapping[str, str],
 ) -> Result[FrozenList[str], Malformed]:
     return tool_config.mutation_exclusions(layer_maps(texts))
 
 
-def oxlint_read(texts: Mapping[str, str]) -> OxlintRead:
+def oxlint_read(texts: ReadableMapping[str, str]) -> OxlintRead:
     return OxlintRead(
         texts=texts,
         manifests=manifests(
@@ -88,8 +86,8 @@ def vitest_report(
 
 
 def layers_of(
-    files: Sequence[str],
-    texts: Mapping[str, str],
+    files: ReadableSequence[str],
+    texts: ReadableMapping[str, str],
     *,
     listing_kind: layering.LayerListing = layering.LayerListing.ALL,
 ) -> Result[Outcome, Malformed]:
@@ -100,7 +98,7 @@ def layers_of(
 
 def knip_run(
     setup: KnipSetup,
-    texts: Mapping[str, str],
+    texts: ReadableMapping[str, str],
     exceptions: Exceptions,
 ) -> Result[Outcome, Malformed]:
     return run(
@@ -133,7 +131,7 @@ def lint_audit(
 
 
 def stale_knip(
-    reports: Sequence[str],
+    reports: ReadableSequence[str],
     exceptions: Exceptions,
 ) -> Result[Outcome, Malformed]:
     return staleness.knip(
@@ -142,7 +140,7 @@ def stale_knip(
     )
 
 
-def policy_run(asked: Policy, texts: Mapping[str, str]) -> Outcome:
+def policy_run(asked: Policy, texts: ReadableMapping[str, str]) -> Outcome:
     standard = typescript.STANDARD_POLICY
     held = schemas.staged(
         DECODERS,
