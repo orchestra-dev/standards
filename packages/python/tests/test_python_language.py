@@ -467,6 +467,46 @@ def test_lint_reports_the_findings_of_ruff(root: Path) -> None:
     assert "a.py:3: E501 Line too long" in log(given, check="lint")
 
 
+def test_lint_and_fix_distinguish_allowed_boolean_findings_from_no_report(
+    root: Path,
+) -> None:
+    path = root / "a.py"
+    write(
+        root,
+        files=FrozenOrderedDict.of({
+            "a.py": (
+                "from std.result import Ok\n"
+                "def step(held: bool):\n    return Ok(held)\n"
+                "Ok(True) >> step\n"
+            ),
+            "pyproject.toml": "[tool.ruff]\n",
+        }),
+    )
+    report = dumps(
+        FrozenList(
+            FrozenOrderedDict.of({
+                "code": code,
+                "name": None,
+                "message": "boolean positional input",
+                "filename": str(path),
+                "location": FrozenOrderedDict.of({
+                    "row": row,
+                    "column": column,
+                }),
+            })
+            for code, row, column in (("FBT001", 2, 10), ("FBT003", 4, 4))
+        ),
+        default=dict,
+    )
+    allowed = faked(root, Fake(status=1, probed=report))
+    empty = faked(root, Fake(status=1, probed="[]"))
+
+    assert ran(allowed, "lint").status == Passed()
+    assert fixed(allowed, "lint").status == Passed()
+    assert ran(empty, "lint").status == Failed()
+    assert fixed(empty, "lint").status == Failed()
+
+
 @pytest.mark.parametrize(
     ("importer", "statement", "target", "status"),
     FrozenList((
