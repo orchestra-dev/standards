@@ -94,10 +94,19 @@ def exceptions_file(document: ExceptionDocument) -> ExceptionsFile:
     )
 
 
-class PartFields(TypedDict, total=False, extra_items=TomlValue):
-    language: Recoverable[str]
-    path: Recoverable[str]
-    checks: Recoverable[Sequence[str]]
+PartFields: Final = TypedDict(
+    "PartFields",
+    {
+        "language": Recoverable[str],
+        "path": Recoverable[str],
+        "checks": Recoverable[Sequence[str]],
+        "test-env": Recoverable[Sequence[str]],
+        "test-files": Recoverable[Sequence[str]],
+        "test-trees": Recoverable[Sequence[str]],
+    },
+    total=False,
+    extra_items=TomlValue,
+)
 
 
 class PartDocument(TypedDict, total=False, extra_items=TomlValue):
@@ -114,6 +123,9 @@ def part_table(fields: PartFields) -> PartTable:
         language=fields.get("language"),
         path=relative_path(fields.get(PATH)),
         checks=optional(fields.get("checks", ())),
+        test_env=optional(fields.get("test-env", ())),
+        test_files=optional(fields.get("test-files", ())),
+        test_trees=optional(fields.get("test-trees", ())),
         unknown=FrozenList(key for key in fields if key not in PART_KEYS),
     )
 

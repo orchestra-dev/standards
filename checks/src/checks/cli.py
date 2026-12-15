@@ -142,6 +142,9 @@ def started_run(
         tools=shell.tools,
         environment=shell.environment,
         languages=files_of(shell.languages),
+        test_env=part.test_env,
+        test_files=part.test_files,
+        test_trees=part.test_trees,
     )
 
 

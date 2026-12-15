@@ -41,11 +41,13 @@ from librarian.core.tree import (
     parse_path,
 )
 from librarian.core.units import (
+    UNSTATED,
     Check,
     Composed,
     EveryMutation,
     InFile,
     InPart,
+    Invocation,
     Local,
     Mutant,
     NamedTest,
@@ -124,6 +126,7 @@ class Checking:
     version: str
     outside: bool = False
     side: Side | None = None
+    test_inputs: str | None = None
 
 
 @final
@@ -397,12 +400,25 @@ def checks_of(
         version=Version(checking.version),
     )
     settings = settings_of(config, part=part, tree=keys.tree)
+    invocation = (
+        Invocation(
+            arguments=FrozenList(("test-inputs-v1", checking.test_inputs))
+        )
+        if checking.test_inputs is not None
+        else UNSTATED
+    )
     match rules_of(checking, keys=keys):
         case Unknown() as unknown:
             return unknown
         case rules:
             return FrozenList(
-                Check(tool=tool, rule=rule, config=settings, reach=reach)
+                Check(
+                    tool=tool,
+                    rule=rule,
+                    config=settings,
+                    reach=reach,
+                    invocation=invocation,
+                )
                 for rule in rules
             )
 
