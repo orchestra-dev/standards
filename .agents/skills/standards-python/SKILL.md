@@ -72,6 +72,7 @@ description: The standards' rules for Python code. Use whenever you write or edi
 - call the target directly in place of a function that only passes its arguments on to another call (`STR001`)
 - have the closure take the value and return the new one, and bind the result: `total = step(total, item)` (`closures-return-values`)
 - delete the `__init__`; the class inherits the default constructor (`empty-init`)
+- give `@failing` or `@effect(failing=...)` a concrete success type that cannot contain the failure class (`failure-overlap`)
 - write one helper that returns the row or `None`, and call it: `row = fetch_one_or_none(cursor)` (`fetchone-none-check`)
 - keep at most two positional parameters, after `self` or `cls`, and put a `*` before the rest (`keyword-only-tail`)
 - write the keywords out after a `*`, annotate the bag `**options: Unpack[Options]` with a `TypedDict`, or forward a `ParamSpec` as `**kwargs: P.kwargs` (`keywords-are-declared`)
