@@ -64,7 +64,9 @@ def mismatch(
     pin = pins.version(tool.pin)
     if found is not None and at_pin(found, pin=pin):
         return None
-    install = tool.install.replace(PLACEHOLDER, pin)
+    install = pins.installs.get(tool.pin, tool.install).replace(
+        PLACEHOLDER, pin
+    )
     seen = found if found is not None else "nothing"
     return (
         f"{seen} is not {tool.pin}={pin} from {source}; install it with:"

@@ -51,7 +51,7 @@ def stale_pins(
 ) -> FrozenList[str]:
     return FrozenList(
         " ".join((
-            f"{name}: recorded with {pin}={version}, but tools.env pins",
+            f"{name}: recorded with {pin}={version}, but Standards pins",
             f"{pin}={versions.version(pin)}; fix: run {command}",
         ))
         for pin, version in recording.tools.items()

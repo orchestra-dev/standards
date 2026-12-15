@@ -58,6 +58,7 @@ def test_import_linter_runs_in_the_locked_environment() -> None:
         "python",
         "-c",
         IMPORTS,
+        PINS.IMPORT_LINTER,
     )
 
 

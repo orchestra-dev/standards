@@ -33,6 +33,14 @@ from checks.runtime import notes, queue_proof
 from checks.runtime.fixing import fixes
 from checks.runtime.forks import ALONE, UNFINISHED, concurrently
 from checks.runtime.git import repository, worktree
+from checks.runtime.installed_tools import (
+    RUNTIME,
+    interpreter,
+    read_pins,
+    selected,
+    standards,
+    unpinned,
+)
 from checks.runtime.keying import Input, test_inputs_of
 from checks.runtime.outcome_plan import clean_commit
 from checks.runtime.outcome_publication import (
@@ -41,14 +49,6 @@ from checks.runtime.outcome_publication import (
     staged_at,
 )
 from checks.runtime.package import Loader, Package, Run, languages
-from checks.runtime.pins import (
-    RUNTIME,
-    interpreter,
-    read_pins,
-    selected,
-    standards,
-    unpinned,
-)
 from checks.runtime.process import SUBPROCESSES
 from checks.runtime.runner import Host, Remote, plan_keys, run, synced
 from checks.runtime.schemas import decode_parts

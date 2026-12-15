@@ -13,7 +13,7 @@ from checks.cli import files_of
 from checks.plan import command_checks
 from checks.plan.command_checks import CommandChecks
 from checks.runtime.package import languages
-from checks.runtime.pins import read_pins
+from checks.runtime.installed_tools import PIN_FILES, read_pins, standards
 from checks.runtime.schemas import (
     decode_checks,
     decode_exceptions,
@@ -31,11 +31,7 @@ lazy from checks.base.values import Outcome
 NO_ENVIRONMENT: Final = FrozenOrderedDict[str, str]()
 FIXTURE: Final = "fixture"
 FIXTURE_EMAIL: Final = "fixture@example.com"
-STANDARDS: Final = next(
-    folder
-    for folder in Path(__file__).resolve().parents
-    if (folder / "tools.env").is_file()
-)
+STANDARDS: Final = standards()
 
 
 def git_environment(path: str = defpath) -> FrozenOrderedDict[str, str]:
@@ -88,6 +84,13 @@ def ok[T, E](result: Result[T, E]) -> T:
             raise AssertionError(error)
         case _:
             assert_never(result)
+
+
+def pin_files() -> FrozenOrderedDict[str, str]:
+    return FrozenOrderedDict(
+        (name, (STANDARDS / name).read_text(encoding="utf-8"))
+        for name in PIN_FILES
+    )
 
 
 PINS: Final = ok(read_pins(STANDARDS))

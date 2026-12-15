@@ -130,7 +130,7 @@ NO_PLACE: Final = "is no folder or file; fix: name a folder or a file by its rel
         ),
         (
             f'{CHECK}command = ["b"]\ntools = ["NODE", "GHOST"]\n',
-            "check 1 names no pinned tool `GHOST`; fix: pin `GHOST` in tools.env, or remove it from `tools`",
+            "check 1 names no pinned tool `GHOST`; fix: pin `GHOST` in its tool source, or remove it from `tools`",
         ),
     )),
 )

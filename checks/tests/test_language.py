@@ -34,7 +34,8 @@ from checks.plan.tools import Tool, probe
 from checks.plan.verdicts import NOT_STARTED
 from checks.runtime.git import git, resolved
 from checks.runtime.package import loaded
-from checks.runtime.pins import (
+from checks.runtime.installed_tools import (
+    NPM_MANIFEST,
     RUNTIME,
     installed,
     interpreter,
@@ -328,7 +329,7 @@ def test_a_version_mismatch_names_the_tool_the_pin_and_the_install_command(
     pin = PINS.UV
     assert ran(tmp_path, "run", 'path = "."', tools=OLD) == 2
     told = (
-        f".: uv 0.0.1 (old) is not UV={pin} from {STANDARDS / 'tools.env'};"
+        f".: uv 0.0.1 (old) is not UV={pin} from {STANDARDS / 'pyproject.toml'};"
         f" install it with: uv self update {pin}\n"
     )
     assert capsys.readouterr().err.startswith(told)
@@ -359,13 +360,12 @@ def test_the_probes_run_with_uv_python_at_the_pin(
     assert capsys.readouterr().err.startswith(f".: {pins.PYTHON} is not UV=")
 
 
-def test_tools_env_without_python_stops_the_run(
+def test_python_version_without_python_stops_the_run(
     tmp_path: Path,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     home = tmp_path / "home"
     home.mkdir()
-    _ = (home / "tools.env").write_text("UV=1\n", encoding="utf-8")
     _ = (tmp_path / "checks.toml").write_text(
         '[[part]]\nlanguage = "rust"\npath = "."\n',
         encoding="utf-8",
@@ -380,12 +380,13 @@ def test_tools_env_without_python_stops_the_run(
     )
     told = capsys.readouterr().err
     assert told.startswith(
-        "checks run: tools.env: Invalid JSON for Pins: PYTHON: missing",
+        "checks run: [Errno 2] No such file or directory:",
     )
+    assert ".python-version" in told
     assert_names_the_fix(told)
 
 
-def test_the_standards_are_the_folder_holding_tools_env() -> None:
+def test_the_standards_are_the_folder_holding_python_version() -> None:
     assert standards() == STANDARDS
 
 
@@ -447,13 +448,13 @@ def test_the_first_tool_missing_or_off_its_pin_is_reported(
     ))
     given = shell(tmp_path, tools=faked(versioned))
     home = Path("standards")
-    source = home / "tools.env"
+    source = home / "pyproject.toml"
     assert unpinned(given, tools=tools[1:2], pins=pins, home=home) is None
     assert unpinned(given, tools=tools, pins=pins, home=home) == (
         f"nothing is not UV=0.13.8 from {source}; install it with: install uv"
     )
     assert unpinned(given, tools=tools[1:], pins=pins, home=home) == (
-        f"v22.0.0 is not NODE=26.13.1 from {source}; install it"
+        f"v22.0.0 is not NODE=26.13.1 from {home / NPM_MANIFEST}; install it"
         " with: install node 26.13.1"
     )
 
@@ -488,7 +489,7 @@ def test_a_revision_resolves_to_its_commit(tmp_path: Path) -> None:
     assert resolved(directory, revision="--all") is None
 
 
-def test_every_runtime_tool_names_a_pin_of_tools_env() -> None:
+def test_every_runtime_tool_names_a_pin() -> None:
     assert all(PINS.version(tool.pin) for tool in RUNTIME)
     assert all(tool.version and tool.install for tool in RUNTIME)
 

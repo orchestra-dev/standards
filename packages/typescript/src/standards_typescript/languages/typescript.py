@@ -626,7 +626,6 @@ def decoded_knip(text: str) -> Result[FrozenList[KnipRow], Malformed]:
 
 
 def unlocked(standards: str, *, pins: Pins) -> str | None:
-    source = Path(standards, "tools.env")
     lock = Path(standards, TOOLS, LOCK)
     try:
         text = lock.read_text(encoding="utf-8")
@@ -640,7 +639,7 @@ def unlocked(standards: str, *, pins: Pins) -> str | None:
         f"set the version in {TOOLS}/{MANIFEST} and run npm install"
         f" --package-lock-only --prefix {TOOLS}"
     )
-    return mismatch and f"{lock} {mismatch} from {source}; fix: {fix}"
+    return mismatch and f"{lock} {mismatch}; fix: {fix}"
 
 
 def tools_folder(context: Context) -> Path:

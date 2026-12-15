@@ -9,6 +9,7 @@ lazy from collections.abc import Sequence
 from std.collections import FrozenList, FrozenOrderedSet
 from std.record import record
 
+from checks.runtime.installed_tools import standards
 from checks.runtime.merge_group_outcomes import (
     SHA,
     CommandError,
@@ -17,7 +18,6 @@ from checks.runtime.merge_group_outcomes import (
     workflow_value,
 )
 from checks.runtime.notes import redacted
-from checks.runtime.pins import standards
 from checks.runtime.process import run
 
 PR_REF: Final = r"refs/notes/librarian-outcomes-pr/([1-9][0-9]*)"

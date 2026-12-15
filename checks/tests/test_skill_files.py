@@ -4,7 +4,7 @@ from pathlib import Path, PurePosixPath
 from typing import Final
 
 import pytest
-from standards_testkit.helpers import STANDARDS, entry, load, ok
+from standards_testkit.helpers import entry, load, ok, pin_files
 from standards_testkit.runner import FakeLanguage, packaged
 from standards_testkit.shells import context, log, shell
 from standards_testkit.worktrees import repository, tracked, write
@@ -74,12 +74,7 @@ def rules_home(home: Path) -> str:
             ).replace("naming", "imports"),
         }),
     )
-    write(
-        home,
-        files=FrozenOrderedDict.of({
-            "tools.env": (STANDARDS / "tools.env").read_text(encoding="utf-8"),
-        }),
-    )
+    write(home, files=pin_files())
     return (home / "rules" / "sgconfig.yml").as_posix()
 
 

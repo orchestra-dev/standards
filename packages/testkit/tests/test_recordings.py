@@ -71,7 +71,7 @@ def test_only_a_recording_made_with_another_version_is_stale(
         }),
     )
 
-    message = f"tools.env pins OXLINT={pinned}; fix: run rec"
+    message = f"Standards pins OXLINT={pinned}; fix: run rec"
 
     assert stale(tmp_path, versions=PINS, command="rec") == (
         f"old.json: recorded with OXLINT=0.1, but {message}",

@@ -55,7 +55,6 @@ def faults(script: str, shell: str | None = None) -> str:
         "cargo build --release",
         "npm ci --prefix a\nnpm ci --prefix b\n",
         'uv run --project "$ROOT/checks" \\\n  python -I -m checks run "${PART}"\n',
-        "grep -E '^[A-Z_]+=' tools.env >> \"$GITHUB_OUTPUT\"",
         'echo "$GOBIN" >>"$GITHUB_PATH"',
         "sed 's|$|/bin|; s/a/b/' file",
         "git -c user.name=ci commit -m 'for now; if ever'",

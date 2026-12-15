@@ -3,7 +3,7 @@ lazy from pathlib import Path
 
 from checks.plan.tools import Tool
 from checks.runtime.package import languages
-from checks.runtime.pins import RUNTIME
+from checks.runtime.installed_tools import RUNTIME
 from standards_testkit.helpers import PINS, STANDARDS, ok, pinned
 from standards_testkit.worktrees import write
 from std.collections import FrozenList, FrozenOrderedDict
@@ -67,7 +67,7 @@ def pins_checked(language: Language, project: str = PROJECT) -> FrozenList[str]:
     return FrozenList(tool.pin for tool in (*RUNTIME, *declared))
 
 
-def test_every_declared_tool_names_a_pin_of_tools_env() -> None:
+def test_every_declared_tool_names_a_pin() -> None:
     declared = ok(rust.tools("home", project="home"))
     assert all(PINS.version(tool.pin) for tool in declared)
     assert all(tool.version and tool.install for tool in declared)

@@ -30,7 +30,7 @@ NAME: Final = re.compile(r"[a-z][a-z0-9-]*")
 GLOB: Final = re.compile(r"[*?{}\[\]]")
 PIN: Final = re.compile(r"\$([A-Z][A-Z0-9_]*)")
 CHECK_TABLE: Final = "[[check]]"
-TABLES: Final = FrozenOrderedSet(("check", "part", "e2e", "specs"))
+TABLES: Final = FrozenOrderedSet(("check", "part", "e2e", "specs", "tools"))
 PART_E2E: Final = (
     f"{CHECKS_TOML}: a part's own {CHECKS_TOML} declares `[[e2e]]`, which"
     " the gate reads only from the root; fix: move the table to the root"
@@ -187,7 +187,7 @@ def tool_problems(where: str, *, value: Sequence[str] | None) -> Iterator[str]:
     yield from (
         (
             f"{where} names no pinned tool `{tool}`; fix: pin `{tool}` in"
-            f" tools.env, or remove it from `tools`"
+            f" its tool source, or remove it from `tools`"
         )
         for tool in tools
         if not is_pin(tool)

@@ -10,9 +10,10 @@ from librarian.shell.infrastructure.outcome_notes.plans import (
     plan_is_attested,
     plan_json,
 )
-from standards_testkit.helpers import GIT, decode_json
+from standards_testkit.helpers import GIT, decode_json, pin_files
 from standards_testkit.runner import FakeLanguage, loadable
 from standards_testkit.shells import cache_at, committed, shell
+from standards_testkit.worktrees import write
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.result import Ok
 
@@ -324,3 +325,49 @@ def test_a_new_commit_keeps_unchanged_keys_and_retires_changed_or_removed_keys(
     assert (
         len(FrozenOrderedSet(prior.keys) & FrozenOrderedSet(current.keys)) == 1
     )
+
+
+def test_uv_lock_changes_only_the_units_that_use_import_linter(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    project = tmp_path / "project"
+    project.mkdir()
+    _ = committed(
+        project,
+        files=FrozenOrderedDict.of({
+            "checks.toml": ROOT_PART
+            + """
+[[check]]
+name = "imports"
+command = ["lint-imports"]
+tools = ["IMPORT_LINTER"]
+
+[[check]]
+name = "lint"
+command = ["ruff", "check"]
+tools = ["RUFF"]
+""",
+            "app.py": "VALUE = 1\n",
+        }),
+    )
+    home = tmp_path / "standards"
+    files = pin_files()
+    write(home, files=files)
+    given = replace(shell(project, known=LANGUAGES, environment=GIT), home=home)
+    assert commanded(given, given=("verify",)) == 1
+    before = FrozenOrderedDict(
+        (unit.check, unit.key) for unit in check_lines(capsys.readouterr().out)
+    )
+    lock = files["uv.lock"].replace(
+        'name = "import-linter"\nversion = "2.17"',
+        'name = "import-linter"\nversion = "2.18"',
+    )
+    write(home, files=FrozenOrderedDict.of({"uv.lock": lock}))
+    assert commanded(given, given=("verify",)) == 1
+    after = FrozenOrderedDict(
+        (unit.check, unit.key) for unit in check_lines(capsys.readouterr().out)
+    )
+    assert before["imports"] and after["imports"]
+    assert before["imports"] != after["imports"]
+    assert before["lint"] and before["lint"] == after["lint"]

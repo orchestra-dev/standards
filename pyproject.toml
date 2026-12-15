@@ -1,3 +1,6 @@
+[tool.uv]
+required-version = "==0.13.8"
+
 [tool.uv.workspace]
 members = ["checks", "packages/testkit", "packages/python", "packages/rust", "packages/typescript"]
 

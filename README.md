@@ -2,6 +2,8 @@
 
 Shared tool configuration and checks that hold Python, Rust and TypeScript projects to one design: a pure **core** of data and pure functions, and a thin **shell** that performs the effects and calls it. [PRINCIPLES.md](PRINCIPLES.md) says why; [GLOSSARY.md](GLOSSARY.md) defines the terms. A project pins a commit of this repository. [Outcome retention](docs/outcome-retention.md) covers adoption and migration.
 
+## Running
+
 Install [uv](https://docs.astral.sh/uv/), declare the project's parts in its `checks.toml`, and run their checks from its root:
 
 ```bash
@@ -10,6 +12,8 @@ uv run --frozen -q --all-packages --project /path/to/standards/checks python -I 
 uv run --frozen -q --all-packages --project /path/to/standards/checks python -I -m checks mutate [PART...]
 uv run --frozen -q --all-packages --project /path/to/standards/checks python -I -m checks fix [PART...]
 ```
+
+Python's supported versions come from `requires-python`. The check runner uses the interpreter in `.python-version` and the uv version in `[tool.uv].required-version` in `pyproject.toml`. Python tools take their versions from `uv.lock`. Node uses `engines.node` in `packages/typescript/config/tools/package.json`, and npm tools take their versions from the lockfile beside it. The root `checks.toml` declares the versions and installation commands for standalone tools in `[tools]`. A missing or mismatched standalone tool reports its install command during `checks run`.
 
 - A `[[check]]` table in `checks.toml` adds a command for `checks run` to run. Its key reads the folders and files it names: `paths` from the part's folder, `reads` from the repository root, as plain paths like `checks` or `checks.toml`, never globs. A check that names none reads its whole part. A root `specs = "docs"` names the project's specs folder from the repository root, where the Markdown check accepts any Markdown file. A named folder or file Git doesn't track fails the run.
 - A `[[part]]` can declare environment inputs for its built-in `test` check. Both `checks run` and `checks verify` require these inputs when they select `test`. `test-env = ["WITNESS_MODE"]` keys the test on the exported value. `test-files = ["ROM_FILE"]` keys the test on the bytes of the named file. `test-trees = ["WITNESS_DIR"]` keys the test on the names and contents within the named directory, including empty directories. Its entries must be regular files or directories.
