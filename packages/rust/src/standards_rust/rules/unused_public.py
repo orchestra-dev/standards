@@ -1,7 +1,7 @@
 from dataclasses import replace
 from enum import Enum
 from pathlib import PurePosixPath
-from typing import Final, final
+from typing import Final, NamedTuple, final
 lazy from collections.abc import Iterable, Iterator
 
 import checks.base.stale
@@ -470,6 +470,12 @@ def message(item: PublicItem, *, use: Use, package: str) -> str:
             )
 
 
+class FindingOrder(NamedTuple):
+    path: PurePosixPath
+    line: int
+    rule: str
+
+
 @final
 @record
 class Finding:
@@ -525,6 +531,9 @@ def findings(
     *,
     libraries: Iterable[Library],
 ) -> FrozenList[Finding]:
+    def sort_key(found: Finding) -> FindingOrder:
+        return FindingOrder(path=found.path, line=found.line, rule=found.rule)
+
     return FrozenList(
         sorted(
             FrozenOrderedSet(
@@ -532,7 +541,7 @@ def findings(
                 for library in libraries
                 for finding in library_findings(space, library=library)
             ),
-            key=lambda found: (found.path, found.line, found.rule),
+            key=sort_key,
         ),
     )
 

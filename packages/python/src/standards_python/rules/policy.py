@@ -98,12 +98,15 @@ def python_comments(text: str) -> Iterator[Comment]:
 
 
 def parse(_file: str, *, text: str) -> Source:
+    def line_of(comment: Comment) -> int:
+        return comment.line
+
     tree = python_syntax(text)
     docstrings = python_docstrings(text, tree=tree) if tree is not None else ()
     found = FrozenList(
         sorted(
             (*python_comments(text), *docstrings),
-            key=lambda comment: comment.line,
+            key=line_of,
         ),
     )
     return Source(

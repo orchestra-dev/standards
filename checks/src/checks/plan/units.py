@@ -160,13 +160,17 @@ class PerTest:
     files: SubjectFiles = field(default_factory=LanguageFiles)
 
 
+def function_kinds() -> FrozenOrderedSet[SymbolKind]:
+    return FUNCTIONS
+
+
 @final
 @stateful
 class PerMutant:
     by: str
     files: SubjectFiles = field(default_factory=LanguageFiles)
     kinds: FrozenOrderedSet[SymbolKind] = field(
-        default_factory=lambda: FUNCTIONS,
+        default_factory=function_kinds,
     )
 
 

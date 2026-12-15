@@ -370,15 +370,13 @@ def install_changes() -> None:
             ignored_classes: set[str] | None = None,
             ignored_functions: set[str] | None = None,
         ) -> MutatedFile:
+            def combine_source() -> MutatedFile:
+                return combine(
+                    module, (*mutations,), ignored_classes, ignored_functions
+                )
+
             return captured_combination(
-                Path(filename),
-                module,
-                combine=lambda: combine(
-                    module,
-                    (*mutations,),
-                    ignored_classes,
-                    ignored_functions,
-                ),
+                Path(filename), module, combine=combine_source
             )
 
         file_mutation.combine_mutations_to_source = combined

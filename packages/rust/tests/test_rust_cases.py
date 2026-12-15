@@ -1,3 +1,4 @@
+from dataclasses import replace
 from pathlib import PurePosixPath
 from typing import Final, final
 lazy from pathlib import Path
@@ -401,10 +402,15 @@ def crate_findings(
         "-m",
         "cases",
     )
+    given = real(project, tools=SUBPROCESSES)
+    environment = given.environment | FrozenOrderedDict.of({
+        "CARGO_INCREMENTAL": "1",
+        "RUSTC_WRAPPER": "",
+    })
     verdict = checked(
         "rust",
         check="lint",
-        given=real(project, tools=SUBPROCESSES),
+        given=replace(given, environment=environment),
     )
     return FrozenList(
         f"{found.path}:{found.line}: {found.rule}" for found in verdict.findings

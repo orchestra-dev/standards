@@ -1,6 +1,7 @@
 from contextlib import nullcontext
 from dataclasses import field, replace
 from functools import partial, reduce
+from itertools import chain
 from math import ceil
 from os import pathsep
 from pathlib import Path
@@ -1309,7 +1310,11 @@ def library_of(
     project = Path(started.project)
     match repo:
         case Ok(found):
-            match opened(project, root=Path(top(found))):
+            match opened(
+                project,
+                root=Path(top(found)),
+                environment=started.environment,
+            ):
                 case Opened() | NoLibrarian() as library:
                     return library
                 case failed:
@@ -1368,7 +1373,15 @@ def initial(
     )
 
 
-def run(started: Run, *, host: Host, unfetched: Failure | None = None) -> int:
+@final
+@record
+class Prepared:
+    session: Session
+    project: Project
+    input_error: str | None
+
+
+def prepared(started: Run, *, host: Host) -> Prepared:
     repo = repository(started.project)
     context = context_of(started)
     offered = declared(started, context=context)
@@ -1386,17 +1399,75 @@ def run(started: Run, *, host: Host, unfetched: Failure | None = None) -> int:
         durations=durations.location(repo, run=started),
         test_inputs=inputs.value if isinstance(inputs, Ok) else None,
     )
-    project = project_of(started, context=context)
+    return Prepared(
+        session=session,
+        project=project_of(started, context=context),
+        input_error=inputs.error if isinstance(inputs, Err) else None,
+    )
+
+
+def aggregate_mutations(
+    session: Session, *, project: Project, library: Opened
+) -> Batch:
+    selection = replace(session.run.selection, mode="mutate")
+    relevant = chosen_checks(selection, checks=session.declared.checks)
+    if not relevant:
+        return Batch(keyed=FrozenOrderedDict(), unknown=FrozenList())
+    mutation = replace(
+        session, run=replace(session.run, selection=selection), test_inputs=None
+    )
+    every = checkings_of(mutation, project=project)
+    return keyed(
+        chosen_checkings(mutation, project=project, every=every),
+        growing=growing_of(mutation, library=library, checkings=every),
+    )
+
+
+def plan_keys(
+    started: Run, *, host: Host
+) -> Result[FrozenList[str], FrozenList[str]]:
+    found = prepared(started, host=host)
+    session, project = found.session, found.project
+    snapshot = project.context.snapshot
+    git_error = snapshot.error.message if isinstance(snapshot, Err) else None
+    declared = selection_errors(
+        started.selection, project=project, checks=session.declared.checks
+    )
+    errors = declared + FrozenList(
+        error for error in (found.input_error, git_error) if error is not None
+    )
+    if errors:
+        return Err(errors)
+    state = initial(session, project=project, errors=errors)
+    if state.errors:
+        return Err(state.errors)
+    if state.library is None:
+        return Err(FrozenList((unverifiable(started.project),)))
+    mutations = aggregate_mutations(
+        session, project=project, library=state.library
+    )
+    if mutations.unknown:
+        return Err(mutations.unknown)
+    units = chain.from_iterable((
+        *state.units.values(),
+        *mutations.keyed.values(),
+    ))
+    return Ok(FrozenList(key for unit in units for key in unit.keys.values()))
+
+
+def run(started: Run, *, host: Host, unfetched: Failure | None = None) -> int:
+    found = prepared(started, host=host)
+    session, project = found.session, found.project
     errors = unread(unfetched, run=started)
-    if isinstance(inputs, Err):
-        _ = host.tell(f"{inputs.error}\n")
+    if found.input_error is not None:
+        _ = host.tell(f"{found.input_error}\n")
         return finished(
             session,
             state=State(
                 project=project,
                 library=None,
                 units=FrozenOrderedDict(),
-                errors=errors + FrozenList((inputs.error,)),
+                errors=errors + FrozenList((found.input_error,)),
             ),
         )
     state = initial(session, project=project, errors=errors)

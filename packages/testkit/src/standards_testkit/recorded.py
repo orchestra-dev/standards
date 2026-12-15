@@ -76,11 +76,10 @@ def named(words: Iterable[object]) -> Iterator[str]:
 
 
 def portable(text: str, *, places: OrderedMapping[str, str]) -> str:
-    return reduce(
-        lambda text, place: text.replace(*place),
-        places.items(),
-        text,
-    )
+    def substitute(current: str, place: tuple[str, str]) -> str:
+        return current.replace(*place)
+
+    return reduce(substitute, places.items(), text)
 
 
 def output_of(

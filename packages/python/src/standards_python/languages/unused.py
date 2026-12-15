@@ -196,6 +196,9 @@ def unused_code(
     *,
     sources: ReadableMapping[str, str],
 ) -> FrozenList[Unused]:
+    def location(item: Unused) -> tuple[str, int]:
+        return item.path.as_posix().lower(), item.line
+
     paths = FrozenOrderedDict(
         (neutral_path(index, path=path), path)
         for index, path in enumerate(sources)
@@ -220,7 +223,7 @@ def unused_code(
     return FrozenList(
         sorted(
             FrozenOrderedSet((*scanned, *hidden)),
-            key=lambda item: (item.path.as_posix().lower(), item.line),
+            key=location,
         ),
     )
 

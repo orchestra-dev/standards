@@ -170,13 +170,16 @@ def declarations(tokens: Iterable[Token]) -> Iterator[str | Avoided]:
 
 
 def avoided(preferred: str | None, *, avoid: str) -> Iterator[Term]:
+    def unqualified(item: str) -> bool:
+        return not QUALIFIER.match(item)
+
     if preferred is not None:
         yield Term(
             preferred=preferred,
             avoided=FrozenList(
                 whole_phrase(item.strip("`"))
                 for item in takewhile(
-                    lambda item: not QUALIFIER.match(item),
+                    unqualified,
                     (item.strip() for item in avoid.split(",")),
                 )
                 if item.strip("`")

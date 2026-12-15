@@ -1311,6 +1311,10 @@ def recorded_tests(project: Path) -> None:
     assert ran.returncode == 0, ran.stdout + ran.stderr
 
 
+def is_lib_py(path: str) -> bool:
+    return path == "lib.py"
+
+
 def test_exact_mutation_reconsiders_each_function_on_a_repeat_run(
     work: Path,
 ) -> None:
@@ -1332,9 +1336,7 @@ def test_exact_mutation_reconsiders_each_function_on_a_repeat_run(
         ),
         checkers=FrozenList(),
         units=Units(
-            grain=PerMutant(
-                by="test", files=Matching(wanted=lambda path: path == "lib.py")
-            )
+            grain=PerMutant(by="test", files=Matching(wanted=is_lib_py))
         ),
     )
     for _ in range(2):
@@ -1383,7 +1385,7 @@ def test_a_covered_check_hands_its_step_only_its_stale_definitions(
         units=Units(
             grain=PerMutant(
                 by="test",
-                files=Matching(wanted=lambda path: path == "lib.py"),
+                files=Matching(wanted=is_lib_py),
             ),
         ),
     )
@@ -1442,7 +1444,7 @@ def test_a_mutation_measure_past_its_budget_stays_unrecorded(
         units=Units(
             grain=PerMutant(
                 by="test",
-                files=Matching(wanted=lambda path: path == "lib.py"),
+                files=Matching(wanted=is_lib_py),
             ),
         ),
         options=CheckOptions(timing=Timing.REPORT),
@@ -1493,7 +1495,7 @@ def test_a_covered_batch_past_its_budget_fails_only_its_own_units(
         units=Units(
             grain=PerMutant(
                 by="test",
-                files=Matching(wanted=lambda path: path == "lib.py"),
+                files=Matching(wanted=is_lib_py),
             ),
         ),
     )

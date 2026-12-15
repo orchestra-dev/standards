@@ -73,6 +73,9 @@ METHOD_HOOKS: Final = FrozenOrderedSet((
 def qualified(
     found: OrderedSequence[Item], *, line: int, name: str
 ) -> ItemName:
+    def start_line(item: Item) -> int:
+        return item.span.start.line
+
     enclosing = sorted(
         (
             item
@@ -80,7 +83,7 @@ def qualified(
             if item.span.start.line <= line <= item.span.end.line
             and not (item.name == name and line == item.span.start.line)
         ),
-        key=lambda item: item.span.start.line,
+        key=start_line,
     )
     return ItemName(
         segments=FrozenList((*(item.name for item in enclosing), name)),

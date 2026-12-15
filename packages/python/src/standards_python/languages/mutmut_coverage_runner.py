@@ -98,7 +98,10 @@ def ranked(node: str, *, ranking: Ranking) -> tuple[int, str]:
 
 
 def ordered_tests(tests: Iterable[str], *, ranking: Ranking) -> Iterator[str]:
-    return iter(sorted(tests, key=lambda node: ranked(node, ranking=ranking)))
+    def priority(node: str) -> tuple[int, str]:
+        return ranked(node, ranking=ranking)
+
+    return iter(sorted(tests, key=priority))
 
 
 def compatible_pytest_args(arguments: Iterable[str]) -> bool:

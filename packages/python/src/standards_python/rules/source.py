@@ -97,9 +97,12 @@ def kept(
     findings: Iterable[Finding],
     exceptions: Exceptions,
 ) -> Iterator[Finding]:
+    def position(finding: Finding) -> tuple[int, int]:
+        return finding.line, finding.column
+
     yield from (
         finding
-        for finding in sorted(findings, key=lambda f: (f.line, f.column))
+        for finding in sorted(findings, key=position)
         if not excepted(path, finding=finding, exceptions=exceptions)
     )
 

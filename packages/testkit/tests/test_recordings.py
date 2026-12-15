@@ -160,11 +160,15 @@ def test_recording_a_case_keeps_its_outputs_with_the_pinned_versions(
 ) -> None:
     work = repository(tmp_path)
     prepared = Spy[Path]()
-    recorder = Recorder(
-        laid=lambda case: FrozenOrderedDict.of({
+
+    def lay(case: Case) -> FrozenOrderedDict[str, str]:
+        return FrozenOrderedDict.of({
             "pyproject.toml": "[project]\n",
             **case.sources(),
-        }),
+        })
+
+    recorder = Recorder(
+        laid=lay,
         folder=work,
         outputs=FrozenOrderedDict((
             ("ruff.json", FrozenList(("RUFF",))),
@@ -195,8 +199,9 @@ def test_a_run_that_changes_a_tracked_file_fails_the_recording(
     tmp_path: Path,
 ) -> None:
     work = repository(tmp_path)
+
     recorder = Recorder(
-        laid=lambda case: case.sources(),
+        laid=Case.sources,
         folder=work,
         outputs=FrozenOrderedDict(),
         tools=faked(ruffed),

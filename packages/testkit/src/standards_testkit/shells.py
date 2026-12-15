@@ -55,7 +55,10 @@ def faked(run: Faked, *missing: str) -> Tools:
 
 
 def printed(text: str = "", *, status: int = 0) -> Faked:
-    return lambda _: Finished(status=status, stderr=text.encode())
+    def run(_: Invocation) -> Finished:
+        return Finished(status=status, stderr=text.encode())
+
+    return run
 
 
 AT_PINS: Final = faked(printed(" ".join(PINS.versions().values())))
@@ -97,6 +100,10 @@ def shell[L: Loader](
     environment: OrderedMapping[str, str] = NO_ENVIRONMENT,
 ) -> Shell:
     temp = FrozenOrderedDict.of({"TMPDIR": str(folder.parent)})
+
+    def clock() -> float:
+        return 0.0
+
     return Shell(
         folder=str(folder),
         environment=temp | FrozenOrderedDict.of(environment),
@@ -105,7 +112,7 @@ def shell[L: Loader](
         languages=FrozenOrderedDict[str, Loader](known.items())
         if known is not None
         else FrozenOrderedDict.of(languages()),
-        clock=lambda: 0.0,
+        clock=clock,
         write=sys.stdout.write,
         tell=sys.stderr.write,
     )

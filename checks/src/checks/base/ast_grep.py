@@ -252,11 +252,14 @@ def item_name(match: Match, *, items: Iterable[Item]) -> FindingItem:
 def item_at_position(
     path: str, *, start: Position, items: Iterable[Item]
 ) -> FindingItem:
+    def by_start(item: Item) -> tuple[int, int]:
+        return ordered(item.span.start)
+
     located = PurePosixPath(path)
     return item_at(
         FrozenList(
             item.name
-            for item in sorted(items, key=lambda item: ordered(item.span.start))
+            for item in sorted(items, key=by_start)
             if item.path == located
             and ordered(item.span.start)
             <= ordered(start)
@@ -302,6 +305,9 @@ def parsed(
 
 
 def at_threshold(found: ReadableCollection[Match]) -> FrozenList[Match]:
+    def by_location(match: Match) -> tuple[str, int, int]:
+        return str(match.path), match.line, match.column
+
     in_file = tally((match.rule, match.path) for match in found)
     return FrozenList(
         sorted(
@@ -311,7 +317,7 @@ def at_threshold(found: ReadableCollection[Match]) -> FrozenList[Match]:
                 if in_file.get((match.rule, match.path), 0)
                 >= match.min_file_count
             ),
-            key=lambda match: (str(match.path), match.line, match.column),
+            key=by_location,
         ),
     )
 

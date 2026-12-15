@@ -156,6 +156,12 @@ def guidance_of(source: RuleSource, *, reach: Reach) -> Guidance | None:
 
 
 def grouped(rules: OrderedSequence[RuleSource], *, reach: Reach) -> Grouped:
+    def by_topic_and_rule(guidance: Guidance) -> tuple[int, str]:
+        return ORDER.get(guidance.topic, 0), guidance.rule
+
+    def topic_of(guidance: Guidance) -> Topic:
+        return guidance.topic
+
     found = FrozenOrderedDict(
         (guidance.rule, guidance)
         for source in reversed(rules)
@@ -163,11 +169,11 @@ def grouped(rules: OrderedSequence[RuleSource], *, reach: Reach) -> Grouped:
     )
     ordered = sorted(
         found.values(),
-        key=lambda guidance: (ORDER.get(guidance.topic, 0), guidance.rule),
+        key=by_topic_and_rule,
     )
     return FrozenOrderedDict(
         (topic, FrozenList(members))
-        for topic, members in groupby(ordered, key=lambda found: found.topic)
+        for topic, members in groupby(ordered, key=topic_of)
     )
 
 

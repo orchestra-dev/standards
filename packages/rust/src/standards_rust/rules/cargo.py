@@ -409,6 +409,9 @@ def detailed(
 
 
 def owner(file: str, *, packages: Iterable[Package]) -> Package | None:
+    def depth(package: Package) -> int:
+        return len(package.path.parts)
+
     owners = FrozenList(
         package
         for package in packages
@@ -416,7 +419,7 @@ def owner(file: str, *, packages: Iterable[Package]) -> Package | None:
     )
     return max(
         owners,
-        key=lambda package: len(package.path.parts),
+        key=depth,
         default=None,
     )
 

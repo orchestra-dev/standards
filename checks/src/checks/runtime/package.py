@@ -1,6 +1,6 @@
 from dataclasses import field
 from functools import partial
-from importlib.metadata import entry_points
+from importlib import metadata
 from typing import Final, Protocol, TypedDict, Unpack, final, override
 lazy from collections.abc import Callable, Iterable
 
@@ -140,6 +140,10 @@ class Readers:
     suppressions: Suppressions
 
 
+def no_packages(_context: Context) -> FrozenList[str]:
+    return FrozenList()
+
+
 @final
 @stateful
 class Package:
@@ -148,7 +152,7 @@ class Package:
     tools: ToolsOf
     checks: Callable[[Context], FrozenList[Check]]
     toolchain: Callable[[Context], str]
-    packages: Callable[[Context], Iterable[str]] = lambda _: iter(())
+    packages: Callable[[Context], Iterable[str]] = no_packages
     unready: Unready = always_ready
     command_check_scope: CommandCheckScope = WholeProject()
     teaching: Callable[[str], Teaching] = untaught
@@ -205,7 +209,10 @@ def loaded(point: EntryPoint) -> Result[Package, Malformed]:
 
 
 def languages() -> OrderedMapping[str, Loader]:
-    points = sorted(entry_points(group=LANGUAGES), key=lambda found: found.name)
+    def by_name(point: metadata.EntryPoint) -> str:
+        return point.name
+
+    points = sorted(metadata.entry_points(group=LANGUAGES), key=by_name)
     return FrozenOrderedDict(
         (point.name, partial(loaded, point)) for point in points
     )

@@ -97,9 +97,13 @@ def fake_tools(logs: Path) -> Tools:
 
 def host(tmp_path: Path, *, ceiling: int = 3600) -> Host:
     ticks = count()
+
+    def clock() -> float:
+        return float(next(ticks))
+
     return Host(
         interpreter="/pinned/bin",
-        clock=lambda: float(next(ticks)),
+        clock=clock,
         write=partial(appended, path=tmp_path / "stdout"),
         tell=partial(appended, path=tmp_path / "stderr"),
         ceiling=ceiling,

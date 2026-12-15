@@ -53,11 +53,13 @@ def cargo_report(text: str) -> MetadataPayload:
     return CARGO_METADATA.validate_json(text, strict=True, extra="ignore")
 
 
+def malformed_metadata(error: ValidationError) -> Malformed:
+    return Malformed(message=str(error))
+
+
 def metadata(text: str | None) -> Result[MetadataPayload, Malformed] | None:
     return (
-        cargo_report(text).failing_as(
-            lambda error: Malformed(message=str(error))
-        )
+        cargo_report(text).failing_as(malformed_metadata)
         if text is not None
         else None
     )

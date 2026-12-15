@@ -140,7 +140,11 @@ def git_pins(context: Context) -> Result[FrozenList[GitPin], Malformed]:
         return Ok(FrozenList[GitPin]())
     lock = lock_of(context)
     text = lock.read_text(encoding="utf-8") if lock.is_file() else ""
-    pins = decode_lock(text).failing_as(lambda error: error.at(str(lock)))
+
+    def at_lock(error: Malformed) -> Malformed:
+        return error.at(str(lock))
+
+    pins = decode_lock(text).failing_as(at_lock)
     if isinstance(pins, Err):
         return Err(pins.error)
     found = FrozenOrderedDict((pin.name, pin) for pin in pins.value)

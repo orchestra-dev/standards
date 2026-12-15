@@ -1148,15 +1148,19 @@ def written_out(writes: OrderedMapping[str, str]) -> None:
 def rejected(context: Context, *, inspection: Path) -> Verdict:
     if not inspection.is_file():
         return FAILED
-    validated = ruled(
-        context,
-        check="exceptions",
-        judge=lambda: oxlint_validate(
+
+    def validate_inspection() -> Result[Outcome, Malformed]:
+        return oxlint_validate(
             payloads.decode_inspection(
                 read_or_empty(context.project, path=inspection.as_posix()),
             ),
             exceptions=exceptions_at(context.project),
-        ),
+        )
+
+    validated = ruled(
+        context,
+        check="exceptions",
+        judge=validate_inspection,
     )
     return Verdict(status=Failed(), findings=validated.findings)
 
@@ -1567,10 +1571,8 @@ def audit_globs(
     check: str,
     family: str,
 ) -> FrozenList[str] | Verdict:
-    found = accepted(
-        context,
-        check=check,
-        judge=lambda: Ok(
+    def stale_globs() -> Result[Outcome, Malformed]:
+        return Ok(
             Outcome(
                 lines=FrozenList(
                     staleness.globs(
@@ -1579,7 +1581,12 @@ def audit_globs(
                     )
                 ),
             ),
-        ),
+        )
+
+    found = accepted(
+        context,
+        check=check,
+        judge=stale_globs,
     )
     return found if isinstance(found, Verdict) else found.lines
 
@@ -1901,10 +1908,9 @@ def knip_audited(knip_run: KnipRun) -> Outcome | Verdict:
         if isinstance(status, Verdict):
             return status
     root = context.project
-    return applied(
-        context,
-        check=knip_run.check,
-        judge=lambda: staleness.knip(
+
+    def audit_reports() -> Result[Outcome, Malformed]:
+        return staleness.knip(
             FrozenList(
                 decoded_knip(
                     read_or_empty(
@@ -1915,7 +1921,12 @@ def knip_audited(knip_run: KnipRun) -> Outcome | Verdict:
                 for name in KNIP_AUDITS
             ),
             exceptions=exceptions_at(root),
-        ),
+        )
+
+    return applied(
+        context,
+        check=knip_run.check,
+        judge=audit_reports,
     )
 
 
@@ -1942,6 +1953,16 @@ def unused_tests(context: Context) -> Verdict:
         return found
     hints = Path(context.logs, f"knip-tests{HINTS_SUFFIX}").as_posix()
     root = context.project
+
+    def stale_test_hints() -> Result[Outcome, Malformed]:
+        return knip.stale(
+            decoded_json(
+                read_or_empty(root, path=hints),
+                list[KnipHint],
+            ),
+            exceptions=exceptions_at(root),
+        )
+
     return combined(
         context,
         check="unused-tests",
@@ -1950,13 +1971,7 @@ def unused_tests(context: Context) -> Verdict:
             applied(
                 context,
                 check="unused-tests",
-                judge=lambda: knip.stale(
-                    decoded_json(
-                        read_or_empty(root, path=hints),
-                        list[KnipHint],
-                    ),
-                    exceptions=exceptions_at(root),
-                ),
+                judge=stale_test_hints,
             ),
             knip_audited(run),
         ),
