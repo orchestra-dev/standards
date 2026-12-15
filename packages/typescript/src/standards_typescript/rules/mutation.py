@@ -67,7 +67,7 @@ def holder(
         (
             definition
             for definition in definitions
-            if definition.path == path
+            if definition.path == PurePosixPath(path)
             and definition.first <= line <= definition.last
         ),
         key=Definition.lines,
@@ -179,7 +179,7 @@ def untested(definitions: Sequence[Definition]) -> FrozenList[FunctionMutants]:
                 values.Finding(
                     rule="stryker/NoCoverage",
                     message="no test imports it",
-                    path=PurePosixPath(definition.path),
+                    path=definition.path,
                     line=definition.first,
                 ),
             )),

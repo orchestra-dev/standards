@@ -32,6 +32,7 @@ from checks.plan.command_checks import (
     ChecksFile,
     CommandCheckTable,
     EndToEndTable,
+    places,
     relative_path,
 )
 from checks.plan.parts import PART_KEYS, SPECS, PartsFile, PartTable, UnfitSpecs
@@ -125,7 +126,7 @@ def part_table(fields: PartFields) -> PartTable:
         path=relative_path(fields.get(PATH)),
         checks=optional(fields.get("checks", ())),
         test_env=optional(fields.get("test-env", ())),
-        test_files=optional(fields.get("test-files", ())),
+        test_file_variables=optional(fields.get("test-files", ())),
         test_trees=optional(fields.get("test-trees", ())),
         unknown=FrozenList(key for key in fields if key not in PART_KEYS),
     )
@@ -174,8 +175,8 @@ def command_check_table(fields: CommandCheckFields) -> CommandCheckTable:
         name=fields.get("name"),
         command=optional(fields.get("command")),
         tools=optional(fields.get("tools", ())),
-        reads=optional(fields.get("reads", ())),
-        paths=optional(fields.get("paths", ())),
+        reads=places(fields.get("reads", ())),
+        paths=places(fields.get("paths", ())),
         packages=optional(fields.get("packages", ())),
         unknown=FrozenList(
             key for key in fields if key not in COMMAND_CHECK_KEYS

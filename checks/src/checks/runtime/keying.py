@@ -121,7 +121,7 @@ def input_of(run: Run, *, name: str, kind: str) -> Result[Input, str]:
 def test_inputs_of(run: Run) -> Result[str | None, str]:
     declarations = (
         ("env", run.test_env),
-        ("file", run.test_files),
+        ("file", run.test_file_variables),
         ("tree", run.test_trees),
     )
     inputs = collected(

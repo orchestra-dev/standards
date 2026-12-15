@@ -10,7 +10,7 @@ from typing import Final, NotRequired, TypedDict, final
 lazy from collections.abc import Container, Iterable, Mapping, Sequence
 
 from checks.base.mutation import KilledBy, MutationSelection
-from checks.base.values import relative
+from checks.base.values import ScopeName, relative
 from checks.languages.judging import read, texts
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.decode import decoded_json
@@ -254,7 +254,9 @@ def mutation_work(
     coverage: CoverageMembership,
     execution: str = "",
 ) -> Result[MutationWork, Malformed]:
-    modules = FrozenList(FrozenOrderedSet(each.path for each in definitions))
+    modules = FrozenList(
+        FrozenOrderedSet(each.path.as_posix() for each in definitions)
+    )
     changes = module_changes(project, modules=modules)
     if isinstance(changes, Err):
         return Err(changes.error)
@@ -265,7 +267,9 @@ def mutation_work(
     known = FrozenList(
         (each, found.value)
         for each in definitions
-        if isinstance(found := metadata.get(mutant_metadata(each.path)), Ok)
+        if isinstance(
+            found := metadata.get(mutant_metadata(each.path.as_posix())), Ok
+        )
     )
     identified = FrozenOrderedSet(
         key
@@ -279,7 +283,7 @@ def mutation_work(
         for candidate in mutation_candidates(
             each,
             changes=changes.value.get(
-                mutant_changes(each.path), FrozenOrderedDict()
+                mutant_changes(each.path.as_posix()), FrozenOrderedDict()
             ),
         )
         if candidate.key in identified
@@ -374,7 +378,8 @@ def mutation_observations(
         entry
         for each in definitions
         if isinstance(
-            report := run.metadata.get(mutant_metadata(each.path)), Ok
+            report := run.metadata.get(mutant_metadata(each.path.as_posix())),
+            Ok,
         )
         for entry in observations_of(
             each,
@@ -415,7 +420,7 @@ def measured_scope(
     work: MutationWork | None,
 ) -> int | None:
     prefix = mutant_prefix(score.definition)
-    report = run.metadata.get(mutant_metadata(score.definition.path))
+    report = run.metadata.get(mutant_metadata(score.definition.path.as_posix()))
     if (
         not score.passes()
         or prefix is None
@@ -438,7 +443,7 @@ def measured_scopes(
     *,
     run: MutmutRun,
     work: MutationWork | None,
-) -> FrozenOrderedDict[str, int]:
+) -> FrozenOrderedDict[ScopeName, int]:
     return FrozenOrderedDict(
         (each.definition.scope, duration)
         for each in scores

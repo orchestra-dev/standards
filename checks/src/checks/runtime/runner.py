@@ -33,6 +33,7 @@ from checks.base.values import (
     Flaky,
     Passed,
     Reason,
+    ScopeName,
     Skipped,
     Verdict,
     status_name,
@@ -474,7 +475,7 @@ class Chosen:
     selected: FrozenList[str]
     definitions: FrozenList[Definition] = field(default_factory=FrozenList)
     plan_mutations: PlanMutations | None = None
-    scopes: FrozenOrderedDict[str, str] = field(
+    scopes: FrozenOrderedDict[str, ScopeName] = field(
         default_factory=FrozenOrderedDict,
     )
 
@@ -543,7 +544,9 @@ def attempted(
             )
 
 
-def unrun_scoped(verdict: Verdict, *, scopes: Mapping[str, str]) -> Verdict:
+def unrun_scoped(
+    verdict: Verdict, *, scopes: Mapping[str, ScopeName]
+) -> Verdict:
     return replace(
         verdict,
         unrun=FrozenOrderedDict(

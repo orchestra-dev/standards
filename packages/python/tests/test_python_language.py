@@ -8,7 +8,14 @@ from typing import Final, final
 
 import pytest
 from checks.base.schema import EMPTY_MAPPING
-from checks.base.values import Failed, Finding, Passed, Reason, Verdict
+from checks.base.values import (
+    Failed,
+    Finding,
+    Passed,
+    Reason,
+    ScopeName,
+    Verdict,
+)
 from checks.languages.shared import NO_UVX
 from checks.plan.declaration import (
     Command,
@@ -919,6 +926,37 @@ def test_banned_runs_the_core_rules_over_the_core_alone(root: Path) -> None:
     assert core.endswith("-- src/app/core.py")
 
 
+@pytest.mark.parametrize("package", FrozenList(("app", "standards-testkit")))
+def test_structured_fields_exempt_only_declared_shell_typed_dicts(
+    root: Path, package: str
+) -> None:
+    payload = "from typing import TypedDict\n\nclass Payload(TypedDict):\n    path: str\n"
+    domain = "\nfrom std.record import record\n\n@record\nclass File:\n    path: str\n"
+    shell = "src/app/shell.py"
+    write(
+        root,
+        files=FrozenOrderedDict.of({
+            "pyproject.toml": f'[project]\nname = "{package}"\n'
+            + CONTRACT.format("app"),
+            "src/app/core.py": payload,
+            shell: payload + domain,
+            "src/other/payload.py": payload,
+        }),
+    )
+    verdict = ran(shells.real(root, tools=SUBPROCESSES), "rules")
+    expected = FrozenList((
+        "src/app/core.py:4",
+        f"{shell}:10",
+        "src/other/payload.py:4",
+        *((f"{shell}:4",) if package == "standards-testkit" else ()),
+    ))
+    assert sorted(
+        f"{found.path}:{found.line}"
+        for found in verdict.findings
+        if found.rule == "stringly-typed-field"
+    ) == sorted(expected)
+
+
 def test_unused_reports_what_vulture_found_on_its_side(root: Path) -> None:
     write(
         root,
@@ -1161,8 +1199,8 @@ def test_the_test_units_are_the_test_files_pytest_collects(
 
 def definition(path: str, name: str, *, first: int = 1) -> Definition:
     return Definition(
-        scope=f"{path}::{name}",
-        path=path,
+        scope=ScopeName(f"{path}::{name}"),
+        path=PurePosixPath(path),
         name=FrozenList(name.split(".")),
         first=first,
         last=first + 1,

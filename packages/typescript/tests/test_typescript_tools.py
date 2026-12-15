@@ -1,7 +1,7 @@
 from dataclasses import replace
 from functools import partial
 from hashlib import sha256
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import Final, TypedDict, final
 lazy from collections.abc import Mapping
 
@@ -290,7 +290,7 @@ def test_the_typescript_language_fails_a_lock_off_its_pins_before_any_check_runs
         environment=FrozenOrderedDict.of({"UV_PYTHON": "unset"}),
     )
     found = checked(
-        Part(language="typescript", path="."),
+        Part(language="typescript", path=PurePosixPath()),
         selection=Selection(),
         shell=replace(shell, home=home),
         pins=ok(read_pins(home)),

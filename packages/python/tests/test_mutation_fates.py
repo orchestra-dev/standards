@@ -9,7 +9,7 @@ from checks.base.mutation import (
     MutationSelection,
     Tally,
 )
-from checks.base.values import Finding
+from checks.base.values import Finding, ScopeName
 from checks.plan.declaration import Definition
 from standards_testkit.helpers import ok
 from standards_testkit.worktrees import write
@@ -37,8 +37,8 @@ def ignore_observations(_observed: object) -> None:
 
 def definition() -> Definition:
     return Definition(
-        scope="src/app.py::f",
-        path="src/app.py",
+        scope=ScopeName("src/app.py::f"),
+        path=PurePosixPath("src/app.py"),
         name=FrozenList(("f",)),
         first=1,
         last=2,

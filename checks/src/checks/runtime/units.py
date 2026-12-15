@@ -79,6 +79,7 @@ lazy from librarian.core.tree import FileTree, InvalidPath
 lazy from librarian.core.units import Reach, Rule, Subject
 
 from checks.base import values
+from checks.base.values import ScopeName
 from checks.plan import declaration
 from checks.plan.units import (
     At,
@@ -464,7 +465,7 @@ def test_cases(file: File, *, keys: Keys) -> FrozenList[Subject]:
 @final
 @record
 class Grown:
-    scope: str
+    scope: ScopeName
     checks: FrozenList[Check]
     subject: Subject
     inputs: Union | None = None
@@ -531,8 +532,8 @@ def rule_of(rule: str, *, path: Path, keys: Keys, root: Path) -> Rule:
     return RuleTool(id=f"{rule} {digest}")
 
 
-def rule_scope(rule: str, *, path: RepoPath) -> str:
-    return f"{rule} {path}"
+def rule_scope(rule: str, *, path: RepoPath) -> ScopeName:
+    return ScopeName(f"{rule} {path}")
 
 
 def ruled(
@@ -1135,7 +1136,7 @@ def test_scopes(
     keyed: Iterable[Keyed],
     *,
     part: Part,
-) -> FrozenOrderedDict[str, str]:
+) -> FrozenOrderedDict[str, ScopeName]:
     return FrozenOrderedDict(
         (found, each.scope)
         for each in keyed
@@ -1169,7 +1170,7 @@ def definition_of(
         ):
             return declaration.Definition(
                 scope=named(subject),
-                path=relative_to(part, path=held.id.path),
+                path=PurePosixPath(relative_to(part, path=held.id.path)),
                 name=FrozenList(held.id.qualname.parts),
                 first=held.span.start.line,
                 last=held.span.end.line,

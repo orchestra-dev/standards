@@ -5,7 +5,7 @@ lazy from collections.abc import Callable, Sequence
 
 from std.record import record
 
-from checks.base.values import reason_of
+from checks.base.values import ScopeName, reason_of
 from checks.plan.results import (
     CheckResult,
     CommandCheckResult,
@@ -33,7 +33,7 @@ class CheckLine:
     language: str
     kind: Kind
     check: str
-    scope: str
+    scope: ScopeName
     key: str | None
     status: Status
     reason: Reason | None

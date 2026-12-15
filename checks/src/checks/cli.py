@@ -51,8 +51,6 @@ lazy from checks.runtime.notes import Failure
 
 type Verb = Literal["run", "verify", "mutate", "fix", "skills"]
 
-ROOT: Final = "."
-
 
 def told(text: str) -> None:
     _ = sys.stdout.write(text)
@@ -121,7 +119,7 @@ def files_of(loaders: Mapping[str, Loader]) -> FrozenOrderedDict[str, Files]:
 
 
 def logs_name(part: Part) -> str:
-    return "root" if part.path == ROOT else part.path.replace("/", "-")
+    return str(part.path).replace("/", "-") if part.path.parts else "root"
 
 
 def started_run(
@@ -143,7 +141,7 @@ def started_run(
         environment=shell.environment,
         languages=files_of(shell.languages),
         test_env=part.test_env,
-        test_files=part.test_files,
+        test_file_variables=part.test_file_variables,
         test_trees=part.test_trees,
     )
 
@@ -251,8 +249,8 @@ def fixed(shell: Shell, *, given: Sequence[str]) -> int:
     pins = pinned("fix", shell=shell)
     if pins is not None:
         placed = replace(shell, environment=shell.environment | selected(pins))
-        others = FrozenList(part for part in parts if part.path != ROOT)
-        roots = FrozenList(part for part in parts if part.path == ROOT)
+        others = FrozenList(part for part in parts if part.path.parts)
+        roots = FrozenList(part for part in parts if not part.path.parts)
         return max(
             (
                 part_fixed(part, shell=placed, pins=pins)
@@ -277,7 +275,7 @@ def read_parts(shell: Shell) -> Parts | None:
 
 
 def chosen(loaded: Parts, *, given: Sequence[str]) -> FrozenList[Part] | None:
-    paths = FrozenList(part.path for part in loaded.entries)
+    paths = FrozenList(str(part.path) for part in loaded.entries)
     if unknown := FrozenList(path for path in given if path not in paths):
         complain(
             FrozenList(
@@ -290,7 +288,7 @@ def chosen(loaded: Parts, *, given: Sequence[str]) -> FrozenList[Part] | None:
         )
         return None
     return FrozenList(
-        part for part in loaded.entries if not given or part.path in given
+        part for part in loaded.entries if not given or str(part.path) in given
     )
 
 
@@ -366,7 +364,7 @@ def tasks_of(
 ) -> FrozenList[tuple[str, Task]]:
     return FrozenList(
         (
-            part.path,
+            str(part.path),
             partial(part_checked, mode=mode, stage=stage, pins=pins, part=part),
         )
         for part in parts
@@ -381,8 +379,8 @@ def stage_checked(
     shell: Shell,
     pins: Pins,
 ) -> FrozenOrderedDict[str, int]:
-    others = FrozenList(part for part in parts if part.path != ROOT)
-    roots = FrozenList(part for part in parts if part.path == ROOT)
+    others = FrozenList(part for part in parts if part.path.parts)
+    roots = FrozenList(part for part in parts if not part.path.parts)
     statuses = FrozenOrderedDict(
         done
         for group in (others, roots)
@@ -392,7 +390,8 @@ def stage_checked(
         ).items()
     )
     return FrozenOrderedDict(
-        (part.path, statuses.get(part.path, UNFINISHED)) for part in parts
+        (path, statuses.get(path, UNFINISHED))
+        for path in (str(part.path) for part in parts)
     )
 
 

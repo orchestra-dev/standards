@@ -50,10 +50,10 @@ PART_KEY_NAMES: Final = ", ".join(f"`{key}`" for key in PART_KEYS)
 @record
 class Part:
     language: str
-    path: str
+    path: PurePosixPath
     checks: FrozenList[str] = field(default_factory=FrozenList)
     test_env: FrozenList[str] = field(default_factory=FrozenList)
-    test_files: FrozenList[str] = field(default_factory=FrozenList)
+    test_file_variables: FrozenList[str] = field(default_factory=FrozenList)
     test_trees: FrozenList[str] = field(default_factory=FrozenList)
 
 
@@ -71,7 +71,9 @@ class PartTable:
     path: PurePosixPath | None = None
     checks: FrozenList[str] | None = field(default_factory=FrozenList)
     test_env: FrozenList[str] | None = field(default_factory=FrozenList)
-    test_files: FrozenList[str] | None = field(default_factory=FrozenList)
+    test_file_variables: FrozenList[str] | None = field(
+        default_factory=FrozenList
+    )
     test_trees: FrozenList[str] | None = field(default_factory=FrozenList)
     unknown: FrozenList[str] = field(default_factory=FrozenList)
 
@@ -123,7 +125,7 @@ def list_problems(where: str, *, fields: PartTable) -> Iterator[str]:
 
     for key, value in (
         (TEST_ENV, fields.test_env),
-        (TEST_FILES, fields.test_files),
+        (TEST_FILES, fields.test_file_variables),
         (TEST_TREES, fields.test_trees),
     ):
         found = texts(value)
@@ -155,10 +157,10 @@ def part_problems(
 def parse_part(fields: PartTable) -> Part:
     return Part(
         language=str(fields.language),
-        path=str(fields.path),
+        path=fields.path or PurePosixPath(),
         checks=texts(fields.checks) or FrozenList(),
         test_env=texts(fields.test_env) or FrozenList(),
-        test_files=texts(fields.test_files) or FrozenList(),
+        test_file_variables=texts(fields.test_file_variables) or FrozenList(),
         test_trees=texts(fields.test_trees) or FrozenList(),
     )
 
@@ -167,7 +169,7 @@ def entry_problems(
     index: int,
     *,
     fields: PartTable,
-    earlier: Sequence[str],
+    earlier: Sequence[PurePosixPath | None],
     languages: Sequence[str],
 ) -> FrozenList[str]:
     where = f"{CHECKS_TOML}: part {index + 1}"
@@ -177,7 +179,7 @@ def entry_problems(
     )
     return FrozenList((
         *part_problems(where, fields=fields, languages=languages),
-        *((repeat,) if str(fields.path) in earlier else ()),
+        *((repeat,) if fields.path in earlier else ()),
     ))
 
 
@@ -191,7 +193,7 @@ def load(
         return Parts(entries=FrozenList(), problems=FrozenList((problem,)))
     data = document.value if document is not None else PartsFile()
     entries = FrozenList(entry or PartTable() for entry in data.parts)
-    paths = FrozenList(str(fields.path) for fields in entries)
+    paths = FrozenList(fields.path for fields in entries)
     checked = FrozenList(
         (
             fields,
@@ -229,7 +231,7 @@ def coverage(
     return part_coverage.checked(
         paths,
         parts=FrozenList(
-            Covering(language=part.language, path=PurePosixPath(part.path))
+            Covering(language=part.language, path=part.path)
             for part in loaded.entries
             if not part.checks
         ),

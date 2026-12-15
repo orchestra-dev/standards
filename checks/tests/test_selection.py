@@ -9,7 +9,15 @@ from standards_testkit.fixes import assert_lines_name_the_fix
 from standards_testkit.helpers import NO_REPOSITORY, PINS
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 
-from checks.base.values import Failed, Finding, Passed, Reason, Skipped, Verdict
+from checks.base.values import (
+    Failed,
+    Finding,
+    Passed,
+    Reason,
+    ScopeName,
+    Skipped,
+    Verdict,
+)
 from checks.plan.command_checks import CommandCheck, CommandChecks
 from checks.plan.declaration import Check, Command, Context
 from checks.plan.results import Kind, Status
@@ -66,7 +74,7 @@ def project(
 
 class Held(NamedTuple):
     check: str
-    scope: str
+    scope: ScopeName
     keyed: Keyed
 
 
@@ -79,9 +87,9 @@ def unit(check: str, key: str, *, scope: str = ROOT) -> Held:
     )
     return Held(
         check=check,
-        scope=scope,
+        scope=ScopeName(scope),
         keyed=Keyed(
-            scope=scope,
+            scope=ScopeName(scope),
             keys=FrozenOrderedDict((
                 (units.Unit(check=ruled, subject=units.Whole()), Key(key)),
             )),
@@ -130,7 +138,7 @@ def planned(
 
 class Action(NamedTuple):
     name: str
-    scope: str
+    scope: ScopeName
     key: str | None
     action: str
 
@@ -176,7 +184,7 @@ def result(
         language="rust",
         kind=kind,
         check=name,
-        scope=scope,
+        scope=ScopeName(scope),
         key=key,
         status=status,
         reason=None,

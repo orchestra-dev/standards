@@ -64,12 +64,21 @@ class CommandChecks:
 
 @final
 @record
+class InvalidPlace:
+    text: str
+
+
+type Place = PurePosixPath | InvalidPlace
+
+
+@final
+@record
 class CommandCheckTable:
     name: str | None = None
     command: FrozenList[str] | None = None
     tools: FrozenList[str] | None = field(default_factory=FrozenList)
-    reads: FrozenList[str] | None = field(default_factory=FrozenList)
-    paths: FrozenList[str] | None = field(default_factory=FrozenList)
+    reads: FrozenList[Place] | None = field(default_factory=FrozenList)
+    paths: FrozenList[Place] | None = field(default_factory=FrozenList)
     packages: FrozenList[str] | None = field(default_factory=FrozenList)
     unknown: FrozenList[str] = field(default_factory=FrozenList)
 
@@ -123,11 +132,16 @@ def place(text: str) -> PurePosixPath | None:
     return pure
 
 
-def places(value: Sequence[str] | None) -> FrozenList[PurePosixPath]:
+def places(value: Sequence[str] | None) -> FrozenList[Place] | None:
+    named = texts(value)
+    if named is None:
+        return None
+    return FrozenList(place(text) or InvalidPlace(text=text) for text in named)
+
+
+def located(value: Sequence[Place] | None) -> FrozenList[PurePosixPath]:
     return FrozenList(
-        found
-        for text in texts(value) or ()
-        if (found := place(text)) is not None
+        path for path in value or () if isinstance(path, PurePosixPath)
     )
 
 
@@ -135,21 +149,20 @@ def place_problems(
     where: str,
     *,
     key: str,
-    value: Sequence[str] | None,
+    value: Sequence[Place] | None,
     example: str,
 ) -> Iterator[str]:
-    named = texts(value)
-    if named is None:
+    if value is None:
         yield f'{where} {key} {STRINGS}, such as `{key} = ["{example}"]`'
         return
     yield from (
         (
-            f"{where} {key} names `{text}`, which is no folder or file; fix:"
+            f"{where} {key} names `{path.text}`, which is no folder or file; fix:"
             " name a folder or a file by its relative path, without globs,"
             f" such as `{example}`"
         )
-        for text in named
-        if place(text) is None
+        for path in value
+        if isinstance(path, InvalidPlace)
     )
 
 
@@ -258,8 +271,8 @@ def parse_command_check(fields: CommandCheckTable) -> CommandCheck:
         tools=FrozenList(
             tool for tool in texts(fields.tools) or () if is_pin(tool)
         ),
-        reads=places(fields.reads),
-        paths=places(fields.paths),
+        reads=located(fields.reads),
+        paths=located(fields.paths),
         packages=texts(fields.packages) or FrozenList(),
     )
 

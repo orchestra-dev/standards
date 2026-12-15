@@ -180,5 +180,5 @@ class Run:
     environment: FrozenOrderedDict[str, str]
     languages: FrozenOrderedDict[str, Files]
     test_env: FrozenList[str] = field(default_factory=FrozenList)
-    test_files: FrozenList[str] = field(default_factory=FrozenList)
+    test_file_variables: FrozenList[str] = field(default_factory=FrozenList)
     test_trees: FrozenList[str] = field(default_factory=FrozenList)

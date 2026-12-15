@@ -36,7 +36,7 @@ test-trees = ["CACHE"]
     assert not result.problems
     (part,) = result.entries
     assert part.test_env == ("MODE",)
-    assert part.test_files == ("ROM",)
+    assert part.test_file_variables == ("ROM",)
     assert part.test_trees == ("CACHE",)
 
 
@@ -65,7 +65,7 @@ def exercised(
     selected = replace(
         given,
         test_env=FrozenList(("MODE",)),
-        test_files=FrozenList(("ROM",)),
+        test_file_variables=FrozenList(("ROM",)),
         test_trees=FrozenList(("CACHE",)),
     )
     return told(work, status=run(selected, host=host(work)))

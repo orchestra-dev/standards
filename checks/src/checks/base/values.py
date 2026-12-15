@@ -2,7 +2,7 @@ import re
 from dataclasses import field
 from functools import cache, reduce
 from pathlib import PurePosixPath
-from typing import Final, Literal, assert_never, final
+from typing import Final, Literal, NewType, assert_never, final
 lazy from collections.abc import Mapping, Sequence
 
 from std.collections import (
@@ -12,6 +12,8 @@ from std.collections import (
     OrderedSet,
 )
 from std.record import record
+
+ScopeName = NewType("ScopeName", str)
 
 DRIVE: Final = re.compile(r"[A-Za-z]:/")
 
@@ -70,7 +72,7 @@ class Verdict:
     owned: FrozenOrderedDict[str, FrozenList[Finding]] = field(
         default_factory=FrozenOrderedDict,
     )
-    duration_by_scope: FrozenOrderedDict[str, int] = field(
+    duration_by_scope: FrozenOrderedDict[ScopeName, int] = field(
         default_factory=FrozenOrderedDict,
     )
     unrun: FrozenOrderedDict[str, Reason] = field(

@@ -6,6 +6,7 @@ lazy from collections.abc import Callable, Sequence
 from std.collections import FrozenList, FrozenOrderedDict
 from std.record import error, record
 
+from checks.base.values import ScopeName
 from checks.plan.units import PART
 from checks.plan.verdicts import NOT_STARTED
 lazy from checks.base.git_index import Taken
@@ -50,8 +51,8 @@ class Whole:
 @final
 @record
 class Definition:
-    scope: str
-    path: str
+    scope: ScopeName
+    path: PurePosixPath
     name: FrozenList[str]
     first: int
     last: int

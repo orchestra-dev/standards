@@ -10,6 +10,7 @@ from checks.base.values import (
     Finding,
     Passed,
     Reason,
+    ScopeName,
     Skipped,
     Status,
     Verdict,
@@ -35,7 +36,7 @@ type Action = Literal["run", "recorded", "recalled", "unproven", "declared"]
 type Stage = Literal["fast", "slow", "all"]
 
 COMMAND_CHECK: Final = "command"
-WHOLE: Final = "."
+WHOLE: Final = ScopeName(".")
 MUTATION: Final = "mutation"
 TESTING: Final = FrozenOrderedSet(("test", "doctest"))
 
@@ -60,7 +61,7 @@ class Project:
 @final
 @record
 class Scoped:
-    scope: str
+    scope: ScopeName
     keyed: Keyed | None
     action: Action
     findings: FrozenList[Finding] = field(default_factory=FrozenList)
