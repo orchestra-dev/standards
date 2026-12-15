@@ -107,7 +107,7 @@ from checks.plan.units import (
     PerPart,
     PerRule,
     PerTest,
-    Projected,
+    ProjectedPart,
     Standing,
     named,
 )
@@ -582,7 +582,7 @@ class Grown:
     scope: ScopeName
     checks: FrozenList[Check]
     subject: Subject
-    inputs: Union | Projected | None = None
+    inputs: Union | ProjectedPart | None = None
 
 
 type By = Callable[[str], Checking | None]
@@ -744,7 +744,7 @@ def command_inputs(
     )
 
 
-def whole_of(grain: PerPart, *, part: Part) -> Subject:
+def whole_of(grain: PerPart | ProjectedPart, *, part: Part) -> Subject:
     return Whole() if grain.scope is PartScope.WHOLE else InPart(part=part)
 
 
@@ -758,24 +758,26 @@ class Growing:
     by: By
 
 
-def reach_of(grain: PerFile | PerCase | PerTest | PerPart) -> Reach:
+def reach_of(
+    grain: PerFile | PerCase | PerTest | PerPart | ProjectedPart,
+) -> Reach:
     match grain:
         case PerFile(reach=reach):
             return reach
-        case PerPart():
+        case PerPart() | ProjectedPart():
             return Local()
         case _:
             return Recorded()
 
 
 def files_of(
-    grain: PerFile | PerPart | PerRule | PerCase | PerTest | PerMutant,
+    grain: Grain,
     *,
     checking: Checking,
     growing: Growing,
 ) -> Iterator[File]:
     match grain:
-        case PerPart():
+        case PerPart() | ProjectedPart():
             return
         case _:
             yield from files_in(
@@ -789,13 +791,13 @@ def files_of(
 
 
 def subjects_of(
-    grain: PerFile | PerPart | PerCase | PerTest,
+    grain: PerFile | PerPart | ProjectedPart | PerCase | PerTest,
     *,
     files: Iterable[File],
     growing: Growing,
 ) -> Iterator[Subject]:
     match grain:
-        case PerPart():
+        case PerPart() | ProjectedPart():
             yield whole_of(grain, part=growing.part)
         case PerCase():
             yield from (
@@ -831,7 +833,7 @@ def grown(
         case _:
             pass
     match grain:
-        case PerPart(projected=Projected() as projected):
+        case ProjectedPart() as projected:
             inputs = projected
         case PerPart() if grain.paths or grain.reads:
             inputs = command_inputs(checking, grain=grain, growing=growing)
@@ -872,7 +874,7 @@ def units_of(found: Iterable[Grown]) -> Iterator[Unit]:
 
 
 def missing_key(
-    response: object, *, inputs: Union | Projected | None
+    response: object, *, inputs: Union | ProjectedPart | None
 ) -> str | None:
     match response:
         case str() | AlwaysRuns():
@@ -955,9 +957,9 @@ def projected_key(unit: Unit, *, digest: Key, keys: Keys) -> Key | None:
 
 
 def command_keys(
-    grown: Grown, *, inputs: Union | Projected, keys: Keys
+    grown: Grown, *, inputs: Union | ProjectedPart, keys: Keys
 ) -> OrderedMapping[Unit, Key]:
-    if isinstance(inputs, Projected):
+    if isinstance(inputs, ProjectedPart):
         digest = inputs.digest()
         if digest is None:
             return FrozenOrderedDict()
@@ -990,7 +992,7 @@ def empty_plan(checking: Checking, *, growing: Growing) -> str | None:
     grain = checking.units.grain
     files = FrozenList(files_of(grain, checking=checking, growing=growing))
     match grain:
-        case PerPart():
+        case PerPart() | ProjectedPart():
             scope = named(whole_of(grain, part=growing.part))
         case PerMutant():
             match next(
@@ -1179,7 +1181,7 @@ def places(
     part: Part,
 ) -> Iterator[str]:
     match ran.grain:
-        case PerPart():
+        case PerPart() | ProjectedPart():
             yield from (place_of(each) for each in ran.ran)
         case PerRule():
             if finding.path is not None:

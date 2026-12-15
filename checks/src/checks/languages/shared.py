@@ -67,9 +67,8 @@ from checks.plan.units import (
     EXCEPTED,
     WHOLE,
     PartScope,
-    PerPart,
     PerRule,
-    Projected,
+    ProjectedPart,
     Units,
     at_root,
     config_names,
@@ -681,15 +680,13 @@ def documentation_check(
     taken = context.snapshot
     units = (
         Units(
-            grain=PerPart(
+            grain=ProjectedPart(
                 scope=PartScope.WHOLE,
-                projected=Projected(
-                    digest=partial(
-                        documentation_digest,
-                        context,
-                        taken=taken.value,
-                        digest=digest,
-                    ),
+                digest=partial(
+                    documentation_digest,
+                    context,
+                    taken=taken.value,
+                    digest=digest,
                 ),
             ),
         )

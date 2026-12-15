@@ -138,17 +138,17 @@ class ProjectDigest(Protocol):
 
 @final
 @stateful
-class Projected:
+class ProjectedPart:
+    scope: PartScope
     digest: ProjectDigest
 
 
 @final
-@stateful
+@record
 class PerPart:
     scope: PartScope = PartScope.PART
     paths: FrozenList[PurePosixPath] = field(default_factory=FrozenList)
     reads: FrozenList[PurePosixPath] = field(default_factory=FrozenList)
-    projected: Projected | None = None
 
 
 class RuleFiles(Protocol):
@@ -192,7 +192,9 @@ class PerMutant:
     )
 
 
-type Grain = PerFile | PerPart | PerRule | PerCase | PerTest | PerMutant
+type Grain = (
+    PerFile | PerPart | ProjectedPart | PerRule | PerCase | PerTest | PerMutant
+)
 
 
 @final
