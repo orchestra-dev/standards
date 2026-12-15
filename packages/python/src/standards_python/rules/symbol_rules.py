@@ -28,7 +28,7 @@ def file_findings(
     path: str,
     text: str,
     index: IndexSymbols,
-    decorators: FrozenOrderedSet[str],
+    decorators: FrozenOrderedSet[str] = record_fields.NO_DECORATORS,
 ) -> Iterator[Finding]:
     try:
         tree = parse(text, filename=path)
