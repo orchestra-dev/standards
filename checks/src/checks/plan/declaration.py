@@ -6,6 +6,7 @@ lazy from collections.abc import Callable
 
 from std.collections import FrozenList, FrozenOrderedDict, ReadableSequence
 from std.record import error, record, stateful
+lazy from std.collections import OrderedSequence
 
 from checks.base.values import ScopeName
 from checks.plan.units import PART
@@ -236,7 +237,7 @@ class CheckOptions:
 class Check:
     name: str
     run: Command | Step | Whole | PerDefinition | Verdict
-    checkers: FrozenList[Checker]
+    checkers: OrderedSequence[Checker]
     units: Units = PART
     tools: FrozenList[PinName] = field(default_factory=FrozenList)
     options: CheckOptions = CheckOptions()

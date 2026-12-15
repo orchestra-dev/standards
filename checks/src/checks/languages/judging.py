@@ -7,6 +7,7 @@ lazy from collections.abc import Callable, Iterable
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.result import Err, Ok, Result
 from std.schema import Malformed
+lazy from std.collections import OrderedSequence
 
 from checks.base.exceptions import EXCEPTIONS, load
 from checks.base.modules import module_name
@@ -160,7 +161,7 @@ def bound[**P, R](function: Callable[P, R]) -> TypeIs[partial[R]]:
     return isinstance(function, partial)
 
 
-def checkers_of[**P, R](function: Callable[P, R]) -> FrozenList[Checker]:
+def checkers_of[**P, R](function: Callable[P, R]) -> OrderedSequence[Checker]:
     if not bound(function):
         return FrozenList((
             Checker(

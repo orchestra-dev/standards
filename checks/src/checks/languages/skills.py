@@ -4,7 +4,15 @@ from pathlib import Path, PurePosixPath
 from typing import Final, NotRequired, TypedDict, final
 lazy from collections.abc import Iterable, Iterator
 
-from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet, OrderedMapping, OrderedSequence, ReadableMapping, ReadableSequence
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    FrozenOrderedSet,
+    OrderedMapping,
+    OrderedSequence,
+    ReadableMapping,
+    ReadableSequence,
+)
 from std.record import stateful
 from std.result import Err, Ok, Result, collected
 from std.schema import JsonValue, Malformed
@@ -60,8 +68,8 @@ class Taught:
     sources: FrozenList[RuleSource]
     profiles: FrozenOrderedDict[Language, FrozenList[Profile]]
     reads: FrozenList[Path]
-    settings: FrozenOrderedDict[Language, FrozenList[CoreSettings]] = field(
-        default_factory=FrozenOrderedDict,
+    settings: OrderedMapping[Language, FrozenList[CoreSettings]] = field(
+        default_factory=FrozenOrderedDict[Language, FrozenList[CoreSettings]],
     )
     formatters: FrozenList[Formatter] = field(default_factory=FrozenList)
 
@@ -225,7 +233,7 @@ def enabled_parts(
     folder: str,
     *,
     loaders: ReadableMapping[str, Loader],
-) -> FrozenOrderedDict[Language, FrozenList[PurePosixPath]]:
+) -> OrderedMapping[Language, FrozenList[PurePosixPath]]:
     text = text_of(Path(folder, CHECKS_TOML))
     if not text:
         return FrozenOrderedDict()
@@ -245,7 +253,7 @@ def enabled(
     folder: str,
     *,
     loaders: ReadableMapping[str, Loader],
-) -> FrozenOrderedDict[Language, Enabled]:
+) -> OrderedMapping[Language, Enabled]:
     return FrozenOrderedDict(
         (language, Enabled(package=loaded.value, parts=parts))
         for language, parts in enabled_parts(folder, loaders=loaders).items()
@@ -258,7 +266,7 @@ def core_settings(
     folder: str,
     *,
     found: OrderedMapping[Language, Enabled],
-) -> FrozenOrderedDict[Language, FrozenList[CoreSettings]]:
+) -> OrderedMapping[Language, FrozenList[CoreSettings]]:
     return FrozenOrderedDict(
         (
             language,

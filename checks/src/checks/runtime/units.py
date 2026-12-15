@@ -143,7 +143,7 @@ class Observations(Enum):
 class Checking:
     check: str
     units: Units
-    checkers: FrozenList[Checker]
+    checkers: OrderedSequence[Checker]
     version: str
     standards_source: StandardsSource = RepositoryStandards()
     side: Side | None = None
