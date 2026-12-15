@@ -1,5 +1,6 @@
 import hashlib
 from dataclasses import replace
+from enum import Enum, auto
 from functools import partial
 from pathlib import Path, PurePosixPath
 from re import escape
@@ -719,12 +720,17 @@ def logged_text(path: str) -> str:
     )
 
 
+class ItemMatching(Enum):
+    NAMED = auto()
+    UNNAMED = auto()
+
+
 @final
 @record
 class Scan:
     config: str
     files: FrozenList[str]
-    names_items: bool
+    item_matching: ItemMatching
 
 
 type Scans = Callable[[Context], Sequence[Scan] | Verdict]
@@ -808,7 +814,7 @@ def item_report(context: Context, *, scans: Sequence[Scan]) -> str | Verdict:
             files=ast_grep.named_files(scan.files, exceptions=exceptions),
         )
         for scan in scans
-        if scan.names_items
+        if scan.item_matching is ItemMatching.NAMED
     )
     reports = collected(
         scan_report(
@@ -977,7 +983,7 @@ def with_project(
             Scan(
                 config=Path(context.project, config).as_posix(),
                 files=files,
-                names_items=False,
+                item_matching=ItemMatching.UNNAMED,
             )
             for config in FrozenOrderedSet(rule.config for rule in applied)
         ),

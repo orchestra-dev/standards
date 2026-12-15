@@ -11,6 +11,7 @@ from std.result import Ok
 
 from checks.base import ast_grep, values
 from checks.base.catalog import validate
+from checks.base.comments import ParseStatus
 from checks.base.exceptions import (
     COMMENT,
     EXCEPTION_DOCUMENT,
@@ -217,7 +218,7 @@ def debug_tags(source: str) -> Iterator[tuple[int, Match[str]]]:
 
 
 def parsed_whole(source: Source | None) -> bool:
-    return source is not None and source.complete
+    return source is not None and source.parse_status is ParseStatus.COMPLETE
 
 
 def source_path(issue: Issue) -> str:

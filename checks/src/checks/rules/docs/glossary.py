@@ -1,5 +1,6 @@
 import re
 from contextlib import closing
+from enum import Enum, auto
 from itertools import accumulate, islice, pairwise, takewhile
 from operator import attrgetter
 from pathlib import PurePosixPath
@@ -139,9 +140,9 @@ def documents(scope: Scope) -> FrozenList[PurePosixPath]:
 def glossary_lines(
     inline: Token,
     *,
-    is_heading: bool,
+    opening: Token,
 ) -> Iterator[str | Avoided]:
-    if is_heading:
+    if opening.type == "heading_open":
         yield heading_text(inline.children or ())
     for line in inline.content.splitlines():
         if term := TERM.match(line):
@@ -155,7 +156,7 @@ def declarations(tokens: Sequence[Token]) -> Iterator[str | Avoided]:
         if inline.type == "inline":
             yield from glossary_lines(
                 inline,
-                is_heading=before.type == "heading_open",
+                opening=before,
             )
 
 
@@ -192,9 +193,11 @@ def terms(tokens: Sequence[Token]) -> Iterator[Term]:
             yield Term(preferred=declared, avoided=FrozenList())
 
 
-def markdown_part(token: Token, *, hidden: bool) -> str | None:
+def markdown_part(
+    token: Token, *, index: int, hidden: FrozenOrderedSet[int]
+) -> str | None:
     match token.type:
-        case "text" if hidden:
+        case "text" if index in hidden:
             return "\x00"
         case "text":
             return BARE_URL.sub("\x00", token.content)
@@ -228,7 +231,8 @@ def markdown_parts(inline: Token, *, start: int) -> Iterator[tuple[int, str]]:
     return (
         (start + sum(map(line_breaks, islice(children, index))), part)
         for index, token in enumerate(children)
-        if (part := markdown_part(token, hidden=index in hidden)) is not None
+        if (part := markdown_part(token, index=index, hidden=hidden))
+        is not None
     )
 
 
@@ -238,10 +242,15 @@ def html_label(block: Token) -> Label:
     return label_at(FrozenList(markdown_parts(inline, start=start + 1)))
 
 
+class MarkdownRole(Enum):
+    DOCUMENT = auto()
+    GLOSSARY = auto()
+
+
 def markdown_labels(
     tokens: Sequence[Token],
     *,
-    is_glossary: bool,
+    role: MarkdownRole,
 ) -> Iterator[Label]:
     for token in tokens:
         if token.type == "html_block":
@@ -252,7 +261,7 @@ def markdown_labels(
         excluded = FrozenOrderedSet(
             number
             for number, line in enumerate(token.content.splitlines(), start + 1)
-            if is_glossary and AVOID.fullmatch(line.strip())
+            if role is MarkdownRole.GLOSSARY and AVOID.fullmatch(line.strip())
         )
         yield label_at(
             FrozenList(
@@ -384,7 +393,10 @@ def document_findings(
 ) -> Iterator[str]:
     try:
         labels = (
-            markdown_labels(tokens or parse(source), is_glossary=bool(tokens))
+            markdown_labels(
+                tokens or parse(source),
+                role=MarkdownRole.GLOSSARY if tokens else MarkdownRole.DOCUMENT,
+            )
             if tokens or is_markdown(path)
             else svg_labels(source)
         )

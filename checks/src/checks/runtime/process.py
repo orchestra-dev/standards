@@ -8,7 +8,7 @@ lazy from collections.abc import Mapping, Sequence
 
 from std.collections import FrozenList, FrozenOrderedDict
 
-from checks.plan.declaration import Finished, Invocation, Tools
+from checks.plan.declaration import Finished, Invocation, OutputStreams, Tools
 from checks.plan.verdicts import NOT_STARTED
 lazy from checks.plan.declaration import Command, Context, ProgramLookup
 
@@ -49,7 +49,7 @@ def started(invocation: Invocation) -> Finished:
 
 
 def spawned(invocation: Invocation, *, stdout: IO[bytes] | int) -> Finished:
-    merged = invocation.merged
+    merged = invocation.streams is OutputStreams.MERGED
     try:
         done = subprocess.run(
             invocation.argv,
@@ -91,14 +91,14 @@ def invoked(
     argv: Sequence[str],
     cwd: str | None = None,
     env: Mapping[str, str] | None = None,
-    merged: bool = False,
+    streams: OutputStreams = OutputStreams.SEPARATE,
 ) -> Finished:
     return context.tools.run(
         Invocation(
             argv=FrozenList(argv),
             cwd=cwd if cwd is not None else context.project,
             env=context.environment | (env or FrozenOrderedDict[str, str]()),
-            merged=merged,
+            streams=streams,
         ),
     )
 
@@ -114,7 +114,7 @@ def logged(tools: Tools, *, command: Command, log: str) -> int:
             argv=command.argv,
             cwd=command.cwd,
             env=command.env,
-            merged=True,
+            streams=OutputStreams.MERGED,
             output=log,
         ),
     )
@@ -130,7 +130,9 @@ def appended(
     cwd: str | None = None,
     env: Mapping[str, str] | None = None,
 ) -> int:
-    done = invoked(context, argv=argv, cwd=cwd, env=env, merged=True)
+    done = invoked(
+        context, argv=argv, cwd=cwd, env=env, streams=OutputStreams.MERGED
+    )
     kept(log, text=done.stdout)
     return done.status
 

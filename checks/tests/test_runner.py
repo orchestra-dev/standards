@@ -51,8 +51,11 @@ from checks.plan.declaration import (
     Definition,
     Finished,
     Invocation,
+    JobAllocation,
+    MutationPrecision,
     PerDefinition,
     ProgramLookup,
+    Timing,
     Tools,
     UnreadableError,
     Whole,
@@ -961,7 +964,7 @@ def test_a_whole_mutation_past_its_budget_can_be_retried(work: Path) -> None:
         name="mutation",
         run=Whole(run=ended_before_its_log),
         checkers=FrozenList(),
-        measure=True,
+        timing=Timing.REPORT,
     )
     for _ in range(2):
         found = run_fake(work, fake=(mutation,), selection=MUTATE, ceiling=1)
@@ -1111,7 +1114,7 @@ def test_a_parallel_check_is_given_its_part_slot_and_every_free_one(
         Check(
             name="test",
             run=Whole(run=seen),
-            parallel=True,
+            jobs=JobAllocation.SHARED,
             checkers=FrozenList(),
         ),
         Check(name="lint", run=Whole(run=seen), checkers=FrozenList()),
@@ -1127,7 +1130,7 @@ def test_a_parallel_check_is_given_its_part_slot_and_every_free_one(
                     Check(
                         name="format",
                         run=Whole(run=seen),
-                        parallel=True,
+                        jobs=JobAllocation.SHARED,
                         checkers=FrozenList(),
                     ),
                 ),
@@ -1306,7 +1309,9 @@ def test_exact_mutation_reconsiders_each_function_on_a_repeat_run(
 
     mutation = Check(
         name="mutation",
-        run=PerDefinition(run=measure, exact_mutations=True),
+        run=PerDefinition(
+            run=measure, mutation_selection=MutationPrecision.EXACT
+        ),
         checkers=FrozenList(),
         units=Units(
             grain=PerMutant(
@@ -1414,7 +1419,7 @@ def test_a_mutation_measure_past_its_budget_stays_unrecorded(
                 files=Matching(wanted=lambda path: path == "lib.py"),
             ),
         ),
-        measure=True,
+        timing=Timing.REPORT,
     )
     found = run_fake(work, fake=(mutation,), selection=MUTATE, ceiling=ceiling)
     assert found.statuses() == (

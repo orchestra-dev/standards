@@ -1,4 +1,5 @@
 from dataclasses import field
+from enum import Enum, auto
 from typing import Final, Protocol, assert_never, final
 lazy from collections.abc import Callable
 lazy from pathlib import PurePosixPath
@@ -117,10 +118,15 @@ class PerFile:
     files: SubjectFiles = field(default_factory=LanguageFiles)
 
 
+class PartScope(Enum):
+    PART = auto()
+    WHOLE = auto()
+
+
 @final
 @record
 class PerPart:
-    whole: bool = False
+    scope: PartScope = PartScope.PART
     paths: FrozenList[PurePosixPath] = field(default_factory=FrozenList)
     reads: FrozenList[PurePosixPath] = field(default_factory=FrozenList)
 
@@ -175,7 +181,7 @@ class Units:
 
 
 PART: Final = Units()
-WHOLE: Final = Units(grain=PerPart(whole=True))
+WHOLE: Final = Units(grain=PerPart(scope=PartScope.WHOLE))
 EXCEPTED: Final = nearest(EXCEPTIONS, "exception")
 
 

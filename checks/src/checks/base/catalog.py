@@ -1,5 +1,6 @@
 import re
 from dataclasses import field
+from enum import Enum, auto
 from pathlib import PurePosixPath
 from re import DOTALL, Pattern
 from typing import Final, Protocol, final
@@ -37,12 +38,17 @@ NAMING: Final = FrozenOrderedSet((RULES, UNUSED))
 KNIP_PATTERN: Final = re.compile(r"[*+\\(|{^$]")
 
 
+class ExceptionPolicy(Enum):
+    ALLOW = auto()
+    FORBID = auto()
+
+
 @final
 @record
 class Rule:
     kind: str
     statement: str
-    exceptable: bool = True
+    exceptions: ExceptionPolicy = ExceptionPolicy.ALLOW
 
     def accepts(self, rule: str) -> bool:
         return rule == self.kind
@@ -54,7 +60,7 @@ class Family:
     kind: str
     statement: str
     pattern: Pattern[str]
-    exceptable: bool = True
+    exceptions: ExceptionPolicy = ExceptionPolicy.ALLOW
 
     def accepts(self, rule: str) -> bool:
         return self.pattern.fullmatch(rule) is not None
@@ -103,7 +109,7 @@ CORE: Final[FrozenList[Entry]] = FrozenList((
             "A repository keeps only its few Markdown files, each within"
             " budget, and its agent skills' files under .agents/skills."
         ),
-        exceptable=False,
+        exceptions=ExceptionPolicy.FORBID,
     ),
     Family(
         kind="workflows",
@@ -138,7 +144,7 @@ class Catalog:
 
     def exceptable(self, rule: str) -> bool:
         found = self.entry(rule)
-        return found is not None and found.exceptable
+        return found is not None and found.exceptions is ExceptionPolicy.ALLOW
 
 
 def catalog(

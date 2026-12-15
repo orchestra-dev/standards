@@ -1,3 +1,4 @@
+from enum import Enum, auto
 from re import escape, search
 from typing import Final, final
 lazy from collections.abc import Mapping, Sequence
@@ -72,14 +73,19 @@ def mismatch(
     )
 
 
+class CachePlatform(Enum):
+    WINDOWS = auto()
+    POSIX = auto()
+
+
 def cache_parts(
     variables: Mapping[str, str],
     *,
     home: str,
-    windows: bool,
+    platform: CachePlatform,
 ) -> FrozenList[str]:
     local = variables.get("LOCALAPPDATA")
-    if local and windows:
+    if local and platform is CachePlatform.WINDOWS:
         return FrozenList((local, "standards"))
     xdg = variables.get("XDG_CACHE_HOME")
     return FrozenList(

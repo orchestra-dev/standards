@@ -1,5 +1,6 @@
 import re
 from dataclasses import field
+from enum import Enum, auto
 from functools import partial
 from itertools import chain
 from pathlib import PurePosixPath
@@ -14,7 +15,7 @@ from std.result import Err, Result
 from std.schema import Malformed
 
 from checks.base.pins import PinName, is_pin
-from checks.plan.units import PerPart, Units
+from checks.plan.units import PartScope, PerPart, Units
 lazy from checks.base.pins import Pins
 
 CHECKS_TOML: Final = "checks.toml"
@@ -349,7 +350,7 @@ def argv(check: CommandCheck, *, pins: Pins) -> FrozenList[str]:
 def units_of(check: CommandCheck) -> Units:
     return Units(
         grain=PerPart(
-            whole=bool(check.reads),
+            scope=PartScope.WHOLE if check.reads else PartScope.PART,
             paths=check.paths,
             reads=check.reads,
         ),
@@ -357,5 +358,12 @@ def units_of(check: CommandCheck) -> Units:
     )
 
 
-def nameable(packages: Sequence[str], *, named: bool) -> FrozenList[str] | None:
-    return FrozenList(packages) if named else None
+class CommandCheckScope(Enum):
+    PROJECT = auto()
+    PACKAGES = auto()
+
+
+def nameable(
+    packages: Sequence[str], *, scope: CommandCheckScope
+) -> FrozenList[str] | None:
+    return FrozenList(packages) if scope is CommandCheckScope.PACKAGES else None

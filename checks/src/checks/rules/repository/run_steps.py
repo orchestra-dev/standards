@@ -1,5 +1,6 @@
 import re
 from dataclasses import field
+from enum import Enum, auto
 from itertools import takewhile
 from pathlib import PurePosixPath
 from typing import Final, final
@@ -56,11 +57,16 @@ class WorkflowStep:
     shell: str | None = None
 
 
+class LiteralCondition(Enum):
+    ENABLED = auto()
+    DISABLED = auto()
+
+
 @final
 @record
 class WorkflowJob:
     name: str | None = None
-    condition: str | bool | None = None
+    condition: str | LiteralCondition | None = None
     shell: str | None = None
     steps: FrozenList[WorkflowStep] = field(default_factory=FrozenList)
 

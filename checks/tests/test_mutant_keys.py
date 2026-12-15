@@ -30,6 +30,7 @@ from checks.base.git_index import Entry, Snapshot
 from checks.base.mutation import KilledBy
 from checks.base.values import Finding
 from checks.runtime.mutation import (
+    KeyCoverage,
     covered_keys,
     indexed_tests,
     observed_fate,
@@ -85,8 +86,8 @@ def test_membership_uses_only_current_killers_and_changes_the_survivor_key() -> 
         execution="stable profile",
         part=part,
     )
-    assert one.complete
-    assert two.complete
+    assert one.coverage is KeyCoverage.COMPLETE
+    assert two.coverage is KeyCoverage.COMPLETE
     assert one.keyed.full != two.keyed.full
     assert FrozenList(one.keyed.kills) == (first,)
     assert FrozenList(two.keyed.kills) == (second,)

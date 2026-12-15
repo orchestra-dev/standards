@@ -9,6 +9,7 @@ from std.record import record
 from std.result import Err, Ok, Result
 from std.schema import Malformed
 
+from checks.plan.command_checks import CommandCheckScope
 lazy from checks.base.comments import Source
 lazy from checks.base.exceptions import ExceptedSources, Issue, RuleId
 lazy from checks.base.guidance import Guided
@@ -131,7 +132,7 @@ class Package:
     toolchain: Callable[[Context], str]
     packages: Callable[[Context], FrozenList[str]] = lambda _: FrozenList()
     unready: Unready = always_ready
-    command_check_packages: bool = False
+    command_check_scope: CommandCheckScope = CommandCheckScope.PROJECT
     teaching: Callable[[str], Teaching] = untaught
     cores: Cores = coreless
     formatter: Formatter | None = None

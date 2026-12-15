@@ -1,7 +1,7 @@
 from dataclasses import replace
 from os import fsdecode, fsencode
 from pathlib import Path
-from typing import Final, final
+from typing import Final, Literal, final
 lazy from collections.abc import Sequence
 
 import pytest
@@ -135,13 +135,13 @@ def write(
     path: Path,
     content: str | bytes,
     *,
-    executable: bool = False,
+    mode: int = 0o644,
 ) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     _ = path.write_bytes(
         content.encode() if isinstance(content, str) else content,
     )
-    path.chmod(0o755 if executable else 0o644)
+    path.chmod(mode)
 
 
 def committed(root: Path) -> None:
@@ -154,7 +154,7 @@ def committed(root: Path) -> None:
     write(root / "staged.txt", "first\n")
     write(root / "mode.sh", SCRIPT)
     write(root / "plain", SCRIPT)
-    write(root / "run.sh", SCRIPT, executable=True)
+    write(root / "run.sh", SCRIPT, mode=0o755)
     write(root / "late.txt", "the shebang is not first\n#!/bin/sh\n")
     write(root / "project/pyproject.toml", "[project]\n")
     write(root / "project/src/app.py", "VALUE = 1\n")
@@ -180,7 +180,7 @@ def dirtied(root: Path) -> None:
     write(root / "binary.bin", bytes(range(256)))
     write(root / "project/new.py", "VALUE = 3\n")
     write(root / "project/tool", SCRIPT)
-    write(root / "fresh/deep/script", SCRIPT, executable=True)
+    write(root / "fresh/deep/script", SCRIPT, mode=0o755)
     write(root / "scratch.log", "ignored\n")
     write(root / "build/out.o", "ignored\n")
     (root / "empty").mkdir()
@@ -243,7 +243,7 @@ def assert_agrees_with_git(
     oracle: Oracle,
     directory: Path,
     *,
-    file_modes: bool = True,
+    mode_config: Literal["true", "false"] = "true",
 ) -> Snapshot:
     taken = taken_in(directory)
     top = taken.root
@@ -262,7 +262,7 @@ def assert_agrees_with_git(
         "--",
         ".",
     )
-    assert file_modes == tracks_modes(top)
+    assert (mode_config == "true") == tracks_modes(top)
     assert ok(scripts(top, among=taken.index)) == shebangs(
         output(top, *GREP).decode(),
     )
@@ -420,7 +420,7 @@ def test_a_folder_whose_git_entry_is_no_repository_is_staged_as_files(
     root: Path,
 ) -> None:
     write(root / "moved/.git", "gitdir: /nonexistent/place\n")
-    write(root / "moved/tool", SCRIPT, executable=True)
+    write(root / "moved/tool", SCRIPT, mode=0o755)
     write(root / "moved/deep/kept.txt", "kept\n")
     write(root / "moved/deep/scratch.log", "ignored\n")
     (root / "hollow/.git").mkdir(parents=True)
@@ -470,7 +470,7 @@ def test_without_file_modes_a_changed_mode_is_not_staged(
     root: Path,
 ) -> None:
     _ = git(root, "config", "core.fileMode", "false")
-    taken = assert_agrees_with_git(oracle, root, file_modes=False)
+    taken = assert_agrees_with_git(oracle, root, mode_config="false")
     assert at(taken.worktree, "mode.sh").mode == "100644"
 
 
