@@ -908,6 +908,25 @@ def test_only_the_runtime_role_skips_the_collections_import_rule(
     )
 
 
+def test_rules_check_a_named_exception_after_scanning_its_files(
+    root: Path,
+) -> None:
+    write(
+        root,
+        files=FrozenOrderedDict.of({
+            "a.py": "",
+            "b.py": "",
+            "exceptions.toml": entry("*.py", rule="accept-abstract")
+            + 'names = ["vendor_callback"]\n',
+        }),
+    )
+    track(root / "exceptions.toml")
+    given = faked(root, Fake())
+    assert ran(given, "rules", selected=("a.py",)) == Verdict(status=Passed())
+    (stale,) = ran(given, "rules").findings
+    assert "vendor_callback" in stale.message
+
+
 def test_the_rules_fix_rewrites_each_file_no_exception_covers(
     root: Path,
 ) -> None:

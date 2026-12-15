@@ -1422,7 +1422,7 @@ def scanned(
             context,
             report=report,
             files=chosen,
-            owned=FrozenList(FrozenOrderedSet(map(package_of, files))),
+            all_files=files,
             role=role.value,
         ),
     )
@@ -1455,7 +1455,7 @@ def banned_judged(
     *,
     report: str,
     files: ReadableSequence[str],
-    owned: Iterable[str],
+    all_files: ReadableSequence[str],
     role: pyproject.ProjectRole | None,
 ) -> Result[Outcome, Malformed]:
     declared = declared_exceptions(context.project)
@@ -1494,8 +1494,16 @@ def banned_judged(
             FrozenList(chosen),
             sources=sources,
             exceptions=declared.value,
-            standard=FrozenList((*STANDARD_MODULES, *owned)),
-            role=role,
+            standard=FrozenList((
+                *STANDARD_MODULES,
+                *FrozenOrderedSet(map(package_of, all_files)),
+            )),
+            scope=banned.RuleScope(
+                role=role,
+                unchecked=FrozenList(
+                    path for path in all_files if path not in sources
+                ),
+            ),
         ),
     )
 

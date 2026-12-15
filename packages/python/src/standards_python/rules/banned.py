@@ -1,9 +1,11 @@
 from dataclasses import replace
+from typing import Final, final
 lazy from collections.abc import Iterable
 
 from checks.base import ast_grep, stale
 from checks.base.exceptions import RULES, Exceptions
 from std.collections import FrozenList, OrderedMapping, OrderedSequence
+from std.record import record
 lazy from checks.base.values import Outcome
 
 from standards_python.rules.catalog import (
@@ -13,6 +15,7 @@ from standards_python.rules.catalog import (
 from standards_python.rules.hook_bases import from_own_package
 from standards_python.rules.module_reach import import_findings
 from standards_python.rules.source import (
+    NO_PATHS,
     Finding,
     concluded,
     excepted,
@@ -32,13 +35,23 @@ def finding(match: ast_grep.Match) -> Finding:
     )
 
 
+@final
+@record
+class RuleScope:
+    role: ProjectRole | None = None
+    unchecked: FrozenList[str] = NO_PATHS
+
+
+FULL_PROJECT: Final = RuleScope()
+
+
 def run(
     matched: OrderedSequence[ast_grep.Match],
     *,
     sources: OrderedMapping[str, str],
     exceptions: Exceptions,
     standard: Iterable[str],
-    role: ProjectRole | None = None,
+    scope: RuleScope = FULL_PROJECT,
 ) -> Outcome:
     files = FrozenList(sources)
     imports = import_findings(sources, standard=standard)
@@ -50,7 +63,7 @@ def run(
         *(
             (path, judged)
             for path, judged in imports
-            if role != "runtime" or judged.scope != NO_COLLECTIONS_MODULE
+            if scope.role != "runtime" or judged.scope != NO_COLLECTIONS_MODULE
         ),
     ))
     evidence = FrozenList(
@@ -74,10 +87,12 @@ def run(
                     for entry in exceptions.entries
                     if entry.rule not in SYMBOL_RULE_IDS
                     and (
-                        role != "runtime" or entry.rule != NO_COLLECTIONS_MODULE
+                        scope.role != "runtime"
+                        or entry.rule != NO_COLLECTIONS_MODULE
                     )
                 ),
             ),
             found=evidence,
+            unchecked=scope.unchecked,
         ),
     )
