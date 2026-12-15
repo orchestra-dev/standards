@@ -101,7 +101,7 @@ def ok[T, E](result: Result[T, E]) -> T:
 
 
 PINS: Final = ok(read_pins(STANDARDS))
-LANGUAGES: Final = files_of(languages())
+LANGUAGES: Final = FrozenOrderedDict(files_of(languages()))
 NO_REPOSITORY: Final = Err(GitFailure(message="no Git repository at /outside"))
 
 
