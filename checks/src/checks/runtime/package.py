@@ -114,12 +114,12 @@ class Formatter:
     configs: FrozenList[str]
     format: Formats
 
-    def _bindings(self) -> tuple[object, ...]:
-        return (
+    def _bindings(self) -> FrozenList[object]:
+        return FrozenList((
             self.pin,
             self.configs,
             self.format,
-        )
+        ))
 
     @override
     def __eq__(self, other: object) -> bool:
@@ -155,8 +155,8 @@ class Package:
     cores: Cores = coreless
     formatter: Formatter | None = None
 
-    def _bindings(self) -> tuple[object, ...]:
-        return (
+    def _bindings(self) -> FrozenList[object]:
+        return FrozenList((
             self.language,
             self.files,
             self.tools,
@@ -168,7 +168,7 @@ class Package:
             self.teaching,
             self.cores,
             self.formatter,
-        )
+        ))
 
     @override
     def __eq__(self, other: object) -> bool:

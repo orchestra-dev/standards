@@ -1,5 +1,11 @@
 from typing import Final
 
+from standards_testkit.declarations import declared_schema_names
+from standards_testkit.helpers import entry, ok
+from std.collections import FrozenList, FrozenOrderedDict
+from std.result import Err, Ok
+from std.schema import Malformed
+
 import checks.base
 import checks.plan
 import checks.rules.repository
@@ -12,14 +18,8 @@ from checks.base.package_json import PACKAGE_MANIFEST
 from checks.base.schema import JSON_TABLE, Wanted, decoded, recorded, sought
 from checks.runtime import schemas
 from checks.runtime.schemas import DECODERS, decode
-from standards_testkit.declarations import declared_schema_names
-from standards_testkit.helpers import entry, ok
-from std.collections import FrozenList, FrozenOrderedDict
-from std.result import Err, Ok
-from std.schema import Malformed
-lazy from checks.base.schema import Records
-
 from tests.texts import glob, known, staged
+lazy from checks.base.schema import Records
 
 CORE: Final = (checks.base, checks.plan, checks.rules.repository)
 TABLE: Final = '{"a": 1}'
@@ -76,11 +76,11 @@ def test_staged_json_tables_freeze_nested_arrays_and_objects() -> None:
         )
     )
     assert type(staged_table) is FrozenOrderedDict
-    nested = staged_table["nested"]
+    nested = staged_table.get("nested")
     assert isinstance(nested, FrozenList)
     child, flag, empty = nested
     assert isinstance(child, FrozenOrderedDict)
-    assert child["answer"] == 42
+    assert child.get("answer") == 42
     assert flag is True
     assert empty is None
 

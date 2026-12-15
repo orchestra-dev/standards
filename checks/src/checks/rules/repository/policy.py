@@ -80,14 +80,14 @@ class Policy:
     )
     ignored: FrozenList[str] = field(default_factory=FrozenList)
 
-    def _values(self) -> tuple[object, ...]:
-        return (
+    def _values(self) -> FrozenList[object]:
+        return FrozenList((
             self.configuration,
             self.standards,
             self.files,
             self.resolved,
             self.ignored,
-        )
+        ))
 
     @override
     def __eq__(self, other: object) -> bool:
