@@ -26,8 +26,8 @@ from std.collections import (
     FrozenOrderedSet,
 )
 from std.record import stateful
-lazy from std.collections import OrderedSequence
 from std.result import Ok
+lazy from std.collections import OrderedSequence
 
 from standards_python.rules.catalog import DIRECT_IO
 from standards_python.rules.data_index import (
