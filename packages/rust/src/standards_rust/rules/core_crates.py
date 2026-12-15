@@ -17,6 +17,7 @@ from std.schema import Malformed
 lazy from checks.base.collections import ReadableMapping, ReadableSequence
 lazy from checks.base.exceptions import Exceptions
 lazy from checks.base.schema import Records
+lazy from std.collections import OrderedSequence
 
 from standards_rust.rules.api import Finding
 from standards_rust.rules.cargo import (
@@ -76,7 +77,7 @@ GUIDANCE: Final = FrozenOrderedDict.of({
 })
 
 
-def libraries(metadata: CargoMetadata) -> FrozenList[Library]:
+def libraries(metadata: CargoMetadata) -> OrderedSequence[Library]:
     return FrozenList(
         library
         for package in core_packages(metadata.packages)
@@ -88,18 +89,14 @@ def core_files(
     found: ReadableSequence[Library],
     *,
     files: Iterable[str],
-) -> FrozenList[str]:
-    return FrozenList(
+) -> Iterator[str]:
+    return (
         file for file in files if any(library.holds(file) for library in found)
     )
 
 
-def code_lines(source: str) -> FrozenList[str]:
-    return FrozenList(
-        code.strip()
-        for line in source.splitlines()
-        for code, _, _ in (line.partition("//"),)
-    )
+def code_lines(source: str) -> Iterator[str]:
+    return (line.partition("//")[0].strip() for line in source.splitlines())
 
 
 def std_findings(path: str, *, source: str) -> Iterator[Finding]:

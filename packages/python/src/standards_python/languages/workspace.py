@@ -1,7 +1,7 @@
 from os.path import relpath
 from pathlib import Path, PurePosixPath
 from typing import Final
-lazy from collections.abc import Iterable
+lazy from collections.abc import Iterable, Iterator
 
 from checks.languages.judging import texts
 from checks.plan.units import At, Config, item_path, setting_path
@@ -142,7 +142,7 @@ def git_pins(context: Context) -> Result[FrozenList[GitPin], Malformed]:
     text = lock.read_text(encoding="utf-8") if lock.is_file() else ""
     pins = decode_lock(text).failing_as(lambda error: error.at(str(lock)))
     if isinstance(pins, Err):
-        return pins
+        return Err(pins.error)
     found = FrozenOrderedDict((pin.name, pin) for pin in pins.value)
     for name in names:
         if name not in found:
@@ -241,14 +241,14 @@ def pure(
     )
 
 
-def shared_sources(context: Context) -> FrozenList[Config]:
+def shared_sources(context: Context) -> Iterator[Config]:
     snapshot = context.snapshot
     top = shared_root(context)
     if isinstance(snapshot, Err) or top is None:
-        return FrozenList()
+        return iter(())
     root = Path(snapshot.value.root).resolve()
     shared = repo_path(Path(top, PYPROJECT), root=root)
-    return FrozenList(
+    return (
         Config(file=At(path=found), under=UV_SOURCES)
         for found in (shared,)
         if found is not None

@@ -7,6 +7,7 @@ from checks.runtime.payloads import RuleDefinition, RuleMatcher
 from standards_testkit.helpers import STANDARDS, ok
 from std.collections import FrozenList, FrozenOrderedSet
 from tree_sitter import Language
+lazy from std.collections import OrderedSequence, OrderedSet
 
 RULES: Final = STANDARDS / "packages/rust/config/rules/rules"
 BARE: Final = FrozenOrderedSet(("kind",))
@@ -165,7 +166,7 @@ def grammar_kinds() -> FrozenOrderedSet[str]:
     return FrozenOrderedSet(sorted(kind for kind in named if kind is not None))
 
 
-def matchers() -> FrozenList[RuleMatcher]:
+def matchers() -> OrderedSequence[RuleMatcher]:
     return FrozenList(
         ok(decode_yaml(path.read_text(), RuleDefinition)).get("rule")
         for path in sorted(RULES.glob("*.yml"))
@@ -186,7 +187,7 @@ def kinds_banned_outright(matcher: RuleMatcher) -> Iterator[str]:
             yield from kinds_banned_outright(nested)
 
 
-def denied() -> FrozenOrderedSet[str]:
+def denied() -> OrderedSet[str]:
     classified = FrozenOrderedSet((*ALLOWED, *PARTS, *COMMENTS))
     return FrozenOrderedSet(
         kind

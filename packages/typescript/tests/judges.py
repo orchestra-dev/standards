@@ -59,7 +59,7 @@ def audit(case: Case, report: str, scope: str) -> Audit:
 
 def lint_audit(case: Case, project: Project) -> Result[Outcome, Malformed]:
     exceptions = excepted(project)
-    if not staleness.globs("lint", exceptions=exceptions):
+    if next(staleness.globs("lint", exceptions=exceptions), None) is None:
         return Ok(Outcome())
     imported = "oxlint-audit-imports.json" in case.recorded
     rules = case.recorded.get("oxlint-rules.json")
@@ -104,7 +104,7 @@ def unused(case: Case, _: Project) -> Result[Outcome, Malformed]:
 
 def knip_audit(case: Case, project: Project) -> Result[Outcome, Malformed]:
     exceptions = excepted(project)
-    if not staleness.globs(UNUSED, exceptions=exceptions):
+    if next(staleness.globs(UNUSED, exceptions=exceptions), None) is None:
         return Ok(Outcome())
     return staleness.knip(
         FrozenList(
@@ -144,14 +144,14 @@ def scanned(case: Case, project: Project) -> Result[Outcome, Malformed]:
 def formatted(case: Case, _: Project) -> Result[Outcome, Malformed]:
     found = output(case, "oxfmt.txt")
     lines = FrozenList(found.output.splitlines())
-    findings = tool_output.unformatted(lines)
+    findings = FrozenList(tool_output.unformatted(lines))
     return Ok(Outcome(lines=lines, status=found.status, findings=findings))
 
 
 def typed(case: Case, _: Project) -> Result[Outcome, Malformed]:
     found = output(case, "effect-tsgo.txt")
     lines = FrozenList(found.output.splitlines())
-    findings = tool_output.compiled(lines)
+    findings = FrozenList(tool_output.compiled(lines))
     return Ok(Outcome(lines=lines, status=found.status, findings=findings))
 
 

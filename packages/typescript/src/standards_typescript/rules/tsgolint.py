@@ -2,6 +2,7 @@ from enum import StrEnum, auto
 from json import dumps
 from pathlib import PurePosixPath
 from typing import final
+lazy from collections.abc import Iterator
 
 from checks.base.values import Outcome, absolute, listing, normalized
 from std.collections import (
@@ -197,8 +198,8 @@ def declared_roots(given: Overlay) -> Result[FrozenList[str], Malformed]:
 
 def documents(
     scopes: ReadableSequence[Scope],
-) -> FrozenList[FrozenOrderedDict[str, object]]:
-    return FrozenList(scope.document() for scope in scopes)
+) -> Iterator[FrozenOrderedDict[str, object]]:
+    return (scope.document() for scope in scopes)
 
 
 def scoped_payloads(
@@ -217,7 +218,7 @@ def scoped_payloads(
         (
             FrozenOrderedDict.of({
                 **payload.document,
-                "configs": documents(other),
+                "configs": FrozenList(documents(other)),
                 "source_overrides": overrides,
             }),
         )
@@ -231,7 +232,7 @@ def scoped_payloads(
         return Err(files.error)
     scoped = FrozenOrderedDict[str, object]((
         *(payload.document).items(),
-        ("configs", documents(root)),
+        ("configs", FrozenList(documents(root))),
         (
             "source_overrides",
             FrozenOrderedDict.of({

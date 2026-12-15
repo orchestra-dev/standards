@@ -11,6 +11,7 @@ from standards_testkit.shells import checked, real
 from std.collections import FrozenList, FrozenOrderedDict
 from std.record import record
 lazy from checks.base.collections import ReadableSequence
+lazy from std.collections import OrderedSequence
 
 
 @final
@@ -378,7 +379,9 @@ def laid(project: Path) -> Path:
 
 
 @pytest.fixture(scope="module")
-def crate_findings(tmp_path_factory: pytest.TempPathFactory) -> FrozenList[str]:
+def crate_findings(
+    tmp_path_factory: pytest.TempPathFactory,
+) -> OrderedSequence[str]:
     project = laid(tmp_path_factory.mktemp("cases") / "project")
     git(project, "init", "-q")
     git(project, "add", "-A")

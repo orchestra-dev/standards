@@ -299,8 +299,8 @@ def public_wanted(
     sources: Iterable[str | None],
     *,
     records: Records,
-) -> FrozenList[Wanted]:
-    return FrozenList(
+) -> Iterator[Wanted]:
+    return (
         wanted
         for source in sources
         for wanted in source_wanted(source, records=records)

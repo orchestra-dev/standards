@@ -8,7 +8,11 @@ from urllib.parse import quote
 from checks.base.exceptions import ExceptionEntry, Exceptions
 from checks.base.schema import EMPTY_MAPPING, Schema
 from checks.base.values import Outcome, absolute
-from std.collections import FrozenList, FrozenOrderedDict
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    OrderedSequence,
+)
 from std.record import record
 from std.result import Err, Ok, Result, collected
 from std.schema import JsonValue, Malformed
@@ -95,7 +99,7 @@ class OxlintSetup:
     files: FrozenList[PurePosixPath] = field(default_factory=FrozenList)
     analysis: OxlintAnalysis = OxlintAnalysis.TYPE_AWARE
 
-    def scripts(self) -> FrozenList[str]:
+    def scripts(self) -> OrderedSequence[str]:
         return FrozenList(file.as_posix() for file in self.files)
 
     def imports(self) -> str:
@@ -151,7 +155,7 @@ def oxlint_config(
     if isinstance(found, Err):
         return Err(found.error)
     placed = found.value
-    if issues := layering.layer_issues(placed.unknown):
+    if issues := FrozenList(layering.layer_issues(placed.unknown)):
         return Ok(Outcome(lines=issues, status=1))
     overrides = layering.shell_overrides(placed.placements) + "".join(
         oxlint_override(entry) for entry in applied.entries

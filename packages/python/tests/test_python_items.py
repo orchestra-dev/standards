@@ -37,12 +37,14 @@ def test_a_decorator_s_finding_is_named_by_the_function_it_decorates(
     })
     rules = ("list-map-filter",)
     assert (
-        reported_findings(
-            "python",
-            root=tmp_path / "project",
-            files=files,
-            rules=rules,
-            tools=SUBPROCESSES,
+        FrozenList(
+            reported_findings(
+                "python",
+                root=tmp_path / "project",
+                files=files,
+                rules=rules,
+                tools=SUBPROCESSES,
+            )
         )
         == ()
     )

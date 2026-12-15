@@ -3,7 +3,7 @@ import sys
 from os import defpath
 from pathlib import Path, PurePosixPath
 from typing import Final
-lazy from collections.abc import Callable
+lazy from collections.abc import Callable, Iterator
 
 from checks.base.exceptions import EXCEPTIONS
 from checks.base.values import Verdict
@@ -146,10 +146,10 @@ def reported_findings(
     files: ReadableMapping[str, str],
     rules: Membership[str],
     tools: Tools,
-) -> FrozenList[str]:
+) -> Iterator[str]:
     project = tracked_project(root, files=files)
     verdict = checked(language, check="rules", given=real(project, tools=tools))
-    return FrozenList(
+    return (
         f"{found.path}:{found.line}: {found.rule}"
         for found in verdict.findings
         if found.rule in rules or found.path == PurePosixPath(EXCEPTIONS)

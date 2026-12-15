@@ -213,7 +213,10 @@ def test_appending_keeps_what_the_file_held(tmp_path: Path) -> None:
 
 def test_a_fake_run_tells_each_check_and_records_the_passes(work: Path) -> None:
     found = run_fake(work, fake=(check("lint"), check("bad", command=FAIL)))
-    assert found.statuses() == (("lint", ".", "passed"), ("bad", ".", "failed"))
+    assert FrozenList(found.statuses()) == (
+        ("lint", ".", "passed"),
+        ("bad", ".", "failed"),
+    )
     (lint,) = found.of("lint")
     assert lint.logged is not None
     assert lint.logged.log == str(work / "logs/lint.log")
@@ -236,11 +239,11 @@ def test_a_fake_run_takes_a_language_a_selection_and_the_environment(
         ceiling=3600,
         environment=FrozenOrderedDict.of({"EXTRA": "given"}),
     )
-    assert found.statuses() == (("lint", ".", "passed"),)
+    assert FrozenList(found.statuses()) == (("lint", ".", "passed"),)
     assert read(work / "logs/lint.log") == "pass\n/usr/bin\ngiven\n"
     assert recorded(work) == ("passed",)
     again = run_fake(work, fake=fake, selection=Selection(mode="verify"))
-    assert again.statuses() == (("lint", ".", "recorded"),)
+    assert FrozenList(again.statuses()) == (("lint", ".", "recorded"),)
 
 
 def test_checks_run_over_the_project() -> None:
@@ -267,4 +270,4 @@ def test_a_run_told_on_stderr_names_each_check_without_a_pass(
         fake=(check("lint"),),
         selection=Selection(mode="verify"),
     )
-    assert found.missing() == ("python lint",)
+    assert FrozenList(found.missing()) == ("python lint",)

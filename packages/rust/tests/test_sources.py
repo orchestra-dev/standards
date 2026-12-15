@@ -1,5 +1,7 @@
 from enum import Enum
 
+lazy from collections.abc import Iterator
+
 import pytest
 from checks.base.comments import Attribute, Comment
 from checks.rules.repository.policy import is_source
@@ -159,9 +161,9 @@ def test_a_node_of_an_edited_tree_has_no_text() -> None:
     assert not node_text(tree.root_node)
 
 
-def attribute_items(text: str) -> FrozenList[Node]:
+def attribute_items(text: str) -> Iterator[Node]:
     root = Parser(RUST).parse(text.encode()).root_node
-    return FrozenList(
+    return (
         node for node in named_children(root) if node.type == "attribute_item"
     )
 

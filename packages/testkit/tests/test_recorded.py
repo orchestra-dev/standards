@@ -9,7 +9,7 @@ from standards_testkit.recorded import (
     recording_of,
     untouched,
 )
-from std.collections import FrozenOrderedDict
+from std.collections import FrozenList, FrozenOrderedDict
 from std.result import Err, Ok
 lazy from checks.base.pins import PinName
 
@@ -39,7 +39,7 @@ def test_a_recording_is_encoded_as_sorted_indented_json() -> None:
 
 
 def test_a_word_is_named_by_the_file_after_its_option() -> None:
-    assert named(("--out=report.json", "/l/knip.json", 3)) == (
+    assert FrozenList(named(("--out=report.json", "/l/knip.json", 3))) == (
         "report.json",
         "knip.json",
     )

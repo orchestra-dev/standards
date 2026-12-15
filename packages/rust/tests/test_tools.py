@@ -1,4 +1,5 @@
 from typing import Final
+lazy from collections.abc import Iterator
 lazy from pathlib import Path
 
 from checks.plan.tools import Tool
@@ -60,11 +61,11 @@ def test_a_tool_without_a_declaration_is_installed_by_name() -> None:
 PROJECT: Final = STANDARDS.as_posix()
 
 
-def pins_checked(language: Language, project: str = PROJECT) -> FrozenList[str]:
+def pins_checked(language: Language, project: str = PROJECT) -> Iterator[str]:
     loaded = languages().get(language)
     assert loaded is not None
     declared = ok(ok(loaded()).tools(STANDARDS.as_posix(), project=project))
-    return FrozenList(tool.pin for tool in (*RUNTIME, *declared))
+    return (tool.pin for tool in (*RUNTIME, *declared))
 
 
 def test_every_declared_tool_names_a_pin_of_tools_env() -> None:
@@ -74,7 +75,7 @@ def test_every_declared_tool_names_a_pin_of_tools_env() -> None:
 
 
 def test_the_run_checks_the_pins_of_every_tool() -> None:
-    assert pins_checked("rust") == (
+    assert tuple(pins_checked("rust")) == (
         "UV",
         "PYTHON",
         "RUST",

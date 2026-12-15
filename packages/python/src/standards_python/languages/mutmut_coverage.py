@@ -1,7 +1,7 @@
 from hashlib import sha256
 from json import dumps
 from pathlib import Path
-lazy from collections.abc import Iterable
+lazy from collections.abc import Iterable, Iterator
 
 from checks.runtime.cache import cache_root
 from std.collections import FrozenList, FrozenOrderedDict
@@ -36,13 +36,13 @@ def cache_path(context: Context, *, unmutated: Iterable[str]) -> Path:
 
 def effective_coverage(
     context: Context, *, unmutated: Iterable[str]
-) -> FrozenOrderedDict[str, FrozenList[str]] | None:
+) -> Iterator[tuple[str, FrozenList[str]]] | None:
     return coverage_members(cache_path(context, unmutated=unmutated))
 
 
 def recorded_membership(
     context: Context, *, unmutated: Iterable[str]
-) -> FrozenOrderedDict[str, FrozenList[str]] | None:
+) -> Iterator[tuple[str, FrozenList[str]]] | None:
     return coverage_members(
         recorded_cache_path(cache_path(context, unmutated=unmutated))
     )
@@ -50,12 +50,12 @@ def recorded_membership(
 
 def coverage_members(
     path: Path,
-) -> FrozenOrderedDict[str, FrozenList[str]] | None:
+) -> Iterator[tuple[str, FrozenList[str]]] | None:
     match read_dynamic(path):
         case None:
             return None
         case data:
-            return FrozenOrderedDict(
+            return (
                 (name, FrozenList(tests))
                 for name, tests in data.get("tests").items()
             )
@@ -75,7 +75,12 @@ def mutation_coverage(
     document = Coverage(
         version=VERSION,
         tests=FrozenOrderedDict(
-            (name, recorded_priorities(work, name=name, recorded=recorded))
+            (
+                name,
+                FrozenList(
+                    recorded_priorities(work, name=name, recorded=recorded)
+                ),
+            )
             for name in work.selected
         ),
         native_cache=str(cache),
@@ -113,12 +118,12 @@ def recorded_manifest(
 
 def recorded_priorities(
     work: MutationWork, *, name: str, recorded: RecordedCoverage | None
-) -> FrozenList[tuple[str, int]]:
+) -> Iterator[tuple[str, int]]:
     candidates = work.plan.coverage.get(name, ())
     if recorded is None:
-        return FrozenList(candidates)
+        return iter(candidates)
     ranking = FrozenOrderedDict(candidates)
-    return FrozenList(
+    return (
         (test, priority)
         for test in recorded.tests.get(name, ())
         for priority, _ in (ranked(test, ranking=ranking),)

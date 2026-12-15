@@ -2,9 +2,9 @@ from pathlib import PurePath
 from typing import Final
 
 from checks.plan.selection import Selection
-
 from standards_testkit.contexts import LogsLocation, logs_of
 from standards_testkit.fakes import chosen, edited, path_of
+from std.collections import FrozenList
 
 WORK: Final = PurePath("/t/work")
 
@@ -22,8 +22,8 @@ def test_a_run_without_a_selection_runs_every_check() -> None:
 
 
 def test_only_edit_edits_its_arguments() -> None:
-    assert edited(("edit", "a.py", "b.py")) == ("a.py", "b.py")
-    assert edited(("pass", "a.py")) == ()
+    assert FrozenList(edited(("edit", "a.py", "b.py"))) == ("a.py", "b.py")
+    assert FrozenList(edited(("pass", "a.py"))) == ()
 
 
 def test_logs_sit_beside_the_project_or_above_it_unless_given() -> None:

@@ -18,6 +18,8 @@ from std.collections import (
     FrozenList,
     FrozenOrderedDict,
     FrozenOrderedSet,
+    OrderedMapping,
+    OrderedSequence,
     OrderedSet,
 )
 from tree_sitter import Language, Node, Parser
@@ -130,7 +132,7 @@ def method(node: SyntaxNode) -> tuple[str | None, SyntaxNode | None]:
     return None, None
 
 
-def arguments(node: SyntaxNode) -> FrozenList[SyntaxNode]:
+def arguments(node: SyntaxNode) -> OrderedSequence[SyntaxNode]:
     return FrozenList(
         argument
         for found in node.children_by_field_name("arguments")
@@ -291,7 +293,7 @@ def tag_issues(file: str, *, source: Source) -> Iterator[Issue]:
 
 def suppressed(
     parsed: ReadableMapping[str, Source],
-) -> FrozenOrderedDict[str, FrozenList[Comment]]:
+) -> OrderedMapping[str, FrozenList[Comment]]:
     return FrozenOrderedDict(
         (file, FrozenList(filter(is_suppression, source.comments)))
         for file, source in parsed.items()

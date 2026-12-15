@@ -5,7 +5,7 @@ from os import pathsep
 from pathlib import Path
 from shutil import copytree
 from typing import Final, Unpack, final
-lazy from collections.abc import Callable, Iterable
+lazy from collections.abc import Callable, Iterable, Iterator
 
 import pygit2
 from checks.base.globs import declared_globs
@@ -235,16 +235,15 @@ def calls(work: Path) -> FrozenList[str]:
 OUTCOMES: Final = "refs/notes/librarian-outcomes"
 
 
-def texts(tree: pygit2.Tree) -> FrozenList[str]:
-    return FrozenList(
-        text
-        for entry in tree
-        for text in (
-            texts(entry)
-            if isinstance(entry, pygit2.Tree)
-            else (entry.peel(pygit2.Blob).data.decode(),)
-        )
-    )
+def texts(tree: pygit2.Tree) -> Iterator[str]:
+    def walk_texts(folder: pygit2.Tree) -> Iterator[str]:
+        for entry in folder:
+            if isinstance(entry, pygit2.Tree):
+                yield from walk_texts(entry)
+            else:
+                yield entry.peel(pygit2.Blob).data.decode()
+
+    return iter(FrozenList(walk_texts(tree)))
 
 
 def kind_of(line: str) -> str:

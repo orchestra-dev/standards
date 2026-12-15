@@ -4,7 +4,7 @@ from os import fdopen
 from pathlib import Path, PurePosixPath
 from tempfile import mkdtemp, mkstemp
 from typing import Final, Protocol
-lazy from collections.abc import Iterable
+lazy from collections.abc import Iterable, Iterator
 
 from checks.base.exceptions import FLAKY
 from checks.base.git_index import listed
@@ -62,6 +62,7 @@ lazy from checks.base.exceptions import Exceptions
 lazy from checks.base.markup import XmlElement
 lazy from checks.base.schema import Wanted
 lazy from checks.plan.declaration import Context
+lazy from std.collections import OrderedMapping
 
 import standards_rust.rules.cargo
 from standards_rust.languages import profiles
@@ -336,17 +337,12 @@ def standard_unless(
     return FrozenList((Path(context.standards, CONFIG, name).as_posix(),))
 
 
-def lint_standards(context: Context) -> FrozenList[str]:
+def lint_standards(context: Context) -> Iterator[str]:
     manifest = decode_manifest(read(context.project, path=MANIFEST) or "")
     own = isinstance(manifest, Ok) and declares_lints(manifest.value)
     fragment = Path(context.standards, CONFIG, "Cargo.fragment.toml")
-    return FrozenList(
-        path.as_posix()
-        for path in (
-            *(() if own else (fragment,)),
-            Path(context.standards, CLIPPY_STANDARD),
-        )
-    )
+    clippy = Path(context.standards, CLIPPY_STANDARD)
+    return map(Path.as_posix, (clippy,) if own else (fragment, clippy))
 
 
 def lints(context: Context) -> Result[FrozenList[str], Malformed]:
@@ -723,7 +719,7 @@ def apis(
         check="api",
         judge=partial(api_of, context, built=built, completed=completed),
     )
-    undocumented = unfinished(statuses)
+    undocumented = FrozenList(unfinished(statuses))
     if not undocumented and isinstance(checked.status, Passed):
         return checked
     return batch_failed(
@@ -998,8 +994,8 @@ def unused_dependencies(context: Context) -> Verdict:
     return Verdict(status=Passed() if status == 0 else Failed())
 
 
-def analyzer_of(context: Context) -> FrozenList[str]:
-    return FrozenList(
+def analyzer_of(context: Context) -> Iterator[str]:
+    return (
         word.replace("cargo", "rust-analyzer") for word in cargo_of(context)
     )
 
@@ -1029,7 +1025,7 @@ def public_documents(
     context: Context,
     *,
     libraries: Iterable[str],
-) -> FrozenOrderedDict[str, int]:
+) -> OrderedMapping[str, int]:
     environ = environment(context)
     return FrozenOrderedDict(
         (
@@ -1195,16 +1191,10 @@ def core_scan(
     metadata = metadata_of(context)
     if isinstance(metadata, Err):
         return undecoded(context, check="rules", error=metadata.error)
+    libraries = core_crates.libraries(metadata.value)
     return Scan(
         config=Path(context.standards, RULES_CORE_CONFIG).as_posix(),
-        files=FrozenList(
-            map(
-                PurePosixPath,
-                core_crates.core_files(
-                    core_crates.libraries(metadata.value), files=files
-                ),
-            )
-        ),
+        files=FrozenList(map(PurePosixPath, core_crates.core_files(libraries, files=files))),
         item_matching=ItemMatching.UNNAMED,
     )
 
@@ -1284,7 +1274,7 @@ def checks(context: Context) -> FrozenList[Check]:
             checkers=checkers_of(linted),
             units=LINT,
             toolchain=Toolchain.PINNED,
-            shipped=lint_standards(context),
+            shipped=FrozenList(lint_standards(context)),
         ),
         *(
             rule_check(

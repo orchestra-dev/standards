@@ -30,6 +30,7 @@ lazy from checks.base.collections import (
 )
 lazy from checks.base.exceptions import Exceptions
 lazy from checks.base.sides import Side
+lazy from std.collections import OrderedMapping
 
 from standards_python.rules.catalog import PYTHON_CODE
 from standards_python.rules.dependencies import entry_loaded
@@ -120,8 +121,8 @@ def stores_private(node: Name) -> bool:
     return isinstance(node.ctx, Store) and private(node.id)
 
 
-def private_variables(path: str, *, text: str) -> FrozenList[Unused]:
-    return FrozenList(
+def private_variables(path: str, *, text: str) -> Iterator[Unused]:
+    return (
         Unused(
             path=PurePosixPath(path),
             line=node.lineno,
@@ -222,8 +223,8 @@ def unused_code(
     )
 
 
-def sided(paths: Iterable[str], *, side: Side) -> FrozenList[str]:
-    return FrozenList(
+def sided(paths: Iterable[str], *, side: Side) -> Iterator[str]:
+    return (
         posix(file) for file in paths if PYTHON_CODE.side(posix(file)) == side
     )
 
@@ -231,8 +232,8 @@ def sided(paths: Iterable[str], *, side: Side) -> FrozenList[str]:
 def read_from(
     sources: ReadableMapping[str, str],
     *,
-    paths: ReadableSequence[str],
-) -> FrozenOrderedDict[str, str]:
+    paths: Iterable[str],
+) -> OrderedMapping[str, str]:
     return FrozenOrderedDict(
         (normalized(path), text)
         for path in paths
@@ -247,8 +248,8 @@ def findings(
     sources: ReadableMapping[str, str],
     callers: ReadableSequence[str] = (),
     loaded: ReadableSequence[tuple[str, str]] = (),
-) -> FrozenList[str] | None:
-    checked = sided(paths, side=side)
+) -> Iterator[str] | None:
+    checked = FrozenList(sided(paths, side=side))
     scanned = read_from(sources, paths=(*checked, *callers))
     scan = scanned_all(scanned)
     if scan is None:
@@ -268,7 +269,7 @@ def findings(
         if side == "sources" and items
         else None
     )
-    return FrozenList(
+    return (
         report(item)
         + (TESTS_ONLY if tests and item.name in tests.used_names else "")
         for item in items
@@ -317,7 +318,7 @@ def swept(
             side=side,
             paths=FrozenList(map(PurePosixPath, paths)),
             report=report,
-            other=other,
+            other=FrozenList(other) if other is not None else None,
         ),
         texts=vulture_texts(
             read_from(sources, paths=paths), exceptions=excepted

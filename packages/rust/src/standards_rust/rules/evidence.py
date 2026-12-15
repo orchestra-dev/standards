@@ -2,7 +2,7 @@ from dataclasses import field
 from enum import Enum
 from pathlib import PurePosixPath
 from typing import Final, Literal, final
-lazy from collections.abc import Iterable
+lazy from collections.abc import Iterable, Iterator
 
 from checks.base.exceptions import FLAKY, Exceptions, RuleId
 from checks.base.guidance import Guided, Topic
@@ -88,8 +88,8 @@ def no_retry_needed(
     return matched <= finished and not (matched & retried)
 
 
-def junit_cases(report: XmlElement) -> FrozenList[tuple[str, XmlElement]]:
-    return FrozenList(
+def junit_cases(report: XmlElement) -> Iterator[tuple[str, XmlElement]]:
+    return (
         (suite.attribute("name"), case)
         for suite in report.children
         if suite.tag == "testsuite"
@@ -172,7 +172,7 @@ def flaky_run(
     )
     if isinstance(listed, Err):
         return Err(listed.error)
-    cases = junit_cases(report)
+    cases = FrozenList(junit_cases(report))
     finished = FrozenOrderedSet(
         (binary, case.attribute("name"))
         for binary, case in cases
@@ -278,9 +278,9 @@ def mutation_trials(
 
 def package_scores(
     trials: ReadableSequence[tuple[Mutant, str]],
-) -> FrozenOrderedDict[str, Tally]:
+) -> Iterator[tuple[str, Tally]]:
     packages = FrozenOrderedSet(item.package for item, _ in trials)
-    return FrozenOrderedDict(
+    return (
         (
             package,
             tallied(
@@ -298,7 +298,7 @@ def package_scores(
 
 def function_survivors(
     trials: Iterable[tuple[Mutant, Summary]],
-) -> FrozenOrderedDict[str, int]:
+) -> Iterator[tuple[str, int]]:
     named = FrozenList(
         (f"{item.file}::{item.function}", summary)
         for item, summary in trials
@@ -315,8 +315,7 @@ def function_survivors(
         )
         - timed_out
     )
-    counts = tally(name for name, summary in named if summary == "MissedMutant")
-    return FrozenOrderedDict((name, counts.get(name, 0)) for name in completed)
+    counts = tally(name for name, summary in named if summary == "MissedMutant"return ((name, counts.get(name, 0)) for name in completed)
 
 
 def mutation_run(ran: MutantsRun) -> Result[Outcome, Malformed]:
@@ -340,12 +339,12 @@ def mutation_run(ran: MutantsRun) -> Result[Outcome, Malformed]:
         )
     return Ok(
         Outcome(
-            survivors=function_survivors(trials),
+            survivors=FrozenOrderedDict(function_survivors(trials)),
             status=int(any(summary == "Timeout" for _, summary in trials)),
             lines=FrozenList((
                 *(
                     f"{package}: {tally.text()}"
-                    for package, tally in package_scores(trials).items()
+                    for package, tally in package_scores(trials)
                 ),
                 *(
                     f"{item.file}: {item.name}: missed"

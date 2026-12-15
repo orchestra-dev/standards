@@ -8,6 +8,7 @@ from std.record import record
 from std.result import Err, Ok, Result
 from std.schema import Malformed
 lazy from checks.base.collections import Membership, ReadableMapping
+lazy from std.collections import OrderedSet
 
 from standards_rust.rules.rust_paths import RustPath
 
@@ -110,7 +111,7 @@ def foreign(
 
 def foreign_methods(
     index: ReadableMapping[ItemId, DocumentedItem],
-) -> FrozenOrderedSet[ItemId]:
+) -> OrderedSet[ItemId]:
     local = FrozenOrderedSet(
         identifier for identifier, item in index.items() if item.crate_id == 0
     )

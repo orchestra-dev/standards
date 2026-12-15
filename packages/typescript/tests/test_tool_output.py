@@ -3,8 +3,6 @@ from typing import Final
 
 from checks.base.values import Finding, Outcome
 from standards_testkit.helpers import decode_json, ok
-from std.collections import FrozenList
-
 from standards_typescript.languages.typescript import (
     KnipFile,
     KnipItem,
@@ -23,6 +21,8 @@ from standards_typescript.rules.tool_output import (
     oxlint_line,
     unformatted,
 )
+from std.collections import FrozenList
+
 from tests.texts import knip, oxlint, refusal
 
 DIAGNOSTIC: Final = """{
@@ -57,7 +57,9 @@ def symbol(text: str) -> KnipItem:
 
 
 def test_unformatted_names_each_path_oxfmt_lists() -> None:
-    assert unformatted(("src/a.ts", "b c.ts", "", "src\\d.ts")) == FrozenList(
+    assert FrozenList(
+        unformatted(("src/a.ts", "b c.ts", "", "src\\d.ts"))
+    ) == FrozenList(
         Finding(
             rule="oxfmt",
             message="not formatted as oxfmt formats it; fix: run oxfmt on it",
@@ -68,12 +70,14 @@ def test_unformatted_names_each_path_oxfmt_lists() -> None:
 
 
 def test_compiled_reads_located_and_global_errors() -> None:
-    assert compiled((
-        "src/a.ts(4,7): error TS2322: Type 'x' is not assignable.",
-        "error TS5083: Cannot read file.",
-        "src/a.ts(4,7): warning TS1: no",
-        "  continued line",
-    )) == (
+    assert FrozenList(
+        compiled((
+            "src/a.ts(4,7): error TS2322: Type 'x' is not assignable.",
+            "error TS5083: Cannot read file.",
+            "src/a.ts(4,7): warning TS1: no",
+            "  continued line",
+        ))
+    ) == (
         Finding(
             rule="TS2322",
             message="Type 'x' is not assignable.",
@@ -148,7 +152,7 @@ def test_knip_symbols_are_named_with_their_namespace() -> None:
 
 def test_knip_findings_name_each_kind_of_a_row() -> None:
     row = knip_row(decode_json(ROW, schema=KnipFile))
-    assert knip_findings(row) == (
+    assert FrozenList(knip_findings(row)) == (
         Finding(
             rule="knip/exports",
             message="unused export `x`",

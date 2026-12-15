@@ -460,11 +460,9 @@ def stale_ruff(
     remaining = FrozenOrderedSet(
         ownership_findings(context, found=FrozenList(map(ruff_finding, scoped)))
     )
+    listing = logged_text(context, name="ruff-files")
     ran = RuffRun(
-        scanned=ruff_scanned(
-            logged_text(context, name="ruff-files"),
-            root=context.project,
-        ),
+        scanned=FrozenList(ruff_scanned(listing, root=context.project)),
         report=Ok(
             FrozenList(
                 item for item in scoped if ruff_finding(item) in remaining
@@ -1200,7 +1198,14 @@ def ready_mutations(
         context.project,
         definitions=definitions,
         plan_mutations=plan_mutations,
-        coverage=CoverageMembership(native=effective, recorded=recorded),
+        coverage=CoverageMembership(
+            native=FrozenOrderedDict(effective)
+            if effective is not None
+            else None,
+            recorded=FrozenOrderedDict(recorded)
+            if recorded is not None
+            else None,
+        ),
         execution=execution_stamp(context, excluded=unmutated),
     )
     if isinstance(prepared, Err):
@@ -1305,11 +1310,10 @@ def score_mutants(
     modules = FrozenList(
         FrozenOrderedSet(each.path.as_posix() for each in definitions)
     )
-    ran = MutmutRun(
-        metadata=reused(
-            module_metadata(context.project, modules=modules), work=work
-        ),
+    metadata = reused(
+        module_metadata(context.project, modules=modules), work=work
     )
+    ran = MutmutRun(metadata=FrozenOrderedDict.of(metadata))
     judged = judge_mutmut(ran, definitions=definitions)
     if isinstance(judged, Err):
         return undecoded(context, check="mutation", error=judged.error)
@@ -1326,7 +1330,9 @@ def score_mutants(
             )
     return replace(
         mutation_verdict(context, scores=judged.value),
-        duration_by_scope=measured_scopes(judged.value, run=ran, work=work),
+        duration_by_scope=FrozenOrderedDict(
+            measured_scopes(judged.value, run=ran, work=work)
+        ),
         unrun=FrozenOrderedDict(
             (each.definition.scope, Reason(text=unfinished.text()))
             for each in judged.value

@@ -35,13 +35,13 @@ def checker_lines(checker: Basedpyright) -> Iterator[str]:
         yield f"basedpyright checks in `{checker.type_checking_mode}` mode."
 
 
-def profiles(text: str) -> FrozenList[Profile]:
+def profiles(text: str) -> Iterator[Profile]:
     match decode_pyproject(text):
         case Ok(found):
             tools = found.tools
         case _:
-            return FrozenList()
-    return FrozenList(
+            return iter(())
+    return (
         profile
         for profile in (
             Profile(
@@ -74,7 +74,7 @@ def teaching(
             Path(home, config).as_posix() for config in core_configs
         ),
         guided=FrozenOrderedDict(guided.items()),
-        profiles=profiles(path.read_bytes().decode()),
+        profiles=FrozenList(profiles(path.read_bytes().decode())),
         sources=FrozenList((path.as_posix(),)),
     )
 

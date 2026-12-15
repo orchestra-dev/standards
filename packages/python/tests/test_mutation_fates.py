@@ -161,9 +161,8 @@ def test_observations_keep_confirmed_fates_and_leave_unknown_results_unrecorded(
             f"killers/{killer_filename(killed)}": node,
         }),
     )
-    ran = MutmutRun(
-        metadata=module_metadata(str(tmp_path), modules=("src/app.py",))
-    )
+    metadata = module_metadata(str(tmp_path), modules=("src/app.py",))
+    ran = MutmutRun(metadata=FrozenOrderedDict.of(metadata))
     assert mutation_observations(
         ran,
         definitions=(definition(),),
@@ -257,11 +256,10 @@ def test_filtered_mutants_run_no_test_and_type_kills_count_as_kills(
         )
     )
     assert work.selected == (kept,)
+    metadata = module_metadata(str(tmp_path), modules=("src/app.py",))
     scores = ok(
         judge_mutmut(
-            MutmutRun(
-                metadata=module_metadata(str(tmp_path), modules=("src/app.py",))
-            ),
+            MutmutRun(metadata=FrozenOrderedDict.of(metadata)),
             definitions=(definition(),),
         )
     )

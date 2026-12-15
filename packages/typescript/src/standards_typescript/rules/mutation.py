@@ -1,12 +1,16 @@
 from dataclasses import replace
 from pathlib import PurePosixPath
 from typing import Literal, final
-lazy from collections.abc import Iterable
+lazy from collections.abc import Iterable, Iterator
 
 from checks.base import values
 from checks.base.mutation import Tally
 from checks.base.values import Outcome, matches
-from std.collections import FrozenList, FrozenOrderedDict
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    OrderedSequence,
+)
 from std.record import record
 lazy from checks.base.collections import ReadableMapping, ReadableSequence
 lazy from checks.plan.declaration import Definition
@@ -44,8 +48,8 @@ def mutated_by(path: str, *, globs: ReadableSequence[str]) -> bool:
 
 def mutable(
     scripts: ReadableSequence[str], *, globs: ReadableSequence[str]
-) -> FrozenList[str]:
-    return FrozenList(
+) -> Iterator[str]:
+    return (
         path
         for path in scripts
         if TYPESCRIPT_CODE.side(path) == "sources"
@@ -53,8 +57,8 @@ def mutable(
     )
 
 
-def mutated_ranges(definitions: Iterable[Definition]) -> FrozenList[str]:
-    return FrozenList(
+def mutated_ranges(definitions: Iterable[Definition]) -> Iterator[str]:
+    return (
         f"{definition.path}:{definition.first}-{definition.last}"
         for definition in definitions
     )
@@ -111,9 +115,9 @@ def placed_in(
     *,
     path: str,
     definitions: ReadableSequence[Definition],
-) -> FrozenList[Placed]:
+) -> Iterator[Placed]:
     source = PurePosixPath(path)
-    return FrozenList(
+    return (
         Placed(held=held, mutant=mutant)
         for mutant in file.mutants
         if (
@@ -132,7 +136,7 @@ def function_mutants(
     *,
     root: str,
     definitions: ReadableSequence[Definition],
-) -> FrozenList[FunctionMutants]:
+) -> OrderedSequence[FunctionMutants]:
     placed = FrozenList(
         found
         for name, file in files.items()
@@ -173,7 +177,9 @@ def function_mutants(
     )
 
 
-def untested(definitions: Iterable[Definition]) -> FrozenList[FunctionMutants]:
+def untested(
+    definitions: Iterable[Definition],
+) -> OrderedSequence[FunctionMutants]:
     return FrozenList(
         FunctionMutants(
             definition=definition,

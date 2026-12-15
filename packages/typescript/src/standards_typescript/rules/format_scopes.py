@@ -11,7 +11,12 @@ from checks.base.package_json import (
     load_package_json,
 )
 from checks.base.values import matches
-from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    FrozenOrderedSet,
+    OrderedSequence,
+)
 from std.record import record
 from std.result import Err, Result, collected
 from std.schema import Malformed
@@ -40,7 +45,7 @@ def member_manifests(
     files: ReadableSequence[File],
     *,
     manifest: Result[PackageManifest, Malformed] | None,
-) -> FrozenList[str]:
+) -> OrderedSequence[str]:
     if any(
         file.mode not in {"100644", "100755"}
         or file.path.as_posix() in CONFIGS
@@ -107,7 +112,7 @@ def selected_paths(
     *,
     owners: ReadableMapping[str, str],
     selected: Iterable[str],
-) -> FrozenList[str]:
+) -> OrderedSequence[str]:
     wanted = FrozenOrderedSet(selected)
     if not wanted:
         return FrozenList(paths)
