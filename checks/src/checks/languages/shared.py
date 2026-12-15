@@ -7,6 +7,7 @@ from re import escape
 from typing import Final, Protocol, TypedDict, assert_never, final
 lazy from collections.abc import Callable, Container, Mapping, Sequence
 
+from librarian.core.digests import content_digest
 from librarian.core.keys import Key
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.record import record
@@ -601,7 +602,7 @@ def documents_digest(
     details: Sequence[str] = (),
 ) -> Key:
     return Key(
-        sha256(
+        content_digest(
             dumps((
                 "documentation-inputs-v1",
                 scope.prefix.as_posix(),

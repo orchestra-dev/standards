@@ -1,10 +1,11 @@
-from hashlib import file_digest, sha256
 from json import dumps
 from pathlib import Path
 from stat import S_ISDIR, S_ISREG
 from typing import NamedTuple, final
 lazy from collections.abc import Sequence
 
+from librarian.core.digests import content_digest
+from librarian.shell.interfaces.digests import file_content_digest
 from std.collections import FrozenList, FrozenOrderedSet
 from std.record import record
 from std.result import Err, Ok, Result, collected
@@ -59,12 +60,11 @@ class Input(NamedTuple):
 
 
 def input_digest(entries: Sequence[Input]) -> str:
-    return sha256(dumps(entries, separators=(",", ":")).encode()).hexdigest()
+    return content_digest(dumps(entries, separators=(",", ":")).encode())
 
 
 def file_hash(path: Path) -> str:
-    with path.open("rb") as file:
-        return file_digest(file, "sha256").hexdigest()
+    return file_content_digest(path)
 
 
 def tree_entry(path: Path) -> Input | None:

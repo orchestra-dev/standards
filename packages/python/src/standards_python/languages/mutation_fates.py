@@ -1,6 +1,5 @@
 from dataclasses import replace
 from functools import lru_cache
-from hashlib import sha256
 from itertools import starmap
 from json import dumps
 from math import ceil
@@ -12,6 +11,7 @@ lazy from collections.abc import Container, Iterable, Mapping, Sequence
 from checks.base.mutation import KilledBy, MutationSelection
 from checks.base.values import relative
 from checks.languages.judging import read, texts
+from librarian.core.digests import content_digest
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.decode import decoded_json
 from std.record import record
@@ -100,7 +100,7 @@ def execution_stamp(context: Context, *, excluded: Sequence[str]) -> str:
         for name, value in sorted(context.environment.items())
         if name not in {"TMPDIR", "TMP", "TEMP"}
     )
-    return sha256(
+    return content_digest(
         dumps((
             "mutation-fates-1",
             read(context.project, path=MUTMUT_VERSION),
@@ -108,7 +108,7 @@ def execution_stamp(context: Context, *, excluded: Sequence[str]) -> str:
             (*excluded,),
             (*environment,),
         )).encode()
-    ).hexdigest()
+    )
 
 
 @final
