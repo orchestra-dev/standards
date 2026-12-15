@@ -462,7 +462,7 @@ def sha256(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
-def parts_of(context: Context, *, folder: str) -> FrozenList[str]:
+def parts_of(context: Context, *, folder: str) -> FrozenList[PurePosixPath]:
     text = read(folder, path=CHECKS_TOML)
     loaded = load(
         decode_parts(text) if text is not None else None,

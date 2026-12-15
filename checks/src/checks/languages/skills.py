@@ -69,7 +69,7 @@ class Taught:
 @record
 class Enabled:
     package: Package
-    parts: FrozenList[str]
+    parts: FrozenList[PurePosixPath]
 
 
 def text_of(path: Path) -> str:
@@ -224,7 +224,7 @@ def enabled_parts(
     folder: str,
     *,
     loaders: Mapping[str, Loader],
-) -> FrozenOrderedDict[Language, FrozenList[str]]:
+) -> FrozenOrderedDict[Language, FrozenList[PurePosixPath]]:
     text = text_of(Path(folder, CHECKS_TOML))
     if not text:
         return FrozenOrderedDict()
@@ -264,7 +264,9 @@ def core_settings(
             FrozenList(
                 settings
                 for part in each.parts
-                if (settings := each.package.cores(folder, part=part))
+                if (
+                    settings := each.package.cores(folder, part=part.as_posix())
+                )
                 is not None
             ),
         )
