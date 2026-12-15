@@ -100,7 +100,7 @@ def shell[L: Loader](
         home=STANDARDS,
         languages=FrozenOrderedDict[str, Loader](known.items())
         if known is not None
-        else languages(),
+        else FrozenOrderedDict.of(languages()),
         clock=lambda: 0.0,
         write=sys.stdout.write,
         tell=sys.stderr.write,

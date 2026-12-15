@@ -176,7 +176,7 @@ def check_run(language: str) -> CheckRun:
             environment=FrozenOrderedDict.of(os.environ),
             tools=tools,
             home=STANDARDS,
-            languages=package.languages(),
+            languages=FrozenOrderedDict.of(package.languages()),
             clock=monotonic,
             write=printed.write,
             tell=sys.stderr.write,
