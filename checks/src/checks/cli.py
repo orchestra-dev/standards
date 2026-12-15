@@ -46,6 +46,7 @@ from checks.runtime.outcome_plan import clean_commit
 from checks.runtime.outcome_publication import (
     publication_at,
     publishing,
+    scoped_run,
     staged_at,
 )
 from checks.runtime.package import Loader, Package, Run, languages
@@ -482,6 +483,7 @@ def all_checked(shell: Shell, *, mode: Mode, parts: Sequence[Part]) -> int:
     if pins is None:
         return 2
     prepared = replace(shell, environment=shell.environment | selected(pins))
+    prepared, share = scoped_run(prepared, mode=mode)
     try:
         publication = publication_at(prepared, mode=mode)
     except ValueError as error:
@@ -501,7 +503,7 @@ def all_checked(shell: Shell, *, mode: Mode, parts: Sequence[Part]) -> int:
             launch=run_checks,
             plan_at=partial(plan_for, placed, runs_fetched=True),
         )
-        if publication is not None
+        if publication is not None and share
         else run_checks
     )
     remote = Remote(
@@ -511,7 +513,7 @@ def all_checked(shell: Shell, *, mode: Mode, parts: Sequence[Part]) -> int:
         tools=shell.tools,
         tell=shell.tell,
     )
-    return synced(remote, launch=launch)
+    return synced(remote, launch=launch, share=share)
 
 
 def part_inputs(

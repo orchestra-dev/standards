@@ -1,5 +1,6 @@
 from dataclasses import replace
 from pathlib import Path
+from re import fullmatch
 from sys import executable
 from tempfile import TemporaryDirectory
 from typing import Protocol, final
@@ -11,6 +12,11 @@ from librarian.shell.infrastructure.notes import (
     staged_tip,
 )
 from librarian.shell.infrastructure.outcome_notes.plans import plan_json
+from librarian.shell.infrastructure.outcome_notes.transport import (
+    MAIN_BACKUP,
+    MAIN_REF,
+    SnapshotRemote,
+)
 from pygit2 import Oid
 from std.collections import FrozenList, FrozenOrderedDict
 from std.record import record
@@ -19,6 +25,12 @@ lazy from librarian.shell.infrastructure.outcome_notes.plans import OutcomePlan
 
 from checks.plan.declaration import Invocation
 from checks.runtime.git import has_remote, repository, resolved
+from checks.runtime.merge_group_outcomes import (
+    MAIN,
+    CommandError,
+    ResolutionError,
+    open_number,
+)
 from checks.runtime.notes import ORIGIN
 from checks.runtime.outcome_plan import clean_commit
 lazy from checks.plan.selection import Mode
@@ -39,6 +51,60 @@ class Publication:
 
 class PlanAt(Protocol):
     def __call__(self, *, commit: str) -> OutcomePlan | None: ...
+
+
+def inferred_scope(origin: str, *, commit: str) -> str | None:
+    github = fullmatch(
+        r"(?:https://github\.com/|git@github\.com:|ssh://git@github\.com/)([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)",
+        origin.removesuffix(".git"),
+    )
+    if github is None:
+        return None
+    try:
+        number = open_number(commit, repository=github.group(1))
+    except (CommandError, OSError, ResolutionError):
+        return None
+    return f"pr/{number}" if number is not None else None
+
+
+def scoped_run(shell: Shell, *, mode: Mode) -> tuple[Shell, bool]:
+    if mode == "verify" or shell.environment.get(OUTCOME_SCOPE):
+        return shell, True
+    found = repository(shell.folder)
+    if isinstance(found, Err) or not has_remote(found.value, name=ORIGIN):
+        return shell, True
+    repo = found.value
+    origin = repo.remotes[ORIGIN]
+    remote = SnapshotRemote(
+        repository=repo, remote=ORIGIN, environment=shell.environment
+    )
+    scope = None
+    try:
+        refs = remote.refs(
+            MAIN,
+            MAIN_REF,
+            MAIN_BACKUP,
+            "refs/notes/librarian-outcomes-pr/*",
+            "refs/librarian/outcome-leases/*",
+        )
+        if not origin.push_url or origin.push_url == origin.url:
+            if not any(ref != MAIN for ref in refs):
+                return shell, True
+            commit = resolved(shell.folder, revision="HEAD")
+            if commit is not None and mode == "run":
+                scope = (
+                    "main"
+                    if commit == str(refs.get(MAIN))
+                    else inferred_scope(origin.url or "", commit=commit)
+                )
+    except OSError:
+        pass
+    if scope is None:
+        _ = shell.tell(
+            f"checks {mode}: could not identify a publishable outcome scope at origin. Observations remain local.\n"
+        )
+    scoped = FrozenOrderedDict.of({OUTCOME_SCOPE: scope or "main"})
+    return replace(shell, environment=shell.environment | scoped), scope is not None
 
 
 def publication_at(shell: Shell, *, mode: Mode) -> Publication | None:

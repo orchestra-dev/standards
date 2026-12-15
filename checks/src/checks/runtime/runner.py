@@ -1198,7 +1198,7 @@ class Conclude(Protocol):
     def __call__(self, *, unfetched: Failure | None) -> int: ...
 
 
-def synced(remote: Remote, *, launch: Conclude) -> int:
+def synced(remote: Remote, *, launch: Conclude, share: bool = True) -> int:
     found = repository(remote.folder)
     if isinstance(found, Err):
         return launch(unfetched=None)
@@ -1206,7 +1206,7 @@ def synced(remote: Remote, *, launch: Conclude) -> int:
     failed = notes.notes_fetched(repo, environment=remote.environment)
     complained(remote.tell, failed=failed)
     status = launch(unfetched=failed)
-    if remote.mode == "verify":
+    if remote.mode == "verify" or not share:
         return status
     return max(status, unshared(repo, remote=remote))
 
