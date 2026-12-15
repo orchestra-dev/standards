@@ -210,16 +210,14 @@ def lint_setting(lint: Lint) -> LintSetting:
 
 def lint_section(
     section: ReadableMapping[str, Lint],
-) -> FrozenOrderedDict[str, LintSetting]:
-    return FrozenOrderedDict(
-        (name, lint_setting(lint)) for name, lint in section.items()
-    )
+) -> Iterator[tuple[str, LintSetting]]:
+    return ((name, lint_setting(lint)) for name, lint in section.items())
 
 
 def lints_table(fields: LintsFields) -> CargoLints:
     return CargoLints(
-        rust=lint_section(fields.get("rust", {})),
-        clippy=lint_section(fields.get("clippy", {})),
+        rust=FrozenOrderedDict(lint_section(fields.get("rust", {}))),
+        clippy=FrozenOrderedDict(lint_section(fields.get("clippy", {}))),
         workspace=fields.get("workspace", False),
     )
 
@@ -294,9 +292,9 @@ def cargo_workspace(fields: WorkspaceFields) -> CargoWorkspace:
     )
 
 
-def dependency_tables(document: ManifestDocument) -> FrozenList[Dependencies]:
+def dependency_tables(document: ManifestDocument) -> Iterator[Dependencies]:
     platforms = document.get("target", {}).values()
-    return FrozenList(
+    return (
         dependency_table(found)
         for table in (document, *platforms)
         for found in (
@@ -330,7 +328,7 @@ def cargo_manifest(document: ManifestDocument) -> CargoManifest:
         package=package_table(package) if package is not None else None,
         lib=cargo_target(library) if library is not None else None,
         targets=target_tables(document),
-        dependencies=dependency_tables(document),
+        dependencies=FrozenList(dependency_tables(document)),
     )
 
 

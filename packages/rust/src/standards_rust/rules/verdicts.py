@@ -5,6 +5,7 @@ from checks.base.values import Failed, Flaky, Passed, Reason, Skipped, Verdict
 from std.collections import FrozenList, FrozenOrderedDict
 lazy from checks.base.collections import ReadableSequence
 lazy from checks.base.values import Finding
+lazy from std.collections import OrderedMapping
 
 from standards_rust.rules.layering import Layers
 
@@ -26,13 +27,13 @@ def libraries_of(layered: Layers | Verdict) -> FrozenList[str]:
     return layered.libraries if isinstance(layered, Layers) else FrozenList()
 
 
-def every(verdict: Verdict) -> FrozenOrderedDict[str, Verdict]:
+def every(verdict: Verdict) -> OrderedMapping[str, Verdict]:
     return FrozenOrderedDict((check, verdict) for check in LIBRARY_CHECKS)
 
 
 def library_verdicts(
     layered: Layers | Verdict,
-) -> FrozenOrderedDict[str, Verdict]:
+) -> OrderedMapping[str, Verdict]:
     if isinstance(layered, Verdict):
         return every(layered)
     if layered.problem is not None:

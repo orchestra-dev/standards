@@ -16,6 +16,7 @@ from std.record import record
 from std.result import Err, Ok, Result, collected
 from std.schema import JsonValue, Malformed
 lazy from checks.base.collections import ReadableSequence
+lazy from std.collections import OrderedMapping, OrderedSequence
 
 LAYERS: Final = FrozenOrderedSet(("core", "shell"))
 LIBRARY_KINDS: Final = FrozenOrderedSet(("lib", "rlib"))
@@ -186,20 +187,20 @@ def library_at(package: CargoPackage, *, root: str, source: str) -> Library:
     )
 
 
-def library_of(package: CargoPackage, *, root: str) -> FrozenList[Library]:
-    return FrozenList(
+def library_of(package: CargoPackage, *, root: str) -> Iterator[Library]:
+    return (
         library_at(package, root=root, source=target.source)
         for target in filter(is_library, package.targets)
     )
 
 
-def target_kinds(package: CargoPackage) -> FrozenOrderedSet[str]:
+def target_kinds(package: CargoPackage) -> OrderedSet[str]:
     return FrozenOrderedSet(
         kind for target in package.targets for kind in target.kinds
     )
 
 
-def unpublished_libraries(metadata: CargoMetadata) -> FrozenList[str]:
+def unpublished_libraries(metadata: CargoMetadata) -> OrderedSequence[str]:
     return FrozenList(
         package.name
         for package in metadata.packages
@@ -207,15 +208,15 @@ def unpublished_libraries(metadata: CargoMetadata) -> FrozenList[str]:
     )
 
 
-def package_roots(metadata: CargoMetadata) -> FrozenOrderedDict[str, str]:
+def package_roots(metadata: CargoMetadata) -> OrderedMapping[str, str]:
     return FrozenOrderedDict(
         (package.name, relative(folder(package.manifest), root=metadata.root))
         for package in metadata.packages
     )
 
 
-def core_packages(packages: Iterable[CargoPackage]) -> FrozenList[CargoPackage]:
-    return FrozenList(
+def core_packages(packages: Iterable[CargoPackage]) -> Iterator[CargoPackage]:
+    return (
         package
         for package in packages
         if any(map(is_library, package.targets)) and not package.shell
@@ -224,19 +225,17 @@ def core_packages(packages: Iterable[CargoPackage]) -> FrozenList[CargoPackage]:
 
 def folders_of(
     packages: Iterable[CargoPackage],
-) -> FrozenList[tuple[CargoPackage, str]]:
-    return FrozenList(
-        (package, folder(package.manifest)) for package in packages
-    )
+) -> Iterator[tuple[CargoPackage, str]]:
+    return ((package, folder(package.manifest)) for package in packages)
 
 
 def members_of(
     folders: ReadableSequence[tuple[CargoPackage, str]],
     *,
     root: str,
-) -> FrozenList[Package]:
+) -> Iterator[Package]:
     names = FrozenOrderedDict((found, member.name) for member, found in folders)
-    return FrozenList(
+    return (
         Package(
             name=member.name,
             path=PurePosixPath(relative(found, root=root)),
@@ -251,7 +250,8 @@ def members_of(
 
 
 def workspace(metadata: CargoMetadata) -> FrozenList[Package]:
-    return members_of(folders_of(metadata.packages), root=metadata.root)
+    folders = FrozenList(folders_of(metadata.packages))
+    return FrozenList(members_of(folders, root=metadata.root))
 
 
 @final
