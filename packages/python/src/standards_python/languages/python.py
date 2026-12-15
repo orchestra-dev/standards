@@ -1395,7 +1395,7 @@ def scanned(
     role = project_role(context, part=loaded.value)
     if isinstance(role, Err):
         return undecoded(context, check="rules", error=role.error)
-    chosen = picked(files, selected=selected)
+    chosen = FrozenList(picked(files, selected=selected))
     scans = with_project(
         context,
         scans=rule_scans(chosen, declared=loaded.value),

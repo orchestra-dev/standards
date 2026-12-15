@@ -223,7 +223,7 @@ class Exceptions:
 @final
 @record
 class ExceptedSources:
-    parsed: FrozenOrderedDict[str, Source]
+    parsed: OrderedMapping[str, Source]
     exceptions: Exceptions
 
 

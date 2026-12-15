@@ -283,7 +283,7 @@ def wanted(
 @record
 class Judged:
     drifted: FrozenList[Issue]
-    parsed: FrozenOrderedDict[str, Source]
+    parsed: OrderedMapping[str, Source]
     sourced: FrozenList[Issue]
     suppressed: FrozenList[Issue]
 
