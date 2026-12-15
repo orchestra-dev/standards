@@ -295,7 +295,7 @@ def excluded_booleans(
         item
         for item in candidates
         if (point := offset(item, lines=source.lines)) is not None
-        and (item.code, *point) in allowed
+        and ruff_booleans.Site(code=item.code, position=point) in allowed
     )
 
 
@@ -307,7 +307,7 @@ def excluded_findings(
     role: ProjectRole | None,
     text: str,
 ) -> Iterator[RuffViolation]:
-    if (tree := python_syntax(text)) is None:
+    if not (tree := python_syntax(text)):
         return
     source = RuffSource(
         root=root,
