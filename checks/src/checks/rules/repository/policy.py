@@ -183,8 +183,8 @@ def stale_drift(
     exceptions: Exceptions,
     *,
     found: Iterable[Issue],
-) -> FrozenList[Issue]:
-    return FrozenList(
+) -> Iterator[Issue]:
+    return (
         Issue(
             location=f"{EXCEPTIONS} ({entry.path}, {entry.rule})",
             message="matches no drift; fix: remove the entry",

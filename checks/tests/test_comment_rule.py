@@ -107,8 +107,8 @@ def test_a_marker_names_the_tool_it_silences() -> None:
 
 def test_attribute_lints_drop_reasons() -> None:
     arguments = '(clippy::a, b , reason = "x, \\" y")'
-    assert attribute_lints(arguments) == ("clippy::a", "b")
-    assert attribute_lints("()") == ()
+    assert FrozenList(attribute_lints(arguments)) == ("clippy::a", "b")
+    assert FrozenList(attribute_lints("()")) == ()
 
 
 def test_used_attributes_are_the_lints_each_expect_names() -> None:

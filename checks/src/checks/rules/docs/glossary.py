@@ -13,6 +13,7 @@ from std.collections import (
     FrozenList,
     FrozenOrderedDict,
     FrozenOrderedSet,
+    OrderedMapping,
     OrderedSequence,
 )
 from std.record import record
@@ -118,7 +119,7 @@ def is_read(path: PurePosixPath, *, scope: Scope) -> bool:
 
 def governed(
     scope: Scope,
-) -> FrozenOrderedDict[PurePosixPath, FrozenList[PurePosixPath]]:
+) -> OrderedMapping[PurePosixPath, FrozenList[PurePosixPath]]:
     pairs = FrozenList(
         (path, glossary)
         for path in scope.files
