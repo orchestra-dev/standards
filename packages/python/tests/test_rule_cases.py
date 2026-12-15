@@ -60,7 +60,7 @@ STD_CORE: Final = FrozenList(
 )
 
 
-def python_files(project: Project, *sides: str) -> OrderedSequence[str]:
+def python_files(project: Project, *sides: str) -> FrozenList[str]:
     return FrozenList(
         path for path in project if PYTHON_CODE.side(path) in sides
     )
@@ -209,7 +209,7 @@ def executable(_: Case, project: Project) -> Outcome:
         scripts=scripts,
         worktree=index,
         worktree_scripts=scripts,
-        shebangs=shebangs,
+        shebangs=FrozenOrderedDict.of(shebangs),
     )
     return script_mode.checked(modes, exceptions=excepted(project))
 
