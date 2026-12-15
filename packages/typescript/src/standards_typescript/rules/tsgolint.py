@@ -1,16 +1,10 @@
 from json import dumps
 from pathlib import PurePosixPath
 from typing import final
+lazy from collections.abc import Iterable
 
 from checks.base.values import Outcome, absolute, listing, normalized
-from std.collections import (
-    FrozenList,
-    FrozenOrderedDict,
-    FrozenOrderedSet,
-    OrderedSet,
-    ReadableMapping,
-    ReadableSequence,
-)
+from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet, OrderedSet, ReadableMapping
 from std.record import record
 from std.result import Err, Ok, Result
 from std.schema import Malformed
@@ -146,8 +140,8 @@ def overrides_for_root(
     config: ReadableMapping[str, object],
     *,
     project_config: str,
-    program: ReadableSequence[Scope],
-    configured_files: ReadableSequence[str],
+    program: Iterable[Scope],
+    configured_files: Iterable[str],
 ) -> FrozenOrderedDict[str, str]:
     directory = PurePosixPath(project_config).parent
     linted = FrozenOrderedSet(
@@ -191,7 +185,7 @@ def declared_roots(given: Overlay) -> Result[FrozenList[str], Malformed]:
 
 
 def documents(
-    scopes: ReadableSequence[Scope],
+    scopes: Iterable[Scope],
 ) -> FrozenList[FrozenOrderedDict[str, object]]:
     return FrozenList(scope.document() for scope in scopes)
 

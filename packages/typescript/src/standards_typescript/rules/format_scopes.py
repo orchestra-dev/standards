@@ -11,13 +11,7 @@ from checks.base.package_json import (
     load_package_json,
 )
 from checks.base.values import matches
-from std.collections import (
-    FrozenList,
-    FrozenOrderedDict,
-    FrozenOrderedSet,
-    ReadableMapping,
-    ReadableSequence,
-)
+from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet, OrderedMapping, ReadableSequence
 from std.record import record
 from std.result import Err, Result, collected
 from std.schema import Malformed
@@ -109,7 +103,7 @@ def owner(path: str, *, scopes: Iterable[str]) -> str:
 def selected_paths(
     paths: Iterable[str],
     *,
-    owners: ReadableMapping[str, str],
+    owners: OrderedMapping[str, str],
     selected: Iterable[str],
 ) -> FrozenList[str]:
     wanted = FrozenOrderedSet(selected)

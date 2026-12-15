@@ -8,9 +8,8 @@ from checks.plan.end_to_end import E2E_RUNS, STARTS_OWN_PROGRAM
 from checks.runtime.process import SUBPROCESSES
 from standards_testkit import shells
 from standards_testkit.worktrees import tracked_project
-from std.collections import FrozenOrderedDict
-
 from standards_typescript.languages.typescript import rule_scans
+from std.collections import FrozenOrderedDict
 
 SUITE: Final = "tests/cli.test.ts"
 RUN: Final = 'spawn("node", ["dist/cli.js"]);\n'
@@ -26,7 +25,11 @@ def checked(root: Path, *, runs: int, declared: str) -> Verdict:
         }),
     )
     return scanned(
-        shells.context(project, tools=SUBPROCESSES, environment=os.environ),
+        shells.context(
+            project,
+            tools=SUBPROCESSES,
+            environment=FrozenOrderedDict.of(os.environ),
+        ),
         scans=rule_scans,
         selected=(),
     )

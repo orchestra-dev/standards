@@ -18,6 +18,7 @@ from std.collections import (
     FrozenList,
     FrozenOrderedDict,
     FrozenOrderedSet,
+    OrderedMapping,
     OrderedSet,
     ReadableMapping,
 )
@@ -156,15 +157,13 @@ def untrimmed(node: SyntaxNode) -> SyntaxNode:
     )
 
 
-def reads_file(
-    node: SyntaxNode, *, bindings: ReadableMapping[str, str]
-) -> bool:
+def reads_file(node: SyntaxNode, *, bindings: OrderedMapping[str, str]) -> bool:
     callee = untrimmed(node).child_by_field_name("function")
     return callee is not None and bound_path(callee, bindings=bindings) in READS
 
 
 def matches_tree(
-    node: SyntaxNode, *, bindings: ReadableMapping[str, str]
+    node: SyntaxNode, *, bindings: OrderedMapping[str, str]
 ) -> bool:
     callee = node.child_by_field_name("function")
     if callee is None:
@@ -185,7 +184,7 @@ def matches_tree(
 def bound_path(
     callee: SyntaxNode,
     *,
-    bindings: ReadableMapping[str, str],
+    bindings: OrderedMapping[str, str],
 ) -> str | None:
     base, between, suffix = node_text(callee).partition(".")
     match bindings.get(base):

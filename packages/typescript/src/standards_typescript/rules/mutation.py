@@ -6,12 +6,7 @@ lazy from collections.abc import Iterable
 from checks.base import values
 from checks.base.mutation import Tally
 from checks.base.values import Outcome, matches
-from std.collections import (
-    FrozenList,
-    FrozenOrderedDict,
-    ReadableMapping,
-    ReadableSequence,
-)
+from std.collections import FrozenList, FrozenOrderedDict, OrderedSequence, ReadableMapping, ReadableSequence
 from std.record import record
 lazy from checks.plan.declaration import Definition
 
@@ -28,7 +23,7 @@ from standards_typescript.rules.reports import (
 )
 
 
-def globbed(path: str, *, globs: ReadableSequence[str]) -> bool:
+def globbed(path: str, *, globs: Iterable[str]) -> bool:
     return any(
         matches(path, glob=alternative)
         for glob in globs
@@ -47,7 +42,7 @@ def mutated_by(path: str, *, globs: ReadableSequence[str]) -> bool:
 
 
 def mutable(
-    scripts: ReadableSequence[str], *, globs: ReadableSequence[str]
+    scripts: Iterable[str], *, globs: ReadableSequence[str]
 ) -> FrozenList[str]:
     return FrozenList(
         path
@@ -196,7 +191,7 @@ def untested(definitions: Iterable[Definition]) -> FrozenList[FunctionMutants]:
 
 
 def scored(
-    mutants: ReadableSequence[FunctionMutants], *, status: int
+    mutants: OrderedSequence[FunctionMutants], *, status: int
 ) -> Outcome:
     return Outcome(
         survivors=FrozenOrderedDict(

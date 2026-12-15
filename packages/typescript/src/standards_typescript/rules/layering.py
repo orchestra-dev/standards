@@ -4,21 +4,14 @@ from enum import StrEnum, auto
 from json import dumps
 from pathlib import PurePosixPath
 from typing import Final, Literal, assert_never, final
-lazy from collections.abc import Iterable, Sequence
+lazy from collections.abc import Iterable
 
 from checks.base.exceptions import RuleId
 from checks.base.guidance import Guided, Reach, Topic
 from checks.base.package_json import MANIFEST, Manifests, load_package_json
 from checks.base.sides import tests_of
 from checks.base.values import Outcome, listing, matches, normalized
-from std.collections import (
-    FrozenList,
-    FrozenOrderedDict,
-    FrozenOrderedSet,
-    OrderedSet,
-    ReadableMapping,
-    ReadableSequence,
-)
+from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet, Membership, OrderedSequence, OrderedSet, ReadableMapping, ReadableSequence
 from std.record import record
 from std.result import Err, Ok, Result, collected
 from std.schema import Malformed
@@ -228,7 +221,7 @@ def package_at(
     return Ok(Package(folder=folder, name=data.name or "", layer=layer))
 
 
-def nearest(file: str, *, manifests: ReadableMapping[str, object]) -> str:
+def nearest(file: str, *, manifests: Membership[str]) -> str:
     return next(
         (folder for folder in folders(file) if manifest(folder) in manifests),
         "",
@@ -236,7 +229,7 @@ def nearest(file: str, *, manifests: ReadableMapping[str, object]) -> str:
 
 
 def placed(
-    files: ReadableSequence[str],
+    files: Iterable[str],
     *,
     manifests: Manifests,
 ) -> Result[Placed, Malformed]:
@@ -314,7 +307,7 @@ def code(files: Iterable[str]) -> FrozenList[str]:
 
 
 def run(
-    files: Sequence[str],
+    files: Iterable[str],
     *,
     manifests: Manifests,
     ui: bool,
@@ -385,7 +378,7 @@ def modules(names: Iterable[str]) -> FrozenList[str]:
     )
 
 
-def core_paths(allowed: Sequence[str]) -> FrozenList[object]:
+def core_paths(allowed: ReadableSequence[str]) -> FrozenList[object]:
     named = FrozenOrderedDict.of({
         "effect": (*PURE, *FUNCTIONS),
         "effect/Function": FUNCTIONS,
@@ -436,10 +429,10 @@ def core_paths(allowed: Sequence[str]) -> FrozenList[object]:
 
 
 def import_pattern(
-    group: ReadableSequence[str],
+    group: Iterable[str],
     *,
     message: str,
-) -> ReadableMapping[str, object]:
+) -> FrozenOrderedDict[str, object]:
     return FrozenOrderedDict.of({
         "group": FrozenList(group),
         "caseSensitive": True,
@@ -448,10 +441,10 @@ def import_pattern(
 
 
 def core_rule(
-    core: ReadableSequence[str],
+    core: Iterable[str],
     *,
     allowed: ReadableSequence[str],
-    relative: ReadableSequence[str],
+    relative: Iterable[str],
 ) -> object:
     group = (
         "**",
@@ -486,9 +479,7 @@ def core_rule(
     })
 
 
-def scoped(
-    files: ReadableSequence[str], *, excluded: ReadableSequence[str], rules: str
-) -> str:
+def scoped(files: Iterable[str], *, excluded: Iterable[str], rules: str) -> str:
     excluded_files = dumps(FrozenList((*excluded, *LINT_EXCLUSIONS)))
     return (
         f'\t\t{{"files": {dumps(FrozenList(files))}, "excludeFiles": {excluded_files},'
@@ -611,7 +602,7 @@ def folder_glob(folder: str) -> str:
 def nested_in(
     package: Package,
     *,
-    packages: ReadableSequence[Package],
+    packages: Iterable[Package],
 ) -> FrozenList[str]:
     return FrozenList(
         folder_glob(other.folder)
@@ -688,7 +679,7 @@ def denied_layers(layer: Layer) -> FrozenOrderedSet[Layer]:
 
 
 def local_paths(
-    names: ReadableSequence[str],
+    names: Iterable[str],
     *,
     message: str,
 ) -> FrozenList[FrozenOrderedDict[str, str]]:
@@ -717,7 +708,7 @@ def local_specifiers(file: str, *, source: str | None) -> FrozenList[str]:
     )
 
 
-def target_layer(target: str, *, packages: ReadableSequence[Package]) -> Layer:
+def target_layer(target: str, *, packages: Iterable[Package]) -> Layer:
     package = max(
         (
             package
@@ -737,7 +728,7 @@ def escapes(target: str) -> bool:
 def relative_imports(
     placement: Placement,
     *,
-    packages: ReadableSequence[Package],
+    packages: OrderedSequence[Package],
     source: str | None,
 ) -> FrozenList[str]:
     directory = placement.file.parent
@@ -779,9 +770,9 @@ class FileRules:
 
 
 def adjusted(
-    placements: ReadableSequence[Placement],
+    placements: Iterable[Placement],
     *,
-    packages: ReadableSequence[Package],
+    packages: OrderedSequence[Package],
     exceptions: Exceptions,
     texts: ReadableMapping[str, str],
 ) -> FrozenOrderedDict[FileRules, FrozenList[str]]:
@@ -854,7 +845,7 @@ def import_overrides(
     return layers + per_file
 
 
-def in_ui(placed: ReadableSequence[Placement], *, rules: str) -> str:
+def in_ui(placed: Iterable[Placement], *, rules: str) -> str:
     packages = packages_of(placed)
     return "".join(
         scoped(
@@ -867,7 +858,7 @@ def in_ui(placed: ReadableSequence[Placement], *, rules: str) -> str:
     )
 
 
-def shell_overrides(placed: ReadableSequence[Placement]) -> str:
+def shell_overrides(placed: Iterable[Placement]) -> str:
     packages = packages_of(placed)
     return "".join(
         (
