@@ -25,6 +25,7 @@ from checks.base.imports import source
 from checks.base.items import UNNAMED
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 
+from standards_python.rules import collections_imports
 from standards_python.rules.data_index import imported_module
 from standards_python.rules.source import Finding, dotted
 
@@ -193,13 +194,14 @@ def module_findings(
         *(prefix for node in walk(tree) for prefix in import_prefixes(node)),
     ))
     yield from reaches(tree, names=names, modules=known)
+    yield from collections_imports.findings(tree)
 
 
 def package_of(path: str) -> str:
     return source(path).module.top()
 
 
-def module_reaches(
+def import_findings(
     sources: Mapping[str, str],
     *,
     standard: Sequence[str],
