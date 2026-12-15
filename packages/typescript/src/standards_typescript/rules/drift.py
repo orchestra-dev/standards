@@ -101,7 +101,7 @@ def printed(configured: str) -> str:
 
 def by_printed(
     rules: ReadableMapping[str, RuleSetting],
-) -> FrozenOrderedDict[str, RuleSetting]:
+) -> OrderedMapping[str, RuleSetting]:
     return FrozenOrderedDict(
         (printed(rule), value) for rule, value in rules.items()
     )
