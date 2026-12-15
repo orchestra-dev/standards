@@ -135,7 +135,7 @@ def place(text: str) -> PurePosixPath | None:
 def places(value: OrderedSequence[str] | None) -> Iterator[Place] | None:
     named = texts(value)
     return (
-        FrozenList(place(text) or InvalidPlace(text=text) for text in named)
+        (place(text) or InvalidPlace(text=text) for text in named)
         if named is not None
         else None
     )
