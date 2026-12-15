@@ -32,7 +32,7 @@ from standards_python.rules.ruff_booleans import allowed as ruff_allowed
                 "from std.record import record\n"
                 "@record\nclass Reads:\n    tests_that_reach: bool\n"
             ),
-            ((BOOL_FIELD, 4, 4),),
+            ((BOOL_FIELD, (4, 4)),),
         ),
         (
             (
@@ -40,7 +40,7 @@ from standards_python.rules.ruff_booleans import allowed as ruff_allowed
                 "import builtins as bi\n"
                 "@frozen(frozen=True)\nclass Options:\n    strict: bi.bool | None\n"
             ),
-            ((BOOL_FIELD, 5, 4),),
+            ((BOOL_FIELD, (5, 4)),),
         ),
         (
             (
@@ -48,14 +48,14 @@ from standards_python.rules.ruff_booleans import allowed as ruff_allowed
                 "class Settings(TypedDict):\n    strict: Optional[bool]\n"
                 "class Entry(NamedTuple):\n    enabled: 'bool | None'\n"
             ),
-            ((BOOL_FIELD, 3, 4), (BOOL_FIELD, 5, 4)),
+            ((BOOL_FIELD, (3, 4)), (BOOL_FIELD, (5, 4))),
         ),
         (
             (
                 "from typing import TypedDict\n"
                 "Settings = TypedDict('Settings', {'active': bool})\n"
             ),
-            ((BOOL_FIELD, 2, 34),),
+            ((BOOL_FIELD, (2, 34)),),
         ),
         (
             (
@@ -63,7 +63,7 @@ from standards_python.rules.ruff_booleans import allowed as ruff_allowed
                 "class Settings(BaseModel):\n    strict: bool\n"
                 "class BuildSettings(Settings):\n    enabled: bool\n"
             ),
-            ((BOOL_FIELD, 3, 4), (BOOL_FIELD, 5, 4)),
+            ((BOOL_FIELD, (3, 4)), (BOOL_FIELD, (5, 4))),
         ),
         (
             (
@@ -71,7 +71,7 @@ from standards_python.rules.ruff_booleans import allowed as ruff_allowed
                 "strict: 'bool' = False, **kwargs: bool) -> bool: ...\n"
             ),
             FrozenList(
-                (BOOL_PARAMETER, 1, col) for col in (15, 31, 46, 58, 84)
+                (BOOL_PARAMETER, (1, col)) for col in (15, 31, 46, 58, 84)
             ),
         ),
         (
@@ -150,11 +150,11 @@ from standards_python.rules.ruff_booleans import allowed as ruff_allowed
                 "Ok(True) >> step\n"
                 "step(held=False)\n"
             ),
-            ((BOOL_PARAMETER, 2, 9),),
+            ((BOOL_PARAMETER, (2, 9)),),
         ),
         (
             "def step(held: bool): ...\n42 >> step\n",
-            ((BOOL_PARAMETER, 1, 9),),
+            ((BOOL_PARAMETER, (1, 9)),),
         ),
         (
             (
@@ -162,12 +162,14 @@ from standards_python.rules.ruff_booleans import allowed as ruff_allowed
                 "def step(held: bool, *, strict: bool = False):\n    return Ok(held)\n"
                 "Ok(True) >> step\n"
             ),
-            ((BOOL_PARAMETER, 2, 24),),
+            ((BOOL_PARAMETER, (2, 24)),),
         ),
     )),
 )
 def test_bool_fields_and_parameters(
-    tmp_path: Path, text: str, locations: Sequence[tuple[RuleId, int, int]]
+    tmp_path: Path,
+    text: str,
+    locations: Sequence[tuple[RuleId, tuple[int, int]]],
 ) -> None:
     file = tmp_path / "app.py"
     tree = parse(text)
@@ -177,7 +179,7 @@ def test_bool_fields_and_parameters(
 
     assert (
         FrozenList(
-            sorted((item.scope, item.line, item.column) for item in found)
+            sorted((item.scope, (item.line, item.column)) for item in found)
         )
         == locations
     )

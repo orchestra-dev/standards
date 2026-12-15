@@ -307,7 +307,7 @@ def excluded_findings(
     role: ProjectRole | None,
     text: str,
 ) -> Iterator[RuffViolation]:
-    if (tree := python_syntax(text)) is None:
+    if not (tree := python_syntax(text)):
         return
     source = RuffSource(
         root=root,

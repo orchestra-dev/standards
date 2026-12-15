@@ -88,9 +88,9 @@ class RecordForm(Enum):
 
 
 def type_name(node: expr, *, kinds: SymbolKinds) -> str | None:
-    fact = kinds.resolve(node)
-    if fact is None and isinstance(node, Name):
-        fact = kinds.bound(node.id)
+    fact = kinds.resolve(node) or (
+        kinds.bound(node.id) if isinstance(node, Name) else None
+    )
     if fact is not None and fact.module in TYPING:
         return fact.name
     return None
@@ -126,7 +126,7 @@ def boolean_type(annotation: expr, *, kinds: SymbolKinds) -> bool:
                 boolean_type(part, kinds=kinds) for part in unquoted(quoted)
             )
         case _:
-            if (fact := kinds.resolve(annotation)) is not None:
+            if fact := kinds.resolve(annotation):
                 return (fact.module, fact.name) == ("builtins", "bool")
             if isinstance(annotation, Name):
                 bound = kinds.bound(annotation.id)
@@ -213,8 +213,8 @@ def functional_fields(
             form is RecordForm.TYPED_DICT
         ):
             yield from (
-                (key, value)
-                for key, value in zip(keys, values, strict=True)
+                (key, values[index])
+                for index, key in enumerate(keys)
                 if key is not None
             )
         case [_, List(elts=entries) | Tuple(elts=entries)] if (

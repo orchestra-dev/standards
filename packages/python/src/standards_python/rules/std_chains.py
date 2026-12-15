@@ -17,7 +17,12 @@ lazy from ast import AST, arg, expr
 lazy from collections.abc import Iterator
 lazy from pathlib import PurePath
 
-from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    FrozenOrderedSet,
+    OrderedSet,
+)
 from std.record import record
 lazy from librarian.core.symbol_kinds import SymbolKinds
 
@@ -134,7 +139,7 @@ class Receivers:
             return fact.line, fact.column
         return None
 
-    def holds(self, node: expr, *, seen: FrozenOrderedSet[Location]) -> bool:
+    def holds(self, node: expr, *, seen: OrderedSet[Location]) -> bool:
         match node:
             case Call(func=callee):
                 return chain_value(callee, kinds=self.kinds) or (
@@ -212,7 +217,6 @@ def bound_steps(
         place
         for node in walk(tree)
         if isinstance(node, Name | Attribute) and node not in uses
-        if (place := step_location(node, kinds=kinds, file=file)) is not None
-        and place in bound
+        if (place := step_location(node, kinds=kinds, file=file))
     )
     return bound - ordinary
