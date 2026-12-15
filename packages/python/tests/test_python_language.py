@@ -961,7 +961,7 @@ def test_rules_register_and_scan_the_direct_io_file_unit(root: Path) -> None:
         check.units.grain for check in checks(given) if check.name == "rules"
     )
     assert isinstance(grain, PerRule)
-    assert grain.rules()["direct-io"] == PurePosixPath(
+    assert grain.rules().get("direct-io") == PurePosixPath(
         HOME, "rules/direct_io.py"
     )
     assert ran(given, "rules", selected=("b.py",)) == Verdict(status=Passed())
