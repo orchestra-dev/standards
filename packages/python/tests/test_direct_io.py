@@ -1,3 +1,4 @@
+from pathlib import PurePosixPath
 from typing import Final
 
 import pytest
@@ -138,7 +139,8 @@ def test_a_named_exception_covers_only_its_nested_function() -> None:
         "        print('reported')\n"
     )
     exceptions = (
-        entry(SOURCE, rule="direct-io") + 'names = ["Store.read.nested"]\n'
+        entry(SOURCE, rule="direct-io")
+        + 'names = ["app.shell.example.Store.read.nested"]\n'
     )
     outcome = checked(text, exceptions=exceptions)
     (finding,) = outcome.findings
@@ -147,7 +149,9 @@ def test_a_named_exception_covers_only_its_nested_function() -> None:
     updated = text.replace("print('accepted')", "pass")
     stale = checked(updated, exceptions=exceptions)
     assert any(
-        "matches no finding" in finding.message for finding in stale.findings
+        "names `app.shell.example.Store.read.nested`, which matches no finding"
+        in finding.message
+        for finding in stale.findings
     )
 
 
@@ -189,3 +193,19 @@ def test_path_bindings_follow_constructors_and_comprehension_scopes() -> None:
     )
     outcome = checked(text)
     assert FrozenList(finding.line for finding in outcome.findings) == (4, 6)
+
+
+def test_a_named_exception_does_not_cover_a_second_module() -> None:
+    text = "def read():\n    return open(path)\n"
+    other = "src/app/shell/other.py"
+    excepted = entry("src/app/shell/*.py", rule="direct-io") + (
+        'names = ["app.shell.example.read"]\n'
+    )
+    verdict = run(
+        FrozenList(),
+        sources=FrozenOrderedDict.of({SOURCE: text, other: text}),
+        exceptions=load(excepted),
+        standard=FrozenList(),
+    )
+    (finding,) = verdict.findings
+    assert finding.path == PurePosixPath(other)
