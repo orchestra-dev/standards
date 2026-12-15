@@ -5,6 +5,8 @@ from standards_testkit.catalogued import Case, Found, fixture_files
 from standards_testkit.recordings import recorded
 from std.collections import FrozenList, FrozenOrderedDict, OrderedMapping
 
+OVERLAP_KINDS_PATH: Final = "src/tally/overlap_kinds.py"
+OVERLAP_PATH: Final = "src/tally/overlap.py"
 CORE: Final = "src/tally/core.py"
 SHELL: Final = "src/tally/shell.py"
 TEST_MODULE: Final = "tests/repos/pkg/mod.py"
@@ -360,6 +362,71 @@ def stepped(steps: int) -> str:
 
 
 CLI: Final = TALLY + '\n[project.scripts]\ntally = "tally.__main__:main"\n'
+OVERLAP_KINDS: Final = """\
+from dataclasses import dataclass
+from typing import Protocol
+
+class Parent:
+    pass
+
+@dataclass
+class Malformed(Parent):
+    def __int__(self) -> int:
+        return 0
+
+class Unrelated(Protocol):
+    def label(self) -> str: ...
+
+KindAlias = Malformed
+type CleanReturn = int | Malformed
+"""
+OVERLAP_FAILS: Final = """\
+from std.effect import effect as use_effect
+from std.result import failing as use_result
+from typing import Any as Untyped, Optional as Maybe, SupportsInt as IntLike
+from tally.overlap_kinds import Malformed as Kind, Parent as Value
+
+@use_result(Kind)
+def broad() -> object:
+    return Kind()
+
+@use_result(Kind)
+def nominal() -> "Maybe[Value | Kind]":
+    return Kind()
+
+@use_effect(failing=Kind)
+async def structural() -> "IntLike | Kind":
+    return Kind()
+
+@use_result(Kind)
+def untyped() -> Untyped | Kind:
+    return Kind()
+"""
+OVERLAP_PASSES: Final = """\
+from std.effect import effect as use_effect
+from std.result import failing as use_result
+from tally.overlap_kinds import CleanReturn, KindAlias, Malformed, Unrelated
+
+@use_result(Malformed)
+def distinct() -> int | Malformed:
+    return 0
+
+@use_result(Malformed)
+def concrete() -> list[str] | Malformed:
+    return ["value"]
+
+@use_result(Malformed)
+def alias() -> CleanReturn:
+    return 0
+
+@use_result(Malformed)
+def same_kind() -> KindAlias:
+    return Malformed()
+
+@use_effect(failing=Malformed)
+async def unrelated() -> Unrelated | Malformed:
+    return Malformed()
+"""
 
 
 EXAMPLE: Final = FrozenOrderedDict.of({
@@ -406,6 +473,32 @@ def case(
 
 
 CASES: Final = FrozenList((
+    case(
+        "failure-overlap",
+        "failure-overlap",
+        FrozenOrderedDict.of({
+            OVERLAP_PATH: OVERLAP_FAILS,
+            OVERLAP_KINDS_PATH: OVERLAP_KINDS,
+        }),
+        Found(rule="failure-overlap", path=PurePosixPath(OVERLAP_PATH), line=7),
+        Found(
+            rule="failure-overlap", path=PurePosixPath(OVERLAP_PATH), line=11
+        ),
+        Found(
+            rule="failure-overlap", path=PurePosixPath(OVERLAP_PATH), line=15
+        ),
+        Found(
+            rule="failure-overlap", path=PurePosixPath(OVERLAP_PATH), line=19
+        ),
+    ),
+    case(
+        "failure-overlap",
+        "failure-overlap",
+        FrozenOrderedDict.of({
+            OVERLAP_PATH: OVERLAP_PASSES,
+            OVERLAP_KINDS_PATH: OVERLAP_KINDS,
+        }),
+    ),
     case(
         "IMM005",
         "immutability",

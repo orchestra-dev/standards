@@ -1,3 +1,4 @@
+import sys
 from functools import partial
 from pathlib import Path, PurePosixPath
 from typing import Final
@@ -12,10 +13,13 @@ from checks.base.values import Outcome
 from checks.languages.judging import read
 from checks.languages.shared import STEP_FILES, declared_coverage, policy_judged
 from checks.plan.command_checks import CHECKS_TOML
+from checks.plan.declaration import Finished
 from checks.rules.repository import markdown, policy, script_mode, workflows
 from checks.rules.repository.script_mode import Modes
 from checks.runtime import schemas
 from checks.runtime.git import headed
+from checks.runtime.process import SUBPROCESSES
+from standards_testkit import shells
 from standards_testkit.cases import ran
 from standards_testkit.helpers import (
     LANGUAGES,
@@ -25,6 +29,7 @@ from standards_testkit.helpers import (
     posix_paths,
 )
 from standards_testkit.recorded import overlaid
+from standards_testkit.worktrees import tracked_project
 from std.collections import (
     FrozenList,
     FrozenOrderedDict,
@@ -32,6 +37,7 @@ from std.collections import (
     OrderedMapping,
     OrderedSequence,
 )
+lazy from checks.plan.declaration import Invocation
 lazy from standards_testkit.catalogued import Case
 lazy from std.collections import ReadableMapping
 
@@ -47,7 +53,7 @@ from standards_python.rules import (
     structure,
     vendor_calls,
 )
-from standards_python.rules.catalog import PYTHON_CODE
+from standards_python.rules.catalog import FAILURE_OVERLAP, PYTHON_CODE
 from standards_python.rules.pyproject import Pyproject, load_pyproject
 from standards_python.rules.tool_output import lint_outcome, ruff_finding
 from standards_python.rules.vulture import pairs_tests
@@ -282,7 +288,19 @@ JUDGES: Final = FrozenOrderedDict[str, Judge]((
 ))
 
 
-def judged(case: Case, project: Project) -> Outcome:
+def checker(invocation: Invocation) -> Finished:
+    if next(iter(invocation.argv), "") == "uv":
+        return Finished(status=0, stdout=sys.executable.encode())
+    return SUBPROCESSES.run(invocation)
+
+
+def judged(case: Case, project: Project, *, root: Path) -> Outcome:
+    if case.check == FAILURE_OVERLAP:
+        given = shells.real(
+            tracked_project(root / "project", files=project),
+            tools=shells.faked(checker),
+        )
+        return ok(python.failure_overlap_judged(given, files=files(project)))
     judge = JUDGES.get(case.check)
     assert judge is not None
     return judge(case, project)
@@ -293,10 +311,12 @@ def judged(case: Case, project: Project) -> Outcome:
     CASES,
     ids=FrozenList(case.record or case.name for case in CASES),
 )
-def test_the_rule_finds_what_the_case_expects(case: Case) -> None:
+def test_the_rule_finds_what_the_case_expects(
+    case: Case, tmp_path: Path
+) -> None:
     found = ran(
         case,
         project=overlaid(EXAMPLE, files=case.sources(), removed=case.removed),
-        judge=judged,
+        judge=partial(judged, root=tmp_path),
     )
     assert found == case.expected
