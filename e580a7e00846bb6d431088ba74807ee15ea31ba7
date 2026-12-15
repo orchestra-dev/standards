@@ -1,0 +1,1 @@
+{"path":"packages/typescript/tests/test_tsx.py","content":"29ec03b85bb8cdc69858582b859a7b3d7fbf5869","cases":[{"test":"packages/typescript/tests/test_tsx.py::test_a_twin_leaves_typescript_elsewhere_in_the_rule_alone","case":null},{"test":"packages/typescript/tests/test_tsx.py::test_a_typescript_rules_twin_is_the_same_rule_for_tsx","case":null}]}

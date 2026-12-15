@@ -1,0 +1,1 @@
+{"test":"packages/rust/tests/test_rust_syntax.py::test_an_exception_may_name_assert_comparison","case":null,"body":"5b352c14b668ac8d","module":"4f0cb0fb87d45949","symbols":["packages/rust/tests/test_rust_syntax.py::test_an_exception_may_name_assert_comparison","packages/rust/tests/test_rust_syntax.py::<toplevel>","packages/rust/tests/test_rust_syntax.py::BANS"],"opened":[]}

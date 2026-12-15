@@ -1,0 +1,1 @@
+{"test":"packages/rust/tests/test_exceptions.py::test_kind","case":"rust-pub-field-private-struct-rules","body":"288f1dd0db05c1f3","module":"34cd338ea91499d6","symbols":["packages/rust/tests/test_exceptions.py::test_kind","packages/rust/tests/test_exceptions.py::<toplevel>","packages/rust/tests/test_exceptions.py::CATALOGS"],"opened":[]}

@@ -1,0 +1,1 @@
+{"path":"checks/tests/test_skill_files.py","content":"7db1d11d8f7d99a05eb3f71a5b07a6ee3f1664a3","cases":[{"test":"checks/tests/test_skill_files.py::test_the_drift_check_names_a_skill_file_a_changed_note_left_behind","case":null},{"test":"checks/tests/test_skill_files.py::test_the_skills_are_written_as_the_language_formatter_shapes_them","case":null}]}

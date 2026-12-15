@@ -1,0 +1,1 @@
+{"path":"packages/python/tests/test_assertions.py","content":"3d509ce7e3f5e47851b45dbdd36a80228d8de47f","cases":[{"test":"packages/python/tests/test_assertions.py::test_a_plain_assert_that_pytest_rewrites_passes_pt009","case":null},{"test":"packages/python/tests/test_assertions.py::test_the_standard_ruff_config_rejects_a_unittest_boolean_assertion","case":null}]}

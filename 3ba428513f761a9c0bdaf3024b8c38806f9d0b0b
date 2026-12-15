@@ -1,0 +1,1 @@
+{"path":"packages/rust/tests/test_shared.py","content":"a1aaf628da8b96bc9a01cde4f516ddb90c2a4cf5","cases":[{"test":"packages/rust/tests/test_shared.py::test_exceptions_reports_a_tracked_file_git_ignores","case":null},{"test":"packages/rust/tests/test_shared.py::test_exceptions_runs_out_of_git","case":null}]}

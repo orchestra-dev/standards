@@ -1,0 +1,1 @@
+{"path":"packages/testkit/tests/test_shells.py","content":"57b36c7db3f6ac1bf358ca263008036647049891","cases":[{"test":"packages/testkit/tests/test_shells.py::test_at_pins_every_tool_reports_the_pinned_versions","case":null}]}

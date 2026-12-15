@@ -1,0 +1,1 @@
+{"path":"packages/rust/tests/test_construct_overlaps.py","body":"7b8cd9f1df5141cb","symbols":["packages/rust/tests/test_construct_overlaps.py::<toplevel>","packages/rust/tests/test_construct_overlaps.py::CONSTRUCTS","packages/rust/tests/test_construct_overlaps.py::test_each_overlapping_construct_has_one_finding"],"opened":[]}

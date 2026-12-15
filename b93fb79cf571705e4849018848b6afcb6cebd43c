@@ -1,0 +1,1 @@
+{"path":"checks/tests/test_process.py","content":"357f4ba212eb89412bf750eb8408aea1b23bdf2c","cases":[{"test":"checks/tests/test_process.py::test_pipe_feeds_the_payload_to_the_program_on_stdin","case":null},{"test":"checks/tests/test_process.py::test_pipe_returns_a_failing_programs_status","case":null}]}

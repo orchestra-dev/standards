@@ -1,0 +1,1 @@
+{"test":"packages/rust/tests/test_clippy.py::test_clippy_rejects_malformed_standard_bans","case":"[{ reason = \"typed payloads\" }]","body":"f1b2947b76d14394","module":"3caa5f1f4eeaf2ca","symbols":["packages/rust/tests/test_clippy.py::test_clippy_rejects_malformed_standard_bans","packages/rust/tests/test_clippy.py::<toplevel>"],"opened":[]}

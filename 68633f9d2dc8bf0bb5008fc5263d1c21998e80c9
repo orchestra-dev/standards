@@ -1,0 +1,1 @@
+{"test":"packages/python/tests/test_cases.py::test_every_rule_has_a_failing_and_a_passing_case","case":null,"body":"6e5c12f79c75a727","module":"4eb72d795e460659","symbols":["packages/python/tests/test_cases.py::test_every_rule_has_a_failing_and_a_passing_case","packages/python/tests/test_cases.py::<toplevel>"],"opened":[]}

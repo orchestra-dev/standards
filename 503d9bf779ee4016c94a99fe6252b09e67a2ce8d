@@ -1,0 +1,1 @@
+{"path":"packages/rust/tests/test_rust_items.py","content":"d1ff82581adfec42decfbffd21169aa9afb750ec","cases":[{"test":"packages/rust/tests/test_rust_items.py::test_an_attribute_s_finding_is_named_by_the_item_it_precedes","case":null}]}

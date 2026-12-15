@@ -1,0 +1,1 @@
+{"test":"packages/python/tests/test_pins.py","content":"d45050a6139bb5f555425beb160ab7120ff00c61","commit":"a2a3cf097461bb49498666d14a35b0baca5d9fb5","symbols":["packages/python/tests/test_pins.py::<toplevel>","packages/python/tests/test_pins.py::test_the_python_language_runs_vulture_at_its_pin"],"opened":[]}

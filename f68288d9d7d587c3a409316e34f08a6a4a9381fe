@@ -1,0 +1,1 @@
+{"path":"packages/rust/tests/test_schemas.py","content":"8dfb92aa56ea23aab8c893f2290b0d07b0e93b80","cases":[{"test":"packages/rust/tests/test_schemas.py::test_the_language_adds_every_schema_its_rules_declare","case":null}]}

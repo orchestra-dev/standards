@@ -1,0 +1,1 @@
+{"path":"packages/rust/tests/test_rule_cases.py","body":"d4a214373845452c","symbols":["packages/rust/tests/test_rule_cases.py::<toplevel>","packages/rust/tests/judges.py::<toplevel>","packages/rust/tests/judges.py::JUDGES","packages/rust/tests/test_rule_cases.py::test_the_rule_finds_what_the_case_expects"],"opened":[]}

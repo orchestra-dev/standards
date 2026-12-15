@@ -1,0 +1,1 @@
+{"path":"checks/tests/test_skill_files.py","content":"f80b3c84f5c938eddb74cb1753a63a215d1a555d","cases":[{"test":"checks/tests/test_skill_files.py::test_checks_skills_stops_on_a_formatter_that_fails","case":null},{"test":"checks/tests/test_skill_files.py::test_checks_skills_writes_the_skills_and_names_rules_without_a_topic","case":null}]}

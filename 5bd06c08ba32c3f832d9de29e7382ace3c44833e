@@ -1,0 +1,1 @@
+{"path":"checks/tests/test_verdicts.py","content":"77e7ac333788286d4683f2d1ff0822c6845ff8d1","cases":[{"test":"checks/tests/test_verdicts.py::test_exited_judges_the_status_with_the_findings","case":null},{"test":"checks/tests/test_verdicts.py::test_stopped_names_the_stop_a_status_calls_for","case":null}]}

@@ -1,0 +1,1 @@
+{"path":"packages/typescript/tests/test_recorded.py","content":"c44b7fcd4aa0e1e7537760981ad99d0beb553d8e","cases":[{"test":"packages/typescript/tests/test_recorded.py::test_each_typescript_recording_names_the_pinned_tool_versions","case":null}]}

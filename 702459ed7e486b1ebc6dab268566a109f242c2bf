@@ -1,0 +1,1 @@
+{"path":"checks/tests/test_pool.py","body":"acd137ce3cb89758","symbols":["checks/tests/test_pool.py::<toplevel>","checks/tests/test_pool.py::test_two_runs_started_together_share_a_pool_of_two","checks/tests/test_pool.py::test_a_run_takes_the_free_slots_it_wants_and_waits_for_one","checks/tests/test_pool.py::test_the_pool_is_one_slot_per_core"],"opened":[]}

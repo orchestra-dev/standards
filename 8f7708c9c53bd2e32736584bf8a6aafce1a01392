@@ -1,0 +1,1 @@
+{"test":"packages/python/tests/test_schemas.py::test_the_language_adds_every_schema_its_rules_declare","case":null,"body":"546b8c7276da6afb","module":"3d9360effd4e0239","symbols":["packages/python/tests/test_schemas.py::test_the_language_adds_every_schema_its_rules_declare","packages/python/tests/test_schemas.py::<toplevel>"],"opened":[]}

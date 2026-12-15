@@ -1,0 +1,1 @@
+{"path":"checks/tests/test_globs.py","body":"ab382a5054755b22","symbols":["checks/tests/test_globs.py::<toplevel>","checks/tests/test_globs.py::test_a_glob_reads_any_depth_and_name_patterns","checks/tests/test_globs.py::test_a_glob_matches_whole_paths","checks/tests/test_globs.py::test_a_glob_refuses_paths_it_cannot_match"],"opened":[]}
