@@ -1,7 +1,7 @@
 from dataclasses import replace
 from pathlib import PurePosixPath
 from typing import Final, final
-lazy from collections.abc import Iterable
+lazy from collections.abc import Iterable, Iterator
 
 from checks.base import ast_grep, stale
 from checks.base.exceptions import RULES, Exceptions, RuleId
@@ -15,10 +15,13 @@ from std.record import record
 lazy from checks.base.values import Outcome
 
 from standards_python.rules.catalog import (
+    DIRECT_IO,
     NO_COLLECTIONS_MODULE,
     NO_TRY_EXCEPT,
+    PYTHON_CODE,
     SYMBOL_RULE_IDS,
 )
+from standards_python.rules.direct_io import file_findings
 from standards_python.rules.hook_bases import from_own_package
 from standards_python.rules.module_reach import import_findings
 from standards_python.rules.source import (
@@ -52,6 +55,18 @@ def finding(match: ast_grep.Match) -> Finding:
     )
 
 
+def io_findings(
+    sources: OrderedMapping[str, str], *, scope: RuleScope
+) -> Iterator[tuple[str, Finding]]:
+    if scope.role != "runtime":
+        yield from (
+            (path, finding)
+            for path, text in sources.items()
+            if PYTHON_CODE.side(path) == "sources"
+            for finding in file_findings(text, path=path)
+        )
+
+
 def run(
     matched: OrderedSequence[ast_grep.Match],
     *,
@@ -73,6 +88,7 @@ def run(
             for path, judged in imports
             if scope.role != "runtime" or judged.scope != NO_COLLECTIONS_MODULE
         ),
+        *io_findings(sources, scope=scope),
     ))
     evidence = FrozenList(
         stale.Finding(
@@ -99,7 +115,7 @@ def run(
                     and (
                         scope.role != "runtime"
                         or entry.rule
-                        not in {NO_COLLECTIONS_MODULE, NO_TRY_EXCEPT}
+                        not in {DIRECT_IO, NO_COLLECTIONS_MODULE, NO_TRY_EXCEPT}
                     )
                 ),
             ),

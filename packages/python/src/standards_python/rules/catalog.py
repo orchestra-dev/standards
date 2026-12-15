@@ -16,6 +16,7 @@ from checks.base.sides import Files
 from std.collections import FrozenList, FrozenOrderedSet, Membership
 
 GUARDED_VENDOR_CALLS: Final = "guarded-vendor-calls"
+DIRECT_IO: Final = RuleId("direct-io")
 BOOL_FIELD: Final = RuleId("bool-field")
 BOOL_PARAMETER: Final = RuleId("bool-parameter")
 BOOLEAN_RULE_IDS: Final = FrozenOrderedSet((BOOL_FIELD, BOOL_PARAMETER))
@@ -60,7 +61,7 @@ def python_rule_is_known(rule: str, *, defined: Membership[RuleKey]) -> bool:
             return True
         case RuleKey() as key:
             return (
-                key.rule_id == NO_COLLECTIONS_MODULE
+                key.rule_id in {DIRECT_IO, NO_COLLECTIONS_MODULE}
                 or key.rule_id in SYMBOL_RULE_IDS
                 or key.rule_id in BOOLEAN_RULE_IDS
                 or key in defined

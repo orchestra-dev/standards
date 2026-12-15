@@ -71,6 +71,7 @@ description: The standards' rules for Python code. Use whenever you write or edi
 
 - call the target directly in place of a function that only passes its arguments on to another call (`STR001`)
 - have the closure take the value and return the new one, and bind the result: `total = step(total, item)` (`closures-return-values`)
+- move the call into an async `@effect` function (`direct-io`)
 - delete the `__init__`; the class inherits the default constructor (`empty-init`)
 - write one helper that returns the row or `None`, and call it: `row = fetch_one_or_none(cursor)` (`fetchone-none-check`)
 - keep at most two positional parameters, after `self` or `cls`, and put a `*` before the rest (`keyword-only-tail`)

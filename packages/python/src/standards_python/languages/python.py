@@ -65,6 +65,7 @@ from checks.plan.declaration import (
     Whole,
 )
 from checks.plan.end_to_end import started
+from checks.plan.units import PerRule
 from checks.plan.verdicts import FAILED, NOT_STARTED, exited, stopped
 from checks.runtime import schemas
 from checks.runtime.markup import decode_xml
@@ -87,6 +88,7 @@ lazy from checks.base.mutation import PlanMutations
 lazy from checks.base.sides import Side
 lazy from checks.plan.declaration import Context, Definition
 lazy from checks.plan.tools import Tool
+lazy from checks.plan.units import RuleFiles
 lazy from checks.runtime.package import Project
 lazy from checks.runtime.schemas import Decoders
 
@@ -155,6 +157,7 @@ from standards_python.rules import (
     banned,
     bool_rules,
     collection_returns,
+    direct_io,
     enum_rules,
     immutability,
     module_sentinels,
@@ -171,7 +174,11 @@ from standards_python.rules import (
     vendor_calls,
     vulture,
 )
-from standards_python.rules.catalog import GUARDED_VENDOR_CALLS, PYTHON_CODE
+from standards_python.rules.catalog import (
+    DIRECT_IO,
+    GUARDED_VENDOR_CALLS,
+    PYTHON_CODE,
+)
 from standards_python.rules.collection_returns import (
     without_duplicate_loop_findings,
 )
@@ -1512,10 +1519,28 @@ def rules_rewritten(
     )
 
 
+def python_rule_paths(
+    *, shipped: RuleFiles
+) -> FrozenOrderedDict[str, PurePosixPath]:
+    return FrozenOrderedDict.of(shipped()) | FrozenOrderedDict.of({
+        DIRECT_IO: PurePosixPath(HOME, "rules/direct_io.py"),
+    })
+
+
 def rewriting(check: Check, *, files: ReadableSequence[str]) -> Check:
-    if check.name != "rules":
+    grain = check.units.grain
+    if check.name != "rules" or not isinstance(grain, PerRule):
         return check
-    return replace(check, fix=Whole(run=partial(rules_rewritten, files=files)))
+    return replace(
+        check,
+        units=replace(
+            check.units,
+            grain=replace(
+                grain, rules=partial(python_rule_paths, shipped=grain.rules)
+            ),
+        ),
+        fix=Whole(run=partial(rules_rewritten, files=files)),
+    )
 
 
 def banned_judged(
@@ -1928,6 +1953,7 @@ def checks(context: Context) -> FrozenList[Check]:
 
 GUIDED: Final = FrozenOrderedDict.of({
     **bool_rules.GUIDANCE,
+    **direct_io.GUIDANCE,
     **purity.GUIDANCE,
     **enum_rules.GUIDANCE,
     **module_sentinels.GUIDANCE,

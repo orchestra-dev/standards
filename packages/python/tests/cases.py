@@ -55,7 +55,7 @@ RANGE_LEN: Final = """
 def numbered(text: str) -> None:
     found = words(text)
     for index in range(len(found)):
-        print(index)
+        consume(index)
 """
 ENUMERATED: Final = """
 

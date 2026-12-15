@@ -1,0 +1,374 @@
+from ast import (
+    AST,
+    AsyncFunctionDef,
+    Attribute,
+    Call,
+    ClassDef,
+    DictComp,
+    FunctionDef,
+    GeneratorExp,
+    Lambda,
+    ListComp,
+    Module,
+    SetComp,
+    iter_child_nodes,
+)
+from dataclasses import replace
+from typing import Final, final
+lazy from ast import expr
+lazy from collections.abc import Iterator
+
+from checks.base.guidance import Guided, Topic
+from checks.base.items import item_at
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    FrozenOrderedSet,
+)
+from std.record import stateful
+from std.result import Ok
+
+from standards_python.rules.catalog import DIRECT_IO
+from standards_python.rules.data_index import (
+    COMPREHENSIONS,
+    PATH_TYPE,
+    PATH_TYPES,
+    reference,
+    scoped_bindings,
+)
+from standards_python.rules.items import parsed_module
+from standards_python.rules.source import (
+    Finding,
+    guided_finding,
+)
+lazy from standards_python.rules.data_index import Bindings
+
+EFFECT: Final = Guided(
+    note="move the call into an async `@effect` function",
+    topic=Topic.FUNCTIONS,
+)
+GUIDANCE: Final = FrozenOrderedDict.of({DIRECT_IO: EFFECT})
+BUILTINS: Final = FrozenOrderedDict.of({
+    "open": "builtins.open",
+    "print": "builtins.print",
+    "input": "builtins.input",
+})
+PATH_METHODS: Final = FrozenOrderedSet((
+    "chmod",
+    "exists",
+    "glob",
+    "is_dir",
+    "is_file",
+    "is_symlink",
+    "iterdir",
+    "lchmod",
+    "lstat",
+    "mkdir",
+    "open",
+    "read_bytes",
+    "read_text",
+    "readlink",
+    "rename",
+    "replace",
+    "resolve",
+    "rglob",
+    "rmdir",
+    "samefile",
+    "stat",
+    "symlink_to",
+    "touch",
+    "unlink",
+    "walk",
+    "write_bytes",
+    "write_text",
+))
+PROCESSES: Final = FrozenOrderedSet((
+    "run",
+    "call",
+    "check_call",
+    "check_output",
+    "getoutput",
+    "getstatusoutput",
+    "Popen",
+))
+SHUTIL: Final = FrozenOrderedSet((
+    "chown",
+    "copy",
+    "copy2",
+    "copyfile",
+    "copymode",
+    "copystat",
+    "copytree",
+    "disk_usage",
+    "make_archive",
+    "move",
+    "rmtree",
+    "unpack_archive",
+))
+SOCKETS: Final = FrozenOrderedSet((
+    "create_connection",
+    "create_server",
+    "fromfd",
+    "getaddrinfo",
+    "getfqdn",
+    "gethostbyaddr",
+    "gethostbyname",
+    "gethostbyname_ex",
+    "getnameinfo",
+    "socket",
+    "socketpair",
+))
+TEMPORARY: Final = FrozenOrderedSet((
+    "NamedTemporaryFile",
+    "SpooledTemporaryFile",
+    "TemporaryDirectory",
+    "TemporaryFile",
+    "mkdtemp",
+    "mkstemp",
+))
+OS: Final = FrozenOrderedSet((
+    "access",
+    "chdir",
+    "chmod",
+    "chown",
+    "close",
+    "fchmod",
+    "fchown",
+    "fdopen",
+    "fork",
+    "fstat",
+    "fsync",
+    "ftruncate",
+    "getcwd",
+    "kill",
+    "link",
+    "listdir",
+    "lstat",
+    "mkdir",
+    "makedirs",
+    "open",
+    "popen",
+    "pread",
+    "pwrite",
+    "read",
+    "readlink",
+    "remove",
+    "removedirs",
+    "rename",
+    "renames",
+    "replace",
+    "rmdir",
+    "scandir",
+    "startfile",
+    "stat",
+    "symlink",
+    "system",
+    "truncate",
+    "unlink",
+    "wait",
+    "waitpid",
+    "walk",
+    "write",
+    *(
+        f"{kind}{suffix}"
+        for kind in ("exec", "spawn")
+        for suffix in ("l", "le", "lp", "lpe", "v", "ve", "vp", "vpe")
+    ),
+))
+OS_PATH: Final = FrozenOrderedSet((
+    "exists",
+    "getatime",
+    "getctime",
+    "getmtime",
+    "getsize",
+    "isdir",
+    "isfile",
+    "islink",
+    "ismount",
+    "lexists",
+    "realpath",
+    "samefile",
+))
+APIS: Final = FrozenOrderedSet((
+    *BUILTINS.values(),
+    "io.open",
+    "sqlite3.connect",
+    *(
+        f"{module}.{operation}"
+        for module, operations in (
+            (PATH_TYPE, PATH_METHODS),
+            ("os", OS),
+            ("os.path", OS_PATH),
+            ("shutil", SHUTIL),
+            ("socket", SOCKETS),
+            ("subprocess", PROCESSES),
+            ("tempfile", TEMPORARY),
+        )
+        for operation in operations
+    ),
+))
+ALTERNATIVES: Final = FrozenOrderedDict.of({
+    "os.system": "std.command.command",
+    "pathlib.Path.read_bytes": "std.files.read_bytes",
+    "pathlib.Path.write_bytes": "std.files.write_bytes",
+    "tempfile.TemporaryDirectory": "std.files.temp_directory",
+    **FrozenOrderedDict(
+        (f"subprocess.{name}", "std.command.command")
+        for name in ("run", "call", "check_call", "check_output")
+    ),
+})
+
+
+def resolved(node: expr, *, bindings: Bindings) -> str:
+    match node:
+        case Attribute(value=Call(func=constructor), attr=name) if (
+            reference(constructor, bindings=bindings) in PATH_TYPES
+        ):
+            return f"{PATH_TYPE}.{name}"
+        case Attribute(value=receiver, attr=name) if (
+            reference(receiver, bindings=bindings) in PATH_TYPES
+        ):
+            return f"{PATH_TYPE}.{name}"
+        case _:
+            return reference(node, bindings=bindings)
+
+
+def diagnostic(node: Call, *, api: str, names: FrozenList[str]) -> Finding:
+    note = EFFECT.note
+    if alternative := ALTERNATIVES.get(api):
+        note = f"use `{alternative}` or {note}"
+    elif api == f"{PATH_TYPE}.read_text":
+        note = f"use `std.stream.file_lines` for line-by-line reads or {note}"
+    return replace(
+        guided_finding(
+            node,
+            rule=DIRECT_IO,
+            message=f"`{api}` does I/O outside an async body",
+            guide=replace(EFFECT, note=note),
+        ),
+        item=item_at(names),
+    )
+
+
+@final
+@stateful
+class Scope:
+    bindings: Bindings
+    names: FrozenList[str]
+    asynchronous: bool = False
+    outside_class: Bindings | None = None
+
+    def lexical_parent(self) -> Bindings:
+        if self.outside_class is None:
+            return self.bindings
+        return self.outside_class
+
+
+def scan_function(
+    node: FunctionDef | AsyncFunctionDef, *, scope: Scope
+) -> Iterator[Finding]:
+    names = FrozenList((*scope.names, node.name))
+    header = replace(scope, names=names)
+    for value in (
+        *node.decorator_list,
+        *node.args.defaults,
+        *node.args.kw_defaults,
+    ):
+        if value is not None:
+            yield from scan(value, scope=header)
+    body = Scope(
+        bindings=scoped_bindings(
+            node, outer=scope.lexical_parent(), annotations=scope.bindings
+        ),
+        names=names,
+        asynchronous=isinstance(node, AsyncFunctionDef),
+    )
+    for statement in node.body:
+        yield from scan(statement, scope=body)
+
+
+def scan_lambda(node: Lambda, *, scope: Scope) -> Iterator[Finding]:
+    for value in (*node.args.defaults, *node.args.kw_defaults):
+        if value is not None:
+            yield from scan(value, scope=scope)
+    yield from scan(
+        node.body,
+        scope=replace(
+            scope,
+            bindings=scoped_bindings(node, outer=scope.lexical_parent()),
+            asynchronous=False,
+            outside_class=None,
+        ),
+    )
+
+
+def scan(node: AST, *, scope: Scope) -> Iterator[Finding]:
+    match node:
+        case FunctionDef() | AsyncFunctionDef():
+            yield from scan_function(node, scope=scope)
+        case ClassDef():
+            yield from scan_class(node, scope=scope)
+        case Lambda():
+            yield from scan_lambda(node, scope=scope)
+        case _:
+            yield from scan_children(node, scope=scope)
+
+
+def scan_class(node: ClassDef, *, scope: Scope) -> Iterator[Finding]:
+    header = replace(scope, names=FrozenList((*scope.names, node.name)))
+    for value in (*node.decorator_list, *node.bases, *node.keywords):
+        yield from scan(value, scope=header)
+    body = replace(
+        header,
+        bindings=scoped_bindings(node, outer=scope.lexical_parent()),
+        outside_class=scope.lexical_parent(),
+    )
+    for statement in node.body:
+        yield from scan(statement, scope=body)
+
+
+def scan_comprehension(
+    node: ListComp | SetComp | DictComp | GeneratorExp, *, scope: Scope
+) -> Iterator[Finding]:
+    first, *_ = node.generators
+    yield from scan(first.iter, scope=scope)
+    scoped = replace(
+        scope,
+        bindings=scoped_bindings(node, outer=scope.lexical_parent()),
+        outside_class=None,
+    )
+    for child in iter_child_nodes(node):
+        if child is first:
+            for condition in first.ifs:
+                yield from scan(condition, scope=scoped)
+        else:
+            yield from scan(child, scope=scoped)
+
+
+def scan_children(node: AST, *, scope: Scope) -> Iterator[Finding]:
+    if isinstance(node, Call) and not scope.asynchronous:
+        api = resolved(node.func, bindings=scope.bindings)
+        if api in APIS:
+            yield diagnostic(node, api=api, names=scope.names)
+    if isinstance(node, COMPREHENSIONS):
+        yield from scan_comprehension(node, scope=scope)
+        return
+    scoped = scope
+    if isinstance(node, Module):
+        scoped = replace(
+            scope, bindings=scoped_bindings(node, outer=scope.bindings)
+        )
+    for child in iter_child_nodes(node):
+        yield from scan(child, scope=scoped)
+
+
+def findings(tree: Module) -> Iterator[Finding]:
+    return scan(tree, scope=Scope(bindings=BUILTINS, names=FrozenList()))
+
+
+def file_findings(text: str, *, path: str) -> Iterator[Finding]:
+    match parsed_module(text, filename=path):
+        case Ok(tree):
+            yield from findings(tree)
+        case _:
+            return
