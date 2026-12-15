@@ -3,9 +3,10 @@ from typing import Final
 
 import pytest
 from checks.base.values import Outcome
-from standards_python.rules.banned import FULL_PROJECT, RuleScope, run
 from standards_testkit.helpers import entry, load
 from std.collections import FrozenList, FrozenOrderedDict
+
+from standards_python.rules.banned import FULL_PROJECT, RuleScope, run
 
 SOURCE: Final = "src/app/shell/example.py"
 
