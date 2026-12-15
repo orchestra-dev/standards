@@ -22,18 +22,18 @@ from standards_rust.rules.cargo import (
 )
 from standards_rust.rules.config import (
     BuildScript,
-    CargoInheritance,
     CargoManifest,
     CargoPackageTable,
     CargoTarget,
-    CargoTargetKind,
     CargoWorkspace,
     Dependencies,
     Dependency,
     FromWorkspace,
+    ProcMacroTarget,
     Publish,
     PublishPolicy,
     TargetDiscovery,
+    WorkspaceDependency,
 )
 
 MANIFEST: Final = "Cargo.toml"
@@ -104,7 +104,7 @@ def discovered(
 
 
 def kinds(target: CargoTarget, *, default: str) -> FrozenList[str]:
-    if target.kind is CargoTargetKind.PROC_MACRO:
+    if isinstance(target, ProcMacroTarget):
         return FrozenList(("proc-macro",))
     return target.crate_types or FrozenList((default,))
 
@@ -232,7 +232,7 @@ def dependency_paths(
     spec: Dependency,
     shared: Dependencies,
 ) -> Iterator[PurePosixPath]:
-    if spec.inheritance is CargoInheritance.LOCAL:
+    if not isinstance(spec, WorkspaceDependency):
         yield from located(folder, spec=spec)
     elif (workspace_spec := shared.get(name)) is not None:
         yield from located(root, spec=workspace_spec)

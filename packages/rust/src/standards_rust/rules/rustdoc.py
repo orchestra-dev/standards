@@ -1,4 +1,3 @@
-from enum import Enum
 from pathlib import PurePosixPath
 from typing import Final, final
 lazy from collections.abc import Container, Mapping
@@ -18,16 +17,6 @@ FORMATS: Final = FrozenOrderedSet((61,))
 @record
 class RustdocEnvelope:
     format_version: int | None = None
-
-
-class FunctionKind(Enum):
-    SYNC = "sync"
-    ASYNC = "async"
-
-
-class ImplementationKind(Enum):
-    EXPLICIT = "explicit"
-    GENERATED = "generated"
 
 
 @final
@@ -64,22 +53,28 @@ class FunctionPointer:
 type Effect = TraitObject | TraitBound | FunctionPointer
 
 
-@final
 @record
 class Item:
     name: str
     path: PurePosixPath
     line: int
-    function_kind: FunctionKind
     effects: FrozenList[Effect]
 
 
 @final
 @record
+class AsyncItem(Item): ...
+
+
+@record
 class Implementation:
     trait: Reference | None = None
     items: FrozenList[ItemId] = FrozenList()
-    kind: ImplementationKind = ImplementationKind.EXPLICIT
+
+
+@final
+@record
+class GeneratedImplementation(Implementation): ...
 
 
 @final
@@ -103,7 +98,7 @@ def foreign(
     local: Container[ItemId],
 ) -> bool:
     trait = implementation.trait
-    return implementation.kind is ImplementationKind.GENERATED or (
+    return isinstance(implementation, GeneratedImplementation) or (
         trait is not None and trait.id not in local
     )
 
@@ -160,9 +155,8 @@ def crate_wanted(source: str | None, *, records: Records) -> FrozenList[Wanted]:
 
 
 def own_item(item: DocumentedItem) -> bool:
-    return (
-        item.crate_id == 0
-        and item.implementation.kind is ImplementationKind.EXPLICIT
+    return item.crate_id == 0 and not isinstance(
+        item.implementation, GeneratedImplementation
     )
 
 

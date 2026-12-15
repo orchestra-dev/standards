@@ -37,7 +37,7 @@ from standards_testkit.helpers import PINS, STANDARDS, entry, ok
 from standards_testkit.shells import CALLS, calls, context, faked, log
 from standards_testkit.worktrees import repository, track, write
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
-from std.record import record
+from std.record import record, stateful
 lazy from checks.base.pins import PinName
 lazy from checks.plan.declaration import Check
 
@@ -200,7 +200,7 @@ class CargoAvailability(Enum):
 
 
 @final
-@record
+@stateful
 class Cargo:
     root: Path
     missing: Sequence[str] = TESTERS

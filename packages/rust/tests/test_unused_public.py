@@ -8,12 +8,13 @@ from checks.base.schema import EMPTY_MAPPING
 from checks.base.values import Finding, Passed, Verdict
 from standards_testkit.fixes import assert_findings_name_the_fix
 from standards_testkit.helpers import entry, load, ok
-from std.collections import FrozenList, FrozenOrderedDict
+from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 
 from standards_rust.languages.payloads import decode_public
 from standards_rust.rules.public_items import (
-    MemberKind,
     PublicItem,
+    TraitItem,
+    TupleField,
     UnreadDocument,
     public_items,
 )
@@ -135,15 +136,14 @@ def item(
     line: int,
     owner: str = "",
     *,
-    kind: MemberKind = MemberKind.ORDINARY,
+    variant: type[PublicItem] = PublicItem,
 ) -> PublicItem:
-    return PublicItem(
+    return variant(
         name=item_name,
         path=PurePosixPath(LIBRARY),
         begin=line,
         end=line,
         owner=owner,
-        kind=kind,
     )
 
 
@@ -151,10 +151,10 @@ ITEMS: Final = FrozenList((
     item("only_tests", 1),
     item("Point", 2),
     item("x", 2, "Point"),
-    item("speak", 4, "Speak", kind=MemberKind.TRAIT_ITEM),
-    item("other", 5, "Other", kind=MemberKind.TRAIT_ITEM),
-    item("0", 6, "Wrap", kind=MemberKind.TUPLE_FIELD),
-    item("0", 7, "Tuple", kind=MemberKind.TUPLE_FIELD),
+    item("speak", 4, "Speak", variant=TraitItem),
+    item("other", 5, "Other", variant=TraitItem),
+    item("0", 6, "Wrap", variant=TupleField),
+    item("0", 7, "Tuple", variant=TupleField),
     item("get", 8, "G1"),
     item("get", 8, "G2"),
     item("helper", 9),
@@ -166,8 +166,8 @@ ITEMS: Final = FrozenList((
     item("get", 16),
     item("unwrap", 17, "Wrap"),
     item("new", 18, "Other"),
-    item("gone", 19, "Quiet", kind=MemberKind.TRAIT_ITEM),
-    item("0", 20, "Ghost", kind=MemberKind.TUPLE_FIELD),
+    item("gone", 19, "Quiet", variant=TraitItem),
+    item("0", 20, "Ghost", variant=TupleField),
 ))
 
 
@@ -471,21 +471,21 @@ def test_public_items_lists_each_public_item_and_its_owner() -> None:
             ),
         ),
     )
-    found = sorted(
-        (listed.owner, listed.name, listed.kind)
+    found = FrozenOrderedSet(
+        (listed.owner, listed.name, type(listed))
         for listed in public_items(document.index)
     )
-    assert found == sorted([
-        ("", "free", MemberKind.ORDINARY),
-        ("", "Point", MemberKind.ORDINARY),
-        ("Point", "x", MemberKind.ORDINARY),
-        ("", "Wrap", MemberKind.ORDINARY),
-        ("Wrap", "0", MemberKind.TUPLE_FIELD),
-        ("", "Mode", MemberKind.ORDINARY),
-        ("Mode", "On", MemberKind.ORDINARY),
-        ("", "Speak", MemberKind.ORDINARY),
-        ("Speak", "speak", MemberKind.TRAIT_ITEM),
-        ("Bounded<u8, MIN, MAX, 'a, &[?], ?>", "get", MemberKind.ORDINARY),
-        ("", "Bits", MemberKind.ORDINARY),
-        ("Bits", "raw", MemberKind.ORDINARY),
+    assert found == FrozenOrderedSet([
+        ("", "free", PublicItem),
+        ("", "Point", PublicItem),
+        ("Point", "x", PublicItem),
+        ("", "Wrap", PublicItem),
+        ("Wrap", "0", TupleField),
+        ("", "Mode", PublicItem),
+        ("Mode", "On", PublicItem),
+        ("", "Speak", PublicItem),
+        ("Speak", "speak", TraitItem),
+        ("Bounded<u8, MIN, MAX, 'a, &[?], ?>", "get", PublicItem),
+        ("", "Bits", PublicItem),
+        ("Bits", "raw", PublicItem),
     ])
