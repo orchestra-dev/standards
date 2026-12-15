@@ -315,7 +315,8 @@ def function_survivors(
         )
         - timed_out
     )
-    counts = tally(name for name, summary in named if summary == "MissedMutant"return ((name, counts.get(name, 0)) for name in completed)
+    counts = tally(name for name, summary in named if summary == "MissedMutant")
+    return ((name, counts.get(name, 0)) for name in completed)
 
 
 def mutation_run(ran: MutantsRun) -> Result[Outcome, Malformed]:
