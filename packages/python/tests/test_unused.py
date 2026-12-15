@@ -1,8 +1,9 @@
 from typing import Final
+lazy from collections.abc import Iterator
 
 from std.collections import FrozenList, FrozenOrderedDict
 
-from standards_python.languages.unused import findings
+from standards_python.languages.unused import findings, sided
 
 CORE: Final = "src/app/core.py"
 TESTS: Final = "tests/test_core.py"
@@ -11,7 +12,8 @@ TESTS: Final = "tests/test_core.py"
 def found(path: str, text: str) -> FrozenList[str] | None:
     sources = FrozenOrderedDict.of({path: text})
     side = "tests" if path == TESTS else "sources"
-    return findings(side, paths=(path,), sources=sources)
+    result = findings(side, paths=(path,), sources=sources)
+    return FrozenList(result) if result is not None else None
 
 
 def test_a_private_variable_nothing_reads_is_unused() -> None:
@@ -32,3 +34,11 @@ def test_a_test_function_is_unused_however_its_file_is_named() -> None:
 
 def test_a_source_too_deep_to_walk_is_not_judged() -> None:
     assert found(CORE, "x = 1" + " + 1" * 100_000 + "\n") is None
+
+
+def test_a_source_iterator_stops_after_the_requested_path() -> None:
+    def paths() -> Iterator[str]:
+        yield CORE
+        raise AssertionError
+
+    assert next(sided(paths(), side="sources")) == CORE

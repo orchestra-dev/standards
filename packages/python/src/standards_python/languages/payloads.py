@@ -1,5 +1,6 @@
 from pathlib import PurePosixPath
 from typing import Final, TypedDict
+lazy from collections.abc import Iterator
 
 from checks.base.modules import module_name
 from checks.base.schema import EMPTY_MAPPING
@@ -7,6 +8,7 @@ from checks.runtime import schemas
 from std.collections import FrozenList, FrozenOrderedDict
 from std.schema import JsonValue, TomlValue
 lazy from checks.runtime.schemas import Decode
+lazy from std.collections import OrderedSequence
 
 from standards_python.rules.dependencies import pinned
 from standards_python.rules.pyproject import (
@@ -239,8 +241,8 @@ def uv_source(name: str, *, table: UvSourceTable) -> UvSource:
     )
 
 
-def uv_sources(table: UvTable) -> FrozenList[UvSource]:
-    return FrozenList(
+def uv_sources(table: UvTable) -> Iterator[UvSource]:
+    return (
         uv_source(name, table=entry)
         for name, declared in table.get("sources", EMPTY_MAPPING).items()
         for entry in ((declared,) if isinstance(declared, dict) else declared)
@@ -269,7 +271,7 @@ def python_tools(tables: ToolTables) -> PythonTools:
             tables.get("importlinter", ImportLinterTable()),
         ),
         vulture="vulture" in tables,
-        uv_sources=uv_sources(tables.get("uv", UvTable())),
+        uv_sources=FrozenList(uv_sources(tables.get("uv", UvTable()))),
     )
 
 
@@ -313,7 +315,7 @@ def git_source(package: LockPackageTable) -> str:
     return source.get("git", "")
 
 
-def git_pins(document: LockDocument) -> FrozenList[GitPin]:
+def git_pins(document: LockDocument) -> OrderedSequence[GitPin]:
     return FrozenList(
         found
         for package in document.get("package", ())
@@ -324,7 +326,7 @@ def git_pins(document: LockDocument) -> FrozenList[GitPin]:
     )
 
 
-decode_lock: Final[Decode[FrozenList[GitPin]]] = schemas.payload(
+decode_lock: Final[Decode[OrderedSequence[GitPin]]] = schemas.payload(
     "toml",
     payload=LockDocument,
     into=git_pins,
