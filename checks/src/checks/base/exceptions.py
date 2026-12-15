@@ -5,7 +5,7 @@ from typing import Final, NewType, final
 lazy from collections.abc import Mapping, Sequence
 
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
-from std.record import record
+from std.record import record, stateful
 from std.result import Err, Ok, Result, collected
 from std.schema import Malformed
 
@@ -214,7 +214,7 @@ class Exceptions:
 
 
 @final
-@record
+@stateful
 class ExceptedSources:
     parsed: FrozenOrderedDict[str, Source]
     exceptions: Exceptions

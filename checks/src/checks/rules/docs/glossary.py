@@ -11,7 +11,7 @@ lazy from collections.abc import Container, Iterator, Mapping, Sequence
 
 from defusedxml.ElementTree import DefusedXMLParser, ParseError
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
-from std.record import record
+from std.record import record, stateful
 lazy from markdown_it.token import Token
 
 from checks.base.guidance import generated
@@ -45,7 +45,7 @@ CLOSING: Final = "/"
 
 
 @final
-@record
+@stateful
 class Term:
     preferred: str
     avoided: FrozenList[Pattern[str]]

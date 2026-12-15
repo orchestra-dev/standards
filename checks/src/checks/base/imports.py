@@ -1,11 +1,11 @@
 from ast import AST, Import, ImportFrom, Module, stmt, walk
 from enum import Enum, auto
 from pathlib import PurePosixPath
-from typing import final
+from typing import final, override
 lazy from collections.abc import Iterator, Sequence
 
 from std.collections import FrozenList
-from std.record import record
+from std.record import record, stateful
 
 from checks.base.modules import ModuleName, module_name
 from checks.base.values import posix
@@ -47,11 +47,24 @@ def resolve(node: ImportFrom, *, origin: Source) -> ModuleName:
 
 
 @final
-@record
+@stateful
 class ImportStatement:
     statement: stmt
     module: ModuleName
     members: FrozenList[ModuleName]
+
+    def _values(self) -> tuple[object, ...]:
+        return (self.statement, self.module, self.members)
+
+    @override
+    def __eq__(self, other: object) -> bool:
+        if isinstance(other, ImportStatement):
+            return self._values() == other._values()
+        return NotImplemented
+
+    @override
+    def __hash__(self) -> int:
+        return hash(self._values())
 
 
 def statements(

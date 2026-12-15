@@ -3,11 +3,11 @@ from dataclasses import field
 from enum import Enum, auto
 from pathlib import PurePosixPath
 from re import DOTALL, Pattern
-from typing import Final, Protocol, final
+from typing import Final, Protocol, final, override
 lazy from collections.abc import Container, Sequence
 
 from std.collections import FrozenList, FrozenOrderedSet
-from std.record import record
+from std.record import record, stateful
 
 from checks.base.exceptions import (
     COMMENT,
@@ -55,12 +55,25 @@ class Rule:
 
 
 @final
-@record
+@stateful
 class Family:
     kind: str
     statement: str
     pattern: Pattern[str]
     exceptions: ExceptionPolicy = ExceptionPolicy.ALLOW
+
+    def _values(self) -> tuple[object, ...]:
+        return (self.kind, self.statement, self.pattern, self.exceptions)
+
+    @override
+    def __eq__(self, other: object) -> bool:
+        if isinstance(other, Family):
+            return self._values() == other._values()
+        return NotImplemented
+
+    @override
+    def __hash__(self) -> int:
+        return hash(self._values())
 
     def accepts(self, rule: str) -> bool:
         return self.pattern.fullmatch(rule) is not None

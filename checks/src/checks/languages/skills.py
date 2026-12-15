@@ -5,7 +5,7 @@ from typing import Final, NotRequired, TypedDict, final
 lazy from collections.abc import Iterator, Mapping, Sequence
 
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
-from std.record import record
+from std.record import record, stateful
 from std.result import Err, Ok, Result, collected
 from std.schema import JsonValue, Malformed
 
@@ -54,7 +54,7 @@ class RuleCases(TypedDict, extra_items=JsonValue):
 
 
 @final
-@record
+@stateful
 class Taught:
     sources: FrozenList[RuleSource]
     profiles: FrozenOrderedDict[Language, FrozenList[Profile]]
