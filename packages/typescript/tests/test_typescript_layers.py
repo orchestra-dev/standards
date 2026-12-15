@@ -3,7 +3,7 @@ from pathlib import PurePosixPath
 from typing import Annotated, Final, TypedDict
 lazy from collections.abc import Mapping, Sequence
 
-from checks.base.globs import Glob, declared_glob, declared_globs
+from checks.base.globs import Glob, declared_globs, parse_glob
 from checks.base.schema import EMPTY_MAPPING
 from checks.base.values import Outcome
 from pydantic import BeforeValidator
@@ -181,7 +181,7 @@ ImportRules: Final = TypedDict(
 )
 
 
-type ConfigGlob = Annotated[Glob, BeforeValidator(declared_glob)]
+type ConfigGlob = Annotated[Glob, BeforeValidator(parse_glob)]
 
 
 class ImportOverride(TypedDict, extra_items=JsonValue):

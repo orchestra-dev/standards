@@ -149,7 +149,7 @@ def test_a_shared_glossary_checks_only_the_docs_its_part_owns() -> None:
         "other/GLOSSARY.md": "# Other",
     })
     files = (*FILES, "README.md")
-    parts = (PurePosixPath("."), PurePosixPath(COMMAND))
+    parts = (PurePosixPath(), PurePosixPath(COMMAND))
     part = scope_of(files, prefix=COMMAND, parts=parts)
     assert run(part, texts=keyed(repository)).lines == (
         'guide.md:1: "Factory"; fix: use "Core"',
@@ -169,7 +169,7 @@ def test_a_folder_glossary_without_a_gate_governs_its_documents() -> None:
         "docs/GLOSSARY.md": GLOSSARY,
         "docs/a.md": "# Factory",
     })
-    root = scope_of(files, prefix="", parts=(PurePosixPath("."),))
+    root = scope_of(files, prefix="", parts=(PurePosixPath(),))
     assert FrozenList(map(str, documents(root))) == (
         "GLOSSARY.md",
         "docs/GLOSSARY.md",

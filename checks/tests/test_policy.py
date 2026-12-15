@@ -5,6 +5,11 @@ from pathlib import PurePosixPath
 from typing import Final
 lazy from collections.abc import Iterator
 
+from standards_testkit.helpers import entry, lines, load, ok, posix_paths
+from std.collections import FrozenList, FrozenOrderedDict
+from std.result import Err, Ok, Result
+from std.schema import Malformed
+
 from checks.base import git_index
 from checks.base.catalog import Family, catalog
 from checks.base.comments import Attribute, Comment, ParseStatus, Source
@@ -33,16 +38,11 @@ from checks.rules.repository.record_formats import record_format_issues
 from checks.rules.repository.suppressions import marker_issues
 from checks.runtime import schemas
 from checks.runtime.package import Readers
-from standards_testkit.helpers import entry, lines, load, ok, posix_paths
 from std.collections import (
-    FrozenList,
-    FrozenOrderedDict,
     Membership,
     ReadableMapping,
     ReadableSequence,
 )
-from std.result import Err, Ok, Result
-from std.schema import Malformed
 lazy from std.collections import OrderedMapping
 
 STD: Final = "/standards"

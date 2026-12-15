@@ -9,10 +9,10 @@ from checks.base.schema import EMPTY_MAPPING
 from checks.base.values import Finding, Outcome
 from standards_testkit.cases import example_files, ran
 from standards_testkit.catalogued import (
-    fixture_files,
     Case,
     Found,
     Ran,
+    fixture_files,
     gaps,
     misnamed,
     own,
@@ -213,7 +213,7 @@ def test_a_case_removes_its_removed_files_from_the_baseline() -> None:
     case = Case(
         rule="shell",
         check="shell",
-        files=fixture_files({"b.py": "B = 2\n"}),
+        files=fixture_files(FrozenOrderedDict.of({"b.py": "B = 2\n"})),
         removed=FrozenList(("a.py",)),
     )
 

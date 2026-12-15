@@ -5,10 +5,10 @@ lazy from collections.abc import Mapping
 import pytest
 from checks.base.values import Finding, Outcome
 from checks.rules.repository.policy import Policy, paths
-from standards_python.languages.python import HOME, STANDARD_POLICY
 from standards_testkit.helpers import entry, lines, load, posix_paths
 from std.collections import FrozenList, FrozenOrderedDict
 
+from standards_python.languages.python import HOME, STANDARD_POLICY
 from tests.texts import policy_run
 
 STD: Final = "C:/standards"

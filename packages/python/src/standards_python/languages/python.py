@@ -83,7 +83,6 @@ lazy from checks.plan.declaration import Context, Definition
 lazy from checks.plan.tools import Tool
 lazy from checks.runtime.package import Project
 lazy from checks.runtime.schemas import Decoders
-lazy from std.collections import OrderedSequence
 
 from standards_python.languages import profiles, units, unused
 from standards_python.languages.coverage_context import coverage_context_stamp

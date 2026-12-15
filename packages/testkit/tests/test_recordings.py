@@ -26,7 +26,7 @@ from std.collections import FrozenList, FrozenOrderedDict
 CASE: Final = Case(
     rule="F401",
     check="lint",
-    files=fixture_files({"src/a.py": "import os\n"}),
+    files=fixture_files(FrozenOrderedDict.of({"src/a.py": "import os\n"})),
     record="unused-import",
 )
 

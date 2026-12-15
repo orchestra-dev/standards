@@ -121,8 +121,7 @@ def started(
     runs = FrozenList(
         match
         for match in found
-        if match.rule == STARTS_OWN_PROGRAM
-        and match.path in declared
+        if match.rule == STARTS_OWN_PROGRAM and match.path in declared
     )
     by_path = FrozenList(
         FrozenList(run for run in runs if run.path == path)

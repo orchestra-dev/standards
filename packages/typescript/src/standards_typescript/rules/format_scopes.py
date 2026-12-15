@@ -35,6 +35,17 @@ def pattern_supported(pattern: str) -> bool:
     )
 
 
+def workspace_manifest(file: File, *, patterns: Sequence[str]) -> bool:
+    directory = file.path.parent
+    return (
+        file.path.name == MANIFEST
+        and directory != PurePosixPath()
+        and any(
+            matches(directory.as_posix(), glob=pattern) for pattern in patterns
+        )
+    )
+
+
 def member_manifests(
     files: ReadableSequence[File],
     *,
@@ -61,12 +72,7 @@ def member_manifests(
     return FrozenList(
         file.path.as_posix()
         for file in files
-        if file.path.name == MANIFEST
-        and file.path.parent != PurePosixPath()
-        and any(
-            matches(file.path.parent.as_posix(), glob=pattern)
-            for pattern in patterns
-        )
+        if workspace_manifest(file, patterns=patterns)
     )
 
 
