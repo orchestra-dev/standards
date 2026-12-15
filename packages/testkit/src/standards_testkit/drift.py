@@ -1,7 +1,7 @@
 from pathlib import PurePosixPath
 from typing import NamedTuple
-lazy from collections.abc import Mapping, Sequence
 
+lazy from checks.base.collections import ReadableCollection, ReadableMapping
 from checks.base.exceptions import Issue
 from checks.base.schema import EMPTY_MAPPING
 from checks.rules.repository.drift import Snapshot
@@ -41,15 +41,15 @@ def refused(*entries: tuple[str, str]) -> FrozenList[Issue]:
 
 
 def bare(
-    project: Mapping[str, str],
+    project: ReadableMapping[str, str],
     *,
-    standards: Mapping[str, str],
-    files: Sequence[str] = (),
-    resolved: Mapping[str, str] | None = None,
+    standards: ReadableMapping[str, str],
+    files: ReadableCollection[str] = (),
+    resolved: ReadableMapping[str, str] | None = None,
 ) -> Snapshot:
     return Snapshot(
         files=FrozenList(files or FrozenList(project)),
-        project=FrozenOrderedDict.of(project),
-        standards=FrozenOrderedDict.of(standards),
-        resolved=FrozenOrderedDict.of(resolved or EMPTY_MAPPING),
+        project=FrozenOrderedDict(project.items()),
+        standards=FrozenOrderedDict(standards.items()),
+        resolved=FrozenOrderedDict((resolved or EMPTY_MAPPING).items()),
     )

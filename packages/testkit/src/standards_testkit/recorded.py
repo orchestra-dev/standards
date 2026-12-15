@@ -1,8 +1,9 @@
 from functools import reduce
 from json import dumps
 from typing import Final, assert_never, final
-lazy from collections.abc import Mapping, Sequence
+lazy from collections.abc import Iterable, Mapping, Sequence
 
+lazy from checks.base.collections import ReadableCollection, ReadableMapping
 from checks.base.pins import PinName
 from std.collections import FrozenList, FrozenOrderedDict
 from std.record import record
@@ -24,8 +25,8 @@ class Output:
 @final
 @record
 class Recording:
-    tools: Mapping[PinName, str]
-    outputs: Mapping[str, Output]
+    tools: FrozenOrderedDict[PinName, str]
+    outputs: FrozenOrderedDict[str, Output]
 
 
 def encoded(recording: Recording) -> str:
@@ -65,11 +66,11 @@ def basename(word: str) -> str:
     return name
 
 
-def named(words: Sequence[object]) -> FrozenList[str]:
+def named(words: Iterable[object]) -> FrozenList[str]:
     return FrozenList(basename(word) for word in words if isinstance(word, str))
 
 
-def portable(text: str, *, places: Mapping[str, str]) -> str:
+def portable(text: str, *, places: ReadableMapping[str, str]) -> str:
     return reduce(
         lambda text, place: text.replace(*place),
         places.items(),
@@ -81,7 +82,7 @@ def output_of(
     name: str,
     *,
     text: str,
-    statuses: Mapping[str, int],
+    statuses: ReadableMapping[str, int],
 ) -> Result[tuple[str, Output], Malformed]:
     match statuses.get(name):
         case None:
@@ -96,10 +97,10 @@ def output_of(
 
 
 def recording_of(
-    texts: Mapping[str, str],
+    texts: ReadableMapping[str, str],
     *,
-    statuses: Mapping[str, int],
-    outputs: Mapping[str, Sequence[PinName]],
+    statuses: ReadableMapping[str, int],
+    outputs: ReadableMapping[str, Iterable[PinName]],
     versions: Pins,
 ) -> Result[Recording, Malformed]:
     match found := collected(
@@ -137,13 +138,15 @@ def overlaid(
     )
 
 
-def edited(statuses: Mapping[str, int], *, kinds: int) -> FrozenList[str]:
+def edited(
+    statuses: ReadableMapping[str, int], *, kinds: int
+) -> FrozenList[str]:
     return FrozenList(
         path for path, status in statuses.items() if status & kinds
     )
 
 
-def untouched(changed: Sequence[str]) -> None:
+def untouched(changed: ReadableCollection[str]) -> None:
     if changed:
         message = f"the run changed the files {', '.join(changed)}"
         raise RuntimeError(message)

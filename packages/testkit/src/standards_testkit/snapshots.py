@@ -1,7 +1,8 @@
 from dataclasses import replace
 from typing import final
-lazy from collections.abc import Callable, Iterable, Mapping, Sequence
+lazy from collections.abc import Callable, Iterable
 
+lazy from checks.base.collections import ReadableCollection, ReadableMapping
 from checks.runtime import schemas
 from std.collections import FrozenList
 from std.record import record
@@ -22,10 +23,10 @@ class Snapshots:
 
     def __call__(
         self,
-        project: Mapping[str, str],
-        standards: Mapping[str, str],
-        files: Sequence[str] = (),
-        resolved: Mapping[str, str] | None = None,
+        project: ReadableMapping[str, str],
+        standards: ReadableMapping[str, str],
+        files: ReadableCollection[str] = (),
+        resolved: ReadableMapping[str, str] | None = None,
     ) -> Snapshot:
         laid = bare(
             project,
