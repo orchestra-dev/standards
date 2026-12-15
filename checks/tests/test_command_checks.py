@@ -4,7 +4,7 @@ lazy from collections.abc import Sequence
 
 import pytest
 from standards_testkit.fixes import assert_lines_name_the_fix
-from standards_testkit.helpers import load_command_checks, pinned
+from standards_testkit.helpers import STANDARDS, load_command_checks, pinned
 from std.collections import FrozenList, FrozenOrderedDict
 
 from checks.plan.command_checks import (
@@ -283,3 +283,43 @@ def test_a_command_check_reads_the_folders_and_files_it_names() -> None:
 def test_a_command_check_that_names_nothing_reads_its_whole_part() -> None:
     *_, browser = load(CONDUCTOR, "rust", PACKAGES).entries
     assert units_of(browser) == Units(tool=line(browser))
+
+
+def test_fixture_commands_read_their_inputs_without_other_tests() -> None:
+    text = (STANDARDS / "checks.toml").read_text(encoding="utf-8")
+    declared = load(text, "python", None)
+    fixtures = FrozenOrderedDict(
+        (entry.name, entry.paths) for entry in declared.entries
+    )
+    typescript = "typescript-fixtures"
+    workflow = "workflow-fixtures"
+    cases = (
+        ("checks/tests/test_globs.py", ()),
+        ("checks/tests/conftest.py", (workflow,)),
+        ("checks/tests/test_workflow_fixtures.py", (workflow,)),
+        ("checks/src/checks/cli.py", (typescript, workflow)),
+        (
+            "packages/testkit/src/standards_testkit/end_to_end.py",
+            (typescript, workflow),
+        ),
+        ("packages/typescript/tests/conftest.py", (typescript,)),
+        (
+            "packages/typescript/tests/test_typescript_fixtures.py",
+            (typescript,),
+        ),
+        (
+            "packages/typescript/config/fixtures/compliant/package.json",
+            (typescript,),
+        ),
+        ("uv.lock", (typescript, workflow)),
+    )
+    for changed, expected in cases:
+        found = tuple(
+            name
+            for name in (typescript, workflow)
+            if any(
+                PurePosixPath(changed).is_relative_to(path)
+                for path in fixtures[name]
+            )
+        )
+        assert found == expected, changed
