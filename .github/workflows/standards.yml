@@ -59,11 +59,16 @@ jobs:
           uv run --frozen -q --all-packages --project checks python -I
           -m checks.runtime.merge_group_outcomes
 
-      - env:
+      - name: Verify the merge group
+        if: github.event_name == 'merge_group'
+        env:
           GH_TOKEN: ${{ github.token }}
           LIBRARIAN_OUTCOME_SCOPE: ${{ steps.outcomes.outputs.scope || (vars.LIBRARIAN_OUTCOME_RETENTION == 'enabled' && 'main') || '' }}
-        run: |
-          if [ "$GITHUB_EVENT_NAME" = merge_group ]; then
-            set -- --reuse-proof
-          fi
-          uv run --frozen -q --all-packages --project checks python -I -m checks verify "$@"
+        run: uv run --frozen -q --all-packages --project checks python -I -m checks verify --reuse-proof
+
+      - name: Verify the main push
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          LIBRARIAN_OUTCOME_SCOPE: ${{ steps.outcomes.outputs.scope || (vars.LIBRARIAN_OUTCOME_RETENTION == 'enabled' && 'main') || '' }}
+        run: uv run --frozen -q --all-packages --project checks python -I -m checks verify

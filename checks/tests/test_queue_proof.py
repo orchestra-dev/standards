@@ -4,16 +4,17 @@ from pathlib import Path
 from typing import Final
 
 import pytest
-from checks.base.values import Reason, Skipped, Verdict
-from checks.cli import commanded
-from checks.plan.declaration import Check, Command
-from checks.runtime.git import git
-from checks.runtime.installed_tools import PYTHON_TOOLS
 from standards_testkit.helpers import GIT, PINS, entry, pin_files
 from standards_testkit.runner import FakeLanguage, loadable
 from standards_testkit.shells import cache_at, committed, shell
 from standards_testkit.worktrees import write
 from std.collections import FrozenList, FrozenOrderedDict
+
+from checks.base.values import Reason, Skipped, Verdict
+from checks.cli import commanded
+from checks.plan.declaration import Check, Command
+from checks.runtime.git import git
+from checks.runtime.installed_tools import PYTHON_TOOLS
 lazy from checks.runtime.shell import Shell
 
 MAIN: Final = "refs/notes/librarian-outcomes-main"
@@ -87,7 +88,7 @@ def tool_lock() -> str:
 
 def fixture_files() -> FrozenOrderedDict[str, str]:
     pins = pin_files()
-    _, heading, tools = pins["checks.toml"].partition("\n[tools]\n")
+    _, heading, tools = pins.get("checks.toml", "").partition("\n[tools]\n")
     return pins | FrozenOrderedDict.of({
         ".gitignore": ".venv\n",
         "checks.toml": PARTS + heading + tools,

@@ -117,8 +117,8 @@ def candidate(
         Input("pull-request", str(number), str(source.id)),
         *inputs,
         *(
-            Input("ref", name, str(refs[name]))
-            for name in sorted(refs)
+            Input("ref", name, str(tip))
+            for name, tip in sorted(refs.items())
             if name != ref
         ),
     )
@@ -151,17 +151,20 @@ def read_only(shell: Shell, *, number: int) -> Shell:
 
 
 def reused(proof: Proof) -> bool:
-    tip = proof.refs.get(proof.ref)
-    if tip is None:
-        return False
     try:
-        fetched = proof.remote.fetch_tips(
-            (tip,), at=proof.refs, watching=tuple(proof.refs)
-        )
-        if not isinstance(fetched, FrozenList):
-            return False
-        found = proof.remote.repository.get(tip)
-        return found is not None and found.peel(Commit).message == proof.message
+        match proof.remote.fetch_tips(
+            (proof.refs.get(proof.ref),),
+            at=proof.refs,
+            watching=FrozenList(proof.refs),
+        ):
+            case [tip]:
+                found = proof.remote.repository.get(tip)
+                return (
+                    found is not None
+                    and found.peel(Commit).message == proof.message
+                )
+            case _:
+                return False
     except GitError, KeyError, OSError, ValueError:
         return False
 
@@ -171,10 +174,10 @@ def exact_sources(proof: Proof, *, shell: Shell) -> bool:
     if scope is None:
         return False
     references = proof.remote.repository.references
+    main, pull = scope.source_refs()
     expected = (
-        *zip(
-            scope.source_refs(), (MAIN_REF, pr_ref(proof.number)), strict=True
-        ),
+        (main, MAIN_REF),
+        (pull, pr_ref(proof.number)),
         (RUNS_REF, RUNS_REF),
     )
     return all(

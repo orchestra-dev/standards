@@ -518,7 +518,7 @@ def all_checked(shell: Shell, *, mode: Mode, parts: Sequence[Part]) -> int:
 
 def part_inputs(
     part: Part, *, shell: Shell, pins: Pins
-) -> Result[str | None, str]:
+) -> Result[Input | None, str]:
     if not (part.test_env or part.test_files or part.test_trees):
         return Ok(None)
     package = package_at(part, shell=shell)
@@ -531,7 +531,13 @@ def part_inputs(
         shell=shell,
         pins=pins,
     )
-    return test_inputs_of(run)
+    found = test_inputs_of(run)
+    if isinstance(found, Err):
+        return Err(found.error)
+    digest = found.value
+    return Ok(
+        Input("test inputs", part.path, digest) if digest is not None else None
+    )
 
 
 def proof_for(
@@ -552,11 +558,7 @@ def proof_for(
     )
     if isinstance(found, Err):
         return None
-    inputs = FrozenList(
-        Input("test inputs", part.path, digest)
-        for part, digest in zip(parts, found.value, strict=True)
-        if digest is not None
-    )
+    inputs = FrozenList(item for item in found.value if item is not None)
     return queue_proof.proof_at(
         placed, number=number, inputs=inputs, reuse=reuse
     )
@@ -567,15 +569,24 @@ def publish_verified(
 ) -> int:
     readonly = queue_proof.read_only(shell, number=number)
     before = proof_for(readonly, number=number, parts=parts, reuse=False)
-    status = ratcheted_checks(readonly, mode="verify", parts=parts)
-    if status:
-        return status
-    after = proof_for(readonly, number=number, parts=parts, reuse=False)
+    match ratcheted_checks(readonly, mode="verify", parts=parts):
+        case 0:
+            return publish_complete(
+                readonly, before=before, number=number, parts=parts
+            )
+        case status:
+            return status
+
+
+def publish_complete(
+    shell: Shell, *, before: Proof | None, number: int, parts: Sequence[Part]
+) -> int:
+    after = proof_for(shell, number=number, parts=parts, reuse=False)
     if (
         before is not None
         and after is not None
         and before.message == after.message
-        and queue_proof.exact_sources(before, shell=readonly)
+        and queue_proof.exact_sources(before, shell=shell)
         and queue_proof.published(before)
     ):
         _ = shell.tell("checks verify: published complete pass for the queue\n")
@@ -596,10 +607,8 @@ def verify(shell: Shell, *, publish_proof: bool, reuse_proof: bool) -> int:
             )
             return 2
         return publish_verified(shell, number=number, parts=parts)
-    if (
-        reuse_proof
-        and (candidate_number := queue_proof.pr_number(shell, reuse=True))
-        is not None
+    if reuse_proof and (
+        candidate_number := queue_proof.pr_number(shell, reuse=True)
     ):
         started = shell.clock()
         proof = proof_for(
