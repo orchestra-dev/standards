@@ -8,7 +8,9 @@ from std.result import Ok
 lazy from checks.plan.declaration import Context
 
 HYPOTHESIS_PLUGIN: Final = str(
-    Path(__file__).parent / "hypothesis_plugin" / "standards_hypothesis_runner.py",
+    Path(__file__).parent
+    / "hypothesis_plugin"
+    / "standards_hypothesis_runner.py",
 )
 CACHE_FORMAT: Final = "mutmut-3.10-coverage-1"
 
