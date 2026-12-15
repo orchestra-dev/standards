@@ -19,6 +19,7 @@ lazy from collections.abc import Iterator, Mapping
 from checks.base.exceptions import RECORD_FORMAT, Issue
 from std.collections import FrozenOrderedDict, FrozenOrderedSet
 lazy from checks.base.comments import Source
+lazy from std.collections import OrderedMapping
 
 ADVICE: Final = (
     "untyped decoder; fix: supply a schema that "
@@ -76,7 +77,7 @@ def bindings(node: AST) -> Iterator[tuple[str, str]]:
             return iter(())
 
 
-def imported_names(tree: AST) -> Mapping[str, str]:
+def imported_names(tree: AST) -> OrderedMapping[str, str]:
     return FrozenOrderedDict(
         pair for node in walk(tree) for pair in bindings(node)
     )

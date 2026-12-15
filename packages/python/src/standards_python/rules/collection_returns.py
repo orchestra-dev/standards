@@ -1,6 +1,7 @@
 import ast
+from itertools import pairwise
 from typing import Final
-lazy from collections.abc import Iterator, Sequence
+lazy from collections.abc import Iterable, Iterator
 
 from checks.base.guidance import Guided, Topic
 from std.collections import FrozenOrderedDict, FrozenOrderedSet
@@ -14,9 +15,9 @@ GUIDE: Final = Guided(
     note=(
         "return an `Iterator` from a single-pass producer, including an exported"
         " one, and let the reader collect it where needed."
-        " For a reusable or indexed result use `Sequence` or `OrderedSequence`."
-        " Use `Mapping` or `OrderedMapping` for keyed lookup and `OrderedSet`"
-        " for ordered membership and uniqueness"
+        " For a reusable or indexed sequence, keyed mapping or ordered set,"
+        " declare `std.collections.OrderedSequence`, `std.collections.OrderedMapping`"
+        " or `std.collections.OrderedSet` and return a frozen value"
     ),
     topic=Topic.FUNCTIONS,
 )
@@ -174,9 +175,10 @@ def returned_name(value: ast.expr | None, *, kinds: SymbolKinds) -> str | None:
 
 
 def accumulated(
-    body: Sequence[ast.stmt], *, kinds: SymbolKinds
+    body: Iterable[ast.stmt], *, kinds: SymbolKinds
 ) -> Iterator[ast.Return]:
-    for initial, loop, result in zip(body, body[1:], body[2:], strict=False):
+    neighbors = pairwise(body)
+    for (initial, _), (loop, result) in pairwise(neighbors):
         match loop, result:
             case ast.For(body=[fill], orelse=[]), ast.Return(value=value):
                 name = empty_accumulator(initial, kinds=kinds)

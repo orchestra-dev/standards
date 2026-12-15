@@ -39,6 +39,7 @@ from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.record import record
 lazy from checks.base.exceptions import Exceptions
 lazy from checks.base.values import Outcome
+lazy from std.collections import OrderedSequence
 
 from standards_python.rules.data_index import imported_module
 from standards_python.rules.source import (
@@ -202,7 +203,9 @@ def returned(function: Function) -> expr | None:
     return only.value if isinstance(only, Return) else None
 
 
-def forwarded(definition: Definition, *, function: Function) -> Sequence[str]:
+def forwarded(
+    definition: Definition, *, function: Function
+) -> OrderedSequence[str]:
     return FrozenList(
         parameter.arg
         for parameter in parameters(function.args)

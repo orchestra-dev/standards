@@ -11,7 +11,7 @@ from standards_python.rules.catalog import RETURN_THE_STREAM
 from standards_python.rules.symbol_rules import file_findings
 
 PREFIX: Final = (
-    "from collections.abc import Iterable, Iterator, Mapping, Sequence\n"
+    "from collections.abc import Iterable, Iterator\n"
     "from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet\n"
     "from std.collections import OrderedMapping, OrderedSequence, OrderedSet\n"
 )
@@ -45,22 +45,22 @@ PREFIX: Final = (
         ),
         (
             "def names(rows): return {row.name for row in rows}",
-            "`OrderedSet`",
+            "`std.collections.OrderedSet`",
         ),
         (
             "def names(rows): return {row.name: row.value for row in rows}",
-            "`Mapping`",
+            "`std.collections.OrderedMapping`",
         ),
         (
             "def names(rows): return FrozenOrderedSet(row.name for row in rows)",
-            "`OrderedSet`",
+            "`std.collections.OrderedSet`",
         ),
         (
             (
                 "def names(rows):\n"
                 "    return FrozenOrderedDict((row.name, row.value) for row in rows)"
             ),
-            "`Mapping`",
+            "`std.collections.OrderedMapping`",
         ),
         (
             (
@@ -111,7 +111,7 @@ PREFIX: Final = (
                 "        found[row.name] = row.value\n"
                 "    return found"
             ),
-            "`Mapping`",
+            "`std.collections.OrderedMapping`",
         ),
         (
             (
@@ -121,7 +121,7 @@ PREFIX: Final = (
                 "        found.add(row.name)\n"
                 "    return found"
             ),
-            "`OrderedSet`",
+            "`std.collections.OrderedSet`",
         ),
         (
             "def names(rows) -> Iterator[str]: return (row.name for row in rows)",
@@ -132,13 +132,6 @@ PREFIX: Final = (
                 "def names(rows) -> Iterator[str]:\n"
                 "    for row in rows:\n"
                 "        yield row.name"
-            ),
-            "",
-        ),
-        (
-            (
-                "def names(rows) -> Sequence[str]:\n"
-                "    return FrozenList(row.name for row in rows)"
             ),
             "",
         ),
@@ -158,13 +151,6 @@ PREFIX: Final = (
         ),
         (
             (
-                "def names(rows) -> Mapping[str, int]:\n"
-                "    return FrozenOrderedDict((row.name, row.value) for row in rows)"
-            ),
-            "",
-        ),
-        (
-            (
                 "def names(rows) -> OrderedMapping[str, int]:\n"
                 "    return FrozenOrderedDict((row.name, row.value) for row in rows)"
             ),
@@ -172,6 +158,10 @@ PREFIX: Final = (
         ),
         (
             (
+                "from std.record import record\n"
+                "@record\n"
+                "class Item:\n"
+                "    tags: FrozenList[str]\n"
                 "def names(rows) -> Item:\n"
                 "    return Item(tags=FrozenList(row.name for row in rows))"
             ),
