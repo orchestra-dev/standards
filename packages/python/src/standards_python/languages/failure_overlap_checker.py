@@ -86,8 +86,6 @@ def input_paths(overlay: Overlay) -> FrozenOrderedSet[Path]:
 
 async def staged(scratch: Path, *, overlay: Overlay) -> None:
     links = input_paths(overlay) - FrozenOrderedSet(overlay.sources)
-    # Create every parent before adding links so a write cannot follow a
-    # project symlink, even when the checkout has a file/directory conflict.
     for parent in FrozenOrderedSet(
         (scratch / path.relative_to(overlay.repo)).parent
         for path in (*links, *overlay.sources)
@@ -116,7 +114,6 @@ def settings(
     merged = base | FrozenOrderedDict((
         ("extends", str(mapped(config, repo=overlay.repo, scratch=scratch))),
     ))
-    # The generated fallback config's extra paths point into the real tree.
     return (
         merged
         | FrozenOrderedDict((
