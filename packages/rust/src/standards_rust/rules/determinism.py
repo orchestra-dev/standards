@@ -1,20 +1,29 @@
+from dataclasses import replace
 from itertools import pairwise
-from typing import Final
+from pathlib import PurePosixPath
+from typing import Final, final
 lazy from collections.abc import Iterator
 
 from checks.base.exceptions import Issue, RuleId
 from checks.base.guidance import Guided, Topic
-from std.collections import FrozenOrderedDict, FrozenOrderedSet, ReadableMapping
+from std.collections import (
+    FrozenOrderedDict,
+    FrozenOrderedSet,
+    ReadableMapping,
+)
+from std.record import record
 from tree_sitter import Parser
 lazy from checks.base.comments import Source
 
 from standards_rust.rules.sources import (
     RUST,
     RUST_CODE,
+    SiblingDirection,
     is_test_only,
     node_text,
     rust_attribute,
     rust_trees,
+    siblings,
 )
 from standards_rust.rules.use_paths import path_of, rust_imports
 lazy from standards_rust.rules.sources import SyntaxNode
@@ -94,9 +103,16 @@ ITEMS: Final = FrozenOrderedSet((
 ))
 SCOPES: Final = FrozenOrderedSet(("source_file", "block", "declaration_list"))
 
-NO_CONFIGS: Final[FrozenOrderedSet[str]] = FrozenOrderedSet()
+type Bindings = ReadableMapping[str, str]
 
-type Bindings = FrozenOrderedDict[str, str]
+
+@final
+@record
+class Scope:
+    path: PurePosixPath
+    testing: bool
+    bindings: Bindings = FrozenOrderedDict[str, str]()
+    offset: int = 0
 
 
 def scope_bindings(node: SyntaxNode, inherited: Bindings) -> Bindings:
@@ -145,26 +161,25 @@ def test_attribute(node: SyntaxNode) -> bool:
     return is_test_only(node) or rust_attribute(node).name in TEST_ATTRIBUTES
 
 
-def in_test(node: SyntaxNode) -> bool:
-    if node.type not in ITEMS:
-        return False
-    prior = node.prev_named_sibling
-    while prior is not None and prior.type in {
+def test_precedes(sibling: SyntaxNode | None) -> bool:
+    if sibling is None or sibling.type not in {
         "attribute_item",
         "line_comment",
         "block_comment",
     }:
-        if prior.type == "attribute_item" and test_attribute(prior):
-            return True
-        prior = prior.prev_named_sibling
-    return False
+        return False
+    return (
+        sibling.type == "attribute_item" and test_attribute(sibling)
+    ) or test_precedes(sibling.prev_named_sibling)
 
 
-def finding(
-    file: str, node: SyntaxNode, *, offset: int, rule: str, detail: str
-) -> Issue:
+def in_test(node: SyntaxNode) -> bool:
+    return node.type in ITEMS and test_precedes(node.prev_named_sibling)
+
+
+def finding(node: SyntaxNode, scope: Scope, *, rule: str, detail: str) -> Issue:
     return Issue(
-        location=f"{file}:{node.start_point.row + 1 + offset}",
+        location=f"{scope.path.as_posix()}:{node.start_point.row + 1 + scope.offset}",
         message=f"[{rule}] {detail}",
         rule=rule,
     )
@@ -211,146 +226,160 @@ def config_type(node: SyntaxNode, bindings: Bindings) -> str:
             return ""
 
 
-def local_config(
-    node: SyntaxNode,
-    *,
-    bindings: Bindings,
-    configs: FrozenOrderedSet[str],
-) -> FrozenOrderedSet[str]:
+def preceding_declarations(node: SyntaxNode) -> Iterator[SyntaxNode]:
+    parent = node.parent
+    if parent is None or node.type == "function_item":
+        return
+    if parent.type == "block":
+        yield from (
+            sibling
+            for sibling in siblings(node, direction=SiblingDirection.EARLIER)
+            if sibling.type == "let_declaration"
+        )
+    yield from preceding_declarations(parent)
+
+
+def declares_local(node: SyntaxNode, *, name: str) -> bool:
     pattern = node.child_by_field_name("pattern")
-    if pattern is None or pattern.type != "identifier":
-        return configs
-    name = FrozenOrderedSet((node_text(pattern),))
-    if config_type(node, bindings) in CONFIGS:
-        return configs | name
-    return configs - name
+    return (
+        pattern is not None
+        and pattern.type == "identifier"
+        and node_text(pattern) == name
+    )
 
 
-def assigned_config_field(
-    node: SyntaxNode, configs: FrozenOrderedSet[str]
-) -> SyntaxNode | None:
+def assigned_config_field(node: SyntaxNode, scope: Scope) -> SyntaxNode | None:
     receiver = node.child_by_field_name("left")
     if receiver is None or receiver.type != "field_expression":
         return None
     value = receiver.child_by_field_name("value")
     field = receiver.child_by_field_name("field")
-    if value is not None and field is not None and node_text(value) in configs:
-        return field if node_text(field) in OWNED_FIELDS else None
+    if (
+        value is None
+        or value.type != "identifier"
+        or field is None
+        or node_text(field) not in OWNED_FIELDS
+    ):
+        return None
+    binding = next(
+        (
+            declaration
+            for declaration in preceding_declarations(node)
+            if declares_local(declaration, name=node_text(value))
+        ),
+        None,
+    )
+    if binding is not None and config_type(binding, scope.bindings) in CONFIGS:
+        return field
     return None
 
 
-def profile_field(field: SyntaxNode) -> tuple[SyntaxNode, str, str]:
-    return (
+def profile_field(field: SyntaxNode, scope: Scope) -> Issue:
+    return finding(
         field,
-        PROFILE_OVERRIDE,
-        f"proptest field `{node_text(field)}` belongs to the shared profile",
+        scope,
+        rule=PROFILE_OVERRIDE,
+        detail=f"proptest field `{node_text(field)}` belongs to the shared profile",
     )
 
 
-def syntax_findings(
-    node: SyntaxNode, bindings: Bindings, configs: FrozenOrderedSet[str]
-) -> Iterator[tuple[SyntaxNode, str, str]]:
-    if node.type == "struct_expression":
-        yield from map(profile_field, config_fields(node, bindings))
-    if node.type in {"assignment_expression", "compound_assignment_expr"}:
-        field = assigned_config_field(node, configs)
-        if field is not None:
-            yield profile_field(field)
-    if node.type == "call_expression":
-        function = node.child_by_field_name("function")
-        if function is None:
+def call_findings(node: SyntaxNode, scope: Scope) -> Iterator[Issue]:
+    function = node.child_by_field_name("function")
+    if function is None:
+        return
+    path = canonical(function, scope.bindings)
+    if path in NONDETERMINISTIC_CALLS:
+        yield finding(
+            function,
+            scope,
+            rule=NONDETERMINISTIC_INPUT,
+            detail=f"`{path}` draws a nondeterministic input in a test",
+        )
+    if (
+        path.endswith("::with_cases")
+        and path.removesuffix("::with_cases") in CONFIGS
+    ):
+        yield finding(
+            function,
+            scope,
+            rule=PROFILE_OVERRIDE,
+            detail="proptest case count belongs to the shared profile",
+        )
+
+
+def syntax_findings(node: SyntaxNode, scope: Scope) -> Iterator[Issue]:
+    match node.type:
+        case "struct_expression":
+            for field in config_fields(node, scope.bindings):
+                yield profile_field(field, scope)
+        case "assignment_expression" | "compound_assignment_expr":
+            field = assigned_config_field(node, scope)
+            if field is not None:
+                yield profile_field(field, scope)
+        case "call_expression":
+            yield from call_findings(node, scope)
+        case _:
             return
-        path = canonical(function, bindings)
-        if path in NONDETERMINISTIC_CALLS:
-            yield (
-                function,
-                NONDETERMINISTIC_INPUT,
-                f"`{path}` draws a nondeterministic input in a test",
-            )
-        if path.removesuffix("::with_cases") in CONFIGS and path.endswith(
-            "::with_cases"
-        ):
-            yield (
-                function,
-                PROFILE_OVERRIDE,
-                "proptest case count belongs to the shared profile",
-            )
 
 
-def checked_syntax(
-    node: SyntaxNode,
-    *,
-    bindings: Bindings,
-    testing: bool,
-    offset: int = 0,
-    configs: FrozenOrderedSet[str] = NO_CONFIGS,
-) -> Iterator[tuple[SyntaxNode, int, str, str]]:
-    if node.type in SCOPES:
-        bindings = scope_bindings(node, bindings)
-        testing = testing or any(
+def node_scope(node: SyntaxNode, enclosing: Scope) -> Scope:
+    testing = enclosing.testing or in_test(node)
+    if node.type not in SCOPES:
+        return (
+            enclosing
+            if testing == enclosing.testing
+            else replace(enclosing, testing=testing)
+        )
+    return replace(
+        enclosing,
+        bindings=scope_bindings(node, enclosing.bindings),
+        testing=testing
+        or any(
             is_test_only(child)
             for child in node.named_children
             if child.type == "inner_attribute_item"
-        )
-    testing = testing or in_test(node)
-    if testing:
-        for source, rule, detail in syntax_findings(node, bindings, configs):
-            yield source, offset, rule, detail
+        ),
+    )
+
+
+def checked_syntax(node: SyntaxNode, scope: Scope) -> Iterator[Issue]:
+    inside = node_scope(node, scope)
+    if inside.testing:
+        yield from syntax_findings(node, inside)
     if node.type in {"macro_invocation", "inner_attribute_item"}:
-        yield from checked_expansion(
-            node, bindings=bindings, testing=testing, offset=offset
-        )
+        yield from checked_expansion(node, inside)
     for child in node.named_children:
         if child.type not in {"token_tree", "parameters"}:
-            yield from checked_syntax(
-                child,
-                bindings=bindings,
-                testing=testing,
-                offset=offset,
-                configs=configs,
-            )
-        if testing and child.type == "let_declaration":
-            configs = local_config(child, bindings=bindings, configs=configs)
+            yield from checked_syntax(child, inside)
 
 
-def checked_expansion(
-    node: SyntaxNode,
-    *,
-    bindings: Bindings,
-    testing: bool,
-    offset: int,
-) -> Iterator[tuple[SyntaxNode, int, str, str]]:
+def checked_expansion(node: SyntaxNode, scope: Scope) -> Iterator[Issue]:
     macro = node.child_by_field_name("macro")
     if macro is not None:
-        name = canonical(macro, bindings)
-        tree = next(
-            (
-                child
-                for child in node.named_children
-                if child.type == "token_tree"
-            ),
-            None,
+        yield from checked_macro(
+            node, scope, name=canonical(macro, scope.bindings)
         )
-        if tree is not None and name in PROPERTIES:
-            yield from checked_strategies(
-                tree, bindings=bindings, offset=offset
-            )
-            yield from checked_tree(tree, bindings=bindings, offset=offset)
-        elif (
-            tree is not None
-            and testing
-            and name.rsplit("::", 1)[-1] in ASSERTIONS
-        ):
-            yield from checked_tree(
-                tree, bindings=bindings, offset=offset, prefix="check("
-            )
-    elif testing and rust_attribute(node).name == "proptest_config":
+    elif scope.testing and rust_attribute(node).name == "proptest_config":
         attribute = node.named_children[0]
         arguments = attribute.child_by_field_name("arguments")
         if arguments is not None:
-            yield from checked_tree(
-                arguments, bindings=bindings, offset=offset, prefix="check("
-            )
+            yield from checked_tree(arguments, scope, prefix="check(")
+
+
+def checked_macro(
+    node: SyntaxNode, scope: Scope, *, name: str
+) -> Iterator[Issue]:
+    tree = next(
+        (child for child in node.named_children if child.type == "token_tree"),
+        None,
+    )
+    if tree is None:
+        return
+    if name in PROPERTIES:
+        yield from checked_strategies(tree, scope)
+        yield from checked_tree(tree, scope)
+    if scope.testing and name.rsplit("::", 1)[-1] in ASSERTIONS:
+        yield from checked_tree(tree, scope, prefix="check(")
 
 
 def property_parameters(tree: SyntaxNode) -> Iterator[SyntaxNode]:
@@ -377,43 +406,39 @@ def strategy_arguments(tree: SyntaxNode) -> str:
     return b"".join((head, *(b", " + piece[2:] for piece in tail))).decode()
 
 
-def checked_strategies(
-    tree: SyntaxNode, *, bindings: Bindings, offset: int
-) -> Iterator[tuple[SyntaxNode, int, str, str]]:
+def checked_strategies(tree: SyntaxNode, scope: Scope) -> Iterator[Issue]:
     for arguments in property_parameters(tree):
         text = f"check({strategy_arguments(arguments)})"
-        root = Parser(RUST).parse(text.encode()).root_node
-        yield from checked_syntax(
-            root,
-            bindings=bindings,
-            testing=True,
-            offset=offset + arguments.start_point.row,
-        )
+        yield from checked_text(text, scope, row=arguments.start_point.row)
+
+
+def checked_text(text: str, scope: Scope, *, row: int) -> Iterator[Issue]:
+    root = Parser(RUST).parse(text.encode()).root_node
+    active = replace(scope, testing=True, offset=scope.offset + row)
+    yield from checked_syntax(root, active)
 
 
 def checked_tree(
-    tree: SyntaxNode, *, bindings: Bindings, offset: int, prefix: str = ""
-) -> Iterator[tuple[SyntaxNode, int, str, str]]:
+    tree: SyntaxNode, scope: Scope, *, prefix: str = ""
+) -> Iterator[Issue]:
     # Macro bodies are token trees. Parse property items and assertion arguments
     # as Rust so comments and literals remain opaque and uses resolve normally.
     suffix = ")" if prefix else ""
     text = f"{prefix}{node_text(tree)[1:-1]}{suffix}"
-    root = Parser(RUST).parse(text.encode()).root_node
-    yield from checked_syntax(
-        root,
-        bindings=bindings,
-        testing=True,
-        offset=offset + tree.start_point.row,
-    )
+    yield from checked_text(text, scope, row=tree.start_point.row)
 
 
 def test_input_issues(sources: ReadableMapping[str, Source]) -> Iterator[Issue]:
-    for file, root in rust_trees(sources):
-        side = RUST_CODE.side(file)
-        if side is None:
-            continue
-        testing = side == "tests"
-        for node, offset, rule, detail in checked_syntax(
-            root, bindings=FrozenOrderedDict(), testing=testing
-        ):
-            yield finding(file, node, offset=offset, rule=rule, detail=detail)
+    files = (
+        (file, root)
+        for file, root in rust_trees(sources)
+        if RUST_CODE.holds(file)
+    )
+    for file, root in files:
+        yield from checked_syntax(
+            root,
+            Scope(
+                path=PurePosixPath(file),
+                testing=RUST_CODE.side(file) == "tests",
+            ),
+        )
