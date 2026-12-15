@@ -8,7 +8,9 @@ lazy from collections.abc import Sequence
 
 from std.collections import FrozenList, FrozenOrderedSet
 from std.record import record
+from std.result import Ok
 
+from checks.runtime.git import repository, top
 from checks.runtime.installed_tools import standards
 from checks.runtime.merge_group_outcomes import (
     SHA,
@@ -107,13 +109,13 @@ def plan_main(path: Path, *, revision: str) -> None:
 
 def historical_project(worktree: Path) -> Path:
     source = standards()
-    current = Path.cwd().resolve()
-    home = (
-        worktree / source.relative_to(current)
-        if source.is_relative_to(current)
-        else source
-    )
-    return home / "checks"
+    project = repository(str(Path.cwd()))
+    checkout = repository(str(source))
+    if isinstance(project, Ok) and isinstance(checkout, Ok):
+        root = Path(top(project.value)).resolve()
+        if Path(top(checkout.value)).resolve() == root:
+            return worktree / source.relative_to(root) / "checks"
+    return source / "checks"
 
 
 def plan_merge(path: Path, *, revision: str) -> None:
