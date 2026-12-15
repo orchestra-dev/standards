@@ -67,14 +67,19 @@ class CargoLints:
 NO_LINTS: Final = CargoLints()
 
 
+@final
 @record
-class Dependency:
+class LocalDependency:
     path: PurePosixPath | None = None
 
 
 @final
 @record
-class WorkspaceDependency(Dependency): ...
+class WorkspaceDependency:
+    path: PurePosixPath | None = None
+
+
+type Dependency = LocalDependency | WorkspaceDependency
 
 
 type Dependencies = FrozenOrderedDict[str, Dependency]
@@ -88,8 +93,9 @@ class FromWorkspace: ...
 type Publish = PublishPolicy | FrozenList[str]
 
 
+@final
 @record
-class CargoTarget:
+class OrdinaryTarget:
     name: str | None = None
     path: PurePosixPath | None = None
     crate_types: FrozenList[str] = FrozenList()
@@ -97,7 +103,13 @@ class CargoTarget:
 
 @final
 @record
-class ProcMacroTarget(CargoTarget): ...
+class ProcMacroTarget:
+    name: str | None = None
+    path: PurePosixPath | None = None
+    crate_types: FrozenList[str] = FrozenList()
+
+
+type CargoTarget = OrdinaryTarget | ProcMacroTarget
 
 
 @final

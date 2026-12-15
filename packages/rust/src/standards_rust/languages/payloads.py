@@ -56,9 +56,11 @@ from standards_rust.rules.config import (
     FromWorkspace,
     LintLevel,
     LintSetting,
+    LocalDependency,
     MutantsConfig,
     NextestConfig,
     NextestProfile,
+    OrdinaryTarget,
     ProcMacroTarget,
     Publish,
     PublishPolicy,
@@ -96,14 +98,15 @@ from standards_rust.rules.rustdoc import (
     AsyncItem,
     DocumentedItem,
     Effect,
+    ExplicitImplementation,
     FunctionPointer,
     GeneratedImplementation,
     Implementation,
-    Item,
     ItemId,
     Reference,
     RustdocDocument,
     RustdocEnvelope,
+    SynchronousItem,
     TraitBound,
     TraitObject,
 )
@@ -242,10 +245,10 @@ def lints_table(fields: LintsFields) -> CargoLints:
 
 def dependency(spec: str | DependencySpec) -> Dependency:
     if isinstance(spec, str):
-        return Dependency()
+        return LocalDependency()
     path = spec.get("path")
     variant = (
-        WorkspaceDependency if spec.get("workspace", False) else Dependency
+        WorkspaceDependency if spec.get("workspace", False) else LocalDependency
     )
     return variant(path=PurePosixPath(path) if path else None)
 
@@ -259,7 +262,7 @@ def dependency_table(table: DependencyTable) -> Dependencies:
 def cargo_target(fields: TargetFields) -> CargoTarget:
     path = fields.get("path")
     variant = (
-        ProcMacroTarget if fields.get("proc-macro", False) else CargoTarget
+        ProcMacroTarget if fields.get("proc-macro", False) else OrdinaryTarget
     )
     return variant(
         name=fields.get("name"),
@@ -624,7 +627,7 @@ def implementation(payload: ImplementationPayload) -> Implementation:
         GeneratedImplementation
         if payload.get("is_synthetic", False)
         or payload.get("blanket_impl") is not None
-        else Implementation
+        else ExplicitImplementation
     )
     return variant(
         trait=reference(trait) if trait is not None else None,
@@ -653,7 +656,7 @@ def documented_item(
         return Err(found.error)
     span = item.get("span") or RustdocSpan()
     line = next(iter(span.get("begin", ())), None)
-    variant = AsyncItem if is_async(inner) else Item
+    variant = AsyncItem if is_async(inner) else SynchronousItem
     return Ok((
         ItemId(text=key),
         DocumentedItem(

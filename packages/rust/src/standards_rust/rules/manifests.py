@@ -29,6 +29,7 @@ from standards_rust.rules.config import (
     Dependencies,
     Dependency,
     FromWorkspace,
+    OrdinaryTarget,
     ProcMacroTarget,
     Publish,
     PublishPolicy,
@@ -122,7 +123,7 @@ def library(name: str, *, member: Member) -> Iterator[Target]:
         "autolib", TargetDiscovery.AUTOMATIC
     )
     found = automatic is TargetDiscovery.AUTOMATIC and LIBRARY in member.files
-    table = member.manifest.lib or (CargoTarget() if found else None)
+    table = member.manifest.lib or (OrdinaryTarget() if found else None)
     if table is not None:
         yield Target(
             name=table.name
