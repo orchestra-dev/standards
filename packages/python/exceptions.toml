@@ -11,16 +11,10 @@ names = ["install.create", "install_changes.mutated", "install_changes.mutated.c
 reason = "These callbacks match mutmut's positional generator APIs."
 
 [[exception]]
-path = "src/standards_python/languages/mutmut_runner.py"
-rule = "accept-abstract"
-names = ["install.create", "install_changes.mutated", "install_changes.mutated.combined"]
-reason = "Pinned mutmut 3.10.0 declares native sets for callback coverage lines and ignored names. The adapter forwards the original arguments."
-
-[[exception]]
 path = "src/standards_python/languages/mutmut*runner.py"
 rule = "accept-abstract"
-names = ["configure_collection.timed_clean"]
-reason = "This callback preserves mutmut's required pytest argument list."
+names = ["install.create", "install_changes.mutated", "install_changes.mutated.combined", "configure_collection.timed_clean"]
+reason = "These callbacks preserve mutmut's required generator sets and pytest argument list."
 
 [[exception]]
 path = "src/standards_python/languages/mutmut_[pr][ru]*.py"
