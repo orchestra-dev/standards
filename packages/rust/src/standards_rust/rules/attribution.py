@@ -5,7 +5,15 @@ lazy from collections.abc import Iterable, Iterator
 
 from checks.base.stale import STALE
 from checks.base.values import DRIVE, Finding, Passed, Verdict, normalized
-from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet, OrderedMapping, OrderedSet, ReadableMapping, ReadableSequence
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    FrozenOrderedSet,
+    OrderedMapping,
+    OrderedSet,
+    ReadableMapping,
+    ReadableSequence,
+)
 from std.record import stateful
 from std.result import Err, Ok, Result
 from std.schema import Malformed

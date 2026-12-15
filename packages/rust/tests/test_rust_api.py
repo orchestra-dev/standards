@@ -5,7 +5,12 @@ import pytest
 from checks.base.schema import EMPTY_MAPPING
 from standards_testkit.fixes import assert_findings_name_the_fix
 from standards_testkit.helpers import entry, load
-from std.collections import FrozenList, FrozenOrderedDict, ReadableMapping, ReadableSequence
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    ReadableMapping,
+    ReadableSequence,
+)
 from std.result import Ok
 from std.schema import FrozenJsonValue
 

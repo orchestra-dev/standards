@@ -10,7 +10,14 @@ from checks.base.guidance import Guided, Reach, Topic
 from checks.base.items import UNNAMED
 from checks.base.stale import reported, stale_exceptions
 from checks.base.values import Outcome, normalized, text
-from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet, OrderedSequence, ReadableMapping, ReadableSequence
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    FrozenOrderedSet,
+    OrderedSequence,
+    ReadableMapping,
+    ReadableSequence,
+)
 from std.record import stateful
 from std.result import Err, Ok, Result
 from std.schema import Malformed
@@ -93,8 +100,13 @@ def core_files(
     )
 
 
+def before_comment(line: str) -> str:
+    code, _, _ = line.partition("//")
+    return code.strip()
+
+
 def code_lines(source: str) -> Iterator[str]:
-    return (line.partition("//")[0].strip() for line in source.splitlines())
+    return map(before_comment, source.splitlines())
 
 
 def std_findings(path: str, *, source: str) -> Iterator[Finding]:

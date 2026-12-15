@@ -1,6 +1,6 @@
 from enum import Enum
 from typing import Final, final
-lazy from collections.abc import Iterable, Iterator
+lazy from collections.abc import Iterable
 
 import tomli_w
 from checks.base.schema import Schema
@@ -73,8 +73,8 @@ def merged_bans(
 
 def ban_settings(
     bans: Iterable[ClippyBan],
-) -> Iterator[FrozenOrderedDict[str, FrozenTomlValue] | str]:
-    return map(ClippyBan.setting, bans)
+) -> FrozenList[FrozenOrderedDict[str, FrozenTomlValue] | str]:
+    return FrozenList(map(ClippyBan.setting, bans))
 
 
 class ClippyScope(Enum):
@@ -104,8 +104,8 @@ def rendered(
     merged = FrozenOrderedDict.of({
         **base.settings,
         **standard.settings,
-        "disallowed-types": tuple(ban_settings((*types, *pointers))),
-        "disallowed-methods": tuple(ban_settings(methods)),
-        "disallowed-macros": tuple(ban_settings(macros)),
+        "disallowed-types": ban_settings((*types, *pointers)),
+        "disallowed-methods": ban_settings(methods),
+        "disallowed-macros": ban_settings(macros),
     })
     return tomli_w.dumps(merged)

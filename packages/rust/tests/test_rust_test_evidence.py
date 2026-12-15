@@ -6,7 +6,12 @@ import pytest
 from checks.base.schema import EMPTY_MAPPING
 from checks.base.values import Finding, Outcome
 from standards_testkit.helpers import entry, excepted, ok
-from std.collections import FrozenList, FrozenOrderedDict, ReadableMapping, ReadableSequence
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    ReadableMapping,
+    ReadableSequence,
+)
 
 from standards_rust.rules.evidence import (
     NextestRun,

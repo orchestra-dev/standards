@@ -1200,7 +1200,9 @@ def core_scan(
     libraries = core_crates.libraries(metadata.value)
     return Scan(
         config=Path(context.standards, RULES_CORE_CONFIG).as_posix(),
-        files=FrozenList(map(PurePosixPath, core_crates.core_files(libraries, files=files))),
+        files=FrozenList(
+            map(PurePosixPath, core_crates.core_files(libraries, files=files))
+        ),
         item_matching=ItemMatching.UNNAMED,
     )
 
