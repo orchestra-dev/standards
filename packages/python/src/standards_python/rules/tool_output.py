@@ -1,9 +1,9 @@
 from pathlib import PurePosixPath
 from typing import Final, final
-lazy from collections.abc import Iterator, Sequence
+lazy from collections.abc import Iterable, Iterator
 
 from checks.base.values import Finding, Outcome, relative
-from std.collections import FrozenList, FrozenOrderedSet
+from std.collections import FrozenList, FrozenOrderedSet, OrderedSequence
 from std.record import record
 lazy from checks.base.markup import XmlElement
 lazy from std.collections import OrderedSet
@@ -35,7 +35,7 @@ def finding_line(finding: Finding) -> str:
     return f"{finding.path}:{finding.line}: {finding.rule} {finding.message}"
 
 
-def reported(found: Sequence[Finding], *, status: int) -> Outcome:
+def reported(found: OrderedSequence[Finding], *, status: int) -> Outcome:
     return Outcome(
         lines=FrozenList(map(finding_line, found)),
         status=status,
@@ -44,7 +44,7 @@ def reported(found: Sequence[Finding], *, status: int) -> Outcome:
 
 
 def lint_outcome(
-    found: Sequence[Finding],
+    found: OrderedSequence[Finding],
     *,
     status: int,
     stale: Outcome,
@@ -107,7 +107,7 @@ def collected_ids(listed: str) -> OrderedSet[str]:
 
 
 def uncollected_ids(
-    selected: Sequence[str],
+    selected: Iterable[str],
     *,
     listed: str,
 ) -> FrozenList[str]:

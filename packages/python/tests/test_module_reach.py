@@ -1,9 +1,8 @@
 from textwrap import dedent
 from typing import Final
-lazy from collections.abc import Sequence
 
 import pytest
-from std.collections import FrozenList, FrozenOrderedDict
+from std.collections import FrozenList, FrozenOrderedDict, OrderedSequence
 
 from standards_python.languages.python import STANDARD_MODULES
 from standards_python.rules.module_reach import IMPORT_THE_NAME, import_findings
@@ -69,7 +68,7 @@ def told(module: str, name: str) -> str:
 )
 def test_a_name_reached_through_a_module_is_reported_where_it_is_used(
     code: str,
-    expected: Sequence[tuple[int, str]],
+    expected: OrderedSequence[tuple[int, str]],
 ) -> None:
     assert reached(code) == expected
 

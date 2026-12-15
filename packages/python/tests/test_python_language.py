@@ -1,10 +1,10 @@
-from collections.abc import Mapping, Sequence
 from dataclasses import field, replace
 from functools import partial
 from json import dumps
 from pathlib import Path, PurePosixPath
 from shutil import copytree
 from typing import Final, final
+lazy from collections.abc import Iterable
 
 import pytest
 from checks.base.schema import EMPTY_MAPPING
@@ -26,11 +26,17 @@ from standards_testkit import shells, verdicts
 from standards_testkit.helpers import PINS, STANDARDS, decode_json, entry, ok
 from standards_testkit.shells import Faked, committed, context, log
 from standards_testkit.worktrees import repository, track, write
-from std.collections import FrozenList, FrozenOrderedDict
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    FrozenOrderedSet,
+    OrderedSet,
+)
 from std.record import record
 from std.result import Ok
 from std.schema import JsonValue
 lazy from checks.plan.declaration import Check
+lazy from std.collections import ReadableMapping
 
 from standards_python.languages import units
 from standards_python.languages.python import (
@@ -228,7 +234,7 @@ def named(given: Context, name: str) -> Check:
     return next(found for found in checks(given) if found.name == name)
 
 
-def ran(given: Context, check: str, *, selected: Sequence[str] = ()) -> Verdict:
+def ran(given: Context, check: str, *, selected: Iterable[str] = ()) -> Verdict:
     found = named(given, check)
     return verdicts.ran(found, given=given, selected=selected)
 
@@ -703,7 +709,7 @@ def test_types_reports_the_errors_basedpyright_found(root: Path) -> None:
     )
     config = decode_json(
         Path(given.logs, "pyrightconfig.json").read_text(encoding="utf-8"),
-        schema=Mapping[str, JsonValue],
+        schema=FrozenOrderedDict[str, JsonValue],
     )
     assert config.get("extraPaths") == [
         f"{root.as_posix()}/src",
@@ -868,6 +874,37 @@ def test_rules_reports_what_ast_grep_matched(root: Path) -> None:
     )
     (call,) = calls(root)
     assert call.endswith("--json=stream --include-metadata -- a.py")
+
+
+@pytest.mark.parametrize(
+    ("manifest", "expected"),
+    FrozenList((
+        ("", FrozenOrderedSet(("import-the-name", "no-collections-module"))),
+        (
+            '[project]\nname = "std"\n',
+            FrozenOrderedSet(("import-the-name", "no-collections-module")),
+        ),
+        (
+            '[tool.standards]\nrole = "runtime"\n',
+            FrozenOrderedSet(("import-the-name",)),
+        ),
+    )),
+)
+def test_only_the_runtime_role_skips_the_collections_import_rule(
+    root: Path, manifest: str, expected: OrderedSet[str]
+) -> None:
+    write(
+        root,
+        files=FrozenOrderedDict.of({
+            "pyproject.toml": manifest,
+            "a.py": "from collections import Counter\nimport math\nmath.floor(1)\n",
+        }),
+    )
+    verdict = ran(faked(root, Fake()), "rules")
+    assert (
+        FrozenOrderedSet(finding.rule for finding in verdict.findings)
+        == expected
+    )
 
 
 def test_the_rules_fix_rewrites_each_file_no_exception_covers(
@@ -1220,7 +1257,7 @@ def test_mutation_runs_only_the_mutants_of_the_functions_it_is_given(
     )
 
 
-def meta(codes: Mapping[str, int | None]) -> str:
+def meta(codes: ReadableMapping[str, int | None]) -> str:
     return dumps(
         FrozenOrderedDict.of({"exit_code_by_key": codes}), default=dict
     )

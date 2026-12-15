@@ -25,12 +25,17 @@ from ast import (
 )
 from itertools import compress
 from typing import Final
-lazy from collections.abc import Iterator, Mapping
+lazy from collections.abc import Iterator
 
 from checks.base.exceptions import RuleId
 from checks.base.guidance import Guided, Topic
 from checks.base.items import UNNAMED
-from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    FrozenOrderedSet,
+    ReadableMapping,
+)
 lazy from checks.base.exceptions import Exceptions
 lazy from checks.base.values import Outcome
 lazy from librarian.core.symbol_kinds import SymbolKinds
@@ -52,7 +57,7 @@ HASH_ORDERED_SET: Final = Rule(
 )
 UNORDERED_ANNOTATION: Final = Rule(
     code="IMM005",
-    advice="promises no order; fix: use OrderedSet or OrderedCollection from std.collections, or Container for membership only",
+    advice="promises no order; fix: use OrderedSet or OrderedCollection from std.collections, or Membership for membership only",
 )
 UNNAMED_COLLECTION: Final = Rule(
     code="IMM006",
@@ -74,7 +79,7 @@ GUIDANCE: Final = FrozenOrderedDict.of({
     RuleId(UNORDERED_ANNOTATION.code): Guided(
         note=(
             "annotate a collection as `OrderedSet` or `OrderedCollection` from"
-            " `std.collections`, or as `Container` when the code only tests"
+            " `std.collections`, or as `Membership` from `std.collections` when the code only tests"
             " membership"
         ),
         topic=Topic.TYPES,
@@ -307,7 +312,7 @@ def findings(tree: Module, *, kinds: SymbolKinds) -> FrozenList[Finding]:
 
 
 def run(
-    sources: Mapping[str, str],
+    sources: ReadableMapping[str, str],
     *,
     exceptions: Exceptions,
     index: IndexSymbols,

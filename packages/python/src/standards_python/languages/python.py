@@ -63,6 +63,7 @@ from std.collections import (
     FrozenList,
     FrozenOrderedDict,
     FrozenOrderedSet,
+    OrderedMapping,
     ReadableSequence,
 )
 from std.record import record
@@ -524,7 +525,7 @@ def ownership_findings(
         PurePosixPath(path) for path in paths if PYTHON_CODE.holds(path)
     )
     return private_imports.private_imports(
-        found,
+        FrozenList(found),
         paths=paths,
         sources=texts(context.project, paths=candidates)
         if enforce
@@ -1391,6 +1392,9 @@ def scanned(
     loaded = pyproject_loaded(context.project)
     if isinstance(loaded, Err):
         return undecoded(context, check="rules", error=loaded.error)
+    role = project_role(context, part=loaded.value)
+    if isinstance(role, Err):
+        return undecoded(context, check="rules", error=role.error)
     chosen = picked(files, selected=selected)
     scans = with_project(
         context,
@@ -1410,6 +1414,7 @@ def scanned(
             report=report,
             files=chosen,
             owned=FrozenList(FrozenOrderedSet(map(package_of, files))),
+            role=role.value,
         ),
     )
 
@@ -1441,7 +1446,8 @@ def banned_judged(
     *,
     report: str,
     files: ReadableSequence[str],
-    owned: ReadableSequence[str],
+    owned: Iterable[str],
+    role: pyproject.ProjectRole | None,
 ) -> Result[Outcome, Malformed]:
     declared = declared_exceptions(context.project)
     if isinstance(declared, Err):
@@ -1468,6 +1474,7 @@ def banned_judged(
             sources=sources,
             exceptions=declared.value,
             standard=FrozenList((*STANDARD_MODULES, *owned)),
+            role=role,
         ),
     )
 
@@ -1512,7 +1519,7 @@ def dependents(
     *,
     folder: str,
     name: str,
-    members: FrozenOrderedDict[Path, Pyproject],
+    members: OrderedMapping[Path, Pyproject],
 ) -> Iterator[tuple[str, Use]]:
     for dependent in manifest_folders(taken, folder=folder):
         place = Path(taken.root, dependent).resolve()
@@ -1740,7 +1747,11 @@ def checks(context: Context) -> FrozenList[Check]:
                     decoders=DECODERS,
                 ),
                 scan=partial(scanned, files=found.files()),
-                rule_config=manifest(PYPROJECT),
+                rule_config=FrozenList((
+                    *manifest(PYPROJECT),
+                    units.ROLE,
+                    units.PART_ROLE,
+                )),
                 shipped=shipped_standards(
                     STANDARD_POLICY.configuration,
                     standards=HOME,
