@@ -495,7 +495,7 @@ def all_checked(shell: Shell, *, mode: Mode, parts: Sequence[Part]) -> int:
             publication,
             shell=placed,
             launch=launch,
-            plan_at=partial(plan_for, placed),
+            plan_at=partial(plan_for, placed, runs_fetched=True),
         )
     remote = Remote(
         folder=shell.folder,

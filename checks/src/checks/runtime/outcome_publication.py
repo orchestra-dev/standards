@@ -10,12 +10,12 @@ from librarian.shell.infrastructure.notes import (
     outcome_scope,
     staged_tip,
 )
-from librarian.shell.outcome_plans import plan_json
+from librarian.shell.infrastructure.notes.plans import plan_json
 from pygit2 import Oid
 from std.collections import FrozenList, FrozenOrderedDict
 from std.record import record
 from std.result import Err
-lazy from librarian.shell.outcome_plans import OutcomePlan
+lazy from librarian.shell.infrastructure.notes.plans import OutcomePlan
 
 from checks.plan.declaration import Invocation
 from checks.runtime.git import has_remote, repository, resolved

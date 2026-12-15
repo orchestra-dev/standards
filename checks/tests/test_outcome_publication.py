@@ -7,7 +7,7 @@ import pytest
 from checks.cli import commanded
 from checks.plan.declaration import Check, Command, Finished, Invocation
 from checks.runtime.git import git
-from librarian.shell.outcome_plans import OutcomePlan
+from librarian.shell.infrastructure.notes.plans import OutcomePlan
 from standards_testkit.helpers import GIT, decode_json
 from standards_testkit.runner import FakeLanguage, loadable
 from standards_testkit.shells import AT_PINS, cache_at, committed, faked, shell
