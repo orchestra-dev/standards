@@ -1659,7 +1659,9 @@ class SourceChange(Enum):
     EDITED = auto()
 
 
-@pytest.mark.parametrize("change", FrozenList(SourceChange))
+@pytest.mark.parametrize(
+    "change", FrozenList((SourceChange.UNCHANGED, SourceChange.EDITED))
+)
 def test_a_test_records_its_new_key_only_after_a_run_with_stable_sources(
     work: Path, *, change: SourceChange
 ) -> None:
