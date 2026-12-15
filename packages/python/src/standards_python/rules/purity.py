@@ -32,7 +32,7 @@ from std.collections import (
     FrozenOrderedSet,
     OrderedSet,
 )
-from std.record import record
+from std.record import stateful
 lazy from checks.base.exceptions import Exceptions
 lazy from checks.base.values import Outcome
 
@@ -471,7 +471,7 @@ def bounds(node: FunctionDef | ClassDef) -> Iterator[expr | None]:
 
 
 @final
-@record
+@stateful
 class ApiInput:
     name: str
     node: stmt

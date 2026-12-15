@@ -36,7 +36,7 @@ from checks.base.imports import Source, resolve, source
 from checks.base.items import UNNAMED, ItemName
 from checks.base.modules import module_name
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
-from std.record import record
+from std.record import stateful
 lazy from checks.base.exceptions import Exceptions
 lazy from checks.base.values import Outcome
 lazy from std.collections import OrderedSequence
@@ -81,7 +81,7 @@ GUIDANCE: Final = FrozenOrderedDict.of({
 
 
 @final
-@record
+@stateful
 class Definition:
     name: str
     node: Function | ClassDef
@@ -89,7 +89,7 @@ class Definition:
 
 
 @final
-@record
+@stateful
 class Module:
     name: str
     imports: FrozenOrderedDict[str, str]

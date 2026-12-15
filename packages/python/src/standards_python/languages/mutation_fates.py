@@ -26,7 +26,7 @@ from std.collections import (
     ReadableSequence,
 )
 from std.decode import decoded_json
-from std.record import record
+from std.record import record, stateful
 from std.result import Err, Ok, Result, collected
 from std.schema import JsonValue
 lazy from checks.base.git_index import Snapshot
@@ -204,7 +204,7 @@ class MembershipStatus(Enum):
 
 
 @final
-@record
+@stateful
 class MutationWork:
     candidates: FrozenList[Candidate]
     plan: MutationPlan
