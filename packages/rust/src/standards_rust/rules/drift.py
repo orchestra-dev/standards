@@ -170,9 +170,9 @@ def project_clippy(snapshot: Snapshot) -> str | None:
     )
 
 
-def rust_wanted(snapshot: Snapshot) -> FrozenList[Wanted]:
+def rust_wanted(snapshot: Snapshot) -> Iterator[Wanted]:
     clippy = project_clippy(snapshot)
-    return FrozenList((
+    return iter((
         Wanted(
             schema=CARGO_MANIFEST,
             text=snapshot.standards.get(CARGO_FRAGMENT) or "",
