@@ -1,10 +1,11 @@
 import re
 from typing import Final
 
+from checks.base.ast_grep import Match
 from checks.base.catalog import RULE_FAMILY, Family, Rule, catalog
 from checks.base.exceptions import FLAKY
 from checks.base.sides import Files
-from std.collections import FrozenList
+from std.collections import FrozenList, FrozenOrderedSet
 
 from standards_rust.rules.syntax import ASSERT_COMPARISON
 
@@ -15,6 +16,25 @@ RUST_CODE: Final = Files(
     files=FrozenList(("**/*.rs",)),
     tests=FrozenList(("**/tests.rs", "**/*_tests.rs")),
 )
+
+
+COMPARISON_MACROS: Final = FrozenOrderedSet((
+    "assert_eq",
+    "assert_ne",
+    "std::assert_eq",
+    "std::assert_ne",
+    "core::assert_eq",
+    "core::assert_ne",
+))
+
+
+def allowed_macro(match: Match) -> bool:
+    return (
+        match.rule == "construct-macro"
+        and match.macro in COMPARISON_MACROS
+        and RUST_CODE.side(match.path) == "tests"
+    )
+
 
 RUST_LINT: Final = re.compile(r"(?:clippy::)?[a-z_]+")
 PUBLIC_ITEM: Final = re.compile(

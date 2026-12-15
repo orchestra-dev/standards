@@ -45,7 +45,7 @@ LINT_FIX: Final = (
     " can't apply, `#[expect]` it with an exception for the lint and its"
     " reason"
 )
-ATTRIBUTE_FIXES: Final = FrozenOrderedDict({
+ATTRIBUTE_FIXES: Final = FrozenOrderedDict.of({
     "mutants::skip": (
         "hides code from cargo-mutants; fix: drop it so cargo-mutants"
         " counts the code's mutants"

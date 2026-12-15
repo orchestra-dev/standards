@@ -7,7 +7,7 @@ valid:
         print(listed, index)
   - |
     def tallied(rows: Sequence[str]) -> Mapping[str, int]:
-        return FrozenOrderedDict(Counter(rows))
+        return FrozenOrderedDict.of(Counter(rows))
   - "keys = dict.fromkeys(rows)"
   - "names = archive.list(rows)"
 invalid:

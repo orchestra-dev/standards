@@ -39,11 +39,13 @@ def laid_out(
 
 def manifest(layer: object = None) -> str:
     declared = (
-        FrozenOrderedDict({"standards": FrozenOrderedDict({"layer": layer})})
+        FrozenOrderedDict.of({
+            "standards": FrozenOrderedDict.of({"layer": layer})
+        })
         if layer is not None
         else EMPTY_MAPPING
     )
-    return dumps(FrozenOrderedDict({"name": "p", **declared}), default=dict)
+    return dumps(FrozenOrderedDict.of({"name": "p", **declared}), default=dict)
 
 
 def test_layers_read_the_manifest_of_every_folder_above_a_file() -> None:
@@ -62,7 +64,7 @@ def test_layers_read_the_manifest_of_every_folder_above_a_file() -> None:
 
 
 def test_each_file_takes_the_layer_of_its_nearest_package() -> None:
-    texts = FrozenOrderedDict({
+    texts = FrozenOrderedDict.of({
         "package.json": manifest(),
         "packages/io/package.json": manifest("shell"),
         "packages/io/plugins/pure/package.json": manifest("core"),
@@ -83,32 +85,32 @@ def test_each_file_takes_the_layer_of_its_nearest_package() -> None:
     (document,) = outcome.lines
     assert outcome.status == 0
     assert decode_json(document, schema=list[dict[str, str]]) == [
-        FrozenOrderedDict({
+        FrozenOrderedDict.of({
             "layer": "core",
             "folder": ".",
             "path": "scripts/build.ts",
         }),
-        FrozenOrderedDict({
+        FrozenOrderedDict.of({
             "layer": "shell",
             "folder": "packages/io",
             "path": "packages/io/src/core/read.ts",
         }),
-        FrozenOrderedDict({
+        FrozenOrderedDict.of({
             "layer": "core",
             "folder": "packages/io/plugins/pure",
             "path": "packages/io/plugins/pure/src/a.ts",
         }),
-        FrozenOrderedDict({
+        FrozenOrderedDict.of({
             "layer": "shell",
             "folder": "packages/io",
             "path": "packages/io/plugins/b.ts",
         }),
-        FrozenOrderedDict({
+        FrozenOrderedDict.of({
             "layer": "ui",
             "folder": "packages/app",
             "path": "packages/app/src/main.tsx",
         }),
-        FrozenOrderedDict({
+        FrozenOrderedDict.of({
             "layer": "core",
             "folder": "packages/model",
             "path": "packages/model/lib/deep/x.ts",
@@ -125,7 +127,7 @@ def test_a_file_outside_any_package_is_core() -> None:
 
 
 def test_an_unknown_layer_fails_naming_its_manifest() -> None:
-    texts = FrozenOrderedDict({
+    texts = FrozenOrderedDict.of({
         "a/package.json": manifest("Shell"),
         "b/package.json": manifest(FrozenList(("ui",))),
         "c/package.json": manifest("shell"),
@@ -142,11 +144,13 @@ def test_an_unknown_layer_fails_naming_its_manifest() -> None:
 
 def named(name: str, layer: object = None) -> str:
     declared = (
-        FrozenOrderedDict({"standards": FrozenOrderedDict({"layer": layer})})
+        FrozenOrderedDict.of({
+            "standards": FrozenOrderedDict.of({"layer": layer})
+        })
         if layer is not None
         else EMPTY_MAPPING
     )
-    return dumps(FrozenOrderedDict({"name": name, **declared}), default=dict)
+    return dumps(FrozenOrderedDict.of({"name": name, **declared}), default=dict)
 
 
 class ImportPath(TypedDict, total=False, extra_items=JsonValue):
@@ -245,7 +249,7 @@ TOOLING: Final = (
     "**/*.config.{ts,tsx,mts,js,mjs}",
     "**/vitest.setup.ts",
 )
-NESTED: Final = FrozenOrderedDict({
+NESTED: Final = FrozenOrderedDict.of({
     "package.json": named("root"),
     "packages/io/package.json": named("@w/io", "shell"),
     "packages/io/pure/package.json": named("@w/pure"),
@@ -290,7 +294,7 @@ IN_ATOMS: Final = (
     "an effect in a component: run it in an atom of effect/reactivity"
 )
 EFFECT_HOOKS: Final = as_json(
-    FrozenOrderedDict({
+    FrozenOrderedDict.of({
         "name": "react",
         "importNames": FrozenList(("useEffect", "useLayoutEffect")),
         "message": IN_ATOMS,
@@ -300,9 +304,9 @@ EFFECT_HOOKS: Final = as_json(
 
 def test_the_shell_and_the_ui_may_not_import_each_other() -> None:
     _, shell, _, ui = overrides(NESTED, *NESTED_FILES)
-    assert restriction(shell) == FrozenOrderedDict({
+    assert restriction(shell) == FrozenOrderedDict.of({
         "patterns": [
-            FrozenOrderedDict({
+            FrozenOrderedDict.of({
                 "group": ["@w/app", "@w/app/**"],
                 "caseSensitive": True,
                 "message": (
@@ -311,10 +315,10 @@ def test_the_shell_and_the_ui_may_not_import_each_other() -> None:
             }),
         ],
     })
-    assert restriction(ui) == FrozenOrderedDict({
+    assert restriction(ui) == FrozenOrderedDict.of({
         "paths": [EFFECT_HOOKS],
         "patterns": [
-            FrozenOrderedDict({
+            FrozenOrderedDict.of({
                 "group": ["@w/io", "@w/io/**"],
                 "caseSensitive": True,
                 "message": (
@@ -326,28 +330,28 @@ def test_the_shell_and_the_ui_may_not_import_each_other() -> None:
 
 
 def test_a_package_named_by_no_string_is_left_out_of_the_layers_names() -> None:
-    texts = FrozenOrderedDict({
+    texts = FrozenOrderedDict.of({
         "packages/io/package.json": dumps(
-            FrozenOrderedDict({
+            FrozenOrderedDict.of({
                 "name": 3,
-                "standards": FrozenOrderedDict({"layer": "shell"}),
+                "standards": FrozenOrderedDict.of({"layer": "shell"}),
             }),
             default=dict,
         ),
         "packages/app/package.json": named("@w/app", "ui"),
     })
     *_, ui = overrides(texts, "packages/io/a.ts", "packages/app/c.tsx")
-    assert restriction(ui) == FrozenOrderedDict({"paths": [EFFECT_HOOKS]})
+    assert restriction(ui) == FrozenOrderedDict.of({"paths": [EFFECT_HOOKS]})
 
 
 def test_the_ui_may_not_import_reacts_effect_hooks() -> None:
     *_, ui = overrides(NESTED, *NESTED_FILES)
     assert restriction(ui).get("paths") == [EFFECT_HOOKS]
-    alone = FrozenOrderedDict({
+    alone = FrozenOrderedDict.of({
         "packages/app/package.json": named("@w/app", "ui"),
     })
     (_, only) = overrides(alone, "x.ts", "packages/app/c.tsx")
-    assert restriction(only) == FrozenOrderedDict({"paths": [EFFECT_HOOKS]})
+    assert restriction(only) == FrozenOrderedDict.of({"paths": [EFFECT_HOOKS]})
 
 
 IN_BROWSER: Final = "a browser global in a component: reach it in an atom over @effect/platform-browser"
@@ -365,21 +369,21 @@ def test_only_a_ui_package_bans_browser_globals() -> None:
     outcome = configured(NESTED, *NESTED_FILES)
     config = outcome.writes.get(OXLINT_IMPORTS, "")
     assert ui_bans(config) == (
-        FrozenOrderedDict({
+        FrozenOrderedDict.of({
             "files": ["packages/app/**"],
             "excludeFiles": [*TOOLING],
-            "rules": FrozenOrderedDict({
+            "rules": FrozenOrderedDict.of({
                 "no-restricted-globals": [
                     "error",
-                    FrozenOrderedDict({
+                    FrozenOrderedDict.of({
                         "message": IN_BROWSER,
                         "name": "window",
                     }),
-                    FrozenOrderedDict({
+                    FrozenOrderedDict.of({
                         "message": IN_BROWSER,
                         "name": "document",
                     }),
-                    FrozenOrderedDict({
+                    FrozenOrderedDict.of({
                         "message": IN_BROWSER,
                         "name": "localStorage",
                     }),
@@ -387,7 +391,7 @@ def test_only_a_ui_package_bans_browser_globals() -> None:
                 "no-restricted-properties": [
                     "error",
                     *(
-                        FrozenOrderedDict({
+                        FrozenOrderedDict.of({
                             "message": IN_BROWSER,
                             "object": "globalThis",
                             "property": name,
@@ -397,7 +401,7 @@ def test_only_a_ui_package_bans_browser_globals() -> None:
                 ],
             }),
         }),
-        FrozenOrderedDict({
+        FrozenOrderedDict.of({
             "files": ["packages/app/src/main.tsx"],
             "excludeFiles": [*TOOLING],
             "rules": browser_bans("window", "localStorage"),
@@ -406,7 +410,7 @@ def test_only_a_ui_package_bans_browser_globals() -> None:
 
 
 def test_each_ui_package_bans_browser_globals_in_its_files() -> None:
-    texts = FrozenOrderedDict({
+    texts = FrozenOrderedDict.of({
         "a/package.json": named("@w/a", "ui"),
         "b/package.json": named("@w/b", "ui"),
     })
@@ -455,7 +459,7 @@ EFFECT_MODULES: Final = (
     "String",
     "Struct",
 )
-RUNNERS: Final = FrozenOrderedDict({
+RUNNERS: Final = FrozenOrderedDict.of({
     "Effect": (
         "runCallback",
         "runCallbackWith",
@@ -522,7 +526,7 @@ def allowed(
 
 
 RUN_IMPORTS: Final = FrozenList(
-    FrozenOrderedDict({
+    FrozenOrderedDict.of({
         "name": f"effect/{module}",
         "importNames": FrozenList(names),
         "message": RUNS,
@@ -534,9 +538,9 @@ RUN_IMPORTS: Final = FrozenList(
 def test_the_core_imports_core_packages_and_effects_pure_modules() -> None:
     root, _, pure, _ = overrides(NESTED, *NESTED_FILES)
     expected = as_json(
-        FrozenOrderedDict({
+        FrozenOrderedDict.of({
             "paths": FrozenList((
-                FrozenOrderedDict({
+                FrozenOrderedDict.of({
                     "name": "effect",
                     "allowImportNames": FrozenList((
                         *EFFECT_MODULES,
@@ -545,12 +549,12 @@ def test_the_core_imports_core_packages_and_effects_pure_modules() -> None:
                     )),
                     "message": CORE_MESSAGE,
                 }),
-                FrozenOrderedDict({
+                FrozenOrderedDict.of({
                     "name": "effect/Function",
                     "allowImportNames": FrozenList(("flow", "pipe")),
                     "message": CORE_MESSAGE,
                 }),
-                FrozenOrderedDict({
+                FrozenOrderedDict.of({
                     "name": "effect/http-api",
                     "allowImportNames": FrozenList((
                         "HttpApi",
@@ -563,7 +567,7 @@ def test_the_core_imports_core_packages_and_effects_pure_modules() -> None:
                     )),
                     "message": CORE_MESSAGE,
                 }),
-                FrozenOrderedDict({
+                FrozenOrderedDict.of({
                     "name": "effect/rpc",
                     "allowImportNames": FrozenList((
                         "Rpc",
@@ -573,18 +577,18 @@ def test_the_core_imports_core_packages_and_effects_pure_modules() -> None:
                     )),
                     "message": CORE_MESSAGE,
                 }),
-                FrozenOrderedDict({
+                FrozenOrderedDict.of({
                     "name": "effect/HashMap",
                     "message": UNORDERED,
                 }),
-                FrozenOrderedDict({
+                FrozenOrderedDict.of({
                     "name": "effect/HashSet",
                     "message": UNORDERED,
                 }),
                 *RUN_IMPORTS,
             )),
             "patterns": FrozenList((
-                FrozenOrderedDict({
+                FrozenOrderedDict.of({
                     "group": FrozenList(CORE_GROUP),
                     "caseSensitive": True,
                     "message": CORE_MESSAGE,
@@ -609,7 +613,11 @@ def run_bans(config: str) -> FrozenList[UiOverride]:
 def test_only_a_core_package_bans_the_calls_that_run_an_effect() -> None:
     config = configured(NESTED, *NESTED_FILES).writes.get(OXLINT_IMPORTS, "")
     banned = FrozenList(
-        FrozenOrderedDict({"message": RUNS, "object": module, "property": name})
+        FrozenOrderedDict.of({
+            "message": RUNS,
+            "object": module,
+            "property": name,
+        })
         for module, names in RUNNERS.items()
         for name in names
     )
@@ -649,7 +657,7 @@ def test_the_core_imports_its_own_packages_subpath_imports() -> None:
 
 
 def test_a_purity_exception_allows_its_module_in_its_core_files() -> None:
-    texts = FrozenOrderedDict({
+    texts = FrozenOrderedDict.of({
         **NESTED,
         "exceptions.toml": entry("x.ts", rule="purity:lodash")
         + entry("x.ts", rule="purity:effect/http-api")
@@ -686,7 +694,7 @@ def test_relative_imports_follow_the_targets_nearest_layer() -> None:
     blocked = "././packages/io/a.ts"
     reexport = "./packages/app/../io/a.ts"
     kept = "./packages/io/pure/b.ts"
-    texts = FrozenOrderedDict({
+    texts = FrozenOrderedDict.of({
         **NESTED,
         importer: (
             f'import "{blocked}";\n'
@@ -720,12 +728,12 @@ def test_relative_imports_follow_the_targets_nearest_layer() -> None:
 
 
 def test_a_purity_exception_for_effect_keeps_hash_maps_banned() -> None:
-    texts = FrozenOrderedDict({
+    texts = FrozenOrderedDict.of({
         **NESTED,
         "exceptions.toml": entry("x.ts", rule="purity:effect"),
     })
     *_, excepted = overrides(texts, *NESTED_FILES)
-    assert allowed(excepted) == FrozenOrderedDict({
+    assert allowed(excepted) == FrozenOrderedDict.of({
         "effect": None,
         "effect/HashMap": None,
         "effect/HashSet": None,
@@ -735,7 +743,7 @@ def test_a_purity_exception_for_effect_keeps_hash_maps_banned() -> None:
         "effect/Scope": None,
     })
     (barrel, *_) = paths(excepted)
-    assert barrel == FrozenOrderedDict({
+    assert barrel == FrozenOrderedDict.of({
         "name": "effect",
         "importNames": ["HashMap", "HashSet"],
         "message": UNORDERED,
@@ -743,7 +751,7 @@ def test_a_purity_exception_for_effect_keeps_hash_maps_banned() -> None:
 
 
 def test_oxlint_config_writes_nothing_on_an_unknown_layer() -> None:
-    texts = FrozenOrderedDict({"package.json": manifest("domain")})
+    texts = FrozenOrderedDict.of({"package.json": manifest("domain")})
     assert configured(texts, "x.ts") == Outcome(
         lines=FrozenList((
             f'package.json: standards.layer is "domain"; {USE}',
@@ -772,8 +780,12 @@ def test_the_map_of_code_leaves_tests_and_tool_configs_out() -> None:
     result = laid_out(layering.code(files), EMPTY_MAPPING)
     (code,) = result.lines
     assert decode_json(code, schema=list[dict[str, str]]) == [
-        FrozenOrderedDict({"layer": "core", "folder": ".", "path": "src/a.ts"}),
-        FrozenOrderedDict({
+        FrozenOrderedDict.of({
+            "layer": "core",
+            "folder": ".",
+            "path": "src/a.ts",
+        }),
+        FrozenOrderedDict.of({
             "layer": "core",
             "folder": ".",
             "path": "src/view.tsx",
@@ -788,10 +800,10 @@ def test_the_map_of_code_leaves_tests_and_tool_configs_out() -> None:
 def test_the_layer_map_round_trips_tabs_and_newlines_in_paths() -> None:
     folder = "ui\tpackage"
     path = f"{folder}/new\nview.tsx"
-    texts = FrozenOrderedDict({f"{folder}/package.json": manifest("ui")})
+    texts = FrozenOrderedDict.of({f"{folder}/package.json": manifest("ui")})
     (document,) = laid_out((path,), texts).lines
     assert decode_json(document, schema=list[dict[str, str]]) == [
-        FrozenOrderedDict({"layer": "ui", "folder": folder, "path": path}),
+        FrozenOrderedDict.of({"layer": "ui", "folder": folder, "path": path}),
     ]
 
 
@@ -799,7 +811,7 @@ def test_the_layer_map_without_files_is_an_empty_json_array() -> None:
     assert laid_out((), EMPTY_MAPPING) == Outcome(lines=FrozenList(("[]",)))
 
 
-SPLIT: Final = FrozenOrderedDict({
+SPLIT: Final = FrozenOrderedDict.of({
     "packages/io/package.json": named("@w/io", "shell"),
     "packages/app/package.json": named("@w/app", "ui"),
 })
@@ -807,7 +819,7 @@ SPLIT: Final = FrozenOrderedDict({
 
 def test_a_relative_import_into_the_opposite_layer_is_restricted() -> None:
     importer = "packages/io/a.ts"
-    texts = FrozenOrderedDict({
+    texts = FrozenOrderedDict.of({
         **SPLIT,
         importer: (
             'import "../app/c";\n'
@@ -820,7 +832,7 @@ def test_a_relative_import_into_the_opposite_layer_is_restricted() -> None:
     *_, relative = overrides(texts, importer, "packages/app/c.tsx")
     assert scope(relative) == ((importer,), TOOLING)
     assert paths(relative) == (
-        FrozenOrderedDict({
+        FrozenOrderedDict.of({
             "name": "../app/c",
             "message": "the shell meets the UI only through contracts in core",
         }),
@@ -829,7 +841,7 @@ def test_a_relative_import_into_the_opposite_layer_is_restricted() -> None:
 
 def test_a_relative_import_leaving_the_project_is_not_restricted() -> None:
     importer = "packages/io/a.ts"
-    texts = FrozenOrderedDict({
+    texts = FrozenOrderedDict.of({
         "package.json": named("@w/root", "ui"),
         "packages/io/package.json": named("@w/io", "shell"),
         importer: (
@@ -844,7 +856,7 @@ def test_a_relative_import_leaving_the_project_is_not_restricted() -> None:
 
 
 def test_an_unreadable_manifest_is_refused_naming_its_path() -> None:
-    texts = FrozenOrderedDict({"packages/a/package.json": "["})
+    texts = FrozenOrderedDict.of({"packages/a/package.json": "["})
     assert refusal(
         layering.package_at(manifests(texts), folder="packages/a"),
     ).startswith("packages/a/package.json: ")
@@ -852,18 +864,18 @@ def test_an_unreadable_manifest_is_refused_naming_its_path() -> None:
 
 def browser_bans(*names: str) -> Mapping[str, JsonValue]:
     return as_json(
-        FrozenOrderedDict({
+        FrozenOrderedDict.of({
             "no-restricted-globals": FrozenList((
                 "error",
                 *(
-                    FrozenOrderedDict({"message": IN_BROWSER, "name": name})
+                    FrozenOrderedDict.of({"message": IN_BROWSER, "name": name})
                     for name in names
                 ),
             )),
             "no-restricted-properties": FrozenList((
                 "error",
                 *(
-                    FrozenOrderedDict({
+                    FrozenOrderedDict.of({
                         "message": IN_BROWSER,
                         "object": "globalThis",
                         "property": name,
@@ -881,12 +893,12 @@ def test_a_mount_may_reach_the_document_but_no_other_browser_global() -> None:
         layering.placed(files, manifests=manifests(SPLIT)),
     ).placements
     assert ui_bans(layering.ui_overrides(placements)) == (
-        FrozenOrderedDict({
+        FrozenOrderedDict.of({
             "files": ["packages/app/**"],
             "excludeFiles": [*TOOLING],
             "rules": browser_bans("window", "document", "localStorage"),
         }),
-        FrozenOrderedDict({
+        FrozenOrderedDict.of({
             "files": ["packages/app/src/main.tsx"],
             "excludeFiles": [*TOOLING],
             "rules": browser_bans("window", "localStorage"),
@@ -903,8 +915,8 @@ def test_only_a_shell_package_may_import_node_modules() -> None:
     assert decode_json(
         override.strip().removesuffix(","),
         schema=Mapping[str, JsonValue],
-    ) == FrozenOrderedDict({
+    ) == FrozenOrderedDict.of({
         "files": ["packages/io/**"],
         "excludeFiles": [],
-        "rules": FrozenOrderedDict({"import/no-nodejs-modules": "off"}),
+        "rules": FrozenOrderedDict.of({"import/no-nodejs-modules": "off"}),
     })

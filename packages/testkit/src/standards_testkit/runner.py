@@ -166,12 +166,12 @@ def started(
         pins=PINS,
         logs=str(work / "logs"),
         tools=fake_tools(work / "logs"),
-        environment=FrozenOrderedDict({
+        environment=FrozenOrderedDict.of({
             "PATH": "/usr/bin",
             "XDG_CACHE_HOME": str(work / "cache"),
             **environment,
         }),
-        languages=FrozenOrderedDict({fake.language: packaged(fake).files}),
+        languages=FrozenOrderedDict.of({fake.language: packaged(fake).files}),
     )
 
 

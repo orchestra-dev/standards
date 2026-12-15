@@ -188,7 +188,9 @@ class Issue:
 class Exceptions:
     entries: FrozenList[ExceptionEntry]
     problems: FrozenList[Issue]
-    skipped: FrozenOrderedSet[str] = field(default_factory=FrozenOrderedSet)
+    skipped: FrozenOrderedSet[str] = field(
+        default_factory=FrozenOrderedSet[str]
+    )
 
     def covers(
         self,

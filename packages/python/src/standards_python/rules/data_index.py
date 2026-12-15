@@ -48,41 +48,12 @@ from std.collections import (
     FrozenOrderedSet,
     OrderedSet,
 )
+lazy from librarian.core.symbol_kinds import SymbolKinds
+
+from standards_python.rules.type_applications import type_application
 
 type Bindings = Mapping[str, str]
 
-TYPE_BUILTINS: Final = FrozenOrderedSet((
-    "dict",
-    "frozenset",
-    "list",
-    "set",
-    "tuple",
-    "type",
-))
-TYPE_ARGUMENT_BUILTINS: Final = TYPE_BUILTINS | FrozenOrderedSet((
-    "bool",
-    "bytes",
-    "complex",
-    "float",
-    "int",
-    "object",
-    "str",
-))
-TYPE_MODULES: Final = FrozenOrderedSet((
-    "builtins",
-    "collections",
-    "collections.abc",
-    "contextlib",
-    "std.collections",
-    "types",
-    "typing",
-    "typing_extensions",
-))
-TYPE_REFERENCES: Final = FrozenOrderedSet((
-    "class",
-    "concurrent.futures.Future",
-    "re.Match",
-))
 REGEX_RESULTS: Final = FrozenOrderedDict[str, str]((
     ("re.compile", "pattern"),
     ("re.finditer", "matches"),
@@ -103,23 +74,11 @@ LEXICAL_SCOPES: Final = (ClassDef, *FUNCTIONS, *COMPREHENSIONS)
 def reference(node: expr | None, *, bindings: Bindings) -> str:
     match node:
         case Name(id=name):
-            builtin = "class" if name in TYPE_BUILTINS else ""
-            return bindings.get(name, builtin)
+            return bindings.get(name, "")
         case Attribute(value=base, attr=attribute):
             return f"{reference(base, bindings=bindings)}.{attribute}"
-        case Subscript(value=base):
-            return (
-                "class"
-                if is_type_reference(reference(base, bindings=bindings))
-                else ""
-            )
         case _:
             return ""
-
-
-def is_type_reference(name: str) -> bool:
-    parent, _, _ = name.rpartition(".")
-    return name in TYPE_REFERENCES or parent in TYPE_MODULES
 
 
 def regex_value(node: expr | None, *, bindings: Bindings) -> str:
@@ -168,14 +127,6 @@ def imported_module(alias: ast.alias) -> tuple[str, str]:
     return local, local
 
 
-def assigned_value(node: expr, *, bindings: Bindings) -> str:
-    return (
-        "class"
-        if is_type_reference(reference(node, bindings=bindings))
-        else regex_value(node, bindings=bindings)
-    )
-
-
 def declarations(node: AST) -> Iterator[tuple[str, str]]:
     match node:
         case Import():
@@ -186,9 +137,9 @@ def declarations(node: AST) -> Iterator[tuple[str, str]]:
                 for alias in node.names
             )
         case ClassDef():
-            yield node.name, "class"
+            yield node.name, ""
         case TypeAlias():
-            yield from bound_targets(node.name, value="class")
+            yield from bound_targets(node.name, value="")
         case _:
             pass
 
@@ -198,14 +149,14 @@ def assignments(node: AST, *, bindings: Bindings) -> Iterator[tuple[str, str]]:
         case FunctionDef(name=name) | AsyncFunctionDef(name=name):
             yield name, ""
         case Assign(targets=targets, value=expression):
-            value = assigned_value(expression, bindings=bindings)
+            value = regex_value(expression, bindings=bindings)
             yield from chain.from_iterable(
                 bound_targets(target, value=value) for target in targets
             )
         case NamedExpr(target=target, value=expression):
             yield from bound_targets(
                 target,
-                value=assigned_value(expression, bindings=bindings),
+                value=regex_value(expression, bindings=bindings),
             )
         case AnnAssign(target=target, annotation=annotation, value=expression):
             value = regex_annotation(
@@ -244,7 +195,7 @@ type Scope = FrozenOrderedDict[str, str]
 def type_parameters(node: AST) -> Iterator[tuple[str, str]]:
     if isinstance(node, ClassDef | FunctionDef | AsyncFunctionDef):
         yield from (
-            (parameter.name, "class")
+            (parameter.name, "")
             for parameter in node.type_params
             if isinstance(parameter, TypeVar | ParamSpec | TypeVarTuple)
         )
@@ -278,7 +229,7 @@ def scoped_bindings(node: AST, *, outer: Bindings) -> Bindings:
         *chain.from_iterable(map(declarations, nodes)),
         *type_parameters(node),
     ))
-    visible = FrozenOrderedDict(outer) | declared
+    visible = FrozenOrderedDict.of(outer) | declared
     parameters = FrozenOrderedDict(parameter_bindings(node, visible=visible))
     _, found = reduce(
         bound,
@@ -288,110 +239,40 @@ def scoped_bindings(node: AST, *, outer: Bindings) -> Bindings:
     return found
 
 
-def type_argument(node: expr, *, bindings: Bindings) -> bool:
-    if isinstance(node, Tuple | List):
-        return all(type_argument(item, bindings=bindings) for item in node.elts)
-    if isinstance(node, BinOp) and isinstance(node.op, BitOr):
-        return type_argument(node.left, bindings=bindings) and type_argument(
-            node.right,
-            bindings=bindings,
-        )
-    if isinstance(node, Subscript):
-        return is_type_reference(reference(node.value, bindings=bindings))
-    if isinstance(node, Name) and node.id not in bindings:
-        return node.id in TYPE_ARGUMENT_BUILTINS
-    name = reference(node, bindings=bindings)
-    return is_type_reference(name) or imported_class(name)
-
-
-def imported_class(name: str) -> bool:
-    module, _, last = name.rpartition(".")
-    return bool(module) and last[:1].isupper() and not last.isupper()
-
-
-def imported_generic(node: Subscript, *, bindings: Bindings) -> bool:
-    base = reference(node.value, bindings=bindings)
-    return "." in base and not base.startswith(".")
-
-
-def imported_type_application(node: Subscript, *, bindings: Bindings) -> bool:
-    return imported_generic(node, bindings=bindings) and type_argument(
-        node.slice,
-        bindings=bindings,
-    )
-
-
-def imported_bases(node: AST, *, bindings: Bindings) -> Iterator[Subscript]:
-    match node:
-        case ClassDef(bases=bases):
-            yield from (
-                base
-                for base in bases
-                if isinstance(base, Subscript)
-                and imported_generic(base, bindings=bindings)
-            )
-        case _:
-            pass
-
-
-def type_contexts(node: AST) -> Iterator[expr]:
-    match node:
-        case ClassDef():
-            yield from node.bases
-        case TypeAlias(value=value):
-            yield value
-        case Call(func=Subscript() as applied):
-            yield applied
-        case _:
-            pass
-
-
-def candidate(node: Subscript, *, bindings: Bindings) -> bool:
-    if isinstance(node.slice, Slice):
-        return False
-    name = reference(node.value, bindings=bindings)
-    return not (
-        is_type_reference(name)
-        or regex_value(node.value, bindings=bindings) == "match"
-    )
-
-
 def runtime_nodes(
     node: AST,
     *,
     bindings: Bindings,
     annotations: OrderedSet[AST],
+    kinds: SymbolKinds,
 ) -> Iterator[Subscript]:
     scoped = (
         scoped_bindings(node, outer=bindings)
         if isinstance(node, (Module, *LEXICAL_SCOPES))
         else bindings
     )
-    annotated = (
-        annotations
-        | FrozenOrderedSet(
-            part
-            for context in type_contexts(node)
-            for part in walk(context)
-            if isinstance(part, Subscript)
-            and imported_type_application(part, bindings=scoped)
-        )
-        | FrozenOrderedSet(imported_bases(node, bindings=scoped))
-    )
     if (
         isinstance(node, Subscript)
-        and node not in annotated
-        and candidate(node, bindings=scoped)
+        and node not in annotations
+        and not isinstance(node.slice, Slice)
+        and type_application(node, kinds=kinds) is None
+        and regex_value(node.value, bindings=scoped) != "match"
     ):
         yield node
     for child in iter_child_nodes(node):
-        yield from runtime_nodes(child, bindings=scoped, annotations=annotated)
+        yield from runtime_nodes(
+            child,
+            bindings=scoped,
+            annotations=annotations,
+            kinds=kinds,
+        )
 
 
 def subscriptions(
     tree: Module,
     *,
     annotations: Sequence[expr],
+    kinds: SymbolKinds,
 ) -> Iterator[Subscript]:
     return runtime_nodes(
         tree,
@@ -399,4 +280,5 @@ def subscriptions(
         annotations=FrozenOrderedSet(
             node for annotation in annotations for node in walk(annotation)
         ),
+        kinds=kinds,
     )

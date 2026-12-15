@@ -166,7 +166,7 @@ REPEATS: Final = (
 )
 UNKNOWN: Final = (
     "checks.toml: part 1 has unknown keys: name; fix: remove them, keeping"
-    " `language`, `path`, `checks`"
+    " `language`, `path`, `checks`, `test-env`, `test-files`, `test-trees`"
 )
 
 

@@ -63,7 +63,7 @@ export default {
 def test_oxlint_config_extends_the_config_with_an_override_per_exception() -> (
     None
 ):
-    texts = FrozenOrderedDict({
+    texts = FrozenOrderedDict.of({
         "exceptions.toml": entry("src/b.ts", rule="lint/eslint/no-bitwise")
         + entry("src/c.ts", rule="mutation")
         + entry("**/*.test.ts", rule="lint/typescript/no-floating-promises"),
@@ -74,11 +74,11 @@ def test_oxlint_config_extends_the_config_with_an_override_per_exception() -> (
     )
     written = "node_modules/.cache/standards/oxlint.config.mjs"
     assert lines(outcome) == (written,)
-    assert outcome.writes == FrozenOrderedDict({written: OXLINT_CONFIG})
+    assert outcome.writes == FrozenOrderedDict.of({written: OXLINT_CONFIG})
 
 
 def test_oxlint_config_turns_off_a_scoped_plugins_rule() -> None:
-    texts = FrozenOrderedDict({
+    texts = FrozenOrderedDict.of({
         "exceptions.toml": entry("a.ts", rule="lint/@nkzw/no-instanceof")
         + entry("b.ts", rule="lint/@scope/plugin/a-rule"),
     })
@@ -98,7 +98,7 @@ def test_oxlint_config_turns_off_a_scoped_plugins_rule() -> None:
 
 
 def test_oxlint_config_uses_project_relative_globs_on_windows() -> None:
-    texts = FrozenOrderedDict({
+    texts = FrozenOrderedDict.of({
         "exceptions.toml": entry("*.ts", rule="lint/eslint/no-var"),
     })
     outcome = oxlint(
@@ -161,13 +161,13 @@ def test_stryker_config_wraps_a_config_to_write_a_json_report() -> None:
         config="stryker.json",
         vitest="v.ts",
         cwd="/w",
-        layer_maps=layer_maps(FrozenOrderedDict({"layers.json": "[]"})),
+        layer_maps=layer_maps(FrozenOrderedDict.of({"layers.json": "[]"})),
         mutate=("packages/b/x.ts:2-5",),
     )
     outcome = ok(stryker_config(setup, report="logs/stryker.json"))
     written = "node_modules/.cache/standards/stryker.config.mjs"
     assert lines(outcome) == (written,)
-    assert outcome.writes == FrozenOrderedDict({
+    assert outcome.writes == FrozenOrderedDict.of({
         written: (
             'import config from "file:///w/stryker.json" with { type: "json" };\n'
             f"{STRYKER_PREAMBLE}"
@@ -205,22 +205,22 @@ STRYKER_PREAMBLE: Final = (
 
 LAYER_MAP: Final = dumps(
     FrozenList((
-        FrozenOrderedDict({
+        FrozenOrderedDict.of({
             "layer": "shell",
             "folder": "packages/shell",
             "path": "packages/shell/main.ts",
         }),
-        FrozenOrderedDict({
+        FrozenOrderedDict.of({
             "layer": "core",
             "folder": "packages/core",
             "path": "packages/core/src/index.ts",
         }),
-        FrozenOrderedDict({
+        FrozenOrderedDict.of({
             "layer": "ui",
             "folder": "packages/ui",
             "path": "packages/ui/src/view.tsx",
         }),
-        FrozenOrderedDict({
+        FrozenOrderedDict.of({
             "layer": "ui",
             "folder": "packages/ui",
             "path": "packages/ui/src/my view.tsx",
@@ -236,13 +236,13 @@ OUTER: Final = (
 
 
 def test_mutation_skips_the_shell_and_ui() -> None:
-    layers = FrozenOrderedDict({"layers.json": LAYER_MAP})
+    layers = FrozenOrderedDict.of({"layers.json": LAYER_MAP})
     assert ok(mutation_exclusions(layers)) == OUTER
     assert ok(mutation_exclusions(EMPTY_MAPPING)) == ()
 
 
 def test_mutation_rejects_an_invalid_layer_map() -> None:
-    layers = FrozenOrderedDict({
+    layers = FrozenOrderedDict.of({
         "layers.json": '[{"layer": "Shell", "folder": ".", "path": "src/main.ts"}]',
     })
     assert refusal(mutation_exclusions(layers)).startswith("layers.json:")
@@ -254,7 +254,7 @@ def test_a_stryker_config_rejects_non_string_globs() -> None:
         refusal(
             stryker_config_of(
                 dumps(
-                    FrozenOrderedDict({"mutate": FrozenList(("src/**", 3))}),
+                    FrozenOrderedDict.of({"mutate": FrozenList(("src/**", 3))}),
                     default=dict,
                 ),
                 path="stryker.json",
@@ -273,9 +273,9 @@ def test_a_missing_stryker_config_reads_as_empty() -> None:
 
 def test_a_stryker_config_reads_its_globs_and_vitest() -> None:
     text = dumps(
-        FrozenOrderedDict({
+        FrozenOrderedDict.of({
             "mutate": FrozenList(("src/**",)),
-            "vitest": FrozenOrderedDict({"configFile": "v.ts"}),
+            "vitest": FrozenOrderedDict.of({"configFile": "v.ts"}),
         }),
         default=dict,
     )
@@ -283,7 +283,7 @@ def test_a_stryker_config_reads_its_globs_and_vitest() -> None:
     assert config == StrykerConfig(
         fields=ok(payloads.decode_stryker(text)),
         mutate=FrozenList(("src/**",)),
-        vitest=FrozenOrderedDict({"configFile": "v.ts"}),
+        vitest=FrozenOrderedDict.of({"configFile": "v.ts"}),
     )
 
 
@@ -307,7 +307,7 @@ def test_the_oxlint_inspection_imports_the_helper_beside_the_standard() -> None:
     outcome = oxlint_inspected(setup, inspection="/logs/inspection.json")
     wrapper = "/logs/inspection.json.mjs"
     assert lines(outcome) == (wrapper,)
-    assert outcome.writes == FrozenOrderedDict({
+    assert outcome.writes == FrozenOrderedDict.of({
         wrapper: (
             'import config from "file:///p/oxlint.config.ts";\n'
             'import standard from "file:///run/std/oxlint.config.ts";\n'
@@ -319,11 +319,11 @@ def test_the_oxlint_inspection_imports_the_helper_beside_the_standard() -> None:
     })
 
 
-UI_TEXTS: Final = FrozenOrderedDict({
+UI_TEXTS: Final = FrozenOrderedDict.of({
     "package.json": dumps(
-        FrozenOrderedDict({
+        FrozenOrderedDict.of({
             "name": "p",
-            "standards": FrozenOrderedDict({"layer": "ui"}),
+            "standards": FrozenOrderedDict.of({"layer": "ui"}),
         }),
         default=dict,
     ),

@@ -14,7 +14,7 @@ utils:
         kind: call
         has:
           field: function
-          regex: "^Frozen(List|OrderedDict|OrderedSet)(\\[|$)"
+          regex: "^(Frozen(List|OrderedDict|OrderedSet)(\\[|$)|FrozenOrderedDict[.]of$)"
 rule:
   kind: call
   pattern: $CALL

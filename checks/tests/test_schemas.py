@@ -24,9 +24,17 @@ lazy from checks.base.schema import Records
 CORE: Final = (checks.base, checks.plan, checks.rules.repository)
 TABLE: Final = '{"a": 1}'
 COMMENTED: Final = '{"a": 1} // one'
-REFUSED: Final = Malformed(message="Invalid JSON for dict (1 validation error)")
-KEPT: Final = Ok(FrozenOrderedDict({"kept": True}))
-A_IS_ONE: Final = Ok(FrozenOrderedDict({"a": 1}))
+REFUSED: Final = Malformed(
+    message=(
+        "Invalid JSON for dict: invalid JSON: trailing characters at line 1"
+        " column 10"
+    )
+)
+NOT_A_TABLE: Final = Malformed(
+    message="Invalid JSON for dict: expected an object"
+)
+KEPT: Final = Ok(FrozenOrderedDict.of({"kept": True}))
+A_IS_ONE: Final = Ok(FrozenOrderedDict.of({"a": 1}))
 
 
 def test_the_core_knows_every_schema_it_declares_but_package_json() -> None:
@@ -60,16 +68,21 @@ def test_a_schema_is_decoded_from_the_form_it_declares() -> None:
 
 def test_records_keep_what_is_known_and_add_what_is_wanted() -> None:
     first = Wanted(schema=JSON_TABLE, text=TABLE)
-    stale: Records = FrozenOrderedDict({first: KEPT})
+    stale: Records = FrozenOrderedDict.of({first: KEPT})
     second = Wanted(schema=JSON_TABLE, text="[1]")
     records = schemas.decoded(
         DECODERS,
         wanted=FrozenList((first, second)),
         held=stale,
     )
-    assert records == FrozenOrderedDict({first: KEPT, second: Err(REFUSED)})
+    assert records == FrozenOrderedDict.of({
+        first: KEPT,
+        second: Err(NOT_A_TABLE),
+    })
     assert decoded(records, schema=JSON_TABLE, source=TABLE) == KEPT
-    assert known(FrozenList((first,))) == FrozenOrderedDict({first: A_IS_ONE})
+    assert known(FrozenList((first,))) == FrozenOrderedDict.of({
+        first: A_IS_ONE
+    })
 
 
 def nested(records: Records) -> FrozenList[Wanted]:
@@ -85,9 +98,9 @@ def nested(records: Records) -> FrozenList[Wanted]:
 
 def test_staging_decodes_until_nothing_new_is_wanted() -> None:
     records = staged(nested)
-    assert records == FrozenOrderedDict({
+    assert records == FrozenOrderedDict.of({
         Wanted(schema=JSON_TABLE, text='{"inner": "{}"}'): Ok(
-            FrozenOrderedDict({"inner": "{}"}),
+            FrozenOrderedDict.of({"inner": "{}"}),
         ),
         Wanted(schema=JSON_TABLE, text="{}"): Ok(FrozenOrderedDict()),
     })
@@ -125,7 +138,7 @@ def test_a_malformed_record_is_refused_where_the_core_needs_it() -> None:
 
 
 def test_a_record_decoded_as_null_is_known() -> None:
-    records: Records = FrozenOrderedDict({
+    records: Records = FrozenOrderedDict.of({
         Wanted(schema=JSON_TABLE, text="null"): Ok(None),
     })
     assert decoded(records, schema=JSON_TABLE, source="null") == Ok(None)

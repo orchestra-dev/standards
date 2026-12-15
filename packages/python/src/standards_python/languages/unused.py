@@ -28,13 +28,17 @@ lazy from checks.base.sides import Side
 from standards_python.rules.catalog import PYTHON_CODE
 from standards_python.rules.dependencies import entry_loaded
 from standards_python.rules.keyed import KeyedField, keyed
-from standards_python.rules.vulture import Swept, swept_outcome, vulture_paths
+from standards_python.rules.vulture import Swept, swept_outcome, vulture_texts
 from vulture import Vulture
 lazy from standards_python.rules.pyproject import Pyproject
 
 VARIABLE_CONFIDENCE: Final = 60
 PACKAGE: Final = "__init__.py"
 NOQA: Final = re.compile(r"# noqa", IGNORECASE)
+TESTS_ONLY: Final = (
+    ". Used only by tests. Fix: connect it to the production code that needs"
+    " it or remove it and its tests."
+)
 
 
 @final
@@ -244,10 +248,20 @@ def findings(
     entered = FrozenOrderedSet(
         (normalized(path), name) for path, name in loaded
     )
-    return FrozenList(
-        report(item)
+    items = FrozenList(
+        item
         for item in unused_code(scan, sources=scanned)
         if kept(item, reported=reported, entered=entered, fields=fields)
+    )
+    tests = (
+        scanned_all(read_from(sources, paths=sided(paths, side="tests")))
+        if side == "sources" and items
+        else None
+    )
+    return FrozenList(
+        report(item)
+        + (TESTS_ONLY if tests and item.name in tests.used_names else "")
+        for item in items
     )
 
 
@@ -295,9 +309,8 @@ def swept(
             report=report,
             other=other,
         ),
-        texts=read_from(
-            sources,
-            paths=vulture_paths(paths, exceptions=excepted),
+        texts=vulture_texts(
+            read_from(sources, paths=paths), exceptions=excepted
         ),
         exceptions=excepted,
         paired=reach.tests is not None,

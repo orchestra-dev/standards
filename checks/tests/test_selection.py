@@ -25,7 +25,7 @@ from checks.plan.selection import (
 )
 from checks.plan.units import Keyed, Standing
 from checks.runtime.stream import CheckLine, check_line
-lazy from checks.plan.selection import Stage
+lazy from checks.plan.selection import Mode, Stage
 
 TRUE: Final = Command(argv=FrozenList(("true",)))
 COMMIT: Final = Selection()
@@ -393,10 +393,10 @@ def test_the_chosen_checks_are_the_named_checks() -> None:
     assert chosen_checks(COMMIT, checks=()) == ()
 
 
-def stage_running(stage: Stage) -> FrozenList[str]:
+def stage_running(stage: Stage, *, mode: Mode = "run") -> FrozenList[str]:
     checks = (check("rules"), check("test"), check("lint"), check("mutation"))
     found = planned(
-        Selection(stage=stage),
+        Selection(mode=mode, stage=stage),
         checks,
         None,
         project(command_check("cases")),
@@ -406,14 +406,14 @@ def stage_running(stage: Stage) -> FrozenList[str]:
 
 def test_the_fast_stage_runs_what_the_slow_stage_leaves() -> None:
     assert stage_running("fast") == ("rules", "lint")
-    assert stage_running("slow") == ("test", "mutation", "cases")
+    assert stage_running("slow") == ("test", "cases")
     assert stage_running("all") == (
         "rules",
         "test",
         "lint",
-        "mutation",
         "cases",
     )
+    assert stage_running("all", mode="mutate") == ("mutation",)
 
 
 def test_a_failed_verdict_that_passed_the_scope_credits_it() -> None:
@@ -458,7 +458,7 @@ def test_a_failed_scope_reports_only_the_findings_the_verdict_gives_it() -> (
             ),
         )),
         passed=FrozenList(("b",)),
-        owned=FrozenOrderedDict({"a.py": FrozenList((own,))}),
+        owned=FrozenOrderedDict.of({"a.py": FrozenList((own,))}),
     )
     assert credited(failed, scope="a.py") == replace(failed, findings=(own,))
     assert credited(failed, scope="b") == Verdict(status=Passed())
@@ -471,7 +471,7 @@ def test_a_passed_scope_keeps_the_findings_the_verdict_gives_it() -> None:
         message="b survived",
         path=PurePosixPath("b.py"),
     )
-    owned = FrozenOrderedDict({"b.py": FrozenList((own,))})
+    owned = FrozenOrderedDict.of({"b.py": FrozenList((own,))})
     failed = Verdict(status=Failed(), passed=FrozenList(("b.py",)), owned=owned)
     assert credited(failed, scope="b.py") == Verdict(
         status=Passed(),

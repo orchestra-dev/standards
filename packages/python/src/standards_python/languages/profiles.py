@@ -72,7 +72,7 @@ def teaching(
         core_configs=FrozenList(
             Path(home, config).as_posix() for config in core_configs
         ),
-        guided=FrozenOrderedDict(guided),
+        guided=FrozenOrderedDict.of(guided),
         profiles=profiles(path.read_bytes().decode()),
         sources=FrozenList((path.as_posix(),)),
     )

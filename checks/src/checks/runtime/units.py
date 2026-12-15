@@ -48,10 +48,13 @@ from librarian.core.tree import (
     parse_path,
 )
 from librarian.core.units import (
+    UNSTATED,
     Check,
     Composed,
+    EveryMutation,
     InFile,
     InPart,
+    Invocation,
     Local,
     Mutant,
     NamedTest,
@@ -68,8 +71,8 @@ from librarian.core.units import (
 from librarian.shell.interfaces.library import Keys
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.record import record
+lazy from librarian.core.keys import KeyingRefused
 lazy from librarian.core.outcomes import Outcome
-lazy from librarian.core.packages import DuplicatePackage
 lazy from librarian.core.selection import Selection
 lazy from librarian.core.symbols import Symbol, SymbolKind
 lazy from librarian.core.tree import FileTree, InvalidPath
@@ -106,7 +109,6 @@ lazy from checks.plan.units import (
 
 MOUNTED: Final = RepoPath(parts=FrozenList((DEPENDENCIES,)))
 WHOLE_FILE: Final = ""
-EVERY_MUTANT: Final = "*"
 
 
 @final
@@ -131,6 +133,7 @@ class Checking:
     version: str
     outside: bool = False
     side: Side | None = None
+    test_inputs: str | None = None
 
 
 @final
@@ -169,7 +172,7 @@ def opened(
     project: Path,
     *,
     root: Path,
-) -> Opened | NoLibrarian | InvalidPath | DuplicatePackage:
+) -> Opened | NoLibrarian | KeyingRefused:
     match Keys.at(project):
         case None:
             return NoLibrarian(project=project)
@@ -183,7 +186,7 @@ def opened(
             return failed
 
 
-def refreshed(found: Opened) -> Opened | InvalidPath | DuplicatePackage:
+def refreshed(found: Opened) -> Opened | KeyingRefused:
     match found.keys.refreshed():
         case Keys() as keys:
             return Opened(keys=keys, part=found.part)
@@ -404,12 +407,25 @@ def checks_of(
         version=Version(checking.version),
     )
     settings = settings_of(config, part=part, tree=keys.tree)
+    invocation = (
+        Invocation(
+            arguments=FrozenList(("test-inputs-v1", checking.test_inputs))
+        )
+        if checking.test_inputs is not None
+        else UNSTATED
+    )
     match rules_of(checking, keys=keys):
         case Unknown() as unknown:
             return unknown
         case rules:
             return FrozenList(
-                Check(tool=tool, rule=rule, config=settings, reach=reach)
+                Check(
+                    tool=tool,
+                    rule=rule,
+                    config=settings,
+                    reach=reach,
+                    invocation=invocation,
+                )
                 for rule in rules
             )
 
@@ -432,7 +448,9 @@ def symbols_of(keys: Keys, *, file: File) -> FrozenList[Symbol]:
 
 def test_cases(file: File, *, keys: Keys) -> FrozenList[Subject]:
     graph = keys.session.graph
-    match file_cases(file.path, graph=graph):
+    match file_cases(
+        file.path, graph=graph, collection=keys.session.collection
+    ):
         case None:
             return FrozenList((NamedTest(file=file, name=WHOLE_FILE),))
         case names:
@@ -462,7 +480,7 @@ def mutants_in(
     kinds: Container[SymbolKind],
 ) -> FrozenList[Subject]:
     return FrozenList(
-        Mutant(symbol=symbol, mutation=EVERY_MUTANT)
+        Mutant(symbol=symbol, mutation=EveryMutation())
         for file in files
         if file.role is Role.SOURCE
         for symbol in symbols_of(keys, file=file)
@@ -932,7 +950,7 @@ def placed(
 ) -> FrozenOrderedDict[str, FrozenList[values.Finding]] | None:
     verdict = ran.verdict
     if verdict.owned:
-        return FrozenOrderedDict(verdict.owned)
+        return FrozenOrderedDict.of(verdict.owned)
     own = FrozenOrderedSet(place_of(each) for each in ran.ran)
     found = FrozenList(
         (
@@ -975,7 +993,7 @@ def charged(
     verdict = ran.verdict
     return replace(
         verdict,
-        owned=FrozenOrderedDict(found),
+        owned=FrozenOrderedDict.of(found),
         passed=FrozenList(
             FrozenOrderedSet((
                 *verdict.passed,

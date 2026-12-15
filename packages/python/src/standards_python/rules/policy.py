@@ -34,7 +34,7 @@ lazy from checks.rules.repository.drift import Snapshot
 from standards_python.rules import untyped_adapters
 
 DOCUMENTED: Final = (Module, ClassDef, FunctionDef, AsyncFunctionDef)
-MARKERS: Final = FrozenOrderedDict({
+MARKERS: Final = FrozenOrderedDict.of({
     r"noqa\b": "ruff",
     r"ruff\s*:": "ruff",
     r"type\s*:\s*ignore": "basedpyright",
@@ -47,7 +47,7 @@ MARKERS: Final = FrozenOrderedDict({
 })
 OPENING: Final = r"#\s*"
 MARKER: Final = re.compile(rf"{OPENING}(?:{'|'.join(MARKERS)})", IGNORECASE)
-TOOLS: Final = FrozenOrderedDict({
+TOOLS: Final = FrozenOrderedDict.of({
     re.compile(rf"{OPENING}(?:{pattern})", IGNORECASE): tool
     for pattern, tool in MARKERS.items()
 })

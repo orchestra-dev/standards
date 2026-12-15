@@ -20,11 +20,11 @@ def member(
     *dependencies: str,
     source: str = "",
 ) -> Mapping[str, object]:
-    return FrozenOrderedDict({
+    return FrozenOrderedDict.of({
         "name": name,
         "manifest_path": f"{ROOT}/crates/{name}/Cargo.toml",
         "targets": FrozenList((
-            FrozenOrderedDict({
+            FrozenOrderedDict.of({
                 "src_path": f"{ROOT}/{source}",
                 "kind": FrozenList(("bin",)),
             }),
@@ -32,9 +32,9 @@ def member(
         if source
         else FrozenList(),
         "dependencies": FrozenList((
-            FrozenOrderedDict({"name": "serde", "path": None}),
+            FrozenOrderedDict.of({"name": "serde", "path": None}),
             *(
-                FrozenOrderedDict({
+                FrozenOrderedDict.of({
                     "name": dependency,
                     "path": f"{ROOT}/crates/{dependency}",
                 })
@@ -45,7 +45,7 @@ def member(
 
 
 METADATA: Final = dumps(
-    FrozenOrderedDict({
+    FrozenOrderedDict.of({
         "workspace_root": ROOT,
         "packages": FrozenList((
             member("proto"),
@@ -66,10 +66,10 @@ STALE: Final = Finding(
 
 def artifact(name: str) -> str:
     return dumps(
-        FrozenOrderedDict({
+        FrozenOrderedDict.of({
             "reason": "compiler-artifact",
             "manifest_path": f"{ROOT}/crates/{name}/Cargo.toml",
-            "target": FrozenOrderedDict({
+            "target": FrozenOrderedDict.of({
                 "kind": FrozenList(("lib",)),
                 "name": name,
             }),
@@ -81,10 +81,10 @@ def artifact(name: str) -> str:
 
 def message(source: str, level: str = "error") -> str:
     return dumps(
-        FrozenOrderedDict({
+        FrozenOrderedDict.of({
             "reason": "compiler-message",
-            "target": FrozenOrderedDict({"src_path": source}),
-            "message": FrozenOrderedDict({
+            "target": FrozenOrderedDict.of({"src_path": source}),
+            "message": FrozenOrderedDict.of({
                 "message": "x",
                 "level": level,
                 "spans": FrozenList(),
@@ -100,7 +100,7 @@ def failed(name: str) -> str:
 
 def built(*names: str, messages: Sequence[str] = ()) -> str:
     finished = dumps(
-        FrozenOrderedDict({"reason": "build-finished", "success": False}),
+        FrozenOrderedDict.of({"reason": "build-finished", "success": False}),
         default=dict,
     )
     return "".join(
@@ -314,14 +314,14 @@ def test_a_check_without_evidence_records_nothing_when_it_fails() -> None:
 
 def test_a_dependency_s_artifact_reaches_no_root_package() -> None:
     metadata = dumps(
-        FrozenOrderedDict({
+        FrozenOrderedDict.of({
             "workspace_root": ROOT,
             "packages": FrozenList((
-                FrozenOrderedDict({
+                FrozenOrderedDict.of({
                     "name": "tool",
                     "manifest_path": f"{ROOT}/Cargo.toml",
                 }),
-                FrozenOrderedDict({
+                FrozenOrderedDict.of({
                     "name": "lib",
                     "manifest_path": f"{ROOT}/lib/Cargo.toml",
                 }),
@@ -330,14 +330,14 @@ def test_a_dependency_s_artifact_reaches_no_root_package() -> None:
         default=dict,
     )
     registry = dumps(
-        FrozenOrderedDict({
+        FrozenOrderedDict.of({
             "reason": "compiler-artifact",
             "manifest_path": "/home/u/.cargo/registry/src/syn-3.0.10/Cargo.toml",
         }),
         default=dict,
     )
     lib = dumps(
-        FrozenOrderedDict({
+        FrozenOrderedDict.of({
             "reason": "compiler-artifact",
             "manifest_path": f"{ROOT}/lib/Cargo.toml",
         }),
@@ -350,14 +350,14 @@ def test_a_dependency_s_artifact_reaches_no_root_package() -> None:
 
 def test_the_root_package_s_artifact_reaches_it() -> None:
     metadata = dumps(
-        FrozenOrderedDict({
+        FrozenOrderedDict.of({
             "workspace_root": ROOT,
             "packages": FrozenList((
-                FrozenOrderedDict({
+                FrozenOrderedDict.of({
                     "name": "tool",
                     "manifest_path": f"{ROOT}/Cargo.toml",
                 }),
-                FrozenOrderedDict({
+                FrozenOrderedDict.of({
                     "name": "lib",
                     "manifest_path": f"{ROOT}/lib/Cargo.toml",
                 }),
@@ -367,7 +367,7 @@ def test_the_root_package_s_artifact_reaches_it() -> None:
     )
     artifacts = "".join(
         dumps(
-            FrozenOrderedDict({
+            FrozenOrderedDict.of({
                 "reason": "compiler-artifact",
                 "manifest_path": path,
             }),
@@ -388,14 +388,14 @@ def test_a_failure_outside_the_selected_packages_records_nothing() -> None:
 
 
 ROOTED: Final = dumps(
-    FrozenOrderedDict({
+    FrozenOrderedDict.of({
         "workspace_root": ROOT,
         "packages": FrozenList((
-            FrozenOrderedDict({
+            FrozenOrderedDict.of({
                 "name": "tool",
                 "manifest_path": f"{ROOT}/Cargo.toml",
             }),
-            FrozenOrderedDict({
+            FrozenOrderedDict.of({
                 "name": "lib",
                 "manifest_path": f"{ROOT}/lib/Cargo.toml",
             }),

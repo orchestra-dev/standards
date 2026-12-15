@@ -48,10 +48,10 @@ def test_package_fragment_uses_the_tool_pins() -> None:
         npm_file("package.fragment.json").read_text(encoding="utf-8"),
         schema=dict[str, JsonValue],
     )
-    assert fragment.get("dependencies") == FrozenOrderedDict({
+    assert fragment.get("dependencies") == FrozenOrderedDict.of({
         "effect": PINS.EFFECT,
     })
-    assert fragment.get("devDependencies") == FrozenOrderedDict({
+    assert fragment.get("devDependencies") == FrozenOrderedDict.of({
         "@effect/vitest": PINS.EFFECT,
         "@stryker-mutator/core": PINS.STRYKER,
         "@stryker-mutator/vitest-runner": PINS.STRYKER,

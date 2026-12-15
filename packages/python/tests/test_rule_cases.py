@@ -1,4 +1,5 @@
-from pathlib import PurePosixPath
+from functools import partial
+from pathlib import Path, PurePosixPath
 from typing import Final
 lazy from collections.abc import Callable, Mapping, Sequence
 
@@ -23,7 +24,7 @@ lazy from standards_testkit.catalogued import Case
 
 from standards_python.languages import python, unused
 from standards_python.languages.payloads import decode_pyproject
-from standards_python.languages.sourced import PYPROJECT
+from standards_python.languages.sourced import PYPROJECT, indexed
 from standards_python.languages.tool_reports import ruff_findings
 from standards_python.rules import (
     banned,
@@ -76,6 +77,7 @@ def immutable(_: Case, project: Project) -> Outcome:
     return immutability.run(
         among(project, files(project)),
         exceptions=excepted(project),
+        index=partial(indexed, root=Path(ROOT)),
     )
 
 
@@ -236,20 +238,20 @@ def actionlinted(case: Case, project: Project) -> Outcome:
     )
 
 
-JUDGES: Final = FrozenOrderedDict[str, Judge]({
-    "exceptions": policed,
-    "guarded-vendor-calls": guarded,
-    "immutability": immutable,
-    "lint": linted,
-    "markdown": budgeted,
-    "mode": executable,
-    "parts": covered,
-    "purity": pure,
-    "rules": scanned,
-    "structure": structured,
-    "unused": swept,
-    "workflows": actionlinted,
-})
+JUDGES: Final = FrozenOrderedDict[str, Judge]((
+    ("exceptions", policed),
+    ("guarded-vendor-calls", guarded),
+    ("immutability", immutable),
+    ("lint", linted),
+    ("markdown", budgeted),
+    ("mode", executable),
+    ("parts", covered),
+    ("purity", pure),
+    ("rules", scanned),
+    ("structure", structured),
+    ("unused", swept),
+    ("workflows", actionlinted),
+))
 
 
 def judged(case: Case, project: Project) -> Outcome:

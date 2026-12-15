@@ -35,7 +35,9 @@ def faults(script: str, shell: str | None = None) -> str:
     found = findings(
         PATH,
         file=StepFile(
-            jobs=FrozenOrderedDict({"build": Job(steps=FrozenList((step,)))}),
+            jobs=FrozenOrderedDict.of({
+                "build": Job(steps=FrozenList((step,)))
+            }),
         ),
     )
     assert_lines_name_the_fix(found)
@@ -120,11 +122,11 @@ def test_a_step_runs_under_bash_alone(shell: str) -> None:
 
 
 def test_every_place_a_shell_is_set_is_checked() -> None:
-    python = ok(decode_yaml("run:\n  shell: python\n", schema=Defaults))
-    scripted = ok(decode_yaml("run: a | b\nshell: bash\n", schema=Step))
+    python = ok(decode_yaml("run:\n  shell: python\n", Defaults))
+    scripted = ok(decode_yaml("run: a | b\nshell: bash\n", Step))
     file = StepFile(
         defaults=python,
-        jobs=FrozenOrderedDict({
+        jobs=FrozenOrderedDict.of({
             "build": Job(defaults=python, steps=FrozenList((Step(),))),
         }),
         runs=Runs(using="composite", steps=FrozenList((scripted,))),
@@ -139,17 +141,17 @@ def test_every_place_a_shell_is_set_is_checked() -> None:
 
 
 def test_a_job_or_action_without_steps_checks_only_its_defaults() -> None:
-    python = ok(decode_yaml("run:\n  shell: python\n", schema=Defaults))
-    file = StepFile(jobs=FrozenOrderedDict({"build": Job(defaults=python)}))
+    python = ok(decode_yaml("run:\n  shell: python\n", Defaults))
+    file = StepFile(jobs=FrozenOrderedDict.of({"build": Job(defaults=python)}))
     assert FrozenList(
         named(line, " [") for line in findings("a.yml", file=file)
     ) == ("a.yml: the defaults of job `build` uses `shell: python`",)
-    action = FrozenOrderedDict({"action.yml": "runs:\n  using: composite\n"})
+    action = FrozenOrderedDict.of({"action.yml": "runs:\n  using: composite\n"})
     assert workflows_run("", load(None), action).lines == ("All checks passed",)
 
 
 def test_a_composite_action_without_steps_keeps_its_runner() -> None:
-    action = decode_yaml("runs:\n  using: composite\n", schema=StepFile)
+    action = decode_yaml("runs:\n  using: composite\n", StepFile)
     assert action == Ok(StepFile(runs=Runs(using="composite")))
     assert not findings(
         "action.yml",
@@ -180,7 +182,7 @@ jobs:
 
 
 def test_the_workflows_check_reports_and_excepts_a_run_step() -> None:
-    files = FrozenOrderedDict({PATH: WORKFLOW})
+    files = FrozenOrderedDict.of({PATH: WORKFLOW})
     found = workflows_run("", load(None), files)
     assert found.status == 1
     first, summary = found.lines
@@ -191,6 +193,6 @@ def test_the_workflows_check_reports_and_excepts_a_run_step() -> None:
     stale = workflows_run(
         "",
         excepting,
-        FrozenOrderedDict({PATH: "on: push\n"}),
+        FrozenOrderedDict.of({PATH: "on: push\n"}),
     )
     assert "matches no finding" in next(iter(stale.lines))

@@ -14,7 +14,7 @@ utils:
         kind: call
         has:
           field: function
-          regex: "^(Frozen(List|OrderedDict|OrderedSet)(\\[|$)|TypedDict$)"
+          regex: "^(Frozen(List|OrderedDict|OrderedSet)(\\[|$)|FrozenOrderedDict[.]of$|TypedDict$)"
   parameter-list:
     kind: list
     inside: { any: [{ kind: subscript }, { kind: type_parameter }, { kind: type }] }

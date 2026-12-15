@@ -82,7 +82,9 @@ def test_a_rust_comment_names_what_it_precedes() -> None:
 
 
 def inline_modules(text: str) -> FrozenList[int]:
-    ((_, syntax),) = rust_trees(FrozenOrderedDict({"a.rs": rust_source(text)}))
+    ((_, syntax),) = rust_trees(
+        FrozenOrderedDict.of({"a.rs": rust_source(text)})
+    )
     return FrozenList(inline_test_modules(syntax))
 
 

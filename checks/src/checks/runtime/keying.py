@@ -1,8 +1,13 @@
+from hashlib import file_digest, sha256
+from json import dumps
 from pathlib import Path
-from typing import final
+from stat import S_ISDIR, S_ISREG
+from typing import NamedTuple, final
+lazy from collections.abc import Sequence
 
-from std.collections import FrozenList
+from std.collections import FrozenList, FrozenOrderedSet
 from std.record import record
+from std.result import Err, Ok, Result, collected
 
 from checks.plan.command_checks import CHECKS_TOML, load, nameable
 from checks.plan.declaration import Context
@@ -45,6 +50,88 @@ def declared(run: Run, *, context: Context) -> Declared:
         toolchain=run.package.toolchain(context),
         checks=run.package.checks(context),
     )
+
+
+class Input(NamedTuple):
+    kind: str
+    name: str
+    value: str
+
+
+def input_digest(entries: Sequence[Input]) -> str:
+    return sha256(dumps(entries, separators=(",", ":")).encode()).hexdigest()
+
+
+def file_hash(path: Path) -> str:
+    with path.open("rb") as file:
+        return file_digest(file, "sha256").hexdigest()
+
+
+def tree_entry(path: Path) -> Input | None:
+    mode = path.stat(follow_symlinks=False).st_mode
+    if S_ISREG(mode):
+        return Input(kind="file", name=path.name, value=file_hash(path))
+    if S_ISDIR(mode) and (digest := tree_hash(path)):
+        return Input(kind="tree", name=path.name, value=digest)
+    return None
+
+
+def tree_hash(directory: Path) -> str | None:
+    names = sorted(path.name for path in directory.iterdir())
+    entries = FrozenList(tree_entry(directory / name) for name in names)
+    if None in entries:
+        return None
+    return input_digest(
+        FrozenList(entry for entry in entries if entry is not None)
+    )
+
+
+def fixture_digest(run: Run, *, value: str, kind: str) -> str | None:
+    if not value:
+        return None
+    path = Path(run.project, value)
+    try:
+        if kind == "file" and path.is_file():
+            return file_hash(path)
+        if kind == "tree" and path.is_dir():
+            return tree_hash(path)
+    except OSError:
+        return None
+    return None
+
+
+def input_of(run: Run, *, name: str, kind: str) -> Result[Input, str]:
+    match run.environment.get(name):
+        case str() as value:
+            pass
+        case _:
+            return Err(
+                f"test requires environment variable `{name}`; fix: export it"
+            )
+    if kind == "env":
+        return Ok(Input(kind=kind, name=name, value=value))
+    if digest := fixture_digest(run, value=value, kind=kind):
+        return Ok(Input(kind=kind, name=name, value=digest))
+    expected = "file" if kind == "file" else "folder of plain files and folders"
+    return Err(
+        f"test requires a readable {expected} named by `{name}`; fix: point it to the fixture"
+    )
+
+
+def test_inputs_of(run: Run) -> Result[str | None, str]:
+    declarations = (
+        ("env", run.test_env),
+        ("file", run.test_files),
+        ("tree", run.test_trees),
+    )
+    inputs = collected(
+        input_of(run, name=name, kind=kind)
+        for kind, names in declarations
+        for name in FrozenOrderedSet(sorted(names))
+    )
+    if isinstance(inputs, Err):
+        return Err(inputs.error)
+    return Ok(input_digest(inputs.value) if inputs.value else None)
 
 
 def project_of(run: Run, *, context: Context) -> Project:

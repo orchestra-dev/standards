@@ -21,13 +21,13 @@ SKILL_FILE: Final = "SKILL.md"
 EXAMPLES_FILE: Final = "examples.md"
 REPOSITORY: Final = "repository"
 CHECK: Final = "skills"
-TITLES: Final = FrozenOrderedDict({
+TITLES: Final = FrozenOrderedDict.of({
     "python": "Python",
     "rust": "Rust",
     "typescript": "TypeScript",
     REPOSITORY: "repository",
 })
-SUBJECTS: Final = FrozenOrderedDict({REPOSITORY: "the repository's files"})
+SUBJECTS: Final = FrozenOrderedDict.of({REPOSITORY: "the repository's files"})
 WRITTEN_BY: Final = (
     "`checks skills` writes this file from the rules the project enables;"
     " change a rule, then rerun it."

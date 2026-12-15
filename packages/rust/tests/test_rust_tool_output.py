@@ -7,6 +7,7 @@ from checks.base.values import Finding
 from standards_testkit.helpers import decode_json
 from std.collections import FrozenList, FrozenOrderedDict
 
+from standards_rust.languages import payloads
 from standards_rust.rules.cargo import (
     CompilerMessage,
     Diagnostic,
@@ -35,7 +36,7 @@ def span(
     *,
     primary: bool = True,
 ) -> Mapping[str, object]:
-    return FrozenOrderedDict({
+    return FrozenOrderedDict.of({
         "file_name": file,
         "line_start": line,
         "is_primary": primary,
@@ -51,13 +52,13 @@ def record(
     rendered: str | None = None,
 ) -> str:
     return dumps(
-        FrozenOrderedDict({
+        FrozenOrderedDict.of({
             "reason": "compiler-message",
-            "target": FrozenOrderedDict({"src_path": MAIN}),
-            "message": FrozenOrderedDict({
+            "target": FrozenOrderedDict.of({"src_path": MAIN}),
+            "message": FrozenOrderedDict.of({
                 "level": level,
                 "message": text,
-                "code": FrozenOrderedDict({"code": code}) if code else None,
+                "code": FrozenOrderedDict.of({"code": code}) if code else None,
                 "spans": FrozenList(spans),
                 "rendered": rendered,
             }),
@@ -81,7 +82,7 @@ def diagnostic(text: str, *spans: DiagnosticSpan) -> Diagnostic:
 
 def test_compiler_messages_keep_only_compiler_messages() -> None:
     artifact = dumps(
-        FrozenOrderedDict({
+        FrozenOrderedDict.of({
             "reason": "compiler-artifact",
             "manifest_path": "/work/app/Cargo.toml",
         }),
@@ -182,16 +183,20 @@ def test_clippy_findings_keep_reported_levels_with_a_primary_span() -> None:
 
 def test_compiler_messages_decode_the_diagnostic() -> None:
     (found,) = messages(record("x", spans=(span(line=None),), rendered="r"))
-    assert found.message == decode_json(
-        dumps(
-            FrozenOrderedDict({
-                "message": "x",
-                "level": "error",
-                "code": FrozenOrderedDict({"code": "clippy::unwrap_used"}),
-                "spans": [span(line=None)],
-                "rendered": "r",
-            }),
-            default=dict,
+    assert found.message == payloads.diagnostic(
+        decode_json(
+            dumps(
+                FrozenOrderedDict.of({
+                    "message": "x",
+                    "level": "error",
+                    "code": FrozenOrderedDict.of({
+                        "code": "clippy::unwrap_used"
+                    }),
+                    "spans": [span(line=None)],
+                    "rendered": "r",
+                }),
+                default=dict,
+            ),
+            schema=payloads.DiagnosticFields,
         ),
-        schema=Diagnostic,
     )

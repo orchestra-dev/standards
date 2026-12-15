@@ -59,7 +59,7 @@ def test_exceptions_reads_the_sources_and_the_exceptions_of_the_project(
 ) -> None:
     write(
         root,
-        files=FrozenOrderedDict({
+        files=FrozenOrderedDict.of({
             "app.py": f"VALUE = 1  # {TAG}\n",
             "exceptions.toml": entry("gone.py", rule="comment"),
         }),
@@ -73,7 +73,7 @@ def test_exceptions_reads_the_sources_and_the_exceptions_of_the_project(
 
 
 def test_exceptions_reports_a_file_it_cannot_decode(root: Path) -> None:
-    write(root, files=FrozenOrderedDict({"pyproject.toml": "[tool\n"}))
+    write(root, files=FrozenOrderedDict.of({"pyproject.toml": "[tool\n"}))
     given = context(root)
     assert ran(exceptions(given), given=given) == Verdict(status=Failed())
     (line,) = log(given, check="exceptions").splitlines()

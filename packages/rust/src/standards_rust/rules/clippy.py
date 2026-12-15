@@ -40,7 +40,7 @@ class ClippyBan:
 
     def setting(self) -> FrozenOrderedDict[str, TomlValue] | str:
         return (
-            FrozenOrderedDict({"path": str(self.path), **self.options})
+            FrozenOrderedDict.of({"path": str(self.path), **self.options})
             if self.options
             else str(self.path)
         )
@@ -83,11 +83,11 @@ def rendered(base: ClippyConfig, *, standard: ClippyConfig, core: bool) -> str:
     )
     known = FrozenList(item.path for item in types)
     pointers = FrozenList(
-        ClippyBan(path=pointer, options=FrozenOrderedDict({"reason": PLAIN}))
+        ClippyBan(path=pointer, options=FrozenOrderedDict.of({"reason": PLAIN}))
         for pointer in POINTERS
         if core and pointer not in known
     )
-    merged = FrozenOrderedDict({
+    merged = FrozenOrderedDict.of({
         **base.settings,
         **standard.settings,
         "disallowed-types": ban_settings((*types, *pointers)),

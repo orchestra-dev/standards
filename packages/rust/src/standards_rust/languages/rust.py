@@ -96,7 +96,7 @@ from standards_rust.rules.cargo_commands import (
     sources_below,
     wraps_sccache,
 )
-from standards_rust.rules.catalog import RUST_CODE, UNUSED_PUBLIC
+from standards_rust.rules.catalog import RUST_CODE, UNUSED_PUBLIC, allowed_macro
 from standards_rust.rules.clippy import rendered
 from standards_rust.rules.config import (
     BANS,
@@ -279,9 +279,9 @@ def environment(
         )
         is None
     ):
-        return FrozenOrderedDict(extra)
+        return FrozenOrderedDict.of(extra)
     _ = invoked(context, argv=("sccache", "--start-server"))
-    return FrozenOrderedDict({"RUSTC_WRAPPER": "sccache", **extra})
+    return FrozenOrderedDict.of({"RUSTC_WRAPPER": "sccache", **extra})
 
 
 def metadata_of(context: Context) -> Result[CargoMetadata, Malformed]:
@@ -449,7 +449,7 @@ def linted(context: Context, *, selected: Sequence[str]) -> Verdict:
         log=log_of(context, name="lint"),
         env=environment(
             context,
-            extra=FrozenOrderedDict({"CLIPPY_CONF_DIR": folder.as_posix()}),
+            extra=FrozenOrderedDict.of({"CLIPPY_CONF_DIR": folder.as_posix()}),
         ),
     )
     if status == NOT_STARTED:
@@ -553,7 +553,7 @@ def cored(
         log=log,
         env=environment(
             context,
-            extra=FrozenOrderedDict({"CLIPPY_CONF_DIR": folder.as_posix()}),
+            extra=FrozenOrderedDict.of({"CLIPPY_CONF_DIR": folder.as_posix()}),
         ),
     )
     if status == NOT_STARTED:
@@ -921,11 +921,10 @@ def mutants_run(
     context: Context,
     *,
     options: Sequence[str],
-    selected: Sequence[str],
 ) -> Verdict:
     log = log_of(context, name="mutation")
     output = Path(mkdtemp(prefix="mutation.", dir=context.logs))
-    environ = environment(context, extra=FrozenOrderedDict({PROPTEST: "32"}))
+    environ = environment(context, extra=FrozenOrderedDict.of({PROPTEST: "32"}))
     status = appended(
         context,
         argv=(
@@ -945,17 +944,10 @@ def mutants_run(
     report = output / "mutants.out"
     if status not in MUTATED or not (report / "mutants.json").is_file():
         return FAILED
-    checked = ruled(
+    return ruled(
         context,
         check="mutation",
         judge=partial(mutation_outcome, context, report=report),
-    )
-    return outcome_of(
-        context,
-        check="mutation",
-        checked=checked,
-        selected=selected,
-        completed=True,
     )
 
 
@@ -966,7 +958,6 @@ def mutated(context: Context, *, selected: Sequence[str]) -> Verdict:
     return mutants_run(
         context,
         options=mutants_flags(mutation_options(context), selected=selected),
-        selected=selected,
     )
 
 
@@ -1136,7 +1127,7 @@ class LibraryStep(Protocol):
     ) -> Verdict: ...
 
 
-RULES: Final[FrozenOrderedDict[str, Rule[LibraryStep]]] = FrozenOrderedDict({
+RULES: Final[FrozenOrderedDict[str, Rule[LibraryStep]]] = FrozenOrderedDict.of({
     "core": Rule(
         judge=cored,
         units=CORE,
@@ -1199,22 +1190,46 @@ def rule_scans(context: Context) -> FrozenList[Scan] | Verdict:
     ))
 
 
+def keyed_rules(check: Check, *, standards: str) -> Check:
+    if check.name != "rules":
+        return check
+    return replace(
+        check,
+        shipped=check.shipped
+        + FrozenList(
+            Path(standards, path).as_posix()
+            for path in (
+                "checks/src/checks/base/ast_grep.py",
+                "checks/src/checks/base/sides.py",
+                "checks/src/checks/languages/shared.py",
+                "checks/src/checks/runtime/payloads.py",
+                "packages/rust/config/rules/utils/in-test.yml",
+                "packages/rust/src/standards_rust/languages/rust.py",
+                "packages/rust/src/standards_rust/rules/catalog.py",
+            )
+        ),
+    )
+
+
 def checks(context: Context) -> FrozenList[Check]:
     layered = layers(context)
     return FrozenList((
-        *repository_checks(
-            context,
-            policy=partial(
-                policed,
-                standard=STANDARD_POLICY,
-                decoders=DECODERS,
-            ),
-            scan=partial(scanned, scans=rule_scans),
-            rule_config=manifest(MANIFEST),
-            shipped=shipped_standards(
-                STANDARD_POLICY.configuration,
-                standards=context.standards,
-            ),
+        *(
+            keyed_rules(check, standards=context.standards)
+            for check in repository_checks(
+                context,
+                policy=partial(
+                    policed,
+                    standard=STANDARD_POLICY,
+                    decoders=DECODERS,
+                ),
+                scan=partial(scanned, scans=rule_scans, allowed=allowed_macro),
+                rule_config=manifest(MANIFEST),
+                shipped=shipped_standards(
+                    STANDARD_POLICY.configuration,
+                    standards=context.standards,
+                ),
+            )
         ),
         Check(
             name="format",
@@ -1308,7 +1323,7 @@ def workspace_packages(context: Context) -> FrozenList[str]:
     return FrozenList(package.name for package in workspace(metadata.value))
 
 
-GUIDED: Final = FrozenOrderedDict({
+GUIDED: Final = FrozenOrderedDict.of({
     **api.GUIDANCE,
     **core_crates.GUIDANCE,
     **syntax.GUIDANCE,

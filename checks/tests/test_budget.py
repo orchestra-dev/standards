@@ -7,6 +7,7 @@ from std.collections import FrozenList, FrozenOrderedDict
 from checks.plan.budget import (
     CEILING,
     FLOOR,
+    MUTATION_BATCH_SECONDS,
     batch_room,
     batched,
     budget_of,
@@ -33,22 +34,22 @@ def test_a_budget_is_four_times_the_last_run_within_its_bounds() -> None:
     assert budget_of(None, ceiling=7200) == 7200
 
 
-def test_a_scaled_budget_grows_with_the_lines_to_mutate_per_job() -> None:
+def test_a_scaled_budget_allocates_the_estimated_work_across_workers() -> None:
     assert scaled_budget(0, jobs=4) == FLOOR
-    assert scaled_budget(100, jobs=1) == FLOOR + 400
-    assert scaled_budget(100, jobs=4) == FLOOR + 100
-    assert scaled_budget(100, jobs=0) == FLOOR + 400
-    assert scaled_budget(1000, jobs=1) > CEILING
+    assert scaled_budget(400, jobs=1) == FLOOR + 400
+    assert scaled_budget(400, jobs=4) == FLOOR + 100
+    assert scaled_budget(400, jobs=0) == FLOOR + 400
+    assert scaled_budget(4000, jobs=1) > CEILING
 
 
-def test_a_batch_holds_the_lines_its_budget_covers_under_the_ceiling() -> None:
-    assert batch_room(CEILING, jobs=1) == 750
-    assert batch_room(CEILING, jobs=4) == 3000
+def test_a_batch_holds_only_the_work_that_fits_its_target() -> None:
+    assert batch_room(CEILING, jobs=1) == 300
+    assert batch_room(CEILING, jobs=4) == 1200
     assert batch_room(FLOOR, jobs=4) == 0
     assert batch_room(1, jobs=4) == 0
     room = batch_room(CEILING, jobs=1)
-    assert scaled_budget(room, jobs=1) <= CEILING
-    assert scaled_budget(room + 1, jobs=1) > CEILING
+    assert scaled_budget(room, jobs=1) == MUTATION_BATCH_SECONDS
+    assert scaled_budget(room + 1, jobs=1) > MUTATION_BATCH_SECONDS
 
 
 def test_units_are_batched_in_order_within_the_room() -> None:
@@ -83,12 +84,12 @@ def test_a_check_over_its_budget_names_its_time_budget_and_log() -> None:
 
 
 def test_durations_round_trip_and_skip_malformed_lines() -> None:
-    lasted = FrozenOrderedDict({"lint": 12, "test": 300})
+    lasted = FrozenOrderedDict.of({"lint": 12, "test": 300})
     assert durations_of(durations_text(lasted)) == lasted
     assert durations_of(
         "x\tlint\n12\t\n5\tformat\n7\ta\tb\n",
-    ) == FrozenOrderedDict({"format": 5, "a\tb": 7})
-    assert took(lasted, name="lint", seconds=3.6) == FrozenOrderedDict({
+    ) == FrozenOrderedDict.of({"format": 5, "a\tb": 7})
+    assert took(lasted, name="lint", seconds=3.6) == FrozenOrderedDict.of({
         "lint": 4,
         "test": 300,
     })

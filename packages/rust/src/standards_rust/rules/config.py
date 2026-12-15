@@ -195,7 +195,7 @@ BANS: Final = FrozenList((
     "-D",
     "clippy::disallowed_macros",
 ))
-FLAGS: Final = FrozenOrderedDict({
+FLAGS: Final = FrozenOrderedDict.of({
     "allow": "-A",
     "warn": "-W",
     "deny": "-D",

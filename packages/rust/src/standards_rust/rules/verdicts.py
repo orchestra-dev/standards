@@ -36,7 +36,7 @@ def library_verdicts(
     if isinstance(layered, Verdict):
         return every(layered)
     if layered.problem is not None:
-        return FrozenOrderedDict({
+        return FrozenOrderedDict.of({
             "core": Verdict(status=Failed(reason=Reason(text=layered.problem))),
             "api": UNDESCRIBED,
         })

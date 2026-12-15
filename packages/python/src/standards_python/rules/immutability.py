@@ -33,6 +33,7 @@ from checks.base.items import UNNAMED
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 lazy from checks.base.exceptions import Exceptions
 lazy from checks.base.values import Outcome
+lazy from librarian.core.symbol_kinds import SymbolKinds
 
 from standards_python.rules.data_index import subscriptions
 from standards_python.rules.source import (
@@ -43,6 +44,7 @@ from standards_python.rules.source import (
     parameters,
     unquoted,
 )
+lazy from standards_python.rules.type_applications import IndexSymbols
 
 HASH_ORDERED_SET: Final = Rule(
     code="IMM004",
@@ -60,7 +62,7 @@ RAW_ELEMENT_ACCESS: Final = Rule(
     code="IMM007",
     advice="raw element access; fix: use a named field, mapping lookup, iteration, or unpacking",
 )
-GUIDANCE: Final = FrozenOrderedDict({
+GUIDANCE: Final = FrozenOrderedDict.of({
     RuleId(HASH_ORDERED_SET.code): Guided(
         note=(
             "build a set as `FrozenOrderedSet` from `std.collections`, which"
@@ -100,16 +102,16 @@ UNORDERED_TYPES: Final = FrozenOrderedSet((
     "frozenset",
     "set",
 ))
-NAMED_COLLECTIONS: Final = FrozenOrderedDict({
+NAMED_COLLECTIONS: Final = FrozenOrderedDict.of({
     "MappingProxyType": "FrozenOrderedDict[K, V]",
     "frozendict": "FrozenOrderedDict[K, V]",
 })
 ITEM_AND_ELLIPSIS: Final = 2
 SET_CONSTRUCTORS: Final = FrozenOrderedSet(("set", "frozenset"))
-SET_BUILDERS: Final = FrozenOrderedDict[type[expr], str]({
-    Set: "a set literal",
-    SetComp: "a set comprehension",
-})
+SET_BUILDERS: Final = FrozenOrderedDict[type[expr], str]((
+    (Set, "a set literal"),
+    (SetComp, "a set comprehension"),
+))
 
 
 def node_annotations(node: AST) -> Iterator[expr]:
@@ -269,7 +271,9 @@ def own_lookups(owner: ClassDef) -> Iterator[AST]:
                 pass
 
 
-def raw_element_accesses(tree: Module) -> Iterator[Finding]:
+def raw_element_accesses(
+    tree: Module, *, kinds: SymbolKinds
+) -> Iterator[Finding]:
     rule = RAW_ELEMENT_ACCESS
     own = FrozenOrderedSet(
         lookup
@@ -288,22 +292,29 @@ def raw_element_accesses(tree: Module) -> Iterator[Finding]:
         for node in subscriptions(
             tree,
             annotations=FrozenList(every_annotation(tree)),
+            kinds=kinds,
         )
         if node not in own
     )
 
 
-def findings(tree: Module) -> FrozenList[Finding]:
+def findings(tree: Module, *, kinds: SymbolKinds) -> FrozenList[Finding]:
     return FrozenList((
         *hash_ordered_sets(tree),
         *unordered_annotations(tree),
-        *raw_element_accesses(tree),
+        *raw_element_accesses(tree, kinds=kinds),
     ))
 
 
-def run(sources: Mapping[str, str], *, exceptions: Exceptions) -> Outcome:
+def run(
+    sources: Mapping[str, str],
+    *,
+    exceptions: Exceptions,
+    index: IndexSymbols,
+) -> Outcome:
     found = FrozenOrderedDict(
-        (path, findings(parse(text, filename=path)))
+        (path, findings(tree, kinds=index(tree, path)))
         for path, text in sources.items()
+        for tree in (parse(text, filename=path),)
     )
     return completed("immutability", found=found, exceptions=exceptions)

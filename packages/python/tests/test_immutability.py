@@ -1,3 +1,5 @@
+from functools import partial
+from pathlib import Path
 from typing import Final
 lazy from collections.abc import Mapping, Sequence
 
@@ -8,6 +10,7 @@ from standards_testkit.helpers import entry, load
 from std.collections import FrozenList, FrozenOrderedDict
 lazy from checks.base.values import Outcome
 
+from standards_python.languages.sourced import indexed
 from standards_python.rules.immutability import run
 
 UNORDERED: Final = (
@@ -21,14 +24,15 @@ def checked(paths: Sequence[str], texts: Mapping[str, str]) -> Outcome:
     return run(
         FrozenOrderedDict((path, texts.get(path, "")) for path in paths),
         exceptions=load(texts.get("exceptions.toml")),
+        index=partial(indexed, root=Path.cwd()),
     )
 
 
 def findings(source: str, exceptions: str | None = None) -> FrozenList[str]:
-    texts = FrozenOrderedDict({
+    texts = FrozenOrderedDict.of({
         "m.py": source,
         **(
-            FrozenOrderedDict({"exceptions.toml": exceptions})
+            FrozenOrderedDict.of({"exceptions.toml": exceptions})
             if exceptions is not None
             else EMPTY_MAPPING
         ),
@@ -43,7 +47,7 @@ def findings(source: str, exceptions: str | None = None) -> FrozenList[str]:
 
 
 def test_clean_file() -> None:
-    outcome = checked(("m.py",), FrozenOrderedDict({"m.py": "x = (1, 2)\n"}))
+    outcome = checked(("m.py",), FrozenOrderedDict.of({"m.py": "x = (1, 2)\n"}))
     assert FrozenList(outcome.lines) == ("All checks passed",)
     assert outcome.status == 0
 
@@ -181,7 +185,7 @@ def test_findings_outside_any_exception_are_reported(
 
 
 def test_summary_counts_every_file() -> None:
-    texts = FrozenOrderedDict({"a.py": "x = {1}\n", "b.py": "y = set()\n"})
+    texts = FrozenOrderedDict.of({"a.py": "x = {1}\n", "b.py": "y = set()\n"})
     outcome = checked(("a.py", "b.py"), texts)
     assert FrozenList(outcome.lines) == (
         f"a.py:1:5: IMM004 a set literal {HASHED}",
@@ -207,12 +211,12 @@ def test_a_call_in_an_annotation_is_reported_once() -> None:
 
 def test_syntax_errors_name_the_file() -> None:
     with pytest.raises(SyntaxError) as error:
-        _ = checked(("bad.py",), FrozenOrderedDict({"bad.py": "def (:\n"}))
+        _ = checked(("bad.py",), FrozenOrderedDict.of({"bad.py": "def (:\n"}))
     assert error.value.filename == "bad.py"
 
 
 def test_exception_globs_may_contain_colons() -> None:
-    texts = FrozenOrderedDict({
+    texts = FrozenOrderedDict.of({
         "c:x/m.py": "x = {1}\n",
         "exceptions.toml": entry("c:x/*.py", rule="IMM004"),
     })
@@ -241,12 +245,12 @@ def test_runtime_element_access(source: str, count: int) -> None:
     "source",
     FrozenList((
         "def read(items: Sequence[int]) -> Sequence[int]:\n    return items[1:]\n",
-        "from pkg import Box\nvalue = Box[int | tuple[str, int]]()\n",
+        "class Box[T]: ...\nvalue = Box[int | tuple[str, int]]()\n",
         "from concurrent.futures import Future\nIntFuture = Future[int]\n",
         "from concurrent.futures import Future\nfrom pathlib import Path\nfuture = Future[Path]()\n",
         "from concurrent.futures import Future as Task\nfrom pathlib import Path\nfuture = Task['Path']()\n",
-        "from fakes import Spy\nfrom pathlib import Path\nseen = Spy[Path]()\n",
-        "from pkg import Box\nclass Specialized(Box[int]): ...\n",
+        "from collections import deque\nfrom pathlib import Path\nseen = deque[Path]()\n",
+        "class Box[T]: ...\nclass Specialized(Box[int]): ...\n",
         "from std.effect import Service\nfrom tools import Tools\nclass Processes(Service[Tools]): ...\n",
         "from typing import Sequence as Items\nalias = Items[int]\n",
         "class GenericValue[T]: ...\nvalue = GenericValue[int]()\n",
@@ -257,6 +261,51 @@ def test_runtime_element_access(source: str, count: int) -> None:
 )
 def test_slice_type_parameter_and_regex_group_access(source: str) -> None:
     assert findings(source) == ()
+
+
+@pytest.mark.parametrize(
+    "call",
+    FrozenList((
+        "Queue[None]()",
+        "Queue[datetime]()",
+        "Queue[Result[int, str]]()",
+        "Future[Result[T, E]]()",
+        "Queue[Result[T, E]](maxsize=1)",
+        "Queue[Event]()",
+    )),
+)
+def test_imported_class_application_uses_only_the_base(call: str) -> None:
+    source = (
+        "from asyncio import Queue\n"
+        "from concurrent.futures import Future\n"
+        "from datetime import datetime\n"
+        "from std.result import Result\n"
+        "class Event: ...\n"
+        "def construct[T, E]():\n"
+        f"    return {call}\n"
+    )
+    assert findings(source) == ()
+
+
+def test_project_bindings_decide_subscript_kind(tmp_path: Path) -> None:
+    handlers = tmp_path / "handlers.py"
+    _ = handlers.write_text(
+        "class box[T]: ...\ncallbacks = {}\nHANDLERS = {}\nKEY = 'start'\n",
+        encoding="utf-8",
+    )
+    outcome = run(
+        FrozenOrderedDict.of({
+            "m.py": (
+                "from handlers import HANDLERS, KEY, box, callbacks\n"
+                "value = box[None]()\n"
+                "one = callbacks['start']()\n"
+                "two = HANDLERS[KEY]()\n"
+            ),
+        }),
+        exceptions=load(None),
+        index=partial(indexed, root=tmp_path),
+    )
+    assert FrozenList(item.line for item in outcome.findings) == (3, 4)
 
 
 @pytest.mark.parametrize(
@@ -291,6 +340,20 @@ def test_slice_type_parameter_and_regex_group_access(source: str) -> None:
             "3:12",
         ),
         ("def read(list, key):\n    return list[key]\n", "2:12"),
+        ("import os\nhome = os.environ['HOME']\n", "2:8"),
+        (
+            "from missing import Queue\nvalue = Queue[int]()\n",
+            "2:9",
+        ),
+        (
+            (
+                "from types import MappingProxyType\n"
+                "from pathlib import Path\n"
+                "HANDLERS = MappingProxyType({})\n"
+                "value = HANDLERS[Path]()\n"
+            ),
+            "4:9",
+        ),
         (
             "from typing import cast\ndef read(types, key, value):\n    return cast(types[key], value)\n",
             "3:17",

@@ -21,18 +21,18 @@ def package(
     kinds: Sequence[str],
     layer: object = None,
 ) -> Mapping[str, object]:
-    return FrozenOrderedDict({
+    return FrozenOrderedDict.of({
         "name": name,
         "id": f"path+file:///C:/work/{name}#0.1.0",
         "manifest_path": f"C:\\work\\{name}\\Cargo.toml",
         "targets": FrozenList((
-            FrozenOrderedDict({
+            FrozenOrderedDict.of({
                 "kind": FrozenList(kinds),
                 "src_path": f"C:\\work\\{name}\\src\\lib.rs",
             }),
         )),
-        "metadata": FrozenOrderedDict({
-            "standards": FrozenOrderedDict({"layer": layer}),
+        "metadata": FrozenOrderedDict.of({
+            "standards": FrozenOrderedDict.of({"layer": layer}),
         })
         if layer is not None
         else None,
@@ -41,7 +41,10 @@ def package(
 
 def metadata(*packages: Mapping[str, object]) -> str:
     return dumps(
-        FrozenOrderedDict({"workspace_root": "C:\\work", "packages": packages}),
+        FrozenOrderedDict.of({
+            "workspace_root": "C:\\work",
+            "packages": packages,
+        }),
         default=dict,
     )
 

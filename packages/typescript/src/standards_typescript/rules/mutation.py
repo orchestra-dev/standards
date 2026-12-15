@@ -1,18 +1,19 @@
 from dataclasses import replace
 from pathlib import PurePosixPath
-from typing import final
+from typing import Literal, final
 lazy from collections.abc import Mapping, Sequence
 
 from checks.base import values
 from checks.base.mutation import Tally
 from checks.base.values import Outcome, matches
-from std.collections import FrozenList
+from std.collections import FrozenList, FrozenOrderedDict
 from std.record import record
 lazy from checks.plan.declaration import Definition
 
 from standards_typescript.rules.catalog import TYPESCRIPT_CODE
 from standards_typescript.rules.layering import alternatives
 from standards_typescript.rules.reports import (
+    STRYKER_FINISHED,
     UNSCORED,
     StrykerFile,
     StrykerMutant,
@@ -77,6 +78,7 @@ def holder(
 @final
 @record
 class FunctionMutants:
+    measurement: Literal["complete", "incomplete", "untested"] = "untested"
     definition: Definition
     tally: Tally
     survivors: FrozenList[values.Finding]
@@ -140,6 +142,13 @@ def function_mutants(
     return FrozenList(
         FunctionMutants(
             definition=definition,
+            measurement="complete"
+            if all(
+                each.mutant.status in STRYKER_FINISHED
+                for each in placed
+                if each.held == definition
+            )
+            else "incomplete",
             tally=stryker_tally(
                 FrozenList(
                     each.mutant.status
@@ -181,6 +190,11 @@ def untested(definitions: Sequence[Definition]) -> FrozenList[FunctionMutants]:
 
 def scored(mutants: Sequence[FunctionMutants], *, status: int) -> Outcome:
     return Outcome(
+        survivors=FrozenOrderedDict(
+            (each.definition.scope, each.tally.survived)
+            for each in mutants
+            if each.measurement == "complete"
+        ),
         lines=FrozenList((
             *(
                 f"{each.definition.scope}: {each.tally.text()}"

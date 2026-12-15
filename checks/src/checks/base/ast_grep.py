@@ -42,6 +42,7 @@ class Match:
     message: str
     item: FindingItem
     min_file_count: int = 0
+    macro: str | None = None
 
 
 @final
@@ -57,7 +58,7 @@ class Item:
 class Scanned:
     report: str
     files: FrozenList[str]
-    rules: FrozenOrderedSet[str] = field(default_factory=FrozenOrderedSet)
+    rules: FrozenOrderedSet[str] = field(default_factory=FrozenOrderedSet[str])
     items: str = ""
 
 
@@ -76,7 +77,7 @@ class Grammar:
     suffixes: FrozenOrderedSet[str]
 
 
-GRAMMARS: Final = FrozenOrderedDict({
+GRAMMARS: Final = FrozenOrderedDict.of({
     "python": Grammar(
         language="python",
         suffixes=FrozenOrderedSet((".py", ".pyi")),
@@ -234,13 +235,24 @@ def items_of(
 
 
 def item_name(match: Match, *, items: Sequence[Item]) -> FindingItem:
-    start = (match.line, match.column)
+    return item_at_position(
+        match.path,
+        start=Position(line=match.line, column=match.column),
+        items=items,
+    )
+
+
+def item_at_position(
+    path: str, *, start: Position, items: Sequence[Item]
+) -> FindingItem:
     return item_at(
         FrozenList(
             item.name
             for item in sorted(items, key=lambda item: ordered(item.span.start))
-            if item.path == match.path
-            and ordered(item.span.start) <= start <= ordered(item.span.end)
+            if item.path == path
+            and ordered(item.span.start)
+            <= ordered(start)
+            <= ordered(item.span.end)
         ),
     )
 
@@ -282,7 +294,7 @@ def parsed(
 
 
 def at_threshold(found: Sequence[Match]) -> FrozenList[Match]:
-    in_file = FrozenOrderedDict[tuple[str, str], int](
+    in_file = FrozenOrderedDict.of(
         Counter((match.rule, match.path) for match in found),
     )
     return FrozenList(
