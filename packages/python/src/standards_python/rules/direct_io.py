@@ -19,6 +19,7 @@ lazy from ast import expr
 lazy from collections.abc import Iterator
 
 from checks.base.guidance import Guided, Topic
+from checks.base.imports import source
 from checks.base.items import item_at
 from std.collections import (
     FrozenList,
@@ -366,13 +367,15 @@ def scan_children(node: AST, *, scope: Scope) -> Iterator[Finding]:
         yield from scan(child, scope=scoped)
 
 
-def findings(tree: Module) -> Iterator[Finding]:
-    return scan(tree, scope=Scope(bindings=BUILTINS, names=FrozenList()))
+def findings(tree: Module, *, path: str) -> Iterator[Finding]:
+    return scan(
+        tree, scope=Scope(bindings=BUILTINS, names=source(path).module.parts)
+    )
 
 
 def file_findings(text: str, *, path: str) -> Iterator[Finding]:
     match parsed_module(text, filename=path):
         case Ok(tree):
-            yield from findings(tree)
+            yield from findings(tree, path=path)
         case _:
             return
