@@ -96,7 +96,7 @@ def ok[T, E](result: Result[T, E]) -> T:
             assert_never(result)
 
 
-def pin_files() -> FrozenOrderedDict[str, str]:
+def pin_files() -> OrderedMapping[str, str]:
     return FrozenOrderedDict(
         (name, (STANDARDS / name).read_text(encoding="utf-8"))
         for name in PIN_FILES

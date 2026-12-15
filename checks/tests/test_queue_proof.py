@@ -88,7 +88,8 @@ def tool_lock() -> str:
 def fixture_files(parts: str) -> FrozenOrderedDict[str, str]:
     pins = pin_files()
     _, heading, tools = pins.get("checks.toml", "").partition("\n[tools]\n")
-    return pins | FrozenOrderedDict.of({
+    return FrozenOrderedDict.of({
+        **pins,
         ".gitignore": ".venv\n",
         "checks.toml": parts + heading + tools,
         "exceptions.toml": counted_row(2),

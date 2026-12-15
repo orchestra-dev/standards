@@ -99,8 +99,8 @@ def test_a_standalone_tool_cannot_duplicate_a_lock_pin(tmp_path: Path) -> None:
     checks = files.get("checks.toml", "")
     write(
         tmp_path,
-        files=files
-        | FrozenOrderedDict.of({
+        files=FrozenOrderedDict.of({
+            **files,
             "checks.toml": checks
             + 'IMPORT_LINTER = { version = "2.15", install = "install-import-linter" }\n',
         }),
@@ -121,7 +121,9 @@ def test_a_standalone_tool_names_the_declared_install_command(
         "go install github.com/boyter/scc/v4@v{}",
         "install-scc {}",
     )
-    write(tmp_path, files=files | FrozenOrderedDict.of({"checks.toml": checks}))
+    write(
+        tmp_path, files=FrozenOrderedDict.of({**files, "checks.toml": checks})
+    )
     tool = Tool(
         pin="SCC",
         version=FrozenList(("scc", "--version")),
