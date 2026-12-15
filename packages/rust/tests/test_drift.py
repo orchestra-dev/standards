@@ -369,13 +369,18 @@ def test_a_project_without_the_standard_s_clippy_toml_bans_no_type() -> None:
         "PROPTEST_DISABLE_FAILURE_PERSISTENCE",
     )),
 )
-def test_cargo_cannot_force_a_shared_proptest_setting(key: str) -> None:
+@pytest.mark.parametrize(
+    "file", FrozenList((".cargo/config.toml", ".cargo/config"))
+)
+def test_cargo_cannot_force_a_shared_proptest_setting(
+    key: str, file: str
+) -> None:
     project = FrozenOrderedDict.of({
-        ".cargo/config.toml": f'[env]\n{key} = {{ value = "31", force = true }}\n',
+        file: f'[env]\n{key} = {{ value = "31", force = true }}\n',
     })
     assert ok(rust_drift(snapshot(project, RUST_STANDARDS))) == issues(
         Drift(
-            PurePosixPath(".cargo/config.toml"),
+            PurePosixPath(file),
             f"env.{key}.force",
             "Cargo overrides the shared proptest profile; fix: remove force = true",
         ),
