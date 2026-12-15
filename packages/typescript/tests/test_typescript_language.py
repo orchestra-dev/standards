@@ -28,12 +28,23 @@ from checks.plan.declaration import (
     Tools,
 )
 from checks.runtime.package import languages
+from checks.runtime.units import (
+    Checking,
+    ExternalStandards,
+    Opened,
+    Shipped,
+    Unknown,
+    checks_of,
+    opened,
+)
+from librarian.core.tree import File, RepoPath, parse_path
+from librarian.core.units import NamedTest, Recorded, Unit
 from standards_testkit import shells, verdicts
 from standards_testkit.fixes import assert_names_the_fix
 from standards_testkit.helpers import PINS, STANDARDS, decode_json, entry, ok
 from standards_testkit.runner import appended
 from standards_testkit.shells import CALLS, calls, context
-from standards_testkit.worktrees import repository, track, write
+from standards_testkit.worktrees import repository, track, tracked, write
 from std.collections import (
     FrozenList,
     FrozenOrderedDict,
@@ -1442,6 +1453,61 @@ def test_the_tests_run_on_a_vitest_config_the_project_keeps(
     (call,) = npx_calls(npx)
     assert "--config" not in call
     assert not (npx / "node_modules/.cache/standards").exists()
+
+
+def vitest_key(project: Path, *, test: str) -> str:
+    declared = named(given(project), "test")
+    library = opened(project, root=project)
+    assert isinstance(library, Opened)
+    at = parse_path(test)
+    assert isinstance(at, RepoPath)
+    file = library.keys.tree.file(at)
+    assert isinstance(file, File)
+    chosen = checks_of(
+        Checking(
+            check="typescript test",
+            units=declared.units,
+            checkers=declared.checkers,
+            standards_source=ExternalStandards(),
+            version="1",
+            shipped=Shipped(
+                paths=FrozenList(map(Path, declared.shipped)),
+                home=STANDARDS,
+                root=project,
+            ),
+        ),
+        reach=Recorded(),
+        keys=library.keys,
+        part=library.part,
+    )
+    assert not isinstance(chosen, Unknown)
+    (check,) = chosen
+    unit = Unit(check=check, subject=NamedTest(file=file, name=""))
+    (key,) = library.keys.unit_keys((unit,)).values()
+    assert isinstance(key, str)
+    return key
+
+
+def test_vitest_rekeys_for_the_part_config_only(npx: Path) -> None:
+    test = "src/value.test.ts"
+    config = "vitest.config.ts"
+    write(npx, files=FrozenOrderedDict(((test, "export const value = 1;\n"),)))
+    tracked(npx)
+    before = vitest_key(npx, test=test)
+    write(
+        npx,
+        files=FrozenOrderedDict(((f"src/{config}", "export default {};\n"),)),
+    )
+    tracked(npx)
+    assert vitest_key(npx, test=test) == before
+
+    write(npx, files=FrozenOrderedDict(((config, "export default {};\n"),)))
+    tracked(npx)
+    assert vitest_key(npx, test=test) != before
+
+    (npx / config).unlink()
+    tracked(npx)
+    assert vitest_key(npx, test=test) == before
 
 
 def test_the_tests_fail_naming_a_vitest_report_they_cannot_read(
