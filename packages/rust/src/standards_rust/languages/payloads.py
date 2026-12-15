@@ -574,11 +574,11 @@ def trait_bound(found: BoundPayload) -> Effect:
     return TraitBound(trait=reference(found.get("trait")))
 
 
-def effects(node: JsonValue) -> Iterator[Result[Effect, Malformed]]:
-    if isinstance(node, list | tuple):
+def effects(node: JsonValue | FrozenJsonValue) -> Iterator[Result[Effect, Malformed]]:
+    if isinstance(node, list | tuple | FrozenList):
         for value in node:
             yield from effects(value)
-    if not isinstance(node, dict):
+    if not isinstance(node, dict | FrozenOrderedDict):
         return
     match node:
         case {"dyn_trait": payload}:

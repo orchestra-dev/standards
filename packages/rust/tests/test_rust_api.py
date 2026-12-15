@@ -7,7 +7,7 @@ from standards_testkit.fixes import assert_findings_name_the_fix
 from standards_testkit.helpers import entry, load
 from std.collections import FrozenList, FrozenOrderedDict, ReadableMapping, ReadableSequence
 from std.result import Ok
-from std.schema import JsonValue
+from std.schema import FrozenJsonValue
 
 from standards_rust.languages.payloads import effects
 from standards_rust.rules.api import documents
@@ -379,8 +379,8 @@ def test_an_unknown_trait_without_a_path_is_named_unknown() -> None:
 
 
 def test_only_types_outside_function_pointers_are_decoded() -> None:
-    traits: JsonValue = FrozenOrderedDict.of({"traits": FrozenList()})
-    inside: JsonValue = FrozenOrderedDict.of({
+    traits: FrozenJsonValue = FrozenOrderedDict.of({"traits": FrozenList()})
+    inside: FrozenJsonValue = FrozenOrderedDict.of({
         "function_pointer": FrozenOrderedDict.of({
             "sig": FrozenOrderedDict.of({
                 "inputs": FrozenList((
