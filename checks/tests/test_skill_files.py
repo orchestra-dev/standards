@@ -102,6 +102,7 @@ def teaching(_standards: str, *, config: str) -> Teaching:
 
 
 def cores(root: str, /, *, part: str) -> CoreSettings | None:
+    assert isinstance(part, str)
     source = PurePosixPath(part, "pyproject.toml")
     return (
         CoreSettings(

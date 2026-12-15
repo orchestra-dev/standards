@@ -84,12 +84,12 @@ def scope_of(
     files: Sequence[str],
     *,
     prefix: str,
-    parts: Sequence[str] = (),
+    parts: Sequence[PurePosixPath] = (),
 ) -> Scope:
     return Scope(
         prefix=PurePosixPath(prefix),
         files=FrozenOrderedSet(map(PurePosixPath, files)),
-        parts=FrozenList(map(PurePosixPath, parts)),
+        parts=FrozenList(parts),
     )
 
 

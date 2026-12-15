@@ -140,12 +140,13 @@ def test_a_shared_glossary_checks_only_the_docs_its_part_owns() -> None:
         "other/GLOSSARY.md": "# Other",
     })
     files = (*FILES, "README.md")
-    part = scope_of(files, prefix=COMMAND, parts=("", COMMAND))
+    parts = (PurePosixPath("."), PurePosixPath(COMMAND))
+    part = scope_of(files, prefix=COMMAND, parts=parts)
     assert run(part, texts=keyed(repository)).lines == (
         'guide.md:1: "Factory"; fix: use "Core"',
         "Found 1 issues",
     )
-    root = scope_of(files, prefix="", parts=("", COMMAND))
+    root = scope_of(files, prefix="", parts=parts)
     assert run(root, texts=keyed(repository)).lines == (
         'README.md:1: "Factory"; fix: use "Core"',
         "Found 1 issues",
@@ -159,7 +160,7 @@ def test_a_folder_glossary_without_a_gate_governs_its_documents() -> None:
         "docs/GLOSSARY.md": GLOSSARY,
         "docs/a.md": "# Factory",
     })
-    root = scope_of(files, prefix="", parts=("",))
+    root = scope_of(files, prefix="", parts=(PurePosixPath("."),))
     assert FrozenList(map(str, documents(root))) == (
         "GLOSSARY.md",
         "docs/GLOSSARY.md",
@@ -179,10 +180,10 @@ def test_a_document_outside_every_part_is_checked_once() -> None:
         "one/a.md": "x",
         "two/b.md": "x",
     })
-    parts = ("one/", "two/")
+    parts = (PurePosixPath("one"), PurePosixPath("two"))
     assert FrozenList(
         line
-        for prefix in ("", *parts)
+        for prefix in ("", "one", "two")
         for line in run(
             scope_of(files, prefix=prefix, parts=parts),
             texts=keyed(repository),

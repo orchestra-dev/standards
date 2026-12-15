@@ -32,6 +32,7 @@ from checks.base.exceptions import (
     ratcheted,
     read_python_key,
 )
+from checks.base.globs import declared_globs
 from checks.base.items import UNNAMED
 from checks.runtime.payloads import ExceptionDocument, exceptions_file
 from tests.texts import glob
@@ -550,7 +551,7 @@ def test_an_entry_naming_a_rule_no_exception_covers_is_refused() -> None:
 UNUSED_RULES: Final = catalog(
     "fake",
     entries=(Rule(kind="unused", statement="Every item is used."),),
-    named=("**/*.py",),
+    named=declared_globs(("**/*.py",)),
 )
 
 

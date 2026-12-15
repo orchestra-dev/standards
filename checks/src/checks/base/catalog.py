@@ -28,7 +28,7 @@ from checks.base.exceptions import (
     RuleKey,
 )
 from checks.base.package_json import MANIFEST
-from checks.base.values import any_match
+lazy from checks.base.globs import Glob
 
 WORKFLOWS: Final = re.compile(r"workflows/[a-z0-9-]+(?:/SC\d+)?")
 DRIFT: Final = re.compile(r"drift:.*", DOTALL)
@@ -124,7 +124,7 @@ class Catalog:
     language: str
     entries: FrozenList[Entry]
     known: Known | None = None
-    named: FrozenList[str] = field(default_factory=FrozenList)
+    named: FrozenList[Glob] = field(default_factory=FrozenList)
 
     def entry(self, rule: str) -> Entry | None:
         return next(
@@ -146,7 +146,7 @@ def catalog(
     *,
     entries: Sequence[Entry],
     known: Known | None = None,
-    named: Sequence[str] = (),
+    named: Sequence[Glob] = (),
 ) -> Catalog:
     return Catalog(
         language=language,
@@ -204,7 +204,11 @@ def names_problem(
             " of a finding; fix: remove `names`"
         )
     other = next(
-        (file for file in matched if not any_match(file, globs=catalog.named)),
+        (
+            path
+            for path in map(PurePosixPath, matched)
+            if not any(glob.matches(path) for glob in catalog.named)
+        ),
         None,
     )
     if entry.rule == UNUSED and other is not None:
