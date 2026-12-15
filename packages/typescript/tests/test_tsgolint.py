@@ -3,6 +3,15 @@ from pathlib import PurePosixPath
 from typing import Final
 
 from standards_testkit.helpers import ok
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    ReadableMapping,
+    ReadableSequence,
+)
+from std.result import Err, Ok, Result
+from std.schema import Malformed
+
 from standards_typescript.languages.tsgolint import (
     CompilerOptions,
     HeadlessPayload,
@@ -15,9 +24,6 @@ from standards_typescript.languages.tsgolint import (
     resolved_files,
 )
 from standards_typescript.rules.tsgolint import Overlay, overlay
-from std.collections import FrozenList, FrozenOrderedDict, ReadableMapping, ReadableSequence
-from std.result import Err, Ok, Result
-from std.schema import Malformed
 
 
 def merged() -> MergedConfig:
@@ -69,7 +75,7 @@ def given(resolved: Result[ResolvedConfig, Malformed]) -> Overlay:
         merged=Ok(merged_of(MERGED)),
         original='{"include": ["src"]}',
         included="/p/src/a.ts\n/p/pkg/src/b.ts\n/p/./top.ts\n/q/z.ts\n",
-        resolved=resolved >> resolved_files,
+        resolved=resolved >> resolved_files >> FrozenList[PurePosixPath],
         cwd="/p",
     )
 

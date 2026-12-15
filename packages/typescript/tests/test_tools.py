@@ -1,6 +1,7 @@
 from pathlib import Path
 from re import search
 from typing import Final, final
+lazy from collections.abc import Iterator
 
 import pytest
 from checks.plan.declaration import Finished, Invocation
@@ -20,11 +21,11 @@ FIXTURE: Final = (
 ).as_posix()
 
 
-def pins_checked(language: Language) -> FrozenList[str]:
+def pins_checked(language: Language) -> Iterator[str]:
     loaded = languages().get(language)
     assert loaded is not None
     declared = ok(ok(loaded()).tools(STANDARDS.as_posix(), project=FIXTURE))
-    return FrozenList(tool.pin for tool in (*RUNTIME, *declared))
+    return (tool.pin for tool in (*RUNTIME, *declared))
 
 
 def test_every_declared_tool_names_a_pin_of_tools_env() -> None:
@@ -70,7 +71,7 @@ STRYKER: Final = (
 
 
 def test_the_run_checks_the_pins_of_every_tool() -> None:
-    assert pins_checked("typescript") == (
+    assert FrozenList(pins_checked("typescript")) == (
         "UV",
         "PYTHON",
         "NODE",

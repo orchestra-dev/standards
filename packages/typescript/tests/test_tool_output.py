@@ -3,6 +3,8 @@ from typing import Final
 
 from checks.base.values import Finding, Outcome
 from standards_testkit.helpers import decode_json, ok
+from std.collections import FrozenList
+
 from standards_typescript.languages.typescript import (
     KnipFile,
     KnipItem,
@@ -21,8 +23,6 @@ from standards_typescript.rules.tool_output import (
     oxlint_line,
     unformatted,
 )
-from std.collections import FrozenList
-
 from tests.texts import knip, oxlint, refusal
 
 DIAGNOSTIC: Final = """{
@@ -147,7 +147,7 @@ def test_knip_symbols_are_named_with_their_namespace() -> None:
     assert spaced.named() == "ns.a"
     assert blank.named() == "a"
     pair = (symbol('{"name": "a"}'), symbol('{"name": "b", "line": 2}'))
-    assert len(knip_group(pair)) == 2
+    assert len(FrozenList(knip_group(pair))) == 2
 
 
 def test_knip_findings_name_each_kind_of_a_row() -> None:

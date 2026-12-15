@@ -1,7 +1,7 @@
 from json import dumps
 from pathlib import PurePosixPath
 from typing import Final, TypedDict
-lazy from collections.abc import Mapping, Sequence
+lazy from collections.abc import Iterator, Mapping, Sequence
 
 from checks.base.schema import EMPTY_MAPPING
 from checks.base.values import Outcome
@@ -13,7 +13,7 @@ from standards_testkit.helpers import (
     manifests,
     ok,
 )
-from std.collections import FrozenList, FrozenOrderedDict
+from std.collections import FrozenList, FrozenOrderedDict, OrderedMapping
 from std.schema import JsonValue
 
 from standards_typescript.rules import layering
@@ -210,10 +210,10 @@ def configured(texts: Mapping[str, str], *files: str) -> Outcome:
 def overrides(
     texts: Mapping[str, str],
     *files: str,
-) -> FrozenList[ImportOverride]:
+) -> Iterator[ImportOverride]:
     outcome = configured(texts, *files)
     config = outcome.writes.get(OXLINT_IMPORTS, "")
-    return FrozenList(
+    return (
         decode_json(line.strip().removesuffix(","), schema=ImportOverride)
         for line in config.splitlines()
         if '"no-restricted-imports"' in line
@@ -357,8 +357,8 @@ def test_the_ui_may_not_import_reacts_effect_hooks() -> None:
 IN_BROWSER: Final = "a browser global in a component: reach it in an atom over @effect/platform-browser"
 
 
-def ui_bans(config: str) -> FrozenList[UiOverride]:
-    return FrozenList(
+def ui_bans(config: str) -> Iterator[UiOverride]:
+    return (
         decode_json(line.strip().removesuffix(","), schema=UiOverride)
         for line in config.splitlines()
         if "no-restricted-globals" in line
@@ -368,7 +368,7 @@ def ui_bans(config: str) -> FrozenList[UiOverride]:
 def test_only_a_ui_package_bans_browser_globals() -> None:
     outcome = configured(NESTED, *NESTED_FILES)
     config = outcome.writes.get(OXLINT_IMPORTS, "")
-    assert ui_bans(config) == (
+    assert FrozenList(ui_bans(config)) == (
         FrozenOrderedDict.of({
             "files": ["packages/app/**"],
             "excludeFiles": [*TOOLING],
@@ -518,7 +518,7 @@ def paths(override: ImportOverride) -> FrozenList[ImportPath]:
 
 def allowed(
     override: ImportOverride,
-) -> FrozenOrderedDict[str, Sequence[str] | None]:
+) -> OrderedMapping[str, Sequence[str] | None]:
     return FrozenOrderedDict(
         (str(path.get("name")), path.get("allowImportNames"))
         for path in paths(override)
@@ -601,8 +601,8 @@ def test_the_core_imports_core_packages_and_effects_pure_modules() -> None:
     assert restriction(pure) == expected
 
 
-def run_bans(config: str) -> FrozenList[UiOverride]:
-    return FrozenList(
+def run_bans(config: str) -> Iterator[UiOverride]:
+    return (
         decode_json(line.strip().removesuffix(","), schema=UiOverride)
         for line in config.splitlines()
         if '"no-restricted-imports"' in line
@@ -621,7 +621,7 @@ def test_only_a_core_package_bans_the_calls_that_run_an_effect() -> None:
         for module, names in RUNNERS.items()
         for name in names
     )
-    bans = run_bans(config)
+    bans = FrozenList(run_bans(config))
     assert FrozenList(map(scope, bans)) == (
         (
             ("**",),
@@ -892,7 +892,7 @@ def test_a_mount_may_reach_the_document_but_no_other_browser_global() -> None:
     placements = ok(
         layering.placed(files, manifests=manifests(SPLIT)),
     ).placements
-    assert ui_bans(layering.ui_overrides(placements)) == (
+    assert FrozenList(ui_bans(layering.ui_overrides(placements))) == (
         FrozenOrderedDict.of({
             "files": ["packages/app/**"],
             "excludeFiles": [*TOOLING],
