@@ -26,16 +26,17 @@ jobs:
           persist-credentials: false
       - uses: ./harness/.github/index-trial
       - name: Verify the target commit
+        id: verify
         env:
           GH_TOKEN: ${{ github.token }}
           TRIAL_TIMINGS: ${{ runner.temp }}/phases
         run: |
           mkdir "$TRIAL_TIMINGS"
           uv run --frozen -q --all-packages --project checks python -I \
-            ../harness/.github/index-trial/verify.py > "$RUNNER_TEMP/verify.log" || {
-              tail -c 5000 "$RUNNER_TEMP/verify.log"
-              exit 1
-            }
+            ../harness/.github/index-trial/verify.py > "$RUNNER_TEMP/verify.log"
+      - name: Show failed verifier output
+        if: failure() && steps.verify.outcome == 'failure'
+        run: tail -c 5000 "$RUNNER_TEMP/verify.log"
       - name: Check verdicts and report timings
         env:
           TRIAL_TIMINGS: ${{ runner.temp }}/phases
@@ -88,26 +89,30 @@ jobs:
           name: index
           path: ${{ runner.temp }}/index-bundle
       - name: Validate and restore index
+        id: restore
+        if: steps.download.outcome == 'success'
+        continue-on-error: true
+        run: python3 ../harness/.github/index-trial/trial.py restore
+      - name: Fall back to a cold index
+        if: steps.restore.outcome != 'success'
         run: |
-          if [[ "${{ steps.download.outcome }}" == success ]] && python3 ../harness/.github/index-trial/trial.py restore; then
-            echo "INDEX_RESTORED=true" >> "$GITHUB_ENV"
-          else
-            rm -rf .git/librarian "$HOME/.cache/librarian/deps"
-            echo "Cold fallback" >> "$GITHUB_STEP_SUMMARY"
-          fi
+          rm -rf .git/librarian "$HOME/.cache/librarian/deps"
+          echo "Cold fallback" >> "$GITHUB_STEP_SUMMARY"
       - name: Verify the target commit
+        id: verify
         env:
           GH_TOKEN: ${{ github.token }}
           TRIAL_TIMINGS: ${{ runner.temp }}/phases
         run: |
           mkdir "$TRIAL_TIMINGS"
           uv run --frozen -q --all-packages --project checks python -I \
-            ../harness/.github/index-trial/verify.py > "$RUNNER_TEMP/verify.log" || {
-              tail -c 5000 "$RUNNER_TEMP/verify.log"
-              exit 1
-            }
+            ../harness/.github/index-trial/verify.py > "$RUNNER_TEMP/verify.log"
+      - name: Show failed verifier output
+        if: failure() && steps.verify.outcome == 'failure'
+        run: tail -c 5000 "$RUNNER_TEMP/verify.log"
       - name: Check verdicts and report timings
         env:
+          INDEX_RESTORED: ${{ steps.restore.outcome == 'success' && 'true' || 'false' }}
           TRIAL_TIMINGS: ${{ runner.temp }}/phases
         run: python3 ../harness/.github/index-trial/trial.py summarize
       - name: Upload restored-report
