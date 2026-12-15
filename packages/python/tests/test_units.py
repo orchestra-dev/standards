@@ -22,7 +22,12 @@ from librarian.core.outcomes import Passed
 from librarian.shell.interfaces.library import Keys
 from standards_testkit.shells import committed
 from standards_testkit.worktrees import tracked, write
-from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    FrozenOrderedSet,
+    OrderedSet,
+)
 
 from standards_python.languages import units
 from standards_python.languages.python import RECORDER
@@ -392,18 +397,21 @@ def test_renaming_a_file_changes_only_its_file_rule_keys(root: Path) -> None:
 
 @pytest.mark.parametrize(
     ("path", "expected"),
-    [
-        ("checks/docs.py", {"doc-links"}),
-        ("checks/ruff.py", {"python lint", "rules"}),
-        ("checks/helper.py", {"doc-links", "python lint", "rules"}),
-    ],
+    FrozenList((
+        ("checks/docs.py", FrozenOrderedSet(("doc-links",))),
+        ("checks/ruff.py", FrozenOrderedSet(("python lint", "rules"))),
+        (
+            "checks/helper.py",
+            FrozenOrderedSet(("doc-links", "python lint", "rules")),
+        ),
+    )),
 )
 def test_an_adapter_edit_changes_each_dependent_check_key(
     tmp_path: Path,
     path: str,
-    expected: set[str],
+    expected: OrderedSet[str],
 ) -> None:
-    adapters = FrozenOrderedDict((
+    adapters: FrozenOrderedDict[str, str] = FrozenOrderedDict((
         (
             "checks/docs.py",
             "from checks.helper import shared\n\ndef links():\n    return shared() + 1\n",
@@ -455,9 +463,11 @@ def test_an_adapter_edit_changes_each_dependent_check_key(
         ),
     )
     before = keyed(declarations, growing=growing(first, root=tmp_path))
+    original = adapters.get(path)
+    assert original is not None
     write(
         tmp_path,
-        files=FrozenOrderedDict(((path, adapters[path].replace("1", "2")),)),
+        files=FrozenOrderedDict(((path, original.replace("1", "2")),)),
     )
     refreshed = first.keys.refreshed()
     assert isinstance(refreshed, Keys)
@@ -470,8 +480,15 @@ def test_an_adapter_edit_changes_each_dependent_check_key(
         for entries in batch.keyed.values():
             assert entries
             assert all(len(each.keys) == 1 for each in entries)
-            found = {key for each in entries for key in each.keys.values()}
+            found = FrozenOrderedSet(
+                key for each in entries for key in each.keys.values()
+            )
             assert len(found) == len(entries)
-    assert {
-        name for name in before.keyed if before.keyed[name] != after.keyed[name]
-    } == expected
+    assert (
+        FrozenOrderedSet(
+            name
+            for name, entries in before.keyed.items()
+            if entries != after.keyed.get(name)
+        )
+        == expected
+    )

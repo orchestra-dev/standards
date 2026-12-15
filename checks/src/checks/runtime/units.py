@@ -460,11 +460,13 @@ def rules_of(
             check=checking.check,
             name=f"{missing.module}.{missing.qualname}",
         )
-    adapters = tuple(
+    adapters = FrozenList(
         RuleCode(symbol=symbol) for _, symbol in found if symbol is not None
     )
-    return FrozenList(
-        (tool, *adapters) if checking.units.tool is not None else adapters
+    return (
+        FrozenList((tool, *adapters))
+        if checking.units.tool is not None
+        else adapters
     )
 
 
