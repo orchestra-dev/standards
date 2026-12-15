@@ -103,15 +103,18 @@ ENTROPY_APIS: Final = FrozenOrderedSet((
 
 
 def literal_keywords(node: expr) -> Iterator[tuple[str, expr]]:
-    if isinstance(node, Dict):
-        for index, key in enumerate(node.keys):
-            match key:
-                case Constant(value=str() as name):
-                    yield name, node.values[index]
-                case None:
-                    yield from literal_keywords(node.values[index])
-                case _:
-                    pass
+    if not isinstance(node, Dict):
+        return
+    values = iter(node.values)
+    for key in node.keys:
+        value = next(values)
+        match key:
+            case Constant(value=str() as name):
+                yield name, value
+            case None:
+                yield from literal_keywords(value)
+            case _:
+                pass
 
 
 def settings_keywords(call: Call) -> Iterator[tuple[str, expr]]:
@@ -181,8 +184,11 @@ def diagnostic(
     node: expr, *, judged: tuple[RuleId, str], scope: Scope
 ) -> Finding:
     rule, message = judged
+    guide = next(
+        guide for defined, guide in GUIDANCE.items() if defined == rule
+    )
     return replace(
-        guided_finding(node, rule=rule, message=message, guide=GUIDANCE[rule]),
+        guided_finding(node, rule=rule, message=message, guide=guide),
         item=item_at(scope.names),
     )
 
