@@ -89,7 +89,6 @@ from standards_rust.rules.attribution import (
     unfinished,
 )
 from standards_rust.rules.cargo import (
-    CompilerMessage,
     cargo_records,
     cargo_wanted,
     owner,
@@ -137,6 +136,7 @@ from standards_rust.rules.public_items import public_wanted, read_public
 from standards_rust.rules.sources import parse
 from standards_rust.rules.tool_output import (
     clippy_findings,
+    compiler_messages,
     rendered_messages,
 )
 from standards_rust.rules.unused_public import NO_CARGO, rooted_libraries
@@ -146,7 +146,11 @@ from standards_rust.rules.verdicts import (
     nextest_verdict,
     unstarted,
 )
-lazy from standards_rust.rules.cargo import Artifact, CargoMetadata
+lazy from standards_rust.rules.cargo import (
+    Artifact,
+    CargoMetadata,
+    CompilerMessage,
+)
 lazy from standards_rust.rules.layering import Layers
 
 STANDARD_POLICY: Final = Standard(
@@ -457,12 +461,14 @@ def lint_unrun(
     diagnosed = FrozenOrderedSet(
         str(finding.path) for finding in checked.findings
     )
+    unverified = FrozenOrderedSet(
+        package for package in packages if package.name not in proven
+    )
     return FrozenOrderedDict(
         (snapshot.value.prefix + file, CLIPPY_UNRUN)
         for file in written_in(context, language="rust")
         if file not in diagnosed
-        if (package := owner(file, packages=packages)) is not None
-        if package.name not in proven
+        if owner(file, packages=packages) in unverified
     )
 
 
@@ -500,9 +506,7 @@ def linted(context: Context, *, selected: Sequence[str]) -> Verdict:
     decoded = cargo_records(emitted, records=cargo_known(emitted))
     if isinstance(decoded, Err):
         return undecoded(context, check="lint", error=decoded.error)
-    messages = FrozenList(
-        item for item in decoded.value if isinstance(item, CompilerMessage)
-    )
+    messages = compiler_messages(decoded.value)
     with Path(log_of(context, name="lint")).open("ab") as log:
         _ = log.write(rendered_messages(messages).encode())
     found = clippy_findings(Path(context.project).as_posix(), messages=messages)

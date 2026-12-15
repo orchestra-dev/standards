@@ -38,7 +38,7 @@ from checks.runtime.units import (
     opened,
     shipped_version,
 )
-from checks.runtime.units import version_of
+from librarian.shell.interfaces.library import Keys
 from standards_testkit.helpers import PINS, STANDARDS, entry, ok
 from standards_testkit.shells import CALLS, calls, context, faked, log
 from standards_testkit.worktrees import repository, track, tracked, write
@@ -737,22 +737,31 @@ def test_a_successful_clippy_run_only_passes_crates_with_artifacts(
     assert FrozenList(verdict.unrun) == ("app/src/main.rs",)
 
 
-def lint_config_key(cargo: Cargo) -> str:
+def lint_config_key(cargo: Cargo, *, keys: Keys) -> str:
     declaration = named(cargo.context(), "lint")
-    return version_of(
-        EMPTY_MAPPING, shipped=declaration.shipped, home=STANDARDS, outside=None
+    checking = Checking(
+        check="rust lint",
+        units=declaration.units,
+        checkers=declaration.checkers,
+        version="",
+        shipped=Shipped(
+            paths=declaration.shipped, home=STANDARDS, root=cargo.root
+        ),
     )
+    return shipped_version(checking, keys=keys)
 
 
 def test_lint_rekeys_when_the_loaded_project_config_changes(
     cargo: Cargo,
 ) -> None:
     config = cargo.root / "clippy.toml"
-    without = lint_config_key(cargo)
+    keys = Keys.at(cargo.root, environment=cargo.context().environment)
+    assert isinstance(keys, Keys)
+    without = lint_config_key(cargo, keys=keys)
     _ = config.write_text('msrv = "1.80"\n', encoding="utf-8")
-    before = lint_config_key(cargo)
+    before = lint_config_key(cargo, keys=keys)
     _ = config.write_text('msrv = "1.81"\n', encoding="utf-8")
-    after = lint_config_key(cargo)
+    after = lint_config_key(cargo, keys=keys)
 
     assert without != before
     assert before != after

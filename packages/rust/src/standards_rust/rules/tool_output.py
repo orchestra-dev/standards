@@ -4,17 +4,13 @@ lazy from collections.abc import Sequence
 
 from checks.base.values import Finding
 from std.collections import FrozenList, FrozenOrderedSet
-from std.result import Err, Ok, Result
-from std.schema import Malformed
-lazy from checks.base.schema import Records
 
 from standards_rust.rules.cargo import (
     CompilerMessage,
     DiagnosticSpan,
-    cargo_records,
     relative,
 )
-lazy from standards_rust.rules.cargo import Diagnostic
+lazy from standards_rust.rules.cargo import Artifact, Diagnostic
 
 REPORTED: Final = FrozenList(("error", "warning"))
 ABORTING: Final = "aborting due to"
@@ -26,19 +22,10 @@ def primary(message: Diagnostic) -> DiagnosticSpan | None:
 
 
 def compiler_messages(
-    text: str,
-    *,
-    records: Records,
-) -> Result[FrozenList[CompilerMessage], Malformed]:
-    found = cargo_records(text, records=records)
-    if isinstance(found, Err):
-        return Err(found.error)
-    return Ok(
-        FrozenList(
-            record
-            for record in found.value
-            if isinstance(record, CompilerMessage)
-        ),
+    records: Sequence[Artifact | CompilerMessage],
+) -> FrozenList[CompilerMessage]:
+    return FrozenList(
+        record for record in records if isinstance(record, CompilerMessage)
     )
 
 
