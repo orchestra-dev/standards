@@ -45,7 +45,7 @@ def unreadable_at(error: UnicodeDecodeError, *, path: str) -> UnreadableError:
     return UnreadableError(path=path, cause=error)
 
 
-def raise_unreadable(error: UnreadableError) -> Never:
+def raise_unreadable(error: UnreadableError) -> Result[Never, Never]:
     raise error
 
 
