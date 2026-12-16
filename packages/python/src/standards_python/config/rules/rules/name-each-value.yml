@@ -2,11 +2,13 @@ id: name-each-value
 language: python
 severity: error
 message: "`$X` is bound again after an earlier statement in the same function bound it, so one name holds two values"
-note: "give each value a name of its own, such as `stripped` and then `lowered`, or fold a loop's values with a comprehension or `reduce`"
+note: "give each value a name of its own, such as `stripped` and then `lowered`, or fold a loop's values with a comprehension or `reduce`. For awaited steps, use a direct for loop with `result = await step(result)`"
 metadata:
   category: banned
   topic: naming
 utils:
+  while-condition:
+    inside: { kind: while_statement, field: condition }
   bound-name:
     any:
     - kind: identifier
@@ -65,15 +67,23 @@ utils:
 rule:
   all:
   - any:
-    - kind: augmented_assignment
-    - kind: assignment
-      has:
-        field: right
-        regex: "."
-    - kind: for_statement
-  - has:
-      field: left
-      matches: bound-name
+    - all:
+      - any:
+        - kind: augmented_assignment
+        - kind: assignment
+          has:
+            field: right
+            regex: "."
+        - kind: for_statement
+      - has: { field: left, matches: bound-name }
+    - kind: named_expression
+      has: { field: name, kind: identifier, pattern: $X }
+      any:
+        - matches: while-condition
+        - inside:
+            stopBy: { any: [{ kind: lambda }, { kind: block }] }
+            matches: while-condition
+  - not: { matches: awaited-fold }
   - inside:
       kind: function_definition
       stopBy: end

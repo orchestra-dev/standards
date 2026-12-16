@@ -44,6 +44,19 @@ valid:
   - |
     def total_of(rows):
         return sum(rows)
+  - |
+    async def fold(first, follows):
+        result = await first()
+        for follow in follows:
+            result = await follow(result)
+        return result
+  - |
+    async def fold(seed, steps):
+        result = seed
+        async for step in steps:
+            # Each step receives the previous step's result.
+            result = await step(previous=result)
+        return result
 invalid:
   - |
     def total_of(rows):
@@ -103,3 +116,25 @@ invalid:
         for item in items:
             text += f"{item},"
         return text
+  - |
+    async def fold(first, follows):
+        result = await first()
+        for follow in follows:
+            result = await follow(result)
+            result = await follow(result)
+  - |
+    async def fold(first, follows):
+        result = await first()
+        for follow in follows:
+            if follow.enabled:
+                result = await follow(result)
+  - |
+    async def fold(first, follows):
+        result = await first()
+        for follow in follows:
+            result = follow(result)
+  - |
+    async def fold(seed, steps):
+        result = seed
+        for step in steps:
+            result = await step(result, replacement=(result := seed))
