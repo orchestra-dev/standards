@@ -5,9 +5,13 @@ lazy from collections.abc import Iterable, Iterator
 
 from checks.runtime.cache import cache_root
 from std.collections import FrozenList, FrozenOrderedDict
+from std.files import write_bytes
+from std.result import raised
+from std.runtime import run
 lazy from checks.base.mutation import RecordedCoverage
 lazy from checks.plan.declaration import Context
 
+from standards_python.languages.files import canonical
 from standards_python.languages.mutmut_coverage_runner import (
     VERSION,
     Coverage,
@@ -100,8 +104,13 @@ def complete_recording(work: MutationWork) -> RecordedCoverage | None:
 
 
 def write_request(document: Coverage, *, path: Path) -> str:
-    _ = path.write_text(dumps(document, default=dict), encoding="utf-8")
-    return str(path.resolve())
+    payload = dumps(document, default=dict).encode("utf-8")
+    return raised(
+        run(
+            write_bytes(path, payload) >> canonical(path) >> str,
+            core_limit=1,
+        )
+    )
 
 
 def recorded_manifest(

@@ -7,7 +7,16 @@ from pathlib import Path
 from sys import float_info
 from tempfile import NamedTemporaryFile
 from time import process_time
-from typing import Final, Protocol, TypedDict, TypeGuard, cast, final
+from typing import (
+    Final,
+    NamedTuple,
+    Protocol,
+    TypedDict,
+    TypeGuard,
+    Unpack,
+    cast,
+    final,
+)
 lazy from collections.abc import Callable, Iterable, Iterator
 
 lazy import pytest
@@ -76,8 +85,8 @@ class DynamicCoverage(TypedDict, closed=True):
     seconds: TestsByName[float]
 
 
-class PytestOptions(TypedDict, total=False, closed=True):
-    plugins: Iterable[object]
+class PytestOptions(TypedDict, total=False, extra_items=object):
+    plugins: Iterable[object] | None
 
 
 def selector(nodeid: str) -> str:
@@ -202,21 +211,24 @@ def consistent_request(data: Coverage) -> bool:
 def recorded_contains(
     recorded: RecordedManifest, *, tests: TestsByName[Iterable[TestPriority]]
 ) -> bool:
-    collected = set(recorded.get("collected"))
+    collected = frozendict.fromkeys(recorded.get("collected"))
     return all(
-        test in collected
+        entry.test in collected
         for items in tests.values()
-        for test, _ in priority_entries(items)
+        for entry in priority_entries(items)
     )
 
 
-def priority_entries(
-    items: Iterable[TestPriority],
-) -> Iterator[tuple[str, int]]:
+class Priority(NamedTuple):
+    test: str
+    rank: int
+
+
+def priority_entries(items: Iterable[TestPriority]) -> Iterator[Priority]:
     for item in items:
         match item:
             case [str() as test, int() as rank]:
-                yield test, rank
+                yield Priority(test=test, rank=rank)
             case _:
                 raise ValueError(BAD_REQUEST)
 
@@ -391,10 +403,12 @@ class CoverageRequest(Enum):
 class CoverageRun:
     def __init__(self, path: Path, *, mutant_names: Iterable[str]) -> None:
         data = read_coverage(path, mutant_names=mutant_names)
-        self.priorities = {
-            name: dict(priority_entries(tests))
+        self.priorities = frozendict(**{
+            name: frozendict(**{
+                entry.test: entry.rank for entry in priority_entries(tests)
+            })
             for name, tests in data.get("tests").items()
-        }
+        })
         self.recorded = data.get("recorded")
         self.coverage_request = (
             CoverageRequest.DISCOVERY
@@ -419,13 +433,15 @@ class CoverageRun:
     def tests(self) -> Iterable[str]:
         by_function = state().tests_by_mangled_function_name
         return (
-            *sorted({
-                test
-                for name in self.priorities
-                for test in by_function.get(
-                    mangled_name_from_mutant_name(name), ()
+            *sorted(
+                frozendict.fromkeys(
+                    test
+                    for name in self.priorities
+                    for test in by_function.get(
+                        mangled_name_from_mutant_name(name), ()
+                    )
                 )
-            }),
+            ),
         )
 
     def confirmed_recording(self, runner: MutantRunner) -> bool:
@@ -597,11 +613,10 @@ def configure_collection(coverage: CoverageRun) -> None:
     execute = PytestRunner.execute_pytest
 
     def timed_clean(
-        self: PytestRunner, params: list[str], **kwargs: object
+        self: PytestRunner, params: list[str], **options: Unpack[PytestOptions]
     ) -> int:
         phase = os.environ.get(MUTANT)
-        options: PytestOptions = cast("PytestOptions", kwargs)
-        plugins = options.get("plugins", ())
+        plugins = options.get("plugins") or ()
         if phase == "list_all_tests":
             return execute(
                 self,
@@ -609,7 +624,7 @@ def configure_collection(coverage: CoverageRun) -> None:
                 plugins=(*plugins, ProfileWitness(coverage.witness_path)),
             )
         if not coverage.from_recording or phase or "--collect-only" in params:
-            return execute(self, params, **kwargs)
+            return execute(self, params, **options)
         timings = Timings()
         status = execute(self, params, plugins=(*plugins, timings))
         if status == 0:
