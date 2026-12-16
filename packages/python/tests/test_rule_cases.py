@@ -36,6 +36,7 @@ from std.collections import (
     FrozenOrderedSet,
     OrderedSequence,
 )
+from std.result import Ok
 lazy from checks.plan.declaration import Invocation
 lazy from standards_testkit.catalogued import Case
 lazy from std.collections import OrderedMapping
@@ -186,7 +187,11 @@ def linted(case: Case, project: Project) -> Outcome:
 
 def shared_text(project: Project, path: str) -> str | None:
     if PurePosixPath(path).is_absolute():
-        return ok(readable("/", path=path))
+        match readable("/", path=path):
+            case Ok(text):
+                return text
+            case failure:
+                pytest.fail(failure.error.message)
     return project.get(path)
 
 
