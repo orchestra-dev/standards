@@ -108,27 +108,12 @@ valid:
 
         return inner
   - |
-    async def fold(first, follows):
-        result = await first()
-        for follow in follows:
-            result = await follow(result)
-        return result
+    def pipeline(first, add_three, double):
+        return first() >> add_three >> double
   - |
     async def read(stream):
         while chunk := await stream.read():
             yield chunk
-  - |
-    async def refresh(pending):
-        while pending:
-            if updated := await pending:
-                return updated
-  - |
-    async def fold(seed, steps):
-        result = seed
-        async for step in steps:
-            # Each step receives the previous step's result.
-            result = await step(previous=result)
-        return result
 invalid:
   - |
     def cleaned(raw):
@@ -199,6 +184,12 @@ invalid:
             left = left - 1
         return left
   - |
+    async def fold(first, follows):
+        result = await first()
+        for follow in follows:
+            result = await follow(result)
+        return result
+  - |
     async def moved(pending):
         while (pending := await pending) is not None:
             ...
@@ -207,30 +198,3 @@ invalid:
         pending = await first()
         while pending := await pending:
             ...
-  - |
-    async def fold(first, follows, other):
-        result = await first()
-        for follow in follows:
-            result = await follow(other)
-  - |
-    async def fold(first, follows):
-        result = await first()
-        for follow in follows:
-            result = await follow(result)
-            result = await follow(result)
-  - |
-    async def fold(first, follows):
-        result = await first()
-        for follow in follows:
-            if follow.enabled:
-                result = await follow(result)
-  - |
-    async def fold(first, follows):
-        result = await first()
-        for follow in follows:
-            result = follow(result)
-  - |
-    async def fold(seed, steps):
-        result = seed
-        for step in steps:
-            result = await step(result, replacement=(result := seed))

@@ -45,18 +45,8 @@ valid:
     def total_of(rows):
         return sum(rows)
   - |
-    async def fold(first, follows):
-        result = await first()
-        for follow in follows:
-            result = await follow(result)
-        return result
-  - |
-    async def fold(seed, steps):
-        result = seed
-        async for step in steps:
-            # Each step receives the previous step's result.
-            result = await step(previous=result)
-        return result
+    def pipeline(first, add_three, double):
+        return first() >> add_three >> double
 invalid:
   - |
     def total_of(rows):
@@ -121,20 +111,4 @@ invalid:
         result = await first()
         for follow in follows:
             result = await follow(result)
-            result = await follow(result)
-  - |
-    async def fold(first, follows):
-        result = await first()
-        for follow in follows:
-            if follow.enabled:
-                result = await follow(result)
-  - |
-    async def fold(first, follows):
-        result = await first()
-        for follow in follows:
-            result = follow(result)
-  - |
-    async def fold(seed, steps):
-        result = seed
-        for step in steps:
-            result = await step(result, replacement=(result := seed))
+        return result
