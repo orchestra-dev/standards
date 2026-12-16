@@ -1657,6 +1657,24 @@ Passes:
 type Items = list[int]
 ```
 
+## `isinstance-branch`
+
+Fails:
+
+```python
+def label(value: str | int) -> str:
+    if isinstance(value, str):
+        return value.strip()
+    return str(value)
+```
+
+Passes:
+
+```python
+def label(value: str | int) -> str:
+    return str(value).strip()
+```
+
 ## `isinstance-guard-raise`
 
 Fails:
@@ -1689,10 +1707,12 @@ def f(x):
 Passes:
 
 ```python
-def f(x):
-    if isinstance(x, str):
-        return Path(x)
-    return None
+def as_path(value: Path | str) -> Path:
+    match value:
+        case Path():
+            return value
+        case _:
+            return Path(value)
 ```
 
 ## `isinstance-return-ladder`
@@ -2233,12 +2253,10 @@ def f(x):
 Passes:
 
 ```python
-def f(x, y):
-    if not isinstance(x, str):
-        raise TypeError
-    if not y:
+def require_text(value: str) -> str:
+    if not value:
         raise ValueError
-    return x
+    return value
 ```
 
 ## `empty-exception-subclass`

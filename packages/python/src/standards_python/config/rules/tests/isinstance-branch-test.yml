@@ -1,0 +1,37 @@
+id: isinstance-branch
+invalid:
+  - |
+    def label(value: str | int) -> str:
+        if isinstance(value, str):
+            return value.strip()
+        return str(value)
+  - |
+    if ready:
+        start()
+    elif not isinstance(value, (str, bytes)):
+        reject(value)
+  - |
+    if ready and (not (builtins.isinstance(value, str) or cached)):
+        reject(value)
+valid:
+  - |
+    def label(value: str | int) -> str:
+        return str(value).strip()
+  - |
+    match value:
+        case str() as text:
+            consume(text.strip())
+        case _:
+            consume(str(value))
+  - |
+    if ready:
+        assert isinstance(value, str)
+  - |
+    if validator.isinstance(value, str):
+        consume(value)
+  - |
+    if accepts(lambda value: isinstance(value, str)):
+        consume(value)
+  - |
+    def is_text(value: object) -> TypeIs[str]:
+        return isinstance(value, str)
