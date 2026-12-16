@@ -44,6 +44,9 @@ valid:
   - |
     def total_of(rows):
         return sum(rows)
+  - |
+    def pipeline(first, add_three, double):
+        return first() >> add_three >> double
 invalid:
   - |
     def total_of(rows):
@@ -103,3 +106,9 @@ invalid:
         for item in items:
             text += f"{item},"
         return text
+  - |
+    async def fold(first, follows):
+        result = await first()
+        for follow in follows:
+            result = await follow(result)
+        return result

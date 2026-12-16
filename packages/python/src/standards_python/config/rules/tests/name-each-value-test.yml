@@ -107,6 +107,13 @@ valid:
             return total
 
         return inner
+  - |
+    def pipeline(first, add_three, double):
+        return first() >> add_three >> double
+  - |
+    async def read(stream):
+        while chunk := await stream.read():
+            yield chunk
 invalid:
   - |
     def cleaned(raw):
@@ -176,3 +183,18 @@ invalid:
         while left:
             left = left - 1
         return left
+  - |
+    async def fold(first, follows):
+        result = await first()
+        for follow in follows:
+            result = await follow(result)
+        return result
+  - |
+    async def moved(pending):
+        while (pending := await pending) is not None:
+            ...
+  - |
+    async def drain(first):
+        pending = await first()
+        while pending := await pending:
+            ...

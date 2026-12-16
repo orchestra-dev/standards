@@ -2,7 +2,7 @@ id: fold-the-accumulator
 language: python
 severity: error
 message: "this loop carries a value bound above it from one pass to the next, which is a fold"
-note: "name the fold: `sum`, `math.prod`, `min`, `max`, `any`, `all`, `str.join`, a union or unpacking, or `functools.reduce` over a generator"
+note: "name the fold: `sum`, `math.prod`, `min`, `max`, `any`, `all`, `str.join`, a union or unpacking, or `functools.reduce` over a generator. For effectful steps, compose a std pipeline with `first() >> step` and execute it with `> run` at the boundary"
 metadata:
   category: banned
   topic: collections
