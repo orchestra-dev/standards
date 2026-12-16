@@ -1,9 +1,11 @@
-from contextlib import suppress
+import os
+from asyncio import to_thread
 from dataclasses import replace
+from functools import partial
 from os import pathsep
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from typing import Final
+from typing import Final, Never, final
 lazy from collections.abc import Iterable
 
 from checks.base.mutation import RecordedCoverage
@@ -13,7 +15,10 @@ from checks.runtime.process import appended
 from librarian.core.grouping import group
 from std.codec import as_type, json
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
-from std.result import Ok
+from std.effect import catching, effect, entered, threaded
+from std.record import record
+from std.result import Ok, Result, raised, value
+from std.runtime import run
 lazy from checks.base.mutation import Candidate
 lazy from checks.plan.declaration import Context
 
@@ -21,6 +26,7 @@ from standards_python.languages.coverage_context import (
     HYPOTHESIS_PLUGIN,
     coverage_context_stamp,
 )
+from standards_python.languages.files import read_regular, regular, source_text
 from standards_python.languages.pytest_recording_data import (
     RECORDING_OUTPUT,
     RECORDING_VERSION,
@@ -67,11 +73,50 @@ def pytest_environment(
     return environment | FrozenOrderedDict.of({RECORDING_OUTPUT: str(output)})
 
 
-def staging(parent: Path) -> TemporaryDirectory[str] | None:
-    with suppress(OSError):
-        parent.mkdir(parents=True, exist_ok=True)
-        return TemporaryDirectory(dir=parent)
-    return None
+@catching(OSError)
+async def staging(parent: Path) -> None:
+    await to_thread(parent.mkdir, parents=True, exist_ok=True)
+
+
+@final
+@record
+class RecordingRun:
+    context: Context
+    prefix: FrozenList[str]
+    arguments: FrozenList[str]
+    log: str
+
+    def called(self, *, output: Path | None = None) -> int:
+        plugin = ("-p", PLUGIN) if output is not None else ()
+        return appended(
+            self.context,
+            argv=(*self.prefix, *plugin, *self.arguments),
+            log=self.log,
+            env=pytest_environment(self.context, output=output),
+        )
+
+
+@effect
+async def run_recording(
+    staged: Path | None,
+    *,
+    request: RecordingRun,
+    destination: Path,
+    stamp: str,
+) -> Result[int, Never]:
+    if staged is None:
+        return await threaded(request.called)
+    output = staged / "recording.json"
+    status = value(await threaded(partial(request.called, output=output)))
+    if (
+        status == 0
+        and value(await regular(output))
+        and value(await threaded(partial(stamp_now, request.context))) == stamp
+    ):
+        _ = await threaded(
+            partial(os.replace, output, destination), catching=OSError
+        )
+    return Ok(status)
 
 
 def recording_run(
@@ -81,49 +126,49 @@ def recording_run(
     arguments: Iterable[str],
     log: str,
 ) -> int:
+    request = RecordingRun(
+        context=context,
+        prefix=FrozenList(prefix),
+        arguments=FrozenList(arguments),
+        log=log,
+    )
     stamp = coverage_context_stamp(context)
     if stamp is None or stamp_now(context) != stamp:
-        return appended(
-            context,
-            argv=(*prefix, *arguments),
-            log=log,
-            env=pytest_environment(context),
-        )
+        return request.called()
     destination = witness_of(context, stamp=stamp)
-    temporary = staging(destination.parent)
-    if temporary is None:
-        return appended(
-            context,
-            argv=(*prefix, *arguments),
-            log=log,
-            env=pytest_environment(context),
+    parent = destination.parent
+    temporary = entered(
+        partial(TemporaryDirectory, dir=parent), catching=OSError
+    )
+    staged = (staging(parent) >> temporary >> Path) | Ok(None)
+    return raised(
+        run(
+            staged
+            >> partial(
+                run_recording,
+                request=request,
+                destination=destination,
+                stamp=stamp,
+            ),
+            core_limit=1,
         )
-    with temporary as staged:
-        output = Path(staged, "recording.json")
-        status = appended(
-            context,
-            argv=(*prefix, "-p", PLUGIN, *arguments),
-            log=log,
-            env=pytest_environment(context, output=output),
-        )
-        if status == 0 and output.is_file() and stamp_now(context) == stamp:
-            with suppress(OSError):
-                _ = output.replace(destination)
-        return status
+    )
 
 
 def recorded_coverage(
     context: Context, candidates: Iterable[Candidate]
 ) -> RecordedCoverage | None:
     stamp = coverage_context_stamp(context)
-    if stamp is None:
-        return None
-    path = witness_of(context, stamp=stamp)
-    if not path.is_file():
-        return None
-    decoded = (
-        json.decode(path.read_text(encoding="utf-8")) >> as_type[TestRecording]
+    payload = (
+        raised(
+            run(read_regular(witness_of(context, stamp=stamp)), core_limit=1)
+        )
+        if stamp is not None
+        else None
     )
+    if payload is None:
+        return None
+    decoded = json.decode(source_text(payload)) >> as_type[TestRecording]
     if (
         not isinstance(decoded, Ok)
         or decoded.value.version != RECORDING_VERSION

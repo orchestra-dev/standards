@@ -5,10 +5,10 @@ from functools import partial
 from glob import escape
 from hashlib import sha256
 from importlib.resources import files
+from itertools import compress
 from pathlib import Path, PurePosixPath
 from posixpath import relpath
 from sys import stdlib_module_names
-from tempfile import mkdtemp
 from typing import Final, Unpack, assert_never, final
 
 from checks.base import ast_grep
@@ -80,8 +80,15 @@ from std.collections import (
     OrderedMapping,
     OrderedSequence,
 )
+from std.effect import Effect, collected, threaded
+from std.files import (
+    allocate_directory,
+    read_bytes,
+    write_bytes,
+)
 from std.record import record, stateful
-from std.result import Err, Ok, Result
+from std.result import Err, Ok, Result, raised
+from std.runtime import run
 from std.schema import Malformed
 lazy from checks.base.git_index import Entry, Snapshot
 lazy from checks.base.mutation import PlanMutations
@@ -98,6 +105,12 @@ from standards_python.languages.coverage_context import (
     coverage_context_stamp,
 )
 from standards_python.languages.failure_overlap_checker import analyze_overlays
+from standards_python.languages.files import (
+    canonical,
+    read_regular,
+    regular,
+    source_text,
+)
 from standards_python.languages.mutation_fates import (
     FILTERS,
     KILLERS,
@@ -320,20 +333,24 @@ def sides_of(context: Context) -> Sides:
 
 
 def holds(context: Context, *, name: str, text: bytes) -> bool:
-    found = Path(context.project, name)
-    return found.is_file() and text in found.read_bytes()
+    found = raised(run(read_regular(Path(context.project, name)), core_limit=1))
+    return found is not None and text in found
 
 
 def configured(context: Context, *, section: str) -> bool:
-    found = Path(context.project, PYPROJECT)
-    return found.is_file() and any(
+    contents = raised(
+        run(read_regular(Path(context.project, PYPROJECT)), core_limit=1)
+    )
+    if contents is None:
+        return False
+    return any(
         line.startswith(section)
-        for line in found.read_bytes().decode(errors="replace").splitlines()
+        for line in contents.decode(errors="replace").splitlines()
     )
 
 
 def locked(context: Context) -> bool:
-    return lock_of(context).is_file()
+    return run(regular(lock_of(context)), core_limit=1).value
 
 
 STANDARD: Final = Path(HOME, PYTHON_STANDARD).as_posix()
@@ -370,9 +387,13 @@ def standard_unless(context: Context, *, section: str) -> FrozenList[str]:
 
 
 def ruff_standalone(context: Context) -> bool:
-    return any(
-        Path(context.project, name).is_file() for name in units.RUFF_FILES
+    found = run(
+        collected(
+            regular(Path(context.project, name)) for name in units.RUFF_FILES
+        ),
+        core_limit=1,
     )
+    return any(found.value)
 
 
 def ruff_shipped(context: Context) -> FrozenList[str]:
@@ -453,7 +474,9 @@ def formatted_text(
 
 
 def logged_text(context: Context, *, name: str) -> str:
-    return Path(context.logs, name).read_bytes().decode()
+    return raised(
+        run(read_bytes(Path(context.logs, name)), core_limit=1)
+    ).decode()
 
 
 def stale_ruff(
@@ -708,18 +731,30 @@ def types_config(context: Context) -> str | None:
     path = STANDARD
     config = basedpyright_config(
         path,
-        pyproject=decode_pyproject(Path(path).read_text("utf-8")),
+        pyproject=decode_pyproject(
+            source_text(raised(run(read_bytes(path), core_limit=1)))
+        ),
         extra_paths=(f"{root}/src", root),
     )
     if isinstance(config, Err):
-        _ = Path(log_of(context, name="types")).write_text(
-            f"types: {config.error.message}\n",
-            encoding="utf-8",
+        _ = raised(
+            run(
+                write_bytes(
+                    log_of(context, name="types"),
+                    f"types: {config.error.message}\n".encode(),
+                ),
+                core_limit=1,
+            )
         )
         return None
-    _ = Path(context.logs, "pyrightconfig.json").write_text(
-        f"{config.value}\n",
-        encoding="utf-8",
+    _ = raised(
+        run(
+            write_bytes(
+                Path(context.logs, "pyrightconfig.json"),
+                f"{config.value}\n".encode(),
+            ),
+            core_limit=1,
+        )
     )
     return Path(context.logs).as_posix()
 
@@ -800,9 +835,10 @@ def types(context: Context, *, files: OrderedSequence[str]) -> Check:
 
 
 def failed_tests(context: Context, *, check: str, report: Path) -> Verdict:
-    if not report.is_file():
+    contents = raised(run(read_regular(report), core_limit=1))
+    if contents is None:
         return Verdict(status=Failed())
-    decoded = decode_xml(report.read_bytes().decode(errors="replace"))
+    decoded = decode_xml(contents.decode(errors="replace"))
     if isinstance(decoded, Err):
         return undecoded(context, check=check, error=decoded.error)
     return Verdict(
@@ -821,7 +857,12 @@ def basetemp(context: Context, *, check: str) -> FrozenList[str]:
         case None:
             return FrozenList()
         case temp:
-            folder = mkdtemp(prefix=f"{check}.", dir=temp)
+            folder = raised(
+                run(
+                    allocate_directory(prefix=f"{check}.", inside=temp),
+                    core_limit=1,
+                )
+            )
             return FrozenList((f"--basetemp={folder}",))
 
 
@@ -838,7 +879,9 @@ def pytested(
     arguments: Iterable[str],
 ) -> Verdict | Unfound | None:
     report = Path(context.logs, f"{check}.xml")
-    report.unlink(missing_ok=True)
+    _ = run(
+        threaded(partial(report.unlink, missing_ok=True)), core_limit=1
+    ).value
     flags = (
         *arguments,
         *basetemp(context, check=check),
@@ -957,10 +1000,14 @@ def collected_run(
 
 def tested(context: Context, *, selected: Iterable[str]) -> Verdict:
     tests = FrozenList(selected)
+    files = FrozenOrderedSet(test_file(test) for test in tests)
+    regular_files = run(
+        collected(regular(Path(context.project, file)) for file in files),
+        core_limit=1,
+    ).value
+    present = FrozenOrderedSet(compress(files, regular_files))
     missing = FrozenList(
-        test
-        for test in tests
-        if not Path(context.project, test_file(test)).is_file()
+        test for test in tests if test_file(test) not in present
     )
     runnable = FrozenList(test for test in tests if test not in missing)
     if missing and not runnable:
@@ -1082,11 +1129,20 @@ def tried_mutants(
     unmutated: OrderedSequence[str],
 ) -> MutationTrial:
     run_log = Path(context.logs, "mutmut-run")
-    run_log.unlink(missing_ok=True)
+    cleared = threaded(partial(run_log.unlink, missing_ok=True))
     killers = (
-        Path(mkdtemp(prefix="mutmut-killers.", dir=context.logs)).resolve()
+        raised(
+            run(
+                cleared
+                >> allocate_directory(
+                    prefix="mutmut-killers.", inside=context.logs
+                )
+                >> canonical,
+                core_limit=1,
+            )
+        )
         if work is not None
-        else None
+        else run(cleared, core_limit=1).value
     )
     status = appended(
         context,
@@ -1142,7 +1198,10 @@ def prepare_mutations(
             return FAILED
         rejected = types_filtered(context)
         if rejected is not None:
-            Path(context.project, MUTMUT_VERSION).unlink(missing_ok=True)
+            version = Path(context.project, MUTMUT_VERSION)
+            _ = run(
+                threaded(partial(version.unlink, missing_ok=True)), core_limit=1
+            ).value
             return rejected
     work = ready_mutations(
         context,
@@ -1262,8 +1321,12 @@ def mutant_inputs(context: Context) -> str | None:
     ):
         return None
     digest = sha256(snapshot.encode())
-    for script in (PREPARE, MUTMUT_RUNNER, *FILTERS, __file__):
-        digest.update(sha256(Path(script).read_bytes()).digest())
+    scripts = (PREPARE, MUTMUT_RUNNER, *FILTERS, __file__)
+    contents = raised(
+        run(collected(read_bytes(script) for script in scripts), core_limit=1)
+    )
+    for content in contents:
+        digest.update(sha256(content).digest())
     return digest.hexdigest()
 
 
@@ -1275,23 +1338,30 @@ def reusable_generation(project: str, *, inputs: str | None) -> bool:
     )
 
 
+def reset_mutants(project: str, *, inputs: str | None) -> Effect[None, OSError]:
+    folder = Path(project, "mutants")
+    removed_folder = threaded(partial(removed, folder.as_posix()))
+    fresh = removed_folder >> threaded(folder.mkdir, catching=OSError)
+    return (
+        fresh >> write_bytes(Path(project, MUTANT_INPUTS), inputs.encode())
+        if inputs is not None
+        else fresh
+    )
+
+
 def run_mutants(context: Context) -> None:
     if read(context.project, path=MUTANTS_RUN) == context.logs:
         return
     inputs = mutant_inputs(context)
-    if not reusable_generation(context.project, inputs=inputs):
-        folder = Path(context.project, "mutants")
-        removed(folder.as_posix())
-        folder.mkdir()
-        if inputs is not None:
-            _ = Path(context.project, MUTANT_INPUTS).write_text(
-                inputs,
-                encoding="utf-8",
-            )
-    _ = Path(context.project, MUTANTS_RUN).write_text(
-        context.logs,
-        encoding="utf-8",
+    marker = write_bytes(
+        Path(context.project, MUTANTS_RUN), context.logs.encode()
     )
+    work = (
+        marker
+        if reusable_generation(context.project, inputs=inputs)
+        else reset_mutants(context.project, inputs=inputs) >> marker
+    )
+    _ = raised(run(work, core_limit=1))
 
 
 def mutants_judged(
@@ -1300,9 +1370,10 @@ def mutants_judged(
     definitions: OrderedSequence[Definition],
     trial: MutationTrial,
 ) -> Verdict:
-    told_run = Path(context.logs, "mutmut-run").read_bytes()
-    with Path(log_of(context, name="mutation")).open("ab") as log:
-        _ = log.write(told_run)
+    told_run = raised(
+        run(read_bytes(Path(context.logs, "mutmut-run")), core_limit=1)
+    )
+    kept(log_of(context, name="mutation"), text=told_run)
     if NOTHING_MATCHES in told_run and trial.work is None:
         return Verdict(status=Passed())
     if trial.status:
@@ -1730,17 +1801,22 @@ def dependency_folders(
     *,
     taken: Snapshot,
 ) -> Result[FrozenList[str], Malformed]:
-    root = Path(taken.root).resolve()
+    root = run(canonical(Path(taken.root)), core_limit=1).value
     found = dependencies(context)
     if isinstance(found, Err):
         return Err(found.error)
+    resolved = run(collected(map(canonical, found.value)), core_limit=1).value
     return Ok(
         FrozenList(
-            resolved.relative_to(root).as_posix() or "."
-            for dependency in found.value
-            if (resolved := dependency.resolve()).is_relative_to(root)
+            place.relative_to(root).as_posix() or "."
+            for place in resolved
+            if place.is_relative_to(root)
         ),
     )
+
+
+def named_dependent(place: Path, *, name: str) -> tuple[str, Path]:
+    return name, place
 
 
 def dependents(
@@ -1750,8 +1826,15 @@ def dependents(
     name: str,
     members: OrderedMapping[Path, Pyproject],
 ) -> Iterator[tuple[str, Use]]:
-    for dependent in manifest_folders(taken, folder=folder):
-        place = Path(taken.root, dependent).resolve()
+    places = run(
+        collected(
+            canonical(Path(taken.root, dependent))
+            >> partial(named_dependent, name=dependent)
+            for dependent in manifest_folders(taken, folder=folder)
+        ),
+        core_limit=1,
+    ).value
+    for dependent, place in places:
         member = members.get(place)
         declared = (
             Ok(member) if member is not None else pyproject_at(place.as_posix())
@@ -1950,7 +2033,9 @@ def rule_check(check: str, *, row: Rule[SourceJudge], found: Sides) -> Check:
 def imports(context: Context) -> FrozenList[Check]:
     if (
         not holds(context, name=PYPROJECT, text=b"tool.importlinter")
-        and not Path(context.project, CONTRACTS).is_file()
+        and not run(
+            regular(Path(context.project, CONTRACTS)), core_limit=1
+        ).value
     ):
         return FrozenList()
     environment = (

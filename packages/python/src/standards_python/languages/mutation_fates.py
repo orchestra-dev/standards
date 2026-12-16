@@ -1,12 +1,14 @@
+import os
 from dataclasses import replace
 from enum import Enum, auto
-from functools import lru_cache
+from functools import lru_cache, partial
 from itertools import starmap
 from json import dumps
 from math import ceil
+from operator import add
 from os import getpid
 from pathlib import Path, PurePosixPath
-from typing import Final, NotRequired, TypedDict, final
+from typing import Final, Never, NotRequired, TypedDict, final
 lazy from collections.abc import Iterable, Iterator
 
 from checks.base.mutation import (
@@ -23,10 +25,16 @@ from std.collections import (
     FrozenList,
     FrozenOrderedDict,
     FrozenOrderedSet,
+    OrderedSequence,
     OrderedSet,
 )
+from std.consumers import collect, fold
+from std.effect import catching, effect, threaded
+from std.files import read_bytes, write_bytes
 from std.record import record, stateful
-from std.result import Err, Ok, Result, collected
+from std.result import Err, Ok, Result, collected, raised, value
+from std.runtime import run
+from std.stream import streamed
 lazy from checks.base.git_index import Snapshot
 lazy from checks.base.mutation import (
     Candidate,
@@ -37,9 +45,10 @@ lazy from checks.base.mutation import (
 )
 lazy from checks.base.values import Finding
 lazy from checks.plan.declaration import Context, Definition
-lazy from std.collections import OrderedMapping, OrderedSequence
+lazy from std.collections import OrderedMapping
 lazy from std.schema import Malformed
 
+from standards_python.languages.files import regular, sorted_paths, source_text
 from standards_python.languages.mutmut_coverage_runner import MUTMUT
 from standards_python.languages.mutmut_killers import killer_filename
 from standards_python.rules.mutant_filters import (
@@ -155,7 +164,7 @@ def module_changes(
 
 
 def mutations_prepared(project: str) -> bool:
-    return Path(project, MUTMUT_VERSION).is_file()
+    return run(regular(Path(project, MUTMUT_VERSION)), core_limit=1).value
 
 
 class MutmutMetadataPayload(TypedDict, extra_items=json.Value):
@@ -500,12 +509,29 @@ class MutantFilterCounts:
         )
 
 
-def generated_sources(project: str) -> OrderedSequence[str]:
+@effect
+async def generated_source(
+    source: Path, *, project: str
+) -> Result[str | None, Never]:
+    if value(await regular(source)):
+        return Ok(relative(str(source), cwd=project))
+    return Ok(None)
+
+
+@catching(OSError)
+async def scanned_sources(project: str) -> OrderedSequence[str]:
+    root = Path(project, "mutants")
+    paths = value(await sorted_paths(partial(root.rglob, "*.py.meta")))
+    sources = FrozenList(meta.with_suffix("") for meta in paths)
+    found = streamed(sources) >> partial(generated_source, project=project)
+    regular_sources = value(await (found ^ collect()))
     return FrozenList(
-        relative(str(source), cwd=project)
-        for meta in sorted(Path(project, "mutants").rglob("*.py.meta"))
-        if (source := meta.with_suffix("")).is_file()
+        source for source in regular_sources if source is not None
     )
+
+
+def generated_sources(project: str) -> OrderedSequence[str]:
+    return raised(run(scanned_sources(project), core_limit=1))
 
 
 def source_filtered(text: str, *, findings: Iterable[Finding]) -> Filtered:
@@ -520,40 +546,38 @@ def source_filtered(text: str, *, findings: Iterable[Finding]) -> Filtered:
     )
 
 
-def filter_source(
-    project: str,
-    *,
+@effect
+async def filtered_source(
     source: str,
+    *,
+    project: str,
     findings: Iterable[Finding],
 ) -> Result[MutantFilterCounts, Malformed]:
     path = Path(project, source)
     meta = path.with_name(f"{path.name}.meta")
-    loaded = (
-        json.decode(meta.read_text(encoding="utf-8")) >> as_type[MutantMeta]
-    )
+    raw = source_text(raised(await read_bytes(meta)))
+    loaded = json.decode(raw) >> as_type[MutantMeta]
     if isinstance(loaded, Err):
         return Err(loaded.error)
-    value = loaded.value
-    original = value.get("exit_code_by_key", FrozenOrderedDict())
+    metadata = loaded.value
+    original = metadata.get("exit_code_by_key", FrozenOrderedDict())
     found = source_filtered(
-        path.read_text(encoding="utf-8"),
+        source_text(raised(await read_bytes(path))),
         findings=FrozenList(
             each for each in findings if each.path == PurePosixPath(source)
         ),
     )
     codes = filtered_codes(original, found=found)
     temporary = meta.with_suffix(f".meta.{getpid()}.tmp")
-    _ = temporary.write_text(
-        dumps(
-            FrozenOrderedDict((
-                *value.items(),
-                ("exit_code_by_key", codes),
-            )),
-            default=dict,
-        ),
-        encoding="utf-8",
+    rendered = dumps(
+        FrozenOrderedDict((
+            *metadata.items(),
+            ("exit_code_by_key", codes),
+        )),
+        default=dict,
     )
-    _ = temporary.replace(meta)
+    raised(await write_bytes(temporary, rendered.encode("utf-8")))
+    _ = await threaded(partial(os.replace, temporary, meta))
     killed = sum(code == KILLED_BY_TYPES for code in codes.values())
     return Ok(
         MutantFilterCounts(
@@ -564,16 +588,23 @@ def filter_source(
     )
 
 
-def filter_generated(
+@effect
+async def filtered_sources(
     project: str,
     *,
     findings: Iterable[Finding],
 ) -> Result[MutantFilterCounts, Malformed]:
     diagnostics = FrozenList(findings)
-    counted = collected(
-        filter_source(project, source=source, findings=diagnostics)
-        for source in generated_sources(project)
+    sources = raised(await scanned_sources(project))
+    counts = streamed(sources) >> partial(
+        filtered_source, project=project, findings=diagnostics
     )
-    if isinstance(counted, Err):
-        return Err(counted.error)
-    return Ok(sum(counted.value, MutantFilterCounts()))
+    return await (counts ^ fold(MutantFilterCounts, step=add))
+
+
+def filter_generated(
+    project: str,
+    *,
+    findings: Iterable[Finding],
+) -> Result[MutantFilterCounts, Malformed]:
+    return run(filtered_sources(project, findings=findings), core_limit=1)

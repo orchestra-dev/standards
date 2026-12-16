@@ -8,7 +8,9 @@ from librarian.shell.application import Librarian
 from librarian.shell.interfaces.recorder import RUN_ENV
 from pydantic import TypeAdapter
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
-from std.result import catching
+from std.files import write_bytes
+from std.result import catching, raised
+from std.runtime import run
 lazy from librarian.core.recordings import CaseRecording, Recording
 
 from standards_python.languages.pytest_recording_data import (
@@ -40,7 +42,12 @@ def recorded_cases(
 
 @catching(OSError, TypeError, ValueError)
 def write_recording(path: Path, *, document: TestRecording) -> None:
-    _ = path.write_bytes(TypeAdapter(TestRecording).dump_json(document))
+    raised(
+        run(
+            write_bytes(path, TypeAdapter(TestRecording).dump_json(document)),
+            core_limit=1,
+        )
+    )
 
 
 def written(session: pytest.Session, *, path: Path, run: str) -> None:

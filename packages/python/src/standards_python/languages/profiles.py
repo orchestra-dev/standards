@@ -9,10 +9,13 @@ from std.collections import (
     FrozenOrderedSet,
     OrderedMapping,
 )
-from std.result import Ok
+from std.files import read_bytes
+from std.result import Ok, raised
+from std.runtime import run
 lazy from checks.base.exceptions import RuleId
 lazy from checks.base.guidance import Guided
 
+from standards_python.languages.files import read_regular
 from standards_python.languages.payloads import decode_pyproject
 from standards_python.rules.purity import PYPROJECT, core_modules
 lazy from standards_python.rules.pyproject import Basedpyright, Ruff
@@ -78,7 +81,9 @@ def teaching(
             Path(home, config).as_posix() for config in core_configs
         ),
         guided=FrozenOrderedDict(guided.items()),
-        profiles=FrozenList(profiles(path.read_bytes().decode())),
+        profiles=FrozenList(
+            profiles(raised(run(read_bytes(path), core_limit=1)).decode())
+        ),
         sources=FrozenList((path.as_posix(),)),
     )
 
@@ -87,9 +92,10 @@ def core_settings(root: str, /, *, part: str) -> CoreSettings | None:
     folder = PurePosixPath(part)
     source = folder / PYPROJECT
     path = Path(root, source)
-    if not path.is_file():
+    contents = raised(run(read_regular(path), core_limit=1))
+    if contents is None:
         return None
-    match decode_pyproject(path.read_bytes().decode()):
+    match decode_pyproject(contents.decode()):
         case Ok(found) if modules := core_modules(found):
             return CoreSettings(
                 part=folder,

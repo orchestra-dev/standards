@@ -1,3 +1,4 @@
+from functools import partial
 from os.path import relpath
 from pathlib import Path, PurePosixPath
 from typing import Final
@@ -9,12 +10,20 @@ from checks.runtime.git import shown
 from checks.runtime.process import invoked
 from checks.runtime.units import repo_path
 from std.collections import FrozenList, FrozenOrderedDict
-from std.result import Err, Ok, Result, collected
+from std.result import Err, Ok, Result, collected, raised
+from std.runtime import run
 from std.schema import Malformed
 lazy from checks.base.modules import ModuleName
 lazy from checks.base.values import Outcome
 lazy from checks.plan.declaration import Context
 
+from standards_python.languages.files import (
+    canonical,
+    read_regular,
+    regular,
+    sorted_paths,
+    source_text,
+)
 from standards_python.languages.payloads import decode_lock, decode_pyproject
 from standards_python.languages.sourced import (
     PYPROJECT,
@@ -48,7 +57,9 @@ def workspace(context: Context) -> str:
 
 def lock_of(context: Context) -> Path:
     own = Path(context.project, LOCK)
-    return own if own.is_file() else Path(workspace(context), LOCK)
+    if run(regular(own), core_limit=1).value:
+        return own
+    return Path(workspace(context), LOCK)
 
 
 def member_manifests(
@@ -56,7 +67,7 @@ def member_manifests(
 ) -> Result[FrozenOrderedDict[Path, Pyproject], Malformed]:
     found = invoked(context, argv=("uv", "workspace", "list", "--paths"))
     listed = found.stdout.decode().splitlines() if found.status == 0 else ()
-    top = Path(workspace(context)).resolve()
+    top = run(canonical(Path(workspace(context))), core_limit=1).value
     shared = pyproject_loaded(top.as_posix())
     if isinstance(shared, Err):
         return Err(shared.error)
@@ -73,7 +84,7 @@ def member_manifests(
         else Err(declared.error)
         for path in listed
         if path
-        for place in (Path(path).resolve(),)
+        for place in (run(canonical(Path(path)), core_limit=1).value,)
     )
     if isinstance(loaded, Err):
         return Err(loaded.error)
@@ -95,8 +106,12 @@ def workspace_members(
 
 
 def shared_root(context: Context) -> Path | None:
-    top = Path(workspace(context)).resolve()
-    return None if top == Path(context.project).resolve() else top
+    top = run(canonical(Path(workspace(context))), core_limit=1).value
+    return (
+        None
+        if top == run(canonical(Path(context.project)), core_limit=1).value
+        else top
+    )
 
 
 def sourced_pyproject(context: Context) -> Result[Pyproject, Malformed]:
@@ -107,7 +122,9 @@ def sourced_pyproject(context: Context) -> Result[Pyproject, Malformed]:
     shared = pyproject_loaded(top.as_posix())
     if isinstance(shared, Err):
         return shared
-    folder = PurePosixPath(relpath(top, Path(context.project).resolve()))
+    folder = PurePosixPath(
+        relpath(top, run(canonical(Path(context.project)), core_limit=1).value)
+    )
     return Ok(inherited(own.value, root=shared.value, folder=folder))
 
 
@@ -139,7 +156,8 @@ def git_pins(context: Context) -> Result[FrozenList[GitPin], Malformed]:
     if not names:
         return Ok(FrozenList[GitPin]())
     lock = lock_of(context)
-    text = lock.read_text(encoding="utf-8") if lock.is_file() else ""
+    contents = raised(run(read_regular(lock), core_limit=1))
+    text = "" if contents is None else source_text(contents)
 
     def at_lock(error: Malformed) -> Malformed:
         return error.at(str(lock))
@@ -166,9 +184,10 @@ def uv_cache(context: Context) -> str:
     return found.stdout.decode().strip() if found.status == 0 else ""
 
 
-def git_pyproject(pin: GitPin, *, cache: str) -> Result[Pyproject, Malformed]:
+def git_pyproject(
+    pin: GitPin, *, cache: str, databases: Iterable[Path]
+) -> Result[Pyproject, Malformed]:
     path = git_manifest(pin)
-    databases = sorted(Path(cache).glob(GIT_DATABASES)) if cache else ()
     text = next(
         (
             found
@@ -200,15 +219,22 @@ def trusted_cores(
     if isinstance(pins, Err):
         return Err(pins.error)
     cache = uv_cache(context) if pins.value else ""
-    loaded = collected(
-        FrozenList((
-            *(
-                pyproject_loaded(dependency.as_posix())
-                for dependency in found.value
-            ),
-            *(git_pyproject(pin, cache=cache) for pin in pins.value),
-        )),
+    local = FrozenList(
+        pyproject_loaded(dependency.as_posix()) for dependency in found.value
     )
+    databases = (
+        run(
+            sorted_paths(partial(Path(cache).glob, GIT_DATABASES)),
+            core_limit=1,
+        ).value
+        if cache
+        else FrozenList()
+    )
+    git = FrozenList(
+        git_pyproject(pin, cache=cache, databases=databases)
+        for pin in pins.value
+    )
+    loaded = collected(local + git)
     if isinstance(loaded, Err):
         return Err(loaded.error)
     return Ok(
@@ -250,7 +276,7 @@ def shared_sources(context: Context) -> Iterator[Config]:
     top = shared_root(context)
     if isinstance(snapshot, Err) or top is None:
         return iter(())
-    root = Path(snapshot.value.root).resolve()
+    root = run(canonical(Path(snapshot.value.root)), core_limit=1).value
     shared = repo_path(Path(top, PYPROJECT), root=root)
     return (
         Config(file=At(path=found), under=UV_SOURCES)
@@ -269,7 +295,7 @@ def trusted_sources(context: Context) -> FrozenList[Config]:
         or isinstance(found, Err)
     ):
         return FrozenList()
-    root = Path(snapshot.value.root).resolve()
+    root = run(canonical(Path(snapshot.value.root)), core_limit=1).value
     lock = repo_path(lock_of(context), root=root)
     return FrozenList((
         *shared_sources(context),
