@@ -1,5 +1,6 @@
 from json import dumps
 from typing import Final
+lazy from collections.abc import Iterable
 
 from checks.base.schema import EMPTY_MAPPING
 from checks.base.values import Outcome
@@ -106,15 +107,16 @@ def diagnostic(
 
 def core(
     texts: OrderedMapping[str, str],
-    files: tuple[str, ...] = FILES,
+    files: Iterable[str] = FILES,
     *,
     completed: RunCompletion = RunCompletion.INCOMPLETE,
 ) -> Outcome:
+    paths = FrozenList(files)
     metadata = read_metadata(texts.get("m.json"))
     found = libraries(metadata)
     sources = FrozenOrderedDict.of({
         path: texts.get(path, "")
-        for path in sources_of(found, files=files)
+        for path in sources_of(found, files=paths)
         if path in texts
     })
     ran = core_run(metadata, texts.get("d.jsonl"), completed=completed)
@@ -122,7 +124,7 @@ def core(
         run(
             ran,
             found=found,
-            files=files,
+            files=paths,
             sources=sources,
             exceptions=excepted(texts),
         ),

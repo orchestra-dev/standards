@@ -1752,7 +1752,7 @@ def lint_run(
     )
     audit = audited(oxlint, setup=setup, scripts=scripts, env=env)
     found = yield from audit.merged()
-    return combined(context, check="lint", parts=(*reports, found))
+    return combined(context, check="lint", parts=FrozenList((*reports, found)))
 
 
 def lint_verdict(
@@ -1766,7 +1766,7 @@ def combined(
     context: Context,
     *,
     check: str,
-    parts: tuple[Outcome | Verdict, ...],
+    parts: OrderedSequence[Outcome | Verdict],
 ) -> Verdict:
     verdicts = FrozenList(part for part in parts if isinstance(part, Verdict))
     skipped = next(
@@ -1981,7 +1981,7 @@ def unused(context: Context) -> Verdict:
         mode="production",
         flags=("--production",),
     )
-    return combined(context, check="unused", parts=(found,))
+    return combined(context, check="unused", parts=FrozenList((found,)))
 
 
 def unused_tests(context: Context) -> Verdict:
@@ -2005,7 +2005,7 @@ def unused_tests(context: Context) -> Verdict:
     return combined(
         context,
         check="unused-tests",
-        parts=(
+        parts=FrozenList((
             found,
             applied(
                 context,
@@ -2013,7 +2013,7 @@ def unused_tests(context: Context) -> Verdict:
                 judge=stale_test_hints,
             ),
             knip_audited(run),
-        ),
+        )),
     )
 
 

@@ -106,7 +106,11 @@ def test_an_exception_leaves_other_rules_and_paths(
 def parse_entry(
     index: int, fields: toml.Value
 ) -> Result[ExceptionEntry, Issue]:
-    document = ok(as_type[ExceptionDocument]({"exception": (fields,)}))
+    document = ok(
+        as_type[ExceptionDocument](
+            FrozenOrderedDict.of({"exception": (fields,)})
+        )
+    )
     (table,) = exceptions_file(document).tables
     return checks.base.exceptions.parse_entry(index, entry=table)
 

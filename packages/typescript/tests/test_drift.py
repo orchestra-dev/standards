@@ -480,7 +480,11 @@ def test_an_unresolved_oxlint_config_has_no_evidence_of_drift() -> None:
 
 def test_a_project_without_a_vitest_config_runs_the_standard_s() -> None:
     assert (
-        ok(typescript_drift(snapshot(EMPTY_MAPPING, TYPESCRIPT_STANDARDS)))
+        ok(
+            typescript_drift(
+                snapshot(FrozenOrderedDict(), TYPESCRIPT_STANDARDS)
+            )
+        )
         == ()
     )
 
@@ -738,7 +742,7 @@ def test_oxlint_rejects_an_unknown_severity_naming_its_setting(
 def test_a_pnpm_workspace_is_refused() -> None:
     files = ("package.json", "pnpm-workspace.yaml")
     found = typescript_drift(
-        snapshot(EMPTY_MAPPING, TYPESCRIPT_STANDARDS, files),
+        snapshot(FrozenOrderedDict(), TYPESCRIPT_STANDARDS, files),
     )
     assert ok(found) == refused((
         "pnpm-workspace.yaml",

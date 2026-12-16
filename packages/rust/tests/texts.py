@@ -105,16 +105,17 @@ def compiler_messages(text: str) -> FrozenList[CompilerMessage]:
 
 
 def api_run(
-    documented: tuple[str | None, ...],
+    documented: Iterable[str | None],
     exceptions: Exceptions,
     *,
     completed: RunCompletion = RunCompletion.INCOMPLETE,
 ) -> Outcome:
+    documents = FrozenList(documented)
     return ok(
         api.run(
-            documented,
+            documents,
             exceptions=exceptions,
-            records=staged(partial(api.wanted, documented)),
+            records=staged(partial(api.wanted, documents)),
             completed=completed,
         ),
     )

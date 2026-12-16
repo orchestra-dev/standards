@@ -3,6 +3,7 @@ from std.collections import (
     FrozenList,
     FrozenOrderedDict,
     OrderedMapping,
+    OrderedSequence,
 )
 
 from checks.base.values import Finding
@@ -40,7 +41,7 @@ def others(
     strategies.from_type(Finding).filter(has_path),
 )
 def test_a_finding_at_another_unit_leaves_each_unit_charge(
-    findings: FrozenList[Finding],
+    findings: OrderedSequence[Finding],
     added: Finding,
 ) -> None:
     unit = str(added.path)

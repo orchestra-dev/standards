@@ -135,7 +135,7 @@ def resolve_part(parts: OrderedSequence[str], part: str) -> FrozenList[str]:
         return FrozenList(parts)
     if part == ".." and parts and next(reversed(parts)) != "..":
         return FrozenList(
-            parts if len(parts) == 1 and not parts[0] else parts[:-1]
+            parts if len(parts) == 1 and not next(iter(parts)) else parts[:-1]
         )
     return FrozenList((*parts, part))
 

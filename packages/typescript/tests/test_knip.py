@@ -519,7 +519,9 @@ def test_a_name_knip_ignores_outside_the_exceptions_names_its_workspace() -> (
     None
 ):
     hints = FrozenList(hint("pnpm", "apps/site", key) for key in knip.IGNORED)
-    outcome = ok(knip.stale(Ok(hints), exceptions=excepted(EMPTY_MAPPING)))
+    outcome = ok(
+        knip.stale(Ok(hints), exceptions=excepted(FrozenOrderedDict()))
+    )
     assert outcome.lines == (
         (
             "exceptions.toml (apps/site): unused name `pnpm` matches no"

@@ -878,7 +878,7 @@ def parser() -> ArgumentParser:
 @final
 class Commanded:
     command: Verb = "verify"
-    parts: list[str] | None = None
+    parts: Iterable[str] | None = None
     commit: str = ""
     proof_mode: ProofMode | None = None
 
