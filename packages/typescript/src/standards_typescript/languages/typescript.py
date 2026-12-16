@@ -1644,13 +1644,15 @@ def stale_lint(
     scripts: OrderedSequence[str],
 ) -> Generator[Err[Malformed, object], None, Outcome]:
     root = context.project
-    rules: str | None = None
-    if paths.rules:
-        rules = yield from readable(root, path=paths.rules)
+    rules = (
+        (yield from readable(root, path=paths.rules)) if paths.rules else None
+    )
     main = yield from audit_of(root, paths=paths.main)
-    imports: Audit | None = None
-    if paths.imports:
-        imports = yield from audit_of(root, paths=paths.imports)
+    imports = (
+        (yield from audit_of(root, paths=paths.imports))
+        if paths.imports
+        else None
+    )
     audit = LintAudit(
         main=main,
         imports=imports,

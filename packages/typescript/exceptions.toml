@@ -9,7 +9,6 @@ names = [
     "standards_typescript.languages.typescript.format_configs",
     "standards_typescript.languages.typescript.installed_tools",
     "standards_typescript.languages.typescript.knip_ran",
-    "standards_typescript.languages.typescript.knip_reported",
     "standards_typescript.languages.typescript.launcher_of",
     "standards_typescript.languages.typescript.layer_map",
     "standards_typescript.languages.typescript.lint_run",
