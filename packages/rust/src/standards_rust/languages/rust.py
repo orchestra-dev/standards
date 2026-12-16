@@ -14,9 +14,9 @@ from checks.base.values import Failed, Outcome, Passed, Reason, Skipped, Verdict
 from checks.languages.judging import (
     checkers_of,
     exceptions_at,
-    read,
+    readable,
+    readable_texts,
     ruled,
-    texts,
     undecoded,
 )
 from checks.languages.shared import (
@@ -131,6 +131,7 @@ from standards_rust.rules.catalog import UNUSED_PUBLIC, allowed_macro
 from standards_rust.rules.clippy import ClippyScope, rendered
 from standards_rust.rules.config import (
     BANS,
+    CargoManifest,
     declares_lints,
     fragment_lints,
     nextest_config,
@@ -357,7 +358,7 @@ def standard_unless(
 
 
 def lint_standards(context: Context) -> Iterator[str]:
-    manifest = decode_manifest(read(context.project, path=MANIFEST) or "")
+    manifest = readable(context.project, path=MANIFEST) >> manifest_text
     own = isinstance(manifest, Ok) and declares_lints(manifest.value)
     fragment = Path(context.standards, CONFIG, "Cargo.fragment.toml")
     config = existing(context, names=CLIPPY_CONFIGS)
@@ -371,20 +372,27 @@ def lint_standards(context: Context) -> Iterator[str]:
     )
 
 
-def lints(context: Context) -> Result[FrozenList[str], Malformed]:
-    match decode_manifest(read(context.project, path=MANIFEST) or ""):
+def manifest_text(text: str | None) -> Result[CargoManifest, Malformed]:
+    return decode_manifest(text or "")
+
+
+@do
+def lints(context: Context) -> Steps[FrozenList[str], Malformed]:
+    source = yield from readable(context.project, path=MANIFEST)
+    match manifest_text(source):
         case Ok(found) if declares_lints(found):
-            return Ok(BANS)
+            return BANS
         case _:
-            fragment = read(
+            fragment = yield from readable(
                 Path(context.standards, CONFIG).as_posix(),
                 path="Cargo.fragment.toml",
             )
-            return decode_manifest(fragment or "") >> fragment_lints
+            manifest = yield from manifest_text(fragment)
+            return fragment_lints(manifest)
 
 
-def text_at(path: Path) -> str:
-    return read(path.parent.as_posix(), path=path.name) or ""
+def text_at(path: Path) -> Result[str | None, Malformed]:
+    return readable(path.parent.as_posix(), path=path.name)
 
 
 def rewritten(target: Path, *, data: bytes) -> None:
@@ -406,8 +414,10 @@ def configured(
     standard = Path(context.standards, CLIPPY_STANDARD)
     own = existing(context, names=CLIPPY_CONFIGS)
     base = Path(context.project, own) if own else standard
-    based = yield from decode_clippy(text_at(base))
-    wanted = yield from decode_clippy(text_at(standard))
+    base_text = yield from text_at(base)
+    based = yield from decode_clippy(base_text or "")
+    standard_text = yield from text_at(standard)
+    wanted = yield from decode_clippy(standard_text or "")
     config = rendered(based, standard=wanted, scope=scope)
     folder.mkdir(parents=True, exist_ok=True)
     rewritten(folder / "clippy.toml", data=config.encode())
@@ -685,7 +695,7 @@ def core_outcome(
 ) -> Steps[Outcome, Malformed]:
     root = context.project
     metadata = yield from metadata_of(context)
-    diagnostics = read(root, path=messages.as_posix())
+    diagnostics = yield from readable(root, path=messages.as_posix())
     ran = core_crates.CoreRun(
         metadata=metadata,
         diagnostics=diagnostics,
@@ -693,17 +703,18 @@ def core_outcome(
         records=cargo_known(diagnostics),
     )
     libraries = core_crates.libraries(metadata)
-    sources = texts(
+    sources = yield from readable_texts(
         root,
         paths=core_crates.sources_of(libraries, files=tracked),
     )
+    exceptions = yield from exceptions_at(root)
     return (
         yield from core_crates.run(
             ran,
             found=libraries,
             files=tracked,
             sources=sources,
-            exceptions=exceptions_at(root),
+            exceptions=exceptions,
         )
     )
 
@@ -718,12 +729,13 @@ def api_of(
     root = context.project
     metadata = yield from metadata_of(context)
     documents = api.documents(metadata, packages=built)
-    found = texts(root, paths=documents)
+    found = yield from readable_texts(root, paths=documents)
     sources = FrozenList(found.get(document) for document in documents)
+    exceptions = yield from exceptions_at(root)
     return (
         yield from api.run(
             sources,
-            exceptions=exceptions_at(root),
+            exceptions=exceptions,
             records=staged(partial(api.wanted, sources)),
             completed=completed,
         )
@@ -875,16 +887,23 @@ def flaked(
     reports: Iterable[tuple[str, Path]],
 ) -> Steps[Outcome, Malformed]:
     root = context.project
-    listings = FrozenOrderedDict(
-        (glob, decode_nextest_list(read(root, path=report.as_posix()) or ""))
-        for glob, report in reports
+    paths = FrozenList(reports)
+    sources = yield from readable_texts(
+        root,
+        paths=(path.as_posix() for _, path in paths),
     )
-    report = yield from decode_xml(read(root, path=junit.as_posix()) or "")
+    listings = FrozenOrderedDict(
+        (glob, decode_nextest_list(sources.get(path.as_posix()) or ""))
+        for glob, path in paths
+    )
+    source = yield from readable(root, path=junit.as_posix())
+    report = yield from decode_xml(source or "")
+    exceptions = yield from exceptions_at(root)
     return (
         yield from flaky_run(
             report,
             listings=listings,
-            exceptions=exceptions_at(root),
+            exceptions=exceptions,
         )
     )
 
@@ -895,13 +914,17 @@ def junit_run(
     check: str,
     junit: Path,
 ) -> NextestRun | Verdict:
-    if not junit.is_file():
-        return NextestRun()
-    match decode_xml(logged_text(str(junit))):
+    match readable(context.project, path=junit.as_posix()) >> nextest_document:
         case Err(error):
             return undecoded(context, check=check, error=error)
         case report:
-            return nextest_run(report.value)
+            return report.value
+
+
+def nextest_document(source: str | None) -> Result[NextestRun, Malformed]:
+    if source is None:
+        return Ok(NextestRun())
+    return decode_xml(source) >> nextest_run
 
 
 def nextested(
@@ -915,7 +938,11 @@ def nextested(
         return absent
     junit = Path(context.logs, f"{check}.junit.xml")
     junit.unlink(missing_ok=True)
-    excepted = exceptions_at(context.project)
+    match exceptions_at(context.project):
+        case Err(error):
+            return undecoded(context, check=check, error=error)
+        case loaded:
+            excepted = loaded.value
     globs = FrozenList(FrozenOrderedSet(map(str, excepted.paths(FLAKY))))
     config = nextest_settings(context, junit=junit, exceptions=excepted)
     status = appended(
@@ -1003,31 +1030,38 @@ def has_library(context: Context) -> bool:
     )
 
 
-def mutation_options(context: Context) -> FrozenList[str]:
+@do
+def mutation_options(context: Context) -> Steps[FrozenList[str], Malformed]:
     if Path(context.project, ".cargo", "mutants.toml").exists():
         return FrozenList()
+    source = yield from readable(context.project, path=MANIFEST)
     return cargo_commands.mutation_options(
         Path(context.standards, CONFIG, "mutants.toml").as_posix(),
-        manifest=read(context.project, path=MANIFEST),
+        manifest=source,
     )
 
 
+@do
 def mutation_outcome(
     context: Context,
     *,
     report: Path,
-) -> Result[Outcome, Malformed]:
-    root = context.project
-    outcomes = read(root, path=(report / "outcomes.json").as_posix())
-    return mutation_run(
-        MutantsRun(
-            mutants=decode_mutants(
-                read(root, path=(report / "mutants.json").as_posix()) or "",
+) -> Steps[Outcome, Malformed]:
+    outcomes_path = (report / "outcomes.json").as_posix()
+    mutants_path = (report / "mutants.json").as_posix()
+    sources = yield from readable_texts(
+        context.project, paths=(outcomes_path, mutants_path)
+    )
+    outcomes = sources.get(outcomes_path)
+    return (
+        yield from mutation_run(
+            MutantsRun(
+                mutants=decode_mutants(sources.get(mutants_path) or ""),
+                outcomes=decode_mutation_report(outcomes)
+                if outcomes is not None
+                else None,
             ),
-            outcomes=decode_mutation_report(outcomes)
-            if outcomes is not None
-            else None,
-        ),
+        )
     )
 
 
@@ -1069,10 +1103,14 @@ def mutated(context: Context, *, selected: OrderedSequence[str]) -> Verdict:
     absent = installed(context, MUTANTS, TESTER)
     if absent is not None:
         return absent
-    return mutants_run(
-        context,
-        options=mutants_flags(mutation_options(context), selected=selected),
-    )
+    match mutation_options(context):
+        case Err(error):
+            return undecoded(context, check="mutation", error=error)
+        case configured:
+            return mutants_run(
+                context,
+                options=mutants_flags(configured.value, selected=selected),
+            )
 
 
 def unused_dependencies(context: Context) -> Verdict:
@@ -1148,15 +1186,15 @@ def public_of(
     completed: RunCompletion,
 ) -> Steps[Outcome, Malformed]:
     root = context.project
-    documents = FrozenOrderedDict(
+    documents = FrozenOrderedDict[str, str | None](
         (name, next(iter(api.documents(metadata, packages=(name,))), None))
         for name in built
     )
-    found = texts(
+    found: FrozenOrderedDict[str, str] = yield from readable_texts(
         root,
         paths=(document for document in documents.values() if document),
     )
-    sources = FrozenOrderedDict(
+    sources = FrozenOrderedDict[str, str | None](
         (name, found.get(document) if document else None)
         for name, document in documents.items()
     )
@@ -1174,17 +1212,15 @@ def public_of(
     )
     roots = package_roots(metadata)
     placed = yield from rooted_libraries(libraries, roots=roots)
+    indexed_sources: FrozenOrderedDict[str, str] = yield from readable_texts(
+        root,
+        paths=(document.path.as_posix() for document in index),
+    )
+    exceptions = yield from exceptions_at(root)
     return unused_public.run(
-        unused_public.workspace(
-            index,
-            roots=roots,
-            texts=texts(
-                root,
-                paths=(document.path.as_posix() for document in index),
-            ),
-        ),
+        unused_public.workspace(index, roots=roots, texts=indexed_sources),
         libraries=placed,
-        exceptions=exceptions_at(root),
+        exceptions=exceptions,
         completed=completed,
     )
 

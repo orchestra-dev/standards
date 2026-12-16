@@ -6,11 +6,17 @@ lazy from ast import Module
 
 from checks.base.exceptions import Exceptions
 from checks.base.values import Outcome
-from checks.languages.judging import exceptions_at, read, ruled, texts, told
+from checks.languages.judging import (
+    exceptions_at,
+    readable,
+    readable_texts,
+    ruled,
+    told,
+)
 from librarian.shell.infrastructure.python_sources import MissingTypeStubsError
 from librarian.shell.python_symbols import symbol_kinds
 from std.collections import FrozenList, OrderedMapping, OrderedSequence
-from std.result import Result, catching, value
+from std.result import Result, Steps, catching, do, value
 lazy from checks.base.values import Verdict
 lazy from checks.plan.declaration import Context
 lazy from librarian.core.symbol_kinds import SymbolKinds
@@ -47,49 +53,50 @@ class SourcesJudge(Protocol):
 type Manifest = Result[Pyproject, Malformed] | None
 
 
-def pyproject_at(root: str) -> Manifest:
-    text = read(root, path=PYPROJECT)
-    return decode_pyproject(text) if text is not None else None
+@do
+def pyproject_at(root: str) -> Steps[Manifest, Malformed]:
+    match (yield from readable(root, path=PYPROJECT)):
+        case None:
+            return None
+        case contents:
+            return decode_pyproject(contents)
 
 
 def pyproject_loaded(root: str) -> Result[Pyproject, Malformed]:
-    return load_pyproject(pyproject_at(root))
+    return pyproject_at(root) >> load_pyproject
 
 
-def declared_exceptions(root: str) -> Result[Exceptions, Malformed]:
-    def excepted(declared: Pyproject) -> Exceptions:
-        return replace(exceptions_at(root), skipped=skipped_rules(declared))
+@do
+def declared_exceptions(root: str) -> Steps[Exceptions, Malformed]:
+    declared = yield from pyproject_loaded(root)
+    exceptions = yield from exceptions_at(root)
+    return replace(exceptions, skipped=skipped_rules(declared))
 
-    return pyproject_loaded(root) >> excepted
 
-
+@do
 def cli_main_judged(
     context: Context,
     *,
     files: OrderedSequence[str],
-) -> Result[Outcome, Malformed]:
-    def judged(declared: Pyproject) -> Outcome:
-        return cli_main.run(
-            declared,
-            sources=texts(context.project, paths=files),
-            exceptions=exceptions_at(context.project),
-        )
-
-    return pyproject_loaded(context.project) >> judged
+) -> Steps[Outcome, Malformed]:
+    root = context.project
+    declared = yield from pyproject_loaded(root)
+    sources = yield from readable_texts(root, paths=files)
+    exceptions = yield from exceptions_at(root)
+    return cli_main.run(declared, sources=sources, exceptions=exceptions)
 
 
+@do
 def sourced(
     context: Context,
     *,
     files: OrderedSequence[str],
     judge: SourcesJudge,
-) -> Result[Outcome, Malformed]:
+) -> Steps[Outcome, Malformed]:
     root = context.project
-
-    def judged(declared: Exceptions) -> Outcome:
-        return judge(texts(root, paths=files), exceptions=declared)
-
-    return declared_exceptions(root) >> judged
+    declared = yield from declared_exceptions(root)
+    sources = yield from readable_texts(root, paths=files)
+    return judge(sources, exceptions=declared)
 
 
 def indexed(tree: Module, path: str, *, root: Path) -> SymbolKinds:

@@ -72,7 +72,6 @@ from checks.plan.declaration import (
     ProgramLookup,
     Timing,
     Toolchain,
-    UnreadableError,
     Whole,
     program_path,
 )
@@ -529,30 +528,6 @@ class Chosen:
 
 
 def executed(
-    host: Host,
-    *,
-    context: Context,
-    check: Check,
-    chosen: Chosen,
-) -> Ran:
-    started = host.clock()
-    match attempted(host, context=context, check=check, chosen=chosen):
-        case Err(unreadable):
-            return FinishedRun(
-                verdict=Verdict(
-                    status=Failed(reason=Reason(text=str(unreadable)))
-                ),
-                logged=Logged(
-                    log=log_of(context, name=check.name),
-                    seconds=host.clock() - started,
-                ),
-            )
-        case found:
-            return found.value
-
-
-@catching(UnreadableError)
-def attempted(
     host: Host,
     *,
     context: Context,

@@ -6,7 +6,7 @@ from checks.base import ast_grep
 from checks.base.exceptions import UNUSED
 from checks.base.git_index import matching
 from checks.base.values import Outcome
-from checks.languages.judging import read
+from checks.languages.judging import readable
 from checks.languages.shared import policy_judged
 from checks.rules.repository import policy
 from checks.runtime import schemas
@@ -18,7 +18,7 @@ from std.collections import (
     FrozenOrderedSet,
     OrderedMapping,
 )
-from std.result import Err, Ok, Result, collected
+from std.result import Err, Ok, Result, Steps, collected, do
 from std.schema import Malformed
 lazy from standards_testkit.catalogued import Case, Recorded
 
@@ -158,12 +158,14 @@ def typed(case: Case, _: Project) -> Result[Outcome, Malformed]:
     return Ok(Outcome(lines=lines, status=found.status, findings=findings))
 
 
-def shared_text(case: Case, project: Project, path: str) -> str | None:
+def shared_text(
+    case: Case, project: Project, path: str
+) -> Result[str | None, Malformed]:
     if path in RESOLVED.values():
-        return text(case, path)
+        return Ok(text(case, path))
     if PurePosixPath(path).is_absolute():
-        return read("/", path=path)
-    return project.get(path)
+        return readable("/", path=path)
+    return Ok(project.get(path))
 
 
 def validated(case: Case, project: Project) -> Outcome:
@@ -195,27 +197,36 @@ def rejected(case: Case, project: Project) -> Outcome | None:
     return Outcome(lines=shown + found.lines, status=1, findings=found.findings)
 
 
-def policed(case: Case, project: Project) -> Result[Outcome, Malformed]:
+@do
+def policed(case: Case, project: Project) -> Steps[Outcome, Malformed]:
     configured = typescript.OXLINT in project
     failed = rejected(case, project) if configured else None
     if failed is not None:
-        return Ok(failed)
+        return failed
     asked = policy.Policy(
         configuration=typescript.STANDARD_POLICY.configuration,
         standards=STANDARDS.as_posix(),
         files=posix_paths(project),
         resolved=RESOLVED if configured else FrozenOrderedDict(),
     )
-    found = FrozenOrderedDict(
-        (path, text)
+
+    @do
+    def entry(path: str) -> Steps[tuple[str, str] | None, Malformed]:
+        found = yield from shared_text(case, project, path)
+        return (path, found) if found is not None else None
+
+    contents = yield from collected(
+        entry(path)
         for path in policy.paths(asked, exceptions=excepted(project))
-        if (text := shared_text(case, project, path)) is not None
     )
-    return policy_judged(
-        asked,
-        standard=typescript.STANDARD_POLICY,
-        decoders=typescript.DECODERS,
-        found=found,
+    found = FrozenOrderedDict(item for item in contents if item is not None)
+    return (
+        yield from policy_judged(
+            asked,
+            standard=typescript.STANDARD_POLICY,
+            decoders=typescript.DECODERS,
+            found=found,
+        )
     )
 
 

@@ -26,7 +26,6 @@ from checks.plan.declaration import (
     Invocation,
     MergedStreams,
     PerDefinition,
-    UnreadableError,
     Whole,
 )
 from checks.plan.end_to_end import E2E_RUNS
@@ -902,6 +901,11 @@ def test_lint_uses_the_clippy_config_the_project_keeps(cargo: Cargo) -> None:
     verdict = cargo.ran("lint")
     assert isinstance(verdict.status, Failed)
     assert cargo.log("lint").startswith("lint: ")
+    _ = (cargo.root / "clippy.toml").write_bytes(b"msrv = \xff")
+    corrupt = cargo.ran("lint")
+    assert isinstance(corrupt.status, Failed)
+    assert "clippy.toml is not UTF-8" in cargo.log("lint")
+    assert "at byte 7" in cargo.log("lint")
 
 
 def core_folder(project: Path) -> Path:
@@ -1350,8 +1354,14 @@ def test_a_flaky_exception_no_test_needed_fails_the_tests(
     _ = replace(wobbly, nextest=100).ran("test", ("core",))
     assert "nextest list" not in wobbly.last_call()
     _ = (wobbly.root / "exceptions.toml").write_bytes(b"\xff")
-    with pytest.raises(UnreadableError):
-        _ = wobbly.ran("test", ("core",))
+    unreadable = wobbly.ran("test", ("core",))
+    assert unreadable == Verdict(
+        status=Failed(
+            reason=Reason(
+                text="exceptions.toml is not UTF-8: invalid start byte at byte 0"
+            )
+        ),
+    )
 
 
 MISSED_FILE: Final = "app/src/main.rs"

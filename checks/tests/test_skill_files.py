@@ -211,7 +211,7 @@ def generate(
         str(root),
         standards=str(tmp_path / "home"),
         loaders=loaders(tmp_path, formatter=formatter),
-        exceptions=exceptions_at(str(root)),
+        exceptions=ok(exceptions_at(str(root))),
         paths=FrozenList(),
     )
     _ = skills.written(str(root), wanted=wanted(found, root=root))
@@ -280,7 +280,7 @@ def test_a_project_without_parts_wants_no_skills(tmp_path: Path) -> None:
         str(root),
         standards=str(tmp_path),
         loaders=loaders(tmp_path),
-        exceptions=exceptions_at(str(root)),
+        exceptions=ok(exceptions_at(str(root))),
         paths=FrozenList(),
     )
     assert wanted(found, root=root) == FrozenOrderedDict()
@@ -320,7 +320,7 @@ def test_the_skill_lists_the_project_rules_of_an_enabled_language(
         str(project),
         standards=str(tmp_path / "home"),
         loaders=loaders(tmp_path),
-        exceptions=exceptions_at(str(project)),
+        exceptions=ok(exceptions_at(str(project))),
         paths=FrozenList(rules),
     )
     written = wanted(found, root=project).get(PurePosixPath(SKILL_MD), "")
@@ -352,7 +352,7 @@ def test_the_skills_are_written_as_the_language_formatter_shapes_them(
         str(project),
         standards=str(tmp_path / "home"),
         loaders=known,
-        exceptions=exceptions_at(str(project)),
+        exceptions=ok(exceptions_at(str(project))),
         paths=FrozenList(),
     )
     assert (

@@ -7,7 +7,7 @@ lazy from ast import Module, expr
 lazy from collections.abc import Iterable, Iterator
 
 from checks.base.modules import ModuleName, module_name
-from checks.languages.judging import texts
+from checks.languages.judging import readable_texts
 from librarian.shell.infrastructure.python_sources import MissingTypeStubsError
 from std.collections import (
     FrozenList,
@@ -358,20 +358,28 @@ def scoped_findings(
     *,
     policy: ApiPolicy,
     probe: Probe,
-) -> Iterator[RuffViolation]:
-    return policy_findings(
-        found,
-        policy=policy,
-        root=Path(context.project),
-        sources=texts(
+) -> Result[Iterator[RuffViolation], Malformed]:
+    def scoped(
+        sources: OrderedMapping[PurePosixPath, str],
+    ) -> Iterator[RuffViolation]:
+        return policy_findings(
+            found,
+            policy=policy,
+            root=Path(context.project),
+            sources=sources,
+            probe=probe,
+        )
+
+    return (
+        readable_texts(
             context.project,
             paths=(
                 item.path
                 for item in found
                 if candidate(item, role=policy.role, probe=probe)
             ),
-        ),
-        probe=probe,
+        )
+        >> scoped
     )
 
 

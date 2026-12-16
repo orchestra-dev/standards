@@ -352,14 +352,25 @@ UNRATCHETED: Final = (
 
 
 def ratchet(shell: Shell) -> int:
-    before = parent_exceptions_at(shell.folder)
+    match parent_exceptions_at(shell.folder):
+        case Err(error):
+            complain((error.message,))
+            return 1
+        case prior:
+            before = prior.value
     if before is None:
         _ = shell.tell(UNRATCHETED)
         return 0
+    match exceptions_at(shell.folder):
+        case Err(error):
+            complain((error.message,))
+            return 1
+        case current:
+            after = current.value
     issues = FrozenList(
         ratcheted(
             before.entries,
-            after=exceptions_at(shell.folder).entries,
+            after=after.entries,
         )
     )
     complain(FrozenList(map(issue_line, issues)))
@@ -676,11 +687,17 @@ def skills_written(shell: Shell) -> int:
 
 
 def skills_pinned(shell: Shell, *, pins: Pins) -> int:
+    match exceptions_at(shell.folder):
+        case Err(error):
+            complain((f"checks skills: {error.message}",))
+            return 2
+        case found_exceptions:
+            exceptions = found_exceptions.value
     found = skills.taught(
         shell.folder,
         standards=shell.home.as_posix(),
         loaders=shell.languages,
-        exceptions=exceptions_at(shell.folder),
+        exceptions=exceptions,
         paths=FrozenList(
             entry.path.as_posix()
             for entry in project_entries(worktree(shell.folder))

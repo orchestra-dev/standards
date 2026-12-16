@@ -43,7 +43,7 @@ from std.collections import (
     OrderedSequence,
 )
 from std.record import record
-from std.result import Ok, Result
+from std.result import Err, Ok, Result
 from std.schema import Malformed
 
 from checks.base.modules import module_name
@@ -58,6 +58,7 @@ from checks.base.values import (
     Skipped,
     Verdict,
 )
+from checks.languages.judging import readable, undecoded
 from checks.languages.shared import repository_checks
 from checks.plan.declaration import (
     Check,
@@ -73,7 +74,6 @@ from checks.plan.declaration import (
     ProgramLookup,
     Timing,
     Tools,
-    UnreadableError,
     Whole,
 )
 from checks.plan.results import Logged
@@ -1295,14 +1295,18 @@ def test_a_whole_mutation_past_its_budget_can_be_retried(work: Path) -> None:
         assert not recorded(work)
 
 
-def unreadable(_: Context) -> Verdict:
-    cause = UnicodeDecodeError("utf-8", b"\xe9", 0, 1, "invalid start byte")
-    raise UnreadableError(path="app.py", cause=cause)
+def unreadable(context: Context) -> Verdict:
+    match readable(context.project, path="broken.txt"):
+        case Err(error):
+            return undecoded(context, check="read", error=error)
+        case _:
+            return Verdict(status=Passed())
 
 
 def test_a_check_that_meets_a_file_not_in_utf8_fails_naming_it(
     work: Path,
 ) -> None:
+    _ = (work / "project" / "broken.txt").write_bytes(b"\xe9")
     found = run_fake(
         work,
         fake=(
@@ -1316,7 +1320,11 @@ def test_a_check_that_meets_a_file_not_in_utf8_fails_naming_it(
     (result,) = found.of("read")
     assert result.status == "failed"
     assert result.reason is not None
-    assert result.reason.text.startswith("app.py is not UTF-8: ")
+    assert result.reason.text.startswith("broken.txt is not UTF-8: ")
+    assert result.logged is not None
+    assert read(Path(result.logged.log)).startswith(
+        "read: broken.txt is not UTF-8: "
+    )
     assert not recorded(work)
 
 

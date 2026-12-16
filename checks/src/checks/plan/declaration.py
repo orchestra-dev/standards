@@ -5,7 +5,7 @@ from typing import Final, Protocol, final, override
 lazy from collections.abc import Callable
 
 from std.collections import FrozenList, FrozenOrderedDict
-from std.record import error, record, stateful
+from std.record import record, stateful
 lazy from std.collections import OrderedSequence
 
 from checks.base.values import ScopeName
@@ -58,17 +58,6 @@ class Timing(Enum):
 type Launch = Callable[[Invocation], Finished]
 type Locate = Callable[[ProgramLookup], str | None]
 type WholeStep = Callable[[Context], Verdict]
-
-
-@final
-@error
-class UnreadableError(Exception):
-    path: str
-    cause: UnicodeDecodeError
-
-    @override
-    def __str__(self) -> str:
-        return f"{self.path} is not UTF-8: {self.cause.reason} at byte {self.cause.start}"
 
 
 class Step(Protocol):

@@ -943,6 +943,17 @@ def test_unused_reports_the_issues_in_knip_json(tools: Path) -> None:
     assert ran(given(tools), "unused", FrozenList()) == Verdict(status=Passed())
 
 
+def test_unused_reports_the_path_and_byte_of_an_invalid_knip_config(
+    tools: Path,
+) -> None:
+    write(tools, files=FrozenOrderedDict.of({"package.json": "{}\n"}))
+    _ = (tools / "knip.json").write_bytes(b'{"bad": "\xff"}')
+    verdict = ran(given(tools), "unused", FrozenList())
+    assert isinstance(verdict.status, Failed)
+    log = (tools.parent / "logs/unused.log").read_text(encoding="utf-8")
+    assert "knip.json is not UTF-8: invalid start byte at byte 9" in log
+
+
 def test_unused_fails_naming_what_knip_printed_without_a_report(
     tools: Path,
 ) -> None:

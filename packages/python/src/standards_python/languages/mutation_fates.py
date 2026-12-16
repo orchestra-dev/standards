@@ -18,7 +18,7 @@ from checks.base.mutation import (
     MutationSelection,
 )
 from checks.base.values import ScopeName, relative
-from checks.languages.judging import read, texts
+from checks.languages.judging import readable, readable_texts
 from librarian.core.digests import content_digest
 from std.codec import as_type, json
 from std.collections import (
@@ -109,7 +109,11 @@ def execution_settings(snapshot: Snapshot) -> Iterator[tuple[str, str]]:
     )
 
 
-def execution_stamp(context: Context, *, excluded: Iterable[str]) -> str:
+@do
+def execution_stamp(
+    context: Context, *, excluded: Iterable[str]
+) -> Steps[str, Malformed]:
+    version = yield from readable(context.project, path=MUTMUT_VERSION)
     settings = (
         execution_settings(taken.value)
         if isinstance(taken := context.snapshot, Ok)
@@ -123,7 +127,7 @@ def execution_stamp(context: Context, *, excluded: Iterable[str]) -> str:
     return content_digest(
         dumps((
             "mutation-fates-1",
-            read(context.project, path=MUTMUT_VERSION),
+            version,
             (*settings,),
             (*excluded,),
             (*environment,),
@@ -147,25 +151,30 @@ def decoded_changes(path: str, text: str) -> Steps[ModuleChanges, Malformed]:
     return ModuleChanges(path=PurePosixPath(path), by_key=changes)
 
 
+@final
+@record
+class MutationDecodeFailure:
+    error: Malformed
+
+
+def decode_failed(error: Malformed) -> MutationDecodeFailure:
+    return MutationDecodeFailure(error=error)
+
+
+@do
 def module_changes(
     project: str, *, modules: Iterable[str]
-) -> Result[
+) -> Steps[
     FrozenOrderedDict[PurePosixPath, FrozenOrderedDict[str, MutationChange]],
-    Malformed,
+    Malformed | MutationDecodeFailure,
 ]:
-    def by_path(
-        loaded: OrderedSequence[ModuleChanges],
-    ) -> Iterator[tuple[PurePosixPath, FrozenOrderedDict[str, MutationChange]]]:
-        return ((each.path, each.by_key) for each in loaded)
-
-    changes = texts(project, paths=map(mutant_changes, modules))
-    return (
-        collected(starmap(decoded_changes, changes.items()))
-        >> by_path
-        >> FrozenOrderedDict[
-            PurePosixPath, FrozenOrderedDict[str, MutationChange]
-        ]
+    changes = yield from readable_texts(
+        project, paths=map(mutant_changes, modules)
     )
+    loaded = yield from collected(
+        starmap(decoded_changes, changes.items())
+    ).failing_as(decode_failed)
+    return FrozenOrderedDict((each.path, each.by_key) for each in loaded)
 
 
 def mutations_prepared(project: str) -> bool:
@@ -190,16 +199,17 @@ def decoded_metadata(text: str) -> Result[MutmutMetadata, Malformed]:
     return json.decode(text) >> as_type[MutmutMetadataPayload] >> metadata
 
 
+@do
 def module_metadata(
     project: str,
     *,
     modules: Iterable[str],
-) -> OrderedMapping[str, Result[MutmutMetadata, Malformed]]:
+) -> Steps[OrderedMapping[str, Result[MutmutMetadata, Malformed]], Malformed]:
+    sources = yield from readable_texts(
+        project, paths=map(mutant_metadata, modules)
+    )
     return FrozenOrderedDict(
-        (path, decoded_metadata(text))
-        for path, text in texts(
-            project, paths=map(mutant_metadata, modules)
-        ).items()
+        (path, decoded_metadata(text)) for path, text in sources.items()
     )
 
 
@@ -283,14 +293,14 @@ def mutation_work(
     plan_mutations: PlanMutations,
     coverage: CoverageMembership,
     execution: str = "",
-) -> Steps[MutationWork, Malformed]:
+) -> Steps[MutationWork, Malformed | MutationDecodeFailure]:
     selected = FrozenList(definitions)
     modules = FrozenList(
         FrozenOrderedSet(each.path.as_posix() for each in selected)
     )
     changes = yield from module_changes(project, modules=modules)
-    metadata = module_metadata(project, modules=modules)
-    _ = yield from collected(metadata.values())
+    metadata = yield from module_metadata(project, modules=modules)
+    _ = yield from collected(metadata.values()).failing_as(decode_failed)
     known = FrozenList(
         (each, found.value)
         for each in selected
@@ -316,7 +326,8 @@ def mutation_work(
         )
         if candidate.key in identified
     )
-    external = read(project, path=MUTMUT_VERSION) == MUTMUT
+    version = yield from readable(project, path=MUTMUT_VERSION)
+    external = version == MUTMUT
     membership = verified_membership(
         identified, native=coverage.native, recorded=coverage.recorded
     )

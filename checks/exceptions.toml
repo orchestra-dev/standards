@@ -11,7 +11,6 @@ names = [
     "checks.cli.read_parts",
     "checks.cli.started_run",
     "checks.languages.judging.applied",
-    "checks.languages.judging.decoded_text",
     "checks.languages.judging.readable",
     "checks.languages.judging.told",
     "checks.languages.shared.cased",

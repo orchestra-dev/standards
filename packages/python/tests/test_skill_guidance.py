@@ -45,7 +45,7 @@ def generated(tmp_path: Path) -> str:
         loaders=FrozenOrderedDict.of({
             "python": partial(loaded, replace(LANGUAGE, formatter=None)),
         }),
-        exceptions=exceptions_at(str(tmp_path)),
+        exceptions=ok(exceptions_at(str(tmp_path))),
         paths=FrozenList(),
     )
     wanted = ok(skills.wanted(found, context=context(tmp_path)))

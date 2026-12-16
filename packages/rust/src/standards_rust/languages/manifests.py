@@ -1,5 +1,7 @@
+from functools import partial
 from pathlib import Path, PurePosixPath
 
+from checks.languages.judging import decoded_text
 from std.collections import FrozenList, FrozenOrderedSet
 from std.result import Err, Ok, Result, Steps, catching, collected, do
 from std.schema import Malformed
@@ -17,13 +19,15 @@ from standards_rust.rules.manifests import (
 lazy from standards_rust.rules.cargo import MetadataPayload
 
 
-def manifest_at(folder: Path) -> Result[CargoManifest, Malformed]:
+@do
+def manifest_at(folder: Path) -> Steps[CargoManifest, Malformed]:
     path = folder / MANIFEST
-    match decode_manifest(path.read_text(encoding="utf-8")):
-        case Err(error):
-            return Err(error.at(str(path)))
-        case found:
-            return found
+    source = yield from decoded_text(path.read_bytes(), path=path.as_posix())
+    return (
+        yield from decode_manifest(source).failing_as(
+            partial(Malformed.at, origin=path.as_posix())
+        )
+    )
 
 
 @do

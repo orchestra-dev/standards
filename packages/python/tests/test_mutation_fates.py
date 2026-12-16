@@ -16,10 +16,12 @@ from checks.plan.declaration import Definition
 from standards_testkit.helpers import ok
 from standards_testkit.worktrees import write
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
-from std.result import Ok
+from std.result import Err, Ok
+from std.schema import Malformed
 lazy from checks.base.mutation import EffectiveCoverage
 
 from standards_python.languages.mutation_fates import (
+    MUTMUT_VERSION,
     CoverageMembership,
     MutantFilterCounts,
     filter_generated,
@@ -51,6 +53,35 @@ def definition() -> Definition:
         first=1,
         last=2,
     )
+
+
+@pytest.mark.parametrize(
+    "path",
+    FrozenList((
+        "mutants/src/app.py.changes",
+        "mutants/src/app.py.meta",
+        MUTMUT_VERSION,
+    )),
+)
+def test_mutation_work_rejects_invalid_utf8_artifacts(
+    tmp_path: Path, *, path: str
+) -> None:
+    artifact = tmp_path / path
+    artifact.parent.mkdir(parents=True)
+    _ = artifact.write_bytes(b"\xff")
+
+    def unexpected(_selection: MutationSelection) -> MutationPlan:
+        pytest.fail("malformed mutation inputs must stop planning")
+
+    found = mutation_work(
+        str(tmp_path),
+        definitions=(definition(),),
+        plan_mutations=unexpected,
+        coverage=CoverageMembership(),
+    )
+    assert isinstance(found, Err)
+    assert isinstance(found.error, Malformed)
+    assert found.error.message.startswith(f"{path} is not UTF-8")
 
 
 class MembershipOrigin(Enum):
@@ -128,7 +159,7 @@ def test_work_selects_protocol_string_mutants_without_kept_fates(
     )
     assert work.selected == (stale,)
     found = reused(
-        module_metadata(str(tmp_path), modules=("src/app.py",)), work=work
+        ok(module_metadata(str(tmp_path), modules=("src/app.py",))), work=work
     )
     loaded = found.get("mutants/src/app.py.meta")
     assert loaded is not None
@@ -190,7 +221,7 @@ def test_observations_keep_confirmed_fates_and_leave_unknown_results_unrecorded(
             f"killers/{killer_filename(killed)}": node,
         }),
     )
-    metadata = module_metadata(str(tmp_path), modules=("src/app.py",))
+    metadata = ok(module_metadata(str(tmp_path), modules=("src/app.py",)))
     ran = MutmutRun(metadata=FrozenOrderedDict.of(metadata))
     assert mutation_observations(
         ran,
@@ -302,7 +333,7 @@ def test_filtered_mutants_run_no_test_and_type_kills_count_as_kills(
         )
     )
     assert work.selected == (kept,)
-    metadata = module_metadata(str(tmp_path), modules=("src/app.py",))
+    metadata = ok(module_metadata(str(tmp_path), modules=("src/app.py",)))
     scores = ok(
         judge_mutmut(
             MutmutRun(metadata=FrozenOrderedDict.of(metadata)),

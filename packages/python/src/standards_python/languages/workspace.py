@@ -4,7 +4,7 @@ from pathlib import Path, PurePosixPath
 from typing import Final
 lazy from collections.abc import Iterable, Iterator
 
-from checks.languages.judging import texts
+from checks.languages.judging import readable_texts
 from checks.plan.units import At, Config, item_path, setting_path
 from checks.runtime.git import shown
 from checks.runtime.process import invoked
@@ -259,9 +259,10 @@ def pure(
     declared = yield from pyproject_loaded(root)
     exceptions = yield from declared_exceptions(root)
     trusted = yield from trusted_cores(context)
+    sources = yield from readable_texts(root, paths=files)
     return purity.run(
         declared,
-        sources=texts(root, paths=files),
+        sources=sources,
         exceptions=exceptions,
         trusted=trusted,
     )

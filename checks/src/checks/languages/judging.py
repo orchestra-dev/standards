@@ -1,20 +1,20 @@
 from dataclasses import replace
 from functools import partial
 from pathlib import Path, PurePosixPath
-from typing import Final, Never, TypeIs
+from typing import Final, TypeIs
 lazy from collections.abc import Callable, Iterable
 
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
-from std.result import Err, Ok, Result, catching, value
+from std.result import Err, Ok, Result, Steps, catching, collected, do
 from std.schema import Malformed
 lazy from std.collections import OrderedSequence
 
 from checks.base.exceptions import EXCEPTIONS, load
 from checks.base.modules import module_name
-from checks.base.values import Outcome, Verdict
+from checks.base.values import Failed, Outcome, Reason, Verdict
 from checks.plan import end_to_end
 from checks.plan.command_checks import CHECKS_TOML
-from checks.plan.declaration import Checker, UnreadableError
+from checks.plan.declaration import Checker
 from checks.plan.end_to_end import EndToEnd
 from checks.plan.verdicts import verdict_of
 from checks.runtime.git import resolved, shown, untracked
@@ -28,82 +28,67 @@ type Judge = Callable[[], Result[Outcome, Malformed]]
 PARENT: Final = "HEAD^1"
 
 
-def readable(root: str, *, path: str) -> Result[str | None, UnreadableError]:
+def readable(root: str, *, path: str) -> Result[str | None, Malformed]:
     found = Path(root, path)
     if not found.is_file():
         return Ok(None)
+    return decoded_text(found.read_bytes(), path=path)
+
+
+def decoded_text(contents: bytes, *, path: str) -> Result[str, Malformed]:
     unreadable = partial(unreadable_at, path=path)
-    return decoded_text(found).failing_as(unreadable)
+    return utf8(contents).failing_as(unreadable)
 
 
 @catching(UnicodeDecodeError)
-def decoded_text(found: Path) -> str | None:
-    return found.read_bytes().decode().replace("\r\n", "\n")
+def utf8(contents: bytes) -> str:
+    return contents.decode().replace("\r\n", "\n")
 
 
-def unreadable_at(error: UnicodeDecodeError, *, path: str) -> UnreadableError:
-    return UnreadableError(path=path, cause=error)
+def unreadable_at(error: UnicodeDecodeError, *, path: str) -> Malformed:
+    return Malformed(
+        message=f"{path} is not UTF-8: {error.reason} at byte {error.start}"
+    )
 
 
-def raise_unreadable(error: UnreadableError) -> Result[Never, Never]:
-    raise error
-
-
-def read(root: str, *, path: str) -> str | None:
-    found = readable(root, path=path) | raise_unreadable
-    return value(found)
-
-
+@do
 def readable_texts[P: (str, PurePosixPath)](
     root: str,
     *,
     paths: Iterable[P],
-) -> Result[FrozenOrderedDict[P, str], UnreadableError]:
-    found = FrozenOrderedDict(
-        (path, readable(root, path=str(path)))
-        for path in FrozenOrderedSet(paths)
-    )
-    failed = next(
-        (loaded for loaded in found.values() if isinstance(loaded, Err)),
-        None,
-    )
-    if failed is not None:
-        return Err(failed.error)
-    return Ok(
-        FrozenOrderedDict(
-            (path, loaded.value)
-            for path, loaded in found.items()
-            if isinstance(loaded, Ok) and loaded.value is not None
-        ),
+) -> Steps[FrozenOrderedDict[P, str], Malformed]:
+    @do
+    def entry(path: P) -> Steps[tuple[P, str | None], Malformed]:
+        text = yield from readable(root, path=str(path))
+        return path, text
+
+    entries = yield from collected(map(entry, FrozenOrderedSet(paths)))
+    return FrozenOrderedDict(
+        (path, text) for path, text in entries if text is not None
     )
 
 
-def texts[P: (str, PurePosixPath)](
-    root: str,
-    *,
-    paths: Iterable[P],
-) -> FrozenOrderedDict[P, str]:
-    found = readable_texts(root, paths=paths) | raise_unreadable
-    return value(found)
-
-
-def exceptions_at(root: str) -> Exceptions:
-    text = (
-        None
-        if untracked(root, name=EXCEPTIONS)
-        else read(root, path=EXCEPTIONS)
-    )
+def loaded_exceptions(text: str | None) -> Exceptions:
     return load(decode_exceptions(text) if text is not None else None)
 
 
-def parent_exceptions_at(root: str) -> Exceptions | None:
+def exceptions_at(root: str) -> Result[Exceptions, Malformed]:
+    if untracked(root, name=EXCEPTIONS):
+        return Ok(load(None))
+    return readable(root, path=EXCEPTIONS) >> loaded_exceptions
+
+
+def parent_exceptions_at(root: str) -> Result[Exceptions | None, Malformed]:
     if resolved(root, revision=PARENT) is None:
-        return None
-    text = shown(root, revision=PARENT, path=EXCEPTIONS)
-    return load(decode_exceptions(text.decode()) if text is not None else None)
+        return Ok(None)
+    contents = shown(root, revision=PARENT, path=EXCEPTIONS)
+    if contents is None:
+        return Ok(load(None))
+    return decoded_text(contents, path=EXCEPTIONS) >> loaded_exceptions
 
 
-def end_to_end_at(context: Context) -> EndToEnd:
+@do
+def end_to_end_at(context: Context) -> Steps[EndToEnd, Malformed]:
     match context.snapshot:
         case Err():
             return EndToEnd(suites=FrozenList(), problems=FrozenList())
@@ -112,7 +97,7 @@ def end_to_end_at(context: Context) -> EndToEnd:
     text = (
         None
         if untracked(taken.root, name=CHECKS_TOML)
-        else read(taken.root, path=CHECKS_TOML)
+        else (yield from readable(taken.root, path=CHECKS_TOML))
     )
     loaded = end_to_end.load(
         decode_checks(text) if text is not None else None,
@@ -136,7 +121,7 @@ def told(context: Context, *, check: str, outcome: Outcome) -> Verdict:
 
 
 def undecoded(context: Context, *, check: str, error: Malformed) -> Verdict:
-    return told(
+    verdict = told(
         context,
         check=check,
         outcome=Outcome(
@@ -144,6 +129,7 @@ def undecoded(context: Context, *, check: str, error: Malformed) -> Verdict:
             status=1,
         ),
     )
+    return replace(verdict, status=Failed(reason=Reason(text=error.message)))
 
 
 def applied(context: Context, *, check: str, judge: Judge) -> Outcome | Verdict:

@@ -91,6 +91,11 @@ def test_an_unreadable_manifest_is_malformed(tmp_path: Path) -> None:
     found = described(str(tmp_path), environment=EMPTY_MAPPING)
     assert isinstance(found, Err)
     assert "names no package" in found.error.message
+    _ = (tmp_path / "Cargo.toml").write_bytes(b"[package]\n\xff")
+    corrupt = described(str(tmp_path), environment=EMPTY_MAPPING)
+    assert isinstance(corrupt, Err)
+    assert f"{tmp_path / 'Cargo.toml'} is not UTF-8" in corrupt.error.message
+    assert "at byte 10" in corrupt.error.message
 
 
 def test_a_lone_package_is_its_own_workspace_with_its_targets(

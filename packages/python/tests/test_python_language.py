@@ -30,23 +30,6 @@ from checks.plan.verdicts import NOT_STARTED
 from checks.runtime.git import worktree
 from checks.runtime.package import languages
 from checks.runtime.process import SUBPROCESSES
-from standards_testkit import shells, verdicts
-from standards_testkit.helpers import PINS, STANDARDS, decode_json, entry, ok
-from standards_testkit.shells import Faked, committed, context, log
-from standards_testkit.worktrees import repository, track, write
-from std.codec import json
-from std.collections import (
-    FrozenList,
-    FrozenOrderedDict,
-    FrozenOrderedSet,
-    OrderedSequence,
-    OrderedSet,
-)
-from std.record import record
-from std.result import Ok
-lazy from checks.plan.declaration import Check
-lazy from std.collections import OrderedMapping
-
 from standards_python.languages import units
 from standards_python.languages.python import (
     HOME,
@@ -64,6 +47,22 @@ from standards_python.languages.python import (
 )
 from standards_python.rules.drift import PYTHON_STANDARD
 from standards_python.rules.tool_config import RUFF_EXCLUDED
+from standards_testkit import shells, verdicts
+from standards_testkit.helpers import PINS, STANDARDS, decode_json, entry, ok
+from standards_testkit.shells import Faked, committed, context, log
+from standards_testkit.worktrees import repository, track, write
+from std.codec import json
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    FrozenOrderedSet,
+    OrderedSequence,
+    OrderedSet,
+)
+from std.record import record
+from std.result import Ok
+lazy from checks.plan.declaration import Check
+lazy from std.collections import OrderedMapping
 
 JUNIT_AT: Final = "--junitxml="
 CONTRACT: Final = (
@@ -740,8 +739,11 @@ def test_lint_fails_when_ruff_cannot_run(root: Path) -> None:
     write(root, files=FrozenOrderedDict.of({"a.py": ""}))
     assert ran(faked(root, Fake(status=2)), "lint") == Verdict(status=Failed())
     given = faked(root, Fake(probed="not json"))
-    assert ran(given, "lint") == Verdict(status=Failed())
-    assert log(given, check="lint").startswith("lint: ")
+    malformed = ran(given, "lint")
+    assert isinstance(malformed.status, Failed)
+    assert malformed.status.reason is not None
+    assert "Invalid JSON" in malformed.status.reason.text
+    assert log(given, check="lint").startswith("lint: Invalid JSON")
     assert ran(faked(root, Fake(missing=MISSING)), "lint") == NO_UVX
 
 
@@ -836,6 +838,25 @@ def test_the_python_rules_run_in_process_and_report_findings(
     assert ran(given, "structure") == Verdict(status=Passed())
 
 
+@pytest.mark.parametrize("path", ("src/a.py", "exceptions.toml"))
+def test_symbol_rules_reports_the_path_and_offset_of_unreadable_input(
+    root: Path, path: str
+) -> None:
+    write(
+        root,
+        files=FrozenOrderedDict.of({"src/a.py": "", "pyproject.toml": ""}),
+    )
+    invalid = root / path
+    _ = invalid.write_bytes(b"# \xff\n")
+    track(invalid)
+    given = context(root)
+    result = ran(given, "symbol-rules")
+
+    assert isinstance(result.status, Failed)
+    assert path + " is not UTF-8:" in log(given, check="symbol-rules")
+    assert "at byte 2" in log(given, check="symbol-rules")
+
+
 def test_the_companion_skips_the_rules_that_point_to_it(root: Path) -> None:
     write(root, files=FrozenOrderedDict.of({"src/a.py": "x = {1}\n"}))
     assert isinstance(ran(context(root), "immutability").status, Failed)
@@ -913,7 +934,13 @@ def test_purity_trusts_the_core_a_git_dependency_declares(root: Path) -> None:
     write(
         root, files=FrozenOrderedDict.of({"uv.lock": LOCKED.format("0" * 40)})
     )
-    assert ran(given, "purity") == Verdict(status=Failed())
+    missing = ran(given, "purity")
+    assert isinstance(missing.status, Failed)
+    assert missing.status.reason is not None
+    assert (
+        "git dependency `lib`: no pyproject.toml at 0000"
+        in missing.status.reason.text
+    )
     assert "git dependency `lib`: no pyproject.toml at 0000" in log(
         given,
         check="purity",
@@ -1277,7 +1304,10 @@ def test_test_fails_when_the_junit_report_cannot_be_read(root: Path) -> None:
     )
     fake = Fake(report="<testsuites>", test_status=2)
     given = faked(root, fake)
-    assert ran(given, "test") == Verdict(status=Failed())
+    malformed = ran(given, "test")
+    assert isinstance(malformed.status, Failed)
+    assert malformed.status.reason is not None
+    assert "Invalid XML" in malformed.status.reason.text
     assert "test: Invalid XML" in log(given, check="test")
     unreported = faked(root, replace(fake, report=None))
     assert ran(unreported, "test") == Verdict(status=Failed())
@@ -1392,6 +1422,25 @@ def mutation_ran(given: Context, *definitions: Definition) -> Verdict:
         given=given,
         definitions=definitions,
     )
+
+
+def test_mutation_reports_an_unreadable_generation_marker(root: Path) -> None:
+    write(
+        root,
+        files=FrozenOrderedDict.of({
+            "uv.lock": "",
+            "src/app/core.py": "",
+            "mutants/checks-run": "",
+        }),
+    )
+    _ = (root / "mutants/checks-run").write_bytes(b"# \xff\n")
+    given = faked(root, Fake())
+    result = mutation_ran(given, definition("src/app/core.py", "f"))
+
+    assert isinstance(result.status, Failed)
+    diagnostic = log(given, check="mutation")
+    assert "mutants/checks-run is not UTF-8:" in diagnostic
+    assert "at byte 2" in diagnostic
 
 
 def test_mutation_runs_only_the_mutants_of_the_functions_it_is_given(

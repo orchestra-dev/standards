@@ -29,11 +29,10 @@ from checks.plan.declaration import (
     Context,
     Finished,
     Invocation,
-    UnreadableError,
     Whole,
 )
 from checks.plan.parts import UNFIT_SPECS
-from checks.plan.units import PART
+from checks.plan.units import PART, ProjectedPart
 from checks.plan.verdicts import NOT_STARTED
 from checks.runtime.git import worktree
 lazy from checks.plan.declaration import Check
@@ -263,9 +262,12 @@ def test_workflows_fails_when_actionlint_fails_without_findings(
 
 def test_workflows_reports_invalid_actionlint_output(uvx: Path) -> None:
     given = linting(uvx, "not json\n")
-    assert ran(workflow(given), given=given) == Verdict(status=Failed())
+    result = ran(workflow(given), given=given)
+    assert isinstance(result.status, Failed)
+    assert result.status.reason is not None
+    assert "Invalid JSON" in result.status.reason.text
     *_, last = log(given, check="workflows").splitlines()
-    assert last.startswith("workflows: ")
+    assert last == f"workflows: {result.status.reason.text}"
 
 
 def test_workflows_fails_naming_the_tool_it_could_not_fetch(uvx: Path) -> None:
@@ -396,6 +398,25 @@ def test_glossary_reports_a_term_the_glossary_avoids(root: Path) -> None:
         status=Passed(),
     )
     assert log(given, check="doc-links") == PASSED
+
+
+def test_unreadable_document_has_no_digest_and_fails_the_check(
+    root: Path,
+) -> None:
+    _ = (root / "README.md").write_bytes(b"# \xff\n")
+    tracked(root)
+    given = context(root)
+    check = repository_check("doc-links", given)
+    grain = check.units.grain
+    assert isinstance(grain, ProjectedPart)
+    assert grain.digest() is None
+    result = ran(check, given=given)
+    assert isinstance(result.status, Failed)
+    assert result.status.reason is not None
+    assert result.status.reason.text.startswith("README.md is not UTF-8: ")
+    assert log(given, check="doc-links") == (
+        f"doc-links: {result.status.reason.text}\n"
+    )
 
 
 def test_the_document_and_mode_checks_name_why_they_need_a_git_worktree(
@@ -553,11 +574,13 @@ def test_mode_reports_exceptions_that_are_not_utf8(root: Path) -> None:
     _ = (root / "exceptions.toml").write_bytes(b"# \xe9\n")
     tracked(root)
     given = context(root / "part")
-    with pytest.raises(
-        UnreadableError,
-        match=r"^exceptions\.toml is not UTF-8: ",
-    ):
-        _ = ran(repository_check("mode", given), given=given)
+    result = ran(repository_check("mode", given), given=given)
+    assert isinstance(result.status, Failed)
+    assert result.status.reason is not None
+    assert result.status.reason.text.startswith(
+        "exceptions.toml is not UTF-8: "
+    )
+    assert log(given, check="mode") == f"mode: {result.status.reason.text}\n"
 
 
 def test_duplication_runs_over_the_whole_project(root: Path) -> None:
@@ -647,7 +670,7 @@ def test_a_malformed_record_fails_the_check_with_its_message(
         given,
         check="lint",
         judge=malformed,
-    ) == Verdict(status=Failed())
+    ) == Verdict(status=Failed(reason=Reason(text="a.json: bad")))
     assert log(given, check="lint") == "lint: a.json: bad\n"
 
 
@@ -912,11 +935,13 @@ def test_parts_fails_on_a_part_it_cannot_read(root: Path) -> None:
     tracked(root)
     (root.parent / "broken").mkdir()
     broken = context(root, logs=root.parent / "broken")
-    with pytest.raises(
-        UnreadableError,
-        match=r"^exceptions\.toml is not UTF-8",
-    ):
-        _ = ran(repository_check("parts", broken), given=broken)
+    result = ran(repository_check("parts", broken), given=broken)
+    assert isinstance(result.status, Failed)
+    assert result.status.reason is not None
+    assert result.status.reason.text.startswith(
+        "exceptions.toml is not UTF-8: "
+    )
+    assert log(broken, check="parts") == f"parts: {result.status.reason.text}\n"
 
 
 def test_parts_names_why_it_needs_a_git_worktree(root: Path) -> None:

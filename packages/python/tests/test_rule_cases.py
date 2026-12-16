@@ -10,7 +10,7 @@ from checks.base.git_index import File, matching
 from checks.base.modules import module_name
 from checks.base.sides import language_of
 from checks.base.values import Outcome
-from checks.languages.judging import read
+from checks.languages.judging import readable
 from checks.languages.shared import STEP_FILES, declared_coverage, policy_judged
 from checks.plan.command_checks import CHECKS_TOML
 from checks.plan.declaration import Finished
@@ -186,7 +186,7 @@ def linted(case: Case, project: Project) -> Outcome:
 
 def shared_text(project: Project, path: str) -> str | None:
     if PurePosixPath(path).is_absolute():
-        return read("/", path=path)
+        return ok(readable("/", path=path))
     return project.get(path)
 
 
