@@ -1,5 +1,6 @@
 import re
 from typing import Final
+lazy from collections.abc import Iterable
 
 from checks.base.catalog import RULE_FAMILY, Family, Rule, catalog
 from checks.base.exceptions import (
@@ -13,7 +14,7 @@ from checks.base.exceptions import (
 )
 from checks.base.globs import declared_globs
 from checks.base.sides import Files
-from std.collections import FrozenList, FrozenOrderedSet, Membership
+from std.collections import FrozenList, FrozenOrderedSet
 
 GUARDED_VENDOR_CALLS: Final = "guarded-vendor-calls"
 CLI_MAIN: Final = RuleId("cli-main")
@@ -63,7 +64,7 @@ PYTHON_CODE: Final = Files(
 )
 
 
-def python_rule_is_known(rule: str, *, defined: Membership[RuleKey]) -> bool:
+def python_rule_is_known(rule: str, *, defined: Iterable[RuleKey]) -> bool:
     match read_python_key(rule):
         case StructureKey(code=code):
             return code in STRUCTURE_CODES

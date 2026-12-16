@@ -5,12 +5,7 @@ from re import Match
 from typing import Final, final, override
 lazy from collections.abc import Iterable, Iterator
 
-from std.collections import (
-    FrozenList,
-    FrozenOrderedDict,
-    FrozenOrderedSet,
-    ReadableMapping,
-)
+from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.record import stateful
 from std.result import Ok
 lazy from std.collections import OrderedMapping
@@ -105,7 +100,7 @@ def asked(
     *,
     standards: str,
     files: Iterable[str],
-    resolved: ReadableMapping[str, str] | None,
+    resolved: OrderedMapping[str, str] | None,
     taken: git_index.Taken,
 ) -> Policy:
     return Policy(
@@ -128,7 +123,7 @@ def shared_path(policy: Policy, *, path: str) -> str:
 def snapshot_of(
     policy: Policy,
     *,
-    texts: ReadableMapping[str, str],
+    texts: OrderedMapping[str, str],
     records: Records,
 ) -> Snapshot:
     project = FrozenOrderedDict(
@@ -230,7 +225,7 @@ def stale_drift(
     )
 
 
-def debug_tag_issues(sources: ReadableMapping[str, Source]) -> Iterator[Issue]:
+def debug_tag_issues(sources: OrderedMapping[str, Source]) -> Iterator[Issue]:
     yield from (
         Issue(
             location=f"{file}:{line}",
@@ -275,7 +270,7 @@ def found_in(issue: Issue) -> values.Finding:
 
 
 def exceptions_of(
-    texts: ReadableMapping[str, str], *, records: Records
+    texts: OrderedMapping[str, str], *, records: Records
 ) -> Exceptions:
     return load(
         recorded(
@@ -289,7 +284,7 @@ def exceptions_of(
 def wanted(
     policy: Policy,
     *,
-    texts: ReadableMapping[str, str],
+    texts: OrderedMapping[str, str],
     records: Records,
     configured: Iterable[Wanted],
 ) -> FrozenList[Wanted]:
@@ -318,7 +313,7 @@ class Judged:
 def run(
     policy: Policy,
     *,
-    texts: ReadableMapping[str, str],
+    texts: OrderedMapping[str, str],
     records: Records,
     judged: Judged,
 ) -> Outcome:

@@ -29,8 +29,8 @@ from std.collections import (
     FrozenList,
     FrozenOrderedDict,
     FrozenOrderedSet,
-    Membership,
-    ReadableMapping,
+    OrderedMapping,
+    OrderedSet,
 )
 lazy from checks.base.values import Outcome
 lazy from librarian.core.symbol_kinds import SymbolKinds
@@ -91,6 +91,9 @@ class RecordForm(Enum):
     TYPED_DICT = "typed-dict"
     NAMED_TUPLE = "named-tuple"
     MODEL = "model"
+
+
+NO_EXCLUSIONS: Final = FrozenOrderedSet[RecordForm]()
 
 
 def type_name(node: expr, *, kinds: SymbolKinds) -> str | None:
@@ -162,7 +165,7 @@ def record_kind(
     *,
     kinds: SymbolKinds,
     file: PurePath,
-    classes: ReadableMapping[tuple[int, int], ClassDef],
+    classes: OrderedMapping[tuple[int, int], ClassDef],
 ) -> RecordForm | None:
     if any(decorator(item, kinds=kinds) for item in node.decorator_list):
         return RecordForm.RECORD
@@ -186,7 +189,7 @@ def base_record(
     *,
     kinds: SymbolKinds,
     file: PurePath,
-    classes: ReadableMapping[tuple[int, int], ClassDef],
+    classes: OrderedMapping[tuple[int, int], ClassDef],
 ) -> RecordForm | None:
     origin = base.value if isinstance(base, Subscript) else base
     if found := type_record(origin, kinds=kinds):
@@ -253,8 +256,8 @@ def field_annotations(
     *,
     kinds: SymbolKinds,
     file: PurePath,
-    classes: ReadableMapping[tuple[int, int], ClassDef],
-    excluded: Membership[RecordForm],
+    classes: OrderedMapping[tuple[int, int], ClassDef],
+    excluded: OrderedSet[RecordForm],
 ) -> Iterator[tuple[AnnAssign | expr, expr]]:
     match node:
         case ClassDef() if (
@@ -277,7 +280,7 @@ def parameter_findings(
     node: FunctionDef | AsyncFunctionDef,
     *,
     kinds: SymbolKinds,
-    bound: Membership[tuple[int, int]],
+    bound: OrderedSet[tuple[int, int]],
 ) -> Iterator[Finding]:
     data = pipeline_input(node) if location(node) in bound else None
     for parameter in parameters(node.args):
@@ -305,7 +308,7 @@ def findings(
     *,
     kinds: SymbolKinds,
     file: PurePath,
-    excluded: Membership[RecordForm] = (),
+    excluded: OrderedSet[RecordForm] = NO_EXCLUSIONS,
 ) -> Iterator[Finding]:
     bound = bound_steps(tree, kinds=kinds, file=file)
     classes = FrozenOrderedDict(
@@ -339,7 +342,7 @@ def file_findings(
     path: str,
     text: str,
     index: IndexSymbols,
-    excluded: Membership[RecordForm],
+    excluded: OrderedSet[RecordForm],
 ) -> Iterator[Finding]:
     tree = python_syntax(text)
     if tree is None:
@@ -363,8 +366,8 @@ def file_findings(
 def run(
     root: PurePath,
     *,
-    sources: ReadableMapping[str, str],
-    shell: Membership[str],
+    sources: OrderedMapping[str, str],
+    shell: OrderedSet[str],
     exceptions: Exceptions,
     index: IndexSymbols,
 ) -> Outcome:
@@ -379,9 +382,9 @@ def run(
                         path=path,
                         text=text,
                         index=index,
-                        excluded=(RecordForm.TYPED_DICT,)
+                        excluded=FrozenOrderedSet((RecordForm.TYPED_DICT,))
                         if path in shell
-                        else (),
+                        else NO_EXCLUSIONS,
                     )
                 ),
             )

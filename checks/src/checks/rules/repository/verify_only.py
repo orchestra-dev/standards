@@ -4,8 +4,9 @@ from re import Pattern
 from typing import Final, final
 lazy from collections.abc import Iterable, Iterator
 
-from std.collections import FrozenList, ReadableMapping
+from std.collections import FrozenList
 from std.record import record
+lazy from std.collections import OrderedMapping
 
 from checks.rules.repository.run_steps import LiteralCondition
 lazy from checks.rules.repository.run_steps import Workflow, WorkflowJob
@@ -101,7 +102,7 @@ class StepFinding:
     line: str
 
 
-def findings(files: ReadableMapping[str, Workflow]) -> FrozenList[StepFinding]:
+def findings(files: OrderedMapping[str, Workflow]) -> FrozenList[StepFinding]:
     return FrozenList((
         *(
             StepFinding(rule=RULE, path=PurePosixPath(path), line=found)

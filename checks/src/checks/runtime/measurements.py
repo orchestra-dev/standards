@@ -6,9 +6,9 @@ from time import time_ns
 from std.collections import FrozenList, FrozenOrderedDict
 from std.result import Ok
 from std.telemetry import TELEMETRY
+lazy from std.codec import json
 lazy from std.collections import OrderedMapping
 lazy from std.result import Result
-lazy from std.schema import JsonValue
 
 from checks.runtime.git import origin_of, top
 lazy from checks.base.git_index import GitFailure
@@ -38,12 +38,12 @@ def resource(
 
 def point(
     count: int, *, attributes: OrderedMapping[str, str], at: int
-) -> JsonValue:
-    return FrozenOrderedDict[str, JsonValue].of({
+) -> json.Value:
+    return FrozenOrderedDict[str, json.Value].of({
         "asInt": str(count),
         "timeUnixNano": str(at),
         "attributes": FrozenList(
-            FrozenOrderedDict[str, JsonValue].of({
+            FrozenOrderedDict[str, json.Value].of({
                 "key": name,
                 "value": FrozenOrderedDict.of({"stringValue": value}),
             })
@@ -72,7 +72,7 @@ def write(
         for function, count in survivors.items()
     )
     gauge = FrozenOrderedDict.of({"dataPoints": points})
-    metric = FrozenOrderedDict[str, JsonValue].of({
+    metric = FrozenOrderedDict[str, json.Value].of({
         "name": "mutation.survivors",
         "gauge": gauge,
     })

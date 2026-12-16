@@ -59,8 +59,7 @@ from std.collections import (
     FrozenList,
     FrozenOrderedDict,
     FrozenOrderedSet,
-    ReadableMapping,
-    ReadableSequence,
+    OrderedSequence,
 )
 from std.result import Err, Ok, Result, catching, collected
 from std.schema import Malformed
@@ -304,7 +303,7 @@ def toolchain(context: Context) -> str:
 def environment(
     context: Context,
     *,
-    extra: ReadableMapping[str, str] = NO_EXTRA,
+    extra: OrderedMapping[str, str] = NO_EXTRA,
 ) -> FrozenOrderedDict[str, str]:
     current = context.environment
     if (
@@ -436,7 +435,7 @@ def credited(
     context: Context,
     *,
     check: str,
-    selected: ReadableSequence[str],
+    selected: OrderedSequence[str],
     checked: Verdict | None = None,
     undocumented: Iterable[str] = (),
 ) -> FrozenList[str]:
@@ -467,7 +466,7 @@ CLIPPY_UNRUN: Final = Reason(text="Clippy could not verify this crate")
 def lint_unrun(
     context: Context,
     *,
-    records: ReadableSequence[Artifact | CompilerMessage],
+    records: OrderedSequence[Artifact | CompilerMessage],
     checked: Verdict,
 ) -> Iterator[tuple[str, Reason]]:
     snapshot = context.snapshot
@@ -494,7 +493,7 @@ def lint_unrun(
     )
 
 
-def linted(context: Context, *, selected: ReadableSequence[str]) -> Verdict:
+def linted(context: Context, *, selected: OrderedSequence[str]) -> Verdict:
     folder = Path(context.logs, "lint")
     report = Path(context.logs, "lint.jsonl")
     flags = lints(context)
@@ -554,7 +553,7 @@ def outcome_of(
     *,
     check: str,
     checked: Verdict,
-    selected: ReadableSequence[str],
+    selected: OrderedSequence[str],
     completed: RunCompletion,
 ) -> Verdict:
     if completed is RunCompletion.COMPLETE and isinstance(
@@ -574,7 +573,7 @@ def batch_failed(
     *,
     check: str,
     checked: Verdict,
-    selected: ReadableSequence[str],
+    selected: OrderedSequence[str],
     undocumented: Iterable[str] = (),
 ) -> Verdict:
     return Verdict(
@@ -604,7 +603,7 @@ def cored(
     context: Context,
     *,
     libraries: Iterable[str],
-    selected: ReadableSequence[str],
+    selected: OrderedSequence[str],
 ) -> Verdict:
     checkout = sha256(Path(context.project).resolve().as_posix().encode())
     folder = cache_root(context.environment) / "clippy" / checkout / "core"
@@ -670,7 +669,7 @@ def core_outcome(
     context: Context,
     *,
     messages: Path,
-    tracked: ReadableSequence[str],
+    tracked: OrderedSequence[str],
     completed: RunCompletion,
 ) -> Result[Outcome, Malformed]:
     root = context.project
@@ -701,7 +700,7 @@ def core_outcome(
 def api_of(
     context: Context,
     *,
-    built: ReadableSequence[str],
+    built: OrderedSequence[str],
     completed: RunCompletion,
 ) -> Result[Outcome, Malformed]:
     root = context.project
@@ -722,7 +721,7 @@ def api_of(
 def documented(
     context: Context,
     *,
-    environ: ReadableMapping[str, str],
+    environ: OrderedMapping[str, str],
     library: str,
     check: str = "api",
 ) -> int:
@@ -756,8 +755,8 @@ def documented(
 def apis(
     context: Context,
     *,
-    libraries: ReadableSequence[str],
-    selected: ReadableSequence[str],
+    libraries: OrderedSequence[str],
+    selected: OrderedSequence[str],
 ) -> Verdict:
     environ = environment(context)
     statuses = FrozenOrderedDict(
@@ -891,7 +890,7 @@ def nextested(
     context: Context,
     *,
     check: str,
-    selected: ReadableSequence[str],
+    selected: OrderedSequence[str],
 ) -> Verdict:
     absent = installed(context, TESTER)
     if absent is not None:
@@ -1045,7 +1044,7 @@ def mutants_run(
     )
 
 
-def mutated(context: Context, *, selected: ReadableSequence[str]) -> Verdict:
+def mutated(context: Context, *, selected: OrderedSequence[str]) -> Verdict:
     absent = installed(context, MUTANTS, TESTER)
     if absent is not None:
         return absent
@@ -1072,7 +1071,7 @@ def analyzer_of(context: Context) -> Iterator[str]:
     )
 
 
-def indexed(context: Context, *, libraries: ReadableSequence[str]) -> int:
+def indexed(context: Context, *, libraries: OrderedSequence[str]) -> int:
     if not libraries:
         return 0
     settings = Path(context.logs, "rust-analyzer.json")
@@ -1218,8 +1217,8 @@ class LibraryStep(Protocol):
         context: Context,
         /,
         *,
-        libraries: ReadableSequence[str],
-        selected: ReadableSequence[str],
+        libraries: OrderedSequence[str],
+        selected: OrderedSequence[str],
     ) -> Verdict: ...
 
 
@@ -1258,7 +1257,7 @@ def rule_check(
 
 
 def core_scan(
-    context: Context, *, files: ReadableSequence[str]
+    context: Context, *, files: OrderedSequence[str]
 ) -> Scan | Verdict:
     metadata = metadata_of(context)
     if isinstance(metadata, Err):
@@ -1464,7 +1463,7 @@ def cargo_check(
     check: Check,
     *,
     names: OrderedSet[str],
-    configured: ReadableSequence[str],
+    configured: OrderedSequence[str],
 ) -> Check:
     return (
         replace(check, shipped=FrozenList((*check.shipped, *configured)))

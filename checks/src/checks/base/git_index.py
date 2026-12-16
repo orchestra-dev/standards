@@ -4,7 +4,7 @@ from pathlib import PurePosixPath
 from typing import final
 lazy from collections.abc import Iterable, Iterator
 
-from std.collections import FrozenList, FrozenOrderedSet, ReadableSequence
+from std.collections import FrozenList, FrozenOrderedSet
 from std.record import record
 from std.result import Ok, Result
 
@@ -89,15 +89,16 @@ def project_entries(taken: Taken) -> FrozenList[Entry]:
     )
 
 
-def matching(
-    paths: Iterable[str], *, globs: ReadableSequence[str]
-) -> Iterator[str]:
+def matching(paths: Iterable[str], *, globs: Iterable[str]) -> Iterator[str]:
+    patterns = FrozenList(globs)
     return (
-        path for path in paths if any(fnmatchcase(path, glob) for glob in globs)
+        path
+        for path in paths
+        if any(fnmatchcase(path, glob) for glob in patterns)
     )
 
 
-def listed(taken: Taken, *, globs: ReadableSequence[str]) -> FrozenList[str]:
+def listed(taken: Taken, *, globs: Iterable[str]) -> FrozenList[str]:
     return FrozenList(
         matching(
             FrozenList(

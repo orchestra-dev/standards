@@ -1,18 +1,17 @@
 from json import dumps
 from typing import Final
+lazy from collections.abc import Iterable
 
 import pytest
-from checks.base.schema import EMPTY_MAPPING
+from checks.base.schema import EMPTY_MAPPING, FrozenJsonValue
 from standards_testkit.fixes import assert_findings_name_the_fix
 from standards_testkit.helpers import entry, load
 from std.collections import (
     FrozenList,
     FrozenOrderedDict,
-    ReadableMapping,
-    ReadableSequence,
+    OrderedMapping,
 )
 from std.result import Ok
-from std.schema import FrozenJsonValue
 
 from standards_rust.languages.payloads import effects
 from standards_rust.rules.api import documents
@@ -83,7 +82,7 @@ def dyn(*traits: str) -> object:
     })
 
 
-def generics(*params: object, where: ReadableSequence[object] = ()) -> object:
+def generics(*params: object, where: Iterable[object] = ()) -> object:
     return FrozenOrderedDict.of({
         "params": FrozenList(params),
         "where_predicates": FrozenList(where),
@@ -109,7 +108,7 @@ def span(line: int, filename: str = "core/src/lib.rs") -> object:
 def function(
     name: str,
     at: object,
-    inputs: ReadableSequence[object] = (),
+    inputs: Iterable[object] = (),
     types: object = None,
     *,
     kind: FunctionKind = FunctionKind.SYNC,
@@ -144,7 +143,7 @@ def item(name: str | None, line: int, **inner: object) -> object:
 
 def implementation(
     line: int,
-    items: ReadableSequence[str] = (),
+    items: Iterable[str] = (),
     **details: object,
 ) -> object:
     return item(
@@ -158,7 +157,7 @@ def implementation(
     )
 
 
-def document(index: ReadableMapping[str, object], version: int = 61) -> str:
+def document[V](index: OrderedMapping[str, V], version: int = 61) -> str:
     return dumps(
         FrozenOrderedDict.of({
             "format_version": version,
@@ -213,8 +212,8 @@ METADATA: Final = dumps(
 DOC: Final = "C:/work/target/doc/demo_core.json"
 
 
-def check(
-    index: ReadableMapping[str, object],
+def check[V](
+    index: OrderedMapping[str, V],
     exceptions: str = "",
     version: int = 61,
     *,

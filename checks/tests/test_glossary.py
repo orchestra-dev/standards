@@ -1,15 +1,14 @@
 from pathlib import PurePosixPath
 from typing import Final
+lazy from collections.abc import Iterable
 
 import pytest
 from markdown_it import MarkdownIt
 from std.collections import (
     FrozenList,
     FrozenOrderedDict,
-    ReadableMapping,
-    ReadableSequence,
+    OrderedMapping,
 )
-lazy from std.collections import OrderedMapping
 
 from checks.rules.docs.doc_links import scope_of
 from checks.rules.docs.glossary import documents, markdown_parts, run
@@ -37,7 +36,7 @@ COMMAND: Final = "docs/"
 
 
 def keyed(
-    texts: ReadableMapping[str, str],
+    texts: OrderedMapping[str, str],
 ) -> OrderedMapping[PurePosixPath, str]:
     return FrozenOrderedDict(
         (PurePosixPath(path), text) for path, text in texts.items()
@@ -46,16 +45,14 @@ def keyed(
 
 def checked(
     prefix: str,
-    texts: ReadableMapping[str, str],
+    texts: OrderedMapping[str, str],
     *,
-    files: ReadableSequence[str] = FILES,
+    files: Iterable[str] = FILES,
 ) -> Outcome:
     return run(scope_of(files, prefix=prefix), texts=keyed(texts))
 
 
-def inputs(
-    markdown: str = "", svg: str = "<svg/>"
-) -> ReadableMapping[str, str]:
+def inputs(markdown: str = "", svg: str = "<svg/>") -> OrderedMapping[str, str]:
     return FrozenOrderedDict.of({
         "GLOSSARY.md": GLOSSARY,
         "docs/guide.md": markdown,
@@ -360,9 +357,9 @@ def test_docs_pass_without_a_glossary_or_without_avoided_terms() -> None:
 )
 def test_svg_labels_are_whole_text_elements(
     svg: str,
-    found: ReadableSequence[str],
+    found: Iterable[str],
 ) -> None:
-    assert checked(COMMAND, inputs(svg=svg)).lines == found
+    assert checked(COMMAND, inputs(svg=svg)).lines == FrozenList(found)
 
 
 def test_only_the_text_an_autolink_opens_is_hidden() -> None:
@@ -401,9 +398,9 @@ SVG_NAME: Final = "figure.svg"
 )
 def test_separately_positioned_tspans_end_a_word(
     svg: str,
-    found: ReadableSequence[str],
+    found: Iterable[str],
 ) -> None:
-    assert flagged(svg, name=SVG_NAME) == found
+    assert flagged(svg, name=SVG_NAME) == FrozenList(found)
 
 
 def test_svg_foreign_object_text_is_read() -> None:

@@ -2,7 +2,7 @@ from pathlib import Path
 lazy from collections.abc import Callable
 
 from checks.runtime.git import listed, repository
-from std.collections import FrozenOrderedDict, OrderedMapping, ReadableMapping
+from std.collections import FrozenOrderedDict, OrderedMapping
 from std.result import Err
 lazy from checks.base.values import Outcome
 
@@ -22,7 +22,7 @@ def example_files(example: Path) -> OrderedMapping[str, str]:
     )
 
 
-def ran[Project: ReadableMapping[str, str]](
+def ran[Project: OrderedMapping[str, str]](
     case: Case,
     *,
     project: Project,

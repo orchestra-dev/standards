@@ -2,18 +2,13 @@ from enum import Enum, auto
 from itertools import chain
 from pathlib import PurePosixPath
 from typing import final
-lazy from collections.abc import Iterator
+lazy from collections.abc import Iterable, Iterator
 
 from std.collections import FrozenList, FrozenOrderedDict, grouped
 from std.record import record
 from std.result import Err, Ok, Result, collected
 from std.schema import Malformed
-lazy from std.collections import (
-    OrderedMapping,
-    OrderedSequence,
-    ReadableMapping,
-    ReadableSequence,
-)
+lazy from std.collections import OrderedMapping, OrderedSequence
 
 from standards_python.rules.failure_overlap import Candidate, candidate_path
 
@@ -137,7 +132,7 @@ def overlays(
 
 
 def evidence(
-    probe: Probe, *, diagnostics: ReadableSequence[ProbeDiagnostic]
+    probe: Probe, *, diagnostics: Iterable[ProbeDiagnostic]
 ) -> Evidence:
     code_at = FrozenOrderedDict(
         ((row.line, row.code), row.message)
@@ -174,7 +169,7 @@ def file_results(
     path: PurePosixPath,
     *,
     expanded: Overlay,
-    diagnostics: ReadableSequence[ProbeDiagnostic],
+    diagnostics: OrderedSequence[ProbeDiagnostic],
 ) -> Iterator[Result[Candidate, Malformed]]:
     if not any(
         row.line == expanded.control and row.code == "reportArgumentType"
@@ -208,12 +203,14 @@ def file_results(
 def confirmed(
     prepared: OrderedMapping[PurePosixPath, Overlay],
     *,
-    reported: ReadableMapping[PurePosixPath, ReadableSequence[ProbeDiagnostic]],
+    reported: OrderedMapping[PurePosixPath, OrderedSequence[ProbeDiagnostic]],
 ) -> Result[FrozenList[Candidate], Malformed]:
     return collected(
         result
         for path, expanded in prepared.items()
         for result in file_results(
-            path, expanded=expanded, diagnostics=reported.get(path, ())
+            path,
+            expanded=expanded,
+            diagnostics=reported.get(path, FrozenList()),
         )
     )

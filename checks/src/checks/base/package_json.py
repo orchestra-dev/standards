@@ -1,12 +1,13 @@
 from dataclasses import field
 from typing import Final, final
 
-from std.collections import FrozenList, FrozenOrderedDict, ReadableMapping
+from std.collections import FrozenList, FrozenOrderedDict
 from std.record import record
 from std.result import Err, Ok, Result
-from std.schema import FrozenJsonValue, Malformed
+from std.schema import Malformed
+lazy from std.collections import OrderedMapping
 
-from checks.base.schema import Schema
+from checks.base.schema import FrozenJsonValue, Schema
 
 MANIFEST: Final = "package.json"
 
@@ -28,7 +29,7 @@ class PackageManifest:
     )
 
 
-type Manifests = ReadableMapping[str, Result[PackageManifest, Malformed]]
+type Manifests = OrderedMapping[str, Result[PackageManifest, Malformed]]
 
 PACKAGE_MANIFEST: Final[Schema[PackageManifest]] = Schema(
     name="PackageManifest",

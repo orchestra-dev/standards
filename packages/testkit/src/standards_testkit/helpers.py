@@ -19,16 +19,14 @@ from checks.runtime.schemas import (
     decode_exceptions,
     decode_package,
 )
-from std import decode
+from std.codec import as_type, json
 from std.collections import (
     FrozenList,
     FrozenOrderedDict,
-    Membership,
     OrderedMapping,
-    ReadableMapping,
 )
 from std.result import Err, Ok, Result
-from std.schema import JsonValue, Malformed
+from std.schema import Malformed
 lazy from checks.base.exceptions import Exceptions
 lazy from checks.base.package_json import PackageManifest
 lazy from checks.base.pins import PinName, Pins
@@ -77,7 +75,7 @@ def load_command_checks(
     text: str | None,
     *,
     language: str,
-    packages: Membership[str] | None,
+    packages: Iterable[str] | None,
 ) -> CommandChecks:
     return command_checks.load(
         decode_checks(text) if text is not None else None,
@@ -113,29 +111,27 @@ def pinned(changed: OrderedMapping[PinName, str], *, base: Pins = PINS) -> Pins:
 
 
 def decode_json[T](text: str, *, schema: type[T]) -> T:
-    return ok(decode.decoded_json(text, schema))
+    return ok(json.decode(text) >> as_type[schema])
 
 
-def as_json[V](value: OrderedMapping[str, V]) -> OrderedMapping[str, JsonValue]:
+def as_json[V](
+    value: OrderedMapping[str, V],
+) -> OrderedMapping[str, json.Value]:
     decoded = decode_json(
-        dumps(value, default=dict), schema=dict[str, JsonValue]
+        dumps(value, default=dict), schema=dict[str, json.Value]
     )
     return FrozenOrderedDict.of(decoded)
 
 
-def decode_toml[T](text: str, *, schema: type[T]) -> T:
-    return ok(decode.decoded_toml(text, schema))
-
-
 def manifests(
-    texts: ReadableMapping[str, str],
+    texts: OrderedMapping[str, str],
 ) -> OrderedMapping[str, Result[PackageManifest, Malformed]]:
     return FrozenOrderedDict(
         (path, decode_package(text)) for path, text in texts.items()
     )
 
 
-def excepted(texts: ReadableMapping[str, str]) -> Exceptions:
+def excepted(texts: OrderedMapping[str, str]) -> Exceptions:
     return load(texts.get(EXCEPTIONS))
 
 

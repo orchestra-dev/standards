@@ -6,7 +6,7 @@ from std.collections import (
     FrozenList,
     FrozenOrderedDict,
     FrozenOrderedSet,
-    ReadableMapping,
+    OrderedMapping,
 )
 
 from checks.base.git_index import File
@@ -14,7 +14,7 @@ from checks.base.values import Finding, Outcome
 from checks.rules.repository.script_mode import Modes, checked
 
 
-def shells(shebangs: ReadableMapping[str, str]) -> Iterator[str]:
+def shells(shebangs: OrderedMapping[str, str]) -> Iterator[str]:
     files = FrozenList(
         File(path=PurePosixPath(path), blob="100755 0") for path in shebangs
     )

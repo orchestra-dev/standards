@@ -16,13 +16,13 @@ from checks.plan.selection import Selection
 from checks.runtime import package
 from checks.runtime.shell import Shell
 from checks.runtime.stream import RunResult
+from std.codec import as_type, json
 from std.collections import (
     FrozenList,
     FrozenOrderedDict,
     OrderedMapping,
     OrderedSequence,
 )
-from std.decode import decoded_json
 lazy from checks.base.pins import PinName, Pins
 
 from standards_testkit.catalogued import NO_RECORDS, Recorded
@@ -74,12 +74,12 @@ class Recorder:
 
 
 def decoded(text: str) -> Recording:
-    return ok(decoded_json(text, Recording))
+    return ok(json.decode(text) >> as_type[Recording])
 
 
 def run_logs(output: str) -> str:
     (logs,) = (
-        ok(decoded_json(line, RunResult)).logs
+        ok(json.decode(line) >> as_type[RunResult]).logs
         for line in output.splitlines()
         if line.endswith('"record":"run"}')
     )
@@ -192,7 +192,7 @@ def check_run(language: str) -> CheckRun:
 
 def unchanged(project: Path) -> None:
     statuses = pygit2.Repository(str(project)).status()
-    untouched(FrozenList(edited(statuses, kinds=EDITS)))
+    untouched(FrozenList(edited(FrozenOrderedDict.of(statuses), kinds=EDITS)))
 
 
 def written(recorder: Recorder, *, logs: Path) -> Iterator[tuple[str, bytes]]:

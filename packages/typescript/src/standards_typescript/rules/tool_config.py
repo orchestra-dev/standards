@@ -7,7 +7,7 @@ from urllib.parse import quote
 lazy from collections.abc import Iterable
 
 from checks.base.exceptions import ExceptionEntry, Exceptions
-from checks.base.schema import EMPTY_MAPPING, Schema
+from checks.base.schema import EMPTY_MAPPING, FrozenJsonValue, Schema
 from checks.base.values import Outcome, absolute
 from std.collections import (
     FrozenList,
@@ -17,7 +17,7 @@ from std.collections import (
 )
 from std.record import record
 from std.result import Err, Ok, Result, collected
-from std.schema import FrozenJsonValue, Malformed
+from std.schema import Malformed
 lazy from checks.base.package_json import PackageManifest
 
 from standards_typescript.rules import layering

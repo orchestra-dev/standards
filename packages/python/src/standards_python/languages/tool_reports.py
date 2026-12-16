@@ -3,23 +3,22 @@ from typing import Final, NotRequired, TypedDict
 lazy from collections.abc import Iterator
 
 from checks.base.values import Finding, relative
-from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
-from std.decode import decoded_json, validated
+from std.codec import as_type, json
+from std.collections import FrozenList, FrozenOrderedSet
 from std.result import Err, Ok, Result
-from std.schema import JsonValue, Malformed
+from std.schema import Malformed
 
 from standards_python.rules.tool_output import RuffViolation
 
 REPORTED: Final = FrozenOrderedSet(("error", "warning"))
-DIAGNOSTICS: Final = "generalDiagnostics"
 
 
-class Location(TypedDict, extra_items=JsonValue):
+class Location(TypedDict, extra_items=json.Value):
     row: int
     column: NotRequired[int]
 
 
-class RuffFinding(TypedDict, extra_items=JsonValue):
+class RuffFinding(TypedDict, extra_items=json.Value):
     code: str | None
     name: str | None
     message: str
@@ -27,20 +26,24 @@ class RuffFinding(TypedDict, extra_items=JsonValue):
     location: Location | None
 
 
-class Position(TypedDict, extra_items=JsonValue):
+class Position(TypedDict, extra_items=json.Value):
     line: int
 
 
-class Span(TypedDict, extra_items=JsonValue):
+class Span(TypedDict, extra_items=json.Value):
     start: Position
 
 
-class Diagnostic(TypedDict, extra_items=JsonValue):
+class Diagnostic(TypedDict, extra_items=json.Value):
     file: str
     severity: str
     message: str
     range: NotRequired[Span]
     rule: NotRequired[str]
+
+
+class TypeReport(TypedDict, extra_items=json.Value):
+    generalDiagnostics: FrozenList[Diagnostic]
 
 
 def ruff_violation(root: str, *, found: RuffFinding) -> RuffViolation:
@@ -60,7 +63,7 @@ def ruff_violations(
     *,
     root: str,
 ) -> Result[FrozenList[RuffViolation], Malformed]:
-    decoded = decoded_json(report, list[RuffFinding])
+    decoded = json.decode(report) >> as_type[FrozenList[RuffFinding]]
     if isinstance(decoded, Err):
         return Err(decoded.error)
     return Ok(
@@ -95,19 +98,13 @@ def type_findings(
     *,
     root: str,
 ) -> Result[FrozenList[Finding], Malformed]:
-    decoded = decoded_json(report, FrozenOrderedDict[str, JsonValue])
+    decoded = json.decode(report) >> as_type[TypeReport]
     if isinstance(decoded, Err):
         return Err(decoded.error)
-    diagnostics = validated(
-        decoded.value.get(DIAGNOSTICS),
-        list[Diagnostic],
-    )
-    if isinstance(diagnostics, Err):
-        return Err(diagnostics.error)
     return Ok(
         FrozenList(
             diagnosed(root, found=item)
-            for item in diagnostics.value
+            for item in decoded.value.get("generalDiagnostics")
             if item.get("severity") in REPORTED
         ),
     )

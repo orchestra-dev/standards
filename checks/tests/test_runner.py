@@ -5,12 +5,13 @@ from os import pathsep
 from pathlib import Path, PurePosixPath
 from sys import executable
 from typing import Final, final
-lazy from collections.abc import Iterator
+lazy from collections.abc import Iterable, Iterator
 
 import pygit2
 import pytest
 from librarian.core import units
 from librarian.core.keys import Version
+from librarian.core.python_bindings import ModuleName
 from librarian.core.selection import Named, UnknownName
 from librarian.core.symbols import Name, QualName
 from standards_testkit.fakes import ABSENT, PASS, Spy, Told, check
@@ -39,8 +40,7 @@ from std.collections import (
     FrozenOrderedDict,
     FrozenOrderedSet,
     OrderedMapping,
-    ReadableMapping,
-    ReadableSequence,
+    OrderedSequence,
 )
 from std.record import record
 from std.result import Ok, Result
@@ -350,8 +350,8 @@ def test_a_file_changed_during_the_run_leaves_every_unit_it_reads_unrecorded(
     assert calls(work) == ("edit", "pass")
 
 
-def editing(context: Context, *, selected: ReadableSequence[str]) -> Verdict:
-    assert selected == ("a", "b")
+def editing(context: Context, *, selected: OrderedSequence[str]) -> Verdict:
+    assert FrozenList(selected) == ("a", "b")
     appended("# edited\n", path=Path(context.project, "a/lib.py"))
     return Verdict(status=Passed())
 
@@ -369,7 +369,7 @@ def test_a_step_is_handed_the_members_and_an_edit_leaves_it_unrecorded(
     assert found.status == 0
 
 
-def flaky(context: Context, *, selected: ReadableSequence[str]) -> Verdict:
+def flaky(context: Context, *, selected: OrderedSequence[str]) -> Verdict:
     assert not selected
     assert context.snapshot is not None
     return Verdict(status=Flaky())
@@ -808,8 +808,10 @@ PLAN: Final = Selection(mode="verify")
 MUTATE: Final = Selection(mode="mutate")
 
 
-def handed(_: Context, *, selected: ReadableSequence[str]) -> Verdict:
-    return Verdict(status=Passed() if selected == ("a", "b") else Failed())
+def handed(_: Context, *, selected: OrderedSequence[str]) -> Verdict:
+    return Verdict(
+        status=Passed() if FrozenList(selected) == ("a", "b") else Failed()
+    )
 
 
 def workspace() -> FakeLanguage:
@@ -944,7 +946,7 @@ def documented_check(
     context: Context,
     *,
     name: str,
-    checkers: ReadableSequence[Checker] = (),
+    checkers: Iterable[Checker] = (),
 ) -> Check:
     found = next(
         check
@@ -1339,7 +1341,7 @@ class FixtureLanguage:
         return Ok(FrozenList())
 
     @staticmethod
-    def unready(_: str, _pins: ReadableMapping[str, str], /) -> None:
+    def unready(_: str, _pins: OrderedMapping[str, str], /) -> None:
         return None
 
     @staticmethod
@@ -1354,8 +1356,10 @@ class FixtureLanguage:
         return FrozenList((batch("lint", step=linted),))
 
 
-def linted(_: Context, *, selected: ReadableSequence[str]) -> Verdict:
-    return Verdict(status=Passed() if selected == ("lib", "app") else Failed())
+def linted(_: Context, *, selected: OrderedSequence[str]) -> Verdict:
+    return Verdict(
+        status=Passed() if FrozenList(selected) == ("lib", "app") else Failed()
+    )
 
 
 def whole(_: Context) -> Verdict:
@@ -1476,7 +1480,7 @@ def collected_module(path: str) -> bool:
 
 
 def case_check(given: Spy[FrozenList[str]], *, failing: Spy[str]) -> Check:
-    def tested(_: Context, *, selected: ReadableSequence[str]) -> Verdict:
+    def tested(_: Context, *, selected: OrderedSequence[str]) -> Verdict:
         given.record(FrozenList(selected))
         found = FrozenList(
             Finding(
@@ -1515,7 +1519,7 @@ def test_a_test_pass_is_not_written_after_a_shipped_input_changes(
     profile = work / "home" / "runtime.toml"
     unstaged(profile, text="threshold = 7\n")
 
-    def tested(_: Context, *, selected: ReadableSequence[str]) -> Verdict:
+    def tested(_: Context, *, selected: OrderedSequence[str]) -> Verdict:
         assert selected
         unstaged(profile, text="threshold = 8\n")
         return Verdict(status=Passed())
@@ -1574,7 +1578,7 @@ def test_a_test_pytest_cannot_collect_fails_only_its_own_unit(
     lost = Spy[str]()
     told = Reason(text="pytest collects no test tests/test_a.py::test_f")
 
-    def tested(_: Context, *, selected: ReadableSequence[str]) -> Verdict:
+    def tested(_: Context, *, selected: OrderedSequence[str]) -> Verdict:
         given.record(FrozenList(selected))
         return Verdict(
             status=Passed(),
@@ -1632,7 +1636,7 @@ def committed_tests(project: Path) -> None:
 
 
 def record_tests(
-    project: Path, *, selected: ReadableSequence[str] = ("tests",)
+    project: Path, *, selected: Iterable[str] = ("tests",)
 ) -> None:
     ran = process.run(
         executable,
@@ -1674,9 +1678,7 @@ def test_a_test_records_its_new_key_only_after_a_run_with_stable_sources(
     )
     committed_tests(project)
 
-    def tested(
-        _context: Context, *, selected: ReadableSequence[str]
-    ) -> Verdict:
+    def tested(_context: Context, *, selected: OrderedSequence[str]) -> Verdict:
         record_tests(project, selected=selected)
         if change is SourceChange.EDITED and read(source) == LIB:
             _ = source.write_text(
@@ -1727,7 +1729,7 @@ def test_exact_mutation_reconsiders_each_function_on_a_repeat_run(
     seen = Spy[FrozenList[str]]()
 
     def measure(
-        _: Context, *, definitions: ReadableSequence[Definition]
+        _: Context, *, definitions: OrderedSequence[Definition]
     ) -> Verdict:
         seen.record(FrozenList(each.scope for each in definitions))
         return Verdict(
@@ -1780,7 +1782,7 @@ def test_a_covered_check_hands_its_step_only_its_stale_definitions(
     failing = Spy[str]()
 
     def mutated(
-        _: Context, *, definitions: ReadableSequence[Definition]
+        _: Context, *, definitions: OrderedSequence[Definition]
     ) -> Verdict:
         given.record(FrozenList(each.scope for each in definitions))
         found = FrozenList(
@@ -1849,7 +1851,7 @@ def test_a_mutation_measure_past_its_budget_stays_unrecorded(
     recorded_tests(project)
 
     def mutated(
-        _: Context, *, definitions: ReadableSequence[Definition]
+        _: Context, *, definitions: OrderedSequence[Definition]
     ) -> Verdict:
         assert definitions
         raise OverBudgetError(ended=FrozenList())
@@ -1892,7 +1894,7 @@ def test_a_covered_batch_past_its_budget_fails_only_its_own_units(
     given = Spy[FrozenList[str]]()
 
     def mutated(
-        _: Context, *, definitions: ReadableSequence[Definition]
+        _: Context, *, definitions: OrderedSequence[Definition]
     ) -> Verdict:
         scopes = FrozenList(each.scope for each in definitions)
         given.record(scopes)
@@ -1955,7 +1957,7 @@ def charged_file(path: str) -> bool:
 def finding_once(
     _: Context,
     *,
-    selected: ReadableSequence[str],
+    selected: OrderedSequence[str],
     finding: Finding,
 ) -> Verdict:
     assert not selected
@@ -2029,7 +2031,7 @@ def test_a_unit_without_a_key_reports_the_cause(
 ) -> None:
     unknown = UnknownName(
         name=Named(
-            module="checker",
+            module=ModuleName("checker"),
             qualname=QualName(parts=FrozenList((Name("absent"),))),
         )
     )
@@ -2040,7 +2042,7 @@ def test_a_unit_without_a_key_reports_the_cause(
                 tool=units.Tool(
                     name=units.ToolName("lint"), version=Version("1")
                 ),
-                rule=units.RuleTool(id="lint"),
+                rule=units.RuleTool(id=units.RuleId("lint")),
                 config=FrozenList(),
                 reach=units.Local(),
             ),
@@ -2114,7 +2116,7 @@ def test_a_failed_mutation_replan_clears_initial_units(work: Path) -> None:
     given = Spy[FrozenList[str]]()
 
     def measure(
-        _: Context, *, definitions: ReadableSequence[Definition]
+        _: Context, *, definitions: OrderedSequence[Definition]
     ) -> Verdict:
         given.record(FrozenList(each.scope for each in definitions))
         return Verdict(status=Passed())

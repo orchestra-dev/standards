@@ -10,17 +10,11 @@ lazy from collections.abc import Callable, Iterable, Iterator
 
 from librarian.core.digests import content_digest
 from librarian.core.keys import Key
-from std.collections import (
-    FrozenList,
-    FrozenOrderedDict,
-    FrozenOrderedSet,
-    Membership,
-    ReadableMapping,
-    ReadableSequence,
-)
+from std.codec import json
+from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.record import record, stateful
 from std.result import Err, Ok, Result, catching, collected
-from std.schema import JsonValue, Malformed
+from std.schema import Malformed
 lazy from std.collections import OrderedMapping, OrderedSequence
 
 from checks.base import ast_grep
@@ -135,7 +129,7 @@ UNCOUNTED: Final = ".git,mutants,mutants.out,mutants.out.old,.stryker-tmp"
 SKILLS: Final = "skills"
 
 
-class RuleHeadDocument(TypedDict, extra_items=JsonValue):
+class RuleHeadDocument(TypedDict, extra_items=json.Value):
     id: RuleId
     language: str
 
@@ -179,7 +173,7 @@ def grammar_of(head: RuleHead | None) -> ast_grep.Grammar | None:
     )
 
 
-def writes_in(head: RuleHead, *, suffixes: Membership[str]) -> bool:
+def writes_in(head: RuleHead, *, suffixes: Iterable[str]) -> bool:
     grammar = grammar_of(head)
     return grammar is not None and any(
         suffix in suffixes for suffix in grammar.suffixes
@@ -260,7 +254,7 @@ class Standard:
 def sources_of(
     standard: Standard,
     *,
-    texts: ReadableMapping[str, str],
+    texts: OrderedMapping[str, str],
 ) -> OrderedMapping[str, Source]:
     return FrozenOrderedDict(
         (file, standard.readers.parse(file, text=text))
@@ -273,7 +267,7 @@ def standard_wanted(
     asked: Policy,
     *,
     standard: Standard,
-    found: ReadableMapping[str, str],
+    found: OrderedMapping[str, str],
     records: Records,
 ) -> FrozenList[Wanted]:
     snapshot = policy.snapshot_of(asked, texts=found, records=records)
@@ -289,7 +283,7 @@ def standard_run(
     asked: Policy,
     *,
     standard: Standard,
-    found: ReadableMapping[str, str],
+    found: OrderedMapping[str, str],
     held: Records,
 ) -> Result[Outcome, Malformed]:
     snapshot = policy.snapshot_of(asked, texts=found, records=held)
@@ -317,7 +311,7 @@ def policy_judged(
     *,
     standard: Standard,
     decoders: Decoders,
-    found: ReadableMapping[str, str],
+    found: OrderedMapping[str, str],
 ) -> Result[Outcome, Malformed]:
     held = staged(
         decoders,
@@ -351,7 +345,7 @@ def checked_policy(
     standard: Standard,
     decoders: Decoders,
     paths: Iterable[str],
-    resolved: ReadableMapping[str, str] | None = None,
+    resolved: OrderedMapping[str, str] | None = None,
 ) -> Verdict:
     asked = policy.asked(
         standard.configuration,
@@ -605,7 +599,7 @@ def documents_digest(
     scope: Scope,
     *,
     paths: Iterable[PurePosixPath],
-    found: ReadableMapping[PurePosixPath, str],
+    found: OrderedMapping[PurePosixPath, str],
     details: Iterable[str] = (),
 ) -> Key:
     return Key(
@@ -772,11 +766,11 @@ def project_paths(
 
 
 def declared_coverage(
-    paths: ReadableMapping[str, Language],
+    paths: OrderedMapping[str, Language],
     *,
     declared: str | None,
     excepted: Exceptions,
-    languages: ReadableSequence[Language],
+    languages: OrderedSequence[Language],
 ) -> Outcome:
     loaded = load(
         decode_parts(declared) if declared is not None else None,
@@ -868,7 +862,7 @@ class Scan:
     item_matching: ItemMatching
 
 
-type Scans = Callable[[Context], ReadableSequence[Scan] | Verdict]
+type Scans = Callable[[Context], OrderedSequence[Scan] | Verdict]
 
 
 def written_in(context: Context, *, language: Language) -> Iterator[str]:
@@ -1012,7 +1006,7 @@ def rewritten(
     *,
     config: str,
     rules: Iterable[str],
-    files: ReadableSequence[PurePosixPath],
+    files: OrderedSequence[PurePosixPath],
 ) -> Verdict | None:
     ids = "|".join(escape(rule) for rule in rules)
     status = appended(
@@ -1080,8 +1074,8 @@ def foreign_rules(
 def applying(
     context: Context,
     *,
-    scans: ReadableSequence[Scan],
-    files: ReadableSequence[str],
+    scans: OrderedSequence[Scan],
+    files: OrderedSequence[str],
 ) -> OrderedSequence[ProjectRule]:
     suffixes = FrozenOrderedSet(PurePosixPath(path).suffix for path in files)
     return FrozenList(
@@ -1097,7 +1091,7 @@ def applying(
 def reused(
     applied: Iterable[ProjectRule],
     *,
-    taken: ReadableMapping[str, str],
+    taken: OrderedMapping[str, str],
 ) -> Iterator[str]:
     return (
         (
@@ -1113,7 +1107,7 @@ def reused(
 def with_project(
     context: Context,
     *,
-    scans: ReadableSequence[Scan],
+    scans: OrderedSequence[Scan],
 ) -> FrozenList[Scan] | Verdict:
     files = FrozenList(
         FrozenOrderedSet(path for scan in scans for path in scan.files),
@@ -1147,7 +1141,7 @@ def scanned(
     context: Context,
     *,
     scans: Scans,
-    selected: ReadableSequence[str],
+    selected: OrderedSequence[str],
     allowed: Callable[[ast_grep.Match], bool] | None = None,
 ) -> Verdict:
     suites = end_to_end_at(context)
@@ -1204,7 +1198,7 @@ def rules_outcome(
     *,
     exceptions: Exceptions,
     records: Records,
-    suites: ReadableSequence[EndToEndSuite],
+    suites: OrderedSequence[EndToEndSuite],
     allowed: Callable[[ast_grep.Match], bool] | None = None,
 ) -> Result[Outcome, Malformed]:
     matched = ast_grep.named(
@@ -1283,7 +1277,7 @@ def unguided_rules(
     )
 
 
-def cased(context: Context, *, selected: ReadableSequence[str]) -> Verdict:
+def cased(context: Context, *, selected: OrderedSequence[str]) -> Verdict:
     configs = ruled_files(context).configs
     grouped = FrozenOrderedDict(
         (
@@ -1342,7 +1336,7 @@ def rule_cases(context: Context) -> FrozenList[Check]:
 def skills_taught(
     context: Context,
     *,
-    loaders: ReadableMapping[str, Loader],
+    loaders: OrderedMapping[str, Loader],
 ) -> skills.Taught:
     return skills.taught(
         context.project,
@@ -1356,7 +1350,7 @@ def skills_taught(
 def skills_drifted(
     context: Context,
     *,
-    loaders: ReadableMapping[str, Loader],
+    loaders: OrderedMapping[str, Loader],
 ) -> Verdict:
     snapshot = context.snapshot
     if isinstance(snapshot, Err):
@@ -1384,7 +1378,7 @@ def skills_judged(
     found: skills.Taught,
     *,
     context: Context,
-    committed: ReadableMapping[PurePosixPath, str],
+    committed: OrderedMapping[PurePosixPath, str],
 ) -> Result[Outcome, Malformed]:
     match texts := skills.wanted(found, context=context):
         case Ok(wanted):
@@ -1394,7 +1388,7 @@ def skills_judged(
 
 
 def skills_check(
-    context: Context, *, loaders: ReadableMapping[str, Loader]
+    context: Context, *, loaders: OrderedMapping[str, Loader]
 ) -> Check:
     return Check(
         name=SKILLS,
@@ -1414,19 +1408,20 @@ def skills_check(
 def piped(
     context: Context,
     *,
-    argv: ReadableSequence[str],
+    argv: Iterable[str],
     text: str,
 ) -> Result[str, Malformed]:
+    arguments = FrozenList(argv)
     finished = context.tools.run(
         Invocation(
-            argv=FrozenList(argv),
+            argv=arguments,
             cwd=context.project,
             env=context.environment,
             stdin=text.encode(),
         ),
     )
     if finished.status:
-        shown = " ".join(argv)
+        shown = " ".join(arguments)
         told = finished.stderr.decode(errors="replace").strip()
         fix = "fix: make the formatter run"
         message = f"`{shown}` exited {finished.status}: {told}; {fix}"
@@ -1439,7 +1434,7 @@ def into(
     *,
     check: str,
     name: str,
-    argv: ReadableSequence[str],
+    argv: Iterable[str],
 ) -> int:
     output = str(Path(context.logs, name))
     return captured(
@@ -1467,7 +1462,7 @@ def repository_checks(
     *,
     policy: WholeStep,
     scan: Step,
-    rule_config: ReadableSequence[Config] = (),
+    rule_config: Iterable[Config] = (),
     shipped: Iterable[str] = (),
 ) -> FrozenList[Check]:
     shipped_paths = FrozenList(shipped)

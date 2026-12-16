@@ -8,8 +8,7 @@ from standards_testkit.helpers import entry, excepted, ok
 from std.collections import (
     FrozenList,
     FrozenOrderedDict,
-    ReadableMapping,
-    ReadableSequence,
+    OrderedMapping,
 )
 
 from standards_rust.rules.core_crates import (
@@ -106,8 +105,8 @@ def diagnostic(
 
 
 def core(
-    texts: ReadableMapping[str, str],
-    files: ReadableSequence[str] = FILES,
+    texts: OrderedMapping[str, str],
+    files: tuple[str, ...] = FILES,
     *,
     completed: RunCompletion = RunCompletion.INCOMPLETE,
 ) -> Outcome:

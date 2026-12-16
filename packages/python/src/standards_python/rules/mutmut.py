@@ -12,8 +12,6 @@ from std.collections import (
     FrozenOrderedSet,
     OrderedMapping,
     OrderedSequence,
-    ReadableMapping,
-    ReadableSequence,
 )
 from std.record import record
 from std.result import Err, Ok, Result, collected
@@ -179,8 +177,8 @@ class MutmutRun:
     metadata: FrozenOrderedDict[str, Result[MutmutMetadata, Malformed]]
 
 
-def function_results(
-    codes: ReadableMapping[str, int | None],
+def function_results[Code: int | None](
+    codes: OrderedMapping[str, Code],
     *,
     definition: Definition,
 ) -> Iterator[MutmutResult]:
@@ -287,7 +285,7 @@ def failing_findings(score: FunctionScore) -> Iterator[values.Finding]:
     )
 
 
-def mutmut_outcome(scores: ReadableSequence[FunctionScore]) -> Outcome:
+def mutmut_outcome(scores: OrderedSequence[FunctionScore]) -> Outcome:
     return Outcome(
         survivors=FrozenOrderedDict(
             (score.definition.scope, score.tally.survived)

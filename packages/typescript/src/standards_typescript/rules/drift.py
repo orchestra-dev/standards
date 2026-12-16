@@ -7,7 +7,7 @@ lazy from collections.abc import Iterator
 
 from checks.base.globs import Glob, InvalidGlob
 from checks.base.items import UNNAMED
-from checks.base.schema import Records, Schema, Wanted, decoded
+from checks.base.schema import FrozenJsonValue, Records, Schema, Wanted, decoded
 from checks.base.values import Outcome, text
 from checks.rules.repository.drift import (
     Configuration,
@@ -19,6 +19,7 @@ from checks.rules.repository.drift import (
     recorded,
     refusal,
 )
+from std.codec import json
 from std.collections import (
     FrozenList,
     FrozenOrderedDict,
@@ -26,11 +27,10 @@ from std.collections import (
     OrderedMapping,
     OrderedSequence,
     OrderedSet,
-    ReadableMapping,
 )
 from std.record import record
 from std.result import Err, Ok, Result, collected
-from std.schema import JsonValue, Malformed
+from std.schema import Malformed
 lazy from checks.base.exceptions import Exceptions, Issue
 
 from standards_typescript.rules.catalog import TYPESCRIPT_RULES
@@ -48,7 +48,7 @@ from standards_typescript.rules.config import (
     oxlint_rank,
     rule_severity,
 )
-from standards_typescript.rules.config_data import is_json_table
+from standards_typescript.rules.config_data import json_table
 from standards_typescript.rules.jsonc import json_source
 from standards_typescript.rules.knip import config_of, config_wanted, refusals
 from standards_typescript.rules.tool_config import (
@@ -105,8 +105,8 @@ def printed(configured: str) -> str:
 
 
 def by_printed(
-    rules: ReadableMapping[str, RuleSetting],
-) -> OrderedMapping[str, RuleSetting]:
+    rules: OrderedMapping[str, FrozenJsonValue],
+) -> OrderedMapping[str, FrozenJsonValue]:
     return FrozenOrderedDict(
         (printed(rule), value) for rule, value in rules.items()
     )
@@ -120,8 +120,8 @@ def weaker(
     path: str,
     *,
     key: str,
-    standard: ReadableMapping[str, RuleSetting],
-    project: ReadableMapping[str, RuleSetting],
+    standard: OrderedMapping[str, FrozenJsonValue],
+    project: OrderedMapping[str, FrozenJsonValue],
 ) -> Iterator[Issue]:
     for name, value in standard.items():
         wanted, actual = severity_of(value), severity_of(project.get(name))
@@ -136,15 +136,14 @@ def weaker(
         )
 
 
-def option_names(option: JsonValue) -> Iterator[str]:
+def option_names(option: json.Value) -> Iterator[str]:
     if isinstance(option, str):
         yield option
         return
-    if not is_json_table(option):
-        return
-    if isinstance(name := option.get("name"), str):
+    fields = json_table(option)
+    if isinstance(name := fields.get("name"), str):
         yield name
-    if isinstance(paths := option.get("paths"), list | tuple):
+    if isinstance(paths := fields.get("paths"), list | tuple):
         yield from (name for path in paths for name in option_names(path))
 
 
@@ -397,9 +396,9 @@ def compiler_options(
     source: str | None,
     *,
     records: Records,
-) -> Result[ReadableMapping[str, JsonValue], Malformed]:
+) -> Result[OrderedMapping[str, FrozenJsonValue], Malformed]:
     if source is None:
-        return Ok(FrozenOrderedDict[str, JsonValue]())
+        return Ok(FrozenOrderedDict[str, FrozenJsonValue]())
     found = decoded(records, schema=TSCONFIG, source=json_source(source))
     if isinstance(found, Err):
         return Err(found.error)

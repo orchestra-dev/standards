@@ -13,6 +13,7 @@ from librarian.core.holds import Aspect, Commit, Read, read_digests, unit_key
 from librarian.core.keys import Key, Part, Version
 from librarian.core.outcomes import Failed, Finding, Observed, Passed
 from librarian.core.probes import lookup_digests
+from librarian.core.python_bindings import ModuleName
 from librarian.core.reaches import Unindexed, unit_reads
 from librarian.core.recordings import file_cases
 from librarian.core.selection import (
@@ -64,6 +65,7 @@ from librarian.core.units import (
     RuleCode,
     RuleFile,
     RuleGroup,
+    RuleId,
     RuleTool,
     TestCase,
     Tool,
@@ -78,9 +80,9 @@ from std.collections import (
     FrozenList,
     FrozenOrderedDict,
     FrozenOrderedSet,
-    Membership,
     OrderedMapping,
     OrderedSequence,
+    OrderedSet,
 )
 from std.record import record, stateful
 lazy from librarian.core.keys import KeyingRefused
@@ -276,7 +278,7 @@ class Warmup(Enum):
 def warmed(folder: Path, *, prepare: Warmup = Warmup.INDEX) -> None:
     keys = Keys.at(folder)
     if prepare is Warmup.REACHABILITY and isinstance(keys, Keys):
-        _ = declared_reads.reach_of(keys.session)
+        _ = declared_reads.Reach(keys.session)
 
 
 def part_at(project: Path, *, root: Path) -> Part | InvalidPath:
@@ -463,7 +465,9 @@ def checker_symbol(checker: Checker, *, keys: Keys) -> Symbol | None:
     match parse_qualname(checker.qualname):
         case QualName() as qualname:
             found = selection.select(
-                selection.Named(module=str(checker.module), qualname=qualname),
+                selection.Named(
+                    module=ModuleName(str(checker.module)), qualname=qualname
+                ),
                 tree=keys.tree,
                 graph=keys.session.graph,
             )
@@ -475,7 +479,7 @@ def checker_symbol(checker: Checker, *, keys: Keys) -> Symbol | None:
 def rules_of(
     checking: Checking, *, keys: Keys
 ) -> FrozenList[RuleEntry] | Unknown:
-    tool = RuleTool(id=checking.units.tool or checking.check)
+    tool = RuleTool(id=RuleId(checking.units.tool or checking.check))
     if (
         isinstance(checking.standards_source, ExternalStandards)
         or not checking.checkers
@@ -592,7 +596,7 @@ def mutants_in(
     files: Iterable[File],
     *,
     keys: Keys,
-    kinds: Membership[SymbolKind],
+    kinds: OrderedSet[SymbolKind],
 ) -> Iterator[Subject]:
     yield from (
         Mutant(symbol=symbol, mutation=EveryMutation())
@@ -615,7 +619,7 @@ def mutated(
         case None:
             tested = Check(
                 tool=Tool(name=ToolName(grain.by), version=Version("")),
-                rule=RuleTool(id=grain.by),
+                rule=RuleTool(id=RuleId(grain.by)),
                 config=FrozenList(),
                 reach=Recorded(),
             )
@@ -645,7 +649,7 @@ def rule_of(rule: str, *, path: Path, keys: Keys, root: Path) -> RuleEntry:
     file = tracked(keys.tree, path=found) if found is not None else None
     if file is not None:
         return RuleFile(file=file)
-    return RuleTool(id=f"{rule} {external_file(path)}")
+    return RuleTool(id=RuleId(f"{rule} {external_file(path)}"))
 
 
 def rule_scope(rule: str, *, path: RepoPath) -> ScopeName:
@@ -923,7 +927,7 @@ def keyed_of[V](
 
 def projected_key(unit: Unit, *, digest: Key, keys: Keys) -> Key | None:
     snapshot = keys.session
-    match unit_reads(unit, reach=declared_reads.reach_of(snapshot)):
+    match unit_reads(unit, reach=declared_reads.Reach(snapshot)):
         case FrozenList() as found:
             pass
         case _:

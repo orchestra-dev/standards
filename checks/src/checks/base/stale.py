@@ -3,7 +3,7 @@ from pathlib import PurePosixPath
 from typing import Final, final
 lazy from collections.abc import Iterable, Iterator
 
-from std.collections import FrozenList, ReadableSequence
+from std.collections import FrozenList
 from std.record import record
 
 from checks.base import values
@@ -70,10 +70,12 @@ def miscounted(count: Count, *, found: int) -> Iterator[str]:
 def stale_exceptions(
     entries: Iterable[ExceptionEntry],
     *,
-    found: ReadableSequence[Finding] = (),
-    unchecked: ReadableSequence[str] = (),
+    found: Iterable[Finding] = (),
+    unchecked: Iterable[str] = (),
     rule: str | None = None,
 ) -> Iterator[Issue]:
+    findings = FrozenList(found)
+    skipped = FrozenList(unchecked)
     return (
         Issue(
             location=f"{EXCEPTIONS} ({written(entry)})",
@@ -82,10 +84,8 @@ def stale_exceptions(
         )
         for entry in entries
         if rule in {None, entry.rule}
-        and not any(
-            entry.path.matches(PurePosixPath(path)) for path in unchecked
-        )
-        for message in unmatched(entry, found=found)
+        and not any(entry.path.matches(PurePosixPath(path)) for path in skipped)
+        for message in unmatched(entry, found=findings)
     )
 
 
@@ -114,17 +114,18 @@ def shown(finding: values.Finding) -> str:
 
 
 def reported(
-    found: ReadableSequence[values.Finding],
+    found: Iterable[values.Finding],
     *,
     stale: Iterable[Issue] = (),
     passing: str = "All checks passed",
 ) -> Outcome:
+    findings = FrozenList(found)
     issues = FrozenList(stale)
     outcome = summarized(
-        FrozenList((*map(shown, found), *map(issue_line, issues))),
+        FrozenList((*map(shown, findings), *map(issue_line, issues))),
         passing=passing,
     )
     return replace(
         outcome,
-        findings=FrozenList((*found, *map(stale_finding, issues))),
+        findings=FrozenList((*findings, *map(stale_finding, issues))),
     )

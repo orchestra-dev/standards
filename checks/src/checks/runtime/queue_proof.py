@@ -17,7 +17,7 @@ from std.collections import FrozenList, FrozenOrderedDict
 from std.record import stateful
 from std.result import Err, Ok, catching, value
 lazy from pygit2 import IndexEntry, Oid
-lazy from std.collections import OrderedSequence
+lazy from std.collections import OrderedMapping, OrderedSequence
 
 from checks.runtime.git import repository
 from checks.runtime.keying import Input, input_digest
@@ -41,7 +41,7 @@ class ProofMode(Enum):
 @stateful
 class Proof:
     remote: SnapshotRemote
-    refs: FrozenOrderedDict[str, Oid]
+    refs: OrderedMapping[str, Oid]
     ref: str
     message: str
     number: int

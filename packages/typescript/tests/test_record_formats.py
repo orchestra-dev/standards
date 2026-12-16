@@ -1,5 +1,5 @@
 import pytest
-from std.collections import FrozenList, ReadableSequence
+from std.collections import FrozenList, OrderedSequence
 from tree_sitter import Parser
 
 from standards_typescript.rules.policy import (
@@ -34,7 +34,7 @@ result.stdout.split("|");
 def test_only_flags_delimiters_at_file_io(
     file: str,
     text: str,
-    expected: ReadableSequence[int],
+    expected: OrderedSequence[int],
 ) -> None:
     assert FrozenList(record_lines(parse(file, text=text))) == expected
 
@@ -129,7 +129,7 @@ def test_only_a_delimiter_in_the_data_or_separator_argument_is_flagged(
     file: str,
     text: str,
     *,
-    expected: ReadableSequence[int],
+    expected: OrderedSequence[int],
 ) -> None:
     found = FrozenList(record_lines(parse(file, text=text)))
     assert found == expected

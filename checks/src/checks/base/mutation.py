@@ -5,10 +5,10 @@ from std.collections import (
     FrozenList,
     FrozenOrderedDict,
     FrozenOrderedSet,
-    ReadableMapping,
     tally,
 )
 from std.record import record, stateful
+lazy from std.collections import OrderedMapping
 
 from checks.base.values import ScopeName
 lazy from checks.base.values import Finding
@@ -55,7 +55,7 @@ class KilledBy:
 
 
 type Observation = KilledBy | Finding
-type ObserveMutations = Callable[[ReadableMapping[str, Observation]], None]
+type ObserveMutations = Callable[[OrderedMapping[str, Observation]], None]
 
 
 @final

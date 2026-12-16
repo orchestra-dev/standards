@@ -1,20 +1,21 @@
 from json import dumps
 from pathlib import PurePosixPath
 from typing import Final, Literal
+lazy from collections.abc import Iterable
 
 import pytest
 from checks.base.mutation import Tally
 from checks.base.values import Outcome, ScopeName
 from checks.plan.declaration import Definition
 from standards_testkit.helpers import entry, excepted, load, ok
+from std.codec import json
 from std.collections import (
     FrozenList,
     FrozenOrderedDict,
-    ReadableMapping,
-    ReadableSequence,
+    OrderedMapping,
 )
 from std.result import Result
-from std.schema import JsonValue, Malformed
+from std.schema import Malformed
 lazy from checks.base.exceptions import Exceptions
 
 from standards_typescript.rules import layering, mutation, staleness
@@ -37,7 +38,7 @@ IMPORT_FILES: Final = "import-files"
 
 
 def audited(
-    texts: ReadableMapping[str, str],
+    texts: OrderedMapping[str, str],
     *,
     reports: Literal["main", "main-and-imports"],
 ) -> LintAudit:
@@ -51,29 +52,29 @@ def audited(
 
 
 def lint_result(
-    texts: ReadableMapping[str, str],
+    texts: OrderedMapping[str, str],
     *files: str,
     reports: Literal["main", "main-and-imports"] = "main",
 ) -> Result[Outcome, Malformed]:
     audit = audited(texts, reports=reports)
-    return staleness.lint(audit, files=files, exceptions=excepted(texts))
+    return staleness.lint(
+        audit, files=FrozenList(files), exceptions=excepted(texts)
+    )
 
 
 def linted(
-    texts: ReadableMapping[str, str],
+    texts: OrderedMapping[str, str],
     *files: str,
     reports: Literal["main", "main-and-imports"] = "main",
 ) -> Outcome:
     return ok(lint_result(texts, *files, reports=reports))
 
 
-def stale_unused(
-    reports: ReadableSequence[str], exceptions: Exceptions
-) -> Outcome:
+def stale_unused(reports: Iterable[str], exceptions: Exceptions) -> Outcome:
     return ok(stale_knip(reports, exceptions))
 
 
-def oxlint_report(*diagnostics: ReadableMapping[str, str]) -> str:
+def oxlint_report(*diagnostics: OrderedMapping[str, str]) -> str:
     return dumps(
         FrozenOrderedDict.of({"diagnostics": diagnostics}), default=dict
     )
@@ -266,7 +267,7 @@ def test_only_a_layer_exception_is_kept_live_by_the_imports_audit() -> None:
 
 def test_knip_counts_only_an_issue_listing_something_besides_owners() -> None:
     texts = FrozenOrderedDict.of({EXCEPTIONS: entry(PATH, rule="unused")})
-    issues = FrozenList[ReadableMapping[str, JsonValue]]((
+    issues = FrozenList[OrderedMapping[str, json.Value]]((
         FrozenOrderedDict.of({
             "file": PATH,
             "owners": FrozenList((FrozenOrderedDict.of({"name": "team"}),)),
@@ -435,7 +436,7 @@ def test_each_definition_scores_the_mutants_inside_it() -> None:
     mutants = mutation.function_mutants(
         files,
         root="/w",
-        definitions=(outer, inner),
+        definitions=FrozenList((outer, inner)),
     )
     assert FrozenList(each.tally for each in mutants) == (
         Tally(killed=3),
@@ -466,5 +467,5 @@ def test_a_script_is_mutated_when_a_glob_and_no_negation_match_it(
     *,
     expected: Literal["mutated", "skipped"],
 ) -> None:
-    globs = ("{src,lib}/**/*.ts", "!**/*.test.ts")
+    globs = FrozenList(("{src,lib}/**/*.ts", "!**/*.test.ts"))
     assert mutation.mutated_by(path, globs=globs) is (expected == "mutated")

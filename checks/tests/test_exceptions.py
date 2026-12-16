@@ -1,4 +1,3 @@
-from json import dumps
 from typing import Final
 lazy from collections.abc import Iterator
 
@@ -10,10 +9,10 @@ from standards_testkit.fixes import (
     assert_names_the_fix,
 )
 from standards_testkit.helpers import entry, load, ok
-from std.collections import FrozenList, FrozenOrderedDict, ReadableSequence
-from std.decode import decoded_json
+from std.codec import as_type, toml
+from std.collections import FrozenList, FrozenOrderedDict, OrderedSequence
 from std.result import Err, Ok, Result
-from std.schema import Malformed, TomlValue
+from std.schema import Malformed
 
 import checks.base.exceptions
 from checks.base.catalog import (
@@ -104,19 +103,16 @@ def test_an_exception_leaves_other_rules_and_paths(
     assert not exceptions_for(excepted).covers(rule, path=path, item=UNNAMED)
 
 
-def parse_entry(index: int, fields: TomlValue) -> Result[ExceptionEntry, Issue]:
-    document = ok(
-        decoded_json(
-            dumps(FrozenOrderedDict.of({"exception": (fields,)}), default=dict),
-            ExceptionDocument,
-        ),
-    )
+def parse_entry(
+    index: int, fields: toml.Value
+) -> Result[ExceptionEntry, Issue]:
+    document = ok(as_type[ExceptionDocument]({"exception": (fields,)}))
     (table,) = exceptions_file(document).tables
     return checks.base.exceptions.parse_entry(index, entry=table)
 
 
 def test_parse_entry_strips_fields() -> None:
-    fields: TomlValue = FrozenOrderedDict.of({
+    fields: toml.Value = FrozenOrderedDict.of({
         "path": " src/** ",
         "rule": " E501",
         "reason": "long ",
@@ -127,7 +123,7 @@ def test_parse_entry_strips_fields() -> None:
 
 
 def test_parse_entry_rejects_unknown_keys_in_order() -> None:
-    fields: TomlValue = FrozenOrderedDict.of({
+    fields: toml.Value = FrozenOrderedDict.of({
         "path": "a",
         "rule": "b",
         "reason": "c",
@@ -147,7 +143,7 @@ def test_parse_entry_rejects_unknown_keys_in_order() -> None:
 
 
 def test_parse_entry_reports_a_path_that_is_no_glob() -> None:
-    fields: TomlValue = FrozenOrderedDict.of({
+    fields: toml.Value = FrozenOrderedDict.of({
         "path": "../a.py",
         "rule": "b",
         "reason": "c",
@@ -165,7 +161,7 @@ def test_parse_entry_reports_a_path_that_is_no_glob() -> None:
 
 
 def test_an_unused_exception_keeps_the_names_it_covers() -> None:
-    fields: TomlValue = FrozenOrderedDict.of({
+    fields: toml.Value = FrozenOrderedDict.of({
         "path": "a.py",
         "rule": "unused",
         "reason": "r",
@@ -199,8 +195,8 @@ def test_an_unused_exception_keeps_the_names_it_covers() -> None:
         FrozenList(("ReadableMapping..keys",)),
     )),
 )
-def test_names_must_be_a_list_of_item_paths(names: TomlValue) -> None:
-    fields: TomlValue = FrozenOrderedDict.of({
+def test_names_must_be_a_list_of_item_paths(names: toml.Value) -> None:
+    fields: toml.Value = FrozenOrderedDict.of({
         "path": "a.py",
         "rule": "unused",
         "reason": "r",
@@ -219,7 +215,7 @@ def test_names_must_be_a_list_of_item_paths(names: TomlValue) -> None:
 
 
 def test_a_counted_exception_keeps_its_count() -> None:
-    fields: TomlValue = FrozenOrderedDict.of({
+    fields: toml.Value = FrozenOrderedDict.of({
         "path": "game/**",
         "rule": "game-boundary",
         "reason": "r",
@@ -235,16 +231,15 @@ def test_a_counted_exception_keeps_its_count() -> None:
     )
 
 
-@pytest.mark.parametrize("count", FrozenList((0, -3, "many", 1.5)))
+@pytest.mark.parametrize(
+    "literal", FrozenList(("0", "-3", '"many"', "1.5", "true", '"2"'))
+)
 def test_a_count_must_be_a_whole_number_of_at_least_one(
-    count: TomlValue,
+    literal: str,
 ) -> None:
-    fields: TomlValue = FrozenOrderedDict.of({
-        "path": "a.rs",
-        "rule": "api",
-        "reason": "r",
-        "count": count,
-    })
+    exceptions = load(entry("a.rs", rule="api") + f"count = {literal}\n")
+    assert exceptions.entries == ()
+    (reported,) = exceptions.problems
     issue = Issue(
         location="exceptions.toml",
         message=(
@@ -253,7 +248,7 @@ def test_a_count_must_be_a_whole_number_of_at_least_one(
             " remove `count`"
         ),
     )
-    assert parse_entry(0, fields) == Err(issue)
+    assert reported == issue
     assert_names_the_fix(issue.message)
 
 
@@ -262,7 +257,7 @@ def test_a_count_on_a_rule_other_than_an_ast_grep_rule_is_refused() -> None:
     assert validate(
         UNUSED_RULES,
         exceptions=exceptions,
-        files=("a.py",),
+        files=FrozenList(("a.py",)),
         attributes=(),
     ) == (
         Issue(
@@ -281,14 +276,14 @@ def test_a_count_on_an_ast_grep_rule_is_valid() -> None:
     assert not validate(
         rules,
         exceptions=exceptions,
-        files=("a.rs",),
+        files=FrozenList(("a.rs",)),
         attributes=(),
         defined=(RuleKey(rule_id=RuleId("api")),),
     )
 
 
 def test_a_manifest_exception_keeps_its_binaries_and_dependencies() -> None:
-    fields: TomlValue = FrozenOrderedDict.of({
+    fields: toml.Value = FrozenOrderedDict.of({
         "path": "package.json",
         "rule": "unused",
         "reason": "r",
@@ -308,7 +303,7 @@ def test_a_manifest_exception_keeps_its_binaries_and_dependencies() -> None:
 
 @pytest.mark.parametrize("key", FrozenList(("binaries", "dependencies")))
 def test_manifest_names_must_be_a_list_of_names(key: str) -> None:
-    fields: TomlValue = FrozenOrderedDict.of({
+    fields: toml.Value = FrozenOrderedDict.of({
         "path": "package.json",
         "rule": "unused",
         "reason": "r",
@@ -334,7 +329,7 @@ def test_a_manifest_exception_covers_no_finding_on_its_path() -> None:
 
 
 def test_any_rule_s_exception_keeps_the_names_it_covers() -> None:
-    fields: TomlValue = FrozenOrderedDict.of({
+    fields: toml.Value = FrozenOrderedDict.of({
         "path": "a.py",
         "rule": "E501",
         "reason": "r",
@@ -359,7 +354,7 @@ def test_any_rule_s_exception_keeps_the_names_it_covers() -> None:
         "not a table",
     )),
 )
-def test_parse_entry_needs_all_fields(fields: TomlValue) -> None:
+def test_parse_entry_needs_all_fields(fields: toml.Value) -> None:
     issue = Issue(location="exceptions.toml", message=f"exception 1 {NEEDS}")
     assert parse_entry(0, fields) == Err(issue)
     assert_names_the_fix(issue.message)
@@ -546,7 +541,7 @@ def test_an_entry_naming_a_rule_no_exception_covers_is_refused() -> None:
     issues = validate(
         rules,
         exceptions=exceptions,
-        files=("src/a.rs",),
+        files=FrozenList(("src/a.rs",)),
         attributes=(),
     )
     assert issues == (
@@ -575,7 +570,7 @@ def test_names_over_a_file_vulture_does_not_read_are_refused(
     issues = validate(
         UNUSED_RULES,
         exceptions=exceptions,
-        files=("src/a.py", other),
+        files=FrozenList(("src/a.py", other)),
         attributes=(),
     )
     assert issues == (
@@ -596,7 +591,7 @@ def test_an_entry_without_names_may_cover_several_manifests() -> None:
     assert not validate(
         UNUSED_RULES,
         exceptions=exceptions,
-        files=files,
+        files=FrozenList(files),
         attributes=(),
     )
 
@@ -609,7 +604,7 @@ def test_binaries_over_several_manifests_are_refused_with_the_fix() -> None:
     assert validate(
         UNUSED_RULES,
         exceptions=exceptions,
-        files=files,
+        files=FrozenList(files),
         attributes=(),
     ) == (
         Issue(
@@ -629,7 +624,7 @@ def test_dependencies_over_a_source_file_are_refused() -> None:
     (issue,) = validate(
         UNUSED_RULES,
         exceptions=exceptions,
-        files=("a.ts",),
+        files=FrozenList(("a.ts",)),
         attributes=(),
     )
     assert issue.message.startswith("lists a package.json's binaries")
@@ -647,7 +642,7 @@ def test_binaries_on_another_rule_are_refused_with_the_fix() -> None:
     assert validate(
         rules,
         exceptions=exceptions,
-        files=("package.json",),
+        files=FrozenList(("package.json",)),
         attributes=(),
     ) == (
         Issue(
@@ -668,7 +663,7 @@ def test_exact_binaries_and_dependencies_over_one_manifest_are_valid() -> None:
     assert not validate(
         UNUSED_RULES,
         exceptions=exceptions,
-        files=("package.json",),
+        files=FrozenList(("package.json",)),
         attributes=(),
     )
 
@@ -680,7 +675,7 @@ def test_a_pattern_name_over_one_manifest_is_refused_with_the_fix() -> None:
     assert validate(
         UNUSED_RULES,
         exceptions=exceptions,
-        files=("package.json",),
+        files=FrozenList(("package.json",)),
         attributes=(),
     ) == (
         Issue(
@@ -713,7 +708,7 @@ def test_names_over_one_python_file_are_valid() -> None:
     assert not validate(
         UNUSED_RULES,
         exceptions=exceptions,
-        files=("src/a.py",),
+        files=FrozenList(("src/a.py",)),
         attributes=(),
     )
 
@@ -813,8 +808,8 @@ def test_an_uncounted_row_beside_counted_rows_keeps_the_limit() -> None:
     )
 
 
-def listed_fields(entry: ExceptionEntry) -> FrozenOrderedDict[str, TomlValue]:
-    lists = FrozenList[tuple[str, ReadableSequence[str]]]((
+def listed_fields(entry: ExceptionEntry) -> FrozenOrderedDict[str, toml.Value]:
+    lists = FrozenList[tuple[str, OrderedSequence[str]]]((
         ("names", entry.names),
         ("binaries", entry.binaries),
         ("dependencies", entry.dependencies),

@@ -1,7 +1,8 @@
 from typing import Final
-lazy from collections.abc import Iterator
+lazy from collections.abc import Iterable, Iterator
 
-from std.collections import FrozenOrderedSet, ReadableMapping, ReadableSequence
+from std.collections import FrozenOrderedSet
+lazy from std.collections import OrderedMapping
 
 from checks.base.exceptions import RECORD_FORMAT, Issue
 
@@ -23,8 +24,8 @@ SPLITS: Final = FrozenOrderedSet[str]((
 DELIMITERS: Final = FrozenOrderedSet((",", "|", ";", ":", "=", "\t", r"\t"))
 
 
-def record_format_issues(
-    lines: ReadableMapping[str, ReadableSequence[int]],
+def record_format_issues[L: Iterable[int]](
+    lines: OrderedMapping[str, L],
 ) -> Iterator[Issue]:
     for file, found in lines.items():
         yield from (

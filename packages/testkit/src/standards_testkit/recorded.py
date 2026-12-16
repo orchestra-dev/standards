@@ -6,10 +6,8 @@ lazy from collections.abc import Iterable, Iterator
 from checks.base.pins import PinName
 from std.collections import (
     FrozenOrderedDict,
-    Membership,
+    OrderedCollection,
     OrderedMapping,
-    ReadableCollection,
-    ReadableMapping,
 )
 from std.record import record
 from std.result import Err, Ok, Result, collected
@@ -130,10 +128,10 @@ def recording_of[PinsUsed: Iterable[PinName]](
 
 
 def overlaid(
-    baseline: ReadableMapping[str, str],
+    baseline: OrderedMapping[str, str],
     *,
-    files: ReadableMapping[str, str],
-    removed: Membership[str],
+    files: OrderedMapping[str, str],
+    removed: OrderedCollection[str],
 ) -> OrderedMapping[str, str]:
     merged = FrozenOrderedDict(baseline.items()) | FrozenOrderedDict(
         files.items()
@@ -143,11 +141,11 @@ def overlaid(
     )
 
 
-def edited(statuses: ReadableMapping[str, int], *, kinds: int) -> Iterator[str]:
+def edited(statuses: OrderedMapping[str, int], *, kinds: int) -> Iterator[str]:
     return (path for path, status in statuses.items() if status & kinds)
 
 
-def untouched(changed: ReadableCollection[str]) -> None:
+def untouched(changed: OrderedCollection[str]) -> None:
     if changed:
         message = f"the run changed the files {', '.join(changed)}"
         raise RuntimeError(message)

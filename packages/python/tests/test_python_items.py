@@ -8,7 +8,7 @@ from checks.base.items import UNNAMED
 from checks.runtime.process import SUBPROCESSES
 from standards_testkit.helpers import dotted, entry
 from standards_testkit.shells import reported_findings
-from std.collections import FrozenList, FrozenOrderedDict
+from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 lazy from checks.base.items import FindingItem
 
 from standards_python.rules.items import python_items
@@ -36,7 +36,7 @@ def test_a_decorator_s_finding_is_named_by_the_function_it_decorates(
         "tests/test_sizes.py": TESTS,
         "exceptions.toml": NAMED,
     })
-    rules = ("list-map-filter",)
+    rules = FrozenOrderedSet[str](("list-map-filter",))
     assert (
         FrozenList(
             reported_findings(

@@ -46,7 +46,7 @@ def test_a_drifted_snapshot_may_list_more_files_and_resolve_some() -> None:
     snapshot = Snapshots(decoders=DECODERS, want=wanted)
     found = snapshot(
         FrozenOrderedDict.of({"a.json": FIRST}),
-        EMPTY_MAPPING,
+        FrozenOrderedDict[str, str](),
         ("a.json", "b.txt"),
         FrozenOrderedDict.of({"b": "c"}),
     )

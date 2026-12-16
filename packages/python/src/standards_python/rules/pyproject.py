@@ -3,11 +3,11 @@ from enum import Enum, auto
 from pathlib import PurePosixPath
 from typing import Final, Literal, final
 
-from checks.base.schema import Schema
+from checks.base.schema import FrozenJsonValue, Schema
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.record import record
 from std.result import Err, Ok, Result
-from std.schema import FrozenJsonValue, Malformed
+from std.schema import Malformed
 lazy from checks.base.modules import ModuleName
 
 type ProjectRole = Literal["runtime"]

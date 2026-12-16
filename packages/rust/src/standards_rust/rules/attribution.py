@@ -10,9 +10,8 @@ from std.collections import (
     FrozenOrderedDict,
     FrozenOrderedSet,
     OrderedMapping,
+    OrderedSequence,
     OrderedSet,
-    ReadableMapping,
-    ReadableSequence,
 )
 from std.record import stateful
 from std.result import Err, Ok, Result
@@ -54,7 +53,7 @@ def owners(
     paths: Iterable[str],
     *,
     root: str,
-    packages: ReadableSequence[Package],
+    packages: OrderedSequence[Package],
 ) -> OrderedMapping[str, str] | None:
     inside = FrozenOrderedDict(
         (path, relative(path, root=root)) for path in paths
@@ -108,7 +107,7 @@ def failed_targets(
     )
 
 
-def found_paths(findings: ReadableSequence[Finding]) -> Iterator[str] | None:
+def found_paths(findings: OrderedSequence[Finding]) -> Iterator[str] | None:
     if any(
         finding.rule == STALE or finding.path is None for finding in findings
     ):
@@ -147,7 +146,7 @@ def tests_failed(
 def unbuilt(
     records: Iterable[Artifact | CompilerMessage],
     *,
-    packages: ReadableSequence[Package],
+    packages: OrderedSequence[Package],
     root: str,
 ) -> OrderedSet[str]:
     built = built_packages(records, packages=packages, root=root)
@@ -160,13 +159,13 @@ def analysed(
     check: str,
     *,
     evidence: Evidence,
-    packages: ReadableSequence[Package],
+    packages: OrderedSequence[Package],
     root: str,
 ) -> Result[FrozenOrderedSet[str] | None, Malformed]:
     records = cargo_records(evidence.built, records=evidence.records)
     if isinstance(records, Err):
         return Err(records.error)
-    findings = evidence.findings if check in ANALYSES else ()
+    findings = evidence.findings if check in ANALYSES else FrozenList()
     paths = found_paths(findings) if findings is not None else None
     match (
         owning(failed_targets(records.value), root=root, packages=packages),
@@ -188,16 +187,16 @@ def owning(
     paths: Iterable[str],
     *,
     root: str,
-    packages: ReadableSequence[Package],
+    packages: OrderedSequence[Package],
 ) -> FrozenOrderedSet[str] | None:
     named = owners(paths, root=root, packages=packages)
     return FrozenOrderedSet(named.values()) if named is not None else None
 
 
 def found_in(
-    findings: ReadableSequence[Finding],
+    findings: OrderedSequence[Finding],
     *,
-    packages: ReadableSequence[Package],
+    packages: OrderedSequence[Package],
     root: str,
 ) -> FrozenOrderedSet[str] | None:
     paths = found_paths(findings)
@@ -226,7 +225,7 @@ def failed_among(
     check: str,
     *,
     evidence: Evidence,
-    packages: ReadableSequence[Package],
+    packages: OrderedSequence[Package],
     root: str,
 ) -> Result[FrozenOrderedSet[str] | None, Malformed]:
     if check in TESTS:
@@ -250,7 +249,7 @@ def failed_among(
     )
 
 
-def unfinished(statuses: ReadableMapping[str, int]) -> Iterator[str]:
+def unfinished(statuses: OrderedMapping[str, int]) -> Iterator[str]:
     return (name for name, status in statuses.items() if status)
 
 
@@ -268,7 +267,7 @@ def passed(
     *,
     status: str,
     evidence: Evidence,
-    selected: ReadableSequence[str],
+    selected: OrderedSequence[str],
     metadata: CargoMetadata,
 ) -> Result[FrozenList[str], Malformed]:
     if status == "0":

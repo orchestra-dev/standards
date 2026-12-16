@@ -3,19 +3,13 @@ from dataclasses import field
 from itertools import chain
 from pathlib import PurePosixPath
 from typing import Final, final
-lazy from collections.abc import Iterator
+lazy from collections.abc import Iterable, Iterator
 
-from std.collections import (
-    FrozenList,
-    FrozenOrderedSet,
-    Membership,
-    OrderedSequence,
-    ReadableMapping,
-    ReadableSequence,
-)
+from std.collections import FrozenList, FrozenOrderedSet, OrderedSequence
 from std.record import record
 from std.result import Err, Result
 from std.schema import Malformed
+lazy from std.collections import OrderedMapping
 
 from checks.base.values import Outcome, summarized
 from checks.plan.command_checks import (
@@ -110,7 +104,7 @@ def language_problems(
     where: str,
     *,
     language: str | None,
-    languages: ReadableSequence[str],
+    languages: OrderedSequence[str],
 ) -> Iterator[str]:
     if language is not None and language in languages:
         return
@@ -147,7 +141,7 @@ def part_problems(
     where: str,
     *,
     fields: PartTable,
-    languages: ReadableSequence[str],
+    languages: OrderedSequence[str],
 ) -> Iterator[str]:
     if unknown := unknown_keys(fields.unknown, known=PART_KEYS):
         yield unknown_problem(where, unknown=unknown, known=PART_KEY_NAMES)
@@ -176,8 +170,8 @@ def entry_problems(
     index: int,
     *,
     fields: PartTable,
-    earlier: Membership[PurePosixPath | None],
-    languages: ReadableSequence[str],
+    earlier: Iterable[PurePosixPath | None],
+    languages: OrderedSequence[str],
 ) -> FrozenList[str]:
     where = f"{CHECKS_TOML}: part {index + 1}"
     repeat = (
@@ -193,7 +187,7 @@ def entry_problems(
 def load(
     document: Result[PartsFile, Malformed] | None,
     *,
-    languages: ReadableSequence[str],
+    languages: OrderedSequence[str],
 ) -> Parts:
     if isinstance(document, Err):
         problem = f"{CHECKS_TOML}: {document.error.message}; fix: correct the TOML there"
@@ -228,7 +222,7 @@ def load(
 def coverage(
     loaded: Parts,
     *,
-    paths: ReadableMapping[str, str],
+    paths: OrderedMapping[str, str],
     exceptions: Exceptions,
 ) -> Outcome:
     if loaded.problems:
@@ -253,7 +247,7 @@ RERUN: Final = (
 
 
 def failures(
-    mode: Mode, *, statuses: ReadableMapping[str, int]
+    mode: Mode, *, statuses: OrderedMapping[str, int]
 ) -> FrozenList[str]:
     failed = FrozenList(path for path, status in statuses.items() if status)
     if not failed:

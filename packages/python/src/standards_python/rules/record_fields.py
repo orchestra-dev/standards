@@ -32,7 +32,6 @@ from std.collections import (
     OrderedMapping,
     OrderedSequence,
     OrderedSet,
-    ReadableSequence,
 )
 from std.record import record
 lazy from librarian.core.python_bindings import SymbolFact
@@ -154,7 +153,7 @@ class DeclaredField(NamedTuple):
 
 
 def merged_ancestors(
-    rows: ReadableSequence[OrderedSequence[ClassScope]],
+    rows: OrderedSequence[OrderedSequence[ClassScope]],
 ) -> Iterator[ClassScope]:
     tails = FrozenOrderedSet(
         item.scope.owner for row in rows for item in islice(row, 1, None)
@@ -195,8 +194,10 @@ def unsubscripted(node: expr) -> expr:
     return node.value if isinstance(node, Subscript) else node
 
 
-def arguments_of(node: Subscript) -> ReadableSequence[expr]:
-    return node.slice.elts if isinstance(node.slice, Tuple) else (node.slice,)
+def arguments_of(node: Subscript) -> FrozenList[expr]:
+    return FrozenList(
+        node.slice.elts if isinstance(node.slice, Tuple) else (node.slice,)
+    )
 
 
 def payload_arguments(
@@ -319,7 +320,9 @@ class Records:
         )
         return FrozenList((
             shape,
-            *merged_ancestors((*map(self.ancestors, parents), parents)),
+            *merged_ancestors(
+                FrozenList((*map(self.ancestors, parents), parents))
+            ),
         ))
 
     def assignment_target(
@@ -411,7 +414,7 @@ class Records:
     def bound_arguments(
         self,
         fact: SymbolFact,
-        arguments: ReadableSequence[expr],
+        arguments: OrderedSequence[expr],
         *,
         scope: Scope,
     ) -> OrderedMapping[str, str | None]:

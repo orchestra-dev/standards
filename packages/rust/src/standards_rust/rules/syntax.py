@@ -8,7 +8,7 @@ from std.collections import (
     FrozenList,
     FrozenOrderedDict,
     FrozenOrderedSet,
-    ReadableMapping,
+    OrderedMapping,
 )
 lazy from checks.base.comments import Source
 
@@ -56,7 +56,7 @@ def explain_ban(ban: ClippyBan) -> str:
 
 
 def type_issues(
-    sources: ReadableMapping[str, Source],
+    sources: OrderedMapping[str, Source],
     *,
     bans: Iterable[ClippyBan],
 ) -> Iterator[Issue]:
@@ -118,7 +118,7 @@ def assertion_issue(file: str, *, macro: str, arguments: SyntaxNode) -> Issue:
     )
 
 
-def assertion_issues(sources: ReadableMapping[str, Source]) -> Iterator[Issue]:
+def assertion_issues(sources: OrderedMapping[str, Source]) -> Iterator[Issue]:
     for file, syntax in rust_trees(sources):
         yield from (
             assertion_issue(file, macro=macro, arguments=arguments)

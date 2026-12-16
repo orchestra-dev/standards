@@ -12,7 +12,6 @@ from std.collections import (
     FrozenList,
     FrozenOrderedDict,
     OrderedSequence,
-    ReadableSequence,
 )
 from std.record import record
 
@@ -418,7 +417,7 @@ def crate_findings(
 
 
 def test_every_finding_belongs_to_a_case(
-    crate_findings: ReadableSequence[str],
+    crate_findings: OrderedSequence[str],
 ) -> None:
     cases = FrozenList(f"{name}/src/" for name in CASES)
     assert [
@@ -430,7 +429,7 @@ def test_every_finding_belongs_to_a_case(
 def test_the_profile_reports_each_case_only_in_its_failing_file(
     name: str,
     case: Case,
-    crate_findings: ReadableSequence[str],
+    crate_findings: OrderedSequence[str],
 ) -> None:
     reported = sorted(
         finding.removeprefix(f"{name}/")

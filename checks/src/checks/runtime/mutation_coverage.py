@@ -11,7 +11,6 @@ from std.collections import (
     FrozenOrderedDict,
     FrozenOrderedSet,
     OrderedMapping,
-    ReadableMapping,
 )
 lazy from librarian.core.keys import Part
 lazy from librarian.core.recordings import Recording
@@ -75,7 +74,7 @@ def priority(
         edge.dst == symbol
         for edge in of_kinds(
             FrozenList(keys.session.graph.uses.get(subject.test.id, ())),
-            kinds=(EdgeKind.CALL,),
+            kinds=FrozenList((EdgeKind.CALL,)),
         )
     ):
         return 0
@@ -176,7 +175,7 @@ def selections(
     subjects: Iterable[NamedTest | TestCase],
     keys: Keys,
     part: Part,
-    recordings: ReadableMapping[RepoPath, Recording | None],
+    recordings: OrderedMapping[RepoPath, Recording | None],
 ) -> Iterator[TestPriority]:
     yield from (
         (

@@ -9,9 +9,8 @@ from checks.base.values import Outcome, matches
 from std.collections import (
     FrozenList,
     FrozenOrderedDict,
+    OrderedMapping,
     OrderedSequence,
-    ReadableMapping,
-    ReadableSequence,
 )
 from std.record import record
 lazy from checks.plan.declaration import Definition
@@ -37,7 +36,7 @@ def globbed(path: str, *, globs: Iterable[str]) -> bool:
     )
 
 
-def mutated_by(path: str, *, globs: ReadableSequence[str]) -> bool:
+def mutated_by(path: str, *, globs: OrderedSequence[str]) -> bool:
     return globbed(
         path,
         globs=FrozenList(glob for glob in globs if not glob.startswith("!")),
@@ -48,7 +47,7 @@ def mutated_by(path: str, *, globs: ReadableSequence[str]) -> bool:
 
 
 def mutable(
-    scripts: Iterable[str], *, globs: ReadableSequence[str]
+    scripts: Iterable[str], *, globs: OrderedSequence[str]
 ) -> Iterator[str]:
     return (
         path
@@ -66,7 +65,7 @@ def mutated_ranges(definitions: Iterable[Definition]) -> Iterator[str]:
 
 
 def holder(
-    definitions: ReadableSequence[Definition],
+    definitions: OrderedSequence[Definition],
     *,
     path: PurePosixPath,
     line: int,
@@ -115,7 +114,7 @@ def placed_in(
     file: StrykerFile,
     *,
     path: str,
-    definitions: ReadableSequence[Definition],
+    definitions: OrderedSequence[Definition],
 ) -> Iterator[Placed]:
     source = PurePosixPath(path)
     return (
@@ -133,10 +132,10 @@ def placed_in(
 
 
 def function_mutants(
-    files: ReadableMapping[str, StrykerFile],
+    files: OrderedMapping[str, StrykerFile],
     *,
     root: str,
-    definitions: ReadableSequence[Definition],
+    definitions: OrderedSequence[Definition],
 ) -> OrderedSequence[FunctionMutants]:
     placed = FrozenList(
         found

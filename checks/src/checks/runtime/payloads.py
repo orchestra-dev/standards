@@ -3,9 +3,9 @@ from pathlib import PurePosixPath
 from typing import Final, NotRequired, TypedDict
 lazy from collections.abc import Iterable
 
+from pydantic import with_config
+from std.codec import Recoverable, json, toml
 from std.collections import FrozenList, FrozenOrderedDict
-from std.decode import Recoverable
-from std.schema import FrozenJsonValue, JsonValue, TomlValue
 
 from checks.base.ast_grep import (
     Item,
@@ -27,6 +27,7 @@ from checks.base.exceptions import (
     trimmed,
 )
 from checks.base.package_json import PackageManifest
+from checks.base.schema import FrozenJsonValue
 from checks.plan.command_checks import (
     COMMAND_CHECK_KEYS,
     ChecksFile,
@@ -49,7 +50,7 @@ EXCEPTION: Final = "exception"
 PATH: Final = "path"
 
 
-class ExceptionFields(TypedDict, total=False, extra_items=TomlValue):
+class ExceptionFields(TypedDict, total=False, extra_items=toml.Value):
     path: Recoverable[str]
     rule: Recoverable[str]
     reason: Recoverable[str]
@@ -59,7 +60,8 @@ class ExceptionFields(TypedDict, total=False, extra_items=TomlValue):
     count: Recoverable[int]
 
 
-class ExceptionDocument(TypedDict, total=False, extra_items=TomlValue):
+@with_config(strict=True)
+class ExceptionDocument(TypedDict, total=False, extra_items=toml.Value):
     exception: FrozenList[Recoverable[ExceptionFields]]
 
 
@@ -107,11 +109,12 @@ PartFields: Final = TypedDict(
         "test-trees": Recoverable[FrozenList[str]],
     },
     total=False,
-    extra_items=TomlValue,
+    extra_items=toml.Value,
 )
 
 
-class PartDocument(TypedDict, total=False, extra_items=TomlValue):
+@with_config(strict=True)
+class PartDocument(TypedDict, total=False, extra_items=toml.Value):
     part: FrozenList[Recoverable[PartFields]]
     specs: Recoverable[str]
 
@@ -152,7 +155,7 @@ def parts_file(document: PartDocument) -> PartsFile:
     )
 
 
-class CommandCheckFields(TypedDict, total=False, extra_items=TomlValue):
+class CommandCheckFields(TypedDict, total=False, extra_items=toml.Value):
     name: Recoverable[str]
     command: Recoverable[FrozenList[str]]
     tools: Recoverable[FrozenList[str]]
@@ -161,11 +164,12 @@ class CommandCheckFields(TypedDict, total=False, extra_items=TomlValue):
     packages: Recoverable[FrozenList[str]]
 
 
-class EndToEndFields(TypedDict, total=False, extra_items=TomlValue):
+class EndToEndFields(TypedDict, total=False, extra_items=toml.Value):
     path: Recoverable[str]
 
 
-class ChecksDocument(TypedDict, total=False, extra_items=TomlValue):
+@with_config(strict=True)
+class ChecksDocument(TypedDict, total=False, extra_items=toml.Value):
     check: FrozenList[Recoverable[CommandCheckFields]]
     e2e: FrozenList[Recoverable[EndToEndFields]]
 
@@ -205,15 +209,15 @@ def checks_file(document: ChecksDocument) -> ChecksFile:
     )
 
 
-class WorkspacePackages(TypedDict, total=False, extra_items=JsonValue):
+class WorkspacePackages(TypedDict, total=False, extra_items=json.Value):
     packages: FrozenList[str]
 
 
-class PackageStandards(TypedDict, total=False, extra_items=JsonValue):
+class PackageStandards(TypedDict, total=False, extra_items=json.Value):
     layer: FrozenJsonValue
 
 
-class PackageDocument(TypedDict, total=False, extra_items=JsonValue):
+class PackageDocument(TypedDict, total=False, extra_items=json.Value):
     name: Recoverable[str]
     standards: Recoverable[PackageStandards]
     version: str
@@ -241,13 +245,13 @@ def package_manifest(document: PackageDocument) -> PackageManifest:
     )
 
 
-class RuleMatcher(TypedDict, total=False, extra_items=JsonValue):
+class RuleMatcher(TypedDict, total=False, extra_items=json.Value):
     kind: str
     any: FrozenList[RuleMatcher]
     all: FrozenList[RuleMatcher]
 
 
-class RuleDefinition(TypedDict, extra_items=JsonValue):
+class RuleDefinition(TypedDict, extra_items=json.Value):
     id: str
     rule: RuleMatcher
 
@@ -256,28 +260,28 @@ def ast_grep_rule(definition: RuleDefinition) -> AstGrepRule:
     return AstGrepRule(id=RuleId(definition.get("id")))
 
 
-class Captured(TypedDict, extra_items=JsonValue):
+class Captured(TypedDict, extra_items=json.Value):
     text: str
 
 
-class Metadata(TypedDict, extra_items=JsonValue):
+class Metadata(TypedDict, extra_items=json.Value):
     min_file_count: NotRequired[int]
 
 
-class ItemBindings(TypedDict, extra_items=JsonValue):
+class ItemBindings(TypedDict, extra_items=json.Value):
     NAME: Captured
 
 
-class ItemVariables(TypedDict, extra_items=JsonValue):
+class ItemVariables(TypedDict, extra_items=json.Value):
     single: ItemBindings
 
 
-class PositionPayload(TypedDict, extra_items=JsonValue):
+class PositionPayload(TypedDict, extra_items=json.Value):
     line: int
     column: int
 
 
-class SpanPayload(TypedDict, extra_items=JsonValue):
+class SpanPayload(TypedDict, extra_items=json.Value):
     start: PositionPayload
     end: PositionPayload
 
@@ -293,13 +297,13 @@ def span_of(payload: SpanPayload) -> Span:
     )
 
 
-class ItemRecord(TypedDict, extra_items=JsonValue):
+class ItemRecord(TypedDict, extra_items=json.Value):
     file: str
     range: SpanPayload
     metaVariables: ItemVariables
 
 
-class AstGrepRecord(TypedDict, extra_items=JsonValue):
+class AstGrepRecord(TypedDict, extra_items=json.Value):
     file: str
     range: SpanPayload
     ruleId: str
@@ -308,7 +312,7 @@ class AstGrepRecord(TypedDict, extra_items=JsonValue):
     severity: NotRequired[str]
     replacement: NotRequired[str]
     metadata: NotRequired[Metadata]
-    metaVariables: NotRequired[JsonValue]
+    metaVariables: NotRequired[json.Value]
 
 
 def file_count(record: AstGrepRecord) -> int:
@@ -348,16 +352,16 @@ def ast_grep_item(record: ItemRecord) -> Item:
     )
 
 
-class Step(TypedDict, total=False, extra_items=JsonValue):
+class Step(TypedDict, total=False, extra_items=json.Value):
     run: str
     shell: str
 
 
-class RunDefaults(TypedDict, total=False, extra_items=JsonValue):
+class RunDefaults(TypedDict, total=False, extra_items=json.Value):
     shell: str
 
 
-class Defaults(TypedDict, total=False, extra_items=JsonValue):
+class Defaults(TypedDict, total=False, extra_items=json.Value):
     run: RunDefaults
 
 
@@ -374,12 +378,12 @@ Job: Final = TypedDict(
 )
 
 
-class Runs(TypedDict, total=False, extra_items=JsonValue):
+class Runs(TypedDict, total=False, extra_items=json.Value):
     using: str
     steps: FrozenList[Step]
 
 
-class Trigger(TypedDict, total=False, extra_items=JsonValue):
+class Trigger(TypedDict, total=False, extra_items=json.Value):
     workflows: str | FrozenList[str]
 
 
@@ -392,7 +396,7 @@ type Triggers = (
 )
 
 
-class StepFile(TypedDict, total=False, extra_items=JsonValue):
+class StepFile(TypedDict, total=False, extra_items=json.Value):
     name: str
     on: Triggers
     jobs: FrozenOrderedDict[str, Job]
@@ -449,7 +453,7 @@ def workflow(file: StepFile) -> Workflow:
     )
 
 
-class ActionlintPayload(TypedDict, extra_items=JsonValue):
+class ActionlintPayload(TypedDict, extra_items=json.Value):
     message: str
     filepath: str
     line: int

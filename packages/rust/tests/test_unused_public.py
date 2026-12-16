@@ -11,7 +11,7 @@ from std.collections import (
     FrozenList,
     FrozenOrderedDict,
     FrozenOrderedSet,
-    ReadableMapping,
+    OrderedMapping,
 )
 
 from standards_rust.languages.payloads import decode_public
@@ -67,7 +67,7 @@ def at(
     )
 
 
-DOCUMENTS: Final = (
+DOCUMENTS: Final = FrozenList((
     Document(
         path=PurePosixPath(LIBRARY),
         occurrences=FrozenList((
@@ -133,7 +133,7 @@ DOCUMENTS: Final = (
         path=PurePosixPath("c/src/lib.rs"),
         occurrences=FrozenList((at(0, "lib/Tuple#"),)),
     ),
-)
+))
 
 
 def item(
@@ -297,7 +297,7 @@ def test_run_honours_exceptions_and_reports_stale_ones() -> None:
     )),
 )
 def test_stopped_names_why_the_check_cannot_run(
-    statuses: ReadableMapping[str, int],
+    statuses: OrderedMapping[str, int],
     indexed: int,
     log: str,
     expected: Verdict | None,

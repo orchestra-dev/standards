@@ -10,7 +10,6 @@ from std.collections import (
     FrozenList,
     FrozenOrderedDict,
     OrderedMapping,
-    ReadableMapping,
 )
 
 INDEX: Final = "packages/core/src/index.ts"
@@ -206,7 +205,7 @@ def laid(case: Case) -> OrderedMapping[str, str]:
 def case(
     rule: str,
     check: str,
-    files: ReadableMapping[str, str],
+    files: OrderedMapping[str, str],
     record: str = "",
     *findings: Found,
 ) -> Case:

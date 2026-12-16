@@ -24,6 +24,17 @@ def merged(base: str, standard: str, *, scope: ClippyScope) -> str:
     )
 
 
+def test_clippy_settings_keep_quoted_and_native_toml_dates_distinct() -> None:
+    quoted = clippy_config('[custom]\nrelease = "2026-11-30"')
+    native = clippy_config("[custom]\nrelease = 2026-11-30")
+    assert quoted.settings.get("custom") == FrozenOrderedDict.of({
+        "release": "2026-11-30",
+    })
+    assert native.settings.get("custom") == FrozenOrderedDict.of({
+        "release": date(2026, 11, 30),
+    })
+
+
 def test_the_core_config_adds_the_pointers_to_the_base() -> None:
     base = 'msrv = "1.90"\ndisallowed-types = ["core::cell::Cell", "alloc::boxed::Box", { path = "alloc::rc::Rc", reason = "mine" }]\n'
     config = clippy_config(merged(base, "", scope=ClippyScope.CORE))

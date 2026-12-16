@@ -8,10 +8,9 @@ from std.collections import (
     FrozenList,
     FrozenOrderedDict,
     FrozenOrderedSet,
-    ReadableMapping,
-    ReadableSequence,
 )
 from std.result import Err, Ok, Result, catching
+lazy from librarian.shell.process_environment import ProcessEnvironment
 lazy from pygit2.enums import FileMode, FileStatus, RepositoryOpenFlag
 lazy from std.collections import OrderedMapping
 
@@ -20,7 +19,7 @@ from checks.runtime.process import run
 lazy from checks.runtime.process import ProcessResult
 
 type Repository = pygit2.Repository
-type Sides = ReadableSequence[pygit2.IndexEntry | None]
+type Sides = Iterable[pygit2.IndexEntry | None]
 
 
 NAME: Final = "standards"
@@ -36,7 +35,7 @@ EMPTY_TREE: Final = "4b825dc642cb6eb9a060e54bf8d69288fbee4904"
 
 
 def git(
-    environment: ReadableMapping[str, str],
+    environment: ProcessEnvironment,
     *arguments: str,
     directory: str,
 ) -> ProcessResult:
@@ -140,16 +139,17 @@ def entries(index: pygit2.Index) -> FrozenList[Entry]:
 def staged(
     index: Iterable[pygit2.IndexEntry],
     *,
-    sides: ReadableSequence[Entry],
+    sides: Iterable[Entry],
 ) -> FrozenList[Entry]:
     def by_path_and_stage(listed: Entry) -> tuple[bytes, int]:
         return path_bytes(listed.path), listed.stage
 
-    split = FrozenOrderedSet(side.path.as_posix() for side in sides)
+    conflicts = FrozenList(sides)
+    split = FrozenOrderedSet(side.path.as_posix() for side in conflicts)
     merged = FrozenList(entry(item) for item in index if item.path not in split)
     return FrozenList(
         sorted(
-            (*merged, *sides),
+            (*merged, *conflicts),
             key=by_path_and_stage,
         ),
     )

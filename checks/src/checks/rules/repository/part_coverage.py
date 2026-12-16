@@ -2,12 +2,7 @@ from pathlib import PurePosixPath
 from typing import final
 lazy from collections.abc import Iterable
 
-from std.collections import (
-    FrozenList,
-    FrozenOrderedDict,
-    FrozenOrderedSet,
-    ReadableMapping,
-)
+from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.record import record
 lazy from std.collections import OrderedMapping
 
@@ -34,7 +29,7 @@ def covers(part: Covering, *, path: str, language: str) -> bool:
 
 
 def uncovered(
-    paths: ReadableMapping[str, str],
+    paths: OrderedMapping[str, str],
     *,
     parts: Iterable[Covering],
 ) -> OrderedMapping[str, str]:
@@ -57,7 +52,7 @@ def advice(language: str) -> str:
 
 
 def checked(
-    paths: ReadableMapping[str, str],
+    paths: OrderedMapping[str, str],
     *,
     parts: Iterable[Covering],
     exceptions: Exceptions,

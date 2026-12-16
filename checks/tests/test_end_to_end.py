@@ -98,4 +98,7 @@ def test_a_suite_past_the_cap_is_reported_once_naming_it() -> None:
 def test_runs_outside_a_suite_and_other_rules_are_kept() -> None:
     other = run(SUITE, line=3, rule="assert-meaningful")
     outside = FrozenList(runs(1, path="tests/test_rules.py"))
-    assert started((*outside, other), suites=SUITES) == (*outside, other)
+    assert started(FrozenList((*outside, other)), suites=SUITES) == (
+        *outside,
+        other,
+    )

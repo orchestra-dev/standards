@@ -8,8 +8,9 @@ from typing import Final
 lazy from collections.abc import Callable, Generator, Iterable
 lazy from pathlib import Path
 
-from std.collections import FrozenList, ReadableMapping
+from std.collections import FrozenList
 from std.result import Err, catching
+lazy from std.collections import OrderedMapping
 
 from checks.runtime.cache import cache_root
 
@@ -17,7 +18,7 @@ FOLDER: Final = "slots"
 PAUSE: Final = 0.1
 
 
-def slots(environment: ReadableMapping[str, str]) -> Path:
+def slots(environment: OrderedMapping[str, str]) -> Path:
     return cache_root(environment) / FOLDER
 
 

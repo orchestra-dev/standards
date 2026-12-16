@@ -1,18 +1,17 @@
 from functools import partial
 from typing import Final
+lazy from collections.abc import Iterable
 
 from checks.languages.shared import standard_run, standard_wanted
 from checks.runtime import schemas
 from standards_testkit.helpers import manifests, ok
+from std.codec import as_type, json
 from std.collections import (
     FrozenList,
     FrozenOrderedDict,
     FrozenOrderedSet,
     OrderedMapping,
-    ReadableMapping,
-    ReadableSequence,
 )
-from std.decode import decoded_json
 from std.result import Err, Result
 lazy from checks.base.exceptions import Exceptions
 lazy from checks.base.values import Finding, Outcome
@@ -40,10 +39,10 @@ def refusal[T](found: Result[T, Malformed]) -> str:
 
 
 def layer_maps(
-    texts: ReadableMapping[str, str],
+    texts: OrderedMapping[str, str],
 ) -> OrderedMapping[str, Result[FrozenList[Mapped], Malformed]]:
     return FrozenOrderedDict(
-        (path, decoded_json(text, FrozenList[Mapped]))
+        (path, json.decode(text) >> as_type[FrozenList[Mapped]])
         for path, text in texts.items()
     )
 
@@ -60,12 +59,12 @@ def stryker_config_of(
 
 
 def mutation_exclusions(
-    texts: ReadableMapping[str, str],
+    texts: OrderedMapping[str, str],
 ) -> Result[FrozenList[str], Malformed]:
     return tool_config.mutation_exclusions(layer_maps(texts))
 
 
-def oxlint_read(texts: ReadableMapping[str, str]) -> OxlintRead:
+def oxlint_read(texts: OrderedMapping[str, str]) -> OxlintRead:
     declared = manifests(
         FrozenOrderedDict(
             (path, text)
@@ -95,8 +94,8 @@ def vitest_report(
 
 
 def layers_of(
-    files: ReadableSequence[str],
-    texts: ReadableMapping[str, str],
+    files: Iterable[str],
+    texts: OrderedMapping[str, str],
     *,
     listing_kind: layering.LayerListing = layering.LayerListing.ALL,
 ) -> Result[Outcome, Malformed]:
@@ -107,7 +106,7 @@ def layers_of(
 
 def knip_run(
     setup: KnipSetup,
-    texts: ReadableMapping[str, str],
+    texts: OrderedMapping[str, str],
     exceptions: Exceptions,
 ) -> Result[Outcome, Malformed]:
     return run(
@@ -140,7 +139,7 @@ def lint_audit(
 
 
 def stale_knip(
-    reports: ReadableSequence[str],
+    reports: Iterable[str],
     exceptions: Exceptions,
 ) -> Result[Outcome, Malformed]:
     return staleness.knip(
@@ -149,7 +148,7 @@ def stale_knip(
     )
 
 
-def policy_run(asked: Policy, texts: ReadableMapping[str, str]) -> Outcome:
+def policy_run(asked: Policy, texts: OrderedMapping[str, str]) -> Outcome:
     standard = typescript.STANDARD_POLICY
     held = schemas.staged(
         DECODERS,

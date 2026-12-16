@@ -7,7 +7,7 @@ from checks.base.schema import EMPTY_MAPPING
 from standards_testkit.helpers import entry, load
 from std.collections import FrozenList, FrozenOrderedDict
 lazy from checks.base.values import Outcome
-lazy from std.collections import ReadableMapping
+lazy from std.collections import OrderedMapping
 
 from tests.texts import banned_run
 
@@ -16,13 +16,13 @@ GUARD: Final = "isinstance-guard-raise"
 MESSAGE: Final = "swallows every error and returns a sentinel"
 
 
-def fields(
+def fields[Metadata](
     path: str,
     line: int,
     rule: str = SENTINEL,
-    metadata: ReadableMapping[str, object] | None = None,
+    metadata: OrderedMapping[str, Metadata] | None = None,
     severity: str = "warning",
-) -> ReadableMapping[str, object]:
+) -> OrderedMapping[str, object]:
     return FrozenOrderedDict.of({
         "file": path,
         "range": FrozenOrderedDict.of({
@@ -38,11 +38,11 @@ def fields(
     })
 
 
-def finding(
+def finding[Metadata](
     path: str,
     line: int,
     rule: str = SENTINEL,
-    metadata: ReadableMapping[str, object] | None = None,
+    metadata: OrderedMapping[str, Metadata] | None = None,
     severity: str = "warning",
 ) -> str:
     return dumps(fields(path, line, rule, metadata, severity), default=dict)
@@ -59,7 +59,7 @@ def scanned(*findings: str, exceptions: str | None = None) -> Outcome:
         ("from collections.abc import Mapping as Map", "OrderedMapping"),
         ("from collections.abc import Set as AbstractSet", "OrderedSet"),
         ("from collections.abc import AbstractSet", "OrderedSet"),
-        ("from collections.abc import Container", "Membership"),
+        ("from collections.abc import Container", "__contains__"),
         ("from collections.abc import Hashable", "__hash__"),
         ("from collections.abc import Awaitable", "define a protocol"),
         ("from collections import OrderedDict", "FrozenOrderedDict"),

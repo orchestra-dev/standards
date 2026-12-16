@@ -46,10 +46,15 @@ def test_a_selection_formats_its_packages_and_the_unowned_paths() -> None:
 
 
 def test_the_standard_oxfmt_config_applies_only_without_a_project_one() -> None:
-    assert config_flags((), standard="/s/.oxfmtrc.json") == (
+    assert config_flags(FrozenList(), standard="/s/.oxfmtrc.json") == (
         "--config=/s/.oxfmtrc.json",
     )
-    assert config_flags((".oxfmtrc.json",), standard="/s/.oxfmtrc.json") == ()
+    assert (
+        config_flags(
+            FrozenList((".oxfmtrc.json",)), standard="/s/.oxfmtrc.json"
+        )
+        == ()
+    )
 
 
 def test_vitest_runs_every_case_under_the_full_mode() -> None:

@@ -3,15 +3,16 @@ from typing import Final, TypedDict
 lazy from collections.abc import Iterator
 
 from checks.base.modules import module_name
-from checks.base.schema import EMPTY_MAPPING
+from checks.base.schema import EMPTY_MAPPING, FrozenJsonValue
 from checks.runtime import schemas
+from pydantic import with_config
+from std.codec import as_type, toml
 from std.collections import (
     FrozenList,
     FrozenOrderedDict,
     FrozenOrderedSet,
     OrderedMapping,
 )
-from std.schema import FrozenJsonValue, TomlValue
 lazy from checks.runtime.schemas import Decode
 lazy from std.collections import OrderedSequence
 
@@ -38,7 +39,7 @@ from standards_python.rules.pyproject import (
 
 TidyImportsTable: Final = TypedDict(
     "TidyImportsTable",
-    {"banned-api": FrozenOrderedDict[str, TomlValue]},
+    {"banned-api": FrozenOrderedDict[str, toml.Value]},
     total=False,
 )
 RuffLintTable: Final = TypedDict(
@@ -48,7 +49,7 @@ RuffLintTable: Final = TypedDict(
         "ignore": FrozenList[str],
         "per-file-ignores": FrozenOrderedDict[str, FrozenList[str]],
         "flake8-tidy-imports": TidyImportsTable,
-        "pylint": FrozenOrderedDict[str, TomlValue],
+        "pylint": FrozenOrderedDict[str, toml.Value],
         "extend-ignore": FrozenList[str],
         "extend-per-file-ignores": FrozenOrderedDict[str, FrozenList[str]],
         "exclude": FrozenList[str],
@@ -64,7 +65,7 @@ RuffTable: Final = TypedDict(
         "preview": bool,
     },
     total=False,
-    extra_items=TomlValue,
+    extra_items=toml.Value,
 )
 
 
@@ -74,55 +75,55 @@ class BasedpyrightTable(TypedDict, total=False, extra_items=FrozenJsonValue):
     ignore: FrozenList[str]
 
 
-class PytestTable(TypedDict, total=False, extra_items=TomlValue):
+class PytestTable(TypedDict, total=False, extra_items=toml.Value):
     addopts: FrozenList[str]
 
 
-class MutmutTable(TypedDict, total=False, extra_items=TomlValue):
+class MutmutTable(TypedDict, total=False, extra_items=toml.Value):
     do_not_mutate: FrozenList[str]
     only_mutate: FrozenList[str]
     do_not_mutate_patterns: FrozenList[str]
     pytest_add_cli_args: FrozenList[str]
 
 
-class ImportContractTable(TypedDict, total=False, extra_items=TomlValue):
+class ImportContractTable(TypedDict, total=False, extra_items=toml.Value):
     type: str
     exhaustive: bool
     containers: FrozenList[str]
     layers: FrozenList[str]
 
 
-class ImportLinterTable(TypedDict, total=False, extra_items=TomlValue):
+class ImportLinterTable(TypedDict, total=False, extra_items=toml.Value):
     root_package: str
     root_packages: FrozenList[str]
     contracts: FrozenList[ImportContractTable]
 
 
-class UvSourceTable(TypedDict, total=False, extra_items=TomlValue):
+class UvSourceTable(TypedDict, total=False, extra_items=toml.Value):
     path: str
     workspace: bool
     git: str
 
 
-class UvTable(TypedDict, total=False, extra_items=TomlValue):
+class UvTable(TypedDict, total=False, extra_items=toml.Value):
     sources: FrozenOrderedDict[str, UvSourceTable | FrozenList[UvSourceTable]]
 
 
-class StandardsTable(TypedDict, total=False, extra_items=TomlValue):
+class StandardsTable(TypedDict, total=False, extra_items=toml.Value):
     interfaces: FrozenList[str]
     pure: FrozenList[str]
     role: ProjectRole
     record_decorators: FrozenList[str]
 
 
-class ToolTables(TypedDict, total=False, extra_items=TomlValue):
+class ToolTables(TypedDict, total=False, extra_items=toml.Value):
     standards: StandardsTable
     ruff: RuffTable
     basedpyright: BasedpyrightTable
     pytest: PytestTable
     mutmut: MutmutTable
     importlinter: ImportLinterTable
-    vulture: FrozenOrderedDict[str, TomlValue]
+    vulture: FrozenOrderedDict[str, toml.Value]
     uv: UvTable
 
 
@@ -135,7 +136,7 @@ ProjectTable: Final = TypedDict(
         "entry-points": FrozenOrderedDict[str, FrozenOrderedDict[str, str]],
     },
     total=False,
-    extra_items=TomlValue,
+    extra_items=toml.Value,
 )
 PyprojectDocument: Final = TypedDict(
     "PyprojectDocument",
@@ -147,20 +148,23 @@ PyprojectDocument: Final = TypedDict(
         "tool": ToolTables,
     },
     total=False,
-    extra_items=TomlValue,
+    extra_items=toml.Value,
 )
 
+_: Final = with_config(strict=True)(PyprojectDocument)
 
-class LockSourceTable(TypedDict, total=False, extra_items=TomlValue):
+
+class LockSourceTable(TypedDict, total=False, extra_items=toml.Value):
     git: str
 
 
-class LockPackageTable(TypedDict, total=False, extra_items=TomlValue):
+class LockPackageTable(TypedDict, total=False, extra_items=toml.Value):
     name: str
     source: LockSourceTable
 
 
-class LockDocument(TypedDict, total=False, extra_items=TomlValue):
+@with_config(strict=True)
+class LockDocument(TypedDict, total=False, extra_items=toml.Value):
     package: FrozenList[LockPackageTable]
 
 
@@ -329,9 +333,8 @@ def pyproject(document: PyprojectDocument) -> Pyproject:
     )
 
 
-decode_pyproject: Final[Decode[Pyproject]] = schemas.payload(
-    "toml",
-    payload=PyprojectDocument,
+decode_pyproject: Final[Decode[Pyproject]] = schemas.converted(
+    as_type[toml.Text[PyprojectDocument]],
     into=pyproject,
 )
 
@@ -352,8 +355,7 @@ def git_pins(document: LockDocument) -> OrderedSequence[GitPin]:
     )
 
 
-decode_lock: Final[Decode[OrderedSequence[GitPin]]] = schemas.payload(
-    "toml",
-    payload=LockDocument,
+decode_lock: Final[Decode[OrderedSequence[GitPin]]] = schemas.converted(
+    as_type[toml.Text[LockDocument]],
     into=git_pins,
 )

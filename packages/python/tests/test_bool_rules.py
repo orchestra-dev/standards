@@ -9,7 +9,7 @@ from std.collections import (
     FrozenList,
     FrozenOrderedDict,
     FrozenOrderedSet,
-    ReadableSequence,
+    OrderedSequence,
 )
 lazy from checks.base.exceptions import RuleId
 
@@ -173,7 +173,7 @@ from standards_python.rules.catalog import BOOL_FIELD, BOOL_PARAMETER
 def test_bool_fields_and_parameters(
     tmp_path: Path,
     text: str,
-    locations: ReadableSequence[tuple[RuleId, tuple[int, int]]],
+    locations: OrderedSequence[tuple[RuleId, tuple[int, int]]],
 ) -> None:
     file = tmp_path / "app.py"
     tree = parse(text)
@@ -207,7 +207,10 @@ def test_shell_typed_dicts_keep_external_boolean_fields(tmp_path: Path) -> None:
 
     found = FrozenList(
         findings(
-            tree, kinds=kinds, file=file, excluded=(RecordForm.TYPED_DICT,)
+            tree,
+            kinds=kinds,
+            file=file,
+            excluded=FrozenOrderedSet((RecordForm.TYPED_DICT,)),
         )
     )
 

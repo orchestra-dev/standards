@@ -6,8 +6,9 @@ from subprocess import PIPE, STDOUT, CompletedProcess
 from typing import IO, Final, assert_never
 lazy from collections.abc import Iterable
 
-from std.collections import FrozenList, FrozenOrderedDict, ReadableMapping
+from std.collections import FrozenList, FrozenOrderedDict
 from std.result import Err, catching
+lazy from librarian.shell.process_environment import ProcessEnvironment
 
 from checks.plan.declaration import (
     SEPARATE_STREAMS,
@@ -27,7 +28,7 @@ def run(
     *arguments: str,
     cwd: str | None = None,
     stdin: str | None = None,
-    env: ReadableMapping[str, str] | None = None,
+    env: ProcessEnvironment | None = None,
 ) -> ProcessResult:
     return subprocess.run(
         arguments,
@@ -108,7 +109,7 @@ def invoked(
     *,
     argv: Iterable[str],
     cwd: str | None = None,
-    env: ReadableMapping[str, str] | None = None,
+    env: ProcessEnvironment | None = None,
     streams: OutputStreams = SEPARATE_STREAMS,
 ) -> Finished:
     return context.tools.run(
@@ -147,7 +148,7 @@ def appended(
     argv: Iterable[str],
     log: str,
     cwd: str | None = None,
-    env: ReadableMapping[str, str] | None = None,
+    env: ProcessEnvironment | None = None,
 ) -> int:
     done = invoked(
         context, argv=argv, cwd=cwd, env=env, streams=MergedStreams()
@@ -162,7 +163,7 @@ def captured(
     argv: Iterable[str],
     output: str,
     log: str,
-    env: ReadableMapping[str, str] | None = None,
+    env: ProcessEnvironment | None = None,
 ) -> int:
     done = context.tools.run(
         Invocation(

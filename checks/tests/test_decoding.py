@@ -44,6 +44,6 @@ def test_data_validates_a_json_value_as_parsed_data() -> None:
         "Invalid data for dict: a: expected a valid integer"
     )
     assert message(decode_data("{", dict[str, int])) == (
-        "Invalid JSON for Mapping: invalid JSON: EOF while parsing an object"
-        " at line 1 column 1"
+        "Invalid JSON for Value: invalid JSON: Expecting property name enclosed"
+        " in double quotes: line 1 column 2 (char 1)"
     )

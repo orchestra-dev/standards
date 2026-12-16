@@ -1,13 +1,13 @@
 from json import dumps
 from pathlib import PurePosixPath
 from typing import Final
+lazy from collections.abc import Iterable
 
 from standards_testkit.helpers import ok
 from std.collections import (
     FrozenList,
     FrozenOrderedDict,
-    ReadableMapping,
-    ReadableSequence,
+    OrderedMapping,
 )
 from std.result import Err, Ok, Result
 from std.schema import Malformed
@@ -51,8 +51,8 @@ CONFIGS: Final = (
 
 
 def headless(
-    configs: ReadableSequence[RulesPayload] = CONFIGS,
-    overrides: ReadableMapping[str, str] | None = OVERRIDES,
+    configs: Iterable[RulesPayload] = CONFIGS,
+    overrides: OrderedMapping[str, str] | None = OVERRIDES,
 ) -> HeadlessPayload:
     return HeadlessPayload(
         version=2,

@@ -5,7 +5,7 @@ from pathlib import PurePosixPath
 from typing import Final, final
 lazy from collections.abc import Iterable, Iterator
 
-from checks.base.schema import Records, Schema, Wanted, decoded
+from checks.base.schema import FrozenJsonValue, Records, Schema, Wanted, decoded
 from checks.base.values import normalized, reach
 from std.collections import (
     FrozenList,
@@ -14,11 +14,10 @@ from std.collections import (
     OrderedMapping,
     OrderedSequence,
     OrderedSet,
-    ReadableSequence,
 )
 from std.record import record
 from std.result import Err, Ok, Result, collected
-from std.schema import FrozenJsonValue, Malformed
+from std.schema import Malformed
 
 LIBRARY_KINDS: Final = FrozenOrderedSet(("lib", "rlib"))
 
@@ -271,7 +270,7 @@ def folders_of(
 
 
 def members_of(
-    folders: ReadableSequence[tuple[CargoPackage, str]],
+    folders: OrderedSequence[tuple[CargoPackage, str]],
     *,
     root: str,
 ) -> Iterator[Package]:
@@ -445,7 +444,7 @@ def dependencies(
 def dependents(
     names: OrderedSet[str],
     *,
-    packages: ReadableSequence[Package],
+    packages: OrderedSequence[Package],
 ) -> FrozenOrderedSet[str]:
     return reach(
         names,

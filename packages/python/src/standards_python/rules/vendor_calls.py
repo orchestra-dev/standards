@@ -35,7 +35,6 @@ from std.collections import (
 )
 lazy from checks.base.exceptions import Exceptions
 lazy from checks.base.values import Outcome
-lazy from std.collections import Membership
 
 from standards_python.rules.catalog import GUARDED_VENDOR_CALLS
 from standards_python.rules.data_index import (
@@ -95,7 +94,7 @@ def own_packages(pyproject: Pyproject) -> OrderedSet[str]:
 def bound_modules(
     node: AST,
     *,
-    known: Membership[str],
+    known: OrderedSet[str],
 ) -> Iterator[tuple[str, str]]:
     match node:
         case Import(names=names):
@@ -115,7 +114,7 @@ def bound_modules(
 def vendor_names(
     tree: Module,
     *,
-    known: Membership[str],
+    known: OrderedSet[str],
 ) -> OrderedMapping[str, str]:
     return FrozenOrderedDict(
         bound
@@ -217,7 +216,7 @@ def file_findings(
     text: str,
     *,
     path: str,
-    known: Membership[str],
+    known: OrderedSet[str],
 ) -> Iterator[Finding]:
     tree = parse(text, filename=path)
     names = vendor_names(tree, known=known)
@@ -231,7 +230,7 @@ def file_findings(
 def check(
     sources: OrderedMapping[str, str],
     *,
-    known: Membership[str],
+    known: OrderedSet[str],
 ) -> OrderedMapping[str, FrozenList[Finding]]:
     return FrozenOrderedDict(
         (path, FrozenList(file_findings(text, path=path, known=known)))

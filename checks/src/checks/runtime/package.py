@@ -4,7 +4,7 @@ from importlib import metadata
 from typing import Final, Protocol, TypedDict, Unpack, final, override
 lazy from collections.abc import Callable, Iterable
 
-from std.collections import FrozenList, FrozenOrderedDict, ReadableMapping
+from std.collections import FrozenList, FrozenOrderedDict
 from std.record import record, stateful
 from std.result import Err, Ok, Result
 from std.schema import Malformed
@@ -34,7 +34,7 @@ class Findings(Protocol):
         snapshot: Snapshot,
         /,
         *,
-        parsed: ReadableMapping[str, Source],
+        parsed: OrderedMapping[str, Source],
     ) -> Iterable[Issue]: ...
 
 

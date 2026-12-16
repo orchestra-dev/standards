@@ -25,7 +25,7 @@ def test_python_rules_validate_against_their_definitions() -> None:
     issues = validate(
         PYTHON_RULES,
         exceptions=exceptions,
-        files=("src/a.py",),
+        files=FrozenList(("src/a.py",)),
         attributes=(),
         defined=defined,
     )
@@ -57,7 +57,7 @@ def test_names_on_a_rule_whose_findings_carry_no_item_are_refused() -> None:
     issues = validate(
         PYTHON_RULES,
         exceptions=exceptions,
-        files=("src/a.py",),
+        files=FrozenList(("src/a.py",)),
         attributes=(),
         defined=(RuleKey(rule_id=RuleId("for-range-len")),),
     )
@@ -74,7 +74,7 @@ def test_names_on_a_rule_whose_findings_carry_no_item_are_refused() -> None:
 
 def test_an_entry_without_names_may_cover_several_manifests() -> None:
     exceptions = load(entry("*/package.json", rule="unused"))
-    files = ("a/package.json", "b/package.json")
+    files = FrozenList(("a/package.json", "b/package.json"))
     assert not validate(
         PYTHON_RULES,
         exceptions=exceptions,

@@ -6,7 +6,7 @@ from json import dumps
 from os import getenv
 from pathlib import Path, PurePosixPath
 from typing import Final, final
-lazy from collections.abc import Iterator
+lazy from collections.abc import Iterable, Iterator
 
 import pytest
 from checks.base.schema import EMPTY_MAPPING
@@ -50,8 +50,6 @@ from std.collections import (
     FrozenOrderedSet,
     OrderedMapping,
     OrderedSequence,
-    ReadableMapping,
-    ReadableSequence,
 )
 from std.record import record, stateful
 lazy from checks.base.pins import PinName
@@ -162,7 +160,7 @@ def finished(
     return Finished(status=status, stdout=out.encode(), stderr=err.encode())
 
 
-def junit_path(words: ReadableSequence[str]) -> Path:
+def junit_path(words: OrderedSequence[str]) -> Path:
     (config,) = (
         word.removeprefix("standards:")
         for word in words
@@ -175,9 +173,7 @@ def named(given: Context, name: str) -> Check:
     return next(found for found in checks(given) if found.name == name)
 
 
-def ran(
-    given: Context, check: str, selected: ReadableSequence[str] = ()
-) -> Verdict:
+def ran(given: Context, check: str, selected: Iterable[str] = ()) -> Verdict:
     match named(given, check).run:
         case Command() as command:
             raise AssertionError(command)
@@ -262,7 +258,7 @@ class Cargo:
             }),
         )
 
-    def ran(self, check: str, selected: ReadableSequence[str] = ()) -> Verdict:
+    def ran(self, check: str, selected: Iterable[str] = ()) -> Verdict:
         (self.root.parent / CALLS).unlink(missing_ok=True)
         return ran(self.context(), check, selected)
 
@@ -291,7 +287,7 @@ class Cargo:
                 return Finished(status=0)
 
     def cargo(
-        self, invocation: Invocation, words: ReadableSequence[str]
+        self, invocation: Invocation, words: OrderedSequence[str]
     ) -> Finished:
         match words:
             case ["clippy", *_]:
@@ -323,7 +319,7 @@ class Cargo:
     def answered(
         self,
         invocation: Invocation,
-        words: ReadableSequence[str],
+        words: OrderedSequence[str],
     ) -> Finished:
         _, mode, *_ = words
         if mode == "list":
@@ -332,7 +328,7 @@ class Cargo:
             _ = junit_path(words).write_text(self.junit, "utf-8")
         return finished(invocation, self.nextest, err=self.nextest_log)
 
-    def mutated(self, words: ReadableSequence[str]) -> Finished:
+    def mutated(self, words: OrderedSequence[str]) -> Finished:
         (output,) = (
             path for flag, path in pairwise(words) if flag == "--output"
         )
@@ -997,7 +993,7 @@ def test_core_credits_the_libraries_that_built(cargo: Cargo) -> None:
         messages=artifact(cargo.root, "core"),
         errors="error: could not compile `app` (bin)\n",
     )
-    both = ("core", "app")
+    both = FrozenList(("core", "app"))
     assert cored(compiled.context(), libraries=both, selected=both) == Verdict(
         status=Failed(),
         passed=FrozenList(("core",)),
@@ -1127,7 +1123,7 @@ def case(name: str, outcome: str = "", message: str = "") -> str:
     )
 
 
-def junit(**suites: ReadableSequence[str]) -> str:
+def junit(**suites: Iterable[str]) -> str:
     return "".join((
         '<?xml version="1.0" encoding="UTF-8"?><testsuites>',
         *(
@@ -1554,7 +1550,7 @@ fn unwrapping_helper_runs() {
 """
 
 
-def crate(tmp_path: Path, files: ReadableMapping[str, str]) -> Context:
+def crate(tmp_path: Path, files: OrderedMapping[str, str]) -> Context:
     project = repository(tmp_path)
     write(project, files=files)
     return real(project)

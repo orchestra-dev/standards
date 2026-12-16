@@ -3,7 +3,7 @@ name = "standards-testkit"
 version = "0.1.0"
 description = "Test helpers the standards' Python packages share"
 requires-python = ">=3.15"
-dependencies = ["checks", "std", "pygit2>=1.21.0", "pytest", "hypothesis"]
+dependencies = ["checks", "std[shell]", "pygit2>=1.21.0", "pytest", "hypothesis"]
 
 [project.entry-points.hypothesis]
 standards = "standards_testkit.strategies:register"

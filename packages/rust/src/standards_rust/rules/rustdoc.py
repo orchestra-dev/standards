@@ -6,9 +6,8 @@ from std.collections import (
     FrozenList,
     FrozenOrderedDict,
     FrozenOrderedSet,
-    Membership,
+    OrderedMapping,
     OrderedSet,
-    ReadableMapping,
 )
 from std.record import record
 from std.result import Err, Ok, Result
@@ -115,7 +114,7 @@ class RustdocDocument:
 def foreign(
     implementation: Implementation,
     *,
-    local: Membership[ItemId],
+    local: OrderedSet[ItemId],
 ) -> bool:
     trait = implementation.trait
     return isinstance(implementation, GeneratedImplementation) or (
@@ -124,7 +123,7 @@ def foreign(
 
 
 def foreign_methods(
-    index: ReadableMapping[ItemId, DocumentedItem],
+    index: OrderedMapping[ItemId, DocumentedItem],
 ) -> OrderedSet[ItemId]:
     local = FrozenOrderedSet(
         identifier for identifier, item in index.items() if item.crate_id == 0

@@ -9,7 +9,7 @@ from standards_testkit.helpers import NO_REPOSITORY, PINS, STANDARDS, entry, ok
 from standards_testkit.shells import context, faked, log, printed
 from standards_testkit.verdicts import ran
 from standards_testkit.worktrees import repository, tracked, write
-from std.collections import FrozenList, FrozenOrderedDict, ReadableSequence
+from std.collections import FrozenList, FrozenOrderedDict, OrderedSequence
 from std.result import Err, Ok
 from std.schema import Malformed
 
@@ -72,7 +72,7 @@ def repository_check(name: str, given: Context) -> Check:
     )
 
 
-def unscanned(_context: Context, *, selected: ReadableSequence[str]) -> Verdict:
+def unscanned(_context: Context, *, selected: OrderedSequence[str]) -> Verdict:
     return Verdict(status=Passed(), passed=FrozenList(selected))
 
 
@@ -958,7 +958,7 @@ def test_rule_cases_test_the_selected_rules_of_each_config(root: Path) -> None:
     )
     _ = (Path(given.logs) / "rule-cases.log").unlink()
     chosen = ("a/rules/x.y.yml", "a/rules/w.yml", "b/rules/z.yml", "gone.yml")
-    assert cased(given, selected=chosen) == Verdict(
+    assert cased(given, selected=FrozenList(chosen)) == Verdict(
         status=Failed(),
         passed=FrozenList(chosen[:2]),
     )
@@ -968,9 +968,11 @@ def test_rule_cases_test_the_selected_rules_of_each_config(root: Path) -> None:
         f"{tested.format('a')} --filter ^(?:x\\.y|w)$",
         f"{tested.format('b')} --filter ^(?:z)$",
     ]
-    assert cased(given, selected=chosen[:2]) == Verdict(status=Passed())
+    assert cased(given, selected=FrozenList(chosen[:2])) == Verdict(
+        status=Passed()
+    )
     missing = context(root, tools=faked(printed(status=NOT_STARTED)))
-    assert cased(missing, selected=chosen) == Verdict(
+    assert cased(missing, selected=FrozenList(chosen)) == Verdict(
         status=Skipped(
             reason=Reason(text="uvx not installed", fix="install uvx"),
         ),
@@ -1011,7 +1013,7 @@ def test_rule_cases_fail_each_rule_without_a_note_or_a_known_topic(
         "a/rules/odd.yml",
         "a/rules/quiet.yml",
     )
-    assert cased(given, selected=selected) == Verdict(
+    assert cased(given, selected=FrozenList(selected)) == Verdict(
         status=Failed(),
         passed=FrozenList(("a/rules/kept.yml", "a/rules/quiet.yml")),
     )

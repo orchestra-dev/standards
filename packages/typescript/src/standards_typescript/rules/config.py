@@ -4,13 +4,14 @@ from typing import Final, Literal, assert_never, final
 lazy from collections.abc import Iterable, Iterator
 
 from checks.base.globs import Glob, InvalidGlob
-from checks.base.schema import Schema
+from checks.base.schema import FrozenJsonValue, Schema
+from std.codec import json
 from std.collections import FrozenList, FrozenOrderedDict
 from std.record import record
 from std.result import Err, Ok, Result
-from std.schema import FrozenJsonValue, JsonValue, Malformed
+from std.schema import Malformed
 
-type RuleSetting = JsonValue
+type RuleSetting = json.Value
 type Severity = Literal["off", "allow", "warn", "error", "deny"]
 
 SEVERITIES: Final[FrozenList[Severity]] = FrozenList((
@@ -87,7 +88,7 @@ class OxlintInspection:
     standard: FrozenList[OxlintConfig] = FrozenList()
 
 
-def severity(value: JsonValue) -> Severity | None:
+def severity(value: json.Value) -> Severity | None:
     if isinstance(value, int) and not isinstance(value, bool):
         return NUMERIC_LEVELS.get(value)
     return next((level for level in SEVERITIES if level == value), None)
@@ -125,7 +126,9 @@ def unknown_severities(
     )
 
 
-def unknown_severity(path: str, *, setting: str, value: JsonValue) -> Malformed:
+def unknown_severity(
+    path: str, *, setting: str, value: json.Value
+) -> Malformed:
     return Malformed(
         message=f"{path}: {setting} has unknown Oxlint severity in {value!r}",
     )

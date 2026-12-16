@@ -6,7 +6,12 @@ from checks.runtime.process import SUBPROCESSES
 from standards_testkit.helpers import entry
 from standards_testkit.shells import checked, log, real, reported_findings
 from standards_testkit.worktrees import tracked_project
-from std.collections import FrozenList, FrozenOrderedDict, OrderedMapping
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    FrozenOrderedSet,
+    OrderedMapping,
+)
 
 RULE: Final = """\
 id: {rule}
@@ -49,7 +54,7 @@ def found(root: Path, *, files: OrderedMapping[str, str]) -> FrozenList[str]:
             "python",
             root=root,
             files=files,
-            rules=("no-print",),
+            rules=FrozenOrderedSet(("no-print",)),
             tools=SUBPROCESSES,
         )
     )

@@ -5,9 +5,9 @@ from sys import exception
 from tempfile import TemporaryFile
 from traceback import print_exception
 from typing import IO, Final, Never, final
-lazy from collections.abc import Callable
+lazy from collections.abc import Callable, Iterable
 
-from std.collections import FrozenList, FrozenOrderedDict, ReadableSequence
+from std.collections import FrozenList, FrozenOrderedDict
 from std.record import stateful
 lazy from std.collections import OrderedMapping
 
@@ -88,18 +88,19 @@ def alone(task: Task, *, shell: Shell) -> int:
 
 
 def concurrently(
-    tasks: ReadableSequence[tuple[str, Task]],
+    tasks: Iterable[tuple[str, Task]],
     *,
     shell: Shell,
 ) -> OrderedMapping[str, int]:
-    if len(tasks) <= ALONE:
+    planned = FrozenList(tasks)
+    if len(planned) <= ALONE:
         return FrozenOrderedDict(
-            (name, alone(task, shell=shell)) for name, task in tasks
+            (name, alone(task, shell=shell)) for name, task in planned
         )
     with ExitStack() as stack:
         started = FrozenList(
             forked(name, task=task, shell=shell, stack=stack)
-            for name, task in tasks
+            for name, task in planned
         )
         return FrozenOrderedDict(
             (each.name, joined(each, shell=shell)) for each in started

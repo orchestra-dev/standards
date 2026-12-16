@@ -9,7 +9,7 @@ from checks.base.values import Outcome
 from checks.languages.judging import exceptions_at, read, ruled, texts, told
 from librarian.shell.infrastructure.python_sources import MissingTypeStubsError
 from librarian.shell.python_symbols import symbol_kinds
-from std.collections import FrozenList, ReadableMapping, ReadableSequence
+from std.collections import FrozenList, OrderedMapping, OrderedSequence
 from std.result import Err, Ok, Result, catching
 lazy from checks.base.values import Verdict
 lazy from checks.plan.declaration import Context
@@ -26,7 +26,7 @@ from standards_python.rules.pyproject import (
 
 PYPROJECT: Final = "pyproject.toml"
 
-type Sources = ReadableMapping[str, str]
+type Sources = OrderedMapping[str, str]
 
 
 class SourceJudge(Protocol):
@@ -35,7 +35,7 @@ class SourceJudge(Protocol):
         context: Context,
         /,
         *,
-        files: ReadableSequence[str],
+        files: OrderedSequence[str],
     ) -> Result[Outcome, Malformed]: ...
 
 
@@ -66,7 +66,7 @@ def declared_exceptions(root: str) -> Result[Exceptions, Malformed]:
 def cli_main_judged(
     context: Context,
     *,
-    files: ReadableSequence[str],
+    files: OrderedSequence[str],
 ) -> Result[Outcome, Malformed]:
     declared = pyproject_loaded(context.project)
     if isinstance(declared, Err):
@@ -83,7 +83,7 @@ def cli_main_judged(
 def sourced(
     context: Context,
     *,
-    files: ReadableSequence[str],
+    files: OrderedSequence[str],
     judge: SourcesJudge,
 ) -> Result[Outcome, Malformed]:
     root = context.project
@@ -103,7 +103,7 @@ def judge_sources(
     *,
     check: str,
     judge: SourceJudge,
-    files: ReadableSequence[str],
+    files: OrderedSequence[str],
 ) -> Verdict:
     return ruled(
         context,
@@ -117,7 +117,7 @@ def checked(
     *,
     check: str,
     judge: SourceJudge,
-    files: ReadableSequence[str],
+    files: OrderedSequence[str],
 ) -> Verdict:
     result = judge_sources(context, check=check, judge=judge, files=files)
     if isinstance(result, Err):

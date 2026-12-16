@@ -20,8 +20,6 @@ from std.collections import (
     FrozenOrderedSet,
     OrderedMapping,
     OrderedSequence,
-    ReadableMapping,
-    ReadableSequence,
 )
 from std.result import Err, Ok, catching, collected
 lazy from std.result import Result
@@ -138,7 +136,7 @@ def blocked(
 
 
 def files_of(
-    loaders: ReadableMapping[str, Loader],
+    loaders: OrderedMapping[str, Loader],
 ) -> Iterator[tuple[str, Files]]:
     return (
         (name, found.value.files)
@@ -271,7 +269,7 @@ def part_fixed(part: Part, *, shell: Shell, pins: Pins) -> int:
     )
 
 
-def fixed(shell: Shell, *, given: ReadableSequence[str]) -> int:
+def fixed(shell: Shell, *, given: OrderedSequence[str]) -> int:
     parts = declared_parts(shell, given=given)
     if parts is None:
         return 2
@@ -304,7 +302,7 @@ def read_parts(shell: Shell) -> Parts | None:
 
 
 def chosen(
-    loaded: Parts, *, given: ReadableSequence[str]
+    loaded: Parts, *, given: OrderedSequence[str]
 ) -> Iterator[Part] | None:
     paths = FrozenList(str(part.path) for part in loaded.entries)
     if unknown := FrozenList(path for path in given if path not in paths):
@@ -326,7 +324,7 @@ def chosen(
 def declared_parts(
     shell: Shell,
     *,
-    given: ReadableSequence[str],
+    given: OrderedSequence[str],
 ) -> OrderedSequence[Part] | None:
     if not (found := read_parts(shell)):
         return None
@@ -365,13 +363,13 @@ def ratchet(shell: Shell) -> int:
 
 
 def ratcheted_checks(
-    shell: Shell, *, mode: Mode, parts: ReadableSequence[Part]
+    shell: Shell, *, mode: Mode, parts: OrderedSequence[Part]
 ) -> int:
     status = all_checked(shell, mode=mode, parts=parts)
     return max(status, ratchet(shell)) if mode == "verify" else status
 
 
-def every(shell: Shell, *, mode: Mode, given: ReadableSequence[str]) -> int:
+def every(shell: Shell, *, mode: Mode, given: OrderedSequence[str]) -> int:
     parts = declared_parts(shell, given=given)
     return (
         ratcheted_checks(shell, mode=mode, parts=parts)
@@ -412,7 +410,7 @@ def stage_checked(
     mode: Mode,
     *,
     stage: Stage,
-    parts: ReadableSequence[Part],
+    parts: OrderedSequence[Part],
     shell: Shell,
     pins: Pins,
 ) -> OrderedMapping[str, int]:
@@ -435,7 +433,7 @@ def stage_checked(
 def staged(
     mode: Mode,
     *,
-    parts: ReadableSequence[Part],
+    parts: OrderedSequence[Part],
     shell: Shell,
     pins: Pins,
 ) -> OrderedMapping[str, int]:
@@ -451,8 +449,8 @@ def staged(
 def stages_checked(
     mode: Mode,
     *,
-    stages: ReadableSequence[Stage],
-    parts: ReadableSequence[Part],
+    stages: OrderedSequence[Stage],
+    parts: OrderedSequence[Part],
     shell: Shell,
     pins: Pins,
 ) -> OrderedMapping[str, int]:
@@ -465,14 +463,14 @@ def stages_checked(
     if any(statuses.values()) or not later:
         return statuses
     return stages_checked(
-        mode, stages=later, parts=parts, shell=shell, pins=pins
+        mode, stages=FrozenList(later), parts=parts, shell=shell, pins=pins
     )
 
 
 def concluded(
     mode: Mode,
     *,
-    parts: ReadableSequence[Part],
+    parts: OrderedSequence[Part],
     shell: Shell,
     pins: Pins,
     unfetched: Failure | None,
@@ -491,7 +489,7 @@ def concluded(
 
 
 def all_checked(
-    shell: Shell, *, mode: Mode, parts: ReadableSequence[Part]
+    shell: Shell, *, mode: Mode, parts: OrderedSequence[Part]
 ) -> int:
     pins = pinned(mode, shell=shell)
     if pins is None:
@@ -565,7 +563,7 @@ def proof_for(
     shell: Shell,
     *,
     number: int,
-    parts: ReadableSequence[Part],
+    parts: OrderedSequence[Part],
     mode: ProofMode,
 ) -> Proof | None:
     pins = read_pins(shell.home)
@@ -584,7 +582,7 @@ def proof_for(
 
 
 def publish_verified(
-    shell: Shell, *, number: int, parts: ReadableSequence[Part]
+    shell: Shell, *, number: int, parts: OrderedSequence[Part]
 ) -> int:
     readonly = queue_proof.read_only(shell, number=number)
     before = proof_for(
@@ -604,7 +602,7 @@ def publish_complete(
     *,
     before: Proof | None,
     number: int,
-    parts: ReadableSequence[Part],
+    parts: OrderedSequence[Part],
 ) -> int:
     after = proof_for(shell, number=number, parts=parts, mode=ProofMode.PUBLISH)
     if (
@@ -626,7 +624,7 @@ def publish_complete(
 
 
 def verify(shell: Shell, *, proof_mode: ProofMode | None) -> int:
-    parts = declared_parts(shell, given=())
+    parts = declared_parts(shell, given=FrozenList())
     if parts is None:
         return 2
     if proof_mode is ProofMode.PUBLISH:
@@ -746,7 +744,7 @@ def loaded_runs(shell: Shell) -> bool:
 
 
 def planning_inputs(shell: Shell) -> tuple[OrderedSequence[Part], Pins] | None:
-    parts = declared_parts(shell, given=())
+    parts = declared_parts(shell, given=FrozenList())
     if parts is None:
         return None
     pins = pinned("outcome-plan", shell=shell)
@@ -880,7 +878,7 @@ def parser() -> ArgumentParser:
 @final
 class Commanded:
     command: Verb = "verify"
-    parts: ReadableSequence[str] = ()
+    parts: list[str] | None = None
     commit: str = ""
     proof_mode: ProofMode | None = None
 
@@ -893,8 +891,9 @@ def owning(shell: Shell, *, work: Callable[[Shell], int]) -> int:
         )
 
 
-def commanded(shell: Shell, *, given: ReadableSequence[str]) -> int:
-    command = parser().parse_args(given, namespace=Commanded())
+def commanded(shell: Shell, *, given: Iterable[str]) -> int:
+    command = parser().parse_args(FrozenList(given), namespace=Commanded())
+    parts = FrozenList(command.parts or ())
     match command.command:
         case "verify":
             return owning(
@@ -902,7 +901,7 @@ def commanded(shell: Shell, *, given: ReadableSequence[str]) -> int:
                 work=partial(verify, proof_mode=command.proof_mode),
             )
         case "fix":
-            return owning(shell, work=partial(fixed, given=command.parts))
+            return owning(shell, work=partial(fixed, given=parts))
         case "skills":
             return skills_written(shell)
         case "outcome-plan":
@@ -912,7 +911,7 @@ def commanded(shell: Shell, *, given: ReadableSequence[str]) -> int:
         case mode:
             return owning(
                 shell,
-                work=partial(every, mode=mode, given=command.parts),
+                work=partial(every, mode=mode, given=parts),
             )
 
 

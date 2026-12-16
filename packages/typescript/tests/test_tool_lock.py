@@ -1,13 +1,11 @@
 from typing import Final
 
 import pytest
-from checks.base.schema import EMPTY_MAPPING
 from standards_testkit.helpers import PINS
 from std.collections import (
     FrozenList,
     FrozenOrderedDict,
     OrderedMapping,
-    ReadableMapping,
 )
 lazy from checks.base.pins import PinName
 
@@ -19,7 +17,7 @@ PINNED: Final = FrozenOrderedDict(
 
 
 def lock_at(
-    declared: ReadableMapping[str, str], resolved: ReadableMapping[str, str]
+    declared: OrderedMapping[str, str], resolved: OrderedMapping[str, str]
 ) -> Lock:
     return Lock(
         declared=FrozenOrderedDict(declared.items()),
@@ -83,4 +81,7 @@ def test_a_lock_that_declares_nothing_locks_the_first_tool_at_nothing() -> None:
     (first, name), *_ = LOCKED.items()
     pin = PINS.version(name)
     expected = f"locks {first} at nothing and {pin}, not {name}={pin}"
-    assert lock_mismatch(lock_at(EMPTY_MAPPING, PINNED), pins=PINS) == expected
+    assert (
+        lock_mismatch(lock_at(FrozenOrderedDict(), PINNED), pins=PINS)
+        == expected
+    )

@@ -24,9 +24,9 @@ from standards_testkit.helpers import (
 from standards_testkit.runner import appended
 from standards_testkit.shells import CALLS, calls
 from standards_testkit.worktrees import write
+from std.codec import json
 from std.collections import FrozenList, FrozenOrderedDict
 from std.record import record
-from std.schema import JsonValue
 
 from standards_typescript.languages.typescript import (
     LOCK,
@@ -92,7 +92,7 @@ def at_versions(declared: str, resolved: str) -> Lock:
     )
 
 
-class Manifest(TypedDict, extra_items=JsonValue):
+class Manifest(TypedDict, extra_items=json.Value):
     dependencies: FrozenOrderedDict[str, str]
 
 

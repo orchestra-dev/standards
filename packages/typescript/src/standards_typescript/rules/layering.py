@@ -15,12 +15,9 @@ from std.collections import (
     FrozenList,
     FrozenOrderedDict,
     FrozenOrderedSet,
-    Membership,
     OrderedMapping,
     OrderedSequence,
     OrderedSet,
-    ReadableMapping,
-    ReadableSequence,
 )
 from std.record import record
 from std.result import Err, Ok, Result, collected
@@ -135,6 +132,7 @@ EFFECT_HOOKS: Final = FrozenList(("useEffect", "useLayoutEffect"))
 IN_ATOMS: Final = (
     "an effect in a component: run it in an atom of effect/reactivity"
 )
+EMPTY_PATHS: Final[FrozenList[str]] = FrozenList()
 BROWSER: Final = FrozenList(("window", "document", "localStorage"))
 MOUNT: Final = "src/main.tsx"
 IN_BROWSER: Final = "a browser global in a component: reach it in an atom over @effect/platform-browser"
@@ -233,7 +231,7 @@ def package_at(
     return Ok(Package(folder=folder, name=data.name or "", layer=layer))
 
 
-def nearest(file: str, *, manifests: Membership[str]) -> str:
+def nearest(file: str, *, manifests: OrderedSet[str]) -> str:
     return next(
         (folder for folder in folders(file) if manifest(folder) in manifests),
         "",
@@ -245,12 +243,13 @@ def placed(
     *,
     manifests: Manifests,
 ) -> Result[Placed, Malformed]:
+    paths = FrozenOrderedSet(manifests)
     found = collected(
         Ok((file, at.value))
         if isinstance(
             at := package_at(
                 manifests,
-                folder=nearest(file, manifests=manifests),
+                folder=nearest(file, manifests=paths),
             ),
             Ok,
         )
@@ -358,7 +357,7 @@ def placed_listing(found: Placed, *, listing_kind: LayerListing) -> Outcome:
 
 
 def outer_files(
-    layer_map: Result[ReadableSequence[Mapped], Malformed],
+    layer_map: Result[OrderedSequence[Mapped], Malformed],
     *,
     path: str,
 ) -> Result[FrozenList[str], Malformed]:
@@ -395,7 +394,7 @@ def modules(names: Iterable[str]) -> Iterator[str]:
     )
 
 
-def core_paths(allowed: ReadableSequence[str]) -> FrozenList[object]:
+def core_paths(allowed: OrderedSequence[str]) -> FrozenList[object]:
     named = FrozenOrderedDict.of({
         "effect": (*PURE, *FUNCTIONS),
         "effect/Function": FUNCTIONS,
@@ -460,7 +459,7 @@ def import_pattern(
 def core_rule(
     core: Iterable[str],
     *,
-    allowed: ReadableSequence[str],
+    allowed: OrderedSequence[str],
     relative: Iterable[str],
 ) -> object:
     group = (
@@ -649,9 +648,9 @@ def names_in(packages: Iterable[Package], *, layer: Layer) -> Iterator[str]:
 def layer_rule(
     package: Package,
     *,
-    packages: ReadableSequence[Package],
-    allowed: ReadableSequence[str] = (),
-    relative: ReadableSequence[str] = (),
+    packages: OrderedSequence[Package],
+    allowed: OrderedSequence[str] = EMPTY_PATHS,
+    relative: OrderedSequence[str] = EMPTY_PATHS,
 ) -> object:
     if package.layer == Layer.CORE:
         return core_rule(
@@ -801,7 +800,7 @@ def adjusted(
     *,
     packages: OrderedSequence[Package],
     exceptions: Exceptions,
-    texts: ReadableMapping[str, str],
+    texts: OrderedMapping[str, str],
 ) -> OrderedMapping[FileRules, FrozenList[str]]:
     policies = FrozenList(
         (
@@ -834,10 +833,10 @@ def adjusted(
 
 
 def import_overrides(
-    placed: ReadableSequence[Placement],
+    placed: OrderedSequence[Placement],
     *,
     exceptions: Exceptions,
-    texts: ReadableMapping[str, str],
+    texts: OrderedMapping[str, str],
 ) -> str:
     packages = packages_of(placed)
     layers = "".join(
@@ -904,7 +903,7 @@ def mount_of(folder: str) -> str:
     return f"{folder}/{MOUNT}" if folder else MOUNT
 
 
-def ui_overrides(placed: ReadableSequence[Placement]) -> str:
+def ui_overrides(placed: OrderedSequence[Placement]) -> str:
     mounts = FrozenList(
         mount_of(package.folder)
         for package in packages_of(placed)

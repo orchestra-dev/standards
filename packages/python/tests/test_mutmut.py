@@ -9,13 +9,9 @@ from checks.base.mutation import Tally
 from checks.base.values import ScopeName
 from checks.plan.declaration import Definition
 from standards_testkit.helpers import lines, ok
-from std.collections import (
-    FrozenList,
-    FrozenOrderedDict,
-    OrderedMapping,
-)
+from std.collections import FrozenList, FrozenOrderedDict
 from std.result import Err
-lazy from std.collections import ReadableMapping
+lazy from std.collections import OrderedMapping
 
 from standards_python.languages.mutation_fates import decoded_metadata
 from standards_python.rules.mutmut import (
@@ -75,7 +71,7 @@ def mutmut_run(texts: OrderedMapping[str, str]) -> MutmutRun:
     )
 
 
-def meta(codes: ReadableMapping[str, int | None]) -> str:
+def meta[Code: int | None](codes: OrderedMapping[str, Code]) -> str:
     return dumps(
         FrozenOrderedDict.of({"exit_code_by_key": codes}), default=dict
     )
@@ -86,8 +82,8 @@ def test_malformed_mutant_metadata_is_refused() -> None:
     ran = mutmut_run(FrozenOrderedDict.of({f"mutants/{path}.meta": "[]"}))
     found = judge_mutmut(ran, definitions=(definition(path, "f"),))
     assert isinstance(found, Err)
-    assert found.error.message.startswith(
-        "Invalid JSON for MutmutMetadataPayload"
+    assert found.error.message == (
+        "Invalid data for MutmutMetadataPayload: expected an object"
     )
 
 

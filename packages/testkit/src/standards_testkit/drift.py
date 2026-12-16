@@ -1,5 +1,6 @@
 from pathlib import PurePosixPath
 from typing import NamedTuple
+lazy from collections.abc import Iterable
 
 from checks.base.exceptions import Issue
 from checks.base.schema import EMPTY_MAPPING
@@ -7,8 +8,7 @@ from checks.rules.repository.drift import Snapshot
 from std.collections import (
     FrozenList,
     FrozenOrderedDict,
-    ReadableCollection,
-    ReadableMapping,
+    OrderedMapping,
 )
 
 from standards_testkit.fixes import assert_each_names_the_fix
@@ -45,11 +45,11 @@ def refused(*entries: tuple[str, str]) -> FrozenList[Issue]:
 
 
 def bare(
-    project: ReadableMapping[str, str],
+    project: OrderedMapping[str, str],
     *,
-    standards: ReadableMapping[str, str],
-    files: ReadableCollection[str] = (),
-    resolved: ReadableMapping[str, str] | None = None,
+    standards: OrderedMapping[str, str],
+    files: Iterable[str] = (),
+    resolved: OrderedMapping[str, str] | None = None,
 ) -> Snapshot:
     return Snapshot(
         files=FrozenList(map(PurePosixPath, files or FrozenList(project))),

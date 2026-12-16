@@ -4,7 +4,7 @@ from pathlib import PurePosixPath
 from typing import Final
 
 from standards_testkit.catalogued import Case, Found, Recorded, fixture_files
-from std.collections import FrozenList, FrozenOrderedDict, ReadableMapping
+from std.collections import FrozenList, FrozenOrderedDict, OrderedMapping
 
 from tests.scip_index import document, occurrence, sized
 
@@ -183,8 +183,8 @@ def scanned(rule: str) -> str:
 def case(
     rule: str,
     check: str,
-    files: ReadableMapping[str, str],
-    recorded: ReadableMapping[str, str],
+    files: OrderedMapping[str, str],
+    recorded: OrderedMapping[str, str],
     *findings: Found,
 ) -> Case:
     return Case(

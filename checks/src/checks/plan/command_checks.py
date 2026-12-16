@@ -11,7 +11,6 @@ lazy from collections.abc import Iterable, Iterator
 from std.collections import (
     FrozenList,
     FrozenOrderedSet,
-    Membership,
     OrderedSequence,
     OrderedSet,
 )
@@ -177,7 +176,7 @@ def package_problems(
     *,
     fields: CommandCheckTable,
     language: str,
-    packages: Membership[str] | None,
+    packages: OrderedSet[str] | None,
 ) -> Iterator[str]:
     named = texts(fields.packages) or FrozenList()
     if not named:
@@ -240,7 +239,7 @@ def command_check_problems(
     *,
     fields: CommandCheckTable,
     language: str,
-    packages: Membership[str] | None,
+    packages: OrderedSet[str] | None,
 ) -> Iterator[str]:
     if unknown := unknown_keys(fields.unknown, known=COMMAND_CHECK_KEYS):
         yield unknown_problem(
@@ -289,7 +288,7 @@ def repeats(
     where: str,
     *,
     fields: CommandCheckTable,
-    earlier: Membership[str | None],
+    earlier: Iterable[str | None],
 ) -> FrozenList[str]:
     repeat = (
         f"{where} repeats the name `{fields.name}`; fix:"
@@ -302,7 +301,7 @@ def load(
     document: Result[ChecksFile, Malformed] | None,
     *,
     language: str,
-    packages: Membership[str] | None,
+    packages: Iterable[str] | None,
 ) -> CommandChecks:
     if isinstance(document, Err):
         problem = f"{CHECKS_TOML}: {document.error.message}; fix: correct the TOML there"
@@ -310,6 +309,7 @@ def load(
             entries=FrozenList(),
             problems=FrozenList((problem,)),
         )
+    available = FrozenOrderedSet(packages) if packages is not None else None
     data = document.value if document is not None else ChecksFile()
     tables = data.tables
     problems = FrozenList(
@@ -329,7 +329,7 @@ def load(
                     where := f"{CHECKS_TOML}: check {index + 1}",
                     fields=fields,
                     language=language,
-                    packages=packages,
+                    packages=available,
                 ),
                 *repeats(where, fields=fields, earlier=names[:index]),
             )),

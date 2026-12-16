@@ -9,9 +9,9 @@ from std.collections import (
     FrozenOrderedDict,
     FrozenOrderedSet,
     OrderedSet,
-    ReadableMapping,
 )
 from std.record import record
+lazy from std.collections import OrderedMapping
 
 from checks.base import ast_grep, values
 from checks.base.exceptions import MODE, SHELL_SCRIPT, YAML_CONFIG
@@ -90,7 +90,7 @@ def runs_in_shell(shebang: str) -> bool:
 def shell_scripts(
     files: Iterable[File],
     *,
-    shebangs: ReadableMapping[str, str],
+    shebangs: OrderedMapping[str, str],
 ) -> OrderedSet[str]:
     shebanged = FrozenOrderedSet(
         path for path, shebang in shebangs.items() if runs_in_shell(shebang)

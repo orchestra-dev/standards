@@ -1,7 +1,7 @@
 from typing import Final, assert_never, final
 lazy from collections.abc import Iterable
 
-from std.collections import FrozenList, Membership
+from std.collections import FrozenList
 from std.record import record
 
 
@@ -30,7 +30,7 @@ def item_at(segments: Iterable[str]) -> FindingItem:
     return ItemName(segments=names) if names else UNNAMED
 
 
-def listed(item: FindingItem, *, names: Membership[str]) -> bool:
+def listed(item: FindingItem, *, names: Iterable[str]) -> bool:
     match item:
         case ItemName():
             return item.dotted() in names

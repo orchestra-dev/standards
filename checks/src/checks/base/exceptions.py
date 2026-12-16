@@ -4,17 +4,11 @@ from pathlib import PurePosixPath
 from typing import Final, NewType, final
 lazy from collections.abc import Iterable, Iterator
 
-from std.collections import (
-    FrozenList,
-    FrozenOrderedDict,
-    FrozenOrderedSet,
-    ReadableMapping,
-    ReadableSequence,
-)
+from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.record import record, stateful
 from std.result import Err, Ok, Result, collected
 from std.schema import Malformed
-lazy from std.collections import OrderedMapping, OrderedSet
+lazy from std.collections import OrderedMapping, OrderedSequence, OrderedSet
 
 from checks.base.globs import Glob, InvalidGlob, parse_glob
 from checks.base.items import listed
@@ -503,7 +497,7 @@ def unused_by_name(
 def mixed_unused(
     entries: Iterable[ExceptionEntry],
     *,
-    sided: ReadableSequence[tuple[str, Side]],
+    sided: OrderedSequence[tuple[str, Side]],
 ) -> bool:
     return any(
         len(
@@ -520,9 +514,9 @@ def mixed_unused(
 
 
 def rule_files(
-    folders: ReadableSequence[str],
+    folders: OrderedSequence[str],
     *,
-    banned: ReadableSequence[str],
+    banned: OrderedSequence[str],
 ) -> OrderedMapping[str, RuleKey]:
     return FrozenOrderedDict(
         (f"{folder}/{rule}.yml", RuleKey(rule_id=RuleId(rule)))
@@ -541,9 +535,9 @@ RULE_DEFINITION: Final[Schema[AstGrepRule]] = Schema(name="RuleDefinition")
 
 
 def rule_wanted(
-    files: ReadableMapping[str, RuleKey],
+    files: OrderedMapping[str, RuleKey],
     *,
-    texts: ReadableMapping[str, str],
+    texts: OrderedMapping[str, str],
 ) -> Iterator[Wanted]:
     return (
         Wanted(schema=RULE_DEFINITION, text=source)
@@ -561,9 +555,9 @@ def defines_rule(
 
 
 def rule_definitions(
-    files: ReadableMapping[str, RuleKey],
+    files: OrderedMapping[str, RuleKey],
     *,
-    texts: ReadableMapping[str, str],
+    texts: OrderedMapping[str, str],
     records: Records,
 ) -> OrderedSet[RuleKey]:
     return FrozenOrderedSet(
@@ -611,7 +605,7 @@ def risen(
 
 
 def ratcheted(
-    before: ReadableSequence[ExceptionEntry],
+    before: OrderedSequence[ExceptionEntry],
     *,
     after: Iterable[ExceptionEntry],
 ) -> Iterator[Issue]:

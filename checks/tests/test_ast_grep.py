@@ -1,6 +1,7 @@
 from json import dumps
 from pathlib import PurePosixPath
 from typing import Final
+lazy from collections.abc import Iterable
 
 import pytest
 from standards_testkit.helpers import entry, load, ok, posix_paths
@@ -8,8 +9,7 @@ from std.collections import (
     FrozenList,
     FrozenOrderedDict,
     FrozenOrderedSet,
-    ReadableMapping,
-    ReadableSequence,
+    OrderedMapping,
 )
 from std.result import Err, Result
 from std.schema import Malformed
@@ -25,7 +25,7 @@ MESSAGE: Final = "a `pub` field on a private struct reaches no further"
 NO_FILES: Final = FrozenList[str]()
 
 
-def fields(**changed: object) -> ReadableMapping[str, object]:
+def fields(**changed: object) -> OrderedMapping[str, object]:
     return (
         FrozenOrderedDict.of({
             "file": "src/a.rs",
@@ -69,9 +69,9 @@ def parsed(*lines: str) -> FrozenList[ast_grep.Match]:
 
 def judged(
     *lines: str,
-    files: ReadableSequence[str] = NO_FILES,
+    files: Iterable[str] = NO_FILES,
     exceptions: str | None = None,
-    items: ReadableSequence[str] = (),
+    items: Iterable[str] = (),
 ) -> FrozenList[Finding]:
     return ok(
         judged_result(*lines, files=files, exceptions=exceptions, items=items),
@@ -80,9 +80,9 @@ def judged(
 
 def judged_result(
     *lines: str,
-    files: ReadableSequence[str] = NO_FILES,
+    files: Iterable[str] = NO_FILES,
     exceptions: str | None = None,
-    items: ReadableSequence[str] = (),
+    items: Iterable[str] = (),
 ) -> Result[Outcome, Malformed]:
     report = "".join(f"{line}\n" for line in lines)
     listed = "".join(f"{line}\n" for line in items)
@@ -101,7 +101,7 @@ def judged_result(
 def spanned(
     start: tuple[int, int],
     end: tuple[int, int],
-) -> ReadableMapping[str, object]:
+) -> OrderedMapping[str, object]:
     start_line, start_column = start
     end_line, end_column = end
     return FrozenOrderedDict.of({
@@ -224,7 +224,7 @@ def test_a_rule_reports_once_it_reaches_its_count_in_one_file() -> None:
         at("d.rs", 1, 0),
         at("d.rs", 2, 0, "other"),
     )
-    assert ast_grep.at_threshold(found) == (
+    assert ast_grep.at_threshold(FrozenList(found)) == (
         at("a.rs", 5, 1),
         at("a.rs", 5, 2),
         at("b.rs", 1, 0),
@@ -323,17 +323,24 @@ def test_a_counted_exception_without_a_match_is_stale() -> None:
             "metadata",
         ),
         ("[1]", ""),
-        ("{", ""),
     )),
 )
 def test_a_malformed_record_reports_its_line_and_field(
     line: str,
     field: str,
 ) -> None:
-    message = f"ast-grep line 2: Invalid JSON for AstGrepRecord: {field}"
+    message = f"ast-grep line 2: Invalid data for AstGrepRecord: {field}"
     found = parsed_result(record(), line)
     assert isinstance(found, Err)
     assert found.error.message.startswith(message)
+
+
+def test_invalid_json_reports_its_line() -> None:
+    found = parsed_result(record(), "{")
+    assert isinstance(found, Err)
+    assert found.error.message.startswith(
+        "ast-grep line 2: Invalid JSON for Value:"
+    )
 
 
 def test_each_rule_reads_its_case_and_the_files_its_config_shares() -> None:
@@ -463,5 +470,5 @@ def test_an_item_that_binds_no_name_reports_its_line() -> None:
     found = judged_result(match_at(2), files=("src/a.rs",), items=(record(),))
     assert isinstance(found, Err)
     assert found.error.message.startswith(
-        "item line 1: Invalid JSON for ItemRecord: metaVariables: missing",
+        "item line 1: Invalid data for ItemRecord: metaVariables: missing",
     )

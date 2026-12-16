@@ -14,9 +14,8 @@ from std.collections import (
     FrozenList,
     FrozenOrderedDict,
     FrozenOrderedSet,
+    OrderedMapping,
     OrderedSequence,
-    ReadableMapping,
-    ReadableSequence,
 )
 from std.record import stateful
 from std.result import Err, Ok, Result
@@ -91,7 +90,7 @@ def libraries(metadata: CargoMetadata) -> OrderedSequence[Library]:
 
 
 def core_files(
-    found: ReadableSequence[Library],
+    found: OrderedSequence[Library],
     *,
     files: Iterable[str],
 ) -> Iterator[str]:
@@ -130,10 +129,10 @@ def std_findings(path: str, *, source: str) -> Iterator[Finding]:
 
 
 def source_findings(
-    found: ReadableSequence[Library],
+    found: OrderedSequence[Library],
     *,
     files: Iterable[str],
-    texts: ReadableMapping[str, str],
+    texts: OrderedMapping[str, str],
 ) -> Iterator[Finding]:
     for library in found:
         root = texts.get(library.root)
@@ -187,7 +186,7 @@ def sourceless_at_target_root(where: Finding, *, target_root: str) -> Finding:
 def diagnostic_finding(
     record: CompilerMessage,
     *,
-    sources: ReadableSequence[str],
+    sources: OrderedSequence[str],
     root: str,
 ) -> Finding | None:
     message = record.message
@@ -244,7 +243,7 @@ def diagnostic_findings(
 
 
 def sources_of(
-    found: ReadableSequence[Library],
+    found: OrderedSequence[Library],
     *,
     files: Iterable[str],
 ) -> FrozenList[str]:
@@ -266,9 +265,9 @@ class CoreRun:
 def run(
     ran: CoreRun,
     *,
-    found: ReadableSequence[Library],
+    found: OrderedSequence[Library],
     files: Iterable[str],
-    sources: ReadableMapping[str, str],
+    sources: OrderedMapping[str, str],
     exceptions: Exceptions,
 ) -> Result[Outcome, Malformed]:
     root = ran.metadata.root

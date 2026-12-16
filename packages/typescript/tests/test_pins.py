@@ -3,16 +3,16 @@ lazy from pathlib import Path
 
 import pytest
 from standards_testkit.helpers import PINS, STANDARDS, decode_json
+from std.codec import json
 from std.collections import FrozenOrderedDict
-from std.schema import JsonValue
 lazy from checks.base.pins import PinName
 
 from standards_typescript.rules.config_data import json_table
 from standards_typescript.rules.tool_lock import LOCKED
 
 
-class NpmLock(TypedDict, extra_items=JsonValue):
-    packages: FrozenOrderedDict[str, FrozenOrderedDict[str, JsonValue]]
+class NpmLock(TypedDict, extra_items=json.Value):
+    packages: FrozenOrderedDict[str, FrozenOrderedDict[str, json.Value]]
 
 
 def npm_file(path: str) -> Path:
@@ -36,7 +36,7 @@ def test_npm_install_uses_the_tool_pin(package: str, pin: PinName) -> None:
     assert installed.get("version") == expected, "lock resolution"
     manifest = decode_json(
         npm_file("tools/package.json").read_text(encoding="utf-8"),
-        schema=dict[str, JsonValue],
+        schema=dict[str, json.Value],
     )
     manifest_pins = json_table(manifest.get("dependencies"))
     assert manifest_pins.get(package) == "*", "manifest"
@@ -45,7 +45,7 @@ def test_npm_install_uses_the_tool_pin(package: str, pin: PinName) -> None:
 def test_package_fragment_uses_the_tool_pins() -> None:
     fragment = decode_json(
         npm_file("package.fragment.json").read_text(encoding="utf-8"),
-        schema=dict[str, JsonValue],
+        schema=dict[str, json.Value],
     )
     assert fragment.get("dependencies") == FrozenOrderedDict.of({
         "effect": PINS.EFFECT,

@@ -6,11 +6,9 @@ from std.collections import (
     FrozenList,
     FrozenOrderedDict,
     FrozenOrderedSet,
-    Membership,
+    OrderedMapping,
     OrderedSequence,
     OrderedSet,
-    ReadableMapping,
-    ReadableSequence,
 )
 lazy from checks.base.ast_grep import Match
 
@@ -44,10 +42,10 @@ def typed_dict_fields(text: str) -> OrderedSet[tuple[int, int]]:
 
 
 def reported(
-    matches: ReadableSequence[Match],
+    matches: OrderedSequence[Match],
     *,
-    sources: ReadableMapping[str, str],
-    shell: Membership[str],
+    sources: OrderedMapping[str, str],
+    shell: OrderedSet[str],
 ) -> OrderedSequence[Match]:
     paths = FrozenOrderedSet(
         str(match.path)

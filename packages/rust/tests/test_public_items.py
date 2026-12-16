@@ -4,7 +4,7 @@ from pathlib import PurePosixPath
 import pytest
 from checks.base.schema import EMPTY_MAPPING, Records, Wanted
 from standards_testkit.helpers import ok
-from std.collections import FrozenList, FrozenOrderedDict, ReadableMapping
+from std.collections import FrozenList, FrozenOrderedDict, OrderedMapping
 from std.result import Ok
 
 from standards_rust.languages.payloads import decode_public
@@ -38,7 +38,7 @@ def entry(
     })
 
 
-def listed(index: ReadableMapping[str, object]) -> FrozenList[PublicItem]:
+def listed[V](index: OrderedMapping[str, V]) -> FrozenList[PublicItem]:
     document = ok(
         decode_public(
             dumps(

@@ -537,12 +537,12 @@ CASES: Final = FrozenList((
         Found(rule="PUR001:pydantic", path=PurePosixPath(CORE), line=1),
     ),
     case(
-        "PUR001:std.decode",
+        "PUR001:std.codec",
         "purity",
         FrozenOrderedDict.of({
-            CORE: "from std.decode import decoded_json\n" + HEAD,
+            CORE: "from std.codec import as_type\n" + HEAD,
         }),
-        Found(rule="PUR001:std.decode", path=PurePosixPath(CORE), line=1),
+        Found(rule="PUR001:std.codec", path=PurePosixPath(CORE), line=1),
     ),
     case(
         "STR001:tallied",

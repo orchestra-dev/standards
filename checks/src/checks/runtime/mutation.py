@@ -10,7 +10,7 @@ from librarian.core.collection import collected_file
 from librarian.core.digests import chunks_digest, content_digest
 from librarian.core.holds import Commit, unit_key
 from librarian.core.keys import Key
-from librarian.core.mutants import Killed, MutantKeys, Survived
+from librarian.core.mutants import Fate, Killed, MutantKeys, Survived
 from librarian.core.units import Change, Composed, Mutant, NamedTest, Unit
 from librarian.shell.interfaces.library import mutations
 from std.collections import (
@@ -19,7 +19,6 @@ from std.collections import (
     FrozenOrderedSet,
     OrderedMapping,
     OrderedSequence,
-    ReadableMapping,
 )
 from std.record import record
 from std.result import Ok
@@ -216,11 +215,11 @@ def observed_fate(
 
 
 def mutation_observed(
-    report: ReadableMapping[str, Observation],
+    report: OrderedMapping[str, Observation],
     *,
     part: Part,
     keyed: OrderedMapping[str, CoveredKeys],
-) -> OrderedMapping[MutantKeys, Killed | Survived]:
+) -> OrderedMapping[MutantKeys, Fate]:
     return FrozenOrderedDict(
         (known.keyed, fate)
         for name, result in report.items()
@@ -230,7 +229,7 @@ def mutation_observed(
 
 
 def observe_mutations(
-    observed: ReadableMapping[str, Observation],
+    observed: OrderedMapping[str, Observation],
     *,
     keys: Keys,
     part: Part,
@@ -518,5 +517,5 @@ def plan_mutations(
     )
 
 
-def ignore_observations(_observed: ReadableMapping[str, Observation]) -> None:
+def ignore_observations(_observed: OrderedMapping[str, Observation]) -> None:
     return

@@ -16,7 +16,6 @@ from std.collections import (
     FrozenOrderedSet,
     OrderedMapping,
     OrderedSet,
-    ReadableMapping,
 )
 from std.record import record
 lazy from markdown_it.parser_inline import RuleFuncInlineType
@@ -68,7 +67,7 @@ class Scope:
 
     def links(
         self,
-        texts: ReadableMapping[PurePosixPath, str],
+        texts: OrderedMapping[PurePosixPath, str],
     ) -> Iterator[tuple[PurePosixPath, Link]]:
         return (
             (source, link)
@@ -169,7 +168,7 @@ def relative_link(source: PurePosixPath, *, destination: str) -> Link | None:
 def targets(
     scope: Scope,
     *,
-    sources: ReadableMapping[PurePosixPath, str],
+    sources: OrderedMapping[PurePosixPath, str],
 ) -> FrozenList[PurePosixPath]:
     return FrozenList(
         FrozenOrderedSet(
@@ -281,7 +280,7 @@ def span_target(
     *,
     path: PurePosixPath,
     paths: OrderedSet[PurePosixPath],
-    names: ReadableMapping[str, PurePosixPath],
+    names: OrderedMapping[str, PurePosixPath],
 ) -> PurePosixPath | None:
     if depth(path) == 1:
         return names.get(path.name)
@@ -306,7 +305,7 @@ def finding(
     *,
     link: Link,
     paths: OrderedSet[PurePosixPath],
-    headings: ReadableMapping[PurePosixPath, FrozenOrderedSet[str]],
+    headings: OrderedMapping[PurePosixPath, FrozenOrderedSet[str]],
 ) -> str:
     if link.target not in paths:
         return f"{source}: {link.destination}; fix: link to an existing project path"
@@ -322,7 +321,7 @@ def finding(
 def span_findings(
     scope: Scope,
     *,
-    texts: ReadableMapping[PurePosixPath, str],
+    texts: OrderedMapping[PurePosixPath, str],
     paths: OrderedSet[PurePosixPath],
 ) -> Iterator[str]:
     names = named(scope.files)
@@ -334,7 +333,7 @@ def span_findings(
     )
 
 
-def run(scope: Scope, *, texts: ReadableMapping[PurePosixPath, str]) -> Outcome:
+def run(scope: Scope, *, texts: OrderedMapping[PurePosixPath, str]) -> Outcome:
     return summarized(findings(scope, texts=texts))
 
 
@@ -410,7 +409,7 @@ def reached(
 def findings(
     scope: Scope,
     *,
-    texts: ReadableMapping[PurePosixPath, str],
+    texts: OrderedMapping[PurePosixPath, str],
 ) -> FrozenList[str]:
     links = FrozenList(scope.links(texts))
     paths = with_folders(scope.files)

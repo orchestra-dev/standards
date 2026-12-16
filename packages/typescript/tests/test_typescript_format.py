@@ -1,6 +1,7 @@
 from json import dumps
 from pathlib import PurePosixPath
 from typing import Final
+lazy from collections.abc import Iterable
 
 import pytest
 from checks.base.git_index import File
@@ -9,9 +10,8 @@ from standards_testkit.helpers import manifests
 from std.collections import (
     FrozenList,
     FrozenOrderedDict,
+    OrderedMapping,
     OrderedSequence,
-    ReadableMapping,
-    ReadableSequence,
 )
 from std.result import Err, Ok, Result
 from std.schema import Malformed
@@ -45,7 +45,7 @@ FILES: Final = tracked(*PATHS)
 
 
 def workspaces(
-    declared: ReadableSequence[str],
+    declared: Iterable[str],
 ) -> Result[PackageManifest, Malformed]:
     return Ok(PackageManifest(workspaces=FrozenList(declared)))
 
@@ -59,7 +59,7 @@ def workspaces(
     )),
 )
 def test_the_members_are_the_manifests_the_workspaces_match(
-    declared: ReadableSequence[str],
+    declared: Iterable[str],
 ) -> None:
     assert member_manifests(FILES, manifest=workspaces(declared)) == MEMBERS
 
@@ -79,7 +79,7 @@ def test_the_members_are_the_manifests_the_workspaces_match(
     )),
 )
 def test_files_formatting_cannot_name_safely_leave_no_members(
-    files: ReadableSequence[File],
+    files: OrderedSequence[File],
 ) -> None:
     assert member_manifests(files, manifest=workspaces(["packages/*"])) == ()
 
@@ -171,7 +171,7 @@ def test_a_member_missing_its_manifest_leaves_no_scopes() -> None:
 @pytest.mark.parametrize("member", FrozenList((".config", "node_modules")))
 def test_a_hidden_or_installed_member_leaves_no_scopes(member: str) -> None:
     path = f"{member}/package.json"
-    texts: ReadableMapping[str, str] = FrozenOrderedDict.of({
+    texts: OrderedMapping[str, str] = FrozenOrderedDict.of({
         "package.json": dumps(
             FrozenOrderedDict.of({"workspaces": FrozenList(("*",))}),
             default=dict,

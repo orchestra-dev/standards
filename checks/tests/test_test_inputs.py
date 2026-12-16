@@ -31,7 +31,7 @@ test-env = ["MODE"]
 test-files = ["ROM"]
 test-trees = ["CACHE"]
 """),
-        languages=("rust",),
+        languages=FrozenList(("rust",)),
     )
     assert not result.problems
     (part,) = result.entries
@@ -49,7 +49,7 @@ def test_part_rejects_invalid_test_input_names(key: str, value: str) -> None:
         decode_parts(
             f'[[part]]\nlanguage = "rust"\npath = "."\n{key} = {value}'
         ),
-        languages=("rust",),
+        languages=FrozenList(("rust",)),
     )
     assert not result.entries
     (problem,) = result.problems

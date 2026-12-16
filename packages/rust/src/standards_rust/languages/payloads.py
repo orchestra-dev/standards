@@ -3,19 +3,17 @@ from typing import Final, Literal, NewType, NotRequired, TypedDict
 lazy from collections.abc import Iterable, Iterator
 
 from checks.base.globs import parse_glob
-from checks.base.schema import EMPTY_MAPPING
+from checks.base.schema import EMPTY_MAPPING, FrozenJsonValue, FrozenTomlValue
 from checks.base.values import posix
 from checks.runtime import schemas
-from std.collections import FrozenList, FrozenOrderedDict, ReadableMapping
-from std.decode import validated
+from pydantic import with_config
+from std.codec import as_type
+from std.codec.json import Value as JsonValue
+from std.codec.toml import Text as TomlText
+from std.codec.toml import Value as TomlValue
+from std.collections import FrozenList, FrozenOrderedDict, OrderedMapping
 from std.result import Err, Ok, Result, collected
-from std.schema import (
-    FrozenJsonValue,
-    FrozenTomlValue,
-    JsonValue,
-    Malformed,
-    TomlValue,
-)
+from std.schema import Malformed
 lazy from checks.runtime.schemas import Decode, Decoders
 
 from standards_rust.rules.cargo import (
@@ -128,6 +126,7 @@ class LintOptions(TypedDict, extra_items=TomlValue):
 
 
 type Lint = LintLevel | LintOptions
+EMPTY_LINTS: Final = FrozenOrderedDict[str, Lint]()
 
 
 class LintsFields(TypedDict, total=False, extra_items=TomlValue):
@@ -145,6 +144,7 @@ class DependencySpec(TypedDict, total=False, extra_items=TomlValue):
 
 
 type DependencyTable = FrozenOrderedDict[str, str | DependencySpec]
+EMPTY_DEPENDENCIES: Final[DependencyTable] = FrozenOrderedDict()
 
 
 class Inherited(TypedDict, extra_items=TomlValue):
@@ -238,16 +238,16 @@ def lint_setting(lint: Lint) -> LintSetting:
 
 
 def lint_section(
-    section: ReadableMapping[str, Lint],
+    section: OrderedMapping[str, Lint],
 ) -> Iterator[tuple[str, LintSetting]]:
     return ((name, lint_setting(lint)) for name, lint in section.items())
 
 
 def lints_table(fields: LintsFields) -> CargoLints:
     return CargoLints(
-        rust=FrozenOrderedDict(lint_section(fields.get("rust", EMPTY_MAPPING))),
+        rust=FrozenOrderedDict(lint_section(fields.get("rust", EMPTY_LINTS))),
         clippy=FrozenOrderedDict(
-            lint_section(fields.get("clippy", EMPTY_MAPPING))
+            lint_section(fields.get("clippy", EMPTY_LINTS))
         ),
         inheritance=CargoInheritance.WORKSPACE
         if fields.get("workspace", False)
@@ -266,7 +266,7 @@ def dependency(spec: str | DependencySpec) -> Dependency:
 
 
 def dependency_table(
-    table: ReadableMapping[str, str | DependencySpec],
+    table: OrderedMapping[str, str | DependencySpec],
 ) -> Dependencies:
     return FrozenOrderedDict(
         (name, dependency(spec)) for name, spec in table.items()
@@ -354,7 +354,7 @@ def cargo_workspace(fields: WorkspaceFields) -> CargoWorkspace:
         else None,
         members=FrozenList(fields.get("members", ())),
         dependencies=dependency_table(
-            fields.get("dependencies", EMPTY_MAPPING),
+            fields.get("dependencies", EMPTY_DEPENDENCIES),
         ),
         publish=workspace_publication(shared),
     )
@@ -366,9 +366,9 @@ def dependency_tables(document: ManifestDocument) -> Iterator[Dependencies]:
         dependency_table(found)
         for table in (document, *platforms)
         for found in (
-            table.get("dependencies", EMPTY_MAPPING),
-            table.get("dev-dependencies", EMPTY_MAPPING),
-            table.get("build-dependencies", EMPTY_MAPPING),
+            table.get("dependencies", EMPTY_DEPENDENCIES),
+            table.get("dev-dependencies", EMPTY_DEPENDENCIES),
+            table.get("build-dependencies", EMPTY_DEPENDENCIES),
         )
     )
 
@@ -412,6 +412,7 @@ class EnvFields(TypedDict, total=False, extra_items=TomlValue):
     PROPTEST_DISABLE_FAILURE_PERSISTENCE: str | EnvValue
 
 
+@with_config(strict=True)
 class CargoConfigDocument(TypedDict, total=False, extra_items=TomlValue):
     env: EnvFields
 
@@ -435,6 +436,7 @@ def cargo_config(document: CargoConfigDocument) -> CargoConfig:
 GlobPattern = NewType("GlobPattern", str)
 
 
+@with_config(strict=True)
 class MutantsDocument(TypedDict, total=False, extra_items=TomlValue):
     exclude_globs: FrozenList[GlobPattern]
     exclude_re: FrozenList[str]
@@ -464,6 +466,7 @@ class NextestProfileFields(TypedDict, total=False, extra_items=TomlValue):
     overrides: FrozenList[NextestOverride]
 
 
+@with_config(strict=True)
 class NextestDocument(TypedDict, total=False, extra_items=TomlValue):
     profile: FrozenOrderedDict[str, NextestProfileFields]
     retries: TomlValue
@@ -620,13 +623,13 @@ def effects(
         return
     match node:
         case {"dyn_trait": payload}:
-            yield validated(payload, ObjectPayload) >> trait_object
+            yield as_type[ObjectPayload](payload) >> trait_object
         case {"function_pointer": _}:
             yield Ok(FunctionPointer())
         case fields:
             if "trait_bound" in fields:
                 bound = fields.get("trait_bound")
-                yield validated(bound, BoundPayload) >> trait_bound
+                yield as_type[BoundPayload](bound) >> trait_bound
             for value in fields.values():
                 yield from effects(value)
 
@@ -1072,6 +1075,11 @@ ClippyDocument: Final = TypedDict(
     total=False,
     extra_items=FrozenTomlValue,
 )
+# Both documents use functional TypedDict declarations for hyphenated keys.
+_: Final = (
+    with_config(strict=True)(ManifestDocument),
+    with_config(strict=True)(ClippyDocument),
+)
 
 
 def clippy_ban(setting: BanSetting) -> ClippyBan:
@@ -1116,24 +1124,20 @@ def clippy_config(document: ClippyDocument) -> ClippyConfig:
     )
 
 
-decode_manifest: Final[Decode[CargoManifest]] = schemas.payload(
-    "toml",
-    payload=ManifestDocument,
+decode_manifest: Final[Decode[CargoManifest]] = schemas.converted(
+    as_type[TomlText[ManifestDocument]],
     into=cargo_manifest,
 )
-decode_cargo_config: Final[Decode[CargoConfig]] = schemas.payload(
-    "toml",
-    payload=CargoConfigDocument,
+decode_cargo_config: Final[Decode[CargoConfig]] = schemas.converted(
+    as_type[TomlText[CargoConfigDocument]],
     into=cargo_config,
 )
-decode_clippy: Final[Decode[ClippyConfig]] = schemas.payload(
-    "toml",
-    payload=ClippyDocument,
+decode_clippy: Final[Decode[ClippyConfig]] = schemas.converted(
+    as_type[TomlText[ClippyDocument]],
     into=clippy_config,
 )
-decode_nextest_config: Final[Decode[NextestConfig]] = schemas.payload(
-    "toml",
-    payload=NextestDocument,
+decode_nextest_config: Final[Decode[NextestConfig]] = schemas.converted(
+    as_type[TomlText[NextestDocument]],
     into=nextest_config,
 )
 decode_nextest_list: Final[Decode[NextestList]] = schemas.payload(
@@ -1193,9 +1197,8 @@ DECODERS: Final[Decoders] = schemas.DECODERS | FrozenOrderedDict((
     ),
     schemas.declared(
         MUTANTS_CONFIG,
-        decode=schemas.payload(
-            "toml",
-            payload=MutantsDocument,
+        decode=schemas.converted(
+            as_type[TomlText[MutantsDocument]],
             into=mutants_config,
         ),
     ),

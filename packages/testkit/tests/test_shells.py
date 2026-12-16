@@ -14,7 +14,7 @@ from checks.plan.declaration import (
 from checks.plan.tools import Tool
 from checks.runtime.git import worktree
 from checks.runtime.installed_tools import installed
-from std.collections import FrozenList, FrozenOrderedDict, ReadableCollection
+from std.collections import FrozenList, FrozenOrderedDict, OrderedSequence
 
 from standards_testkit.helpers import LANGUAGES, NO_ENVIRONMENT, PINS, STANDARDS
 from standards_testkit.shells import (
@@ -35,7 +35,7 @@ def work(tmp_path: Path) -> Path:
     return repository(tmp_path)
 
 
-def selected(given: Context, *, selected: ReadableCollection[str]) -> Verdict:
+def selected(given: Context, *, selected: OrderedSequence[str]) -> Verdict:
     return Verdict(
         status=Failed(
             reason=Reason(text=f"{given.project} {','.join(selected)}"),

@@ -9,7 +9,7 @@ from checks.base.guidance import Guided, Topic
 from std.collections import (
     FrozenOrderedDict,
     FrozenOrderedSet,
-    ReadableMapping,
+    OrderedMapping,
 )
 from std.record import record
 from tree_sitter import Parser
@@ -105,7 +105,7 @@ ITEMS: Final = FrozenOrderedSet((
 ))
 SCOPES: Final = FrozenOrderedSet(("source_file", "block", "declaration_list"))
 
-type Bindings = ReadableMapping[str, str]
+type Bindings = OrderedMapping[str, str]
 
 
 @final
@@ -433,7 +433,7 @@ def checked_tree(
     yield from checked_text(text, scope, row=tree.start_point.row)
 
 
-def test_input_issues(sources: ReadableMapping[str, Source]) -> Iterator[Issue]:
+def test_input_issues(sources: OrderedMapping[str, Source]) -> Iterator[Issue]:
     files = (
         (file, root)
         for file, root in rust_trees(sources)

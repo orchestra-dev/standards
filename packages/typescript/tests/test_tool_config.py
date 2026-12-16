@@ -3,10 +3,9 @@ from pathlib import PurePosixPath
 from re import search
 from typing import Final
 
-from checks.base.schema import EMPTY_MAPPING
 from checks.base.values import Outcome
 from standards_testkit.helpers import entry, excepted, lines, ok
-from std.collections import FrozenList, FrozenOrderedDict, ReadableMapping
+from std.collections import FrozenList, FrozenOrderedDict, OrderedMapping
 from std.result import Err
 from std.schema import Malformed
 
@@ -35,7 +34,7 @@ from tests.texts import (
 )
 
 
-def oxlint(texts: ReadableMapping[str, str], setup: OxlintSetup) -> Outcome:
+def oxlint(texts: OrderedMapping[str, str], setup: OxlintSetup) -> Outcome:
     return ok(
         oxlint_config(
             setup,
@@ -114,7 +113,7 @@ def test_oxlint_config_uses_project_relative_globs_on_windows() -> None:
 
 def test_oxlint_config_imports_the_config_by_an_escaped_file_url() -> None:
     outcome = oxlint(
-        EMPTY_MAPPING,
+        FrozenOrderedDict(),
         OxlintSetup(config="my std/oxlint.config.ts", cwd="/work"),
     )
     (config,) = outcome.writes.values()
@@ -129,7 +128,7 @@ def test_oxlint_config_imports_the_standard_named() -> None:
         cwd="/work",
         standard="/run/oxlint.config.ts",
     )
-    outcome = oxlint(EMPTY_MAPPING, setup)
+    outcome = oxlint(FrozenOrderedDict(), setup)
     (config,) = outcome.writes.values()
     imports = (
         'import config from "file:///run/p/oxlint.config.ts";\n'
@@ -140,7 +139,7 @@ def test_oxlint_config_imports_the_standard_named() -> None:
 
 def test_oxlint_config_untyped_turns_type_aware_rules_off() -> None:
     outcome = oxlint(
-        EMPTY_MAPPING,
+        FrozenOrderedDict(),
         OxlintSetup(
             config="/std/oxlint.config.ts",
             cwd="/work",
@@ -266,7 +265,7 @@ OUTER: Final = (
 def test_mutation_skips_the_shell_and_ui() -> None:
     layers = FrozenOrderedDict.of({"layers.json": LAYER_MAP})
     assert ok(mutation_exclusions(layers)) == OUTER
-    assert ok(mutation_exclusions(EMPTY_MAPPING)) == ()
+    assert ok(mutation_exclusions(FrozenOrderedDict())) == ()
 
 
 def test_mutation_rejects_an_invalid_layer_map() -> None:

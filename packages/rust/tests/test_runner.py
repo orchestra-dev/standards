@@ -13,7 +13,7 @@ from standards_testkit.runner import (
     recorded,
     run_fake,
 )
-from std.collections import FrozenList, ReadableSequence
+from std.collections import FrozenList, OrderedSequence
 lazy from checks.plan.declaration import Context
 
 from standards_rust.rules.attribution import Evidence, passed
@@ -36,7 +36,7 @@ NEXTEST: Final = (
 )
 
 
-def nextest(_: Context, *, selected: ReadableSequence[str]) -> Verdict:
+def nextest(_: Context, *, selected: OrderedSequence[str]) -> Verdict:
     credited = ok(
         passed(
             "test",

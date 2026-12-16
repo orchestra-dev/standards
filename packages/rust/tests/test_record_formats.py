@@ -1,7 +1,7 @@
 from enum import Enum
 
 import pytest
-from std.collections import FrozenList, FrozenOrderedDict, ReadableSequence
+from std.collections import FrozenList, FrozenOrderedDict, OrderedSequence
 from tree_sitter import Node
 
 from standards_rust.rules.policy import bound_path, record_lines
@@ -38,7 +38,7 @@ fn data() {
 def test_only_flags_delimiters_at_file_io(
     file: str,
     text: str,
-    expected: ReadableSequence[int],
+    expected: OrderedSequence[int],
 ) -> None:
     assert FrozenList(record_lines(parse(file, text=text))) == expected
 
