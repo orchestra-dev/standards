@@ -292,7 +292,7 @@ def stryker_wrapper(
     import_attributes = ' with { type: "json" }' if json_config else ""
     options = (
         (f"configFile: {dumps(setup.vitest)}",)
-        if json_config and setup.vitest
+        if setup.vitest and (json_config or setup.profiled_vitest)
         else ()
     )
     vitest_options = f"{{ ...config.vitest, {', '.join(options)} }}"
@@ -301,10 +301,30 @@ def stryker_wrapper(
         if options
         else ""
     )
+    cwd = dumps(setup.cwd)
+    expected = dumps(setup.profiled_vitest)
+    message = (
+        "The shared fast-check profile requires the Vitest config selected"
+        " from the project root. Move your Vitest config to a standard"
+        " filename at the project root and remove Stryker vitest.configFile."
+    )
+    profile = (
+        "\n".join((
+            'import { resolve } from "node:path";',
+            'const configuredVitest = config?.testRunner === "vitest" ? config.vitest?.configFile : undefined;',
+            f"if (configuredVitest && resolve({cwd}, configuredVitest) !== resolve({cwd}, {expected})) {{",
+            f"  throw new Error({dumps(message)});",
+            "}",
+            "",
+        ))
+        if setup.profiled_vitest
+        else ""
+    )
     reported = stryker_report(report)
     base = dumps(FrozenList(setup.mutate)) if setup.mutate else "mutate"
     source = (
         f"import config from {config}{import_attributes};\n"
+        f"{profile}"
         'import schema from "../../@stryker-mutator/core/schema/stryker-schema.json"'
         ' with { type: "json" };\n'
         "const configured = config?.mutate;\n"
@@ -325,6 +345,7 @@ class StrykerSetup:
     config: str
     vitest: str
     cwd: str
+    profiled_vitest: str = ""
     layer_maps: LayerMaps = field(
         default_factory=FrozenOrderedDict[
             str,

@@ -6,7 +6,7 @@ from standards_rust.rules.cargo_commands import (
     LIBRARY,
     MUTATED,
     NEXTEST,
-    PROPTEST_CASES,
+    PROPTEST_GATE,
     SOURCES,
     SourceLocation,
     library_file,
@@ -23,7 +23,15 @@ CONFIG: Final = "/standards/packages/rust/config/mutants.toml"
 
 
 def test_the_property_tests_run_their_release_cases() -> None:
-    assert FrozenOrderedDict.of({"PROPTEST_CASES": "1024"}) == PROPTEST_CASES
+    assert (
+        FrozenOrderedDict.of({
+            "PROPTEST_CASES": "1024",
+            "PROPTEST_RNG_SEED": "1",
+            "PROPTEST_RNG_ALGORITHM": "cc",
+            "PROPTEST_DISABLE_FAILURE_PERSISTENCE": "1",
+        })
+        == PROPTEST_GATE
+    )
 
 
 def test_the_package_filter_selects_each_package() -> None:

@@ -93,7 +93,10 @@ lazy from checks.runtime.package import Project
 lazy from checks.runtime.schemas import Decoders
 
 from standards_python.languages import profiles, units, unused
-from standards_python.languages.coverage_context import coverage_context_stamp
+from standards_python.languages.coverage_context import (
+    HYPOTHESIS_PLUGIN,
+    coverage_context_stamp,
+)
 from standards_python.languages.failure_overlap_checker import analyze_overlays
 from standards_python.languages.mutation_fates import (
     FILTERS,
@@ -122,6 +125,7 @@ from standards_python.languages.mutmut_coverage import (
     recorded_membership,
 )
 from standards_python.languages.mutmut_recording import (
+    pytest_environment,
     recorded_coverage,
     recording_run,
 )
@@ -160,6 +164,7 @@ from standards_python.rules import (
     bool_rules,
     cli_main,
     collection_returns,
+    deterministic_tests,
     direct_io,
     enum_rules,
     failure_overlap,
@@ -181,6 +186,7 @@ from standards_python.rules import (
 )
 from standards_python.rules.catalog import (
     CLI_MAIN,
+    DETERMINISTIC_TEST_RULE_IDS,
     DIRECT_IO,
     FAILURE_OVERLAP,
     GUARDED_VENDOR_CALLS,
@@ -191,12 +197,12 @@ from standards_python.rules.collection_returns import (
 )
 from standards_python.rules.commands import (
     MUTMUT_RUNNER,
+    PYTEST_RUN,
+    RELEASE,
     UV_RUN,
     ImportEnvironment,
-    conftests,
     import_linter,
     mutmut_run,
-    release_arguments,
 )
 from standards_python.rules.dependencies import (
     called_side,
@@ -795,20 +801,6 @@ def types(context: Context, *, files: ReadableSequence[str]) -> Check:
     )
 
 
-def thorough(context: Context) -> FrozenList[str]:
-    candidates = FrozenList(
-        Path(context.project, path)
-        for path in conftests(project_entries(context.snapshot))
-    )
-    return release_arguments(
-        FrozenList(
-            found.read_bytes().decode(errors="replace")
-            for found in candidates
-            if found.is_file()
-        ),
-    )
-
-
 def failed_tests(context: Context, *, check: str, report: Path) -> Verdict:
     if not report.is_file():
         return Verdict(status=Failed())
@@ -849,7 +841,6 @@ def pytested(
 ) -> Verdict | Unfound | None:
     report = Path(context.logs, f"{check}.xml")
     report.unlink(missing_ok=True)
-    prefix = (*UV_RUN, "python", "-m", "pytest", "-q")
     flags = (
         *arguments,
         *basetemp(context, check=check),
@@ -860,12 +851,17 @@ def pytested(
     match (
         recording_run(
             context,
-            prefix=prefix,
+            prefix=PYTEST_RUN,
             arguments=flags,
             log=log_of(context, name=check),
         )
         if RECORDER in arguments
-        else executed(context, check=check, argv=(*prefix, *flags))
+        else appended(
+            context,
+            argv=(*PYTEST_RUN, *flags),
+            log=log_of(context, name=check),
+            env=pytest_environment(context),
+        )
     ):
         case 0:
             return None
@@ -888,14 +884,12 @@ def uncollected(
     done = invoked(
         context,
         argv=(
-            *UV_RUN,
-            "python",
-            "-m",
-            "pytest",
-            "-q",
+            *PYTEST_RUN,
+            *RELEASE,
             "--collect-only",
             *files,
         ),
+        env=pytest_environment(context),
     )
     match done.status:
         case 0 | 5:
@@ -915,7 +909,7 @@ def pytest_verdict(
     failed = pytested(
         context,
         check="test",
-        arguments=(*recorder(context), *thorough(context), *selected),
+        arguments=(*recorder(context), *RELEASE, *selected),
     )
     return failed if failed is not None else Verdict(status=Passed())
 
@@ -999,6 +993,7 @@ def tests(context: Context) -> FrozenList[Check]:
             run=tested,
             checkers=checkers_of(tested),
             units=units.TESTS,
+            shipped=FrozenList((HYPOTHESIS_PLUGIN,)),
             options=CheckOptions(toolchain=Toolchain.PINNED),
         ),
     ))
@@ -1408,6 +1403,7 @@ def mutation(
                 mutation_selection=MutationPrecision.EXACT,
             ),
             checkers=checkers_of(mutated),
+            shipped=FrozenList((HYPOTHESIS_PLUGIN,)),
             units=units.mutation(
                 FrozenList(path for path in sources if path not in shell),
             ),
@@ -1531,6 +1527,10 @@ def python_rule_paths(
 ) -> FrozenOrderedDict[str, PurePosixPath]:
     return FrozenOrderedDict.of(shipped()) | FrozenOrderedDict.of({
         DIRECT_IO: PurePosixPath(HOME, "rules/direct_io.py"),
+        **FrozenOrderedDict(
+            (rule, PurePosixPath(HOME, "rules/deterministic_tests.py"))
+            for rule in DETERMINISTIC_TEST_RULE_IDS
+        ),
     })
 
 
@@ -2047,6 +2047,7 @@ def checks(context: Context) -> FrozenList[Check]:
 GUIDED: Final = FrozenOrderedDict.of({
     **bool_rules.GUIDANCE,
     **direct_io.GUIDANCE,
+    **deterministic_tests.GUIDANCE,
     **purity.GUIDANCE,
     **enum_rules.GUIDANCE,
     **failure_overlap.GUIDANCE,

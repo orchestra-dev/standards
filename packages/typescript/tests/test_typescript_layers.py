@@ -256,6 +256,8 @@ TOOLING: Final = (
     "**/*.test.{ts,tsx}",
     "**/test/**",
     "**/*.config.{ts,tsx,mts,js,mjs}",
+    "**/vitest.fast-check.projects.ts",
+    "**/vitest.fast-check.setup.ts",
     "**/vitest.setup.ts",
 )
 NESTED: Final = FrozenOrderedDict.of({
@@ -787,6 +789,8 @@ def test_the_map_of_code_leaves_tests_and_tool_configs_out() -> None:
         "vitest.config.ts",
         "packages/p/vite.config.mts",
         "vitest.setup.ts",
+        "vitest.fast-check.projects.ts",
+        "packages/p/vitest.fast-check.setup.ts",
         "src/view.tsx",
     )
     result = laid_out(layering.code(files), EMPTY_MAPPING)

@@ -94,6 +94,7 @@ from standards_rust.rules import (
     api,
     cargo_commands,
     core_crates,
+    determinism,
     evidence,
     layering,
     scip,
@@ -118,8 +119,8 @@ from standards_rust.rules.cargo import (
 from standards_rust.rules.cargo_commands import (
     MUTATED,
     NEXTEST,
-    PROPTEST,
-    PROPTEST_CASES,
+    PROPTEST_GATE,
+    PROPTEST_MUTATION,
     SourceLocation,
     install_fix,
     library_file,
@@ -127,7 +128,7 @@ from standards_rust.rules.cargo_commands import (
     sources_below,
     wraps_sccache,
 )
-from standards_rust.rules.catalog import RUST_CODE, UNUSED_PUBLIC, allowed_macro
+from standards_rust.rules.catalog import UNUSED_PUBLIC, allowed_macro
 from standards_rust.rules.clippy import ClippyScope, rendered
 from standards_rust.rules.config import (
     BANS,
@@ -153,7 +154,7 @@ from standards_rust.rules.evidence import (
 )
 from standards_rust.rules.policy import suppressions
 from standards_rust.rules.public_items import public_wanted, read_public
-from standards_rust.rules.sources import parse
+from standards_rust.rules.sources import RUST_CODE, parse
 from standards_rust.rules.tool_output import (
     clippy_findings,
     compiler_messages,
@@ -912,7 +913,7 @@ def nextested(
             str(context.jobs),
         ),
         log=log_of(context, name=check),
-        env=environment(context, extra=PROPTEST_CASES),
+        env=environment(context, extra=PROPTEST_GATE),
     )
     if status == NOT_STARTED:
         return NO_CARGO
@@ -945,7 +946,7 @@ def doctested(context: Context) -> Verdict:
             f"--test-threads={context.jobs}",
         ),
         log=log_of(context, name="doctest"),
-        env=environment(context, extra=PROPTEST_CASES),
+        env=environment(context, extra=PROPTEST_GATE),
     )
     return exited(status, missing=NO_CARGO)
 
@@ -1017,7 +1018,7 @@ def mutants_run(
 ) -> Verdict:
     log = log_of(context, name="mutation")
     output = Path(mkdtemp(prefix="mutation.", dir=context.logs))
-    environ = environment(context, extra=FrozenOrderedDict.of({PROPTEST: "32"}))
+    environ = environment(context, extra=PROPTEST_MUTATION)
     status = appended(
         context,
         argv=(
@@ -1483,6 +1484,7 @@ GUIDED: Final = FrozenOrderedDict.of({
     **api.GUIDANCE,
     **core_crates.GUIDANCE,
     **syntax.GUIDANCE,
+    **determinism.GUIDANCE,
     **unused_public.GUIDANCE,
     **evidence.GUIDANCE,
 })

@@ -206,6 +206,94 @@ def project(app: str) -> FrozenOrderedDict[str, str]:
     return library() | FrozenOrderedDict.of({APP: app})
 
 
+LOCAL_PROFILE: Final = """\
+use proptest::prelude::{proptest, ProptestConfig as Profile};
+
+proptest! {
+    #![proptest_config(Profile {
+        cases: 42,
+        rng_seed: proptest::test_runner::RngSeed::Fixed(1),
+        ..Profile::default()
+    })]
+    #[test]
+    fn refuses_override(value in 0_u8..100) {
+        prop_assert!(value < 100);
+    }
+}
+"""
+
+NATIVE_ENTROPY: Final = """\
+use std::time::SystemTime as Wall;
+fn production() { let _ = Wall::now(); }
+#[test]
+fn native() { let _ = Wall::now(); }
+#[cfg(all(test, feature = "feature"))]
+fn helper() {
+    use rand::random as draw;
+    let _ = draw::<u8>();
+}
+"""
+
+PROPERTY_ENTROPY: Final = """\
+use uuid::Uuid;
+fn helper() { assert_eq!(Uuid::new_v4(), expected()); }
+proptest::proptest! {
+    #[test]
+    fn property(value in Just(rand::random::<u8>())) {
+        let _ = rand::random::<u8>();
+    }
+}
+"""
+
+FIXED_TEST_INPUTS: Final = """\
+use proptest::prelude::*;
+use uuid::Uuid;
+
+struct FakeClock;
+impl FakeClock { fn now(&self) -> u64 { 1 } }
+fn random() -> u8 { 4 }
+struct Config { cases: u32 }
+
+#[test]
+fn examples() {
+    let _ = Uuid::from_u128(1);
+    let clock = FakeClock;
+    let _ = clock.now();
+    let _ = random();
+    let _ = rand::rngs::StdRng::seed_from_u64(5);
+    let _ = Config { cases: 2 };
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig {
+        max_shrink_iters: 100,
+        ..ProptestConfig::default()
+    })]
+    #[test]
+    fn property(value in 0_u8..100) {
+        prop_assert!(value < 100);
+    }
+}
+"""
+
+DETACHED_TEST_HELPERS: Final = """\
+use proptest::prelude::ProptestConfig;
+
+fn local_override() {
+    let mut config: ProptestConfig = Default::default();
+    config.cases = 30;
+    let mut config = LocalConfig { cases: 3 };
+    config.cases = 31;
+}
+
+fn seed() -> u64 { getrandom::u64().unwrap() }
+"""
+
+PROPERTY_TEST: Final = "tests/property.rs"
+UNIT_HELPERS: Final = "src/fleet/tests.rs"
+PROFILE_OVERRIDE: Final = "proptest-profile-override"
+NONDETERMINISTIC_INPUT: Final = "nondeterministic-test-input"
+
 NO_OUTPUT: Final = FrozenOrderedDict[str, str]()
 CASES: Final = FrozenList((
     case(
@@ -237,6 +325,59 @@ CASES: Final = FrozenList((
         Found(rule="assert-comparison", path=PurePosixPath(LIBRARY), line=2),
     ),
     case("assert-comparison", "exceptions", library(SHOWN), NO_OUTPUT),
+    case(
+        PROFILE_OVERRIDE,
+        "exceptions",
+        FrozenOrderedDict.of({
+            PROPERTY_TEST: LOCAL_PROFILE,
+            UNIT_HELPERS: DETACHED_TEST_HELPERS,
+        }),
+        NO_OUTPUT,
+        Found(rule=PROFILE_OVERRIDE, path=PurePosixPath(PROPERTY_TEST), line=5),
+        Found(rule=PROFILE_OVERRIDE, path=PurePosixPath(PROPERTY_TEST), line=6),
+        Found(rule=PROFILE_OVERRIDE, path=PurePosixPath(UNIT_HELPERS), line=5),
+        Found(
+            rule=NONDETERMINISTIC_INPUT,
+            path=PurePosixPath(UNIT_HELPERS),
+            line=10,
+        ),
+    ),
+    case(
+        NONDETERMINISTIC_INPUT,
+        "exceptions",
+        library(NATIVE_ENTROPY)
+        | FrozenOrderedDict.of({PROPERTY_TEST: PROPERTY_ENTROPY}),
+        NO_OUTPUT,
+        Found(rule=NONDETERMINISTIC_INPUT, path=PurePosixPath(LIBRARY), line=4),
+        Found(rule=NONDETERMINISTIC_INPUT, path=PurePosixPath(LIBRARY), line=8),
+        Found(
+            rule=NONDETERMINISTIC_INPUT,
+            path=PurePosixPath(PROPERTY_TEST),
+            line=2,
+        ),
+        Found(
+            rule=NONDETERMINISTIC_INPUT,
+            path=PurePosixPath(PROPERTY_TEST),
+            line=5,
+        ),
+        Found(
+            rule=NONDETERMINISTIC_INPUT,
+            path=PurePosixPath(PROPERTY_TEST),
+            line=6,
+        ),
+    ),
+    case(
+        PROFILE_OVERRIDE,
+        "exceptions",
+        FrozenOrderedDict.of({PROPERTY_TEST: FIXED_TEST_INPUTS}),
+        NO_OUTPUT,
+    ),
+    case(
+        NONDETERMINISTIC_INPUT,
+        "exceptions",
+        FrozenOrderedDict.of({PROPERTY_TEST: FIXED_TEST_INPUTS}),
+        NO_OUTPUT,
+    ),
     case(
         "clippy::shadow_unrelated",
         "lint",

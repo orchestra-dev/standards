@@ -38,7 +38,6 @@ def test_paths_list_project_then_standard_files() -> None:
             "src/a.py",
             "tests/conftest.py",
             f"{HOME}/config/pyproject.toml",
-            f"{HOME}/config/conftest.py",
         ))
     )
 

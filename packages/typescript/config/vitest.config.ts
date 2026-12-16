@@ -2,8 +2,8 @@ import type { ConfigEnv } from "vitest/config";
 import { defineConfig } from "vitest/config";
 
 const modes = {
-  fast: { bail: 0, runs: 10 },
-  full: { bail: 0, runs: 1000 },
+  fast: { bail: 0, runs: 10, seed: 42 },
+  full: { bail: 0, runs: 1000, seed: 42 },
   mutation: { bail: 1, runs: 10, seed: 42 },
 } as const;
 

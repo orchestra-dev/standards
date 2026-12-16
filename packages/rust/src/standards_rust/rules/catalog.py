@@ -4,19 +4,18 @@ from typing import Final
 from checks.base.ast_grep import Match
 from checks.base.catalog import RULE_FAMILY, Family, Rule, catalog
 from checks.base.exceptions import FLAKY
-from checks.base.globs import declared_globs
-from checks.base.sides import Files
 from std.collections import FrozenOrderedSet
 
+from standards_rust.rules.determinism import (
+    NONDETERMINISTIC_INPUT,
+    PROFILE_OVERRIDE,
+)
+from standards_rust.rules.sources import RUST_CODE
 from standards_rust.rules.syntax import ASSERT_COMPARISON
 
 API: Final = "api"
 BOX: Final = "box"
 UNUSED_PUBLIC: Final = "unused-public"
-RUST_CODE: Final = Files(
-    files=declared_globs(("**/*.rs",)),
-    tests=declared_globs(("**/tests.rs", "**/*_tests.rs")),
-)
 
 
 COMPARISON_MACROS: Final = FrozenOrderedSet((
@@ -70,6 +69,14 @@ RUST_RULES: Final = catalog(
             kind="attribute",
             statement="An `#[expect]` of a rustc or clippy lint carries an exception.",
             pattern=RUST_LINT,
+        ),
+        Rule(
+            kind=PROFILE_OVERRIDE,
+            statement="The shared proptest profile sets the case count and seed.",
+        ),
+        Rule(
+            kind=NONDETERMINISTIC_INPUT,
+            statement="A test draws inputs from strategies, fixed data or controlled clocks.",
         ),
         RULE_FAMILY,
     ),

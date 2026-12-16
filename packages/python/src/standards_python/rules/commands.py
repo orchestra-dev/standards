@@ -1,15 +1,11 @@
-import re
 from enum import Enum, auto
 from pathlib import PurePosixPath
 from typing import Final
-lazy from collections.abc import Iterable, Iterator
+lazy from collections.abc import Iterable
 
 from std.collections import FrozenList
-lazy from checks.base.git_index import Entry
 lazy from checks.base.pins import Pins
 
-CONFTEST: Final = "conftest.py"
-FULL_PROFILE: Final = re.compile(r'register_profile\(\s*"full"')
 IMPORTS: Final = (
     "from importlib.metadata import version\n"
     "from sys import argv\n"
@@ -26,26 +22,16 @@ MUTMUT_RUNNER: Final = str(
     PurePosixPath(__file__).parent.parent / "languages" / "mutmut_runner.py",
 )
 
-
-def conftests(entries: Iterable[Entry]) -> Iterator[str]:
-    return (
-        entry.path.as_posix()
-        for entry in entries
-        if entry.path.name == CONFTEST
-    )
-
-
-def release_arguments(conftests: Iterable[str]) -> FrozenList[str]:
-    profiled = any(
-        FULL_PROFILE.search(line)
-        for text in conftests
-        for line in text.splitlines()
-    )
-    return FrozenList((
-        "-m",
-        "",
-        *(("--hypothesis-profile=full",) if profiled else ()),
-    ))
+PYTEST_RUN: Final = FrozenList((
+    *UV_RUN,
+    "python",
+    "-m",
+    "pytest",
+    "-q",
+    "-p",
+    "standards_hypothesis_runner",
+))
+RELEASE: Final = FrozenList(("-m", "", "--standards-hypothesis-profile=full"))
 
 
 class ImportEnvironment(Enum):

@@ -40,7 +40,8 @@ exhaustive = true
 [tool.pytest]
 strict = true
 testpaths = ["tests"]
-addopts = ["--hypothesis-profile=fast", "-m", "not slow"]
+pythonpath = ["../python/src/standards_python/languages/hypothesis_plugin"]
+addopts = ["-p", "standards_hypothesis_runner", "--hypothesis-profile=fast", "-m", "not slow"]
 markers = ["slow: runs only in the full profile"]
 
 [tool.mutmut]

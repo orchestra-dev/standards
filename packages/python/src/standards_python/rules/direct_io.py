@@ -16,7 +16,7 @@ from ast import (
 from dataclasses import replace
 from typing import Final, final
 lazy from ast import expr
-lazy from collections.abc import Iterator
+lazy from collections.abc import Callable, Iterator
 
 from checks.base.guidance import Guided, Topic
 from checks.base.imports import source
@@ -255,11 +255,15 @@ def diagnostic(node: Call, *, api: str, names: OrderedSequence[str]) -> Finding:
     )
 
 
+type Judge = Callable[[AST, Scope], Iterator[Finding]]
+
+
 @final
 @stateful
 class Scope:
     bindings: Bindings
     names: FrozenList[str]
+    judge: Judge
     asynchronous: bool = False
     outside_class: Bindings | None = None
 
@@ -281,12 +285,14 @@ def scan_function(
     ):
         if value is not None:
             yield from scan(value, scope=header)
-    body = Scope(
+    body = replace(
+        scope,
         bindings=scoped_bindings(
             node, outer=scope.lexical_parent(), annotations=scope.bindings
         ),
         names=names,
         asynchronous=isinstance(node, AsyncFunctionDef),
+        outside_class=None,
     )
     for statement in node.body:
         yield from scan(statement, scope=body)
@@ -350,11 +356,16 @@ def scan_comprehension(
             yield from scan(child, scope=scoped)
 
 
+def judge_io(node: AST, scope: Scope) -> Iterator[Finding]:
+    if scope.asynchronous or not isinstance(node, Call):
+        return
+    api = resolved(node.func, bindings=scope.bindings)
+    if api in APIS:
+        yield diagnostic(node, api=api, names=scope.names)
+
+
 def scan_children(node: AST, *, scope: Scope) -> Iterator[Finding]:
-    if isinstance(node, Call) and not scope.asynchronous:
-        api = resolved(node.func, bindings=scope.bindings)
-        if api in APIS:
-            yield diagnostic(node, api=api, names=scope.names)
+    yield from scope.judge(node, scope)
     if isinstance(node, COMPREHENSIONS):
         yield from scan_comprehension(node, scope=scope)
         return
@@ -369,7 +380,12 @@ def scan_children(node: AST, *, scope: Scope) -> Iterator[Finding]:
 
 def findings(tree: Module, *, path: str) -> Iterator[Finding]:
     return scan(
-        tree, scope=Scope(bindings=BUILTINS, names=source(path).module.parts)
+        tree,
+        scope=Scope(
+            bindings=BUILTINS,
+            names=source(path).module.parts,
+            judge=judge_io,
+        ),
     )
 
 

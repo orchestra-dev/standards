@@ -1510,6 +1510,60 @@ def test_vitest_rekeys_for_the_part_config_only(npx: Path) -> None:
     assert vitest_key(npx, test=test) == before
 
 
+def test_vitest_rekeys_when_a_sibling_workspace_declares_fast_check(
+    npx: Path,
+) -> None:
+    test = "packages/a/src/value.test.ts"
+    sibling = "packages/b/package.json"
+    write(
+        npx,
+        files=FrozenOrderedDict.of({
+            "package.json": '{"name": "root", "workspaces": ["packages/*"]}\n',
+            "packages/a/package.json": '{"name": "a"}\n',
+            sibling: '{"name": "b"}\n',
+            test: "export const value = 1;\n",
+        }),
+    )
+    tracked(npx)
+    before = vitest_key(npx, test=test)
+
+    write(
+        npx,
+        files=FrozenOrderedDict.of({
+            sibling: '{"name": "b", "devDependencies": {"fast-check": "4.11.0"}}\n',
+        }),
+    )
+    tracked(npx)
+    assert vitest_key(npx, test=test) != before
+
+
+def test_vitest_emits_the_same_profile_for_each_participating_workspace(
+    npx: Path,
+) -> None:
+    first = "packages/a"
+    second = "packages/b"
+    declaration = '"devDependencies": {"fast-check": "4.11.0"}'
+    write(
+        npx,
+        files=FrozenOrderedDict.of({
+            "package.json": '{"name": "root", "workspaces": ["packages/*"]}\n',
+            f"{first}/package.json": f'{{"name": "a", {declaration}}}\n',
+            f"{second}/package.json": f'{{"name": "b", {declaration}}}\n',
+        }),
+    )
+    tracked(npx)
+
+    assert ran(given(npx), "test", FrozenList()) == Verdict(status=Passed())
+    cache = "node_modules/.cache/standards"
+    setup = "vitest.fast-check.setup.ts"
+    config = (npx / cache / "vitest.fast-check.config.ts").read_text()
+    standard = (STANDARDS / "packages/typescript/config" / setup).read_bytes()
+    for workspace in (first, second):
+        emitted = npx / workspace / cache / setup
+        assert emitted.as_posix() in config
+        assert emitted.read_bytes() == standard
+
+
 def test_the_tests_fail_naming_a_vitest_report_they_cannot_read(
     npx: Path,
 ) -> None:

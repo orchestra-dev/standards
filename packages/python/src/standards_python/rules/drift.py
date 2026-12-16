@@ -1,16 +1,11 @@
 import ast
 from ast import (
-    AST,
-    Attribute,
-    Call,
-    Constant,
     Import,
     ImportFrom,
     Load,
     Module,
     Name,
     Store,
-    parse,
     walk,
 )
 from typing import Final
@@ -24,17 +19,14 @@ from checks.rules.repository.drift import (
     drift,
     extra,
     hidden_settings,
-    intensity,
     missing,
     recorded,
     refusal,
 )
 from std.collections import (
     FrozenList,
-    FrozenOrderedDict,
     FrozenOrderedSet,
     Membership,
-    OrderedMapping,
 )
 from std.result import Err, Ok, Result
 from std.schema import Malformed
@@ -162,41 +154,6 @@ def basedpyright_drift(
     )
 
 
-def max_examples(argument: ast.keyword) -> int | None:
-    match argument:
-        case ast.keyword(
-            arg="max_examples",
-            value=Constant(value=int(examples)),
-        ):
-            return examples
-        case _:
-            return None
-
-
-def profiles(node: AST) -> Iterator[tuple[str, int]]:
-    match node:
-        case Call(
-            func=Attribute(attr="register_profile"),
-            args=[Constant(value=str(name)), *_],
-            keywords=keywords,
-        ):
-            return (
-                (name, examples)
-                for keyword in keywords
-                if (examples := max_examples(keyword)) is not None
-            )
-        case _:
-            return iter(())
-
-
-def hypothesis_profiles(text: str | None) -> OrderedMapping[str, int]:
-    if text is None:
-        return FrozenOrderedDict()
-    return FrozenOrderedDict(
-        profile for node in walk(parse(text)) for profile in profiles(node)
-    )
-
-
 def layered(data: ImportLinter) -> bool:
     return any(
         contract.kind == "layers"
@@ -249,7 +206,6 @@ def hiding_aliases(file: str, *, text: str) -> Iterator[ast.alias]:
 
 CONFIG: Final = "config"
 PYTHON_STANDARD: Final = f"{CONFIG}/pyproject.toml"
-CONFTEST_STANDARD: Final = f"{CONFIG}/conftest.py"
 RULES_CONFIG: Final = f"{CONFIG}/rules/sgconfig.yml"
 RULE_FOLDERS: Final = FrozenList((
     f"{CONFIG}/rules/rules",
@@ -362,25 +318,6 @@ def pyproject_drift(
             problem="tool.importlinter lacks an exhaustive layers contract",
             fix="add a `layers` contract with `exhaustive = true`",
         )
-    conftests = FrozenList(
-        file
-        for file in map(str, snapshot.files)
-        if file.endswith("conftest.py")
-    )
-    profiles = FrozenOrderedDict(
-        (name, value)
-        for file in conftests
-        for name, value in hypothesis_profiles(
-            snapshot.project.get(file),
-        ).items()
-    )
-    yield from intensity(
-        next(iter(conftests), "tests/conftest.py"),
-        key="hypothesis",
-        setting="max_examples",
-        standard=hypothesis_profiles(snapshot.standards.get(CONFTEST_STANDARD)),
-        project=profiles,
-    )
 
 
 def python_wanted(snapshot: Snapshot) -> Iterator[Wanted]:
@@ -397,7 +334,7 @@ def python_wanted(snapshot: Snapshot) -> Iterator[Wanted]:
 PYTHON: Final = Configuration(
     extensions=FrozenList((".py", ".pyw")),
     project=FrozenList(("pyproject.toml",)),
-    standards=FrozenList((PYTHON_STANDARD, CONFTEST_STANDARD)),
+    standards=FrozenList((PYTHON_STANDARD,)),
     rules=PYTHON_RULES,
     rule_folders=RULE_FOLDERS,
 )

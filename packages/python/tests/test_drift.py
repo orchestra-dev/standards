@@ -2,7 +2,6 @@ from pathlib import PurePosixPath
 from typing import Final
 
 import pytest
-from checks.base.schema import EMPTY_MAPPING
 from standards_testkit.drift import Drift, issues, refused
 from standards_testkit.helpers import ok
 from standards_testkit.snapshots import Snapshots
@@ -12,9 +11,7 @@ lazy from checks.base.exceptions import Issue
 lazy from checks.rules.repository.drift import Snapshot
 
 from standards_python.rules.drift import (
-    CONFTEST_STANDARD,
     PYTHON_STANDARD,
-    hypothesis_profiles,
     python_drift,
     python_wanted,
 )
@@ -50,16 +47,8 @@ exhaustive = true
 """
 
 
-STANDARD_CONFTEST: Final = """
-from hypothesis import settings
-settings.register_profile("fast", max_examples=50)
-settings.register_profile("full", max_examples=1000)
-"""
-
-
 PYTHON_STANDARDS: Final = FrozenOrderedDict.of({
     PYTHON_STANDARD: STANDARD_PYPROJECT,
-    CONFTEST_STANDARD: STANDARD_CONFTEST,
 })
 
 
@@ -70,7 +59,6 @@ def drifted(taken: Snapshot) -> FrozenList[Issue]:
 def test_python_project_matching_the_standard_has_no_drift() -> None:
     project = FrozenOrderedDict.of({
         "pyproject.toml": STANDARD_PYPROJECT,
-        "tests/conftest.py": STANDARD_CONFTEST,
     })
     assert drifted(snapshot(project, PYTHON_STANDARDS)) == ()
 
@@ -101,16 +89,6 @@ def test_python_project_without_sections_reports_what_it_needs() -> None:
             PurePosixPath("pyproject.toml"),
             "tool.importlinter.layers",
             "tool.importlinter lacks an exhaustive layers contract; fix: add a `layers` contract with `exhaustive = true`",
-        ),
-        Drift(
-            PurePosixPath("tests/conftest.py"),
-            "hypothesis.fast",
-            "hypothesis `fast` runs fewer than 50 cases; fix: set its max_examples to at least 50",
-        ),
-        Drift(
-            PurePosixPath("tests/conftest.py"),
-            "hypothesis.full",
-            "hypothesis `full` runs fewer than 1000 cases; fix: set its max_examples to at least 1000",
         ),
     )
 
@@ -153,17 +131,9 @@ exhaustive = true
 """
 
 
-WEAK_CONFTEST: Final = """
-from hypothesis import settings
-settings.register_profile("fast", max_examples=9)
-settings.register_profile("full", max_examples=5000)
-"""
-
-
 def test_python_project_that_weakens_every_check() -> None:
     project = FrozenOrderedDict.of({
         "pyproject.toml": WEAK_PYPROJECT,
-        "pkg/tests/conftest.py": WEAK_CONFTEST,
     })
     found = drifted(snapshot(project, PYTHON_STANDARDS))
     lint = "tool.ruff.lint"
@@ -270,11 +240,6 @@ def test_python_project_that_weakens_every_check() -> None:
             "tool.importlinter.layers",
             "tool.importlinter lacks an exhaustive layers contract; fix: add a `layers` contract with `exhaustive = true`",
         ),
-        Drift(
-            PurePosixPath("pkg/tests/conftest.py"),
-            "hypothesis.fast",
-            "hypothesis `fast` runs fewer than 50 cases; fix: set its max_examples to at least 50",
-        ),
     )
 
 
@@ -282,7 +247,6 @@ def test_a_python_project_s_vulture_config_is_drift() -> None:
     project = FrozenOrderedDict.of({
         "pyproject.toml": STANDARD_PYPROJECT
         + '[tool.vulture]\nignore_names = ["_never_called"]\n',
-        "tests/conftest.py": STANDARD_CONFTEST,
     })
     assert drifted(snapshot(project, PYTHON_STANDARDS)) == refused((
         "pyproject.toml",
@@ -293,7 +257,6 @@ def test_a_python_project_s_vulture_config_is_drift() -> None:
 def test_a_python_file_s_all_is_drift() -> None:
     project = FrozenOrderedDict.of({
         "pyproject.toml": STANDARD_PYPROJECT,
-        "tests/conftest.py": STANDARD_CONFTEST,
         "src/ordered/extra.py": (
             'def never_called():\n    return 1\n\n\n__all__ = ("never_called",)\n'
         ),
@@ -307,7 +270,6 @@ def test_a_python_file_s_all_is_drift() -> None:
 def alias_drift(path: str, imports: str) -> FrozenList[Issue]:
     project = FrozenOrderedDict.of({
         "pyproject.toml": STANDARD_PYPROJECT,
-        "tests/conftest.py": STANDARD_CONFTEST,
         path: imports,
     })
     return drifted(snapshot(project, PYTHON_STANDARDS))
@@ -316,7 +278,6 @@ def alias_drift(path: str, imports: str) -> FrozenList[Issue]:
 def test_python_drift_ignores_layers_when_the_standard_has_none() -> None:
     standards = FrozenOrderedDict.of({
         PYTHON_STANDARD: "",
-        CONFTEST_STANDARD: "",
     })
     assert (
         drifted(
@@ -324,30 +285,6 @@ def test_python_drift_ignores_layers_when_the_standard_has_none() -> None:
         )
         == ()
     )
-
-
-def test_python_profiles_merge_across_conftests() -> None:
-    project = FrozenOrderedDict.of({
-        "pyproject.toml": STANDARD_PYPROJECT,
-        "a/conftest.py": WEAK_CONFTEST,
-        "b/conftest.py": STANDARD_CONFTEST,
-    })
-    assert drifted(snapshot(project, PYTHON_STANDARDS)) == ()
-
-
-def test_hypothesis_profiles() -> None:
-    text = (
-        "settings.register_profile('a', max_examples=3, deadline=None)\n"
-        "settings.register_profile('b', deadline=None)\n"
-        "settings.register_profile(name, max_examples=4)\n"
-        "settings.register_profile('c', max_examples=n)\n"
-        "settings.register_profile(1, max_examples=5)\n"
-        "settings.register_profile()\n"
-        "register_profile('d', max_examples=6)\n"
-        "other.thing('e', max_examples=7)\n"
-    )
-    assert hypothesis_profiles(text) == FrozenOrderedDict.of({"a": 3})
-    assert hypothesis_profiles(None) == EMPTY_MAPPING
 
 
 @pytest.mark.parametrize(
@@ -393,7 +330,6 @@ def test_a_malformed_python_standard_is_named() -> None:
 def test_a_pyw_script_s_all_and_aliases_are_drift() -> None:
     project = FrozenOrderedDict.of({
         "pyproject.toml": STANDARD_PYPROJECT,
-        "tests/conftest.py": STANDARD_CONFTEST,
         "tools/run.pyw": "import os as os\n__all__ = ()\n",
     })
     found = drifted(snapshot(project, PYTHON_STANDARDS))
@@ -479,7 +415,6 @@ def pylint_drift(pylint: str) -> FrozenList[Issue]:
             "max-statements = 20\n",
             pylint,
         ),
-        "tests/conftest.py": STANDARD_CONFTEST,
     })
     return drifted(snapshot(project, PYTHON_STANDARDS))
 
