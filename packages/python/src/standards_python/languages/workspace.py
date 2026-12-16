@@ -101,13 +101,13 @@ def workspace_members(
 ) -> Result[FrozenOrderedDict[str, str], Malformed]:
     def named(
         loaded: OrderedMapping[Path, Pyproject],
-    ) -> FrozenOrderedDict[str, str]:
-        return FrozenOrderedDict(
+    ) -> Iterator[tuple[str, str]]:
+        return (
             (declared.name, place.as_posix())
             for place, declared in loaded.items()
         )
 
-    return member_manifests(context) >> named
+    return member_manifests(context) >> named >> FrozenOrderedDict[str, str]
 
 
 def shared_root(context: Context) -> Path | None:

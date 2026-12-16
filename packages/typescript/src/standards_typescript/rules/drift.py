@@ -609,10 +609,14 @@ TYPESCRIPT_DRIFTS: Final = (
 def typescript_drift(
     snapshot: Snapshot,
 ) -> Result[FrozenList[Issue], Malformed]:
-    def issues(parts: Iterable[Iterable[Issue]]) -> FrozenList[Issue]:
-        return FrozenList(issue for part in parts for issue in part)
+    def issues(parts: Iterable[Iterable[Issue]]) -> Iterator[Issue]:
+        return (issue for part in parts for issue in part)
 
-    return collected(part(snapshot) for part in TYPESCRIPT_DRIFTS) >> issues
+    return (
+        collected(part(snapshot) for part in TYPESCRIPT_DRIFTS)
+        >> issues
+        >> FrozenList[Issue]
+    )
 
 
 TYPESCRIPT: Final = Configuration(

@@ -155,13 +155,17 @@ def module_changes(
 ]:
     def by_path(
         loaded: OrderedSequence[ModuleChanges],
-    ) -> FrozenOrderedDict[
-        PurePosixPath, FrozenOrderedDict[str, MutationChange]
-    ]:
-        return FrozenOrderedDict((each.path, each.by_key) for each in loaded)
+    ) -> Iterator[tuple[PurePosixPath, FrozenOrderedDict[str, MutationChange]]]:
+        return ((each.path, each.by_key) for each in loaded)
 
     changes = texts(project, paths=map(mutant_changes, modules))
-    return collected(starmap(decoded_changes, changes.items())) >> by_path
+    return (
+        collected(starmap(decoded_changes, changes.items()))
+        >> by_path
+        >> FrozenOrderedDict[
+            PurePosixPath, FrozenOrderedDict[str, MutationChange]
+        ]
+    )
 
 
 def mutations_prepared(project: str) -> bool:

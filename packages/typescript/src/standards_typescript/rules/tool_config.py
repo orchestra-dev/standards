@@ -4,7 +4,7 @@ from json import dumps
 from pathlib import PurePosixPath
 from typing import Final, final
 from urllib.parse import quote
-lazy from collections.abc import Iterable
+lazy from collections.abc import Iterable, Iterator
 
 from checks.base.exceptions import ExceptionEntry, Exceptions
 from checks.base.schema import EMPTY_MAPPING, FrozenJsonValue, Schema
@@ -255,10 +255,10 @@ def mutation_exclusions(
         ),
     )
 
-    def exclusions(groups: Iterable[Iterable[str]]) -> FrozenList[str]:
-        return FrozenList(f"!{file}" for files in groups for file in files)
+    def exclusions(groups: Iterable[Iterable[str]]) -> Iterator[str]:
+        return (f"!{file}" for files in groups for file in files)
 
-    return outer >> exclusions
+    return outer >> exclusions >> FrozenList[str]
 
 
 STRYKER_JS_CONFIG: Final = "node_modules/.cache/standards/stryker.config.mjs"

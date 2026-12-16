@@ -53,7 +53,7 @@ from checks.runtime import schemas
 from checks.runtime.cache import cache_root
 from checks.runtime.markup import decode_xml
 from checks.runtime.package import Package, Readers, Teaching
-from checks.runtime.process import appended, captured, invoked
+from checks.runtime.process import appended, captured, invoked, kept
 from checks.runtime.runner import log_of
 from std.collections import (
     FrozenList,
@@ -533,8 +533,9 @@ def lint_outcome(
     emitted = logged_text(str(report))
     decoded = yield from cargo_records(emitted, records=cargo_known(emitted))
     messages = compiler_messages(decoded)
-    with Path(log_of(context, name="lint")).open("ab") as log:
-        _ = log.write(rendered_messages(messages).encode())
+    kept(
+        log_of(context, name="lint"), text=rendered_messages(messages).encode()
+    )
     found = clippy_findings(Path(context.project).as_posix(), messages=messages)
     judged = outcome_of(
         context,

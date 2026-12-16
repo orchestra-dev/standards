@@ -1077,15 +1077,14 @@ def shell_only(
     *,
     sources: OrderedSequence[str],
 ) -> Result[FrozenList[str], Malformed]:
-    def shell_sources(cores: OrderedSequence[ModuleName]) -> FrozenList[str]:
-        return FrozenList(
-            path for path in sources if purity.in_shell(path, cores=cores)
-        )
+    def shell_sources(cores: OrderedSequence[ModuleName]) -> Iterator[str]:
+        return (path for path in sources if purity.in_shell(path, cores=cores))
 
     return (
         pyproject_loaded(context.project)
         >> purity.core_modules
         >> shell_sources
+        >> FrozenList[str]
     )
 
 
@@ -1974,12 +1973,12 @@ def callers(
         case _:
             return Ok(FrozenList())
 
-    def relative_paths(entries: Iterable[Entry]) -> FrozenList[str]:
-        return FrozenList(
-            relpath(entry.path, folder_of(taken)) for entry in entries
-        )
+    def relative_paths(entries: Iterable[Entry]) -> Iterator[str]:
+        return (relpath(entry.path, folder_of(taken)) for entry in entries)
 
-    return caller_entries(context, side=side) >> relative_paths
+    return (
+        caller_entries(context, side=side) >> relative_paths >> FrozenList[str]
+    )
 
 
 def tested_callers(

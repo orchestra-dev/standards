@@ -13,7 +13,6 @@ names = [
     "standards_rust.languages.rust.indexed",
     "standards_rust.languages.rust.junit_report",
     "standards_rust.languages.rust.junit_run",
-    "standards_rust.languages.rust.linted",
     "standards_rust.languages.rust.listed_children",
     "standards_rust.languages.rust.mutants_run",
     "standards_rust.languages.rust.mutation_options",

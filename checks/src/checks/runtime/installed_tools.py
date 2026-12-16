@@ -3,7 +3,7 @@ from dataclasses import replace
 from functools import partial
 from pathlib import Path
 from typing import Final, TypedDict, assert_never
-lazy from collections.abc import Iterable
+lazy from collections.abc import Iterable, Iterator
 
 from pydantic import with_config
 from std.codec import as_type, json, toml
@@ -103,13 +103,17 @@ def source_of(name: str) -> str:
 def python_versions(
     text: str,
 ) -> Result[FrozenOrderedDict[str, str], Malformed]:
-    return as_type[toml.Text[PythonLock]](text) >> python_lock_versions
+    return (
+        as_type[toml.Text[PythonLock]](text)
+        >> python_lock_versions
+        >> FrozenOrderedDict[str, str]
+    )
 
 
 def python_lock_versions(
     lock: toml.Text[PythonLock],
-) -> FrozenOrderedDict[str, str]:
-    return FrozenOrderedDict(
+) -> Iterator[tuple[str, str]]:
+    return (
         (pin, package.get("version"))
         for pin, name in PYTHON_TOOLS.items()
         for package in lock.get("package")
@@ -118,12 +122,17 @@ def python_lock_versions(
 
 
 def npm_versions(text: str) -> Result[FrozenOrderedDict[str, str], Malformed]:
-    return json.decode(text) >> as_type[NpmLock] >> npm_lock_versions
+    return (
+        json.decode(text)
+        >> as_type[NpmLock]
+        >> npm_lock_versions
+        >> FrozenOrderedDict[str, str]
+    )
 
 
-def npm_lock_versions(lock: NpmLock) -> FrozenOrderedDict[str, str]:
+def npm_lock_versions(lock: NpmLock) -> Iterator[tuple[str, str]]:
     packages = lock.get("packages")
-    return FrozenOrderedDict(
+    return (
         (str(pin), version)
         for pin, name in NPM_TOOLS.items()
         if (package := packages.get(f"node_modules/{name}")) is not None

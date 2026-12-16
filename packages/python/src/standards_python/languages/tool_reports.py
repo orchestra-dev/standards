@@ -65,10 +65,15 @@ def ruff_violations(
 ) -> Result[FrozenList[RuffViolation], Malformed]:
     def violations(
         items: OrderedSequence[RuffFinding],
-    ) -> FrozenList[RuffViolation]:
-        return FrozenList(ruff_violation(root, found=item) for item in items)
+    ) -> Iterator[RuffViolation]:
+        return (ruff_violation(root, found=item) for item in items)
 
-    return json.decode(report) >> as_type[FrozenList[RuffFinding]] >> violations
+    return (
+        json.decode(report)
+        >> as_type[FrozenList[RuffFinding]]
+        >> violations
+        >> FrozenList[RuffViolation]
+    )
 
 
 def ruff_scanned(listing: str, *, root: str) -> Iterator[PurePosixPath]:
@@ -98,11 +103,16 @@ def type_findings(
     *,
     root: str,
 ) -> Result[FrozenList[Finding], Malformed]:
-    def findings(decoded: TypeReport) -> FrozenList[Finding]:
-        return FrozenList(
+    def findings(decoded: TypeReport) -> Iterator[Finding]:
+        return (
             diagnosed(root, found=item)
             for item in decoded.get("generalDiagnostics")
             if item.get("severity") in REPORTED
         )
 
-    return json.decode(report) >> as_type[TypeReport] >> findings
+    return (
+        json.decode(report)
+        >> as_type[TypeReport]
+        >> findings
+        >> FrozenList[Finding]
+    )
