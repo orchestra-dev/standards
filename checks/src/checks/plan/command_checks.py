@@ -15,7 +15,7 @@ from std.collections import (
     OrderedSet,
 )
 from std.record import record
-from std.result import Err, Result
+from std.result import Err, Ok, Result
 from std.schema import Malformed
 
 from checks.base.pins import PinName, is_pin
@@ -303,14 +303,18 @@ def load(
     language: str,
     packages: Iterable[str] | None,
 ) -> CommandChecks:
-    if isinstance(document, Err):
-        problem = f"{CHECKS_TOML}: {document.error.message}; fix: correct the TOML there"
-        return CommandChecks(
-            entries=FrozenList(),
-            problems=FrozenList((problem,)),
-        )
+    match document:
+        case Err():
+            problem = f"{CHECKS_TOML}: {document.error.message}; fix: correct the TOML there"
+            return CommandChecks(
+                entries=FrozenList(),
+                problems=FrozenList((problem,)),
+            )
+        case Ok(data):
+            pass
+        case None:
+            data = ChecksFile()
     available = FrozenOrderedSet(packages) if packages is not None else None
-    data = document.value if document is not None else ChecksFile()
     tables = data.tables
     problems = FrozenList(
         f"{CHECKS_TOML}: unknown table `{key}`; fix: remove it, or make it a {CHECK_TABLE}"

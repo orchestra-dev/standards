@@ -14,9 +14,10 @@ from std.collections import (
     OrderedSequence,
 )
 from std.record import record
-from std.result import Err, Ok, Result, collected
+from std.result import Err, Ok, Result, collected, do
 from std.schema import Malformed
 lazy from checks.plan.declaration import Definition
+lazy from std.result import Steps
 
 KILLED: Final = "killed"
 KILLED_BY_TYPES: Final = 37
@@ -231,37 +232,31 @@ def function_score(
     )
 
 
+@do
 def judge_mutmut(
     ran: MutmutRun,
     *,
     definitions: Iterable[Definition],
-) -> Result[FrozenList[FunctionScore], Malformed]:
+) -> Steps[FrozenList[FunctionScore], Malformed]:
     ordered = FrozenList(definitions)
     paths = FrozenOrderedSet(definition.path for definition in ordered)
-    found = collected(
+    found = yield from collected(
         Ok(data.value) if isinstance(data, Ok) else Err(data.error)
         for path in paths
         if (data := ran.metadata.get(mutant_metadata(path.as_posix())))
         is not None
     )
-    if isinstance(found, Err):
-        return Err(found.error)
     codes = FrozenOrderedDict(
         (key, code)
-        for data in found.value
+        for data in found
         for key, code in data.exit_code_by_key.items()
     )
-    return Ok(
-        FrozenList(
-            function_score(
-                function_results(
-                    codes,
-                    definition=definition,
-                ),
-                definition=definition,
-            )
-            for definition in ordered
-        ),
+    return FrozenList(
+        function_score(
+            function_results(codes, definition=definition),
+            definition=definition,
+        )
+        for definition in ordered
     )
 
 

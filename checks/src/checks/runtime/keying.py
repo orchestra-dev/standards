@@ -99,10 +99,11 @@ def fixture_digest(run: Run, *, value: str, kind: str) -> str | None:
     if not value:
         return None
     path = Path(run.project, value)
-    result = digest_at(path, kind=kind)
-    if isinstance(result, Err):
-        return None
-    return result.value
+    match digest_at(path, kind=kind):
+        case Ok(digest):
+            return digest
+        case _:
+            return None
 
 
 def input_of(run: Run, *, name: str, kind: str) -> Result[Input, str]:
@@ -134,9 +135,11 @@ def test_inputs_of(run: Run) -> Result[str | None, str]:
         for kind, names in declarations
         for name in FrozenOrderedSet(sorted(names))
     )
-    if isinstance(inputs, Err):
-        return Err(inputs.error)
-    return Ok(input_digest(inputs.value) if inputs.value else None)
+    return inputs >> digest_if_present
+
+
+def digest_if_present(entries: OrderedSequence[Input]) -> str | None:
+    return input_digest(entries) if entries else None
 
 
 def project_of(run: Run, *, context: Context) -> Project:

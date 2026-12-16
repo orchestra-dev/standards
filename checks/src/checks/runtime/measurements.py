@@ -20,15 +20,18 @@ def resource(
     run: Run, *, repo: Result[Repository, GitFailure]
 ) -> FrozenOrderedDict[str, str]:
     project = Path(run.project)
-    if isinstance(repo, Ok):
-        root = Path(top(repo.value))
-        location, *_ = origin_of(repo.value).partition("?")
-        origin, *_ = location.partition("#")
-        name = Path(origin.rstrip("/")).name.removesuffix(".git") or root.name
-        part = project.relative_to(root).as_posix()
-    else:
-        name = project.name
-        part = "."
+    match repo:
+        case Ok(found):
+            root = Path(top(found))
+            location, *_ = origin_of(found).partition("?")
+            origin, *_ = location.partition("#")
+            name = (
+                Path(origin.rstrip("/")).name.removesuffix(".git") or root.name
+            )
+            part = project.relative_to(root).as_posix()
+        case _:
+            name = project.name
+            part = "."
     return FrozenOrderedDict.of({
         "repo": name,
         "part": part,

@@ -11,10 +11,11 @@ lazy from standards_testkit.catalogued import Case, Ran
 
 
 def example_files(example: Path) -> OrderedMapping[str, str]:
-    found = repository(str(example))
-    if isinstance(found, Err):
-        return FrozenOrderedDict()
-    repo = found.value
+    match repository(str(example)):
+        case Err():
+            return FrozenOrderedDict()
+        case returned:
+            repo = returned.value
     folder = example.resolve().relative_to(Path(repo.workdir).resolve())
     return FrozenOrderedDict(
         (path, (example / path).read_bytes().decode())

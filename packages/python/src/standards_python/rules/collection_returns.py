@@ -42,7 +42,7 @@ from std.collections import (
     OrderedSequence,
 )
 from std.record import stateful
-from std.result import Err
+from std.result import Ok
 lazy from checks.base.ast_grep import Match
 lazy from librarian.core.symbol_kinds import SymbolKinds
 
@@ -251,11 +251,13 @@ def collected(function: Function, *, kinds: SymbolKinds) -> Iterator[Return]:
 
 def producers(tree: Module, *, kinds: SymbolKinds) -> Iterator[Function]:
     for node in walk(tree):
-        if isinstance(node, FunctionDef | AsyncFunctionDef) and (
-            producer(node.returns, kinds=kinds)
-            and not borrowed(node, kinds=kinds)
-        ):
-            yield node
+        match node:
+            case FunctionDef() | AsyncFunctionDef() if producer(
+                node.returns, kinds=kinds
+            ) and (not borrowed(node, kinds=kinds)):
+                yield node
+            case _:
+                pass
 
 
 def findings(tree: Module, *, kinds: SymbolKinds) -> Iterator[Finding]:
@@ -274,10 +276,11 @@ def findings(tree: Module, *, kinds: SymbolKinds) -> Iterator[Finding]:
 def accumulated_loops(
     path: str, *, text: str, index: IndexSymbols
 ) -> Iterator[tuple[int, int]]:
-    result = parsed_module(text, filename=path)
-    if isinstance(result, Err):
-        return
-    tree = result.value
+    match parsed_module(text, filename=path):
+        case Ok(tree):
+            pass
+        case _:
+            return
     kinds = index(tree, path)
     for function in producers(tree, kinds=kinds):
         for each in accumulated(function.body, kinds=kinds):

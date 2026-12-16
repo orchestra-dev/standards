@@ -32,7 +32,6 @@ lazy from std.collections import OrderedSequence
 
 from standards_python.rules.catalog import DIRECT_IO
 from standards_python.rules.data_index import (
-    COMPREHENSIONS,
     PATH_TYPE,
     PATH_TYPES,
     reference,
@@ -357,18 +356,25 @@ def scan_comprehension(
 
 
 def judge_io(node: AST, scope: Scope) -> Iterator[Finding]:
-    if scope.asynchronous or not isinstance(node, Call):
+    if scope.asynchronous:
         return
-    api = resolved(node.func, bindings=scope.bindings)
-    if api in APIS:
-        yield diagnostic(node, api=api, names=scope.names)
+    match node:
+        case Call(func=callee):
+            api = resolved(callee, bindings=scope.bindings)
+            if api in APIS:
+                yield diagnostic(node, api=api, names=scope.names)
+        case _:
+            pass
 
 
 def scan_children(node: AST, *, scope: Scope) -> Iterator[Finding]:
     yield from scope.judge(node, scope)
-    if isinstance(node, COMPREHENSIONS):
-        yield from scan_comprehension(node, scope=scope)
-        return
+    match node:
+        case ListComp() | SetComp() | DictComp() | GeneratorExp():
+            yield from scan_comprehension(node, scope=scope)
+            return
+        case _:
+            pass
     scoped = (
         replace(scope, bindings=scoped_bindings(node, outer=scope.bindings))
         if isinstance(node, Module)

@@ -66,15 +66,16 @@ def member_manifests(
         return FrozenList()
     if not any(file.path == PurePosixPath(MANIFEST) for file in files):
         return FrozenList()
-    loaded = load_package_json(manifest)
-    if isinstance(loaded, Err):
-        return FrozenList()
-    patterns = FrozenList(
-        pattern.removeprefix("./").removesuffix("/")
-        for pattern in loaded.value.workspaces
-    )
-    if not patterns or not all(map(pattern_supported, patterns)):
-        return FrozenList()
+    match loaded := load_package_json(manifest):
+        case Err():
+            return FrozenList()
+        case _:
+            patterns = FrozenList(
+                pattern.removeprefix("./").removesuffix("/")
+                for pattern in loaded.value.workspaces
+            )
+            if not patterns or not all(map(pattern_supported, patterns)):
+                return FrozenList()
     return FrozenList(
         file.path.as_posix()
         for file in files
@@ -93,14 +94,15 @@ def scopes(
         for part in directory.parts
     ):
         return FrozenList()
-    loaded = collected(
+    match loaded := collected(
         FrozenList(
             load_package_json(manifests.get(path)) for path in candidates
         ),
-    )
-    if isinstance(loaded, Err):
-        return FrozenList()
-    names = FrozenList(found.name for found in loaded.value)
+    ):
+        case Err():
+            return FrozenList()
+        case _:
+            names = FrozenList(found.name for found in loaded.value)
     if not all(names) or len(FrozenOrderedSet(names)) != len(names):
         return FrozenList()
     return FrozenList(map(str, directories))

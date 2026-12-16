@@ -1,7 +1,7 @@
 from pathlib import Path, PurePosixPath
 
 from std.collections import FrozenList, FrozenOrderedSet
-from std.result import Err, Ok, Result, catching, collected
+from std.result import Err, Ok, Result, Steps, catching, collected, do
 from std.schema import Malformed
 lazy from librarian.shell.process_environment import EnvironmentVariables
 
@@ -26,21 +26,18 @@ def manifest_at(folder: Path) -> Result[CargoManifest, Malformed]:
             return found
 
 
-def member_at(folder: Path) -> Result[Member, Malformed]:
-    manifest = manifest_at(folder)
-    if isinstance(manifest, Err):
-        return Err(manifest.error)
+@do
+def member_at(folder: Path) -> Steps[Member, Malformed]:
+    manifest = yield from manifest_at(folder)
     files = (
         PurePosixPath(found.relative_to(folder).as_posix())
         for glob in LAYOUT
         for found in folder.glob(glob)
     )
-    return Ok(
-        Member(
-            folder=folder.as_posix(),
-            manifest=manifest.value,
-            files=FrozenOrderedSet(sorted(files)),
-        ),
+    return Member(
+        folder=folder.as_posix(),
+        manifest=manifest,
+        files=FrozenOrderedSet(sorted(files)),
     )
 
 
@@ -56,22 +53,21 @@ def members(
     )
 
 
+@do
 def payload(
     root: Path,
     *,
     target: str | None,
-) -> Result[MetadataPayload, Malformed]:
-    manifest = manifest_at(root)
-    if isinstance(manifest, Err):
-        return Err(manifest.error)
-    found = members(root, manifest=manifest.value)
-    if isinstance(found, Err):
-        return Err(found.error)
-    return metadata(
-        root.as_posix(),
-        manifest=manifest.value,
-        members=found.value,
-        target=target,
+) -> Steps[MetadataPayload, Malformed]:
+    manifest = yield from manifest_at(root)
+    found = yield from members(root, manifest=manifest)
+    return (
+        yield from metadata(
+            root.as_posix(),
+            manifest=manifest,
+            members=found,
+            target=target,
+        )
     )
 
 

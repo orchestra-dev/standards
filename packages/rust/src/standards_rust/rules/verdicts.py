@@ -42,16 +42,20 @@ def every(verdict: Verdict) -> OrderedMapping[str, Verdict]:
 def library_verdicts(
     layered: Layers | Verdict,
 ) -> OrderedMapping[str, Verdict]:
-    if isinstance(layered, Verdict):
-        return every(layered)
-    if layered.problem is not None:
-        return FrozenOrderedDict.of({
-            "core": Verdict(status=Failed(reason=Reason(text=layered.problem))),
-            "api": UNDESCRIBED,
-        })
-    if not layered.libraries:
-        return every(NO_LIBRARIES)
-    return FrozenOrderedDict()
+    match layered:
+        case Verdict():
+            return every(layered)
+        case _:
+            if layered.problem is not None:
+                return FrozenOrderedDict.of({
+                    "core": Verdict(
+                        status=Failed(reason=Reason(text=layered.problem))
+                    ),
+                    "api": UNDESCRIBED,
+                })
+            if not layered.libraries:
+                return every(NO_LIBRARIES)
+            return FrozenOrderedDict()
 
 
 def unstarted(log: str) -> Verdict:

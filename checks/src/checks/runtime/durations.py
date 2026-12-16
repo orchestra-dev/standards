@@ -2,7 +2,7 @@ from typing import Final
 lazy from pathlib import Path
 
 from std.collections import FrozenOrderedDict
-from std.result import Err, Result, catching
+from std.result import Ok, Result, catching, value
 lazy from std.collections import OrderedMapping
 
 from checks.plan.budget import durations_of, durations_text, place_of
@@ -18,13 +18,15 @@ FOLDER: Final = "durations"
 def location(repo: Result[Repository, GitFailure], *, run: Run) -> Path:
     project, language = run.project, run.package.language
     folder = cache_root(run.environment) / FOLDER
-    if isinstance(repo, Err):
-        return folder / place_of(project, prefix="", language=language)
-    return folder / place_of(
-        origin_of(repo.value),
-        prefix=prefix_of(top(repo.value), directory=project),
-        language=language,
-    )
+    match repo:
+        case Ok(found):
+            return folder / place_of(
+                origin_of(found),
+                prefix=prefix_of(top(found), directory=project),
+                language=language,
+            )
+        case _:
+            return folder / place_of(project, prefix="", language=language)
 
 
 @catching(OSError)
@@ -33,10 +35,7 @@ def read_durations(path: Path) -> FrozenOrderedDict[str, int]:
 
 
 def remembered(path: Path) -> FrozenOrderedDict[str, int]:
-    result = read_durations(path)
-    if isinstance(result, Err):
-        return FrozenOrderedDict()
-    return result.value
+    return value(read_durations(path) | Ok(FrozenOrderedDict[str, int]()))
 
 
 @catching(OSError)

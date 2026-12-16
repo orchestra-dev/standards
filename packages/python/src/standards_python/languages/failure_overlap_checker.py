@@ -16,7 +16,7 @@ from std.collections import (
     OrderedSequence,
     grouped,
 )
-from std.effect import catching
+from std.effect import catching, effect, settled
 from std.files import temp_directory
 from std.record import record, stateful
 from std.result import Err, Ok, Result
@@ -64,12 +64,14 @@ class Overlay:
 
 
 def input_paths(overlay: Overlay) -> FrozenOrderedSet[Path]:
-    snapshot = overlay.context.snapshot
-    if isinstance(snapshot, Err):
-        return FrozenOrderedSet()
+    match overlay.context.snapshot:
+        case Ok(snapshot):
+            pass
+        case _:
+            return FrozenOrderedSet()
     tracked = FrozenOrderedSet(
         overlay.repo / entry.path
-        for entry in snapshot.value.index
+        for entry in snapshot.index
         if entry.path.suffix in TYPE_INPUTS or entry.path.name == "py.typed"
     )
     config = overlay.config
@@ -157,22 +159,20 @@ def positioned(
 def reported(
     output: str, *, paths: OrderedMapping[str, Path]
 ) -> Result[ProbeResults, Malformed]:
-    decoded = json.decode(output) >> as_type[TypeReport]
-    if isinstance(decoded, Err):
-        return Err(decoded.error)
-    indexed = grouped(
-        positioned(decoded.value.get("generalDiagnostics"), paths=paths),
-        by=location,
-    )
-    return Ok(
-        FrozenOrderedDict(
+    def probes(decoded: TypeReport) -> ProbeResults:
+        indexed = grouped(
+            positioned(decoded.get("generalDiagnostics"), paths=paths),
+            by=location,
+        )
+        return FrozenOrderedDict(
             (
                 path,
                 FrozenList(item.diagnostic for item in indexed.get(path, ())),
             )
             for path in paths.values()
         )
-    )
+
+    return json.decode(output) >> as_type[TypeReport] >> probes
 
 
 @catching(OSError)
@@ -182,11 +182,31 @@ async def analyzed(
     project = mapped(overlay.project, repo=overlay.repo, scratch=scratch)
     config = project / ".standards-failure-overlap.json"
     rendered = json.encode(settings(scratch, overlay=overlay))
-    if isinstance(rendered, Err):
-        return Err(rendered.error)
+    return await (
+        settled(rendered)
+        >> partial(
+            overlay_report,
+            config=config,
+            scratch=scratch,
+            overlay=overlay,
+            pythonpath=pythonpath,
+        )
+    )
+
+
+@effect
+async def overlay_report(
+    rendered: str,
+    *,
+    config: Path,
+    scratch: Path,
+    overlay: Overlay,
+    pythonpath: str,
+) -> Result[ProbeResults, Malformed]:
+    project = config.parent
     await staged(scratch, overlay=overlay)
     with config.open("x", encoding="utf-8") as written:
-        _ = written.write(rendered.value)
+        _ = written.write(rendered)
     paths = FrozenOrderedDict(
         (str(mapped(path, repo=overlay.repo, scratch=scratch)), path)
         for path in overlay.sources

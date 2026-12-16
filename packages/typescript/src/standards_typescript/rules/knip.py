@@ -194,19 +194,27 @@ def config_at(
     records: Records,
 ) -> Result[Config, Malformed]:
     raw = decoded(records, schema=JSON_TABLE, source=source, origin=path)
-    if isinstance(raw, Err):
-        return Err(raw.error)
-    fields = decoded(
-        records,
-        schema=KNIP_FIELDS,
-        source=dumps(raw.value, default=dict),
-        origin=path,
-    )
-    if isinstance(fields, Err):
-        return Err(fields.error)
-    return Ok(
-        Config(path=PurePosixPath(path), table=raw.value, fields=fields.value),
-    )
+    match raw:
+        case Err(error):
+            return Err(error)
+        case _:
+            fields = decoded(
+                records,
+                schema=KNIP_FIELDS,
+                source=dumps(raw.value, default=dict),
+                origin=path,
+            )
+    match fields:
+        case Err(error):
+            return Err(error)
+        case _:
+            return Ok(
+                Config(
+                    path=PurePosixPath(path),
+                    table=raw.value,
+                    fields=fields.value,
+                ),
+            )
 
 
 def patterns(value: str | Iterable[str]) -> FrozenList[str]:
@@ -419,10 +427,11 @@ def tests_config(
     exceptions: Exceptions,
     records: Records,
 ) -> Result[FrozenOrderedDict[str, json.Value], Malformed]:
-    found = config_of(texts, records=records)
-    if isinstance(found, Err):
-        return Err(found.error)
-    config = ignored(found.value, exceptions=exceptions)
+    match found := config_of(texts, records=records):
+        case Err(error):
+            return Err(error)
+        case _:
+            config = ignored(found.value, exceptions=exceptions)
     items = named_items(exceptions)
     if not items:
         return Ok(config)
@@ -490,14 +499,20 @@ def production_config(
     records: Records,
 ) -> Result[FrozenOrderedDict[str, json.Value], Malformed]:
     found = config_of(texts, records=records)
-    if isinstance(found, Err):
-        return Err(found.error)
-    manifest = load_package_json(
-        recorded(records, schema=PACKAGE_MANIFEST, source=texts.get(MANIFEST)),
-    )
-    if isinstance(manifest, Err):
-        return Err(manifest.error)
-    config = found.value
+    match found:
+        case Err(error):
+            return Err(error)
+        case _:
+            manifest = load_package_json(
+                recorded(
+                    records, schema=PACKAGE_MANIFEST, source=texts.get(MANIFEST)
+                ),
+            )
+    match manifest:
+        case Err(error):
+            return Err(error)
+        case _:
+            config = found.value
     return Ok(
         FrozenOrderedDict.of({
             **{
@@ -592,7 +607,7 @@ def run(
 ) -> Result[Outcome, Malformed]:
     purpose = setup.purpose
     written = written_path(setup.mode, purpose=purpose)
-    configured = configure(setup.mode)(
+    match configured := configure(setup.mode)(
         texts,
         exceptions=(
             replace(exceptions, entries=FrozenList())
@@ -600,10 +615,13 @@ def run(
             else exceptions
         ),
         records=records,
-    )
-    if isinstance(configured, Err):
-        return Err(configured.error)
-    config = with_fallback_stryker(configured.value, paths=setup.fallbacks)
+    ):
+        case Err(error):
+            return Err(error)
+        case _:
+            config = with_fallback_stryker(
+                configured.value, paths=setup.fallbacks
+            )
     return Ok(
         Outcome(
             lines=FrozenList((written,)),
@@ -645,9 +663,11 @@ def stale(
     *,
     exceptions: Exceptions,
 ) -> Result[Outcome, Malformed]:
-    if isinstance(hints, Err):
-        return Err(hints.error)
-    paths = manifests(exceptions)
+    match hints:
+        case Err(error):
+            return Err(error)
+        case _:
+            paths = manifests(exceptions)
     issues = FrozenList(
         Issue(
             location=f"{EXCEPTIONS} ({paths.get(hint.workspace, hint.workspace)})",

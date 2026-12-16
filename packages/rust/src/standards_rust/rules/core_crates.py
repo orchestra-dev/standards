@@ -18,7 +18,7 @@ from std.collections import (
     OrderedSequence,
 )
 from std.record import stateful
-from std.result import Err, Ok, Result
+from std.result import Steps, do
 from std.schema import Malformed
 lazy from checks.base.exceptions import Exceptions
 lazy from checks.base.schema import Records
@@ -214,31 +214,28 @@ def diagnostic_finding(
     )
 
 
+@do
 def diagnostic_findings(
     ran: CoreRun,
     *,
     found: Iterable[Library],
     root: str,
-) -> Result[FrozenList[Finding], Malformed]:
+) -> Steps[FrozenList[Finding], Malformed]:
     if ran.diagnostics is None:
-        return Ok(FrozenList())
-    records = cargo_records(ran.diagnostics, records=ran.records)
-    if isinstance(records, Err):
-        return Err(records.error)
+        return FrozenList()
+    records = yield from cargo_records(ran.diagnostics, records=ran.records)
     sources = FrozenList(library.source for library in found)
-    return Ok(
-        FrozenList(
-            finding
-            for message in records.value
-            if isinstance(message, CompilerMessage)
-            and (
-                finding := diagnostic_finding(
-                    message,
-                    sources=sources,
-                    root=root,
-                )
+    return FrozenList(
+        finding
+        for message in records
+        if isinstance(message, CompilerMessage)
+        and (
+            finding := diagnostic_finding(
+                message,
+                sources=sources,
+                root=root,
             )
-        ),
+        )
     )
 
 
@@ -262,6 +259,7 @@ class CoreRun:
     records: Records = field(default_factory=FrozenOrderedDict)
 
 
+@do
 def run(
     ran: CoreRun,
     *,
@@ -269,14 +267,12 @@ def run(
     files: Iterable[str],
     sources: OrderedMapping[str, str],
     exceptions: Exceptions,
-) -> Result[Outcome, Malformed]:
+) -> Steps[Outcome, Malformed]:
     root = ran.metadata.root
-    diagnosed = diagnostic_findings(ran, found=found, root=root)
-    if isinstance(diagnosed, Err):
-        return Err(diagnosed.error)
+    diagnosed = yield from diagnostic_findings(ran, found=found, root=root)
     findings = FrozenList((
         *source_findings(found, files=files, texts=sources),
-        *diagnosed.value,
+        *diagnosed,
     ))
     pointers = FrozenList(
         checks.base.stale.Finding(
@@ -294,21 +290,19 @@ def run(
         else FrozenList()
     )
     names = " ".join(FrozenOrderedSet(library.name for library in found))
-    return Ok(
-        reported(
-            FrozenList(
-                finding.reported("core")
-                for finding in sorted(
-                    FrozenOrderedSet(findings),
-                    key=Finding.sort_key,
-                )
-                if not exceptions.covers(
-                    finding.rule,
-                    path=finding.path.as_posix(),
-                    item=UNNAMED,
-                )
-            ),
-            stale=stale,
-            passing=f"no_std: {names}" if names else "no libraries",
+    return reported(
+        FrozenList(
+            finding.reported("core")
+            for finding in sorted(
+                FrozenOrderedSet(findings),
+                key=Finding.sort_key,
+            )
+            if not exceptions.covers(
+                finding.rule,
+                path=finding.path.as_posix(),
+                item=UNNAMED,
+            )
         ),
+        stale=stale,
+        passing=f"no_std: {names}" if names else "no libraries",
     )

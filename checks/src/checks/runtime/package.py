@@ -198,10 +198,12 @@ class EntryPoint(Protocol):
 
 
 def declared(found: object, *, source: str) -> Result[Package, Malformed]:
-    if isinstance(found, Package):
-        return Ok(found)
-    message = f"{source} is no language package; fix: register a Package under {LANGUAGES}"
-    return Err(Malformed(message=message))
+    match found:
+        case Package():
+            return Ok(found)
+        case _:
+            message = f"{source} is no language package; fix: register a Package under {LANGUAGES}"
+            return Err(Malformed(message=message))
 
 
 def loaded(point: EntryPoint) -> Result[Package, Malformed]:

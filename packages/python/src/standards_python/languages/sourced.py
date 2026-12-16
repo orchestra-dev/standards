@@ -10,7 +10,7 @@ from checks.languages.judging import exceptions_at, read, ruled, texts, told
 from librarian.shell.infrastructure.python_sources import MissingTypeStubsError
 from librarian.shell.python_symbols import symbol_kinds
 from std.collections import FrozenList, OrderedMapping, OrderedSequence
-from std.result import Err, Ok, Result, catching
+from std.result import Result, catching, value
 lazy from checks.base.values import Verdict
 lazy from checks.plan.declaration import Context
 lazy from librarian.core.symbol_kinds import SymbolKinds
@@ -57,10 +57,10 @@ def pyproject_loaded(root: str) -> Result[Pyproject, Malformed]:
 
 
 def declared_exceptions(root: str) -> Result[Exceptions, Malformed]:
-    loaded = pyproject_loaded(root)
-    if isinstance(loaded, Err):
-        return Err(loaded.error)
-    return Ok(replace(exceptions_at(root), skipped=skipped_rules(loaded.value)))
+    def excepted(declared: Pyproject) -> Exceptions:
+        return replace(exceptions_at(root), skipped=skipped_rules(declared))
+
+    return pyproject_loaded(root) >> excepted
 
 
 def cli_main_judged(
@@ -68,16 +68,14 @@ def cli_main_judged(
     *,
     files: OrderedSequence[str],
 ) -> Result[Outcome, Malformed]:
-    declared = pyproject_loaded(context.project)
-    if isinstance(declared, Err):
-        return Err(declared.error)
-    return Ok(
-        cli_main.run(
-            declared.value,
+    def judged(declared: Pyproject) -> Outcome:
+        return cli_main.run(
+            declared,
             sources=texts(context.project, paths=files),
             exceptions=exceptions_at(context.project),
-        ),
-    )
+        )
+
+    return pyproject_loaded(context.project) >> judged
 
 
 def sourced(
@@ -87,10 +85,11 @@ def sourced(
     judge: SourcesJudge,
 ) -> Result[Outcome, Malformed]:
     root = context.project
-    declared = declared_exceptions(root)
-    if isinstance(declared, Err):
-        return Err(declared.error)
-    return Ok(judge(texts(root, paths=files), exceptions=declared.value))
+
+    def judged(declared: Exceptions) -> Outcome:
+        return judge(texts(root, paths=files), exceptions=declared)
+
+    return declared_exceptions(root) >> judged
 
 
 def indexed(tree: Module, path: str, *, root: Path) -> SymbolKinds:
@@ -119,9 +118,7 @@ def checked(
     judge: SourceJudge,
     files: OrderedSequence[str],
 ) -> Verdict:
-    result = judge_sources(context, check=check, judge=judge, files=files)
-    if isinstance(result, Err):
-        error = result.error
+    def unavailable(error: MissingTypeStubsError) -> Verdict:
         return told(
             context,
             check=check,
@@ -132,4 +129,8 @@ def checked(
                 )),
             ),
         )
-    return result.value
+
+    return value(
+        judge_sources(context, check=check, judge=judge, files=files)
+        | unavailable
+    )

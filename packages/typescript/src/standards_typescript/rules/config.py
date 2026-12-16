@@ -89,9 +89,13 @@ class OxlintInspection:
 
 
 def severity(value: json.Value) -> Severity | None:
-    if isinstance(value, int) and not isinstance(value, bool):
-        return NUMERIC_LEVELS.get(value)
-    return next((level for level in SEVERITIES if level == value), None)
+    match value:
+        case bool():
+            return None
+        case int():
+            return NUMERIC_LEVELS.get(value)
+        case _:
+            return next((level for level in SEVERITIES if level == value), None)
 
 
 def rule_severity(value: RuleSetting) -> Severity | None:
@@ -162,15 +166,18 @@ def oxlint_inspection_of(
     path: str,
     standard_path: str,
 ) -> Result[OxlintInspection, Malformed]:
-    if isinstance(document, Err):
-        return document
-    return checked_severities(
-        document.value,
-        checked=(
-            *((config, standard_path) for config in document.value.standard),
-            *((config, path) for config in document.value.project),
-        ),
-    )
+    def validate(
+        inspection: OxlintInspection,
+    ) -> Result[OxlintInspection, Malformed]:
+        return checked_severities(
+            inspection,
+            checked=(
+                *((config, standard_path) for config in inspection.standard),
+                *((config, path) for config in inspection.project),
+            ),
+        )
+
+    return document >> validate
 
 
 def oxlint_config_of(
@@ -178,9 +185,10 @@ def oxlint_config_of(
     *,
     path: str,
 ) -> Result[OxlintConfig, Malformed]:
-    if isinstance(document, Err):
-        return document
-    return checked_severities(document.value, checked=((document.value, path),))
+    def validate(config: OxlintConfig) -> Result[OxlintConfig, Malformed]:
+        return checked_severities(config, checked=((config, path),))
+
+    return document >> validate
 
 
 @final

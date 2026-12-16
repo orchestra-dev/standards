@@ -470,8 +470,11 @@ def parameter_annotations(node: FunctionDef) -> Iterator[expr | None]:
 
 def bounds(node: FunctionDef | ClassDef) -> Iterator[expr | None]:
     for parameter in node.type_params:
-        if isinstance(parameter, TypeVar):
-            yield parameter.bound
+        match parameter:
+            case TypeVar():
+                yield parameter.bound
+            case _:
+                pass
 
 
 @final
@@ -492,33 +495,33 @@ def api_inputs(
 
 
 def api_input(node: stmt, *, owner: ClassDef | None) -> Iterator[ApiInput]:
-    if isinstance(node, FunctionDef) and is_public(node.name):
-        yield ApiInput(
-            name=node.name,
-            node=node,
-            annotations=FrozenList((
-                *parameter_annotations(node),
-                *bounds(node),
-            )),
-        )
-    elif isinstance(node, ClassDef) and is_public(node.name):
-        yield ApiInput(
-            name=node.name,
-            node=node,
-            annotations=FrozenList(bounds(node)),
-        )
-        yield from api_inputs(node.body, owner=node)
-    elif (
-        owner is not None
-        and isinstance(node, AnnAssign)
-        and isinstance(node.target, Name)
-        and is_public(node.target.id)
-    ):
-        yield ApiInput(
-            name=node.target.id,
-            node=node,
-            annotations=FrozenList((node.annotation,)),
-        )
+    match node:
+        case FunctionDef() if is_public(node.name):
+            yield ApiInput(
+                name=node.name,
+                node=node,
+                annotations=FrozenList((
+                    *parameter_annotations(node),
+                    *bounds(node),
+                )),
+            )
+        case ClassDef() if is_public(node.name):
+            yield ApiInput(
+                name=node.name,
+                node=node,
+                annotations=FrozenList(bounds(node)),
+            )
+            yield from api_inputs(node.body, owner=node)
+        case AnnAssign(target=Name(id=name)) if owner is not None and is_public(
+            name
+        ):
+            yield ApiInput(
+                name=name,
+                node=node,
+                annotations=FrozenList((node.annotation,)),
+            )
+        case _:
+            pass
 
 
 def api_findings(

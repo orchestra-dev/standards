@@ -188,8 +188,11 @@ def import_bindings(node: SyntaxNode) -> Iterator[tuple[str, str]]:
 
 def record_lines(source: Source) -> Iterator[int]:
     syntax = source.syntax
-    if not isinstance(syntax, Node):
-        return
+    match syntax:
+        case Node():
+            pass
+        case _:
+            return
     bindings = FrozenOrderedDict(
         binding
         for child in syntax.named_children

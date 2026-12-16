@@ -102,15 +102,18 @@ def lint_report(
     *,
     files: Iterable[str],
 ) -> Result[tuple[FrozenList[Diagnostic], FrozenList[str]], Malformed]:
-    report = audit.report
-    if isinstance(report, Err):
-        return Err(report.error)
-    diagnostics = report.value.diagnostics
-    unchecked = FrozenList(
-        path for path in files if PurePosixPath(path) not in audit.scope
-    ) + FrozenList(
-        normalized(item.filename) for item in diagnostics if not item.code
-    )
+    match report := audit.report:
+        case Err(error):
+            return Err(error)
+        case _:
+            diagnostics = report.value.diagnostics
+            unchecked = FrozenList(
+                path for path in files if PurePosixPath(path) not in audit.scope
+            ) + FrozenList(
+                normalized(item.filename)
+                for item in diagnostics
+                if not item.code
+            )
     return Ok((diagnostics, unchecked))
 
 
@@ -139,13 +142,15 @@ def lint_entries(
     rules = audit.untyped_rules
     if rules is None:
         return Ok(FrozenList(entries))
-    if isinstance(rules, Err):
-        return Err(rules.error)
-    skipped = FrozenOrderedSet(
-        f"lint/{rule.plugin}/{rule.value}"
-        for rule in rules.value
-        if rule.analysis is OxlintAnalysis.TYPE_AWARE
-    )
+    match rules:
+        case Err(error):
+            return Err(error)
+        case _:
+            skipped = FrozenOrderedSet(
+                f"lint/{rule.plugin}/{rule.value}"
+                for rule in rules.value
+                if rule.analysis is OxlintAnalysis.TYPE_AWARE
+            )
     return Ok(
         FrozenList(entry for entry in entries if entry.rule not in skipped),
     )
@@ -158,12 +163,16 @@ def lint(
     exceptions: Exceptions,
 ) -> Result[Outcome, Malformed]:
     audited = lint_entries(audit, exceptions=exceptions)
-    if isinstance(audited, Err):
-        return Err(audited.error)
-    main = lint_report(audit.main, files=files)
-    if isinstance(main, Err):
-        return Err(main.error)
-    entries = audited.value
+    match audited:
+        case Err(error):
+            return Err(error)
+        case _:
+            main = lint_report(audit.main, files=files)
+    match main:
+        case Err(error):
+            return Err(error)
+        case _:
+            entries = audited.value
     diagnostics, unchecked = main.value
     found = FrozenList(lint_findings(diagnostics, entries=entries))
     if audit.imports is None:
@@ -174,10 +183,11 @@ def lint(
                 )
             ),
         )
-    imports = lint_report(audit.imports, files=files)
-    if isinstance(imports, Err):
-        return Err(imports.error)
-    imported, unchecked_imports = imports.value
+    match imports := lint_report(audit.imports, files=files):
+        case Err(error):
+            return Err(error)
+        case _:
+            imported, unchecked_imports = imports.value
     standard = FrozenList(entry for entry in entries if not layer_entry(entry))
     layer_entries = FrozenList(entry for entry in entries if layer_entry(entry))
     return Ok(
@@ -238,15 +248,16 @@ def knip(
     *,
     exceptions: Exceptions,
 ) -> Result[Outcome, Malformed]:
-    checked = collected(reports)
-    if isinstance(checked, Err):
-        return Err(checked.error)
-    found = FrozenList(
-        Finding(path=row.file, rule=UNUSED, item=UNNAMED)
-        for report in checked.value
-        for row in report
-        if row.issues
-    )
+    match checked := collected(reports):
+        case Err(error):
+            return Err(error)
+        case _:
+            found = FrozenList(
+                Finding(path=row.file, rule=UNUSED, item=UNNAMED)
+                for report in checked.value
+                for row in report
+                if row.issues
+            )
     return Ok(
         result(
             FrozenList(

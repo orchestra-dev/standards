@@ -107,8 +107,11 @@ ENTROPY_APIS: Final = FrozenOrderedSet((
 
 
 def literal_keywords(node: expr) -> Iterator[tuple[str, expr]]:
-    if not isinstance(node, Dict):
-        return
+    match node:
+        case Dict():
+            pass
+        case _:
+            return
     values = iter(node.values)
     for key in node.keys:
         value = next(values)
@@ -135,13 +138,14 @@ def setting_overrides(call: Call, *, bindings: Bindings) -> Iterator[str]:
     for name, value in settings_keywords(call):
         if name in OWNED_SETTINGS:
             yield name
-        elif (
-            name == "parent"
-            and isinstance(value, Call)
-            and reference(value.func, bindings=bindings)
-            == "hypothesis.settings"
-        ):
-            yield from setting_overrides(value, bindings=bindings)
+            continue
+        match name, value:
+            case "parent", Call(func=callee) if (
+                reference(callee, bindings=bindings) == "hypothesis.settings"
+            ):
+                yield from setting_overrides(value, bindings=bindings)
+            case _:
+                pass
 
 
 def decorator_rule(
@@ -200,16 +204,18 @@ def diagnostic(
 def judge(
     node: AST, scope: Scope, *, decorators: OrderedSet[expr]
 ) -> Iterator[Finding]:
-    if (
-        isinstance(node, expr)
-        and node in decorators
-        and (judged := decorator_rule(node, bindings=scope.bindings))
-    ):
-        yield diagnostic(node, judged=judged, scope=scope)
-    if isinstance(node, Call) and (
-        judged := input_rule(node, bindings=scope.bindings)
-    ):
-        yield diagnostic(node, judged=judged, scope=scope)
+    match node:
+        case expr() if (node in decorators) and (
+            judged := decorator_rule(node, bindings=scope.bindings)
+        ):
+            yield diagnostic(node, judged=judged, scope=scope)
+        case _:
+            pass
+    match node:
+        case Call() if judged := input_rule(node, bindings=scope.bindings):
+            yield diagnostic(node, judged=judged, scope=scope)
+        case _:
+            pass
 
 
 def findings(tree: Module, *, path: str) -> Iterator[Finding]:

@@ -8,7 +8,7 @@ lazy from pathlib import PurePath
 from checks.base import ast_grep
 from checks.base.exceptions import RULES, Exceptions
 from std.collections import FrozenList, FrozenOrderedDict, OrderedMapping
-from std.result import Err
+from std.result import Ok
 lazy from checks.base.values import Outcome
 lazy from librarian.core.symbol_kinds import SymbolKinds
 lazy from std.collections import OrderedSet
@@ -45,11 +45,13 @@ def prepare(
         case None:
             return None
         case text:
-            result = parsed_module(text, filename=path)
-            if isinstance(result, Err):
-                return None
-            tree = result.value
-            return Indexed(text=text, tree=tree, kinds=index(tree, path))
+            match parsed_module(text, filename=path):
+                case Ok(tree):
+                    return Indexed(
+                        text=text, tree=tree, kinds=index(tree, path)
+                    )
+                case _:
+                    return None
 
 
 def read_enum_keys(

@@ -120,20 +120,35 @@ SET_BUILDERS: Final = FrozenOrderedDict[type[expr], str]((
 
 
 def node_annotations(node: AST) -> Iterator[expr]:
-    if isinstance(node, FunctionDef | AsyncFunctionDef):
-        yield from filter(
-            None,
-            (
-                *(parameter.annotation for parameter in parameters(node.args)),
-                node.returns,
-            ),
-        )
-    if isinstance(node, AnnAssign) and name_of(node.target) != "__slots__":
-        yield node.annotation
-    if isinstance(node, TypeAlias):
-        yield node.value
-    if isinstance(node, TypeVar) and node.bound is not None:
-        yield node.bound
+    match node:
+        case FunctionDef() | AsyncFunctionDef():
+            yield from filter(
+                None,
+                (
+                    *(
+                        parameter.annotation
+                        for parameter in parameters(node.args)
+                    ),
+                    node.returns,
+                ),
+            )
+        case _:
+            pass
+    match node:
+        case AnnAssign() if name_of(node.target) != "__slots__":
+            yield node.annotation
+        case _:
+            pass
+    match node:
+        case TypeAlias():
+            yield node.value
+        case _:
+            pass
+    match node:
+        case TypeVar() if node.bound is not None:
+            yield node.bound
+        case _:
+            pass
 
 
 def every_annotation(tree: Module) -> Iterator[expr]:
@@ -155,17 +170,22 @@ def annotation_node(
     *,
     anchor: expr | None,
 ) -> Iterator[tuple[expr, expr]]:
-    if isinstance(node, Constant) and isinstance(node.value, str):
-        for parsed in unquoted(node.value):
-            yield from annotation_nodes(parsed, anchor=anchor or node)
-    elif isinstance(node, expr):
-        yield node, anchor or node
+    match node:
+        case Constant(value=str() as text):
+            for parsed in unquoted(text):
+                yield from annotation_nodes(parsed, anchor=anchor or node)
+        case expr():
+            yield node, anchor or node
+        case _:
+            pass
 
 
 def is_homogeneous_tuple(node: expr) -> bool:
-    if not isinstance(node, Subscript) or not isinstance(node.slice, Tuple):
-        return False
-    elements = node.slice.elts
+    match node:
+        case Subscript(slice=Tuple(elts=elements)):
+            pass
+        case _:
+            return False
     return (
         name_of(node.value) == "tuple"
         and len(elements) == ITEM_AND_ELLIPSIS
@@ -188,12 +208,11 @@ def membership_sets(tree: Module) -> OrderedSet[expr]:
 
 
 def built_set(node: expr) -> str:
-    if (
-        isinstance(node, Call)
-        and isinstance(node.func, Name)
-        and node.func.id in SET_CONSTRUCTORS
-    ):
-        return f"`{node.func.id}()`"
+    match node:
+        case Call(func=Name(id=name)) if name in SET_CONSTRUCTORS:
+            return f"`{name}()`"
+        case _:
+            pass
     return SET_BUILDERS.get(type(node)) or ""
 
 
@@ -201,8 +220,11 @@ def hash_ordered_sets(tree: Module) -> Iterator[Finding]:
     rule = HASH_ORDERED_SET
     tested = membership_sets(tree)
     for node in walk(tree):
-        if not isinstance(node, expr) or node in tested:
-            continue
+        match node:
+            case expr() if node not in tested:
+                pass
+            case _:
+                continue
         built = built_set(node)
         if not built:
             continue

@@ -133,10 +133,11 @@ def bindings(
     origin: Source,
 ) -> Iterator[tuple[str, str | None]]:
     for statement in body:
-        if isinstance(statement, ClassDef | FunctionDef | AsyncFunctionDef):
-            yield statement.name, None
-        else:
-            yield from imported(statement, origin=origin)
+        match statement:
+            case ClassDef() | FunctionDef() | AsyncFunctionDef():
+                yield statement.name, None
+            case _:
+                yield from imported(statement, origin=origin)
 
 
 def imports_bound(
@@ -389,8 +390,11 @@ def function_findings(
     symbols: OrderedSet[str],
 ) -> Iterator[Finding]:
     function = definition.node
-    if isinstance(function, ClassDef):
-        return
+    match function:
+        case ClassDef():
+            return
+        case _:
+            pass
     name = definition.name.removeprefix(f"{module.name}.")
     qualifier = ItemName(segments=FrozenList(name.split(".")))
     found = filter(

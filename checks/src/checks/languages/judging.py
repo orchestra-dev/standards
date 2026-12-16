@@ -1,11 +1,11 @@
 from dataclasses import replace
 from functools import partial
 from pathlib import Path, PurePosixPath
-from typing import Final, TypeIs
+from typing import Final, Never, TypeIs
 lazy from collections.abc import Callable, Iterable
 
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
-from std.result import Err, Ok, Result, catching
+from std.result import Err, Ok, Result, catching, value
 from std.schema import Malformed
 lazy from std.collections import OrderedSequence
 
@@ -45,11 +45,13 @@ def unreadable_at(error: UnicodeDecodeError, *, path: str) -> UnreadableError:
     return UnreadableError(path=path, cause=error)
 
 
+def raise_unreadable(error: UnreadableError) -> Never:
+    raise error
+
+
 def read(root: str, *, path: str) -> str | None:
-    found = readable(root, path=path)
-    if isinstance(found, Err):
-        raise found.error
-    return found.value
+    found = readable(root, path=path) | raise_unreadable
+    return value(found)
 
 
 def readable_texts[P: (str, PurePosixPath)](
@@ -81,10 +83,8 @@ def texts[P: (str, PurePosixPath)](
     *,
     paths: Iterable[P],
 ) -> FrozenOrderedDict[P, str]:
-    found = readable_texts(root, paths=paths)
-    if isinstance(found, Err):
-        raise found.error
-    return found.value
+    found = readable_texts(root, paths=paths) | raise_unreadable
+    return value(found)
 
 
 def exceptions_at(root: str) -> Exceptions:
@@ -104,10 +104,11 @@ def parent_exceptions_at(root: str) -> Exceptions | None:
 
 
 def end_to_end_at(context: Context) -> EndToEnd:
-    snapshot = context.snapshot
-    if isinstance(snapshot, Err):
-        return EndToEnd(suites=FrozenList(), problems=FrozenList())
-    taken = snapshot.value
+    match context.snapshot:
+        case Err():
+            return EndToEnd(suites=FrozenList(), problems=FrozenList())
+        case snapshot:
+            taken = snapshot.value
     text = (
         None
         if untracked(taken.root, name=CHECKS_TOML)
@@ -146,10 +147,11 @@ def undecoded(context: Context, *, check: str, error: Malformed) -> Verdict:
 
 
 def applied(context: Context, *, check: str, judge: Judge) -> Outcome | Verdict:
-    found = judge()
-    if isinstance(found, Err):
-        return undecoded(context, check=check, error=found.error)
-    outcome = found.value
+    match judge():
+        case Err(error):
+            return undecoded(context, check=check, error=error)
+        case found:
+            outcome = found.value
     for path, text in outcome.writes.items():
         target = Path(context.project, path)
         target.parent.mkdir(parents=True, exist_ok=True)
@@ -158,10 +160,11 @@ def applied(context: Context, *, check: str, judge: Judge) -> Outcome | Verdict:
 
 
 def ruled(context: Context, *, check: str, judge: Judge) -> Verdict:
-    found = applied(context, check=check, judge=judge)
-    if isinstance(found, Verdict):
-        return found
-    return told(context, check=check, outcome=found)
+    match applied(context, check=check, judge=judge):
+        case Verdict() as verdict:
+            return verdict
+        case outcome:
+            return told(context, check=check, outcome=outcome)
 
 
 def bound[**P, R](function: Callable[P, R]) -> TypeIs[partial[R]]:

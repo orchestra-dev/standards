@@ -16,6 +16,7 @@ from checks.base.git_index import listed, project, project_entries
 from checks.base.guidance import Guided, Topic
 from checks.base.package_json import (
     PACKAGE_MANIFEST,
+    Manifests,
     PackageManifest,
     load_package_json,
 )
@@ -164,6 +165,7 @@ from standards_typescript.rules.tool_config import (
     STRYKER_FIELDS,
     OxlintRead,
     OxlintSetup,
+    StrykerConfig,
     StrykerSetup,
     oxlint_config,
     oxlint_inspected,
@@ -469,15 +471,20 @@ PROJECT_TOOLS: Final = FrozenOrderedDict.of({
 
 
 def project_tools(project: str) -> Result[FrozenList[Tool], UnreadableError]:
-    text = readable(project, path=package_json.MANIFEST)
-    if isinstance(text, Err):
-        return Err(text.error)
-    loaded = load_package_json(
-        schemas.decode_package(text.value) if text.value is not None else None,
-    )
-    if isinstance(loaded, Err):
-        return Ok(FrozenList())
-    found = loaded.value
+    match text := readable(project, path=package_json.MANIFEST):
+        case Err(error):
+            return Err(error)
+        case _:
+            loaded = load_package_json(
+                schemas.decode_package(text.value)
+                if text.value is not None
+                else None,
+            )
+    match loaded:
+        case Err():
+            return Ok(FrozenList())
+        case _:
+            found = loaded.value
     declared = FrozenOrderedSet((*found.dependencies, *found.dev_dependencies))
     return Ok(
         FrozenList(
@@ -647,11 +654,17 @@ def knip_groups(
     *,
     items: str | KnipIssues,
 ) -> Iterator[FrozenList[KnipSymbol]]:
-    if isinstance(items, str) or kind == "owners":
-        return
-    yield from (
-        group for item in items if (group := FrozenList(knip_group(item)))
-    )
+    match items:
+        case str():
+            return
+        case _:
+            if kind == "owners":
+                return
+            yield from (
+                group
+                for item in items
+                if (group := FrozenList(knip_group(item)))
+            )
 
 
 def knip_row(row: KnipFile) -> KnipRow:
@@ -680,15 +693,16 @@ def decoded_knip(text: str) -> Result[FrozenList[KnipRow], Malformed]:
 
 def unlocked(standards: str, *, pins: Pins) -> str | None:
     lock = Path(standards, TOOLS, LOCK)
-    result = catching(OSError)(lock.read_text)(encoding="utf-8")
-    if isinstance(result, Err):
-        error = result.error
-        return f"{lock}: {error}"
-    text = result.value
-    decoded = json.decode(text) >> as_type[ToolsLock]
-    if isinstance(decoded, Err):
-        return f"{lock}: {decoded.error.message}"
-    mismatch = lock_mismatch(lock_of(decoded.value), pins=pins)
+    match result := catching(OSError)(lock.read_text)(encoding="utf-8"):
+        case Err(error):
+            return f"{lock}: {error}"
+        case _:
+            text = result.value
+    match decoded := json.decode(text) >> as_type[ToolsLock]:
+        case Err(error):
+            return f"{lock}: {error.message}"
+        case _:
+            mismatch = lock_mismatch(lock_of(decoded.value), pins=pins)
     fix = (
         f"set the version in {TOOLS}/{MANIFEST} and run npm install"
         f" --package-lock-only --prefix {TOOLS}"
@@ -708,10 +722,11 @@ def raced(folder: Path, *, error: OSError) -> None:
 
 
 def renamed(fresh: Path, *, folder: Path) -> None:
-    result = catching(OSError)(fresh.rename)(folder)
-    if isinstance(result, Ok):
-        return
-    raced(folder, error=result.error)
+    match result := catching(OSError)(fresh.rename)(folder):
+        case Ok():
+            return
+        case _:
+            raced(folder, error=result.error)
 
 
 def carried(source: Path, *, target: Path, name: str) -> None:
@@ -812,35 +827,38 @@ def manifests(
         for file in listing
     ):
         return Ok(FrozenOrderedDict())
-    text = readable(context.project, path=package_json.MANIFEST)
-    if isinstance(text, Err):
-        return Err(text.error)
-    manifest = (
-        schemas.decode_package(text.value) if text.value is not None else None
-    )
+    match text := readable(context.project, path=package_json.MANIFEST):
+        case Err(error):
+            return Err(error)
+        case _:
+            manifest = (
+                schemas.decode_package(text.value)
+                if text.value is not None
+                else None
+            )
     members = format_scopes.member_manifests(listing, manifest=manifest)
-    found = readable_texts(
-        context.project,
-        paths=(package_json.MANIFEST, *members),
+    return (
+        readable_texts(
+            context.project,
+            paths=(package_json.MANIFEST, *members),
+        )
+        >> decoded_manifests
     )
-    if isinstance(found, Err):
-        return Err(found.error)
-    return Ok(decoded_manifests(found.value))
 
 
 def formatting(context: Context) -> Result[Formatting, UnreadableError]:
-    taken = context.snapshot
-    if (
-        isinstance(taken, Err)
-        or own(context)
-        or next(format_configs(context), None)
-    ):
-        return Ok(Formatting())
-    listing = FrozenList(files(project(taken.value)))
-    found = manifests(context, listing=listing)
-    if isinstance(found, Err):
-        return Err(found.error)
-    return Ok(workspace_format(listing, manifests=found.value))
+    match context.snapshot:
+        case Ok(taken) if not (
+            own(context) or next(format_configs(context), None)
+        ):
+            listing = FrozenList(files(project(taken)))
+
+            def formatted_manifests(found: Manifests) -> Formatting:
+                return workspace_format(listing, manifests=found)
+
+            return manifests(context, listing=listing) >> formatted_manifests
+        case _:
+            return Ok(Formatting())
 
 
 @catching(OSError)
@@ -856,11 +874,11 @@ def prepared_tools(context: Context, *, check: str) -> Path | Verdict:
         is None
     ):
         return NO_NODE
-    result = tools_for_check(context, check=check)
-    if isinstance(result, Err):
-        error = result.error
-        return Verdict(status=Failed(reason=Reason(text=str(error))))
-    return result.value
+    match result := tools_for_check(context, check=check):
+        case Err(error):
+            return Verdict(status=Failed(reason=Reason(text=str(error))))
+        case _:
+            return result.value
 
 
 def logged_lines(context: Context, *, name: str) -> FrozenList[str]:
@@ -923,15 +941,18 @@ def formatted(
     )
     if not paths:
         return Verdict(status=Passed())
-    tools = prepared_tools(context, check="format")
-    if isinstance(tools, Verdict):
-        return tools
-    status = into(
-        context,
-        check="format",
-        name="oxfmt.txt",
-        argv=oxfmt(context, tools=tools, flag="--list-different", paths=paths),
-    )
+    match tools := prepared_tools(context, check="format"):
+        case Verdict():
+            return tools
+        case _:
+            status = into(
+                context,
+                check="format",
+                name="oxfmt.txt",
+                argv=oxfmt(
+                    context, tools=tools, flag="--list-different", paths=paths
+                ),
+            )
     shown(context, check="format", output=Path(context.logs, "oxfmt.txt"))
     return exited(
         status,
@@ -959,34 +980,36 @@ def formatted_text(
     path: str,
     text: str,
 ) -> Result[str, Malformed]:
-    tools = prepared_tools(context, check="format")
-    if isinstance(tools, Verdict):
-        return Err(unready(tools))
-    return piped(
-        context,
-        argv=oxfmt(
-            context,
-            tools=tools,
-            flag=f"--stdin-filepath={path}",
-            paths=(),
-        ),
-        text=text,
-    )
+    match tools := prepared_tools(context, check="format"):
+        case Verdict():
+            return Err(unready(tools))
+        case _:
+            return piped(
+                context,
+                argv=oxfmt(
+                    context,
+                    tools=tools,
+                    flag=f"--stdin-filepath={path}",
+                    paths=(),
+                ),
+                text=text,
+            )
 
 
 def reformatted(context: Context) -> Verdict:
     paths = FrozenList(format_paths(context))
     if not paths:
         return Verdict(status=Passed())
-    tools = prepared_tools(context, check="format")
-    if isinstance(tools, Verdict):
-        return tools
-    status = into(
-        context,
-        check="format",
-        name="oxfmt.txt",
-        argv=oxfmt(context, tools=tools, flag="--write", paths=paths),
-    )
+    match tools := prepared_tools(context, check="format"):
+        case Verdict():
+            return tools
+        case _:
+            status = into(
+                context,
+                check="format",
+                name="oxfmt.txt",
+                argv=oxfmt(context, tools=tools, flag="--write", paths=paths),
+            )
     shown(context, check="format", output=Path(context.logs, "oxfmt.txt"))
     return exited(status, missing=NO_NODE)
 
@@ -1029,14 +1052,15 @@ UNUSED_UNITS: Final = Units(
 
 
 def format_check(context: Context) -> Check:
-    found = formatting(context)
-    if isinstance(found, Err):
-        return Check(
-            name="format",
-            run=Verdict(status=Failed(reason=Reason(text=str(found.error)))),
-            checkers=checkers_of(formatted),
-        )
-    scoped = found.value
+    match found := formatting(context):
+        case Err(error):
+            return Check(
+                name="format",
+                run=Verdict(status=Failed(reason=Reason(text=str(error)))),
+                checkers=checkers_of(formatted),
+            )
+        case _:
+            scoped = found.value
     return Check(
         name="format",
         run=partial(formatted, owners=scoped.owners),
@@ -1074,15 +1098,16 @@ def effect_tsgo(context: Context, *, tools: Path) -> FrozenList[str]:
 
 
 def typed(context: Context) -> Verdict:
-    tools = prepared_tools(context, check="types")
-    if isinstance(tools, Verdict):
-        return tools
-    status = into(
-        context,
-        check="types",
-        name="effect-tsgo.txt",
-        argv=effect_tsgo(context, tools=tools),
-    )
+    match tools := prepared_tools(context, check="types"):
+        case Verdict():
+            return tools
+        case _:
+            status = into(
+                context,
+                check="types",
+                name="effect-tsgo.txt",
+                argv=effect_tsgo(context, tools=tools),
+            )
     shown(context, check="types", output=Path(context.logs, "effect-tsgo.txt"))
     return exited(
         status,
@@ -1260,13 +1285,16 @@ def oxlinted(
     judge: Callable[[OxlintRun], Verdict],
 ) -> Verdict:
     tools = prepared_tools(context, check=check)
-    if isinstance(tools, Verdict):
-        return tools
-    result = oxlint_folder(context, tools=tools)
-    if isinstance(result, Err):
-        error = result.error
-        return Verdict(status=Failed(reason=Reason(text=str(error))))
-    run = result.value
+    match tools:
+        case Verdict():
+            return tools
+        case _:
+            result = oxlint_folder(context, tools=tools)
+    match result:
+        case Err(error):
+            return Verdict(status=Failed(reason=Reason(text=str(error))))
+        case _:
+            run = result.value
     try:
         return judge(
             OxlintRun(context=context, tools=tools, run=run, check=check),
@@ -1353,17 +1381,18 @@ def layer_map(
     layers = Path(context.logs, "layers.json")
     if layers.is_file():
         return layers
-    found = accepted(
+    match found := accepted(
         context,
         check=check,
         judge=partial(layered, context, scripts=scripts),
-    )
-    if isinstance(found, Verdict):
-        return found
-    _ = layers.write_text(
-        "".join(f"{line}\n" for line in found.lines),
-        encoding="utf-8",
-    )
+    ):
+        case Verdict():
+            return found
+        case _:
+            _ = layers.write_text(
+                "".join(f"{line}\n" for line in found.lines),
+                encoding="utf-8",
+            )
     return layers
 
 
@@ -1501,14 +1530,15 @@ def oxlint_report(
     status = reported(oxlint, output=output, argv=argv, env=env)
     if status == NOT_STARTED:
         return NO_NODE
-    found = tool_output.oxlint(
+    match found := tool_output.oxlint(
         decoded_oxlint(output.read_bytes().decode(errors="replace")),
         status=status,
-    )
-    if isinstance(found, Err):
-        shown(oxlint.context, check=oxlint.check, output=output)
-        return FAILED
-    return found.value
+    ):
+        case Err():
+            shown(oxlint.context, check=oxlint.check, output=output)
+            return FAILED
+        case _:
+            return found.value
 
 
 @failing(Verdict)
@@ -1838,20 +1868,21 @@ def knip_config(
     purpose: ConfigPurpose,
 ) -> str | Verdict:
     context = knip_run.context
-    result = stryker_fallback(context)
-    if isinstance(result, Err):
-        error = result.error
-        return Verdict(status=Failed(reason=Reason(text=str(error))))
-    fallbacks = result.value
+    match result := stryker_fallback(context):
+        case Err(error):
+            return Verdict(status=Failed(reason=Reason(text=str(error))))
+        case _:
+            fallbacks = result.value
     setup = knip.KnipSetup(mode=mode, fallbacks=fallbacks, purpose=purpose)
-    found = applied(
+    match found := applied(
         context,
         check=knip_run.check,
         judge=partial(knip_written, setup, root=context.project),
-    )
-    if isinstance(found, Verdict):
-        return found
-    (config,) = found.lines
+    ):
+        case Verdict():
+            return found
+        case _:
+            (config,) = found.lines
     return config
 
 
@@ -1865,9 +1896,11 @@ def knip_ran(
 ) -> int | Verdict:
     context = knip_run.context
     config = knip_config(knip_run, mode=mode, purpose=purpose)
-    if isinstance(config, Verdict):
-        return config
-    report.unlink(missing_ok=True)
+    match config:
+        case Verdict():
+            return config
+        case _:
+            report.unlink(missing_ok=True)
     logged = report.with_suffix(".txt")
     logged.unlink(missing_ok=True)
     hints = report.with_suffix(HINTS_SUFFIX)
@@ -1908,21 +1941,24 @@ def knip_reported(
 ) -> Outcome | Verdict:
     context = knip_run.context
     report = Path(context.logs, f"{name}.json")
-    status = knip_ran(
+    match status := knip_ran(
         knip_run,
         report=report,
         mode=mode,
         flags=("--reporter", "symbols", *flags),
-    )
-    if isinstance(status, Verdict):
-        return status
-    found = tool_output.knip(
-        decoded_knip(report.read_text(encoding="utf-8")),
-        status=status,
-    )
-    if isinstance(found, Err):
-        return undecoded(context, check=knip_run.check, error=found.error)
-    return found.value
+    ):
+        case Verdict():
+            return status
+        case _:
+            found = tool_output.knip(
+                decoded_knip(report.read_text(encoding="utf-8")),
+                status=status,
+            )
+    match found:
+        case Err(error):
+            return undecoded(context, check=knip_run.check, error=error)
+        case _:
+            return found.value
 
 
 KNIP_AUDITS: Final = FrozenOrderedDict[str, tuple[KnipMode, FrozenList[str]]]((
@@ -1933,11 +1969,12 @@ KNIP_AUDITS: Final = FrozenOrderedDict[str, tuple[KnipMode, FrozenList[str]]]((
 
 def knip_audited(knip_run: KnipRun) -> Outcome | Verdict:
     context = knip_run.context
-    globs = audit_globs(context, check=knip_run.check, family=UNUSED)
-    if isinstance(globs, Err):
-        return globs.error
-    if not globs.value:
-        return Outcome()
+    match globs := audit_globs(context, check=knip_run.check, family=UNUSED):
+        case Err(error):
+            return error
+        case _:
+            if not globs.value:
+                return Outcome()
     for name, (mode, flags) in KNIP_AUDITS.items():
         status = knip_ran(
             knip_run,
@@ -1946,8 +1983,11 @@ def knip_audited(knip_run: KnipRun) -> Outcome | Verdict:
             flags=(*flags, "--no-exit-code"),
             purpose=ConfigPurpose.AUDIT,
         )
-        if isinstance(status, Verdict):
-            return status
+        match status:
+            case Verdict():
+                return status
+            case _:
+                pass
     root = context.project
 
     def audit_reports() -> Result[Outcome, Malformed]:
@@ -1972,27 +2012,31 @@ def knip_audited(knip_run: KnipRun) -> Outcome | Verdict:
 
 
 def unused(context: Context) -> Verdict:
-    tools = prepared_tools(context, check="unused")
-    if isinstance(tools, Verdict):
-        return tools
-    found = knip_reported(
-        KnipRun(context=context, tools=tools, check="unused"),
-        name="knip",
-        mode="production",
-        flags=("--production",),
-    )
+    match tools := prepared_tools(context, check="unused"):
+        case Verdict():
+            return tools
+        case _:
+            found = knip_reported(
+                KnipRun(context=context, tools=tools, check="unused"),
+                name="knip",
+                mode="production",
+                flags=("--production",),
+            )
     return combined(context, check="unused", parts=FrozenList((found,)))
 
 
 def unused_tests(context: Context) -> Verdict:
-    tools = prepared_tools(context, check="unused-tests")
-    if isinstance(tools, Verdict):
-        return tools
-    run = KnipRun(context=context, tools=tools, check="unused-tests")
+    match tools := prepared_tools(context, check="unused-tests"):
+        case Verdict():
+            return tools
+        case _:
+            run = KnipRun(context=context, tools=tools, check="unused-tests")
     found = knip_reported(run, name="knip-tests", mode="tests", flags=())
-    if isinstance(found, Verdict):
-        return found
-    hints = Path(context.logs, f"knip-tests{HINTS_SUFFIX}").as_posix()
+    match found:
+        case Verdict():
+            return found
+        case _:
+            hints = Path(context.logs, f"knip-tests{HINTS_SUFFIX}").as_posix()
     root = context.project
 
     def stale_test_hints() -> Result[Outcome, Malformed]:
@@ -2022,23 +2066,26 @@ def root(context: Context) -> str:
 
 
 def fast_check_manifests(context: Context) -> Iterator[str]:
-    taken = context.snapshot
-    if isinstance(taken, Err):
-        return
-    declared = manifests(
-        context, listing=FrozenList(files(project(taken.value)))
-    )
-    if isinstance(declared, Err):
-        return
-    yield from (
-        path
-        for path, manifest in declared.value.items()
-        if isinstance(manifest, Ok)
-        and (
-            "fast-check" in manifest.value.dev_dependencies
-            or "fast-check" in manifest.value.dependencies
-        )
-    )
+    match taken := context.snapshot:
+        case Err():
+            return
+        case _:
+            declared = manifests(
+                context, listing=FrozenList(files(project(taken.value)))
+            )
+    match declared:
+        case Err():
+            return
+        case _:
+            yield from (
+                path
+                for path, manifest in declared.value.items()
+                if isinstance(manifest, Ok)
+                and (
+                    "fast-check" in manifest.value.dev_dependencies
+                    or "fast-check" in manifest.value.dependencies
+                )
+            )
 
 
 def fast_check_setups(
@@ -2102,11 +2149,11 @@ def standard_vitest(context: Context) -> str:
 def vitested(context: Context, *, check: str) -> Verdict:
     if not Path(context.project, VITEST).exists():
         return NO_VITEST
-    result = catching(OSError)(standard_vitest)(context)
-    if isinstance(result, Err):
-        error = result.error
-        return Verdict(status=Failed(reason=Reason(text=str(error))))
-    config = result.value
+    match result := catching(OSError)(standard_vitest)(context):
+        case Err(error):
+            return Verdict(status=Failed(reason=Reason(text=str(error))))
+        case _:
+            config = result.value
     report = Path(context.logs, f"{check}.json")
     report.unlink(missing_ok=True)
     status = appended(
@@ -2119,13 +2166,14 @@ def vitested(context: Context, *, check: str) -> Verdict:
     )
     if status == NOT_STARTED:
         return NO_NODE
-    found = vitest_findings(
+    match found := vitest_findings(
         read(context.project, path=report.as_posix()),
         root=root(context),
-    )
-    if isinstance(found, Err):
-        return undecoded(context, check=check, error=found.error)
-    return exited(status, missing=NO_NODE, findings=found.value)
+    ):
+        case Err(error):
+            return undecoded(context, check=check, error=error)
+        case _:
+            return exited(status, missing=NO_NODE, findings=found.value)
 
 
 def layer_maps_at(
@@ -2145,14 +2193,15 @@ def stryker_configured(
     setup: StrykerSetup,
     report: str,
 ) -> str | Verdict:
-    found = accepted(
+    match found := accepted(
         context,
         check="mutation",
         judge=partial(stryker_config, setup, report=report),
-    )
-    if isinstance(found, Verdict):
-        return found
-    (written,) = found.lines
+    ):
+        case Verdict():
+            return found
+        case _:
+            (written,) = found.lines
     return written
 
 
@@ -2165,18 +2214,21 @@ def stryker_ran(
     report: Path,
 ) -> int | Verdict:
     report.unlink(missing_ok=True)
-    config = stryker_configured(context, setup=setup, report=report.as_posix())
-    if isinstance(config, Verdict):
-        return config
-    status = appended(
-        context,
-        argv=(
-            *node_commands.stryker_argv(config),
-            "--concurrency",
-            str(context.jobs),
-        ),
-        log=log,
-    )
+    match config := stryker_configured(
+        context, setup=setup, report=report.as_posix()
+    ):
+        case Verdict():
+            return config
+        case _:
+            status = appended(
+                context,
+                argv=(
+                    *node_commands.stryker_argv(config),
+                    "--concurrency",
+                    str(context.jobs),
+                ),
+                log=log,
+            )
     return NO_NODE if status == NOT_STARTED else status
 
 
@@ -2222,11 +2274,13 @@ def mutation_run(
     layers: Path,
     definitions: OrderedSequence[Definition],
 ) -> Steps[Verdict, Verdict]:
-    result = stryker_setup(context, layers=layers, definitions=definitions)
-    if isinstance(result, Err):
-        error = result.error
-        return Verdict(status=Failed(reason=Reason(text=str(error))))
-    setup = result.value
+    match result := stryker_setup(
+        context, layers=layers, definitions=definitions
+    ):
+        case Err(error):
+            return Verdict(status=Failed(reason=Reason(text=str(error))))
+        case _:
+            setup = result.value
     report = Path(context.logs, "stryker.json")
     ran = stryker_ran(
         context,
@@ -2236,13 +2290,15 @@ def mutation_run(
     )
     status = yield from settled(ran >> partial(mutants_run, report=report))
     mutants = stryker_mutants(context, report=report, definitions=definitions)
-    if isinstance(mutants, Verdict):
-        return mutants
-    verdict = told(
-        context,
-        check="mutation",
-        outcome=mutation.scored(mutants, status=status),
-    )
+    match mutants:
+        case Verdict():
+            return mutants
+        case _:
+            verdict = told(
+                context,
+                check="mutation",
+                outcome=mutation.scored(mutants, status=status),
+            )
     return replace(
         verdict,
         unrun=FrozenOrderedDict(
@@ -2271,17 +2327,18 @@ def stryker_mutants(
 ) -> OrderedSequence[mutation.FunctionMutants] | Verdict:
     if not report.is_file():
         return mutation.untested(definitions)
-    checked = (
+    match checked := (
         json.decode(report.read_text(encoding="utf-8"))
         >> as_type[StrykerReport]
-    )
-    if isinstance(checked, Err):
-        return undecoded(context, check="mutation", error=checked.error)
-    return mutation.function_mutants(
-        stryker_files(checked.value),
-        root=root(context),
-        definitions=definitions,
-    )
+    ):
+        case Err(error):
+            return undecoded(context, check="mutation", error=error)
+        case _:
+            return mutation.function_mutants(
+                stryker_files(checked.value),
+                root=root(context),
+                definitions=definitions,
+            )
 
 
 def mutated(
@@ -2291,14 +2348,17 @@ def mutated(
         return Verdict(status=Passed())
     if not Path(context.project, STRYKER_CORE).exists():
         return NO_STRYKER
-    layers = layer_map(context, check="mutation", scripts=script_paths(context))
-    if isinstance(layers, Verdict):
-        return layers
-    flow = mutation_run(
-        context,
-        layers=layers,
-        definitions=definitions,
-    ).merged()
+    match layers := layer_map(
+        context, check="mutation", scripts=script_paths(context)
+    ):
+        case Verdict():
+            return layers
+        case _:
+            flow = mutation_run(
+                context,
+                layers=layers,
+                definitions=definitions,
+            ).merged()
     return run(flow).value
 
 
@@ -2307,14 +2367,17 @@ def mutate_globs(
     *,
     config: str,
 ) -> Result[FrozenList[str], Malformed]:
+    def mutates(found: StrykerConfig) -> FrozenList[str]:
+        return found.mutate
+
     text = read(context.project, path=config)
-    found = stryker_config_of(
-        payloads.decode_stryker(text) if text is not None else None,
-        path=config,
+    return (
+        stryker_config_of(
+            payloads.decode_stryker(text) if text is not None else None,
+            path=config,
+        )
+        >> mutates
     )
-    if isinstance(found, Err):
-        return Err(found.error)
-    return Ok(found.value.mutate)
 
 
 def mutable(context: Context) -> Result[FrozenList[str], Malformed]:
@@ -2325,14 +2388,20 @@ def mutable(context: Context) -> Result[FrozenList[str], Malformed]:
         if kept.endswith(".json")
         else Ok(FrozenList[str]())
     )
-    if isinstance(own, Err):
-        return own
-    globs = own if own.value else mutate_globs(context, config=standard)
-    if isinstance(globs, Err):
-        return globs
-    return Ok(
-        FrozenList(mutation.mutable(script_paths(context), globs=globs.value))
-    )
+
+    def project_or_standard(
+        globs: OrderedSequence[str],
+    ) -> Result[FrozenList[str], Malformed]:
+        return (
+            Ok(FrozenList(globs))
+            if globs
+            else mutate_globs(context, config=standard)
+        )
+
+    def mutable_paths(globs: OrderedSequence[str]) -> FrozenList[str]:
+        return FrozenList(mutation.mutable(script_paths(context), globs=globs))
+
+    return own >> project_or_standard >> mutable_paths
 
 
 def mutation_units(sources: Iterable[str]) -> Units:
@@ -2348,13 +2417,16 @@ def mutation_units(sources: Iterable[str]) -> Units:
 
 
 def mutation_checks(context: Context) -> FrozenList[Check]:
-    found = mutable(context)
-    if isinstance(found, Err):
-        failed = Verdict(status=Failed(reason=Reason(text=found.error.message)))
-        return FrozenList((
-            Check(name="mutation", run=failed, checkers=checkers_of(mutated)),
-        ))
-    sources = found.value
+    match found := mutable(context):
+        case Err(error):
+            failed = Verdict(status=Failed(reason=Reason(text=error.message)))
+            return FrozenList((
+                Check(
+                    name="mutation", run=failed, checkers=checkers_of(mutated)
+                ),
+            ))
+        case _:
+            sources = found.value
     if not sources:
         return FrozenList((
             Check(
@@ -2386,10 +2458,11 @@ def toolchain(context: Context) -> str:
 
 
 def workspace_packages(context: Context) -> FrozenList[str]:
-    found = formatting(context)
-    if isinstance(found, Err):
-        return FrozenList()
-    return found.value.scopes
+    match found := formatting(context):
+        case Err():
+            return FrozenList()
+        case _:
+            return found.value.scopes
 
 
 TYPES: Final = Check(

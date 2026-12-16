@@ -39,7 +39,7 @@ from std.collections import (
     OrderedSequence,
 )
 from std.record import record
-from std.result import Err
+from std.result import Ok
 lazy from checks.base.ast_grep import Item
 lazy from checks.base.sides import Side
 
@@ -206,10 +206,11 @@ def bound(node: AST) -> FrozenList[tuple[int, str]]:
 
 
 def items(path: str, *, text: str) -> Iterator[ItemName]:
-    result = parsed_module(text)
-    if isinstance(result, Err):
-        return iter(())
-    tree = result.value
+    match parsed_module(text):
+        case Ok(tree):
+            pass
+        case _:
+            return iter(())
     found = FrozenList(python_items(path, text=text))
     return (
         qualified(found, line=line, name=name)

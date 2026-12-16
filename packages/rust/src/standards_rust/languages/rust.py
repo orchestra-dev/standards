@@ -61,7 +61,7 @@ from std.collections import (
     FrozenOrderedSet,
     OrderedSequence,
 )
-from std.result import Err, Ok, Result, catching, collected
+from std.result import Err, Ok, Result, Steps, catching, collected, do
 from std.schema import Malformed
 lazy from checks.base.exceptions import Exceptions
 lazy from checks.base.markup import XmlElement
@@ -372,17 +372,15 @@ def lint_standards(context: Context) -> Iterator[str]:
 
 
 def lints(context: Context) -> Result[FrozenList[str], Malformed]:
-    manifest = decode_manifest(read(context.project, path=MANIFEST) or "")
-    if isinstance(manifest, Ok) and declares_lints(manifest.value):
-        return Ok(BANS)
-    fragment = read(
-        Path(context.standards, CONFIG).as_posix(),
-        path="Cargo.fragment.toml",
-    )
-    decoded = decode_manifest(fragment or "")
-    if isinstance(decoded, Err):
-        return Err(decoded.error)
-    return Ok(fragment_lints(decoded.value))
+    match decode_manifest(read(context.project, path=MANIFEST) or ""):
+        case Ok(found) if declares_lints(found):
+            return Ok(BANS)
+        case _:
+            fragment = read(
+                Path(context.standards, CONFIG).as_posix(),
+                path="Cargo.fragment.toml",
+            )
+            return decode_manifest(fragment or "") >> fragment_lints
 
 
 def text_at(path: Path) -> str:
@@ -398,25 +396,21 @@ def rewritten(target: Path, *, data: bytes) -> None:
     _ = Path(work).replace(target)
 
 
+@do
 def configured(
     context: Context,
     *,
     scope: ClippyScope,
     folder: Path,
-) -> Result[None, Malformed]:
+) -> Steps[None, Malformed]:
     standard = Path(context.standards, CLIPPY_STANDARD)
     own = existing(context, names=CLIPPY_CONFIGS)
     base = Path(context.project, own) if own else standard
-    based = decode_clippy(text_at(base))
-    if isinstance(based, Err):
-        return Err(based.error)
-    wanted = decode_clippy(text_at(standard))
-    if isinstance(wanted, Err):
-        return Err(wanted.error)
-    config = rendered(based.value, standard=wanted.value, scope=scope)
+    based = yield from decode_clippy(text_at(base))
+    wanted = yield from decode_clippy(text_at(standard))
+    config = rendered(based, standard=wanted, scope=scope)
     folder.mkdir(parents=True, exist_ok=True)
     rewritten(folder / "clippy.toml", data=config.encode())
-    return Ok(None)
 
 
 def cargo_known(text: str | None) -> Records:
@@ -440,8 +434,11 @@ def credited(
     undocumented: Iterable[str] = (),
 ) -> FrozenList[str]:
     metadata = metadata_of(context)
-    if isinstance(metadata, Err):
-        return FrozenList()
+    match metadata:
+        case Err():
+            return FrozenList()
+        case _:
+            pass
     built = logged_text(str(Path(context.logs, f"{check}.jsonl")))
     evidence = Evidence(
         built=built,
@@ -470,8 +467,11 @@ def lint_unrun(
     checked: Verdict,
 ) -> Iterator[tuple[str, Reason]]:
     snapshot = context.snapshot
-    if isinstance(snapshot, Err):
-        return
+    match snapshot:
+        case Err():
+            return
+        case _:
+            pass
     metadata = metadata_of(context)
     packages = workspace(metadata.value) if isinstance(metadata, Ok) else ()
     proven = (
@@ -494,14 +494,21 @@ def lint_unrun(
 
 
 def linted(context: Context, *, selected: OrderedSequence[str]) -> Verdict:
+    match lint_outcome(context, selected=selected):
+        case Err(error):
+            return undecoded(context, check="lint", error=error)
+        case checked:
+            return checked.value
+
+
+@do
+def lint_outcome(
+    context: Context, *, selected: OrderedSequence[str]
+) -> Steps[Verdict, Malformed]:
     folder = Path(context.logs, "lint")
     report = Path(context.logs, "lint.jsonl")
-    flags = lints(context)
-    if isinstance(flags, Err):
-        return undecoded(context, check="lint", error=flags.error)
-    unconfigured = configured(context, scope=ClippyScope.LINT, folder=folder)
-    if isinstance(unconfigured, Err):
-        return undecoded(context, check="lint", error=unconfigured.error)
+    flags = yield from lints(context)
+    _ = yield from configured(context, scope=ClippyScope.LINT, folder=folder)
     status = captured(
         context,
         argv=(
@@ -512,7 +519,7 @@ def linted(context: Context, *, selected: OrderedSequence[str]) -> Verdict:
             "--all-targets",
             "--message-format=json",
             "--",
-            *flags.value,
+            *flags,
         ),
         output=str(report),
         log=log_of(context, name="lint"),
@@ -524,10 +531,8 @@ def linted(context: Context, *, selected: OrderedSequence[str]) -> Verdict:
     if status == NOT_STARTED:
         return NO_CARGO
     emitted = logged_text(str(report))
-    decoded = cargo_records(emitted, records=cargo_known(emitted))
-    if isinstance(decoded, Err):
-        return undecoded(context, check="lint", error=decoded.error)
-    messages = compiler_messages(decoded.value)
+    decoded = yield from cargo_records(emitted, records=cargo_known(emitted))
+    messages = compiler_messages(decoded)
     with Path(log_of(context, name="lint")).open("ab") as log:
         _ = log.write(rendered_messages(messages).encode())
     found = clippy_findings(Path(context.project).as_posix(), messages=messages)
@@ -543,7 +548,7 @@ def linted(context: Context, *, selected: OrderedSequence[str]) -> Verdict:
     return replace(
         judged,
         unrun=FrozenOrderedDict(
-            lint_unrun(context, records=decoded.value, checked=judged),
+            lint_unrun(context, records=decoded, checked=judged),
         ),
     )
 
@@ -556,10 +561,12 @@ def outcome_of(
     selected: OrderedSequence[str],
     completed: RunCompletion,
 ) -> Verdict:
-    if completed is RunCompletion.COMPLETE and isinstance(
-        checked.status, Passed
-    ):
-        return checked
+    if completed is RunCompletion.COMPLETE:
+        match checked.status:
+            case Passed():
+                return checked
+            case _:
+                pass
     return batch_failed(
         context,
         check=check,
@@ -607,9 +614,11 @@ def cored(
 ) -> Verdict:
     checkout = sha256(Path(context.project).resolve().as_posix().encode())
     folder = cache_root(context.environment) / "clippy" / checkout / "core"
-    unconfigured = configured(context, scope=ClippyScope.CORE, folder=folder)
-    if isinstance(unconfigured, Err):
-        return undecoded(context, check="core", error=unconfigured.error)
+    match configured(context, scope=ClippyScope.CORE, folder=folder):
+        case Err(error):
+            return undecoded(context, check="core", error=error)
+        case _:
+            pass
     log = log_of(context, name="core")
     messages = Path(context.logs, "core.jsonl")
     status = captured(
@@ -665,56 +674,58 @@ def cored(
     )
 
 
+@do
 def core_outcome(
     context: Context,
     *,
     messages: Path,
     tracked: OrderedSequence[str],
     completed: RunCompletion,
-) -> Result[Outcome, Malformed]:
+) -> Steps[Outcome, Malformed]:
     root = context.project
-    metadata = metadata_of(context)
-    if isinstance(metadata, Err):
-        return Err(metadata.error)
+    metadata = yield from metadata_of(context)
     diagnostics = read(root, path=messages.as_posix())
     ran = core_crates.CoreRun(
-        metadata=metadata.value,
+        metadata=metadata,
         diagnostics=diagnostics,
         completed=completed,
         records=cargo_known(diagnostics),
     )
-    libraries = core_crates.libraries(metadata.value)
+    libraries = core_crates.libraries(metadata)
     sources = texts(
         root,
         paths=core_crates.sources_of(libraries, files=tracked),
     )
-    return core_crates.run(
-        ran,
-        found=libraries,
-        files=tracked,
-        sources=sources,
-        exceptions=exceptions_at(root),
+    return (
+        yield from core_crates.run(
+            ran,
+            found=libraries,
+            files=tracked,
+            sources=sources,
+            exceptions=exceptions_at(root),
+        )
     )
 
 
+@do
 def api_of(
     context: Context,
     *,
     built: OrderedSequence[str],
     completed: RunCompletion,
-) -> Result[Outcome, Malformed]:
+) -> Steps[Outcome, Malformed]:
     root = context.project
-    metadata = metadata_of(context)
-    if isinstance(metadata, Err):
-        return Err(metadata.error)
-    documents = api.documents(metadata.value, packages=built)
+    metadata = yield from metadata_of(context)
+    documents = api.documents(metadata, packages=built)
     found = texts(root, paths=documents)
     sources = FrozenList(found.get(document) for document in documents)
-    return api.run(
-        sources,
-        exceptions=exceptions_at(root),
-        records=staged(partial(api.wanted, sources)),
-        completed=completed,
+    return (
+        yield from api.run(
+            sources,
+            exceptions=exceptions_at(root),
+            records=staged(partial(api.wanted, sources)),
+            completed=completed,
+        )
     )
 
 
@@ -785,8 +796,12 @@ def apis(
         judge=partial(api_of, context, built=built, completed=completed),
     )
     undocumented = FrozenList(unfinished(statuses))
-    if not undocumented and isinstance(checked.status, Passed):
-        return checked
+    if not undocumented:
+        match checked.status:
+            case Passed():
+                return checked
+            case _:
+                pass
     return batch_failed(
         context,
         check="api",
@@ -851,24 +866,25 @@ def listed_flaky(
     )
 
 
+@do
 def flaked(
     context: Context,
     *,
     junit: Path,
     reports: Iterable[tuple[str, Path]],
-) -> Result[Outcome, Malformed]:
+) -> Steps[Outcome, Malformed]:
     root = context.project
     listings = FrozenOrderedDict(
         (glob, decode_nextest_list(read(root, path=report.as_posix()) or ""))
         for glob, report in reports
     )
-    report = decode_xml(read(root, path=junit.as_posix()) or "")
-    if isinstance(report, Err):
-        return Err(report.error)
-    return flaky_run(
-        report.value,
-        listings=listings,
-        exceptions=exceptions_at(root),
+    report = yield from decode_xml(read(root, path=junit.as_posix()) or "")
+    return (
+        yield from flaky_run(
+            report,
+            listings=listings,
+            exceptions=exceptions_at(root),
+        )
     )
 
 
@@ -880,10 +896,11 @@ def junit_run(
 ) -> NextestRun | Verdict:
     if not junit.is_file():
         return NextestRun()
-    report = decode_xml(logged_text(str(junit)))
-    if isinstance(report, Err):
-        return undecoded(context, check=check, error=report.error)
-    return nextest_run(report.value)
+    match decode_xml(logged_text(str(junit))):
+        case Err(error):
+            return undecoded(context, check=check, error=error)
+        case report:
+            return nextest_run(report.value)
 
 
 def nextested(
@@ -917,8 +934,11 @@ def nextested(
     if status == NOT_STARTED:
         return NO_CARGO
     run = junit_run(context, check=check, junit=junit)
-    if isinstance(run, Verdict):
-        return run
+    match run:
+        case Verdict():
+            return run
+        case _:
+            pass
     if status:
         return Verdict(
             status=Failed(),
@@ -1118,13 +1138,14 @@ def scip_index(
     return scip.index(Path(context.logs, INDEX).read_bytes())
 
 
+@do
 def public_of(
     context: Context,
     *,
     metadata: CargoMetadata,
     built: Iterable[str],
     completed: RunCompletion,
-) -> Result[Outcome, Malformed]:
+) -> Steps[Outcome, Malformed]:
     root = context.project
     documents = FrozenOrderedDict(
         (name, next(iter(api.documents(metadata, packages=(name,))), None))
@@ -1139,41 +1160,31 @@ def public_of(
         for name, document in documents.items()
     )
     records = staged(partial(public_wanted, FrozenList(sources.values())))
-    index = scip_index(context)
-    if isinstance(index, Err):
-        return Err(index.error)
+    index = yield from scip_index(context)
     publics = FrozenOrderedDict(
         (name, read_public(source, records=records))
         for name, source in sources.items()
     )
-    libraries = collected(
+    libraries = yield from collected(
         Err(public.error)
         if isinstance(public, Err)
         else Ok((name, public.value))
         for name, public in publics.items()
     )
-    if isinstance(libraries, Err):
-        return Err(libraries.error)
     roots = package_roots(metadata)
-    placed = rooted_libraries(libraries.value, roots=roots)
-    if isinstance(placed, Err):
-        return Err(placed.error)
-    return Ok(
-        unused_public.run(
-            unused_public.workspace(
-                index.value,
-                roots=roots,
-                texts=texts(
-                    root,
-                    paths=(
-                        document.path.as_posix() for document in index.value
-                    ),
-                ),
+    placed = yield from rooted_libraries(libraries, roots=roots)
+    return unused_public.run(
+        unused_public.workspace(
+            index,
+            roots=roots,
+            texts=texts(
+                root,
+                paths=(document.path.as_posix() for document in index),
             ),
-            libraries=placed.value,
-            exceptions=exceptions_at(root),
-            completed=completed,
         ),
+        libraries=placed,
+        exceptions=exceptions_at(root),
+        completed=completed,
     )
 
 
@@ -1182,8 +1193,11 @@ def unused_public_items(context: Context) -> Verdict:
     if absent is not None:
         return absent
     metadata = metadata_of(context)
-    if isinstance(metadata, Err):
-        return undecoded(context, check=UNUSED_PUBLIC, error=metadata.error)
+    match metadata:
+        case Err(error):
+            return undecoded(context, check=UNUSED_PUBLIC, error=error)
+        case _:
+            pass
     libraries = unpublished_libraries(metadata.value)
     statuses = public_documents(context, libraries=libraries)
     log = log_of(context, name=UNUSED_PUBLIC)
@@ -1259,32 +1273,37 @@ def rule_check(
 def core_scan(
     context: Context, *, files: OrderedSequence[str]
 ) -> Scan | Verdict:
-    metadata = metadata_of(context)
-    if isinstance(metadata, Err):
-        return undecoded(context, check="rules", error=metadata.error)
-    libraries = core_crates.libraries(metadata.value)
-    return Scan(
-        config=Path(context.standards, RULES_CORE_CONFIG).as_posix(),
-        files=FrozenList(
-            map(PurePosixPath, core_crates.core_files(libraries, files=files))
-        ),
-        item_matching=ItemMatching.UNNAMED,
-    )
+    match metadata_of(context):
+        case Err(error):
+            return undecoded(context, check="rules", error=error)
+        case metadata:
+            libraries = core_crates.libraries(metadata.value)
+            return Scan(
+                config=Path(context.standards, RULES_CORE_CONFIG).as_posix(),
+                files=FrozenList(
+                    map(
+                        PurePosixPath,
+                        core_crates.core_files(libraries, files=files),
+                    )
+                ),
+                item_matching=ItemMatching.UNNAMED,
+            )
 
 
 def rule_scans(context: Context) -> FrozenList[Scan] | Verdict:
     files = FrozenList(written_in(context, language="rust"))
-    core = core_scan(context, files=files)
-    if isinstance(core, Verdict):
-        return core
-    return FrozenList((
-        Scan(
-            config=Path(context.standards, RULES_CONFIG).as_posix(),
-            files=FrozenList(map(PurePosixPath, files)),
-            item_matching=ItemMatching.NAMED,
-        ),
-        core,
-    ))
+    match core_scan(context, files=files):
+        case Verdict() as verdict:
+            return verdict
+        case core:
+            return FrozenList((
+                Scan(
+                    config=Path(context.standards, RULES_CONFIG).as_posix(),
+                    files=FrozenList(map(PurePosixPath, files)),
+                    item_matching=ItemMatching.NAMED,
+                ),
+                core,
+            ))
 
 
 def keyed_rules(check: Check, *, standards: str) -> Check:
@@ -1473,10 +1492,11 @@ def cargo_check(
 
 
 def workspace_packages(context: Context) -> Iterator[str]:
-    metadata = metadata_of(context)
-    if isinstance(metadata, Err):
-        return iter(())
-    return (package.name for package in workspace(metadata.value))
+    match metadata_of(context):
+        case Err():
+            return iter(())
+        case metadata:
+            return (package.name for package in workspace(metadata.value))
 
 
 GUIDED: Final = FrozenOrderedDict.of({

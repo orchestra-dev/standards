@@ -302,13 +302,11 @@ def outside_commit(*, root: Path | None, home: Path) -> str | None:
     if root is None:
         return None
     folder = str(home.resolve())
-    found = repository(folder)
-    if (
-        isinstance(found, Err)
-        or Path(top(found.value)).resolve() == root.resolve()
-    ):
-        return None
-    return resolved(folder, revision="HEAD")
+    match repository(folder):
+        case Ok(found) if Path(top(found)).resolve() != root.resolve():
+            return resolved(folder, revision="HEAD")
+        case _:
+            return None
 
 
 def pinned(
@@ -538,17 +536,19 @@ def executed(
     chosen: Chosen,
 ) -> Ran:
     started = host.clock()
-    result = attempted(host, context=context, check=check, chosen=chosen)
-    if isinstance(result, Err):
-        unreadable = result.error
-        return FinishedRun(
-            verdict=Verdict(status=Failed(reason=Reason(text=str(unreadable)))),
-            logged=Logged(
-                log=log_of(context, name=check.name),
-                seconds=host.clock() - started,
-            ),
-        )
-    return result.value
+    match attempted(host, context=context, check=check, chosen=chosen):
+        case Err(unreadable):
+            return FinishedRun(
+                verdict=Verdict(
+                    status=Failed(reason=Reason(text=str(unreadable)))
+                ),
+                logged=Logged(
+                    log=log_of(context, name=check.name),
+                    seconds=host.clock() - started,
+                ),
+            )
+        case found:
+            return found.value
 
 
 @catching(UnreadableError)
@@ -647,13 +647,14 @@ def budgeted(
     if budget <= 0:
         told = f"{UNMEASURED}: mutation run budget exhausted"
         return over(Logged(log=log, seconds=0), told=told, timing=Timing.NORMAL)
-    result = bounded_attempt(attempt, budget=budget)
-    if isinstance(result, Err):
-        seconds = session.host.clock() - started
-        logged = Logged(log=log, seconds=seconds)
-        told = over_budget(round(seconds), budget=ceil(budget), log=log)
-        return over(logged, told=told, timing=timing)
-    return result.value
+    match bounded_attempt(attempt, budget=budget):
+        case Err():
+            seconds = session.host.clock() - started
+            logged = Logged(log=log, seconds=seconds)
+            told = over_budget(round(seconds), budget=ceil(budget), log=log)
+            return over(logged, told=told, timing=timing)
+        case found:
+            return found.value
 
 
 def over(logged: Logged, *, told: str, timing: Timing) -> Ran:
@@ -731,12 +732,13 @@ def changed_test_state(
     ):
         message = "shipped test inputs changed during the run; fix: restore them and rerun"
         return replace(state, errors=state.errors + FrozenList((message,)))
-    if (
-        isinstance(reached.checking.units.grain, PerCase | PerTest)
-        and before.keys.session.files != fresh.keys.session.files
-    ):
-        return state
-    return None
+    match reached.checking.units.grain:
+        case PerCase() | PerTest() if (
+            before.keys.session.files != fresh.keys.session.files
+        ):
+            return state
+        case _:
+            return None
 
 
 def remembered(
@@ -746,13 +748,15 @@ def remembered(
     reached: Reached,
     ran: Ran,
 ) -> State:
-    library = state.library
-    repo = session.repo
+    library, repository_at_run = state.library, session.repo
     ran_units = FrozenList(
         scoped.keyed for scoped in reached.scopes if scoped.keyed is not None
     )
-    if library is None or isinstance(repo, Err) or not ran_units:
-        return state
+    match library, repository_at_run:
+        case Opened(), Ok(repo) if ran_units:
+            pass
+        case _:
+            return state
     if message := changed_inputs(
         session.run, expected=reached.checking.test_inputs
     ):
@@ -771,10 +775,13 @@ def remembered(
                 + FrozenList((unopened(session.run.project, failed=failed),)),
                 indexing=indexing,
             )
-    checkings = checkings_of(session, project=state.project)
     after = keyed(
         (reached.checking,),
-        growing=growing_of(session, library=fresh, checkings=checkings),
+        growing=growing_of(
+            session,
+            library=fresh,
+            checkings=checkings_of(session, project=state.project),
+        ),
     )
     refreshed_state = replace(state, library=fresh, indexing=indexing)
     if after.unknown:
@@ -785,25 +792,24 @@ def remembered(
         refreshed_state, reached=reached, before=library, fresh=fresh
     ):
         return changed
-    outcomes = observed(
-        Observing(
-            grain=reached.checking.units.grain,
-            verdict=ran.verdict,
-            ran=ran_units,
-            after=after.keyed.get(reached.checking.check, FrozenList()),
-        ),
-        keys=fresh.keys,
-        part=fresh.part,
-        observations=(
-            Observations.ALL
-            if status_name(declared_status(ran.verdict)) in PASSING
-            else Observations.FINDINGS
-        ),
-    )
     kept = observe(
-        outcomes,
+        observed(
+            Observing(
+                grain=reached.checking.units.grain,
+                verdict=ran.verdict,
+                ran=ran_units,
+                after=after.keyed.get(reached.checking.check, FrozenList()),
+            ),
+            keys=fresh.keys,
+            part=fresh.part,
+            observations=(
+                Observations.ALL
+                if status_name(declared_status(ran.verdict)) in PASSING
+                else Observations.FINDINGS
+            ),
+        ),
         keys=fresh.keys,
-        commit=resolved(top(repo.value), revision="HEAD") or "",
+        commit=resolved(top(repo), revision="HEAD") or "",
     )
     return replace(
         refreshed_state, written=FrozenList((*refreshed_state.written, *kept))
@@ -853,13 +859,15 @@ def concluded(
         recorded = catching(OSError)(measurements.write)(
             session.run, repo=session.repo, survivors=counts
         )
-        if isinstance(recorded, Err):
-            error = recorded.error
-            return replace(
-                told,
-                errors=told.errors
-                + FrozenList((f"mutation telemetry: {error}",)),
-            )
+        match recorded:
+            case Err(error):
+                return replace(
+                    told,
+                    errors=told.errors
+                    + FrozenList((f"mutation telemetry: {error}",)),
+                )
+            case _:
+                pass
     return remembered(session, state=told, reached=reached, ran=charged)
 
 
@@ -950,13 +958,17 @@ def budget_for(
     chosen: Chosen,
     jobs: int,
 ) -> int:
-    if isinstance(check.run, PerDefinition):
-        work = sum(
-            estimated_work(definition, name=check.name, lasted=state.lasted)
-            for definition in chosen.definitions
-        )
-        return max(MUTATION_BATCH_SECONDS, scaled_budget(work, jobs=jobs))
-    return budget_of(state.lasted.get(check.name), ceiling=session.host.ceiling)
+    match check.run:
+        case PerDefinition():
+            work = sum(
+                estimated_work(definition, name=check.name, lasted=state.lasted)
+                for definition in chosen.definitions
+            )
+            return max(MUTATION_BATCH_SECONDS, scaled_budget(work, jobs=jobs))
+        case _:
+            return budget_of(
+                state.lasted.get(check.name), ceiling=session.host.ceiling
+            )
 
 
 def duration_name(name: str, *, definition: Definition) -> str:
@@ -1006,15 +1018,17 @@ def rekeyed(session: Session, *, state: State, checking: Checking) -> State:
 
 def check_standings(state: State, *, check: Check) -> Iterator[Standing] | None:
     name = check_name(state.project.language, check=check.name)
-    if (
-        state.library is not None
-        and isinstance(check.run, PerDefinition)
-        and check.run.mutation_selection is MutationPrecision.EXACT
-    ):
-        return (
-            Standing(keyed=each, outcome=None)
-            for each in state.units.get(name, FrozenList())
-        )
+    if state.library is not None:
+        match check.run:
+            case PerDefinition() as run if (
+                run.mutation_selection is MutationPrecision.EXACT
+            ):
+                return (
+                    Standing(keyed=each, outcome=None)
+                    for each in state.units.get(name, FrozenList())
+                )
+            case _:
+                pass
     return standings_of(state, check=name)
 
 
@@ -1104,25 +1118,24 @@ def batch_checked(
             chosen=chosen,
         ),
     )
-    if (
-        isinstance(ran, TimedOutRun)
-        and deadline is not None
-        and len(scopes) > 1
-        and remaining > budget
-    ):
-        middle = len(scopes) // 2
-        first = batch_checked(
-            state,
-            FrozenList(scopes[:middle]),
-            session=session,
-            batching=batching,
-        )
-        return batch_checked(
-            first,
-            FrozenList(scopes[middle:]),
-            session=session,
-            batching=batching,
-        )
+    match ran:
+        case TimedOutRun() if deadline is not None:
+            if len(scopes) > 1 and remaining > budget:
+                middle = len(scopes) // 2
+                first = batch_checked(
+                    state,
+                    FrozenList(scopes[:middle]),
+                    session=session,
+                    batching=batching,
+                )
+                return batch_checked(
+                    first,
+                    FrozenList(scopes[middle:]),
+                    session=session,
+                    batching=batching,
+                )
+        case _:
+            pass
     reached = Reached(
         name=check.name,
         checking=batching.checking,
@@ -1149,11 +1162,15 @@ def mutation_timed(
     ran: Ran,
 ) -> State:
     verdict = ran.verdict
-    if (
-        ran.logged is None
-        or isinstance(ran, TimedOutRun)
-        or not chosen.definitions
-    ):
+    logged = ran.logged
+    if logged is None:
+        return state
+    match ran:
+        case TimedOutRun():
+            return state
+        case _:
+            pass
+    if not chosen.definitions:
         return state
     reported = verdict.duration_by_scope
     estimate = isinstance(verdict.status, Passed) and not (
@@ -1161,7 +1178,7 @@ def mutation_timed(
         and batching.check.run.mutation_selection is MutationPrecision.EXACT
     )
     total = sum(definition.lines() for definition in chosen.definitions)
-    elapsed = ran.logged.seconds * min(batching.jobs, len(chosen.definitions))
+    elapsed = logged.seconds * min(batching.jobs, len(chosen.definitions))
     measured = FrozenOrderedDict(
         (
             duration_name(batching.check.name, definition=definition),
@@ -1306,10 +1323,11 @@ class Sharing(Enum):
 def synced(
     remote: Remote, *, launch: Conclude, share: Sharing = Sharing.ALLOWED
 ) -> int:
-    found = repository(remote.folder)
-    if isinstance(found, Err):
-        return launch(unfetched=None)
-    repo = found.value
+    match repository(remote.folder):
+        case Err():
+            return launch(unfetched=None)
+        case found:
+            repo = found.value
     failed = notes.notes_fetched(repo, environment=remote.environment)
     complained(remote.tell, failed=failed)
     status = launch(unfetched=failed)

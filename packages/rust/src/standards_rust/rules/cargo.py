@@ -398,13 +398,13 @@ def detailed(
     *,
     records: Records,
 ) -> Iterator[Result[Artifact | CompilerMessage, Malformed]]:
-    record = decoded(records, schema=CARGO_RECORD, source=line)
-    if isinstance(record, Err):
-        return
-    if record.value.reason == "compiler-artifact":
-        yield decoded(records, schema=ARTIFACT, source=line)
-    elif record.value.reason == "compiler-message":
-        yield decoded(records, schema=COMPILER_MESSAGE, source=line)
+    match decoded(records, schema=CARGO_RECORD, source=line):
+        case Ok(value=record) if record.reason == "compiler-artifact":
+            yield decoded(records, schema=ARTIFACT, source=line)
+        case Ok(value=record) if record.reason == "compiler-message":
+            yield decoded(records, schema=COMPILER_MESSAGE, source=line)
+        case _:
+            return
 
 
 def owner(file: str, *, packages: Iterable[Package]) -> Package | None:

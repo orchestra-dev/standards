@@ -1,6 +1,7 @@
 import re
 from dataclasses import asdict
 from enum import StrEnum, auto
+from functools import partial
 from json import dumps
 from pathlib import PurePosixPath
 from typing import Final, Literal, assert_never, final
@@ -220,11 +221,12 @@ def package_at(
     folder: str,
 ) -> Result[Package | Unknown, Malformed]:
     path = manifest(folder)
-    loaded = load_package_json(manifests.get(path), path=path)
-    if isinstance(loaded, Err):
-        return Err(loaded.error)
-    data = loaded.value
-    value = data.layer
+    match loaded := load_package_json(manifests.get(path), path=path):
+        case Err(error):
+            return Err(error)
+        case _:
+            data = loaded.value
+            value = data.layer
     layer = named_layer(value) if value is not None else UNDECLARED
     if layer is None:
         return Ok(Unknown(folder=folder, written=dumps(value)))
@@ -244,7 +246,7 @@ def placed(
     manifests: Manifests,
 ) -> Result[Placed, Malformed]:
     paths = FrozenOrderedSet(manifests)
-    found = collected(
+    match found := collected(
         Ok((file, at.value))
         if isinstance(
             at := package_at(
@@ -255,10 +257,11 @@ def placed(
         )
         else Err(at.error)
         for file in files
-    )
-    if isinstance(found, Err):
-        return Err(found.error)
-    located = found.value
+    ):
+        case Err(error):
+            return Err(error)
+        case _:
+            located = found.value
     return Ok(
         Placed(
             placements=FrozenList(
@@ -329,9 +332,7 @@ def run(
     listing_kind: LayerListing,
 ) -> Result[Outcome, Malformed]:
     located = placed(files, manifests=manifests)
-    if isinstance(located, Err):
-        return Err(located.error)
-    return Ok(placed_listing(located.value, listing_kind=listing_kind))
+    return located >> partial(placed_listing, listing_kind=listing_kind)
 
 
 def placed_listing(found: Placed, *, listing_kind: LayerListing) -> Outcome:

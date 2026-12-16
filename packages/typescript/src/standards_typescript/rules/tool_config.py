@@ -152,12 +152,13 @@ def oxlint_config(
         + ' reportUnusedDisableDirectives: "error" },\n'
     )
     applied = replace(exceptions, entries=FrozenList()) if audit else exceptions
-    found = layering.placed(setup.scripts(), manifests=read.manifests)
-    if isinstance(found, Err):
-        return Err(found.error)
-    placed = found.value
-    if issues := FrozenList(layering.layer_issues(placed.unknown)):
-        return Ok(Outcome(lines=issues, status=1))
+    match found := layering.placed(setup.scripts(), manifests=read.manifests):
+        case Err(error):
+            return Err(error)
+        case _:
+            placed = found.value
+            if issues := FrozenList(layering.layer_issues(placed.unknown)):
+                return Ok(Outcome(lines=issues, status=1))
     overrides = layering.shell_overrides(placed.placements) + "".join(
         oxlint_override(entry) for entry in applied.entries
     )
@@ -253,9 +254,11 @@ def mutation_exclusions(
             for path, source in layer_maps.items()
         ),
     )
-    if isinstance(outer, Err):
-        return Err(outer.error)
-    return Ok(FrozenList(f"!{file}" for files in outer.value for file in files))
+
+    def exclusions(groups: Iterable[Iterable[str]]) -> FrozenList[str]:
+        return FrozenList(f"!{file}" for files in groups for file in files)
+
+    return outer >> exclusions
 
 
 STRYKER_JS_CONFIG: Final = "node_modules/.cache/standards/stryker.config.mjs"
@@ -360,7 +363,7 @@ def stryker_config(
     *,
     report: str,
 ) -> Result[Outcome, Malformed]:
-    excluded = mutation_exclusions(setup.layer_maps)
-    if isinstance(excluded, Err):
-        return Err(excluded.error)
-    return Ok(stryker_wrapper(setup, excluded=excluded.value, report=report))
+    def wrapped(excluded: Iterable[str]) -> Outcome:
+        return stryker_wrapper(setup, excluded=excluded, report=report)
+
+    return mutation_exclusions(setup.layer_maps) >> wrapped

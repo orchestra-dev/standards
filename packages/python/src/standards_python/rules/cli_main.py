@@ -25,7 +25,7 @@ from std.collections import (
     FrozenOrderedSet,
     OrderedSet,
 )
-from std.result import Err
+from std.result import Err, Ok
 lazy from checks.base.exceptions import Exceptions
 lazy from checks.base.modules import ModuleName
 lazy from checks.base.values import Outcome
@@ -152,13 +152,15 @@ def source_findings(
             parsed.value if not isinstance(parsed, Err) else None,
             shell=shell,
         )
-    if isinstance(parsed, Err):
-        return iter(())
-    return (
-        refusal("A main guard belongs in __main__.py", line=node.lineno)
-        for node in walk(parsed.value)
-        if isinstance(node, If) and main_guard(node)
-    )
+    match parsed:
+        case Ok(tree):
+            return (
+                refusal("A main guard belongs in __main__.py", line=node.lineno)
+                for node in walk(tree)
+                if isinstance(node, If) and main_guard(node)
+            )
+        case _:
+            return iter(())
 
 
 def script_target(target: str) -> bool:

@@ -1,3 +1,4 @@
+from datetime import date, datetime, time
 from pathlib import PurePosixPath
 from typing import Final, Literal, NewType, NotRequired, TypedDict
 lazy from collections.abc import Iterable, Iterator
@@ -9,7 +10,7 @@ from checks.runtime import schemas
 from pydantic import with_config
 from std.codec import as_type, json, toml
 from std.collections import FrozenList, FrozenOrderedDict, OrderedMapping
-from std.result import Err, Ok, Result, collected
+from std.result import Ok, Result, Steps, collected, do
 from std.schema import Malformed
 lazy from checks.runtime.schemas import Decode, Decoders
 
@@ -226,12 +227,14 @@ ManifestDocument: Final = TypedDict(
 
 
 def lint_setting(lint: Lint) -> LintSetting:
-    if isinstance(lint, str):
-        return LintSetting(level=lint)
-    return LintSetting(
-        level=lint.get("level"),
-        priority=lint.get("priority", 0),
-    )
+    match lint:
+        case str():
+            return LintSetting(level=lint)
+        case _:
+            return LintSetting(
+                level=lint.get("level"),
+                priority=lint.get("priority", 0),
+            )
 
 
 def lint_section(
@@ -253,13 +256,17 @@ def lints_table(fields: LintsFields) -> CargoLints:
 
 
 def dependency(spec: str | DependencySpec) -> Dependency:
-    if isinstance(spec, str):
-        return LocalDependency()
-    path = spec.get("path")
-    variant = (
-        WorkspaceDependency if spec.get("workspace", False) else LocalDependency
-    )
-    return variant(path=PurePosixPath(path) if path else None)
+    match spec:
+        case str():
+            return LocalDependency()
+        case _:
+            path = spec.get("path")
+            variant = (
+                WorkspaceDependency
+                if spec.get("workspace", False)
+                else LocalDependency
+            )
+            return variant(path=PurePosixPath(path) if path else None)
 
 
 def dependency_table(
@@ -613,22 +620,24 @@ def trait_bound(found: BoundPayload) -> Effect:
 def effects(
     node: json.Value | FrozenJsonValue,
 ) -> Iterator[Result[Effect, Malformed]]:
-    if isinstance(node, list | tuple | FrozenList):
-        for value in node:
-            yield from effects(value)
-    if not isinstance(node, dict | FrozenOrderedDict):
-        return
     match node:
-        case {"dyn_trait": payload}:
-            yield as_type[ObjectPayload](payload) >> trait_object
-        case {"function_pointer": _}:
-            yield Ok(FunctionPointer())
-        case fields:
-            if "trait_bound" in fields:
-                bound = fields.get("trait_bound")
-                yield as_type[BoundPayload](bound) >> trait_bound
-            for value in fields.values():
+        case list() | tuple() | FrozenList():
+            for value in node:
                 yield from effects(value)
+        case dict() | FrozenOrderedDict():
+            match node:
+                case {"dyn_trait": payload}:
+                    yield as_type[ObjectPayload](payload) >> trait_object
+                case {"function_pointer": _}:
+                    yield Ok(FunctionPointer())
+                case fields:
+                    if "trait_bound" in fields:
+                        bound = fields.get("trait_bound")
+                        yield as_type[BoundPayload](bound) >> trait_bound
+                    for value in fields.values():
+                        yield from effects(value)
+        case _:
+            return
 
 
 def item_parts(inner: RustdocInner) -> Iterator[json.Value]:
@@ -676,21 +685,20 @@ def is_async(inner: RustdocInner) -> bool:
     return header.get("is_async", False)
 
 
+@do
 def documented_item(
     key: str,
     *,
     item: RustdocItem,
-) -> Result[tuple[ItemId, DocumentedItem], Malformed]:
+) -> Steps[tuple[ItemId, DocumentedItem], Malformed]:
     inner = item.get("inner")
-    found = collected(
+    found = yield from collected(
         effect for part in item_parts(inner) for effect in effects(part)
     )
-    if isinstance(found, Err):
-        return Err(found.error)
     span = item.get("span") or RustdocSpan()
     line = next(iter(span.get("begin", ())), None)
     variant = AsyncItem if is_async(inner) else SynchronousItem
-    return Ok((
+    return (
         ItemId(text=key),
         DocumentedItem(
             crate_id=item.get("crate_id"),
@@ -703,10 +711,10 @@ def documented_item(
                 line=line
                 if isinstance(line, int) and not isinstance(line, bool)
                 else 0,
-                effects=found.value,
+                effects=found,
             ),
         ),
-    ))
+    )
 
 
 def item_path(entry: RustdocPath) -> RustPath:
@@ -717,23 +725,20 @@ def item_path(entry: RustdocPath) -> RustPath:
     )
 
 
+@do
 def rustdoc_document(
     payload: RustdocPayload,
-) -> Result[RustdocDocument, Malformed]:
-    items = collected(
+) -> Steps[RustdocDocument, Malformed]:
+    items = yield from collected(
         documented_item(key, item=item)
         for key, item in payload.get("index").items()
     )
-    if isinstance(items, Err):
-        return Err(items.error)
-    return Ok(
-        RustdocDocument(
-            index=FrozenOrderedDict(items.value),
-            paths=FrozenOrderedDict(
-                (ItemId(text=identifier), path)
-                for identifier, entry in payload.get("paths").items()
-                if (path := item_path(entry)).segments
-            ),
+    return RustdocDocument(
+        index=FrozenOrderedDict(items),
+        paths=FrozenOrderedDict(
+            (ItemId(text=identifier), path)
+            for identifier, entry in payload.get("paths").items()
+            if (path := item_path(entry)).segments
         ),
     )
 
@@ -1079,26 +1084,41 @@ _: Final = (
 
 
 def clippy_ban(setting: BanSetting) -> ClippyBan:
-    if isinstance(setting, str):
-        return ClippyBan(path=rust_path(setting), options=FrozenOrderedDict())
-    return ClippyBan(
-        path=rust_path(setting.get("path")),
-        options=FrozenOrderedDict(
-            (key, option) for key, option in setting.items() if key != "path"
-        ),
-    )
+    match setting:
+        case str():
+            return ClippyBan(
+                path=rust_path(setting), options=FrozenOrderedDict()
+            )
+        case _:
+            return ClippyBan(
+                path=rust_path(setting.get("path")),
+                options=FrozenOrderedDict(
+                    (key, option)
+                    for key, option in setting.items()
+                    if key != "path"
+                ),
+            )
 
 
 def frozen_setting(
     value: FrozenTomlValue | FrozenList[BanSetting] | BanOptions,
 ) -> FrozenTomlValue:
-    if isinstance(value, dict):
-        return FrozenOrderedDict.of(value)
     match value:
         case FrozenList():
             return FrozenList(map(frozen_setting, value))
-        case _:
+        case (
+            bool()
+            | int()
+            | float()
+            | str()
+            | datetime()
+            | date()
+            | time()
+            | FrozenOrderedDict()
+        ):
             return value
+        case _:
+            return FrozenOrderedDict.of(value)
 
 
 def clippy_config(document: ClippyDocument) -> ClippyConfig:

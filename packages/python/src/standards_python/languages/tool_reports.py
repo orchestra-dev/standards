@@ -4,8 +4,8 @@ lazy from collections.abc import Iterator
 
 from checks.base.values import Finding, relative
 from std.codec import as_type, json
-from std.collections import FrozenList, FrozenOrderedSet
-from std.result import Err, Ok, Result
+from std.collections import FrozenList, FrozenOrderedSet, OrderedSequence
+from std.result import Result
 from std.schema import Malformed
 
 from standards_python.rules.tool_output import RuffViolation
@@ -63,12 +63,12 @@ def ruff_violations(
     *,
     root: str,
 ) -> Result[FrozenList[RuffViolation], Malformed]:
-    decoded = json.decode(report) >> as_type[FrozenList[RuffFinding]]
-    if isinstance(decoded, Err):
-        return Err(decoded.error)
-    return Ok(
-        FrozenList(ruff_violation(root, found=item) for item in decoded.value),
-    )
+    def violations(
+        items: OrderedSequence[RuffFinding],
+    ) -> FrozenList[RuffViolation]:
+        return FrozenList(ruff_violation(root, found=item) for item in items)
+
+    return json.decode(report) >> as_type[FrozenList[RuffFinding]] >> violations
 
 
 def ruff_scanned(listing: str, *, root: str) -> Iterator[PurePosixPath]:
@@ -98,13 +98,11 @@ def type_findings(
     *,
     root: str,
 ) -> Result[FrozenList[Finding], Malformed]:
-    decoded = json.decode(report) >> as_type[TypeReport]
-    if isinstance(decoded, Err):
-        return Err(decoded.error)
-    return Ok(
-        FrozenList(
+    def findings(decoded: TypeReport) -> FrozenList[Finding]:
+        return FrozenList(
             diagnosed(root, found=item)
-            for item in decoded.value.get("generalDiagnostics")
+            for item in decoded.get("generalDiagnostics")
             if item.get("severity") in REPORTED
-        ),
-    )
+        )
+
+    return json.decode(report) >> as_type[TypeReport] >> findings

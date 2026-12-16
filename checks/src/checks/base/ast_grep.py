@@ -1,4 +1,5 @@
 from dataclasses import field, replace
+from functools import partial
 from pathlib import PurePosixPath
 from typing import Final, final
 lazy from collections.abc import Iterable, Iterator
@@ -11,7 +12,7 @@ from std.collections import (
     tally,
 )
 from std.record import record
-from std.result import Err, Ok, Result, collected
+from std.result import Result, Steps, collected, do
 from std.schema import Malformed
 lazy from std.collections import OrderedCollection
 
@@ -322,32 +323,28 @@ def at_threshold(found: OrderedCollection[Match]) -> FrozenList[Match]:
     )
 
 
+@do
 def named(
     report: str,
     *,
     items: str,
     records: Records,
-) -> Result[FrozenList[Match], Malformed]:
-    listed = items_of(items, records=records)
-    if isinstance(listed, Err):
-        return Err(listed.error)
-    return located(report, items=listed.value, records=records)
+) -> Steps[FrozenList[Match], Malformed]:
+    listed = yield from items_of(items, records=records)
+    return (yield from located(report, items=listed, records=records))
 
 
+@do
 def located(
     report: str,
     *,
     items: Iterable[Item],
     records: Records,
-) -> Result[FrozenList[Match], Malformed]:
-    matched = parsed(report, records=records)
-    if isinstance(matched, Err):
-        return matched
-    return Ok(
-        FrozenList(
-            replace(match, item=item_name(match, items=items))
-            for match in at_threshold(matched.value)
-        ),
+) -> Steps[FrozenList[Match], Malformed]:
+    matches = yield from parsed(report, records=records)
+    return FrozenList(
+        replace(match, item=item_name(match, items=items))
+        for match in at_threshold(matches)
     )
 
 
@@ -357,10 +354,9 @@ def run(
     exceptions: Exceptions,
     records: Records,
 ) -> Result[Outcome, Malformed]:
-    matched = named(scanned.report, items=scanned.items, records=records)
-    if isinstance(matched, Err):
-        return Err(matched.error)
-    return Ok(judged(matched.value, scanned=scanned, exceptions=exceptions))
+    return named(
+        scanned.report, items=scanned.items, records=records
+    ) >> partial(judged, scanned=scanned, exceptions=exceptions)
 
 
 def judged(

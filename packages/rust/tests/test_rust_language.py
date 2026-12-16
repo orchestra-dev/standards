@@ -155,9 +155,13 @@ def finished(
     out: str = "",
     err: str = "",
 ) -> Finished:
-    if isinstance(invocation.streams, MergedStreams):
-        return Finished(status=status, stdout=(out + err).encode())
-    return Finished(status=status, stdout=out.encode(), stderr=err.encode())
+    match invocation.streams:
+        case MergedStreams():
+            return Finished(status=status, stdout=(out + err).encode())
+        case _:
+            return Finished(
+                status=status, stdout=out.encode(), stderr=err.encode()
+            )
 
 
 def junit_path(words: OrderedSequence[str]) -> Path:

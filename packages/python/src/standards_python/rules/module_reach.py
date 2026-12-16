@@ -181,10 +181,15 @@ def reaches(
 
 
 def import_prefixes(node: AST) -> Iterator[str]:
-    if isinstance(node, Import):
-        yield from (
-            prefix for alias in node.names for prefix in prefixes(alias.name)
-        )
+    match node:
+        case Import():
+            yield from (
+                prefix
+                for alias in node.names
+                for prefix in prefixes(alias.name)
+            )
+        case _:
+            pass
 
 
 def module_findings(

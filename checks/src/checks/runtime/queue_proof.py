@@ -97,10 +97,11 @@ def candidate(
     inputs: OrderedSequence[Input],
     mode: ProofMode,
 ) -> Proof | None:
-    opened = repository(shell.folder)
-    if isinstance(opened, Err):
-        return None
-    repo = opened.value
+    match repository(shell.folder):
+        case Err():
+            return None
+        case opened:
+            repo = opened.value
     head = checked_commit(shell, repo=repo)
     if head is None:
         return None

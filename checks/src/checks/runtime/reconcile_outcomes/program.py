@@ -128,10 +128,13 @@ def plan_main(path: Path, *, revision: str) -> None:
 def historical_project(worktree: Path, *, project: Path, source: Path) -> Path:
     current = repository(str(project))
     checkout = repository(str(source))
-    if isinstance(current, Ok) and isinstance(checkout, Ok):
-        root = Path(top(current.value)).resolve()
-        if Path(top(checkout.value)).resolve() == root:
-            return worktree / source.relative_to(root) / "checks"
+    match current, checkout:
+        case Ok(current_repo), Ok(checkout_repo):
+            root = Path(top(current_repo)).resolve()
+            if Path(top(checkout_repo)).resolve() == root:
+                return worktree / source.relative_to(root) / "checks"
+        case _:
+            pass
     return source / "checks"
 
 
@@ -194,8 +197,11 @@ def merged_pulls(
     pulls: OrderedSequence[tuple[int, ClosedPull]],
 ) -> OrderedSequence[tuple[int, MergedPull]]:
     for number, pull in pulls:
-        if isinstance(pull, UnmergedPull):
-            librarian("retire", str(number))
+        match pull:
+            case UnmergedPull():
+                librarian("retire", str(number))
+            case _:
+                pass
     return FrozenList(
         (number, pull) for number, pull in pulls if isinstance(pull, MergedPull)
     )

@@ -14,7 +14,7 @@ from std.collections import (
     OrderedSet,
 )
 from std.record import stateful
-from std.result import Err, Ok, Result
+from std.result import Ok, Result, Steps, do
 from std.schema import Malformed
 lazy from checks.base.markup import XmlElement
 lazy from checks.base.schema import Records
@@ -155,20 +155,19 @@ def unbuilt(
     )
 
 
+@do
 def analysed(
     check: str,
     *,
     evidence: Evidence,
     packages: OrderedSequence[Package],
     root: str,
-) -> Result[FrozenOrderedSet[str] | None, Malformed]:
-    records = cargo_records(evidence.built, records=evidence.records)
-    if isinstance(records, Err):
-        return Err(records.error)
+) -> Steps[FrozenOrderedSet[str] | None, Malformed]:
+    records = yield from cargo_records(evidence.built, records=evidence.records)
     findings = evidence.findings if check in ANALYSES else FrozenList()
     paths = found_paths(findings) if findings is not None else None
     match (
-        owning(failed_targets(records.value), root=root, packages=packages),
+        owning(failed_targets(records), root=root, packages=packages),
         owning(paths, root=root, packages=packages)
         if paths is not None
         else None,
@@ -177,10 +176,10 @@ def analysed(
             broken = FrozenOrderedSet(evidence.undocumented) | built
             failing = dependents(broken, packages=packages) | found
         case _:
-            return Ok(None)
+            return None
     if check not in REACHED_ONLY_WHERE_BUILT:
-        return Ok(failing)
-    return Ok(failing | unbuilt(records.value, packages=packages, root=root))
+        return failing
+    return failing | unbuilt(records, packages=packages, root=root)
 
 
 def owning(
@@ -262,6 +261,7 @@ def analysis_findings(
     return checked.findings if finished else None
 
 
+@do
 def passed(
     check: str,
     *,
@@ -269,13 +269,12 @@ def passed(
     evidence: Evidence,
     selected: OrderedSequence[str],
     metadata: CargoMetadata,
-) -> Result[FrozenList[str], Malformed]:
+) -> Steps[FrozenList[str], Malformed]:
     if status == "0":
-        return Ok(FrozenList(selected))
-    failing = failed_or_unreached(check, evidence=evidence, metadata=metadata)
-    if isinstance(failing, Err):
-        return Err(failing.error)
-    failed = failing.value
+        return FrozenList(selected)
+    failed = yield from failed_or_unreached(
+        check, evidence=evidence, metadata=metadata
+    )
     if failed is None or not any(name in failed for name in selected):
-        return Ok(FrozenList())
-    return Ok(FrozenList(name for name in selected if name not in failed))
+        return FrozenList()
+    return FrozenList(name for name in selected if name not in failed)

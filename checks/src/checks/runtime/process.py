@@ -76,21 +76,21 @@ def completed_process(
 
 def spawned(invocation: Invocation, *, stdout: IO[bytes] | int) -> Finished:
     merged = isinstance(invocation.streams, MergedStreams)
-    result = completed_process(invocation, stdout=stdout)
-    if isinstance(result, Err):
-        error = result.error
-        told = f"{error}\n".encode()
-        return (
-            Finished(status=NOT_STARTED, stdout=told)
-            if merged
-            else Finished(status=NOT_STARTED, stderr=told)
-        )
-    done = result.value
-    return Finished(
-        status=done.returncode,
-        stdout=done.stdout or b"",
-        stderr=done.stderr or b"",
-    )
+    match completed_process(invocation, stdout=stdout):
+        case Err(error):
+            told = f"{error}\n".encode()
+            return (
+                Finished(status=NOT_STARTED, stdout=told)
+                if merged
+                else Finished(status=NOT_STARTED, stderr=told)
+            )
+        case finished:
+            done = finished.value
+            return Finished(
+                status=done.returncode,
+                stdout=done.stdout or b"",
+                stderr=done.stderr or b"",
+            )
 
 
 def located(lookup: ProgramLookup) -> str | None:

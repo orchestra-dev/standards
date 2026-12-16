@@ -6,7 +6,7 @@ lazy from collections.abc import Iterable, Iterator
 
 from std.collections import FrozenList, FrozenOrderedDict
 from std.record import record
-from std.result import Err, Ok, Result, collected
+from std.result import Ok, Steps, collected, do
 from std.schema import Malformed
 lazy from std.collections import OrderedMapping
 
@@ -134,22 +134,20 @@ def stale(
     )
 
 
+@do
 def run(
     errors: str,
     *,
     files: OrderedMapping[str, str],
     exceptions: Exceptions,
     records: Records,
-) -> Result[Outcome, Malformed]:
-    found = collected(
+) -> Steps[Outcome, Malformed]:
+    parsed = yield from collected(
         FrozenList(
             decoded(records, schema=ACTIONLINT_ERROR, source=line)
             for line in reported_lines(errors)
         ),
     )
-    if isinstance(found, Err):
-        return Err(found.error)
-    parsed = found.value
     steps = step_findings(files, records=records)
     kept = FrozenList(
         error
@@ -170,27 +168,25 @@ def run(
         *(step.line for step in unexcepted),
         *map(issue_line, stale(exceptions, errors=parsed, steps=steps)),
     ))
-    return Ok(
-        replace(
-            summarized(lines),
-            findings=FrozenList((
-                *(
-                    values.Finding(
-                        rule=rule_of(error),
-                        message=error.message,
-                        path=PurePosixPath(error.filepath),
-                        line=error.line,
-                    )
-                    for error in kept
-                ),
-                *(
-                    values.Finding(
-                        rule=step.rule,
-                        message=step.line.removeprefix(f"{step.path}: "),
-                        path=PurePosixPath(str(step.path)),
-                    )
-                    for step in unexcepted
-                ),
-            )),
-        ),
+    return replace(
+        summarized(lines),
+        findings=FrozenList((
+            *(
+                values.Finding(
+                    rule=rule_of(error),
+                    message=error.message,
+                    path=PurePosixPath(error.filepath),
+                    line=error.line,
+                )
+                for error in kept
+            ),
+            *(
+                values.Finding(
+                    rule=step.rule,
+                    message=step.line.removeprefix(f"{step.path}: "),
+                    path=PurePosixPath(str(step.path)),
+                )
+                for step in unexcepted
+            ),
+        )),
     )

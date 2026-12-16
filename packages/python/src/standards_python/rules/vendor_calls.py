@@ -161,8 +161,11 @@ def body_protection(
 def unguarded_calls(
     node: AST, *, protection: CallProtection, bindings: Bindings
 ) -> Iterator[Call]:
-    if isinstance(node, Call) and protection is CallProtection.UNGUARDED:
-        yield node
+    match node:
+        case Call() if protection is CallProtection.UNGUARDED:
+            yield node
+        case _:
+            pass
     scoped = (
         scoped_bindings(node, outer=bindings)
         if isinstance(node, (Module, *LEXICAL_SCOPES))

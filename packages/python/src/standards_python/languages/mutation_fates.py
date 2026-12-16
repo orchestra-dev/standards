@@ -29,10 +29,10 @@ from std.collections import (
     OrderedSet,
 )
 from std.consumers import collect, fold
-from std.effect import catching, effect, threaded
+from std.effect import catching, effect, settled, threaded
 from std.files import read_bytes, write_bytes
 from std.record import record, stateful
-from std.result import Err, Ok, Result, collected, raised, value
+from std.result import Ok, Result, Steps, collected, do, raised, value
 from std.runtime import run
 from std.stream import streamed
 lazy from checks.base.git_index import Snapshot
@@ -139,13 +139,12 @@ class ModuleChanges:
 
 
 @lru_cache(maxsize=REPORT_CACHE_SIZE)
-def decoded_changes(path: str, text: str) -> Result[ModuleChanges, Malformed]:
-    loaded = (
+@do
+def decoded_changes(path: str, text: str) -> Steps[ModuleChanges, Malformed]:
+    changes = yield from (
         json.decode(text) >> as_type[FrozenOrderedDict[str, MutationChange]]
     )
-    if isinstance(loaded, Err):
-        return Err(loaded.error)
-    return Ok(ModuleChanges(path=PurePosixPath(path), by_key=loaded.value))
+    return ModuleChanges(path=PurePosixPath(path), by_key=changes)
 
 
 def module_changes(
@@ -154,13 +153,15 @@ def module_changes(
     FrozenOrderedDict[PurePosixPath, FrozenOrderedDict[str, MutationChange]],
     Malformed,
 ]:
+    def by_path(
+        loaded: OrderedSequence[ModuleChanges],
+    ) -> FrozenOrderedDict[
+        PurePosixPath, FrozenOrderedDict[str, MutationChange]
+    ]:
+        return FrozenOrderedDict((each.path, each.by_key) for each in loaded)
+
     changes = texts(project, paths=map(mutant_changes, modules))
-    loaded = collected(starmap(decoded_changes, changes.items()))
-    if isinstance(loaded, Err):
-        return Err(loaded.error)
-    return Ok(
-        FrozenOrderedDict((each.path, each.by_key) for each in loaded.value)
-    )
+    return collected(starmap(decoded_changes, changes.items())) >> by_path
 
 
 def mutations_prepared(project: str) -> bool:
@@ -174,17 +175,15 @@ class MutmutMetadataPayload(TypedDict, extra_items=json.Value):
 
 @lru_cache(maxsize=REPORT_CACHE_SIZE)
 def decoded_metadata(text: str) -> Result[MutmutMetadata, Malformed]:
-    loaded = json.decode(text) >> as_type[MutmutMetadataPayload]
-    if isinstance(loaded, Err):
-        return Err(loaded.error)
-    return Ok(
-        MutmutMetadata(
-            exit_code_by_key=loaded.value.get("exit_code_by_key"),
-            durations_by_key=loaded.value.get(
+    def metadata(loaded: MutmutMetadataPayload) -> MutmutMetadata:
+        return MutmutMetadata(
+            exit_code_by_key=loaded.get("exit_code_by_key"),
+            durations_by_key=loaded.get(
                 "durations_by_key", FrozenOrderedDict[str, float]()
             ),
         )
-    )
+
+    return json.decode(text) >> as_type[MutmutMetadataPayload] >> metadata
 
 
 def module_metadata(
@@ -272,6 +271,7 @@ class CoverageMembership:
     recorded: EffectiveCoverage | None = None
 
 
+@do
 def mutation_work(
     project: str,
     *,
@@ -279,18 +279,14 @@ def mutation_work(
     plan_mutations: PlanMutations,
     coverage: CoverageMembership,
     execution: str = "",
-) -> Result[MutationWork, Malformed]:
+) -> Steps[MutationWork, Malformed]:
     selected = FrozenList(definitions)
     modules = FrozenList(
         FrozenOrderedSet(each.path.as_posix() for each in selected)
     )
-    changes = module_changes(project, modules=modules)
-    if isinstance(changes, Err):
-        return Err(changes.error)
+    changes = yield from module_changes(project, modules=modules)
     metadata = module_metadata(project, modules=modules)
-    ordered = collected(metadata.values())
-    if isinstance(ordered, Err):
-        return Err(ordered.error)
+    _ = yield from collected(metadata.values())
     known = FrozenList(
         (each, found.value)
         for each in selected
@@ -309,7 +305,7 @@ def mutation_work(
         for each in selected
         for candidate in mutation_candidates(
             each,
-            changes=changes.value.get(
+            changes=changes.get(
                 PurePosixPath(mutant_changes(each.path.as_posix())),
                 FrozenOrderedDict(),
             ),
@@ -330,20 +326,16 @@ def mutation_work(
             else ImmediateKeying(),
         )
     )
-    return Ok(
-        MutationWork(
-            candidates=candidates,
-            plan=plan,
-            selected=FrozenList(
-                key for key in identified if key not in plan.kept
-            ),
-            coverage_provider=CoverageProvider.EXTERNAL
-            if external
-            else CoverageProvider.MUTMUT,
-            membership=MembershipStatus.VERIFIED
-            if membership is not None
-            else MembershipStatus.PENDING,
-        )
+    return MutationWork(
+        candidates=candidates,
+        plan=plan,
+        selected=FrozenList(key for key in identified if key not in plan.kept),
+        coverage_provider=CoverageProvider.EXTERNAL
+        if external
+        else CoverageProvider.MUTMUT,
+        membership=MembershipStatus.VERIFIED
+        if membership is not None
+        else MembershipStatus.PENDING,
     )
 
 
@@ -454,9 +446,13 @@ def measured_scope(
     work: MutationWork | None,
 ) -> int | None:
     report = run.metadata.get(mutant_metadata(score.definition.path.as_posix()))
-    if not score.passes() or not isinstance(report, Ok):
+    if not score.passes():
         return None
-    data = report.value
+    match report:
+        case Ok(data):
+            pass
+        case _:
+            return None
     keys = FrozenList(
         key
         for key in relevant_mutants(score.definition, data=data)
@@ -556,10 +552,28 @@ async def filtered_source(
     path = Path(project, source)
     meta = path.with_name(f"{path.name}.meta")
     raw = source_text(raised(await read_bytes(meta)))
-    loaded = json.decode(raw) >> as_type[MutantMeta]
-    if isinstance(loaded, Err):
-        return Err(loaded.error)
-    metadata = loaded.value
+    metadata = json.decode(raw) >> as_type[MutantMeta]
+    return await (
+        settled(metadata)
+        >> partial(
+            filter_codes_in,
+            source=source,
+            path=path,
+            meta=meta,
+            findings=findings,
+        )
+    )
+
+
+@effect
+async def filter_codes_in(
+    metadata: MutantMeta,
+    *,
+    source: str,
+    path: Path,
+    meta: Path,
+    findings: Iterable[Finding],
+) -> Result[MutantFilterCounts, Malformed]:
     original = metadata.get("exit_code_by_key", FrozenOrderedDict())
     found = source_filtered(
         source_text(raised(await read_bytes(path))),

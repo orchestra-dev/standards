@@ -10,7 +10,7 @@ from std.collections import (
     OrderedSet,
 )
 from std.record import record
-from std.result import Err, Ok, Result
+from std.result import Ok, Steps, do
 from std.schema import Malformed
 
 from standards_rust.rules.rust_paths import RustPath
@@ -164,13 +164,14 @@ def crate_wanted(source: str | None, *, records: Records) -> FrozenList[Wanted]:
     if source is None:
         return FrozenList()
     envelope = Wanted(schema=RUSTDOC_ENVELOPE, text=source)
-    version = decoded(records, schema=RUSTDOC_ENVELOPE, source=source)
-    if (
-        not isinstance(version, Ok)
-        or version.value.format_version not in FORMATS
-    ):
-        return FrozenList((envelope,))
-    return FrozenList((envelope, Wanted(schema=RUSTDOC_DOCUMENT, text=source)))
+    match decoded(records, schema=RUSTDOC_ENVELOPE, source=source):
+        case Ok(found) if found.format_version in FORMATS:
+            return FrozenList((
+                envelope,
+                Wanted(schema=RUSTDOC_DOCUMENT, text=source),
+            ))
+        case _:
+            return FrozenList((envelope,))
 
 
 def own_item(item: DocumentedItem) -> bool:
@@ -179,30 +180,29 @@ def own_item(item: DocumentedItem) -> bool:
     )
 
 
+@do
 def read_crate(
     source: str | None,
     *,
     records: Records,
-) -> Result[Crate | UnsupportedFormat, Malformed]:
+) -> Steps[Crate | UnsupportedFormat, Malformed]:
     if source is None:
-        return Ok(UnsupportedFormat(version=None))
-    envelope = decoded(records, schema=RUSTDOC_ENVELOPE, source=source)
-    if isinstance(envelope, Err):
-        return Err(envelope.error)
-    version = envelope.value.format_version
+        return UnsupportedFormat(version=None)
+    envelope = yield from decoded(
+        records, schema=RUSTDOC_ENVELOPE, source=source
+    )
+    version = envelope.format_version
     if version not in FORMATS:
-        return Ok(UnsupportedFormat(version=version))
-    document = decoded(records, schema=RUSTDOC_DOCUMENT, source=source)
-    if isinstance(document, Err):
-        return Err(document.error)
-    excluded = foreign_methods(document.value.index)
-    return Ok(
-        Crate(
-            items=FrozenList(
-                entry.item
-                for identifier, entry in document.value.index.items()
-                if identifier not in excluded and own_item(entry)
-            ),
-            paths=document.value.paths,
+        return UnsupportedFormat(version=version)
+    document = yield from decoded(
+        records, schema=RUSTDOC_DOCUMENT, source=source
+    )
+    excluded = foreign_methods(document.index)
+    return Crate(
+        items=FrozenList(
+            entry.item
+            for identifier, entry in document.index.items()
+            if identifier not in excluded and own_item(entry)
         ),
+        paths=document.paths,
     )

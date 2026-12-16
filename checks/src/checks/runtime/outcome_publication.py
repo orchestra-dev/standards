@@ -76,10 +76,11 @@ def inferred_scope(origin: str, *, commit: str) -> str | None:
 def scoped_run(shell: Shell, *, mode: Mode) -> tuple[Shell, bool]:
     if shell.environment.get(OUTCOME_SCOPE):
         return shell, True
-    found = repository(shell.folder)
-    if isinstance(found, Err):
-        return shell, True
-    repo = found.value
+    match repository(shell.folder):
+        case Err():
+            return shell, True
+        case found:
+            repo = found.value
     origin = next((each for each in repo.remotes if each.name == ORIGIN), None)
     if origin is None:
         return shell, True
@@ -94,16 +95,17 @@ def bounded_run(
     remote = SnapshotRemote(
         repository=repo, remote=ORIGIN, environment=shell.environment
     )
-    found = catching(OSError)(remote.refs)(
+    match catching(OSError)(remote.refs)(
         MAIN,
         MAIN_REF,
         MAIN_BACKUP,
         "refs/notes/librarian-outcomes-pr/*",
         "refs/librarian/outcome-leases/*",
-    )
-    if isinstance(found, Err):
-        return local_run(shell, mode=mode)
-    refs = found.value
+    ):
+        case Err():
+            return local_run(shell, mode=mode)
+        case found:
+            refs = found.value
     if not any(ref != MAIN for ref in refs):
         return shell, True
     scope = selected_scope(shell, mode=mode, main=refs.get(MAIN), origin=origin)
@@ -147,18 +149,20 @@ def publication_at(shell: Shell, *, mode: Mode) -> Publication | None:
         raise ValueError(message)
     repo = repository(shell.folder)
     commit = resolved(shell.folder, revision="HEAD")
-    if isinstance(repo, Err) or commit is None:
-        return None
-    return Publication(
-        repository=repo.value,
-        commit=commit,
-        number=scope.number,
-        starting_checkout=(
-            StartingCheckout.CLEAN
-            if clean_commit(shell, commit=commit)
-            else StartingCheckout.DIRTY
-        ),
-    )
+    match repo, commit:
+        case Ok(found), str():
+            return Publication(
+                repository=found,
+                commit=commit,
+                number=scope.number,
+                starting_checkout=(
+                    StartingCheckout.CLEAN
+                    if clean_commit(shell, commit=commit)
+                    else StartingCheckout.DIRTY
+                ),
+            )
+        case _:
+            return None
 
 
 def staged_at(shell: Shell, *, publication: Publication) -> Shell:
@@ -194,13 +198,14 @@ def publish_plan(
 
 
 def publish(shell: Shell, *, plan: OutcomePlan, number: int | None) -> int:
-    result = publish_plan(shell, plan=plan, number=number)
-    if isinstance(result, Err):
-        _ = shell.tell(
-            "librarian notes publish failed: could not write the outcome plan\n"
-        )
-        return 2
-    done = result.value
+    match publish_plan(shell, plan=plan, number=number):
+        case Err():
+            _ = shell.tell(
+                "librarian notes publish failed: could not write the outcome plan\n"
+            )
+            return 2
+        case found:
+            done = found.value
     if done.status:
         _ = shell.tell(
             f"librarian notes publish failed (exit status {done.status}). Observations remain local.\n"
@@ -218,13 +223,14 @@ def publishing(
     unfetched: Failure | None,
 ) -> int:
     status = launch(unfetched=unfetched)
-    result = catching(ValueError)(Oid)(hex=found.commit)
-    if isinstance(result, Err):
-        _ = shell.tell(
-            "checks run: invalid starting revision. Outcomes remain local.\n"
-        )
-        return max(status, 2)
-    revision = result.value
+    match catching(ValueError)(Oid)(hex=found.commit):
+        case Err():
+            _ = shell.tell(
+                "checks run: invalid starting revision. Outcomes remain local.\n"
+            )
+            return max(status, 2)
+        case parsed:
+            revision = parsed.value
     if (
         staged_tip(
             found.repository, revision=revision, environment=shell.environment

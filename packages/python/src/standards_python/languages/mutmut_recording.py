@@ -169,12 +169,11 @@ def recorded_coverage(
     if payload is None:
         return None
     decoded = json.decode(source_text(payload)) >> as_type[TestRecording]
-    if (
-        not isinstance(decoded, Ok)
-        or decoded.value.version != RECORDING_VERSION
-    ):
-        return None
-    cases = decoded.value.cases
+    match decoded:
+        case Ok(recording) if recording.version == RECORDING_VERSION:
+            cases = recording.cases
+        case _:
+            return None
     selected = FrozenList(candidates)
     targets = FrozenOrderedSet(candidate.scope for candidate in selected)
     hits = group(

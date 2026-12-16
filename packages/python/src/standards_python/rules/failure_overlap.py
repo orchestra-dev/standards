@@ -27,7 +27,7 @@ from std.collections import (
     grouped,
 )
 from std.record import record
-from std.result import Err
+from std.result import Ok
 lazy from checks.base.exceptions import Exceptions
 lazy from checks.base.items import FindingItem
 lazy from checks.base.values import Outcome
@@ -145,12 +145,13 @@ def failure_decorators(
     function: FunctionDef | AsyncFunctionDef, *, kinds: SymbolKinds
 ) -> Iterator[tuple[str, str]]:
     for call in function.decorator_list:
-        if (
-            isinstance(call, Call)
-            and (argument := failure_argument(call))
-            and (spelling := decorator_name(call, kinds=kinds))
-        ):
-            yield spelling, unparse(argument)
+        match call:
+            case Call() if (argument := failure_argument(call)) and (
+                spelling := decorator_name(call, kinds=kinds)
+            ):
+                yield spelling, unparse(argument)
+            case _:
+                pass
 
 
 def function_candidates(
@@ -197,12 +198,13 @@ def function_candidates(
 def file_candidates(
     path: str, *, text: str, index: IndexSymbols
 ) -> Iterator[Candidate]:
-    parsed = parsed_module(text, filename=path)
-    if isinstance(parsed, Err) or not (
-        functions := FrozenList(decorated(parsed.value))
-    ):
+    match parsed_module(text, filename=path):
+        case Ok(tree):
+            pass
+        case _:
+            return
+    if not (functions := FrozenList(decorated(tree))):
         return
-    tree = parsed.value
     kinds = index(tree, path)
     lines = FrozenOrderedDict(enumerate(text.splitlines(), start=1))
     location = PurePosixPath(path)

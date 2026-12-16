@@ -7,7 +7,7 @@ lazy from collections.abc import Iterable, Iterator
 
 from std.collections import FrozenList, FrozenOrderedSet, OrderedSequence
 from std.record import record
-from std.result import Err, Result
+from std.result import Err, Ok, Result
 from std.schema import Malformed
 lazy from std.collections import OrderedMapping
 
@@ -189,10 +189,14 @@ def load(
     *,
     languages: OrderedSequence[str],
 ) -> Parts:
-    if isinstance(document, Err):
-        problem = f"{CHECKS_TOML}: {document.error.message}; fix: correct the TOML there"
-        return Parts(entries=FrozenList(), problems=FrozenList((problem,)))
-    data = document.value if document is not None else PartsFile()
+    match document:
+        case Err():
+            problem = f"{CHECKS_TOML}: {document.error.message}; fix: correct the TOML there"
+            return Parts(entries=FrozenList(), problems=FrozenList((problem,)))
+        case Ok(data):
+            pass
+        case None:
+            data = PartsFile()
     entries = FrozenList(entry or PartTable() for entry in data.parts)
     paths = FrozenList(fields.path for fields in entries)
     checked = FrozenList(

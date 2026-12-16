@@ -24,9 +24,10 @@ from checks.rules.repository.drift import (
     refusal,
 )
 from std.collections import FrozenList, FrozenOrderedSet, OrderedSet
-from std.result import Err, Ok, Result
+from std.result import Ok, do
 from std.schema import Malformed
 lazy from checks.base.exceptions import Issue
+lazy from std.result import Steps
 
 from standards_python.rules.catalog import PYTHON_RULES
 from standards_python.rules.items import parsed_module
@@ -241,10 +242,11 @@ def unused_drift(
     )
 
 
-def python_drift(snapshot: Snapshot) -> Result[FrozenList[Issue], Malformed]:
+@do
+def python_drift(snapshot: Snapshot) -> Steps[FrozenList[Issue], Malformed]:
     path = "pyproject.toml"
     standard_path = PYTHON_STANDARD
-    standard = load_pyproject(
+    standard = yield from load_pyproject(
         recorded(
             snapshot,
             schema=PYPROJECT,
@@ -252,20 +254,12 @@ def python_drift(snapshot: Snapshot) -> Result[FrozenList[Issue], Malformed]:
         ),
         path=standard_path,
     )
-    if isinstance(standard, Err):
-        return Err(standard.error)
-    project = load_pyproject(
+    project = yield from load_pyproject(
         recorded(snapshot, schema=PYPROJECT, source=snapshot.project.get(path)),
     )
-    if isinstance(project, Err):
-        return Err(project.error)
-    return Ok(
-        FrozenList(
-            pyproject_drift(
-                snapshot,
-                standard=standard.value.tools,
-                project=project.value.tools,
-            ),
+    return FrozenList(
+        pyproject_drift(
+            snapshot, standard=standard.tools, project=project.tools
         ),
     )
 

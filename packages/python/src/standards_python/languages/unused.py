@@ -91,8 +91,11 @@ def exported(body: Iterable[stmt]) -> Iterator[str]:
         for name in defined(node):
             if not private(name):
                 yield name
-        if isinstance(node, ClassDef) and not private(node.name):
-            yield from exported(node.body)
+        match node:
+            case ClassDef(name=name, body=members) if not private(name):
+                yield from exported(members)
+            case _:
+                pass
 
 
 def loaded_names(

@@ -15,7 +15,7 @@ from std.collections import (
     OrderedMapping,
     OrderedSequence,
 )
-from std.result import Err, Result
+from std.result import Ok, Result
 lazy from checks.base.git_index import Entry, Snapshot
 lazy from checks.base.sides import Side
 lazy from std.schema import Malformed
@@ -237,15 +237,16 @@ def dependent_use(
     folder: str,
     name: str,
 ) -> Use | None:
-    loaded = load_pyproject(declared)
-    if isinstance(loaded, Err) or not reaches(
-        loaded.value,
-        dependent=dependent,
-        folder=folder,
-        name=name,
-    ):
-        return None
-    return use_of(loaded.value, name=name)
+    match load_pyproject(declared):
+        case Ok(project) if reaches(
+            project,
+            dependent=dependent,
+            folder=folder,
+            name=name,
+        ):
+            return use_of(project, name=name)
+        case _:
+            return None
 
 
 def called_side(use: Use) -> Side:

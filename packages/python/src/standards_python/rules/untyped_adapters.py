@@ -100,12 +100,13 @@ def untyped(node: expr, *, names: OrderedMapping[str, str]) -> bool:
         case BinOp(left=left, op=BitOr(), right=right):
             return untyped(left, names=names) or untyped(right, names=names)
         case Subscript(value=base, slice=arguments):
-            if qualified(base, names=names) in ANNOTATED and isinstance(
-                arguments,
-                Tuple,
-            ):
-                first = next(iter(arguments.elts), None)
-                return first is None or untyped(first, names=names)
+            if qualified(base, names=names) in ANNOTATED:
+                match arguments:
+                    case Tuple(elts=elements):
+                        first = next(iter(elements), None)
+                        return first is None or untyped(first, names=names)
+                    case _:
+                        pass
             return untyped(arguments, names=names)
         case Tuple(elts=arguments):
             return any(untyped(argument, names=names) for argument in arguments)

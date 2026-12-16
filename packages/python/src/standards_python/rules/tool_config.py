@@ -15,9 +15,10 @@ from std.collections import (
     OrderedSet,
 )
 from std.record import record
-from std.result import Err, Ok, Result
+from std.result import Err, Ok, Result, do
 from std.schema import Malformed
 lazy from checks.base.exceptions import ExceptionEntry, Exceptions
+lazy from std.result import Steps
 
 from standards_python.rules.catalog import PYTHON_CODE, PYTHON_RULES
 from standards_python.rules.pyproject import (
@@ -84,16 +85,14 @@ def selects(rule: str, *, name: str | None, code: str) -> bool:
     return rule in {"ALL", name} or code.startswith(rule)
 
 
+@do
 def ruff_stale(
     ran: RuffRun,
     *,
     tracked: Iterable[str],
     exceptions: Exceptions,
-) -> Result[Outcome, Malformed]:
-    report = ran.report
-    if isinstance(report, Err):
-        return Err(report.error)
-    found = report.value
+) -> Steps[Outcome, Malformed]:
+    found = yield from ran.report
     scanned = FrozenOrderedSet(path.as_posix() for path in ran.scanned)
     invalid = FrozenOrderedSet(
         item.path.as_posix()
@@ -123,7 +122,7 @@ def ruff_stale(
         found=evidence,
         unchecked=unchecked,
     )
-    return Ok(
+    return (
         concluded("ruff", found=FrozenList(), stale=stale)
         if stale
         else Outcome()
@@ -136,10 +135,12 @@ def basedpyright_config(
     pyproject: Result[Pyproject, Malformed],
     extra_paths: Iterable[str],
 ) -> Result[str, Malformed]:
-    loaded = load_pyproject(pyproject, path=path)
-    if isinstance(loaded, Err):
-        return Err(loaded.error)
-    match loaded.value.tools.basedpyright:
+    match load_pyproject(pyproject, path=path):
+        case Ok(project):
+            pass
+        case failure:
+            return Err(failure.error)
+    match project.tools.basedpyright:
         case Basedpyright(settings=settings):
             return Ok(
                 dumps(

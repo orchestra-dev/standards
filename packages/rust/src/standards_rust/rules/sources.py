@@ -200,8 +200,12 @@ def rust_trees(
     sources: OrderedMapping[str, Source],
 ) -> Iterator[tuple[str, SyntaxNode]]:
     for file, source in sources.items():
-        if file.endswith(".rs") and isinstance(source.syntax, Node):
-            yield file, source.syntax
+        if file.endswith(".rs"):
+            match source.syntax:
+                case Node() as syntax:
+                    yield file, syntax
+                case _:
+                    pass
 
 
 def inline_test_modules(syntax: SyntaxNode) -> Iterator[int]:

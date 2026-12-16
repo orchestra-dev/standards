@@ -115,7 +115,7 @@ description: The standards' rules for Python code. Use whenever you write or edi
 - annotate the parameters with the types the work needs, and decode the input into them once, where it enters (`function-with-many-type-guards`)
 - name the element type, `dict[str, int]`, or spell the shape as a `@record` or a `Protocol` (`generic-with-any`)
 - declare it with the type keyword: `type Name = ...` (`implicit-type-alias`)
-- accept the type the operation needs and decode external input where it enters. When variants genuinely need different behavior, use class patterns in a `match`. (`isinstance-branch`)
+- accept the type the operation needs and decode external input where it enters. When variants genuinely need different behavior, use class patterns in a `match`. An `__eq__` method may guard its operand before returning `NotImplemented` for an unsupported type. (`isinstance-branch`)
 - annotate the parameter with the type it needs, `def f(x: int)`, and decode untyped input into it in the shell where it enters (`isinstance-guard-raise`)
 - match the input variants and return an existing target value directly (`isinstance-return-constructor`)
 - dispatch with class patterns: `match x: case int(): return "int" case str(): return "str"` (`isinstance-return-ladder`)

@@ -64,8 +64,11 @@ def written(session: pytest.Session, *, path: Path, run: str) -> None:
     profile: object = session.config.getoption(
         "hypothesis_profile", default=None
     )
-    if profile is not None and not isinstance(profile, str):
-        return
+    match profile:
+        case str() | None:
+            pass
+        case _:
+            return
     document = TestRecording(
         version=RECORDING_VERSION,
         profile=profile,

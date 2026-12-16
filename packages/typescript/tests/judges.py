@@ -88,10 +88,7 @@ def lint_audit(case: Case, project: Project) -> Result[Outcome, Malformed]:
 def joined(
     outcomes: Iterable[Result[Outcome, Malformed]],
 ) -> Result[Outcome, Malformed]:
-    found = collected(FrozenList(outcomes))
-    if isinstance(found, Err):
-        return Err(found.error)
-    return Ok(tool_output.joined(found.value))
+    return collected(FrozenList(outcomes)) >> tool_output.joined
 
 
 def linted(case: Case, project: Project) -> Result[Outcome, Malformed]:
@@ -171,13 +168,14 @@ def shared_text(case: Case, project: Project, path: str) -> str | None:
 
 def validated(case: Case, project: Project) -> Outcome:
     inspection = payloads.decode_inspection(text(case, INSPECTION))
-    found = oxlint_validate(inspection, exceptions=excepted(project))
-    if isinstance(found, Err):
-        return Outcome(
-            lines=FrozenList((f"exceptions: {found.error.message}",)),
-            status=1,
-        )
-    return found.value
+    match found := oxlint_validate(inspection, exceptions=excepted(project)):
+        case Err(error):
+            return Outcome(
+                lines=FrozenList((f"exceptions: {error.message}",)),
+                status=1,
+            )
+        case _:
+            return found.value
 
 
 def rejected(case: Case, project: Project) -> Outcome | None:

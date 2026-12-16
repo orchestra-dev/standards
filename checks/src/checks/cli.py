@@ -21,7 +21,7 @@ from std.collections import (
     OrderedMapping,
     OrderedSequence,
 )
-from std.result import Err, Ok, catching, collected
+from std.result import Err, Ok, Steps, catching, collected, do, value
 lazy from std.result import Result
 
 import checks.plan.parts
@@ -104,10 +104,12 @@ def unready(
     mode: Mode,
 ) -> str | None:
     home = shell.home
-    declared = found.tools(home.as_posix(), project=project)
-    if isinstance(declared, Err):
-        return declared.error.message
-    tools = probed(mode, tools=(*RUNTIME, *declared.value))
+    match found.tools(home.as_posix(), project=project):
+        case Err(error):
+            return error.message
+        case returned:
+            tools_declared = returned.value
+    tools = probed(mode, tools=(*RUNTIME, *tools_declared))
     return unpinned(
         replace(shell, folder=project),
         tools=tools,
@@ -201,11 +203,12 @@ def package_at(part: Part, *, shell: Shell) -> Package | None:
             )
             return None
         case load:
-            found = load()
-            if isinstance(found, Err):
-                _ = shell.tell(f"{part.path}: {found.error.message}\n")
-                return None
-            return found.value
+            match load():
+                case Err(error):
+                    _ = shell.tell(f"{part.path}: {error.message}\n")
+                    return None
+                case returned:
+                    return returned.value
 
 
 def checked(
@@ -333,11 +336,12 @@ def declared_parts(
 
 
 def pinned(verb: Verb, *, shell: Shell) -> Pins | None:
-    found = read_pins(shell.home)
-    if isinstance(found, Err):
-        complain((f"checks {verb}: {found.error.message}",))
-        return None
-    return found.value
+    match read_pins(shell.home):
+        case Err(error):
+            complain((f"checks {verb}: {error.message}",))
+            return None
+        case returned:
+            return returned.value
 
 
 UNRATCHETED: Final = (
@@ -496,12 +500,12 @@ def all_checked(
         return 2
     prepared = replace(shell, environment=shell.environment | selected(pins))
     scoped, share = scoped_run(prepared, mode=mode)
-    result = publication_at(scoped, mode=mode)
-    if isinstance(result, Err):
-        error = result.error
-        _ = shell.tell(f"checks {mode}: {error}\n")
-        return 2
-    publication = result.value
+    match publication_at(scoped, mode=mode):
+        case Err(error):
+            _ = shell.tell(f"checks {mode}: {error}\n")
+            return 2
+        case returned:
+            publication = returned.value
     placed = (
         staged_at(scoped, publication=publication)
         if publication is not None
@@ -533,14 +537,15 @@ def all_checked(
     )
 
 
+@do
 def part_inputs(
     part: Part, *, shell: Shell, pins: Pins
-) -> Result[Input | None, str]:
+) -> Steps[Input | None, str]:
     if not (part.test_env or part.test_file_variables or part.test_trees):
-        return Ok(None)
+        return None
     package = package_at(part, shell=shell)
     if package is None:
-        return Err(part.language)
+        return (yield from Err(part.language))
     run = started_run(
         package,
         part=part,
@@ -548,11 +553,8 @@ def part_inputs(
         shell=shell,
         pins=pins,
     )
-    found = test_inputs_of(run)
-    if isinstance(found, Err):
-        return Err(found.error)
-    digest = found.value
-    return Ok(
+    digest = yield from test_inputs_of(run)
+    return (
         Input("test inputs", part.path.as_posix(), digest)
         if digest is not None
         else None
@@ -566,18 +568,20 @@ def proof_for(
     parts: OrderedSequence[Part],
     mode: ProofMode,
 ) -> Proof | None:
-    pins = read_pins(shell.home)
-    if isinstance(pins, Err):
-        return None
-    placed = replace(
-        shell, environment=shell.environment | selected(pins.value)
-    )
-    found = collected(
-        part_inputs(part, shell=placed, pins=pins.value) for part in parts
-    )
-    if isinstance(found, Err):
-        return None
-    inputs = FrozenList(item for item in found.value if item is not None)
+    match read_pins(shell.home):
+        case Err():
+            return None
+        case returned:
+            installed = returned.value
+    placed = replace(shell, environment=shell.environment | selected(installed))
+    match collected(
+        part_inputs(part, shell=placed, pins=installed) for part in parts
+    ):
+        case Err():
+            return None
+        case returned:
+            findings = returned.value
+    inputs = FrozenList(item for item in findings if item is not None)
     return queue_proof.proof_at(placed, number=number, inputs=inputs, mode=mode)
 
 
@@ -642,11 +646,7 @@ def verify(shell: Shell, *, proof_mode: ProofMode | None) -> int:
         proof = proof_for(
             shell, number=candidate_number, parts=parts, mode=ProofMode.REUSE
         )
-        if (
-            proof is not None
-            and isinstance(reused := queue_proof.reused(proof), Ok)
-            and reused.value
-        ):
+        if proof is not None and value(queue_proof.reused(proof) | Ok(None)):
             elapsed = shell.clock() - started
             _ = shell.write(
                 f"checks verify: reused complete pass without per-unit planning ({elapsed:.2f}s)\n"
@@ -686,11 +686,13 @@ def skills_pinned(shell: Shell, *, pins: Pins) -> int:
             for entry in project_entries(worktree(shell.folder))
         ),
     )
-    wanted = skills.wanted(found, context=skills_context(shell, pins=pins))
-    if isinstance(wanted, Err):
-        complain((f"checks skills: {wanted.error.message}",))
-        return 2
-    changed = skills.written(shell.folder, wanted=wanted.value)
+    match skills.wanted(found, context=skills_context(shell, pins=pins)):
+        case Err(error):
+            complain((f"checks skills: {error.message}",))
+            return 2
+        case returned:
+            desired = returned.value
+    changed = skills.written(shell.folder, wanted=desired)
     for path in changed:
         _ = shell.write(f"checks skills: wrote {path}\n")
     complain(skills.unguided_lines(found, folder=shell.folder))
@@ -718,24 +720,29 @@ def attested(shell: Shell, *, plan: OutcomePlan) -> OutcomePlan | None:
     if not clean_commit(shell, commit=plan.commit):
         complain(("checks outcome-plan: checkout changed during planning",))
         return None
-    repo = repository(shell.folder)
-    if isinstance(repo, Err):
-        complain((f"checks outcome-plan: {repo.error.message}",))
-        return None
-    result = catching(OSError, ValueError)(attest_plan)(repo.value, plan)
-    if isinstance(result, Err):
-        failure = result.error
-        complain((f"checks outcome-plan: {failure}",))
-        return None
+    match repository(shell.folder):
+        case Err(error):
+            complain((f"checks outcome-plan: {error.message}",))
+            return None
+        case returned:
+            opened = returned.value
+    match catching(OSError, ValueError)(attest_plan)(opened, plan):
+        case Err(error):
+            complain((f"checks outcome-plan: {error}",))
+            return None
+        case _:
+            pass
     return plan
 
 
 def loaded_runs(shell: Shell) -> bool:
-    repo = repository(shell.folder)
-    if isinstance(repo, Err):
-        complain((f"checks outcome-plan: {repo.error.message}",))
-        return False
-    failed = notes.runs_fetched(repo.value, environment=shell.environment)
+    match repository(shell.folder):
+        case Err(error):
+            complain((f"checks outcome-plan: {error.message}",))
+            return False
+        case returned:
+            opened = returned.value
+    failed = notes.runs_fetched(opened, environment=shell.environment)
     if failed is not None:
         complain((
             f"checks outcome-plan: could not load run notes: {failed.diagnostic}",
@@ -785,13 +792,15 @@ def plan_for(
             else Warmup.INDEX
         ),
     )
-    batches = collected(
+    match collected(
         keys_for(part, shell=placed, pins=pins, host=planning) for part in parts
-    )
-    if isinstance(batches, Err):
-        complain(batches.error)
-        return None
-    keys = FrozenOrderedSet(key for batch in batches.value for key in batch)
+    ):
+        case Err(error):
+            complain(error)
+            return None
+        case returned:
+            planned = returned.value
+    keys = FrozenOrderedSet(key for batch in planned for key in batch)
     plan = OutcomePlan(commit=commit, keys=FrozenList(sorted(keys)))
     return attested(shell, plan=plan)
 

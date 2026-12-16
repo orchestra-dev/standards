@@ -124,16 +124,20 @@ def oxlint(
     *,
     status: int,
 ) -> Result[Outcome, Malformed]:
-    if isinstance(report, Err):
-        return Err(report.error)
-    diagnostics = report.value
-    return Ok(
-        Outcome(
-            lines=FrozenList(oxlint_line(item) for item in diagnostics),
-            status=status,
-            findings=FrozenList(oxlint_finding(item) for item in diagnostics),
-        ),
-    )
+    match report:
+        case Err(error):
+            return Err(error)
+        case _:
+            diagnostics = report.value
+            return Ok(
+                Outcome(
+                    lines=FrozenList(oxlint_line(item) for item in diagnostics),
+                    status=status,
+                    findings=FrozenList(
+                        oxlint_finding(item) for item in diagnostics
+                    ),
+                ),
+            )
 
 
 def knip_findings(row: KnipRow) -> Iterator[Finding]:
@@ -154,18 +158,20 @@ def knip(
     *,
     status: int,
 ) -> Result[Outcome, Malformed]:
-    if isinstance(report, Err):
-        return Err(report.error)
-    return Ok(
-        Outcome(
-            status=status,
-            findings=FrozenList(
-                finding
-                for row in report.value
-                for finding in knip_findings(row)
-            ),
-        ),
-    )
+    match report:
+        case Err(error):
+            return Err(error)
+        case _:
+            return Ok(
+                Outcome(
+                    status=status,
+                    findings=FrozenList(
+                        finding
+                        for row in report.value
+                        for finding in knip_findings(row)
+                    ),
+                ),
+            )
 
 
 def joined(outcomes: OrderedSequence[Outcome]) -> Outcome:

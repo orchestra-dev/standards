@@ -200,15 +200,15 @@ def linked_entry(commit: pygit2.Oid, *, path: str) -> pygit2.IndexEntry:
 
 def add_folder(repo: Repository, *, index: pygit2.Index, path: str) -> None:
     folder = Path(repo.workdir, path)
-    linked = gitlink(folder, path=path)
-    if isinstance(linked, Ok):
-        index.add(linked.value)
-        return
-    names = sorted(
-        child.name for child in folder.iterdir() if child.name != ".git"
-    )
-    for name in names:
-        add_path(repo, index=index, path=f"{path}/{name}")
+    match gitlink(folder, path=path):
+        case Ok(linked):
+            index.add(linked)
+        case _:
+            names = sorted(
+                child.name for child in folder.iterdir() if child.name != ".git"
+            )
+            for name in names:
+                add_path(repo, index=index, path=f"{path}/{name}")
 
 
 def add_path(repo: Repository, *, index: pygit2.Index, path: str) -> None:
@@ -232,10 +232,12 @@ def added_all(index: pygit2.Index) -> None:
 
 
 def add_worktree(repo: Repository, *, index: pygit2.Index) -> None:
-    if isinstance(added_all(index), Ok):
-        return
-    add_links(repo, index=index)
-    index.add_all()
+    match added_all(index):
+        case Ok():
+            return
+        case _:
+            add_links(repo, index=index)
+            index.add_all()
 
 
 def prefix_of(root: str, *, directory: str) -> str:
@@ -269,10 +271,12 @@ def ignored(repo: Repository, *, tracked: Iterable[Entry]) -> Iterator[str]:
 
 
 def snapshot(directory: str) -> Result[Snapshot, GitFailure]:
-    found = repository(directory)
-    if isinstance(found, Err):
-        return Err(found.error)
-    repo = found.value
+    return repository(directory) >> partial(snapshot_of, directory=directory)
+
+
+def snapshot_of(
+    repo: Repository, *, directory: str
+) -> Result[Snapshot, GitFailure]:
     if repo.is_bare:
         return Err(GitFailure(message=f"{repo.path} has no worktree"))
     root = Path(repo.workdir).as_posix()
@@ -317,16 +321,17 @@ def shebangs(
     *,
     among: Iterable[Entry],
 ) -> Result[OrderedMapping[str, str], GitFailure]:
-    repo = repository(root)
-    if isinstance(repo, Err):
-        return Err(repo.error)
-    return Ok(
-        headed(
-            (listed.path.as_posix(), blob.data)
-            for listed in among
-            for blob in (repo.value.get(listed.blob),)
-            if isinstance(blob, pygit2.Blob)
-        ),
+    return repository(root) >> partial(repository_shebangs, among=among)
+
+
+def repository_shebangs(
+    repo: Repository, *, among: Iterable[Entry]
+) -> OrderedMapping[str, str]:
+    return headed(
+        (listed.path.as_posix(), blob.data)
+        for listed in among
+        for blob in (repo.get(listed.blob),)
+        if isinstance(blob, pygit2.Blob)
     )
 
 
@@ -335,21 +340,21 @@ def scripts(
     *,
     among: Iterable[Entry],
 ) -> Result[FrozenOrderedSet[str], GitFailure]:
-    found = shebangs(root, among=among)
-    if isinstance(found, Err):
-        return Err(found.error)
-    return Ok(FrozenOrderedSet(found.value))
+    return shebangs(root, among=among) >> FrozenOrderedSet[str]
 
 
 def untracked(folder: str, *, name: str) -> bool:
-    found = repository(folder)
-    if isinstance(found, Err):
-        return False
-    repo = found.value
-    path = (
-        Path(folder, name).resolve().relative_to(Path(repo.workdir).resolve())
-    )
-    return path.as_posix() not in repo.index
+    match repository(folder):
+        case Err():
+            return False
+        case found:
+            repo = found.value
+            path = (
+                Path(folder, name)
+                .resolve()
+                .relative_to(Path(repo.workdir).resolve())
+            )
+            return path.as_posix() not in repo.index
 
 
 @catching(KeyError)

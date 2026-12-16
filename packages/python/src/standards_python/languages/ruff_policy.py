@@ -80,21 +80,22 @@ class RuffSource:
 def project_role(
     context: Context, *, part: Pyproject
 ) -> Result[ProjectRole | None, Malformed]:
-    snapshot = context.snapshot
-    if not isinstance(snapshot, Ok) or snapshot.value.root == context.project:
-        return Ok(part.tools.role)
+    match context.snapshot:
+        case Ok(snapshot) if snapshot.root != context.project:
+            root = snapshot.root
+        case _:
+            return Ok(part.tools.role)
     if part.tools.role is not None:
         return Err(
             Malformed(
                 message=f"{context.project}/{PYPROJECT}: declare tool.standards.role in the project root"
             )
         )
-    loaded = pyproject_loaded(snapshot.value.root)
-    return (
-        Err(loaded.error)
-        if isinstance(loaded, Err)
-        else Ok(loaded.value.tools.role)
-    )
+
+    def role(declared: Pyproject) -> ProjectRole | None:
+        return declared.tools.role
+
+    return pyproject_loaded(root) >> role
 
 
 def banned_api(item: RuffViolation) -> str:
@@ -195,12 +196,13 @@ def pickle_references(
 ) -> OrderedSet[Point]:
     if not positions:
         return FrozenOrderedSet()
-    result = catching(MissingTypeStubsError)(indexed)(
+    match catching(MissingTypeStubsError)(indexed)(
         tree, path.as_posix(), root=root
-    )
-    if isinstance(result, Err):
-        return FrozenOrderedSet()
-    resolved = result.value
+    ):
+        case Ok(resolved):
+            pass
+        case _:
+            return FrozenOrderedSet()
     bindings = serializer_bindings(tree)
     subjects = (
         (point, subject)
@@ -289,12 +291,13 @@ def excluded_booleans(
     )
     if not candidates:
         return
-    result = catching(MissingTypeStubsError)(indexed)(
+    match catching(MissingTypeStubsError)(indexed)(
         source.tree, source.path.as_posix(), root=source.root
-    )
-    if isinstance(result, Err):
-        return
-    kinds = result.value
+    ):
+        case Ok(kinds):
+            pass
+        case _:
+            return
     allowed = FrozenOrderedSet(
         ruff_booleans.allowed(
             source.tree, kinds=kinds, file=source.root.absolute() / source.path

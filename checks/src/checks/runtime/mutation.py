@@ -364,15 +364,19 @@ def runtime_tests(
 
 
 def runtime_snapshot(snapshot: Taken) -> str | None:
-    if isinstance(snapshot, Ok):
-        entries = (
-            f"{entry.path}\0{entry.blob}\0{entry.mode}\0".encode(
-                errors="surrogateescape"
+    match snapshot:
+        case Ok(found):
+            entries = (
+                f"{entry.path}\0{entry.blob}\0{entry.mode}\0".encode(
+                    errors="surrogateescape"
+                )
+                for entry in found.worktree
             )
-            for entry in snapshot.value.worktree
-        )
-        return chunks_digest(chain((b"mutation-runtime-snapshot",), entries))
-    return None
+            return chunks_digest(
+                chain((b"mutation-runtime-snapshot",), entries)
+            )
+        case _:
+            return None
 
 
 def snapshot_key(key: Key, *, stamp: str) -> Key:
@@ -491,12 +495,15 @@ def plan_mutations(
 ) -> MutationPlan:
     keys, part = library.keys, library.part
     units = exact_units(selection.candidates, scopes=scopes)
-    if isinstance(selection.keying, DeferredKeying):
-        return MutationPlan(
-            kept=FrozenOrderedDict(),
-            coverage=candidate_coverage(units, keys=keys, part=part),
-            observe=ignore_observations,
-        )
+    match selection.keying:
+        case DeferredKeying():
+            return MutationPlan(
+                kept=FrozenOrderedDict(),
+                coverage=candidate_coverage(units, keys=keys, part=part),
+                observe=ignore_observations,
+            )
+        case _:
+            pass
     known = keyed_mutations(
         units, library=library, selection=selection, snapshot=snapshot
     )

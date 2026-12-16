@@ -137,10 +137,16 @@ def boolean_type(annotation: expr, *, kinds: SymbolKinds) -> bool:
         case _:
             if fact := kinds.resolve(annotation):
                 return (fact.module, fact.name) == ("builtins", "bool")
-            if isinstance(annotation, Name):
-                bound = kinds.bound(annotation.id)
-                if bound is not None:
-                    return (bound.module, bound.name) == ("builtins", "bool")
+            match annotation:
+                case Name():
+                    bound = kinds.bound(annotation.id)
+                    if bound is not None:
+                        return (bound.module, bound.name) == (
+                            "builtins",
+                            "bool",
+                        )
+                case _:
+                    pass
             return dotted(annotation) in {"bool", "builtins.bool"}
 
 
