@@ -157,7 +157,7 @@ def git_pins(context: Context) -> Result[FrozenList[GitPin], Malformed]:
         return Ok(FrozenList[GitPin]())
     lock = lock_of(context)
     contents = raised(run(read_regular(lock), core_limit=1))
-    text = "" if contents is None else source_text(contents)
+    text = source_text(contents) if contents is not None else ""
 
     def at_lock(error: Malformed) -> Malformed:
         return error.at(str(lock))

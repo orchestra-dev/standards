@@ -16,7 +16,7 @@ from librarian.core.grouping import group
 from std.codec import as_type, json
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.effect import catching, effect, entered, threaded
-from std.record import record
+from std.record import stateful
 from std.result import Ok, Result, raised, value
 from std.runtime import run
 lazy from checks.base.mutation import Candidate
@@ -79,7 +79,7 @@ async def staging(parent: Path) -> None:
 
 
 @final
-@record
+@stateful
 class RecordingRun:
     context: Context
     prefix: FrozenList[str]
