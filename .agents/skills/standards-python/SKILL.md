@@ -9,7 +9,7 @@ description: The standards' rules for Python code. Use whenever you write or edi
 
 ## Naming
 
-- give each value a name of its own, such as `stripped` and then `lowered`, or fold a loop's values with a comprehension or `reduce` (`name-each-value`)
+- give each value a name of its own, such as `stripped` and then `lowered`, or fold a loop's values with a comprehension or `reduce`. For effectful steps, compose a std pipeline with `first() >> step` and execute it with `> run` at the boundary (`name-each-value`)
 - drop the binding from its scope or signature, or build a new container without the entry (`names-stay-bound`)
 - name the member for the value it stands for and assign `auto()` (`strenum-auto`)
 
@@ -175,7 +175,7 @@ description: The standards' rules for Python code. Use whenever you write or edi
 - build the container in one expression: `found = [value for line in rows if (value := parse(line)) is not None]`, or hand back the generator (`comprehension-past-a-guard`)
 - collect it once with `FrozenList($NAME)` where it is built, and traverse the collection (`consume-iterator-once`)
 - read with `d.get(key)` and test for `None`, so an empty value stays apart from a missing key: `if (value := d.get(key)) is not None:` (`dict-get-empty-string-default`)
-- name the fold: `sum`, `math.prod`, `min`, `max`, `any`, `all`, `str.join`, a union or unpacking, or `functools.reduce` over a generator (`fold-the-accumulator`)
+- name the fold: `sum`, `math.prod`, `min`, `max`, `any`, `all`, `str.join`, a union or unpacking, or `functools.reduce` over a generator. For effectful steps, compose a std pipeline with `first() >> step` and execute it with `> run` at the boundary (`fold-the-accumulator`)
 - iterate the sequence, `for x in xs:`, or pair each item with its index: `for i, x in enumerate(xs):` (`for-range-len`)
 - match on the lookup: `match d.get(key):` with `case None:` and `case found:` (`get-then-none-check`)
 - test the container itself: `if not xs:` when empty, `if xs:` when not (`len-as-condition`)
