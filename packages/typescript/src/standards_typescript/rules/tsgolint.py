@@ -4,17 +4,18 @@ from pathlib import PurePosixPath
 from typing import final
 lazy from collections.abc import Iterable, Iterator
 
+from checks.base.schema import FrozenJsonValue
 from checks.base.values import Outcome, absolute, listing, normalized
 from std.collections import (
     FrozenList,
     FrozenOrderedDict,
     FrozenOrderedSet,
+    OrderedMapping,
     OrderedSet,
-    ReadableMapping,
 )
 from std.record import record
 from std.result import Err, Ok, Result
-from std.schema import FrozenJsonValue, Malformed
+from std.schema import Malformed
 
 
 @final
@@ -55,7 +56,7 @@ def merged(
     )
 
 
-def encoded(document: ReadableMapping[str, object]) -> str:
+def encoded[V](document: OrderedMapping[str, V]) -> str:
     return dumps(document, default=dict)
 
 
@@ -148,8 +149,8 @@ def partition(
     )
 
 
-def overrides_for_root(
-    config: ReadableMapping[str, object],
+def overrides_for_root[V](
+    config: OrderedMapping[str, V],
     *,
     project_config: str,
     program: Iterable[Scope],
@@ -202,11 +203,11 @@ def documents(
     return (scope.document() for scope in scopes)
 
 
-def scoped_payloads(
+def scoped_payloads[V](
     payload: Headless,
     *,
-    overrides: ReadableMapping[str, str],
-    config: ReadableMapping[str, object],
+    overrides: OrderedMapping[str, str],
+    config: OrderedMapping[str, V],
     project_config: str,
     given: Overlay,
 ) -> Result[FrozenList[FrozenOrderedDict[str, object]], Malformed]:

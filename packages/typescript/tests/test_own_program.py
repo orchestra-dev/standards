@@ -8,7 +8,7 @@ from checks.plan.end_to_end import E2E_RUNS, STARTS_OWN_PROGRAM
 from checks.runtime.process import SUBPROCESSES
 from standards_testkit import shells
 from standards_testkit.worktrees import tracked_project
-from std.collections import FrozenOrderedDict
+from std.collections import FrozenList, FrozenOrderedDict
 
 from standards_typescript.languages.typescript import rule_scans
 
@@ -32,7 +32,7 @@ def checked(root: Path, *, runs: int, declared: str) -> Verdict:
             environment=FrozenOrderedDict.of(os.environ),
         ),
         scans=rule_scans,
-        selected=(),
+        selected=FrozenList(),
     )
 
 

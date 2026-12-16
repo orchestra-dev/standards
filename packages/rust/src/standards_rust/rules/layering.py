@@ -3,7 +3,7 @@ from typing import Final, assert_never, final
 lazy from collections.abc import Iterable, Iterator
 
 from checks.base.values import Outcome, listing
-from std.collections import FrozenList, ReadableSequence
+from std.collections import FrozenList, OrderedSequence
 from std.record import record
 from std.result import Err, Ok, Result
 from std.schema import Malformed
@@ -59,7 +59,7 @@ def coreless_issues(
 
 
 def judged(
-    libraries: ReadableSequence[str], *, issues: ReadableSequence[str]
+    libraries: OrderedSequence[str], *, issues: OrderedSequence[str]
 ) -> Outcome:
     if issues:
         return Outcome(lines=FrozenList(issues), status=1)
@@ -77,7 +77,7 @@ def run(
     libraries = FrozenList(package.name for package in core_packages(packages))
     coreless = () if libraries else coreless_issues(root, packages=packages)
     issues = layer_issues(root, packages=packages)
-    return Ok(judged(libraries, issues=(*issues, *coreless)))
+    return Ok(judged(libraries, issues=FrozenList((*issues, *coreless))))
 
 
 @final

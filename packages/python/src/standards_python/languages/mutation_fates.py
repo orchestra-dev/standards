@@ -18,17 +18,15 @@ from checks.base.mutation import (
 from checks.base.values import ScopeName, relative
 from checks.languages.judging import read, texts
 from librarian.core.digests import content_digest
+from std.codec import as_type, json
 from std.collections import (
     FrozenList,
     FrozenOrderedDict,
     FrozenOrderedSet,
-    Membership,
-    ReadableSequence,
+    OrderedSet,
 )
-from std.decode import decoded_json
 from std.record import record, stateful
 from std.result import Err, Ok, Result, collected
-from std.schema import JsonValue
 lazy from checks.base.git_index import Snapshot
 lazy from checks.base.mutation import (
     Candidate,
@@ -102,9 +100,7 @@ def execution_settings(snapshot: Snapshot) -> Iterator[tuple[str, str]]:
     )
 
 
-def execution_stamp(
-    context: Context, *, excluded: ReadableSequence[str]
-) -> str:
+def execution_stamp(context: Context, *, excluded: Iterable[str]) -> str:
     settings = (
         execution_settings(taken.value)
         if isinstance(taken := context.snapshot, Ok)
@@ -135,7 +131,9 @@ class ModuleChanges:
 
 @lru_cache(maxsize=REPORT_CACHE_SIZE)
 def decoded_changes(path: str, text: str) -> Result[ModuleChanges, Malformed]:
-    loaded = decoded_json(text, FrozenOrderedDict[str, MutationChange])
+    loaded = (
+        json.decode(text) >> as_type[FrozenOrderedDict[str, MutationChange]]
+    )
     if isinstance(loaded, Err):
         return Err(loaded.error)
     return Ok(ModuleChanges(path=PurePosixPath(path), by_key=loaded.value))
@@ -160,14 +158,14 @@ def mutations_prepared(project: str) -> bool:
     return Path(project, MUTMUT_VERSION).is_file()
 
 
-class MutmutMetadataPayload(TypedDict, extra_items=JsonValue):
+class MutmutMetadataPayload(TypedDict, extra_items=json.Value):
     exit_code_by_key: FrozenOrderedDict[str, int | None]
     durations_by_key: NotRequired[FrozenOrderedDict[str, float]]
 
 
 @lru_cache(maxsize=REPORT_CACHE_SIZE)
 def decoded_metadata(text: str) -> Result[MutmutMetadata, Malformed]:
-    loaded = decoded_json(text, MutmutMetadataPayload)
+    loaded = json.decode(text) >> as_type[MutmutMetadataPayload]
     if isinstance(loaded, Err):
         return Err(loaded.error)
     return Ok(
@@ -268,13 +266,14 @@ class CoverageMembership:
 def mutation_work(
     project: str,
     *,
-    definitions: ReadableSequence[Definition],
+    definitions: Iterable[Definition],
     plan_mutations: PlanMutations,
     coverage: CoverageMembership,
     execution: str = "",
 ) -> Result[MutationWork, Malformed]:
+    selected = FrozenList(definitions)
     modules = FrozenList(
-        FrozenOrderedSet(each.path.as_posix() for each in definitions)
+        FrozenOrderedSet(each.path.as_posix() for each in selected)
     )
     changes = module_changes(project, modules=modules)
     if isinstance(changes, Err):
@@ -285,7 +284,7 @@ def mutation_work(
         return Err(ordered.error)
     known = FrozenList(
         (each, found.value)
-        for each in definitions
+        for each in selected
         if isinstance(
             found := metadata.get(mutant_metadata(each.path.as_posix())), Ok
         )
@@ -298,7 +297,7 @@ def mutation_work(
     )
     candidates = FrozenList(
         candidate
-        for each in definitions
+        for each in selected
         for candidate in mutation_candidates(
             each,
             changes=changes.value.get(
@@ -374,7 +373,7 @@ def observations_of(
     definition: Definition,
     *,
     data: MutmutMetadata,
-    selected: Membership[str],
+    selected: OrderedSet[str],
     killers: Path,
 ) -> Iterator[tuple[str, Observation]]:
     return (
@@ -396,8 +395,8 @@ def observations_of(
 def mutation_observations(
     run: MutmutRun,
     *,
-    definitions: ReadableSequence[Definition],
-    selected: Membership[str],
+    definitions: Iterable[Definition],
+    selected: OrderedSet[str],
     killers: Path,
 ) -> OrderedMapping[str, Observation]:
     return FrozenOrderedDict(
@@ -476,7 +475,7 @@ def measured_scopes(
     )
 
 
-class MutantMeta(TypedDict, extra_items=JsonValue):
+class MutantMeta(TypedDict, extra_items=json.Value):
     exit_code_by_key: FrozenOrderedDict[str, int | None]
 
 
@@ -509,9 +508,7 @@ def generated_sources(project: str) -> OrderedSequence[str]:
     )
 
 
-def source_filtered(
-    text: str, *, findings: ReadableSequence[Finding]
-) -> Filtered:
+def source_filtered(text: str, *, findings: Iterable[Finding]) -> Filtered:
     functions = mutant_functions(text)
     return filtered(
         functions,
@@ -527,11 +524,13 @@ def filter_source(
     project: str,
     *,
     source: str,
-    findings: ReadableSequence[Finding],
+    findings: Iterable[Finding],
 ) -> Result[MutantFilterCounts, Malformed]:
     path = Path(project, source)
     meta = path.with_name(f"{path.name}.meta")
-    loaded = decoded_json(meta.read_text(encoding="utf-8"), MutantMeta)
+    loaded = (
+        json.decode(meta.read_text(encoding="utf-8")) >> as_type[MutantMeta]
+    )
     if isinstance(loaded, Err):
         return Err(loaded.error)
     value = loaded.value
@@ -568,10 +567,11 @@ def filter_source(
 def filter_generated(
     project: str,
     *,
-    findings: ReadableSequence[Finding],
+    findings: Iterable[Finding],
 ) -> Result[MutantFilterCounts, Malformed]:
+    diagnostics = FrozenList(findings)
     counted = collected(
-        filter_source(project, source=source, findings=findings)
+        filter_source(project, source=source, findings=diagnostics)
         for source in generated_sources(project)
     )
     if isinstance(counted, Err):

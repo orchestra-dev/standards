@@ -8,12 +8,12 @@ from std.collections import (
     FrozenOrderedDict,
     FrozenOrderedSet,
     OrderedSequence,
-    ReadableCollection,
     tally,
 )
 from std.record import record
 from std.result import Err, Ok, Result, collected
 from std.schema import Malformed
+lazy from std.collections import OrderedCollection
 
 from checks.base import values
 from checks.base.items import UNNAMED, FindingItem, item_at
@@ -304,7 +304,7 @@ def parsed(
     )
 
 
-def at_threshold(found: ReadableCollection[Match]) -> FrozenList[Match]:
+def at_threshold(found: OrderedCollection[Match]) -> FrozenList[Match]:
     def by_location(match: Match) -> tuple[str, tuple[int, int]]:
         return str(match.path), (match.line, match.column)
 

@@ -2,13 +2,9 @@ from dataclasses import field, replace
 from typing import Final, Literal, assert_never, final
 lazy from collections.abc import Iterable, Iterator
 
-from std.collections import (
-    FrozenList,
-    FrozenOrderedSet,
-    ReadableMapping,
-    ReadableSequence,
-)
+from std.collections import FrozenList, FrozenOrderedSet
 from std.record import record, stateful
+lazy from std.collections import OrderedMapping, OrderedSequence
 
 from checks.base.values import (
     Failed,
@@ -426,20 +422,20 @@ def unproven(
             return FrozenList()
 
 
-def standings_for(
-    standings: ReadableMapping[str, Iterable[Standing]] | None,
+def standings_for[S: Iterable[Standing]](
+    standings: OrderedMapping[str, S] | None,
     *,
     name: str,
 ) -> Iterable[Standing] | None:
     return standings.get(name, ()) if standings is not None else None
 
 
-def plan(
+def plan[S: Iterable[Standing]](
     selection: Selection,
     *,
     project: Project,
-    checks: ReadableSequence[Check],
-    standings: ReadableMapping[str, Iterable[Standing]] | None,
+    checks: OrderedSequence[Check],
+    standings: OrderedMapping[str, S] | None,
 ) -> Plan:
     errors = selection_errors(selection, project=project, checks=checks)
     if errors:

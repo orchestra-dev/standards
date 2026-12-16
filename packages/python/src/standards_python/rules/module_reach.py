@@ -27,8 +27,8 @@ from std.collections import (
     FrozenList,
     FrozenOrderedDict,
     FrozenOrderedSet,
-    Membership,
     OrderedMapping,
+    OrderedSet,
 )
 
 from standards_python.rules import collections_imports
@@ -50,7 +50,7 @@ LIVE_SLOTS: Final = FrozenOrderedSet((
 def plain_modules(
     statement: Import,
     *,
-    owned: Membership[str],
+    owned: OrderedSet[str],
 ) -> Iterator[tuple[str, str]]:
     for alias in statement.names:
         local, module = imported_module(alias)
@@ -62,7 +62,7 @@ def plain_modules(
 def module_names(
     tree: Module,
     *,
-    owned: Membership[str],
+    owned: OrderedSet[str],
 ) -> OrderedMapping[str, str]:
     return FrozenOrderedDict(
         bound
@@ -95,7 +95,7 @@ def reached_module(
     node: Attribute,
     *,
     names: OrderedMapping[str, str],
-    modules: Membership[str],
+    modules: OrderedSet[str],
 ) -> str | None:
     base, _, rest = (dotted(node.value) or "").partition(".")
     match names.get(base):
@@ -132,7 +132,7 @@ def module_reached(
     tree: Module,
     *,
     names: OrderedMapping[str, str],
-    modules: Membership[str],
+    modules: OrderedSet[str],
 ) -> Iterator[tuple[Attribute, str]]:
     for node in walk(tree):
         match node:
@@ -169,7 +169,7 @@ def reaches(
     tree: Module,
     *,
     names: OrderedMapping[str, str],
-    modules: Membership[str],
+    modules: OrderedSet[str],
 ) -> Iterator[Finding]:
     reached = FrozenList(module_reached(tree, names=names, modules=modules))
     clashes = clashing(tree, reached=reached)
@@ -191,7 +191,7 @@ def module_findings(
     path: str,
     *,
     text: str,
-    owned: Membership[str],
+    owned: OrderedSet[str],
 ) -> Iterator[Finding]:
     tree = parse(text, filename=path)
     names = module_names(tree, owned=owned)

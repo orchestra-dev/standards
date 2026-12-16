@@ -37,7 +37,6 @@ from mutmut.utils.file_utils import (
     walk_mutatable_files,
 )
 from mutmut.utils.format_utils import get_mutant_name
-lazy from std.collections import Membership
 
 if TYPE_CHECKING:
     from standards_python.languages import mutmut_coverage_runner
@@ -181,7 +180,7 @@ def removed_assertion(
     before: libcst.CSTNode,
     after: libcst.CSTNode,
     *,
-    arms: Membership[libcst.MatchCase],
+    arms: Iterable[libcst.MatchCase],
 ) -> bool:
     if not isinstance(before, libcst.Match) or not isinstance(
         after, libcst.Match
@@ -234,7 +233,7 @@ def wording_only(
     before: libcst.CSTNode,
     after: libcst.CSTNode,
     *,
-    messages: Membership[libcst.SimpleString],
+    messages: Iterable[libcst.SimpleString],
 ) -> bool:
     return (
         isinstance(before, libcst.SimpleString)
@@ -447,12 +446,13 @@ def option(args: Iterable[str], flag: str) -> Option:
             return Option(path=None, remaining=arguments)
 
 
-def reset_native_codes(names: Membership[str]) -> None:
+def reset_native_codes(names: Iterable[str]) -> None:
+    selected = (*names,)
     for path in walk_mutatable_files():
-        reset_source_codes(path, names=names)
+        reset_source_codes(path, names=selected)
 
 
-def reset_source_codes(path: Path, *, names: Membership[str]) -> None:
+def reset_source_codes(path: Path, *, names: Iterable[str]) -> None:
     data = SourceFileMutationData(path=path)
     data.load()
     if not (

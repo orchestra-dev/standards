@@ -14,9 +14,8 @@ from checks.runtime.shell import Shell
 from std.collections import (
     FrozenList,
     FrozenOrderedDict,
-    Membership,
     OrderedMapping,
-    ReadableMapping,
+    OrderedSet,
 )
 lazy from checks.plan.declaration import Invocation, ProgramLookup
 lazy from checks.runtime.package import Loader
@@ -155,8 +154,8 @@ def reported_findings(
     language: str,
     *,
     root: Path,
-    files: ReadableMapping[str, str],
-    rules: Membership[str],
+    files: OrderedMapping[str, str],
+    rules: OrderedSet[str],
     tools: Tools,
 ) -> Iterator[str]:
     project = tracked_project(root, files=files)
@@ -168,7 +167,7 @@ def reported_findings(
     )
 
 
-def committed(folder: Path, *, files: ReadableMapping[str, str]) -> str:
+def committed(folder: Path, *, files: OrderedMapping[str, str]) -> str:
     _ = tracked_project(folder, files=files)
     _ = git(GIT, "commit", "-q", "-m", "fixture", directory=str(folder))
     return resolved(str(folder), revision="HEAD") or ""

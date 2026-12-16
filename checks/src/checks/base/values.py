@@ -10,10 +10,9 @@ from std.collections import (
     FrozenOrderedDict,
     FrozenOrderedSet,
     OrderedSet,
-    ReadableMapping,
-    ReadableSequence,
 )
 from std.record import record
+lazy from std.collections import OrderedMapping, OrderedSequence
 
 ScopeName = NewType("ScopeName", str)
 
@@ -131,11 +130,13 @@ def posix(path: str) -> str:
     return path.replace("\\", "/")
 
 
-def resolve_part(parts: ReadableSequence[str], part: str) -> FrozenList[str]:
+def resolve_part(parts: OrderedSequence[str], part: str) -> FrozenList[str]:
     if part == "." or (not part and parts):
         return FrozenList(parts)
     if part == ".." and parts and next(reversed(parts)) != "..":
-        return FrozenList(parts if parts == ("",) else parts[:-1])
+        return FrozenList(
+            parts if len(parts) == 1 and not next(iter(parts)) else parts[:-1]
+        )
     return FrozenList((*parts, part))
 
 
@@ -158,7 +159,7 @@ def relative(path: str, *, cwd: str) -> str:
 
 
 def summarized(
-    lines: ReadableSequence[str],
+    lines: OrderedSequence[str],
     *,
     passing: str = "All checks passed",
 ) -> Outcome:
@@ -173,14 +174,14 @@ def listing(lines: Iterable[str]) -> Outcome:
     return Outcome(lines=FrozenList(line for line in lines if line))
 
 
-def text[P](texts: ReadableMapping[P, str], *, path: P) -> str:
+def text[P](texts: OrderedMapping[P, str], *, path: P) -> str:
     return texts.get(path, "")
 
 
-def reach(
+def reach[N: Iterable[str]](
     names: OrderedSet[str],
     *,
-    edges: ReadableMapping[str, ReadableSequence[str]],
+    edges: OrderedMapping[str, N],
 ) -> FrozenOrderedSet[str]:
     more = FrozenOrderedSet(
         other

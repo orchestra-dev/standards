@@ -11,13 +11,8 @@ from checks.runtime.cache import cache_root
 from checks.runtime.git import worktree
 from checks.runtime.process import appended
 from librarian.core.grouping import group
-from std.collections import (
-    FrozenList,
-    FrozenOrderedDict,
-    FrozenOrderedSet,
-    ReadableCollection,
-)
-from std.decode import decoded_json
+from std.codec import as_type, json
+from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.result import Ok
 lazy from checks.base.mutation import Candidate
 lazy from checks.plan.declaration import Context
@@ -118,7 +113,7 @@ def recording_run(
 
 
 def recorded_coverage(
-    context: Context, candidates: ReadableCollection[Candidate]
+    context: Context, candidates: Iterable[Candidate]
 ) -> RecordedCoverage | None:
     stamp = coverage_context_stamp(context)
     if stamp is None:
@@ -126,14 +121,17 @@ def recorded_coverage(
     path = witness_of(context, stamp=stamp)
     if not path.is_file():
         return None
-    decoded = decoded_json(path.read_text(encoding="utf-8"), TestRecording)
+    decoded = (
+        json.decode(path.read_text(encoding="utf-8")) >> as_type[TestRecording]
+    )
     if (
         not isinstance(decoded, Ok)
         or decoded.value.version != RECORDING_VERSION
     ):
         return None
     cases = decoded.value.cases
-    targets = FrozenOrderedSet(candidate.scope for candidate in candidates)
+    selected = FrozenList(candidates)
+    targets = FrozenOrderedSet(candidate.scope for candidate in selected)
     hits = group(
         FrozenList(
             (symbol, test)
@@ -150,6 +148,6 @@ def recorded_coverage(
                 candidate.key,
                 FrozenList(hits.get(candidate.scope, ())),
             )
-            for candidate in candidates
+            for candidate in selected
         ),
     )

@@ -11,13 +11,13 @@ from checks.languages.shared import policy_judged
 from checks.rules.repository import policy
 from checks.runtime import schemas
 from standards_testkit.helpers import STANDARDS, excepted, ok, posix_paths
+from std.codec import as_type, json
 from std.collections import (
     FrozenList,
     FrozenOrderedDict,
     FrozenOrderedSet,
-    ReadableMapping,
+    OrderedMapping,
 )
-from std.decode import decoded_json
 from std.result import Err, Ok, Result, collected
 from std.schema import Malformed
 lazy from standards_testkit.catalogued import Case, Recorded
@@ -29,7 +29,7 @@ from standards_typescript.rules.staleness import Audit, LintAudit, LintRule
 from tests import texts
 from tests.cases import SCANS
 
-type Project = ReadableMapping[str, str]
+type Project = OrderedMapping[str, str]
 type Judge = Callable[[Case, Project], Result[Outcome, Malformed]]
 
 INSPECTION: Final = "oxlint.inspection.json"
@@ -123,9 +123,9 @@ def knip_audit(case: Case, project: Project) -> Result[Outcome, Malformed]:
 
 def unused_tests(case: Case, project: Project) -> Result[Outcome, Malformed]:
     found = output(case, "knip-tests.json")
-    hints = decoded_json(
-        text(case, "knip-tests.hints.json"),
-        list[knip.KnipHint],
+    hints = (
+        json.decode(text(case, "knip-tests.hints.json"))
+        >> as_type[list[knip.KnipHint]]
     )
     return joined((
         texts.knip(found.output, found.status),

@@ -12,7 +12,7 @@ from checks.rules.repository.drift import (
     missing,
     refusal,
 )
-from std.collections import FrozenList, ReadableMapping
+from std.collections import FrozenList, OrderedMapping
 from std.result import Err, Ok, Result, collected
 from std.schema import Malformed
 lazy from checks.base.comments import Source
@@ -63,7 +63,7 @@ def rank(level: LintLevel) -> int:
 
 
 def overridden(
-    lints: ReadableMapping[str, LintSetting], *, value: LintSetting
+    lints: OrderedMapping[str, LintSetting], *, value: LintSetting
 ) -> bool:
     return any(
         rank(other.level) > ALLOW_RANK and other.priority > value.priority
@@ -76,7 +76,7 @@ def rust_lint_problem(
     *,
     value: LintSetting,
     setting: LintSetting | None,
-    actual: ReadableMapping[str, LintSetting],
+    actual: OrderedMapping[str, LintSetting],
 ) -> Iterator[Issue]:
     needed = rank(value.level)
     current = rank(setting.level) if setting is not None else None
@@ -366,7 +366,7 @@ def rust_drift(snapshot: Snapshot) -> Result[FrozenList[Issue], Malformed]:
 def rust_sources(
     snapshot: Snapshot,
     *,
-    parsed: ReadableMapping[str, Source],
+    parsed: OrderedMapping[str, Source],
 ) -> Iterator[Issue]:
     standard = decoded(
         snapshot.records,

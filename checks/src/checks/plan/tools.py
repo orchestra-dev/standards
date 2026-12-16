@@ -1,15 +1,11 @@
 from enum import Enum, auto
 from re import escape, search
 from typing import Final, final
-lazy from collections.abc import Iterator
+lazy from collections.abc import Iterable, Iterator
 
-from std.collections import (
-    FrozenList,
-    FrozenOrderedSet,
-    ReadableMapping,
-    ReadableSequence,
-)
+from std.collections import FrozenList, FrozenOrderedSet
 from std.record import record
+lazy from std.collections import OrderedMapping
 
 from checks.base.pins import PinName, Pins
 lazy from checks.plan.selection import Mode
@@ -36,7 +32,7 @@ class Tool:
     install: str
 
 
-def probed(mode: Mode, *, tools: ReadableSequence[Tool]) -> Iterator[Tool]:
+def probed(mode: Mode, *, tools: Iterable[Tool]) -> Iterator[Tool]:
     match mode:
         case "verify":
             return iter(())
@@ -82,7 +78,7 @@ class CachePlatform(Enum):
 
 
 def cache_parts(
-    variables: ReadableMapping[str, str],
+    variables: OrderedMapping[str, str],
     *,
     home: str,
     platform: CachePlatform,

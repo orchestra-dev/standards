@@ -12,7 +12,6 @@ from typing import Final, assert_never, final
 
 import checks.runtime.git
 import pytest
-from checks.base.schema import EMPTY_MAPPING
 from checks.base.values import Finding
 from checks.runtime import process
 from checks.runtime.budget import family, killed
@@ -23,8 +22,7 @@ from std.collections import (
     FrozenOrderedDict,
     FrozenOrderedSet,
     OrderedMapping,
-    ReadableMapping,
-    ReadableSequence,
+    OrderedSequence,
 )
 from std.record import record
 lazy from checks.plan.results import Status
@@ -71,8 +69,8 @@ class Fixtures:
 
     def check(
         self,
-        checks: ReadableSequence[str],
-        files: ReadableMapping[str, str] = NO_FILES,
+        checks: OrderedSequence[str],
+        files: OrderedMapping[str, str] = NO_FILES,
     ) -> Checked:
         return self.run(self.project(COMPLIANT, files), *checks)
 
@@ -96,15 +94,15 @@ class Fixtures:
             }),
         )
 
-    def path(self) -> ReadableMapping[str, str]:
+    def path(self) -> OrderedMapping[str, str]:
         if self.blocked is None:
-            return EMPTY_MAPPING
+            return NO_FILES
         inherited = getenv("PATH", defpath)
         return FrozenOrderedDict.of({
             "PATH": f"{self.blocked}{pathsep}{inherited}",
         })
 
-    def project(self, tree: str, files: ReadableMapping[str, str]) -> Path:
+    def project(self, tree: str, files: OrderedMapping[str, str]) -> Path:
         work = Path(mkdtemp(prefix=f"{tree}.", dir=self.root))
         project = work / "project"
         lay(self.template, work)

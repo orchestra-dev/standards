@@ -18,9 +18,8 @@ from std.collections import (
     FrozenList,
     FrozenOrderedDict,
     FrozenOrderedSet,
+    OrderedMapping,
     OrderedSet,
-    ReadableMapping,
-    ReadableSequence,
 )
 from tree_sitter import Node
 lazy from checks.base.comments import Attribute, Comment, Source
@@ -136,15 +135,13 @@ def untrimmed(node: SyntaxNode) -> SyntaxNode:
             return found
 
 
-def reads_file(
-    node: SyntaxNode, *, bindings: ReadableMapping[str, str]
-) -> bool:
+def reads_file(node: SyntaxNode, *, bindings: OrderedMapping[str, str]) -> bool:
     callee = function(untrimmed(node))
     return callee is not None and bound_path(callee, bindings=bindings) in READS
 
 
 def matches_tree(
-    node: SyntaxNode, *, bindings: ReadableMapping[str, str]
+    node: SyntaxNode, *, bindings: OrderedMapping[str, str]
 ) -> bool:
     callee = function(node)
     if callee is None:
@@ -166,7 +163,7 @@ def matches_tree(
 def bound_path(
     callee: SyntaxNode,
     *,
-    bindings: ReadableMapping[str, str],
+    bindings: OrderedMapping[str, str],
 ) -> str | None:
     text = node_text(callee)
     if text.startswith("std::fs::"):
@@ -205,7 +202,7 @@ def record_lines(source: Source) -> Iterator[int]:
     )
 
 
-def is_safety(block: ReadableSequence[Comment]) -> bool:
+def is_safety(block: OrderedSequence[Comment]) -> bool:
     first = next(iter(block))
     last = next(reversed(block))
     return bool(SAFETY.match(first.text)) and last.precedes == UNSAFE
@@ -267,7 +264,7 @@ def suppressions(excepted: ExceptedSources) -> Iterator[Issue]:
 
 
 def test_module_issues(
-    sources: ReadableMapping[str, Source],
+    sources: OrderedMapping[str, Source],
 ) -> Iterator[Issue]:
     yield from (
         Issue(
@@ -281,7 +278,7 @@ def test_module_issues(
     )
 
 
-def source_issues(sources: ReadableMapping[str, Source]) -> Iterator[Issue]:
+def source_issues(sources: OrderedMapping[str, Source]) -> Iterator[Issue]:
     for file, source in sources.items():
         yield from file_issues(
             file,

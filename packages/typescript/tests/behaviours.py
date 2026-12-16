@@ -1,17 +1,16 @@
 from json import dumps
 from typing import Final
+lazy from collections.abc import Iterable
 
-from checks.base.schema import EMPTY_MAPPING
 from standards_testkit.catalogued import Case, fixture_files
 from standards_testkit.helpers import decode_json, entry
 from standards_testkit.recordings import recorded
+from std.codec import json
 from std.collections import (
     FrozenList,
     FrozenOrderedDict,
-    ReadableMapping,
-    ReadableSequence,
+    OrderedMapping,
 )
-from std.schema import JsonValue
 
 from tests.cases import BASELINE, EXAMPLE, RECORDED
 
@@ -58,7 +57,7 @@ HELPER: Final = FrozenOrderedDict.of({
 def piped(manifest: str) -> FrozenOrderedDict[str, str]:
     fields = decode_json(
         (EXAMPLE / manifest).read_text(),
-        schema=dict[str, JsonValue],
+        schema=dict[str, json.Value],
     )
     keys = FrozenList(fields)
     at = min(keys.index(key) for key in DEPENDENCIES if key in fields)
@@ -656,8 +655,8 @@ TITLED: Final = """export const titled = (): string =>
 def behaviour(
     name: str,
     check: str,
-    files: ReadableMapping[str, str],
-    removed: ReadableSequence[str] = (),
+    files: OrderedMapping[str, str],
+    removed: Iterable[str] = (),
 ) -> tuple[str, Case]:
     return name, Case(
         rule=check,
@@ -684,7 +683,7 @@ def extending(rules: str) -> FrozenOrderedDict[str, str]:
 def unused_package() -> str:
     manifest = decode_json(
         (EXAMPLE / "package.json").read_text(),
-        schema=dict[str, JsonValue],
+        schema=dict[str, json.Value],
     )
     dependencies = manifest.get("devDependencies")
     assert isinstance(dependencies, dict)
@@ -946,7 +945,7 @@ BEHAVIOURS: Final = FrozenOrderedDict((
     behaviour(
         "fallback-stryker",
         "unused-tests",
-        EMPTY_MAPPING,
+        FrozenOrderedDict(),
         ("stryker.config.json",),
     ),
     behaviour(
@@ -971,7 +970,7 @@ BEHAVIOURS: Final = FrozenOrderedDict((
             **CLI,
             "knip.json": dumps(
                 FrozenOrderedDict.of({
-                    **decode_json(KNIP, schema=dict[str, JsonValue]),
+                    **decode_json(KNIP, schema=dict[str, json.Value]),
                     "entry": FrozenList(("src/cli.ts!",)),
                 }),
                 default=dict,

@@ -7,7 +7,7 @@ import pytest
 from checks.base.catalog import CORE, Family, Rule, catalog
 from checks.base.schema import EMPTY_MAPPING
 from checks.base.values import Finding, Outcome
-from std.collections import FrozenList, FrozenOrderedDict, ReadableMapping
+from std.collections import FrozenList, FrozenOrderedDict, OrderedMapping
 
 from standards_testkit.cases import example_files, ran
 from standards_testkit.catalogued import (
@@ -67,22 +67,28 @@ def test_a_catalogs_own_entries_leave_out_the_cores() -> None:
 
 def test_an_entry_with_both_cases_is_covered() -> None:
     assert (
-        FrozenList(uncovered(RULES, entries=(SHELL,), cases=(FAILING, PASSING)))
+        FrozenList(
+            uncovered(
+                RULES, entries=(SHELL,), cases=FrozenList((FAILING, PASSING))
+            )
+        )
         == ()
     )
 
 
 def test_an_entry_is_named_for_each_case_it_lacks() -> None:
     assert FrozenList(
-        uncovered(RULES, entries=(SHELL, STRUCTURE), cases=(FAILING,))
+        uncovered(
+            RULES, entries=(SHELL, STRUCTURE), cases=FrozenList((FAILING,))
+        )
     ) == (
         "`shell` has no passing case",
         "`structure` has no failing case",
         "`structure` has no passing case",
     )
-    assert FrozenList(uncovered(RULES, entries=(SHELL,), cases=(PASSING,))) == (
-        "`shell` has no failing case",
-    )
+    assert FrozenList(
+        uncovered(RULES, entries=(SHELL,), cases=FrozenList((PASSING,)))
+    ) == ("`shell` has no failing case",)
 
 
 def test_a_case_counts_for_the_first_entry_that_accepts_its_rule() -> None:
@@ -95,7 +101,7 @@ def test_a_case_counts_for_the_first_entry_that_accepts_its_rule() -> None:
         Case(rule="STR1", check="structure"),
     )
     assert FrozenList(
-        uncovered(RULES, entries=(STRUCTURE, OTHER), cases=cases)
+        uncovered(RULES, entries=(STRUCTURE, OTHER), cases=FrozenList(cases))
     ) == (
         "`ruff` has no failing case",
         "`ruff` has no passing case",
@@ -124,7 +130,9 @@ def test_the_gaps_are_the_uncovered_entries_then_the_misnamed_cases() -> None:
         check="shell",
         findings=FrozenList((Found(rule="F401"),)),
     )
-    assert FrozenList(gaps(RULES, entries=(SHELL,), cases=(other,))) == (
+    assert FrozenList(
+        gaps(RULES, entries=(SHELL,), cases=FrozenList((other,)))
+    ) == (
         "`shell` has no passing case",
         "`shell-fails` expects no finding of `shell`",
     )
@@ -171,9 +179,9 @@ def test_a_folder_outside_a_repository_has_no_example_files(
 
 def test_running_a_case_judges_its_project_and_keeps_its_findings() -> None:
     project = FrozenOrderedDict.of({"src/a.py": "A = 1\n"})
-    seen = Spy[tuple[Case, ReadableMapping[str, str]]]()
+    seen = Spy[tuple[Case, OrderedMapping[str, str]]]()
 
-    def judge(case: Case, given: ReadableMapping[str, str]) -> Outcome:
+    def judge(case: Case, given: OrderedMapping[str, str]) -> Outcome:
         seen.record((case, given))
         return Outcome(
             status=1,
@@ -201,7 +209,7 @@ def test_running_a_case_judges_its_project_and_keeps_its_findings() -> None:
 
 
 def test_a_case_whose_judge_passes_has_passed() -> None:
-    def pass_case(_case: Case, _given: ReadableMapping[str, str]) -> Outcome:
+    def pass_case(_case: Case, _given: OrderedMapping[str, str]) -> Outcome:
         return Outcome()
 
     found = ran(

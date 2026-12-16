@@ -2,12 +2,13 @@ from dataclasses import asdict, replace
 from json import dumps
 from pathlib import PurePosixPath
 from typing import Final
+lazy from collections.abc import Iterable
 
 import pytest
 from standards_testkit.fakes import Spy
 from standards_testkit.helpers import decode_json
-from std import decode
-from std.collections import FrozenList, ReadableSequence
+from std.codec import as_type, json
+from std.collections import FrozenList
 from std.result import Err
 
 from checks.base.values import Finding, Reason, ScopeName, Skipped
@@ -110,20 +111,20 @@ def test_a_finding_keeps_its_place_in_the_line() -> None:
 
 def test_a_field_the_record_does_not_declare_is_an_error() -> None:
     assert isinstance(
-        decode.decoded_json(
+        json.decode(
             SKIPPED.replace("{", '{"extra":1,', 1),
-            CheckLine,
-        ),
+        )
+        >> as_type[CheckLine],
         Err,
     )
 
 
 def test_the_record_field_marks_a_check_line() -> None:
     assert isinstance(
-        decode.decoded_json(
+        json.decode(
             SKIPPED.replace('"record":"check"', '"record":"run"'),
-            CheckLine,
-        ),
+        )
+        >> as_type[CheckLine],
         Err,
     )
 
@@ -133,10 +134,10 @@ def test_a_check_that_ran_has_a_log_and_its_seconds() -> None:
     ran = replace(check("passed"), logged=logged)
     assert compact(decode_json(compact(ran), schema=CheckLine)) == compact(ran)
     assert isinstance(
-        decode.decoded_json(
+        json.decode(
             SKIPPED.replace('"logged":null', '"logged":{"log":"/logs/a.log"}'),
-            CheckLine,
-        ),
+        )
+        >> as_type[CheckLine],
         Err,
     )
 
@@ -176,10 +177,11 @@ def test_a_run_result_closes_the_stream_as_the_decision_writes_it() -> None:
     )),
 )
 def test_the_run_fails_on_a_failed_or_unproven_check_and_errs_on_an_error(
-    statuses: ReadableSequence[Status],
-    errors: ReadableSequence[str],
+    statuses: Iterable[Status],
+    errors: Iterable[str],
     status: str,
     code: int,
 ) -> None:
-    assert run_status(statuses, errors=errors) == status
-    assert exit_code(run_status(statuses, errors=errors)) == code
+    found = run_status(statuses, errors=FrozenList(errors))
+    assert found == status
+    assert exit_code(found) == code

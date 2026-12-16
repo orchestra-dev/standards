@@ -26,7 +26,7 @@ from checks.rules.repository.record_formats import (
     record_format_issues,
 )
 from checks.rules.repository.suppressions import marker_issues
-from std.collections import FrozenList, FrozenOrderedDict, ReadableMapping
+from std.collections import FrozenList, FrozenOrderedDict
 from std.result import Ok, catching
 lazy from checks.base.exceptions import ExceptedSources, Issue
 lazy from checks.rules.repository.drift import Snapshot
@@ -204,7 +204,7 @@ def failure(comment: Comment) -> str:
 
 
 def suppressed(
-    parsed: ReadableMapping[str, Source],
+    parsed: OrderedMapping[str, Source],
 ) -> OrderedMapping[str, FrozenList[Comment]]:
     return FrozenOrderedDict(
         (file, FrozenList(filter(is_suppression, source.comments)))
@@ -215,7 +215,7 @@ def suppressed(
 def findings(
     _snapshot: Snapshot,
     *,
-    parsed: ReadableMapping[str, Source],
+    parsed: OrderedMapping[str, Source],
 ) -> Iterator[Issue]:
     for file, source in parsed.items():
         yield from file_issues(

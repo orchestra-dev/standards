@@ -1,14 +1,15 @@
 import re
 from dataclasses import replace
-from json import dumps
 from pathlib import Path
 from typing import Final, TypedDict, assert_never
 lazy from collections.abc import Iterable
 
-from std.collections import FrozenList, FrozenOrderedDict, ReadableMapping
-from std.decode import decoded_json, decoded_toml
+from pydantic import with_config
+from std.codec import as_type, json, toml
+from std.collections import FrozenList, FrozenOrderedDict
 from std.result import Err, Ok, Result, catching, collected
-from std.schema import JsonValue, Malformed, TomlValue
+from std.schema import Malformed
+lazy from std.collections import OrderedMapping
 
 from checks.base.pins import NPM_TOOLS, Pins, is_pin
 from checks.plan.declaration import Finished, Invocation
@@ -41,28 +42,30 @@ PYTHON_TOOLS: Final = FrozenOrderedDict.of({
 })
 
 
-class Pyproject(TypedDict, extra_items=TomlValue):
-    tool: FrozenOrderedDict[str, FrozenOrderedDict[str, TomlValue]]
+@with_config(strict=True)
+class Pyproject(TypedDict, extra_items=toml.Value):
+    tool: FrozenOrderedDict[str, FrozenOrderedDict[str, toml.Value]]
 
 
-class Distribution(TypedDict, extra_items=TomlValue):
+class Distribution(TypedDict, extra_items=toml.Value):
     name: str
     version: str
 
 
-class PythonLock(TypedDict, extra_items=TomlValue):
+@with_config(strict=True)
+class PythonLock(TypedDict, extra_items=toml.Value):
     package: FrozenList[Distribution]
 
 
-class Manifest(TypedDict, extra_items=JsonValue):
+class Manifest(TypedDict, extra_items=json.Value):
     engines: FrozenOrderedDict[str, str]
 
 
-class NpmPackage(TypedDict, total=False, extra_items=JsonValue):
+class NpmPackage(TypedDict, total=False, extra_items=json.Value):
     version: str
 
 
-class NpmLock(TypedDict, extra_items=JsonValue):
+class NpmLock(TypedDict, extra_items=json.Value):
     packages: FrozenOrderedDict[str, NpmPackage]
 
 
@@ -71,7 +74,8 @@ class StandaloneTool(TypedDict, closed=True):
     install: str
 
 
-class StandaloneTools(TypedDict, extra_items=TomlValue):
+@with_config(strict=True)
+class StandaloneTools(TypedDict, extra_items=toml.Value):
     tools: FrozenOrderedDict[str, StandaloneTool]
 
 
@@ -98,7 +102,7 @@ def source_of(name: str) -> str:
 def python_versions(
     text: str,
 ) -> Result[FrozenOrderedDict[str, str], Malformed]:
-    lock = decoded_toml(text, PythonLock)
+    lock = as_type[toml.Text[PythonLock]](text)
     if isinstance(lock, Err):
         return Err(lock.error)
     return Ok(
@@ -112,7 +116,7 @@ def python_versions(
 
 
 def npm_versions(text: str) -> Result[FrozenOrderedDict[str, str], Malformed]:
-    lock = decoded_json(text, NpmLock)
+    lock = json.decode(text) >> as_type[NpmLock]
     if isinstance(lock, Err):
         return Err(lock.error)
     packages = lock.value.get("packages")
@@ -130,8 +134,8 @@ def runtime_versions(
     home: Path,
 ) -> Result[FrozenOrderedDict[str, str], Malformed]:
     python = text(home, PYTHON_VERSION).strip()
-    project = decoded_toml(text(home, PYPROJECT), Pyproject)
-    node = decoded_json(text(home, NPM_MANIFEST), Manifest)
+    project = as_type[toml.Text[Pyproject]](text(home, PYPROJECT))
+    node = json.decode(text(home, NPM_MANIFEST)) >> as_type[Manifest]
     decoded = project & node
     if isinstance(decoded, Err):
         return Err(decoded.error)
@@ -177,7 +181,7 @@ def resolved_pins(home: Path) -> Result[Pins, Malformed]:
     if isinstance(native, Err):
         return Err(native.error)
     runtime, python, npm = native.value
-    standalone = decoded_toml(text(home, STANDALONE), StandaloneTools)
+    standalone = as_type[toml.Text[StandaloneTools]](text(home, STANDALONE))
     if isinstance(standalone, Err):
         return Err(standalone.error)
     tools = standalone.value.get("tools")
@@ -200,11 +204,11 @@ def resolved_pins(home: Path) -> Result[Pins, Malformed]:
 
 
 def decode_pins(
-    versions: ReadableMapping[str, str],
+    versions: OrderedMapping[str, str],
     *,
-    tools: ReadableMapping[str, StandaloneTool],
+    tools: OrderedMapping[str, StandaloneTool],
 ) -> Result[Pins, Malformed]:
-    match parsed := decoded_json(dumps(versions, default=dict), Pins):
+    match parsed := as_type[Pins](versions):
         case Err(error):
             return Err(
                 Malformed(

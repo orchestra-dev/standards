@@ -34,8 +34,8 @@ from std.collections import (
     FrozenList,
     FrozenOrderedDict,
     FrozenOrderedSet,
+    OrderedMapping,
     OrderedSet,
-    ReadableMapping,
 )
 lazy from checks.base.exceptions import Exceptions
 lazy from checks.base.values import Outcome
@@ -58,7 +58,7 @@ HASH_ORDERED_SET: Final = Rule(
 )
 UNORDERED_ANNOTATION: Final = Rule(
     code="IMM005",
-    advice="promises no order; fix: use OrderedSet or OrderedCollection from std.collections, or Membership for membership only",
+    advice="promises no order; fix: use OrderedSet or OrderedCollection from std.collections",
 )
 UNNAMED_COLLECTION: Final = Rule(
     code="IMM006",
@@ -80,8 +80,7 @@ GUIDANCE: Final = FrozenOrderedDict.of({
     RuleId(UNORDERED_ANNOTATION.code): Guided(
         note=(
             "annotate a collection as `OrderedSet` or `OrderedCollection` from"
-            " `std.collections`, or as `Membership` from `std.collections` when the code only tests"
-            " membership"
+            " `std.collections`"
         ),
         topic=Topic.TYPES,
     ),
@@ -313,7 +312,7 @@ def findings(tree: Module, *, kinds: SymbolKinds) -> FrozenList[Finding]:
 
 
 def run(
-    sources: ReadableMapping[str, str],
+    sources: OrderedMapping[str, str],
     *,
     exceptions: Exceptions,
     index: IndexSymbols,

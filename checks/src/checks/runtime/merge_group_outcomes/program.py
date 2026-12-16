@@ -6,10 +6,11 @@ from re import fullmatch
 from sys import stdout
 from typing import Final, final
 
-from pydantic import TypeAdapter, ValidationError
+from std.codec import as_type, json
 from std.collections import FrozenList, FrozenOrderedSet
 from std.record import error, record
-from std.result import Err, catching
+from std.result import Err, Result, catching
+from std.schema import Malformed
 lazy from std.collections import OrderedSequence, OrderedSet
 
 from checks.runtime.process import run
@@ -38,7 +39,7 @@ class Revisions:
 
 
 @final
-@record
+@record(unknown="ignore")
 class MergeGroup:
     base_ref: str
     base_sha: str
@@ -46,13 +47,13 @@ class MergeGroup:
 
 
 @final
-@record
+@record(unknown="ignore")
 class QueueEvent:
     merge_group: MergeGroup
 
 
 @final
-@record
+@record(unknown="ignore")
 class PushEvent:
     ref: str
     before: str
@@ -60,19 +61,19 @@ class PushEvent:
 
 
 @final
-@record
+@record(unknown="ignore")
 class Head:
     sha: str
 
 
 @final
-@record
+@record(unknown="ignore")
 class Base:
     ref: str
 
 
 @final
-@record
+@record(unknown="ignore")
 class PullRequest:
     number: int
     head: Head
@@ -137,18 +138,16 @@ def first_parent_path(revisions: Revisions) -> FrozenList[Revision]:
     return FrozenList(reversed(commits))
 
 
-@catching(ValidationError)
-def decoded_payload[T](text: str, schema: type[T]) -> T:
-    return TypeAdapter(schema).validate_json(text, strict=True, extra="ignore")
+def decoded_payload[T](text: str, schema: type[T], /) -> Result[T, Malformed]:
+    return json.decode(text) >> as_type[schema]
 
 
 def decode[T](text: str, schema: type[T]) -> T:
     result = decoded_payload(text, schema)
     if isinstance(result, Err):
-        failure = result.error
         raise ResolutionError(
             message="GitHub returned malformed verification data"
-        ) from failure
+        )
     return result.value
 
 

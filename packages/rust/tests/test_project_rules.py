@@ -6,7 +6,7 @@ from checks.runtime.process import SUBPROCESSES
 from standards_testkit.helpers import entry
 from standards_testkit.shells import checked, log, real, reported_findings
 from standards_testkit.worktrees import tracked_project
-from std.collections import FrozenList, FrozenOrderedDict
+from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 
 LIBRARY: Final = """\
 pub fn draft() {
@@ -50,7 +50,7 @@ def reported(root: Path, *, exceptions: str = "") -> FrozenList[str]:
             "rust",
             root=root,
             files=project("unfinished", exceptions=exceptions),
-            rules=("unfinished",),
+            rules=FrozenOrderedSet(("unfinished",)),
             tools=SUBPROCESSES,
         )
     )

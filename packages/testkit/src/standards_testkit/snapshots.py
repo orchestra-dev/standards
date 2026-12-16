@@ -3,7 +3,7 @@ from typing import final
 lazy from collections.abc import Callable, Iterable
 
 from checks.runtime import schemas
-from std.collections import FrozenList, ReadableCollection, ReadableMapping
+from std.collections import FrozenList, OrderedMapping
 from std.record import stateful
 lazy from checks.base.schema import Records, Wanted
 lazy from checks.rules.repository.drift import Snapshot
@@ -22,10 +22,10 @@ class Snapshots:
 
     def __call__(
         self,
-        project: ReadableMapping[str, str],
-        standards: ReadableMapping[str, str],
-        files: ReadableCollection[str] = (),
-        resolved: ReadableMapping[str, str] | None = None,
+        project: OrderedMapping[str, str],
+        standards: OrderedMapping[str, str],
+        files: Iterable[str] = (),
+        resolved: OrderedMapping[str, str] | None = None,
     ) -> Snapshot:
         laid = bare(
             project,

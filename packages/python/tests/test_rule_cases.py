@@ -34,12 +34,11 @@ from std.collections import (
     FrozenList,
     FrozenOrderedDict,
     FrozenOrderedSet,
-    OrderedMapping,
     OrderedSequence,
 )
 lazy from checks.plan.declaration import Invocation
 lazy from standards_testkit.catalogued import Case
-lazy from std.collections import ReadableMapping
+lazy from std.collections import OrderedMapping
 
 from standards_python.languages import python, unused
 from standards_python.languages.payloads import decode_pyproject
@@ -59,7 +58,7 @@ from standards_python.rules.tool_output import lint_outcome, ruff_finding
 from standards_python.rules.vulture import pairs_tests
 from tests.cases import CASES, EXAMPLE, SCANS
 
-type Project = ReadableMapping[str, str]
+type Project = OrderedMapping[str, str]
 type Judge = Callable[[Case, Project], Outcome]
 
 ROOT: Final = "/project"

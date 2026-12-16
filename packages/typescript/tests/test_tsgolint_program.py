@@ -7,8 +7,8 @@ from typing import TypedDict
 import pytest
 from checks.runtime.process import run
 from standards_testkit.helpers import decode_json
+from std.codec import json
 from std.collections import FrozenList, FrozenOrderedDict, OrderedSequence
-from std.schema import JsonValue
 
 from standards_typescript.languages.tsgolint import launched, read
 
@@ -35,11 +35,11 @@ def test_read_normalizes_windows_line_endings(tmp_path: Path) -> None:
     assert read(a) == "one\ntwo\n"
 
 
-class Sent(TypedDict, extra_items=JsonValue):
+class Sent(TypedDict, extra_items=json.Value):
     source_overrides: FrozenOrderedDict[str, str]
 
 
-class Extending(TypedDict, extra_items=JsonValue):
+class Extending(TypedDict, extra_items=json.Value):
     extends: FrozenList[str]
 
 
@@ -103,7 +103,7 @@ def test_checks_tsgolint_runs_tsgolint_over_the_merged_compiler_config(
     root = project.as_posix()
     source = f"{root}/src/a.ts"
     launcher = launcher_of(project, source)
-    payload: JsonValue = FrozenOrderedDict.of({
+    payload: json.Value = FrozenOrderedDict.of({
         "version": 2,
         "configs": FrozenList((
             FrozenOrderedDict.of({
@@ -143,7 +143,10 @@ def test_checks_tsgolint_outside_a_run_names_what_it_needs(
     tmp_path: Path,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    assert launched(("headless",), stdin=StringIO(), cwd=str(tmp_path)) == 2
+    assert (
+        launched(FrozenList(("headless",)), stdin=StringIO(), cwd=str(tmp_path))
+        == 2
+    )
     assert "the file of its settings" in capsys.readouterr().err
 
 

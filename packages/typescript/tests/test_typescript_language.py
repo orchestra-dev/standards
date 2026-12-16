@@ -7,7 +7,7 @@ from json import dumps
 from pathlib import Path, PurePosixPath
 from re import fullmatch, search
 from typing import Final, Literal, final
-lazy from collections.abc import Iterator
+lazy from collections.abc import Iterable, Iterator
 
 import pytest
 from checks.base.schema import EMPTY_MAPPING
@@ -45,15 +45,16 @@ from standards_testkit.helpers import PINS, STANDARDS, decode_json, entry, ok
 from standards_testkit.runner import appended
 from standards_testkit.shells import CALLS, calls, context
 from standards_testkit.worktrees import repository, track, tracked, write
+from std.codec import json
 from std.collections import (
     FrozenList,
     FrozenOrderedDict,
-    ReadableMapping,
-    ReadableSequence,
+    OrderedMapping,
+    OrderedSequence,
 )
 from std.record import record
 from std.result import Err, Ok
-from std.schema import JsonValue, Malformed
+from std.schema import Malformed
 lazy from checks.plan.declaration import Check
 
 from standards_typescript.languages.typescript import (
@@ -273,7 +274,7 @@ KNIP_CONFIGS: Final = FrozenOrderedDict.of({
 STRYKER_REPORT: Final = re.compile(r'jsonReporter: \{ fileName: "([^"]*)"')
 
 
-def after(argv: ReadableSequence[str], flag: str) -> Iterator[str]:
+def after(argv: OrderedSequence[str], flag: str) -> Iterator[str]:
     return (value for given, value in pairwise(argv) if given == flag)
 
 
@@ -298,7 +299,7 @@ class Node:
         if text := self.text(key):
             _ = Path(path).write_text(text, encoding="utf-8")
 
-    def knip(self, argv: ReadableSequence[str]) -> Finished:
+    def knip(self, argv: OrderedSequence[str]) -> Finished:
         (_, _, report), (_, _, hints) = (
             output.partition("=") for output in after(argv, "--output-file")
         )
@@ -307,7 +308,7 @@ class Node:
         self.wrote(hints, "knip-hints")
         return self.said("knip", self.text("knip-text"))
 
-    def npx(self, cwd: str, argv: ReadableSequence[str]) -> Finished:
+    def npx(self, cwd: str, argv: OrderedSequence[str]) -> Finished:
         if "vitest" in argv:
             (report,) = (
                 given.removeprefix("--outputFile.json=")
@@ -327,9 +328,9 @@ class Node:
         appended(f"{' '.join(invocation.argv)}\n", path=folder / CALLS)
         joined = " ".join(argv)
         if program == "npx":
-            return self.npx(invocation.cwd, argv)
+            return self.npx(invocation.cwd, FrozenList(argv))
         if "knip.js" in joined:
-            return self.knip(argv)
+            return self.knip(FrozenList(argv))
         key = next(
             (key for pattern, key in REPLIES if fnmatchcase(joined, pattern)),
             "",
@@ -370,7 +371,7 @@ def named(context: Context, name: str) -> Check:
 
 
 def ran(
-    context: Context, check: str, selected: ReadableSequence[str]
+    context: Context, check: str, selected: OrderedSequence[str]
 ) -> Verdict:
     return verdicts.ran(
         named(context, check),
@@ -397,9 +398,9 @@ B: Final = definition("src/b.ts", "b", lines=(1, 1))
 
 def mutation_ran(
     context: Context,
-    definitions: ReadableSequence[Definition],
+    definitions: Iterable[Definition],
 ) -> Verdict:
-    return mutated(context, definitions=definitions)
+    return mutated(context, definitions=FrozenList(definitions))
 
 
 def test_the_typescript_language_is_declared() -> None:
@@ -613,7 +614,7 @@ def test_types_reports_the_errors_effect_tsgo_found(tools: Path) -> None:
     merged = config.read_text(encoding="utf-8")
     assert decode_json(
         merged,
-        schema=dict[str, JsonValue],
+        schema=dict[str, json.Value],
     ) == FrozenOrderedDict.of({
         "extends": [
             f"{real}/tsconfig.json",
@@ -933,7 +934,7 @@ def test_unused_reports_the_issues_in_knip_json(tools: Path) -> None:
     written = tools / "node_modules/.cache/standards/knip.json"
     config = decode_json(
         written.read_text(encoding="utf-8"),
-        schema=dict[str, JsonValue],
+        schema=dict[str, json.Value],
     )
     assert config.get("includeEntryExports") is True
     assert "stryker" not in dumps(config, default=dict)
@@ -993,7 +994,7 @@ def test_knip_reads_the_fallback_stryker_config_when_the_project_has_none(
     written = tools / "node_modules/.cache/standards/knip.json"
     config = decode_json(
         written.read_text(encoding="utf-8"),
-        schema=dict[str, JsonValue],
+        schema=dict[str, json.Value],
     )
     fallback = tools / "node_modules/.cache/standards/stryker-fallback.json"
     assert fallback.is_file() is (availability == "absent")
@@ -1056,7 +1057,7 @@ def test_unused_tests_reports_knip_issues_and_names_no_finding_matches(
     written = tools / "node_modules/.cache/standards/knip-tests.json"
     config = decode_json(
         written.read_text(encoding="utf-8"),
-        schema=dict[str, JsonValue],
+        schema=dict[str, json.Value],
     )
     assert config.get("workspaces") == FrozenOrderedDict.of({
         ".": FrozenOrderedDict.of({
@@ -1341,7 +1342,7 @@ TEST_FINDINGS: Final = FrozenList((
 ))
 
 
-def mutant(status: str, line: int, **fields: str) -> JsonValue:
+def mutant(status: str, line: int, **fields: str) -> json.Value:
     return FrozenOrderedDict.of({
         "id": str(line),
         "mutatorName": "EqualityOperator",
@@ -1355,7 +1356,7 @@ def mutant(status: str, line: int, **fields: str) -> JsonValue:
 
 
 def stryker_report(
-    files: ReadableMapping[str, ReadableSequence[JsonValue]],
+    files: OrderedMapping[str, OrderedSequence[json.Value]],
 ) -> str:
     return dumps(
         FrozenOrderedDict.of({
@@ -1726,7 +1727,9 @@ def test_mutation_wraps_the_stryker_config_the_project_keeps(
 ) -> None:
     write(npx, files=FrozenOrderedDict.of({kept: '{"testRunner": "vitest"}\n'}))
     node = Node(
-        texts=FrozenOrderedDict.of({"stryker": stryker_report(EMPTY_MAPPING)}),
+        texts=FrozenOrderedDict.of({
+            "stryker": stryker_report(FrozenOrderedDict())
+        }),
     )
     assert mutation_ran(given(npx, node), (A,)) == Verdict(
         status=Passed(),
@@ -1747,8 +1750,8 @@ def test_mutation_accepts_a_function_without_a_test_import(npx: Path) -> None:
     ("status", "reported"),
     FrozenList((
         (1, ""),
-        (1, stryker_report(EMPTY_MAPPING)),
-        (2, stryker_report(EMPTY_MAPPING)),
+        (1, stryker_report(FrozenOrderedDict())),
+        (2, stryker_report(FrozenOrderedDict())),
     )),
 )
 def test_mutation_fails_when_stryker_fails(

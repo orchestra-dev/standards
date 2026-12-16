@@ -1,9 +1,10 @@
 from dataclasses import replace
 from enum import Enum
 from typing import Final, assert_never
+lazy from collections.abc import Iterable
 
 from checks.base.values import Failed, Flaky, Passed, Reason, Skipped, Verdict
-from std.collections import FrozenList, FrozenOrderedDict, ReadableSequence
+from std.collections import FrozenList, FrozenOrderedDict
 lazy from checks.base.values import Finding
 lazy from std.collections import OrderedMapping
 
@@ -59,7 +60,7 @@ def unstarted(log: str) -> Verdict:
 
 
 def nextest_verdict(
-    findings: ReadableSequence[Finding],
+    findings: Iterable[Finding],
     *,
     stale: Verdict,
     stability: NextestStability,

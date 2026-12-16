@@ -4,15 +4,11 @@ from pathlib import PurePosixPath
 from typing import Final, final
 lazy from collections.abc import Iterator
 
-from std.collections import (
-    FrozenList,
-    FrozenOrderedSet,
-    OrderedSet,
-    ReadableSequence,
-)
+from std.collections import FrozenList, FrozenOrderedSet, OrderedSet
 from std.record import record
 from std.result import Err, Result
 from std.schema import Malformed
+lazy from std.collections import OrderedSequence
 
 from checks.plan.command_checks import (
     CHECKS_TOML,
@@ -113,9 +109,9 @@ def over_cap(run: Match, *, runs: int) -> Match:
 
 
 def started(
-    found: ReadableSequence[Match],
+    found: OrderedSequence[Match],
     *,
-    suites: ReadableSequence[EndToEndSuite],
+    suites: OrderedSequence[EndToEndSuite],
 ) -> FrozenList[Match]:
     declared = FrozenOrderedSet(suite.path for suite in suites)
     runs = FrozenList(

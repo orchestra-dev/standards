@@ -4,7 +4,7 @@ from pathlib import PurePosixPath
 from typing import Final, Protocol, final, override
 lazy from collections.abc import Callable
 
-from std.collections import FrozenList, FrozenOrderedDict, ReadableSequence
+from std.collections import FrozenList, FrozenOrderedDict
 from std.record import error, record, stateful
 lazy from std.collections import OrderedSequence
 
@@ -77,7 +77,7 @@ class Step(Protocol):
         context: Context,
         /,
         *,
-        selected: ReadableSequence[str],
+        selected: OrderedSequence[str],
     ) -> Verdict: ...
 
 
@@ -119,7 +119,7 @@ class DefinitionStep(Protocol):
         context: Context,
         /,
         *,
-        definitions: ReadableSequence[Definition],
+        definitions: OrderedSequence[Definition],
     ) -> Verdict: ...
 
 

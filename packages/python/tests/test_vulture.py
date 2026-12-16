@@ -262,7 +262,7 @@ def test_unused_sweep_includes_plugin_source_when_classifying_hooks() -> None:
     path = "src/app/plugin.py"
     outcome = unused.swept(
         "sources",
-        paths=(path,),
+        paths=FrozenList((path,)),
         reach=unused.Reach(
             callers=FrozenList(), tests=None, loaded=FrozenList()
         ),

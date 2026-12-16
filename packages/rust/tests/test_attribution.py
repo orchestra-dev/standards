@@ -1,12 +1,13 @@
 from json import dumps
 from pathlib import PurePosixPath
 from typing import Final
+lazy from collections.abc import Iterable
 
 import pytest
 from checks.base.values import Failed, Finding, Passed, Verdict
 from checks.runtime.markup import decode_xml
 from standards_testkit.helpers import ok
-from std.collections import FrozenList, FrozenOrderedDict, ReadableSequence
+from std.collections import FrozenList, FrozenOrderedDict
 
 from standards_rust.rules.attribution import Evidence, analysis_findings, passed
 from tests.texts import cargo_known, read_metadata
@@ -97,7 +98,7 @@ def failed(name: str) -> str:
     return message(f"{ROOT}/crates/{name}/src/lib.rs")
 
 
-def built(*names: str, messages: ReadableSequence[str] = ()) -> str:
+def built(*names: str, messages: Iterable[str] = ()) -> str:
     finished = dumps(
         FrozenOrderedDict.of({"reason": "build-finished", "success": False}),
         default=dict,
@@ -112,9 +113,9 @@ EVERY: Final = built(*SELECTED)
 
 def evidence(
     records: str = "",
-    findings: ReadableSequence[Finding] | None = None,
+    findings: Iterable[Finding] | None = None,
     tests: str | None = None,
-    undocumented: ReadableSequence[str] = (),
+    undocumented: Iterable[str] = (),
 ) -> Evidence:
     return Evidence(
         built=records,
@@ -129,7 +130,7 @@ def attributed(
     check: str,
     status: str,
     given: Evidence,
-    selected: ReadableSequence[str] = SELECTED,
+    selected: Iterable[str] = SELECTED,
     metadata: str = METADATA,
 ) -> FrozenList[str]:
     return ok(
@@ -137,7 +138,7 @@ def attributed(
             check,
             status=status,
             evidence=given,
-            selected=selected,
+            selected=FrozenList(selected),
             metadata=read_metadata(metadata),
         ),
     )

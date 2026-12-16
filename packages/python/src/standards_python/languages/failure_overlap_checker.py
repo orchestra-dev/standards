@@ -2,11 +2,12 @@ from asyncio import to_thread
 from functools import partial
 from os.path import normpath
 from pathlib import Path
-from typing import Final, TypedDict, final
+from typing import Final, final
 lazy from collections.abc import Iterator
 
 from checks.plan.declaration import Context
 from checks.runtime.process import invoked
+from std.codec import as_type, json
 from std.collections import (
     FrozenList,
     FrozenOrderedDict,
@@ -15,15 +16,14 @@ from std.collections import (
     OrderedSequence,
     grouped,
 )
-from std.decode import decoded_json, encoded_json
-from std.effect import catching, scoped
+from std.effect import catching
 from std.files import temp_directory
 from std.record import record, stateful
 from std.result import Err, Ok, Result
 from std.runtime import run
-from std.schema import JsonValue, Malformed
+from std.schema import Malformed
 
-from standards_python.languages.tool_reports import Diagnostic
+from standards_python.languages.tool_reports import Diagnostic, TypeReport
 from standards_python.rules.failure_probes import ProbeDiagnostic
 
 TYPE_INPUTS: Final = FrozenOrderedSet((
@@ -45,10 +45,6 @@ DIAGNOSTICS: Final = FrozenOrderedSet((
     "reportUnboundVariable",
     "reportPossiblyUnboundVariable",
 ))
-
-
-class Report(TypedDict, extra_items=JsonValue):
-    generalDiagnostics: FrozenList[Diagnostic]
 
 
 def mapped(path: Path, *, repo: Path, scratch: Path) -> Path:
@@ -101,10 +97,10 @@ async def staged(scratch: Path, *, overlay: Overlay) -> None:
 
 def settings(
     scratch: Path, *, overlay: Overlay
-) -> FrozenOrderedDict[str, JsonValue]:
+) -> FrozenOrderedDict[str, json.Value]:
     project = mapped(overlay.project, repo=overlay.repo, scratch=scratch)
     config = overlay.config
-    base = FrozenOrderedDict[str, JsonValue]((
+    base = FrozenOrderedDict[str, json.Value]((
         ("ignore", FrozenList[str]()),
         ("baselineFile", str(scratch / "unused-baseline.json")),
         *((rule, "error") for rule in DIAGNOSTICS),
@@ -161,7 +157,7 @@ def positioned(
 def reported(
     output: str, *, paths: OrderedMapping[str, Path]
 ) -> Result[ProbeResults, Malformed]:
-    decoded = decoded_json(output, Report)
+    decoded = json.decode(output) >> as_type[TypeReport]
     if isinstance(decoded, Err):
         return Err(decoded.error)
     indexed = grouped(
@@ -185,10 +181,7 @@ async def analyzed(
 ) -> Result[ProbeResults, Malformed]:
     project = mapped(overlay.project, repo=overlay.repo, scratch=scratch)
     config = project / ".standards-failure-overlap.json"
-    rendered = encoded_json(
-        settings(scratch, overlay=overlay),
-        schema=FrozenOrderedDict[str, JsonValue],
-    )
+    rendered = json.encode(settings(scratch, overlay=overlay))
     if isinstance(rendered, Err):
         return Err(rendered.error)
     await staged(scratch, overlay=overlay)
@@ -268,9 +261,7 @@ def analyze_overlays(
         sources=overlays,
     )
     outcome = run(
-        scoped(
-            temp_directory(prefix="failure-overlap-")
-            >> partial(analyzed, overlay=overlay, pythonpath=pythonpath)
-        )
+        temp_directory(prefix="failure-overlap-")
+        >> partial(analyzed, overlay=overlay, pythonpath=pythonpath)
     )
     return outcome.failing_as(malformed)

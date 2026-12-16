@@ -17,7 +17,6 @@ from std.collections import (
     FrozenOrderedSet,
     OrderedMapping,
     OrderedSequence,
-    ReadableSequence,
 )
 from std.record import record
 from std.result import Err, Result, collected
@@ -42,7 +41,7 @@ def pattern_supported(pattern: str) -> bool:
     )
 
 
-def workspace_manifest(file: File, *, patterns: ReadableSequence[str]) -> bool:
+def workspace_manifest(file: File, *, patterns: OrderedSequence[str]) -> bool:
     directory = file.path.parent
     return (
         file.path.name == MANIFEST
@@ -54,7 +53,7 @@ def workspace_manifest(file: File, *, patterns: ReadableSequence[str]) -> bool:
 
 
 def member_manifests(
-    files: ReadableSequence[File],
+    files: OrderedSequence[File],
     *,
     manifest: Result[PackageManifest, Malformed] | None,
 ) -> OrderedSequence[str]:
@@ -84,7 +83,7 @@ def member_manifests(
 
 
 def scopes(
-    files: ReadableSequence[File], *, manifests: Manifests
+    files: OrderedSequence[File], *, manifests: Manifests
 ) -> FrozenList[str]:
     candidates = member_manifests(files, manifest=manifests.get(MANIFEST))
     directories = FrozenList(PurePosixPath(path).parent for path in candidates)
@@ -131,7 +130,7 @@ def selected_paths(
 
 
 def config_flags(
-    configs: ReadableSequence[str], *, standard: str
+    configs: OrderedSequence[str], *, standard: str
 ) -> FrozenList[str]:
     return FrozenList(() if configs else (f"--config={standard}",))
 
@@ -146,7 +145,7 @@ class Formatting:
 
 
 def workspace_format(
-    files: ReadableSequence[File],
+    files: OrderedSequence[File],
     *,
     manifests: Manifests,
 ) -> Formatting:

@@ -2,16 +2,16 @@ from pathlib import Path
 from typing import Final
 lazy from collections.abc import Iterable, Iterator
 
+from checks.base.schema import FrozenTomlValue
 from checks.plan.skills import Linter, Profile
 from checks.runtime.package import Teaching
 from std.collections import (
     FrozenList,
     FrozenOrderedDict,
     FrozenOrderedSet,
-    ReadableSequence,
+    OrderedSequence,
 )
 from std.result import Ok
-from std.schema import FrozenTomlValue
 
 from standards_rust.languages.payloads import decode_clippy, decode_manifest
 from standards_rust.rules.config import NO_LINTS
@@ -52,7 +52,7 @@ def reason_of(ban: ClippyBan) -> str:
     return str(ban.options.get(REASON, ""))
 
 
-def ban_lines(bans: ReadableSequence[ClippyBan]) -> Iterator[str]:
+def ban_lines(bans: OrderedSequence[ClippyBan]) -> Iterator[str]:
     for reason in sorted(FrozenOrderedSet(map(reason_of, bans))):
         paths = FrozenList(
             str(ban.path) for ban in bans if reason_of(ban) == reason

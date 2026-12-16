@@ -10,7 +10,7 @@ from std.collections import (
     FrozenList,
     FrozenOrderedDict,
     FrozenOrderedSet,
-    ReadableSequence,
+    OrderedSequence,
 )
 from std.record import record
 from std.result import Err, Ok
@@ -216,15 +216,15 @@ def names(text: bytes) -> Iterator[str]:
     return (path for path in text.decode().split("\0") if path)
 
 
-def paths(entries: ReadableSequence[Entry]) -> Iterator[str]:
+def paths(entries: OrderedSequence[Entry]) -> Iterator[str]:
     return (entry.path.as_posix() for entry in entries)
 
 
-def at(entries: ReadableSequence[Entry], path: str) -> Entry:
+def at(entries: OrderedSequence[Entry], path: str) -> Entry:
     return next(entry for entry in entries if entry.path == PurePosixPath(path))
 
 
-def records(entries: ReadableSequence[Entry]) -> bytes:
+def records(entries: OrderedSequence[Entry]) -> bytes:
     return b"".join(
         b"%s %s %d\t%s\0"
         % (

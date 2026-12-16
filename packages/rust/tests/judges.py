@@ -7,7 +7,7 @@ from checks.base.values import Outcome, Passed, Verdict
 from checks.rules.repository.policy import Policy
 from checks.runtime import schemas
 from standards_testkit.helpers import excepted, ok, posix_paths
-from std.collections import FrozenList, FrozenOrderedDict, ReadableMapping
+from std.collections import FrozenList, FrozenOrderedDict, OrderedMapping
 lazy from standards_testkit.catalogued import Case
 
 from standards_rust.rules import core_crates, scip, unused_public
@@ -37,7 +37,7 @@ from tests.texts import (
     staged,
 )
 
-type Project = ReadableMapping[str, str]
+type Project = OrderedMapping[str, str]
 type Judge = Callable[[Case, Project], Outcome]
 
 
@@ -113,7 +113,9 @@ def unused(case: Case, project: Project) -> Outcome:
     return unused_public.run(
         unused_public.workspace(documents, roots=roots, texts=project),
         libraries=ok(
-            unused_public.rooted_libraries((("core", ok(items)),), roots=roots),
+            unused_public.rooted_libraries(
+                FrozenList((("core", ok(items)),)), roots=roots
+            ),
         ),
         exceptions=excepted(project),
         completed=RunCompletion.COMPLETE,

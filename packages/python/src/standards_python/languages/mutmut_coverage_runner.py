@@ -24,7 +24,6 @@ lazy from mutmut.state import state
 lazy from mutmut.stats import save_stats
 lazy from mutmut.utils.format_utils import mangled_name_from_mutant_name
 lazy from mutmut.workers.isolation import MutantRunner
-lazy from std.collections import ReadableSequence
 
 VERSION: Final = 2
 MUTMUT: Final = "3.10.0"
@@ -417,7 +416,7 @@ class CoverageRun:
         self.scoped = False
 
     @property
-    def tests(self) -> ReadableSequence[str]:
+    def tests(self) -> Iterable[str]:
         by_function = state().tests_by_mangled_function_name
         return (
             *sorted({

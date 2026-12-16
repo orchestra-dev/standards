@@ -1,5 +1,6 @@
 from json import dumps
 from typing import Final
+lazy from collections.abc import Iterable
 
 from checks.base.schema import EMPTY_MAPPING
 from checks.base.values import Outcome
@@ -8,8 +9,7 @@ from standards_testkit.helpers import entry, excepted, ok
 from std.collections import (
     FrozenList,
     FrozenOrderedDict,
-    ReadableMapping,
-    ReadableSequence,
+    OrderedMapping,
 )
 
 from standards_rust.rules.core_crates import (
@@ -106,16 +106,17 @@ def diagnostic(
 
 
 def core(
-    texts: ReadableMapping[str, str],
-    files: ReadableSequence[str] = FILES,
+    texts: OrderedMapping[str, str],
+    files: Iterable[str] = FILES,
     *,
     completed: RunCompletion = RunCompletion.INCOMPLETE,
 ) -> Outcome:
+    paths = FrozenList(files)
     metadata = read_metadata(texts.get("m.json"))
     found = libraries(metadata)
     sources = FrozenOrderedDict.of({
         path: texts.get(path, "")
-        for path in sources_of(found, files=files)
+        for path in sources_of(found, files=paths)
         if path in texts
     })
     ran = core_run(metadata, texts.get("d.jsonl"), completed=completed)
@@ -123,7 +124,7 @@ def core(
         run(
             ran,
             found=found,
-            files=files,
+            files=paths,
             sources=sources,
             exceptions=excepted(texts),
         ),

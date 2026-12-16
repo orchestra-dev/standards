@@ -1,8 +1,9 @@
 from pathlib import PurePosixPath
 from typing import Final, final
 
-from std.collections import FrozenList, FrozenOrderedDict, ReadableMapping
+from std.collections import FrozenList, FrozenOrderedDict
 from std.record import record
+lazy from std.collections import OrderedMapping
 
 from checks.base.exceptions import MARKDOWN
 from checks.base.guidance import SKILLS
@@ -68,7 +69,7 @@ def judged(path: PurePosixPath, *, specs: Specs | None) -> bool:
 
 
 def budgeted(
-    texts: ReadableMapping[PurePosixPath, str],
+    texts: OrderedMapping[PurePosixPath, str],
     *,
     prefix: PurePosixPath,
     specs: Specs | None,

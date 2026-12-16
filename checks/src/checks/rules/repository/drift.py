@@ -3,15 +3,11 @@ from typing import final, override
 lazy from collections.abc import Iterable, Iterator
 lazy from pathlib import PurePosixPath
 
-from std.collections import (
-    FrozenList,
-    FrozenOrderedDict,
-    Membership,
-    ReadableMapping,
-)
+from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.record import stateful
 from std.result import Result
 from std.schema import Malformed
+lazy from std.collections import OrderedMapping
 
 from checks.base.exceptions import Issue
 from checks.base.schema import Records, Schema, decoded
@@ -90,8 +86,9 @@ def missing(
     *,
     key: str,
     standard: Iterable[str],
-    project: Membership[str],
+    project: Iterable[str],
 ) -> Iterator[Issue]:
+    found = FrozenOrderedSet(project)
     yield from (
         drift(
             path,
@@ -100,7 +97,7 @@ def missing(
             fix=f"add `{item}` to {key}",
         )
         for item in standard
-        if item not in project
+        if item not in found
     )
 
 
@@ -109,8 +106,9 @@ def extra(
     *,
     key: str,
     project: Iterable[str],
-    standard: Membership[str],
+    standard: Iterable[str],
 ) -> Iterator[Issue]:
+    expected = FrozenOrderedSet(standard)
     yield from (
         drift(
             path,
@@ -119,7 +117,7 @@ def extra(
             fix=f"remove `{item}` from {key}",
         )
         for item in project
-        if item not in standard
+        if item not in expected
     )
 
 
@@ -146,8 +144,8 @@ def intensity(
     *,
     key: str,
     setting: str,
-    standard: ReadableMapping[str, int],
-    project: ReadableMapping[str, int],
+    standard: OrderedMapping[str, int],
+    project: OrderedMapping[str, int],
 ) -> Iterator[Issue]:
     for name, value in standard.items():
         actual = project.get(name)
@@ -164,8 +162,8 @@ def ceilings(
     path: str,
     *,
     prefix: str,
-    standard: ReadableMapping[str, int],
-    project: ReadableMapping[str, int],
+    standard: OrderedMapping[str, int],
+    project: OrderedMapping[str, int],
 ) -> Iterator[Issue]:
     yield from (
         drift(

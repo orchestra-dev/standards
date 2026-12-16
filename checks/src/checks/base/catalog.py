@@ -6,14 +6,9 @@ from re import DOTALL, Pattern
 from typing import Final, Protocol, final, override
 lazy from collections.abc import Iterable
 
-from std.collections import (
-    FrozenList,
-    FrozenOrderedSet,
-    Membership,
-    ReadableCollection,
-    ReadableSequence,
-)
+from std.collections import FrozenList, FrozenOrderedSet
 from std.record import record, stateful
+lazy from std.collections import OrderedSequence, OrderedSet
 
 from checks.base.exceptions import (
     COMMENT,
@@ -102,7 +97,7 @@ type Entry = Rule | Family
 
 class Known(Protocol):
     @staticmethod
-    def __call__(rule: str, /, *, defined: Membership[RuleKey]) -> bool: ...
+    def __call__(rule: str, /, *, defined: Iterable[RuleKey]) -> bool: ...
 
 
 CORE: Final[FrozenList[Entry]] = FrozenList((
@@ -190,7 +185,7 @@ def supported_kind(
     catalog: Catalog,
     *,
     rule: str,
-    defined: Membership[RuleKey],
+    defined: Iterable[RuleKey],
 ) -> str:
     kind = catalog.kind(rule)
     if catalog.known is not None:
@@ -204,7 +199,7 @@ def rule_problem(
     catalog: Catalog,
     *,
     rule: str,
-    defined: Membership[RuleKey],
+    defined: Iterable[RuleKey],
 ) -> str:
     language = catalog.language
     if not supported_kind(catalog, rule=rule, defined=defined):
@@ -260,7 +255,7 @@ def count_problem(catalog: Catalog, *, entry: ExceptionEntry) -> str:
 
 
 def manifest_problem(
-    entry: ExceptionEntry, *, matched: ReadableSequence[str]
+    entry: ExceptionEntry, *, matched: OrderedSequence[str]
 ) -> str:
     if not (entry.binaries or entry.dependencies):
         return ""
@@ -298,7 +293,7 @@ def listing_problem(
     catalog: Catalog,
     *,
     entry: ExceptionEntry,
-    matched: ReadableSequence[str],
+    matched: OrderedSequence[str],
 ) -> str:
     return (
         names_problem(catalog, entry=entry, matched=matched)
@@ -312,8 +307,8 @@ def invalidity(
     *,
     entry: ExceptionEntry,
     files: Iterable[str],
-    attributes: Membership[tuple[str, str]],
-    defined: Membership[RuleKey],
+    attributes: OrderedSet[tuple[str, str]],
+    defined: OrderedSet[RuleKey],
 ) -> str:
     if problem := rule_problem(catalog, rule=entry.rule, defined=defined):
         return problem
@@ -339,10 +334,13 @@ def validate(
     catalog: Catalog,
     *,
     exceptions: Exceptions,
-    files: ReadableCollection[str],
-    attributes: Membership[tuple[str, str]],
-    defined: Membership[RuleKey] = (),
+    files: Iterable[str],
+    attributes: Iterable[tuple[str, str]],
+    defined: Iterable[RuleKey] = (),
 ) -> FrozenList[Issue]:
+    tracked = FrozenList(files)
+    expected = FrozenOrderedSet(attributes)
+    rules = FrozenOrderedSet(defined)
     return exceptions.problems + FrozenList(
         Issue(
             location=f"{EXCEPTIONS} ({entry.path}, {entry.rule})",
@@ -353,9 +351,9 @@ def validate(
             message := invalidity(
                 catalog,
                 entry=entry,
-                files=files,
-                attributes=attributes,
-                defined=defined,
+                files=tracked,
+                attributes=expected,
+                defined=rules,
             )
         )
     )

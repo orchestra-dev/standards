@@ -9,8 +9,8 @@ from std.collections import (
     FrozenOrderedDict,
     FrozenOrderedSet,
     OrderedMapping,
-    ReadableSequence,
 )
+lazy from std.collections import OrderedSequence
 
 from checks.base.exceptions import COMMENT, Issue
 lazy from checks.base.comments import Comment, Source
@@ -34,7 +34,7 @@ def blocks(found: Iterable[Comment]) -> Iterator[FrozenList[Comment]]:
 
 
 def opens_file(
-    lines: ReadableSequence[str], *, block: ReadableSequence[Comment]
+    lines: OrderedSequence[str], *, block: OrderedSequence[Comment]
 ) -> bool:
     first = next(iter(block))
     return all(
@@ -59,7 +59,7 @@ def whole_line(comment: Comment, *, numbered: OrderedMapping[int, str]) -> bool:
 
 
 def licence(
-    text: str, *, found: ReadableSequence[Comment]
+    text: str, *, found: OrderedSequence[Comment]
 ) -> FrozenList[Comment]:
     lines = FrozenList(text.splitlines())
     if not found:

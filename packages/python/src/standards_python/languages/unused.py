@@ -24,9 +24,8 @@ from std.collections import (
     FrozenList,
     FrozenOrderedDict,
     FrozenOrderedSet,
-    Membership,
-    ReadableMapping,
-    ReadableSequence,
+    OrderedSequence,
+    OrderedSet,
 )
 from std.record import record
 from std.result import Ok, catching
@@ -99,8 +98,8 @@ def exported(body: Iterable[stmt]) -> Iterator[str]:
 def loaded_names(
     declared: Pyproject,
     *,
-    paths: ReadableSequence[str],
-    sources: ReadableMapping[str, str],
+    paths: OrderedSequence[str],
+    sources: OrderedMapping[str, str],
 ) -> FrozenList[tuple[str, str]]:
     interfaces = declared.tools.interfaces
     return FrozenList((
@@ -141,9 +140,9 @@ def private_variables(path: str, *, text: str) -> Iterator[Unused]:
 def kept(
     item: Unused,
     *,
-    reported: Membership[str],
-    entered: Membership[tuple[str, str]],
-    fields: Membership[KeyedField],
+    reported: OrderedSet[str],
+    entered: OrderedSet[tuple[str, str]],
+    fields: OrderedSet[KeyedField],
 ) -> bool:
     return (
         item.path.as_posix() in reported
@@ -185,7 +184,7 @@ def unsuppressed(text: str) -> str:
 
 
 @catching(RecursionError)
-def scanned(sources: ReadableMapping[str, str]) -> Vulture:
+def scanned(sources: OrderedMapping[str, str]) -> Vulture:
     scan = Vulture()
     for index, (path, text) in enumerate(sources.items()):
         scan.scan(
@@ -195,7 +194,7 @@ def scanned(sources: ReadableMapping[str, str]) -> Vulture:
     return scan
 
 
-def scanned_all(sources: ReadableMapping[str, str]) -> Vulture | None:
+def scanned_all(sources: OrderedMapping[str, str]) -> Vulture | None:
     match scanned(sources):
         case Ok(scan):
             whitelisted(scan)
@@ -207,7 +206,7 @@ def scanned_all(sources: ReadableMapping[str, str]) -> Vulture | None:
 def unused_code(
     scan: Vulture,
     *,
-    sources: ReadableMapping[str, str],
+    sources: OrderedMapping[str, str],
 ) -> FrozenList[Unused]:
     def location(item: Unused) -> tuple[str, int]:
         return item.path.as_posix().lower(), item.line
@@ -248,7 +247,7 @@ def sided(paths: Iterable[str], *, side: Side) -> Iterator[str]:
 
 
 def read_from(
-    sources: ReadableMapping[str, str],
+    sources: OrderedMapping[str, str],
     *,
     paths: Iterable[str],
 ) -> OrderedMapping[str, str]:
@@ -262,10 +261,10 @@ def read_from(
 def findings(
     side: Side,
     *,
-    paths: ReadableSequence[str],
-    sources: ReadableMapping[str, str],
-    callers: ReadableSequence[str] = (),
-    loaded: ReadableSequence[tuple[str, str]] = (),
+    paths: OrderedSequence[str],
+    sources: OrderedMapping[str, str],
+    callers: Iterable[str] = (),
+    loaded: Iterable[tuple[str, str]] = (),
 ) -> Iterator[str] | None:
     checked = FrozenList(sided(paths, side=side))
     scanned = read_from(sources, paths=(*checked, *callers))
@@ -305,9 +304,9 @@ class Reach:
 def swept(
     side: Side,
     *,
-    paths: ReadableSequence[str],
+    paths: OrderedSequence[str],
     reach: Reach,
-    sources: ReadableMapping[str, str],
+    sources: OrderedMapping[str, str],
     excepted: Exceptions,
 ) -> Outcome:
     found = findings(

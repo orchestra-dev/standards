@@ -1,4 +1,5 @@
 from typing import Final
+lazy from collections.abc import Iterable
 
 import pytest
 from hypothesis import given, strategies
@@ -7,7 +8,6 @@ from std.collections import (
     FrozenList,
     FrozenOrderedDict,
     FrozenOrderedSet,
-    ReadableSequence,
 )
 
 from checks.base.values import (
@@ -74,7 +74,7 @@ def test_normalized(path: str, expected: str) -> None:
 @given(strategies.from_type(RepoPath), segments)
 def test_normalized_is_idempotent_and_drops_dots(
     path: RepoPath,
-    parts: ReadableSequence[str],
+    parts: Iterable[str],
 ) -> None:
     once = normalized("/".join((*path.parts, *parts)))
     assert normalized(once) == once
@@ -82,11 +82,11 @@ def test_normalized_is_idempotent_and_drops_dots(
 
 
 def test_summarized() -> None:
-    assert summarized(()) == Outcome(
+    assert summarized(FrozenList()) == Outcome(
         lines=FrozenList(("All checks passed",)),
         status=0,
     )
-    assert summarized(("a", "b")) == Outcome(
+    assert summarized(FrozenList(("a", "b"))) == Outcome(
         lines=FrozenList(("a", "b", "Found 2 issues")),
         status=1,
     )

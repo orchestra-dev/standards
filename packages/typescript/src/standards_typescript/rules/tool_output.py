@@ -5,7 +5,7 @@ from typing import Final, final
 lazy from collections.abc import Iterable, Iterator
 
 from checks.base.values import Finding, Outcome, normalized
-from std.collections import FrozenList, FrozenOrderedDict, ReadableSequence
+from std.collections import FrozenList, FrozenOrderedDict, OrderedSequence
 from std.record import record
 from std.result import Err, Ok, Result
 from std.schema import Malformed
@@ -120,7 +120,7 @@ def oxlint_line(diagnostic: OxlintDiagnostic) -> str:
 
 
 def oxlint(
-    report: Result[ReadableSequence[OxlintDiagnostic], Malformed],
+    report: Result[OrderedSequence[OxlintDiagnostic], Malformed],
     *,
     status: int,
 ) -> Result[Outcome, Malformed]:
@@ -168,7 +168,7 @@ def knip(
     )
 
 
-def joined(outcomes: ReadableSequence[Outcome]) -> Outcome:
+def joined(outcomes: OrderedSequence[Outcome]) -> Outcome:
     return Outcome(
         lines=FrozenList(line for part in outcomes for line in part.lines),
         status=max((0, *(part.status for part in outcomes))),

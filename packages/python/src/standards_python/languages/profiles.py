@@ -7,7 +7,7 @@ from std.collections import (
     FrozenList,
     FrozenOrderedDict,
     FrozenOrderedSet,
-    ReadableMapping,
+    OrderedMapping,
 )
 from std.result import Ok
 lazy from checks.base.exceptions import RuleId
@@ -69,7 +69,7 @@ def teaching(
     configs: Iterable[str],
     core_configs: Iterable[str],
     profile: str,
-    guided: ReadableMapping[RuleId, Guided],
+    guided: OrderedMapping[RuleId, Guided],
 ) -> Teaching:
     path = Path(home, profile)
     return Teaching(

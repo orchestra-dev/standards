@@ -13,9 +13,9 @@ from std.collections import (
     FrozenList,
     FrozenOrderedDict,
     FrozenOrderedSet,
+    OrderedMapping,
+    OrderedSequence,
     OrderedSet,
-    ReadableMapping,
-    ReadableSequence,
     tally,
 )
 from std.record import record
@@ -162,7 +162,7 @@ def ran_with(case: XmlElement, *, tags: OrderedSet[str]) -> bool:
 def flaky_run(
     report: XmlElement,
     *,
-    listings: ReadableMapping[str, Result[NextestList, Malformed]],
+    listings: OrderedMapping[str, Result[NextestList, Malformed]],
     exceptions: Exceptions,
 ) -> Result[Outcome, Malformed]:
     listed = collected(
@@ -252,7 +252,7 @@ class MutantsRun:
 
 
 def mutation_trials(
-    discovered: ReadableSequence[Mutant],
+    discovered: OrderedSequence[Mutant],
     *,
     report: MutationReport,
 ) -> FrozenList[tuple[Mutant, Summary]] | None:
@@ -278,7 +278,7 @@ def mutation_trials(
 
 
 def package_scores(
-    trials: ReadableSequence[tuple[Mutant, str]],
+    trials: OrderedSequence[tuple[Mutant, str]],
 ) -> Iterator[tuple[str, Tally]]:
     packages = FrozenOrderedSet(item.package for item, _ in trials)
     return (

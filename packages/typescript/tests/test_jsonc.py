@@ -1,6 +1,6 @@
 import pytest
 from standards_testkit.helpers import decode_json
-from std import decode
+from std.codec import as_type, json
 from std.collections import FrozenList, FrozenOrderedDict
 from std.result import Err
 
@@ -40,6 +40,6 @@ def test_jsonc_keeps_non_json_number_literals_inside_strings() -> None:
     )),
 )
 def test_invalid_jsonc_or_wrong_value_type_fails(source: str) -> None:
-    found = decode.decoded_json(json_source(source), list[int])
+    found = json.decode(json_source(source)) >> as_type[list[int]]
     assert isinstance(found, Err)
     assert found.error.message

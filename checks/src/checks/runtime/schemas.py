@@ -2,15 +2,14 @@ from functools import partial
 from typing import Final, Literal, Protocol
 lazy from collections.abc import Callable, Iterable
 
+from std.codec import as_type, json, toml
 from std.collections import FrozenOrderedDict
-from std.decode import decoded_json, decoded_toml
 from std.result import Err, Result
-from std.schema import FrozenJsonValue, Malformed
-lazy from std.collections import OrderedMapping
+from std.schema import Malformed
 
 from checks.base.ast_grep import AST_GREP_RECORD, ITEM_RECORD
 from checks.base.exceptions import EXCEPTION_DOCUMENT, RULE_DEFINITION
-from checks.base.schema import JSON_TABLE
+from checks.base.schema import JSON_TABLE, FrozenJsonValue
 from checks.rules.repository.run_steps import STEP_FILE
 from checks.rules.repository.workflows import ACTIONLINT_ERROR
 from checks.runtime import payloads
@@ -32,9 +31,8 @@ lazy from checks.base.schema import Records, Schema, Wanted
 lazy from checks.plan.command_checks import ChecksFile
 lazy from checks.plan.parts import PartsFile
 
-type Form = Literal["json", "toml", "yaml", "data"]
+type Form = Literal["json", "yaml", "data"]
 type Decode[T] = Callable[[str], Result[T, Malformed]]
-type Reader[T] = Callable[[str, type[T]], Result[T, Malformed]]
 type Decoders = FrozenOrderedDict[str, Decode[object]]
 
 
@@ -43,27 +41,22 @@ class Want(Protocol):
 
 
 def _read_as[P](
-    text: str,
-    *,
-    form: object,
-    payload: type[P],
-    readers: OrderedMapping[str, Reader[P]],
+    text: str, *, form: object, payload: type[P]
 ) -> Result[P, Malformed]:
-    reader = readers.get(form) if isinstance(form, str) else None
-    if reader is None:
-        message = f"Expected code to be unreachable, but got: {form!r}"
-        raise AssertionError(message)
-    return reader(text, payload)
+    match form:
+        case "json":
+            return json.decode(text) >> as_type[payload]
+        case "yaml":
+            return decode_yaml(text, payload)
+        case "data":
+            return decode_data(text, payload)
+        case _:
+            message = f"Expected code to be unreachable, but got: {form!r}"
+            raise AssertionError(message)
 
 
 def unconverted[P](form: Form, *, payload: type[P]) -> Decode[P]:
-    readers: OrderedMapping[str, Reader[P]] = FrozenOrderedDict.of({
-        "json": decoded_json,
-        "toml": decoded_toml,
-        "yaml": decode_yaml,
-        "data": decode_data,
-    })
-    return partial(_read_as, form=form, payload=payload, readers=readers)
+    return partial(_read_as, form=form, payload=payload)
 
 
 def payload[P, T](
@@ -72,8 +65,10 @@ def payload[P, T](
     payload: type[P],
     into: Callable[[P], T],
 ) -> Decode[T]:
-    read = unconverted(form, payload=payload)
+    return converted(unconverted(form, payload=payload), into=into)
 
+
+def converted[P, T](read: Decode[P], *, into: Callable[[P], T]) -> Decode[T]:
     def decode(text: str) -> Result[T, Malformed]:
         return read(text) >> into
 
@@ -88,19 +83,16 @@ def declared[T](
     return schema.name, decode
 
 
-decode_exceptions: Final[Decode[ExceptionsFile]] = payload(
-    "toml",
-    payload=ExceptionDocument,
+decode_exceptions: Final[Decode[ExceptionsFile]] = converted(
+    as_type[toml.Text[ExceptionDocument]],
     into=payloads.exceptions_file,
 )
-decode_checks: Final[Decode[ChecksFile]] = payload(
-    "toml",
-    payload=ChecksDocument,
+decode_checks: Final[Decode[ChecksFile]] = converted(
+    as_type[toml.Text[ChecksDocument]],
     into=payloads.checks_file,
 )
-decode_parts: Final[Decode[PartsFile]] = payload(
-    "toml",
-    payload=PartDocument,
+decode_parts: Final[Decode[PartsFile]] = converted(
+    as_type[toml.Text[PartDocument]],
     into=payloads.parts_file,
 )
 decode_package: Final[Decode[PackageManifest]] = payload(
@@ -108,10 +100,8 @@ decode_package: Final[Decode[PackageManifest]] = payload(
     payload=PackageDocument,
     into=payloads.package_manifest,
 )
-decode_table: Final[Decode[FrozenOrderedDict[str, FrozenJsonValue]]] = payload(
-    "json",
-    payload=dict[str, FrozenJsonValue],
-    into=FrozenOrderedDict.of,
+decode_table: Final[Decode[FrozenOrderedDict[str, FrozenJsonValue]]] = (
+    unconverted("json", payload=FrozenOrderedDict[str, FrozenJsonValue])
 )
 DECODERS: Final[Decoders] = FrozenOrderedDict((
     declared(

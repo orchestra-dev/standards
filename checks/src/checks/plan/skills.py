@@ -10,9 +10,9 @@ from std.collections import (
     FrozenOrderedDict,
     FrozenOrderedSet,
     OrderedSequence,
-    ReadableMapping,
 )
 from std.record import record
+lazy from std.collections import OrderedMapping
 
 from checks.base.guidance import PREFIX, SKILLS, Guided, Reach, Topic, spelled
 from checks.base.stale import reported
@@ -177,11 +177,11 @@ def grouped(rules: OrderedSequence[RuleSource], *, reach: Reach) -> Grouped:
     )
 
 
-def skills(
+def skills[P: Iterable[Profile], S: Iterable[CoreSettings]](
     rules: Iterable[RuleSource],
     *,
-    profiles: ReadableMapping[Language, Iterable[Profile]],
-    settings: ReadableMapping[Language, Iterable[CoreSettings]],
+    profiles: OrderedMapping[Language, P],
+    settings: OrderedMapping[Language, S],
 ) -> Iterator[Skill]:
     sources = FrozenList(rules)
     languages = FrozenOrderedSet((
@@ -403,8 +403,8 @@ def rendered(skill: Skill) -> FrozenOrderedDict[PurePosixPath, str]:
 def drift_message(
     path: PurePosixPath,
     *,
-    wanted: ReadableMapping[PurePosixPath, str],
-    committed: ReadableMapping[PurePosixPath, str],
+    wanted: OrderedMapping[PurePosixPath, str],
+    committed: OrderedMapping[PurePosixPath, str],
 ) -> str:
     match path in committed, path in wanted:
         case False, _:
@@ -416,9 +416,9 @@ def drift_message(
 
 
 def drifted(
-    wanted: ReadableMapping[PurePosixPath, str],
+    wanted: OrderedMapping[PurePosixPath, str],
     *,
-    committed: ReadableMapping[PurePosixPath, str],
+    committed: OrderedMapping[PurePosixPath, str],
 ) -> Outcome:
     paths = FrozenOrderedSet((*wanted, *committed))
     return reported(

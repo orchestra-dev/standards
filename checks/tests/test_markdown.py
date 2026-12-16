@@ -4,8 +4,8 @@ from typing import Final
 from std.collections import (
     FrozenList,
     FrozenOrderedDict,
-    ReadableMapping,
-    ReadableSequence,
+    OrderedMapping,
+    OrderedSequence,
 )
 
 from checks.base.values import Outcome
@@ -20,7 +20,7 @@ ROOT: Final = PurePosixPath()
 
 
 def judged(
-    texts: ReadableMapping[str, str], *, specs: Specs | None = None
+    texts: OrderedMapping[str, str], *, specs: Specs | None = None
 ) -> Outcome:
     return budgeted(
         FrozenOrderedDict(
@@ -36,8 +36,8 @@ def lines(count: int) -> str:
 
 
 def found(
-    texts: ReadableMapping[str, str],
-) -> ReadableSequence[tuple[str | None, str]]:
+    texts: OrderedMapping[str, str],
+) -> OrderedSequence[tuple[str | None, str]]:
     return FrozenList(
         (str(finding.path) if finding.path else None, finding.message)
         for finding in judged(texts).findings

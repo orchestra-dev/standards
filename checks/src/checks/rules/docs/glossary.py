@@ -14,10 +14,8 @@ from std.collections import (
     FrozenList,
     FrozenOrderedDict,
     FrozenOrderedSet,
-    Membership,
     OrderedMapping,
     OrderedSequence,
-    ReadableMapping,
 )
 from std.record import record, stateful
 from std.result import Err, catching
@@ -98,7 +96,7 @@ def label_at(parts: OrderedSequence[tuple[int, str]]) -> Label:
 def glossary_path(
     directory: PurePosixPath,
     *,
-    files: Membership[PurePosixPath],
+    files: Iterable[PurePosixPath],
 ) -> PurePosixPath | None:
     return next(
         (
@@ -304,7 +302,7 @@ class SvgTarget:
     def at_line(self, number: int) -> None:
         self.line = number
 
-    def start(self, tag: str, *attributes: ReadableMapping[str, str]) -> None:
+    def start(self, tag: str, *attributes: Iterable[str]) -> None:
         _, _, local = tag.rpartition("}")
         if self.open_tags and any(
             not SVG_POSITIONS.isdisjoint(given) for given in attributes
@@ -438,7 +436,7 @@ def glossary_findings(
     name: PurePosixPath,
     *,
     paths: Iterable[PurePosixPath],
-    texts: ReadableMapping[PurePosixPath, str],
+    texts: OrderedMapping[PurePosixPath, str],
     project: PurePosixPath,
 ) -> Iterator[str]:
     tokens = FrozenList(parse(text(texts, path=name)))
@@ -458,7 +456,7 @@ def glossary_findings(
         )
 
 
-def run(scope: Scope, *, texts: ReadableMapping[PurePosixPath, str]) -> Outcome:
+def run(scope: Scope, *, texts: OrderedMapping[PurePosixPath, str]) -> Outcome:
     project = scope.prefix
     return summarized(
         FrozenList(

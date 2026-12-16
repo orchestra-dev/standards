@@ -2,10 +2,9 @@ from hypothesis import given, strategies
 from std.collections import (
     FrozenList,
     FrozenOrderedDict,
-    ReadableMapping,
-    ReadableSequence,
+    OrderedMapping,
+    OrderedSequence,
 )
-lazy from std.collections import OrderedMapping
 
 from checks.base.values import Finding
 from checks.runtime.units import by_place
@@ -24,10 +23,10 @@ def has_path(finding: Finding) -> bool:
 
 
 def others(
-    charges: ReadableMapping[str, ReadableSequence[Finding]] | None,
+    charges: OrderedMapping[str, FrozenList[Finding]] | None,
     *,
     place: str,
-) -> OrderedMapping[str, ReadableSequence[Finding]] | None:
+) -> OrderedMapping[str, FrozenList[Finding]] | None:
     match charges:
         case None:
             return None
@@ -38,11 +37,11 @@ def others(
 
 
 @given(
-    strategies.lists(strategies.from_type(Finding), max_size=5),
+    strategies.lists(strategies.from_type(Finding), max_size=5).map(FrozenList),
     strategies.from_type(Finding).filter(has_path),
 )
 def test_a_finding_at_another_unit_leaves_each_unit_charge(
-    findings: ReadableSequence[Finding],
+    findings: OrderedSequence[Finding],
     added: Finding,
 ) -> None:
     unit = str(added.path)

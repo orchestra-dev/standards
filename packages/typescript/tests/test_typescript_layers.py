@@ -1,7 +1,7 @@
 from json import dumps
 from pathlib import PurePosixPath
 from typing import Annotated, Final, TypedDict
-lazy from collections.abc import Iterator
+lazy from collections.abc import Iterable, Iterator
 
 from checks.base.globs import Glob, declared_globs, parse_glob
 from checks.base.schema import EMPTY_MAPPING
@@ -14,14 +14,13 @@ from standards_testkit.helpers import (
     manifests,
     ok,
 )
+from std.codec import json
 from std.collections import (
     FrozenList,
     FrozenOrderedDict,
     OrderedMapping,
-    ReadableMapping,
-    ReadableSequence,
+    OrderedSequence,
 )
-from std.schema import JsonValue
 
 from standards_typescript.rules import layering
 from standards_typescript.rules.tool_config import (
@@ -36,8 +35,8 @@ USE: Final = 'use "core", "shell" or "ui"'
 
 
 def laid_out(
-    files: ReadableSequence[str],
-    texts: ReadableMapping[str, str],
+    files: Iterable[str],
+    texts: OrderedMapping[str, str],
     *,
     listing_kind: layering.LayerListing = layering.LayerListing.ALL,
 ) -> Outcome:
@@ -126,7 +125,7 @@ def test_each_file_takes_the_layer_of_its_nearest_package() -> None:
 
 
 def test_a_file_outside_any_package_is_core() -> None:
-    assert laid_out(("a.ts",), EMPTY_MAPPING) == Outcome(
+    assert laid_out(("a.ts",), FrozenOrderedDict()) == Outcome(
         lines=FrozenList((
             '[{"layer": "core", "folder": ".", "path": "a.ts"}]',
         )),
@@ -160,7 +159,7 @@ def named(name: str, layer: object = None) -> str:
     return dumps(FrozenOrderedDict.of({"name": name, **declared}), default=dict)
 
 
-class ImportPath(TypedDict, total=False, extra_items=JsonValue):
+class ImportPath(TypedDict, total=False, extra_items=json.Value):
     name: str
     allowImportNames: FrozenList[str]
     importNames: FrozenList[str]
@@ -170,12 +169,12 @@ class ImportPath(TypedDict, total=False, extra_items=JsonValue):
 TYPE_IMPORTS: Final = '"allowTypeImports": true'
 
 
-class ImportPattern(TypedDict, extra_items=JsonValue):
+class ImportPattern(TypedDict, extra_items=json.Value):
     group: FrozenList[str]
     message: str
 
 
-class Restriction(TypedDict, total=False, extra_items=JsonValue):
+class Restriction(TypedDict, total=False, extra_items=json.Value):
     paths: FrozenList[ImportPath]
     patterns: FrozenList[ImportPattern]
 
@@ -189,19 +188,19 @@ ImportRules: Final = TypedDict(
 type ConfigGlob = Annotated[Glob, BeforeValidator(parse_glob)]
 
 
-class ImportOverride(TypedDict, extra_items=JsonValue):
+class ImportOverride(TypedDict, extra_items=json.Value):
     files: FrozenList[ConfigGlob]
     excludeFiles: FrozenList[ConfigGlob]
     rules: ImportRules
 
 
-class UiOverride(TypedDict, extra_items=JsonValue):
+class UiOverride(TypedDict, extra_items=json.Value):
     files: FrozenList[ConfigGlob]
     excludeFiles: FrozenList[ConfigGlob]
-    rules: FrozenOrderedDict[str, FrozenList[JsonValue]]
+    rules: FrozenOrderedDict[str, FrozenList[json.Value]]
 
 
-def configured(texts: ReadableMapping[str, str], *files: str) -> Outcome:
+def configured(texts: OrderedMapping[str, str], *files: str) -> Outcome:
     setup = OxlintSetup(
         config="/std/oxlint.config.ts",
         cwd="/work",
@@ -217,7 +216,7 @@ def configured(texts: ReadableMapping[str, str], *files: str) -> Outcome:
 
 
 def overrides(
-    texts: ReadableMapping[str, str],
+    texts: OrderedMapping[str, str],
     *files: str,
 ) -> Iterator[ImportOverride]:
     outcome = configured(texts, *files)
@@ -531,7 +530,7 @@ def paths(override: ImportOverride) -> FrozenList[ImportPath]:
 
 def allowed(
     override: ImportOverride,
-) -> OrderedMapping[str, ReadableSequence[str] | None]:
+) -> OrderedMapping[str, OrderedSequence[str] | None]:
     return FrozenOrderedDict(
         (str(path.get("name")), path.get("allowImportNames"))
         for path in paths(override)
@@ -793,7 +792,7 @@ def test_the_map_of_code_leaves_tests_and_tool_configs_out() -> None:
         "packages/p/vitest.fast-check.setup.ts",
         "src/view.tsx",
     )
-    result = laid_out(layering.code(files), EMPTY_MAPPING)
+    result = laid_out(layering.code(files), FrozenOrderedDict())
     (code,) = result.lines
     assert decode_json(code, schema=list[dict[str, str]]) == [
         FrozenOrderedDict.of({
@@ -807,7 +806,7 @@ def test_the_map_of_code_leaves_tests_and_tool_configs_out() -> None:
             "path": "src/view.tsx",
         }),
     ]
-    (all_files,) = laid_out(files, EMPTY_MAPPING).lines
+    (all_files,) = laid_out(files, FrozenOrderedDict()).lines
     assert len(decode_json(all_files, schema=list[dict[str, str]])) == len(
         files,
     )
@@ -824,7 +823,9 @@ def test_the_layer_map_round_trips_tabs_and_newlines_in_paths() -> None:
 
 
 def test_the_layer_map_without_files_is_an_empty_json_array() -> None:
-    assert laid_out((), EMPTY_MAPPING) == Outcome(lines=FrozenList(("[]",)))
+    assert laid_out((), FrozenOrderedDict()) == Outcome(
+        lines=FrozenList(("[]",))
+    )
 
 
 SPLIT: Final = FrozenOrderedDict.of({
@@ -878,7 +879,7 @@ def test_an_unreadable_manifest_is_refused_naming_its_path() -> None:
     ).startswith("packages/a/package.json: ")
 
 
-def browser_bans(*names: str) -> FrozenOrderedDict[str, JsonValue]:
+def browser_bans(*names: str) -> FrozenOrderedDict[str, json.Value]:
     return FrozenOrderedDict.of({
         "no-restricted-globals": FrozenList((
             "error",
@@ -928,7 +929,7 @@ def test_only_a_shell_package_may_import_node_modules() -> None:
     override = layering.shell_overrides(placements)
     assert decode_json(
         override.strip().removesuffix(","),
-        schema=FrozenOrderedDict[str, JsonValue],
+        schema=FrozenOrderedDict[str, json.Value],
     ) == FrozenOrderedDict.of({
         "files": ["packages/io/**"],
         "excludeFiles": [],

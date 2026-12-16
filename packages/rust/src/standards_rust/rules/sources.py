@@ -10,8 +10,8 @@ from checks.base.sides import Files
 from std.collections import (
     FrozenList,
     FrozenOrderedSet,
-    ReadableMapping,
-    ReadableSequence,
+    OrderedMapping,
+    OrderedSequence,
 )
 from tree_sitter import Language, Node, Parser
 
@@ -127,7 +127,7 @@ def is_comma(node: Node) -> bool:
     return node.type == ","
 
 
-def requires_test(predicate: ReadableSequence[Node]) -> bool:
+def requires_test(predicate: OrderedSequence[Node]) -> bool:
     match predicate:
         case (token,) if node_text(token) == "test":
             return True
@@ -197,7 +197,7 @@ def parse(_file: str, *, text: str) -> Source:
 
 
 def rust_trees(
-    sources: ReadableMapping[str, Source],
+    sources: OrderedMapping[str, Source],
 ) -> Iterator[tuple[str, SyntaxNode]]:
     for file, source in sources.items():
         if file.endswith(".rs") and isinstance(source.syntax, Node):

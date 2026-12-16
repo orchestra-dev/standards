@@ -1,7 +1,7 @@
 from dataclasses import replace
 from pathlib import PurePosixPath
 from typing import Final, NamedTuple
-lazy from collections.abc import Iterator
+lazy from collections.abc import Iterable, Iterator
 
 from librarian.core import outcomes, units
 from librarian.core.keys import Key, Version
@@ -11,10 +11,8 @@ from std.collections import (
     FrozenList,
     FrozenOrderedDict,
     FrozenOrderedSet,
-    ReadableMapping,
-    ReadableSequence,
+    OrderedMapping,
 )
-lazy from std.collections import OrderedMapping
 
 from checks.base.values import (
     Failed,
@@ -66,7 +64,7 @@ def command_check(name: str) -> CommandCheck:
 
 def project(
     *command_checks: CommandCheck,
-    problems: ReadableSequence[str] = (),
+    problems: Iterable[str] = (),
 ) -> Project:
     return Project(
         language="rust",
@@ -88,7 +86,7 @@ class Held(NamedTuple):
 def unit(check: str, key: str, *, scope: str = ROOT) -> Held:
     ruled = units.Check(
         tool=units.Tool(name=units.ToolName(check), version=Version("1")),
-        rule=units.RuleTool(id=check),
+        rule=units.RuleTool(id=units.RuleId(check)),
         config=FrozenList(),
         reach=units.Local(),
     )
@@ -106,9 +104,10 @@ def unit(check: str, key: str, *, scope: str = ROOT) -> Held:
 
 def passes(
     *held: Held,
-    recorded: ReadableSequence[str] = (),
-) -> OrderedMapping[str, FrozenList[Standing]]:
+    recorded: Iterable[str] = (),
+) -> OrderedMapping[str, Iterable[Standing]]:
     names = FrozenOrderedSet(each.check for each in held)
+    seen = FrozenOrderedSet(recorded)
     return FrozenOrderedDict(
         (
             name,
@@ -116,7 +115,7 @@ def passes(
                 Standing(
                     keyed=each.keyed,
                     outcome=outcomes.Passed()
-                    if any(key in recorded for key in each.keyed.keys.values())
+                    if any(key in seen for key in each.keyed.keys.values())
                     else None,
                 )
                 for each in held
@@ -129,14 +128,14 @@ def passes(
 
 def planned(
     arguments: Selection,
-    checks: ReadableSequence[Check],
-    proof: ReadableMapping[str, ReadableSequence[Standing]] | None,
+    checks: Iterable[Check],
+    proof: OrderedMapping[str, Iterable[Standing]] | None,
     within: Project | None = None,
 ) -> Plan:
     found = plan(
         arguments,
         project=within or project(),
-        checks=checks,
+        checks=FrozenList(checks),
         standings=proof,
     )
     assert_lines_name_the_fix(found.errors)

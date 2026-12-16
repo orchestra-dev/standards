@@ -2,9 +2,11 @@ from typing import Final
 
 import pytest
 from checks.base.globs import parse_glob
+from checks.base.schema import FrozenJsonValue
+from std.codec import json
 from std.collections import FrozenList, FrozenOrderedDict
 from std.result import Err, Ok
-from std.schema import FrozenJsonValue, JsonValue, Malformed
+from std.schema import Malformed
 
 from standards_typescript.languages.payloads import (
     decode_inspection,
@@ -46,7 +48,7 @@ from standards_typescript.rules.config import (
     )),
 )
 def test_a_setting_names_an_oxlint_severity_by_word_or_number(
-    value: JsonValue,
+    value: json.Value,
     level: Severity | None,
 ) -> None:
     assert severity(value) == level

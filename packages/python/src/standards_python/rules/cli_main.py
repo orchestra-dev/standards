@@ -19,12 +19,17 @@ from checks.base.guidance import Guided, Topic
 from checks.base.imports import source
 from checks.base.items import UNNAMED
 from checks.base.modules import module_name, within
-from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    FrozenOrderedSet,
+    OrderedSet,
+)
 from std.result import Err
 lazy from checks.base.exceptions import Exceptions
 lazy from checks.base.modules import ModuleName
 lazy from checks.base.values import Outcome
-lazy from std.collections import Membership, OrderedMapping
+lazy from std.collections import OrderedMapping
 
 from standards_python.rules import purity
 from standards_python.rules.catalog import CLI_MAIN
@@ -118,7 +123,7 @@ def refusal(reason: str, *, line: int = 1) -> Finding:
 def wrapper_findings(
     parsed: Module | None,
     *,
-    shell: Membership[ModuleName],
+    shell: OrderedSet[ModuleName],
 ) -> Iterator[Finding]:
     implementation = main_import(parsed) if parsed is not None else None
     if implementation is None:
@@ -139,7 +144,7 @@ def source_findings(
     path: str,
     *,
     text: str,
-    shell: Membership[ModuleName],
+    shell: OrderedSet[ModuleName],
 ) -> Iterator[Finding]:
     parsed = parsed_module(text, filename=path)
     if PurePosixPath(path).name == MAIN_FILE:

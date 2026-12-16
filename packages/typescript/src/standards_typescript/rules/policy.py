@@ -21,7 +21,6 @@ from std.collections import (
     OrderedMapping,
     OrderedSequence,
     OrderedSet,
-    ReadableMapping,
 )
 from tree_sitter import Language, Node, Parser
 lazy from checks.base.comments import Kind
@@ -290,7 +289,7 @@ def tag_issues(file: str, *, source: Source) -> Iterator[Issue]:
 
 
 def suppressed(
-    parsed: ReadableMapping[str, Source],
+    parsed: OrderedMapping[str, Source],
 ) -> OrderedMapping[str, FrozenList[Comment]]:
     return FrozenOrderedDict(
         (file, FrozenList(filter(is_suppression, source.comments)))
@@ -301,7 +300,7 @@ def suppressed(
 def findings(
     _snapshot: Snapshot,
     *,
-    parsed: ReadableMapping[str, Source],
+    parsed: OrderedMapping[str, Source],
 ) -> Iterator[Issue]:
     for file, source in parsed.items():
         yield from tag_issues(file, source=source)

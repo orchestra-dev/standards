@@ -6,7 +6,7 @@ from checks.languages.shared import sources_of
 from checks.rules.repository.suppressions import used_attributes
 from standards_testkit.fixes import assert_each_names_the_fix
 from standards_testkit.helpers import load
-from std.collections import FrozenList, FrozenOrderedDict, ReadableMapping
+from std.collections import FrozenList, FrozenOrderedDict, OrderedMapping
 
 from standards_rust.languages.rust import STANDARD_POLICY
 from standards_rust.rules.policy import suppressions
@@ -20,7 +20,7 @@ ALLOW: Final = (
 
 
 def found(
-    texts: ReadableMapping[str, str],
+    texts: OrderedMapping[str, str],
     exceptions: Exceptions,
 ) -> FrozenList[Issue]:
     issues = FrozenList(

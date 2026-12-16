@@ -9,7 +9,7 @@ from checks.base.values import Outcome
 from standards_testkit.drift import Drift, issues, refused
 from standards_testkit.helpers import entry, load, ok
 from standards_testkit.snapshots import Snapshots
-from std.collections import FrozenList, FrozenOrderedDict, ReadableMapping
+from std.collections import FrozenList, FrozenOrderedDict, OrderedMapping
 from std.result import Ok
 lazy from checks.base.exceptions import Exceptions, Issue
 
@@ -143,9 +143,9 @@ def validated(
     return ok(oxlint_validate(Ok(inspection), exceptions=exceptions))
 
 
-def oxlint_drift_of(
+def oxlint_drift_of[P](
     source: str,
-    project: ReadableMapping[str, object],
+    project: OrderedMapping[str, P],
     *,
     inheritance: OxlintInheritance = OxlintInheritance.EXTENDS_STANDARD,
 ) -> FrozenList[Issue]:
@@ -339,9 +339,9 @@ def test_an_oxlint_config_that_weakens_every_check() -> None:
     )
 
 
-def resolved_drift(
-    standard: ReadableMapping[str, object],
-    project: ReadableMapping[str, object],
+def resolved_drift[S, P](
+    standard: OrderedMapping[str, S],
+    project: OrderedMapping[str, P],
 ) -> FrozenList[Issue]:
     files = FrozenOrderedDict.of({
         OXLINT: EXTENDING,
@@ -480,7 +480,11 @@ def test_an_unresolved_oxlint_config_has_no_evidence_of_drift() -> None:
 
 def test_a_project_without_a_vitest_config_runs_the_standard_s() -> None:
     assert (
-        ok(typescript_drift(snapshot(EMPTY_MAPPING, TYPESCRIPT_STANDARDS)))
+        ok(
+            typescript_drift(
+                snapshot(FrozenOrderedDict(), TYPESCRIPT_STANDARDS)
+            )
+        )
         == ()
     )
 
@@ -642,7 +646,7 @@ def test_compiler_flags_in_a_commented_tsconfig_are_checked() -> None:
         ("", EMPTY_MAPPING),
     )),
 )
-def test_vitest_runs(text: str, expected: ReadableMapping[str, int]) -> None:
+def test_vitest_runs(text: str, expected: OrderedMapping[str, int]) -> None:
     assert vitest_runs(text) == expected
 
 
@@ -711,7 +715,7 @@ def test_a_stryker_config_that_mutates_in_place_is_refused() -> None:
 )
 def test_oxlint_rejects_an_unknown_severity_naming_its_setting(
     stage: str,
-    config: ReadableMapping[str, object],
+    config: OrderedMapping[str, object],
     setting: str,
 ) -> None:
     inspection = FrozenOrderedDict.of({
@@ -738,7 +742,7 @@ def test_oxlint_rejects_an_unknown_severity_naming_its_setting(
 def test_a_pnpm_workspace_is_refused() -> None:
     files = ("package.json", "pnpm-workspace.yaml")
     found = typescript_drift(
-        snapshot(EMPTY_MAPPING, TYPESCRIPT_STANDARDS, files),
+        snapshot(FrozenOrderedDict(), TYPESCRIPT_STANDARDS, files),
     )
     assert ok(found) == refused((
         "pnpm-workspace.yaml",

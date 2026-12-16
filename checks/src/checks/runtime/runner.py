@@ -7,7 +7,11 @@ from math import ceil
 from os import pathsep
 from pathlib import Path
 from typing import Final, Protocol, assert_never, final
-lazy from collections.abc import Callable, Iterable, Iterator
+lazy from collections.abc import (
+    Callable,
+    Iterable,
+    Iterator,
+)
 
 from librarian.core.collection import Miscollected
 from librarian.core.declarations import Misdeclared
@@ -29,10 +33,9 @@ from std.collections import (
     FrozenList,
     FrozenOrderedDict,
     FrozenOrderedSet,
-    Membership,
+    OrderedCollection,
     OrderedMapping,
     OrderedSequence,
-    ReadableMapping,
 )
 from std.record import record, stateful
 from std.result import Err, Ok, Result, catching
@@ -309,7 +312,7 @@ def outside_commit(*, root: Path | None, home: Path) -> str | None:
 
 
 def pinned(
-    tools: Membership[str],
+    tools: OrderedCollection[str],
     *,
     session: Session,
     toolchain: Toolchain,
@@ -594,7 +597,7 @@ def attempted(
 
 
 def unrun_scoped(
-    verdict: Verdict, *, scopes: ReadableMapping[str, ScopeName]
+    verdict: Verdict, *, scopes: OrderedMapping[str, ScopeName]
 ) -> Verdict:
     return replace(
         verdict,

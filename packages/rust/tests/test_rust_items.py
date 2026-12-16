@@ -4,7 +4,7 @@ lazy from pathlib import Path
 from checks.runtime.process import SUBPROCESSES
 from standards_testkit.helpers import entry
 from standards_testkit.shells import reported_findings
-from std.collections import FrozenList, FrozenOrderedDict
+from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 
 LIBRARY: Final = """\
 #[derive(Debug, Display)]
@@ -32,7 +32,7 @@ def test_an_attribute_s_finding_is_named_by_the_item_it_precedes(
         "src/lib.rs": LIBRARY,
         "exceptions.toml": NAMED,
     })
-    rules = ("construct-derive", "cfg-predicate")
+    rules = FrozenOrderedSet[str](("construct-derive", "cfg-predicate"))
     assert (
         FrozenList(
             reported_findings(

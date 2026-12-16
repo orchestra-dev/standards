@@ -4,7 +4,7 @@ from pathlib import Path
 from sys import executable
 from time import sleep
 from typing import Final, Unpack
-lazy from collections.abc import Iterator
+lazy from collections.abc import Iterable, Iterator
 
 import pytest
 from standards_testkit.helpers import GIT, decode_json, entry
@@ -15,7 +15,6 @@ from std.collections import (
     FrozenList,
     FrozenOrderedDict,
     FrozenOrderedSet,
-    ReadableSequence,
 )
 from std.result import Ok
 
@@ -62,7 +61,7 @@ KNOWN: Final = FrozenOrderedDict.of({
 def test_any_other_command_is_refused_with_the_usage(
     tmp_path: Path,
     capsys: pytest.CaptureFixture[str],
-    arguments: ReadableSequence[str],
+    arguments: Iterable[str],
 ) -> None:
     with pytest.raises(SystemExit) as exit_info:
         _ = commanded(shell(tmp_path), given=arguments)

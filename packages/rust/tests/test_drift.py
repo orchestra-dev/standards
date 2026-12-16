@@ -3,12 +3,11 @@ from typing import Final
 
 import pytest
 from checks.base.exceptions import Issue
-from checks.base.schema import EMPTY_MAPPING
 from standards_testkit.drift import Drift, issues
 from standards_testkit.fixes import assert_each_names_the_fix
 from standards_testkit.helpers import ok
 from standards_testkit.snapshots import Snapshots
-from std.collections import FrozenList, FrozenOrderedDict, ReadableSequence
+from std.collections import FrozenList, FrozenOrderedDict, OrderedSequence
 from std.result import Err, Ok
 
 from standards_rust.rules.drift import rust_drift, rust_sources, rust_wanted
@@ -16,6 +15,7 @@ from standards_rust.rules.sources import rust_source
 from tests.texts import DECODERS, proptest_cases
 
 snapshot: Final = Snapshots(decoders=DECODERS, want=rust_wanted)
+EMPTY_MAPPING: Final = FrozenOrderedDict[str, str]()
 
 
 STANDARD_CARGO: Final = """
@@ -207,7 +207,8 @@ def test_a_proptest_cases_flag_is_malformed_drift_input() -> None:
     })
     found = rust_drift(snapshot(project, RUST_STANDARDS))
     assert isinstance(found, Err)
-    assert "CargoConfig" in found.error.message
+    assert "env.PROPTEST_CASES" in found.error.message
+    assert "expected a valid integer" in found.error.message
 
 
 def test_rust_lint_missing_from_the_project() -> None:
@@ -317,7 +318,7 @@ def test_rust_project_allowing_the_doc_lints_has_no_drift() -> None:
 )
 def test_an_allowed_lint_is_overridden_only_by_a_stricter_later_entry(
     lints: str,
-    drifted: ReadableSequence[str],
+    drifted: OrderedSequence[str],
 ) -> None:
     project = FrozenOrderedDict.of({"Cargo.toml": f"[lints.clippy]\n{lints}"})
     found = ok(rust_drift(snapshot(project, DOC_LINT_STANDARDS)))

@@ -8,7 +8,7 @@ from std.collections import (
     FrozenList,
     FrozenOrderedDict,
     FrozenOrderedSet,
-    ReadableSequence,
+    OrderedSequence,
 )
 from std.result import Err
 
@@ -212,7 +212,7 @@ def test_metadata_without_a_cargo_path_is_malformed(text: str) -> None:
     )),
 )
 def test_a_package_is_publication_unless_its_registries_are_empty(
-    publish: ReadableSequence[str] | None,
+    publish: OrderedSequence[str] | None,
     *,
     publication: Publication,
 ) -> None:

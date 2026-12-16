@@ -9,7 +9,7 @@ from checks.runtime.package import Package
 from standards_testkit.helpers import ok
 from standards_testkit.shells import context
 from standards_testkit.worktrees import write
-from std.collections import FrozenOrderedDict
+from std.collections import FrozenList, FrozenOrderedDict
 from std.result import Ok, Result
 from std.schema import Malformed
 
@@ -46,7 +46,7 @@ def generated(tmp_path: Path) -> str:
             "python": partial(loaded, replace(LANGUAGE, formatter=None)),
         }),
         exceptions=exceptions_at(str(tmp_path)),
-        paths=(),
+        paths=FrozenList(),
     )
     wanted = ok(skills.wanted(found, context=context(tmp_path)))
     return wanted.get(PurePosixPath(SKILL_MD), "")

@@ -6,7 +6,7 @@ import pytest
 from standards_testkit.fixes import assert_lines_name_the_fix
 from standards_testkit.helpers import STANDARDS, load_command_checks
 from standards_testkit.shells import shell
-from std.collections import FrozenList, ReadableSequence
+from std.collections import FrozenList, OrderedSequence
 
 from checks.cli import commanded
 from checks.plan.parts import Part, Parts, load
@@ -34,7 +34,7 @@ command = ["pytest"]
 def parts(text: str | None) -> Parts:
     loaded = load(
         decode_parts(text) if text is not None else None,
-        languages=LANGUAGES,
+        languages=FrozenList(LANGUAGES),
     )
     assert_lines_name_the_fix(loaded.problems)
     return loaded
@@ -206,7 +206,7 @@ UNKNOWN: Final = (
 )
 def test_load_words_each_problem_in_full(
     text: str,
-    problems: ReadableSequence[str],
+    problems: OrderedSequence[str],
 ) -> None:
     assert FrozenList(parts(text).problems) == FrozenList(problems)
 

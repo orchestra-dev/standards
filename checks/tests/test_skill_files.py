@@ -212,7 +212,7 @@ def generate(
         standards=str(tmp_path / "home"),
         loaders=loaders(tmp_path, formatter=formatter),
         exceptions=exceptions_at(str(root)),
-        paths=(),
+        paths=FrozenList(),
     )
     _ = skills.written(str(root), wanted=wanted(found, root=root))
     return found
@@ -281,7 +281,7 @@ def test_a_project_without_parts_wants_no_skills(tmp_path: Path) -> None:
         standards=str(tmp_path),
         loaders=loaders(tmp_path),
         exceptions=exceptions_at(str(root)),
-        paths=(),
+        paths=FrozenList(),
     )
     assert wanted(found, root=root) == FrozenOrderedDict()
 
@@ -353,7 +353,7 @@ def test_the_skills_are_written_as_the_language_formatter_shapes_them(
         standards=str(tmp_path / "home"),
         loaders=known,
         exceptions=exceptions_at(str(project)),
-        paths=(),
+        paths=FrozenList(),
     )
     assert (
         skills.written(str(project), wanted=wanted(again, root=project)) == ()

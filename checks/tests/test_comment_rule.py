@@ -1,7 +1,8 @@
 import re
+lazy from collections.abc import Iterable
 
 import pytest
-from std.collections import FrozenList, FrozenOrderedDict, ReadableSequence
+from std.collections import FrozenList, FrozenOrderedDict
 
 from checks.base.comments import Attribute, Comment, Source
 from checks.base.exceptions import Issue
@@ -51,9 +52,11 @@ def failed(found: Source) -> FrozenList[Issue]:
 )
 def test_a_licence_header_and_kept_comments_pass(
     text: str,
-    lines: ReadableSequence[str],
+    lines: Iterable[str],
 ) -> None:
-    assert FrozenList(issue.location for issue in failed(source(text))) == lines
+    assert FrozenList(
+        issue.location for issue in failed(source(text))
+    ) == FrozenList(lines)
 
 
 def test_a_comment_fails_with_the_failure_its_reader_names() -> None:

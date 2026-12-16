@@ -39,13 +39,13 @@ from std.collections import (
     FrozenList,
     FrozenOrderedDict,
     FrozenOrderedSet,
+    OrderedMapping,
     OrderedSequence,
-    ReadableMapping,
+    OrderedSet,
 )
 from std.record import stateful
 lazy from checks.base.exceptions import Exceptions
 lazy from checks.base.values import Outcome
-lazy from std.collections import Membership, ReadableCollection
 
 from standards_python.rules.data_index import imported_module
 from standards_python.rules.source import (
@@ -224,7 +224,7 @@ def calls_through(
     *,
     definition: Definition,
     module: Module,
-    symbols: Membership[str],
+    symbols: OrderedSet[str],
 ) -> bool:
     name = dotted(value.func)
     target = (
@@ -262,7 +262,7 @@ def trivial_wrapper(
     *,
     function: Function,
     module: Module,
-    symbols: Membership[str],
+    symbols: OrderedSet[str],
 ) -> Finding | None:
     value = returned(function)
     names = forwarded(definition, function=function)
@@ -293,8 +293,9 @@ def scored(nodes: Iterable[AST], *, nesting: int) -> int:
     return sum(cognitive(node, nesting=nesting) for node in nodes)
 
 
-def clause(body: ReadableCollection[stmt], *, nesting: int) -> int:
-    return 1 + nesting + scored(body, nesting=nesting + 1) if body else 0
+def clause(body: Iterable[stmt], *, nesting: int) -> int:
+    found = FrozenList(body)
+    return 1 + nesting + scored(found, nesting=nesting + 1) if found else 0
 
 
 def alternatives(branch: If, *, nesting: int) -> int:
@@ -385,7 +386,7 @@ def function_findings(
     definition: Definition,
     *,
     module: Module,
-    symbols: Membership[str],
+    symbols: OrderedSet[str],
 ) -> Iterator[Finding]:
     function = definition.node
     if isinstance(function, ClassDef):
@@ -407,7 +408,7 @@ def function_findings(
     yield from (replace(finding, scope=qualifier) for finding in found)
 
 
-def findings(module: Module, *, symbols: Membership[str]) -> Iterator[Finding]:
+def findings(module: Module, *, symbols: OrderedSet[str]) -> Iterator[Finding]:
     return (
         finding
         for definition in module.definitions
@@ -420,7 +421,7 @@ def findings(module: Module, *, symbols: Membership[str]) -> Iterator[Finding]:
 
 
 def run(
-    sources: ReadableMapping[str, str], *, exceptions: Exceptions
+    sources: OrderedMapping[str, str], *, exceptions: Exceptions
 ) -> Outcome:
     modules = FrozenOrderedDict(
         (path, parsed(path, text=text)) for path, text in sources.items()

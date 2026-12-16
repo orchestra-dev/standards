@@ -13,7 +13,6 @@ from std.collections import (
     FrozenList,
     FrozenOrderedDict,
     FrozenOrderedSet,
-    ReadableSequence,
 )
 from std.record import record
 from std.result import Err, Ok, Result, collected
@@ -142,15 +141,16 @@ def crate_findings(crate: Crate | UnsupportedFormat) -> Iterator[Finding]:
 def documents(
     metadata: CargoMetadata,
     *,
-    packages: ReadableSequence[str],
+    packages: Iterable[str],
 ) -> OrderedSequence[str]:
     if metadata.target_directory is None:
         return FrozenList()
     folder = f"{posix(metadata.target_directory)}/doc"
+    selected = FrozenOrderedSet(packages)
     targets = (
         target
         for package in metadata.packages
-        if package.name in packages
+        if package.name in selected
         for target in package.targets
     )
     return FrozenList(

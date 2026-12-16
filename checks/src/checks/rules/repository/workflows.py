@@ -4,10 +4,11 @@ from pathlib import PurePosixPath
 from typing import Final, final
 lazy from collections.abc import Iterable, Iterator
 
-from std.collections import FrozenList, FrozenOrderedDict, ReadableMapping
+from std.collections import FrozenList, FrozenOrderedDict
 from std.record import record
 from std.result import Err, Ok, Result, collected
 from std.schema import Malformed
+lazy from std.collections import OrderedMapping
 
 from checks.base import values
 from checks.base.items import UNNAMED
@@ -46,7 +47,7 @@ def reported_lines(errors: str) -> Iterator[str]:
 
 
 def wanted(
-    errors: str, *, files: ReadableMapping[str, str]
+    errors: str, *, files: OrderedMapping[str, str]
 ) -> FrozenList[Wanted]:
     return FrozenList((
         *(
@@ -76,7 +77,7 @@ def reported(error: ActionlintError) -> str:
 
 
 def step_findings(
-    files: ReadableMapping[str, str],
+    files: OrderedMapping[str, str],
     *,
     records: Records,
 ) -> FrozenList[StepFinding]:
@@ -136,7 +137,7 @@ def stale(
 def run(
     errors: str,
     *,
-    files: ReadableMapping[str, str],
+    files: OrderedMapping[str, str],
     exceptions: Exceptions,
     records: Records,
 ) -> Result[Outcome, Malformed]:

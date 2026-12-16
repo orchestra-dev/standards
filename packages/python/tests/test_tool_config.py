@@ -1,26 +1,24 @@
 from json import dumps
 lazy from collections.abc import Iterable
 
-from checks.base.schema import EMPTY_MAPPING
 from checks.base.values import Outcome, matches
 from standards_testkit.helpers import (
     decode_json,
-    decode_toml,
     entry,
     excepted,
     load,
     ok,
 )
+from std.codec import as_type, json, toml
 from std.collections import (
     FrozenList,
     FrozenOrderedDict,
     FrozenOrderedSet,
-    OrderedMapping,
     OrderedSequence,
 )
 from std.result import Err, Ok
-from std.schema import JsonValue, Malformed
-lazy from std.collections import ReadableMapping
+from std.schema import Malformed
+lazy from std.collections import OrderedMapping
 
 from standards_python.languages.payloads import RuffTable, ruff
 from standards_python.rules import tool_config
@@ -41,7 +39,7 @@ executionEnvironments = [{ root = "src", pythonVersion = "3.15" }]
     assert isinstance(encoded, Ok)
     assert decode_json(
         encoded.value,
-        schema=dict[str, JsonValue],
+        schema=dict[str, json.Value],
     ) == FrozenOrderedDict.of({
         "typeCheckingMode": "recommended",
         "extraPaths": [*extra_paths],
@@ -53,12 +51,14 @@ executionEnvironments = [{ root = "src", pythonVersion = "3.15" }]
 
 
 def ruff_ignores(
-    texts: ReadableMapping[str, str],
-    shell: Iterable[str] = (),
+    texts: OrderedMapping[str, str] | None = None,
+    shell_paths: Iterable[str] = (),
 ) -> OrderedMapping[str, FrozenList[str]]:
-    line = ruff_config(excepted(texts).entries, shell=shell)
+    line = ruff_config(
+        excepted(texts or FrozenOrderedDict()).entries, shell=shell_paths
+    )
     return ruff(
-        decode_toml(line, schema=RuffTable),
+        ok(as_type[toml.Text[RuffTable]](line)),
     ).lint.extend_per_file_ignores
 
 
@@ -78,7 +78,7 @@ def test_ruff_config_groups_rules_by_path() -> None:
 
 
 def test_ruff_config_lets_the_shell_take_effects() -> None:
-    ignores = ruff_ignores(EMPTY_MAPPING, ("src/app/shell.py",))
+    ignores = ruff_ignores(shell_paths=("src/app/shell.py",))
     assert ignores.get("src/app/shell.py") == ("S404", "S603")
 
 
@@ -87,9 +87,9 @@ def test_ruff_config_lets_the_companion_skip_its_ruff_rules() -> None:
         (),
         skipped=FrozenOrderedSet(("FURB180", "IMM004", "no-dataclass")),
     )
-    ignores = ruff(decode_toml(line, schema=RuffTable)).lint
+    ignores = ruff(ok(as_type[toml.Text[RuffTable]](line))).lint
     assert ignores.extend_per_file_ignores == FrozenOrderedDict.of({
-        **ruff_ignores(EMPTY_MAPPING),
+        **ruff_ignores(),
         "**": ("FURB180",),
     })
 
@@ -97,7 +97,7 @@ def test_ruff_config_lets_the_companion_skip_its_ruff_rules() -> None:
 def ignored_in(path: str) -> OrderedSequence[str]:
     return FrozenList(
         rule
-        for glob, rules in ruff_ignores(EMPTY_MAPPING).items()
+        for glob, rules in ruff_ignores().items()
         if matches(path, glob=glob)
         for rule in rules
     )

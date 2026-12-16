@@ -148,7 +148,7 @@ def logging(tmp_path: Path, edit: str = "") -> CheckRun:
             project,
             files=FrozenOrderedDict.of({edit: "changed\n"})
             if edit
-            else EMPTY_MAPPING,
+            else FrozenOrderedDict[str, str](),
         )
         return str(logs)
 

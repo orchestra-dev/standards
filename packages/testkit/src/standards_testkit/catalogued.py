@@ -9,9 +9,8 @@ from checks.base.catalog import CORE
 from std.collections import (
     FrozenList,
     FrozenOrderedDict,
+    OrderedCollection,
     OrderedMapping,
-    ReadableCollection,
-    ReadableMapping,
 )
 from std.record import record
 lazy from checks.base.catalog import Catalog, Entry
@@ -21,7 +20,7 @@ NO_FILES: Final[FrozenOrderedDict[PurePosixPath, str]] = FrozenOrderedDict()
 
 
 def fixture_files(
-    files: ReadableMapping[str, str],
+    files: OrderedMapping[str, str],
 ) -> Iterator[tuple[PurePosixPath, str]]:
     return ((PurePosixPath(path), text) for path, text in files.items())
 
@@ -104,7 +103,7 @@ def uncovered(
     catalog: Catalog,
     *,
     entries: Iterable[Entry],
-    cases: ReadableCollection[Case],
+    cases: OrderedCollection[Case],
 ) -> Iterator[str]:
     return (
         f"`{entry.kind}` has no {kind} case"
@@ -127,7 +126,7 @@ def gaps(
     catalog: Catalog,
     *,
     entries: Iterable[Entry],
-    cases: ReadableCollection[Case],
+    cases: OrderedCollection[Case],
 ) -> Iterator[str]:
     return chain(
         uncovered(catalog, entries=entries, cases=cases), misnamed(cases)

@@ -4,18 +4,17 @@ from pathlib import Path, PurePosixPath
 from typing import Final, NotRequired, TypedDict, final
 lazy from collections.abc import Iterable, Iterator
 
+from std.codec import json
 from std.collections import (
     FrozenList,
     FrozenOrderedDict,
     FrozenOrderedSet,
     OrderedMapping,
     OrderedSequence,
-    ReadableMapping,
-    ReadableSequence,
 )
 from std.record import stateful
 from std.result import Err, Ok, Result, collected
-from std.schema import JsonValue, Malformed
+from std.schema import Malformed
 lazy from std.collections import OrderedSet
 
 from checks.base import ast_grep
@@ -46,11 +45,11 @@ HIDDEN: Final = FrozenOrderedSet(("hint", "off"))
 RULE_FILES: Final = "rules/*.yml"
 
 
-class RuleMetadata(TypedDict, extra_items=JsonValue):
+class RuleMetadata(TypedDict, extra_items=json.Value):
     topic: NotRequired[str]
 
 
-class GuidedRule(TypedDict, extra_items=JsonValue):
+class GuidedRule(TypedDict, extra_items=json.Value):
     id: str
     language: NotRequired[str]
     severity: NotRequired[str]
@@ -58,7 +57,7 @@ class GuidedRule(TypedDict, extra_items=JsonValue):
     metadata: NotRequired[RuleMetadata]
 
 
-class RuleCases(TypedDict, extra_items=JsonValue):
+class RuleCases(TypedDict, extra_items=json.Value):
     valid: NotRequired[FrozenList[str]]
     invalid: NotRequired[FrozenList[str]]
 
@@ -233,7 +232,7 @@ def disabled(exceptions: Exceptions) -> OrderedSet[str]:
 def enabled_parts(
     folder: str,
     *,
-    loaders: ReadableMapping[str, Loader],
+    loaders: OrderedMapping[str, Loader],
 ) -> OrderedMapping[Language, FrozenList[PurePosixPath]]:
     text = text_of(Path(folder, CHECKS_TOML))
     if not text:
@@ -253,7 +252,7 @@ def enabled_parts(
 def enabled(
     folder: str,
     *,
-    loaders: ReadableMapping[str, Loader],
+    loaders: OrderedMapping[str, Loader],
 ) -> OrderedMapping[Language, Enabled]:
     return FrozenOrderedDict(
         (language, Enabled(package=loaded.value, parts=parts))
@@ -296,7 +295,7 @@ def grammar_in(rule: Path) -> ast_grep.Grammar | None:
 def foreign_rules(
     folder: str,
     *,
-    paths: ReadableSequence[str],
+    paths: OrderedSequence[str],
     found: OrderedMapping[Language, Teaching],
 ) -> Iterator[Path]:
     own = FrozenOrderedSet(
@@ -314,7 +313,7 @@ def foreign_rules(
 def project_rules(
     folder: str,
     *,
-    paths: ReadableSequence[str],
+    paths: OrderedSequence[str],
     found: OrderedMapping[Language, Teaching],
 ) -> OrderedSequence[tuple[Path, Language]]:
     return FrozenList(
@@ -338,9 +337,9 @@ def taught(
     folder: str,
     *,
     standards: str,
-    loaders: ReadableMapping[str, Loader],
+    loaders: OrderedMapping[str, Loader],
     exceptions: Exceptions,
-    paths: ReadableSequence[str],
+    paths: OrderedSequence[str],
 ) -> Taught:
     packages = enabled(folder, loaders=loaders)
     if not packages:
@@ -496,7 +495,7 @@ def on_disk(folder: str) -> Iterator[str]:
 def written(
     folder: str,
     *,
-    wanted: ReadableMapping[PurePosixPath, str],
+    wanted: OrderedMapping[PurePosixPath, str],
 ) -> FrozenList[PurePosixPath]:
     stale = FrozenList(
         path

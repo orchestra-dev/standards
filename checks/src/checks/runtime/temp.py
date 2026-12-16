@@ -8,7 +8,7 @@ lazy from collections.abc import Generator
 
 from std.record import record
 from std.result import Err, catching
-lazy from std.collections import ReadableMapping
+lazy from std.collections import OrderedMapping
 
 from checks.runtime.process import removed
 
@@ -59,7 +59,7 @@ def swept(base: Path) -> None:
             removed(str(found))
 
 
-def base_of(environment: ReadableMapping[str, str]) -> Path:
+def base_of(environment: OrderedMapping[str, str]) -> Path:
     return Path(environment.get(TMPDIR) or gettempdir())
 
 

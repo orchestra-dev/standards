@@ -99,7 +99,7 @@ def ran(
             | cache_at(project / ".cache"),
         ),
         mode=mode,
-        given=(),
+        given=FrozenList(),
     )
 
 
@@ -277,7 +277,7 @@ def test_a_run_of_many_parts_shares_the_outcomes_of_each(
                 environment=GIT | cache_at(tmp_path / "cache"),
             ),
             mode="run",
-            given=(),
+            given=FrozenList(),
         )
         == 0
     )
@@ -374,7 +374,7 @@ def test_python_version_without_python_stops_the_run(
         every(
             replace(shell(tmp_path, known=KNOWN), home=home),
             mode="run",
-            given=(),
+            given=FrozenList(),
         )
         == 2
     )

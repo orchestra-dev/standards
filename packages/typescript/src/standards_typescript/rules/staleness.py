@@ -11,7 +11,6 @@ from std.collections import (
     FrozenList,
     FrozenOrderedSet,
     OrderedSequence,
-    ReadableSequence,
 )
 from std.record import record
 from std.result import Err, Ok, Result, collected
@@ -60,7 +59,7 @@ def result(issues: OrderedSequence[Issue]) -> Outcome:
 def lint_findings(
     diagnostics: Iterable[Diagnostic],
     *,
-    entries: ReadableSequence[ExceptionEntry],
+    entries: OrderedSequence[ExceptionEntry],
 ) -> Iterator[Finding]:
     for item in diagnostics:
         path = normalized(item.filename)
@@ -155,7 +154,7 @@ def lint_entries(
 def lint(
     audit: LintAudit,
     *,
-    files: ReadableSequence[str],
+    files: OrderedSequence[str],
     exceptions: Exceptions,
 ) -> Result[Outcome, Malformed]:
     audited = lint_entries(audit, exceptions=exceptions)
@@ -235,7 +234,7 @@ def globs(family: str, *, exceptions: Exceptions) -> Iterator[str]:
 
 
 def knip(
-    reports: ReadableSequence[Result[ReadableSequence[KnipRow], Malformed]],
+    reports: Iterable[Result[Iterable[KnipRow], Malformed]],
     *,
     exceptions: Exceptions,
 ) -> Result[Outcome, Malformed]:

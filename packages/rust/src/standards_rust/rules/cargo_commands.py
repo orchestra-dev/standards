@@ -9,8 +9,7 @@ from std.collections import (
     FrozenList,
     FrozenOrderedDict,
     FrozenOrderedSet,
-    ReadableMapping,
-    ReadableSequence,
+    OrderedMapping,
 )
 lazy from checks.base.pins import Pins
 lazy from checks.plan.tools import Tool
@@ -35,22 +34,20 @@ MUTATED: Final = FrozenOrderedSet((0, 2, 3))
 MUTANTS_PROFILE: Final = re.compile(r"^\[profile\.mutants\]", MULTILINE)
 
 
-def wraps_sccache(environment: ReadableMapping[str, str]) -> bool:
+def wraps_sccache(environment: OrderedMapping[str, str]) -> bool:
     incremental = environment.get("CARGO_INCREMENTAL", "0") != "0"
     return not (environment.get("RUSTC_WRAPPER") or incremental)
 
 
-def package_filter(selected: ReadableSequence[str]) -> FrozenList[str]:
-    if not selected:
-        return FrozenList()
+def package_filter(selected: Iterable[str]) -> FrozenList[str]:
     expression = " | ".join(f"package(={name})" for name in selected)
-    return FrozenList(("-E", expression))
+    return FrozenList(("-E", expression)) if expression else FrozenList()
 
 
 def nextest_argv(
     cargo: Iterable[str],
     *,
-    selected: ReadableSequence[str],
+    selected: Iterable[str],
     config: str,
 ) -> FrozenList[str]:
     return FrozenList((

@@ -18,10 +18,7 @@ lazy from checks.base.values import Outcome
 from standards_python.languages.sourced import indexed
 from standards_python.rules.immutability import run
 
-UNORDERED: Final = (
-    "promises no order; fix: use OrderedSet or OrderedCollection from std.collections, or "
-    "Membership for membership only"
-)
+UNORDERED: Final = "promises no order; fix: use OrderedSet or OrderedCollection from std.collections"
 HASHED: Final = "iterates in hash order, which changes per process; fix: use FrozenOrderedSet"
 
 

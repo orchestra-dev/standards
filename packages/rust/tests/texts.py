@@ -1,5 +1,6 @@
 from functools import partial
 from typing import Final
+lazy from collections.abc import Iterable
 
 from checks.languages.shared import standard_run, standard_wanted
 from checks.runtime.markup import decode_xml
@@ -8,8 +9,7 @@ from standards_testkit.helpers import ok
 from std.collections import (
     FrozenList,
     FrozenOrderedDict,
-    ReadableMapping,
-    ReadableSequence,
+    OrderedMapping,
 )
 from std.result import Ok, Result, catching
 from std.schema import Malformed
@@ -73,7 +73,7 @@ def cargo_known(text: str) -> Records:
     return staged(partial(cargo_wanted, text))
 
 
-def policy_run(asked: Policy, texts: ReadableMapping[str, str]) -> Outcome:
+def policy_run(asked: Policy, texts: OrderedMapping[str, str]) -> Outcome:
     standard = rust.STANDARD_POLICY
     held = staged(
         partial(standard_wanted, asked, standard=standard, found=texts),
@@ -105,23 +105,24 @@ def compiler_messages(text: str) -> FrozenList[CompilerMessage]:
 
 
 def api_run(
-    documented: ReadableSequence[str | None],
+    documented: Iterable[str | None],
     exceptions: Exceptions,
     *,
     completed: RunCompletion = RunCompletion.INCOMPLETE,
 ) -> Outcome:
+    documents = FrozenList(documented)
     return ok(
         api.run(
-            documented,
+            documents,
             exceptions=exceptions,
-            records=staged(partial(api.wanted, documented)),
+            records=staged(partial(api.wanted, documents)),
             completed=completed,
         ),
     )
 
 
 def cargo_records(
-    lines: ReadableSequence[str],
+    lines: Iterable[str],
 ) -> FrozenList[Artifact | CompilerMessage]:
     text = "\n".join(lines)
     return ok(cargo.cargo_records(text, records=cargo_known(text)))
@@ -133,7 +134,7 @@ def nextest_run(report: str) -> evidence.NextestRun:
 
 def flaky_run(
     report: str,
-    listings: ReadableMapping[str, str],
+    listings: OrderedMapping[str, str],
     exceptions: Exceptions,
 ) -> Outcome:
     return ok(

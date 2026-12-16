@@ -34,6 +34,7 @@ from standards_testkit import shells, verdicts
 from standards_testkit.helpers import PINS, STANDARDS, decode_json, entry, ok
 from standards_testkit.shells import Faked, committed, context, log
 from standards_testkit.worktrees import repository, track, write
+from std.codec import json
 from std.collections import (
     FrozenList,
     FrozenOrderedDict,
@@ -43,9 +44,8 @@ from std.collections import (
 )
 from std.record import record
 from std.result import Ok
-from std.schema import JsonValue
 lazy from checks.plan.declaration import Check
-lazy from std.collections import ReadableMapping
+lazy from std.collections import OrderedMapping
 
 from standards_python.languages import units
 from standards_python.languages.python import (
@@ -784,7 +784,7 @@ def test_types_reports_the_errors_basedpyright_found(root: Path) -> None:
     )
     config = decode_json(
         Path(given.logs, "pyrightconfig.json").read_text(encoding="utf-8"),
-        schema=FrozenOrderedDict[str, JsonValue],
+        schema=FrozenOrderedDict[str, json.Value],
     )
     assert config.get("extraPaths") == [
         f"{root.as_posix()}/src",
@@ -1437,7 +1437,7 @@ def test_mutation_runs_only_the_mutants_of_the_functions_it_is_given(
     )
 
 
-def meta(codes: ReadableMapping[str, int | None]) -> str:
+def meta[Code: int | None](codes: OrderedMapping[str, Code]) -> str:
     return dumps(
         FrozenOrderedDict.of({"exit_code_by_key": codes}), default=dict
     )

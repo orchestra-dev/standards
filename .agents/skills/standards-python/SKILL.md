@@ -91,7 +91,7 @@ description: The standards' rules for Python code. Use whenever you write or edi
 
 ## Types
 
-- annotate a collection as `OrderedSet` or `OrderedCollection` from `std.collections`, or as `Membership` from `std.collections` when the code only tests membership (`IMM005`)
+- annotate a collection as `OrderedSet` or `OrderedCollection` from `std.collections` (`IMM005`)
 - annotate a homogeneous sequence as `FrozenList[T]` and a read-only mapping as `FrozenOrderedDict[K, V]`, both from `std.collections` (`IMM006`)
 - accept the abstract type it reads through, such as `OrderedSequence`, `OrderedMapping`, or `OrderedSet` from `std.collections` (`accept-abstract`)
 - write the declared attribute, `self.field = value`, and build a changed frozen record with `dataclasses.replace` (`attributes-are-declared`)

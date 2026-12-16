@@ -1,14 +1,14 @@
 from json import dumps
 from pathlib import PurePosixPath
 from typing import Final
+lazy from collections.abc import Iterable
 
 from checks.base.values import Finding
 from standards_testkit.helpers import decode_json
 from std.collections import (
     FrozenList,
     FrozenOrderedDict,
-    ReadableMapping,
-    ReadableSequence,
+    OrderedMapping,
 )
 
 from standards_rust.languages import payloads
@@ -54,7 +54,7 @@ def record(
     *,
     level: str = "error",
     code: str | None = "clippy::unwrap_used",
-    spans: ReadableSequence[ReadableMapping[str, object]] = (),
+    spans: Iterable[OrderedMapping[str, object]] = (),
     rendered: str | None = None,
 ) -> str:
     return dumps(

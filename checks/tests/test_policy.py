@@ -3,19 +3,17 @@ from dataclasses import replace
 from functools import partial
 from pathlib import PurePosixPath
 from typing import Final
-lazy from collections.abc import Iterator
+lazy from collections.abc import Iterable, Iterator
 
 from standards_testkit.helpers import entry, lines, load, ok, posix_paths
 from std.collections import (
     FrozenList,
     FrozenOrderedDict,
-    Membership,
-    ReadableMapping,
-    ReadableSequence,
+    OrderedMapping,
+    OrderedSequence,
 )
 from std.result import Err, Ok, Result
 from std.schema import Malformed
-lazy from std.collections import OrderedMapping
 
 from checks.base import git_index
 from checks.base.catalog import Family, catalog
@@ -85,7 +83,7 @@ def is_suppression(comment: Comment) -> bool:
 
 
 def suppressed(
-    parsed: ReadableMapping[str, Source],
+    parsed: OrderedMapping[str, Source],
 ) -> OrderedMapping[str, FrozenList[Comment]]:
     return FrozenOrderedDict(
         (file, FrozenList(filter(is_suppression, source.comments)))
@@ -95,7 +93,7 @@ def suppressed(
 
 def findings(
     _snapshot: Snapshot,
-    parsed: ReadableMapping[str, Source],
+    parsed: OrderedMapping[str, Source],
 ) -> Iterator[Issue]:
     for file, source in parsed.items():
         yield from file_issues(
@@ -119,7 +117,7 @@ def suppressions(excepted: ExceptedSources) -> Iterator[Issue]:
     yield from marker_issues(TOOLS, markers=suppressed(excepted.parsed))
 
 
-def defined(rule: str, defined: Membership[RuleKey]) -> bool:
+def defined(rule: str, defined: Iterable[RuleKey]) -> bool:
     key = read_python_key(rule)
     return not isinstance(key, RuleKey) or key in defined
 
@@ -175,7 +173,7 @@ STANDARD: Final = Standard(
 SHARED: Final = FrozenOrderedDict.of({"tool.cfg": "", f"{STD}/tool.cfg": ""})
 
 
-def run(policy: Policy, texts: ReadableMapping[str, str]) -> Outcome:
+def run(policy: Policy, texts: OrderedMapping[str, str]) -> Outcome:
     shared = FrozenOrderedDict.of({**SHARED, **texts})
     held = schemas.staged(
         schemas.DECODERS,
@@ -185,8 +183,8 @@ def run(policy: Policy, texts: ReadableMapping[str, str]) -> Outcome:
 
 
 def checked(
-    texts: ReadableMapping[str, str],
-    files: ReadableSequence[str] | None = None,
+    texts: OrderedMapping[str, str],
+    files: OrderedSequence[str] | None = None,
 ) -> FrozenList[str]:
     listed = FrozenList(path for path in texts if path != "exceptions.toml")
     return lines(

@@ -17,10 +17,14 @@ lazy from collections.abc import Iterator
 from checks.base.guidance import Guided, Topic
 from checks.base.imports import source
 from checks.base.items import item_at
-from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    FrozenOrderedSet,
+    OrderedSet,
+)
 from std.result import Ok
 lazy from checks.base.exceptions import RuleId
-lazy from std.collections import Membership
 
 from standards_python.rules.catalog import (
     DIRECT_TEST_ENTROPY,
@@ -194,7 +198,7 @@ def diagnostic(
 
 
 def judge(
-    node: AST, scope: Scope, *, decorators: Membership[expr]
+    node: AST, scope: Scope, *, decorators: OrderedSet[expr]
 ) -> Iterator[Finding]:
     if (
         isinstance(node, expr)

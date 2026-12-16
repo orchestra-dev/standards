@@ -17,6 +17,7 @@ from librarian.core.units import (
     Check,
     NamedTest,
     Recorded,
+    RuleId,
     RuleTool,
     TestCase,
     Tool,
@@ -44,7 +45,7 @@ def named_test_unit(name: str) -> Unit:
     return Unit(
         check=Check(
             tool=Tool(name=ToolName("pytest"), version=Version("9")),
-            rule=RuleTool(id="pytest"),
+            rule=RuleTool(id=RuleId("pytest")),
             config=FrozenList(),
             reach=Recorded(),
         ),

@@ -23,11 +23,7 @@ from checks.rules.repository.drift import (
     recorded,
     refusal,
 )
-from std.collections import (
-    FrozenList,
-    FrozenOrderedSet,
-    Membership,
-)
+from std.collections import FrozenList, FrozenOrderedSet, OrderedSet
 from std.result import Err, Ok, Result
 from std.schema import Malformed
 lazy from checks.base.exceptions import Issue
@@ -179,7 +175,7 @@ def binds_all(text: str) -> bool:
     )
 
 
-def hides(alias: ast.alias, *, read: Membership[str], filename: str) -> bool:
+def hides(alias: ast.alias, *, read: OrderedSet[str], filename: str) -> bool:
     return alias.asname == alias.name or (
         filename == "__init__.py"
         and alias.asname is not None

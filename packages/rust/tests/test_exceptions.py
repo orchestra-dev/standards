@@ -24,7 +24,7 @@ def test_validate_names_the_fix_for_each_entry_that_applies_to_nothing() -> (
     issues = validate(
         RUST_RULES,
         exceptions=exceptions,
-        files=("src/lib.rs",),
+        files=FrozenList(("src/lib.rs",)),
         attributes=FrozenOrderedSet((("src/lib.rs", "clippy::a"),)),
     )
     assert issues == (

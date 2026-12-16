@@ -1,10 +1,32 @@
 from typing import Final, Never, TypeIs, final
 lazy from collections.abc import Iterator
+lazy from datetime import date, datetime, time
 
-from std.collections import FrozenOrderedDict
+from std.collections import FrozenList, FrozenOrderedDict
 from std.record import record
 from std.result import Err, Result
-from std.schema import FrozenJsonValue, Malformed
+from std.schema import Malformed
+
+type FrozenJsonValue = (
+    bool
+    | int
+    | float
+    | str
+    | FrozenList[FrozenJsonValue]
+    | FrozenOrderedDict[str, FrozenJsonValue]
+    | None
+)
+type FrozenTomlValue = (
+    bool
+    | int
+    | float
+    | str
+    | datetime
+    | date
+    | time
+    | FrozenList[FrozenTomlValue]
+    | FrozenOrderedDict[str, FrozenTomlValue]
+)
 
 
 @final

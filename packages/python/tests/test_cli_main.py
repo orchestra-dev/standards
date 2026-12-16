@@ -9,7 +9,7 @@ from standards_testkit.shells import checked, real
 from standards_testkit.worktrees import tracked_project
 from std.collections import FrozenList, FrozenOrderedDict
 lazy from checks.base.values import Verdict
-lazy from std.collections import ReadableMapping
+lazy from std.collections import OrderedMapping
 
 WRAPPER: Final = """\
 from tally.shell.cli import main
@@ -31,7 +31,7 @@ SOURCES: Final = FrozenOrderedDict.of({
 })
 
 
-def judged(root: Path, *, files: ReadableMapping[str, str]) -> Verdict:
+def judged(root: Path, *, files: OrderedMapping[str, str]) -> Verdict:
     project = tracked_project(root, files=files)
     return checked(
         "python", check="cli-main", given=real(project, tools=SUBPROCESSES)

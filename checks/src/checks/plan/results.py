@@ -1,8 +1,9 @@
 from typing import Final, Literal, assert_never, final
 lazy from collections.abc import Iterable
 
-from std.collections import FrozenList, FrozenOrderedSet, ReadableCollection
+from std.collections import FrozenList, FrozenOrderedSet
 from std.record import record
+lazy from std.collections import OrderedCollection
 
 from checks.base.values import ScopeName, status_name
 lazy from checks.base import values
@@ -97,7 +98,7 @@ type CheckResult = LanguageCheckResult | CommandCheckResult
 def run_status(
     statuses: Iterable[Status],
     *,
-    errors: ReadableCollection[str],
+    errors: OrderedCollection[str],
 ) -> RunStatus:
     if errors:
         return "error"
