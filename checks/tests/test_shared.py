@@ -930,11 +930,13 @@ def test_parts_fails_on_a_part_it_cannot_read(root: Path) -> None:
     _ = ran(repository_check("parts", unfit), given=unfit)
     (first, *_) = log(unfit, check="parts").splitlines()
     assert first == UNFIT_SPECS
+
+
+def test_parts_reports_exceptions_that_are_not_utf8(root: Path) -> None:
     write(root, files=FrozenOrderedDict.of({"checks.toml": PARTS}))
     _ = (root / "exceptions.toml").write_bytes(b"\xff")
     tracked(root)
-    (root.parent / "broken").mkdir()
-    broken = context(root, logs=root.parent / "broken")
+    broken = context(root)
     result = ran(repository_check("parts", broken), given=broken)
     assert isinstance(result.status, Failed)
     assert result.status.reason is not None

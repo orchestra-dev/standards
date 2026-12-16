@@ -3,7 +3,7 @@ from functools import partial
 from pathlib import Path
 from sys import executable
 from time import sleep
-from typing import Final, Unpack
+from typing import Final, Literal, Unpack
 lazy from collections.abc import Iterable, Iterator
 
 import pytest
@@ -20,7 +20,7 @@ from std.result import Err, Ok
 
 from checks.base.values import Failed, Passed, Reason, Skipped, Verdict
 from checks.cli import UNRATCHETED, commanded, ratchet
-from checks.languages.judging import readable, undecoded
+from checks.languages.judging import PARENT, readable, undecoded
 from checks.languages.shared import SCC
 from checks.plan.declaration import (
     Check,
@@ -205,21 +205,21 @@ def test_verify_fails_a_count_that_rose_since_head_s_parent(
     )
 
 
-@pytest.mark.parametrize("in_parent", FrozenList((True, False)))
+@pytest.mark.parametrize("revision", FrozenList((PARENT, "worktree")))
 def test_ratchet_reports_invalid_utf8(
     tmp_path: Path,
     capsys: pytest.CaptureFixture[str],
-    in_parent: bool,
+    revision: Literal["HEAD^1", "worktree"],
 ) -> None:
     path = tmp_path / "exceptions.toml"
     valid = counted_row(3)
     _ = committed(tmp_path, files=FrozenOrderedDict.of({path.name: valid}))
-    if not in_parent:
+    if revision == "worktree":
         _ = committed(
             tmp_path, files=FrozenOrderedDict.of({path.name: counted_row(2)})
         )
     _ = path.write_bytes(b"# \xff\n")
-    if in_parent:
+    if revision == PARENT:
         assert (
             git(
                 GIT, "commit", "-qam", "invalid bytes", directory=str(tmp_path)
