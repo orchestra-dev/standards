@@ -99,16 +99,20 @@ SCC: Final = Tool(
     version=FrozenList(("scc", "--version")),
     install="go install github.com/boyter/scc/v4@v{}",
 )
-WORKFLOWS: Final = FrozenList((
-    ".github/workflows/*.yml",
-    ".github/workflows/*.yaml",
-))
-ACTIONS: Final = FrozenList((
-    "action.yml",
-    "action.yaml",
-    ".github/actions/*/action.yml",
-    ".github/actions/*/action.yaml",
-))
+WORKFLOWS: Final = FrozenList(
+    (
+        ".github/workflows/*.yml",
+        ".github/workflows/*.yaml",
+    )
+)
+ACTIONS: Final = FrozenList(
+    (
+        "action.yml",
+        "action.yaml",
+        ".github/actions/*/action.yml",
+        ".github/actions/*/action.yaml",
+    )
+)
 STEP_FILES: Final = WORKFLOWS + ACTIONS
 NO_WORKFLOWS: Final = Verdict(
     status=Skipped(reason=Reason(text="no workflows in .github/workflows")),
@@ -117,10 +121,12 @@ NO_UVX: Final = Verdict(
     status=Skipped(reason=Reason(text="uvx not installed", fix="install uvx")),
 )
 RULE_CASES: Final = "rule-cases"
-FETCHED: Final[FrozenOrderedDict[str, PinName]] = FrozenOrderedDict.of({
-    "actionlint": "ACTIONLINT",
-    "shellcheck": "SHELLCHECK",
-})
+FETCHED: Final[FrozenOrderedDict[str, PinName]] = FrozenOrderedDict.of(
+    {
+        "actionlint": "ACTIONLINT",
+        "shellcheck": "SHELLCHECK",
+    }
+)
 ERRORS_AS_JSON: Final = "{{range $err := .}}{{json $err}}\\n{{end}}"
 
 UNCOUNTED: Final = ".git,mutants,mutants.out,mutants.out.old,.stryker-tmp"
@@ -165,11 +171,7 @@ def head_of(text: str) -> RuleHead | None:
 
 
 def grammar_of(head: RuleHead | None) -> ast_grep.Grammar | None:
-    return (
-        ast_grep.GRAMMARS.get(head.language.lower())
-        if head is not None
-        else None
-    )
+    return ast_grep.GRAMMARS.get(head.language.lower()) if head is not None else None
 
 
 def writes_in(head: RuleHead, *, suffixes: Iterable[str]) -> bool:
@@ -190,13 +192,15 @@ def rules_in(
     *,
     shipped: Iterable[str],
 ) -> OrderedMapping[str, Path]:
-    found = FrozenList((
-        *(rule for folder in shipped for rule in rule_files(Path(folder))),
-        *(
-            context.project / rule
-            for rule in ast_grep.rules(tracked_paths(context)).configs
-        ),
-    ))
+    found = FrozenList(
+        (
+            *(rule for folder in shipped for rule in rule_files(Path(folder))),
+            *(
+                context.project / rule
+                for rule in ast_grep.rules(tracked_paths(context)).configs
+            ),
+        )
+    )
     return FrozenOrderedDict(
         (head.id, rule)
         for rule in found
@@ -223,11 +227,13 @@ def rules_units(
 ) -> Units:
     return Units(
         grain=PerRule(rules=partial(rule_paths, context, shipped=shipped)),
-        config=FrozenList((
-            EXCEPTED,
-            at_root(CHECKS_TOML.as_posix(), "e2e"),
-            *config,
-        )),
+        config=FrozenList(
+            (
+                EXCEPTED,
+                at_root(CHECKS_TOML.as_posix(), "e2e"),
+                *config,
+            )
+        ),
         tool="ast-grep",
         configs=config_names(*ast_grep.CONFIGS),
     )
@@ -336,16 +342,15 @@ def policy_outcome(
         root,
         paths=policy.paths(asked, exceptions=exceptions),
     )
-    return (
-        yield from policy_judged(
-            asked,
-            standard=standard,
-            decoders=decoders,
-            found=FrozenOrderedDict(
-                (path.as_posix(), text) for path, text in found.items()
-            ),
-        )
+    outcome = yield from policy_judged(
+        asked,
+        standard=standard,
+        decoders=decoders,
+        found=FrozenOrderedDict(
+            (path.as_posix(), text) for path, text in found.items()
+        ),
     )
+    return outcome
 
 
 def checked_policy(
@@ -413,9 +418,7 @@ def fetch(context: Context, *, name: str, pin: PinName) -> Verdict | None:
     return None
 
 
-def linted(
-    context: Context, *, paths: Iterable[PurePosixPath]
-) -> str | Verdict:
+def linted(context: Context, *, paths: Iterable[PurePosixPath]) -> str | Verdict:
     unfetched = next(
         (
             stopped
@@ -472,17 +475,16 @@ def actionlint(context: Context) -> Verdict:
             paths=listed(context.snapshot, globs=STEP_FILES),
         )
         exceptions = yield from exceptions_at(context.project)
-        return (
-            yield from workflows.run(
-                found,
-                files=files,
-                exceptions=exceptions,
-                records=known(
-                    DECODERS,
-                    wanted=workflows.wanted(found, files=files),
-                ),
-            )
+        outcome = yield from workflows.run(
+            found,
+            files=files,
+            exceptions=exceptions,
+            records=known(
+                DECODERS,
+                wanted=workflows.wanted(found, files=files),
+            ),
         )
+        return outcome
 
     return ruled(context, check="workflows", judge=workflow_outcome)
 
@@ -570,9 +572,7 @@ def link_texts(
 @do
 def linked(root: Path, *, scope: Scope) -> Steps[Outcome, Malformed]:
     return summarized(
-        doc_links.findings(
-            scope, texts=(yield from link_texts(root, scope=scope))
-        ),
+        doc_links.findings(scope, texts=(yield from link_texts(root, scope=scope))),
     )
 
 
@@ -589,17 +589,13 @@ def budgeted(root: Path, *, scope: Scope) -> Steps[Outcome, Malformed]:
 def defined(root: Path, *, scope: Scope) -> Steps[Outcome, Malformed]:
     return glossary.run(
         scope,
-        texts=(
-            yield from readable_texts(root, paths=glossary.documents(scope))
-        ),
+        texts=(yield from readable_texts(root, paths=glossary.documents(scope))),
     )
 
 
 class ScopeJudge(Protocol):
     @staticmethod
-    def __call__(
-        root: Path, /, *, scope: Scope
-    ) -> Result[Outcome, Malformed]: ...
+    def __call__(root: Path, /, *, scope: Scope) -> Result[Outcome, Malformed]: ...
 
 
 @do
@@ -610,7 +606,8 @@ def scope_judged(
     taken: Snapshot,
 ) -> Steps[Outcome, Malformed]:
     scope = yield from scoped(context, taken=taken)
-    return (yield from judge(taken.root, scope=scope))
+    outcome = yield from judge(taken.root, scope=scope)
+    return outcome
 
 
 def documented(context: Context, *, check: str, judge: ScopeJudge) -> Verdict:
@@ -640,15 +637,17 @@ def documents_digest(
 ) -> Key:
     return Key(
         content_digest(
-            dumps((
-                "documentation-inputs-v1",
-                scope.prefix.as_posix(),
-                sorted(
-                    (path.as_posix(), found.get(path))
-                    for path in FrozenOrderedSet(paths)
-                ),
-                FrozenList(details),
-            )).encode(),
+            dumps(
+                (
+                    "documentation-inputs-v1",
+                    scope.prefix.as_posix(),
+                    sorted(
+                        (path.as_posix(), found.get(path))
+                        for path in FrozenOrderedSet(paths)
+                    ),
+                    FrozenList(details),
+                )
+            ).encode(),
         ),
     )
 
@@ -706,7 +705,8 @@ def documentation_digest(
     @do
     def projected() -> Steps[Key, Malformed]:
         scope = yield from scoped(context, taken=taken)
-        return (yield from digest(taken.root, scope=scope))
+        key = yield from digest(taken.root, scope=scope)
+        return key
 
     return value(projected() | Ok(None))
 
@@ -763,8 +763,7 @@ def modes_of(
 
 def files(entries: Iterable[Entry]) -> Iterator[File]:
     return (
-        File(path=entry.path, blob=f"{entry.mode} {entry.blob}")
-        for entry in entries
+        File(path=entry.path, blob=f"{entry.mode} {entry.blob}") for entry in entries
     )
 
 
@@ -817,9 +816,7 @@ def declared_coverage(
 
 
 @do
-def coverage_outcome(
-    context: Context, *, taken: Snapshot
-) -> Steps[Outcome, Malformed]:
+def coverage_outcome(context: Context, *, taken: Snapshot) -> Steps[Outcome, Malformed]:
     return declared_coverage(
         project_paths(context, taken=taken),
         declared=(yield from readable(context.project, path=CHECKS_TOML)),
@@ -848,17 +845,19 @@ def duplication(context: Context, *, formats: str) -> Check:
         name="duplication",
         checkers=checkers_of(duplication),
         run=Command(
-            argv=FrozenList((
-                "npx",
-                "-y",
-                f"jscpd@{context.pins.JSCPD}",
-                "--config",
-                config,
-                "--format",
-                formats,
-                "--silent",
-                ".",
-            )),
+            argv=FrozenList(
+                (
+                    "npx",
+                    "-y",
+                    f"jscpd@{context.pins.JSCPD}",
+                    "--config",
+                    config,
+                    "--format",
+                    formats,
+                    "--silent",
+                    ".",
+                )
+            ),
         ),
         tools=FrozenList(("JSCPD",)),
         shipped=FrozenList((config,)),
@@ -870,15 +869,17 @@ def volume(extensions: str) -> Check:
         name="volume",
         checkers=checkers_of(volume),
         run=Command(
-            argv=FrozenList((
-                "scc",
-                "--exclude-dir",
-                UNCOUNTED,
-                "--include-ext",
-                extensions,
-                "--no-cocomo",
-                ".",
-            )),
+            argv=FrozenList(
+                (
+                    "scc",
+                    "--exclude-dir",
+                    UNCOUNTED,
+                    "--include-ext",
+                    extensions,
+                    "--no-cocomo",
+                    ".",
+                )
+            ),
         ),
         tools=FrozenList(("SCC",)),
     )
@@ -904,9 +905,7 @@ class Scan:
 type Scans = Callable[[Context], OrderedSequence[Scan] | Verdict]
 
 
-def written_in(
-    context: Context, *, language: Language
-) -> Iterator[PurePosixPath]:
+def written_in(context: Context, *, language: Language) -> Iterator[PurePosixPath]:
     match context.snapshot:
         case Err():
             return iter(())
@@ -920,13 +919,15 @@ def written_in(
 
 
 def ast_grep_cli(context: Context) -> FrozenList[str]:
-    return FrozenList((
-        "uvx",
-        "-q",
-        "--from",
-        f"ast-grep-cli=={context.pins.AST_GREP}",
-        "ast-grep",
-    ))
+    return FrozenList(
+        (
+            "uvx",
+            "-q",
+            "--from",
+            f"ast-grep-cli=={context.pins.AST_GREP}",
+            "ast-grep",
+        )
+    )
 
 
 def scan_report(
@@ -985,9 +986,7 @@ def item_report(
     named = FrozenList(
         replace(
             scan,
-            files=FrozenList(
-                ast_grep.named_files(scan.files, exceptions=exceptions)
-            ),
+            files=FrozenList(ast_grep.named_files(scan.files, exceptions=exceptions)),
         )
         for scan in scans
         if scan.item_matching is ItemMatching.NAMED
@@ -1028,18 +1027,14 @@ def fix_runs(
     kept = FrozenList(
         (
             rule.stem,
-            FrozenList(
-                unexcepted(rule.stem, files=scan.files, exceptions=exceptions)
-            ),
+            FrozenList(unexcepted(rule.stem, files=scan.files, exceptions=exceptions)),
         )
         for rule in sorted(Path(scan.config).parent.glob("rules/*.yml"))
     )
     return FrozenOrderedDict(
         (
             files,
-            FrozenList(
-                rule for rule, kept_files in kept if kept_files == files
-            ),
+            FrozenList(rule for rule, kept_files in kept if kept_files == files),
         )
         for files in FrozenOrderedSet(files for _, files in kept if files)
     )
@@ -1155,17 +1150,19 @@ def with_project(
     applied = applying(context, scans=scans, files=files)
     if clashes := FrozenList(reused(applied, taken=standards_ids(scans))):
         return told(context, check=RULES, outcome=summarized(clashes))
-    return FrozenList((
-        *scans,
-        *(
-            Scan(
-                config=(context.project / config).as_posix(),
-                files=files,
-                item_matching=ItemMatching.UNNAMED,
-            )
-            for config in FrozenOrderedSet(rule.config for rule in applied)
-        ),
-    ))
+    return FrozenList(
+        (
+            *scans,
+            *(
+                Scan(
+                    config=(context.project / config).as_posix(),
+                    files=files,
+                    item_matching=ItemMatching.UNNAMED,
+                )
+                for config in FrozenOrderedSet(rule.config for rule in applied)
+            ),
+        )
+    )
 
 
 def picked(
@@ -1192,9 +1189,7 @@ def selected_scans(
     return with_project(
         context,
         scans=FrozenList(
-            replace(
-                scan, files=FrozenList(picked(scan.files, selected=selected))
-            )
+            replace(scan, files=FrozenList(picked(scan.files, selected=selected)))
             for scan in standard
         ),
     )
@@ -1263,18 +1258,17 @@ def scanned(
     @do
     def scan_outcome() -> Steps[Outcome, Malformed]:
         exceptions = yield from exceptions_at(context.project)
-        return (
-            yield from rules_outcome(
-                judged,
-                exceptions=exceptions,
-                records=known(
-                    DECODERS,
-                    wanted=ast_grep.wanted(judged.report, items=judged.items),
-                ),
-                suites=suites.suites,
-                allowed=allowed,
-            )
+        outcome = yield from rules_outcome(
+            judged,
+            exceptions=exceptions,
+            records=known(
+                DECODERS,
+                wanted=ast_grep.wanted(judged.report, items=judged.items),
+            ),
+            suites=suites.suites,
+            allowed=allowed,
         )
+        return outcome
 
     return ruled(context, check=RULES, judge=scan_outcome)
 
@@ -1297,9 +1291,7 @@ def rules_outcome(
         case None:
             matches = matched
         case _:
-            matches = FrozenList(
-                match for match in matched if not allowed(match)
-            )
+            matches = FrozenList(match for match in matched if not allowed(match))
     return ast_grep.judged(
         started(matches, suites=suites),
         scanned=scanned,
@@ -1393,9 +1385,7 @@ def cased(context: Context, *, selected: OrderedSequence[str]) -> Verdict:
     path: Path = log_of(context, name=RULE_CASES)
     with path.open("ab") as log:
         _ = log.write("".join(f"{line}\n" for line in lines).encode())
-    failed = FrozenList(
-        config for config in configs_found if config is not None
-    )
+    failed = FrozenList(config for config in configs_found if config is not None)
     if not failed and not unguided:
         return Verdict(status=Passed())
     return Verdict(
@@ -1418,15 +1408,17 @@ def rule_cases(context: Context) -> FrozenList[Check]:
             rules = FrozenList(map(str, loaded.value.configs))
             if not rules:
                 return FrozenList()
-    return FrozenList((
-        Check(
-            name=RULE_CASES,
-            run=Whole(run=partial(cased, selected=rules)),
-            checkers=checkers_of(cased),
-            tools=FrozenList(("AST_GREP",)),
-            units=replace(WHOLE, configs=config_names(*ast_grep.CONFIGS)),
-        ),
-    ))
+    return FrozenList(
+        (
+            Check(
+                name=RULE_CASES,
+                run=Whole(run=partial(cased, selected=rules)),
+                checkers=checkers_of(cased),
+                tools=FrozenList(("AST_GREP",)),
+                units=replace(WHOLE, configs=config_names(*ast_grep.CONFIGS)),
+            ),
+        )
+    )
 
 
 @do
@@ -1482,17 +1474,13 @@ def skills_judged(
     return drifted(wanted, committed=committed)
 
 
-def skills_check(
-    context: Context, *, loaders: OrderedMapping[str, Loader]
-) -> Check:
+def skills_check(context: Context, *, loaders: OrderedMapping[str, Loader]) -> Check:
     tools: FrozenList[PinName]
     match skills_taught(context, loaders=loaders):
         case Err():
             tools = FrozenList()
         case loaded:
-            tools = FrozenList(
-                formatter.pin for formatter in loaded.value.formatters
-            )
+            tools = FrozenList(formatter.pin for formatter in loaded.value.formatters)
     return Check(
         name=SKILLS,
         run=worktree_step(
@@ -1566,48 +1554,50 @@ def repository_checks(
     shipped: Iterable[str] = (),
 ) -> FrozenList[Check]:
     shipped_paths = FrozenList(shipped)
-    worktree_checks = FrozenOrderedDict[str, WholeStep]((
-        ("mode", executable),
-        ("parts", covered),
-    ))
-    return FrozenList((
-        Check(
-            name="exceptions",
-            run=Whole(run=policy),
-            checkers=checkers_of(policy),
-            shipped=shipped_paths,
-        ),
-        Check(
-            name=RULES,
-            run=scan,
-            checkers=checkers_of(scan),
-            units=rules_units(
-                context, shipped=shipped_paths, config=rule_config
-            ),
-            tools=FrozenList(("AST_GREP",)),
-        ),
-        workflow(context),
-        *rule_cases(context),
-        documentation_check(
-            context, name="doc-links", judge=linked, digest=linked_digest
-        ),
-        documentation_check(
-            context, name="glossary", judge=defined, digest=glossary_digest
-        ),
-        documentation_check(
-            context, name="markdown", judge=budgeted, digest=markdown_digest
-        ),
-        *(
+    worktree_checks = FrozenOrderedDict[str, WholeStep](
+        (
+            ("mode", executable),
+            ("parts", covered),
+        )
+    )
+    return FrozenList(
+        (
             Check(
-                name=check,
-                run=worktree_step(context, step=step),
-                checkers=checkers_of(step),
-                units=WHOLE,
-            )
-            for check, step in worktree_checks.items()
-        ),
-        skills_check(context, loaders=languages()),
-    ))
+                name="exceptions",
+                run=Whole(run=policy),
+                checkers=checkers_of(policy),
+                shipped=shipped_paths,
+            ),
+            Check(
+                name=RULES,
+                run=scan,
+                checkers=checkers_of(scan),
+                units=rules_units(context, shipped=shipped_paths, config=rule_config),
+                tools=FrozenList(("AST_GREP",)),
+            ),
+            workflow(context),
+            *rule_cases(context),
+            documentation_check(
+                context, name="doc-links", judge=linked, digest=linked_digest
+            ),
+            documentation_check(
+                context, name="glossary", judge=defined, digest=glossary_digest
+            ),
+            documentation_check(
+                context, name="markdown", judge=budgeted, digest=markdown_digest
+            ),
+            *(
+                Check(
+                    name=check,
+                    run=worktree_step(context, step=step),
+                    checkers=checkers_of(step),
+                    units=WHOLE,
+                )
+                for check, step in worktree_checks.items()
+            ),
+            skills_check(context, loaders=languages()),
+        )
+    )
 
 
 def manifest(name: str) -> FrozenList[Config]:

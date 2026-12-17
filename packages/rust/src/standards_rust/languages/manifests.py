@@ -23,11 +23,10 @@ lazy from standards_rust.rules.cargo import MetadataPayload
 def manifest_at(folder: Path) -> Steps[CargoManifest, Malformed]:
     path = folder / MANIFEST
     source = yield from decoded_text(path.read_bytes(), path=path)
-    return (
-        yield from decode_manifest(source).failing_as(
-            partial(Malformed.at, origin=path.as_posix())
-        )
+    manifest = yield from decode_manifest(source).failing_as(
+        partial(Malformed.at, origin=path.as_posix())
     )
+    return manifest
 
 
 @do
@@ -65,14 +64,13 @@ def payload(
 ) -> Steps[MetadataPayload, Malformed]:
     manifest = yield from manifest_at(root)
     found = yield from members(root, manifest=manifest)
-    return (
-        yield from metadata(
-            root.as_posix(),
-            manifest=manifest,
-            members=found,
-            target=target,
-        )
+    workspace_metadata = yield from metadata(
+        root.as_posix(),
+        manifest=manifest,
+        members=found,
+        target=target,
     )
+    return workspace_metadata
 
 
 def described(

@@ -277,11 +277,7 @@ def vitest_findings(
     *,
     root: PurePath,
 ) -> Result[FrozenList[Finding], Malformed]:
-    match (
-        (json.decode(text) >> as_type[VitestReport])
-        if text is not None
-        else None
-    ):
+    match (json.decode(text) >> as_type[VitestReport]) if text is not None else None:
         case None:
             return Ok(FrozenList())
         case Ok(report):
@@ -291,14 +287,16 @@ def vitest_findings(
             return Err(failed.error)
 
 
-DECODERS: Final[Decoders] = schemas.DECODERS | FrozenOrderedDict((
-    schemas.declared(KNIP_FIELDS, decode=payloads.decode_knip),
-    schemas.declared(OXLINT_INSPECTION, decode=payloads.decode_inspection),
-    schemas.declared(OXLINT_SETTINGS, decode=payloads.decode_oxlint),
-    schemas.declared(PACKAGE_MANIFEST, decode=schemas.decode_package),
-    schemas.declared(STRYKER_FIELDS, decode=payloads.decode_stryker),
-    schemas.declared(TSCONFIG, decode=payloads.decode_tsconfig),
-))
+DECODERS: Final[Decoders] = schemas.DECODERS | FrozenOrderedDict(
+    (
+        schemas.declared(KNIP_FIELDS, decode=payloads.decode_knip),
+        schemas.declared(OXLINT_INSPECTION, decode=payloads.decode_inspection),
+        schemas.declared(OXLINT_SETTINGS, decode=payloads.decode_oxlint),
+        schemas.declared(PACKAGE_MANIFEST, decode=schemas.decode_package),
+        schemas.declared(STRYKER_FIELDS, decode=payloads.decode_stryker),
+        schemas.declared(TSCONFIG, decode=payloads.decode_tsconfig),
+    )
+)
 STANDARD_POLICY: Final = Standard(
     configuration=TYPESCRIPT,
     drift=typescript_drift,
@@ -321,14 +319,16 @@ LOCK: Final = "package-lock.json"
 NODE_MODULES: Final = "node_modules/"
 STANDARD: Final = CONFIG
 OWN_PARTS: Final = ("fixtures/",)
-LOCKS: Final = FrozenOrderedSet((
-    "package-lock.json",
-    "npm-shrinkwrap.json",
-    "pnpm-lock.yaml",
-    "yarn.lock",
-    "bun.lock",
-    "bun.lockb",
-))
+LOCKS: Final = FrozenOrderedSet(
+    (
+        "package-lock.json",
+        "npm-shrinkwrap.json",
+        "pnpm-lock.yaml",
+        "yarn.lock",
+        "bun.lock",
+        "bun.lockb",
+    )
+)
 REGULAR: Final = FrozenOrderedSet(("100644", "100755"))
 COMPILER: Final = "tsconfig.json"
 OXLINT: Final = "oxlint.config.ts"
@@ -348,23 +348,27 @@ NO_NPM: Final = Verdict(
         ),
     ),
 )
-SCRIPTS: Final = FrozenList((
-    "*.ts",
-    "*.tsx",
-    "*.mts",
-    "*.cts",
-    "*.js",
-    "*.mjs",
-    "*.cjs",
-    "*.jsx",
-))
-LINT_TOOLS: Final = FrozenList((
-    "OXLINT",
-    "OXLINT_TSGOLINT",
-    "CLOUDFLARE_OXLINT_CONFIG",
-    "TYPESCRIPT",
-    "EFFECT_TSGO",
-))
+SCRIPTS: Final = FrozenList(
+    (
+        "*.ts",
+        "*.tsx",
+        "*.mts",
+        "*.cts",
+        "*.js",
+        "*.mjs",
+        "*.cjs",
+        "*.jsx",
+    )
+)
+LINT_TOOLS: Final = FrozenList(
+    (
+        "OXLINT",
+        "OXLINT_TSGOLINT",
+        "CLOUDFLARE_OXLINT_CONFIG",
+        "TYPESCRIPT",
+        "EFFECT_TSGO",
+    )
+)
 TSGOLINT: Final = "checks-tsgolint"
 TSGOLINT_PATH: Final = "OXLINT_TSGOLINT_PATH"
 RESOLVE_TSGOLINT: Final = (
@@ -438,34 +442,42 @@ def installed(pin: PinName, *, script: str, install: str) -> Tool:
     )
 
 
-PROJECT_TOOLS: Final = FrozenOrderedDict.of({
-    "vitest": FrozenList((
-        installed(
-            "VITEST",
-            script=f"{manifest('vitest')}.version",
-            install="npm install -D vitest@{} @vitest/coverage-v8@{}",
+PROJECT_TOOLS: Final = FrozenOrderedDict.of(
+    {
+        "vitest": FrozenList(
+            (
+                installed(
+                    "VITEST",
+                    script=f"{manifest('vitest')}.version",
+                    install="npm install -D vitest@{} @vitest/coverage-v8@{}",
+                ),
+            )
         ),
-    )),
-    "@effect/vitest": FrozenList((
-        installed(
-            "EFFECT",
-            script=f"{manifest('effect')}.version",
-            install=EFFECT,
+        "@effect/vitest": FrozenList(
+            (
+                installed(
+                    "EFFECT",
+                    script=f"{manifest('effect')}.version",
+                    install=EFFECT,
+                ),
+                installed(
+                    "EFFECT",
+                    script=f"{manifest('@effect/vitest')}.version",
+                    install=EFFECT,
+                ),
+            )
         ),
-        installed(
-            "EFFECT",
-            script=f"{manifest('@effect/vitest')}.version",
-            install=EFFECT,
+        "@stryker-mutator/core": FrozenList(
+            (
+                installed(
+                    "STRYKER",
+                    script=f"{manifest('@stryker-mutator/core')}.version",
+                    install=STRYKER,
+                ),
+            )
         ),
-    )),
-    "@stryker-mutator/core": FrozenList((
-        installed(
-            "STRYKER",
-            script=f"{manifest('@stryker-mutator/core')}.version",
-            install=STRYKER,
-        ),
-    )),
-})
+    }
+)
 
 
 def project_tools(project: Path) -> Result[FrozenList[Tool], Malformed]:
@@ -474,9 +486,7 @@ def project_tools(project: Path) -> Result[FrozenList[Tool], Malformed]:
             return Err(error)
         case _:
             loaded = load_package_json(
-                schemas.decode_package(text.value)
-                if text.value is not None
-                else None,
+                schemas.decode_package(text.value) if text.value is not None else None,
             )
     match loaded:
         case Err():
@@ -502,17 +512,19 @@ def tools(
     match found := project_tools(Path(project)):
         case Ok(declared):
             return Ok(
-                FrozenList((
-                    Tool(
-                        pin="NODE",
-                        version=FrozenList(("node", "--version")),
-                        install=(
-                            "nvm install {}, or another way to put Node {} on PATH"
+                FrozenList(
+                    (
+                        Tool(
+                            pin="NODE",
+                            version=FrozenList(("node", "--version")),
+                            install=(
+                                "nvm install {}, or another way to put Node {} on PATH"
+                            ),
                         ),
-                    ),
-                    *declared,
-                    SCC,
-                )),
+                        *declared,
+                        SCC,
+                    )
+                ),
             )
         case Err(error):
             return Err(error)
@@ -659,9 +671,7 @@ def knip_groups(
             if kind == "owners":
                 return
             yield from (
-                group
-                for item in items
-                if (group := FrozenList(knip_group(item)))
+                group for item in items if (group := FrozenList(knip_group(item)))
             )
 
 
@@ -681,12 +691,7 @@ def knip_rows(report: KnipJson) -> Iterator[KnipRow]:
 
 
 def decoded_knip(text: str) -> Result[FrozenList[KnipRow], Malformed]:
-    return (
-        json.decode(text)
-        >> as_type[KnipJson]
-        >> knip_rows
-        >> FrozenList[KnipRow]
-    )
+    return json.decode(text) >> as_type[KnipJson] >> knip_rows >> FrozenList[KnipRow]
 
 
 def unlocked(standards: str, *, pins: Pins) -> str | None:
@@ -811,18 +816,14 @@ def manifests(
     *,
     listing: OrderedSequence[File],
 ) -> Result[Manifests, Malformed]:
-    if not any(
-        file.path == MANIFEST_PATH and file.mode in REGULAR for file in listing
-    ):
+    if not any(file.path == MANIFEST_PATH and file.mode in REGULAR for file in listing):
         return Ok(FrozenOrderedDict())
     match text := readable(context.project, path=MANIFEST_PATH):
         case Err(error):
             return Err(error)
         case _:
             manifest = (
-                schemas.decode_package(text.value)
-                if text.value is not None
-                else None
+                schemas.decode_package(text.value) if text.value is not None else None
             )
     members = format_scopes.member_manifests(listing, manifest=manifest)
     return (
@@ -836,9 +837,7 @@ def manifests(
 
 def formatting(context: Context) -> Result[Formatting, Malformed]:
     match context.snapshot:
-        case Ok(taken) if not (
-            own(context) or next(format_configs(context), None)
-        ):
+        case Ok(taken) if not (own(context) or next(format_configs(context), None)):
             listing = FrozenList(files(project(taken)))
 
             def formatted_manifests(found: Manifests) -> Formatting:
@@ -910,14 +909,16 @@ def oxfmt(
         FrozenList(format_configs(context)),
         standard=(standard_folder(context) / OXFMT_CONFIG).as_posix(),
     )
-    return FrozenList((
-        "node",
-        (tools / "node_modules/oxfmt/bin/oxfmt").as_posix(),
-        flag,
-        "--no-error-on-unmatched-pattern",
-        *config,
-        *(path.as_posix() for path in paths),
-    ))
+    return FrozenList(
+        (
+            "node",
+            (tools / "node_modules/oxfmt/bin/oxfmt").as_posix(),
+            flag,
+            "--no-error-on-unmatched-pattern",
+            *config,
+            *(path.as_posix() for path in paths),
+        )
+    )
 
 
 def formatted(
@@ -941,9 +942,7 @@ def formatted(
                 context,
                 check="format",
                 name="oxfmt.txt",
-                argv=oxfmt(
-                    context, tools=tools, flag="--list-different", paths=paths
-                ),
+                argv=oxfmt(context, tools=tools, flag="--list-different", paths=paths),
             )
     shown(context, check="format", output=context.logs / "oxfmt.txt")
     return exited(
@@ -1011,14 +1010,14 @@ def reformatted(context: Context) -> Verdict:
 COMPILED: Final = nearest(COMPILER)
 MANIFESTED: Final = nearest(MANIFEST)
 LOCKED: Final = at_root(LOCK)
-FAST_CHECK_KEYS: Final = FrozenList((
-    LOCKED,
-    nearest(MANIFEST, "workspaces"),
-    Config(file=Everywhere(), under=setting_path("dependencies", "fast-check")),
-    Config(
-        file=Everywhere(), under=setting_path("devDependencies", "fast-check")
-    ),
-))
+FAST_CHECK_KEYS: Final = FrozenList(
+    (
+        LOCKED,
+        nearest(MANIFEST, "workspaces"),
+        Config(file=Everywhere(), under=setting_path("dependencies", "fast-check")),
+        Config(file=Everywhere(), under=setting_path("devDependencies", "fast-check")),
+    )
+)
 LAYERS: Final = FrozenList(
     Config(file=Everywhere(), under=under)
     for under in (
@@ -1083,13 +1082,15 @@ def compiler_config(context: Context) -> Path:
 
 
 def effect_tsgo(context: Context, *, tools: Path) -> FrozenList[str]:
-    return FrozenList((
-        "node",
-        (tools / "node_modules/@effect/tsgo/dist/effect-tsgo.cjs").as_posix(),
-        f"tsc@{context.pins.TYPESCRIPT}",
-        "-p",
-        compiler_config(context).as_posix(),
-    ))
+    return FrozenList(
+        (
+            "node",
+            (tools / "node_modules/@effect/tsgo/dist/effect-tsgo.cjs").as_posix(),
+            f"tsc@{context.pins.TYPESCRIPT}",
+            "-p",
+            compiler_config(context).as_posix(),
+        )
+    )
 
 
 def typed(context: Context) -> Verdict:
@@ -1145,17 +1146,19 @@ def oxlint_argv(
     virtual: str,
     source: str,
 ) -> FrozenList[str]:
-    return FrozenList((
-        "node",
+    return FrozenList(
         (
-            standard_folder(oxlint.context) / SHELL / "oxlint-run.config.mjs"
-        ).as_posix(),
-        (oxlint.run / OXLINT).as_posix(),
-        (oxlint.tools / "node_modules/oxlint/bin/oxlint").as_posix(),
-        virtual,
-        source,
-        *flags,
-    ))
+            "node",
+            (
+                standard_folder(oxlint.context) / SHELL / "oxlint-run.config.mjs"
+            ).as_posix(),
+            (oxlint.run / OXLINT).as_posix(),
+            (oxlint.tools / "node_modules/oxlint/bin/oxlint").as_posix(),
+            virtual,
+            source,
+            *flags,
+        )
+    )
 
 
 def prepared(
@@ -1210,16 +1213,13 @@ def rejected(context: Context, *, inspection: Path) -> Verdict:
         return FAILED
 
     @std.result.do
-    def validate_inspection() -> Generator[
-        Err[Malformed, object], None, Outcome
-    ]:
+    def validate_inspection() -> Generator[Err[Malformed, object], None, Outcome]:
         text = yield from read_or_empty(context.project, path=inspection)
         exceptions = yield from exceptions_at(context.project)
-        return (
-            yield from oxlint_validate(
-                payloads.decode_inspection(text), exceptions=exceptions
-            )
+        outcome = yield from oxlint_validate(
+            payloads.decode_inspection(text), exceptions=exceptions
         )
+        return outcome
 
     validated = ruled(
         context,
@@ -1229,9 +1229,7 @@ def rejected(context: Context, *, inspection: Path) -> Verdict:
     return Verdict(status=Failed(), findings=validated.findings)
 
 
-def resolved(
-    oxlint: OxlintRun, *, paths: OrderedSequence[PurePosixPath]
-) -> Verdict:
+def resolved(oxlint: OxlintRun, *, paths: OrderedSequence[PurePosixPath]) -> Verdict:
     context = oxlint.context
     logs = context.logs
     inspection = logs / "oxlint.inspection.json"
@@ -1269,11 +1267,13 @@ def resolved(
         standard=STANDARD_POLICY,
         decoders=DECODERS,
         paths=paths,
-        resolved=FrozenOrderedDict.of({
-            OXLINT: project_config.as_posix(),
-            f"{OXLINT}#inspection": inspection.as_posix(),
-            f"{STANDARD}/{OXLINT}": standard_config.as_posix(),
-        }),
+        resolved=FrozenOrderedDict.of(
+            {
+                OXLINT: project_config.as_posix(),
+                f"{OXLINT}#inspection": inspection.as_posix(),
+                f"{STANDARD}/{OXLINT}": standard_config.as_posix(),
+            }
+        ),
     )
 
 
@@ -1308,9 +1308,7 @@ def oxlinted(
 
 
 def excepted(context: Context) -> Verdict:
-    paths = FrozenList(project_paths(context)) or listed(
-        context.snapshot, globs=("*",)
-    )
+    paths = FrozenList(project_paths(context)) or listed(context.snapshot, globs=("*",))
     if not project_oxlint(context):
         return checked_policy(
             context,
@@ -1348,18 +1346,20 @@ def tsx_config(context: Context) -> str:
 
 def rule_scans(context: Context) -> FrozenList[Scan]:
     scripts = FrozenList(script_paths(context))
-    return FrozenList((
-        Scan(
-            config=(context.standards / RULES_FOLDER / SGCONFIG).as_posix(),
-            files=scripts,
-            item_matching=ItemMatching.NAMED,
-        ),
-        Scan(
-            config=tsx_config(context),
-            files=FrozenList(path for path in scripts if path.suffix == ".tsx"),
-            item_matching=ItemMatching.UNNAMED,
-        ),
-    ))
+    return FrozenList(
+        (
+            Scan(
+                config=(context.standards / RULES_FOLDER / SGCONFIG).as_posix(),
+                files=scripts,
+                item_matching=ItemMatching.NAMED,
+            ),
+            Scan(
+                config=tsx_config(context),
+                files=FrozenList(path for path in scripts if path.suffix == ".tsx"),
+                item_matching=ItemMatching.UNNAMED,
+            ),
+        )
+    )
 
 
 def layered(
@@ -1374,10 +1374,7 @@ def layered(
             code, manifests=found, listing_kind=layering.LayerListing.ALL
         )
 
-    return (
-        manifests_at(context.project, paths=layering.manifests(code))
-        >> listing_for
-    )
+    return manifests_at(context.project, paths=layering.manifests(code)) >> listing_for
 
 
 def layer_map(
@@ -1409,10 +1406,12 @@ def compiler_scope(oxlint: OxlintRun) -> Iterator[str] | Verdict:
     context = oxlint.context
     compiler = (*effect_tsgo(context, tools=oxlint.tools), "--pretty", "false")
     logs = context.logs
-    scope = FrozenOrderedDict.of({
-        "--listFilesOnly": logs / "compiler-files.txt",
-        "--showConfig": logs / "compiler-resolved.json",
-    })
+    scope = FrozenOrderedDict.of(
+        {
+            "--listFilesOnly": logs / "compiler-files.txt",
+            "--showConfig": logs / "compiler-resolved.json",
+        }
+    )
     for flag, output in scope.items():
         status = reported(oxlint, output=output, argv=(*compiler, flag))
         if status != 0:
@@ -1466,9 +1465,11 @@ def type_aware(
         included=included,
         resolved=resolved,
     )
-    return FrozenOrderedDict.of({
-        TSGOLINT_PATH: launcher_of(context, launch=launch, program=launcher),
-    })
+    return FrozenOrderedDict.of(
+        {
+            TSGOLINT_PATH: launcher_of(context, launch=launch, program=launcher),
+        }
+    )
 
 
 @failing(Verdict)
@@ -1498,9 +1499,7 @@ def configured_oxlint(
     setup: OxlintSetup,
     purpose: ConfigPurpose,
 ) -> Generator[Err[Malformed, object], None, Outcome]:
-    found = yield from readable_texts(
-        context.project, paths=oxlint_paths(setup)
-    )
+    found = yield from readable_texts(context.project, paths=oxlint_paths(setup))
     declared = yield from manifests_at(
         context.project,
         paths=layering.manifests(setup.files),
@@ -1510,14 +1509,13 @@ def configured_oxlint(
         manifests=FrozenOrderedDict(declared.items()),
     )
     exceptions = yield from exceptions_at(context.project)
-    return (
-        yield from oxlint_config(
-            setup,
-            read=read,
-            exceptions=exceptions,
-            purpose=purpose,
-        )
+    outcome = yield from oxlint_config(
+        setup,
+        read=read,
+        exceptions=exceptions,
+        purpose=purpose,
     )
+    return outcome
 
 
 @failing(Verdict)
@@ -1653,14 +1651,10 @@ def stale_lint(
     scripts: OrderedSequence[PurePosixPath],
 ) -> Generator[Err[Malformed, object], None, Outcome]:
     root = context.project
-    rules = (
-        (yield from readable(root, path=paths.rules)) if paths.rules else None
-    )
+    rules = (yield from readable(root, path=paths.rules)) if paths.rules else None
     main = yield from audit_of(root, paths=paths.main)
     imports = (
-        (yield from audit_of(root, paths=paths.imports))
-        if paths.imports
-        else None
+        (yield from audit_of(root, paths=paths.imports)) if paths.imports else None
     )
     audit = LintAudit(
         main=main,
@@ -1670,9 +1664,8 @@ def stale_lint(
         else None,
     )
     exceptions = yield from exceptions_at(root)
-    return (
-        yield from staleness.lint(audit, files=scripts, exceptions=exceptions)
-    )
+    outcome = yield from staleness.lint(audit, files=scripts, exceptions=exceptions)
+    return outcome
 
 
 @failing(Verdict)
@@ -1685,9 +1678,7 @@ def audit_globs(
     @std.result.do
     def stale_globs() -> Generator[Err[Malformed, object], None, Outcome]:
         exceptions = yield from exceptions_at(context.project)
-        return Outcome(
-            lines=FrozenList(staleness.globs(family, exceptions=exceptions))
-        )
+        return Outcome(lines=FrozenList(staleness.globs(family, exceptions=exceptions)))
 
     found = accepted(
         context,
@@ -1886,14 +1877,13 @@ def knip_written(
 ) -> Generator[Err[Malformed, object], None, Outcome]:
     found = yield from readable_texts(root, paths=knip.FILES)
     exceptions = yield from exceptions_at(root)
-    return (
-        yield from knip.run(
-            setup,
-            texts=found,
-            exceptions=exceptions,
-            records=schemas.staged(DECODERS, want=partial(knip.wanted, found)),
-        )
+    outcome = yield from knip.run(
+        setup,
+        texts=found,
+        exceptions=exceptions,
+        records=schemas.staged(DECODERS, want=partial(knip.wanted, found)),
     )
+    return outcome
 
 
 @final
@@ -2004,10 +1994,12 @@ def knip_reported(
             return found.value
 
 
-KNIP_AUDITS: Final = FrozenOrderedDict[str, tuple[KnipMode, FrozenList[str]]]((
-    ("knip-audit.json", ("production", FrozenList(("--production",)))),
-    ("knip-tests-audit.json", ("tests", FrozenList())),
-))
+KNIP_AUDITS: Final = FrozenOrderedDict[str, tuple[KnipMode, FrozenList[str]]](
+    (
+        ("knip-audit.json", ("production", FrozenList(("--production",)))),
+        ("knip-tests-audit.json", ("tests", FrozenList())),
+    )
+)
 
 
 def knip_audited(knip_run: KnipRun) -> Outcome | Verdict:
@@ -2040,12 +2032,11 @@ def knip_audited(knip_run: KnipRun) -> Outcome | Verdict:
             read_or_empty(root, path=logs / name) for name in KNIP_AUDITS
         )
         exceptions = yield from exceptions_at(root)
-        return (
-            yield from staleness.knip(
-                FrozenList(map(decoded_knip, reports)),
-                exceptions=exceptions,
-            )
+        outcome = yield from staleness.knip(
+            FrozenList(map(decoded_knip, reports)),
+            exceptions=exceptions,
         )
+        return outcome
 
     return applied(
         context,
@@ -2086,25 +2077,26 @@ def unused_tests(context: Context) -> Verdict:
     def stale_test_hints() -> Generator[Err[Malformed, object], None, Outcome]:
         text = yield from read_or_empty(root, path=hints)
         exceptions = yield from exceptions_at(root)
-        return (
-            yield from knip.stale(
-                json.decode(text) >> as_type[list[KnipHint]],
-                exceptions=exceptions,
-            )
+        outcome = yield from knip.stale(
+            json.decode(text) >> as_type[list[KnipHint]],
+            exceptions=exceptions,
         )
+        return outcome
 
     return combined(
         context,
         check="unused-tests",
-        parts=FrozenList((
-            found,
-            applied(
-                context,
-                check="unused-tests",
-                judge=stale_test_hints,
-            ),
-            knip_audited(run),
-        )),
+        parts=FrozenList(
+            (
+                found,
+                applied(
+                    context,
+                    check="unused-tests",
+                    judge=stale_test_hints,
+                ),
+                knip_audited(run),
+            )
+        ),
     )
 
 
@@ -2154,9 +2146,7 @@ def fast_check_setups(
 
 def project_vitest(context: Context) -> str:
     folder: Path = context.project
-    return next(
-        (name for name in VITEST_CONFIGS if (folder / name).is_file()), ""
-    )
+    return next((name for name in VITEST_CONFIGS if (folder / name).is_file()), "")
 
 
 def standard_vitest(context: Context) -> str:
@@ -2177,20 +2167,22 @@ def standard_vitest(context: Context) -> str:
     projects = "vitest.fast-check.projects.ts"
     _ = (cache / projects).write_bytes((standard / projects).read_bytes())
     configured = (folder / (kept or VITEST_CONFIG)).resolve()
-    wrapper = "\n".join((
-        f"import config from {dumps(configured.as_posix())};",
-        'import { defineConfig, mergeConfig } from "vitest/config";',
-        "export default defineConfig(async (env) =>",
-        '  mergeConfig(typeof config === "function" ? await config(env) : await config, {',
-        "    test: {",
-        f'      globalSetup: [new URL("{projects}", import.meta.url).href],',
-        '      provide: { fastCheckRuns: env.mode === "full" ? 1000 : 10 },',
-        f"      setupFiles: {dumps(setups)},",
-        "    },",
-        "  }),",
-        ");",
-        "",
-    ))
+    wrapper = "\n".join(
+        (
+            f"import config from {dumps(configured.as_posix())};",
+            'import { defineConfig, mergeConfig } from "vitest/config";',
+            "export default defineConfig(async (env) =>",
+            '  mergeConfig(typeof config === "function" ? await config(env) : await config, {',
+            "    test: {",
+            f'      globalSetup: [new URL("{projects}", import.meta.url).href],',
+            '      provide: { fastCheckRuns: env.mode === "full" ? 1000 : 10 },',
+            f"      setupFiles: {dumps(setups)},",
+            "    },",
+            "  }),",
+            ");",
+            "",
+        )
+    )
     _ = (folder / VITEST_PROFILE).write_text(wrapper, encoding="utf-8")
     return VITEST_PROFILE
 
@@ -2229,9 +2221,7 @@ def layer_maps_at(
     root: Path,
     *,
     paths: Iterable[PurePath],
-) -> Result[
-    OrderedMapping[PurePath, Result[FrozenList[Mapped], Malformed]], Malformed
-]:
+) -> Result[OrderedMapping[PurePath, Result[FrozenList[Mapped], Malformed]], Malformed]:
     def decoded(
         found: OrderedMapping[PurePath, str],
     ) -> OrderedMapping[PurePath, Result[FrozenList[Mapped], Malformed]]:
@@ -2270,9 +2260,7 @@ def stryker_ran(
     report: Path,
 ) -> int | Verdict:
     report.unlink(missing_ok=True)
-    match config := stryker_configured(
-        context, setup=setup, report=report.as_posix()
-    ):
+    match config := stryker_configured(context, setup=setup, report=report.as_posix()):
         case Verdict():
             return config
         case _:
@@ -2311,9 +2299,7 @@ def stryker_setup(
         config=project_stryker(context),
         vitest=vitest,
         profiled_vitest=(
-            project_vitest(context) or VITEST_CONFIG
-            if vitest == VITEST_PROFILE
-            else ""
+            project_vitest(context) or VITEST_CONFIG if vitest == VITEST_PROFILE else ""
         ),
         cwd=context.project.as_posix(),
         layer_maps=FrozenOrderedDict.of(maps),
@@ -2328,9 +2314,7 @@ def mutation_run(
     layers: Path,
     definitions: OrderedSequence[Definition],
 ) -> Steps[Verdict, Verdict]:
-    match result := stryker_setup(
-        context, layers=layers, definitions=definitions
-    ):
+    match result := stryker_setup(context, layers=layers, definitions=definitions):
         case Err(error):
             return undecoded(context, check="mutation", error=error)
         case _:
@@ -2396,17 +2380,13 @@ def stryker_mutants(
             )
 
 
-def mutated(
-    context: Context, *, definitions: OrderedSequence[Definition]
-) -> Verdict:
+def mutated(context: Context, *, definitions: OrderedSequence[Definition]) -> Verdict:
     if not definitions:
         return Verdict(status=Passed())
     stryker: Path = context.project / STRYKER_CORE
     if not stryker.exists():
         return NO_STRYKER
-    match layers := layer_map(
-        context, check="mutation", scripts=script_paths(context)
-    ):
+    match layers := layer_map(context, check="mutation", scripts=script_paths(context)):
         case Verdict():
             return layers
         case _:
@@ -2428,15 +2408,14 @@ def mutate_globs(
         return found.mutate
 
     text = yield from readable(context.project, path=config)
-    return (
-        yield from (
-            stryker_config_of(
-                payloads.decode_stryker(text) if text is not None else None,
-                path=config,
-            )
-            >> mutates
+    globs = yield from (
+        stryker_config_of(
+            payloads.decode_stryker(text) if text is not None else None,
+            path=config,
         )
+        >> mutates
     )
+    return globs
 
 
 def mutable(context: Context) -> Result[FrozenList[PurePosixPath], Malformed]:
@@ -2452,9 +2431,7 @@ def mutable(context: Context) -> Result[FrozenList[PurePosixPath], Malformed]:
         globs: OrderedSequence[str],
     ) -> Result[FrozenList[str], Malformed]:
         return (
-            Ok(FrozenList(globs))
-            if globs
-            else mutate_globs(context, config=standard)
+            Ok(FrozenList(globs)) if globs else mutate_globs(context, config=standard)
         )
 
     def mutable_paths(globs: OrderedSequence[str]) -> FrozenList[PurePosixPath]:
@@ -2479,38 +2456,40 @@ def mutation_checks(context: Context) -> FrozenList[Check]:
     match found := mutable(context):
         case Err(error):
             failed = Verdict(status=Failed(reason=Reason(text=error.message)))
-            return FrozenList((
-                Check(
-                    name="mutation", run=failed, checkers=checkers_of(mutated)
-                ),
-            ))
+            return FrozenList(
+                (Check(name="mutation", run=failed, checkers=checkers_of(mutated)),)
+            )
         case _:
             sources = found.value
     if not sources:
-        return FrozenList((
+        return FrozenList(
+            (
+                Check(
+                    name="mutation",
+                    run=NO_SCRIPTS,
+                    checkers=checkers_of(mutated),
+                ),
+            )
+        )
+    manifest_path: Path = context.project / MANIFEST
+    return FrozenList(
+        (
             Check(
                 name="mutation",
-                run=NO_SCRIPTS,
+                run=PerDefinition(run=mutated)
+                if manifest_path.is_file()
+                else NO_MANIFEST,
                 checkers=checkers_of(mutated),
+                units=mutation_units(sources),
+                tools=STRYKER_TOOLS,
+                options=CheckOptions(
+                    jobs=JobAllocation.SHARED,
+                    timing=Timing.REPORT,
+                    toolchain=Toolchain.PINNED,
+                ),
             ),
-        ))
-    manifest_path: Path = context.project / MANIFEST
-    return FrozenList((
-        Check(
-            name="mutation",
-            run=PerDefinition(run=mutated)
-            if manifest_path.is_file()
-            else NO_MANIFEST,
-            checkers=checkers_of(mutated),
-            units=mutation_units(sources),
-            tools=STRYKER_TOOLS,
-            options=CheckOptions(
-                jobs=JobAllocation.SHARED,
-                timing=Timing.REPORT,
-                toolchain=Toolchain.PINNED,
-            ),
-        ),
-    ))
+        )
+    )
 
 
 def toolchain(context: Context) -> str:
@@ -2533,154 +2512,161 @@ TYPES: Final = Check(
     tools=FrozenList(("TYPESCRIPT", "EFFECT_TSGO")),
     options=CheckOptions(toolchain=Toolchain.PINNED),
 )
-PACKAGE_CHECKS: Final = FrozenList((
-    Check(
-        name="unused",
-        run=Whole(run=unused),
-        checkers=checkers_of(unused),
-        units=UNUSED_UNITS,
-        tools=KNIP_TOOLS,
-        side="sources",
-        options=CheckOptions(toolchain=Toolchain.PINNED),
-    ),
-    Check(
-        name="unused-tests",
-        run=Whole(run=unused_tests),
-        checkers=checkers_of(unused_tests),
-        units=UNUSED_UNITS,
-        tools=KNIP_TOOLS,
-        options=CheckOptions(toolchain=Toolchain.PINNED),
-    ),
-    Check(
-        name="test",
-        run=Whole(run=partial(vitested, check="test")),
-        checkers=checkers_of(vitested),
-        units=Units(
-            grain=PerTest(),
-            config=FAST_CHECK_KEYS,
-            tool="vitest",
+PACKAGE_CHECKS: Final = FrozenList(
+    (
+        Check(
+            name="unused",
+            run=Whole(run=unused),
+            checkers=checkers_of(unused),
+            units=UNUSED_UNITS,
+            tools=KNIP_TOOLS,
+            side="sources",
+            options=CheckOptions(toolchain=Toolchain.PINNED),
         ),
-        tools=VITEST_TOOLS,
-        options=CheckOptions(
-            toolchain=Toolchain.PINNED, jobs=JobAllocation.SHARED
+        Check(
+            name="unused-tests",
+            run=Whole(run=unused_tests),
+            checkers=checkers_of(unused_tests),
+            units=UNUSED_UNITS,
+            tools=KNIP_TOOLS,
+            options=CheckOptions(toolchain=Toolchain.PINNED),
         ),
-        side="tests",
-    ),
-))
+        Check(
+            name="test",
+            run=Whole(run=partial(vitested, check="test")),
+            checkers=checkers_of(vitested),
+            units=Units(
+                grain=PerTest(),
+                config=FAST_CHECK_KEYS,
+                tool="vitest",
+            ),
+            tools=VITEST_TOOLS,
+            options=CheckOptions(toolchain=Toolchain.PINNED, jobs=JobAllocation.SHARED),
+            side="tests",
+        ),
+    )
+)
 
 
-SHIPPED: Final = FrozenOrderedDict.of({
-    "format": ("tools", OXFMT_CONFIG),
-    "lint": ("tools", OXLINT, SHELL),
-    "types": ("tools", "tsconfig.base.json"),
-    "unused": ("tools", KNIP_HINTS),
-    "unused-tests": ("tools", KNIP_HINTS),
-    "test": (
-        "tools",
-        "vitest.config.ts",
-        "vitest.fast-check.projects.ts",
-        "vitest.fast-check.setup.ts",
-        "vitest.setup.ts",
-    ),
-    "mutation": (
-        "tools",
-        "stryker.config.json",
-        SHELL,
-        "vitest.config.ts",
-        "vitest.fast-check.projects.ts",
-        "vitest.fast-check.setup.ts",
-        "vitest.setup.ts",
-    ),
-})
+SHIPPED: Final = FrozenOrderedDict.of(
+    {
+        "format": ("tools", OXFMT_CONFIG),
+        "lint": ("tools", OXLINT, SHELL),
+        "types": ("tools", "tsconfig.base.json"),
+        "unused": ("tools", KNIP_HINTS),
+        "unused-tests": ("tools", KNIP_HINTS),
+        "test": (
+            "tools",
+            "vitest.config.ts",
+            "vitest.fast-check.projects.ts",
+            "vitest.fast-check.setup.ts",
+            "vitest.setup.ts",
+        ),
+        "mutation": (
+            "tools",
+            "stryker.config.json",
+            SHELL,
+            "vitest.config.ts",
+            "vitest.fast-check.projects.ts",
+            "vitest.fast-check.setup.ts",
+            "vitest.setup.ts",
+        ),
+    }
+)
 
 
-OWN_CONFIGS: Final = FrozenOrderedDict.of({
-    "format": format_scopes.CONFIGS,
-    "lint": (OXLINT,),
-    "unused": knip.CONFIGS,
-    "unused-tests": knip.CONFIGS,
-    "test": VITEST_CONFIGS,
-    "mutation": STRYKER_CONFIGS,
-})
+OWN_CONFIGS: Final = FrozenOrderedDict.of(
+    {
+        "format": format_scopes.CONFIGS,
+        "lint": (OXLINT,),
+        "unused": knip.CONFIGS,
+        "unused-tests": knip.CONFIGS,
+        "test": VITEST_CONFIGS,
+        "mutation": STRYKER_CONFIGS,
+    }
+)
 
 
 def shipped(check: Check, *, context: Context) -> Check:
     standard = context.standards / STANDARD
     return replace(
         check,
-        shipped=FrozenList((
-            *(
-                (standard / name).as_posix()
-                for name in SHIPPED.get(check.name, ())
-            ),
-            *(
-                (context.project / name).as_posix()
-                for name in OWN_CONFIGS.get(check.name, ())
-            ),
-        )),
+        shipped=FrozenList(
+            (
+                *((standard / name).as_posix() for name in SHIPPED.get(check.name, ())),
+                *(
+                    (context.project / name).as_posix()
+                    for name in OWN_CONFIGS.get(check.name, ())
+                ),
+            )
+        ),
     )
 
 
 def checks(context: Context) -> FrozenList[Check]:
-    return FrozenList((
-        *repository_checks(
-            context,
-            policy=excepted,
-            scan=partial(scanned, scans=rule_scans),
-            shipped=shipped_standards(
-                STANDARD_POLICY.configuration,
-                standards=context.standards,
+    return FrozenList(
+        (
+            *repository_checks(
+                context,
+                policy=excepted,
+                scan=partial(scanned, scans=rule_scans),
+                shipped=shipped_standards(
+                    STANDARD_POLICY.configuration,
+                    standards=context.standards,
+                ),
             ),
-        ),
-        *(shipped(check, context=context) for check in tool_checks(context)),
-        duplication(context, formats="typescript,javascript,css"),
-        volume("ts,tsx,js,mjs,jsx,css"),
-    ))
+            *(shipped(check, context=context) for check in tool_checks(context)),
+            duplication(context, formats="typescript,javascript,css"),
+            volume("ts,tsx,js,mjs,jsx,css"),
+        )
+    )
 
 
 def tool_checks(context: Context) -> FrozenList[Check]:
     compiler: Path = context.project / COMPILER
     manifest_path: Path = context.project / MANIFEST
-    return FrozenList((
-        format_check(context),
-        Check(
-            name="lint",
-            run=Whole(run=linted),
-            checkers=checkers_of(linted),
-            units=LINT,
-            tools=LINT_TOOLS,
-            options=CheckOptions(toolchain=Toolchain.PINNED),
-        ),
-        *((TYPES,) if compiler.is_file() else ()),
-        *(PACKAGE_CHECKS if manifest_path.is_file() else ()),
-        *mutation_checks(context),
-    ))
+    return FrozenList(
+        (
+            format_check(context),
+            Check(
+                name="lint",
+                run=Whole(run=linted),
+                checkers=checkers_of(linted),
+                units=LINT,
+                tools=LINT_TOOLS,
+                options=CheckOptions(toolchain=Toolchain.PINNED),
+            ),
+            *((TYPES,) if compiler.is_file() else ()),
+            *(PACKAGE_CHECKS if manifest_path.is_file() else ()),
+            *mutation_checks(context),
+        )
+    )
 
 
 def taught(standards: str) -> Teaching:
     return Teaching(
-        configs=FrozenList((
-            (Path(standards) / RULES_FOLDER / SGCONFIG).as_posix(),
-        )),
-        guided=FrozenOrderedDict.of({
-            **layering.GUIDANCE,
-            **knip.GUIDANCE,
-            RuleId("lint/standards-test/nondeterministic-input"): Guided(
-                note=(
-                    "pass fixed IDs and controlled clocks to tests and draw"
-                    " varying inputs through property strategies"
+        configs=FrozenList(((Path(standards) / RULES_FOLDER / SGCONFIG).as_posix(),)),
+        guided=FrozenOrderedDict.of(
+            {
+                **layering.GUIDANCE,
+                **knip.GUIDANCE,
+                RuleId("lint/standards-test/nondeterministic-input"): Guided(
+                    note=(
+                        "pass fixed IDs and controlled clocks to tests and draw"
+                        " varying inputs through property strategies"
+                    ),
+                    topic=Topic.TESTS,
                 ),
-                topic=Topic.TESTS,
-            ),
-            RuleId("lint/standards-test/property-profile"): Guided(
-                note=(
-                    "install `fast-check@4.11.0` as a dev dependency in the"
-                    " participating project or workspace, use the shared seed"
-                    " and run count, and commit regression cases with `examples`"
+                RuleId("lint/standards-test/property-profile"): Guided(
+                    note=(
+                        "install `fast-check@4.11.0` as a dev dependency in the"
+                        " participating project or workspace, use the shared seed"
+                        " and run count, and commit regression cases with `examples`"
+                    ),
+                    topic=Topic.TESTS,
                 ),
-                topic=Topic.TESTS,
-            ),
-        }),
+            }
+        ),
     )
 
 
