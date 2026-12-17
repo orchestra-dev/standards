@@ -1,0 +1,217 @@
+id: filesystem-path-type
+language: python
+severity: error
+message: a filesystem path is typed as text
+note: use `Path` for filesystem I/O and `PurePosixPath` for repository-relative paths. Decode incoming path text at the boundary and serialize paths where an external API requires text.
+metadata:
+  category: banned
+  topic: types
+utils:
+  path-type:
+    regex: '^(?:pathlib[.])?(?:Pure(?:Posix|Windows)?Path|(?:Posix|Windows)?Path)$|^(?:os[.])?PathLike(?:\s*\[\s*(?:str|bytes)\s*\])?$'
+  string-type:
+    regex: '^(?:builtins[.])?str$'
+  mixed-arms:
+    all:
+      - has: { matches: string-type }
+      - has: { matches: path-type }
+  union-operator:
+    kind: binary_operator
+    has: { field: operator, regex: '^[|]$' }
+  string-arm:
+    any:
+      - matches: string-type
+      - kind: parenthesized_expression
+        has: { matches: string-arm }
+      - matches: union-operator
+        has: { matches: string-arm }
+  path-arm:
+    any:
+      - matches: path-type
+      - kind: parenthesized_expression
+        has: { matches: path-arm }
+      - matches: union-operator
+        has: { matches: path-arm }
+  mixed-type:
+    any:
+      - matches: union-operator
+        any:
+          - all:
+              - has: { field: left, matches: string-arm }
+              - has: { field: right, matches: path-arm }
+          - all:
+              - has: { field: left, matches: path-arm }
+              - has: { field: right, matches: string-arm }
+      - kind: generic_type
+        all:
+          - has: { nthChild: 1, regex: '^Union$' }
+          - has:
+              kind: type_parameter
+              all:
+                - has: { kind: type, has: { matches: string-type } }
+                - has: { kind: type, has: { matches: path-type } }
+      - kind: subscript
+        all:
+          - has: { field: value, regex: '^(?:typing(?:_extensions)?[.])?Union$' }
+          - matches: mixed-arms
+      - kind: string
+        all:
+          - regex: '(?:^["'']|[|])\s*(?:builtins[.])?str\s*(?:[|]|["'']$)'
+          - regex: '(?:^["'']|[|])\s*(?:pathlib[.])?(?:Pure(?:Posix|Windows)?Path|(?:Posix|Windows)?Path)\s*(?:[|]|["'']$)'
+  string-annotation:
+    any:
+      - regex: >-
+          (?x) \A ["']? (?: None \s* \| \s* )?
+          (?:
+            (?:[\w]+[.])*
+            (?: Optional | list | set | frozenset | tuple | deque
+              | List | Set | FrozenSet | Tuple | Deque
+              | Sequence | MutableSequence | Collection | Iterable | Iterator
+              | FrozenList | OrderedSequence | FrozenOrderedSet | OrderedSet | AbstractSet
+            ) \s* \[ \s* (?: None \s* \| \s* )?
+          )*
+          (?:builtins[.])?str (?: \s* \| \s* None )?
+          (?: \s* , \s* (?: [.]{3} | (?:builtins[.])?str ) )*
+          (?: \s* ,? \s* \] )* (?: \s* \| \s* None )? ["']? \z
+      - regex: >-
+          (?xs) \A ["']? (?: None \s* \| \s* )?
+          (?:[\w]+[.])*
+          (?: dict | Dict | Mapping | MutableMapping | OrderedDict | FrozenOrderedDict | OrderedMapping )
+          \s* \[ \s* (?:builtins[.])?str \s* , .+ \]
+          (?: \s* \| \s* None )? ["']? \z
+  string-parameter:
+    any: [{ kind: typed_parameter }, { kind: typed_default_parameter }]
+    has: { field: type, matches: string-annotation }
+  declared-path-name:
+    kind: identifier
+    regex: '^(?:\w+_)?paths?$'
+    not: { regex: '^(?:raw|text)(?:_\w+)?_paths?$' }
+  path-return:
+    regex: >-
+      (?x) \A ["']?
+      (?: None \s* \| \s* | (?:typing[.])?Optional \s* \[ \s* )?
+      (?:pathlib[.])?(?:Pure(?:Posix|Windows)?Path|(?:Posix|Windows)?Path)
+      (?: \s* \| \s* None | \s* \] )? ["']? \z
+  path-decoder:
+    inside:
+      kind: function_definition
+      stopBy: { kind: function_definition }
+      all:
+        - has: { field: return_type, matches: path-return }
+        - has:
+            field: body
+            has: { stopBy: { kind: function_definition }, matches: path-constructor }
+  path-constructor:
+    kind: call
+    has:
+      field: function
+      regex: '^(?:pathlib[.])?(?:Pure(?:Posix|Windows)?Path|(?:Posix|Windows)?Path)$'
+  path-receiver:
+    inside:
+      kind: attribute
+      field: object
+      has:
+        field: attribute
+        regex: '^(?:as_posix|as_uri|exists|glob|is_absolute|is_dir|is_file|is_symlink|iterdir|joinpath|lstat|mkdir|parent|parents|read_bytes|read_text|relative_to|rename|resolve|rglob|rmdir|stat|suffix|suffixes|touch|unlink|with_name|with_stem|with_suffix|write_bytes|write_text)$'
+  open-argument:
+    inside:
+      kind: argument_list
+      inside:
+        kind: call
+        has: { field: function, regex: '^(?:(?:builtins|io)[.])?open$' }
+  filesystem-use:
+    any:
+      - matches: path-receiver
+      - nthChild: 1
+        matches: open-argument
+      - inside:
+          kind: keyword_argument
+          field: value
+          has: { field: name, regex: '^file$' }
+          matches: open-argument
+      - inside:
+          kind: argument_list
+          inside:
+            kind: call
+            has:
+              field: function
+              regex: '^os(?:[.]path)?[.](?:access|chdir|chmod|exists|isdir|isfile|islink|listdir|lstat|mkdir|makedirs|readlink|remove|rename|replace|rmdir|scandir|stat|unlink)$'
+      - inside:
+          kind: argument_list
+          inside:
+            matches: path-constructor
+            any:
+              - matches: path-receiver
+              - not: { matches: path-decoder }
+  selected-element:
+    kind: identifier
+    pattern: $ELEMENT
+    matches: filesystem-use
+  collection-iteration:
+    all:
+      - has: { field: left, kind: identifier, pattern: $ELEMENT }
+      - has: { field: right, kind: identifier, pattern: $PATH }
+  selected-use:
+    any:
+      - kind: identifier
+        pattern: $PATH
+        matches: filesystem-use
+      - kind: for_statement
+        all:
+          - matches: collection-iteration
+          - has: { field: body, has: { stopBy: end, matches: selected-element } }
+      - any:
+          - kind: list_comprehension
+          - kind: set_comprehension
+          - kind: dictionary_comprehension
+          - kind: generator_expression
+        all:
+          - has: { kind: for_in_clause, matches: collection-iteration }
+          - has:
+              field: body
+              any:
+                - matches: selected-element
+                - has: { stopBy: end, matches: selected-element }
+rule:
+  any:
+    - matches: string-parameter
+      any:
+        - any:
+            - has: { nthChild: 1, matches: declared-path-name }
+            - has:
+                kind: list_splat_pattern
+                has: { matches: declared-path-name }
+          not: { matches: path-decoder }
+        - has:
+            nthChild: 1
+            kind: identifier
+            regex: '^(?:\w+_)?(?:path|paths|file|files|dir|dirs|directory|directories|folder|folders|root|roots)$'
+            pattern: $PATH
+          inside:
+            kind: parameters
+            inside:
+              kind: function_definition
+              has:
+                field: body
+                has:
+                  stopBy:
+                    kind: function_definition
+                  matches: selected-use
+    - matches: mixed-type
+      inside:
+        stopBy: end
+        any:
+          - kind: type
+          - kind: assignment
+            has: { field: type, regex: '^(?:typing(?:_extensions)?[.])?TypeAlias$' }
+      not:
+        inside:
+          stopBy: { kind: type }
+          matches: mixed-type
+    - kind: tuple
+      matches: mixed-arms
+      inside: { kind: type, inside: { kind: constrained_type } }
+    - kind: call
+      all:
+        - has: { field: function, regex: '^(?:typing(?:_extensions)?[.])?TypeVar$' }
+        - has: { field: arguments, matches: mixed-arms }

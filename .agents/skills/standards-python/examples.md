@@ -1602,6 +1602,22 @@ class Journal:
         return self._entries
 ```
 
+## `filesystem-path-type`
+
+Fails:
+
+```python
+def read(path: str) -> bytes:
+    return Path(path).read_bytes()
+```
+
+Passes:
+
+```python
+def read(path: Path) -> bytes:
+    return path.read_bytes()
+```
+
 ## `function-with-many-type-guards`
 
 Fails:
