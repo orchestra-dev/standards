@@ -317,7 +317,9 @@ class Sides:
     tests: FrozenList[PurePosixPath]
 
     def files(self) -> FrozenList[PurePosixPath]:
-        return FrozenList(sorted((*self.sources, *self.tests)))
+        return FrozenList(
+            sorted((*self.sources, *self.tests), key=PurePosixPath.as_posix)
+        )
 
     def has(self, side: Side | None) -> bool:
         return side is None or bool(

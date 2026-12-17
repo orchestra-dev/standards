@@ -810,6 +810,21 @@ def test_types_reads_a_config_the_project_keeps(root: Path) -> None:
     assert " --project pyproject.toml " in call
 
 
+def test_types_passes_files_in_path_text_order(root: Path) -> None:
+    write(
+        root,
+        files=FrozenOrderedDict.of({
+            "a/inner.py": "",
+            "a.py": "",
+            "uv.lock": "",
+        }),
+    )
+    fake = Fake(probed='{"generalDiagnostics": []}')
+    assert ran(faked(root, fake), "types") == Verdict(status=Passed())
+    (call,) = calls(root)
+    assert call.endswith(" --outputjson a.py a/inner.py")
+
+
 def test_types_skips_without_uv_and_fails_when_its_environment_does(
     root: Path,
 ) -> None:
