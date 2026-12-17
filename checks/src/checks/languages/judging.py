@@ -1,6 +1,6 @@
 from dataclasses import replace
 from functools import partial
-from pathlib import Path, PurePosixPath
+from pathlib import Path, PurePath
 from typing import Final, TypeIs
 lazy from collections.abc import Callable, Iterable
 
@@ -28,14 +28,14 @@ type Judge = Callable[[], Result[Outcome, Malformed]]
 PARENT: Final = "HEAD^1"
 
 
-def readable(root: str, *, path: str) -> Result[str | None, Malformed]:
-    found = Path(root, path)
+def readable(root: Path, *, path: PurePath) -> Result[str | None, Malformed]:
+    found = root / path
     if not found.is_file():
         return Ok(None)
     return decoded_text(found.read_bytes(), path=path)
 
 
-def decoded_text(contents: bytes, *, path: str) -> Result[str, Malformed]:
+def decoded_text(contents: bytes, *, path: PurePath) -> Result[str, Malformed]:
     unreadable = partial(unreadable_at, path=path)
     return utf8(contents).failing_as(unreadable)
 
@@ -45,21 +45,21 @@ def utf8(contents: bytes) -> str:
     return contents.decode().replace("\r\n", "\n")
 
 
-def unreadable_at(error: UnicodeDecodeError, *, path: str) -> Malformed:
+def unreadable_at(error: UnicodeDecodeError, *, path: PurePath) -> Malformed:
     return Malformed(
         message=f"{path} is not UTF-8: {error.reason} at byte {error.start}"
     )
 
 
 @do
-def readable_texts[P: (str, PurePosixPath)](
-    root: str,
+def readable_texts[P: PurePath](
+    root: Path,
     *,
     paths: Iterable[P],
 ) -> Steps[FrozenOrderedDict[P, str], Malformed]:
     @do
     def entry(path: P) -> Steps[tuple[P, str | None], Malformed]:
-        text = yield from readable(root, path=str(path))
+        text = yield from readable(root, path=path)
         return path, text
 
     entries = yield from collected(map(entry, FrozenOrderedSet(paths)))
@@ -72,13 +72,13 @@ def loaded_exceptions(text: str | None) -> Exceptions:
     return load(decode_exceptions(text) if text is not None else None)
 
 
-def exceptions_at(root: str) -> Result[Exceptions, Malformed]:
+def exceptions_at(root: Path) -> Result[Exceptions, Malformed]:
     if untracked(root, name=EXCEPTIONS):
         return Ok(load(None))
     return readable(root, path=EXCEPTIONS) >> loaded_exceptions
 
 
-def parent_exceptions_at(root: str) -> Result[Exceptions | None, Malformed]:
+def parent_exceptions_at(root: Path) -> Result[Exceptions | None, Malformed]:
     if resolved(root, revision=PARENT) is None:
         return Ok(None)
     contents = shown(root, revision=PARENT, path=EXCEPTIONS)
@@ -94,10 +94,11 @@ def end_to_end_at(context: Context) -> Steps[EndToEnd, Malformed]:
             return EndToEnd(suites=FrozenList(), problems=FrozenList())
         case snapshot:
             taken = snapshot.value
+    root = taken.root
     text = (
         None
-        if untracked(taken.root, name=CHECKS_TOML)
-        else (yield from readable(taken.root, path=CHECKS_TOML))
+        if untracked(root, name=CHECKS_TOML)
+        else (yield from readable(root, path=CHECKS_TOML))
     )
     loaded = end_to_end.load(
         decode_checks(text) if text is not None else None,
@@ -139,7 +140,7 @@ def applied(context: Context, *, check: str, judge: Judge) -> Outcome | Verdict:
         case found:
             outcome = found.value
     for path, text in outcome.writes.items():
-        target = Path(context.project, path)
+        target = context.project / path
         target.parent.mkdir(parents=True, exist_ok=True)
         _ = target.write_bytes(text.encode())
     return outcome

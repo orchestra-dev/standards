@@ -100,11 +100,11 @@ def unready(
     *,
     shell: Shell,
     pins: Pins,
-    project: str,
+    project: Path,
     mode: Mode,
 ) -> str | None:
     home = shell.home
-    match found.tools(home.as_posix(), project=project):
+    match found.tools(home.as_posix(), project=project.as_posix()):
         case Err(error):
             return error.message
         case returned:
@@ -126,7 +126,7 @@ def blocked(
     shell: Shell,
     pins: Pins,
 ) -> bool:
-    project = str(Path(shell.folder, part.path))
+    project = shell.folder / part.path
     message = (
         unready(found, shell=shell, pins=pins, project=project, mode=mode)
         if mode != "verify"
@@ -162,7 +162,7 @@ def started_run(
     return Run(
         package=found,
         selection=selection,
-        project=str(Path(shell.folder, part.path).resolve()),
+        project=(shell.folder / part.path).resolve(),
         home=str(shell.home),
         pins=pins,
         logs=logs_in(shell.root, name=logs_name(part)),
@@ -292,7 +292,7 @@ def fixed(shell: Shell, *, given: OrderedSequence[str]) -> int:
 
 
 def read_parts(shell: Shell) -> Parts | None:
-    path = Path(shell.folder, CHECKS_TOML)
+    path = shell.folder / CHECKS_TOML
     text = path.read_text(encoding="utf-8") if path.is_file() else None
     found = checks.plan.parts.load(
         decode_parts(text) if text is not None else None,
@@ -492,7 +492,7 @@ def concluded(
 ) -> int:
     placed = replace(shell, unfetched=unfetched)
     warmed(
-        Path(shell.folder),
+        shell.folder,
         prepare=Warmup.REACHABILITY
         if mode == "verify"
         and sum(1 for part in parts if part.path.parts) > ALONE
@@ -699,8 +699,7 @@ def skills_pinned(shell: Shell, *, pins: Pins) -> int:
         loaders=shell.languages,
         exceptions=exceptions,
         paths=FrozenList(
-            entry.path.as_posix()
-            for entry in project_entries(worktree(shell.folder))
+            entry.path for entry in project_entries(worktree(shell.folder))
         ),
     )
     match skills.wanted(found, context=skills_context(shell, pins=pins)):
@@ -802,7 +801,7 @@ def plan_for(
         interpreter=None, clock=shell.clock, write=shell.write, tell=shell.tell
     )
     warmed(
-        Path(shell.folder),
+        shell.folder,
         prepare=(
             Warmup.REACHABILITY
             if sum(1 for part in parts if part.path.parts) > ALONE
@@ -944,7 +943,7 @@ def commanded(shell: Shell, *, given: Iterable[str]) -> int:
 def main() -> int:
     _, *given = sys.argv
     shell = Shell(
-        folder=str(Path.cwd()),
+        folder=Path.cwd(),
         environment=FrozenOrderedDict.of(os.environ),
         tools=SUBPROCESSES,
         home=standards(),

@@ -22,7 +22,7 @@ from checks.base.pins import PinName, is_pin
 from checks.plan.units import PartScope, PerPart, Units
 lazy from checks.base.pins import Pins
 
-CHECKS_TOML: Final = "checks.toml"
+CHECKS_TOML: Final = PurePosixPath("checks.toml")
 COMMAND_CHECK_KEYS: Final = FrozenOrderedSet[str]((
     "name",
     "command",
