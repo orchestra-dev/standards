@@ -47,7 +47,7 @@ def reported_lines(errors: str) -> Iterator[str]:
 
 
 def wanted(
-    errors: str, *, files: OrderedMapping[str, str]
+    errors: str, *, files: OrderedMapping[PurePosixPath, str]
 ) -> FrozenList[Wanted]:
     return FrozenList((
         *(
@@ -77,7 +77,7 @@ def reported(error: ActionlintError) -> str:
 
 
 def step_findings(
-    files: OrderedMapping[str, str],
+    files: OrderedMapping[PurePosixPath, str],
     *,
     records: Records,
 ) -> FrozenList[StepFinding]:
@@ -93,7 +93,7 @@ def step_findings(
         *(
             StepFinding(
                 rule=run_steps.RULE,
-                path=PurePosixPath(path),
+                path=path,
                 line=found,
             )
             for path, file in parsed.items()
@@ -138,7 +138,7 @@ def stale(
 def run(
     errors: str,
     *,
-    files: OrderedMapping[str, str],
+    files: OrderedMapping[PurePosixPath, str],
     exceptions: Exceptions,
     records: Records,
 ) -> Steps[Outcome, Malformed]:
@@ -154,14 +154,14 @@ def run(
         for error in parsed
         if not exceptions.covers(
             rule_of(error),
-            path=error.filepath,
+            path=PurePosixPath(error.filepath),
             item=UNNAMED,
         )
     )
     unexcepted = FrozenList(
         step
         for step in steps
-        if not exceptions.covers(step.rule, path=str(step.path), item=UNNAMED)
+        if not exceptions.covers(step.rule, path=step.path, item=UNNAMED)
     )
     lines = FrozenList((
         *map(reported, kept),
@@ -184,7 +184,7 @@ def run(
                 values.Finding(
                     rule=step.rule,
                     message=step.line.removeprefix(f"{step.path}: "),
-                    path=PurePosixPath(str(step.path)),
+                    path=step.path,
                 )
                 for step in unexcepted
             ),

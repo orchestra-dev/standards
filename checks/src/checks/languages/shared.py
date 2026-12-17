@@ -148,7 +148,7 @@ class ProjectRule:
     id: RuleId
 
 
-def text_at(root: str, *, path: str) -> str:
+def text_at(root: Path, *, path: PurePosixPath) -> str:
     match readable(root, path=path):
         case Ok(str() as found):
             return found
@@ -223,7 +223,11 @@ def rules_units(
 ) -> Units:
     return Units(
         grain=PerRule(rules=partial(rule_paths, context, shipped=shipped)),
-        config=FrozenList((EXCEPTED, at_root(CHECKS_TOML, "e2e"), *config)),
+        config=FrozenList((
+            EXCEPTED,
+            at_root(CHECKS_TOML.as_posix(), "e2e"),
+            *config,
+        )),
         tool="ast-grep",
         configs=config_names(*ast_grep.CONFIGS),
     )
@@ -259,7 +263,7 @@ def sources_of(
     return FrozenOrderedDict(
         (file, standard.readers.parse(file, text=text))
         for file, text in texts.items()
-        if policy.is_source(standard.configuration, file=file)
+        if policy.is_source(standard.configuration, file=PurePosixPath(file))
     )
 
 
@@ -321,7 +325,7 @@ def policy_judged(
 
 @do
 def policy_outcome(
-    root: str,
+    root: Path,
     *,
     asked: Policy,
     standard: Standard,
@@ -337,7 +341,9 @@ def policy_outcome(
             asked,
             standard=standard,
             decoders=decoders,
-            found=found,
+            found=FrozenOrderedDict(
+                (path.as_posix(), text) for path, text in found.items()
+            ),
         )
     )
 
@@ -347,7 +353,7 @@ def checked_policy(
     *,
     standard: Standard,
     decoders: Decoders,
-    paths: Iterable[str],
+    paths: Iterable[PurePosixPath],
     resolved: OrderedMapping[str, str] | None = None,
 ) -> Verdict:
     asked = policy.asked(
@@ -407,7 +413,9 @@ def fetch(context: Context, *, name: str, pin: PinName) -> Verdict | None:
     return None
 
 
-def linted(context: Context, *, paths: Iterable[str]) -> str | Verdict:
+def linted(
+    context: Context, *, paths: Iterable[PurePosixPath]
+) -> str | Verdict:
     unfetched = next(
         (
             stopped
@@ -437,7 +445,7 @@ def linted(context: Context, *, paths: Iterable[str]) -> str | Verdict:
             "-pyflakes=",
             "-format",
             ERRORS_AS_JSON,
-            *paths,
+            *map(str, paths),
         ),
         output=str(errors),
         log=log_of(context, name="workflows"),
@@ -499,7 +507,7 @@ def sha256(data: bytes) -> str:
 
 @do
 def parts_of(
-    context: Context, *, folder: str
+    context: Context, *, folder: Path
 ) -> Steps[Iterator[PurePosixPath], Malformed]:
     text = yield from readable(folder, path=CHECKS_TOML)
     loaded = load(
@@ -510,7 +518,7 @@ def parts_of(
 
 
 @do
-def specs_at(folder: str) -> Steps[Specs | None, Malformed]:
+def specs_at(folder: Path) -> Steps[Specs | None, Malformed]:
     text = yield from readable(folder, path=CHECKS_TOML)
     match decode_parts(text) if text is not None else None:
         case Ok(PartsFile(specs=Specs() as specs)):
@@ -522,8 +530,8 @@ def specs_at(folder: str) -> Steps[Specs | None, Malformed]:
 @do
 def scoped(context: Context, *, taken: Snapshot) -> Steps[Scope, Malformed]:
     return scope_of(
-        FrozenList(entry.path.as_posix() for entry in taken.worktree),
-        prefix=taken.prefix,
+        (entry.path for entry in taken.worktree),
+        prefix=PurePosixPath(taken.prefix),
         parts=(yield from parts_of(context, folder=taken.root)),
     )
 
@@ -548,7 +556,7 @@ def worktree_step(context: Context, *, step: WholeStep) -> Whole | Verdict:
 
 @do
 def link_texts(
-    root: str,
+    root: Path,
     *,
     scope: Scope,
 ) -> Steps[OrderedMapping[PurePosixPath, str], Malformed]:
@@ -560,7 +568,7 @@ def link_texts(
 
 
 @do
-def linked(root: str, *, scope: Scope) -> Steps[Outcome, Malformed]:
+def linked(root: Path, *, scope: Scope) -> Steps[Outcome, Malformed]:
     return summarized(
         doc_links.findings(
             scope, texts=(yield from link_texts(root, scope=scope))
@@ -569,7 +577,7 @@ def linked(root: str, *, scope: Scope) -> Steps[Outcome, Malformed]:
 
 
 @do
-def budgeted(root: str, *, scope: Scope) -> Steps[Outcome, Malformed]:
+def budgeted(root: Path, *, scope: Scope) -> Steps[Outcome, Malformed]:
     return markdown.budgeted(
         (yield from readable_texts(root, paths=scope.sources)),
         prefix=scope.prefix,
@@ -578,7 +586,7 @@ def budgeted(root: str, *, scope: Scope) -> Steps[Outcome, Malformed]:
 
 
 @do
-def defined(root: str, *, scope: Scope) -> Steps[Outcome, Malformed]:
+def defined(root: Path, *, scope: Scope) -> Steps[Outcome, Malformed]:
     return glossary.run(
         scope,
         texts=(
@@ -590,7 +598,7 @@ def defined(root: str, *, scope: Scope) -> Steps[Outcome, Malformed]:
 class ScopeJudge(Protocol):
     @staticmethod
     def __call__(
-        root: str, /, *, scope: Scope
+        root: Path, /, *, scope: Scope
     ) -> Result[Outcome, Malformed]: ...
 
 
@@ -646,7 +654,7 @@ def documents_digest(
 
 
 @do
-def linked_digest(root: str, *, scope: Scope) -> Steps[Key, Malformed]:
+def linked_digest(root: Path, *, scope: Scope) -> Steps[Key, Malformed]:
     found = yield from link_texts(root, scope=scope)
     reached = FrozenOrderedSet(
         target.path
@@ -667,7 +675,7 @@ def linked_digest(root: str, *, scope: Scope) -> Steps[Key, Malformed]:
 
 
 @do
-def glossary_digest(root: str, *, scope: Scope) -> Steps[Key, Malformed]:
+def glossary_digest(root: Path, *, scope: Scope) -> Steps[Key, Malformed]:
     paths = glossary.documents(scope)
     return documents_digest(
         scope, paths=paths, found=(yield from readable_texts(root, paths=paths))
@@ -675,7 +683,7 @@ def glossary_digest(root: str, *, scope: Scope) -> Steps[Key, Malformed]:
 
 
 @do
-def markdown_digest(root: str, *, scope: Scope) -> Steps[Key, Malformed]:
+def markdown_digest(root: Path, *, scope: Scope) -> Steps[Key, Malformed]:
     specs = yield from specs_at(root)
     paths = scope.sources
     return documents_digest(
@@ -688,7 +696,7 @@ def markdown_digest(root: str, *, scope: Scope) -> Steps[Key, Malformed]:
 
 class DocumentDigest(Protocol):
     @staticmethod
-    def __call__(root: str, /, *, scope: Scope) -> Result[Key, Malformed]: ...
+    def __call__(root: Path, /, *, scope: Scope) -> Result[Key, Malformed]: ...
 
 
 def documentation_digest(
@@ -786,20 +794,16 @@ def project_paths(
     context: Context,
     *,
     taken: Snapshot,
-) -> OrderedMapping[str, Language]:
+) -> OrderedMapping[PurePosixPath, Language]:
     return FrozenOrderedDict(
-        (entry.path.as_posix(), language)
+        (entry.path, language)
         for entry in project(taken)
-        if (
-            language := language_of(
-                entry.path.as_posix(), languages=context.languages
-            )
-        )
+        if (language := language_of(entry.path, languages=context.languages))
     )
 
 
 def declared_coverage(
-    paths: OrderedMapping[str, Language],
+    paths: OrderedMapping[PurePosixPath, Language],
     *,
     declared: str | None,
     excepted: Exceptions,
@@ -880,11 +884,8 @@ def volume(extensions: str) -> Check:
     )
 
 
-def logged_text(path: str) -> str:
-    found = Path(path)
-    return (
-        found.read_bytes().decode(errors="replace") if found.is_file() else ""
-    )
+def logged_text(path: Path) -> str:
+    return path.read_bytes().decode(errors="replace") if path.is_file() else ""
 
 
 class ItemMatching(Enum):
@@ -903,17 +904,18 @@ class Scan:
 type Scans = Callable[[Context], OrderedSequence[Scan] | Verdict]
 
 
-def written_in(context: Context, *, language: Language) -> Iterator[str]:
+def written_in(
+    context: Context, *, language: Language
+) -> Iterator[PurePosixPath]:
     match context.snapshot:
         case Err():
             return iter(())
         case returned:
             taken = returned.value
     return (
-        entry.path.as_posix()
+        entry.path
         for entry in project(taken)
-        if language_of(entry.path.as_posix(), languages=context.languages)
-        == language
+        if language_of(entry.path, languages=context.languages) == language
     )
 
 
@@ -954,7 +956,7 @@ def scan_report(
     stop = stopped(status, missing=NO_UVX, failure=FAILED, tolerated=1)
     if stop is not None:
         return Err(stop)
-    return Ok(logged_text(output.as_posix()))
+    return Ok(logged_text(output))
 
 
 def ast_grep_report(
@@ -1083,10 +1085,8 @@ def rules_fixed(
     return next(filter(None, stops), Verdict(status=Passed()))
 
 
-def tracked_paths(context: Context) -> OrderedSequence[str]:
-    return FrozenList(
-        entry.path.as_posix() for entry in project_entries(context.snapshot)
-    )
+def tracked_paths(context: Context) -> OrderedSequence[PurePosixPath]:
+    return FrozenList(entry.path for entry in project_entries(context.snapshot))
 
 
 def standards_ids(scans: Iterable[Scan]) -> OrderedMapping[str, str]:
@@ -1102,7 +1102,7 @@ def foreign_rules(
     context: Context,
     *,
     scans: Iterable[Scan],
-) -> OrderedMapping[str, str]:
+) -> OrderedMapping[PurePosixPath, PurePosixPath]:
     own = FrozenOrderedSet(Path(scan.config).resolve() for scan in scans)
     return FrozenOrderedDict(
         (rule, config)
@@ -1117,13 +1117,11 @@ def applying(
     context: Context,
     *,
     scans: OrderedSequence[Scan],
-    files: OrderedSequence[str],
+    files: OrderedSequence[PurePosixPath],
 ) -> OrderedSequence[ProjectRule]:
-    suffixes = FrozenOrderedSet(PurePosixPath(path).suffix for path in files)
+    suffixes = FrozenOrderedSet(path.suffix for path in files)
     return FrozenList(
-        ProjectRule(
-            path=PurePosixPath(rule), config=PurePosixPath(config), id=head.id
-        )
+        ProjectRule(path=rule, config=config, id=head.id)
         for rule, config in foreign_rules(context, scans=scans).items()
         if (head := head_of(text_at(context.project, path=rule))) is not None
         and writes_in(head, suffixes=suffixes)
@@ -1154,7 +1152,7 @@ def with_project(
     files = FrozenList(
         FrozenOrderedSet(path for scan in scans for path in scan.files),
     )
-    applied = applying(context, scans=scans, files=FrozenList(map(str, files)))
+    applied = applying(context, scans=scans, files=files)
     if clashes := FrozenList(reused(applied, taken=standards_ids(scans))):
         return told(context, check=RULES, outcome=summarized(clashes))
     return FrozenList((
@@ -1170,13 +1168,13 @@ def with_project(
     ))
 
 
-def picked[P: (str, PurePosixPath)](
-    files: Iterable[P], *, selected: Iterable[str]
-) -> Iterator[P]:
-    wanted = FrozenOrderedSet(selected)
+def picked(
+    files: Iterable[PurePosixPath], *, selected: Iterable[str]
+) -> Iterator[PurePosixPath]:
+    wanted = FrozenOrderedSet(map(PurePosixPath, selected))
     if not wanted:
         return iter(files)
-    return (path for path in files if str(path) in wanted)
+    return (path for path in files if path in wanted)
 
 
 def selected_scans(
@@ -1319,7 +1317,7 @@ def ruled_files(context: Context) -> Steps[ast_grep.Rules, Malformed]:
     scope = yield from scoped(context, taken=taken)
     return ast_grep.rules(
         FrozenList(
-            entry.path.relative_to(taken.prefix).as_posix()
+            entry.path.relative_to(taken.prefix)
             for entry in owned(scope, entries=taken.worktree)
             if entry.path.is_relative_to(taken.prefix)
         ),
@@ -1329,23 +1327,23 @@ def ruled_files(context: Context) -> Steps[ast_grep.Rules, Malformed]:
 def failing(
     context: Context,
     *,
-    config: str,
-    rules: Iterable[str],
-) -> Result[str | None, Verdict]:
-    ids = "|".join(escape(PurePosixPath(rule).stem) for rule in rules)
+    config: PurePosixPath,
+    rules: Iterable[PurePosixPath],
+) -> Result[PurePosixPath | None, Verdict]:
+    ids = "|".join(escape(rule.stem) for rule in rules)
     status = appended(
         context,
         argv=(
             *ast_grep_cli(context),
             "test",
             "--config",
-            config,
+            config.as_posix(),
             "--skip-snapshot-tests",
             "--filter",
             f"^(?:{ids})$",
         ),
         log=log_of(context, name=RULE_CASES),
-        cwd=context.project,
+        cwd=context.project.as_posix(),
     )
     if status == NOT_STARTED:
         return Err(NO_UVX)
@@ -1355,8 +1353,8 @@ def failing(
 def unguided_rules(
     context: Context,
     *,
-    selected: Iterable[str],
-) -> OrderedMapping[str, Unguided]:
+    selected: Iterable[PurePosixPath],
+) -> OrderedMapping[PurePosixPath, Unguided]:
     return FrozenOrderedDict(
         (rule, guide)
         for rule in selected
@@ -1370,14 +1368,13 @@ def cased(context: Context, *, selected: OrderedSequence[str]) -> Verdict:
             return undecoded(context, check=RULE_CASES, error=error)
         case loaded:
             configs = loaded.value.configs
+    chosen = FrozenList(map(PurePosixPath, selected))
     grouped = FrozenOrderedDict(
         (
             config,
-            FrozenList(
-                rule for rule in selected if configs.get(rule) == config
-            ),
+            FrozenList(rule for rule in chosen if configs.get(rule) == config),
         )
-        for config in FrozenOrderedSet(configs.get(rule) for rule in selected)
+        for config in FrozenOrderedSet(configs.get(rule) for rule in chosen)
         if config is not None
     )
     match collected(
@@ -1388,9 +1385,9 @@ def cased(context: Context, *, selected: OrderedSequence[str]) -> Verdict:
             return error
         case returned:
             configs_found = returned.value
-    unguided = unguided_rules(context, selected=selected)
+    unguided = unguided_rules(context, selected=chosen)
     lines = FrozenList(
-        unguided_line(path, rule=PurePosixPath(path).stem, guide=guide)
+        unguided_line(path.as_posix(), rule=path.stem, guide=guide)
         for path, guide in unguided.items()
     )
     with Path(log_of(context, name=RULE_CASES)).open("ab") as log:
@@ -1403,7 +1400,7 @@ def cased(context: Context, *, selected: OrderedSequence[str]) -> Verdict:
     return Verdict(
         status=Failed(),
         passed=FrozenList(
-            rule
+            rule.as_posix()
             for config, rules in grouped.items()
             if config not in failed
             for rule in rules
@@ -1417,7 +1414,7 @@ def rule_cases(context: Context) -> FrozenList[Check]:
         case Err():
             rules = FrozenList()
         case loaded:
-            rules = FrozenList(loaded.value.configs)
+            rules = FrozenList(map(str, loaded.value.configs))
             if not rules:
                 return FrozenList()
     return FrozenList((
@@ -1458,7 +1455,7 @@ def skills_drifted(
             taken = returned.value
     committed = skills.committed(
         context.project,
-        paths=FrozenList(entry.path.as_posix() for entry in project(taken)),
+        paths=(entry.path for entry in project(taken)),
     )
     return ruled(
         context,
@@ -1517,7 +1514,7 @@ def piped(
     finished = context.tools.run(
         Invocation(
             argv=arguments,
-            cwd=context.project,
+            cwd=context.project.as_posix(),
             env=context.environment,
             stdin=text.encode(),
         ),

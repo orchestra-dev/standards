@@ -18,18 +18,23 @@ ISSUE: Final = "Found 1 issues"
 
 def test_the_root_part_covers_its_language_everywhere() -> None:
     root = Covering(language="python", path=PurePosixPath())
-    assert covers(root, path="tools/run.py", language="python")
-    assert not covers(root, path="crates/web/index.ts", language="typescript")
+    assert covers(root, path=PurePosixPath("tools/run.py"), language="python")
+    assert not covers(
+        root, path=PurePosixPath("crates/web/index.ts"), language="typescript"
+    )
     assert not covers(
         Covering(language="python", path=PurePosixPath("app")),
-        path="tools/run.py",
+        path=PurePosixPath("tools/run.py"),
         language="python",
     )
 
 
 def test_an_uncovered_source_is_a_parts_finding_at_its_path() -> None:
     found = checked(
-        FrozenOrderedDict.of({"tools/run.py": "python", "app/a.py": "python"}),
+        FrozenOrderedDict.of({
+            PurePosixPath("tools/run.py"): "python",
+            PurePosixPath("app/a.py"): "python",
+        }),
         parts=iter((Covering(language="python", path=PurePosixPath("app")),)),
         exceptions=load(None),
     )
@@ -53,7 +58,10 @@ def test_an_excepted_source_is_no_finding_and_an_unmatched_entry_is_stale() -> (
         entry("tools/run.py", rule="parts") + entry("app/a.py", rule="parts"),
     )
     found = checked(
-        FrozenOrderedDict.of({"tools/run.py": "python", "app/a.py": "python"}),
+        FrozenOrderedDict.of({
+            PurePosixPath("tools/run.py"): "python",
+            PurePosixPath("app/a.py"): "python",
+        }),
         parts=(Covering(language="python", path=PurePosixPath("app")),),
         exceptions=excepted,
     )

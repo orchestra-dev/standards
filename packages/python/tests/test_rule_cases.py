@@ -19,6 +19,22 @@ from checks.rules.repository.script_mode import Modes
 from checks.runtime import schemas
 from checks.runtime.git import headed
 from checks.runtime.process import SUBPROCESSES
+from standards_python.languages import python, unused
+from standards_python.languages.payloads import decode_pyproject
+from standards_python.languages.sourced import PYPROJECT, indexed
+from standards_python.languages.tool_reports import ruff_violations
+from standards_python.rules import (
+    banned,
+    cli_main,
+    immutability,
+    purity,
+    structure,
+    vendor_calls,
+)
+from standards_python.rules.catalog import FAILURE_OVERLAP, PYTHON_CODE
+from standards_python.rules.pyproject import Pyproject, load_pyproject
+from standards_python.rules.tool_output import lint_outcome, ruff_finding
+from standards_python.rules.vulture import pairs_tests
 from standards_testkit import shells
 from standards_testkit.cases import ran
 from standards_testkit.helpers import (
@@ -41,22 +57,6 @@ lazy from checks.plan.declaration import Invocation
 lazy from standards_testkit.catalogued import Case
 lazy from std.collections import OrderedMapping
 
-from standards_python.languages import python, unused
-from standards_python.languages.payloads import decode_pyproject
-from standards_python.languages.sourced import PYPROJECT, indexed
-from standards_python.languages.tool_reports import ruff_violations
-from standards_python.rules import (
-    banned,
-    cli_main,
-    immutability,
-    purity,
-    structure,
-    vendor_calls,
-)
-from standards_python.rules.catalog import FAILURE_OVERLAP, PYTHON_CODE
-from standards_python.rules.pyproject import Pyproject, load_pyproject
-from standards_python.rules.tool_output import lint_outcome, ruff_finding
-from standards_python.rules.vulture import pairs_tests
 from tests.cases import CASES, EXAMPLE, SCANS
 
 type Project = OrderedMapping[str, str]
@@ -68,26 +68,30 @@ STD_CORE: Final = FrozenList(
 )
 
 
-def python_files(project: Project, *sides: str) -> Iterator[str]:
-    return (path for path in project if PYTHON_CODE.side(path) in sides)
+def python_files(project: Project, *sides: str) -> Iterator[PurePosixPath]:
+    return (
+        path
+        for entry in project
+        if PYTHON_CODE.side(path := PurePosixPath(entry)) in sides
+    )
 
 
-def files(project: Project) -> OrderedSequence[str]:
+def files(project: Project) -> OrderedSequence[PurePosixPath]:
     return FrozenList(python_files(project, "sources", "tests"))
 
 
 def among(
-    project: Project, paths: OrderedSequence[str]
-) -> OrderedMapping[str, str]:
+    project: Project, paths: OrderedSequence[PurePosixPath]
+) -> OrderedMapping[PurePosixPath, str]:
     return FrozenOrderedDict(
         (path, text)
         for path in paths
-        if (text := project.get(path)) is not None
+        if (text := project.get(path.as_posix())) is not None
     )
 
 
 def declared(project: Project) -> Pyproject:
-    text = project.get(PYPROJECT)
+    text = project.get(PYPROJECT.as_posix())
     return ok(
         load_pyproject(decode_pyproject(text) if text is not None else None),
     )
@@ -164,14 +168,18 @@ def swept(_: Case, project: Project) -> Outcome:
         loaded=unused.loaded_names(
             declared(project),
             paths=paths,
-            sources=FrozenOrderedDict(project.items()),
+            sources=FrozenOrderedDict(
+                (PurePosixPath(path), text) for path, text in project.items()
+            ),
         ),
     )
     return unused.swept(
         "sources",
         paths=paths,
         reach=reach,
-        sources=FrozenOrderedDict(project.items()),
+        sources=FrozenOrderedDict(
+            (PurePosixPath(path), text) for path, text in project.items()
+        ),
         excepted=found,
     )
 
@@ -179,20 +187,20 @@ def swept(_: Case, project: Project) -> Outcome:
 def linted(case: Case, project: Project) -> Outcome:
     ruff = case.recorded.get("ruff.json")
     assert ruff is not None
-    violations = ok(ruff_violations(ruff.output, root=ROOT))
+    violations = ok(ruff_violations(ruff.output, root=Path(ROOT)))
     found = FrozenList(map(ruff_finding, violations))
     assert not excepted(project).entries
     return lint_outcome(found, status=ruff.status, stale=Outcome())
 
 
-def shared_text(project: Project, path: str) -> str | None:
-    if PurePosixPath(path).is_absolute():
-        match readable("/", path=path):
+def shared_text(project: Project, path: PurePosixPath) -> str | None:
+    if path.is_absolute():
+        match readable(Path("/"), path=path):
             case Ok(text):
                 return text
             case failure:
                 pytest.fail(failure.error.message)
-    return project.get(path)
+    return project.get(path.as_posix())
 
 
 def policed(_: Case, project: Project) -> Outcome:
@@ -202,7 +210,7 @@ def policed(_: Case, project: Project) -> Outcome:
         files=posix_paths(project),
     )
     found = FrozenOrderedDict(
-        (path, text)
+        (path.as_posix(), text)
         for path in policy.paths(asked, exceptions=excepted(project))
         if (text := shared_text(project, path)) is not None
     )
@@ -220,7 +228,9 @@ def executable(_: Case, project: Project) -> Outcome:
     index = FrozenList(
         File(path=PurePosixPath(path), blob="100644 blob") for path in project
     )
-    shebangs = headed((path, text.encode()) for path, text in project.items())
+    shebangs = headed(
+        (PurePosixPath(path), text.encode()) for path, text in project.items()
+    )
     scripts = FrozenOrderedSet(shebangs)
     modes = Modes(
         index=index,
@@ -236,10 +246,10 @@ def covered(_: Case, project: Project) -> Outcome:
     return declared_coverage(
         FrozenOrderedDict(
             (path, language)
-            for path in project
+            for path in posix_paths(project)
             if (language := language_of(path, languages=LANGUAGES))
         ),
-        declared=project.get(CHECKS_TOML),
+        declared=project.get(CHECKS_TOML.as_posix()),
         excepted=excepted(project),
         languages=FrozenList(LANGUAGES),
     )
@@ -259,8 +269,10 @@ def actionlinted(case: Case, project: Project) -> Outcome:
     recorded = case.recorded.get("actionlint.jsonl")
     assert recorded is not None
     report = recorded.output
-    steps = among(
-        project, FrozenList(matching(FrozenList(project), globs=STEP_FILES))
+    steps = FrozenOrderedDict(
+        (path, text)
+        for path in matching(posix_paths(project), globs=STEP_FILES)
+        if (text := project.get(path.as_posix())) is not None
     )
     return ok(
         workflows.run(

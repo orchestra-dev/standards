@@ -1,7 +1,7 @@
 import re
 from dataclasses import replace
 from functools import partial
-from pathlib import PurePosixPath
+from pathlib import Path, PurePosixPath
 from typing import Final
 lazy from collections.abc import Iterable, Iterator
 
@@ -128,7 +128,7 @@ def drifted(snapshot: Snapshot) -> Result[FrozenList[Issue], Malformed]:
     return Ok(
         FrozenList((
             drift(
-                "tool.cfg",
+                PurePosixPath("tool.cfg"),
                 key="setting",
                 problem="differs",
                 fix="copy the standard's",
@@ -199,17 +199,17 @@ def checked(
     )
 
 
-def stale(path: str, rule: str) -> str:
-    return f"exceptions.toml ({path}, {rule}): matches no finding; fix: remove the entry"
+def stale(pattern: str, rule: str) -> str:
+    return f"exceptions.toml ({pattern}, {rule}): matches no finding; fix: remove the entry"
 
 
 def test_a_source_is_a_file_with_a_reader_s_extension() -> None:
-    assert is_source(FAKE, file="a.src")
-    assert not is_source(FAKE, file="a.go")
+    assert is_source(FAKE, file=PurePosixPath("a.src"))
+    assert not is_source(FAKE, file=PurePosixPath("a.go"))
 
 
 def test_a_file_under_tests_data_is_no_source() -> None:
-    assert not is_source(FAKE, file="tests/data/repos/a.src")
+    assert not is_source(FAKE, file=PurePosixPath("tests/data/repos/a.src"))
 
 
 def test_paths_list_the_project_then_the_shared_resolved_and_definition_files() -> (
@@ -222,22 +222,22 @@ def test_paths_list_the_project_then_the_shared_resolved_and_definition_files() 
         resolved=FrozenOrderedDict.of({"lint": "/logs/lint.json"}),
     )
     excepted = load(entry("b.src", rule="tidy"))
-    assert paths(policy, exceptions=excepted) == (
+    assert paths(policy, exceptions=excepted) == posix_paths((
         "exceptions.toml",
         "tool.cfg",
         "b.src",
         f"{STD}/tool.cfg",
         "/logs/lint.json",
         f"{STD}/rules/tidy.yml",
-    )
+    ))
     at_home = replace(
         policy,
         configuration=replace(FAKE, home="/home", rule_folders=FrozenList()),
     )
-    assert paths(at_home, exceptions=excepted)[3:] == (
+    assert paths(at_home, exceptions=excepted)[3:] == posix_paths((
         "/home/tool.cfg",
         "/logs/lint.json",
-    )
+    ))
 
 
 def test_a_clean_project_passes() -> None:
@@ -401,17 +401,17 @@ def test_an_attribute_exception_needs_an_expect_of_its_lint() -> None:
 
 
 def test_asked_holds_the_files_resolved_outputs_and_ignored_paths() -> None:
-    files = ("a.src",)
+    files = posix_paths(("a.src",))
     assert asked(
         FAKE,
         standards=STD,
         files=files,
         resolved=None,
         taken=Err(git_index.GitFailure(message="no Git repository at /work")),
-    ) == Policy(configuration=FAKE, standards=STD, files=posix_paths(files))
+    ) == Policy(configuration=FAKE, standards=STD, files=files)
     resolved = FrozenOrderedDict.of({"lint": "/logs/lint.json"})
     taken = git_index.Snapshot(
-        root="/work",
+        root=Path("/work"),
         prefix="part/",
         tree="tree",
         index=FrozenList(),
@@ -427,7 +427,7 @@ def test_asked_holds_the_files_resolved_outputs_and_ignored_paths() -> None:
     ) == Policy(
         configuration=FAKE,
         standards=STD,
-        files=posix_paths(files),
+        files=files,
         resolved=resolved,
         ignored=FrozenList(("a.log",)),
     )

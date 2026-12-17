@@ -226,7 +226,7 @@ def load(
 def coverage(
     loaded: Parts,
     *,
-    paths: OrderedMapping[str, str],
+    paths: OrderedMapping[PurePosixPath, str],
     exceptions: Exceptions,
 ) -> Outcome:
     if loaded.problems:

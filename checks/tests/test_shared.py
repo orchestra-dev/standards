@@ -1,6 +1,6 @@
 from dataclasses import replace
 from functools import partial
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import Final
 
 import pygit2
@@ -15,7 +15,7 @@ from std.schema import Malformed
 
 from checks.base.git_index import listed, project_ignored
 from checks.base.values import Failed, Outcome, Passed, Reason, Skipped, Verdict
-from checks.languages.judging import checkers_of
+from checks.languages.judging import checkers_of, readable_texts
 from checks.languages.shared import (
     accepted,
     cased,
@@ -57,6 +57,16 @@ RULES_CONFIG: Final = "ruleDirs:\n  - rules\ntestConfigs:\n  - testDir: tests\n"
 @pytest.fixture
 def root(tmp_path: Path) -> Path:
     return repository(tmp_path)
+
+
+def test_readable_texts_keeps_relative_path_keys(tmp_path: Path) -> None:
+    guide = PurePosixPath("docs", "guide.md")
+    (tmp_path / guide.parent).mkdir()
+    _ = (tmp_path / guide).write_bytes(b"hello\r\n")
+    result = readable_texts(
+        tmp_path, paths=(guide, PurePosixPath("absent.md"), guide)
+    )
+    assert ok(result) == FrozenOrderedDict.of({guide: "hello\n"})
 
 
 def unpoliced(_context: Context) -> Verdict:
@@ -122,11 +132,11 @@ def test_the_glob_filter_lists_project_paths_as_a_case_pattern_does(
             ".github/workflows/outside.yml": "",
         }),
     )
-    taken = worktree(str(root / "part"))
+    taken = worktree(root / "part")
     globs = (".github/workflows/*.yml", ".github/workflows/*.yaml")
     assert listed(taken, globs=globs) == (
-        ".github/workflows/ci.yml",
-        ".github/workflows/deep/release.yaml",
+        PurePosixPath(".github/workflows/ci.yml"),
+        PurePosixPath(".github/workflows/deep/release.yaml"),
     )
     assert listed(taken, globs=()) == ()
     assert listed(NO_REPOSITORY, globs=globs) == ()
@@ -145,8 +155,8 @@ def test_the_ignored_files_of_a_project_are_named_from_its_folder(
     )
     tracked(root)
     write(root, files=FrozenOrderedDict.of({".gitignore": "*.log\n"}))
-    whole = ok(worktree(str(root)))
-    part = ok(worktree(str(root / "part")))
+    whole = ok(worktree(root))
+    part = ok(worktree(root / "part"))
     assert FrozenList(project_ignored(whole)) == (
         "other/kept.log",
         "part/kept.log",
@@ -625,7 +635,7 @@ def test_accepted_passes_a_clean_outcome_and_tells_a_failed_one(
     tmp_path: Path,
 ) -> None:
     given = Context(
-        project=str(tmp_path),
+        project=tmp_path,
         standards=str(STANDARDS),
         pins=PINS,
         snapshot=NO_REPOSITORY,
@@ -656,7 +666,7 @@ def test_a_malformed_record_fails_the_check_with_its_message(
     tmp_path: Path,
 ) -> None:
     given = Context(
-        project=str(tmp_path),
+        project=tmp_path,
         standards=str(STANDARDS),
         pins=PINS,
         snapshot=NO_REPOSITORY,
