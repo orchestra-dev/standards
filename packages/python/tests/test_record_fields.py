@@ -1,4 +1,5 @@
 from ast import parse
+from pathlib import PurePosixPath
 from typing import Final
 lazy from collections.abc import Iterator
 lazy from pathlib import Path
@@ -76,7 +77,7 @@ from datetime import date, datetime, time, timedelta
 from decimal import Decimal
 from enum import IntEnum
 from fractions import Fraction
-from pathlib import Path, PurePath, PurePosixPath
+from pathlib import Path, PurePath
 from typing import ClassVar as Metadata, Never, NewType, TypeAlias, TypeVar
 
 Legacy = TypeVar("Legacy")
