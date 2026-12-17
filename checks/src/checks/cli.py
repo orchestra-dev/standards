@@ -236,16 +236,14 @@ def fix_lines(part: Part, *, done: Fixed) -> FrozenList[str]:
     reason = reason_of(status)
     stated = (reason.text, reason.fix) if reason is not None else ()
     told = "; ".join(text for text in (*stated, done.log) if text)
-    return FrozenList(
-        (
-            *(f"{part.path}: {done.check} changed {path}" for path in done.changed),
-            *(
-                ()
-                if isinstance(status, Passed)
-                else (f"{part.path}: {done.check} {status_name(status)}: {told}",)
-            ),
-        )
-    )
+    return FrozenList((
+        *(f"{part.path}: {done.check} changed {path}" for path in done.changed),
+        *(
+            ()
+            if isinstance(status, Passed)
+            else (f"{part.path}: {done.check} {status_name(status)}: {told}",)
+        ),
+    ))
 
 
 def part_fixed(part: Part, *, shell: Shell, pins: Pins) -> int:
@@ -285,7 +283,10 @@ def fixed(shell: Shell, *, given: OrderedSequence[str]) -> int:
         others = FrozenList(part for part in parts if part.path.parts)
         roots = FrozenList(part for part in parts if not part.path.parts)
         return max(
-            (part_fixed(part, shell=placed, pins=pins) for part in (*others, *roots)),
+            (
+                part_fixed(part, shell=placed, pins=pins)
+                for part in (*others, *roots)
+            ),
             default=0,
         )
     return 2
@@ -304,7 +305,9 @@ def read_parts(shell: Shell) -> Parts | None:
     return found
 
 
-def chosen(loaded: Parts, *, given: OrderedSequence[str]) -> Iterator[Part] | None:
+def chosen(
+    loaded: Parts, *, given: OrderedSequence[str]
+) -> Iterator[Part] | None:
     paths = FrozenList(str(part.path) for part in loaded.entries)
     if unknown := FrozenList(path for path in given if path not in paths):
         complain(
@@ -317,7 +320,9 @@ def chosen(loaded: Parts, *, given: OrderedSequence[str]) -> Iterator[Part] | No
             ),
         )
         return None
-    return (part for part in loaded.entries if not given or str(part.path) in given)
+    return (
+        part for part in loaded.entries if not given or str(part.path) in given
+    )
 
 
 def declared_parts(
@@ -373,14 +378,20 @@ def ratchet(shell: Shell) -> int:
     return 1 if issues else 0
 
 
-def ratcheted_checks(shell: Shell, *, mode: Mode, parts: OrderedSequence[Part]) -> int:
+def ratcheted_checks(
+    shell: Shell, *, mode: Mode, parts: OrderedSequence[Part]
+) -> int:
     status = all_checked(shell, mode=mode, parts=parts)
     return max(status, ratchet(shell)) if mode == "verify" else status
 
 
 def every(shell: Shell, *, mode: Mode, given: OrderedSequence[str]) -> int:
     parts = declared_parts(shell, given=given)
-    return ratcheted_checks(shell, mode=mode, parts=parts) if parts is not None else 2
+    return (
+        ratcheted_checks(shell, mode=mode, parts=parts)
+        if parts is not None
+        else 2
+    )
 
 
 def part_checked(
@@ -462,7 +473,9 @@ def stages_checked(
     if not stages:
         return FrozenOrderedDict()
     stage, *later = stages
-    statuses = stage_checked(mode, stage=stage, parts=parts, shell=shell, pins=pins)
+    statuses = stage_checked(
+        mode, stage=stage, parts=parts, shell=shell, pins=pins
+    )
     if any(statuses.values()) or not later:
         return statuses
     return stages_checked(
@@ -482,7 +495,8 @@ def concluded(
     warmed(
         shell.folder,
         prepare=Warmup.REACHABILITY
-        if mode == "verify" and sum(1 for part in parts if part.path.parts) > ALONE
+        if mode == "verify"
+        and sum(1 for part in parts if part.path.parts) > ALONE
         else Warmup.INDEX,
     )
     statuses = staged(mode, parts=parts, shell=placed, pins=pins)
@@ -490,7 +504,9 @@ def concluded(
     return max(statuses.values(), default=0)
 
 
-def all_checked(shell: Shell, *, mode: Mode, parts: OrderedSequence[Part]) -> int:
+def all_checked(
+    shell: Shell, *, mode: Mode, parts: OrderedSequence[Part]
+) -> int:
     pins = pinned(mode, shell=shell)
     if pins is None:
         return 2
@@ -534,7 +550,9 @@ def all_checked(shell: Shell, *, mode: Mode, parts: OrderedSequence[Part]) -> in
 
 
 @do
-def part_inputs(part: Part, *, shell: Shell, pins: Pins) -> Steps[Input | None, str]:
+def part_inputs(
+    part: Part, *, shell: Shell, pins: Pins
+) -> Steps[Input | None, str]:
     if not (part.test_env or part.test_file_variables or part.test_trees):
         return None
     package = package_at(part, shell=shell)
@@ -568,7 +586,9 @@ def proof_for(
         case returned:
             installed = returned.value
     placed = replace(shell, environment=shell.environment | selected(installed))
-    match collected(part_inputs(part, shell=placed, pins=installed) for part in parts):
+    match collected(
+        part_inputs(part, shell=placed, pins=installed) for part in parts
+    ):
         case Err():
             return None
         case returned:
@@ -577,12 +597,18 @@ def proof_for(
     return queue_proof.proof_at(placed, number=number, inputs=inputs, mode=mode)
 
 
-def publish_verified(shell: Shell, *, number: int, parts: OrderedSequence[Part]) -> int:
+def publish_verified(
+    shell: Shell, *, number: int, parts: OrderedSequence[Part]
+) -> int:
     readonly = queue_proof.read_only(shell, number=number)
-    before = proof_for(readonly, number=number, parts=parts, mode=ProofMode.PUBLISH)
+    before = proof_for(
+        readonly, number=number, parts=parts, mode=ProofMode.PUBLISH
+    )
     match ratcheted_checks(readonly, mode="verify", parts=parts):
         case 0:
-            return publish_complete(readonly, before=before, number=number, parts=parts)
+            return publish_complete(
+                readonly, before=before, number=number, parts=parts
+            )
         case status:
             return status
 
@@ -603,7 +629,9 @@ def publish_complete(
     ):
         match queue_proof.published(before):
             case Ok(value=True):
-                _ = shell.tell("checks verify: published complete pass for the queue\n")
+                _ = shell.tell(
+                    "checks verify: published complete pass for the queue\n"
+                )
                 return 0
             case _:
                 pass
@@ -695,7 +723,9 @@ def keys_for(
     if found is None:
         return Err(FrozenList())
     selection = Selection(mode="verify", checks=part.checks or None)
-    started = started_run(found, part=part, selection=selection, shell=shell, pins=pins)
+    started = started_run(
+        found, part=part, selection=selection, shell=shell, pins=pins
+    )
     match plan_keys(started, host=host):
         case Err(error=errors):
             return Err(FrozenList(f"{part.path}: {error}" for error in errors))
@@ -731,9 +761,9 @@ def loaded_runs(shell: Shell) -> bool:
             opened = returned.value
     failed = notes.runs_fetched(opened, environment=shell.environment)
     if failed is not None:
-        complain(
-            (f"checks outcome-plan: could not load run notes: {failed.diagnostic}",)
-        )
+        complain((
+            f"checks outcome-plan: could not load run notes: {failed.diagnostic}",
+        ))
     return failed is None
 
 
@@ -754,14 +784,12 @@ def plan_for(
     shell: Shell, *, commit: str, run_notes: RunNotes = RunNotes.FETCH
 ) -> OutcomePlan | None:
     if not clean_commit(shell, commit=commit):
-        complain(
+        complain((
             (
-                (
-                    "checks outcome-plan: use a complete clean checkout at the"
-                    " repository root with HEAD at the named commit"
-                ),
-            )
-        )
+                "checks outcome-plan: use a complete clean checkout at the"
+                " repository root with HEAD at the named commit"
+            ),
+        ))
         return None
     if run_notes is RunNotes.FETCH and not loaded_runs(shell):
         return None
@@ -903,7 +931,9 @@ def commanded(shell: Shell, *, given: Iterable[str]) -> int:
         case "skills":
             return skills_written(shell)
         case "outcome-plan":
-            return owning(shell, work=partial(outcome_plan, commit=command.commit))
+            return owning(
+                shell, work=partial(outcome_plan, commit=command.commit)
+            )
         case mode:
             return owning(
                 shell,
