@@ -32,13 +32,11 @@ def test_paths_list_project_then_standard_files() -> None:
         files=posix_paths(files),
     )
     assert paths(policy, exceptions=load(None)) == (
-        FrozenList((
-            "exceptions.toml",
-            "pyproject.toml",
-            "src/a.py",
-            "tests/conftest.py",
-            f"{HOME}/config/pyproject.toml",
-        ))
+        PurePosixPath("exceptions.toml"),
+        PurePosixPath("pyproject.toml"),
+        PurePosixPath("src/a.py"),
+        PurePosixPath("tests/conftest.py"),
+        PurePosixPath(HOME, "config/pyproject.toml"),
     )
 
 
@@ -146,10 +144,10 @@ def test_paths_name_the_definitions_of_excepted_rule_rules() -> None:
     )
     found = paths(policy, exceptions=load(texts.get("exceptions.toml")))
     assert found[-4:] == (
-        f"{HOME}/config/rules/rules/for-range-len.yml",
-        f"{HOME}/config/rules-core/rules/for-range-len.yml",
-        f"{HOME}/config/rules/rules/no-such-rule.yml",
-        f"{HOME}/config/rules-core/rules/no-such-rule.yml",
+        PurePosixPath(HOME, "config/rules/rules/for-range-len.yml"),
+        PurePosixPath(HOME, "config/rules-core/rules/for-range-len.yml"),
+        PurePosixPath(HOME, "config/rules/rules/no-such-rule.yml"),
+        PurePosixPath(HOME, "config/rules-core/rules/no-such-rule.yml"),
     )
 
 
