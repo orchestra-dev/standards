@@ -9,6 +9,7 @@ description: The standards' rules for Python code. Use whenever you write or edi
 
 ## Naming
 
+- bind the result of `yield from` to a name that describes its value, then return that name (`name-delegated-result`)
 - give each value a name of its own, such as `stripped` and then `lowered`, or fold a loop's values with a comprehension or `reduce`. For effectful steps, compose a std pipeline with `first() >> step` and execute it with `> run` at the boundary (`name-each-value`)
 - drop the binding from its scope or signature, or build a new container without the entry (`names-stay-bound`)
 - name the member for the value it stands for and assign `auto()` (`strenum-auto`)

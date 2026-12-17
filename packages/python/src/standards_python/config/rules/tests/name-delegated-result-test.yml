@@ -1,0 +1,19 @@
+id: name-delegated-result
+invalid:
+  - |
+    def read_count_file(path):
+        return (yield from read_count(path))
+  - |
+    def read_count_file(path):
+        return ((yield from read_count(path)))
+valid:
+  - |
+    def read_count_file(path):
+        count = yield from read_count(path)
+        return count
+  - |
+    def read_count_file(path):
+        return normalize((yield from read_count(path)))
+  - |
+    def receive():
+        return (yield request())
