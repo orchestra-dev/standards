@@ -1933,6 +1933,20 @@ class CsvRenderer(Renderer):
     def render(self) -> bytes: ...
 ```
 
+## `path-composition`
+
+Fails:
+
+```python
+target = Path(root, "config", name)
+```
+
+Passes:
+
+```python
+target = root / "config" / name
+```
+
 ## `per-method-assert-not-none`
 
 Fails:

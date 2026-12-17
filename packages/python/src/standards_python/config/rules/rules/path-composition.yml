@@ -1,0 +1,71 @@
+id: path-composition
+language: python
+severity: error
+message: a pathlib constructor joins path segments
+note: "compose paths with `/`. Use `Path(text)` to convert a string at the boundary, then append each segment with `/`."
+metadata:
+  category: banned
+  topic: types
+utils:
+  constructor-name:
+    regex: '^(?:Pure)?(?:Posix|Windows)?Path$'
+  scope:
+    any: [{ kind: module }, { kind: block }]
+  other-import:
+    kind: import_from_statement
+    all:
+      - has: { field: module_name, not: { regex: '^pathlib$' } }
+      - has:
+          field: name
+          any:
+            - pattern: $CLASS
+            - kind: aliased_import
+              has: { field: alias, pattern: $CLASS }
+  class-alias:
+    kind: import_from_statement
+    all:
+      - has: { field: module_name, regex: '^pathlib$' }
+      - has:
+          kind: aliased_import
+          all:
+            - has: { field: name, matches: constructor-name }
+            - has: { field: alias, pattern: $CLASS }
+  module-alias:
+    kind: import_statement
+    has:
+      kind: aliased_import
+      all:
+        - has: { field: name, regex: '^pathlib$' }
+        - has: { field: alias, pattern: $MODULE }
+  constructor:
+    any:
+      - kind: identifier
+        all:
+          - pattern: $CLASS
+          - any:
+              - matches: constructor-name
+                not: { inside: { stopBy: end, matches: scope, has: { matches: other-import } } }
+              - inside: { stopBy: end, matches: scope, has: { matches: class-alias } }
+      - kind: attribute
+        all:
+          - has: { field: attribute, matches: constructor-name }
+          - any:
+              - has: { field: object, pattern: pathlib }
+              - all:
+                  - has: { field: object, kind: identifier, pattern: $MODULE }
+                  - inside: { stopBy: end, matches: scope, has: { matches: module-alias } }
+rule:
+  kind: call
+  all:
+    - has:
+        field: arguments
+        kind: argument_list
+        has:
+          any:
+            - kind: list_splat
+            - nthChild:
+                position: 2
+                ofRule:
+                  not:
+                    any: [{ kind: comment }, { kind: keyword_argument }, { kind: dictionary_splat }]
+    - has: { field: function, matches: constructor }
