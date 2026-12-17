@@ -6,13 +6,12 @@ import pytest
 from checks.base.ast_grep import Match, item_name
 from checks.base.items import UNNAMED
 from checks.runtime.process import SUBPROCESSES
+from standards_python.rules.items import python_items
+from standards_python.rules.vulture import finding_of
 from standards_testkit.helpers import dotted, entry
 from standards_testkit.shells import reported_findings
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 lazy from checks.base.items import FindingItem
-
-from standards_python.rules.items import python_items
-from standards_python.rules.vulture import finding_of
 
 TESTS: Final = """\
 import pytest
@@ -51,7 +50,7 @@ def test_a_decorator_s_finding_is_named_by_the_function_it_decorates(
     )
 
 
-SIZES_PATH: Final = "src/sizes.py"
+SIZES_PATH: Final = PurePosixPath("src/sizes.py")
 SIZES: Final = """\
 size = 2
 
@@ -69,7 +68,7 @@ class Sizes:
 
 def matched_at(line: int) -> FindingItem:
     match = Match(
-        path=PurePosixPath(SIZES_PATH),
+        path=SIZES_PATH,
         line=line,
         column=4,
         rule="list-map-filter",

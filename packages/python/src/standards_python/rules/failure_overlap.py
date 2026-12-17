@@ -169,9 +169,9 @@ def function_candidates(
         return
     position = Position(line=annotation.lineno, column=annotation.col_offset)
     item = item_at_position(
-        str(path),
+        path,
         start=position,
-        items=FrozenList(module_items(str(path), tree=tree)),
+        items=FrozenList(module_items(path, tree=tree)),
     )
     types = FrozenOrderedSet(
         map(unparse, members(annotation, owner=owner, kinds=kinds))
@@ -196,9 +196,9 @@ def function_candidates(
 
 
 def file_candidates(
-    path: str, *, text: str, index: IndexSymbols
+    path: PurePosixPath, *, text: str, index: IndexSymbols
 ) -> Iterator[Candidate]:
-    match parsed_module(text, filename=path):
+    match parsed_module(text, filename=path.as_posix()):
         case Ok(tree):
             pass
         case _:
@@ -207,15 +207,14 @@ def file_candidates(
         return
     kinds = index(tree, path)
     lines = FrozenOrderedDict(enumerate(text.splitlines(), start=1))
-    location = PurePosixPath(path)
     for function in functions:
         yield from function_candidates(
-            function, path=location, tree=tree, kinds=kinds, lines=lines
+            function, path=path, tree=tree, kinds=kinds, lines=lines
         )
 
 
 def candidates(
-    sources: OrderedMapping[str, str], *, index: IndexSymbols
+    sources: OrderedMapping[PurePosixPath, str], *, index: IndexSymbols
 ) -> Iterator[Candidate]:
     return (
         hit
@@ -246,7 +245,7 @@ def candidate_path(candidate: Candidate) -> PurePosixPath:
 def outcome(
     candidates: OrderedSequence[Candidate],
     *,
-    paths: OrderedSequence[str],
+    paths: OrderedSequence[PurePosixPath],
     exceptions: Exceptions,
 ) -> Outcome:
     groups = grouped(candidates, by=candidate_path)
@@ -255,7 +254,7 @@ def outcome(
         found=FrozenOrderedDict(
             (
                 path,
-                FrozenList(map(finding, groups.get(PurePosixPath(path), ()))),
+                FrozenList(map(finding, groups.get(path, ()))),
             )
             for path in paths
         ),

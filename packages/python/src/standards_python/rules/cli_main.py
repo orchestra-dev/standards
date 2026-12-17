@@ -37,7 +37,7 @@ from standards_python.rules.items import parsed_module
 from standards_python.rules.source import Finding, completed
 lazy from standards_python.rules.pyproject import Pyproject
 
-MANIFEST: Final = "pyproject.toml"
+MANIFEST: Final = PurePosixPath("pyproject.toml")
 MAIN_FILE: Final = "__main__.py"
 MAIN_TARGET: Final = ".__main__:main"
 GUIDE: Final = Guided(
@@ -141,13 +141,13 @@ def wrapper_findings(
 
 
 def source_findings(
-    path: str,
+    path: PurePosixPath,
     *,
     text: str,
     shell: OrderedSet[ModuleName],
 ) -> Iterator[Finding]:
-    parsed = parsed_module(text, filename=path)
-    if PurePosixPath(path).name == MAIN_FILE:
+    parsed = parsed_module(text, filename=path.as_posix())
+    if path.name == MAIN_FILE:
         return wrapper_findings(
             parsed.value if not isinstance(parsed, Err) else None,
             shell=shell,
@@ -175,12 +175,12 @@ def script_target(target: str) -> bool:
 def manifest_findings(
     declared: Pyproject,
     *,
-    sources: OrderedMapping[str, str],
+    sources: OrderedMapping[PurePosixPath, str],
 ) -> Iterator[Finding]:
     available = FrozenOrderedSet(
         f"{source(path).module}:main"
         for path in sources
-        if PurePosixPath(path).name == MAIN_FILE
+        if path.name == MAIN_FILE
     )
     targets = FrozenList(declared.scripts.values())
     for script, target in declared.scripts.items():
@@ -198,14 +198,14 @@ def manifest_findings(
 def run(
     declared: Pyproject,
     *,
-    sources: OrderedMapping[str, str],
+    sources: OrderedMapping[PurePosixPath, str],
     exceptions: Exceptions,
 ) -> Outcome:
     core = purity.trusted_modules(declared)
     shell = FrozenOrderedSet(
         module
         for path in sources
-        if PurePosixPath(path).name != MAIN_FILE
+        if path.name != MAIN_FILE
         and not within(module := source(path).module, roots=core)
     )
     found = FrozenOrderedDict((

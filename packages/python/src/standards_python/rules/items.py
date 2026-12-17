@@ -1,6 +1,6 @@
 from ast import AsyncFunctionDef, ClassDef, FunctionDef, Module, parse, walk
-from pathlib import PurePosixPath
 lazy from collections.abc import Iterator
+lazy from pathlib import PurePosixPath
 
 from checks.base.ast_grep import Item, Position, Span
 from std.collections import OrderedMapping
@@ -21,7 +21,7 @@ def parsed_module(text: str, *, filename: str = "<unknown>") -> Module:
     return parse(text, filename=filename)
 
 
-def python_items(path: str, *, text: str) -> Iterator[Item]:
+def python_items(path: PurePosixPath, *, text: str) -> Iterator[Item]:
     match parsed_module(text):
         case Ok(tree):
             return module_items(path, tree=tree)
@@ -29,10 +29,10 @@ def python_items(path: str, *, text: str) -> Iterator[Item]:
             return iter(())
 
 
-def module_items(path: str, *, tree: Module) -> Iterator[Item]:
+def module_items(path: PurePosixPath, *, tree: Module) -> Iterator[Item]:
     return (
         Item(
-            path=PurePosixPath(path),
+            path=path,
             span=Span(
                 start=Position(line=first_line(node), column=0),
                 end=Position(
@@ -47,7 +47,9 @@ def module_items(path: str, *, tree: Module) -> Iterator[Item]:
     )
 
 
-def sources_items(sources: OrderedMapping[str, str]) -> Iterator[Item]:
+def sources_items(
+    sources: OrderedMapping[PurePosixPath, str],
+) -> Iterator[Item]:
     return (
         item
         for path, text in sources.items()

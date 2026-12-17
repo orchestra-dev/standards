@@ -8,11 +8,6 @@ from checks.base import values
 from checks.base.mutation import Tally
 from checks.base.values import ScopeName
 from checks.plan.declaration import Definition
-from standards_testkit.helpers import lines, ok
-from std.collections import FrozenList, FrozenOrderedDict
-from std.result import Err
-lazy from std.collections import OrderedMapping
-
 from standards_python.languages.mutation_fates import decoded_metadata
 from standards_python.rules.mutmut import (
     FunctionScore,
@@ -29,16 +24,20 @@ from standards_python.rules.mutmut import (
     passing_functions,
     status_of,
 )
+from standards_testkit.helpers import lines, ok
+from std.collections import FrozenList, FrozenOrderedDict
+from std.result import Err
+lazy from std.collections import OrderedMapping
 
 KEY: Final = "app.core.x_f__mutmut_1"
 RECORDED: Final = Path(__file__).parent / "mutmut"
-TESTKIT: Final = "src/standards_testkit/recorded.py"
+TESTKIT: Final = PurePosixPath("src/standards_testkit/recorded.py")
 
 
-def definition(path: str, name: str) -> Definition:
+def definition(path: PurePosixPath, name: str) -> Definition:
     return Definition(
         scope=ScopeName(f"{path}::{name}"),
-        path=PurePosixPath(path),
+        path=path,
         name=FrozenList(name.split(".")),
         first=3,
         last=9,
@@ -53,17 +52,17 @@ def judged_mutmut(
     return ok(judge_mutmut(ran, definitions=definitions))
 
 
-def recorded_run(name: str, path: str) -> MutmutRun:
+def recorded_run(name: str, path: PurePosixPath) -> MutmutRun:
     return MutmutRun(
         metadata=FrozenOrderedDict.of({
-            f"mutants/{path}.meta": decoded_metadata(
+            PurePosixPath(f"mutants/{path}.meta"): decoded_metadata(
                 (RECORDED / f"{name}.meta.json").read_text(),
             ),
         }),
     )
 
 
-def mutmut_run(texts: OrderedMapping[str, str]) -> MutmutRun:
+def mutmut_run(texts: OrderedMapping[PurePosixPath, str]) -> MutmutRun:
     return MutmutRun(
         metadata=FrozenOrderedDict(
             (path, decoded_metadata(text)) for path, text in texts.items()
@@ -78,8 +77,10 @@ def meta[Code: int | None](codes: OrderedMapping[str, Code]) -> str:
 
 
 def test_malformed_mutant_metadata_is_refused() -> None:
-    path = "app/core.py"
-    ran = mutmut_run(FrozenOrderedDict.of({f"mutants/{path}.meta": "[]"}))
+    path = PurePosixPath("app/core.py")
+    ran = mutmut_run(
+        FrozenOrderedDict.of({PurePosixPath(f"mutants/{path}.meta"): "[]"})
+    )
     found = judge_mutmut(ran, definitions=(definition(path, "f"),))
     assert isinstance(found, Err)
     assert found.error.message == (
@@ -119,7 +120,7 @@ def test_a_function_with_survivors_passes_with_its_counts_logged() -> None:
 
 
 def test_an_untested_mutant_leaves_its_function_passing() -> None:
-    path = "src/app/core.py"
+    path = PurePosixPath("src/app/core.py")
     codes = FrozenOrderedDict.of({
         "app.core.x_f__mutmut_1": 1,
         "app.core.x_f__mutmut_2": 0,
@@ -127,7 +128,11 @@ def test_an_untested_mutant_leaves_its_function_passing() -> None:
     })
     found = definition(path, "f")
     judged = judged_mutmut(
-        mutmut_run(FrozenOrderedDict.of({f"mutants/{path}.meta": meta(codes)})),
+        mutmut_run(
+            FrozenOrderedDict.of({
+                PurePosixPath(f"mutants/{path}.meta"): meta(codes)
+            })
+        ),
         definitions=(found,),
     )
     (score,) = judged
@@ -205,7 +210,7 @@ def test_a_function_result_names_each_of_its_mutants() -> None:
     assert FrozenList(
         function_results(
             codes,
-            definition=definition("src/app/core.py", "f"),
+            definition=definition(PurePosixPath("src/app/core.py"), "f"),
         )
     ) == (MutmutResult(key=KEY, status="survived"),)
 
@@ -213,16 +218,20 @@ def test_a_function_result_names_each_of_its_mutants() -> None:
 @pytest.mark.parametrize(
     ("path", "name", "prefix"),
     FrozenList((
-        ("src/app/core.py", "f", "app.core.x_f__mutmut_"),
-        ("app/core.py", "Box.put", "app.core.x\u01c1Box\u01c1put__mutmut_"),
-        ("src/app/__init__.py", "f", "app.x_f__mutmut_"),
-        ("src/app.v2/core.py", "f", "app.v2.core.x_f__mutmut_"),
-        ("tool.pyw", "f", "tool.x_f__mutmut_"),
-        ("src/app/core.py", "Outer.Inner.put", None),
+        (PurePosixPath("src/app/core.py"), "f", "app.core.x_f__mutmut_"),
+        (
+            PurePosixPath("app/core.py"),
+            "Box.put",
+            "app.core.x\u01c1Box\u01c1put__mutmut_",
+        ),
+        (PurePosixPath("src/app/__init__.py"), "f", "app.x_f__mutmut_"),
+        (PurePosixPath("src/app.v2/core.py"), "f", "app.v2.core.x_f__mutmut_"),
+        (PurePosixPath("tool.pyw"), "f", "tool.x_f__mutmut_"),
+        (PurePosixPath("src/app/core.py"), "Outer.Inner.put", None),
     )),
 )
 def test_a_functions_mutants_are_named_by_its_module_and_qualname(
-    path: str,
+    path: PurePosixPath,
     name: str,
     prefix: str | None,
 ) -> None:
@@ -234,11 +243,13 @@ def test_a_functions_mutants_are_named_by_its_module_and_qualname(
 
 
 def test_an_unchecked_mutant_fails_only_its_function() -> None:
-    path = "src/app/core.py"
+    path = PurePosixPath("src/app/core.py")
     codes = FrozenOrderedDict.of({
         f"app.core.x_f__mutmut_{n}": 1 for n in range(1, 10)
     }) | FrozenOrderedDict.of({"app.core.x_g__mutmut_1": None})
-    metadata = FrozenOrderedDict.of({f"mutants/{path}.meta": meta(codes)})
+    metadata = FrozenOrderedDict.of({
+        PurePosixPath(f"mutants/{path}.meta"): meta(codes)
+    })
     kept, unfinished = definition(path, "f"), definition(path, "g")
     judged = judged_mutmut(mutmut_run(metadata), definitions=(kept, unfinished))
     outcome = mutmut_outcome(judged)
@@ -247,7 +258,7 @@ def test_an_unchecked_mutant_fails_only_its_function() -> None:
         values.Finding(
             rule="mutation",
             message="app.core.x_g__mutmut_1: not checked",
-            path=PurePosixPath(path),
+            path=path,
             line=unfinished.first,
         ),
     )
@@ -255,9 +266,9 @@ def test_an_unchecked_mutant_fails_only_its_function() -> None:
 
 
 def test_a_function_without_mutants_passes() -> None:
-    path = "src/app/core.py"
+    path = PurePosixPath("src/app/core.py")
     metadata = FrozenOrderedDict.of({
-        f"mutants/{path}.meta": meta(
+        PurePosixPath(f"mutants/{path}.meta"): meta(
             FrozenOrderedDict.of({"app.core.x_g__mutmut_1": 0}),
         ),
     })
@@ -267,7 +278,7 @@ def test_a_function_without_mutants_passes() -> None:
 
 
 def test_match_arm_deletions_use_actual_replacement_and_source_order() -> None:
-    path = "src/app/core.py"
+    path = PurePosixPath("src/app/core.py")
     first = "app.core.x_f__mutmut_9"
     last = "app.core.x_f__mutmut_2"
     left = "match value:\n    case 0: return 0\n"

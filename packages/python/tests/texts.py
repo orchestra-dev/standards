@@ -1,12 +1,21 @@
 from functools import partial
 from typing import Final
 lazy from collections.abc import Iterable
-lazy from pathlib import PurePosixPath
+lazy from pathlib import Path, PurePath, PurePosixPath
 
 from checks.base import ast_grep
 from checks.base.modules import module_name
 from checks.languages.shared import standard_run, standard_wanted
 from checks.runtime import schemas
+from standards_python.languages import python
+from standards_python.languages.payloads import decode_pyproject
+from standards_python.languages.tool_reports import (
+    ruff_scanned,
+    ruff_violations,
+)
+from standards_python.rules import banned, dependencies, purity, tool_config
+from standards_python.rules.items import sources_items
+from standards_python.rules.pyproject import Pyproject, UvSource, load_pyproject
 from standards_testkit.helpers import ok
 from std.collections import (
     FrozenList,
@@ -18,16 +27,6 @@ lazy from checks.base.exceptions import Exceptions
 lazy from checks.base.values import Outcome
 lazy from checks.rules.repository.policy import Policy
 lazy from std.schema import Malformed
-
-from standards_python.languages import python
-from standards_python.languages.payloads import decode_pyproject
-from standards_python.languages.tool_reports import (
-    ruff_scanned,
-    ruff_violations,
-)
-from standards_python.rules import banned, dependencies, purity, tool_config
-from standards_python.rules.items import sources_items
-from standards_python.rules.pyproject import Pyproject, UvSource, load_pyproject
 
 DECODERS: Final = python.DECODERS
 known: Final = partial(schemas.known, DECODERS)
@@ -43,7 +42,7 @@ def loaded(text: str | None) -> Pyproject:
 
 def banned_run(
     report: str,
-    files: Iterable[str],
+    files: Iterable[PurePosixPath],
     exceptions: Exceptions,
     source: str = "",
 ) -> Outcome:
@@ -63,7 +62,7 @@ def banned_run(
 
 def purity_run(
     text: str | None,
-    sources: OrderedMapping[str, str],
+    sources: OrderedMapping[PurePosixPath, str],
     exceptions: Exceptions,
     trusted: Iterable[str] = (),
 ) -> Outcome:
@@ -77,8 +76,8 @@ def purity_run(
 
 def dependency_roots(
     text: str | None,
-    members: OrderedMapping[str, str],
-) -> FrozenList[str]:
+    members: OrderedMapping[str, PurePosixPath],
+) -> FrozenList[PurePosixPath]:
     return FrozenList(
         dependencies.dependency_roots(loaded(text), members=members)
     )
@@ -87,12 +86,12 @@ def dependency_roots(
 def inherited_sources(
     member: str,
     root: str,
-    folder: str,
+    folder: PurePosixPath,
 ) -> FrozenList[UvSource]:
     merged = dependencies.inherited(
         loaded(member),
         root=loaded(root),
-        folder=PurePosixPath(folder),
+        folder=folder,
     )
     return merged.tools.uv_sources
 
@@ -125,22 +124,28 @@ def trusted_modules(text: str | None) -> FrozenList[str]:
     return FrozenList(map(str, purity.trusted_modules(loaded(text))))
 
 
-def core_paths(text: str | None, paths: Iterable[str]) -> FrozenList[str]:
+def core_paths(
+    text: str | None, paths: Iterable[PurePosixPath]
+) -> FrozenList[PurePosixPath]:
     return FrozenList(purity.core_paths(loaded(text), paths=paths))
 
 
-def shell_paths(text: str | None, paths: Iterable[str]) -> FrozenList[str]:
+def shell_paths(
+    text: str | None, paths: Iterable[PurePosixPath]
+) -> FrozenList[PurePosixPath]:
     return FrozenList(purity.shell_paths(loaded(text), paths=paths))
 
 
-def effect_paths(text: str | None, paths: Iterable[str]) -> FrozenList[str]:
+def effect_paths(
+    text: str | None, paths: Iterable[PurePosixPath]
+) -> FrozenList[PurePosixPath]:
     return FrozenList(purity.effect_paths(loaded(text), paths=paths))
 
 
 def basedpyright_config(
-    path: str,
+    path: PurePath,
     text: str,
-    extra_paths: Iterable[str],
+    extra_paths: Iterable[PurePath],
 ) -> Result[str, Malformed]:
     return tool_config.basedpyright_config(
         path,
@@ -149,7 +154,7 @@ def basedpyright_config(
     )
 
 
-def ruff_run(files: str, report: str, cwd: str) -> tool_config.RuffRun:
+def ruff_run(files: str, report: str, cwd: Path) -> tool_config.RuffRun:
     return tool_config.RuffRun(
         scanned=FrozenList(ruff_scanned(files, root=cwd)),
         report=ruff_violations(report, root=cwd),
