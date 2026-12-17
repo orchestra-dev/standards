@@ -4,15 +4,6 @@ from pathlib import Path, PurePosixPath
 
 import pytest
 from librarian.shell.python_symbols import symbol_kinds
-from standards_testkit.helpers import ok
-from std.collections import (
-    FrozenList,
-    FrozenOrderedDict,
-    FrozenOrderedSet,
-    OrderedSequence,
-)
-lazy from checks.base.exceptions import RuleId
-
 from standards_python.languages.ruff_policy import (
     ApiPolicy,
     Probe,
@@ -26,6 +17,14 @@ from standards_python.languages.tool_reports import (
 from standards_python.rules import ruff_booleans
 from standards_python.rules.bool_rules import RecordForm, findings
 from standards_python.rules.catalog import BOOL_FIELD, BOOL_PARAMETER
+from standards_testkit.helpers import ok
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    FrozenOrderedSet,
+    OrderedSequence,
+)
+lazy from checks.base.exceptions import RuleId
 
 
 @pytest.mark.parametrize(
@@ -274,7 +273,7 @@ def test_ruff_keeps_ordinary_boolean_literals_on_a_line_with_a_std_payload(
         ),
     ))
 
-    decoded = ok(ruff_violations(report, root=str(tmp_path)))
+    decoded = ok(ruff_violations(report, root=tmp_path))
     remaining = policy_findings(
         decoded,
         policy=ApiPolicy(role=None, shell=FrozenOrderedSet()),
