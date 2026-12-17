@@ -555,8 +555,10 @@ def part_inputs(
 ) -> Steps[Input | None, str]:
     if not (part.test_env or part.test_file_variables or part.test_trees):
         return None
-    found = package_at(part, shell=shell)
-    package = yield from (Err(part.language) if found is None else Ok(found))
+    package = package_at(part, shell=shell)
+    if package is None:
+        unavailable = yield from Err[str, Input | None](part.language)
+        return unavailable
     run = started_run(
         package,
         part=part,
