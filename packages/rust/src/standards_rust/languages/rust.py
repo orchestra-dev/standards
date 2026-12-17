@@ -257,10 +257,8 @@ def tools(
 
 
 def existing(context: Context, *, names: Iterable[str]) -> str | None:
-    return next(
-        (name for name in names if (context.project / name).exists()),
-        None,
-    )
+    project: Path = context.project
+    return next((name for name in names if (project / name).exists()), None)
 
 
 def uninstalled(context: Context, *, program: str) -> Verdict:
@@ -624,7 +622,8 @@ def cored(
     libraries: Iterable[str],
     selected: OrderedSequence[str],
 ) -> Verdict:
-    checkout = sha256(context.project.resolve().as_posix().encode())
+    project: Path = context.project
+    checkout = sha256(project.resolve().as_posix().encode())
     folder = cache_root(context.environment) / "clippy" / checkout / "core"
     match configured(context, scope=ClippyScope.CORE, folder=folder):
         case Err(error):
@@ -1033,9 +1032,10 @@ def has_library(context: Context) -> bool:
 
 @do
 def mutation_options(context: Context) -> Steps[FrozenList[str], Malformed]:
-    if (context.project / ".cargo" / "mutants.toml").exists():
+    project: Path = context.project
+    if (project / ".cargo" / "mutants.toml").exists():
         return FrozenList()
-    source = yield from readable(context.project, path=MANIFEST)
+    source = yield from readable(project, path=MANIFEST)
     return cargo_commands.mutation_options(
         Path(context.standards, CONFIG, "mutants.toml").as_posix(),
         manifest=source,
