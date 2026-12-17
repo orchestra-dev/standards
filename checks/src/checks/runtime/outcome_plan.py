@@ -15,9 +15,8 @@ def clean_commit(shell: Shell, *, commit: str) -> bool:
             if repo.is_bare:
                 return False
             root: Path = top(repo)
-            if (
-                directory.resolve() != root.resolve()
-                or commit != resolved(directory, revision="HEAD")
+            if directory.resolve() != root.resolve() or commit != resolved(
+                directory, revision="HEAD"
             ):
                 return False
     status = git(
