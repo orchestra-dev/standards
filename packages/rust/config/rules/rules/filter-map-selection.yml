@@ -1,0 +1,17 @@
+id: filter-map-selection
+language: rust
+severity: warning
+message: "Use filter for the predicate and map for the selected value when the split preserves behavior."
+note: "then_some evaluates its argument even for rejected items. Check side effects, moves and borrowing before splitting."
+metadata:
+  topic: control-flow
+rule:
+  pattern: $ITER.filter_map($CLOSURE)
+constraints:
+  CLOSURE:
+    kind: closure_expression
+    has:
+      field: body
+      any:
+        - pattern: $PRED.then(|| $VALUE)
+        - pattern: $PRED.then_some($VALUE)

@@ -1,0 +1,9 @@
+id: filter-map-selection
+invalid:
+  - 'fn f() { devices.filter_map(|d| d.enabled.then(|| d.id)); }'
+  - 'fn f() { pairs.filter_map(move |(k, v)| keep(k).then_some(v)); }'
+valid:
+  - 'fn f() { devices.filter(|d| d.enabled).map(|d| d.id); }'
+  - 'fn f() { lines.filter_map(|line| line.parse::<u16>().ok()); }'
+  - 'fn f() { devices.filter_map(|d| lookup(d.enabled.then_some(d.id))); }'
+  - 'fn f() { devices.filter_map(lookup); }'
