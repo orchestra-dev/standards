@@ -1,0 +1,9 @@
+id: bounded-value-recheck
+invalid:
+  - "type Number = Bounded<u8, 0, 7>; fn wrap(n: Number) -> Option<Wrapper> { Number::new(n.get()).map(Wrapper) }"
+  - 'type Number = Bounded<u8, 0, 7>; fn copy(n: Number) -> Option<Number> { Number::new(n.get()) }'
+valid:
+  - 'type Small = Bounded<u8, 0, 7>; type Large = Bounded<u8, 0, 15>; fn narrow(n: Large) -> Option<Small> { Small::new(n.get()) }'
+  - 'type Number = Bounded<u8, 0, 7>; fn next(n: Number) -> Option<Number> { Number::new(n.get() + 1) }'
+  - 'fn refresh(n: Handle) -> Option<Handle> { Handle::new(n.get()) }'
+  - 'type Number = Bounded<u8, 0, 7>; fn decode(n: Number) -> Option<Number> { let n = raw_input(); Number::new(n.get()) }'

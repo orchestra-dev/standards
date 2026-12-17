@@ -1,0 +1,8 @@
+id: integer-wrapper-range
+invalid:
+  - 'struct ColourSet(u8); impl ColourSet { pub const fn new(n: u8) -> Option<Self> { if n < COLOUR_SETS { Some(Self(n)) } else { None } } }'
+  - 'impl Energy { fn new(n: u16) -> Option<Self> { if n <= 32767 { Some(Self(n)) } else { None } } } struct Energy(u16);'
+valid:
+  - 'struct ColourSet(Range); impl ColourSet { fn new(n: u8) -> Option<Self> { Range::new(n).map(Self) } }'
+  - 'struct Energy(u16); impl Energy { fn new(n: u16) -> Option<Self> { if n <= limit() { Some(Self(n)) } else { None } } }'
+  - 'struct Energy(u16); impl Energy { fn new(n: u16) -> Option<Self> { if n <= 7 { Some(Self(n + 1)) } else { None } } }'
