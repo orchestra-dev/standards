@@ -1,0 +1,58 @@
+id: integer-wrapper-range
+language: rust
+severity: error
+message: "this wrapper stores a raw integer and enforces its fixed range in the constructor"
+note: "store a type that represents the allowed interval. Use an alias if the range is the whole identity, or wrap the bounded value when the quantity has its own identity."
+metadata:
+  topic: types
+utils:
+  declaration:
+    kind: struct_item
+    all:
+      - has: { field: name, pattern: $WRAPPER }
+      - has:
+          field: body
+          kind: ordered_field_declaration_list
+          has: { kind: primitive_type, pattern: $INTEGER }
+rule:
+  kind: if_expression
+  all:
+    - any:
+        - pattern:
+            selector: if_expression
+            context: 'if $N < $LIMIT { Some(Self($N)) } else { None }'
+        - pattern:
+            selector: if_expression
+            context: 'if $N <= $LIMIT { Some(Self($N)) } else { None }'
+        - pattern:
+            selector: if_expression
+            context: 'if $N > $LIMIT { Some(Self($N)) } else { None }'
+        - pattern:
+            selector: if_expression
+            context: 'if $N >= $LIMIT { Some(Self($N)) } else { None }'
+    - inside:
+        kind: expression_statement
+        inside:
+          kind: block
+          not: { has: { nthChild: 2 } }
+          inside:
+            kind: function_item
+            all:
+              - has: { field: name, regex: ^new$ }
+              - has: { field: parameters, not: { has: { nthChild: 2 } }, has: { kind: parameter, all: [{ has: { field: pattern, pattern: $N } }, { has: { field: type, pattern: $INTEGER } }] } }
+              - inside:
+                  kind: declaration_list
+                  inside:
+                    kind: impl_item
+                    all:
+                      - has: { field: type, pattern: $WRAPPER }
+                      - any:
+                          - follows: { matches: declaration, stopBy: end }
+                          - precedes: { matches: declaration, stopBy: end }
+constraints:
+  INTEGER: { regex: '^(u|i)(8|16|32|64|128|size)$' }
+  LIMIT:
+    any:
+      - kind: integer_literal
+      - kind: identifier
+        regex: '^[A-Z][A-Z0-9_]*$'

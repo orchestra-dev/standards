@@ -1,0 +1,30 @@
+id: bounded-value-recheck
+language: rust
+severity: error
+message: "this constructor rechecks the bounded value its parameter already holds"
+note: "pass the bounded value directly. Validate when converting a raw number or narrowing to a different range."
+metadata:
+  topic: types
+rule:
+  any:
+    - pattern: '$RANGE::new($N.get())'
+    - pattern: '$RANGE::new($N.get()).map($WRAP)'
+  inside:
+    kind: block
+    not: { has: { nthChild: 2 } }
+    inside:
+      kind: function_item
+      all:
+        - has: { field: parameters, has: { kind: parameter, all: [{ has: { field: pattern, pattern: $N } }, { has: { field: type, pattern: $RANGE } }] } }
+        - any:
+            - follows: { matches: bounded-alias, stopBy: end }
+            - precedes: { matches: bounded-alias, stopBy: end }
+utils:
+  bounded-alias:
+    kind: type_item
+    all:
+      - has: { field: name, pattern: $RANGE }
+      - has:
+          field: type
+          kind: generic_type
+          has: { field: type, regex: '(^|::)Bounded$' }
