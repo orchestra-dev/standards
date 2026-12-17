@@ -1,7 +1,7 @@
 import os
 import sys
 from os import defpath
-from pathlib import Path, PurePosixPath
+from pathlib import Path
 from typing import Final
 lazy from collections.abc import Callable, Iterator
 
@@ -80,11 +80,11 @@ def context(
         ),
     )
     return Context(
-        project=str(project),
-        standards=str(STANDARDS),
+        project=project,
+        standards=STANDARDS,
         pins=PINS,
-        snapshot=worktree(str(project)),
-        logs=str(kept),
+        snapshot=worktree(project),
+        logs=kept,
         tools=tools,
         environment=FrozenOrderedDict(environment.items()),
         languages=LANGUAGES,
@@ -104,7 +104,7 @@ def shell[L: Loader](
         return 0.0
 
     return Shell(
-        folder=str(folder),
+        folder=folder,
         environment=temp | FrozenOrderedDict.of(environment),
         tools=tools,
         home=STANDARDS,
@@ -118,7 +118,8 @@ def shell[L: Loader](
 
 
 def log(given: Context, *, check: str) -> str:
-    return Path(given.logs, f"{check}.log").read_text(encoding="utf-8")
+    output: Path = given.logs / f"{check}.log"
+    return output.read_text(encoding="utf-8")
 
 
 def recorded(project: Path, *, name: str) -> FrozenList[str]:
@@ -163,11 +164,11 @@ def reported_findings(
     return (
         f"{found.path}:{found.line}: {found.rule}"
         for found in verdict.findings
-        if found.rule in rules or found.path == PurePosixPath(EXCEPTIONS)
+        if found.rule in rules or found.path == EXCEPTIONS
     )
 
 
 def committed(folder: Path, *, files: OrderedMapping[str, str]) -> str:
     _ = tracked_project(folder, files=files)
     _ = git(GIT, "commit", "-q", "-m", "fixture", directory=str(folder))
-    return resolved(str(folder), revision="HEAD") or ""
+    return resolved(folder, revision="HEAD") or ""

@@ -75,28 +75,35 @@ def chain_value(node: expr, *, kinds: SymbolKinds) -> bool:
 
 
 def receiver_types(node: AST) -> Iterator[tuple[Location, expr]]:
-    if isinstance(node, FunctionDef | AsyncFunctionDef):
-        if node.returns is not None:
-            yield location(node), node.returns
-        yield from (
-            ((argument.lineno, argument.col_offset), argument.annotation)
-            for argument in parameters(node.args)
-            if argument.annotation is not None
-        )
-    elif isinstance(node, AnnAssign) and isinstance(node.target, Name):
-        yield location(node.target), node.annotation
+    match node:
+        case FunctionDef() | AsyncFunctionDef():
+            if node.returns is not None:
+                yield location(node), node.returns
+            yield from (
+                ((argument.lineno, argument.col_offset), argument.annotation)
+                for argument in parameters(node.args)
+                if argument.annotation is not None
+            )
+        case AnnAssign(target=Name() as target):
+            yield location(target), node.annotation
+        case _:
+            pass
 
 
 def receiver_values(node: AST) -> Iterator[tuple[Location, expr]]:
-    if isinstance(node, AnnAssign) and node.value is not None:
-        if isinstance(node.target, Name):
-            yield location(node.target), node.value
-    elif isinstance(node, Assign):
-        yield from (
-            (location(target), node.value)
-            for target in node.targets
-            if isinstance(target, Name)
-        )
+    match node:
+        case AnnAssign(target=Name() as target, value=value) if (
+            value is not None
+        ):
+            yield location(target), value
+        case Assign():
+            yield from (
+                (location(target), node.value)
+                for target in node.targets
+                if isinstance(target, Name)
+            )
+        case _:
+            pass
 
 
 def chain_annotation(annotation: expr, *, kinds: SymbolKinds) -> bool:
@@ -119,10 +126,14 @@ def chain_declarations(
             for place, annotation in receiver_types(node)
             if chain_annotation(annotation, kinds=kinds)
         )
-        if isinstance(node, FunctionDef | AsyncFunctionDef) and any(
-            chain_decorator(item, kinds=kinds) for item in node.decorator_list
-        ):
-            yield location(node)
+        match node:
+            case FunctionDef() | AsyncFunctionDef() if any(
+                chain_decorator(item, kinds=kinds)
+                for item in node.decorator_list
+            ):
+                yield location(node)
+            case _:
+                pass
 
 
 @final

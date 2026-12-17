@@ -1,4 +1,5 @@
 from enum import Enum, auto
+from pathlib import PurePosixPath
 
 import pytest
 from checks.base.comments import Comment
@@ -9,8 +10,8 @@ from standards_python.rules.drift import PYTHON
 from standards_python.rules.policy import parse
 
 
-def found(file: str, text: str) -> FrozenList[Comment]:
-    return parse(file, text=text).comments
+def found(file: PurePosixPath, text: str) -> FrozenList[Comment]:
+    return parse(file.as_posix(), text=text).comments
 
 
 class FileKind(Enum):
@@ -21,12 +22,12 @@ class FileKind(Enum):
 @pytest.mark.parametrize(
     ("file", "kind"),
     FrozenList((
-        ("a.py", FileKind.SOURCE),
-        ("a.pyw", FileKind.SOURCE),
-        ("a.pyi", FileKind.OTHER),
+        (PurePosixPath("a.py"), FileKind.SOURCE),
+        (PurePosixPath("a.pyw"), FileKind.SOURCE),
+        (PurePosixPath("a.pyi"), FileKind.OTHER),
     )),
 )
-def test_is_source(file: str, *, kind: FileKind) -> None:
+def test_is_source(file: PurePosixPath, *, kind: FileKind) -> None:
     assert is_source(PYTHON, file=file) is (kind is FileKind.SOURCE)
 
 
@@ -42,7 +43,7 @@ def test_python_comments_and_docstrings() -> None:
         '        "not a docstring"\n'
         "# last\n"
     )
-    assert found("a.py", text) == (
+    assert found(PurePosixPath("a.py"), text) == (
         Comment(line=1, kind="docstring", text='"""Module."""'),
         Comment(line=2, kind="line", text="# a comment"),
         Comment(line=4, kind="docstring", text="'''Class.'''"),
@@ -52,18 +53,18 @@ def test_python_comments_and_docstrings() -> None:
 
 
 def test_python_that_does_not_parse_has_no_docstrings() -> None:
-    assert found("a.py", '"""Doc."""\nx = = 1\ny = 2  # c\n') == (
-        Comment(line=3, kind="line", text="# c"),
-    )
+    assert found(
+        PurePosixPath("a.py"), '"""Doc."""\nx = = 1\ny = 2  # c\n'
+    ) == (Comment(line=3, kind="line", text="# c"),)
 
 
 def test_a_python_shebang_is_no_comment() -> None:
-    assert found("a.py", "#!/usr/bin/env python\nx = 1  # c\n") == (
-        Comment(line=2, kind="line", text="# c"),
-    )
+    assert found(
+        PurePosixPath("a.py"), "#!/usr/bin/env python\nx = 1  # c\n"
+    ) == (Comment(line=2, kind="line", text="# c"),)
 
 
 def test_a_python_docstring_keeps_all_its_lines() -> None:
-    assert found("a.py", '"""Doc.\n\nMore."""\n') == (
+    assert found(PurePosixPath("a.py"), '"""Doc.\n\nMore."""\n') == (
         Comment(line=1, kind="docstring", text='"""Doc.\n\nMore."""'),
     )

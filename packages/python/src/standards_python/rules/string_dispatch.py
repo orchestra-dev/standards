@@ -233,12 +233,15 @@ def findings(
     tree: Module, *, kinds: SymbolKinds, enum_keys: ReadEnumKeys
 ) -> Iterator[Finding]:
     for node in walk(tree):
-        if isinstance(node, Match) and table_dispatch(
-            node, kinds=kinds, enum_keys=enum_keys
-        ):
-            yield guided_finding(
-                node,
-                rule=MATCH_STRING_DISPATCH,
-                message="A string match selects distinct handlers and forwards the same arguments",
-                guide=GUIDE,
-            )
+        match node:
+            case Match() if table_dispatch(
+                node, kinds=kinds, enum_keys=enum_keys
+            ):
+                yield guided_finding(
+                    node,
+                    rule=MATCH_STRING_DISPATCH,
+                    message="A string match selects distinct handlers and forwards the same arguments",
+                    guide=GUIDE,
+                )
+            case _:
+                pass

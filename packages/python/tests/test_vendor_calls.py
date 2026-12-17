@@ -1,3 +1,4 @@
+from pathlib import PurePosixPath
 from typing import Final
 
 import pytest
@@ -25,14 +26,14 @@ layers = ["shell", "core"]
 [tool.uv.sources]
 app-runtime = { path = "../runtime" }
 """
-SHELL: Final = "src/app/shell/example.py"
-CORE: Final = "src/app/core/example.py"
+SHELL: Final = PurePosixPath("src/app/shell/example.py")
+CORE: Final = PurePosixPath("src/app/core/example.py")
 
 
 def reported(
     code: str,
     *,
-    path: str = SHELL,
+    path: PurePosixPath = SHELL,
     exceptions: str = "",
 ) -> OrderedSequence[int | None]:
     outcome = run(
@@ -157,14 +158,14 @@ def test_a_vendor_call_in_the_core_is_left_to_purity() -> None:
 def test_a_vendor_call_in_test_support_is_left_to_the_tests() -> None:
     assert not reported(
         "from hypothesis import settings\nsettings.load_profile('fast')\n",
-        path="src/app/shell/conftest.py",
+        path=PurePosixPath("src/app/shell/conftest.py"),
     )
 
 
 def test_a_reviewed_boundary_is_excepted_by_its_path() -> None:
     assert not reported(
         guarded("return vendor.read()"),
-        exceptions=entry(SHELL, rule="guarded-vendor-calls"),
+        exceptions=entry(SHELL.as_posix(), rule="guarded-vendor-calls"),
     )
 
 

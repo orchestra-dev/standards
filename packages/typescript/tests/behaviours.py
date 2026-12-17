@@ -73,11 +73,13 @@ def piped(manifest: str) -> FrozenOrderedDict[str, str]:
     })
 
 
-def binary_exception(path: str, binaries: str) -> FrozenOrderedDict[str, str]:
+def binary_exception(
+    pattern: str, binaries: str
+) -> FrozenOrderedDict[str, str]:
     return FrozenOrderedDict.of({
         "exceptions.toml": (
             "[[exception]]\n"
-            f'path = "{path}"\n'
+            f'path = "{pattern}"\n'
             'rule = "unused"\n'
             'reason = "a Rust tool installed outside npm"\n'
             f"binaries = {binaries}\n"
@@ -668,9 +670,9 @@ def behaviour(
     )
 
 
-def exception(path: str, rule: str) -> FrozenOrderedDict[str, str]:
+def exception(pattern: str, rule: str) -> FrozenOrderedDict[str, str]:
     return FrozenOrderedDict.of({
-        "exceptions.toml": entry(path, rule=rule, reason="a fixture"),
+        "exceptions.toml": entry(pattern, rule=rule, reason="a fixture"),
     })
 
 

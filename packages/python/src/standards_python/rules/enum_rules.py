@@ -146,12 +146,15 @@ def member_collection(
     assignments: Assignments,
     path: PurePath,
 ) -> bool:
-    if isinstance(node, Name):
-        fact = kinds.resolve(node)
-        if fact is None or fact.file != path:
-            return False
-        value = assignments.get((fact.line, fact.column))
-        return value is not None and aggregate_members(value, kinds=kinds)
+    match node:
+        case Name():
+            fact = kinds.resolve(node)
+            if fact is None or fact.file != path:
+                return False
+            value = assignments.get((fact.line, fact.column))
+            return value is not None and aggregate_members(value, kinds=kinds)
+        case _:
+            pass
     return isinstance(node, Tuple | Set | List) and aggregate_members(
         node, kinds=kinds
     )
@@ -291,22 +294,26 @@ def findings(
 ) -> Iterator[Finding]:
     assignments = module_assignments(tree)
     for node in walk(tree):
-        if isinstance(node, ClassDef) and discriminator(node, kinds=kinds):
-            yield guided_finding(
-                node,
-                rule=RECORD_TAGGED_UNION_DISCRIMINATOR,
-                message=DISCRIMINATOR,
-                guide=DISCRIMINATOR_GUIDANCE,
-            )
-        elif (
-            isinstance(node, Compare)
-            and compare_dispatch(
+        match node:
+            case ClassDef() if discriminator(node, kinds=kinds):
+                yield guided_finding(
+                    node,
+                    rule=RECORD_TAGGED_UNION_DISCRIMINATOR,
+                    message=DISCRIMINATOR,
+                    guide=DISCRIMINATOR_GUIDANCE,
+                )
+                continue
+            case Compare() if compare_dispatch(
                 node, kinds=kinds, assignments=assignments, path=path
-            )
-        ) or (isinstance(node, Match) and match_dispatch(node, kinds=kinds)):
-            yield guided_finding(
-                node,
-                rule=DISPATCH_ON_A_KIND_FIELD,
-                message=DISPATCH,
-                guide=DISPATCH_GUIDANCE,
-            )
+            ):
+                pass
+            case Match() if match_dispatch(node, kinds=kinds):
+                pass
+            case _:
+                continue
+        yield guided_finding(
+            node,
+            rule=DISPATCH_ON_A_KIND_FIELD,
+            message=DISPATCH,
+            guide=DISPATCH_GUIDANCE,
+        )

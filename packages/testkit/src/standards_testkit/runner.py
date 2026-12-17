@@ -27,7 +27,7 @@ lazy from checks.plan.tools import Tool
 lazy from checks.runtime.package import Pinned, Project
 lazy from std.schema import Malformed
 
-from standards_testkit.fakes import Told, chosen, edited, installed, path_of
+from standards_testkit.fakes import Told, chosen, edited, installed
 from standards_testkit.helpers import NO_ENVIRONMENT, PINS, decode_json
 from standards_testkit.worktrees import held, track
 
@@ -71,8 +71,8 @@ def write(path: Path, *, text: str) -> None:
     track(path)
 
 
-def read(path: Path | str | None) -> str:
-    return Path(path_of(path)).read_text(encoding="utf-8")
+def read(path: Path) -> str:
+    return path.read_text(encoding="utf-8")
 
 
 def appended(text: str, *, path: Path) -> None:
@@ -86,7 +86,7 @@ def fake_run(invocation: Invocation, *, logs: Path) -> Finished:
     extra = invocation.env.get("EXTRA", "")
     appended(f"{program}\n", path=logs / "calls")
     for path in edited(invocation.argv):
-        appended("# edited\n", path=Path(invocation.cwd, path))
+        appended("# edited\n", path=Path(invocation.cwd) / path)
     printed = f"{' '.join(invocation.argv)}\n{first}\n{extra}\n"
     return Finished(status=int(program == "fail"), stdout=printed.encode())
 
@@ -166,10 +166,10 @@ def started(
     return Run(
         package=packaged(fake),
         selection=chosen(selection),
-        project=str(work / "project"),
-        home=str(work / "home"),
+        project=work / "project",
+        home=work / "home",
         pins=PINS,
-        logs=str(work / "logs"),
+        logs=work / "logs",
         tools=fake_tools(work / "logs"),
         environment=FrozenOrderedDict.of({
             "PATH": "/usr/bin",
@@ -242,10 +242,11 @@ OUTCOMES: Final = "refs/notes/librarian-outcomes"
 def texts(tree: pygit2.Tree) -> Iterator[str]:
     def walk_texts(folder: pygit2.Tree) -> Iterator[str]:
         for entry in folder:
-            if isinstance(entry, pygit2.Tree):
-                yield from walk_texts(entry)
-            else:
-                yield entry.peel(pygit2.Blob).data.decode()
+            match entry:
+                case pygit2.Tree():
+                    yield from walk_texts(entry)
+                case _:
+                    yield entry.peel(pygit2.Blob).data.decode()
 
     return iter(FrozenList(walk_texts(tree)))
 

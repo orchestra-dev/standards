@@ -1,6 +1,6 @@
 from dataclasses import replace
 from functools import partial
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import Final
 
 import pygit2
@@ -15,7 +15,7 @@ from std.schema import Malformed
 
 from checks.base.git_index import listed, project_ignored
 from checks.base.values import Failed, Outcome, Passed, Reason, Skipped, Verdict
-from checks.languages.judging import checkers_of
+from checks.languages.judging import checkers_of, readable_texts
 from checks.languages.shared import (
     accepted,
     cased,
@@ -29,11 +29,10 @@ from checks.plan.declaration import (
     Context,
     Finished,
     Invocation,
-    UnreadableError,
     Whole,
 )
 from checks.plan.parts import UNFIT_SPECS
-from checks.plan.units import PART
+from checks.plan.units import PART, ProjectedPart
 from checks.plan.verdicts import NOT_STARTED
 from checks.runtime.git import worktree
 lazy from checks.plan.declaration import Check
@@ -58,6 +57,16 @@ RULES_CONFIG: Final = "ruleDirs:\n  - rules\ntestConfigs:\n  - testDir: tests\n"
 @pytest.fixture
 def root(tmp_path: Path) -> Path:
     return repository(tmp_path)
+
+
+def test_readable_texts_keeps_relative_path_keys(tmp_path: Path) -> None:
+    guide = PurePosixPath("docs") / "guide.md"
+    (tmp_path / guide.parent).mkdir()
+    _ = (tmp_path / guide).write_bytes(b"hello\r\n")
+    result = readable_texts(
+        tmp_path, paths=(guide, PurePosixPath("absent.md"), guide)
+    )
+    assert ok(result) == FrozenOrderedDict.of({guide: "hello\n"})
 
 
 def unpoliced(_context: Context) -> Verdict:
@@ -123,11 +132,11 @@ def test_the_glob_filter_lists_project_paths_as_a_case_pattern_does(
             ".github/workflows/outside.yml": "",
         }),
     )
-    taken = worktree(str(root / "part"))
+    taken = worktree(root / "part")
     globs = (".github/workflows/*.yml", ".github/workflows/*.yaml")
     assert listed(taken, globs=globs) == (
-        ".github/workflows/ci.yml",
-        ".github/workflows/deep/release.yaml",
+        PurePosixPath(".github/workflows/ci.yml"),
+        PurePosixPath(".github/workflows/deep/release.yaml"),
     )
     assert listed(taken, globs=()) == ()
     assert listed(NO_REPOSITORY, globs=globs) == ()
@@ -146,8 +155,8 @@ def test_the_ignored_files_of_a_project_are_named_from_its_folder(
     )
     tracked(root)
     write(root, files=FrozenOrderedDict.of({".gitignore": "*.log\n"}))
-    whole = ok(worktree(str(root)))
-    part = ok(worktree(str(root / "part")))
+    whole = ok(worktree(root))
+    part = ok(worktree(root / "part"))
     assert FrozenList(project_ignored(whole)) == (
         "other/kept.log",
         "part/kept.log",
@@ -205,7 +214,7 @@ def test_workflows_runs_the_pinned_actionlint_over_the_workflows(
     assert ran(workflow(given), given=given) == Verdict(status=Passed())
     actionlint = PINS.ACTIONLINT
     shellcheck = PINS.SHELLCHECK
-    config = Path(given.logs, "actionlint.yaml")
+    config = given.logs / "actionlint.yaml"
     assert not config.read_bytes()
     linted = (
         f"-q --from actionlint-py=={actionlint} --with"
@@ -263,9 +272,12 @@ def test_workflows_fails_when_actionlint_fails_without_findings(
 
 def test_workflows_reports_invalid_actionlint_output(uvx: Path) -> None:
     given = linting(uvx, "not json\n")
-    assert ran(workflow(given), given=given) == Verdict(status=Failed())
+    result = ran(workflow(given), given=given)
+    assert isinstance(result.status, Failed)
+    assert result.status.reason is not None
+    assert "Invalid JSON" in result.status.reason.text
     *_, last = log(given, check="workflows").splitlines()
-    assert last.startswith("workflows: ")
+    assert last == f"workflows: {result.status.reason.text}"
 
 
 def test_workflows_fails_naming_the_tool_it_could_not_fetch(uvx: Path) -> None:
@@ -396,6 +408,25 @@ def test_glossary_reports_a_term_the_glossary_avoids(root: Path) -> None:
         status=Passed(),
     )
     assert log(given, check="doc-links") == PASSED
+
+
+def test_unreadable_document_has_no_digest_and_fails_the_check(
+    root: Path,
+) -> None:
+    _ = (root / "README.md").write_bytes(b"# \xff\n")
+    tracked(root)
+    given = context(root)
+    check = repository_check("doc-links", given)
+    grain = check.units.grain
+    assert isinstance(grain, ProjectedPart)
+    assert grain.digest() is None
+    result = ran(check, given=given)
+    assert isinstance(result.status, Failed)
+    assert result.status.reason is not None
+    assert result.status.reason.text.startswith("README.md is not UTF-8: ")
+    assert log(given, check="doc-links") == (
+        f"doc-links: {result.status.reason.text}\n"
+    )
 
 
 def test_the_document_and_mode_checks_name_why_they_need_a_git_worktree(
@@ -553,11 +584,13 @@ def test_mode_reports_exceptions_that_are_not_utf8(root: Path) -> None:
     _ = (root / "exceptions.toml").write_bytes(b"# \xe9\n")
     tracked(root)
     given = context(root / "part")
-    with pytest.raises(
-        UnreadableError,
-        match=r"^exceptions\.toml is not UTF-8: ",
-    ):
-        _ = ran(repository_check("mode", given), given=given)
+    result = ran(repository_check("mode", given), given=given)
+    assert isinstance(result.status, Failed)
+    assert result.status.reason is not None
+    assert result.status.reason.text.startswith(
+        "exceptions.toml is not UTF-8: "
+    )
+    assert log(given, check="mode") == f"mode: {result.status.reason.text}\n"
 
 
 def test_duplication_runs_over_the_whole_project(root: Path) -> None:
@@ -602,11 +635,11 @@ def test_accepted_passes_a_clean_outcome_and_tells_a_failed_one(
     tmp_path: Path,
 ) -> None:
     given = Context(
-        project=str(tmp_path),
-        standards=str(STANDARDS),
+        project=tmp_path,
+        standards=STANDARDS,
         pins=PINS,
         snapshot=NO_REPOSITORY,
-        logs=str(tmp_path),
+        logs=tmp_path,
     )
     clean = Outcome(
         lines=FrozenList(("ok",)),
@@ -633,11 +666,11 @@ def test_a_malformed_record_fails_the_check_with_its_message(
     tmp_path: Path,
 ) -> None:
     given = Context(
-        project=str(tmp_path),
-        standards=str(STANDARDS),
+        project=tmp_path,
+        standards=STANDARDS,
         pins=PINS,
         snapshot=NO_REPOSITORY,
-        logs=str(tmp_path),
+        logs=tmp_path,
     )
 
     def malformed() -> Err[Malformed]:
@@ -647,7 +680,7 @@ def test_a_malformed_record_fails_the_check_with_its_message(
         given,
         check="lint",
         judge=malformed,
-    ) == Verdict(status=Failed())
+    ) == Verdict(status=Failed(reason=Reason(text="a.json: bad")))
     assert log(given, check="lint") == "lint: a.json: bad\n"
 
 
@@ -907,16 +940,20 @@ def test_parts_fails_on_a_part_it_cannot_read(root: Path) -> None:
     _ = ran(repository_check("parts", unfit), given=unfit)
     (first, *_) = log(unfit, check="parts").splitlines()
     assert first == UNFIT_SPECS
+
+
+def test_parts_reports_exceptions_that_are_not_utf8(root: Path) -> None:
     write(root, files=FrozenOrderedDict.of({"checks.toml": PARTS}))
     _ = (root / "exceptions.toml").write_bytes(b"\xff")
     tracked(root)
-    (root.parent / "broken").mkdir()
-    broken = context(root, logs=root.parent / "broken")
-    with pytest.raises(
-        UnreadableError,
-        match=r"^exceptions\.toml is not UTF-8",
-    ):
-        _ = ran(repository_check("parts", broken), given=broken)
+    broken = context(root)
+    result = ran(repository_check("parts", broken), given=broken)
+    assert isinstance(result.status, Failed)
+    assert result.status.reason is not None
+    assert result.status.reason.text.startswith(
+        "exceptions.toml is not UTF-8: "
+    )
+    assert log(broken, check="parts") == f"parts: {result.status.reason.text}\n"
 
 
 def test_parts_names_why_it_needs_a_git_worktree(root: Path) -> None:
@@ -956,7 +993,7 @@ def test_rule_cases_test_the_selected_rules_of_each_config(root: Path) -> None:
         status=Failed(),
         passed=FrozenList(("a/rules/w.yml", "a/rules/x.y.yml")),
     )
-    _ = (Path(given.logs) / "rule-cases.log").unlink()
+    _ = (given.logs / "rule-cases.log").unlink()
     chosen = ("a/rules/x.y.yml", "a/rules/w.yml", "b/rules/z.yml", "gone.yml")
     assert cased(given, selected=FrozenList(chosen)) == Verdict(
         status=Failed(),

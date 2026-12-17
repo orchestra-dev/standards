@@ -277,8 +277,12 @@ class Warmup(Enum):
 
 def warmed(folder: Path, *, prepare: Warmup = Warmup.INDEX) -> None:
     keys = Keys.at(folder)
-    if prepare is Warmup.REACHABILITY and isinstance(keys, Keys):
-        _ = declared_reads.Reach(keys.session)
+    if prepare is Warmup.REACHABILITY:
+        match keys:
+            case Keys():
+                _ = declared_reads.Reach(keys.session)
+            case _:
+                pass
 
 
 def part_at(project: Path, *, root: Path) -> Part | InvalidPath:
@@ -381,7 +385,7 @@ def tracked(tree: FileTree, *, path: RepoPath) -> File | None:
 def wanted_in(path: RepoPath, *, part: Part, wanted: Wanted) -> bool:
     depth = len(part.path.parts)
     return path.parts[:depth] == part.path.parts and wanted(
-        SEPARATOR.join(path.parts[depth:]),
+        PurePosixPath().joinpath(*path.parts[depth:]),
     )
 
 
@@ -480,11 +484,13 @@ def rules_of(
     checking: Checking, *, keys: Keys
 ) -> FrozenList[RuleEntry] | Unknown:
     tool = RuleTool(id=RuleId(checking.units.tool or checking.check))
-    if (
-        isinstance(checking.standards_source, ExternalStandards)
-        or not checking.checkers
-    ):
-        return FrozenList((tool,))
+    match checking.standards_source:
+        case ExternalStandards():
+            return FrozenList((tool,))
+        case _ if not checking.checkers:
+            return FrozenList((tool,))
+        case _:
+            pass
     found = FrozenList(
         (checker, checker_symbol(checker, keys=keys))
         for checker in checking.checkers
@@ -834,17 +840,17 @@ def grown(
                 growing=growing,
                 files=files_of(grain, checking=checking, growing=growing),
             )
-        case _:
-            pass
-    match grain:
         case ProjectedPart() as projected:
             inputs = projected
         case PerPart() if grain.paths or grain.reads:
             inputs = command_inputs(checking, grain=grain, growing=growing)
         case _:
             inputs = None
-    if isinstance(inputs, Unnamed):
-        return inputs
+    match inputs:
+        case Unnamed():
+            return inputs
+        case _:
+            pass
     match checks_of(checking, reach=reach_of(grain), keys=keys, part=part):
         case Unknown() as unknown:
             return unknown
@@ -963,16 +969,19 @@ def projected_key(unit: Unit, *, digest: Key, keys: Keys) -> Key | None:
 def command_keys(
     grown: Grown, *, inputs: Union | ProjectedPart, keys: Keys
 ) -> OrderedMapping[Unit, Key]:
-    if isinstance(inputs, ProjectedPart):
-        digest = inputs.digest()
-        if digest is None:
-            return FrozenOrderedDict()
-        return FrozenOrderedDict(
-            (unit, key)
-            for unit in units_of((grown,))
-            if (key := projected_key(unit, digest=digest, keys=keys))
-            is not None
-        )
+    match inputs:
+        case ProjectedPart():
+            digest = inputs.digest()
+            if digest is None:
+                return FrozenOrderedDict()
+            return FrozenOrderedDict(
+                (unit, key)
+                for unit in units_of((grown,))
+                if (key := projected_key(unit, digest=digest, keys=keys))
+                is not None
+            )
+        case _:
+            pass
     snapshot = keys.session
     if (
         unparsed_in(
@@ -1135,7 +1144,7 @@ def recalled(finding: Finding, *, part: Part) -> values.Finding:
     return values.Finding(
         rule=finding.rule,
         message=finding.message,
-        path=PurePosixPath(*inside) if inside else None,
+        path=PurePosixPath().joinpath(*inside) if inside else None,
         line=finding.span.start.line if finding.span is not None else None,
     )
 

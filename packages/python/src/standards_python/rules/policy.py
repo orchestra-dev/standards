@@ -35,7 +35,6 @@ lazy from std.collections import OrderedMapping, OrderedSequence
 from standards_python.rules import untyped_adapters
 from standards_python.rules.items import parsed_module
 
-DOCUMENTED: Final = (Module, ClassDef, FunctionDef, AsyncFunctionDef)
 MARKERS: Final = FrozenOrderedDict.of({
     r"noqa\b": "ruff",
     r"ruff\s*:": "ruff",
@@ -67,8 +66,13 @@ def python_syntax(text: str) -> Module | None:
 def python_docstrings(text: str, *, tree: Module) -> Iterator[Comment]:
     lines = text.splitlines()
     for node in walk(tree):
-        if not isinstance(node, DOCUMENTED) or not node.body:
-            continue
+        match node:
+            case Module() | ClassDef() | FunctionDef() | AsyncFunctionDef() if (
+                node.body
+            ):
+                pass
+            case _:
+                continue
         match next(iter(node.body)):
             case Expr(value=Constant(value=str())) as first:
                 start, end = (
@@ -187,10 +191,16 @@ def python_match(call: Call) -> bool:
 
 
 def record_lines(source: Source) -> Iterator[int]:
-    if isinstance(source.syntax, Module):
-        for node in walk(source.syntax):
-            if isinstance(node, Call) and python_match(node):
-                yield node.lineno
+    match source.syntax:
+        case Module() as tree:
+            for node in walk(tree):
+                match node:
+                    case Call() if python_match(node):
+                        yield node.lineno
+                    case _:
+                        pass
+        case _:
+            pass
 
 
 def is_suppression(comment: Comment) -> bool:

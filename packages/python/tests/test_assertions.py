@@ -35,7 +35,7 @@ def ruff_codes(folder: Path, text: str) -> OrderedSequence[str | None]:
         "check",
         "--no-cache",
         "--config",
-        STANDARD,
+        STANDARD.as_posix(),
         "--output-format",
         "json",
         str(path),

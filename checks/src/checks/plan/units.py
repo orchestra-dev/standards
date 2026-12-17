@@ -96,7 +96,7 @@ def config_names(*names: str) -> FrozenOrderedSet[Segment]:
     return FrozenOrderedSet(map(Segment, names))
 
 
-type Wanted = Callable[[str], bool]
+type Wanted = Callable[[PurePosixPath], bool]
 
 
 @final
@@ -228,7 +228,7 @@ class Units:
 
 PART: Final = Units()
 WHOLE: Final = Units(grain=PerPart(scope=PartScope.WHOLE))
-EXCEPTED: Final = nearest(EXCEPTIONS, "exception")
+EXCEPTED: Final = nearest(EXCEPTIONS.name, "exception")
 
 
 @final

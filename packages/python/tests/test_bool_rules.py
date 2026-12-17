@@ -274,7 +274,7 @@ def test_ruff_keeps_ordinary_boolean_literals_on_a_line_with_a_std_payload(
         ),
     ))
 
-    decoded = ok(ruff_violations(report, root=str(tmp_path)))
+    decoded = ok(ruff_violations(report, root=tmp_path))
     remaining = policy_findings(
         decoded,
         policy=ApiPolicy(role=None, shell=FrozenOrderedSet()),

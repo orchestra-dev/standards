@@ -1,3 +1,5 @@
+from pathlib import PurePosixPath
+
 from standards_testkit.helpers import ok
 from std.collections import FrozenOrderedDict
 from std.result import Result
@@ -31,7 +33,10 @@ def workflows_result(
     exceptions: Exceptions,
     files: OrderedMapping[str, str] | None = None,
 ) -> Result[Outcome, Malformed]:
-    given = files or FrozenOrderedDict[str, str]()
+    given = FrozenOrderedDict(
+        (PurePosixPath(path), text)
+        for path, text in (files.items() if files else ())
+    )
     return workflows.run(
         errors,
         files=given,

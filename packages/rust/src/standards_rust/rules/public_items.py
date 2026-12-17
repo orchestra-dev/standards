@@ -10,7 +10,7 @@ from std.collections import (
     OrderedMapping,
 )
 from std.record import record
-from std.result import Err, Ok, Result
+from std.result import Ok, Steps, do
 from std.schema import Malformed
 
 from standards_rust.rules.rustdoc import FORMATS, RUSTDOC_ENVELOPE
@@ -360,29 +360,31 @@ def source_wanted(
     if source is None:
         return FrozenList()
     envelope = Wanted(schema=RUSTDOC_ENVELOPE, text=source)
-    version = decoded(records, schema=RUSTDOC_ENVELOPE, source=source)
-    if (
-        not isinstance(version, Ok)
-        or version.value.format_version not in FORMATS
-    ):
-        return FrozenList((envelope,))
-    return FrozenList((envelope, Wanted(schema=PUBLIC_DOCUMENT, text=source)))
+    match decoded(records, schema=RUSTDOC_ENVELOPE, source=source):
+        case Ok(found) if found.format_version in FORMATS:
+            return FrozenList((
+                envelope,
+                Wanted(schema=PUBLIC_DOCUMENT, text=source),
+            ))
+        case _:
+            return FrozenList((envelope,))
 
 
+@do
 def read_public(
     source: str | None,
     *,
     records: Records,
-) -> Result[FrozenList[PublicItem] | UnreadDocument, Malformed]:
+) -> Steps[FrozenList[PublicItem] | UnreadDocument, Malformed]:
     if source is None:
-        return Ok(UnreadDocument(version=None))
-    envelope = decoded(records, schema=RUSTDOC_ENVELOPE, source=source)
-    if isinstance(envelope, Err):
-        return Err(envelope.error)
-    version = envelope.value.format_version
+        return UnreadDocument(version=None)
+    envelope = yield from decoded(
+        records, schema=RUSTDOC_ENVELOPE, source=source
+    )
+    version = envelope.format_version
     if version not in FORMATS:
-        return Ok(UnreadDocument(version=version))
-    document = decoded(records, schema=PUBLIC_DOCUMENT, source=source)
-    if isinstance(document, Err):
-        return Err(document.error)
-    return Ok(public_items(document.value.index))
+        return UnreadDocument(version=version)
+    document = yield from decoded(
+        records, schema=PUBLIC_DOCUMENT, source=source
+    )
+    return public_items(document.index)

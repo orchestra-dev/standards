@@ -1,3 +1,4 @@
+from pathlib import PurePosixPath
 from typing import Final
 lazy from collections.abc import Iterable
 
@@ -18,9 +19,13 @@ WRAPS: Final = "STR001 `f` adds no behaviour; inline it"
 TARGET: Final = "def g(x):\n    return x + 1\n\n"
 
 
-def checked(paths: Iterable[str], texts: OrderedMapping[str, str]) -> Outcome:
+def checked(
+    paths: Iterable[PurePosixPath], texts: OrderedMapping[str, str]
+) -> Outcome:
     return run(
-        FrozenOrderedDict((path, texts.get(path, "")) for path in paths),
+        FrozenOrderedDict(
+            (path, texts.get(path.as_posix(), "")) for path in paths
+        ),
         exceptions=load(texts.get("exceptions.toml")),
     )
 
@@ -37,12 +42,14 @@ def findings(
             else EMPTY_MAPPING
         ),
     })
-    *found, _ = checked(FrozenList(texts), files).lines
+    *found, _ = checked(map(PurePosixPath, texts), files).lines
     return FrozenList(found)
 
 
 def test_clean_sources_pass() -> None:
-    outcome = checked(("m.py",), FrozenOrderedDict.of({"m.py": TARGET}))
+    outcome = checked(
+        (PurePosixPath("m.py"),), FrozenOrderedDict.of({"m.py": TARGET})
+    )
     assert outcome.lines == ("All checks passed",)
     assert outcome.status == 0
 
@@ -61,7 +68,9 @@ WRAPPERS: Final = (
 
 @pytest.mark.parametrize(("source", "expected"), WRAPPERS)
 def test_a_trivial_wrapper_is_reported(source: str, expected: str) -> None:
-    outcome = checked(("m.py",), FrozenOrderedDict.of({"m.py": source}))
+    outcome = checked(
+        (PurePosixPath("m.py"),), FrozenOrderedDict.of({"m.py": source})
+    )
     assert outcome.lines == (f"m.py:{expected}: {WRAPS}", "Found 1 issues")
     assert outcome.status == 1
 
@@ -300,7 +309,7 @@ def test_completed_structure_reports_stale_exceptions() -> None:
 
 def test_a_completed_stale_exception_is_reported_under_structure() -> None:
     outcome = checked(
-        ("a.py",),
+        (PurePosixPath("a.py"),),
         FrozenOrderedDict.of({
             "a.py": TARGET,
             "exceptions.toml": entry("a.py", rule="STR001"),
@@ -414,7 +423,10 @@ def test_a_nested_wrapper_exception_names_its_enclosing_function() -> None:
 
 def test_an_unparsable_source_names_its_file() -> None:
     with pytest.raises(SyntaxError) as raised:
-        _ = checked(("m.py",), FrozenOrderedDict.of({"m.py": "def f(:\n"}))
+        _ = checked(
+            (PurePosixPath("m.py"),),
+            FrozenOrderedDict.of({"m.py": "def f(:\n"}),
+        )
     assert raised.value.filename == "m.py"
 
 

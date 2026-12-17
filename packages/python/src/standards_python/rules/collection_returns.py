@@ -30,6 +30,7 @@ from ast import (
     walk,
 )
 from itertools import pairwise
+from pathlib import PurePosixPath
 from typing import Final, final
 lazy from ast import AST, Module, expr, stmt
 lazy from collections.abc import Iterable, Iterator
@@ -42,7 +43,7 @@ from std.collections import (
     OrderedSequence,
 )
 from std.record import stateful
-from std.result import Err
+from std.result import Ok
 lazy from checks.base.ast_grep import Match
 lazy from librarian.core.symbol_kinds import SymbolKinds
 
@@ -251,11 +252,13 @@ def collected(function: Function, *, kinds: SymbolKinds) -> Iterator[Return]:
 
 def producers(tree: Module, *, kinds: SymbolKinds) -> Iterator[Function]:
     for node in walk(tree):
-        if isinstance(node, FunctionDef | AsyncFunctionDef) and (
-            producer(node.returns, kinds=kinds)
-            and not borrowed(node, kinds=kinds)
-        ):
-            yield node
+        match node:
+            case FunctionDef() | AsyncFunctionDef() if producer(
+                node.returns, kinds=kinds
+            ) and (not borrowed(node, kinds=kinds)):
+                yield node
+            case _:
+                pass
 
 
 def findings(tree: Module, *, kinds: SymbolKinds) -> Iterator[Finding]:
@@ -272,12 +275,13 @@ def findings(tree: Module, *, kinds: SymbolKinds) -> Iterator[Finding]:
 
 
 def accumulated_loops(
-    path: str, *, text: str, index: IndexSymbols
+    path: PurePosixPath, *, text: str, index: IndexSymbols
 ) -> Iterator[tuple[int, int]]:
-    result = parsed_module(text, filename=path)
-    if isinstance(result, Err):
-        return
-    tree = result.value
+    match parsed_module(text, filename=path.as_posix()):
+        case Ok(tree):
+            pass
+        case _:
+            return
     kinds = index(tree, path)
     for function in producers(tree, kinds=kinds):
         for each in accumulated(function.body, kinds=kinds):
@@ -287,7 +291,7 @@ def accumulated_loops(
 def without_duplicate_loop_findings(
     matched: OrderedSequence[Match],
     *,
-    sources: OrderedMapping[str, str],
+    sources: OrderedMapping[PurePosixPath, str],
     index: IndexSymbols,
 ) -> Iterator[Match]:
     candidates = FrozenOrderedSet(
@@ -296,12 +300,10 @@ def without_duplicate_loop_findings(
     claimed = FrozenOrderedDict(
         (
             path,
-            FrozenOrderedSet(
-                accumulated_loops(path.as_posix(), text=text, index=index)
-            ),
+            FrozenOrderedSet(accumulated_loops(path, text=text, index=index)),
         )
         for path in candidates
-        if (text := sources.get(path.as_posix())) is not None
+        if (text := sources.get(path)) is not None
     )
     return (
         item

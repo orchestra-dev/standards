@@ -34,25 +34,25 @@ class Package:
 @record
 class Library:
     name: str
-    root: str
-    source: str
+    root: PurePosixPath
+    source: PurePosixPath
 
-    def holds(self, file: str) -> bool:
-        return file.endswith(".rs") and PurePosixPath(file).is_relative_to(
-            folder(self.root),
-        )
+    def holds(self, file: PurePosixPath) -> bool:
+        return file.suffix == ".rs" and file.is_relative_to(self.root.parent)
 
 
-def relative(path: PurePosixPath | str, *, root: str) -> str:
-    whole, base = PurePosixPath(normalized(str(path))), normalized(root)
-    if not whole.is_relative_to(base):
-        return whole.as_posix()
-    inner = whole.relative_to(base).as_posix()
-    return "" if inner == "." else inner
+def normalized_path(text: str) -> PurePosixPath:
+    return PurePosixPath(normalized(text))
 
 
-def folder(path: str) -> str:
-    return PurePosixPath(normalized(path)).parent.as_posix()
+def relative(path: PurePosixPath, *, root: PurePosixPath) -> PurePosixPath:
+    whole = normalized_path(path.as_posix())
+    base = normalized_path(root.as_posix())
+    return whole.relative_to(base) if whole.is_relative_to(base) else whole
+
+
+def folder(path: PurePosixPath) -> PurePosixPath:
+    return normalized_path(path.as_posix()).parent
 
 
 @final
@@ -104,7 +104,7 @@ class MetadataPayload:
 @record
 class Target:
     name: str | None
-    source: str
+    source: PurePosixPath
     kinds: FrozenList[str]
 
 
@@ -141,7 +141,7 @@ class Publication(Enum):
 @record
 class CargoPackage:
     name: str
-    manifest: str
+    manifest: PurePosixPath
     targets: FrozenList[Target]
     dependency_paths: FrozenList[PurePosixPath]
     layer: CargoLayer
@@ -151,8 +151,8 @@ class CargoPackage:
 @final
 @record
 class CargoMetadata:
-    root: str
-    target_directory: str | None
+    root: PurePosixPath
+    target_directory: PurePosixPath | None
     packages: FrozenList[CargoPackage]
 
 
@@ -172,11 +172,11 @@ def package_of(payload: PackagePayload) -> CargoPackage:
             layer = InvalidLayer(value=dumps(declared, default=dict))
     return CargoPackage(
         name=payload.name,
-        manifest=str(payload.manifest_path),
+        manifest=payload.manifest_path,
         targets=FrozenList(
             Target(
                 name=target.name,
-                source=str(target.src_path),
+                source=target.src_path,
                 kinds=FrozenList(target.kind),
             )
             for target in payload.targets
@@ -207,8 +207,10 @@ def metadata_of(
 
 def metadata_from(payload: MetadataPayload) -> CargoMetadata:
     return CargoMetadata(
-        root=payload.workspace_root,
-        target_directory=payload.target_directory,
+        root=normalized_path(payload.workspace_root),
+        target_directory=normalized_path(payload.target_directory)
+        if payload.target_directory is not None
+        else None,
         packages=FrozenList(map(package_of, payload.packages)),
     )
 
@@ -217,15 +219,19 @@ def is_library(target: Target) -> bool:
     return any(kind in LIBRARY_KINDS for kind in target.kinds)
 
 
-def library_at(package: CargoPackage, *, root: str, source: str) -> Library:
+def library_at(
+    package: CargoPackage, *, root: PurePosixPath, source: PurePosixPath
+) -> Library:
     return Library(
         name=package.name,
         root=relative(source, root=root),
-        source=normalized(source),
+        source=normalized_path(source.as_posix()),
     )
 
 
-def library_of(package: CargoPackage, *, root: str) -> Iterator[Library]:
+def library_of(
+    package: CargoPackage, *, root: PurePosixPath
+) -> Iterator[Library]:
     return (
         library_at(package, root=root, source=target.source)
         for target in filter(is_library, package.targets)
@@ -249,9 +255,14 @@ def unpublished_libraries(metadata: CargoMetadata) -> OrderedSequence[str]:
 
 def package_roots(metadata: CargoMetadata) -> OrderedMapping[str, str]:
     return FrozenOrderedDict(
-        (package.name, relative(folder(package.manifest), root=metadata.root))
+        (package.name, package_root(package, root=metadata.root))
         for package in metadata.packages
     )
+
+
+def package_root(package: CargoPackage, *, root: PurePosixPath) -> str:
+    found = relative(folder(package.manifest), root=root)
+    return found.as_posix() if found.parts else ""
 
 
 def core_packages(packages: Iterable[CargoPackage]) -> Iterator[CargoPackage]:
@@ -265,24 +276,25 @@ def core_packages(packages: Iterable[CargoPackage]) -> Iterator[CargoPackage]:
 
 def folders_of(
     packages: Iterable[CargoPackage],
-) -> Iterator[tuple[CargoPackage, str]]:
+) -> Iterator[tuple[CargoPackage, PurePosixPath]]:
     return ((package, folder(package.manifest)) for package in packages)
 
 
 def members_of(
-    folders: OrderedSequence[tuple[CargoPackage, str]],
+    folders: OrderedSequence[tuple[CargoPackage, PurePosixPath]],
     *,
-    root: str,
+    root: PurePosixPath,
 ) -> Iterator[Package]:
     names = FrozenOrderedDict((found, member.name) for member, found in folders)
     return (
         Package(
             name=member.name,
-            path=PurePosixPath(relative(found, root=root)),
+            path=relative(found, root=root),
             dependencies=FrozenList(
                 name
                 for source in member.dependency_paths
-                if (name := names.get(normalized(str(source)))) is not None
+                if (name := names.get(normalized_path(source.as_posix())))
+                is not None
             ),
         )
         for member, found in folders
@@ -398,23 +410,25 @@ def detailed(
     *,
     records: Records,
 ) -> Iterator[Result[Artifact | CompilerMessage, Malformed]]:
-    record = decoded(records, schema=CARGO_RECORD, source=line)
-    if isinstance(record, Err):
-        return
-    if record.value.reason == "compiler-artifact":
-        yield decoded(records, schema=ARTIFACT, source=line)
-    elif record.value.reason == "compiler-message":
-        yield decoded(records, schema=COMPILER_MESSAGE, source=line)
+    match decoded(records, schema=CARGO_RECORD, source=line):
+        case Ok(value=record) if record.reason == "compiler-artifact":
+            yield decoded(records, schema=ARTIFACT, source=line)
+        case Ok(value=record) if record.reason == "compiler-message":
+            yield decoded(records, schema=COMPILER_MESSAGE, source=line)
+        case _:
+            return
 
 
-def owner(file: str, *, packages: Iterable[Package]) -> Package | None:
+def owner(
+    file: PurePosixPath, *, packages: Iterable[Package]
+) -> Package | None:
     def depth(package: Package) -> int:
         return len(package.path.parts)
 
     owners = FrozenList(
         package
         for package in packages
-        if not package.path.parts or package.path in PurePosixPath(file).parents
+        if not package.path.parts or package.path in file.parents
     )
     return max(
         owners,
@@ -423,7 +437,7 @@ def owner(file: str, *, packages: Iterable[Package]) -> Package | None:
     )
 
 
-def owned(file: str, *, packages: Iterable[Package]) -> str:
+def owned(file: PurePosixPath, *, packages: Iterable[Package]) -> str:
     package = owner(file, packages=packages)
     return package.name if package else ""
 

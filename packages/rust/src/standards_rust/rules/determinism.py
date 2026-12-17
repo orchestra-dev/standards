@@ -435,15 +435,15 @@ def checked_tree(
 
 def test_input_issues(sources: OrderedMapping[str, Source]) -> Iterator[Issue]:
     files = (
-        (file, root)
+        (path, root)
         for file, root in rust_trees(sources)
-        if RUST_CODE.holds(file)
+        if RUST_CODE.holds(path := PurePosixPath(file))
     )
     for file, root in files:
         yield from checked_syntax(
             root,
             Scope(
-                path=PurePosixPath(file),
+                path=file,
                 side=RUST_CODE.side(file) or "sources",
             ),
         )

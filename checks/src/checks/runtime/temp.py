@@ -56,7 +56,7 @@ def swept(base: Path) -> None:
     before = time() - DAY
     for found in base.iterdir():
         if stale(found, before=before):
-            removed(str(found))
+            removed(found)
 
 
 def base_of(environment: OrderedMapping[str, str]) -> Path:
@@ -71,7 +71,7 @@ def made(base: Path) -> RunRoot:
 
 
 def ended(root: RunRoot) -> None:
-    removed(str(root.temp))
+    removed(root.temp)
     if not any(root.folder.iterdir()):
         root.folder.rmdir()
 
@@ -86,7 +86,7 @@ def owned(base: Path) -> Generator[RunRoot]:
         ended(root)
 
 
-def logs_in(root: RunRoot | None, *, name: str) -> str:
+def logs_in(root: RunRoot | None, *, name: str) -> Path:
     if root is None:
-        return mkdtemp()
-    return mkdtemp(prefix=f"{name}.", dir=root.folder)
+        return Path(mkdtemp())
+    return Path(mkdtemp(prefix=f"{name}.", dir=root.folder))

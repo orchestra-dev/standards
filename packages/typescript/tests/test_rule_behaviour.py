@@ -40,7 +40,7 @@ from tests.behaviours import (
 from tests.cases import laid
 from tests.judges import JUDGES, judged
 
-CASING: Final = "packages/core/src/casing.ts"
+CASING: Final = PurePosixPath("packages/core/src/casing.ts")
 NAMED_HELPER: Final = "packages/core/test/named.ts"
 CORE_MANIFEST: Final = "packages/core/package.json"
 
@@ -77,13 +77,13 @@ def passes(found: Outcome) -> bool:
     return found.status == 0
 
 
-def lines_naming(found: Outcome, path: str) -> Iterator[str]:
+def lines_naming(found: Outcome, path: PurePosixPath) -> Iterator[str]:
     return (line for line in found.lines if f"{path}:" in line)
 
 
-def names(found: Outcome, path: str, name: str) -> bool:
+def names(found: Outcome, path: PurePosixPath, name: str) -> bool:
     return any(
-        finding.path == PurePosixPath(path) and f"`{name}`" in finding.message
+        finding.path == path and f"`{name}`" in finding.message
         for finding in found.findings
     )
 
@@ -115,7 +115,7 @@ def test_a_script_running_an_unlisted_binary_fails_unused_tests_naming_it() -> (
 ):
     found = outcome("unlisted-binary")
     assert not passes(found)
-    assert names(found, "package.json", "wasm-pack")
+    assert names(found, PurePosixPath("package.json"), "wasm-pack")
 
 
 def test_an_unused_exception_naming_a_binary_on_package_json_covers_it() -> (
@@ -195,7 +195,7 @@ def test_an_unused_exception_drops_findings_only_in_its_path() -> None:
     assert passes(outcome("generated-excepted", "exceptions"))
     found = outcome("generated-excepted")
     assert not passes(found)
-    assert names(found, "packages/core/src/core.ts", "spare")
+    assert names(found, PurePosixPath("packages/core/src/core.ts"), "spare")
     assert "stale" not in shown(found)
 
 
@@ -219,17 +219,17 @@ def test_knip_reports_an_unused_exception_after_its_finding_is_removed() -> (
 @pytest.mark.parametrize(
     ("name", "path"),
     FrozenList((
-        ("misformatted-ts", "packages/core/src/tabbed.ts"),
-        ("unsorted-package-json", CORE_MANIFEST),
+        ("misformatted-ts", PurePosixPath("packages/core/src/tabbed.ts")),
+        ("unsorted-package-json", PurePosixPath(CORE_MANIFEST)),
     )),
 )
 def test_a_misformatted_file_fails_format_naming_it(
     name: str,
-    path: str,
+    path: PurePosixPath,
 ) -> None:
     found = outcome(name)
     assert not passes(found)
-    assert path in shown(found)
+    assert path.as_posix() in shown(found)
 
 
 def test_a_break_of_each_kind_of_rule_fails_lint_naming_the_rule() -> None:
@@ -310,13 +310,21 @@ def test_a_break_of_each_react_and_jsx_plugin_fails_lint_naming_the_rule() -> (
 @pytest.mark.parametrize(
     ("name", "path", "diagnostic"),
     FrozenList((
-        ("floating-effect", "packages/shell/src/floating.ts", "error TS377001"),
-        ("plain-type-error", "packages/core/src/mistyped.ts", "error TS2322"),
+        (
+            "floating-effect",
+            PurePosixPath("packages/shell/src/floating.ts"),
+            "error TS377001",
+        ),
+        (
+            "plain-type-error",
+            PurePosixPath("packages/core/src/mistyped.ts"),
+            "error TS2322",
+        ),
     )),
 )
 def test_a_floating_effect_or_a_type_error_fails_types(
     name: str,
-    path: str,
+    path: PurePosixPath,
     diagnostic: str,
 ) -> None:
     found = outcome(name)
@@ -453,7 +461,9 @@ def test_each_ban_fails_lint_in_every_layer_with_one_finding() -> None:
     lines = "\n".join(found.lines)
     assert not passes(found)
     for path, (rule, _) in BANNED.items():
-        assert len(FrozenList(lines_naming(found, path))) == 1, path
+        assert len(FrozenList(lines_naming(found, PurePosixPath(path)))) == 1, (
+            path
+        )
         assert rule in lines, rule
 
 
@@ -543,7 +553,8 @@ def test_a_core_file_that_runs_an_effect_fails_lint() -> None:
     found = outcome("core-runs-effects")
     assert not passes(found)
     called = FrozenList(
-        FrozenList(lines_naming(found, path)) for path in RUN_CALLS
+        FrozenList(lines_naming(found, PurePosixPath(path)))
+        for path in RUN_CALLS
     )
     assert called == (
         (
@@ -569,7 +580,7 @@ def test_a_component_with_an_effect_hook_or_a_browser_global_fails_lint() -> (
     found = outcome("ui-bans")
     assert not passes(found)
     for path, (rule, _) in UI_BANS.items():
-        (line,) = lines_naming(found, path)
+        (line,) = lines_naming(found, PurePosixPath(path))
         assert rule in line, (rule, line)
     assert TOGGLED_PATH not in shown(found)
 
@@ -578,7 +589,7 @@ def test_the_bans_of_every_layer_still_fail_lint_in_the_ui() -> None:
     found = outcome("ui-everywhere")
     assert not passes(found)
     for path, (rule, _) in UI_EVERYWHERE.items():
-        (line,) = lines_naming(found, path)
+        (line,) = lines_naming(found, PurePosixPath(path))
         assert rule in line, (rule, line)
 
 

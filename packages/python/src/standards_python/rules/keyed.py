@@ -8,8 +8,8 @@ from ast import (
     parse,
     walk,
 )
-from pathlib import PurePosixPath
 from typing import final
+lazy from pathlib import PurePosixPath
 
 from std.collections import (
     FrozenOrderedDict,
@@ -62,7 +62,9 @@ def strings(tree: Module) -> OrderedSet[str]:
     )
 
 
-def keyed(sources: OrderedMapping[str, str]) -> OrderedSet[KeyedField]:
+def keyed(
+    sources: OrderedMapping[PurePosixPath, str],
+) -> OrderedSet[KeyedField]:
     trees = FrozenOrderedDict.of({
         path: parse(text) for path, text in sources.items()
     })
@@ -70,7 +72,7 @@ def keyed(sources: OrderedMapping[str, str]) -> OrderedSet[KeyedField]:
         text for tree in trees.values() for text in strings(tree)
     )
     return FrozenOrderedSet(
-        KeyedField(path=PurePosixPath(path), line=line, name=name)
+        KeyedField(path=path, line=line, name=name)
         for path, tree in trees.items()
         for line, name in key_fields(tree)
         if name in named

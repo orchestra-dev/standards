@@ -7,7 +7,6 @@ from std.collections import FrozenList
 from std.record import record, stateful
 
 from checks.base.modules import ModuleName, module_name
-from checks.base.values import posix
 
 
 @final
@@ -25,8 +24,8 @@ class PackageSource:
 type Source = ModuleSource | PackageSource
 
 
-def source(path: str) -> Source:
-    file = PurePosixPath(posix(path)).with_suffix("")
+def source(path: PurePosixPath) -> Source:
+    file = path.with_suffix("")
     package = file.name == "__init__"
     match parts := (file.parent if package else file).parts:
         case ("src", *inside):

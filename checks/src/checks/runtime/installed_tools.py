@@ -1,15 +1,16 @@
 import re
 from dataclasses import replace
+from functools import partial
 from pathlib import Path
 from typing import Final, TypedDict, assert_never
-lazy from collections.abc import Iterable
+lazy from collections.abc import Iterable, Iterator
 
 from pydantic import with_config
 from std.codec import as_type, json, toml
 from std.collections import FrozenList, FrozenOrderedDict
 from std.result import Err, Ok, Result, catching, collected
 from std.schema import Malformed
-lazy from std.collections import OrderedMapping
+lazy from std.collections import OrderedMapping, OrderedSequence
 
 from checks.base.pins import NPM_TOOLS, Pins, is_pin
 from checks.plan.declaration import Finished, Invocation
@@ -102,31 +103,40 @@ def source_of(name: str) -> str:
 def python_versions(
     text: str,
 ) -> Result[FrozenOrderedDict[str, str], Malformed]:
-    lock = as_type[toml.Text[PythonLock]](text)
-    if isinstance(lock, Err):
-        return Err(lock.error)
-    return Ok(
-        FrozenOrderedDict(
-            (pin, package.get("version"))
-            for pin, name in PYTHON_TOOLS.items()
-            for package in lock.value.get("package")
-            if package.get("name") == name
-        )
+    return (
+        as_type[toml.Text[PythonLock]](text)
+        >> python_lock_versions
+        >> FrozenOrderedDict[str, str]
+    )
+
+
+def python_lock_versions(
+    lock: toml.Text[PythonLock],
+) -> Iterator[tuple[str, str]]:
+    return (
+        (pin, package.get("version"))
+        for pin, name in PYTHON_TOOLS.items()
+        for package in lock.get("package")
+        if package.get("name") == name
     )
 
 
 def npm_versions(text: str) -> Result[FrozenOrderedDict[str, str], Malformed]:
-    lock = json.decode(text) >> as_type[NpmLock]
-    if isinstance(lock, Err):
-        return Err(lock.error)
-    packages = lock.value.get("packages")
-    return Ok(
-        FrozenOrderedDict(
-            (str(pin), version)
-            for pin, name in NPM_TOOLS.items()
-            if (package := packages.get(f"node_modules/{name}")) is not None
-            and (version := package.get("version")) is not None
-        )
+    return (
+        json.decode(text)
+        >> as_type[NpmLock]
+        >> npm_lock_versions
+        >> FrozenOrderedDict[str, str]
+    )
+
+
+def npm_lock_versions(lock: NpmLock) -> Iterator[tuple[str, str]]:
+    packages = lock.get("packages")
+    return (
+        (str(pin), version)
+        for pin, name in NPM_TOOLS.items()
+        if (package := packages.get(f"node_modules/{name}")) is not None
+        and (version := package.get("version")) is not None
     )
 
 
@@ -136,19 +146,25 @@ def runtime_versions(
     python = text(home, PYTHON_VERSION).strip()
     project = as_type[toml.Text[Pyproject]](text(home, PYPROJECT))
     node = json.decode(text(home, NPM_MANIFEST)) >> as_type[Manifest]
-    decoded = project & node
-    if isinstance(decoded, Err):
-        return Err(decoded.error)
-    configuration, manifest = decoded.value
+    return (project & node) >> partial(decoded_versions, python=python)
+
+
+def decoded_versions(
+    decoded: tuple[toml.Text[Pyproject], Manifest], *, python: str
+) -> Result[FrozenOrderedDict[str, str], Malformed]:
+    configuration, manifest = decoded
     tools = configuration.get("tool")
     uv_settings = tools.get("uv")
     uv = uv_settings.get("required-version") if uv_settings else None
-    if not isinstance(uv, str) or not uv.startswith("=="):
-        return Err(
-            Malformed(
-                message=f"{PYPROJECT}: fix: set tool.uv.required-version to an exact ==version"
+    match uv:
+        case str() if uv.startswith("=="):
+            pass
+        case _:
+            return Err(
+                Malformed(
+                    message=f"{PYPROJECT}: fix: set tool.uv.required-version to an exact ==version"
+                )
             )
-        )
     engines = manifest.get("engines")
     versions = FrozenOrderedDict[str, str]((
         ("UV", uv.removeprefix("==")),
@@ -178,13 +194,22 @@ def resolved_pins(home: Path) -> Result[Pins, Malformed]:
         python_versions(text(home, PYTHON_LOCK)),
         npm_versions(text(home, NPM_LOCK)),
     ))
-    if isinstance(native, Err):
-        return Err(native.error)
-    runtime, python, npm = native.value
+    return native >> partial(with_standalone, home=home)
+
+
+def with_standalone(
+    native: OrderedSequence[FrozenOrderedDict[str, str]], *, home: Path
+) -> Result[Pins, Malformed]:
     standalone = as_type[toml.Text[StandaloneTools]](text(home, STANDALONE))
-    if isinstance(standalone, Err):
-        return Err(standalone.error)
-    tools = standalone.value.get("tools")
+    return standalone >> partial(pins_from, native=native)
+
+
+def pins_from(
+    standalone: toml.Text[StandaloneTools],
+    *,
+    native: OrderedSequence[FrozenOrderedDict[str, str]],
+) -> Result[Pins, Malformed]:
+    tools = standalone.get("tools")
     for name in tools:
         if is_pin(name) and (source := source_of(name)) != STANDALONE:
             return Err(
@@ -192,6 +217,7 @@ def resolved_pins(home: Path) -> Result[Pins, Malformed]:
                     message=f"{STANDALONE}: {name} is already pinned by {source}; fix: remove it from [tools]",
                 )
             )
+    runtime, python, npm = native
     versions = (
         runtime
         | python
@@ -272,7 +298,7 @@ def probed(shell: Shell, *, argv: Iterable[str]) -> Finished:
     return shell.tools.run(
         Invocation(
             argv=FrozenList(argv),
-            cwd=shell.folder,
+            cwd=shell.folder.as_posix(),
             env=shell.environment,
         ),
     )

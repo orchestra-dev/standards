@@ -133,10 +133,11 @@ def gaps(
     )
 
 
-def within(folder: str, *, paths: Iterable[str]) -> Iterator[str]:
-    prefix = "" if folder == "." else f"{folder}/"
+def within(
+    folder: PurePosixPath, *, paths: Iterable[PurePosixPath]
+) -> Iterator[PurePosixPath]:
     return (
-        path.removeprefix(prefix) for path in paths if path.startswith(prefix)
+        path.relative_to(folder) for path in paths if folder in path.parents
     )
 
 

@@ -1,11 +1,11 @@
 from dataclasses import replace
-from pathlib import PurePosixPath
+from pathlib import PurePath, PurePosixPath
 from typing import Literal, final
 lazy from collections.abc import Iterable, Iterator
 
 from checks.base import values
 from checks.base.mutation import Tally
-from checks.base.values import Outcome, matches
+from checks.base.values import Outcome, matches, normalized
 from std.collections import (
     FrozenList,
     FrozenOrderedDict,
@@ -28,7 +28,7 @@ from standards_typescript.rules.reports import (
 )
 
 
-def globbed(path: str, *, globs: Iterable[str]) -> bool:
+def globbed(path: PurePosixPath, *, globs: Iterable[str]) -> bool:
     return any(
         matches(path, glob=alternative)
         for glob in globs
@@ -36,7 +36,7 @@ def globbed(path: str, *, globs: Iterable[str]) -> bool:
     )
 
 
-def mutated_by(path: str, *, globs: OrderedSequence[str]) -> bool:
+def mutated_by(path: PurePosixPath, *, globs: OrderedSequence[str]) -> bool:
     return globbed(
         path,
         globs=FrozenList(glob for glob in globs if not glob.startswith("!")),
@@ -47,8 +47,8 @@ def mutated_by(path: str, *, globs: OrderedSequence[str]) -> bool:
 
 
 def mutable(
-    scripts: Iterable[str], *, globs: OrderedSequence[str]
-) -> Iterator[str]:
+    scripts: Iterable[PurePosixPath], *, globs: OrderedSequence[str]
+) -> Iterator[PurePosixPath]:
     return (
         path
         for path in scripts
@@ -113,17 +113,16 @@ class Placed:
 def placed_in(
     file: StrykerFile,
     *,
-    path: str,
+    path: PurePosixPath,
     definitions: OrderedSequence[Definition],
 ) -> Iterator[Placed]:
-    source = PurePosixPath(path)
     return (
         Placed(held=held, mutant=mutant)
         for mutant in file.mutants
         if (
             held := holder(
                 definitions,
-                path=source,
+                path=path,
                 line=mutant.location.start.line,
             )
         )
@@ -134,7 +133,7 @@ def placed_in(
 def function_mutants(
     files: OrderedMapping[str, StrykerFile],
     *,
-    root: str,
+    root: PurePath,
     definitions: OrderedSequence[Definition],
 ) -> OrderedSequence[FunctionMutants]:
     placed = FrozenList(
@@ -142,7 +141,7 @@ def function_mutants(
         for name, file in files.items()
         for found in placed_in(
             file,
-            path=relative(root, path=name),
+            path=relative(root, path=PurePosixPath(normalized(name))),
             definitions=definitions,
         )
     )

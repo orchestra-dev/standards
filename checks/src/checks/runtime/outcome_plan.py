@@ -7,12 +7,17 @@ lazy from checks.runtime.shell import Shell
 
 
 def clean_commit(shell: Shell, *, commit: str) -> bool:
-    repo = repository(shell.folder)
-    if (
-        isinstance(repo, Err)
-        or repo.value.is_bare
-        or Path(shell.folder).resolve() != Path(top(repo.value)).resolve()
-        or commit != resolved(shell.folder, revision="HEAD")
+    directory: Path = shell.folder
+    match repository(directory):
+        case Err():
+            return False
+        case found:
+            repo = found.value
+    if repo.is_bare:
+        return False
+    root: Path = top(repo)
+    if directory.resolve() != root.resolve() or commit != resolved(
+        directory, revision="HEAD"
     ):
         return False
     status = git(
@@ -25,7 +30,7 @@ def clean_commit(shell: Shell, *, commit: str) -> bool:
         "--porcelain",
         "--untracked-files=all",
         "--ignore-submodules=none",
-        directory=shell.folder,
+        directory=directory.as_posix(),
     )
     if status.returncode != 0 or status.stdout:
         return False
@@ -35,7 +40,7 @@ def clean_commit(shell: Shell, *, commit: str) -> bool:
         "core.quotePath=true",
         "ls-files",
         "-v",
-        directory=shell.folder,
+        directory=directory.as_posix(),
     )
     hidden_from_status = any(
         line[:1].islower() or line.startswith("S ")

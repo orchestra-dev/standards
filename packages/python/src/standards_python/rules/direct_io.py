@@ -14,6 +14,7 @@ from ast import (
     iter_child_nodes,
 )
 from dataclasses import replace
+from pathlib import PurePosixPath
 from typing import Final, final
 lazy from ast import expr
 lazy from collections.abc import Callable, Iterator
@@ -32,9 +33,8 @@ lazy from std.collections import OrderedSequence
 
 from standards_python.rules.catalog import DIRECT_IO
 from standards_python.rules.data_index import (
-    COMPREHENSIONS,
     PATH_TYPE,
-    PATH_TYPES,
+    path_value,
     reference,
     scoped_bindings,
 )
@@ -223,12 +223,8 @@ ALTERNATIVES: Final = FrozenOrderedDict.of({
 
 def resolved(node: expr, *, bindings: Bindings) -> str:
     match node:
-        case Attribute(value=Call(func=constructor), attr=name) if (
-            reference(constructor, bindings=bindings) in PATH_TYPES
-        ):
-            return f"{PATH_TYPE}.{name}"
-        case Attribute(value=receiver, attr=name) if (
-            reference(receiver, bindings=bindings) in PATH_TYPES
+        case Attribute(value=receiver, attr=name) if path_value(
+            receiver, bindings=bindings
         ):
             return f"{PATH_TYPE}.{name}"
         case _:
@@ -357,18 +353,25 @@ def scan_comprehension(
 
 
 def judge_io(node: AST, scope: Scope) -> Iterator[Finding]:
-    if scope.asynchronous or not isinstance(node, Call):
+    if scope.asynchronous:
         return
-    api = resolved(node.func, bindings=scope.bindings)
-    if api in APIS:
-        yield diagnostic(node, api=api, names=scope.names)
+    match node:
+        case Call(func=callee):
+            api = resolved(callee, bindings=scope.bindings)
+            if api in APIS:
+                yield diagnostic(node, api=api, names=scope.names)
+        case _:
+            pass
 
 
 def scan_children(node: AST, *, scope: Scope) -> Iterator[Finding]:
     yield from scope.judge(node, scope)
-    if isinstance(node, COMPREHENSIONS):
-        yield from scan_comprehension(node, scope=scope)
-        return
+    match node:
+        case ListComp() | SetComp() | DictComp() | GeneratorExp():
+            yield from scan_comprehension(node, scope=scope)
+            return
+        case _:
+            pass
     scoped = (
         replace(scope, bindings=scoped_bindings(node, outer=scope.bindings))
         if isinstance(node, Module)
@@ -378,7 +381,7 @@ def scan_children(node: AST, *, scope: Scope) -> Iterator[Finding]:
         yield from scan(child, scope=scoped)
 
 
-def findings(tree: Module, *, path: str) -> Iterator[Finding]:
+def findings(tree: Module, *, path: PurePosixPath) -> Iterator[Finding]:
     return scan(
         tree,
         scope=Scope(
@@ -389,8 +392,8 @@ def findings(tree: Module, *, path: str) -> Iterator[Finding]:
     )
 
 
-def file_findings(text: str, *, path: str) -> Iterator[Finding]:
-    match parsed_module(text, filename=path):
+def file_findings(text: str, *, path: PurePosixPath) -> Iterator[Finding]:
+    match parsed_module(text, filename=path.as_posix()):
         case Ok(tree):
             yield from findings(tree, path=path)
         case _:

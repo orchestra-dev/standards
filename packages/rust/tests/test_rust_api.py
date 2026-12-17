@@ -1,4 +1,5 @@
 from json import dumps
+from pathlib import PurePosixPath
 from typing import Final
 lazy from collections.abc import Iterable
 
@@ -15,6 +16,7 @@ from std.result import Ok
 
 from standards_rust.languages.payloads import effects
 from standards_rust.rules.api import documents
+from standards_rust.rules.rust_paths import RustPath, rust_path
 from standards_rust.rules.rustdoc import (
     FunctionPointer,
     TraitObject,
@@ -23,6 +25,7 @@ from standards_rust.rules.verdicts import RunCompletion
 from tests.cases import FunctionKind
 from tests.texts import api_run, read_metadata
 
+EMPTY_TRAIT: Final = rust_path("")
 ONLY_DATA: Final = (
     "; fix: take the plain values it would give, and keep the trait, closure"
     " or future in the shell, or, if it can't apply, an `api` exception with"
@@ -57,12 +60,16 @@ def pointer() -> FrozenOrderedDict[str, object]:
     return FrozenOrderedDict.of({"function_pointer": EMPTY_MAPPING})
 
 
-def bound(trait: str, path: str = "", args: object = None) -> object:
+def bound(
+    trait: str,
+    path: RustPath = EMPTY_TRAIT,
+    args: object = None,
+) -> object:
     return FrozenOrderedDict.of({
         "trait_bound": FrozenOrderedDict.of({
             "trait": FrozenOrderedDict.of({
                 "id": trait,
-                "path": path,
+                "path": str(path),
                 "args": args,
             }),
         }),
@@ -233,7 +240,7 @@ def test_documents_for_the_named_library_packages() -> None:
     assert documents(
         read_metadata(METADATA),
         packages=("demo-core", "io", "app"),
-    ) == (DOC, "C:/work/target/doc/io.json")
+    ) == (PurePosixPath(DOC), PurePosixPath("C:/work/target/doc/io.json"))
 
 
 def test_data_only_api_passes() -> None:
@@ -322,7 +329,9 @@ def test_every_way_to_hand_the_core_an_effect() -> None:
             span(11),
             FrozenList((
                 FrozenOrderedDict.of({
-                    "impl_trait": FrozenList((bound("99", path="Mystery"),)),
+                    "impl_trait": FrozenList((
+                        bound("99", path=rust_path("Mystery")),
+                    )),
                 }),
             )),
         ),
@@ -331,7 +340,9 @@ def test_every_way_to_hand_the_core_an_effect() -> None:
             span(12),
             FrozenList((
                 FrozenOrderedDict.of({
-                    "impl_trait": FrozenList((bound("9", path="Odd"),)),
+                    "impl_trait": FrozenList((
+                        bound("9", path=rust_path("Odd")),
+                    )),
                 }),
             )),
         ),

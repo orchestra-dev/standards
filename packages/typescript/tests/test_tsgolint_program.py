@@ -21,9 +21,7 @@ def project(tmp_path: Path) -> Path:
 def test_read_skips_missing_paths_and_directories(tmp_path: Path) -> None:
     _ = (tmp_path / "a.txt").write_text("a\n", encoding="utf-8")
     (tmp_path / "folder").mkdir()
-    a, absent, folder = (
-        str(tmp_path / name) for name in ("a.txt", "b", "folder")
-    )
+    a, absent, folder = (tmp_path / name for name in ("a.txt", "b", "folder"))
     assert read(a) == "a\n"
     assert read(absent) is None
     assert read(folder) is None
@@ -31,7 +29,7 @@ def test_read_skips_missing_paths_and_directories(tmp_path: Path) -> None:
 
 def test_read_normalizes_windows_line_endings(tmp_path: Path) -> None:
     _ = (tmp_path / "a.txt").write_bytes(b"one\r\ntwo\n")
-    a = str(tmp_path / "a.txt")
+    a = tmp_path / "a.txt"
     assert read(a) == "one\ntwo\n"
 
 
@@ -144,8 +142,7 @@ def test_checks_tsgolint_outside_a_run_names_what_it_needs(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     assert (
-        launched(FrozenList(("headless",)), stdin=StringIO(), cwd=str(tmp_path))
-        == 2
+        launched(FrozenList(("headless",)), stdin=StringIO(), cwd=tmp_path) == 2
     )
     assert "the file of its settings" in capsys.readouterr().err
 

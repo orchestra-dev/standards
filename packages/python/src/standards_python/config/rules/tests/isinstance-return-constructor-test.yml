@@ -1,6 +1,13 @@
 id: isinstance-return-constructor
 valid:
   - |
+    def as_path(value: Path | str) -> Path:
+        match value:
+            case Path():
+                return value
+            case _:
+                return Path(value)
+  - |
     def f(x):
         if isinstance(x, str):
             return Path(x)

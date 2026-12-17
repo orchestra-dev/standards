@@ -198,10 +198,14 @@ def carried(state: Preference, declared: str | Avoided) -> Preference:
 def terms(tokens: Iterable[Token]) -> Iterator[Term]:
     states = accumulate(declarations(tokens), carried, initial=(None, None))
     for preferred, declared in islice(states, 1, None):
-        if isinstance(declared, Avoided):
-            yield from avoided(preferred, avoid=declared.aliases)
-        elif declared:
-            yield Term(preferred=declared, avoided=FrozenList())
+        match declared:
+            case Avoided(aliases=aliases):
+                yield from avoided(preferred, avoid=aliases)
+            case str():
+                if declared:
+                    yield Term(preferred=declared, avoided=FrozenList())
+            case None:
+                pass
 
 
 def markdown_part(
@@ -416,13 +420,13 @@ def document_findings(
     glossary: OrderedSequence[Term],
     protections: OrderedSequence[Pattern[str]],
 ) -> Iterator[str]:
-    result = labels_of(path, source=source, tokens=tokens)
-    if isinstance(result, Err):
-        error = result.error
-        line, _ = error.position
-        yield f"{path}:{line}: invalid SVG XML ({ErrorString(error.code)})"
-        return
-    labels = result.value
+    match labels_of(path, source=source, tokens=tokens):
+        case Err(error):
+            line, _ = error.position
+            yield f"{path}:{line}: invalid SVG XML ({ErrorString(error.code)})"
+            return
+        case returned:
+            labels = returned.value
     for label in labels:
         yield from findings(
             path,

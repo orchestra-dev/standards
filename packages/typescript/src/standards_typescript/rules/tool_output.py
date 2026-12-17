@@ -74,15 +74,14 @@ def line_number(found: Match[str]) -> int | None:
     return int(found["line"]) if found["line"] else None
 
 
-def unformatted(paths: Iterable[str]) -> Iterator[Finding]:
+def unformatted(paths: Iterable[PurePosixPath]) -> Iterator[Finding]:
     return (
         Finding(
             rule="oxfmt",
             message="not formatted as oxfmt formats it; fix: run oxfmt on it",
-            path=PurePosixPath(normalized(path)),
+            path=path,
         )
         for path in paths
-        if path
     )
 
 
@@ -124,16 +123,20 @@ def oxlint(
     *,
     status: int,
 ) -> Result[Outcome, Malformed]:
-    if isinstance(report, Err):
-        return Err(report.error)
-    diagnostics = report.value
-    return Ok(
-        Outcome(
-            lines=FrozenList(oxlint_line(item) for item in diagnostics),
-            status=status,
-            findings=FrozenList(oxlint_finding(item) for item in diagnostics),
-        ),
-    )
+    match report:
+        case Err(error):
+            return Err(error)
+        case _:
+            diagnostics = report.value
+            return Ok(
+                Outcome(
+                    lines=FrozenList(oxlint_line(item) for item in diagnostics),
+                    status=status,
+                    findings=FrozenList(
+                        oxlint_finding(item) for item in diagnostics
+                    ),
+                ),
+            )
 
 
 def knip_findings(row: KnipRow) -> Iterator[Finding]:
@@ -154,18 +157,20 @@ def knip(
     *,
     status: int,
 ) -> Result[Outcome, Malformed]:
-    if isinstance(report, Err):
-        return Err(report.error)
-    return Ok(
-        Outcome(
-            status=status,
-            findings=FrozenList(
-                finding
-                for row in report.value
-                for finding in knip_findings(row)
-            ),
-        ),
-    )
+    match report:
+        case Err(error):
+            return Err(error)
+        case _:
+            return Ok(
+                Outcome(
+                    status=status,
+                    findings=FrozenList(
+                        finding
+                        for row in report.value
+                        for finding in knip_findings(row)
+                    ),
+                ),
+            )
 
 
 def joined(outcomes: OrderedSequence[Outcome]) -> Outcome:

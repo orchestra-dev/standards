@@ -1,4 +1,5 @@
 from json import dumps
+from pathlib import Path, PurePosixPath
 lazy from collections.abc import Iterable
 
 from checks.base.values import Outcome, matches
@@ -27,8 +28,8 @@ from tests.texts import basedpyright_config, ruff_run
 
 
 def test_basedpyright_preserves_settings_and_resolves_local_imports() -> None:
-    path = "standards.toml"
-    extra_paths = FrozenList(("/project/src", "/project"))
+    path = PurePosixPath("standards.toml")
+    extra_paths = FrozenList((Path("/project/src"), Path("/project")))
     pyproject = """[tool.basedpyright]
 typeCheckingMode = "recommended"
 extraPaths = ["obsolete"]
@@ -42,7 +43,7 @@ executionEnvironments = [{ root = "src", pythonVersion = "3.15" }]
         schema=dict[str, json.Value],
     ) == FrozenOrderedDict.of({
         "typeCheckingMode": "recommended",
-        "extraPaths": [*extra_paths],
+        "extraPaths": ["/project/src", "/project"],
         "reportMissingImports": "error",
         "executionEnvironments": [
             FrozenOrderedDict.of({"root": "src", "pythonVersion": "3.15"}),
@@ -52,7 +53,7 @@ executionEnvironments = [{ root = "src", pythonVersion = "3.15" }]
 
 def ruff_ignores(
     texts: OrderedMapping[str, str] | None = None,
-    shell_paths: Iterable[str] = (),
+    shell_paths: Iterable[PurePosixPath] = (),
 ) -> OrderedMapping[str, FrozenList[str]]:
     line = ruff_config(
         excepted(texts or FrozenOrderedDict()).entries, shell=shell_paths
@@ -78,7 +79,7 @@ def test_ruff_config_groups_rules_by_path() -> None:
 
 
 def test_ruff_config_lets_the_shell_take_effects() -> None:
-    ignores = ruff_ignores(shell_paths=("src/app/shell.py",))
+    ignores = ruff_ignores(shell_paths=(PurePosixPath("src/app/shell.py"),))
     assert ignores.get("src/app/shell.py") == ("S404", "S603")
 
 
@@ -94,7 +95,7 @@ def test_ruff_config_lets_the_companion_skip_its_ruff_rules() -> None:
     })
 
 
-def ignored_in(path: str) -> OrderedSequence[str]:
+def ignored_in(path: PurePosixPath) -> OrderedSequence[str]:
     return FrozenList(
         rule
         for glob, rules in ruff_ignores().items()
@@ -105,8 +106,8 @@ def ignored_in(path: str) -> OrderedSequence[str]:
 
 def test_ruff_config_gives_test_files_the_test_ignores() -> None:
     for path in ("test/helpers.py", "pkg/__tests__/a.py", "conftest.py"):
-        assert "assert" in ignored_in(path), path
-    assert ignored_in("src/testing.py") == ()
+        assert "assert" in ignored_in(PurePosixPath(path)), path
+    assert ignored_in(PurePosixPath("src/testing.py")) == ()
 
 
 def test_ruff_live_selectors_and_stale_entries_follow_checked_paths() -> None:
@@ -130,8 +131,8 @@ def test_ruff_live_selectors_and_stale_entries_follow_checked_paths() -> None:
         )),
         default=dict,
     )
-    tracked = ("src/a.py", "src/skipped.py")
-    ran = ruff_run("/work/src/a.py\n", found, "/work")
+    tracked = (PurePosixPath("src/a.py"), PurePosixPath("src/skipped.py"))
+    ran = ruff_run("/work/src/a.py\n", found, Path("/work"))
     outcome = ok(ruff_stale(ran, tracked=tracked, exceptions=excepted(texts)))
     assert outcome.status == 1
     (stale, summary) = outcome.lines
@@ -139,7 +140,7 @@ def test_ruff_live_selectors_and_stale_entries_follow_checked_paths() -> None:
     assert summary == "Found 1 issues"
     clean = ok(
         ruff_stale(
-            ruff_run("/work/src/a.py\n", "[]", ""),
+            ruff_run("/work/src/a.py\n", "[]", Path()),
             tracked=tracked,
             exceptions=load(None),
         ),
@@ -149,11 +150,13 @@ def test_ruff_live_selectors_and_stale_entries_follow_checked_paths() -> None:
 
 def test_basedpyright_names_the_standard_it_cannot_read() -> None:
     assert tool_config.basedpyright_config(
-        "std.toml",
+        PurePosixPath("std.toml"),
         pyproject=Err(Malformed(message="bad")),
         extra_paths=FrozenList(),
     ) == Err(Malformed(message="std.toml: bad"))
-    assert basedpyright_config("std.toml", "", FrozenList()) == Err(
+    assert basedpyright_config(
+        PurePosixPath("std.toml"), "", FrozenList()
+    ) == Err(
         Malformed(message="std.toml: missing tool.basedpyright"),
     )
 
@@ -182,10 +185,10 @@ def test_ruff_skips_entries_over_a_file_it_could_not_parse() -> None:
         )),
         default=dict,
     )
-    ran = ruff_run("/work/src/a.py\n/work/src/b.py\n", found, "/work")
+    ran = ruff_run("/work/src/a.py\n/work/src/b.py\n", found, Path("/work"))
     outcome = ruff_stale(
         ran,
-        tracked=("src/a.py", "src/b.py"),
+        tracked=(PurePosixPath("src/a.py"), PurePosixPath("src/b.py")),
         exceptions=excepted(texts),
     )
     assert outcome == Ok(Outcome())

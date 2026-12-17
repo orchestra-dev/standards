@@ -55,18 +55,28 @@ def manifest(layer: object = None) -> str:
 
 
 def test_layers_read_the_manifest_of_every_folder_above_a_file() -> None:
-    assert layering.manifests((
-        "packages/a/src/x.ts",
-        "packages/a/b.ts",
-        "y.ts",
-    )) == (
-        FrozenList((
-            "packages/a/src/package.json",
-            "packages/a/package.json",
-            "packages/package.json",
-            "package.json",
-        ))
+    files = FrozenList(
+        map(
+            PurePosixPath,
+            (
+                "packages/a/src/x.ts",
+                "packages/a/b.ts",
+                "y.ts",
+            ),
+        )
     )
+    expected = FrozenList(
+        map(
+            PurePosixPath,
+            (
+                "packages/a/src/package.json",
+                "packages/a/package.json",
+                "packages/package.json",
+                "package.json",
+            ),
+        )
+    )
+    assert layering.manifests(files) == expected
 
 
 def test_each_file_takes_the_layer_of_its_nearest_package() -> None:
@@ -279,7 +289,9 @@ def test_oxlint_config_reads_the_sources_and_their_manifests() -> None:
         cwd="/work",
         files=FrozenList((PurePosixPath("p/x.ts"),)),
     )
-    assert oxlint_paths(setup) == ("p/package.json", "package.json", "p/x.ts")
+    assert oxlint_paths(setup) == FrozenList(
+        map(PurePosixPath, ("p/package.json", "package.json", "p/x.ts"))
+    )
 
 
 def test_each_package_restricts_imports_in_its_files_alone() -> None:
@@ -792,7 +804,10 @@ def test_the_map_of_code_leaves_tests_and_tool_configs_out() -> None:
         "packages/p/vitest.fast-check.setup.ts",
         "src/view.tsx",
     )
-    result = laid_out(layering.code(files), FrozenOrderedDict())
+    selected = layering.code(map(PurePosixPath, files))
+    result = laid_out(
+        (file.as_posix() for file in selected), FrozenOrderedDict()
+    )
     (code,) = result.lines
     assert decode_json(code, schema=list[dict[str, str]]) == [
         FrozenOrderedDict.of({
@@ -875,7 +890,9 @@ def test_a_relative_import_leaving_the_project_is_not_restricted() -> None:
 def test_an_unreadable_manifest_is_refused_naming_its_path() -> None:
     texts = FrozenOrderedDict.of({"packages/a/package.json": "["})
     assert refusal(
-        layering.package_at(manifests(texts), folder="packages/a"),
+        layering.package_at(
+            manifests(texts), folder=PurePosixPath("packages/a")
+        ),
     ).startswith("packages/a/package.json: ")
 
 
@@ -905,7 +922,7 @@ def browser_bans(*names: str) -> FrozenOrderedDict[str, json.Value]:
 def test_a_mount_may_reach_the_document_but_no_other_browser_global() -> None:
     files = ("packages/app/c.tsx", "packages/io/a.ts")
     placements = ok(
-        layering.placed(files, manifests=manifests(SPLIT)),
+        layering.placed(map(PurePosixPath, files), manifests=manifests(SPLIT)),
     ).placements
     assert FrozenList(ui_bans(layering.ui_overrides(placements))) == (
         FrozenOrderedDict.of({
@@ -924,7 +941,7 @@ def test_a_mount_may_reach_the_document_but_no_other_browser_global() -> None:
 def test_only_a_shell_package_may_import_node_modules() -> None:
     files = ("packages/app/c.tsx", "packages/io/a.ts")
     placements = ok(
-        layering.placed(files, manifests=manifests(SPLIT)),
+        layering.placed(map(PurePosixPath, files), manifests=manifests(SPLIT)),
     ).placements
     override = layering.shell_overrides(placements)
     assert decode_json(

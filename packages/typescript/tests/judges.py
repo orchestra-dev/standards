@@ -1,12 +1,12 @@
-from pathlib import PurePosixPath
+from pathlib import Path, PurePosixPath
 from typing import Final
 lazy from collections.abc import Callable, Iterable
 
 from checks.base import ast_grep
 from checks.base.exceptions import UNUSED
 from checks.base.git_index import matching
-from checks.base.values import Outcome
-from checks.languages.judging import read
+from checks.base.values import Outcome, normalized
+from checks.languages.judging import readable
 from checks.languages.shared import policy_judged
 from checks.rules.repository import policy
 from checks.runtime import schemas
@@ -18,7 +18,7 @@ from std.collections import (
     FrozenOrderedSet,
     OrderedMapping,
 )
-from std.result import Err, Ok, Result, collected
+from std.result import Err, Ok, Result, Steps, collected, do
 from std.schema import Malformed
 lazy from standards_testkit.catalogued import Case, Recorded
 
@@ -40,8 +40,8 @@ RESOLVED: Final = FrozenOrderedDict.of({
 })
 
 
-def scripts(project: Project) -> FrozenList[str]:
-    return FrozenList(matching(FrozenList(project), globs=typescript.SCRIPTS))
+def scripts(project: Project) -> FrozenList[PurePosixPath]:
+    return FrozenList(matching(posix_paths(project), globs=typescript.SCRIPTS))
 
 
 def output(case: Case, name: str) -> Recorded:
@@ -88,10 +88,7 @@ def lint_audit(case: Case, project: Project) -> Result[Outcome, Malformed]:
 def joined(
     outcomes: Iterable[Result[Outcome, Malformed]],
 ) -> Result[Outcome, Malformed]:
-    found = collected(FrozenList(outcomes))
-    if isinstance(found, Err):
-        return Err(found.error)
-    return Ok(tool_output.joined(found.value))
+    return collected(FrozenList(outcomes)) >> tool_output.joined
 
 
 def linted(case: Case, project: Project) -> Result[Outcome, Malformed]:
@@ -141,7 +138,7 @@ def scanned(case: Case, project: Project) -> Result[Outcome, Malformed]:
         if (found := case.recorded.get(name)) is not None
     )
     return ast_grep.run(
-        ast_grep.Scanned(report=report, files=posix_paths(scripts(project))),
+        ast_grep.Scanned(report=report, files=scripts(project)),
         exceptions=excepted(project),
         records=schemas.known(schemas.DECODERS, wanted=ast_grep.wanted(report)),
     )
@@ -150,7 +147,11 @@ def scanned(case: Case, project: Project) -> Result[Outcome, Malformed]:
 def formatted(case: Case, _: Project) -> Result[Outcome, Malformed]:
     found = output(case, "oxfmt.txt")
     lines = FrozenList(found.output.splitlines())
-    findings = FrozenList(tool_output.unformatted(lines))
+    findings = FrozenList(
+        tool_output.unformatted(
+            PurePosixPath(normalized(line)) for line in lines if line
+        )
+    )
     return Ok(Outcome(lines=lines, status=found.status, findings=findings))
 
 
@@ -161,23 +162,27 @@ def typed(case: Case, _: Project) -> Result[Outcome, Malformed]:
     return Ok(Outcome(lines=lines, status=found.status, findings=findings))
 
 
-def shared_text(case: Case, project: Project, path: str) -> str | None:
-    if path in RESOLVED.values():
-        return text(case, path)
-    if PurePosixPath(path).is_absolute():
-        return read("/", path=path)
-    return project.get(path)
+def shared_text(
+    case: Case, project: Project, path: PurePosixPath
+) -> Result[str | None, Malformed]:
+    written = path.as_posix()
+    if written in RESOLVED.values():
+        return Ok(text(case, written))
+    if path.is_absolute():
+        return readable(Path(path.anchor), path=path)
+    return Ok(project.get(written))
 
 
 def validated(case: Case, project: Project) -> Outcome:
     inspection = payloads.decode_inspection(text(case, INSPECTION))
-    found = oxlint_validate(inspection, exceptions=excepted(project))
-    if isinstance(found, Err):
-        return Outcome(
-            lines=FrozenList((f"exceptions: {found.error.message}",)),
-            status=1,
-        )
-    return found.value
+    match found := oxlint_validate(inspection, exceptions=excepted(project)):
+        case Err(error):
+            return Outcome(
+                lines=FrozenList((f"exceptions: {error.message}",)),
+                status=1,
+            )
+        case _:
+            return found.value
 
 
 def rejected(case: Case, project: Project) -> Outcome | None:
@@ -197,27 +202,36 @@ def rejected(case: Case, project: Project) -> Outcome | None:
     return Outcome(lines=shown + found.lines, status=1, findings=found.findings)
 
 
-def policed(case: Case, project: Project) -> Result[Outcome, Malformed]:
+@do
+def policed(case: Case, project: Project) -> Steps[Outcome, Malformed]:
     configured = typescript.OXLINT in project
     failed = rejected(case, project) if configured else None
     if failed is not None:
-        return Ok(failed)
+        return failed
     asked = policy.Policy(
         configuration=typescript.STANDARD_POLICY.configuration,
         standards=STANDARDS.as_posix(),
         files=posix_paths(project),
         resolved=RESOLVED if configured else FrozenOrderedDict(),
     )
-    found = FrozenOrderedDict(
-        (path, text)
+
+    @do
+    def entry(path: PurePosixPath) -> Steps[tuple[str, str] | None, Malformed]:
+        found = yield from shared_text(case, project, path)
+        return (path.as_posix(), found) if found is not None else None
+
+    contents = yield from collected(
+        entry(path)
         for path in policy.paths(asked, exceptions=excepted(project))
-        if (text := shared_text(case, project, path)) is not None
     )
-    return policy_judged(
-        asked,
-        standard=typescript.STANDARD_POLICY,
-        decoders=typescript.DECODERS,
-        found=found,
+    found = FrozenOrderedDict(item for item in contents if item is not None)
+    return (
+        yield from policy_judged(
+            asked,
+            standard=typescript.STANDARD_POLICY,
+            decoders=typescript.DECODERS,
+            found=found,
+        )
     )
 
 

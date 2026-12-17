@@ -6,7 +6,7 @@ lazy from collections.abc import Iterable, Iterator
 
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.record import record, stateful
-from std.result import Err, Ok, Result, collected
+from std.result import Err, Ok, Result, Steps, collected, do
 from std.schema import Malformed
 lazy from std.collections import OrderedMapping, OrderedSequence, OrderedSet
 
@@ -19,7 +19,7 @@ lazy from checks.base.comments import Source
 lazy from checks.base.items import FindingItem
 lazy from checks.base.sides import Side
 
-EXCEPTIONS: Final = "exceptions.toml"
+EXCEPTIONS: Final = PurePosixPath("exceptions.toml")
 COUNT: Final = "count"
 FIELDS: Final = FrozenOrderedSet(("path", "rule", "reason", COUNT))
 NAMES: Final = "names"
@@ -123,10 +123,16 @@ def python_finding_key(code: str, *, scope: str) -> ExceptionKey:
 
 
 def python_key_covers(key: PythonExceptionKey, *, found: ExceptionKey) -> bool:
-    other = read_python_key(found) if isinstance(found, str) else found
-    if isinstance(key, StructureKey) and isinstance(other, StructureKey):
-        return key.covers(other)
-    return key == other
+    match found:
+        case str():
+            other = read_python_key(found)
+        case _:
+            other = found
+    match key, other:
+        case StructureKey(), StructureKey():
+            return key.covers(other)
+        case _:
+            return key == other
 
 
 def purity_covers(excepted: str, *, found: str) -> bool:
@@ -142,9 +148,11 @@ def rule_covers(excepted: str, *, found: ExceptionKey) -> bool:
     key = read_python_key(excepted)
     if key is not None:
         return python_key_covers(key, found=found)
-    if isinstance(found, str) and PURITY.fullmatch(excepted):
-        return purity_covers(excepted, found=found)
-    return excepted == found
+    match found:
+        case str() if PURITY.fullmatch(excepted):
+            return purity_covers(excepted, found=found)
+        case _:
+            return excepted == found
 
 
 @final
@@ -165,12 +173,12 @@ class ExceptionEntry:
         self,
         rule: ExceptionKey,
         *,
-        path: str | PurePosixPath,
+        path: PurePosixPath,
         item: FindingItem,
     ) -> bool:
         return (
             rule_covers(self.rule, found=rule)
-            and self.path.matches(PurePosixPath(path))
+            and self.path.matches(path)
             and (self.whole_path() or listed(item, names=self.names))
         )
 
@@ -197,7 +205,7 @@ class Exceptions:
         self,
         rule: ExceptionKey,
         *,
-        path: str | PurePosixPath,
+        path: PurePosixPath,
         item: FindingItem,
     ) -> bool:
         return any(
@@ -235,7 +243,7 @@ def parse_names(
         return Ok(texts)
     return Err(
         Issue(
-            location=EXCEPTIONS,
+            location=EXCEPTIONS.as_posix(),
             message=(
                 f"{where} needs `names` as a list of dotted item paths such as"
                 " `Class.method` or `Type.Trait`; fix: give each name as an"
@@ -256,7 +264,7 @@ def parse_manifest_names(
         return Ok(texts)
     return Err(
         Issue(
-            location=EXCEPTIONS,
+            location=EXCEPTIONS.as_posix(),
             message=(
                 f"{where} needs `{key}` as a list of the package.json's {key}"
                 f" such as `wasm-pack`; fix: give each as a non-empty string,"
@@ -268,7 +276,7 @@ def parse_manifest_names(
 
 def invalid_path(where: str, *, glob: InvalidGlob) -> Issue:
     return Issue(
-        location=EXCEPTIONS,
+        location=EXCEPTIONS.as_posix(),
         message=(
             f"{where} has the path `{glob.text}`, which {glob.reason}; fix:"
             " give a relative glob of `/`-separated names, such as `src/**`"
@@ -302,7 +310,7 @@ def parse_count(
         case _:
             return Err(
                 Issue(
-                    location=EXCEPTIONS,
+                    location=EXCEPTIONS.as_posix(),
                     message=(
                         f"{where} needs `count` as a whole number of at least"
                         " 1, the findings the row waives; fix: write the"
@@ -357,7 +365,7 @@ def required(
             keys = ", ".join(sorted(unknown))
             return Err(
                 Issue(
-                    location=EXCEPTIONS,
+                    location=EXCEPTIONS.as_posix(),
                     message=(
                         f"{where} has unknown keys: {keys}; fix: remove them,"
                         " leaving only path, rule, reason, count, names,"
@@ -380,7 +388,7 @@ def required(
         case _:
             return Err(
                 Issue(
-                    location=EXCEPTIONS,
+                    location=EXCEPTIONS.as_posix(),
                     message=(
                         f"{where} needs a path, a rule and a reason; fix: give"
                         " it a non-empty `path`, `rule` and `reason`"
@@ -389,16 +397,15 @@ def required(
             )
 
 
+@do
 def parse_entry(
     index: int,
     *,
     entry: ExceptionTable | None,
-) -> Result[ExceptionEntry, Issue]:
+) -> Steps[ExceptionEntry, Issue]:
     table = entry or ExceptionTable()
     where = f"exception {index + 1}"
-    bare = required(where, table=table)
-    if isinstance(bare, Err):
-        return bare
+    bare = yield from required(where, table=table)
     names = (
         parse_names(where, names=table.names)
         if table.names is not None
@@ -414,21 +421,18 @@ def parse_entry(
         if table.dependencies is not None
         else unlisted()
     )
-    found = collected((names, binaries, dependencies))
-    if isinstance(found, Err):
-        return Err(found.error)
-    count = parse_count(where, count=table.count)
-    if isinstance(count, Err):
-        return Err(count.error)
-    named, binary, dependency = found.value
-    return Ok(
-        replace(
-            bare.value,
-            names=named,
-            binaries=binary,
-            dependencies=dependency,
-            count=count.value,
-        ),
+    named, binary, dependency = yield from collected((
+        names,
+        binaries,
+        dependencies,
+    ))
+    count = yield from parse_count(where, count=table.count)
+    return replace(
+        bare,
+        names=named,
+        binaries=binary,
+        dependencies=dependency,
+        count=count,
     )
 
 
@@ -438,13 +442,19 @@ EXCEPTION_DOCUMENT: Final[Schema[ExceptionsFile]] = Schema(
 
 
 def load(document: Result[ExceptionsFile, Malformed] | None) -> Exceptions:
-    if isinstance(document, Err):
-        problem = Issue(
-            location=EXCEPTIONS,
-            message=f"invalid TOML: {document.error.message}; fix: correct the TOML where the error points",
-        )
-        return Exceptions(entries=FrozenList(), problems=FrozenList((problem,)))
-    data = document.value if document is not None else ExceptionsFile()
+    match document:
+        case Err():
+            problem = Issue(
+                location=EXCEPTIONS.as_posix(),
+                message=f"invalid TOML: {document.error.message}; fix: correct the TOML where the error points",
+            )
+            return Exceptions(
+                entries=FrozenList(), problems=FrozenList((problem,))
+            )
+        case Ok(data):
+            pass
+        case None:
+            data = ExceptionsFile()
     results = FrozenList(
         parse_entry(index, entry=entry)
         for index, entry in enumerate(data.tables)
@@ -457,7 +467,7 @@ def load(document: Result[ExceptionsFile, Malformed] | None) -> Exceptions:
     )
     unknown = FrozenList(
         Issue(
-            location=EXCEPTIONS,
+            location=EXCEPTIONS.as_posix(),
             message=f"unknown table `{key}`; fix: remove it",
         )
         for key in data.unknown
@@ -472,7 +482,7 @@ def repeated(entries: Iterable[ExceptionEntry]) -> Iterator[Issue]:
     rules = FrozenList(entry.rule for entry in entries if entry.count is None)
     return (
         Issue(
-            location=EXCEPTIONS,
+            location=EXCEPTIONS.as_posix(),
             message=(
                 f"rule `{rule}` has {rules.count(rule)} exceptions, so the rule"
                 " is shaped wrong; fix: reshape the rule or the code until it"
@@ -497,14 +507,12 @@ def unused_by_name(
 def mixed_unused(
     entries: Iterable[ExceptionEntry],
     *,
-    sided: OrderedSequence[tuple[str, Side]],
+    sided: OrderedSequence[tuple[PurePosixPath, Side]],
 ) -> bool:
     return any(
         len(
             FrozenOrderedSet(
-                side
-                for path, side in sided
-                if entry.path.matches(PurePosixPath(path))
+                side for path, side in sided if entry.path.matches(path)
             ),
         )
         == len(SIDES)

@@ -1,3 +1,4 @@
+from pathlib import PurePosixPath
 from typing import Final
 lazy from collections.abc import Iterable
 
@@ -38,10 +39,10 @@ def test_defaults_are_empty() -> None:
 
 
 def test_matches_uses_full_path_globs() -> None:
-    assert matches("src/a/b.py", glob="src/**")
-    assert matches("src/a.py", glob="src/*.py")
-    assert not matches("src/a/b.py", glob="src/*.py")
-    assert not matches("x/src/a.py", glob="src/*.py")
+    assert matches(PurePosixPath("src/a/b.py"), glob="src/**")
+    assert matches(PurePosixPath("src/a.py"), glob="src/*.py")
+    assert not matches(PurePosixPath("src/a/b.py"), glob="src/*.py")
+    assert not matches(PurePosixPath("x/src/a.py"), glob="src/*.py")
 
 
 def test_posix_and_absolute() -> None:
@@ -54,7 +55,7 @@ def test_posix_and_absolute() -> None:
 
 
 @pytest.mark.parametrize(
-    ("path", "expected"),
+    ("raw", "expected"),
     FrozenList((
         ("a/./b", "a/b"),
         ("a/b/../c", "a/c"),
@@ -67,8 +68,8 @@ def test_posix_and_absolute() -> None:
         ("", ""),
     )),
 )
-def test_normalized(path: str, expected: str) -> None:
-    assert normalized(path) == expected
+def test_normalized(raw: str, expected: str) -> None:
+    assert normalized(raw) == expected
 
 
 @given(strategies.from_type(RepoPath), segments)
@@ -103,7 +104,7 @@ def test_normalized_keeps_leading_parents() -> None:
 
 
 @pytest.mark.parametrize(
-    ("path", "found"),
+    ("raw", "found"),
     FrozenList((
         ("/work/app/a.py", "app/a.py"),
         ("app/./b/../a.py", "app/a.py"),
@@ -112,10 +113,10 @@ def test_normalized_keeps_leading_parents() -> None:
     )),
 )
 def test_a_path_is_made_relative_to_its_directory(
-    path: str,
+    raw: str,
     found: str,
 ) -> None:
-    assert relative(path, cwd="/work/") == found
+    assert relative(raw, cwd="/work/") == found
 
 
 def test_reach_follows_edges_and_stops_at_names_without_any() -> None:

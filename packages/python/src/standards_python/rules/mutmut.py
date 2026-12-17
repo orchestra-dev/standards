@@ -1,4 +1,5 @@
 from dataclasses import field
+from pathlib import PurePosixPath
 from typing import Final, final
 lazy from collections.abc import Iterable, Iterator
 
@@ -14,9 +15,10 @@ from std.collections import (
     OrderedSequence,
 )
 from std.record import record
-from std.result import Err, Ok, Result, collected
+from std.result import Err, Ok, Result, collected, do
 from std.schema import Malformed
 lazy from checks.plan.declaration import Definition
+lazy from std.result import Steps
 
 KILLED: Final = "killed"
 KILLED_BY_TYPES: Final = 37
@@ -40,7 +42,7 @@ def mangled(name: OrderedSequence[str]) -> str | None:
 def mutant_prefix(definition: Definition) -> str | None:
     found = mangled(definition.name)
     return (
-        f"{source(definition.path.as_posix()).module}.{found}{NUMBERED}"
+        f"{source(definition.path).module}.{found}{NUMBERED}"
         if found is not None
         else None
     )
@@ -102,12 +104,12 @@ def mutation_candidates(
     )
 
 
-def mutant_metadata(path: str) -> str:
-    return f"mutants/{path}.meta"
+def mutant_metadata(path: PurePosixPath) -> PurePosixPath:
+    return PurePosixPath(f"mutants/{path}.meta")
 
 
-def mutant_changes(path: str) -> str:
-    return f"mutants/{path}.changes"
+def mutant_changes(path: PurePosixPath) -> PurePosixPath:
+    return PurePosixPath(f"mutants/{path}.changes")
 
 
 STATUS_BY_EXIT_CODE: Final[FrozenOrderedDict[int | None, str]] = (
@@ -174,7 +176,9 @@ class MutmutResult:
 @final
 @record
 class MutmutRun:
-    metadata: FrozenOrderedDict[str, Result[MutmutMetadata, Malformed]]
+    metadata: FrozenOrderedDict[
+        PurePosixPath, Result[MutmutMetadata, Malformed]
+    ]
 
 
 def function_results[Code: int | None](
@@ -231,37 +235,30 @@ def function_score(
     )
 
 
+@do
 def judge_mutmut(
     ran: MutmutRun,
     *,
     definitions: Iterable[Definition],
-) -> Result[FrozenList[FunctionScore], Malformed]:
+) -> Steps[FrozenList[FunctionScore], Malformed]:
     ordered = FrozenList(definitions)
     paths = FrozenOrderedSet(definition.path for definition in ordered)
-    found = collected(
+    found = yield from collected(
         Ok(data.value) if isinstance(data, Ok) else Err(data.error)
         for path in paths
-        if (data := ran.metadata.get(mutant_metadata(path.as_posix())))
-        is not None
+        if (data := ran.metadata.get(mutant_metadata(path))) is not None
     )
-    if isinstance(found, Err):
-        return Err(found.error)
     codes = FrozenOrderedDict(
         (key, code)
-        for data in found.value
+        for data in found
         for key, code in data.exit_code_by_key.items()
     )
-    return Ok(
-        FrozenList(
-            function_score(
-                function_results(
-                    codes,
-                    definition=definition,
-                ),
-                definition=definition,
-            )
-            for definition in ordered
-        ),
+    return FrozenList(
+        function_score(
+            function_results(codes, definition=definition),
+            definition=definition,
+        )
+        for definition in ordered
     )
 
 

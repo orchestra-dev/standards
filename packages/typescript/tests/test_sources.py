@@ -1,3 +1,4 @@
+from pathlib import PurePosixPath
 from typing import Literal
 
 import pytest
@@ -20,17 +21,19 @@ def found(file: str, text: str) -> FrozenList[Comment]:
 @pytest.mark.parametrize(
     ("file", "expected"),
     FrozenList((
-        ("a.ts", "source"),
-        ("a.tsx", "source"),
-        ("a.mts", "source"),
-        ("a.cts", "source"),
-        ("a.js", "source"),
-        ("a.jsx", "source"),
-        ("a.mjs", "source"),
-        ("a.json", "other"),
+        (PurePosixPath("a.ts"), "source"),
+        (PurePosixPath("a.tsx"), "source"),
+        (PurePosixPath("a.mts"), "source"),
+        (PurePosixPath("a.cts"), "source"),
+        (PurePosixPath("a.js"), "source"),
+        (PurePosixPath("a.jsx"), "source"),
+        (PurePosixPath("a.mjs"), "source"),
+        (PurePosixPath("a.json"), "other"),
     )),
 )
-def test_is_source(file: str, *, expected: Literal["source", "other"]) -> None:
+def test_is_source(
+    file: PurePosixPath, *, expected: Literal["source", "other"]
+) -> None:
     assert is_source(TYPESCRIPT, file=file) is (expected == "source")
 
 

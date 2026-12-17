@@ -244,19 +244,20 @@ def module_bindings(
 
 
 def record_lines(source: Source) -> Iterator[int]:
-    syntax = source.syntax
-    if not isinstance(syntax, Node):
-        return
-    bindings = FrozenOrderedDict(
-        binding
-        for child in syntax.named_children
-        for binding in import_bindings(child)
-    )
-    yield from (
-        node.start_point.row + 1
-        for node in named_children(syntax)
-        if matches_tree(node, bindings=bindings)
-    )
+    match source.syntax:
+        case Node() as syntax:
+            bindings = FrozenOrderedDict(
+                binding
+                for child in syntax.named_children
+                for binding in import_bindings(child)
+            )
+            yield from (
+                node.start_point.row + 1
+                for node in named_children(syntax)
+                if matches_tree(node, bindings=bindings)
+            )
+        case _:
+            return
 
 
 def is_suppression(comment: Comment) -> bool:

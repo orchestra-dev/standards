@@ -1,5 +1,6 @@
 from functools import partial
 from operator import contains
+from pathlib import PurePosixPath
 from typing import Final
 lazy from collections.abc import Iterable
 
@@ -75,7 +76,7 @@ UNUSED: Final = Units(
         nearest(PYPROJECT, "tool", "vulture"),
         nearest(PYPROJECT, "project", "entry-points"),
         nearest(PYPROJECT, "tool", "standards", "interfaces"),
-        nearest(EXCEPTIONS, NAMES),
+        nearest(EXCEPTIONS.as_posix(), NAMES),
         EXCEPTED,
     )),
 )
@@ -142,7 +143,7 @@ def purity(context: Context) -> Units:
 IMPORTS: Final = Units(config=FrozenList((LOCK,)), tool="import-linter")
 
 
-def collected_test(path: str) -> bool:
+def collected_test(path: PurePosixPath) -> bool:
     return PYTHON_CODE.holds(path) and any_match(path, globs=PYTEST_MODULES)
 
 
@@ -153,7 +154,7 @@ TESTS: Final = Units(
 )
 
 
-def mutation(mutable: Iterable[str]) -> Units:
+def mutation(mutable: Iterable[PurePosixPath]) -> Units:
     return Units(
         grain=PerMutant(
             by="test",

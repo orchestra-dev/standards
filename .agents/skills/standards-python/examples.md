@@ -1602,6 +1602,22 @@ class Journal:
         return self._entries
 ```
 
+## `filesystem-path-type`
+
+Fails:
+
+```python
+def read(path: str) -> bytes:
+    return Path(path).read_bytes()
+```
+
+Passes:
+
+```python
+def read(path: Path) -> bytes:
+    return path.read_bytes()
+```
+
 ## `function-with-many-type-guards`
 
 Fails:
@@ -1657,6 +1673,24 @@ Passes:
 type Items = list[int]
 ```
 
+## `isinstance-branch`
+
+Fails:
+
+```python
+def label(value: str | int) -> str:
+    if isinstance(value, str):
+        return value.strip()
+    return str(value)
+```
+
+Passes:
+
+```python
+def label(value: str | int) -> str:
+    return str(value).strip()
+```
+
 ## `isinstance-guard-raise`
 
 Fails:
@@ -1689,10 +1723,12 @@ def f(x):
 Passes:
 
 ```python
-def f(x):
-    if isinstance(x, str):
-        return Path(x)
-    return None
+def as_path(value: Path | str) -> Path:
+    match value:
+        case Path():
+            return value
+        case _:
+            return Path(value)
 ```
 
 ## `isinstance-return-ladder`
@@ -1895,6 +1931,20 @@ from app.shapes import Renderer
 
 class CsvRenderer(Renderer):
     def render(self) -> bytes: ...
+```
+
+## `path-composition`
+
+Fails:
+
+```python
+target = Path(root, "config", name)
+```
+
+Passes:
+
+```python
+target = root / "config" / name
 ```
 
 ## `per-method-assert-not-none`
@@ -2233,12 +2283,10 @@ def f(x):
 Passes:
 
 ```python
-def f(x, y):
-    if not isinstance(x, str):
-        raise TypeError
-    if not y:
+def require_text(value: str) -> str:
+    if not value:
         raise ValueError
-    return x
+    return value
 ```
 
 ## `empty-exception-subclass`

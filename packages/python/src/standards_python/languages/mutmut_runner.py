@@ -70,24 +70,20 @@ def boolean_subject(subject: libcst.BaseExpression) -> bool:
 
 
 def assertion_in(arm: libcst.MatchCase) -> libcst.Call | None:
-    if (
-        isinstance(arm.pattern, libcst.MatchAs)
-        and arm.pattern.pattern is None
-        and arm.pattern.name is None
-        and isinstance(arm.body, libcst.IndentedBlock)
-    ):
-        match arm.body.body:
-            case [
-                libcst.SimpleStatementLine(
-                    body=[
-                        libcst.Expr(value=libcst.Call() as call),
-                    ]
-                )
-            ]:
-                return call
-            case _:
-                return None
-    return None
+    match arm:
+        case libcst.MatchCase(
+            pattern=libcst.MatchAs(pattern=None, name=None),
+            body=libcst.IndentedBlock(
+                body=[
+                    libcst.SimpleStatementLine(
+                        body=[libcst.Expr(value=libcst.Call() as call)],
+                    )
+                ],
+            ),
+        ):
+            return call
+        case _:
+            return None
 
 
 def binding_names(call: libcst.Call) -> tuple[libcst.Name, libcst.Name] | None:
@@ -182,21 +178,17 @@ def removed_assertion(
     *,
     arms: Iterable[libcst.MatchCase],
 ) -> bool:
-    if not isinstance(before, libcst.Match) or not isinstance(
-        after, libcst.Match
-    ):
-        return False
-    if len(before.cases) != len(after.cases) + 1:
-        return False
-    return any(
-        arm in arms
-        and (*after.cases,)
-        == (
-            *before.cases[:index],
-            *before.cases[index + 1 :],
-        )
-        for index, arm in enumerate(before.cases)
-    )
+    match before, after:
+        case libcst.Match(cases=original), libcst.Match(cases=remaining) if (
+            len(original) == len(remaining) + 1
+        ):
+            return any(
+                arm in arms
+                and (*remaining,) == (*original[:index], *original[index + 1 :])
+                for index, arm in enumerate(original)
+            )
+        case _:
+            return False
 
 
 def retained_mutations(

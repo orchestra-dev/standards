@@ -27,8 +27,13 @@ def documents(data: bytes) -> FrozenList[Document]:
 def test_index_reads_each_document_and_its_occurrences() -> None:
     data = (
         sized(1, b"metadata")
-        + sized(2, document("a/src/lib.rs", occurrence(3, 7, "s", 1)))
-        + sized(2, document("b/src/lib.rs", occurrence(30, 2, "t", 2)))
+        + sized(
+            2, document(PurePosixPath("a/src/lib.rs"), occurrence(3, 7, "s", 1))
+        )
+        + sized(
+            2,
+            document(PurePosixPath("b/src/lib.rs"), occurrence(30, 2, "t", 2)),
+        )
     )
     assert documents(data) == (
         Document(
@@ -61,7 +66,7 @@ FIXED: Final = tagged(9, 1) + b"\xff" * 8 + tagged(9, 5) + b"\xff" * 4
             sized(
                 2,
                 document(
-                    "x.rs",
+                    PurePosixPath("x.rs"),
                     number(1, 500) + number(1, 9) + sized(2, b"s") + FIXED,
                 ),
             )

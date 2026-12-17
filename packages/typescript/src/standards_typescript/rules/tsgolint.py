@@ -1,6 +1,6 @@
 from enum import StrEnum, auto
 from json import dumps
-from pathlib import PurePosixPath
+from pathlib import PurePath, PurePosixPath
 from typing import final
 lazy from collections.abc import Iterable, Iterator
 
@@ -68,7 +68,7 @@ class Overlay:
     original: str
     included: str
     resolved: Result[FrozenList[PurePosixPath], Malformed]
-    cwd: str
+    cwd: PurePath
 
 
 @final
@@ -102,13 +102,14 @@ def scoped(
     rules: FileRules,
     *,
     root_files: OrderedSet[str],
-    cwd: str,
+    cwd: PurePath,
     scope: CompilerScope,
 ) -> FrozenList[Scope]:
+    cwd_text = cwd.as_posix()
     files = FrozenList(
         file
         for file in rules.files
-        if (normalized(absolute(file.as_posix(), cwd=cwd)) in root_files)
+        if (normalized(absolute(file.as_posix(), cwd=cwd_text)) in root_files)
         == (scope is CompilerScope.ROOT)
     )
     return (
@@ -122,7 +123,7 @@ def partition(
     payload: Headless,
     *,
     root_files: OrderedSet[str],
-    cwd: str,
+    cwd: PurePath,
 ) -> tuple[FrozenList[Scope], FrozenList[Scope]]:
     configs = payload.configs
     return (
@@ -183,18 +184,19 @@ def overrides_for_root[V](
 
 
 def declared_roots(given: Overlay) -> Result[FrozenList[str], Malformed]:
-    config = given.resolved
-    if isinstance(config, Err):
-        return Err(config.error)
-    directory = PurePosixPath(
-        normalized(given.merged_path.as_posix()),
-    ).parent.as_posix()
-    return Ok(
-        FrozenList(
-            normalized(absolute(file.as_posix(), cwd=directory))
-            for file in config.value
-        ),
-    )
+    match config := given.resolved:
+        case Err(error):
+            return Err(error)
+        case _:
+            directory = PurePosixPath(
+                normalized(given.merged_path.as_posix()),
+            ).parent.as_posix()
+            return Ok(
+                FrozenList(
+                    normalized(absolute(file.as_posix(), cwd=directory))
+                    for file in config.value
+                ),
+            )
 
 
 def documents(
@@ -228,25 +230,26 @@ def scoped_payloads[V](
     )
     if not root:
         return Ok(others)
-    files = declared_roots(given)
-    if isinstance(files, Err):
-        return Err(files.error)
-    scoped = FrozenOrderedDict[str, object]((
-        *(payload.document).items(),
-        ("configs", FrozenList(documents(root))),
-        (
-            "source_overrides",
-            FrozenOrderedDict.of({
-                **overrides,
-                **overrides_for_root(
-                    config,
-                    project_config=project_config,
-                    program=root,
-                    configured_files=files.value,
+    match files := declared_roots(given):
+        case Err(error):
+            return Err(error)
+        case _:
+            scoped = FrozenOrderedDict[str, object]((
+                *(payload.document).items(),
+                ("configs", FrozenList(documents(root))),
+                (
+                    "source_overrides",
+                    FrozenOrderedDict.of({
+                        **overrides,
+                        **overrides_for_root(
+                            config,
+                            project_config=project_config,
+                            program=root,
+                            configured_files=files.value,
+                        ),
+                    }),
                 ),
-            }),
-        ),
-    ))
+            ))
     return Ok(FrozenList((scoped, *others)))
 
 
@@ -256,14 +259,18 @@ def overlay(
     headless: Result[Headless, Malformed],
 ) -> Result[Outcome, Malformed]:
     merged = given.merged
-    if isinstance(merged, Err):
-        return Err(merged.error)
-    config = merged.value.document
+    match merged:
+        case Err(error):
+            return Err(error)
+        case _:
+            config = merged.value.document
     extended_config, standard_config = merged.value.extends
     project_config = normalized(extended_config)
-    if isinstance(headless, Err):
-        return Err(headless.error)
-    payload = headless.value
+    match headless:
+        case Err(error):
+            return Err(error)
+        case _:
+            payload = headless.value
 
     original_in_project_directory = (
         project_config.removesuffix(".json") + ".standards-original.json"
@@ -284,6 +291,8 @@ def overlay(
         project_config=project_config,
         given=given,
     )
-    if isinstance(parts, Err):
-        return Err(parts.error)
-    return Ok(listing(FrozenList(map(encoded, parts.value))))
+
+    def listed(configs: Iterable[OrderedMapping[str, object]]) -> Outcome:
+        return listing(FrozenList(map(encoded, configs)))
+
+    return parts >> listed

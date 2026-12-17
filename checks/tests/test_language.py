@@ -156,7 +156,7 @@ def test_a_part_runs_the_checks_of_its_language(
     captured = capsys.readouterr()
     assert FrozenList(
         FrozenOrderedSet(captured.err.splitlines(keepends=True)),
-    ) == (unkept(str(tmp_path / "part")),)
+    ) == (unkept(tmp_path / "part"),)
     first, second, closing, last = captured.out.splitlines()
     assert decode_json(last, schema=RunResult).status == "passed"
     lint = decode_json(first, schema=CheckLine)
@@ -476,7 +476,7 @@ def test_a_probe_runs_with_the_pin_in_place_of_its_placeholder() -> None:
 def test_a_revision_resolves_to_its_commit(tmp_path: Path) -> None:
     directory = str(tmp_path)
     _ = git(GIT, "init", "-q", directory=directory)
-    assert resolved(directory, revision="HEAD") is None
+    assert resolved(tmp_path, revision="HEAD") is None
     _ = git(
         GIT,
         "commit",
@@ -487,10 +487,10 @@ def test_a_revision_resolves_to_its_commit(tmp_path: Path) -> None:
         directory=directory,
     )
     head = git(GIT, "rev-parse", "HEAD", directory=directory).stdout.strip()
-    assert resolved(directory, revision="HEAD") == head
-    assert resolved(directory, revision=head[:12]) == head
-    assert resolved(directory, revision="HEAD^{tree}") is None
-    assert resolved(directory, revision="--all") is None
+    assert resolved(tmp_path, revision="HEAD") == head
+    assert resolved(tmp_path, revision=head[:12]) == head
+    assert resolved(tmp_path, revision="HEAD^{tree}") is None
+    assert resolved(tmp_path, revision="--all") is None
 
 
 def test_every_runtime_tool_names_a_pin() -> None:

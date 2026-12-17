@@ -1,0 +1,42 @@
+id: isinstance-branch
+language: python
+severity: error
+message: "This branch chooses behavior by checking a value's runtime type."
+note: "accept the type the operation needs and decode external input where it enters. When variants genuinely need different behavior, use class patterns in a `match`. An `__eq__` method may guard its operand before returning `NotImplemented` for an unsupported type."
+metadata:
+  category: banned
+  topic: types
+utils:
+  type-check:
+    kind: call
+    has:
+      field: function
+      any:
+        - pattern: isinstance
+        - pattern: builtins.isinstance
+rule:
+  any:
+    - kind: if_statement
+    - kind: elif_clause
+  has:
+    field: condition
+    any:
+      - matches: type-check
+      - has:
+          stopBy:
+            not:
+              any:
+                - kind: parenthesized_expression
+                - kind: not_operator
+                - kind: boolean_operator
+                - kind: comparison_operator
+          matches: type-check
+  not:
+    inside:
+      kind: block
+      inside:
+        pattern: |
+          def __eq__($SELF, $OTHER: object) -> bool:
+              if isinstance($OTHER, $TYPE):
+                  return $COMPARISON
+              return NotImplemented

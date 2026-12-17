@@ -19,16 +19,19 @@ lazy from checks.runtime.package import Run
 def resource(
     run: Run, *, repo: Result[Repository, GitFailure]
 ) -> FrozenOrderedDict[str, str]:
-    project = Path(run.project)
-    if isinstance(repo, Ok):
-        root = Path(top(repo.value))
-        location, *_ = origin_of(repo.value).partition("?")
-        origin, *_ = location.partition("#")
-        name = Path(origin.rstrip("/")).name.removesuffix(".git") or root.name
-        part = project.relative_to(root).as_posix()
-    else:
-        name = project.name
-        part = "."
+    project = run.project
+    match repo:
+        case Ok(found):
+            root = top(found)
+            location, *_ = origin_of(found).partition("?")
+            origin, *_ = location.partition("#")
+            name = (
+                Path(origin.rstrip("/")).name.removesuffix(".git") or root.name
+            )
+            part = project.relative_to(root).as_posix()
+        case _:
+            name = project.name
+            part = "."
     return FrozenOrderedDict.of({
         "repo": name,
         "part": part,

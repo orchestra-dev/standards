@@ -1,3 +1,4 @@
+from pathlib import PurePosixPath
 from textwrap import dedent
 from typing import Final
 
@@ -7,8 +8,8 @@ from std.collections import FrozenList, FrozenOrderedDict, OrderedSequence
 from standards_python.languages.python import STANDARD_MODULES
 from standards_python.rules.module_reach import IMPORT_THE_NAME, import_findings
 
-OWN: Final = "src/housestyle/shell/names.py"
-CHECKED: Final = "src/housestyle/shell/rules.py"
+OWN: Final = PurePosixPath("src/housestyle/shell/names.py")
+CHECKED: Final = PurePosixPath("src/housestyle/shell/rules.py")
 
 
 def reached(code: str) -> OrderedSequence[tuple[int, str]]:

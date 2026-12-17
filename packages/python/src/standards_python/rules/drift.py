@@ -8,6 +8,7 @@ from ast import (
     Store,
     walk,
 )
+from pathlib import PurePosixPath
 from typing import Final
 lazy from collections.abc import Iterator
 
@@ -24,9 +25,10 @@ from checks.rules.repository.drift import (
     refusal,
 )
 from std.collections import FrozenList, FrozenOrderedSet, OrderedSet
-from std.result import Err, Ok, Result
+from std.result import Ok, do
 from std.schema import Malformed
 lazy from checks.base.exceptions import Issue
+lazy from std.result import Steps
 
 from standards_python.rules.catalog import PYTHON_RULES
 from standards_python.rules.items import parsed_module
@@ -54,7 +56,7 @@ WEAK: Final = FrozenOrderedSet((
 
 
 def ruff_drift(standard: Ruff, *, project: Ruff) -> Iterator[Issue]:
-    path, key = "pyproject.toml", "tool.ruff.lint"
+    path, key = PurePosixPath("pyproject.toml"), "tool.ruff.lint"
     standard_lint = standard.lint
     project_lint = project.lint
     yield from missing(
@@ -122,7 +124,7 @@ def basedpyright_drift(
     *,
     project: Basedpyright,
 ) -> Iterator[Issue]:
-    path, key = "pyproject.toml", "tool.basedpyright"
+    path, key = PurePosixPath("pyproject.toml"), "tool.basedpyright"
     mode = "typeCheckingMode"
     if project.type_checking_mode != standard.type_checking_mode:
         wanted = standard.type_checking_mode
@@ -213,7 +215,7 @@ RULES_CORE_CONFIG: Final = f"{CONFIG}/rules-core/sgconfig.yml"
 def unused_drift(
     snapshot: Snapshot, *, vulture: VultureConfiguration | None
 ) -> Iterator[Issue]:
-    path = "pyproject.toml"
+    path = PurePosixPath("pyproject.toml")
     if vulture is not None:
         yield refusal(
             path,
@@ -222,7 +224,7 @@ def unused_drift(
         )
     yield from (
         refusal(
-            file,
+            PurePosixPath(file),
             problem="__all__ would keep its names out of unused",
             fix="remove __all__, or name a library's public items in an `unused` exception",
         )
@@ -231,7 +233,7 @@ def unused_drift(
     )
     yield from (
         refusal(
-            file,
+            PurePosixPath(file),
             problem=f"`{alias.name} as {alias.asname}` would keep {alias.name} out of unused",
             fix="import it without `as`, or name a library's public items in an `unused` exception",
         )
@@ -241,31 +243,24 @@ def unused_drift(
     )
 
 
-def python_drift(snapshot: Snapshot) -> Result[FrozenList[Issue], Malformed]:
+@do
+def python_drift(snapshot: Snapshot) -> Steps[FrozenList[Issue], Malformed]:
     path = "pyproject.toml"
     standard_path = PYTHON_STANDARD
-    standard = load_pyproject(
+    standard = yield from load_pyproject(
         recorded(
             snapshot,
             schema=PYPROJECT,
             source=snapshot.standards.get(standard_path),
         ),
-        path=standard_path,
+        path=PurePosixPath(standard_path),
     )
-    if isinstance(standard, Err):
-        return Err(standard.error)
-    project = load_pyproject(
+    project = yield from load_pyproject(
         recorded(snapshot, schema=PYPROJECT, source=snapshot.project.get(path)),
     )
-    if isinstance(project, Err):
-        return Err(project.error)
-    return Ok(
-        FrozenList(
-            pyproject_drift(
-                snapshot,
-                standard=standard.value.tools,
-                project=project.value.tools,
-            ),
+    return FrozenList(
+        pyproject_drift(
+            snapshot, standard=standard.tools, project=project.tools
         ),
     )
 
@@ -276,7 +271,7 @@ def pyproject_drift(
     standard: PythonTools,
     project: PythonTools,
 ) -> Iterator[Issue]:
-    path = "pyproject.toml"
+    path = PurePosixPath("pyproject.toml")
     if project.ruff is not None:
         yield from ruff_drift(standard.ruff or Ruff(), project=project.ruff)
     if project.basedpyright is not None and project.basedpyright.settings:

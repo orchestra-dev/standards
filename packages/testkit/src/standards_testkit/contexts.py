@@ -7,12 +7,12 @@ class LogsLocation(StrEnum):
     BESIDE_WORKSPACE = auto()
 
 
-def logs_of(
-    project: PurePath,
+def logs_of[P: PurePath](
+    project: P,
     *,
-    logs: PurePath | None,
+    logs: P | None,
     location: LogsLocation,
-) -> PurePath:
+) -> P:
     return logs or (
         project.parent / "logs"
         if location is LogsLocation.BESIDE_PROJECT

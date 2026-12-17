@@ -25,14 +25,15 @@ GLOSSARY: Final = (
     "**Factory reset**:\n"
     "Restores the defaults.\n"
 )
+ROOT: Final = PurePosixPath()
 FILES: Final = (
-    "GLOSSARY.md",
-    "docs/guide.md",
-    "docs/figure.svg",
-    "other/README.md",
-    "other/GLOSSARY.md",
+    PurePosixPath("GLOSSARY.md"),
+    PurePosixPath("docs/guide.md"),
+    PurePosixPath("docs/figure.svg"),
+    PurePosixPath("other/README.md"),
+    PurePosixPath("other/GLOSSARY.md"),
 )
-COMMAND: Final = "docs/"
+COMMAND: Final = PurePosixPath("docs")
 
 
 def keyed(
@@ -44,10 +45,10 @@ def keyed(
 
 
 def checked(
-    prefix: str,
+    prefix: PurePosixPath,
     texts: OrderedMapping[str, str],
     *,
-    files: Iterable[str] = FILES,
+    files: Iterable[PurePosixPath] = FILES,
 ) -> Outcome:
     return run(scope_of(files, prefix=prefix), texts=keyed(texts))
 
@@ -97,7 +98,7 @@ def test_corrected_docs_and_glossary_declarations_pass() -> None:
         "# Factory\n"
         "```\n"
     )
-    assert checked("", inputs(markdown)).status == 0
+    assert checked(ROOT, inputs(markdown)).status == 0
     assert checked(COMMAND, inputs(markdown)).status == 0
 
 
@@ -145,14 +146,14 @@ def test_a_shared_glossary_checks_only_the_docs_its_part_owns() -> None:
         "other/README.md": "# Factory",
         "other/GLOSSARY.md": "# Other",
     })
-    files = (*FILES, "README.md")
-    parts = (PurePosixPath(), PurePosixPath(COMMAND))
+    files = (*FILES, PurePosixPath("README.md"))
+    parts = (PurePosixPath(), COMMAND)
     part = scope_of(files, prefix=COMMAND, parts=parts)
     assert run(part, texts=keyed(repository)).lines == (
         'guide.md:1: "Factory"; fix: use "Core"',
         "Found 1 issues",
     )
-    root = scope_of(files, prefix="", parts=parts)
+    root = scope_of(files, prefix=ROOT, parts=parts)
     assert run(root, texts=keyed(repository)).lines == (
         'README.md:1: "Factory"; fix: use "Core"',
         "Found 1 issues",
@@ -160,13 +161,17 @@ def test_a_shared_glossary_checks_only_the_docs_its_part_owns() -> None:
 
 
 def test_a_folder_glossary_without_a_gate_governs_its_documents() -> None:
-    files = ("GLOSSARY.md", "docs/GLOSSARY.md", "docs/a.md")
+    files = (
+        PurePosixPath("GLOSSARY.md"),
+        PurePosixPath("docs/GLOSSARY.md"),
+        PurePosixPath("docs/a.md"),
+    )
     repository = FrozenOrderedDict.of({
         "GLOSSARY.md": "## Shell\n",
         "docs/GLOSSARY.md": GLOSSARY,
         "docs/a.md": "# Factory",
     })
-    root = scope_of(files, prefix="", parts=(PurePosixPath(),))
+    root = scope_of(files, prefix=ROOT, parts=(PurePosixPath(),))
     assert FrozenList(map(str, documents(root))) == (
         "GLOSSARY.md",
         "docs/GLOSSARY.md",
@@ -179,7 +184,12 @@ def test_a_folder_glossary_without_a_gate_governs_its_documents() -> None:
 
 
 def test_a_document_outside_every_part_is_checked_once() -> None:
-    files = ("GLOSSARY.md", "README.md", "one/a.md", "two/b.md")
+    files = (
+        PurePosixPath("GLOSSARY.md"),
+        PurePosixPath("README.md"),
+        PurePosixPath("one/a.md"),
+        PurePosixPath("two/b.md"),
+    )
     repository = FrozenOrderedDict.of({
         "GLOSSARY.md": GLOSSARY,
         "README.md": "# Factory",
@@ -189,7 +199,7 @@ def test_a_document_outside_every_part_is_checked_once() -> None:
     parts = (PurePosixPath("one"), PurePosixPath("two"))
     assert FrozenList(
         line
-        for prefix in ("", "one", "two")
+        for prefix in (ROOT, PurePosixPath("one"), PurePosixPath("two"))
         for line in run(
             scope_of(files, prefix=prefix, parts=parts),
             texts=keyed(repository),
@@ -226,7 +236,9 @@ def flagged(
     name: str = "doc.md",
 ) -> FrozenList[str]:
     texts = FrozenOrderedDict.of({"GLOSSARY.md": glossary, name: markdown})
-    return checked("", texts, files=("GLOSSARY.md", name)).lines
+    return checked(
+        ROOT, texts, files=(PurePosixPath("GLOSSARY.md"), PurePosixPath(name))
+    ).lines
 
 
 @pytest.mark.parametrize(
@@ -317,10 +329,10 @@ def test_an_avoid_line_outside_the_glossary_is_checked() -> None:
 
 
 def test_docs_pass_without_a_glossary_or_without_avoided_terms() -> None:
-    files = ("docs/guide.md",)
+    files = (PurePosixPath("docs/guide.md"),)
     texts = FrozenOrderedDict.of({"docs/guide.md": "x"})
-    assert FrozenList(map(str, documents(scope_of(files, prefix="")))) == ()
-    assert checked("", texts, files=files).lines == ("All checks passed",)
+    assert FrozenList(map(str, documents(scope_of(files, prefix=ROOT)))) == ()
+    assert checked(ROOT, texts, files=files).lines == ("All checks passed",)
     assert flagged("A factory.", "## Core\n") == ("All checks passed",)
 
 
@@ -421,12 +433,7 @@ def test_svg_style_inside_text_is_not_read() -> None:
 
 
 def test_markdown_html_blocks_are_read_without_their_markup() -> None:
-    markdown = (
-        '<div class="factory">\n'
-        "<script>factory()</script>\n"
-        "A <b>factory</b>.\n"
-        "</div>\n"
-    )
+    markdown = '<div class="factory">\n<script>factory()</script>\nA <b>factory</b>.\n</div>\n'
     assert flagged(markdown) == (
         'doc.md:3: "factory"; fix: use "Core"',
         "Found 1 issues",

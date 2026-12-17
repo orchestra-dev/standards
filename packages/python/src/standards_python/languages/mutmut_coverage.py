@@ -33,7 +33,7 @@ lazy from standards_python.languages.mutation_fates import (
 def cache_path(context: Context, *, unmutated: Iterable[str]) -> Path:
     stamp = coverage_context_stamp(context)
     if stamp is None:
-        return Path(context.logs, f"{CACHE_FORMAT}.json")
+        return context.logs / f"{CACHE_FORMAT}.json"
     key = sha256(dumps((stamp, (*unmutated,))).encode()).hexdigest()
     return cache_root(context.environment) / CACHE_FORMAT / f"{key}.json"
 

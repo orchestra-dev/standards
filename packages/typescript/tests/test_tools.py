@@ -43,7 +43,7 @@ class Versioned:
 def required_version(invocation: Invocation) -> Finished:
     *_, script = invocation.argv
     found = search(r"require\('(.+)'\)", script)
-    manifest = Path(invocation.cwd, found.group(1) if found else "")
+    manifest = Path(invocation.cwd) / (found.group(1) if found else "")
     if not manifest.is_file():
         return Finished(status=1)
     printed = decode_json(

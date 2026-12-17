@@ -1,3 +1,6 @@
+from pathlib import PurePosixPath
+
+
 def varint(value: int) -> bytes:
     if value < 0x80:
         return bytes((value,))
@@ -21,7 +24,7 @@ def occurrence(line: int, column: int, name: str, roles: int = 0) -> bytes:
     return sized(1, span) + sized(2, name.encode()) + number(3, roles)
 
 
-def document(path: str, *occurrences: bytes) -> bytes:
-    return sized(1, path.encode()) + b"".join(
+def document(path: PurePosixPath, *occurrences: bytes) -> bytes:
+    return sized(1, path.as_posix().encode()) + b"".join(
         sized(2, found) for found in occurrences
     )

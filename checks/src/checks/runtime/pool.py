@@ -28,10 +28,12 @@ def cores() -> int:
 
 def held(path: Path) -> FrozenList[int]:
     descriptor = os.open(path, O_RDWR | O_CREAT, 0o600)
-    if isinstance(locked(descriptor), Err):
-        close(descriptor)
-        return FrozenList()
-    return FrozenList((descriptor,))
+    match locked(descriptor):
+        case Err():
+            close(descriptor)
+            return FrozenList()
+        case _:
+            return FrozenList((descriptor,))
 
 
 @catching(BlockingIOError)

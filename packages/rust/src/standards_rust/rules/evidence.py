@@ -19,7 +19,7 @@ from std.collections import (
     tally,
 )
 from std.record import record
-from std.result import Err, Ok, Result, collected
+from std.result import Err, Ok, Result, Steps, collected, do
 from std.schema import Malformed
 lazy from checks.base.markup import XmlElement
 
@@ -159,20 +159,19 @@ def ran_with(case: XmlElement, *, tags: OrderedSet[str]) -> bool:
     return any(child.tag in tags for child in case.children)
 
 
+@do
 def flaky_run(
     report: XmlElement,
     *,
     listings: OrderedMapping[str, Result[NextestList, Malformed]],
     exceptions: Exceptions,
-) -> Result[Outcome, Malformed]:
-    listed = collected(
+) -> Steps[Outcome, Malformed]:
+    listed = yield from collected(
         Err(listing.error)
         if isinstance(listing, Err)
         else Ok((glob, listing.value))
         for glob, listing in listings.items()
     )
-    if isinstance(listed, Err):
-        return Err(listed.error)
     cases = FrozenList(junit_cases(report))
     finished = FrozenOrderedSet(
         (binary, case.attribute("name"))
@@ -186,7 +185,7 @@ def flaky_run(
     )
     stale = FrozenOrderedSet(
         glob
-        for glob, listing in listed.value
+        for glob, listing in listed
         if no_retry_needed(listing, finished=finished, retried=retried)
     )
     issues = stale_exceptions(
@@ -196,7 +195,7 @@ def flaky_run(
             if entry.rule == FLAKY and str(entry.path) in stale
         ),
     )
-    return Ok(summarized(FrozenList(map(issue_line, issues))))
+    return summarized(FrozenList(map(issue_line, issues)))
 
 
 @final
@@ -320,39 +319,33 @@ def function_survivors(
     return ((name, counts.get(name, 0)) for name in completed)
 
 
-def mutation_run(ran: MutantsRun) -> Result[Outcome, Malformed]:
-    if isinstance(ran.mutants, Err):
-        return Err(ran.mutants.error)
+@do
+def mutation_run(ran: MutantsRun) -> Steps[Outcome, Malformed]:
+    mutants = yield from ran.mutants
     report = (
-        ran.outcomes
+        (yield from ran.outcomes)
         if ran.outcomes is not None
-        else Ok(MutationReport(outcomes=FrozenList()))
+        else MutationReport(outcomes=FrozenList())
     )
-    if isinstance(report, Err):
-        return Err(report.error)
-    trials = mutation_trials(ran.mutants.value, report=report.value)
+    trials = mutation_trials(mutants, report=report)
     if trials is None:
-        return Ok(
-            summarized(
-                FrozenList((
-                    "cargo-mutants did not report a complete mutation run; fix: review the tool log",
-                )),
-            ),
-        )
-    return Ok(
-        Outcome(
-            survivors=FrozenOrderedDict(function_survivors(trials)),
-            status=int(any(summary == "Timeout" for _, summary in trials)),
-            lines=FrozenList((
-                *(
-                    f"{package}: {tally.text()}"
-                    for package, tally in package_scores(trials)
-                ),
-                *(
-                    f"{item.file}: {item.name}: missed"
-                    for item, summary in trials
-                    if summary == "MissedMutant"
-                ),
+        return summarized(
+            FrozenList((
+                "cargo-mutants did not report a complete mutation run; fix: review the tool log",
             )),
-        ),
+        )
+    return Outcome(
+        survivors=FrozenOrderedDict(function_survivors(trials)),
+        status=int(any(summary == "Timeout" for _, summary in trials)),
+        lines=FrozenList((
+            *(
+                f"{package}: {tally.text()}"
+                for package, tally in package_scores(trials)
+            ),
+            *(
+                f"{item.file}: {item.name}: missed"
+                for item, summary in trials
+                if summary == "MissedMutant"
+            ),
+        )),
     )

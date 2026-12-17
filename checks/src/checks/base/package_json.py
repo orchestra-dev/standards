@@ -1,4 +1,5 @@
 from dataclasses import field
+from pathlib import PurePosixPath
 from typing import Final, final
 
 from std.collections import FrozenList, FrozenOrderedDict
@@ -10,6 +11,7 @@ lazy from std.collections import OrderedMapping
 from checks.base.schema import FrozenJsonValue, Schema
 
 MANIFEST: Final = "package.json"
+MANIFEST_PATH: Final = PurePosixPath(MANIFEST)
 
 
 @final
@@ -29,7 +31,9 @@ class PackageManifest:
     )
 
 
-type Manifests = OrderedMapping[str, Result[PackageManifest, Malformed]]
+type Manifests = OrderedMapping[
+    PurePosixPath, Result[PackageManifest, Malformed]
+]
 
 PACKAGE_MANIFEST: Final[Schema[PackageManifest]] = Schema(
     name="PackageManifest",
@@ -39,12 +43,12 @@ PACKAGE_MANIFEST: Final[Schema[PackageManifest]] = Schema(
 def load_package_json(
     document: Result[PackageManifest, Malformed] | None,
     *,
-    path: str = MANIFEST,
+    path: PurePosixPath = MANIFEST_PATH,
 ) -> Result[PackageManifest, Malformed]:
     match document:
         case None:
             return Ok(PackageManifest())
         case Err(error):
-            return Err(error.at(path))
+            return Err(error.at(path.as_posix()))
         case _:
             return document

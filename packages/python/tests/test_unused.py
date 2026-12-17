@@ -1,3 +1,4 @@
+from pathlib import PurePosixPath
 from typing import Final
 lazy from collections.abc import Iterator
 
@@ -5,11 +6,11 @@ from std.collections import FrozenList, FrozenOrderedDict
 
 from standards_python.languages.unused import findings, sided
 
-CORE: Final = "src/app/core.py"
-TESTS: Final = "tests/test_core.py"
+CORE: Final = PurePosixPath("src/app/core.py")
+TESTS: Final = PurePosixPath("tests/test_core.py")
 
 
-def found(path: str, text: str) -> FrozenList[str] | None:
+def found(path: PurePosixPath, text: str) -> FrozenList[str] | None:
     sources = FrozenOrderedDict.of({path: text})
     side = "tests" if path == TESTS else "sources"
     result = findings(side, paths=FrozenList((path,)), sources=sources)
@@ -37,7 +38,7 @@ def test_a_source_too_deep_to_walk_is_not_judged() -> None:
 
 
 def test_a_source_iterator_stops_after_the_requested_path() -> None:
-    def paths() -> Iterator[str]:
+    def paths() -> Iterator[PurePosixPath]:
         yield CORE
         raise AssertionError
 

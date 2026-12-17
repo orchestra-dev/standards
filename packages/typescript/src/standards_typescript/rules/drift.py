@@ -3,7 +3,7 @@ from itertools import chain
 from json import dumps
 from pathlib import PurePosixPath
 from typing import Final, final
-lazy from collections.abc import Iterator
+lazy from collections.abc import Iterable, Iterator
 
 from checks.base.globs import Glob, InvalidGlob
 from checks.base.items import UNNAMED
@@ -33,6 +33,7 @@ from std.result import Err, Ok, Result, collected
 from std.schema import Malformed
 lazy from checks.base.exceptions import Exceptions, Issue
 
+from standards_typescript.rules import knip
 from standards_typescript.rules.catalog import TYPESCRIPT_RULES
 from standards_typescript.rules.config import (
     OXLINT_INSPECTION,
@@ -117,7 +118,7 @@ def severity_of(value: RuleSetting | None) -> Severity:
 
 
 def weaker(
-    path: str,
+    path: PurePosixPath,
     *,
     key: str,
     standard: OrderedMapping[str, FrozenJsonValue],
@@ -137,14 +138,23 @@ def weaker(
 
 
 def option_names(option: json.Value) -> Iterator[str]:
-    if isinstance(option, str):
-        yield option
-        return
-    fields = json_table(option)
-    if isinstance(name := fields.get("name"), str):
-        yield name
-    if isinstance(paths := fields.get("paths"), list | tuple):
-        yield from (name for path in paths for name in option_names(path))
+    match option:
+        case str(name):
+            yield name
+        case _:
+            fields = json_table(option)
+            match fields.get("name"):
+                case str(name):
+                    yield name
+                case _:
+                    pass
+            match fields.get("paths"):
+                case list() | tuple() as paths:
+                    yield from (
+                        name for path in paths for name in option_names(path)
+                    )
+                case _:
+                    return
 
 
 def restricted(value: RuleSetting | None) -> OrderedSequence[str]:
@@ -179,7 +189,9 @@ def oxlint_overrides(config: OxlintConfig) -> OrderedSet[OxlintOverride]:
     )
 
 
-def invalid_globs(path: str, *, config: OxlintConfig) -> Iterator[Issue]:
+def invalid_globs(
+    path: PurePosixPath, *, config: OxlintConfig
+) -> Iterator[Issue]:
     yield from (
         refusal(
             path,
@@ -199,7 +211,7 @@ def oxlint_drift(
     *,
     project: OxlintConfig,
 ) -> Iterator[Issue]:
-    path = "oxlint.config.ts"
+    path = PurePosixPath(OXLINT)
     yield from invalid_globs(path, config=project)
     yield from weaker(
         path,
@@ -259,7 +271,7 @@ def oxlint_drift(
 
 
 def oxlint_inspection_drift(
-    path: str,
+    path: PurePosixPath,
     *,
     inspected: OxlintInspection,
 ) -> Iterator[Issue]:
@@ -275,12 +287,12 @@ def oxlint_inspection_drift(
 def typescript_oxlint_drift(
     snapshot: Snapshot,
 ) -> Result[FrozenList[Issue], Malformed]:
-    path = "oxlint.config.ts"
-    if path not in snapshot.project:
+    path = PurePosixPath(OXLINT)
+    if path.as_posix() not in snapshot.project:
         return Ok(FrozenList())
-    standard_path = f"{CONFIG}/{path}"
+    standard_path = PurePosixPath(CONFIG) / path
     inspection = snapshot.resolved.get(f"{path}#inspection")
-    inspected = (
+    match inspected := (
         oxlint_inspection_of(
             decoded(
                 snapshot.records,
@@ -292,15 +304,16 @@ def typescript_oxlint_drift(
         )
         if inspection
         else None
-    )
-    if isinstance(inspected, Err):
-        return Err(inspected.error)
-    extends = FrozenList(
-        oxlint_inspection_drift(path, inspected=inspected.value)
-        if inspected is not None
-        else (),
-    )
-    match snapshot.resolved.get(path):
+    ):
+        case Err(error):
+            return Err(error)
+        case _:
+            extends = FrozenList(
+                oxlint_inspection_drift(path, inspected=inspected.value)
+                if inspected is not None
+                else (),
+            )
+    match snapshot.resolved.get(path.as_posix()):
         case None:
             return Ok(extends)
         case resolved:
@@ -310,19 +323,21 @@ def typescript_oxlint_drift(
                 standard_path=standard_path,
                 resolved=resolved,
             )
-            if isinstance(settings, Err):
-                return settings
-            return Ok(extends + settings.value)
+            match settings:
+                case Err():
+                    return settings
+                case _:
+                    return Ok(extends + settings.value)
 
 
 def oxlint_settings_drift(
     snapshot: Snapshot,
     *,
-    path: str,
-    standard_path: str,
+    path: PurePosixPath,
+    standard_path: PurePosixPath,
     resolved: str,
 ) -> Result[FrozenList[Issue], Malformed]:
-    standard = snapshot.resolved.get(standard_path)
+    standard = snapshot.resolved.get(standard_path.as_posix())
     wanted = (
         oxlint_config_of(
             decoded(snapshot.records, schema=OXLINT_SETTINGS, source=standard),
@@ -357,7 +372,7 @@ def stryker_drift(
     project: StrykerConfig,
 ) -> Iterator[Issue]:
     yield from extra(
-        "stryker.config.json",
+        PurePosixPath("stryker.config.json"),
         key="mutate",
         project=FrozenList(
             glob for glob in project.mutate if glob.startswith("!")
@@ -366,7 +381,7 @@ def stryker_drift(
     )
     if project.fields.location is MutationLocation.IN_PLACE:
         yield refusal(
-            "stryker.config.json",
+            PurePosixPath("stryker.config.json"),
             problem=(
                 "inPlace is true, so Stryker writes its mutants over the"
                 " part's sources in the worktree"
@@ -399,10 +414,21 @@ def compiler_options(
 ) -> Result[OrderedMapping[str, FrozenJsonValue], Malformed]:
     if source is None:
         return Ok(FrozenOrderedDict[str, FrozenJsonValue]())
-    found = decoded(records, schema=TSCONFIG, source=json_source(source))
-    if isinstance(found, Err):
-        return Err(found.error)
-    return Ok(found.value.compiler_options)
+
+    def options(config: TsConfig) -> OrderedMapping[str, FrozenJsonValue]:
+        return config.compiler_options
+
+    return (
+        decoded(records, schema=TSCONFIG, source=json_source(source)) >> options
+    )
+
+
+def knip_sources(snapshot: Snapshot) -> OrderedMapping[PurePosixPath, str]:
+    return FrozenOrderedDict(
+        (path, text)
+        for path in knip.FILES
+        if (text := snapshot.project.get(path.as_posix())) is not None
+    )
 
 
 def typescript_wanted(snapshot: Snapshot) -> Iterator[Wanted]:
@@ -415,7 +441,7 @@ def typescript_wanted(snapshot: Snapshot) -> Iterator[Wanted]:
         (STRYKER_FIELDS, snapshot.project.get(STRYKER)),
         (STRYKER_FIELDS, snapshot.standards.get(STRYKER_STANDARD)),
     ))
-    configured = config_wanted(snapshot.project, records=snapshot.records)
+    configured = config_wanted(knip_sources(snapshot), records=snapshot.records)
     return chain(
         (
             Wanted(schema=schema, text=source)
@@ -432,15 +458,19 @@ def tsconfig_drift(snapshot: Snapshot) -> Result[FrozenList[Issue], Malformed]:
         snapshot.project.get("tsconfig.json"),
         records=snapshot.records,
     )
-    if isinstance(found, Err):
-        return Err(found.error)
-    standard = compiler_options(
-        snapshot.standards.get(TSCONFIG_BASE),
-        records=snapshot.records,
-    )
-    if isinstance(standard, Err):
-        return Err(standard.error)
-    options, base = found.value, standard.value
+    match found:
+        case Err(error):
+            return Err(error)
+        case _:
+            standard = compiler_options(
+                snapshot.standards.get(TSCONFIG_BASE),
+                records=snapshot.records,
+            )
+    match standard:
+        case Err(error):
+            return Err(error)
+        case _:
+            options, base = found.value, standard.value
     switches = FrozenOrderedSet((
         "strict",
         *(key for key, value in base.items() if isinstance(value, bool)),
@@ -469,7 +499,7 @@ def tsconfig_drift(snapshot: Snapshot) -> Result[FrozenList[Issue], Malformed]:
     return Ok(
         FrozenList(
             drift(
-                "tsconfig.json",
+                PurePosixPath("tsconfig.json"),
                 key=f"{compiler}.{name}",
                 problem=f"{compiler}.{name} is false",
                 fix="set it to true",
@@ -480,13 +510,16 @@ def tsconfig_drift(snapshot: Snapshot) -> Result[FrozenList[Issue], Malformed]:
 
 
 def dead_code_drift(snapshot: Snapshot) -> Result[FrozenList[Issue], Malformed]:
-    found_config = config_of(snapshot.project, records=snapshot.records)
-    if isinstance(found_config, Err):
-        return Err(found_config.error)
-    knip = found_config.value
+    match found_config := config_of(
+        knip_sources(snapshot), records=snapshot.records
+    ):
+        case Err(error):
+            return Err(error)
+        case _:
+            configured = found_config.value
     refused = FrozenList(
         refusal(
-            knip.path.as_posix(),
+            configured.path,
             problem=(
                 f"{found.where} {found.problem} `{found.pattern}`,"
                 " which takes files out of the dead-code checks"
@@ -497,13 +530,13 @@ def dead_code_drift(snapshot: Snapshot) -> Result[FrozenList[Issue], Malformed]:
             ),
         )
         for found in refusals(
-            knip.table, files=FrozenList(map(str, snapshot.files))
+            configured.table, files=FrozenList(map(str, snapshot.files))
         )
     )
     pnpm = FrozenList(
         (
             refusal(
-                PNPM_WORKSPACE,
+                PurePosixPath(PNPM_WORKSPACE),
                 problem=(
                     "declares pnpm workspaces, which knip reads in place of"
                     " package.json's, though the standard is npm-only"
@@ -529,18 +562,24 @@ def stryker_config_drift(
             source=snapshot.standards.get(STRYKER_STANDARD),
         ),
     )
-    if isinstance(standard, Err):
-        return Err(standard.error)
-    project = stryker_config_of(
-        recorded(
-            snapshot,
-            schema=STRYKER_FIELDS,
-            source=snapshot.project.get(STRYKER),
-        ),
-    )
-    if isinstance(project, Err):
-        return Err(project.error)
-    return Ok(FrozenList(stryker_drift(standard.value, project=project.value)))
+    match standard:
+        case Err(error):
+            return Err(error)
+        case _:
+            project = stryker_config_of(
+                recorded(
+                    snapshot,
+                    schema=STRYKER_FIELDS,
+                    source=snapshot.project.get(STRYKER),
+                ),
+            )
+    match project:
+        case Err(error):
+            return Err(error)
+        case _:
+            return Ok(
+                FrozenList(stryker_drift(standard.value, project=project.value))
+            )
 
 
 def vitest_drift(snapshot: Snapshot) -> Result[FrozenList[Issue], Malformed]:
@@ -559,7 +598,7 @@ def vitest_drift(snapshot: Snapshot) -> Result[FrozenList[Issue], Malformed]:
     return Ok(
         FrozenList(
             intensity(
-                vitest,
+                PurePosixPath(vitest),
                 key="arbitrary",
                 setting="runs",
                 standard=vitest_runs(
@@ -583,10 +622,14 @@ TYPESCRIPT_DRIFTS: Final = (
 def typescript_drift(
     snapshot: Snapshot,
 ) -> Result[FrozenList[Issue], Malformed]:
-    parts = collected(part(snapshot) for part in TYPESCRIPT_DRIFTS)
-    if isinstance(parts, Err):
-        return Err(parts.error)
-    return Ok(FrozenList(issue for part in parts.value for issue in part))
+    def issues(parts: Iterable[Iterable[Issue]]) -> Iterator[Issue]:
+        return (issue for part in parts for issue in part)
+
+    return (
+        collected(part(snapshot) for part in TYPESCRIPT_DRIFTS)
+        >> issues
+        >> FrozenList[Issue]
+    )
 
 
 TYPESCRIPT: Final = Configuration(
@@ -616,17 +659,22 @@ def oxlint_validate(
     *,
     exceptions: Exceptions,
 ) -> Result[Outcome, Malformed]:
-    path = "oxlint.config.ts"
-    inspected = oxlint_inspection_of(
+    path = PurePosixPath(OXLINT)
+    match inspected := oxlint_inspection_of(
         inspection,
         path=path,
-        standard_path=f"{CONFIG}/{path}",
-    )
-    if isinstance(inspected, Err):
-        return Err(inspected.error)
-    lines = FrozenList(
-        f"{issue.location}: {issue.message}"
-        for issue in oxlint_inspection_drift(path, inspected=inspected.value)
-        if not exceptions.covers(issue.rule, path=issue.location, item=UNNAMED)
-    )
+        standard_path=PurePosixPath(CONFIG) / path,
+    ):
+        case Err(error):
+            return Err(error)
+        case _:
+            lines = FrozenList(
+                f"{issue.location}: {issue.message}"
+                for issue in oxlint_inspection_drift(
+                    path, inspected=inspected.value
+                )
+                if not exceptions.covers(
+                    issue.rule, path=PurePosixPath(issue.location), item=UNNAMED
+                )
+            )
     return Ok(Outcome(lines=lines, status=int(bool(lines))))

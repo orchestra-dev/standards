@@ -107,19 +107,24 @@ def resolved_files(config: ResolvedConfig) -> Iterator[PurePosixPath]:
     return map(PurePosixPath, config.get("files", ()))
 
 
-def read(path: str) -> str | None:
-    if not Path(path).is_file():
+def read(path: Path) -> str | None:
+    if not path.is_file():
         return None
-    return Path(path).read_bytes().decode().replace("\r\n", "\n")
+    return path.read_bytes().decode().replace("\r\n", "\n")
 
 
 def overlaid(
     launch: Launch,
     *,
-    original: str,
-    cwd: str,
+    original: Path,
+    cwd: Path,
 ) -> Result[Overlay, Malformed]:
-    paths = (launch.merged, original, launch.included, launch.resolved)
+    paths = (
+        Path(launch.merged),
+        original,
+        Path(launch.included),
+        Path(launch.resolved),
+    )
     match FrozenList(read(path) for path in paths):
         case (
             str() as merged,
@@ -143,7 +148,7 @@ def overlaid(
                 ),
             )
         case _:
-            missing = f"reads {', '.join(paths)}, and one of them is missing"
+            missing = f"reads {', '.join(map(str, paths))}, and one of them is missing"
             return Err(Malformed(message=missing))
 
 
@@ -158,10 +163,10 @@ def tsgolint(
     *,
     flags: OrderedSequence[str],
     stdin: TextIO,
-    cwd: str,
+    cwd: Path,
 ) -> Steps[int, Malformed]:
     launch = yield from settled(json.decode(text) >> as_type[Launch])
-    original = str(Path(cwd, COMPILER))
+    original = cwd / COMPILER
     found = yield from settled(overlaid(launch, original=original, cwd=cwd))
     headless = (
         json.decode(stdin.read()) >> as_type[HeadlessPayload] >> headless_of
@@ -173,24 +178,25 @@ def tsgolint(
     return outcome.status
 
 
-def launched(given: OrderedSequence[str], *, stdin: TextIO, cwd: str) -> int:
-    match given:
-        case [launcher, *flags] if Path(cwd, f"{launcher}.json").is_file():
-            text = Path(cwd, f"{launcher}.json").read_text(encoding="utf-8")
+def launched(given: OrderedSequence[str], *, stdin: TextIO, cwd: Path) -> int:
+    if given:
+        launcher, *flags = given
+        settings = cwd / f"{launcher}.json"
+        if settings.is_file():
+            text = settings.read_text(encoding="utf-8")
             flow = (
                 tsgolint(text, flags=FrozenList(flags), stdin=stdin, cwd=cwd)
                 | refused
             )
             return run(flow).value
-        case _:
-            told = (
-                f"{TSGOLINT}: run it through the TypeScript lint, which gives"
-                " it the file of its settings\n"
-            )
-            _ = sys.stderr.write(told)
-            return 2
+    told = (
+        f"{TSGOLINT}: run it through the TypeScript lint, which gives"
+        " it the file of its settings\n"
+    )
+    _ = sys.stderr.write(told)
+    return 2
 
 
 def main() -> int:
     _, *given = sys.argv
-    return launched(FrozenList(given), stdin=sys.stdin, cwd=str(Path.cwd()))
+    return launched(FrozenList(given), stdin=sys.stdin, cwd=Path.cwd())

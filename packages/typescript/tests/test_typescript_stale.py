@@ -58,7 +58,9 @@ def lint_result(
 ) -> Result[Outcome, Malformed]:
     audit = audited(texts, reports=reports)
     return staleness.lint(
-        audit, files=FrozenList(files), exceptions=excepted(texts)
+        audit,
+        files=FrozenList(map(PurePosixPath, files)),
+        exceptions=excepted(texts),
     )
 
 
@@ -203,8 +205,8 @@ def test_untyped_lint_leaves_a_type_aware_exception_unjudged() -> None:
     assert linted(typed, PATH).status == 1
 
 
-def stale_lint(path: str, rule: str) -> str:
-    return f"exceptions.toml ({path}, {rule}): matches no finding; fix: remove the entry"
+def stale_lint(pattern: str, rule: str) -> str:
+    return f"exceptions.toml ({pattern}, {rule}): matches no finding; fix: remove the entry"
 
 
 LAYER_RULES: Final = (
@@ -435,7 +437,7 @@ def test_each_definition_scores_the_mutants_inside_it() -> None:
     })
     mutants = mutation.function_mutants(
         files,
-        root="/w",
+        root=PurePosixPath("/w"),
         definitions=FrozenList((outer, inner)),
     )
     assert FrozenList(each.tally for each in mutants) == (
@@ -456,14 +458,14 @@ def test_each_definition_scores_the_mutants_inside_it() -> None:
 @pytest.mark.parametrize(
     ("path", "expected"),
     FrozenList((
-        ("src/a.ts", "mutated"),
-        ("lib/b/c.ts", "mutated"),
-        ("src/a.test.ts", "skipped"),
-        ("main.ts", "skipped"),
+        (PurePosixPath("src/a.ts"), "mutated"),
+        (PurePosixPath("lib/b/c.ts"), "mutated"),
+        (PurePosixPath("src/a.test.ts"), "skipped"),
+        (PurePosixPath("main.ts"), "skipped"),
     )),
 )
 def test_a_script_is_mutated_when_a_glob_and_no_negation_match_it(
-    path: str,
+    path: PurePosixPath,
     *,
     expected: Literal["mutated", "skipped"],
 ) -> None:

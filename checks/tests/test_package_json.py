@@ -1,3 +1,5 @@
+from pathlib import PurePosixPath
+
 from standards_testkit.helpers import ok
 from std.collections import FrozenList, FrozenOrderedDict
 from std.result import Err, Ok
@@ -20,7 +22,7 @@ def test_a_malformed_manifest_is_refused_at_its_path() -> None:
     )
     assert load_package_json(
         Err(Malformed(message="bad")),
-        path="a/package.json",
+        path=PurePosixPath("a/package.json"),
     ) == Err(Malformed(message="a/package.json: bad"))
 
 

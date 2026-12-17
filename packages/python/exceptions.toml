@@ -79,6 +79,7 @@ reason = "The mutation check runs its prepare and runner scripts by path in the 
 path = "src/standards_python/languages/*.py"
 rule = "direct-io"
 names = [
+    "standards_python.languages.mutation_fates.mutation_observation",
     "standards_python.languages.mutmut_coverage_runner.Timings.write",
     "standards_python.languages.mutmut_coverage_runner.install",
     "standards_python.languages.mutmut_coverage_runner.read_json",
@@ -87,4 +88,4 @@ names = [
     "standards_python.languages.mutmut_runner.generated",
     "standards_python.languages.mutmut_runner.saved",
 ]
-reason = "shell-effect: The standalone mutmut and pytest adapters read and write files in the target interpreter, which may lack std."
+reason = "shell-effect: The synchronous mutation reporter reads killer markers. The standalone mutmut and pytest adapters read and write files in the target interpreter, which may lack std."

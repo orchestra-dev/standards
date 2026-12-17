@@ -1,5 +1,5 @@
 from functools import partial
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import Final
 
 from std.collections import FrozenList, FrozenOrderedDict
@@ -35,7 +35,7 @@ async def no_failure_kind() -> object: ...
 
 def test_the_rule_reads_aliased_decorators_and_quoted_union_members() -> None:
     found = candidates(
-        FrozenOrderedDict.of({"app.py": IMPORTED}),
+        FrozenOrderedDict.of({PurePosixPath("app.py"): IMPORTED}),
         index=partial(indexed, root=Path.cwd()),
     )
     assert FrozenList(
@@ -48,7 +48,7 @@ def test_the_rule_reads_aliased_decorators_and_quoted_union_members() -> None:
 
 def test_the_rule_only_probes_the_std_decorators_that_split_failures() -> None:
     found = candidates(
-        FrozenOrderedDict.of({"app.py": UNRELATED}),
+        FrozenOrderedDict.of({PurePosixPath("app.py"): UNRELATED}),
         index=partial(indexed, root=Path.cwd()),
     )
     assert next(found, None) is None

@@ -5,7 +5,6 @@ lazy from pathlib import Path
 import pytest
 from checks.base.values import Failed, Passed, Verdict
 from checks.languages.shared import policed, repository_checks
-from checks.plan.declaration import UnreadableError
 from standards_testkit.helpers import STANDARDS, entry
 from standards_testkit.shells import context, log
 from standards_testkit.verdicts import ran
@@ -75,13 +74,17 @@ def test_exceptions_reads_the_sources_and_the_exceptions_of_the_project(
 def test_exceptions_reports_a_file_it_cannot_decode(root: Path) -> None:
     write(root, files=FrozenOrderedDict.of({"pyproject.toml": "[tool\n"}))
     given = context(root)
-    assert ran(exceptions(given), given=given) == Verdict(status=Failed())
+    assert isinstance(ran(exceptions(given), given=given).status, Failed)
     (line,) = log(given, check="exceptions").splitlines()
     assert line.startswith("exceptions: ")
+    assert "pyproject.toml" in line
+    assert "invalid TOML" in line
 
 
 def test_exceptions_reports_a_source_that_is_not_utf8(root: Path) -> None:
     _ = (root / "app.py").write_bytes(b'VALUE = "\xe9"\n')
     given = context(root)
-    with pytest.raises(UnreadableError, match=r"^app\.py is not UTF-8: "):
-        _ = ran(exceptions(given), given=given)
+    assert isinstance(ran(exceptions(given), given=given).status, Failed)
+    diagnostic = log(given, check="exceptions")
+    assert "app.py is not UTF-8:" in diagnostic
+    assert "at byte 9" in diagnostic

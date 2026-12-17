@@ -3,6 +3,7 @@ from functools import partial
 from importlib import metadata
 from typing import Final, Protocol, TypedDict, Unpack, final, override
 lazy from collections.abc import Callable, Iterable
+lazy from pathlib import Path, PurePosixPath
 
 from std.collections import FrozenList, FrozenOrderedDict
 from std.record import record, stateful
@@ -84,15 +85,17 @@ def untaught(_standards: str) -> Teaching:
 
 
 class Part(TypedDict, closed=True):
-    part: str
+    part: PurePosixPath
 
 
 class Cores(Protocol):
     @staticmethod
-    def __call__(root: str, /, **part: Unpack[Part]) -> CoreSettings | None: ...
+    def __call__(
+        root: Path, /, **part: Unpack[Part]
+    ) -> CoreSettings | None: ...
 
 
-def coreless(_root: str, **_: Unpack[Part]) -> None:
+def coreless(_root: Path, **_: Unpack[Part]) -> None:
     return None
 
 
@@ -102,7 +105,7 @@ class Formats(Protocol):
         context: Context,
         /,
         *,
-        path: str,
+        path: PurePosixPath,
         text: str,
     ) -> Result[str, Malformed]: ...
 
@@ -198,10 +201,12 @@ class EntryPoint(Protocol):
 
 
 def declared(found: object, *, source: str) -> Result[Package, Malformed]:
-    if isinstance(found, Package):
-        return Ok(found)
-    message = f"{source} is no language package; fix: register a Package under {LANGUAGES}"
-    return Err(Malformed(message=message))
+    match found:
+        case Package():
+            return Ok(found)
+        case _:
+            message = f"{source} is no language package; fix: register a Package under {LANGUAGES}"
+            return Err(Malformed(message=message))
 
 
 def loaded(point: EntryPoint) -> Result[Package, Malformed]:
@@ -223,10 +228,10 @@ def languages() -> OrderedMapping[str, Loader]:
 class Run:
     package: Package
     selection: Selection
-    project: str
-    home: str
+    project: Path
+    home: Path
     pins: Pins
-    logs: str
+    logs: Path
     tools: Tools
     environment: FrozenOrderedDict[str, str]
     languages: FrozenOrderedDict[str, Files]

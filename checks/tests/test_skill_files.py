@@ -96,17 +96,16 @@ def teaching(_standards: str, *, config: str) -> Teaching:
     )
 
 
-def cores(root: str, /, *, part: str) -> CoreSettings | None:
-    assert isinstance(part, str)
-    source = PurePosixPath(part, "pyproject.toml")
+def cores(root: Path, /, *, part: PurePosixPath) -> CoreSettings | None:
+    source = part / "pyproject.toml"
     return (
         CoreSettings(
-            part=PurePosixPath(part),
+            part=part,
             source=source,
             modules=FrozenList((module_name("app.core"),)),
             pure=FrozenList((module_name("yaml"),)),
         )
-        if Path(root, source).is_file()
+        if (root / source).is_file()
         else None
     )
 
@@ -145,18 +144,18 @@ def bracketed(
     _context: Context,
     /,
     *,
-    path: str,
+    path: PurePosixPath,
     text: str,
 ) -> Result[str, Malformed]:
     shaped = text.replace(" = 1", " = (1)")
-    return Ok(shaped if path.endswith("examples.md") else text)
+    return Ok(shaped if path.name == "examples.md" else text)
 
 
 def refused(
     _context: Context,
     /,
     *,
-    path: str,
+    path: PurePosixPath,
     text: str,
 ) -> Result[str, Malformed]:
     return Err(Malformed(message=f"{path} would not format ({len(text)})"))
@@ -208,13 +207,13 @@ def generate(
     formatter: Formatter | None = None,
 ) -> skills.Taught:
     found = skills.taught(
-        str(root),
+        root,
         standards=str(tmp_path / "home"),
         loaders=loaders(tmp_path, formatter=formatter),
-        exceptions=exceptions_at(str(root)),
+        exceptions=ok(exceptions_at(root)),
         paths=FrozenList(),
     )
-    _ = skills.written(str(root), wanted=wanted(found, root=root))
+    _ = skills.written(root, wanted=wanted(found, root=root))
     return found
 
 
@@ -245,7 +244,7 @@ def test_the_command_writes_a_skill_per_enabled_language_with_its_rules(
     assert "another_long_name" not in examples
     assert not (project / ".agents/skills/standards-rust").exists()
     assert (project / ".agents/skills/standards-repository/SKILL.md").is_file()
-    assert skills.unguided_lines(found, folder=str(tmp_path)) == (
+    assert skills.unguided_lines(found, folder=tmp_path) == (
         (
             "home/rules/rules/untopiced.yml: untopiced has no topic; fix:"
             " give it a topic"
@@ -277,10 +276,10 @@ def test_the_drift_check_names_a_skill_file_a_changed_note_left_behind(
 def test_a_project_without_parts_wants_no_skills(tmp_path: Path) -> None:
     root = repository(tmp_path)
     found = skills.taught(
-        str(root),
+        root,
         standards=str(tmp_path),
         loaders=loaders(tmp_path),
-        exceptions=exceptions_at(str(root)),
+        exceptions=ok(exceptions_at(root)),
         paths=FrozenList(),
     )
     assert wanted(found, root=root) == FrozenOrderedDict()
@@ -317,11 +316,11 @@ def test_the_skill_lists_the_project_rules_of_an_enabled_language(
     })
     write(project, files=rules)
     found = skills.taught(
-        str(project),
+        project,
         standards=str(tmp_path / "home"),
         loaders=loaders(tmp_path),
-        exceptions=exceptions_at(str(project)),
-        paths=FrozenList(rules),
+        exceptions=ok(exceptions_at(project)),
+        paths=FrozenList(map(PurePosixPath, rules)),
     )
     written = wanted(found, root=project).get(PurePosixPath(SKILL_MD), "")
     assert "- own it short (`own`)\n" in written
@@ -349,15 +348,13 @@ def test_the_skills_are_written_as_the_language_formatter_shapes_them(
     known = loaders(tmp_path, formatter=BRACKETED)
     assert skills_drifted(given, loaders=known).status == Passed()
     again = skills.taught(
-        str(project),
+        project,
         standards=str(tmp_path / "home"),
         loaders=known,
-        exceptions=exceptions_at(str(project)),
+        exceptions=ok(exceptions_at(project)),
         paths=FrozenList(),
     )
-    assert (
-        skills.written(str(project), wanted=wanted(again, root=project)) == ()
-    )
+    assert skills.written(project, wanted=wanted(again, root=project)) == ()
 
 
 def test_checks_skills_stops_on_a_formatter_that_fails(
@@ -372,7 +369,6 @@ def test_checks_skills_stops_on_a_formatter_that_fails(
     )
     assert commanded(given, given=("skills",)) == 2
     assert (
-        "checks skills: .agents/skills/standards-python/SKILL.md would not"
-        " format"
+        "checks skills: .agents/skills/standards-python/SKILL.md would not format"
     ) in capsys.readouterr().err
     assert not (project / SKILL_MD).exists()

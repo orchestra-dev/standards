@@ -51,7 +51,7 @@ def test_a_decorator_s_finding_is_named_by_the_function_it_decorates(
     )
 
 
-SIZES_PATH: Final = "src/sizes.py"
+SIZES_PATH: Final = PurePosixPath("src/sizes.py")
 SIZES: Final = """\
 size = 2
 
@@ -69,7 +69,7 @@ class Sizes:
 
 def matched_at(line: int) -> FindingItem:
     match = Match(
-        path=PurePosixPath(SIZES_PATH),
+        path=SIZES_PATH,
         line=line,
         column=4,
         rule="list-map-filter",

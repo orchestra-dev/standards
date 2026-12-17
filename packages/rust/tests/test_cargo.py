@@ -1,5 +1,5 @@
 from json import dumps
-from pathlib import PurePosixPath
+from pathlib import PurePosixPath, PureWindowsPath
 from typing import Final
 
 import pytest
@@ -39,12 +39,12 @@ SOURCELESS: Final = (
 def member(
     name: str,
     *dependencies: str,
-    path: str = "",
+    path: PureWindowsPath | None = None,
 ) -> FrozenOrderedDict[str, object]:
-    folder = path or f"crates\\{name}"
+    folder = path if path is not None else PureWindowsPath("crates") / name
     return FrozenOrderedDict.of({
         "name": name,
-        "manifest_path": f"{ROOT}\\{folder}\\Cargo.toml",
+        "manifest_path": str(PureWindowsPath(ROOT) / folder / "Cargo.toml"),
         "dependencies": FrozenList((
             FrozenOrderedDict.of({"name": "serde", "path": None}),
             *(
@@ -111,12 +111,12 @@ def test_a_root_package_and_an_outside_member() -> None:
         Package(name="far", path=PurePosixPath("/elsewhere/far")),
     )
     root, far = packages
-    assert owner("src/main.rs", packages=(root, far)) == root
+    assert owner(PurePosixPath("src/main.rs"), packages=(root, far)) == root
     assert owner(
-        "crates/x/src/lib.rs",
+        PurePosixPath("crates/x/src/lib.rs"),
         packages=(root, Package(name="x", path=PurePosixPath("crates/x"))),
     ) == (Package(name="x", path=PurePosixPath("crates/x")))
-    assert owner("src/main.rs", packages=(far,)) is None
+    assert owner(PurePosixPath("src/main.rs"), packages=(far,)) is None
 
 
 def test_dependents_close_over_reverse_dependencies_in_order() -> None:
@@ -140,14 +140,26 @@ def test_dependencies_close_over_dependencies_in_order() -> None:
 
 
 def test_owned_files_are_every_file_in_a_package_s_folder() -> None:
-    assert owned("crates/home/src/lib.rs", packages=members()) == "home"
-    assert owned("crates/home/README.md", packages=members()) == "home"
-    assert owned("crates/home/Cargo.toml", packages=members()) == "home"
     assert (
-        owned("crates/home/src/flow/test-flow.toml", packages=members())
+        owned(PurePosixPath("crates/home/src/lib.rs"), packages=members())
         == "home"
     )
-    assert not owned("tools/check.sh", packages=members())
+    assert (
+        owned(PurePosixPath("crates/home/README.md"), packages=members())
+        == "home"
+    )
+    assert (
+        owned(PurePosixPath("crates/home/Cargo.toml"), packages=members())
+        == "home"
+    )
+    assert (
+        owned(
+            PurePosixPath("crates/home/src/flow/test-flow.toml"),
+            packages=members(),
+        )
+        == "home"
+    )
+    assert not owned(PurePosixPath("tools/check.sh"), packages=members())
 
 
 def test_reach_follows_edges_and_keeps_names_without_any() -> None:
@@ -162,10 +174,19 @@ def test_reach_follows_edges_and_keeps_names_without_any() -> None:
     ))
 
 
-def test_relative_is_empty_at_the_root_and_whole_outside_it() -> None:
-    assert relative("C:\\work\\src\\lib.rs", root="C:\\work") == "src/lib.rs"
-    assert not relative("/work/", root="/work")
-    assert relative("/elsewhere/x.rs", root="/work") == "/elsewhere/x.rs"
+def test_relative_points_to_the_current_directory_at_root_and_is_whole_outside_it() -> (
+    None
+):
+    assert relative(
+        PurePosixPath("C:\\work\\src\\lib.rs"), root=PurePosixPath("C:\\work")
+    ) == PurePosixPath("src/lib.rs")
+    assert (
+        relative(PurePosixPath("/work/"), root=PurePosixPath("/work"))
+        == PurePosixPath()
+    )
+    assert relative(
+        PurePosixPath("/elsewhere/x.rs"), root=PurePosixPath("/work")
+    ) == PurePosixPath("/elsewhere/x.rs")
 
 
 def test_cargo_records_accept_artifacts_amid_mixed_output() -> None:

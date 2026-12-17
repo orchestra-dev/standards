@@ -50,7 +50,7 @@ def runs(job: WorkflowJob, *, command: Pattern[str]) -> bool:
     return any(command.search(run) for step in job.steps if (run := step.run))
 
 
-def ran(path: str, *, file: Workflow) -> Iterator[str]:
+def ran(path: PurePosixPath, *, file: Workflow) -> Iterator[str]:
     return (
         (
             f"{path}: job `{name}` runs `checks run`, so CI runs the checks"
@@ -62,7 +62,7 @@ def ran(path: str, *, file: Workflow) -> Iterator[str]:
     )
 
 
-def placeholders(path: str, *, file: Workflow) -> Iterator[str]:
+def placeholders(path: PurePosixPath, *, file: Workflow) -> Iterator[str]:
     every = file.events
     checks = FrozenList(
         f"{job.name or name} / "
@@ -85,7 +85,7 @@ def is_placeholder(job: WorkflowJob, *, every: Iterable[str]) -> bool:
     )
 
 
-def skipped(path: str, *, job: str, title: str) -> str:
+def skipped(path: PurePosixPath, *, job: str, title: str) -> str:
     return (
         f"{path}: job `{job}` reports `{title}` but skips `merge_group`, so"
         f" the merge queue counts the skipped check as passed [{SKIPPED}];"
@@ -102,15 +102,17 @@ class StepFinding:
     line: str
 
 
-def findings(files: OrderedMapping[str, Workflow]) -> FrozenList[StepFinding]:
+def findings(
+    files: OrderedMapping[PurePosixPath, Workflow],
+) -> FrozenList[StepFinding]:
     return FrozenList((
         *(
-            StepFinding(rule=RULE, path=PurePosixPath(path), line=found)
+            StepFinding(rule=RULE, path=path, line=found)
             for path, file in files.items()
             for found in ran(path, file=file)
         ),
         *(
-            StepFinding(rule=SKIPPED, path=PurePosixPath(path), line=found)
+            StepFinding(rule=SKIPPED, path=path, line=found)
             for path, file in files.items()
             for found in placeholders(path, file=file)
         ),

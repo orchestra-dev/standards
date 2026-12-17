@@ -1,5 +1,6 @@
 from dataclasses import field, replace
-from pathlib import PurePosixPath
+from functools import partial
+from pathlib import PurePath, PurePosixPath
 from typing import Final, final
 lazy from collections.abc import Iterable, Iterator
 
@@ -11,7 +12,7 @@ from std.collections import (
     tally,
 )
 from std.record import record
-from std.result import Err, Ok, Result, collected
+from std.result import Result, Steps, collected, do
 from std.schema import Malformed
 lazy from std.collections import OrderedCollection
 
@@ -104,12 +105,12 @@ GRAMMARS: Final = FrozenOrderedDict.of({
 @final
 @record
 class Rules:
-    configs: FrozenOrderedDict[str, str]
-    reads: FrozenOrderedDict[str, FrozenList[str]]
+    configs: FrozenOrderedDict[PurePosixPath, PurePosixPath]
+    reads: FrozenOrderedDict[PurePosixPath, FrozenList[PurePosixPath]]
 
 
-def case_of(rule: PurePosixPath) -> str:
-    return (rule.parent.parent / "tests" / f"{rule.stem}-test.yml").as_posix()
+def case_of[P: PurePath](rule: P) -> P:
+    return rule.parent.parent / "tests" / f"{rule.stem}-test.yml"
 
 
 def is_rule(path: PurePosixPath, *, folder: PurePosixPath) -> bool:
@@ -120,42 +121,36 @@ def is_rule(path: PurePosixPath, *, folder: PurePosixPath) -> bool:
     )
 
 
-def rules(paths: Iterable[str]) -> Rules:
-    file_paths = FrozenList(paths)
-    pure = FrozenList(map(PurePosixPath, file_paths))
+def rules(paths: Iterable[PurePosixPath]) -> Rules:
+    present = FrozenOrderedSet(paths)
     folders = FrozenOrderedDict(
-        (path.parent, path.as_posix()) for path in pure if path.name in CONFIGS
+        (path.parent, path) for path in present if path.name in CONFIGS
     )
     found = FrozenList(
         (path, folder, config)
         for folder, config in folders.items()
-        for path in pure
+        for path in present
         if is_rule(path, folder=folder)
     )
     named = FrozenOrderedSet(
-        text
-        for rule, _, _ in found
-        for text in (rule.as_posix(), case_of(rule))
+        path for rule, _, _ in found for path in (rule, case_of(rule))
     )
     shared = FrozenList(
         (
             folder,
             FrozenList(
-                path.as_posix()
-                for path in pure
-                if path.as_posix() not in named and path.is_relative_to(folder)
+                path
+                for path in present
+                if path not in named and path.is_relative_to(folder)
             ),
         )
         for folder in folders
     )
-    present = FrozenOrderedSet(file_paths)
     return Rules(
-        configs=FrozenOrderedDict(
-            (rule.as_posix(), config) for rule, _, config in found
-        ),
+        configs=FrozenOrderedDict((rule, config) for rule, _, config in found),
         reads=FrozenOrderedDict(
             (
-                rule.as_posix(),
+                rule,
                 FrozenList((
                     *(case for case in (case_of(rule),) if case in present),
                     *files,
@@ -192,16 +187,16 @@ def parse_match(
     )
 
 
-def named_files[P: (str, PurePosixPath)](
-    files: Iterable[P],
+def named_files(
+    files: Iterable[PurePosixPath],
     *,
     exceptions: Exceptions,
-) -> Iterator[P]:
+) -> Iterator[PurePosixPath]:
     return (
         path
         for path in files
         if any(
-            entry.names and entry.path.matches(PurePosixPath(path))
+            entry.names and entry.path.matches(path)
             for entry in exceptions.entries
         )
     )
@@ -243,24 +238,23 @@ def items_of(
 
 def item_name(match: Match, *, items: Iterable[Item]) -> FindingItem:
     return item_at_position(
-        str(match.path),
+        match.path,
         start=Position(line=match.line, column=match.column),
         items=items,
     )
 
 
 def item_at_position(
-    path: str, *, start: Position, items: Iterable[Item]
+    path: PurePosixPath, *, start: Position, items: Iterable[Item]
 ) -> FindingItem:
     def by_start(item: Item) -> tuple[int, int]:
         return ordered(item.span.start)
 
-    located = PurePosixPath(path)
     return item_at(
         FrozenList(
             item.name
             for item in sorted(items, key=by_start)
-            if item.path == located
+            if item.path == path
             and ordered(item.span.start)
             <= ordered(start)
             <= ordered(item.span.end)
@@ -322,32 +316,28 @@ def at_threshold(found: OrderedCollection[Match]) -> FrozenList[Match]:
     )
 
 
+@do
 def named(
     report: str,
     *,
     items: str,
     records: Records,
-) -> Result[FrozenList[Match], Malformed]:
-    listed = items_of(items, records=records)
-    if isinstance(listed, Err):
-        return Err(listed.error)
-    return located(report, items=listed.value, records=records)
+) -> Steps[FrozenList[Match], Malformed]:
+    listed = yield from items_of(items, records=records)
+    return (yield from located(report, items=listed, records=records))
 
 
+@do
 def located(
     report: str,
     *,
     items: Iterable[Item],
     records: Records,
-) -> Result[FrozenList[Match], Malformed]:
-    matched = parsed(report, records=records)
-    if isinstance(matched, Err):
-        return matched
-    return Ok(
-        FrozenList(
-            replace(match, item=item_name(match, items=items))
-            for match in at_threshold(matched.value)
-        ),
+) -> Steps[FrozenList[Match], Malformed]:
+    matches = yield from parsed(report, records=records)
+    return FrozenList(
+        replace(match, item=item_name(match, items=items))
+        for match in at_threshold(matches)
     )
 
 
@@ -357,10 +347,9 @@ def run(
     exceptions: Exceptions,
     records: Records,
 ) -> Result[Outcome, Malformed]:
-    matched = named(scanned.report, items=scanned.items, records=records)
-    if isinstance(matched, Err):
-        return Err(matched.error)
-    return Ok(judged(matched.value, scanned=scanned, exceptions=exceptions))
+    return named(
+        scanned.report, items=scanned.items, records=records
+    ) >> partial(judged, scanned=scanned, exceptions=exceptions)
 
 
 def judged(

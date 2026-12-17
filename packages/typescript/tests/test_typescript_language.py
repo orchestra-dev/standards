@@ -295,32 +295,34 @@ class Node:
         told = printed if printed is not None else self.text(key)
         return Finished(status=self.statuses.get(key, 0), stdout=told.encode())
 
-    def wrote(self, path: str, key: str) -> None:
+    def wrote(self, path: Path, key: str) -> None:
         if text := self.text(key):
-            _ = Path(path).write_text(text, encoding="utf-8")
+            _ = path.write_text(text, encoding="utf-8")
 
     def knip(self, argv: OrderedSequence[str]) -> Finished:
         (_, _, report), (_, _, hints) = (
             output.partition("=") for output in after(argv, "--output-file")
         )
         (config,) = after(argv, "--config")
-        self.wrote(report, KNIP_CONFIGS.get(Path(config).name, "knip-audit"))
-        self.wrote(hints, "knip-hints")
+        self.wrote(
+            Path(report), KNIP_CONFIGS.get(Path(config).name, "knip-audit")
+        )
+        self.wrote(Path(hints), "knip-hints")
         return self.said("knip", self.text("knip-text"))
 
-    def npx(self, cwd: str, argv: OrderedSequence[str]) -> Finished:
+    def npx(self, cwd: Path, argv: OrderedSequence[str]) -> Finished:
         if "vitest" in argv:
             (report,) = (
                 given.removeprefix("--outputFile.json=")
                 for given in argv
                 if given.startswith("--outputFile.json=")
             )
-            self.wrote(report, "vitest")
+            self.wrote(Path(report), "vitest")
             return self.said("vitest", "vitest printed\n")
         (config,) = after(argv, "run")
-        text = Path(cwd, config).read_text(encoding="utf-8")
+        text = (cwd / config).read_text(encoding="utf-8")
         report = next(STRYKER_REPORT.finditer(text)).group(1)
-        self.wrote(report, "stryker")
+        self.wrote(Path(report), "stryker")
         return self.said("stryker", "stryker printed\n")
 
     def run(self, folder: Path, invocation: Invocation) -> Finished:
@@ -328,7 +330,7 @@ class Node:
         appended(f"{' '.join(invocation.argv)}\n", path=folder / CALLS)
         joined = " ".join(argv)
         if program == "npx":
-            return self.npx(invocation.cwd, FrozenList(argv))
+            return self.npx(Path(invocation.cwd), FrozenList(argv))
         if "knip.js" in joined:
             return self.knip(FrozenList(argv))
         key = next(
@@ -381,19 +383,21 @@ def ran(
     )
 
 
-def definition(path: str, name: str, *, lines: tuple[int, int]) -> Definition:
+def definition(
+    path: PurePosixPath, name: str, *, lines: tuple[int, int]
+) -> Definition:
     first, last = lines
     return Definition(
         scope=ScopeName(f"{path}::{name}"),
-        path=PurePosixPath(path),
+        path=path,
         name=FrozenList((name,)),
         first=first,
         last=last,
     )
 
 
-A: Final = definition("src/a.ts", "a", lines=(1, 4))
-B: Final = definition("src/b.ts", "b", lines=(1, 1))
+A: Final = definition(PurePosixPath("src/a.ts"), "a", lines=(1, 4))
+B: Final = definition(PurePosixPath("src/b.ts"), "b", lines=(1, 1))
 
 
 def mutation_ran(
@@ -480,7 +484,10 @@ def test_mutation_is_a_check_for_each_script_the_stryker_config_mutates(
         }),
     )
     declared = ok(mutable(context(root)))
-    assert declared == ("packages/a/src/x.ts", "src/y.ts")
+    assert declared == (
+        PurePosixPath("packages/a/src/x.ts"),
+        PurePosixPath("src/y.ts"),
+    )
     write(
         root,
         files=FrozenOrderedDict.of({
@@ -494,7 +501,7 @@ def test_mutation_is_a_check_for_each_script_the_stryker_config_mutates(
             "stryker.config.json": '{"mutate": ["src/**/*.ts"]}\n',
         }),
     )
-    assert ok(mutable(context(root))) == ("src/y.ts",)
+    assert ok(mutable(context(root))) == (PurePosixPath("src/y.ts"),)
     write(
         root,
         files=FrozenOrderedDict.of({
@@ -741,7 +748,7 @@ def test_the_standards_own_exceptions_run_policy_without_oxlint(
         STANDARDS / "packages/typescript/config",
         shells.faked(partial(node.run, tools.parent)),
     )
-    own = replace(defaults, logs=str(tools.parent / "logs"))
+    own = replace(defaults, logs=tools.parent / "logs")
     assert ran(own, "exceptions", FrozenList()) == Verdict(status=Passed())
     assert not calls(tools)
 
@@ -749,8 +756,8 @@ def test_the_standards_own_exceptions_run_policy_without_oxlint(
 def test_the_standards_own_check_leaves_out_their_parts() -> None:
     own = context(STANDARDS / "packages/typescript/config")
     paths = FrozenList(project_paths(own))
-    assert "tsconfig.base.json" in paths
-    assert not any(path.startswith("fixtures/") for path in paths)
+    assert PurePosixPath("tsconfig.base.json") in paths
+    assert not any(PurePosixPath("fixtures") in path.parents for path in paths)
     assert not LANGUAGE.packages(own)
 
 
@@ -941,6 +948,17 @@ def test_unused_reports_the_issues_in_knip_json(tools: Path) -> None:
     log = (tools.parent / "logs/unused.log").read_text(encoding="utf-8")
     assert "lower  src/a.ts:3:14" in log
     assert ran(given(tools), "unused", FrozenList()) == Verdict(status=Passed())
+
+
+def test_unused_reports_the_path_and_byte_of_an_invalid_knip_config(
+    tools: Path,
+) -> None:
+    write(tools, files=FrozenOrderedDict.of({"package.json": "{}\n"}))
+    _ = (tools / "knip.json").write_bytes(b'{"bad": "\xff"}')
+    verdict = ran(given(tools), "unused", FrozenList())
+    assert isinstance(verdict.status, Failed)
+    log = (tools.parent / "logs/unused.log").read_text(encoding="utf-8")
+    assert "knip.json is not UTF-8: invalid start byte at byte 9" in log
 
 
 def test_unused_fails_naming_what_knip_printed_without_a_report(
@@ -1695,8 +1713,8 @@ def test_mutation_keeps_incomplete_functions_retryable(
 def test_a_mutant_counts_for_the_innermost_function_that_holds_it(
     npx: Path,
 ) -> None:
-    outer = definition("src/a.ts", "outer", lines=(1, 9))
-    inner = definition("src/a.ts", "inner", lines=(3, 5))
+    outer = definition(PurePosixPath("src/a.ts"), "outer", lines=(1, 9))
+    inner = definition(PurePosixPath("src/a.ts"), "inner", lines=(3, 5))
     reported = stryker_report(
         FrozenOrderedDict.of({
             "src/a.ts": FrozenList((
@@ -1780,7 +1798,7 @@ def test_rule_scans_tsx_files_with_tsx_twins_of_the_rules(tools: Path) -> None:
     assert ran(context, "rules", FrozenList()) == Verdict(status=Passed())
     scripts, tsx = calls(tools)
     standard = STANDARDS / "packages/typescript/config/rules"
-    twins = Path(context.logs, "rules-tsx")
+    twins = context.logs / "rules-tsx"
     assert f"--config {(standard / 'sgconfig.yml').as_posix()} " in scripts
     assert scripts.endswith("-- src/a.ts src/view.tsx")
     assert f"--config {(twins / 'sgconfig.yml').as_posix()} " in tsx
@@ -1789,7 +1807,9 @@ def test_rule_scans_tsx_files_with_tsx_twins_of_the_rules(tools: Path) -> None:
     assert "\nlanguage: tsx\n" in rule
 
 
-EXAMPLES_PATH: Final = ".agents/skills/standards-typescript/examples.md"
+EXAMPLES_PATH: Final = PurePosixPath(
+    ".agents/skills/standards-typescript/examples.md"
+)
 
 
 def shaping(invocation: Invocation) -> Finished:

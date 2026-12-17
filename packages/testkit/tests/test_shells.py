@@ -48,19 +48,19 @@ def test_a_context_keeps_its_logs_beside_the_project_or_above_it(
     tmp_path: Path,
 ) -> None:
     given = context(work)
-    assert given.project == str(work)
-    assert given.standards == str(STANDARDS)
+    assert given.project == work
+    assert given.standards == STANDARDS
     assert given.pins == PINS
-    assert given.snapshot == worktree(str(work))
-    assert given.logs == str(tmp_path / "logs")
+    assert given.snapshot == worktree(work)
+    assert given.logs == tmp_path / "logs"
     assert given.languages == LANGUAGES
     assert given.jobs == 1
     assert given.tools is NO_TOOLS
     assert given.plan_mutations is None
     assert given.environment == FrozenOrderedDict()
     (work / "part").mkdir()
-    assert context(work / "part").logs == str(tmp_path / "logs")
-    assert context(work, logs=tmp_path / "kept").logs == str(tmp_path / "kept")
+    assert context(work / "part").logs == tmp_path / "logs"
+    assert context(work, logs=tmp_path / "kept").logs == tmp_path / "kept"
 
 
 def test_running_a_check_returns_its_verdict_or_runs_its_step(
@@ -93,7 +93,7 @@ def test_a_check_that_runs_a_command_fails_naming_it(work: Path) -> None:
 
 def test_a_check_s_log_is_read_from_the_logs(work: Path) -> None:
     given = context(work)
-    write(Path(given.logs), files=FrozenOrderedDict.of({"lint.log": "found\n"}))
+    write(given.logs, files=FrozenOrderedDict.of({"lint.log": "found\n"}))
     assert log(given, check="lint") == "found\n"
 
 

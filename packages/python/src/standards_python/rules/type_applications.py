@@ -1,3 +1,4 @@
+from pathlib import PurePosixPath
 from typing import Final
 lazy from ast import Module, Subscript
 lazy from collections.abc import Callable
@@ -7,7 +8,7 @@ from std.collections import FrozenOrderedSet
 lazy from librarian.core.python_bindings import SymbolFact
 lazy from librarian.core.symbol_kinds import SymbolKinds
 
-type IndexSymbols = Callable[[Module, str], SymbolKinds]
+type IndexSymbols = Callable[[Module, PurePosixPath], SymbolKinds]
 
 TYPE_APPLICATION_BASES: Final = FrozenOrderedSet((
     SymbolKind.CLASS,

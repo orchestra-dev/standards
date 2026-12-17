@@ -1,0 +1,154 @@
+id: filesystem-path-type
+valid:
+  - |
+    def read(path: Path) -> bytes:
+        return path.read_bytes()
+  - |
+    def load(root: Path, paths: Iterable[PurePosixPath]) -> Iterator[str]:
+        return ((root / path).read_text() for path in paths)
+  - |
+    def decode(path: str | None) -> PurePosixPath | None:
+        return PurePosixPath(path) if path is not None else None
+  - |
+    def decode(path: str) -> pathlib.Path:
+        return pathlib.Path(path)
+  - |
+    def header(url_path_text: str) -> str:
+        return f"Location: {url_path_text}"
+  - |
+    def route(route_path: str) -> Handler:
+        return routes[route_path]
+  - |
+    def at(json_path: str, value: Json) -> Json:
+        return lookup_pointer(value, json_path)
+  - |
+    def environment(search_path: str = defpath) -> Mapping[str, str]:
+        return {"PATH": search_path}
+  - |
+    def lookup(field_paths: Iterable[str]) -> Iterable[Field]:
+        return map(field_at, field_paths)
+  - |
+    def label(file: str, open: Callable[[str], Ticket]) -> Ticket:
+        return open(file)
+  - |
+    def lookup(root: str, Path: Callable[[str], Ticket]) -> Ticket:
+        return Path(root)
+  - |
+    class Entry(TypedDict):
+        path: str
+  - |
+    def decode_all(raw_paths: Iterable[str]) -> Iterator[Path]:
+        return map(Path, raw_paths)
+  - |
+    def read_saved(path: Path, *, mode: str) -> str:
+        with open(path, mode) as stream:
+            return stream.read()
+  - |
+    def read_saved(path: Path, *, encoding: str) -> str:
+        with open(path, encoding=encoding) as stream:
+            return stream.read()
+  - |
+    type Entry = tuple[Path, str]
+  - |
+    type MaybePath = tuple[Path | None, str | None]
+  - |
+    type Choice = Iterable[str | bytes] | Path
+  - |
+    type Directory = Path | PurePath
+  - |
+    def read(path: Path):
+        def input_label(value: str) -> str:
+            return value
+
+        return path.read_text()
+  - |
+    def handling(file: str):
+        def read(file: Path):
+            return file.read_bytes()
+
+        return file
+invalid:
+  - |
+    def read(path: str) -> bytes:
+        return Path(path).read_bytes()
+  - |
+    def inspect(paths: Iterable[str]):
+        return forward(paths)
+  - |
+    class Inspector(Protocol):
+        def inspect(self, input_path: str) -> None: ...
+  - |
+    def inspect(paths: OrderedMapping[str, Contents]) -> Result:
+        return forward(paths)
+  - |
+    def inspect(path: str):
+        return forward(path)
+  - |
+    def inspect(*paths: str):
+        return forward(paths)
+  - |
+    def read(path: str) -> bytes:
+        return path.read_bytes()
+  - |
+    def status(route_path: str) -> bool:
+        return Path(route_path).exists()
+  - |
+    def read(file: str, open: Callable[[str], Ticket]) -> bytes:
+        return builtins.open(file, "rb").read()
+  - |
+    def read(path: str) -> Path:
+        open(path).close()
+        return Path(path)
+  - |
+    def readable(root: str, *, path: str) -> bytes:
+        return Path(root, path).read_bytes()
+  - |
+    def read(path: str = "report.txt") -> bytes:
+        return pathlib.Path(path).read_bytes()
+  - |
+    def read(path: "str") -> bytes:
+        return open(path, "rb").read()
+  - |
+    def read(path: builtins.str) -> bytes:
+        return open(file=path, mode="rb").read()
+  - |
+    def exists(directory: Optional[str]) -> bool:
+        return directory is not None and os.path.exists(directory)
+  - |
+    def bad_decoder(path: str) -> Path:
+        Path(path).read_bytes()
+        return Path(path)
+  - |
+    def load(paths: Iterable[str]) -> Iterator[bytes]:
+        return (Path(path).read_bytes() for path in paths)
+  - |
+    def load(paths: OrderedSequence[str]) -> Iterator[bytes]:
+        for path in paths:
+            yield open(path, "rb").read()
+  - |
+    def load(paths: Iterable[str]) -> Iterator[bytes]:
+        return (filename.read_bytes() for filename in paths)
+  - |
+    def read(path: str | Path) -> bytes:
+        return Path(path).read_bytes()
+  - |
+    def read(path: pathlib.PurePosixPath | None | str) -> bytes:
+        return Path(path).read_bytes()
+  - |
+    type Input = tuple[Path | str, bytes]
+  - |
+    File: TypeAlias = os.PathLike[bytes] | str
+  - |
+    def read(path: "None | str | PurePath") -> bytes:
+        return Path(path).read_bytes()
+  - |
+    def read(path: typing.Union[str, pathlib.Path]) -> bytes:
+        return Path(path).read_bytes()
+  - |
+    def read(path: Union[Path, str]) -> bytes:
+        return Path(path).read_bytes()
+  - |
+    def read_all[P: (str, PurePosixPath)](paths: Iterable[P]) -> None:
+        ...
+  - |
+    P = TypeVar("P", Path, str)
