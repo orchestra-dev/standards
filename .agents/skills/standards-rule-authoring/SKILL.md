@@ -11,6 +11,8 @@ Start from a real adopter. Read the code and its callers, link the source, and c
 
 Show the smallest **before** and **after** code examples in the adopter’s language. Walk through the same value or operation in each. Explain what can go wrong before, how the replacement prevents it, and what callers still need to validate. Identify any change to behavior, public interfaces, or external formats. Label illustrative code.
 
+Explain why the principle favors the after example over the before example. If both satisfy it, identify the actual invariant before proposing a checker.
+
 Describe the evidence a checker could recognize. Give a similar legitimate example that should pass, and explain the difference. When the evidence only supports a narrower check, state its limits. A request for suggestions calls for proposals. Implement the rules the user selects.
 
 ## Implement and verify
