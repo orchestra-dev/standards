@@ -61,14 +61,16 @@ def lint_findings(
     *,
     entries: OrderedSequence[ExceptionEntry],
 ) -> Iterator[Finding]:
-    for item in diagnostics:
-        path = normalized(item.filename)
-        code = RULE.fullmatch(item.code) if item.code else None
-        if code is None:
-            continue
+    named = (
+        (item, code)
+        for item in diagnostics
+        if item.code and (code := RULE.fullmatch(item.code))
+    )
+    for item, code in named:
+        path = PurePosixPath(normalized(item.filename))
         plugin, name = code.groups()
         rule = f"lint/{plugin}/{name}"
-        yield Finding(path=PurePosixPath(path), rule=rule, item=UNNAMED)
+        yield Finding(path=path, rule=rule, item=UNNAMED)
         if rule == RESTRICTED and item.help == CORE:
             yield from purity_findings(item.message, path=path, entries=entries)
 
@@ -76,14 +78,14 @@ def lint_findings(
 def purity_findings(
     message: str,
     *,
-    path: str,
+    path: PurePosixPath,
     entries: Iterable[ExceptionEntry],
 ) -> Iterator[Finding]:
     module = IMPORT.search(message)
     if module is None or module.group(1).startswith("."):
         return
     yield from (
-        Finding(path=PurePosixPath(path), rule=entry.rule, item=UNNAMED)
+        Finding(path=path, rule=entry.rule, item=UNNAMED)
         for entry in entries
         if (purity := TYPESCRIPT_PURITY.fullmatch(entry.rule))
         and within(module.group(1), root=purity.group(1))
@@ -100,17 +102,19 @@ class Audit:
 def lint_report(
     audit: Audit,
     *,
-    files: Iterable[str],
-) -> Result[tuple[FrozenList[Diagnostic], FrozenList[str]], Malformed]:
+    files: Iterable[PurePosixPath],
+) -> Result[
+    tuple[FrozenList[Diagnostic], FrozenList[PurePosixPath]], Malformed
+]:
     match report := audit.report:
         case Err(error):
             return Err(error)
         case _:
             diagnostics = report.value.diagnostics
             unchecked = FrozenList(
-                path for path in files if PurePosixPath(path) not in audit.scope
+                path for path in files if path not in audit.scope
             ) + FrozenList(
-                normalized(item.filename)
+                PurePosixPath(normalized(item.filename))
                 for item in diagnostics
                 if not item.code
             )
@@ -159,7 +163,7 @@ def lint_entries(
 def lint(
     audit: LintAudit,
     *,
-    files: OrderedSequence[str],
+    files: OrderedSequence[PurePosixPath],
     exceptions: Exceptions,
 ) -> Result[Outcome, Malformed]:
     audited = lint_entries(audit, exceptions=exceptions)

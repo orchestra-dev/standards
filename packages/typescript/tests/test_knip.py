@@ -22,8 +22,10 @@ from standards_typescript.rules.config_data import json_table
 from standards_typescript.rules.knip import KnipFields, KnipHint
 from tests.texts import knip_run, refusal
 
-WRITTEN: Final = "node_modules/.cache/standards/knip.json"
-WRITTEN_TESTS: Final = "node_modules/.cache/standards/knip-tests.json"
+WRITTEN: Final = PurePosixPath("node_modules/.cache/standards/knip.json")
+WRITTEN_TESTS: Final = PurePosixPath(
+    "node_modules/.cache/standards/knip-tests.json"
+)
 TESTS: Final = (
     "**/test/**",
     "**/tests/**",
@@ -35,15 +37,15 @@ TESTS: Final = (
 
 def written(
     run_name: knip.KnipMode,
-    path: str,
+    path: PurePosixPath,
     texts: OrderedMapping[str, str],
 ) -> OrderedMapping[str, json.Value]:
     outcome = ok(
         knip_run(knip.KnipSetup(mode=run_name), texts, excepted(texts)),
     )
-    assert outcome.lines == (path,)
+    assert outcome.lines == (path.as_posix(),)
     return decode_json(
-        outcome.writes.get(path, ""),
+        outcome.writes.get(path.as_posix(), ""),
         schema=FrozenOrderedDict[str, json.Value],
     )
 
@@ -61,7 +63,11 @@ def production_refusal(texts: OrderedMapping[str, str]) -> str:
 
 
 def test_knip_config_reads_the_knip_config_and_the_manifest() -> None:
-    assert knip.FILES == ("knip.json", "knip.jsonc", "package.json")
+    assert (
+        PurePosixPath("knip.json"),
+        PurePosixPath("knip.jsonc"),
+        PurePosixPath("package.json"),
+    ) == knip.FILES
 
 
 def test_the_test_files_leave_production_as_ignored_files() -> None:
@@ -171,8 +177,8 @@ def test_the_tests_run_ignores_the_exceptions_and_keeps_the_test_files() -> (
     })
 
 
-def listed(path: str, **lists: str) -> str:
-    return entry(path, rule="unused") + "".join(
+def listed(path: PurePosixPath, **lists: str) -> str:
+    return entry(path.as_posix(), rule="unused") + "".join(
         f"{key} = {names}\n" for key, names in lists.items()
     )
 
@@ -195,7 +201,9 @@ def test_a_name_on_the_root_package_json_is_ignored_at_the_root() -> None:
             FrozenOrderedDict.of({"entry": FrozenList(("src/cli.ts!",))}),
             default=dict,
         ),
-        "exceptions.toml": listed("package.json", binaries='["wasm-pack"]'),
+        "exceptions.toml": listed(
+            PurePosixPath("package.json"), binaries='["wasm-pack"]'
+        ),
     })
     assert production(texts).get("workspaces") == FrozenOrderedDict.of({
         ".": FrozenOrderedDict.of({
@@ -231,11 +239,11 @@ def test_a_name_on_a_workspace_s_package_json_keeps_its_entries() -> None:
             default=dict,
         ),
         "exceptions.toml": listed(
-            "packages/web/package.json",
+            PurePosixPath("packages/web/package.json"),
             binaries='["wasm-pack"]',
         )
         + listed(
-            "packages/web/package.json",
+            PurePosixPath("packages/web/package.json"),
             binaries='["cargo"]',
             dependencies='["wasm-pack"]',
         ),
@@ -278,11 +286,11 @@ HINTS: Final = (
 def test_a_name_knip_finds_no_use_for_is_stale_in_its_list() -> None:
     texts = FrozenOrderedDict.of({
         "exceptions.toml": listed(
-            "packages/web/package.json",
+            PurePosixPath("packages/web/package.json"),
             binaries='["cargo"]',
             dependencies='["wasm-pack"]',
         )
-        + listed("package.json", binaries='["pnpm"]'),
+        + listed(PurePosixPath("package.json"), binaries='["pnpm"]'),
     })
     outcome = ok(knip.stale(Ok(HINTS), exceptions=excepted(texts)))
     assert outcome.lines == (
@@ -352,22 +360,22 @@ def test_the_config_s_fields_are_wanted_only_once_its_table_is_read() -> None:
         == ()
     )
     assert knip.config_wanted(
-        FrozenOrderedDict.of({"knip.json": "{}"}),
+        FrozenOrderedDict.of({PurePosixPath("knip.json"): "{}"}),
         records=FrozenOrderedDict(),
     ) == (table,)
     malformed: Records = FrozenOrderedDict.of({
         table: Err(Malformed(message="bad")),
     })
     assert knip.config_wanted(
-        FrozenOrderedDict.of({"knip.json": "{}"}),
+        FrozenOrderedDict.of({PurePosixPath("knip.json"): "{}"}),
         records=malformed,
     ) == (table,)
     assert knip.config_wanted(
-        FrozenOrderedDict.of({"knip.json": "{}"}),
+        FrozenOrderedDict.of({PurePosixPath("knip.json"): "{}"}),
         records=FrozenOrderedDict.of({table: Ok(EMPTY_MAPPING)}),
     ) == (table, Wanted(schema=knip.KNIP_FIELDS, text="{}"))
     assert knip.config_wanted(
-        FrozenOrderedDict.of({"knip.jsonc": "{} // empty"}),
+        FrozenOrderedDict.of({PurePosixPath("knip.jsonc"): "{} // empty"}),
         records=FrozenOrderedDict(),
     ) == (Wanted(schema=JSON_TABLE, text="{}         "),)
 
@@ -443,10 +451,12 @@ def test_a_name_s_workspace_takes_the_entries_of_its_deepest_pattern() -> None:
     texts = FrozenOrderedDict.of({
         "knip.json": dumps(config, default=dict),
         "exceptions.toml": listed(
-            "packages/web/package.json",
+            PurePosixPath("packages/web/package.json"),
             dependencies='["cargo"]',
         )
-        + listed("apps/site/package.json", dependencies='["pnpm"]'),
+        + listed(
+            PurePosixPath("apps/site/package.json"), dependencies='["pnpm"]'
+        ),
     })
     assert written("tests", WRITTEN_TESTS, texts).get(
         "workspaces",
@@ -472,7 +482,7 @@ def test_a_manifest_s_workspaces_without_packages_list_no_workspace() -> None:
 
 
 def test_the_fallback_stryker_config_is_set_where_knip_reads_it() -> None:
-    path = "node_modules/.cache/standards/stryker.config.json"
+    path = PurePosixPath("node_modules/.cache/standards/stryker.config.json")
     setup = knip.KnipSetup(mode="tests", fallbacks=FrozenList((path,)))
     texts = FrozenOrderedDict.of({
         "knip.json": dumps(
@@ -482,12 +492,12 @@ def test_the_fallback_stryker_config_is_set_where_knip_reads_it() -> None:
     })
     outcome = ok(knip_run(setup, texts, excepted(texts)))
     assert decode_json(
-        outcome.writes.get(WRITTEN_TESTS, ""),
+        outcome.writes.get(WRITTEN_TESTS.as_posix(), ""),
         schema=dict[str, json.Value],
     ) == FrozenOrderedDict.of({
         "entry": ["a.ts!"],
         "ignore": [],
-        "stryker": FrozenOrderedDict.of({"config": [path]}),
+        "stryker": FrozenOrderedDict.of({"config": [path.as_posix()]}),
     })
 
 
@@ -498,9 +508,9 @@ def test_an_audit_writes_the_config_without_the_exceptions() -> None:
             default=dict,
         ),
         "exceptions.toml": entry("src/generated/**", rule="unused")
-        + listed("package.json", binaries='["pnpm"]'),
+        + listed(PurePosixPath("package.json"), binaries='["pnpm"]'),
     })
-    path = "node_modules/.cache/standards/knip-tests-audit.json"
+    path = PurePosixPath("node_modules/.cache/standards/knip-tests-audit.json")
     outcome = ok(
         knip_run(
             knip.KnipSetup(mode="tests", purpose=ConfigPurpose.AUDIT),
@@ -508,9 +518,9 @@ def test_an_audit_writes_the_config_without_the_exceptions() -> None:
             excepted(texts),
         ),
     )
-    assert outcome.lines == (path,)
+    assert outcome.lines == (path.as_posix(),)
     assert decode_json(
-        outcome.writes.get(path, ""),
+        outcome.writes.get(path.as_posix(), ""),
         schema=dict[str, json.Value],
     ) == FrozenOrderedDict.of({"ignore": ["dist/**"]})
 

@@ -74,15 +74,14 @@ def line_number(found: Match[str]) -> int | None:
     return int(found["line"]) if found["line"] else None
 
 
-def unformatted(paths: Iterable[str]) -> Iterator[Finding]:
+def unformatted(paths: Iterable[PurePosixPath]) -> Iterator[Finding]:
     return (
         Finding(
             rule="oxfmt",
             message="not formatted as oxfmt formats it; fix: run oxfmt on it",
-            path=PurePosixPath(normalized(path)),
+            path=path,
         )
         for path in paths
-        if path
     )
 
 

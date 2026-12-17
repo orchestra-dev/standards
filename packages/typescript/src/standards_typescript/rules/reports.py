@@ -1,4 +1,4 @@
-from pathlib import PurePosixPath
+from pathlib import PurePath, PurePosixPath
 from typing import Final, final
 lazy from collections.abc import Iterable, Iterator
 
@@ -82,22 +82,25 @@ def first_line(text: str) -> str:
     return first
 
 
-def relative(root: str, *, path: str) -> str:
-    return normalized(path).removeprefix(f"{normalized(root)}/")
+def relative(root: PurePath, *, path: PurePosixPath) -> PurePosixPath:
+    folder = PurePosixPath(normalized(root.as_posix()))
+    if path != folder and path.is_relative_to(folder):
+        return path.relative_to(folder)
+    return path
 
 
-def failed_test(path: str, *, case: VitestCase) -> Finding:
+def failed_test(path: PurePosixPath, *, case: VitestCase) -> Finding:
     failure = first_line(next(iter(case.failure_messages), ""))
     return Finding(
         rule="vitest",
         message=f"{case.full_name}: {failure}" if failure else case.full_name,
-        path=PurePosixPath(path),
+        path=path,
         line=case.location.line if case.location else None,
     )
 
 
-def test_file(root: str, *, file: VitestFile) -> FrozenList[Finding]:
-    path = relative(root, path=file.name)
+def test_file(root: PurePath, *, file: VitestFile) -> FrozenList[Finding]:
+    path = relative(root, path=PurePosixPath(normalized(file.name)))
     cases = FrozenList(
         failed_test(path, case=case)
         for case in file.assertion_results
@@ -106,12 +109,10 @@ def test_file(root: str, *, file: VitestFile) -> FrozenList[Finding]:
     if cases or file.status != "failed":
         return cases
     message = first_line(file.message) or "the test file failed"
-    return FrozenList((
-        Finding(rule="vitest", message=message, path=PurePosixPath(path)),
-    ))
+    return FrozenList((Finding(rule="vitest", message=message, path=path),))
 
 
-def vitest(files: Iterable[VitestFile], *, root: str) -> Iterator[Finding]:
+def vitest(files: Iterable[VitestFile], *, root: PurePath) -> Iterator[Finding]:
     return (finding for file in files for finding in test_file(root, file=file))
 
 

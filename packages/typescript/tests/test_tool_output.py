@@ -58,7 +58,11 @@ def symbol(text: str) -> KnipItem:
 
 def test_unformatted_names_each_path_oxfmt_lists() -> None:
     assert FrozenList(
-        unformatted(("src/a.ts", "b c.ts", "", "src\\d.ts"))
+        unformatted((
+            PurePosixPath("src/a.ts"),
+            PurePosixPath("b c.ts"),
+            PurePosixPath("src/d.ts"),
+        ))
     ) == FrozenList(
         Finding(
             rule="oxfmt",

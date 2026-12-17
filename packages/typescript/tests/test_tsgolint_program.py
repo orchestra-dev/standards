@@ -21,9 +21,7 @@ def project(tmp_path: Path) -> Path:
 def test_read_skips_missing_paths_and_directories(tmp_path: Path) -> None:
     _ = (tmp_path / "a.txt").write_text("a\n", encoding="utf-8")
     (tmp_path / "folder").mkdir()
-    a, absent, folder = (
-        str(tmp_path / name) for name in ("a.txt", "b", "folder")
-    )
+    a, absent, folder = (tmp_path / name for name in ("a.txt", "b", "folder"))
     assert read(a) == "a\n"
     assert read(absent) is None
     assert read(folder) is None
@@ -31,7 +29,7 @@ def test_read_skips_missing_paths_and_directories(tmp_path: Path) -> None:
 
 def test_read_normalizes_windows_line_endings(tmp_path: Path) -> None:
     _ = (tmp_path / "a.txt").write_bytes(b"one\r\ntwo\n")
-    a = str(tmp_path / "a.txt")
+    a = tmp_path / "a.txt"
     assert read(a) == "one\ntwo\n"
 
 

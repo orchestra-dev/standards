@@ -1,5 +1,6 @@
 from dataclasses import field
 from enum import StrEnum, auto
+from pathlib import PurePosixPath
 from typing import Final, Literal, assert_never, final
 lazy from collections.abc import Iterable, Iterator
 
@@ -108,7 +109,7 @@ def rule_severity(value: RuleSetting) -> Severity | None:
 def unknown_severities(
     config: OxlintConfig,
     *,
-    path: str,
+    path: PurePosixPath,
 ) -> Iterator[Malformed]:
     yield from (
         unknown_severity(path, setting=f"categories.{name}", value=value)
@@ -131,7 +132,7 @@ def unknown_severities(
 
 
 def unknown_severity(
-    path: str, *, setting: str, value: json.Value
+    path: PurePosixPath, *, setting: str, value: json.Value
 ) -> Malformed:
     return Malformed(
         message=f"{path}: {setting} has unknown Oxlint severity in {value!r}",
@@ -141,7 +142,7 @@ def unknown_severity(
 def checked_severities[T](
     config: T,
     *,
-    checked: Iterable[tuple[OxlintConfig, str]],
+    checked: Iterable[tuple[OxlintConfig, PurePosixPath]],
 ) -> Result[T, Malformed]:
     unknown = next(
         (
@@ -163,8 +164,8 @@ OXLINT_SETTINGS: Final[Schema[OxlintConfig]] = Schema(name="OxlintConfig")
 def oxlint_inspection_of(
     document: Result[OxlintInspection, Malformed],
     *,
-    path: str,
-    standard_path: str,
+    path: PurePosixPath,
+    standard_path: PurePosixPath,
 ) -> Result[OxlintInspection, Malformed]:
     def validate(
         inspection: OxlintInspection,
@@ -183,7 +184,7 @@ def oxlint_inspection_of(
 def oxlint_config_of(
     document: Result[OxlintConfig, Malformed],
     *,
-    path: str,
+    path: PurePosixPath,
 ) -> Result[OxlintConfig, Malformed]:
     def validate(config: OxlintConfig) -> Result[OxlintConfig, Malformed]:
         return checked_severities(config, checked=((config, path),))
