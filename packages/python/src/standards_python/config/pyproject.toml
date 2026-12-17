@@ -31,6 +31,7 @@ ignore = [
 
 [tool.ruff.lint.pylint]
 max-statements = 20
+max-public-methods = 12
 
 [tool.ruff.lint.flake8-tidy-imports.banned-api]
 "threading".msg = "shared mutable state: return new values instead"
