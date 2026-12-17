@@ -19,7 +19,7 @@ Describe the evidence a checker could recognize. Give a similar legitimate examp
 
 Before fixing matcher scope, scan the adopter and inspect contrasting hits. For a proposed error path, follow the error to the caller and check whether state changes before rejection. Report pattern matches separately from demonstrated failures.
 
-Carry forward the caller guarantee and the second, materially different case that established its scope. Document which manifestations the checker can prove. Use the motivating example as a regression fixture. A narrow matcher can enforce part of a shared principle; describe that coverage precisely.
+Carry forward the caller guarantee and the second, materially different case that established its scope. Document which manifestations the checker can prove. Use the motivating example as a regression fixture. Organize fixtures around the materially different uses of the restricted feature and the declarative form each should take. If the first matcher covers only one use, document the other uses and the evidence needed to cover them. A missing spelling of an existing rule belongs in that rule’s fixtures.
 
 ## Implement and verify
 
