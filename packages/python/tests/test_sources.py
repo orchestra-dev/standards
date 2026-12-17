@@ -11,7 +11,7 @@ from standards_python.rules.policy import parse
 
 
 def found(file: PurePosixPath, text: str) -> FrozenList[Comment]:
-    return parse(file, text=text).comments
+    return parse(file.as_posix(), text=text).comments
 
 
 class FileKind(Enum):
