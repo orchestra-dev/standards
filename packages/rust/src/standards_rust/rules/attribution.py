@@ -71,7 +71,7 @@ def owners(
 
 
 def outside(path: PurePosixPath) -> bool:
-    parent = len(path.parts) > 1 and path.parts[0] == ".."
+    parent = PurePosixPath("..") in path.parents
     return (
         path.is_absolute() or parent or DRIVE.match(path.as_posix()) is not None
     )

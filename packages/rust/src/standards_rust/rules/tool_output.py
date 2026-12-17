@@ -58,7 +58,7 @@ def clippy_finding(
 ) -> Finding:
     rule = message.code.code if message.code else "rustc"
     path = relative(normalized_path(span.file_name), root=root)
-    if path.is_absolute() or (len(path.parts) > 1 and path.parts[0] == ".."):
+    if path.is_absolute() or PurePosixPath("..") in path.parents:
         return Finding(rule=rule, message=message.message)
     return Finding(
         rule=rule,
