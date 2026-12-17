@@ -1,0 +1,12 @@
+id: try-from-fallback
+invalid:
+  - 'fn index(id: u64) -> usize { ((usize::try_from(id))).unwrap_or(0) }'
+  - 'fn prefix(bytes: &[u8]) -> u32 { u32::try_from(bytes.len()).unwrap_or(u32::MAX) }'
+  - 'fn index(id: u64) -> usize { usize::try_from(id).unwrap_or(0) }'
+  - 'fn read(n: i32) -> Level { <Level as TryFrom<i32>>::try_from(n).unwrap_or(Level::MIN) }'
+valid:
+  - 'fn display(n: u32) -> Result<u8, TryFromIntError> { u8::try_from(n.min(100)) }'
+  - 'fn prefix(bytes: &[u8]) -> Result<u32, TooLong> { Ok(u32::try_from(bytes.len()).map_err(TooLong::from)?) }'
+  - 'fn index(id: u64) -> Result<usize, TryFromIntError> { usize::try_from(id) }'
+  - 'fn display(percent: u32) -> u32 { percent.min(100) }'
+  - 'fn timeout(configured: Option<u16>) -> u16 { configured.unwrap_or(30) }'

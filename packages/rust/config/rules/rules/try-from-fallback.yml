@@ -1,0 +1,25 @@
+id: try-from-fallback
+language: rust
+severity: error
+message: "this fallback turns a failed conversion into a successful value"
+note: "propagate the conversion error with `?`, mapping it to a domain error when needed. For an intentionally capped quantity, express the cap before conversion so the bound is explicit."
+metadata:
+  topic: types
+utils:
+  conversion:
+    any:
+      - pattern: $CONVERT($INPUT)
+      - kind: parenthesized_expression
+        has: { matches: conversion }
+rule:
+  kind: call_expression
+  has:
+    field: function
+    kind: field_expression
+    all:
+      - has: { field: field, regex: ^unwrap_or$ }
+      - has: { field: value, matches: conversion }
+constraints:
+  CONVERT:
+    kind: scoped_identifier
+    has: { field: name, regex: ^try_from$ }
