@@ -14,10 +14,8 @@ from checks.base.values import Finding, Outcome
 from checks.rules.repository.script_mode import Modes, checked
 
 
-def shells(shebangs: OrderedMapping[str, str]) -> Iterator[str]:
-    files = FrozenList(
-        File(path=PurePosixPath(path), blob="100755 0") for path in shebangs
-    )
+def shells(shebangs: OrderedMapping[PurePosixPath, str]) -> Iterator[str]:
+    files = FrozenList(File(path=path, blob="100755 0") for path in shebangs)
     modes = Modes(
         index=files,
         scripts=FrozenOrderedSet(shebangs),
@@ -32,10 +30,10 @@ def shells(shebangs: OrderedMapping[str, str]) -> Iterator[str]:
 def test_a_shell_script_is_named_by_the_first_word_its_shebang_runs() -> None:
     found = shells(
         FrozenOrderedDict.of({
-            "spaced": "#! /bin/sh",
-            "env": "#!/usr/bin/env -S bash -eu",
-            "python": "#!/usr/bin/env python3 sh",
-            "bare": "#!",
+            PurePosixPath("spaced"): "#! /bin/sh",
+            PurePosixPath("env"): "#!/usr/bin/env -S bash -eu",
+            PurePosixPath("python"): "#!/usr/bin/env python3 sh",
+            PurePosixPath("bare"): "#!",
         }),
     )
     assert FrozenList(found) == ("spaced", "env")
@@ -45,10 +43,12 @@ def test_a_mode_exception_for_an_executable_script_is_stale() -> None:
     files = FrozenList((File(path=PurePosixPath("run"), blob="100755 0"),))
     modes = Modes(
         index=files,
-        scripts=FrozenOrderedSet(("run",)),
+        scripts=FrozenOrderedSet((PurePosixPath("run"),)),
         worktree=files,
-        worktree_scripts=FrozenOrderedSet(("run",)),
-        shebangs=FrozenOrderedDict.of({"run": "#!/usr/bin/python3"}),
+        worktree_scripts=FrozenOrderedSet((PurePosixPath("run"),)),
+        shebangs=FrozenOrderedDict.of({
+            PurePosixPath("run"): "#!/usr/bin/python3"
+        }),
     )
     found = checked(modes, exceptions=load(entry("run", rule="mode")))
     assert found.lines == (
@@ -63,12 +63,14 @@ def test_a_script_without_its_bit_and_a_shell_script_are_findings() -> None:
             File(path=PurePosixPath("run"), blob="100644 0"),
             File(path=PurePosixPath("build.sh"), blob="100644 1"),
         )),
-        scripts=FrozenOrderedSet(("run",)),
+        scripts=FrozenOrderedSet((PurePosixPath("run"),)),
         worktree=FrozenList((
             File(path=PurePosixPath("run"), blob="100755 0"),
         )),
-        worktree_scripts=FrozenOrderedSet(("run",)),
-        shebangs=FrozenOrderedDict.of({"run": "#!/usr/bin/python3"}),
+        worktree_scripts=FrozenOrderedSet((PurePosixPath("run"),)),
+        shebangs=FrozenOrderedDict.of({
+            PurePosixPath("run"): "#!/usr/bin/python3"
+        }),
     )
     found = checked(modes, exceptions=load(None))
     unset = (
@@ -103,10 +105,8 @@ def test_a_script_without_its_bit_and_a_shell_script_are_findings() -> None:
     )
 
 
-def yaml_modes(*paths: str) -> Modes:
-    files = FrozenList(
-        File(path=PurePosixPath(path), blob="100644 0") for path in paths
-    )
+def yaml_modes(*paths: PurePosixPath) -> Modes:
+    files = FrozenList(File(path=path, blob="100644 0") for path in paths)
     return Modes(
         index=files,
         scripts=FrozenOrderedSet(),
@@ -118,11 +118,11 @@ def yaml_modes(*paths: str) -> Modes:
 
 def test_yaml_outside_the_places_only_yaml_is_read_is_a_finding() -> None:
     modes = yaml_modes(
-        ".github/workflows/checks.yml",
-        "action.yaml",
-        "lint/sgconfig.yml",
-        "lint/rules/rule.yml",
-        "compose.yaml",
+        PurePosixPath(".github/workflows/checks.yml"),
+        PurePosixPath("action.yaml"),
+        PurePosixPath("lint/sgconfig.yml"),
+        PurePosixPath("lint/rules/rule.yml"),
+        PurePosixPath("compose.yaml"),
     )
     yaml = (
         "is YAML; fix: rewrite it as TOML, or, if its tool reads only YAML, a"
