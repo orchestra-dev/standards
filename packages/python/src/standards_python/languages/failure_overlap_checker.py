@@ -139,10 +139,10 @@ def location(item: LocatedDiagnostic) -> Path:
 def positioned(
     diagnostics: OrderedSequence[Diagnostic],
     *,
-    paths: OrderedMapping[str, Path],
+    paths: OrderedMapping[Path, Path],
 ) -> Iterator[LocatedDiagnostic]:
     for item in diagnostics:
-        match paths.get(item.get("file")), item.get("range"):
+        match paths.get(Path(item.get("file"))), item.get("range"):
             case Path() as path, {"start": {"line": int() as line}}:
                 yield LocatedDiagnostic(
                     path=path,
@@ -157,7 +157,7 @@ def positioned(
 
 
 def reported(
-    output: str, *, paths: OrderedMapping[str, Path]
+    output: str, *, paths: OrderedMapping[Path, Path]
 ) -> Result[ProbeResults, Malformed]:
     def probes(decoded: TypeReport) -> ProbeResults:
         indexed = grouped(
@@ -208,7 +208,7 @@ async def overlay_report(
     with config.open("x", encoding="utf-8") as written:
         _ = written.write(rendered)
     paths = FrozenOrderedDict(
-        (str(mapped(path, repo=overlay.repo, scratch=scratch)), path)
+        (mapped(path, repo=overlay.repo, scratch=scratch), path)
         for path in overlay.sources
     )
     finished = invoked(
@@ -222,7 +222,7 @@ async def overlay_report(
             "--pythonpath",
             pythonpath,
             "--outputjson",
-            *paths,
+            *map(str, paths),
         ),
         cwd=str(project),
     )
@@ -253,10 +253,10 @@ def analyze_overlays(
 ) -> Result[ProbeResults, Malformed]:
     if not overlays:
         return Ok(FrozenOrderedDict())
-    project = Path(context.project).absolute()
+    project = context.project.absolute()
     match snapshot := context.snapshot:
         case Ok(found):
-            repo = Path(found.root).absolute()
+            repo = found.root.absolute()
         case _:
             return Err(Malformed(message=snapshot.error.message))
     if not project.is_relative_to(repo) or ".." in project.parts:
