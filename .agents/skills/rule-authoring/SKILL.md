@@ -17,12 +17,12 @@ Describe the evidence a checker could recognize. Give a similar legitimate examp
 
 Before fixing matcher scope, scan the adopter and inspect contrasting hits. For a proposed error path, follow the error to the caller and check whether state changes before rejection. Report pattern matches separately from demonstrated failures.
 
-Carry forward the caller guarantee and the second, materially different case that established its scope. Document which manifestations the checker can prove. Use the domain-specific example as a regression fixture. A narrow matcher can enforce part of a shared principle; describe that coverage precisely.
+Carry forward the caller guarantee and the second, materially different case that established its scope. Document which manifestations the checker can prove. Use the motivating example as a regression fixture. A narrow matcher can enforce part of a shared principle; describe that coverage precisely.
 
 ## Implement and verify
 
 Follow the relevant language package’s existing checker and fixture conventions. The diagnostic should identify the decision the author can change and suggest the simplest representation or operation that preserves the intended behavior.
 
-Test the original pattern, the replacement, and the legitimate lookalike. Choose additional cases for the distinctions the checker relies on, such as type identity, scope, or input boundaries. Run the relevant rule suite and scan the motivating adopter. Inspect actual findings. If the replacement’s behavior is uncertain, compile or exercise it separately.
+Test the original pattern, the replacement, and the legitimate lookalike. Choose additional cases for the distinctions the checker relies on, such as type identity, scope, or input boundaries. Run the relevant rule tests and scan the motivating adopter. Inspect actual findings. If the replacement’s behavior is uncertain, compile or exercise it separately.
 
 Report what was tested and where the rule applies. For a request to land the change, follow the current [repository checks](../../../README.md) and [merge verification procedure](../../../docs/outcome-retention.md), then confirm the change on main.
