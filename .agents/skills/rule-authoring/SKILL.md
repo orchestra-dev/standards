@@ -9,6 +9,8 @@ description: Turn a selected standards rule candidate into a tested shared check
 
 Start from the selected candidate and its adopter evidence. For open-ended discovery, use [rule mining](../rule-mining/SKILL.md). Read the code and its callers, link the source, and check existing rules and fixtures for overlap. State the general [principle](../../../PRINCIPLES.md) and the concrete problem it addresses. Explain any gap in existing coverage.
 
+Before designing a matcher for handwritten infrastructure, exercise the established library alternative on the motivating case. Identify which guarantees the dependency supplies and which decisions still belong to the caller. If adoption resolves the finding, return it as an adopter change and stop rule authoring there.
+
 Show the smallest **before** and **after** code examples in the adopter’s language. Walk through the same value or operation in each. Explain what can go wrong before, how the replacement prevents it, and what callers still need to validate. Identify any change to behavior, public interfaces, or external formats. Label illustrative code.
 
 Explain why the principle favors the after example over the before example. If both satisfy it, identify the actual invariant before proposing a checker.
