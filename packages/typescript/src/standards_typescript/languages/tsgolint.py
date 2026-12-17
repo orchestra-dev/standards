@@ -173,10 +173,9 @@ def tsgolint(
     )
     outcome = yield from settled(overlay(found, headless=headless))
     for payload in outcome.lines:
-        status = yield from command_status(
-            (launch.binary, *flags), stdin=payload
-        )
-        if status:
+        if status := (
+            yield from command_status((launch.binary, *flags), stdin=payload)
+        ):
             return status
     return outcome.status
 
