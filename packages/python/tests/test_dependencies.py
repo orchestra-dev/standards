@@ -1,4 +1,4 @@
-from pathlib import PurePosixPath
+from pathlib import Path, PurePosixPath
 from typing import Final
 lazy from collections.abc import Iterable
 
@@ -46,12 +46,15 @@ remote = { git = "https://example.com/remote" }
 
 
 def test_dependency_roots_follow_path_and_workspace_sources() -> None:
-    members = FrozenOrderedDict.of({"member-one": "/ws/one", "other": "/ws/x"})
+    members = FrozenOrderedDict.of({
+        "member-one": PurePosixPath("/ws/one"),
+        "other": PurePosixPath("/ws/x"),
+    })
     assert dependency_roots(SOURCED, members) == (
-        "../near",
-        "/ws/one",
-        "../split-a",
-        "../split-b",
+        PurePosixPath("../near"),
+        PurePosixPath("/ws/one"),
+        PurePosixPath("../split-a"),
+        PurePosixPath("../split-b"),
     )
     assert dependency_roots(None, members) == ()
 
@@ -64,7 +67,7 @@ near = { path = "libs/near" }
 own = { workspace = true }
 """
     member = '[tool.uv.sources]\nOwn = { path = "../own" }\n'
-    assert inherited_sources(member, root, "../..") == (
+    assert inherited_sources(member, root, PurePosixPath("../..")) == (
         UvSource(name="own", path=PurePosixPath("../own")),
         UvSource(name="shared-lib", origins=FrozenOrderedSet((UvOrigin.GIT,))),
         UvSource(name="near", path=PurePosixPath("../../libs/near")),
@@ -136,7 +139,7 @@ def snapshot(prefix: str) -> Snapshot:
         "pyproject.toml",
     )
     return Snapshot(
-        root="/repo",
+        root=Path("/repo"),
         prefix=prefix,
         tree="tree",
         index=FrozenList(),
@@ -153,40 +156,55 @@ def paths(entries: Iterable[Entry]) -> OrderedSequence[str]:
 
 
 def test_a_snapshot_names_the_folder_of_its_project() -> None:
-    assert folder_of(snapshot("")) == "."
-    assert folder_of(snapshot("app/")) == "app"
-    assert folder_of(snapshot("appX/")) == "appX"
+    assert folder_of(snapshot("")) == PurePosixPath()
+    assert folder_of(snapshot("app/")) == PurePosixPath("app")
+    assert folder_of(snapshot("appX/")) == PurePosixPath("appX")
 
 
 def test_inside_gives_the_path_below_a_folder() -> None:
-    assert inside(".", path="app/main.py") == "app/main.py"
-    assert inside("app", path="app/main.py") == "main.py"
-    assert inside("app", path="apps/main.py") is None
-    assert inside("app", path="lib/app/main.py") is None
+    assert inside(
+        PurePosixPath(), path=PurePosixPath("app/main.py")
+    ) == PurePosixPath("app/main.py")
+    assert inside(
+        PurePosixPath("app"), path=PurePosixPath("app/main.py")
+    ) == PurePosixPath("main.py")
+    assert (
+        inside(PurePosixPath("app"), path=PurePosixPath("apps/main.py")) is None
+    )
+    assert (
+        inside(PurePosixPath("app"), path=PurePosixPath("lib/app/main.py"))
+        is None
+    )
 
 
 def test_python_entries_take_one_side_of_a_folder() -> None:
     taken = snapshot("")
-    assert paths(python_entries(taken, folder="lib", side="sources")) == (
-        "lib/core.py",
-    )
-    assert paths(python_entries(taken, folder="lib", side="tests")) == (
-        "lib/tests/test_core.py",
-    )
-    assert paths(python_entries(taken, folder=".", side="sources")) == (
+    assert paths(
+        python_entries(taken, folder=PurePosixPath("lib"), side="sources")
+    ) == ("lib/core.py",)
+    assert paths(
+        python_entries(taken, folder=PurePosixPath("lib"), side="tests")
+    ) == ("lib/tests/test_core.py",)
+    assert paths(
+        python_entries(taken, folder=PurePosixPath(), side="sources")
+    ) == (
         "app/main.py",
         "lib/core.py",
     )
 
 
 def test_manifest_folders_leave_out_the_project_itself() -> None:
-    assert FrozenList(manifest_folders(snapshot(""), folder="app")) == (
-        "lib",
-        ".",
+    assert FrozenList(
+        manifest_folders(snapshot(""), folder=PurePosixPath("app"))
+    ) == (
+        PurePosixPath("lib"),
+        PurePosixPath(),
     )
-    assert FrozenList(manifest_folders(snapshot(""), folder=".")) == (
-        "app",
-        "lib",
+    assert FrozenList(
+        manifest_folders(snapshot(""), folder=PurePosixPath())
+    ) == (
+        PurePosixPath("app"),
+        PurePosixPath("lib"),
     )
 
 
@@ -205,35 +223,55 @@ member = { workspace = true }
 def test_a_dependent_uses_a_folder_its_sources_reach() -> None:
     declared = pyproject(DEPENDENT)
     assert (
-        dependent_use(declared, dependent="app", folder="lib", name="Lib")
+        dependent_use(
+            declared,
+            dependent=PurePosixPath("app"),
+            folder=PurePosixPath("lib"),
+            name="Lib",
+        )
         == "runtime"
     )
     assert (
         dependent_use(
             declared,
-            dependent="app",
-            folder="anywhere",
+            dependent=PurePosixPath("app"),
+            folder=PurePosixPath("anywhere"),
             name="member",
         )
         == "dev"
     )
     assert (
-        dependent_use(declared, dependent="app", folder="lib", name="unsourced")
+        dependent_use(
+            declared,
+            dependent=PurePosixPath("app"),
+            folder=PurePosixPath("lib"),
+            name="unsourced",
+        )
         is None
     )
     assert (
-        dependent_use(declared, dependent="app", folder="other", name="lib")
+        dependent_use(
+            declared,
+            dependent=PurePosixPath("app"),
+            folder=PurePosixPath("other"),
+            name="lib",
+        )
         is None
     )
     assert (
-        dependent_use(declared, dependent="app/deep", folder="lib", name="lib")
+        dependent_use(
+            declared,
+            dependent=PurePosixPath("app/deep"),
+            folder=PurePosixPath("lib"),
+            name="lib",
+        )
         is None
     )
     assert (
         dependent_use(
             pyproject("[project\n"),
-            dependent="app",
-            folder="lib",
+            dependent=PurePosixPath("app"),
+            folder=PurePosixPath("lib"),
             name="lib",
         )
         is None
@@ -256,5 +294,5 @@ def test_a_locked_git_source_pins_its_commit_and_subdirectory() -> None:
     found = pinned("My_Lib", source="https://x.invalid?subdirectory=py#abc")
     assert found is not None
     assert (found.name, found.commit) == ("my-lib", "abc")
-    assert git_manifest(found) == "py/pyproject.toml"
+    assert git_manifest(found) == PurePosixPath("py/pyproject.toml")
     assert pinned("lib", source="") is None

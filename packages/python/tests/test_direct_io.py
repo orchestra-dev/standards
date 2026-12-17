@@ -8,13 +8,13 @@ from std.collections import FrozenList, FrozenOrderedDict
 
 from standards_python.rules.banned import FULL_PROJECT, RuleScope, run
 
-SOURCE: Final = "src/app/shell/example.py"
+SOURCE: Final = PurePosixPath("src/app/shell/example.py")
 
 
 def checked(
     text: str,
     *,
-    path: str = SOURCE,
+    path: PurePosixPath = SOURCE,
     exceptions: str = "",
     scope: RuleScope = FULL_PROJECT,
 ) -> Outcome:
@@ -140,7 +140,7 @@ def test_a_named_exception_covers_only_its_nested_function() -> None:
         "        print('reported')\n"
     )
     exceptions = (
-        entry(SOURCE, rule="direct-io")
+        entry(SOURCE.as_posix(), rule="direct-io")
         + 'names = ["app.shell.example.Store.read.nested"]\n'
     )
     outcome = checked(text, exceptions=exceptions)
@@ -159,7 +159,7 @@ def test_a_named_exception_covers_only_its_nested_function() -> None:
 def test_runtime_and_test_code_can_run_their_own_io() -> None:
     text = "def read():\n    return open(path)\n"
     assert not checked(text, scope=RuleScope(role="runtime")).findings
-    assert not checked(text, path="tests/test_data.py").findings
+    assert not checked(text, path=PurePosixPath("tests/test_data.py")).findings
 
 
 def test_relative_imports_are_not_standard_library_apis() -> None:
@@ -198,7 +198,7 @@ def test_path_bindings_follow_constructors_and_comprehension_scopes() -> None:
 
 def test_a_named_exception_does_not_cover_a_second_module() -> None:
     text = "def read():\n    return open(path)\n"
-    other = "src/app/shell/other.py"
+    other = PurePosixPath("src/app/shell/other.py")
     excepted = entry("src/app/shell/*.py", rule="direct-io") + (
         'names = ["app.shell.example.read"]\n'
     )
@@ -209,4 +209,4 @@ def test_a_named_exception_does_not_cover_a_second_module() -> None:
         standard=FrozenList(),
     )
     (finding,) = verdict.findings
-    assert finding.path == PurePosixPath(other)
+    assert finding.path == other

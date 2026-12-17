@@ -77,15 +77,11 @@ def module_packages(
 ) -> OrderedMapping[str, FrozenOrderedSet[Package]]:
     sources = FrozenList(
         (
-            str(
-                source(
-                    path.relative_to(package.directory.parent).as_posix()
-                ).module
-            ),
+            str(source(path.relative_to(package.directory.parent)).module),
             package,
         )
         for path in files
-        if PYTHON_CODE.side(path.as_posix()) == "sources"
+        if PYTHON_CODE.side(path) == "sources"
         if (
             package := source_package(
                 path, project=project_of(path, manifests=manifests), files=files
@@ -128,7 +124,7 @@ def test_owns(
     manifests: OrderedSet[PurePosixPath],
 ) -> bool:
     if (
-        PYTHON_CODE.side(path.as_posix()) != "tests"
+        PYTHON_CODE.side(path) != "tests"
         or project_of(path, manifests=manifests) != owner.project
     ):
         return False
@@ -181,7 +177,7 @@ def import_targets(
             pass
         case _:
             return
-    for entry in imported(tree, origin=source(path.as_posix())):
+    for entry in imported(tree, origin=source(path)):
         node = entry.statement
         match node:
             case ImportFrom(level=level) if not level:
@@ -250,12 +246,12 @@ def missed_imports(
 def private_imports(
     found: OrderedSequence[Finding],
     *,
-    paths: OrderedSequence[str],
+    paths: OrderedSequence[PurePosixPath],
     sources: OrderedMapping[PurePosixPath, str] | None = None,
 ) -> FrozenList[Finding]:
     if not sources and not any(item.rule == PRIVATE_IMPORT for item in found):
         return FrozenList(found)
-    files = FrozenOrderedSet(map(PurePosixPath, paths))
+    files = FrozenOrderedSet(paths)
     manifests = FrozenOrderedSet(
         path.parent for path in files if path.name == MANIFEST
     )

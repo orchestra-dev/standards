@@ -1,3 +1,5 @@
+from pathlib import PurePosixPath
+
 from std.result import Err, Ok
 from std.schema import Malformed
 
@@ -17,5 +19,5 @@ def test_a_malformed_pyproject_is_named_by_its_default_path() -> None:
 def test_a_malformed_pyproject_is_named_by_its_given_path() -> None:
     assert load_pyproject(
         Err(Malformed(message="bad")),
-        path="sub/pyproject.toml",
+        path=PurePosixPath("sub/pyproject.toml"),
     ) == Err(Malformed(message="sub/pyproject.toml: bad"))

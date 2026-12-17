@@ -17,6 +17,7 @@ from ast import (
     parse,
     walk,
 )
+from pathlib import PurePosixPath
 from typing import Final
 lazy from collections.abc import Iterable, Iterator
 
@@ -193,12 +194,12 @@ def import_prefixes(node: AST) -> Iterator[str]:
 
 
 def module_findings(
-    path: str,
+    path: PurePosixPath,
     *,
     text: str,
     owned: OrderedSet[str],
 ) -> Iterator[Finding]:
-    tree = parse(text, filename=path)
+    tree = parse(text, filename=path.as_posix())
     names = module_names(tree, owned=owned)
     known = FrozenOrderedSet((
         *(prefix for module in names.values() for prefix in prefixes(module)),
@@ -208,15 +209,15 @@ def module_findings(
     yield from collections_imports.findings(tree)
 
 
-def package_of(path: str) -> str:
+def package_of(path: PurePosixPath) -> str:
     return source(path).module.top()
 
 
 def import_findings(
-    sources: OrderedMapping[str, str],
+    sources: OrderedMapping[PurePosixPath, str],
     *,
     standard: Iterable[str],
-) -> Iterator[tuple[str, Finding]]:
+) -> Iterator[tuple[PurePosixPath, Finding]]:
     owned = FrozenOrderedSet((*standard, *map(package_of, sources)))
     return (
         (path, finding)

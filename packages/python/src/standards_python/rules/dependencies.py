@@ -7,7 +7,7 @@ lazy from collections.abc import Iterable, Iterator
 
 from checks.base.imports import source
 from checks.base.modules import module_name
-from checks.base.values import normalized, posix
+from checks.base.values import normalized
 from std.collections import (
     FrozenList,
     FrozenOrderedDict,
@@ -73,8 +73,8 @@ def inherited(
 def dependency_roots(
     pyproject: Pyproject,
     *,
-    members: OrderedMapping[str, str],
-) -> Iterator[str]:
+    members: OrderedMapping[str, PurePosixPath],
+) -> Iterator[PurePosixPath]:
     named = FrozenOrderedDict(
         (distribution(name), path) for name, path in members.items()
     )
@@ -105,8 +105,8 @@ def pinned(name: str, *, source: str) -> GitPin | None:
     )
 
 
-def git_manifest(pin: GitPin) -> str:
-    return (PurePosixPath(pin.subdirectory) / MANIFEST).as_posix()
+def git_manifest(pin: GitPin) -> PurePosixPath:
+    return PurePosixPath(pin.subdirectory) / MANIFEST
 
 
 def workspace_sourced(pyproject: Pyproject) -> bool:
@@ -115,9 +115,11 @@ def workspace_sourced(pyproject: Pyproject) -> bool:
     )
 
 
-def source_root(entry: UvSource, *, member: str | None) -> Iterator[str]:
+def source_root(
+    entry: UvSource, *, member: PurePosixPath | None
+) -> Iterator[PurePosixPath]:
     if entry.path is not None:
-        yield entry.path.as_posix()
+        yield entry.path
     elif UvOrigin.WORKSPACE in entry.origins and member is not None:
         yield member
 
@@ -168,64 +170,66 @@ def entry_points(pyproject: Pyproject) -> Iterator[tuple[str, str]]:
 def entry_loaded(
     declared: Pyproject,
     *,
-    paths: Iterable[str],
-) -> Iterator[tuple[str, str]]:
+    paths: Iterable[PurePosixPath],
+) -> Iterator[tuple[PurePosixPath, str]]:
     found = FrozenList(entry_points(declared))
     return (
-        (posix(path), attribute)
+        (path, attribute)
         for path in paths
         for module, attribute in found
-        if source(posix(path)).module == module_name(module)
+        if source(path).module == module_name(module)
     )
 
 
-def folder_of(taken: Snapshot) -> str:
-    return taken.prefix.rstrip("/") or "."
+def folder_of(taken: Snapshot) -> PurePosixPath:
+    return PurePosixPath(taken.prefix)
 
 
-def inside(folder: str, *, path: str) -> str | None:
-    if folder == ".":
-        return path
-    prefix = f"{folder}/"
-    return path.removeprefix(prefix) if path.startswith(prefix) else None
+def inside(
+    folder: PurePosixPath, *, path: PurePosixPath
+) -> PurePosixPath | None:
+    return path.relative_to(folder) if path.is_relative_to(folder) else None
 
 
-def python_on(path: str | None, *, side: Side) -> bool:
+def python_on(path: PurePosixPath | None, *, side: Side) -> bool:
     return path is not None and PYTHON_CODE.side(path) == side
 
 
 def python_entries(
     taken: Snapshot,
     *,
-    folder: str,
+    folder: PurePosixPath,
     side: Side,
 ) -> Iterator[Entry]:
     return (
         entry
         for entry in taken.worktree
-        if python_on(inside(folder, path=entry.path.as_posix()), side=side)
+        if python_on(inside(folder, path=entry.path), side=side)
     )
 
 
-def manifest_folders(taken: Snapshot, *, folder: str) -> Iterator[str]:
+def manifest_folders(
+    taken: Snapshot, *, folder: PurePosixPath
+) -> Iterator[PurePosixPath]:
     return (
         parent
         for entry in taken.worktree
         if entry.path.name == MANIFEST
-        if (parent := entry.path.parent.as_posix()) != folder
+        if (parent := entry.path.parent) != folder
     )
 
 
 def reaches(
     declared: Pyproject,
     *,
-    dependent: str,
-    folder: str,
+    dependent: PurePosixPath,
+    folder: PurePosixPath,
     name: str,
 ) -> bool:
     wanted = distribution(name)
     return wanted in workspace_names(declared) or any(
-        found == wanted and normalized(f"{dependent}/{path}") == folder
+        found == wanted
+        and PurePosixPath(normalized((dependent / path).as_posix())) == folder
         for found, path in path_sources(declared)
     )
 
@@ -233,8 +237,8 @@ def reaches(
 def dependent_use(
     declared: Result[Pyproject, Malformed] | None,
     *,
-    dependent: str,
-    folder: str,
+    dependent: PurePosixPath,
+    folder: PurePosixPath,
     name: str,
 ) -> Use | None:
     match load_pyproject(declared):

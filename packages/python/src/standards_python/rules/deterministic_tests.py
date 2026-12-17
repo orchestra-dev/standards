@@ -10,6 +10,7 @@ from ast import (
 )
 from dataclasses import replace
 from functools import partial
+from pathlib import PurePosixPath
 from typing import Final
 lazy from ast import expr
 lazy from collections.abc import Iterator
@@ -218,7 +219,7 @@ def judge(
             pass
 
 
-def findings(tree: Module, *, path: str) -> Iterator[Finding]:
+def findings(tree: Module, *, path: PurePosixPath) -> Iterator[Finding]:
     decorators = FrozenOrderedSet(
         decorator
         for node in walk(tree)
@@ -235,8 +236,8 @@ def findings(tree: Module, *, path: str) -> Iterator[Finding]:
     )
 
 
-def file_findings(text: str, *, path: str) -> Iterator[Finding]:
-    match parsed_module(text, filename=path):
+def file_findings(text: str, *, path: PurePosixPath) -> Iterator[Finding]:
+    match parsed_module(text, filename=path.as_posix()):
         case Ok(tree):
             yield from findings(tree, path=path)
         case _:

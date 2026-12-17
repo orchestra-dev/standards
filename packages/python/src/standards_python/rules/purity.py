@@ -18,6 +18,7 @@ from ast import (
     stmt,
     walk,
 )
+from pathlib import PurePosixPath
 from typing import Final, final
 lazy from collections.abc import Iterable, Iterator
 
@@ -144,7 +145,7 @@ EFFECT_TYPES: Final = FrozenOrderedSet((
 ))
 VALUE_STREAMS: Final = FrozenOrderedSet(("Generator", "Iterable", "Iterator"))
 PORT_BASES: Final = FrozenOrderedSet(("ABC", "Protocol"))
-PYPROJECT: Final = "pyproject.toml"
+PYPROJECT: Final = PurePosixPath("pyproject.toml")
 TOOLS: Final = FrozenList((module_name("tools"),))
 LAYER: Final = re.compile(r"[\w.]+")
 AWAIT_IN_THE_SHELL: Final = (
@@ -223,8 +224,8 @@ def trusted_modules(pyproject: Pyproject) -> FrozenList[ModuleName]:
 def product_paths(
     pyproject: Pyproject,
     *,
-    paths: Iterable[str],
-) -> Iterator[str]:
+    paths: Iterable[PurePosixPath],
+) -> Iterator[PurePosixPath]:
     if pyproject.name == TEST_SUPPORT:
         return iter(())
     return (path for path in paths if PYTHON_CODE.side(path) == "sources")
@@ -233,8 +234,8 @@ def product_paths(
 def shell_paths(
     pyproject: Pyproject,
     *,
-    paths: Iterable[str],
-) -> Iterator[str]:
+    paths: Iterable[PurePosixPath],
+) -> Iterator[PurePosixPath]:
     cores = core_modules(pyproject)
     containers = FrozenList(
         container
@@ -252,8 +253,8 @@ def shell_paths(
 def effect_paths(
     pyproject: Pyproject,
     *,
-    paths: Iterable[str],
-) -> OrderedSequence[str]:
+    paths: Iterable[PurePosixPath],
+) -> OrderedSequence[PurePosixPath]:
     sources = FrozenList(paths)
     shell = FrozenOrderedSet(shell_paths(pyproject, paths=sources))
     return FrozenList(
@@ -267,7 +268,9 @@ def effect_paths(
     )
 
 
-def in_shell(path: str, *, cores: OrderedSequence[ModuleName]) -> bool:
+def in_shell(
+    path: PurePosixPath, *, cores: OrderedSequence[ModuleName]
+) -> bool:
     return bool(cores) and not within(source(path).module, roots=cores)
 
 
@@ -364,7 +367,7 @@ def coverage(
 
 
 def imported_by(
-    entry: ModuleName, *, trees: OrderedMapping[str, Module]
+    entry: ModuleName, *, trees: OrderedMapping[PurePosixPath, Module]
 ) -> bool:
     return any(
         pure_import(
@@ -391,7 +394,7 @@ def declared_finding(entry: ModuleName, *, reason: str) -> Finding:
 def declared_findings(
     declared: OrderedSequence[ModuleName],
     *,
-    trees: OrderedMapping[str, Module],
+    trees: OrderedMapping[PurePosixPath, Module],
     cores: OrderedSequence[ModuleName],
     trusted: OrderedSequence[ModuleName],
 ) -> Iterator[Finding]:
@@ -566,12 +569,12 @@ NO_MODULES: Final = FrozenList[ModuleName]()
 
 
 def check(
-    trees: OrderedMapping[str, Module],
+    trees: OrderedMapping[PurePosixPath, Module],
     *,
     cores: OrderedSequence[ModuleName],
     trusted: OrderedSequence[ModuleName] = NO_MODULES,
     declared: OrderedSequence[ModuleName] = NO_MODULES,
-) -> FrozenOrderedDict[str, FrozenList[Finding]]:
+) -> FrozenOrderedDict[PurePosixPath, FrozenList[Finding]]:
     pure = FrozenList((*PURE_MODULES, *declared, *cores, *trusted))
     local_ports = FrozenOrderedSet(
         name for tree in trees.values() for name in ports(tree)
@@ -594,15 +597,15 @@ def check(
     ))
 
 
-def in_core(path: str, *, cores: OrderedSequence[ModuleName]) -> bool:
+def in_core(path: PurePosixPath, *, cores: OrderedSequence[ModuleName]) -> bool:
     return within(source(path).module, roots=cores)
 
 
 def core_paths(
     pyproject: Pyproject,
     *,
-    paths: Iterable[str],
-) -> Iterator[str]:
+    paths: Iterable[PurePosixPath],
+) -> Iterator[PurePosixPath]:
     cores = core_modules(pyproject)
     return (
         path
@@ -614,14 +617,14 @@ def core_paths(
 def run(
     pyproject: Pyproject,
     *,
-    sources: OrderedMapping[str, str],
+    sources: OrderedMapping[PurePosixPath, str],
     exceptions: Exceptions,
     trusted: OrderedSequence[ModuleName] = NO_MODULES,
 ) -> Outcome:
     cores = core_modules(pyproject)
     core = FrozenOrderedSet(core_paths(pyproject, paths=FrozenList(sources)))
     trees = FrozenOrderedDict(
-        (path, parse(text, filename=path))
+        (path, parse(text, filename=path.as_posix()))
         for path, text in sources.items()
         if path in core
     )

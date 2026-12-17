@@ -1,6 +1,6 @@
 from functools import reduce
 from json import dumps
-from pathlib import PurePosixPath
+from pathlib import PurePath, PurePosixPath
 from typing import Final, final
 lazy from collections.abc import Iterable
 
@@ -51,7 +51,7 @@ def with_ignore(rules: Ignores, entry: ExceptionEntry) -> Ignores:
 def ruff_config(
     entries: Iterable[ExceptionEntry],
     *,
-    shell: Iterable[str] = (),
+    shell: Iterable[PurePosixPath] = (),
     skipped: OrderedSet[str] = EVERY_RULE_APPLIES,
 ) -> str:
     companion = FrozenList(
@@ -59,7 +59,7 @@ def ruff_config(
     )
     ignored: Ignores = FrozenOrderedDict((
         *((glob, TEST_IGNORES) for glob in tests_of(PYTHON_CODE)),
-        *((path, EFFECTS) for path in shell),
+        *((path.as_posix(), EFFECTS) for path in shell),
         *(((ALL_FILES, companion),) if companion else ()),
     ))
     rules = reduce(
@@ -89,15 +89,13 @@ def selects(rule: str, *, name: str | None, code: str) -> bool:
 def ruff_stale(
     ran: RuffRun,
     *,
-    tracked: Iterable[str],
+    tracked: Iterable[PurePosixPath],
     exceptions: Exceptions,
 ) -> Steps[Outcome, Malformed]:
     found = yield from ran.report
-    scanned = FrozenOrderedSet(path.as_posix() for path in ran.scanned)
+    scanned = FrozenOrderedSet(ran.scanned)
     invalid = FrozenOrderedSet(
-        item.path.as_posix()
-        for item in found
-        if item.code in {None, "invalid-syntax"}
+        item.path for item in found if item.code in {None, "invalid-syntax"}
     )
     checked = FrozenList(path for path in scanned if path not in invalid)
     unchecked = FrozenList(
@@ -130,10 +128,10 @@ def ruff_stale(
 
 
 def basedpyright_config(
-    path: str,
+    path: PurePath,
     *,
     pyproject: Result[Pyproject, Malformed],
-    extra_paths: Iterable[str],
+    extra_paths: Iterable[PurePath],
 ) -> Result[str, Malformed]:
     match load_pyproject(pyproject, path=path):
         case Ok(project):
@@ -146,7 +144,9 @@ def basedpyright_config(
                 dumps(
                     settings
                     | FrozenOrderedDict.of({
-                        "extraPaths": FrozenList(extra_paths),
+                        "extraPaths": FrozenList(
+                            path.as_posix() for path in extra_paths
+                        ),
                     }),
                     default=dict,
                 ),

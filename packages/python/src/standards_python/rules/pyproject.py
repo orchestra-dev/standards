@@ -1,6 +1,6 @@
 from dataclasses import field
 from enum import Enum, auto
-from pathlib import PurePosixPath
+from pathlib import PurePath, PurePosixPath
 from typing import Final, Literal, final
 
 from checks.base.schema import FrozenJsonValue, Schema
@@ -171,16 +171,19 @@ COMPANION_RULES: Final = FrozenOrderedSet[str]((
 PYPROJECT: Final[Schema[Pyproject]] = Schema(name="Pyproject")
 
 
+PYPROJECT_FILE: Final = PurePosixPath("pyproject.toml")
+
+
 def load_pyproject(
     document: Result[Pyproject, Malformed] | None,
     *,
-    path: str = "pyproject.toml",
+    path: PurePath = PYPROJECT_FILE,
 ) -> Result[Pyproject, Malformed]:
     match document:
         case None:
             return Ok(Pyproject())
         case Err(error):
-            return Err(error.at(path))
+            return Err(error.at(path.as_posix()))
         case _:
             return document
 

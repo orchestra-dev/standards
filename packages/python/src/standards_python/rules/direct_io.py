@@ -14,6 +14,7 @@ from ast import (
     iter_child_nodes,
 )
 from dataclasses import replace
+from pathlib import PurePosixPath
 from typing import Final, final
 lazy from ast import expr
 lazy from collections.abc import Callable, Iterator
@@ -384,7 +385,7 @@ def scan_children(node: AST, *, scope: Scope) -> Iterator[Finding]:
         yield from scan(child, scope=scoped)
 
 
-def findings(tree: Module, *, path: str) -> Iterator[Finding]:
+def findings(tree: Module, *, path: PurePosixPath) -> Iterator[Finding]:
     return scan(
         tree,
         scope=Scope(
@@ -395,8 +396,8 @@ def findings(tree: Module, *, path: str) -> Iterator[Finding]:
     )
 
 
-def file_findings(text: str, *, path: str) -> Iterator[Finding]:
-    match parsed_module(text, filename=path):
+def file_findings(text: str, *, path: PurePosixPath) -> Iterator[Finding]:
+    match parsed_module(text, filename=path.as_posix()):
         case Ok(tree):
             yield from findings(tree, path=path)
         case _:

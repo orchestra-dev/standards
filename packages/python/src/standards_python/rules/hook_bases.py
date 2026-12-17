@@ -1,4 +1,5 @@
 from ast import AST, ClassDef, Import, ImportFrom, parse, walk
+from pathlib import PurePosixPath
 from typing import Final
 lazy from collections.abc import Iterator
 
@@ -37,8 +38,8 @@ def own_names(node: AST, *, package: str) -> Iterator[str]:
             pass
 
 
-def own_bases(path: str, *, text: str) -> OrderedSet[tuple[int, int]]:
-    tree = parse(text, filename=path)
+def own_bases(path: PurePosixPath, *, text: str) -> OrderedSet[tuple[int, int]]:
+    tree = parse(text, filename=path.as_posix())
     package = package_of(path)
     owned = FrozenOrderedSet(
         name for node in walk(tree) for name in own_names(node, package=package)
@@ -55,7 +56,7 @@ def own_bases(path: str, *, text: str) -> OrderedSet[tuple[int, int]]:
 def from_own_package(
     matched: OrderedSequence[ast_grep.Match],
     *,
-    sources: OrderedMapping[str, str],
+    sources: OrderedMapping[PurePosixPath, str],
 ) -> Iterator[ast_grep.Match]:
     hooked = FrozenOrderedSet(
         match.path for match in matched if match.rule == OWN_HOOK_BASE
@@ -63,7 +64,7 @@ def from_own_package(
     owned = FrozenOrderedDict(
         (
             path,
-            own_bases(path.as_posix(), text=sources.get(path.as_posix(), "")),
+            own_bases(path, text=sources.get(path, "")),
         )
         for path in hooked
     )
