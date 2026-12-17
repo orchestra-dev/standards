@@ -2,6 +2,7 @@ id: path-composition
 valid:
   - "target = root / 'config' / name"
   - "target = Path(root_text) / name"
+  - "target = root.joinpath(*segments)"
   - "root = Path(text)"
   - "root = Path()"
   - "root = pathlib.PureWindowsPath(text,)"

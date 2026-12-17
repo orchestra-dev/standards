@@ -2,7 +2,7 @@ id: path-composition
 language: python
 severity: error
 message: a pathlib constructor joins path segments
-note: "compose paths with `/`. Use `Path(text)` to convert a string at the boundary, then append each segment with `/`."
+note: "compose paths with `/`. Use `Path(text)` to convert a string at the boundary, then append each segment with `/`. For a runtime sequence of segments, use `base.joinpath(*segments)`."
 metadata:
   category: banned
   topic: types

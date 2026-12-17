@@ -3,7 +3,6 @@ from sys import platform
 
 lazy from std.collections import OrderedMapping
 
-from checks.base.values import joined_path
 from checks.plan.tools import CachePlatform, cache_parts
 
 
@@ -16,4 +15,4 @@ def cache_root(environment: OrderedMapping[str, str]) -> Path:
         if platform == "win32"
         else CachePlatform.POSIX,
     )
-    return joined_path(Path(), segments=parts)
+    return Path().joinpath(*parts)
