@@ -167,7 +167,7 @@ def grouped[K, V](pairs: OrderedSequence[tuple[K, V]]) -> Grouped[K, V]:
 @final
 @record
 class Workspace:
-    texts: FrozenOrderedDict[str, str]
+    texts: FrozenOrderedDict[PurePosixPath, str]
     symbols: FrozenOrderedDict[str, Symbol]
     references: FrozenOrderedDict[str, FrozenList[Reference]]
     definitions: Grouped[tuple[PurePosixPath, int], NamedSymbol]
@@ -189,7 +189,7 @@ class Workspace:
         )
 
     def called(self, reference: Reference, *, found: Symbol) -> bool:
-        lines = text(self.texts, path=reference.path.as_posix()).splitlines()
+        lines = text(self.texts, path=reference.path).splitlines()
         at = reference.occurrence.line
         start = reference.occurrence.column + len(found.name)
         return any(
@@ -270,7 +270,7 @@ def workspace(
     documents: OrderedSequence[Document],
     *,
     roots: OrderedMapping[str, str],
-    texts: OrderedMapping[str, str],
+    texts: OrderedMapping[PurePosixPath, str],
 ) -> Workspace:
     symbols = FrozenOrderedDict(
         (occurrence.symbol, found)
@@ -585,7 +585,7 @@ def run(
             for finding in found
             if not exceptions.covers(
                 finding.rule,
-                path=finding.path.as_posix(),
+                path=finding.path,
                 item=UNNAMED,
             )
         ),

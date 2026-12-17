@@ -43,7 +43,7 @@ LIBRARY: Final = "a/src/lib.rs"
 APP: Final = "b/src/main.rs"
 ROOTS: Final = FrozenOrderedDict.of({"a": "a", "b": "b"})
 TEXTS: Final = FrozenOrderedDict.of({
-    APP: (
+    PurePosixPath(APP): (
         "let w = a::Wrap (4);\nlet tt: a::Tuple = x;\n"
         "let p = b::Tuple(1);\nlet q = a::Tuple(2);\n"
     ),
@@ -227,8 +227,13 @@ def test_findings_say_how_each_item_is_used(rule: str, said: str) -> None:
     assert f"an `{rule}` exception with its reason" in message
 
 
-@pytest.mark.parametrize(("root", "path"), FrozenList((("a", "a"), ("", "."))))
-def test_findings_report_an_unread_rustdoc_format(root: str, path: str) -> None:
+@pytest.mark.parametrize(
+    ("root", "path"),
+    FrozenList((("a", PurePosixPath("a")), ("", PurePosixPath()))),
+)
+def test_findings_report_an_unread_rustdoc_format(
+    root: str, path: PurePosixPath
+) -> None:
     space = workspace(DOCUMENTS, roots=ROOTS, texts=TEXTS)
     (found,) = findings(
         space,
@@ -236,7 +241,7 @@ def test_findings_report_an_unread_rustdoc_format(root: str, path: str) -> None:
             Library(package="a", root=root, items=UnreadDocument(version=99)),
         ),
     )
-    assert (found.path.as_posix(), found.line, found.rule) == (
+    assert (found.path, found.line, found.rule) == (
         path,
         0,
         "unused-public",

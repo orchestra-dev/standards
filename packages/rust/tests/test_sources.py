@@ -1,4 +1,5 @@
 from enum import Enum
+from pathlib import PurePosixPath
 lazy from collections.abc import Iterator
 
 import pytest
@@ -35,9 +36,12 @@ class SourceKind(Enum):
 
 @pytest.mark.parametrize(
     ("file", "expected"),
-    FrozenList((("a.rs", SourceKind.RUST), ("a.py", SourceKind.OTHER))),
+    FrozenList((
+        (PurePosixPath("a.rs"), SourceKind.RUST),
+        (PurePosixPath("a.py"), SourceKind.OTHER),
+    )),
 )
-def test_is_source(file: str, *, expected: SourceKind) -> None:
+def test_is_source(file: PurePosixPath, *, expected: SourceKind) -> None:
     assert is_source(drift.RUST, file=file) is (expected is SourceKind.RUST)
 
 

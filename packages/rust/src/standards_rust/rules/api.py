@@ -8,7 +8,7 @@ from checks.base.exceptions import RuleId
 from checks.base.guidance import Guided, Reach, Topic
 from checks.base.items import UNNAMED
 from checks.base.stale import reported, stale_exceptions
-from checks.base.values import Outcome, posix
+from checks.base.values import Outcome
 from std.collections import (
     FrozenList,
     FrozenOrderedDict,
@@ -149,10 +149,10 @@ def documents(
     metadata: CargoMetadata,
     *,
     packages: Iterable[str],
-) -> OrderedSequence[str]:
+) -> OrderedSequence[PurePosixPath]:
     if metadata.target_directory is None:
         return FrozenList()
-    folder = f"{posix(metadata.target_directory)}/doc"
+    folder = metadata.target_directory / "doc"
     selected = FrozenOrderedSet(packages)
     targets = (
         target
@@ -161,7 +161,7 @@ def documents(
         for target in package.targets
     )
     return FrozenList(
-        f"{folder}/{target.name.replace('-', '_')}.json"
+        folder / f"{target.name.replace('-', '_')}.json"
         for target in targets
         if target.name is not None and is_library(target)
     )
@@ -221,7 +221,7 @@ def run(
             )
             if not exceptions.covers(
                 finding.rule,
-                path=finding.path.as_posix(),
+                path=finding.path,
                 item=UNNAMED,
             )
         ),

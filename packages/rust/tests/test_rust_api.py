@@ -1,4 +1,5 @@
 from json import dumps
+from pathlib import PurePosixPath
 from typing import Final
 lazy from collections.abc import Iterable
 
@@ -238,7 +239,7 @@ def test_documents_for_the_named_library_packages() -> None:
     assert documents(
         read_metadata(METADATA),
         packages=("demo-core", "io", "app"),
-    ) == (DOC, "C:/work/target/doc/io.json")
+    ) == (PurePosixPath(DOC), PurePosixPath("C:/work/target/doc/io.json"))
 
 
 def test_data_only_api_passes() -> None:

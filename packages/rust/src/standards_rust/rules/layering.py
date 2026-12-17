@@ -1,4 +1,5 @@
 from dataclasses import field
+from pathlib import PurePosixPath
 from typing import Final, assert_never, final
 lazy from collections.abc import Iterable, Iterator
 
@@ -29,12 +30,13 @@ CORELESS: Final = (
 )
 
 
-def issue(root: str, *, package: CargoPackage, problem: str) -> str:
-    return f"{relative(package.manifest, root=root)}: {problem}"
+def issue(root: PurePosixPath, *, package: CargoPackage, problem: str) -> str:
+    manifest = relative(package.manifest, root=root)
+    return f"{manifest}: {problem}"
 
 
 def layer_issues(
-    root: str,
+    root: PurePosixPath,
     *,
     packages: Iterable[CargoPackage],
 ) -> Iterator[str]:
@@ -46,7 +48,7 @@ def layer_issues(
 
 
 def coreless_issues(
-    root: str,
+    root: PurePosixPath,
     *,
     packages: Iterable[CargoPackage],
 ) -> Iterator[str]:

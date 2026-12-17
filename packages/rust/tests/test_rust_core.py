@@ -1,4 +1,5 @@
 from json import dumps
+from pathlib import PurePosixPath
 from typing import Final
 lazy from collections.abc import Iterable
 
@@ -111,13 +112,13 @@ def core(
     *,
     completed: RunCompletion = RunCompletion.INCOMPLETE,
 ) -> Outcome:
-    paths = FrozenList(files)
+    paths = FrozenList(map(PurePosixPath, files))
     metadata = read_metadata(texts.get("m.json"))
     found = libraries(metadata)
     sources = FrozenOrderedDict.of({
-        path: texts.get(path, "")
+        path: texts.get(path.as_posix(), "")
         for path in sources_of(found, files=paths)
-        if path in texts
+        if path.as_posix() in texts
     })
     ran = core_run(metadata, texts.get("d.jsonl"), completed=completed)
     return ok(
@@ -155,7 +156,10 @@ def checked(
 
 def test_the_core_sources_are_the_core_files_the_metadata_names() -> None:
     found = libraries(read_metadata(METADATA))
-    assert sources_of(found, files=FILES) == (CORE_ROOT, "core/src/a.rs")
+    assert sources_of(found, files=map(PurePosixPath, FILES)) == (
+        PurePosixPath(CORE_ROOT),
+        PurePosixPath("core/src/a.rs"),
+    )
 
 
 def test_a_clean_core_passes() -> None:

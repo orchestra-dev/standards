@@ -4,7 +4,7 @@ from typing import Final, final
 lazy from collections.abc import Iterable, Iterator
 
 from checks.base.stale import STALE
-from checks.base.values import DRIVE, Finding, Passed, Verdict, normalized
+from checks.base.values import DRIVE, Finding, Passed, Verdict
 from std.collections import (
     FrozenList,
     FrozenOrderedDict,
@@ -50,11 +50,11 @@ class Evidence:
 
 
 def owners(
-    paths: Iterable[str],
+    paths: Iterable[PurePosixPath],
     *,
-    root: str,
+    root: PurePosixPath,
     packages: OrderedSequence[Package],
-) -> OrderedMapping[str, str] | None:
+) -> OrderedMapping[PurePosixPath, str] | None:
     inside = FrozenOrderedDict(
         (path, relative(path, root=root)) for path in paths
     )
@@ -70,11 +70,10 @@ def owners(
     )
 
 
-def outside(path: str) -> bool:
+def outside(path: PurePosixPath) -> bool:
+    parent = len(path.parts) > 1 and path.parts[0] == ".."
     return (
-        PurePosixPath(path).is_absolute()
-        or path.startswith("../")
-        or DRIVE.match(path) is not None
+        path.is_absolute() or parent or DRIVE.match(path.as_posix()) is not None
     )
 
 
@@ -82,11 +81,10 @@ def built_packages(
     records: Iterable[Artifact | CompilerMessage],
     *,
     packages: Iterable[Package],
-    root: str,
+    root: PurePosixPath,
 ) -> OrderedSet[str]:
     manifests = FrozenOrderedDict(
-        ((package.path / "Cargo.toml").as_posix(), package.name)
-        for package in packages
+        (package.path / "Cargo.toml", package.name) for package in packages
     )
     return FrozenOrderedSet(
         name
@@ -99,20 +97,22 @@ def built_packages(
 
 def failed_targets(
     records: Iterable[Artifact | CompilerMessage],
-) -> Iterator[str]:
+) -> Iterator[PurePosixPath]:
     return (
-        str(record.target.src_path)
+        record.target.src_path
         for record in records
         if isinstance(record, CompilerMessage) and record.message.level == ERROR
     )
 
 
-def found_paths(findings: OrderedSequence[Finding]) -> Iterator[str] | None:
+def found_paths(
+    findings: OrderedSequence[Finding],
+) -> Iterator[PurePosixPath] | None:
     if any(
         finding.rule == STALE or finding.path is None for finding in findings
     ):
         return None
-    return (finding.path.as_posix() for finding in findings if finding.path)
+    return (finding.path for finding in findings if finding.path is not None)
 
 
 def binary_package(binary: str) -> str:
@@ -147,7 +147,7 @@ def unbuilt(
     records: Iterable[Artifact | CompilerMessage],
     *,
     packages: OrderedSequence[Package],
-    root: str,
+    root: PurePosixPath,
 ) -> OrderedSet[str]:
     built = built_packages(records, packages=packages, root=root)
     return FrozenOrderedSet(
@@ -161,7 +161,7 @@ def analysed(
     *,
     evidence: Evidence,
     packages: OrderedSequence[Package],
-    root: str,
+    root: PurePosixPath,
 ) -> Steps[FrozenOrderedSet[str] | None, Malformed]:
     records = yield from cargo_records(evidence.built, records=evidence.records)
     findings = evidence.findings if check in ANALYSES else FrozenList()
@@ -183,9 +183,9 @@ def analysed(
 
 
 def owning(
-    paths: Iterable[str],
+    paths: Iterable[PurePosixPath],
     *,
-    root: str,
+    root: PurePosixPath,
     packages: OrderedSequence[Package],
 ) -> FrozenOrderedSet[str] | None:
     named = owners(paths, root=root, packages=packages)
@@ -196,7 +196,7 @@ def found_in(
     findings: OrderedSequence[Finding],
     *,
     packages: OrderedSequence[Package],
-    root: str,
+    root: PurePosixPath,
 ) -> FrozenOrderedSet[str] | None:
     paths = found_paths(findings)
     return (
@@ -225,14 +225,14 @@ def failed_among(
     *,
     evidence: Evidence,
     packages: OrderedSequence[Package],
-    root: str,
+    root: PurePosixPath,
 ) -> Result[FrozenOrderedSet[str] | None, Malformed]:
     if check in TESTS:
         return Ok(tests_failed(evidence.tests, packages=packages))
     found = evidence.findings
     if check in FOUND_WHERE_OWNED:
         return Ok(
-            found_in(found, packages=packages, root=normalized(root))
+            found_in(found, packages=packages, root=root)
             if found is not None
             else None,
         )
@@ -241,7 +241,7 @@ def failed_among(
             check,
             evidence=evidence,
             packages=packages,
-            root=normalized(root),
+            root=root,
         )
         if check in ANALYSES | REACHED_ONLY_WHERE_BUILT
         else Ok(None)

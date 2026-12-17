@@ -62,7 +62,7 @@ unix = { path = "../unix" }
 
 
 def packaged(tmp_path: Path, **environment: str) -> MetadataPayload:
-    found = described(str(tmp_path), environment=environment)
+    found = described(tmp_path, environment=environment)
     assert found is not None
     return ok(found)
 
@@ -76,23 +76,23 @@ def by_name(found: MetadataPayload) -> FrozenOrderedDict[str, PackagePayload]:
 def test_a_folder_without_a_manifest_is_described_by_nothing(
     tmp_path: Path,
 ) -> None:
-    assert described(str(tmp_path), environment=EMPTY_MAPPING) is None
+    assert described(tmp_path, environment=EMPTY_MAPPING) is None
 
 
 def test_an_unreadable_manifest_is_malformed(tmp_path: Path) -> None:
     write(tmp_path, files=FrozenOrderedDict.of({"Cargo.toml": "not toml ["}))
-    assert isinstance(described(str(tmp_path), environment=EMPTY_MAPPING), Err)
+    assert isinstance(described(tmp_path, environment=EMPTY_MAPPING), Err)
     write(
         tmp_path,
         files=FrozenOrderedDict.of({
             "Cargo.toml": "[package]\nversion = '1'\n"
         }),
     )
-    found = described(str(tmp_path), environment=EMPTY_MAPPING)
+    found = described(tmp_path, environment=EMPTY_MAPPING)
     assert isinstance(found, Err)
     assert "names no package" in found.error.message
     _ = (tmp_path / "Cargo.toml").write_bytes(b"[package]\n\xff")
-    corrupt = described(str(tmp_path), environment=EMPTY_MAPPING)
+    corrupt = described(tmp_path, environment=EMPTY_MAPPING)
     assert isinstance(corrupt, Err)
     assert f"{tmp_path / 'Cargo.toml'} is not UTF-8" in corrupt.error.message
     assert "at byte 10" in corrupt.error.message

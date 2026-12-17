@@ -136,14 +136,18 @@ def test_rendered_messages_skip_tallies_and_repeats() -> None:
 def test_a_clippy_finding_names_the_rule_path_and_line() -> None:
     message = diagnostic("used `unwrap()`")
     inside = PrimarySpan(file_name=MAIN, line_start=3)
-    assert clippy_finding(message, span=inside, root=ROOT) == Finding(
+    assert clippy_finding(
+        message, span=inside, root=PurePosixPath(ROOT)
+    ) == Finding(
         rule="rule",
         message="used `unwrap()`",
         path=PurePosixPath("app/src/main.rs"),
         line=3,
     )
     bare = Diagnostic(message="unused", level="warning")
-    assert clippy_finding(bare, span=inside, root=ROOT) == Finding(
+    assert clippy_finding(
+        bare, span=inside, root=PurePosixPath(ROOT)
+    ) == Finding(
         rule="rustc",
         message="unused",
         path=PurePosixPath("app/src/main.rs"),
@@ -155,7 +159,9 @@ def test_a_clippy_finding_outside_the_project_names_no_path() -> None:
     message = diagnostic("missing")
     for file in ("/elsewhere/Cargo.toml", "../other/src/lib.rs"):
         outside = PrimarySpan(file_name=file, line_start=1)
-        assert clippy_finding(message, span=outside, root=ROOT) == Finding(
+        assert clippy_finding(
+            message, span=outside, root=PurePosixPath(ROOT)
+        ) == Finding(
             rule="rule",
             message="missing",
         )
@@ -171,7 +177,7 @@ def test_clippy_findings_keep_reported_levels_with_a_primary_span() -> None:
         record("nowhere", spans=(span(variant=SecondarySpan),)),
         record("aborting due to 1 previous error"),
     )
-    assert clippy_findings(ROOT, messages=found) == FrozenList((
+    assert clippy_findings(PurePosixPath(ROOT), messages=found) == FrozenList((
         Finding(
             rule="clippy::unwrap_used",
             message="used `unwrap()`",
