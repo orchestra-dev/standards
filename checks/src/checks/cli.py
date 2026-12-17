@@ -159,10 +159,11 @@ def started_run(
     shell: Shell,
     pins: Pins,
 ) -> Run:
+    project: Path = shell.folder / part.path
     return Run(
         package=found,
         selection=selection,
-        project=(shell.folder / part.path).resolve(),
+        project=project.resolve(),
         home=str(shell.home),
         pins=pins,
         logs=logs_in(shell.root, name=logs_name(part)),
@@ -292,7 +293,7 @@ def fixed(shell: Shell, *, given: OrderedSequence[str]) -> int:
 
 
 def read_parts(shell: Shell) -> Parts | None:
-    path = shell.folder / CHECKS_TOML
+    path: Path = shell.folder / CHECKS_TOML
     text = path.read_text(encoding="utf-8") if path.is_file() else None
     found = checks.plan.parts.load(
         decode_parts(text) if text is not None else None,

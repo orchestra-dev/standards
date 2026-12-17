@@ -130,8 +130,10 @@ def historical_project(worktree: Path, *, project: Path, source: Path) -> Path:
     checkout = repository(source)
     match current, checkout:
         case Ok(current_repo), Ok(checkout_repo):
-            root = top(current_repo).resolve()
-            if top(checkout_repo).resolve() == root:
+            repository_root: Path = top(current_repo)
+            root = repository_root.resolve()
+            checkout_root: Path = top(checkout_repo)
+            if checkout_root.resolve() == root:
                 return worktree / source.relative_to(root) / "checks"
         case _:
             pass

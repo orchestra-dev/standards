@@ -140,7 +140,7 @@ def applied(context: Context, *, check: str, judge: Judge) -> Outcome | Verdict:
         case found:
             outcome = found.value
     for path, text in outcome.writes.items():
-        target = context.project / path
+        target: Path = context.project / path
         target.parent.mkdir(parents=True, exist_ok=True)
         _ = target.write_bytes(text.encode())
     return outcome

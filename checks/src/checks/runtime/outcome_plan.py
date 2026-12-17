@@ -1,3 +1,5 @@
+from pathlib import Path
+
 from std.result import Err, Ok
 
 from checks.runtime.git import git, repository, resolved, top
@@ -5,18 +7,19 @@ lazy from checks.runtime.shell import Shell
 
 
 def clean_commit(shell: Shell, *, commit: str) -> bool:
-    directory = shell.folder
+    directory: Path = shell.folder
     match repository(directory):
         case Err():
             return False
-        case Ok(repo) if (
-            repo.is_bare
-            or directory.resolve() != top(repo).resolve()
-            or commit != resolved(directory, revision="HEAD")
-        ):
-            return False
-        case _:
-            pass
+        case Ok(repo):
+            if repo.is_bare:
+                return False
+            root: Path = top(repo)
+            if (
+                directory.resolve() != root.resolve()
+                or commit != resolved(directory, revision="HEAD")
+            ):
+                return False
     status = git(
         shell.environment,
         "-c",
