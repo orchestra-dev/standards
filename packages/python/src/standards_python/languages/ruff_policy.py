@@ -196,9 +196,7 @@ def pickle_references(
 ) -> OrderedSet[Point]:
     if not positions:
         return FrozenOrderedSet()
-    match catching(MissingTypeStubsError)(indexed)(
-        tree, path.as_posix(), root=root
-    ):
+    match catching(MissingTypeStubsError)(indexed)(tree, path, root=root):
         case Ok(resolved):
             pass
         case _:
@@ -292,7 +290,7 @@ def excluded_booleans(
     if not candidates:
         return
     match catching(MissingTypeStubsError)(indexed)(
-        source.tree, source.path.as_posix(), root=source.root
+        source.tree, source.path, root=source.root
     ):
         case Ok(kinds):
             pass
@@ -365,7 +363,7 @@ def scoped_findings(
         return policy_findings(
             found,
             policy=policy,
-            root=Path(context.project),
+            root=context.project,
             sources=sources,
             probe=probe,
         )

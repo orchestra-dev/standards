@@ -40,12 +40,12 @@ def generated(tmp_path: Path) -> str:
         }),
     )
     found = skills.taught(
-        str(tmp_path),
+        tmp_path,
         standards=str(tmp_path),
         loaders=FrozenOrderedDict.of({
             "python": partial(loaded, replace(LANGUAGE, formatter=None)),
         }),
-        exceptions=ok(exceptions_at(str(tmp_path))),
+        exceptions=ok(exceptions_at(tmp_path)),
         paths=FrozenList(),
     )
     wanted = ok(skills.wanted(found, context=context(tmp_path)))

@@ -252,12 +252,12 @@ PREFIX: Final = (
 def test_collection_return_contract(
     tmp_path: Path, text: str, expected: str
 ) -> None:
-    def indexed(tree: Module, path: str) -> SymbolKinds:
+    def indexed(tree: Module, path: PurePosixPath) -> SymbolKinds:
         return symbol_kinds(tree, file=tmp_path / path, root=tmp_path)
 
     outcome = run(
         tmp_path,
-        sources=FrozenOrderedDict.of({"app.py": PREFIX + text}),
+        sources=FrozenOrderedDict.of({PurePosixPath("app.py"): PREFIX + text}),
         exceptions=load(None),
         index=indexed,
     )
@@ -276,7 +276,7 @@ def test_collection_return_contract(
 def test_an_accumulator_report_replaces_only_its_overlapping_loop(
     tmp_path: Path,
 ) -> None:
-    def indexed(tree: Module, path: str) -> SymbolKinds:
+    def indexed(tree: Module, path: PurePosixPath) -> SymbolKinds:
         return symbol_kinds(tree, file=tmp_path / path, root=tmp_path)
 
     path = "app.py"
@@ -308,6 +308,8 @@ def test_an_accumulator_report_replaces_only_its_overlapping_loop(
         for line in (6, 13)
     )
     retained = without_duplicate_loop_findings(
-        hits, sources=FrozenOrderedDict.of({path: text}), index=indexed
+        hits,
+        sources=FrozenOrderedDict.of({PurePosixPath(path): text}),
+        index=indexed,
     )
     assert FrozenList(item.line for item in retained) == (13,)

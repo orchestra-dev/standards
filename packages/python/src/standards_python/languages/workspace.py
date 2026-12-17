@@ -54,17 +54,17 @@ DECLARED_CORE: Final = (
 UV_SOURCES: Final = setting_path("tool", "uv", "sources")
 
 
-def workspace(context: Context) -> str:
+def workspace(context: Context) -> Path:
     found = invoked(context, argv=("uv", "workspace", "dir"))
     root = found.stdout.decode().strip()
-    return root if found.status == 0 and root else context.project
+    return Path(root) if found.status == 0 and root else context.project
 
 
 def lock_of(context: Context) -> Path:
     own = Path(context.project, LOCK)
     if run(regular(own), core_limit=1).value:
         return own
-    return Path(workspace(context), LOCK)
+    return workspace(context) / LOCK
 
 
 @do
@@ -73,13 +73,13 @@ def member_manifests(
 ) -> Steps[FrozenOrderedDict[Path, Pyproject], Malformed]:
     found = invoked(context, argv=("uv", "workspace", "list", "--paths"))
     listed = found.stdout.decode().splitlines() if found.status == 0 else ()
-    top = run(canonical(Path(workspace(context))), core_limit=1).value
-    shared = yield from pyproject_loaded(top.as_posix())
+    top = run(canonical(workspace(context)), core_limit=1).value
+    shared = yield from pyproject_loaded(top)
 
     def inherited_member(
-        path: str,
+        path: Path,
     ) -> Result[tuple[Path, Pyproject], Malformed]:
-        place = run(canonical(Path(path)), core_limit=1).value
+        place = run(canonical(path), core_limit=1).value
 
         def manifest(declared: Pyproject) -> tuple[Path, Pyproject]:
             return place, inherited(
@@ -91,30 +91,34 @@ def member_manifests(
         return pyproject_loaded(path) >> manifest
 
     loaded = yield from collected(
-        inherited_member(path) for path in listed if path
+        inherited_member(Path(line)) for line in listed if line
     )
     return FrozenOrderedDict(loaded)
 
 
 def workspace_members(
     context: Context,
-) -> Result[FrozenOrderedDict[str, str], Malformed]:
+) -> Result[FrozenOrderedDict[str, PurePosixPath], Malformed]:
     def named(
         loaded: OrderedMapping[Path, Pyproject],
-    ) -> Iterator[tuple[str, str]]:
+    ) -> Iterator[tuple[str, PurePosixPath]]:
         return (
-            (declared.name, place.as_posix())
+            (declared.name, PurePosixPath(place))
             for place, declared in loaded.items()
         )
 
-    return member_manifests(context) >> named >> FrozenOrderedDict[str, str]
+    return (
+        member_manifests(context)
+        >> named
+        >> FrozenOrderedDict[str, PurePosixPath]
+    )
 
 
 def shared_root(context: Context) -> Path | None:
-    top = run(canonical(Path(workspace(context))), core_limit=1).value
+    top = run(canonical(workspace(context)), core_limit=1).value
     return (
         None
-        if top == run(canonical(Path(context.project)), core_limit=1).value
+        if top == run(canonical(context.project), core_limit=1).value
         else top
     )
 
@@ -130,12 +134,12 @@ def sourced_pyproject(context: Context) -> Result[Pyproject, Malformed]:
             folder = PurePosixPath(
                 relpath(
                     top,
-                    run(canonical(Path(context.project)), core_limit=1).value,
+                    run(canonical(context.project), core_limit=1).value,
                 )
             )
             return inherited(declared, root=shared, folder=folder)
 
-        return pyproject_loaded(top.as_posix()) >> resolved
+        return pyproject_loaded(top) >> resolved
 
     return own >> merged
 
@@ -147,7 +151,7 @@ def dependencies(context: Context) -> Steps[FrozenList[Path], Malformed]:
     members = (
         (yield from workspace_members(context))
         if workspace_sourced(own)
-        else FrozenOrderedDict[str, str]()
+        else FrozenOrderedDict[str, PurePosixPath]()
     )
     return FrozenList(
         Path(root, found) for found in dependency_roots(own, members=members)
@@ -203,7 +207,7 @@ def git_pyproject(
         (
             found
             for database in databases
-            if (found := shown(str(database), revision=pin.commit, path=path))
+            if (found := shown(database, revision=pin.commit, path=path))
             is not None
         ),
         None,
@@ -217,7 +221,7 @@ def git_pyproject(
                 ),
             ),
         )
-    return load_pyproject(decode_pyproject(text.decode()), path=pin.name)
+    return load_pyproject(decode_pyproject(text.decode()), path=path)
 
 
 @do
@@ -227,9 +231,7 @@ def trusted_cores(
     found = yield from dependencies(context)
     pins = yield from git_pins(context)
     cache = uv_cache(context) if pins else ""
-    local = FrozenList(
-        pyproject_loaded(dependency.as_posix()) for dependency in found
-    )
+    local = FrozenList(pyproject_loaded(dependency) for dependency in found)
     databases = (
         run(
             sorted_paths(partial(Path(cache).glob, GIT_DATABASES)),
@@ -253,7 +255,7 @@ def trusted_cores(
 def pure(
     context: Context,
     *,
-    files: Iterable[str],
+    files: Iterable[PurePosixPath],
 ) -> Steps[Outcome, Malformed]:
     root = context.project
     declared = yield from pyproject_loaded(root)
@@ -276,7 +278,7 @@ def shared_sources(context: Context) -> Iterator[Config]:
             pass
         case _:
             return iter(())
-    root = run(canonical(Path(found_snapshot.root)), core_limit=1).value
+    root = run(canonical(found_snapshot.root), core_limit=1).value
     shared = repo_path(Path(shared_top, PYPROJECT), root=root)
     return (
         Config(file=At(path=found), under=UV_SOURCES)
@@ -294,7 +296,7 @@ def trusted_sources(context: Context) -> FrozenList[Config]:
             pass
         case _:
             return FrozenList()
-    root = run(canonical(Path(found_snapshot.root)), core_limit=1).value
+    root = run(canonical(found_snapshot.root), core_limit=1).value
     lock = repo_path(lock_of(context), root=root)
     return FrozenList((
         *shared_sources(context),

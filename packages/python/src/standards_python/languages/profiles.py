@@ -88,17 +88,16 @@ def teaching(
     )
 
 
-def core_settings(root: str, /, *, part: str) -> CoreSettings | None:
-    folder = PurePosixPath(part)
-    source = folder / PYPROJECT
-    path = Path(root, source)
+def core_settings(root: Path, /, *, part: PurePosixPath) -> CoreSettings | None:
+    source = part / PYPROJECT
+    path = root / source
     contents = raised(run(read_regular(path), core_limit=1))
     if contents is None:
         return None
     match decode_pyproject(contents.decode()):
         case Ok(found) if modules := core_modules(found):
             return CoreSettings(
-                part=folder,
+                part=part,
                 source=source,
                 modules=FrozenList(FrozenOrderedSet(modules)),
                 pure=found.tools.pure,

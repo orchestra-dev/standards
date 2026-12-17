@@ -76,7 +76,7 @@ from datetime import date, datetime, time, timedelta
 from decimal import Decimal
 from enum import IntEnum
 from fractions import Fraction
-from pathlib import Path, PurePath
+from pathlib import Path, PurePath, PurePosixPath
 from typing import ClassVar as Metadata, Never, NewType, TypeAlias, TypeVar
 
 Legacy = TypeVar("Legacy")
@@ -212,7 +212,9 @@ from model import freeze as exported
 class Row:
     held: object
 """)
-    result = symbol_rules_judged(context(tmp_path), files=("app.py",))
+    result = symbol_rules_judged(
+        context(tmp_path), files=(PurePosixPath("app.py"),)
+    )
     assert isinstance(result, Ok)
     (finding,) = result.value.findings
     assert finding.rule == "record-field-value-type"

@@ -58,13 +58,13 @@ def definition() -> Definition:
 @pytest.mark.parametrize(
     "path",
     FrozenList((
-        "mutants/src/app.py.changes",
-        "mutants/src/app.py.meta",
+        PurePosixPath("mutants/src/app.py.changes"),
+        PurePosixPath("mutants/src/app.py.meta"),
         MUTMUT_VERSION,
     )),
 )
 def test_mutation_work_rejects_invalid_utf8_artifacts(
-    tmp_path: Path, *, path: str
+    tmp_path: Path, *, path: PurePosixPath
 ) -> None:
     artifact = tmp_path / path
     artifact.parent.mkdir(parents=True)
@@ -74,7 +74,7 @@ def test_mutation_work_rejects_invalid_utf8_artifacts(
         pytest.fail("malformed mutation inputs must stop planning")
 
     found = mutation_work(
-        str(tmp_path),
+        tmp_path,
         definitions=(definition(),),
         plan_mutations=unexpected,
         coverage=CoverageMembership(),
@@ -147,7 +147,7 @@ def test_work_selects_protocol_string_mutants_without_kept_fates(
     ))
     work = ok(
         mutation_work(
-            str(tmp_path),
+            tmp_path,
             definitions=(definition(),),
             plan_mutations=planned,
             coverage=(
@@ -159,9 +159,10 @@ def test_work_selects_protocol_string_mutants_without_kept_fates(
     )
     assert work.selected == (stale,)
     found = reused(
-        ok(module_metadata(str(tmp_path), modules=("src/app.py",))), work=work
+        ok(module_metadata(tmp_path, modules=(PurePosixPath("src/app.py"),))),
+        work=work,
     )
-    loaded = found.get("mutants/src/app.py.meta")
+    loaded = found.get(PurePosixPath("mutants/src/app.py.meta"))
     assert loaded is not None
     assert ok(loaded).exit_code_by_key == FrozenOrderedDict((
         (survived, 0),
@@ -170,7 +171,7 @@ def test_work_selects_protocol_string_mutants_without_kept_fates(
     ))
     ran = MutmutRun(
         metadata=FrozenOrderedDict.of({
-            "mutants/src/app.py.meta": Ok(
+            PurePosixPath("mutants/src/app.py.meta"): Ok(
                 MutmutMetadata(
                     exit_code_by_key=FrozenOrderedDict.of({
                         survived: 0,
@@ -221,7 +222,9 @@ def test_observations_keep_confirmed_fates_and_leave_unknown_results_unrecorded(
             f"killers/{killer_filename(killed)}": node,
         }),
     )
-    metadata = ok(module_metadata(str(tmp_path), modules=("src/app.py",)))
+    metadata = ok(
+        module_metadata(tmp_path, modules=(PurePosixPath("src/app.py"),))
+    )
     ran = MutmutRun(metadata=FrozenOrderedDict.of(metadata))
     assert mutation_observations(
         ran,
@@ -308,9 +311,9 @@ def test_filtered_mutants_run_no_test_and_type_kills_count_as_kills(
         path=PurePosixPath("mutants/src/app.py"),
         line=5,
     )
-    assert generated_sources(str(tmp_path)) == ("mutants/src/app.py",)
+    assert generated_sources(tmp_path) == (PurePosixPath("mutants/src/app.py"),)
     assert ok(
-        filter_generated(str(tmp_path), findings=(rejection,))
+        filter_generated(tmp_path, findings=(rejection,))
     ) == MutantFilterCounts(killed_by_types=1, same_bytecode=1, remaining=1)
     stored = meta.read_text(encoding="utf-8")
     assert "hash_by_function_name" in stored
@@ -326,14 +329,16 @@ def test_filtered_mutants_run_no_test_and_type_kills_count_as_kills(
 
     work = ok(
         mutation_work(
-            str(tmp_path),
+            tmp_path,
             definitions=(definition(),),
             plan_mutations=empty_plan,
             coverage=CoverageMembership(),
         )
     )
     assert work.selected == (kept,)
-    metadata = ok(module_metadata(str(tmp_path), modules=("src/app.py",)))
+    metadata = ok(
+        module_metadata(tmp_path, modules=(PurePosixPath("src/app.py"),))
+    )
     scores = ok(
         judge_mutmut(
             MutmutRun(metadata=FrozenOrderedDict.of(metadata)),

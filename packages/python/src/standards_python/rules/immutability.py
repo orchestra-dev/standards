@@ -24,6 +24,7 @@ from ast import (
     walk,
 )
 from itertools import compress
+from pathlib import PurePosixPath
 from typing import Final
 lazy from collections.abc import Iterator
 
@@ -334,7 +335,7 @@ def findings(tree: Module, *, kinds: SymbolKinds) -> FrozenList[Finding]:
 
 
 def run(
-    sources: OrderedMapping[str, str],
+    sources: OrderedMapping[PurePosixPath, str],
     *,
     exceptions: Exceptions,
     index: IndexSymbols,
@@ -342,6 +343,6 @@ def run(
     found = FrozenOrderedDict(
         (path, findings(tree, kinds=index(tree, path)))
         for path, text in sources.items()
-        for tree in (parse(text, filename=path),)
+        for tree in (parse(text, filename=path.as_posix()),)
     )
     return completed("immutability", found=found, exceptions=exceptions)

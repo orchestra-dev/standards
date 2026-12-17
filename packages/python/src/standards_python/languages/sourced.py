@@ -1,6 +1,6 @@
 from dataclasses import replace
 from functools import partial
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import Final, Protocol
 lazy from ast import Module
 
@@ -15,7 +15,11 @@ from checks.languages.judging import (
 )
 from librarian.shell.infrastructure.python_sources import MissingTypeStubsError
 from librarian.shell.python_symbols import symbol_kinds
-from std.collections import FrozenList, OrderedMapping, OrderedSequence
+from std.collections import (
+    FrozenList,
+    OrderedMapping,
+    OrderedSequence,
+)
 from std.result import Result, Steps, catching, do, value
 lazy from checks.base.values import Verdict
 lazy from checks.plan.declaration import Context
@@ -30,9 +34,9 @@ from standards_python.rules.pyproject import (
     skipped_rules,
 )
 
-PYPROJECT: Final = "pyproject.toml"
+PYPROJECT: Final = PurePosixPath("pyproject.toml")
 
-type Sources = OrderedMapping[str, str]
+type Sources = OrderedMapping[PurePosixPath, str]
 
 
 class SourceJudge(Protocol):
@@ -41,7 +45,7 @@ class SourceJudge(Protocol):
         context: Context,
         /,
         *,
-        files: OrderedSequence[str],
+        files: OrderedSequence[PurePosixPath],
     ) -> Result[Outcome, Malformed]: ...
 
 
@@ -54,7 +58,7 @@ type Manifest = Result[Pyproject, Malformed] | None
 
 
 @do
-def pyproject_at(root: str) -> Steps[Manifest, Malformed]:
+def pyproject_at(root: Path) -> Steps[Manifest, Malformed]:
     match (yield from readable(root, path=PYPROJECT)):
         case None:
             return None
@@ -62,12 +66,12 @@ def pyproject_at(root: str) -> Steps[Manifest, Malformed]:
             return decode_pyproject(contents)
 
 
-def pyproject_loaded(root: str) -> Result[Pyproject, Malformed]:
+def pyproject_loaded(root: Path) -> Result[Pyproject, Malformed]:
     return pyproject_at(root) >> load_pyproject
 
 
 @do
-def declared_exceptions(root: str) -> Steps[Exceptions, Malformed]:
+def declared_exceptions(root: Path) -> Steps[Exceptions, Malformed]:
     declared = yield from pyproject_loaded(root)
     exceptions = yield from exceptions_at(root)
     return replace(exceptions, skipped=skipped_rules(declared))
@@ -77,7 +81,7 @@ def declared_exceptions(root: str) -> Steps[Exceptions, Malformed]:
 def cli_main_judged(
     context: Context,
     *,
-    files: OrderedSequence[str],
+    files: OrderedSequence[PurePosixPath],
 ) -> Steps[Outcome, Malformed]:
     root = context.project
     declared = yield from pyproject_loaded(root)
@@ -90,7 +94,7 @@ def cli_main_judged(
 def sourced(
     context: Context,
     *,
-    files: OrderedSequence[str],
+    files: OrderedSequence[PurePosixPath],
     judge: SourcesJudge,
 ) -> Steps[Outcome, Malformed]:
     root = context.project
@@ -99,7 +103,7 @@ def sourced(
     return judge(sources, exceptions=declared)
 
 
-def indexed(tree: Module, path: str, *, root: Path) -> SymbolKinds:
+def indexed(tree: Module, path: PurePosixPath, *, root: Path) -> SymbolKinds:
     return symbol_kinds(tree, file=Path(path), root=root)
 
 
@@ -109,7 +113,7 @@ def judge_sources(
     *,
     check: str,
     judge: SourceJudge,
-    files: OrderedSequence[str],
+    files: OrderedSequence[PurePosixPath],
 ) -> Verdict:
     return ruled(
         context,
@@ -123,7 +127,7 @@ def checked(
     *,
     check: str,
     judge: SourceJudge,
-    files: OrderedSequence[str],
+    files: OrderedSequence[PurePosixPath],
 ) -> Verdict:
     def unavailable(error: MissingTypeStubsError) -> Verdict:
         return told(

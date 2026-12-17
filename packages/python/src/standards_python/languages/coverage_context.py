@@ -18,7 +18,9 @@ CACHE_FORMAT: Final = "mutmut-3.10-coverage-1"
 def coverage_context_stamp(context: Context) -> str | None:
     match context.snapshot:
         case Ok(taken):
-            state = sha256(dumps((CACHE_FORMAT, context.project)).encode())
+            state = sha256(
+                dumps((CACHE_FORMAT, context.project.as_posix())).encode()
+            )
             state.update(external_file(Path(HYPOTHESIS_PLUGIN)).encode())
             for entry in taken.worktree:
                 state.update(

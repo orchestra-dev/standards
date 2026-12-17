@@ -1,4 +1,4 @@
-from pathlib import PurePosixPath
+from pathlib import Path, PurePosixPath
 from typing import Final, NotRequired, TypedDict
 lazy from collections.abc import Iterator
 
@@ -46,10 +46,12 @@ class TypeReport(TypedDict, extra_items=json.Value):
     generalDiagnostics: FrozenList[Diagnostic]
 
 
-def ruff_violation(root: str, *, found: RuffFinding) -> RuffViolation:
+def ruff_violation(root: Path, *, found: RuffFinding) -> RuffViolation:
     location = found.get("location")
     return RuffViolation(
-        path=PurePosixPath(relative(found.get("filename"), cwd=root)),
+        path=PurePosixPath(
+            relative(found.get("filename"), cwd=root.as_posix())
+        ),
         line=location.get("row") if location else None,
         column=location.get("column") if location else None,
         code=found.get("code"),
@@ -61,7 +63,7 @@ def ruff_violation(root: str, *, found: RuffFinding) -> RuffViolation:
 def ruff_violations(
     report: str,
     *,
-    root: str,
+    root: Path,
 ) -> Result[FrozenList[RuffViolation], Malformed]:
     def violations(
         items: OrderedSequence[RuffFinding],
@@ -76,9 +78,10 @@ def ruff_violations(
     )
 
 
-def ruff_scanned(listing: str, *, root: str) -> Iterator[PurePosixPath]:
+def ruff_scanned(listing: str, *, root: Path) -> Iterator[PurePosixPath]:
     return (
-        PurePosixPath(relative(path, cwd=root)) for path in listing.splitlines()
+        PurePosixPath(relative(path, cwd=root.as_posix()))
+        for path in listing.splitlines()
     )
 
 
@@ -89,11 +92,11 @@ def line_of(span: Span | None) -> int | None:
     return start.get("line") + 1
 
 
-def diagnosed(root: str, *, found: Diagnostic) -> Finding:
+def diagnosed(root: Path, *, found: Diagnostic) -> Finding:
     return Finding(
         rule=found.get("rule") or "types",
         message=found.get("message"),
-        path=PurePosixPath(relative(found.get("file"), cwd=root)),
+        path=PurePosixPath(relative(found.get("file"), cwd=root.as_posix())),
         line=line_of(found.get("range")),
     )
 
@@ -101,7 +104,7 @@ def diagnosed(root: str, *, found: Diagnostic) -> Finding:
 def type_findings(
     report: str,
     *,
-    root: str,
+    root: Path,
 ) -> Result[FrozenList[Finding], Malformed]:
     def findings(decoded: TypeReport) -> Iterator[Finding]:
         return (

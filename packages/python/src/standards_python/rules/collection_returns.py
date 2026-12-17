@@ -30,6 +30,7 @@ from ast import (
     walk,
 )
 from itertools import pairwise
+from pathlib import PurePosixPath
 from typing import Final, final
 lazy from ast import AST, Module, expr, stmt
 lazy from collections.abc import Iterable, Iterator
@@ -274,9 +275,9 @@ def findings(tree: Module, *, kinds: SymbolKinds) -> Iterator[Finding]:
 
 
 def accumulated_loops(
-    path: str, *, text: str, index: IndexSymbols
+    path: PurePosixPath, *, text: str, index: IndexSymbols
 ) -> Iterator[tuple[int, int]]:
-    match parsed_module(text, filename=path):
+    match parsed_module(text, filename=path.as_posix()):
         case Ok(tree):
             pass
         case _:
@@ -290,7 +291,7 @@ def accumulated_loops(
 def without_duplicate_loop_findings(
     matched: OrderedSequence[Match],
     *,
-    sources: OrderedMapping[str, str],
+    sources: OrderedMapping[PurePosixPath, str],
     index: IndexSymbols,
 ) -> Iterator[Match]:
     candidates = FrozenOrderedSet(
@@ -299,12 +300,10 @@ def without_duplicate_loop_findings(
     claimed = FrozenOrderedDict(
         (
             path,
-            FrozenOrderedSet(
-                accumulated_loops(path.as_posix(), text=text, index=index)
-            ),
+            FrozenOrderedSet(accumulated_loops(path, text=text, index=index)),
         )
         for path in candidates
-        if (text := sources.get(path.as_posix())) is not None
+        if (text := sources.get(path)) is not None
     )
     return (
         item

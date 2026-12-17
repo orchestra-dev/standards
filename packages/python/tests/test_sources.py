@@ -1,4 +1,5 @@
 from enum import Enum, auto
+from pathlib import PurePosixPath
 
 import pytest
 from checks.base.comments import Comment
@@ -9,7 +10,7 @@ from standards_python.rules.drift import PYTHON
 from standards_python.rules.policy import parse
 
 
-def found(file: str, text: str) -> FrozenList[Comment]:
+def found(file: PurePosixPath, text: str) -> FrozenList[Comment]:
     return parse(file, text=text).comments
 
 
@@ -21,12 +22,12 @@ class FileKind(Enum):
 @pytest.mark.parametrize(
     ("file", "kind"),
     FrozenList((
-        ("a.py", FileKind.SOURCE),
-        ("a.pyw", FileKind.SOURCE),
-        ("a.pyi", FileKind.OTHER),
+        (PurePosixPath("a.py"), FileKind.SOURCE),
+        (PurePosixPath("a.pyw"), FileKind.SOURCE),
+        (PurePosixPath("a.pyi"), FileKind.OTHER),
     )),
 )
-def test_is_source(file: str, *, kind: FileKind) -> None:
+def test_is_source(file: PurePosixPath, *, kind: FileKind) -> None:
     assert is_source(PYTHON, file=file) is (kind is FileKind.SOURCE)
 
 
