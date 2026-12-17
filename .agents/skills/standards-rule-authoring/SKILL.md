@@ -1,0 +1,22 @@
+---
+name: standards-rule-authoring
+description: Propose, implement, and validate shared coding standards rules from real project code in any language.
+---
+
+# Author a standards rule
+
+## Propose each rule individually
+
+Start from a real adopter. Read the code and its callers, link the source, and check existing rules and fixtures for overlap. State the general [principle](../../../PRINCIPLES.md) and the concrete problem it addresses. Explain any gap in existing coverage.
+
+Show the smallest **before** and **after** code examples in the adopter’s language. Walk through the same value or operation in each. Explain what can go wrong before, how the replacement prevents it, and what callers still need to validate. Identify any change to behavior, public interfaces, or external formats. Label illustrative code.
+
+Describe the evidence a checker could recognize. Give a similar legitimate example that should pass, and explain the difference. When the evidence only supports a narrower check, state its limits. A request for suggestions calls for proposals. Implement the rules the user selects.
+
+## Implement and verify
+
+Follow the relevant language package’s existing checker and fixture conventions. The diagnostic should identify the decision the author can change and suggest the simplest representation or operation that preserves the intended behavior.
+
+Test the original pattern, the replacement, and the legitimate lookalike. Choose additional cases for the distinctions the checker relies on, such as type identity, scope, or input boundaries. Run the relevant rule suite and scan the motivating adopter. Inspect actual findings. If the replacement’s behavior is uncertain, compile or exercise it separately.
+
+Report what was tested and where the rule applies. For a request to land the change, follow the current [repository checks](../../../README.md) and [merge verification procedure](../../../docs/outcome-retention.md), then confirm the change on main.
