@@ -20,14 +20,6 @@ After, the caller receives the builder it needs:
 index = builder.run()
 ```
 
-## Review overlapping declarations
-
-Review pairs with at least five identical directly declared field names and annotations covering at least 80% of each class. Inspect the differences and the constructors. Two domain variants can carry distinct meaning even when their fields coincide.
-
-Run `python -m standards_python.field_overlap path/to/src` in the standards Python environment. It scans Python source recursively and reports both locations, shared fields and each side’s differences. It compares annotation syntax and leaves alias resolution and domain meaning to review.
-
-Before, FunctionRow and ClassRow each declare the same ten fields, reconstruct a span and select a constructor. After, one definition-row schema validates the two allowed kind tags and reconstructs the common fields once. Tests read each tag through the union entry point and assert its concrete domain variant.
-
 ## Declare both directions of a storage mapping together
 
 Before, the reader builds `Position(line=row.start_line, column=row.start_column)` and the writer independently emits `span.start.line` and `span.start.column`. After, a mapping declares the paths `start_line ↔ span.start.line` and `start_column ↔ span.start.column` once. Verify both directions against existing rows, including null coordinates and constrained variant fields. The shared std schema capability is tracked in [std #318](https://github.com/orchestra-dev/std/issues/318).
