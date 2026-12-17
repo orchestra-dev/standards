@@ -1,0 +1,7 @@
+id: optional-fields-exclusive
+valid:
+  - 'fn read(s: State) { match (&s.first, &s.second) { (Some(a), None) => left(a), (None, Some(b)) => right(b), (None, None) => empty(), (Some(_), Some(_)) => return Err(Invalid) } }'
+  - 'fn read(s: State) { match (&s.first, &other.second) { (Some(a), None) => left(a), (None, Some(b)) => right(b), (None, None) => empty(), (Some(_), Some(_)) => panic!() } }'
+  - 'fn read(s: State) { match (&s.first, &s.second) { (Some(a), None) => left(a), (None, Some(b)) => right(b), (None, None) => empty(), (Some(_), Some(_)) => partial() } }'
+invalid:
+  - 'fn read(s: State) { match (&s.first, &s.second) { (Some(a), None) => left(a), (None, Some(b)) => right(b), (None, None) => empty(), (Some(_), Some(_)) => panic!() } }'

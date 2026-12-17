@@ -1,0 +1,21 @@
+id: optional-fields-together
+language: rust
+severity: error
+message: "these fields are present or absent together"
+note: "group the required fields in a struct and make the whole value optional. Validate separate wire fields when decoding external data."
+metadata:
+  topic: types
+rule:
+  kind: match_expression
+  all:
+    - has: { field: value, matches: option-field-pair }
+    - has:
+        field: body
+        all:
+          - has: { kind: match_arm, has: { field: pattern, regex: '^\(\s*Some\(\s*(?:_|[a-z][a-zA-Z0-9_]*)\s*\)\s*,\s*Some\(\s*(?:_|[a-z][a-zA-Z0-9_]*)\s*\)\s*,?\s*\)$' } }
+          - has: { kind: match_arm, has: { field: pattern, regex: '^\(\s*None\s*,\s*None\s*,?\s*\)$' } }
+          - has:
+              kind: match_arm
+              all:
+                - has: { field: pattern, regex: '^_$' }
+                - has: { field: value, kind: macro_invocation, has: { field: macro, regex: '^(panic|unreachable)$' } }

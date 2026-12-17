@@ -1,0 +1,7 @@
+id: optional-fields-together
+valid:
+  - 'fn read(s: State) { match (&s.first, &s.second) { (Some(a), Some(b)) => use_pair(a,b), (None, None) => empty(), _ => return Err(Invalid) } }'
+  - 'fn read(s: State) { match (&s.first, &other.second) { (Some(a), Some(b)) => use_pair(a,b), (None, None) => empty(), _ => panic!() } }'
+  - 'fn read(s: State) { match (&s.first, &s.second) { (Some(a), Some(b)) => use_pair(a,b), (None, None) => empty(), _ => partial() } }'
+invalid:
+  - 'fn read(s: State) { match (&s.first, &s.second) { (Some(a), Some(b)) => use_pair(a,b), (None, None) => empty(), _ => panic!() } }'

@@ -1,0 +1,22 @@
+id: optional-fields-exclusive
+language: rust
+severity: error
+message: "these fields represent alternative cases"
+note: "give each alternative an enum variant, including the empty case when meaningful. Validate separate wire fields when decoding external data."
+metadata:
+  topic: types
+rule:
+  kind: match_expression
+  all:
+    - has: { field: value, matches: option-field-pair }
+    - has:
+        field: body
+        all:
+          - has: { kind: match_arm, has: { field: pattern, regex: '^\(\s*Some\(\s*(?:_|[a-z][a-zA-Z0-9_]*)\s*\)\s*,\s*None\s*,?\s*\)$' } }
+          - has: { kind: match_arm, has: { field: pattern, regex: '^\(\s*None\s*,\s*Some\(\s*(?:_|[a-z][a-zA-Z0-9_]*)\s*\)\s*,?\s*\)$' } }
+          - has: { kind: match_arm, has: { field: pattern, regex: '^\(\s*None\s*,\s*None\s*,?\s*\)$' } }
+          - has:
+              kind: match_arm
+              all:
+                - has: { field: pattern, regex: '^\(\s*Some\(_\)\s*,\s*Some\(_\)\s*,?\s*\)$' }
+                - has: { field: value, kind: macro_invocation, has: { field: macro, regex: '^(panic|unreachable)$' } }
