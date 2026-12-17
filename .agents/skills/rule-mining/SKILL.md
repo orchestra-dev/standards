@@ -1,5 +1,5 @@
 ---
-name: standards-rule-mining
+name: rule-mining
 description: Inspect an adopter codebase to discover possible new shared standards rules in any language. Use when someone asks what rules could be built next, with or without a suspected pattern.
 ---
 
@@ -15,4 +15,4 @@ Present each surviving candidate individually. Link the source, give each sugges
 
 If detection requires facts the checker cannot establish, identify what evidence would make the rule enforceable. Present the observation as a design finding until that evidence exists.
 
-Deliver proposals for selection. An accepted candidate, its examples, and its detection boundary are the inputs to [rule authoring](../standards-rule-authoring/SKILL.md).
+Deliver proposals for selection. An accepted candidate, its examples, and its detection boundary are the inputs to [rule authoring](../rule-authoring/SKILL.md).
