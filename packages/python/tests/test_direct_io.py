@@ -196,6 +196,41 @@ def test_path_bindings_follow_constructors_and_comprehension_scopes() -> None:
     assert FrozenList(finding.line for finding in outcome.findings) == (4, 6)
 
 
+def test_path_bindings_follow_joins_aliases_and_path_members() -> None:
+    text = (
+        "from pathlib import Path as LocalPath\n"
+        "def work(root: LocalPath, name: str):\n"
+        "    target = root / name\n"
+        "    target.read_bytes()\n"
+        "    alias = target\n"
+        "    alias.parent.mkdir()\n"
+        "    (LocalPath('root') / name).write_bytes(data)\n"
+        "    (root / name / 'child').is_file()\n"
+        "    root.joinpath(name).with_suffix('.py').unlink()\n"
+    )
+    assert FrozenList(finding.line for finding in checked(text).findings) == (
+        4,
+        6,
+        7,
+        8,
+        9,
+    )
+
+
+def test_division_and_pure_path_joins_do_not_introduce_disk_bindings() -> None:
+    text = (
+        "from pathlib import Path, PurePosixPath\n"
+        "def work(pure: PurePosixPath, other: ForeignPath):\n"
+        "    (pure / 'file').read_bytes()\n"
+        "    alias = other / 'file'\n"
+        "    alias.parent.mkdir()\n"
+        "    replaced = Path('root')\n"
+        "    replaced = pure / 'file'\n"
+        "    replaced.read_bytes()\n"
+    )
+    assert not checked(text).findings
+
+
 def test_a_named_exception_does_not_cover_a_second_module() -> None:
     text = "def read():\n    return open(path)\n"
     other = PurePosixPath("src/app/shell/other.py")

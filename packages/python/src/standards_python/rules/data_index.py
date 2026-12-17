@@ -12,6 +12,7 @@ from ast import (
     ClassDef,
     Constant,
     DictComp,
+    Div,
     For,
     FunctionDef,
     GeneratorExp,
@@ -73,6 +74,22 @@ PATH_TYPES: Final = FrozenOrderedSet((
     PATH_TYPE,
     "pathlib.PosixPath",
     "pathlib.WindowsPath",
+))
+PATH_RESULTS: Final = FrozenOrderedSet((
+    "absolute",
+    "cwd",
+    "expanduser",
+    "home",
+    "joinpath",
+    "readlink",
+    "relative_to",
+    "rename",
+    "replace",
+    "resolve",
+    "with_name",
+    "with_segments",
+    "with_stem",
+    "with_suffix",
 ))
 MATCH_TYPES: Final = FrozenOrderedSet(("re.Match", "typing.Match"))
 PATTERN_TYPES: Final = FrozenOrderedSet(("re.Pattern", "typing.Pattern"))
@@ -136,12 +153,26 @@ def typed_binding(node: expr | None, *, bindings: Bindings) -> str:
     )
 
 
-def value_binding(node: expr | None, *, bindings: Bindings) -> str:
+def path_value(node: expr | None, *, bindings: Bindings) -> bool:
     match node:
-        case Call(func=callee) if path_type(callee, bindings=bindings):
-            return PATH_TYPE
+        case BinOp(left=root, op=Div()) | Attribute(value=root, attr="parent"):
+            return path_value(root, bindings=bindings)
+        case Call(func=Attribute(value=root, attr=method)) if (
+            method in PATH_RESULTS
+        ):
+            return path_value(root, bindings=bindings)
+        case Call(func=constructor):
+            return reference(constructor, bindings=bindings) in PATH_TYPES
         case _:
-            return regex_value(node, bindings=bindings)
+            return reference(node, bindings=bindings) in PATH_TYPES
+
+
+def value_binding(node: expr | None, *, bindings: Bindings) -> str:
+    return (
+        PATH_TYPE
+        if path_value(node, bindings=bindings)
+        else regex_value(node, bindings=bindings)
+    )
 
 
 def bound_targets(node: expr, *, value: str) -> Iterator[tuple[str, str]]:

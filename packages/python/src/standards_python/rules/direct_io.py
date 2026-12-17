@@ -34,7 +34,7 @@ lazy from std.collections import OrderedSequence
 from standards_python.rules.catalog import DIRECT_IO
 from standards_python.rules.data_index import (
     PATH_TYPE,
-    PATH_TYPES,
+    path_value,
     reference,
     scoped_bindings,
 )
@@ -223,12 +223,8 @@ ALTERNATIVES: Final = FrozenOrderedDict.of({
 
 def resolved(node: expr, *, bindings: Bindings) -> str:
     match node:
-        case Attribute(value=Call(func=constructor), attr=name) if (
-            reference(constructor, bindings=bindings) in PATH_TYPES
-        ):
-            return f"{PATH_TYPE}.{name}"
-        case Attribute(value=receiver, attr=name) if (
-            reference(receiver, bindings=bindings) in PATH_TYPES
+        case Attribute(value=receiver, attr=name) if path_value(
+            receiver, bindings=bindings
         ):
             return f"{PATH_TYPE}.{name}"
         case _:
