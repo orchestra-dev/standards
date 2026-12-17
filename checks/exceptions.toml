@@ -53,7 +53,6 @@ names = [
     "checks.runtime.pool.held",
     "checks.runtime.process.completed_process",
     "checks.runtime.process.kept",
-    "checks.runtime.process.pipe",
     "checks.runtime.process.removed",
     "checks.runtime.process.run",
     "checks.runtime.process.started",

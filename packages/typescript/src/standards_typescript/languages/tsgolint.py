@@ -4,7 +4,6 @@ from typing import Literal, NotRequired, TextIO, TypedDict
 lazy from collections.abc import Iterator
 
 from checks.base.schema import FrozenJsonValue
-from checks.runtime import process
 from std.codec import as_type, json
 from std.collections import (
     FrozenList,
@@ -12,6 +11,7 @@ from std.collections import (
     OrderedMapping,
     OrderedSequence,
 )
+from std.command import command_status
 from std.effect import Steps, do, settled
 from std.result import Err, Ok, Result
 from std.runtime import run
@@ -164,7 +164,7 @@ def tsgolint(
     flags: OrderedSequence[str],
     stdin: TextIO,
     cwd: Path,
-) -> Steps[int, Malformed]:
+) -> Steps[int, Malformed | OSError]:
     launch = yield from settled(json.decode(text) >> as_type[Launch])
     original = cwd / COMPILER
     found = yield from settled(overlaid(launch, original=original, cwd=cwd))
@@ -173,7 +173,9 @@ def tsgolint(
     )
     outcome = yield from settled(overlay(found, headless=headless))
     for payload in outcome.lines:
-        if status := process.pipe(payload.encode(), launch.binary, *flags):
+        if status := (
+            yield from command_status((launch.binary, *flags), stdin=payload)
+        ):
             return status
     return outcome.status
 
@@ -185,10 +187,16 @@ def launched(given: OrderedSequence[str], *, stdin: TextIO, cwd: Path) -> int:
         if settings.is_file():
             text = settings.read_text(encoding="utf-8")
             flow = (
-                tsgolint(text, flags=FrozenList(flags), stdin=stdin, cwd=cwd)
+                tsgolint(
+                    text, flags=FrozenList(flags), stdin=stdin, cwd=cwd
+                ).on(Malformed)
                 | refused
             )
-            return run(flow).value
+            match flow > run:
+                case Err(error):
+                    raise error
+                case completed:
+                    return completed.value
     told = (
         f"{TSGOLINT}: run it through the TypeScript lint, which gives"
         " it the file of its settings\n"
