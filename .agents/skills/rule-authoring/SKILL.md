@@ -9,7 +9,7 @@ description: Turn a selected standards rule candidate into a tested shared check
 
 Start from the selected candidate and its adopter evidence. For open-ended discovery, use [rule mining](../rule-mining/SKILL.md). Read the code and its callers, link the source, and check existing rules and fixtures for overlap. State the general [principle](../../../PRINCIPLES.md) and the concrete problem it addresses. Explain any gap in existing coverage.
 
-Before designing a matcher for a handwritten routine, exercise the established library alternative on the motivating case. Identify which guarantees the dependency supplies and which decisions still belong to the caller. If adoption resolves the finding, return it as an adopter change and stop rule authoring there.
+Start with the restricted pattern and a legitimate lookalike. Verify that the checker can distinguish them using evidence available in the code. When an established library offers the replacement, exercise it on the motivating case and use it in the passing fixture. If the distinction requires guessing intent, narrow the candidate or return it to mining.
 
 Show the smallest **before** and **after** code examples in the adopter’s language. Walk through the same value or operation in each. Explain what can go wrong before, how the replacement prevents it, and what callers still need to validate. Identify any change to behavior, public interfaces, or external formats. Label illustrative code.
 
