@@ -304,7 +304,7 @@ class Cargo:
                 failed = library == self.undocumented
                 return Finished(status=1 if failed else self.rustdoc)
             case ["nextest", *_]:
-                return self.answered(invocation, words)
+                return self._nextest(invocation, words)
             case ["mutants", *_]:
                 return self.mutated(words)
             case ["machete"]:
@@ -319,7 +319,7 @@ class Cargo:
             return ""
         return "\n".join(artifact(self.root, name) for name in ("app", "core"))
 
-    def answered(
+    def _nextest(
         self,
         invocation: Invocation,
         words: OrderedSequence[str],

@@ -33,7 +33,7 @@ from std.collections import (
     OrderedSequence,
     OrderedSet,
 )
-from std.record import record
+from std.record import record, stateful
 lazy from librarian.core.python_bindings import SymbolFact
 lazy from librarian.core.symbol_kinds import SymbolKinds
 
@@ -223,12 +223,10 @@ class InvalidField(NamedTuple):
 
 
 @final
-class Records:
-    def __init__(
-        self, kinds: SymbolKinds, *, decorators: OrderedSet[str]
-    ) -> None:
-        self.kinds = kinds
-        self.decorators = RECORD_DECORATORS | decorators
+@stateful
+class RecordDefinitions:
+    kinds: SymbolKinds
+    decorators: OrderedSet[str]
 
     def names_of_decorators(
         self, node: ClassDef, *, owner: SymbolFact
@@ -278,10 +276,52 @@ class Records:
             for base in record.bases
         )
 
+    def assignment_target(
+        self, definition: Defined, *, fact: SymbolFact
+    ) -> expr | None:
+        match definition.value, fact:
+            case (Name() | Attribute() | Subscript() | BinOp()) as target, _:
+                return target
+            case Call(func=maker, args=[_, underlying]), _ if (
+                typing_form(self.kinds.resolve(maker, module=fact.module))
+                == "NewType"
+            ):
+                return underlying
+            case Constant() as target, SymbolFact(kind=SymbolKind.ALIAS):
+                return target
+            case _:
+                return None
+
+    def declared_fields(self, shape: ClassScope) -> Iterator[DeclaredField]:
+        makers = self.decorators | DATACLASS_DECORATORS
+        if any(
+            name in makers
+            for name in self.names_of_decorators(
+                shape.node, owner=shape.scope.owner
+            )
+        ):
+            for member in shape.node.body:
+                match member:
+                    case AnnAssign(target=Name(id=name)):
+                        yield DeclaredField(
+                            name=name,
+                            annotation=member.annotation,
+                            place=shape.anchor or member,
+                            scope=shape.scope,
+                        )
+                    case _:
+                        pass
+
+
+@final
+@stateful
+class Records:
+    definitions: RecordDefinitions
+
     def invalid_class(
         self, node: ClassDef, *, scope: Scope, shown: expr
     ) -> str | None:
-        if self.decorated(node, owner=scope.owner):
+        if self.definitions.decorated(node, owner=scope.owner):
             return next(
                 (
                     invalid
@@ -289,16 +329,18 @@ class Records:
                 ),
                 None,
             )
-        if self.inherits_value_base(scope.owner, seen=FrozenOrderedSet()):
+        if self.definitions.inherits_value_base(
+            scope.owner, seen=FrozenOrderedSet()
+        ):
             return None
         return unparse(shown)
 
     def parent(self, base: expr, *, child: ClassScope) -> ClassScope | None:
         outer = replace(child.scope, resolution=Resolution.DEFINITION)
-        fact = self.resolve(unsubscripted(base), scope=outer)
+        fact = self.definitions.resolve(unsubscripted(base), scope=outer)
         if fact is None or fact in outer.seen:
             return None
-        match self.kinds.definition(fact):
+        match self.definitions.kinds.definition(fact):
             case Defined(node=ClassDef() as record):
                 pass
             case _:
@@ -329,22 +371,6 @@ class Records:
             ),
         ))
 
-    def assignment_target(
-        self, definition: Defined, *, fact: SymbolFact
-    ) -> expr | None:
-        match definition.value, fact:
-            case (Name() | Attribute() | Subscript() | BinOp()) as target, _:
-                return target
-            case Call(func=maker, args=[_, underlying]), _ if (
-                typing_form(self.kinds.resolve(maker, module=fact.module))
-                == "NewType"
-            ):
-                return underlying
-            case Constant() as target, SymbolFact(kind=SymbolKind.ALIAS):
-                return target
-            case _:
-                return None
-
     def invalid_reference(
         self,
         fact: SymbolFact,
@@ -367,7 +393,7 @@ class Records:
             or fact.enum_members is not None
         ):
             return None
-        match self.kinds.definition(fact):
+        match self.definitions.kinds.definition(fact):
             case Defined(node=ClassDef() as node):
                 return self.invalid_class(
                     node, scope=scope.within(fact), shown=shown
@@ -375,7 +401,9 @@ class Records:
             case Defined(node=TypeAlias(value=value)):
                 return self.invalid(value, scope=scope.within(fact), site=site)
             case Defined() as definition if (
-                target := self.assignment_target(definition, fact=fact)
+                target := self.definitions.assignment_target(
+                    definition, fact=fact
+                )
             ) is not None:
                 return self.invalid(
                     target,
@@ -391,7 +419,7 @@ class Records:
         name = qualified(fact)
         if name in scope.arguments:
             return scope.arguments.get(name)
-        definition = self.kinds.definition(fact)
+        definition = self.definitions.kinds.definition(fact)
         if definition is None:
             return None
         match definition.node, definition.value:
@@ -424,7 +452,7 @@ class Records:
     ) -> OrderedMapping[str, str | None]:
         if fact in scope.seen or qualified(fact) in FROZEN_GENERICS:
             return FrozenOrderedDict()
-        match self.kinds.definition(fact):
+        match self.definitions.kinds.definition(fact):
             case Defined(node=(ClassDef() | TypeAlias()) as record):
                 pass
             case _:
@@ -448,7 +476,7 @@ class Records:
     def invalid_name(
         self, node: expr, *, scope: Scope, site: AnnotationSite
     ) -> str | None:
-        fact = self.resolve(node, scope=scope)
+        fact = self.definitions.resolve(node, scope=scope)
         if site is AnnotationSite.FIELD and typing_form(fact) == "ClassVar":
             return None
         if fact is None:
@@ -476,7 +504,7 @@ class Records:
     def invalid_application(
         self, node: Subscript, *, scope: Scope, site: AnnotationSite
     ) -> str | None:
-        fact = self.resolve(node.value, scope=scope)
+        fact = self.definitions.resolve(node.value, scope=scope)
         form = typing_form(fact)
         arguments = arguments_of(node)
         if form == "Literal" or (
@@ -533,33 +561,13 @@ class Records:
             case _:
                 return unparse(node)
 
-    def declared_fields(self, shape: ClassScope) -> Iterator[DeclaredField]:
-        makers = self.decorators | DATACLASS_DECORATORS
-        if any(
-            name in makers
-            for name in self.names_of_decorators(
-                shape.node, owner=shape.scope.owner
-            )
-        ):
-            for member in shape.node.body:
-                match member:
-                    case AnnAssign(target=Name(id=name)):
-                        yield DeclaredField(
-                            name=name,
-                            annotation=member.annotation,
-                            place=shape.anchor or member,
-                            scope=shape.scope,
-                        )
-                    case _:
-                        pass
-
     def invalid_fields(
         self, node: ClassDef, *, scope: Scope
     ) -> Iterator[InvalidField]:
         all_fields = FrozenList(
             declared
             for ancestor in self.ancestors(ClassScope(node=node, scope=scope))
-            for declared in self.declared_fields(ancestor)
+            for declared in self.definitions.declared_fields(ancestor)
         )
         fields = FrozenOrderedDict(
             (declared.name, declared) for declared in reversed(all_fields)
@@ -581,12 +589,15 @@ def findings(
     kinds: SymbolKinds,
     decorators: OrderedSet[str] = NO_DECORATORS,
 ) -> Iterator[Finding]:
-    records = Records(kinds, decorators=decorators)
+    definitions = RecordDefinitions(
+        kinds=kinds, decorators=RECORD_DECORATORS | decorators
+    )
+    records = Records(definitions=definitions)
     for node in walk(tree):
         match node:
             case ClassDef() if (
                 owner := kinds.declared(node)
-            ) and records.decorated(node, owner=owner):
+            ) and definitions.decorated(node, owner=owner):
                 pass
             case _:
                 continue
