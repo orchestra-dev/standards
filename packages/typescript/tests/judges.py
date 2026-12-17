@@ -33,13 +33,11 @@ type Project = OrderedMapping[str, str]
 type Judge = Callable[[Case, Project], Result[Outcome, Malformed]]
 
 INSPECTION: Final = "oxlint.inspection.json"
-RESOLVED: Final = FrozenOrderedDict.of(
-    {
-        typescript.OXLINT: "oxlint.project.json",
-        f"{typescript.OXLINT}#inspection": INSPECTION,
-        f"{typescript.STANDARD}/{typescript.OXLINT}": "oxlint.standard.json",
-    }
-)
+RESOLVED: Final = FrozenOrderedDict.of({
+    typescript.OXLINT: "oxlint.project.json",
+    f"{typescript.OXLINT}#inspection": INSPECTION,
+    f"{typescript.STANDARD}/{typescript.OXLINT}": "oxlint.standard.json",
+})
 
 
 def scripts(project: Project) -> FrozenList[PurePosixPath]:
@@ -79,7 +77,8 @@ def lint_audit(case: Case, project: Project) -> Result[Outcome, Malformed]:
         )
         if imported
         else None,
-        untyped_rules=payloads.decode_lint_rules(rules.output) >> FrozenList[LintRule]
+        untyped_rules=payloads.decode_lint_rules(rules.output)
+        >> FrozenList[LintRule]
         if rules
         else None,
     )
@@ -122,20 +121,21 @@ def knip_audit(case: Case, project: Project) -> Result[Outcome, Malformed]:
 def unused_tests(case: Case, project: Project) -> Result[Outcome, Malformed]:
     found = output(case, "knip-tests.json")
     hints = (
-        json.decode(text(case, "knip-tests.hints.json")) >> as_type[list[knip.KnipHint]]
+        json.decode(text(case, "knip-tests.hints.json"))
+        >> as_type[list[knip.KnipHint]]
     )
-    return joined(
-        (
-            texts.knip(found.output, found.status),
-            knip.stale(hints, exceptions=excepted(project)),
-            knip_audit(case, project),
-        )
-    )
+    return joined((
+        texts.knip(found.output, found.status),
+        knip.stale(hints, exceptions=excepted(project)),
+        knip_audit(case, project),
+    ))
 
 
 def scanned(case: Case, project: Project) -> Result[Outcome, Malformed]:
     report = "".join(
-        found.output for name in SCANS if (found := case.recorded.get(name)) is not None
+        found.output
+        for name in SCANS
+        if (found := case.recorded.get(name)) is not None
     )
     return ast_grep.run(
         ast_grep.Scanned(report=report, files=scripts(project)),
@@ -187,7 +187,9 @@ def validated(case: Case, project: Project) -> Outcome:
 
 def rejected(case: Case, project: Project) -> Outcome | None:
     printed = FrozenList(
-        case.recorded.get(name) for name in RESOLVED.values() if name != INSPECTION
+        case.recorded.get(name)
+        for name in RESOLVED.values()
+        if name != INSPECTION
     )
     failed = next(
         (found for found in printed if found is None or found.status),
@@ -219,7 +221,8 @@ def policed(case: Case, project: Project) -> Steps[Outcome, Malformed]:
         return (path.as_posix(), found) if found is not None else None
 
     contents = yield from collected(
-        entry(path) for path in policy.paths(asked, exceptions=excepted(project))
+        entry(path)
+        for path in policy.paths(asked, exceptions=excepted(project))
     )
     found = FrozenOrderedDict(item for item in contents if item is not None)
     outcome = yield from policy_judged(
@@ -231,17 +234,15 @@ def policed(case: Case, project: Project) -> Steps[Outcome, Malformed]:
     return outcome
 
 
-JUDGES: Final = FrozenOrderedDict[str, Judge](
-    (
-        ("exceptions", policed),
-        ("format", formatted),
-        ("lint", linted),
-        ("rules", scanned),
-        ("types", typed),
-        ("unused", unused),
-        ("unused-tests", unused_tests),
-    )
-)
+JUDGES: Final = FrozenOrderedDict[str, Judge]((
+    ("exceptions", policed),
+    ("format", formatted),
+    ("lint", linted),
+    ("rules", scanned),
+    ("types", typed),
+    ("unused", unused),
+    ("unused-tests", unused_tests),
+))
 
 
 def judged(case: Case, project: Project) -> Outcome:

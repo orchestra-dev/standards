@@ -268,9 +268,9 @@ from standards_python.rules.vulture import SweepPairing, pairs_tests
 lazy from standards_python.languages.failure_overlap_checker import ProbeResults
 lazy from standards_python.rules.dependencies import Use
 
-DECODERS: Final[Decoders] = schemas.DECODERS | FrozenOrderedDict(
-    (schemas.declared(pyproject.PYPROJECT, decode=decode_pyproject),)
-)
+DECODERS: Final[Decoders] = schemas.DECODERS | FrozenOrderedDict((
+    schemas.declared(pyproject.PYPROJECT, decode=decode_pyproject),
+))
 HOME: Final = Path(str(files("standards_python")))
 STANDARD_POLICY: Final = Standard(
     configuration=replace(PYTHON, home=HOME.as_posix()),
@@ -345,7 +345,9 @@ def holds(context: Context, *, name: PurePosixPath, text: bytes) -> bool:
 
 
 def configured(context: Context, *, section: str) -> bool:
-    contents = raised(run(read_regular(context.project / PYPROJECT), core_limit=1))
+    contents = raised(
+        run(read_regular(context.project / PYPROJECT), core_limit=1)
+    )
     if contents is None:
         return False
     return any(
@@ -377,7 +379,9 @@ def config_line(
     exceptions: RuffExceptions = RuffExceptions.PROJECT,
 ) -> Result[str, Malformed]:
     def configured_line(declared: Exceptions) -> str:
-        entries = declared.entries if exceptions is RuffExceptions.PROJECT else ()
+        entries = (
+            declared.entries if exceptions is RuffExceptions.PROJECT else ()
+        )
         return ruff_config(entries, shell=shell, skipped=declared.skipped)
 
     return declared_exceptions(context.project) >> configured_line
@@ -417,19 +421,17 @@ def ruff(
     config: str,
     flags: Iterable[str],
 ) -> FrozenList[str]:
-    return FrozenList(
-        (
-            *ruff_of(context),
-            command,
-            *ruff_base(context),
-            "--config",
-            RUFF_EXCLUDED,
-            "--config",
-            config,
-            *flags,
-            ".",
-        )
-    )
+    return FrozenList((
+        *ruff_of(context),
+        command,
+        *ruff_base(context),
+        "--config",
+        RUFF_EXCLUDED,
+        "--config",
+        config,
+        *flags,
+        ".",
+    ))
 
 
 def executed(context: Context, *, check: str, argv: Iterable[str]) -> int:
@@ -548,7 +550,9 @@ def stale_ruff_judged(
     ran = RuffRun(
         scanned=FrozenList(ruff_scanned(listing, root=context.project)),
         report=Ok(
-            FrozenList(item for item in scoped if ruff_finding(item) in remaining)
+            FrozenList(
+                item for item in scoped if ruff_finding(item) in remaining
+            )
         ),
     )
     exceptions = yield from exceptions_at(context.project)
@@ -615,7 +619,9 @@ def ownership_findings(
     found: Iterable[Finding],
     ownership: ImportOwnership = ImportOwnership.REPORT,
 ) -> Steps[FrozenList[Finding], Malformed]:
-    paths = FrozenList(entry.path for entry in project_entries(context.snapshot))
+    paths = FrozenList(
+        entry.path for entry in project_entries(context.snapshot)
+    )
     candidates = FrozenList(path for path in paths if PYTHON_CODE.holds(path))
     sources = (
         (yield from readable_texts(context.project, paths=candidates))
@@ -675,10 +681,14 @@ def lint_judged(
         case Verdict() as verdict:
             return verdict
         case stale:
-            return lint_outcome(found.findings, status=found.status, stale=stale)
+            return lint_outcome(
+                found.findings, status=found.status, stale=stale
+            )
 
 
-def relinted(context: Context, *, sources: OrderedSequence[PurePosixPath]) -> Verdict:
+def relinted(
+    context: Context, *, sources: OrderedSequence[PurePosixPath]
+) -> Verdict:
     match lint_configs(context, sources=sources):
         case Ok(configs):
             pass
@@ -708,7 +718,9 @@ def relinted(context: Context, *, sources: OrderedSequence[PurePosixPath]) -> Ve
             )
 
 
-def linted(context: Context, *, sources: OrderedSequence[PurePosixPath]) -> Verdict:
+def linted(
+    context: Context, *, sources: OrderedSequence[PurePosixPath]
+) -> Verdict:
     match lint_configs(context, sources=sources):
         case Ok(configs):
             pass
@@ -819,7 +831,9 @@ def type_checked(
     return NO_UVX if status == NOT_STARTED else status
 
 
-def typed(context: Context, *, files: OrderedSequence[PurePosixPath]) -> Verdict:
+def typed(
+    context: Context, *, files: OrderedSequence[PurePosixPath]
+) -> Verdict:
     match type_checked(context, check="types", prefix="", files=files):
         case Verdict() as verdict:
             return verdict
@@ -839,7 +853,9 @@ def typed(context: Context, *, files: OrderedSequence[PurePosixPath]) -> Verdict
 def types(context: Context, *, files: OrderedSequence[PurePosixPath]) -> Check:
     return Check(
         name="types",
-        run=Whole(run=partial(typed, files=files)) if locked(context) else NO_LOCK,
+        run=Whole(run=partial(typed, files=files))
+        if locked(context)
+        else NO_LOCK,
         checkers=checkers_of(typed),
         units=units.TYPES,
         tools=FrozenList(("BASEDPYRIGHT",)),
@@ -894,7 +910,9 @@ def pytested(
     arguments: Iterable[str],
 ) -> Verdict | Unfound | None:
     report = context.logs / f"{check}.xml"
-    _ = run(threaded(partial(report.unlink, missing_ok=True)), core_limit=1).value
+    _ = run(
+        threaded(partial(report.unlink, missing_ok=True)), core_limit=1
+    ).value
     flags = (
         *arguments,
         *basetemp(context, check=check),
@@ -922,7 +940,9 @@ def pytested(
         case status if status == NOT_STARTED:
             return NO_UV
         case status if status == USAGE_ERROR:
-            return Unfound(failed=failed_tests(context, check=check, report=report))
+            return Unfound(
+                failed=failed_tests(context, check=check, report=report)
+            )
         case _:
             return failed_tests(context, check=check, report=report)
 
@@ -969,15 +989,13 @@ def pytest_verdict(
 def unrun_of(ran: Verdict, *, missing: OrderedSequence[str]) -> Verdict:
     return replace(
         ran,
-        unrun=FrozenOrderedDict(
-            (
-                *ran.unrun.items(),
-                *(
-                    (test, Reason(text=f"pytest collects no test {test}"))
-                    for test in missing
-                ),
-            )
-        ),
+        unrun=FrozenOrderedDict((
+            *ran.unrun.items(),
+            *(
+                (test, Reason(text=f"pytest collects no test {test}"))
+                for test in missing
+            ),
+        )),
     )
 
 
@@ -1021,7 +1039,9 @@ def tested(context: Context, *, selected: Iterable[str]) -> Verdict:
         core_limit=1,
     ).value
     present = FrozenOrderedSet(compress(files, regular_files))
-    missing = FrozenList(test for test in tests if test_file(test) not in present)
+    missing = FrozenList(
+        test for test in tests if test_file(test) not in present
+    )
     runnable = FrozenList(test for test in tests if test not in missing)
     if missing and not runnable:
         return unrun_of(Verdict(status=Passed()), missing=missing)
@@ -1043,21 +1063,19 @@ def judged_run(context: Context, *, selected: OrderedSequence[str]) -> Verdict:
 
 def tests(context: Context) -> FrozenList[Check]:
     if not locked(context):
-        return FrozenList(
-            (Check(name="test", run=NO_LOCK, checkers=checkers_of(tested)),)
-        )
-    return FrozenList(
-        (
-            Check(
-                name="test",
-                run=tested,
-                checkers=checkers_of(tested),
-                units=units.TESTS,
-                shipped=FrozenList((HYPOTHESIS_PLUGIN,)),
-                options=CheckOptions(toolchain=Toolchain.PINNED),
-            ),
-        )
-    )
+        return FrozenList((
+            Check(name="test", run=NO_LOCK, checkers=checkers_of(tested)),
+        ))
+    return FrozenList((
+        Check(
+            name="test",
+            run=tested,
+            checkers=checkers_of(tested),
+            units=units.TESTS,
+            shipped=FrozenList((HYPOTHESIS_PLUGIN,)),
+            options=CheckOptions(toolchain=Toolchain.PINNED),
+        ),
+    ))
 
 
 def mutation_verdict(
@@ -1115,7 +1133,9 @@ def mutated(
     unmutated = FrozenList(escape(path.as_posix()) for path in shell)
 
     def prepared(_: None) -> Result[MutationWork | Verdict | None, Malformed]:
-        return prepare_mutations(context, definitions=selected, unmutated=unmutated)
+        return prepare_mutations(
+            context, definitions=selected, unmutated=unmutated
+        )
 
     match run_mutants(context) >> prepared:
         case Ok(preparation):
@@ -1160,7 +1180,9 @@ def tried_mutants(
         raised(
             run(
                 cleared
-                >> allocate_directory(prefix="mutmut-killers.", inside=context.logs)
+                >> allocate_directory(
+                    prefix="mutmut-killers.", inside=context.logs
+                )
                 >> canonical,
                 core_limit=1,
             )
@@ -1269,7 +1291,9 @@ def types_filtered(context: Context) -> Verdict | None:
     sources = generated_sources(context.project)
     if not sources:
         return None
-    match type_checked(context, check="mutation", prefix="mutants-", files=sources):
+    match type_checked(
+        context, check="mutation", prefix="mutants-", files=sources
+    ):
         case Verdict() as verdict:
             return verdict
         case _:
@@ -1377,7 +1401,9 @@ def mutant_inputs(context: Context) -> str | None:
 
 
 @do
-def reusable_generation(project: Path, *, inputs: str | None) -> Steps[bool, Malformed]:
+def reusable_generation(
+    project: Path, *, inputs: str | None
+) -> Steps[bool, Malformed]:
     if inputs is None:
         return False
     previous = yield from readable(project, path=MUTANT_INPUTS)
@@ -1387,7 +1413,9 @@ def reusable_generation(project: Path, *, inputs: str | None) -> Steps[bool, Mal
     return bool(version)
 
 
-def reset_mutants(project: Path, *, inputs: str | None) -> Effect[None, OSError]:
+def reset_mutants(
+    project: Path, *, inputs: str | None
+) -> Effect[None, OSError]:
     folder = project / "mutants"
     removed_folder = threaded(partial(removed, folder))
     fresh = removed_folder >> threaded(folder.mkdir, catching=OSError)
@@ -1408,7 +1436,9 @@ def run_mutants(context: Context) -> Steps[None, Malformed]:
     inputs = mutant_inputs(context)
     marker = write_bytes(project / MUTANTS_RUN, logs_text.encode())
     reusable = yield from reusable_generation(project, inputs=inputs)
-    work = marker if reusable else reset_mutants(project, inputs=inputs) >> marker
+    work = (
+        marker if reusable else reset_mutants(project, inputs=inputs) >> marker
+    )
     _ = raised(run(work, core_limit=1))
     return None
 
@@ -1419,13 +1449,17 @@ def mutants_judged(
     definitions: OrderedSequence[Definition],
     trial: MutationTrial,
 ) -> Verdict:
-    told_run = raised(run(read_bytes(context.logs / "mutmut-run"), core_limit=1))
+    told_run = raised(
+        run(read_bytes(context.logs / "mutmut-run"), core_limit=1)
+    )
     kept(log_of(context, name="mutation"), text=told_run)
     if NOTHING_MATCHES in told_run and trial.work is None:
         return Verdict(status=Passed())
     if trial.status:
         return FAILED
-    return score_mutants(context, definitions=definitions, work=trial.work, trial=trial)
+    return score_mutants(
+        context, definitions=definitions, work=trial.work, trial=trial
+    )
 
 
 @do
@@ -1510,38 +1544,40 @@ def mutation(
     if not sources:
         return FrozenList()
     if not locked(context):
-        return FrozenList(
-            (Check(name="mutation", run=NO_LOCK, checkers=checkers_of(mutated)),)
-        )
+        return FrozenList((
+            Check(name="mutation", run=NO_LOCK, checkers=checkers_of(mutated)),
+        ))
     match shell_only(context, sources=sources):
         case Ok(shell):
             pass
         case failure:
-            failed = Verdict(status=Failed(reason=Reason(text=failure.error.message)))
-            return FrozenList(
-                (Check(name="mutation", run=failed, checkers=checkers_of(mutated)),)
+            failed = Verdict(
+                status=Failed(reason=Reason(text=failure.error.message))
             )
-    return FrozenList(
-        (
-            Check(
-                name="mutation",
-                run=PerDefinition(
-                    run=partial(mutated, shell=shell),
-                    mutation_selection=MutationPrecision.EXACT,
+            return FrozenList((
+                Check(
+                    name="mutation", run=failed, checkers=checkers_of(mutated)
                 ),
-                checkers=checkers_of(mutated),
-                shipped=FrozenList((HYPOTHESIS_PLUGIN,)),
-                units=units.mutation(
-                    FrozenList(path for path in sources if path not in shell),
-                ),
-                options=CheckOptions(
-                    jobs=JobAllocation.SHARED,
-                    timing=Timing.REPORT,
-                    toolchain=Toolchain.PINNED,
-                ),
+            ))
+    return FrozenList((
+        Check(
+            name="mutation",
+            run=PerDefinition(
+                run=partial(mutated, shell=shell),
+                mutation_selection=MutationPrecision.EXACT,
             ),
-        )
-    )
+            checkers=checkers_of(mutated),
+            shipped=FrozenList((HYPOTHESIS_PLUGIN,)),
+            units=units.mutation(
+                FrozenList(path for path in sources if path not in shell),
+            ),
+            options=CheckOptions(
+                jobs=JobAllocation.SHARED,
+                timing=Timing.REPORT,
+                toolchain=Toolchain.PINNED,
+            ),
+        ),
+    ))
 
 
 STANDARD_MODULES: Final = FrozenList(sorted(stdlib_module_names))
@@ -1570,20 +1606,18 @@ def rule_scans(
     *,
     declared: Pyproject,
 ) -> FrozenList[Scan]:
-    return FrozenList(
-        (
-            Scan(
-                config=(HOME / RULES_CONFIG).as_posix(),
-                files=FrozenList(files),
-                item_matching=ItemMatching.UNNAMED,
-            ),
-            Scan(
-                config=(HOME / RULES_CORE_CONFIG).as_posix(),
-                files=FrozenList(purity.core_paths(declared, paths=files)),
-                item_matching=ItemMatching.UNNAMED,
-            ),
-        )
-    )
+    return FrozenList((
+        Scan(
+            config=(HOME / RULES_CONFIG).as_posix(),
+            files=FrozenList(files),
+            item_matching=ItemMatching.UNNAMED,
+        ),
+        Scan(
+            config=(HOME / RULES_CORE_CONFIG).as_posix(),
+            files=FrozenList(purity.core_paths(declared, paths=files)),
+            item_matching=ItemMatching.UNNAMED,
+        ),
+    ))
 
 
 def scanned(
@@ -1632,7 +1666,9 @@ def scanned(
                     FrozenOrderedSet(files) - FrozenOrderedSet(chosen)
                 ),
                 role=project_kind,
-                shell=FrozenOrderedSet(purity.shell_paths(project, paths=chosen)),
+                shell=FrozenOrderedSet(
+                    purity.shell_paths(project, paths=chosen)
+                ),
             ),
         ),
     )
@@ -1658,16 +1694,16 @@ def rules_rewritten(
     )
 
 
-def python_rule_paths(*, shipped: RuleFiles) -> FrozenOrderedDict[str, PurePosixPath]:
-    return FrozenOrderedDict.of(shipped()) | FrozenOrderedDict.of(
-        {
-            DIRECT_IO: PurePosixPath(HOME) / "rules/direct_io.py",
-            **FrozenOrderedDict(
-                (rule, PurePosixPath(HOME) / "rules/deterministic_tests.py")
-                for rule in DETERMINISTIC_TEST_RULE_IDS
-            ),
-        }
-    )
+def python_rule_paths(
+    *, shipped: RuleFiles
+) -> FrozenOrderedDict[str, PurePosixPath]:
+    return FrozenOrderedDict.of(shipped()) | FrozenOrderedDict.of({
+        DIRECT_IO: PurePosixPath(HOME) / "rules/direct_io.py",
+        **FrozenOrderedDict(
+            (rule, PurePosixPath(HOME) / "rules/deterministic_tests.py")
+            for rule in DETERMINISTIC_TEST_RULE_IDS
+        ),
+    })
 
 
 def rewriting(check: Check, *, files: OrderedSequence[PurePosixPath]) -> Check:
@@ -1701,13 +1737,17 @@ def banned_judged(
 ) -> Steps[Outcome, Malformed]:
     rule_exceptions = yield from declared_exceptions(context.project)
     sources = yield from readable_texts(context.project, paths=files)
-    named = FrozenOrderedSet(ast_grep.named_files(files, exceptions=rule_exceptions))
+    named = FrozenOrderedSet(
+        ast_grep.named_files(files, exceptions=rule_exceptions)
+    )
     matches = yield from ast_grep.located(
         report,
         items=FrozenList(
             sources_items(
                 FrozenOrderedDict(
-                    (path, text) for path, text in sources.items() if path in named
+                    (path, text)
+                    for path, text in sources.items()
+                    if path in named
                 ),
             )
         ),
@@ -1717,7 +1757,9 @@ def banned_judged(
     if suites.problems:
         return summarized(suites.problems)
     candidates = started(
-        structured_fields.reported(matches, sources=sources, shell=policy.shell),
+        structured_fields.reported(
+            matches, sources=sources, shell=policy.shell
+        ),
         suites=suites.suites,
     )
     chosen = without_duplicate_loop_findings(
@@ -1759,7 +1801,9 @@ def overlaps_checked(
     config = types_config(context)
     if config is None:
         return Err(
-            Malformed(message="could not configure basedpyright for failure overlap")
+            Malformed(
+                message="could not configure basedpyright for failure overlap"
+            )
         )
     path = (
         context.project / config
@@ -1893,7 +1937,9 @@ def dependents(
     ) -> Steps[tuple[PurePosixPath, Use | None], Malformed]:
         member = members.get(place)
         declared = (
-            Ok(member) if member is not None else (yield from pyproject_at(place))
+            Ok(member)
+            if member is not None
+            else (yield from pyproject_at(place))
         )
         return dependent, dependent_use(
             declared,
@@ -1932,25 +1978,23 @@ def caller_entries(
     depending = yield from dependents(
         taken, folder=folder, name=manifest.name, members=manifests
     )
-    return FrozenList(
-        (
-            *own_callers(taken, side=side),
-            *(
-                entry
-                for found in dependency_paths
-                for entry in python_entries(taken, folder=found, side="sources")
-            ),
-            *(
-                entry
-                for found, use in depending
-                for entry in python_entries(
-                    taken,
-                    folder=found,
-                    side=called_side(use),
-                )
-            ),
-        )
-    )
+    return FrozenList((
+        *own_callers(taken, side=side),
+        *(
+            entry
+            for found in dependency_paths
+            for entry in python_entries(taken, folder=found, side="sources")
+        ),
+        *(
+            entry
+            for found, use in depending
+            for entry in python_entries(
+                taken,
+                folder=found,
+                side=called_side(use),
+            )
+        ),
+    ))
 
 
 def callers(
@@ -2023,53 +2067,53 @@ def vultured(
 
 
 def rules(context: Context) -> FrozenOrderedDict[str, Rule[SourceJudge]]:
-    return FrozenOrderedDict.of(
-        {
-            "immutability": Rule[SourceJudge](
+    return FrozenOrderedDict.of({
+        "immutability": Rule[SourceJudge](
+            judge=partial(
+                sourced,
                 judge=partial(
-                    sourced,
-                    judge=partial(
-                        immutability.run,
-                        index=partial(indexed, root=context.project),
-                    ),
+                    immutability.run,
+                    index=partial(indexed, root=context.project),
                 ),
-                units=units.SYMBOL_RULES,
             ),
-            "symbol-rules": Rule[SourceJudge](
-                judge=symbol_rules_judged, units=units.SYMBOL_RULES
-            ),
-            FAILURE_OVERLAP: Rule[SourceJudge](
-                judge=failure_overlap_judged,
-                units=units.FAILURE_OVERLAP,
-                tools=FrozenList(("BASEDPYRIGHT",)),
-            ),
-            "bool-rules": Rule[SourceJudge](
-                judge=bool_rules_judged, units=units.BOOLEAN_RULES
-            ),
-            "purity": Rule[SourceJudge](judge=pure, units=units.purity(context)),
-            "structure": Rule[SourceJudge](
-                judge=partial(sourced, judge=structure.run),
-                units=units.SOURCED,
-            ),
-            GUARDED_VENDOR_CALLS: Rule[SourceJudge](
-                judge=guarded_calls,
-                units=units.guarded(context),
-            ),
-            CLI_MAIN: Rule[SourceJudge](judge=cli_main_judged, units=units.CLI_MAIN),
-            "unused": Rule[SourceJudge](
-                judge=partial(vultured, side="sources"),
-                units=units.UNUSED,
-                side="sources",
-                tools=FrozenList(("VULTURE",)),
-            ),
-            "unused-tests": Rule[SourceJudge](
-                judge=partial(vultured, side="tests"),
-                units=units.UNUSED,
-                side="tests",
-                tools=FrozenList(("VULTURE",)),
-            ),
-        }
-    )
+            units=units.SYMBOL_RULES,
+        ),
+        "symbol-rules": Rule[SourceJudge](
+            judge=symbol_rules_judged, units=units.SYMBOL_RULES
+        ),
+        FAILURE_OVERLAP: Rule[SourceJudge](
+            judge=failure_overlap_judged,
+            units=units.FAILURE_OVERLAP,
+            tools=FrozenList(("BASEDPYRIGHT",)),
+        ),
+        "bool-rules": Rule[SourceJudge](
+            judge=bool_rules_judged, units=units.BOOLEAN_RULES
+        ),
+        "purity": Rule[SourceJudge](judge=pure, units=units.purity(context)),
+        "structure": Rule[SourceJudge](
+            judge=partial(sourced, judge=structure.run),
+            units=units.SOURCED,
+        ),
+        GUARDED_VENDOR_CALLS: Rule[SourceJudge](
+            judge=guarded_calls,
+            units=units.guarded(context),
+        ),
+        CLI_MAIN: Rule[SourceJudge](
+            judge=cli_main_judged, units=units.CLI_MAIN
+        ),
+        "unused": Rule[SourceJudge](
+            judge=partial(vultured, side="sources"),
+            units=units.UNUSED,
+            side="sources",
+            tools=FrozenList(("VULTURE",)),
+        ),
+        "unused-tests": Rule[SourceJudge](
+            judge=partial(vultured, side="tests"),
+            units=units.UNUSED,
+            side="tests",
+            tools=FrozenList(("VULTURE",)),
+        ),
+    })
 
 
 def rule_check(check: str, *, row: Rule[SourceJudge], found: Sides) -> Check:
@@ -2091,25 +2135,25 @@ def imports(context: Context) -> FrozenList[Check]:
     ):
         return FrozenList()
     environment = (
-        ImportEnvironment.LOCKED if locked(context) else ImportEnvironment.ISOLATED
+        ImportEnvironment.LOCKED
+        if locked(context)
+        else ImportEnvironment.ISOLATED
     )
     argv = import_linter(context.pins, environment=environment)
-    return FrozenList(
-        (
-            Check(
-                name="imports",
-                run=Command(argv=argv),
-                checkers=checkers_of(imports),
-                units=units.IMPORTS,
-                tools=FrozenList(("IMPORT_LINTER",)),
-                options=CheckOptions(
-                    toolchain=Toolchain.PINNED
-                    if environment is ImportEnvironment.LOCKED
-                    else Toolchain.SYSTEM
-                ),
+    return FrozenList((
+        Check(
+            name="imports",
+            run=Command(argv=argv),
+            checkers=checkers_of(imports),
+            units=units.IMPORTS,
+            tools=FrozenList(("IMPORT_LINTER",)),
+            options=CheckOptions(
+                toolchain=Toolchain.PINNED
+                if environment is ImportEnvironment.LOCKED
+                else Toolchain.SYSTEM
             ),
-        )
-    )
+        ),
+    ))
 
 
 def tools(
@@ -2125,84 +2169,78 @@ def toolchain(context: Context) -> str:
 
 def checks(context: Context) -> FrozenList[Check]:
     found = sides_of(context)
-    return FrozenList(
-        (
-            *(
-                rewriting(check, files=found.files())
-                for check in repository_checks(
-                    context,
-                    policy=partial(
-                        policed,
-                        standard=STANDARD_POLICY,
-                        decoders=DECODERS,
-                    ),
-                    scan=partial(scanned, files=found.files()),
-                    rule_config=FrozenList(
-                        (
-                            *manifest(PYPROJECT.as_posix()),
-                            units.ROLE,
-                            units.PART_ROLE,
-                        )
-                    ),
-                    shipped=shipped_standards(
-                        STANDARD_POLICY.configuration,
-                        standards=HOME,
-                    ),
-                )
-            ),
-            Check(
-                name="format",
-                run=Whole(run=partial(formatted, flags=("--check",))),
-                checkers=checkers_of(formatted),
-                units=units.FORMAT,
-                tools=FrozenList(("RUFF",)),
-                shipped=ruff_shipped(context),
-                fix=Whole(run=partial(formatted, flags=())),
-            ),
-            Check(
-                name="lint",
-                run=Whole(run=partial(linted, sources=found.files())),
-                checkers=checkers_of(linted),
-                units=units.LINT,
-                tools=FrozenList(("RUFF",)),
-                shipped=ruff_shipped(context),
-                fix=Whole(run=partial(relinted, sources=found.files())),
-            ),
-            types(context, files=found.files()),
-            *tests(context),
-            *(
-                rule_check(check, row=row, found=found)
-                for check, row in rules(context).items()
-                if found.has(row.side)
-            ),
-            *imports(context),
-            *mutation(context, sources=found.sources),
-            duplication(context, formats="python"),
-            volume("py,pyw"),
-        )
-    )
+    return FrozenList((
+        *(
+            rewriting(check, files=found.files())
+            for check in repository_checks(
+                context,
+                policy=partial(
+                    policed,
+                    standard=STANDARD_POLICY,
+                    decoders=DECODERS,
+                ),
+                scan=partial(scanned, files=found.files()),
+                rule_config=FrozenList((
+                    *manifest(PYPROJECT.as_posix()),
+                    units.ROLE,
+                    units.PART_ROLE,
+                )),
+                shipped=shipped_standards(
+                    STANDARD_POLICY.configuration,
+                    standards=HOME,
+                ),
+            )
+        ),
+        Check(
+            name="format",
+            run=Whole(run=partial(formatted, flags=("--check",))),
+            checkers=checkers_of(formatted),
+            units=units.FORMAT,
+            tools=FrozenList(("RUFF",)),
+            shipped=ruff_shipped(context),
+            fix=Whole(run=partial(formatted, flags=())),
+        ),
+        Check(
+            name="lint",
+            run=Whole(run=partial(linted, sources=found.files())),
+            checkers=checkers_of(linted),
+            units=units.LINT,
+            tools=FrozenList(("RUFF",)),
+            shipped=ruff_shipped(context),
+            fix=Whole(run=partial(relinted, sources=found.files())),
+        ),
+        types(context, files=found.files()),
+        *tests(context),
+        *(
+            rule_check(check, row=row, found=found)
+            for check, row in rules(context).items()
+            if found.has(row.side)
+        ),
+        *imports(context),
+        *mutation(context, sources=found.sources),
+        duplication(context, formats="python"),
+        volume("py,pyw"),
+    ))
 
 
-GUIDED: Final = FrozenOrderedDict.of(
-    {
-        **bool_rules.GUIDANCE,
-        **direct_io.GUIDANCE,
-        **deterministic_tests.GUIDANCE,
-        **purity.GUIDANCE,
-        **enum_rules.GUIDANCE,
-        **failure_overlap.GUIDANCE,
-        **module_sentinels.GUIDANCE,
-        **collection_returns.GUIDANCE,
-        CLI_MAIN: cli_main.GUIDE,
-        **immutability.GUIDANCE,
-        **record_fields.GUIDANCE,
-        **specialise.GUIDANCE,
-        **string_dispatch.GUIDANCE,
-        **structure.GUIDANCE,
-        **vendor_calls.GUIDANCE,
-        **vulture.GUIDANCE,
-    }
-)
+GUIDED: Final = FrozenOrderedDict.of({
+    **bool_rules.GUIDANCE,
+    **direct_io.GUIDANCE,
+    **deterministic_tests.GUIDANCE,
+    **purity.GUIDANCE,
+    **enum_rules.GUIDANCE,
+    **failure_overlap.GUIDANCE,
+    **module_sentinels.GUIDANCE,
+    **collection_returns.GUIDANCE,
+    CLI_MAIN: cli_main.GUIDE,
+    **immutability.GUIDANCE,
+    **record_fields.GUIDANCE,
+    **specialise.GUIDANCE,
+    **string_dispatch.GUIDANCE,
+    **structure.GUIDANCE,
+    **vendor_calls.GUIDANCE,
+    **vulture.GUIDANCE,
+})
 
 
 def teaching(_standards: str) -> Teaching:
