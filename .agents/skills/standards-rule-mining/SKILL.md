@@ -9,6 +9,8 @@ Start with the repository. Pick the areas to inspect from its entry points, test
 
 For a promising observation, search elsewhere in the adopter for both the pattern and legitimate lookalikes. Read the surrounding code. Check the shared standards and their fixtures for existing coverage. Judge whether the problem recurs or generalizes, whether the proposed change improves behavior or modeling, and what evidence a checker can see. A local fix or an existing rule may be the best conclusion. Avoid filling a quota.
 
+Before promoting a finding, state the obligation in terms of what a caller can rely on. Remove the motivating API, syntax, and domain nouns. Apply it to a materially different operation and show what decision it predicts there. Two implementations of the same workaround count as one case. A slogan like “handle failures” needs a concrete test: which value or state would falsely claim success? Give a nearby case where the obligation permits a different choice. Label hypothetical transfer examples. Keep a finding local when the broader obligation adds no predictive power.
+
 Present each surviving candidate individually. Link the source, give each suggestion its own labeled **Before** and **After** code blocks in the adopter’s language, and walk one concrete value or operation through both. State the principle that explains the improvement, the nearest case that should pass, and the limits of mechanical detection. Identify illustrative code and distinguish observed occurrences from inferred coverage.
 
 Deliver proposals for selection. An accepted candidate, its examples, and its detection boundary are the inputs to [rule authoring](../standards-rule-authoring/SKILL.md).
