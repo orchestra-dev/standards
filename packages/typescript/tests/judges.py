@@ -225,14 +225,13 @@ def policed(case: Case, project: Project) -> Steps[Outcome, Malformed]:
         for path in policy.paths(asked, exceptions=excepted(project))
     )
     found = FrozenOrderedDict(item for item in contents if item is not None)
-    return (
-        yield from policy_judged(
-            asked,
-            standard=typescript.STANDARD_POLICY,
-            decoders=typescript.DECODERS,
-            found=found,
-        )
+    outcome = yield from policy_judged(
+        asked,
+        standard=typescript.STANDARD_POLICY,
+        decoders=typescript.DECODERS,
+        found=found,
     )
+    return outcome
 
 
 JUDGES: Final = FrozenOrderedDict[str, Judge]((

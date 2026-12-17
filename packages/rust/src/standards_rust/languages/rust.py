@@ -706,15 +706,14 @@ def core_outcome(
         paths=core_crates.sources_of(libraries, files=tracked),
     )
     exceptions = yield from exceptions_at(root)
-    return (
-        yield from core_crates.run(
-            ran,
-            found=libraries,
-            files=tracked,
-            sources=sources,
-            exceptions=exceptions,
-        )
+    outcome = yield from core_crates.run(
+        ran,
+        found=libraries,
+        files=tracked,
+        sources=sources,
+        exceptions=exceptions,
     )
+    return outcome
 
 
 @do
@@ -730,14 +729,13 @@ def api_of(
     found = yield from readable_texts(root, paths=documents)
     sources = FrozenList(found.get(document) for document in documents)
     exceptions = yield from exceptions_at(root)
-    return (
-        yield from api.run(
-            sources,
-            exceptions=exceptions,
-            records=staged(partial(api.wanted, sources)),
-            completed=completed,
-        )
+    outcome = yield from api.run(
+        sources,
+        exceptions=exceptions,
+        records=staged(partial(api.wanted, sources)),
+        completed=completed,
     )
+    return outcome
 
 
 def documented(
@@ -897,13 +895,12 @@ def flaked(
     source = yield from readable(root, path=junit)
     report = yield from decode_xml(source or "")
     exceptions = yield from exceptions_at(root)
-    return (
-        yield from flaky_run(
-            report,
-            listings=listings,
-            exceptions=exceptions,
-        )
+    outcome = yield from flaky_run(
+        report,
+        listings=listings,
+        exceptions=exceptions,
     )
+    return outcome
 
 
 def junit_run(
@@ -1051,16 +1048,15 @@ def mutation_outcome(
         report, paths=(outcomes_path, mutants_path)
     )
     outcomes = sources.get(outcomes_path)
-    return (
-        yield from mutation_run(
-            MutantsRun(
-                mutants=decode_mutants(sources.get(mutants_path) or ""),
-                outcomes=decode_mutation_report(outcomes)
-                if outcomes is not None
-                else None,
-            ),
-        )
+    outcome = yield from mutation_run(
+        MutantsRun(
+            mutants=decode_mutants(sources.get(mutants_path) or ""),
+            outcomes=decode_mutation_report(outcomes)
+            if outcomes is not None
+            else None,
+        ),
     )
+    return outcome
 
 
 def mutants_run(

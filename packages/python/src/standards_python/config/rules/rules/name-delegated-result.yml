@@ -1,0 +1,18 @@
+id: name-delegated-result
+language: python
+severity: error
+message: "the delegated step's result is returned without a name"
+note: "bind the result of `yield from` to a name that describes its value, then return that name"
+metadata:
+  category: banned
+  topic: naming
+utils:
+  delegated:
+    any:
+      - kind: yield
+        pattern: "yield from $STEP"
+      - kind: parenthesized_expression
+        has: { matches: delegated }
+rule:
+  kind: return_statement
+  has: { matches: delegated }

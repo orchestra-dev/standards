@@ -1215,11 +1215,10 @@ def rejected(context: Context, *, inspection: Path) -> Verdict:
     ]:
         text = yield from read_or_empty(context.project, path=inspection)
         exceptions = yield from exceptions_at(context.project)
-        return (
-            yield from oxlint_validate(
-                payloads.decode_inspection(text), exceptions=exceptions
-            )
+        outcome = yield from oxlint_validate(
+            payloads.decode_inspection(text), exceptions=exceptions
         )
+        return outcome
 
     validated = ruled(
         context,
@@ -1510,14 +1509,13 @@ def configured_oxlint(
         manifests=FrozenOrderedDict(declared.items()),
     )
     exceptions = yield from exceptions_at(context.project)
-    return (
-        yield from oxlint_config(
-            setup,
-            read=read,
-            exceptions=exceptions,
-            purpose=purpose,
-        )
+    outcome = yield from oxlint_config(
+        setup,
+        read=read,
+        exceptions=exceptions,
+        purpose=purpose,
     )
+    return outcome
 
 
 @failing(Verdict)
@@ -1670,9 +1668,10 @@ def stale_lint(
         else None,
     )
     exceptions = yield from exceptions_at(root)
-    return (
-        yield from staleness.lint(audit, files=scripts, exceptions=exceptions)
+    outcome = yield from staleness.lint(
+        audit, files=scripts, exceptions=exceptions
     )
+    return outcome
 
 
 @failing(Verdict)
@@ -1886,14 +1885,13 @@ def knip_written(
 ) -> Generator[Err[Malformed, object], None, Outcome]:
     found = yield from readable_texts(root, paths=knip.FILES)
     exceptions = yield from exceptions_at(root)
-    return (
-        yield from knip.run(
-            setup,
-            texts=found,
-            exceptions=exceptions,
-            records=schemas.staged(DECODERS, want=partial(knip.wanted, found)),
-        )
+    outcome = yield from knip.run(
+        setup,
+        texts=found,
+        exceptions=exceptions,
+        records=schemas.staged(DECODERS, want=partial(knip.wanted, found)),
     )
+    return outcome
 
 
 @final
@@ -2040,12 +2038,11 @@ def knip_audited(knip_run: KnipRun) -> Outcome | Verdict:
             read_or_empty(root, path=logs / name) for name in KNIP_AUDITS
         )
         exceptions = yield from exceptions_at(root)
-        return (
-            yield from staleness.knip(
-                FrozenList(map(decoded_knip, reports)),
-                exceptions=exceptions,
-            )
+        outcome = yield from staleness.knip(
+            FrozenList(map(decoded_knip, reports)),
+            exceptions=exceptions,
         )
+        return outcome
 
     return applied(
         context,
@@ -2086,12 +2083,11 @@ def unused_tests(context: Context) -> Verdict:
     def stale_test_hints() -> Generator[Err[Malformed, object], None, Outcome]:
         text = yield from read_or_empty(root, path=hints)
         exceptions = yield from exceptions_at(root)
-        return (
-            yield from knip.stale(
-                json.decode(text) >> as_type[list[KnipHint]],
-                exceptions=exceptions,
-            )
+        outcome = yield from knip.stale(
+            json.decode(text) >> as_type[list[KnipHint]],
+            exceptions=exceptions,
         )
+        return outcome
 
     return combined(
         context,
@@ -2428,15 +2424,14 @@ def mutate_globs(
         return found.mutate
 
     text = yield from readable(context.project, path=config)
-    return (
-        yield from (
-            stryker_config_of(
-                payloads.decode_stryker(text) if text is not None else None,
-                path=config,
-            )
-            >> mutates
+    globs = yield from (
+        stryker_config_of(
+            payloads.decode_stryker(text) if text is not None else None,
+            path=config,
         )
+        >> mutates
     )
+    return globs
 
 
 def mutable(context: Context) -> Result[FrozenList[PurePosixPath], Malformed]:

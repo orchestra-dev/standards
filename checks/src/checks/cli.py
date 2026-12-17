@@ -557,7 +557,8 @@ def part_inputs(
         return None
     package = package_at(part, shell=shell)
     if package is None:
-        return (yield from Err(part.language))
+        unavailable = yield from Err[str, Input | None](part.language)
+        return unavailable
     run = started_run(
         package,
         part=part,

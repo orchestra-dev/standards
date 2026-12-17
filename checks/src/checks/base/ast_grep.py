@@ -324,7 +324,8 @@ def named(
     records: Records,
 ) -> Steps[FrozenList[Match], Malformed]:
     listed = yield from items_of(items, records=records)
-    return (yield from located(report, items=listed, records=records))
+    matches = yield from located(report, items=listed, records=records)
+    return matches
 
 
 @do

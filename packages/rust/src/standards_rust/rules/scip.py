@@ -118,7 +118,10 @@ def payload(
         value, end = yield from varint(data, start=at)
         return (Field(number=number, wire=wire, value=value), end)
     step = yield from sized(data, at=at, wire=wire)
-    return (yield from spanned(data, number=number, wire=wire, step=step))
+    field_and_offset = yield from spanned(
+        data, number=number, wire=wire, step=step
+    )
+    return field_and_offset
 
 
 def spanned(
@@ -138,7 +141,10 @@ def spanned(
 @do
 def field_at(data: bytes, *, start: int) -> Steps[tuple[Field, int], Malformed]:
     key, at = yield from varint(data, start=start)
-    return (yield from payload(data, number=key >> 3, wire=key & 7, at=at))
+    field_and_offset = yield from payload(
+        data, number=key >> 3, wire=key & 7, at=at
+    )
+    return field_and_offset
 
 
 def steps[T](data: bytes, *, read: Reader[T]) -> Iterator[Parsed[T]]:
@@ -209,13 +215,12 @@ def document(data: bytes) -> Steps[Document, Malformed]:
 @do
 def index(data: bytes) -> Steps[FrozenList[Document], Malformed]:
     found = yield from fields(data)
-    return (
-        yield from collected(
-            document(part.data)
-            for part in found
-            if part.number == DOCUMENTS and part.wire == LENGTH
-        )
+    documents = yield from collected(
+        document(part.data)
+        for part in found
+        if part.number == DOCUMENTS and part.wire == LENGTH
     )
+    return documents
 
 
 @final

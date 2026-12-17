@@ -336,16 +336,15 @@ def policy_outcome(
         root,
         paths=policy.paths(asked, exceptions=exceptions),
     )
-    return (
-        yield from policy_judged(
-            asked,
-            standard=standard,
-            decoders=decoders,
-            found=FrozenOrderedDict(
-                (path.as_posix(), text) for path, text in found.items()
-            ),
-        )
+    outcome = yield from policy_judged(
+        asked,
+        standard=standard,
+        decoders=decoders,
+        found=FrozenOrderedDict(
+            (path.as_posix(), text) for path, text in found.items()
+        ),
     )
+    return outcome
 
 
 def checked_policy(
@@ -472,17 +471,16 @@ def actionlint(context: Context) -> Verdict:
             paths=listed(context.snapshot, globs=STEP_FILES),
         )
         exceptions = yield from exceptions_at(context.project)
-        return (
-            yield from workflows.run(
-                found,
-                files=files,
-                exceptions=exceptions,
-                records=known(
-                    DECODERS,
-                    wanted=workflows.wanted(found, files=files),
-                ),
-            )
+        outcome = yield from workflows.run(
+            found,
+            files=files,
+            exceptions=exceptions,
+            records=known(
+                DECODERS,
+                wanted=workflows.wanted(found, files=files),
+            ),
         )
+        return outcome
 
     return ruled(context, check="workflows", judge=workflow_outcome)
 
@@ -610,7 +608,8 @@ def scope_judged(
     taken: Snapshot,
 ) -> Steps[Outcome, Malformed]:
     scope = yield from scoped(context, taken=taken)
-    return (yield from judge(taken.root, scope=scope))
+    outcome = yield from judge(taken.root, scope=scope)
+    return outcome
 
 
 def documented(context: Context, *, check: str, judge: ScopeJudge) -> Verdict:
@@ -706,7 +705,8 @@ def documentation_digest(
     @do
     def projected() -> Steps[Key, Malformed]:
         scope = yield from scoped(context, taken=taken)
-        return (yield from digest(taken.root, scope=scope))
+        key = yield from digest(taken.root, scope=scope)
+        return key
 
     return value(projected() | Ok(None))
 
@@ -1263,18 +1263,17 @@ def scanned(
     @do
     def scan_outcome() -> Steps[Outcome, Malformed]:
         exceptions = yield from exceptions_at(context.project)
-        return (
-            yield from rules_outcome(
-                judged,
-                exceptions=exceptions,
-                records=known(
-                    DECODERS,
-                    wanted=ast_grep.wanted(judged.report, items=judged.items),
-                ),
-                suites=suites.suites,
-                allowed=allowed,
-            )
+        outcome = yield from rules_outcome(
+            judged,
+            exceptions=exceptions,
+            records=known(
+                DECODERS,
+                wanted=ast_grep.wanted(judged.report, items=judged.items),
+            ),
+            suites=suites.suites,
+            allowed=allowed,
         )
+        return outcome
 
     return ruled(context, check=RULES, judge=scan_outcome)
 

@@ -556,7 +556,8 @@ def stale_ruff_judged(
         ),
     )
     exceptions = yield from exceptions_at(context.project)
-    return (yield from ruff_stale(ran, tracked=sources, exceptions=exceptions))
+    outcome = yield from ruff_stale(ran, tracked=sources, exceptions=exceptions)
+    return outcome
 
 
 @final

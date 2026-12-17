@@ -1,5 +1,22 @@
 # Examples of the Python standards
 
+## `name-delegated-result`
+
+Fails:
+
+```python
+def read_count_file(path):
+    return (yield from read_count(path))
+```
+
+Passes:
+
+```python
+def read_count_file(path):
+    count = yield from read_count(path)
+    return count
+```
+
 ## `name-each-value`
 
 Fails:
