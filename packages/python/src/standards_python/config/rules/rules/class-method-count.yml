@@ -1,0 +1,30 @@
+id: class-method-count
+language: python
+severity: error
+message: "this class directly declares more than 15 methods"
+note: "move a cohesive operation and its callers to their owner and remove the superseded entry point"
+metadata:
+  category: banned
+  topic: functions
+ignores:
+  - "**/tests/**"
+  - "**/test_*.py"
+  - "**/*_test.py"
+  - "**/conftest.py"
+utils:
+  method:
+    any:
+      - kind: function_definition
+      - kind: decorated_definition
+        has:
+          kind: function_definition
+rule:
+  kind: class_definition
+  has:
+    field: body
+    kind: block
+    has:
+      nthChild:
+        position: 16
+        ofRule: { matches: method }
+      matches: method
