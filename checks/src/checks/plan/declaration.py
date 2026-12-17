@@ -1,8 +1,9 @@
 from dataclasses import field
 from enum import Enum, auto
-from pathlib import Path, PurePosixPath
+from pathlib import PurePosixPath
 from typing import Final, Protocol, final, override
 lazy from collections.abc import Callable
+lazy from pathlib import Path
 
 from std.collections import FrozenList, FrozenOrderedDict
 from std.record import record, stateful

@@ -4,6 +4,8 @@ from ast import (
     AnnAssign,
     AsyncFunctionDef,
     Attribute,
+    BinOp,
+    BitOr,
     ClassDef,
     Constant,
     FunctionDef,
@@ -12,7 +14,10 @@ from ast import (
     ImportFrom,
     Module,
     Name,
+    Subscript,
+    Tuple,
     TypeVar,
+    arg,
     expr,
     parse,
     stmt,
@@ -24,7 +29,7 @@ lazy from collections.abc import Iterable, Iterator
 
 from checks.base.exceptions import RuleId
 from checks.base.guidance import Guided, Reach, Topic
-from checks.base.imports import Source, imported, source
+from checks.base.imports import ImportStatement, Source, imported, source
 from checks.base.items import UNNAMED
 from checks.base.modules import ModuleName, module_name, within
 from std.collections import (
@@ -317,6 +322,65 @@ def pure_import(
     return within(name, roots=pure) or pure_members(members, pure=pure)
 
 
+def annotation_expression(node: AST) -> expr | None:
+    match node:
+        case arg(annotation=annotation) | AnnAssign(annotation=annotation):
+            return annotation
+        case FunctionDef(returns=returns) | AsyncFunctionDef(returns=returns):
+            return returns
+        case _:
+            return None
+
+
+def annotation_references(annotation: expr) -> Iterator[Name]:
+    match annotation:
+        case Name():
+            yield annotation
+        case BinOp(left=left, op=BitOr(), right=right):
+            yield from annotation_references(left)
+            yield from annotation_references(right)
+        case Subscript(value=outer, slice=inner):
+            yield from annotation_references(outer)
+            yield from annotation_references(inner)
+        case Tuple(elts=elements):
+            for element in elements:
+                yield from annotation_references(element)
+        case _:
+            return
+
+
+def path_used_as_type(tree: Module, statement: stmt) -> bool:
+    match statement:
+        case ImportFrom(
+            module="pathlib", level=0, is_lazy=1, names=[member]
+        ) if statement in tree.body and member.name == "Path":
+            binding = member.asname or member.name
+        case _:
+            return False
+    references = FrozenOrderedSet(
+        node
+        for node in walk(tree)
+        if isinstance(node, Name) and node.id == binding
+    )
+    annotations = FrozenOrderedSet(
+        reference
+        for node in walk(tree)
+        if (annotation := annotation_expression(node)) is not None
+        for reference in annotation_references(annotation)
+    )
+    return bool(references) and all(
+        reference in annotations for reference in references
+    )
+
+
+def allowed_import(
+    found: ImportStatement, *, tree: Module, pure: OrderedSequence[ModuleName]
+) -> bool:
+    return pure_import(
+        found.module, members=found.members, pure=pure
+    ) or path_used_as_type(tree, found.statement)
+
+
 def import_findings(
     tree: Module,
     *,
@@ -340,7 +404,7 @@ def import_findings(
         )
         for found in imported(tree, origin=origin)
         if (found.statement.lineno, found.statement.col_offset) not in typed
-        and not pure_import(found.module, members=found.members, pure=pure)
+        and not allowed_import(found, tree=tree, pure=pure)
     )
 
 

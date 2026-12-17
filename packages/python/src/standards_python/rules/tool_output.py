@@ -1,4 +1,4 @@
-from pathlib import Path, PurePosixPath
+from pathlib import PurePath, PurePosixPath
 from typing import Final, final
 lazy from collections.abc import Iterable, Iterator
 
@@ -30,7 +30,7 @@ def ruff_finding(found: RuffViolation) -> Finding:
     return Finding(
         rule=found.code or "invalid-syntax",
         message=found.message,
-        path=PurePosixPath(found.path.as_posix()),
+        path=found.path,
         line=found.line,
     )
 
@@ -68,7 +68,7 @@ def junit_cases(element: XmlElement) -> FrozenList[XmlElement]:
 
 
 def failed_case(
-    root: Path, *, case: XmlElement, outcome: XmlElement
+    root: PurePath, *, case: XmlElement, outcome: XmlElement
 ) -> Finding:
     found = case.attributes
     test = "::".join(filter(None, (found.get("classname"), found.get("name"))))
@@ -83,7 +83,7 @@ def failed_case(
     )
 
 
-def failures(root: Path, *, report: XmlElement) -> Iterator[Finding]:
+def failures(root: PurePath, *, report: XmlElement) -> Iterator[Finding]:
     return (
         failed_case(root, case=case, outcome=outcome)
         for case in junit_cases(report)
