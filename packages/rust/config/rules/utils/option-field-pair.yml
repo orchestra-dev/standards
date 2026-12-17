@@ -1,0 +1,17 @@
+id: option-field-pair
+language: rust
+utils:
+  field:
+    kind: field_expression
+    has: { field: value, pattern: $OWNER }
+  operand:
+    any:
+      - matches: field
+      - kind: reference_expression
+        has: { field: value, matches: field }
+rule:
+  kind: tuple_expression
+  all:
+    - has: { nthChild: 1, matches: operand }
+    - has: { nthChild: 2, matches: operand }
+    - not: { has: { nthChild: 3 } }
