@@ -13,4 +13,6 @@ Before promoting a finding, state the obligation in terms of what a caller can r
 
 Present each surviving candidate individually. Link the source, give each suggestion its own labeled **Before** and **After** code blocks in the adopter’s language, and walk one concrete value or operation through both. State the principle that explains the improvement, the nearest case that should pass, and the limits of mechanical detection. Identify illustrative code and distinguish observed occurrences from inferred coverage.
 
+If detection requires facts the checker cannot establish, identify what evidence would make the rule enforceable. Present the observation as a design finding until that evidence exists.
+
 Deliver proposals for selection. An accepted candidate, its examples, and its detection boundary are the inputs to [rule authoring](../standards-rule-authoring/SKILL.md).

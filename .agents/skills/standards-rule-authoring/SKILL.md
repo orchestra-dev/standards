@@ -15,6 +15,8 @@ Explain why the principle favors the after example over the before example. If b
 
 Describe the evidence a checker could recognize. Give a similar legitimate example that should pass, and explain the difference. When the evidence only supports a narrower check, state its limits.
 
+Before fixing matcher scope, scan the adopter and inspect contrasting hits. For a proposed error path, follow the error to the caller and check whether state changes before rejection. Report pattern matches separately from demonstrated failures.
+
 Carry forward the caller guarantee and the second, materially different case that established its scope. Document which manifestations the checker can prove. Use the domain-specific example as a regression fixture. A narrow matcher can enforce part of a shared principle; describe that coverage precisely.
 
 ## Implement and verify
