@@ -13,6 +13,7 @@ from std.record import error, record
 from std.result import Err, Ok, Result, catching
 from std.runtime import run
 from std.schema import Malformed
+from std.stream import pipe
 lazy from std.collections import OrderedSequence, OrderedSet
 
 MAIN: Final = "refs/heads/main"
@@ -92,7 +93,8 @@ class Revision:
 
 
 def output(program: str, *arguments: str) -> str:
-    match executed((program, *arguments)) > run:
+    argv = (program, *arguments)
+    match Ok(argv) >> pipe >> executed > run:
         case Err(error):
             raise error
         case Ok(done) if done.status == 0:
