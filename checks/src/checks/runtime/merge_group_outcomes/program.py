@@ -8,12 +8,12 @@ from typing import Final, final
 
 from std.codec import as_type, json
 from std.collections import FrozenList, FrozenOrderedSet
+from std.command import executed
 from std.record import error, record
-from std.result import Err, Result, catching
+from std.result import Err, Result, catching, raised
+from std.runtime import run
 from std.schema import Malformed
 lazy from std.collections import OrderedSequence, OrderedSet
-
-from checks.runtime.process import run
 
 MAIN: Final = "refs/heads/main"
 SHA: Final = r"[0-9a-f]{40}"
@@ -92,10 +92,10 @@ class Revision:
 
 
 def output(program: str, *arguments: str) -> str:
-    result = run(program, *arguments)
-    if result.returncode:
+    result = raised(run(executed((program, *arguments)), core_limit=1))
+    if result.status:
         raise CommandError(command=program)
-    return result.stdout
+    return result.stdout.decode()
 
 
 def revision_of(line: str) -> Revision:

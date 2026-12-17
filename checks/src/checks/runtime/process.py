@@ -41,10 +41,6 @@ def run(
     )
 
 
-def pipe(payload: bytes, *arguments: str) -> int:
-    return subprocess.run(arguments, input=payload, check=False).returncode
-
-
 def started(invocation: Invocation) -> Finished:
     match invocation.output:
         case str() as output:

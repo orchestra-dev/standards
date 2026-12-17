@@ -94,13 +94,17 @@ def launcher_of(project: Path, source: str) -> Path:
         (executable, "-m", "standards_typescript"),
     )),
 )
+@pytest.mark.parametrize("child_status", FrozenList((0, 3)))
 def test_checks_tsgolint_runs_tsgolint_over_the_merged_compiler_config(
     project: Path,
     program: OrderedSequence[str],
+    child_status: int,
 ) -> None:
     root = project.as_posix()
     source = f"{root}/src/a.ts"
     launcher = launcher_of(project, source)
+    with (project / "tsgolint").open("a") as child:
+        _ = child.write(f"exit {child_status}\n")
     payload: json.Value = FrozenOrderedDict.of({
         "version": 2,
         "configs": FrozenList((
@@ -120,7 +124,7 @@ def test_checks_tsgolint_runs_tsgolint_over_the_merged_compiler_config(
         stdin=dumps(payload, default=dict),
         cwd=root,
     )
-    assert result.returncode == 0
+    assert result.returncode == child_status
     assert not result.stdout
     assert (project / "arguments").read_text() == "headless\n"
     received = (project / "received.json").read_text()
