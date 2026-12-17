@@ -1,5 +1,4 @@
 from functools import partial
-from os.path import relpath
 from pathlib import Path, PurePosixPath
 from typing import Final
 lazy from collections.abc import Iterable, Iterator
@@ -85,7 +84,7 @@ def member_manifests(
             return place, inherited(
                 declared,
                 root=shared,
-                folder=PurePosixPath(relpath(top, place)),
+                folder=PurePosixPath(top.relative_to(place, walk_up=True)),
             )
 
         return pyproject_loaded(path) >> manifest
@@ -131,13 +130,11 @@ def sourced_pyproject(context: Context) -> Result[Pyproject, Malformed]:
 
     def merged(declared: Pyproject) -> Result[Pyproject, Malformed]:
         def resolved(shared: Pyproject) -> Pyproject:
-            folder = PurePosixPath(
-                relpath(
-                    top,
-                    run(canonical(context.project), core_limit=1).value,
-                )
+            project = run(canonical(context.project), core_limit=1).value
+            folder = top.relative_to(project, walk_up=True)
+            return inherited(
+                declared, root=shared, folder=PurePosixPath(folder)
             )
-            return inherited(declared, root=shared, folder=folder)
 
         return pyproject_loaded(top) >> resolved
 
