@@ -352,7 +352,7 @@ def test_a_file_changed_during_the_run_leaves_every_unit_it_reads_unrecorded(
 
 def editing(context: Context, *, selected: OrderedSequence[str]) -> Verdict:
     assert FrozenList(selected) == ("a", "b")
-    appended("# edited\n", path=Path(context.project, "a/lib.py"))
+    appended("# edited\n", path=context.project / "a/lib.py")
     return Verdict(status=Passed())
 
 
@@ -510,7 +510,7 @@ def test_out_of_git_every_check_runs_unkeyed_and_the_run_says_why(
     (result,) = found.checks
     assert (result.status, result.key) == ("passed", None)
     assert found.status == 0
-    assert found.stderr == unkept(str(tmp_path / "project"))
+    assert found.stderr == unkept(tmp_path / "project")
     verified = run_fake(
         tmp_path,
         fake=(check("lint"),),
@@ -587,7 +587,8 @@ def test_a_command_check_runs_its_arguments_with_the_pins_and_the_pinned_python_
     assert scrub.logged is not None
     assert scrub.logged.log == str(work / "logs/scrub.log")
     assert (
-        read(scrub.logged.log) == "scrub --check --at=26.13.1\n/pinned/bin\n\n"
+        read(Path(scrub.logged.log))
+        == "scrub --check --at=26.13.1\n/pinned/bin\n\n"
     )
     _, command_check = seen.seen()
     assert command_check.cwd == str(work / "project")
@@ -714,20 +715,20 @@ def cloned(work: Path) -> Path:
     write(clone / "app.py", text="VALUE = 1\n")
     write(clone / "a/lib.py", text="A = 1\n")
     write(clone / "b/lib.py", text="B = 1\n")
-    repo = ok(repository(str(clone)))
+    repo = ok(repository(clone))
     _ = repo.remotes.create("origin", str(work / "origin.git"))
     return clone
 
 
 def test_recorded_passes_are_pushed_to_origin_at_the_end(work: Path) -> None:
     _ = pygit2.init_repository(str(work / "origin.git"), bare=True)
-    repo = ok(repository(str(work / "project")))
+    repo = ok(repository(work / "project"))
     _ = repo.remotes.create("origin", str(work / "origin.git"))
     found = run_fake(work, fake=(check("lint"),))
     assert not found.stderr
     assert recorded_in(work / "origin.git") == recorded(work)
     fake = FakeLanguage(declared=FrozenList((check("lint"),)))
-    there = replace(started(work, fake=fake), project=str(cloned(work)))
+    there = replace(started(work, fake=fake), project=cloned(work))
     assert synced_run(there, kept=host(work)) == 0
     assert FrozenList(told(work, status=0).statuses()) == (
         ("lint", ".", "recorded"),
@@ -738,14 +739,14 @@ def test_a_verify_holds_the_runs_of_origin_before_it_keys(
     work: Path,
 ) -> None:
     _ = pygit2.init_repository(str(work / "origin.git"), bare=True)
-    repo = ok(repository(str(work / "project")))
+    repo = ok(repository(work / "project"))
     _ = repo.remotes.create("origin", str(work / "origin.git"))
     signer = pygit2.Signature("test", "test@localhost")
     about = str(repo.create_blob("recorded"))
     ref = "refs/notes/librarian-runs"
     _ = repo.create_note("recorded", signer, signer, about, ref)
     assert run_fake(work, fake=(check("lint"),)).status == 0
-    second = ok(repository(str(cloned(work))))
+    second = ok(repository(cloned(work)))
     held = Spy[str]()
 
     def keyed(*, unfetched: notes.Failure | None) -> int:
@@ -753,7 +754,7 @@ def test_a_verify_holds_the_runs_of_origin_before_it_keys(
         return 1 if unfetched is not None else 0
 
     remote = Remote(
-        folder=str(work / "clone"),
+        folder=work / "clone",
         mode="verify",
         environment=GIT,
         tools=SUBPROCESSES,
@@ -766,7 +767,7 @@ def test_a_verify_holds_the_runs_of_origin_before_it_keys(
 def test_passes_that_cannot_be_pushed_fail_the_run_and_are_named(
     work: Path,
 ) -> None:
-    repo = ok(repository(str(work / "project")))
+    repo = ok(repository(work / "project"))
     _ = repo.remotes.create("origin", str(work / "missing.git"))
     found = run_fake(work, fake=(check("lint"),))
     assert found.status == 2
@@ -779,7 +780,7 @@ def test_a_failed_run_pushes_the_passes_recorded_before_it(work: Path) -> None:
     first = run_fake(work, fake=(check("lint"),))
     assert first.status == 0
     _ = pygit2.init_repository(str(work / "origin.git"), bare=True)
-    repo = ok(repository(str(work / "project")))
+    repo = ok(repository(work / "project"))
     _ = repo.remotes.create("origin", str(work / "origin.git"))
     found = run_fake(work, fake=(check("lint"), check("format", command=FAIL)))
     assert found.status == 1
@@ -881,14 +882,14 @@ def test_verifying_outside_a_checkout_names_the_missing_librarian(
     for folder in ("home", "project", "logs"):
         (tmp_path / folder).mkdir()
     outside = run_fake(tmp_path, fake=(), selection=PLAN)
-    unkeyed = unverifiable(str(tmp_path / "project"))
+    unkeyed = unverifiable(tmp_path / "project")
     assert (outside.status, outside.stderr) == (2, f"{unkeyed}\n")
     assert_lines_name_the_fix((unkeyed,))
 
 
 def test_verify_needs_recorded_passes_it_can_fetch_and_read(work: Path) -> None:
     assert_lines_name_the_fix((UNFETCHED,))
-    repo = ok(repository(str(work / "project")))
+    repo = ok(repository(work / "project"))
     _ = repo.remotes.create("origin", str(work / "missing.git"))
     unfetched = run_fake(work, fake=(), selection=PLAN)
     assert unfetched.status == 2
@@ -937,7 +938,7 @@ def mode_run(
     fake = FakeLanguage(declared=FrozenList(), made=FrozenList((mode,)))
     given = replace(
         started(work, fake=fake, selection=selection),
-        project=str(project),
+        project=project,
     )
     return told(work, status=run(given, host=host(work)))
 
@@ -965,7 +966,7 @@ def docs_run(work: Path, *, project: Path) -> Told:
             partial(documented_check, name="markdown"),
         )),
     )
-    begun = replace(started(work, fake=fake), project=str(project))
+    begun = replace(started(work, fake=fake), project=project)
     return told(work, status=run(begun, host=host(work)))
 
 
@@ -1124,7 +1125,7 @@ def test_doc_links_key_distinguishes_different_kinds_of_path_targets(
 def mode_log(found: Told) -> str:
     (result,) = found.of("mode")
     assert result.logged is not None
-    return read(result.logged.log)
+    return read(Path(result.logged.log))
 
 
 def staged_script(project: Path) -> Path:
@@ -1296,7 +1297,7 @@ def test_a_whole_mutation_past_its_budget_can_be_retried(work: Path) -> None:
 
 
 def unreadable(context: Context) -> Verdict:
-    match readable(context.project, path="broken.txt"):
+    match readable(context.project, path=PurePosixPath("broken.txt")):
         case Err(error):
             return undecoded(context, check="read", error=error)
         case _:
@@ -1402,7 +1403,7 @@ def fixture_run(work: Path, selection: Selection) -> int:
         Run(
             package=found,
             selection=selection,
-            project=str(work / "project"),
+            project=work / "project",
             home=str(work / "home"),
             pins=PINS,
             logs=str(work / "logs"),
@@ -1483,8 +1484,8 @@ def test_{function}():
 """
 
 
-def collected_module(path: str) -> bool:
-    return PurePosixPath(path).name.startswith("test_")
+def collected_module(path: PurePosixPath) -> bool:
+    return path.name.startswith("test_")
 
 
 def case_check(given: Spy[FrozenList[str]], *, failing: Spy[str]) -> Check:
@@ -1723,8 +1724,8 @@ def test_a_test_records_its_new_key_only_after_a_run_with_stable_sources(
         assert next(iter(recalled.checks)).key != next(iter(first.checks)).key
 
 
-def is_lib_py(path: str) -> bool:
-    return path == "lib.py"
+def is_lib_py(path: PurePosixPath) -> bool:
+    return path == PurePosixPath("lib.py")
 
 
 def test_exact_mutation_reconsiders_each_function_on_a_repeat_run(
@@ -1955,10 +1956,13 @@ def test_a_covered_batch_past_its_budget_fails_only_its_own_units(
     assert given.seen()[-2:] == (("lib.py::f",), ("lib.py::g",))
 
 
-CHARGED: Final = FrozenOrderedSet(("a.py", "b.py"))
+CHARGED: Final = FrozenOrderedSet((
+    PurePosixPath("a.py"),
+    PurePosixPath("b.py"),
+))
 
 
-def charged_file(path: str) -> bool:
+def charged_file(path: PurePosixPath) -> bool:
     return path in CHARGED
 
 

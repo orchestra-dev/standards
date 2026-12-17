@@ -52,10 +52,10 @@ def work(tmp_path: Path, template: Path) -> Path:
 
 def given(work: Path) -> Context:
     return Context(
-        project=str(work / "project"),
+        project=work / "project",
         standards=str(work / "home"),
         pins=PINS,
-        snapshot=worktree(str(work / "project")),
+        snapshot=worktree(work / "project"),
         logs=str(work / "logs"),
     )
 
@@ -125,7 +125,7 @@ def test_a_run_starts_on_the_checkout(work: Path) -> None:
     assert begun.package == packaged(fake)
     assert begun.selection == Selection()
     assert (begun.project, begun.home) == (
-        str(work / "project"),
+        work / "project",
         str(work / "home"),
     )
     assert (begun.pins, begun.logs) == (PINS, str(work / "logs"))
@@ -208,7 +208,6 @@ def test_appending_keeps_what_the_file_held(tmp_path: Path) -> None:
     write(tmp_path / "a/b.txt", text="one\n")
     appended("two\n", path=tmp_path / "a/b.txt")
     assert read(tmp_path / "a/b.txt") == "one\ntwo\n"
-    assert read(str(tmp_path / "a/b.txt")) == "one\ntwo\n"
 
 
 def test_a_fake_run_tells_each_check_and_records_the_passes(work: Path) -> None:

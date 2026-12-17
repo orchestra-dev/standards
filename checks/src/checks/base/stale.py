@@ -71,7 +71,7 @@ def stale_exceptions(
     entries: Iterable[ExceptionEntry],
     *,
     found: Iterable[Finding] = (),
-    unchecked: Iterable[str] = (),
+    unchecked: Iterable[PurePosixPath] = (),
     rule: str | None = None,
 ) -> Iterator[Issue]:
     findings = FrozenList(found)
@@ -84,7 +84,7 @@ def stale_exceptions(
         )
         for entry in entries
         if rule in {None, entry.rule}
-        and not any(entry.path.matches(PurePosixPath(path)) for path in skipped)
+        and not any(entry.path.matches(path) for path in skipped)
         for message in unmatched(entry, found=findings)
     )
 
@@ -97,7 +97,7 @@ def stale_finding(issue: Issue) -> values.Finding:
     return values.Finding(
         rule=STALE,
         message=f"({issue.entry}) {issue.message}",
-        path=PurePosixPath(EXCEPTIONS),
+        path=EXCEPTIONS,
     )
 
 

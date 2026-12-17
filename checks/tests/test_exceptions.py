@@ -1,3 +1,4 @@
+from pathlib import PurePosixPath
 from typing import Final
 lazy from collections.abc import Iterator
 
@@ -57,22 +58,26 @@ def exceptions_for(excepted: str) -> Exceptions:
 @pytest.mark.parametrize(
     ("excepted", "rule", "path"),
     FrozenList((
-        ("E501", "E501", "src/a/b.py"),
-        ("PUR001", "PUR001:attrs.x", "src/a.py"),
-        ("PUR003", "PUR003", "src/a.py"),
-        ("PUR001:attrs", "PUR001:attrs", "src/a.py"),
-        ("PUR001:attrs", "PUR001:attrs.x", "src/a.py"),
-        ("api", "api", "src/lib.rs"),
-        ("shell", "shell", "src/main.rs"),
-        ("STR002", "STR002:Class.method", "src/a.py"),
-        ("STR002:Class.method", "STR002:Class.method", "src/a.py"),
-        ("for-range-len", "for-range-len", "src/a.py"),
+        ("E501", "E501", PurePosixPath("src/a/b.py")),
+        ("PUR001", "PUR001:attrs.x", PurePosixPath("src/a.py")),
+        ("PUR003", "PUR003", PurePosixPath("src/a.py")),
+        ("PUR001:attrs", "PUR001:attrs", PurePosixPath("src/a.py")),
+        ("PUR001:attrs", "PUR001:attrs.x", PurePosixPath("src/a.py")),
+        ("api", "api", PurePosixPath("src/lib.rs")),
+        ("shell", "shell", PurePosixPath("src/main.rs")),
+        ("STR002", "STR002:Class.method", PurePosixPath("src/a.py")),
+        (
+            "STR002:Class.method",
+            "STR002:Class.method",
+            PurePosixPath("src/a.py"),
+        ),
+        ("for-range-len", "for-range-len", PurePosixPath("src/a.py")),
     )),
 )
 def test_an_exception_covers_its_rule_in_matching_paths(
     excepted: str,
     rule: str,
-    path: str,
+    path: PurePosixPath,
 ) -> None:
     assert exceptions_for(excepted).covers(rule, path=path, item=UNNAMED)
 
@@ -80,25 +85,25 @@ def test_an_exception_covers_its_rule_in_matching_paths(
 @pytest.mark.parametrize(
     ("excepted", "rule", "path"),
     FrozenList((
-        ("E501", "E502", "src/a/b.py"),
-        ("E501", "E501", "tests/a.py"),
-        ("drift:tool", "drift:tool.ruff", "src/a.py"),
-        ("PUR001", "PUR002:attrs", "src/a.py"),
-        ("PUR001:attrs", "PUR001:attrsx", "src/a.py"),
-        ("PUR001:attrs", "PUR001", "src/a.py"),
-        ("PUR001:attrs", "PUR001:attrs", "tests/a.py"),
-        ("shell", "api", "src/lib.rs"),
-        ("api", "shell", "src/lib.rs"),
-        ("STR002:f", "STR002:g", "src/a.py"),
-        ("STR002:f", "STR002:f.inner", "src/a.py"),
-        ("STR002:f", "STR001:f", "src/a.py"),
-        ("STR002:f", "STR002", "src/a.py"),
+        ("E501", "E502", PurePosixPath("src/a/b.py")),
+        ("E501", "E501", PurePosixPath("tests/a.py")),
+        ("drift:tool", "drift:tool.ruff", PurePosixPath("src/a.py")),
+        ("PUR001", "PUR002:attrs", PurePosixPath("src/a.py")),
+        ("PUR001:attrs", "PUR001:attrsx", PurePosixPath("src/a.py")),
+        ("PUR001:attrs", "PUR001", PurePosixPath("src/a.py")),
+        ("PUR001:attrs", "PUR001:attrs", PurePosixPath("tests/a.py")),
+        ("shell", "api", PurePosixPath("src/lib.rs")),
+        ("api", "shell", PurePosixPath("src/lib.rs")),
+        ("STR002:f", "STR002:g", PurePosixPath("src/a.py")),
+        ("STR002:f", "STR002:f.inner", PurePosixPath("src/a.py")),
+        ("STR002:f", "STR001:f", PurePosixPath("src/a.py")),
+        ("STR002:f", "STR002", PurePosixPath("src/a.py")),
     )),
 )
 def test_an_exception_leaves_other_rules_and_paths(
     excepted: str,
     rule: str,
-    path: str,
+    path: PurePosixPath,
 ) -> None:
     assert not exceptions_for(excepted).covers(rule, path=path, item=UNNAMED)
 
@@ -329,7 +334,9 @@ def test_a_manifest_exception_covers_no_finding_on_its_path() -> None:
     (listed,) = load(
         entry("package.json", rule="unused") + 'binaries = ["wasm-pack"]\n',
     ).entries
-    assert not listed.covers("unused", path="package.json", item=UNNAMED)
+    assert not listed.covers(
+        "unused", path=PurePosixPath("package.json"), item=UNNAMED
+    )
 
 
 def test_any_rule_s_exception_keeps_the_names_it_covers() -> None:
@@ -458,42 +465,42 @@ def test_typed_findings_match_only_the_named_function_or_the_file() -> None:
     )
     assert loaded.covers(
         StructureKey(code="STR001", qualifier="C.method"),
-        path="src/qualified.py",
+        path=PurePosixPath("src/qualified.py"),
         item=UNNAMED,
     )
     assert not loaded.covers(
         StructureKey(code="STR001", qualifier="C.method.inner"),
-        path="src/qualified.py",
+        path=PurePosixPath("src/qualified.py"),
         item=UNNAMED,
     )
     assert not loaded.covers(
         StructureKey(code="STR002", qualifier="C.method"),
-        path="src/qualified.py",
+        path=PurePosixPath("src/qualified.py"),
         item=UNNAMED,
     )
     assert loaded.covers(
         StructureKey(code="STR002", qualifier="f"),
-        path="src/file_wide.py",
+        path=PurePosixPath("src/file_wide.py"),
         item=UNNAMED,
     )
     assert loaded.covers(
         StructureKey(code="STR002", qualifier="f.inner"),
-        path="src/file_wide.py",
+        path=PurePosixPath("src/file_wide.py"),
         item=UNNAMED,
     )
     assert not loaded.covers(
         StructureKey(code="STR002", qualifier="f"),
-        path="src/other.py",
+        path=PurePosixPath("src/other.py"),
         item=UNNAMED,
     )
     assert loaded.covers(
         RuleKey(rule_id=RuleId("for-range-len")),
-        path="src/matcher.py",
+        path=PurePosixPath("src/matcher.py"),
         item=UNNAMED,
     )
     assert not loaded.covers(
         RuleKey(rule_id=RuleId("other-rule")),
-        path="src/matcher.py",
+        path=PurePosixPath("src/matcher.py"),
         item=UNNAMED,
     )
 
@@ -501,7 +508,7 @@ def test_typed_findings_match_only_the_named_function_or_the_file() -> None:
 def test_unparseable_structure_finding_does_not_match_file_wide_rule() -> None:
     assert not exceptions_for("STR001").covers(
         "STR001:",
-        path="src/a.py",
+        path=PurePosixPath("src/a.py"),
         item=UNNAMED,
     )
 

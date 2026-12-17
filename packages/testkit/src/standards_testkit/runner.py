@@ -27,7 +27,7 @@ lazy from checks.plan.tools import Tool
 lazy from checks.runtime.package import Pinned, Project
 lazy from std.schema import Malformed
 
-from standards_testkit.fakes import Told, chosen, edited, installed, path_of
+from standards_testkit.fakes import Told, chosen, edited, installed
 from standards_testkit.helpers import NO_ENVIRONMENT, PINS, decode_json
 from standards_testkit.worktrees import held, track
 
@@ -71,8 +71,8 @@ def write(path: Path, *, text: str) -> None:
     track(path)
 
 
-def read(path: Path | str | None) -> str:
-    return Path(path_of(path)).read_text(encoding="utf-8")
+def read(path: Path) -> str:
+    return path.read_text(encoding="utf-8")
 
 
 def appended(text: str, *, path: Path) -> None:
@@ -166,7 +166,7 @@ def started(
     return Run(
         package=packaged(fake),
         selection=chosen(selection),
-        project=str(work / "project"),
+        project=work / "project",
         home=str(work / "home"),
         pins=PINS,
         logs=str(work / "logs"),

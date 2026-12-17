@@ -1,4 +1,5 @@
 import re
+from pathlib import PurePosixPath
 from typing import Final
 lazy from collections.abc import Iterator
 
@@ -222,7 +223,7 @@ def failure(comment: Comment) -> str:
 
 
 def attribute_issue(
-    file: str,
+    file: PurePosixPath,
     *,
     attribute: Attribute,
     exceptions: Exceptions,
@@ -251,7 +252,7 @@ def attribute_issue(
 
 def suppressions(excepted: ExceptedSources) -> Iterator[Issue]:
     attributes = (
-        (file, attribute)
+        (PurePosixPath(file), attribute)
         for file, source in excepted.parsed.items()
         for attribute in source.attributes
     )
@@ -273,7 +274,7 @@ def test_module_issues(
         Issue(
             location=f"{file}:{line}",
             message=WRAPPED_TESTS
-            if matches(file, glob=INTEGRATION_TESTS)
+            if matches(PurePosixPath(file), glob=INTEGRATION_TESTS)
             else INLINE_TESTS,
         )
         for file, syntax in rust_trees(sources)

@@ -202,9 +202,11 @@ def test_a_match_reads_its_place_rule_and_file_count() -> None:
     )
 
 
-def at(path: str, line: int, column: int, rule: str = RULE) -> ast_grep.Match:
+def at(
+    path: PurePosixPath, line: int, column: int, rule: str = RULE
+) -> ast_grep.Match:
     return ast_grep.Match(
-        path=PurePosixPath(path),
+        path=path,
         line=line,
         column=column,
         rule=rule,
@@ -216,19 +218,19 @@ def at(path: str, line: int, column: int, rule: str = RULE) -> ast_grep.Match:
 
 def test_a_rule_reports_once_it_reaches_its_count_in_one_file() -> None:
     found = (
-        at("b.rs", 9, 0),
-        at("a.rs", 5, 2),
-        at("b.rs", 1, 0),
-        at("a.rs", 5, 1),
-        at("c.rs", 1, 0),
-        at("d.rs", 1, 0),
-        at("d.rs", 2, 0, "other"),
+        at(PurePosixPath("b.rs"), 9, 0),
+        at(PurePosixPath("a.rs"), 5, 2),
+        at(PurePosixPath("b.rs"), 1, 0),
+        at(PurePosixPath("a.rs"), 5, 1),
+        at(PurePosixPath("c.rs"), 1, 0),
+        at(PurePosixPath("d.rs"), 1, 0),
+        at(PurePosixPath("d.rs"), 2, 0, "other"),
     )
     assert ast_grep.at_threshold(FrozenList(found)) == (
-        at("a.rs", 5, 1),
-        at("a.rs", 5, 2),
-        at("b.rs", 1, 0),
-        at("b.rs", 9, 0),
+        at(PurePosixPath("a.rs"), 5, 1),
+        at(PurePosixPath("a.rs"), 5, 2),
+        at(PurePosixPath("b.rs"), 1, 0),
+        at(PurePosixPath("b.rs"), 9, 0),
     )
 
 
@@ -345,43 +347,47 @@ def test_invalid_json_reports_its_line() -> None:
 
 def test_each_rule_reads_its_case_and_the_files_its_config_shares() -> None:
     paths = (
-        "sgconfig.yml",
-        "rules/top.yml",
-        "tests/top-test.yml",
-        "py/sgconfig.yaml",
-        "py/rules/bare.yml",
-        "py/rules/dotted.name.yml",
-        "py/rules/notes.md",
-        "py/rules/deep/inner.yml",
-        "py/tests/dotted.name-test.yml",
-        "py/tests/orphan-test.yml",
-        "py/utils/shared.yml",
-        "loose/rules/free.yml",
+        PurePosixPath("sgconfig.yml"),
+        PurePosixPath("rules/top.yml"),
+        PurePosixPath("tests/top-test.yml"),
+        PurePosixPath("py/sgconfig.yaml"),
+        PurePosixPath("py/rules/bare.yml"),
+        PurePosixPath("py/rules/dotted.name.yml"),
+        PurePosixPath("py/rules/notes.md"),
+        PurePosixPath("py/rules/deep/inner.yml"),
+        PurePosixPath("py/tests/dotted.name-test.yml"),
+        PurePosixPath("py/tests/orphan-test.yml"),
+        PurePosixPath("py/utils/shared.yml"),
+        PurePosixPath("loose/rules/free.yml"),
     )
     found = ast_grep.rules(iter(paths))
     shared = (
-        "py/sgconfig.yaml",
-        "py/rules/notes.md",
-        "py/rules/deep/inner.yml",
-        "py/tests/orphan-test.yml",
-        "py/utils/shared.yml",
+        PurePosixPath("py/sgconfig.yaml"),
+        PurePosixPath("py/rules/notes.md"),
+        PurePosixPath("py/rules/deep/inner.yml"),
+        PurePosixPath("py/tests/orphan-test.yml"),
+        PurePosixPath("py/utils/shared.yml"),
     )
     assert found == ast_grep.Rules(
         configs=FrozenOrderedDict.of({
-            "rules/top.yml": "sgconfig.yml",
-            "py/rules/bare.yml": "py/sgconfig.yaml",
-            "py/rules/dotted.name.yml": "py/sgconfig.yaml",
+            PurePosixPath("rules/top.yml"): PurePosixPath("sgconfig.yml"),
+            PurePosixPath("py/rules/bare.yml"): PurePosixPath(
+                "py/sgconfig.yaml"
+            ),
+            PurePosixPath("py/rules/dotted.name.yml"): PurePosixPath(
+                "py/sgconfig.yaml"
+            ),
         }),
         reads=FrozenOrderedDict.of({
-            "rules/top.yml": FrozenList((
-                "tests/top-test.yml",
-                "sgconfig.yml",
+            PurePosixPath("rules/top.yml"): FrozenList((
+                PurePosixPath("tests/top-test.yml"),
+                PurePosixPath("sgconfig.yml"),
                 *shared,
-                "loose/rules/free.yml",
+                PurePosixPath("loose/rules/free.yml"),
             )),
-            "py/rules/bare.yml": FrozenList(shared),
-            "py/rules/dotted.name.yml": FrozenList((
-                "py/tests/dotted.name-test.yml",
+            PurePosixPath("py/rules/bare.yml"): FrozenList(shared),
+            PurePosixPath("py/rules/dotted.name.yml"): FrozenList((
+                PurePosixPath("py/tests/dotted.name-test.yml"),
                 *shared,
             )),
         }),
