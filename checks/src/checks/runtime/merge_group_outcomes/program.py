@@ -10,7 +10,7 @@ from std.codec import as_type, json
 from std.collections import FrozenList, FrozenOrderedSet
 from std.command import executed
 from std.record import error, record
-from std.result import Err, Result, catching, raised
+from std.result import Err, Ok, Result, catching
 from std.runtime import run
 from std.schema import Malformed
 lazy from std.collections import OrderedSequence, OrderedSet
@@ -92,10 +92,13 @@ class Revision:
 
 
 def output(program: str, *arguments: str) -> str:
-    result = raised(run(executed((program, *arguments)), core_limit=1))
-    if result.status:
-        raise CommandError(command=program)
-    return result.stdout.decode()
+    match executed((program, *arguments)) > run:
+        case Err(error):
+            raise error
+        case Ok(done) if done.status == 0:
+            return done.stdout.decode()
+        case _:
+            raise CommandError(command=program)
 
 
 def revision_of(line: str) -> Revision:

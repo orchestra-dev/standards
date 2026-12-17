@@ -13,7 +13,7 @@ from std.collections import (
 )
 from std.command import command_status
 from std.effect import Steps, do, settled
-from std.result import Err, Ok, Result, raised
+from std.result import Err, Ok, Result
 from std.runtime import run
 from std.schema import Malformed
 
@@ -192,7 +192,11 @@ def launched(given: OrderedSequence[str], *, stdin: TextIO, cwd: Path) -> int:
                 ).on(Malformed)
                 | refused
             )
-            return raised(run(flow))
+            match flow > run:
+                case Err(error):
+                    raise error
+                case Ok(status):
+                    return status
     told = (
         f"{TSGOLINT}: run it through the TypeScript lint, which gives"
         " it the file of its settings\n"
