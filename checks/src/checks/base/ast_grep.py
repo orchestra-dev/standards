@@ -84,22 +84,24 @@ class Grammar:
     suffixes: FrozenOrderedSet[str]
 
 
-GRAMMARS: Final = FrozenOrderedDict.of({
-    "python": Grammar(
-        language="python",
-        suffixes=FrozenOrderedSet((".py", ".pyi")),
-    ),
-    "rust": Grammar(language="rust", suffixes=FrozenOrderedSet((".rs",))),
-    "typescript": Grammar(
-        language="typescript",
-        suffixes=FrozenOrderedSet((".ts", ".mts", ".cts", ".tsx")),
-    ),
-    "tsx": Grammar(language="typescript", suffixes=FrozenOrderedSet((".tsx",))),
-    "javascript": Grammar(
-        language="typescript",
-        suffixes=FrozenOrderedSet((".js", ".mjs", ".cjs", ".jsx")),
-    ),
-})
+GRAMMARS: Final = FrozenOrderedDict.of(
+    {
+        "python": Grammar(
+            language="python",
+            suffixes=FrozenOrderedSet((".py", ".pyi")),
+        ),
+        "rust": Grammar(language="rust", suffixes=FrozenOrderedSet((".rs",))),
+        "typescript": Grammar(
+            language="typescript",
+            suffixes=FrozenOrderedSet((".ts", ".mts", ".cts", ".tsx")),
+        ),
+        "tsx": Grammar(language="typescript", suffixes=FrozenOrderedSet((".tsx",))),
+        "javascript": Grammar(
+            language="typescript",
+            suffixes=FrozenOrderedSet((".js", ".mjs", ".cjs", ".jsx")),
+        ),
+    }
+)
 
 
 @final
@@ -151,10 +153,12 @@ def rules(paths: Iterable[PurePosixPath]) -> Rules:
         reads=FrozenOrderedDict(
             (
                 rule,
-                FrozenList((
-                    *(case for case in (case_of(rule),) if case in present),
-                    *files,
-                )),
+                FrozenList(
+                    (
+                        *(case for case in (case_of(rule),) if case in present),
+                        *files,
+                    )
+                ),
             )
             for folder, files in shared
             for rule, home, _ in found
@@ -195,10 +199,7 @@ def named_files(
     return (
         path
         for path in files
-        if any(
-            entry.names and entry.path.matches(path)
-            for entry in exceptions.entries
-        )
+        if any(entry.names and entry.path.matches(path) for entry in exceptions.entries)
     )
 
 
@@ -255,9 +256,7 @@ def item_at_position(
             item.name
             for item in sorted(items, key=by_start)
             if item.path == path
-            and ordered(item.span.start)
-            <= ordered(start)
-            <= ordered(item.span.end)
+            and ordered(item.span.start) <= ordered(start) <= ordered(item.span.end)
         ),
     )
 
@@ -271,13 +270,15 @@ def numbered(report: str) -> Iterator[tuple[int, str]]:
 
 
 def wanted(report: str, *, items: str = "") -> FrozenList[Wanted]:
-    return FrozenList((
-        *(
-            Wanted(schema=AST_GREP_RECORD, text=line)
-            for _, line in numbered(report)
-        ),
-        *(Wanted(schema=ITEM_RECORD, text=line) for _, line in numbered(items)),
-    ))
+    return FrozenList(
+        (
+            *(
+                Wanted(schema=AST_GREP_RECORD, text=line)
+                for _, line in numbered(report)
+            ),
+            *(Wanted(schema=ITEM_RECORD, text=line) for _, line in numbered(items)),
+        )
+    )
 
 
 def parsed(
@@ -308,8 +309,7 @@ def at_threshold(found: OrderedCollection[Match]) -> FrozenList[Match]:
             (
                 match
                 for match in found
-                if in_file.get((match.rule, match.path), 0)
-                >= match.min_file_count
+                if in_file.get((match.rule, match.path), 0) >= match.min_file_count
             ),
             key=by_location,
         ),
@@ -324,7 +324,8 @@ def named(
     records: Records,
 ) -> Steps[FrozenList[Match], Malformed]:
     listed = yield from items_of(items, records=records)
-    return (yield from located(report, items=listed, records=records))
+    matches = yield from located(report, items=listed, records=records)
+    return matches
 
 
 @do
@@ -347,9 +348,9 @@ def run(
     exceptions: Exceptions,
     records: Records,
 ) -> Result[Outcome, Malformed]:
-    return named(
-        scanned.report, items=scanned.items, records=records
-    ) >> partial(judged, scanned=scanned, exceptions=exceptions)
+    return named(scanned.report, items=scanned.items, records=records) >> partial(
+        judged, scanned=scanned, exceptions=exceptions
+    )
 
 
 def judged(
