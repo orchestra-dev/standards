@@ -68,7 +68,7 @@ def bound(
         "trait_bound": FrozenOrderedDict.of({
             "trait": FrozenOrderedDict.of({
                 "id": trait,
-                "path": "" if path is None else str(path),
+                "path": str(path) if path is not None else "",
                 "args": args,
             }),
         }),
