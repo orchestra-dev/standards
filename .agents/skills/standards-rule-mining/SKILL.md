@@ -1,0 +1,14 @@
+---
+name: standards-rule-mining
+description: Inspect an adopter codebase to discover possible new shared standards rules in any language. Use when someone asks what rules could be built next, with or without a suspected pattern.
+---
+
+# Mine a codebase for standards rules
+
+Start with the repository. Pick the areas to inspect from its entry points, tests, and boundaries. Trace a few real operations from input through representation to use. Look for decisions callers must repeat, tests that reject constructible states, and nearby code that already expresses the same invariant more directly.
+
+For a promising observation, search elsewhere in the adopter for both the pattern and legitimate lookalikes. Read the surrounding code. Check the shared standards and their fixtures for existing coverage. Judge whether the problem recurs or generalizes, whether the proposed change improves behavior or modeling, and what evidence a checker can see. A local fix or an existing rule may be the best conclusion. Avoid filling a quota.
+
+Present each surviving candidate individually. Link the source, show the smallest before and after in its language, and walk one concrete value or operation through both. State the principle that explains the improvement, the nearest case that should pass, and the limits of mechanical detection. Identify illustrative code and distinguish observed occurrences from inferred coverage.
+
+Deliver proposals for selection. An accepted candidate, its examples, and its detection boundary are the inputs to [rule authoring](../standards-rule-authoring/SKILL.md).
