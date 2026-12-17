@@ -112,7 +112,7 @@ description: The standards' rules for Python code. Use whenever you write or edi
 - annotate the parameters with the types the function reads, without `None`, and resolve them where the input enters (`defensive-validator-returnmix`)
 - delete the property and read the attribute; name the field for what the property was called (`direct-attributes`)
 - make it a union of one frozen record per kind, each with only its own fields, and `match` on the record, for example `match symbol: case Function(): ...` (`dispatch-on-a-kind-field`)
-- use `Path` for filesystem I/O and `PurePosixPath` for repository-relative paths. Decode incoming path text at the boundary and serialize paths where an external API requires text. (`filesystem-path-type`)
+- use `Path` for filesystem I/O and `PurePosixPath` for repository-relative paths. Give serialized input a text name such as `path_text` and decode it where it enters. Use a domain name such as `json_pointer` for other kinds of addresses. (`filesystem-path-type`)
 - annotate the parameters with the types the work needs, and decode the input into them once, where it enters (`function-with-many-type-guards`)
 - name the element type, `dict[str, int]`, or spell the shape as a `@record` or a `Protocol` (`generic-with-any`)
 - declare it with the type keyword: `type Name = ...` (`implicit-type-alias`)

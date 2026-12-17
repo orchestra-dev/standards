@@ -2,7 +2,7 @@ id: filesystem-path-type
 language: python
 severity: error
 message: a filesystem path is typed as text
-note: use `Path` for filesystem I/O and `PurePosixPath` for repository-relative paths. Decode incoming path text at the boundary and serialize paths where an external API requires text.
+note: use `Path` for filesystem I/O and `PurePosixPath` for repository-relative paths. Give serialized input a text name such as `path_text` and decode it where it enters. Use a domain name such as `json_pointer` for other kinds of addresses.
 metadata:
   category: banned
   topic: types
@@ -85,7 +85,8 @@ utils:
   declared-path-name:
     kind: identifier
     regex: '^(?:\w+_)?paths?$'
-    not: { regex: '^(?:raw|text)(?:_\w+)?_paths?$' }
+    not:
+      regex: '^(?:raw|text)(?:_\w+)?_paths?$|^(?:api|route|url|json|json_pointer|search|import|module|field|key)_paths?$'
   path-return:
     regex: >-
       (?x) \A ["']?
@@ -106,6 +107,21 @@ utils:
     has:
       field: function
       regex: '^(?:pathlib[.])?(?:Pure(?:Posix|Windows)?Path|(?:Posix|Windows)?Path)$'
+      not: { matches: shadowed-parameter }
+  shadowed-parameter:
+    kind: identifier
+    pattern: $CALLEE
+    inside:
+      kind: function_definition
+      stopBy: { kind: function_definition }
+      has:
+        field: parameters
+        has:
+          any:
+            - kind: identifier
+              pattern: $CALLEE
+            - any: [{ kind: typed_parameter }, { kind: typed_default_parameter }, { kind: default_parameter }]
+              has: { nthChild: 1, kind: identifier, pattern: $CALLEE }
   path-receiver:
     inside:
       kind: attribute
@@ -118,7 +134,10 @@ utils:
       kind: argument_list
       inside:
         kind: call
-        has: { field: function, regex: '^(?:(?:builtins|io)[.])?open$' }
+        has:
+          field: function
+          regex: '^(?:(?:builtins|io)[.])?open$'
+          not: { matches: shadowed-parameter }
   filesystem-use:
     any:
       - matches: path-receiver
