@@ -44,4 +44,4 @@ Before, `accumulate(range(size), advance)` discards every range value while a se
 
 ## Use shared codecs at format boundaries
 
-Before, application code implements varints, lengths, fixed-width reads and typed message construction together. After, the shared codec consumes the bytes using the application's declared message schema. Application code interprets the decoded SCIP ranges. Verify a real index and malformed input at the codec boundary. The proposed protobuf decoder is tracked in [std #317](https://github.com/orchestra-dev/std/issues/317).
+Before, application code implements varints, lengths, fixed-width reads and typed message construction together. After, the shared codec consumes the bytes using the application's declared message schema. Application code interprets the decoded SCIP ranges. Exercise the codec with a real index and malformed input. The proposed protobuf decoder is tracked in [std #317](https://github.com/orchestra-dev/std/issues/317).
