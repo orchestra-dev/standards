@@ -3,6 +3,7 @@ from functools import partial
 from importlib import metadata
 from typing import Final, Protocol, TypedDict, Unpack, final, override
 lazy from collections.abc import Callable, Iterable
+lazy from pathlib import Path, PurePosixPath
 
 from std.collections import FrozenList, FrozenOrderedDict
 from std.record import record, stateful
@@ -84,15 +85,17 @@ def untaught(_standards: str) -> Teaching:
 
 
 class Part(TypedDict, closed=True):
-    part: str
+    part: PurePosixPath
 
 
 class Cores(Protocol):
     @staticmethod
-    def __call__(root: str, /, **part: Unpack[Part]) -> CoreSettings | None: ...
+    def __call__(
+        root: Path, /, **part: Unpack[Part]
+    ) -> CoreSettings | None: ...
 
 
-def coreless(_root: str, **_: Unpack[Part]) -> None:
+def coreless(_root: Path, **_: Unpack[Part]) -> None:
     return None
 
 
@@ -102,7 +105,7 @@ class Formats(Protocol):
         context: Context,
         /,
         *,
-        path: str,
+        path: PurePosixPath,
         text: str,
     ) -> Result[str, Malformed]: ...
 
@@ -225,7 +228,7 @@ def languages() -> OrderedMapping[str, Loader]:
 class Run:
     package: Package
     selection: Selection
-    project: str
+    project: Path
     home: str
     pins: Pins
     logs: str

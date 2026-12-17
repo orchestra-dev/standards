@@ -1,6 +1,6 @@
 from dataclasses import replace
 from functools import partial
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from sys import executable
 from time import sleep
 from typing import Final, Literal, Unpack
@@ -144,7 +144,7 @@ def test_fix_writes_what_a_failing_format_wants_and_records_nothing(
 
 
 def unreadable(context: Context) -> Verdict:
-    match readable(context.project, path="app.py"):
+    match readable(context.project, path=PurePosixPath("app.py")):
         case Err(error):
             return undecoded(context, check="read", error=error)
         case _:
@@ -252,7 +252,7 @@ LAST_RAN: Final = Skipped(reason=Reason(text="b ran"))
 
 
 def met(context: Context) -> Verdict:
-    folder = Path(context.project)
+    folder = context.project
     (folder / "started").touch()
     (other,) = (name for name in PARTS if name != folder.name)
     started = folder.parent / other / "started"
@@ -324,7 +324,7 @@ def run_in_temp(tmp_path: Path, *, check: Check) -> int:
 def passing(context: Context) -> Verdict:
     temp = context.environment.get("TMPDIR", context.logs)
     for folder in (temp, context.logs):
-        (Path(folder) / Path(context.project).name).touch()
+        (Path(folder) / context.project.name).touch()
     return Verdict(status=Passed())
 
 

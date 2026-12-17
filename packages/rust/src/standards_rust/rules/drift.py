@@ -1,3 +1,4 @@
+from pathlib import PurePosixPath
 from typing import Final, assert_never
 lazy from collections.abc import Iterator
 
@@ -86,14 +87,14 @@ def rust_lint_problem(
         or overridden(actual, value=setting)
     ):
         yield drift(
-            "Cargo.toml",
+            PurePosixPath("Cargo.toml"),
             key=key,
             problem=f"{key} is stricter than the standard's `allow`",
             fix="set it to `allow`, at a priority no lower than any stricter entry",
         )
     elif current is None or current < needed:
         yield drift(
-            "Cargo.toml",
+            PurePosixPath("Cargo.toml"),
             key=key,
             problem=f"{key} is weaker than `{value.level}`",
             fix=f"set it to `{value.level}`",
@@ -119,7 +120,7 @@ def rust_lint_drift(
             )
         yield from (
             drift(
-                "Cargo.toml",
+                PurePosixPath("Cargo.toml"),
                 key=f"{key}.{name}",
                 problem=f"{key}.{name} relaxes a lint",
                 fix="remove it",
@@ -152,7 +153,7 @@ def clippy_drift(
         ),
     ):
         yield from missing(
-            "clippy.toml",
+            PurePosixPath("clippy.toml"),
             key=key,
             standard=FrozenList(str(entry.path) for entry in wanted),
             project=FrozenList(str(entry.path) for entry in actual),
@@ -175,10 +176,10 @@ def project_clippy(snapshot: Snapshot) -> str | None:
     )
 
 
-def cargo_settings_file(snapshot: Snapshot) -> str:
+def cargo_settings_file(snapshot: Snapshot) -> PurePosixPath:
     if LEGACY_CARGO_SETTINGS in snapshot.project:
-        return LEGACY_CARGO_SETTINGS
-    return CARGO_SETTINGS
+        return PurePosixPath(LEGACY_CARGO_SETTINGS)
+    return PurePosixPath(CARGO_SETTINGS)
 
 
 def rust_wanted(snapshot: Snapshot) -> Iterator[Wanted]:
@@ -204,7 +205,8 @@ def rust_wanted(snapshot: Snapshot) -> Iterator[Wanted]:
         Wanted(schema=NEXTEST_CONFIG, text=snapshot.project.get(NEXTEST) or ""),
         Wanted(
             schema=CARGO_CONFIG,
-            text=snapshot.project.get(cargo_settings_file(snapshot)) or "",
+            text=snapshot.project.get(cargo_settings_file(snapshot).as_posix())
+            or "",
         ),
     ))
 
@@ -252,7 +254,7 @@ def mutants_drift(snapshot: Snapshot) -> Steps[FrozenList[Issue], Malformed]:
     )
     return FrozenList(
         hidden_settings(
-            MUTANTS,
+            PurePosixPath(MUTANTS),
             prefix="mutants",
             settings=FrozenList((
                 ("exclude_globs", mutants.exclude_globs),
@@ -292,7 +294,7 @@ def proptest_drift(snapshot: Snapshot) -> Steps[FrozenList[Issue], Malformed]:
     settings = yield from decoded(
         snapshot.records,
         schema=CARGO_CONFIG,
-        source=snapshot.project.get(file) or "",
+        source=snapshot.project.get(file.as_posix()) or "",
     )
     if settings.forced_proptest_settings:
         return FrozenList(

@@ -26,8 +26,7 @@ class Declared:
     checks: FrozenList[Check]
 
 
-def read(folder: str, *, name: str) -> str | None:
-    path = Path(folder, name)
+def read(path: Path) -> str | None:
     if not path.is_file():
         return None
     return path.read_bytes().decode().replace("\r\n", "\n")
@@ -98,7 +97,7 @@ def digest_at(path: Path, *, kind: str) -> str | None:
 def fixture_digest(run: Run, *, value: str, kind: str) -> str | None:
     if not value:
         return None
-    path = Path(run.project, value)
+    path = run.project / value
     match digest_at(path, kind=kind):
         case Ok(digest):
             return digest
@@ -145,10 +144,9 @@ def digest_if_present(entries: OrderedSequence[Input]) -> str | None:
 def project_of(run: Run, *, context: Context) -> Project:
     language = run.package.language
     members = FrozenList(run.package.packages(context))
+    root = run.project
     declared_checks = (
-        None
-        if untracked(run.project, name=CHECKS_TOML)
-        else read(run.project, name=CHECKS_TOML)
+        None if untracked(root, name=CHECKS_TOML) else read(root / CHECKS_TOML)
     )
     return Project(
         language=language,

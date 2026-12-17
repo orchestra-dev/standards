@@ -267,10 +267,10 @@ def test_a_python_file_s_all_is_drift() -> None:
     ))
 
 
-def alias_drift(path: str, imports: str) -> FrozenList[Issue]:
+def alias_drift(path: PurePosixPath, imports: str) -> FrozenList[Issue]:
     project = FrozenOrderedDict.of({
         "pyproject.toml": STANDARD_PYPROJECT,
-        path: imports,
+        path.as_posix(): imports,
     })
     return drifted(snapshot(project, PYTHON_STANDARDS))
 
@@ -360,15 +360,15 @@ def test_ruff_lists_one_side_leaves_out_are_empty() -> None:
     )
 
 
-def alias_issue(path: str, name: str, alias: str) -> tuple[str, str]:
+def alias_issue(path: PurePosixPath, name: str, alias: str) -> tuple[str, str]:
     return (
-        path,
+        path.as_posix(),
         f"`{name} as {alias}` would keep {name} out of unused; fix: import it without `as`, or name a library's public items in an `unused` exception",
     )
 
 
 def test_a_redundant_alias_in_a_package_s_init_is_drift() -> None:
-    path = "src/ordered/__init__.py"
+    path = PurePosixPath("src/ordered/__init__.py")
     found = alias_drift(
         path,
         "from .extra import never_called as never_called\n",
@@ -377,24 +377,32 @@ def test_a_redundant_alias_in_a_package_s_init_is_drift() -> None:
 
 
 def test_a_redundant_alias_of_a_module_is_drift() -> None:
-    found = alias_drift("src/ordered/extra.py", "import json as json\n")
-    assert found == refused(alias_issue("src/ordered/extra.py", "json", "json"))
+    found = alias_drift(
+        PurePosixPath("src/ordered/extra.py"), "import json as json\n"
+    )
+    assert found == refused(
+        alias_issue(PurePosixPath("src/ordered/extra.py"), "json", "json")
+    )
 
 
 def test_a_renaming_alias_in_a_package_s_init_is_refused() -> None:
-    path = "src/ordered/__init__.py"
+    path = PurePosixPath("src/ordered/__init__.py")
     found = alias_drift(path, "from .extra import never_called as nc\n")
     assert found == refused(alias_issue(path, "never_called", "nc"))
 
 
 def test_a_renaming_alias_of_a_module_in_a_package_s_init_is_refused() -> None:
-    found = alias_drift("__init__.py", "import json as encoding\n")
-    assert found == refused(alias_issue("__init__.py", "json", "encoding"))
+    found = alias_drift(
+        PurePosixPath("__init__.py"), "import json as encoding\n"
+    )
+    assert found == refused(
+        alias_issue(PurePosixPath("__init__.py"), "json", "encoding")
+    )
 
 
 def test_a_renaming_alias_a_package_s_init_reads_is_not_drift() -> None:
     found = alias_drift(
-        "src/ordered/__init__.py",
+        PurePosixPath("src/ordered/__init__.py"),
         (
             "from collections.abc import Set as AbstractSet\n\n\n"
             "class Ordered(AbstractSet[int]):\n    pass\n"
@@ -404,7 +412,10 @@ def test_a_renaming_alias_a_package_s_init_reads_is_not_drift() -> None:
 
 
 def test_a_renaming_alias_outside_a_package_s_init_is_not_drift() -> None:
-    for path in ("src/ordered/extra.py", "src/ordered/not__init__.py"):
+    for path in (
+        PurePosixPath("src/ordered/extra.py"),
+        PurePosixPath("src/ordered/not__init__.py"),
+    ):
         found = alias_drift(path, "import json as encoding\n")
         assert found == refused()
 

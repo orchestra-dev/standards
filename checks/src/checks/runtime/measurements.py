@@ -19,10 +19,10 @@ lazy from checks.runtime.package import Run
 def resource(
     run: Run, *, repo: Result[Repository, GitFailure]
 ) -> FrozenOrderedDict[str, str]:
-    project = Path(run.project)
+    project = run.project
     match repo:
         case Ok(found):
-            root = Path(top(found))
+            root = top(found)
             location, *_ = origin_of(found).partition("?")
             origin, *_ = location.partition("#")
             name = (

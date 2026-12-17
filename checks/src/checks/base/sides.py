@@ -30,26 +30,24 @@ class Files:
     files: FrozenList[Glob]
     tests: FrozenList[Glob]
 
-    def holds(self, path: str) -> bool:
-        found = PurePosixPath(path)
-        return any(glob.matches(found) for glob in self.files) and not is_data(
+    def holds(self, path: PurePosixPath) -> bool:
+        return any(glob.matches(path) for glob in self.files) and not is_data(
             path
         )
 
-    def side(self, path: str) -> Side | None:
+    def side(self, path: PurePosixPath) -> Side | None:
         if not self.holds(path):
             return None
-        found = PurePosixPath(path)
         tests = TEST_FOLDERS + self.tests
         return (
-            "tests" if any(glob.matches(found) for glob in tests) else "sources"
+            "tests" if any(glob.matches(path) for glob in tests) else "sources"
         )
 
 
 type Languages = OrderedMapping[Language, Files]
 
 
-def is_data(path: str) -> bool:
+def is_data(path: PurePosixPath) -> bool:
     return any_match(path, globs=DATA_FOLDERS)
 
 
@@ -57,7 +55,9 @@ def tests_of(files: Files) -> FrozenList[str]:
     return FrozenList(map(str, TEST_FOLDERS + files.tests))
 
 
-def language_of(path: str, *, languages: Languages) -> Language | None:
+def language_of(
+    path: PurePosixPath, *, languages: Languages
+) -> Language | None:
     return next(
         (name for name, files in languages.items() if files.holds(path)),
         None,

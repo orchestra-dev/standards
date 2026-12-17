@@ -126,12 +126,12 @@ def plan_main(path: Path, *, revision: str) -> None:
 
 
 def historical_project(worktree: Path, *, project: Path, source: Path) -> Path:
-    current = repository(str(project))
-    checkout = repository(str(source))
+    current = repository(project)
+    checkout = repository(source)
     match current, checkout:
         case Ok(current_repo), Ok(checkout_repo):
-            root = Path(top(current_repo)).resolve()
-            if Path(top(checkout_repo)).resolve() == root:
+            root = top(current_repo).resolve()
+            if top(checkout_repo).resolve() == root:
                 return worktree / source.relative_to(root) / "checks"
         case _:
             pass

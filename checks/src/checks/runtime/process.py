@@ -100,7 +100,7 @@ def located(lookup: ProgramLookup) -> str | None:
 SUBPROCESSES: Final = Tools(run=started, locate=located)
 
 
-def removed(path: str) -> None:
+def removed(path: Path) -> None:
     rmtree(path, ignore_errors=True)
 
 
@@ -115,7 +115,7 @@ def invoked(
     return context.tools.run(
         Invocation(
             argv=FrozenList(argv),
-            cwd=cwd if cwd is not None else context.project,
+            cwd=cwd if cwd is not None else context.project.as_posix(),
             env=context.environment
             | FrozenOrderedDict(env.items() if env is not None else ()),
             streams=streams,
@@ -123,8 +123,8 @@ def invoked(
     )
 
 
-def kept(path: str, *, text: bytes, mode: str = "ab") -> None:
-    with Path(path).open(mode) as output:
+def kept(path: Path, *, text: bytes, mode: str = "ab") -> None:
+    with path.open(mode) as output:
         _ = output.write(text)
 
 
@@ -138,7 +138,7 @@ def logged(tools: Tools, *, command: Command, log: str) -> int:
             output=log,
         ),
     )
-    kept(log, text=done.stdout, mode="wb")
+    kept(Path(log), text=done.stdout, mode="wb")
     return done.status
 
 
@@ -153,7 +153,7 @@ def appended(
     done = invoked(
         context, argv=argv, cwd=cwd, env=env, streams=MergedStreams()
     )
-    kept(log, text=done.stdout)
+    kept(Path(log), text=done.stdout)
     return done.status
 
 
@@ -168,12 +168,12 @@ def captured(
     done = context.tools.run(
         Invocation(
             argv=FrozenList(argv),
-            cwd=context.project,
+            cwd=context.project.as_posix(),
             env=context.environment
             | FrozenOrderedDict(env.items() if env is not None else ()),
             output=output,
         ),
     )
-    kept(output, text=done.stdout, mode="wb")
-    kept(log, text=done.stderr)
+    kept(Path(output), text=done.stdout, mode="wb")
+    kept(Path(log), text=done.stderr)
     return done.status

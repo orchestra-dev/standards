@@ -4,12 +4,13 @@ from pathlib import Path, PurePosixPath
 
 import pytest
 from librarian.shell.python_symbols import symbol_kinds
+from standards_testkit.helpers import entry, load
+from std.collections import FrozenList, FrozenOrderedDict, OrderedSequence
+
 from standards_python.languages.sourced import indexed
 from standards_python.rules.catalog import SPECIALISE_THE_CALL
 from standards_python.rules.specialise import findings
 from standards_python.rules.symbol_rules import run
-from standards_testkit.helpers import entry, load
-from std.collections import FrozenList, FrozenOrderedDict, OrderedSequence
 
 
 @pytest.mark.parametrize(

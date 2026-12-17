@@ -48,10 +48,10 @@ def test_a_context_keeps_its_logs_beside_the_project_or_above_it(
     tmp_path: Path,
 ) -> None:
     given = context(work)
-    assert given.project == str(work)
+    assert given.project == work
     assert given.standards == str(STANDARDS)
     assert given.pins == PINS
-    assert given.snapshot == worktree(str(work))
+    assert given.snapshot == worktree(work)
     assert given.logs == str(tmp_path / "logs")
     assert given.languages == LANGUAGES
     assert given.jobs == 1

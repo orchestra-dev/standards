@@ -56,7 +56,7 @@ def swept(base: Path) -> None:
     before = time() - DAY
     for found in base.iterdir():
         if stale(found, before=before):
-            removed(str(found))
+            removed(found)
 
 
 def base_of(environment: OrderedMapping[str, str]) -> Path:
@@ -71,7 +71,7 @@ def made(base: Path) -> RunRoot:
 
 
 def ended(root: RunRoot) -> None:
-    removed(str(root.temp))
+    removed(root.temp)
     if not any(root.folder.iterdir()):
         root.folder.rmdir()
 

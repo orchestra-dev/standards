@@ -1,8 +1,9 @@
 from pathlib import PurePosixPath
 from typing import Final
 
-from standards_python.rules.keyed import KeyedField, keyed
 from std.collections import FrozenList, FrozenOrderedDict
+
+from standards_python.rules.keyed import KeyedField, keyed
 
 RECORD: Final = """\
 import typing

@@ -1,6 +1,6 @@
 from dataclasses import field
 from enum import Enum, auto
-from pathlib import PurePosixPath
+from pathlib import Path, PurePosixPath
 from typing import Final, Protocol, final, override
 lazy from collections.abc import Callable
 
@@ -166,7 +166,7 @@ NO_TOOLS: Final = Tools(run=unlaunched, locate=unlocated)
 @final
 @stateful
 class Context:
-    project: str
+    project: Path
     standards: str
     pins: Pins
     snapshot: Taken

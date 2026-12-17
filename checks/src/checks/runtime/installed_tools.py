@@ -298,7 +298,7 @@ def probed(shell: Shell, *, argv: Iterable[str]) -> Finished:
     return shell.tools.run(
         Invocation(
             argv=FrozenList(argv),
-            cwd=shell.folder,
+            cwd=shell.folder.as_posix(),
             env=shell.environment,
         ),
     )

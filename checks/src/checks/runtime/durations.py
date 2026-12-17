@@ -26,7 +26,9 @@ def location(repo: Result[Repository, GitFailure], *, run: Run) -> Path:
                 language=language,
             )
         case _:
-            return folder / place_of(project, prefix="", language=language)
+            return folder / place_of(
+                project.as_posix(), prefix="", language=language
+            )
 
 
 @catching(OSError)

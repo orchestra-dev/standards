@@ -1,5 +1,5 @@
 from dataclasses import replace
-from pathlib import PurePosixPath
+from pathlib import Path, PurePosixPath
 from typing import Final, NamedTuple
 lazy from collections.abc import Iterable, Iterator
 
@@ -44,7 +44,7 @@ TRUE: Final = Command(argv=FrozenList(("true",)))
 COMMIT: Final = Selection()
 VERIFY: Final = Selection(mode="verify")
 CONTEXT: Final = Context(
-    project="/project",
+    project=Path("/project"),
     standards="/standards",
     pins=PINS,
     snapshot=NO_REPOSITORY,

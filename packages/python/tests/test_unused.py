@@ -2,8 +2,9 @@ from pathlib import PurePosixPath
 from typing import Final
 lazy from collections.abc import Iterator
 
-from standards_python.languages.unused import findings, sided
 from std.collections import FrozenList, FrozenOrderedDict
+
+from standards_python.languages.unused import findings, sided
 
 CORE: Final = PurePosixPath("src/app/core.py")
 TESTS: Final = PurePosixPath("tests/test_core.py")

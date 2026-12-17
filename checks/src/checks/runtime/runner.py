@@ -5,7 +5,7 @@ from functools import partial, reduce
 from itertools import chain
 from math import ceil
 from os import pathsep
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import Final, Protocol, assert_never, final
 lazy from collections.abc import (
     Callable,
@@ -168,7 +168,7 @@ UNFETCHED: Final = (
 )
 
 
-def unkept(project: str) -> str:
+def unkept(project: Path) -> str:
     return (
         f"librarian has no store for {project}, so every check runs and no"
         " pass is recorded; fix: run the checks in a Git checkout with"
@@ -176,14 +176,14 @@ def unkept(project: str) -> str:
     )
 
 
-def unverifiable(project: str) -> str:
+def unverifiable(project: Path) -> str:
     return (
         f"librarian has no store for {project}, so no pass can be looked up;"
         " fix: install librarian and run `librarian refresh` in the checkout"
     )
 
 
-def unopened(project: str, *, failed: KeyingRefused) -> str:
+def unopened(project: Path, *, failed: KeyingRefused) -> str:
     match failed:
         case InvalidPath() | DuplicatePackage():
             fix = "repair the path or package librarian names"
@@ -231,7 +231,7 @@ class Session:
 @final
 @stateful
 class Remote:
-    folder: str
+    folder: Path
     mode: Mode
     environment: FrozenOrderedDict[str, str]
     tools: Tools
@@ -292,7 +292,7 @@ class Batching:
 def repository_root(session: Session) -> Path | None:
     match session.repo:
         case Ok(found):
-            return Path(top(found))
+            return top(found)
         case _:
             return None
 
@@ -300,9 +300,9 @@ def repository_root(session: Session) -> Path | None:
 def outside_commit(*, root: Path | None, home: Path) -> str | None:
     if root is None:
         return None
-    folder = str(home.resolve())
+    folder = home.resolve()
     match repository(folder):
-        case Ok(found) if Path(top(found)).resolve() != root.resolve():
+        case Ok(found) if top(found).resolve() != root.resolve():
             return resolved(folder, revision="HEAD")
         case _:
             return None
@@ -325,7 +325,7 @@ def pinned(
         else ()
     )
     root = repository_root(session)
-    tracked = root is None or tracks_modes(str(root))
+    tracked = root is None or tracks_modes(root)
     modes = () if tracked else (("filemode", "off"),)
     return FrozenOrderedDict((*chosen, *chain, *modes))
 
@@ -382,7 +382,7 @@ def command_checking(
     )
 
 
-def covered(path: str, /, *, files: Files, side: Side | None) -> bool:
+def covered(path: PurePosixPath, /, *, files: Files, side: Side | None) -> bool:
     return files.side(path) == side if side is not None else files.holds(path)
 
 
@@ -414,7 +414,7 @@ def growing_of(
     return Growing(
         keys=library.keys,
         part=library.part,
-        root=(repository_root(session) or Path(session.run.project)).resolve(),
+        root=(repository_root(session) or session.run.project).resolve(),
         otherwise=otherwise_of(session),
         by=named.get,
     )
@@ -539,7 +539,7 @@ def executed(
             placed = replace(
                 command,
                 env=context.environment | command.env,
-                cwd=str(Path(context.project, command.cwd)),
+                cwd=(context.project / command.cwd).as_posix(),
             )
             return commanded(
                 host,
@@ -600,7 +600,7 @@ def pinned_command(
     return Command(
         argv=FrozenList(argv(check, pins=context.pins)),
         env=env,
-        cwd=context.project,
+        cwd=context.project.as_posix(),
     )
 
 
@@ -1384,12 +1384,12 @@ def library_of(
     *,
     repo: Result[Repository, GitFailure],
 ) -> Opened | NoLibrarian | str:
-    project = Path(started.project)
+    project = started.project
     match repo:
         case Ok(found):
             match opened(
                 project,
-                root=Path(top(found)),
+                root=top(found),
                 environment=started.environment,
             ):
                 case Opened() | NoLibrarian() as library:

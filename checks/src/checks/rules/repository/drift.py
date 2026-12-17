@@ -65,10 +65,10 @@ def recorded[T](
     return None
 
 
-def drift(path: str, *, key: str, problem: str, fix: str) -> Issue:
+def drift(path: PurePosixPath, *, key: str, problem: str, fix: str) -> Issue:
     rule = f"drift:{key}"
     return Issue(
-        location=path,
+        location=path.as_posix(),
         message=(
             f"{problem}; fix: {fix}, or, if it can't apply, a `{rule}` exception"
             " with its reason"
@@ -77,12 +77,12 @@ def drift(path: str, *, key: str, problem: str, fix: str) -> Issue:
     )
 
 
-def refusal(path: str, *, problem: str, fix: str) -> Issue:
-    return Issue(location=path, message=f"{problem}; fix: {fix}")
+def refusal(path: PurePosixPath, *, problem: str, fix: str) -> Issue:
+    return Issue(location=path.as_posix(), message=f"{problem}; fix: {fix}")
 
 
 def missing(
-    path: str,
+    path: PurePosixPath,
     *,
     key: str,
     standard: Iterable[str],
@@ -102,7 +102,7 @@ def missing(
 
 
 def extra(
-    path: str,
+    path: PurePosixPath,
     *,
     key: str,
     project: Iterable[str],
@@ -122,7 +122,7 @@ def extra(
 
 
 def hidden_settings(
-    path: str,
+    path: PurePosixPath,
     *,
     prefix: str,
     settings: Iterable[tuple[str, object]],
@@ -140,7 +140,7 @@ def hidden_settings(
 
 
 def intensity(
-    path: str,
+    path: PurePosixPath,
     *,
     key: str,
     setting: str,
@@ -159,7 +159,7 @@ def intensity(
 
 
 def ceilings(
-    path: str,
+    path: PurePosixPath,
     *,
     prefix: str,
     standard: OrderedMapping[str, int],

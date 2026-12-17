@@ -6,13 +6,14 @@ from typing import Final
 
 import pytest
 from librarian.shell.python_symbols import symbol_kinds
+from standards_testkit.helpers import load
+from std.collections import FrozenList, FrozenOrderedDict
+lazy from std.collections import OrderedSequence
+
 from standards_python.languages.sourced import indexed
 from standards_python.rules.catalog import MATCH_STRING_DISPATCH
 from standards_python.rules.string_dispatch import EnumKeys, findings
 from standards_python.rules.symbol_rules import run
-from standards_testkit.helpers import load
-from std.collections import FrozenList, FrozenOrderedDict
-lazy from std.collections import OrderedSequence
 
 REPORTED: Final = FrozenList((MATCH_STRING_DISPATCH,))
 CLEAR: Final = FrozenList[str]()

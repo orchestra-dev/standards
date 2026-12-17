@@ -147,8 +147,9 @@ def publication_at(shell: Shell, *, mode: Mode) -> Publication | None:
     if not scope.writable:
         message = f"{OUTCOME_SCOPE} must be main or pr/<number> for checks run"
         raise ValueError(message)
-    repo = repository(shell.folder)
-    commit = resolved(shell.folder, revision="HEAD")
+    directory = shell.folder
+    repo = repository(directory)
+    commit = resolved(directory, revision="HEAD")
     match repo, commit:
         case Ok(found), str():
             return Publication(
@@ -191,7 +192,7 @@ def publish_plan(
                     str(path),
                     *destination,
                 )),
-                cwd=shell.folder,
+                cwd=shell.folder.as_posix(),
                 env=shell.environment,
             ),
         )

@@ -385,7 +385,7 @@ def tracked(tree: FileTree, *, path: RepoPath) -> File | None:
 def wanted_in(path: RepoPath, *, part: Part, wanted: Wanted) -> bool:
     depth = len(part.path.parts)
     return path.parts[:depth] == part.path.parts and wanted(
-        SEPARATOR.join(path.parts[depth:]),
+        PurePosixPath(*path.parts[depth:]),
     )
 
 

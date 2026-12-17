@@ -1,4 +1,4 @@
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 lazy from collections.abc import Callable
 
 from checks.runtime.git import listed, repository
@@ -11,15 +11,15 @@ lazy from standards_testkit.catalogued import Case, Ran
 
 
 def example_files(example: Path) -> OrderedMapping[str, str]:
-    match repository(str(example)):
+    match repository(example):
         case Err():
             return FrozenOrderedDict()
         case returned:
             repo = returned.value
     folder = example.resolve().relative_to(Path(repo.workdir).resolve())
     return FrozenOrderedDict(
-        (path, (example / path).read_bytes().decode())
-        for path in within(folder.as_posix(), paths=listed(repo))
+        (path.as_posix(), (example / path).read_bytes().decode())
+        for path in within(PurePosixPath(folder), paths=listed(repo))
     )
 
 

@@ -1,6 +1,5 @@
 from dataclasses import replace
 from enum import Enum, auto
-from pathlib import Path
 from typing import Final, final
 lazy from collections.abc import Iterable
 
@@ -67,7 +66,7 @@ def linked_entries(index: Iterable[IndexEntry]) -> bool:
 
 
 def checked_commit(shell: Shell, *, repo: Repository) -> Commit | None:
-    if shell.home.resolve() != Path(shell.folder).resolve():
+    if shell.home.resolve() != shell.folder.resolve():
         return None
     head = repo.head.peel(Commit)
     if not clean_commit(shell, commit=str(head.id)) or linked_entries(

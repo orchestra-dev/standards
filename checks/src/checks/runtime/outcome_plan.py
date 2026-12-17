@@ -1,5 +1,3 @@
-from pathlib import Path
-
 from std.result import Err, Ok
 
 from checks.runtime.git import git, repository, resolved, top
@@ -7,13 +5,14 @@ lazy from checks.runtime.shell import Shell
 
 
 def clean_commit(shell: Shell, *, commit: str) -> bool:
-    match repository(shell.folder):
+    directory = shell.folder
+    match repository(directory):
         case Err():
             return False
         case Ok(repo) if (
             repo.is_bare
-            or Path(shell.folder).resolve() != Path(top(repo)).resolve()
-            or commit != resolved(shell.folder, revision="HEAD")
+            or directory.resolve() != top(repo).resolve()
+            or commit != resolved(directory, revision="HEAD")
         ):
             return False
         case _:
@@ -28,7 +27,7 @@ def clean_commit(shell: Shell, *, commit: str) -> bool:
         "--porcelain",
         "--untracked-files=all",
         "--ignore-submodules=none",
-        directory=shell.folder,
+        directory=directory.as_posix(),
     )
     if status.returncode != 0 or status.stdout:
         return False
@@ -38,7 +37,7 @@ def clean_commit(shell: Shell, *, commit: str) -> bool:
         "core.quotePath=true",
         "ls-files",
         "-v",
-        directory=shell.folder,
+        directory=directory.as_posix(),
     )
     hidden_from_status = any(
         line[:1].islower() or line.startswith("S ")

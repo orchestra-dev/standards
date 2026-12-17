@@ -82,7 +82,7 @@ def checkings(root: Path) -> FrozenList[Checking]:
         checking("lint", given=units.LINT),
         checking("types", given=units.TYPES),
         checking("test", given=units.TESTS),
-        checking("mutation", given=units.mutation(("app.py",))),
+        checking("mutation", given=units.mutation((PurePosixPath("app.py"),))),
         checking(
             "rules",
             given=Units(
@@ -93,8 +93,8 @@ def checkings(root: Path) -> FrozenList[Checking]:
     ))
 
 
-def sources(path: str) -> bool:
-    return path.endswith(".py") and not path.startswith("tests/")
+def sources(path: PurePosixPath) -> bool:
+    return path.suffix == ".py" and not path.is_relative_to("tests")
 
 
 def growing(library: Opened, *, root: Path) -> Growing:
@@ -162,10 +162,13 @@ def changed(root: Path, *, edits: OrderedMapping[str, str]) -> FrozenList[str]:
     )
 
 
-def edited(path: str, *, old: str, new: str) -> FrozenOrderedDict[str, str]:
-    text = SOURCES.get(path, "")
+def edited(
+    path: PurePosixPath, *, old: str, new: str
+) -> FrozenOrderedDict[str, str]:
+    name = path.as_posix()
+    text = SOURCES.get(name, "")
     assert old in text
-    return FrozenOrderedDict(((path, text.replace(old, new)),))
+    return FrozenOrderedDict(((name, text.replace(old, new)),))
 
 
 def test_a_new_root_document_keeps_test_and_mutation_keys(root: Path) -> None:
@@ -202,7 +205,9 @@ def test_one_rule_edit_reruns_that_rule_over_every_file_and_no_other(
 ) -> None:
     found = changed(
         root,
-        edits=edited("rules/one.yml", old="print($A)", new="exec($A)"),
+        edits=edited(
+            PurePosixPath("rules/one.yml"), old="print($A)", new="exec($A)"
+        ),
     )
     assert found == ("rules one project/app.py", "rules one project/lib.py")
 
@@ -212,7 +217,9 @@ def test_a_ruff_config_edit_reruns_the_ruff_units_and_no_other_tool(
 ) -> None:
     found = changed(
         root,
-        edits=edited("project/pyproject.toml", old="= 80", new="= 88"),
+        edits=edited(
+            PurePosixPath("project/pyproject.toml"), old="= 80", new="= 88"
+        ),
     )
     assert found == ("lint project",)
 
@@ -275,7 +282,9 @@ def test_a_body_edit_reruns_its_file_its_rules_its_cases_and_its_mutants(
 ) -> None:
     found = changed(
         root,
-        edits=edited("project/app.py", old="return 1", new="return 10"),
+        edits=edited(
+            PurePosixPath("project/app.py"), old="return 1", new="return 10"
+        ),
     )
     assert found == (
         "lint project",
@@ -291,7 +300,9 @@ def test_a_signature_edit_also_reruns_the_interface_units_of_importers(
 ) -> None:
     found = changed(
         root,
-        edits=edited("project/app.py", old="def f():", new="def f(x=1):"),
+        edits=edited(
+            PurePosixPath("project/app.py"), old="def f():", new="def f(x=1):"
+        ),
     )
     assert found == (
         "lint project",
@@ -306,7 +317,9 @@ def test_a_signature_edit_also_reruns_the_interface_units_of_importers(
 def test_a_test_edit_reruns_lint_and_its_mutants(root: Path) -> None:
     found = changed(
         root,
-        edits=edited("project/tests/test_b.py", old="== 2", new=">= 2"),
+        edits=edited(
+            PurePosixPath("project/tests/test_b.py"), old="== 2", new=">= 2"
+        ),
     )
     assert found == (
         "lint project",
@@ -401,17 +414,20 @@ def test_renaming_a_file_changes_only_its_file_rule_keys(root: Path) -> None:
 @pytest.mark.parametrize(
     ("path", "expected"),
     FrozenList((
-        ("checks/docs.py", FrozenOrderedSet(("doc-links",))),
-        ("checks/ruff.py", FrozenOrderedSet(("python lint", "rules"))),
+        (PurePosixPath("checks/docs.py"), FrozenOrderedSet(("doc-links",))),
         (
-            "checks/helper.py",
+            PurePosixPath("checks/ruff.py"),
+            FrozenOrderedSet(("python lint", "rules")),
+        ),
+        (
+            PurePosixPath("checks/helper.py"),
             FrozenOrderedSet(("doc-links", "python lint", "rules")),
         ),
     )),
 )
 def test_an_adapter_edit_changes_each_dependent_check_key(
     tmp_path: Path,
-    path: str,
+    path: PurePosixPath,
     expected: OrderedSet[str],
 ) -> None:
     adapters = FrozenOrderedDict[str, str]((
@@ -468,11 +484,12 @@ def test_an_adapter_edit_changes_each_dependent_check_key(
         ),
     )
     before = keyed(declarations, growing=growing(first, root=tmp_path))
-    original = adapters.get(path)
+    name = path.as_posix()
+    original = adapters.get(name)
     assert original is not None
     write(
         tmp_path,
-        files=FrozenOrderedDict(((path, original.replace("1", "2")),)),
+        files=FrozenOrderedDict(((name, original.replace("1", "2")),)),
     )
     refreshed = first.keys.refreshed()
     assert isinstance(refreshed, Keys)

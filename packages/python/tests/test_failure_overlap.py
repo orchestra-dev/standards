@@ -2,9 +2,10 @@ from functools import partial
 from pathlib import Path, PurePosixPath
 from typing import Final
 
+from std.collections import FrozenList, FrozenOrderedDict
+
 from standards_python.languages.sourced import indexed
 from standards_python.rules.failure_overlap import candidates
-from std.collections import FrozenList, FrozenOrderedDict
 
 IMPORTED: Final = """\
 from std.effect import effect as in_effect

@@ -94,7 +94,7 @@ def test_outcome_plan_lists_all_keys_even_without_observations(
     actual = decode_json(output, schema=OutcomePlan)
     assert actual == OutcomePlan(commit=commit, keys=keys, version=1)
     assert output == plan_json(actual)
-    repo = repository(str(project))
+    repo = repository(project)
     assert isinstance(repo, Ok)
     assert plan_is_attested(repo.value, actual)
     assert not plan_is_attested(repo.value, replace(actual, keys=FrozenList()))
@@ -167,7 +167,7 @@ def test_a_part_with_an_invalid_check_blocks_the_entire_manifest(
     actual = capsys.readouterr()
     assert not actual.out
     assert "two: the part names the check missing" in actual.err
-    repo = repository(str(project))
+    repo = repository(project)
     assert isinstance(repo, Ok)
     assert not plan_is_attested(
         repo.value, OutcomePlan(commit=commit, keys=FrozenList())
@@ -218,7 +218,7 @@ def test_a_fresh_checkout_plan_fetches_run_notes_before_outcomes_exist(
         str(project),
         directory=str(tmp_path),
     )
-    assert resolved(str(project), revision=RUN_NOTES) is None
+    assert resolved(project, revision=RUN_NOTES) is None
     given = shell(
         project,
         known=LANGUAGES,
@@ -228,9 +228,9 @@ def test_a_fresh_checkout_plan_fetches_run_notes_before_outcomes_exist(
     )
     assert commanded(given, given=("outcome-plan", commit)) == 0
     assert decode_json(capsys.readouterr().out, schema=OutcomePlan).keys
-    expected = resolved(str(source), revision=RUN_NOTES)
+    expected = resolved(source, revision=RUN_NOTES)
     assert expected is not None
-    assert resolved(str(project), revision=RUN_NOTES) == expected
+    assert resolved(project, revision=RUN_NOTES) == expected
 
 
 def test_an_unavailable_origin_prevents_an_outcome_plan(
