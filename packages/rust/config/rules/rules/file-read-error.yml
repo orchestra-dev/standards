@@ -1,0 +1,11 @@
+id: file-read-error
+language: rust
+severity: error
+message: "Calling ok() discards the reason the file could not be read."
+note: "Propagate the error with ?. For a required test fixture, use expect with context. For an optional file, handle ErrorKind::NotFound explicitly."
+metadata:
+  topic: errors
+rule:
+  any:
+    - pattern: std::fs::read($PATH).ok()
+    - pattern: ::std::fs::read($PATH).ok()

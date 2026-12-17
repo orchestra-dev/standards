@@ -1,0 +1,9 @@
+id: file-read-error
+invalid:
+  - 'fn load(path: &Path) { let image = std::fs::read(path).ok()?; }'
+  - 'fn load(path: &Path) { let image = ::std::fs::read(path).ok(); }'
+valid:
+  - 'fn load(path: &Path) { let image = std::fs::read(path)?; }'
+  - 'fn load(path: &Path) { let image = std::fs::read(path).expect("ROM fixture must be readable"); }'
+  - 'fn load(path: &Path) { match std::fs::read(path) { Ok(v) => Ok(Some(v)), Err(e) if e.kind() == ErrorKind::NotFound => Ok(None), Err(e) => Err(e) } }'
+  - 'fn load(path: &Path) { let image = cache::read(path).ok(); }'
