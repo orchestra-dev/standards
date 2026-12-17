@@ -83,7 +83,7 @@ def test_other(project_value):
                 "standards_hypothesis_runner",
                 "--standards-hypothesis-profile=full",
             ),
-            log=str(tmp_path / "test.log"),
+            log=tmp_path / "test.log",
         )
         == 0
     )

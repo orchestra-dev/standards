@@ -178,7 +178,7 @@ def publish_plan(
     destination = ("--pr", str(number)) if number is not None else ()
     temporary = shell.root.temp if shell.root is not None else None
     with TemporaryDirectory(dir=temporary) as folder:
-        path = Path(folder, "outcome-plan.json")
+        path = Path(folder) / "outcome-plan.json"
         _ = path.write_text(plan_json(plan), encoding="utf-8")
         return shell.tools.run(
             Invocation(

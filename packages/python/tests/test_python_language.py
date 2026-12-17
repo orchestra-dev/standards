@@ -782,11 +782,11 @@ def test_types_reports_the_errors_basedpyright_found(root: Path) -> None:
     (call,) = calls(root)
     assert call == (
         f"-q basedpyright@{PINS.BASEDPYRIGHT} --project"
-        f" {Path(given.logs).as_posix()} --pythonpath /usr/bin/python3"
+        f" {given.logs.as_posix()} --pythonpath /usr/bin/python3"
         " --outputjson src/a.py"
     )
     config = decode_json(
-        Path(given.logs, "pyrightconfig.json").read_text(encoding="utf-8"),
+        (given.logs / "pyrightconfig.json").read_text(encoding="utf-8"),
         schema=FrozenOrderedDict[str, json.Value],
     )
     assert config.get("extraPaths") == [
@@ -1009,8 +1009,9 @@ def test_rules_register_and_scan_the_direct_io_file_unit(root: Path) -> None:
         check.units.grain for check in checks(given) if check.name == "rules"
     )
     assert isinstance(grain, PerRule)
-    assert grain.rules().get("direct-io") == PurePosixPath(
-        HOME, "rules/direct_io.py"
+    assert (
+        grain.rules().get("direct-io")
+        == PurePosixPath(HOME) / "rules/direct_io.py"
     )
     assert ran(given, "rules", selected=("b.py",)) == Verdict(status=Passed())
     (finding,) = ran(given, "rules", selected=("a.py",)).findings
@@ -1139,7 +1140,7 @@ def test_banned_runs_the_core_rules_over_the_core_alone(root: Path) -> None:
     assert ran(faked(root, fake), "rules") == Verdict(status=Passed())
     everything, core = calls(root)
     assert everything.endswith("-- src/app/core.py src/app/shell.py")
-    config = Path(HOME, "config/rules-core/sgconfig.yml").as_posix()
+    config = (HOME / "config/rules-core/sgconfig.yml").as_posix()
     assert f"--config {config} " in core
     assert core.endswith("-- src/app/core.py")
 
@@ -1245,10 +1246,10 @@ def test_unused_counts_the_uses_of_the_packages_around_the_project(
     project = root / "app"
     given = Context(
         project=project,
-        standards=str(STANDARDS),
+        standards=STANDARDS,
         pins=PINS,
         snapshot=worktree(project),
-        logs=str(root.parent / "logs"),
+        logs=root.parent / "logs",
     )
     verdict = ran(given, "unused")
     assert verdict.status == Failed()
@@ -1284,7 +1285,7 @@ def test_test_reports_the_failures_of_the_junit_report(root: Path) -> None:
     fake = Fake(report=JUNIT, test_status=1)
     given = faked(root, fake)
     assert ran(given, "test") == FAILED
-    report = Path(given.logs, "test.xml").as_posix()
+    report = (given.logs / "test.xml").as_posix()
     assert calls(root, "uv") == (
         PROBE,
         (
@@ -1349,7 +1350,7 @@ def test_test_runs_the_selected_files_recorded_under_the_full_profile(
     selected = ("tests/test_a.py", "tests/test_b.py")
     assert ran(given, "test", selected=selected) == Verdict(status=Passed())
     _, tested = calls(root, "uv")
-    junit = Path(given.logs, "test.xml").as_posix()
+    junit = (given.logs / "test.xml").as_posix()
     assert tested == (
         f"{RELEASE_COMMAND} "
         "-p standards_python.languages.pytest_recording "

@@ -93,7 +93,7 @@ lazy from librarian.core.tree import FileTree, InvalidPath
 lazy from librarian.core.units import Reach, RuleEntry, Subject
 
 from checks.base import values
-from checks.base.values import ScopeName
+from checks.base.values import ScopeName, joined_path
 from checks.plan import declaration
 from checks.plan.units import (
     At,
@@ -385,7 +385,7 @@ def tracked(tree: FileTree, *, path: RepoPath) -> File | None:
 def wanted_in(path: RepoPath, *, part: Part, wanted: Wanted) -> bool:
     depth = len(part.path.parts)
     return path.parts[:depth] == part.path.parts and wanted(
-        PurePosixPath(*path.parts[depth:]),
+        joined_path(PurePosixPath(), segments=path.parts[depth:]),
     )
 
 
@@ -1144,7 +1144,7 @@ def recalled(finding: Finding, *, part: Part) -> values.Finding:
     return values.Finding(
         rule=finding.rule,
         message=finding.message,
-        path=PurePosixPath(*inside) if inside else None,
+        path=joined_path(PurePosixPath(), segments=inside) if inside else None,
         line=finding.span.start.line if finding.span is not None else None,
     )
 

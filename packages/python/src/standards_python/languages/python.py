@@ -271,9 +271,9 @@ lazy from standards_python.rules.dependencies import Use
 DECODERS: Final[Decoders] = schemas.DECODERS | FrozenOrderedDict((
     schemas.declared(pyproject.PYPROJECT, decode=decode_pyproject),
 ))
-HOME: Final = Path(str(files("standards_python"))).as_posix()
+HOME: Final = Path(str(files("standards_python")))
 STANDARD_POLICY: Final = Standard(
-    configuration=replace(PYTHON, home=HOME),
+    configuration=replace(PYTHON, home=HOME.as_posix()),
     drift=python_drift,
     wanted=python_wanted,
     readers=Readers(
@@ -340,13 +340,13 @@ def sides_of(context: Context) -> Sides:
 
 
 def holds(context: Context, *, name: PurePosixPath, text: bytes) -> bool:
-    found = raised(run(read_regular(Path(context.project, name)), core_limit=1))
+    found = raised(run(read_regular(context.project / name), core_limit=1))
     return found is not None and text in found
 
 
 def configured(context: Context, *, section: str) -> bool:
     contents = raised(
-        run(read_regular(Path(context.project, PYPROJECT)), core_limit=1)
+        run(read_regular(context.project / PYPROJECT), core_limit=1)
     )
     if contents is None:
         return False
@@ -360,7 +360,7 @@ def locked(context: Context) -> bool:
     return run(regular(lock_of(context)), core_limit=1).value
 
 
-STANDARD: Final = Path(HOME, PYTHON_STANDARD).as_posix()
+STANDARD: Final = HOME / PYTHON_STANDARD
 
 
 def ruff_of(context: Context) -> FrozenList[str]:
@@ -390,14 +390,12 @@ def config_line(
 def standard_unless(context: Context, *, section: str) -> FrozenList[str]:
     if configured(context, section=section):
         return FrozenList()
-    return FrozenList((STANDARD,))
+    return FrozenList((STANDARD.as_posix(),))
 
 
 def ruff_standalone(context: Context) -> bool:
     found = run(
-        collected(
-            regular(Path(context.project, name)) for name in units.RUFF_FILES
-        ),
+        collected(regular(context.project / name) for name in units.RUFF_FILES),
         core_limit=1,
     )
     return any(found.value)
@@ -406,7 +404,7 @@ def ruff_standalone(context: Context) -> bool:
 def ruff_shipped(context: Context) -> FrozenList[str]:
     if configured(context, section="[tool.ruff") or ruff_standalone(context):
         return FrozenList()
-    return FrozenList((STANDARD,))
+    return FrozenList((STANDARD.as_posix(),))
 
 
 def ruff_base(context: Context) -> FrozenList[str]:
@@ -483,9 +481,7 @@ def formatted_text(
 
 
 def logged_text(context: Context, *, name: str) -> str:
-    return raised(
-        run(read_bytes(Path(context.logs, name)), core_limit=1)
-    ).decode()
+    return raised(run(read_bytes(context.logs / name), core_limit=1)).decode()
 
 
 def stale_ruff(
@@ -751,15 +747,14 @@ def linted(
             return told(context, check="lint", outcome=outcome)
 
 
-def types_config(context: Context) -> str | None:
+def types_config(context: Context) -> Path | None:
     if configured(context, section="[tool.basedpyright]"):
-        return PYPROJECT.as_posix()
+        return Path(PYPROJECT)
     root = context.project
-    path = Path(STANDARD)
     match basedpyright_config(
-        path,
+        STANDARD,
         pyproject=decode_pyproject(
-            source_text(raised(run(read_bytes(path), core_limit=1)))
+            source_text(raised(run(read_bytes(STANDARD), core_limit=1)))
         ),
         extra_paths=(root / "src", root),
     ):
@@ -769,7 +764,7 @@ def types_config(context: Context) -> str | None:
             _ = raised(
                 run(
                     write_bytes(
-                        Path(log_of(context, name="types")),
+                        log_of(context, name="types"),
                         f"types: {failure.error.message}\n".encode(),
                     ),
                     core_limit=1,
@@ -779,13 +774,13 @@ def types_config(context: Context) -> str | None:
     _ = raised(
         run(
             write_bytes(
-                Path(context.logs, "pyrightconfig.json"),
+                context.logs / "pyrightconfig.json",
                 f"{rendered}\n".encode(),
             ),
             core_limit=1,
         )
     )
-    return Path(context.logs).as_posix()
+    return context.logs
 
 
 def type_report(context: Context) -> Result[FrozenList[Finding], Malformed]:
@@ -825,7 +820,7 @@ def type_checked(
             "-q",
             f"basedpyright@{context.pins.BASEDPYRIGHT}",
             "--project",
-            config,
+            config.as_posix(),
             "--pythonpath",
             logged_text(context, name=environment).strip(),
             "--outputjson",
@@ -913,7 +908,7 @@ def pytested(
     check: str,
     arguments: Iterable[str],
 ) -> Verdict | Unfound | None:
-    report = Path(context.logs, f"{check}.xml")
+    report = context.logs / f"{check}.xml"
     _ = run(
         threaded(partial(report.unlink, missing_ok=True)), core_limit=1
     ).value
@@ -1039,7 +1034,7 @@ def tested(context: Context, *, selected: Iterable[str]) -> Verdict:
     tests = FrozenList(selected)
     files = FrozenOrderedSet(test_file(test) for test in tests)
     regular_files = run(
-        collected(regular(Path(context.project, file)) for file in files),
+        collected(regular(context.project / file) for file in files),
         core_limit=1,
     ).value
     present = FrozenOrderedSet(compress(files, regular_files))
@@ -1178,7 +1173,7 @@ def tried_mutants(
     work: MutationWork | None,
     unmutated: OrderedSequence[str],
 ) -> MutationTrial:
-    run_log = Path(context.logs, "mutmut-run")
+    run_log = context.logs / "mutmut-run"
     cleared = threaded(partial(run_log.unlink, missing_ok=True))
     killers = (
         raised(
@@ -1210,7 +1205,7 @@ def tried_mutants(
             if work is not None and killers is not None
             else None,
         ),
-        log=str(run_log),
+        log=run_log,
         env=FrozenOrderedDict[str, str](((KILLERS_DIR, str(killers)),))
         if killers is not None
         else None,
@@ -1249,7 +1244,7 @@ def prepare_mutations(
             return FAILED
         rejected = types_filtered(context)
         if rejected is not None:
-            version = Path(context.project, MUTMUT_VERSION)
+            version = context.project / MUTMUT_VERSION
             _ = run(
                 threaded(partial(version.unlink, missing_ok=True)), core_limit=1
             ).value
@@ -1275,7 +1270,7 @@ def prepare_mutations(
             jobs=context.jobs,
             coverage=coverage_discovery(
                 context,
-                path=Path(context.logs, "coverage-discovery.json"),
+                path=context.logs / "coverage-discovery.json",
                 unmutated=unmutated,
             ),
         ),
@@ -1316,7 +1311,7 @@ def types_filtered(context: Context) -> Verdict | None:
         case failure:
             return undecoded(context, check="mutation", error=failure.error)
     kept(
-        Path(log_of(context, name="mutation")),
+        log_of(context, name="mutation"),
         text=f"{count.text()}\n".encode(),
     )
     return None
@@ -1434,10 +1429,11 @@ def reset_mutants(
 def run_mutants(context: Context) -> Steps[None, Malformed]:
     project = context.project
     previous = yield from readable(project, path=MUTANTS_RUN)
-    if previous == context.logs:
+    logs_text = str(context.logs)
+    if previous == logs_text:
         return None
     inputs = mutant_inputs(context)
-    marker = write_bytes(project / MUTANTS_RUN, context.logs.encode())
+    marker = write_bytes(project / MUTANTS_RUN, logs_text.encode())
     reusable = yield from reusable_generation(project, inputs=inputs)
     work = (
         marker if reusable else reset_mutants(project, inputs=inputs) >> marker
@@ -1453,9 +1449,9 @@ def mutants_judged(
     trial: MutationTrial,
 ) -> Verdict:
     told_run = raised(
-        run(read_bytes(Path(context.logs, "mutmut-run")), core_limit=1)
+        run(read_bytes(context.logs / "mutmut-run"), core_limit=1)
     )
-    kept(Path(log_of(context, name="mutation")), text=told_run)
+    kept(log_of(context, name="mutation"), text=told_run)
     if NOTHING_MATCHES in told_run and trial.work is None:
         return Verdict(status=Passed())
     if trial.status:
@@ -1611,12 +1607,12 @@ def rule_scans(
 ) -> FrozenList[Scan]:
     return FrozenList((
         Scan(
-            config=Path(HOME, RULES_CONFIG).as_posix(),
+            config=(HOME / RULES_CONFIG).as_posix(),
             files=FrozenList(files),
             item_matching=ItemMatching.UNNAMED,
         ),
         Scan(
-            config=Path(HOME, RULES_CORE_CONFIG).as_posix(),
+            config=(HOME / RULES_CORE_CONFIG).as_posix(),
             files=FrozenList(purity.core_paths(declared, paths=files)),
             item_matching=ItemMatching.UNNAMED,
         ),
@@ -1701,9 +1697,9 @@ def python_rule_paths(
     *, shipped: RuleFiles
 ) -> FrozenOrderedDict[str, PurePosixPath]:
     return FrozenOrderedDict.of(shipped()) | FrozenOrderedDict.of({
-        DIRECT_IO: PurePosixPath(HOME, "rules/direct_io.py"),
+        DIRECT_IO: PurePosixPath(HOME) / "rules/direct_io.py",
         **FrozenOrderedDict(
-            (rule, PurePosixPath(HOME, "rules/deterministic_tests.py"))
+            (rule, PurePosixPath(HOME) / "rules/deterministic_tests.py")
             for rule in DETERMINISTIC_TEST_RULE_IDS
         ),
     })
@@ -1809,9 +1805,9 @@ def overlaps_checked(
             )
         )
     path = (
-        Path(context.project, config)
-        if config == PYPROJECT.as_posix()
-        else Path(config, "pyrightconfig.json")
+        context.project / config
+        if config == Path(PYPROJECT)
+        else config / "pyrightconfig.json"
     )
     name = "failure-overlap-environment"
     status = into(
@@ -1927,7 +1923,7 @@ def dependents(
 ) -> Result[FrozenList[tuple[PurePosixPath, Use]], Malformed]:
     places = run(
         collected(
-            canonical(Path(taken.root, dependent))
+            canonical(taken.root / dependent)
             >> partial(named_dependent, folder=dependent)
             for dependent in manifest_folders(taken, folder=folder)
         ),
@@ -2134,9 +2130,7 @@ def rule_check(check: str, *, row: Rule[SourceJudge], found: Sides) -> Check:
 def imports(context: Context) -> FrozenList[Check]:
     if (
         not holds(context, name=PYPROJECT, text=b"tool.importlinter")
-        and not run(
-            regular(Path(context.project, CONTRACTS)), core_limit=1
-        ).value
+        and not run(regular(context.project / CONTRACTS), core_limit=1).value
     ):
         return FrozenList()
     environment = (

@@ -84,7 +84,7 @@ class RecordingRun:
     context: Context
     prefix: FrozenList[str]
     arguments: FrozenList[str]
-    log: str
+    log: Path
 
     def called(self, *, output: Path | None = None) -> int:
         plugin = ("-p", PLUGIN) if output is not None else ()
@@ -124,7 +124,7 @@ def recording_run(
     *,
     prefix: Iterable[str],
     arguments: Iterable[str],
-    log: str,
+    log: Path,
 ) -> int:
     request = RecordingRun(
         context=context,

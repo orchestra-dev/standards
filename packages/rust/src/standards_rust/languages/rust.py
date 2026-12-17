@@ -336,7 +336,7 @@ def rustfmt(context: Context, *, flags: Iterable[str] = ()) -> Command:
         else (
             "--",
             "--config-path",
-            Path(context.standards, CONFIG, "rustfmt.toml").as_posix(),
+            (context.standards / CONFIG / "rustfmt.toml").as_posix(),
         )
     )
     return Command(
@@ -352,19 +352,19 @@ def standard_unless(
 ) -> FrozenList[str]:
     if existing(context, names=names):
         return FrozenList()
-    return FrozenList((Path(context.standards, CONFIG, name).as_posix(),))
+    return FrozenList(((context.standards / CONFIG / name).as_posix(),))
 
 
 def lint_standards(context: Context) -> Iterator[str]:
     manifest = readable(context.project, path=MANIFEST) >> manifest_text
     own = isinstance(manifest, Ok) and declares_lints(manifest.value)
-    fragment = Path(context.standards, CONFIG, "Cargo.fragment.toml")
+    fragment = context.standards / CONFIG / "Cargo.fragment.toml"
     config = existing(context, names=CLIPPY_CONFIGS)
     return map(
         Path.as_posix,
         (
             *(() if own else (fragment,)),
-            Path(context.standards, CLIPPY_STANDARD),
+            context.standards / CLIPPY_STANDARD,
             *((context.project / config,) if config else ()),
         ),
     )
@@ -382,7 +382,7 @@ def lints(context: Context) -> Steps[FrozenList[str], Malformed]:
             return BANS
         case _:
             fragment = yield from readable(
-                Path(context.standards, CONFIG),
+                context.standards / CONFIG,
                 path=PurePosixPath("Cargo.fragment.toml"),
             )
             manifest = yield from manifest_text(fragment)
@@ -409,7 +409,7 @@ def configured(
     scope: ClippyScope,
     folder: Path,
 ) -> Steps[None, Malformed]:
-    standard = Path(context.standards, CLIPPY_STANDARD)
+    standard = context.standards / CLIPPY_STANDARD
     own = existing(context, names=CLIPPY_CONFIGS)
     base = context.project / own if own else standard
     base_text = yield from text_at(base)
@@ -426,7 +426,7 @@ def cargo_known(text: str | None) -> Records:
 
 
 def junit_report(context: Context, *, check: str) -> XmlElement | None:
-    junit = Path(context.logs, f"{check}.junit.xml")
+    junit: Path = context.logs / f"{check}.junit.xml"
     if not junit.is_file():
         return None
     found = decode_xml(logged_text(junit))
@@ -447,7 +447,7 @@ def credited(
             return FrozenList()
         case _:
             pass
-    built = logged_text(Path(context.logs, f"{check}.jsonl"))
+    built = logged_text(context.logs / f"{check}.jsonl")
     evidence = Evidence(
         built=built,
         records=cargo_known(built),
@@ -513,8 +513,9 @@ def linted(context: Context, *, selected: OrderedSequence[str]) -> Verdict:
 def lint_outcome(
     context: Context, *, selected: OrderedSequence[str]
 ) -> Steps[Verdict, Malformed]:
-    folder = Path(context.logs, "lint")
-    report = Path(context.logs, "lint.jsonl")
+    folder = context.logs / "lint"
+    report = context.logs / "lint.jsonl"
+    log = log_of(context, name="lint")
     flags = yield from lints(context)
     _ = yield from configured(context, scope=ClippyScope.LINT, folder=folder)
     status = captured(
@@ -529,8 +530,8 @@ def lint_outcome(
             "--",
             *flags,
         ),
-        output=str(report),
-        log=log_of(context, name="lint"),
+        output=report,
+        log=log,
         env=environment(
             context,
             extra=FrozenOrderedDict.of({"CLIPPY_CONF_DIR": folder.as_posix()}),
@@ -541,10 +542,7 @@ def lint_outcome(
     emitted = logged_text(report)
     decoded = yield from cargo_records(emitted, records=cargo_known(emitted))
     messages = compiler_messages(decoded)
-    kept(
-        Path(log_of(context, name="lint")),
-        text=rendered_messages(messages).encode(),
-    )
+    kept(log, text=rendered_messages(messages).encode())
     found = clippy_findings(PurePosixPath(context.project), messages=messages)
     judged = outcome_of(
         context,
@@ -631,7 +629,7 @@ def cored(
         case _:
             pass
     log = log_of(context, name="core")
-    messages = Path(context.logs, "core.jsonl")
+    messages = context.logs / "core.jsonl"
     status = captured(
         context,
         argv=(
@@ -648,7 +646,7 @@ def cored(
             "--cap-lints",
             "warn",
         ),
-        output=str(messages),
+        output=messages,
         log=log,
         env=environment(
             context,
@@ -657,7 +655,7 @@ def cored(
     )
     if status == NOT_STARTED:
         return NO_CARGO
-    untargeted = targeted(Path(log), status=status)
+    untargeted = targeted(log, status=status)
     if untargeted is not None:
         return untargeted
     tracked = listed(context.snapshot, globs=("*",))
@@ -749,7 +747,7 @@ def documented(
     library: str,
     check: str = "api",
 ) -> int:
-    log = log_of(context, name=check)
+    log: Path = log_of(context, name=check)
     status = appended(
         context,
         argv=(
@@ -769,7 +767,7 @@ def documented(
         env=environ,
     )
     if status and status != NOT_STARTED:
-        with Path(log).open("ab") as written:
+        with log.open("ab") as written:
             _ = written.write(
                 f"error: could not document `{library}`\n".encode(),
             )
@@ -830,7 +828,7 @@ def nextest_settings(
     junit: Path,
     exceptions: Exceptions,
 ) -> Path:
-    config = Path(context.logs, "nextest.toml")
+    config: Path = context.logs / "nextest.toml"
     _ = config.write_bytes(
         nextest_config(exceptions, junit=junit.as_posix()).encode(),
     )
@@ -844,9 +842,9 @@ def listed_flaky(
     config: Path,
     globs: Iterable[str],
 ) -> Verdict:
-    junit = Path(context.logs, f"{check}.junit.xml")
+    junit = context.logs / f"{check}.junit.xml"
     reports = FrozenList(
-        (glob, Path(context.logs, f"flaky-{index}.json"))
+        (glob, context.logs / f"flaky-{index}.json")
         for index, glob in enumerate(globs)
     )
     for glob, report in reports:
@@ -867,7 +865,7 @@ def listed_flaky(
                 "-E",
                 f"test(#{glob})",
             ),
-            output=str(report),
+            output=report,
             log=log_of(context, name=check),
             env=environment(context),
         ):
@@ -936,7 +934,7 @@ def nextested(
     absent = installed(context, TESTER)
     if absent is not None:
         return absent
-    junit = Path(context.logs, f"{check}.junit.xml")
+    junit: Path = context.logs / f"{check}.junit.xml"
     junit.unlink(missing_ok=True)
     match exceptions_at(context.project):
         case Err(error):
@@ -1037,7 +1035,7 @@ def mutation_options(context: Context) -> Steps[FrozenList[str], Malformed]:
         return FrozenList()
     source = yield from readable(project, path=MANIFEST)
     return cargo_commands.mutation_options(
-        Path(context.standards, CONFIG, "mutants.toml").as_posix(),
+        (context.standards / CONFIG / "mutants.toml").as_posix(),
         manifest=source,
     )
 
@@ -1088,7 +1086,7 @@ def mutants_run(
         env=environ,
     )
     if status == NOT_STARTED:
-        return unstarted(logged_text(Path(log)))
+        return unstarted(logged_text(log))
     report = output / "mutants.out"
     if status not in MUTATED or not (report / "mutants.json").is_file():
         return FAILED
@@ -1120,7 +1118,7 @@ def unused_dependencies(context: Context) -> Verdict:
     log = log_of(context, name="unused-dependencies")
     status = appended(context, argv=(*cargo_of(context), "machete"), log=log)
     if status == NOT_STARTED:
-        return unstarted(logged_text(Path(log)))
+        return unstarted(logged_text(log))
     return Verdict(status=Passed() if status == 0 else Failed())
 
 
@@ -1133,7 +1131,7 @@ def analyzer_of(context: Context) -> Iterator[str]:
 def indexed(context: Context, *, libraries: OrderedSequence[str]) -> int:
     if not libraries:
         return 0
-    settings = Path(context.logs, "rust-analyzer.json")
+    settings: Path = context.logs / "rust-analyzer.json"
     _ = settings.write_text(INDEX_SETTINGS, encoding="utf-8")
     return appended(
         context,
@@ -1144,7 +1142,7 @@ def indexed(context: Context, *, libraries: OrderedSequence[str]) -> int:
             "--config-path",
             settings.as_posix(),
             "--output",
-            Path(context.logs, INDEX).as_posix(),
+            (context.logs / INDEX).as_posix(),
         ),
         log=log_of(context, name=UNUSED_PUBLIC),
         env=environment(context),
@@ -1174,7 +1172,8 @@ def public_documents(
 def scip_index(
     context: Context,
 ) -> Result[FrozenList[scip.Document], Malformed]:
-    return scip.index(Path(context.logs, INDEX).read_bytes())
+    index: Path = context.logs / INDEX
+    return scip.index(index.read_bytes())
 
 
 @do
@@ -1241,7 +1240,7 @@ def unused_public_items(context: Context) -> Verdict:
     stopped = unused_public.stopped(
         statuses,
         indexed=indexed(context, libraries=libraries),
-        log=logged_text(Path(log)),
+        log=logged_text(log),
     )
     if stopped is not None:
         return stopped
@@ -1288,7 +1287,7 @@ def rule_check(
     *,
     row: Rule[LibraryStep],
     layered: Layers | Verdict,
-    standards: str,
+    standards: Path,
 ) -> Check:
     libraries = libraries_of(layered)
     return Check(
@@ -1302,7 +1301,7 @@ def rule_check(
         checkers=checkers_of(row.judge),
         units=row.units,
         shipped=FrozenList(
-            Path(standards, path).as_posix() for path in row.shipped
+            (standards / path).as_posix() for path in row.shipped
         ),
     )
 
@@ -1316,7 +1315,7 @@ def core_scan(
         case metadata:
             libraries = core_crates.libraries(metadata.value)
             return Scan(
-                config=Path(context.standards, RULES_CORE_CONFIG).as_posix(),
+                config=(context.standards / RULES_CORE_CONFIG).as_posix(),
                 files=FrozenList(
                     core_crates.core_files(libraries, files=files)
                 ),
@@ -1332,7 +1331,7 @@ def rule_scans(context: Context) -> FrozenList[Scan] | Verdict:
         case core:
             return FrozenList((
                 Scan(
-                    config=Path(context.standards, RULES_CONFIG).as_posix(),
+                    config=(context.standards / RULES_CONFIG).as_posix(),
                     files=FrozenList(map(PurePosixPath, files)),
                     item_matching=ItemMatching.NAMED,
                 ),
@@ -1340,14 +1339,14 @@ def rule_scans(context: Context) -> FrozenList[Scan] | Verdict:
             ))
 
 
-def keyed_rules(check: Check, *, standards: str) -> Check:
+def keyed_rules(check: Check, *, standards: Path) -> Check:
     if check.name != "rules":
         return check
     return replace(
         check,
         shipped=check.shipped
         + FrozenList(
-            Path(standards, path).as_posix()
+            (standards / path).as_posix()
             for path in (
                 "checks/src/checks/base/ast_grep.py",
                 "checks/src/checks/base/sides.py",
@@ -1367,23 +1366,17 @@ def cargo_configs(context: Context) -> Iterator[str]:
     root = (
         snapshot.value.root.resolve() if isinstance(snapshot, Ok) else project
     )
-    directories = (project, *project.parents)
-    return (
-        Path(folder, ".cargo", name).as_posix()
-        for folder in directories
+    directories = (
+        folder
+        for folder in (project, *project.parents)
         if folder.is_relative_to(root)
-        if (
-            name := next(
-                (
-                    name
-                    for name in ("config", "config.toml")
-                    if Path(folder, ".cargo", name).is_file()
-                ),
-                None,
-            )
-        )
-        is not None
     )
+    for folder in directories:
+        for name in ("config", "config.toml"):
+            config: Path = folder / ".cargo" / name
+            if config.is_file():
+                yield config.as_posix()
+                break
 
 
 def checks(context: Context) -> FrozenList[Check]:

@@ -1,7 +1,7 @@
 import re
 from dataclasses import field
 from functools import cache, reduce
-from pathlib import PurePosixPath
+from pathlib import PurePath, PurePosixPath
 from typing import Final, Literal, NewType, assert_never, final
 lazy from collections.abc import Iterable
 
@@ -124,6 +124,13 @@ class Outcome:
 @cache
 def matches(path: PurePosixPath, *, glob: str) -> bool:
     return path.full_match(glob)
+
+
+def joined_path[P: PurePath](base: P, *, segments: Iterable[str]) -> P:
+    def appended(path: P, segment: str) -> P:
+        return path / segment
+
+    return reduce(appended, segments, base)
 
 
 def posix(raw: str) -> str:

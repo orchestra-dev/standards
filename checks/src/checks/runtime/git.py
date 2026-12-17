@@ -207,7 +207,7 @@ def linked_entry(
 def add_folder(
     repo: Repository, *, index: pygit2.Index, path: PurePosixPath
 ) -> None:
-    folder = Path(repo.workdir, path)
+    folder = Path(repo.workdir) / path
     match gitlink(folder, path=path):
         case Ok(linked):
             index.add(linked)
@@ -222,7 +222,7 @@ def add_folder(
 def add_path(
     repo: Repository, *, index: pygit2.Index, path: PurePosixPath
 ) -> None:
-    found = Path(repo.workdir, path)
+    found = Path(repo.workdir) / path
     serialized = path.as_posix()
     if repo.path_is_ignored(serialized):
         return

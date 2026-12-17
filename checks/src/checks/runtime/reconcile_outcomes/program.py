@@ -218,7 +218,7 @@ def main() -> None:
         return
     revision = command("git", "rev-parse", "HEAD").strip()
     with TemporaryDirectory() as folder:
-        main_plan = Path(folder, "main-plan.json")
+        main_plan = Path(folder) / "main-plan.json"
         plan_main(main_plan, revision=revision)
         if not promoted:
             librarian("publish", str(main_plan))

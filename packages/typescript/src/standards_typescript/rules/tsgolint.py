@@ -1,6 +1,6 @@
 from enum import StrEnum, auto
 from json import dumps
-from pathlib import PurePosixPath
+from pathlib import PurePath, PurePosixPath
 from typing import final
 lazy from collections.abc import Iterable, Iterator
 
@@ -68,7 +68,7 @@ class Overlay:
     original: str
     included: str
     resolved: Result[FrozenList[PurePosixPath], Malformed]
-    cwd: str
+    cwd: PurePath
 
 
 @final
@@ -102,13 +102,14 @@ def scoped(
     rules: FileRules,
     *,
     root_files: OrderedSet[str],
-    cwd: str,
+    cwd: PurePath,
     scope: CompilerScope,
 ) -> FrozenList[Scope]:
+    cwd_text = cwd.as_posix()
     files = FrozenList(
         file
         for file in rules.files
-        if (normalized(absolute(file.as_posix(), cwd=cwd)) in root_files)
+        if (normalized(absolute(file.as_posix(), cwd=cwd_text)) in root_files)
         == (scope is CompilerScope.ROOT)
     )
     return (
@@ -122,7 +123,7 @@ def partition(
     payload: Headless,
     *,
     root_files: OrderedSet[str],
-    cwd: str,
+    cwd: PurePath,
 ) -> tuple[FrozenList[Scope], FrozenList[Scope]]:
     configs = payload.configs
     return (

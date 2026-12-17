@@ -81,10 +81,10 @@ def context(
     )
     return Context(
         project=project,
-        standards=str(STANDARDS),
+        standards=STANDARDS,
         pins=PINS,
         snapshot=worktree(project),
-        logs=str(kept),
+        logs=kept,
         tools=tools,
         environment=FrozenOrderedDict(environment.items()),
         languages=LANGUAGES,
@@ -118,7 +118,8 @@ def shell[L: Loader](
 
 
 def log(given: Context, *, check: str) -> str:
-    return Path(given.logs, f"{check}.log").read_text(encoding="utf-8")
+    output: Path = given.logs / f"{check}.log"
+    return output.read_text(encoding="utf-8")
 
 
 def recorded(project: Path, *, name: str) -> FrozenList[str]:

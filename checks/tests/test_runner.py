@@ -198,7 +198,7 @@ def with_standards_check(work: Path, *, home: Path) -> Run:
     lint = Check(name="lint", run=PASS, checkers=FrozenList((checker,)))
     return replace(
         started(work, fake=FakeLanguage(declared=FrozenList((lint,)))),
-        home=str(home),
+        home=home,
     )
 
 
@@ -521,7 +521,7 @@ def test_out_of_git_every_check_runs_unkeyed_and_the_run_says_why(
 
 def keys_at(work: Path, *, home: Path) -> Iterator[str | None]:
     fake = FakeLanguage(declared=FrozenList((check("lint"),)))
-    begun = replace(started(work, fake=fake), home=str(home))
+    begun = replace(started(work, fake=fake), home=home)
     status = synced_run(begun, kept=host(work))
     return (found.key for found in told(work, status=status).checks)
 
@@ -798,10 +798,10 @@ def test_a_logged_command_writes_both_streams_to_its_log(
         env=FrozenOrderedDict.of({"A": "given"}),
         cwd=str(tmp_path),
     )
-    assert logged(SUBPROCESSES, command=command, log=str(log)) == 3
+    assert logged(SUBPROCESSES, command=command, log=log) == 3
     assert read(log) == f"{tmp_path}\ngiven"
     missing = replace(command, argv=FrozenList((ABSENT,)))
-    assert logged(SUBPROCESSES, command=missing, log=str(log)) == NOT_STARTED
+    assert logged(SUBPROCESSES, command=missing, log=log) == NOT_STARTED
     assert ABSENT in read(log)
 
 
@@ -1244,7 +1244,7 @@ def test_a_nested_project_catches_a_mode_dropped_at_the_root(
 def sleeping(context: Context) -> Verdict:
     script = "import time; print('begun', flush=True); time.sleep(30)"
     argv = FrozenList((executable, "-c", script))
-    log = str(Path(context.logs, "slow.log"))
+    log = context.logs / "slow.log"
     done = logged(SUBPROCESSES, command=Command(argv=argv), log=log)
     return Verdict(status=Passed() if done == 0 else Failed())
 
@@ -1404,9 +1404,9 @@ def fixture_run(work: Path, selection: Selection) -> int:
             package=found,
             selection=selection,
             project=work / "project",
-            home=str(work / "home"),
+            home=work / "home",
             pins=PINS,
-            logs=str(work / "logs"),
+            logs=work / "logs",
             tools=fake_tools(work / "logs"),
             environment=FrozenOrderedDict.of({"PATH": "/usr/bin"}),
             languages=FrozenOrderedDict(),

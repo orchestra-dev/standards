@@ -128,17 +128,17 @@ def kept(path: Path, *, text: bytes, mode: str = "ab") -> None:
         _ = output.write(text)
 
 
-def logged(tools: Tools, *, command: Command, log: str) -> int:
+def logged(tools: Tools, *, command: Command, log: Path) -> int:
     done = tools.run(
         Invocation(
             argv=command.argv,
             cwd=command.cwd,
             env=command.env,
             streams=MergedStreams(),
-            output=log,
+            output=str(log),
         ),
     )
-    kept(Path(log), text=done.stdout, mode="wb")
+    kept(log, text=done.stdout, mode="wb")
     return done.status
 
 
@@ -146,14 +146,14 @@ def appended(
     context: Context,
     *,
     argv: Iterable[str],
-    log: str,
+    log: Path,
     cwd: str | None = None,
     env: ProcessEnvironment | None = None,
 ) -> int:
     done = invoked(
         context, argv=argv, cwd=cwd, env=env, streams=MergedStreams()
     )
-    kept(Path(log), text=done.stdout)
+    kept(log, text=done.stdout)
     return done.status
 
 
@@ -161,8 +161,8 @@ def captured(
     context: Context,
     *,
     argv: Iterable[str],
-    output: str,
-    log: str,
+    output: Path,
+    log: Path,
     env: ProcessEnvironment | None = None,
 ) -> int:
     done = context.tools.run(
@@ -171,9 +171,9 @@ def captured(
             cwd=context.project.as_posix(),
             env=context.environment
             | FrozenOrderedDict(env.items() if env is not None else ()),
-            output=output,
+            output=str(output),
         ),
     )
-    kept(Path(output), text=done.stdout, mode="wb")
-    kept(Path(log), text=done.stderr)
+    kept(output, text=done.stdout, mode="wb")
+    kept(log, text=done.stderr)
     return done.status

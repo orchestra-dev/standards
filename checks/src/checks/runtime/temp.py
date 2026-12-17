@@ -86,7 +86,7 @@ def owned(base: Path) -> Generator[RunRoot]:
         ended(root)
 
 
-def logs_in(root: RunRoot | None, *, name: str) -> str:
+def logs_in(root: RunRoot | None, *, name: str) -> Path:
     if root is None:
-        return mkdtemp()
-    return mkdtemp(prefix=f"{name}.", dir=root.folder)
+        return Path(mkdtemp())
+    return Path(mkdtemp(prefix=f"{name}.", dir=root.folder))

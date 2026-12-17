@@ -322,9 +322,10 @@ def run_in_temp(tmp_path: Path, *, check: Check) -> int:
 
 
 def passing(context: Context) -> Verdict:
-    temp = context.environment.get("TMPDIR", context.logs)
+    temp_text = context.environment.get("TMPDIR")
+    temp = Path(temp_text) if temp_text is not None else context.logs
     for folder in (temp, context.logs):
-        (Path(folder) / context.project.name).touch()
+        (folder / context.project.name).touch()
     return Verdict(status=Passed())
 
 

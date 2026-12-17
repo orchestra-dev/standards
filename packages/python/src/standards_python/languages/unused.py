@@ -119,7 +119,7 @@ def loaded_names(
 
 def neutral_path(index: int, *, path: PurePosixPath) -> Path:
     module = PACKAGE if path.name == PACKAGE else "module.py"
-    return Path("/", str(index), module)
+    return Path("/") / str(index) / module
 
 
 def stores_private(node: Name) -> bool:

@@ -168,10 +168,10 @@ NO_TOOLS: Final = Tools(run=unlaunched, locate=unlocated)
 @stateful
 class Context:
     project: Path
-    standards: str
+    standards: Path
     pins: Pins
     snapshot: Taken
-    logs: str
+    logs: Path
     jobs: int = 1
     tools: Tools = NO_TOOLS
     plan_mutations: PlanMutations | None = None
@@ -195,7 +195,7 @@ def program_path(command: Command) -> str:
     program, *_ = command.argv
     if PurePosixPath(program).name == program:
         return program
-    return str(PurePosixPath(command.cwd, program))
+    return str(PurePosixPath(command.cwd) / program)
 
 
 @final

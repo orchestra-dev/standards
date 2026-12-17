@@ -310,7 +310,7 @@ class Node:
         self.wrote(Path(hints), "knip-hints")
         return self.said("knip", self.text("knip-text"))
 
-    def npx(self, cwd: str, argv: OrderedSequence[str]) -> Finished:
+    def npx(self, cwd: Path, argv: OrderedSequence[str]) -> Finished:
         if "vitest" in argv:
             (report,) = (
                 given.removeprefix("--outputFile.json=")
@@ -320,7 +320,7 @@ class Node:
             self.wrote(Path(report), "vitest")
             return self.said("vitest", "vitest printed\n")
         (config,) = after(argv, "run")
-        text = Path(cwd, config).read_text(encoding="utf-8")
+        text = (cwd / config).read_text(encoding="utf-8")
         report = next(STRYKER_REPORT.finditer(text)).group(1)
         self.wrote(Path(report), "stryker")
         return self.said("stryker", "stryker printed\n")
@@ -330,7 +330,7 @@ class Node:
         appended(f"{' '.join(invocation.argv)}\n", path=folder / CALLS)
         joined = " ".join(argv)
         if program == "npx":
-            return self.npx(invocation.cwd, FrozenList(argv))
+            return self.npx(Path(invocation.cwd), FrozenList(argv))
         if "knip.js" in joined:
             return self.knip(FrozenList(argv))
         key = next(
@@ -748,7 +748,7 @@ def test_the_standards_own_exceptions_run_policy_without_oxlint(
         STANDARDS / "packages/typescript/config",
         shells.faked(partial(node.run, tools.parent)),
     )
-    own = replace(defaults, logs=str(tools.parent / "logs"))
+    own = replace(defaults, logs=tools.parent / "logs")
     assert ran(own, "exceptions", FrozenList()) == Verdict(status=Passed())
     assert not calls(tools)
 
@@ -1798,7 +1798,7 @@ def test_rule_scans_tsx_files_with_tsx_twins_of_the_rules(tools: Path) -> None:
     assert ran(context, "rules", FrozenList()) == Verdict(status=Passed())
     scripts, tsx = calls(tools)
     standard = STANDARDS / "packages/typescript/config/rules"
-    twins = Path(context.logs, "rules-tsx")
+    twins = context.logs / "rules-tsx"
     assert f"--config {(standard / 'sgconfig.yml').as_posix()} " in scripts
     assert scripts.endswith("-- src/a.ts src/view.tsx")
     assert f"--config {(twins / 'sgconfig.yml').as_posix()} " in tsx

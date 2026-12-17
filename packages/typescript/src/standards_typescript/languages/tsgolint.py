@@ -117,7 +117,7 @@ def overlaid(
     launch: Launch,
     *,
     original: Path,
-    cwd: str,
+    cwd: Path,
 ) -> Result[Overlay, Malformed]:
     paths = (
         Path(launch.merged),
@@ -163,10 +163,10 @@ def tsgolint(
     *,
     flags: OrderedSequence[str],
     stdin: TextIO,
-    cwd: str,
+    cwd: Path,
 ) -> Steps[int, Malformed]:
     launch = yield from settled(json.decode(text) >> as_type[Launch])
-    original = Path(cwd, COMPILER)
+    original = cwd / COMPILER
     found = yield from settled(overlaid(launch, original=original, cwd=cwd))
     headless = (
         json.decode(stdin.read()) >> as_type[HeadlessPayload] >> headless_of
@@ -178,24 +178,25 @@ def tsgolint(
     return outcome.status
 
 
-def launched(given: OrderedSequence[str], *, stdin: TextIO, cwd: str) -> int:
-    match given:
-        case [launcher, *flags] if Path(cwd, f"{launcher}.json").is_file():
-            text = Path(cwd, f"{launcher}.json").read_text(encoding="utf-8")
+def launched(given: OrderedSequence[str], *, stdin: TextIO, cwd: Path) -> int:
+    if given:
+        launcher, *flags = given
+        settings = cwd / f"{launcher}.json"
+        if settings.is_file():
+            text = settings.read_text(encoding="utf-8")
             flow = (
                 tsgolint(text, flags=FrozenList(flags), stdin=stdin, cwd=cwd)
                 | refused
             )
             return run(flow).value
-        case _:
-            told = (
-                f"{TSGOLINT}: run it through the TypeScript lint, which gives"
-                " it the file of its settings\n"
-            )
-            _ = sys.stderr.write(told)
-            return 2
+    told = (
+        f"{TSGOLINT}: run it through the TypeScript lint, which gives"
+        " it the file of its settings\n"
+    )
+    _ = sys.stderr.write(told)
+    return 2
 
 
 def main() -> int:
     _, *given = sys.argv
-    return launched(FrozenList(given), stdin=sys.stdin, cwd=str(Path.cwd()))
+    return launched(FrozenList(given), stdin=sys.stdin, cwd=Path.cwd())

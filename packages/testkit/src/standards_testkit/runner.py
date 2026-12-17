@@ -86,7 +86,7 @@ def fake_run(invocation: Invocation, *, logs: Path) -> Finished:
     extra = invocation.env.get("EXTRA", "")
     appended(f"{program}\n", path=logs / "calls")
     for path in edited(invocation.argv):
-        appended("# edited\n", path=Path(invocation.cwd, path))
+        appended("# edited\n", path=Path(invocation.cwd) / path)
     printed = f"{' '.join(invocation.argv)}\n{first}\n{extra}\n"
     return Finished(status=int(program == "fail"), stdout=printed.encode())
 
@@ -167,9 +167,9 @@ def started(
         package=packaged(fake),
         selection=chosen(selection),
         project=work / "project",
-        home=str(work / "home"),
+        home=work / "home",
         pins=PINS,
-        logs=str(work / "logs"),
+        logs=work / "logs",
         tools=fake_tools(work / "logs"),
         environment=FrozenOrderedDict.of({
             "PATH": "/usr/bin",

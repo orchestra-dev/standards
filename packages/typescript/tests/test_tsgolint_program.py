@@ -142,8 +142,7 @@ def test_checks_tsgolint_outside_a_run_names_what_it_needs(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     assert (
-        launched(FrozenList(("headless",)), stdin=StringIO(), cwd=str(tmp_path))
-        == 2
+        launched(FrozenList(("headless",)), stdin=StringIO(), cwd=tmp_path) == 2
     )
     assert "the file of its settings" in capsys.readouterr().err
 

@@ -229,9 +229,9 @@ class Run:
     package: Package
     selection: Selection
     project: Path
-    home: str
+    home: Path
     pins: Pins
-    logs: str
+    logs: Path
     tools: Tools
     environment: FrozenOrderedDict[str, str]
     languages: FrozenOrderedDict[str, Files]

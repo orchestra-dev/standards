@@ -193,7 +193,7 @@ def rules_in(
     found = FrozenList((
         *(rule for folder in shipped for rule in rule_files(Path(folder))),
         *(
-            Path(context.project, rule)
+            context.project / rule
             for rule in ast_grep.rules(tracked_paths(context)).configs
         ),
     ))
@@ -358,7 +358,7 @@ def checked_policy(
 ) -> Verdict:
     asked = policy.asked(
         standard.configuration,
-        standards=Path(context.standards).as_posix(),
+        standards=context.standards.as_posix(),
         files=paths,
         resolved=resolved,
         taken=context.snapshot,
@@ -396,7 +396,7 @@ def fetch(context: Context, *, name: str, pin: PinName) -> Verdict | None:
     status = captured(
         context,
         argv=("uvx", "-q", "--from", f"{name}-py=={pinned}", name, "--version"),
-        output=str(Path(context.logs, f"{name}.version")),
+        output=context.logs / f"{name}.version",
         log=log_of(context, name="workflows"),
     )
     source = f"https://pypi.org/project/{name}-py/{pinned}/"
@@ -426,8 +426,8 @@ def linted(
     )
     if unfetched is not None:
         return unfetched
-    config = Path(context.logs, "actionlint.yaml")
-    errors = Path(context.logs, "actionlint.jsonl")
+    config: Path = context.logs / "actionlint.yaml"
+    errors: Path = context.logs / "actionlint.jsonl"
     _ = config.write_bytes(b"")
     status = captured(
         context,
@@ -447,7 +447,7 @@ def linted(
             ERRORS_AS_JSON,
             *map(str, paths),
         ),
-        output=str(errors),
+        output=errors,
         log=log_of(context, name="workflows"),
     )
     found = errors.read_bytes().decode()
@@ -843,7 +843,7 @@ def covered(context: Context) -> Verdict:
 
 
 def duplication(context: Context, *, formats: str) -> Check:
-    config = Path(context.standards, "jscpd.json").as_posix()
+    config = (context.standards / "jscpd.json").as_posix()
     return Check(
         name="duplication",
         checkers=checkers_of(duplication),
@@ -936,7 +936,7 @@ def scan_report(
     scan: Scan,
     selected: Iterable[str],
 ) -> Result[str, Verdict]:
-    output = Path(context.logs, f"ast-grep-{report_suffix}.jsonl")
+    output = context.logs / f"ast-grep-{report_suffix}.jsonl"
     status = captured(
         context,
         argv=(
@@ -950,7 +950,7 @@ def scan_report(
             "--",
             *map(str, scan.files),
         ),
-        output=str(output),
+        output=output,
         log=log_of(context, name=RULES),
     )
     stop = stopped(status, missing=NO_UVX, failure=FAILED, tolerated=1)
@@ -1109,7 +1109,7 @@ def foreign_rules(
         for rule, config in ast_grep.rules(
             tracked_paths(context),
         ).configs.items()
-        if Path(context.project, config).resolve() not in own
+        if (context.project / config).resolve() not in own
     )
 
 
@@ -1159,7 +1159,7 @@ def with_project(
         *scans,
         *(
             Scan(
-                config=Path(context.project, config).as_posix(),
+                config=(context.project / config).as_posix(),
                 files=files,
                 item_matching=ItemMatching.UNNAMED,
             )
@@ -1358,7 +1358,7 @@ def unguided_rules(
     return FrozenOrderedDict(
         (rule, guide)
         for rule in selected
-        if (guide := skills.rule_guide(Path(context.project, rule))) is not None
+        if (guide := skills.rule_guide(context.project / rule)) is not None
     )
 
 
@@ -1390,7 +1390,8 @@ def cased(context: Context, *, selected: OrderedSequence[str]) -> Verdict:
         unguided_line(path.as_posix(), rule=path.stem, guide=guide)
         for path, guide in unguided.items()
     )
-    with Path(log_of(context, name=RULE_CASES)).open("ab") as log:
+    path: Path = log_of(context, name=RULE_CASES)
+    with path.open("ab") as log:
         _ = log.write("".join(f"{line}\n" for line in lines).encode())
     failed = FrozenList(
         config for config in configs_found if config is not None
@@ -1436,7 +1437,7 @@ def skills_taught(
 ) -> Steps[skills.Taught, Malformed]:
     return skills.taught(
         context.project,
-        standards=context.standards,
+        standards=str(context.standards),
         loaders=loaders,
         exceptions=(yield from exceptions_at(context.project)),
         paths=tracked_paths(context),
@@ -1535,7 +1536,7 @@ def into(
     name: str,
     argv: Iterable[str],
 ) -> int:
-    output = str(Path(context.logs, name))
+    output = context.logs / name
     return captured(
         context,
         argv=argv,
@@ -1547,11 +1548,11 @@ def into(
 def shipped_standards(
     configuration: Configuration,
     *,
-    standards: str,
+    standards: Path,
 ) -> Iterator[str]:
-    home = configuration.home or standards
+    home = Path(configuration.home) if configuration.home else standards
     return (
-        Path(home, path).as_posix()
+        (home / path).as_posix()
         for path in (*configuration.standards, *configuration.rule_folders)
     )
 

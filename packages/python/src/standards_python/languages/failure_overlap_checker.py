@@ -117,7 +117,7 @@ def settings(
         | FrozenOrderedDict((
             ("extraPaths", (str(project / "src"), str(project))),
         ))
-        if config.parent == Path(overlay.context.logs).absolute()
+        if config.parent == overlay.context.logs.absolute()
         else merged
     )
 

@@ -331,7 +331,8 @@ def pinned(
 
 
 def checking_of(check: Check, *, session: Session, language: str) -> Checking:
-    home = Path(session.run.home).resolve()
+    standards: Path = session.run.home
+    home = standards.resolve()
     root = repository_root(session)
     outside = outside_commit(root=root, home=home)
     tools = pinned(
@@ -454,12 +455,12 @@ def chosen_checkings(
     ))
 
 
-def log_of(context: Context, *, name: str) -> str:
-    return str(Path(context.logs, f"{name}.log"))
+def log_of(context: Context, *, name: str) -> Path:
+    return context.logs / f"{name}.log"
 
 
-def logged(log: str) -> str:
-    return Path(log).read_bytes().decode(errors="replace")
+def logged(log: Path) -> str:
+    return log.read_bytes().decode(errors="replace")
 
 
 def missing_of(context: Context, *, command: Command) -> str | None:
@@ -495,13 +496,13 @@ def commanded(
     verdict = verdict_of(status)
     return FinishedRun(
         verdict=explained(verdict, log=logged(log)),
-        logged=Logged(log=log, seconds=host.clock() - started),
+        logged=Logged(log=str(log), seconds=host.clock() - started),
     )
 
 
 def stepped(host: Host, *, context: Context, name: str, run: WholeStep) -> Ran:
-    log = log_of(context, name=name)
-    Path(log).touch()
+    log: Path = log_of(context, name=name)
+    log.touch()
     started = host.clock()
     verdict = run(context)
     match verdict.status:
@@ -510,7 +511,7 @@ def stepped(host: Host, *, context: Context, name: str, run: WholeStep) -> Ran:
         case Passed() | Failed() | Flaky():
             return FinishedRun(
                 verdict=explained(verdict, log=logged(log)),
-                logged=Logged(log=log, seconds=host.clock() - started),
+                logged=Logged(log=str(log), seconds=host.clock() - started),
             )
         case _:
             assert_never(verdict.status)
@@ -614,37 +615,39 @@ def budgeted(
     session: Session,
     *,
     budget: float,
-    log: str,
+    log: Path,
     attempt: Callable[[], Ran],
     timing: Timing = Timing.NORMAL,
 ) -> Ran:
     started = session.host.clock()
     if budget <= 0:
         told = f"{UNMEASURED}: mutation run budget exhausted"
-        return over(Logged(log=log, seconds=0), told=told, timing=Timing.NORMAL)
+        return over(log, seconds=0, told=told, timing=Timing.NORMAL)
     match bounded_attempt(attempt, budget=budget):
         case Err():
             seconds = session.host.clock() - started
-            logged = Logged(log=log, seconds=seconds)
-            told = over_budget(round(seconds), budget=ceil(budget), log=log)
-            return over(logged, told=told, timing=timing)
+            told = over_budget(
+                round(seconds), budget=ceil(budget), log=str(log)
+            )
+            return over(log, seconds=seconds, told=told, timing=timing)
         case found:
             return found.value
 
 
-def over(logged: Logged, *, told: str, timing: Timing) -> Ran:
+def over(log: Path, *, seconds: float, told: str, timing: Timing) -> Ran:
+    logged = Logged(log=str(log), seconds=seconds)
     if timing is Timing.REPORT:
-        noted(logged.log, line=f"{UNMEASURED}: {told}")
+        noted(log, line=f"{UNMEASURED}: {told}")
         return FinishedRun(verdict=Verdict(status=Passed()), logged=logged)
-    noted(logged.log, line=told)
+    noted(log, line=told)
     return TimedOutRun(
         verdict=Verdict(status=Failed(reason=Reason(text=told))),
         logged=logged,
     )
 
 
-def noted(log: str, *, line: str) -> None:
-    with Path(log).open("a", encoding="utf-8") as written:
+def noted(log: Path, *, line: str) -> None:
+    with log.open("a", encoding="utf-8") as written:
         _ = written.write(f"{line}\n")
 
 
@@ -1324,7 +1327,7 @@ def finished(session: Session, *, state: State) -> int:
         record=RunResult(
             status=status,
             errors=FrozenList(state.errors),
-            logs=session.run.logs,
+            logs=str(session.run.logs),
             indexing=state.indexing,
         ),
     )

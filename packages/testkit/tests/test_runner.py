@@ -53,10 +53,10 @@ def work(tmp_path: Path, template: Path) -> Path:
 def given(work: Path) -> Context:
     return Context(
         project=work / "project",
-        standards=str(work / "home"),
+        standards=work / "home",
         pins=PINS,
         snapshot=worktree(work / "project"),
-        logs=str(work / "logs"),
+        logs=work / "logs",
     )
 
 
@@ -126,9 +126,9 @@ def test_a_run_starts_on_the_checkout(work: Path) -> None:
     assert begun.selection == Selection()
     assert (begun.project, begun.home) == (
         work / "project",
-        str(work / "home"),
+        work / "home",
     )
-    assert (begun.pins, begun.logs) == (PINS, str(work / "logs"))
+    assert (begun.pins, begun.logs) == (PINS, work / "logs")
     assert begun.environment == FrozenOrderedDict.of({
         "PATH": "/usr/bin",
         "XDG_CACHE_HOME": str(work / "cache"),

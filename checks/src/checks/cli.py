@@ -164,7 +164,7 @@ def started_run(
         package=found,
         selection=selection,
         project=project.resolve(),
-        home=str(shell.home),
+        home=shell.home,
         pins=pins,
         logs=logs_in(shell.root, name=logs_name(part)),
         tools=shell.tools,
@@ -670,7 +670,7 @@ def verify(shell: Shell, *, proof_mode: ProofMode | None) -> int:
 def skills_context(shell: Shell, *, pins: Pins) -> Context:
     return Context(
         project=shell.folder,
-        standards=str(shell.home),
+        standards=shell.home,
         pins=pins,
         snapshot=worktree(shell.folder),
         logs=logs_in(shell.root, name="skills"),

@@ -67,18 +67,18 @@ def profiles(text: str) -> Iterator[Profile]:
 
 
 def teaching(
-    home: str,
+    home: Path,
     *,
     configs: Iterable[str],
     core_configs: Iterable[str],
     profile: str,
     guided: OrderedMapping[RuleId, Guided],
 ) -> Teaching:
-    path = Path(home, profile)
+    path = home / profile
     return Teaching(
-        configs=FrozenList(Path(home, config).as_posix() for config in configs),
+        configs=FrozenList((home / config).as_posix() for config in configs),
         core_configs=FrozenList(
-            Path(home, config).as_posix() for config in core_configs
+            (home / config).as_posix() for config in core_configs
         ),
         guided=FrozenOrderedDict(guided.items()),
         profiles=FrozenList(

@@ -60,7 +60,7 @@ def root(tmp_path: Path) -> Path:
 
 
 def test_readable_texts_keeps_relative_path_keys(tmp_path: Path) -> None:
-    guide = PurePosixPath("docs", "guide.md")
+    guide = PurePosixPath("docs") / "guide.md"
     (tmp_path / guide.parent).mkdir()
     _ = (tmp_path / guide).write_bytes(b"hello\r\n")
     result = readable_texts(
@@ -214,7 +214,7 @@ def test_workflows_runs_the_pinned_actionlint_over_the_workflows(
     assert ran(workflow(given), given=given) == Verdict(status=Passed())
     actionlint = PINS.ACTIONLINT
     shellcheck = PINS.SHELLCHECK
-    config = Path(given.logs, "actionlint.yaml")
+    config = given.logs / "actionlint.yaml"
     assert not config.read_bytes()
     linted = (
         f"-q --from actionlint-py=={actionlint} --with"
@@ -636,10 +636,10 @@ def test_accepted_passes_a_clean_outcome_and_tells_a_failed_one(
 ) -> None:
     given = Context(
         project=tmp_path,
-        standards=str(STANDARDS),
+        standards=STANDARDS,
         pins=PINS,
         snapshot=NO_REPOSITORY,
-        logs=str(tmp_path),
+        logs=tmp_path,
     )
     clean = Outcome(
         lines=FrozenList(("ok",)),
@@ -667,10 +667,10 @@ def test_a_malformed_record_fails_the_check_with_its_message(
 ) -> None:
     given = Context(
         project=tmp_path,
-        standards=str(STANDARDS),
+        standards=STANDARDS,
         pins=PINS,
         snapshot=NO_REPOSITORY,
-        logs=str(tmp_path),
+        logs=tmp_path,
     )
 
     def malformed() -> Err[Malformed]:
@@ -993,7 +993,7 @@ def test_rule_cases_test_the_selected_rules_of_each_config(root: Path) -> None:
         status=Failed(),
         passed=FrozenList(("a/rules/w.yml", "a/rules/x.y.yml")),
     )
-    _ = (Path(given.logs) / "rule-cases.log").unlink()
+    _ = (given.logs / "rule-cases.log").unlink()
     chosen = ("a/rules/x.y.yml", "a/rules/w.yml", "b/rules/z.yml", "gone.yml")
     assert cased(given, selected=FrozenList(chosen)) == Verdict(
         status=Failed(),

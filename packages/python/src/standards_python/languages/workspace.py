@@ -61,7 +61,7 @@ def workspace(context: Context) -> Path:
 
 
 def lock_of(context: Context) -> Path:
-    own = Path(context.project, LOCK)
+    own = context.project / LOCK
     if run(regular(own), core_limit=1).value:
         return own
     return workspace(context) / LOCK
@@ -154,7 +154,7 @@ def dependencies(context: Context) -> Steps[FrozenList[Path], Malformed]:
         else FrozenOrderedDict[str, PurePosixPath]()
     )
     return FrozenList(
-        Path(root, found) for found in dependency_roots(own, members=members)
+        root / found for found in dependency_roots(own, members=members)
     )
 
 
@@ -279,7 +279,7 @@ def shared_sources(context: Context) -> Iterator[Config]:
         case _:
             return iter(())
     root = run(canonical(found_snapshot.root), core_limit=1).value
-    shared = repo_path(Path(shared_top, PYPROJECT), root=root)
+    shared = repo_path(shared_top / PYPROJECT, root=root)
     return (
         Config(file=At(path=found), under=UV_SOURCES)
         for found in (shared,)
@@ -303,7 +303,7 @@ def trusted_sources(context: Context) -> FrozenList[Config]:
         *(
             Config(file=At(path=path), under=under)
             for dependency in local
-            if (path := repo_path(Path(dependency, PYPROJECT), root=root))
+            if (path := repo_path(dependency / PYPROJECT, root=root))
             is not None
             for under in DECLARED_CORE
         ),

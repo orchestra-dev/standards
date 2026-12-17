@@ -63,7 +63,7 @@ APP_RULES: Final = ("rules one project/app.py", "rules two project/app.py")
 
 def rules_at(root: Path) -> OrderedMapping[str, PurePosixPath]:
     return FrozenOrderedDict(
-        (name, PurePosixPath(root, "rules", f"{name}.yml"))
+        (name, PurePosixPath(root) / "rules" / f"{name}.yml")
         for name in ("one", "two")
     )
 

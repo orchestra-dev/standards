@@ -45,10 +45,10 @@ COMMIT: Final = Selection()
 VERIFY: Final = Selection(mode="verify")
 CONTEXT: Final = Context(
     project=Path("/project"),
-    standards="/standards",
+    standards=Path("/standards"),
     pins=PINS,
     snapshot=NO_REPOSITORY,
-    logs="/logs",
+    logs=Path("/logs"),
 )
 ROOT: Final = "."
 CRATE: Final = "crate"

@@ -41,7 +41,7 @@ def member(
     *dependencies: str,
     path: PureWindowsPath | None = None,
 ) -> FrozenOrderedDict[str, object]:
-    folder = path if path is not None else PureWindowsPath("crates", name)
+    folder = path if path is not None else PureWindowsPath("crates") / name
     return FrozenOrderedDict.of({
         "name": name,
         "manifest_path": str(PureWindowsPath(ROOT) / folder / "Cargo.toml"),
