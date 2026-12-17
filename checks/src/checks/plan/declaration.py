@@ -1,6 +1,6 @@
 from dataclasses import field
 from enum import Enum, auto
-from pathlib import PurePosixPath
+from pathlib import PurePath, PurePosixPath
 from typing import Final, Protocol, final, override
 lazy from collections.abc import Callable
 lazy from pathlib import Path
@@ -193,9 +193,9 @@ class Command:
 
 def program_path(command: Command) -> str:
     program, *_ = command.argv
-    if PurePosixPath(program).name == program:
+    if PurePath(program).name == program:
         return program
-    return str(PurePosixPath(command.cwd) / program)
+    return str(PurePath(command.cwd) / program)
 
 
 @final

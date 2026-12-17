@@ -1,8 +1,8 @@
 id: path-composition
 language: python
 severity: error
-message: a pathlib constructor joins path segments
-note: "compose paths with `/`. Use `Path(text)` to convert a string at the boundary, then append each segment with `/`. For a runtime sequence of segments, use `base.joinpath(*segments)`."
+message: use the / operator to join paths or unpack a sequence of segments into a path constructor
+note: "join named segments with `base / child`. Use `Path(text)` for a filesystem path supplied as text and `Path(*segments)` for a sequence of components."
 metadata:
   category: banned
   topic: types
@@ -56,16 +56,19 @@ utils:
                   - inside: { stopBy: end, matches: scope, has: { matches: module-alias } }
 rule:
   kind: call
-  all:
+  any:
     - has:
-        field: arguments
-        kind: argument_list
-        has:
-          any:
-            - kind: list_splat
-            - nthChild:
+        field: function
+        kind: attribute
+        has: { field: attribute, regex: '^joinpath$' }
+    - all:
+        - has: { field: function, matches: constructor }
+        - has:
+            field: arguments
+            kind: argument_list
+            has:
+              nthChild:
                 position: 2
                 ofRule:
                   not:
                     any: [{ kind: comment }, { kind: keyword_argument }, { kind: dictionary_splat }]
-    - has: { field: function, matches: constructor }

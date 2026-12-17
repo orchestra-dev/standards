@@ -385,7 +385,7 @@ def tracked(tree: FileTree, *, path: RepoPath) -> File | None:
 def wanted_in(path: RepoPath, *, part: Part, wanted: Wanted) -> bool:
     depth = len(part.path.parts)
     return path.parts[:depth] == part.path.parts and wanted(
-        PurePosixPath().joinpath(*path.parts[depth:]),
+        PurePosixPath(*path.parts[depth:]),
     )
 
 
@@ -1144,7 +1144,7 @@ def recalled(finding: Finding, *, part: Part) -> values.Finding:
     return values.Finding(
         rule=finding.rule,
         message=finding.message,
-        path=PurePosixPath().joinpath(*inside) if inside else None,
+        path=PurePosixPath(*inside) if inside else None,
         line=finding.span.start.line if finding.span is not None else None,
     )
 

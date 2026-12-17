@@ -15,4 +15,4 @@ def cache_root(environment: OrderedMapping[str, str]) -> Path:
         if platform == "win32"
         else CachePlatform.POSIX,
     )
-    return Path().joinpath(*parts)
+    return Path(*parts)
