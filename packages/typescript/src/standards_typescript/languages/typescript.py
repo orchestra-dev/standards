@@ -767,7 +767,9 @@ def standard_folder(context: Context) -> Path:
 
 
 def own(context: Context) -> bool:
-    return context.project.resolve() == standard_folder(context).resolve()
+    project: Path = context.project
+    standard: Path = standard_folder(context)
+    return project.resolve() == standard.resolve()
 
 
 def project_paths(context: Context) -> Iterator[PurePosixPath]:
@@ -784,11 +786,8 @@ def format_paths(context: Context) -> Iterator[PurePosixPath]:
 
 
 def format_configs(context: Context) -> Iterator[str]:
-    return (
-        name
-        for name in format_scopes.CONFIGS
-        if (context.project / name).exists()
-    )
+    project: Path = context.project
+    return (name for name in format_scopes.CONFIGS if (project / name).exists())
 
 
 def decoded_manifests(
@@ -1070,7 +1069,8 @@ def compiler_config(context: Context) -> Path:
     config = Path(context.logs, COMPILER)
     if config.is_file():
         return config
-    root = context.project.resolve().as_posix()
+    project: Path = context.project
+    root = project.resolve().as_posix()
     base = standard_folder(context) / "tsconfig.base.json"
     line = merged(
         f"{root}/{COMPILER}",
@@ -1163,7 +1163,8 @@ def prepared(
     config: str,
     flags: Iterable[str],
 ) -> FrozenList[str]:
-    root = oxlint.context.project.resolve()
+    project: Path = oxlint.context.project
+    root = project.resolve()
     virtual = (root / f".standards-{oxlint.run.name}.config.mjs").as_posix()
     return oxlint_argv(
         oxlint,
@@ -1275,7 +1276,8 @@ def resolved(
 
 
 def project_oxlint(context: Context) -> bool:
-    return not own(context) and (context.project / OXLINT).exists()
+    config: Path = context.project / OXLINT
+    return not own(context) and config.exists()
 
 
 def oxlinted(
@@ -1450,7 +1452,8 @@ def type_aware(
     tsgolint: str,
 ) -> Steps[FrozenOrderedDict[str, str], Verdict]:
     context = oxlint.context
-    if not (context.project / COMPILER).is_file():
+    compiler: Path = context.project / COMPILER
+    if not compiler.is_file():
         return FrozenOrderedDict.of({TSGOLINT_PATH: tsgolint})
     launcher = yield from settled(tsgolint_launcher(context))
     included, resolved = yield from settled(compiler_scope(oxlint))
@@ -1770,7 +1773,8 @@ def lint_run(
 ) -> Steps[Verdict, Verdict]:
     context = oxlint.context
     tsgolint = yield from settled(tsgolint_binary(oxlint))
-    typed = (context.project / COMPILER).is_file()
+    compiler: Path = context.project / COMPILER
+    typed = compiler.is_file()
     folder = context.project if project_oxlint(context) else oxlint.run
     setup = OxlintSetup(
         config=(folder / OXLINT).as_posix(),
@@ -1856,7 +1860,7 @@ def linted(context: Context) -> Verdict:
 
 @catching(OSError)
 def stryker_fallback(context: Context) -> FrozenList[PurePosixPath]:
-    root = context.project
+    root: Path = context.project
     if (
         any((root / name).exists() for name in STRYKER_CONFIGS)
         or not (root / "node_modules/@stryker-mutator/core").exists()
@@ -1864,7 +1868,8 @@ def stryker_fallback(context: Context) -> FrozenList[PurePosixPath]:
         return FrozenList()
     target = root / STRYKER_FALLBACK
     target.parent.mkdir(parents=True, exist_ok=True)
-    source = standard_folder(context) / "stryker.config.json"
+    standard: Path = standard_folder(context)
+    source = standard / "stryker.config.json"
     _ = target.write_bytes(source.read_bytes())
     return FrozenList((PurePosixPath(STRYKER_FALLBACK),))
 
@@ -2100,7 +2105,8 @@ def unused_tests(context: Context) -> Verdict:
 
 
 def root(context: Context) -> Path:
-    return context.project.resolve()
+    project: Path = context.project
+    return project.resolve()
 
 
 def fast_check_manifests(context: Context) -> Iterator[PurePosixPath]:
@@ -2129,10 +2135,12 @@ def fast_check_manifests(context: Context) -> Iterator[PurePosixPath]:
 def fast_check_setups(
     context: Context, *, participants: Iterable[PurePosixPath]
 ) -> Iterator[str]:
+    project: Path = context.project
+    standard: Path = standard_folder(context)
     name = "vitest.fast-check.setup.ts"
-    source = (standard_folder(context) / name).read_bytes()
+    source = (standard / name).read_bytes()
     for manifest in participants:
-        workspace = (context.project / manifest).parent
+        workspace = (project / manifest).parent
         cache = workspace / knip.CACHE
         cache.mkdir(parents=True, exist_ok=True)
         setup = cache / name
@@ -2141,30 +2149,29 @@ def fast_check_setups(
 
 
 def project_vitest(context: Context) -> str:
-    folder = context.project
+    folder: Path = context.project
     return next(
         (name for name in VITEST_CONFIGS if (folder / name).is_file()), ""
     )
 
 
 def standard_vitest(context: Context) -> str:
-    folder = context.project
+    folder: Path = context.project
     kept = project_vitest(context)
     participants = FrozenList(fast_check_manifests(context))
     if kept and not participants:
         return ""
     cache = folder / knip.CACHE
     cache.mkdir(parents=True, exist_ok=True)
+    standard: Path = standard_folder(context)
     for name in () if kept else VITEST_FILES:
-        source = standard_folder(context) / name
+        source = standard / name
         _ = (cache / name).write_bytes(source.read_bytes())
     if not participants:
         return VITEST_CONFIG
     setups = FrozenList(fast_check_setups(context, participants=participants))
     projects = "vitest.fast-check.projects.ts"
-    _ = (cache / projects).write_bytes(
-        (standard_folder(context) / projects).read_bytes()
-    )
+    _ = (cache / projects).write_bytes((standard / projects).read_bytes())
     configured = (folder / (kept or VITEST_CONFIG)).resolve()
     wrapper = "\n".join((
         f"import config from {dumps(configured.as_posix())};",
@@ -2278,8 +2285,9 @@ def stryker_ran(
 
 
 def project_stryker(context: Context) -> PurePath:
+    project: Path = context.project
     return next(
-        (path for path in STRYKER_CONFIGS if (context.project / path).exists()),
+        (path for path in STRYKER_CONFIGS if (project / path).exists()),
         standard_folder(context) / "stryker.config.json",
     )
 
@@ -2389,7 +2397,8 @@ def mutated(
 ) -> Verdict:
     if not definitions:
         return Verdict(status=Passed())
-    if not (context.project / STRYKER_CORE).exists():
+    stryker: Path = context.project / STRYKER_CORE
+    if not stryker.exists():
         return NO_STRYKER
     match layers := layer_map(
         context, check="mutation", scripts=script_paths(context)
@@ -2481,11 +2490,12 @@ def mutation_checks(context: Context) -> FrozenList[Check]:
                 checkers=checkers_of(mutated),
             ),
         ))
+    manifest_path: Path = context.project / MANIFEST
     return FrozenList((
         Check(
             name="mutation",
             run=PerDefinition(run=mutated)
-            if (context.project / MANIFEST).is_file()
+            if manifest_path.is_file()
             else NO_MANIFEST,
             checkers=checkers_of(mutated),
             units=mutation_units(sources),
@@ -2624,6 +2634,8 @@ def checks(context: Context) -> FrozenList[Check]:
 
 
 def tool_checks(context: Context) -> FrozenList[Check]:
+    compiler: Path = context.project / COMPILER
+    manifest_path: Path = context.project / MANIFEST
     return FrozenList((
         format_check(context),
         Check(
@@ -2634,8 +2646,8 @@ def tool_checks(context: Context) -> FrozenList[Check]:
             tools=LINT_TOOLS,
             options=CheckOptions(toolchain=Toolchain.PINNED),
         ),
-        *((TYPES,) if (context.project / COMPILER).is_file() else ()),
-        *(PACKAGE_CHECKS if (context.project / MANIFEST).is_file() else ()),
+        *((TYPES,) if compiler.is_file() else ()),
+        *(PACKAGE_CHECKS if manifest_path.is_file() else ()),
         *mutation_checks(context),
     ))
 
