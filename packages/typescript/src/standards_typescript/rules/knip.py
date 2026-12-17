@@ -686,8 +686,11 @@ def stale(
             return Err(error)
         case _:
             paths = manifests(exceptions)
-    issues = FrozenList(
-        Issue(
+
+    def issue(hint: IgnoredHint) -> Issue:
+        workspace = PurePosixPath(hint.workspace)
+        located = paths.get(workspace, workspace)
+        return Issue(
             location=f"{EXCEPTIONS} ({located})",
             message=(
                 f"unused name `{hint.name}` matches no finding; fix: remove it"
@@ -695,8 +698,8 @@ def stale(
             ),
             entry=located.as_posix(),
         )
-        for hint in FrozenOrderedSet(ignored_hints(hints.value))
-        for workspace in (PurePosixPath(hint.workspace),)
-        for located in (paths.get(workspace, workspace),)
+
+    issues = FrozenList(
+        map(issue, FrozenOrderedSet(ignored_hints(hints.value)))
     )
     return Ok(reported((), stale=issues) if issues else Outcome())
