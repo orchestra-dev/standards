@@ -195,8 +195,8 @@ def launched(given: OrderedSequence[str], *, stdin: TextIO, cwd: Path) -> int:
             match flow > run:
                 case Err(error):
                     raise error
-                case Ok(status):
-                    return status
+                case completed:
+                    return completed.value
     told = (
         f"{TSGOLINT}: run it through the TypeScript lint, which gives"
         " it the file of its settings\n"
