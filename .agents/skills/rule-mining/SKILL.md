@@ -5,9 +5,9 @@ description: Inspect an adopter codebase to discover possible new shared standar
 
 # Mine a codebase for standards rules
 
-Start with the repository. Pick the areas to inspect from its entry points, tests, and boundaries. Trace a few real operations from input through representation to use. Look for decisions callers must repeat, tests that reject constructible states, and nearby code that already expresses the same invariant more directly.
+Start with a shared principle and the checks that enforce it. Inspect adopter code where that principle applies. Look for a recurring choice the standards should prohibit, including implementations that pass their tests. Trace the input and caller to understand what the code must preserve.
 
-Name the code pattern the proposed rule would prohibit. Describe the evidence a checker can use to recognize it and distinguish a legitimate lookalike. Try that distinction on real code. If a library provides the desired behavior, use it in the replacement example. A library recommendation alone establishes no prohibited pattern. Drop that lead and inspect another operation.
+When code implements a routine supplied by an established library, inspect whether the act of implementing it is the antipattern. Identify a recognizable operation the library can own and a nearby operation the application must own. For example, a format library can decode declared variants while the application maps each variant to its meaning. Probe the proposed distinction on source code, check the replacement against the actual format, and keep searching if the only result is a project-specific migration.
 
 For a promising observation, search elsewhere in the adopter for both the pattern and legitimate lookalikes. Read the surrounding code. Check the shared standards and their fixtures for existing coverage. Judge whether the problem recurs or generalizes, whether the proposed change improves behavior or modeling, and what evidence a checker can see. When an existing rule already covers the case, continue searching. Avoid filling a quota.
 
