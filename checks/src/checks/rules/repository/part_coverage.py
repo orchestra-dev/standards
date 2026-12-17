@@ -22,17 +22,17 @@ class Covering:
     path: PurePosixPath
 
 
-def covers(part: Covering, *, path: str, language: str) -> bool:
-    return part.language == language and PurePosixPath(path).is_relative_to(
+def covers(part: Covering, *, path: PurePosixPath, language: str) -> bool:
+    return part.language == language and path.is_relative_to(
         part.path,
     )
 
 
 def uncovered(
-    paths: OrderedMapping[str, str],
+    paths: OrderedMapping[PurePosixPath, str],
     *,
     parts: Iterable[Covering],
-) -> OrderedMapping[str, str]:
+) -> OrderedMapping[PurePosixPath, str]:
     covering = FrozenList(parts)
     return FrozenOrderedDict(
         (path, language)
@@ -52,7 +52,7 @@ def advice(language: str) -> str:
 
 
 def checked(
-    paths: OrderedMapping[str, str],
+    paths: OrderedMapping[PurePosixPath, str],
     *,
     parts: Iterable[Covering],
     exceptions: Exceptions,
@@ -63,7 +63,7 @@ def checked(
             Finding(
                 rule=PARTS,
                 message=advice(language),
-                path=PurePosixPath(path),
+                path=path,
             )
             for path, language in found.items()
             if not exceptions.covers(PARTS, path=path, item=UNNAMED)

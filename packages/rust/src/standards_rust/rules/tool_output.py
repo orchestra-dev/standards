@@ -1,4 +1,4 @@
-from pathlib import PurePath, PurePosixPath
+from pathlib import PurePosixPath
 from typing import Final
 lazy from collections.abc import Iterable
 
@@ -10,6 +10,7 @@ from standards_rust.rules.cargo import (
     CompilerMessage,
     DiagnosticSpan,
     PrimarySpan,
+    normalized_path,
     relative,
 )
 lazy from standards_rust.rules.cargo import Artifact, Diagnostic
@@ -53,22 +54,22 @@ def clippy_finding(
     message: Diagnostic,
     *,
     span: DiagnosticSpan,
-    root: str,
+    root: PurePosixPath,
 ) -> Finding:
     rule = message.code.code if message.code else "rustc"
-    path = relative(span.file_name, root=root)
-    if PurePath(path).is_absolute() or path.startswith("../"):
+    path = relative(normalized_path(span.file_name), root=root)
+    if path.is_absolute() or PurePosixPath("..") in path.parents:
         return Finding(rule=rule, message=message.message)
     return Finding(
         rule=rule,
         message=message.message,
-        path=PurePosixPath(path),
+        path=path,
         line=span.line_start,
     )
 
 
 def clippy_findings(
-    root: str,
+    root: PurePosixPath,
     *,
     messages: Iterable[CompilerMessage],
 ) -> FrozenList[Finding]:

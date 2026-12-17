@@ -1,5 +1,5 @@
 from dataclasses import replace
-from pathlib import PurePosixPath
+from pathlib import Path, PurePosixPath
 
 from librarian.core.keys import Key, Part, Version
 from librarian.core.mutants import Killed, MutantKeys
@@ -195,7 +195,7 @@ def test_runtime_evidence_changes_with_inputs_outside_the_mutation_part() -> (
         path=PurePosixPath("runtime/plugin.py"), mode="100644", blob="original"
     )
     snapshot = Snapshot(
-        root="/checkout",
+        root=Path("/checkout"),
         prefix="part/",
         tree="unchanged-part",
         index=FrozenList(),

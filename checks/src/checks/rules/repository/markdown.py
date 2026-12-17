@@ -38,14 +38,14 @@ def over(text: str, *, budget: int) -> str | None:
     return None
 
 
-def in_skill(path: str) -> bool:
-    return PurePosixPath(path).parent.parent == SKILLS
+def in_skill(path: PurePosixPath) -> bool:
+    return path.parent.parent == SKILLS
 
 
-def problem(path: str, *, text: str) -> str | None:
+def problem(path: PurePosixPath, *, text: str) -> str | None:
     if in_skill(path):
         return None
-    name = PurePosixPath(path).name
+    name = path.name
     for allowed, budget in BUDGETS.items():
         if allowed == name:
             return over(text, budget=budget)
@@ -57,7 +57,7 @@ def problem(path: str, *, text: str) -> str | None:
 
 
 def finding(path: PurePosixPath, *, text: str) -> Finding | None:
-    match problem(str(path), text=text):
+    match problem(path, text=text):
         case None:
             return None
         case found:

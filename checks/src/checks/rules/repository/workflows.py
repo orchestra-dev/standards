@@ -6,7 +6,7 @@ lazy from collections.abc import Iterable, Iterator
 
 from std.collections import FrozenList, FrozenOrderedDict
 from std.record import record
-from std.result import Err, Ok, Result, collected
+from std.result import Ok, Steps, collected, do
 from std.schema import Malformed
 lazy from std.collections import OrderedMapping
 
@@ -47,7 +47,7 @@ def reported_lines(errors: str) -> Iterator[str]:
 
 
 def wanted(
-    errors: str, *, files: OrderedMapping[str, str]
+    errors: str, *, files: OrderedMapping[PurePosixPath, str]
 ) -> FrozenList[Wanted]:
     return FrozenList((
         *(
@@ -77,7 +77,7 @@ def reported(error: ActionlintError) -> str:
 
 
 def step_findings(
-    files: OrderedMapping[str, str],
+    files: OrderedMapping[PurePosixPath, str],
     *,
     records: Records,
 ) -> FrozenList[StepFinding]:
@@ -93,7 +93,7 @@ def step_findings(
         *(
             StepFinding(
                 rule=run_steps.RULE,
-                path=PurePosixPath(path),
+                path=path,
                 line=found,
             )
             for path, file in parsed.items()
@@ -134,63 +134,59 @@ def stale(
     )
 
 
+@do
 def run(
     errors: str,
     *,
-    files: OrderedMapping[str, str],
+    files: OrderedMapping[PurePosixPath, str],
     exceptions: Exceptions,
     records: Records,
-) -> Result[Outcome, Malformed]:
-    found = collected(
+) -> Steps[Outcome, Malformed]:
+    parsed = yield from collected(
         FrozenList(
             decoded(records, schema=ACTIONLINT_ERROR, source=line)
             for line in reported_lines(errors)
         ),
     )
-    if isinstance(found, Err):
-        return Err(found.error)
-    parsed = found.value
     steps = step_findings(files, records=records)
     kept = FrozenList(
         error
         for error in parsed
         if not exceptions.covers(
             rule_of(error),
-            path=error.filepath,
+            path=PurePosixPath(error.filepath),
             item=UNNAMED,
         )
     )
     unexcepted = FrozenList(
         step
         for step in steps
-        if not exceptions.covers(step.rule, path=str(step.path), item=UNNAMED)
+        if not exceptions.covers(step.rule, path=step.path, item=UNNAMED)
     )
     lines = FrozenList((
         *map(reported, kept),
         *(step.line for step in unexcepted),
         *map(issue_line, stale(exceptions, errors=parsed, steps=steps)),
     ))
-    return Ok(
-        replace(
-            summarized(lines),
-            findings=FrozenList((
-                *(
-                    values.Finding(
-                        rule=rule_of(error),
-                        message=error.message,
-                        path=PurePosixPath(error.filepath),
-                        line=error.line,
-                    )
-                    for error in kept
-                ),
-                *(
-                    values.Finding(
-                        rule=step.rule,
-                        message=step.line.removeprefix(f"{step.path}: "),
-                        path=PurePosixPath(str(step.path)),
-                    )
-                    for step in unexcepted
-                ),
-            )),
-        ),
+    return replace(
+        summarized(lines),
+        findings=FrozenList((
+            *(
+                values.Finding(
+                    rule=rule_of(error),
+                    message=error.message,
+                    path=PurePosixPath(error.filepath),
+                    line=error.line,
+                )
+                for error in kept
+            ),
+            *(
+                values.Finding(
+                    rule=step.rule,
+                    message=step.line.removeprefix(f"{step.path}: "),
+                    path=step.path,
+                )
+                for step in unexcepted
+            ),
+        )),
     )

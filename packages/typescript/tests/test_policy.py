@@ -1,4 +1,5 @@
 from json import dumps
+from pathlib import PurePosixPath
 from typing import Final
 
 import pytest
@@ -56,8 +57,11 @@ def test_paths_list_the_resolved_configs() -> None:
         resolved=RESOLVED,
     )
     found = paths(policy, exceptions=load(None))
-    assert found[-2:] == ("/logs/project.json", "/logs/standard.json")
-    assert "a.ts" in found
+    assert found[-2:] == (
+        PurePosixPath("/logs/project.json"),
+        PurePosixPath("/logs/standard.json"),
+    )
+    assert PurePosixPath("a.ts") in found
 
 
 def test_policy_reports_drift_between_resolved_oxlint_configs() -> None:
@@ -95,7 +99,7 @@ def test_a_resolved_config_s_file_may_hold_an_equals_sign() -> None:
         resolved=resolved,
     )
     *_, last_path = paths(policy, exceptions=load(None))
-    assert last_path == "/logs/a=b.json"
+    assert last_path == PurePosixPath("/logs/a=b.json")
 
 
 def test_policy_ignores_attributes_outside_rust() -> None:
@@ -350,9 +354,9 @@ def test_a_named_unused_exception_on_a_typescript_path_fails_exceptions() -> (
 MANIFESTS: Final = ("package.json", "packages/web/package.json")
 
 
-def listed_findings(path: str, binaries: str) -> FrozenList[str]:
+def listed_findings(pattern: str, binaries: str) -> FrozenList[str]:
     texts = FrozenOrderedDict.of({
-        "exceptions.toml": entry(path, rule="unused")
+        "exceptions.toml": entry(pattern, rule="unused")
         + f"binaries = {binaries}\n",
     })
     return lines(

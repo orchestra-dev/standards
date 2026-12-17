@@ -14,7 +14,7 @@ lazy from checks.runtime.temp import RunRoot
 @final
 @stateful
 class Shell:
-    folder: str
+    folder: Path
     environment: FrozenOrderedDict[str, str]
     tools: Tools
     home: Path

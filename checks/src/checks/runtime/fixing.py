@@ -1,4 +1,5 @@
 from dataclasses import replace
+from pathlib import Path
 from typing import final
 lazy from collections.abc import Iterable, Iterator
 
@@ -26,7 +27,7 @@ class Fixed:
     log: str | None = None
 
 
-def blobs(project: str) -> OrderedMapping[str, str]:
+def blobs(project: Path) -> OrderedMapping[str, str]:
     return FrozenOrderedDict(
         (entry.path.as_posix(), entry.blob)
         for entry in project_entries(worktree(project))
@@ -34,14 +35,15 @@ def blobs(project: str) -> OrderedMapping[str, str]:
 
 
 def fixed(host: Host, *, context: Context, check: Check) -> Fixed:
-    before = blobs(context.project)
+    project = context.project
+    before = blobs(project)
     ran = executed(
         host,
         context=context,
         check=replace(check, run=check.fix),
         chosen=Chosen(selected=FrozenList()),
     )
-    after = blobs(context.project)
+    after = blobs(project)
     changed = FrozenList(
         path for path, blob in after.items() if before.get(path) != blob
     )

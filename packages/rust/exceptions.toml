@@ -2,6 +2,7 @@
 path = "src/standards_rust/**/*.py"
 rule = "direct-io"
 names = [
+    "standards_rust.languages.manifests.manifest_at",
     "standards_rust.languages.manifests.member_at",
     "standards_rust.languages.manifests.members",
     "standards_rust.languages.profiles.text_of",
@@ -12,8 +13,6 @@ names = [
     "standards_rust.languages.rust.existing",
     "standards_rust.languages.rust.indexed",
     "standards_rust.languages.rust.junit_report",
-    "standards_rust.languages.rust.junit_run",
-    "standards_rust.languages.rust.linted",
     "standards_rust.languages.rust.listed_children",
     "standards_rust.languages.rust.mutants_run",
     "standards_rust.languages.rust.mutation_options",

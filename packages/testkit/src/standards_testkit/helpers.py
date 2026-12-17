@@ -26,9 +26,8 @@ from std.collections import (
     OrderedMapping,
 )
 from std.result import Err, Ok, Result
-from std.schema import Malformed
 lazy from checks.base.exceptions import Exceptions
-lazy from checks.base.package_json import PackageManifest
+lazy from checks.base.package_json import Manifests
 lazy from checks.base.pins import PinName, Pins
 lazy from checks.base.values import Outcome
 
@@ -38,9 +37,9 @@ FIXTURE_EMAIL: Final = "fixture@example.com"
 STANDARDS: Final = standards()
 
 
-def git_environment(path: str = defpath) -> FrozenOrderedDict[str, str]:
+def git_environment(search: str = defpath) -> FrozenOrderedDict[str, str]:
     return FrozenOrderedDict.of({
-        "PATH": path,
+        "PATH": search,
         "GIT_CONFIG_GLOBAL": devnull,
         "GIT_CONFIG_NOSYSTEM": "1",
         "GIT_AUTHOR_NAME": FIXTURE,
@@ -57,8 +56,8 @@ def posix_paths(names: Iterable[str]) -> FrozenList[PurePosixPath]:
     return FrozenList(map(PurePosixPath, names))
 
 
-def entry(path: str, *, rule: str, reason: str = "r") -> str:
-    return f'[[exception]]\npath = "{path}"\nrule = "{rule}"\nreason = "{reason}"\n'
+def entry(pattern: str, *, rule: str, reason: str = "r") -> str:
+    return f'[[exception]]\npath = "{pattern}"\nrule = "{rule}"\nreason = "{reason}"\n'
 
 
 def dotted(name: str) -> ItemName:
@@ -123,16 +122,15 @@ def as_json[V](
     return FrozenOrderedDict.of(decoded)
 
 
-def manifests(
-    texts: OrderedMapping[str, str],
-) -> OrderedMapping[str, Result[PackageManifest, Malformed]]:
+def manifests(texts: OrderedMapping[str, str]) -> Manifests:
     return FrozenOrderedDict(
-        (path, decode_package(text)) for path, text in texts.items()
+        (PurePosixPath(path), decode_package(text))
+        for path, text in texts.items()
     )
 
 
 def excepted(texts: OrderedMapping[str, str]) -> Exceptions:
-    return load(texts.get(EXCEPTIONS))
+    return load(texts.get(EXCEPTIONS.as_posix()))
 
 
 def lines(outcome: Outcome) -> FrozenList[str]:

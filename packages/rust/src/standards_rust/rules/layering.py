@@ -1,11 +1,12 @@
 from dataclasses import field
+from pathlib import PurePosixPath
 from typing import Final, assert_never, final
 lazy from collections.abc import Iterable, Iterator
 
 from checks.base.values import Outcome, listing
 from std.collections import FrozenList, OrderedSequence
 from std.record import record
-from std.result import Err, Ok, Result
+from std.result import Err, Ok, Result, Steps, do
 from std.schema import Malformed
 
 from standards_rust.rules.cargo import (
@@ -29,12 +30,13 @@ CORELESS: Final = (
 )
 
 
-def issue(root: str, *, package: CargoPackage, problem: str) -> str:
-    return f"{relative(package.manifest, root=root)}: {problem}"
+def issue(root: PurePosixPath, *, package: CargoPackage, problem: str) -> str:
+    manifest = relative(package.manifest, root=root)
+    return f"{manifest}: {problem}"
 
 
 def layer_issues(
-    root: str,
+    root: PurePosixPath,
     *,
     packages: Iterable[CargoPackage],
 ) -> Iterator[str]:
@@ -46,7 +48,7 @@ def layer_issues(
 
 
 def coreless_issues(
-    root: str,
+    root: PurePosixPath,
     *,
     packages: Iterable[CargoPackage],
 ) -> Iterator[str]:
@@ -66,18 +68,17 @@ def judged(
     return listing(libraries)
 
 
+@do
 def run(
     document: Result[MetadataPayload, Malformed] | None,
-) -> Result[Outcome, Malformed]:
-    metadata = metadata_of(document)
-    if isinstance(metadata, Err):
-        return Err(metadata.error)
-    root = metadata.value.root
-    packages = metadata.value.packages
+) -> Steps[Outcome, Malformed]:
+    metadata = yield from metadata_of(document)
+    root = metadata.root
+    packages = metadata.packages
     libraries = FrozenList(package.name for package in core_packages(packages))
     coreless = () if libraries else coreless_issues(root, packages=packages)
     issues = layer_issues(root, packages=packages)
-    return Ok(judged(libraries, issues=FrozenList((*issues, *coreless))))
+    return judged(libraries, issues=FrozenList((*issues, *coreless)))
 
 
 @final

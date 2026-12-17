@@ -167,7 +167,7 @@ def grouped[K, V](pairs: OrderedSequence[tuple[K, V]]) -> Grouped[K, V]:
 @final
 @record
 class Workspace:
-    texts: FrozenOrderedDict[str, str]
+    texts: FrozenOrderedDict[PurePosixPath, str]
     symbols: FrozenOrderedDict[str, Symbol]
     references: FrozenOrderedDict[str, FrozenList[Reference]]
     definitions: Grouped[tuple[PurePosixPath, int], NamedSymbol]
@@ -189,7 +189,7 @@ class Workspace:
         )
 
     def called(self, reference: Reference, *, found: Symbol) -> bool:
-        lines = text(self.texts, path=reference.path.as_posix()).splitlines()
+        lines = text(self.texts, path=reference.path).splitlines()
         at = reference.occurrence.line
         start = reference.occurrence.column + len(found.name)
         return any(
@@ -270,7 +270,7 @@ def workspace(
     documents: OrderedSequence[Document],
     *,
     roots: OrderedMapping[str, str],
-    texts: OrderedMapping[str, str],
+    texts: OrderedMapping[PurePosixPath, str],
 ) -> Workspace:
     symbols = FrozenOrderedDict(
         (occurrence.symbol, found)
@@ -306,7 +306,12 @@ def owner_matches(item: PublicItem, *, found: Symbol) -> bool:
     implementation = found.implementation
     if implementation is None:
         return not item.owner or found.owner == item.owner
-    if isinstance(item, TraitItem) or implementation.trait:
+    match item:
+        case TraitItem():
+            return False
+        case _:
+            pass
+    if implementation.trait:
         return False
     if "<" in item.owner:
         return compact(implementation.target) == compact(item.owner)
@@ -511,18 +516,20 @@ def library_findings(
     *,
     library: Library,
 ) -> Iterator[Finding]:
-    if isinstance(library.items, UnreadDocument):
-        yield unread(library, version=library.items.version)
-        return
-    for item in library.items:
-        use = use_of(space, item=item, package=library.package)
-        if use is not Use.OUTSIDE:
-            yield Finding(
-                path=item.path,
-                line=item.begin,
-                message=message(item, use=use, package=library.package),
-                rule=rule_of(item),
-            )
+    match library.items:
+        case UnreadDocument():
+            yield unread(library, version=library.items.version)
+            return
+        case _:
+            for item in library.items:
+                use = use_of(space, item=item, package=library.package)
+                if use is not Use.OUTSIDE:
+                    yield Finding(
+                        path=item.path,
+                        line=item.begin,
+                        message=message(item, use=use, package=library.package),
+                        rule=rule_of(item),
+                    )
 
 
 def findings(
@@ -578,7 +585,7 @@ def run(
             for finding in found
             if not exceptions.covers(
                 finding.rule,
-                path=finding.path.as_posix(),
+                path=finding.path,
                 item=UNNAMED,
             )
         ),

@@ -6,7 +6,7 @@ lazy from collections.abc import Iterator
 
 from std.collections import FrozenList, FrozenOrderedSet, OrderedSet
 from std.record import record
-from std.result import Err, Result
+from std.result import Err, Ok, Result
 from std.schema import Malformed
 lazy from std.collections import OrderedSequence
 
@@ -60,10 +60,16 @@ def load(
     *,
     files: OrderedSet[str],
 ) -> EndToEnd:
-    if isinstance(document, Err):
-        problem = f"{CHECKS_TOML}: {document.error.message}; fix: correct the TOML there"
-        return EndToEnd(suites=FrozenList(), problems=FrozenList((problem,)))
-    data = document.value if document is not None else ChecksFile()
+    match document:
+        case Err():
+            problem = f"{CHECKS_TOML}: {document.error.message}; fix: correct the TOML there"
+            return EndToEnd(
+                suites=FrozenList(), problems=FrozenList((problem,))
+            )
+        case Ok(data):
+            pass
+        case None:
+            data = ChecksFile()
     entries = FrozenList(entry or EndToEndTable() for entry in data.e2e)
     checked = FrozenList(
         (

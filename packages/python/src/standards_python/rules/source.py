@@ -28,7 +28,7 @@ lazy from checks.base.modules import ModuleName
 
 from standards_python.rules.catalog import PYTHON_RULES
 
-NO_PATHS: Final = FrozenList[str]()
+NO_PATHS: Final = FrozenList[PurePosixPath]()
 
 
 @final
@@ -83,17 +83,19 @@ def rule_of(finding: Finding) -> str:
     return key if isinstance(key, str) else key.written()
 
 
-def describe(path: str, *, finding: Finding) -> str:
+def describe(path: PurePosixPath, *, finding: Finding) -> str:
     location = f"{path}:{finding.line}:{finding.column + 1}"
     return f"{location}: {code_of(finding)} {finding.message}"
 
 
-def excepted(path: str, *, finding: Finding, exceptions: Exceptions) -> bool:
+def excepted(
+    path: PurePosixPath, *, finding: Finding, exceptions: Exceptions
+) -> bool:
     return exceptions.covers(finding.key(), path=path, item=finding.item)
 
 
 def kept(
-    path: str,
+    path: PurePosixPath,
     *,
     findings: Iterable[Finding],
     exceptions: Exceptions,
@@ -111,10 +113,10 @@ def kept(
 def stale_found(
     family: str,
     *,
-    paths: OrderedSequence[str],
+    paths: OrderedSequence[PurePosixPath],
     exceptions: Exceptions,
     found: OrderedSequence[checks.base.stale.Finding],
-    unchecked: OrderedSequence[str] = NO_PATHS,
+    unchecked: OrderedSequence[PurePosixPath] = NO_PATHS,
 ) -> FrozenList[Issue]:
     entries = FrozenList(
         stale_entries(family, paths=paths, exceptions=exceptions)
@@ -127,14 +129,14 @@ def stale_found(
 def stale_entries(
     family: str,
     *,
-    paths: OrderedSequence[str],
+    paths: OrderedSequence[PurePosixPath],
     exceptions: Exceptions,
 ) -> Iterator[ExceptionEntry]:
     return (
         entry
         for entry in exceptions.entries
         if PYTHON_RULES.kind(entry.rule) == family
-        and any(entry.path.matches(PurePosixPath(path)) for path in paths)
+        and any(entry.path.matches(path) for path in paths)
     )
 
 
@@ -142,14 +144,14 @@ def stale_finding(family: str, *, issue: Issue) -> values.Finding:
     return values.Finding(
         rule=family,
         message=issue_line(issue),
-        path=PurePosixPath(EXCEPTIONS),
+        path=EXCEPTIONS,
     )
 
 
 def concluded(
     family: str,
     *,
-    found: OrderedSequence[tuple[str, Finding]],
+    found: OrderedSequence[tuple[PurePosixPath, Finding]],
     stale: OrderedSequence[Issue],
 ) -> Outcome:
     outcome = summarized(
@@ -165,7 +167,7 @@ def concluded(
                 values.Finding(
                     rule=rule_of(finding),
                     message=finding.message,
-                    path=PurePosixPath(path),
+                    path=path,
                     line=finding.line,
                 )
                 for path, finding in found
@@ -178,12 +180,12 @@ def concluded(
 def completed(
     family: str,
     *,
-    found: OrderedMapping[str, FrozenList[Finding]],
+    found: OrderedMapping[PurePosixPath, FrozenList[Finding]],
     exceptions: Exceptions,
 ) -> Outcome:
     evidence = FrozenList(
         checks.base.stale.Finding(
-            path=PurePosixPath(path),
+            path=path,
             rule=finding.key(),
             item=finding.item,
         )

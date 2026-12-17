@@ -1,3 +1,4 @@
+from pathlib import PurePosixPath
 from typing import Final
 
 import pytest
@@ -130,8 +131,12 @@ def test_paths_name_the_definition_of_an_excepted_rule() -> None:
     )
     *_, shared, core = paths(policy, exceptions=excepted)
     assert (shared, core) == (
-        f"{STD}/packages/rust/config/rules/rules/pub-field-private-struct.yml",
-        f"{STD}/packages/rust/config/rules-core/rules/pub-field-private-struct.yml",
+        PurePosixPath(
+            f"{STD}/packages/rust/config/rules/rules/pub-field-private-struct.yml"
+        ),
+        PurePosixPath(
+            f"{STD}/packages/rust/config/rules-core/rules/pub-field-private-struct.yml"
+        ),
     )
 
 

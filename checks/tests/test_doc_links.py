@@ -23,7 +23,12 @@ from checks.rules.docs.doc_links import (
 )
 lazy from checks.base.values import Outcome
 
-FILES: Final = ("README.md", "docs/guide.md", "docs/image.png")
+ROOT: Final = PurePosixPath()
+FILES: Final = (
+    PurePosixPath("README.md"),
+    PurePosixPath("docs/guide.md"),
+    PurePosixPath("docs/image.png"),
+)
 GUIDE: Final = "# What's new?\n"
 
 
@@ -37,14 +42,16 @@ def keyed(
 
 def checked(
     texts: OrderedMapping[str, str],
-    prefix: str = "",
+    prefix: PurePosixPath = ROOT,
     *,
-    files: Iterable[str] = FILES,
+    files: Iterable[PurePosixPath] = FILES,
 ) -> Outcome:
     return run(scope_of(files, prefix=prefix), texts=keyed(texts))
 
 
-def read(texts: OrderedMapping[str, str], prefix: str = "") -> FrozenList[str]:
+def read(
+    texts: OrderedMapping[str, str], prefix: PurePosixPath = ROOT
+) -> FrozenList[str]:
     scope = scope_of(FILES, prefix=prefix)
     return FrozenList(
         FrozenOrderedSet(
@@ -96,7 +103,12 @@ def test_titles_encoded_paths_unicode_and_duplicate_headings_resolve() -> None:
         "docs/other guide.md": "# Café\n\nCafé\n====\n",
     })
 
-    assert checked(texts, files=(*FILES, "docs/other guide.md")).status == 0
+    assert (
+        checked(
+            texts, files=(*FILES, PurePosixPath("docs/other guide.md"))
+        ).status
+        == 0
+    )
 
 
 def test_a_heading_inside_a_code_example_does_not_resolve() -> None:
@@ -116,8 +128,8 @@ def test_nested_projects_can_link_to_ancestors_without_checking_their_links() ->
         "README.md": "# Here\n\n[ignored](missing.md)",
     })
 
-    assert read(texts, "docs/") == ("docs/guide.md", "README.md")
-    assert checked(texts, "docs/").status == 0
+    assert read(texts, PurePosixPath("docs")) == ("docs/guide.md", "README.md")
+    assert checked(texts, PurePosixPath("docs")).status == 0
 
 
 def test_a_missing_image_and_a_missing_heading_of_the_same_file_fail() -> None:
@@ -135,15 +147,18 @@ def test_a_missing_image_and_a_missing_heading_of_the_same_file_fail() -> None:
 
 
 def test_a_generated_skill_file_is_no_source() -> None:
-    files = (".agents/skills/standards-python/SKILL.md", "docs/guide.md")
-    assert scope_of(files, prefix="").sources == (
+    files = (
+        PurePosixPath(".agents/skills/standards-python/SKILL.md"),
+        PurePosixPath("docs/guide.md"),
+    )
+    assert scope_of(files, prefix=ROOT).sources == (
         PurePosixPath("docs/guide.md"),
     )
 
 
 def test_a_markdown_extension_file_is_a_source() -> None:
     texts = FrozenOrderedDict.of({"docs/a.markdown": "[gone](gone.md)"})
-    assert checked(texts, files=("docs/a.markdown",)).lines == (
+    assert checked(texts, files=(PurePosixPath("docs/a.markdown"),)).lines == (
         "docs/a.markdown: gone.md; fix: link to an existing project path",
         "Found 1 issues",
     )
@@ -282,7 +297,7 @@ def test_a_code_span_is_reported_on_the_line_it_sits_on(before: str) -> None:
 
 def test_a_part_reports_a_code_span_under_its_own_path() -> None:
     texts = FrozenOrderedDict.of({"docs/guide.md": "`gone.md`"})
-    assert checked(texts, "docs/").lines == (
+    assert checked(texts, PurePosixPath("docs")).lines == (
         f"guide.md:1: `gone.md`; {SPAN_FIX}",
         "Found 1 issues",
     )
@@ -301,7 +316,9 @@ def test_a_skill_folder_link_is_checked() -> None:
         ".agents/skills/build/SKILL.md": "[worker](WORKER.md)",
     })
 
-    assert checked(texts, files=(".agents/skills/build/SKILL.md",)).lines == (
+    assert checked(
+        texts, files=(PurePosixPath(".agents/skills/build/SKILL.md"),)
+    ).lines == (
         ".agents/skills/build/SKILL.md: WORKER.md; fix: link to an existing project path",
         "Found 1 issues",
     )

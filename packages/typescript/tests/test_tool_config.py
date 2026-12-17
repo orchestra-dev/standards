@@ -1,5 +1,5 @@
 from json import dumps
-from pathlib import PurePosixPath
+from pathlib import PurePosixPath, PureWindowsPath
 from re import search
 from typing import Final
 
@@ -161,7 +161,7 @@ def test_oxlint_config_untyped_turns_type_aware_rules_off() -> None:
 
 def test_stryker_config_wraps_a_config_to_write_a_json_report() -> None:
     setup = StrykerSetup(
-        config="stryker.json",
+        config=PurePosixPath("stryker.json"),
         vitest="v.ts",
         cwd="/w",
         layer_maps=FrozenOrderedDict.of(
@@ -194,7 +194,7 @@ def test_stryker_wraps_a_kept_vitest_config_to_apply_the_property_profile() -> (
     None
 ):
     setup = StrykerSetup(
-        config="stryker.config.mjs",
+        config=PurePosixPath("stryker.config.mjs"),
         vitest="node_modules/.cache/standards/vitest.fast-check.config.ts",
         profiled_vitest="vitest.config.mts",
         cwd="/w",
@@ -284,7 +284,7 @@ def test_a_stryker_config_rejects_non_string_globs() -> None:
                     FrozenOrderedDict.of({"mutate": FrozenList(("src/**", 3))}),
                     default=dict,
                 ),
-                path="stryker.json",
+                path=PurePosixPath("stryker.json"),
             ),
         ),
     )
@@ -321,8 +321,13 @@ def test_a_malformed_stryker_config_is_named_by_its_default_path() -> None:
 
 
 def test_a_file_url_escapes_all_but_a_windows_drive() -> None:
-    assert file_url("C:/my std/a:b.ts") == "file:///C:/my%20std/a%3Ab.ts"
-    assert file_url("/my std/a:b.ts") == "file:///my%20std/a%3Ab.ts"
+    assert (
+        file_url(PureWindowsPath("C:/my std/a:b.ts"))
+        == "file:///C:/my%20std/a%3Ab.ts"
+    )
+    assert (
+        file_url(PurePosixPath("/my std/a:b.ts")) == "file:///my%20std/a%3Ab.ts"
+    )
 
 
 def test_the_oxlint_inspection_imports_the_helper_beside_the_standard() -> None:
@@ -331,7 +336,9 @@ def test_the_oxlint_inspection_imports_the_helper_beside_the_standard() -> None:
         cwd="/work",
         standard="/run/std/oxlint.config.ts",
     )
-    outcome = oxlint_inspected(setup, inspection="/logs/inspection.json")
+    outcome = oxlint_inspected(
+        setup, inspection=PurePosixPath("/logs/inspection.json")
+    )
     wrapper = "/logs/inspection.json.mjs"
     assert lines(outcome) == (wrapper,)
     assert outcome.writes == FrozenOrderedDict.of({

@@ -33,22 +33,26 @@ GUIDANCE: Final = FrozenOrderedDict.of({
 def findings(node: AST, *, kinds: SymbolKinds) -> Iterator[Finding]:
     match node:
         case Assign(value=value) | AnnAssign(value=value):
-            if (
-                isinstance(value, Call)
-                and not value.args
-                and not value.keywords
-                and (factory := kinds.resolve(value.func))
-                and (factory.module, factory.name) == ("builtins", "object")
-            ):
-                yield guided_finding(
-                    node,
-                    rule=MODULE_OBJECT_SENTINEL,
-                    message=(
-                        "A module sentinel made with `object()` loses its identity"
-                        " when copied to a worker process and back"
-                    ),
-                    guide=SENTINEL_GUIDANCE,
-                )
+            match value:
+                case Call() if (
+                    (not value.args)
+                    and (not value.keywords)
+                    and (factory := kinds.resolve(value.func))
+                    and (
+                        (factory.module, factory.name) == ("builtins", "object")
+                    )
+                ):
+                    yield guided_finding(
+                        node,
+                        rule=MODULE_OBJECT_SENTINEL,
+                        message=(
+                            "A module sentinel made with `object()` loses its identity"
+                            " when copied to a worker process and back"
+                        ),
+                        guide=SENTINEL_GUIDANCE,
+                    )
+                case _:
+                    pass
         case ClassDef() | FunctionDef() | AsyncFunctionDef():
             pass
         case _:

@@ -20,7 +20,7 @@ from enum import Enum
 from typing import Final
 lazy from ast import expr
 lazy from collections.abc import Iterator
-lazy from pathlib import PurePath
+lazy from pathlib import PurePath, PurePosixPath
 
 from checks.base import ast_grep
 from checks.base.exceptions import RULES, Exceptions
@@ -137,10 +137,16 @@ def boolean_type(annotation: expr, *, kinds: SymbolKinds) -> bool:
         case _:
             if fact := kinds.resolve(annotation):
                 return (fact.module, fact.name) == ("builtins", "bool")
-            if isinstance(annotation, Name):
-                bound = kinds.bound(annotation.id)
-                if bound is not None:
-                    return (bound.module, bound.name) == ("builtins", "bool")
+            match annotation:
+                case Name():
+                    bound = kinds.bound(annotation.id)
+                    if bound is not None:
+                        return (bound.module, bound.name) == (
+                            "builtins",
+                            "bool",
+                        )
+                case _:
+                    pass
             return dotted(annotation) in {"bool", "builtins.bool"}
 
 
@@ -339,7 +345,7 @@ def findings(
 def file_findings(
     root: PurePath,
     *,
-    path: str,
+    path: PurePosixPath,
     text: str,
     index: IndexSymbols,
     excluded: OrderedSet[RecordForm],
@@ -366,8 +372,8 @@ def file_findings(
 def run(
     root: PurePath,
     *,
-    sources: OrderedMapping[str, str],
-    shell: OrderedSet[str],
+    sources: OrderedMapping[PurePosixPath, str],
+    shell: OrderedSet[PurePosixPath],
     exceptions: Exceptions,
     index: IndexSymbols,
 ) -> Outcome:

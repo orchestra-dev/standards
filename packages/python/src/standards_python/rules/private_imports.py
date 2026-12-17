@@ -17,7 +17,7 @@ from std.collections import (
     grouped,
 )
 from std.record import record
-from std.result import Err
+from std.result import Ok
 
 from standards_python.rules.catalog import PYTHON_CODE
 from standards_python.rules.dependencies import MANIFEST
@@ -77,15 +77,11 @@ def module_packages(
 ) -> OrderedMapping[str, FrozenOrderedSet[Package]]:
     sources = FrozenList(
         (
-            str(
-                source(
-                    path.relative_to(package.directory.parent).as_posix()
-                ).module
-            ),
+            str(source(path.relative_to(package.directory.parent)).module),
             package,
         )
         for path in files
-        if PYTHON_CODE.side(path.as_posix()) == "sources"
+        if PYTHON_CODE.side(path) == "sources"
         if (
             package := source_package(
                 path, project=project_of(path, manifests=manifests), files=files
@@ -128,7 +124,7 @@ def test_owns(
     manifests: OrderedSet[PurePosixPath],
 ) -> bool:
     if (
-        PYTHON_CODE.side(path.as_posix()) != "tests"
+        PYTHON_CODE.side(path) != "tests"
         or project_of(path, manifests=manifests) != owner.project
     ):
         return False
@@ -176,19 +172,23 @@ def private_prefixes(module: ModuleName) -> Iterator[str]:
 def import_targets(
     path: PurePosixPath, *, text: str
 ) -> Iterator[tuple[int, str]]:
-    result = parsed_module(text)
-    if isinstance(result, Err):
-        return
-    tree = result.value
-    for entry in imported(tree, origin=source(path.as_posix())):
+    match parsed_module(text):
+        case Ok(tree):
+            pass
+        case _:
+            return
+    for entry in imported(tree, origin=source(path)):
         node = entry.statement
-        if isinstance(node, Import) or (
-            isinstance(node, ImportFrom) and node.level
-        ):
-            for target in (entry.module, *entry.members):
-                yield from (
-                    (node.lineno, name) for name in private_prefixes(target)
-                )
+        match node:
+            case ImportFrom(level=level) if not level:
+                continue
+            case Import() | ImportFrom():
+                for target in (entry.module, *entry.members):
+                    yield from (
+                        (node.lineno, name) for name in private_prefixes(target)
+                    )
+            case _:
+                pass
 
 
 def crossed(
@@ -246,12 +246,12 @@ def missed_imports(
 def private_imports(
     found: OrderedSequence[Finding],
     *,
-    paths: OrderedSequence[str],
+    paths: OrderedSequence[PurePosixPath],
     sources: OrderedMapping[PurePosixPath, str] | None = None,
 ) -> FrozenList[Finding]:
     if not sources and not any(item.rule == PRIVATE_IMPORT for item in found):
         return FrozenList(found)
-    files = FrozenOrderedSet(map(PurePosixPath, paths))
+    files = FrozenOrderedSet(paths)
     manifests = FrozenOrderedSet(
         path.parent for path in files if path.name == MANIFEST
     )

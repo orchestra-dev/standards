@@ -1,3 +1,4 @@
+from pathlib import PurePosixPath
 from typing import Final
 lazy from collections.abc import Iterable
 
@@ -50,22 +51,29 @@ layers = ["(__main__)", "shell", "core"]
 """
 
 
-def checked(paths: Iterable[str], texts: OrderedMapping[str, str]) -> Outcome:
+def checked(
+    paths: Iterable[PurePosixPath], texts: OrderedMapping[str, str]
+) -> Outcome:
     return purity_run(
         texts.get("pyproject.toml"),
-        FrozenOrderedDict((path, texts.get(path, "")) for path in paths),
+        FrozenOrderedDict(
+            (path, texts.get(path.as_posix(), "")) for path in paths
+        ),
         load(texts.get("exceptions.toml")),
     )
 
 
+CORE_SOURCE: Final = PurePosixPath("src/app/core/m.py")
+
+
 def findings(
     code: str,
-    path: str = "src/app/core/m.py",
+    path: PurePosixPath = CORE_SOURCE,
     exceptions: str | None = None,
 ) -> OrderedSequence[str]:
     texts = FrozenOrderedDict.of({
         "pyproject.toml": PYPROJECT,
-        path: code,
+        path.as_posix(): code,
         **(
             FrozenOrderedDict.of({"exceptions.toml": exceptions})
             if exceptions is not None
@@ -118,37 +126,51 @@ def test_a_dependency_is_trusted_for_its_cores_and_its_pure_list() -> None:
 
 
 def test_shell_paths_are_the_layered_modules_outside_the_core() -> None:
-    paths = ("src/app/shell.py", "src/app/core/m.py", "tests/test_m.py")
-    assert shell_paths(PYPROJECT, paths) == ("src/app/shell.py",)
+    paths = (
+        PurePosixPath("src/app/shell.py"),
+        PurePosixPath("src/app/core/m.py"),
+        PurePosixPath("tests/test_m.py"),
+    )
+    assert shell_paths(PYPROJECT, paths) == (PurePosixPath("src/app/shell.py"),)
 
 
 def test_tools_take_effects_as_the_shell_does() -> None:
     paths = (
-        "tools/golden.py",
-        "src/app/shell.py",
-        "src/app/core/m.py",
-        "tools/test_golden.py",
+        PurePosixPath("tools/golden.py"),
+        PurePosixPath("src/app/shell.py"),
+        PurePosixPath("src/app/core/m.py"),
+        PurePosixPath("tools/test_golden.py"),
     )
     assert effect_paths(PYPROJECT, paths) == (
-        "tools/golden.py",
-        "src/app/shell.py",
+        PurePosixPath("tools/golden.py"),
+        PurePosixPath("src/app/shell.py"),
     )
 
 
 def test_tools_take_effects_in_a_project_without_layers() -> None:
-    paths = ("tools/golden.py", "src/app/m.py")
-    assert effect_paths(None, iter(paths)) == ("tools/golden.py",)
+    paths = (PurePosixPath("tools/golden.py"), PurePosixPath("src/app/m.py"))
+    assert effect_paths(None, iter(paths)) == (
+        PurePosixPath("tools/golden.py"),
+    )
 
 
 def test_conftest_files_are_neither_core_nor_shell() -> None:
-    paths = ("src/app/conftest.py", "src/app/core/conftest.py")
+    paths = (
+        PurePosixPath("src/app/conftest.py"),
+        PurePosixPath("src/app/core/conftest.py"),
+    )
     assert shell_paths(PYPROJECT, paths) == ()
-    assert findings("import os\n", "src/app/core/conftest.py") == ()
+    assert (
+        findings("import os\n", PurePosixPath("src/app/core/conftest.py")) == ()
+    )
 
 
 def test_a_test_support_part_is_neither_core_nor_shell() -> None:
     support = f'[project]\nname = "standards-testkit"\n{PYPROJECT}'
-    paths = ("src/app/shell.py", "src/app/core/m.py")
+    paths = (
+        PurePosixPath("src/app/shell.py"),
+        PurePosixPath("src/app/core/m.py"),
+    )
     assert shell_paths(support, paths) == ()
     assert core_paths(support, paths) == ()
 
@@ -156,23 +178,25 @@ def test_a_test_support_part_is_neither_core_nor_shell() -> None:
 @pytest.mark.parametrize(
     ("path", "module", "variant"),
     FrozenList((
-        ("src/app/core/m.py", "app.core.m", ModuleSource),
-        ("app/core/__init__.py", "app.core", PackageSource),
-        ("src/app.py", "app", ModuleSource),
-        ("src/__init__.py", "", PackageSource),
-        ("lib/src/app.py", "lib.src.app", ModuleSource),
+        (PurePosixPath("src/app/core/m.py"), "app.core.m", ModuleSource),
+        (PurePosixPath("app/core/__init__.py"), "app.core", PackageSource),
+        (PurePosixPath("src/app.py"), "app", ModuleSource),
+        (PurePosixPath("src/__init__.py"), "", PackageSource),
+        (PurePosixPath("lib/src/app.py"), "lib.src.app", ModuleSource),
     )),
 )
-def test_source(path: str, module: str, *, variant: type[Source]) -> None:
+def test_source(
+    path: PurePosixPath, module: str, *, variant: type[Source]
+) -> None:
     found = source(path)
     assert str(found.module) == module
     assert isinstance(found, variant)
 
 
 def test_only_core_files_are_checked() -> None:
-    assert findings("import os\n", "src/app/shell.py") == ()
-    assert findings("import os\n", "src/app/corex.py") == ()
-    assert findings("import os\n", "src/app/core.py") == (
+    assert findings("import os\n", PurePosixPath("src/app/shell.py")) == ()
+    assert findings("import os\n", PurePosixPath("src/app/corex.py")) == ()
+    assert findings("import os\n", PurePosixPath("src/app/core.py")) == (
         f"1:1: PUR001 {imports('os')}",
     )
 
@@ -183,6 +207,8 @@ def test_only_core_files_are_checked() -> None:
         "import json\nimport collections.abc\nfrom typing import cast\n",
         "import ast\nimport tomllib\nfrom urllib.parse import quote\n",
         "from pathlib import PurePosixPath, PureWindowsPath, PurePath\n",
+        "lazy from pathlib import Path\nclass Target:\n    path: Path\n",
+        "lazy from pathlib import Path as DiskPath\ndef f(path: DiskPath | None) -> tuple[DiskPath, ...]: ...\n",
         "from tokenize import COMMENT, TokenError, generate_tokens\n",
         "from app.core import other\nfrom . import sibling\nfrom .x import y\n",
         "import app.core.other\n",
@@ -207,6 +233,20 @@ def test_pure_imports(code: str) -> None:
         ("import os\n", "os"),
         ("import urllib.request\n", "urllib.request"),
         ("from pathlib import Path\n", "pathlib"),
+        ("from pathlib import Path\nroot: Path\n", "pathlib"),
+        ("lazy from pathlib import Path\nroot = Path.cwd()\n", "pathlib"),
+        (
+            "lazy from pathlib import Path as DiskPath\nroot: DiskPath = DiskPath('.')\n",
+            "pathlib",
+        ),
+        (
+            "lazy from pathlib import Path\ndef f(path: Path = Path('.')) -> Path: ...\n",
+            "pathlib",
+        ),
+        (
+            "lazy from pathlib import Path\nroot: tuple[Path, Path.cwd()]\n",
+            "pathlib",
+        ),
         ("from pathlib import PurePath, Path\n", "pathlib"),
         ("import pathlib\n", "pathlib"),
         ("import tokenize\n", "tokenize"),
@@ -242,10 +282,13 @@ def test_only_the_type_checking_branch_is_exempt() -> None:
 
 
 def test_relative_imports_from_a_package() -> None:
-    assert findings("from . import x\n", "src/app/core/__init__.py") == ()
-    assert findings("from .. import x\n", "src/app/core/__init__.py") == (
-        f"1:1: PUR001 {imports('app')}",
+    assert (
+        findings("from . import x\n", PurePosixPath("src/app/core/__init__.py"))
+        == ()
     )
+    assert findings(
+        "from .. import x\n", PurePosixPath("src/app/core/__init__.py")
+    ) == (f"1:1: PUR001 {imports('app')}",)
 
 
 @pytest.mark.parametrize(
@@ -329,7 +372,13 @@ def test_ports_defined_in_the_core() -> None:
             "def b(m: Sequence[Meta], d: Data) -> None: ...\n"
         ),
     })
-    outcome = checked(("src/app/core/ports.py", "src/app/core/use.py"), texts)
+    outcome = checked(
+        (
+            PurePosixPath("src/app/core/ports.py"),
+            PurePosixPath("src/app/core/use.py"),
+        ),
+        texts,
+    )
     assert FrozenList(outcome.lines) == (
         f"src/app/core/use.py:1:1: PUR003 `a` takes `Store`; {ONLY_DATA}",
         f"src/app/core/use.py:1:1: PUR003 `a` takes `Repo`; {ONLY_DATA}",
@@ -351,7 +400,13 @@ def test_a_callback_protocol_is_not_a_port() -> None:
         ),
         "src/app/core/use.py": "def a(j: Judge, s: Store) -> None: ...\n",
     })
-    outcome = checked(("src/app/core/ports.py", "src/app/core/use.py"), texts)
+    outcome = checked(
+        (
+            PurePosixPath("src/app/core/ports.py"),
+            PurePosixPath("src/app/core/use.py"),
+        ),
+        texts,
+    )
     assert FrozenList(outcome.lines) == (
         f"src/app/core/use.py:1:1: PUR003 `a` takes `Store`; {ONLY_DATA}",
         "Found 1 issues",
@@ -392,7 +447,7 @@ API: Final = "def f(a: Callable) -> None: ...\nasync def g() -> None: ...\n"
 
 
 def codes(code: str, exceptions: str | None) -> OrderedSequence[str]:
-    found = findings(code, "src/app/core/m.py", exceptions)
+    found = findings(code, PurePosixPath("src/app/core/m.py"), exceptions)
     return FrozenList(
         code
         for _, code, _ in (
@@ -404,7 +459,7 @@ def codes(code: str, exceptions: str | None) -> OrderedSequence[str]:
 
 
 def imported_modules(exceptions: str | None) -> OrderedSequence[str]:
-    found = findings(IMPURE, "src/app/core/m.py", exceptions)
+    found = findings(IMPURE, PurePosixPath("src/app/core/m.py"), exceptions)
     return FrozenList(
         module
         for _, module, _ in (
@@ -419,7 +474,7 @@ def test_no_exceptions_file_covers_nothing() -> None:
 
 
 @pytest.mark.parametrize(
-    ("path", "rule", "kept"),
+    ("glob", "rule", "kept"),
     FrozenList((
         ("src/app/core/m.py", "PUR001:attrs", ("attrsx", "os")),
         ("src/app/core/*.py", "PUR001:attrs.x", ("attrs", "attrsx", "os")),
@@ -429,15 +484,15 @@ def test_no_exceptions_file_covers_nothing() -> None:
     )),
 )
 def test_a_module_exception_covers_the_module_and_its_submodules(
-    path: str,
+    glob: str,
     rule: str,
     kept: OrderedSequence[str],
 ) -> None:
-    assert imported_modules(entry(path, rule=rule)) == kept
+    assert imported_modules(entry(glob, rule=rule)) == kept
 
 
 @pytest.mark.parametrize(
-    ("path", "rule", "kept"),
+    ("glob", "rule", "kept"),
     FrozenList((
         ("src/**", "PUR003", ()),
         ("tests/**", "PUR003", ("PUR003", "PUR003")),
@@ -446,11 +501,11 @@ def test_a_module_exception_covers_the_module_and_its_submodules(
     )),
 )
 def test_a_bare_rule_covers_its_findings_in_matching_paths(
-    path: str,
+    glob: str,
     rule: str,
     kept: OrderedSequence[str],
 ) -> None:
-    assert codes(API, entry(path, rule=rule)) == kept
+    assert codes(API, entry(glob, rule=rule)) == kept
 
 
 def test_a_bare_rule_leaves_other_rules() -> None:
@@ -466,12 +521,12 @@ def test_summary() -> None:
         "pyproject.toml": PYPROJECT,
         "src/app/core/m.py": "import os\n",
     })
-    outcome = checked(("src/app/core/m.py",), texts)
+    outcome = checked((PurePosixPath("src/app/core/m.py"),), texts)
     *_, summary = outcome.lines
     assert summary == "Found 1 issues"
     assert outcome.status == 1
     clean = checked(
-        ("src/app/core/m.py",),
+        (PurePosixPath("src/app/core/m.py"),),
         texts | FrozenOrderedDict.of({"src/app/core/m.py": ""}),
     )
     assert FrozenList(clean.lines) == ("All checks passed",)
@@ -494,7 +549,12 @@ def test_both_variadic_parameters_are_read() -> None:
 
 
 def test_deep_relative_imports_stay_in_the_core() -> None:
-    assert findings("from .. import x\n", "src/app/core/sub/deep/m.py") == ()
+    assert (
+        findings(
+            "from .. import x\n", PurePosixPath("src/app/core/sub/deep/m.py")
+        )
+        == ()
+    )
 
 
 def test_mangled_names_are_private() -> None:
@@ -514,7 +574,7 @@ def test_syntax_errors_name_the_file() -> None:
         "src/app/core/m.py": "def (:\n",
     })
     with pytest.raises(SyntaxError) as error:
-        _ = checked(("src/app/core/m.py",), texts)
+        _ = checked((PurePosixPath("src/app/core/m.py"),), texts)
     assert error.value.filename == "src/app/core/m.py"
 
 
@@ -529,7 +589,7 @@ def test_a_dependency_s_declared_core_is_trusted() -> None:
     code = "from lib.core import x\nfrom lib.shell import y\n"
     outcome = purity_run(
         PYPROJECT,
-        FrozenOrderedDict.of({"src/app/core/m.py": code}),
+        FrozenOrderedDict.of({PurePosixPath("src/app/core/m.py"): code}),
         load(None),
         ("lib.core",),
     )
@@ -541,7 +601,7 @@ def test_a_dependency_s_declared_core_is_trusted() -> None:
 def listed(pure: str, code: str, trusted: Iterable[str] = ()) -> Outcome:
     return purity_run(
         f"{PYPROJECT}\n[tool.standards]\npure = {pure}\n",
-        FrozenOrderedDict.of({"src/app/core/m.py": code}),
+        FrozenOrderedDict.of({PurePosixPath("src/app/core/m.py"): code}),
         load(None),
         trusted,
     )

@@ -1,5 +1,6 @@
 [tool.uv]
 required-version = "==0.13.8"
+override-dependencies = ["std[shell]"]
 
 [tool.uv.workspace]
 members = ["checks", "packages/testkit", "packages/python", "packages/rust", "packages/typescript"]
@@ -7,5 +8,5 @@ members = ["checks", "packages/testkit", "packages/python", "packages/rust", "pa
 [tool.uv.sources]
 checks = { workspace = true }
 standards-testkit = { workspace = true }
-std = { git = "https://github.com/orchestra-dev/std.git", rev = "8ab8d8a10a9e27c5505078c0b695974a90888497" }
+std = { git = "https://github.com/orchestra-dev/std.git", rev = "77651a3d489e8980a25aa68cef8c588f706f9081" }
 librarian = { git = "https://github.com/orchestra-dev/librarian.git", rev = "5206df2502258d82edbc3dd4dca9694dadb22fe8" }

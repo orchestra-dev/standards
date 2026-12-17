@@ -1,5 +1,5 @@
 from pathlib import PurePosixPath
-from typing import Final, final
+from typing import Final, assert_never, final
 lazy from collections.abc import Iterable, Iterator
 
 from checks.base.values import absolute, normalized
@@ -10,7 +10,7 @@ from std.collections import (
     OrderedSet,
 )
 from std.record import record
-from std.result import Err, Ok, Result, collected
+from std.result import Err, Ok, Result, Steps, collected, do
 from std.schema import Malformed
 
 from standards_rust.rules.cargo import (
@@ -105,9 +105,13 @@ def discovered(
 
 
 def kinds(target: CargoTarget, *, default: str) -> FrozenList[str]:
-    if isinstance(target, ProcMacroTarget):
-        return FrozenList(("proc-macro",))
-    return target.crate_types or FrozenList((default,))
+    match target:
+        case ProcMacroTarget():
+            return FrozenList(("proc-macro",))
+        case OrdinaryTarget(crate_types=kinds):
+            return kinds or FrozenList((default,))
+        case _:
+            assert_never(target)
 
 
 @final
@@ -188,18 +192,20 @@ def declared(
 
 def build_script(member: Member) -> Iterator[Target]:
     build = package_of(member.manifest).build
-    script = (
+    match (
         BUILD
         if build is BuildScript.DEFAULT
         or (build is None and BUILD in member.files)
         else build
-    )
-    if isinstance(script, PurePosixPath):
-        yield Target(
-            name="build-script-build",
-            path=script,
-            kinds=FrozenList(("custom-build",)),
-        )
+    ):
+        case PurePosixPath() as script:
+            yield Target(
+                name="build-script-build",
+                path=script,
+                kinds=FrozenList(("custom-build",)),
+            )
+        case _:
+            return
 
 
 def targets(name: str, *, member: Member) -> Iterator[TargetPayload]:
@@ -233,10 +239,13 @@ def dependency_paths(
     spec: Dependency,
     shared: Dependencies,
 ) -> Iterator[PurePosixPath]:
-    if not isinstance(spec, WorkspaceDependency):
-        yield from located(folder, spec=spec)
-    elif (workspace_spec := shared.get(name)) is not None:
-        yield from located(root, spec=workspace_spec)
+    match spec:
+        case WorkspaceDependency():
+            workspace_spec = shared.get(name)
+            if workspace_spec is not None:
+                yield from located(root, spec=workspace_spec)
+        case _:
+            yield from located(folder, spec=spec)
 
 
 def dependencies(
@@ -312,25 +321,22 @@ def package_payload(
     )
 
 
+@do
 def metadata(
     root: str,
     *,
     manifest: CargoManifest,
     members: Iterable[Member],
     target: str | None,
-) -> Result[MetadataPayload, Malformed]:
+) -> Steps[MetadataPayload, Malformed]:
     workspace = workspace_of(manifest)
     unique = FrozenOrderedDict((member.folder, member) for member in members)
-    packages = collected(
+    packages = yield from collected(
         package_payload(root, member=member, workspace=workspace)
         for member in unique.values()
     )
-    if isinstance(packages, Err):
-        return Err(packages.error)
-    return Ok(
-        MetadataPayload(
-            workspace_root=root,
-            target_directory=normalized(absolute(target or "target", cwd=root)),
-            packages=packages.value,
-        ),
+    return MetadataPayload(
+        workspace_root=root,
+        target_directory=normalized(absolute(target or "target", cwd=root)),
+        packages=packages,
     )

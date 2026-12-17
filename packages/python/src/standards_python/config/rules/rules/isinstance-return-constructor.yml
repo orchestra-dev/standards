@@ -2,7 +2,7 @@ id: isinstance-return-constructor
 language: python
 severity: error
 message: "`if isinstance(x, T): return T(x)` re-wraps a value already of the target type; drop the guard and the wrap."
-note: "return the value as it is when it already has the type, and call the constructor on the types it converts from: `if isinstance(x, str): return Path(x)`"
+note: "match the input variants and return an existing target value directly"
 metadata:
   category: banned
   topic: types

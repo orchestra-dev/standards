@@ -41,25 +41,21 @@ lazy from checks.base.comments import Source
 DEBUG_TAG: Final = re.compile(r"\[DEBUG-[^\s\[\]]{4}\]")
 
 
-def is_source(configuration: Configuration, *, file: str) -> bool:
+def is_source(configuration: Configuration, *, file: PurePosixPath) -> bool:
     extensions = FrozenList(configuration.extensions)
-    return file.endswith(extensions) and not is_data(file)
+    return file.as_posix().endswith(extensions) and not is_data(file)
 
 
 def project_paths(
     configuration: Configuration,
     *,
     files: Iterable[PurePosixPath],
-) -> FrozenList[str]:
+) -> FrozenList[PurePosixPath]:
     return FrozenList(
         FrozenOrderedSet((
             EXCEPTIONS,
-            *configuration.project,
-            *(
-                file
-                for file in map(str, files)
-                if is_source(configuration, file=file)
-            ),
+            *map(PurePosixPath, configuration.project),
+            *(file for file in files if is_source(configuration, file=file)),
         )),
     )
 
@@ -99,14 +95,14 @@ def asked(
     configuration: Configuration,
     *,
     standards: str,
-    files: Iterable[str],
+    files: Iterable[PurePosixPath],
     resolved: OrderedMapping[str, str] | None,
     taken: git_index.Taken,
 ) -> Policy:
     return Policy(
         configuration=configuration,
         standards=standards,
-        files=FrozenList(map(PurePosixPath, files)),
+        files=FrozenList(files),
         resolved=FrozenOrderedDict(
             resolved.items() if resolved is not None else ()
         ),
@@ -116,8 +112,8 @@ def asked(
     )
 
 
-def shared_path(policy: Policy, *, path: str) -> str:
-    return f"{policy.configuration.home or policy.standards}/{path}"
+def shared_path(policy: Policy, *, path: PurePosixPath) -> PurePosixPath:
+    return PurePosixPath(policy.configuration.home or policy.standards) / path
 
 
 def snapshot_of(
@@ -127,14 +123,16 @@ def snapshot_of(
     records: Records,
 ) -> Snapshot:
     project = FrozenOrderedDict(
-        (path, text)
+        (path.as_posix(), text)
         for path in project_paths(policy.configuration, files=policy.files)
-        if (text := texts.get(path)) is not None
+        if (text := texts.get(path.as_posix())) is not None
     )
     shared = FrozenOrderedDict(
         (path, text)
         for path in policy.configuration.standards
-        for text in (texts.get(shared_path(policy, path=path)),)
+        for text in (
+            texts.get(shared_path(policy, path=PurePosixPath(path)).as_posix()),
+        )
         if text is not None
     )
     resolved = FrozenOrderedDict(
@@ -165,30 +163,30 @@ def definition_files(
     return rule_files(
         FrozenList((
             *(
-                shared_path(policy, path=folder)
+                shared_path(policy, path=PurePosixPath(folder)).as_posix()
                 for folder in policy.configuration.rule_folders
             ),
             *FrozenOrderedSet(
-                PurePosixPath(rule).parent.as_posix()
-                for rule in ast_grep.rules(
-                    FrozenList(map(str, policy.files))
-                ).configs
+                rule.parent.as_posix()
+                for rule in ast_grep.rules(policy.files).configs
             ),
         )),
         banned=banned,
     )
 
 
-def paths(policy: Policy, *, exceptions: Exceptions) -> FrozenList[str]:
+def paths(
+    policy: Policy, *, exceptions: Exceptions
+) -> FrozenList[PurePosixPath]:
     shared = (
-        shared_path(policy, path=path)
+        shared_path(policy, path=PurePosixPath(path))
         for path in policy.configuration.standards
     )
     return FrozenList((
         *project_paths(policy.configuration, files=policy.files),
         *shared,
-        *policy.resolved.values(),
-        *definition_files(policy, exceptions=exceptions),
+        *map(PurePosixPath, policy.resolved.values()),
+        *map(PurePosixPath, definition_files(policy, exceptions=exceptions)),
     ))
 
 
@@ -219,7 +217,9 @@ def stale_drift(
         for entry in exceptions.entries
         if entry.rule.startswith("drift:")
         and not any(
-            entry.covers(issue.rule, path=issue.location, item=UNNAMED)
+            entry.covers(
+                issue.rule, path=PurePosixPath(issue.location), item=UNNAMED
+            )
             for issue in findings
         )
     )
@@ -276,7 +276,7 @@ def exceptions_of(
         recorded(
             records,
             schema=EXCEPTION_DOCUMENT,
-            source=texts.get(EXCEPTIONS),
+            source=texts.get(EXCEPTIONS.as_posix()),
         ),
     )
 
@@ -288,7 +288,9 @@ def wanted(
     records: Records,
     configured: Iterable[Wanted],
 ) -> FrozenList[Wanted]:
-    document = FrozenList(sought(EXCEPTION_DOCUMENT, texts.get(EXCEPTIONS)))
+    document = FrozenList(
+        sought(EXCEPTION_DOCUMENT, texts.get(EXCEPTIONS.as_posix()))
+    )
     asked = document + FrozenList(configured)
     if not all(item in records for item in document):
         return asked
@@ -323,7 +325,9 @@ def run(
     drifted = FrozenList(
         issue
         for issue in found
-        if not exceptions.covers(issue.rule, path=issue.location, item=UNNAMED)
+        if not exceptions.covers(
+            issue.rule, path=PurePosixPath(issue.location), item=UNNAMED
+        )
     )
     defined = rule_definitions(
         definition_files(policy, exceptions=exceptions),
@@ -334,9 +338,9 @@ def run(
     files = FrozenList(map(str, policy.files))
     unchecked = FrozenList(
         path
-        for path in files
+        for path in policy.files
         if is_source(policy.configuration, file=path)
-        and not parsed_whole(sources.get(path))
+        and not parsed_whole(sources.get(path.as_posix()))
     )
     raw = FrozenList(
         Finding(
@@ -363,7 +367,7 @@ def run(
             if not issue.rule
             or not exceptions.covers(
                 issue.rule,
-                path=source_path(issue),
+                path=PurePosixPath(source_path(issue)),
                 item=UNNAMED,
             )
         ),

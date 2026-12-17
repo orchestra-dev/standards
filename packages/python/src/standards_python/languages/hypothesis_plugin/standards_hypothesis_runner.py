@@ -52,8 +52,11 @@ def pytest_configure(config: pytest.Config) -> None:
 
 
 def select_options(options: object, *, name: str) -> None:
-    if not isinstance(options, HypothesisOptions):
-        return
+    match options:
+        case HypothesisOptions():
+            pass
+        case _:
+            return
     if options.hypothesis_profile == name and options.hypothesis_seed is None:
         return
     options.hypothesis_profile = name

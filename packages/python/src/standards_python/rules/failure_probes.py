@@ -120,14 +120,14 @@ def overlay(text: str, *, candidates: OrderedSequence[Candidate]) -> Overlay:
 
 def overlays(
     *,
-    sources: OrderedMapping[str, str],
+    sources: OrderedMapping[PurePosixPath, str],
     candidates: OrderedSequence[Candidate],
 ) -> OrderedMapping[PurePosixPath, Overlay]:
     groups = grouped(candidates, by=candidate_path)
     return FrozenOrderedDict(
         (path, overlay(text, candidates=hits))
         for path, hits in groups.items()
-        if (text := sources.get(path.as_posix())) is not None
+        if (text := sources.get(path)) is not None
     )
 
 

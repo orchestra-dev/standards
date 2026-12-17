@@ -1,5 +1,5 @@
 from json import dumps
-from pathlib import PurePosixPath
+from pathlib import Path, PurePosixPath
 from typing import Final
 
 import pytest
@@ -30,7 +30,7 @@ from standards_python.rules.tool_output import (
     ruff_finding,
 )
 
-ROOT: Final = "/work"
+ROOT: Final = Path("/work")
 FOUND: Final = Finding(
     rule="E501",
     message="line too long",

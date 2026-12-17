@@ -1,4 +1,5 @@
 from ast import AnnAssign, ClassDef, walk
+from pathlib import PurePosixPath
 from typing import Final
 lazy from collections.abc import Iterator
 
@@ -44,13 +45,13 @@ def typed_dict_fields(text: str) -> OrderedSet[tuple[int, int]]:
 def reported(
     matches: OrderedSequence[Match],
     *,
-    sources: OrderedMapping[str, str],
-    shell: OrderedSet[str],
+    sources: OrderedMapping[PurePosixPath, str],
+    shell: OrderedSet[PurePosixPath],
 ) -> OrderedSequence[Match]:
     paths = FrozenOrderedSet(
-        str(match.path)
+        match.path
         for match in matches
-        if match.rule == RULE and str(match.path) in shell
+        if match.rule == RULE and match.path in shell
     )
     fields = FrozenOrderedDict(
         (path, typed_dict_fields(sources.get(path, ""))) for path in paths
@@ -59,5 +60,5 @@ def reported(
         match
         for match in matches
         if match.rule != RULE
-        or (match.line, match.column) not in fields.get(str(match.path), ())
+        or (match.line, match.column) not in fields.get(match.path, ())
     )

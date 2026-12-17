@@ -27,7 +27,7 @@ from std.collections import (
     grouped,
 )
 from std.record import record
-from std.result import Err
+from std.result import Ok
 lazy from checks.base.exceptions import Exceptions
 lazy from checks.base.items import FindingItem
 lazy from checks.base.values import Outcome
@@ -145,12 +145,13 @@ def failure_decorators(
     function: FunctionDef | AsyncFunctionDef, *, kinds: SymbolKinds
 ) -> Iterator[tuple[str, str]]:
     for call in function.decorator_list:
-        if (
-            isinstance(call, Call)
-            and (argument := failure_argument(call))
-            and (spelling := decorator_name(call, kinds=kinds))
-        ):
-            yield spelling, unparse(argument)
+        match call:
+            case Call() if (argument := failure_argument(call)) and (
+                spelling := decorator_name(call, kinds=kinds)
+            ):
+                yield spelling, unparse(argument)
+            case _:
+                pass
 
 
 def function_candidates(
@@ -168,9 +169,9 @@ def function_candidates(
         return
     position = Position(line=annotation.lineno, column=annotation.col_offset)
     item = item_at_position(
-        str(path),
+        path,
         start=position,
-        items=FrozenList(module_items(str(path), tree=tree)),
+        items=FrozenList(module_items(path, tree=tree)),
     )
     types = FrozenOrderedSet(
         map(unparse, members(annotation, owner=owner, kinds=kinds))
@@ -195,25 +196,25 @@ def function_candidates(
 
 
 def file_candidates(
-    path: str, *, text: str, index: IndexSymbols
+    path: PurePosixPath, *, text: str, index: IndexSymbols
 ) -> Iterator[Candidate]:
-    parsed = parsed_module(text, filename=path)
-    if isinstance(parsed, Err) or not (
-        functions := FrozenList(decorated(parsed.value))
-    ):
+    match parsed_module(text, filename=path.as_posix()):
+        case Ok(tree):
+            pass
+        case _:
+            return
+    if not (functions := FrozenList(decorated(tree))):
         return
-    tree = parsed.value
     kinds = index(tree, path)
     lines = FrozenOrderedDict(enumerate(text.splitlines(), start=1))
-    location = PurePosixPath(path)
     for function in functions:
         yield from function_candidates(
-            function, path=location, tree=tree, kinds=kinds, lines=lines
+            function, path=path, tree=tree, kinds=kinds, lines=lines
         )
 
 
 def candidates(
-    sources: OrderedMapping[str, str], *, index: IndexSymbols
+    sources: OrderedMapping[PurePosixPath, str], *, index: IndexSymbols
 ) -> Iterator[Candidate]:
     return (
         hit
@@ -244,7 +245,7 @@ def candidate_path(candidate: Candidate) -> PurePosixPath:
 def outcome(
     candidates: OrderedSequence[Candidate],
     *,
-    paths: OrderedSequence[str],
+    paths: OrderedSequence[PurePosixPath],
     exceptions: Exceptions,
 ) -> Outcome:
     groups = grouped(candidates, by=candidate_path)
@@ -253,7 +254,7 @@ def outcome(
         found=FrozenOrderedDict(
             (
                 path,
-                FrozenList(map(finding, groups.get(PurePosixPath(path), ()))),
+                FrozenList(map(finding, groups.get(path, ()))),
             )
             for path in paths
         ),

@@ -1,7 +1,9 @@
+from functools import partial
 from pathlib import Path, PurePosixPath
 
+from checks.languages.judging import decoded_text
 from std.collections import FrozenList, FrozenOrderedSet
-from std.result import Err, Ok, Result, catching, collected
+from std.result import Err, Ok, Result, Steps, catching, collected, do
 from std.schema import Malformed
 lazy from librarian.shell.process_environment import EnvironmentVariables
 
@@ -17,30 +19,29 @@ from standards_rust.rules.manifests import (
 lazy from standards_rust.rules.cargo import MetadataPayload
 
 
-def manifest_at(folder: Path) -> Result[CargoManifest, Malformed]:
+@do
+def manifest_at(folder: Path) -> Steps[CargoManifest, Malformed]:
     path = folder / MANIFEST
-    match decode_manifest(path.read_text(encoding="utf-8")):
-        case Err(error):
-            return Err(error.at(str(path)))
-        case found:
-            return found
+    source = yield from decoded_text(path.read_bytes(), path=path)
+    return (
+        yield from decode_manifest(source).failing_as(
+            partial(Malformed.at, origin=path.as_posix())
+        )
+    )
 
 
-def member_at(folder: Path) -> Result[Member, Malformed]:
-    manifest = manifest_at(folder)
-    if isinstance(manifest, Err):
-        return Err(manifest.error)
+@do
+def member_at(folder: Path) -> Steps[Member, Malformed]:
+    manifest = yield from manifest_at(folder)
     files = (
         PurePosixPath(found.relative_to(folder).as_posix())
         for glob in LAYOUT
         for found in folder.glob(glob)
     )
-    return Ok(
-        Member(
-            folder=folder.as_posix(),
-            manifest=manifest.value,
-            files=FrozenOrderedSet(sorted(files)),
-        ),
+    return Member(
+        folder=folder.as_posix(),
+        manifest=manifest,
+        files=FrozenOrderedSet(sorted(files)),
     )
 
 
@@ -56,31 +57,30 @@ def members(
     )
 
 
+@do
 def payload(
     root: Path,
     *,
     target: str | None,
-) -> Result[MetadataPayload, Malformed]:
-    manifest = manifest_at(root)
-    if isinstance(manifest, Err):
-        return Err(manifest.error)
-    found = members(root, manifest=manifest.value)
-    if isinstance(found, Err):
-        return Err(found.error)
-    return metadata(
-        root.as_posix(),
-        manifest=manifest.value,
-        members=found.value,
-        target=target,
+) -> Steps[MetadataPayload, Malformed]:
+    manifest = yield from manifest_at(root)
+    found = yield from members(root, manifest=manifest)
+    return (
+        yield from metadata(
+            root.as_posix(),
+            manifest=manifest,
+            members=found,
+            target=target,
+        )
     )
 
 
 def described(
-    project: str,
+    project: Path,
     *,
     environment: EnvironmentVariables,
 ) -> Result[MetadataPayload, Malformed] | None:
-    root = Path(project).absolute()
+    root = project.absolute()
     target = environment.get("CARGO_TARGET_DIR")
     match read_payload(root, target=target):
         case Ok(found):

@@ -740,8 +740,11 @@ def test_lint_fails_when_ruff_cannot_run(root: Path) -> None:
     write(root, files=FrozenOrderedDict.of({"a.py": ""}))
     assert ran(faked(root, Fake(status=2)), "lint") == Verdict(status=Failed())
     given = faked(root, Fake(probed="not json"))
-    assert ran(given, "lint") == Verdict(status=Failed())
-    assert log(given, check="lint").startswith("lint: ")
+    malformed = ran(given, "lint")
+    assert isinstance(malformed.status, Failed)
+    assert malformed.status.reason is not None
+    assert "Invalid JSON" in malformed.status.reason.text
+    assert log(given, check="lint").startswith("lint: Invalid JSON")
     assert ran(faked(root, Fake(missing=MISSING)), "lint") == NO_UVX
 
 
@@ -779,11 +782,11 @@ def test_types_reports_the_errors_basedpyright_found(root: Path) -> None:
     (call,) = calls(root)
     assert call == (
         f"-q basedpyright@{PINS.BASEDPYRIGHT} --project"
-        f" {Path(given.logs).as_posix()} --pythonpath /usr/bin/python3"
+        f" {given.logs.as_posix()} --pythonpath /usr/bin/python3"
         " --outputjson src/a.py"
     )
     config = decode_json(
-        Path(given.logs, "pyrightconfig.json").read_text(encoding="utf-8"),
+        (given.logs / "pyrightconfig.json").read_text(encoding="utf-8"),
         schema=FrozenOrderedDict[str, json.Value],
     )
     assert config.get("extraPaths") == [
@@ -805,6 +808,21 @@ def test_types_reads_a_config_the_project_keeps(root: Path) -> None:
     assert ran(faked(root, fake), "types") == Verdict(status=Passed())
     (call,) = calls(root)
     assert " --project pyproject.toml " in call
+
+
+def test_types_passes_files_in_path_text_order(root: Path) -> None:
+    write(
+        root,
+        files=FrozenOrderedDict.of({
+            "a/inner.py": "",
+            "a.py": "",
+            "uv.lock": "",
+        }),
+    )
+    fake = Fake(probed='{"generalDiagnostics": []}')
+    assert ran(faked(root, fake), "types") == Verdict(status=Passed())
+    (call,) = calls(root)
+    assert call.endswith(" --outputjson a.py a/inner.py")
 
 
 def test_types_skips_without_uv_and_fails_when_its_environment_does(
@@ -834,6 +852,27 @@ def test_the_python_rules_run_in_process_and_report_findings(
     assert found.message in log(given, check="immutability")
     assert ran(given, "purity") == Verdict(status=Passed())
     assert ran(given, "structure") == Verdict(status=Passed())
+
+
+@pytest.mark.parametrize(
+    "path", FrozenList(map(PurePosixPath, ("src/a.py", "exceptions.toml")))
+)
+def test_symbol_rules_reports_the_path_and_offset_of_unreadable_input(
+    root: Path, path: PurePosixPath
+) -> None:
+    write(
+        root,
+        files=FrozenOrderedDict.of({"src/a.py": "", "pyproject.toml": ""}),
+    )
+    invalid = root / path
+    _ = invalid.write_bytes(b"# \xff\n")
+    track(invalid)
+    given = context(root)
+    result = ran(given, "symbol-rules")
+
+    assert isinstance(result.status, Failed)
+    assert f"{path} is not UTF-8:" in log(given, check="symbol-rules")
+    assert "at byte 2" in log(given, check="symbol-rules")
 
 
 def test_the_companion_skips_the_rules_that_point_to_it(root: Path) -> None:
@@ -913,7 +952,13 @@ def test_purity_trusts_the_core_a_git_dependency_declares(root: Path) -> None:
     write(
         root, files=FrozenOrderedDict.of({"uv.lock": LOCKED.format("0" * 40)})
     )
-    assert ran(given, "purity") == Verdict(status=Failed())
+    missing = ran(given, "purity")
+    assert isinstance(missing.status, Failed)
+    assert missing.status.reason is not None
+    assert (
+        "git dependency `lib`: no pyproject.toml at 0000"
+        in missing.status.reason.text
+    )
     assert "git dependency `lib`: no pyproject.toml at 0000" in log(
         given,
         check="purity",
@@ -964,8 +1009,9 @@ def test_rules_register_and_scan_the_direct_io_file_unit(root: Path) -> None:
         check.units.grain for check in checks(given) if check.name == "rules"
     )
     assert isinstance(grain, PerRule)
-    assert grain.rules().get("direct-io") == PurePosixPath(
-        HOME, "rules/direct_io.py"
+    assert (
+        grain.rules().get("direct-io")
+        == PurePosixPath(HOME) / "rules/direct_io.py"
     )
     assert ran(given, "rules", selected=("b.py",)) == Verdict(status=Passed())
     (finding,) = ran(given, "rules", selected=("a.py",)).findings
@@ -1094,7 +1140,7 @@ def test_banned_runs_the_core_rules_over_the_core_alone(root: Path) -> None:
     assert ran(faked(root, fake), "rules") == Verdict(status=Passed())
     everything, core = calls(root)
     assert everything.endswith("-- src/app/core.py src/app/shell.py")
-    config = Path(HOME, "config/rules-core/sgconfig.yml").as_posix()
+    config = (HOME / "config/rules-core/sgconfig.yml").as_posix()
     assert f"--config {config} " in core
     assert core.endswith("-- src/app/core.py")
 
@@ -1199,11 +1245,11 @@ def test_unused_counts_the_uses_of_the_packages_around_the_project(
     )
     project = root / "app"
     given = Context(
-        project=str(project),
-        standards=str(STANDARDS),
+        project=project,
+        standards=STANDARDS,
         pins=PINS,
-        snapshot=worktree(str(project)),
-        logs=str(root.parent / "logs"),
+        snapshot=worktree(project),
+        logs=root.parent / "logs",
     )
     verdict = ran(given, "unused")
     assert verdict.status == Failed()
@@ -1239,7 +1285,7 @@ def test_test_reports_the_failures_of_the_junit_report(root: Path) -> None:
     fake = Fake(report=JUNIT, test_status=1)
     given = faked(root, fake)
     assert ran(given, "test") == FAILED
-    report = Path(given.logs, "test.xml").as_posix()
+    report = (given.logs / "test.xml").as_posix()
     assert calls(root, "uv") == (
         PROBE,
         (
@@ -1277,7 +1323,10 @@ def test_test_fails_when_the_junit_report_cannot_be_read(root: Path) -> None:
     )
     fake = Fake(report="<testsuites>", test_status=2)
     given = faked(root, fake)
-    assert ran(given, "test") == Verdict(status=Failed())
+    malformed = ran(given, "test")
+    assert isinstance(malformed.status, Failed)
+    assert malformed.status.reason is not None
+    assert "Invalid XML" in malformed.status.reason.text
     assert "test: Invalid XML" in log(given, check="test")
     unreported = faked(root, replace(fake, report=None))
     assert ran(unreported, "test") == Verdict(status=Failed())
@@ -1301,7 +1350,7 @@ def test_test_runs_the_selected_files_recorded_under_the_full_profile(
     selected = ("tests/test_a.py", "tests/test_b.py")
     assert ran(given, "test", selected=selected) == Verdict(status=Passed())
     _, tested = calls(root, "uv")
-    junit = Path(given.logs, "test.xml").as_posix()
+    junit = (given.logs / "test.xml").as_posix()
     assert tested == (
         f"{RELEASE_COMMAND} "
         "-p standards_python.languages.pytest_recording "
@@ -1359,15 +1408,15 @@ class PytestDiscovery(Enum):
 @pytest.mark.parametrize(
     ("path", "discovery"),
     FrozenList((
-        ("tests/test_a.py", PytestDiscovery.COLLECTED),
-        ("test_a.py", PytestDiscovery.COLLECTED),
-        ("tests/conftest.py", PytestDiscovery.SKIPPED),
-        ("tests/helpers.py", PytestDiscovery.SKIPPED),
-        ("tests/data/test_a.py", PytestDiscovery.SKIPPED),
+        (PurePosixPath("tests/test_a.py"), PytestDiscovery.COLLECTED),
+        (PurePosixPath("test_a.py"), PytestDiscovery.COLLECTED),
+        (PurePosixPath("tests/conftest.py"), PytestDiscovery.SKIPPED),
+        (PurePosixPath("tests/helpers.py"), PytestDiscovery.SKIPPED),
+        (PurePosixPath("tests/data/test_a.py"), PytestDiscovery.SKIPPED),
     )),
 )
 def test_the_test_units_are_the_test_files_pytest_collects(
-    path: str,
+    path: PurePosixPath,
     *,
     discovery: PytestDiscovery,
 ) -> None:
@@ -1376,10 +1425,10 @@ def test_the_test_units_are_the_test_files_pytest_collects(
     )
 
 
-def definition(path: str, name: str, *, first: int = 1) -> Definition:
+def definition(path: PurePosixPath, name: str, *, first: int = 1) -> Definition:
     return Definition(
         scope=ScopeName(f"{path}::{name}"),
-        path=PurePosixPath(path),
+        path=path,
         name=FrozenList(name.split(".")),
         first=first,
         last=first + 1,
@@ -1392,6 +1441,27 @@ def mutation_ran(given: Context, *definitions: Definition) -> Verdict:
         given=given,
         definitions=definitions,
     )
+
+
+def test_mutation_reports_an_unreadable_generation_marker(root: Path) -> None:
+    write(
+        root,
+        files=FrozenOrderedDict.of({
+            "uv.lock": "",
+            "src/app/core.py": "",
+            "mutants/checks-run": "",
+        }),
+    )
+    _ = (root / "mutants/checks-run").write_bytes(b"# \xff\n")
+    given = faked(root, Fake())
+    result = mutation_ran(
+        given, definition(PurePosixPath("src/app/core.py"), "f")
+    )
+
+    assert isinstance(result.status, Failed)
+    diagnostic = log(given, check="mutation")
+    assert "mutants/checks-run is not UTF-8:" in diagnostic
+    assert "at byte 2" in diagnostic
 
 
 def test_mutation_runs_only_the_mutants_of_the_functions_it_is_given(
@@ -1412,8 +1482,8 @@ def test_mutation_runs_only_the_mutants_of_the_functions_it_is_given(
     })
     fake = Fake(meta=("src/app/core.py", meta(codes)))
     given = faked(root, fake)
-    survived = definition("src/app/core.py", "f", first=4)
-    kept = definition("src/app/core.py", "Box.put", first=9)
+    survived = definition(PurePosixPath("src/app/core.py"), "f", first=4)
+    kept = definition(PurePosixPath("src/app/core.py"), "Box.put", first=9)
     assert mutation_ran(given, survived, kept) == Verdict(
         status=Passed(),
         passed=FrozenList((survived.scope, kept.scope)),
@@ -1446,7 +1516,9 @@ def meta[Code: int | None](codes: OrderedMapping[str, Code]) -> str:
 def test_mutation_without_mutable_functions_runs_nothing(root: Path) -> None:
     write(root, files=FrozenOrderedDict.of({"uv.lock": "", "src/a.py": ""}))
     given = faked(root, Fake())
-    assert mutation_ran(given, definition("src/a.py", "A.B.c")) == Verdict(
+    assert mutation_ran(
+        given, definition(PurePosixPath("src/a.py"), "A.B.c")
+    ) == Verdict(
         status=Passed(),
     )
     assert mutation_ran(given) == Verdict(status=Passed())
@@ -1477,7 +1549,7 @@ def test_mutation_units_are_the_functions_outside_the_shell(root: Path) -> None:
             "src/app/__main__.py",
             "tests/test_app.py",
         )
-        if wanted(path)
+        if wanted(PurePosixPath(path))
     ) == ("src/app/core/model.py",)
 
 
@@ -1504,7 +1576,7 @@ def test_mutation_leaves_the_shell_unmutated(root: Path) -> None:
     fake = Fake(meta=("src/app/core/model.py", codes))
     verdict = mutation_ran(
         faked(root, fake),
-        definition("src/app/core/model.py", "f"),
+        definition(PurePosixPath("src/app/core/model.py"), "f"),
     )
     assert isinstance(verdict.status, Passed)
     _, run = calls(root, "uv")
@@ -1525,7 +1597,7 @@ def test_mutation_is_skipped_without_fork_and_fails_when_mutmut_fails(
     root: Path,
 ) -> None:
     write(root, files=FrozenOrderedDict.of({"uv.lock": "", "src/a.py": ""}))
-    given = definition("src/a.py", "f")
+    given = definition(PurePosixPath("src/a.py"), "f")
     failing = Fake(mutmut_status=1)
     assert mutation_ran(faked(root, failing), given) == Verdict(status=Failed())
     unforked = faked(root, replace(failing, fork_status=1))
@@ -1550,10 +1622,18 @@ def test_mutation_runs_in_the_mutants_of_its_run(
         }),
     )
     given = faked(root, Fake())
-    _ = mutated(given, shell=(), definitions=(definition("src/a.py", "f"),))
+    _ = mutated(
+        given,
+        shell=(),
+        definitions=(definition(PurePosixPath("src/a.py"), "f"),),
+    )
     assert not (root / "mutants/old").exists()
     write(root, files=FrozenOrderedDict.of({"mutants/kept": ""}))
-    _ = mutated(given, shell=(), definitions=(definition("src/b.py", "g"),))
+    _ = mutated(
+        given,
+        shell=(),
+        definitions=(definition(PurePosixPath("src/b.py"), "g"),),
+    )
     assert (root / "mutants/kept").exists()
     later = context(
         root,
@@ -1561,7 +1641,11 @@ def test_mutation_runs_in_the_mutants_of_its_run(
         tools=shells.faked(partial(Fake().run, root)),
     )
     (tmp_path / "later").mkdir()
-    _ = mutated(later, shell=(), definitions=(definition("src/a.py", "f"),))
+    _ = mutated(
+        later,
+        shell=(),
+        definitions=(definition(PurePosixPath("src/a.py"), "f"),),
+    )
     assert not (root / "mutants/kept").exists()
 
 
@@ -1835,6 +1919,6 @@ def test_skill_examples_take_the_shape_the_format_check_accepts(
     root: Path,
 ) -> None:
     given = shells.real(root, tools=SUBPROCESSES)
-    path = ".agents/skills/standards-python/examples.md"
+    path = PurePosixPath(".agents/skills/standards-python/examples.md")
     assert formatted_text(given, path=path, text=UNSHAPED) == Ok(SHAPED)
     assert formatted_text(given, path=path, text=SHAPED) == Ok(SHAPED)

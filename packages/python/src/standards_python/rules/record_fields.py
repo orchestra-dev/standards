@@ -265,15 +265,17 @@ class Records:
             or fact in seen
         ):
             return known
-        definition = self.kinds.definition(fact)
-        if definition is None or not isinstance(definition.node, ClassDef):
-            return False
+        match self.kinds.definition(fact):
+            case Defined(node=ClassDef() as record):
+                pass
+            case _:
+                return False
         return any(
             self.inherits_value_base(
                 self.kinds.resolve(unsubscripted(base), module=fact.module),
                 seen=seen | FrozenOrderedSet((fact,)),
             )
-            for base in definition.node.bases
+            for base in record.bases
         )
 
     def invalid_class(
@@ -296,16 +298,18 @@ class Records:
         fact = self.resolve(unsubscripted(base), scope=outer)
         if fact is None or fact in outer.seen:
             return None
-        definition = self.kinds.definition(fact)
-        if definition is None or not isinstance(definition.node, ClassDef):
-            return None
+        match self.kinds.definition(fact):
+            case Defined(node=ClassDef() as record):
+                pass
+            case _:
+                return None
         bound = (
             self.bound_arguments(fact, arguments_of(base), scope=outer)
             if isinstance(base, Subscript)
             else FrozenOrderedDict[str, str | None]()
         )
         return ClassScope(
-            node=definition.node,
+            node=record,
             scope=replace(
                 outer.within(fact), arguments=outer.arguments | bound
             ),
@@ -420,12 +424,12 @@ class Records:
     ) -> OrderedMapping[str, str | None]:
         if fact in scope.seen or qualified(fact) in FROZEN_GENERICS:
             return FrozenOrderedDict()
-        definition = self.kinds.definition(fact)
-        if definition is None or not isinstance(
-            definition.node, ClassDef | TypeAlias
-        ):
-            return FrozenOrderedDict()
-        parameters = definition.node.type_params
+        match self.kinds.definition(fact):
+            case Defined(node=(ClassDef() | TypeAlias()) as record):
+                pass
+            case _:
+                return FrozenOrderedDict()
+        parameters = record.type_params
         if len(arguments) > len(parameters) or any(
             not isinstance(parameter, TypeVar) for parameter in parameters
         ):
@@ -538,15 +542,16 @@ class Records:
             )
         ):
             for member in shape.node.body:
-                if isinstance(member, AnnAssign) and isinstance(
-                    member.target, Name
-                ):
-                    yield DeclaredField(
-                        name=member.target.id,
-                        annotation=member.annotation,
-                        place=shape.anchor or member,
-                        scope=shape.scope,
-                    )
+                match member:
+                    case AnnAssign(target=Name(id=name)):
+                        yield DeclaredField(
+                            name=name,
+                            annotation=member.annotation,
+                            place=shape.anchor or member,
+                            scope=shape.scope,
+                        )
+                    case _:
+                        pass
 
     def invalid_fields(
         self, node: ClassDef, *, scope: Scope
@@ -578,12 +583,13 @@ def findings(
 ) -> Iterator[Finding]:
     records = Records(kinds, decorators=decorators)
     for node in walk(tree):
-        if (
-            not isinstance(node, ClassDef)
-            or not (owner := kinds.declared(node))
-            or not records.decorated(node, owner=owner)
-        ):
-            continue
+        match node:
+            case ClassDef() if (
+                owner := kinds.declared(node)
+            ) and records.decorated(node, owner=owner):
+                pass
+            case _:
+                continue
         scope = Scope(owner=owner, seen=FrozenOrderedSet((owner,)))
         for invalid in records.invalid_fields(node, scope=scope):
             yield guided_finding(

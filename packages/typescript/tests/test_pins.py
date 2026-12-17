@@ -1,5 +1,5 @@
 from typing import TypedDict
-lazy from pathlib import Path
+lazy from pathlib import Path, PurePosixPath
 
 import pytest
 from standards_testkit.helpers import PINS, STANDARDS, decode_json
@@ -15,7 +15,7 @@ class NpmLock(TypedDict, extra_items=json.Value):
     packages: FrozenOrderedDict[str, FrozenOrderedDict[str, json.Value]]
 
 
-def npm_file(path: str) -> Path:
+def npm_file(path: PurePosixPath) -> Path:
     return STANDARDS / "packages/typescript/config" / path
 
 
@@ -23,7 +23,9 @@ def npm_file(path: str) -> Path:
 def test_npm_install_uses_the_tool_pin(package: str, pin: PinName) -> None:
     expected = PINS.version(pin)
     lock = decode_json(
-        npm_file("tools/package-lock.json").read_text(encoding="utf-8"),
+        npm_file(PurePosixPath("tools/package-lock.json")).read_text(
+            encoding="utf-8"
+        ),
         schema=NpmLock,
     )
     packages = lock.get("packages")
@@ -35,7 +37,9 @@ def test_npm_install_uses_the_tool_pin(package: str, pin: PinName) -> None:
     assert installed is not None
     assert installed.get("version") == expected, "lock resolution"
     manifest = decode_json(
-        npm_file("tools/package.json").read_text(encoding="utf-8"),
+        npm_file(PurePosixPath("tools/package.json")).read_text(
+            encoding="utf-8"
+        ),
         schema=dict[str, json.Value],
     )
     manifest_pins = json_table(manifest.get("dependencies"))
@@ -44,7 +48,9 @@ def test_npm_install_uses_the_tool_pin(package: str, pin: PinName) -> None:
 
 def test_package_fragment_uses_the_tool_pins() -> None:
     fragment = decode_json(
-        npm_file("package.fragment.json").read_text(encoding="utf-8"),
+        npm_file(PurePosixPath("package.fragment.json")).read_text(
+            encoding="utf-8"
+        ),
         schema=dict[str, json.Value],
     )
     assert fragment.get("dependencies") == FrozenOrderedDict.of({

@@ -1,5 +1,5 @@
 from functools import partial
-from pathlib import Path, PurePosixPath
+from pathlib import Path, PurePath, PurePosixPath
 from typing import Final
 lazy from collections.abc import Iterable, Iterator
 
@@ -51,14 +51,14 @@ def failure_of(error: GitFailure | Exception) -> GitFailure:
 
 
 @catching(pygit2.GitError)
-def discovered(directory: str) -> Result[Repository, GitFailure]:
+def discovered(directory: Path) -> Result[Repository, GitFailure]:
     found = pygit2.discover_repository(directory)
     if not found:
         return Err(GitFailure(message=f"no Git repository at {directory}"))
     return Ok(pygit2.Repository(found))
 
 
-def repository(directory: str) -> Result[Repository, GitFailure]:
+def repository(directory: Path) -> Result[Repository, GitFailure]:
     return discovered(directory).failing_as(failure_of)
 
 
@@ -72,7 +72,7 @@ def commit_named(repo: Repository, *, revision: str) -> str:
     return str(repo.revparse_single(revision).peel(pygit2.Commit).id)
 
 
-def resolved(directory: str, *, revision: str) -> str | None:
+def resolved(directory: Path, *, revision: str) -> str | None:
     match repository(directory) >> partial(commit_named, revision=revision):
         case Ok(found):
             return found
@@ -80,8 +80,8 @@ def resolved(directory: str, *, revision: str) -> str | None:
             return None
 
 
-def shown(directory: str, *, revision: str, path: str) -> bytes | None:
-    named = partial(revision_of, revision=f"{revision}:{path}")
+def shown(directory: Path, *, revision: str, path: PurePath) -> bytes | None:
+    named = partial(revision_of, revision=f"{revision}:{path.as_posix()}")
     match repository(directory) >> named:
         case Ok(pygit2.Blob() as found):
             return found.data
@@ -89,16 +89,20 @@ def shown(directory: str, *, revision: str, path: str) -> bytes | None:
             return None
 
 
-def index_paths(index: Iterable[pygit2.IndexEntry]) -> FrozenList[str]:
-    return FrozenList(FrozenOrderedSet(str(entry.path) for entry in index))
+def index_paths(
+    index: Iterable[pygit2.IndexEntry],
+) -> FrozenList[PurePosixPath]:
+    return FrozenList(
+        FrozenOrderedSet(PurePosixPath(item.path) for item in index)
+    )
 
 
-def listed(repo: Repository) -> FrozenList[str]:
+def listed(repo: Repository) -> FrozenList[PurePosixPath]:
     return index_paths(repo.index)
 
 
-def top(repo: Repository) -> str:
-    return repo.path if repo.is_bare else repo.workdir
+def top(repo: Repository) -> Path:
+    return Path(repo.path if repo.is_bare else repo.workdir)
 
 
 def origin_of(repo: Repository) -> str:
@@ -155,9 +159,9 @@ def staged(
     )
 
 
-def untracked_repositories(repo: Repository) -> Iterator[str]:
+def untracked_repositories(repo: Repository) -> Iterator[PurePosixPath]:
     yield from (
-        path.removesuffix("/")
+        PurePosixPath(path)
         for path, status in repo.status(untracked_files="all").items()
         if status == FileStatus.WT_NEW and path.endswith("/")
     )
@@ -171,7 +175,7 @@ def commit_of(folder: Path) -> Result[pygit2.Oid, GitFailure]:
 
 @catching(pygit2.GitError, OSError)
 def opened_at(folder: Path) -> Repository:
-    return pygit2.Repository(str(folder), RepositoryOpenFlag.NO_SEARCH)
+    return pygit2.Repository(folder, RepositoryOpenFlag.NO_SEARCH)
 
 
 def head_of(repo: Repository) -> pygit2.Oid:
@@ -181,44 +185,51 @@ def head_of(repo: Repository) -> pygit2.Oid:
 def gitlink(
     folder: Path,
     *,
-    path: str,
+    path: PurePosixPath,
 ) -> Result[pygit2.IndexEntry, GitFailure]:
     linked = partial(gitlink_entry, path=path)
     return commit_of(folder) >> linked
 
 
 def gitlink_entry(
-    commit: pygit2.Oid, *, path: str
+    commit: pygit2.Oid, *, path: PurePosixPath
 ) -> Result[pygit2.IndexEntry, GitFailure]:
     return linked_entry(commit, path=path).failing_as(failure_of)
 
 
 @catching(pygit2.GitError)
-def linked_entry(commit: pygit2.Oid, *, path: str) -> pygit2.IndexEntry:
-    return pygit2.IndexEntry(path, commit, FileMode.COMMIT)
+def linked_entry(
+    commit: pygit2.Oid, *, path: PurePosixPath
+) -> pygit2.IndexEntry:
+    return pygit2.IndexEntry(path.as_posix(), commit, FileMode.COMMIT)
 
 
-def add_folder(repo: Repository, *, index: pygit2.Index, path: str) -> None:
-    folder = Path(repo.workdir, path)
-    linked = gitlink(folder, path=path)
-    if isinstance(linked, Ok):
-        index.add(linked.value)
-        return
-    names = sorted(
-        child.name for child in folder.iterdir() if child.name != ".git"
-    )
-    for name in names:
-        add_path(repo, index=index, path=f"{path}/{name}")
+def add_folder(
+    repo: Repository, *, index: pygit2.Index, path: PurePosixPath
+) -> None:
+    folder = Path(repo.workdir) / path
+    match gitlink(folder, path=path):
+        case Ok(linked):
+            index.add(linked)
+        case _:
+            names = sorted(
+                child.name for child in folder.iterdir() if child.name != ".git"
+            )
+            for name in names:
+                add_path(repo, index=index, path=path / name)
 
 
-def add_path(repo: Repository, *, index: pygit2.Index, path: str) -> None:
-    found = Path(repo.workdir, path)
-    if repo.path_is_ignored(path):
+def add_path(
+    repo: Repository, *, index: pygit2.Index, path: PurePosixPath
+) -> None:
+    found = Path(repo.workdir) / path
+    serialized = path.as_posix()
+    if repo.path_is_ignored(serialized):
         return
     if found.is_dir(follow_symlinks=False):
         add_folder(repo, index=index, path=path)
     else:
-        index.add(path)
+        index.add(serialized)
 
 
 def add_links(repo: Repository, *, index: pygit2.Index) -> None:
@@ -232,14 +243,16 @@ def added_all(index: pygit2.Index) -> None:
 
 
 def add_worktree(repo: Repository, *, index: pygit2.Index) -> None:
-    if isinstance(added_all(index), Ok):
-        return
-    add_links(repo, index=index)
-    index.add_all()
+    match added_all(index):
+        case Ok():
+            return
+        case _:
+            add_links(repo, index=index)
+            index.add_all()
 
 
-def prefix_of(root: str, *, directory: str) -> str:
-    inside = Path(directory).resolve().relative_to(Path(root).resolve())
+def prefix_of(root: Path, *, directory: Path) -> str:
+    inside = directory.resolve().relative_to(root.resolve())
     return "".join(f"{part}/" for part in inside.parts)
 
 
@@ -268,14 +281,16 @@ def ignored(repo: Repository, *, tracked: Iterable[Entry]) -> Iterator[str]:
     )
 
 
-def snapshot(directory: str) -> Result[Snapshot, GitFailure]:
-    found = repository(directory)
-    if isinstance(found, Err):
-        return Err(found.error)
-    repo = found.value
+def snapshot(directory: Path) -> Result[Snapshot, GitFailure]:
+    return repository(directory) >> partial(snapshot_of, directory=directory)
+
+
+def snapshot_of(
+    repo: Repository, *, directory: Path
+) -> Result[Snapshot, GitFailure]:
     if repo.is_bare:
         return Err(GitFailure(message=f"{repo.path} has no worktree"))
-    root = Path(repo.workdir).as_posix()
+    root = Path(repo.workdir)
     prefix = prefix_of(root, directory=directory)
     index = repo.index
     before = entries(index)
@@ -294,16 +309,18 @@ def snapshot(directory: str) -> Result[Snapshot, GitFailure]:
     )
 
 
-def worktree(directory: str) -> Result[Snapshot, GitFailure]:
+def worktree(directory: Path) -> Result[Snapshot, GitFailure]:
     return caught_snapshot(directory).failing_as(failure_of)
 
 
 @catching(KeyError, pygit2.GitError)
-def caught_snapshot(directory: str) -> Result[Snapshot, GitFailure]:
+def caught_snapshot(directory: Path) -> Result[Snapshot, GitFailure]:
     return snapshot(directory)
 
 
-def headed(blobs: Iterable[tuple[str, bytes]]) -> OrderedMapping[str, str]:
+def headed(
+    blobs: Iterable[tuple[PurePosixPath, bytes]],
+) -> OrderedMapping[PurePosixPath, str]:
     return FrozenOrderedDict(
         (path, first.decode(errors="replace"))
         for path, data in blobs
@@ -313,51 +330,52 @@ def headed(blobs: Iterable[tuple[str, bytes]]) -> OrderedMapping[str, str]:
 
 
 def shebangs(
-    root: str,
+    root: Path,
     *,
     among: Iterable[Entry],
-) -> Result[OrderedMapping[str, str], GitFailure]:
-    repo = repository(root)
-    if isinstance(repo, Err):
-        return Err(repo.error)
-    return Ok(
-        headed(
-            (listed.path.as_posix(), blob.data)
-            for listed in among
-            for blob in (repo.value.get(listed.blob),)
-            if isinstance(blob, pygit2.Blob)
-        ),
+) -> Result[OrderedMapping[PurePosixPath, str], GitFailure]:
+    return repository(root) >> partial(repository_shebangs, among=among)
+
+
+def repository_shebangs(
+    repo: Repository, *, among: Iterable[Entry]
+) -> OrderedMapping[PurePosixPath, str]:
+    return headed(
+        (listed.path, blob.data)
+        for listed in among
+        for blob in (repo.get(listed.blob),)
+        if isinstance(blob, pygit2.Blob)
     )
 
 
 def scripts(
-    root: str,
+    root: Path,
     *,
     among: Iterable[Entry],
-) -> Result[FrozenOrderedSet[str], GitFailure]:
-    found = shebangs(root, among=among)
-    if isinstance(found, Err):
-        return Err(found.error)
-    return Ok(FrozenOrderedSet(found.value))
+) -> Result[FrozenOrderedSet[PurePosixPath], GitFailure]:
+    return shebangs(root, among=among) >> FrozenOrderedSet[PurePosixPath]
 
 
-def untracked(folder: str, *, name: str) -> bool:
-    found = repository(folder)
-    if isinstance(found, Err):
-        return False
-    repo = found.value
-    path = (
-        Path(folder, name).resolve().relative_to(Path(repo.workdir).resolve())
-    )
-    return path.as_posix() not in repo.index
+def untracked(folder: Path, *, name: PurePath) -> bool:
+    match repository(folder):
+        case Err():
+            return False
+        case found:
+            repo = found.value
+            path = (
+                (folder / name)
+                .resolve()
+                .relative_to(Path(repo.workdir).resolve())
+            )
+            return path.as_posix() not in repo.index
 
 
 @catching(KeyError)
-def file_mode_setting(root: str) -> bool:
+def file_mode_setting(root: Path) -> bool:
     return pygit2.Repository(root).config.get_bool("core.filemode")
 
 
-def tracks_modes(root: str) -> bool:
+def tracks_modes(root: Path) -> bool:
     match file_mode_setting(root):
         case Ok(tracked):
             return tracked

@@ -9,7 +9,7 @@ from checks.base.exceptions import RuleId
 from checks.base.guidance import Guided, Reach, Topic
 from checks.base.items import UNNAMED
 from checks.base.stale import reported, stale_exceptions
-from checks.base.values import Outcome, normalized, text
+from checks.base.values import Outcome, text
 from std.collections import (
     FrozenList,
     FrozenOrderedDict,
@@ -18,7 +18,7 @@ from std.collections import (
     OrderedSequence,
 )
 from std.record import stateful
-from std.result import Err, Ok, Result
+from std.result import Steps, do
 from std.schema import Malformed
 lazy from checks.base.exceptions import Exceptions
 lazy from checks.base.schema import Records
@@ -33,6 +33,7 @@ from standards_rust.rules.cargo import (
     cargo_records,
     core_packages,
     library_of,
+    normalized_path,
     relative,
 )
 from standards_rust.rules.catalog import BOX
@@ -92,8 +93,8 @@ def libraries(metadata: CargoMetadata) -> OrderedSequence[Library]:
 def core_files(
     found: OrderedSequence[Library],
     *,
-    files: Iterable[str],
-) -> Iterator[str]:
+    files: Iterable[PurePosixPath],
+) -> Iterator[PurePosixPath]:
     return (
         file for file in files if any(library.holds(file) for library in found)
     )
@@ -108,7 +109,7 @@ def code_lines(source: str) -> Iterator[str]:
     return map(before_comment, source.splitlines())
 
 
-def std_findings(path: str, *, source: str) -> Iterator[Finding]:
+def std_findings(path: PurePosixPath, *, source: str) -> Iterator[Finding]:
     code = FrozenList(
         (number, line)
         for number, line in enumerate(code_lines(source), start=1)
@@ -122,7 +123,7 @@ def std_findings(path: str, *, source: str) -> Iterator[Finding]:
             and TEST_ONLY not in before
         ):
             yield Finding(
-                path=PurePosixPath(path),
+                path=path,
                 line=number,
                 message=TESTS_ONLY,
             )
@@ -131,8 +132,8 @@ def std_findings(path: str, *, source: str) -> Iterator[Finding]:
 def source_findings(
     found: OrderedSequence[Library],
     *,
-    files: Iterable[str],
-    texts: OrderedMapping[str, str],
+    files: Iterable[PurePosixPath],
+    texts: OrderedMapping[PurePosixPath, str],
 ) -> Iterator[Finding]:
     for library in found:
         root = texts.get(library.root)
@@ -140,7 +141,7 @@ def source_findings(
             NO_STD.fullmatch(line) for line in code_lines(root)
         ):
             yield Finding(
-                path=PurePosixPath(library.root),
+                path=library.root,
                 line=1,
                 message=UNCONDITIONAL,
             )
@@ -148,13 +149,13 @@ def source_findings(
         yield from std_findings(file, source=text(texts, path=file))
 
 
-def primary(message: Diagnostic, *, root: str) -> Finding | None:
+def primary(message: Diagnostic, *, root: PurePosixPath) -> Finding | None:
     span = next(
         (span for span in message.spans if isinstance(span, PrimarySpan)), None
     )
     return (
         Finding(
-            path=PurePosixPath(relative(span.file_name, root=root)),
+            path=relative(normalized_path(span.file_name), root=root),
             line=span.line_start or 0,
         )
         if span is not None
@@ -175,19 +176,21 @@ def pointer_of(message: Diagnostic) -> str:
     return named.group(1)
 
 
-def sourceless_at_target_root(where: Finding, *, target_root: str) -> Finding:
+def sourceless_at_target_root(
+    where: Finding, *, target_root: PurePosixPath
+) -> Finding:
     return (
         where
         if where.path.suffix == ".rs"
-        else Finding(path=PurePosixPath(target_root), line=1)
+        else Finding(path=target_root, line=1)
     )
 
 
 def diagnostic_finding(
     record: CompilerMessage,
     *,
-    sources: OrderedSequence[str],
-    root: str,
+    sources: OrderedSequence[PurePosixPath],
+    root: PurePosixPath,
 ) -> Finding | None:
     message = record.message
     where = primary(message, root=root)
@@ -204,7 +207,7 @@ def diagnostic_finding(
             message=f"{message.message}; fix: {BUILDS_NO_STD}",
         )
     pointer = pointer_of(message)
-    source = normalized(str(target))
+    source = normalized_path(target.as_posix())
     if not pointer or source not in sources:
         return None
     return replace(
@@ -214,39 +217,36 @@ def diagnostic_finding(
     )
 
 
+@do
 def diagnostic_findings(
     ran: CoreRun,
     *,
     found: Iterable[Library],
-    root: str,
-) -> Result[FrozenList[Finding], Malformed]:
+    root: PurePosixPath,
+) -> Steps[FrozenList[Finding], Malformed]:
     if ran.diagnostics is None:
-        return Ok(FrozenList())
-    records = cargo_records(ran.diagnostics, records=ran.records)
-    if isinstance(records, Err):
-        return Err(records.error)
+        return FrozenList()
+    records = yield from cargo_records(ran.diagnostics, records=ran.records)
     sources = FrozenList(library.source for library in found)
-    return Ok(
-        FrozenList(
-            finding
-            for message in records.value
-            if isinstance(message, CompilerMessage)
-            and (
-                finding := diagnostic_finding(
-                    message,
-                    sources=sources,
-                    root=root,
-                )
+    return FrozenList(
+        finding
+        for message in records
+        if isinstance(message, CompilerMessage)
+        and (
+            finding := diagnostic_finding(
+                message,
+                sources=sources,
+                root=root,
             )
-        ),
+        )
     )
 
 
 def sources_of(
     found: OrderedSequence[Library],
     *,
-    files: Iterable[str],
-) -> FrozenList[str]:
+    files: Iterable[PurePosixPath],
+) -> FrozenList[PurePosixPath]:
     roots = FrozenList(library.root for library in found)
     return FrozenList(
         FrozenOrderedSet((*roots, *core_files(found, files=files))),
@@ -262,21 +262,20 @@ class CoreRun:
     records: Records = field(default_factory=FrozenOrderedDict)
 
 
+@do
 def run(
     ran: CoreRun,
     *,
     found: OrderedSequence[Library],
-    files: Iterable[str],
-    sources: OrderedMapping[str, str],
+    files: Iterable[PurePosixPath],
+    sources: OrderedMapping[PurePosixPath, str],
     exceptions: Exceptions,
-) -> Result[Outcome, Malformed]:
+) -> Steps[Outcome, Malformed]:
     root = ran.metadata.root
-    diagnosed = diagnostic_findings(ran, found=found, root=root)
-    if isinstance(diagnosed, Err):
-        return Err(diagnosed.error)
+    diagnosed = yield from diagnostic_findings(ran, found=found, root=root)
     findings = FrozenList((
         *source_findings(found, files=files, texts=sources),
-        *diagnosed.value,
+        *diagnosed,
     ))
     pointers = FrozenList(
         checks.base.stale.Finding(
@@ -294,21 +293,19 @@ def run(
         else FrozenList()
     )
     names = " ".join(FrozenOrderedSet(library.name for library in found))
-    return Ok(
-        reported(
-            FrozenList(
-                finding.reported("core")
-                for finding in sorted(
-                    FrozenOrderedSet(findings),
-                    key=Finding.sort_key,
-                )
-                if not exceptions.covers(
-                    finding.rule,
-                    path=finding.path.as_posix(),
-                    item=UNNAMED,
-                )
-            ),
-            stale=stale,
-            passing=f"no_std: {names}" if names else "no libraries",
+    return reported(
+        FrozenList(
+            finding.reported("core")
+            for finding in sorted(
+                FrozenOrderedSet(findings),
+                key=Finding.sort_key,
+            )
+            if not exceptions.covers(
+                finding.rule,
+                path=finding.path,
+                item=UNNAMED,
+            )
         ),
+        stale=stale,
+        passing=f"no_std: {names}" if names else "no libraries",
     )

@@ -19,6 +19,7 @@ from ast import (
     walk,
 )
 from enum import Enum, auto
+from pathlib import PurePosixPath
 from typing import Final
 lazy from collections.abc import Iterator
 
@@ -161,8 +162,11 @@ def body_protection(
 def unguarded_calls(
     node: AST, *, protection: CallProtection, bindings: Bindings
 ) -> Iterator[Call]:
-    if isinstance(node, Call) and protection is CallProtection.UNGUARDED:
-        yield node
+    match node:
+        case Call() if protection is CallProtection.UNGUARDED:
+            yield node
+        case _:
+            pass
     scoped = (
         scoped_bindings(node, outer=bindings)
         if isinstance(node, (Module, *LEXICAL_SCOPES))
@@ -215,10 +219,10 @@ def unguarded(call: Call, *, module: str) -> Finding:
 def file_findings(
     text: str,
     *,
-    path: str,
+    path: PurePosixPath,
     known: OrderedSet[str],
 ) -> Iterator[Finding]:
-    tree = parse(text, filename=path)
+    tree = parse(text, filename=path.as_posix())
     names = vendor_names(tree, known=known)
     for call in unguarded_calls(
         tree, protection=CallProtection.GUARDED, bindings=FrozenOrderedDict()
@@ -228,10 +232,10 @@ def file_findings(
 
 
 def check(
-    sources: OrderedMapping[str, str],
+    sources: OrderedMapping[PurePosixPath, str],
     *,
     known: OrderedSet[str],
-) -> OrderedMapping[str, FrozenList[Finding]]:
+) -> OrderedMapping[PurePosixPath, FrozenList[Finding]]:
     return FrozenOrderedDict(
         (path, FrozenList(file_findings(text, path=path, known=known)))
         for path, text in sources.items()
@@ -241,7 +245,7 @@ def check(
 def run(
     pyproject: Pyproject,
     *,
-    sources: OrderedMapping[str, str],
+    sources: OrderedMapping[PurePosixPath, str],
     exceptions: Exceptions,
     standard: OrderedSequence[str],
 ) -> Outcome:

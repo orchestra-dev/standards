@@ -122,12 +122,12 @@ class Outcome:
 
 
 @cache
-def matches(path: str, *, glob: str) -> bool:
-    return PurePosixPath(path).full_match(glob)
+def matches(path: PurePosixPath, *, glob: str) -> bool:
+    return path.full_match(glob)
 
 
-def posix(path: str) -> str:
-    return path.replace("\\", "/")
+def posix(raw: str) -> str:
+    return raw.replace("\\", "/")
 
 
 def resolve_part(parts: OrderedSequence[str], part: str) -> FrozenList[str]:
@@ -140,20 +140,20 @@ def resolve_part(parts: OrderedSequence[str], part: str) -> FrozenList[str]:
     return FrozenList((*parts, part))
 
 
-def normalized(path: str) -> str:
+def normalized(raw: str) -> str:
     empty = FrozenList[str]()
-    return "/".join(reduce(resolve_part, posix(path).split("/"), empty))
+    return "/".join(reduce(resolve_part, posix(raw).split("/"), empty))
 
 
-def absolute(path: str, *, cwd: str) -> str:
-    given = posix(path)
+def absolute(raw: str, *, cwd: str) -> str:
+    given = posix(raw)
     if given.startswith("/") or DRIVE.match(given):
         return given
     return f"{posix(cwd)}/{given}"
 
 
-def relative(path: str, *, cwd: str) -> str:
-    return normalized(absolute(path, cwd=cwd)).removeprefix(
+def relative(raw: str, *, cwd: str) -> str:
+    return normalized(absolute(raw, cwd=cwd)).removeprefix(
         f"{normalized(cwd)}/",
     )
 
@@ -196,5 +196,5 @@ def reach[N: Iterable[str]](
     )
 
 
-def any_match(path: str, *, globs: Iterable[str]) -> bool:
+def any_match(path: PurePosixPath, *, globs: Iterable[str]) -> bool:
     return any(matches(path, glob=glob) for glob in globs)

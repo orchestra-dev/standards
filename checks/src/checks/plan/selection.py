@@ -220,8 +220,11 @@ def credited(verdict: Verdict, *, scope: str) -> Verdict:
         case _:
             pass
     own = verdict.owned.get(scope)
-    if isinstance(verdict.status, Failed) and scope in verdict.passed:
-        return Verdict(status=Passed(), findings=own or FrozenList())
+    match verdict.status:
+        case Failed() if scope in verdict.passed:
+            return Verdict(status=Passed(), findings=own or FrozenList())
+        case _:
+            pass
     return replace(verdict, findings=own) if own is not None else verdict
 
 
@@ -318,8 +321,11 @@ def planned_check(
     standings: Iterable[Standing] | None,
     check: Check,
 ) -> Planned[Check]:
-    if isinstance(check.run, Verdict):
-        return declared_check(project, check=check, verdict=check.run)
+    match check.run:
+        case Verdict() as verdict:
+            return declared_check(project, check=check, verdict=verdict)
+        case _:
+            pass
     scopes = FrozenList(scoped_units(selection, standings=standings))
     return Planned(
         declared=check,

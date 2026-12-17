@@ -6,6 +6,7 @@ lazy from collections.abc import Iterable
 
 from checks.base.package_json import (
     MANIFEST,
+    MANIFEST_PATH,
     Manifests,
     PackageManifest,
     load_package_json,
@@ -30,8 +31,8 @@ SCRIPTS: Final = (".ts", ".tsx", ".mts", ".cts", ".js", ".jsx", ".mjs", ".cjs")
 CONFIGS: Final = (".oxfmtrc.json", ".oxfmtrc.jsonc")
 
 
-def independently_formatted(path: str) -> bool:
-    return path.endswith(SCRIPTS)
+def independently_formatted(path: PurePosixPath) -> bool:
+    return path.name.endswith(SCRIPTS)
 
 
 def pattern_supported(pattern: str) -> bool:
@@ -46,9 +47,7 @@ def workspace_manifest(file: File, *, patterns: OrderedSequence[str]) -> bool:
     return (
         file.path.name == MANIFEST
         and directory != PurePosixPath()
-        and any(
-            matches(directory.as_posix(), glob=pattern) for pattern in patterns
-        )
+        and any(matches(directory, glob=pattern) for pattern in patterns)
     )
 
 
@@ -56,7 +55,7 @@ def member_manifests(
     files: OrderedSequence[File],
     *,
     manifest: Result[PackageManifest, Malformed] | None,
-) -> OrderedSequence[str]:
+) -> OrderedSequence[PurePosixPath]:
     if any(
         file.mode not in {"100644", "100755"}
         or file.path.as_posix() in CONFIGS
@@ -64,19 +63,20 @@ def member_manifests(
         for file in files
     ):
         return FrozenList()
-    if not any(file.path == PurePosixPath(MANIFEST) for file in files):
+    if not any(file.path == MANIFEST_PATH for file in files):
         return FrozenList()
-    loaded = load_package_json(manifest)
-    if isinstance(loaded, Err):
-        return FrozenList()
-    patterns = FrozenList(
-        pattern.removeprefix("./").removesuffix("/")
-        for pattern in loaded.value.workspaces
-    )
-    if not patterns or not all(map(pattern_supported, patterns)):
-        return FrozenList()
+    match loaded := load_package_json(manifest):
+        case Err():
+            return FrozenList()
+        case _:
+            patterns = FrozenList(
+                pattern.removeprefix("./").removesuffix("/")
+                for pattern in loaded.value.workspaces
+            )
+            if not patterns or not all(map(pattern_supported, patterns)):
+                return FrozenList()
     return FrozenList(
-        file.path.as_posix()
+        file.path
         for file in files
         if workspace_manifest(file, patterns=patterns)
     )
@@ -85,40 +85,41 @@ def member_manifests(
 def scopes(
     files: OrderedSequence[File], *, manifests: Manifests
 ) -> FrozenList[str]:
-    candidates = member_manifests(files, manifest=manifests.get(MANIFEST))
-    directories = FrozenList(PurePosixPath(path).parent for path in candidates)
+    candidates = member_manifests(files, manifest=manifests.get(MANIFEST_PATH))
+    directories = FrozenList(path.parent for path in candidates)
     if any(
         part.startswith(".") or part == "node_modules"
         for directory in directories
         for part in directory.parts
     ):
         return FrozenList()
-    loaded = collected(
+    match loaded := collected(
         FrozenList(
             load_package_json(manifests.get(path)) for path in candidates
         ),
-    )
-    if isinstance(loaded, Err):
-        return FrozenList()
-    names = FrozenList(found.name for found in loaded.value)
+    ):
+        case Err():
+            return FrozenList()
+        case _:
+            names = FrozenList(found.name for found in loaded.value)
     if not all(names) or len(FrozenOrderedSet(names)) != len(names):
         return FrozenList()
     return FrozenList(map(str, directories))
 
 
-def owner(path: str, *, scopes: Iterable[str]) -> str:
+def owner(path: PurePosixPath, *, scopes: Iterable[str]) -> str:
     return max(
-        (scope for scope in scopes if path.startswith(f"{scope}/")),
+        (scope for scope in scopes if PurePosixPath(scope) in path.parents),
         default=WHOLE,
     )
 
 
 def selected_paths(
-    paths: Iterable[str],
+    paths: Iterable[PurePosixPath],
     *,
-    owners: OrderedMapping[str, str],
+    owners: OrderedMapping[PurePosixPath, str],
     selected: Iterable[str],
-) -> OrderedSequence[str]:
+) -> OrderedSequence[PurePosixPath]:
     wanted = FrozenOrderedSet(selected)
     if not wanted:
         return FrozenList(paths)
@@ -139,7 +140,7 @@ def config_flags(
 @record
 class Formatting:
     scopes: FrozenList[str] = field(default_factory=FrozenList)
-    owners: FrozenOrderedDict[str, str] = field(
+    owners: FrozenOrderedDict[PurePosixPath, str] = field(
         default_factory=FrozenOrderedDict,
     )
 
@@ -153,11 +154,10 @@ def workspace_format(
     if not found:
         return Formatting()
     scripts = FrozenList(
-        file for file in files if independently_formatted(file.path.as_posix())
+        file for file in files if independently_formatted(file.path)
     )
     owners = FrozenOrderedDict(
-        (file.path.as_posix(), owner(file.path.as_posix(), scopes=found))
-        for file in scripts
+        (file.path, owner(file.path, scopes=found)) for file in scripts
     )
     return Formatting(
         scopes=FrozenList(

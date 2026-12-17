@@ -170,7 +170,7 @@ def check_run(language: str) -> CheckRun:
             checks=FrozenList((check,)),
         )
         shell = Shell(
-            folder=str(project),
+            folder=project,
             environment=FrozenOrderedDict.of(os.environ),
             tools=tools,
             home=STANDARDS,

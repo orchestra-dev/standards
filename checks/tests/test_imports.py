@@ -1,4 +1,5 @@
 from ast import If, ImportFrom, parse
+from pathlib import PurePosixPath
 
 from std.collections import FrozenList
 
@@ -14,20 +15,24 @@ from checks.base.modules import module_name
 
 
 def test_a_source_names_the_module_its_path_holds() -> None:
-    assert source("src/checks/base/imports.py") == ModuleSource(
+    assert source(PurePosixPath("src/checks/base/imports.py")) == ModuleSource(
         module=module_name("checks.base.imports"),
     )
-    assert source("src/checks/base/__init__.py") == PackageSource(
+    assert source(
+        PurePosixPath("src/checks/base/__init__.py")
+    ) == PackageSource(
         module=module_name("checks.base"),
     )
-    assert source("tests/test_core.py") == ModuleSource(
+    assert source(PurePosixPath("tests/test_core.py")) == ModuleSource(
         module=module_name("tests.test_core"),
     )
-    assert source("tests/__init__.py") == PackageSource(
+    assert source(PurePosixPath("tests/__init__.py")) == PackageSource(
         module=module_name("tests"),
     )
-    assert source("tool.py") == ModuleSource(module=module_name("tool"))
-    assert source("lib/src/app.py") == ModuleSource(
+    assert source(PurePosixPath("tool.py")) == ModuleSource(
+        module=module_name("tool")
+    )
+    assert source(PurePosixPath("lib/src/app.py")) == ModuleSource(
         module=module_name("lib.src.app")
     )
 

@@ -3,6 +3,7 @@ from fnmatch import fnmatchcase
 from pathlib import PurePosixPath
 from typing import final
 lazy from collections.abc import Iterable, Iterator
+lazy from pathlib import Path
 
 from std.collections import FrozenList, FrozenOrderedSet
 from std.record import record
@@ -33,7 +34,7 @@ class Entry:
 @final
 @record
 class Snapshot:
-    root: str
+    root: Path
     prefix: str
     tree: str
     index: FrozenList[Entry]
@@ -89,21 +90,18 @@ def project_entries(taken: Taken) -> FrozenList[Entry]:
     )
 
 
-def matching(paths: Iterable[str], *, globs: Iterable[str]) -> Iterator[str]:
+def matching(
+    paths: Iterable[PurePosixPath], *, globs: Iterable[str]
+) -> Iterator[PurePosixPath]:
     patterns = FrozenList(globs)
     return (
         path
         for path in paths
-        if any(fnmatchcase(path, glob) for glob in patterns)
+        if any(fnmatchcase(path.as_posix(), glob) for glob in patterns)
     )
 
 
-def listed(taken: Taken, *, globs: Iterable[str]) -> FrozenList[str]:
+def listed(taken: Taken, *, globs: Iterable[str]) -> FrozenList[PurePosixPath]:
     return FrozenList(
-        matching(
-            FrozenList(
-                entry.path.as_posix() for entry in project_entries(taken)
-            ),
-            globs=globs,
-        )
+        matching((entry.path for entry in project_entries(taken)), globs=globs)
     )

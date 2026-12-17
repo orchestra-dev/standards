@@ -26,7 +26,6 @@ from checks.plan.declaration import (
     Invocation,
     MergedStreams,
     PerDefinition,
-    UnreadableError,
     Whole,
 )
 from checks.plan.end_to_end import E2E_RUNS
@@ -155,9 +154,13 @@ def finished(
     out: str = "",
     err: str = "",
 ) -> Finished:
-    if isinstance(invocation.streams, MergedStreams):
-        return Finished(status=status, stdout=(out + err).encode())
-    return Finished(status=status, stdout=out.encode(), stderr=err.encode())
+    match invocation.streams:
+        case MergedStreams():
+            return Finished(status=status, stdout=(out + err).encode())
+        case _:
+            return Finished(
+                status=status, stdout=out.encode(), stderr=err.encode()
+            )
 
 
 def junit_path(words: OrderedSequence[str]) -> Path:
@@ -753,7 +756,7 @@ def test_lint_reports_clippy_findings_from_its_json_messages(
         " --message-format=json -- -D warnings"
     )
     assert call.startswith(clippy)
-    folder = Path(linted.context().logs, "lint")
+    folder = linted.context().logs / "lint"
     assert FrozenList(linted.environments()) == (
         f"sccache {folder.as_posix()}",
     )
@@ -826,7 +829,7 @@ def test_lint_names_no_path_for_a_finding_outside_the_project(
 ) -> None:
     root = cargo.root
     missing = "package `app` is missing `package.description` metadata"
-    outside = Path(cargo.context().logs, "lint/clippy.toml").as_posix()
+    outside = (cargo.context().logs / "lint/clippy.toml").as_posix()
     reported = replace(
         cargo,
         messages="\n".join((
@@ -892,12 +895,17 @@ def test_lint_uses_the_clippy_config_the_project_keeps(cargo: Cargo) -> None:
         files=FrozenOrderedDict.of({"clippy.toml": 'msrv = "1.80"\n'}),
     )
     assert cargo.ran("lint") == Verdict(status=Passed())
-    config = Path(cargo.context().logs, "lint/clippy.toml")
+    config = cargo.context().logs / "lint/clippy.toml"
     assert 'msrv = "1.80"' in config.read_text(encoding="utf-8")
     write(cargo.root, files=FrozenOrderedDict.of({"clippy.toml": "not toml ["}))
     verdict = cargo.ran("lint")
     assert isinstance(verdict.status, Failed)
     assert cargo.log("lint").startswith("lint: ")
+    _ = (cargo.root / "clippy.toml").write_bytes(b"msrv = \xff")
+    corrupt = cargo.ran("lint")
+    assert isinstance(corrupt.status, Failed)
+    assert "clippy.toml is not UTF-8" in cargo.log("lint")
+    assert "at byte 7" in cargo.log("lint")
 
 
 def core_folder(project: Path) -> Path:
@@ -952,7 +960,7 @@ def test_core_reports_a_stale_exception_only_when_the_build_completed(
     assert stale in cargo.log("core")
     built = artifact(cargo.root, "core")
     built_cargo = replace(cargo, clippy=101, messages=built)
-    Path(built_cargo.context().logs, "core.log").unlink()
+    (built_cargo.context().logs / "core.log").unlink()
     assert isinstance(built_cargo.ran("core", ("core",)).status, Failed)
     assert stale not in built_cargo.log("core")
 
@@ -1110,7 +1118,7 @@ def last_line(cargo: Cargo, check: str) -> str:
 
 
 def configs(cargo: Cargo) -> FrozenList[str]:
-    config = Path(cargo.context().logs, "nextest.toml")
+    config = cargo.context().logs / "nextest.toml"
     return FrozenList(config.read_text(encoding="utf-8").splitlines())
 
 
@@ -1148,7 +1156,7 @@ def run_call(given: Context, *extra: str) -> str:
         f"{TOOLCHAIN} nextest run --workspace",
         *extra,
         "--no-fail-fast --no-tests=warn --hide-progress-bar --status-level pass",
-        f"--tool-config-file standards:{Path(given.logs, 'nextest.toml')}",
+        f"--tool-config-file standards:{given.logs / 'nextest.toml'}",
         "--final-status-level flaky --run-ignored all --test-threads 1",
     ))
 
@@ -1204,7 +1212,7 @@ def test_nextest_runs_the_selected_packages_with_the_standard_config(
     expression = "-E package(=core) | package(=app)"
     assert passing.last_call() == run_call(given, expression)
     assert FrozenList(passing.proptests()) == (("1024", "1", "cc", "1"),)
-    report = Path(given.logs, "test.junit.xml").as_posix()
+    report = (given.logs / "test.junit.xml").as_posix()
     assert configs(passing) == ("[profile.default.junit]", f'path = "{report}"')
     assert passing.ran("test") == Verdict(status=Passed())
     assert passing.last_call() == run_call(given)
@@ -1291,19 +1299,19 @@ def test_a_test_listed_flaky_that_passes_on_retry_is_flaky(
         'filter = "test(#*wobbly)"',
         "retries = 1",
         "[profile.default.junit]",
-        f'path = "{Path(given.logs, "test.junit.xml").as_posix()}"',
+        f'path = "{(given.logs / "test.junit.xml").as_posix()}"',
     )
     assert retrying.last_call() == (
         f"{TOOLCHAIN} nextest list --workspace --run-ignored all"
         " --ignore-default-filter --tool-config-file"
-        f" standards:{Path(given.logs, 'nextest.toml')}"
+        f" standards:{given.logs / 'nextest.toml'}"
         " --message-format json -E test(#*wobbly)"
     )
-    assert Path(given.logs, "flaky-0.json").read_text(encoding="utf-8") == (
+    assert (given.logs / "flaky-0.json").read_text(encoding="utf-8") == (
         LISTED_WOBBLY
     )
     crashed = junit(core=(case("tests::wobbly", "flakyError", "crashed"),))
-    Path(given.logs, "test.log").unlink()
+    (given.logs / "test.log").unlink()
     quiet = replace(retrying, junit=crashed, nextest_log="")
     assert isinstance(quiet.ran("test", ("core",)).status, Flaky)
     assert isinstance(
@@ -1346,8 +1354,14 @@ def test_a_flaky_exception_no_test_needed_fails_the_tests(
     _ = replace(wobbly, nextest=100).ran("test", ("core",))
     assert "nextest list" not in wobbly.last_call()
     _ = (wobbly.root / "exceptions.toml").write_bytes(b"\xff")
-    with pytest.raises(UnreadableError):
-        _ = wobbly.ran("test", ("core",))
+    unreadable = wobbly.ran("test", ("core",))
+    assert unreadable == Verdict(
+        status=Failed(
+            reason=Reason(
+                text="exceptions.toml is not UTF-8: invalid start byte at byte 0"
+            )
+        ),
+    )
 
 
 MISSED_FILE: Final = "app/src/main.rs"
@@ -1407,7 +1421,7 @@ def test_mutation_runs_cargo_mutants(release: Cargo) -> None:
         f"{TOOLCHAIN} mutants --config {STANDARDS}/packages/rust/config/mutants.toml"
         " --profile test --test-tool nextest --jobs 1"
     )
-    assert Path(output).parent == Path(caught.context().logs)
+    assert Path(output).parent == caught.context().logs
     assert FrozenList(caught.proptests()) == (("32", "1", "cc", "1"),)
     missed_run = replace(caught, outcomes=outcomes("MissedMutant"), mutation=2)
     assert missed_run.ran("mutation") == Verdict(

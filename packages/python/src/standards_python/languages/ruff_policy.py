@@ -7,7 +7,7 @@ lazy from ast import Module, expr
 lazy from collections.abc import Iterable, Iterator
 
 from checks.base.modules import ModuleName, module_name
-from checks.languages.judging import texts
+from checks.languages.judging import readable_texts
 from librarian.shell.infrastructure.python_sources import MissingTypeStubsError
 from std.collections import (
     FrozenList,
@@ -80,21 +80,22 @@ class RuffSource:
 def project_role(
     context: Context, *, part: Pyproject
 ) -> Result[ProjectRole | None, Malformed]:
-    snapshot = context.snapshot
-    if not isinstance(snapshot, Ok) or snapshot.value.root == context.project:
-        return Ok(part.tools.role)
+    match context.snapshot:
+        case Ok(snapshot) if snapshot.root != context.project:
+            root = snapshot.root
+        case _:
+            return Ok(part.tools.role)
     if part.tools.role is not None:
         return Err(
             Malformed(
                 message=f"{context.project}/{PYPROJECT}: declare tool.standards.role in the project root"
             )
         )
-    loaded = pyproject_loaded(snapshot.value.root)
-    return (
-        Err(loaded.error)
-        if isinstance(loaded, Err)
-        else Ok(loaded.value.tools.role)
-    )
+
+    def role(declared: Pyproject) -> ProjectRole | None:
+        return declared.tools.role
+
+    return pyproject_loaded(root) >> role
 
 
 def banned_api(item: RuffViolation) -> str:
@@ -195,12 +196,11 @@ def pickle_references(
 ) -> OrderedSet[Point]:
     if not positions:
         return FrozenOrderedSet()
-    result = catching(MissingTypeStubsError)(indexed)(
-        tree, path.as_posix(), root=root
-    )
-    if isinstance(result, Err):
-        return FrozenOrderedSet()
-    resolved = result.value
+    match catching(MissingTypeStubsError)(indexed)(tree, path, root=root):
+        case Ok(resolved):
+            pass
+        case _:
+            return FrozenOrderedSet()
     bindings = serializer_bindings(tree)
     subjects = (
         (point, subject)
@@ -289,12 +289,13 @@ def excluded_booleans(
     )
     if not candidates:
         return
-    result = catching(MissingTypeStubsError)(indexed)(
-        source.tree, source.path.as_posix(), root=source.root
-    )
-    if isinstance(result, Err):
-        return
-    kinds = result.value
+    match catching(MissingTypeStubsError)(indexed)(
+        source.tree, source.path, root=source.root
+    ):
+        case Ok(kinds):
+            pass
+        case _:
+            return
     allowed = FrozenOrderedSet(
         ruff_booleans.allowed(
             source.tree, kinds=kinds, file=source.root.absolute() / source.path
@@ -355,20 +356,28 @@ def scoped_findings(
     *,
     policy: ApiPolicy,
     probe: Probe,
-) -> Iterator[RuffViolation]:
-    return policy_findings(
-        found,
-        policy=policy,
-        root=Path(context.project),
-        sources=texts(
+) -> Result[Iterator[RuffViolation], Malformed]:
+    def scoped(
+        sources: OrderedMapping[PurePosixPath, str],
+    ) -> Iterator[RuffViolation]:
+        return policy_findings(
+            found,
+            policy=policy,
+            root=context.project,
+            sources=sources,
+            probe=probe,
+        )
+
+    return (
+        readable_texts(
             context.project,
             paths=(
                 item.path
                 for item in found
                 if candidate(item, role=policy.role, probe=probe)
             ),
-        ),
-        probe=probe,
+        )
+        >> scoped
     )
 
 

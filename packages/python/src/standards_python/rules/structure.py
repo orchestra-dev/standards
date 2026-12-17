@@ -27,6 +27,7 @@ from ast import (
     stmt,
 )
 from dataclasses import replace
+from pathlib import PurePosixPath
 from typing import Final, final
 lazy from collections.abc import Iterable, Iterator
 
@@ -133,10 +134,11 @@ def bindings(
     origin: Source,
 ) -> Iterator[tuple[str, str | None]]:
     for statement in body:
-        if isinstance(statement, ClassDef | FunctionDef | AsyncFunctionDef):
-            yield statement.name, None
-        else:
-            yield from imported(statement, origin=origin)
+        match statement:
+            case ClassDef() | FunctionDef() | AsyncFunctionDef():
+                yield statement.name, None
+            case _:
+                yield from imported(statement, origin=origin)
 
 
 def imports_bound(
@@ -172,8 +174,8 @@ def definitions(
                 pass
 
 
-def parsed(path: str, *, text: str) -> Module:
-    tree = parse(text, filename=path)
+def parsed(path: PurePosixPath, *, text: str) -> Module:
+    tree = parse(text, filename=path.as_posix())
     origin = source(path)
     imports = FrozenOrderedDict(imports_bound(tree.body, origin=origin))
     name = str(origin.module)
@@ -389,8 +391,11 @@ def function_findings(
     symbols: OrderedSet[str],
 ) -> Iterator[Finding]:
     function = definition.node
-    if isinstance(function, ClassDef):
-        return
+    match function:
+        case ClassDef():
+            return
+        case _:
+            pass
     name = definition.name.removeprefix(f"{module.name}.")
     qualifier = ItemName(segments=FrozenList(name.split(".")))
     found = filter(
@@ -421,7 +426,7 @@ def findings(module: Module, *, symbols: OrderedSet[str]) -> Iterator[Finding]:
 
 
 def run(
-    sources: OrderedMapping[str, str], *, exceptions: Exceptions
+    sources: OrderedMapping[PurePosixPath, str], *, exceptions: Exceptions
 ) -> Outcome:
     modules = FrozenOrderedDict(
         (path, parsed(path, text=text)) for path, text in sources.items()

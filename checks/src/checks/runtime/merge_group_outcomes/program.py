@@ -143,12 +143,13 @@ def decoded_payload[T](text: str, schema: type[T], /) -> Result[T, Malformed]:
 
 
 def decode[T](text: str, schema: type[T]) -> T:
-    result = decoded_payload(text, schema)
-    if isinstance(result, Err):
-        raise ResolutionError(
-            message="GitHub returned malformed verification data"
-        )
-    return result.value
+    match decoded_payload(text, schema):
+        case Err():
+            raise ResolutionError(
+                message="GitHub returned malformed verification data"
+            )
+        case found:
+            return found.value
 
 
 def pull_requests(endpoint: str) -> FrozenList[PullRequest]:
@@ -243,12 +244,15 @@ def from_merge_parent(
 
 
 def pushed_number(commit: Revision, *, repository: str) -> int | None:
-    result = associated(repository, sha=commit.sha)
-    if isinstance(result, Err):
-        failure = result.error
-        return from_merge_parent(commit, repository=repository, failure=failure)
-    associated_number = result.value
-    return associated_number or from_merge_parent(commit, repository=repository)
+    match associated(repository, sha=commit.sha):
+        case Err(failure):
+            return from_merge_parent(
+                commit, repository=repository, failure=failure
+            )
+        case found:
+            return found.value or from_merge_parent(
+                commit, repository=repository
+            )
 
 
 def queued_revisions(payload: str) -> Revisions:
@@ -326,10 +330,8 @@ def fallback(failure: Exception) -> None:
 
 
 def main() -> None:
-    result = catching(KeyError, CommandError, ResolutionError)(resolve)()
-    if isinstance(result, Err):
-        failure = result.error
-        fallback(failure)
-        return
-    numbers = result.value
-    write_scope(FrozenList(numbers))
+    match catching(KeyError, CommandError, ResolutionError)(resolve)():
+        case Err(failure):
+            fallback(failure)
+        case found:
+            write_scope(FrozenList(found.value))

@@ -34,8 +34,8 @@ class Empty(TypedDict):
 
 def test_a_typed_dict_field_named_by_a_string_is_keyed() -> None:
     sources = FrozenOrderedDict.of({
-        "a.py": RECORD,
-        "b.py": 'value = record.get("read")\n',
+        PurePosixPath("a.py"): RECORD,
+        PurePosixPath("b.py"): 'value = record.get("read")\n',
     })
     assert FrozenList(keyed(sources)) == (
         KeyedField(path=PurePosixPath("a.py"), line=6, name="read"),
@@ -43,11 +43,13 @@ def test_a_typed_dict_field_named_by_a_string_is_keyed() -> None:
 
 
 def test_a_field_of_a_qualified_typed_dict_is_keyed() -> None:
-    sources = FrozenOrderedDict.of({"a.py": RECORD + 'key = "named"\n'})
+    sources = FrozenOrderedDict.of({
+        PurePosixPath("a.py"): RECORD + 'key = "named"\n'
+    })
     assert FrozenList(keyed(sources)) == (
         KeyedField(path=PurePosixPath("a.py"), line=11, name="named"),
     )
 
 
 def test_a_field_named_nowhere_is_not_keyed() -> None:
-    assert not keyed(FrozenOrderedDict.of({"a.py": RECORD}))
+    assert not keyed(FrozenOrderedDict.of({PurePosixPath("a.py"): RECORD}))

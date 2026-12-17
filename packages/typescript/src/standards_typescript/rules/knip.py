@@ -21,6 +21,7 @@ from checks.base.globs import Glob, InvalidGlob
 from checks.base.guidance import Guided, Topic
 from checks.base.package_json import (
     MANIFEST,
+    MANIFEST_PATH,
     PACKAGE_MANIFEST,
     PackageManifest,
     load_package_json,
@@ -57,7 +58,10 @@ from standards_typescript.rules.config import ConfigPurpose
 from standards_typescript.rules.config_data import json_table
 from standards_typescript.rules.jsonc import json_source
 
-CONFIGS: Final = FrozenList(("knip.json", "knip.jsonc"))
+CONFIGS: Final = FrozenList((
+    PurePosixPath("knip.json"),
+    PurePosixPath("knip.jsonc"),
+))
 GUIDANCE: Final = FrozenOrderedDict.of({
     RuleId(UNUSED): Guided(
         note=(
@@ -67,7 +71,7 @@ GUIDANCE: Final = FrozenOrderedDict.of({
         topic=Topic.MODULES,
     ),
 })
-FILES: Final = FrozenList((*CONFIGS, MANIFEST))
+FILES: Final = FrozenList((*CONFIGS, MANIFEST_PATH))
 ROOT: Final = "."
 CACHE: Final = "node_modules/.cache/standards"
 type KnipMode = Literal["production", "tests"]
@@ -122,7 +126,7 @@ KNIP_FIELDS: Final[Schema[KnipFields]] = Schema(name="KnipFields")
 
 
 def config_wanted(
-    texts: OrderedMapping[str, str],
+    texts: OrderedMapping[PurePosixPath, str],
     *,
     records: Records,
 ) -> FrozenList[Wanted]:
@@ -148,20 +152,22 @@ def table_wanted(table: Wanted, *, records: Records) -> FrozenList[Wanted]:
 
 
 def wanted(
-    texts: OrderedMapping[str, str], *, records: Records
+    texts: OrderedMapping[PurePosixPath, str], *, records: Records
 ) -> FrozenList[Wanted]:
     return config_wanted(texts, records=records) + FrozenList(
         sought(
             PACKAGE_MANIFEST,
-            texts.get(MANIFEST),
+            texts.get(MANIFEST_PATH),
         )
     )
 
 
-def configured_text(texts: OrderedMapping[str, str]) -> tuple[str, str] | None:
+def configured_text(
+    texts: OrderedMapping[PurePosixPath, str],
+) -> tuple[PurePosixPath, str] | None:
     return next(
         (
-            (path, json_source(source) if path.endswith(".jsonc") else source)
+            (path, json_source(source) if path.suffix == ".jsonc" else source)
             for path in CONFIGS
             if (source := texts.get(path)) is not None
         ),
@@ -170,7 +176,7 @@ def configured_text(texts: OrderedMapping[str, str]) -> tuple[str, str] | None:
 
 
 def config_of(
-    texts: OrderedMapping[str, str],
+    texts: OrderedMapping[PurePosixPath, str],
     *,
     records: Records,
 ) -> Result[Config, Malformed]:
@@ -178,7 +184,7 @@ def config_of(
         case None:
             return Ok(
                 Config(
-                    path=PurePosixPath(next(iter(CONFIGS))),
+                    path=next(iter(CONFIGS)),
                     table=FrozenOrderedDict(),
                     fields=KnipFields(),
                 ),
@@ -188,25 +194,35 @@ def config_of(
 
 
 def config_at(
-    path: str,
+    path: PurePosixPath,
     *,
     source: str,
     records: Records,
 ) -> Result[Config, Malformed]:
-    raw = decoded(records, schema=JSON_TABLE, source=source, origin=path)
-    if isinstance(raw, Err):
-        return Err(raw.error)
-    fields = decoded(
-        records,
-        schema=KNIP_FIELDS,
-        source=dumps(raw.value, default=dict),
-        origin=path,
+    raw = decoded(
+        records, schema=JSON_TABLE, source=source, origin=path.as_posix()
     )
-    if isinstance(fields, Err):
-        return Err(fields.error)
-    return Ok(
-        Config(path=PurePosixPath(path), table=raw.value, fields=fields.value),
-    )
+    match raw:
+        case Err(error):
+            return Err(error)
+        case _:
+            fields = decoded(
+                records,
+                schema=KNIP_FIELDS,
+                source=dumps(raw.value, default=dict),
+                origin=path.as_posix(),
+            )
+    match fields:
+        case Err(error):
+            return Err(error)
+        case _:
+            return Ok(
+                Config(
+                    path=path,
+                    table=raw.value,
+                    fields=fields.value,
+                ),
+            )
 
 
 def patterns(value: str | Iterable[str]) -> FrozenList[str]:
@@ -323,15 +339,17 @@ def excepted(exceptions: Exceptions) -> Iterator[str]:
     )
 
 
-def workspace_of(path: str) -> str:
-    return str(PurePosixPath(path).parent)
+def workspace_of(path: PurePosixPath) -> PurePosixPath:
+    return path.parent
 
 
-def manifests(exceptions: Exceptions) -> OrderedMapping[str, str]:
+def manifests(
+    exceptions: Exceptions,
+) -> OrderedMapping[PurePosixPath, PurePosixPath]:
     return FrozenOrderedDict(
-        (workspace_of(str(entry.path)), str(entry.path))
+        (workspace_of(path), path)
         for entry in unused_by_name(exceptions.entries)
-        if PurePosixPath(str(entry.path)).name == MANIFEST
+        if (path := PurePosixPath(str(entry.path))).name == MANIFEST
     )
 
 
@@ -341,7 +359,7 @@ def ignored_names(entry: ExceptionEntry, *, key: str) -> FrozenList[str]:
 
 def named_items(
     exceptions: Exceptions,
-) -> OrderedMapping[str, FrozenOrderedDict[str, FrozenList[str]]]:
+) -> OrderedMapping[PurePosixPath, FrozenOrderedDict[str, FrozenList[str]]]:
     return FrozenOrderedDict(
         (
             workspace,
@@ -352,7 +370,8 @@ def named_items(
                         FrozenOrderedSet(
                             name
                             for entry in unused_by_name(exceptions.entries)
-                            if workspace_of(str(entry.path)) == workspace
+                            if workspace_of(PurePosixPath(str(entry.path)))
+                            == workspace
                             for name in ignored_names(entry, key=key)
                         ),
                     ),
@@ -371,10 +390,11 @@ def depth(pattern: str) -> int:
 def covering(
     workspaces: OrderedMapping[str, json.Value],
     *,
-    workspace: str,
+    workspace: PurePosixPath,
 ) -> OrderedMapping[str, json.Value]:
-    if workspace in workspaces:
-        return json_table(workspaces.get(workspace))
+    exact = workspace.as_posix()
+    if exact in workspaces:
+        return json_table(workspaces.get(exact))
     keys = sorted(
         (key for key in workspaces if matches(workspace, glob=key)),
         key=depth,
@@ -388,12 +408,14 @@ def covering(
 def with_names(
     workspaces: OrderedMapping[str, json.Value],
     *,
-    items: OrderedMapping[str, FrozenOrderedDict[str, FrozenList[str]]],
+    items: OrderedMapping[
+        PurePosixPath, FrozenOrderedDict[str, FrozenList[str]]
+    ],
 ) -> FrozenOrderedDict[str, json.Value]:
     return FrozenOrderedDict.of({
         **workspaces,
         **{
-            workspace: FrozenOrderedDict.of({
+            workspace.as_posix(): FrozenOrderedDict.of({
                 **covering(workspaces, workspace=workspace),
                 **{key: FrozenList(names) for key, names in ignores.items()},
             })
@@ -414,15 +436,16 @@ def ignored(
 
 
 def tests_config(
-    texts: OrderedMapping[str, str],
+    texts: OrderedMapping[PurePosixPath, str],
     *,
     exceptions: Exceptions,
     records: Records,
 ) -> Result[FrozenOrderedDict[str, json.Value], Malformed]:
-    found = config_of(texts, records=records)
-    if isinstance(found, Err):
-        return Err(found.error)
-    config = ignored(found.value, exceptions=exceptions)
+    match found := config_of(texts, records=records):
+        case Err(error):
+            return Err(error)
+        case _:
+            config = ignored(found.value, exceptions=exceptions)
     items = named_items(exceptions)
     if not items:
         return Ok(config)
@@ -484,20 +507,28 @@ def declared_entries(
 
 
 def production_config(
-    texts: OrderedMapping[str, str],
+    texts: OrderedMapping[PurePosixPath, str],
     *,
     exceptions: Exceptions,
     records: Records,
 ) -> Result[FrozenOrderedDict[str, json.Value], Malformed]:
     found = config_of(texts, records=records)
-    if isinstance(found, Err):
-        return Err(found.error)
-    manifest = load_package_json(
-        recorded(records, schema=PACKAGE_MANIFEST, source=texts.get(MANIFEST)),
-    )
-    if isinstance(manifest, Err):
-        return Err(manifest.error)
-    config = found.value
+    match found:
+        case Err(error):
+            return Err(error)
+        case _:
+            manifest = load_package_json(
+                recorded(
+                    records,
+                    schema=PACKAGE_MANIFEST,
+                    source=texts.get(MANIFEST_PATH),
+                ),
+            )
+    match manifest:
+        case Err(error):
+            return Err(error)
+        case _:
+            config = found.value
     return Ok(
         FrozenOrderedDict.of({
             **{
@@ -525,7 +556,7 @@ def production_config(
 class Configure(Protocol):
     @staticmethod
     def __call__(
-        texts: OrderedMapping[str, str],
+        texts: OrderedMapping[PurePosixPath, str],
         /,
         *,
         exceptions: Exceptions,
@@ -557,11 +588,13 @@ def configure(mode: KnipMode) -> Configure:
 def with_fallback_stryker(
     config: OrderedMapping[str, json.Value],
     *,
-    paths: OrderedSequence[str],
+    paths: OrderedSequence[PurePosixPath],
 ) -> OrderedMapping[str, json.Value]:
     if not paths:
         return config
-    plugin: json.Value = FrozenOrderedDict.of({"config": FrozenList(paths)})
+    plugin: json.Value = FrozenOrderedDict.of({
+        "config": FrozenList(path.as_posix() for path in paths)
+    })
     if WORKSPACES not in config:
         return FrozenOrderedDict.of({**config, "stryker": plugin})
     workspaces = json_table(config.get(WORKSPACES))
@@ -579,20 +612,20 @@ def with_fallback_stryker(
 @record
 class KnipSetup:
     mode: KnipMode
-    fallbacks: FrozenList[str] = FrozenList()
+    fallbacks: FrozenList[PurePosixPath] = FrozenList()
     purpose: ConfigPurpose = ConfigPurpose.CHECK
 
 
 def run(
     setup: KnipSetup,
     *,
-    texts: OrderedMapping[str, str],
+    texts: OrderedMapping[PurePosixPath, str],
     exceptions: Exceptions,
     records: Records,
 ) -> Result[Outcome, Malformed]:
     purpose = setup.purpose
     written = written_path(setup.mode, purpose=purpose)
-    configured = configure(setup.mode)(
+    match configured := configure(setup.mode)(
         texts,
         exceptions=(
             replace(exceptions, entries=FrozenList())
@@ -600,10 +633,13 @@ def run(
             else exceptions
         ),
         records=records,
-    )
-    if isinstance(configured, Err):
-        return Err(configured.error)
-    config = with_fallback_stryker(configured.value, paths=setup.fallbacks)
+    ):
+        case Err(error):
+            return Err(error)
+        case _:
+            config = with_fallback_stryker(
+                configured.value, paths=setup.fallbacks
+            )
     return Ok(
         Outcome(
             lines=FrozenList((written,)),
@@ -645,18 +681,25 @@ def stale(
     *,
     exceptions: Exceptions,
 ) -> Result[Outcome, Malformed]:
-    if isinstance(hints, Err):
-        return Err(hints.error)
-    paths = manifests(exceptions)
-    issues = FrozenList(
-        Issue(
-            location=f"{EXCEPTIONS} ({paths.get(hint.workspace, hint.workspace)})",
+    match hints:
+        case Err(error):
+            return Err(error)
+        case _:
+            paths = manifests(exceptions)
+
+    def issue(hint: IgnoredHint) -> Issue:
+        workspace = PurePosixPath(hint.workspace)
+        located = paths.get(workspace, workspace)
+        return Issue(
+            location=f"{EXCEPTIONS} ({located})",
             message=(
                 f"unused name `{hint.name}` matches no finding; fix: remove it"
                 f" from `{hint.listed_in}`"
             ),
-            entry=paths.get(hint.workspace, hint.workspace),
+            entry=located.as_posix(),
         )
-        for hint in FrozenOrderedSet(ignored_hints(hints.value))
+
+    issues = FrozenList(
+        map(issue, FrozenOrderedSet(ignored_hints(hints.value)))
     )
     return Ok(reported((), stale=issues) if issues else Outcome())

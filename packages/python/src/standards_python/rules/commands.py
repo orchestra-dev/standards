@@ -1,5 +1,5 @@
 from enum import Enum, auto
-from pathlib import PurePosixPath
+from pathlib import PurePath
 from typing import Final
 lazy from collections.abc import Iterable
 
@@ -18,8 +18,8 @@ IMPORTS: Final = (
     "lint_imports_command()"
 )
 UV_RUN: Final = FrozenList(("uv", "run", "--frozen", "-q"))
-MUTMUT_RUNNER: Final = str(
-    PurePosixPath(__file__).parent.parent / "languages" / "mutmut_runner.py",
+MUTMUT_RUNNER: Final = (
+    PurePath(__file__).parent.parent / "languages" / "mutmut_runner.py"
 )
 
 PYTEST_RUN: Final = FrozenList((
@@ -71,7 +71,7 @@ def mutmut_run(
     return FrozenList((
         *UV_RUN,
         "python",
-        MUTMUT_RUNNER,
+        str(MUTMUT_RUNNER),
         *(("--plugin", plugin) if plugin is not None else ()),
         *(("--coverage", coverage) if coverage is not None else ()),
         *unmutated,

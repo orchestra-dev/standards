@@ -1,4 +1,5 @@
 from functools import partial
+from pathlib import PurePosixPath
 from typing import Final
 lazy from collections.abc import Callable
 
@@ -57,6 +58,9 @@ def documented(case: Case, project: Project) -> Outcome:
 
 def cored(case: Case, project: Project) -> Outcome:
     metadata = read_metadata(text(case, METADATA_JSON))
+    sources = FrozenOrderedDict(
+        (PurePosixPath(path), source) for path, source in project.items()
+    )
     return ok(
         core_crates.run(
             core_run(
@@ -65,8 +69,8 @@ def cored(case: Case, project: Project) -> Outcome:
                 completed=RunCompletion.COMPLETE,
             ),
             found=core_crates.libraries(metadata),
-            files=FrozenList(project),
-            sources=project,
+            files=FrozenList(sources),
+            sources=sources,
             exceptions=excepted(project),
         ),
     )
@@ -83,7 +87,7 @@ def policed(_: Case, project: Project) -> Outcome:
 
 def linted(case: Case, _: Project) -> Outcome:
     findings = clippy_findings(
-        ROOT,
+        PurePosixPath(ROOT),
         messages=compiler_messages(text(case, LINT)),
     )
     return Outcome(status=int(bool(findings)), findings=findings)
@@ -110,8 +114,11 @@ def unused(case: Case, project: Project) -> Outcome:
         records=staged(partial(public_wanted, (source,))),
     )
     documents = ok(scip.index(bytes.fromhex(text(case, INDEX))))
+    texts = FrozenOrderedDict(
+        (PurePosixPath(path), source) for path, source in project.items()
+    )
     return unused_public.run(
-        unused_public.workspace(documents, roots=roots, texts=project),
+        unused_public.workspace(documents, roots=roots, texts=texts),
         libraries=ok(
             unused_public.rooted_libraries(
                 FrozenList((("core", ok(items)),)), roots=roots
@@ -128,8 +135,10 @@ def scanned(case: Case, project: Project) -> Outcome:
         ast_grep.run(
             ast_grep.Scanned(
                 report=report,
-                files=posix_paths(
-                    path for path in project if RUST_CODE.side(path)
+                files=FrozenList(
+                    path
+                    for path in posix_paths(project)
+                    if RUST_CODE.side(path)
                 ),
             ),
             exceptions=excepted(project),

@@ -150,9 +150,11 @@ def symbol(descriptors: str) -> str:
 
 
 def scip(*uses: str) -> str:
-    defined = document(LIBRARY, occurrence(2, 7, symbol(TALLY), 1))
+    defined = document(
+        PurePosixPath(LIBRARY), occurrence(2, 7, symbol(TALLY), 1)
+    )
     used = document(
-        APP,
+        PurePosixPath(APP),
         *(occurrence(1, 10, symbol(descriptors)) for descriptors in uses),
     )
     return (sized(2, defined) + sized(2, used)).hex()

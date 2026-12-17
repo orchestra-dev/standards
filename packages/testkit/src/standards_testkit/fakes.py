@@ -1,6 +1,5 @@
 from typing import Final, NamedTuple, final
 lazy from collections.abc import Iterable, Iterator
-lazy from pathlib import PurePath
 
 from checks.base.values import ScopeName
 from checks.plan.declaration import Check, Command
@@ -77,7 +76,3 @@ def edited(argv: Iterable[str]) -> Iterator[str]:
 
 def chosen(selection: Selection | None) -> Selection:
     return selection or Selection()
-
-
-def path_of(path: PurePath | str | None) -> str:
-    return str(path or "")

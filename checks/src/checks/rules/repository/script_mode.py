@@ -26,10 +26,10 @@ lazy from checks.base.values import Outcome
 @record
 class Modes:
     index: FrozenList[File]
-    scripts: FrozenOrderedSet[str]
+    scripts: FrozenOrderedSet[PurePosixPath]
     worktree: FrozenList[File]
-    worktree_scripts: FrozenOrderedSet[str]
-    shebangs: FrozenOrderedDict[str, str]
+    worktree_scripts: FrozenOrderedSet[PurePosixPath]
+    shebangs: FrozenOrderedDict[PurePosixPath, str]
 
 
 SHELL_SUFFIXES: Final = FrozenOrderedSet((
@@ -53,24 +53,27 @@ SHELLS: Final = FrozenOrderedSet((
 def violations(
     files: Iterable[File],
     *,
-    scripts: OrderedSet[str],
-) -> OrderedSet[str]:
+    scripts: OrderedSet[PurePosixPath],
+) -> OrderedSet[PurePosixPath]:
     return FrozenOrderedSet(
-        file.path.as_posix()
+        file.path
         for file in files
-        if file.mode == "100644" and file.path.as_posix() in scripts
+        if file.mode == "100644" and file.path in scripts
     )
 
 
 def advice(
-    path: str, *, staged: OrderedSet[str], unstaged: OrderedSet[str]
+    path: PurePosixPath,
+    *,
+    staged: OrderedSet[PurePosixPath],
+    unstaged: OrderedSet[PurePosixPath],
 ) -> str:
     commands = (
         ("chmod +x", path in unstaged),
         ("git update-index --chmod=+x", path in staged),
     )
     fix = " and ".join(
-        f"`{command} -- {quote(path)}`"
+        f"`{command} -- {quote(path.as_posix())}`"
         for command, needed in commands
         if needed
     )
@@ -90,16 +93,15 @@ def runs_in_shell(shebang: str) -> bool:
 def shell_scripts(
     files: Iterable[File],
     *,
-    shebangs: OrderedMapping[str, str],
-) -> OrderedSet[str]:
+    shebangs: OrderedMapping[PurePosixPath, str],
+) -> OrderedSet[PurePosixPath]:
     shebanged = FrozenOrderedSet(
         path for path, shebang in shebangs.items() if runs_in_shell(shebang)
     )
     return FrozenOrderedSet(
-        file.path.as_posix()
+        file.path
         for file in files
-        if file.path.suffix in SHELL_SUFFIXES
-        or file.path.as_posix() in shebanged
+        if file.path.suffix in SHELL_SUFFIXES or file.path in shebanged
     )
 
 
@@ -123,13 +125,13 @@ YAML_ADVICE: Final = (
 )
 
 
-def yaml_files(files: Iterable[File]) -> OrderedSet[str]:
+def yaml_files(files: Iterable[File]) -> OrderedSet[PurePosixPath]:
     paths = FrozenList(file.path for file in files)
     configs = FrozenOrderedSet(
         path.parent for path in paths if path.name in ast_grep.CONFIGS
     )
     return FrozenOrderedSet(
-        path.as_posix()
+        path
         for path in paths
         if is_config_yaml(path) and configs.isdisjoint(path.parents)
     )
@@ -145,14 +147,13 @@ def stale(
     exceptions: Exceptions,
     *,
     rule: str,
-    paths: OrderedSet[str],
+    paths: OrderedSet[PurePosixPath],
 ) -> FrozenList[Issue]:
     return FrozenList(
         stale_exceptions(
             exceptions.entries,
             found=FrozenList(
-                Finding(path=PurePosixPath(path), rule=rule, item=UNNAMED)
-                for path in paths
+                Finding(path=path, rule=rule, item=UNNAMED) for path in paths
             ),
             rule=rule,
         )
@@ -162,14 +163,14 @@ def stale(
 @final
 @record
 class Flagged:
-    staged: FrozenOrderedSet[str]
-    unstaged: FrozenOrderedSet[str]
-    shells: FrozenOrderedSet[str]
-    yamls: FrozenOrderedSet[str]
+    staged: FrozenOrderedSet[PurePosixPath]
+    unstaged: FrozenOrderedSet[PurePosixPath]
+    shells: FrozenOrderedSet[PurePosixPath]
+    yamls: FrozenOrderedSet[PurePosixPath]
 
 
 def flagged(modes: Modes) -> Flagged:
-    tracked = FrozenOrderedSet(file.path.as_posix() for file in modes.index)
+    tracked = FrozenOrderedSet(file.path for file in modes.index)
     return Flagged(
         staged=FrozenOrderedSet(violations(modes.index, scripts=modes.scripts)),
         unstaged=violations(modes.worktree, scripts=modes.worktree_scripts)
@@ -195,7 +196,7 @@ def checked(modes: Modes, *, exceptions: Exceptions) -> Outcome:
                         staged=staged,
                         unstaged=unstaged,
                     ),
-                    path=PurePosixPath(path),
+                    path=path,
                 )
                 for path in staged | unstaged
                 if not exceptions.covers(MODE, path=path, item=UNNAMED)
@@ -204,7 +205,7 @@ def checked(modes: Modes, *, exceptions: Exceptions) -> Outcome:
                 values.Finding(
                     rule=SHELL_SCRIPT,
                     message=SHELL_ADVICE,
-                    path=PurePosixPath(path),
+                    path=path,
                 )
                 for path in shells
                 if not exceptions.covers(SHELL_SCRIPT, path=path, item=UNNAMED)
@@ -213,7 +214,7 @@ def checked(modes: Modes, *, exceptions: Exceptions) -> Outcome:
                 values.Finding(
                     rule=YAML_CONFIG,
                     message=YAML_ADVICE,
-                    path=PurePosixPath(path),
+                    path=path,
                 )
                 for path in yamls
                 if not exceptions.covers(YAML_CONFIG, path=path, item=UNNAMED)

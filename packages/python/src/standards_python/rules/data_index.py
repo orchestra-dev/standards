@@ -12,6 +12,7 @@ from ast import (
     ClassDef,
     Constant,
     DictComp,
+    Div,
     For,
     FunctionDef,
     GeneratorExp,
@@ -74,6 +75,22 @@ PATH_TYPES: Final = FrozenOrderedSet((
     "pathlib.PosixPath",
     "pathlib.WindowsPath",
 ))
+PATH_RESULTS: Final = FrozenOrderedSet((
+    "absolute",
+    "cwd",
+    "expanduser",
+    "home",
+    "joinpath",
+    "readlink",
+    "relative_to",
+    "rename",
+    "replace",
+    "resolve",
+    "with_name",
+    "with_segments",
+    "with_stem",
+    "with_suffix",
+))
 MATCH_TYPES: Final = FrozenOrderedSet(("re.Match", "typing.Match"))
 PATTERN_TYPES: Final = FrozenOrderedSet(("re.Pattern", "typing.Pattern"))
 COMPREHENSIONS: Final = (ListComp, SetComp, DictComp, GeneratorExp)
@@ -118,12 +135,14 @@ def regex_annotation(node: expr | None, *, bindings: Bindings) -> str:
 
 
 def path_type(node: expr | None, *, bindings: Bindings) -> bool:
-    if isinstance(node, Constant) and isinstance(node.value, str):
-        return any(
-            reference(annotation, bindings=bindings) in PATH_TYPES
-            for annotation in unquoted(node.value)
-        )
-    return reference(node, bindings=bindings) in PATH_TYPES
+    match node:
+        case Constant(value=str() as text):
+            return any(
+                reference(annotation, bindings=bindings) in PATH_TYPES
+                for annotation in unquoted(text)
+            )
+        case _:
+            return reference(node, bindings=bindings) in PATH_TYPES
 
 
 def typed_binding(node: expr | None, *, bindings: Bindings) -> str:
@@ -134,10 +153,26 @@ def typed_binding(node: expr | None, *, bindings: Bindings) -> str:
     )
 
 
+def path_value(node: expr | None, *, bindings: Bindings) -> bool:
+    match node:
+        case BinOp(left=root, op=Div()) | Attribute(value=root, attr="parent"):
+            return path_value(root, bindings=bindings)
+        case Call(func=Attribute(value=root, attr=method)) if (
+            method in PATH_RESULTS
+        ):
+            return path_value(root, bindings=bindings)
+        case Call(func=constructor):
+            return reference(constructor, bindings=bindings) in PATH_TYPES
+        case _:
+            return reference(node, bindings=bindings) in PATH_TYPES
+
+
 def value_binding(node: expr | None, *, bindings: Bindings) -> str:
-    if isinstance(node, Call) and path_type(node.func, bindings=bindings):
-        return PATH_TYPE
-    return regex_value(node, bindings=bindings)
+    return (
+        PATH_TYPE
+        if path_value(node, bindings=bindings)
+        else regex_value(node, bindings=bindings)
+    )
 
 
 def bound_targets(node: expr, *, value: str) -> Iterator[tuple[str, str]]:
@@ -219,20 +254,35 @@ def assignments(node: AST, *, bindings: Bindings) -> Iterator[tuple[str, str]]:
 def lexical_nodes(node: AST) -> Iterator[AST]:
     for child in iter_child_nodes(node):
         yield child
-        if not isinstance(child, LEXICAL_SCOPES):
-            yield from lexical_nodes(child)
+        match child:
+            case (
+                ClassDef()
+                | FunctionDef()
+                | AsyncFunctionDef()
+                | Lambda()
+                | ListComp()
+                | SetComp()
+                | DictComp()
+                | GeneratorExp()
+            ):
+                pass
+            case _:
+                yield from lexical_nodes(child)
 
 
 type Scope = FrozenOrderedDict[str, str]
 
 
 def type_parameters(node: AST) -> Iterator[tuple[str, str]]:
-    if isinstance(node, ClassDef | FunctionDef | AsyncFunctionDef):
-        yield from (
-            (parameter.name, "")
-            for parameter in node.type_params
-            if isinstance(parameter, TypeVar | ParamSpec | TypeVarTuple)
-        )
+    match node:
+        case ClassDef() | FunctionDef() | AsyncFunctionDef():
+            yield from (
+                (parameter.name, "")
+                for parameter in node.type_params
+                if isinstance(parameter, TypeVar | ParamSpec | TypeVarTuple)
+            )
+        case _:
+            pass
 
 
 def parameter_bindings(
@@ -240,12 +290,15 @@ def parameter_bindings(
     *,
     visible: Bindings,
 ) -> Iterator[tuple[str, str]]:
-    if isinstance(node, FUNCTIONS):
-        yield from (
-            (child.arg, typed_binding(child.annotation, bindings=visible))
-            for child in walk(node.args)
-            if isinstance(child, arg)
-        )
+    match node:
+        case FunctionDef() | AsyncFunctionDef() | Lambda():
+            yield from (
+                (child.arg, typed_binding(child.annotation, bindings=visible))
+                for child in walk(node.args)
+                if isinstance(child, arg)
+            )
+        case _:
+            pass
 
 
 def bound(scope: tuple[Scope, Scope], child: AST) -> tuple[Scope, Scope]:
@@ -291,14 +344,20 @@ def runtime_nodes(
         if isinstance(node, (Module, *LEXICAL_SCOPES))
         else bindings
     )
-    if (
-        isinstance(node, Subscript)
-        and node not in annotations
-        and not isinstance(node.slice, Slice)
-        and type_application(node, kinds=kinds) is None
-        and regex_value(node.value, bindings=scoped) != "match"
-    ):
-        yield node
+    match node:
+        case Subscript() if node not in annotations:
+            match node.slice:
+                case Slice():
+                    pass
+                case _ if (
+                    type_application(node, kinds=kinds) is None
+                    and regex_value(node.value, bindings=scoped) != "match"
+                ):
+                    yield node
+                case _:
+                    pass
+        case _:
+            pass
     for child in iter_child_nodes(node):
         yield from runtime_nodes(
             child,

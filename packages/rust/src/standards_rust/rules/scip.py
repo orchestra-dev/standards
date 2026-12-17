@@ -7,7 +7,7 @@ lazy from collections.abc import Iterator
 
 from std.collections import FrozenList, FrozenOrderedDict
 from std.record import record
-from std.result import Err, Ok, Result, collected
+from std.result import Err, Ok, Result, Steps, collected, do
 from std.schema import Malformed
 
 DOCUMENTS: Final = 2
@@ -106,23 +106,19 @@ def sized(data: bytes, *, at: int, wire: int) -> Parsed[tuple[int, int]]:
             return Ok((width, at))
 
 
+@do
 def payload(
     data: bytes,
     *,
     number: int,
     wire: int,
     at: int,
-) -> Parsed[tuple[Field, int]]:
+) -> Steps[tuple[Field, int], Malformed]:
     if wire == VARINT:
-        step = varint(data, start=at)
-        if isinstance(step, Err):
-            return Err(step.error)
-        value, end = step.value
-        return Ok((Field(number=number, wire=wire, value=value), end))
-    step = sized(data, at=at, wire=wire)
-    if isinstance(step, Err):
-        return Err(step.error)
-    return spanned(data, number=number, wire=wire, step=step.value)
+        value, end = yield from varint(data, start=at)
+        return (Field(number=number, wire=wire, value=value), end)
+    step = yield from sized(data, at=at, wire=wire)
+    return (yield from spanned(data, number=number, wire=wire, step=step))
 
 
 def spanned(
@@ -139,12 +135,10 @@ def spanned(
     return Ok((found, at + size))
 
 
-def field_at(data: bytes, *, start: int) -> Parsed[tuple[Field, int]]:
-    step = varint(data, start=start)
-    if isinstance(step, Err):
-        return Err(step.error)
-    key, at = step.value
-    return payload(data, number=key >> 3, wire=key & 7, at=at)
+@do
+def field_at(data: bytes, *, start: int) -> Steps[tuple[Field, int], Malformed]:
+    key, at = yield from varint(data, start=start)
+    return (yield from payload(data, number=key >> 3, wire=key & 7, at=at))
 
 
 def steps[T](data: bytes, *, read: Reader[T]) -> Iterator[Parsed[T]]:
@@ -172,65 +166,55 @@ def positions(found: Field) -> Parsed[FrozenList[int]]:
     return collected(steps(found.data, read=varint))
 
 
-def occurrence(data: bytes) -> Parsed[Occurrence]:
-    found = fields(data)
-    if isinstance(found, Err):
-        return Err(found.error)
-    parts = found.value
-    spans = collected(positions(part) for part in parts if part.number == RANGE)
-    if isinstance(spans, Err):
-        return Err(spans.error)
+@do
+def occurrence(data: bytes) -> Steps[Occurrence, Malformed]:
+    parts = yield from fields(data)
+    spans = yield from collected(
+        positions(part) for part in parts if part.number == RANGE
+    )
     line, column, *_ = (
-        *(position for span in spans.value for position in span),
+        *(position for span in spans for position in span),
         0,
         0,
     )
-    return Ok(
-        Occurrence(
-            line=line,
-            column=column,
-            symbol=next(
-                (part.data.decode() for part in parts if part.number == SYMBOL),
-                "",
-            ),
-            roles=next(
-                (part.value for part in parts if part.number == ROLES),
-                0,
-            ),
+    return Occurrence(
+        line=line,
+        column=column,
+        symbol=next(
+            (part.data.decode() for part in parts if part.number == SYMBOL),
+            "",
+        ),
+        roles=next(
+            (part.value for part in parts if part.number == ROLES),
+            0,
         ),
     )
 
 
-def document(data: bytes) -> Parsed[Document]:
-    found = fields(data)
-    if isinstance(found, Err):
-        return Err(found.error)
-    occurrences = collected(
+@do
+def document(data: bytes) -> Steps[Document, Malformed]:
+    found = yield from fields(data)
+    occurrences = yield from collected(
         occurrence(part.data)
-        for part in found.value
+        for part in found
         if part.number == OCCURRENCES and part.wire == LENGTH
     )
-    if isinstance(occurrences, Err):
-        return Err(occurrences.error)
     path = next(
-        (
-            part.data.decode()
-            for part in found.value
-            if part.number == RELATIVE_PATH
-        ),
+        (part.data.decode() for part in found if part.number == RELATIVE_PATH),
         "",
     )
-    return Ok(Document(path=PurePosixPath(path), occurrences=occurrences.value))
+    return Document(path=PurePosixPath(path), occurrences=occurrences)
 
 
-def index(data: bytes) -> Parsed[FrozenList[Document]]:
-    found = fields(data)
-    if isinstance(found, Err):
-        return Err(found.error)
-    return collected(
-        document(part.data)
-        for part in found.value
-        if part.number == DOCUMENTS and part.wire == LENGTH
+@do
+def index(data: bytes) -> Steps[FrozenList[Document], Malformed]:
+    found = yield from fields(data)
+    return (
+        yield from collected(
+            document(part.data)
+            for part in found
+            if part.number == DOCUMENTS and part.wire == LENGTH
+        )
     )
 
 

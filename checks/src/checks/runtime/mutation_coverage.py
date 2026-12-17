@@ -70,17 +70,21 @@ def priority(
     keys: Keys,
     recording: Recording | None,
 ) -> int:
-    if isinstance(subject, TestCase) and any(
-        edge.dst == symbol
-        for edge in of_kinds(
-            FrozenList(keys.session.graph.uses.get(subject.test.id, ())),
-            kinds=FrozenList((EdgeKind.CALL,)),
-        )
-    ):
-        return 0
-    return (
-        1 if recorded_hit(symbol, subject=subject, recording=recording) else 2
-    )
+    match subject:
+        case TestCase() if any(
+            edge.dst == symbol
+            for edge in of_kinds(
+                FrozenList(keys.session.graph.uses.get(subject.test.id, ())),
+                kinds=FrozenList((EdgeKind.CALL,)),
+            )
+        ):
+            return 0
+        case _:
+            return (
+                1
+                if recorded_hit(symbol, subject=subject, recording=recording)
+                else 2
+            )
 
 
 def candidate_coverage(

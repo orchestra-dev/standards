@@ -1,0 +1,57 @@
+id: path-composition
+valid:
+  - "target = root / 'config' / name"
+  - "target = Path(root_text) / name"
+  - "target = Path(*segments)"
+  - "target = PurePosixPath(*inside)"
+  - "target = pathlib.PureWindowsPath(*segments,)"
+  - "target = Path(*path.parts[depth:])"
+  - "target = other.joinpaths(left, right)"
+  - "root = Path(text)"
+  - "root = Path()"
+  - "root = pathlib.PureWindowsPath(text,)"
+  - "root = Path(convert(left, right))"
+  - |
+    root = Path(
+        # user-supplied directory
+        text,
+    )
+  - "target = other.Path(root, name)"
+  - "target = config.new_path(root, name)"
+  - |
+    from other import Builder as Disk
+    target = Disk(root, name)
+  - |
+    import another_module as disk
+    target = disk.Path(root, name)
+  - |
+    from matplotlib.path import Path
+    target = Path(vertices, codes)
+  - |
+    from graph import Edge as Path
+    target = Path(start, end)
+invalid:
+  - "target = Path(root, 'config', name)"
+  - "target = pathlib.Path(root, name)"
+  - "target = PurePath(root, name)"
+  - "target = PurePosixPath(root, name)"
+  - "target = pathlib.PureWindowsPath(root, drive)"
+  - "target = PosixPath(root, name)"
+  - "target = WindowsPath(root, name)"
+  - "target = Path(root, *segments)"
+  - "target = Path(*segments, name)"
+  - "target = root.joinpath(name)"
+  - "target = root.joinpath(*segments)"
+  - "target = PurePosixPath().joinpath(*inside)"
+  - |
+    target = Path(
+        root,
+        # relative path under root
+        name,
+    )
+  - |
+    from pathlib import PureWindowsPath as WinPath
+    target = WinPath(root, name)
+  - |
+    import pathlib as disk
+    target = disk.Path(root, name)

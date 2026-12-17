@@ -1,6 +1,11 @@
 id: double-guard-same-value
 valid:
   - |
+    def require_text(value: str) -> str:
+        if not value:
+            raise ValueError
+        return value
+  - |
     def f(x, y):
         if not isinstance(x, str):
             raise TypeError

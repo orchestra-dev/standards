@@ -1,5 +1,5 @@
 from functools import partial
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import Final
 lazy from collections.abc import Iterable
 
@@ -22,9 +22,13 @@ UNORDERED: Final = "promises no order; fix: use OrderedSet or OrderedCollection 
 HASHED: Final = "iterates in hash order, which changes per process; fix: use FrozenOrderedSet"
 
 
-def checked(paths: Iterable[str], texts: OrderedMapping[str, str]) -> Outcome:
+def checked(
+    paths: Iterable[PurePosixPath], texts: OrderedMapping[str, str]
+) -> Outcome:
     return run(
-        FrozenOrderedDict((path, texts.get(path, "")) for path in paths),
+        FrozenOrderedDict(
+            (path, texts.get(path.as_posix(), "")) for path in paths
+        ),
         exceptions=load(texts.get("exceptions.toml")),
         index=partial(indexed, root=Path.cwd()),
     )
@@ -41,7 +45,7 @@ def findings(
             else EMPTY_MAPPING
         ),
     })
-    outcome = checked(("m.py",), texts)
+    outcome = checked((PurePosixPath("m.py"),), texts)
     assert_lines_name_the_fix(
         FrozenList(
             line for line in outcome.lines[:-1] if line.startswith("m.py:")
@@ -51,7 +55,9 @@ def findings(
 
 
 def test_clean_file() -> None:
-    outcome = checked(("m.py",), FrozenOrderedDict.of({"m.py": "x = (1, 2)\n"}))
+    outcome = checked(
+        (PurePosixPath("m.py"),), FrozenOrderedDict.of({"m.py": "x = (1, 2)\n"})
+    )
     assert FrozenList(outcome.lines) == ("All checks passed",)
     assert outcome.status == 0
 
@@ -190,7 +196,7 @@ def test_findings_outside_any_exception_are_reported(
 
 def test_summary_counts_every_file() -> None:
     texts = FrozenOrderedDict.of({"a.py": "x = {1}\n", "b.py": "y = set()\n"})
-    outcome = checked(("a.py", "b.py"), texts)
+    outcome = checked((PurePosixPath("a.py"), PurePosixPath("b.py")), texts)
     assert FrozenList(outcome.lines) == (
         f"a.py:1:5: IMM004 a set literal {HASHED}",
         f"b.py:1:5: IMM004 `set()` {HASHED}",
@@ -215,7 +221,10 @@ def test_a_call_in_an_annotation_is_reported_once() -> None:
 
 def test_syntax_errors_name_the_file() -> None:
     with pytest.raises(SyntaxError) as error:
-        _ = checked(("bad.py",), FrozenOrderedDict.of({"bad.py": "def (:\n"}))
+        _ = checked(
+            (PurePosixPath("bad.py"),),
+            FrozenOrderedDict.of({"bad.py": "def (:\n"}),
+        )
     assert error.value.filename == "bad.py"
 
 
@@ -224,7 +233,7 @@ def test_exception_globs_may_contain_colons() -> None:
         "c:x/m.py": "x = {1}\n",
         "exceptions.toml": entry("c:x/*.py", rule="IMM004"),
     })
-    outcome = checked(("c:x/m.py",), texts)
+    outcome = checked((PurePosixPath("c:x/m.py"),), texts)
     assert FrozenList(outcome.lines) == ("All checks passed",)
 
 
@@ -299,7 +308,7 @@ def test_project_bindings_decide_subscript_kind(tmp_path: Path) -> None:
     )
     outcome = run(
         FrozenOrderedDict.of({
-            "m.py": (
+            PurePosixPath("m.py"): (
                 "from handlers import HANDLERS, KEY, box, callbacks\n"
                 "value = box[None]()\n"
                 "one = callbacks['start']()\n"

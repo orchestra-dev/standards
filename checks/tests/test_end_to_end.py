@@ -18,8 +18,8 @@ from checks.plan.end_to_end import (
 )
 from checks.runtime.schemas import decode_checks
 
-SUITE: Final = "tests/test_cli.py"
-FILES: Final = FrozenOrderedSet[str]((SUITE, "tests/test_rules.py"))
+SUITE: Final = PurePosixPath("tests/test_cli.py")
+FILES: Final = FrozenOrderedSet[str]((SUITE.as_posix(), "tests/test_rules.py"))
 
 
 def loaded(text: str) -> EndToEnd:
@@ -28,9 +28,11 @@ def loaded(text: str) -> EndToEnd:
     return found
 
 
-def run(path: str, *, line: int, rule: str = STARTS_OWN_PROGRAM) -> Match:
+def run(
+    path: PurePosixPath, *, line: int, rule: str = STARTS_OWN_PROGRAM
+) -> Match:
     return Match(
-        path=PurePosixPath(path),
+        path=path,
         line=line,
         column=4,
         rule=rule,
@@ -39,11 +41,11 @@ def run(path: str, *, line: int, rule: str = STARTS_OWN_PROGRAM) -> Match:
     )
 
 
-def runs(count: int, *, path: str = SUITE) -> Iterator[Match]:
+def runs(count: int, *, path: PurePosixPath = SUITE) -> Iterator[Match]:
     return (run(path, line=line) for line in range(1, count + 1))
 
 
-SUITES: Final = FrozenList((EndToEndSuite(path=PurePosixPath(SUITE)),))
+SUITES: Final = FrozenList((EndToEndSuite(path=SUITE),))
 
 
 def test_a_suite_names_one_test_file_of_the_project() -> None:
@@ -97,7 +99,7 @@ def test_a_suite_past_the_cap_is_reported_once_naming_it() -> None:
 
 def test_runs_outside_a_suite_and_other_rules_are_kept() -> None:
     other = run(SUITE, line=3, rule="assert-meaningful")
-    outside = FrozenList(runs(1, path="tests/test_rules.py"))
+    outside = FrozenList(runs(1, path=PurePosixPath("tests/test_rules.py")))
     assert started(FrozenList((*outside, other)), suites=SUITES) == (
         *outside,
         other,

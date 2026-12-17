@@ -38,8 +38,8 @@ lazy from standards_python.rules.pyproject import ProjectRole
 @record
 class RuleScope:
     role: ProjectRole | None = None
-    shell: FrozenOrderedSet[str] = FrozenOrderedSet[str]()
-    unchecked: FrozenList[str] = FrozenList[str]()
+    shell: FrozenOrderedSet[PurePosixPath] = FrozenOrderedSet[PurePosixPath]()
+    unchecked: FrozenList[PurePosixPath] = FrozenList[PurePosixPath]()
 
 
 FULL_PROJECT: Final = RuleScope()
@@ -57,8 +57,8 @@ def finding(match: ast_grep.Match) -> Finding:
 
 
 def io_findings(
-    sources: OrderedMapping[str, str], *, scope: RuleScope
-) -> Iterator[tuple[str, Finding]]:
+    sources: OrderedMapping[PurePosixPath, str], *, scope: RuleScope
+) -> Iterator[tuple[PurePosixPath, Finding]]:
     if scope.role != "runtime":
         yield from (
             (path, finding)
@@ -71,7 +71,7 @@ def io_findings(
 def run(
     matched: OrderedSequence[ast_grep.Match],
     *,
-    sources: OrderedMapping[str, str],
+    sources: OrderedMapping[PurePosixPath, str],
     exceptions: Exceptions,
     standard: Iterable[str],
     scope: RuleScope = FULL_PROJECT,
@@ -80,7 +80,7 @@ def run(
     imports = import_findings(sources, standard=standard)
     found = FrozenList((
         *(
-            (str(match.path), finding(match))
+            (match.path, finding(match))
             for match in from_own_package(matched, sources=sources)
             if scope.role != "runtime" or match.rule != NO_TRY_EXCEPT
         ),
@@ -98,9 +98,7 @@ def run(
         ),
     ))
     evidence = FrozenList(
-        stale.Finding(
-            path=PurePosixPath(path), rule=judged.key(), item=judged.item
-        )
+        stale.Finding(path=path, rule=judged.key(), item=judged.item)
         for path, judged in found
     )
     return concluded(

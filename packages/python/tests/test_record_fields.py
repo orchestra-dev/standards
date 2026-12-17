@@ -1,4 +1,5 @@
 from ast import parse
+from pathlib import PurePosixPath
 from typing import Final
 lazy from collections.abc import Iterator
 lazy from pathlib import Path
@@ -212,7 +213,9 @@ from model import freeze as exported
 class Row:
     held: object
 """)
-    result = symbol_rules_judged(context(tmp_path), files=("app.py",))
+    result = symbol_rules_judged(
+        context(tmp_path), files=(PurePosixPath("app.py"),)
+    )
     assert isinstance(result, Ok)
     (finding,) = result.value.findings
     assert finding.rule == "record-field-value-type"

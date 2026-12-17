@@ -67,7 +67,9 @@ def linked_entries(index: Iterable[IndexEntry]) -> bool:
 
 
 def checked_commit(shell: Shell, *, repo: Repository) -> Commit | None:
-    if shell.home.resolve() != Path(shell.folder).resolve():
+    home: Path = shell.home
+    folder: Path = shell.folder
+    if home.resolve() != folder.resolve():
         return None
     head = repo.head.peel(Commit)
     if not clean_commit(shell, commit=str(head.id)) or linked_entries(
@@ -97,10 +99,11 @@ def candidate(
     inputs: OrderedSequence[Input],
     mode: ProofMode,
 ) -> Proof | None:
-    opened = repository(shell.folder)
-    if isinstance(opened, Err):
-        return None
-    repo = opened.value
+    match repository(shell.folder):
+        case Err():
+            return None
+        case opened:
+            repo = opened.value
     head = checked_commit(shell, repo=repo)
     if head is None:
         return None

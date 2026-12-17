@@ -22,6 +22,6 @@ def pytest_runtest_logreport(report: TestReport) -> None:
     folder = environ.get("CHECKS_MUTMUT_KILLERS")
     if not report.failed or "__mutmut_" not in key or folder is None:
         return
-    path = Path(folder, killer_filename(key))
+    path = Path(folder) / killer_filename(key)
     with suppress(FileExistsError), path.open("x", encoding="utf-8") as handle:
         _ = handle.write(report.nodeid)

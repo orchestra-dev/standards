@@ -59,7 +59,7 @@ def run_part(
             }),
             cwd=str(project.parent),
         ),
-        log=str(output),
+        log=output,
     )
     text = output.read_text(encoding="utf-8")
     return PartRun(

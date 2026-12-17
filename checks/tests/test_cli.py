@@ -1,9 +1,9 @@
 from dataclasses import replace
 from functools import partial
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from sys import executable
 from time import sleep
-from typing import Final, Unpack
+from typing import Final, Literal, Unpack
 lazy from collections.abc import Iterable, Iterator
 
 import pytest
@@ -16,10 +16,11 @@ from std.collections import (
     FrozenOrderedDict,
     FrozenOrderedSet,
 )
-from std.result import Ok
+from std.result import Err, Ok
 
 from checks.base.values import Failed, Passed, Reason, Skipped, Verdict
 from checks.cli import UNRATCHETED, commanded, ratchet
+from checks.languages.judging import PARENT, readable, undecoded
 from checks.languages.shared import SCC
 from checks.plan.declaration import (
     Check,
@@ -27,7 +28,6 @@ from checks.plan.declaration import (
     Context,
     Finished,
     Invocation,
-    UnreadableError,
     Whole,
 )
 from checks.plan.tools import Tool
@@ -143,15 +143,19 @@ def test_fix_writes_what_a_failing_format_wants_and_records_nothing(
     assert notes_of(tmp_path / "origin.git")
 
 
-def unreadable(_: Context) -> Verdict:
-    cause = UnicodeDecodeError("utf-8", b"\xe9", 0, 1, "invalid start byte")
-    raise UnreadableError(path="app.py", cause=cause)
+def unreadable(context: Context) -> Verdict:
+    match readable(context.project, path=PurePosixPath("app.py")):
+        case Err(error):
+            return undecoded(context, check="read", error=error)
+        case _:
+            return Verdict(status=Passed())
 
 
 def test_fix_reports_a_file_not_in_utf8_naming_it(
     tmp_path: Path,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
+    _ = (tmp_path / "app.py").write_bytes(b"\xe9")
     write(
         tmp_path,
         files=FrozenOrderedDict.of({
@@ -201,6 +205,35 @@ def test_verify_fails_a_count_that_rose_since_head_s_parent(
     )
 
 
+@pytest.mark.parametrize("revision", FrozenList((PARENT, "worktree")))
+def test_ratchet_reports_invalid_utf8(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    revision: Literal["HEAD^1", "worktree"],
+) -> None:
+    path = tmp_path / "exceptions.toml"
+    valid = counted_row(3)
+    _ = committed(tmp_path, files=FrozenOrderedDict.of({path.name: valid}))
+    if revision == "worktree":
+        _ = committed(
+            tmp_path, files=FrozenOrderedDict.of({path.name: counted_row(2)})
+        )
+    _ = path.write_bytes(b"# \xff\n")
+    if revision == PARENT:
+        assert (
+            git(
+                GIT, "commit", "-qam", "invalid bytes", directory=str(tmp_path)
+            ).returncode
+            == 0
+        )
+        _ = committed(tmp_path, files=FrozenOrderedDict.of({path.name: valid}))
+    assert ratchet(shell(tmp_path)) == 1
+    assert (
+        capsys.readouterr().err
+        == "exceptions.toml is not UTF-8: invalid start byte at byte 2\n"
+    )
+
+
 def test_verify_without_head_s_parent_says_it_skipped_the_ratchet(
     tmp_path: Path,
     capsys: pytest.CaptureFixture[str],
@@ -219,7 +252,7 @@ LAST_RAN: Final = Skipped(reason=Reason(text="b ran"))
 
 
 def met(context: Context) -> Verdict:
-    folder = Path(context.project)
+    folder = context.project
     (folder / "started").touch()
     (other,) = (name for name in PARTS if name != folder.name)
     started = folder.parent / other / "started"
@@ -289,9 +322,10 @@ def run_in_temp(tmp_path: Path, *, check: Check) -> int:
 
 
 def passing(context: Context) -> Verdict:
-    temp = context.environment.get("TMPDIR", context.logs)
+    temp_text = context.environment.get("TMPDIR")
+    temp = Path(temp_text) if temp_text is not None else context.logs
     for folder in (temp, context.logs):
-        (Path(folder) / Path(context.project).name).touch()
+        (folder / context.project.name).touch()
     return Verdict(status=Passed())
 
 

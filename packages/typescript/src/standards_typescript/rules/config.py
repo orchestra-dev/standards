@@ -1,5 +1,6 @@
 from dataclasses import field
 from enum import StrEnum, auto
+from pathlib import PurePosixPath
 from typing import Final, Literal, assert_never, final
 lazy from collections.abc import Iterable, Iterator
 
@@ -89,9 +90,13 @@ class OxlintInspection:
 
 
 def severity(value: json.Value) -> Severity | None:
-    if isinstance(value, int) and not isinstance(value, bool):
-        return NUMERIC_LEVELS.get(value)
-    return next((level for level in SEVERITIES if level == value), None)
+    match value:
+        case bool():
+            return None
+        case int():
+            return NUMERIC_LEVELS.get(value)
+        case _:
+            return next((level for level in SEVERITIES if level == value), None)
 
 
 def rule_severity(value: RuleSetting) -> Severity | None:
@@ -104,7 +109,7 @@ def rule_severity(value: RuleSetting) -> Severity | None:
 def unknown_severities(
     config: OxlintConfig,
     *,
-    path: str,
+    path: PurePosixPath,
 ) -> Iterator[Malformed]:
     yield from (
         unknown_severity(path, setting=f"categories.{name}", value=value)
@@ -127,7 +132,7 @@ def unknown_severities(
 
 
 def unknown_severity(
-    path: str, *, setting: str, value: json.Value
+    path: PurePosixPath, *, setting: str, value: json.Value
 ) -> Malformed:
     return Malformed(
         message=f"{path}: {setting} has unknown Oxlint severity in {value!r}",
@@ -137,7 +142,7 @@ def unknown_severity(
 def checked_severities[T](
     config: T,
     *,
-    checked: Iterable[tuple[OxlintConfig, str]],
+    checked: Iterable[tuple[OxlintConfig, PurePosixPath]],
 ) -> Result[T, Malformed]:
     unknown = next(
         (
@@ -159,28 +164,32 @@ OXLINT_SETTINGS: Final[Schema[OxlintConfig]] = Schema(name="OxlintConfig")
 def oxlint_inspection_of(
     document: Result[OxlintInspection, Malformed],
     *,
-    path: str,
-    standard_path: str,
+    path: PurePosixPath,
+    standard_path: PurePosixPath,
 ) -> Result[OxlintInspection, Malformed]:
-    if isinstance(document, Err):
-        return document
-    return checked_severities(
-        document.value,
-        checked=(
-            *((config, standard_path) for config in document.value.standard),
-            *((config, path) for config in document.value.project),
-        ),
-    )
+    def validate(
+        inspection: OxlintInspection,
+    ) -> Result[OxlintInspection, Malformed]:
+        return checked_severities(
+            inspection,
+            checked=(
+                *((config, standard_path) for config in inspection.standard),
+                *((config, path) for config in inspection.project),
+            ),
+        )
+
+    return document >> validate
 
 
 def oxlint_config_of(
     document: Result[OxlintConfig, Malformed],
     *,
-    path: str,
+    path: PurePosixPath,
 ) -> Result[OxlintConfig, Malformed]:
-    if isinstance(document, Err):
-        return document
-    return checked_severities(document.value, checked=((document.value, path),))
+    def validate(config: OxlintConfig) -> Result[OxlintConfig, Malformed]:
+        return checked_severities(config, checked=((config, path),))
+
+    return document >> validate
 
 
 @final

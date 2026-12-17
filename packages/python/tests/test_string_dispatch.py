@@ -1,6 +1,6 @@
 from ast import parse
 from functools import partial
-from pathlib import Path, PurePath
+from pathlib import Path, PurePath, PurePosixPath
 from textwrap import indent
 from typing import Final
 
@@ -108,7 +108,10 @@ def test_match_string_dispatch_resolves_imported_enum_members(
     )
     found = run(
         tmp_path,
-        sources=FrozenOrderedDict.of({"operations.py": module, "app.py": text}),
+        sources=FrozenOrderedDict.of({
+            PurePosixPath("operations.py"): module,
+            PurePosixPath("app.py"): text,
+        }),
         exceptions=load(None),
         index=partial(indexed, root=tmp_path),
     ).findings

@@ -34,22 +34,23 @@ def allowed(
 ) -> Iterator[Site]:
     bound = bound_steps(tree, kinds=kinds, file=file)
     for node in walk(tree):
-        if (
-            isinstance(node, FunctionDef | AsyncFunctionDef)
-            and location(node) in bound
-            and (item := pipeline_input(node))
-        ):
-            yield Site(
-                code=BOOL_POSITIONAL_TYPE,
-                position=(item.lineno, item.col_offset),
-            )
-        elif isinstance(node, Call) and result_value(node.func, kinds=kinds):
-            yield from (
-                Site(
-                    code=BOOL_POSITIONAL_VALUE,
-                    position=(argument.lineno, argument.col_offset),
+        match node:
+            case FunctionDef() | AsyncFunctionDef() if (
+                location(node) in bound
+            ) and (item := pipeline_input(node)):
+                yield Site(
+                    code=BOOL_POSITIONAL_TYPE,
+                    position=(item.lineno, item.col_offset),
                 )
-                for argument in node.args
-                if isinstance(argument, Constant)
-                and isinstance(argument.value, bool)
-            )
+            case Call() if result_value(node.func, kinds=kinds):
+                yield from (
+                    Site(
+                        code=BOOL_POSITIONAL_VALUE,
+                        position=(argument.lineno, argument.col_offset),
+                    )
+                    for argument in node.args
+                    if isinstance(argument, Constant)
+                    and isinstance(argument.value, bool)
+                )
+            case _:
+                pass

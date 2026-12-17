@@ -1,5 +1,6 @@
 from dataclasses import replace
 from functools import cache, partial
+from pathlib import PurePosixPath
 from typing import final
 lazy from ast import Module
 lazy from collections.abc import Callable, Iterator
@@ -8,7 +9,7 @@ lazy from pathlib import PurePath
 from checks.base import ast_grep
 from checks.base.exceptions import RULES, Exceptions
 from std.collections import FrozenList, FrozenOrderedDict, OrderedMapping
-from std.result import Err
+from std.result import Ok
 lazy from checks.base.values import Outcome
 lazy from librarian.core.symbol_kinds import SymbolKinds
 lazy from std.collections import OrderedSet
@@ -35,28 +36,33 @@ class Indexed:
         self.kinds = kinds
 
 
-type Prepare = Callable[[str], Indexed | None]
+type Prepare = Callable[[PurePosixPath], Indexed | None]
 
 
 def prepare(
-    path: str, *, sources: OrderedMapping[str, str], index: IndexSymbols
+    path: PurePosixPath,
+    *,
+    sources: OrderedMapping[PurePosixPath, str],
+    index: IndexSymbols,
 ) -> Indexed | None:
     match sources.get(path):
         case None:
             return None
         case text:
-            result = parsed_module(text, filename=path)
-            if isinstance(result, Err):
-                return None
-            tree = result.value
-            return Indexed(text=text, tree=tree, kinds=index(tree, path))
+            match parsed_module(text, filename=path.as_posix()):
+                case Ok(tree):
+                    return Indexed(
+                        text=text, tree=tree, kinds=index(tree, path)
+                    )
+                case _:
+                    return None
 
 
 def read_enum_keys(
     file: PurePath, *, root: PurePath, prepared: Prepare
 ) -> string_dispatch.EnumKeys:
     if file.is_relative_to(root) and (
-        source := prepared(file.relative_to(root).as_posix())
+        source := prepared(PurePosixPath(file.relative_to(root)))
     ):
         return string_dispatch.enum_keys_in(source.tree, kinds=source.kinds)
     return FrozenOrderedDict()
@@ -65,7 +71,7 @@ def read_enum_keys(
 def file_findings(
     root: PurePath,
     *,
-    path: str,
+    path: PurePosixPath,
     prepared: Prepare,
     enum_keys: string_dispatch.ReadEnumKeys,
     decorators: OrderedSet[str] = record_fields.NO_DECORATORS,
@@ -97,7 +103,7 @@ def file_findings(
 def run(
     root: PurePath,
     *,
-    sources: OrderedMapping[str, str],
+    sources: OrderedMapping[PurePosixPath, str],
     exceptions: Exceptions,
     index: IndexSymbols,
     decorators: OrderedSet[str] = record_fields.NO_DECORATORS,

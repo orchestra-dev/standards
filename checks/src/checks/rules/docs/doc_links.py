@@ -83,14 +83,14 @@ def depth(path: PurePosixPath) -> int:
 
 
 def scope_of(
-    files: Iterable[str],
+    files: Iterable[PurePosixPath],
     *,
-    prefix: str,
+    prefix: PurePosixPath,
     parts: Iterable[PurePosixPath] = (),
 ) -> Scope:
     return Scope(
-        prefix=PurePosixPath(prefix),
-        files=FrozenOrderedSet(map(PurePosixPath, files)),
+        prefix=prefix,
+        files=FrozenOrderedSet(files),
         parts=FrozenList(parts),
     )
 
