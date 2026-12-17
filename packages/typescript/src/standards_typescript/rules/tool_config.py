@@ -1,7 +1,7 @@
 from dataclasses import field, replace
 from enum import StrEnum, auto
 from json import dumps
-from pathlib import PurePosixPath
+from pathlib import PurePath, PurePosixPath
 from typing import Final, final
 from urllib.parse import quote
 lazy from collections.abc import Iterable, Iterator
@@ -13,7 +13,6 @@ from std.collections import (
     FrozenList,
     FrozenOrderedDict,
     OrderedMapping,
-    OrderedSequence,
 )
 from std.record import record
 from std.result import Err, Ok, Result, collected
@@ -45,19 +44,21 @@ def oxlint_override(entry: ExceptionEntry) -> str:
     return f'\t\t{{ files: {files}, rules: {{ {key}: "off" }} }},\n'
 
 
-def file_url(path: str) -> str:
-    if path.startswith("/"):
-        return f"file://{quote(path)}"
-    drive, colon, rest = path.partition(":")
+def file_url(path: PurePath) -> str:
+    written = path.as_posix()
+    if written.startswith("/"):
+        return f"file://{quote(written)}"
+    drive, colon, rest = written.partition(":")
     return f"file:///{drive}{colon}{quote(rest)}"
 
 
-def oxlint_inspection(path: str, *, shared: str, imports: str) -> Outcome:
-    folder, _, _ = shared.rpartition("/")
-    helper = file_url(f"{folder}/oxlint-inspection.config.mjs")
+def oxlint_inspection(
+    path: PurePath, *, shared: PurePosixPath, imports: str
+) -> Outcome:
+    helper = file_url(shared.with_name("oxlint-inspection.config.mjs"))
     source = (
         f"{imports}import {{ inspectConfig }} from {dumps(helper)};\n\n"
-        f"inspectConfig({dumps(path)}, config, standard);\n"
+        f"inspectConfig({dumps(path.as_posix())}, config, standard);\n"
         "export default config;\n"
     )
     wrapper = f"{path}.mjs"
@@ -100,24 +101,24 @@ class OxlintSetup:
     files: FrozenList[PurePosixPath] = field(default_factory=FrozenList)
     analysis: OxlintAnalysis = OxlintAnalysis.TYPE_AWARE
 
-    def scripts(self) -> OrderedSequence[str]:
-        return FrozenList(file.as_posix() for file in self.files)
-
     def imports(self) -> str:
-        config = dumps(file_url(absolute(self.config, cwd=self.cwd)))
+        config = dumps(
+            file_url(PurePosixPath(absolute(self.config, cwd=self.cwd)))
+        )
         shared = dumps(file_url(self.shared()))
         return f"import config from {config};\nimport standard from {shared};\n"
 
-    def shared(self) -> str:
-        return absolute(self.standard or self.config, cwd=self.cwd)
+    def shared(self) -> PurePosixPath:
+        return PurePosixPath(
+            absolute(self.standard or self.config, cwd=self.cwd)
+        )
 
 
-def oxlint_paths(setup: OxlintSetup) -> FrozenList[str]:
-    scripts = setup.scripts()
-    return FrozenList((*layering.manifests(scripts), *scripts))
+def oxlint_paths(setup: OxlintSetup) -> FrozenList[PurePosixPath]:
+    return FrozenList((*layering.manifests(setup.files), *setup.files))
 
 
-def oxlint_inspected(setup: OxlintSetup, *, inspection: str) -> Outcome:
+def oxlint_inspected(setup: OxlintSetup, *, inspection: PurePath) -> Outcome:
     return oxlint_inspection(
         inspection,
         shared=setup.shared(),
@@ -128,8 +129,10 @@ def oxlint_inspected(setup: OxlintSetup, *, inspection: str) -> Outcome:
 @final
 @record
 class OxlintRead:
-    texts: FrozenOrderedDict[str, str]
-    manifests: FrozenOrderedDict[str, Result[PackageManifest, Malformed]]
+    texts: FrozenOrderedDict[PurePosixPath, str]
+    manifests: FrozenOrderedDict[
+        PurePosixPath, Result[PackageManifest, Malformed]
+    ]
 
 
 def oxlint_config(
@@ -152,7 +155,7 @@ def oxlint_config(
         + ' reportUnusedDisableDirectives: "error" },\n'
     )
     applied = replace(exceptions, entries=FrozenList()) if audit else exceptions
-    match found := layering.placed(setup.scripts(), manifests=read.manifests):
+    match found := layering.placed(setup.files, manifests=read.manifests):
         case Err(error):
             return Err(error)
         case _:
@@ -218,7 +221,11 @@ class StrykerConfig:
     vitest: FrozenOrderedDict[str, FrozenJsonValue]
 
 
-type LayerMaps = FrozenOrderedDict[str, Result[FrozenList[Mapped], Malformed]]
+type LayerMaps = FrozenOrderedDict[
+    PurePath, Result[FrozenList[Mapped], Malformed]
+]
+
+STRYKER_SETTINGS: Final = PurePosixPath("stryker.config.json")
 
 STRYKER_FIELDS: Final[Schema[StrykerFields]] = Schema(name="StrykerFields")
 
@@ -226,13 +233,13 @@ STRYKER_FIELDS: Final[Schema[StrykerFields]] = Schema(name="StrykerFields")
 def stryker_config_of(
     document: Result[StrykerFields, Malformed] | None,
     *,
-    path: str = "stryker.config.json",
+    path: PurePath = STRYKER_SETTINGS,
 ) -> Result[StrykerConfig, Malformed]:
     match document:
         case None:
             return Ok(fields_config(StrykerFields()))
         case Err(error):
-            return Err(error.at(path))
+            return Err(error.at(path.as_posix()))
         case _:
             return Ok(fields_config(document.value))
 
@@ -246,7 +253,7 @@ def fields_config(fields: StrykerFields) -> StrykerConfig:
 
 
 def mutation_exclusions(
-    layer_maps: OrderedMapping[str, Result[FrozenList[Mapped], Malformed]],
+    layer_maps: OrderedMapping[PurePath, Result[FrozenList[Mapped], Malformed]],
 ) -> Result[FrozenList[str], Malformed]:
     outer = collected(
         FrozenList(
@@ -290,8 +297,12 @@ def stryker_wrapper(
     excluded: Iterable[str],
     report: str,
 ) -> Outcome:
-    json_config = setup.config.endswith(".json")
-    config = dumps(file_url(absolute(setup.config, cwd=setup.cwd)))
+    json_config = setup.config.suffix == ".json"
+    config = dumps(
+        file_url(
+            PurePosixPath(absolute(setup.config.as_posix(), cwd=setup.cwd))
+        )
+    )
     import_attributes = ' with { type: "json" }' if json_config else ""
     options = (
         (f"configFile: {dumps(setup.vitest)}",)
@@ -345,13 +356,13 @@ def stryker_wrapper(
 @final
 @record
 class StrykerSetup:
-    config: str
+    config: PurePath
     vitest: str
     cwd: str
     profiled_vitest: str = ""
     layer_maps: LayerMaps = field(
         default_factory=FrozenOrderedDict[
-            str,
+            PurePath,
             "Result[FrozenList[Mapped], Malformed]",
         ],
     )

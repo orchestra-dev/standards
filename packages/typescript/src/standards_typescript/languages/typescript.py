@@ -4,7 +4,7 @@ from functools import partial
 from hashlib import sha256
 from json import dumps
 from operator import contains
-from pathlib import Path, PurePosixPath
+from pathlib import Path, PurePath, PurePosixPath
 from sys import executable
 from tempfile import mkdtemp
 from typing import Final, NotRequired, TypedDict, TypeIs, assert_never, final
@@ -16,9 +16,9 @@ from checks.base.exceptions import UNUSED, RuleId
 from checks.base.git_index import listed, project, project_entries
 from checks.base.guidance import Guided, Topic
 from checks.base.package_json import (
+    MANIFEST_PATH,
     PACKAGE_MANIFEST,
     Manifests,
-    PackageManifest,
     load_package_json,
 )
 from checks.base.pins import PinName, Pins
@@ -275,7 +275,7 @@ def stryker_files(
 def vitest_findings(
     text: str | None,
     *,
-    root: str,
+    root: PurePath,
 ) -> Result[FrozenList[Finding], Malformed]:
     match (
         (json.decode(text) >> as_type[VitestReport])
@@ -374,7 +374,7 @@ RESOLVE_TSGOLINT: Final = (
 
 
 STRYKER_CONFIGS: Final = FrozenList(
-    f"{name}.{extension}"
+    PurePosixPath(f"{name}.{extension}")
     for name in (
         "stryker.conf",
         "stryker.config",
@@ -468,8 +468,8 @@ PROJECT_TOOLS: Final = FrozenOrderedDict.of({
 })
 
 
-def project_tools(project: str) -> Result[FrozenList[Tool], Malformed]:
-    match text := readable(project, path=package_json.MANIFEST):
+def project_tools(project: Path) -> Result[FrozenList[Tool], Malformed]:
+    match text := readable(project, path=MANIFEST_PATH):
         case Err(error):
             return Err(error)
         case _:
@@ -499,7 +499,7 @@ def tools(
     *,
     project: str,
 ) -> Result[FrozenList[Tool], Malformed]:
-    match found := project_tools(project):
+    match found := project_tools(Path(project)):
         case Ok(declared):
             return Ok(
                 FrozenList((
@@ -758,7 +758,7 @@ def installed_tools(context: Context, *, log: str) -> Path | Verdict:
             )
         renamed(fresh, folder=folder)
     finally:
-        removed(str(fresh))
+        removed(fresh)
     return folder
 
 
@@ -767,46 +767,42 @@ def standard_folder(context: Context) -> Path:
 
 
 def own(context: Context) -> bool:
-    return Path(context.project).resolve() == standard_folder(context).resolve()
+    return context.project.resolve() == standard_folder(context).resolve()
 
 
-def project_paths(context: Context) -> Iterator[str]:
+def project_paths(context: Context) -> Iterator[PurePosixPath]:
     skipped = OWN_PARTS if own(context) else ()
     return (
-        entry.path.as_posix()
+        entry.path
         for entry in project_entries(context.snapshot)
         if not entry.path.as_posix().startswith(skipped)
     )
 
 
-def format_paths(context: Context) -> Iterator[str]:
-    return (
-        path
-        for path in project_paths(context)
-        if PurePosixPath(path).name not in LOCKS
-    )
+def format_paths(context: Context) -> Iterator[PurePosixPath]:
+    return (path for path in project_paths(context) if path.name not in LOCKS)
 
 
 def format_configs(context: Context) -> Iterator[str]:
     return (
         name
         for name in format_scopes.CONFIGS
-        if Path(context.project, name).exists()
+        if (context.project / name).exists()
     )
 
 
 def decoded_manifests(
-    found: OrderedMapping[str, str],
-) -> OrderedMapping[str, Result[PackageManifest, Malformed]]:
+    found: OrderedMapping[PurePosixPath, str],
+) -> Manifests:
     return FrozenOrderedDict(
         (path, schemas.decode_package(text)) for path, text in found.items()
     )
 
 
 def manifests_at(
-    root: str,
+    root: Path,
     *,
-    paths: Iterable[str],
+    paths: Iterable[PurePosixPath],
 ) -> Result[Manifests, Malformed]:
     return readable_texts(root, paths=paths) >> decoded_manifests
 
@@ -817,12 +813,10 @@ def manifests(
     listing: OrderedSequence[File],
 ) -> Result[Manifests, Malformed]:
     if not any(
-        file.path == PurePosixPath(package_json.MANIFEST)
-        and file.mode in REGULAR
-        for file in listing
+        file.path == MANIFEST_PATH and file.mode in REGULAR for file in listing
     ):
         return Ok(FrozenOrderedDict())
-    match text := readable(context.project, path=package_json.MANIFEST):
+    match text := readable(context.project, path=MANIFEST_PATH):
         case Err(error):
             return Err(error)
         case _:
@@ -835,7 +829,7 @@ def manifests(
     return (
         readable_texts(
             context.project,
-            paths=(package_json.MANIFEST, *members),
+            paths=(MANIFEST_PATH, *members),
         )
         >> decoded_manifests
     )
@@ -898,7 +892,7 @@ def completed(status: int, *, report: Path) -> int | Verdict:
     return status
 
 
-def read_or_empty(root: str, *, path: str) -> Result[str, Malformed]:
+def read_or_empty(root: Path, *, path: PurePath) -> Result[str, Malformed]:
     def empty_if_missing(text: str | None) -> str:
         return text or ""
 
@@ -910,7 +904,7 @@ def oxfmt(
     *,
     tools: Path,
     flag: str,
-    paths: Iterable[str],
+    paths: Iterable[PurePosixPath],
 ) -> FrozenList[str]:
     config = format_scopes.config_flags(
         FrozenList(format_configs(context)),
@@ -922,14 +916,14 @@ def oxfmt(
         flag,
         "--no-error-on-unmatched-pattern",
         *config,
-        *paths,
+        *(path.as_posix() for path in paths),
     ))
 
 
 def formatted(
     context: Context,
     *,
-    owners: OrderedMapping[str, str],
+    owners: OrderedMapping[PurePosixPath, str],
     selected: Iterable[str],
 ) -> Verdict:
     paths = format_scopes.selected_paths(
@@ -957,7 +951,9 @@ def formatted(
         missing=NO_NODE,
         findings=FrozenList(
             tool_output.unformatted(
-                logged_lines(context, name="oxfmt.txt"),
+                PurePosixPath(normalized(line))
+                for line in logged_lines(context, name="oxfmt.txt")
+                if line
             )
         ),
     )
@@ -975,7 +971,7 @@ def formatted_text(
     context: Context,
     /,
     *,
-    path: str,
+    path: PurePosixPath,
     text: str,
 ) -> Result[str, Malformed]:
     match tools := prepared_tools(context, check="format"):
@@ -1074,7 +1070,7 @@ def compiler_config(context: Context) -> Path:
     config = Path(context.logs, COMPILER)
     if config.is_file():
         return config
-    root = Path(context.project).resolve().as_posix()
+    root = context.project.resolve().as_posix()
     base = standard_folder(context) / "tsconfig.base.json"
     line = merged(
         f"{root}/{COMPILER}",
@@ -1167,7 +1163,7 @@ def prepared(
     config: str,
     flags: Iterable[str],
 ) -> FrozenList[str]:
-    root = Path(oxlint.context.project).resolve()
+    root = oxlint.context.project.resolve()
     virtual = (root / f".standards-{oxlint.run.name}.config.mjs").as_posix()
     return oxlint_argv(
         oxlint,
@@ -1214,9 +1210,7 @@ def rejected(context: Context, *, inspection: Path) -> Verdict:
     def validate_inspection() -> Generator[
         Err[Malformed, object], None, Outcome
     ]:
-        text = yield from read_or_empty(
-            context.project, path=inspection.as_posix()
-        )
+        text = yield from read_or_empty(context.project, path=inspection)
         exceptions = yield from exceptions_at(context.project)
         return (
             yield from oxlint_validate(
@@ -1232,17 +1226,19 @@ def rejected(context: Context, *, inspection: Path) -> Verdict:
     return Verdict(status=Failed(), findings=validated.findings)
 
 
-def resolved(oxlint: OxlintRun, *, paths: OrderedSequence[str]) -> Verdict:
+def resolved(
+    oxlint: OxlintRun, *, paths: OrderedSequence[PurePosixPath]
+) -> Verdict:
     context = oxlint.context
     logs = Path(context.logs)
     inspection = logs / "oxlint.inspection.json"
     standard = (oxlint.run / OXLINT).as_posix()
     setup = OxlintSetup(
-        config=Path(context.project, OXLINT).as_posix(),
-        cwd=context.project,
+        config=(context.project / OXLINT).as_posix(),
+        cwd=context.project.as_posix(),
         standard=standard,
     )
-    written = oxlint_inspected(setup, inspection=inspection.as_posix())
+    written = oxlint_inspected(setup, inspection=inspection)
     written_out(written.writes)
     (generated,) = written.lines
     project_config = logs / "oxlint.project.json"
@@ -1279,7 +1275,7 @@ def resolved(oxlint: OxlintRun, *, paths: OrderedSequence[str]) -> Verdict:
 
 
 def project_oxlint(context: Context) -> bool:
-    return not own(context) and Path(context.project, OXLINT).exists()
+    return not own(context) and (context.project / OXLINT).exists()
 
 
 def oxlinted(
@@ -1304,7 +1300,7 @@ def oxlinted(
             OxlintRun(context=context, tools=tools, run=run, check=check),
         )
     finally:
-        removed(str(run))
+        removed(run)
 
 
 def excepted(context: Context) -> Verdict:
@@ -1325,11 +1321,11 @@ def excepted(context: Context) -> Verdict:
     )
 
 
-def script_paths(context: Context) -> Iterator[str]:
+def script_paths(context: Context) -> Iterator[PurePosixPath]:
     return (
         path
         for path in project_paths(context)
-        if any(fnmatchcase(path, glob) for glob in SCRIPTS)
+        if any(fnmatchcase(path.as_posix(), glob) for glob in SCRIPTS)
     )
 
 
@@ -1351,14 +1347,12 @@ def rule_scans(context: Context) -> FrozenList[Scan]:
     return FrozenList((
         Scan(
             config=Path(context.standards, RULES_FOLDER, SGCONFIG).as_posix(),
-            files=FrozenList(map(PurePosixPath, scripts)),
+            files=scripts,
             item_matching=ItemMatching.NAMED,
         ),
         Scan(
             config=tsx_config(context),
-            files=FrozenList(
-                PurePosixPath(path) for path in scripts if path.endswith(".tsx")
-            ),
+            files=FrozenList(path for path in scripts if path.suffix == ".tsx"),
             item_matching=ItemMatching.UNNAMED,
         ),
     ))
@@ -1367,7 +1361,7 @@ def rule_scans(context: Context) -> FrozenList[Scan]:
 def layered(
     context: Context,
     *,
-    scripts: Iterable[str],
+    scripts: Iterable[PurePosixPath],
 ) -> Result[Outcome, Malformed]:
     code = layering.code(scripts)
 
@@ -1386,7 +1380,7 @@ def layer_map(
     context: Context,
     *,
     check: str,
-    scripts: Iterable[str],
+    scripts: Iterable[PurePosixPath],
 ) -> Path | Verdict:
     layers = Path(context.logs, "layers.json")
     if layers.is_file():
@@ -1456,7 +1450,7 @@ def type_aware(
     tsgolint: str,
 ) -> Steps[FrozenOrderedDict[str, str], Verdict]:
     context = oxlint.context
-    if not Path(context.project, COMPILER).is_file():
+    if not (context.project / COMPILER).is_file():
         return FrozenOrderedDict.of({TSGOLINT_PATH: tsgolint})
     launcher = yield from settled(tsgolint_launcher(context))
     included, resolved = yield from settled(compiler_scope(oxlint))
@@ -1476,8 +1470,8 @@ def tsgolint_binary(oxlint: OxlintRun) -> str | Verdict:
     output = Path(oxlint.context.logs, "tsgolint.path")
     argv = ("node", "-p", RESOLVE_TSGOLINT)
     done = invoked(oxlint.context, argv=argv, cwd=str(oxlint.tools))
-    kept(str(output), text=done.stdout, mode="wb")
-    kept(log_of(oxlint.context, name=oxlint.check), text=done.stderr)
+    kept(output, text=done.stdout, mode="wb")
+    kept(Path(log_of(oxlint.context, name=oxlint.check)), text=done.stderr)
     if done.status == NOT_STARTED:
         return NO_NODE
     if done.status:
@@ -1503,7 +1497,7 @@ def configured_oxlint(
     )
     declared = yield from manifests_at(
         context.project,
-        paths=layering.manifests(setup.scripts()),
+        paths=layering.manifests(setup.files),
     )
     read = OxlintRead(
         texts=found,
@@ -1563,9 +1557,9 @@ def audit_report(
     *,
     names: tuple[str, str],
     config: str,
-    scripts: OrderedSequence[str],
+    scripts: OrderedSequence[PurePosixPath],
     env: OrderedMapping[str, str] | None = None,
-) -> tuple[str, str] | Verdict:
+) -> tuple[Path, Path] | Verdict:
     report, scope = (Path(oxlint.context.logs, name) for name in names)
     unmatched = "--no-error-on-unmatched-pattern"
     if reported(
@@ -1574,7 +1568,11 @@ def audit_report(
         argv=prepared(
             oxlint,
             config=config,
-            flags=("--debug=files", unmatched, *scripts),
+            flags=(
+                "--debug=files",
+                unmatched,
+                *(path.as_posix() for path in scripts),
+            ),
         ),
     ):
         return FAILED
@@ -1584,17 +1582,21 @@ def audit_report(
         argv=prepared(
             oxlint,
             config=config,
-            flags=("--format=json", unmatched, *scripts),
+            flags=(
+                "--format=json",
+                unmatched,
+                *(path.as_posix() for path in scripts),
+            ),
         ),
         env=env,
     )
     if status > 1:
         return shown_failure(oxlint.context, check=oxlint.check, output=report)
-    return report.as_posix(), scope.as_posix()
+    return report, scope
 
 
 @failing(Verdict)
-def untyped_rules(oxlint: OxlintRun, *, config: str) -> str | Verdict:
+def untyped_rules(oxlint: OxlintRun, *, config: str) -> Path | Verdict:
     rules = Path(oxlint.context.logs, "oxlint-rules.json")
     if printed(
         oxlint,
@@ -1606,15 +1608,15 @@ def untyped_rules(oxlint: OxlintRun, *, config: str) -> str | Verdict:
         ),
     ):
         return FAILED
-    return rules.as_posix()
+    return rules
 
 
 @final
 @record
 class AuditPaths:
-    main: tuple[str, str]
-    imports: tuple[str, str] | None
-    rules: str | None
+    main: tuple[Path, Path]
+    imports: tuple[Path, Path] | None
+    rules: Path | None
 
 
 def listed_paths(text: str) -> OrderedSet[PurePosixPath]:
@@ -1625,7 +1627,7 @@ def listed_paths(text: str) -> OrderedSet[PurePosixPath]:
 
 @std.result.do
 def audit_of(
-    root: str, *, paths: tuple[str, str]
+    root: Path, *, paths: tuple[Path, Path]
 ) -> Generator[Err[Malformed, object], None, Audit]:
     report, scope = paths
     text = yield from read_or_empty(root, path=report)
@@ -1641,7 +1643,7 @@ def stale_lint(
     context: Context,
     *,
     paths: AuditPaths,
-    scripts: OrderedSequence[str],
+    scripts: OrderedSequence[PurePosixPath],
 ) -> Generator[Err[Malformed, object], None, Outcome]:
     root = context.project
     rules = (
@@ -1694,7 +1696,7 @@ def audit_paths(
     *,
     setup: OxlintSetup,
     configs: OrderedSequence[str],
-    scripts: OrderedSequence[str],
+    scripts: OrderedSequence[PurePosixPath],
     env: OrderedMapping[str, str],
 ) -> Steps[AuditPaths, Verdict]:
     main, *imports = configs
@@ -1737,7 +1739,7 @@ def audited(
     oxlint: OxlintRun,
     *,
     setup: OxlintSetup,
-    scripts: OrderedSequence[str],
+    scripts: OrderedSequence[PurePosixPath],
     env: OrderedMapping[str, str],
 ) -> Steps[Outcome | Verdict, Verdict]:
     context = oxlint.context
@@ -1764,17 +1766,17 @@ def audited(
 def lint_run(
     oxlint: OxlintRun,
     *,
-    scripts: OrderedSequence[str],
+    scripts: OrderedSequence[PurePosixPath],
 ) -> Steps[Verdict, Verdict]:
     context = oxlint.context
     tsgolint = yield from settled(tsgolint_binary(oxlint))
-    typed = Path(context.project, COMPILER).is_file()
-    folder = Path(context.project) if project_oxlint(context) else oxlint.run
+    typed = (context.project / COMPILER).is_file()
+    folder = context.project if project_oxlint(context) else oxlint.run
     setup = OxlintSetup(
         config=(folder / OXLINT).as_posix(),
-        cwd=context.project,
+        cwd=context.project.as_posix(),
         standard=(oxlint.run / OXLINT).as_posix(),
-        files=FrozenList(map(PurePosixPath, scripts)),
+        files=FrozenList(scripts),
         analysis=OxlintAnalysis.TYPE_AWARE if typed else OxlintAnalysis.SYNTAX,
     )
     configs = yield from settled(lint_configs(context, setup=setup))
@@ -1787,7 +1789,7 @@ def lint_run(
             argv=prepared(
                 oxlint,
                 config=main,
-                flags=("--format=json", *scripts),
+                flags=("--format=json", *(path.as_posix() for path in scripts)),
             ),
             env=env,
         ),
@@ -1801,7 +1803,7 @@ def lint_run(
                     flags=(
                         "--format=json",
                         "--no-error-on-unmatched-pattern",
-                        *scripts,
+                        *(path.as_posix() for path in scripts),
                     ),
                 ),
             )
@@ -1814,7 +1816,7 @@ def lint_run(
 
 
 def lint_verdict(
-    oxlint: OxlintRun, *, scripts: OrderedSequence[str]
+    oxlint: OxlintRun, *, scripts: OrderedSequence[PurePosixPath]
 ) -> Verdict:
     flow = lint_run(oxlint, scripts=scripts).merged()
     return run(flow).value
@@ -1853,8 +1855,8 @@ def linted(context: Context) -> Verdict:
 
 
 @catching(OSError)
-def stryker_fallback(context: Context) -> FrozenList[str]:
-    root = Path(context.project)
+def stryker_fallback(context: Context) -> FrozenList[PurePosixPath]:
+    root = context.project
     if (
         any((root / name).exists() for name in STRYKER_CONFIGS)
         or not (root / "node_modules/@stryker-mutator/core").exists()
@@ -1864,14 +1866,14 @@ def stryker_fallback(context: Context) -> FrozenList[str]:
     target.parent.mkdir(parents=True, exist_ok=True)
     source = standard_folder(context) / "stryker.config.json"
     _ = target.write_bytes(source.read_bytes())
-    return FrozenList((STRYKER_FALLBACK,))
+    return FrozenList((PurePosixPath(STRYKER_FALLBACK),))
 
 
 @std.result.do
 def knip_written(
     setup: knip.KnipSetup,
     *,
-    root: str,
+    root: Path,
 ) -> Generator[Err[Malformed, object], None, Outcome]:
     found = yield from readable_texts(root, paths=knip.FILES)
     exceptions = yield from exceptions_at(root)
@@ -1983,8 +1985,7 @@ def knip_reported(
             return status
         case _:
             found = tool_output.knip(
-                read_or_empty(context.project, path=report.as_posix())
-                >> decoded_knip,
+                read_or_empty(context.project, path=report) >> decoded_knip,
                 status=status,
             )
     match found:
@@ -2026,7 +2027,7 @@ def knip_audited(knip_run: KnipRun) -> Outcome | Verdict:
     @std.result.do
     def audit_reports() -> Generator[Err[Malformed, object], None, Outcome]:
         reports = yield from collected(
-            read_or_empty(root, path=Path(context.logs, name).as_posix())
+            read_or_empty(root, path=Path(context.logs, name))
             for name in KNIP_AUDITS
         )
         exceptions = yield from exceptions_at(root)
@@ -2069,7 +2070,7 @@ def unused_tests(context: Context) -> Verdict:
         case Verdict():
             return found
         case _:
-            hints = Path(context.logs, f"knip-tests{HINTS_SUFFIX}").as_posix()
+            hints = Path(context.logs, f"knip-tests{HINTS_SUFFIX}")
     root = context.project
 
     @std.result.do
@@ -2098,11 +2099,11 @@ def unused_tests(context: Context) -> Verdict:
     )
 
 
-def root(context: Context) -> str:
-    return Path(context.project).resolve().as_posix()
+def root(context: Context) -> Path:
+    return context.project.resolve()
 
 
-def fast_check_manifests(context: Context) -> Iterator[str]:
+def fast_check_manifests(context: Context) -> Iterator[PurePosixPath]:
     match taken := context.snapshot:
         case Err():
             return
@@ -2126,12 +2127,12 @@ def fast_check_manifests(context: Context) -> Iterator[str]:
 
 
 def fast_check_setups(
-    context: Context, *, participants: Iterable[str]
+    context: Context, *, participants: Iterable[PurePosixPath]
 ) -> Iterator[str]:
     name = "vitest.fast-check.setup.ts"
     source = (standard_folder(context) / name).read_bytes()
     for manifest in participants:
-        workspace = Path(context.project, manifest).parent
+        workspace = (context.project / manifest).parent
         cache = workspace / knip.CACHE
         cache.mkdir(parents=True, exist_ok=True)
         setup = cache / name
@@ -2140,14 +2141,14 @@ def fast_check_setups(
 
 
 def project_vitest(context: Context) -> str:
-    folder = Path(context.project)
+    folder = context.project
     return next(
         (name for name in VITEST_CONFIGS if (folder / name).is_file()), ""
     )
 
 
 def standard_vitest(context: Context) -> str:
-    folder = Path(context.project)
+    folder = context.project
     kept = project_vitest(context)
     participants = FrozenList(fast_check_manifests(context))
     if kept and not participants:
@@ -2184,7 +2185,7 @@ def standard_vitest(context: Context) -> str:
 
 
 def vitested(context: Context, *, check: str) -> Verdict:
-    if not Path(context.project, VITEST).exists():
+    if not (context.project / VITEST).exists():
         return NO_VITEST
     match result := catching(OSError)(standard_vitest)(context):
         case Err(error):
@@ -2204,7 +2205,7 @@ def vitested(context: Context, *, check: str) -> Verdict:
     if status == NOT_STARTED:
         return NO_NODE
     match found := (
-        readable(context.project, path=report.as_posix())
+        readable(context.project, path=report)
         >> partial(vitest_findings, root=root(context))
     ):
         case Err(error):
@@ -2214,15 +2215,15 @@ def vitested(context: Context, *, check: str) -> Verdict:
 
 
 def layer_maps_at(
-    root: str,
+    root: Path,
     *,
-    paths: Iterable[str],
+    paths: Iterable[PurePath],
 ) -> Result[
-    OrderedMapping[str, Result[FrozenList[Mapped], Malformed]], Malformed
+    OrderedMapping[PurePath, Result[FrozenList[Mapped], Malformed]], Malformed
 ]:
     def decoded(
-        found: OrderedMapping[str, str],
-    ) -> OrderedMapping[str, Result[FrozenList[Mapped], Malformed]]:
+        found: OrderedMapping[PurePath, str],
+    ) -> OrderedMapping[PurePath, Result[FrozenList[Mapped], Malformed]]:
         return FrozenOrderedDict(
             (path, json.decode(text) >> as_type[FrozenList[Mapped]])
             for path, text in found.items()
@@ -2276,14 +2277,10 @@ def stryker_ran(
     return NO_NODE if status == NOT_STARTED else status
 
 
-def project_stryker(context: Context) -> str:
+def project_stryker(context: Context) -> PurePath:
     return next(
-        (
-            name
-            for name in STRYKER_CONFIGS
-            if Path(context.project, name).exists()
-        ),
-        (standard_folder(context) / "stryker.config.json").as_posix(),
+        (path for path in STRYKER_CONFIGS if (context.project / path).exists()),
+        standard_folder(context) / "stryker.config.json",
     )
 
 
@@ -2297,7 +2294,7 @@ def stryker_setup(
     vitest = yield from catching(OSError)(standard_vitest)(context).failing_as(
         unreadable
     )
-    maps = yield from layer_maps_at(context.project, paths=(layers.as_posix(),))
+    maps = yield from layer_maps_at(context.project, paths=(layers,))
     return StrykerSetup(
         config=project_stryker(context),
         vitest=vitest,
@@ -2306,7 +2303,7 @@ def stryker_setup(
             if vitest == VITEST_PROFILE
             else ""
         ),
-        cwd=context.project,
+        cwd=context.project.as_posix(),
         layer_maps=FrozenOrderedDict.of(maps),
         mutate=FrozenList(mutation.mutated_ranges(definitions)),
     )
@@ -2373,7 +2370,7 @@ def stryker_mutants(
     if not report.is_file():
         return mutation.untested(definitions)
     match checked := (
-        read_or_empty(context.project, path=report.as_posix())
+        read_or_empty(context.project, path=report)
         >> json.decode
         >> as_type[StrykerReport]
     ):
@@ -2392,7 +2389,7 @@ def mutated(
 ) -> Verdict:
     if not definitions:
         return Verdict(status=Passed())
-    if not Path(context.project, STRYKER_CORE).exists():
+    if not (context.project / STRYKER_CORE).exists():
         return NO_STRYKER
     match layers := layer_map(
         context, check="mutation", scripts=script_paths(context)
@@ -2412,7 +2409,7 @@ def mutated(
 def mutate_globs(
     context: Context,
     *,
-    config: str,
+    config: PurePath,
 ) -> Generator[Err[Malformed, object], None, FrozenList[str]]:
     def mutates(found: StrykerConfig) -> FrozenList[str]:
         return found.mutate
@@ -2429,12 +2426,12 @@ def mutate_globs(
     )
 
 
-def mutable(context: Context) -> Result[FrozenList[str], Malformed]:
+def mutable(context: Context) -> Result[FrozenList[PurePosixPath], Malformed]:
     kept = project_stryker(context)
-    standard = (standard_folder(context) / "stryker.config.json").as_posix()
+    standard = standard_folder(context) / "stryker.config.json"
     own = (
         mutate_globs(context, config=kept)
-        if kept.endswith(".json")
+        if kept.suffix == ".json"
         else Ok(FrozenList[str]())
     )
 
@@ -2447,13 +2444,13 @@ def mutable(context: Context) -> Result[FrozenList[str], Malformed]:
             else mutate_globs(context, config=standard)
         )
 
-    def mutable_paths(globs: OrderedSequence[str]) -> FrozenList[str]:
+    def mutable_paths(globs: OrderedSequence[str]) -> FrozenList[PurePosixPath]:
         return FrozenList(mutation.mutable(script_paths(context), globs=globs))
 
     return own >> project_or_standard >> mutable_paths
 
 
-def mutation_units(sources: Iterable[str]) -> Units:
+def mutation_units(sources: Iterable[PurePosixPath]) -> Units:
     return Units(
         grain=PerMutant(
             by="test",
@@ -2488,7 +2485,7 @@ def mutation_checks(context: Context) -> FrozenList[Check]:
         Check(
             name="mutation",
             run=PerDefinition(run=mutated)
-            if Path(context.project, MANIFEST).is_file()
+            if (context.project / MANIFEST).is_file()
             else NO_MANIFEST,
             checkers=checkers_of(mutated),
             units=mutation_units(sources),
@@ -2602,7 +2599,7 @@ def shipped(check: Check, *, context: Context) -> Check:
                 for name in SHIPPED.get(check.name, ())
             ),
             *(
-                Path(context.project, name).as_posix()
+                (context.project / name).as_posix()
                 for name in OWN_CONFIGS.get(check.name, ())
             ),
         )),
@@ -2637,8 +2634,8 @@ def tool_checks(context: Context) -> FrozenList[Check]:
             tools=LINT_TOOLS,
             options=CheckOptions(toolchain=Toolchain.PINNED),
         ),
-        *((TYPES,) if Path(context.project, COMPILER).is_file() else ()),
-        *(PACKAGE_CHECKS if Path(context.project, MANIFEST).is_file() else ()),
+        *((TYPES,) if (context.project / COMPILER).is_file() else ()),
+        *(PACKAGE_CHECKS if (context.project / MANIFEST).is_file() else ()),
         *mutation_checks(context),
     ))
 

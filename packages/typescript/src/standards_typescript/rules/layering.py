@@ -3,13 +3,13 @@ from dataclasses import asdict
 from enum import StrEnum, auto
 from functools import partial
 from json import dumps
-from pathlib import PurePosixPath
+from pathlib import PurePath, PurePosixPath
 from typing import Final, Literal, assert_never, final
 lazy from collections.abc import Iterable, Iterator
 
 from checks.base.exceptions import RuleId
 from checks.base.guidance import Guided, Reach, Topic
-from checks.base.package_json import MANIFEST, Manifests, load_package_json
+from checks.base.package_json import MANIFEST_PATH, Manifests, load_package_json
 from checks.base.sides import tests_of
 from checks.base.values import Outcome, listing, matches, normalized
 from std.collections import (
@@ -196,21 +196,14 @@ def named_layer(value: object) -> Layer | None:
     return Layer(value) if value in Layer else None
 
 
-def folders(file: str) -> Iterator[str]:
-    return (
-        "" if folder == PurePosixPath() else str(folder)
-        for folder in PurePosixPath(file).parents
-    )
+def manifest(folder: PurePosixPath) -> PurePosixPath:
+    return folder / MANIFEST_PATH
 
 
-def manifest(folder: str) -> str:
-    return f"{folder}/{MANIFEST}" if folder else MANIFEST
-
-
-def manifests(files: Iterable[str]) -> FrozenList[str]:
+def manifests(files: Iterable[PurePosixPath]) -> FrozenList[PurePosixPath]:
     return FrozenList(
         FrozenOrderedSet(
-            manifest(folder) for file in files for folder in folders(file)
+            manifest(folder) for file in files for folder in file.parents
         ),
     )
 
@@ -218,7 +211,7 @@ def manifests(files: Iterable[str]) -> FrozenList[str]:
 def package_at(
     manifests: Manifests,
     *,
-    folder: str,
+    folder: PurePosixPath,
 ) -> Result[Package | Unknown, Malformed]:
     path = manifest(folder)
     match loaded := load_package_json(manifests.get(path), path=path):
@@ -228,20 +221,23 @@ def package_at(
             data = loaded.value
             value = data.layer
     layer = named_layer(value) if value is not None else UNDECLARED
+    written = folder.as_posix() if folder.parts else ""
     if layer is None:
-        return Ok(Unknown(folder=folder, written=dumps(value)))
-    return Ok(Package(folder=folder, name=data.name or "", layer=layer))
+        return Ok(Unknown(folder=written, written=dumps(value)))
+    return Ok(Package(folder=written, name=data.name or "", layer=layer))
 
 
-def nearest(file: str, *, manifests: OrderedSet[str]) -> str:
+def nearest(
+    file: PurePosixPath, *, manifests: OrderedSet[PurePosixPath]
+) -> PurePosixPath:
     return next(
-        (folder for folder in folders(file) if manifest(folder) in manifests),
-        "",
+        (parent for parent in file.parents if manifest(parent) in manifests),
+        PurePosixPath(),
     )
 
 
 def placed(
-    files: Iterable[str],
+    files: Iterable[PurePosixPath],
     *,
     manifests: Manifests,
 ) -> Result[Placed, Malformed]:
@@ -265,7 +261,7 @@ def placed(
     return Ok(
         Placed(
             placements=FrozenList(
-                Placement(file=PurePosixPath(file), package=at)
+                Placement(file=file, package=at)
                 for file, at in located
                 if isinstance(at, Package)
             ),
@@ -287,7 +283,7 @@ def packages_of(placed: Iterable[Placement]) -> FrozenList[Package]:
 
 def layer_issues(unknown: OrderedSet[Unknown]) -> Iterator[str]:
     return (
-        f"{manifest(package.folder)}: {LAYER} is {package.written}; {USE}"
+        f"{manifest(PurePosixPath(package.folder))}: {LAYER} is {package.written}; {USE}"
         for package in unknown
     )
 
@@ -308,7 +304,7 @@ def alternatives(glob: str) -> Iterator[str]:
     )
 
 
-def tooling(file: str) -> bool:
+def tooling(file: PurePosixPath) -> bool:
     return any(
         matches(file, glob=glob)
         for pattern in CODE_EXCLUSIONS
@@ -316,7 +312,7 @@ def tooling(file: str) -> bool:
     )
 
 
-def code(files: Iterable[str]) -> OrderedSequence[str]:
+def code(files: Iterable[PurePosixPath]) -> OrderedSequence[PurePosixPath]:
     return FrozenList(file for file in files if not tooling(file))
 
 
@@ -326,7 +322,7 @@ class LayerListing(StrEnum):
 
 
 def run(
-    files: Iterable[str],
+    files: Iterable[PurePosixPath],
     *,
     manifests: Manifests,
     listing_kind: LayerListing,
@@ -360,11 +356,11 @@ def placed_listing(found: Placed, *, listing_kind: LayerListing) -> Outcome:
 def outer_files(
     layer_map: Result[OrderedSequence[Mapped], Malformed],
     *,
-    path: str,
+    path: PurePath,
 ) -> Result[FrozenList[str], Malformed]:
     match layer_map:
         case Err(error):
-            return Err(error.at(path))
+            return Err(error.at(path.as_posix()))
         case _:
             return Ok(
                 FrozenList(
@@ -801,7 +797,7 @@ def adjusted(
     *,
     packages: OrderedSequence[Package],
     exceptions: Exceptions,
-    texts: OrderedMapping[str, str],
+    texts: OrderedMapping[PurePosixPath, str],
 ) -> OrderedMapping[FileRules, FrozenList[str]]:
     policies = FrozenList(
         (
@@ -813,7 +809,7 @@ def adjusted(
                 relative=relative_imports(
                     placement,
                     packages=packages,
-                    source=texts.get(placement.file.as_posix()),
+                    source=texts.get(placement.file),
                 ),
             ),
             placement.file.as_posix(),
@@ -837,7 +833,7 @@ def import_overrides(
     placed: OrderedSequence[Placement],
     *,
     exceptions: Exceptions,
-    texts: OrderedMapping[str, str],
+    texts: OrderedMapping[PurePosixPath, str],
 ) -> str:
     packages = packages_of(placed)
     layers = "".join(

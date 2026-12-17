@@ -1,4 +1,4 @@
-from pathlib import PurePosixPath
+from pathlib import Path, PurePosixPath
 from typing import Final
 
 from checks.base.git_index import Entry, Snapshot, project_entries
@@ -18,11 +18,13 @@ from standards_typescript.rules.node_commands import (
 )
 from tests.texts import refusal, vitest_report
 
-PATHS: Final = FrozenList(("a.ts", "web/b.ts", "api/c.ts", "README.md"))
+PATHS: Final = FrozenList(
+    map(PurePosixPath, ("a.ts", "web/b.ts", "api/c.ts", "README.md"))
+)
 OWNERS: Final = FrozenOrderedDict.of({
-    "a.ts": ".",
-    "web/b.ts": "web",
-    "api/c.ts": "api",
+    PurePosixPath("a.ts"): ".",
+    PurePosixPath("web/b.ts"): "web",
+    PurePosixPath("api/c.ts"): "api",
 })
 
 
@@ -32,16 +34,16 @@ def test_no_selection_formats_every_path() -> None:
 
 def test_a_selection_formats_its_packages_and_the_unowned_paths() -> None:
     assert selected_paths(PATHS, owners=OWNERS, selected=("web",)) == (
-        "web/b.ts",
-        "README.md",
+        PurePosixPath("web/b.ts"),
+        PurePosixPath("README.md"),
     )
     assert selected_paths(PATHS, owners=OWNERS, selected=("web", ".")) == (
-        "a.ts",
-        "web/b.ts",
-        "README.md",
+        PurePosixPath("a.ts"),
+        PurePosixPath("web/b.ts"),
+        PurePosixPath("README.md"),
     )
     assert selected_paths(PATHS, owners=OWNERS, selected=("other",)) == (
-        "README.md",
+        PurePosixPath("README.md"),
     )
 
 
@@ -85,17 +87,17 @@ def test_stryker_runs_its_config() -> None:
 
 
 def test_a_missing_vitest_report_has_no_findings() -> None:
-    assert ok(vitest_report(None, "/root")) == ()
+    assert ok(vitest_report(None, PurePosixPath("/root"))) == ()
     report = """{"testResults": [{
         "name": "/root/a.test.ts",
         "status": "failed",
         "assertionResults": [],
         "message": "boom"
     }]}"""
-    assert ok(vitest_report(report, "/root")) == (
+    assert ok(vitest_report(report, PurePosixPath("/root"))) == (
         Finding(rule="vitest", message="boom", path=PurePosixPath("a.test.ts")),
     )
-    assert refusal(vitest_report("", "/root"))
+    assert refusal(vitest_report("", PurePosixPath("/root")))
 
 
 def test_a_failed_test_reports_the_first_line_of_its_first_failure() -> None:
@@ -113,7 +115,7 @@ def test_a_failed_test_reports_the_first_line_of_its_first_failure() -> None:
             {"fullName": "c", "status": "passed"}
         ]
     }]}"""
-    assert ok(vitest_report(report, "/root")) == (
+    assert ok(vitest_report(report, PurePosixPath("/root"))) == (
         Finding(rule="vitest", message="a", path=PurePosixPath("a.test.ts")),
         Finding(
             rule="vitest",
@@ -131,7 +133,7 @@ def test_a_test_file_failing_without_a_message_says_it_failed() -> None:
         "assertionResults": [],
         "message": " "
     }]}"""
-    assert ok(vitest_report(report, "/root")) == (
+    assert ok(vitest_report(report, PurePosixPath("/root"))) == (
         Finding(
             rule="vitest",
             message="the test file failed",
@@ -144,7 +146,7 @@ def test_project_entries_are_empty_without_a_snapshot() -> None:
     inner = Entry(path=PurePosixPath("sub/a.ts"), mode="100644", blob="a" * 40)
     outer = Entry(path=PurePosixPath("b.ts"), mode="100644", blob="b" * 40)
     taken = Snapshot(
-        root="/work",
+        root=Path("/work"),
         prefix="sub/",
         tree="tree",
         index=FrozenList(),

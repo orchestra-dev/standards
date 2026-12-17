@@ -1,11 +1,11 @@
-from pathlib import PurePosixPath
+from pathlib import Path, PurePosixPath
 from typing import Final
 lazy from collections.abc import Callable, Iterable
 
 from checks.base import ast_grep
 from checks.base.exceptions import UNUSED
 from checks.base.git_index import matching
-from checks.base.values import Outcome
+from checks.base.values import Outcome, normalized
 from checks.languages.judging import readable
 from checks.languages.shared import policy_judged
 from checks.rules.repository import policy
@@ -40,8 +40,8 @@ RESOLVED: Final = FrozenOrderedDict.of({
 })
 
 
-def scripts(project: Project) -> FrozenList[str]:
-    return FrozenList(matching(FrozenList(project), globs=typescript.SCRIPTS))
+def scripts(project: Project) -> FrozenList[PurePosixPath]:
+    return FrozenList(matching(posix_paths(project), globs=typescript.SCRIPTS))
 
 
 def output(case: Case, name: str) -> Recorded:
@@ -138,7 +138,7 @@ def scanned(case: Case, project: Project) -> Result[Outcome, Malformed]:
         if (found := case.recorded.get(name)) is not None
     )
     return ast_grep.run(
-        ast_grep.Scanned(report=report, files=posix_paths(scripts(project))),
+        ast_grep.Scanned(report=report, files=scripts(project)),
         exceptions=excepted(project),
         records=schemas.known(schemas.DECODERS, wanted=ast_grep.wanted(report)),
     )
@@ -147,7 +147,11 @@ def scanned(case: Case, project: Project) -> Result[Outcome, Malformed]:
 def formatted(case: Case, _: Project) -> Result[Outcome, Malformed]:
     found = output(case, "oxfmt.txt")
     lines = FrozenList(found.output.splitlines())
-    findings = FrozenList(tool_output.unformatted(lines))
+    findings = FrozenList(
+        tool_output.unformatted(
+            PurePosixPath(normalized(line)) for line in lines if line
+        )
+    )
     return Ok(Outcome(lines=lines, status=found.status, findings=findings))
 
 
@@ -159,13 +163,14 @@ def typed(case: Case, _: Project) -> Result[Outcome, Malformed]:
 
 
 def shared_text(
-    case: Case, project: Project, path: str
+    case: Case, project: Project, path: PurePosixPath
 ) -> Result[str | None, Malformed]:
-    if path in RESOLVED.values():
-        return Ok(text(case, path))
-    if PurePosixPath(path).is_absolute():
-        return readable("/", path=path)
-    return Ok(project.get(path))
+    written = path.as_posix()
+    if written in RESOLVED.values():
+        return Ok(text(case, written))
+    if path.is_absolute():
+        return readable(Path(path.anchor), path=path)
+    return Ok(project.get(written))
 
 
 def validated(case: Case, project: Project) -> Outcome:
@@ -211,9 +216,9 @@ def policed(case: Case, project: Project) -> Steps[Outcome, Malformed]:
     )
 
     @do
-    def entry(path: str) -> Steps[tuple[str, str] | None, Malformed]:
+    def entry(path: PurePosixPath) -> Steps[tuple[str, str] | None, Malformed]:
         found = yield from shared_text(case, project, path)
-        return (path, found) if found is not None else None
+        return (path.as_posix(), found) if found is not None else None
 
     contents = yield from collected(
         entry(path)

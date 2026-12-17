@@ -1,4 +1,5 @@
 from functools import partial
+from pathlib import PurePath, PurePosixPath
 from typing import Final
 lazy from collections.abc import Iterable
 
@@ -40,9 +41,9 @@ def refusal[T](found: Result[T, Malformed]) -> str:
 
 def layer_maps(
     texts: OrderedMapping[str, str],
-) -> OrderedMapping[str, Result[FrozenList[Mapped], Malformed]]:
+) -> OrderedMapping[PurePath, Result[FrozenList[Mapped], Malformed]]:
     return FrozenOrderedDict(
-        (path, json.decode(text) >> as_type[FrozenList[Mapped]])
+        (PurePosixPath(path), json.decode(text) >> as_type[FrozenList[Mapped]])
         for path, text in texts.items()
     )
 
@@ -50,7 +51,7 @@ def layer_maps(
 def stryker_config_of(
     text: str | None,
     *,
-    path: str = "stryker.config.json",
+    path: PurePosixPath = tool_config.STRYKER_SETTINGS,
 ) -> Result[StrykerConfig, Malformed]:
     return tool_config.stryker_config_of(
         payloads.decode_stryker(text) if text is not None else None,
@@ -73,7 +74,9 @@ def oxlint_read(texts: OrderedMapping[str, str]) -> OxlintRead:
         ),
     )
     return OxlintRead(
-        texts=FrozenOrderedDict(texts.items()),
+        texts=FrozenOrderedDict(
+            (PurePosixPath(path), text) for path, text in texts.items()
+        ),
         manifests=FrozenOrderedDict(declared.items()),
     )
 
@@ -88,7 +91,7 @@ def knip(text: str, status: int = 0) -> Result[Outcome, Malformed]:
 
 def vitest_report(
     text: str | None,
-    root: str,
+    root: PurePath,
 ) -> Result[FrozenList[Finding], Malformed]:
     return typescript.vitest_findings(text, root=root)
 
@@ -100,7 +103,9 @@ def layers_of(
     listing_kind: layering.LayerListing = layering.LayerListing.ALL,
 ) -> Result[Outcome, Malformed]:
     return layering.run(
-        files, manifests=manifests(texts), listing_kind=listing_kind
+        map(PurePosixPath, files),
+        manifests=manifests(texts),
+        listing_kind=listing_kind,
     )
 
 
@@ -109,11 +114,14 @@ def knip_run(
     texts: OrderedMapping[str, str],
     exceptions: Exceptions,
 ) -> Result[Outcome, Malformed]:
+    found = FrozenOrderedDict(
+        (PurePosixPath(path), text) for path, text in texts.items()
+    )
     return run(
         setup,
-        texts=texts,
+        texts=found,
         exceptions=exceptions,
-        records=schemas.staged(DECODERS, want=partial(wanted, texts)),
+        records=schemas.staged(DECODERS, want=partial(wanted, found)),
     )
 
 
