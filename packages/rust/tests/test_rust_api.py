@@ -25,6 +25,7 @@ from standards_rust.rules.verdicts import RunCompletion
 from tests.cases import FunctionKind
 from tests.texts import api_run, read_metadata
 
+EMPTY_TRAIT: Final = rust_path("")
 ONLY_DATA: Final = (
     "; fix: take the plain values it would give, and keep the trait, closure"
     " or future in the shell, or, if it can't apply, an `api` exception with"
@@ -61,14 +62,14 @@ def pointer() -> FrozenOrderedDict[str, object]:
 
 def bound(
     trait: str,
-    path: RustPath | None = None,
+    path: RustPath = EMPTY_TRAIT,
     args: object = None,
 ) -> object:
     return FrozenOrderedDict.of({
         "trait_bound": FrozenOrderedDict.of({
             "trait": FrozenOrderedDict.of({
                 "id": trait,
-                "path": str(path) if path is not None else "",
+                "path": str(path),
                 "args": args,
             }),
         }),
