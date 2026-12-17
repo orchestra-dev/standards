@@ -2,6 +2,7 @@
 path = "src/standards_rust/**/*.py"
 rule = "direct-io"
 names = [
+    "standards_rust.languages.manifests.manifest_at",
     "standards_rust.languages.manifests.member_at",
     "standards_rust.languages.manifests.members",
     "standards_rust.languages.profiles.text_of",

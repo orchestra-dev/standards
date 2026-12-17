@@ -88,3 +88,9 @@ names = [
     "standards_python.languages.mutmut_runner.saved",
 ]
 reason = "shell-effect: The standalone mutmut and pytest adapters read and write files in the target interpreter, which may lack std."
+
+[[exception]]
+path = "src/standards_python/languages/mutation_fates.py"
+rule = "direct-io"
+names = ["standards_python.languages.mutation_fates.mutation_observation"]
+reason = "shell-effect: The synchronous mutation reporter reads the killer marker written by the pytest adapter."
