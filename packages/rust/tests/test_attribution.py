@@ -408,16 +408,16 @@ ROOTED: Final = dumps(
 @pytest.mark.parametrize(
     "path",
     FrozenList((
-        "/elsewhere/src/lib.rs",
-        "../elsewhere/src/lib.rs",
-        "C:/src/lib.rs",
+        PurePosixPath("/elsewhere/src/lib.rs"),
+        PurePosixPath("../elsewhere/src/lib.rs"),
+        PurePosixPath("C:/src/lib.rs"),
     )),
 )
-def test_a_finding_outside_the_workspace_records_nothing(path: str) -> None:
+def test_a_finding_outside_the_workspace_records_nothing(
+    path: PurePosixPath,
+) -> None:
     given = evidence(
-        findings=(
-            Finding(rule="api", message="x", path=PurePosixPath(path), line=1),
-        ),
+        findings=(Finding(rule="api", message="x", path=path, line=1),),
     )
     assert attributed("api", "1", given, ("tool", "lib"), ROOTED) == ()
 

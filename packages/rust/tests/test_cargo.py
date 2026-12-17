@@ -1,5 +1,5 @@
 from json import dumps
-from pathlib import PurePosixPath
+from pathlib import PurePosixPath, PureWindowsPath
 from typing import Final
 
 import pytest
@@ -39,12 +39,12 @@ SOURCELESS: Final = (
 def member(
     name: str,
     *dependencies: str,
-    path: str = "",
+    path: PureWindowsPath | None = None,
 ) -> FrozenOrderedDict[str, object]:
-    folder = path or f"crates\\{name}"
+    folder = path if path is not None else PureWindowsPath("crates", name)
     return FrozenOrderedDict.of({
         "name": name,
-        "manifest_path": f"{ROOT}\\{folder}\\Cargo.toml",
+        "manifest_path": str(PureWindowsPath(ROOT) / folder / "Cargo.toml"),
         "dependencies": FrozenList((
             FrozenOrderedDict.of({"name": "serde", "path": None}),
             *(

@@ -15,6 +15,7 @@ from std.result import Ok
 
 from standards_rust.languages.payloads import effects
 from standards_rust.rules.api import documents
+from standards_rust.rules.rust_paths import RustPath, rust_path
 from standards_rust.rules.rustdoc import (
     FunctionPointer,
     TraitObject,
@@ -57,12 +58,16 @@ def pointer() -> FrozenOrderedDict[str, object]:
     return FrozenOrderedDict.of({"function_pointer": EMPTY_MAPPING})
 
 
-def bound(trait: str, path: str = "", args: object = None) -> object:
+def bound(
+    trait: str,
+    path: RustPath = RustPath(segments=FrozenList()),
+    args: object = None,
+) -> object:
     return FrozenOrderedDict.of({
         "trait_bound": FrozenOrderedDict.of({
             "trait": FrozenOrderedDict.of({
                 "id": trait,
-                "path": path,
+                "path": str(path),
                 "args": args,
             }),
         }),
@@ -322,7 +327,9 @@ def test_every_way_to_hand_the_core_an_effect() -> None:
             span(11),
             FrozenList((
                 FrozenOrderedDict.of({
-                    "impl_trait": FrozenList((bound("99", path="Mystery"),)),
+                    "impl_trait": FrozenList((
+                        bound("99", path=rust_path("Mystery")),
+                    )),
                 }),
             )),
         ),
@@ -331,7 +338,9 @@ def test_every_way_to_hand_the_core_an_effect() -> None:
             span(12),
             FrozenList((
                 FrozenOrderedDict.of({
-                    "impl_trait": FrozenList((bound("9", path="Odd"),)),
+                    "impl_trait": FrozenList((
+                        bound("9", path=rust_path("Odd")),
+                    )),
                 }),
             )),
         ),

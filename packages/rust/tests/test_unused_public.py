@@ -23,6 +23,7 @@ from standards_rust.rules.public_items import (
     UnreadDocument,
     public_items,
 )
+from standards_rust.rules.rust_paths import RustPath, rust_path
 from standards_rust.rules.scip import Document, Occurrence
 from standards_rust.rules.unused_public import (
     NO_ANALYZER,
@@ -346,7 +347,7 @@ def entry_of(
     })
 
 
-def resolved(path: str, *arguments: object) -> object:
+def resolved(path: RustPath, *arguments: object) -> object:
     angle = FrozenOrderedDict.of({
         "angle_bracketed": FrozenOrderedDict.of({
             "args": FrozenList(arguments),
@@ -355,7 +356,7 @@ def resolved(path: str, *arguments: object) -> object:
     })
     return FrozenOrderedDict.of({
         "resolved_path": FrozenOrderedDict.of({
-            "path": path,
+            "path": str(path),
             "id": 9,
             "args": angle,
         }),
@@ -405,7 +406,7 @@ RUSTDOC: Final = FrozenOrderedDict.of({
         "impl",
         FrozenOrderedDict.of({
             "for": resolved(
-                "crate::Bounded",
+                rust_path("crate::Bounded"),
                 FrozenOrderedDict.of({
                     "type": FrozenOrderedDict.of({"primitive": "u8"}),
                 }),
@@ -441,7 +442,7 @@ RUSTDOC: Final = FrozenOrderedDict.of({
     "15": entry_of(
         "impl",
         FrozenOrderedDict.of({
-            "for": resolved("Wrap"),
+            "for": resolved(rust_path("Wrap")),
             "trait": FrozenOrderedDict.of({"path": "Clone"}),
             "items": FrozenList((16,)),
         }),
