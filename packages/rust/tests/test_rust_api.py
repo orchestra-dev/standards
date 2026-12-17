@@ -60,14 +60,14 @@ def pointer() -> FrozenOrderedDict[str, object]:
 
 def bound(
     trait: str,
-    path: RustPath = RustPath(segments=FrozenList()),
+    path: RustPath | None = None,
     args: object = None,
 ) -> object:
     return FrozenOrderedDict.of({
         "trait_bound": FrozenOrderedDict.of({
             "trait": FrozenOrderedDict.of({
                 "id": trait,
-                "path": str(path),
+                "path": "" if path is None else str(path),
                 "args": args,
             }),
         }),
