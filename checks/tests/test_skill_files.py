@@ -80,13 +80,10 @@ def rules_home(home: Path) -> str:
 
 
 def teaching(_standards: str, *, config: str) -> Teaching:
+    core = Path(config).parent.parent / "rules-core" / "sgconfig.yml"
     return Teaching(
         configs=FrozenList((config,)),
-        core_configs=FrozenList((
-            Path(config)
-            .parent.parent.joinpath("rules-core/sgconfig.yml")
-            .as_posix(),
-        )),
+        core_configs=FrozenList((core.as_posix(),)),
         guided=FrozenOrderedDict.of({
             RuleId("PUR001"): Guided(
                 note="keep the core pure",

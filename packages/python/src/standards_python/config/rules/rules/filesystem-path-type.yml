@@ -2,7 +2,7 @@ id: filesystem-path-type
 language: python
 severity: error
 message: a filesystem path is typed as text
-note: use `Path` for filesystem I/O and `PurePosixPath` for repository-relative paths. Give serialized input a text name such as `path_text` and decode it where it enters. Use a domain name such as `json_pointer` for other kinds of addresses.
+note: use `Path` for paths on the host filesystem. Use `PurePosixPath` when the format specifies POSIX syntax, such as a Git tree entry. Give serialized input a text name such as `path_text` and decode it where it enters. Use a domain name such as `json_pointer` for other kinds of addresses.
 metadata:
   category: banned
   topic: types
