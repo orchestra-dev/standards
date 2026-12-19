@@ -12,6 +12,7 @@ from standards_testkit.shells import checked, real
 from std.collections import (
     FrozenList,
     FrozenOrderedDict,
+    FrozenOrderedSet,
     OrderedSequence,
 )
 from std.record import record
@@ -360,6 +361,11 @@ CASES: Final = FrozenOrderedDict.of({
 })
 
 
+def root_name(path_text: str) -> str:
+    root, _, _ = path_text.partition("/")
+    return root
+
+
 def git(directory: Path, *arguments: str) -> None:
     done = checks.runtime.git.git(GIT, *arguments, directory=str(directory))
     assert done.returncode == 0, done.stderr
@@ -417,13 +423,13 @@ def crate_findings(
         if isinstance(verdict.status, Failed | Skipped)
         else None
     )
-    diagnosed = {
-        found.path.parts[0]
+    diagnosed = FrozenOrderedSet(
+        root_name(found.path.as_posix())
         for found in verdict.findings
         if found.path is not None
-    }
+    )
     unreached = sorted(
-        {name.partition("/")[0] for name in verdict.unrun} - diagnosed
+        FrozenOrderedSet(root_name(name) for name in verdict.unrun) - diagnosed
     )
     if reason is not None or unreached:
         detail = reason.text if reason is not None else ", ".join(unreached)

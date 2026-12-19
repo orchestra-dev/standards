@@ -153,7 +153,7 @@ def adjusted(
 
 
 def applicable(project: Path) -> bool:
-    return (project / "Cargo.toml").is_file()
+    return resolved.is_file(project / "Cargo.toml")
 
 
 def enforced(context: Context, *, scans: Scans) -> Verdict:
@@ -163,7 +163,7 @@ def enforced(context: Context, *, scans: Scans) -> Verdict:
         case Ok(Verdict() as evidence):
             pass
         case Ok(FrozenList() as reports):
-            project = PurePosixPath(context.project.resolve().as_posix())
+            project = resolved.absolute(Path(), project=context.project)
             return scanned(
                 context,
                 scans=scans,
@@ -203,7 +203,7 @@ def with_analysis(check: Check, *, context: Context, scans: Scans) -> Check:
         shipped=check.shipped
         + resolved.source_paths()
         + FrozenList((
-            str(Path(__file__).resolve()),
-            str(Path(resolved_inputs.__file__).resolve()),
+            str(Path(__file__).absolute()),
+            str(Path(resolved_inputs.__file__).absolute()),
         )),
     )

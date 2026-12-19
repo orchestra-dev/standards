@@ -1,24 +1,45 @@
 from functools import partial
 from pathlib import Path, PurePosixPath
 from tempfile import TemporaryDirectory
-from typing import Final
-lazy from collections.abc import Callable
+from typing import Final, assert_never
+lazy from collections.abc import Callable, Iterable
 
 from checks.base import ast_grep
 from checks.base.values import Outcome, Passed, Verdict
+from checks.languages.judging import undecoded
+from checks.plan.declaration import Context
 from checks.rules.repository.policy import Policy
 from checks.runtime import schemas
 from checks.runtime.process import SUBPROCESSES
 from standards_testkit.helpers import excepted, ok, posix_paths
 from standards_testkit.shells import real
-from std.collections import FrozenList, FrozenOrderedDict, OrderedMapping
+from std.codec import as_type, json
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    FrozenOrderedSet,
+    OrderedMapping,
+    OrderedSequence,
+)
+from std.result import Err, Ok, Steps, do
+from std.schema import Malformed
 lazy from standards_testkit.catalogued import Case
 
-from standards_rust.languages.resolved import checked, host_capabilities
+from standards_rust.languages.resolved import (
+    AnalysisMode,
+    ReportFields,
+    analysed,
+    checked,
+    evidence_text,
+    failed,
+    report,
+    reported,
+)
 from standards_rust.rules import core_crates, scip, unused_public
 from standards_rust.rules.cargo import package_roots
 from standards_rust.rules.drift import RUST
 from standards_rust.rules.public_items import public_wanted, read_public
+from standards_rust.rules.resolved import CHECK, Report
 from standards_rust.rules.sources import RUST_CODE
 from standards_rust.rules.tool_output import clippy_findings
 from standards_rust.rules.verdicts import RunCompletion, nextest_verdict
@@ -171,7 +192,9 @@ edition = "2024"
 path = "core/src/lib.rs"
 """
         )
-        _ = source.write_text(project[LIBRARY])
+        text = project.get(LIBRARY)
+        assert text is not None
+        _ = source.write_text(text)
         given = real(root, tools=SUBPROCESSES)
         verdict = (
             host_capabilities(given, libraries=("fixture",))
@@ -182,6 +205,45 @@ path = "core/src/lib.rs"
             status=int(not isinstance(verdict.status, Passed)),
             findings=verdict.findings,
         )
+
+
+@do
+def inventory_libraries(
+    context: Context,
+) -> Steps[OrderedSequence[Report], Malformed]:
+    text = yield from evidence_text(context.logs / "inventory.json")
+    rows = yield from json.decode(text) >> as_type[FrozenList[ReportFields]]
+    return FrozenList(
+        report(row, project=context.project)
+        for row in rows
+        if row.get("library") and not row.get("test")
+    )
+
+
+def host_capabilities(context: Context, *, libraries: Iterable[str]) -> Verdict:
+    match analysed(context, mode=AnalysisMode.INVENTORY):
+        case Err(error):
+            return undecoded(context, check=CHECK, error=error)
+        case Ok(Verdict() as verdict):
+            return verdict
+        case _:
+            pass
+    match inventory := inventory_libraries(context):
+        case Err(error):
+            return undecoded(context, check=CHECK, error=error)
+        case Ok(reports):
+            names = FrozenOrderedSet(libraries)
+            chosen = FrozenList(row for row in reports if row.package in names)
+            missing = names - FrozenOrderedSet(row.package for row in chosen)
+            if missing:
+                return failed(
+                    f"missing resolved core library evidence for {', '.join(missing)}"
+                )
+            return reported(
+                context, reports=chosen, rules=("core-host-capability",)
+            )
+        case _:
+            assert_never(inventory)
 
 
 JUDGES: Final = FrozenOrderedDict[str, Judge]((

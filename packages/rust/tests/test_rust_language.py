@@ -1,11 +1,12 @@
+import os
 from dataclasses import field, replace
 from enum import Enum
 from itertools import pairwise
 from json import dumps
-from os import getenv
+from os import fsencode, getenv
 from pathlib import Path, PurePosixPath
 from typing import Final, final
-lazy from collections.abc import Iterable, Iterator
+lazy from collections.abc import Callable, Iterable, Iterator
 
 import pytest
 from checks.base.schema import EMPTY_MAPPING
@@ -871,7 +872,19 @@ def test_lint_rekeys_when_the_loaded_project_config_changes(
     assert before != after
 
 
-def clippy_unit_keys(given: Context, check: str) -> FrozenOrderedDict[str, str]:
+def rust_source(path: PurePosixPath) -> bool:
+    return path.suffix == ".rs"
+
+
+def rust_source_selector(_: Checking) -> Callable[[PurePosixPath], bool]:
+    return rust_source
+
+
+def no_projection(_: str) -> None:
+    return None
+
+
+def clippy_unit_keys(given: Context, check: str) -> OrderedMapping[str, str]:
     library = opened(given.project, root=given.project)
     assert isinstance(library, Opened)
     declaration = named(given, check)
@@ -886,8 +899,8 @@ def clippy_unit_keys(given: Context, check: str) -> FrozenOrderedDict[str, str]:
         keys=library.keys,
         part=library.part,
         root=given.project,
-        otherwise=lambda _: lambda path: path.suffix == ".rs",
-        by=lambda _: None,
+        otherwise=rust_source_selector,
+        by=no_projection,
     )
     return FrozenOrderedDict(
         (unit.scope, key)
@@ -910,12 +923,13 @@ def test_nested_clippy_edits_rekey_only_the_owning_package(
     configured = clippy_unit_keys(given, check)
     _ = added.write_text('msrv = "1.81"\n', encoding="utf-8")
     edited = clippy_unit_keys(given, check)
-    assert edited["app/src/main.rs"] != configured["app/src/main.rs"]
-    assert configured["app/src/main.rs"] != before["app/src/main.rs"]
+    assert edited.get("app/src/main.rs") != configured.get("app/src/main.rs")
+    assert configured.get("app/src/main.rs") != before.get("app/src/main.rs")
+    assert before.get("core/src/lib.rs") is not None
     assert (
-        edited["core/src/lib.rs"]
-        == configured["core/src/lib.rs"]
-        == before["core/src/lib.rs"]
+        edited.get("core/src/lib.rs")
+        == configured.get("core/src/lib.rs")
+        == before.get("core/src/lib.rs")
     )
 
 
@@ -995,6 +1009,38 @@ def test_sccache_startup_does_not_inherit_the_run_temp(cargo: Cargo) -> None:
     assert startup.read_text(encoding="utf-8") != given.environment.get(
         "TMPDIR"
     )
+
+
+@pytest.mark.skipif(
+    os.name == "nt", reason="sccache uses named pipes on Windows"
+)
+def test_sccache_starts_with_a_short_socket_path_from_a_deep_cache(
+    cargo: Cargo,
+) -> None:
+    standard = cargo.context()
+    cache = cargo.root / ("nested-" * 16)
+    given = replace(
+        standard,
+        environment=standard.environment
+        | FrozenOrderedDict.of({
+            "XDG_CACHE_HOME": str(cache),
+            "SCCACHE_SERVER_UDS": "test.sock",
+        }),
+    )
+
+    def launch(invocation: Invocation) -> Finished:
+        if invocation.argv == ("sccache", "--start-server"):
+            scratch = invocation.env.get("TMPDIR")
+            assert scratch is not None
+            startup_socket = Path(scratch) / "sccacheABCDEF" / "sock"
+            assert len(fsencode(startup_socket)) < 104
+        return cargo.run(invocation)
+
+    assert (
+        ran(replace(given, tools=faked(launch, *cargo.missing)), "lint").status
+        == Passed()
+    )
+    assert "--start-server" in FrozenList(cargo.called("sccache"))
 
 
 def test_lint_runs_cargo_without_sccache_and_skips_without_cargo(
@@ -1744,24 +1790,24 @@ def test_lint_uses_each_packages_policy_across_a_dev_dependency(
     assert verdict.passed == ("reader",)
     assert FrozenOrderedSet(
         (str(found.path), found.rule) for found in verdict.findings
-    ) == {
+    ) == FrozenOrderedSet((
         ("clean/model/src/lib.rs", "clippy::disallowed_types"),
         ("clean/model/src/lib.rs", "clippy::disallowed_methods"),
         ("clean/model/src/lib.rs", "clippy::disallowed_macros"),
-    }
+    ))
     _ = policy.write_text(
         'disallowed-types = ["std::fs::File"]\n', encoding="utf-8"
     )
     edited = ran(given, "lint", names)
-    assert FrozenOrderedSet(found.rule for found in edited.findings) == {
-        "clippy::disallowed_types",
-    }
+    assert FrozenOrderedSet(
+        found.rule for found in edited.findings
+    ) == FrozenOrderedSet(("clippy::disallowed_types",))
     _ = policy.rename(given.project / "reader/clippy.toml")
     moved = ran(given, "lint", names)
     assert moved.passed == ("model",)
-    assert FrozenOrderedSet(str(found.path) for found in moved.findings) == {
-        "reader/src/lib.rs",
-    }
+    assert FrozenOrderedSet(
+        str(found.path) for found in moved.findings
+    ) == FrozenOrderedSet(("reader/src/lib.rs",))
     (given.project / "reader/clippy.toml").unlink()
     assert ran(given, "lint", names).status == Passed()
 
@@ -1804,9 +1850,9 @@ def test_inherited_lint_groups_accept_the_match_that_the_method_ban_recommends(
     )
     banned = ran(given, "lint", ("model",))
     assert isinstance(banned.status, Failed)
-    assert FrozenOrderedSet(found.rule for found in banned.findings) == {
-        "clippy::disallowed_methods",
-    }
+    assert FrozenOrderedSet(
+        found.rule for found in banned.findings
+    ) == FrozenOrderedSet(("clippy::disallowed_methods",))
     manifest = given.project / "Cargo.toml"
     explicit = manifest.read_text(encoding="utf-8") + (
         'option_if_let_else = { level = "forbid" }\n'

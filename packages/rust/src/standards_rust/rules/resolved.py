@@ -1,3 +1,4 @@
+from enum import Enum
 from pathlib import PurePosixPath
 from typing import Final, NamedTuple, final
 lazy from collections.abc import Iterable
@@ -11,6 +12,7 @@ from std.collections import (
     FrozenList,
     FrozenOrderedDict,
     FrozenOrderedSet,
+    OrderedSequence,
     tally,
 )
 from std.record import record
@@ -21,7 +23,6 @@ BOOLEAN_STORAGE: Final = "bool-storage"
 DISCARDED_ERROR: Final = "discarded-result-error"
 DROP_FUNCTION: Final = "drop-fn"
 MACRO: Final = "construct-macro"
-HOST: Final = "core-host-capability"
 NUMERIC_CHOICE: Final = "numeric-choice"
 TRAIT_IMPL: Final = "impl-trait"
 TRAIT_DEF: Final = "construct-item-trait"
@@ -53,12 +54,17 @@ RULES: Final = FrozenOrderedSet[str]((
 ))
 
 
+class TargetKind(Enum):
+    BUILD = "build"
+    TEST = "test"
+
+
 @final
 @record
 class Target:
     manifest: PurePosixPath
     source: PurePosixPath
-    test: bool
+    profile: TargetKind
     features: FrozenList[str]
 
 
@@ -88,7 +94,6 @@ class Diagnostic:
 class Report:
     target: Target
     package: str
-    library: bool
     platform: str
     files: FrozenList[PurePosixPath]
     findings: FrozenList[Diagnostic]
@@ -97,7 +102,7 @@ class Report:
 
 def uncovered(
     expected: Iterable[Target], *, observed: Iterable[Target]
-) -> FrozenList[Target]:
+) -> OrderedSequence[Target]:
     wanted = tally(expected)
     found = tally(observed)
     return FrozenList(
@@ -109,7 +114,7 @@ def uncovered(
 
 def findings(
     reports: Iterable[Report], *, project: PurePosixPath
-) -> FrozenList[Diagnostic]:
+) -> OrderedSequence[Diagnostic]:
     return FrozenList(
         sorted(
             FrozenOrderedSet(
@@ -130,6 +135,8 @@ class FindingOrder(NamedTuple):
     rule: str
     owner: str
     message: str
+    end_line: int
+    end_column: int
 
 
 def order_of(diagnostic: Diagnostic) -> FindingOrder:
@@ -141,6 +148,8 @@ def order_of(diagnostic: Diagnostic) -> FindingOrder:
         rule=diagnostic.rule,
         owner=diagnostic.owner,
         message=diagnostic.message,
+        end_line=site.end_line,
+        end_column=site.end_column,
     )
 
 
