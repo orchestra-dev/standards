@@ -47,6 +47,7 @@ from standards_python.rules.data_index import (
 from standards_python.rules.dependencies import sourced
 from standards_python.rules.purity import shell_paths
 from standards_python.rules.source import Finding, completed, dotted
+from standards_python.rules.vendor_literals import calls, fixed_mcp_server
 lazy from standards_python.rules.pyproject import Pyproject
 
 GUIDANCE: Final = FrozenOrderedDict.of({
@@ -224,10 +225,21 @@ def file_findings(
 ) -> Iterator[Finding]:
     tree = parse(text, filename=path.as_posix())
     names = vendor_names(tree, known=known)
+    exempt = (
+        FrozenOrderedSet(
+            call
+            for call, bindings in calls(tree)
+            if fixed_mcp_server(call, bindings=bindings)
+        )
+        if "mcp" in text
+        else FrozenOrderedSet()
+    )
     for call in unguarded_calls(
         tree, protection=CallProtection.GUARDED, bindings=FrozenOrderedDict()
     ):
-        if module := names.get(top_of(dotted(call.func) or "")):
+        if call not in exempt and (
+            module := names.get(top_of(dotted(call.func) or ""))
+        ):
             yield unguarded(call, module=module)
 
 

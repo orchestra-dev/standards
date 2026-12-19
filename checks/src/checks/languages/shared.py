@@ -1020,16 +1020,28 @@ def unexcepted(
     )
 
 
+NO_FIX_EXCLUSIONS: Final[
+    OrderedMapping[str, FrozenOrderedSet[PurePosixPath]]
+] = FrozenOrderedDict()
+
+
 def fix_runs(
     scan: Scan,
     *,
     exceptions: Exceptions,
+    excluded: OrderedMapping[
+        str, FrozenOrderedSet[PurePosixPath]
+    ] = NO_FIX_EXCLUSIONS,
 ) -> OrderedMapping[FrozenList[PurePosixPath], FrozenList[str]]:
     kept = FrozenList(
         (
             rule.stem,
             FrozenList(
-                unexcepted(rule.stem, files=scan.files, exceptions=exceptions)
+                path
+                for path in unexcepted(
+                    rule.stem, files=scan.files, exceptions=exceptions
+                )
+                if path not in excluded.get(rule.stem, ())
             ),
         )
         for rule in sorted(Path(scan.config).parent.glob("rules/*.yml"))
@@ -1076,11 +1088,16 @@ def rules_fixed(
     *,
     scans: Iterable[Scan],
     exceptions: Exceptions,
+    excluded: OrderedMapping[
+        str, FrozenOrderedSet[PurePosixPath]
+    ] = NO_FIX_EXCLUSIONS,
 ) -> Verdict:
     stops = (
         rewritten(context, config=scan.config, rules=rules, files=files)
         for scan in scans
-        for files, rules in fix_runs(scan, exceptions=exceptions).items()
+        for files, rules in fix_runs(
+            scan, exceptions=exceptions, excluded=excluded
+        ).items()
     )
     return next(filter(None, stops), Verdict(status=Passed()))
 

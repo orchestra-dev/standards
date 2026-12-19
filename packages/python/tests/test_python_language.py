@@ -1124,6 +1124,55 @@ def test_the_rules_fix_rewrites_each_file_no_exception_covers(
     assert fixed(faked(root, Fake(missing=MISSING)), "rules") == NO_UVX
 
 
+@pytest.mark.parametrize("newline", FrozenList(("\n", "\r\n")))
+def test_rules_fix_keeps_vendor_displays_and_fixes_other_lists(
+    root: Path,
+    newline: str,
+) -> None:
+    source = newline.join((
+        "import pytest",
+        "pytest.main([])",
+        "owned = [1]",
+        "",
+    ))
+    write(root, files=FrozenOrderedDict.of({"a.py": source}))
+    candidates = FrozenList((
+        ("[]", 1, 12, "FrozenList(())"),
+        ("[1]", 2, 8, "FrozenList((1,))"),
+    ))
+    report = "".join(
+        dumps(
+            FrozenOrderedDict.of({
+                "file": "a.py",
+                "ruleId": "immutable-literals",
+                "range": FrozenOrderedDict.of({
+                    "start": FrozenOrderedDict.of({
+                        "line": line,
+                        "column": column,
+                    }),
+                }),
+                "replacement": replacement,
+                "replacementOffsets": FrozenOrderedDict.of({
+                    "start": source.index(text),
+                    "end": source.index(text) + len(text),
+                }),
+            }),
+            default=dict,
+        )
+        + "\n"
+        for text, line, column, replacement in candidates
+    )
+    assert fixed(faked(root, Fake(probed=report)), "rules") == Verdict(
+        status=Passed(),
+    )
+    assert (root / "a.py").read_bytes() == newline.join((
+        "import pytest",
+        "pytest.main([])",
+        "owned = FrozenList((1,))",
+        "",
+    )).encode()
+
+
 def test_banned_runs_the_core_rules_over_the_core_alone(root: Path) -> None:
     write(
         root,

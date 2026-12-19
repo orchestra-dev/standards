@@ -47,7 +47,6 @@ from checks.languages.shared import (
     piped,
     policed,
     repository_checks,
-    rules_fixed,
     shipped_standards,
     volume,
     with_project,
@@ -102,7 +101,7 @@ lazy from checks.plan.units import RuleFiles
 lazy from checks.runtime.package import Project
 lazy from checks.runtime.schemas import Decoders
 
-from standards_python.languages import profiles, units, unused
+from standards_python.languages import profiles, units, unused, vendor_fixes
 from standards_python.languages.coverage_context import (
     HYPOTHESIS_PLUGIN,
     coverage_context_stamp,
@@ -1687,7 +1686,7 @@ def rules_rewritten(
             pass
         case failure:
             return undecoded(context, check="rules", error=failure.error)
-    return rules_fixed(
+    return vendor_fixes.fixed(
         context,
         scans=rule_scans(files, declared=project),
         exceptions=rule_exceptions,
