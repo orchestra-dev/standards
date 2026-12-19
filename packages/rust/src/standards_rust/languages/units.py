@@ -2,6 +2,8 @@ from typing import Final
 
 from checks.plan.units import (
     EXCEPTED,
+    AncestorConfig,
+    Config,
     PartScope,
     PerFile,
     PerPart,
@@ -10,6 +12,7 @@ from checks.plan.units import (
     config_names,
     nearest,
 )
+from librarian.core.tree import Segment
 from librarian.core.units import Interface
 from std.collections import FrozenList
 
@@ -27,10 +30,15 @@ EDITION: Final = FrozenList((
     TOOLCHAIN,
 ))
 COMPILED: Final = FrozenList((nearest(CARGO, "features"), LOCK, *EDITION))
-LINTS: Final = FrozenList((
+LINTS: Final = FrozenList((at_root(CARGO, "workspace", "lints"),))
+CLIPPY_INPUTS: Final = FrozenList((
     nearest(CARGO, "lints"),
-    at_root(CARGO, "workspace", "lints"),
-    *(at_root(name) for name in CLIPPY_CONFIGS),
+    Config(
+        file=AncestorConfig(
+            marker=Segment(CARGO),
+            names=FrozenList(map(Segment, CLIPPY_CONFIGS)),
+        )
+    ),
 ))
 LAYER: Final = nearest(CARGO, "package", "metadata", "standards")
 
@@ -46,12 +54,14 @@ FORMAT: Final = Units(
 LINT: Final = Units(
     grain=PerFile(reach=Interface()),
     config=FrozenList((*COMPILED, *LINTS)),
+    file_config=CLIPPY_INPUTS,
     tool="clippy",
-    configs=CARGO_CONFIGS | config_names(*CLIPPY_CONFIGS),
+    configs=CARGO_CONFIGS,
 )
 CORE: Final = Units(
     grain=PerFile(reach=Interface()),
     config=FrozenList((*COMPILED, *LINTS, LAYER, EXCEPTED)),
+    file_config=CLIPPY_INPUTS,
 )
 API: Final = Units(
     grain=PerFile(reach=Interface()),

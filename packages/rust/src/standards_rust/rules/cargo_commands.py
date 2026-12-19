@@ -36,7 +36,7 @@ MUTANTS_PROFILE: Final = re.compile(r"^\[profile\.mutants\]", MULTILINE)
 
 def wraps_sccache(environment: OrderedMapping[str, str]) -> bool:
     incremental = environment.get("CARGO_INCREMENTAL", "0") != "0"
-    return not (environment.get("RUSTC_WRAPPER") or incremental)
+    return "RUSTC_WRAPPER" not in environment and not incremental
 
 
 def package_filter(selected: Iterable[str]) -> FrozenList[str]:

@@ -133,3 +133,4 @@ def test_sccache_wraps_only_a_plain_build() -> None:
     assert wraps_sccache(FrozenOrderedDict.of({"CARGO_INCREMENTAL": "0"}))
     assert not wraps_sccache(FrozenOrderedDict.of({"CARGO_INCREMENTAL": "1"}))
     assert not wraps_sccache(FrozenOrderedDict.of({"RUSTC_WRAPPER": "other"}))
+    assert not wraps_sccache(FrozenOrderedDict.of({"RUSTC_WRAPPER": ""}))

@@ -252,6 +252,40 @@ FLAGS: Final = FrozenOrderedDict.of({
     "deny": "-D",
     "forbid": "-F",
 })
+OPTION_MATCH_ADVICE: Final = ("option_if_let_else", "map_unwrap_or")
+
+
+def match_advice(
+    project: CargoLints, *, standard: CargoLints
+) -> Result[FrozenList[str], Malformed]:
+    conflicting = FrozenList(
+        name
+        for name in OPTION_MATCH_ADVICE
+        if any(
+            (setting := policy.clippy.get(name)) is not None
+            and setting.level != "allow"
+            for policy in (project, standard)
+        )
+    )
+    if conflicting:
+        named = ", ".join(f"clippy::{name}" for name in conflicting)
+        change = ", ".join(f'{name} = "allow"' for name in conflicting)
+        return Err(
+            Malformed(
+                message=(
+                    f"{named} recommends Option::map_or, which the shared "
+                    f"disallowed-methods setting bans. Set {change} in the Clippy lint table."
+                )
+            )
+        )
+    return Ok(
+        FrozenList(
+            flag
+            for name in OPTION_MATCH_ADVICE
+            if name in standard.clippy
+            for flag in ("-A", f"clippy::{name}")
+        )
+    )
 
 
 def declares_lints(manifest: CargoManifest) -> bool:
