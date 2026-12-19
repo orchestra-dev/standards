@@ -197,7 +197,8 @@ def case(
         files=FrozenOrderedDict(fixture_files(files)),
         findings=FrozenList(findings),
         recorded=FrozenOrderedDict(
-            (name, Recorded(output=output)) for name, output in recorded.items()
+            (name, Recorded(text=output, status=0))
+            for name, output in recorded.items()
         ),
     )
 

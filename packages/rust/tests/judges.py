@@ -72,7 +72,7 @@ type Judge = Callable[[Case, Project], Outcome]
 def text(case: Case, name: str) -> str:
     found = case.recorded.get(name)
     assert found is not None
-    return found.output
+    return found.text
 
 
 def documented(case: Case, project: Project) -> Outcome:

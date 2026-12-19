@@ -1,15 +1,1 @@
-{
-  "outputs": {
-    "ast-grep-0.jsonl": {
-      "status": 1,
-      "text": "{\"text\":\"throw new Error(reason);\",\"range\":{\"byteOffset\":{\"start\":52,\"end\":76},\"start\":{\"line\":1,\"column\":1},\"end\":{\"line\":1,\"column\":25}},\"file\":\"packages/core/src/state.ts\",\"lines\":\"\\tthrow new Error(reason);\",\"charCount\":{\"leading\":1,\"trailing\":0},\"language\":\"TypeScript\",\"ruleId\":\"throw\",\"severity\":\"error\",\"note\":\"fail with a `Data.TaggedError` through `Effect.fail`, so the error is in the Effect's type\",\"message\":\"`throw` hides the failure from the function's type\",\"labels\":[{\"text\":\"throw new Error(reason);\",\"range\":{\"byteOffset\":{\"start\":52,\"end\":76},\"start\":{\"line\":1,\"column\":1},\"end\":{\"line\":1,\"column\":25}},\"style\":\"primary\"}]}\n"
-    },
-    "ast-grep-1.jsonl": {
-      "status": 0,
-      "text": ""
-    }
-  },
-  "tools": {
-    "AST_GREP": "0.42.1"
-  }
-}
+{"tools":{"AST_GREP":"0.42.1"},"outputs":{"ast-grep-0.jsonl":{"text":"{\"charCount\":{\"leading\":1,\"trailing\":0},\"file\":\"packages/core/src/state.ts\",\"labels\":[{\"range\":{\"byteOffset\":{\"end\":76,\"start\":52},\"end\":{\"column\":25,\"line\":1},\"start\":{\"column\":1,\"line\":1}},\"style\":\"primary\",\"text\":\"throw new Error(reason);\"}],\"language\":\"TypeScript\",\"lines\":\"\\tthrow new Error(reason);\",\"message\":\"`throw` hides the failure from the function's type\",\"metadata\":{\"topic\":\"errors\"},\"note\":\"fail with a `Data.TaggedError` through `Effect.fail`, so the error is in the Effect's type\",\"range\":{\"byteOffset\":{\"end\":76,\"start\":52},\"end\":{\"column\":25,\"line\":1},\"start\":{\"column\":1,\"line\":1}},\"ruleId\":\"throw\",\"severity\":\"error\",\"text\":\"throw new Error(reason);\"}\n","status":1}}}

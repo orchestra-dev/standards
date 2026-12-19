@@ -1,15 +1,1 @@
-{
-  "outputs": {
-    "ast-grep-0.jsonl": {
-      "status": 1,
-      "text": "{\"text\":\"let count = 0;\",\"range\":{\"byteOffset\":{\"start\":0,\"end\":14},\"start\":{\"line\":0,\"column\":0},\"end\":{\"line\":0,\"column\":14}},\"file\":\"packages/core/src/state.ts\",\"lines\":\"let count = 0;\",\"charCount\":{\"leading\":0,\"trailing\":0},\"language\":\"TypeScript\",\"metaVariables\":{\"single\":{},\"multi\":{\"secondary\":[{\"text\":\"let\",\"range\":{\"byteOffset\":{\"start\":0,\"end\":3},\"start\":{\"line\":0,\"column\":0},\"end\":{\"line\":0,\"column\":3}}}]},\"transformed\":{}},\"ruleId\":\"module-binding\",\"severity\":\"error\",\"note\":\"use `const`, or keep the binding inside a function\",\"message\":\"a module-level `let` or `var` is state every importer shares\",\"labels\":[{\"text\":\"let count = 0;\",\"range\":{\"byteOffset\":{\"start\":0,\"end\":14},\"start\":{\"line\":0,\"column\":0},\"end\":{\"line\":0,\"column\":14}},\"style\":\"primary\"},{\"text\":\"let\",\"range\":{\"byteOffset\":{\"start\":0,\"end\":3},\"start\":{\"line\":0,\"column\":0},\"end\":{\"line\":0,\"column\":3}},\"style\":\"secondary\"}]}\n"
-    },
-    "ast-grep-1.jsonl": {
-      "status": 0,
-      "text": ""
-    }
-  },
-  "tools": {
-    "AST_GREP": "0.42.1"
-  }
-}
+{"tools":{"AST_GREP":"0.42.1"},"outputs":{"ast-grep-0.jsonl":{"text":"{\"charCount\":{\"leading\":0,\"trailing\":0},\"file\":\"packages/core/src/state.ts\",\"labels\":[{\"range\":{\"byteOffset\":{\"end\":14,\"start\":0},\"end\":{\"column\":14,\"line\":0},\"start\":{\"column\":0,\"line\":0}},\"style\":\"primary\",\"text\":\"let count = 0;\"},{\"range\":{\"byteOffset\":{\"end\":3,\"start\":0},\"end\":{\"column\":3,\"line\":0},\"start\":{\"column\":0,\"line\":0}},\"style\":\"secondary\",\"text\":\"let\"}],\"language\":\"TypeScript\",\"lines\":\"let count = 0;\",\"message\":\"a module-level `let` or `var` is state every importer shares\",\"metaVariables\":{\"multi\":{\"secondary\":[{\"range\":{\"byteOffset\":{\"end\":3,\"start\":0},\"end\":{\"column\":3,\"line\":0},\"start\":{\"column\":0,\"line\":0}},\"text\":\"let\"}]},\"single\":{},\"transformed\":{}},\"metadata\":{\"topic\":\"immutability\"},\"note\":\"use `const`, or keep the binding inside a function\",\"range\":{\"byteOffset\":{\"end\":14,\"start\":0},\"end\":{\"column\":14,\"line\":0},\"start\":{\"column\":0,\"line\":0}},\"ruleId\":\"module-binding\",\"severity\":\"error\",\"text\":\"let count = 0;\"}\n","status":1}}}

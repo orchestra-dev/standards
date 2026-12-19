@@ -2,6 +2,7 @@ import os
 import sys
 from io import StringIO
 from itertools import chain
+from json import dumps
 from pathlib import Path, PurePosixPath
 from time import monotonic
 from typing import Final, Protocol, final
@@ -14,9 +15,10 @@ from checks.plan.declaration import Finished, Invocation, Tools
 from checks.plan.parts import Part
 from checks.plan.selection import Selection
 from checks.runtime import package
+from checks.runtime.payloads import AstGrepRecord
 from checks.runtime.shell import Shell
 from checks.runtime.stream import RunResult
-from std.codec import as_type, json
+from std.codec import as_type, as_value, json
 from std.collections import (
     FrozenList,
     FrozenOrderedDict,
@@ -26,7 +28,7 @@ from std.collections import (
 lazy from checks.base.pins import PinName, Pins
 
 from standards_testkit.catalogued import NO_RECORDS, Recorded
-from standards_testkit.helpers import PINS, STANDARDS, ok
+from standards_testkit.helpers import PINS, STANDARDS, decode_json, ok
 from standards_testkit.recorded import (
     LOGS,
     PROJECT,
@@ -64,11 +66,19 @@ def unprepared(_: Path) -> None:
 
 @final
 @std.record.stateful
+class RuleReports:
+    names: FrozenList[str]
+    select: Callable[[Iterable[Recorded], str], Recorded]
+
+
+@final
+@std.record.stateful
 class Recorder:
     laid: Callable[[Case], OrderedMapping[str, str]]
     folder: Path
     outputs: FrozenOrderedDict[str, FrozenList[PinName]]
     tools: Tools
+    projections: FrozenOrderedDict[str, RuleReports]
     prepare: Callable[[Path], None] = unprepared
     writers: FrozenOrderedDict[str, str] = FrozenOrderedDict()
 
@@ -92,22 +102,12 @@ def run_logs(output: str) -> str:
     return logs
 
 
-def outputs_of(recording: Recording) -> Iterator[tuple[str, Recorded]]:
-    return (
-        (name, Recorded(output=output.text, status=output.status))
-        for name, output in recording.outputs.items()
-    )
-
-
 def loaded(path: Path) -> Recording:
     return decoded(path.read_text(encoding="utf-8"))
 
 
 def recorded(folder: Path, *, name: str) -> FrozenOrderedDict[str, Recorded]:
-    found = (
-        FrozenOrderedDict(outputs_of(loaded(path)))
-        for path in folder.glob(f"{name}{SUFFIX}")
-    )
+    found = (loaded(path).outputs for path in folder.glob(f"{name}{SUFFIX}"))
     return next(found, NO_RECORDS)
 
 
@@ -203,19 +203,79 @@ def unchanged(project: Path) -> None:
     untouched(FrozenList(edited(FrozenOrderedDict.of(statuses), kinds=EDITS)))
 
 
-def written(recorder: Recorder, *, logs: Path) -> Iterator[tuple[str, bytes]]:
-    files = FrozenList(
+def written(
+    names: Iterable[str],
+    *,
+    logs: Path,
+) -> Iterator[tuple[str, bytes]]:
+    return (
         (name, (logs / name).read_bytes())
-        for name in recorder.outputs
+        for name in names
         if (logs / name).is_file()
     )
-    return iter(files)
 
 
-def logged(recorder: Recorder, *, logs: Path) -> Iterator[tuple[str, str]]:
-    return (
-        (name, text.decode(errors="replace"))
-        for name, text in written(recorder, logs=logs)
+def checked_status(report: Recorded, *, expected: int) -> None:
+    if report.status != expected:
+        message = f"producer exited with {report.status}, diagnostics explain status {expected}"
+        raise ValueError(message)
+
+
+def matches_of(report: Recorded) -> FrozenList[AstGrepRecord]:
+    items = FrozenList(
+        decode_json(line, schema=AstGrepRecord)
+        for line in report.text.splitlines()
+    )
+    checked_status(
+        report,
+        expected=1
+        if any(item.get("severity") == "error" for item in items)
+        else 0,
+    )
+    return items
+
+
+def stable_match(item: AstGrepRecord) -> str:
+    fields = ok(as_value[json.Value](item, schema=AstGrepRecord))
+    return dumps(fields, sort_keys=True, separators=(",", ":"))
+
+
+def ast_grep(reports: Iterable[Recorded], rule: str) -> Recorded:
+    selected = FrozenList(
+        item
+        for report in reports
+        for item in matches_of(report)
+        if item.get("ruleId") == rule
+    )
+    return Recorded(
+        text="".join(f"{stable_match(item)}\n" for item in selected),
+        status=1
+        if any(item.get("severity") == "error" for item in selected)
+        else 0,
+    )
+
+
+def isolated(
+    recording: Recording,
+    *,
+    case: Case,
+    projection: RuleReports | None,
+) -> Recording:
+    if case.check == case.rule:
+        return recording
+    if projection is None:
+        if recording.outputs:
+            message = f"no report selection declared for {case.rule} under {case.check}"
+            raise ValueError(message)
+        return recording
+    primary, *_ = projection.names
+    if primary not in recording.outputs:
+        message = f"no {primary} report for {case.rule}"
+        raise ValueError(message)
+    result = projection.select(recording.outputs.values(), case.rule)
+    return Recording(
+        tools=recording.tools,
+        outputs=FrozenOrderedDict.of({primary: result}),
     )
 
 
@@ -239,25 +299,30 @@ def made(
         str(project.resolve()): PROJECT,
         str(project): PROJECT,
     })
-    texts = FrozenOrderedDict(
-        (name, portable(text, places=places))
-        for name, text in logged(recorder, logs=logs)
+    projection = (
+        recorder.projections.get(case.check)
+        if case.rule != case.check
+        else None
     )
-    versions = PINS
+    names = projection.names if projection else recorder.outputs.keys()
+    raw = FrozenOrderedDict(written(names, logs=logs))
     statuses = written_by(
-        statuses_of(watch.seen, texts=written(recorder, logs=logs)),
+        statuses_of(watch.seen, texts=raw.items()),
         writers=recorder.writers,
     )
-    return encoded(
-        ok(
-            recording_of(
-                texts,
-                statuses=statuses,
-                outputs=recorder.outputs,
-                versions=versions,
+    produced = ok(
+        recording_of(
+            FrozenOrderedDict(
+                (name, portable(data.decode(), places=places))
+                for name, data in raw.items()
             ),
-        ),
+            statuses=statuses,
+            outputs=recorder.outputs,
+            versions=PINS,
+        )
     )
+    selected = isolated(produced, case=case, projection=projection)
+    return f"{ok(encoded(selected))}\n"
 
 
 def record(

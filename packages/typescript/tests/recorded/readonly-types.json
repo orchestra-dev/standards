@@ -1,15 +1,1 @@
-{
-  "outputs": {
-    "ast-grep-0.jsonl": {
-      "status": 1,
-      "text": "{\"text\":\"string[]\",\"range\":{\"byteOffset\":{\"start\":29,\"end\":37},\"start\":{\"line\":0,\"column\":29},\"end\":{\"line\":0,\"column\":37}},\"file\":\"packages/core/src/state.ts\",\"lines\":\"export const first = (names: string[]): string | undefined => names[0];\",\"charCount\":{\"leading\":29,\"trailing\":34},\"replacement\":\"readonly string[]\",\"replacementOffsets\":{\"start\":29,\"end\":37},\"language\":\"TypeScript\",\"metaVariables\":{\"single\":{\"TYPE\":{\"text\":\"string[]\",\"range\":{\"byteOffset\":{\"start\":29,\"end\":37},\"start\":{\"line\":0,\"column\":29},\"end\":{\"line\":0,\"column\":37}}}},\"multi\":{},\"transformed\":{\"READONLY\":\"readonly string[]\"}},\"ruleId\":\"readonly-types\",\"severity\":\"error\",\"note\":\"use `readonly T[]`, `ReadonlyArray`, `ReadonlyMap` or `ReadonlySet`\",\"message\":\"a mutable array or collection type lets any holder change the value\",\"labels\":[{\"text\":\"string[]\",\"range\":{\"byteOffset\":{\"start\":29,\"end\":37},\"start\":{\"line\":0,\"column\":29},\"end\":{\"line\":0,\"column\":37}},\"style\":\"primary\"}]}\n"
-    },
-    "ast-grep-1.jsonl": {
-      "status": 0,
-      "text": ""
-    }
-  },
-  "tools": {
-    "AST_GREP": "0.42.1"
-  }
-}
+{"tools":{"AST_GREP":"0.42.1"},"outputs":{"ast-grep-0.jsonl":{"text":"{\"charCount\":{\"leading\":29,\"trailing\":34},\"file\":\"packages/core/src/state.ts\",\"labels\":[{\"range\":{\"byteOffset\":{\"end\":37,\"start\":29},\"end\":{\"column\":37,\"line\":0},\"start\":{\"column\":29,\"line\":0}},\"style\":\"primary\",\"text\":\"string[]\"}],\"language\":\"TypeScript\",\"lines\":\"export const first = (names: string[]): string | undefined => names[0];\",\"message\":\"a mutable array or collection type lets any holder change the value\",\"metaVariables\":{\"multi\":{},\"single\":{\"TYPE\":{\"range\":{\"byteOffset\":{\"end\":37,\"start\":29},\"end\":{\"column\":37,\"line\":0},\"start\":{\"column\":29,\"line\":0}},\"text\":\"string[]\"}},\"transformed\":{\"READONLY\":\"readonly string[]\"}},\"metadata\":{\"topic\":\"immutability\"},\"note\":\"use `readonly T[]`, `ReadonlyArray`, `ReadonlyMap` or `ReadonlySet`\",\"range\":{\"byteOffset\":{\"end\":37,\"start\":29},\"end\":{\"column\":37,\"line\":0},\"start\":{\"column\":29,\"line\":0}},\"replacement\":\"readonly string[]\",\"replacementOffsets\":{\"end\":37,\"start\":29},\"ruleId\":\"readonly-types\",\"severity\":\"error\",\"text\":\"string[]\"}\n","status":1}}}

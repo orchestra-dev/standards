@@ -142,7 +142,7 @@ def structured(_: Case, project: Project) -> Outcome:
 
 def scanned(case: Case, project: Project) -> Outcome:
     report = "".join(
-        found.output
+        found.text
         for name in SCANS
         if (found := case.recorded.get(name)) is not None
     )
@@ -188,7 +188,7 @@ def swept(_: Case, project: Project) -> Outcome:
 def linted(case: Case, project: Project) -> Outcome:
     ruff = case.recorded.get("ruff.json")
     assert ruff is not None
-    violations = ok(ruff_violations(ruff.output, root=Path(ROOT)))
+    violations = ok(ruff_violations(ruff.text, root=Path(ROOT)))
     found = FrozenList(map(ruff_finding, violations))
     assert not excepted(project).entries
     return lint_outcome(found, status=ruff.status, stale=Outcome())
@@ -269,7 +269,7 @@ def budgeted(_: Case, project: Project) -> Outcome:
 def actionlinted(case: Case, project: Project) -> Outcome:
     recorded = case.recorded.get("actionlint.jsonl")
     assert recorded is not None
-    report = recorded.output
+    report = recorded.text
     steps = FrozenOrderedDict(
         (path, text)
         for path in matching(posix_paths(project), globs=STEP_FILES)

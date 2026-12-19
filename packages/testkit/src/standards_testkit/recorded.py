@@ -1,9 +1,9 @@
 from functools import reduce
-from json import dumps
 from typing import Final, assert_never, final
 lazy from collections.abc import Iterable, Iterator
 
 from checks.base.pins import PinName
+from std.codec import as_value, json
 from std.collections import (
     FrozenOrderedDict,
     OrderedCollection,
@@ -14,36 +14,24 @@ from std.result import Err, Ok, Result, collected
 from std.schema import Malformed
 lazy from checks.base.pins import Pins
 
+from standards_testkit.catalogued import Recorded
+
 PROJECT: Final = "/project"
 LOGS: Final = "/logs"
 
 
 @final
 @record
-class Output:
-    status: int
-    text: str
-
-
-@final
-@record
 class Recording:
     tools: FrozenOrderedDict[PinName, str]
-    outputs: FrozenOrderedDict[str, Output]
+    outputs: FrozenOrderedDict[str, Recorded]
 
 
-def encoded(recording: Recording) -> str:
-    fields = FrozenOrderedDict.of({
-        "tools": recording.tools,
-        "outputs": FrozenOrderedDict.of({
-            name: FrozenOrderedDict.of({
-                "status": output.status,
-                "text": output.text,
-            })
-            for name, output in recording.outputs.items()
-        }),
-    })
-    return f"{dumps(fields, indent=2, sort_keys=True, default=dict)}\n"
+def encoded(recording: Recording) -> Result[str, Malformed]:
+    return (
+        as_value[json.Value](recording, schema=Recording, preserve_type=False)
+        >> json.encode
+    )
 
 
 def stale_pins(
@@ -85,7 +73,7 @@ def output_of(
     *,
     text: str,
     statuses: OrderedMapping[str, int],
-) -> Result[tuple[str, Output], Malformed]:
+) -> Result[tuple[str, Recorded], Malformed]:
     match statuses.get(name):
         case None:
             fix = "print it to stdout or name it in the arguments of the command that writes it"
@@ -95,7 +83,7 @@ def output_of(
                 ),
             )
         case status:
-            return Ok((name, Output(status=status, text=text)))
+            return Ok((name, Recorded(status=status, text=text)))
 
 
 def recording_of[PinsUsed: Iterable[PinName]](

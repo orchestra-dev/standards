@@ -1,15 +1,1 @@
-{
-  "outputs": {
-    "ast-grep-0.jsonl": {
-      "status": 1,
-      "text": "{\"text\":\"class Greeter {}\",\"range\":{\"byteOffset\":{\"start\":7,\"end\":23},\"start\":{\"line\":0,\"column\":7},\"end\":{\"line\":0,\"column\":23}},\"file\":\"packages/core/src/state.ts\",\"lines\":\"export class Greeter {}\",\"charCount\":{\"leading\":7,\"trailing\":0},\"language\":\"TypeScript\",\"ruleId\":\"plain-class\",\"severity\":\"error\",\"note\":\"extend `Schema.Class`, `Schema.TaggedClass`, `Schema.TaggedError`, a `Data` class or a `Context.Service` from effect, or use a plain value\",\"message\":\"a plain class hides its data and behaviour from Effect's types\",\"labels\":[{\"text\":\"class Greeter {}\",\"range\":{\"byteOffset\":{\"start\":7,\"end\":23},\"start\":{\"line\":0,\"column\":7},\"end\":{\"line\":0,\"column\":23}},\"style\":\"primary\"}]}\n"
-    },
-    "ast-grep-1.jsonl": {
-      "status": 0,
-      "text": ""
-    }
-  },
-  "tools": {
-    "AST_GREP": "0.42.1"
-  }
-}
+{"tools":{"AST_GREP":"0.42.1"},"outputs":{"ast-grep-0.jsonl":{"text":"{\"charCount\":{\"leading\":7,\"trailing\":0},\"file\":\"packages/core/src/state.ts\",\"labels\":[{\"range\":{\"byteOffset\":{\"end\":23,\"start\":7},\"end\":{\"column\":23,\"line\":0},\"start\":{\"column\":7,\"line\":0}},\"style\":\"primary\",\"text\":\"class Greeter {}\"}],\"language\":\"TypeScript\",\"lines\":\"export class Greeter {}\",\"message\":\"a plain class hides its data and behaviour from Effect's types\",\"metadata\":{\"topic\":\"types\"},\"note\":\"extend `Schema.Class`, `Schema.TaggedClass`, `Schema.TaggedError`, a `Data` class or a `Context.Service` from effect, or use a plain value\",\"range\":{\"byteOffset\":{\"end\":23,\"start\":7},\"end\":{\"column\":23,\"line\":0},\"start\":{\"column\":7,\"line\":0}},\"ruleId\":\"plain-class\",\"severity\":\"error\",\"text\":\"class Greeter {}\"}\n","status":1}}}

@@ -1,15 +1,1 @@
-{
-  "outputs": {
-    "ast-grep-0.jsonl": {
-      "status": 1,
-      "text": "{\"text\":\"for index in range(len(found)):\\n        print(index)\",\"range\":{\"byteOffset\":{\"start\":520,\"end\":572},\"start\":{\"line\":21,\"column\":4},\"end\":{\"line\":22,\"column\":20}},\"file\":\"src/tally/core.py\",\"lines\":\"    for index in range(len(found)):\\n        print(index)\",\"charCount\":{\"leading\":4,\"trailing\":0},\"language\":\"Python\",\"metaVariables\":{\"single\":{\"SEQ\":{\"text\":\"found\",\"range\":{\"byteOffset\":{\"start\":543,\"end\":548},\"start\":{\"line\":21,\"column\":27},\"end\":{\"line\":21,\"column\":32}}},\"I\":{\"text\":\"index\",\"range\":{\"byteOffset\":{\"start\":524,\"end\":529},\"start\":{\"line\":21,\"column\":8},\"end\":{\"line\":21,\"column\":13}}}},\"multi\":{},\"transformed\":{}},\"ruleId\":\"for-range-len\",\"severity\":\"error\",\"note\":null,\"message\":\"`for i in range(len(x))` - use `enumerate(x)` or iterate `x` directly\",\"labels\":[{\"text\":\"for index in range(len(found)):\\n        print(index)\",\"range\":{\"byteOffset\":{\"start\":520,\"end\":572},\"start\":{\"line\":21,\"column\":4},\"end\":{\"line\":22,\"column\":20}},\"style\":\"primary\"}],\"metadata\":{\"category\":\"banned\"}}\n"
-    },
-    "ast-grep-1.jsonl": {
-      "status": 0,
-      "text": ""
-    }
-  },
-  "tools": {
-    "AST_GREP": "0.42.1"
-  }
-}
+{"tools":{"AST_GREP":"0.42.1"},"outputs":{"ast-grep-0.jsonl":{"text":"{\"charCount\":{\"leading\":4,\"trailing\":0},\"file\":\"src/tally/core.py\",\"labels\":[{\"range\":{\"byteOffset\":{\"end\":569,\"start\":515},\"end\":{\"column\":22,\"line\":22},\"start\":{\"column\":4,\"line\":21}},\"style\":\"primary\",\"text\":\"for index in range(len(found)):\\n        consume(index)\"}],\"language\":\"Python\",\"lines\":\"    for index in range(len(found)):\\n        consume(index)\",\"message\":\"`for i in range(len(x))` - use `enumerate(x)` or iterate `x` directly\",\"metaVariables\":{\"multi\":{},\"single\":{\"I\":{\"range\":{\"byteOffset\":{\"end\":524,\"start\":519},\"end\":{\"column\":13,\"line\":21},\"start\":{\"column\":8,\"line\":21}},\"text\":\"index\"},\"SEQ\":{\"range\":{\"byteOffset\":{\"end\":543,\"start\":538},\"end\":{\"column\":32,\"line\":21},\"start\":{\"column\":27,\"line\":21}},\"text\":\"found\"}},\"transformed\":{}},\"metadata\":{\"category\":\"banned\",\"topic\":\"collections\"},\"note\":\"iterate the sequence, `for x in xs:`, or pair each item with its index: `for i, x in enumerate(xs):`\",\"range\":{\"byteOffset\":{\"end\":569,\"start\":515},\"end\":{\"column\":22,\"line\":22},\"start\":{\"column\":4,\"line\":21}},\"ruleId\":\"for-range-len\",\"severity\":\"error\",\"text\":\"for index in range(len(found)):\\n        consume(index)\"}\n","status":1}}}

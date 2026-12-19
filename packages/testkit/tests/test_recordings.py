@@ -1,3 +1,4 @@
+from dataclasses import replace
 from pathlib import Path
 from typing import Final
 
@@ -8,14 +9,17 @@ from std.collections import FrozenList, FrozenOrderedDict
 
 from standards_testkit.catalogued import Case, Recorded, fixture_files
 from standards_testkit.fakes import Spy
-from standards_testkit.helpers import PINS
-from standards_testkit.recorded import Output, Recording, encoded, named
+from standards_testkit.helpers import PINS, ok
+from standards_testkit.recorded import Recording, encoded, named
 from standards_testkit.recordings import (
     CheckRun,
     Recorder,
+    RuleReports,
     Watch,
+    ast_grep,
     check_run,
     decoded,
+    isolated,
     record,
     recorded,
     stale,
@@ -35,11 +39,13 @@ CASE: Final = Case(
 
 
 def recording(version: str) -> str:
-    return encoded(
-        Recording(
-            tools=FrozenOrderedDict.of({"OXLINT": version}),
-            outputs=FrozenOrderedDict(),
-        ),
+    return ok(
+        encoded(
+            Recording(
+                tools=FrozenOrderedDict.of({"OXLINT": version}),
+                outputs=FrozenOrderedDict(),
+            ),
+        )
     )
 
 
@@ -55,7 +61,7 @@ def test_a_recording_gives_each_output_with_its_status(tmp_path: Path) -> None:
     )
 
     assert recorded(tmp_path, name="bitwise") == FrozenOrderedDict.of({
-        "oxlint.json": Recorded(output="{}", status=1),
+        "oxlint.json": Recorded(text="{}", status=1),
     })
     assert recorded(tmp_path, name="missing") == EMPTY_MAPPING
 
@@ -195,11 +201,12 @@ def test_recording_a_case_keeps_its_outputs_with_the_pinned_versions(
         )),
         prepare=prepared.record,
         tools=faked(ruffed),
+        projections=FrozenOrderedDict(),
     )
 
     names = record(
         recorder,
-        cases=(CASE, Case(rule="F401", check="lint")),
+        cases=(replace(CASE, rule="lint"), Case(rule="F401", check="lint")),
         scratch=tmp_path / "s",
         run_check=logging(tmp_path),
     )
@@ -209,7 +216,7 @@ def test_recording_a_case_keeps_its_outputs_with_the_pinned_versions(
     assert decoded((work / "unused-import.json").read_text()) == Recording(
         tools=FrozenOrderedDict.of({"RUFF": PINS.RUFF}),
         outputs=FrozenOrderedDict.of({
-            "ruff.json": Output(status=1, text="/project/src/a.py lint"),
+            "ruff.json": Recorded(status=1, text="/project/src/a.py lint"),
         }),
     )
 
@@ -224,6 +231,7 @@ def test_a_run_that_changes_a_tracked_file_fails_the_recording(
         folder=work,
         outputs=FrozenOrderedDict(),
         tools=faked(ruffed),
+        projections=FrozenOrderedDict(),
     )
 
     with pytest.raises(RuntimeError, match=r"src/a\.py"):
@@ -233,3 +241,35 @@ def test_a_run_that_changes_a_tracked_file_fails_the_recording(
             scratch=tmp_path / "s",
             run_check=logging(tmp_path, "src/a.py"),
         )
+
+
+def test_a_missing_stream_does_not_prove_a_clean_rule() -> None:
+    recording = Recording(
+        tools=FrozenOrderedDict(), outputs=FrozenOrderedDict()
+    )
+    projection = RuleReports(
+        names=FrozenList(("match.jsonl",)), select=ast_grep
+    )
+    with pytest.raises(ValueError, match=r"no match\.jsonl report"):
+        _ = isolated(recording, case=CASE, projection=projection)
+
+
+def test_an_unknown_rule_report_cannot_be_treated_as_a_whole_check() -> None:
+    recording = Recording(
+        tools=FrozenOrderedDict.of({"RUFF": PINS.RUFF}),
+        outputs=FrozenOrderedDict.of({
+            "ruff.json": Recorded(text="error", status=2)
+        }),
+    )
+    with pytest.raises(ValueError, match="no report selection"):
+        _ = isolated(recording, case=CASE, projection=None)
+    assert (
+        isolated(recording, case=replace(CASE, rule="lint"), projection=None)
+        == recording
+    )
+
+
+def test_a_missing_exit_status_cannot_turn_into_a_pass() -> None:
+    text = '{"tools":{"RUFF":"1.0"},"outputs":{"ruff.json":{"text":"[]"}}}'
+    with pytest.raises(AssertionError, match="status"):
+        _ = decoded(text)

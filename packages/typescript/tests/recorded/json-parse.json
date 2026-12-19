@@ -1,15 +1,1 @@
-{
-  "outputs": {
-    "ast-grep-0.jsonl": {
-      "status": 1,
-      "text": "{\"text\":\"JSON.parse\",\"range\":{\"byteOffset\":{\"start\":49,\"end\":59},\"start\":{\"line\":0,\"column\":49},\"end\":{\"line\":0,\"column\":59}},\"file\":\"packages/core/src/state.ts\",\"lines\":\"export const parsed = (text: string): unknown => JSON.parse(text);\",\"charCount\":{\"leading\":49,\"trailing\":7},\"language\":\"TypeScript\",\"metaVariables\":{\"single\":{},\"multi\":{\"secondary\":[{\"text\":\"parse\",\"range\":{\"byteOffset\":{\"start\":54,\"end\":59},\"start\":{\"line\":0,\"column\":54},\"end\":{\"line\":0,\"column\":59}}},{\"text\":\"JSON\",\"range\":{\"byteOffset\":{\"start\":49,\"end\":53},\"start\":{\"line\":0,\"column\":49},\"end\":{\"line\":0,\"column\":53}}}]},\"transformed\":{}},\"ruleId\":\"json-parse\",\"severity\":\"error\",\"note\":\"decode JSON text with `Schema.fromJsonString` and a declared payload schema\",\"message\":\"`JSON.parse` returns `any`, so nothing checks the payload's shape\",\"labels\":[{\"text\":\"JSON.parse\",\"range\":{\"byteOffset\":{\"start\":49,\"end\":59},\"start\":{\"line\":0,\"column\":49},\"end\":{\"line\":0,\"column\":59}},\"style\":\"primary\"},{\"text\":\"parse\",\"range\":{\"byteOffset\":{\"start\":54,\"end\":59},\"start\":{\"line\":0,\"column\":54},\"end\":{\"line\":0,\"column\":59}},\"style\":\"secondary\"},{\"text\":\"JSON\",\"range\":{\"byteOffset\":{\"start\":49,\"end\":53},\"start\":{\"line\":0,\"column\":49},\"end\":{\"line\":0,\"column\":53}},\"style\":\"secondary\"}]}\n"
-    },
-    "ast-grep-1.jsonl": {
-      "status": 0,
-      "text": ""
-    }
-  },
-  "tools": {
-    "AST_GREP": "0.42.1"
-  }
-}
+{"tools":{"AST_GREP":"0.42.1"},"outputs":{"ast-grep-0.jsonl":{"text":"{\"charCount\":{\"leading\":49,\"trailing\":7},\"file\":\"packages/core/src/state.ts\",\"labels\":[{\"range\":{\"byteOffset\":{\"end\":59,\"start\":49},\"end\":{\"column\":59,\"line\":0},\"start\":{\"column\":49,\"line\":0}},\"style\":\"primary\",\"text\":\"JSON.parse\"},{\"range\":{\"byteOffset\":{\"end\":59,\"start\":54},\"end\":{\"column\":59,\"line\":0},\"start\":{\"column\":54,\"line\":0}},\"style\":\"secondary\",\"text\":\"parse\"},{\"range\":{\"byteOffset\":{\"end\":53,\"start\":49},\"end\":{\"column\":53,\"line\":0},\"start\":{\"column\":49,\"line\":0}},\"style\":\"secondary\",\"text\":\"JSON\"}],\"language\":\"TypeScript\",\"lines\":\"export const parsed = (text: string): unknown => JSON.parse(text);\",\"message\":\"`JSON.parse` returns `any`, so nothing checks the payload's shape\",\"metaVariables\":{\"multi\":{\"secondary\":[{\"range\":{\"byteOffset\":{\"end\":59,\"start\":54},\"end\":{\"column\":59,\"line\":0},\"start\":{\"column\":54,\"line\":0}},\"text\":\"parse\"},{\"range\":{\"byteOffset\":{\"end\":53,\"start\":49},\"end\":{\"column\":53,\"line\":0},\"start\":{\"column\":49,\"line\":0}},\"text\":\"JSON\"}]},\"single\":{},\"transformed\":{}},\"metadata\":{\"topic\":\"types\"},\"note\":\"decode JSON text with `Schema.fromJsonString` and a declared payload schema\",\"range\":{\"byteOffset\":{\"end\":59,\"start\":49},\"end\":{\"column\":59,\"line\":0},\"start\":{\"column\":49,\"line\":0}},\"ruleId\":\"json-parse\",\"severity\":\"error\",\"text\":\"JSON.parse\"}\n","status":1}}}

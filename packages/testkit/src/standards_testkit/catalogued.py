@@ -43,8 +43,8 @@ class Ran:
 @final
 @record
 class Recorded:
-    output: str
-    status: int = 0
+    text: str
+    status: int
 
 
 NO_RECORDS: Final[FrozenOrderedDict[str, Recorded]] = FrozenOrderedDict()

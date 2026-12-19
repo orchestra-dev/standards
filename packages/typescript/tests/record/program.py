@@ -4,14 +4,25 @@ from pathlib import Path
 from shutil import copytree, ignore_patterns, rmtree
 from tempfile import mkdtemp
 from typing import Final
-lazy from collections.abc import Callable
+lazy from collections.abc import Callable, Iterable, Iterator
 
 from checks.runtime.process import SUBPROCESSES, run
-from standards_testkit.recordings import Recorder, check_run, record
+from standards_testkit.catalogued import Recorded
+from standards_testkit.helpers import decode_json, ok
+from standards_testkit.recordings import (
+    Recorder,
+    RuleReports,
+    ast_grep,
+    check_run,
+    checked_status,
+    record,
+)
+from std.codec import as_value, json
 from std.collections import FrozenList, FrozenOrderedDict
 lazy from checks.base.pins import PinName
 
 from standards_typescript.languages import typescript
+from standards_typescript.rules.staleness import lint_rules
 from tests.behaviours import BEHAVIOURS
 from tests.cases import CASES, EXAMPLE, RECORDED, SCANS, laid
 
@@ -59,6 +70,53 @@ WRITERS: Final = FrozenOrderedDict.of({
 })
 
 
+def oxlint_items(
+    report: Recorded,
+    rule: str,
+) -> Iterator[typescript.OxlintItem]:
+    decoded = decode_json(report.text, schema=typescript.OxlintReport)
+    items = decoded.get("diagnostics")
+    checked_status(
+        report,
+        expected=1
+        if any(item.get("severity") == "error" for item in items)
+        else 0,
+    )
+    for item in items:
+        rules = FrozenList(
+            lint_rules(typescript.lint_diagnostic(item), rules=(rule,))
+        )
+        if not rules:
+            message = "Oxlint reported a failure without a rule code"
+            raise ValueError(message)
+        if rule in rules:
+            yield item
+
+
+def oxlint(reports: Iterable[Recorded], rule: str) -> Recorded:
+    items = FrozenList(
+        item for report in reports for item in oxlint_items(report, rule)
+    )
+    result = typescript.OxlintReport(diagnostics=items)
+    return Recorded(
+        text=ok(
+            as_value[json.Value](result, schema=typescript.OxlintReport)
+            >> json.encode
+        ),
+        status=1
+        if any(item.get("severity") == "error" for item in items)
+        else 0,
+    )
+
+
+PROJECTIONS: Final = FrozenOrderedDict.of({
+    "lint": RuleReports(
+        names=FrozenList(("oxlint.json", "oxlint-imports.json")), select=oxlint
+    ),
+    "rules": RuleReports(names=SCANS, select=ast_grep),
+})
+
+
 def installed(scratch: Path) -> Path:
     template = scratch / "template"
     _ = copytree(EXAMPLE, template, ignore=ignore_patterns("node_modules"))
@@ -94,6 +152,7 @@ def main() -> int:
         laid=laid,
         folder=RECORDED,
         outputs=OUTPUTS,
+        projections=PROJECTIONS,
         prepare=preparing(installed(scratch)),
         writers=WRITERS,
         tools=SUBPROCESSES,

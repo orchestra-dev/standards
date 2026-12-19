@@ -605,17 +605,18 @@ def decoded_oxlint(
     )
 
 
+def lint_diagnostic(item: OxlintItem) -> staleness.Diagnostic:
+    return staleness.Diagnostic(
+        filename=item.get("filename"),
+        message=item.get("message"),
+        code=item.get("code"),
+        help=item.get("help"),
+    )
+
+
 def lint_report(report: OxlintReport) -> LintReport:
     return LintReport(
-        diagnostics=FrozenList(
-            staleness.Diagnostic(
-                filename=item.get("filename"),
-                message=item.get("message"),
-                code=item.get("code"),
-                help=item.get("help"),
-            )
-            for item in report.get("diagnostics")
-        ),
+        diagnostics=FrozenList(map(lint_diagnostic, report.get("diagnostics"))),
     )
 
 

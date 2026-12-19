@@ -3,40 +3,28 @@ from std.collections import FrozenList, FrozenOrderedDict
 from std.result import Err, Ok
 lazy from checks.base.pins import PinName
 
+from standards_testkit.catalogued import Recorded
 from standards_testkit.fixes import assert_names_the_fix
-from standards_testkit.helpers import PINS, pinned
+from standards_testkit.helpers import PINS, ok, pinned
 from standards_testkit.recorded import (
-    Output,
     Recording,
     encoded,
     named,
     recording_of,
     untouched,
 )
+from standards_testkit.recordings import decoded
 
 
-def test_a_recording_is_encoded_as_sorted_indented_json() -> None:
+def test_a_recording_round_trips_through_its_declared_schema() -> None:
     recording = Recording(
         tools=FrozenOrderedDict.of({"RUFF": "2", "OXLINT": "1"}),
         outputs=FrozenOrderedDict.of({
-            "ruff.json": Output(status=1, text="{}")
+            "ruff.json": Recorded(status=1, text="{}")
         }),
     )
 
-    assert encoded(recording) == (
-        "{\n"
-        '  "outputs": {\n'
-        '    "ruff.json": {\n'
-        '      "status": 1,\n'
-        '      "text": "{}"\n'
-        "    }\n"
-        "  },\n"
-        '  "tools": {\n'
-        '    "OXLINT": "1",\n'
-        '    "RUFF": "2"\n'
-        "  }\n"
-        "}\n"
-    )
+    assert decoded(ok(encoded(recording))) == recording
 
 
 def test_a_word_is_named_by_the_file_after_its_option() -> None:
@@ -64,8 +52,8 @@ def test_a_recording_pins_the_tools_of_its_logged_outputs() -> None:
                 "VULTURE": PINS.VULTURE,
             }),
             outputs=FrozenOrderedDict.of({
-                "ruff.json": Output(status=1, text="a"),
-                "extra.log": Output(status=0, text="b"),
+                "ruff.json": Recorded(status=1, text="a"),
+                "extra.log": Recorded(status=0, text="b"),
             }),
         ),
     )
