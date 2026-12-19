@@ -352,7 +352,7 @@ lazy from decimal import Decimal
 
 
 def scaled(amount: Decimal) -> Decimal:
-    return amount
+    return amount * 2
 """
 
 
