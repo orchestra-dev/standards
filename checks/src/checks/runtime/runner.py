@@ -634,7 +634,7 @@ def budgeted(
     match found := bounded_attempt(attempt, budget=budget):
         case Err():
             if opening is not None:
-                measurements.ended_check(opening, timed_out=True)
+                measurements.ended_check(opening, ending="timeout")
             seconds = session.host.clock() - started
             told = over_budget(
                 round(seconds), budget=ceil(budget), log=str(log)
@@ -807,7 +807,7 @@ def remembered(
             Outcomes(
                 repository=repo, local="refs/worktree/standards/queue-outcomes"
             )
-            if session.run.selection.queue
+            if session.run.selection.mode == "queue"
             else None
         ),
     )
@@ -862,9 +862,7 @@ def concluded(
         results=results,
     )
     if counts := charged.verdict.survivors:
-        _ = catching(OSError)(measurements.write)(
-            session.run, repo=session.repo, survivors=counts
-        )
+        measurements.write(session.run, repo=session.repo, survivors=counts)
     return remembered(session, state=told, reached=reached, ran=charged)
 
 
@@ -1030,7 +1028,7 @@ def check_standings(state: State, *, check: Check) -> Iterator[Standing] | None:
 
 
 def checked(state: State, check: Check, *, session: Session) -> State:
-    if session.run.selection.queue and state.errors:
+    if session.run.selection.mode == "queue" and state.errors:
         return state
     project = state.project
     checking = checking_of(check, session=session, language=project.language)
@@ -1172,14 +1170,14 @@ def declared_test_environment(run: Run) -> FrozenOrderedDict[str, str]:
     fixtures = (*run.test_file_variables, *run.test_trees)
     return FrozenOrderedDict((
         *(
-            (name, environment[name])
+            (name, value)
             for name in run.test_env
-            if name in environment
+            if (value := environment.get(name)) is not None
         ),
         *(
-            (name, str(run.project / environment[name]))
+            (name, str(run.project / value))
             for name in fixtures
-            if name in environment
+            if (value := environment.get(name)) is not None
         ),
     ))
 
@@ -1267,7 +1265,7 @@ def command_checked(
     *,
     session: Session,
 ) -> State:
-    if session.run.selection.queue and state.errors:
+    if session.run.selection.mode == "queue" and state.errors:
         return state
     project = state.project
     checking = command_checking(
@@ -1382,7 +1380,7 @@ def synced(
 
 
 def unread(unfetched: Failure | None, *, run: Run) -> FrozenList[str]:
-    if run.selection.mode != "verify" or unfetched is None:
+    if run.selection.mode not in {"queue", "verify"} or unfetched is None:
         return FrozenList()
     return FrozenList((UNFETCHED,))
 
@@ -1498,7 +1496,7 @@ def initial(
                 lasted=lasted,
                 indexing=indexing,
             )
-        case NoLibrarian() if mode != "verify":
+        case NoLibrarian() if mode not in {"verify", "queue"}:
             _ = session.host.tell(unkept(started.project))
             return State(
                 project=project,
@@ -1614,7 +1612,7 @@ def run(started: Run, *, host: Host, unfetched: Failure | None = None) -> int:
     snapshot = project.context.snapshot
     errors = (
         unread_errors + FrozenList((snapshot.error.message,))
-        if started.selection.queue and isinstance(snapshot, Err)
+        if started.selection.mode == "queue" and isinstance(snapshot, Err)
         else unread_errors
     )
     if found.input_error is not None:
@@ -1629,6 +1627,6 @@ def run(started: Run, *, host: Host, unfetched: Failure | None = None) -> int:
             ),
         )
     state = initial(session, project=project, errors=errors)
-    if started.selection.mode != "verify" or started.selection.queue:
+    if started.selection.mode != "verify":
         return finished(session, state=carried(session, state=state))
     return verified(session, state=state)

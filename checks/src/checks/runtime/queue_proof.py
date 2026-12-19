@@ -34,6 +34,7 @@ RECORDER: Final = Signature("Standards", "checks@standards.invalid")
 class ProofMode(Enum):
     PUBLISH = auto()
     REUSE = auto()
+    QUEUE = auto()
 
 
 @final
@@ -84,9 +85,8 @@ def proof_at(
     number: int,
     inputs: OrderedSequence[Input],
     mode: ProofMode,
-    strict: bool = False,
 ) -> Proof | None:
-    if strict:
+    if mode is ProofMode.QUEUE:
         return candidate(shell, number=number, inputs=inputs, mode=mode)
     found = catching(GitError, KeyError, OSError, ValueError)(candidate)(
         shell, number=number, inputs=inputs, mode=mode
@@ -171,10 +171,11 @@ def reused(proof: Proof) -> bool:
         watching=FrozenList(proof.refs),
     ):
         case [tip]:
-            found = proof.remote.repository.get(tip)
-            if found is None:
-                raise KeyError(str(tip))
-            return found.peel(Commit).message == proof.message
+            match proof.remote.repository.get(tip):
+                case None:
+                    raise KeyError(str(tip))
+                case found:
+                    return found.peel(Commit).message == proof.message
         case []:
             return False
         case _:

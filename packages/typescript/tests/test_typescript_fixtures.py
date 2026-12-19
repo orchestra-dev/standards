@@ -447,7 +447,8 @@ def test_undeclared_hook_files_are_refused_regardless_of_name(
             "vitest.config.ts": 'export default { test: { setupFiles: [new URL("packages/core/src/recording.ts", import.meta.url).href] } };\n',
             "tsconfig.json": '{"extends":"./tsconfig.base.json","include":["packages","vitest.config.ts"]}\n',
         }),
-    ).checks["rules"]
+    ).checks.get("rules")
+    assert result is not None
     assert result.outcome == "FAIL"
     assert f"{refused}:2:" in result.findings
     assert f"{test_file}:2:" in result.findings
@@ -518,10 +519,11 @@ export { enabled, first, label, read, rename, total };
     path = "packages/core/src/parity.ts"
     lint = FrozenList(("lint",))
     good = fixtures.check(lint, FrozenOrderedDict.of({path: passing}))
-    assert good.status == 0, good.checks["lint"].findings
+    assert good.status == 0, good.failing()
 
     bad = fixtures.check(lint, FrozenOrderedDict.of({path: refused}))
-    verdict = bad.checks["lint"]
+    verdict = bad.checks.get("lint")
+    assert verdict is not None
     assert verdict.outcome == "FAIL", verdict
     for rule in (
         "switch-exhaustiveness-check",

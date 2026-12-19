@@ -8,7 +8,7 @@ from checks.base.ast_grep import Match
 from checks.base.exceptions import RULES
 from checks.base.values import Verdict
 from checks.languages.judging import readable, undecoded
-from checks.languages.shared import Scans, scanned
+from checks.languages.shared import ScanPolicy, Scans, scanned
 from checks.plan.declaration import Check, Context
 from std.collections import FrozenList, OrderedSequence, OrderedSet
 from std.result import Err
@@ -53,5 +53,5 @@ def checked(
         context,
         scans=scans,
         selected=selected,
-        allowed=partial(allows, setup=setup),
+        policy=ScanPolicy(allowed=partial(allows, setup=setup)),
     )

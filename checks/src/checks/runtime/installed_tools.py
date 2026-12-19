@@ -297,7 +297,7 @@ def standards() -> Path:
     module = Path(str(files("checks"))).resolve()
     match module.parts[-3:]:
         case ["checks", "src", "checks"]:
-            return module.parents[2]
+            return module.parent.parent.parent
         case _:
             return packaged_pins()
 

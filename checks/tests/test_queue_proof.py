@@ -278,6 +278,7 @@ def delta_fixture(project: Path, *, status: int) -> Shell:
         match invocation.argv:
             case [("quick" | "test") as name]:
                 assert "GH_TOKEN" not in invocation.env
+                assert "GITHUB_TOKEN" not in invocation.env
                 with calls.open("a", encoding="utf-8") as log:
                     _ = log.write(f"{name}\n")
                 changed = invocation.env.get("FIXTURE") == "changed"
@@ -308,7 +309,7 @@ def delta_fixture(project: Path, *, status: int) -> Shell:
 
 @pytest.mark.parametrize("status", FrozenList((0, 1)))
 def test_queue_runs_only_the_units_with_changed_keys(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, status: int
+    tmp_path: Path, status: int
 ) -> None:
     fresh, _ = queued(tmp_path, scenario=QueueCase.UNPROVEN)
     _ = git_at(fresh, "push", "origin", f":{MAIN}", f":{PR}")
@@ -321,13 +322,16 @@ def test_queue_runs_only_the_units_with_changed_keys(
     changed = replace(
         initial,
         environment=initial.environment
-        | FrozenOrderedDict.of({"FIXTURE": "changed", "GH_TOKEN": "fixture"}),
+        | FrozenOrderedDict.of({
+            "FIXTURE": "changed",
+            "GH_TOKEN": "fixture",
+            "GITHUB_TOKEN": "fixture",
+        }),
     )
     assert commanded(changed, given=("verify", "--reuse-proof")) == 1
     assert commanded(queue_event(changed), given=("verify",)) == 1
     assert calls.read_text(encoding="utf-8") == "quick\ntest\n"
 
-    monkeypatch.setenv("GITHUB_TOKEN", "fixture")
     assert (
         commanded(queue_event(changed), given=("verify", "--reuse-proof"))
         == status

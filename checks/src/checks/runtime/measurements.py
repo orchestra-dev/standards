@@ -7,7 +7,7 @@ from os import getpid
 from pathlib import Path
 from secrets import token_hex
 from time import time_ns
-from typing import Final, Never, final
+from typing import Final, Literal, Never, final
 lazy from collections.abc import Callable
 
 from std.collections import FrozenList, FrozenOrderedDict
@@ -24,6 +24,7 @@ lazy from std.result import Result
 from checks.base.values import status_name
 from checks.plan.selection import declared_status
 from checks.runtime.git import origin_of, top
+from checks.runtime.publication import published
 from checks.runtime.stream import rendered_key
 lazy from checks.base.git_index import GitFailure
 lazy from checks.base.values import Verdict
@@ -73,12 +74,12 @@ def point(
 
 
 def write(
-    run: Run,
+    started: Run,
     *,
     repo: Result[Repository, GitFailure],
     survivors: OrderedMapping[str, int],
 ) -> None:
-    attributes = resource(run, repo=repo)
+    attributes = resource(started, repo=repo)
     at = time_ns()
     points = FrozenList(
         point(
@@ -99,13 +100,13 @@ def write(
     scope = FrozenOrderedDict.of({"metrics": FrozenList((metric,))})
     batch = FrozenOrderedDict.of({"scopeMetrics": FrozenList((scope,))})
     payload = FrozenOrderedDict.of({"resourceMetrics": FrozenList((batch,))})
-    root = root_of(run)
+    root = root_of(started)
     path = root / "standards" / f"metrics-{getpid()}.jsonl"
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with path.open("a", encoding="utf-8") as file:
-        _ = file.write(
-            dumps(payload, separators=(",", ":"), default=dict) + "\n"
-        )
+    line = dumps(payload, separators=(",", ":"), default=dict) + "\n"
+    _ = run(published(path, data=line.encode(), mode="append"), core_limit=1)
+
+
+type Ending = Literal["completed", "timeout"]
 
 
 @final
@@ -113,7 +114,7 @@ def write(
 class Interval:
     started_ns: int
     ended_ns: int
-    timed_out: bool
+    ending: Ending
 
 
 @final
@@ -138,19 +139,21 @@ def opening_check() -> int | None:
     return time_ns()
 
 
-def ended_check(started_ns: int, *, timed_out: bool = False) -> None:
+def ended_check(started_ns: int, *, ending: Ending = "completed") -> None:
     if not (trace := _active.get()):
         return
     interval = Interval(
-        started_ns=started_ns, ended_ns=time_ns(), timed_out=timed_out
+        started_ns=started_ns, ended_ns=time_ns(), ending=ending
     )
     _ = _active.set(replace(trace, check=interval))
 
 
 def attribute_value(values: OrderedSequence[str | None]) -> str:
-    if len(values) == 1:
-        return values[0] or ""
-    return dumps(values, separators=(",", ":"))
+    match values:
+        case [single]:
+            return single or ""
+        case _:
+            return dumps(values, separators=(",", ":"))
 
 
 def checked(
@@ -185,7 +188,7 @@ def check_spans(
         return FrozenList()
     outcome = (
         "failed"
-        if interval.timed_out
+        if interval.ending == "timeout"
         else status_name(declared_status(verdict))
     )
     attributes: FrozenOrderedDict[str, Attribute] = FrozenOrderedDict.of({

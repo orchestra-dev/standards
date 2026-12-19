@@ -4,7 +4,7 @@ from functools import partial
 from os import pathsep
 from pathlib import Path, PurePosixPath
 from sys import executable
-from typing import Final, NotRequired, TypedDict, final
+from typing import Annotated, Final, final
 lazy from collections.abc import Iterable, Iterator
 
 import pygit2
@@ -44,7 +44,7 @@ from std.collections import (
 )
 from std.record import record
 from std.result import Err, Ok, Result
-from std.schema import Malformed
+from std.schema import Malformed, Pattern, camel, keyed
 
 from checks.base.modules import module_name
 from checks.base.sides import Files
@@ -2186,9 +2186,9 @@ def test_an_empty_test_selection_can_run_and_verify(work: Path) -> None:
     assert not given.seen()
 
 
-def telemetry_lines(home: Path) -> FrozenList[TelemetrySpan]:
+def telemetry_lines(home: Path) -> Iterator[TelemetrySpan]:
     target = home / ".local/share/telemetry/standards"
-    return FrozenList(
+    return (
         span
         for path in target.glob("traces-*.jsonl")
         for span in spans_from(path)
@@ -2207,48 +2207,70 @@ def spans_in(line: str) -> Iterator[TelemetrySpan]:
     request = decode_json(line, schema=TelemetryRequest)
     return (
         span
-        for resource in request["resourceSpans"]
+        for resource in request.resource_spans
         for span in resource_spans(resource)
     )
 
 
 def resource_spans(resource: TelemetryResource) -> Iterator[TelemetrySpan]:
-    return (span for scope in resource["scopeSpans"] for span in scope["spans"])
+    return (span for scope in resource.scope_spans for span in scope.spans)
 
 
-class TelemetrySpan(TypedDict, closed=True):
-    name: str
-    traceId: str
-    spanId: str
-    parentSpanId: NotRequired[str]
-    startTimeUnixNano: str
-    endTimeUnixNano: str
-    attributes: FrozenList[TelemetryAttribute]
-    status: FrozenOrderedDict[str, int]
-
-
-class TelemetryAttribute(TypedDict, closed=True):
+@final
+@record
+class TelemetryAttribute:
     key: str
     value: FrozenOrderedDict[str, str]
 
 
-class TelemetryScope(TypedDict, closed=True):
+@final
+@record
+class TelemetryStatus:
+    code: int
+
+
+type TraceId = Annotated[str, Pattern(regex=r"^[0-9a-f]{32}$")]
+type SpanId = Annotated[str, Pattern(regex=r"^[0-9a-f]{16}$")]
+
+
+@final
+@keyed(camel)
+@record
+class TelemetrySpan:
+    name: str
+    trace_id: TraceId
+    span_id: SpanId
+    parent_span_id: SpanId | None = None
+    start_time_unix_nano: str
+    end_time_unix_nano: str
+    attributes: FrozenList[TelemetryAttribute]
+    status: TelemetryStatus
+
+
+@final
+@record
+class TelemetryScope:
     spans: FrozenList[TelemetrySpan]
 
 
-class TelemetryResource(TypedDict, closed=True):
+@final
+@keyed(camel)
+@record
+class TelemetryResource:
     resource: FrozenOrderedDict[str, FrozenList[TelemetryAttribute]]
-    scopeSpans: FrozenList[TelemetryScope]
+    scope_spans: FrozenList[TelemetryScope]
 
 
-class TelemetryRequest(TypedDict, closed=True):
-    resourceSpans: FrozenList[TelemetryResource]
+@final
+@keyed(camel)
+@record
+class TelemetryRequest:
+    resource_spans: FrozenList[TelemetryResource]
 
 
-def attributes(span: TelemetrySpan) -> FrozenOrderedDict[str, str]:
+def attributes(span: TelemetrySpan) -> OrderedMapping[str, str]:
     return FrozenOrderedDict(
-        (item["key"], next(iter(item["value"].values())))
-        for item in span["attributes"]
+        (item.key, next(iter(item.value.values()))) for item in span.attributes
     )
 
 
@@ -2261,16 +2283,16 @@ def test_executed_checks_are_children_of_a_failed_run(work: Path) -> None:
     )
     (passed, failed, parent) = telemetry_lines(work / "home")
     assert found.status == 1
-    assert (parent["name"], parent["status"]["code"]) == ("run", 2)
-    assert attributes(parent)["outcome"] == "failed"
+    assert (parent.name, parent.status.code) == ("run", 2)
+    assert attributes(parent).get("outcome") == "failed"
     for child in (passed, failed):
-        assert child["name"] == "check"
-        assert child.get("parentSpanId") == parent["spanId"]
-        assert child["traceId"] == parent["traceId"]
-        assert int(parent["startTimeUnixNano"]) <= int(
-            child["startTimeUnixNano"]
+        assert child.name == "check"
+        assert child.parent_span_id == parent.span_id
+        assert child.trace_id == parent.trace_id
+        assert int(parent.start_time_unix_nano) <= int(
+            child.start_time_unix_nano
         )
-        assert int(child["endTimeUnixNano"]) <= int(parent["endTimeUnixNano"])
+        assert int(child.end_time_unix_nano) <= int(parent.end_time_unix_nano)
     (format_result,) = found.of("format")
     assert attributes(passed) == FrozenOrderedDict.of({
         "language": "python",
@@ -2280,9 +2302,9 @@ def test_executed_checks_are_children_of_a_failed_run(work: Path) -> None:
         "outcome": "passed",
         "findings": "0",
     })
-    assert attributes(failed)["outcome"] == "failed"
+    assert attributes(failed).get("outcome") == "failed"
     error_status = 2
-    assert failed["status"]["code"] == error_status
+    assert failed.status.code == error_status
 
 
 def test_recalled_and_declared_checks_emit_no_execution_span(
@@ -2296,9 +2318,7 @@ def test_recalled_and_declared_checks_emit_no_execution_span(
     first = run_fake(work, fake=checks, environment=environment)
     second = run_fake(work, fake=checks, environment=environment)
     assert (first.status, second.status) == (0, 0)
-    assert FrozenList(
-        span["name"] for span in telemetry_lines(work / "home")
-    ) == (
+    assert FrozenList(span.name for span in telemetry_lines(work / "home")) == (
         "check",
         "run",
         "run",
@@ -2340,18 +2360,18 @@ def test_one_execution_span_carries_all_keys_in_a_test_batch(
     (actual,) = given.seen()
     assert actual == ("tests/test_a.py::test_f", "tests/test_b.py::test_g")
     (child, parent, cached) = telemetry_lines(home)
-    assert (child["name"], parent["name"], cached["name"]) == (
+    assert (child.name, parent.name, cached.name) == (
         "check",
         "run",
         "run",
     )
     assert (
-        attributes(child)["scope"]
+        attributes(child).get("scope")
         == '["tests/test_a.py::test_f","tests/test_b.py::test_g"]'
     )
     expected = FrozenList(each.key for each in first.checks)
     observed = decode_json(
-        attributes(child)["key"], schema=FrozenList[str | None]
+        attributes(child).get("key", ""), schema=FrozenList[str | None]
     )
     assert observed == expected
 
@@ -2385,8 +2405,8 @@ def test_a_timed_out_batch_and_its_retries_each_have_a_span(work: Path) -> None:
     )
     (combined, first, last, parent) = telemetry_lines(home)
     assert found.status == 0
-    assert parent["name"] == "run"
-    assert attributes(combined)["scope"] == '["lib.py::f","lib.py::g"]'
-    assert attributes(combined)["outcome"] == "failed"
-    assert attributes(first)["outcome"] == "passed"
-    assert attributes(last)["outcome"] == "passed"
+    assert parent.name == "run"
+    assert attributes(combined).get("scope") == '["lib.py::f","lib.py::g"]'
+    assert attributes(combined).get("outcome") == "failed"
+    assert attributes(first).get("outcome") == "passed"
+    assert attributes(last).get("outcome") == "passed"

@@ -70,23 +70,23 @@ from checks.runtime.units import Warmup, warmed
 lazy from checks.base.pins import Pins
 lazy from checks.base.sides import Files
 lazy from checks.plan.parts import Part, Parts
-lazy from checks.plan.selection import Mode, RunScope, Stage
+lazy from checks.plan.selection import CommandMode, Mode, RunScope, Stage
 lazy from checks.runtime.fixing import Fixed
 lazy from checks.runtime.forks import Task
 lazy from checks.runtime.notes import Failure
 lazy from checks.runtime.queue_proof import Proof
 lazy from checks.runtime.runner import Conclude
 
-type Verb = Literal[
-    "run",
-    "verify",
-    "mutate",
-    "fix",
-    "skills",
-    "outcome-plan",
-    "explore",
-    "generate",
-]
+type Verb = (
+    CommandMode
+    | Literal[
+        "fix",
+        "skills",
+        "outcome-plan",
+        "explore",
+        "generate",
+    ]
+)
 
 
 def told(text: str) -> None:
@@ -391,7 +391,7 @@ def ratchet(shell: Shell) -> int:
 
 
 def ratcheted_checks(
-    shell: Shell, *, mode: Mode, parts: OrderedSequence[Part]
+    shell: Shell, *, mode: CommandMode, parts: OrderedSequence[Part]
 ) -> int:
     status = all_checked(shell, mode=mode, parts=parts)
     return max(status, verified_ratchets(shell)) if mode == "verify" else status
@@ -403,7 +403,9 @@ def verified_ratchets(shell: Shell) -> int:
     return max(ratchet(shell), 1 if problems else 0)
 
 
-def every(shell: Shell, *, mode: Mode, given: OrderedSequence[str]) -> int:
+def every(
+    shell: Shell, *, mode: CommandMode, given: OrderedSequence[str]
+) -> int:
     parts = declared_parts(shell, given=given)
     return (
         ratcheted_checks(shell, mode=mode, parts=parts)
@@ -412,28 +414,24 @@ def every(shell: Shell, *, mode: Mode, given: OrderedSequence[str]) -> int:
     )
 
 
-type PartMode = Mode | Literal["queue"]
-
-
 def part_checked(
     shell: Shell,
     *,
-    mode: PartMode,
+    mode: Mode,
     stage: Stage,
     pins: Pins,
     part: Part,
 ) -> int:
     selection = Selection(
-        mode="verify" if mode == "queue" else mode,
+        mode=mode,
         checks=part.checks or None,
         stage=stage,
-        queue=mode == "queue",
     )
     return checked(part, selection=selection, shell=shell, pins=pins)
 
 
 def tasks_of(
-    mode: PartMode,
+    mode: Mode,
     *,
     stage: Stage,
     pins: Pins,
@@ -455,7 +453,7 @@ def tasks_of(
 
 
 def stage_checked(
-    mode: PartMode,
+    mode: Mode,
     *,
     stage: Stage,
     parts: OrderedSequence[Part],
@@ -537,7 +535,7 @@ def concluded(
 
 
 def all_checked(
-    shell: Shell, *, mode: Mode, parts: OrderedSequence[Part]
+    shell: Shell, *, mode: CommandMode, parts: OrderedSequence[Part]
 ) -> int:
     pins = pinned(mode, shell=shell)
     if pins is None:
@@ -612,7 +610,6 @@ def proof_for(
     number: int,
     parts: OrderedSequence[Part],
     mode: ProofMode,
-    strict: bool = False,
 ) -> Proof | None:
     match read_pins(shell.home):
         case Err():
@@ -628,9 +625,7 @@ def proof_for(
         case returned:
             findings = returned.value
     inputs = FrozenList(item for item in findings if item is not None)
-    return queue_proof.proof_at(
-        placed, number=number, inputs=inputs, mode=mode, strict=strict
-    )
+    return queue_proof.proof_at(placed, number=number, inputs=inputs, mode=mode)
 
 
 def publish_verified(
@@ -679,28 +674,34 @@ def verify(shell: Shell, *, proof_mode: ProofMode | None) -> int:
     parts = declared_parts(shell, given=FrozenList())
     if parts is None:
         return 2
-    if proof_mode is ProofMode.PUBLISH:
-        number = queue_proof.pr_number(shell, mode=proof_mode)
-        if number is None:
-            _ = shell.tell(
-                "checks verify: proof publication needs LIBRARIAN_OUTCOME_SCOPE=pr/<number>\n"
-            )
-            return 2
-        return publish_verified(shell, number=number, parts=parts)
-    if proof_mode is ProofMode.REUSE:
-        return verify_with_proof(shell, parts=parts)
-    return ratcheted_checks(shell, mode="verify", parts=parts)
+    match proof_mode:
+        case ProofMode.PUBLISH:
+            number = queue_proof.pr_number(shell, mode=proof_mode)
+            if number is None:
+                _ = shell.tell(
+                    "checks verify: proof publication needs LIBRARIAN_OUTCOME_SCOPE=pr/<number>\n"
+                )
+                return 2
+            return publish_verified(shell, number=number, parts=parts)
+        case ProofMode.REUSE:
+            return verify_with_proof(shell, parts=parts)
+        case _:
+            return ratcheted_checks(shell, mode="verify", parts=parts)
 
 
 def verify_with_proof(shell: Shell, *, parts: OrderedSequence[Part]) -> int:
-    queued = shell.environment.get("GITHUB_EVENT_NAME") == "merge_group"
-    match queue_reused(shell, parts=parts, strict=queued):
+    mode = (
+        ProofMode.QUEUE
+        if shell.environment.get("GITHUB_EVENT_NAME") == "merge_group"
+        else ProofMode.REUSE
+    )
+    match queue_reused(shell, parts=parts, mode=mode):
         case Err():
             _ = shell.tell("checks verify: could not read the queue proof\n")
             return 2
         case Ok(value=True):
             return verified_ratchets(shell)
-        case _ if queued:
+        case _ if mode is ProofMode.QUEUE:
             return queue_verified(shell, parts=parts)
         case _:
             return ratcheted_checks(shell, mode="verify", parts=parts)
@@ -708,15 +709,13 @@ def verify_with_proof(shell: Shell, *, parts: OrderedSequence[Part]) -> int:
 
 @catching(GitError, KeyError, OSError, ValueError)
 def queue_reused(
-    shell: Shell, *, parts: OrderedSequence[Part], strict: bool
+    shell: Shell, *, parts: OrderedSequence[Part], mode: ProofMode
 ) -> bool:
-    number = queue_proof.pr_number(shell, mode=ProofMode.REUSE)
+    number = queue_proof.pr_number(shell, mode=mode)
     if number is None:
         return False
     started = shell.clock()
-    proof = proof_for(
-        shell, number=number, parts=parts, mode=ProofMode.REUSE, strict=strict
-    )
+    proof = proof_for(shell, number=number, parts=parts, mode=mode)
     if proof is None:
         return False
     match queue_proof.reused(proof):
@@ -726,7 +725,7 @@ def queue_reused(
                 f"checks verify: reused complete pass without per-unit planning ({elapsed:.2f}s)\n"
             )
             return True
-        case Err(error) if strict:
+        case Err(error) if mode is ProofMode.QUEUE:
             raise error
         case _:
             return False
@@ -963,7 +962,7 @@ def outcome_plan(shell: Shell, *, commit: str) -> int:
 
 
 def explored(
-    shell: Shell, *, path: str, targets: OrderedSequence[str], seconds: int
+    shell: Shell, *, part_name: str, targets: OrderedSequence[str], seconds: int
 ) -> int:
     if seconds <= 0:
         _ = shell.tell("checks explore: --seconds must be a positive integer\n")
@@ -973,14 +972,19 @@ def explored(
             "checks explore: supply test selectors without options\n"
         )
         return 2
-    parts = declared_parts(shell, given=FrozenList((path,)))
-    if not parts:
-        return 2
-    part = parts[0]
-    package = package_at(part, shell=shell)
-    if package is None or package.explore is None:
-        _ = shell.tell(f"checks explore: no property runner for {path}\n")
-        return 2
+    match declared_parts(shell, given=FrozenList((part_name,))):
+        case [part]:
+            pass
+        case _:
+            return 2
+    match package_at(part, shell=shell):
+        case Package(explore=runner) if runner is not None:
+            pass
+        case _:
+            _ = shell.tell(
+                f"checks explore: no property runner for {part_name}\n"
+            )
+            return 2
     pins = pinned("explore", shell=shell)
     if pins is None:
         return 2
@@ -996,7 +1000,7 @@ def explored(
     )
     return exploration.run(
         context,
-        command=partial(package.explore, context, targets=targets),
+        command=partial(runner, context, targets=targets),
         seconds=seconds,
         write=shell.write,
     )
@@ -1138,8 +1142,8 @@ def generated(shell: Shell, *, name: str) -> int:
         case Err(error):
             _ = shell.tell(f"checks generate: {error.message}\n")
             return 1
-        case Ok(paths):
-            for path in paths:
+        case changed:
+            for path in changed.value:
                 _ = shell.write(f"checks generate: wrote {path}\n")
             return 0
 
@@ -1170,7 +1174,7 @@ def commanded(shell: Shell, *, given: Iterable[str]) -> int:
                 shell,
                 work=partial(
                     explored,
-                    path=command.part,
+                    part_name=command.part,
                     targets=FrozenList(command.targets),
                     seconds=command.seconds,
                 ),

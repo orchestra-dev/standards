@@ -30,8 +30,6 @@ names = [
     "checks.languages.skills.text_of",
     "checks.languages.skills.written",
     "checks.runtime.budget.killed",
-    "checks.runtime.durations.read_durations",
-    "checks.runtime.durations.write_durations",
     "checks.runtime.forks.forked",
     "checks.runtime.forks.joined",
     "checks.runtime.forks.opened",
@@ -96,3 +94,9 @@ path = "build_backend/hooks.py"
 rule = "keyword-only-tail"
 names = ["build_wheel"]
 reason = "PEP 517 permits the frontend to pass metadata_directory as the third positional argument."
+
+[[exception]]
+path = "src/checks/cli.py"
+rule = "no-monkeypatch"
+names = ["without_queue_tokens"]
+reason = "The merge queue fetches notes with a read token. In-process checks and tools may inspect the process environment directly. Remove both credentials for that scope and restore them on exit."

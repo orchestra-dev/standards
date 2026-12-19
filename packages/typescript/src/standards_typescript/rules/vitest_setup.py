@@ -110,8 +110,8 @@ def returned(node: SyntaxNode) -> SyntaxNode:
     statements = FrozenList(
         child for child in body.named_children if child.type != "comment"
     )
-    match returns:
-        case [only] if statements and statements[-1] == only:
+    match returns, statements:
+        case [only], [*_, last] if last == only:
             return bare(
                 next(
                     (
@@ -241,6 +241,14 @@ def entries(node: SyntaxNode) -> Iterator[SyntaxNode]:
         yield node
 
 
+def setup_path(
+    value: SyntaxNode, *, config: PurePosixPath, root: PurePosixPath | None
+) -> PurePosixPath | None:
+    if argument := url_argument(value):
+        return path_at(config.parent, text=literal(argument))
+    return path_at(root, text=literal(value)) if root is not None else None
+
+
 def paths_of(
     node: SyntaxNode, *, config: PurePosixPath, root: PurePosixPath | None
 ) -> Iterator[PurePosixPath]:
@@ -248,16 +256,12 @@ def paths_of(
     for address in mapped_urls(expression):
         if file := path_at(config.parent, text=address):
             yield file
-    for item in entries(expression):
-        value = bare(item)
-        if argument := url_argument(value):
-            found = path_at(config.parent, text=literal(argument))
-        else:
-            found = (
-                path_at(root, text=literal(value)) if root is not None else None
-            )
-        if found is not None:
-            yield found
+    yield from (
+        found
+        for item in entries(expression)
+        if (found := setup_path(bare(item), config=config, root=root))
+        is not None
+    )
 
 
 def rooted(
@@ -298,9 +302,7 @@ def default_export(statement: SyntaxNode) -> bool:
     )
 
 
-def declared(
-    config: PurePosixPath, *, text: str
-) -> FrozenOrderedSet[PurePosixPath]:
+def declared(config: PurePosixPath, *, text: str) -> OrderedSet[PurePosixPath]:
     syntax = typescript_syntax(config.as_posix(), text=text)
     if syntax.has_error:
         return FrozenOrderedSet()

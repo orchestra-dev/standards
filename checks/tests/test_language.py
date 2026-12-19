@@ -46,7 +46,7 @@ from checks.runtime.process import SUBPROCESSES
 from checks.runtime.runner import unkept
 from checks.runtime.stream import CheckLine, Indexing, RunResult
 lazy from checks.base.sides import Language
-lazy from checks.plan.selection import Mode
+lazy from checks.plan.selection import CommandMode
 lazy from checks.runtime.package import Package
 
 LANGUAGES: Final[FrozenList[Language]] = FrozenList((
@@ -80,7 +80,7 @@ def declared(*checks: Check) -> Known:
 
 def ran(
     project: Path,
-    mode: Mode,
+    mode: CommandMode,
     *lines: str,
     tools: Tools = TOOLS,
     known: Known = KNOWN,

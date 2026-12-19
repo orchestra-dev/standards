@@ -25,9 +25,9 @@ def test_explore_runs_selected_properties_and_returns_the_test_status(
         assert run.cwd == str(root)
         assert "--standards-hypothesis-profile=explore" in run.argv
         assert run.argv[-2:] == ("--", "tests/test_core.py::test_round_trip")
-        assert Path(run.env["HYPOTHESIS_STORAGE_DIRECTORY"]).is_relative_to(
-            tmp_path
-        )
+        assert Path(
+            run.env.get("HYPOTHESIS_STORAGE_DIRECTORY", "")
+        ).is_relative_to(tmp_path)
         return Finished(status=1, stdout=b"Falsifying example: value=128\n")
 
     given = shell(root, tools=faked(explore))

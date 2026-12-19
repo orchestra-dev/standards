@@ -2,6 +2,8 @@ from pathlib import Path
 from typing import Final
 lazy from collections.abc import Callable
 
+from std.result import Err, catching
+
 from checks.plan.declaration import Invocation, MergedStreams
 from checks.runtime.budget import OverBudgetError, bounded
 lazy from checks.plan.declaration import Command, Context, Finished
@@ -26,6 +28,19 @@ def launched(
         )
 
 
+@catching(OverBudgetError, OSError)
+def attempted(
+    context: Context,
+    *,
+    command: Callable[[], Command | None],
+    log: Path,
+    seconds: int,
+) -> Finished | None:
+    if planned := command():
+        return launched(planned, context=context, log=log, seconds=seconds)
+    return None
+
+
 def run(
     context: Context,
     *,
@@ -34,18 +49,17 @@ def run(
     write: Callable[[str], object],
 ) -> int:
     log = context.logs / "explore.log"
-    try:
-        planned = command()
-        if planned is None:
-            _ = write("checks explore: no property runner for this part\n")
+    match attempted(context, command=command, log=log, seconds=seconds):
+        case Err(OverBudgetError()):
+            _ = write(f"checks explore: {seconds}s budget expired, see {log}\n")
+            return EXPIRED
+        case Err(error):
+            _ = write(f"checks explore: {error}\n")
             return USAGE
-        done = launched(planned, context=context, log=log, seconds=seconds)
-    except OverBudgetError:
-        _ = write(f"checks explore: {seconds}s budget expired, see {log}\n")
-        return EXPIRED
-    except OSError as error:
-        _ = write(f"checks explore: {error}\n")
-        return USAGE
+        case result:
+            if not (done := result.value):
+                _ = write("checks explore: no property runner for this part\n")
+                return USAGE
     _ = write((done.stdout + done.stderr).decode(errors="replace"))
     if done.status:
         replay = "checks explore: commit any shrunk counterexample as an explicit test example."

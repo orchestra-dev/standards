@@ -35,6 +35,7 @@ from checks.languages.shared import (
     SCC,
     ItemMatching,
     Scan,
+    ScanPolicy,
     Standard,
     duplication,
     logged_text,
@@ -1857,7 +1858,11 @@ def checks(context: Context) -> FrozenList[Check]:
                     standard=STANDARD_POLICY,
                     decoders=DECODERS,
                 ),
-                scan=partial(scanned, scans=rule_scans, allowed=allowed_macro),
+                scan=partial(
+                    scanned,
+                    scans=rule_scans,
+                    policy=ScanPolicy(allowed=allowed_macro),
+                ),
                 rule_config=manifest(MANIFEST.as_posix()),
                 shipped=shipped_standards(
                     STANDARD_POLICY.configuration,

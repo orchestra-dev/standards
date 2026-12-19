@@ -1,0 +1,64 @@
+# Configure and run Standards
+
+## Install from Git
+
+Add the core and the languages your project uses to the dev group in `pyproject.toml`. Use one Standards commit for all of them. A Python project needs these entries.
+
+```toml
+[dependency-groups]
+dev = ["checks", "standards-python"]
+
+[tool.uv]
+override-dependencies = ["std[shell]"]
+
+[tool.uv.sources]
+checks = { git = "https://github.com/orchestra-dev/standards.git", rev = "STANDARDS_REV", subdirectory = "checks" }
+standards-python = { git = "https://github.com/orchestra-dev/standards.git", rev = "STANDARDS_REV", subdirectory = "packages/python" }
+librarian = { git = "https://github.com/orchestra-dev/librarian.git", rev = "LIBRARIAN_REV" }
+std = { git = "https://github.com/orchestra-dev/std.git", rev = "STD_REV" }
+```
+
+Replace `STANDARDS_REV` with the full commit ID. Copy the Librarian and std revisions from that commit's root `pyproject.toml`. The override keeps Librarian and Standards on the same std revision. For Rust or TypeScript, use the same Git URL and Standards revision with `standards-rust` from `packages/rust` or `standards-typescript` from `packages/typescript`.
+
+Declare the parts of the project in a root `checks.toml`. A single Python part at the root looks like this.
+
+```toml
+[[part]]
+language = "python"
+path = "."
+```
+
+Run `uv lock` and commit `uv.lock` with the configuration. Run the following commands from the project root with `uv run --locked` as the prefix.
+
+## Run and verify
+
+- `checks run [PART...]` runs the selected parts, or all parts when none are named. Librarian computes a key from the inputs of each unit, such as one Python test function. The runner reuses matching outcomes and records new ones.
+- `checks run --static [PART...]` runs the fast stage and records its passes. A full run can reuse them. Tests, doctests and project commands run in the later stage. Mutation has its own command.
+- `checks verify` reads the recorded evidence and reports missing passes. A merge queue running `checks verify --reuse-proof` can skip planning for an identical tree. On a proof miss in a GitHub merge group it runs only units missing evidence for their keys. Those results stay local to the queue runner. A failed unit or a verification error blocks the merge.
+- `checks fix [PART...]` applies the pinned formatters and safe lint fixes and names every changed file.
+- `checks generate architecture` refreshes marked architecture sections from the import graph. The Python project declares an import-linter `root_package` in a flat or `src` layout.
+- `checks explore [--seconds N] PART TEST...` draws fresh property examples for the selected tests. The default time limit is 600 seconds. Use pytest node IDs, Cargo test filters or Vitest file filters. Commit a shrunk failure as an explicit example so the next run replays it.
+
+## Inputs
+
+A `[[check]]` table adds a command. Its `paths` are relative to the part and its `reads` are relative to the repository root. Give literal tracked paths. Omitting both makes the command depend on the entire part. A root `specs = "docs"` names the folder where the Markdown check accepts project documentation.
+
+Add these optional inputs to the part that runs the tests. Run and verify both need the declared inputs when they select the test check.
+
+| Part setting | Input to the test key |
+| --- | --- |
+| `test-env = ["WITNESS_MODE"]` | Value of the variable |
+| `test-files = ["ROM_FILE"]` | Bytes in the named file |
+| `test-trees = ["WITNESS_DIR"]` | Names and contents of regular files and directories, including empty directories |
+
+File and directory variables may use absolute paths or paths relative to the part. Two mounts with identical contents can share evidence. Include a variable in `test-env` too if its path spelling affects the test. Keep fixtures stable during a run.
+
+## Tools and measurements
+
+Standards declares Python compatibility in `requires-python`, its interpreter in `.python-version` and its uv version in `tool.uv.required-version`. Python tool versions come from its lockfile. TypeScript installs its npm tools from the shipped lockfile beside the [tools manifest](../packages/typescript/src/standards_typescript/config/tools/package.json), which specifies the Node version. A missing or mismatched standalone tool reports the install command declared under `[tools]` in Standards' `checks.toml`.
+
+`checks mutate [PART...]` measures surviving mutations. Python can reuse a kill if the mutation and killing test still match. Reusing a survivor also requires all tests that could kill it to match. A timeout leaves incomplete work eligible for retry.
+
+Executed checks write spans under `~/.local/share/telemetry/standards`. Completed mutation measurements write the `mutation.survivors` gauge, including zeros, with repository, part, language and function. Import them with `tuner collect`. Verification uses Librarian outcomes independently of the telemetry files.
+
+To refresh the Python package's recorded tool output in the Standards checkout, run `uv run --frozen -q python -m tests.record` from `packages/python`.

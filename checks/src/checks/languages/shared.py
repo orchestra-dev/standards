@@ -669,7 +669,7 @@ def generate(folder: Path, *, name: str) -> Steps[FrozenList[str], Malformed]:
         for path, text in source.texts.items()
     )
     files = FrozenOrderedDict(
-        (path, text) for path, text in changed if text != source.texts[path]
+        (path, text) for path, text in changed if text != source.texts.get(path)
     )
     written = yield from write_generated(taken.root, files=files)
     return written
@@ -686,7 +686,7 @@ def write_generated(
         ):
             case Err(error):
                 yield from Err(Malformed(message=f"{path}: {error}"))
-            case Ok():
+            case _:
                 pass
     return FrozenList(str(path) for path in files)
 
@@ -1374,12 +1374,30 @@ def scan_failed(context: Context, *, error: Verdict | Malformed) -> Verdict:
             return undecoded(context, check=RULES, error=error)
 
 
-NO_RULES: Final = FrozenOrderedSet[str]()
-
-
 type MatchAdjustment = Callable[
     [OrderedSequence[ast_grep.Match]], OrderedSequence[ast_grep.Match]
 ]
+
+
+@final
+@stateful
+class ScanPolicy:
+    allowed: Callable[[ast_grep.Match], bool] | None = None
+    adjust: MatchAdjustment | None = None
+    additional_rules: FrozenOrderedSet[str] = FrozenOrderedSet[str]()
+
+    def adjusted(
+        self, matched: OrderedSequence[ast_grep.Match]
+    ) -> OrderedSequence[ast_grep.Match]:
+        kept = (
+            FrozenList(match for match in matched if not allowed(match))
+            if (allowed := self.allowed) is not None
+            else matched
+        )
+        return self.adjust(kept) if self.adjust is not None else kept
+
+
+STANDARD_SCAN: Final = ScanPolicy()
 
 
 def scanned(
@@ -1387,9 +1405,7 @@ def scanned(
     *,
     scans: Scans,
     selected: OrderedSequence[str],
-    allowed: Callable[[ast_grep.Match], bool] | None = None,
-    adjust: MatchAdjustment | None = None,
-    additional_rules: FrozenOrderedSet[str] = NO_RULES,
+    policy: ScanPolicy = STANDARD_SCAN,
 ) -> Verdict:
     match end_to_end_at(context):
         case Err(error):
@@ -1408,15 +1424,14 @@ def scanned(
     def scan_outcome() -> Steps[Outcome, Malformed]:
         exceptions = yield from exceptions_at(context.project)
         outcome = yield from rules_outcome(
-            replace(judged, rules=judged.rules | additional_rules),
+            judged,
             exceptions=exceptions,
             records=known(
                 DECODERS,
                 wanted=ast_grep.wanted(judged.report, items=judged.items),
             ),
             suites=suites.suites,
-            allowed=allowed,
-            adjust=adjust,
+            policy=policy,
         )
         return outcome
 
@@ -1430,26 +1445,16 @@ def rules_outcome(
     exceptions: Exceptions,
     records: Records,
     suites: OrderedSequence[EndToEndSuite],
-    allowed: Callable[[ast_grep.Match], bool] | None = None,
-    adjust: MatchAdjustment | None = None,
+    policy: ScanPolicy,
 ) -> Steps[Outcome, Malformed]:
     matched = yield from ast_grep.named(
         scanned.report,
         items=scanned.items,
         records=records,
     )
-    match allowed:
-        case None:
-            matches = matched
-        case _:
-            matches = FrozenList(
-                match for match in matched if not allowed(match)
-            )
     return ast_grep.judged(
-        started(
-            adjust(matches) if adjust is not None else matches, suites=suites
-        ),
-        scanned=scanned,
+        started(policy.adjusted(matched), suites=suites),
+        scanned=replace(scanned, rules=scanned.rules | policy.additional_rules),
         exceptions=exceptions,
     )
 

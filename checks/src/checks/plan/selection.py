@@ -31,7 +31,8 @@ from checks.plan.results import (
 )
 lazy from checks.plan.units import Keyed, Standing
 
-type Mode = Literal["run", "verify", "mutate"]
+type CommandMode = Literal["run", "verify", "mutate"]
+type Mode = CommandMode | Literal["queue"]
 type Action = Literal["run", "recorded", "recalled", "unproven", "declared"]
 type Stage = Literal["fast", "slow", "all"]
 type RunScope = Literal["static", "full"]
@@ -48,7 +49,6 @@ class Selection:
     mode: Mode = "run"
     checks: FrozenList[str] | None = None
     stage: Stage = "all"
-    queue: bool = False
 
 
 @final
@@ -109,7 +109,7 @@ def stages_of(mode: Mode, *, scope: RunScope = "full") -> FrozenList[Stage]:
             return FrozenList(("fast",))
         case "run":
             return FrozenList(("fast", "slow"))
-        case "verify" | "mutate":
+        case "verify" | "mutate" | "queue":
             return FrozenList(("all",))
         case _:
             assert_never(mode)
@@ -180,8 +180,8 @@ def action(selection: Selection, *, standing: Standing | None) -> Action:
         return "recorded"
     if standing is not None and standing.failed is not None:
         return "recalled"
-    if selection.mode == "verify" and not (
-        selection.queue and standing is not None
+    if selection.mode == "verify" or (
+        selection.mode == "queue" and standing is None
     ):
         return "unproven"
     return "run"

@@ -3,19 +3,18 @@ from pathlib import Path
 
 from librarian.core.dependencies import Git
 from librarian.shell.manifests import read_lock
-from std.codec import toml
+from std.codec import decode_text, toml
 from std.collections import FrozenList, FrozenOrderedDict, OrderedMapping
+from std.files import read_bytes
 from std.result import Ok, catching
+from std.runtime import run
 
 from checks.runtime.keying import Input, input_digest
 
 
-def installed_revisions(root: Path) -> FrozenOrderedDict[str, str]:
-    match (
-        catching(OSError, UnicodeError)((root / "uv.lock").read_text)(
-            encoding="utf-8"
-        )
-        >> toml.decode
+def installed_revisions(root: Path) -> OrderedMapping[str, str]:
+    match run(
+        read_bytes(root / "uv.lock") >> decode_text >> toml.decode, core_limit=1
     ):
         case Ok(lock):
             return FrozenOrderedDict(
@@ -35,7 +34,7 @@ def wheel_identity(name: str) -> str:
     shipped = (
         Input(kind="wheel", name=path.as_posix(), value=hash_.value)
         for path in files
-        if path.parts[0] == module and (hash_ := path.hash) is not None
+        if path.is_relative_to(module) and (hash_ := path.hash) is not None
     )
     return input_digest(FrozenList(shipped))
 

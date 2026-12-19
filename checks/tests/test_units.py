@@ -67,14 +67,15 @@ def test_a_finding_in_another_scope_leaves_the_credited_findings(
     verdict: Verdict,
     scope: ScopeName,
     other: ScopeName,
-    findings: FrozenList[Finding],
+    findings: OrderedSequence[Finding],
     added: Finding,
 ) -> None:
     _ = assume(scope != other)
+    original = FrozenList(findings)
     before = replace(
         verdict,
-        findings=findings,
-        owned=FrozenOrderedDict.of({scope: findings}),
+        findings=original,
+        owned=FrozenOrderedDict.of({scope: original}),
     )
     after = replace(
         before,

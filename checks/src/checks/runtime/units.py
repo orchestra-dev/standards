@@ -456,6 +456,17 @@ def config_selection(
     return Exactly(file=found) if found is not None else None
 
 
+def config_folders(
+    part: Part, *, marker: Segment, tree: FileTree
+) -> Iterator[RepoPath]:
+    folders = folders_up(part)
+    for folder in folders:
+        if tracked(tree, path=folder.child(marker)) is not None:
+            yield folder
+            yield from folders
+            return
+
+
 def ancestor_config(
     part: Part,
     *,
@@ -463,21 +474,10 @@ def ancestor_config(
     marker: Segment,
     names: OrderedSequence[Segment],
 ) -> File | None:
-    folders = folders_up(part)
-    nearest = next(
-        (
-            folder
-            for folder in folders
-            if tracked(tree, path=folder.child(marker)) is not None
-        ),
-        None,
-    )
-    if nearest is None:
-        return None
     return next(
         (
             found
-            for folder in (nearest, *folders)
+            for folder in config_folders(part, marker=marker, tree=tree)
             for name in names
             if (found := tracked(tree, path=folder.child(name))) is not None
         ),
@@ -624,7 +624,7 @@ def test_cases(file: File, *, keys: Keys) -> Iterator[Subject]:
 @stateful
 class Grown:
     scope: ScopeName
-    checks: FrozenList[Check]
+    checks: OrderedSequence[Check]
     subject: Subject
     inputs: Union | ProjectedPart | None = None
 
@@ -910,22 +910,24 @@ def grown(
 def subject_checks(
     subject: Subject,
     *,
-    checks: FrozenList[Check],
+    checks: OrderedSequence[Check],
     units: Units,
     tree: FileTree,
-) -> FrozenList[Check]:
-    if not units.file_config or not isinstance(subject, InFile):
-        return checks
-    inputs = FrozenList(
-        settings_of(
-            units.file_config,
-            part=Part(path=subject.file.path.parent),
-            tree=tree,
-        )
-    )
-    return FrozenList(
-        replace(check, config=check.config + inputs) for check in checks
-    )
+) -> OrderedSequence[Check]:
+    match subject:
+        case InFile(file=file) if units.file_config:
+            inputs = FrozenList(
+                settings_of(
+                    units.file_config,
+                    part=Part(path=file.path.parent),
+                    tree=tree,
+                )
+            )
+            return FrozenList(
+                replace(check, config=check.config + inputs) for check in checks
+            )
+        case _:
+            return checks
 
 
 @final

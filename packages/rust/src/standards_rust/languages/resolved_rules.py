@@ -8,7 +8,7 @@ from checks.base.ast_grep import Match
 from checks.base.items import item_at
 from checks.base.values import Passed, Verdict
 from checks.languages.judging import checkers_of, undecoded
-from checks.languages.shared import scanned
+from checks.languages.shared import ScanPolicy, scanned
 from checks.plan.declaration import (
     Check,
     CheckOptions,
@@ -168,16 +168,21 @@ def enforced(context: Context, *, scans: Scans) -> Verdict:
                 context,
                 scans=scans,
                 selected=FrozenList(),
-                allowed=allowed_macro,
-                adjust=partial(adjusted, reports=reports, project=project),
-                additional_rules=RULES,
+                policy=ScanPolicy(
+                    allowed=allowed_macro,
+                    adjust=partial(adjusted, reports=reports, project=project),
+                    additional_rules=RULES,
+                ),
             )
         case _:
             return resolved.failed(
                 "resolved analysis returned an invalid report"
             )
     syntax = scanned(
-        context, scans=scans, selected=FrozenList(), allowed=allowed_macro
+        context,
+        scans=scans,
+        selected=FrozenList(),
+        policy=ScanPolicy(allowed=allowed_macro),
     )
     return (
         replace(syntax, status=evidence.status)
