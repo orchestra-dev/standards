@@ -20,6 +20,7 @@ lazy from checks.base.values import Outcome
 from standards_python.rules import (
     deterministic_tests,
     hook_bases,
+    runtime_folds,
     vendor_literals,
 )
 from standards_python.rules.catalog import (
@@ -121,7 +122,10 @@ def run(
     files = FrozenList(sources)
     imports = import_findings(sources, standard=standard)
     reported = (
-        hook_bases.runtime_findings(matched, sources=sources)
+        runtime_folds.reported(
+            hook_bases.runtime_findings(matched, sources=sources),
+            sources=sources,
+        )
         if scope.role == "runtime"
         else matched
     )
