@@ -2,24 +2,8 @@ id: bool-position
 language: rust
 severity: error
 message: "`bool` is a type here, where it leaves the state it holds unnamed"
-note: "name the states in an enum of ours; `bool` stays only as a predicate fn's return type, a `const`'s type, or a field of a serde type. A `bool` on a serde type is the protocol's flag, not a state of ours, so it becomes an enum where it is read and never reaches our own types."
+note: "name the states in an enum and use its cases directly. Use a scalar predicate result for an immediate decision, such as `const fn holds_values() -> bool`. When the choice is persisted, use the named cases on the wire and update its readers and fixtures."
 metadata:
   topic: types
 rule:
-  kind: primitive_type
-  regex: ^bool$
-  not:
-    any:
-      - inside: { kind: function_item, field: return_type }
-      - inside: { kind: function_signature_item, field: return_type }
-      - inside: { kind: const_item, field: type }
-      - inside:
-          kind: field_declaration
-          stopBy: end
-          inside:
-            any: [{ kind: struct_item }, { kind: enum_item }]
-            stopBy: end
-            follows:
-              kind: attribute_item
-              regex: ^#\[derive\(.*\b(Serialize|Deserialize)\b
-              stopBy: { not: { kind: attribute_item } }
+  matches: bool-data-type

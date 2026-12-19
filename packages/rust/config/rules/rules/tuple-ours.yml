@@ -16,6 +16,7 @@ utils:
       - inside: { stopBy: end, kind: let_declaration, field: type }
       - inside: { stopBy: end, kind: const_item, field: type }
       - inside: { stopBy: end, kind: static_item, field: type }
+      - inside: { stopBy: end, kind: type_item, field: type }
   pair:
     all:
       - has: { nthChild: 2 }
@@ -39,6 +40,7 @@ rule:
   any:
     - all:
         - kind: tuple_type
+        - has: { regex: "^,$" }
         - matches: typed-position
     - all:
         - kind: tuple_expression

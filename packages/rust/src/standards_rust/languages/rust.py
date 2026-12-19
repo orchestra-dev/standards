@@ -97,6 +97,8 @@ from standards_rust.rules import (
     evidence,
     layering,
     scip,
+    serde,
+    serde_labels,
     syntax,
     unused_public,
 )
@@ -1336,6 +1338,22 @@ def rule_scans(context: Context) -> FrozenList[Scan] | Verdict:
 
 
 def keyed_rules(check: Check, *, standards: Path) -> Check:
+    if check.name == "exceptions":
+        return replace(
+            check,
+            shipped=check.shipped
+            + FrozenList(
+                (
+                    standards / "packages/rust/src/standards_rust/rules" / name
+                ).as_posix()
+                for name in (
+                    "drift.py",
+                    "serde.py",
+                    "serde_labels.py",
+                    "serde_paths.py",
+                )
+            ),
+        )
     if check.name != "rules":
         return check
     return replace(
@@ -1348,7 +1366,9 @@ def keyed_rules(check: Check, *, standards: Path) -> Check:
                 "checks/src/checks/base/sides.py",
                 "checks/src/checks/languages/shared.py",
                 "checks/src/checks/runtime/payloads.py",
-                "packages/rust/config/rules/utils/in-test.yml",
+                f"{CONFIG}/rules/utils/bool-type.yml",
+                f"{CONFIG}/rules/utils/in-test.yml",
+                f"{CONFIG}/rules/utils/serde-bool-conversion.yml",
                 "packages/rust/src/standards_rust/languages/rust.py",
                 "packages/rust/src/standards_rust/rules/catalog.py",
             )
@@ -1524,6 +1544,8 @@ GUIDED: Final = FrozenOrderedDict.of({
     **api.GUIDANCE,
     **core_crates.GUIDANCE,
     **syntax.GUIDANCE,
+    **serde.GUIDANCE,
+    **serde_labels.GUIDANCE,
     **determinism.GUIDANCE,
     **unused_public.GUIDANCE,
     **evidence.GUIDANCE,

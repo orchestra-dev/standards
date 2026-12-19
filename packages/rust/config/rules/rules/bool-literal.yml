@@ -2,10 +2,25 @@ id: bool-literal
 language: rust
 severity: error
 message: "`true` or `false` stands here as a bare flag"
-note: "name it as a `const` initializer, `const CLOSED: bool = false;`, and pass the constant; or name the states in an enum of ours"
+note: "name the states in an enum and use the case directly, such as `MiniMapTurn::Runs`. For a condition that is known at compile time, use a predicate such as `const fn holds_values() -> bool { RANGE.is_some() }`."
 metadata:
   topic: naming
 rule:
   kind: boolean_literal
   not:
-    inside: { kind: const_item, field: value }
+    inside:
+      any:
+        - kind: const_item
+        - kind: static_item
+      field: value
+      has:
+        field: type
+        any:
+          - matches: bool-data-type
+          - has: { stopBy: end, matches: bool-data-type }
+      stopBy:
+        any:
+          - kind: const_item
+          - kind: static_item
+          - kind: function_item
+          - kind: closure_expression
