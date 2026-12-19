@@ -1,4 +1,8 @@
-from hypothesis import given, strategies
+from dataclasses import replace
+
+from hypothesis import assume, given, strategies
+from librarian.core.units import Unit
+from standards_testkit.strategies import SCOPES
 from std.collections import (
     FrozenList,
     FrozenOrderedDict,
@@ -6,7 +10,9 @@ from std.collections import (
     OrderedSequence,
 )
 
-from checks.base.values import Finding
+from checks.base.values import Failed, Finding, ScopeName, Verdict
+from checks.plan.selection import credited
+from checks.plan.units import named
 from checks.runtime.units import by_place
 
 
@@ -37,7 +43,7 @@ def others(
 
 
 @given(
-    strategies.lists(strategies.from_type(Finding), max_size=5).map(FrozenList),
+    strategies.from_type(FrozenList[Finding]),
     strategies.from_type(Finding).filter(has_path),
 )
 def test_a_finding_at_another_unit_leaves_each_unit_charge(
@@ -48,3 +54,43 @@ def test_a_finding_at_another_unit_leaves_each_unit_charge(
     before = by_place(FrozenList(map(at_path, findings)))
     after = by_place(FrozenList(map(at_path, (*findings, added))))
     assert others(after, place=unit) == others(before, place=unit)
+
+
+@given(
+    strategies.from_type(Verdict),
+    SCOPES,
+    SCOPES,
+    strategies.from_type(FrozenList[Finding]),
+)
+def test_a_finding_in_another_scope_leaves_the_credited_findings(
+    verdict: Verdict,
+    scope: ScopeName,
+    other: ScopeName,
+    findings: FrozenList[Finding],
+) -> None:
+    _ = assume(scope != other)
+    before = replace(
+        verdict,
+        status=Failed(),
+        findings=findings,
+        owned=FrozenOrderedDict.of({scope: findings}),
+    )
+    after = replace(
+        before,
+        findings=FrozenList((*findings, *verdict.findings)),
+        owned=before.owned | FrozenOrderedDict.of({other: verdict.findings}),
+    )
+    assert (
+        credited(after, scope=scope).findings
+        == credited(before, scope=scope).findings
+        == findings
+    )
+
+
+@given(strategies.from_type(Unit), strategies.from_type(Finding))
+def test_findings_stay_attached_to_the_units_own_scope(
+    unit: Unit, finding: Finding
+) -> None:
+    scope = named(unit.subject)
+    charged = by_place(FrozenList(((finding, FrozenList((scope,))),)))
+    assert charged == {scope: FrozenList((finding,))}
