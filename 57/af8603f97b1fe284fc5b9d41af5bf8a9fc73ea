@@ -1,0 +1,1 @@
+{"path":"checks/tests/test_standards_source.py","body":"e3b0c44298fc1c14","symbols":["checks/tests/test_standards_source.py::<toplevel>","checks/tests/test_standards_source.py::test_installed_identity_uses_the_consumer_s_resolved_source_revisions"],"opened":[]}

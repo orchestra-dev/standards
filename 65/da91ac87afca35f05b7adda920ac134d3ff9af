@@ -1,0 +1,1 @@
+{"path":"checks/tests/test_mutation.py","body":"e3b0c44298fc1c14","symbols":["checks/tests/test_mutation.py::<toplevel>","checks/tests/test_mutation.py::test_a_tally_counts_each_fate","checks/tests/test_mutation.py::test_a_tally_reports_its_counts_without_a_judgement"],"opened":[]}

@@ -1,0 +1,1 @@
+{"test":"packages/typescript/tests/test_cases.py::test_every_rule_has_a_failing_and_a_passing_case","case":null,"body":"cd2699a67895af73","module":"e3b0c44298fc1c14","symbols":["packages/typescript/tests/test_cases.py::test_every_rule_has_a_failing_and_a_passing_case","packages/typescript/tests/test_cases.py::<toplevel>"],"opened":[]}

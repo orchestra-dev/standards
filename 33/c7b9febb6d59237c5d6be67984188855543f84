@@ -1,0 +1,1 @@
+{"path":"packages/typescript/tests/test_catalog.py","body":"e3b0c44298fc1c14","symbols":["packages/typescript/tests/test_catalog.py::<toplevel>","packages/typescript/tests/test_catalog.py::test_an_oxlint_exception_names_its_plugin_and_rule","packages/typescript/tests/test_catalog.py::test_the_typescript_rules_follow_the_core_rules"],"opened":[]}

@@ -1,0 +1,1 @@
+{"test":"packages/python/tests/test_sources.py::test_is_source","case":"a.pyw-True","body":"451688a51a535844","module":"8ea734777418b622","symbols":["packages/python/tests/test_sources.py::test_is_source","packages/python/tests/test_sources.py::<toplevel>"],"opened":[],"fingerprint":"bb571b15a9c383b9d84a6a12a346011cf9035e277318706fe6431a85426b8703"}

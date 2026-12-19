@@ -1,0 +1,1 @@
+{"test":"packages/rust/tests/test_clippy.py::test_clippy_rejects_malformed_standard_bans","case":"\"serde_json::Value\"","body":"58bf828e1b5a4fbf","module":"e3b0c44298fc1c14","symbols":["packages/rust/tests/test_clippy.py::test_clippy_rejects_malformed_standard_bans","packages/rust/tests/test_clippy.py::<toplevel>"],"opened":[]}

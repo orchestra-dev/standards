@@ -1,0 +1,1 @@
+{"path":"packages/python/tests/test_chained_get.py","body":"e3b0c44298fc1c14","symbols":["packages/python/tests/test_chained_get.py::<toplevel>","packages/python/tests/test_chained_get.py::INDEX","packages/python/tests/test_chained_get.py::test_decoded_index_and_raw_payloads","packages/python/tests/test_chained_get.py::test_imported_type_alias_and_record"],"opened":[]}

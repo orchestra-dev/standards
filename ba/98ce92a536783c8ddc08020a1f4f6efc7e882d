@@ -1,0 +1,1 @@
+{"test":"packages/rust/tests/test_cases.py::test_every_rule_has_a_failing_and_a_passing_case","case":null,"body":"45acf44e6cad9e9d","module":"e3b0c44298fc1c14","symbols":["packages/rust/tests/test_cases.py::test_every_rule_has_a_failing_and_a_passing_case","packages/rust/tests/test_cases.py::<toplevel>"],"opened":[]}

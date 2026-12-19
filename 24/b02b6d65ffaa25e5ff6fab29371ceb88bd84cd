@@ -1,0 +1,1 @@
+{"path":"packages/python/tests/test_pytest_recording.py","body":"e3b0c44298fc1c14","symbols":["packages/python/tests/test_pytest_recording.py::<toplevel>","packages/python/tests/test_pytest_recording.py::test_the_test_recorder_attests_hits_and_collection_for_its_snapshot"],"opened":[]}

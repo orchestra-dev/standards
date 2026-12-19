@@ -1,0 +1,1 @@
+{"path":"packages/rust/tests/test_rust_items.py","body":"e3b0c44298fc1c14","symbols":["packages/rust/tests/test_rust_items.py::<toplevel>","packages/rust/tests/test_rust_items.py::LIBRARY","packages/rust/tests/test_rust_items.py::NAMED","packages/rust/tests/test_rust_items.py::test_an_attribute_s_finding_is_named_by_the_item_it_precedes"],"opened":[]}

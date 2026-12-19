@@ -1,0 +1,1 @@
+{"path":"checks/tests/test_forks.py","body":"e3b0c44298fc1c14","symbols":["checks/tests/test_forks.py::<toplevel>","checks/tests/test_forks.py::test_tasks_run_in_their_own_processes_keeping_their_lines_together","checks/tests/test_forks.py::test_one_task_runs_in_this_process","checks/tests/test_forks.py::test_two_runs_of_a_part_per_slot_run_no_more_parts_than_slots"],"opened":[]}
