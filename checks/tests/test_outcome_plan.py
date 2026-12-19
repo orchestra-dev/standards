@@ -295,9 +295,19 @@ def test_plan_covers_current_aggregate_mutation_keys(
     (done,) = check_lines(capsys.readouterr().out)
     assert done.check == "mutation"
     assert done.key
-    assert commanded(given, given=("outcome-plan", commit)) == 0
+    checked = tmp_path / "verification.json"
+    assert (
+        commanded(
+            given,
+            given=("outcome-plan", commit, "--verification-keys", str(checked)),
+        )
+        == 0
+    )
     actual = decode_json(capsys.readouterr().out, schema=OutcomePlan)
     assert actual.keys == (done.key,)
+    assert decode_json(checked.read_text(), schema=OutcomePlan) == OutcomePlan(
+        commit=commit, keys=FrozenList()
+    )
 
 
 def test_a_new_commit_keeps_unchanged_keys_and_retires_changed_or_removed_keys(

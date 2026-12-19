@@ -1,8 +1,7 @@
 name: Outcome retention
 
 on:
-  push:
-    branches: [main]
+  workflow_call:
   workflow_run:
     workflows: [Outcome close signal]
     types: [completed]
@@ -32,6 +31,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:
+      actions: read
       contents: write
       pull-requests: read
     env:
@@ -44,7 +44,7 @@ jobs:
       - id: main
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: refs/heads/main
+          ref: ${{ github.event_name == 'push' && github.sha || 'refs/heads/main' }}
           persist-credentials: false
 
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951
@@ -85,6 +85,7 @@ jobs:
       - name: Reconcile outcome refs
         if: '!inputs.migrate && !inputs.retire_legacy'
         env:
+          STANDARDS_IMPORT_QUEUE: ${{ github.event_name == 'push' && 'enabled' || '' }}
           GH_TOKEN: ${{ github.token }}
         run: >-
           uv run --frozen -q --all-packages --project checks python -I
