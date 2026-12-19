@@ -8,7 +8,7 @@ from checks.runtime.keying import Input, file_hash, input_digest
 from checks.runtime.process import invoked
 from librarian.core.keys import Key
 from std.codec import as_type, json
-from std.collections import FrozenList, FrozenOrderedSet
+from std.collections import FrozenList, FrozenOrderedSet, OrderedSequence
 from std.result import Ok
 lazy from checks.plan.declaration import Context
 
@@ -73,7 +73,9 @@ def cargo_configuration(context: Context) -> Iterator[Path]:
         yield from config_folder(Path(user_home) / ".cargo")
 
 
-def metadata(context: Context, *, options: tuple[str, ...]) -> Metadata | None:
+def metadata(
+    context: Context, *, options: OrderedSequence[str]
+) -> Metadata | None:
     result = invoked(
         context,
         argv=(
@@ -93,14 +95,15 @@ def metadata(context: Context, *, options: tuple[str, ...]) -> Metadata | None:
 
 
 def external_dependencies(context: Context) -> Iterator[Path]:
-    initial = metadata(context, options=("--no-deps",))
+    initial = metadata(context, options=FrozenList(("--no-deps",)))
     if initial is None:
         return
     locked = initial.get("workspace_root") / "Cargo.lock"
     if locked.is_file():
         yield locked
         resolved = metadata(
-            context, options=("--locked", "--offline", "--all-features")
+            context,
+            options=FrozenList(("--locked", "--offline", "--all-features")),
         )
         if resolved is not None:
             yield from (

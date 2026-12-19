@@ -1,15 +1,14 @@
 import os
 import sys
-from argparse import ArgumentParser, Namespace
 from functools import partial
 from importlib.resources import as_file, files
 from pathlib import Path, PurePosixPath
 from tempfile import TemporaryDirectory
-from typing import Final, Literal, TypedDict, final
+from typing import Final, Literal, NewType, TypedDict, final
 lazy from collections.abc import Iterable, Iterator
 
 from checks.base.pins import Pins
-from checks.base.values import Failed, Reason, Verdict
+from checks.base.values import Failed, Outcome, Reason, Verdict
 from checks.languages.judging import exceptions_at, ruled, undecoded
 from checks.plan.declaration import Context, Finished
 from checks.runtime.git import worktree
@@ -21,6 +20,8 @@ from std.collections import (
     FrozenList,
     FrozenOrderedDict,
     FrozenOrderedSet,
+    OrderedSequence,
+    OrderedSet,
 )
 from std.record import record
 from std.result import Err, Ok, Result, Steps, collected, do
@@ -45,7 +46,7 @@ NIGHTLY: Final = "nightly-2026-11-25"
 COMMIT: Final = "739adecd444342128b4ef32cbbd8352856cb1651"
 
 
-class SiteFields(TypedDict):
+class SiteFields(TypedDict, closed=True):
     path: Path
     line: int
     column: int
@@ -55,14 +56,14 @@ class SiteFields(TypedDict):
     end_byte_column: int
 
 
-class DiagnosticFields(TypedDict):
+class DiagnosticFields(TypedDict, closed=True):
     site: SiteFields
     rule: str
     owner: str
     message: str
 
 
-class ReportFields(TypedDict):
+class ReportFields(TypedDict, closed=True):
     schema: Literal[1]
     source: Path
     manifest: Path
@@ -76,14 +77,17 @@ class ReportFields(TypedDict):
     allowed_macros: FrozenList[SiteFields]
 
 
+CargoPackageId = NewType("CargoPackageId", str)
+
+
 class PackageFields(TypedDict, extra_items=json.Value):
-    id: str
+    id: CargoPackageId
     features: FrozenOrderedDict[str, FrozenList[str]]
 
 
 class WorkspaceFields(TypedDict, extra_items=json.Value):
     packages: FrozenList[PackageFields]
-    workspace_members: FrozenList[str]
+    workspace_members: FrozenList[CargoPackageId]
     workspace_root: Path
 
 
@@ -101,7 +105,7 @@ class CargoProfile(TypedDict, extra_items=json.Value):
 
 class CargoArtifact(TypedDict, extra_items=json.Value):
     reason: Literal["compiler-artifact"]
-    package_id: str
+    package_id: CargoPackageId
     manifest_path: Path
     target: CargoTarget
     profile: CargoProfile
@@ -139,7 +143,7 @@ def compile_driver(context: Context, *, binary: Path) -> Verdict | None:
             "resolved analysis could not find the pinned compiler sysroot"
         )
     library = Path(root.stdout.decode().strip()) / "lib"
-    with as_file(files(PACKAGE).joinpath(SOURCES)) as sources:
+    with as_file(files(PACKAGE) / SOURCES) as sources:
         built = build_driver(
             context, source=sources / "main.rs", binary=binary, library=library
         )
@@ -204,7 +208,7 @@ def cargo_env(
         "RUSTC_WORKSPACE_WRAPPER": binary.as_posix(),
         "RUSTC_WRAPPER": "",
         "STANDARDS_RUST_REPORT": evidence.as_posix(),
-        "STANDARDS_RUST_INVENTORY": str(int(inventory)),
+        "STANDARDS_RUST_INVENTORY": "1" if inventory else "0",
         "CARGO_BUILD_BUILD_DIR": (target / "build").as_posix(),
         "CARGO_INCREMENTAL": "0",
     })
@@ -212,10 +216,10 @@ def cargo_env(
 
 def configured_features(
     workspace: WorkspaceFields,
-) -> Iterator[tuple[str, ...]]:
-    yield ()
+) -> Iterator[FrozenList[str]]:
+    yield FrozenList()
     if any(package.get("features") for package in workspace.get("packages")):
-        yield ("--all-features",)
+        yield FrozenList(("--all-features",))
 
 
 @final
@@ -231,7 +235,7 @@ def cargo_check(
     *,
     build: Build,
     directory: Path,
-    features: tuple[str, ...],
+    features: OrderedSequence[str],
 ) -> Finished:
     evidence = directory / "evidence"
     target = directory / "target"
@@ -334,17 +338,18 @@ def artifact(line: str) -> Steps[CargoArtifact | None, Malformed]:
     raw = yield from json.decode(line)
     record = yield from as_type[CargoRecord](raw)
     if record.get("reason") == "compiler-artifact":
-        return (yield from as_type[CargoArtifact](raw))
+        found = yield from as_type[CargoArtifact](raw)
+        return found
     return None
 
 
 def target_of(artifact: CargoArtifact, *, project: Path) -> Target:
+    target = artifact.get("target")
+    profile = artifact.get("profile")
     return Target(
-        source=absolute(
-            artifact.get("target").get("src_path"), project=project
-        ),
+        source=absolute(target.get("src_path"), project=project),
         manifest=absolute(artifact.get("manifest_path"), project=project),
-        test=artifact.get("profile").get("test"),
+        test=profile.get("test"),
         features=FrozenList(sorted(artifact.get("features"))),
     )
 
@@ -470,36 +475,38 @@ def analysed(
         result = workspace_reports(
             context, binary=binary, scratch=scratch, inventory=inventory
         )
-        if (
-            inventory
-            and isinstance(result, Ok)
-            and not isinstance(result.value, Verdict)
-        ):
-            return inventory_written(context, scratch=scratch) >> result
-        return result
+        match result:
+            case Ok(FrozenList()) if inventory:
+                return inventory_written(context, scratch=scratch) >> result
+            case _:
+                return result
 
 
-def reported(
+@do
+def report_outcome(
     context: Context, *, reports: Iterable[Report], rules: Iterable[str]
-) -> Verdict:
+) -> Steps[Outcome, Malformed]:
     project = PurePosixPath(context.project.resolve().as_posix())
     active = FrozenOrderedSet(rules)
     rows = FrozenList(
         row for row in findings(reports, project=project) if row.rule in active
     )
+    exceptions = yield from exceptions_at(context.project)
+    return outcome(exceptions, diagnostics=rows, project=project, rules=active)
+
+
+def reported(
+    context: Context, *, reports: Iterable[Report], rules: Iterable[str]
+) -> Verdict:
     return ruled(
         context,
         check=CHECK,
-        judge=lambda: (
-            exceptions_at(context.project)
-            >> partial(outcome, diagnostics=rows, project=project, rules=active)
-        ),
+        judge=partial(report_outcome, context, reports=reports, rules=rules),
     )
 
 
 def checked(context: Context) -> Verdict:
-    result = analysed(context)
-    match result:
+    match analysed(context):
         case Err(error):
             return undecoded(context, check=CHECK, error=error)
         case Ok(Verdict() as verdict):
@@ -510,19 +517,24 @@ def checked(context: Context) -> Verdict:
             return failed("resolved analysis returned an invalid report")
 
 
+def core_library(report: Report, *, libraries: OrderedSet[str]) -> bool:
+    return (
+        report.package in libraries
+        and report.library
+        and not report.target.test
+    )
+
+
 def host_capabilities(context: Context, *, libraries: Iterable[str]) -> Verdict:
     names = FrozenOrderedSet(libraries)
-    result = analysed(context)
-    match result:
+    match analysed(context):
         case Err(error):
             return undecoded(context, check=CHECK, error=error)
         case Ok(Verdict() as verdict):
             return verdict
         case Ok(FrozenList() as reports):
             chosen = FrozenList(
-                row
-                for row in reports
-                if row.package in names and row.library and not row.target.test
+                row for row in reports if core_library(row, libraries=names)
             )
             missing = names - FrozenOrderedSet(row.package for row in chosen)
             if missing:
@@ -544,48 +556,47 @@ def source_paths() -> FrozenList[str]:
     ))
 
 
+INVENTORY_USAGE: Final = "python -m standards_rust inventory PROJECT OUTPUT\n"
+
+
 def main() -> int:
-    parser = ArgumentParser(
-        prog="standards-rust",
-        description="Collect inventory from the pinned Rust compiler.",
-    )
-    _ = parser.add_argument("command", choices=("inventory",))
-    _ = parser.add_argument("project", type=Path)
-    _ = parser.add_argument("output", type=Path)
-    args = InventoryArguments()
-    _ = parser.parse_args(namespace=args)
-    project, output = args.project, args.output
-    if project is None or output is None:
-        parser.error("the project and output must be paths")
+    match sys.argv:
+        case [_, "inventory", project, output]:
+            return configured_inventory(
+                project=Path(project), output=Path(output)
+            )
+        case [_, "--help"]:
+            _ = sys.stdout.write(INVENTORY_USAGE)
+            return 0
+        case _:
+            _ = sys.stderr.write(INVENTORY_USAGE)
+            return 2
+
+
+def configured_inventory(*, project: Path, output: Path) -> int:
     home = standards()
     match read_pins(home):
         case Err(error):
             _ = sys.stderr.write(f"{error.message}\n")
             return 2
-        case Ok(pins):
+        case pinned:
             return run_inventory(
-                project=project, output=output, home=home, pins=pins
+                project=project, output=output, home=home, pins=pinned.value
             )
-
-
-@final
-class InventoryArguments(Namespace):
-    project: Path | None = None
-    output: Path | None = None
 
 
 def run_inventory(
     *, project: Path, output: Path, home: Path, pins: Pins
 ) -> int:
-    project = project.resolve()
-    output = output.resolve()
-    output.mkdir(parents=True, exist_ok=True)
+    root = project.resolve()
+    logs = output.resolve()
+    logs.mkdir(parents=True, exist_ok=True)
     context = Context(
-        project=project,
+        project=root,
         standards=home,
         pins=pins,
-        snapshot=worktree(project),
-        logs=output,
+        snapshot=worktree(root),
+        logs=logs,
         tools=SUBPROCESSES,
         environment=FrozenOrderedDict.of(os.environ),
     )
@@ -598,5 +609,5 @@ def run_inventory(
             return 1
         case Ok(Verdict()):
             return 1
-        case Ok(_):
+        case _:
             return 0

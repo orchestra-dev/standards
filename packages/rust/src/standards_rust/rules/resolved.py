@@ -1,6 +1,5 @@
-from collections import Counter
 from pathlib import PurePosixPath
-from typing import Final, final
+from typing import Final, NamedTuple, final
 lazy from collections.abc import Iterable
 
 from checks.base import stale
@@ -8,7 +7,12 @@ from checks.base.exceptions import RuleId
 from checks.base.guidance import Guided, Topic
 from checks.base.items import item_at
 from checks.base.values import Finding, Outcome
-from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    FrozenOrderedSet,
+    tally,
+)
 from std.record import record
 lazy from checks.base.exceptions import Exceptions
 
@@ -94,9 +98,13 @@ class Report:
 def uncovered(
     expected: Iterable[Target], *, observed: Iterable[Target]
 ) -> FrozenList[Target]:
-    missing = Counter(expected) - Counter(observed)
-    unexpected = Counter(observed) - Counter(expected)
-    return FrozenList((*missing.elements(), *unexpected.elements()))
+    wanted = tally(expected)
+    found = tally(observed)
+    return FrozenList(
+        target
+        for target in FrozenOrderedSet((*wanted, *found))
+        if wanted.get(target, 0) != found.get(target, 0)
+    )
 
 
 def findings(
@@ -115,18 +123,31 @@ def findings(
     )
 
 
-def order_of(
-    diagnostic: Diagnostic,
-) -> tuple[PurePosixPath, int, int, str, str, str]:
+class FindingOrder(NamedTuple):
+    path: PurePosixPath
+    line: int
+    column: int
+    rule: str
+    owner: str
+    message: str
+
+
+def order_of(diagnostic: Diagnostic) -> FindingOrder:
     site = diagnostic.site
-    return (
-        site.path,
-        site.line,
-        site.column,
-        diagnostic.rule,
-        diagnostic.owner,
-        diagnostic.message,
+    return FindingOrder(
+        path=site.path,
+        line=site.line,
+        column=site.column,
+        rule=diagnostic.rule,
+        owner=diagnostic.owner,
+        message=diagnostic.message,
     )
+
+
+def described(diagnostic: Diagnostic) -> str:
+    if diagnostic.owner:
+        return f"{diagnostic.owner}: {diagnostic.message}"
+    return diagnostic.message
 
 
 def exception_site(
@@ -158,9 +179,7 @@ def outcome(
         (
             Finding(
                 rule=diagnostic.rule,
-                message=f"{diagnostic.owner}: {diagnostic.message}"
-                if diagnostic.owner
-                else diagnostic.message,
+                message=described(diagnostic),
                 path=site.path,
                 line=diagnostic.site.line,
             )

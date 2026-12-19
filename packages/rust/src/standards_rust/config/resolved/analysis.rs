@@ -282,6 +282,7 @@ impl<'tcx> Visitor<'tcx> for Body<'_, 'tcx> {
     fn visit_expr(&mut self, expr: &'tcx Expr<'tcx>) {
         if let Some(call) = self.call(expr) {
             operations::inspect(self, expr, &call);
+            numeric::operation(self, &call);
         }
         capabilities::expression(self, expr);
         storage::expression(self, expr);

@@ -1,5 +1,6 @@
 from functools import partial
-from pathlib import PurePosixPath
+from pathlib import Path, PurePosixPath
+from tempfile import TemporaryDirectory
 from typing import Final
 lazy from collections.abc import Callable
 
@@ -7,10 +8,8 @@ from checks.base import ast_grep
 from checks.base.values import Outcome, Passed, Verdict
 from checks.rules.repository.policy import Policy
 from checks.runtime import schemas
-from standards_testkit.helpers import excepted, ok, posix_paths
-from std.collections import FrozenList, FrozenOrderedDict, OrderedMapping
-lazy from standards_testkit.catalogued import Case
-
+from checks.runtime.process import SUBPROCESSES
+from standards_rust.languages.resolved import checked, host_capabilities
 from standards_rust.rules import core_crates, scip, unused_public
 from standards_rust.rules.cargo import package_roots
 from standards_rust.rules.drift import RUST
@@ -18,12 +17,19 @@ from standards_rust.rules.public_items import public_wanted, read_public
 from standards_rust.rules.sources import RUST_CODE
 from standards_rust.rules.tool_output import clippy_findings
 from standards_rust.rules.verdicts import RunCompletion, nextest_verdict
+from standards_testkit.helpers import excepted, ok, posix_paths
+from standards_testkit.shells import real
+from std.collections import FrozenList, FrozenOrderedDict, OrderedMapping
+lazy from standards_testkit.catalogued import Case
+
 from tests.cases import (
     DIAGNOSTICS,
     INDEX,
     JUNIT,
+    LIBRARY,
     LINT,
     METADATA_JSON,
+    RESOLVED,
     ROOT,
     RUSTDOC,
     SCAN,
@@ -150,12 +156,41 @@ def scanned(case: Case, project: Project) -> Outcome:
     )
 
 
+def compiled(case: Case, project: Project) -> Outcome:
+    with TemporaryDirectory(prefix="standards-rust-case-") as folder:
+        root = Path(folder) / "project"
+        source = root / LIBRARY
+        source.parent.mkdir(parents=True)
+        _ = (root / "Cargo.toml").write_text(
+            """\
+[package]
+name = "fixture"
+version = "0.1.0"
+edition = "2024"
+[lib]
+path = "core/src/lib.rs"
+"""
+        )
+        _ = source.write_text(project[LIBRARY])
+        given = real(root, tools=SUBPROCESSES)
+        verdict = (
+            host_capabilities(given, libraries=("fixture",))
+            if case.rule == "core-host-capability"
+            else checked(given)
+        )
+        return Outcome(
+            status=int(not isinstance(verdict.status, Passed)),
+            findings=verdict.findings,
+        )
+
+
 JUDGES: Final = FrozenOrderedDict[str, Judge]((
     ("api", documented),
     ("core", cored),
     ("exceptions", policed),
     ("lint", linted),
     ("rules", scanned),
+    (RESOLVED, compiled),
     ("test", tested),
     ("unused-public", unused),
 ))

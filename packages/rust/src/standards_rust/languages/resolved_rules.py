@@ -16,7 +16,12 @@ from checks.plan.declaration import (
     Toolchain,
     Whole,
 )
-from std.collections import FrozenList, FrozenOrderedSet, OrderedSequence
+from std.collections import (
+    FrozenList,
+    FrozenOrderedSet,
+    OrderedSequence,
+    OrderedSet,
+)
 from std.result import Err, Ok
 lazy from checks.languages.shared import Scans
 
@@ -30,6 +35,7 @@ from standards_rust.rules.resolved import (
     Diagnostic,
     Report,
     Site,
+    described,
     findings,
 )
 
@@ -75,7 +81,7 @@ def policy_finding(diagnostic: Diagnostic, *, project: PurePosixPath) -> Match:
         line=site.line,
         column=site.byte_column,
         rule=diagnostic.rule,
-        message=diagnostic.message,
+        message=described(diagnostic),
         item=item_at(diagnostic.owner.split("::") if diagnostic.owner else ()),
     )
 
@@ -83,8 +89,8 @@ def policy_finding(diagnostic: Diagnostic, *, project: PurePosixPath) -> Match:
 def kept_syntax(
     match: Match,
     *,
-    macros: FrozenOrderedSet[tuple[PurePosixPath, int, int]],
-    compiled: FrozenOrderedSet[PurePosixPath],
+    macros: OrderedSet[tuple[PurePosixPath, tuple[int, int]]],
+    compiled: OrderedSet[PurePosixPath],
     project: PurePosixPath,
     diagnostics: Iterable[Diagnostic],
 ) -> bool:
@@ -93,7 +99,7 @@ def kept_syntax(
         case "drop-fn":
             return path not in compiled
         case "construct-macro":
-            return (path, *point(match)) not in macros
+            return (path, point(match)) not in macros
         case "impl-trait" | "construct-item-trait" | "dyn":
             return not any(
                 row.rule == match.rule
@@ -113,12 +119,12 @@ def adjusted(
 ) -> FrozenList[Match]:
     diagnostics = findings(reports, project=project)
     allowed = FrozenOrderedSet(
-        (site.path, site.line, site.byte_column)
+        (site.path, (site.line, site.byte_column))
         for report in reports
         for site in report.allowed_macros
     )
     known = allowed | FrozenOrderedSet(
-        (row.site.path, row.site.line, row.site.byte_column)
+        (row.site.path, (row.site.line, row.site.byte_column))
         for row in diagnostics
         if row.rule == MACRO
     )
@@ -151,8 +157,7 @@ def applicable(project: Path) -> bool:
 
 
 def enforced(context: Context, *, scans: Scans) -> Verdict:
-    analysed = resolved.analysed(context)
-    match analysed:
+    match resolved.analysed(context):
         case Err(error):
             evidence = undecoded(context, check=CHECK, error=error)
         case Ok(Verdict() as evidence):

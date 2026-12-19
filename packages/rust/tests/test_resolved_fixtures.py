@@ -120,8 +120,10 @@ pub type Saved = Option<bool>;
     assert checked(given) == verdict
 
 
-def sites(verdict: Verdict) -> tuple[tuple[str, int | None], ...]:
-    return tuple((finding.rule, finding.line) for finding in verdict.findings)
+def sites(verdict: Verdict) -> FrozenList[tuple[str, int | None]]:
+    return FrozenList(
+        (finding.rule, finding.line) for finding in verdict.findings
+    )
 
 
 def test_feature_and_test_targets_provide_separate_evidence(
@@ -288,3 +290,34 @@ def test_core_accepts_a_serde_model(tmp_path: Path) -> None:
         ).status
         == Passed()
     )
+
+
+def test_a_numeric_constructor_reaches_the_record_field(tmp_path: Path) -> None:
+    crate(
+        tmp_path,
+        source="""\
+pub struct Reading { pub label: String, pub bytes: Vec<u8> }
+impl Reading {
+    fn quantity(label: &str, value: i64) -> Self {
+        Self { label: label.to_owned(), bytes: value.to_le_bytes().to_vec() }
+    }
+}
+pub fn stored(flag: bool) -> Reading {
+    let aliased = i64::from(flag);
+    Reading::quantity("arrival", aliased)
+}
+pub fn count(events: &[u8]) -> Reading {
+    Reading::quantity("events", events.len() as i64)
+}
+pub struct Unrelated;
+impl Unrelated {
+    fn quantity(_: &str, _: i64) -> Self { Self }
+}
+pub fn discarded(flag: bool) -> Unrelated {
+    Unrelated::quantity("arrival", i64::from(flag))
+}
+""",
+    )
+    verdict = checked(real(tmp_path, tools=SUBPROCESSES))
+    assert sites(verdict) == (("numeric-choice", 9),)
+    assert any("`bytes`" in finding.message for finding in verdict.findings)
