@@ -1,0 +1,10 @@
+id: telemetry-configured-once
+valid:
+  - 'from std.telemetry import written'
+  - 'from opentelemetry import trace'
+  - 'from opentelemetry.metrics import get_meter'
+invalid:
+  - 'import opentelemetry.sdk.trace as sdk'
+  - 'from opentelemetry.sdk import trace'
+  - 'from opentelemetry.exporter.otlp.proto.grpc.trace_exporter import OTLPSpanExporter'
+  - 'from opentelemetry import trace, sdk'

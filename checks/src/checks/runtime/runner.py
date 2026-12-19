@@ -84,6 +84,7 @@ from checks.plan.results import (
     LanguageCheckResult,
     Logged,
     LoggedRun,
+    RunStatus,
     exit_code,
     run_status,
     status_of,
@@ -630,15 +631,22 @@ def budgeted(
     if budget <= 0:
         told = f"{UNMEASURED}: mutation run budget exhausted"
         return over(log, seconds=0, told=told, timing=Timing.NORMAL)
-    match bounded_attempt(attempt, budget=budget):
+    opening = measurements.opening_check()
+    match found := bounded_attempt(attempt, budget=budget):
         case Err():
+            if opening is not None:
+                measurements.ended_check(opening, timed_out=True)
             seconds = session.host.clock() - started
             told = over_budget(
                 round(seconds), budget=ceil(budget), log=str(log)
             )
             return over(log, seconds=seconds, told=told, timing=timing)
-        case found:
-            return found.value
+        case Ok(value=ran):
+            if opening is not None and ran.logged is not None:
+                measurements.ended_check(opening)
+            return ran
+        case _:
+            assert_never(found)
 
 
 def over(log: Path, *, seconds: float, told: str, timing: Timing) -> Ran:
@@ -842,24 +850,21 @@ def concluded(
         result(session, reached=reached, ran=charged, scoped=scoped)
         for scoped in reached.scopes
     )
+    measurements.checked(
+        session.run,
+        check=reached.name,
+        scopes=reached.scopes,
+        verdict=charged.verdict,
+    )
     told = reported(
         session,
         state=timed(session, state=state, name=reached.name, ran=charged),
         results=results,
     )
     if counts := charged.verdict.survivors:
-        recorded = catching(OSError)(measurements.write)(
+        _ = catching(OSError)(measurements.write)(
             session.run, repo=session.repo, survivors=counts
         )
-        match recorded:
-            case Err(error):
-                return replace(
-                    told,
-                    errors=told.errors
-                    + FrozenList((f"mutation telemetry: {error}",)),
-                )
-            case _:
-                pass
     return remembered(session, state=told, reached=reached, ran=charged)
 
 
@@ -1124,6 +1129,12 @@ def batch_checked(
     match ran:
         case TimedOutRun() if deadline is not None:
             if len(scopes) > 1 and remaining > budget:
+                measurements.checked(
+                    session.run,
+                    check=check.name,
+                    scopes=scopes,
+                    verdict=ran.verdict,
+                )
                 middle = len(scopes) // 2
                 first = batch_checked(
                     state,
@@ -1300,6 +1311,18 @@ def command_checked(
 
 
 def through(session: Session, *, state: State) -> State:
+    return measurements.traced(
+        partial(executed_checks, session, state=state),
+        run=session.run,
+        status_of=state_status,
+    )
+
+
+def state_status(state: State) -> RunStatus:
+    return run_status(state.statuses, errors=state.errors)
+
+
+def executed_checks(session: Session, *, state: State) -> State:
     checks = chosen_checks(
         session.run.selection,
         checks=session.declared.checks,
