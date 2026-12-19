@@ -48,7 +48,7 @@ def test_a_recording_gives_each_output_with_its_status(tmp_path: Path) -> None:
         tmp_path,
         files=FrozenOrderedDict.of({
             "bitwise.json": (
-                '{"tools": {}, "outputs":'
+                '{"tools": {"OXLINT": "1.0.0"}, "outputs":'
                 ' {"oxlint.json": {"status": 1, "text": "{}"}}}'
             ),
         }),
@@ -58,6 +58,25 @@ def test_a_recording_gives_each_output_with_its_status(tmp_path: Path) -> None:
         "oxlint.json": Recorded(output="{}", status=1),
     })
     assert recorded(tmp_path, name="missing") == EMPTY_MAPPING
+
+
+def test_a_recording_of_tool_output_requires_a_tool_version(
+    tmp_path: Path,
+) -> None:
+    write(
+        tmp_path,
+        files=FrozenOrderedDict.of({
+            "bitwise.json": (
+                '{"tools": {}, "outputs":'
+                ' {"oxlint.json": {"status": 1, "text": "{}"}}}'
+            ),
+        }),
+    )
+
+    with pytest.raises(
+        ValueError, match="recorded tool output has no tool version"
+    ):
+        _ = recorded(tmp_path, name="bitwise")
 
 
 def test_only_a_recording_made_with_another_version_is_stale(
