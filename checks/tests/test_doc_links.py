@@ -51,7 +51,8 @@ def checked(
 
 
 def read(
-    texts: OrderedMapping[str, str], prefix: PurePosixPath = ROOT
+    texts: OrderedMapping[str, str],
+    prefix: PurePosixPath = ROOT,
 ) -> FrozenList[str]:
     scope = scope_of(FILES, prefix=prefix)
     paths = FrozenOrderedSet((

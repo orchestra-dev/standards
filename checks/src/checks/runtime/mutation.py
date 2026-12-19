@@ -41,7 +41,10 @@ lazy from checks.runtime.units import Opened
 
 
 def exact_in(
-    unit: Unit, *, subject: Mutant, ordered: OrderedSequence[Candidate]
+    unit: Unit,
+    *,
+    subject: Mutant,
+    ordered: OrderedSequence[Candidate],
 ) -> Iterator[tuple[str, Unit]]:
     names = FrozenOrderedDict(
         (index, each.key) for index, each in enumerate(ordered)
@@ -61,7 +64,9 @@ def exact_in(
 
 
 def exact_scope(
-    scope: Keyed, *, ordered: OrderedSequence[Candidate]
+    scope: Keyed,
+    *,
+    ordered: OrderedSequence[Candidate],
 ) -> Iterator[tuple[str, Unit]]:
     yield from (
         entry
@@ -72,7 +77,9 @@ def exact_scope(
 
 
 def exact_units(
-    candidates: OrderedSequence[Candidate], *, scopes: Iterable[Keyed]
+    candidates: OrderedSequence[Candidate],
+    *,
+    scopes: Iterable[Keyed],
 ) -> OrderedMapping[str, Unit]:
     return FrozenOrderedDict(
         entry
@@ -292,7 +299,9 @@ class PlannedMutation:
 
 
 def selected_members(
-    name: str, *, effective: EffectiveCoverage | None
+    name: str,
+    *,
+    effective: EffectiveCoverage | None,
 ) -> FrozenList[str] | None:
     return effective.get(name) if effective is not None else None
 
@@ -350,7 +359,9 @@ def missing_tests(each: PlannedMutation) -> Iterator[tuple[Check, str]]:
 
 
 def runtime_tests(
-    planned: Iterable[PlannedMutation], *, library: Opened
+    planned: Iterable[PlannedMutation],
+    *,
+    library: Opened,
 ) -> Iterator[tuple[tuple[Check, str], Unit]]:
     missing = FrozenOrderedSet(
         item for each in planned for item in missing_tests(each)
@@ -392,7 +403,10 @@ class RuntimeEvidence:
 
 
 def runtime_evidence(
-    planned: Iterable[PlannedMutation], *, library: Opened, snapshot: Taken
+    planned: Iterable[PlannedMutation],
+    *,
+    library: Opened,
+    snapshot: Taken,
 ) -> RuntimeEvidence | None:
     tests = FrozenOrderedDict(runtime_tests(planned, library=library))
     if not tests or not (stamp := runtime_snapshot(snapshot)):
@@ -410,7 +424,10 @@ def runtime_evidence(
 
 
 def runtime_kills(
-    each: PlannedMutation, *, evidence: RuntimeEvidence, keys: Keys
+    each: PlannedMutation,
+    *,
+    evidence: RuntimeEvidence,
+    keys: Keys,
 ) -> OrderedMapping[Unit, Key]:
     inputs = each.raw.inputs
     return FrozenOrderedDict(

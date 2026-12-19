@@ -1,6 +1,9 @@
 id: redundant-none-empty-check
 valid:
   - |
+    def default_name(name: str | None) -> str:
+        return name or "guest"
+  - |
     def f(x):
         return bool(x)
 invalid:

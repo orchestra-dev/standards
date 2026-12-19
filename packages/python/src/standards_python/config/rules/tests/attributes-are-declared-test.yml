@@ -1,6 +1,21 @@
 id: attributes-are-declared
 valid:
   - |
+    from dataclasses import replace
+    from typing import final
+
+    from std.record import record
+
+
+    @final
+    @record
+    class Ticket:
+        label: str
+
+
+    def marked(ticket: Ticket, label: str) -> Ticket:
+        return replace(ticket, label=label)
+  - |
     def applied(registry, field, value):
         registry.set_attr(field, value)
   - |

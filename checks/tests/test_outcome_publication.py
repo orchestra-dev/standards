@@ -181,7 +181,8 @@ def test_verify_does_not_stage_or_publish_scoped_outcomes(
 
 @pytest.mark.parametrize("origin_state", FrozenList(("main", "unmatched")))
 def test_unscoped_verify_reads_bounded_main_without_the_legacy_ref(
-    tmp_path: Path, origin_state: str
+    tmp_path: Path,
+    origin_state: str,
 ) -> None:
     project, _ = fixture_at(tmp_path, starting=origin_state)
     if origin_state == "main":

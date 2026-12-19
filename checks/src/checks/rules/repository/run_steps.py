@@ -216,7 +216,10 @@ def faults(step: Located) -> OrderedSet[str]:
 
 
 def reported(
-    path: PurePosixPath, *, step: Located, found: Iterable[str]
+    path: PurePosixPath,
+    *,
+    step: Located,
+    found: Iterable[str],
 ) -> str:
     return (
         f"{path}: {step.place} uses {', '.join(found)} [{RULE}]; {FIX}, or,"

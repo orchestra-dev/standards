@@ -1,6 +1,9 @@
 id: len-arity-raise
 valid:
   - |
+    def span(start: int, end: int) -> int:
+        return end - start
+  - |
     def f(args):
         if not args:
             raise ValueError

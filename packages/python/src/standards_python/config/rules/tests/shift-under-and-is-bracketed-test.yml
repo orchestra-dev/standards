@@ -1,6 +1,12 @@
 id: shift-under-and-is-bracketed
 valid:
   - |
+    from std.effect import Effect
+
+
+    def total(left: Effect[int], right: Effect[int]) -> Effect[int]:
+        return (left & right) >> sum
+  - |
     paired = (fetch_user & fetch_orders) >> summarise
   - |
     paired = fetch_user & (fetch_orders >> summarise)

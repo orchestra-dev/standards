@@ -1,6 +1,15 @@
 id: consecutive-if-same-variable
 valid:
   - |
+    def quantity(count: int) -> str:
+        match count:
+            case 0:
+                return "none"
+            case 1:
+                return "one"
+            case _:
+                return "many"
+  - |
     def f(x, y):
         if x == 1:
             return "one"

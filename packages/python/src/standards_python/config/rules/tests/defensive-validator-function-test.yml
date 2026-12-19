@@ -1,6 +1,9 @@
 id: defensive-validator-function
 valid:
   - |
+    def doubled(amount: int) -> int:
+        return amount * 2
+  - |
     def f(x):
         if not isinstance(x, int):
             raise TypeError

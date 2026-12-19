@@ -1,6 +1,14 @@
 id: no-fromkeys
 valid:
   - |
+    from collections.abc import Iterable
+
+    from std.collections import FrozenOrderedSet, OrderedSet
+
+
+    def unique(rows: Iterable[str]) -> OrderedSet[str]:
+        return FrozenOrderedSet(rows)
+  - |
     def unique(rows: Sequence[str]) -> FrozenOrderedSet[str]:
         return FrozenOrderedSet(rows)
   - |

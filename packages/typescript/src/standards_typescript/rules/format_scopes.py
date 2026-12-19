@@ -83,7 +83,9 @@ def member_manifests(
 
 
 def scopes(
-    files: OrderedSequence[File], *, manifests: Manifests
+    files: OrderedSequence[File],
+    *,
+    manifests: Manifests,
 ) -> FrozenList[str]:
     candidates = member_manifests(files, manifest=manifests.get(MANIFEST_PATH))
     directories = FrozenList(path.parent for path in candidates)
@@ -131,7 +133,9 @@ def selected_paths(
 
 
 def config_flags(
-    configs: OrderedSequence[str], *, standard: str
+    configs: OrderedSequence[str],
+    *,
+    standard: str,
 ) -> FrozenList[str]:
     return FrozenList(() if configs else (f"--config={standard}",))
 

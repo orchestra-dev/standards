@@ -136,13 +136,17 @@ def read_json(path: Path) -> JsonValue:
 
 
 def sequence_of(
-    value: JsonValue, *, accepts: Callable[[JsonValue], bool]
+    value: JsonValue,
+    *,
+    accepts: Callable[[JsonValue], bool],
 ) -> bool:
     return isinstance(value, list) and all(map(accepts, value))
 
 
 def mapping_of(
-    value: JsonValue, *, accepts: Callable[[JsonValue], bool]
+    value: JsonValue,
+    *,
+    accepts: Callable[[JsonValue], bool],
 ) -> bool:
     return isinstance(value, dict) and all(
         test_id(name) and accepts(item) for name, item in value.items()
@@ -209,7 +213,9 @@ def consistent_request(data: Coverage) -> bool:
 
 
 def recorded_contains(
-    recorded: RecordedManifest, *, tests: TestsByName[Iterable[TestPriority]]
+    recorded: RecordedManifest,
+    *,
+    tests: TestsByName[Iterable[TestPriority]],
 ) -> bool:
     collected = frozendict.fromkeys(recorded.get("collected"))
     return all(
@@ -257,7 +263,9 @@ def valid_timings(value: JsonValue) -> TypeGuard[TestsByName[float]]:
 
 
 def read_timings(
-    path: Path, *, tests: Iterable[str]
+    path: Path,
+    *,
+    tests: Iterable[str],
 ) -> Iterator[tuple[str, float]]:
     value = read_json(path)
     if not valid_timings(value) or any(test not in value for test in tests):
@@ -538,7 +546,8 @@ class CoverageRun:
         return mutants, metadata
 
     def store_discovered(
-        self, metadata: Iterable[SourceFileMutationData]
+        self,
+        metadata: Iterable[SourceFileMutationData],
     ) -> None:
         by_function = state().tests_by_mangled_function_name
         if by_function and not any(
@@ -584,7 +593,10 @@ def configure_pytest(coverage: CoverageRun) -> None:
     clean = PytestRunner.run_clean_tests
 
     def prioritized(
-        self: PytestRunner, *, mutant_name: str | None, tests: Iterable[str]
+        self: PytestRunner,
+        *,
+        mutant_name: str | None,
+        tests: Iterable[str],
     ) -> int:
         ranking = coverage.priorities.get(mutant_name or "")
         selected = (
@@ -613,7 +625,9 @@ def configure_collection(coverage: CoverageRun) -> None:
     execute = PytestRunner.execute_pytest
 
     def timed_clean(
-        self: PytestRunner, params: list[str], **options: Unpack[PytestOptions]
+        self: PytestRunner,
+        params: list[str],
+        **options: Unpack[PytestOptions],
     ) -> int:
         phase = os.environ.get(MUTANT)
         plugins = options.get("plugins") or ()

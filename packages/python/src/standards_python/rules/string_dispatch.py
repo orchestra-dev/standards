@@ -96,7 +96,9 @@ def plain_enum_assignment(node: stmt) -> bool:
 
 
 def enum_members(
-    node: ClassDef, *, kinds: SymbolKinds
+    node: ClassDef,
+    *,
+    kinds: SymbolKinds,
 ) -> Iterator[tuple[Member, str]]:
     match node.bases:
         case [base] if (
@@ -135,7 +137,10 @@ def enum_keys_in(tree: Module, *, kinds: SymbolKinds) -> EnumKeys:
 
 
 def string_key(
-    case: match_case, *, kinds: SymbolKinds, enum_keys: ReadEnumKeys
+    case: match_case,
+    *,
+    kinds: SymbolKinds,
+    enum_keys: ReadEnumKeys,
 ) -> str | None:
     match case.pattern:
         case MatchValue(value=Constant(value=str() as key)):
@@ -166,7 +171,10 @@ def handler_of(node: expr, *, kinds: SymbolKinds) -> SymbolFact | str | None:
 
 
 def arm_of(
-    case: match_case, *, kinds: SymbolKinds, enum_keys: ReadEnumKeys
+    case: match_case,
+    *,
+    kinds: SymbolKinds,
+    enum_keys: ReadEnumKeys,
 ) -> Arm | None:
     match case.body:
         case [
@@ -208,7 +216,10 @@ def explicit_cases(node: Match) -> OrderedSequence[match_case]:
 
 
 def table_dispatch(
-    node: Match, *, kinds: SymbolKinds, enum_keys: ReadEnumKeys
+    node: Match,
+    *,
+    kinds: SymbolKinds,
+    enum_keys: ReadEnumKeys,
 ) -> bool:
     if any(case.guard is not None for case in node.cases):
         return False
@@ -230,7 +241,10 @@ def table_dispatch(
 
 
 def findings(
-    tree: Module, *, kinds: SymbolKinds, enum_keys: ReadEnumKeys
+    tree: Module,
+    *,
+    kinds: SymbolKinds,
+    enum_keys: ReadEnumKeys,
 ) -> Iterator[Finding]:
     for node in walk(tree):
         match node:

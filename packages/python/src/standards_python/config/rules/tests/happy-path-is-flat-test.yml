@@ -1,6 +1,15 @@
 id: happy-path-is-flat
 valid:
   - |
+    from std.collections import OrderedSequence
+
+
+    def summary(rows: OrderedSequence[int]) -> str:
+        if not rows:
+            return "empty"
+        total = sum(rows)
+        return f"{len(rows)} rows, total {total}"
+  - |
     def written(rows, path):
         if not rows:
             return None

@@ -82,7 +82,9 @@ class RuffSource:
 
 
 def project_role(
-    context: Context, *, part: Pyproject
+    context: Context,
+    *,
+    part: Pyproject,
 ) -> Result[ProjectRole | None, Malformed]:
     match context.snapshot:
         case Ok(snapshot) if snapshot.root != context.project:
@@ -118,7 +120,9 @@ def retained_api(item: RuffViolation, *, policy: ApiPolicy) -> bool:
 
 
 def offset(
-    item: RuffViolation, *, lines: OrderedMapping[int, str]
+    item: RuffViolation,
+    *,
+    lines: OrderedMapping[int, str],
 ) -> Point | None:
     match item.line, item.column:
         case int() as row, int() as column if (
@@ -336,7 +340,9 @@ def excluded_findings(
 
 
 def excluded_reexports(
-    findings: OrderedSequence[RuffViolation], *, source: RuffSource
+    findings: OrderedSequence[RuffViolation],
+    *,
+    source: RuffSource,
 ) -> Iterator[RuffViolation]:
     points = FrozenOrderedSet(
         (alias.lineno, alias.col_offset)

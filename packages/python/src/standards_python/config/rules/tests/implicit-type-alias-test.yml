@@ -1,6 +1,10 @@
 id: implicit-type-alias
 valid:
   - |
+    from std.collections import OrderedSequence
+
+    type Items = OrderedSequence[int]
+  - |
     type Items = list[int]
   - |
     type Key = int | str

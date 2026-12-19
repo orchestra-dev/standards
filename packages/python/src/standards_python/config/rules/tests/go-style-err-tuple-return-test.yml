@@ -1,6 +1,14 @@
 id: go-style-err-tuple-return
 valid:
   - |
+    from std.result import Err, Ok, Result
+
+
+    def label(raw: str) -> Result[str, ValueError]:
+        if not raw:
+            return Err(ValueError())
+        return Ok(raw)
+  - |
     def f(x):
         return x, None
 invalid:

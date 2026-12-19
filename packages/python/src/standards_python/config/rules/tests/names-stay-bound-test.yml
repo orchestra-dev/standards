@@ -1,6 +1,12 @@
 id: names-stay-bound
 valid:
   - |
+    from std.collections import OrderedCollection
+
+
+    def counted(rows: OrderedCollection[str]) -> int:
+        return len(rows)
+  - |
     def counted(rows):
         total = len(rows)
         return total

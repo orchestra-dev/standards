@@ -1,6 +1,9 @@
 id: defensive-isinstance-raise-heavy
 valid:
   - |
+    def cost(price: int, quantity: int, *, shipping: int) -> int:
+        return price * quantity + shipping
+  - |
     def f(a, b):
         if not isinstance(a, int):
             raise TypeError

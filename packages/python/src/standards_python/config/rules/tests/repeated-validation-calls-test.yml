@@ -1,6 +1,13 @@
 id: repeated-validation-calls
 valid:
   - |
+    from collections.abc import Callable, Iterable
+
+
+    def check(text: str, validators: Iterable[Callable[[str], None]]) -> None:
+        for validate in validators:
+            validate(text)
+  - |
     def f(x):
         validate_name(x)
         check_size(x)

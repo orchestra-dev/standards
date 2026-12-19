@@ -1,6 +1,13 @@
 id: isinstance-return-ladder
 valid:
   - |
+    def label(value: int | str) -> str:
+        match value:
+            case int():
+                return "number"
+            case _:
+                return "text"
+  - |
     def f(x):
         if isinstance(x, int):
             return "int"

@@ -1,6 +1,12 @@
 id: repeated-if-continue
 valid:
   - |
+    from collections.abc import Iterable, Iterator
+
+
+    def content(lines: Iterable[str]) -> Iterator[str]:
+        return (line for line in lines if line and not line.startswith("#"))
+  - |
     def f(items):
         for item in items:
             if item.a or item.b:

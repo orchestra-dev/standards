@@ -1,6 +1,17 @@
 id: verbose-missing-remove-loop
 valid:
   - |
+    from collections.abc import Iterable
+
+    from std.collections import FrozenList, OrderedSequence, OrderedSet
+
+
+    def missing(
+        required: Iterable[str],
+        present: OrderedSet[str],
+    ) -> OrderedSequence[str]:
+        return FrozenList(item for item in required if item not in present)
+  - |
     def f(required, target):
         present = FrozenOrderedSet(target)
         return FrozenList(item for item in required if item not in present)

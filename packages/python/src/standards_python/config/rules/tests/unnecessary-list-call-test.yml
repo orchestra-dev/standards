@@ -1,6 +1,13 @@
 id: unnecessary-list-call
 valid:
   - |
+    from collections.abc import Callable, Iterable
+
+
+    def emit_all(words: Iterable[str], emit: Callable[[str], None]) -> None:
+        for word in words:
+            emit(word)
+  - |
     for x in xs:
         f(x)
 invalid:

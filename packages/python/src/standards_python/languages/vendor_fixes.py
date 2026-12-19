@@ -1,6 +1,6 @@
 from dataclasses import field, replace
 from functools import reduce
-from pathlib import Path, PurePosixPath
+from pathlib import PurePosixPath
 from typing import NotRequired, TypedDict, final
 lazy from collections.abc import Iterator
 
@@ -19,16 +19,14 @@ from std.collections import (
     OrderedSet,
     grouped,
 )
-from std.effect import collected, effect
-from std.files import write_bytes
 from std.record import record
-from std.result import Err, Ok, Result, Steps, do
+from std.result import Err, Steps, do
 from std.runtime import run
 from std.schema import Malformed
 lazy from checks.base.exceptions import Exceptions
 lazy from checks.plan.declaration import Context
 
-from standards_python.languages.files import read_regular
+from standards_python.languages.files import read_sources, write_changes
 from standards_python.rules.vendor_literals import IMMUTABLE_LITERALS, positions
 
 
@@ -122,39 +120,6 @@ def changes(
     )
 
 
-@effect
-async def read_source(
-    root: Path,
-    path: PurePosixPath,
-) -> Result[tuple[PurePosixPath, bytes | None], OSError]:
-    match await read_regular(root / path):
-        case Err(error):
-            return Err(error)
-        case result:
-            return Ok((path, result.value))
-
-
-def read_sources(
-    context: Context,
-    *,
-    files: OrderedSequence[PurePosixPath],
-) -> Result[FrozenOrderedDict[PurePosixPath, bytes], Malformed]:
-    match run(
-        collected(read_source(context.project, path) for path in files),
-        core_limit=1,
-    ):
-        case Err(error):
-            return Err(Malformed(message=str(error)))
-        case read:
-            return Ok(
-                FrozenOrderedDict(
-                    (path, text)
-                    for path, text in read.value
-                    if text is not None
-                )
-            )
-
-
 def kept_displays(
     texts: OrderedMapping[PurePosixPath, bytes],
 ) -> Iterator[tuple[PurePosixPath, OrderedSet[tuple[int, int]]]]:
@@ -191,11 +156,7 @@ def fix_displays(
         case changed:
             pass
     match run(
-        collected(
-            write_bytes(context.project / path, patched, mode="replace")
-            for path, patched in changed.value.items()
-            if texts.get(path) != patched
-        ),
+        write_changes(context.project, originals=texts, changes=changed.value),
         core_limit=1,
     ):
         case Err(error):
@@ -207,7 +168,10 @@ def fix_displays(
 
 
 def fixed(
-    context: Context, *, scans: OrderedSequence[Scan], exceptions: Exceptions
+    context: Context,
+    *,
+    scans: OrderedSequence[Scan],
+    exceptions: Exceptions,
 ) -> Verdict:
     general = next(iter(scans))
     files = FrozenList(
@@ -215,7 +179,7 @@ def fixed(
             IMMUTABLE_LITERALS, files=general.files, exceptions=exceptions
         )
     )
-    match read_sources(context, files=files):
+    match run(read_sources(context.project, files=files), core_limit=1):
         case Err(error):
             return undecoded(context, check="rules", error=error)
         case read:

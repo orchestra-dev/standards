@@ -1,6 +1,9 @@
 id: defensive-isinstance-return
 valid:
   - |
+    def next_page(page: int) -> int:
+        return page + 1
+  - |
     def f(x):
         if isinstance(x, int):
             return x

@@ -1,6 +1,12 @@
 id: sorted-key-indexed-dict-comprehension
 valid:
   - |
+    from std.collections import FrozenOrderedDict, OrderedMapping
+
+
+    def ordered(values: OrderedMapping[str, int]) -> OrderedMapping[str, int]:
+        return FrozenOrderedDict(sorted(values.items()))
+  - |
     d2 = dict(sorted(d.items()))
 invalid:
   - |

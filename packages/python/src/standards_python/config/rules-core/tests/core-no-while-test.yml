@@ -1,6 +1,12 @@
 id: core-no-while
 valid:
   - |
+    from collections.abc import Iterable
+
+
+    def total(values: Iterable[int]) -> int:
+        return sum(values)
+  - |
     def compute(values: tuple[int, ...]) -> int:
         total = 0
         for value in values:

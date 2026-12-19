@@ -65,7 +65,9 @@ def rank(level: LintLevel) -> int:
 
 
 def overridden(
-    lints: OrderedMapping[str, LintSetting], *, value: LintSetting
+    lints: OrderedMapping[str, LintSetting],
+    *,
+    value: LintSetting,
 ) -> bool:
     return any(
         rank(other.level) > ALLOW_RANK and other.priority > value.priority

@@ -1,6 +1,9 @@
 id: redundant-coerce-to-str
 valid:
   - |
+    def page_label(number: int) -> str:
+        return str(number)
+  - |
     def f(x):
         return str(x)
 invalid:

@@ -1,5 +1,11 @@
 id: static-modules
 valid:
+  - |
+    from decimal import Decimal
+
+
+    def price(text: str) -> Decimal:
+        return Decimal(text)
   - "import vulture"
   - "from importlib.metadata import entry_points"
   - "from importlib.resources import files"

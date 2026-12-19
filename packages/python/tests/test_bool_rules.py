@@ -240,7 +240,11 @@ def test_ruff_exempts_only_std_boolean_payload_sites(tmp_path: Path) -> None:
 
 
 def positional_value_at(
-    file: Path, *, code: str, row: int, column: int
+    file: Path,
+    *,
+    code: str,
+    row: int,
+    column: int,
 ) -> RuffFinding:
     return RuffFinding(
         code=code,

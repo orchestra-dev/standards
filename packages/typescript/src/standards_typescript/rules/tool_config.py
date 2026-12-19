@@ -86,7 +86,11 @@ def file_url(path: PurePath) -> str:
 
 
 def oxlint_inspection(
-    path: PurePath, *, shared: PurePosixPath, imports: str, template: str
+    path: PurePath,
+    *,
+    shared: PurePosixPath,
+    imports: str,
+    template: str,
 ) -> Outcome:
     helper = file_url(shared.with_name("oxlint-inspection.config.mjs"))
     source = render(
@@ -156,7 +160,10 @@ def oxlint_paths(setup: OxlintSetup) -> FrozenList[PurePosixPath]:
 
 
 def oxlint_inspected(
-    setup: OxlintSetup, *, inspection: PurePath, templates: OxlintTemplates
+    setup: OxlintSetup,
+    *,
+    inspection: PurePath,
+    templates: OxlintTemplates,
 ) -> Outcome:
     return oxlint_inspection(
         inspection,

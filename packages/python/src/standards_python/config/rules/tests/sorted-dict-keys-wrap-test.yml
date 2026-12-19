@@ -1,6 +1,12 @@
 id: sorted-dict-keys-wrap
 valid:
   - |
+    from std.collections import FrozenList, OrderedMapping, OrderedSequence
+
+
+    def sorted_names(amounts: OrderedMapping[str, int]) -> OrderedSequence[str]:
+        return FrozenList(sorted(amounts))
+  - |
     ks = sorted(d)
 invalid:
   - |

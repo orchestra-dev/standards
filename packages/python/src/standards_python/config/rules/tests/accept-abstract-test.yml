@@ -1,6 +1,12 @@
 id: accept-abstract
 valid:
   - |
+    from std.collections import OrderedSequence
+
+
+    def total(prices: OrderedSequence[int]) -> int:
+        return sum(prices)
+  - |
     from collections.abc import Sequence
 
     def with_tag(tags: Sequence[str] = ()) -> tuple[str, ...]:

@@ -605,17 +605,18 @@ def decoded_oxlint(
     )
 
 
+def lint_diagnostic(item: OxlintItem) -> staleness.Diagnostic:
+    return staleness.Diagnostic(
+        filename=item.get("filename"),
+        message=item.get("message"),
+        code=item.get("code"),
+        help=item.get("help"),
+    )
+
+
 def lint_report(report: OxlintReport) -> LintReport:
     return LintReport(
-        diagnostics=FrozenList(
-            staleness.Diagnostic(
-                filename=item.get("filename"),
-                message=item.get("message"),
-                code=item.get("code"),
-                help=item.get("help"),
-            )
-            for item in report.get("diagnostics")
-        ),
+        diagnostics=FrozenList(map(lint_diagnostic, report.get("diagnostics"))),
     )
 
 
@@ -1272,7 +1273,9 @@ def stryker_templates() -> StrykerTemplates:
 
 
 def resolved(
-    oxlint: OxlintRun, *, paths: OrderedSequence[PurePosixPath]
+    oxlint: OxlintRun,
+    *,
+    paths: OrderedSequence[PurePosixPath],
 ) -> Verdict:
     context = oxlint.context
     logs = context.logs
@@ -1384,7 +1387,7 @@ def script_paths(context: Context) -> Iterator[PurePosixPath]:
     )
 
 
-def tsx_config(context: Context) -> str:
+def tsx_config(context: Context) -> Path:
     source: Path = HOME / RULES_FOLDER
     folder: Path = context.logs / "rules-tsx"
     rules = folder / "rules"
@@ -1394,14 +1397,14 @@ def tsx_config(context: Context) -> str:
         _ = (rules / rule.name).write_bytes(twin.encode())
     config = folder / SGCONFIG
     _ = config.write_bytes((source / SGCONFIG).read_bytes())
-    return config.as_posix()
+    return config
 
 
 def rule_scans(context: Context) -> FrozenList[Scan]:
     scripts = FrozenOrderedSet(script_paths(context))
     return FrozenList((
         Scan(
-            config=(HOME / RULES_FOLDER / SGCONFIG).as_posix(),
+            config=HOME / RULES_FOLDER / SGCONFIG,
             files=scripts,
             item_matching=ItemMatching.NAMED,
         ),
@@ -1687,7 +1690,9 @@ def listed_paths(text: str) -> OrderedSet[PurePosixPath]:
 
 @std.result.do
 def audit_of(
-    root: Path, *, paths: tuple[Path, Path]
+    root: Path,
+    *,
+    paths: tuple[Path, Path],
 ) -> Generator[Err[Malformed, object], None, Audit]:
     report, scope = paths
     text = yield from read_or_empty(root, path=report)
@@ -2171,7 +2176,9 @@ def fast_check_manifests(context: Context) -> Iterator[PurePosixPath]:
 
 
 def fast_check_setups(
-    context: Context, *, participants: Iterable[PurePosixPath]
+    context: Context,
+    *,
+    participants: Iterable[PurePosixPath],
 ) -> Iterator[str]:
     project: Path = context.project
     standard: Path = standard_folder(context)
@@ -2254,7 +2261,10 @@ def vitested(context: Context, *, check: str) -> Verdict:
 
 
 def exploration(
-    context: Context, /, *, targets: OrderedSequence[str]
+    context: Context,
+    /,
+    *,
+    targets: OrderedSequence[str],
 ) -> Command | None:
     if not (context.project / VITEST).exists():
         return None
@@ -2351,7 +2361,10 @@ def project_stryker(context: Context) -> PurePath:
 
 @std.result.do
 def stryker_setup(
-    context: Context, *, layers: Path, definitions: OrderedSequence[Definition]
+    context: Context,
+    *,
+    layers: Path,
+    definitions: OrderedSequence[Definition],
 ) -> Generator[Err[Malformed, object], None, StrykerSetup]:
     def unreadable(error: OSError) -> Malformed:
         return Malformed(message=str(error))
@@ -2461,7 +2474,9 @@ def stryker_mutants(
 
 
 def mutated(
-    context: Context, *, definitions: OrderedSequence[Definition]
+    context: Context,
+    *,
+    definitions: OrderedSequence[Definition],
 ) -> Effect[Verdict]:
     return threaded(
         partial(mutation_run, context, definitions=definitions)

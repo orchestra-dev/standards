@@ -107,7 +107,10 @@ def annotation_of(node: expr | None, *, owner: SymbolFact) -> TypeRef | None:
 
 
 def field(
-    node: Attribute, *, kinds: SymbolKinds, decorators: OrderedSet[str]
+    node: Attribute,
+    *,
+    kinds: SymbolKinds,
+    decorators: OrderedSet[str],
 ) -> TypeRef | None:
     reference = value_type(node.value, kinds=kinds, decorators=decorators)
     owner = reference.symbol(kinds=kinds) if reference is not None else None
@@ -188,7 +191,10 @@ def value_type(
 
 
 def value_reference(
-    node: expr, *, kinds: SymbolKinds, decorators: OrderedSet[str]
+    node: expr,
+    *,
+    kinds: SymbolKinds,
+    decorators: OrderedSet[str],
 ) -> TypeRef | None:
     if fact := kinds.resolve(node):
         return declaration_type(fact, kinds=kinds)

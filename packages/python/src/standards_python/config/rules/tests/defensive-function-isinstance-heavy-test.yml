@@ -1,6 +1,9 @@
 id: defensive-function-isinstance-heavy
 valid:
   - |
+    def line_item(label: str, quantity: int) -> str:
+        return f"{quantity} x {label}"
+  - |
     def f(a):
         if not isinstance(a, int):
             return 0

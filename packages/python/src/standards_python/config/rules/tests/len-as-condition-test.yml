@@ -1,6 +1,14 @@
 id: len-as-condition
 valid:
   - |
+    from std.collections import OrderedSequence
+
+
+    def heading(rows: OrderedSequence[str]) -> str:
+        if not rows:
+            return "empty"
+        return f"{len(rows)} rows"
+  - |
     ok = len(xs) == 3
 invalid:
   - |

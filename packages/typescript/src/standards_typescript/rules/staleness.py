@@ -61,33 +61,36 @@ def lint_findings(
     *,
     entries: OrderedSequence[ExceptionEntry],
 ) -> Iterator[Finding]:
-    named = (
-        (item, code)
+    rules = FrozenList(entry.rule for entry in entries)
+    return (
+        Finding(
+            path=PurePosixPath(normalized(item.filename)),
+            rule=rule,
+            item=UNNAMED,
+        )
         for item in diagnostics
-        if item.code and (code := RULE.fullmatch(item.code))
+        for rule in lint_rules(item, rules=rules)
     )
-    for item, code in named:
-        path = PurePosixPath(normalized(item.filename))
-        plugin, name = code.groups()
-        rule = f"lint/{plugin}/{name}"
-        yield Finding(path=path, rule=rule, item=UNNAMED)
-        if rule == RESTRICTED and item.help == CORE:
-            yield from purity_findings(item.message, path=path, entries=entries)
 
 
-def purity_findings(
-    message: str,
-    *,
-    path: PurePosixPath,
-    entries: Iterable[ExceptionEntry],
-) -> Iterator[Finding]:
+def lint_rules(item: Diagnostic, *, rules: Iterable[str]) -> Iterator[str]:
+    if not item.code or not (code := RULE.fullmatch(item.code)):
+        return
+    plugin, name = code.groups()
+    rule = f"lint/{plugin}/{name}"
+    yield rule
+    if rule == RESTRICTED and item.help == CORE:
+        yield from purity_rules(item.message, rules=rules)
+
+
+def purity_rules(message: str, *, rules: Iterable[str]) -> Iterator[str]:
     module = IMPORT.search(message)
     if module is None or module.group(1).startswith("."):
         return
     yield from (
-        Finding(path=path, rule=entry.rule, item=UNNAMED)
-        for entry in entries
-        if (purity := TYPESCRIPT_PURITY.fullmatch(entry.rule))
+        rule
+        for rule in rules
+        if (purity := TYPESCRIPT_PURITY.fullmatch(rule))
         and within(module.group(1), root=purity.group(1))
     )
 

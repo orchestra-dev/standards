@@ -1,15 +1,1 @@
-{
-  "outputs": {
-    "ast-grep-0.jsonl": {
-      "status": 0,
-      "text": ""
-    },
-    "ast-grep-1.jsonl": {
-      "status": 1,
-      "text": "{\"text\":\"Schema.Any\",\"range\":{\"byteOffset\":{\"start\":55,\"end\":65},\"start\":{\"line\":2,\"column\":21},\"end\":{\"line\":2,\"column\":31}},\"file\":\"packages/core/src/banner.tsx\",\"lines\":\"export const Title = Schema.Any;\",\"charCount\":{\"leading\":21,\"trailing\":1},\"language\":\"Tsx\",\"ruleId\":\"schema-any\",\"severity\":\"error\",\"note\":\"decode the value with a schema of its shape, such as `Schema.Struct`\",\"message\":\"`Schema.Any` accepts any value, so the type says nothing about it\",\"labels\":[{\"text\":\"Schema.Any\",\"range\":{\"byteOffset\":{\"start\":55,\"end\":65},\"start\":{\"line\":2,\"column\":21},\"end\":{\"line\":2,\"column\":31}},\"style\":\"primary\"}]}\n"
-    }
-  },
-  "tools": {
-    "AST_GREP": "0.42.1"
-  }
-}
+{"tools":{"AST_GREP":"0.42.1"},"outputs":{"ast-grep-0.jsonl":{"text":"{\"charCount\":{\"leading\":21,\"trailing\":1},\"file\":\"packages/core/src/banner.tsx\",\"labels\":[{\"range\":{\"byteOffset\":{\"end\":65,\"start\":55},\"end\":{\"column\":31,\"line\":2},\"start\":{\"column\":21,\"line\":2}},\"style\":\"primary\",\"text\":\"Schema.Any\"}],\"language\":\"Tsx\",\"lines\":\"export const Title = Schema.Any;\",\"message\":\"`Schema.Any` accepts any value, so the type says nothing about it\",\"metadata\":{\"topic\":\"types\"},\"note\":\"decode the value with a schema of its shape, such as `Schema.Struct`\",\"range\":{\"byteOffset\":{\"end\":65,\"start\":55},\"end\":{\"column\":31,\"line\":2},\"start\":{\"column\":21,\"line\":2}},\"ruleId\":\"schema-any\",\"severity\":\"error\",\"text\":\"Schema.Any\"}\n","status":1}}}

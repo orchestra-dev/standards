@@ -1,5 +1,11 @@
 id: static-imports
 valid:
+  - |
+    from math import hypot
+
+
+    def length(width: int, height: int) -> float:
+        return hypot(width, height)
   - "import math"
   - |
     from pathlib import Path

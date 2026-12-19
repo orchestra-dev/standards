@@ -17,4 +17,4 @@ uv run --locked checks verify
 
 Use `checks run --static [PART...]` for fast checks and `checks fix [PART...]` to apply safe fixes. [Configuration and commands](docs/installation.md) covers test inputs, exploration, telemetry and merge queues. See [baselines](docs/baselines.md) and [outcome retention](docs/outcome-retention.md) for verification policy.
 
-The [Python](.agents/skills/standards-python/SKILL.md) and [TypeScript](.agents/skills/standards-typescript/SKILL.md) skills explain the rules and their remedies.
+The [Python](.agents/skills/standards-python/SKILL.md), [Rust](.agents/skills/standards-rust/SKILL.md) and [TypeScript](.agents/skills/standards-typescript/SKILL.md) skills explain the rules and their remedies. See the [Python review examples](docs/python-design-review.md), [web source examples](docs/python-web-source.md) and [Rust module reports](docs/rust-modules.md).

@@ -1,6 +1,27 @@
 id: deep-dict-access
 valid:
   - |
+    from pathlib import Path
+    from typing import final
+
+    from std.record import record
+
+
+    @final
+    @record
+    class Build:
+        cache: Path
+
+
+    @final
+    @record
+    class Config:
+        build: Build
+
+
+    def artifacts(config: Config) -> Path:
+        return config.build.cache / "artifacts"
+  - |
     def f(d):
         return d["a"]["b"]
 invalid:

@@ -1,15 +1,1 @@
-{
-  "outputs": {
-    "ast-grep-0.jsonl": {
-      "status": 1,
-      "text": "{\"text\":\"try {\\n\\t\\treturn run();\\n\\t} catch {\\n\\t\\treturn fallback;\\n\\t}\",\"range\":{\"byteOffset\":{\"start\":73,\"end\":127},\"start\":{\"line\":1,\"column\":1},\"end\":{\"line\":5,\"column\":2}},\"file\":\"packages/core/src/state.ts\",\"lines\":\"\\ttry {\\n\\t\\treturn run();\\n\\t} catch {\\n\\t\\treturn fallback;\\n\\t}\",\"charCount\":{\"leading\":1,\"trailing\":0},\"language\":\"TypeScript\",\"ruleId\":\"try-catch\",\"severity\":\"error\",\"note\":\"handle typed errors with `Effect.catchTag`, `Effect.ensuring` or `Effect.acquireRelease`, and wrap code that throws in `Effect.try`\",\"message\":\"`try` handles errors the types don't show\",\"labels\":[{\"text\":\"try {\\n\\t\\treturn run();\\n\\t} catch {\\n\\t\\treturn fallback;\\n\\t}\",\"range\":{\"byteOffset\":{\"start\":73,\"end\":127},\"start\":{\"line\":1,\"column\":1},\"end\":{\"line\":5,\"column\":2}},\"style\":\"primary\"}]}\n"
-    },
-    "ast-grep-1.jsonl": {
-      "status": 0,
-      "text": ""
-    }
-  },
-  "tools": {
-    "AST_GREP": "0.42.1"
-  }
-}
+{"tools":{"AST_GREP":"0.42.1"},"outputs":{"ast-grep-0.jsonl":{"text":"{\"charCount\":{\"leading\":1,\"trailing\":0},\"file\":\"packages/core/src/state.ts\",\"labels\":[{\"range\":{\"byteOffset\":{\"end\":127,\"start\":73},\"end\":{\"column\":2,\"line\":5},\"start\":{\"column\":1,\"line\":1}},\"style\":\"primary\",\"text\":\"try {\\n\\t\\treturn run();\\n\\t} catch {\\n\\t\\treturn fallback;\\n\\t}\"}],\"language\":\"TypeScript\",\"lines\":\"\\ttry {\\n\\t\\treturn run();\\n\\t} catch {\\n\\t\\treturn fallback;\\n\\t}\",\"message\":\"`try` handles errors the types don't show\",\"metadata\":{\"topic\":\"errors\"},\"note\":\"handle typed errors with `Effect.catchTag`, `Effect.ensuring` or `Effect.acquireRelease`, and wrap code that throws in `Effect.try`\",\"range\":{\"byteOffset\":{\"end\":127,\"start\":73},\"end\":{\"column\":2,\"line\":5},\"start\":{\"column\":1,\"line\":1}},\"ruleId\":\"try-catch\",\"severity\":\"error\",\"text\":\"try {\\n\\t\\treturn run();\\n\\t} catch {\\n\\t\\treturn fallback;\\n\\t}\"}\n","status":1}}}

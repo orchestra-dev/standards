@@ -1,6 +1,18 @@
 id: mapping-merge
 valid:
   - |
+    from collections.abc import Iterable
+
+    from std.collections import FrozenOrderedDict, OrderedMapping
+
+
+    def merged(
+        patches: Iterable[OrderedMapping[str, int]],
+    ) -> OrderedMapping[str, int]:
+        return FrozenOrderedDict.of({
+            key: value for patch in patches for key, value in patch.items()
+        })
+  - |
     def merged(patches):
         acc = {}
         for patch in patches:

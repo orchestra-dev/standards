@@ -1,6 +1,12 @@
 id: zip-pairs-by-position
 valid:
   - |
+    from std.collections import OrderedMapping
+
+
+    def total(prices: OrderedMapping[str, int]) -> int:
+        return sum(prices.values())
+  - |
     for point in points:
         f(point.x, point.y)
   - |

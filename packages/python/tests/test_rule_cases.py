@@ -81,7 +81,8 @@ def files(project: Project) -> OrderedSequence[PurePosixPath]:
 
 
 def among(
-    project: Project, paths: OrderedSequence[PurePosixPath]
+    project: Project,
+    paths: OrderedSequence[PurePosixPath],
 ) -> OrderedMapping[PurePosixPath, str]:
     return FrozenOrderedDict(
         (path, text)
@@ -141,7 +142,7 @@ def structured(_: Case, project: Project) -> Outcome:
 
 def scanned(case: Case, project: Project) -> Outcome:
     report = "".join(
-        found.output
+        found.text
         for name in SCANS
         if (found := case.recorded.get(name)) is not None
     )
@@ -187,7 +188,7 @@ def swept(_: Case, project: Project) -> Outcome:
 def linted(case: Case, project: Project) -> Outcome:
     ruff = case.recorded.get("ruff.json")
     assert ruff is not None
-    violations = ok(ruff_violations(ruff.output, root=Path(ROOT)))
+    violations = ok(ruff_violations(ruff.text, root=Path(ROOT)))
     found = FrozenList(map(ruff_finding, violations))
     assert not excepted(project).entries
     return lint_outcome(found, status=ruff.status, stale=Outcome())
@@ -268,7 +269,7 @@ def budgeted(_: Case, project: Project) -> Outcome:
 def actionlinted(case: Case, project: Project) -> Outcome:
     recorded = case.recorded.get("actionlint.jsonl")
     assert recorded is not None
-    report = recorded.output
+    report = recorded.text
     steps = FrozenOrderedDict(
         (path, text)
         for path in matching(posix_paths(project), globs=STEP_FILES)
@@ -328,7 +329,8 @@ def judged(case: Case, project: Project, *, root: Path) -> Outcome:
     ids=FrozenList(case.record or case.name for case in CASES),
 )
 def test_the_rule_finds_what_the_case_expects(
-    case: Case, tmp_path: Path
+    case: Case,
+    tmp_path: Path,
 ) -> None:
     found = ran(
         case,

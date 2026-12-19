@@ -92,7 +92,10 @@ def decorator_name(call: Call, *, kinds: SymbolKinds) -> str:
 
 
 def members(
-    annotation: expr, *, owner: SymbolFact, kinds: SymbolKinds
+    annotation: expr,
+    *,
+    owner: SymbolFact,
+    kinds: SymbolKinds,
 ) -> Iterator[expr]:
     match annotation:
         case Constant(value=str() as quoted):
@@ -142,7 +145,9 @@ def type_parameters(function: FunctionDef | AsyncFunctionDef) -> str:
 
 
 def failure_decorators(
-    function: FunctionDef | AsyncFunctionDef, *, kinds: SymbolKinds
+    function: FunctionDef | AsyncFunctionDef,
+    *,
+    kinds: SymbolKinds,
 ) -> Iterator[tuple[str, str]]:
     for call in function.decorator_list:
         match call:
@@ -196,7 +201,10 @@ def function_candidates(
 
 
 def file_candidates(
-    path: PurePosixPath, *, text: str, index: IndexSymbols
+    path: PurePosixPath,
+    *,
+    text: str,
+    index: IndexSymbols,
 ) -> Iterator[Candidate]:
     match parsed_module(text, filename=path.as_posix()):
         case Ok(tree):
@@ -214,7 +222,9 @@ def file_candidates(
 
 
 def candidates(
-    sources: OrderedMapping[PurePosixPath, str], *, index: IndexSymbols
+    sources: OrderedMapping[PurePosixPath, str],
+    *,
+    index: IndexSymbols,
 ) -> Iterator[Candidate]:
     return (
         hit

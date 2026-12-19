@@ -143,7 +143,10 @@ def candidate(
 
 
 def source_at(
-    repo: Repository, *, head: Commit, mode: ProofMode
+    repo: Repository,
+    *,
+    head: Commit,
+    mode: ProofMode,
 ) -> Commit | None:
     if mode is ProofMode.PUBLISH:
         return head

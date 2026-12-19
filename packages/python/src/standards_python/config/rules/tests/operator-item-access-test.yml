@@ -1,5 +1,11 @@
 id: operator-item-access
 valid:
+  - |
+    from std.collections import OrderedMapping
+
+
+    def title(items: OrderedMapping[str, str]) -> str | None:
+        return items.get("title")
   - "value = box.first"
   - "first, second = pair"
   - |

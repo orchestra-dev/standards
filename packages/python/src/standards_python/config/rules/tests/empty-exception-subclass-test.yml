@@ -1,6 +1,16 @@
 id: empty-exception-subclass
 valid:
   - |
+    from typing import final
+
+    from std.record import error
+
+
+    @final
+    @error
+    class ParseError(Exception):
+        line: int
+  - |
     class ParseError(Exception):
         def __init__(self, line: int) -> None:
             super().__init__(line)

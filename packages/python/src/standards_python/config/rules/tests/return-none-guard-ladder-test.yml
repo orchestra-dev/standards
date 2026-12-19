@@ -1,6 +1,14 @@
 id: return-none-guard-ladder
 valid:
   - |
+    from std.result import Err, Ok, Result
+
+
+    def discounted(price: int, credit: int) -> Result[int, ValueError]:
+        if credit < 0 or credit > price:
+            return Err(ValueError())
+        return Ok(price - credit)
+  - |
     def f(a, b):
         if a:
             return None

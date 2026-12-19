@@ -23,7 +23,10 @@ DEFINITION: Final = (
 
 
 def reported(
-    root: Path, *, definitions: str, consumer: str
+    root: Path,
+    *,
+    definitions: str,
+    consumer: str,
 ) -> OrderedSequence[Finding]:
     write(
         root,
@@ -74,7 +77,10 @@ def reported(
     )),
 )
 def test_the_same_single_parameter_prefers_a_positional_argument(
-    tmp_path: Path, *, definitions: str, consumer: str
+    tmp_path: Path,
+    *,
+    definitions: str,
+    consumer: str,
 ) -> None:
     (finding,) = reported(tmp_path, definitions=definitions, consumer=consumer)
     assert finding.path == PurePosixPath("use.py")
@@ -150,7 +156,10 @@ def test_the_same_single_parameter_prefers_a_positional_argument(
     )),
 )
 def test_required_or_unproven_spellings_are_left_alone(
-    tmp_path: Path, *, definitions: str, consumer: str
+    tmp_path: Path,
+    *,
+    definitions: str,
+    consumer: str,
 ) -> None:
     assert not reported(
         tmp_path,

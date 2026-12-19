@@ -1,6 +1,11 @@
 id: bind-in-the-test
 valid:
   - |
+    def heading(row: str) -> str:
+        if title := row.strip():
+            return title.upper()
+        return "UNTITLED"
+  - |
     def written(rows):
         if found := parse(rows):
             print(found)

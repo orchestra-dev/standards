@@ -1,6 +1,23 @@
 id: manual-bool-str-parse
 valid:
   - |
+    from enum import Enum, auto
+    from typing import Final
+
+    from std.collections import FrozenOrderedDict
+
+
+    class Power(Enum):
+        ON = auto()
+        OFF = auto()
+
+
+    STATES: Final = FrozenOrderedDict.of({"true": Power.ON, "false": Power.OFF})
+
+
+    def power(text: str) -> Power | None:
+        return STATES.get(text)
+  - |
     def f(val):
         return {"true": True, "false": False}.get(val)
 invalid:

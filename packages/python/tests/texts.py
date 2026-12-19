@@ -126,19 +126,22 @@ def trusted_modules(text: str | None) -> FrozenList[str]:
 
 
 def core_paths(
-    text: str | None, paths: Iterable[PurePosixPath]
+    text: str | None,
+    paths: Iterable[PurePosixPath],
 ) -> FrozenList[PurePosixPath]:
     return FrozenList(purity.core_paths(loaded(text), paths=paths))
 
 
 def shell_paths(
-    text: str | None, paths: Iterable[PurePosixPath]
+    text: str | None,
+    paths: Iterable[PurePosixPath],
 ) -> FrozenList[PurePosixPath]:
     return FrozenList(purity.shell_paths(loaded(text), paths=paths))
 
 
 def effect_paths(
-    text: str | None, paths: Iterable[PurePosixPath]
+    text: str | None,
+    paths: Iterable[PurePosixPath],
 ) -> FrozenList[PurePosixPath]:
     return FrozenList(purity.effect_paths(loaded(text), paths=paths))
 

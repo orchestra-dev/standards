@@ -46,7 +46,10 @@ class BatchItem[T]:
 
 
 def placed[T](
-    previous: BatchItem[T], item: BatchItem[T], *, room: int
+    previous: BatchItem[T],
+    item: BatchItem[T],
+    *,
+    room: int,
 ) -> BatchItem[T]:
     total = previous.work + item.work
     if total > room:

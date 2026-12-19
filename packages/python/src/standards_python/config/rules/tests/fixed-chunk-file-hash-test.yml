@@ -1,6 +1,13 @@
 id: fixed-chunk-file-hash
 valid:
   - |
+    from hashlib import file_digest
+    from io import BufferedReader
+
+
+    def checksum(stream: BufferedReader) -> str:
+        return file_digest(stream, "sha256").hexdigest()
+  - |
     digest = hashlib.file_digest(f, "sha256")
 invalid:
   - |

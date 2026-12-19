@@ -222,7 +222,9 @@ def returned_name(value: expr | None, *, kinds: SymbolKinds) -> str | None:
 
 
 def accumulated(
-    body: Iterable[stmt], *, kinds: SymbolKinds
+    body: Iterable[stmt],
+    *,
+    kinds: SymbolKinds,
 ) -> Iterator[Accumulated]:
     neighbors = pairwise(body)
     for (initial, _), (loop, result) in pairwise(neighbors):
@@ -275,7 +277,10 @@ def findings(tree: Module, *, kinds: SymbolKinds) -> Iterator[Finding]:
 
 
 def accumulated_loops(
-    path: PurePosixPath, *, text: str, index: IndexSymbols
+    path: PurePosixPath,
+    *,
+    text: str,
+    index: IndexSymbols,
 ) -> Iterator[tuple[int, int]]:
     match parsed_module(text, filename=path.as_posix()):
         case Ok(tree):

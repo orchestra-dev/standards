@@ -29,7 +29,10 @@ def loaded(text: str) -> EndToEnd:
 
 
 def run(
-    path: PurePosixPath, *, line: int, rule: str = STARTS_OWN_PROGRAM
+    path: PurePosixPath,
+    *,
+    line: int,
+    rule: str = STARTS_OWN_PROGRAM,
 ) -> Match:
     return Match(
         path=path,

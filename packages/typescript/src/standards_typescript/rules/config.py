@@ -132,7 +132,10 @@ def unknown_severities(
 
 
 def unknown_severity(
-    path: PurePosixPath, *, setting: str, value: json.Value
+    path: PurePosixPath,
+    *,
+    setting: str,
+    value: json.Value,
 ) -> Malformed:
     return Malformed(
         message=f"{path}: {setting} has unknown Oxlint severity in {value!r}",

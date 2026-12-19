@@ -1,15 +1,1 @@
-{
-  "outputs": {
-    "ast-grep-0.jsonl": {
-      "status": 0,
-      "text": ""
-    },
-    "ast-grep-1.jsonl": {
-      "status": 0,
-      "text": ""
-    }
-  },
-  "tools": {
-    "AST_GREP": "0.42.1"
-  }
-}
+{"tools":{"AST_GREP":"0.42.1"},"outputs":{"ast-grep-0.jsonl":{"text":"","status":0}}}

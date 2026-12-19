@@ -1,6 +1,9 @@
 id: isinstance-guard-raise
 valid:
   - |
+    def next_count(count: int) -> int:
+        return count + 1
+  - |
     def f(x):
         return x
 invalid:

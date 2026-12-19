@@ -26,6 +26,7 @@ from standards_python.rules import (
     collection_calls,
     collection_returns,
     enum_rules,
+    host_paths,
     module_sentinels,
     record_fields,
     record_variants,
@@ -43,7 +44,12 @@ lazy from standards_python.rules.type_applications import IndexSymbols
 @final
 class Indexed:
     def __init__(
-        self, *, file: PurePath, text: str, tree: Module, kinds: SymbolKinds
+        self,
+        *,
+        file: PurePath,
+        text: str,
+        tree: Module,
+        kinds: SymbolKinds,
     ) -> None:
         self.file = file
         self.text = text
@@ -78,7 +84,10 @@ def prepare(
 
 
 def read_enum_keys(
-    file: PurePath, *, root: PurePath, prepared: Prepare
+    file: PurePath,
+    *,
+    root: PurePath,
+    prepared: Prepare,
 ) -> string_dispatch.EnumKeys:
     if file.is_relative_to(root) and (
         source := prepared(PurePosixPath(file.relative_to(root)))
@@ -107,6 +116,7 @@ def file_findings(
     tree, kinds = source.tree, source.kinds
     found = FrozenList((
         *enum_rules.findings(tree, kinds=kinds, path=source.file),
+        *host_paths.findings(tree, kinds=kinds, decorators=decorators),
         *module_sentinels.findings(tree, kinds=kinds),
         *record_fields.findings(tree, kinds=kinds, decorators=decorators),
         *record_variants.findings(tree, kinds=kinds, files=declarations.files),

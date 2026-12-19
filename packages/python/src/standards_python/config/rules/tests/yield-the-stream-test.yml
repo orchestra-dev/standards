@@ -1,6 +1,14 @@
 id: yield-the-stream
 valid:
   - |
+    from collections.abc import Iterable, Iterator
+
+
+    def events(rows: Iterable[str]) -> Iterator[str]:
+        for row in rows:
+            if label := row.strip():
+                yield label.upper()
+  - |
     def rendered(self, headers):
         parts: list[bytes] = []
         for name, value in headers:

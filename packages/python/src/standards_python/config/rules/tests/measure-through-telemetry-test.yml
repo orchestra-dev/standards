@@ -1,5 +1,13 @@
 id: measure-through-telemetry
 valid:
+  - |
+    from typing import Never
+
+    from std.effect import Effect, Tracer
+
+
+    def measured[T](work: Effect[T]) -> Effect[T, Never, Tracer]:
+        return work.traced("refresh")
   - 'deadline = clock.monotonic() + budget'
   - 'created = time.time_ns()'
   - 'found = work.traced("refresh")'

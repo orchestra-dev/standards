@@ -1,6 +1,9 @@
 id: defensive-none-return-heavy
 valid:
   - |
+    def distance(start: int, end: int, *, scale: int) -> int:
+        return (end - start) * scale
+  - |
     def f(a, b):
         if a is None:
             return None

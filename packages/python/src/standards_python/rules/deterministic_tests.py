@@ -154,7 +154,9 @@ def setting_overrides(call: Call, *, bindings: Bindings) -> Iterator[str]:
 
 
 def decorator_rule(
-    node: expr, *, bindings: Bindings
+    node: expr,
+    *,
+    bindings: Bindings,
 ) -> tuple[RuleId, str] | None:
     callee = node.func if isinstance(node, Call) else node
     match reference(callee, bindings=bindings):
@@ -194,7 +196,10 @@ def input_rule(node: Call, *, bindings: Bindings) -> tuple[RuleId, str] | None:
 
 
 def diagnostic(
-    node: expr, *, judged: tuple[RuleId, str], scope: Scope
+    node: expr,
+    *,
+    judged: tuple[RuleId, str],
+    scope: Scope,
 ) -> Finding:
     rule, message = judged
     guide = next(
@@ -207,7 +212,10 @@ def diagnostic(
 
 
 def judge(
-    node: AST, scope: Scope, *, decorators: OrderedSet[expr]
+    node: AST,
+    scope: Scope,
+    *,
+    decorators: OrderedSet[expr],
 ) -> Iterator[Finding]:
     match node:
         case expr() if (node in decorators) and (

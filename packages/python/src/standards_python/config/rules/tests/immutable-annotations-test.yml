@@ -1,6 +1,12 @@
 id: immutable-annotations
 valid:
   - |
+    from std.collections import OrderedMapping, OrderedSequence
+
+
+    def counted(rows: OrderedMapping[str, OrderedSequence[int]]) -> int:
+        return sum(len(row) for row in rows.values())
+  - |
     from collections.abc import Mapping, Sequence
 
     def counted(rows: Mapping[str, Sequence[int]]) -> int:

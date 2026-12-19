@@ -115,7 +115,9 @@ def parameter(declaration: Declaration) -> str | None:
 
 
 def parameters(
-    tree: Module, *, kinds: SymbolKinds
+    tree: Module,
+    *,
+    kinds: SymbolKinds,
 ) -> Iterator[tuple[SymbolFact, str]]:
     declarations = FrozenList(
         item

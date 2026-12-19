@@ -122,7 +122,8 @@ class Scope:
 
 
 def scope_bindings(
-    node: SyntaxNode, inherited: Bindings
+    node: SyntaxNode,
+    inherited: Bindings,
 ) -> FrozenOrderedDict[str, str]:
     declarations = FrozenOrderedDict(
         (node_text(name), f"self::{node_text(name)}")
@@ -379,7 +380,10 @@ def checked_expansion(node: SyntaxNode, scope: Scope) -> Iterator[Issue]:
 
 
 def checked_macro(
-    node: SyntaxNode, scope: Scope, *, name: str
+    node: SyntaxNode,
+    scope: Scope,
+    *,
+    name: str,
 ) -> Iterator[Issue]:
     tree = next(
         (child for child in node.named_children if child.type == "token_tree"),
@@ -430,7 +434,10 @@ def checked_text(text: str, scope: Scope, *, row: int) -> Iterator[Issue]:
 
 
 def checked_tree(
-    tree: SyntaxNode, scope: Scope, *, prefix: str = ""
+    tree: SyntaxNode,
+    scope: Scope,
+    *,
+    prefix: str = "",
 ) -> Iterator[Issue]:
     suffix = ")" if prefix else ""
     text = f"{prefix}{node_text(tree)[1:-1]}{suffix}"

@@ -1,15 +1,1 @@
-{
-  "outputs": {
-    "ast-grep-0.jsonl": {
-      "status": 1,
-      "text": "{\"text\":\"count\",\"range\":{\"byteOffset\":{\"start\":28,\"end\":33},\"start\":{\"line\":1,\"column\":1},\"end\":{\"line\":1,\"column\":6}},\"file\":\"packages/core/src/state.ts\",\"lines\":\"\\tcount: number;\",\"charCount\":{\"leading\":1,\"trailing\":9},\"replacement\":\"readonly count\",\"replacementOffsets\":{\"start\":28,\"end\":33},\"language\":\"TypeScript\",\"metaVariables\":{\"single\":{\"NAME\":{\"text\":\"count\",\"range\":{\"byteOffset\":{\"start\":28,\"end\":33},\"start\":{\"line\":1,\"column\":1},\"end\":{\"line\":1,\"column\":6}}}},\"multi\":{\"secondary\":[{\"text\":\"count: number\",\"range\":{\"byteOffset\":{\"start\":28,\"end\":41},\"start\":{\"line\":1,\"column\":1},\"end\":{\"line\":1,\"column\":14}}}]},\"transformed\":{}},\"ruleId\":\"readonly-members\",\"severity\":\"error\",\"note\":\"mark the property `readonly`, and return a new value instead of changing it\",\"message\":\"a mutable property lets any holder change the value\",\"labels\":[{\"text\":\"count\",\"range\":{\"byteOffset\":{\"start\":28,\"end\":33},\"start\":{\"line\":1,\"column\":1},\"end\":{\"line\":1,\"column\":6}},\"style\":\"primary\"},{\"text\":\"count: number\",\"range\":{\"byteOffset\":{\"start\":28,\"end\":41},\"start\":{\"line\":1,\"column\":1},\"end\":{\"line\":1,\"column\":14}},\"style\":\"secondary\"}]}\n"
-    },
-    "ast-grep-1.jsonl": {
-      "status": 0,
-      "text": ""
-    }
-  },
-  "tools": {
-    "AST_GREP": "0.42.1"
-  }
-}
+{"tools":{"AST_GREP":"0.42.1"},"outputs":{"ast-grep-0.jsonl":{"text":"{\"charCount\":{\"leading\":1,\"trailing\":9},\"file\":\"packages/core/src/state.ts\",\"labels\":[{\"range\":{\"byteOffset\":{\"end\":33,\"start\":28},\"end\":{\"column\":6,\"line\":1},\"start\":{\"column\":1,\"line\":1}},\"style\":\"primary\",\"text\":\"count\"},{\"range\":{\"byteOffset\":{\"end\":41,\"start\":28},\"end\":{\"column\":14,\"line\":1},\"start\":{\"column\":1,\"line\":1}},\"style\":\"secondary\",\"text\":\"count: number\"}],\"language\":\"TypeScript\",\"lines\":\"\\tcount: number;\",\"message\":\"a mutable property lets any holder change the value\",\"metaVariables\":{\"multi\":{\"secondary\":[{\"range\":{\"byteOffset\":{\"end\":41,\"start\":28},\"end\":{\"column\":14,\"line\":1},\"start\":{\"column\":1,\"line\":1}},\"text\":\"count: number\"}]},\"single\":{\"NAME\":{\"range\":{\"byteOffset\":{\"end\":33,\"start\":28},\"end\":{\"column\":6,\"line\":1},\"start\":{\"column\":1,\"line\":1}},\"text\":\"count\"}},\"transformed\":{}},\"metadata\":{\"topic\":\"immutability\"},\"note\":\"mark the property `readonly`, and return a new value instead of changing it\",\"range\":{\"byteOffset\":{\"end\":33,\"start\":28},\"end\":{\"column\":6,\"line\":1},\"start\":{\"column\":1,\"line\":1}},\"replacement\":\"readonly count\",\"replacementOffsets\":{\"end\":33,\"start\":28},\"ruleId\":\"readonly-members\",\"severity\":\"error\",\"text\":\"count\"}\n","status":1}}}

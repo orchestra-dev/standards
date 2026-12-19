@@ -1,6 +1,13 @@
 id: bind-the-match-subject
 valid:
   - |
+    def first_word(raw: str) -> str:
+        match raw.split():
+            case [word, *_]:
+                return word
+            case _:
+                return ""
+  - |
     def named(raw):
         match parse(raw):
             case _:

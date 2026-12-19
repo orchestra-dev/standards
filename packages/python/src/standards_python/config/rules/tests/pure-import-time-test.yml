@@ -1,6 +1,12 @@
 id: pure-import-time
 valid:
   - |
+    from collections.abc import Callable
+
+
+    def start(register: Callable[[str], None]) -> None:
+        register("csv")
+  - |
     def register():
         pass
     if __name__ == '__main__':

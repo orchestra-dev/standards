@@ -34,7 +34,9 @@ def blocks(found: Iterable[Comment]) -> Iterator[FrozenList[Comment]]:
 
 
 def opens_file(
-    lines: OrderedSequence[str], *, block: OrderedSequence[Comment]
+    lines: OrderedSequence[str],
+    *,
+    block: OrderedSequence[Comment],
 ) -> bool:
     first = next(iter(block))
     return all(
@@ -59,7 +61,9 @@ def whole_line(comment: Comment, *, numbered: OrderedMapping[int, str]) -> bool:
 
 
 def licence(
-    text: str, *, found: OrderedSequence[Comment]
+    text: str,
+    *,
+    found: OrderedSequence[Comment],
 ) -> FrozenList[Comment]:
     lines = FrozenList(text.splitlines())
     if not found:

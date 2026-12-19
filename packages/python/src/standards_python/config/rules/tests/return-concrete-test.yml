@@ -1,6 +1,12 @@
 id: return-concrete
 valid:
   - |
+    from collections.abc import Iterable, Iterator
+
+
+    def ranked(rows: Iterable[str]) -> Iterator[tuple[int, str]]:
+        return enumerate(rows, start=1)
+  - |
     from collections.abc import Iterable
 
     Row = tuple

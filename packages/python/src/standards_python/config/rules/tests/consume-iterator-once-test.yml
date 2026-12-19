@@ -1,6 +1,15 @@
 id: consume-iterator-once
 valid:
   - |
+    from collections.abc import Iterable
+
+    from std.collections import FrozenList
+
+
+    def total_and_count(rows: Iterable[int]) -> tuple[int, int]:
+        values = FrozenList(rows)
+        return sum(values), len(values)
+  - |
     def work(rows):
         for row in rows:
             values = (item for item in row)

@@ -1,6 +1,19 @@
 id: optional-param-self-getter-fallback
 valid:
   - |
+    from typing import final
+
+    from std.record import record
+
+
+    @final
+    @record
+    class Page:
+        size: int
+
+        def offset(self, number: int) -> int:
+            return self.size * number
+  - |
     class A:
         def f(self):
             return self.default()

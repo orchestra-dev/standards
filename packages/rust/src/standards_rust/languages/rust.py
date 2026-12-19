@@ -254,8 +254,8 @@ MUTANTS: Final = "cargo-mutants"
 MACHETE: Final = "cargo-machete"
 TESTER: Final = f"cargo-{NEXTEST}"
 PASSED: Final = Verdict(status=Passed())
-RULES_CONFIG: Final = f"{CONFIG}/rules/sgconfig.yml"
-RULES_CORE_CONFIG: Final = f"{CONFIG}/rules-core/sgconfig.yml"
+RULES_CONFIG: Final = CONFIG / "rules/sgconfig.yml"
+RULES_CORE_CONFIG: Final = CONFIG / "rules-core/sgconfig.yml"
 
 
 def cargo(pin: PinName, *, command: str) -> Tool:
@@ -357,7 +357,9 @@ def environment(
 
 
 def sccache_ready(
-    context: Context, *, scratch: OrderedMapping[str, str]
+    context: Context,
+    *,
+    scratch: OrderedMapping[str, str],
 ) -> bool:
     socket = context.environment.get("SCCACHE_SERVER_UDS")
     if socket and os.name != "nt":
@@ -388,7 +390,9 @@ def sccache_scratch(context: Context) -> FrozenOrderedDict[str, str]:
 
 
 def sccache_running(
-    context: Context, *, scratch: OrderedMapping[str, str]
+    context: Context,
+    *,
+    scratch: OrderedMapping[str, str],
 ) -> bool:
     found = invoked(
         context,
@@ -459,7 +463,9 @@ def manifest_text(text: str | None) -> Result[CargoManifest, Malformed]:
 
 @do
 def lints(
-    context: Context, *, member: PurePosixPath = PROJECT_ROOT
+    context: Context,
+    *,
+    member: PurePosixPath = PROJECT_ROOT,
 ) -> Steps[FrozenList[str], Malformed]:
     fragment = yield from text_at(Path(CARGO_FRAGMENT))
     standard = yield from manifest_text(fragment)
@@ -623,7 +629,9 @@ def linted(context: Context, *, selected: OrderedSequence[str]) -> Verdict:
 
 @do
 def lint_outcome(
-    context: Context, *, selected: OrderedSequence[str]
+    context: Context,
+    *,
+    selected: OrderedSequence[str],
 ) -> Steps[Verdict, Malformed]:
     metadata = yield from clippy_metadata(context)
     if metadata is None:
@@ -1748,7 +1756,9 @@ def rule_check(
 
 
 def core_scan(
-    context: Context, *, files: Iterable[PurePosixPath]
+    context: Context,
+    *,
+    files: Iterable[PurePosixPath],
 ) -> Scan | Verdict:
     match metadata_of(context):
         case Err(error):
@@ -2010,8 +2020,8 @@ GUIDED: Final = FrozenOrderedDict.of({
 def taught(_standards: str) -> Teaching:
     found = profiles.teaching(
         HOME.as_posix(),
-        configs=(RULES_CONFIG,),
-        core_configs=(RULES_CORE_CONFIG,),
+        configs=(RULES_CONFIG.as_posix(),),
+        core_configs=(RULES_CORE_CONFIG.as_posix(),),
         fragment=CARGO_FRAGMENT,
         clippy=CLIPPY_STANDARD,
     )
@@ -2019,7 +2029,10 @@ def taught(_standards: str) -> Teaching:
 
 
 def exploration(
-    context: Context, /, *, targets: OrderedSequence[str]
+    context: Context,
+    /,
+    *,
+    targets: OrderedSequence[str],
 ) -> Command | None:
     if not (context.project / MANIFEST).is_file():
         return None

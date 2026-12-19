@@ -88,7 +88,10 @@ PATH: Final = PurePosixPath("src/app/shell/vendors.py")
     )),
 )
 def test_only_a_concrete_vendor_argument_accepts_a_display(
-    source: str, literal: str, *, reported: int
+    source: str,
+    literal: str,
+    *,
+    reported: int,
 ) -> None:
     line = next(iter(reversed(source.splitlines())))
     match = Match(

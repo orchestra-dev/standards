@@ -3,6 +3,12 @@ valid:
   - |
     from collections.abc import Callable
 
+
+    def rendered(value: int, format_value: Callable[[int], str]) -> str:
+        return format_value(value)
+  - |
+    from collections.abc import Callable
+
     def read(callback: Callable[[int], str]) -> None:
         pass
   - |

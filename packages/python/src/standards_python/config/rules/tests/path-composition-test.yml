@@ -1,5 +1,11 @@
 id: path-composition
 valid:
+  - |
+    from pathlib import Path
+
+
+    def target(root: Path, name: str) -> Path:
+        return root / "config" / name
   - "target = root / 'config' / name"
   - "target = Path(root_text) / name"
   - "target = Path(*segments)"

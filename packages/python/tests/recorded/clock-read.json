@@ -1,15 +1,1 @@
-{
-  "outputs": {
-    "ast-grep-0.jsonl": {
-      "status": 0,
-      "text": ""
-    },
-    "ast-grep-1.jsonl": {
-      "status": 1,
-      "text": "{\"text\":\"datetime.now()\",\"range\":{\"byteOffset\":{\"start\":66,\"end\":80},\"start\":{\"line\":5,\"column\":11},\"end\":{\"line\":5,\"column\":25}},\"file\":\"src/tally/core.py\",\"lines\":\"    return datetime.now().isoformat()\",\"charCount\":{\"leading\":11,\"trailing\":12},\"language\":\"Python\",\"metaVariables\":{\"single\":{},\"multi\":{\"secondary\":[{\"text\":\"datetime.now\",\"range\":{\"byteOffset\":{\"start\":66,\"end\":78},\"start\":{\"line\":5,\"column\":11},\"end\":{\"line\":5,\"column\":23}}}]},\"transformed\":{}},\"ruleId\":\"clock-read\",\"severity\":\"error\",\"note\":\"read the time in the shell and pass it into the core\",\"message\":\"the core reads the clock, so the same inputs can give another result\",\"labels\":[{\"text\":\"datetime.now()\",\"range\":{\"byteOffset\":{\"start\":66,\"end\":80},\"start\":{\"line\":5,\"column\":11},\"end\":{\"line\":5,\"column\":25}},\"style\":\"primary\"},{\"text\":\"datetime.now\",\"range\":{\"byteOffset\":{\"start\":66,\"end\":78},\"start\":{\"line\":5,\"column\":11},\"end\":{\"line\":5,\"column\":23}},\"style\":\"secondary\"}]}\n"
-    }
-  },
-  "tools": {
-    "AST_GREP": "0.42.1"
-  }
-}
+{"tools":{"AST_GREP":"0.42.1"},"outputs":{"ast-grep-0.jsonl":{"text":"{\"charCount\":{\"leading\":11,\"trailing\":12},\"file\":\"src/tally/core.py\",\"labels\":[{\"range\":{\"byteOffset\":{\"end\":80,\"start\":66},\"end\":{\"column\":25,\"line\":5},\"start\":{\"column\":11,\"line\":5}},\"style\":\"primary\",\"text\":\"datetime.now()\"},{\"range\":{\"byteOffset\":{\"end\":78,\"start\":66},\"end\":{\"column\":23,\"line\":5},\"start\":{\"column\":11,\"line\":5}},\"style\":\"secondary\",\"text\":\"datetime.now\"}],\"language\":\"Python\",\"lines\":\"    return datetime.now().isoformat()\",\"message\":\"the core reads the clock, so the same inputs can give another result\",\"metaVariables\":{\"multi\":{\"secondary\":[{\"range\":{\"byteOffset\":{\"end\":78,\"start\":66},\"end\":{\"column\":23,\"line\":5},\"start\":{\"column\":11,\"line\":5}},\"text\":\"datetime.now\"}]},\"single\":{},\"transformed\":{}},\"metadata\":{\"topic\":\"layers\"},\"note\":\"read the time in the shell and pass it into the core\",\"range\":{\"byteOffset\":{\"end\":80,\"start\":66},\"end\":{\"column\":25,\"line\":5},\"start\":{\"column\":11,\"line\":5}},\"ruleId\":\"clock-read\",\"severity\":\"error\",\"text\":\"datetime.now()\"}\n","status":1}}}

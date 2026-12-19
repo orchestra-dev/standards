@@ -47,7 +47,9 @@ def reported_lines(errors: str) -> Iterator[str]:
 
 
 def wanted(
-    errors: str, *, files: OrderedMapping[PurePosixPath, str]
+    errors: str,
+    *,
+    files: OrderedMapping[PurePosixPath, str],
 ) -> FrozenList[Wanted]:
     return FrozenList((
         *(

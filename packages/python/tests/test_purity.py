@@ -52,7 +52,8 @@ layers = ["(__main__)", "shell", "core"]
 
 
 def checked(
-    paths: Iterable[PurePosixPath], texts: OrderedMapping[str, str]
+    paths: Iterable[PurePosixPath],
+    texts: OrderedMapping[str, str],
 ) -> Outcome:
     return purity_run(
         texts.get("pyproject.toml"),
@@ -111,7 +112,8 @@ def findings(
     )),
 )
 def test_core_modules(
-    pyproject: str | None, expected: OrderedSequence[str]
+    pyproject: str | None,
+    expected: OrderedSequence[str],
 ) -> None:
     assert core_modules(pyproject) == expected
 
@@ -186,7 +188,10 @@ def test_a_test_support_part_is_neither_core_nor_shell() -> None:
     )),
 )
 def test_source(
-    path: PurePosixPath, module: str, *, variant: type[Source]
+    path: PurePosixPath,
+    module: str,
+    *,
+    variant: type[Source],
 ) -> None:
     found = source(path)
     assert str(found.module) == module

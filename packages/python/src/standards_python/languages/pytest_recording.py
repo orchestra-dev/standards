@@ -112,7 +112,9 @@ def case_node_id(case: CaseRecording, *, prefix: str) -> str:
 
 
 def recorded_cases(
-    recordings: Iterable[Recording], *, prefix: str
+    recordings: Iterable[Recording],
+    *,
+    prefix: str,
 ) -> Iterator[tuple[str, FrozenList[str]]]:
     for recording in recordings:
         for case in recording.cases:

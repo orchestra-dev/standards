@@ -1,6 +1,14 @@
 id: manual-dict-counter-if-else
 valid:
   - |
+    from collections.abc import Iterable
+
+    from std.collections import OrderedMapping, tally
+
+
+    def counts(words: Iterable[str]) -> OrderedMapping[str, int]:
+        return tally(words)
+  - |
     def f(words):
         return FrozenOrderedDict.of(Counter(words))
 invalid:

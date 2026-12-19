@@ -1,6 +1,9 @@
 id: suffix-slice-removesuffix
 valid:
   - |
+    def module_name(name: str) -> str:
+        return name.removesuffix(".py")
+  - |
     stem = name.removesuffix(".py")
 invalid:
   - |

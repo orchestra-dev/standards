@@ -1,6 +1,21 @@
 id: namespaces-are-declared
 valid:
   - |
+    from typing import final
+
+    from std.record import record
+
+
+    @final
+    @record
+    class Item:
+        title: str
+        amount: int
+
+
+    def listing(item: Item) -> str:
+        return f"{item.title} x {item.amount}"
+  - |
     class Frozen:
         def __setattr__(self, name, value):
             raise FrozenInstanceError

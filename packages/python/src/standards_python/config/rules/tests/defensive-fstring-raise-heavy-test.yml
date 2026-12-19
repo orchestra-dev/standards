@@ -1,6 +1,21 @@
 id: defensive-fstring-raise-heavy
 valid:
   - |
+    from typing import final
+
+    from std.record import record
+
+
+    @final
+    @record
+    class Interval:
+        start: int
+        end: int
+
+
+    def duration(interval: Interval) -> int:
+        return interval.end - interval.start
+  - |
     def f(a, b):
         if a:
             raise ValueError(f"bad a {a}")

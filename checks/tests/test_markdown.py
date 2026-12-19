@@ -23,7 +23,9 @@ ROOT: Final = PurePosixPath()
 
 
 def judged(
-    texts: OrderedMapping[str, str], *, specs: Specs | None = None
+    texts: OrderedMapping[str, str],
+    *,
+    specs: Specs | None = None,
 ) -> Outcome:
     return budgeted(
         FrozenOrderedDict(

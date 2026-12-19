@@ -1,6 +1,17 @@
 id: tokenizer-char-append-branch
 valid:
   - |
+    from collections.abc import Iterator
+    from typing import Final
+
+    from std.collections import FrozenOrderedDict
+
+    TOKENS: Final = FrozenOrderedDict.of({"+": "plus", "-": "minus"})
+
+
+    def tokens(text: str) -> Iterator[str]:
+        return (token for char in text if (token := TOKENS.get(char)) is not None)
+  - |
     class Lexer:
         def step(self, token):
             self.tokens.append(token)

@@ -311,7 +311,9 @@ def own_lookups(owner: ClassDef) -> Iterator[AST]:
 
 
 def raw_element_accesses(
-    tree: Module, *, kinds: SymbolKinds
+    tree: Module,
+    *,
+    kinds: SymbolKinds,
 ) -> Iterator[Finding]:
     rule = RAW_ELEMENT_ACCESS
     own = FrozenOrderedSet(

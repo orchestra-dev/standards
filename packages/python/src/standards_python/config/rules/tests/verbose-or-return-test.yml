@@ -1,6 +1,9 @@
 id: verbose-or-return
 valid:
   - |
+    def outside(value: int, limit: int) -> bool:
+        return value < 0 or value >= limit
+  - |
     def f(a):
         return a.ok or a.ready()
 invalid:

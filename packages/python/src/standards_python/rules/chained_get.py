@@ -89,7 +89,10 @@ def declared(
 
 
 def named_type(
-    ref: TypeRef, *, kinds: SymbolKinds, seen: OrderedSet[expr]
+    ref: TypeRef,
+    *,
+    kinds: SymbolKinds,
+    seen: OrderedSet[expr],
 ) -> bool:
     match ref.symbol(kinds=kinds):
         case (
@@ -168,7 +171,10 @@ def unrelated(ref: TypeRef | None, *, kinds: SymbolKinds) -> bool:
 
 
 def defaults(
-    call: Call, *, kinds: SymbolKinds, decorators: OrderedSet[str]
+    call: Call,
+    *,
+    kinds: SymbolKinds,
+    decorators: OrderedSet[str],
 ) -> Iterator[TypeRef | None]:
     match call.args:
         case [_, Dict(keys=[]) | Constant(value=None)]:

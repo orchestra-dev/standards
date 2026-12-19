@@ -1,6 +1,9 @@
 id: redundant-guard-same-return
 valid:
   - |
+    def label(raw: str) -> str:
+        return raw.strip()
+  - |
     def f(c, r):
         if c:
             return r

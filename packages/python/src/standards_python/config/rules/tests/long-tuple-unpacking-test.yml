@@ -1,6 +1,22 @@
 id: long-tuple-unpacking
 valid:
   - |
+    from typing import final
+
+    from std.record import record
+
+
+    @final
+    @record
+    class Box:
+        width: int
+        height: int
+        depth: int
+
+
+    def volume(box: Box) -> int:
+        return box.width * box.height * box.depth
+  - |
     def f(row):
         a, b, c, d = row
         return a + b + c + d

@@ -245,7 +245,10 @@ def item_name(match: Match, *, items: Iterable[Item]) -> FindingItem:
 
 
 def item_at_position(
-    path: PurePosixPath, *, start: Position, items: Iterable[Item]
+    path: PurePosixPath,
+    *,
+    start: Position,
+    items: Iterable[Item],
 ) -> FindingItem:
     def by_start(item: Item) -> tuple[int, int]:
         return ordered(item.span.start)

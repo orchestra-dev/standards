@@ -165,7 +165,10 @@ def keyword_name(item: keyword) -> str:
 
 
 def plain_record(
-    node: ClassDef, *, owner: SymbolFact, kinds: SymbolKinds
+    node: ClassDef,
+    *,
+    owner: SymbolFact,
+    kinds: SymbolKinds,
 ) -> bool:
     if node.bases or node.keywords or node.type_params or node.col_offset:
         return False
@@ -189,7 +192,9 @@ def definition(fact: SymbolFact, *, kinds: SymbolKinds) -> ClassDef | None:
 
 
 def same_records(
-    records: OrderedSet[SymbolFact], *, kinds: SymbolKinds
+    records: OrderedSet[SymbolFact],
+    *,
+    kinds: SymbolKinds,
 ) -> bool:
     match FrozenList(records):
         case [first, second, *rest]:
@@ -218,7 +223,10 @@ def arguments(call: Call) -> bool:
 
 
 def variants(
-    node: Choice, *, kinds: SymbolKinds, files: OrderedSet[PurePath]
+    node: Choice,
+    *,
+    kinds: SymbolKinds,
+    files: OrderedSet[PurePath],
 ) -> FrozenOrderedSet[SymbolFact]:
     calls = FrozenList(alternatives(node, kinds=kinds))
     match calls:
@@ -244,7 +252,10 @@ def variants(
 
 
 def findings(
-    tree: Module, *, kinds: SymbolKinds, files: OrderedSet[PurePath]
+    tree: Module,
+    *,
+    kinds: SymbolKinds,
+    files: OrderedSet[PurePath],
 ) -> Iterator[Finding]:
     choices = (
         node for node in walk(tree) if isinstance(node, Match | If | IfExp)

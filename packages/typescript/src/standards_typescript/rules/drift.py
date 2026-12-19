@@ -190,7 +190,9 @@ def oxlint_overrides(config: OxlintConfig) -> OrderedSet[OxlintOverride]:
 
 
 def invalid_globs(
-    path: PurePosixPath, *, config: OxlintConfig
+    path: PurePosixPath,
+    *,
+    config: OxlintConfig,
 ) -> Iterator[Issue]:
     yield from (
         refusal(

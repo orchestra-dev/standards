@@ -20,7 +20,9 @@ LANGUAGES: Final = FrozenOrderedDict.of({
 
 
 def side_of(
-    path: PurePosixPath, *, languages: OrderedMapping[str, Files]
+    path: PurePosixPath,
+    *,
+    languages: OrderedMapping[str, Files],
 ) -> Side | None:
     return next(
         (side for files in languages.values() if (side := files.side(path))),

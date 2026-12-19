@@ -1,6 +1,12 @@
 id: parameters-are-not-mutated
 valid:
   - |
+    from std.collections import FrozenList, OrderedSequence
+
+
+    def with_tag(tags: OrderedSequence[str]) -> OrderedSequence[str]:
+        return FrozenList((*tags, "reviewed"))
+  - |
     def total(prices: Sequence[int]) -> int:
         return sum(prices)
   - |

@@ -1,6 +1,9 @@
 id: manual-removeprefix-replace
 valid:
   - |
+    def label(text: str) -> str:
+        return text.removeprefix("Name ")
+  - |
     t = s.removeprefix(p)
 invalid:
   - |

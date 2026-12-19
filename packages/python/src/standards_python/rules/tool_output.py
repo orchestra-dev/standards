@@ -68,7 +68,10 @@ def junit_cases(element: XmlElement) -> FrozenList[XmlElement]:
 
 
 def failed_case(
-    root: PurePath, *, case: XmlElement, outcome: XmlElement
+    root: PurePath,
+    *,
+    case: XmlElement,
+    outcome: XmlElement,
 ) -> Finding:
     found = case.attributes
     test = "::".join(filter(None, (found.get("classname"), found.get("name"))))

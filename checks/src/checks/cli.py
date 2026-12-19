@@ -316,7 +316,9 @@ def read_parts(shell: Shell) -> Parts | None:
 
 
 def chosen(
-    loaded: Parts, *, given: OrderedSequence[str]
+    loaded: Parts,
+    *,
+    given: OrderedSequence[str],
 ) -> Iterator[Part] | None:
     paths = FrozenList(str(part.path) for part in loaded.entries)
     if unknown := FrozenList(path for path in given if path not in paths):
@@ -389,7 +391,10 @@ def ratchet(shell: Shell) -> int:
 
 
 def ratcheted_checks(
-    shell: Shell, *, mode: CommandMode, parts: OrderedSequence[Part]
+    shell: Shell,
+    *,
+    mode: CommandMode,
+    parts: OrderedSequence[Part],
 ) -> int:
     status = all_checked(shell, mode=mode, parts=parts)
     return max(status, verified_ratchets(shell)) if mode == "verify" else status
@@ -402,7 +407,10 @@ def verified_ratchets(shell: Shell) -> int:
 
 
 def every(
-    shell: Shell, *, mode: CommandMode, given: OrderedSequence[str]
+    shell: Shell,
+    *,
+    mode: CommandMode,
+    given: OrderedSequence[str],
 ) -> int:
     parts = declared_parts(shell, given=given)
     return (
@@ -533,7 +541,10 @@ def concluded(
 
 
 def all_checked(
-    shell: Shell, *, mode: CommandMode, parts: OrderedSequence[Part]
+    shell: Shell,
+    *,
+    mode: CommandMode,
+    parts: OrderedSequence[Part],
 ) -> int:
     pins = pinned(mode, shell=shell)
     if pins is None:
@@ -579,7 +590,10 @@ def all_checked(
 
 @do
 def part_inputs(
-    part: Part, *, shell: Shell, pins: Pins
+    part: Part,
+    *,
+    shell: Shell,
+    pins: Pins,
 ) -> Steps[Input | None, str]:
     if not (part.test_env or part.test_file_variables or part.test_trees):
         return None
@@ -627,7 +641,10 @@ def proof_for(
 
 
 def publish_verified(
-    shell: Shell, *, number: int, parts: OrderedSequence[Part]
+    shell: Shell,
+    *,
+    number: int,
+    parts: OrderedSequence[Part],
 ) -> int:
     readonly = queue_proof.read_only(shell, number=number)
     before = proof_for(
@@ -707,7 +724,10 @@ def verify_with_proof(shell: Shell, *, parts: OrderedSequence[Part]) -> int:
 
 @catching(GitError, KeyError, OSError, ValueError)
 def queue_reused(
-    shell: Shell, *, parts: OrderedSequence[Part], mode: ProofMode
+    shell: Shell,
+    *,
+    parts: OrderedSequence[Part],
+    mode: ProofMode,
 ) -> bool:
     number = queue_proof.pr_number(shell, mode=mode)
     if number is None:
@@ -846,7 +866,11 @@ def skills_pinned(shell: Shell, *, pins: Pins) -> int:
 
 
 def keys_for(
-    part: Part, *, shell: Shell, pins: Pins, host: Host
+    part: Part,
+    *,
+    shell: Shell,
+    pins: Pins,
+    host: Host,
 ) -> Result[FrozenList[str], FrozenList[str]]:
     found = package_at(part, shell=shell)
     if found is None:
@@ -910,7 +934,10 @@ class RunNotes(Enum):
 
 
 def plan_for(
-    shell: Shell, *, commit: str, run_notes: RunNotes = RunNotes.FETCH
+    shell: Shell,
+    *,
+    commit: str,
+    run_notes: RunNotes = RunNotes.FETCH,
 ) -> OutcomePlan | None:
     if not clean_commit(shell, commit=commit):
         complain((
@@ -960,7 +987,11 @@ def outcome_plan(shell: Shell, *, commit: str) -> int:
 
 
 def explored(
-    shell: Shell, *, part_name: str, targets: OrderedSequence[str], seconds: int
+    shell: Shell,
+    *,
+    part_name: str,
+    targets: OrderedSequence[str],
+    seconds: int,
 ) -> int:
     if seconds <= 0:
         _ = shell.tell("checks explore: --seconds must be a positive integer\n")

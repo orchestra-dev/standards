@@ -1,6 +1,9 @@
 id: defensive-function-nullable-heavy
 valid:
   - |
+    def total(price: int, quantity: int, *, tax: int) -> int:
+        return price * quantity + tax
+  - |
     def f(a, b):
         if a is None:
             return 0

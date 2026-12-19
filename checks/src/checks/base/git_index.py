@@ -91,7 +91,9 @@ def project_entries(taken: Taken) -> FrozenList[Entry]:
 
 
 def matching(
-    paths: Iterable[PurePosixPath], *, globs: Iterable[str]
+    paths: Iterable[PurePosixPath],
+    *,
+    globs: Iterable[str],
 ) -> Iterator[PurePosixPath]:
     patterns = FrozenList(globs)
     return (

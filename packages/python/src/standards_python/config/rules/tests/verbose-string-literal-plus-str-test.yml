@@ -1,6 +1,9 @@
 id: verbose-string-literal-plus-str
 valid:
   - |
+    def quantity(count: int) -> str:
+        return f"n={count}"
+  - |
     s = f"n={x}"
 invalid:
   - |

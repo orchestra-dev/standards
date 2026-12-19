@@ -1,6 +1,9 @@
 id: guard-return-none
 valid:
   - |
+    def trimmed(value: str | None) -> str | None:
+        return value.strip() if value is not None else None
+  - |
     def f(x):
         if x is None:
             return 0

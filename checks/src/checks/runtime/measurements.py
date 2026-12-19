@@ -35,7 +35,9 @@ lazy from checks.runtime.package import Run
 
 
 def resource(
-    run: Run, *, repo: Result[Repository, GitFailure]
+    run: Run,
+    *,
+    repo: Result[Repository, GitFailure],
 ) -> FrozenOrderedDict[str, str]:
     project = run.project
     match repo:
@@ -58,7 +60,10 @@ def resource(
 
 
 def point(
-    count: int, *, attributes: OrderedMapping[str, str], at: int
+    count: int,
+    *,
+    attributes: OrderedMapping[str, str],
+    at: int,
 ) -> json.Value:
     return FrozenOrderedDict[str, json.Value].of({
         "asInt": str(count),
@@ -157,7 +162,11 @@ def attribute_value(values: OrderedSequence[str | None]) -> str:
 
 
 def checked(
-    run: Run, *, check: str, scopes: OrderedSequence[Scoped], verdict: Verdict
+    run: Run,
+    *,
+    check: str,
+    scopes: OrderedSequence[Scoped],
+    verdict: Verdict,
 ) -> None:
     trace = _active.get()
     if not trace or not trace.check:
@@ -220,7 +229,9 @@ def check_spans(
 
 @effect
 async def exported(
-    port: TracerPort, *, spans: OrderedSequence[Span]
+    port: TracerPort,
+    *,
+    spans: OrderedSequence[Span],
 ) -> Result[None, Never]:
     for span in spans:
         _ = await port(span)
@@ -235,7 +246,10 @@ def flush(root: Path, *, spans: OrderedSequence[Span]) -> None:
 
 
 def traced[T](
-    work: Callable[[], T], *, run: Run, status_of: Callable[[T], RunStatus]
+    work: Callable[[], T],
+    *,
+    run: Run,
+    status_of: Callable[[T], RunStatus],
 ) -> T:
     trace = Trace(trace_id=token_hex(16), run_id=token_hex(8))
     started = time_ns()

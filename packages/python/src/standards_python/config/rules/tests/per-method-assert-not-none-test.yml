@@ -1,6 +1,19 @@
 id: per-method-assert-not-none
 valid:
   - |
+    from typing import final
+
+    from std.record import record
+
+
+    @final
+    @record
+    class Account:
+        owner: str
+
+        def greeting(self) -> str:
+            return f"Hello {self.owner}"
+  - |
     class A:
         def f(self):
             return self.conn

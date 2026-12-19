@@ -43,8 +43,8 @@ class Ran:
 @final
 @record
 class Recorded:
-    output: str
-    status: int = 0
+    text: str
+    status: int
 
 
 NO_RECORDS: Final[FrozenOrderedDict[str, Recorded]] = FrozenOrderedDict()
@@ -134,7 +134,9 @@ def gaps(
 
 
 def within(
-    folder: PurePosixPath, *, paths: Iterable[PurePosixPath]
+    folder: PurePosixPath,
+    *,
+    paths: Iterable[PurePosixPath],
 ) -> Iterator[PurePosixPath]:
     return (
         path.relative_to(folder) for path in paths if folder in path.parents

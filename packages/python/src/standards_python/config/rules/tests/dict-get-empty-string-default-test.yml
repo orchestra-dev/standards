@@ -1,6 +1,14 @@
 id: dict-get-empty-string-default
 valid:
   - |
+    from std.collections import OrderedMapping
+
+
+    def title(data: OrderedMapping[str, str], key: str) -> str:
+        if (value := data.get(key)) is not None:
+            return value
+        return "Untitled"
+  - |
     def f(data, key):
         value = data.get(key)
         if value is not None:

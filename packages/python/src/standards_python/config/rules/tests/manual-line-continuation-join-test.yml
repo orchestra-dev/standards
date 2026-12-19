@@ -1,6 +1,12 @@
 id: manual-line-continuation-join
 valid:
   - |
+    from collections.abc import Iterable
+
+
+    def line(parts: Iterable[str]) -> str:
+        return " ".join(parts)
+  - |
     def f(parts):
         return " ".join(parts)
 invalid:

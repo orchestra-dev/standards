@@ -1,6 +1,13 @@
 id: starts-own-program
 valid:
   - |
+    def display_name(raw: str) -> str:
+        return raw.strip() or "anonymous"
+
+
+    def test_blank_name_uses_default() -> None:
+        assert display_name("  ") == "anonymous"
+  - |
     def ran(
         case: Case,
         *,

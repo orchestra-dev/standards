@@ -105,7 +105,11 @@ def immutable_sequence(node: Name, *, kinds: SymbolKinds) -> bool:
 
 
 def checked_subscript(
-    guard: stmt, read: stmt, *, kinds: SymbolKinds, scope: SymbolFact
+    guard: stmt,
+    read: stmt,
+    *,
+    kinds: SymbolKinds,
+    scope: SymbolFact,
 ) -> Subscript | None:
     match guard:
         case If(
@@ -145,7 +149,11 @@ def is_local(node: Name, *, kinds: SymbolKinds, scope: SymbolFact) -> bool:
 
 
 def stable_operands(
-    items: Name, *, index: Name, kinds: SymbolKinds, scope: SymbolFact
+    items: Name,
+    *,
+    index: Name,
+    kinds: SymbolKinds,
+    scope: SymbolFact,
 ) -> bool:
     return (
         all(is_local(name, kinds=kinds, scope=scope) for name in (items, index))

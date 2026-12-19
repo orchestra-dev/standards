@@ -1,6 +1,15 @@
 id: rewrap-the-domain-type
 valid:
   - |
+    from decimal import Decimal
+    from typing import NewType
+
+    Money = NewType("Money", Decimal)
+
+
+    def doubled(total: Money) -> Decimal:
+        return Money(total * 2)
+  - |
     from typing import NewType
 
     Money = NewType("Money", Decimal)

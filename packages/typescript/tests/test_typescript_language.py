@@ -384,7 +384,9 @@ def named(context: Context, name: str) -> Check:
 
 
 def ran(
-    context: Context, check: str, selected: OrderedSequence[str]
+    context: Context,
+    check: str,
+    selected: OrderedSequence[str],
 ) -> Verdict:
     return verdicts.ran(
         named(context, check),
@@ -395,7 +397,10 @@ def ran(
 
 
 def definition(
-    path: PurePosixPath, name: str, *, lines: tuple[int, int]
+    path: PurePosixPath,
+    name: str,
+    *,
+    lines: tuple[int, int],
 ) -> Definition:
     first, last = lines
     return Definition(

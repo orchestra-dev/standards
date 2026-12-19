@@ -1,6 +1,20 @@
 id: tuple-value-err-caller-unpack
 valid:
   - |
+    from typing import assert_never
+
+    from std.result import Err, Ok, Result
+
+
+    def described(result: Result[int, str]) -> str:
+        match result:
+            case Err(problem):
+                return problem
+            case Ok(value):
+                return str(value)
+            case _:
+                assert_never(result)
+  - |
     def f(x):
         value, rest = parse(x)
         return value + rest

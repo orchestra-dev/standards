@@ -1,6 +1,12 @@
 id: verbose-dict-elif-updates
 valid:
   - |
+    from std.collections import FrozenOrderedDict, OrderedMapping
+
+
+    def direction(delta: int) -> OrderedMapping[str, int]:
+        return FrozenOrderedDict.of({"sign": 1 if delta > 0 else -1})
+  - |
     def f(d, x):
         a()
         d["sign"] = 1 if x > 0 else -1

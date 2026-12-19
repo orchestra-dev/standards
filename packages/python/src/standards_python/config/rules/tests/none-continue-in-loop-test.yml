@@ -1,6 +1,12 @@
 id: none-continue-in-loop
 valid:
   - |
+    from collections.abc import Iterable, Iterator
+
+
+    def labels(items: Iterable[str | None]) -> Iterator[str]:
+        return (item.upper() for item in items if item is not None)
+  - |
     def f(items):
         for item in items:
             g(item)

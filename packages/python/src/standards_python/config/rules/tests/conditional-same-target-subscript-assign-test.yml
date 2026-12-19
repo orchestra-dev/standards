@@ -1,6 +1,12 @@
 id: conditional-same-target-subscript-assign
 valid:
   - |
+    from std.collections import FrozenOrderedDict, OrderedMapping
+
+
+    def rate(key: str, balance: int) -> OrderedMapping[str, int]:
+        return FrozenOrderedDict.of({key: 1 if balance > 0 else 2})
+  - |
     def f(key, flag):
         return FrozenOrderedDict.of({key: 1 if flag else 2})
 invalid:

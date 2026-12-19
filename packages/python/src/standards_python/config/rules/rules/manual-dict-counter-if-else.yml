@@ -1,8 +1,8 @@
 id: manual-dict-counter-if-else
 language: python
 severity: error
-message: "Manual dict counter - count in one expression, `FrozenOrderedDict.of(Counter(iterable))`"
-note: "count in one expression: `FrozenOrderedDict.of(Counter(words))`"
+message: "this branch manually counts each occurrence in a mapping"
+note: "count the occurrences with `tally(words)` from `std.collections`"
 metadata:
   category: banned
   topic: collections

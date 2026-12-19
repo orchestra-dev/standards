@@ -116,7 +116,10 @@ def pair_messages(project: Path) -> Iterator[str]:
     )),
 )
 def test_enum_inventory_ignores_translations_without_an_exact_reverse(
-    tmp_path: Path, discriminant: str, *, reverse: str
+    tmp_path: Path,
+    discriminant: str,
+    *,
+    reverse: str,
 ) -> None:
     backward = (
         f"pub fn backward(value: Other) -> Original {{ {reverse} }}"

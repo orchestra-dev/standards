@@ -212,7 +212,9 @@ def returned(function: Function) -> expr | None:
 
 
 def forwarded(
-    definition: Definition, *, function: Function
+    definition: Definition,
+    *,
+    function: Function,
 ) -> OrderedSequence[str]:
     return FrozenList(
         parameter.arg
@@ -426,7 +428,9 @@ def findings(module: Module, *, symbols: OrderedSet[str]) -> Iterator[Finding]:
 
 
 def run(
-    sources: OrderedMapping[PurePosixPath, str], *, exceptions: Exceptions
+    sources: OrderedMapping[PurePosixPath, str],
+    *,
+    exceptions: Exceptions,
 ) -> Outcome:
     modules = FrozenOrderedDict(
         (path, parsed(path, text=text)) for path, text in sources.items()

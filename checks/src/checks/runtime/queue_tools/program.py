@@ -15,7 +15,9 @@ lazy from checks.base.pins import Pins
 
 
 def command(
-    pin: PinName, *, pins: Pins
+    pin: PinName,
+    *,
+    pins: Pins,
 ) -> Result[OrderedSequence[str], Malformed]:
     argv = FrozenList(installation(pin, pins=pins).split())
     match pin, argv:

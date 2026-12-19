@@ -65,7 +65,8 @@ def piped(manifest: str) -> FrozenOrderedDict[str, str]:
 
 
 def binary_exception(
-    pattern: str, binaries: str
+    pattern: str,
+    binaries: str,
 ) -> FrozenOrderedDict[str, str]:
     return FrozenOrderedDict.of({
         "exceptions.toml": (

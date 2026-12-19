@@ -291,7 +291,9 @@ class Cargo:
                 return Finished(status=0)
 
     def cargo(
-        self, invocation: Invocation, words: OrderedSequence[str]
+        self,
+        invocation: Invocation,
+        words: OrderedSequence[str],
     ) -> Finished:
         match words:
             case ["clippy", *_]:
@@ -808,7 +810,8 @@ def test_a_clippy_error_does_not_pass_an_unreached_crate(cargo: Cargo) -> None:
 
 @pytest.mark.parametrize("status", FrozenList((-9, 101)))
 def test_lint_reports_an_incomplete_cargo_execution(
-    cargo: Cargo, status: int
+    cargo: Cargo,
+    status: int,
 ) -> None:
     partial = message(cargo.root, "used `unwrap()`") if status < 0 else ""
     verdict = replace(cargo, clippy=status, messages=partial).ran("lint")
@@ -902,7 +905,8 @@ def clippy_unit_keys(given: Context, check: str) -> OrderedMapping[str, str]:
 
 @pytest.mark.parametrize("check", FrozenList(("lint", "core")))
 def test_nested_clippy_edits_rekey_only_the_owning_package(
-    cargo: Cargo, check: str
+    cargo: Cargo,
+    check: str,
 ) -> None:
     project = cargo.root
     tracked(project)

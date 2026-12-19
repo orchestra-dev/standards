@@ -1,6 +1,12 @@
 id: fold-the-accumulator
 valid:
   - |
+    from collections.abc import Iterable
+
+
+    def total_of(rows: Iterable[int]) -> int:
+        return sum(rows)
+  - |
     def last_of(rows):
         found = ""
         for row in rows:

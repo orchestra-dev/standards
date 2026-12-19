@@ -118,7 +118,9 @@ def forwarded(node: FunctionDef, *, outer: Bindings) -> Callback | None:
 
 
 def forwarders(
-    module: Module, *, kinds: SymbolKinds
+    module: Module,
+    *,
+    kinds: SymbolKinds,
 ) -> Iterator[tuple[SymbolFact, Callback]]:
     outer = scoped_bindings(module, outer=BUILTINS)
     for node in module.body:
@@ -177,7 +179,11 @@ def judge(
 
 
 def diagnostic(
-    node: Call, *, scope: Scope, api: str, forwarder: SymbolFact
+    node: Call,
+    *,
+    scope: Scope,
+    api: str,
+    forwarder: SymbolFact,
 ) -> Finding:
     location = f"{forwarder.file}:{forwarder.line}:{forwarder.column + 1}"
     note = advice(api)

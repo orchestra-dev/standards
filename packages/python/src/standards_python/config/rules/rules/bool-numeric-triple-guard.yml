@@ -2,7 +2,7 @@ id: bool-numeric-triple-guard
 language: python
 severity: error
 message: isinstance bool guard combined with numeric isinstance - wrap in helper rather than inlining
-note: "name the test once in a predicate that leaves `bool` out, `def is_count(value: object) -> TypeIs[int]:`, and call it"
+note: "use a predicate such as `def is_count(value: object) -> TypeGuard[int]` to narrow to integers while excluding Boolean values"
 metadata:
   category: banned
   topic: types

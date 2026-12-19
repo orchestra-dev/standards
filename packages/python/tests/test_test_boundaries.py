@@ -171,7 +171,10 @@ CONFTEST: Final = (
     )),
 )
 def test_only_used_conftest_fixtures_contribute_shell_modules(
-    test_source: str, conftest: str, *, extra: int
+    test_source: str,
+    conftest: str,
+    *,
+    extra: int,
 ) -> None:
     sources = PRODUCT | FrozenOrderedDict.of({
         TEST: test_source,
@@ -245,7 +248,9 @@ def test_a_fixture_reaches_shell_modules_through_another_fixture_and_helper() ->
     "approval", FrozenList(("", '[[e2e]]\npath = "tests/test_store.py"\n'))
 )
 def test_shell_evaluation_uses_tracked_imports_and_approved_suites(
-    tmp_path: Path, *, approval: str
+    tmp_path: Path,
+    *,
+    approval: str,
 ) -> None:
     project = tracked_project(
         tmp_path,

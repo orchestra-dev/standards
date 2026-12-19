@@ -118,7 +118,9 @@ def chain_decorator(node: expr, *, kinds: SymbolKinds) -> bool:
 
 
 def chain_declarations(
-    tree: Module, *, kinds: SymbolKinds
+    tree: Module,
+    *,
+    kinds: SymbolKinds,
 ) -> Iterator[Location]:
     for node in walk(tree):
         yield from (
@@ -182,7 +184,10 @@ def chain_parts(node: AST) -> Iterator[tuple[expr, Use]]:
 
 
 def chain_uses(
-    tree: Module, *, kinds: SymbolKinds, file: PurePath
+    tree: Module,
+    *,
+    kinds: SymbolKinds,
+    file: PurePath,
 ) -> Iterator[Use]:
     links = FrozenList(
         link for node in walk(tree) for link in chain_parts(node)
@@ -205,7 +210,10 @@ def chain_uses(
 
 
 def step_location(
-    node: Use, *, kinds: SymbolKinds, file: PurePath
+    node: Use,
+    *,
+    kinds: SymbolKinds,
+    file: PurePath,
 ) -> Location | None:
     fact = kinds.resolve(node)
     if fact is not None and fact.file == file:
@@ -214,7 +222,10 @@ def step_location(
 
 
 def bound_steps(
-    tree: Module, *, kinds: SymbolKinds, file: PurePath
+    tree: Module,
+    *,
+    kinds: SymbolKinds,
+    file: PurePath,
 ) -> FrozenOrderedSet[Location]:
     uses = FrozenOrderedSet(chain_uses(tree, kinds=kinds, file=file))
     if not uses:

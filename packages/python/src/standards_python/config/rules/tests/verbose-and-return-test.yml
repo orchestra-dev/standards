@@ -1,6 +1,9 @@
 id: verbose-and-return
 valid:
   - |
+    def inside(value: int, limit: int) -> bool:
+        return 0 <= value < limit
+  - |
     def f(a):
         return a.ok and a.ready()
 invalid:

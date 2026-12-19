@@ -108,7 +108,8 @@ def test_request_rejects_nested_malformed_priorities(tmp_path: Path) -> None:
     )),
 )
 def test_dynamic_coverage_rediscovery_rejects_invalid_data(
-    tmp_path: Path, payload: str
+    tmp_path: Path,
+    payload: str,
 ) -> None:
     path = tmp_path / "native-cache.json"
     _ = path.write_text(payload, encoding="utf-8")

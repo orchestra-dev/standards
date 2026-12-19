@@ -906,7 +906,8 @@ def test_the_python_rules_run_in_process_and_report_findings(
     "path", FrozenList(map(PurePosixPath, ("src/a.py", "exceptions.toml")))
 )
 def test_symbol_rules_reports_the_path_and_offset_of_unreadable_input(
-    root: Path, path: PurePosixPath
+    root: Path,
+    path: PurePosixPath,
 ) -> None:
     write(
         root,
@@ -1052,7 +1053,9 @@ def test_rules_reports_what_ast_grep_matched(root: Path) -> None:
     )),
 )
 def test_rules_allow_only_same_name_reexports_in_a_declared_interface(
-    root: Path, manifest: str, expected: OrderedSequence[int]
+    root: Path,
+    manifest: str,
+    expected: OrderedSequence[int],
 ) -> None:
     path = "src/app/library.py"
     write(
@@ -1181,7 +1184,9 @@ def test_rules_register_and_scan_the_direct_io_file_unit(root: Path) -> None:
     )),
 )
 def test_only_the_runtime_role_skips_runtime_mechanism_rules(
-    root: Path, manifest: str, expected: OrderedSet[str]
+    root: Path,
+    manifest: str,
+    expected: OrderedSet[str],
 ) -> None:
     write(
         root,
@@ -1327,7 +1332,8 @@ def test_banned_runs_the_core_rules_over_the_core_alone(root: Path) -> None:
 
 @pytest.mark.parametrize("package", FrozenList(("app", "standards-testkit")))
 def test_structured_fields_exempt_only_declared_shell_typed_dicts(
-    root: Path, package: str
+    root: Path,
+    package: str,
 ) -> None:
     payload = "from typing import TypedDict\n\nclass Payload(TypedDict):\n    path: str\n"
     domain = "\nfrom std.record import record\n\n@record\nclass File:\n    path: str\n"

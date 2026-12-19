@@ -1,6 +1,12 @@
 id: manual-find-return-none
 valid:
   - |
+    from collections.abc import Iterable
+
+
+    def first_positive(values: Iterable[int]) -> int | None:
+        return next((value for value in values if value > 0), None)
+  - |
     def f(items):
         for item in items:
             if item.ok:

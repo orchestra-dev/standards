@@ -91,7 +91,9 @@ class Part(TypedDict, closed=True):
 class Cores(Protocol):
     @staticmethod
     def __call__(
-        root: Path, /, **part: Unpack[Part]
+        root: Path,
+        /,
+        **part: Unpack[Part],
     ) -> CoreSettings | None: ...
 
 

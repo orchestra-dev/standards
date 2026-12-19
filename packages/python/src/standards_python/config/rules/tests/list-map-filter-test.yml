@@ -1,6 +1,14 @@
 id: list-map-filter
 valid:
   - |
+    from collections.abc import Iterable
+
+    from std.collections import FrozenList, OrderedSequence
+
+
+    def labels(values: Iterable[int]) -> OrderedSequence[str]:
+        return FrozenList(str(value) for value in values if value > 0)
+  - |
     def f(xs):
         return [str(x) for x in xs]
 invalid:

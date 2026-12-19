@@ -1,6 +1,9 @@
 id: defensive-validator-returnmix
 valid:
   - |
+    def padded(width: int, padding: int) -> int:
+        return width + 2 * padding
+  - |
     def f(x, y):
         if y is None:
             return 1

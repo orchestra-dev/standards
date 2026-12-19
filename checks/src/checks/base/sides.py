@@ -56,7 +56,9 @@ def tests_of(files: Files) -> FrozenList[str]:
 
 
 def language_of(
-    path: PurePosixPath, *, languages: Languages
+    path: PurePosixPath,
+    *,
+    languages: Languages,
 ) -> Language | None:
     return next(
         (name for name, files in languages.items() if files.holds(path)),

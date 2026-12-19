@@ -1,6 +1,9 @@
 id: keywords-are-declared
 valid:
   - |
+    def configured(*, attempts: int, delay: int) -> int:
+        return attempts * delay
+  - |
     from typing import NotRequired, TypedDict, Unpack
 
     class Options(TypedDict):

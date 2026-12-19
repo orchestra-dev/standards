@@ -232,7 +232,8 @@ def with_standards_check(work: Path, *, home: Path) -> Run:
 
 @pytest.mark.parametrize("checkout", StandardsCheckout)
 def test_an_external_standards_check_uses_its_checkout_head(
-    work: Path, checkout: StandardsCheckout
+    work: Path,
+    checkout: StandardsCheckout,
 ) -> None:
     source = work / "home"
     home = (
@@ -1706,7 +1707,9 @@ def committed_tests(project: Path) -> None:
 
 
 def record_tests(
-    project: Path, *, selected: Iterable[str] = ("tests",)
+    project: Path,
+    *,
+    selected: Iterable[str] = ("tests",),
 ) -> None:
     ran = process.run(
         executable,
@@ -1737,7 +1740,9 @@ class SourceChange(Enum):
     "change", FrozenList((SourceChange.UNCHANGED, SourceChange.EDITED))
 )
 def test_a_test_records_its_new_key_only_after_a_run_with_stable_sources(
-    work: Path, *, change: SourceChange
+    work: Path,
+    *,
+    change: SourceChange,
 ) -> None:
     project = work / "project"
     source = project / "lib.py"
@@ -1799,7 +1804,9 @@ def test_exact_mutation_reconsiders_each_function_on_a_repeat_run(
     seen = Spy[FrozenList[str]]()
 
     def measure(
-        _: Context, *, definitions: OrderedSequence[Definition]
+        _: Context,
+        *,
+        definitions: OrderedSequence[Definition],
     ) -> Verdict:
         seen.record(FrozenList(each.scope for each in definitions))
         return Verdict(
@@ -1852,7 +1859,9 @@ def test_a_covered_check_hands_its_step_only_its_stale_definitions(
     failing = Spy[str]()
 
     def mutated(
-        _: Context, *, definitions: OrderedSequence[Definition]
+        _: Context,
+        *,
+        definitions: OrderedSequence[Definition],
     ) -> Verdict:
         given.record(FrozenList(each.scope for each in definitions))
         found = FrozenList(
@@ -1921,7 +1930,9 @@ def test_a_mutation_measure_past_its_budget_stays_unrecorded(
     recorded_tests(project)
 
     def mutated(
-        _: Context, *, definitions: OrderedSequence[Definition]
+        _: Context,
+        *,
+        definitions: OrderedSequence[Definition],
     ) -> Verdict:
         assert definitions
         raise OverBudgetError(ended=FrozenList())
@@ -1964,7 +1975,9 @@ def test_a_covered_batch_past_its_budget_fails_only_its_own_units(
     given = Spy[FrozenList[str]]()
 
     def mutated(
-        _: Context, *, definitions: OrderedSequence[Definition]
+        _: Context,
+        *,
+        definitions: OrderedSequence[Definition],
     ) -> Verdict:
         scopes = FrozenList(each.scope for each in definitions)
         given.record(scopes)
@@ -2114,7 +2127,8 @@ class LibrarianReply(Enum):
 
 @pytest.mark.parametrize("reply", FrozenList(LibrarianReply))
 def test_a_unit_without_a_key_reports_the_cause(
-    *, reply: LibrarianReply
+    *,
+    reply: LibrarianReply,
 ) -> None:
     unknown = UnknownName(
         name=Named(
@@ -2203,7 +2217,9 @@ def test_a_failed_mutation_replan_clears_initial_units(work: Path) -> None:
     given = Spy[FrozenList[str]]()
 
     def measure(
-        _: Context, *, definitions: OrderedSequence[Definition]
+        _: Context,
+        *,
+        definitions: OrderedSequence[Definition],
     ) -> Verdict:
         given.record(FrozenList(each.scope for each in definitions))
         return Verdict(status=Passed())
@@ -2452,7 +2468,9 @@ def test_one_execution_span_carries_all_keys_in_a_test_batch(
 
 
 def split_on_timeout(
-    _: Context, *, definitions: OrderedSequence[Definition]
+    _: Context,
+    *,
+    definitions: OrderedSequence[Definition],
 ) -> Verdict:
     match definitions:
         case [_, _, *_]:

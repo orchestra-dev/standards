@@ -1,11 +1,1 @@
-{
-  "outputs": {
-    "ruff.json": {
-      "status": 1,
-      "text": "[\n  {\n    \"cell\": null,\n    \"code\": \"TID251\",\n    \"end_location\": {\n      \"column\": 33,\n      \"row\": 1\n    },\n    \"filename\": \"/project/src/tally/core.py\",\n    \"fix\": null,\n    \"location\": {\n      \"column\": 20,\n      \"row\": 1\n    },\n    \"message\": \"`typing.no_type_check` is banned: type the code: remove the checker escape\",\n    \"name\": \"banned-api\",\n    \"noqa_row\": 1,\n    \"severity\": \"error\",\n    \"url\": \"https://docs.astral.sh/ruff/rules/banned-api\"\n  }\n]"
-    }
-  },
-  "tools": {
-    "RUFF": "0.17.6"
-  }
-}
+{"tools":{"RUFF":"0.17.6"},"outputs":{"ruff.json":{"text":"[{\"code\":\"TID251\",\"name\":\"banned-api\",\"message\":\"`typing.no_type_check` is banned: type the code: remove the checker escape\",\"filename\":\"/project/src/tally/core.py\",\"location\":{\"row\":1,\"column\":20},\"cell\":null,\"end_location\":{\"column\":33,\"row\":1},\"fix\":null,\"noqa_row\":1,\"severity\":\"error\",\"url\":\"https://docs.astral.sh/ruff/rules/banned-api\"}]","status":1}}}

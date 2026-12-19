@@ -71,7 +71,10 @@ METHOD_HOOKS: Final = FrozenOrderedSet((
 
 
 def qualified(
-    found: OrderedSequence[Item], *, line: int, name: str
+    found: OrderedSequence[Item],
+    *,
+    line: int,
+    name: str,
 ) -> ItemName:
     def start_line(item: Item) -> int:
         return item.span.start.line
@@ -102,7 +105,9 @@ class Finding:
 
 
 def finding_of(
-    line: str, *, texts: OrderedMapping[PurePosixPath, str]
+    line: str,
+    *,
+    texts: OrderedMapping[PurePosixPath, str],
 ) -> Finding:
     file, _, rest = line.partition(":")
     number, _, message = rest.partition(":")
@@ -164,7 +169,9 @@ def pytest_hook(finding: Finding, *, segments: OrderedSequence[str]) -> bool:
 
 
 def collected_by_pytest(
-    finding: Finding, *, segments: OrderedSequence[str]
+    finding: Finding,
+    *,
+    segments: OrderedSequence[str],
 ) -> bool:
     *owners, name = segments
     in_classes = all(owner.startswith("Test") for owner in owners)
@@ -283,7 +290,9 @@ def vulture_findings(
 
 
 def broad_entry(
-    entry: ExceptionEntry, *, checked: OrderedSequence[PurePosixPath]
+    entry: ExceptionEntry,
+    *,
+    checked: OrderedSequence[PurePosixPath],
 ) -> bool:
     return (
         entry.rule == UNUSED

@@ -1,6 +1,13 @@
 id: no-try-except
 valid:
   - |
+    from std.result import catching
+
+
+    @catching(ValueError)
+    def quantity(text: str) -> int:
+        return int(text)
+  - |
     @catching(OSError)
     def read(path: Path) -> str:
         return path.read_text()

@@ -117,7 +117,10 @@ def vitest(files: Iterable[VitestFile], *, root: PurePath) -> Iterator[Finding]:
 
 
 def survivor(
-    path: PurePosixPath, *, mutant: StrykerMutant, fate: str
+    path: PurePosixPath,
+    *,
+    mutant: StrykerMutant,
+    fate: str,
 ) -> Finding:
     replacement = first_line(mutant.replacement)
     return Finding(

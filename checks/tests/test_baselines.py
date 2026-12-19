@@ -403,7 +403,8 @@ def test_verify_does_not_read_the_worktree_as_the_candidate(
 
 
 def test_verify_enforces_an_increasing_baseline(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
 ) -> None:
     root = repository(tmp_path)
     _ = commit(
@@ -421,7 +422,8 @@ def test_verify_enforces_an_increasing_baseline(
 
 
 def test_verify_rejects_a_malformed_event(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
 ) -> None:
     root = repository(tmp_path)
     head = commit(
@@ -441,7 +443,8 @@ def test_verify_rejects_a_malformed_event(
 
 
 def test_verify_rejects_a_worktree_symlink_with_matching_contents(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
 ) -> None:
     root = repository(tmp_path)
     contents = PASSAGE.format(36)

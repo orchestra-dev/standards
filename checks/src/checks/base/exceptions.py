@@ -382,7 +382,9 @@ class UnreadAllowance: ...
 
 
 def baseline_allowance_problem(
-    table: ExceptionTable, *, entry: ExceptionEntry
+    table: ExceptionTable,
+    *,
+    entry: ExceptionEntry,
 ) -> str:
     if entry.rule != BASELINE:
         return (

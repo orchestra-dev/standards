@@ -1,15 +1,1 @@
-{
-  "outputs": {
-    "ast-grep-0.jsonl": {
-      "status": 1,
-      "text": "{\"text\":\"beforeEach(() => {\\n\\t\\texpect.hasAssertions();\\n\\t})\",\"range\":{\"byteOffset\":{\"start\":97,\"end\":145},\"start\":{\"line\":3,\"column\":1},\"end\":{\"line\":5,\"column\":3}},\"file\":\"packages/core/src/words.test.ts\",\"lines\":\"\\tbeforeEach(() => {\\n\\t\\texpect.hasAssertions();\\n\\t});\",\"charCount\":{\"leading\":1,\"trailing\":1},\"language\":\"TypeScript\",\"metaVariables\":{\"single\":{},\"multi\":{\"secondary\":[{\"text\":\"beforeEach\",\"range\":{\"byteOffset\":{\"start\":97,\"end\":107},\"start\":{\"line\":3,\"column\":1},\"end\":{\"line\":3,\"column\":11}}}]},\"transformed\":{}},\"ruleId\":\"setup-from-helpers\",\"severity\":\"error\",\"note\":\"call the shared setup from the test as a helper function; build an expensive result that no test mutates once, in a module-level constant or a cached helper\",\"message\":\"`beforeAll`, `beforeEach`, `afterAll` and `afterEach` run a test's setup out of sight of the test that depends on it\",\"labels\":[{\"text\":\"beforeEach(() => {\\n\\t\\texpect.hasAssertions();\\n\\t})\",\"range\":{\"byteOffset\":{\"start\":97,\"end\":145},\"start\":{\"line\":3,\"column\":1},\"end\":{\"line\":5,\"column\":3}},\"style\":\"primary\"},{\"text\":\"beforeEach\",\"range\":{\"byteOffset\":{\"start\":97,\"end\":107},\"start\":{\"line\":3,\"column\":1},\"end\":{\"line\":3,\"column\":11}},\"style\":\"secondary\"}]}\n"
-    },
-    "ast-grep-1.jsonl": {
-      "status": 0,
-      "text": ""
-    }
-  },
-  "tools": {
-    "AST_GREP": "0.42.1"
-  }
-}
+{"tools":{"AST_GREP":"0.42.1"},"outputs":{"ast-grep-0.jsonl":{"text":"{\"charCount\":{\"leading\":1,\"trailing\":1},\"file\":\"packages/core/src/words.test.ts\",\"labels\":[{\"range\":{\"byteOffset\":{\"end\":145,\"start\":97},\"end\":{\"column\":3,\"line\":5},\"start\":{\"column\":1,\"line\":3}},\"style\":\"primary\",\"text\":\"beforeEach(() => {\\n\\t\\texpect.hasAssertions();\\n\\t})\"},{\"range\":{\"byteOffset\":{\"end\":107,\"start\":97},\"end\":{\"column\":11,\"line\":3},\"start\":{\"column\":1,\"line\":3}},\"style\":\"secondary\",\"text\":\"beforeEach\"}],\"language\":\"TypeScript\",\"lines\":\"\\tbeforeEach(() => {\\n\\t\\texpect.hasAssertions();\\n\\t});\",\"message\":\"`beforeAll`, `beforeEach`, `afterAll` and `afterEach` run a test's setup out of sight of the test that depends on it\",\"metaVariables\":{\"multi\":{\"secondary\":[{\"range\":{\"byteOffset\":{\"end\":107,\"start\":97},\"end\":{\"column\":11,\"line\":3},\"start\":{\"column\":1,\"line\":3}},\"text\":\"beforeEach\"}]},\"single\":{},\"transformed\":{}},\"metadata\":{\"topic\":\"tests\"},\"note\":\"call the shared setup from the test as a helper function; build an expensive result that no test mutates once, in a module-level constant or a cached helper\",\"range\":{\"byteOffset\":{\"end\":145,\"start\":97},\"end\":{\"column\":3,\"line\":5},\"start\":{\"column\":1,\"line\":3}},\"ruleId\":\"setup-from-helpers\",\"severity\":\"error\",\"text\":\"beforeEach(() => {\\n\\t\\texpect.hasAssertions();\\n\\t})\"}\n","status":1}}}

@@ -207,7 +207,10 @@ def terms(tokens: Iterable[Token]) -> Iterator[Term]:
 
 
 def markdown_part(
-    token: Token, *, index: int, hidden: OrderedSet[int]
+    token: Token,
+    *,
+    index: int,
+    hidden: OrderedSet[int],
 ) -> str | None:
     match token.type:
         case "text" if index in hidden:
@@ -398,7 +401,10 @@ def findings(
 
 @catching(ParseError)
 def labels_of(
-    path: PurePosixPath, *, source: str, tokens: OrderedSequence[Token]
+    path: PurePosixPath,
+    *,
+    source: str,
+    tokens: OrderedSequence[Token],
 ) -> Iterable[Label]:
     return (
         markdown_labels(

@@ -1,6 +1,17 @@
 id: no-monkeypatch
 valid:
   - |
+    from std.collections import FrozenOrderedDict, OrderedMapping
+
+
+    def profile(environment: OrderedMapping[str, str]) -> str:
+        return environment.get("PROFILE", "default")
+
+
+    def test_profile_uses_the_supplied_environment() -> None:
+        settings = FrozenOrderedDict.of({"PROFILE": "local"})
+        assert profile(settings) == "local"
+  - |
     def test_reads(tmp_path):
         assert ran(context(tmp_path, faked(printed("ok")), PATH="/bin"))
   - |

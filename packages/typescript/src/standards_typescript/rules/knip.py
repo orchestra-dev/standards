@@ -152,7 +152,9 @@ def table_wanted(table: Wanted, *, records: Records) -> FrozenList[Wanted]:
 
 
 def wanted(
-    texts: OrderedMapping[PurePosixPath, str], *, records: Records
+    texts: OrderedMapping[PurePosixPath, str],
+    *,
+    records: Records,
 ) -> FrozenList[Wanted]:
     return config_wanted(texts, records=records) + FrozenList(
         sought(

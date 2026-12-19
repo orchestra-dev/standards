@@ -31,7 +31,9 @@ class ImportEnvironment(Enum):
 
 
 def import_linter(
-    pins: Pins, *, environment: ImportEnvironment
+    pins: Pins,
+    *,
+    environment: ImportEnvironment,
 ) -> FrozenList[str]:
     if environment is ImportEnvironment.LOCKED:
         return FrozenList((

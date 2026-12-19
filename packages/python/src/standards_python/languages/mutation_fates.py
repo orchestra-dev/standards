@@ -112,7 +112,10 @@ def execution_settings(snapshot: Snapshot) -> Iterator[tuple[str, str]]:
 
 @do
 def execution_stamp(
-    context: Context, *, artifacts: Path, excluded: Iterable[str]
+    context: Context,
+    *,
+    artifacts: Path,
+    excluded: Iterable[str],
 ) -> Steps[str, Malformed]:
     version = yield from readable(artifacts, path=MUTMUT_VERSION)
     settings = (
@@ -146,7 +149,8 @@ class ModuleChanges:
 @lru_cache(maxsize=REPORT_CACHE_SIZE)
 @do
 def decoded_changes(
-    path: PurePosixPath, text: str
+    path: PurePosixPath,
+    text: str,
 ) -> Steps[ModuleChanges, Malformed]:
     changes = yield from (
         json.decode(text) >> as_type[FrozenOrderedDict[str, MutationChange]]
@@ -166,7 +170,9 @@ def decode_failed(error: Malformed) -> MutationDecodeFailure:
 
 @do
 def module_changes(
-    project: Path, *, modules: Iterable[PurePosixPath]
+    project: Path,
+    *,
+    modules: Iterable[PurePosixPath],
 ) -> Steps[
     FrozenOrderedDict[PurePosixPath, FrozenOrderedDict[str, MutationChange]],
     Malformed | MutationDecodeFailure,
@@ -256,7 +262,9 @@ def function_name(key: str) -> str:
 
 
 def effective_mutants(
-    identified: Iterable[str], *, effective: EffectiveCoverage | None
+    identified: Iterable[str],
+    *,
+    effective: EffectiveCoverage | None,
 ) -> EffectiveCoverage | None:
     return (
         FrozenOrderedDict(
@@ -523,7 +531,9 @@ class MutantFilterCounts:
 
 @effect
 async def generated_source(
-    source: Path, *, project: Path
+    source: Path,
+    *,
+    project: Path,
 ) -> Result[PurePosixPath | None, Never]:
     if value(await regular(source)):
         return Ok(PurePosixPath(source.relative_to(project)))

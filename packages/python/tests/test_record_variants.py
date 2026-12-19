@@ -123,7 +123,8 @@ def settled(kind, name, scoped, decision):
     )),
 )
 def test_branch_syntax_and_keyword_order_do_not_hide_the_same_payload(
-    tmp_path: Path, branch: str
+    tmp_path: Path,
+    branch: str,
 ) -> None:
     (finding,) = reported(
         tmp_path,
@@ -144,7 +145,8 @@ def test_branch_syntax_and_keyword_order_do_not_hide_the_same_payload(
     )),
 )
 def test_the_same_call_can_build_variants_with_distinct_contracts(
-    tmp_path: Path, changed: str
+    tmp_path: Path,
+    changed: str,
 ) -> None:
     before, _, _ = RECORDS.rpartition("    scope: str")
     assert not reported(tmp_path, records=before + changed, consumer=CHOICE)
@@ -167,7 +169,9 @@ def test_the_same_call_can_build_variants_with_distinct_contracts(
     )),
 )
 def test_only_resolved_choices_with_the_same_bindings_are_reported(
-    tmp_path: Path, original: str, replacement: str
+    tmp_path: Path,
+    original: str,
+    replacement: str,
 ) -> None:
     assert not reported(
         tmp_path,

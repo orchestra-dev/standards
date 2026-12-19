@@ -1,6 +1,12 @@
 id: verbose-dict-key-access
 valid:
   - |
+    from std.collections import OrderedMapping
+
+
+    def title(row: OrderedMapping[str, str]) -> str | None:
+        return row.get("name")
+  - |
     def f(d):
         return d.get("name")
 invalid:

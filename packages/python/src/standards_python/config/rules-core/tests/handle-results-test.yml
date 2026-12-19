@@ -1,6 +1,20 @@
 id: handle-results
 valid:
   - |
+    from typing import assert_never
+
+    from std.result import Err, Ok, Result
+
+
+    def described(found: Result[int, str]) -> str:
+        match found:
+            case Err(problem):
+                return problem
+            case Ok(count):
+                return f"{count} items"
+            case _:
+                assert_never(found)
+  - |
     def compute():
         return compute()
   - |

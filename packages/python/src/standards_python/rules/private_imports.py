@@ -170,7 +170,9 @@ def private_prefixes(module: ModuleName) -> Iterator[str]:
 
 
 def import_targets(
-    path: PurePosixPath, *, text: str
+    path: PurePosixPath,
+    *,
+    text: str,
 ) -> Iterator[tuple[int, str]]:
     match parsed_module(text):
         case Ok(tree):

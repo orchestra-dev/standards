@@ -1,6 +1,19 @@
 id: repetitive-list-append-elif
 valid:
   - |
+    from collections.abc import Iterable
+    from typing import Final
+
+    from std.collections import FrozenList, FrozenOrderedDict, OrderedSequence
+
+    LABELS: Final = FrozenOrderedDict.of({1: "open", 2: "closed"})
+
+
+    def labels(codes: Iterable[int]) -> OrderedSequence[str]:
+        return FrozenList(
+            label for code in codes if (label := LABELS.get(code)) is not None
+        )
+  - |
     LABELS = FrozenOrderedDict.of({1: "one", 2: "two", 3: "three"})
 
     def f(codes):

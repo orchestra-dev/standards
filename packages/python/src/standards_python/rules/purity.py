@@ -292,7 +292,9 @@ def effect_paths(
 
 
 def in_shell(
-    path: PurePosixPath, *, cores: OrderedSequence[ModuleName]
+    path: PurePosixPath,
+    *,
+    cores: OrderedSequence[ModuleName],
 ) -> bool:
     return bool(cores) and not within(source(path).module, roots=cores)
 
@@ -392,7 +394,10 @@ def path_used_as_type(tree: Module, statement: stmt) -> bool:
 
 
 def allowed_import(
-    found: ImportStatement, *, tree: Module, pure: OrderedSequence[ModuleName]
+    found: ImportStatement,
+    *,
+    tree: Module,
+    pure: OrderedSequence[ModuleName],
 ) -> bool:
     return pure_import(
         found.module, members=found.members, pure=pure
@@ -449,7 +454,9 @@ def coverage(
 
 
 def imported_by(
-    entry: ModuleName, *, trees: OrderedMapping[PurePosixPath, Module]
+    entry: ModuleName,
+    *,
+    trees: OrderedMapping[PurePosixPath, Module],
 ) -> bool:
     return any(
         pure_import(
@@ -631,7 +638,10 @@ def returns_effect(annotation: expr | None, *, bindings: Bindings) -> bool:
 
 
 def resolved_ports(
-    annotation: expr | None, *, bindings: Bindings, qualified: OrderedSet[str]
+    annotation: expr | None,
+    *,
+    bindings: Bindings,
+    qualified: OrderedSet[str],
 ) -> Iterator[str]:
     if annotation is None:
         return
@@ -684,7 +694,10 @@ def blocked_inputs(
 
 
 def step_inputs(
-    node: stmt, *, bindings: Bindings, ports: CorePorts
+    node: stmt,
+    *,
+    bindings: Bindings,
+    ports: CorePorts,
 ) -> OrderedSet[expr]:
     match node:
         case FunctionDef() if returns_effect(node.returns, bindings=bindings):

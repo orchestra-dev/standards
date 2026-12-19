@@ -358,7 +358,8 @@ def test_python_has_no_flaky_rule() -> None:
 
 
 def drift_excepted(
-    rule: str, texts: OrderedMapping[str, str]
+    rule: str,
+    texts: OrderedMapping[str, str],
 ) -> FrozenList[str]:
     excepted = FrozenOrderedDict.of({
         "exceptions.toml": entry("**", rule=rule),

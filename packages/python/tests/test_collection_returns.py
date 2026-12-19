@@ -250,7 +250,9 @@ PREFIX: Final = (
     )),
 )
 def test_collection_return_contract(
-    tmp_path: Path, text: str, expected: str
+    tmp_path: Path,
+    text: str,
+    expected: str,
 ) -> None:
     def indexed(tree: Module, path: PurePosixPath) -> SymbolKinds:
         return symbol_kinds(tree, file=tmp_path / path, root=tmp_path)

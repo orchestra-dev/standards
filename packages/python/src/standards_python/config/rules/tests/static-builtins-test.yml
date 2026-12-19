@@ -1,6 +1,9 @@
 id: static-builtins
 valid:
   - |
+    def perimeter(width: int, height: int) -> int:
+        return (width + height) * 2
+  - |
     def build(compile):
         return compile()
   - |

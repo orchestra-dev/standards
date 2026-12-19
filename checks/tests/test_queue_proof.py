@@ -157,7 +157,9 @@ def queued(
 
 
 def checked_both_ways(
-    supplied: Shell, *, capsys: pytest.CaptureFixture[str]
+    supplied: Shell,
+    *,
+    capsys: pytest.CaptureFixture[str],
 ) -> str:
     _ = capsys.readouterr()
     ordinary = commanded(supplied, given=("verify",))
@@ -168,7 +170,9 @@ def checked_both_ways(
 
 @pytest.mark.parametrize("fixture", FrozenList(("initial", "changed")))
 def test_queue_reuses_only_matching_declared_inputs(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str], fixture: str
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    fixture: str,
 ) -> None:
     fresh, head = queued(tmp_path)
     assert git_at(fresh, "rev-parse", "HEAD^2") == head
@@ -207,7 +211,8 @@ def test_publication_checks_note_contents_after_a_merge_of_identical_runs(
 
 
 def test_queue_reuses_a_proof_without_test_inputs(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
 ) -> None:
     fresh, _ = queued(tmp_path, parts=PART)
     supplied = queue_event(verify_at(fresh, scope="merge/17"))
@@ -215,7 +220,8 @@ def test_queue_reuses_a_proof_without_test_inputs(
 
 
 def test_queue_rechecks_a_file_only_test_input(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
 ) -> None:
     fixture = tmp_path / "fixture.txt"
     _ = fixture.write_text("initial", encoding="utf-8")
@@ -234,7 +240,8 @@ def test_queue_rechecks_a_file_only_test_input(
 
 
 def test_queue_rechecks_exception_counts_against_its_first_parent(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
 ) -> None:
     fresh, _ = queued(tmp_path, scenario=QueueCase.RAISED_COUNTS)
     _ = capsys.readouterr()
@@ -249,7 +256,8 @@ def test_queue_rechecks_exception_counts_against_its_first_parent(
 
 
 def test_queue_falls_back_when_origin_retires_the_source_snapshot(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
 ) -> None:
     fresh, _ = queued(tmp_path)
     _ = git_at(fresh, "push", "origin", f":{PR}")
@@ -260,7 +268,8 @@ def test_queue_falls_back_when_origin_retires_the_source_snapshot(
 
 
 def test_queue_falls_back_for_a_different_tree(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
 ) -> None:
     fresh, head = queued(tmp_path)
     _ = (fresh / "subject").write_text("queue-only change", encoding="utf-8")
@@ -273,7 +282,8 @@ def test_queue_falls_back_for_a_different_tree(
 
 
 def test_unproven_checks_cannot_publish_a_queue_proof(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
 ) -> None:
     fresh, head = queued(tmp_path, scenario=QueueCase.UNPROVEN)
     _ = git_at(fresh, "switch", "--detach", head)
@@ -338,7 +348,8 @@ def delta_fixture(project: Path, *, status: int) -> Shell:
 
 @pytest.mark.parametrize("status", FrozenList((0, 1)))
 def test_queue_runs_only_the_units_with_changed_keys(
-    tmp_path: Path, status: int
+    tmp_path: Path,
+    status: int,
 ) -> None:
     fresh, _ = queued(tmp_path, scenario=QueueCase.UNPROVEN)
     _ = git_at(fresh, "push", "origin", f":{MAIN}", f":{PR}")

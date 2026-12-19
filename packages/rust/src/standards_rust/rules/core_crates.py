@@ -177,7 +177,9 @@ def pointer_of(message: Diagnostic) -> str:
 
 
 def sourceless_at_target_root(
-    where: Finding, *, target_root: PurePosixPath
+    where: Finding,
+    *,
+    target_root: PurePosixPath,
 ) -> Finding:
     return (
         where

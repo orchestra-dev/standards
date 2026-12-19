@@ -1,6 +1,9 @@
 id: tail-predicate-chain
 valid:
   - |
+    def same_positive(left: int, right: int) -> bool:
+        return left > 0 and right > 0 and left == right
+  - |
     def f(a, b):
         if not a:
             return False

@@ -125,7 +125,8 @@ def test_regex_annotation_of_nothing() -> None:
     )),
 )
 def test_bound_targets(
-    text: str, expected: OrderedSequence[tuple[str, str]]
+    text: str,
+    expected: OrderedSequence[tuple[str, str]],
 ) -> None:
     assert (
         FrozenList(bound_targets(expression(text), value="value")) == expected
@@ -171,7 +172,8 @@ def test_imported_module(text: str, expected: tuple[str, str]) -> None:
     )),
 )
 def test_assignments(
-    text: str, expected: OrderedSequence[tuple[str, str]]
+    text: str,
+    expected: OrderedSequence[tuple[str, str]],
 ) -> None:
     assert bound(text) == expected
 

@@ -1,6 +1,9 @@
 id: double-conversion-int-float
 valid:
   - |
+    def quantity(text: str) -> int:
+        return int(text)
+  - |
     n = int(x)
 invalid:
   - |

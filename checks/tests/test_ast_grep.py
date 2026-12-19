@@ -203,7 +203,10 @@ def test_a_match_reads_its_place_rule_and_file_count() -> None:
 
 
 def at(
-    path: PurePosixPath, line: int, column: int, rule: str = RULE
+    path: PurePosixPath,
+    line: int,
+    column: int,
+    rule: str = RULE,
 ) -> ast_grep.Match:
     return ast_grep.Match(
         path=path,

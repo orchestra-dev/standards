@@ -256,7 +256,9 @@ OPTION_MATCH_ADVICE: Final = ("option_if_let_else", "map_unwrap_or")
 
 
 def match_advice(
-    project: CargoLints, *, standard: CargoLints
+    project: CargoLints,
+    *,
+    standard: CargoLints,
 ) -> Result[FrozenList[str], Malformed]:
     if conflicting := FrozenList(
         name

@@ -52,7 +52,7 @@ def output(case: Case, name: str) -> Recorded:
 
 def text(case: Case, name: str) -> str:
     found = case.recorded.get(name)
-    return found.output if found else ""
+    return found.text if found else ""
 
 
 def audit(case: Case, report: str, scope: str) -> Audit:
@@ -77,7 +77,7 @@ def lint_audit(case: Case, project: Project) -> Result[Outcome, Malformed]:
         )
         if imported
         else None,
-        untyped_rules=payloads.decode_lint_rules(rules.output)
+        untyped_rules=payloads.decode_lint_rules(rules.text)
         >> FrozenList[LintRule]
         if rules
         else None,
@@ -93,7 +93,7 @@ def joined(
 
 def linted(case: Case, project: Project) -> Result[Outcome, Malformed]:
     reports = FrozenList(
-        texts.oxlint(found.output, found.status)
+        texts.oxlint(found.text, found.status)
         for name in ("oxlint.json", "oxlint-imports.json")
         if (found := case.recorded.get(name)) is not None
     )
@@ -102,7 +102,7 @@ def linted(case: Case, project: Project) -> Result[Outcome, Malformed]:
 
 def unused(case: Case, _: Project) -> Result[Outcome, Malformed]:
     found = output(case, "knip.json")
-    return texts.knip(found.output, found.status)
+    return texts.knip(found.text, found.status)
 
 
 def knip_audit(case: Case, project: Project) -> Result[Outcome, Malformed]:
@@ -125,7 +125,7 @@ def unused_tests(case: Case, project: Project) -> Result[Outcome, Malformed]:
         >> as_type[list[knip.KnipHint]]
     )
     return joined((
-        texts.knip(found.output, found.status),
+        texts.knip(found.text, found.status),
         knip.stale(hints, exceptions=excepted(project)),
         knip_audit(case, project),
     ))
@@ -133,7 +133,7 @@ def unused_tests(case: Case, project: Project) -> Result[Outcome, Malformed]:
 
 def scanned(case: Case, project: Project) -> Result[Outcome, Malformed]:
     report = "".join(
-        found.output
+        found.text
         for name in SCANS
         if (found := case.recorded.get(name)) is not None
     )
@@ -146,7 +146,7 @@ def scanned(case: Case, project: Project) -> Result[Outcome, Malformed]:
 
 def formatted(case: Case, _: Project) -> Result[Outcome, Malformed]:
     found = output(case, "oxfmt.txt")
-    lines = FrozenList(found.output.splitlines())
+    lines = FrozenList(found.text.splitlines())
     findings = FrozenList(
         tool_output.unformatted(
             PurePosixPath(normalized(line)) for line in lines if line
@@ -157,13 +157,15 @@ def formatted(case: Case, _: Project) -> Result[Outcome, Malformed]:
 
 def typed(case: Case, _: Project) -> Result[Outcome, Malformed]:
     found = output(case, "effect-tsgo.txt")
-    lines = FrozenList(found.output.splitlines())
+    lines = FrozenList(found.text.splitlines())
     findings = FrozenList(tool_output.compiled(lines))
     return Ok(Outcome(lines=lines, status=found.status, findings=findings))
 
 
 def shared_text(
-    case: Case, project: Project, path: PurePosixPath
+    case: Case,
+    project: Project,
+    path: PurePosixPath,
 ) -> Result[str | None, Malformed]:
     written = path.as_posix()
     if written in RESOLVED.values():
@@ -198,7 +200,7 @@ def rejected(case: Case, project: Project) -> Outcome | None:
     if failed is None and all(printed):
         return None
     found = validated(case, project)
-    shown = FrozenList(failed.output.splitlines()) if failed else FrozenList()
+    shown = FrozenList(failed.text.splitlines()) if failed else FrozenList()
     return Outcome(lines=shown + found.lines, status=1, findings=found.findings)
 
 

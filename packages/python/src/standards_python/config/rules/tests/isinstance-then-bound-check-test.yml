@@ -1,6 +1,18 @@
 id: isinstance-then-bound-check
 valid:
   - |
+    from typing import NewType
+
+    from std.result import Err, Ok, Result
+
+    Count = NewType("Count", int)
+
+
+    def count(value: int) -> Result[Count, ValueError]:
+        if value < 0:
+            return Err(ValueError())
+        return Ok(Count(value))
+  - |
     def f(x):
         if not isinstance(x, int):
             raise TypeError

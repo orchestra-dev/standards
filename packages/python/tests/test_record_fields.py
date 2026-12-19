@@ -60,7 +60,9 @@ def diagnoses(
     )),
 )
 def test_record_fields_identify_the_first_non_value_type(
-    tmp_path: Path, annotation: str, invalid: str
+    tmp_path: Path,
+    annotation: str,
+    invalid: str,
 ) -> None:
     text = (
         f"{IMPORTS}\n@row\nclass Row:\n    value: {annotation}\n"

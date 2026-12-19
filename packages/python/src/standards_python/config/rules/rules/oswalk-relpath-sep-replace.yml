@@ -1,8 +1,8 @@
 id: oswalk-relpath-sep-replace
 language: python
 severity: error
-message: "`os.walk` + `os.path.relpath` + `.replace(os.sep, '/')` - use `Path(root).rglob('*')` and `.relative_to(root).as_posix()`"
-note: "walk with `Path(root).rglob(\"*\")` and name each path with `path.relative_to(root).as_posix()`"
+message: "this loop reconstructs a relative path by replacing platform separators"
+note: "pass the paths from the shell to the formatter and use `entry.relative_to(root).as_posix()` for each name"
 metadata:
   category: banned
   topic: text

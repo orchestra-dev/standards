@@ -1,6 +1,11 @@
 id: redundant-bool-in-condition
 valid:
   - |
+    def joined(first: str, last: str) -> str:
+        if first and last:
+            return f"{first} {last}"
+        return first or last
+  - |
     if a and b:
         f()
 invalid:

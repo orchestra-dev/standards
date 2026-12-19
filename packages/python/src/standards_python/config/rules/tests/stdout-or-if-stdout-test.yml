@@ -1,6 +1,9 @@
 id: stdout-or-if-stdout
 valid:
   - |
+    def output(stdout: str | None) -> str:
+        return stdout or ""
+  - |
     out = stdout or ""
 invalid:
   - |

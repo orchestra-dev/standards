@@ -1,6 +1,13 @@
 id: if-pass-else-action
 valid:
   - |
+    from collections.abc import Callable
+
+
+    def start_if_idle(pending: int, start: Callable[[], None]) -> None:
+        if not pending:
+            start()
+  - |
     def f(x):
         if not x:
             g()
