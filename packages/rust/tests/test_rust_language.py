@@ -19,6 +19,7 @@ from checks.base.values import (
     Skipped,
     Verdict,
 )
+from checks.languages.shared import scanned
 from checks.plan.declaration import (
     Command,
     Context,
@@ -64,6 +65,7 @@ from standards_rust.languages.rust import (
     cored,
     layers,
     lints,
+    rule_scans,
 )
 from standards_rust.rules.config import BANS
 from standards_rust.rules.layering import UNLISTED
@@ -1581,7 +1583,7 @@ def test_mutation_runs_cargo_mutants(release: Cargo) -> None:
         " --profile test --test-tool nextest --jobs 1"
     )
     assert Path(output).parent == caught.context().logs
-    assert FrozenList(caught.proptests()) == (("32", "1", "cc", "1"),)
+    assert FrozenList(caught.proptests()) == (("1024", "1", "cc", "1"),)
     missed_run = replace(caught, outcomes=outcomes("MissedMutant"), mutation=2)
     assert missed_run.ran("mutation") == Verdict(
         status=Passed(),
@@ -2205,7 +2207,9 @@ def test_rules_fails_naming_an_end_to_end_suite_that_is_no_file(
         }),
     )
     track(cargo.root / "checks.toml")
-    assert cargo.ran("rules") == Verdict(status=Failed())
+    assert scanned(
+        cargo.context(), scans=rule_scans, selected=FrozenList()
+    ) == Verdict(status=Failed())
     assert cargo.log("rules").startswith("checks.toml: e2e 1 names no test")
     assert FrozenList(cargo.called("uvx")) == ()
 
@@ -2246,4 +2250,8 @@ def test_rules_fails_naming_a_manifest_it_cannot_read(cargo: Cargo) -> None:
 
 
 def test_rules_fails_when_ast_grep_errs(cargo: Cargo) -> None:
-    assert replace(cargo, probe=6).ran("rules") == Verdict(status=Failed())
+    broken = replace(cargo, probe=6)
+    assert scanned(
+        broken.context(), scans=rule_scans, selected=FrozenList()
+    ) == Verdict(status=Failed())
+    assert FrozenList(broken.called("uvx"))

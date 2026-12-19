@@ -6,7 +6,7 @@ lazy from collections.abc import Iterable
 
 from checks.base.ast_grep import Match
 from checks.base.items import item_at
-from checks.base.values import Passed, Verdict
+from checks.base.values import Failed, Reason, Verdict, reason_of
 from checks.languages.judging import checkers_of, readable_texts, undecoded
 from checks.languages.shared import ScanPolicy, scanned, written_in
 from checks.plan.declaration import (
@@ -161,6 +161,19 @@ def applicable(project: Path) -> bool:
     return resolved.is_file(project / "Cargo.toml")
 
 
+def incomplete(syntax: Verdict, *, evidence: Verdict) -> Verdict:
+    compiler = reason_of(evidence.status) or Reason(
+        text="the compiler provided no resolved analysis"
+    )
+    if (scan := reason_of(syntax.status)) is None:
+        return replace(syntax, status=Failed(reason=compiler))
+    combined = Reason(
+        text=f"{compiler.text}\n{scan.text}",
+        fix="\n".join(fix for fix in (compiler.fix, scan.fix) if fix) or None,
+    )
+    return replace(syntax, status=Failed(reason=combined))
+
+
 def enforced(context: Context, *, scans: Scans) -> Verdict:
     match readable_texts(
         context.project, paths=written_in(context, language="rust")
@@ -201,11 +214,7 @@ def enforced(context: Context, *, scans: Scans) -> Verdict:
         selected=FrozenList(),
         policy=ScanPolicy(allowed=allowed_macro),
     )
-    return (
-        replace(syntax, status=evidence.status)
-        if isinstance(syntax.status, Passed)
-        else syntax
-    )
+    return incomplete(syntax, evidence=evidence)
 
 
 def with_analysis(check: Check, *, context: Context, scans: Scans) -> Check:

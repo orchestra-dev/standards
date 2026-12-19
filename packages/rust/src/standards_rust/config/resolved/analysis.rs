@@ -191,6 +191,47 @@ pub struct Call<'tcx> {
 }
 
 impl<'tcx> Call<'tcx> {
+    pub fn resolved(checked: &TypeckResults<'tcx>, expr: &'tcx Expr<'tcx>) -> Option<Call<'tcx>> {
+        match expr.kind {
+            ExprKind::Call(callee, args) => {
+                let ty::FnDef(def, _) = checked.expr_ty(callee).kind() else {
+                    return None;
+                };
+                Some(Call {
+                    def: *def,
+                    receiver: None,
+                    args,
+                })
+            }
+            ExprKind::MethodCall(_, receiver, args, _) => {
+                let def = checked.type_dependent_def_id(expr.hir_id)?;
+                Some(Call {
+                    def,
+                    receiver: Some(receiver),
+                    args,
+                })
+            }
+            _ => None,
+        }
+    }
+
+    pub fn inherent(&self, tcx: TyCtxt<'tcx>, family: Symbol, name: Symbol) -> bool {
+        let Some(implementation) = tcx.impl_of_assoc(self.def) else {
+            return false;
+        };
+        let ty::Adt(owner, _) = tcx
+            .type_of(implementation)
+            .instantiate_identity()
+            .skip_norm_wip()
+            .kind()
+        else {
+            return false;
+        };
+        tcx.impl_opt_trait_ref(implementation).is_none()
+            && tcx.is_diagnostic_item(family, owner.did())
+            && tcx.item_name(self.def) == name
+    }
+
     pub fn first(&self) -> Option<&'tcx Expr<'tcx>> {
         self.receiver.or_else(|| self.args.first())
     }
@@ -222,45 +263,7 @@ impl<'tcx> Body<'_, 'tcx> {
     }
 
     pub fn call(&self, expr: &'tcx Expr<'tcx>) -> Option<Call<'tcx>> {
-        match expr.kind {
-            ExprKind::Call(callee, args) => {
-                let ty::FnDef(def, _) = self.ty(callee).kind() else {
-                    return None;
-                };
-                Some(Call {
-                    def: *def,
-                    receiver: None,
-                    args,
-                })
-            }
-            ExprKind::MethodCall(_, receiver, args, _) => {
-                let def = self.checked.type_dependent_def_id(expr.hir_id)?;
-                Some(Call {
-                    def,
-                    receiver: Some(receiver),
-                    args,
-                })
-            }
-            _ => None,
-        }
-    }
-
-    pub fn inherent(&self, call: &Call<'tcx>, family: Symbol, name: Symbol) -> bool {
-        let tcx = self.analysis.tcx;
-        let Some(implementation) = tcx.impl_of_assoc(call.def) else {
-            return false;
-        };
-        let ty::Adt(owner, _) = tcx
-            .type_of(implementation)
-            .instantiate_identity()
-            .skip_norm_wip()
-            .kind()
-        else {
-            return false;
-        };
-        tcx.impl_opt_trait_ref(implementation).is_none()
-            && tcx.is_diagnostic_item(family, owner.did())
-            && tcx.item_name(call.def) == name
+        Call::resolved(self.checked, expr)
     }
 }
 
