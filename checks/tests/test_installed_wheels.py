@@ -3,8 +3,6 @@ from typing import Final
 from zipfile import ZipFile
 lazy from collections.abc import Iterable
 
-from checks.runtime.installed_tools import PIN_FILES
-from checks.runtime.process import run
 from standards_testkit.helpers import STANDARDS
 from std.collections import (
     FrozenList,
@@ -12,6 +10,9 @@ from std.collections import (
     FrozenOrderedSet,
     OrderedSequence,
 )
+
+from checks.runtime.installed_tools import PIN_FILES
+from checks.runtime.process import run
 
 
 def verify_payload(
