@@ -176,11 +176,6 @@ class ExternalStandards: ...
 type StandardsSource = RepositoryStandards | ExternalStandards
 
 
-class Observations(Enum):
-    ALL = auto()
-    FINDINGS = auto()
-
-
 @final
 @stateful
 class Checking:
@@ -1412,11 +1407,19 @@ def observed(
     *,
     keys: Keys,
     part: Part,
-    observations: Observations,
 ) -> OrderedMapping[Keyed, Outcome]:
-    found = placed(ran, keys=keys, part=part)
-    if found is None or (observations is Observations.FINDINGS and not found):
-        return FrozenOrderedDict()
+    found: OrderedMapping[str, FrozenList[values.Finding]]
+    match ran.verdict.status:
+        case values.Passed() | values.Flaky():
+            found = FrozenOrderedDict()
+        case values.Failed():
+            if not (charges := placed(ran, keys=keys, part=part)):
+                return FrozenOrderedDict()
+            found = charges
+        case values.Skipped():
+            return FrozenOrderedDict()
+        case _:
+            assert_never(ran.verdict.status)
     return FrozenOrderedDict(
         (each, outcome)
         for each, outcome in settled(ran, part=part, found=found)

@@ -2027,26 +2027,40 @@ def charged_file(path: PurePosixPath) -> bool:
     return path in CHARGED
 
 
-def finding_once(
-    _: Context,
-    *,
-    selected: OrderedSequence[str],
-    finding: Finding,
-) -> Verdict:
-    assert not selected
-    return Verdict(status=Failed(), findings=FrozenList((finding,)))
+def per_file(finding: Finding, *, status: Passed | Failed) -> Check:
+    def lint(_: Context, *, selected: OrderedSequence[str]) -> Verdict:
+        assert not selected
+        return Verdict(status=status, findings=FrozenList((finding,)))
 
-
-def per_file(finding: Finding) -> Check:
     return Check(
         name="lint",
-        run=partial(finding_once, finding=finding),
+        run=lint,
         checkers=FrozenList(),
         units=Units(
             grain=PerFile(
                 files=Matching(wanted=charged_file),
             ),
         ),
+    )
+
+
+@pytest.mark.parametrize("path", FrozenList((None, PurePosixPath("a.py"))))
+def test_advice_on_a_passing_check_keeps_the_pass_for_every_file(
+    work: Path,
+    path: PurePosixPath | None,
+) -> None:
+    project = work / "project"
+    write(project / "a.py", text=LIB)
+    write(project / "b.py", text=LIB)
+    warning = Finding(rule="lint", message="advice", path=path)
+    checks = (per_file(warning, status=Passed()),)
+    ran = run_fake(work, fake=checks)
+    assert ran.status == 0
+    assert any(warning in line.findings for line in ran.of("lint"))
+    verified = run_fake(work, fake=checks, selection=Selection(mode="verify"))
+    assert FrozenList(verified.statuses()) == (
+        ("lint", "a.py", "recorded"),
+        ("lint", "b.py", "recorded"),
     )
 
 
@@ -2062,7 +2076,7 @@ def test_a_finding_fails_only_the_unit_of_the_file_that_holds_it(
         path=PurePosixPath("a.py"),
         line=1,
     )
-    found = run_fake(work, fake=(per_file(finding),))
+    found = run_fake(work, fake=(per_file(finding, status=Failed()),))
     assert FrozenList(found.statuses()) == (
         ("lint", "a.py", "failed"),
         ("lint", "b.py", "passed"),
@@ -2082,7 +2096,7 @@ def test_a_finding_without_a_path_fails_every_unit_and_says_why(
     write(project / "a.py", text=LIB)
     write(project / "b.py", text=LIB)
     finding = Finding(rule="lint", message="something is wrong")
-    found = run_fake(work, fake=(per_file(finding),))
+    found = run_fake(work, fake=(per_file(finding, status=Failed()),))
     assert FrozenList(found.statuses()) == (
         ("lint", "a.py", "failed"),
         ("lint", "b.py", "failed"),

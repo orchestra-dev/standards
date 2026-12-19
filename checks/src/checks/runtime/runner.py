@@ -78,7 +78,6 @@ from checks.plan.declaration import (
     program_path,
 )
 from checks.plan.results import (
-    PASSING,
     CheckResult,
     Judged,
     Kind,
@@ -126,7 +125,6 @@ from checks.runtime.units import (
     ExternalStandards,
     Growing,
     NoLibrarian,
-    Observations,
     Observing,
     Opened,
     RepositoryStandards,
@@ -805,11 +803,6 @@ def remembered(
             ),
             keys=fresh.keys,
             part=fresh.part,
-            observations=(
-                Observations.ALL
-                if status_name(declared_status(ran.verdict)) in PASSING
-                else Observations.FINDINGS
-            ),
         ),
         keys=fresh.keys,
         commit=resolved(top(repo), revision="HEAD") or "",

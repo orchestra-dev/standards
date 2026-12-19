@@ -13,7 +13,6 @@ from checks.runtime.units import (
     Checking,
     ExternalStandards,
     Growing,
-    Observations,
     Observing,
     Opened,
     keyed,
@@ -347,7 +346,6 @@ def test_a_finding_fails_only_its_rule_in_its_file(root: Path) -> None:
         ),
         keys=library.keys,
         part=library.part,
-        observations=Observations.FINDINGS,
     )
     assert FrozenList(
         (each.scope, isinstance(outcome, Passed))
