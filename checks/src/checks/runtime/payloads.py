@@ -17,10 +17,13 @@ from checks.base.ast_grep import (
     parse_match,
 )
 from checks.base.exceptions import (
+    ALLOWANCE,
     AstGrepRule,
+    BaselineAllowance,
     ExceptionsFile,
     ExceptionTable,
     RuleId,
+    UnreadAllowance,
     known_field,
     table_count,
     table_path,
@@ -65,6 +68,7 @@ class ExceptionFields(TypedDict, total=False, extra_items=toml.Value):
     binaries: Recoverable[FrozenList[str]]
     dependencies: Recoverable[FrozenList[str]]
     count: Recoverable[int]
+    allowance: Recoverable[BaselineAllowance]
 
 
 @with_config(strict=True)
@@ -91,6 +95,9 @@ def exception_table(fields: ExceptionFields) -> ExceptionTable:
         if "dependencies" in fields
         else None,
         count=table_count(fields.get("count")) if "count" in fields else None,
+        allowance=(fields.get(ALLOWANCE) or UnreadAllowance())
+        if ALLOWANCE in fields
+        else None,
         unknown=FrozenList(key for key in fields if not known_field(key)),
     )
 
