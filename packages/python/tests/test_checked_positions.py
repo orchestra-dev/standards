@@ -7,6 +7,7 @@ from std.collections import FrozenList
 
 from standards_python.languages.sourced import indexed
 from standards_python.rules.immutability import findings
+lazy from standards_python.rules.source import Finding
 
 CHECKED_POSITION: Final = """\
 from std.collections import FrozenList
@@ -20,41 +21,38 @@ def sample_at(samples: FrozenList[int], position: int) -> int:
 
 
 @pytest.mark.parametrize(
-    ("fragment", "reported"),
+    ("fragment", "count"),
     FrozenList((
-        ("return samples[position]", True),
-        ("return samples[-1]", True),
-        ("return samples[position : position + 1]", False),
-        ("sample, = samples[position : position + 1]\n    return sample", True),
+        ("return samples[position]", 1),
+        ("return samples[-1]", 1),
+        ("return samples[position : position + 1]", 0),
+        ("sample, = samples[position : position + 1]\n    return sample", 1),
         (
             "a, *between, b = samples[position : end + 1]\n    return a, b",
-            False,
+            0,
         ),
         (
             "[sample] = samples[position : 1 + position]\n    return sample",
-            True,
+            1,
         ),
-        ("sample, = samples[-2 : -2 + 1]\n    return sample", False),
-        ("sample, = samples[position : other + 1]\n    return sample", False),
+        ("sample, = samples[-2 : -2 + 1]\n    return sample", 0),
+        ("sample, = samples[position : other + 1]\n    return sample", 0),
         (
             "sample, = samples[position : position + 1 : 2]\n    return sample",
-            False,
+            0,
         ),
     )),
 )
-def test_exact_singleton_unpack_is_reported(
-    fragment: str, *, reported: bool
-) -> None:
+def test_exact_singleton_unpack_is_reported(fragment: str, count: int) -> None:
     assert (
-        bool(judged(f"def read(samples, position):\n    {fragment}\n"))
-        == reported
+        len(judged(f"def read(samples, position):\n    {fragment}\n")) == count
     )
 
 
-def judged(source: str) -> FrozenList[str]:
+def judged(source: str) -> FrozenList[Finding]:
     tree = parse(source)
     kinds = indexed(tree, PurePosixPath("probe.py"), root=Path.cwd())
-    return FrozenList(found.message for found in findings(tree, kinds=kinds))
+    return findings(tree, kinds=kinds)
 
 
 @pytest.mark.parametrize(
@@ -147,4 +145,6 @@ def outer(samples: FrozenList[int], position: int):
 def test_guard_proves_only_the_adjacent_read_on_a_frozen_sequence(
     source: str,
 ) -> None:
-    assert any("raw element access" in message for message in judged(source))
+    assert any(
+        "raw element access" in found.message for found in judged(source)
+    )

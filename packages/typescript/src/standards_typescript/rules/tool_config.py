@@ -6,6 +6,7 @@ from pathlib import PurePath, PurePosixPath
 from typing import Final, final
 from urllib.parse import quote
 lazy from collections.abc import Iterable, Iterator
+lazy from re import Match
 
 from checks.base.exceptions import ExceptionEntry, Exceptions
 from checks.base.schema import EMPTY_MAPPING, FrozenJsonValue, Schema
@@ -42,9 +43,11 @@ TEMPLATE_SLOT: Final = re.compile(
 
 
 def render(template: str, *, slots: OrderedMapping[str, str]) -> str:
-    return TEMPLATE_SLOT.sub(
-        lambda slot: slots[slot[1] or slot[2] or slot[3]], template
-    )
+    def supplied(slot: Match[str]) -> str:
+        name = next(group for group in slot.groups() if group is not None)
+        return next(value for key, value in slots.items() if key == name)
+
+    return TEMPLATE_SLOT.sub(supplied, template)
 
 
 @final

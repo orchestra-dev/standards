@@ -30,6 +30,7 @@ from librarian.core.keys import (
 from librarian.core.packages import DuplicatePackage
 from librarian.core.tree import InvalidPath
 from librarian.shell.infrastructure.notes import Outcomes
+from std import runtime
 from std.collections import (
     FrozenList,
     FrozenOrderedDict,
@@ -39,7 +40,7 @@ from std.collections import (
     OrderedSequence,
 )
 from std.record import record, stateful
-from std.result import Err, Ok, Result, catching
+from std.result import Err, Ok, Result, catching, value
 lazy from librarian.core.keys import KeyingRefused
 
 from checks.base.values import (
@@ -150,6 +151,7 @@ lazy from checks.base.sides import Files, Side
 lazy from checks.plan.command_checks import CommandCheck
 lazy from checks.plan.declaration import (
     Check,
+    CheckWork,
     Context,
     Definition,
     Tools,
@@ -507,11 +509,19 @@ def commanded(
     )
 
 
+def completed(work: CheckWork) -> Verdict:
+    match work:
+        case Verdict():
+            return work
+        case _:
+            return value(runtime.run(work, core_limit=1))
+
+
 def stepped(host: Host, *, context: Context, name: str, run: WholeStep) -> Ran:
     log: Path = log_of(context, name=name)
     log.touch()
     started = host.clock()
-    verdict = run(context)
+    verdict = completed(run(context))
     match verdict.status:
         case Skipped():
             return FinishedRun(verdict=verdict)

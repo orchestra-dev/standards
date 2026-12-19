@@ -66,6 +66,7 @@ CONFIGS: Final = FrozenOrderedDict.of({
     "rust": FrozenOrderedSet((
         "config/Cargo.fragment.toml",
         "config/resolved/main.rs",
+        "config/resolved/enums.rs",
         "config/resolved/numeric.rs",
         "config/resolved/operations.rs",
         "config/clippy.toml",
@@ -82,6 +83,8 @@ CONFIGS: Final = FrozenOrderedDict.of({
         "config/oxlint.config.ts",
         "config/rules/sgconfig.yml",
         "config/shell/oxlint-run.config.mjs",
+        "config/shell/package-version.ts",
+        "config/fixtures/web-templates/vitest-profile.ts",
         "config/stryker.config.json",
         "config/tools/package.json",
         "config/tools/package-lock.json",

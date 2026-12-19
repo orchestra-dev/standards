@@ -3,17 +3,17 @@ from typing import Final
 lazy from collections.abc import Iterable
 
 import pytest
-from checks.rules.docs.doc_links import scope_of
-from checks.rules.docs.glossary import documents, markdown_parts, run
 from markdown_it import MarkdownIt
 from std.collections import (
     FrozenList,
     FrozenOrderedDict,
     OrderedMapping,
 )
-lazy from checks.base.values import Outcome
 
+from checks.rules.docs.doc_links import scope_of
+from checks.rules.docs.glossary import documents, markdown_parts, run
 from tests.web_fixtures import web_fixture
+lazy from checks.base.values import Outcome
 
 GLOSSARY: Final = (
     "# Terms\n\n"
@@ -54,8 +54,11 @@ def checked(
     return run(scope_of(files, prefix=prefix), texts=keyed(texts))
 
 
+DEFAULT_SVG: Final = web_fixture("test_glossary/inputs.html")
+
+
 def inputs(
-    markdown: str = "", svg: str = web_fixture("test_glossary/inputs.html")
+    markdown: str = "", svg: str = DEFAULT_SVG
 ) -> OrderedMapping[str, str]:
     return FrozenOrderedDict.of({
         "GLOSSARY.md": GLOSSARY,
@@ -353,7 +356,9 @@ def test_docs_pass_without_a_glossary_or_without_avoided_terms() -> None:
             ('figure.svg:1: "factory"; fix: use "Core"', "Found 1 issues"),
         ),
         (
-            web_fixture("test_glossary/svg-labels-are-whole-text-elements.html"),
+            web_fixture(
+                "test_glossary/svg-labels-are-whole-text-elements.html"
+            ),
             ("All checks passed",),
         ),
         (
@@ -441,7 +446,9 @@ def test_svg_foreign_object_text_is_read() -> None:
 
 
 def test_svg_style_inside_text_is_not_read() -> None:
-    svg = web_fixture("test_glossary/svg-style-inside-text-is-not-read-svg.html")
+    svg = web_fixture(
+        "test_glossary/svg-style-inside-text-is-not-read-svg.html"
+    )
     assert flagged(svg, name=SVG_NAME) == ("All checks passed",)
 
 

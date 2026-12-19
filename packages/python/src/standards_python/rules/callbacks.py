@@ -122,12 +122,13 @@ def forwarders(
 ) -> Iterator[tuple[SymbolFact, Callback]]:
     outer = scoped_bindings(module, outer=BUILTINS)
     for node in module.body:
-        if (
-            isinstance(node, FunctionDef)
-            and (callback := forwarded(node, outer=outer)) is not None
-            and (fact := kinds.declared(node)) is not None
-        ):
-            yield fact, callback
+        match node:
+            case FunctionDef() if (
+                callback := forwarded(node, outer=outer)
+            ) is not None and (fact := kinds.declared(node)) is not None:
+                yield fact, callback
+            case _:
+                pass
 
 
 def argument(call: Call, *, callback: Callback) -> expr | None:
@@ -159,8 +160,11 @@ def judge(
     kinds: SymbolKinds,
     targets: OrderedMapping[SymbolFact, Callback],
 ) -> Iterator[Finding]:
-    if not isinstance(node, Call) or scope.asynchronous:
-        return
+    match node:
+        case Call() if not scope.asynchronous:
+            pass
+        case _:
+            return
     if (fact := kinds.resolve(node.func)) is None or (
         callback := targets.get(fact)
     ) is None:

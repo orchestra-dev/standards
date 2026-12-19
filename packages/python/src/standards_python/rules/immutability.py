@@ -320,7 +320,7 @@ def raw_element_accesses(
         if isinstance(owner, ClassDef)
         for lookup in own_lookups(owner)
     )
-    checked = checked_reads(tree, kinds=kinds)
+    checked = FrozenOrderedSet(checked_reads(tree, kinds=kinds))
     yield from (
         Finding(
             item=UNNAMED,

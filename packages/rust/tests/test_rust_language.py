@@ -25,8 +25,6 @@ from checks.plan.declaration import (
     Finished,
     Invocation,
     MergedStreams,
-    PerDefinition,
-    Whole,
 )
 from checks.plan.end_to_end import E2E_RUNS
 from checks.plan.verdicts import NOT_STARTED
@@ -43,6 +41,7 @@ from checks.runtime.units import (
     shipped_version,
 )
 from librarian.shell.interfaces.library import Keys
+from standards_testkit import verdicts
 from standards_testkit.helpers import PINS, STANDARDS, entry, ok
 from standards_testkit.shells import CALLS, calls, context, faked, log
 from standards_testkit.worktrees import repository, track, tracked, write
@@ -181,17 +180,7 @@ def named(given: Context, name: str) -> Check:
 
 
 def ran(given: Context, check: str, selected: Iterable[str] = ()) -> Verdict:
-    match named(given, check).run:
-        case Command() as command:
-            raise AssertionError(command)
-        case Verdict() as verdict:
-            return verdict
-        case Whole(run=run):
-            return run(given)
-        case PerDefinition() as definitions:
-            raise AssertionError(definitions)
-        case step:
-            return step(given, selected=FrozenList(selected))
+    return verdicts.ran(named(given, check), given=given, selected=selected)
 
 
 @final

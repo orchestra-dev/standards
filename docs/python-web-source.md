@@ -29,8 +29,8 @@ Put the structure and the title slot in `panel.html`.
 <script type="module" src="panel.js"></script>
 ```
 
-Keep the style in `panel.css` and author the event listener in `panel.ts`.
-Compile `panel.ts` to `panel.js` before packaging.
+Keep the style in `panel.css`. Write the event listener in TypeScript and
+compile it to `panel.js` before packaging.
 
 ```css
 .panel {

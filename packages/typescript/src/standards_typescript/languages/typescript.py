@@ -8,7 +8,15 @@ from operator import contains
 from pathlib import Path, PurePath, PurePosixPath
 from sys import executable
 from tempfile import mkdtemp
-from typing import Final, NotRequired, TypedDict, TypeIs, assert_never, final
+from typing import (
+    Final,
+    Never,
+    NotRequired,
+    TypedDict,
+    TypeIs,
+    assert_never,
+    final,
+)
 lazy from collections.abc import Callable, Generator, Iterable, Iterator
 
 import std.result
@@ -103,10 +111,10 @@ from std.collections import (
     OrderedSequence,
     OrderedSet,
 )
-from std.effect import Steps, do, settled
+from std.effect import Effect, Scope, Steps, do, settled, threaded
+from std.files import temp_directory
 from std.record import record, stateful
 from std.result import Err, Ok, Result, catching, collected, failing
-from std.runtime import run
 from std.schema import Malformed
 lazy from checks.base.git_index import File
 lazy from checks.plan.declaration import Definition
@@ -1123,8 +1131,7 @@ def typed(context: Context) -> Verdict:
 
 
 @catching(OSError)
-def oxlint_folder(context: Context, *, tools: Path) -> Path:
-    run = Path(mkdtemp(prefix="run.", dir=tools))
+def oxlint_folder(context: Context, *, run: Path) -> Path:
     source = standard_folder(context)
     _ = (run / MANIFEST).write_bytes(b'{"type": "module"}\n')
     _ = (run / OXLINT).write_bytes((source / OXLINT).read_bytes())
@@ -1236,9 +1243,14 @@ def rejected(context: Context, *, inspection: Path) -> Verdict:
 
 
 def typescript_template(name: str) -> str:
-    return (HOME / STANDARD / "fixtures" / "web-templates" / name).read_text(
-        encoding="utf-8"
+    template = (
+        resources.files("standards_typescript")
+        / STANDARD
+        / "fixtures"
+        / "web-templates"
+        / name
     )
+    return template.read_text(encoding="utf-8")
 
 
 def oxlint_templates() -> OxlintTemplates:
@@ -1314,47 +1326,54 @@ def project_oxlint(context: Context) -> bool:
     return not own(context) and config.exists()
 
 
+def unavailable_folder(error: OSError) -> Verdict:
+    return Verdict(status=Failed(reason=Reason(text=str(error))))
+
+
+@do
 def oxlinted(
     context: Context,
     *,
     check: str,
-    judge: Callable[[OxlintRun], Verdict],
-) -> Verdict:
-    tools = prepared_tools(context, check=check)
-    match tools:
+    judge: Callable[[OxlintRun], Verdict | Result[Verdict, Verdict]],
+) -> Steps[Verdict, Verdict, Scope]:
+    match tools := (
+        yield from threaded(partial(prepared_tools, context, check=check))
+    ):
         case Verdict():
             return tools
         case _:
-            result = oxlint_folder(context, tools=tools)
-    match result:
-        case Err(error):
-            return Verdict(status=Failed(reason=Reason(text=str(error))))
-        case _:
-            run = result.value
-    try:
-        return judge(
-            OxlintRun(context=context, tools=tools, run=run, check=check),
-        )
-    finally:
-        removed(run)
+            pass
+    run = yield from temp_directory(prefix="run.", inside=tools).failing_as(
+        unavailable_folder
+    )
+    folder = yield from threaded(
+        partial(oxlint_folder, context, run=run)
+    ).failing_as(unavailable_folder)
+    oxlint = OxlintRun(context=context, tools=tools, run=folder, check=check)
+    verdict = yield from threaded(partial(judge, oxlint))
+    return verdict
 
 
-def excepted(context: Context) -> Verdict:
+def excepted(context: Context) -> Effect[Verdict, Never, Scope]:
     paths = FrozenList(project_paths(context)) or listed(
         context.snapshot, globs=("*",)
     )
     if not project_oxlint(context):
-        return checked_policy(
-            context,
-            standard=STANDARD_POLICY,
-            decoders=DECODERS,
-            paths=paths,
+        return threaded(
+            partial(
+                checked_policy,
+                context,
+                standard=STANDARD_POLICY,
+                decoders=DECODERS,
+                paths=paths,
+            )
         )
     return oxlinted(
         context,
         check="exceptions",
         judge=partial(resolved, paths=paths),
-    )
+    ).merged()
 
 
 def script_paths(context: Context) -> Iterator[PurePosixPath]:
@@ -1480,18 +1499,18 @@ def tsgolint_launcher(context: Context) -> str | Verdict:
     )
 
 
-@do
+@std.result.do
 def type_aware(
     oxlint: OxlintRun,
     *,
     tsgolint: str,
-) -> Steps[FrozenOrderedDict[str, str], Verdict]:
+) -> Generator[Err[Verdict, object], None, FrozenOrderedDict[str, str]]:
     context = oxlint.context
     compiler: Path = context.project / COMPILER
     if not compiler.is_file():
         return FrozenOrderedDict.of({TSGOLINT_PATH: tsgolint})
-    launcher = yield from settled(tsgolint_launcher(context))
-    included, resolved = yield from settled(compiler_scope(oxlint))
+    launcher = yield from (tsgolint_launcher(context))
+    included, resolved = yield from (compiler_scope(oxlint))
     launch = Launch(
         binary=tsgolint,
         merged=compiler_config(context).as_posix(),
@@ -1730,7 +1749,7 @@ def audit_globs(
     return found if isinstance(found, Verdict) else found.lines
 
 
-@do
+@std.result.do
 def audit_paths(
     oxlint: OxlintRun,
     *,
@@ -1738,57 +1757,47 @@ def audit_paths(
     configs: OrderedSequence[str],
     scripts: OrderedSequence[PurePosixPath],
     env: OrderedMapping[str, str],
-) -> Steps[AuditPaths, Verdict]:
+) -> Generator[Err[Verdict, object], None, AuditPaths]:
     main, *imports = configs
-    reported = yield from settled(
+    reported = yield from (
         audit_report(
             oxlint,
             names=("oxlint-audit.json", "oxlint-audit-files"),
             config=main,
             scripts=scripts,
             env=env,
-        ),
+        )
     )
-    imported = yield from settled(
-        next(
-            (
-                audit_report(
-                    oxlint,
-                    names=(
-                        "oxlint-audit-imports.json",
-                        "oxlint-audit-import-files",
-                    ),
-                    config=config,
-                    scripts=scripts,
-                )
-                for config in imports[:1]
-            ),
-            Ok(None),
-        ),
-    )
-    rules = yield from settled(
-        untyped_rules(oxlint, config=main)
-        if setup.analysis is OxlintAnalysis.SYNTAX
-        else Ok(None),
-    )
+    if imports:
+        config, *_ = imports
+        imported = yield from audit_report(
+            oxlint,
+            names=("oxlint-audit-imports.json", "oxlint-audit-import-files"),
+            config=config,
+            scripts=scripts,
+        )
+    else:
+        imported = None
+    if setup.analysis is OxlintAnalysis.SYNTAX:
+        rules = yield from untyped_rules(oxlint, config=main)
+    else:
+        rules = None
     return AuditPaths(main=reported, imports=imported, rules=rules)
 
 
-@do
+@std.result.do
 def audited(
     oxlint: OxlintRun,
     *,
     setup: OxlintSetup,
     scripts: OrderedSequence[PurePosixPath],
     env: OrderedMapping[str, str],
-) -> Steps[Outcome | Verdict, Verdict]:
+) -> Generator[Err[Verdict, object], None, Outcome | Verdict]:
     context = oxlint.context
-    globs = yield from settled(
-        audit_globs(context, check="lint", family="lint"),
-    )
+    globs = yield from (audit_globs(context, check="lint", family="lint"))
     if not globs:
         return Outcome()
-    configs = yield from settled(
+    configs = yield from (
         lint_configs(context, setup=setup, purpose=ConfigPurpose.AUDIT)
     )
     paths = yield from audit_paths(
@@ -1802,14 +1811,14 @@ def audited(
     return applied(context, check="lint", judge=stale)
 
 
-@do
+@std.result.do
 def lint_run(
     oxlint: OxlintRun,
     *,
     scripts: OrderedSequence[PurePosixPath],
-) -> Steps[Verdict, Verdict]:
+) -> Generator[Err[Verdict, object], None, Verdict]:
     context = oxlint.context
-    tsgolint = yield from settled(tsgolint_binary(oxlint))
+    tsgolint = yield from (tsgolint_binary(oxlint))
     compiler: Path = context.project / COMPILER
     typed = compiler.is_file()
     folder = context.project if project_oxlint(context) else oxlint.run
@@ -1820,7 +1829,7 @@ def lint_run(
         files=FrozenList(scripts),
         analysis=OxlintAnalysis.TYPE_AWARE if typed else OxlintAnalysis.SYNTAX,
     )
-    configs = yield from settled(lint_configs(context, setup=setup))
+    configs = yield from (lint_configs(context, setup=setup))
     env = yield from type_aware(oxlint, tsgolint=tsgolint)
     main, *imports = configs
     reports = (
@@ -1852,15 +1861,8 @@ def lint_run(
         ),
     )
     audit = audited(oxlint, setup=setup, scripts=scripts, env=env)
-    found = yield from audit.merged()
+    found = audit.merged().value
     return combined(context, check="lint", parts=FrozenList((*reports, found)))
-
-
-def lint_verdict(
-    oxlint: OxlintRun, *, scripts: OrderedSequence[PurePosixPath]
-) -> Verdict:
-    flow = lint_run(oxlint, scripts=scripts).merged()
-    return run(flow).value
 
 
 def combined(
@@ -1884,15 +1886,15 @@ def combined(
     return joined
 
 
-def linted(context: Context) -> Verdict:
+def linted(context: Context) -> Effect[Verdict, Never, Scope]:
     scripts = FrozenList(script_paths(context))
     if not scripts:
-        return Verdict(status=Passed())
+        return settled(Ok(Verdict(status=Passed())))
     return oxlinted(
         context,
         check="lint",
-        judge=partial(lint_verdict, scripts=scripts),
-    )
+        judge=partial(lint_run, scripts=scripts),
+    ).merged()
 
 
 @catching(OSError)
@@ -2370,13 +2372,24 @@ def stryker_setup(
     )
 
 
-@do
+@std.result.do
 def mutation_run(
     context: Context,
     *,
-    layers: Path,
     definitions: OrderedSequence[Definition],
-) -> Steps[Verdict, Verdict]:
+) -> Generator[Err[Verdict, object], None, Verdict]:
+    if not definitions:
+        return Verdict(status=Passed())
+    stryker: Path = context.project / STRYKER_CORE
+    if not stryker.exists():
+        return NO_STRYKER
+    match layers := layer_map(
+        context, check="mutation", scripts=script_paths(context)
+    ):
+        case Verdict():
+            return layers
+        case _:
+            pass
     match result := stryker_setup(
         context, layers=layers, definitions=definitions
     ):
@@ -2391,7 +2404,7 @@ def mutation_run(
         setup=setup,
         report=report,
     )
-    status = yield from settled(ran >> partial(mutants_run, report=report))
+    status = yield from (ran >> partial(mutants_run, report=report))
     mutants = stryker_mutants(context, report=report, definitions=definitions)
     match mutants:
         case Verdict():
@@ -2447,24 +2460,10 @@ def stryker_mutants(
 
 def mutated(
     context: Context, *, definitions: OrderedSequence[Definition]
-) -> Verdict:
-    if not definitions:
-        return Verdict(status=Passed())
-    stryker: Path = context.project / STRYKER_CORE
-    if not stryker.exists():
-        return NO_STRYKER
-    match layers := layer_map(
-        context, check="mutation", scripts=script_paths(context)
-    ):
-        case Verdict():
-            return layers
-        case _:
-            flow = mutation_run(
-                context,
-                layers=layers,
-                definitions=definitions,
-            ).merged()
-    return run(flow).value
+) -> Effect[Verdict]:
+    return threaded(
+        partial(mutation_run, context, definitions=definitions)
+    ).merged()
 
 
 @std.result.do

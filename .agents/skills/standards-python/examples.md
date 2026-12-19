@@ -457,20 +457,6 @@ def values():
         yield value
 ```
 
-## `comprehension-used-but-ignored-result`
-
-Fails:
-
-```python
-[print(x) for x in xs]
-```
-
-Passes:
-
-```python
-names = [str(x) for x in xs]
-```
-
 ## `consecutive-if-same-variable`
 
 Fails:
@@ -1403,22 +1389,6 @@ Passes:
 ```python
 def f(x):
     return isinstance(x, int) and x > 0
-```
-
-## `chained-dict-get`
-
-Fails:
-
-```python
-def f(config):
-    return config.get("a").get("b")
-```
-
-Passes:
-
-```python
-def f(config):
-    return config["a"]["b"]
 ```
 
 ## `classes-are-named`

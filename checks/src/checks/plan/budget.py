@@ -118,22 +118,3 @@ def lasted_after(
     if seconds is None or status not in PASSING:
         return None
     return took(lasted, name=name, seconds=seconds)
-
-
-def parents_of(table: str) -> OrderedMapping[int, int]:
-    return FrozenOrderedDict(
-        (int(pid), int(parent.strip()))
-        for line in table.splitlines()
-        for pid, _, parent in (line.strip().partition(" "),)
-        if pid.isdecimal() and parent.strip().isdecimal()
-    )
-
-
-def descendants(
-    parents: OrderedMapping[int, int], *, root: int
-) -> Iterator[int]:
-    for pid, parent in parents.items():
-        if parent != root or pid == root:
-            continue
-        yield pid
-        yield from descendants(parents, root=pid)

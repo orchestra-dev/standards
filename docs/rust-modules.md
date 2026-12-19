@@ -39,17 +39,18 @@ API change. The command only reads sources.
 ## Coverage
 
 The report scans tracked Rust files under `src`. It skips `tests`,
-`prototype`, and `prototypes` directories, along with `tests.rs` and
-`*_tests.rs`. It follows conventional module files and inline modules from
-the Cargo target roots. It lists files with partial parses and files it cannot
-place in the module tree.
+`prototype`, and `prototypes` directories, along with Rust files whose stem
+is `tests` or ends in `_tests`. It follows conventional module files and
+inline modules from the Cargo target roots. It lists files with partial
+parses and files it cannot place in the module tree.
 
 The report omits built-in test functions and items known to require
-`cfg(test)`. It uses the regular build for `cfg(not(doctest))`. Other conditional imports and child
-declarations do not supply evidence for flattening. Forwarding requires an
-unconditional interface. Macro expansion and custom `#[path]` module
-locations are outside this analysis. Generated imports cannot enter the
-report, and item macros can prevent a forwarding finding.
+`cfg(test)`. It uses the regular build for `cfg(not(doctest))`. The report
+excludes other conditional imports and child declarations when counting
+flattened exports. A forwarder must export the name in every build.
+The report skips macro expansion and custom `#[path]` module locations.
+Generated imports cannot enter the report, and item macros can prevent
+a forwarding finding.
 
 ## Adopter evaluation
 

@@ -6,7 +6,7 @@ lazy from collections.abc import Iterator
 
 from checks.base.comments import ParseStatus, Source
 from std.collections import FrozenList, FrozenOrderedSet
-from std.record import record
+from std.record import record, stateful
 from tree_sitter import Node
 lazy from std.collections import OrderedMapping, OrderedSequence
 
@@ -59,7 +59,7 @@ class Coverage(StrEnum):
 
 
 @final
-@record
+@stateful
 class Module:
     root: PurePosixPath
     file: PurePosixPath
@@ -165,7 +165,8 @@ def absolute_scope(node: SyntaxNode) -> bool:
             "scoped_use_list",
             "use_wildcard",
         }
-        and node.children[0].type == "::"
+        and (first := next(iter(node.children), None)) is not None
+        and first.type == "::"
     )
 
 

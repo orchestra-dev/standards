@@ -7,11 +7,11 @@ from checks.base.exceptions import ExceptedSources, Issue
 from checks.languages.shared import sources_of
 from checks.rules.repository.policy import is_source
 from standards_testkit.helpers import load
+from std.collections import FrozenList, FrozenOrderedDict
+
 from standards_typescript.languages.typescript import STANDARD_POLICY
 from standards_typescript.rules.drift import TYPESCRIPT
 from standards_typescript.rules.policy import parse, suppressions
-from std.collections import FrozenList, FrozenOrderedDict
-
 from tests.web_fixtures import web_fixture
 
 

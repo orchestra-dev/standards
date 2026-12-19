@@ -14,14 +14,6 @@ from standards_testkit.helpers import (
     manifests,
     ok,
 )
-from standards_typescript.languages.typescript import oxlint_templates
-from standards_typescript.rules import layering
-from standards_typescript.rules.tool_config import (
-    OXLINT_IMPORTS,
-    OxlintSetup,
-    oxlint_config,
-    oxlint_paths,
-)
 from std.codec import json
 from std.collections import (
     FrozenList,
@@ -30,6 +22,14 @@ from std.collections import (
     OrderedSequence,
 )
 
+from standards_typescript.languages.typescript import oxlint_templates
+from standards_typescript.rules import layering
+from standards_typescript.rules.tool_config import (
+    OXLINT_IMPORTS,
+    OxlintSetup,
+    oxlint_config,
+    oxlint_paths,
+)
 from tests.texts import layers_of, oxlint_read, refusal
 from tests.web_fixtures import web_fixture
 

@@ -22,6 +22,7 @@ lazy from librarian.core.symbol_kinds import SymbolKinds
 lazy from std.collections import OrderedSet
 
 from standards_python.rules import (
+    chained_get,
     collection_calls,
     collection_returns,
     enum_rules,
@@ -31,6 +32,7 @@ from standards_python.rules import (
     single_argument,
     specialise,
     string_dispatch,
+    web_literals,
 )
 from standards_python.rules.catalog import SYMBOL_RULE_IDS
 from standards_python.rules.items import parsed_module, python_items
@@ -112,6 +114,8 @@ def file_findings(
             tree, kinds=kinds, parameters=declarations.single_parameters
         ),
         *specialise.findings(tree, kinds=kinds),
+        *chained_get.findings(tree, kinds=kinds, decorators=decorators),
+        *web_literals.findings(tree),
         *collection_calls.findings(tree, kinds=kinds),
         *collection_returns.findings(tree, kinds=kinds),
         *string_dispatch.findings(tree, kinds=kinds, enum_keys=enum_keys),

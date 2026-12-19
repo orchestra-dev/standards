@@ -8,9 +8,9 @@ from checks.base.values import Outcome
 from checks.rules.repository.policy import Policy, paths
 from standards_testkit.fixes import assert_lines_name_the_fix
 from standards_testkit.helpers import entry, lines, load, posix_paths
-from standards_typescript.rules.drift import TYPESCRIPT
 from std.collections import FrozenList, FrozenOrderedDict
 
+from standards_typescript.rules.drift import TYPESCRIPT
 from tests.texts import policy_run
 from tests.web_fixtures import web_fixture
 

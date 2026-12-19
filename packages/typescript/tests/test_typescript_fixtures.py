@@ -14,9 +14,9 @@ import checks.runtime.git
 import pytest
 from checks.base.values import Finding
 from checks.runtime import process
-from checks.runtime.budget import family, killed
+from checks.runtime.budget import killed_descendants
 from standards_testkit.end_to_end import PartRun, run_part
-from standards_testkit.helpers import GIT, STANDARDS
+from standards_testkit.helpers import GIT, STANDARDS, ok
 from std.collections import (
     FrozenList,
     FrozenOrderedDict,
@@ -704,7 +704,7 @@ def test_a_mutation_run_killed_partway_leaves_the_sources_unchanged(
         while not (instrumented(project) or running.done()):
             assert monotonic() < deadline, "Stryker never wrote its mutants"
             sleep(POLL_SECONDS)
-        killed(family())
+        assert FrozenList(ok(killed_descendants()))
         stopped = running.result()
     assert (stopped.status, instrumented(project)) == (-SIGKILL, True)
     assert not git(project, "status", "--porcelain", "--untracked-files=no")

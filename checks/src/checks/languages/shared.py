@@ -53,6 +53,7 @@ from checks.plan.declaration import (
     Check,
     Command,
     Invocation,
+    SeparateStreams,
     Whole,
 )
 from checks.plan.end_to_end import started
@@ -1668,7 +1669,7 @@ def piped(
             argv=arguments,
             cwd=context.project.as_posix(),
             env=context.environment,
-            stdin=text.encode(),
+            streams=SeparateStreams(stdin=text.encode()),
         ),
     )
     if finished.status:

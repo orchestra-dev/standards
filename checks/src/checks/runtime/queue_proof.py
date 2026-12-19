@@ -183,6 +183,21 @@ def reused(proof: Proof) -> bool:
             raise OSError(message)
 
 
+def same_run_notes(proof: Proof) -> bool:
+    repo = proof.remote.repository
+    match repo.references.get(RUNS_REF), proof.refs.get(RUNS_REF):
+        case None, None:
+            return True
+        case (None, _) | (_, None):
+            return False
+        case local, expected:
+            remote = repo.get(expected)
+            return (
+                remote is not None
+                and local.peel(Commit).tree_id == remote.peel(Commit).tree_id
+            )
+
+
 def exact_sources(proof: Proof, *, shell: Shell) -> bool:
     scope = outcome_scope(shell.environment)
     if scope is None:
@@ -192,9 +207,8 @@ def exact_sources(proof: Proof, *, shell: Shell) -> bool:
     expected = (
         (main, MAIN_REF),
         (pull, pr_ref(proof.number)),
-        (RUNS_REF, RUNS_REF),
     )
-    return all(
+    return same_run_notes(proof) and all(
         (reference.target if (reference := references.get(local)) else None)
         == proof.refs.get(origin)
         for local, origin in expected

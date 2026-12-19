@@ -5,6 +5,10 @@ from typing import Final
 
 from checks.base.values import Outcome
 from standards_testkit.helpers import entry, excepted, lines, ok
+from std.collections import FrozenList, FrozenOrderedDict, OrderedMapping
+from std.result import Err
+from std.schema import Malformed
+
 from standards_typescript.languages import payloads
 from standards_typescript.languages.typescript import (
     oxlint_templates,
@@ -25,10 +29,6 @@ from standards_typescript.rules.tool_config import (
     oxlint_inspected,
     stryker_config,
 )
-from std.collections import FrozenList, FrozenOrderedDict, OrderedMapping
-from std.result import Err
-from std.schema import Malformed
-
 from tests.texts import (
     layer_maps,
     mutation_exclusions,

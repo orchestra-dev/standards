@@ -16,6 +16,7 @@ dependencies = [
     "pygit2>=1.21.0",
     "pyyaml>=6.0.3",
     "tomli-w>=1.2",
+    "psutil>=7.2.2",
 ]
 
 [project.scripts]
@@ -31,10 +32,17 @@ source-include = ["build_backend/*.py"]
 
 [dependency-groups]
 dev = [
-    "ruff", "basedpyright", "vulture", "import-linter",
-    "pytest", "hypothesis", "types-pyyaml",
+    "ruff",
+    "basedpyright",
+    "vulture",
+    "import-linter",
+    "pytest",
+    "hypothesis",
+    "types-pyyaml",
     "mutmut; sys_platform != 'win32'",
-    "standards-testkit", "uv_build>=0.13,<0.14",
+    "standards-testkit",
+    "uv_build>=0.13,<0.14",
+    "types-psutil>=7.2.2.20261217",
 ]
 
 [tool.standards]

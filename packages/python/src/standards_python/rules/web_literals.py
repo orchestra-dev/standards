@@ -18,24 +18,25 @@ from ast import (
     iter_child_nodes,
 )
 from enum import Enum, auto
+from re import DOTALL, IGNORECASE, VERBOSE, fullmatch
 from typing import Final, final
 lazy from collections.abc import Iterator
 
 import tree_sitter_css
 import tree_sitter_html
 import tree_sitter_typescript
-from checks.base.exceptions import RULES, RuleId
+from checks.base.exceptions import RULES
 from checks.base.guidance import Guided, Topic
 from checks.base.items import UNNAMED
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
-from std.record import record
+from std.record import stateful
 from std.result import Ok
 from tree_sitter import Language, Node, Parser
 
+from standards_python.rules.catalog import WEB_LITERAL
 from standards_python.rules.items import parsed_module
 from standards_python.rules.source import Finding
 
-WEB_LITERAL: Final = RuleId("web-literal-source")
 GUIDANCE: Final = FrozenOrderedDict.of({
     WEB_LITERAL: Guided(
         note="put HTML in .html, CSS in .css, and scripts in .ts or .tsx assets",
@@ -179,7 +180,7 @@ HTML_ATTRIBUTE: Final = re.compile(
     (?P<name>on[a-z]+|style)\s*=\s*
     (?:(?P<quote>["'])(?P<quoted>.*)(?P=quote)|(?P<bare>[^"'\s<>=`]+))
     """,
-    re.IGNORECASE | re.DOTALL | re.VERBOSE,
+    IGNORECASE | DOTALL | VERBOSE,
 )
 HTML_NODES: Final = FrozenOrderedSet((
     "start_tag",
@@ -210,7 +211,7 @@ CSS_PROPERTY: Final = re.compile(
         |width|word|writing-mode|z-index
     )(?:-[\w-]+)?
     """,
-    re.VERBOSE,
+    VERBOSE,
 )
 CSS_AT_RULE: Final = re.compile(
     r"""
@@ -218,7 +219,7 @@ CSS_AT_RULE: Final = re.compile(
         |import|keyframes|layer|media|namespace|page|property|scope|starting-style
         |supports)\b
     """,
-    re.VERBOSE,
+    VERBOSE,
 )
 SCRIPT_DECLARATIONS: Final = FrozenOrderedSet((
     "abstract_class_declaration",
@@ -380,13 +381,13 @@ def inline_attribute(source: str) -> bool:
 
 def html_doctype(node: Node) -> bool:
     words = written(node).lower().rstrip(">").split(maxsplit=2)
-    return node.type == "doctype" and tuple(words[1:2]) == ("html",)
+    return node.type == "doctype" and FrozenList(words[1:2]) == ("html",)
 
 
 def markup(source: str) -> bool:
     if not source.startswith("<"):
         return inline_attribute(source)
-    if re.fullmatch(r"<[A-Z]>", source):
+    if fullmatch(r"<[A-Z]>", source):
         return False
     closing = CLOSING_TAG.fullmatch(source)
     if closing is not None:
@@ -493,7 +494,7 @@ class ExpressionForm(Enum):
 
 
 @final
-@record
+@stateful
 class ScriptContext:
     python: Module | None
     statement_count: int
@@ -517,12 +518,15 @@ def script_call(node: Node, *, form: ExpressionForm) -> bool:
 
 
 def script_expression(node: Node, *, form: ExpressionForm) -> bool:
-    if node.type == "arrow_function":
-        return True
-    if node.type not in JS_EXPRESSION:
-        return False
-    if node.type == "call_expression":
-        return script_call(node, form=form)
+    match node.type:
+        case "arrow_function":
+            return True
+        case "call_expression":
+            return script_call(node, form=form)
+        case _ if node.type not in JS_EXPRESSION:
+            return False
+        case _:
+            pass
     return (
         any(web_reference(child) for child in descendants(node))
         or (node.type == "assignment_expression" and ".style." in written(node))
@@ -545,7 +549,6 @@ def script_evidence(node: Node, *, context: ScriptContext) -> bool:
 def is_script(program: Node, *, source: str) -> bool:
     if program.has_error or RUST_CONST.match(source):
         return False
-    # The TypeScript grammar accepts some Python examples and data as expressions.
     parsed = parsed_module(source)
     statements = program.named_children
     context = ScriptContext(
@@ -564,10 +567,9 @@ def jsx_element(node: Node) -> bool:
         case _:
             return False
     name = head.child_by_field_name("name") if head is not None else None
-    if name is None:
-        return True
     return (
-        written(name)[:1].isupper()
+        name is None
+        or written(name)[:1].isupper()
         or name.type == "member_expression"
         or any(child.type == "jsx_expression" for child in descendants(node))
     )
@@ -590,25 +592,49 @@ def has_jsx(program: Node, *, source: str) -> bool:
     return any(jsx_element(node) for node in descendants(program))
 
 
+PYTHON_ANNOTATIONS: Final = FrozenOrderedSet((
+    "bool",
+    "bytes",
+    "complex",
+    "dict",
+    "float",
+    "frozenset",
+    "int",
+    "list",
+    "object",
+    "set",
+    "str",
+    "tuple",
+    "None",
+))
+
+
 def css_declaration(node: Node) -> bool:
     name = next(iter(node.named_children), None)
+    _, _, value = written(node).partition(":")
+    annotation = value.removesuffix(";").strip()
     return (
-        node.type == "declaration"
+        annotation not in PYTHON_ANNOTATIONS
+        and node.type == "declaration"
         and name is not None
         and CSS_PROPERTY.fullmatch(written(name)) is not None
     )
 
 
-def css_rule(node: Node) -> bool:
-    if node.type != "rule_set":
-        return css_declaration(node)
-    if any(child.type == "declaration" for child in descendants(node)):
-        return True
+def css_selector(node: Node) -> bool:
     selector = next(iter(node.named_children), None)
     if selector is None or selector.type != "selectors":
         return False
     text = written(selector)
     return text.lower() in HTML_TAGS or text.startswith((".", "#", "[", ":"))
+
+
+def css_rule(node: Node) -> bool:
+    if node.type != "rule_set":
+        return css_declaration(node)
+    return any(
+        child.type == "declaration" for child in descendants(node)
+    ) or css_selector(node)
 
 
 def stylesheet(source: str) -> bool:
@@ -626,7 +652,9 @@ def embedded_markup(source: str) -> bool:
         return False
     parsed = tree(HTML, source)
     return not parsed.has_error and any(
-        node.type == "end_tag" and valid_tag(node) and written(node).startswith("</")
+        node.type == "end_tag"
+        and valid_tag(node)
+        and written(node).startswith("</")
         for node in descendants(parsed)
     )
 
@@ -685,28 +713,21 @@ def interpolated_findings(node: AST) -> Iterator[Finding]:
         yield from findings(value)
 
 
-def inner_findings(node: AST) -> Iterator[Finding]:
-    if isinstance(node, JoinedStr | TemplateStr):
-        yield from interpolated_findings(node)
-    else:
-        for child in iter_child_nodes(node):
-            yield from findings(child)
-
-
 def findings(node: AST) -> Iterator[Finding]:
-    if (
-        isinstance(node, expr)
-        and (asset := source_asset(literal(node))) is not None
-    ):
-        language, destination = asset.value
-        yield Finding(
-            line=node.lineno,
-            column=node.col_offset,
-            code=RULES,
-            message=f"Move this {language} into {destination}",
-            scope=WEB_LITERAL,
-            item=UNNAMED,
-        )
-        yield from interpolated_findings(node)
-    else:
-        yield from inner_findings(node)
+    match node:
+        case expr() if (asset := source_asset(literal(node))) is not None:
+            language, destination = asset.value
+            yield Finding(
+                line=node.lineno,
+                column=node.col_offset,
+                code=RULES,
+                message=f"Move this {language} into {destination}",
+                scope=WEB_LITERAL,
+                item=UNNAMED,
+            )
+            yield from interpolated_findings(node)
+        case JoinedStr() | TemplateStr():
+            yield from interpolated_findings(node)
+        case _:
+            for child in iter_child_nodes(node):
+                yield from findings(child)

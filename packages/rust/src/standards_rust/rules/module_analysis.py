@@ -52,6 +52,19 @@ class Flattening:
 
 @final
 @record
+class Restricted:
+    owner: RustPath
+
+
+@final
+@record
+class Alternatives:
+    parent: RustPath | None = None
+    direct: RustPath | Restricted | None = None
+
+
+@final
+@record
 class Forwarding:
     path: PurePosixPath
     line: int
@@ -59,9 +72,7 @@ class Forwarding:
     consumer: RustPath
     target: RustPath
     visibility: Visibility
-    parent_path: RustPath | None
-    direct_path: RustPath | None
-    private_owner: RustPath | None
+    alternatives: Alternatives
 
 
 @final
@@ -91,9 +102,14 @@ def owner(
     if target is None or target[: len(module.path)] != module.path:
         return None
     child = target[: len(module.path) + 1]
-    if len(child) <= len(module.path) or child not in modules:
+    if len(child) <= len(module.path):
         return None
-    return child
+    source = modules.get(child)
+    return (
+        child
+        if source is not None and source.coverage is Coverage.COMPLETE
+        else None
+    )
 
 
 def flattening(module: Module, modules: Modules) -> Iterator[Flattening]:
@@ -101,7 +117,6 @@ def flattening(module: Module, modules: Modules) -> Iterator[Flattening]:
         (child, leaf.name, local_path(leaf.source, module.path))
         for leaf in exports(module)
         if (child := owner(leaf, module, modules=modules)) is not None
-        and modules[child].coverage is Coverage.COMPLETE
     )
     children = FrozenOrderedSet(child for child, _, _ in leaves)
     if len(children) > 1 and module.coverage is Coverage.COMPLETE:
@@ -119,7 +134,7 @@ def flattening(module: Module, modules: Modules) -> Iterator[Flattening]:
 def imported_name(module: Module) -> Import | None:
     if (
         not module.path
-        or module.path[-1] in PRELUDES
+        or next(reversed(module.path)) in PRELUDES
         or interface_coverage(module) is not Coverage.COMPLETE
     ):
         return None
@@ -128,9 +143,9 @@ def imported_name(module: Module) -> Import | None:
             node.type == "use_as_clause" for node in named_children(item)
         ):
             match FrozenList(imports(item)):
-                case [leaf] if (
-                    leaf.name != GLOB
-                    and leaf.source.split("::")[-1] == leaf.name
+                case [leaf] if leaf.name != GLOB and (
+                    leaf.source.endswith(f"::{leaf.name}")
+                    or leaf.source == leaf.name
                 ):
                     return leaf
                 case _:
@@ -149,8 +164,8 @@ def private_owner(path: ModulePath, modules: Modules) -> RustPath | None:
         (
             crate_path(prefix)
             for length in range(1, len(path) + 1)
-            if (prefix := path[:length]) in modules
-            and modules[prefix].visibility is not Visibility.PUBLIC
+            if (module := modules.get(prefix := path[:length])) is not None
+            and module.visibility is not Visibility.PUBLIC
         ),
         None,
     )
@@ -166,15 +181,17 @@ def defines_public_name(origin: Module, name: str) -> bool:
     )
 
 
-def direct_path(target: ModulePath, modules: Modules) -> RustPath | None:
-    origin = modules[target[:-1]]
-    if (
-        private_owner(origin.path, modules) is not None
-        or interface_coverage(origin) is not Coverage.COMPLETE
-    ):
+def direct_path(
+    target: ModulePath, *, origin: Module, modules: Modules
+) -> RustPath | Restricted | None:
+    if (hidden := private_owner(origin.path, modules)) is not None:
+        return Restricted(owner=hidden)
+    if interface_coverage(origin) is not Coverage.COMPLETE:
         return None
     return (
-        crate_path(target) if defines_public_name(origin, target[-1]) else None
+        crate_path(target)
+        if defines_public_name(origin, next(reversed(target)))
+        else None
     )
 
 
@@ -190,20 +207,20 @@ def available_name(parent: Module, name: str) -> bool:
 
 
 def parent_path(
-    module: Module, leaf: Import, *, modules: Modules, target: ModulePath
+    module: Module, leaf: Import, *, modules: Modules, origin: Module
 ) -> RustPath | None:
-    parent = modules[module.path[:-1]]
-    origin = modules[target[:-1]]
+    parent = modules.get(module.path[:-1])
     if (
-        module.visibility is not Visibility.PUBLIC
+        parent is None
+        or module.visibility is not Visibility.PUBLIC
         or leaf.visibility is not Visibility.PUBLIC
         or interface_coverage(parent) is not Coverage.COMPLETE
         or module_coverage(origin) is not Coverage.COMPLETE
     ):
         return None
     can_move = (
-        target[: len(module.path)] != module.path
-        and defines_public_name(origin, target[-1])
+        origin.path[: len(module.path)] != module.path
+        and defines_public_name(origin, leaf.name)
         and available_name(parent, leaf.name)
     )
     return (
@@ -220,23 +237,23 @@ def forwarding(module: Module, modules: Modules) -> Iterator[Forwarding]:
     if leaf is None:
         return
     target = local_path(leaf.source, module.path)
-    known = target and target[:-1] in modules
+    if target and (origin := modules.get(target[:-1])) is not None:
+        destination = crate_path(target)
+        alternatives = Alternatives(
+            parent=parent_path(module, leaf, modules=modules, origin=origin),
+            direct=direct_path(target, origin=origin, modules=modules),
+        )
+    else:
+        destination = rust_path(leaf.source)
+        alternatives = Alternatives()
     yield Forwarding(
         path=module.file,
         line=module.body.start_point.row + 1,
         root=module.root,
         consumer=crate_path(FrozenList((*module.path, leaf.name))),
-        target=crate_path(target)
-        if target and known
-        else rust_path(leaf.source),
+        target=destination,
         visibility=leaf.visibility,
-        parent_path=parent_path(module, leaf, modules=modules, target=target)
-        if target and known
-        else None,
-        direct_path=direct_path(target, modules) if target and known else None,
-        private_owner=private_owner(target[:-1], modules)
-        if target and known
-        else None,
+        alternatives=alternatives,
     )
 
 
@@ -266,12 +283,14 @@ def analyze_modules(
         flattening=FrozenList(
             finding
             for module in found
-            for finding in flattening(module, by_root[module.root])
+            if (modules := by_root.get(module.root)) is not None
+            for finding in flattening(module, modules)
         ),
         forwarders=FrozenList(
             finding
             for module in found
-            for finding in forwarding(module, by_root[module.root])
+            if (modules := by_root.get(module.root)) is not None
+            for finding in forwarding(module, modules)
         ),
         partial_files=partial,
         unmapped_files=FrozenList(

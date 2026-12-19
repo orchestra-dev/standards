@@ -48,7 +48,11 @@ RETURN_THE_STREAM: Final = RuleId("return-the-stream")
 SPECIALISE_THE_CALL: Final = RuleId("specialise-the-call")
 EAGER_NEXT_DEFAULT: Final = RuleId("eager-next-default")
 IGNORED_COMPREHENSION: Final = RuleId("comprehension-used-but-ignored-result")
+CHAINED_DICT_GET: Final = RuleId("chained-dict-get")
+WEB_LITERAL: Final = RuleId("web-literal-source")
 SYMBOL_RULE_IDS: Final = FrozenOrderedSet((
+    CHAINED_DICT_GET,
+    WEB_LITERAL,
     DISPATCH_ON_A_KIND_FIELD,
     EAGER_NEXT_DEFAULT,
     IGNORED_COMPREHENSION,

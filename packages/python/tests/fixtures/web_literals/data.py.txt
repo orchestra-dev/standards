@@ -22,3 +22,5 @@ line_message = "uses `pointer`; fix: number"
 rust_constant = 'const TEXT: &str = "text";'
 toml = '[part]\nkind-name = "abc"\n'
 xml = '<testsuite><testcase name="suite"/></testsuite>'
+position_type = "position: int"
+other_type = "position: object"

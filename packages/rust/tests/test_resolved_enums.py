@@ -1,12 +1,13 @@
 from pathlib import Path
+lazy from collections.abc import Iterator
 
 import pytest
 from checks.runtime.process import SUBPROCESSES
-from standards_rust.languages.resolved import AnalysisMode, analysed
 from standards_testkit.helpers import ok
 from standards_testkit.shells import real
 from std.collections import FrozenList, FrozenOrderedSet
 
+from standards_rust.languages.resolved import AnalysisMode, analysed
 from tests.test_resolved_fixtures import MANIFEST, crate
 
 
@@ -46,28 +47,34 @@ macro_rules! reverse {
 reverse!(North, East, South);
 """,
     )
-    pairs = pair_messages(tmp_path)
+    pairs = FrozenOrderedSet(pair_messages(tmp_path))
     (message,) = pairs
-    assert "input::Heading" in message and "output::Heading" in message
-    assert "[North, East, South]" in message and "[South, East, North]" in message
+    assert "input::Heading" in message
+    assert "output::Heading" in message
+    assert "[North, East, South]" in message
+    assert "[South, East, North]" in message
     assert "repr(u8)" in message
     assert "Declaration order differs." in message
-    assert "lib.rs:3" in message and "lib.rs:6" in message
-    assert "lib.rs:13" in message and "lib.rs:28" in message
+    assert "lib.rs:3" in message
+    assert "lib.rs:6" in message
+    assert "lib.rs:13" in message
+    assert "lib.rs:28" in message
 
     result = ok(analysed(real(tmp_path, tools=SUBPROCESSES)))
     assert isinstance(result, FrozenList)
     assert all(
-        finding.rule != "enum-pair" for report in result for finding in report.findings
+        finding.rule != "enum-pair"
+        for report in result
+        for finding in report.findings
     )
 
 
-def pair_messages(project: Path) -> FrozenOrderedSet[str]:
+def pair_messages(project: Path) -> Iterator[str]:
     given = real(project, tools=SUBPROCESSES)
     reports = ok(analysed(given, mode=AnalysisMode.INVENTORY))
     assert isinstance(reports, FrozenList)
     assert (given.logs / "inventory.json").is_file()
-    return FrozenOrderedSet(
+    return (
         finding.message
         for report in reports
         for finding in report.findings
@@ -77,43 +84,44 @@ def pair_messages(project: Path) -> FrozenOrderedSet[str]:
 
 @pytest.mark.parametrize(
     ("discriminant", "reverse"),
-    FrozenList(
+    FrozenList((
+        ("", ""),
+        ("", "match value { Other::A => Original::A, _ => Original::B }"),
+        ("", "match value { Other::A | Other::B => Original::A }"),
         (
-            ("", ""),
-            ("", "match value { Other::A => Original::A, _ => Original::B }"),
-            ("", "match value { Other::A | Other::B => Original::A }"),
-            ("", "match value { Other::A => Original::B, Other::B => Original::A }"),
-            (
-                "",
-                "match value { Other::A => { observe(); Original::A }, Other::B => Original::B }",
-            ),
-            (
-                "",
-                "match value { Other::A if ready() => Original::A, Other::B => Original::B, _ => Original::A }",
-            ),
-            (
-                " = 3",
-                "match value { Other::A => Original::A, Other::B => Original::B }",
-            ),
-        )
-    ),
-    ids=FrozenList(
+            "",
+            "match value { Other::A => Original::B, Other::B => Original::A }",
+        ),
         (
-            "one-way",
-            "wildcard",
-            "lossy",
-            "swapped",
-            "effect",
-            "guard",
-            "explicit-discriminant",
-        )
-    ),
+            "",
+            "match value { Other::A => { observe(); Original::A }, Other::B => Original::B }",
+        ),
+        (
+            "",
+            "match value { Other::A if ready() => Original::A, Other::B => Original::B, _ => Original::A }",
+        ),
+        (
+            " = 3",
+            "match value { Other::A => Original::A, Other::B => Original::B }",
+        ),
+    )),
+    ids=FrozenList((
+        "one-way",
+        "wildcard",
+        "lossy",
+        "swapped",
+        "effect",
+        "guard",
+        "explicit-discriminant",
+    )),
 )
 def test_enum_inventory_ignores_translations_without_an_exact_reverse(
     tmp_path: Path, discriminant: str, *, reverse: str
 ) -> None:
     backward = (
-        f"pub fn backward(value: Other) -> Original {{ {reverse} }}" if reverse else ""
+        f"pub fn backward(value: Other) -> Original {{ {reverse} }}"
+        if reverse
+        else ""
     )
     crate(
         tmp_path,
@@ -132,10 +140,12 @@ pub fn from_unrelated(value: Unrelated) -> Original {{
 {backward}
 """,
     )
-    assert not pair_messages(tmp_path)
+    assert not FrozenOrderedSet(pair_messages(tmp_path))
 
 
-def test_enum_inventory_resolves_definitions_in_dependencies(tmp_path: Path) -> None:
+def test_enum_inventory_resolves_definitions_in_dependencies(
+    tmp_path: Path,
+) -> None:
     provider = tmp_path / "provider"
     crate(
         provider,
@@ -172,11 +182,12 @@ convert!(Draft, Published);
     _ = (tmp_path / "Cargo.toml").write_text(
         MANIFEST + '\n[dependencies]\nprovider = { path = "provider" }\n'
     )
-    (message,) = pair_messages(tmp_path)
+    (message,) = FrozenOrderedSet(pair_messages(tmp_path))
     assert "provider::Heading" in message
     assert "repr(u16)" in message
     assert "derive(serde::Serialize)" in message
     assert "derive(serde::Deserialize)" in message
     assert 'serde(rename_all = "snake_case")' in message
     assert 'Draft #[serde(rename = "draft")]' in message
-    assert "from_external" in message and "to_external" in message
+    assert "from_external" in message
+    assert "to_external" in message

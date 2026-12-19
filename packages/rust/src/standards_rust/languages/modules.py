@@ -3,6 +3,7 @@ from argparse import ArgumentParser
 from asyncio import to_thread
 from pathlib import Path, PurePosixPath
 from typing import Final, assert_never, final
+lazy from collections.abc import Iterator
 
 from checks.base.git_index import project, tracked
 from checks.languages.judging import readable_texts
@@ -16,7 +17,8 @@ lazy from checks.base.git_index import Snapshot
 lazy from std.collections import OrderedSequence
 
 from standards_rust.languages.manifests import read_payload
-from standards_rust.rules.module_analysis import analyze_modules
+from standards_rust.rules.module_analysis import Restricted, analyze_modules
+from standards_rust.rules.rust_paths import RustPath
 from standards_rust.rules.sources import rust_source
 lazy from standards_rust.rules.cargo import MetadataPayload
 lazy from standards_rust.rules.module_analysis import (
@@ -72,7 +74,7 @@ def report_modules(root: Path) -> ModuleReport:
             pass
         case _:
             assert_never(manifest_result)
-    sources = tracked_sources(root, snapshot=snapshot)
+    sources = FrozenOrderedDict(tracked_sources(root, snapshot=snapshot))
     return analyze_modules(sources, roots=roots_of(root, metadata))
 
 
@@ -80,7 +82,7 @@ def tracked_sources(
     root: Path,
     *,
     snapshot: Snapshot,
-) -> FrozenOrderedDict[PurePosixPath, Source]:
+) -> Iterator[tuple[PurePosixPath, Source]]:
     paths = FrozenList(
         entry.path
         for entry in project(tracked(snapshot))
@@ -90,9 +92,7 @@ def tracked_sources(
         case Err(error):
             raise ValueError(error.message)
         case Ok(texts):
-            return FrozenOrderedDict(
-                (path, rust_source(text)) for path, text in texts.items()
-            )
+            return ((path, rust_source(text)) for path, text in texts.items())
         case _:
             assert_never(texts_result)
 
@@ -107,18 +107,20 @@ def flattening_line(finding: Flattening) -> str:
 
 
 def direct_access(finding: Forwarding) -> str:
-    if finding.direct_path is not None:
-        return f"Direct path: {finding.direct_path}."
-    if finding.private_owner is not None:
-        return f"Direct path restricted by {finding.private_owner}."
-    return "Direct path unverified."
+    match finding.alternatives.direct:
+        case RustPath() as path:
+            return f"Direct path: {path}."
+        case Restricted(owner=owner):
+            return f"Direct path restricted by {owner}."
+        case _:
+            return "Direct path unverified."
 
 
 def forwarding_line(finding: Forwarding) -> str:
     return " ".join((
         f"{finding.path}:{finding.line} [{finding.root}] {finding.consumer}",
         f"forwards {finding.target} ({finding.visibility}).",
-        f"Parent path: {finding.parent_path or 'unverified'}.",
+        f"Parent path: {finding.alternatives.parent or 'unverified'}.",
         direct_access(finding),
     ))
 

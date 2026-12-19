@@ -129,6 +129,9 @@ pub fn inspect(tcx: TyCtxt<'_>, inventory: bool, destinations: numeric::Destinat
         findings: BTreeMap::new(),
         allowed_macros: Vec::new(),
     };
+    if inventory {
+        crate::enums::pairs(&mut analysis);
+    }
     traits::declarations(&mut analysis);
     storage::declarations(&mut analysis);
     macros::expansions(&mut analysis);

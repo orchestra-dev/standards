@@ -1,13 +1,16 @@
-import subprocess
-from dataclasses import replace
+from functools import partial
 from pathlib import Path
 from shutil import rmtree, which
-from subprocess import PIPE, STDOUT, CompletedProcess
-from typing import IO, Final, assert_never
+from subprocess import CompletedProcess
+from typing import Final, assert_never
 lazy from collections.abc import Iterable
 
+from std import runtime
 from std.collections import FrozenList, FrozenOrderedDict
-from std.result import Err, catching
+from std.command import CommandFailed, command_logged, executed
+from std.effect import Scope, Steps, do
+from std.files import read_bytes, temp_directory, write_bytes
+from std.result import raised, value
 lazy from librarian.shell.process_environment import ProcessEnvironment
 
 from checks.plan.declaration import (
@@ -16,6 +19,7 @@ from checks.plan.declaration import (
     Invocation,
     MergedStreams,
     OutputStreams,
+    SeparateStreams,
     Tools,
 )
 from checks.plan.verdicts import NOT_STARTED
@@ -30,63 +34,93 @@ def run(
     stdin: str | None = None,
     env: ProcessEnvironment | None = None,
 ) -> ProcessResult:
-    return subprocess.run(
-        arguments,
-        input=stdin,
-        capture_output=True,
-        text=True,
-        cwd=cwd,
-        env=FrozenOrderedDict(env.items()) if env is not None else None,
-        check=False,
+    done = raised(
+        runtime.run(
+            executed(
+                arguments,
+                stdin=stdin,
+                cwd=Path(cwd) if cwd is not None else None,
+                env=FrozenOrderedDict(env.items()) if env is not None else None,
+            ),
+            core_limit=1,
+        )
     )
+    return CompletedProcess(
+        arguments,
+        done.status,
+        text_output(done.stdout),
+        text_output(done.stderr),
+    )
+
+
+def text_output(data: bytes) -> str:
+    return data.decode().replace("\r\n", "\n").replace("\r", "\n")
+
+
+def denied(error: OSError, *, streams: OutputStreams) -> Finished:
+    diagnostic = f"{error}\n".encode()
+    match streams:
+        case MergedStreams():
+            return Finished(status=NOT_STARTED, stdout=diagnostic)
+        case SeparateStreams():
+            return Finished(status=NOT_STARTED, stderr=diagnostic)
+        case _:
+            assert_never(streams)
+
+
+@do
+def merged(log: Path, *, invocation: Invocation) -> Steps[Finished, OSError]:
+    yield from write_bytes(log, b"")
+    match result := (
+        yield from command_logged(
+            invocation.argv,
+            cwd=Path(invocation.cwd),
+            env=invocation.env,
+            log=log,
+        ).merged()
+    ):
+        case OSError() as error:
+            return denied(error, streams=invocation.streams)
+        case CommandFailed(status=status):
+            code = status
+        case None:
+            code = 0
+        case _:
+            assert_never(result)
+    data = yield from read_bytes(log)
+    return Finished(status=code, stdout=data)
+
+
+@do
+def spawned(invocation: Invocation) -> Steps[Finished, OSError, Scope]:
+    match invocation.streams:
+        case MergedStreams():
+            if invocation.output is not None:
+                log = Path(invocation.output)
+            else:
+                scratch = yield from temp_directory(prefix="checks-command-")
+                log = scratch / "output"
+            finished = yield from merged(log, invocation=invocation)
+            return finished
+        case SeparateStreams(stdin=stdin):
+            done = yield from executed(
+                invocation.argv,
+                cwd=Path(invocation.cwd),
+                env=invocation.env,
+                stdin=stdin,
+            )
+            if invocation.output is not None:
+                yield from write_bytes(Path(invocation.output), done.stdout)
+            return Finished(
+                status=done.status, stdout=done.stdout, stderr=done.stderr
+            )
+        case _:
+            assert_never(invocation.streams)
 
 
 def started(invocation: Invocation) -> Finished:
-    match invocation.output:
-        case str() as output:
-            with Path(output).open("wb") as streamed:
-                done = spawned(invocation, stdout=streamed)
-            return replace(done, stdout=done.stdout + Path(output).read_bytes())
-        case None:
-            return spawned(invocation, stdout=PIPE)
-        case _:
-            assert_never(invocation.output)
-
-
-@catching(OSError)
-def completed_process(
-    invocation: Invocation, *, stdout: IO[bytes] | int
-) -> CompletedProcess[bytes]:
-    return subprocess.run(
-        invocation.argv,
-        input=invocation.stdin,
-        stdout=stdout,
-        stderr=STDOUT
-        if isinstance(invocation.streams, MergedStreams)
-        else PIPE,
-        cwd=invocation.cwd,
-        env=invocation.env,
-        check=False,
-    )
-
-
-def spawned(invocation: Invocation, *, stdout: IO[bytes] | int) -> Finished:
-    merged = isinstance(invocation.streams, MergedStreams)
-    match completed_process(invocation, stdout=stdout):
-        case Err(error):
-            told = f"{error}\n".encode()
-            return (
-                Finished(status=NOT_STARTED, stdout=told)
-                if merged
-                else Finished(status=NOT_STARTED, stderr=told)
-            )
-        case finished:
-            done = finished.value
-            return Finished(
-                status=done.returncode,
-                stdout=done.stdout or b"",
-                stderr=done.stderr or b"",
-            )
+    work = spawned(invocation) | partial(denied, streams=invocation.streams)
+    return value(runtime.run(work, core_limit=1))
 
 
 def located(lookup: ProgramLookup) -> str | None:

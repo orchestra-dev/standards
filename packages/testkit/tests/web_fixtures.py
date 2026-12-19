@@ -2,7 +2,7 @@ from pathlib import Path
 from typing import Final
 
 FIXTURES: Final = (
-    Path(__file__).resolve().parents[3]
+    Path(__file__).resolve().parent.parent.parent.parent
     / "packages/typescript/src/standards_typescript/config/fixtures/web-literals/testkit"
 )
 

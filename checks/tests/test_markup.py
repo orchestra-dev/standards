@@ -1,11 +1,11 @@
 from typing import Final
 
 import pytest
-from checks.base.markup import XmlElement
-from checks.runtime.markup import decode_xml
 from std.collections import FrozenList, FrozenOrderedDict
 from std.result import Err, Ok
 
+from checks.base.markup import XmlElement
+from checks.runtime.markup import decode_xml
 from tests.web_fixtures import web_fixture
 
 

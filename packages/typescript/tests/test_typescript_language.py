@@ -25,10 +25,12 @@ from checks.plan.declaration import (
     Definition,
     Finished,
     Invocation,
+    SeparateStreams,
     Tools,
 )
 from checks.runtime.git import worktree
 from checks.runtime.package import languages
+from checks.runtime.runner import completed
 from checks.runtime.units import (
     Checking,
     ExternalStandards,
@@ -52,6 +54,18 @@ from standards_testkit.worktrees import (
     tracked_project,
     write,
 )
+from std.codec import json
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    OrderedMapping,
+    OrderedSequence,
+)
+from std.record import record
+from std.result import Err, Ok
+from std.schema import Malformed
+lazy from checks.plan.declaration import Check
+
 from standards_typescript.languages.typescript import (
     LANGUAGE,
     NO_MANIFEST,
@@ -68,18 +82,6 @@ from standards_typescript.languages.typescript import (
     project_paths,
     tools_folder,
 )
-from std.codec import json
-from std.collections import (
-    FrozenList,
-    FrozenOrderedDict,
-    OrderedMapping,
-    OrderedSequence,
-)
-from std.record import record
-from std.result import Err, Ok
-from std.schema import Malformed
-lazy from checks.plan.declaration import Check
-
 from tests.web_fixtures import web_fixture
 
 ORDER: Final = (
@@ -413,7 +415,7 @@ def mutation_ran(
     context: Context,
     definitions: Iterable[Definition],
 ) -> Verdict:
-    return mutated(context, definitions=FrozenList(definitions))
+    return completed(mutated(context, definitions=FrozenList(definitions)))
 
 
 def test_the_typescript_language_is_declared() -> None:
@@ -1904,7 +1906,8 @@ EXAMPLES_PATH: Final = PurePosixPath(
 
 def shaping(invocation: Invocation) -> Finished:
     asked = f"--stdin-filepath={EXAMPLES_PATH}" in invocation.argv
-    told = (invocation.stdin or b"").replace(b"\t", b"  ")
+    assert isinstance(invocation.streams, SeparateStreams)
+    told = (invocation.streams.stdin or b"").replace(b"\t", b"  ")
     return Finished(status=0 if asked else 2, stdout=told)
 
 

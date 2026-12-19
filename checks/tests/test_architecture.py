@@ -1,10 +1,6 @@
 from pathlib import Path, PurePosixPath
 
 import pytest
-from checks.cli import commanded
-from checks.languages.architecture import diagram
-from checks.languages.shared import budgeted, generate, markdown_digest
-from checks.rules.docs.doc_links import scope_of
 from standards_testkit.helpers import ok
 from standards_testkit.shells import shell
 from standards_testkit.worktrees import tracked_project
@@ -12,6 +8,10 @@ from std.collections import FrozenOrderedDict
 from std.result import Err, Ok
 from std.schema import Malformed
 
+from checks.cli import commanded
+from checks.languages.architecture import diagram
+from checks.languages.shared import budgeted, generate, markdown_digest
+from checks.rules.docs.doc_links import scope_of
 from tests.web_fixtures import web_fixture
 
 

@@ -14,10 +14,11 @@ from standards_testkit.worktrees import write
 from std.collections import FrozenList, FrozenOrderedDict
 
 from checks.base.values import Reason, Skipped, Verdict
-from checks.cli import commanded
+from checks.cli import commanded, proof_for
 from checks.plan.declaration import Check, Command, Finished, Invocation
 from checks.runtime.git import git
 from checks.runtime.installed_tools import PYTHON_TOOLS
+from checks.runtime.queue_proof import RUNS_REF, ProofMode, exact_sources
 lazy from checks.runtime.shell import Shell
 
 MAIN: Final = "refs/notes/librarian-outcomes-main"
@@ -175,6 +176,34 @@ def test_queue_reuses_only_matching_declared_inputs(
     output = checked_both_ways(supplied, capsys=capsys)
     assert ("reused complete pass" in output) == (fixture == "initial")
     assert ('"check":"test"' in output) == (fixture == "changed")
+
+
+def test_publication_checks_note_contents_after_a_merge_of_identical_runs(
+    tmp_path: Path,
+) -> None:
+    fresh, head = queued(tmp_path)
+    _ = git_at(fresh, "switch", "--detach", head)
+    _ = git_at(fresh, "push", "origin", f"HEAD:{RUNS_REF}")
+    supplied = verify_at(fresh, scope="merge/17")
+    proof = proof_for(
+        supplied, number=17, parts=FrozenList(), mode=ProofMode.PUBLISH
+    )
+    assert proof is not None
+    assert not exact_sources(proof, shell=supplied)
+    for index, ref in enumerate((MAIN, PR)):
+        _ = git_at(
+            fresh,
+            "fetch",
+            "origin",
+            f"{ref}:refs/worktree/librarian/outcomes/merge/17/source/{index}",
+        )
+    same = git_at(
+        fresh, "commit-tree", "HEAD^{tree}", "-p", head, "-m", "Merge notes"
+    )
+    _ = git_at(fresh, "update-ref", RUNS_REF, same)
+    assert exact_sources(proof, shell=supplied)
+    _ = git_at(fresh, "update-ref", RUNS_REF, "HEAD^")
+    assert not exact_sources(proof, shell=supplied)
 
 
 def test_queue_reuses_a_proof_without_test_inputs(

@@ -4,68 +4,11 @@ from functools import partial
 from os import pathsep
 from pathlib import Path, PurePosixPath
 from sys import executable
-from typing import Annotated, Final, final
+from typing import Annotated, Final, Never, final
 lazy from collections.abc import Iterable, Iterator
 
 import pygit2
 import pytest
-from checks.base.modules import module_name
-from checks.base.sides import Files
-from checks.base.values import (
-    Failed,
-    Finding,
-    Flaky,
-    Passed,
-    Reason,
-    ScopeName,
-    Skipped,
-    Verdict,
-)
-from checks.languages.judging import readable, undecoded
-from checks.languages.shared import repository_checks
-from checks.plan.declaration import (
-    Check,
-    Checker,
-    CheckOptions,
-    Command,
-    Definition,
-    Finished,
-    Invocation,
-    JobAllocation,
-    MutationPrecision,
-    PerDefinition,
-    ProgramLookup,
-    Timing,
-    Tools,
-    Whole,
-)
-from checks.plan.results import Logged
-from checks.plan.selection import Selection
-from checks.plan.units import (
-    Matching,
-    PerCase,
-    PerFile,
-    PerMutant,
-    PerRule,
-    Units,
-)
-from checks.plan.verdicts import NOT_STARTED
-from checks.runtime import notes, pool, process, runner
-from checks.runtime.budget import OverBudgetError
-from checks.runtime.git import git, repository
-from checks.runtime.package import Package, Run
-from checks.runtime.process import SUBPROCESSES, logged
-from checks.runtime.runner import (
-    UNFETCHED,
-    UNSTORED,
-    Remote,
-    run,
-    synced,
-    unkept,
-    unverifiable,
-)
-from checks.runtime.stream import CheckLine, Indexing, RunResult
-from checks.runtime.units import UNPLACED, Grown, keyed_of, units_of
 from librarian.core import units
 from librarian.core.keys import Version
 from librarian.core.python_bindings import ModuleName
@@ -99,14 +42,74 @@ from std.collections import (
     OrderedMapping,
     OrderedSequence,
 )
+from std.effect import Scope, Steps, do, threaded
+from std.files import temp_directory
 from std.record import record
 from std.result import Err, Ok, Result
 from std.schema import Malformed, Pattern, camel, keyed
+
+from checks.base.modules import module_name
+from checks.base.sides import Files
+from checks.base.values import (
+    Failed,
+    Finding,
+    Flaky,
+    Passed,
+    Reason,
+    ScopeName,
+    Skipped,
+    Verdict,
+)
+from checks.languages.judging import readable, undecoded
+from checks.languages.shared import repository_checks
+from checks.plan.declaration import (
+    Check,
+    Checker,
+    CheckOptions,
+    Command,
+    Definition,
+    Finished,
+    Invocation,
+    JobAllocation,
+    MutationPrecision,
+    PerDefinition,
+    ProgramLookup,
+    SeparateStreams,
+    Timing,
+    Tools,
+    Whole,
+)
+from checks.plan.results import Logged
+from checks.plan.selection import Selection
+from checks.plan.units import (
+    Matching,
+    PerCase,
+    PerFile,
+    PerMutant,
+    PerRule,
+    Units,
+)
+from checks.plan.verdicts import NOT_STARTED
+from checks.runtime import notes, pool, process, runner
+from checks.runtime.budget import OverBudgetError
+from checks.runtime.git import git, repository
+from checks.runtime.package import Package, Run
+from checks.runtime.process import SUBPROCESSES, logged
+from checks.runtime.runner import (
+    UNFETCHED,
+    UNSTORED,
+    Remote,
+    run,
+    synced,
+    unkept,
+    unverifiable,
+)
+from checks.runtime.stream import CheckLine, Indexing, RunResult
+from checks.runtime.units import UNPLACED, Grown, keyed_of, units_of
+from tests.web_fixtures import web_fixture
 lazy from checks.plan.declaration import Context
 lazy from checks.plan.selection import Mode
 lazy from checks.plan.tools import Tool
-
-from tests.web_fixtures import web_fixture
 
 FAIL: Final = Command(argv=FrozenList(("fail",)))
 EDIT: Final = Command(argv=FrozenList(("edit", "app.py")))
@@ -177,6 +180,30 @@ def test_a_run_writes_a_result_for_each_check_and_one_for_the_run(
     assert found.status == 1
     assert not found.stderr
     assert recorded(work) == ("passed",)
+
+
+@do
+def deferred(context: Context) -> Steps[Verdict, Never, Scope]:
+    scratch = yield from temp_directory(inside=context.logs).merged()
+    assert isinstance(scratch, Path)
+    assert scratch.is_dir()
+    yield from threaded(
+        partial(appended, f"{scratch}\n", path=context.logs / "observed")
+    )
+    return Verdict(status=Passed())
+
+
+def test_a_check_runs_its_effect_once_and_releases_its_scope(
+    work: Path,
+) -> None:
+    lint = Check(name="lint", run=Whole(run=deferred), checkers=FrozenList())
+    (first,) = run_fake(work, fake=(lint,)).checks
+    assert first.status == "passed"
+    (scratch,) = read(work / "logs/observed").splitlines()
+    assert not Path(scratch).exists()
+    (again,) = run_fake(work, fake=(lint,)).checks
+    assert again.status == "recorded"
+    assert read(work / "logs/observed") == f"{scratch}\n"
 
 
 def test_a_recorded_pass_is_not_run_again(work: Path) -> None:
@@ -787,6 +814,29 @@ def test_a_failed_run_pushes_the_passes_recorded_before_it(work: Path) -> None:
     assert found.status == 1
     assert not found.stderr
     assert recorded_in(work / "origin.git") == recorded(work)
+
+
+def test_a_failed_tool_preserves_both_byte_streams_and_the_input(
+    tmp_path: Path,
+) -> None:
+    script = (
+        "import sys; sys.stdout.buffer.write(sys.stdin.buffer.read()); "
+        "sys.stderr.buffer.write(b'\\x80error'); sys.exit(7)"
+    )
+    invocation = Invocation(
+        argv=FrozenList((executable, "-c", script)),
+        env=FrozenOrderedDict(),
+        cwd=str(tmp_path),
+        streams=SeparateStreams(stdin=b"\xff\x00\r\n"),
+    )
+    assert SUBPROCESSES.run(invocation) == Finished(
+        status=7, stdout=b"\xff\x00\r\n", stderr=b"\x80error"
+    )
+    missing = replace(invocation, argv=FrozenList((ABSENT,)))
+    refused = SUBPROCESSES.run(missing)
+    assert refused.status == NOT_STARTED
+    assert ABSENT.encode() in refused.stderr
+    assert not refused.stdout
 
 
 def test_a_logged_command_writes_both_streams_to_its_log(

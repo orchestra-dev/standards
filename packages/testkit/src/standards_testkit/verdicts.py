@@ -2,6 +2,7 @@ lazy from collections.abc import Iterable
 
 from checks.base.values import Verdict
 from checks.plan.declaration import Command, PerDefinition, Whole
+from checks.runtime.runner import completed
 from std.collections import FrozenList
 lazy from checks.plan.declaration import Check, Context, Definition
 
@@ -19,8 +20,8 @@ def ran(
         case Verdict() as verdict:
             return verdict
         case Whole(run=run):
-            return run(given)
+            return completed(run(given))
         case PerDefinition(run=run):
-            return run(given, definitions=FrozenList(definitions))
+            return completed(run(given, definitions=FrozenList(definitions)))
         case step:
-            return step(given, selected=FrozenList(selected))
+            return completed(step(given, selected=FrozenList(selected)))

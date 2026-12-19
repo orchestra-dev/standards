@@ -188,6 +188,7 @@ from standards_python.languages.workspace import (
 from standards_python.rules import (
     banned,
     bool_rules,
+    chained_get,
     cli_main,
     collection_calls,
     collection_returns,
@@ -214,6 +215,7 @@ from standards_python.rules import (
     symbol_rules,
     vendor_calls,
     vulture,
+    web_literals,
 )
 from standards_python.rules.catalog import (
     ACQUIRE_IN_WITH,
@@ -2383,6 +2385,8 @@ GUIDED: Final = FrozenOrderedDict.of({
     **enum_rules.GUIDANCE,
     **failure_overlap.GUIDANCE,
     **module_sentinels.GUIDANCE,
+    **chained_get.GUIDANCE,
+    **web_literals.GUIDANCE,
     **collection_calls.GUIDANCE,
     **collection_returns.GUIDANCE,
     CLI_MAIN: cli_main.GUIDE,

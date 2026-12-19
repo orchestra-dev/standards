@@ -2,7 +2,11 @@ from pathlib import PurePosixPath
 
 from std.collections import FrozenList, FrozenOrderedDict, OrderedMapping
 
-from standards_rust.rules.module_analysis import ModuleReport, analyze_modules
+from standards_rust.rules.module_analysis import (
+    ModuleReport,
+    Restricted,
+    analyze_modules,
+)
 from standards_rust.rules.sources import rust_source
 
 
@@ -87,9 +91,9 @@ def test_single_export_uses_parent_without_publishing_encoder() -> None:
     (forwarding,) = found
     assert str(forwarding.consumer) == "crate::played::tiles::Background"
     assert str(forwarding.target) == "crate::encoder::Background"
-    assert str(forwarding.parent_path) == "crate::played::Background"
-    assert forwarding.direct_path is None
-    assert str(forwarding.private_owner) == "crate::encoder"
+    assert str(forwarding.alternatives.parent) == "crate::played::Background"
+    assert isinstance(forwarding.alternatives.direct, Restricted)
+    assert str(forwarding.alternatives.direct.owner) == "crate::encoder"
 
 
 def test_no_forwarder_after_boundary_repair() -> None:
@@ -141,11 +145,11 @@ def test_forwarder_requires_a_single_unconditional_unchanged_name() -> None:
     restricted, ordinary = found
     assert str(ordinary.consumer) == "crate::ordinary::Background"
     assert str(ordinary.target) == "crate::source::Background"
-    assert ordinary.direct_path == ordinary.target
-    assert ordinary.parent_path is None
+    assert ordinary.alternatives.direct == ordinary.target
+    assert ordinary.alternatives.parent is None
     assert str(restricted.consumer) == "crate::restricted::Background"
-    assert restricted.parent_path is None
-    assert restricted.direct_path == restricted.target
+    assert restricted.alternatives.parent is None
+    assert restricted.alternatives.direct == restricted.target
 
 
 def test_roots_are_visible_and_partial_sources_do_not_look_empty() -> None:
@@ -203,6 +207,6 @@ def test_parent_path_requires_a_known_definition_and_no_name_collision() -> (
     ).forwarders
     present, generated = found
     assert str(present.consumer) == "crate::api::wrapper::Present"
-    assert present.parent_path is None
+    assert present.alternatives.parent is None
     assert str(generated.consumer) == "crate::api::missing::Generated"
-    assert generated.parent_path is None
+    assert generated.alternatives.parent is None

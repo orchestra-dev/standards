@@ -19,14 +19,14 @@ from functools import partial, reduce
 from typing import Final
 lazy from collections.abc import Iterator
 
-from checks.base.exceptions import RuleId
 from checks.base.guidance import Guided, Topic
-from librarian.core.python_bindings import Defined
+from librarian.core.python_bindings import Defined, SymbolFact
 from librarian.core.symbols import SymbolKind
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 lazy from librarian.core.symbol_kinds import SymbolKinds
 lazy from std.collections import OrderedSequence, OrderedSet
 
+from standards_python.rules.catalog import CHAINED_DICT_GET
 from standards_python.rules.declared_types import (
     TypeRef,
     annotation,
@@ -39,7 +39,6 @@ from standards_python.rules.record_fields import (
 )
 from standards_python.rules.source import Finding, guided_finding
 
-RULE: Final = RuleId("chained-dict-get")
 GUIDE: Final = Guided(
     note=(
         "decode the nested payload into `@record`s where it enters and read"
@@ -49,7 +48,7 @@ GUIDE: Final = Guided(
     ),
     topic=Topic.TYPES,
 )
-GUIDANCE: Final = FrozenOrderedDict.of({RULE: GUIDE})
+GUIDANCE: Final = FrozenOrderedDict.of({CHAINED_DICT_GET: GUIDE})
 MAPPINGS: Final = FrozenOrderedSet((
     "builtins.dict",
     "collections.abc.Mapping",
@@ -92,18 +91,18 @@ def declared(
 def named_type(
     ref: TypeRef, *, kinds: SymbolKinds, seen: OrderedSet[expr]
 ) -> bool:
-    fact = ref.symbol(kinds=kinds)
-    name = qualified(fact)
-    if (
-        fact is None
-        or name in UNKNOWN
-        or fact.kind
-        not in {
-            SymbolKind.CLASS,
-            SymbolKind.CONTRACT,
-            SymbolKind.TYPE_PARAMETER,
-        }
-    ):
+    match ref.symbol(kinds=kinds):
+        case (
+            SymbolFact(
+                kind=SymbolKind.CLASS
+                | SymbolKind.CONTRACT
+                | SymbolKind.TYPE_PARAMETER
+            ) as fact
+        ):
+            name = qualified(fact)
+        case _:
+            return False
+    if name in UNKNOWN:
         return False
     match ref.expression:
         case Subscript(slice=Tuple(elts=[item, Constant(value=tail)])) if (
@@ -265,7 +264,7 @@ def findings(
         ):
             yield guided_finding(
                 call,
-                rule=RULE,
+                rule=CHAINED_DICT_GET,
                 message="chained get calls obscure the payload's shape",
                 guide=GUIDE,
             )

@@ -1,9 +1,6 @@
 from pathlib import PurePosixPath
 from typing import Final
 
-from checks.base.values import Outcome
-from checks.rules.repository.generated import rewrite
-from checks.rules.repository.markdown import FIX, Specs, budgeted
 from std.collections import (
     FrozenList,
     FrozenOrderedDict,
@@ -12,6 +9,9 @@ from std.collections import (
 )
 from std.result import Err, Ok
 
+from checks.base.values import Outcome
+from checks.rules.repository.generated import rewrite
+from checks.rules.repository.markdown import FIX, Specs, budgeted
 from tests.web_fixtures import web_fixture
 
 OTHER: Final = (

@@ -5,14 +5,14 @@ from checks.base.exceptions import ExceptedSources, Exceptions, Issue
 from checks.languages.shared import sources_of
 from standards_testkit.fixes import assert_each_names_the_fix
 from standards_testkit.helpers import load
+from std.collections import FrozenList, FrozenOrderedDict, OrderedMapping
+
 from standards_typescript.languages.typescript import STANDARD_POLICY
 from standards_typescript.rules.policy import (
     is_suppression,
     parse,
     suppressions,
 )
-from std.collections import FrozenList, FrozenOrderedDict, OrderedMapping
-
 from tests.web_fixtures import web_fixture
 
 
@@ -63,9 +63,9 @@ def markers(text: str) -> Iterator[tuple[int, str]]:
     )),
 )
 def test_typescript_markers(line: str) -> None:
-    text = web_fixture(
-        "test_suppressions/padded-comment-template.ts"
-    ).replace("__COMMENT__", f"  {line}  ")
+    text = web_fixture("test_suppressions/padded-comment-template.ts").replace(
+        "__COMMENT__", f"  {line}  "
+    )
     assert FrozenList(markers(text)) == ((2, line),)
 
 
@@ -86,9 +86,9 @@ def test_typescript_markers_find_lint_disable_comments(
     closing: str,
 ) -> None:
     line = f"{opening}{linter}-{form} no-console{closing}"
-    text = web_fixture(
-        "test_suppressions/padded-comment-template.ts"
-    ).replace("__COMMENT__", f"  {line}  ")
+    text = web_fixture("test_suppressions/padded-comment-template.ts").replace(
+        "__COMMENT__", f"  {line}  "
+    )
     assert FrozenList(markers(text)) == ((2, line),)
 
 

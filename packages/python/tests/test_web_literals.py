@@ -4,12 +4,13 @@ from string import Template
 from typing import Final
 
 import pytest
-from standards_python.rules.web_literals import findings
 from std.collections import FrozenList
+
+from standards_python.rules.web_literals import findings
 
 FIXTURES: Final = Path(__file__).with_name("fixtures") / "web_literals"
 SCRIPTS: Final = (
-    Path(__file__).resolve().parents[3]
+    Path(__file__).resolve().parent.parent.parent.parent
     / "packages/typescript/src/standards_typescript/config/fixtures/web-literals/python"
 )
 

@@ -12,8 +12,9 @@ requires-python = ">=3.15"
 dependencies = ["std"]
 
 [tool.standards]
-pure = ["std.collections"]
+pure = ["std.collections", "std.record"]
 interfaces = [
+    "remedies.checked_position",
     "remedies.closed_typeddict",
     "remedies.declarations_are_final",
     "remedies.immutable_constructors",
@@ -31,7 +32,7 @@ type = "layers"
 containers = ["remedies"]
 layers = [
     "closed_typeddict | specialise_the_call",
-    "declarations_are_final | get_then_none_check | immutable_constructors | immutable_literals | lazy_import | rewrap_the_domain_type | variadic_tuple",
+    "checked_position | declarations_are_final | get_then_none_check | immutable_constructors | immutable_literals | lazy_import | rewrap_the_domain_type | variadic_tuple",
 ]
 exhaustive = true
 
@@ -42,6 +43,35 @@ addopts = ["--hypothesis-profile=fast", "-m", "not slow"]
 pytest_add_cli_args = ["--hypothesis-profile=mutation"]
 """
 CHECKS: Final = '[[part]]\nlanguage = "python"\npath = "."\n'
+CHECKED_POSITION: Final = """\
+from typing import final
+
+from std.collections import FrozenList
+from std.record import record
+from std.result import Err, Ok, Result
+
+
+@final
+@record
+class Capture:
+    samples: FrozenList[int]
+
+
+@final
+@record
+class InvalidPosition:
+    position: int
+
+
+def sample_at(
+    capture: Capture, *, position: int
+) -> Result[int, InvalidPosition]:
+    samples: FrozenList[int] = capture.samples
+    if position < 0 or position >= len(samples):
+        return Err(InvalidPosition(position=position))
+    sample = samples[position]
+    return Ok(sample)
+"""
 GET_THEN_NONE: Final = "get-then-none-check"
 QUEUE_BEFORE: Final = "held: Queue[Result[A, E]] = Queue(maxsize=1)"
 QUEUE_AFTER: Final = "held = Queue[Result[A, E]](maxsize=1)"

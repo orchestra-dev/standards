@@ -23,6 +23,7 @@ from standards_python.languages import python
 from standards_python.rules.catalog import SPECIALISE_THE_CALL
 from tests.cases import CASES
 from tests.remedies import (
+    CHECKED_POSITION,
     CHECKS,
     GET_THEN_NONE,
     PROJECT,
@@ -192,6 +193,7 @@ def test_python_remedies_pass_the_assembled_rule_checks(tmp_path: Path) -> None:
                 QUEUE_BEFORE, QUEUE_AFTER
             ),
             rule_path(GET_THEN_NONE): lookup_example,
+            rule_path("checked-position"): CHECKED_POSITION,
             rule_path("closed-typeddict"): examples.get("closed-typeddict", ""),
             rule_path(LAZY_IMPORT): catalog_pass(),
         }),
@@ -205,6 +207,7 @@ def test_python_remedies_pass_the_assembled_rule_checks(tmp_path: Path) -> None:
             ),
             rule_path(SPECIALISE_THE_CALL): SPECIALISE_THE_CALL,
             rule_path(GET_THEN_NONE): GET_THEN_NONE,
+            rule_path("checked-position"): "IMM007",
             rule_path("closed-typeddict"): "closed-typeddict",
             rule_path(LAZY_IMPORT): "TID251",
         }),

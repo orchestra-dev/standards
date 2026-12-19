@@ -48,6 +48,7 @@ paths = [
     "packages/typescript/pyproject.toml",
     "packages/typescript/src",
     "packages/typescript/tests/test_typescript_fixtures.py",
+    "packages/typescript/tests/web_fixtures.py",
     "pyproject.toml",
     "uv.lock",
 ]

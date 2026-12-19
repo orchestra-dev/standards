@@ -566,14 +566,17 @@ def workspace_reports(
         for index, features in enumerate(configured_features(workspace))
         if (directory := scratch / str(index))
     )
-    return next(
-        (result for result in reports if isinstance(result, Verdict)),
-        FrozenList(
-            row
-            for result in reports
-            if not isinstance(result, Verdict)
-            for row in result
-        ),
+    if (
+        failure := next(
+            (result for result in reports if isinstance(result, Verdict)), None
+        )
+    ) is not None:
+        return failure
+    return FrozenList(
+        row
+        for result in reports
+        if not isinstance(result, Verdict)
+        for row in result
     )
 
 
@@ -678,23 +681,6 @@ def source_paths() -> FrozenList[str]:
         source.as_posix(),
         (package / "rules" / "resolved.py").as_posix(),
     ))
-
-
-INVENTORY_USAGE: Final = "python -m standards_rust inventory PROJECT OUTPUT\n"
-
-
-def main() -> int:
-    match sys.argv:
-        case [_, "inventory", project, output]:
-            return configured_inventory(
-                project=Path(project), output=Path(output)
-            )
-        case [_, "--help"]:
-            _ = sys.stdout.write(INVENTORY_USAGE)
-            return 0
-        case _:
-            _ = sys.stderr.write(INVENTORY_USAGE)
-            return 2
 
 
 def configured_inventory(*, project: Path, output: Path) -> int:

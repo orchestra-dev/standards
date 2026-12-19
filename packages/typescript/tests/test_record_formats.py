@@ -1,13 +1,13 @@
 import pytest
+from std.collections import FrozenList, OrderedSequence
+from tree_sitter import Parser
+
 from standards_typescript.rules.policy import (
     TYPESCRIPT,
     node_text,
     parse,
     record_lines,
 )
-from std.collections import FrozenList, OrderedSequence
-from tree_sitter import Parser
-
 from tests.web_fixtures import web_fixture
 
 

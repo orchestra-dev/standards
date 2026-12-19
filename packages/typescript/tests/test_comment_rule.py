@@ -3,9 +3,9 @@ from typing import Final
 import pytest
 from checks.rules.repository.policy import Policy
 from standards_testkit.helpers import entry, lines, posix_paths
-from standards_typescript.rules.drift import TYPESCRIPT
 from std.collections import FrozenList, FrozenOrderedDict, OrderedMapping
 
+from standards_typescript.rules.drift import TYPESCRIPT
 from tests.texts import policy_run
 from tests.web_fixtures import web_fixture
 

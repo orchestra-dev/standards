@@ -79,9 +79,11 @@ def annotation(
             )
         case _:
             pass
-    fact = ref.symbol(kinds=kinds)
-    if fact is None or fact.kind != SymbolKind.ALIAS:
-        return ref
+    match ref.symbol(kinds=kinds):
+        case SymbolFact(kind=SymbolKind.ALIAS) as fact:
+            pass
+        case _:
+            return ref
     match ref.expression:
         case Subscript():
             return None
@@ -149,9 +151,11 @@ def declaration_type(fact: SymbolFact, *, kinds: SymbolKinds) -> TypeRef | None:
             return TypeRef(expression=written, owner=fact)
         case Defined(value=Call(func=callee)):
             candidate = TypeRef(expression=callee, module=fact.module)
-            maker = candidate.symbol(kinds=kinds)
-            if maker is not None and maker.kind == SymbolKind.CLASS:
-                return candidate
+            match candidate.symbol(kinds=kinds):
+                case SymbolFact(kind=SymbolKind.CLASS):
+                    return candidate
+                case _:
+                    return None
         case _:
             pass
     return None
@@ -159,11 +163,13 @@ def declaration_type(fact: SymbolFact, *, kinds: SymbolKinds) -> TypeRef | None:
 
 def call_type(node: Call, *, kinds: SymbolKinds) -> TypeRef | None:
     candidate = TypeRef(expression=node.func)
-    fact = candidate.symbol(kinds=kinds)
-    if fact is None:
-        return None
-    if fact.kind in {SymbolKind.CLASS, SymbolKind.CONTRACT}:
-        return candidate
+    match fact := candidate.symbol(kinds=kinds):
+        case None:
+            return None
+        case SymbolFact(kind=SymbolKind.CLASS | SymbolKind.CONTRACT):
+            return candidate
+        case _:
+            pass
     match kinds.definition(fact):
         case Defined(node=FunctionDef(returns=written)):
             return annotation_of(written, owner=fact)

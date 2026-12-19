@@ -2,9 +2,9 @@ from pathlib import PurePosixPath
 from typing import Final
 
 import pytest
-from standards_typescript.rules.vitest_setup import declared
 from std.collections import FrozenList, FrozenOrderedSet
 
+from standards_typescript.rules.vitest_setup import declared
 from tests.web_fixtures import web_fixture
 
 CONFIG: Final = PurePosixPath("vitest.config.ts")

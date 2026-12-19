@@ -45,6 +45,7 @@ description: The standards' rules for Python code. Use whenever you write or edi
 - return the value in one expression: `return x or None`, or `return x` when the falsy value may pass through (`defensive-if-return-same`)
 - use a `{name: handler}` table for string keys. Keep the original matching path for possible non-string inputs. Preserve the fallback or fall-through for unknown keys. Call the handler outside any lookup error handler (`dispatch-by-string-equality`)
 - give each branch a condition of its own, and keep one branch per condition (`duplicated-if-condition`)
+- match on `next(first, None)`, compute the fallback in `case None`, and return the hit in `case hit`. Use a distinct sentinel when the iterator can yield `None`. Bind an intentionally eager default before calling `next` (`eager-next-default`)
 - invert the test into a guard that leaves first, `if not ok: raise`, and write the work after it one indent shallower (`else-is-a-guard`)
 - release the resource in a context manager, `with`, or a `try`/`finally` that owns it (`explicit-lifetime`)
 - hash the open file in one call: `hashlib.file_digest(file, "sha256")` (`fixed-chunk-file-hash`)
@@ -104,7 +105,7 @@ description: The standards' rules for Python code. Use whenever you write or edi
 - give the field an enum or a union of records whose cases name its values (`bool-field`)
 - name the test once in a predicate that leaves `bool` out, `def is_count(value: object) -> TypeIs[int]:`, and call it (`bool-numeric-triple-guard`)
 - accept an enum or a union of records so callers can name their choice (`bool-parameter`)
-- decode the nested payload into `@record`s where it enters, and read named fields: `config.section.name` (`chained-dict-get`)
+- decode the nested payload into `@record`s where it enters and read named fields such as `config.section.name`. For an index with dynamic keys, declare the nested mapping's key and value types and use a typed mapping as the fallback (`chained-dict-get`)
 - call the class by its name, `Held(...)`, and declare each class with a `class` statement (`classes-are-named`)
 - spell the parameters, `Callable[[int], str]`, or carry them through a `ParamSpec`: `def decorate[**P, R](f: Callable[P, R]) -> Callable[P, R]` (`closed-callables`)
 - declare fixed shapes as independent `TypedDict` classes with `closed=True`. For additional keys, specify their value type with `extra_items=` (`closed-typeddict`)
@@ -182,7 +183,7 @@ description: The standards' rules for Python code. Use whenever you write or edi
 ## Collections
 
 - build a set as `FrozenOrderedSet` from `std.collections`, which keeps insertion order; a set literal stays fine as the right side of `in` (`IMM004`)
-- reach a value through a named field, a mapping lookup, iteration or unpacking (`IMM007`)
+- reach a value through a named field, a mapping lookup, iteration or unpacking. For a position in a frozen sequence, use local names and check `position < 0 or position >= len(items)`. Return the invalid-position error in the guard, then read `items[position]` in the next statement (`IMM007`)
 - build the container in one expression: `found = [value for line in rows if (value := parse(line)) is not None]`, or hand back the generator (`comprehension-past-a-guard`)
 - collect it once with `FrozenList($NAME)` where it is built, and traverse the collection (`consume-iterator-once`)
 - read with `d.get(key)` and test for `None`, so an empty value stays apart from a missing key: `if (value := d.get(key)) is not None:` (`dict-get-empty-string-default`)
@@ -227,6 +228,7 @@ description: The standards' rules for Python code. Use whenever you write or edi
 - format the values in an f-string: `f"{x}{y}"` (`verbose-string-concat-str`)
 - format the value into the literal with an f-string: `f"n={x}"` (`verbose-string-literal-plus-str`)
 - convert once, to the type you need: `str(x)`, or parse to an `int` and keep the `int` (`verbose-type-conversion-chain`)
+- put HTML in .html, CSS in .css, and scripts in .ts or .tsx assets (`web-literal-source`)
 
 ## Tests
 
@@ -250,7 +252,7 @@ description: The standards' rules for Python code. Use whenever you write or edi
 These rules apply only to core modules. A core module imports only core modules, the pure standard library modules and what its part's `[tool.standards] pure` lists. The project's settings say which modules are core:
 
 - In `checks`, the layer contracts in `checks/pyproject.toml` make `checks.plan`, `checks.rules`, `checks.base` and `checks.rules.docs` core.
-- In `packages/python`, the layer contracts in `packages/python/pyproject.toml` make `standards_python.rules` core.
+- In `packages/python`, the layer contracts in `packages/python/pyproject.toml` make `standards_python.rules` core, and `[tool.standards] pure` lists `tree_sitter_css` and `tree_sitter_html`.
 - In `packages/testkit`, the layer contracts in `packages/testkit/pyproject.toml` make `standards_testkit.catalogued`, `standards_testkit.contexts`, `standards_testkit.drift`, `standards_testkit.fakes`, `standards_testkit.fixes`, `standards_testkit.recorded`, `standards_testkit.strategies` and `standards_testkit.verdicts` core.
 - In `packages/rust`, the layer contracts in `packages/rust/pyproject.toml` make `standards_rust.rules` core.
 - In `packages/typescript`, the layer contracts in `packages/typescript/pyproject.toml` make `standards_typescript.rules` core.

@@ -42,7 +42,6 @@ from ast import (
 from itertools import chain, pairwise
 lazy from collections.abc import Iterable, Iterator
 
-from std.collections import FrozenOrderedSet
 lazy from librarian.core.python_bindings import SymbolFact
 lazy from librarian.core.symbol_kinds import SymbolKinds
 
@@ -200,10 +199,8 @@ def guarded_reads(node: AST, *, kinds: SymbolKinds) -> Iterator[Subscript]:
             pass
 
 
-def checked_reads(
-    tree: Module, *, kinds: SymbolKinds
-) -> FrozenOrderedSet[Subscript]:
-    return FrozenOrderedSet(
+def checked_reads(tree: Module, *, kinds: SymbolKinds) -> Iterator[Subscript]:
+    return (
         access
         for node in walk(tree)
         for access in guarded_reads(node, kinds=kinds)

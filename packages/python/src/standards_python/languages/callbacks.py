@@ -1,6 +1,6 @@
 import sys
 from pathlib import Path
-from typing import Final
+from typing import Final, assert_never
 
 from checks.base.git_index import project, tracked
 from checks.languages.judging import readable_texts
@@ -36,13 +36,15 @@ def evaluated(part: Path) -> Steps[FrozenList[str], Malformed]:
 
 
 def report(part: Path) -> int:
-    match evaluated(part.absolute()):
+    match result := evaluated(part.absolute()):
         case Err(error):
             _ = sys.stderr.write(f"{error.message}\n")
             return 2
         case Ok(lines):
             _ = sys.stdout.write("".join(f"{line}\n" for line in lines))
             return 0
+        case _:
+            assert_never(result)
 
 
 def main() -> int:

@@ -8,9 +8,9 @@ from checks.plan.end_to_end import E2E_RUNS, STARTS_OWN_PROGRAM
 from checks.runtime.process import SUBPROCESSES
 from standards_testkit import shells
 from standards_testkit.worktrees import tracked_project
-from standards_typescript.languages.typescript import rule_scans
 from std.collections import FrozenList, FrozenOrderedDict
 
+from standards_typescript.languages.typescript import rule_scans
 from tests.web_fixtures import web_fixture
 
 SUITE: Final = "tests/cli.test.ts"

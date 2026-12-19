@@ -4,6 +4,14 @@ from typing import Final
 lazy from collections.abc import Iterable
 
 import pytest
+from markdown_it import MarkdownIt
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    FrozenOrderedSet,
+    OrderedMapping,
+)
+
 from checks.rules.docs.doc_links import (
     SOURCE_BREAK,
     SPAN_FIX,
@@ -13,16 +21,8 @@ from checks.rules.docs.doc_links import (
     scope_of,
     targets,
 )
-from markdown_it import MarkdownIt
-from std.collections import (
-    FrozenList,
-    FrozenOrderedDict,
-    FrozenOrderedSet,
-    OrderedMapping,
-)
-lazy from checks.base.values import Outcome
-
 from tests.web_fixtures import web_fixture
+lazy from checks.base.values import Outcome
 
 ROOT: Final = PurePosixPath()
 FILES: Final = (
@@ -170,9 +170,9 @@ def test_heading_anchors_keep_inline_text_marks_and_numbers() -> None:
         "# A `b` c\n"
         + web_fixture("test_doc_links/bold-heading.html")
         + "# ![Logo](docs/image.png) *Intro*\n"
-        "# Step 2: Café snake_case\n"
-        "# [Linked `b` c](README.md)\n"
-        "# Dup\n# Dup\n# Dup\n# Dup-1\n"
+        + "# Step 2: Café snake_case\n"
+        + "# [Linked `b` c](README.md)\n"
+        + "# Dup\n# Dup\n# Dup\n# Dup-1\n"
     )
     anchors = (
         "a-b-c",
