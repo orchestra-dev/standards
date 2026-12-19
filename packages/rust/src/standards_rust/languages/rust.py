@@ -3,10 +3,9 @@ from dataclasses import replace
 from enum import Enum
 from functools import partial
 from importlib import resources
-from os import fdopen, fsencode
+from os import fdopen
 from pathlib import Path, PurePosixPath
 from secrets import randbits
-from sys import platform
 from tempfile import mkdtemp, mkstemp
 from typing import Final, NotRequired, Protocol, TypedDict, final
 lazy from collections.abc import Iterable, Iterator
@@ -350,29 +349,35 @@ def environment(
         is None
     ):
         return FrozenOrderedDict(extra.items())
-    socket = current.get("SCCACHE_SERVER_UDS")
-    max_socket_path_bytes = 107 if platform == "linux" else 103
-    if (
-        socket
-        and os.name != "nt"
-        and len(fsencode(socket)) > max_socket_path_bytes
-    ):
-        return FrozenOrderedDict(extra.items())
     scratch = sccache_scratch(context)
-    if socket and os.name != "nt":
-        lock = cache_root(current) / "sccache" / sha256(socket.encode())
-        with granted(lock, size=1):
-            if not sccache_running(context, scratch=scratch):
-                started = invoked(
-                    context, argv=("sccache", "--start-server"), env=scratch
-                )
-                if started.status:
-                    return FrozenOrderedDict(extra.items())
+    if not sccache_ready(context, scratch=scratch):
+        return FrozenOrderedDict(extra.items())
     return FrozenOrderedDict.of({
         **scratch,
         "RUSTC_WRAPPER": "sccache",
         **extra,
     })
+
+
+def sccache_ready(
+    context: Context, *, scratch: OrderedMapping[str, str]
+) -> bool:
+    socket = context.environment.get("SCCACHE_SERVER_UDS")
+    if socket and os.name != "nt":
+        lock = (
+            cache_root(context.environment)
+            / "sccache"
+            / sha256(socket.encode())
+        )
+        with granted(lock, size=1):
+            return (
+                sccache_running(context, scratch=scratch)
+                or invoked(
+                    context, argv=("sccache", "--start-server"), env=scratch
+                ).status
+                == 0
+            )
+    return True
 
 
 def sccache_scratch(context: Context) -> FrozenOrderedDict[str, str]:
@@ -672,7 +677,7 @@ def lint_outcome(
 
 
 class ClippyDependency(TypedDict, extra_items=json.Value):
-    path: NotRequired[str | None]
+    path: NotRequired[PurePosixPath | None]
 
 
 class ClippyMember(TypedDict, extra_items=json.Value):
@@ -724,7 +729,7 @@ def clippy_metadata(context: Context) -> Steps[CargoMetadata | None, Malformed]:
                     name=member.get("name"),
                     manifest_path=PurePosixPath(member.get("manifest_path")),
                     dependencies=FrozenList(
-                        CargoDependency(path=PurePosixPath(path))
+                        CargoDependency(path=path)
                         for dependency in member.get("dependencies")
                         if (path := dependency.get("path")) is not None
                     ),
