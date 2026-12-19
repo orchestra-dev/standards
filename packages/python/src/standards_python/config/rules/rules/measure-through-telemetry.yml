@@ -1,0 +1,28 @@
+id: measure-through-telemetry
+language: python
+severity: error
+message: "Measure elapsed work through telemetry."
+note: "Use a span with `Effect.traced` from std.effect."
+metadata:
+  category: banned
+  topic: functions
+rule:
+  any:
+    - kind: call
+      has:
+        field: function
+        regex: '^time[.]perf_counter(_ns)?$'
+    - kind: dotted_name
+      regex: '^perf_counter(_ns)?$'
+      inside:
+        kind: import_from_statement
+        has:
+          field: module_name
+          regex: '^time$'
+        stopBy: end
+    - pattern: time.monotonic() - $START
+    - pattern: time.monotonic_ns() - $START
+    - pattern: time.time() - $START
+    - pattern: time.time_ns() - $START
+    - pattern: datetime.now() - $START
+    - pattern: datetime.datetime.now() - $START
