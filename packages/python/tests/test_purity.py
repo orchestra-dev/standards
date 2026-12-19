@@ -413,6 +413,60 @@ def test_a_callback_protocol_is_not_a_port() -> None:
     )
 
 
+@pytest.mark.parametrize(
+    "declaration",
+    FrozenList((
+        "class Probes(Service[ProbesPort]): ...",
+        "probes = capability(ProbesPort)",
+        "class Probes: ...\nprobes = capability(Probes, ProbesPort)",
+    )),
+)
+def test_only_a_std_effect_step_can_take_a_declared_port(
+    declaration: str,
+) -> None:
+    ports_path = "src/app/core/probes.py"
+    steps_path = "src/app/core/steps.py"
+    ports = (
+        "from typing import Protocol\n"
+        "from std.capabilities import capability\n"
+        "from std.effect import Effect, Service\n"
+        "class ProbesPort(Protocol):\n"
+        "    def answer(self, request: str) -> Effect[bool]: ...\n"
+        "class OtherPort(Protocol): ...\n"
+        f"{declaration}\n"
+    )
+    steps = (
+        "from .probes import ProbesPort as Port, OtherPort\n"
+        "from std.effect import Effect as Work\n"
+        "class Effect: ...\n"
+        "def asked(probes: 'Port', request: str) -> Work[bool]:\n"
+        "    return probes.answer(request)\n"
+        "def plain(probes: Port) -> bool: ...\n"
+        "def impostor(probes: Port) -> Effect: ...\n"
+        "def unrelated(probes: OtherPort) -> Work[bool]: ...\n"
+        "def nested(probes: tuple[Port]) -> Work[bool]: ...\n"
+        "class Worker:\n"
+        "    probes: Port\n"
+    )
+    outcome = checked(
+        (PurePosixPath(ports_path), PurePosixPath(steps_path)),
+        FrozenOrderedDict.of({
+            "pyproject.toml": PYPROJECT,
+            ports_path: ports,
+            steps_path: steps,
+        }),
+    )
+    assert FrozenList(
+        (finding.line, finding.rule) for finding in outcome.findings
+    ) == (
+        (6, "PUR003"),
+        (7, "PUR003"),
+        (8, "PUR003"),
+        (9, "PUR003"),
+        (11, "PUR003"),
+    )
+
+
 def test_each_forbidden_type_is_reported_once() -> None:
     code = (
         "def f(a: Callable, b: Callable, c: AsyncIterable) -> Callable: ...\n"

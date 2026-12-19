@@ -1,22 +1,33 @@
 from ast import (
     AST,
+    AnnAssign,
+    Assign,
     AsyncFunctionDef,
     Attribute,
     Call,
     ClassDef,
+    Del,
     DictComp,
+    Expr,
     FunctionDef,
     GeneratorExp,
     Lambda,
     ListComp,
     Module,
+    Name,
+    Return,
     SetComp,
+    Store,
+    Try,
+    With,
+    Yield,
     iter_child_nodes,
 )
 from dataclasses import replace
+from itertools import pairwise
 from pathlib import PurePosixPath
 from typing import Final, final
-lazy from ast import expr
+lazy from ast import expr, stmt
 lazy from collections.abc import Callable, Iterator
 
 from checks.base.guidance import Guided, Topic
@@ -31,9 +42,14 @@ from std.record import stateful
 from std.result import Ok
 lazy from std.collections import OrderedSequence
 
-from standards_python.rules.catalog import DIRECT_IO
+from standards_python.rules.catalog import (
+    ACQUIRE_IN_WITH,
+    DIRECT_IO,
+    EFFECTS_ARE_COLLABORATORS,
+)
 from standards_python.rules.data_index import (
     PATH_TYPE,
+    lexical_nodes,
     path_value,
     reference,
     scoped_bindings,
@@ -49,7 +65,27 @@ EFFECT: Final = Guided(
     note="move the call into an async `@effect` function",
     topic=Topic.FUNCTIONS,
 )
-GUIDANCE: Final = FrozenOrderedDict.of({DIRECT_IO: EFFECT})
+LIFETIME: Final = Guided(
+    note=(
+        "acquire it in a `with` that releases it, yield it from a context"
+        " manager that closes it, or bind the acquisition and release with"
+        " `key.managed(acquire, release)(...)[work]` from `std.capabilities`"
+    ),
+    topic=Topic.CONTROL_FLOW,
+)
+COLLABORATOR: Final = Guided(
+    note=(
+        "give the method a collaborator through a field or a capability from"
+        " `std.capabilities`, and bind the concrete implementation where the"
+        " shell assembles the work"
+    ),
+    topic=Topic.FUNCTIONS,
+)
+GUIDANCE: Final = FrozenOrderedDict.of({
+    ACQUIRE_IN_WITH: LIFETIME,
+    DIRECT_IO: EFFECT,
+    EFFECTS_ARE_COLLABORATORS: COLLABORATOR,
+})
 BUILTINS: Final = FrozenOrderedDict.of({
     "open": "builtins.open",
     "print": "builtins.print",
@@ -262,6 +298,8 @@ class Scope:
     judge: Judge
     asynchronous: bool = False
     outside_class: Bindings | None = None
+    owned: FrozenOrderedSet[Call] = FrozenOrderedSet[Call]()
+    method: bool = False
 
     def lexical_parent(self) -> Bindings:
         if self.outside_class is None:
@@ -289,9 +327,14 @@ def scan_function(
         names=names,
         asynchronous=isinstance(node, AsyncFunctionDef),
         outside_class=None,
+        method=scope.method
+        or (scope.outside_class is not None and not factory(node, scope=scope)),
+    )
+    scoped = replace(
+        body, owned=body.owned | manager_owned(node, header=scope, body=body)
     )
     for statement in node.body:
-        yield from scan(statement, scope=body)
+        yield from scan(statement, scope=scoped)
 
 
 def scan_lambda(node: Lambda, *, scope: Scope) -> Iterator[Finding]:
@@ -317,6 +360,8 @@ def scan(node: AST, *, scope: Scope) -> Iterator[Finding]:
             yield from scan_class(node, scope=scope)
         case Lambda():
             yield from scan_lambda(node, scope=scope)
+        case With():
+            yield from scan_with(node, scope=scope)
         case _:
             yield from scan_children(node, scope=scope)
 
@@ -398,3 +443,258 @@ def file_findings(text: str, *, path: PurePosixPath) -> Iterator[Finding]:
             yield from findings(tree, path=path)
         case _:
             return
+
+
+SQLITE: Final = "sqlite3.connect"
+CONTEXT_ACQUISITIONS: Final = FrozenOrderedSet((
+    "builtins.open",
+    "io.open",
+    "pathlib.Path.open",
+    "socket.socket",
+    "subprocess.Popen",
+    "tempfile.NamedTemporaryFile",
+    "tempfile.TemporaryDirectory",
+))
+CLOSABLE: Final = FrozenOrderedSet((
+    SQLITE,
+    "builtins.open",
+    "io.open",
+    "pathlib.Path.open",
+    "socket.socket",
+    "tempfile.NamedTemporaryFile",
+))
+
+
+def owned_call(node: expr, *, bindings: Bindings) -> Call | None:
+    match node:
+        case Call(func=callee, args=[Call() as acquire], keywords=[]) if (
+            reference(callee, bindings=bindings) == "contextlib.closing"
+            and resolved(acquire.func, bindings=bindings) in CLOSABLE
+        ):
+            return acquire
+        case Call(func=callee) if (
+            resolved(callee, bindings=bindings) in CONTEXT_ACQUISITIONS
+        ):
+            return node
+        case _:
+            return None
+
+
+def scan_with(node: With, *, scope: Scope) -> Iterator[Finding]:
+    owned = FrozenOrderedSet(
+        acquire
+        for item in node.items
+        if (acquire := owned_call(item.context_expr, bindings=scope.bindings))
+        is not None
+    )
+    yield from scan_children(
+        node, scope=replace(scope, owned=scope.owned | owned)
+    )
+
+
+def closes(node: stmt, *, name: str) -> bool:
+    match node:
+        case Expr(
+            value=Call(
+                func=Attribute(value=Name(id=receiver), attr="close"),
+                args=[],
+                keywords=[],
+            )
+        ):
+            return receiver == name
+        case _:
+            return False
+
+
+def releases(block: stmt, *, name: str) -> bool:
+    match block:
+        case Try(finalbody=[first, *_], body=body, handlers=[], orelse=[]) if (
+            closes(first, name=name)
+        ):
+            return yields_resource(FrozenList(body), name=name)
+        case _:
+            return False
+
+
+def yields_resource(body: OrderedSequence[stmt], *, name: str) -> bool:
+    yielded = any(yields_name(line, name=name) for line in body)
+    return yielded and not any(
+        isinstance(node, Name)
+        and node.id == name
+        and isinstance(node.ctx, (Store, Del))
+        for line in body
+        for node in (line, *lexical_nodes(line))
+    )
+
+
+def yields_name(line: stmt, *, name: str) -> bool:
+    match line:
+        case Expr(value=Yield(value=Name(id=yielded))):
+            return yielded == name
+        case _:
+            return False
+
+
+def acquired(node: stmt, *, bindings: Bindings) -> tuple[str, Call] | None:
+    match node:
+        case (
+            Assign(targets=[Name(id=name)], value=Call() as call)
+            | AnnAssign(target=Name(id=name), value=Call() as call)
+        ) if resolved(call.func, bindings=bindings) in CLOSABLE:
+            return name, call
+        case _:
+            return None
+
+
+def manager_owned(
+    node: FunctionDef | AsyncFunctionDef, *, header: Scope, body: Scope
+) -> FrozenOrderedSet[Call]:
+    if not any(
+        reference(decorator, bindings=header.bindings)
+        in {"contextlib.contextmanager", "contextlib.asynccontextmanager"}
+        for decorator in node.decorator_list
+    ):
+        return FrozenOrderedSet()
+    return FrozenOrderedSet(
+        call
+        for first, second in pairwise(node.body)
+        if (found := acquired(first, bindings=body.bindings)) is not None
+        for name, call in (found,)
+        if releases(second, name=name)
+    )
+
+
+def judge_acquisition(node: AST, scope: Scope) -> Iterator[Finding]:
+    match node:
+        case Call(func=callee) if node not in scope.owned:
+            api = resolved(callee, bindings=scope.bindings)
+        case _:
+            return
+    if api == SQLITE:
+        message = "`sqlite3.connect` has no scope that closes the connection"
+        note = (
+            "use `with contextlib.closing(sqlite3.connect(...))` or bind"
+            " `sqlite3.connect` and `sqlite3.Connection.close` with `key.managed`"
+        )
+    elif api in CONTEXT_ACQUISITIONS:
+        message = f"`{api}` acquires a resource outside its cleanup scope"
+        note = LIFETIME.note
+    else:
+        return
+    yield replace(
+        guided_finding(
+            node,
+            rule=ACQUIRE_IN_WITH,
+            message=message,
+            guide=replace(LIFETIME, note=note),
+        ),
+        item=item_at(scope.names),
+    )
+
+
+def scanned_file(
+    text: str, *, path: PurePosixPath, judge: Judge
+) -> Iterator[Finding]:
+    match parsed_module(text, filename=path.as_posix()):
+        case Ok(tree):
+            yield from scan(
+                tree,
+                scope=Scope(
+                    bindings=BUILTINS,
+                    names=source(path).module.parts,
+                    judge=judge,
+                ),
+            )
+        case _:
+            return
+
+
+METHOD_EFFECTS: Final = FrozenOrderedSet((
+    SQLITE,
+    "os.getenv",
+    "os.popen",
+    "os.posix_spawn",
+    "os.posix_spawnp",
+    "os.system",
+    "time.monotonic",
+    "time.monotonic_ns",
+    "time.time",
+    "time.time_ns",
+    *(f"subprocess.{name}" for name in PROCESSES),
+    *(
+        f"random.{name}"
+        for name in (
+            "choice",
+            "choices",
+            "getrandbits",
+            "randint",
+            "random",
+            "randrange",
+            "sample",
+            "shuffle",
+            "uniform",
+        )
+    ),
+))
+
+
+def creates(node: AST, *, receiver: str) -> bool:
+    match node:
+        case Return(value=Call(func=Name(id=name))):
+            return name == receiver
+        case _:
+            return False
+
+
+def factory(node: FunctionDef | AsyncFunctionDef, *, scope: Scope) -> bool:
+    bindings = FrozenOrderedDict.of({
+        "classmethod": "builtins.classmethod"
+    }) | FrozenOrderedDict.of(scope.bindings)
+    decorated = any(
+        reference(decorator, bindings=bindings) == "builtins.classmethod"
+        for decorator in node.decorator_list
+    )
+    return decorated and constructor_returns(node)
+
+
+def constructor_returns(node: FunctionDef | AsyncFunctionDef) -> bool:
+    receiver = next(iter((*node.args.posonlyargs, *node.args.args)), None)
+    returned = FrozenList(
+        line for line in lexical_nodes(node) if isinstance(line, Return)
+    )
+    return (
+        receiver is not None
+        and bool(returned)
+        and all(creates(line, receiver=receiver.arg) for line in returned)
+    )
+
+
+def method_effect(node: AST, *, bindings: Bindings) -> str:
+    match node:
+        case Call(func=callee):
+            api = resolved(callee, bindings=bindings)
+            return api if api in METHOD_EFFECTS else ""
+        case Attribute() | Name() if (
+            reference(node, bindings=bindings) == "os.environ"
+        ):
+            return "os.environ"
+        case _:
+            return ""
+
+
+def judge_collaborator(node: AST, scope: Scope) -> Iterator[Finding]:
+    match node:
+        case Call() | Attribute() | Name() if scope.method and (
+            api := method_effect(node, bindings=scope.bindings)
+        ):
+            yield replace(
+                guided_finding(
+                    node,
+                    rule=EFFECTS_ARE_COLLABORATORS,
+                    message=f"`{api}` supplies a concrete effect inside a method",
+                    guide=COLLABORATOR,
+                ),
+                item=item_at(scope.names),
+            )
+        case _:
+            pass

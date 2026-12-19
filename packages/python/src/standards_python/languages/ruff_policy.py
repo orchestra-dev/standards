@@ -6,6 +6,7 @@ from typing import Final, final
 lazy from ast import Module, expr
 lazy from collections.abc import Iterable, Iterator
 
+from checks.base import imports
 from checks.base.modules import ModuleName, module_name
 from checks.languages.judging import readable_texts
 from librarian.shell.infrastructure.python_sources import MissingTypeStubsError
@@ -27,6 +28,7 @@ from standards_python.languages.sourced import (
     pyproject_loaded,
 )
 from standards_python.rules import ruff_booleans
+from standards_python.rules.drift import explicit_reexports
 from standards_python.rules.policy import python_syntax
 from standards_python.rules.source import dotted
 from standards_python.rules.vendor_calls import bound_modules, top_of
@@ -44,6 +46,7 @@ MECHANISMS: Final = SERIALIZERS | COPY_MODULES
 BANNED_API: Final = "TID251"
 PICKLE_USE: Final = "S301"
 PICKLE_IMPORT: Final = "S403"
+REDUNDANT_ALIAS: Final = "PLC0414"
 
 type Point = tuple[int, int]
 
@@ -58,6 +61,7 @@ class Probe(Enum):
 class ApiPolicy:
     role: ProjectRole | None
     shell: FrozenOrderedSet[PurePosixPath]
+    interfaces: FrozenList[ModuleName] = FrozenList[ModuleName]()
 
 
 @final
@@ -314,7 +318,7 @@ def excluded_findings(
     *,
     path: PurePosixPath,
     root: Path,
-    role: ProjectRole | None,
+    policy: ApiPolicy,
     text: str,
 ) -> Iterator[RuffViolation]:
     if not (tree := python_syntax(text)):
@@ -325,19 +329,38 @@ def excluded_findings(
         tree=tree,
         lines=FrozenOrderedDict(enumerate(text.splitlines(), start=1)),
     )
-    yield from excluded_security(findings, role=role, source=source)
+    yield from excluded_security(findings, role=policy.role, source=source)
     yield from excluded_booleans(findings, source=source)
+    if imports.source(path).module in policy.interfaces:
+        yield from excluded_reexports(findings, source=source)
 
 
-def candidate(
-    item: RuffViolation, *, role: ProjectRole | None, probe: Probe
-) -> bool:
+def excluded_reexports(
+    findings: OrderedSequence[RuffViolation], *, source: RuffSource
+) -> Iterator[RuffViolation]:
+    points = FrozenOrderedSet(
+        (alias.lineno, alias.col_offset)
+        for alias in explicit_reexports(source.tree)
+    )
+    return (
+        item
+        for item in findings
+        if item.code == REDUNDANT_ALIAS
+        and offset(item, lines=source.lines) in points
+    )
+
+
+def candidate(item: RuffViolation, *, policy: ApiPolicy, probe: Probe) -> bool:
     return (
         (
             item.code == PICKLE_IMPORT
-            and (probe is Probe.ACTIVE or role == "runtime")
+            and (probe is Probe.ACTIVE or policy.role == "runtime")
         )
-        or (role == "runtime" and item.code == PICKLE_USE)
+        or (policy.role == "runtime" and item.code == PICKLE_USE)
+        or (
+            item.code == REDUNDANT_ALIAS
+            and imports.source(item.path).module in policy.interfaces
+        )
         or (
             item.code in ruff_booleans.CONTEXTUAL
             and not item.path.is_absolute()
@@ -374,7 +397,7 @@ def scoped_findings(
             paths=(
                 item.path
                 for item in found
-                if candidate(item, role=policy.role, probe=probe)
+                if candidate(item, policy=policy, probe=probe)
             ),
         )
         >> scoped
@@ -404,7 +427,7 @@ def policy_findings(
             files.get(path, FrozenList()),
             path=path,
             root=root,
-            role=policy.role,
+            policy=policy,
             text=text,
         )
     )

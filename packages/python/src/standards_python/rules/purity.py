@@ -2,10 +2,12 @@ import re
 from ast import (
     AST,
     AnnAssign,
+    Assign,
     AsyncFunctionDef,
     Attribute,
     BinOp,
     BitOr,
+    Call,
     ClassDef,
     Constant,
     FunctionDef,
@@ -29,7 +31,13 @@ lazy from collections.abc import Iterable, Iterator
 
 from checks.base.exceptions import RuleId
 from checks.base.guidance import Guided, Reach, Topic
-from checks.base.imports import ImportStatement, Source, imported, source
+from checks.base.imports import (
+    ImportStatement,
+    Source,
+    imported,
+    resolve,
+    source,
+)
 from checks.base.items import UNNAMED
 from checks.base.modules import ModuleName, module_name, within
 from std.collections import (
@@ -45,6 +53,13 @@ lazy from checks.base.exceptions import Exceptions
 lazy from checks.base.values import Outcome
 
 from standards_python.rules.catalog import PYTHON_CODE
+from standards_python.rules.data_index import (
+    assignments,
+    imported_module,
+    lexical_nodes,
+    reference,
+    type_parameters,
+)
 from standards_python.rules.pyproject import (
     TEST_SUPPORT,
     ImportContract,
@@ -57,6 +72,7 @@ from standards_python.rules.source import (
     parameters,
     unquoted,
 )
+lazy from standards_python.rules.data_index import Bindings
 
 PURE_MODULES: Final = FrozenOrderedSet(
     map(
@@ -100,6 +116,7 @@ PURE_MODULES: Final = FrozenOrderedSet(
             "re",
             "shlex",
             "statistics",
+            "std.capabilities",
             "std.effect",
             "std.result",
             "string",
@@ -181,10 +198,10 @@ GUIDANCE: Final = FrozenOrderedDict.of({
     RuleId("PUR003"): Guided(
         note=(
             "take plain values or synchronous streams of values in public core"
-            " functions, and keep streams out of fields. Keep files, clients,"
-            " ports and callbacks in the shell. Write"
-            " a plain `def` that returns a `std.effect` description for the"
-            " shell to run"
+            " functions, and keep streams out of fields. A plain `def` that"
+            " returns `std.effect.Effect` can take a port declared as the"
+            " payload of a std service or capability. Bind that port in the"
+            " shell, along with files, clients and callbacks"
         ),
         topic=Topic.FUNCTIONS,
         reach=Reach.CORE,
@@ -505,6 +522,176 @@ def ports(tree: Module) -> OrderedSet[str]:
     )
 
 
+STD_EFFECT: Final = "std.effect.Effect"
+STD_SERVICE: Final = "std.effect.Service"
+STD_CAPABILITY: Final = "std.capabilities.capability"
+NO_BINDINGS: Final = FrozenOrderedDict[str, str]()
+
+
+def type_bindings(node: AST, *, origin: Source) -> Iterator[tuple[str, str]]:
+    match node:
+        case Import():
+            yield from map(imported_module, node.names)
+        case ImportFrom():
+            module = resolve(node, origin=origin)
+            yield from (
+                (alias.asname or alias.name, f"{module}.{alias.name}")
+                for alias in node.names
+            )
+        case ClassDef(name=name):
+            yield name, f"{origin.module}.{name}"
+        case _:
+            yield from (
+                (name, "")
+                for name, _ in assignments(node, bindings=NO_BINDINGS)
+            )
+
+
+def module_bindings(tree: Module, *, origin: Source) -> Bindings:
+    return FrozenOrderedDict(
+        binding
+        for node in lexical_nodes(tree)
+        for binding in type_bindings(node, origin=origin)
+    )
+
+
+def provided_port(node: stmt, *, bindings: Bindings) -> Iterator[str]:
+    match node:
+        case ClassDef(bases=bases):
+            yield from (
+                reference(base.slice, bindings=bindings)
+                for base in bases
+                if isinstance(base, Subscript)
+                and reference(base.value, bindings=bindings) == STD_SERVICE
+            )
+        case Assign(value=Call() as call) | AnnAssign(value=Call() as call) if (
+            reference(call.func, bindings=bindings) == STD_CAPABILITY
+        ):
+            match call.args:
+                case [shape] | [_, shape]:
+                    yield reference(shape, bindings=bindings)
+                case _:
+                    pass
+        case _:
+            pass
+
+
+def module_ports(tree: Module, *, bindings: Bindings) -> Iterator[str]:
+    for node in tree.body:
+        yield from provided_port(node, bindings=bindings)
+
+
+@final
+@stateful
+class CorePorts:
+    names: OrderedSet[str]
+    qualified: OrderedSet[str]
+    provided: OrderedSet[str]
+
+
+def core_ports(
+    trees: OrderedMapping[PurePosixPath, Module],
+    *,
+    bindings: OrderedMapping[PurePosixPath, Bindings],
+) -> CorePorts:
+    return CorePorts(
+        names=FrozenOrderedSet(
+            name for tree in trees.values() for name in ports(tree)
+        ),
+        qualified=FrozenOrderedSet(
+            f"{source(path).module}.{node.name}"
+            for path, tree in trees.items()
+            for node in tree.body
+            if isinstance(node, ClassDef) and port(node)
+        ),
+        provided=FrozenOrderedSet(
+            value
+            for path, tree in trees.items()
+            for value in module_ports(tree, bindings=bindings[path])
+            if value
+        ),
+    )
+
+
+def annotated(annotation: expr | None) -> expr | None:
+    match annotation:
+        case Constant(value=str() as text):
+            return next(unquoted(text), None)
+        case _:
+            return annotation
+
+
+def returns_effect(annotation: expr | None, *, bindings: Bindings) -> bool:
+    looked = annotated(annotation)
+    base = looked.value if isinstance(looked, Subscript) else looked
+    return reference(base, bindings=bindings) == STD_EFFECT
+
+
+def resolved_ports(
+    annotation: expr | None, *, bindings: Bindings, qualified: OrderedSet[str]
+) -> Iterator[str]:
+    if annotation is None:
+        return
+    for node in walk(annotation):
+        match node:
+            case Constant(value=str() as text):
+                for parsed in unquoted(text):
+                    yield from resolved_ports(
+                        parsed, bindings=bindings, qualified=qualified
+                    )
+            case Name() | Attribute() if (
+                reference(node, bindings=bindings) in qualified
+            ):
+                if name := name_of(node):
+                    yield name
+            case _:
+                pass
+
+
+def blocked_inputs(
+    given: ApiInput,
+    *,
+    ports: CorePorts,
+    bindings: Bindings,
+    module_level: bool,
+) -> Iterator[str]:
+    function = isinstance(given.node, FunctionDef)
+    fixed = EFFECT_TYPES if function else EFFECT_TYPES | VALUE_STREAMS
+    typed = FrozenOrderedDict.of(bindings) | FrozenOrderedDict(
+        type_parameters(given.node)
+    )
+    approved = (
+        step_inputs(given.node, bindings=typed, ports=ports)
+        if module_level
+        else FrozenOrderedSet[str]()
+    )
+    for annotation in given.annotations:
+        yield from (name for name in names(annotation) if name in fixed)
+        if annotation in approved:
+            continue
+        yield from (name for name in names(annotation) if name in ports.names)
+        yield from resolved_ports(
+            annotation, bindings=typed, qualified=ports.qualified
+        )
+
+
+def step_inputs(
+    node: stmt, *, bindings: Bindings, ports: CorePorts
+) -> OrderedSet[expr]:
+    match node:
+        case FunctionDef() if returns_effect(node.returns, bindings=bindings):
+            provided = ports.provided & ports.qualified
+            return FrozenOrderedSet(
+                annotation
+                for annotation in parameter_annotations(node)
+                if annotation is not None
+                and reference(annotated(annotation), bindings=bindings)
+                in provided
+            )
+        case _:
+            return FrozenOrderedSet()
+
+
 def names(annotation: expr | None) -> Iterator[str]:
     if annotation is None:
         return
@@ -594,17 +781,17 @@ def api_input(node: stmt, *, owner: ClassDef | None) -> Iterator[ApiInput]:
 def api_findings(
     tree: Module,
     *,
-    local_ports: OrderedSet[str],
+    ports: CorePorts,
+    bindings: Bindings,
 ) -> Iterator[Finding]:
-    effects = EFFECT_TYPES | local_ports
-    storage = effects | VALUE_STREAMS
     for given in api_inputs(tree.body):
-        forbidden = effects if isinstance(given.node, FunctionDef) else storage
         taken = FrozenOrderedSet(
-            found
-            for annotation in given.annotations
-            for found in names(annotation)
-            if found in forbidden
+            blocked_inputs(
+                given,
+                ports=ports,
+                bindings=bindings,
+                module_level=given.node in tree.body,
+            )
         )
         yield from (
             Finding(
@@ -640,9 +827,11 @@ def check(
     declared: OrderedSequence[ModuleName] = NO_MODULES,
 ) -> FrozenOrderedDict[PurePosixPath, FrozenList[Finding]]:
     pure = FrozenList((*PURE_MODULES, *declared, *cores, *trusted))
-    local_ports = FrozenOrderedSet(
-        name for tree in trees.values() for name in ports(tree)
+    bindings = FrozenOrderedDict(
+        (path, module_bindings(tree, origin=source(path)))
+        for path, tree in trees.items()
     )
+    declared_ports = core_ports(trees, bindings=bindings)
     listed = FrozenList(
         declared_findings(declared, trees=trees, cores=cores, trusted=trusted),
     )
@@ -652,7 +841,9 @@ def check(
                 path,
                 FrozenList((
                     *import_findings(tree, origin=source(path), pure=pure),
-                    *api_findings(tree, local_ports=local_ports),
+                    *api_findings(
+                        tree, ports=declared_ports, bindings=bindings[path]
+                    ),
                 )),
             )
             for path, tree in trees.items()

@@ -32,6 +32,7 @@ PYPROJECT: Final = "pyproject.toml"
 LOCK: Final = at_root("uv.lock")
 NAMED: Final = nearest(PYPROJECT, "project", "name")
 PURE: Final = nearest(PYPROJECT, "tool", "standards", "pure")
+INTERFACES: Final = nearest(PYPROJECT, "tool", "standards", "interfaces")
 ROLE: Final = at_root(PYPROJECT, "tool", "standards", "role")
 PART_ROLE: Final = nearest(PYPROJECT, "tool", "standards", "role")
 CONTRACTS: Final = nearest(PYPROJECT, "tool", "importlinter")
@@ -57,6 +58,7 @@ LINT: Final = Units(
         EXCEPTED,
         NAMED,
         PURE,
+        INTERFACES,
         CONTRACTS,
         ROLE,
         PART_ROLE,
@@ -134,7 +136,7 @@ def guarded(context: Context) -> Units:
 
 def purity(context: Context) -> Units:
     return Units(
-        grain=PerFile(),
+        grain=PerPart(scope=PartScope.PART),
         config=FrozenList((EXCEPTED, NAMED, PURE, CONTRACTS)),
         found=partial(workspace.trusted_sources, context),
     )
