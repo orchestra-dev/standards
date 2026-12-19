@@ -50,6 +50,21 @@ RUST_RULES: Final = catalog(
             kind=API,
             statement="A core library's public API takes and returns only data.",
         ),
+        Rule(
+            kind="bool-storage", statement="Retained choices use a named type."
+        ),
+        Rule(
+            kind="discarded-result-error",
+            statement="Report an error before returning a value.",
+        ),
+        Rule(
+            kind="numeric-choice",
+            statement="Data fields retain the named cases of a choice.",
+        ),
+        Rule(
+            kind="core-host-capability",
+            statement="The shell performs host operations.",
+        ),
         Rule(kind=FLAKY, statement="A test passes on its first run."),
         Rule(
             kind=BOX,

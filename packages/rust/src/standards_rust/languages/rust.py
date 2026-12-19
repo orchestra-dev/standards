@@ -85,7 +85,7 @@ lazy from checks.plan.declaration import Context
 lazy from std.collections import OrderedMapping, OrderedSet
 
 import standards_rust.rules.cargo
-from standards_rust.languages import profiles
+from standards_rust.languages import profiles, resolved_rules
 from standards_rust.languages.manifests import described
 from standards_rust.languages.payloads import (
     DECODERS,
@@ -112,6 +112,7 @@ from standards_rust.rules import (
     drift,
     evidence,
     layering,
+    resolved,
     scip,
     serde,
     serde_labels,
@@ -434,8 +435,8 @@ def lint_standards(context: Context) -> Iterator[str]:
     return map(
         Path.as_posix,
         (
-            context.standards / CARGO_FRAGMENT,
-            context.standards / CLIPPY_STANDARD,
+            Path(CARGO_FRAGMENT),
+            Path(CLIPPY_STANDARD),
             *((context.project / config,) if config else ()),
         ),
     )
@@ -449,7 +450,7 @@ def manifest_text(text: str | None) -> Result[CargoManifest, Malformed]:
 def lints(
     context: Context, *, member: PurePosixPath = PROJECT_ROOT
 ) -> Steps[FrozenList[str], Malformed]:
-    fragment = yield from text_at(context.standards / CARGO_FRAGMENT)
+    fragment = yield from text_at(Path(CARGO_FRAGMENT))
     standard = yield from manifest_text(fragment)
     source = yield from readable(context.project, path=MANIFEST)
     root = yield from manifest_text(source)
@@ -490,7 +491,7 @@ def configured(
     scope: ClippyScope,
     base: Path | None,
 ) -> Steps[Path, Malformed]:
-    standard = context.standards / CLIPPY_STANDARD
+    standard = Path(CLIPPY_STANDARD)
     base_text = (yield from text_at(base)) if base is not None else None
     based = yield from decode_clippy(base_text or "")
     standard_text = yield from text_at(standard)
@@ -1739,15 +1740,13 @@ def rule_scans(context: Context) -> FrozenList[Scan] | Verdict:
             ))
 
 
-def keyed_rules(check: Check, *, standards: Path) -> Check:
+def keyed_rules(check: Check, *, context: Context) -> Check:
     if check.name == "exceptions":
         return replace(
             check,
             shipped=check.shipped
             + FrozenList(
-                (
-                    standards / "packages/rust/src/standards_rust/rules" / name
-                ).as_posix()
+                (HOME / "rules" / name).as_posix()
                 for name in (
                     "drift.py",
                     "serde.py",
@@ -1758,24 +1757,27 @@ def keyed_rules(check: Check, *, standards: Path) -> Check:
         )
     if check.name != "rules":
         return check
-    return replace(
+    shared = Path(str(resources.files("checks")))
+    utilities = CONFIG / "rules/utils"
+    keyed = replace(
         check,
         shipped=check.shipped
         + FrozenList(
-            (standards / path).as_posix()
+            path.as_posix()
             for path in (
-                "checks/src/checks/base/ast_grep.py",
-                "checks/src/checks/base/sides.py",
-                "checks/src/checks/languages/shared.py",
-                "checks/src/checks/runtime/payloads.py",
-                f"{CONFIG}/rules/utils/bool-type.yml",
-                f"{CONFIG}/rules/utils/in-test.yml",
-                f"{CONFIG}/rules/utils/serde-bool-conversion.yml",
-                "packages/rust/src/standards_rust/languages/rust.py",
-                "packages/rust/src/standards_rust/rules/catalog.py",
+                shared / "base/ast_grep.py",
+                shared / "base/sides.py",
+                shared / "languages/shared.py",
+                shared / "runtime/payloads.py",
+                utilities / "bool-type.yml",
+                utilities / "in-test.yml",
+                utilities / "serde-bool-conversion.yml",
+                HOME / "languages/rust.py",
+                HOME / "rules/catalog.py",
             )
         ),
     )
+    return resolved_rules.with_analysis(keyed, context=context, scans=rule_scans)
 
 
 def cargo_configs(context: Context) -> Iterator[str]:
@@ -1802,7 +1804,7 @@ def checks(context: Context) -> FrozenList[Check]:
     configured_cargo = FrozenList(cargo_configs(context))
     declared = (
         *(
-            keyed_rules(check, standards=context.standards)
+            keyed_rules(check, context=context)
             for check in repository_checks(
                 context,
                 policy=partial(
@@ -1908,6 +1910,7 @@ def checks(context: Context) -> FrozenList[Check]:
     cargo_checks = FrozenOrderedSet((
         "format",
         "lint",
+        "rules",
         *RULES,
         "test",
         "doctest",
@@ -1948,6 +1951,7 @@ GUIDED: Final = FrozenOrderedDict.of({
     **syntax.GUIDANCE,
     **serde.GUIDANCE,
     **serde_labels.GUIDANCE,
+    **resolved.GUIDANCE,
     **determinism.GUIDANCE,
     **unused_public.GUIDANCE,
     **evidence.GUIDANCE,

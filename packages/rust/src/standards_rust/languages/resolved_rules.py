@@ -1,0 +1,209 @@
+from dataclasses import replace
+from functools import partial
+from pathlib import Path, PurePosixPath
+from typing import Final
+lazy from collections.abc import Iterable
+
+from checks.base.ast_grep import Match
+from checks.base.items import item_at
+from checks.base.values import Passed, Verdict
+from checks.languages.judging import checkers_of, undecoded
+from checks.languages.shared import scanned
+from checks.plan.declaration import (
+    Check,
+    CheckOptions,
+    Context,
+    Toolchain,
+    Whole,
+)
+from std.collections import (
+    FrozenList,
+    FrozenOrderedSet,
+    OrderedSequence,
+    OrderedSet,
+)
+from std.result import Err, Ok
+lazy from checks.languages.shared import Scans
+
+from standards_rust.languages import resolved, resolved_inputs
+from standards_rust.languages.units import CRATES
+from standards_rust.rules.catalog import allowed_macro
+from standards_rust.rules.resolved import (
+    CHECK,
+    MACRO,
+    RULES,
+    Diagnostic,
+    Report,
+    Site,
+    described,
+    findings,
+)
+
+BOOLEAN_SYNTAX: Final = FrozenOrderedSet(("bool-position",))
+PARSE_FALLBACK: Final = "parse-and-fallback-exception"
+
+
+def point(match: Match) -> tuple[int, int]:
+    return match.line, match.column
+
+
+def overlaps(match: Match, *, site: Site, project: PurePosixPath) -> bool:
+    return project / match.path == site.path and (
+        site.line,
+        site.byte_column,
+    ) <= point(match) < (site.end_line, site.end_byte_column)
+
+
+def duplicates(
+    diagnostic: Diagnostic,
+    *,
+    matches: Iterable[Match],
+    project: PurePosixPath,
+) -> bool:
+    match diagnostic.rule:
+        case "bool-storage":
+            rules = BOOLEAN_SYNTAX
+        case "discarded-result-error":
+            rules = FrozenOrderedSet((PARSE_FALLBACK,))
+        case _:
+            return False
+    return any(
+        match.rule in rules
+        and overlaps(match, site=diagnostic.site, project=project)
+        for match in matches
+    )
+
+
+def policy_finding(diagnostic: Diagnostic, *, project: PurePosixPath) -> Match:
+    site = diagnostic.site
+    return Match(
+        path=site.path.relative_to(project),
+        line=site.line,
+        column=site.byte_column,
+        rule=diagnostic.rule,
+        message=described(diagnostic),
+        item=item_at(diagnostic.owner.split("::") if diagnostic.owner else ()),
+    )
+
+
+def kept_syntax(
+    match: Match,
+    *,
+    macros: OrderedSet[tuple[PurePosixPath, tuple[int, int]]],
+    compiled: OrderedSet[PurePosixPath],
+    project: PurePosixPath,
+    diagnostics: Iterable[Diagnostic],
+) -> bool:
+    path = project / match.path
+    match match.rule:
+        case "drop-fn":
+            return path not in compiled
+        case "construct-macro":
+            return (path, point(match)) not in macros
+        case "impl-trait" | "construct-item-trait" | "dyn":
+            return not any(
+                row.rule == match.rule
+                and overlaps(match, site=row.site, project=project)
+                for row in diagnostics
+            )
+        case _:
+            return True
+
+
+def adjusted(
+    matches: OrderedSequence[Match],
+    /,
+    *,
+    reports: OrderedSequence[Report],
+    project: PurePosixPath,
+) -> FrozenList[Match]:
+    diagnostics = findings(reports, project=project)
+    allowed = FrozenOrderedSet(
+        (site.path, (site.line, site.byte_column))
+        for report in reports
+        for site in report.allowed_macros
+    )
+    known = allowed | FrozenOrderedSet(
+        (row.site.path, (row.site.line, row.site.byte_column))
+        for row in diagnostics
+        if row.rule == MACRO
+    )
+    compiled = FrozenOrderedSet(
+        path for report in reports for path in report.files
+    )
+    return FrozenList((
+        *(
+            row
+            for row in matches
+            if kept_syntax(
+                row,
+                macros=known,
+                compiled=compiled,
+                project=project,
+                diagnostics=diagnostics,
+            )
+        ),
+        *(
+            policy_finding(row, project=project)
+            for row in diagnostics
+            if row.rule in RULES
+            and not duplicates(row, matches=matches, project=project)
+        ),
+    ))
+
+
+def applicable(project: Path) -> bool:
+    return (project / "Cargo.toml").is_file()
+
+
+def enforced(context: Context, *, scans: Scans) -> Verdict:
+    match resolved.analysed(context):
+        case Err(error):
+            evidence = undecoded(context, check=CHECK, error=error)
+        case Ok(Verdict() as evidence):
+            pass
+        case Ok(FrozenList() as reports):
+            project = PurePosixPath(context.project.resolve().as_posix())
+            return scanned(
+                context,
+                scans=scans,
+                selected=FrozenList(),
+                allowed=allowed_macro,
+                adjust=partial(adjusted, reports=reports, project=project),
+                additional_rules=RULES,
+            )
+        case _:
+            return resolved.failed(
+                "resolved analysis returned an invalid report"
+            )
+    syntax = scanned(
+        context, scans=scans, selected=FrozenList(), allowed=allowed_macro
+    )
+    return (
+        replace(syntax, status=evidence.status)
+        if isinstance(syntax.status, Passed)
+        else syntax
+    )
+
+
+def with_analysis(check: Check, *, context: Context, scans: Scans) -> Check:
+    if not applicable(context.project):
+        return check
+    return replace(
+        check,
+        run=Whole(run=partial(enforced, scans=scans)),
+        checkers=FrozenList((*check.checkers, *checkers_of(enforced))),
+        units=replace(
+            CRATES,
+            grain=resolved_inputs.workspace(context),
+            config=FrozenList((*CRATES.config, *check.units.config)),
+            configs=CRATES.configs | check.units.configs,
+        ),
+        options=CheckOptions(toolchain=Toolchain.PINNED),
+        shipped=check.shipped
+        + resolved.source_paths()
+        + FrozenList((
+            str(Path(__file__).resolve()),
+            str(Path(resolved_inputs.__file__).resolve()),
+        )),
+    )

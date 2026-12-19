@@ -1,0 +1,193 @@
+from pathlib import PurePosixPath
+from typing import Final, NamedTuple, final
+lazy from collections.abc import Iterable
+
+from checks.base import stale
+from checks.base.exceptions import RuleId
+from checks.base.guidance import Guided, Topic
+from checks.base.items import item_at
+from checks.base.values import Finding, Outcome
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    FrozenOrderedSet,
+    tally,
+)
+from std.record import record
+lazy from checks.base.exceptions import Exceptions
+
+CHECK: Final = "resolved"
+BOOLEAN_STORAGE: Final = "bool-storage"
+DISCARDED_ERROR: Final = "discarded-result-error"
+DROP_FUNCTION: Final = "drop-fn"
+MACRO: Final = "construct-macro"
+HOST: Final = "core-host-capability"
+NUMERIC_CHOICE: Final = "numeric-choice"
+TRAIT_IMPL: Final = "impl-trait"
+TRAIT_DEF: Final = "construct-item-trait"
+TRAIT_OBJECT: Final = "dyn"
+
+GUIDANCE: Final = FrozenOrderedDict.of({
+    RuleId(BOOLEAN_STORAGE): Guided(
+        note="Store the keys for membership or represent retained cases with a named enum.",
+        topic=Topic.TYPES,
+    ),
+    RuleId(DISCARDED_ERROR): Guided(
+        note="Propagate a Result error with `?` or handle it explicitly with a named failure.",
+        topic=Topic.ERRORS,
+    ),
+    RuleId(NUMERIC_CHOICE): Guided(
+        note="Store and encode the named cases of a choice in data fields.",
+        topic=Topic.TYPES,
+    ),
+})
+RULES: Final = FrozenOrderedSet[str]((
+    BOOLEAN_STORAGE,
+    DISCARDED_ERROR,
+    NUMERIC_CHOICE,
+    DROP_FUNCTION,
+    MACRO,
+    TRAIT_IMPL,
+    TRAIT_DEF,
+    TRAIT_OBJECT,
+))
+
+
+@final
+@record
+class Target:
+    manifest: PurePosixPath
+    source: PurePosixPath
+    test: bool
+    features: FrozenList[str]
+
+
+@final
+@record
+class Site:
+    path: PurePosixPath
+    line: int
+    column: int
+    byte_column: int
+    end_line: int
+    end_column: int
+    end_byte_column: int
+
+
+@final
+@record
+class Diagnostic:
+    site: Site
+    rule: str
+    owner: str
+    message: str
+
+
+@final
+@record
+class Report:
+    target: Target
+    package: str
+    library: bool
+    platform: str
+    files: FrozenList[PurePosixPath]
+    findings: FrozenList[Diagnostic]
+    allowed_macros: FrozenList[Site]
+
+
+def uncovered(
+    expected: Iterable[Target], *, observed: Iterable[Target]
+) -> FrozenList[Target]:
+    wanted = tally(expected)
+    found = tally(observed)
+    return FrozenList(
+        target
+        for target in FrozenOrderedSet((*wanted, *found))
+        if wanted.get(target, 0) != found.get(target, 0)
+    )
+
+
+def findings(
+    reports: Iterable[Report], *, project: PurePosixPath
+) -> FrozenList[Diagnostic]:
+    return FrozenList(
+        sorted(
+            FrozenOrderedSet(
+                diagnostic
+                for report in reports
+                for diagnostic in report.findings
+                if diagnostic.site.path.is_relative_to(project)
+            ),
+            key=order_of,
+        )
+    )
+
+
+class FindingOrder(NamedTuple):
+    path: PurePosixPath
+    line: int
+    column: int
+    rule: str
+    owner: str
+    message: str
+
+
+def order_of(diagnostic: Diagnostic) -> FindingOrder:
+    site = diagnostic.site
+    return FindingOrder(
+        path=site.path,
+        line=site.line,
+        column=site.column,
+        rule=diagnostic.rule,
+        owner=diagnostic.owner,
+        message=diagnostic.message,
+    )
+
+
+def described(diagnostic: Diagnostic) -> str:
+    if diagnostic.owner:
+        return f"{diagnostic.owner}: {diagnostic.message}"
+    return diagnostic.message
+
+
+def exception_site(
+    diagnostic: Diagnostic, *, project: PurePosixPath
+) -> stale.Finding:
+    return stale.Finding(
+        path=diagnostic.site.path.relative_to(project),
+        rule=diagnostic.rule,
+        item=item_at(diagnostic.owner.split("::"))
+        if diagnostic.owner
+        else item_at(()),
+    )
+
+
+def outcome(
+    exceptions: Exceptions,
+    /,
+    *,
+    diagnostics: Iterable[Diagnostic],
+    project: PurePosixPath,
+    rules: Iterable[str],
+) -> Outcome:
+    found = FrozenList(
+        (diagnostic, exception_site(diagnostic, project=project))
+        for diagnostic in diagnostics
+    )
+    active = FrozenOrderedSet(rules)
+    return stale.reported(
+        (
+            Finding(
+                rule=diagnostic.rule,
+                message=described(diagnostic),
+                path=site.path,
+                line=diagnostic.site.line,
+            )
+            for diagnostic, site in found
+            if not exceptions.covers(site.rule, path=site.path, item=site.item)
+        ),
+        stale=stale.stale_exceptions(
+            (entry for entry in exceptions.entries if entry.rule in active),
+            found=(site for _, site in found),
+        ),
+    )
