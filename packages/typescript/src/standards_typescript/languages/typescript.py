@@ -2617,9 +2617,26 @@ PACKAGE_CHECKS: Final = FrozenList((
 ))
 
 
+WEB_TEMPLATES: Final = "fixtures/web-templates"
+OXLINT_TEMPLATES: Final = (
+    f"{WEB_TEMPLATES}/oxlint-active.ts",
+    f"{WEB_TEMPLATES}/oxlint-imports.ts",
+    f"{WEB_TEMPLATES}/oxlint-inspection.ts",
+    f"{WEB_TEMPLATES}/oxlint-layer.ts",
+)
+VITEST_TEMPLATES: Final = (f"{WEB_TEMPLATES}/vitest-profile.ts",)
+STRYKER_TEMPLATES: Final = (
+    f"{WEB_TEMPLATES}/stryker-import.ts",
+    f"{WEB_TEMPLATES}/stryker-json-import.ts",
+    f"{WEB_TEMPLATES}/stryker-profile.ts",
+    f"{WEB_TEMPLATES}/stryker.ts",
+)
+
+
 SHIPPED: Final = FrozenOrderedDict.of({
     "format": ("tools", OXFMT_CONFIG),
-    "lint": ("tools", OXLINT, SHELL),
+    "exceptions": OXLINT_TEMPLATES,
+    "lint": ("tools", OXLINT, SHELL, *OXLINT_TEMPLATES),
     "types": ("tools", "tsconfig.base.json"),
     "unused": ("tools", KNIP_HINTS),
     "unused-tests": ("tools", KNIP_HINTS),
@@ -2629,6 +2646,7 @@ SHIPPED: Final = FrozenOrderedDict.of({
         "vitest.fast-check.projects.ts",
         "vitest.fast-check.setup.ts",
         "vitest.setup.ts",
+        *VITEST_TEMPLATES,
     ),
     "mutation": (
         "tools",
@@ -2638,6 +2656,8 @@ SHIPPED: Final = FrozenOrderedDict.of({
         "vitest.fast-check.projects.ts",
         "vitest.fast-check.setup.ts",
         "vitest.setup.ts",
+        *VITEST_TEMPLATES,
+        *STRYKER_TEMPLATES,
     ),
 })
 
@@ -2657,6 +2677,7 @@ def shipped(check: Check, *, context: Context) -> Check:
     return replace(
         check,
         shipped=FrozenList((
+            *check.shipped,
             *(
                 (standard / name).as_posix()
                 for name in SHIPPED.get(check.name, ())
@@ -2680,8 +2701,13 @@ def checks(context: Context) -> FrozenList[Check]:
         ),
     )
     return FrozenList((
-        *vitest_setup.keyed(
-            declarations, project=context.project, config=config
+        *(
+            shipped(declaration, context=context)
+            if declaration.name == "exceptions"
+            else declaration
+            for declaration in vitest_setup.keyed(
+                declarations, project=context.project, config=config
+            )
         ),
         *(shipped(check, context=context) for check in tool_checks(context)),
         duplication(context, formats="typescript,javascript,css"),
