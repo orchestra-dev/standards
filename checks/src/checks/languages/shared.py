@@ -516,13 +516,13 @@ def parts_of(
 
 
 @do
-def specs_at(folder: Path) -> Steps[Specs | None, Malformed]:
+def markdown_paths_at(folder: Path) -> Steps[PartsFile, Malformed]:
     text = yield from readable(folder, path=CHECKS_TOML)
     match decode_parts(text) if text is not None else None:
-        case Ok(PartsFile(specs=Specs() as specs)):
-            return specs
+        case Ok(found):
+            return found
         case _:
-            return None
+            return PartsFile()
 
 
 @do
@@ -576,10 +576,12 @@ def linked(root: Path, *, scope: Scope) -> Steps[Outcome, Malformed]:
 
 @do
 def budgeted(root: Path, *, scope: Scope) -> Steps[Outcome, Malformed]:
+    allowed = yield from markdown_paths_at(root)
     return markdown.budgeted(
         (yield from readable_texts(root, paths=scope.sources)),
         prefix=scope.prefix,
-        specs=(yield from specs_at(root)),
+        specs=allowed.specs if isinstance(allowed.specs, Specs) else None,
+        fixtures=allowed.fixtures or FrozenList(),
     )
 
 
@@ -683,13 +685,22 @@ def glossary_digest(root: Path, *, scope: Scope) -> Steps[Key, Malformed]:
 
 @do
 def markdown_digest(root: Path, *, scope: Scope) -> Steps[Key, Malformed]:
-    specs = yield from specs_at(root)
+    allowed = yield from markdown_paths_at(root)
+    specs = allowed.specs
     paths = scope.sources
     return documents_digest(
         scope,
         paths=paths,
         found=(yield from readable_texts(root, paths=paths)),
-        details=FrozenList((specs.folder.as_posix(),)) if specs else (),
+        details=(
+            *(
+                ("specs", specs.folder.as_posix())
+                if isinstance(specs, Specs)
+                else ()
+            ),
+            "fixtures",
+            *(folder.as_posix() for folder in allowed.fixtures or ()),
+        ),
     )
 
 

@@ -11,6 +11,7 @@ from std.record import record, stateful
 lazy from std.collections import OrderedSequence, OrderedSet
 
 from checks.base.exceptions import (
+    BASELINE,
     COMMENT,
     EXCEPTIONS,
     FLAKY,
@@ -121,6 +122,10 @@ CORE: Final[FrozenList[Entry]] = FrozenList((
     Rule(
         kind=PARTS,
         statement="Every tracked source file belongs to a declared part.",
+    ),
+    Rule(
+        kind=BASELINE,
+        statement="A declared baseline moves only in its permitted direction.",
     ),
     Rule(
         kind=MARKDOWN,

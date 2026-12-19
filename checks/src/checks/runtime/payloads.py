@@ -17,10 +17,13 @@ from checks.base.ast_grep import (
     parse_match,
 )
 from checks.base.exceptions import (
+    ALLOWANCE,
     AstGrepRule,
+    BaselineAllowance,
     ExceptionsFile,
     ExceptionTable,
     RuleId,
+    UnreadAllowance,
     known_field,
     table_count,
     table_path,
@@ -36,7 +39,14 @@ from checks.plan.command_checks import (
     places,
     relative_path,
 )
-from checks.plan.parts import PART_KEYS, SPECS, PartsFile, PartTable, UnfitSpecs
+from checks.plan.parts import (
+    FIXTURES,
+    PART_KEYS,
+    SPECS,
+    PartsFile,
+    PartTable,
+    UnfitSpecs,
+)
 from checks.rules.repository.markdown import Specs
 from checks.rules.repository.run_steps import (
     LiteralCondition,
@@ -58,6 +68,7 @@ class ExceptionFields(TypedDict, total=False, extra_items=toml.Value):
     binaries: Recoverable[FrozenList[str]]
     dependencies: Recoverable[FrozenList[str]]
     count: Recoverable[int]
+    allowance: Recoverable[BaselineAllowance]
 
 
 @with_config(strict=True)
@@ -84,6 +95,9 @@ def exception_table(fields: ExceptionFields) -> ExceptionTable:
         if "dependencies" in fields
         else None,
         count=table_count(fields.get("count")) if "count" in fields else None,
+        allowance=(fields.get(ALLOWANCE) or UnreadAllowance())
+        if ALLOWANCE in fields
+        else None,
         unknown=FrozenList(key for key in fields if not known_field(key)),
     )
 
@@ -117,6 +131,7 @@ PartFields: Final = TypedDict(
 class PartDocument(TypedDict, total=False, extra_items=toml.Value):
     part: FrozenList[Recoverable[PartFields]]
     specs: Recoverable[str]
+    fixtures: Recoverable[FrozenList[str]]
 
 
 def optional[T](value: Iterable[T] | None) -> FrozenList[T] | None:
@@ -145,6 +160,15 @@ def specs_setting(document: PartDocument) -> Specs | UnfitSpecs | None:
             return UnfitSpecs()
 
 
+def fixture_folders(document: PartDocument) -> FrozenList[PurePosixPath] | None:
+    given = document.get(FIXTURES, FrozenList())
+    if given is None:
+        return None
+    paths = FrozenList(map(relative_path, given))
+    fitted = FrozenList(path for path in paths if path and path.parts)
+    return fitted if len(fitted) == len(paths) else None
+
+
 def parts_file(document: PartDocument) -> PartsFile:
     return PartsFile(
         parts=FrozenList(
@@ -152,6 +176,7 @@ def parts_file(document: PartDocument) -> PartsFile:
             for fields in document.get("part", ())
         ),
         specs=specs_setting(document),
+        fixtures=fixture_folders(document),
     )
 
 

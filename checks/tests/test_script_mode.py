@@ -151,3 +151,17 @@ def test_yaml_outside_the_places_only_yaml_is_read_is_a_finding() -> None:
         stale,
         "Found 1 issues",
     )
+
+
+def test_only_the_github_issue_template_folder_allows_template_yaml() -> None:
+    modes = yaml_modes(
+        PurePosixPath(".github/ISSUE_TEMPLATE/bug.yml"),
+        PurePosixPath(".github/ISSUE_TEMPLATE/config.yaml"),
+        PurePosixPath(".github/ISSUE_TEMPLATE/nested/bug.yml"),
+        PurePosixPath(".github/ISSUE_TEMPLATES/bug.yml"),
+    )
+    outcome = checked(modes, exceptions=load(None))
+    assert FrozenList(str(finding.path) for finding in outcome.findings) == (
+        ".github/ISSUE_TEMPLATE/nested/bug.yml",
+        ".github/ISSUE_TEMPLATES/bug.yml",
+    )

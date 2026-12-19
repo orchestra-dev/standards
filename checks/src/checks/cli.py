@@ -36,7 +36,7 @@ from checks.plan.declaration import Context
 from checks.plan.parts import failures
 from checks.plan.selection import Selection, stages_of
 from checks.plan.tools import probed
-from checks.runtime import notes, queue_proof
+from checks.runtime import baselines, notes, queue_proof
 from checks.runtime.fixing import fixes
 from checks.runtime.forks import ALONE, UNFINISHED, concurrently
 from checks.runtime.git import repository, worktree
@@ -382,7 +382,13 @@ def ratcheted_checks(
     shell: Shell, *, mode: Mode, parts: OrderedSequence[Part]
 ) -> int:
     status = all_checked(shell, mode=mode, parts=parts)
-    return max(status, ratchet(shell)) if mode == "verify" else status
+    return max(status, verified_ratchets(shell)) if mode == "verify" else status
+
+
+def verified_ratchets(shell: Shell) -> int:
+    problems = baselines.problems(shell)
+    complain(problems)
+    return max(ratchet(shell), 1 if problems else 0)
 
 
 def every(shell: Shell, *, mode: Mode, given: OrderedSequence[str]) -> int:
@@ -664,7 +670,7 @@ def verify(shell: Shell, *, proof_mode: ProofMode | None) -> int:
             _ = shell.write(
                 f"checks verify: reused complete pass without per-unit planning ({elapsed:.2f}s)\n"
             )
-            return ratchet(shell)
+            return verified_ratchets(shell)
     return ratcheted_checks(shell, mode="verify", parts=parts)
 
 

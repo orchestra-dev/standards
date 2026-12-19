@@ -39,6 +39,11 @@ PART_KEYS: Final = FrozenOrderedSet[str]((
     TEST_TREES,
 ))
 SPECS: Final = "specs"
+FIXTURES: Final = "fixtures"
+UNFIT_FIXTURES: Final = (
+    f"{CHECKS_TOML}: `{FIXTURES}` must name folders below the root; fix: give"
+    ' their paths from the repository root, such as `fixtures = ["tests/data"]`'
+)
 UNFIT_SPECS: Final = (
     f"{CHECKS_TOML}: `{SPECS}` names no folder below the root; fix: set it to"
     " the specs folder by its path from the repository root, such as"
@@ -89,6 +94,9 @@ class UnfitSpecs: ...
 class PartsFile:
     parts: FrozenList[PartTable | None] = field(default_factory=FrozenList)
     specs: Specs | UnfitSpecs | None = None
+    fixtures: FrozenList[PurePosixPath] | None = field(
+        default_factory=FrozenList
+    )
 
 
 def path_problems(where: str, *, path: PurePosixPath | None) -> Iterator[str]:
@@ -219,6 +227,7 @@ def load(
         problems=FrozenList((
             *chain.from_iterable(found for _, found in checked),
             *((UNFIT_SPECS,) if unfit else ()),
+            *((UNFIT_FIXTURES,) if data.fixtures is None else ()),
         )),
     )
 
@@ -238,7 +247,6 @@ def coverage(
         parts=FrozenList(
             Covering(language=part.language, path=part.path)
             for part in loaded.entries
-            if not part.checks
         ),
         exceptions=exceptions,
     )

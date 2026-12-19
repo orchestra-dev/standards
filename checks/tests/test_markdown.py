@@ -14,7 +14,7 @@ from checks.rules.repository.markdown import FIX, Specs, budgeted
 OTHER: Final = (
     "is Markdown, which only AGENTS.md, CLAUDE.md, README.md, PRINCIPLES.md,"
     f" GLOSSARY.md may be, besides a skill's files in .agents/skills/<name>/"
-    f" and the specs folder `specs` names in checks.toml; {FIX}"
+    f" and the specs and fixture folders `specs` and `fixtures` name in checks.toml; {FIX}"
 )
 ROOT: Final = PurePosixPath()
 
