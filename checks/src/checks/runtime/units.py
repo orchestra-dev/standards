@@ -47,6 +47,7 @@ from librarian.core.tree import (
     NotADirectory,
     RepoPath,
     Role,
+    Segment,
     Untracked,
     parse_path,
 )
@@ -96,6 +97,7 @@ from checks.base import values
 from checks.base.values import ScopeName
 from checks.plan import declaration
 from checks.plan.units import (
+    AncestorConfig,
     At,
     AtRoot,
     Everywhere,
@@ -446,9 +448,40 @@ def config_selection(
                 ),
                 None,
             )
+        case AncestorConfig(marker=marker, names=names):
+            found = ancestor_config(part, tree=tree, marker=marker, names=names)
         case _:
             assert_never(file)
     return Exactly(file=found) if found is not None else None
+
+
+def ancestor_config(
+    part: Part,
+    *,
+    tree: FileTree,
+    marker: Segment,
+    names: OrderedSequence[Segment],
+) -> File | None:
+    folders = folders_up(part)
+    nearest = next(
+        (
+            folder
+            for folder in folders
+            if tracked(tree, path=folder.child(marker)) is not None
+        ),
+        None,
+    )
+    if nearest is None:
+        return None
+    return next(
+        (
+            found
+            for folder in (nearest, *folders)
+            for name in names
+            if (found := tracked(tree, path=folder.child(name))) is not None
+        ),
+        None,
+    )
 
 
 def settings_of(
@@ -860,12 +893,38 @@ def grown(
             return (
                 Grown(
                     scope=named(subject),
-                    checks=stored_checks,
+                    checks=subject_checks(
+                        subject,
+                        checks=stored_checks,
+                        units=checking.units,
+                        tree=keys.tree,
+                    ),
                     subject=subject,
                     inputs=inputs,
                 )
                 for subject in subjects_of(grain, files=files, growing=growing)
             )
+
+
+def subject_checks(
+    subject: Subject,
+    *,
+    checks: FrozenList[Check],
+    units: Units,
+    tree: FileTree,
+) -> FrozenList[Check]:
+    if not units.file_config or not isinstance(subject, InFile):
+        return checks
+    inputs = FrozenList(
+        settings_of(
+            units.file_config,
+            part=Part(path=subject.file.path.parent),
+            tree=tree,
+        )
+    )
+    return FrozenList(
+        replace(check, config=check.config + inputs) for check in checks
+    )
 
 
 @final

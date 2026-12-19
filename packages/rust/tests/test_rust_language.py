@@ -1,6 +1,5 @@
 from dataclasses import field, replace
 from enum import Enum
-from hashlib import sha256
 from itertools import pairwise
 from json import dumps
 from os import getenv
@@ -34,8 +33,11 @@ from checks.runtime.package import languages
 from checks.runtime.process import SUBPROCESSES, run
 from checks.runtime.units import (
     Checking,
+    ExternalStandards,
+    Growing,
     Opened,
     Shipped,
+    keyed,
     opened,
     shipped_version,
 )
@@ -51,6 +53,7 @@ from std.collections import (
     OrderedSequence,
 )
 from std.record import record, stateful
+from std.result import Err
 lazy from checks.base.pins import PinName
 lazy from checks.plan.declaration import Check
 
@@ -235,6 +238,7 @@ class Cargo:
     messages: str | None = None
     errors: str = ""
     clippy: int = 0
+    members: FrozenList[str] = FrozenList(("core", "app"))
     rustdoc: int = 0
     undocumented: str = ""
     doctest: int = 0
@@ -274,6 +278,14 @@ class Cargo:
             self.availability is CargoAvailability.BROKEN and program == "cargo"
         ):
             return finished(invocation, NOT_STARTED, err=UNSTARTED)
+        kept = FrozenList(word for word in words if not word.startswith("+"))
+        if program == "cargo" and kept == (
+            "metadata",
+            "--no-deps",
+            "--format-version",
+            "1",
+        ):
+            return finished(invocation, 0, self._metadata())
         with (self.root.parent / CALLS).open("a", encoding="utf-8") as record:
             watched = (invocation.env.get(name, "none") for name in WATCHED)
             argv = "\t".join(invocation.argv)
@@ -282,9 +294,6 @@ class Cargo:
             case "uvx":
                 return finished(invocation, self.probe, self.probed)
             case "cargo":
-                kept = FrozenList(
-                    word for word in words if not word.startswith("+")
-                )
                 return self.cargo(invocation, kept)
             case _:
                 return Finished(status=0)
@@ -311,6 +320,27 @@ class Cargo:
                 return finished(invocation, self.machete, "unused: none\n")
             case _:
                 return Finished(status=self.doctest)
+
+    def _metadata(self) -> str:
+        packages = FrozenList(
+            FrozenOrderedDict.of({
+                "name": member,
+                "manifest_path": str(self.root / member / "Cargo.toml"),
+                "dependencies": FrozenList((
+                    FrozenOrderedDict.of({"path": str(self.root / "core")}),
+                ))
+                if member == "app"
+                else FrozenList(),
+            })
+            for member in self.members
+        )
+        return dumps(
+            FrozenOrderedDict.of({
+                "workspace_root": str(self.root),
+                "packages": packages,
+            }),
+            default=dict,
+        )
 
     def clippy_messages(self) -> str:
         if self.messages is not None:
@@ -697,16 +727,17 @@ def test_lints_come_from_the_fragment_unless_the_manifest_declares_them(
             "Cargo.toml": "[workspace.lints.clippy]\nall = 'deny'\n",
         }),
     )
-    assert ok(lints(given)) == BANS
+    advice = ("-A", "clippy::option_if_let_else", "-A", "clippy::map_unwrap_or")
+    assert ok(lints(given)) == (*BANS, *advice)
     write(
         root,
         files=FrozenOrderedDict.of({
             "Cargo.toml": "[lints]\nworkspace = true\n"
         }),
     )
-    assert ok(lints(given)) == BANS
+    assert ok(lints(given)) == (*BANS, *advice)
     write(root, files=FrozenOrderedDict.of({"Cargo.toml": "not toml ["}))
-    assert ok(lints(given)) == found
+    assert isinstance(lints(given), Err)
 
 
 def test_lint_reports_clippy_findings_from_its_json_messages(
@@ -723,6 +754,7 @@ def test_lint_reports_clippy_findings_from_its_json_messages(
             message(root, "aborting due to 1 previous error", file=None),
             message(root, "unused", code=None, level="warning"),
             message(root, "noted", level="note"),
+            '{"reason":"build-finished","success":false}',
         )),
         errors="error: could not compile `app` (bin) due to 1 error\n",
         clippy=101,
@@ -752,15 +784,13 @@ def test_lint_reports_clippy_findings_from_its_json_messages(
     assert "could not compile `app`" in written
     (call,) = linted.called()
     clippy = (
-        f"{TOOLCHAIN} clippy --workspace --keep-going --all-targets"
+        f"{TOOLCHAIN} clippy --keep-going --all-targets --workspace --no-deps"
         " --message-format=json -- -D warnings"
     )
     assert call.startswith(clippy)
-    folder = linted.context().logs / "lint"
-    assert FrozenList(linted.environments()) == (
-        f"sccache {folder.as_posix()}",
-    )
-    assert FrozenList(linted.called("sccache")) == ("--start-server",)
+    (invocation,) = linted.calls()
+    assert invocation.wrapper == "sccache"
+    folder = Path(invocation.clippy_config)
     config = (folder / "clippy.toml").read_text(encoding="utf-8")
     assert "disallowed-types" in config
     assert "alloc::rc::Rc" not in config
@@ -779,6 +809,21 @@ def test_a_clippy_error_does_not_pass_an_unreached_crate(cargo: Cargo) -> None:
     assert FrozenList(verdict.unrun) == ("core/src/lib.rs",)
     assert FrozenList(finding.path for finding in verdict.findings) == (
         PurePosixPath("app/src/main.rs"),
+    )
+
+
+@pytest.mark.parametrize("status", FrozenList((-9, 101)))
+def test_lint_reports_an_incomplete_cargo_execution(
+    cargo: Cargo, status: int
+) -> None:
+    partial = message(cargo.root, "used `unwrap()`") if status < 0 else ""
+    verdict = replace(cargo, clippy=status, messages=partial).ran("lint")
+    assert isinstance(verdict.status, Failed)
+    assert verdict.status.reason == Reason(
+        text=f"cargo clippy did not complete (status {status}); see lint.log",
+    )
+    assert FrozenList(found.rule for found in verdict.findings) == (
+        ("clippy::unwrap_used",) if partial else ()
     )
 
 
@@ -822,6 +867,54 @@ def test_lint_rekeys_when_the_loaded_project_config_changes(
 
     assert without != before
     assert before != after
+
+
+def clippy_unit_keys(given: Context, check: str) -> FrozenOrderedDict[str, str]:
+    library = opened(given.project, root=given.project)
+    assert isinstance(library, Opened)
+    declaration = named(given, check)
+    checking = Checking(
+        check=check,
+        units=declaration.units,
+        checkers=declaration.checkers,
+        version="",
+        standards_source=ExternalStandards(),
+    )
+    growing = Growing(
+        keys=library.keys,
+        part=library.part,
+        root=given.project,
+        otherwise=lambda _: lambda path: path.suffix == ".rs",
+        by=lambda _: None,
+    )
+    return FrozenOrderedDict(
+        (unit.scope, key)
+        for unit in keyed((checking,), growing=growing).keyed.get(check, ())
+        for key in unit.keys.values()
+    )
+
+
+@pytest.mark.parametrize("check", FrozenList(("lint", "core")))
+def test_nested_clippy_edits_rekey_only_the_owning_package(
+    cargo: Cargo, check: str
+) -> None:
+    project = cargo.root
+    tracked(project)
+    given = cargo.context()
+    before = clippy_unit_keys(given, check)
+    added = project / "app/.clippy.toml"
+    _ = added.write_text('msrv = "1.80"\n', encoding="utf-8")
+    track(added)
+    configured = clippy_unit_keys(given, check)
+    _ = added.write_text('msrv = "1.81"\n', encoding="utf-8")
+    edited = clippy_unit_keys(given, check)
+    assert edited["app/src/main.rs"] != configured["app/src/main.rs"]
+    assert configured["app/src/main.rs"] != before["app/src/main.rs"]
+    assert (
+        edited["core/src/lib.rs"]
+        == configured["core/src/lib.rs"]
+        == before["core/src/lib.rs"]
+    )
 
 
 def test_lint_names_no_path_for_a_finding_outside_the_project(
@@ -875,6 +968,33 @@ def test_lint_passes_with_the_wrapper_the_caller_set(cargo: Cargo) -> None:
     assert wrapped.log("lint").startswith("lint: ")
 
 
+def test_sccache_startup_does_not_inherit_the_run_temp(cargo: Cargo) -> None:
+    given = replace(
+        cargo.context(),
+        environment=FrozenOrderedDict.of({
+            **cargo.context().environment,
+            "TMPDIR": str(cargo.root / "run-scratch"),
+            "SCCACHE_SERVER_UDS": str(cargo.root / "private.sock"),
+        }),
+    )
+    startup = cargo.root.parent / "sccache-tmp"
+
+    def launch(invocation: Invocation) -> Finished:
+        if invocation.argv == ("sccache", "--start-server"):
+            _ = startup.write_text(
+                invocation.env.get("TMPDIR", ""), encoding="utf-8"
+            )
+        return cargo.run(invocation)
+
+    assert (
+        ran(replace(given, tools=faked(launch, *cargo.missing)), "lint").status
+        == Passed()
+    )
+    assert startup.read_text(encoding="utf-8") != given.environment.get(
+        "TMPDIR"
+    )
+
+
 def test_lint_runs_cargo_without_sccache_and_skips_without_cargo(
     cargo: Cargo,
 ) -> None:
@@ -895,7 +1015,8 @@ def test_lint_uses_the_clippy_config_the_project_keeps(cargo: Cargo) -> None:
         files=FrozenOrderedDict.of({"clippy.toml": 'msrv = "1.80"\n'}),
     )
     assert cargo.ran("lint") == Verdict(status=Passed())
-    config = cargo.context().logs / "lint/clippy.toml"
+    (invocation,) = cargo.calls()
+    config = Path(invocation.clippy_config) / "clippy.toml"
     assert 'msrv = "1.80"' in config.read_text(encoding="utf-8")
     write(cargo.root, files=FrozenOrderedDict.of({"clippy.toml": "not toml ["}))
     verdict = cargo.ran("lint")
@@ -908,20 +1029,15 @@ def test_lint_uses_the_clippy_config_the_project_keeps(cargo: Cargo) -> None:
     assert "at byte 7" in cargo.log("lint")
 
 
-def core_folder(project: Path) -> Path:
-    checkout = sha256(project.resolve().as_posix().encode()).hexdigest()
-    return project.parent / "cache/standards/clippy" / checkout / "core"
-
-
 def test_core_builds_the_libraries_for_the_no_std_target(cargo: Cargo) -> None:
     assert cargo.ran("core", ("core",)) == Verdict(status=Passed())
     assert cargo.last_call() == (
         f"{TOOLCHAIN} clippy --keep-going --lib --target {CORE_TARGET}"
-        " --all-features --message-format=json -p core -- --cap-lints warn"
+        " --all-features -p core --no-deps --message-format=json -- --cap-lints warn"
     )
-    folder = core_folder(cargo.root)
-    *_, environment = cargo.environments()
-    assert environment == f"sccache {folder.as_posix()}"
+    *_, invocation = cargo.calls()
+    assert invocation.wrapper == "sccache"
+    folder = Path(invocation.clippy_config)
     assert "alloc::rc::Rc" in (folder / "clippy.toml").read_text("utf-8")
     assert cargo.log("core").endswith("no_std: core\n")
     write(
@@ -998,13 +1114,19 @@ def test_core_credits_the_libraries_that_built(cargo: Cargo) -> None:
     compiled = replace(
         cargo,
         clippy=101,
-        messages=artifact(cargo.root, "core"),
+        messages="\n".join((
+            artifact(cargo.root, "core"),
+            '{"reason":"build-finished","success":false}',
+        )),
         errors="error: could not compile `app` (bin)\n",
     )
     both = FrozenList(("core", "app"))
     assert cored(compiled.context(), libraries=both, selected=both) == Verdict(
         status=Failed(),
         passed=FrozenList(("core",)),
+        unrun=FrozenOrderedDict.of({
+            "app/src/main.rs": Reason(text="Clippy could not verify this crate")
+        }),
     )
 
 
@@ -1568,6 +1690,133 @@ def crate(tmp_path: Path, files: OrderedMapping[str, str]) -> Context:
     project = repository(tmp_path)
     write(project, files=files)
     return real(project)
+
+
+@pytest.mark.skipif(
+    not installed(),
+    reason="the nightly toolchain isn't installed",
+)
+def test_lint_uses_each_packages_policy_across_a_dev_dependency(
+    tmp_path: Path,
+) -> None:
+    source = (
+        "use std::fs::File as HostFile;\n"
+        "pub fn read() -> Option<HostFile> {\n"
+        '    let _ = std::fs::read("unused");\n'
+        '    let _ = option_env!("UNUSED");\n'
+        "    None\n}\n"
+    )
+    given = crate(
+        tmp_path,
+        FrozenOrderedDict.of({
+            "Cargo.toml": (
+                '[workspace]\nresolver = "3"\n'
+                'members = ["clean/model"]\n'
+                '[workspace.lints.clippy]\nall = { level = "deny", priority = -1 }\n'
+            ),
+            "clean/model/Cargo.toml": (
+                '[package]\nname = "model"\n'
+                'version = "0.1.0"\nedition = "2024"\n'
+                '[dev-dependencies]\nreader = { path = "../../reader" }\n'
+            ),
+            "reader/Cargo.toml": (
+                '[package]\nname = "reader"\n'
+                'version = "0.1.0"\nedition = "2024"\n'
+            ),
+            "clean/model/src/lib.rs": source,
+            "reader/src/lib.rs": source,
+            ".gitignore": "target/\n",
+        }),
+    )
+    policy = given.project / "clean/.clippy.toml"
+    blocked = (
+        'disallowed-types = ["std::fs::File"]\n'
+        'disallowed-methods = ["std::fs::read"]\n'
+        'disallowed-macros = ["core::option_env"]\n'
+    )
+    names = ("model", "reader")
+    assert ran(given, "lint", names).status == Passed()
+    _ = policy.write_text(blocked, encoding="utf-8")
+    verdict = ran(given, "lint", names)
+    assert verdict.status == Failed()
+    assert verdict.passed == ("reader",)
+    assert FrozenOrderedSet(
+        (str(found.path), found.rule) for found in verdict.findings
+    ) == {
+        ("clean/model/src/lib.rs", "clippy::disallowed_types"),
+        ("clean/model/src/lib.rs", "clippy::disallowed_methods"),
+        ("clean/model/src/lib.rs", "clippy::disallowed_macros"),
+    }
+    _ = policy.write_text(
+        'disallowed-types = ["std::fs::File"]\n', encoding="utf-8"
+    )
+    edited = ran(given, "lint", names)
+    assert FrozenOrderedSet(found.rule for found in edited.findings) == {
+        "clippy::disallowed_types",
+    }
+    _ = policy.rename(given.project / "reader/clippy.toml")
+    moved = ran(given, "lint", names)
+    assert moved.passed == ("model",)
+    assert FrozenOrderedSet(str(found.path) for found in moved.findings) == {
+        "reader/src/lib.rs",
+    }
+    (given.project / "reader/clippy.toml").unlink()
+    assert ran(given, "lint", names).status == Passed()
+
+
+@pytest.mark.skipif(
+    not installed(),
+    reason="the nightly toolchain isn't installed",
+)
+def test_inherited_lint_groups_accept_the_match_that_the_method_ban_recommends(
+    tmp_path: Path,
+) -> None:
+    matching = (
+        "pub fn size(label: Option<&str>) -> usize {\n"
+        "    match label {\n"
+        "        Some(text) => text.len(),\n"
+        "        None => 0,\n"
+        "    }\n}\n"
+    )
+    given = crate(
+        tmp_path,
+        FrozenOrderedDict.of({
+            "Cargo.toml": (
+                '[workspace]\nresolver = "3"\nmembers = ["model"]\n'
+                '[workspace.lints.clippy]\nnursery = { level = "deny", priority = -1 }\n'
+                'missing_const_for_fn = "allow"\n'
+            ),
+            "model/Cargo.toml": (
+                '[package]\nname = "model"\n'
+                'version = "0.1.0"\nedition = "2024"\n[lints]\nworkspace = true\n'
+            ),
+            "model/src/lib.rs": matching,
+            ".gitignore": "target/\n",
+        }),
+    )
+    assert ran(given, "lint", ("model",)).status == Passed()
+    source = given.project / "model/src/lib.rs"
+    _ = source.write_text(
+        "pub fn size(label: Option<&str>) -> usize { label.map_or(0, str::len) }\n",
+        encoding="utf-8",
+    )
+    banned = ran(given, "lint", ("model",))
+    assert isinstance(banned.status, Failed)
+    assert FrozenOrderedSet(found.rule for found in banned.findings) == {
+        "clippy::disallowed_methods",
+    }
+    manifest = given.project / "Cargo.toml"
+    explicit = manifest.read_text(encoding="utf-8") + (
+        'option_if_let_else = { level = "forbid" }\n'
+    )
+    _ = manifest.write_text(explicit, encoding="utf-8")
+    conflict = ran(given, "lint", ("model",))
+    assert isinstance(conflict.status, Failed)
+    assert conflict.status.reason is not None
+    assert "option_if_let_else" in conflict.status.reason.text
+    assert "Option::map_or" in conflict.status.reason.text
+    assert not conflict.findings
+    assert manifest.read_text(encoding="utf-8") == explicit
 
 
 @pytest.mark.skipif(

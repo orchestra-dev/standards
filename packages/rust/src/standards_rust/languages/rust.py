@@ -1,16 +1,25 @@
 from dataclasses import replace
 from functools import partial
 from os import fdopen
+from os import name as platform
 from pathlib import Path, PurePosixPath
 from tempfile import mkdtemp, mkstemp
-from typing import Final, Protocol
+from typing import Final, NotRequired, Protocol, TypedDict, final
 lazy from collections.abc import Iterable, Iterator
 
 from checks.base.exceptions import FLAKY
 from checks.base.git_index import listed
 from checks.base.pins import PinName
-from checks.base.schema import Records
-from checks.base.values import Failed, Outcome, Passed, Reason, Skipped, Verdict
+from checks.base.schema import Records, decoded
+from checks.base.values import (
+    Failed,
+    Finding,
+    Outcome,
+    Passed,
+    Reason,
+    Skipped,
+    Verdict,
+)
 from checks.languages.judging import (
     checkers_of,
     exceptions_at,
@@ -53,14 +62,18 @@ from checks.runtime import schemas
 from checks.runtime.cache import cache_root
 from checks.runtime.markup import decode_xml
 from checks.runtime.package import Package, Readers, Teaching
+from checks.runtime.pool import granted
 from checks.runtime.process import appended, captured, invoked, kept
 from checks.runtime.runner import log_of
+from std.codec import json
 from std.collections import (
     FrozenList,
     FrozenOrderedDict,
     FrozenOrderedSet,
     OrderedSequence,
+    grouped,
 )
+from std.record import record
 from std.result import Err, Ok, Result, Steps, catching, collected, do
 from std.schema import Malformed
 lazy from checks.base.exceptions import Exceptions
@@ -104,12 +117,18 @@ from standards_rust.rules.attribution import (
     Evidence,
     analysis_findings,
     built_packages,
+    failed_or_unreached,
     passed,
     unfinished,
 )
 from standards_rust.rules.cargo import (
+    CARGO_RECORD,
+    CargoDependency,
+    MetadataPayload,
+    PackagePayload,
     cargo_records,
     cargo_wanted,
+    metadata_from,
     owner,
     package_roots,
     unpublished_libraries,
@@ -131,9 +150,12 @@ from standards_rust.rules.catalog import UNUSED_PUBLIC, allowed_macro
 from standards_rust.rules.clippy import ClippyScope, rendered
 from standards_rust.rules.config import (
     BANS,
+    NO_LINTS,
+    CargoInheritance,
     CargoManifest,
     declares_lints,
     fragment_lints,
+    match_advice,
     nextest_config,
 )
 from standards_rust.rules.drift import (
@@ -173,6 +195,9 @@ lazy from standards_rust.rules.cargo import (
     CargoMetadata,
     CompilerMessage,
 )
+lazy from standards_rust.rules.cargo import (
+    Package as CargoMember,
+)
 lazy from standards_rust.rules.layering import Layers
 
 STANDARD_POLICY: Final = Standard(
@@ -198,6 +223,8 @@ def staged(want: schemas.Want) -> Records:
 
 
 MANIFEST: Final = PurePosixPath("Cargo.toml")
+PROJECT_ROOT: Final = PurePosixPath()
+NO_FINDINGS: Final = FrozenList[Finding]()
 CORE_TARGET: Final = "wasm32v1-none"
 UNINSTALLED: Final = "may not be installed"
 TOOLCHAINS: Final = FrozenList(("rust-toolchain", "rust-toolchain.toml"))
@@ -313,8 +340,46 @@ def environment(
         is None
     ):
         return FrozenOrderedDict(extra.items())
-    _ = invoked(context, argv=("sccache", "--start-server"))
-    return FrozenOrderedDict.of({"RUSTC_WRAPPER": "sccache", **extra})
+    scratch = sccache_scratch(context)
+    socket = current.get("SCCACHE_SERVER_UDS")
+    if socket and platform != "nt":
+        lock = cache_root(current) / "sccache" / sha256(socket.encode())
+        with granted(lock, size=1):
+            if not sccache_running(context, scratch=scratch):
+                started = invoked(
+                    context, argv=("sccache", "--start-server"), env=scratch
+                )
+                if started.status:
+                    return FrozenOrderedDict(extra.items())
+    return FrozenOrderedDict.of({
+        **scratch,
+        "RUSTC_WRAPPER": "sccache",
+        **extra,
+    })
+
+
+def sccache_scratch(context: Context) -> FrozenOrderedDict[str, str]:
+    folder = cache_root(context.environment).absolute() / "sccache" / "tmp"
+    folder.mkdir(parents=True, exist_ok=True)
+    if platform == "nt":
+        return FrozenOrderedDict.of({"TEMP": str(folder), "TMP": str(folder)})
+    return FrozenOrderedDict.of({"TMPDIR": str(folder)})
+
+
+def sccache_running(
+    context: Context, *, scratch: OrderedMapping[str, str]
+) -> bool:
+    found = invoked(
+        context,
+        argv=("sccache", "--show-stats", "--stats-format", "json"),
+        env=scratch,
+    )
+    mode = schemas.decode_table(found.stdout.decode(errors="replace"))
+    return (
+        found.status == 0
+        and isinstance(mode, Ok)
+        and mode.value.get("effective_cache_mode") is not None
+    )
 
 
 def metadata_of(context: Context) -> Result[CargoMetadata, Malformed]:
@@ -356,14 +421,11 @@ def standard_unless(
 
 
 def lint_standards(context: Context) -> Iterator[str]:
-    manifest = readable(context.project, path=MANIFEST) >> manifest_text
-    own = isinstance(manifest, Ok) and declares_lints(manifest.value)
-    fragment = context.standards / CONFIG / "Cargo.fragment.toml"
     config = existing(context, names=CLIPPY_CONFIGS)
     return map(
         Path.as_posix,
         (
-            *(() if own else (fragment,)),
+            context.standards / CARGO_FRAGMENT,
             context.standards / CLIPPY_STANDARD,
             *((context.project / config,) if config else ()),
         ),
@@ -375,18 +437,28 @@ def manifest_text(text: str | None) -> Result[CargoManifest, Malformed]:
 
 
 @do
-def lints(context: Context) -> Steps[FrozenList[str], Malformed]:
+def lints(
+    context: Context, *, member: PurePosixPath = PROJECT_ROOT
+) -> Steps[FrozenList[str], Malformed]:
+    fragment = yield from text_at(context.standards / CARGO_FRAGMENT)
+    standard = yield from manifest_text(fragment)
     source = yield from readable(context.project, path=MANIFEST)
-    match manifest_text(source):
-        case Ok(found) if declares_lints(found):
-            return BANS
-        case _:
-            fragment = yield from readable(
-                context.standards / CONFIG,
-                path=PurePosixPath("Cargo.fragment.toml"),
-            )
-            manifest = yield from manifest_text(fragment)
-            return fragment_lints(manifest)
+    root = yield from manifest_text(source)
+    package_text = yield from readable(context.project, path=member / MANIFEST)
+    package = yield from manifest_text(package_text)
+    if not (declares_lints(root) or declares_lints(package)):
+        return fragment_lints(standard)
+    own = package.lints
+    inherited = root.workspace.lints if root.workspace is not None else None
+    effective = (
+        inherited
+        if own is not None and own.inheritance is CargoInheritance.WORKSPACE
+        else own
+    )
+    advice = yield from match_advice(
+        effective or NO_LINTS, standard=standard.lints or NO_LINTS
+    )
+    return BANS + advice
 
 
 def text_at(path: Path) -> Result[str | None, Malformed]:
@@ -407,18 +479,45 @@ def configured(
     context: Context,
     *,
     scope: ClippyScope,
-    folder: Path,
-) -> Steps[None, Malformed]:
+    base: Path | None,
+) -> Steps[Path, Malformed]:
     standard = context.standards / CLIPPY_STANDARD
-    own = existing(context, names=CLIPPY_CONFIGS)
-    base = context.project / own if own else standard
-    base_text = yield from text_at(base)
+    base_text = (yield from text_at(base)) if base is not None else None
     based = yield from decode_clippy(base_text or "")
     standard_text = yield from text_at(standard)
     wanted = yield from decode_clippy(standard_text or "")
-    config = rendered(based, standard=wanted, scope=scope)
+    config = rendered(based, standard=wanted, scope=scope).encode()
+    checkout = sha256(context.project.resolve().as_posix().encode())
+    folder = (
+        cache_root(context.environment)
+        / "clippy"
+        / checkout
+        / scope.value
+        / sha256(config)
+    )
     folder.mkdir(parents=True, exist_ok=True)
-    rewritten(folder / "clippy.toml", data=config.encode())
+    rewritten(folder / "clippy.toml", data=config)
+    return folder
+
+
+def clippy_config(context: Context, *, member: PurePosixPath) -> Path | None:
+    project: Path = context.project
+    folder = project / member
+    boundary = (
+        context.snapshot.value.root
+        if isinstance(context.snapshot, Ok)
+        else project
+    )
+    return next(
+        (
+            candidate
+            for parent in (folder, *folder.parents)
+            if parent.is_relative_to(boundary)
+            for name in CLIPPY_CONFIGS
+            if (candidate := parent / name).is_file()
+        ),
+        None,
+    )
 
 
 def cargo_known(text: str | None) -> Records:
@@ -471,8 +570,9 @@ CLIPPY_UNRUN: Final = Reason(text="Clippy could not verify this crate")
 def lint_unrun(
     context: Context,
     *,
-    records: OrderedSequence[Artifact | CompilerMessage],
-    checked: Verdict,
+    packages: OrderedSequence[CargoMember],
+    verified: OrderedSet[str],
+    findings: OrderedSequence[Finding],
 ) -> Iterator[tuple[str, Reason]]:
     snapshot = context.snapshot
     match snapshot:
@@ -480,18 +580,9 @@ def lint_unrun(
             return
         case _:
             pass
-    metadata = metadata_of(context)
-    packages = workspace(metadata.value) if isinstance(metadata, Ok) else ()
-    proven = (
-        FrozenOrderedSet(checked.passed)
-        if isinstance(checked.status, Failed)
-        else built_packages(
-            records, packages=packages, root=PurePosixPath(context.project)
-        )
-    )
-    diagnosed = FrozenOrderedSet(finding.path for finding in checked.findings)
+    diagnosed = FrozenOrderedSet(finding.path for finding in findings)
     unverified = FrozenOrderedSet(
-        package for package in packages if package.name not in proven
+        package for package in packages if package.name not in verified
     )
     yield from (
         (snapshot.value.prefix + file.as_posix(), CLIPPY_UNRUN)
@@ -513,51 +604,339 @@ def linted(context: Context, *, selected: OrderedSequence[str]) -> Verdict:
 def lint_outcome(
     context: Context, *, selected: OrderedSequence[str]
 ) -> Steps[Verdict, Malformed]:
-    folder = context.logs / "lint"
-    report = context.logs / "lint.jsonl"
+    metadata = yield from clippy_metadata(context)
+    if metadata is None:
+        return NO_CARGO
+    packages = workspace(metadata)
+    batches = yield from clippy_batches(
+        replace(context, project=Path(metadata.root)),
+        scope=ClippyScope.LINT,
+        packages=packages,
+    )
+    reports = yield from clippy_reports(
+        context, scope=ClippyScope.LINT, batches=batches
+    )
+    if any(report.status == NOT_STARTED for report in reports):
+        return NO_CARGO
+    root = PurePosixPath(context.project)
+    messages = FrozenList(
+        message
+        for report in reports
+        for message in compiler_messages(report.records)
+    )
     log = log_of(context, name="lint")
-    flags = yield from lints(context)
-    _ = yield from configured(context, scope=ClippyScope.LINT, folder=folder)
+    kept(log, text=rendered_messages(messages).encode())
+    findings = clippy_findings(root, messages=messages)
+    reached = yield from collected(
+        clippy_reached(report, scope=ClippyScope.LINT, metadata=metadata)
+        for report in reports
+    )
+    verified = FrozenOrderedSet(name for group in reached for name in group)
+    reasons = FrozenOrderedSet(
+        reason
+        for report in reports
+        if (reason := report.failure(log)) is not None
+    )
+    failed = any(report.status for report in reports)
+    return Verdict(
+        status=Failed(reason=next(iter(reasons), None)) if failed else Passed(),
+        findings=findings,
+        passed=FrozenList(name for name in selected if name in verified)
+        if failed
+        else FrozenList(),
+        unrun=FrozenOrderedDict(
+            lint_unrun(
+                context, packages=packages, verified=verified, findings=findings
+            )
+        ),
+    )
+
+
+class ClippyDependency(TypedDict, extra_items=json.Value):
+    path: NotRequired[str | None]
+
+
+class ClippyMember(TypedDict, extra_items=json.Value):
+    name: str
+    manifest_path: str
+    dependencies: FrozenList[ClippyDependency]
+
+
+class ClippyWorkspace(TypedDict, extra_items=json.Value):
+    workspace_root: str
+    packages: FrozenList[ClippyMember]
+
+
+read_clippy_workspace: Final = schemas.unconverted(
+    "json", payload=ClippyWorkspace
+)
+
+
+@do
+def clippy_metadata(context: Context) -> Steps[CargoMetadata | None, Malformed]:
+    described = invoked(
+        context,
+        argv=(
+            *cargo_of(context),
+            "metadata",
+            "--no-deps",
+            "--format-version",
+            "1",
+        ),
+    )
+    if described.status == NOT_STARTED:
+        return None
+    if described.status:
+        return (
+            yield from Err(
+                Malformed(
+                    message=described.stderr.decode(errors="replace").strip()
+                    or f"cargo metadata exited with status {described.status}"
+                )
+            )
+        )
+    metadata = yield from read_clippy_workspace(
+        described.stdout.decode(errors="replace")
+    )
+    return metadata_from(
+        MetadataPayload(
+            workspace_root=metadata["workspace_root"],
+            packages=FrozenList(
+                PackagePayload(
+                    name=member["name"],
+                    manifest_path=PurePosixPath(member["manifest_path"]),
+                    dependencies=FrozenList(
+                        CargoDependency(path=PurePosixPath(path))
+                        for dependency in member["dependencies"]
+                        if (path := dependency.get("path")) is not None
+                    ),
+                )
+                for member in metadata["packages"]
+            ),
+        )
+    )
+
+
+@final
+@record
+class ClippyInvocation:
+    config: Path
+    flags: FrozenList[str]
+
+
+@final
+@record
+class ClippyBatch:
+    invocation: ClippyInvocation
+    packages: FrozenList[str] = FrozenList()
+
+
+@do
+def clippy_invocation(
+    context: Context,
+    *,
+    scope: ClippyScope,
+    member: PurePosixPath,
+) -> Steps[ClippyInvocation, Malformed]:
+    folder = yield from configured(
+        context, scope=scope, base=clippy_config(context, member=member)
+    )
+    flags = (
+        (yield from lints(context, member=member))
+        if scope is ClippyScope.LINT
+        else FrozenList(("--cap-lints", "warn"))
+    )
+    return ClippyInvocation(config=folder, flags=flags)
+
+
+@do
+def clippy_batches(
+    context: Context,
+    *,
+    scope: ClippyScope,
+    packages: OrderedSequence[CargoMember],
+) -> Steps[FrozenList[ClippyBatch], Malformed]:
+    if not packages:
+        default = yield from clippy_invocation(
+            context, scope=scope, member=PurePosixPath()
+        )
+        return FrozenList((ClippyBatch(invocation=default),))
+    invocations = yield from collected(
+        clippy_invocation(context, scope=scope, member=package.path)
+        for package in packages
+    )
+    return FrozenList(
+        ClippyBatch(
+            invocation=invocation,
+            packages=FrozenList(name for name, _ in members),
+        )
+        for invocation, members in grouped(
+            zip(
+                (package.name for package in packages), invocations, strict=True
+            ),
+            by=batch_invocation,
+        ).items()
+    )
+
+
+def batch_invocation(pair: tuple[str, ClippyInvocation]) -> ClippyInvocation:
+    _, invocation = pair
+    return invocation
+
+
+@final
+@record
+class ClippyReport:
+    packages: FrozenList[str]
+    status: int
+    text: str
+    records: FrozenList[Artifact | CompilerMessage]
+    completion: RunCompletion
+
+    def failure(self, log: Path) -> Reason | None:
+        if self.completion is RunCompletion.COMPLETE:
+            return None
+        return Reason(
+            text=f"cargo clippy did not complete (status {self.status}); see {log.name}"
+        )
+
+
+def build_finished(text: str, *, records: Records) -> bool:
+    return any(
+        isinstance(
+            found := decoded(records, schema=CARGO_RECORD, source=line), Ok
+        )
+        and found.value.reason == "build-finished"
+        for line in text.splitlines()
+    )
+
+
+@do
+def clippy_reports(
+    context: Context,
+    *,
+    scope: ClippyScope,
+    batches: OrderedSequence[ClippyBatch],
+) -> Steps[FrozenList[ClippyReport], Malformed]:
+    env = environment(context)
+    return (
+        yield from collected(
+            run_clippy(
+                context,
+                scope=scope,
+                batch=batch,
+                report=ClippyOutput(
+                    json=context.logs
+                    / (
+                        f"{scope.value}.{number}.jsonl"
+                        if number
+                        else f"{scope.value}.jsonl"
+                    ),
+                    env=env,
+                    workspace_run=len(batches) == 1
+                    and scope is ClippyScope.LINT,
+                ),
+            )
+            for number, batch in enumerate(batches)
+        )
+    )
+
+
+@final
+@record
+class ClippyOutput:
+    json: Path
+    env: FrozenOrderedDict[str, str]
+    workspace_run: bool
+
+
+@do
+def run_clippy(
+    context: Context,
+    *,
+    scope: ClippyScope,
+    batch: ClippyBatch,
+    report: ClippyOutput,
+) -> Steps[ClippyReport, Malformed]:
+    packages = (
+        ("--workspace",)
+        if report.workspace_run
+        else FrozenList(
+            word for name in batch.packages for word in ("-p", name)
+        )
+    )
+    target = (
+        ("--all-targets",)
+        if scope is ClippyScope.LINT
+        else ("--lib", "--target", CORE_TARGET, "--all-features")
+    )
     status = captured(
         context,
         argv=(
             *cargo_of(context),
             "clippy",
-            "--workspace",
             "--keep-going",
-            "--all-targets",
+            *target,
+            *packages,
+            "--no-deps",
             "--message-format=json",
             "--",
-            *flags,
+            *batch.invocation.flags,
         ),
-        output=report,
-        log=log,
-        env=environment(
-            context,
-            extra=FrozenOrderedDict.of({"CLIPPY_CONF_DIR": folder.as_posix()}),
-        ),
+        output=report.json,
+        log=log_of(context, name=scope.value),
+        env=FrozenOrderedDict.of({
+            **report.env,
+            "CLIPPY_CONF_DIR": batch.invocation.config.as_posix(),
+        }),
     )
-    if status == NOT_STARTED:
-        return NO_CARGO
-    emitted = logged_text(report)
-    decoded = yield from cargo_records(emitted, records=cargo_known(emitted))
-    messages = compiler_messages(decoded)
-    kept(log, text=rendered_messages(messages).encode())
-    found = clippy_findings(PurePosixPath(context.project), messages=messages)
-    judged = outcome_of(
-        context,
-        check="lint",
-        checked=Verdict(status=Passed(), findings=found),
-        selected=selected,
-        completed=RunCompletion.COMPLETE
-        if status == 0
+    emitted = logged_text(report.json)
+    known = cargo_known(emitted)
+    found = yield from cargo_records(emitted, records=known)
+    finished = status == 0 or (
+        status > 0 and build_finished(emitted, records=known)
+    )
+    return ClippyReport(
+        packages=batch.packages,
+        status=status,
+        text=emitted,
+        records=found,
+        completion=RunCompletion.COMPLETE
+        if finished
         else RunCompletion.INCOMPLETE,
     )
-    return replace(
-        judged,
-        unrun=FrozenOrderedDict(
-            lint_unrun(context, records=decoded, checked=judged),
+
+
+@do
+def clippy_reached(
+    report: ClippyReport,
+    *,
+    scope: ClippyScope,
+    metadata: CargoMetadata,
+    findings: FrozenList[Finding] = NO_FINDINGS,
+) -> Steps[OrderedSequence[str], Malformed]:
+    packages = workspace(metadata)
+    built = built_packages(
+        report.records, packages=packages, root=metadata.root
+    )
+    selected = FrozenList(name for name in report.packages if name in built)
+    if report.status == 0 and not findings:
+        return selected
+    if report.completion is RunCompletion.INCOMPLETE:
+        return FrozenList()
+    failed = yield from failed_or_unreached(
+        scope.value,
+        metadata=metadata,
+        evidence=Evidence(
+            built=report.text,
+            records=cargo_known(report.text),
+            findings=findings,
         ),
+    )
+    return (
+        FrozenList(name for name in selected if name not in failed)
+        if failed is not None
+        else FrozenList()
     )
 
 
@@ -620,66 +999,83 @@ def cored(
     libraries: Iterable[str],
     selected: OrderedSequence[str],
 ) -> Verdict:
-    project: Path = context.project
-    checkout = sha256(project.resolve().as_posix().encode())
-    folder = cache_root(context.environment) / "clippy" / checkout / "core"
-    match configured(context, scope=ClippyScope.CORE, folder=folder):
+    match cored_outcome(
+        context, libraries=FrozenOrderedSet(libraries), selected=selected
+    ):
         case Err(error):
             return undecoded(context, check="core", error=error)
-        case _:
-            pass
-    log = log_of(context, name="core")
-    messages = context.logs / "core.jsonl"
-    status = captured(
-        context,
-        argv=(
-            *cargo_of(context),
-            "clippy",
-            "--keep-going",
-            "--lib",
-            "--target",
-            CORE_TARGET,
-            "--all-features",
-            "--message-format=json",
-            *(word for library in libraries for word in ("-p", library)),
-            "--",
-            "--cap-lints",
-            "warn",
-        ),
-        output=messages,
-        log=log,
-        env=environment(
-            context,
-            extra=FrozenOrderedDict.of({"CLIPPY_CONF_DIR": folder.as_posix()}),
-        ),
-    )
-    if status == NOT_STARTED:
+        case checked:
+            return checked.value
+
+
+@do
+def cored_outcome(
+    context: Context,
+    *,
+    libraries: OrderedSet[str],
+    selected: OrderedSequence[str],
+) -> Steps[Verdict, Malformed]:
+    metadata = yield from clippy_metadata(context)
+    if metadata is None:
         return NO_CARGO
-    untargeted = targeted(log, status=status)
+    packages = FrozenList(
+        package for package in workspace(metadata) if package.name in libraries
+    )
+    batches = yield from clippy_batches(
+        replace(context, project=Path(metadata.root)),
+        scope=ClippyScope.CORE,
+        packages=packages,
+    )
+    reports = yield from clippy_reports(
+        context, scope=ClippyScope.CORE, batches=batches
+    )
+    if any(report.status == NOT_STARTED for report in reports):
+        return NO_CARGO
+    log = log_of(context, name="core")
+    stopped = next((report.status for report in reports if report.status), 0)
+    untargeted = targeted(log, status=stopped)
     if untargeted is not None:
         return untargeted
-    tracked = listed(context.snapshot, globs=("*",))
+    completed = RunCompletion.INCOMPLETE if stopped else RunCompletion.COMPLETE
+    diagnostics = "\n".join(report.text for report in reports)
     checked = ruled(
         context,
         check="core",
         judge=partial(
             core_outcome,
             context,
-            messages=messages,
-            tracked=tracked,
-            completed=RunCompletion.COMPLETE
-            if not status
-            else RunCompletion.INCOMPLETE,
+            diagnostics=diagnostics,
+            tracked=listed(context.snapshot, globs=("*",)),
+            completed=completed,
         ),
     )
-    return outcome_of(
-        context,
-        check="core",
-        checked=checked,
-        selected=selected,
-        completed=RunCompletion.COMPLETE
-        if not status
-        else RunCompletion.INCOMPLETE,
+    if isinstance(checked.status, Failed) and checked.status.reason is not None:
+        return checked
+    reached = yield from collected(
+        clippy_reached(
+            report,
+            scope=ClippyScope.CORE,
+            metadata=metadata,
+            findings=checked.findings,
+        )
+        for report in reports
+    )
+    verified = FrozenOrderedSet(name for group in reached for name in group)
+    unrun = FrozenOrderedDict(
+        lint_unrun(
+            context,
+            packages=packages,
+            verified=verified,
+            findings=checked.findings,
+        )
+    )
+    if not stopped and isinstance(checked.status, Passed):
+        return replace(checked, unrun=unrun)
+    return replace(
+        checked,
+        status=Failed(),
+        passed=FrozenList(name for name in selected if name in verified),
+        unrun=unrun,
     )
 
 
@@ -687,13 +1083,12 @@ def cored(
 def core_outcome(
     context: Context,
     *,
-    messages: Path,
+    diagnostics: str,
     tracked: OrderedSequence[PurePosixPath],
     completed: RunCompletion,
 ) -> Steps[Outcome, Malformed]:
     root = context.project
     metadata = yield from metadata_of(context)
-    diagnostics = yield from readable(root, path=messages)
     ran = core_crates.CoreRun(
         metadata=metadata,
         diagnostics=diagnostics,

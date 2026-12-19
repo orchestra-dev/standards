@@ -5,6 +5,7 @@ lazy from pathlib import Path
 
 import checks.runtime.git
 import pytest
+from checks.base.values import Failed, Skipped
 from checks.runtime.process import SUBPROCESSES
 from standards_testkit.helpers import GIT
 from standards_testkit.shells import checked, real
@@ -411,6 +412,25 @@ def crate_findings(
         check="lint",
         given=replace(given, environment=environment),
     )
+    reason = (
+        verdict.status.reason
+        if isinstance(verdict.status, Failed | Skipped)
+        else None
+    )
+    diagnosed = {
+        found.path.parts[0]
+        for found in verdict.findings
+        if found.path is not None
+    }
+    unreached = sorted(
+        {name.partition("/")[0] for name in verdict.unrun} - diagnosed
+    )
+    if reason is not None or unreached:
+        detail = reason.text if reason is not None else ", ".join(unreached)
+        pytest.fail(
+            f"Clippy did not verify all cases: {detail}\nSee {given.logs / 'lint.log'}",
+            pytrace=False,
+        )
     return FrozenList(
         f"{found.path}:{found.line}: {found.rule}" for found in verdict.findings
     )

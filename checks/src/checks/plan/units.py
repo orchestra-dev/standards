@@ -42,6 +42,13 @@ class Nearest:
 
 @final
 @record
+class AncestorConfig:
+    marker: Segment
+    names: FrozenList[Segment]
+
+
+@final
+@record
 class AtRoot:
     name: Segment
 
@@ -57,7 +64,7 @@ class At:
 class Everywhere: ...
 
 
-type ConfigFile = Nearest | AtRoot | At | Everywhere
+type ConfigFile = Nearest | AncestorConfig | AtRoot | At | Everywhere
 
 
 @final
@@ -202,6 +209,7 @@ type Grain = (
 class Units:
     grain: Grain = field(default_factory=PerPart)
     config: FrozenList[Config] = field(default_factory=FrozenList)
+    file_config: FrozenList[Config] = field(default_factory=FrozenList)
     tool: str | None = None
     found: FoundConfig | None = None
     configs: FrozenOrderedSet[Segment] = NO_NAMES
@@ -211,6 +219,7 @@ class Units:
         return FrozenList((
             self.grain,
             self.config,
+            self.file_config,
             self.tool,
             self.found,
         ))
