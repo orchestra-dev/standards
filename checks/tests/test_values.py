@@ -1,10 +1,12 @@
 from pathlib import PurePosixPath
+from string import ascii_letters
 from typing import Final
 lazy from collections.abc import Iterable
 
 import pytest
-from hypothesis import given, strategies
+from hypothesis import example, given, strategies
 from librarian.core.tree import RepoPath
+from standards_testkit.strategies import IDENTIFIER
 from std.collections import (
     FrozenList,
     FrozenOrderedDict,
@@ -80,6 +82,14 @@ def test_normalized_is_idempotent_and_drops_dots(
     once = normalized("/".join((*path.parts, *parts)))
     assert normalized(once) == once
     assert "." not in once.split("/")
+
+
+@given(strategies.sampled_from(FrozenList(ascii_letters)), IDENTIFIER)
+@example("C", "a")
+def test_normalized_keeps_the_drive_when_a_parent_reaches_its_root(
+    drive: str, name: str
+) -> None:
+    assert normalized(f"{drive}:/../{name}") == f"{drive}:/{name}"
 
 
 def test_summarized() -> None:

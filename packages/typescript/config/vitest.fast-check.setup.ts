@@ -3,8 +3,8 @@ import { inject } from "vitest";
 
 declare module "vitest" {
   interface ProvidedContext {
-    readonly fastCheckRuns: number;
+    readonly fastCheck: { readonly numRuns: number; readonly seed?: number };
   }
 }
 
-configureGlobal({ numRuns: inject("fastCheckRuns"), seed: 42 });
+configureGlobal(inject("fastCheck"));

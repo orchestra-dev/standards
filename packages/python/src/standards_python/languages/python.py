@@ -2253,6 +2253,30 @@ def teaching(_standards: str) -> Teaching:
     )
 
 
+def exploration(
+    context: Context, /, *, targets: OrderedSequence[str]
+) -> Command:
+    return Command(
+        argv=FrozenList((
+            *PYTEST_RUN,
+            "-p",
+            "no:cacheprovider",
+            "-x",
+            "-m",
+            "hypothesis",
+            "--standards-hypothesis-profile=explore",
+            "--hypothesis-show-statistics",
+            "--",
+            *targets,
+        )),
+        env=pytest_environment(context)
+        | FrozenOrderedDict.of({
+            "HYPOTHESIS_STORAGE_DIRECTORY": str(context.logs / "hypothesis")
+        }),
+        cwd=context.project.as_posix(),
+    )
+
+
 LANGUAGE: Final = Package(
     language="python",
     files=PYTHON_CODE,
@@ -2261,6 +2285,7 @@ LANGUAGE: Final = Package(
     toolchain=toolchain,
     teaching=teaching,
     cores=profiles.core_settings,
+    explore=exploration,
     formatter=Formatter(
         pin="RUFF",
         configs=FrozenList((PYPROJECT.as_posix(),)),

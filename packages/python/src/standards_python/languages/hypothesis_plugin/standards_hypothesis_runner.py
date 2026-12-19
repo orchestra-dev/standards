@@ -1,10 +1,14 @@
 from importlib.metadata import distributions
+from os import getenv
+from tempfile import TemporaryDirectory
 from typing import Final, Protocol, runtime_checkable
 
 import pytest
 lazy from hypothesis import settings
+lazy from hypothesis.configuration import set_hypothesis_home_dir
 
 OPTION: Final = "--standards-hypothesis-profile"
+STORAGE: Final = "HYPOTHESIS_STORAGE_DIRECTORY"
 
 
 @runtime_checkable
@@ -14,17 +18,10 @@ class HypothesisOptions(Protocol):
 
 
 def pytest_addoption(parser: pytest.Parser) -> None:
-    parser.addoption(OPTION, choices=("fast", "full", "mutation"))
+    parser.addoption(OPTION, choices=("fast", "full", "mutation", "explore"))
 
 
-@pytest.hookimpl(tryfirst=True)
-def pytest_configure(config: pytest.Config) -> None:
-    if not any(distributions(name="hypothesis")):
-        return
-
-    value: object = config.getoption(OPTION)
-    profile = value if isinstance(value, str) else None
-    profile_namespace = "standards-" if profile is not None else ""
+def register_profiles(profile_namespace: str) -> None:
     base = settings(
         parent=settings.get_profile("default"),
         derandomize=True,
@@ -43,6 +40,38 @@ def pytest_configure(config: pytest.Config) -> None:
         max_examples=10,
         deadline=None,
     )
+    settings.register_profile(
+        "standards-explore",
+        parent=base,
+        max_examples=100_000,
+        derandomize=False,
+        deadline=None,
+    )
+
+
+def isolate_storage(config: pytest.Config, *, profile: str | None) -> None:
+    if profile == "explore" and (directory := getenv(STORAGE)):
+        set_hypothesis_home_dir(directory)
+    else:
+        scratch = TemporaryDirectory(prefix="standards-hypothesis-")
+        set_hypothesis_home_dir(scratch.name)
+        config.add_cleanup(scratch.cleanup)
+    config.add_cleanup(reset_storage)
+
+
+def reset_storage() -> None:
+    set_hypothesis_home_dir(None)
+
+
+@pytest.hookimpl(tryfirst=True)
+def pytest_configure(config: pytest.Config) -> None:
+    if not any(distributions(name="hypothesis")):
+        return
+    value: object = config.getoption(OPTION)
+    profile = value if isinstance(value, str) else None
+    profile_namespace = "standards-" if profile is not None else ""
+    isolate_storage(config, profile=profile)
+    register_profiles(profile_namespace)
     if profile is None:
         return
     selected = profile_namespace + profile

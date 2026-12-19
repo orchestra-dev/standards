@@ -62,6 +62,7 @@ from checks.languages.shared import (
 from checks.plan.declaration import (
     Check,
     CheckOptions,
+    Command,
     Context,
     JobAllocation,
     PerDefinition,
@@ -2180,7 +2181,9 @@ def standard_vitest(context: Context) -> str:
         '  mergeConfig(typeof config === "function" ? await config(env) : await config, {',
         "    test: {",
         f'      globalSetup: [new URL("{projects}", import.meta.url).href],',
-        '      provide: { fastCheckRuns: env.mode === "full" ? 1000 : 10 },',
+        '      provide: { fastCheck: env.mode === "explore"',
+        "        ? { numRuns: 100000 }",
+        '        : { numRuns: env.mode === "full" ? 1000 : 10, seed: 42 } },',
         f"      setupFiles: {dumps(setups)},",
         "    },",
         "  }),",
@@ -2219,6 +2222,29 @@ def vitested(context: Context, *, check: str) -> Verdict:
             return undecoded(context, check=check, error=error)
         case _:
             return exited(status, missing=NO_NODE, findings=found.value)
+
+
+def exploration(
+    context: Context, /, *, targets: OrderedSequence[str]
+) -> Command | None:
+    if not (context.project / VITEST).exists():
+        return None
+    config = standard_vitest(context)
+    if config != VITEST_PROFILE:
+        return None
+    return Command(
+        argv=FrozenList((
+            *node_commands.NPX,
+            "vitest",
+            "run",
+            f"--config={config}",
+            "--mode",
+            "explore",
+            "--reporter=verbose",
+            *targets,
+        )),
+        cwd=context.project.as_posix(),
+    )
 
 
 def layer_maps_at(
@@ -2688,6 +2714,7 @@ LANGUAGE: Final = Package(
     packages=workspace_packages,
     unready=unlocked,
     teaching=taught,
+    explore=exploration,
     formatter=Formatter(
         pin="OXFMT",
         configs=FrozenList(format_scopes.CONFIGS),

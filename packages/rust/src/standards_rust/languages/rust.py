@@ -2,6 +2,7 @@ from dataclasses import replace
 from functools import partial
 from os import fdopen
 from pathlib import Path, PurePosixPath
+from secrets import randbits
 from tempfile import mkdtemp, mkstemp
 from typing import Final, Protocol
 lazy from collections.abc import Iterable, Iterator
@@ -118,8 +119,10 @@ from standards_rust.rules.cargo import (
 from standards_rust.rules.cargo_commands import (
     MUTATED,
     NEXTEST,
+    PROPTEST_EXPLORE,
     PROPTEST_GATE,
     PROPTEST_MUTATION,
+    PROPTEST_SEED,
     SourceLocation,
     install_fix,
     library_file,
@@ -1541,6 +1544,28 @@ def taught(standards: str) -> Teaching:
     return replace(found, guided=GUIDED)
 
 
+def exploration(
+    context: Context, /, *, targets: OrderedSequence[str]
+) -> Command | None:
+    if not (context.project / MANIFEST).is_file():
+        return None
+    profile = PROPTEST_EXPLORE | FrozenOrderedDict.of({
+        PROPTEST_SEED: str(randbits(64))
+    })
+    return Command(
+        argv=FrozenList((
+            *cargo_of(context),
+            "test",
+            "--workspace",
+            "--locked",
+            "--",
+            *targets,
+        )),
+        env=environment(context, extra=profile),
+        cwd=context.project.as_posix(),
+    )
+
+
 LANGUAGE: Final = Package(
     language="rust",
     files=RUST_CODE,
@@ -1550,4 +1575,5 @@ LANGUAGE: Final = Package(
     packages=workspace_packages,
     command_check_scope=NamedPackages(),
     teaching=taught,
+    explore=exploration,
 )
