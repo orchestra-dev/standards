@@ -83,6 +83,112 @@ snapshots:
       style: primary
       start: 8
       end: 10
+  ? |
+    from pytest import main as launch
+
+    launch([])
+  : fixed: |
+      from pytest import main as launch
+
+      launch(FrozenList(()))
+    labels:
+    - source: '[]'
+      style: primary
+      start: 42
+      end: 44
+  ? |
+    import pygit2
+
+    def parents(parent: pygit2.Commit) -> Sequence[pygit2.Oid]:
+        return [parent.id]
+  : fixed: |
+      import pygit2
+
+      def parents(parent: pygit2.Commit) -> Sequence[pygit2.Oid]:
+          return FrozenList((parent.id,))
+    labels:
+    - source: '[parent.id]'
+      style: primary
+      start: 86
+      end: 97
+  ? |
+    import pygit2
+
+    parents = [parent.id]
+  : fixed: |
+      import pygit2
+
+      parents = FrozenList((parent.id,))
+    labels:
+    - source: '[parent.id]'
+      style: primary
+      start: 25
+      end: 36
+  ? |
+    import pygit2
+
+    project_call([])
+  : fixed: |
+      import pygit2
+
+      project_call(FrozenList(()))
+    labels:
+    - source: '[]'
+      style: primary
+      start: 28
+      end: 30
+  ? |
+    import pygit2
+
+    repo.create_commit(None, who, who, "notes", tree, ([parent.id], 1))
+  : fixed: |
+      import pygit2
+
+      repo.create_commit(None, who, who, "notes", tree, (FrozenList((parent.id,)), 1))
+    labels:
+    - source: '[parent.id]'
+      style: primary
+      start: 66
+      end: 77
+  ? |
+    import pygit2
+
+    repo.create_commit(None, who, who, "notes", tree, [row for row in rows])
+  : fixed: |
+      import pygit2
+
+      repo.create_commit(None, who, who, "notes", tree, FrozenList(row for row in rows))
+    labels:
+    - source: '[row for row in rows]'
+      style: primary
+      start: 65
+      end: 86
+  ? |
+    import pygit2
+
+    repo.create_commit(None, who, who, "notes", tree, {"one": 1})
+  : fixed: |
+      import pygit2
+
+      repo.create_commit(None, who, who, "notes", tree, {"one": 1})
+    labels:
+    - source: '{"one": 1}'
+      style: primary
+      start: 65
+      end: 75
+  ? |
+    import pygit3
+
+    repo.create_commit(None, who, who, "notes", tree, [parent.id])
+  : fixed: |
+      import pygit3
+
+      repo.create_commit(None, who, who, "notes", tree, FrozenList((parent.id,)))
+    labels:
+    - source: '[parent.id]'
+      style: primary
+      start: 65
+      end: 76
   'keyed = {row: row for row in rows}':
     fixed: 'keyed = {row: row for row in rows}'
     labels:
@@ -130,6 +236,13 @@ snapshots:
       style: primary
       start: 21
       end: 24
+  repo.create_commit(None, who, who, 'notes', tree, [parent.id]):
+    fixed: repo.create_commit(None, who, who, 'notes', tree, FrozenList((parent.id,)))
+    labels:
+    - source: '[parent.id]'
+      style: primary
+      start: 50
+      end: 61
   setted = {1, 2}:
     fixed: setted = {1, 2}
     labels:

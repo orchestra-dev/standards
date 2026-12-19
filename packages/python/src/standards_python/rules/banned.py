@@ -14,7 +14,11 @@ from std.collections import (
 from std.record import record
 lazy from checks.base.values import Outcome
 
-from standards_python.rules import deterministic_tests
+from standards_python.rules import (
+    deterministic_tests,
+    hook_bases,
+    vendor_literals,
+)
 from standards_python.rules.catalog import (
     DIRECT_IO,
     NO_COLLECTIONS_MODULE,
@@ -23,7 +27,6 @@ from standards_python.rules.catalog import (
     SYMBOL_RULE_IDS,
 )
 from standards_python.rules.direct_io import file_findings
-from standards_python.rules.hook_bases import from_own_package
 from standards_python.rules.module_reach import import_findings
 from standards_python.rules.source import (
     Finding,
@@ -78,10 +81,20 @@ def run(
 ) -> Outcome:
     files = FrozenList(sources)
     imports = import_findings(sources, standard=standard)
+    reported = (
+        hook_bases.runtime_findings(matched, sources=sources)
+        if scope.role == "runtime"
+        else matched
+    )
     found = FrozenList((
         *(
             (match.path, finding(match))
-            for match in from_own_package(matched, sources=sources)
+            for match in vendor_literals.reported(
+                hook_bases.from_own_package(
+                    FrozenList(reported), sources=sources
+                ),
+                sources=sources,
+            )
             if scope.role != "runtime" or match.rule != NO_TRY_EXCEPT
         ),
         *(

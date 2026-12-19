@@ -2,7 +2,7 @@ id: immutable-literals
 language: python
 severity: error
 message: a list, dict or set display or comprehension builds a container that anyone holding it can change
-note: "build a `FrozenList`, `FrozenOrderedDict` or `FrozenOrderedSet` from std.collections; a membership test searches a set display; a module that imports pygit2 may pass a list display straight to a call, since its API demands a list"
+note: "build a `FrozenList`, `FrozenOrderedDict` or `FrozenOrderedSet` from std.collections; a membership test searches a set display; a concrete vendor argument may take a display at `pytest.main(args)`, `pygit2.Repository.create_commit(parents)` or `MCPServer.call_tool(arguments)`"
 metadata:
   category: banned
   topic: immutability
@@ -29,20 +29,6 @@ utils:
     inside: { kind: comparison_operator }
   spread:
     inside: { any: [{ kind: dictionary_splat }, { kind: list_splat }] }
-  vendor-module:
-    kind: module
-    has:
-      any:
-        - kind: import_statement
-          has: { any: [{ kind: dotted_name }, { kind: aliased_import }], regex: "^pygit2([.]|\\s|$)" }
-        - kind: import_from_statement
-          has: { field: module_name, regex: "^pygit2([.]|$)" }
-  vendor-argument:
-    kind: list
-    any:
-      - inside: { kind: argument_list }
-      - inside: { kind: conditional_expression, inside: { kind: argument_list } }
-    inside: { matches: vendor-module, stopBy: end }
   set-haystack:
     kind: set
     follows: { regex: "^(in|not in)$" }
@@ -64,7 +50,6 @@ rule:
       - matches: needle
       - matches: set-haystack
       - matches: spread
-      - matches: vendor-argument
 rewriters:
   - id: frozen-single-list
     rule:

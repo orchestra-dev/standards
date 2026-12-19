@@ -151,6 +151,90 @@ def test_a_vendor_call_reached_by_an_imported_name_is_reported() -> None:
     ) == (3,)
 
 
+@pytest.mark.parametrize(
+    ("imported", "call"),
+    FrozenList((
+        (
+            "from mcp.server.mcpserver import MCPServer",
+            'MCPServer("librarian")',
+        ),
+        (
+            "from mcp.server.mcpserver import MCPServer as Server",
+            'Server(name="librarian")',
+        ),
+        ("import mcp.server.mcpserver as sdk", 'sdk.MCPServer("librarian")'),
+    )),
+)
+def test_a_fixed_mcp_server_name_uses_the_reviewed_defaults(
+    imported: str, call: str
+) -> None:
+    assert not reported(f"{imported}\ndef build():\n    return {call}\n")
+
+
+@pytest.mark.parametrize(
+    ("imported", "call"),
+    FrozenList((
+        ("from other import MCPServer", 'MCPServer("librarian")'),
+        (
+            "from mcp.server.mcpserver import MCPServer",
+            'MCPServer("librarian", port="bad")',
+        ),
+        (
+            "from mcp.server.mcpserver import MCPServer",
+            'MCPServer("librarian", log_level="bad")',
+        ),
+        (
+            "from mcp.server.mcpserver import MCPServer",
+            "MCPServer(server_name)",
+        ),
+        (
+            "from mcp.server.mcpserver import MCPServer",
+            'MCPServer("librarian", **settings)',
+        ),
+    )),
+)
+def test_other_vendor_calls_still_require_a_guard(
+    imported: str, call: str
+) -> None:
+    assert reported(f"{imported}\ndef build():\n    return {call}\n") == (3,)
+
+
+def test_a_shadowed_mcp_server_does_not_receive_the_exemption() -> None:
+    assert reported(
+        """\
+from mcp.server.mcpserver import MCPServer
+def build(MCPServer):
+    return MCPServer("librarian")
+""",
+    ) == (3,)
+
+
+def test_mcp_defaults_resolve_names_where_the_function_is_declared() -> None:
+    assert not reported(
+        """\
+from mcp.server.mcpserver import MCPServer
+def build():
+    def read(MCPServer=MCPServer("librarian")):
+        return MCPServer
+    return read()
+""",
+    )
+
+
+def test_a_class_binding_can_shadow_mcp_in_a_method_default() -> None:
+    assert reported(
+        """\
+from mcp.server.mcpserver import MCPServer
+def build():
+    class Tools:
+        MCPServer = alternative
+        def read(self, server=MCPServer("librarian")):
+            return server
+    return Tools()
+""",
+    ) == (5,)
+
+
 def test_a_vendor_call_in_the_core_is_left_to_purity() -> None:
     assert not reported(guarded("return vendor.read()"), path=CORE)
 
