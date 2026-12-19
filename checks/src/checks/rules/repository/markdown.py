@@ -1,5 +1,5 @@
 from pathlib import PurePosixPath
-from typing import Final, final
+from typing import Final, assert_never, final
 
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.record import record
@@ -66,8 +66,11 @@ def section_problem(
     lines: OrderedSequence[str],
     generated: OrderedMapping[str, str],
 ) -> str | None:
-    if (body := generated.get(section.name)) is None:
-        return f"unknown generator {section.name}"
+    match generated.get(section.name):
+        case None:
+            return f"unknown generator {section.name}"
+        case body:
+            pass
     if "".join(lines[section.start + 1 : section.end]) != body:
         return f"generated section {section.name} is stale; fix: checks generate {section.name}"
     return None
@@ -89,8 +92,7 @@ def prose_of(
 def finding(
     path: PurePosixPath, *, text: str, generated: OrderedMapping[str, str]
 ) -> Finding | None:
-    issue = document_problem(path, text=text, generated=generated)
-    if issue is not None:
+    if issue := document_problem(path, text=text, generated=generated):
         return Finding(rule=MARKDOWN, message=issue, path=path)
     return None
 
@@ -98,7 +100,7 @@ def finding(
 def document_problem(
     path: PurePosixPath, *, text: str, generated: OrderedMapping[str, str]
 ) -> str | None:
-    match sections(text):
+    match parsed := sections(text):
         case Err(issue):
             return issue
         case Ok(found):
@@ -112,6 +114,8 @@ def document_problem(
             if visuals(parse(prose)):
                 return "visuals must appear inside a generated section"
             return problem(path, text=prose)
+        case _:
+            assert_never(parsed)
 
 
 def judged(
