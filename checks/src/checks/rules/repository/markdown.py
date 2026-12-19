@@ -20,6 +20,7 @@ BUDGETS: Final = FrozenOrderedDict[str, int]((
     ("GLOSSARY.md", 40),
 ))
 FIX: Final = "fix: put behaviour in tests, names or types, and research in a research issue"
+NO_FIXTURES: Final = FrozenList[PurePosixPath]()
 
 
 @final
@@ -82,7 +83,7 @@ def budgeted(
     *,
     prefix: PurePosixPath,
     specs: Specs | None,
-    fixtures: OrderedSequence[PurePosixPath] = FrozenList(),
+    fixtures: OrderedSequence[PurePosixPath] = NO_FIXTURES,
 ) -> Outcome:
     return reported(
         FrozenList(
