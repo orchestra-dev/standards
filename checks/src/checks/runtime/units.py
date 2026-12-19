@@ -176,11 +176,6 @@ class ExternalStandards: ...
 type StandardsSource = RepositoryStandards | ExternalStandards
 
 
-class Observations(Enum):
-    ALL = auto()
-    FINDINGS = auto()
-
-
 @final
 @stateful
 class Checking:
@@ -564,13 +559,20 @@ def checks_of(
         scans=units.scans,
     )
     settings = FrozenList(settings_of(config, part=part, tree=keys.tree))
-    invocation = (
-        Invocation(
-            arguments=FrozenList(("test-inputs-v1", checking.test_inputs))
-        )
-        if checking.test_inputs is not None
-        else UNSTATED
-    )
+    arguments = FrozenList((
+        *(
+            ("part", str(part.path))
+            if isinstance(units.grain, PerPart | ProjectedPart)
+            and units.grain.scope is PartScope.WHOLE
+            else ()
+        ),
+        *(
+            ("test-inputs-v1", checking.test_inputs)
+            if checking.test_inputs is not None
+            else ()
+        ),
+    ))
+    invocation = Invocation(arguments=arguments) if arguments else UNSTATED
     match rules_of(checking, keys=keys):
         case Unknown() as unknown:
             return unknown
@@ -1405,11 +1407,19 @@ def observed(
     *,
     keys: Keys,
     part: Part,
-    observations: Observations,
 ) -> OrderedMapping[Keyed, Outcome]:
-    found = placed(ran, keys=keys, part=part)
-    if found is None or (observations is Observations.FINDINGS and not found):
-        return FrozenOrderedDict()
+    found: OrderedMapping[str, FrozenList[values.Finding]]
+    match ran.verdict.status:
+        case values.Passed() | values.Flaky():
+            found = FrozenOrderedDict()
+        case values.Failed():
+            if not (charges := placed(ran, keys=keys, part=part)):
+                return FrozenOrderedDict()
+            found = charges
+        case values.Skipped():
+            return FrozenOrderedDict()
+        case _:
+            assert_never(ran.verdict.status)
     return FrozenOrderedDict(
         (each, outcome)
         for each, outcome in settled(ran, part=part, found=found)

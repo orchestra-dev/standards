@@ -5,8 +5,7 @@ use rustc_span::{Symbol, def_id::DefId};
 use crate::analysis::Body;
 
 fn standard_library(tcx: TyCtxt<'_>, id: DefId) -> bool {
-    tcx.get_diagnostic_item(Symbol::intern("File"))
-        .is_some_and(|file| file.krate == id.krate)
+    matches!(tcx.get_diagnostic_item(Symbol::intern("File")), Some(file) if file.krate == id.krate)
 }
 
 fn standard_module(tcx: TyCtxt<'_>, mut id: DefId) -> Option<Symbol> {
@@ -27,7 +26,12 @@ fn host_receiver(tcx: TyCtxt<'_>, value: ty::Ty<'_>) -> bool {
     standard_library(tcx, id)
         && matches!(
             tcx.item_name(id).as_str(),
-            "File" | "TcpStream" | "TcpListener" | "UdpSocket" | "Command" | "Child"
+            "File"
+                | "TcpStream"
+                | "TcpListener"
+                | "UdpSocket"
+                | "Command"
+                | "Child"
         )
 }
 
@@ -44,8 +48,8 @@ fn host_operation(tcx: TyCtxt<'_>, id: DefId) -> bool {
         ) {
             return true;
         }
-    } else if standard_module(tcx, id).is_some_and(|module| {
-        matches!(module.as_str(), "fs" | "process" | "thread")
+    } else if let Some(module) = standard_module(tcx, id)
+        && (matches!(module.as_str(), "fs" | "process" | "thread")
             || module.as_str() == "env"
                 && matches!(
                     tcx.item_name(id).as_str(),
@@ -62,8 +66,8 @@ fn host_operation(tcx: TyCtxt<'_>, id: DefId) -> bool {
                         | "current_exe"
                         | "temp_dir"
                         | "home_dir"
-                )
-    }) {
+                ))
+    {
         return true;
     }
     matches!(
@@ -90,19 +94,18 @@ fn host_operation(tcx: TyCtxt<'_>, id: DefId) -> bool {
 }
 
 fn resolved_function(body: &Body<'_, '_>, expr: &Expr<'_>) -> Option<DefId> {
-    match expr.kind {
-        ExprKind::Path(_) => {
-            let ty::FnDef(id, _) = body.ty(expr).kind() else {
-                return None;
-            };
-            Some(*id)
-        }
-        ExprKind::MethodCall(..) => body.checked.type_dependent_def_id(expr.hir_id),
-        _ => None,
+    if matches!(expr.kind, ExprKind::MethodCall(..)) {
+        return body.checked.type_dependent_def_id(expr.hir_id);
     }
+    if matches!(expr.kind, ExprKind::Path(_))
+        && let ty::FnDef(id, _) = body.ty(expr).kind()
+    {
+        return Some(*id);
+    }
+    None
 }
 
-pub fn expression(body: &mut Body<'_, '_>, expr: &Expr<'_>) {
+pub(crate) fn expression(body: &mut Body<'_, '_>, expr: &Expr<'_>) {
     let tcx = body.analysis.tcx;
     if tcx.sess.opts.test {
         return;
@@ -110,11 +113,12 @@ pub fn expression(body: &mut Body<'_, '_>, expr: &Expr<'_>) {
     let Some(id) = resolved_function(body, expr) else {
         return;
     };
-    let receiver_uses_host = if let ExprKind::MethodCall(_, receiver, _, _) = expr.kind {
-        host_receiver(tcx, body.ty(receiver))
-    } else {
-        false
-    };
+    let receiver_uses_host =
+        if let ExprKind::MethodCall(_, receiver, _, _) = expr.kind {
+            host_receiver(tcx, body.ty(receiver))
+        } else {
+            false
+        };
     if receiver_uses_host || host_operation(tcx, id) {
         let path = with_no_trimmed_paths!(tcx.def_path_str(id));
         body.record(

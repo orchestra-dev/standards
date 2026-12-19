@@ -9,7 +9,9 @@ use rustc_hir::{
     def::Res,
     intravisit::{self, Visitor},
 };
-use rustc_middle::ty::{self, Ty, TyCtxt, TypeckResults, print::with_no_trimmed_paths};
+use rustc_middle::ty::{
+    self, Ty, TyCtxt, TypeckResults, print::with_no_trimmed_paths,
+};
 use rustc_span::{
     Span, Symbol,
     def_id::{DefId, LocalDefId},
@@ -20,14 +22,34 @@ use serde::Serialize;
 
 use crate::{capabilities, macros, numeric, operations, storage, traits};
 
+#[derive(Clone, Copy, Eq, PartialEq)]
+pub(crate) enum Mode {
+    Inventory,
+    Enforce,
+}
+
 #[derive(Serialize)]
-pub struct Report {
+#[serde(rename_all = "lowercase")]
+enum Artifact {
+    Library,
+    Other,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "lowercase")]
+enum Profile {
+    Test,
+    Build,
+}
+
+#[derive(Serialize)]
+pub(crate) struct Report {
     schema: u8,
     source: PathBuf,
     manifest: PathBuf,
     package: String,
-    library: bool,
-    test: bool,
+    artifact: Artifact,
+    profile: Profile,
     target: String,
     features: Vec<String>,
     files: Vec<PathBuf>,
@@ -36,7 +58,7 @@ pub struct Report {
 }
 
 #[derive(Clone, Eq, Ord, PartialEq, PartialOrd, Serialize)]
-pub struct Site {
+pub(crate) struct Site {
     path: PathBuf,
     line: usize,
     column: usize,
@@ -47,24 +69,24 @@ pub struct Site {
 }
 
 #[derive(Serialize)]
-pub struct Finding {
+pub(crate) struct Finding {
     site: Site,
     rule: &'static str,
     owner: String,
     message: String,
 }
 
-pub struct Analysis<'tcx> {
-    pub tcx: TyCtxt<'tcx>,
-    pub inventory: bool,
-    pub destinations: numeric::Destinations,
+pub(crate) struct Analysis<'tcx> {
+    pub(crate) tcx: TyCtxt<'tcx>,
+    pub(crate) mode: Mode,
+    pub(crate) destinations: numeric::Destinations,
     findings: BTreeMap<(Site, &'static str), Finding>,
-    pub allowed_macros: Vec<Site>,
+    pub(crate) allowed_macros: Vec<Site>,
 }
 
 impl Analysis<'_> {
-    pub fn site(&self, span: Span) -> Option<Site> {
-        let span = span.source_callsite();
+    pub(crate) fn site(&self, location: Span) -> Option<Site> {
+        let span = location.source_callsite();
         if span.is_dummy() {
             return None;
         }
@@ -88,10 +110,16 @@ impl Analysis<'_> {
         })
     }
 
-    pub fn record(&mut self, owner: LocalDefId, span: Span, rule: &'static str, message: String) {
+    pub(crate) fn record(
+        &mut self,
+        (id, span): (LocalDefId, Span),
+        rule: &'static str,
+        message: String,
+    ) {
         let Some(site) = self.site(span) else { return };
-        let owner = with_no_trimmed_paths!(self.tcx.def_path_str(owner));
-        self.findings
+        let owner = with_no_trimmed_paths!(self.tcx.def_path_str(id));
+        let _ = self
+            .findings
             .entry((site.clone(), rule))
             .or_insert(Finding {
                 site,
@@ -102,14 +130,18 @@ impl Analysis<'_> {
     }
 }
 
-pub fn inspect(tcx: TyCtxt<'_>, inventory: bool, destinations: numeric::Destinations) -> io::Result<Report> {
-    let source = tcx
+pub(crate) fn inspect(
+    tcx: TyCtxt<'_>,
+    mode: Mode,
+    destinations: numeric::Destinations,
+) -> io::Result<Report> {
+    let filename = tcx
         .sess
         .local_crate_source_file()
         .and_then(|file| file.local_path().map(PathBuf::from))
         .ok_or_else(|| io::Error::other("missing local crate source"))?;
     let cwd = std::env::current_dir()?;
-    let source = cwd.join(source);
+    let source = cwd.join(filename);
     let files = tcx
         .sess
         .source_map()
@@ -124,12 +156,12 @@ pub fn inspect(tcx: TyCtxt<'_>, inventory: bool, destinations: numeric::Destinat
         .join("Cargo.toml");
     let mut analysis = Analysis {
         tcx,
-        inventory,
+        mode,
         destinations,
         findings: BTreeMap::new(),
         allowed_macros: Vec::new(),
     };
-    if inventory {
+    if mode == Mode::Inventory {
         crate::enums::pairs(&mut analysis);
     }
     traits::declarations(&mut analysis);
@@ -152,23 +184,35 @@ pub fn inspect(tcx: TyCtxt<'_>, inventory: bool, destinations: numeric::Destinat
         scan.visit_body(body);
     }
     Ok(Report {
-        schema: 1,
+        schema: 2,
         source,
         manifest,
         package: std::env::var("CARGO_PKG_NAME").map_err(io::Error::other)?,
-        library: tcx.crate_types().iter().any(|kind| {
+        artifact: if tcx.crate_types().iter().any(|kind| {
             matches!(
                 kind,
-                CrateType::Rlib | CrateType::Dylib | CrateType::StaticLib | CrateType::Cdylib
+                CrateType::Rlib
+                    | CrateType::Dylib
+                    | CrateType::StaticLib
+                    | CrateType::Cdylib
             )
-        }),
-        test: tcx.sess.opts.test,
+        }) {
+            Artifact::Library
+        } else {
+            Artifact::Other
+        },
+        profile: if tcx.sess.opts.test {
+            Profile::Test
+        } else {
+            Profile::Build
+        },
         target: tcx.sess.opts.target_triple.to_string(),
         features: tcx
             .sess
             .config
             .iter()
-            .filter_map(|(name, value)| (*name == sym::feature).then_some(*value).flatten())
+            .filter(|(name, _)| *name == sym::feature)
+            .filter_map(|(_, value)| *value)
             .map(|value| value.to_string())
             .collect(),
         files,
@@ -177,45 +221,50 @@ pub fn inspect(tcx: TyCtxt<'_>, inventory: bool, destinations: numeric::Destinat
     })
 }
 
-pub struct Body<'a, 'tcx> {
-    pub owner: LocalDefId,
-    pub checked: &'tcx TypeckResults<'tcx>,
+pub(crate) struct Body<'a, 'tcx> {
+    pub(crate) owner: LocalDefId,
+    pub(crate) checked: &'tcx TypeckResults<'tcx>,
     initializers: HashMap<HirId, &'tcx Expr<'tcx>>,
-    pub analysis: &'a mut Analysis<'tcx>,
+    pub(crate) analysis: &'a mut Analysis<'tcx>,
 }
 
-pub struct Call<'tcx> {
-    pub def: DefId,
-    pub receiver: Option<&'tcx Expr<'tcx>>,
-    pub args: &'tcx [Expr<'tcx>],
+pub(crate) struct Call<'tcx> {
+    pub(crate) def: DefId,
+    pub(crate) receiver: Option<&'tcx Expr<'tcx>>,
+    pub(crate) args: &'tcx [Expr<'tcx>],
 }
 
 impl<'tcx> Call<'tcx> {
-    pub fn resolved(checked: &TypeckResults<'tcx>, expr: &'tcx Expr<'tcx>) -> Option<Call<'tcx>> {
-        match expr.kind {
-            ExprKind::Call(callee, args) => {
-                let ty::FnDef(def, _) = checked.expr_ty(callee).kind() else {
-                    return None;
-                };
-                Some(Call {
-                    def: *def,
-                    receiver: None,
-                    args,
-                })
-            }
-            ExprKind::MethodCall(_, receiver, args, _) => {
-                let def = checked.type_dependent_def_id(expr.hir_id)?;
-                Some(Call {
-                    def,
-                    receiver: Some(receiver),
-                    args,
-                })
-            }
-            _ => None,
+    pub(crate) fn resolved(
+        checked: &TypeckResults<'tcx>,
+        expr: &'tcx Expr<'tcx>,
+    ) -> Option<Self> {
+        if let ExprKind::Call(callee, args) = expr.kind
+            && let ty::FnDef(def, _) = checked.expr_ty(callee).kind()
+        {
+            return Some(Self {
+                def: *def,
+                receiver: None,
+                args,
+            });
         }
+        let ExprKind::MethodCall(_, receiver, args, _) = expr.kind else {
+            return None;
+        };
+        let def = checked.type_dependent_def_id(expr.hir_id)?;
+        Some(Self {
+            def,
+            receiver: Some(receiver),
+            args,
+        })
     }
 
-    pub fn inherent(&self, tcx: TyCtxt<'tcx>, family: Symbol, name: Symbol) -> bool {
+    pub(crate) fn inherent(
+        &self,
+        tcx: TyCtxt<'tcx>,
+        family: Symbol,
+        name: Symbol,
+    ) -> bool {
         let Some(implementation) = tcx.impl_of_assoc(self.def) else {
             return false;
         };
@@ -232,37 +281,47 @@ impl<'tcx> Call<'tcx> {
             && tcx.item_name(self.def) == name
     }
 
-    pub fn first(&self) -> Option<&'tcx Expr<'tcx>> {
+    pub(crate) fn first(&self) -> Option<&'tcx Expr<'tcx>> {
         self.receiver.or_else(|| self.args.first())
     }
 }
 
 impl<'tcx> Body<'_, 'tcx> {
-    pub fn record(&mut self, span: Span, rule: &'static str, message: String) {
-        self.analysis.record(self.owner, span, rule, message);
+    pub(crate) fn record(
+        &mut self,
+        span: Span,
+        rule: &'static str,
+        message: String,
+    ) {
+        self.analysis.record((self.owner, span), rule, message);
     }
 
-    pub fn ty(&self, expr: &Expr<'_>) -> Ty<'tcx> {
+    pub(crate) fn ty(&self, expr: &Expr<'_>) -> Ty<'tcx> {
         self.checked.expr_ty(expr)
     }
 
-    pub fn initialized(&self, mut expr: &'tcx Expr<'tcx>) -> &'tcx Expr<'tcx> {
-        loop {
-            expr = expr.peel_blocks();
-            let ExprKind::Path(ref path) = expr.kind else {
-                return expr;
-            };
-            let Res::Local(id) = self.checked.qpath_res(path, expr.hir_id) else {
-                return expr;
-            };
-            let Some(value) = self.initializers.get(&id) else {
-                return expr;
-            };
-            expr = value;
-        }
+    fn initializer(&self, expr: &Expr<'tcx>) -> Option<&'tcx Expr<'tcx>> {
+        let ExprKind::Path(ref path) = expr.kind else {
+            return None;
+        };
+        let Res::Local(id) = self.checked.qpath_res(path, expr.hir_id) else {
+            return None;
+        };
+        self.initializers.get(&id).copied()
     }
 
-    pub fn call(&self, expr: &'tcx Expr<'tcx>) -> Option<Call<'tcx>> {
+    pub(crate) fn initialized(
+        &self,
+        expr: &'tcx Expr<'tcx>,
+    ) -> &'tcx Expr<'tcx> {
+        let mut value = expr.peel_blocks();
+        while let Some(initializer) = self.initializer(value) {
+            value = initializer.peel_blocks();
+        }
+        value
+    }
+
+    pub(crate) fn call(&self, expr: &'tcx Expr<'tcx>) -> Option<Call<'tcx>> {
         Call::resolved(self.checked, expr)
     }
 }
@@ -275,7 +334,7 @@ impl<'tcx> Visitor<'tcx> for Bindings<'tcx> {
             && !mode.1.is_mut()
             && let Some(value) = local.init
         {
-            self.0.insert(id, value);
+            let _ = self.0.insert(id, value);
         }
         intravisit::walk_local(self, local);
     }

@@ -78,7 +78,6 @@ from checks.plan.declaration import (
     program_path,
 )
 from checks.plan.results import (
-    PASSING,
     CheckResult,
     Judged,
     Kind,
@@ -126,7 +125,6 @@ from checks.runtime.units import (
     ExternalStandards,
     Growing,
     NoLibrarian,
-    Observations,
     Observing,
     Opened,
     RepositoryStandards,
@@ -805,11 +803,6 @@ def remembered(
             ),
             keys=fresh.keys,
             part=fresh.part,
-            observations=(
-                Observations.ALL
-                if status_name(declared_status(ran.verdict)) in PASSING
-                else Observations.FINDINGS
-            ),
         ),
         keys=fresh.keys,
         commit=resolved(top(repo), revision="HEAD") or "",
@@ -1616,8 +1609,12 @@ def plan_keys(
 
 
 def run(started: Run, *, host: Host, unfetched: Failure | None = None) -> int:
-    found = prepared(started, host=host)
+    return run_prepared(prepared(started, host=host), unfetched=unfetched)
+
+
+def run_prepared(found: Prepared, *, unfetched: Failure | None) -> int:
     session, project = found.session, found.project
+    started = session.run
     unread_errors = unread(unfetched, run=started)
     snapshot = project.context.snapshot
     errors = (
@@ -1626,7 +1623,7 @@ def run(started: Run, *, host: Host, unfetched: Failure | None = None) -> int:
         else unread_errors
     )
     if found.input_error is not None:
-        _ = host.tell(f"{found.input_error}\n")
+        _ = session.host.tell(f"{found.input_error}\n")
         return finished(
             session,
             state=State(

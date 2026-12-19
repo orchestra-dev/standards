@@ -10,12 +10,10 @@ lazy from std.collections import OrderedMapping, OrderedSequence
 from checks.base.git_index import project_entries
 from checks.plan.selection import chosen_checks
 from checks.runtime.git import worktree
-from checks.runtime.keying import context_of
 from checks.runtime.runner import Chosen, executed
 lazy from checks.base.values import Verdict
 lazy from checks.plan.declaration import Check, Context
-lazy from checks.runtime.package import Run
-lazy from checks.runtime.runner import Host
+lazy from checks.runtime.runner import Host, Prepared
 
 
 @final
@@ -88,16 +86,16 @@ def settled(
     )
 
 
-def fixes(started: Run, *, host: Host) -> OrderedSequence[Fixed]:
-    context = context_of(started)
+def fixes(found: Prepared) -> OrderedSequence[Fixed]:
+    session = found.session
     declared = chosen_checks(
-        started.selection,
-        checks=started.package.checks(context),
+        session.run.selection,
+        checks=session.declared.checks,
     )
     return FrozenList(
         settled(
-            host,
-            context=context,
+            session.host,
+            context=found.project.context,
             checks=(check for check in declared if check.fix),
         )
     )

@@ -89,12 +89,12 @@ class DiagnosticFields(TypedDict, closed=True):
 
 
 class ReportFields(TypedDict, closed=True):
-    schema: Literal[1]
+    schema: Literal[2]
     source: Path
     manifest: Path
     package: str
-    library: bool
-    test: bool
+    artifact: Literal["library", "other"]
+    profile: Literal["test", "build"]
     target: str
     features: FrozenList[str]
     files: FrozenList[Path]
@@ -420,7 +420,7 @@ def report(fields: ReportFields, *, project: Path) -> Report:
         target=Target(
             source=absolute(fields.get("source"), project=project),
             manifest=absolute(fields.get("manifest"), project=project),
-            profile=TargetKind.TEST if fields.get("test") else TargetKind.BUILD,
+            profile=TargetKind(fields.get("profile")),
             features=FrozenList(
                 sorted(fields.get("features")),
             ),

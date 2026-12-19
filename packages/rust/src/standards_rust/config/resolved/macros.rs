@@ -1,12 +1,14 @@
 use rustc_span::{
     Symbol,
     def_id::CRATE_DEF_ID,
-    hygiene::{ExpnKind, HygieneRemapper, LocalExpnId, LocalExpnIdRemapper, MacroKind},
+    hygiene::{
+        ExpnKind, HygieneRemapper, LocalExpnId, LocalExpnIdRemapper, MacroKind,
+    },
 };
 
 use crate::analysis::Analysis;
 
-pub fn expansions(analysis: &mut Analysis<'_>) {
+pub(crate) fn expansions(analysis: &mut Analysis<'_>) {
     let compiler = [
         ("matches", "matches_macro"),
         ("format", "format_macro"),
@@ -23,27 +25,32 @@ pub fn expansions(analysis: &mut Analysis<'_>) {
         };
         let tcx = analysis.tcx;
         if let Some(definition) = expansion.macro_def_id
-            && compiler
-                .iter()
-                .any(|(_, item)| tcx.is_diagnostic_item(Symbol::intern(item), definition))
+            && compiler.iter().any(|(_, item)| {
+                tcx.is_diagnostic_item(Symbol::intern(item), definition)
+            })
         {
-            if !expansion.call_site.from_expansion()
-                && let Some(site) = analysis.site(expansion.call_site)
-            {
-                analysis.allowed_macros.push(site);
-            }
+            analysis.allowed_macros.extend(
+                analysis
+                    .site(expansion.call_site)
+                    .filter(|_| !expansion.call_site.from_expansion()),
+            );
             continue;
         }
-        let definition_name = expansion.macro_def_id.map(|id| tcx.item_name(id));
+        let definition_name =
+            expansion.macro_def_id.map(|id| tcx.item_name(id));
         if let Some((operation, _)) = compiler.iter().find(|(spelling, _)| {
-            let spelling = Symbol::intern(spelling);
-            name == spelling || definition_name == Some(spelling)
+            let candidate = Symbol::intern(spelling);
+            name == candidate || definition_name == Some(candidate)
         }) {
-            let origin = expansion.macro_def_id.map_or_else(
-                || "an unresolved definition".into(),
-                |id| format!("{}::{}", tcx.crate_name(id.krate), tcx.def_path_str(id)),
-            );
-            analysis.record(CRATE_DEF_ID, expansion.call_site, "construct-macro", format!(
+            let origin = match expansion.macro_def_id {
+                Some(id) => format!(
+                    "{}::{}",
+                    tcx.crate_name(id.krate),
+                    tcx.def_path_str(id)
+                ),
+                None => "an unresolved definition".into(),
+            };
+            analysis.record((CRATE_DEF_ID, expansion.call_site), "construct-macro", format!(
                 "this invocation resolves to {origin}. Use the standard library's `::std::{operation}!`"
             ));
         }

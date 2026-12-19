@@ -2,16 +2,23 @@ use rustc_hir::{Expr, ExprKind, LetStmt, Node, PatKind, def::DefKind};
 use rustc_middle::ty::{self, Ty};
 use rustc_span::{Span, Symbol, sym};
 
-use crate::analysis::{Analysis, Body};
+use crate::analysis::{Analysis, Body, Mode};
+use rustc_span::def_id::LocalDefId;
 
-pub fn carries(value: Ty<'_>) -> bool {
-    match value.kind() {
-        ty::Bool => true,
-        ty::Array(element, _) | ty::Slice(element) | ty::Ref(_, element, _) => carries(*element),
-        ty::Tuple(fields) => fields.iter().any(carries),
-        ty::Adt(def, args) if !def.is_phantom_data() => args.types().any(carries),
-        _ => false,
+pub(crate) fn carries(value: Ty<'_>) -> bool {
+    let kind = value.kind();
+    if let ty::Array(element, _) | ty::Slice(element) | ty::Ref(_, element, _) =
+        kind
+    {
+        return carries(*element);
     }
+    if let ty::Tuple(fields) = kind {
+        return fields.iter().any(carries);
+    }
+    if let ty::Adt(def, args) = kind {
+        return !def.is_phantom_data() && args.types().any(carries);
+    }
+    value.is_bool()
 }
 
 fn replacement(value: Ty<'_>, purpose: &str) -> String {
@@ -20,69 +27,90 @@ fn replacement(value: Ty<'_>, purpose: &str) -> String {
     )
 }
 
-pub fn declarations(analysis: &mut Analysis<'_>) {
+fn signature(analysis: &mut Analysis<'_>, id: LocalDefId) {
+    let tcx = analysis.tcx;
+    let declaration = tcx.fn_sig(id).instantiate_identity().skip_binder();
+    let location = (id, tcx.def_span(id));
+    if analysis.mode == Mode::Inventory {
+        for input in
+            declaration.inputs().iter().filter(|input| carries(**input))
+        {
+            analysis.record(
+                location,
+                "inventory-boolean-parameter",
+                format!("{input}"),
+            );
+        }
+    }
+    let output = declaration.output();
+    if !output.is_bool() && carries(output) {
+        analysis.record(
+            location,
+            "bool-storage",
+            replacement(output, "this return type"),
+        );
+    }
+}
+
+fn purpose(kind: DefKind) -> Option<&'static str> {
+    if kind == DefKind::Field {
+        return Some("this field");
+    }
+    if kind == DefKind::TyAlias {
+        return Some("this alias");
+    }
+    if matches!(kind, DefKind::Static { .. }) {
+        return Some("this static");
+    }
+    None
+}
+
+pub(crate) fn declarations(analysis: &mut Analysis<'_>) {
     let tcx = analysis.tcx;
     for id in tcx.iter_local_def_id() {
-        let purpose = match tcx.def_kind(id) {
-            DefKind::Field => "this field",
-            DefKind::TyAlias => "this alias",
-            DefKind::Static { .. } => "this static",
-            DefKind::Fn | DefKind::AssocFn => {
-                let signature = tcx.fn_sig(id).instantiate_identity().skip_binder();
-                if analysis.inventory {
-                    for input in signature.inputs().iter().filter(|input| carries(**input)) {
-                        analysis.record(
-                            id,
-                            tcx.def_span(id),
-                            "inventory-boolean-parameter",
-                            format!("{input}"),
-                        );
-                    }
-                }
-                let value = signature.output();
-                if !value.is_bool() && carries(value) {
-                    analysis.record(
-                        id,
-                        tcx.def_span(id),
-                        "bool-storage",
-                        replacement(value, "this return type"),
-                    );
-                }
-                continue;
-            }
-            _ => continue,
+        let kind = tcx.def_kind(id);
+        if matches!(kind, DefKind::Fn | DefKind::AssocFn) {
+            signature(analysis, id);
+            continue;
+        }
+        let Some(description) = purpose(kind) else {
+            continue;
         };
         let value = tcx.type_of(id).instantiate_identity().skip_norm_wip();
         if carries(value) {
             analysis.record(
-                id,
-                tcx.def_span(id),
+                (id, tcx.def_span(id)),
                 "bool-storage",
-                replacement(value, purpose),
+                replacement(value, description),
             );
         }
     }
 }
 
-fn empty_collection<'tcx>(body: &Body<'_, 'tcx>, local: &LetStmt<'tcx>) -> bool {
-    local.init.is_some_and(|initializer| {
-        body.call(initializer).is_some_and(|call| {
-            call.receiver.is_none()
-                && call.args.is_empty()
-                && [
-                    sym::BTreeMap,
-                    sym::HashMap,
-                    sym::Vec,
-                    Symbol::intern("BTreeSet"),
-                    sym::HashSet,
-                ]
-                .into_iter()
-                .any(|family| call.inherent(body.analysis.tcx, family, sym::new))
-        })
-    })
+fn empty_collection<'tcx>(
+    body: &Body<'_, 'tcx>,
+    local: &LetStmt<'tcx>,
+) -> bool {
+    let Some(call) = local.init.and_then(|value| body.call(value)) else {
+        return false;
+    };
+    call.receiver.is_none()
+        && call.args.is_empty()
+        && [
+            sym::BTreeMap,
+            sym::HashMap,
+            sym::Vec,
+            Symbol::intern("BTreeSet"),
+            sym::HashSet,
+        ]
+        .into_iter()
+        .any(|family| call.inherent(body.analysis.tcx, family, sym::new))
 }
 
-pub fn binding<'tcx>(body: &mut Body<'_, 'tcx>, local: &'tcx LetStmt<'tcx>) {
+pub(crate) fn binding<'tcx>(
+    body: &mut Body<'_, 'tcx>,
+    local: &'tcx LetStmt<'tcx>,
+) {
     let Some(value) = body.checked.node_type_opt(local.pat.hir_id) else {
         return;
     };
@@ -104,17 +132,16 @@ pub fn binding<'tcx>(body: &mut Body<'_, 'tcx>, local: &'tcx LetStmt<'tcx>) {
 }
 
 fn immediate(body: &Body<'_, '_>, expr: &Expr<'_>) -> bool {
-    for (_, parent) in body.analysis.tcx.hir_parent_iter(expr.hir_id) {
-        match parent {
-            Node::Expr(parent)
-                if matches!(parent.kind, ExprKind::Block(..) | ExprKind::DropTemps(_)) => {}
-            Node::Block(_) => {}
-            Node::Expr(parent) => return matches!(parent.kind, ExprKind::Match(..)),
-            Node::LetStmt(local) => {
-                return matches!(local.pat.kind, PatKind::Binding(..) | PatKind::Tuple(..));
-            }
-            _ => return false,
+    for (_, node) in body.analysis.tcx.hir_parent_iter(expr.hir_id) {
+        if matches!(node, Node::Block(_))
+            || matches!(node, Node::Expr(expr_node) if matches!(expr_node.kind, ExprKind::Block(..) | ExprKind::DropTemps(_)))
+        {
+            continue;
         }
+        if let Node::Expr(parent) = node {
+            return matches!(parent.kind, ExprKind::Match(..));
+        }
+        return matches!(node, Node::LetStmt(local) if matches!(local.pat.kind, PatKind::Binding(..) | PatKind::Tuple(..)));
     }
     false
 }
@@ -136,8 +163,12 @@ fn closure(body: &mut Body<'_, '_>, expr: &Expr<'_>) {
         .iter()
         .find(|value| carries(**value))
         .map(|value| (*value, "this closure input"));
-    let output = signature.output();
-    let output = (!output.is_bool() && carries(output)).then_some((output, "this closure output"));
+    let returned = signature.output();
+    let output = if !returned.is_bool() && carries(returned) {
+        Some((returned, "this closure output"))
+    } else {
+        None
+    };
     let capture = args
         .as_closure()
         .upvar_tys()
@@ -166,27 +197,37 @@ fn collection_write<'tcx>(body: &mut Body<'_, 'tcx>, expr: &'tcx Expr<'tcx>) {
     }
 }
 
-pub fn expression<'tcx>(body: &mut Body<'_, 'tcx>, expr: &'tcx Expr<'tcx>) {
-    match expr.kind {
-        ExprKind::Array(_) | ExprKind::Repeat(..)
-            if !expr.span.from_expansion() && !immediate(body, expr) =>
-        {
-            stored(body, expr, expr.span, "this array");
-        }
-        ExprKind::Struct(..) | ExprKind::Tup(_) if !immediate(body, expr) => {
-            let escaping = body.analysis.tcx.hir_parent_iter(expr.hir_id).next()
-                .is_some_and(|(_, parent)| !matches!(parent, Node::Expr(parent) if matches!(parent.kind, ExprKind::Call(..) | ExprKind::MethodCall(..))));
-            if escaping {
-                stored(body, expr, expr.span, "this aggregate");
-            }
-        }
-        ExprKind::Assign(destination, value, _)
-            if matches!(destination.kind, ExprKind::Field(..) | ExprKind::Index(..)) =>
-        {
-            stored(body, value, expr.span, "this write")
-        }
-        ExprKind::Closure(_) => closure(body, expr),
-        _ => {}
+fn escapes(body: &Body<'_, '_>, expr: &Expr<'_>) -> bool {
+    let Some((_, node)) = body.analysis.tcx.hir_parent_iter(expr.hir_id).next()
+    else {
+        return false;
+    };
+    !matches!(node, Node::Expr(parent) if matches!(parent.kind, ExprKind::Call(..) | ExprKind::MethodCall(..)))
+}
+
+pub(crate) fn expression<'tcx>(
+    body: &mut Body<'_, 'tcx>,
+    expr: &'tcx Expr<'tcx>,
+) {
+    if matches!(expr.kind, ExprKind::Array(_) | ExprKind::Repeat(..))
+        && !expr.span.from_expansion()
+        && !immediate(body, expr)
+    {
+        stored(body, expr, expr.span, "this array");
+    }
+    if matches!(expr.kind, ExprKind::Struct(..) | ExprKind::Tup(_))
+        && !immediate(body, expr)
+        && escapes(body, expr)
+    {
+        stored(body, expr, expr.span, "this aggregate");
+    }
+    if let ExprKind::Assign(destination, value, _) = expr.kind
+        && matches!(destination.kind, ExprKind::Field(..) | ExprKind::Index(..))
+    {
+        stored(body, value, expr.span, "this write");
+    }
+    if matches!(expr.kind, ExprKind::Closure(_)) {
+        closure(body, expr);
     }
     collection_write(body, expr);
 }

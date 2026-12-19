@@ -1,28 +1,41 @@
 use std::{collections::BTreeMap, fs, io, path::Path};
 
 use rustc_ast::LitKind;
-use rustc_hir::{Expr, ExprKind, HirId, PatKind, StmtKind, def::{DefKind, Res}};
+use rustc_hir::{
+    Expr, ExprKind, HirId, PatKind, StmtKind,
+    def::{DefKind, Res},
+};
 use rustc_middle::ty::{self, TyCtxt, TypeckResults};
-use rustc_span::{Span, Symbol, def_id::{DefId, LOCAL_CRATE}, sym};
+use rustc_span::{
+    Span, Symbol,
+    def_id::{DefId, LOCAL_CRATE},
+    sym,
+};
 
 use crate::analysis::{Body, Call};
 
 fn conversion(tcx: TyCtxt<'_>, def: DefId) -> bool {
-    tcx.trait_of_assoc(def).is_some_and(|id| {
-        tcx.is_diagnostic_item(sym::From, id) || tcx.is_diagnostic_item(sym::Into, id)
-    })
+    matches!(tcx.trait_of_assoc(def), Some(id)
+        if tcx.is_diagnostic_item(sym::From, id) || tcx.is_diagnostic_item(sym::Into, id))
 }
 
-fn converted<'tcx>(body: &Body<'_, 'tcx>, expr: &'tcx Expr<'tcx>) -> Option<&'tcx Expr<'tcx>> {
+fn converted<'tcx>(
+    body: &Body<'_, 'tcx>,
+    expr: &'tcx Expr<'tcx>,
+) -> Option<&'tcx Expr<'tcx>> {
     if let ExprKind::Cast(source, _) = expr.kind {
         return Some(source);
     }
     let call = body.call(expr)?;
-    call.first().filter(|_| conversion(body.analysis.tcx, call.def))
+    call.first()
+        .filter(|_| conversion(body.analysis.tcx, call.def))
 }
 
-fn small_literal<'tcx>(body: &Body<'_, 'tcx>, expr: &'tcx Expr<'tcx>) -> Option<u128> {
-    let expr = body.initialized(expr);
+fn small_literal<'tcx>(
+    body: &Body<'_, 'tcx>,
+    operand: &'tcx Expr<'tcx>,
+) -> Option<u128> {
+    let expr = body.initialized(operand);
     if let ExprKind::Lit(literal) = expr.kind
         && let LitKind::Int(value, _) = literal.node
     {
@@ -46,25 +59,29 @@ fn two_cases<'tcx>(
     )
 }
 
-fn choice<'tcx>(body: &Body<'_, 'tcx>, expr: &'tcx Expr<'tcx>) -> bool {
-    let expr = body.initialized(expr);
+fn choice<'tcx>(body: &Body<'_, 'tcx>, operand: &'tcx Expr<'tcx>) -> bool {
+    let expr = body.initialized(operand);
     if !body.ty(expr).is_integral() {
         return false;
     }
-    match expr.kind {
-        ExprKind::If(_, yes, Some(no)) => two_cases(body, yes, no),
-        ExprKind::Match(_, arms, _) => {
-            let choices = arms.iter().map(|arm| small_literal(body, arm.body));
-            choices.clone().all(|value| matches!(value, Some(0 | 1)))
-                && choices.clone().any(|value| value == Some(0))
-                && choices.clone().any(|value| value == Some(1))
-        }
-        _ => converted(body, expr)
-            .is_some_and(|source| body.ty(source).is_bool() || choice(body, source)),
+    if let ExprKind::If(_, yes, Some(no)) = expr.kind {
+        return two_cases(body, yes, no);
     }
+    if let ExprKind::Match(_, arms, _) = expr.kind {
+        let choices = arms.iter().map(|arm| small_literal(body, arm.body));
+        return choices.clone().all(|value| matches!(value, Some(0 | 1)))
+            && choices.clone().any(|value| value == Some(0))
+            && choices.clone().any(|value| value == Some(1));
+    }
+    matches!(converted(body, expr), Some(source) if body.ty(source).is_bool() || choice(body, source))
 }
 
-fn write<'tcx>(body: &mut Body<'_, 'tcx>, value: &'tcx Expr<'tcx>, name: &str, span: Span) {
+fn write<'tcx>(
+    body: &mut Body<'_, 'tcx>,
+    value: &'tcx Expr<'tcx>,
+    name: &str,
+    span: Span,
+) {
     if choice(body, value) {
         body.record(span, "numeric-choice", format!(
             "`{name}` stores a two-way choice as 0 or 1. Store an enum that names the two readings and encode that case when writing it out",
@@ -84,60 +101,56 @@ fn bytes_operation(tcx: TyCtxt<'_>, def: DefId) -> bool {
         .instantiate_identity()
         .skip_norm_wip();
     let name = tcx.item_name(def);
-    match receiver.kind() {
-        ty::Int(_) | ty::Uint(_) => {
-            tcx.get_diagnostic_item(sym::Result)
-                .is_some_and(|result| result.krate == def.krate)
-                && matches!(name.as_str(), "to_ne_bytes" | "to_le_bytes" | "to_be_bytes")
-        }
-        ty::Slice(_) => {
-            tcx.get_diagnostic_item(sym::Vec)
-                .is_some_and(|vector| vector.krate == def.krate)
-                && name.as_str() == "to_vec"
-        }
-        _ => false,
+    if matches!(receiver.kind(), ty::Int(_) | ty::Uint(_)) {
+        return matches!(tcx.get_diagnostic_item(sym::Result), Some(result) if result.krate == def.krate)
+            && matches!(
+                name.as_str(),
+                "to_ne_bytes" | "to_le_bytes" | "to_be_bytes"
+            );
     }
+    matches!(receiver.kind(), ty::Slice(_))
+        && matches!(tcx.get_diagnostic_item(sym::Vec), Some(vector) if vector.krate == def.krate)
+        && name.as_str() == "to_vec"
 }
 
 fn forwarded<'tcx>(
     tcx: TyCtxt<'tcx>,
     checked: &TypeckResults<'tcx>,
-    expr: &'tcx Expr<'tcx>,
+    operand: &'tcx Expr<'tcx>,
 ) -> Option<HirId> {
-    let expr = expr.peel_blocks().peel_drop_temps();
-    match expr.kind {
-        ExprKind::Path(ref path) => {
-            let Res::Local(local) = checked.qpath_res(path, expr.hir_id) else {
-                return None;
-            };
-            Some(local)
-        }
-        _ => {
-            let call = Call::resolved(checked, expr)?;
-            if bytes_operation(tcx, call.def)
-                || (checked.expr_ty(expr).is_integral() && conversion(tcx, call.def))
-            {
-                return forwarded(tcx, checked, call.first()?);
-            }
-            None
-        }
+    let expr = operand.peel_blocks().peel_drop_temps();
+    if let ExprKind::Path(ref path) = expr.kind {
+        let Res::Local(local) = checked.qpath_res(path, expr.hir_id) else {
+            return None;
+        };
+        return Some(local);
     }
+    let call = Call::resolved(checked, expr)?;
+    if bytes_operation(tcx, call.def)
+        || (checked.expr_ty(expr).is_integral() && conversion(tcx, call.def))
+    {
+        return forwarded(tcx, checked, call.first()?);
+    }
+    None
 }
 
 fn destination<'tcx>(
     tcx: TyCtxt<'tcx>,
     checked: &TypeckResults<'tcx>,
-    value: &'tcx Expr<'tcx>,
+    operand: &'tcx Expr<'tcx>,
 ) -> Option<&'tcx Expr<'tcx>> {
-    let value = value.peel_blocks();
+    let value = operand.peel_blocks();
     if matches!(value.kind, ExprKind::Struct(..)) {
         return Some(value);
     }
-    let statement = match value.kind {
-        ExprKind::Block(block, _) if block.expr.is_none()
-            && let [statement] = block.stmts
-            && let StmtKind::Semi(expr) | StmtKind::Expr(expr) = statement.kind => expr,
-        _ => value,
+    let statement = if let ExprKind::Block(block, _) = value.kind
+        && block.expr.is_none()
+        && let [statement] = block.stmts
+        && let StmtKind::Semi(expr) | StmtKind::Expr(expr) = statement.kind
+    {
+        expr
+    } else {
+        value
     };
     let call = Call::resolved(checked, statement.peel_drop_temps())?;
     if call.inherent(tcx, sym::Vec, Symbol::intern("push")) {
@@ -146,7 +159,7 @@ fn destination<'tcx>(
     None
 }
 
-pub type Destinations = BTreeMap<String, Vec<(usize, String)>>;
+pub(crate) type Destinations = BTreeMap<String, Vec<(usize, String)>>;
 
 fn destination_fields(tcx: TyCtxt<'_>) -> Destinations {
     let mut destinations = Destinations::new();
@@ -164,25 +177,46 @@ fn destination_fields(tcx: TyCtxt<'_>) -> Destinations {
         let ExprKind::Struct(_, fields, _) = record.peel_blocks().kind else {
             continue;
         };
-        for (index, parameter) in callee.params.iter().enumerate() {
-            let PatKind::Binding(mode, binding, _, None) = parameter.pat.kind else {
-                continue;
-            };
-            if !mode.1.is_mut() && let Some(field) = fields
-                .iter()
-                .find(|field| forwarded(tcx, checked, field.expr) == Some(binding))
-            {
-                destinations
-                    .entry(tcx.def_path_hash(owner.to_def_id()).0.to_hex())
-                    .or_default()
-                    .push((index, field.ident.name.to_string()));
-            }
+        let writes = forwarded_fields(tcx, checked, callee.params, fields);
+        if !writes.is_empty() {
+            let _ = destinations.insert(
+                tcx.def_path_hash(owner.to_def_id()).0.to_hex(),
+                writes,
+            );
         }
     }
     destinations
 }
 
-pub fn exported(tcx: TyCtxt<'_>, directory: &Path) -> io::Result<Destinations> {
+fn forwarded_fields<'tcx>(
+    tcx: TyCtxt<'tcx>,
+    checked: &TypeckResults<'tcx>,
+    params: &'tcx [rustc_hir::Param<'tcx>],
+    fields: &'tcx [rustc_hir::ExprField<'tcx>],
+) -> Vec<(usize, String)> {
+    params
+        .iter()
+        .enumerate()
+        .filter_map(|(index, parameter)| {
+            let PatKind::Binding(mode, binding, _, None) = parameter.pat.kind
+            else {
+                return None;
+            };
+            if mode.1.is_mut() {
+                return None;
+            }
+            let field = fields.iter().find(|field| {
+                forwarded(tcx, checked, field.expr) == Some(binding)
+            })?;
+            Some((index, field.ident.name.to_string()))
+        })
+        .collect()
+}
+
+pub(crate) fn exported(
+    tcx: TyCtxt<'_>,
+    directory: &Path,
+) -> io::Result<Destinations> {
     let destinations = destination_fields(tcx);
     if !destinations.is_empty() {
         let id = tcx.stable_crate_id(LOCAL_CRATE).as_u64();
@@ -192,7 +226,7 @@ pub fn exported(tcx: TyCtxt<'_>, directory: &Path) -> io::Result<Destinations> {
     Ok(destinations)
 }
 
-pub fn imported(
+pub(crate) fn imported(
     tcx: TyCtxt<'_>,
     directory: &Path,
     mut destinations: Destinations,
@@ -201,14 +235,15 @@ pub fn imported(
         let id = tcx.stable_crate_id(dependency).as_u64();
         let path = directory.join(format!("{id}.destinations"));
         if path.try_exists()? {
-            let fields: Destinations = serde_json::from_slice(&fs::read(path)?)?;
+            let fields: Destinations =
+                serde_json::from_slice(&fs::read(path)?)?;
             destinations.extend(fields);
         }
     }
     Ok(destinations)
 }
 
-pub fn operation<'tcx>(body: &mut Body<'_, 'tcx>, call: &Call<'tcx>) {
+pub(crate) fn operation<'tcx>(body: &mut Body<'_, 'tcx>, call: &Call<'tcx>) {
     let tcx = body.analysis.tcx;
     let id = tcx.def_path_hash(call.def).0.to_hex();
     let Some(fields) = body.analysis.destinations.get(&id) else {
@@ -216,19 +251,26 @@ pub fn operation<'tcx>(body: &mut Body<'_, 'tcx>, call: &Call<'tcx>) {
     };
     let arguments = call.receiver.into_iter().chain(call.args);
     for (index, name) in fields.clone() {
-        if let Some(argument) = arguments.clone().nth(index) {
-            let destination = match call.args {
-                [.., label, value] if value.hir_id == argument.hir_id
-                    && let Some(key) = field_label(body, label) => format!("{key}` in `{name}"),
-                _ => name,
-            };
-            write(body, argument, &destination, argument.span);
-        }
+        let Some(argument) = arguments.clone().nth(index) else {
+            continue;
+        };
+        let destination = if let [.., label, value] = call.args
+            && value.hir_id == argument.hir_id
+            && let Some(key) = field_label(body, label)
+        {
+            format!("{key}` in `{name}")
+        } else {
+            name
+        };
+        write(body, argument, &destination, argument.span);
     }
 }
 
-fn field_label<'tcx>(body: &Body<'_, 'tcx>, label: &'tcx Expr<'tcx>) -> Option<Symbol> {
-    let mut label = body.initialized(label);
+fn field_label<'tcx>(
+    body: &Body<'_, 'tcx>,
+    operand: &'tcx Expr<'tcx>,
+) -> Option<Symbol> {
+    let mut label = body.initialized(operand);
     if let ty::Adt(owner, _) = body.ty(label).kind()
         && body.analysis.tcx.lang_items().string() == Some(owner.did())
     {
@@ -242,18 +284,23 @@ fn field_label<'tcx>(body: &Body<'_, 'tcx>, label: &'tcx Expr<'tcx>) -> Option<S
     None
 }
 
-pub fn expression<'tcx>(body: &mut Body<'_, 'tcx>, expr: &'tcx Expr<'tcx>) {
-    match expr.kind {
-        ExprKind::Struct(_, fields, _) => {
-            for field in fields {
-                write(body, field.expr, field.ident.name.as_str(), field.ident.span);
-            }
+pub(crate) fn expression<'tcx>(
+    body: &mut Body<'_, 'tcx>,
+    expr: &'tcx Expr<'tcx>,
+) {
+    if let ExprKind::Struct(_, fields, _) = expr.kind {
+        for field in fields {
+            write(
+                body,
+                field.expr,
+                field.ident.name.as_str(),
+                field.ident.span,
+            );
         }
-        ExprKind::Assign(target, value, _) => {
-            if let ExprKind::Field(_, field) = target.kind {
-                write(body, value, field.name.as_str(), field.span);
-            }
-        }
-        _ => {}
+    }
+    if let ExprKind::Assign(target, value, _) = expr.kind
+        && let ExprKind::Field(_, field) = target.kind
+    {
+        write(body, value, field.name.as_str(), field.span);
     }
 }
