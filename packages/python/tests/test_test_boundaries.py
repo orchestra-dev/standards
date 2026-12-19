@@ -1,10 +1,13 @@
 from pathlib import PurePosixPath
 from typing import Final
+lazy from pathlib import Path
 
 import pytest
 from checks.base.ast_grep import Match
 from checks.base.items import UNNAMED
 from checks.plan.end_to_end import STARTS_OWN_PROGRAM, EndToEndSuite, started
+from standards_testkit.helpers import ok
+from standards_testkit.worktrees import tracked_project, write
 from std.collections import (
     FrozenList,
     FrozenOrderedDict,
@@ -12,7 +15,12 @@ from std.collections import (
     OrderedSequence,
 )
 
-from standards_python.rules.test_boundaries import evaluate, process_matches
+from standards_python.languages.boundaries import evaluated
+from standards_python.rules.suite_boundaries import (
+    SHELL_BOUNDARY,
+    evaluate,
+    process_matches,
+)
 
 TEST: Final = PurePosixPath("tests/test_store.py")
 SHELL: Final = FrozenOrderedSet((
@@ -231,3 +239,43 @@ def test_a_fixture_reaches_shell_modules_through_another_fixture_and_helper() ->
         "conftest.py::backend -> tests/helper.py -> src/app/fs.py"
         in finding.message
     )
+
+
+@pytest.mark.parametrize(
+    "approval", FrozenList(("", '[[e2e]]\npath = "tests/test_store.py"\n'))
+)
+def test_shell_evaluation_uses_tracked_imports_and_approved_suites(
+    tmp_path: Path, *, approval: str
+) -> None:
+    project = tracked_project(
+        tmp_path,
+        files=FrozenOrderedDict.of({
+            "checks.toml": approval,
+            "pyproject.toml": (
+                '[tool.importlinter]\nroot_package = "app"\n'
+                '[[tool.importlinter.contracts]]\nname = "Layers"\ntype = "layers"\n'
+                'containers = ["app"]\nlayers = ["shell", "core"]\n'
+            ),
+            "src/app/__init__.py": "",
+            "src/app/shell/__init__.py": "",
+            "src/app/shell/db.py": "VALUE = 1\n",
+            "src/app/shell/fs.py": "VALUE = 2\n",
+            "tests/helper.py": "from app.shell import db, fs\n",
+            "tests/test_store.py": "import helper\n",
+        }),
+    )
+    write(
+        project,
+        files=FrozenOrderedDict.of({
+            "tests/test_untracked.py": "import helper\n"
+        }),
+    )
+
+    findings = ok(evaluated(project)).findings
+
+    if approval:
+        assert not findings
+    else:
+        (finding,) = findings
+        assert finding.path == TEST
+        assert finding.rule == SHELL_BOUNDARY

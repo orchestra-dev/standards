@@ -71,7 +71,7 @@ def pins_checked(language: Language, project: str = PROJECT) -> Iterator[str]:
 def test_every_declared_tool_names_a_pin() -> None:
     declared = ok(rust.tools("home", project="home"))
     assert all(PINS.version(tool.pin) for tool in declared)
-    assert all(tool.version and tool.install for tool in declared)
+    assert all(tool.version and tool.template(PINS) for tool in declared)
 
 
 def test_the_run_checks_the_pins_of_every_tool() -> None:
@@ -95,14 +95,14 @@ def test_a_project_with_its_own_toolchain_needs_no_rust_pin(
 
 
 RUSTUP: Final = (
-    f"rustup toolchain install {{}} --component {rust.COMPONENTS}"
+    "rustup toolchain install {} --component clippy,rustfmt,rust-analyzer,rustc-dev,llvm-tools-preview"
     f" --target {rust.CORE_TARGET}"
 )
 
 
 def test_the_language_names_the_command_that_installs_each_tool() -> None:
     assert FrozenList(
-        tool.install for tool in ok(rust.tools("/s", project="/p"))
+        tool.template(PINS) for tool in ok(rust.tools("/s", project="/p"))
     ) == (
         RUSTUP,
         "cargo install --locked cargo-nextest@{}",

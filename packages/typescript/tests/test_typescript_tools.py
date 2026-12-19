@@ -16,7 +16,6 @@ from standards_testkit import shells
 from standards_testkit.fixes import assert_names_the_fix
 from standards_testkit.helpers import (
     PINS,
-    STANDARDS,
     decode_json,
     pin_files,
     pinned,
@@ -29,6 +28,7 @@ from std.collections import FrozenList, FrozenOrderedDict
 from std.record import record
 
 from standards_typescript.languages.typescript import (
+    HOME,
     LOCK,
     MANIFEST,
     TOOLS,
@@ -36,6 +36,7 @@ from standards_typescript.languages.typescript import (
     ToolsLock,
     installed_tools,
     lock_of,
+    lock_problem,
     tools_folder,
     unlocked,
 )
@@ -43,7 +44,7 @@ from standards_typescript.rules.tool_lock import LOCKED, Lock, lock_mismatch
 
 OXFMT: Final = PINS.OXFMT
 KNIP: Final = PINS.KNIP
-SOURCE: Final = STANDARDS / TOOLS
+SOURCE: Final = HOME / TOOLS
 
 
 @final
@@ -167,17 +168,17 @@ def test_a_lock_without_its_root_declares_nothing() -> None:
 def test_unlocked_names_the_lock_the_pins_and_the_fix(home: Path) -> None:
     pins = pinned(FrozenOrderedDict.of({"KNIP": "0.0.1"}))
     message = unlocked(str(home), pins=pins) or ""
-    expected = f"{home / TOOLS / LOCK} locks knip at {KNIP}, not KNIP=0.0.1"
+    expected = f"{SOURCE / LOCK} locks knip at {KNIP}, not KNIP=0.0.1"
     assert message.startswith(expected)
     assert_names_the_fix(message)
     assert unlocked(str(home), pins=PINS) is None
 
 
 def test_an_unreadable_lock_is_unlocked(home: Path) -> None:
-    (home / TOOLS / LOCK).unlink()
-    assert str(home / TOOLS / LOCK) in (unlocked(str(home), pins=PINS) or "")
-    write(home / TOOLS, files=FrozenOrderedDict.of({LOCK: "{}"}))
-    assert "packages" in (unlocked(str(home), pins=PINS) or "")
+    assert str(home / LOCK) in (lock_problem(home, pins=PINS) or "")
+    write(home, files=FrozenOrderedDict.of({LOCK: "{}"}))
+    assert "packages" in (lock_problem(home, pins=PINS) or "")
+    assert unlocked(str(home), pins=PINS) is None
 
 
 def test_the_tools_install_once_into_the_folder_of_the_lock_hash(
@@ -186,7 +187,7 @@ def test_the_tools_install_once_into_the_folder_of_the_lock_hash(
 ) -> None:
     npm = Npm()
     given = npm.at(home, tmp_path / "cache")
-    digest = sha256((home / TOOLS / LOCK).read_bytes()).hexdigest()[:16]
+    digest = sha256((SOURCE / LOCK).read_bytes()).hexdigest()[:16]
     folder = tmp_path / "cache" / "standards" / "typescript-tools" / digest
     assert tools_folder(given) == folder
     log = tmp_path / "npm.log"

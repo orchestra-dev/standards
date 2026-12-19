@@ -106,7 +106,6 @@ lazy from checks.runtime.schemas import Decoders
 SCC: Final = Tool(
     pin="SCC",
     version=FrozenList(("scc", "--version")),
-    install="go install github.com/boyter/scc/v4@v{}",
 )
 WORKFLOWS: Final = FrozenList((
     ".github/workflows/*.yml",

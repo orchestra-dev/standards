@@ -11,7 +11,7 @@ from std.collections import (
     OrderedSequence,
 )
 
-from checks.runtime.installed_tools import PIN_FILES
+from checks.base.pin_files import PIN_FILES
 from checks.runtime.process import run
 
 
@@ -65,6 +65,9 @@ CONFIGS: Final = FrozenOrderedDict.of({
     )),
     "rust": FrozenOrderedSet((
         "config/Cargo.fragment.toml",
+        "config/resolved/main.rs",
+        "config/resolved/numeric.rs",
+        "config/resolved/operations.rs",
         "config/clippy.toml",
         "config/mutants.toml",
         "config/rustfmt.toml",

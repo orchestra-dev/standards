@@ -20,6 +20,7 @@ from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.result import Result
 from std.schema import Malformed
 
+from checks.base.pin_files import NPM_MANIFEST
 from checks.base.values import Failed, Reason, Skipped, Verdict
 from checks.cli import every
 from checks.plan.declaration import (
@@ -34,7 +35,6 @@ from checks.plan.tools import Tool, probe
 from checks.plan.verdicts import NOT_STARTED
 from checks.runtime.git import git, resolved
 from checks.runtime.installed_tools import (
-    NPM_MANIFEST,
     RUNTIME,
     installed,
     interpreter,

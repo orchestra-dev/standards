@@ -14,8 +14,10 @@ from std.collections import (
     FrozenOrderedSet,
     OrderedMapping,
 )
+from std.record import record
 from std.result import Ok
 lazy from checks.base.values import Outcome
+lazy from librarian.core.python_bindings import SymbolFact
 lazy from librarian.core.symbol_kinds import SymbolKinds
 lazy from std.collections import OrderedSet
 
@@ -25,6 +27,7 @@ from standards_python.rules import (
     module_sentinels,
     record_fields,
     record_variants,
+    single_argument,
     specialise,
     string_dispatch,
 )
@@ -81,11 +84,18 @@ def read_enum_keys(
     return FrozenOrderedDict()
 
 
+@final
+@record
+class Declarations:
+    files: FrozenOrderedSet[PurePath]
+    single_parameters: FrozenOrderedDict[SymbolFact, str]
+
+
 def file_findings(
     path: PurePosixPath,
     *,
     source: Indexed | None,
-    files: OrderedSet[PurePath],
+    declarations: Declarations,
     enum_keys: string_dispatch.ReadEnumKeys,
     decorators: OrderedSet[str] = record_fields.NO_DECORATORS,
 ) -> Iterator[Finding]:
@@ -96,7 +106,10 @@ def file_findings(
         *enum_rules.findings(tree, kinds=kinds, path=source.file),
         *module_sentinels.findings(tree, kinds=kinds),
         *record_fields.findings(tree, kinds=kinds, decorators=decorators),
-        *record_variants.findings(tree, kinds=kinds, files=files),
+        *record_variants.findings(tree, kinds=kinds, files=declarations.files),
+        *single_argument.findings(
+            tree, kinds=kinds, parameters=declarations.single_parameters
+        ),
         *specialise.findings(tree, kinds=kinds),
         *collection_returns.findings(tree, kinds=kinds),
         *string_dispatch.findings(tree, kinds=kinds, enum_keys=enum_keys),
@@ -120,8 +133,18 @@ def run(
     index: IndexSymbols,
     decorators: OrderedSet[str] = record_fields.NO_DECORATORS,
 ) -> Outcome:
-    files = FrozenOrderedSet(root / path for path in sources)
     prepared = cache(partial(prepare, root=root, sources=sources, index=index))
+    declarations = Declarations(
+        files=FrozenOrderedSet(root / path for path in sources),
+        single_parameters=FrozenOrderedDict(
+            entry
+            for path in sources
+            if (source := prepared(path)) is not None
+            for entry in single_argument.parameters(
+                source.tree, kinds=source.kinds
+            )
+        ),
+    )
     enum_keys = cache(partial(read_enum_keys, root=root, prepared=prepared))
     return completed(
         RULES,
@@ -133,7 +156,7 @@ def run(
                         path,
                         source=prepared(path),
                         enum_keys=enum_keys,
-                        files=files,
+                        declarations=declarations,
                         decorators=decorators,
                     )
                 ),

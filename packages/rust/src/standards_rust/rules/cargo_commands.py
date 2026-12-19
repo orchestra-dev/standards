@@ -4,7 +4,7 @@ from re import MULTILINE
 from typing import Final
 lazy from collections.abc import Iterable
 
-from checks.plan.tools import PLACEHOLDER
+from checks.plan.tools import installation
 from std.collections import (
     FrozenList,
     FrozenOrderedDict,
@@ -117,5 +117,4 @@ def install_fix(program: str, *, tools: Iterable[Tool], pins: Pins) -> str:
     found = next((tool for tool in tools if program_of(tool) == program), None)
     if found is None:
         return f"install {program}"
-    pinned = pins.version(found.pin)
-    return f"run {found.install.replace(PLACEHOLDER, pinned)}"
+    return f"run {installation(found.pin, pins=pins, fallback=found.install)}"

@@ -32,7 +32,7 @@ def pins_checked(language: Language) -> Iterator[str]:
 def test_every_declared_tool_names_a_pin() -> None:
     declared = ok(typescript.tools("home", project=FIXTURE))
     assert all(PINS.version(tool.pin) for tool in declared)
-    assert all(tool.version and tool.install for tool in declared)
+    assert all(tool.version and tool.template(PINS) for tool in declared)
 
 
 @final
@@ -86,7 +86,8 @@ def test_the_run_checks_the_pins_of_every_tool() -> None:
 
 def test_the_language_names_the_command_that_installs_each_tool() -> None:
     assert FrozenList(
-        tool.install for tool in ok(typescript.tools("/s", project=FIXTURE))
+        tool.template(PINS)
+        for tool in ok(typescript.tools("/s", project=FIXTURE))
     ) == (
         "nvm install {}, or another way to put Node {} on PATH",
         "npm install -D vitest@{} @vitest/coverage-v8@{}",

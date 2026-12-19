@@ -16,27 +16,49 @@ from checks.plan.declaration import (
     MergedStreams,
     ProgramLookup,
 )
-from checks.runtime.process import kept
+from checks.runtime.process import invoked, kept
 from librarian.core.hermetic import HERMETIC_PLUGIN, EnvironmentFailed
 from librarian.core.indexers import SCIP_PYTHON
 from librarian.shell.infrastructure.index import indexer_cache
-from std.collections import FrozenList, FrozenOrderedDict, OrderedMapping
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    FrozenOrderedSet,
+    OrderedMapping,
+)
 from std.effect import threaded
 from std.files import allocate_directory
 from std.record import stateful
 from std.result import Ok, raised
 from std.runtime import run
+lazy from checks.base.pins import PinName
 lazy from checks.plan.declaration import Context, OutputStreams
 lazy from librarian.core.hermetic import TreeRun
 
 from standards_python.languages.coverage_context import HYPOTHESIS_PLUGIN
 from standards_python.languages.sourced import pyproject_loaded
+from standards_python.rules.pyproject import TEST_SUPPORT, FixtureTool
 
 HYPOTHESIS: Final = FrozenList(("-q", "-p", "standards_hypothesis_runner"))
 NO_ENVIRONMENT: Final = FrozenOrderedDict[str, str]()
 FIND_STD: Final = "from importlib.util import find_spec; raise SystemExit(find_spec('std') is None)"
-TESTKIT: Final = "standards-testkit"
-TESTKIT_PROGRAMS: Final = FrozenList(("uv", "node", "npm"))
+PROGRAMS: Final = FrozenOrderedDict[FixtureTool, FrozenList[str]]((
+    ("UV", FrozenList(("uv", "uvx"))),
+    ("NODE", FrozenList(("node", "npm", "npx"))),
+    ("SCC", FrozenList(("scc",))),
+    (
+        "RUST",
+        FrozenList((
+            "rustup",
+            "cargo",
+            "rustc",
+            "rustdoc",
+            "cargo-clippy",
+            "clippy-driver",
+            "rust-analyzer",
+        )),
+    ),
+))
 
 
 @final
@@ -195,17 +217,33 @@ def with_plugin_dependencies(tree: PythonTree) -> PythonTree:
 def uses_testkit(project: Path) -> bool:
     match pyproject_loaded(project):
         case Ok(manifest):
-            return manifest.name == TESTKIT or any(
-                TESTKIT in dependencies
+            return manifest.name == TEST_SUPPORT or any(
+                TEST_SUPPORT in dependencies
                 for dependencies in manifest.dependency_groups.values()
             )
         case _:
             return False
 
 
-def link_programs(tree: PythonTree, folder: Path) -> Verdict | None:
+def fixture_tools(project: Path) -> FrozenList[FixtureTool]:
+    match pyproject_loaded(project):
+        case Ok(manifest):
+            return manifest.tools.test_tools
+        case _:
+            return FrozenList()
+
+
+def tool_pins(project: Path) -> FrozenList[PinName]:
+    return FrozenList(
+        FrozenOrderedSet[PinName](("UV", *fixture_tools(project)))
+    )
+
+
+def link_programs(
+    tree: PythonTree, folder: Path, *, programs: Iterable[str]
+) -> Verdict | None:
     context = tree.context
-    for name in TESTKIT_PROGRAMS:
+    for name in programs:
         target = context.tools.locate(
             ProgramLookup(program=name, environment=context.environment)
         )
@@ -213,7 +251,7 @@ def link_programs(tree: PythonTree, folder: Path) -> Verdict | None:
             return Verdict(
                 status=Failed(
                     reason=Reason(
-                        text=f"standards-testkit requires {name} for nested indexing"
+                        text=f"the declared test tools require {name} on PATH"
                     )
                 )
             )
@@ -252,34 +290,73 @@ def link_scip(tree: PythonTree) -> None:
     )
 
 
-def with_testkit_tools(tree: PythonTree) -> PythonTree | Verdict:
-    if not uses_testkit(tree.project):
-        return tree
-    environment = tree.run.environment
-    match environment:
-        case {"TMPDIR": temp}:
-            pass
-        case _:
-            missing = "TMPDIR"
-            raise KeyError(missing)
-    folder = raised(
+def link_compiler(context: Context, *, home: Path) -> Verdict | None:
+    pin = context.pins.RUST
+    found = invoked(
+        context, argv=("rustup", "which", "--toolchain", pin, "rustc")
+    )
+    if found.status or not found.stdout.strip():
+        return Verdict(
+            status=Failed(
+                reason=Reason(
+                    text=f"the test toolchain {pin} is unavailable",
+                    fix=context.pins.installs.get(
+                        "RUST", "install the pinned Rust toolchain"
+                    ).format(pin),
+                )
+            )
+        )
+    source = Path(found.stdout.decode().strip()).parent.parent
+    target = home / ".rustup" / "toolchains" / source.name
+    _ = raised(
         run(
-            allocate_directory(prefix="testkit-tools.", inside=temp),
+            threaded(partial(target.parent.mkdir, parents=True, exist_ok=True))
+            >> threaded(
+                partial(target.symlink_to, source, target_is_directory=True)
+            ),
             core_limit=1,
         )
     )
-    failed = link_programs(tree, folder)
+    return None
+
+
+def with_fixture_tools(tree: PythonTree) -> PythonTree | Verdict:
+    tools = fixture_tools(tree.project)
+    if not tools:
+        return tree
+    environment = tree.run.environment
+    match environment:
+        case {"TMPDIR": temp, "HOME": home, "PATH": search}:
+            pass
+        case _:
+            return refused()
+    folder = raised(
+        run(
+            allocate_directory(prefix="fixture-tools.", inside=temp),
+            core_limit=1,
+        )
+    )
+    programs = FrozenOrderedSet(
+        name for pin in tools for name in PROGRAMS.get(pin, ())
+    )
+    failed = link_programs(tree, folder, programs=programs)
     if failed is not None:
         return failed
-    link_scip(tree)
-    match environment:
-        case {"PATH": current_path}:
-            supplied = environment | FrozenOrderedDict.of({
-                "PATH": f"{folder}{pathsep}{current_path}"
-            })
-        case _:
-            missing = "PATH"
-            raise KeyError(missing)
+    if uses_testkit(tree.project):
+        link_scip(tree)
+    search_path = environment | FrozenOrderedDict.of({
+        "PATH": f"{folder}{pathsep}{search}"
+    })
+    if "RUST" in tools:
+        unavailable = link_compiler(tree.context, home=Path(home))
+        if unavailable is not None:
+            return unavailable
+    supplied = (
+        search_path
+        | FrozenOrderedDict.of({"RUSTUP_TOOLCHAIN": tree.context.pins.RUST})
+        if "RUST" in tools
+        else search_path
+    )
     return replace(tree, run=replace(tree.run, environment=supplied))
 
 
@@ -321,7 +398,7 @@ def opened(context: Context) -> Generator[PythonTree | Verdict]:
                     case _:
                         pass
                 with outside_git(tree) as placed:
-                    yield with_testkit_tools(
+                    yield with_fixture_tools(
                         with_plugin_dependencies(
                             PythonTree(
                                 context=context,

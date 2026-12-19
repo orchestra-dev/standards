@@ -328,6 +328,25 @@ def test_the_language_declares_its_checks_in_order(root: Path) -> None:
     assert imports.argv[:3] == ("uv", "run", "--frozen")
 
 
+def test_test_and_mutation_key_only_the_declared_fixture_tools(
+    root: Path,
+) -> None:
+    write(
+        root,
+        files=FrozenOrderedDict.of({
+            "src/a.py": "",
+            "tests/test_a.py": "",
+            "uv.lock": "",
+            "pyproject.toml": '[tool.standards]\ntest_tools = ["NODE", "RUST", "UV", "NODE"]\n',
+        }),
+    )
+    given = context(root)
+    for name in ("test", "mutation"):
+        check = named(given, name)
+        assert check.tools == ("UV", "NODE", "RUST")
+        assert units.FIXTURE_TOOLS in check.units.config
+
+
 def test_a_project_without_a_lock_tests_or_contracts_declares_less(
     root: Path,
 ) -> None:

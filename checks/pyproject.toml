@@ -24,7 +24,7 @@ checks = "checks.__main__:main"
 [build-system]
 requires = ["uv_build>=0.13,<0.14"]
 build-backend = "build_backend.hooks"
-backend-path = ["."]
+backend-path = [".", "src"]
 
 [tool.uv.build-backend]
 source-include = ["build_backend/*.py"]
@@ -36,6 +36,9 @@ dev = [
     "mutmut; sys_platform != 'win32'",
     "standards-testkit", "uv_build>=0.13,<0.14",
 ]
+
+[tool.standards]
+test_tools = ["UV", "NODE", "SCC"]
 
 [tool.importlinter]
 root_package = "checks"

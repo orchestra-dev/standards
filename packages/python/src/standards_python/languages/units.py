@@ -149,9 +149,12 @@ def collected_test(path: PurePosixPath) -> bool:
     return PYTHON_CODE.holds(path) and any_match(path, globs=PYTEST_MODULES)
 
 
+FIXTURE_TOOLS: Final = nearest(PYPROJECT, "tool", "standards", "test_tools")
+
+
 TESTS: Final = Units(
     grain=PerCase(files=Matching(wanted=collected_test)),
-    config=FrozenList((nearest(PYPROJECT, "tool", "pytest"),)),
+    config=FrozenList((nearest(PYPROJECT, "tool", "pytest"), FIXTURE_TOOLS)),
     tool="pytest",
 )
 
@@ -162,6 +165,10 @@ def mutation(mutable: Iterable[PurePosixPath]) -> Units:
             by="test",
             files=Matching(wanted=partial(contains, FrozenOrderedSet(mutable))),
         ),
-        config=FrozenList((PURE, nearest(PYPROJECT, "tool", "mutmut"))),
+        config=FrozenList((
+            PURE,
+            nearest(PYPROJECT, "tool", "mutmut"),
+            FIXTURE_TOOLS,
+        )),
         tool="mutmut",
     )

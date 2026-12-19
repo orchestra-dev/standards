@@ -693,7 +693,10 @@ def decoded_knip(text: str) -> Result[FrozenList[KnipRow], Malformed]:
 
 
 def unlocked(_standards: str, *, pins: Pins) -> str | None:
-    folder = HOME / TOOLS
+    return lock_problem(HOME / TOOLS, pins=pins)
+
+
+def lock_problem(folder: Path, *, pins: Pins) -> str | None:
     lock = folder / LOCK
     match result := catching(OSError)(lock.read_text)(encoding="utf-8"):
         case Err(error):

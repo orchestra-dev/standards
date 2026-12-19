@@ -7,16 +7,9 @@ from typing import Final
 
 import uv_build
 
-build_editable: Final = uv_build.build_editable
+from checks.base.pin_files import PIN_FILES
 
-PIN_FILES: Final = (
-    ".python-version",
-    "pyproject.toml",
-    "uv.lock",
-    "checks.toml",
-    "packages/typescript/src/standards_typescript/config/tools/package.json",
-    "packages/typescript/src/standards_typescript/config/tools/package-lock.json",
-)
+build_editable: Final = uv_build.build_editable
 
 
 @contextmanager

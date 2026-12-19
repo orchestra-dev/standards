@@ -68,12 +68,12 @@ jobs:
           !startsWith(steps.outcomes.outputs.scope, 'merge/')
         run: exit 2
 
-      - name: Install the merge queue's line counter
+      - name: Install the pinned tools for the merge queue
         if: github.event_name == 'merge_group'
         env:
           GOBIN: ${{ runner.temp }}/standards-tools
         run: |
-          go install github.com/boyter/scc/v4@v4.1.0
+          uv run --no-sync -q --project checks python -I -m checks.runtime.queue_tools
           echo "$RUNNER_TEMP/standards-tools" >> "$GITHUB_PATH"
 
       - name: Verify the merge group and run its unproven checks

@@ -13,28 +13,20 @@ from std.result import Err, Ok, Result, catching, collected
 from std.schema import Malformed
 lazy from std.collections import OrderedMapping, OrderedSequence
 
+from checks.base.pin_files import (
+    NPM_LOCK,
+    NPM_MANIFEST,
+    PYPROJECT,
+    PYTHON_LOCK,
+    PYTHON_VERSION,
+    STANDALONE,
+)
 from checks.base.pins import NPM_TOOLS, Pins, is_pin
 from checks.plan.declaration import Finished, Invocation
 from checks.plan.tools import Tool, mismatch, probe
 lazy from checks.runtime.shell import Shell
 
 EXACT: Final = re.compile(r"\d+\.\d+\.\d+[A-Za-z0-9.+-]*")
-PYTHON_VERSION: Final = ".python-version"
-PYPROJECT: Final = "pyproject.toml"
-PYTHON_LOCK: Final = "uv.lock"
-NPM_MANIFEST: Final = (
-    "packages/typescript/src/standards_typescript/config/tools/package.json"
-)
-NPM_LOCK: Final = "packages/typescript/src/standards_typescript/config/tools/package-lock.json"
-STANDALONE: Final = "checks.toml"
-PIN_FILES: Final = (
-    PYTHON_VERSION,
-    PYPROJECT,
-    PYTHON_LOCK,
-    NPM_MANIFEST,
-    NPM_LOCK,
-    STANDALONE,
-)
 PYTHON_TOOLS: Final = FrozenOrderedDict.of({
     "ACTIONLINT": "actionlint-py",
     "AST_GREP": "ast-grep-cli",

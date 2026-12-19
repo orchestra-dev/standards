@@ -19,6 +19,7 @@ lazy from std.collections import OrderedSequence
 from standards_python.rules.dependencies import pinned
 from standards_python.rules.pyproject import (
     Basedpyright,
+    FixtureTool,
     GitPin,
     IgnoreAlert,
     Ignores,
@@ -130,6 +131,7 @@ class UvTable(TypedDict, total=False, extra_items=toml.Value):
 
 class StandardsTable(TypedDict, total=False, extra_items=toml.Value):
     interfaces: FrozenList[str]
+    test_tools: FrozenList[FixtureTool]
     pure: FrozenList[str]
     role: ProjectRole
     record_decorators: FrozenList[str]
@@ -335,6 +337,7 @@ def python_tools(tables: ToolTables) -> PythonTools:
     found_basedpyright = tables.get("basedpyright")
     standards = tables.get("standards", StandardsTable())
     return PythonTools(
+        test_tools=standards.get("test_tools", FrozenList[FixtureTool]()),
         interfaces=FrozenList(
             map(module_name, standards.get("interfaces", ())),
         ),

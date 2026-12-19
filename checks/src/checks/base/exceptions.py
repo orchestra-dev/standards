@@ -457,7 +457,11 @@ def parse_entry(
     bare = yield from required(where, table=table)
     if problem := baseline_allowance_problem(table, entry=bare):
         yield from Err(
-            Issue(location=EXCEPTIONS.as_posix(), message=f"{where} {problem}")
+            Issue(
+                location=EXCEPTIONS.as_posix(),
+                message=f"{where} {problem}",
+                rule=BASELINE if bare.rule == BASELINE else "",
+            )
         )
     names = (
         parse_names(where, names=table.names)

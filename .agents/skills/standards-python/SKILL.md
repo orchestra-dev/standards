@@ -86,6 +86,7 @@ description: The standards' rules for Python code. Use whenever you write or edi
 - Use a span with `Effect.traced` from std.effect. (`measure-through-telemetry`)
 - pass an existing named callable or define a function with `def` (`named-functions`)
 - read the value from `self` in the method, or make the parameter required (`optional-param-self-getter-fallback`)
+- pass the single argument positionally when either spelling works, as in `normalize(text)`. Keep a required keyword (`positional-single-argument`)
 - loop over a constant sequence of validators: `for validate in VALIDATORS: validate(x)` (`repeated-validation-calls`)
 - return an `Iterator` from a single-pass producer, including an exported one, and let the reader collect it where needed. For a reusable or indexed sequence, keyed mapping or ordered set, declare `std.collections.OrderedSequence`, `std.collections.OrderedMapping` or `std.collections.OrderedSet` and return a frozen value (`return-the-stream`)
 - write a function that takes the constructor's arguments with the method's (`too-few-public-methods`)

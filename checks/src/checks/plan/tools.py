@@ -29,7 +29,20 @@ MUTATION_TOOLS: Final = FrozenOrderedSet((
 class Tool:
     pin: PinName
     version: FrozenList[str]
-    install: str
+    install: str = ""
+
+    def template(self, pins: Pins) -> str:
+        return install_template(self.pin, pins=pins, fallback=self.install)
+
+
+def install_template(pin: PinName, *, pins: Pins, fallback: str) -> str:
+    return pins.installs.get(pin, fallback)
+
+
+def installation(pin: PinName, *, pins: Pins, fallback: str = "") -> str:
+    return install_template(pin, pins=pins, fallback=fallback).replace(
+        PLACEHOLDER, pins.version(pin)
+    )
 
 
 def probed(mode: Mode, *, tools: Iterable[Tool]) -> Iterator[Tool]:
@@ -62,9 +75,7 @@ def mismatch(
     pin = pins.version(tool.pin)
     if found is not None and at_pin(found, pin=pin):
         return None
-    install = pins.installs.get(tool.pin, tool.install).replace(
-        PLACEHOLDER, pin
-    )
+    install = installation(tool.pin, pins=pins, fallback=tool.install)
     seen = found if found is not None else "nothing"
     return (
         f"{seen} is not {tool.pin}={pin} from {source}; install it with:"

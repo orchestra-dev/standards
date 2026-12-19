@@ -121,7 +121,7 @@ from standards_python.languages.hermetic import (
     PythonTree,
     failed_start,
     opened,
-    uses_testkit,
+    tool_pins,
 )
 from standards_python.languages.mutation_fates import (
     FILTERS,
@@ -204,12 +204,13 @@ from standards_python.rules import (
     record_fields,
     record_variants,
     shell_architecture,
+    single_argument,
     specialise,
     string_dispatch,
     structure,
     structured_fields,
+    suite_boundaries,
     symbol_rules,
-    test_boundaries,
     vendor_calls,
     vulture,
 )
@@ -1109,9 +1110,7 @@ def tests(context: Context) -> FrozenList[Check]:
             run=tested,
             checkers=checkers_of(tested),
             units=units.TESTS,
-            tools=FrozenList(("UV", "NODE"))
-            if uses_testkit(context.project)
-            else FrozenList(("UV",)),
+            tools=tool_pins(context.project),
             shipped=FrozenList((HYPOTHESIS_PLUGIN,)),
             options=CheckOptions(toolchain=Toolchain.PINNED),
         ),
@@ -1676,9 +1675,7 @@ def mutation(
             units=units.mutation(
                 FrozenList(path for path in sources if path not in shell),
             ),
-            tools=FrozenList(("UV", "NODE"))
-            if uses_testkit(context.project)
-            else FrozenList(("UV",)),
+            tools=tool_pins(context.project),
             options=CheckOptions(
                 jobs=JobAllocation.SHARED,
                 timing=Timing.REPORT,
@@ -1809,7 +1806,7 @@ def python_rule_paths(
     return FrozenOrderedDict.of(shipped()) | FrozenOrderedDict.of({
         ACQUIRE_IN_WITH: PurePosixPath(HOME) / "rules/direct_io.py",
         EFFECTS_ARE_COLLABORATORS: PurePosixPath(HOME) / "rules/direct_io.py",
-        STARTS_OWN_PROGRAM: PurePosixPath(HOME) / "rules/test_boundaries.py",
+        STARTS_OWN_PROGRAM: PurePosixPath(HOME) / "rules/suite_boundaries.py",
         DIRECT_IO: PurePosixPath(HOME) / "rules/direct_io.py",
         **FrozenOrderedDict(
             (rule, PurePosixPath(HOME) / "rules/deterministic_tests.py")
@@ -1872,7 +1869,7 @@ def banned_judged(
         matches, sources=sources, shell=policy.shell
     )
     candidates = started(
-        test_boundaries.process_matches(sources, existing=existing),
+        suite_boundaries.process_matches(sources, existing=existing),
         suites=suites.suites,
     )
     chosen = without_duplicate_loop_findings(
@@ -2390,6 +2387,7 @@ GUIDED: Final = FrozenOrderedDict.of({
     **immutability.GUIDANCE,
     **record_fields.GUIDANCE,
     **record_variants.GUIDANCE,
+    **single_argument.GUIDANCE,
     **specialise.GUIDANCE,
     **string_dispatch.GUIDANCE,
     **structure.GUIDANCE,

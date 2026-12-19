@@ -177,6 +177,25 @@ def test_a_folder_outside_a_repository_has_no_example_files(
     assert example_files(tmp_path) == EMPTY_MAPPING
 
 
+def test_a_tracked_tree_inside_git_metadata_uses_its_own_example_files(
+    example: Path,
+) -> None:
+    tree = example / ".git/librarian/tree/tree"
+    write(
+        tree,
+        files=FrozenOrderedDict.of({
+            "inner/knip.json": "{}",
+            "inner/src/module.ts": "export {};",
+            "inner/node_modules/tmp": "local",
+        }),
+    )
+    assert example_files(tree / "inner") == FrozenOrderedDict.of({
+        "knip.json": "{}",
+        "src/module.ts": "export {};",
+    })
+    assert "untracked.py" not in example_files(example)
+
+
 def test_running_a_case_judges_its_project_and_keeps_its_findings() -> None:
     project = FrozenOrderedDict.of({"src/a.py": "A = 1\n"})
     seen = Spy[tuple[Case, OrderedMapping[str, str]]]()

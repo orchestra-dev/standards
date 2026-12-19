@@ -239,7 +239,6 @@ CORE_TARGET: Final = "wasm32v1-none"
 UNINSTALLED: Final = "may not be installed"
 TOOLCHAINS: Final = FrozenList(("rust-toolchain", "rust-toolchain.toml"))
 RUST_PIN: Final = "RUST"
-COMPONENTS: Final = "clippy,rustfmt,rust-analyzer"
 RUST_TOOLCHAIN: Final = Tool(
     pin=RUST_PIN,
     version=FrozenList((
@@ -249,7 +248,6 @@ RUST_TOOLCHAIN: Final = Tool(
         "{}",
         "rust-analyzer",
     )),
-    install=f"rustup toolchain install {{}} --component {COMPONENTS} --target {CORE_TARGET}",
 )
 INDEX: Final = "index.scip"
 INDEX_SETTINGS: Final = '{"cfg": {"setTest": false}}\n'
@@ -265,7 +263,6 @@ def cargo(pin: PinName, *, command: str) -> Tool:
     return Tool(
         pin=pin,
         version=FrozenList(("cargo", command, "--version")),
-        install=f"cargo install --locked cargo-{command}@{{}}",
     )
 
 
@@ -277,7 +274,6 @@ def rust_tools(project: Path) -> FrozenList[Tool]:
         Tool(
             pin="SCCACHE",
             version=FrozenList(("sccache", "--version")),
-            install="cargo install --locked sccache@{}",
         ),
         cargo("CARGO_MUTANTS", command="mutants"),
         cargo("CARGO_MACHETE", command="machete"),

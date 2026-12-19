@@ -27,6 +27,7 @@ from checks.plan.declaration import (
     Invocation,
     Tools,
 )
+from checks.runtime.git import worktree
 from checks.runtime.package import languages
 from checks.runtime.units import (
     Checking,
@@ -44,7 +45,13 @@ from standards_testkit.fixes import assert_names_the_fix
 from standards_testkit.helpers import PINS, STANDARDS, decode_json, entry, ok
 from standards_testkit.runner import appended
 from standards_testkit.shells import CALLS, calls, context
-from standards_testkit.worktrees import repository, track, tracked, write
+from standards_testkit.worktrees import (
+    repository,
+    track,
+    tracked,
+    tracked_project,
+    write,
+)
 from std.codec import json
 from std.collections import (
     FrozenList,
@@ -756,12 +763,19 @@ def test_the_standards_own_exceptions_run_policy_without_oxlint(
     assert not calls(tools)
 
 
-def test_the_standards_own_check_leaves_out_their_parts() -> None:
-    own = context(
-        STANDARDS / "packages/typescript/src/standards_typescript/config"
+def test_the_standards_own_check_leaves_out_their_parts(tmp_path: Path) -> None:
+    config = STANDARDS / "packages/typescript/src/standards_typescript/config"
+    project = tracked_project(
+        tmp_path,
+        files=FrozenOrderedDict.of({
+            "tsconfig.base.json": "{}",
+            "fixtures/compliant/package.json": "{}",
+            "fixtures/compliant/packages/core/test.ts": "export {};",
+        }),
     )
+    own = replace(context(config, logs=tmp_path), snapshot=worktree(project))
     paths = FrozenList(project_paths(own))
-    assert PurePosixPath("tsconfig.base.json") in paths
+    assert paths == (PurePosixPath("tsconfig.base.json"),)
     assert not any(PurePosixPath("fixtures") in path.parents for path in paths)
     assert not LANGUAGE.packages(own)
 

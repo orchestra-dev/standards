@@ -1,7 +1,7 @@
 import { Greeting, GreetingJson, greet } from "./index.ts";
+import { assert, property, string } from "fast-check";
 import { describe, expect, it } from "@effect/vitest";
 import { Schema } from "effect";
-import { assert, property, string } from "fast-check";
 
 const greetings = string().map((name) => Greeting.make({ name }));
 const toJson = Schema.encodeUnknownSync(GreetingJson);

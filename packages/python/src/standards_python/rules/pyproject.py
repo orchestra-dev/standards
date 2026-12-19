@@ -11,6 +11,7 @@ from std.result import Err, Ok, Result
 from std.schema import Malformed
 
 type ProjectRole = Literal["runtime"]
+type FixtureTool = Literal["UV", "NODE", "RUST", "SCC"]
 type Ignores = FrozenOrderedDict[str, FrozenList[str]]
 
 
@@ -161,6 +162,7 @@ class GitPin:
 @final
 @record
 class PythonTools:
+    test_tools: FrozenList[FixtureTool] = field(default_factory=FrozenList)
     interfaces: FrozenList[ModuleName] = field(default_factory=FrozenList)
     pure: FrozenList[ModuleName] = field(default_factory=FrozenList)
     role: ProjectRole | None = None
