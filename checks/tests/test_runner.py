@@ -2471,3 +2471,32 @@ def test_a_timed_out_batch_and_its_retries_each_have_a_span(work: Path) -> None:
     assert attributes(combined).get("outcome") == "failed"
     assert attributes(first).get("outcome") == "passed"
     assert attributes(last).get("outcome") == "passed"
+
+
+def test_a_nested_parts_pass_cannot_cover_the_repository_root(
+    work: Path,
+) -> None:
+    root = work / "project"
+    write(
+        root / "checks.toml", text='[[part]]\nlanguage = "python"\npath = "a"\n'
+    )
+    fake = FakeLanguage(
+        declared=FrozenList(),
+        made=FrozenList((partial(documented_check, name="parts"),)),
+    )
+    given = started(work, fake=fake)
+    nested = replace(given, project=root / "a")
+    passed = told(work, status=run(nested, host=host(work)))
+    assert passed.status == 0
+    verified = replace(given, selection=Selection(mode="verify"))
+    missing = told(work, status=run(verified, host=host(work)))
+    assert missing.status == 1
+    failed = told(work, status=run(given, host=host(work)))
+    assert failed.status == 1
+    (result,) = failed.of("parts")
+    assert result.key != docs_keys(passed).get("parts")
+    assert FrozenOrderedSet(
+        str(hit.path) for hit in result.findings
+    ) == FrozenOrderedSet(("app.py", "b/lib.py"))
+    cached = told(work, status=run(nested, host=host(work)))
+    assert FrozenList(cached.statuses()) == (("parts", ".", "recorded"),)

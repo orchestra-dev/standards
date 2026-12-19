@@ -22,8 +22,8 @@ from checks.base.pin_files import (
     STANDALONE,
 )
 from checks.base.pins import NPM_TOOLS, Pins, is_pin
-from checks.plan.declaration import Finished, Invocation
-from checks.plan.tools import Tool, mismatch, probe
+from checks.plan.declaration import Finished, Invocation, ProgramLookup
+from checks.plan.tools import Availability, Tool, mismatch, probe
 lazy from checks.runtime.shell import Shell
 
 EXACT: Final = re.compile(r"\d+\.\d+\.\d+[A-Za-z0-9.+-]*")
@@ -312,6 +312,17 @@ def installed(shell: Shell, *, argv: Iterable[str]) -> str | None:
     return next(iter(printed.splitlines()), "")
 
 
+def required(tool: Tool, *, shell: Shell) -> bool:
+    program, *_ = tool.version
+    return (
+        tool.availability is Availability.REQUIRED
+        or shell.tools.locate(
+            ProgramLookup(program=program, environment=shell.environment)
+        )
+        is not None
+    )
+
+
 def unpinned(
     shell: Shell,
     *,
@@ -323,6 +334,7 @@ def unpinned(
         (
             message
             for tool in tools
+            if required(tool, shell=shell)
             if (
                 message := mismatch(
                     tool,

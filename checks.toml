@@ -21,6 +21,11 @@ language = "python"
 path = "packages/typescript"
 
 [[part]]
+language = "rust"
+path = "packages/rust/src/standards_rust/config/resolved"
+checks = ["format", "lint"]
+
+[[part]]
 language = "typescript"
 path = "packages/typescript/src/standards_typescript/config"
 

@@ -27,7 +27,7 @@ struct Conversion<'tcx> {
     destination: AdtDef<'tcx>,
 }
 
-pub fn pairs(analysis: &mut Analysis<'_>) {
+pub(crate) fn pairs(analysis: &mut Analysis<'_>) {
     let tcx = analysis.tcx;
     let mut directions = HashMap::<_, (Site, Conversion<'_>)>::new();
     for owner in tcx.hir_body_owners() {
@@ -55,7 +55,6 @@ pub fn pairs(analysis: &mut Analysis<'_>) {
         else {
             continue;
         };
-        // Macro expansions can share a source callsite. Definition paths break that tie.
         let source_name = name(tcx, source);
         let destination_name = name(tcx, destination);
         if (site, &source_name, tcx.def_path_hash(source))
@@ -74,17 +73,15 @@ pub fn pairs(analysis: &mut Analysis<'_>) {
     reports.sort_by(|(left, _, text), (right, _, other)| {
         (left, text).cmp(&(right, other))
     });
-    // Analysis stores one finding per rule and source site. Preserve all pairs
-    // when one macro invocation generates several conversions.
-    let mut reports = reports.into_iter().peekable();
-    while let Some((site, first, mut message)) = reports.next() {
+    let mut grouped_reports = reports.into_iter().peekable();
+    while let Some((site, first, mut message)) = grouped_reports.next() {
         while let Some((_, _, text)) =
-            reports.next_if(|(other, _, _)| *other == site)
+            grouped_reports.next_if(|(other, _, _)| *other == site)
         {
             message.push('\n');
             message.push_str(&text);
         }
-        analysis.record(first.owner, first.span, "enum-pair", message);
+        analysis.record((first.owner, first.span), "enum-pair", message);
     }
 }
 
@@ -102,10 +99,11 @@ fn conversion(tcx: TyCtxt<'_>, owner: LocalDefId) -> Option<Conversion<'_>> {
         return None;
     };
     let expr = grouped(body.value);
-    let ExprKind::Match(input, arms, MatchSource::Normal) = expr.kind else {
+    let ExprKind::Match(scrutinee, arms, MatchSource::Normal) = expr.kind
+    else {
         return None;
     };
-    let input = grouped(input);
+    let input = grouped(scrutinee);
     let ExprKind::Path(ref path) = input.kind else {
         return None;
     };
@@ -128,27 +126,12 @@ fn conversion(tcx: TyCtxt<'_>, owner: LocalDefId) -> Option<Conversion<'_>> {
         if arm.guard.is_some() {
             return None;
         }
-        let input = match arm.pat.kind {
-            PatKind::Expr(expr) => {
-                let PatExprKind::Path(ref path) = expr.kind else {
-                    return None;
-                };
-                checked.qpath_res(path, expr.hir_id)
-            }
-            PatKind::Struct(ref path, [], None) => {
-                checked.qpath_res(path, arm.pat.hir_id)
-            }
-            _ => return None,
-        };
+        let pattern = pattern_variant(checked, arm.pat)?;
         let output = grouped(arm.body);
-        let path: &QPath<'_> = match output.kind {
-            ExprKind::Path(ref path) => path,
-            ExprKind::Struct(path, [], rustc_hir::StructTailExpr::None) => path,
-            _ => return None,
-        };
-        let output = checked.qpath_res(path, output.hir_id);
-        let from = variant(tcx, source, input)?;
-        let to = variant(tcx, destination, output)?;
+        let reference = output_path(output)?;
+        let result = checked.qpath_res(reference, output.hir_id);
+        let from = variant(tcx, source, pattern)?;
+        let to = variant(tcx, destination, result)?;
         if from != to || !covered.insert(from) {
             return None;
         }
@@ -162,19 +145,51 @@ fn conversion(tcx: TyCtxt<'_>, owner: LocalDefId) -> Option<Conversion<'_>> {
     })
 }
 
-fn grouped<'hir>(mut expr: &'hir Expr<'hir>) -> &'hir Expr<'hir> {
+fn pattern_variant(
+    checked: &rustc_middle::ty::TypeckResults<'_>,
+    pat: &rustc_hir::Pat<'_>,
+) -> Option<Res> {
+    if let PatKind::Struct(ref reference, [], None) = pat.kind {
+        return Some(checked.qpath_res(reference, pat.hir_id));
+    }
+    let PatKind::Expr(value) = pat.kind else {
+        return None;
+    };
+    let PatExprKind::Path(ref reference) = value.kind else {
+        return None;
+    };
+    Some(checked.qpath_res(reference, value.hir_id))
+}
+
+const fn output_path<'hir>(
+    expr: &'hir Expr<'hir>,
+) -> Option<&'hir QPath<'hir>> {
+    if let ExprKind::Path(ref path) = expr.kind {
+        return Some(path);
+    }
+    let ExprKind::Struct(path, [], rustc_hir::StructTailExpr::None) = expr.kind
+    else {
+        return None;
+    };
+    Some(path)
+}
+
+const fn grouped<'hir>(mut expr: &'hir Expr<'hir>) -> &'hir Expr<'hir> {
     loop {
-        match expr.kind {
-            ExprKind::Block(
-                Block {
-                    stmts: [],
-                    expr: Some(inner),
-                    ..
-                },
-                None,
-            ) => expr = inner,
-            ExprKind::DropTemps(inner) => expr = inner,
-            _ => return expr,
+        if let ExprKind::Block(
+            Block {
+                stmts: [],
+                expr: Some(inner),
+                ..
+            },
+            None,
+        ) = expr.kind
+        {
+            expr = inner;
+        } else if let ExprKind::DropTemps(temporary) = expr.kind {
+            expr = temporary;
+        } else {
+            return expr;
         }
     }
 }
@@ -183,14 +198,18 @@ fn unit_enum(ty: Ty<'_>) -> Option<AdtDef<'_>> {
     let rustc_middle::ty::Adt(adt, args) = *ty.kind() else {
         return None;
     };
-    (adt.is_enum()
+    if adt.is_enum()
         && args.is_empty()
         && !adt.variants().is_empty()
         && adt.variants().iter().all(|variant| {
             variant.fields.is_empty()
                 && matches!(variant.discr, VariantDiscr::Relative(_))
-        }))
-    .then_some(adt)
+        })
+    {
+        Some(adt)
+    } else {
+        None
+    }
 }
 
 fn variant(
@@ -198,10 +217,12 @@ fn variant(
     adt: AdtDef<'_>,
     resolved: Res,
 ) -> Option<rustc_span::Symbol> {
-    let def = match resolved {
-        Res::Def(DefKind::Ctor(..), ctor) => tcx.parent(ctor),
-        Res::Def(DefKind::Variant, variant) => variant,
-        _ => return None,
+    let def = if let Res::Def(DefKind::Ctor(..), ctor) = resolved {
+        tcx.parent(ctor)
+    } else if let Res::Def(DefKind::Variant, variant) = resolved {
+        variant
+    } else {
+        return None;
     };
     adt.variants()
         .iter()
@@ -330,22 +351,35 @@ fn serialization_impls<'tcx>(
         .skip_norm_wip();
     for &trait_id in traits {
         tcx.for_each_relevant_impl(trait_id, ty, |implementation| {
-            let self_ty = tcx
-                .type_of(implementation)
-                .instantiate_identity()
-                .skip_norm_wip();
-            if self_ty == ty {
-                let name = tcx.item_name(trait_id);
-                let label = if tcx.is_automatically_derived(implementation) {
-                    format!("derive(serde::{name})")
-                } else {
-                    format!("impl serde::{name}")
-                };
-                labels.insert(label);
-            }
+            labels.extend(serialization_label(
+                tcx,
+                ty,
+                trait_id,
+                implementation,
+            ));
         });
     }
     labels
+}
+
+fn serialization_label<'tcx>(
+    tcx: TyCtxt<'tcx>,
+    ty: Ty<'tcx>,
+    trait_id: DefId,
+    implementation: DefId,
+) -> Option<String> {
+    let self_ty = tcx
+        .type_of(implementation)
+        .instantiate_identity()
+        .skip_norm_wip();
+    if self_ty != ty {
+        return None;
+    }
+    let name = tcx.item_name(trait_id);
+    if tcx.is_automatically_derived(implementation) {
+        return Some(format!("derive(serde::{name})"));
+    }
+    Some(format!("impl serde::{name}"))
 }
 
 #[expect(
@@ -364,8 +398,11 @@ fn serialization_attributes(
             return None;
         }
         let source = tcx.sess.source_map();
-        Some(source.span_to_snippet(item.span).unwrap_or_else(|_| {
-            format!("serde attribute at {}", location(tcx, item.span))
-        }))
+        Some(match source.span_to_snippet(item.span) {
+            Ok(snippet) => snippet,
+            Err(_) => {
+                format!("serde attribute at {}", location(tcx, item.span))
+            }
+        })
     })
 }

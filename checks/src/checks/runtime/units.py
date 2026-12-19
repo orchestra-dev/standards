@@ -564,13 +564,20 @@ def checks_of(
         scans=units.scans,
     )
     settings = FrozenList(settings_of(config, part=part, tree=keys.tree))
-    invocation = (
-        Invocation(
-            arguments=FrozenList(("test-inputs-v1", checking.test_inputs))
-        )
-        if checking.test_inputs is not None
-        else UNSTATED
-    )
+    arguments = FrozenList((
+        *(
+            ("part", str(part.path))
+            if isinstance(units.grain, PerPart | ProjectedPart)
+            and units.grain.scope is PartScope.WHOLE
+            else ()
+        ),
+        *(
+            ("test-inputs-v1", checking.test_inputs)
+            if checking.test_inputs is not None
+            else ()
+        ),
+    ))
+    invocation = Invocation(arguments=arguments) if arguments else UNSTATED
     match rules_of(checking, keys=keys):
         case Unknown() as unknown:
             return unknown

@@ -1616,8 +1616,12 @@ def plan_keys(
 
 
 def run(started: Run, *, host: Host, unfetched: Failure | None = None) -> int:
-    found = prepared(started, host=host)
+    return run_prepared(prepared(started, host=host), unfetched=unfetched)
+
+
+def run_prepared(found: Prepared, *, unfetched: Failure | None) -> int:
     session, project = found.session, found.project
+    started = session.run
     unread_errors = unread(unfetched, run=started)
     snapshot = project.context.snapshot
     errors = (
@@ -1626,7 +1630,7 @@ def run(started: Run, *, host: Host, unfetched: Failure | None = None) -> int:
         else unread_errors
     )
     if found.input_error is not None:
-        _ = host.tell(f"{found.input_error}\n")
+        _ = session.host.tell(f"{found.input_error}\n")
         return finished(
             session,
             state=State(

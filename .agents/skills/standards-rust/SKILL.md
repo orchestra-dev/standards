@@ -1,0 +1,257 @@
+---
+name: standards-rust
+description: The standards' rules for Rust code. Use whenever you write or edit Rust code.
+---
+
+# The Rust standards
+
+`checks skills` writes this file from the rules the project enables; change a rule, then rerun it. Each rule's failing and passing example is in [examples.md](examples.md).
+
+## Naming
+
+- name the states in an enum and use the case directly, such as `MiniMapTurn::Runs`. For a condition that is known at compile time, use a predicate such as `const fn holds_values() -> bool { RANGE.is_some() }`. (`bool-literal`)
+- name the value in a `const` item (`construct-expr-const-block`)
+- bind the value with `let _ =`, or name it (`construct-expr-infer`)
+- discard a value with `let _ = value;`; keep `drop` for a named value whose resource it releases early, as in `drop(guard);`. `let _ =` is then the one discard idiom, and `drop` keeps one meaning: releasing a held resource early. (`drop-discard`)
+- discard a value with `let _ = value;`. `let _ =` is then the one discard idiom, and `drop` keeps one meaning: releasing a held resource early. (`drop-fn`)
+- name the one thing it holds or does in at most 3 words, `retry_delay` or `RetryDelay`; split a name joined by `and` or `or` into one definition per part (`name-words`)
+- name a predicate fn with `is_`, `has_`, `can_` or `should_` and the question it answers, such as `is_empty` (`predicate-name`)
+
+## Immutability
+
+- keep the array immutable: bind it with `let`, pass it by value or by `&`, and build a changed copy with `map` instead of writing into it. An immutable array keeps its count a fact the compiler checks, and a changed value flows forward as a new array. (`array-value`)
+- bind each new value to a new name, or keep the changing value in a field of a state struct and write `self.field = value` in one of its `&mut self` methods. All mutation of our types then sits in one state struct's methods, and `&mut` is exclusive, so no other code sees the change. Rebuilding the whole state on every event instead cost 29% more code and grew quadratically with the event log. (`assign-field`)
+- write a `const` (`construct-item-static`)
+- write a `const`, and pass changing state as a value (`construct-item-static-mut`)
+- bind the whole value by name, `number @ 3`, and pass it on instead of changing it. An immutable binding keeps the matched value whole, so the arm passes it on without rebuilding or cloning it. (`ident-at`)
+- build the collection in one expression: an adapter chain ending in `collect`, a literal such as `Vec::from([a, b])`, or `format!` for a `String` (`let-mut`)
+- match a shared reference, `&pat`, or bind by value; to change state, call a `&mut self` method on its owner. A shared borrow keeps the match read-only, so a value changes only through its owner's methods. (`shared-pattern`)
+- keep state single: drop the `Clone` derive and share the state through its owner, or make the type data by replacing its `&mut self` methods with ones that take `self` and return the changed value (`state-clone`)
+
+## Control flow
+
+- use it only as an `if` condition, a match guard, or the body of a predicate closure or fn; name the result in an enum of ours if it must travel. A comparison or `matches!` is a decision that isn't a `match`, so it stays where an `if`, a guard or an adapter is the branch, and its `bool` never becomes a binding, a field or a return value. (`bool-bound`)
+- end the actor `loop` with `break value`, its outcome; to run until the input ends, iterate it with `for item in list { .. }` or an adapter chain. The loop's outcome is then a value its caller can match, and every other iteration stays a `for` or an adapter chain. (`break`)
+- pass `unwrap_or` a literal, a constant or a path, `unwrap_or(Retry::FIRST)`; for a computed default write a `match` whose arm computes it (`choose-default`)
+- choose the value in the `if` and write the target once, `self.mode = if ready.is_set() { Mode::Run } else { Mode::Wait };` (`conditional-same-target-subscript-assign`)
+- write one `match` on the value with one arm per case, `match mode { Mode::Run => start(), Mode::Stop => halt(), Mode::Idle => wait() }` (`consecutive-if-same-variable`)
+- move the block into a function and leave it with its value, or branch with `match` (`construct-expr-block-labeled`)
+- skip the item in the iterator, with `filter` or `filter_map` (`construct-expr-continue`)
+- write a `match` with an arm per case; an `if let` with no `else` stays allowed. The number of branches then decides between `if let` and `match`, not taste, so a two-way decision is always a `match` with every arm written out. (`construct-expr-if-let`)
+- end the function with its value as the last expression, and branch with `match` or `?` (`construct-expr-return`)
+- iterate with an adapter chain or a `for` over an iterator (`construct-expr-while`)
+- iterate with an adapter chain or a `for` over an iterator (`construct-expr-while-let`)
+- name the value in a `const` item and match on the constant (`construct-pat-const`)
+- match on a reference, `match &value`, and bind the name plainly (`construct-pat-ident-ref`)
+- match on an enum of ours that names the two states (`construct-pat-lit-bool`)
+- write a `match` with an arm per case (`construct-stmt-let-else`)
+- bind the value where it is computed, `let name = value;` (`construct-stmt-let-uninit`)
+- then_some evaluates its argument even for rejected items. Check side effects, moves and borrowing before splitting. (`filter-map-selection`)
+- match the lookup itself, `match index.get(&key) { Some(entry) => use_entry(entry), None => miss(key) }`; when only presence matters, test `index.contains_key(&key)` (`get-then-none-check`)
+- build the guard from comparisons (`==`, `!=`, `<`, `<=`, `>`, `>=`) and `matches!`, joined by `&&`, `||` and `!`; move any other condition into an `if` inside the arm (`guard`)
+- test the condition in an `if` around the `match` or inside the arm, or bind the value it tests in the pattern, `Some(seq) if seq > last`. The guard then sits on the arm it selects and reads the value that arm matched. (`guard-bound`)
+- end the guarded cases with an unguarded arm whose pattern is `_`, a binding or the guarded pattern itself, `Some(seq) if seq > last => Label::New, _ => Label::Old`. Rust's exhaustiveness check ignores guards, so the case where the guard fails is written out as an arm of its own. (`guard-fallback`)
+- write an `if cond { a } else { b }`, or a `match` on the value whose patterns name its cases (`guard-only`)
+- write the value in the pattern, `Some(0)` for `Some(seq) if seq == 0`, `Some(..LIMIT)` for `Some(n) if n < LIMIT`, `Some(Kind::Write)` for `Some(kind) if matches!(kind, Kind::Write)` (`guard-pattern`)
+- write a `match` with one arm per outcome; an `if` keeps two branches, `if cond { a } else { b }` (`if-chain`)
+- negate the condition and drop the empty block, `if !ready { wait() }` (`if-pass-else-action`)
+- write a `match` on the value, `match os { "macos" => .., _ => .. }`; a scan of a table stays for a predicate that tests the input against a row, such as `user_agent.contains(row.marker)`. A keyed lookup and an ordered scan look alike, so a lookup stays a `match` and a table is only ever scanned in order. (`keyed-table`)
+- match a slice pattern, `match args { [name, value] => .., _ => Err(..) }`, which checks the count and binds the items in one step (`len-arity-raise`)
+- write the operator, `a == b` for `a.eq(&b)`, `a < b` for `a.lt(&b)` or `a.cmp(&b).is_lt()`. The operator, or a guard on a `match` arm, is then the one form for comparing two values, in place of lifts such as `a.eq(b).then_some(x)`. (`lift-eq`)
+- move the `loop` into an actor's `run` fn whose body is the `loop`, after at most one `let mut state`; iterate a list with `for item in list { .. }` or an adapter chain. Every actor's `run` then reads the same, take the next input and hand it to a method, and the decisions sit in those methods as `match`es where the rules see them. (`loop-position`)
+- take one input per turn, a `select!`, a `match` of a `select!` or one awaited call, as in `let msg = inbox.recv().await?;`, then handle it with one call such as `self.on(msg)` or one `match`. One input and one handler per turn keep the loop free of logic, so each decision is a `match` in a method where the rules see it. (`loop-turn`)
+- give `matches!` a place or a call and a pattern of the value's shape, `matches!(event.kind(), Kind::Done)`; put a condition in the pattern's `if` or in the `if` around it (`matches-form`)
+- take the values rather than `Option`s as parameters, so callers settle the absence once; or match them together, `match (left, right) { (Some(left), Some(right)) => .., _ => .. }` (`multi-none-or-chain`)
+- bound the range with integer or char literals, `1..=3` or `'a'..='z'`, or with constants, `bounds::LOW..=bounds::HIGH`; compare a float or a string with a comparison in the arm's body. Integer and char intervals let Rust check the arms for exhaustiveness, which it can't do for a float range. (`range-pattern`)
+- write `..` directly in a slice, tuple, tuple-struct or struct pattern, `(first, ..)`; bind the rest by name only in a slice, `[first, remaining @ ..]` (`slice-rest`)
+- write a `match` with an arm per variant, `match name { Some(name) => Label::Named(name), None => Label::Anonymous }`; the arm binds the value the condition only tested (`ternary-none-comparison`)
+- bind the chosen value once, `let port = given.unwrap_or(Port::DEFAULT)`, or write a `match` whose `None` arm computes the default (`verbose-none-default`)
+
+## Functions
+
+- write the work as an `async fn` and await its call, or run it alongside with `tokio::spawn(async move { .. })`. An `async fn` keeps async work visible as a named function whose signature says it waits, so spawned work is either an awaited call or a block handed to `tokio::spawn`. (`async-block`)
+- bind the closure with `let row = |value| ..;` and only call it, as `row(value)`, or pass it to an adapter such as `map`; write a named fn for anything stored, returned or captured, and pass that fn to a library call that takes a closure, as `register(on_open)`. A local closure keeps a helper and all its uses in one block; a shape shared across functions stays a named fn, since copying it into each caller grew the code when measured. (`closure`)
+- make the closure one expression, or move the block into a named function and pass that (`closure-block`)
+- pass closures only to the std adapters such as `map`, `filter`, `and_then` and `retain`; give a library method that takes a closure a named fn of ours, as `link.update(set_state)` (`closure-method`)
+- annotate only a plain immutable parameter of a closure bound by `let`, as in `let row = |value: &str| ..`; otherwise drop the annotation, or write a named fn (`closure-param`)
+- write the work as an `async fn` and pass it by name, as `map(fetch)` (`construct-expr-closure-async`)
+- write a plain closure (`construct-expr-closure-static`)
+- call a safe API that does the same (`construct-expr-unsafe`)
+- drop the `extern` and its ABI string (`construct-item-fn-extern`)
+- write `self`, `&self` or `&mut self` (`construct-item-fn-receiver-typed`)
+- write the function without `unsafe` (`construct-item-fn-unsafe`)
+- take a slice of the values (`construct-item-fn-variadic`)
+- write a function (`construct-item-macro-rules`)
+- call a function; report a failure as a `Result` rather than with `panic!` or `assert!` (`construct-macro`)
+- split it into named steps, or make it a dispatcher, one `match` or `select!` whose arms are each one expression or call; move a table literal into a `const` (`fn-lines`)
+- split it into two methods, one that reads the value from `self` and one that takes it as a plain parameter, so each caller says which it means (`optional-param-self-getter-fallback`)
+- put `#[tokio::main]` only on the binary's `async fn main`, and call the other fn from it (`tokio-main`)
+
+## Types
+
+- write the length as an integer literal, `[u8; 32]`, or name it as a constant, `[Provider; COUNT]`. A length in the type makes the count a compiler check, as `[Duration; 4]` does for a four-step schedule; a list whose length is incidental stays a `const` slice, `&[T]`, so no one counts it by hand. (`array-type`)
+- name the states in an enum and use its cases directly. Use a scalar predicate result for an immediate decision, such as `const fn holds_values() -> bool`. When the choice is persisted, use the named cases on the wire and update its readers and fixtures. (`bool-position`)
+- Store the keys for membership or represent retained cases with a named enum. (`bool-storage`)
+- pass the bounded value directly. Validate when converting a raw number or narrowing to a different range. (`bounded-value-recheck`)
+- return `bool` from a predicate fn whose name asks the question, `fn is_empty(&self) -> bool`, or name the cases in an enum of ours (`choose-unit`)
+- derive only those traits, and write any other behaviour as a function of ours (`construct-derive`)
+- convert with `From`, or with `TryFrom` and match the `Result` (`construct-expr-cast`)
+- call the item through its type or trait path, `Type::item` or `Trait::item` (`construct-expr-path-qualified`)
+- borrow with `&` or `&mut` (`construct-expr-raw-addr`)
+- copy with a method such as `copied` or `cloned`, or bind the value with a `&` pattern (`construct-expr-unary-deref`)
+- write the concrete type, such as `std::vec::IntoIter<Row>` where `impl Iterator<Item = Row>` stood (`construct-generics-assoc-binding`)
+- pass the value as a function argument, or use a type whose size is fixed (`construct-generics-const-arg`)
+- take the value as a function argument, or fix the size in the type (`construct-generics-const-param`)
+- call the named fn of ours directly in place of the parameter the bound constrains, and pass it owned values (`construct-generics-hrtb`)
+- take the concrete type in place of the bounded parameter, `fn show(value: Code)`, so no bound is needed (`construct-generics-where`)
+- drop the `= value` and map the variant to its value in a `match` (`construct-item-enum-discriminant`)
+- implement a trait without associated types, or write the methods on an inherent impl (`construct-item-impl-type`)
+- implement only traits that are safe to implement (`construct-item-impl-unsafe`)
+- name the fields in a struct with named fields; a struct of one unnamed field, a newtype, stays allowed (`construct-item-struct-tuple`)
+- make it a variant of an enum of ours, or a struct with named fields (`construct-item-struct-unit`)
+- write the behaviour as functions over an enum of ours, which a `match` dispatches (`construct-item-trait`)
+- write the type out, or wrap it in a newtype of ours (`construct-item-type`)
+- write an enum with a variant per case (`construct-item-union`)
+- name the cases in an enum of ours and dispatch them with a `match` (`construct-type-fn-ptr`)
+- return the concrete type (`construct-type-impl-trait-ret`)
+- write the type out (`construct-type-infer`)
+- name the concrete type (`construct-type-path-qualified`)
+- use a reference, `&T` or `&mut T` (`construct-type-ptr`)
+- name the cases in an enum of ours and match on it, or take the one concrete type (`dyn`)
+- read `self.0` only in the newtype's own `impl`, and give callers a method or a whole-value operation, `a.cmp(&b)` for `a.0.cmp(&b.0)`; give a tuple's parts names in a struct. Reaching into `.0` stops callers using the newtype as a whole value, and a derived order on a one-field newtype is already the order of its field. (`field-position`)
+- write an inherent method or a free function, and derive serde's and thiserror's traits instead of implementing them. A trait impl is code a library calls from elsewhere, so a short list keeps those entry points few and known, and conversion and formatting have one form, a named method such as `fn label(&self) -> String`. (`impl-trait`)
+- take a concrete type, or an enum of ours whose variants name the cases, and match on it (`impl-trait-arg`)
+- store a type that represents the allowed interval. Use an alias if the range is the whole identity, or wrap the bounded value when the quantity has its own identity. (`integer-wrapper-range`)
+- leave the lifetime elided, `fn first(name: &str) -> Name`, or own the value; a trait impl writes the lifetimes its trait's signature demands (`lifetime`)
+- take owned values, or borrow only for the length of a call with elided lifetimes, `fn first(name: &str) -> Name`; a trait impl declares the lifetimes its trait demands (`lifetime-param`)
+- Store and encode the named cases of a choice in data fields. (`numeric-choice`)
+- give each alternative an enum variant, including the empty case when meaningful. Validate separate wire fields when decoding external data. (`optional-fields-exclusive`)
+- group the required fields in a struct and make the whole value optional. Validate separate wire fields when decoding external data. (`optional-fields-together`)
+- derive the order only on a newtype, `struct Seq(u64)`, or on a struct with named fields in priority order that this file uses as a `BTreeMap` or `BTreeSet` key; compare anything else with a fn that matches its cases. An order belongs where it means something in the domain, such as a sequence number or a cursor; an id whose order means nothing derives none. (`ord-host`)
+- derive a wire enum with named cases and update its readers and fixtures (`serde-bool-codec`)
+- derive the wire enum with named cases and update its readers and fixtures to use those cases. Translate native packed bits at the hardware boundary. (`serde-bool-wire`)
+- write a plain `#[serde(default)]` on each field that may be missing, and give the field a type whose `Default` is the missing value, such as `Option<T>`. A default hides an absence decision inside the derive, so it stays on the one field, where a reviewer can check that a missing value means that default and erases no state that needs `Option` or a variant of its own. (`serde-default`)
+- shape the Rust type to match the wire, using only `transparent`, `tag`, `content`, `rename_all`, `rename`, `untagged`, `skip_serializing_if = "Option::is_none"`, plain `default` and `other`; convert anything else in code beside the wire type. The wire shape is then a named Rust type whose attributes say how it is encoded, and any other mapping is code a reader can follow. (`serde-keys`)
+- catch unknown tags with a plain `#[serde(other)]` on one unit variant, such as `Other`, of an enum with `#[serde(tag = "..")]`; keep an unknown payload as its own wire type. Unknown tags then become one explicit state; `other` keeps no payload, so a payload that matters gets a wire type of its own. (`serde-other`)
+- derive `Deserialize` on a wire enum with the accepted labels and match its named cases (`serde-wire-enum`)
+- keep `&[T]` to a parameter, a `const` or a shared returned view such as `Option<&[T]>`; store a `Vec<T>`, or an array `[T; N]` when the count matters. A shared slice is read-only, and returning a view of the input or of `self` needs no copy. (`slice`)
+- bind the base to a name first and write `..base`, or build it with a constructor call such as `..Options::new()` or a method call such as `..outbox.current()`. A named base or a call shows where the remaining fields come from, so `..base` reads as this value with these fields changed, which is how a value changes without a mutable binding. (`struct-update`)
+- propagate the conversion error with `?`, mapping it to a domain error when needed. For an intentionally capped quantity, express the cap before conversion so the bound is explicit. (`try-from-fallback`)
+- declare a struct with named fields, or a newtype for one value, and use it instead; a tuple stays only as a `match` subject, `match (a, b) { .. }`, or as the pair a closure builds for `collect`, `.map(|row| (row.key, row.value)).collect()`. Named fields say what each part means wherever the value goes, and a `match` on a tuple reads as a table with one arm per combination. (`tuple-ours`)
+- write the parameter bare, `struct Tagged<T> { value: T }`, and take a concrete type wherever the code calls a trait method on it; a trait impl writes what its trait's signature demands. An unbounded parameter keeps distinct types apart, such as two kinds of provider id, without converting them to text, and its signature needs no trait search to show what the code does with them. (`type-param`)
+- drop the type, return nothing or `Result<(), E>`, or name the state in a type of ours; `()` stays only as a type argument of a type this file doesn't declare, such as `oneshot::Sender<()>`, or as `fn main`'s return type. `()` carries no state to name, so our own types don't hold it; `Result<(), E>` is std's failure-only result, and `?` works through it. (`unit-type`)
+- end the fn with no return value, or name the state in a type of ours; `()` stays only as an argument of a fn, method or variant this file doesn't declare, such as `Ok(())` or `tx.send(())`, or as a field of a struct it doesn't declare. Where a library's signature asks for `()`, the call explains the shape where it stands; past that edge our own items name what they hold. (`unit-value`)
+
+## Errors
+
+- move the fallible steps into a function that returns a `Result`, and apply `?` there (`construct-expr-try-block`)
+- return a `Result` with an error of ours (`construct-type-never`)
+- Propagate a Result error with `?` or handle it explicitly with a named failure. (`discarded-result-error`)
+- give each variant, or an error struct, one `#[error("...")]` that says what failed, as in `#[error("reading {0}")]`. The message sits on the variant it describes, so each failure is a named variant that a binary or a UI can show. (`error-message`)
+- Propagate the error with ?. For a required test fixture, use expect with context. For an optional file, handle ErrorKind::NotFound explicitly. (`file-read-error`)
+- open or read the file once and match the result, `Err(error) if error.kind() == ErrorKind::NotFound => ..` (`lbyl-isfile-before-open`)
+- propagate the parse error with `?`, or match it and name the case, `Err(error) => Err(ConfigError::Port(error))` (`parse-and-fallback-exception`)
+- propagate the error with `?`, or match the error variants that have a real fallback by name and propagate the rest, `Err(ReadError::Missing) => Ok(Config::default()), Err(other) => Err(other)` (`sentinel-fallback-function`)
+- write a plain `#[source]` on the one field of a `thiserror::Error` struct or variant that holds its cause. The context names the failed operation while the cause keeps its type and source chain, and one cause per error keeps one chain. (`source-field`)
+- name the type for the failure it reports, as in `LoadError`, or return it as a `Result`'s error, and give a struct named fields; a type that reports no failure derives no `thiserror::Error` (`thiserror-host`)
+
+## Imports
+
+- list the crate in `Cargo.toml` and import with `use` (`construct-item-extern-crate`)
+- import each name the file uses (`construct-item-use-glob`)
+- import the name as it is, or name it by its module path, `module::Name` (`construct-item-use-rename`)
+- write the full path `std::iter::from_fn` at its one call, the receiver drain `std::iter::from_fn(|| receiver.try_recv().ok()).find_map(..)` (`receiver-import`)
+
+## Collections
+
+- build the sequence with an iterator adapter chain (`construct-expr-gen`)
+- call `get` and match the `Option`, or destructure with a slice pattern (`construct-expr-index`)
+- build the sequence with an iterator adapter chain (`construct-expr-yield`)
+- count the matching items with `filter(|x| matches!(x, ..)).count()`. `filter(..).count()` is then the one counting idiom, and clippy's `unnecessary_filter_map` asks for the same. (`count`)
+- match the lookup and handle `None` in its own arm, `match names.get(&id) { Some(name) => greet(name), None => Greeting::Anonymous }` (`dict-get-empty-string-default`)
+- drain a receiver with `std::iter::from_fn(|| receiver.try_recv().ok()).find_map(|event| ..)`, pulling inline and consuming at once; build any other iterator from a list with adapters. Source, end and consumer then stand in one expression the iterator can't escape; a source that is really awaited keeps an async stream. (`receiver-drain`)
+- call it in place as the receiver drain `std::iter::from_fn(|| receiver.try_recv().ok()).find_map(..)`. Called in place, its source, end and consumer stand in one expression the iterator can't escape. (`receiver-value`)
+- repeat a literal, as in `[0u8; N]`; for a computed value, write the elements out or build the array with `std::array::from_fn` (`repeat`)
+- build the collection in one expression, `BTreeSet::from([first, second])` or `rows.iter().map(|row| (row.key, row.value)).collect()`; for a fixed set of keys, declare a struct with a field per key (`repeated-dict-key-assignment`)
+- test the values in one adapter, `[a, b, c, d].iter().any(is_stale)` for `||` and `all` for `&&`, with the method path for a method, `.all(String::is_empty)` (`repeated-function-or-chain`)
+- map each item to its result with one `match` and collect from an iterator over the input, `source.chars().map(Token::of).collect()`; the iterator keeps the position, and `enumerate` gives it where a result needs it (`tokenizer-char-append-branch`)
+- iterate the iterator itself, `for entry in entries.iter().filter(..)`; when the loop changes the collection it reads, write the change as one call such as `retain` (`unnecessary-list-call`)
+- declare a struct with an `Option` field per key and fill it in one literal, `Fields { name, port }`; a map built from items comes from one `collect`, `rows.iter().map(|row| (row.key, row.value)).collect()` (`update-if-present-dict`)
+- build the collection with `collect`, `rows.iter().filter(..).map(|row| (row.key, row.value)).collect()`, with `filter` in place of the `if`; when each item can fail, collect into a `Result` and apply `?` once (`verbose-dict-update`)
+- keep the values in one sequence of records (a `Vec` of structs), or iterate a map's entries (`zip-pairs-by-position`)
+
+## Text
+
+- parse into the type you need and match the `Result`; the parser checks the whole format, the `.` test only one character of it (`manual-float-dot-check`)
+- match `strip_prefix` or `strip_suffix`, `match line.strip_prefix(MARK) { Some(rest) => rest, None => line }` (`manual-removeprefix-replace`)
+- keep the relative path a `Path` from `strip_prefix`, and join its `components()` with `/` where text is needed (`oswalk-relpath-sep-replace`)
+- test only `text.trim().is_empty()` (`redundant-blank-check`)
+- take a `&str` from the caller, return an owned `String`, or name the cases in an enum; `&'static str` stays only as a field of a struct that is the row type of a `const` table beside it, `const DEVICES: &[Row]`, and is built nowhere but in that table. A row then says everything about one item, where an enum would need one `match` per column. (`static-str`)
+- write one `format!`, `format!("{host}{port}")` (`verbose-string-concat-str`)
+- write one `format!` with the literal as its template, `format!("port {port}")` (`verbose-string-literal-plus-str`)
+- convert the value directly, `u64::from(count)` or `u64::try_from(count)`, or parse the original text once with `parse` (`verbose-type-conversion-chain`)
+- call `is_match` where the check is made, or give the type a constructor that parses the text once into a checked value (`wrapper-isvalid-oneliner`)
+
+## Tests
+
+- assert inequality with `assert_ne!(a, b)`, which shows both values when it fails (`assert-comparison`)
+- make each test pass on its first run: pass in the clock, the seed and the ordering it depends on, and wait on events, not on time (`flaky`)
+- Use a proptest strategy, fixed data, or a controlled clock. (`nondeterministic-test-input`)
+- Use the shared proptest profile and a strategy per core type. Test shell behavior with examples at its seam and replay counterexamples as explicit test cases. (`proptest-profile-override`)
+- call the function under test from the test; only a test file declared in `[[e2e]]` in checks.toml starts the binary, at most 8 times (`starts-own-program`)
+- write a bare `#[tokio::test]` on an `async fn`, and test a plain fn with `#[test]` (`tokio-test`)
+
+## Modules
+
+- put the platform code in a `fn`, `impl`, `use` or `mod` of its own under the `cfg`, with its counterpart under the other predicate; a whole file takes `#![cfg]` as its first line. `cfg` is a compile-time branch; at item level each platform's code reads as a whole item, next to its counterpart. (`cfg-host`)
+- pair each `cfg` `fn`, `impl` and `use` with one under the other predicate in the same file, `#[cfg(unix)] fn socket` with `#[cfg(not(unix))] fn socket`, so every target builds the same names. `cfg` is a compile-time branch; in pairs, both sides stand next to each other and every target has the same names. (`cfg-pair`)
+- build the same code on every target, and branch at run time on `std::env::consts::OS` where behaviour differs by platform (`cfg-predicate`)
+- drop the attribute, and fix the code that a lint attribute would silence (`construct-attribute`)
+- call a Rust crate that wraps the foreign code (`construct-item-foreign-mod`)
+- read only `CARGO_PKG_*` and `CARGO_MANIFEST_DIR` at build time; take any other setting from the program's configuration or arguments when it runs. Cargo sets these at build time, so a missing one fails the build instead of the run; any other variable is read when the program runs, with `std::env::var`, which returns a `Result`. (`env`)
+- embed the file once as `const NAME: &str = include_str!("file");` and read it through `NAME`. One constant then names the embedded input, with no file read at run time, and Cargo rebuilds the crate when the file changes. (`include-str`)
+- drop the field's `pub`, or make the struct `pub` if callers need it. A field's visibility then states its real reach, and `pub` keeps its one meaning: the item leaves the crate. (`pub-field-private-struct`)
+- make an item `pub` only when code outside its crate, other than tests, uses it, and narrow the rest to `pub(crate)` or less (`unused-public`)
+- write `pub(crate)` for an item other modules of the crate use, or leave it private to its module. Each reach then has one spelling, written on the item: `pub` for the crate's API and `pub(crate)` for sharing inside the crate, so a reader learns who uses an item without a trip to `lib.rs`. (`vis-crate`)
+
+## In core modules
+
+These rules apply only to core modules.
+
+### Types
+
+- take and return plain data in a core library's public API, with only the standard traits for comparing, converting, formatting and hashing as bounds, and keep traits, closures and futures in the shell (`api`)
+- keep a recursive type's parts in a `Vec` and refer to them by index, in place of `Box`, `Rc` or `Arc` (`box`)
+
+### Layers
+
+- take and return data in the core, and await in the shell (`core-no-async`)
+
+### Modules
+
+- start a core library's root with `#![no_std]`, put `#[cfg(test)]` on the line before any `extern crate std`, and do the I/O in the shell (`core`)
+
+## The clippy profile
+
+- Clippy sets the `all`, `pedantic`, `nursery`, `cargo` groups to deny.
+- Clippy sets `unwrap_used`, `expect_used`, `panic`, `todo`, `unimplemented`, `dbg_macro`, `disallowed_types`, `disallowed_macros`, `disallowed_methods`, `allow_attributes`, `allow_attributes_without_reason`, `undocumented_unsafe_blocks`, `shadow_reuse`, `shadow_same`, `shadow_unrelated`, `wildcard_enum_match_arm`, `unused_result_ok`, `excessive_nesting`, `print_stdout`, `print_stderr`, `exit` to deny.
+- Clippy sets `redundant_pub_crate`, `manual_let_else`, `option_if_let_else`, `map_unwrap_or`, `single_match_else`, `missing_errors_doc`, `missing_panics_doc`, `must_use_candidate` to allow.
+- `warn-on-all-wildcard-imports` is `true`.
+- `excessive-nesting-threshold` is `3`.
+- `too-many-arguments-threshold` is `4`.
+- `max-struct-bools` is `0`.
+- `max-fn-params-bools` is `0`.
+- Not `hashbrown::DefaultHashBuilder`: hashes in a nondeterministic order; fix: use alloc::collections::BTreeMap or BTreeSet.
+- Not `core::cell::Cell`, `core::cell::RefCell`, `core::cell::OnceCell`, `core::cell::LazyCell`, `core::cell::UnsafeCell`, `core::sync::atomic::AtomicBool`, `core::sync::atomic::AtomicI8`, `core::sync::atomic::AtomicI16`, `core::sync::atomic::AtomicI32`, `core::sync::atomic::AtomicI64`, `core::sync::atomic::AtomicIsize`, `core::sync::atomic::AtomicU8`, `core::sync::atomic::AtomicU16`, `core::sync::atomic::AtomicU32`, `core::sync::atomic::AtomicU64`, `core::sync::atomic::AtomicUsize`, `core::sync::atomic::AtomicPtr`, `std::sync::Mutex`, `std::sync::RwLock`, `std::sync::OnceLock`, `std::sync::LazyLock`, `tokio::sync::Mutex`, `tokio::sync::RwLock`, `tokio::sync::OnceCell`, `parking_lot::Mutex`, `parking_lot::RwLock`, `std::sync::Condvar`: holds mutable shared state; fix: return a new value instead.
+- Not `hashbrown::HashMap`: iterates in hash order; fix: use alloc::collections::BTreeMap.
+- Not `hashbrown::HashSet`: iterates in hash order; fix: use alloc::collections::BTreeSet.
+- Not `bytes::Buf`: reads advance the buffer, so a result depends on evaluation order; fix: split the bytes with `split_at_checked` and match the parts.
+- Not `serde_json::Value`, `serde_json::Map`, `serde_json::value::RawValue`, `serde_yaml::Value`, `serde_yaml::Mapping`, `serde_yaml_ng::Value`, `serde_yaml_ng::Mapping`, `serde_yml::Value`, `serde_yml::Mapping`, `toml::Value`, `toml::Table`, `serde_value::Value`, `rmpv::Value`, `rmpv::ValueRef`, `serde_cbor::Value`, `ciborium::value::Value`: represents untyped data; fix: define a type for the payload.
+- Not `serde_json::to_value`, `serde_json::from_value`, `serde_yaml::to_value`, `serde_yaml::from_value`, `serde_yaml_ng::to_value`, `serde_yaml_ng::from_value`, `serde_yml::to_value`, `serde_yml::from_value`, `serde_value::to_value`, `serde_cbor::value::to_value`, `serde_cbor::value::from_value`: converts through untyped data; fix: serialize or deserialize a declared type directly.
+- Not `core::option::Option::map_or`, `core::option::Option::map_or_else`, `core::option::Option::unwrap_or_else`, `core::option::Option::is_some_and`, `core::option::Option::is_none_or`, `core::result::Result::map_or`, `core::result::Result::map_or_else`, `core::result::Result::unwrap_or_else`, `core::result::Result::is_ok_and`, `core::result::Result::is_err_and`, `bool::then`, `bool::then_some`: hides a choice in a call; fix: write a `match` or an `if`.
+- Not `str::split_at`: panics past the end or off a char boundary; fix: use `split_at_checked` and match the result.
+- Not `slice::split_at`: panics past the end; fix: use `split_at_checked` and match the result.
+- Not `slice::split_at_mut`: panics past the end; fix: use `split_at_mut_checked` and match the result.
+- Not `bytes::Buf::get_u8`, `bytes::Buf::get_i8`, `bytes::Buf::get_u16`, `bytes::Buf::get_u16_le`, `bytes::Buf::get_u16_ne`, `bytes::Buf::get_i16`, `bytes::Buf::get_i16_le`, `bytes::Buf::get_i16_ne`, `bytes::Buf::get_u32`, `bytes::Buf::get_u32_le`, `bytes::Buf::get_u32_ne`, `bytes::Buf::get_i32`, `bytes::Buf::get_i32_le`, `bytes::Buf::get_i32_ne`, `bytes::Buf::get_u64`, `bytes::Buf::get_u64_le`, `bytes::Buf::get_u64_ne`, `bytes::Buf::get_i64`, `bytes::Buf::get_i64_le`, `bytes::Buf::get_i64_ne`, `bytes::Buf::get_u128`, `bytes::Buf::get_u128_le`, `bytes::Buf::get_u128_ne`, `bytes::Buf::get_i128`, `bytes::Buf::get_i128_le`, `bytes::Buf::get_i128_ne`, `bytes::Buf::get_uint`, `bytes::Buf::get_uint_le`, `bytes::Buf::get_uint_ne`, `bytes::Buf::get_int`, `bytes::Buf::get_int_le`, `bytes::Buf::get_int_ne`, `bytes::Buf::get_f32`, `bytes::Buf::get_f32_le`, `bytes::Buf::get_f32_ne`, `bytes::Buf::get_f64`, `bytes::Buf::get_f64_le`, `bytes::Buf::get_f64_ne`: reads advance the buffer, so a result depends on evaluation order; fix: split the bytes with `split_at_checked` and match the parts.
+- Not `core::iter::Iterator::for_each`, `core::iter::Iterator::try_for_each`: runs an effect per item in a closure; fix: write a `for` loop.
+- Not `serde_json::json`: builds untyped JSON; fix: serialize a declared type.

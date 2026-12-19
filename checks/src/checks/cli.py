@@ -38,8 +38,8 @@ from checks.plan.command_checks import CHECKS_TOML
 from checks.plan.declaration import Context
 from checks.plan.parts import failures
 from checks.plan.selection import Selection, stages_of
-from checks.plan.tools import probed
-from checks.runtime import baselines, exploration, notes, queue_proof
+from checks.plan.tools import probed, unused_pins
+from checks.runtime import baselines, exploration, notes, queue_proof, runner
 from checks.runtime.fixing import fixes
 from checks.runtime.forks import ALONE, UNFINISHED, concurrently
 from checks.runtime.git import repository, worktree
@@ -62,7 +62,14 @@ from checks.runtime.outcome_publication import (
 from checks.runtime.package import Loader, Package, Run, languages
 from checks.runtime.process import SUBPROCESSES
 from checks.runtime.queue_proof import ProofMode
-from checks.runtime.runner import Host, Remote, Sharing, plan_keys, run, synced
+from checks.runtime.runner import (
+    Host,
+    Remote,
+    Sharing,
+    plan_keys,
+    run_prepared,
+    synced,
+)
 from checks.runtime.schemas import decode_parts
 from checks.runtime.shell import Shell
 from checks.runtime.temp import TMPDIR, base_of, logs_in, owned
@@ -75,7 +82,7 @@ lazy from checks.runtime.fixing import Fixed
 lazy from checks.runtime.forks import Task
 lazy from checks.runtime.notes import Failure
 lazy from checks.runtime.queue_proof import Proof
-lazy from checks.runtime.runner import Conclude
+lazy from checks.runtime.runner import Conclude, Prepared
 
 type Verb = (
     CommandMode
@@ -107,46 +114,39 @@ def host(shell: Shell, *, pins: Pins) -> Host:
     )
 
 
-def unready(
-    found: Package,
-    *,
-    shell: Shell,
-    pins: Pins,
-    project: Path,
-    mode: Mode,
-) -> str | None:
-    home = shell.home
-    match found.tools(home.as_posix(), project=project.as_posix()):
+def unready(ready: Prepared, *, shell: Shell) -> str | None:
+    session = ready.session
+    started = session.run
+    selection = started.selection
+    if selection.mode == "verify":
+        return None
+    home = started.home
+    found = started.package
+    match found.tools(home.as_posix(), project=started.project.as_posix()):
         case Err(error):
             return error.message
         case returned:
             tools_declared = returned.value
-    tools = probed(mode, tools=(*RUNTIME, *tools_declared))
-    return unpinned(
-        replace(shell, folder=project),
-        tools=tools,
-        pins=pins,
-        home=home,
-    ) or found.unready(home.as_posix(), pins=pins)
-
-
-def blocked(
-    found: Package,
-    *,
-    part: Part,
-    mode: Mode,
-    shell: Shell,
-    pins: Pins,
-) -> bool:
-    project = shell.folder / part.path
-    message = (
-        unready(found, shell=shell, pins=pins, project=project, mode=mode)
-        if mode != "verify"
-        else None
+    unused = unused_pins(
+        selection,
+        checks=session.declared.checks,
+        commands=ready.project.command_checks.entries,
     )
-    if message is not None:
-        _ = shell.tell(f"{part.path}: {message}\n")
-    return message is not None
+    tools = probed(selection.mode, tools=tools_declared, unused=unused)
+    return unpinned(
+        replace(shell, folder=started.project),
+        tools=(*RUNTIME, *tools),
+        pins=started.pins,
+        home=home,
+    ) or found.unready(home.as_posix(), pins=started.pins)
+
+
+def blocked(ready: Prepared, *, part: Part, shell: Shell) -> bool:
+    message = unready(ready, shell=shell)
+    if message is None:
+        return False
+    _ = shell.tell(f"{part.path}: {message}\n")
+    return True
 
 
 def files_of(
@@ -196,8 +196,6 @@ def launched(
     shell: Shell,
     pins: Pins,
 ) -> int:
-    if blocked(found, part=part, mode=selection.mode, shell=shell, pins=pins):
-        return 2
     started = started_run(
         found,
         part=part,
@@ -205,7 +203,10 @@ def launched(
         shell=shell,
         pins=pins,
     )
-    return run(started, host=host(shell, pins=pins), unfetched=shell.unfetched)
+    ready = runner.prepared(started, host=host(shell, pins=pins))
+    if blocked(ready, part=part, shell=shell):
+        return 2
+    return run_prepared(ready, unfetched=shell.unfetched)
 
 
 def package_at(part: Part, *, shell: Shell) -> Package | None:
@@ -260,13 +261,7 @@ def fix_lines(part: Part, *, done: Fixed) -> FrozenList[str]:
 
 def part_fixed(part: Part, *, shell: Shell, pins: Pins) -> int:
     found = package_at(part, shell=shell)
-    if found is None or blocked(
-        found,
-        part=part,
-        mode="run",
-        shell=shell,
-        pins=pins,
-    ):
+    if found is None:
         return 2
     selection = Selection(mode="run", checks=part.checks or None)
     started = started_run(
@@ -276,7 +271,10 @@ def part_fixed(part: Part, *, shell: Shell, pins: Pins) -> int:
         shell=shell,
         pins=pins,
     )
-    done = fixes(started, host=host(shell, pins=pins))
+    ready = runner.prepared(started, host=host(shell, pins=pins))
+    if blocked(ready, part=part, shell=shell):
+        return 2
+    done = fixes(ready)
     for line in (line for each in done for line in fix_lines(part, done=each)):
         _ = shell.write(f"{line}\n")
     return max(

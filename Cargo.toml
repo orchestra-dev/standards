@@ -1,0 +1,3 @@
+[workspace]
+members = ["packages/rust/src/standards_rust/config/resolved"]
+resolver = "3"

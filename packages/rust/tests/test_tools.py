@@ -1,14 +1,23 @@
-from typing import Final
-lazy from collections.abc import Iterator
+from pathlib import PurePosixPath
+from typing import Final, Literal
+lazy from collections.abc import Iterable, Iterator
 lazy from pathlib import Path
 
+import pytest
+from checks.cli import blocked, host, started_run
+from checks.plan.declaration import Finished
+from checks.plan.parts import Part
+from checks.plan.selection import Selection
 from checks.plan.tools import Tool
 from checks.runtime.installed_tools import RUNTIME
 from checks.runtime.package import languages
+from checks.runtime.runner import prepared
 from standards_testkit.helpers import PINS, STANDARDS, ok, pinned
+from standards_testkit.shells import AT_PINS, faked, shell
 from standards_testkit.worktrees import write
 from std.collections import FrozenList, FrozenOrderedDict
 lazy from checks.base.sides import Language
+lazy from checks.plan.declaration import Invocation, Tools
 
 from standards_rust.languages import rust
 from standards_rust.rules.cargo_commands import install_fix, program_of
@@ -124,3 +133,81 @@ def test_the_language_probes_each_tool_for_its_version() -> None:
         ("cargo", "machete", "--version"),
         ("scc", "--version"),
     )
+
+
+def absent_extras(request: Invocation) -> Finished:
+    match request.argv:
+        case ("sccache", *_) | ("cargo", "nextest" | "machete" | "mutants", *_):
+            return Finished(status=127)
+        case _:
+            return AT_PINS.run(request)
+
+
+def rust_blocked(
+    root: Path,
+    *,
+    checks: Iterable[str],
+    tools: Tools,
+    mode: Literal["queue", "run"] = "queue",
+) -> bool:
+    given = shell(root, tools=tools)
+    part = Part(
+        language="rust",
+        path=PurePosixPath(),
+        checks=FrozenList(checks),
+    )
+    selection = Selection(mode=mode, checks=part.checks or None)
+    started = started_run(
+        rust.LANGUAGE,
+        part=part,
+        selection=selection,
+        shell=given,
+        pins=PINS,
+    )
+    ready = prepared(started, host=host(given, pins=PINS))
+    return blocked(ready, part=part, shell=given)
+
+
+@pytest.mark.parametrize("mode", FrozenList(("queue", "run")))
+def test_a_part_probes_the_tools_of_its_chosen_checks(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    mode: Literal["queue", "run"],
+) -> None:
+    tools = faked(absent_extras, "sccache")
+    assert not rust_blocked(
+        tmp_path, checks=("format", "lint"), tools=tools, mode=mode
+    )
+    assert not capsys.readouterr().err
+    assert rust_blocked(tmp_path, checks=("test",), tools=tools, mode=mode)
+    message = capsys.readouterr().err
+    assert f"NEXTEST={PINS.NEXTEST}" in message
+    assert f"cargo install --locked cargo-nextest@{PINS.NEXTEST}" in message
+    assert rust_blocked(
+        tmp_path, checks=("unused-dependencies",), tools=tools, mode=mode
+    )
+    assert f"CARGO_MACHETE={PINS.CARGO_MACHETE}" in capsys.readouterr().err
+
+
+def test_a_broken_installed_cache_fails_its_pin_probe(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    assert rust_blocked(tmp_path, checks=("lint",), tools=faked(absent_extras))
+    assert f"SCCACHE={PINS.SCCACHE}" in capsys.readouterr().err
+
+
+def test_a_command_keeps_its_tools_when_the_language_test_is_excluded(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    write(
+        tmp_path,
+        files=FrozenOrderedDict.of({
+            "checks.toml": '[[check]]\nname = "suites"\ncommand = ["cargo", "nextest", "list"]\ntools = ["NEXTEST"]\npaths = ["src"]\n',
+        }),
+    )
+    assert rust_blocked(
+        tmp_path, checks=("format",), tools=faked(absent_extras, "sccache")
+    )
+    assert f"NEXTEST={PINS.NEXTEST}" in capsys.readouterr().err

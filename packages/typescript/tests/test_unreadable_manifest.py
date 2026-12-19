@@ -1,9 +1,13 @@
+from pathlib import PurePosixPath
 from typing import Final
 lazy from pathlib import Path
 
 from checks.base.values import Failed, Reason, Verdict
-from checks.cli import unready
+from checks.cli import host, started_run, unready
+from checks.plan.parts import Part
+from checks.plan.selection import Selection
 from checks.runtime.package import languages
+from checks.runtime.runner import prepared
 from standards_testkit import shells
 from standards_testkit.helpers import PINS, ok
 from standards_testkit.worktrees import tracked_project
@@ -42,16 +46,16 @@ def test_the_pin_check_names_a_package_json_not_in_utf8(tmp_path: Path) -> None:
     )
     loaded = languages().get("typescript")
     assert loaded is not None
-    assert (
-        unready(
-            ok(loaded()),
-            shell=shells.shell(project),
-            pins=PINS,
-            project=project,
-            mode="run",
-        )
-        == UNREADABLE
+    given = shells.shell(project)
+    started = started_run(
+        ok(loaded()),
+        part=Part(language="typescript", path=PurePosixPath()),
+        selection=Selection(mode="run"),
+        shell=given,
+        pins=PINS,
     )
+    ready = prepared(started, host=host(given, pins=PINS))
+    assert unready(ready, shell=given) == UNREADABLE
 
 
 def test_the_format_check_names_a_package_json_not_in_utf8(

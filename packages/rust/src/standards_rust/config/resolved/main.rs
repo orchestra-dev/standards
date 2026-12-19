@@ -20,7 +20,7 @@ mod storage;
 mod traits;
 
 use std::{
-    env, fs,
+    env, fs, io,
     path::PathBuf,
     process::{Command, ExitCode},
 };
@@ -31,49 +31,58 @@ use rustc_middle::ty::TyCtxt;
 
 struct Inspect {
     directory: PathBuf,
-    inventory: bool,
+    mode: analysis::Mode,
+}
+
+impl Inspect {
+    fn write_report(&self, tcx: TyCtxt<'_>) -> io::Result<()> {
+        let local = numeric::exported(tcx, &self.directory)?;
+        if env::var_os("CARGO_PRIMARY_PACKAGE").is_none() {
+            return Ok(());
+        }
+        let fields = numeric::imported(tcx, &self.directory, local)?;
+        let report = analysis::inspect(tcx, self.mode, fields)?;
+        let bytes = serde_json::to_vec(&report)?;
+        let path = self.directory.join(format!("{}.json", std::process::id()));
+        fs::write(path, bytes)
+    }
 }
 
 impl Callbacks for Inspect {
-    fn after_analysis<'tcx>(&mut self, _: &Compiler, tcx: TyCtxt<'tcx>) -> Compilation {
-        let result = numeric::exported(tcx, &self.directory).and_then(|local| {
-            if env::var_os("CARGO_PRIMARY_PACKAGE").is_none() {
-                return Ok(());
-            }
-            let fields = numeric::imported(tcx, &self.directory, local)?;
-            let report = analysis::inspect(tcx, self.inventory, fields)?;
-            let bytes = serde_json::to_vec(&report)?;
-            let path = self.directory.join(format!("{}.json", std::process::id()));
-            fs::write(path, bytes)
-        });
-        if let Err(error) = result {
-            tcx.dcx()
+    fn after_analysis(&mut self, _: &Compiler, tcx: TyCtxt<'_>) -> Compilation {
+        if let Err(error) = self.write_report(tcx) {
+            let _ = tcx
+                .dcx()
                 .err(format!("could not write Standards analysis: {error}"));
         }
         Compilation::Continue
     }
 }
 
-fn main() -> ExitCode {
+fn main() -> Result<ExitCode, String> {
     let args: Vec<_> = env::args().skip(1).collect();
-    let Some(directory) = env::var_os("STANDARDS_RUST_REPORT") else {
-        eprintln!("set STANDARDS_RUST_REPORT to the analysis output directory");
-        return ExitCode::FAILURE;
-    };
+    let directory = env::var_os("STANDARDS_RUST_REPORT")
+        .ok_or("set STANDARDS_RUST_REPORT to the analysis output directory")?;
     if !compatible_compiler(&args) {
-        eprintln!("Standards resolved analysis requires the pinned rustc {COMMIT}");
-        return ExitCode::FAILURE;
+        return Err(format!(
+            "Standards resolved analysis requires the pinned rustc {COMMIT}"
+        ));
     }
-    let inventory = env::var_os("STANDARDS_RUST_INVENTORY").is_some_and(|value| value == "1");
-    rustc_driver::catch_with_exit_code(|| {
+    let mode = if matches!(env::var_os("STANDARDS_RUST_INVENTORY"), Some(value) if value == "1")
+    {
+        analysis::Mode::Inventory
+    } else {
+        analysis::Mode::Enforce
+    };
+    Ok(rustc_driver::catch_with_exit_code(|| {
         rustc_driver::compiler_entrypoint(
             &args,
             &mut Inspect {
                 directory: directory.into(),
-                inventory,
+                mode,
             },
         );
-    })
+    }))
 }
 
 const COMMIT: &str = "739adecd444342128b4ef32cbbd8352856cb1651";
@@ -82,13 +91,11 @@ fn compatible_compiler(args: &[String]) -> bool {
     let Some(compiler) = args.first() else {
         return false;
     };
-    Command::new(compiler)
-        .arg("-vV")
-        .output()
-        .is_ok_and(|output| {
-            output.status.success()
-                && String::from_utf8_lossy(&output.stdout)
-                    .lines()
-                    .any(|line| line.strip_prefix("commit-hash: ") == Some(COMMIT))
-        })
+    let Ok(output) = Command::new(compiler).arg("-vV").output() else {
+        return false;
+    };
+    output.status.success()
+        && String::from_utf8_lossy(&output.stdout)
+            .lines()
+            .any(|line| line.strip_prefix("commit-hash: ") == Some(COMMIT))
 }

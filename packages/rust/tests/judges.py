@@ -216,7 +216,7 @@ def inventory_libraries(
     return FrozenList(
         report(row, project=context.project)
         for row in rows
-        if row.get("library") and not row.get("test")
+        if row.get("artifact") == "library" and row.get("profile") == "build"
     )
 
 

@@ -60,7 +60,7 @@ from checks.plan.declaration import (
     Toolchain,
     Whole,
 )
-from checks.plan.tools import Tool
+from checks.plan.tools import Availability, Tool
 from checks.plan.verdicts import FAILED, NOT_STARTED, exited
 from checks.runtime import schemas
 from checks.runtime.cache import cache_root
@@ -272,6 +272,7 @@ def rust_tools(project: Path) -> FrozenList[Tool]:
         cargo("NEXTEST", command="nextest"),
         Tool(
             pin="SCCACHE",
+            availability=Availability.IF_INSTALLED,
             version=FrozenList(("sccache", "--version")),
         ),
         cargo("CARGO_MUTANTS", command="mutants"),
