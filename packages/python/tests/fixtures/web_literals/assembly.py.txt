@@ -1,0 +1,7 @@
+adjacent = "<" "main>"
+added = "body {" + "display: flex; }"
+joined = "".join(("im", "port ", "'./setup';"))
+bytes = b"<strong>bytes</strong>"
+formatted = f"<main data-name={name!r}>{body}</main>"
+template = t"const view = <Widget title={{{value}}}/>;"
+mixed = "".join(("<section>", contents, "</section>"))

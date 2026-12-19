@@ -1,0 +1,1 @@
+node.style.display = "none"
