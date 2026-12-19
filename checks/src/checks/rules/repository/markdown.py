@@ -3,7 +3,7 @@ from typing import Final, final
 
 from std.collections import FrozenList, FrozenOrderedDict
 from std.record import record
-lazy from std.collections import OrderedMapping
+lazy from std.collections import OrderedMapping, OrderedSequence
 
 from checks.base.exceptions import MARKDOWN
 from checks.base.guidance import SKILLS
@@ -52,7 +52,7 @@ def problem(path: PurePosixPath, *, text: str) -> str | None:
     return (
         f"is Markdown, which only {', '.join(BUDGETS)} may be,"
         f" besides a skill's files in .agents/skills/<name>/ and the specs"
-        f" folder `specs` names in checks.toml; {FIX}"
+        f" and fixture folders `specs` and `fixtures` name in checks.toml; {FIX}"
     )
 
 
@@ -64,8 +64,17 @@ def finding(path: PurePosixPath, *, text: str) -> Finding | None:
             return Finding(rule=MARKDOWN, message=found, path=path)
 
 
-def judged(path: PurePosixPath, *, specs: Specs | None) -> bool:
-    return is_markdown(path) and not (specs is not None and specs.holds(path))
+def judged(
+    path: PurePosixPath,
+    *,
+    specs: Specs | None,
+    fixtures: OrderedSequence[PurePosixPath],
+) -> bool:
+    return (
+        is_markdown(path)
+        and not (specs is not None and specs.holds(path))
+        and not any(path.is_relative_to(folder) for folder in fixtures)
+    )
 
 
 def budgeted(
@@ -73,12 +82,13 @@ def budgeted(
     *,
     prefix: PurePosixPath,
     specs: Specs | None,
+    fixtures: OrderedSequence[PurePosixPath] = (),
 ) -> Outcome:
     return reported(
         FrozenList(
             found
             for path, text in texts.items()
-            if judged(path, specs=specs)
+            if judged(path, specs=specs, fixtures=fixtures)
             and (found := finding(path.relative_to(prefix), text=text))
             is not None
         ),

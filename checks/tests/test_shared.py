@@ -359,8 +359,8 @@ def test_the_markdown_check_judges_a_part_by_its_own_paths(root: Path) -> None:
         (
             "docs/guide.md: is Markdown, which only AGENTS.md, CLAUDE.md,"
             " README.md, PRINCIPLES.md, GLOSSARY.md may be, besides a"
-            " skill's files in .agents/skills/<name>/ and the specs folder"
-            " `specs` names in checks.toml; fix: put behaviour in tests, names"
+            " skill's files in .agents/skills/<name>/ and the specs and fixture folders"
+            " `specs` and `fixtures` name in checks.toml; fix: put behaviour in tests, names"
             " or types, and research in a research issue"
         ),
         "Found 1 issues",
@@ -386,6 +386,27 @@ def test_the_markdown_check_passes_the_specs_folder_checks_toml_names(
     )
     (found, _) = log(given, check="markdown").splitlines()
     assert found.startswith("notes.md: is Markdown")
+
+
+def test_markdown_passes_in_declared_fixture_folders(root: Path) -> None:
+    write(
+        root,
+        files=FrozenOrderedDict.of({
+            "checks.toml": 'fixtures = ["tests/data", "examples/samples"]\n',
+            "tests/data/nested/spec.md": "Fixture.\n",
+            "examples/samples/README.md": "Fixture.\n" * 30,
+            "tests/database/spec.md": "Stray.\n",
+        }),
+    )
+    tracked(root)
+    given = context(root)
+    assert isinstance(
+        ran(repository_check("markdown", given), given=given).status,
+        Failed,
+    )
+    found, summary = log(given, check="markdown").splitlines()
+    assert found.startswith("tests/database/spec.md: is Markdown")
+    assert summary == "Found 1 issues"
 
 
 def test_glossary_reports_a_term_the_glossary_avoids(root: Path) -> None:
@@ -854,7 +875,7 @@ SOURCES: Final = FrozenOrderedDict.of({
 })
 
 
-def test_parts_reports_source_that_no_full_part_of_its_language_holds(
+def test_parts_counts_a_part_with_explicit_checks_for_its_language(
     root: Path,
 ) -> None:
     write(root, files=FrozenOrderedDict.of({**SOURCES, "checks.toml": PARTS}))
@@ -863,20 +884,18 @@ def test_parts_reports_source_that_no_full_part_of_its_language_holds(
     check = repository_check("parts", given)
     assert check.name == "parts"
     assert isinstance(ran(check, given=given).status, Failed)
-    web, run, summary = log(given, check="parts").splitlines()
+    lines = log(given, check="parts").splitlines()
+    assert len(lines) == 2, lines
+    web, summary = lines
     assert web.startswith("crates/web/index.ts: is typescript source that no")
-    assert run.startswith("tools/run.py: is python source that no")
-    assert "fix: declare a part of that language" in run
-    assert summary == "Found 2 issues"
+    assert "fix: declare a part of that language" in web
+    assert summary == "Found 1 issues"
 
 
 def test_parts_passes_source_the_repository_excepts_and_flags_stale_entries(
     root: Path,
 ) -> None:
-    excepted = entry("tools/run.py", rule="parts") + entry(
-        "crates/web/*",
-        rule="parts",
-    )
+    excepted = entry("crates/web/*", rule="parts")
     write(
         root,
         files=FrozenOrderedDict.of({
@@ -887,9 +906,8 @@ def test_parts_passes_source_the_repository_excepts_and_flags_stale_entries(
     )
     tracked(root)
     given = context(root)
-    assert ran(repository_check("parts", given), given=given) == Verdict(
-        status=Passed(),
-    )
+    result = ran(repository_check("parts", given), given=given)
+    assert result == Verdict(status=Passed()), log(given, check="parts")
     assert log(given, check="parts") == PASSED
     write(
         root,

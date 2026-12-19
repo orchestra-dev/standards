@@ -112,6 +112,7 @@ SHELL_ADVICE: Final = (
 
 
 YAML_SUFFIXES: Final = FrozenOrderedSet((".yml", ".yaml"))
+ISSUE_TEMPLATES: Final = PurePosixPath(".github") / "ISSUE_TEMPLATE"
 GITHUB_YAML: Final = FrozenList((
     ".github/workflows/*",
     ".github/actions/*/action.yml",
@@ -138,8 +139,10 @@ def yaml_files(files: Iterable[File]) -> OrderedSet[PurePosixPath]:
 
 
 def is_config_yaml(path: PurePosixPath) -> bool:
-    return path.suffix in YAML_SUFFIXES and not any(
-        fnmatchcase(path.as_posix(), glob) for glob in GITHUB_YAML
+    return (
+        path.suffix in YAML_SUFFIXES
+        and path.parent != ISSUE_TEMPLATES
+        and not any(fnmatchcase(path.as_posix(), glob) for glob in GITHUB_YAML)
     )
 
 
