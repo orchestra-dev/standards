@@ -242,7 +242,10 @@ def entries(node: SyntaxNode) -> Iterator[SyntaxNode]:
 
 
 def setup_path(
-    value: SyntaxNode, *, config: PurePosixPath, root: PurePosixPath | None
+    value: SyntaxNode,
+    *,
+    config: PurePosixPath,
+    root: PurePosixPath | None,
 ) -> PurePosixPath | None:
     if argument := url_argument(value):
         return path_at(config.parent, text=literal(argument))
@@ -250,7 +253,10 @@ def setup_path(
 
 
 def paths_of(
-    node: SyntaxNode, *, config: PurePosixPath, root: PurePosixPath | None
+    node: SyntaxNode,
+    *,
+    config: PurePosixPath,
+    root: PurePosixPath | None,
 ) -> Iterator[PurePosixPath]:
     expression = bare(node)
     for address in mapped_urls(expression):
@@ -265,13 +271,18 @@ def paths_of(
 
 
 def rooted(
-    base: PurePosixPath | None, *, root: SyntaxNode | None
+    base: PurePosixPath | None,
+    *,
+    root: SyntaxNode | None,
 ) -> PurePosixPath | None:
     return path_at(base, text=literal(bare(root))) if base and root else base
 
 
 def setups_in(
-    options: SyntaxNode, *, config: PurePosixPath, base: PurePosixPath | None
+    options: SyntaxNode,
+    *,
+    config: PurePosixPath,
+    base: PurePosixPath | None,
 ) -> Iterator[PurePosixPath]:
     if not (test := property_of(options, name="test")):
         return
@@ -285,7 +296,10 @@ def setups_in(
 
 
 def project_setups(
-    projects: SyntaxNode, *, config: PurePosixPath, base: PurePosixPath | None
+    projects: SyntaxNode,
+    *,
+    config: PurePosixPath,
+    base: PurePosixPath | None,
 ) -> Iterator[PurePosixPath]:
     if projects.type != "array":
         return

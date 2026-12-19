@@ -33,7 +33,9 @@ def found(file: str, text: str) -> FrozenList[Comment]:
     )),
 )
 def test_is_source(
-    file: PurePosixPath, *, expected: Literal["source", "other"]
+    file: PurePosixPath,
+    *,
+    expected: Literal["source", "other"],
 ) -> None:
     assert is_source(TYPESCRIPT, file=file) is (expected == "source")
 

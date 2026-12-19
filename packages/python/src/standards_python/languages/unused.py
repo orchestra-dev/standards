@@ -241,7 +241,9 @@ def unused_code(
 
 
 def sided(
-    paths: Iterable[PurePosixPath], *, side: Side
+    paths: Iterable[PurePosixPath],
+    *,
+    side: Side,
 ) -> Iterator[PurePosixPath]:
     return (file for file in paths if PYTHON_CODE.side(file) == side)
 

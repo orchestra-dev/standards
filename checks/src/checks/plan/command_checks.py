@@ -206,7 +206,9 @@ def package_problems(
 
 
 def tool_problems(
-    where: str, *, value: OrderedSequence[str] | None
+    where: str,
+    *,
+    value: OrderedSequence[str] | None,
 ) -> Iterator[str]:
     tools = texts(value)
     if tools is None:
@@ -404,6 +406,8 @@ type CommandCheckScope = WholeProject | NamedPackages
 
 
 def nameable(
-    packages: Iterable[str], *, scope: CommandCheckScope
+    packages: Iterable[str],
+    *,
+    scope: CommandCheckScope,
 ) -> FrozenList[str] | None:
     return FrozenList(packages) if isinstance(scope, NamedPackages) else None

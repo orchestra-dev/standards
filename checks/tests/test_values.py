@@ -87,7 +87,8 @@ def test_normalized_is_idempotent_and_drops_dots(
 @given(strategies.sampled_from(FrozenList(ascii_letters)), IDENTIFIER)
 @example("C", "a")
 def test_normalized_keeps_the_drive_when_a_parent_reaches_its_root(
-    drive: str, name: str
+    drive: str,
+    name: str,
 ) -> None:
     assert normalized(f"{drive}:/../{name}") == f"{drive}:/{name}"
 

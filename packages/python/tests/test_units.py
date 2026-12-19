@@ -162,7 +162,10 @@ def changed(root: Path, *, edits: OrderedMapping[str, str]) -> FrozenList[str]:
 
 
 def edited(
-    path: PurePosixPath, *, old: str, new: str
+    path: PurePosixPath,
+    *,
+    old: str,
+    new: str,
 ) -> FrozenOrderedDict[str, str]:
     name = path.as_posix()
     text = SOURCES.get(name, "")

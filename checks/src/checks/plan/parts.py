@@ -260,7 +260,9 @@ RERUN: Final = (
 
 
 def failures(
-    mode: Mode, *, statuses: OrderedMapping[str, int]
+    mode: Mode,
+    *,
+    statuses: OrderedMapping[str, int],
 ) -> FrozenList[str]:
     failed = FrozenList(path for path, status in statuses.items() if status)
     if not failed:

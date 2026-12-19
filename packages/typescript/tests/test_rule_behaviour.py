@@ -248,7 +248,8 @@ def test_a_break_of_each_kind_of_rule_fails_lint_naming_the_rule() -> None:
     FrozenList(("strict", "loose")),
 )
 def test_boolean_assertions_require_strict_matchers(
-    *, matchers: Literal["strict", "loose"]
+    *,
+    matchers: Literal["strict", "loose"],
 ) -> None:
     found = outcome(
         "strict-booleans" if matchers == "strict" else "loose-booleans"
@@ -268,7 +269,8 @@ def test_boolean_assertions_require_strict_matchers(
     FrozenList(("shown", "hidden")),
 )
 def test_assertions_show_the_values_they_compare(
-    *, values: Literal["shown", "hidden"]
+    *,
+    values: Literal["shown", "hidden"],
 ) -> None:
     found = outcome("shown-values" if values == "shown" else "hidden-values")
     assert passes(found) is (values == "shown"), shown(found)

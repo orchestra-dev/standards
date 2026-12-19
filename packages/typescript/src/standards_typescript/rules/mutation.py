@@ -47,7 +47,9 @@ def mutated_by(path: PurePosixPath, *, globs: OrderedSequence[str]) -> bool:
 
 
 def mutable(
-    scripts: Iterable[PurePosixPath], *, globs: OrderedSequence[str]
+    scripts: Iterable[PurePosixPath],
+    *,
+    globs: OrderedSequence[str],
 ) -> Iterator[PurePosixPath]:
     return (
         path
@@ -197,7 +199,9 @@ def untested(
 
 
 def scored(
-    mutants: OrderedSequence[FunctionMutants], *, status: int
+    mutants: OrderedSequence[FunctionMutants],
+    *,
+    status: int,
 ) -> Outcome:
     return Outcome(
         survivors=FrozenOrderedDict(

@@ -422,7 +422,9 @@ def fetch(context: Context, *, name: str, pin: PinName) -> Verdict | None:
 
 
 def linted(
-    context: Context, *, paths: Iterable[PurePosixPath]
+    context: Context,
+    *,
+    paths: Iterable[PurePosixPath],
 ) -> str | Verdict:
     unfetched = next(
         (
@@ -514,7 +516,9 @@ def sha256(data: bytes) -> str:
 
 @do
 def parts_of(
-    context: Context, *, folder: Path
+    context: Context,
+    *,
+    folder: Path,
 ) -> Steps[Iterator[PurePosixPath], Malformed]:
     text = yield from readable(folder, path=CHECKS_TOML)
     loaded = load(
@@ -585,7 +589,9 @@ def linked(root: Path, *, scope: Scope) -> Steps[Outcome, Malformed]:
 
 @do
 def generated_bodies(
-    folder: Path, *, texts: Iterable[str]
+    folder: Path,
+    *,
+    texts: Iterable[str],
 ) -> Steps[FrozenOrderedDict[str, str], Malformed]:
     if not any(
         generated.uses(text, name=generated.ARCHITECTURE) for text in texts
@@ -636,7 +642,11 @@ def budgeted(root: Path, *, scope: Scope) -> Steps[Outcome, Malformed]:
 
 @do
 def rewritten_file(
-    path: PurePosixPath, *, text: str, name: str, body: str
+    path: PurePosixPath,
+    *,
+    text: str,
+    name: str,
+    body: str,
 ) -> Steps[tuple[PurePosixPath, str], Malformed]:
     def invalid(issue: str) -> Malformed:
         return Malformed(message=f"{path}: {issue}")
@@ -677,7 +687,9 @@ def generate(folder: Path, *, name: str) -> Steps[FrozenList[str], Malformed]:
 
 @do
 def write_generated(
-    folder: Path, *, files: OrderedMapping[PurePosixPath, str]
+    folder: Path,
+    *,
+    files: OrderedMapping[PurePosixPath, str],
 ) -> Steps[FrozenList[str], Malformed]:
     for path, text in files.items():
         match run(
@@ -704,7 +716,10 @@ def defined(root: Path, *, scope: Scope) -> Steps[Outcome, Malformed]:
 class ScopeJudge(Protocol):
     @staticmethod
     def __call__(
-        root: Path, /, *, scope: Scope
+        root: Path,
+        /,
+        *,
+        scope: Scope,
     ) -> Result[Outcome, Malformed]: ...
 
 
@@ -816,7 +831,10 @@ class DocumentDigest(Protocol):
 
 
 def documentation_digest(
-    context: Context, *, taken: Snapshot, digest: DocumentDigest
+    context: Context,
+    *,
+    taken: Snapshot,
+    digest: DocumentDigest,
 ) -> Key | None:
 
     @do
@@ -829,7 +847,11 @@ def documentation_digest(
 
 
 def documentation_check(
-    context: Context, *, name: str, judge: ScopeJudge, digest: DocumentDigest
+    context: Context,
+    *,
+    name: str,
+    judge: ScopeJudge,
+    digest: DocumentDigest,
 ) -> Check:
     step = partial(documented, check=name, judge=judge)
     taken = context.snapshot
@@ -862,7 +884,9 @@ def tracked(taken: Snapshot) -> FrozenList[Entry]:
 
 @do
 def modes_of(
-    context: Context, *, taken: Snapshot
+    context: Context,
+    *,
+    taken: Snapshot,
 ) -> Steps[Modes, GitFailure | Malformed]:
     scope = yield from scoped(context, taken=taken)
     index = owned(scope, entries=taken.index)
@@ -935,7 +959,9 @@ def declared_coverage(
 
 @do
 def coverage_outcome(
-    context: Context, *, taken: Snapshot
+    context: Context,
+    *,
+    taken: Snapshot,
 ) -> Steps[Outcome, Malformed]:
     return declared_coverage(
         project_paths(context, taken=taken),
@@ -1022,7 +1048,9 @@ type Scans = Callable[[Context], OrderedSequence[Scan] | Verdict]
 
 
 def written_in(
-    context: Context, *, language: Language
+    context: Context,
+    *,
+    language: Language,
 ) -> Iterator[PurePosixPath]:
     match context.snapshot:
         case Err():
@@ -1096,7 +1124,9 @@ def ast_grep_report(
 
 @do
 def item_report(
-    context: Context, *, scans: Iterable[Scan]
+    context: Context,
+    *,
+    scans: Iterable[Scan],
 ) -> Steps[str, Verdict | Malformed]:
     exceptions = yield from exceptions_at(context.project)
     named = FrozenList(
@@ -1301,7 +1331,9 @@ def with_project(
 
 
 def picked(
-    files: Iterable[PurePosixPath], *, selected: Iterable[str]
+    files: Iterable[PurePosixPath],
+    *,
+    selected: Iterable[str],
 ) -> Iterator[PurePosixPath]:
     wanted = FrozenOrderedSet(map(PurePosixPath, selected))
     if not wanted:
@@ -1386,7 +1418,8 @@ class ScanPolicy:
     additional_rules: FrozenOrderedSet[str] = FrozenOrderedSet[str]()
 
     def adjusted(
-        self, matched: OrderedSequence[ast_grep.Match]
+        self,
+        matched: OrderedSequence[ast_grep.Match],
     ) -> OrderedSequence[ast_grep.Match]:
         kept = (
             FrozenList(match for match in matched if not allowed(match))
@@ -1634,7 +1667,9 @@ def skills_judged(
 
 
 def skills_check(
-    context: Context, *, loaders: OrderedMapping[str, Loader]
+    context: Context,
+    *,
+    loaders: OrderedMapping[str, Loader],
 ) -> Check:
     tools: FrozenList[PinName]
     match skills_taught(context, loaders=loaders):

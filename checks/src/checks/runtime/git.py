@@ -190,20 +190,27 @@ def gitlink(
 
 
 def gitlink_entry(
-    commit: pygit2.Oid, *, path: PurePosixPath
+    commit: pygit2.Oid,
+    *,
+    path: PurePosixPath,
 ) -> Result[pygit2.IndexEntry, GitFailure]:
     return linked_entry(commit, path=path).failing_as(failure_of)
 
 
 @catching(pygit2.GitError)
 def linked_entry(
-    commit: pygit2.Oid, *, path: PurePosixPath
+    commit: pygit2.Oid,
+    *,
+    path: PurePosixPath,
 ) -> pygit2.IndexEntry:
     return pygit2.IndexEntry(path.as_posix(), commit, FileMode.COMMIT)
 
 
 def add_folder(
-    repo: Repository, *, index: pygit2.Index, path: PurePosixPath
+    repo: Repository,
+    *,
+    index: pygit2.Index,
+    path: PurePosixPath,
 ) -> None:
     folder = Path(repo.workdir) / path
     match gitlink(folder, path=path):
@@ -218,7 +225,10 @@ def add_folder(
 
 
 def add_path(
-    repo: Repository, *, index: pygit2.Index, path: PurePosixPath
+    repo: Repository,
+    *,
+    index: pygit2.Index,
+    path: PurePosixPath,
 ) -> None:
     found = Path(repo.workdir) / path
     serialized = path.as_posix()
@@ -284,7 +294,9 @@ def snapshot(directory: Path) -> Result[Snapshot, GitFailure]:
 
 
 def snapshot_of(
-    repo: Repository, *, directory: Path
+    repo: Repository,
+    *,
+    directory: Path,
 ) -> Result[Snapshot, GitFailure]:
     if repo.is_bare:
         return Err(GitFailure(message=f"{repo.path} has no worktree"))
@@ -336,7 +348,9 @@ def shebangs(
 
 
 def repository_shebangs(
-    repo: Repository, *, among: Iterable[Entry]
+    repo: Repository,
+    *,
+    among: Iterable[Entry],
 ) -> OrderedMapping[PurePosixPath, str]:
     return headed(
         (listed.path, blob.data)

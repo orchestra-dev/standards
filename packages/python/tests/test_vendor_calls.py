@@ -166,7 +166,8 @@ def test_a_vendor_call_reached_by_an_imported_name_is_reported() -> None:
     )),
 )
 def test_a_fixed_mcp_server_name_uses_the_reviewed_defaults(
-    imported: str, call: str
+    imported: str,
+    call: str,
 ) -> None:
     assert not reported(f"{imported}\ndef build():\n    return {call}\n")
 
@@ -194,7 +195,8 @@ def test_a_fixed_mcp_server_name_uses_the_reviewed_defaults(
     )),
 )
 def test_other_vendor_calls_still_require_a_guard(
-    imported: str, call: str
+    imported: str,
+    call: str,
 ) -> None:
     assert reported(f"{imported}\ndef build():\n    return {call}\n") == (3,)
 

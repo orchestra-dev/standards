@@ -36,7 +36,8 @@ PATHS: Final = (
 
 
 def tracked(
-    *paths: PurePosixPath, mode: str = "100644"
+    *paths: PurePosixPath,
+    mode: str = "100644",
 ) -> OrderedSequence[File]:
     return FrozenList(File(path=path, blob=f"{mode} sha") for path in paths)
 

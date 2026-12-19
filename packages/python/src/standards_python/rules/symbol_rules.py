@@ -43,7 +43,12 @@ lazy from standards_python.rules.type_applications import IndexSymbols
 @final
 class Indexed:
     def __init__(
-        self, *, file: PurePath, text: str, tree: Module, kinds: SymbolKinds
+        self,
+        *,
+        file: PurePath,
+        text: str,
+        tree: Module,
+        kinds: SymbolKinds,
     ) -> None:
         self.file = file
         self.text = text
@@ -78,7 +83,10 @@ def prepare(
 
 
 def read_enum_keys(
-    file: PurePath, *, root: PurePath, prepared: Prepare
+    file: PurePath,
+    *,
+    root: PurePath,
+    prepared: Prepare,
 ) -> string_dispatch.EnumKeys:
     if file.is_relative_to(root) and (
         source := prepared(PurePosixPath(file.relative_to(root)))

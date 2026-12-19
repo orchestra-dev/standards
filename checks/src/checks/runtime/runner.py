@@ -589,7 +589,9 @@ def executed(
 
 
 def unrun_scoped(
-    verdict: Verdict, *, scopes: OrderedMapping[str, ScopeName]
+    verdict: Verdict,
+    *,
+    scopes: OrderedMapping[str, ScopeName],
 ) -> Verdict:
     return replace(
         verdict,
@@ -726,7 +728,11 @@ def changed_inputs(run: Run, *, expected: str | None) -> str | None:
 
 
 def changed_test_state(
-    state: State, *, reached: Reached, before: Opened, fresh: Opened
+    state: State,
+    *,
+    reached: Reached,
+    before: Opened,
+    fresh: Opened,
 ) -> State | None:
     shipment = reached.shipped_version
     if shipment is not None and shipment != shipped_version(
@@ -1369,7 +1375,10 @@ class Sharing(Enum):
 
 
 def synced(
-    remote: Remote, *, launch: Conclude, share: Sharing = Sharing.ALLOWED
+    remote: Remote,
+    *,
+    launch: Conclude,
+    share: Sharing = Sharing.ALLOWED,
 ) -> int:
     match repository(remote.folder):
         case Err():
@@ -1562,7 +1571,10 @@ def prepared(started: Run, *, host: Host) -> Prepared:
 
 
 def aggregate_mutations(
-    session: Session, *, project: Project, library: Opened
+    session: Session,
+    *,
+    project: Project,
+    library: Opened,
 ) -> Batch:
     selection = replace(session.run.selection, mode="mutate")
     relevant = chosen_checks(selection, checks=session.declared.checks)
@@ -1579,7 +1591,9 @@ def aggregate_mutations(
 
 
 def plan_keys(
-    started: Run, *, host: Host
+    started: Run,
+    *,
+    host: Host,
 ) -> Result[FrozenList[str], FrozenList[str]]:
     found = prepared(started, host=host)
     session, project = found.session, found.project

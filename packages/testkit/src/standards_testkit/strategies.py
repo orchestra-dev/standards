@@ -265,7 +265,9 @@ VERDICTS: Final = strategies.one_of(
 
 
 def failed_verdict(
-    scope: ScopeName, *, findings: OrderedSequence[Finding]
+    scope: ScopeName,
+    *,
+    findings: OrderedSequence[Finding],
 ) -> Verdict:
     collected = FrozenList(findings)
     return Verdict(

@@ -109,7 +109,9 @@ def from_own_package(
 
 
 def has_override(
-    node: FunctionDef | AsyncFunctionDef, *, bindings: Bindings
+    node: FunctionDef | AsyncFunctionDef,
+    *,
+    bindings: Bindings,
 ) -> bool:
     return any(
         reference(decorator, bindings=bindings)
@@ -156,7 +158,9 @@ def fills_hooks(node: ClassDef, *, bindings: Bindings) -> bool:
 
 
 def framework_headers(
-    path: PurePosixPath, *, text: str
+    path: PurePosixPath,
+    *,
+    text: str,
 ) -> Iterator[tuple[tuple[int, int], tuple[int, int]]]:
     tree = parse(text, filename=path.as_posix())
     lines = FrozenList(text.encode().splitlines())

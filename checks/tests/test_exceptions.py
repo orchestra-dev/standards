@@ -109,7 +109,8 @@ def test_an_exception_leaves_other_rules_and_paths(
 
 
 def parse_entry(
-    index: int, fields: toml.Value
+    index: int,
+    fields: toml.Value,
 ) -> Result[ExceptionEntry, Issue]:
     document = ok(
         as_type[ExceptionDocument](

@@ -39,13 +39,17 @@ def cache_path(context: Context, *, unmutated: Iterable[str]) -> Path:
 
 
 def effective_coverage(
-    context: Context, *, unmutated: Iterable[str]
+    context: Context,
+    *,
+    unmutated: Iterable[str],
 ) -> Iterator[tuple[str, FrozenList[str]]] | None:
     return coverage_members(cache_path(context, unmutated=unmutated))
 
 
 def recorded_membership(
-    context: Context, *, unmutated: Iterable[str]
+    context: Context,
+    *,
+    unmutated: Iterable[str],
 ) -> Iterator[tuple[str, FrozenList[str]]] | None:
     return coverage_members(
         recorded_cache_path(cache_path(context, unmutated=unmutated))
@@ -126,7 +130,10 @@ def recorded_manifest(
 
 
 def recorded_priorities(
-    work: MutationWork, *, name: str, recorded: RecordedCoverage | None
+    work: MutationWork,
+    *,
+    name: str,
+    recorded: RecordedCoverage | None,
 ) -> Iterator[tuple[str, int]]:
     candidates = work.plan.coverage.get(name, ())
     if recorded is None:
@@ -140,7 +147,10 @@ def recorded_priorities(
 
 
 def coverage_discovery(
-    context: Context, *, path: Path, unmutated: Iterable[str]
+    context: Context,
+    *,
+    path: Path,
+    unmutated: Iterable[str],
 ) -> str:
     return write_request(
         Coverage(

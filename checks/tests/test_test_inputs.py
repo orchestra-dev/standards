@@ -57,7 +57,10 @@ def test_part_rejects_invalid_test_input_names(key: str, value: str) -> None:
 
 
 def exercised(
-    work: Path, *, selection: Selection, environment: OrderedMapping[str, str]
+    work: Path,
+    *,
+    selection: Selection,
+    environment: OrderedMapping[str, str],
 ) -> Told:
     given = started(
         work, fake=NATIVE, selection=selection, environment=environment
@@ -79,7 +82,9 @@ class Fixtures:
     cache: Path
 
     def environment(
-        self, *, mode: str | None = None
+        self,
+        *,
+        mode: str | None = None,
     ) -> FrozenOrderedDict[str, str]:
         return FrozenOrderedDict.of({
             "MODE": mode if mode is not None else self.mode,
@@ -99,7 +104,8 @@ def fixtures(tmp_path: Path) -> Fixtures:
 
 
 def test_equivalent_mounts_reuse_test_pass(
-    tmp_path: Path, fixtures: Fixtures
+    tmp_path: Path,
+    fixtures: Fixtures,
 ) -> None:
     work = indexed(tmp_path / "work")
     first = exercised(
@@ -166,7 +172,8 @@ def test_external_input_changes_only_the_test_key(
 
 
 def test_run_and_verify_require_inputs_before_lookup(
-    tmp_path: Path, fixtures: Fixtures
+    tmp_path: Path,
+    fixtures: Fixtures,
 ) -> None:
     work = indexed(tmp_path / "work")
     assert (

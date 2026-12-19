@@ -96,7 +96,10 @@ def exports(module: Module) -> Iterator[Import]:
 
 
 def owner(
-    leaf: Import, module: Module, *, modules: Modules
+    leaf: Import,
+    module: Module,
+    *,
+    modules: Modules,
 ) -> ModulePath | None:
     target = local_path(leaf.source, module.path)
     if target is None or target[: len(module.path)] != module.path:
@@ -182,7 +185,10 @@ def defines_public_name(origin: Module, name: str) -> bool:
 
 
 def direct_path(
-    target: ModulePath, *, origin: Module, modules: Modules
+    target: ModulePath,
+    *,
+    origin: Module,
+    modules: Modules,
 ) -> RustPath | Restricted | None:
     if (hidden := private_owner(origin.path, modules)) is not None:
         return Restricted(owner=hidden)
@@ -207,7 +213,11 @@ def available_name(parent: Module, name: str) -> bool:
 
 
 def parent_path(
-    module: Module, leaf: Import, *, modules: Modules, origin: Module
+    module: Module,
+    leaf: Import,
+    *,
+    modules: Modules,
+    origin: Module,
 ) -> RustPath | None:
     parent = modules.get(module.path[:-1])
     if (

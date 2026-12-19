@@ -143,7 +143,9 @@ class CallProtection(Enum):
 
 
 def body_protection(
-    node: FunctionDef | AsyncFunctionDef, *, bindings: Bindings
+    node: FunctionDef | AsyncFunctionDef,
+    *,
+    bindings: Bindings,
 ) -> CallProtection:
     decorator_name = (
         "std.effect.catching"
@@ -161,7 +163,10 @@ def body_protection(
 
 
 def unguarded_calls(
-    node: AST, *, protection: CallProtection, bindings: Bindings
+    node: AST,
+    *,
+    protection: CallProtection,
+    bindings: Bindings,
 ) -> Iterator[Call]:
     match node:
         case Call() if protection is CallProtection.UNGUARDED:
@@ -189,7 +194,11 @@ def unguarded_calls(
 
 
 def child_protection(
-    node: AST, *, child: AST, inherited: CallProtection, bindings: Bindings
+    node: AST,
+    *,
+    child: AST,
+    inherited: CallProtection,
+    bindings: Bindings,
 ) -> CallProtection:
     match node:
         case FunctionDef() | AsyncFunctionDef() if child in node.body:

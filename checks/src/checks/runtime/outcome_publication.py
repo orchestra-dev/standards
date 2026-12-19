@@ -90,7 +90,11 @@ def scoped_run(shell: Shell, *, mode: Mode) -> tuple[Shell, bool]:
 
 
 def bounded_run(
-    shell: Shell, *, mode: Mode, repo: Repository, origin: str
+    shell: Shell,
+    *,
+    mode: Mode,
+    repo: Repository,
+    origin: str,
 ) -> tuple[Shell, bool]:
     remote = SnapshotRemote(
         repository=repo, remote=ORIGIN, environment=shell.environment
@@ -129,7 +133,11 @@ def with_scope(shell: Shell, *, scope: str) -> Shell:
 
 
 def selected_scope(
-    shell: Shell, *, mode: Mode, main: Oid | None, origin: str
+    shell: Shell,
+    *,
+    mode: Mode,
+    main: Oid | None,
+    origin: str,
 ) -> str | None:
     commit = resolved(shell.folder, revision="HEAD")
     if commit is None or mode == "mutate":
@@ -173,7 +181,10 @@ def staged_at(shell: Shell, *, publication: Publication) -> Shell:
 
 @catching(OSError)
 def publish_plan(
-    shell: Shell, *, plan: OutcomePlan, number: int | None
+    shell: Shell,
+    *,
+    plan: OutcomePlan,
+    number: int | None,
 ) -> Finished:
     destination = ("--pr", str(number)) if number is not None else ()
     temporary = shell.root.temp if shell.root is not None else None

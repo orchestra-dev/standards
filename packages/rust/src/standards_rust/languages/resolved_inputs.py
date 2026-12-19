@@ -158,7 +158,10 @@ def outside(path: Path, *, root: Path) -> bool:
 
 
 def external_files(
-    context: Context, *, root: Path, scratch: Path
+    context: Context,
+    *,
+    root: Path,
+    scratch: Path,
 ) -> Iterator[Path]:
     for path in FrozenOrderedSet(
         external_dependencies(context, scratch=scratch)
@@ -236,7 +239,10 @@ def key_in(scratch: Path, *, context: Context, taken: Snapshot) -> Key:
 
 
 def prepared(
-    scratch: Path, *, context: Context, taken: Snapshot
+    scratch: Path,
+    *,
+    context: Context,
+    taken: Snapshot,
 ) -> Effect[Key, Exception]:
     return threaded(partial(key_in, scratch, context=context, taken=taken))
 

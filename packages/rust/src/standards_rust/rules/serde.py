@@ -99,7 +99,9 @@ def carries_bool(node: SyntaxNode) -> bool:
 
 
 def derive_traits(
-    node: SyntaxNode, *, names: OrderedMapping[str, str]
+    node: SyntaxNode,
+    *,
+    names: OrderedMapping[str, str],
 ) -> Iterator[str]:
     for item in outer_attributes(node):
         if item.type != "attribute_item":
@@ -213,7 +215,10 @@ def bool_operation(
 
 
 def argument_is(
-    call: SyntaxNode, *, parameter: CodecParameter, index: int
+    call: SyntaxNode,
+    *,
+    parameter: CodecParameter,
+    index: int,
 ) -> bool:
     return any(
         arg.type == "identifier" and node_text(arg) == parameter.name
@@ -268,7 +273,9 @@ def serializes_surrogate(
 
 
 def bool_converters(
-    node: SyntaxNode, *, names: OrderedMapping[str, str]
+    node: SyntaxNode,
+    *,
+    names: OrderedMapping[str, str],
 ) -> Iterator[str]:
     into_bool = FrozenOrderedSet(
         name
@@ -395,7 +402,9 @@ def codec_matches(
 
 
 def serde_issues(
-    sources: OrderedMapping[str, Source], *, manifest: str | None
+    sources: OrderedMapping[str, Source],
+    *,
+    manifest: str | None,
 ) -> Iterator[Issue]:
     for file, node in functions(sources):
         if manifest is None:

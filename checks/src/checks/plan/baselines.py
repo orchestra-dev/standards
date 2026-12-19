@@ -54,7 +54,10 @@ def is_table(value: toml.Value) -> TypeIs[toml.Table]:
 
 
 def identified(
-    value: toml.Value, *, identity: str, key: Key
+    value: toml.Value,
+    *,
+    identity: str,
+    key: Key,
 ) -> Result[tuple[str, toml.Value], Malformed]:
     match value:
         case _ if (
@@ -73,7 +76,10 @@ def identified(
 
 @do
 def array_rows(
-    values: Iterable[toml.Value], *, identity: str, key: Key
+    values: Iterable[toml.Value],
+    *,
+    identity: str,
+    key: Key,
 ) -> Steps[OrderedMapping[str, toml.Value], Malformed]:
     entries = yield from collected(
         identified(value, identity=identity, key=key) for value in values
@@ -89,7 +95,10 @@ def array_rows(
 
 
 def row_children(
-    value: toml.Value, *, identity: str, key: Key
+    value: toml.Value,
+    *,
+    identity: str,
+    key: Key,
 ) -> Result[OrderedMapping[str, toml.Value], Malformed]:
     match value:
         case _ if not identity and is_table(value):
@@ -150,7 +159,10 @@ def removed(before: Values, *, after: Values) -> Iterator[Key]:
 
 
 def relaxed(
-    declaration: Declaration, *, before: Values, after: Values
+    declaration: Declaration,
+    *,
+    before: Values,
+    after: Values,
 ) -> Iterator[Change]:
     return (
         Change(path=declaration.path, key=key, before=old, after=new)

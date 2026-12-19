@@ -102,7 +102,9 @@ def rejections(
 
 
 def check_project(
-    given: Context, *, producers: OrderedMapping[str, str]
+    given: Context,
+    *,
+    producers: OrderedMapping[str, str],
 ) -> None:
     names = FrozenOrderedSet((
         "exceptions",
@@ -157,7 +159,9 @@ def apply_rewrites(given: Context, *, rules: Check) -> None:
 
 
 def assert_rewrites(
-    project: Path, *, examples: OrderedMapping[str, str]
+    project: Path,
+    *,
+    examples: OrderedMapping[str, str],
 ) -> None:
     for example in REWRITES:
         source = (project / example.path).read_text(encoding="utf-8")

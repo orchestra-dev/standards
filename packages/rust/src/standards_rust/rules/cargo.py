@@ -220,7 +220,10 @@ def is_library(target: Target) -> bool:
 
 
 def library_at(
-    package: CargoPackage, *, root: PurePosixPath, source: PurePosixPath
+    package: CargoPackage,
+    *,
+    root: PurePosixPath,
+    source: PurePosixPath,
 ) -> Library:
     return Library(
         name=package.name,
@@ -230,7 +233,9 @@ def library_at(
 
 
 def library_of(
-    package: CargoPackage, *, root: PurePosixPath
+    package: CargoPackage,
+    *,
+    root: PurePosixPath,
 ) -> Iterator[Library]:
     return (
         library_at(package, root=root, source=target.source)
@@ -420,7 +425,9 @@ def detailed(
 
 
 def owner(
-    file: PurePosixPath, *, packages: Iterable[Package]
+    file: PurePosixPath,
+    *,
+    packages: Iterable[Package],
 ) -> Package | None:
     def depth(package: Package) -> int:
         return len(package.path.parts)

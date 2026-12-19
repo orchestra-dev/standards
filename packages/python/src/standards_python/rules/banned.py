@@ -71,7 +71,9 @@ def finding(match: ast_grep.Match) -> Finding:
 
 
 def io_findings(
-    sources: OrderedMapping[PurePosixPath, str], *, scope: RuleScope
+    sources: OrderedMapping[PurePosixPath, str],
+    *,
+    scope: RuleScope,
 ) -> Iterator[tuple[PurePosixPath, Finding]]:
     for path, text in sources.items():
         if PYTHON_CODE.side(path) != "sources":

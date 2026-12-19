@@ -311,7 +311,10 @@ def bound(scope: tuple[Scope, Scope], child: AST) -> tuple[Scope, Scope]:
 
 
 def scoped_bindings(
-    node: AST, *, outer: Bindings, annotations: Bindings | None = None
+    node: AST,
+    *,
+    outer: Bindings,
+    annotations: Bindings | None = None,
 ) -> Bindings:
     nodes = FrozenList(lexical_nodes(node))
     declared = FrozenOrderedDict((

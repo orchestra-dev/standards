@@ -155,7 +155,9 @@ def test_nextest_does_not_use_a_skipped_suite_as_evidence() -> None:
 
 
 def mutation_report(
-    file: str, name: str, summary: str
+    file: str,
+    name: str,
+    summary: str,
 ) -> FrozenOrderedDict[str, object]:
     return FrozenOrderedDict.of({
         "scenario": FrozenOrderedDict.of({

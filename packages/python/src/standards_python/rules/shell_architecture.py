@@ -139,7 +139,9 @@ def io(node: AST, scope: Scope, *, layer: IoLayer) -> Iterator[source.Finding]:
 
 
 def io_findings(
-    sources: OrderedMapping[PurePosixPath, Module], *, shell: str
+    sources: OrderedMapping[PurePosixPath, Module],
+    *,
+    shell: str,
 ) -> Iterator[Finding]:
     for path, tree in sources.items():
         module = imports.source(path).module
@@ -177,7 +179,9 @@ def store(module: str, *, infrastructure: str) -> str | None:
 
 
 def destinations(
-    statement: ImportStatement, *, modules: OrderedSet[ModuleName]
+    statement: ImportStatement,
+    *,
+    modules: OrderedSet[ModuleName],
 ) -> Iterator[ModuleName]:
     if members := FrozenList(
         member for member in statement.members if member in modules
@@ -188,7 +192,9 @@ def destinations(
 
 
 def store_imports(
-    sources: OrderedMapping[PurePosixPath, Module], *, infrastructure: str
+    sources: OrderedMapping[PurePosixPath, Module],
+    *,
+    infrastructure: str,
 ) -> Iterator[tuple[str, ModuleName]]:
     modules = FrozenOrderedSet(imports.source(path).module for path in sources)
     for path, tree in sources.items():
@@ -211,7 +217,9 @@ def shared_message(stores: OrderedSet[str]) -> str:
 
 
 def shared_findings(
-    sources: OrderedMapping[PurePosixPath, Module], *, infrastructure: str
+    sources: OrderedMapping[PurePosixPath, Module],
+    *,
+    infrastructure: str,
 ) -> Iterator[Finding]:
     shared = f"{infrastructure}.shared"
     dependencies = FrozenOrderedSet(
@@ -236,7 +244,9 @@ def shared_findings(
 
 
 def inspect_shell(
-    project: Pyproject, *, sources: OrderedMapping[PurePosixPath, str]
+    project: Pyproject,
+    *,
+    sources: OrderedMapping[PurePosixPath, str],
 ) -> Outcome:
     shell = shell_root(project)
     if shell is None:

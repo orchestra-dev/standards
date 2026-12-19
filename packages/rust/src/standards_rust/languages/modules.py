@@ -42,7 +42,8 @@ def source_file(path: PurePosixPath) -> bool:
 
 
 def roots_of(
-    root: Path, metadata: MetadataPayload
+    root: Path,
+    metadata: MetadataPayload,
 ) -> FrozenList[PurePosixPath]:
     base = PurePosixPath(root.as_posix())
     return FrozenList(

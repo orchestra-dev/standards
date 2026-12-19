@@ -145,7 +145,9 @@ def runtime_versions(
 
 
 def decoded_versions(
-    decoded: tuple[toml.Text[Pyproject], Manifest], *, python: str
+    decoded: tuple[toml.Text[Pyproject], Manifest],
+    *,
+    python: str,
 ) -> Result[FrozenOrderedDict[str, str], Malformed]:
     configuration, manifest = decoded
     tools = configuration.get("tool")
@@ -193,7 +195,9 @@ def resolved_pins(home: Path) -> Result[Pins, Malformed]:
 
 
 def with_standalone(
-    native: OrderedSequence[FrozenOrderedDict[str, str]], *, home: Path
+    native: OrderedSequence[FrozenOrderedDict[str, str]],
+    *,
+    home: Path,
 ) -> Result[Pins, Malformed]:
     standalone = as_type[toml.Text[StandaloneTools]](text(home, STANDALONE))
     return standalone >> partial(pins_from, native=native)

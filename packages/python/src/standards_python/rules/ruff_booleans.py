@@ -30,7 +30,10 @@ class Site:
 
 
 def allowed(
-    tree: Module, *, kinds: SymbolKinds, file: PurePath
+    tree: Module,
+    *,
+    kinds: SymbolKinds,
+    file: PurePath,
 ) -> Iterator[Site]:
     bound = bound_steps(tree, kinds=kinds, file=file)
     for node in walk(tree):

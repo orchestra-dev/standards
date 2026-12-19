@@ -378,7 +378,8 @@ def test_a_project_without_the_standard_s_clippy_toml_bans_no_type() -> None:
     )),
 )
 def test_cargo_cannot_force_a_shared_proptest_setting(
-    key: str, file: PurePosixPath
+    key: str,
+    file: PurePosixPath,
 ) -> None:
     project = FrozenOrderedDict.of({
         file.as_posix(): f'[env]\n{key} = {{ value = "31", force = true }}\n',

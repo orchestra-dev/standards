@@ -240,7 +240,10 @@ class ModuleVisibility(Enum):
 
 
 def hiding_aliases(
-    file: str, *, text: str, visibility: ModuleVisibility
+    file: str,
+    *,
+    text: str,
+    visibility: ModuleVisibility,
 ) -> Iterator[ast.alias]:
     module = parsed(text)
     exported = FrozenOrderedSet(
@@ -388,7 +391,10 @@ def pyproject_drift(
 
 
 def packaged_contract(
-    contract: ImportContract, *, standard: str, project: str
+    contract: ImportContract,
+    *,
+    standard: str,
+    project: str,
 ) -> ImportContract:
     def with_root(module: str) -> str:
         return (
@@ -427,7 +433,9 @@ def packaged_contract(
 
 
 def uses_shell_profile(
-    standard: ImportLinter, *, project: ImportLinter
+    standard: ImportLinter,
+    *,
+    project: ImportLinter,
 ) -> bool:
     return any(
         expected.kind == "layers"
@@ -440,7 +448,10 @@ def uses_shell_profile(
 
 
 def shell_contract_drift(
-    path: PurePosixPath, *, standard: ImportLinter, project: ImportLinter
+    path: PurePosixPath,
+    *,
+    standard: ImportLinter,
+    project: ImportLinter,
 ) -> Iterator[Issue]:
     if standard.root_package is None:
         return

@@ -308,7 +308,9 @@ class Scope:
 
 
 def scan_function(
-    node: FunctionDef | AsyncFunctionDef, *, scope: Scope
+    node: FunctionDef | AsyncFunctionDef,
+    *,
+    scope: Scope,
 ) -> Iterator[Finding]:
     names = FrozenList((*scope.names, node.name))
     header = replace(scope, names=names)
@@ -382,7 +384,9 @@ def scan_class(node: ClassDef, *, scope: Scope) -> Iterator[Finding]:
 
 
 def scan_comprehension(
-    node: ListComp | SetComp | DictComp | GeneratorExp, *, scope: Scope
+    node: ListComp | SetComp | DictComp | GeneratorExp,
+    *,
+    scope: Scope,
 ) -> Iterator[Finding]:
     first, *_ = node.generators
     yield from scan(first.iter, scope=scope)
@@ -549,7 +553,10 @@ def acquired(node: stmt, *, bindings: Bindings) -> tuple[str, Call] | None:
 
 
 def manager_owned(
-    node: FunctionDef | AsyncFunctionDef, *, header: Scope, body: Scope
+    node: FunctionDef | AsyncFunctionDef,
+    *,
+    header: Scope,
+    body: Scope,
 ) -> Iterator[Call]:
     if not any(
         reference(decorator, bindings=header.bindings)
@@ -594,7 +601,10 @@ def judge_acquisition(node: AST, scope: Scope) -> Iterator[Finding]:
 
 
 def scanned_file(
-    text: str, *, path: PurePosixPath, judge: Judge
+    text: str,
+    *,
+    path: PurePosixPath,
+    judge: Judge,
 ) -> Iterator[Finding]:
     match parsed_module(text, filename=path.as_posix()):
         case Ok(tree):

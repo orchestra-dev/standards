@@ -77,7 +77,9 @@ def section_problem(
 
 
 def prose_of(
-    lines: OrderedSequence[str], *, generated: OrderedSequence[Section]
+    lines: OrderedSequence[str],
+    *,
+    generated: OrderedSequence[Section],
 ) -> str:
     hidden = FrozenOrderedSet(
         index
@@ -90,7 +92,10 @@ def prose_of(
 
 
 def finding(
-    path: PurePosixPath, *, text: str, generated: OrderedMapping[str, str]
+    path: PurePosixPath,
+    *,
+    text: str,
+    generated: OrderedMapping[str, str],
 ) -> Finding | None:
     if issue := document_problem(path, text=text, generated=generated):
         return Finding(rule=MARKDOWN, message=issue, path=path)
@@ -98,7 +103,10 @@ def finding(
 
 
 def document_problem(
-    path: PurePosixPath, *, text: str, generated: OrderedMapping[str, str]
+    path: PurePosixPath,
+    *,
+    text: str,
+    generated: OrderedMapping[str, str],
 ) -> str | None:
     match parsed := sections(text):
         case Err(issue):

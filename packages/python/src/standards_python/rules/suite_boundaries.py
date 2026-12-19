@@ -137,7 +137,10 @@ def pytester_calls(node: FunctionDef | AsyncFunctionDef) -> Iterator[Call]:
 
 
 def process_api(
-    node: Call, *, scope: Scope, pytester: OrderedSet[Call]
+    node: Call,
+    *,
+    scope: Scope,
+    pytester: OrderedSet[Call],
 ) -> str | None:
     name = reference(node.func, bindings=scope.bindings)
     if name in PROCESS_APIS or name.startswith(OS_PROCESS_PREFIXES):
@@ -146,7 +149,10 @@ def process_api(
 
 
 def judge_process(
-    node: AST, scope: Scope, *, pytester: OrderedSet[Call]
+    node: AST,
+    scope: Scope,
+    *,
+    pytester: OrderedSet[Call],
 ) -> Iterator[Finding]:
     match node:
         case Call() if api := process_api(node, scope=scope, pytester=pytester):
@@ -460,7 +466,10 @@ type Routes = FrozenOrderedDict[SymbolId, FrozenList[SymbolId]]
 
 
 def expand_routes(
-    frontier: Routes, *, seen: Routes, graph: BoundaryGraph
+    frontier: Routes,
+    *,
+    seen: Routes,
+    graph: BoundaryGraph,
 ) -> Routes:
     following = FrozenOrderedDict(
         (target, FrozenList((*route, target)))
@@ -476,7 +485,9 @@ def expand_routes(
 
 
 def shell_findings(
-    module: TestModule, *, graph: BoundaryGraph
+    module: TestModule,
+    *,
+    graph: BoundaryGraph,
 ) -> Iterator[Finding]:
     top = module.top()
     roots = FrozenOrderedDict(((top, FrozenList((top,))),))

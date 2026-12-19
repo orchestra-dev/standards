@@ -226,7 +226,9 @@ def package_at(
 
 
 def nearest(
-    file: PurePosixPath, *, manifests: OrderedSet[PurePosixPath]
+    file: PurePosixPath,
+    *,
+    manifests: OrderedSet[PurePosixPath],
 ) -> PurePosixPath:
     return next(
         (parent for parent in file.parents if manifest(parent) in manifests),

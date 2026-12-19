@@ -104,7 +104,9 @@ class Report:
 
 
 def uncovered(
-    expected: Iterable[Target], *, observed: Iterable[Target]
+    expected: Iterable[Target],
+    *,
+    observed: Iterable[Target],
 ) -> OrderedSequence[Target]:
     wanted = tally(expected)
     found = tally(observed)
@@ -116,7 +118,9 @@ def uncovered(
 
 
 def findings(
-    reports: Iterable[Report], *, project: PurePosixPath
+    reports: Iterable[Report],
+    *,
+    project: PurePosixPath,
 ) -> OrderedSequence[Diagnostic]:
     return FrozenList(
         sorted(
@@ -163,7 +167,9 @@ def described(diagnostic: Diagnostic) -> str:
 
 
 def exception_site(
-    diagnostic: Diagnostic, *, project: PurePosixPath
+    diagnostic: Diagnostic,
+    *,
+    project: PurePosixPath,
 ) -> stale.Finding:
     return stale.Finding(
         path=diagnostic.site.path.relative_to(project),

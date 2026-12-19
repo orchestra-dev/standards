@@ -82,7 +82,10 @@ class ClippyScope(Enum):
 
 
 def rendered(
-    base: ClippyConfig, *, standard: ClippyConfig, scope: ClippyScope
+    base: ClippyConfig,
+    *,
+    standard: ClippyConfig,
+    scope: ClippyScope,
 ) -> str:
     types = merged_bans(
         base.disallowed_types,

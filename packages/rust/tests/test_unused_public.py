@@ -232,7 +232,8 @@ def test_findings_say_how_each_item_is_used(rule: str, said: str) -> None:
     FrozenList((("a", PurePosixPath("a")), ("", PurePosixPath()))),
 )
 def test_findings_report_an_unread_rustdoc_format(
-    root: str, path: PurePosixPath
+    root: str,
+    path: PurePosixPath,
 ) -> None:
     space = workspace(DOCUMENTS, roots=ROOTS, texts=TEXTS)
     (found,) = findings(

@@ -92,7 +92,8 @@ def test_a_finding_in_another_scope_leaves_the_credited_findings(
 
 @given(strategies.from_type(Unit), strategies.from_type(Finding))
 def test_findings_stay_attached_to_the_units_own_scope(
-    unit: Unit, finding: Finding
+    unit: Unit,
+    finding: Finding,
 ) -> None:
     scope = named(unit.subject)
     charged = by_place(FrozenList(((finding, FrozenList((scope,))),)))

@@ -452,7 +452,10 @@ def config_selection(
 
 
 def config_folders(
-    part: Part, *, marker: Segment, tree: FileTree
+    part: Part,
+    *,
+    marker: Segment,
+    tree: FileTree,
 ) -> Iterator[RepoPath]:
     folders = folders_up(part)
     for folder in folders:
@@ -510,7 +513,9 @@ def checker_symbol(checker: Checker, *, keys: Keys) -> Symbol | None:
 
 
 def rules_of(
-    checking: Checking, *, keys: Keys
+    checking: Checking,
+    *,
+    keys: Keys,
 ) -> FrozenList[RuleEntry] | Unknown:
     tool = RuleTool(id=RuleId(checking.units.tool or checking.check))
     match checking.standards_source:
@@ -753,7 +758,10 @@ def ruled(
 
 
 def named_in(
-    tree: FileTree, *, base: RepoPath, path: PurePosixPath
+    tree: FileTree,
+    *,
+    base: RepoPath,
+    path: PurePosixPath,
 ) -> Selection | None:
     match parse_path(SEPARATOR.join((*base.parts, *path.parts))):
         case RepoPath() as at:
@@ -769,7 +777,10 @@ def named_in(
 
 
 def command_inputs(
-    checking: Checking, *, grain: PerPart, growing: Growing
+    checking: Checking,
+    *,
+    grain: PerPart,
+    growing: Growing,
 ) -> Union | Unnamed:
     selected = FrozenList(
         named_in(growing.keys.tree, base=at, path=path)
@@ -949,7 +960,9 @@ def units_of(found: Iterable[Grown]) -> Iterator[Unit]:
 
 
 def missing_key(
-    response: object, *, inputs: Union | ProjectedPart | None
+    response: object,
+    *,
+    inputs: Union | ProjectedPart | None,
 ) -> str | None:
     match response:
         case str() | AlwaysRuns():
@@ -974,7 +987,10 @@ def missing_key(
 
 
 def keyed_of[V](
-    each: Grown, *, check: str, keys: OrderedMapping[Unit, V]
+    each: Grown,
+    *,
+    check: str,
+    keys: OrderedMapping[Unit, V],
 ) -> Keyed | str:
     found = FrozenOrderedDict(
         (unit, keys.get(unit)) for unit in units_of((each,))
@@ -1032,7 +1048,10 @@ def projected_key(unit: Unit, *, digest: Key, keys: Keys) -> Key | None:
 
 
 def command_keys(
-    grown: Grown, *, inputs: Union | ProjectedPart, keys: Keys
+    grown: Grown,
+    *,
+    inputs: Union | ProjectedPart,
+    keys: Keys,
 ) -> OrderedMapping[Unit, Key]:
     match inputs:
         case ProjectedPart():
@@ -1169,7 +1188,9 @@ def agreed[V](keyed: Keyed, *, noted: OrderedMapping[Key, V]) -> Outcome | None:
 
 
 def standings(
-    keyed: OrderedSequence[Keyed], *, keys: Keys
+    keyed: OrderedSequence[Keyed],
+    *,
+    keys: Keys,
 ) -> Iterator[Standing]:
     noted = keys.outcomes(
         FrozenOrderedSet(key for each in keyed for key in each.keys.values()),

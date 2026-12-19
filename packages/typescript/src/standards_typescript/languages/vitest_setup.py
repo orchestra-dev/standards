@@ -17,7 +17,10 @@ from standards_typescript.rules.vitest_setup import declared
 
 
 def keyed(
-    checks: OrderedSequence[Check], *, project: Path, config: str
+    checks: OrderedSequence[Check],
+    *,
+    project: Path,
+    config: str,
 ) -> Iterator[Check]:
     return (
         replace(

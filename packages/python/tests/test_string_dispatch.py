@@ -58,7 +58,9 @@ CLEAR: Final = FrozenList[str]()
     )),
 )
 def test_match_string_dispatch_requires_uniform_call_arms(
-    cases: str, *, expected: OrderedSequence[str]
+    cases: str,
+    *,
+    expected: OrderedSequence[str],
 ) -> None:
     tree = parse(
         f"def route(op, x, y):\n    match op:\n{indent(cases, ' ' * 8)}"

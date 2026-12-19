@@ -116,7 +116,9 @@ def workspace_sourced(pyproject: Pyproject) -> bool:
 
 
 def source_root(
-    entry: UvSource, *, member: PurePosixPath | None
+    entry: UvSource,
+    *,
+    member: PurePosixPath | None,
 ) -> Iterator[PurePosixPath]:
     if entry.path is not None:
         yield entry.path
@@ -186,7 +188,9 @@ def folder_of(taken: Snapshot) -> PurePosixPath:
 
 
 def inside(
-    folder: PurePosixPath, *, path: PurePosixPath
+    folder: PurePosixPath,
+    *,
+    path: PurePosixPath,
 ) -> PurePosixPath | None:
     return path.relative_to(folder) if path.is_relative_to(folder) else None
 
@@ -209,7 +213,9 @@ def python_entries(
 
 
 def manifest_folders(
-    taken: Snapshot, *, folder: PurePosixPath
+    taken: Snapshot,
+    *,
+    folder: PurePosixPath,
 ) -> Iterator[PurePosixPath]:
     return (
         parent

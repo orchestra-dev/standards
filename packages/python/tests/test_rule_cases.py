@@ -81,7 +81,8 @@ def files(project: Project) -> OrderedSequence[PurePosixPath]:
 
 
 def among(
-    project: Project, paths: OrderedSequence[PurePosixPath]
+    project: Project,
+    paths: OrderedSequence[PurePosixPath],
 ) -> OrderedMapping[PurePosixPath, str]:
     return FrozenOrderedDict(
         (path, text)
@@ -328,7 +329,8 @@ def judged(case: Case, project: Project, *, root: Path) -> Outcome:
     ids=FrozenList(case.record or case.name for case in CASES),
 )
 def test_the_rule_finds_what_the_case_expects(
-    case: Case, tmp_path: Path
+    case: Case,
+    tmp_path: Path,
 ) -> None:
     found = ran(
         case,

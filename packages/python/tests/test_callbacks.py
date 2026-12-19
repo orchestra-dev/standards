@@ -123,7 +123,8 @@ def test_report_ignores_other_execution_and_pure_operations(
 
 
 def test_findings_leave_successful_report_status(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
 ) -> None:
     project = tracked_project(
         tmp_path,

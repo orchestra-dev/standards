@@ -41,7 +41,10 @@ class Want(Protocol):
 
 
 def _read_as[P](
-    text: str, *, form: object, payload: type[P]
+    text: str,
+    *,
+    form: object,
+    payload: type[P],
 ) -> Result[P, Malformed]:
     match form:
         case "json":

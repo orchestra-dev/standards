@@ -163,7 +163,9 @@ def typed(case: Case, _: Project) -> Result[Outcome, Malformed]:
 
 
 def shared_text(
-    case: Case, project: Project, path: PurePosixPath
+    case: Case,
+    project: Project,
+    path: PurePosixPath,
 ) -> Result[str | None, Malformed]:
     written = path.as_posix()
     if written in RESOLVED.values():

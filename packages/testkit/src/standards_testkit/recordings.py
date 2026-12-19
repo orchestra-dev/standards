@@ -142,7 +142,9 @@ class Watch:
 
 
 def statuses_of(
-    seen: Watched, *, texts: Iterable[tuple[str, bytes]]
+    seen: Watched,
+    *,
+    texts: Iterable[tuple[str, bytes]],
 ) -> FrozenOrderedDict[str, int]:
     printed = FrozenOrderedDict.of({
         name: done.status

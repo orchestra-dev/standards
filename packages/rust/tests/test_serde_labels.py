@@ -35,6 +35,7 @@ def test_derived_wire_enum_maps_every_case_without_repeating_labels() -> None:
     )),
 )
 def test_the_rule_requires_a_closed_serde_vocabulary(
-    original: str, changed: str
+    original: str,
+    changed: str,
 ) -> None:
     assert not diagnosed(CANNON.replace(original, changed))

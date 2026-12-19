@@ -188,7 +188,11 @@ def compile_driver(context: Context, *, binary: Path) -> Verdict | None:
 
 
 def build_driver(
-    context: Context, *, source: Path, binary: Path, library: Path
+    context: Context,
+    *,
+    source: Path,
+    binary: Path,
+    library: Path,
 ) -> Finished:
     return logged(
         context,
@@ -216,7 +220,9 @@ def cargo_command(context: Context) -> FrozenList[str]:
 
 
 def metadata_command(
-    context: Context, *, options: Iterable[str]
+    context: Context,
+    *,
+    options: Iterable[str],
 ) -> FrozenList[str]:
     return FrozenList((
         *cargo_command(context),
@@ -441,7 +447,9 @@ def report(fields: ReportFields, *, project: Path) -> Report:
 
 @effect.catching(OSError)
 async def evidence_files(
-    directory: Path, *, pattern: str
+    directory: Path,
+    *,
+    pattern: str,
 ) -> OrderedSequence[Path]:
     names = await to_thread(
         glob, pattern, root_dir=directory, include_hidden=True
@@ -456,7 +464,9 @@ def evidence_text(path: Path) -> Result[str, Malformed]:
 
 @do
 def decoded_reports(
-    directory: Path, *, project: Path
+    directory: Path,
+    *,
+    project: Path,
 ) -> Steps[FrozenList[Report], Malformed]:
     paths = yield from run(
         evidence_files(directory / "evidence", pattern="*.json"), core_limit=1
@@ -494,7 +504,10 @@ def target_of(artifact: CargoArtifact, *, project: Path) -> Target:
 
 @do
 def expected_targets(
-    text: str, *, workspace: WorkspaceFields, project: Path
+    text: str,
+    *,
+    workspace: WorkspaceFields,
+    project: Path,
 ) -> Steps[FrozenList[Target], Malformed]:
     artifacts = yield from collected(map(artifact, text.splitlines()))
     return FrozenList(
@@ -582,7 +595,9 @@ def workspace_reports(
 
 @do
 def inventory_written(
-    context: Context, *, scratch: Path
+    context: Context,
+    *,
+    scratch: Path,
 ) -> Steps[None, Malformed]:
     paths = yield from run(
         evidence_files(scratch, pattern="*/evidence/*.json"), core_limit=1
@@ -600,7 +615,10 @@ def inventory_written(
 
 
 def analyse_in(
-    scratch: Path, *, context: Context, mode: AnalysisMode
+    scratch: Path,
+    *,
+    context: Context,
+    mode: AnalysisMode,
 ) -> Result[FrozenList[Report] | Verdict, Malformed]:
     binary = scratch / "standards-rust-driver"
     if failure := check_compiler(context) or compile_driver(
@@ -623,7 +641,9 @@ def analysis_directory() -> Effect[Path, Malformed, Scope]:
 
 
 def analysed(
-    context: Context, *, mode: AnalysisMode = AnalysisMode.CHECK
+    context: Context,
+    *,
+    mode: AnalysisMode = AnalysisMode.CHECK,
 ) -> Result[FrozenList[Report] | Verdict, Malformed]:
     return run(
         analysis_directory()
@@ -633,14 +653,20 @@ def analysed(
 
 
 def threaded_analysis(
-    scratch: Path, *, context: Context, mode: AnalysisMode
+    scratch: Path,
+    *,
+    context: Context,
+    mode: AnalysisMode,
 ) -> Effect[FrozenList[Report] | Verdict, Malformed]:
     return threaded(partial(analyse_in, scratch, context=context, mode=mode))
 
 
 @do
 def report_outcome(
-    context: Context, *, reports: Iterable[Report], rules: Iterable[str]
+    context: Context,
+    *,
+    reports: Iterable[Report],
+    rules: Iterable[str],
 ) -> Steps[Outcome, Malformed]:
     project = absolute(Path(), project=context.project)
     active = FrozenOrderedSet(rules)
@@ -652,7 +678,10 @@ def report_outcome(
 
 
 def reported(
-    context: Context, *, reports: Iterable[Report], rules: Iterable[str]
+    context: Context,
+    *,
+    reports: Iterable[Report],
+    rules: Iterable[str],
 ) -> Verdict:
     return ruled(
         context,
@@ -697,7 +726,9 @@ def configured_inventory(*, project: Path, output: Path) -> int:
 
 @effect.catching(OSError)
 async def inventory_paths(
-    project: Path, *, output: Path
+    project: Path,
+    *,
+    output: Path,
 ) -> Result[tuple[Path, Path], OSError]:
     root = await to_thread(project.resolve)
     logs = await to_thread(output.resolve)
@@ -711,7 +742,11 @@ async def inventory_paths(
 
 
 def run_inventory(
-    *, project: Path, output: Path, home: Path, pins: Pins
+    *,
+    project: Path,
+    output: Path,
+    home: Path,
+    pins: Pins,
 ) -> int:
     match paths := run(inventory_paths(project, output=output), core_limit=1):
         case Err(error):

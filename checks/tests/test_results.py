@@ -99,7 +99,9 @@ def test_a_judged_result_writes_its_status_and_reason_as_the_line() -> None:
     )),
 )
 def test_the_origin_is_independent_of_the_key_and_decision(
-    origin: Kind, keys: OrderedSequence[Key], key: str | None
+    origin: Kind,
+    keys: OrderedSequence[Key],
+    key: str | None,
 ) -> None:
     result = CheckResult(
         kind=origin,

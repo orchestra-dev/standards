@@ -23,7 +23,8 @@ HASHED: Final = "iterates in hash order, which changes per process; fix: use Fro
 
 
 def checked(
-    paths: Iterable[PurePosixPath], texts: OrderedMapping[str, str]
+    paths: Iterable[PurePosixPath],
+    texts: OrderedMapping[str, str],
 ) -> Outcome:
     return run(
         FrozenOrderedDict(
@@ -35,7 +36,8 @@ def checked(
 
 
 def findings(
-    source: str, exceptions: str | None = None
+    source: str,
+    exceptions: str | None = None,
 ) -> OrderedSequence[str]:
     texts = FrozenOrderedDict.of({
         "m.py": source,

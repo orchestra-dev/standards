@@ -58,7 +58,8 @@ DEFAULT_SVG: Final = web_fixture("test_glossary/inputs.html")
 
 
 def inputs(
-    markdown: str = "", svg: str = DEFAULT_SVG
+    markdown: str = "",
+    svg: str = DEFAULT_SVG,
 ) -> OrderedMapping[str, str]:
     return FrozenOrderedDict.of({
         "GLOSSARY.md": GLOSSARY,

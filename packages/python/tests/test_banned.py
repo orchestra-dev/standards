@@ -76,7 +76,8 @@ def scanned(*findings: str, exceptions: str | None = None) -> Outcome:
     )),
 )
 def test_collections_imports_name_their_replacements(
-    source: str, replacement: str
+    source: str,
+    replacement: str,
 ) -> None:
     outcome = banned_run("", (PurePosixPath("src/a.py"),), load(None), source)
     issue, summary = outcome.lines

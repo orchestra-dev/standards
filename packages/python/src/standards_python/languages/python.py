@@ -112,8 +112,10 @@ from standards_python.languages.failure_overlap_checker import analyze_overlays
 from standards_python.languages.files import (
     canonical,
     read_regular,
+    read_sources,
     regular,
     source_text,
+    write_changes,
 )
 from standards_python.languages.hermetic import (
     HYPOTHESIS,
@@ -199,6 +201,7 @@ from standards_python.rules import (
     failure_probes,
     immutability,
     module_sentinels,
+    parameters,
     policy,
     private_imports,
     purity,
@@ -456,23 +459,86 @@ def executed(context: Context, *, check: str, argv: Iterable[str]) -> int:
     return appended(context, argv=argv, log=log_of(context, name=check))
 
 
-def formatted(context: Context, *, flags: Iterable[str]) -> Verdict:
+class Formatting(Enum):
+    CHECK = auto()
+    FIX = auto()
+
+
+def parameter_sources(context: Context) -> Iterator[PurePosixPath]:
+    return (
+        entry.path
+        for entry in project_entries(context.snapshot)
+        if entry.mode.startswith("100") and PYTHON_CODE.holds(entry.path)
+    )
+
+
+def parameter_edits(
+    context: Context,
+    *,
+    mode: Formatting,
+) -> Verdict | None:
+    match run(
+        read_sources(context.project, files=parameter_sources(context)),
+        core_limit=1,
+    ):
+        case Err(error):
+            return undecoded(context, check="format", error=error)
+        case read:
+            texts = read.value
+    if mode is Formatting.CHECK:
+        if found := FrozenList(parameters.findings(texts)):
+            return told(
+                context, check="format", outcome=reported(found, status=1)
+            )
+        return None
+    changes = FrozenOrderedDict(
+        (path, patched)
+        for path, source in texts.items()
+        if (patched := parameters.corrected(source)) != source
+    )
+    if not changes:
+        return None
+    match run(
+        write_changes(context.project, originals=texts, changes=changes),
+        core_limit=1,
+    ):
+        case Err(error):
+            return undecoded(
+                context, check="format", error=Malformed(message=str(error))
+            )
+        case _:
+            return Verdict(status=Passed())
+
+
+def formatted(context: Context, *, mode: Formatting) -> Verdict:
     match config_line(context):
         case Ok(excepted):
             pass
         case failure:
             return undecoded(context, check="format", error=failure.error)
-    status = executed(
+    argv = ruff(
         context,
-        check="format",
-        argv=ruff(
-            context,
-            command="format",
-            config=excepted,
-            flags=flags,
-        ),
+        command="format",
+        config=excepted,
+        flags=("--check",) if mode is Formatting.CHECK else (),
     )
-    return exited(status, missing=NO_UVX)
+    match parameter_edits(context, mode=mode):
+        case None | Verdict(status=Passed()):
+            pass
+        case failure:
+            return failure
+    status = executed(context, check="format", argv=argv)
+    if status or mode is Formatting.CHECK:
+        return exited(status, missing=NO_UVX)
+    match parameter_edits(context, mode=mode):
+        case None:
+            return Verdict(status=Passed())
+        case Verdict(status=Passed()):
+            return exited(
+                executed(context, check="format", argv=argv), missing=NO_UVX
+            )
+        case failure:
+            return failure
 
 
 def formatted_text(
@@ -653,7 +719,10 @@ def ownership_findings(
 
 
 def lint_report(
-    context: Context, *, status: int, policy: ApiPolicy
+    context: Context,
+    *,
+    status: int,
+    policy: ApiPolicy,
 ) -> Outcome | Verdict:
     match ruff_violations(
         logged_text(context, name="ruff.json"),
@@ -706,7 +775,9 @@ def lint_judged(
 
 
 def relinted(
-    context: Context, *, sources: OrderedSequence[PurePosixPath]
+    context: Context,
+    *,
+    sources: OrderedSequence[PurePosixPath],
 ) -> Verdict:
     match lint_configs(context, sources=sources):
         case Ok(configs):
@@ -738,7 +809,9 @@ def relinted(
 
 
 def linted(
-    context: Context, *, sources: OrderedSequence[PurePosixPath]
+    context: Context,
+    *,
+    sources: OrderedSequence[PurePosixPath],
 ) -> Verdict:
     match lint_configs(context, sources=sources):
         case Ok(configs):
@@ -853,7 +926,10 @@ def type_checked(
 
 
 def type_interpreter(
-    context: Context, *, check: str, prefix: str
+    context: Context,
+    *,
+    check: str,
+    prefix: str,
 ) -> str | Verdict:
     environment = f"{prefix}environment"
     probe = into(
@@ -870,7 +946,9 @@ def type_interpreter(
 
 
 def typed(
-    context: Context, *, files: OrderedSequence[PurePosixPath]
+    context: Context,
+    *,
+    files: OrderedSequence[PurePosixPath],
 ) -> Verdict:
     match type_checked(context, check="types", prefix="", files=files):
         case Verdict() as verdict:
@@ -913,7 +991,10 @@ def mapped_report(tree: PythonTree, report: Path) -> bytes | None:
 
 
 def failed_tests(
-    context: Context, *, check: str, contents: bytes | None
+    context: Context,
+    *,
+    check: str,
+    contents: bytes | None,
 ) -> Verdict:
     if contents is None:
         return Verdict(status=Failed())
@@ -1506,7 +1587,9 @@ def mutant_inputs(context: Context) -> str | None:
 
 @do
 def reusable_generation(
-    project: Path, *, inputs: str | None
+    project: Path,
+    *,
+    inputs: str | None,
 ) -> Steps[bool, Malformed]:
     if inputs is None:
         return False
@@ -1518,7 +1601,9 @@ def reusable_generation(
 
 
 def reset_mutants(
-    project: Path, *, inputs: str | None
+    project: Path,
+    *,
+    inputs: str | None,
 ) -> Effect[None, OSError]:
     folder = project / "mutants"
     removed_folder = threaded(partial(removed, folder))
@@ -1646,7 +1731,9 @@ def score_mutants(
 
 
 def mutation(
-    context: Context, *, sources: OrderedSequence[PurePosixPath]
+    context: Context,
+    *,
+    sources: OrderedSequence[PurePosixPath],
 ) -> FrozenList[Check]:
     if not sources:
         return FrozenList()
@@ -1784,7 +1871,9 @@ def scanned(
 
 
 def rules_rewritten(
-    context: Context, *, files: OrderedSequence[PurePosixPath]
+    context: Context,
+    *,
+    files: OrderedSequence[PurePosixPath],
 ) -> Verdict:
     match pyproject_loaded(context.project):
         case Ok(project):
@@ -1804,7 +1893,8 @@ def rules_rewritten(
 
 
 def python_rule_paths(
-    *, shipped: RuleFiles
+    *,
+    shipped: RuleFiles,
 ) -> FrozenOrderedDict[str, PurePosixPath]:
     return FrozenOrderedDict.of(shipped()) | FrozenOrderedDict.of({
         ACQUIRE_IN_WITH: PurePosixPath(HOME) / "rules/direct_io.py",
@@ -1895,7 +1985,9 @@ def banned_judged(
 
 @do
 def symbol_rules_judged(
-    context: Context, *, files: Iterable[PurePosixPath]
+    context: Context,
+    *,
+    files: Iterable[PurePosixPath],
 ) -> Steps[Outcome, Malformed]:
     manifest = yield from pyproject_loaded(context.project)
     root = context.project
@@ -1966,7 +2058,9 @@ def overlaps_checked(
 
 @do
 def failure_overlap_judged(
-    context: Context, *, files: OrderedSequence[PurePosixPath]
+    context: Context,
+    *,
+    files: OrderedSequence[PurePosixPath],
 ) -> Steps[Outcome, Malformed]:
     excepted = yield from declared_exceptions(context.project)
     root = context.project.absolute()
@@ -1990,7 +2084,9 @@ def failure_overlap_judged(
 
 @do
 def bool_rules_judged(
-    context: Context, *, files: OrderedSequence[PurePosixPath]
+    context: Context,
+    *,
+    files: OrderedSequence[PurePosixPath],
 ) -> Steps[Outcome, Malformed]:
     root = context.project.absolute()
     manifest = yield from pyproject_loaded(context.project)
@@ -2027,7 +2123,9 @@ def dependency_folders(
 
 
 def named_dependent(
-    place: Path, *, folder: PurePosixPath
+    place: Path,
+    *,
+    folder: PurePosixPath,
 ) -> tuple[PurePosixPath, Path]:
     return folder, place
 
@@ -2050,7 +2148,8 @@ def dependents(
 
     @do
     def use_at(
-        dependent: PurePosixPath, place: Path
+        dependent: PurePosixPath,
+        place: Path,
     ) -> Steps[tuple[PurePosixPath, Use | None], Malformed]:
         member = members.get(place)
         declared = (
@@ -2347,12 +2446,12 @@ def checks(context: Context) -> FrozenList[Check]:
         ),
         Check(
             name="format",
-            run=Whole(run=partial(formatted, flags=("--check",))),
+            run=Whole(run=partial(formatted, mode=Formatting.CHECK)),
             checkers=checkers_of(formatted),
             units=units.FORMAT,
             tools=FrozenList(("RUFF",)),
             shipped=ruff_shipped(context),
-            fix=Whole(run=partial(formatted, flags=())),
+            fix=Whole(run=partial(formatted, mode=Formatting.FIX)),
         ),
         Check(
             name="lint",
@@ -2413,7 +2512,10 @@ def teaching(_standards: str) -> Teaching:
 
 
 def exploration(
-    context: Context, /, *, targets: OrderedSequence[str]
+    context: Context,
+    /,
+    *,
+    targets: OrderedSequence[str],
 ) -> Command:
     return Command(
         argv=FrozenList((

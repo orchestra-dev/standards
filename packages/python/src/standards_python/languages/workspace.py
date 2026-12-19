@@ -160,7 +160,9 @@ def git_pins(context: Context) -> Result[FrozenList[GitPin], Malformed]:
 
 
 def git_pins_of(
-    own: Pyproject, *, context: Context
+    own: Pyproject,
+    *,
+    context: Context,
 ) -> Result[FrozenList[GitPin], Malformed]:
     names = git_sourced(own)
     if not names:
@@ -197,7 +199,10 @@ def uv_cache(context: Context) -> str:
 
 
 def git_pyproject(
-    pin: GitPin, *, cache: str, databases: Iterable[Path]
+    pin: GitPin,
+    *,
+    cache: str,
+    databases: Iterable[Path],
 ) -> Result[Pyproject, Malformed]:
     path = git_manifest(pin)
     text = next(

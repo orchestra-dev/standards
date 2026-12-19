@@ -145,7 +145,10 @@ def declarations_in(node: AST) -> Iterator[tuple[str, str]]:
 
 
 def resolved_nodes(
-    node: AST, *, bindings: Bindings, class_outer: Bindings | None = None
+    node: AST,
+    *,
+    bindings: Bindings,
+    class_outer: Bindings | None = None,
 ) -> Iterator[tuple[AST, Bindings]]:
     yield node, bindings
     enclosing = class_outer if class_outer is not None else bindings
@@ -248,7 +251,10 @@ def displays(node: expr | None, *, kind: DisplayShape) -> Iterator[List | Dict]:
 
 
 def source_position(
-    line: int, offset: int, *, lines: OrderedSequence[bytes]
+    line: int,
+    offset: int,
+    *,
+    lines: OrderedSequence[bytes],
 ) -> tuple[int, int]:
     return line, len(next(islice(lines, line - 1, None))[:offset].decode())
 
@@ -270,7 +276,9 @@ def positions(path: PurePosixPath, *, text: str) -> OrderedSet[tuple[int, int]]:
 
 
 def reported(
-    matches: Iterable[Match], *, sources: OrderedMapping[PurePosixPath, str]
+    matches: Iterable[Match],
+    *,
+    sources: OrderedMapping[PurePosixPath, str],
 ) -> Iterator[Match]:
     candidates = FrozenList(matches)
     paths = FrozenOrderedSet(

@@ -106,7 +106,9 @@ def type_name(node: expr, *, kinds: SymbolKinds) -> str | None:
 
 
 def argument_types(
-    annotation: Subscript, *, kinds: SymbolKinds
+    annotation: Subscript,
+    *,
+    kinds: SymbolKinds,
 ) -> Iterator[expr]:
     form = type_name(annotation.value, kinds=kinds)
     if form in WRAPPERS:
@@ -221,7 +223,9 @@ def base_record(
 
 
 def functional_fields(
-    call: Call, *, form: RecordForm
+    call: Call,
+    *,
+    form: RecordForm,
 ) -> Iterator[tuple[expr, expr]]:
     match call.args:
         case [_, Dict(keys=keys, values=values)] if (

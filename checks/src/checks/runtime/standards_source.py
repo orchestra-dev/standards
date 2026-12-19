@@ -40,7 +40,9 @@ def wheel_identity(name: str) -> str:
 
 
 def distribution_identity(
-    name: str, *, revisions: OrderedMapping[str, str]
+    name: str,
+    *,
+    revisions: OrderedMapping[str, str],
 ) -> str | None:
     if revision := revisions.get(name):
         return revision

@@ -19,7 +19,9 @@ TYPE_APPLICATION_BASES: Final = FrozenOrderedSet((
 
 
 def type_application(
-    node: Subscript, *, kinds: SymbolKinds
+    node: Subscript,
+    *,
+    kinds: SymbolKinds,
 ) -> SymbolFact | None:
     base = kinds.resolve(node.value)
     if base is not None and base.kind in TYPE_APPLICATION_BASES:

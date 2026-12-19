@@ -205,7 +205,8 @@ def imports(item: SyntaxNode) -> Iterator[Import]:
 
 
 def standalone(
-    file: PurePosixPath, sources: OrderedMapping[PurePosixPath, Source]
+    file: PurePosixPath,
+    sources: OrderedMapping[PurePosixPath, Source],
 ) -> SyntaxNode | None:
     match sources.get(file):
         case Source(parse_status=ParseStatus.COMPLETE, syntax=Node() as syntax):

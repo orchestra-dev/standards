@@ -98,7 +98,9 @@ async def staged(scratch: Path, *, overlay: Overlay) -> None:
 
 
 def settings(
-    scratch: Path, *, overlay: Overlay
+    scratch: Path,
+    *,
+    overlay: Overlay,
 ) -> FrozenOrderedDict[str, json.Value]:
     project = mapped(overlay.project, repo=overlay.repo, scratch=scratch)
     config = overlay.config
@@ -157,7 +159,9 @@ def positioned(
 
 
 def reported(
-    output: str, *, paths: OrderedMapping[Path, Path]
+    output: str,
+    *,
+    paths: OrderedMapping[Path, Path],
 ) -> Result[ProbeResults, Malformed]:
     def probes(decoded: TypeReport) -> ProbeResults:
         indexed = grouped(
@@ -177,7 +181,10 @@ def reported(
 
 @catching(OSError)
 async def analyzed(
-    scratch: Path, *, overlay: Overlay, pythonpath: str
+    scratch: Path,
+    *,
+    overlay: Overlay,
+    pythonpath: str,
 ) -> Result[ProbeResults, Malformed]:
     project = mapped(overlay.project, repo=overlay.repo, scratch=scratch)
     config = project / ".standards-failure-overlap.json"

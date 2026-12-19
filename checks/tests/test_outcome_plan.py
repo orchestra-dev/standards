@@ -63,7 +63,8 @@ def check_lines(output: str) -> OrderedSequence[CheckLine]:
 
 
 def test_outcome_plan_lists_all_keys_even_without_observations(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
 ) -> None:
     project = tmp_path / "project"
     project.mkdir()
@@ -112,7 +113,9 @@ def test_outcome_plan_lists_all_keys_even_without_observations(
     )),
 )
 def test_outcome_plan_refuses_a_different_tree(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str], change: str
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    change: str,
 ) -> None:
     project = tmp_path / "project"
     project.mkdir()
@@ -148,7 +151,8 @@ def test_outcome_plan_refuses_a_different_tree(
 
 
 def test_a_part_with_an_invalid_check_blocks_the_entire_manifest(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
 ) -> None:
     project = tmp_path / "project"
     project.mkdir()
@@ -175,7 +179,8 @@ def test_a_part_with_an_invalid_check_blocks_the_entire_manifest(
 
 
 def test_a_fresh_checkout_plan_fetches_run_notes_before_outcomes_exist(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
 ) -> None:
     source = tmp_path / "source"
     source.mkdir()
@@ -234,7 +239,8 @@ def test_a_fresh_checkout_plan_fetches_run_notes_before_outcomes_exist(
 
 
 def test_an_unavailable_origin_prevents_an_outcome_plan(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
 ) -> None:
     commit = committed(
         tmp_path,
@@ -263,7 +269,8 @@ def run_mutation(_: Context) -> Verdict:
 
 
 def test_plan_covers_current_aggregate_mutation_keys(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
 ) -> None:
     project = tmp_path / "project"
     project.mkdir()
@@ -294,7 +301,8 @@ def test_plan_covers_current_aggregate_mutation_keys(
 
 
 def test_a_new_commit_keeps_unchanged_keys_and_retires_changed_or_removed_keys(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
 ) -> None:
     project = tmp_path / "project"
     project.mkdir()

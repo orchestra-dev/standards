@@ -86,7 +86,11 @@ class PushEvent:
 @final
 class Trees:
     def __init__(
-        self, head: Tree, *, base: Tree | None, prefix: PurePosixPath
+        self,
+        head: Tree,
+        *,
+        base: Tree | None,
+        prefix: PurePosixPath,
     ) -> None:
         self.head: Tree = head
         self.base: Tree | None = base
@@ -218,7 +222,11 @@ def accepted_sha(shell: Shell, *, head: Commit, repo: Repository) -> str | None:
 
 
 def revision_problem(
-    base: str, *, candidate: str, head: Commit, shell: Shell
+    base: str,
+    *,
+    candidate: str,
+    head: Commit,
+    shell: Shell,
 ) -> str:
     if candidate != str(head.id) or candidate != shell.environment.get(
         "GITHUB_SHA"
@@ -321,7 +329,10 @@ def allows(entry: ExceptionEntry, *, change: Change) -> bool:
 
 
 def changes(
-    entry: Declaration, *, trees: Trees, allowances: Iterable[ExceptionEntry]
+    entry: Declaration,
+    *,
+    trees: Trees,
+    allowances: Iterable[ExceptionEntry],
 ) -> Iterator[str]:
     before = values(trees.base, trees=trees, entry=entry)
     after = values(trees.head, trees=trees, entry=entry)
@@ -396,7 +407,10 @@ def same_file(root: Path, *, tree: Tree, path: PurePosixPath) -> bool:
 
 
 def candidate_inputs(
-    trees: Trees, *, root: Path, declarations: Iterable[Declaration]
+    trees: Trees,
+    *,
+    root: Path,
+    declarations: Iterable[Declaration],
 ) -> Iterator[str]:
     paths = FrozenOrderedSet((
         CHECKS_TOML,

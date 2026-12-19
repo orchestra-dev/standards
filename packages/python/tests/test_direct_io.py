@@ -52,7 +52,8 @@ def checked(
     )),
 )
 def test_a_database_connection_needs_a_closing_scope(
-    body: str, lines: OrderedSequence[int]
+    body: str,
+    lines: OrderedSequence[int],
 ) -> None:
     declaration = (
         "from sqlite3 import connect\n"
@@ -152,7 +153,10 @@ def test_shell_methods_use_injected_effects_after_construction() -> None:
     )),
 )
 def test_a_direct_call_requires_an_async_body(
-    imports: str, operation: str, api: str, alternative: str
+    imports: str,
+    operation: str,
+    api: str,
+    alternative: str,
 ) -> None:
     text = f"{imports}def work():\n    {operation}\n"
     sync = checked(text)

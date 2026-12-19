@@ -78,7 +78,10 @@ def depth(candidate: Candidate) -> int:
 
 
 def rewritten(
-    text: str, *, prefix: str, candidates: OrderedSequence[Candidate]
+    text: str,
+    *,
+    prefix: str,
+    candidates: OrderedSequence[Candidate],
 ) -> Iterator[tuple[str, Candidate | None]]:
     locations = grouped(candidates, by=after)
     for line, original in enumerate(text.splitlines(), start=1):
@@ -132,7 +135,9 @@ def overlays(
 
 
 def evidence(
-    probe: Probe, *, diagnostics: Iterable[ProbeDiagnostic]
+    probe: Probe,
+    *,
+    diagnostics: Iterable[ProbeDiagnostic],
 ) -> Evidence:
     code_at = FrozenOrderedDict(
         ((row.line, row.code), row.message)

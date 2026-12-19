@@ -17,7 +17,8 @@ PINNED: Final = FrozenOrderedDict(
 
 
 def lock_at(
-    declared: OrderedMapping[str, str], resolved: OrderedMapping[str, str]
+    declared: OrderedMapping[str, str],
+    resolved: OrderedMapping[str, str],
 ) -> Lock:
     return Lock(
         declared=FrozenOrderedDict(declared.items()),

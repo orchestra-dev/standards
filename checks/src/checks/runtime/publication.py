@@ -7,7 +7,10 @@ lazy from std.files import WriteMode
 
 
 def published(
-    path: Path, *, data: bytes, mode: WriteMode
+    path: Path,
+    *,
+    data: bytes,
+    mode: WriteMode,
 ) -> Effect[None, OSError]:
     made = threaded(
         partial(path.parent.mkdir, parents=True, exist_ok=True),

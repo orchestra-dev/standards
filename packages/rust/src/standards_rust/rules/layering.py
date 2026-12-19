@@ -61,7 +61,9 @@ def coreless_issues(
 
 
 def judged(
-    libraries: OrderedSequence[str], *, issues: OrderedSequence[str]
+    libraries: OrderedSequence[str],
+    *,
+    issues: OrderedSequence[str],
 ) -> Outcome:
     if issues:
         return Outcome(lines=FrozenList(issues), status=1)

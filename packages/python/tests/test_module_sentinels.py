@@ -45,7 +45,9 @@ def test_module_object_sentinel_rule_accepts_exceptions() -> None:
     )),
 )
 def test_module_object_sentinels(
-    tmp_path: Path, text: str, locations: OrderedSequence[tuple[int, int]]
+    tmp_path: Path,
+    text: str,
+    locations: OrderedSequence[tuple[int, int]],
 ) -> None:
     file = tmp_path / "app.py"
     tree = parse(text)

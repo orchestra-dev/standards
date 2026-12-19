@@ -174,7 +174,9 @@ def definition_files(
 
 
 def paths(
-    policy: Policy, *, exceptions: Exceptions
+    policy: Policy,
+    *,
+    exceptions: Exceptions,
 ) -> FrozenList[PurePosixPath]:
     shared = (
         shared_path(policy, path=PurePosixPath(path))
@@ -268,7 +270,9 @@ def found_in(issue: Issue) -> values.Finding:
 
 
 def exceptions_of(
-    texts: OrderedMapping[str, str], *, records: Records
+    texts: OrderedMapping[str, str],
+    *,
+    records: Records,
 ) -> Exceptions:
     return load(
         recorded(

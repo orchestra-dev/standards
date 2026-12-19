@@ -137,7 +137,8 @@ def recording_run(
 
 
 def recorded_coverage(
-    context: Context, candidates: Iterable[Candidate]
+    context: Context,
+    candidates: Iterable[Candidate],
 ) -> RecordedCoverage | None:
     stamp = coverage_context_stamp(context)
     payload = (

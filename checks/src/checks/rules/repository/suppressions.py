@@ -20,7 +20,9 @@ def silences(tool: str) -> str:
 
 
 def silenced_tool(
-    tools: OrderedMapping[Pattern[str], str], *, marker: str
+    tools: OrderedMapping[Pattern[str], str],
+    *,
+    marker: str,
 ) -> str:
     return next(
         tool for pattern, tool in tools.items() if pattern.search(marker)

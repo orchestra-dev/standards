@@ -64,7 +64,9 @@ class InvalidPosition:
 
 
 def sample_at(
-    capture: Capture, *, position: int
+    capture: Capture,
+    *,
+    position: int,
 ) -> Result[int, InvalidPosition]:
     samples: FrozenList[int] = capture.samples
     if position < 0 or position >= len(samples):

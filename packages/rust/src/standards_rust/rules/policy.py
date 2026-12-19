@@ -142,7 +142,9 @@ def reads_file(node: SyntaxNode, *, bindings: OrderedMapping[str, str]) -> bool:
 
 
 def matches_tree(
-    node: SyntaxNode, *, bindings: OrderedMapping[str, str]
+    node: SyntaxNode,
+    *,
+    bindings: OrderedMapping[str, str],
 ) -> bool:
     callee = function(node)
     if callee is None:

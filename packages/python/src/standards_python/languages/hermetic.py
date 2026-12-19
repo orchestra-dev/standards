@@ -241,7 +241,10 @@ def tool_pins(project: Path) -> FrozenList[PinName]:
 
 
 def link_programs(
-    tree: PythonTree, folder: Path, *, programs: Iterable[str]
+    tree: PythonTree,
+    folder: Path,
+    *,
+    programs: Iterable[str],
 ) -> Verdict | None:
     context = tree.context
     for name in programs:

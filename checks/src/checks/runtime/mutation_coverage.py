@@ -164,7 +164,9 @@ def effective_ranking(
 
 
 def ranked_tests(
-    nodes: Iterable[str], *, ranking: OrderedMapping[str, int]
+    nodes: Iterable[str],
+    *,
+    ranking: OrderedMapping[str, int],
 ) -> Iterator[TestPriority]:
     yield from ((node, test_rank(node, ranking=ranking)) for node in nodes)
 

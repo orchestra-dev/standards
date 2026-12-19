@@ -229,7 +229,10 @@ class RecordDefinitions:
     decorators: OrderedSet[str]
 
     def names_of_decorators(
-        self, node: ClassDef, *, owner: SymbolFact
+        self,
+        node: ClassDef,
+        *,
+        owner: SymbolFact,
     ) -> Iterator[str]:
         return (
             qualified(
@@ -255,7 +258,10 @@ class RecordDefinitions:
         return self.kinds.resolve(node, module=scope.owner.module)
 
     def inherits_value_base(
-        self, fact: SymbolFact | None, *, seen: OrderedSet[SymbolFact]
+        self,
+        fact: SymbolFact | None,
+        *,
+        seen: OrderedSet[SymbolFact],
     ) -> bool:
         if (
             (known := qualified(fact) in VALUE_BASES)
@@ -277,7 +283,10 @@ class RecordDefinitions:
         )
 
     def assignment_target(
-        self, definition: Defined, *, fact: SymbolFact
+        self,
+        definition: Defined,
+        *,
+        fact: SymbolFact,
     ) -> expr | None:
         match definition.value, fact:
             case (Name() | Attribute() | Subscript() | BinOp()) as target, _:
@@ -319,7 +328,11 @@ class Records:
     definitions: RecordDefinitions
 
     def invalid_class(
-        self, node: ClassDef, *, scope: Scope, shown: expr
+        self,
+        node: ClassDef,
+        *,
+        scope: Scope,
+        shown: expr,
     ) -> str | None:
         if self.definitions.decorated(node, owner=scope.owner):
             return next(
@@ -414,7 +427,10 @@ class Records:
                 return unparse(shown)
 
     def invalid_parameter(
-        self, fact: SymbolFact, *, scope: Scope
+        self,
+        fact: SymbolFact,
+        *,
+        scope: Scope,
     ) -> str | None:
         name = qualified(fact)
         if name in scope.arguments:
@@ -474,7 +490,11 @@ class Records:
         )
 
     def invalid_name(
-        self, node: expr, *, scope: Scope, site: AnnotationSite
+        self,
+        node: expr,
+        *,
+        scope: Scope,
+        site: AnnotationSite,
     ) -> str | None:
         fact = self.definitions.resolve(node, scope=scope)
         if site is AnnotationSite.FIELD and typing_form(fact) == "ClassVar":
@@ -484,7 +504,10 @@ class Records:
         return self.invalid_reference(fact, scope=scope, shown=node, site=site)
 
     def first_invalid(
-        self, nodes: Iterable[expr], *, scope: Scope
+        self,
+        nodes: Iterable[expr],
+        *,
+        scope: Scope,
     ) -> str | None:
         return next(
             (
@@ -502,7 +525,11 @@ class Records:
         )
 
     def invalid_application(
-        self, node: Subscript, *, scope: Scope, site: AnnotationSite
+        self,
+        node: Subscript,
+        *,
+        scope: Scope,
+        site: AnnotationSite,
     ) -> str | None:
         fact = self.definitions.resolve(node.value, scope=scope)
         form = typing_form(fact)
@@ -562,7 +589,10 @@ class Records:
                 return unparse(node)
 
     def invalid_fields(
-        self, node: ClassDef, *, scope: Scope
+        self,
+        node: ClassDef,
+        *,
+        scope: Scope,
     ) -> Iterator[InvalidField]:
         all_fields = FrozenList(
             declared

@@ -260,7 +260,9 @@ def count_problem(catalog: Catalog, *, entry: ExceptionEntry) -> str:
 
 
 def manifest_problem(
-    entry: ExceptionEntry, *, matched: OrderedSequence[str]
+    entry: ExceptionEntry,
+    *,
+    matched: OrderedSequence[str],
 ) -> str:
     if not (entry.binaries or entry.dependencies):
         return ""

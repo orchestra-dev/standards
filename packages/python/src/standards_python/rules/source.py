@@ -89,7 +89,10 @@ def describe(path: PurePosixPath, *, finding: Finding) -> str:
 
 
 def excepted(
-    path: PurePosixPath, *, finding: Finding, exceptions: Exceptions
+    path: PurePosixPath,
+    *,
+    finding: Finding,
+    exceptions: Exceptions,
 ) -> bool:
     return exceptions.covers(finding.key(), path=path, item=finding.item)
 

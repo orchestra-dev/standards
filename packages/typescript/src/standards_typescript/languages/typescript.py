@@ -1272,7 +1272,9 @@ def stryker_templates() -> StrykerTemplates:
 
 
 def resolved(
-    oxlint: OxlintRun, *, paths: OrderedSequence[PurePosixPath]
+    oxlint: OxlintRun,
+    *,
+    paths: OrderedSequence[PurePosixPath],
 ) -> Verdict:
     context = oxlint.context
     logs = context.logs
@@ -1687,7 +1689,9 @@ def listed_paths(text: str) -> OrderedSet[PurePosixPath]:
 
 @std.result.do
 def audit_of(
-    root: Path, *, paths: tuple[Path, Path]
+    root: Path,
+    *,
+    paths: tuple[Path, Path],
 ) -> Generator[Err[Malformed, object], None, Audit]:
     report, scope = paths
     text = yield from read_or_empty(root, path=report)
@@ -2171,7 +2175,9 @@ def fast_check_manifests(context: Context) -> Iterator[PurePosixPath]:
 
 
 def fast_check_setups(
-    context: Context, *, participants: Iterable[PurePosixPath]
+    context: Context,
+    *,
+    participants: Iterable[PurePosixPath],
 ) -> Iterator[str]:
     project: Path = context.project
     standard: Path = standard_folder(context)
@@ -2254,7 +2260,10 @@ def vitested(context: Context, *, check: str) -> Verdict:
 
 
 def exploration(
-    context: Context, /, *, targets: OrderedSequence[str]
+    context: Context,
+    /,
+    *,
+    targets: OrderedSequence[str],
 ) -> Command | None:
     if not (context.project / VITEST).exists():
         return None
@@ -2351,7 +2360,10 @@ def project_stryker(context: Context) -> PurePath:
 
 @std.result.do
 def stryker_setup(
-    context: Context, *, layers: Path, definitions: OrderedSequence[Definition]
+    context: Context,
+    *,
+    layers: Path,
+    definitions: OrderedSequence[Definition],
 ) -> Generator[Err[Malformed, object], None, StrykerSetup]:
     def unreadable(error: OSError) -> Malformed:
         return Malformed(message=str(error))
@@ -2461,7 +2473,9 @@ def stryker_mutants(
 
 
 def mutated(
-    context: Context, *, definitions: OrderedSequence[Definition]
+    context: Context,
+    *,
+    definitions: OrderedSequence[Definition],
 ) -> Effect[Verdict]:
     return threaded(
         partial(mutation_run, context, definitions=definitions)

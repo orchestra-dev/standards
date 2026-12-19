@@ -43,7 +43,9 @@ PREFIX: Final = (
     )),
 )
 def test_diagnoses_the_outer_conversion(
-    tmp_path: Path, source: str, locations: OrderedSequence[str]
+    tmp_path: Path,
+    source: str,
+    locations: OrderedSequence[str],
 ) -> None:
     outcome = run(
         tmp_path,

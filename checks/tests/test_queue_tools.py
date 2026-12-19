@@ -50,7 +50,8 @@ def test_the_queue_reads_versions_and_install_templates_from_the_pins() -> None:
     )),
 )
 def test_the_queue_rejects_unrecognised_install_commands(
-    pin: PinName, install: str
+    pin: PinName,
+    install: str,
 ) -> None:
     pins = replace(
         PINS, installs=PINS.installs | FrozenOrderedDict.of({pin: install})

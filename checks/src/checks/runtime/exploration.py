@@ -14,7 +14,11 @@ USAGE: Final = 2
 
 
 def launched(
-    command: Command, *, context: Context, log: Path, seconds: int
+    command: Command,
+    *,
+    context: Context,
+    log: Path,
+    seconds: int,
 ) -> Finished:
     with bounded(seconds):
         return context.tools.run(

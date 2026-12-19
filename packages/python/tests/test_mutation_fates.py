@@ -64,7 +64,9 @@ def definition() -> Definition:
     )),
 )
 def test_mutation_work_rejects_invalid_utf8_artifacts(
-    tmp_path: Path, *, path: PurePosixPath
+    tmp_path: Path,
+    *,
+    path: PurePosixPath,
 ) -> None:
     artifact = tmp_path / path
     artifact.parent.mkdir(parents=True)

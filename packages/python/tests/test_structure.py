@@ -20,7 +20,8 @@ TARGET: Final = "def g(x):\n    return x + 1\n\n"
 
 
 def checked(
-    paths: Iterable[PurePosixPath], texts: OrderedMapping[str, str]
+    paths: Iterable[PurePosixPath],
+    texts: OrderedMapping[str, str],
 ) -> Outcome:
     return run(
         FrozenOrderedDict(
