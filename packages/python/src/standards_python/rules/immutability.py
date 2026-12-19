@@ -42,6 +42,10 @@ lazy from checks.base.exceptions import Exceptions
 lazy from checks.base.values import Outcome
 lazy from librarian.core.symbol_kinds import SymbolKinds
 
+from standards_python.rules.checked_positions import (
+    checked_reads,
+    singleton_unpacks,
+)
 from standards_python.rules.data_index import subscriptions
 from standards_python.rules.source import (
     Finding,
@@ -64,6 +68,10 @@ UNORDERED_ANNOTATION: Final = Rule(
 UNNAMED_COLLECTION: Final = Rule(
     code="IMM006",
     advice="has a name in std.collections",
+)
+SINGLETON_UNPACK: Final = (
+    "one-position slice unpacked into one name; fix: use a checked position"
+    " read on the frozen sequence and handle the invalid position explicitly"
 )
 RAW_ELEMENT_ACCESS: Final = Rule(
     code="IMM007",
@@ -95,7 +103,10 @@ GUIDANCE: Final = FrozenOrderedDict.of({
     RuleId(RAW_ELEMENT_ACCESS.code): Guided(
         note=(
             "reach a value through a named field, a mapping lookup, iteration"
-            " or unpacking"
+            " or unpacking. For a position in a frozen sequence, use local"
+            " names and check `position < 0 or position >= len(items)`. Return"
+            " the invalid-position error in the guard, then read"
+            " `items[position]` in the next statement"
         ),
         topic=Topic.COLLECTIONS,
     ),
@@ -309,6 +320,7 @@ def raw_element_accesses(
         if isinstance(owner, ClassDef)
         for lookup in own_lookups(owner)
     )
+    checked = checked_reads(tree, kinds=kinds)
     yield from (
         Finding(
             item=UNNAMED,
@@ -322,6 +334,17 @@ def raw_element_accesses(
             annotations=FrozenList(every_annotation(tree)),
             kinds=kinds,
         )
+        if node not in own and node not in checked
+    )
+    yield from (
+        Finding(
+            item=UNNAMED,
+            line=node.lineno,
+            column=node.col_offset,
+            code=rule.code,
+            message=SINGLETON_UNPACK,
+        )
+        for node in singleton_unpacks(tree)
         if node not in own
     )
 
