@@ -82,6 +82,7 @@ FILTERS: Final = FrozenList((
     str(Path(__file__).parent.parent / "rules" / "mutant_filters.py"),
 ))
 KILLERS_DIR: Final = "CHECKS_MUTMUT_KILLERS"
+MUTATION_WORKSPACE: Final = "CHECKS_MUTMUT_WORKSPACE"
 MUTMUT_VERSION: Final = PurePosixPath("mutants/checks-mutmut-version")
 REPORT_CACHE_SIZE: Final = 16
 
@@ -111,9 +112,9 @@ def execution_settings(snapshot: Snapshot) -> Iterator[tuple[str, str]]:
 
 @do
 def execution_stamp(
-    context: Context, *, excluded: Iterable[str]
+    context: Context, *, artifacts: Path, excluded: Iterable[str]
 ) -> Steps[str, Malformed]:
-    version = yield from readable(context.project, path=MUTMUT_VERSION)
+    version = yield from readable(artifacts, path=MUTMUT_VERSION)
     settings = (
         execution_settings(taken.value)
         if isinstance(taken := context.snapshot, Ok)
@@ -126,7 +127,7 @@ def execution_stamp(
     )
     return content_digest(
         dumps((
-            "mutation-fates-1",
+            "mutation-fates-2",
             version,
             (*settings,),
             (*excluded,),

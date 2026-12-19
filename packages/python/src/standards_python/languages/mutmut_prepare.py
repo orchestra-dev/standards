@@ -1,3 +1,4 @@
+from os import environ
 from pathlib import Path
 from sys import argv
 from typing import TYPE_CHECKING
@@ -13,5 +14,6 @@ if __name__ == "__main__":
     mutmut_runner.generated(
         jobs=int(jobs),
         excluded=excluded,
-        marker=Path("mutants/checks-mutmut-version"),
+        marker=Path(environ.get("CHECKS_MUTMUT_WORKSPACE", "mutants"))
+        / "checks-mutmut-version",
     )

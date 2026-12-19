@@ -1064,7 +1064,16 @@ def batch_checked(
     batching: Batching,
 ) -> State:
     check, jobs = batching.check, batching.jobs
-    context = replace(state.project.context, jobs=jobs)
+    context = replace(
+        state.project.context,
+        jobs=jobs,
+        open_tree=state.library.keys.tree_run
+        if state.library is not None
+        else None,
+        test_environment=declared_test_environment(session.run)
+        if check.name in {"test", MUTATION}
+        else FrozenOrderedDict(),
+    )
     chosen = chosen_of(check, state=state, scopes=scopes)
     budget = budget_for(
         session, state=state, check=check, chosen=chosen, jobs=jobs
@@ -1129,6 +1138,23 @@ def batch_checked(
         else state
     )
     return concluded(session, state=tracked, reached=reached, ran=ran)
+
+
+def declared_test_environment(run: Run) -> FrozenOrderedDict[str, str]:
+    environment = run.environment
+    fixtures = (*run.test_file_variables, *run.test_trees)
+    return FrozenOrderedDict((
+        *(
+            (name, environment[name])
+            for name in run.test_env
+            if name in environment
+        ),
+        *(
+            (name, str(run.project / environment[name]))
+            for name in fixtures
+            if name in environment
+        ),
+    ))
 
 
 def mutation_timed(
