@@ -10,6 +10,9 @@ Install [uv](https://docs.astral.sh/uv/) and declare your project's parts in `ch
 [dependency-groups]
 dev = ["checks", "standards-python"]
 
+[tool.uv]
+override-dependencies = ["std[shell]"]
+
 [tool.uv.sources]
 checks = { git = "https://github.com/orchestra-dev/standards.git", rev = "STANDARDS_REV", subdirectory = "checks" }
 standards-python = { git = "https://github.com/orchestra-dev/standards.git", rev = "STANDARDS_REV", subdirectory = "packages/python" }
@@ -17,7 +20,7 @@ librarian = { git = "https://github.com/orchestra-dev/librarian.git", rev = "LIB
 std = { git = "https://github.com/orchestra-dev/std.git", rev = "STD_REV" }
 ```
 
-Use the librarian and std revisions from the selected Standards commit's root `pyproject.toml`. For Rust or TypeScript, add `standards-rust` from `packages/rust` or `standards-typescript` from `packages/typescript` with the same Git URL and revision. Run `uv lock` and commit `uv.lock` with your configuration. TypeScript checks install their shared npm tools from the package's shipped lockfile.
+Use the librarian and std revisions from the selected Standards commit's root `pyproject.toml`. The uv override keeps the whole environment on the selected std revision. For Rust or TypeScript, add `standards-rust` from `packages/rust` or `standards-typescript` from `packages/typescript` with the same Git URL and revision. Run `uv lock` and commit `uv.lock` with your configuration. TypeScript checks install their shared npm tools from the package's shipped lockfile.
 
 ## Running
 
