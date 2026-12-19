@@ -2,7 +2,7 @@ from pathlib import Path
 from typing import Final
 
 import pytest
-from checks.base.values import Failed, Passed, Verdict
+from checks.base.values import Failed, Passed, Reason, Verdict
 from checks.plan.declaration import Finished, Invocation
 from checks.runtime.process import SUBPROCESSES
 from standards_testkit import shells
@@ -12,6 +12,7 @@ from std.collections import FrozenList, OrderedSequence
 
 from standards_rust.languages.resolved import checked
 from standards_rust.languages.resolved_inputs import digest
+from standards_rust.languages.resolved_rules import incomplete
 from tests.judges import host_capabilities
 
 MANIFEST: Final = (
@@ -238,6 +239,41 @@ def test_rules_admits_the_resolved_macro_and_rejects_only_the_drop_function(
     assert relevant == (("drop-fn", 3),)
 
 
+def test_syntax_findings_keep_the_reason_compiler_analysis_failed(
+    tmp_path: Path,
+) -> None:
+    project = repository(tmp_path)
+    crate(
+        project,
+        source="pub fn predicate(value: u32) -> bool { value > missing() }\n",
+    )
+    verdict = shells.checked(
+        "rust", check="rules", given=real(project, tools=SUBPROCESSES)
+    )
+    assert ("predicate-name", 1) in sites(verdict)
+    assert isinstance(verdict.status, Failed)
+    assert verdict.status.reason is not None
+    assert (
+        "Cargo could not complete resolved analysis"
+        in verdict.status.reason.text
+    )
+
+
+def test_both_tools_keep_their_failure_and_remedy() -> None:
+    syntax = Reason(text="scan failed", fix="repair the scan")
+    compiler = Reason(text="compiler missing", fix="install the compiler")
+    verdict = incomplete(
+        Verdict(status=Failed(reason=syntax)),
+        evidence=Verdict(status=Failed(reason=compiler)),
+    )
+    assert verdict.status == Failed(
+        reason=Reason(
+            text="compiler missing\nscan failed",
+            fix="install the compiler\nrepair the scan",
+        )
+    )
+
+
 def test_the_evidence_key_changes_if_a_path_dependency_changes(
     tmp_path: Path,
 ) -> None:
@@ -327,6 +363,42 @@ pub fn discarded(flag: bool) -> Unrelated {
     verdict = checked(real(tmp_path, tools=SUBPROCESSES))
     assert sites(verdict) == (("numeric-choice", 9),)
     assert any("`bytes`" in finding.message for finding in verdict.findings)
+
+
+def test_only_a_proven_vector_write_forwards_the_numeric_field(
+    tmp_path: Path,
+) -> None:
+    crate(
+        tmp_path,
+        source="""\
+pub struct Reading { pub field: String, pub value: i64 }
+fn observation(out: &mut Vec<Reading>, field: String, value: impl Into<i64>) {
+    out.push(Reading { field, value: value.into() });
+}
+fn recorded(out: &mut Vec<Reading>, value: i64) {
+    Vec::push(out, Reading { field: String::new(), value })
+}
+pub struct Sink;
+impl Sink { fn push(&mut self, _: Reading) {} }
+fn ignored(out: &mut Sink, value: i64) {
+    out.push(Reading { field: String::new(), value });
+}
+pub fn project(out: &mut Vec<Reading>, enabled: bool, events: &[u8]) {
+    observation(out, String::from("mix.echo_enabled"), u8::from(enabled));
+    let aliased = if enabled { 0 } else { 1 };
+    recorded(out, aliased);
+    observation(out, String::from("events"), events.len() as i64);
+    observation(out, String::from("mask"), u8::from(enabled) << 2);
+    ignored(&mut Sink, i64::from(enabled));
+}
+""",
+    )
+    verdict = checked(real(tmp_path, tools=SUBPROCESSES))
+    assert sites(verdict) == (("numeric-choice", 14), ("numeric-choice", 16))
+    audio, stored = verdict.findings
+    assert "`mix.echo_enabled`" in audio.message
+    assert "`value`" in audio.message
+    assert "`value`" in stored.message
 
 
 def test_an_external_operation_names_the_destination_at_the_write(

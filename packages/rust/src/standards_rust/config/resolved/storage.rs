@@ -77,7 +77,7 @@ fn empty_collection<'tcx>(body: &Body<'_, 'tcx>, local: &LetStmt<'tcx>) -> bool 
                     sym::HashSet,
                 ]
                 .into_iter()
-                .any(|family| body.inherent(&call, family, sym::new))
+                .any(|family| call.inherent(body.analysis.tcx, family, sym::new))
         })
     })
 }
@@ -160,7 +160,7 @@ fn collection_write<'tcx>(body: &mut Body<'_, 'tcx>, expr: &'tcx Expr<'tcx>) {
     ];
     if pushes
         .into_iter()
-        .any(|(family, name)| body.inherent(&call, family, name))
+        .any(|(family, name)| call.inherent(body.analysis.tcx, family, name))
     {
         stored(body, receiver, expr.span, "this collection write");
     }

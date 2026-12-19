@@ -24,9 +24,6 @@ PROPTEST_GATE: Final = FrozenOrderedDict.of({
     PROPTEST_ALGORITHM: "cc",
     PROPTEST_PERSISTENCE: "1",
 })
-PROPTEST_MUTATION: Final = PROPTEST_GATE | FrozenOrderedDict.of({
-    PROPTEST: "32"
-})
 PROPTEST_EXPLORE: Final = PROPTEST_GATE | FrozenOrderedDict.of({
     PROPTEST: "100000",
 })
