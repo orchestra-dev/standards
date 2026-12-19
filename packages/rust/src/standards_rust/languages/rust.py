@@ -147,7 +147,6 @@ from standards_rust.rules.cargo_commands import (
     NEXTEST,
     PROPTEST_EXPLORE,
     PROPTEST_GATE,
-    PROPTEST_MUTATION,
     PROPTEST_SEED,
     SourceLocation,
     install_fix,
@@ -1511,7 +1510,7 @@ def mutants_run(
 ) -> Verdict:
     log = log_of(context, name="mutation")
     output = Path(mkdtemp(prefix="mutation.", dir=context.logs))
-    environ = environment(context, extra=PROPTEST_MUTATION)
+    environ = environment(context, extra=PROPTEST_GATE)
     status = appended(
         context,
         argv=(
