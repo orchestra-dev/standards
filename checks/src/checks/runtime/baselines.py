@@ -1,15 +1,19 @@
 from itertools import pairwise
 from pathlib import Path, PurePosixPath
 from re import fullmatch
+from stat import S_ISREG
 from typing import Final, NewType, TypedDict, assert_never, final
 lazy from collections.abc import Iterable, Iterator
 
 from pygit2 import Blob, Commit, GitError, Oid, Tree
-from pygit2.enums import FileMode, ObjectType
+from pygit2.enums import FileMode
 from std.codec import as_type, json, toml
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.effect import threaded
+from std.files import FileKind, file_kind, read_bytes
 from std.record import error, record
-from std.result import Err, Ok, Result, catching
+from std.result import Err, Ok, Result, catching, raised
+from std.runtime import run
 lazy from std.schema import Malformed
 
 from checks.base.exceptions import BASELINE, EXCEPTIONS, load
@@ -103,7 +107,7 @@ def parsed[T](result: Result[T, Malformed], *, source: str) -> T:
 
 @catching(KeyError)
 def at_path(tree: Tree, *, path: PurePosixPath) -> Blob | Tree | Commit:
-    return tree[path.as_posix()]
+    return tree / path.as_posix()
 
 
 def file(tree: Tree | None, *, path: PurePosixPath) -> Blob | None:
@@ -133,7 +137,7 @@ def selection_problem(fields: Fields) -> str:
         not fields.select
         or not all(fields.select)
         or fields.select.count("*") > 1
-        or fields.select[-1] == "*"
+        or next(reversed(fields.select), None) == "*"
     ):
         return f"invalid baseline selector {fields.select}; fix: give the TOML key segments, with at most one wildcard for rows"
     if fields.identity and "*" not in fields.select:
@@ -165,11 +169,10 @@ def declarations(text: str | None) -> FrozenOrderedSet[Declaration]:
         as_type[toml.Text[BaselineDocument]](text), source=str(CHECKS_TOML)
     )
     entries = FrozenList(map(declaration, decoded.get("baseline", ())))
-    if any(
-        (entry.path, entry.select) == (prior.path, prior.select)
-        for index, entry in enumerate(entries)
-        for prior in entries[:index]
-    ):
+    selectors = FrozenOrderedSet(
+        (entry.path, entry.select) for entry in entries
+    )
+    if len(selectors) != len(entries):
         raise BaselineError(
             message=f"{CHECKS_TOML}: repeated baseline selector; fix: declare each file and selector once"
         )
@@ -196,7 +199,8 @@ def accepted_sha(shell: Shell, *, head: Commit, repo: Repository) -> str | None:
         raise BaselineError(
             message="missing GITHUB_EVENT_PATH; fix: verify in the GitHub Actions checkout"
         )
-    payload = Path(event_path).read_text(encoding="utf-8")
+    raw = raised(run(read_bytes(Path(event_path)), core_limit=1))
+    payload = raw.decode()
     event_data = json.decode(payload)
     if event == "merge_group":
         group = parsed(
@@ -228,15 +232,27 @@ def revision_problem(
     return ""
 
 
+@catching(GitError, KeyError, ValueError)
+def base_commit(repo: Repository, *, sha: str) -> Commit | None:
+    match repo.get(Oid(hex=sha)):
+        case None:
+            return None
+        case found:
+            pass
+    commit = found.peel(Commit)
+    return commit if commit.id == found.id else None
+
+
 def base_tree(repo: Repository, *, sha: str | None) -> Tree | None:
     if sha is None:
         return None
-    found = repo.get(Oid(hex=sha))
-    if found is None or found.type != ObjectType.COMMIT:
-        raise BaselineError(
-            message=f"accepted base {sha} is unavailable; fix: fetch the accepted base commit before verifying"
-        )
-    return found.peel(Commit).tree
+    match base_commit(repo, sha=sha):
+        case Ok(Commit() as commit):
+            return commit.tree
+        case _:
+            raise BaselineError(
+                message=f"accepted base {sha} is unavailable; fix: fetch the accepted base commit before verifying"
+            )
 
 
 def values(tree: Tree | None, *, trees: Trees, entry: Declaration) -> Values:
@@ -361,12 +377,22 @@ def compared(trees: Trees, *, root: Path) -> Iterator[str]:
 def same_file(root: Path, *, tree: Tree, path: PurePosixPath) -> bool:
     candidate = file(tree, path=path)
     current = root / path
-    if candidate is None:
-        return not current.exists() and not current.is_symlink()
-    return (
-        current.is_file(follow_symlinks=False)
-        and current.read_bytes() == candidate.data
-    )
+    match result := run(
+        threaded(current.lstat, catching=OSError), core_limit=1
+    ):
+        case Err(FileNotFoundError() | NotADirectoryError()):
+            return candidate is None
+        case Ok(info):
+            return (
+                candidate is not None
+                and S_ISREG(info.st_mode)
+                and raised(run(read_bytes(current), core_limit=1))
+                == candidate.data
+            )
+        case Err(problem):
+            raise problem
+        case _:
+            assert_never(result)
 
 
 def candidate_inputs(
@@ -386,7 +412,20 @@ def candidate_inputs(
 
 def uncommitted_declarations(folder: Path) -> FrozenList[str]:
     config = folder / CHECKS_TOML
-    if config.is_file() and declarations(config.read_text(encoding="utf-8")):
+    match result := run(file_kind(config), core_limit=1):
+        case Ok(FileKind.REGULAR):
+            contents = raised(run(read_bytes(config), core_limit=1))
+            return uncommitted_problem(contents.decode())
+        case Err(FileNotFoundError() | NotADirectoryError()) | Ok():
+            return FrozenList()
+        case Err(problem):
+            raise problem
+        case _:
+            assert_never(result)
+
+
+def uncommitted_problem(text: str) -> FrozenList[str]:
+    if declarations(text):
         return FrozenList((
             "checks.toml: baseline comparison needs a committed candidate; fix: commit the baseline declarations and values",
         ))

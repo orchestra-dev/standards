@@ -1,19 +1,29 @@
-import sys
 from pathlib import Path, PurePosixPath
-from typing import Final, TypedDict
+from sys import executable, path, stderr, stdout
+from typing import Final, TypedDict, assert_never
 lazy from collections.abc import Iterator
 
 from grimp import ImportGraph, build_graph
+from grimp.exceptions import GrimpException
 from std.codec import as_type, toml
-from std.collections import FrozenList, FrozenOrderedSet
-from std.result import Err, Ok, Result, Steps, do
+from std.collections import FrozenList, FrozenOrderedSet, OrderedSet
+from std.files import FileKind, file_kind
+from std.result import Err, Ok, Result, Steps, catching, do
+from std.runtime import run
 from std.schema import Malformed
 
 from checks.languages.judging import readable
-from checks.runtime.process import run
+from checks.runtime import process
 
 TIERS: Final = FrozenList(("interfaces", "application", "infrastructure"))
 PROJECT: Final = PurePosixPath("pyproject.toml")
+SCAN: Final = """\
+from sys import argv
+from checks.languages.architecture import main
+
+_, source, package = argv
+raise SystemExit(main(source, package=package))
+"""
 
 
 def within(module: str, prefix: str) -> bool:
@@ -35,9 +45,7 @@ def tier(module: str, *, package: str) -> str | None:
     )
 
 
-def declarations(
-    modules: FrozenOrderedSet[str], *, package: str
-) -> Iterator[str]:
+def declarations(modules: OrderedSet[str], *, package: str) -> Iterator[str]:
     yield from (
         f'  {node(module)}["{module}"]'
         for module in modules
@@ -49,10 +57,11 @@ def declarations(
             for module in modules
             if tier(module, package=package) == name
         )
-        if members:
-            yield f"  subgraph {name}"
-            yield from (f'    {node(module)}["{module}"]' for module in members)
-            yield "  end"
+        if not members:
+            continue
+        yield f"  subgraph {name}"
+        yield from (f'    {node(module)}["{module}"]' for module in members)
+        yield "  end"
 
 
 def edges(graph: ImportGraph, *, core: str) -> Iterator[str]:
@@ -110,7 +119,8 @@ def source_root(folder: Path, *, package: str) -> Path | None:
         (
             candidate
             for candidate in (folder / "src", folder)
-            if (candidate / package / "__init__.py").is_file()
+            if run(file_kind(candidate / package / "__init__.py"), core_limit=1)
+            == Ok(FileKind.REGULAR)
         ),
         None,
     )
@@ -134,18 +144,14 @@ def render(folder: Path, *, package: str | None) -> Result[str, Malformed]:
         return Err(
             failure("architecture requires [tool.importlinter] root_package")
         )
-    if (source := source_root(folder, package=package)) is None:
-        return Err(
-            failure(f"architecture cannot find source package {package}")
-        )
-    result = run(
-        sys.executable,
-        "-I",
-        "-m",
-        "checks.languages.architecture",
-        str(source),
-        package,
-    )
+    match source_root(folder, package=package):
+        case None:
+            return Err(
+                failure(f"architecture cannot find source package {package}")
+            )
+        case source:
+            pass
+    result = process.run(executable, "-I", "-c", SCAN, str(source), package)
     if result.returncode:
         return Err(
             failure(
@@ -155,11 +161,19 @@ def render(folder: Path, *, package: str | None) -> Result[str, Malformed]:
     return Ok(result.stdout)
 
 
-def main(source: str, *, package: str) -> None:
-    sys.path.insert(0, source)
-    graph = build_graph(package, cache_dir=None)
-    _ = sys.stdout.write(mermaid(graph, package=package))
+@catching(GrimpException)
+def scan(package: str) -> ImportGraph:
+    return build_graph(package, cache_dir=None)
 
 
-if __name__ == "__main__":
-    main(sys.argv[1], package=sys.argv[2])
+def main(source: str, *, package: str) -> int:
+    path.insert(0, source)
+    match result := scan(package):
+        case Ok(graph):
+            _ = stdout.write(mermaid(graph, package=package))
+            return 0
+        case Err(problem):
+            _ = stderr.write(f"{problem}\n")
+            return 1
+        case _:
+            assert_never(result)

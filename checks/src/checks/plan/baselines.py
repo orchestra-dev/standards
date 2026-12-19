@@ -1,10 +1,10 @@
-from collections.abc import Mapping, Sequence
 from enum import StrEnum, auto
-from typing import final
+from itertools import islice
+from typing import TypeIs, final
 lazy from collections.abc import Iterable, Iterator
 lazy from pathlib import PurePosixPath
 
-from std.collections import FrozenList, FrozenOrderedDict
+from std.collections import FrozenList, FrozenOrderedDict, OrderedMapping
 from std.record import record
 from std.result import Err, Ok, Result, Steps, collected, do
 from std.schema import Malformed
@@ -45,11 +45,23 @@ def invalid_selection(key: Key, *, expects: str) -> Malformed:
     return Malformed(message=f"`{key_name(key)}` must hold {expects}")
 
 
+def is_table(value: toml.Value) -> TypeIs[toml.Table]:
+    match value:
+        case {}:
+            return True
+        case _:
+            return False
+
+
 def identified(
     value: toml.Value, *, identity: str, key: Key
 ) -> Result[tuple[str, toml.Value], Malformed]:
     match value:
-        case Mapping() if isinstance(name := value.get(identity), str) and name:
+        case _ if (
+            is_table(value)
+            and isinstance(name := value.get(identity), str)
+            and name
+        ):
             return Ok((name, value))
         case _:
             return Err(
@@ -61,8 +73,8 @@ def identified(
 
 @do
 def array_rows(
-    values: Sequence[toml.Value], *, identity: str, key: Key
-) -> Steps[Mapping[str, toml.Value], Malformed]:
+    values: Iterable[toml.Value], *, identity: str, key: Key
+) -> Steps[OrderedMapping[str, toml.Value], Malformed]:
     entries = yield from collected(
         identified(value, identity=identity, key=key) for value in values
     )
@@ -78,12 +90,12 @@ def array_rows(
 
 def row_children(
     value: toml.Value, *, identity: str, key: Key
-) -> Result[Mapping[str, toml.Value], Malformed]:
+) -> Result[OrderedMapping[str, toml.Value], Malformed]:
     match value:
-        case Mapping() if not identity:
-            return Ok(value)
-        case Sequence() if identity and not isinstance(value, str):
-            return array_rows(value, identity=identity, key=key)
+        case _ if not identity and is_table(value):
+            return Ok(FrozenOrderedDict.of(value))
+        case [*rows] if identity:
+            return array_rows(rows, identity=identity, key=key)
         case _:
             expects = "an array of tables" if identity else "a table"
             return Err(invalid_selection(key, expects=expects))
@@ -109,7 +121,7 @@ def at(
     if len(key) == len(declaration.select):
         found = yield from integer(value, key=key)
         return found
-    segment = declaration.select[len(key)]
+    segment = next(islice(declaration.select, len(key), None))
     if segment == "*":
         rows = yield from row_children(
             value, identity=declaration.identity, key=key
@@ -122,9 +134,9 @@ def at(
             pair for values in selected for pair in values.items()
         )
     match value:
-        case Mapping() if segment in value:
+        case _ if is_table(value) and (child := value.get(segment)) is not None:
             found = yield from at(
-                value[segment],
+                child,
                 declaration=declaration,
                 key=key + FrozenList((segment,)),
             )
@@ -145,8 +157,7 @@ def relaxed(
         for key, old in before.items()
         if (new := after.get(key)) is not None
         and (
-            new > old
-            if declaration.direction is Direction.DECREASE
-            else new < old
+            (declaration.direction is Direction.DECREASE and new > old)
+            or (declaration.direction is Direction.INCREASE and new < old)
         )
     )

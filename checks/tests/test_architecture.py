@@ -1,10 +1,12 @@
 from pathlib import Path, PurePosixPath
 
+import pytest
 from standards_testkit.helpers import ok
 from standards_testkit.shells import shell
 from standards_testkit.worktrees import tracked_project
 from std.collections import FrozenOrderedDict
-from std.result import Ok
+from std.result import Err, Ok
+from std.schema import Malformed
 
 from checks.cli import commanded
 from checks.languages.architecture import diagram
@@ -109,3 +111,31 @@ def test_the_generator_skips_fixture_and_specification_diagrams(
     assert (root / "README.md").read_bytes() == first
     assert (root / "docs/design.md").read_text() == markers
     assert (root / "tests/data/README.md").read_text() == markers
+
+
+def test_architecture_requires_a_valid_root_package(tmp_path: Path) -> None:
+    _ = (tmp_path / "pyproject.toml").write_text(
+        '[tool.importlinter]\nroot_package = "example.invalid"\n'
+    )
+    assert diagram(tmp_path) == Err(
+        Malformed(
+            message="architecture requires [tool.importlinter] root_package"
+        )
+    )
+
+
+def test_architecture_reports_a_sources_syntax_error(tmp_path: Path) -> None:
+    package = tmp_path / "example_app"
+    package.mkdir()
+    _ = (package / "__init__.py").write_text("from example_app import (\n")
+    _ = (tmp_path / "pyproject.toml").write_text(
+        '[tool.importlinter]\nroot_package = "example_app"\n'
+    )
+    match diagram(tmp_path):
+        case Err(Malformed(message=message)):
+            assert message.startswith(
+                "architecture could not scan example_app:"
+            )
+            assert "Syntax error" in message
+        case _:
+            pytest.fail("expected the invalid package to fail")

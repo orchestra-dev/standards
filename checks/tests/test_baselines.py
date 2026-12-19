@@ -400,3 +400,64 @@ def test_verify_does_not_read_the_worktree_as_the_candidate(
     result = capsys.readouterr().err
     assert "worktree differs from the Git candidate" in result
     assert "36 to 37" in result
+
+
+def test_verify_enforces_an_increasing_baseline(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    root = repository(tmp_path)
+    _ = commit(
+        root,
+        files=FrozenOrderedDict.of({
+            "checks.toml": DECLARED.replace("decrease", "increase"),
+            BOUNDARY: PASSAGE.format(36),
+        }),
+    )
+    _ = commit(root, files=FrozenOrderedDict.of({BOUNDARY: PASSAGE.format(37)}))
+    assert commanded(shell(root), given=("verify",)) == 0
+    _ = commit(root, files=FrozenOrderedDict.of({BOUNDARY: PASSAGE.format(36)}))
+    assert commanded(shell(root), given=("verify",)) == 1
+    assert "moved from 37 to 36" in capsys.readouterr().err
+
+
+def test_verify_rejects_a_malformed_event(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    root = repository(tmp_path)
+    head = commit(
+        root,
+        files=FrozenOrderedDict.of({
+            "checks.toml": DECLARED,
+            BOUNDARY: PASSAGE.format(36),
+        }),
+    )
+    environment = github_event(
+        tmp_path / "event.json", name="push", head=head, payload="invalid"
+    )
+    assert (
+        commanded(shell(root, environment=environment), given=("verify",)) == 1
+    )
+    assert "GitHub event:" in capsys.readouterr().err
+
+
+def test_verify_rejects_a_worktree_symlink_with_matching_contents(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    root = repository(tmp_path)
+    contents = PASSAGE.format(36)
+    _ = commit(
+        root,
+        files=FrozenOrderedDict.of({
+            "checks.toml": DECLARED,
+            BOUNDARY: contents,
+        }),
+    )
+    copy = tmp_path / "same-contents.toml"
+    _ = copy.write_text(contents)
+    path = root / BOUNDARY
+    path.unlink()
+    path.symlink_to(copy)
+    assert commanded(shell(root), given=("verify",)) == 1
+    assert f"{BOUNDARY}: worktree differs from the Git candidate" in (
+        capsys.readouterr().err
+    )

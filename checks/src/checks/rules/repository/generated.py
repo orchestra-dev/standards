@@ -1,10 +1,12 @@
 import re
-from typing import Final, final
+from itertools import batched
+from re import IGNORECASE
+from typing import Final, assert_never, final
 lazy from collections.abc import Iterable, Iterator
 
-from std.collections import FrozenList, FrozenOrderedSet
+from std.collections import FrozenList, FrozenOrderedSet, OrderedSequence
 from std.record import record
-from std.result import Err, Ok, Result
+from std.result import Err, Ok, Result, collected
 lazy from markdown_it.token import Token
 
 from checks.rules.docs.doc_links import parse
@@ -14,7 +16,7 @@ MARKER: Final = re.compile(
     r" {0,3}<!-- (?P<name>[a-z][a-z0-9-]*):(?P<kind>start|end)(?P<tail>.*?) -->[ \t]*$",
 )
 MERMAID: Final = re.compile(r"^mermaid(?:\s|$)")
-IMAGE: Final = re.compile(r"<img(?:\s|/|>)", re.IGNORECASE)
+IMAGE: Final = re.compile(r"<img(?:\s|/|>)", IGNORECASE)
 
 
 @final
@@ -39,8 +41,8 @@ class Section:
     end: int
 
 
-def code_lines(text: str) -> FrozenOrderedSet[int]:
-    return FrozenOrderedSet(
+def code_lines(text: str) -> Iterator[int]:
+    return (
         line
         for token in parse(text)
         if token.type in {"fence", "code_block"} and token.map is not None
@@ -49,7 +51,7 @@ def code_lines(text: str) -> FrozenOrderedSet[int]:
 
 
 def markers(text: str) -> Iterator[Marker]:
-    code = code_lines(text)
+    code = FrozenOrderedSet(code_lines(text))
     return (
         Marker(
             line=index,
@@ -62,22 +64,30 @@ def markers(text: str) -> Iterator[Marker]:
     )
 
 
+def section(markers: OrderedSequence[Marker]) -> Result[Section, str]:
+    match markers:
+        case (start, end):
+            if not (start.valid() and end.valid()):
+                return Err(f"invalid generated section marker for {start.name}")
+            if (
+                start.kind != "start"
+                or end.kind != "end"
+                or start.name != end.name
+            ):
+                return Err(
+                    f"unmatched or nested generated section marker for {start.name}"
+                )
+            return Ok(Section(name=start.name, start=start.line, end=end.line))
+        case (start,):
+            return Err(f"unmatched generated section marker for {start.name}")
+        case _:
+            return Err("expected one pair of generated section markers")
+
+
 def sections(text: str) -> Result[FrozenList[Section], str]:
-    found = FrozenList(markers(text))
-    for start, end in zip(found[::2], found[1::2], strict=False):
-        if not (start.valid() and end.valid()):
-            return Err(f"invalid generated section marker for {start.name}")
-        if start.kind != "start" or end.kind != "end" or start.name != end.name:
-            return Err(
-                f"unmatched or nested generated section marker for {start.name}"
-            )
-    if len(found) % 2:
-        return Err(f"unmatched generated section marker for {found[-1].name}")
-    return Ok(
-        FrozenList(
-            Section(name=start.name, start=start.line, end=end.line)
-            for start, end in zip(found[::2], found[1::2], strict=True)
-        )
+    return collected(
+        section(FrozenList(pair))
+        for pair in batched(markers(text), 2, strict=False)
     )
 
 
@@ -99,7 +109,7 @@ def visuals(tokens: Iterable[Token]) -> bool:
 
 
 def rewrite(text: str, *, name: str, body: str) -> Result[str, str]:
-    match sections(text):
+    match parsed := sections(text):
         case Err(problem):
             return Err(problem)
         case Ok(found):
@@ -121,10 +131,13 @@ def rewrite(text: str, *, name: str, body: str) -> Result[str, str]:
                 )
             )
 
+        case _:
+            assert_never(parsed)
+
 
 def uses(text: str, *, name: str) -> bool:
     match sections(text):
         case Ok(found):
             return any(section.name == name for section in found)
-        case Err():
+        case _:
             return False

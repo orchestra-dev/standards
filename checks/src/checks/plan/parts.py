@@ -220,6 +220,7 @@ def load(
         for index, fields in enumerate(entries)
     )
     unfit = isinstance(data.specs, UnfitSpecs)
+    fixtures = () if data.fixtures is not None else (UNFIT_FIXTURES,)
     return Parts(
         entries=FrozenList(
             parse_part(fields) for fields, found in checked if not found
@@ -227,7 +228,7 @@ def load(
         problems=FrozenList((
             *chain.from_iterable(found for _, found in checked),
             *((UNFIT_SPECS,) if unfit else ()),
-            *((UNFIT_FIXTURES,) if data.fixtures is None else ()),
+            *fixtures,
         )),
     )
 
