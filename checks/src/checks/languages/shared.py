@@ -13,8 +13,10 @@ from librarian.core.digests import content_digest
 from librarian.core.keys import Key
 from std.codec import json
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.files import write_bytes
 from std.record import record, stateful
 from std.result import Err, Ok, Result, Steps, collected, do, value
+from std.runtime import run
 from std.schema import Malformed
 lazy from std.collections import OrderedMapping, OrderedSequence
 
@@ -33,7 +35,7 @@ from checks.base.values import (
     Verdict,
     summarized,
 )
-from checks.languages import skills
+from checks.languages import architecture, skills
 from checks.languages.judging import (
     Judge,
     applied,
@@ -71,11 +73,17 @@ from checks.plan.units import (
 from checks.plan.verdicts import FAILED, NOT_STARTED, stopped
 from checks.rules.docs import doc_links, glossary
 from checks.rules.docs.doc_links import scope_of
-from checks.rules.repository import markdown, policy, script_mode, workflows
+from checks.rules.repository import (
+    generated,
+    markdown,
+    policy,
+    script_mode,
+    workflows,
+)
 from checks.rules.repository.markdown import Specs
 from checks.rules.repository.script_mode import Modes
 from checks.runtime.decoder import decode_yaml
-from checks.runtime.git import scripts, shebangs, tracks_modes
+from checks.runtime.git import scripts, shebangs, tracks_modes, worktree
 from checks.runtime.package import languages
 from checks.runtime.process import appended, captured
 from checks.runtime.runner import log_of
@@ -576,14 +584,111 @@ def linked(root: Path, *, scope: Scope) -> Steps[Outcome, Malformed]:
 
 
 @do
-def budgeted(root: Path, *, scope: Scope) -> Steps[Outcome, Malformed]:
+def generated_bodies(
+    folder: Path, *, texts: Iterable[str]
+) -> Steps[FrozenOrderedDict[str, str], Malformed]:
+    if not any(
+        generated.uses(text, name=generated.ARCHITECTURE) for text in texts
+    ):
+        return FrozenOrderedDict()
+    body = yield from architecture.diagram(folder)
+    return FrozenOrderedDict.of({generated.ARCHITECTURE: body})
+
+
+@final
+@record
+class Documents:
+    specs: Specs | None
+    fixtures: FrozenList[PurePosixPath]
+    texts: FrozenOrderedDict[PurePosixPath, str]
+    generated: FrozenOrderedDict[str, str]
+
+
+@do
+def documents(root: Path, *, scope: Scope) -> Steps[Documents, Malformed]:
     allowed = yield from markdown_paths_at(root)
-    return markdown.budgeted(
-        (yield from readable_texts(root, paths=scope.sources)),
-        prefix=scope.prefix,
-        specs=allowed.specs if isinstance(allowed.specs, Specs) else None,
-        fixtures=allowed.fixtures or FrozenList(),
+    specs = allowed.specs if isinstance(allowed.specs, Specs) else None
+    fixtures = allowed.fixtures or FrozenList()
+    paths = (
+        path
+        for path in scope.sources
+        if markdown.judged(path, specs=specs, fixtures=fixtures)
     )
+    texts = yield from readable_texts(root, paths=paths)
+    bodies = yield from generated_bodies(
+        root / scope.prefix, texts=texts.values()
+    )
+    return Documents(
+        specs=specs, fixtures=fixtures, texts=texts, generated=bodies
+    )
+
+
+@do
+def budgeted(root: Path, *, scope: Scope) -> Steps[Outcome, Malformed]:
+    source = yield from documents(root, scope=scope)
+    return markdown.budgeted(
+        source.texts,
+        prefix=scope.prefix,
+        specs=None,
+        generated=source.generated,
+    )
+
+
+@do
+def rewritten_file(
+    path: PurePosixPath, *, text: str, name: str, body: str
+) -> Steps[tuple[PurePosixPath, str], Malformed]:
+    def invalid(issue: str) -> Malformed:
+        return Malformed(message=f"{path}: {issue}")
+
+    wanted = yield from generated.rewrite(
+        text, name=name, body=body
+    ).failing_as(invalid)
+    return path, wanted
+
+
+def unreadable_repository(failure: GitFailure) -> Malformed:
+    return Malformed(message=failure.message)
+
+
+@do
+def generate(folder: Path, *, name: str) -> Steps[FrozenList[str], Malformed]:
+    taken = yield from worktree(folder).failing_as(unreadable_repository)
+    scope = scope_of(
+        (
+            entry.path
+            for entry in taken.worktree
+            if entry.mode in {"100644", "100755"}
+        ),
+        prefix=PurePosixPath(taken.prefix),
+    )
+    source = yield from documents(taken.root, scope=scope)
+    body = source.generated.get(name, "")
+    changed = yield from collected(
+        rewritten_file(path, text=text, name=name, body=body)
+        for path, text in source.texts.items()
+    )
+    files = FrozenOrderedDict(
+        (path, text) for path, text in changed if text != source.texts[path]
+    )
+    written = yield from write_generated(taken.root, files=files)
+    return written
+
+
+@do
+def write_generated(
+    folder: Path, *, files: OrderedMapping[PurePosixPath, str]
+) -> Steps[FrozenList[str], Malformed]:
+    for path, text in files.items():
+        match run(
+            write_bytes(folder / path, text.encode(), mode="replace"),
+            core_limit=1,
+        ):
+            case Err(error):
+                yield from Err(Malformed(message=f"{path}: {error}"))
+            case Ok():
+                pass
+    return FrozenList(str(path) for path in files)
 
 
 @do
@@ -686,21 +791,21 @@ def glossary_digest(root: Path, *, scope: Scope) -> Steps[Key, Malformed]:
 
 @do
 def markdown_digest(root: Path, *, scope: Scope) -> Steps[Key, Malformed]:
-    allowed = yield from markdown_paths_at(root)
-    specs = allowed.specs
-    paths = scope.sources
+    source = yield from documents(root, scope=scope)
     return documents_digest(
         scope,
-        paths=paths,
-        found=(yield from readable_texts(root, paths=paths)),
+        paths=source.texts,
+        found=source.texts,
         details=(
             *(
-                ("specs", specs.folder.as_posix())
-                if isinstance(specs, Specs)
+                ("specs", source.specs.folder.as_posix())
+                if source.specs
                 else ()
             ),
             "fixtures",
-            *(folder.as_posix() for folder in allowed.fixtures or ()),
+            *(folder.as_posix() for folder in source.fixtures),
+            "generated",
+            *source.generated.values(),
         ),
     )
 

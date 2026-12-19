@@ -1,14 +1,19 @@
 # Glossary
 
-**Core**: The pure layer of a project: packages that take and return data and run no effects. A core function may return an effect description, and the shell runs it.
+**Core**: The pure layer of a project: packages that take and return data and run no effects. It plays DDD’s `domain` layer. A core function may return an effect description, and the shell runs it.
 _Avoid_: domain, model, lib
-
 **Shell**: The imperative layer of a project: binaries and packages that perform effects and call the core. In TypeScript, the code that runs Effect.
-_Avoid_: boundary, adapter, infrastructure
-
+_Avoid_: boundary, adapter
+**Interfaces**: The ways a program is called.
+_Avoid_: frontend (for a program interface), entry, endpoint
+**Application**: The use cases built over stores. It performs no I/O.
+_Avoid_: operations, service (except Effect Service)
+**Infrastructure**: The stores and the mechanism they share.
+_Avoid_: effects (when naming this layer), adapter, gateway
+**Store**: The only module that touches its source.
+_Avoid_: repository (when naming a store), gateway
 **UI**: The browser layer of a TypeScript project: React packages that render views and run their effects in atoms. Like the shell, it calls the core and the core never calls it.
 _Avoid_: frontend, client, view layer
-
 **Contract**: A core definition both the shell and the UI build on: the Schemas and `HttpApi` or `Rpc` group definitions of what crosses between them.
 _Avoid_: interface, DTO, API types
 
@@ -23,11 +28,8 @@ _Avoid_: presenter, props mapper
 _Avoid_: suite
 
 **Part**: A folder that `checks.toml` declares with its language and, if it names them, the checks it runs.
-
 **Unit**: A check applied to one subject, such as a source file or a test function.
-
 **Key**: The identifier librarian computes for a unit and its inputs. A change to those inputs changes the key.
-
 **Pass**: A recorded successful outcome for a unit at a particular key.
 
 **Run**: `checks run [PART...]` runs the units that lack a pass for their key and records each successful outcome.

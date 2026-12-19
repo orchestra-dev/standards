@@ -33,6 +33,7 @@ from checks.base.stale import issue_line
 from checks.base.values import Passed, reason_of, status_name
 from checks.languages import skills
 from checks.languages.judging import exceptions_at, parent_exceptions_at
+from checks.languages.shared import generate
 from checks.plan.command_checks import CHECKS_TOML
 from checks.plan.declaration import Context
 from checks.plan.parts import failures
@@ -77,7 +78,14 @@ lazy from checks.runtime.queue_proof import Proof
 lazy from checks.runtime.runner import Conclude
 
 type Verb = Literal[
-    "run", "verify", "mutate", "fix", "skills", "outcome-plan", "explore"
+    "run",
+    "verify",
+    "mutate",
+    "fix",
+    "skills",
+    "outcome-plan",
+    "explore",
+    "generate",
 ]
 
 
@@ -994,6 +1002,40 @@ def explored(
     )
 
 
+def proof_options(verification: ArgumentParser) -> None:
+    proofs = verification.add_mutually_exclusive_group()
+    _ = proofs.add_argument(
+        "--publish-proof",
+        action="store_const",
+        const=ProofMode.PUBLISH,
+        dest="proof_mode",
+        help="publish a complete ordinary verification for the open pull request",
+    )
+    _ = proofs.add_argument(
+        "--reuse-proof",
+        action="store_const",
+        const=ProofMode.REUSE,
+        dest="proof_mode",
+        help="reuse a complete pass for an identical merge-group tree",
+    )
+
+
+def exploration_options(exploring: ArgumentParser) -> None:
+    _ = exploring.add_argument(
+        "--seconds",
+        type=int,
+        default=exploration.BUDGET,
+        help="wall-clock budget in seconds (default: %(default)s)",
+    )
+    _ = exploring.add_argument("part", metavar="PART")
+    _ = exploring.add_argument(
+        "targets",
+        nargs="+",
+        metavar="TEST",
+        help="pytest node IDs, Cargo test name filters, or Vitest file filters",
+    )
+
+
 def parser() -> ArgumentParser:
     found = ArgumentParser(
         prog="checks",
@@ -1023,21 +1065,7 @@ def parser() -> ArgumentParser:
         "verify",
         help="run nothing; fail naming each check without a pass",
     )
-    proofs = verification.add_mutually_exclusive_group()
-    _ = proofs.add_argument(
-        "--publish-proof",
-        action="store_const",
-        const=ProofMode.PUBLISH,
-        dest="proof_mode",
-        help="publish a complete ordinary verification for the open pull request",
-    )
-    _ = proofs.add_argument(
-        "--reuse-proof",
-        action="store_const",
-        const=ProofMode.REUSE,
-        dest="proof_mode",
-        help="reuse a complete pass for an identical merge-group tree",
-    )
+    proof_options(verification)
     planning = commands.add_parser(
         "outcome-plan",
         help="emit the complete verification keys at a clean checkout's commit",
@@ -1053,23 +1081,17 @@ def parser() -> ArgumentParser:
         metavar="PART",
         help="the parts to measure, all if none",
     )
+    generating = commands.add_parser(
+        "generate",
+        help="refresh generated sections in project documentation",
+        allow_abbrev=False,
+    )
+    _ = generating.add_argument("name", choices=("architecture",))
     exploring = commands.add_parser(
         "explore",
         help="draw fresh property examples for selected core tests",
     )
-    _ = exploring.add_argument(
-        "--seconds",
-        type=int,
-        default=exploration.BUDGET,
-        help="wall-clock budget in seconds (default: %(default)s)",
-    )
-    _ = exploring.add_argument("part", metavar="PART")
-    _ = exploring.add_argument(
-        "targets",
-        nargs="+",
-        metavar="TEST",
-        help="pytest node IDs, Cargo test name filters, or Vitest file filters",
-    )
+    exploration_options(exploring)
     fixing = commands.add_parser(
         "fix",
         help="write the fixes the checks declare and name each file changed",
@@ -1093,6 +1115,7 @@ def parser() -> ArgumentParser:
 @final
 class Commanded:
     command: Verb = "verify"
+    name: str = ""
     run_scope: RunScope = "full"
     parts: Iterable[str] | None = None
     commit: str = ""
@@ -1110,6 +1133,17 @@ def owning(shell: Shell, *, work: Callable[[Shell], int]) -> int:
         )
 
 
+def generated(shell: Shell, *, name: str) -> int:
+    match generate(shell.folder, name=name):
+        case Err(error):
+            _ = shell.tell(f"checks generate: {error.message}\n")
+            return 1
+        case Ok(paths):
+            for path in paths:
+                _ = shell.write(f"checks generate: wrote {path}\n")
+            return 0
+
+
 def commanded(shell: Shell, *, given: Iterable[str]) -> int:
     command = parser().parse_args(FrozenList(given), namespace=Commanded())
     parts = FrozenList(command.parts or ())
@@ -1121,8 +1155,12 @@ def commanded(shell: Shell, *, given: Iterable[str]) -> int:
             )
         case "fix":
             return owning(shell, work=partial(fixed, given=parts))
-        case "skills":
-            return skills_written(shell)
+        case "generate" | "skills":
+            return (
+                skills_written(shell)
+                if command.command == "skills"
+                else generated(shell, name=command.name)
+            )
         case "outcome-plan":
             return owning(
                 shell, work=partial(outcome_plan, commit=command.commit)

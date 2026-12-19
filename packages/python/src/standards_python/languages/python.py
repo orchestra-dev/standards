@@ -199,6 +199,7 @@ from standards_python.rules import (
     purity,
     pyproject,
     record_fields,
+    shell_architecture,
     specialise,
     string_dispatch,
     structure,
@@ -2225,6 +2226,34 @@ def rule_check(check: str, *, row: Rule[SourceJudge], found: Sides) -> Check:
     )
 
 
+@do
+def shell_import_findings(context: Context) -> Steps[Outcome, Malformed]:
+    manifest = yield from pyproject_loaded(context.project)
+    sources = yield from readable_texts(
+        context.project, paths=sides_of(context).sources
+    )
+    return shell_architecture.inspect_shell(manifest, sources=sources)
+
+
+def imports_checked(context: Context, *, argv: OrderedSequence[str]) -> Verdict:
+    status = appended(
+        context,
+        argv=argv,
+        log=log_of(context, name="imports"),
+        env=FrozenOrderedDict(
+            (str(pin), version)
+            for pin, version in context.pins.versions().items()
+        ),
+    )
+    match shell_import_findings(context):
+        case Ok(outcome) if outcome.status:
+            return told(context, check="imports", outcome=outcome)
+        case Ok():
+            return exited(status, missing=NO_UV if argv[0] == "uv" else NO_UVX)
+        case failure:
+            return undecoded(context, check="imports", error=failure.error)
+
+
 def imports(context: Context) -> FrozenList[Check]:
     if (
         not holds(context, name=PYPROJECT, text=b"tool.importlinter")
@@ -2237,11 +2266,17 @@ def imports(context: Context) -> FrozenList[Check]:
         else ImportEnvironment.ISOLATED
     )
     argv = import_linter(context.pins, environment=environment)
+    parsed = pyproject_loaded(context.project)
+    staged = (
+        isinstance(parsed, Ok)
+        and shell_architecture.shell_root(parsed.value) is not None
+    )
+    step = partial(imports_checked, argv=argv)
     return FrozenList((
         Check(
             name="imports",
-            run=Command(argv=argv),
-            checkers=checkers_of(imports),
+            run=Whole(run=step) if staged else Command(argv=argv),
+            checkers=checkers_of(step) if staged else checkers_of(imports),
             units=units.IMPORTS,
             tools=FrozenList(("IMPORT_LINTER",)),
             options=CheckOptions(

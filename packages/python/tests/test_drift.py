@@ -470,3 +470,51 @@ def test_a_max_statements_above_the_profile_is_drift() -> None:
 def test_a_max_statements_at_or_under_the_profile_is_not_drift() -> None:
     for pylint in ("max-statements = 20\n", "max-statements = 12\n", ""):
         assert pylint_drift(pylint) == ()
+
+
+def test_standard_shell_profile_checks_its_contracts_for_the_project_package() -> (
+    None
+):
+    profile = (
+        '[tool.importlinter]\nroot_package = "app"\n'
+        '[[tool.importlinter.contracts]]\ntype = "layers"\n'
+        'containers = ["app"]\nlayers = ["(__main__)", "shell", "core"]\n'
+        "exhaustive = true\n"
+        '[[tool.importlinter.contracts]]\nname = "interfaces reach infrastructure only through the application"\n'
+        'type = "forbidden"\nsource_modules = ["app.shell.interfaces"]\n'
+        'forbidden_modules = ["app.shell.infrastructure"]\nallow_indirect_imports = true\n'
+    )
+    standard = FrozenOrderedDict.of({PYTHON_STANDARD: profile})
+    matching = profile.replace('"app"', '"sample"').replace('"app.', '"sample.')
+    weak = matching.replace(
+        "allow_indirect_imports = true", "allow_indirect_imports = false"
+    )
+    assert (
+        drifted(
+            snapshot(
+                FrozenOrderedDict.of({"pyproject.toml": matching}), standard
+            )
+        )
+        == ()
+    )
+    found = drifted(
+        snapshot(FrozenOrderedDict.of({"pyproject.toml": weak}), standard)
+    )
+    assert any(
+        "interfaces reach infrastructure only through the application"
+        in issue.message
+        for issue in found
+    )
+
+
+def test_a_different_exhaustive_profile_keeps_its_own_layout() -> None:
+    standard = FrozenOrderedDict.of({PYTHON_STANDARD: STANDARD_PYPROJECT})
+    alternative = STANDARD_PYPROJECT + 'layers = ["cli", "runtime", "rules"]\n'
+    assert (
+        drifted(
+            snapshot(
+                FrozenOrderedDict.of({"pyproject.toml": alternative}), standard
+            )
+        )
+        == ()
+    )

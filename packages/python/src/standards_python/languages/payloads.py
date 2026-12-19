@@ -91,6 +91,14 @@ class ImportContractTable(TypedDict, total=False, extra_items=toml.Value):
     exhaustive: bool
     containers: FrozenList[str]
     layers: FrozenList[str]
+    name: str
+    source_modules: FrozenList[str]
+    forbidden_modules: FrozenList[str]
+    allow_indirect_imports: bool
+    as_packages: bool
+    unmatched_ignore_imports_alerting: str
+    modules: FrozenList[str]
+    ignore_imports: FrozenList[str]
 
 
 class ImportLinterTable(TypedDict, total=False, extra_items=toml.Value):
@@ -228,6 +236,16 @@ def mutmut(table: MutmutTable) -> Mutmut:
 
 def import_contract(table: ImportContractTable) -> ImportContract:
     return ImportContract(
+        name=table.get("name", ""),
+        source_modules=FrozenOrderedSet(table.get("source_modules", ())),
+        forbidden_modules=FrozenOrderedSet(table.get("forbidden_modules", ())),
+        allow_indirect_imports=table.get("allow_indirect_imports", False),
+        as_packages=table.get("as_packages", True),
+        unmatched_ignore_imports_alerting=table.get(
+            "unmatched_ignore_imports_alerting", "error"
+        ),
+        modules=FrozenOrderedSet(table.get("modules", ())),
+        ignore_imports=FrozenOrderedSet(table.get("ignore_imports", ())),
         kind=table.get("type"),
         containers=FrozenList(map(module_name, table.get("containers", ()))),
         layer_settings=LayerSettings(
