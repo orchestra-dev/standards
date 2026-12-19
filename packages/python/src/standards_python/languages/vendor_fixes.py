@@ -2,6 +2,7 @@ from dataclasses import field, replace
 from functools import reduce
 from pathlib import Path, PurePosixPath
 from typing import NotRequired, TypedDict, final
+lazy from collections.abc import Iterator
 
 from checks.base.values import Verdict
 from checks.languages.judging import undecoded
@@ -60,8 +61,9 @@ class Rewritten:
 
 
 def position(edit: Replacement) -> tuple[int, int]:
-    start = edit["range"]["start"]
-    return start["line"] + 1, start["column"]
+    span = edit.get("range")
+    start = span.get("start")
+    return start.get("line") + 1, start.get("column")
 
 
 def offsets(edit: Replacement) -> tuple[int, int]:
@@ -69,7 +71,7 @@ def offsets(edit: Replacement) -> tuple[int, int]:
         case None:
             return 0, 0
         case where:
-            return where["start"], where["end"]
+            return where.get("start"), where.get("end")
 
 
 def rewritten(source: bytes, *, edits: OrderedSequence[Replacement]) -> bytes:
@@ -109,7 +111,7 @@ def changes(
         (
             edit
             for edit in decoded
-            if position(edit) not in protected.get(edit["file"], ())
+            if position(edit) not in protected.get(file_of(edit), ())
         ),
         by=file_of,
     )
@@ -155,8 +157,8 @@ def read_sources(
 
 def kept_displays(
     texts: OrderedMapping[PurePosixPath, bytes],
-) -> FrozenOrderedDict[PurePosixPath, OrderedSet[tuple[int, int]]]:
-    return FrozenOrderedDict(
+) -> Iterator[tuple[PurePosixPath, OrderedSet[tuple[int, int]]]]:
+    return (
         (path, protected)
         for path, text in texts.items()
         if (protected := positions(path, text=text.decode(errors="replace")))
@@ -207,7 +209,7 @@ def fix_displays(
 def fixed(
     context: Context, *, scans: OrderedSequence[Scan], exceptions: Exceptions
 ) -> Verdict:
-    general = scans[0]
+    general = next(iter(scans))
     files = FrozenList(
         unexcepted(
             IMMUTABLE_LITERALS, files=general.files, exceptions=exceptions
@@ -218,7 +220,7 @@ def fixed(
             return undecoded(context, check="rules", error=error)
         case read:
             pass
-    protected = kept_displays(read.value)
+    protected = FrozenOrderedDict(kept_displays(read.value))
     failure = fix_displays(
         context, scan=general, protected=protected, texts=read.value
     )

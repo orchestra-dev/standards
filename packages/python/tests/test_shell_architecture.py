@@ -1,5 +1,5 @@
-import sys
 from pathlib import Path, PurePosixPath
+from sys import executable
 from typing import Final
 
 import pytest
@@ -7,7 +7,13 @@ from checks.runtime.process import run
 from standards_testkit import verdicts
 from standards_testkit.shells import context
 from standards_testkit.worktrees import tracked_project, write
-from std.collections import FrozenList, FrozenOrderedDict, OrderedSequence
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    FrozenOrderedSet,
+    OrderedMapping,
+    OrderedSequence,
+)
 
 from standards_python.languages.python import HOME, imports
 from standards_python.rules.shell_architecture import inspect_shell
@@ -25,7 +31,7 @@ exhaustive = true
 """
 
 
-def findings(files: FrozenOrderedDict[str, str]) -> OrderedSequence[str]:
+def findings(files: OrderedMapping[str, str]) -> OrderedSequence[str]:
     result = inspect_shell(
         loaded(PROFILE),
         sources=FrozenOrderedDict(
@@ -170,7 +176,7 @@ def test_shipped_import_contracts(
         | FrozenOrderedDict.of({f"app/{edited}": statement + "\n"}),
     )
     result = run(
-        sys.executable,
+        executable,
         "-c",
         "import sys; sys.path.insert(0, sys.argv.pop(1)); from importlinter.cli import lint_imports_command; lint_imports_command()",
         str(tmp_path),
@@ -200,7 +206,6 @@ def test_imports_check_reports_path_scoped_io_and_shared_ownership(
     given = context(root, logs=logs)
     (check,) = imports(given)
     verdict = verdicts.ran(check, given=given)
-    assert {found.rule for found in verdict.findings} == {
-        "shell-layer-io",
-        "shared-stores",
-    }
+    assert FrozenOrderedSet(
+        found.rule for found in verdict.findings
+    ) == FrozenOrderedSet(("shell-layer-io", "shared-stores"))

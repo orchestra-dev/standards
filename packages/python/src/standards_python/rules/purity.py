@@ -25,6 +25,7 @@ from ast import (
     stmt,
     walk,
 )
+from enum import Enum, auto
 from pathlib import PurePosixPath
 from typing import Final, final
 lazy from collections.abc import Iterable, Iterator
@@ -607,7 +608,9 @@ def core_ports(
         provided=FrozenOrderedSet(
             value
             for path, tree in trees.items()
-            for value in module_ports(tree, bindings=bindings[path])
+            for value in module_ports(
+                tree, bindings=bindings.get(path, FrozenOrderedDict())
+            )
             if value
         ),
     )
@@ -648,12 +651,17 @@ def resolved_ports(
                 pass
 
 
+class ApiScope(Enum):
+    MODULE = auto()
+    NESTED = auto()
+
+
 def blocked_inputs(
     given: ApiInput,
     *,
     ports: CorePorts,
     bindings: Bindings,
-    module_level: bool,
+    scope: ApiScope,
 ) -> Iterator[str]:
     function = isinstance(given.node, FunctionDef)
     fixed = EFFECT_TYPES if function else EFFECT_TYPES | VALUE_STREAMS
@@ -662,7 +670,7 @@ def blocked_inputs(
     )
     approved = (
         step_inputs(given.node, bindings=typed, ports=ports)
-        if module_level
+        if scope is ApiScope.MODULE
         else FrozenOrderedSet[str]()
     )
     for annotation in given.annotations:
@@ -790,7 +798,9 @@ def api_findings(
                 given,
                 ports=ports,
                 bindings=bindings,
-                module_level=given.node in tree.body,
+                scope=ApiScope.MODULE
+                if given.node in tree.body
+                else ApiScope.NESTED,
             )
         )
         yield from (
@@ -842,7 +852,9 @@ def check(
                 FrozenList((
                     *import_findings(tree, origin=source(path), pure=pure),
                     *api_findings(
-                        tree, ports=declared_ports, bindings=bindings[path]
+                        tree,
+                        ports=declared_ports,
+                        bindings=bindings.get(path, FrozenOrderedDict()),
                     ),
                 )),
             )

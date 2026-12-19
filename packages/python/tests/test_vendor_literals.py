@@ -15,82 +15,82 @@ PATH: Final = PurePosixPath("src/app/shell/vendors.py")
 @pytest.mark.parametrize(
     ("source", "literal", "reported"),
     FrozenList((
-        ("import pytest as pt\npt.main(args=[])", "[]", False),
-        ("from pytest import main as launch\nlaunch([])", "[]", False),
-        ("import pytest\npytest.main(None, [])", "[]", True),
-        ("import pytest\npytest.main(plugins=[])", "[]", True),
-        ("import pytest\ndef run(pytest):\n    pytest.main([])", "[]", True),
+        ("import pytest as pt\npt.main(args=[])", "[]", 0),
+        ("from pytest import main as launch\nlaunch([])", "[]", 0),
+        ("import pytest\npytest.main(None, [])", "[]", 1),
+        ("import pytest\npytest.main(plugins=[])", "[]", 1),
+        ("import pytest\ndef run(pytest):\n    pytest.main([])", "[]", 1),
         (
             "import pytest\npytest = project_test_runner\npytest.main([])",
             "[]",
-            True,
+            1,
         ),
         (
             "import pytest\npytest.main = project_test_runner\npytest.main([])",
             "[]",
-            True,
+            1,
         ),
-        ("import pygit2\nproject_call([])", "[]", True),
-        ("import pygit2\nrepo.create_commit(a, b, c, d, e, [])", "[]", True),
+        ("import pygit2\nproject_call([])", "[]", 1),
+        ("import pygit2\nrepo.create_commit(a, b, c, d, e, [])", "[]", 1),
         (
             "from app import Repository\nrepo = Repository(root)\nrepo.create_commit(a, b, c, d, e, [])",
             "[]",
-            True,
+            1,
         ),
         (
             "from pygit2 import Repository as Repo\nrepo = Repo(root)\nrepo.create_commit(a, b, c, d, e, [])",
             "[]",
-            False,
+            0,
         ),
         (
             "from pygit2 import Repository as Repo\nrepo = Repo(root)\nrepo = own_repo\nrepo.create_commit(a, b, c, d, e, [])",
             "[]",
-            True,
+            1,
         ),
         (
             "from pygit2 import init_repository\nrepo = init_repository(root)\nrepo.create_commit(a, b, c, d, e, [])",
             "[]",
-            False,
+            0,
         ),
         (
             "import pygit2 as git\ndef commit(repo: git.Repository):\n    repo.create_commit(a, b, c, d, e, [tip] if tip else ())",
             "[tip]",
-            False,
+            0,
         ),
         (
             "import pygit2 as git\ndef commit(repo: git.Repository):\n    repo.create_commit(a, b, c, d, [], parents)",
             "[]",
-            True,
+            1,
         ),
-        ("import pygit2\nparents = []", "[]", True),
-        ("import pytest\npytest.main([arg for arg in args])", "[arg", True),
-        ("import pytest\npytest.main([[]])", "[]", True),
+        ("import pygit2\nparents = []", "[]", 1),
+        ("import pytest\npytest.main([arg for arg in args])", "[arg", 1),
+        ("import pytest\npytest.main([[]])", "[]", 1),
         (
             "from mcp.server.mcpserver import MCPServer as Server\nasync def request(server: Server):\n    await server.call_tool('read', arguments={**args})",
             "{**args}",
-            False,
+            0,
         ),
         (
             "from mcp.server.mcpserver import MCPServer\nserver = MCPServer('demo')\nserver.call_tool('read', {**args})",
             "{**args}",
-            False,
+            0,
         ),
         (
             "from mcp.server.mcpserver import MCPServer\nserver = MCPServer('demo')\nserver.call_tool('read', args, context={})",
             "{}",
-            True,
+            1,
         ),
         (
             "from app import MCPServer\nserver = MCPServer('demo')\nserver.call_tool('read', {})",
             "{}",
-            True,
+            1,
         ),
     )),
 )
 def test_only_a_concrete_vendor_argument_accepts_a_display(
-    source: str, literal: str, *, reported: bool
+    source: str, literal: str, *, reported: int
 ) -> None:
-    line = source.splitlines()[-1]
+    line = next(iter(reversed(source.splitlines())))
     match = Match(
         path=PATH,
         line=len(source.splitlines()),
@@ -105,4 +105,4 @@ def test_only_a_concrete_vendor_argument_accepts_a_display(
         exceptions=load(None),
         standard=(),
     )
-    assert len(outcome.findings) == int(reported)
+    assert len(outcome.findings) == reported

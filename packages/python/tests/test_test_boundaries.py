@@ -82,7 +82,7 @@ def test_existing_and_resolved_starts_share_one_budget() -> None:
     findings = process_matches(sources, existing=(existing,))
 
     assert len(findings) == 8
-    assert findings[0] == existing
+    assert next(iter(findings)) == existing
     assert (
         started(findings, suites=FrozenList((EndToEndSuite(path=TEST),))) == ()
     )
@@ -91,20 +91,20 @@ def test_existing_and_resolved_starts_share_one_budget() -> None:
 @pytest.mark.parametrize(
     ("test_source", "extra_files", "extra"),
     FrozenList((
-        ("from app import db\nfrom app import core\n", (), False),
-        ("lazy from app import db, fs\n", (), True),
+        ("from app import db\nfrom app import core\n", (), 0),
+        ("lazy from app import db, fs\n", (), 1),
         (
             "from helper import execute\n",
             (
                 ("tests/helper.py", "import peer\nfrom app import db\n"),
                 ("tests/peer.py", "import helper\nfrom app import db, fs\n"),
             ),
-            True,
+            1,
         ),
         (
             "from helper import execute\n",
             (("tests/helper.py", "from app import core\nimport fake\n"),),
-            False,
+            0,
         ),
     )),
 )
@@ -112,7 +112,7 @@ def test_shell_modules_are_counted_through_test_support(
     test_source: str,
     extra_files: OrderedSequence[tuple[str, str]],
     *,
-    extra: bool,
+    extra: int,
 ) -> None:
     sources = PRODUCT | FrozenOrderedDict((
         (TEST, test_source),
@@ -121,7 +121,7 @@ def test_shell_modules_are_counted_through_test_support(
 
     findings = evaluate(sources, shell=SHELL)
 
-    assert bool(findings) == extra
+    assert len(findings) == extra
     assert all(
         path == TEST and "src/app/fs.py" in found.message
         for path, found in findings
@@ -145,12 +145,12 @@ CONFTEST: Final = (
 @pytest.mark.parametrize(
     ("test_source", "conftest", "extra"),
     FrozenList((
-        ("def test_store(clock): pass\n", CONFTEST, False),
-        ("def test_store(store): pass\n", CONFTEST, True),
+        ("def test_store(clock): pass\n", CONFTEST, 0),
+        ("def test_store(store): pass\n", CONFTEST, 1),
         (
             "import pytest\n@pytest.mark.usefixtures('store')\ndef test_store(): pass\n",
             CONFTEST,
-            True,
+            1,
         ),
         (
             "def test_store(): pass\n",
@@ -158,12 +158,12 @@ CONFTEST: Final = (
                 "@pytest.fixture\ndef store",
                 "@pytest.fixture(autouse=True)\ndef store",
             ),
-            True,
+            1,
         ),
     )),
 )
 def test_only_used_conftest_fixtures_contribute_shell_modules(
-    test_source: str, conftest: str, *, extra: bool
+    test_source: str, conftest: str, *, extra: int
 ) -> None:
     sources = PRODUCT | FrozenOrderedDict.of({
         TEST: test_source,
@@ -172,7 +172,7 @@ def test_only_used_conftest_fixtures_contribute_shell_modules(
 
     findings = evaluate(sources, shell=SHELL)
 
-    assert bool(findings) == extra
+    assert len(findings) == extra
     assert all(
         "tests/conftest.py::store" in found.message for _, found in findings
     )
@@ -226,8 +226,8 @@ def test_a_fixture_reaches_shell_modules_through_another_fixture_and_helper() ->
 
     findings = evaluate(sources, shell=SHELL)
 
-    assert len(findings) == 1
+    ((_, finding),) = findings
     assert (
         "conftest.py::backend -> tests/helper.py -> src/app/fs.py"
-        in findings[0][1].message
+        in finding.message
     )

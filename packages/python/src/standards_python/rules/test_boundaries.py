@@ -238,9 +238,9 @@ def test_sources(
 @record
 class TestModule:
     path: RepoPath
-    imports: OrderedSequence[ImportedPath]
+    imports: FrozenList[ImportedPath]
     fixtures: FixtureSites
-    calls: OrderedMapping[SymbolId, FrozenOrderedSet[str]]
+    calls: FrozenOrderedDict[SymbolId, FrozenOrderedSet[str]]
     symbols: FrozenOrderedSet[SymbolId]
 
     def top(self) -> SymbolId:
@@ -258,9 +258,9 @@ def test_module(path: RepoPath, *, text: str) -> TestModule | None:
     sites = fixture_sites(parsed)
     return TestModule(
         path=path,
-        imports=imported_paths(parsed),
+        imports=FrozenList(imported_paths(parsed)),
         fixtures=sites,
-        calls=references(parsed),
+        calls=FrozenOrderedDict.of(references(parsed)),
         symbols=FrozenOrderedSet(parsed.symbols),
     )
 
@@ -350,7 +350,7 @@ def called_helpers(module: TestModule) -> Iterator[tuple[SymbolId, SymbolId]]:
 @final
 @record
 class BoundaryGraph:
-    edges: OrderedMapping[SymbolId, FrozenOrderedSet[SymbolId]]
+    edges: FrozenOrderedDict[SymbolId, FrozenOrderedSet[SymbolId]]
     shell: FrozenOrderedSet[RepoPath]
 
 
@@ -429,28 +429,30 @@ def boundary_graph(
     )
     return BoundaryGraph(
         shell=FrozenOrderedSet(shell),
-        edges=group((
-            *((edge.src, edge.dst) for edge in fixtures),
-            *(
-                edge
-                for module in modules.values()
-                for edge in called_helpers(module)
-            ),
-            *(
-                edge
-                for module in modules.values()
-                for edge in module_imports(
-                    module, layout=layout, included=included
-                )
-            ),
-            *(
-                (module.top(), symbol)
-                for path, module in modules.items()
-                if path.name != CONFTEST
-                for symbol in module.symbols
-                if symbol != module.top()
-            ),
-        )),
+        edges=FrozenOrderedDict.of(
+            group((
+                *((edge.src, edge.dst) for edge in fixtures),
+                *(
+                    edge
+                    for module in modules.values()
+                    for edge in called_helpers(module)
+                ),
+                *(
+                    edge
+                    for module in modules.values()
+                    for edge in module_imports(
+                        module, layout=layout, included=included
+                    )
+                ),
+                *(
+                    (module.top(), symbol)
+                    for path, module in modules.items()
+                    if path.name != CONFTEST
+                    for symbol in module.symbols
+                    if symbol != module.top()
+                ),
+            ))
+        ),
     )
 
 
