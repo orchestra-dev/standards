@@ -61,9 +61,13 @@ FALLBACK: Final = "eager-next-default"
             FALLBACK,
             (
                 "def find(first, fallback):\n"
-                "    if (hit := next(first, None)) is not None:\n"
-                "        return hit\n"
-                "    return next(fallback, None)"
+                "    match next(first, None):\n"
+                "        case None:\n"
+                "            return next(fallback, None)\n"
+                "        case hit:\n"
+                "            return hit\n"
+                'assert find(iter((0,)), map(int, ("bad",))) == 0\n'
+                "assert find(iter(()), iter((2,))) == 2"
             ),
             (),
         ),

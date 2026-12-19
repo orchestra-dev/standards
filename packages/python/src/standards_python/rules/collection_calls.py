@@ -37,10 +37,9 @@ LOOP: Final = Guided(
 )
 DEFAULT: Final = Guided(
     note=(
-        "search the first iterator and test for a distinct missing value"
-        " before computing the fallback. For example, use `if (hit :="
-        " next(first, None)) is not None: return hit` before"
-        " `return next(fallback, None)` when hits cannot be `None`."
+        "match on `next(first, None)`, compute the fallback in `case None`,"
+        " and return the hit in `case hit`. Use a distinct sentinel when"
+        " the iterator can yield `None`."
         " Bind an intentionally eager default before calling `next`"
     ),
     topic=Topic.CONTROL_FLOW,
