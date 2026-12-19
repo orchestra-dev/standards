@@ -81,16 +81,6 @@ class Rewrite:
 
 REWRITES: Final = FrozenList((
     Rewrite(
-        rule=RuleId("closed-typeddict"),
-        source=(
-            "from typing import TypedDict\n\n\n"
-            "class RowPayload(TypedDict):\n"
-            "    amount: int\n"
-        ),
-        before="(TypedDict)",
-        after="(TypedDict, closed=True)",
-    ),
-    Rewrite(
         rule=RuleId("declarations-are-final"),
         source="from typing import Final\n\nLIMIT = 3\n",
         before="LIMIT =",

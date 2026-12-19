@@ -31,15 +31,6 @@ jobs:
           git -c credential.helper='!gh auth git-credential' fetch --no-tags --depth=1 origin \
             refs/notes/librarian-runs:refs/prefetch/librarian-runs
 
-      - name: Prefetch legacy outcome notes
-        if: vars.LIBRARIAN_OUTCOME_RETENTION != 'enabled'
-        continue-on-error: true
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          git -c credential.helper='!gh auth git-credential' fetch --no-tags --depth=1 origin \
-            refs/notes/librarian-outcomes:refs/prefetch/librarian-outcomes
-
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951
         with:
           version-file: pyproject.toml

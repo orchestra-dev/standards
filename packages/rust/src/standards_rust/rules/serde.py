@@ -1,11 +1,14 @@
+from pathlib import PurePosixPath
 from typing import Final
 lazy from collections.abc import Iterable, Iterator
 
+from checks.base.ast_grep import Match
 from checks.base.exceptions import Issue, RuleId
 from checks.base.guidance import Guided, Topic
+from checks.base.items import UNNAMED
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 lazy from checks.base.comments import Source
-lazy from std.collections import OrderedMapping, OrderedSet
+lazy from std.collections import OrderedMapping, OrderedSequence, OrderedSet
 
 from standards_rust.rules.policy import function, method
 from standards_rust.rules.serde_labels import label_issues
@@ -32,6 +35,7 @@ from standards_rust.rules.sources import (
     node_text,
     outer_attributes,
     predicates,
+    rust_source,
     rust_trees,
 )
 from standards_rust.rules.use_paths import path_of
@@ -39,6 +43,10 @@ lazy from standards_rust.rules.serde_paths import CodecParameter
 lazy from standards_rust.rules.sources import SyntaxNode
 
 BOOL_CODEC: Final = "serde-bool-codec"
+CODEC_MESSAGE: Final = (
+    "this Serde codec reads or writes a Boolean choice."
+    " Derive a wire enum with named cases and update its readers and fixtures"
+)
 GUIDANCE: Final = FrozenOrderedDict.of({
     RuleId(BOOL_CODEC): Guided(
         note="derive a wire enum with named cases and update its readers and fixtures",
@@ -349,19 +357,47 @@ def codec_issues(file: str, node: SyntaxNode) -> Iterator[Issue]:
         Issue(
             location=f"{file}:{call.start_point.row + 1}",
             rule=BOOL_CODEC,
-            message=(
-                f"[{BOOL_CODEC}] this Serde codec reads or writes a Boolean choice;"
-                " derive a wire enum with named cases and update its readers and fixtures"
-            ),
+            message=f"[{BOOL_CODEC}] {CODEC_MESSAGE}",
         )
         for call in codecs_in(node)
     )
 
 
-def serde_issues(sources: OrderedMapping[str, Source]) -> Iterator[Issue]:
-    for file, syntax in rust_trees(sources):
-        for node in named_children(syntax):
-            if node.type != "function_item":
-                continue
+def functions(
+    sources: OrderedMapping[str, Source],
+) -> Iterator[tuple[str, SyntaxNode]]:
+    return (
+        (file, node)
+        for file, syntax in rust_trees(sources)
+        for node in named_children(syntax)
+        if node.type == "function_item"
+    )
+
+
+def codec_matches(
+    texts: OrderedMapping[PurePosixPath, str],
+) -> OrderedSequence[Match]:
+    sources = FrozenOrderedDict(
+        (path.as_posix(), rust_source(text)) for path, text in texts.items()
+    )
+    return FrozenList(
+        Match(
+            path=PurePosixPath(file),
+            line=call.start_point.row + 1,
+            column=call.start_point.column,
+            rule=BOOL_CODEC,
+            message=CODEC_MESSAGE,
+            item=UNNAMED,
+        )
+        for file, node in functions(sources)
+        for call in codecs_in(node)
+    )
+
+
+def serde_issues(
+    sources: OrderedMapping[str, Source], *, manifest: str | None
+) -> Iterator[Issue]:
+    for file, node in functions(sources):
+        if manifest is None:
             yield from codec_issues(file, node)
-            yield from label_issues(file, node)
+        yield from label_issues(file, node)

@@ -18,6 +18,8 @@ from std.collections import (
 from std.record import record
 lazy from checks.base.exceptions import Exceptions
 
+from standards_rust.rules.serde import BOOL_CODEC
+
 CHECK: Final = "resolved"
 BOOLEAN_STORAGE: Final = "bool-storage"
 DISCARDED_ERROR: Final = "discarded-result-error"
@@ -43,6 +45,7 @@ GUIDANCE: Final = FrozenOrderedDict.of({
     ),
 })
 RULES: Final = FrozenOrderedSet[str]((
+    BOOL_CODEC,
     BOOLEAN_STORAGE,
     DISCARDED_ERROR,
     NUMERIC_CHOICE,

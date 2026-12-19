@@ -57,6 +57,7 @@ pub struct Finding {
 pub struct Analysis<'tcx> {
     pub tcx: TyCtxt<'tcx>,
     pub inventory: bool,
+    pub destinations: numeric::Destinations,
     findings: BTreeMap<(Site, &'static str), Finding>,
     pub allowed_macros: Vec<Site>,
 }
@@ -101,7 +102,7 @@ impl Analysis<'_> {
     }
 }
 
-pub fn inspect(tcx: TyCtxt<'_>, inventory: bool) -> io::Result<Report> {
+pub fn inspect(tcx: TyCtxt<'_>, inventory: bool, destinations: numeric::Destinations) -> io::Result<Report> {
     let source = tcx
         .sess
         .local_crate_source_file()
@@ -124,6 +125,7 @@ pub fn inspect(tcx: TyCtxt<'_>, inventory: bool) -> io::Result<Report> {
     let mut analysis = Analysis {
         tcx,
         inventory,
+        destinations,
         findings: BTreeMap::new(),
         allowed_macros: Vec::new(),
     };

@@ -35,7 +35,12 @@ struct Inspect {
 
 impl Callbacks for Inspect {
     fn after_analysis<'tcx>(&mut self, _: &Compiler, tcx: TyCtxt<'tcx>) -> Compilation {
-        let result = analysis::inspect(tcx, self.inventory).and_then(|report| {
+        let result = numeric::exported(tcx, &self.directory).and_then(|local| {
+            if env::var_os("CARGO_PRIMARY_PACKAGE").is_none() {
+                return Ok(());
+            }
+            let fields = numeric::imported(tcx, &self.directory, local)?;
+            let report = analysis::inspect(tcx, self.inventory, fields)?;
             let bytes = serde_json::to_vec(&report)?;
             let path = self.directory.join(format!("{}.json", std::process::id()));
             fs::write(path, bytes)

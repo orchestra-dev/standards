@@ -37,7 +37,7 @@ description: The standards' rules for Python code. Use whenever you write or edi
 
 - keep each function's cognitive complexity at 10 or under: return early, match on the shape, and move a nested branch into a named function (`STR002`)
 - acquire it in a `with` that releases it, yield it from a context manager that closes it, or bind the acquisition and release with `key.managed(acquire, release)(...)[work]` from `std.capabilities` (`acquire-in-with`)
-- bind the value in the test and test the binding itself: `if found := parse(row):` (`bind-in-the-test`)
+- bind the value where you test its truthiness, as in `if found := parse(row):`. Preserve explicit comparisons with `None` (`bind-in-the-test`)
 - write the value in the head: `match parse(raw):` when no arm reads it, `match (parsed := parse(raw)):` when one does (`bind-the-match-subject`)
 - bound it: take a known number with `islice`, stop on a condition with `takewhile`, or iterate a finite source (`bounded-iteration`)
 - run a side effect in a `for` loop, `for x in xs: print(x)`, and keep comprehensions for the values they build (`comprehension-used-but-ignored-result`)
@@ -107,7 +107,7 @@ description: The standards' rules for Python code. Use whenever you write or edi
 - decode the nested payload into `@record`s where it enters, and read named fields: `config.section.name` (`chained-dict-get`)
 - call the class by its name, `Held(...)`, and declare each class with a `class` statement (`classes-are-named`)
 - spell the parameters, `Callable[[int], str]`, or carry them through a `ParamSpec`: `def decorate[**P, R](f: Callable[P, R]) -> Callable[P, R]` (`closed-callables`)
-- pass `closed=True`, or `extra_items=` with the type the other keys hold (`closed-typeddict`)
+- declare fixed shapes as independent `TypedDict` classes with `closed=True`. For additional keys, specify their value type with `extra_items=` (`closed-typeddict`)
 - declare the fields on the class, and build a changed value with `dataclasses.replace` or a named constructor (`declared-class-hooks`)
 - decode the nested data into `@record`s where it enters, and read named fields: `config.build.cache.path` (`deep-dict-access`)
 - annotate each parameter with the type the function needs, and decode untyped input into it where it enters (`defensive-function-isinstance-heavy`)

@@ -1,7 +1,9 @@
+use std::{collections::BTreeMap, fs, io, path::Path};
+
 use rustc_ast::LitKind;
-use rustc_hir::{Expr, ExprKind, HirId, PatKind, def::Res};
+use rustc_hir::{Expr, ExprKind, HirId, PatKind, def::{DefKind, Res}};
 use rustc_middle::ty::{self, TyCtxt, TypeckResults};
-use rustc_span::{Span, Symbol, def_id::DefId, sym};
+use rustc_span::{Span, def_id::{DefId, LOCAL_CRATE}, sym};
 
 use crate::analysis::{Body, Call};
 
@@ -61,7 +63,7 @@ fn choice<'tcx>(body: &Body<'_, 'tcx>, expr: &'tcx Expr<'tcx>) -> bool {
     }
 }
 
-fn write<'tcx>(body: &mut Body<'_, 'tcx>, value: &'tcx Expr<'tcx>, name: Symbol, span: Span) {
+fn write<'tcx>(body: &mut Body<'_, 'tcx>, value: &'tcx Expr<'tcx>, name: &str, span: Span) {
     if choice(body, value) {
         body.record(span, "numeric-choice", format!(
             "`{name}` stores a two-way choice as 0 or 1. Store an enum that names the two readings and encode that case when writing it out",
@@ -116,35 +118,81 @@ fn forwarded(tcx: TyCtxt<'_>, checked: &TypeckResults<'_>, expr: &Expr<'_>) -> O
     }
 }
 
-pub fn operation<'tcx>(body: &mut Body<'_, 'tcx>, call: &Call<'tcx>) {
-    let tcx = body.analysis.tcx;
-    let Some(definition) = call.def.as_local() else {
-        return;
-    };
-    let Some(callee) = tcx.hir_maybe_body_owned_by(definition) else {
-        return;
-    };
-    let ExprKind::Struct(_, fields, _) = callee.value.peel_blocks().kind else {
-        return;
-    };
-    let checked = tcx.typeck_body(callee.id());
-    for (argument, parameter) in call
-        .receiver
-        .into_iter()
-        .chain(call.args)
-        .zip(callee.params)
-    {
-        if !body.ty(argument).is_integral() {
+pub type Destinations = BTreeMap<String, Vec<(usize, String)>>;
+
+fn destination_fields(tcx: TyCtxt<'_>) -> Destinations {
+    let mut destinations = Destinations::new();
+    for owner in tcx.hir_body_owners() {
+        if !matches!(tcx.def_kind(owner), DefKind::Fn | DefKind::AssocFn)
+            || !tcx.has_typeck_results(owner)
+        {
             continue;
         }
-        let PatKind::Binding(_, binding, _, None) = parameter.pat.kind else {
+        let callee = tcx.hir_body_owned_by(owner);
+        let ExprKind::Struct(_, fields, _) = callee.value.peel_blocks().kind else {
             continue;
         };
-        if let Some(field) = fields
-            .iter()
-            .find(|field| forwarded(tcx, checked, field.expr) == Some(binding))
-        {
-            write(body, argument, field.ident.name, argument.span);
+        let checked = tcx.typeck_body(callee.id());
+        for (index, parameter) in callee.params.iter().enumerate() {
+            let PatKind::Binding(_, binding, _, None) = parameter.pat.kind else {
+                continue;
+            };
+            if let Some(field) = fields
+                .iter()
+                .find(|field| forwarded(tcx, checked, field.expr) == Some(binding))
+            {
+                destinations
+                    .entry(tcx.def_path_hash(owner.to_def_id()).0.to_hex())
+                    .or_default()
+                    .push((index, field.ident.name.to_string()));
+            }
+        }
+    }
+    destinations
+}
+
+pub fn exported(tcx: TyCtxt<'_>, directory: &Path) -> io::Result<Destinations> {
+    let destinations = destination_fields(tcx);
+    if !destinations.is_empty() {
+        let id = tcx.stable_crate_id(LOCAL_CRATE).as_u64();
+        let path = directory.join(format!("{id}.destinations"));
+        fs::write(path, serde_json::to_vec(&destinations)?)?;
+    }
+    Ok(destinations)
+}
+
+pub fn imported(
+    tcx: TyCtxt<'_>,
+    directory: &Path,
+    mut destinations: Destinations,
+) -> io::Result<Destinations> {
+    for &dependency in tcx.crates(()) {
+        let id = tcx.stable_crate_id(dependency).as_u64();
+        let path = directory.join(format!("{id}.destinations"));
+        if path.try_exists()? {
+            let fields: Destinations = serde_json::from_slice(&fs::read(path)?)?;
+            destinations.extend(fields);
+        }
+    }
+    Ok(destinations)
+}
+
+pub fn operation<'tcx>(body: &mut Body<'_, 'tcx>, call: &Call<'tcx>) {
+    let tcx = body.analysis.tcx;
+    let id = tcx.def_path_hash(call.def).0.to_hex();
+    let Some(fields) = body.analysis.destinations.get(&id) else {
+        return;
+    };
+    let arguments = call.receiver.into_iter().chain(call.args);
+    for (index, name) in fields.clone() {
+        if let Some(argument) = arguments.clone().nth(index) {
+            let destination = match call.args {
+                [label, value] if value.hir_id == argument.hir_id
+                    && let ExprKind::Lit(literal) = body.initialized(label).kind
+                    && let LitKind::Str(key, _) = literal.node => format!("{key}` in `{name}"),
+                _ => name,
+            };
+            write(body, argument, &destination, argument.span);
         }
     }
 }
@@ -153,12 +201,12 @@ pub fn expression<'tcx>(body: &mut Body<'_, 'tcx>, expr: &'tcx Expr<'tcx>) {
     match expr.kind {
         ExprKind::Struct(_, fields, _) => {
             for field in fields {
-                write(body, field.expr, field.ident.name, field.ident.span);
+                write(body, field.expr, field.ident.name.as_str(), field.ident.span);
             }
         }
         ExprKind::Assign(target, value, _) => {
             if let ExprKind::Field(_, field) = target.kind {
-                write(body, value, field.name, field.span);
+                write(body, value, field.name.as_str(), field.span);
             }
         }
         _ => {}

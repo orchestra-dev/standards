@@ -192,6 +192,7 @@ def test_python_remedies_pass_the_assembled_rule_checks(tmp_path: Path) -> None:
                 QUEUE_BEFORE, QUEUE_AFTER
             ),
             rule_path(GET_THEN_NONE): lookup_example,
+            rule_path("closed-typeddict"): examples.get("closed-typeddict", ""),
             rule_path(LAZY_IMPORT): catalog_pass(),
         }),
     )
@@ -204,7 +205,61 @@ def test_python_remedies_pass_the_assembled_rule_checks(tmp_path: Path) -> None:
             ),
             rule_path(SPECIALISE_THE_CALL): SPECIALISE_THE_CALL,
             rule_path(GET_THEN_NONE): GET_THEN_NONE,
+            rule_path("closed-typeddict"): "closed-typeddict",
             rule_path(LAZY_IMPORT): "TID251",
         }),
     )
     assert_rewrites(root, examples=examples)
+
+
+def test_a_fix_preserves_extension_of_local_and_imported_typed_dicts(
+    tmp_path: Path,
+) -> None:
+    sources = FrozenOrderedDict.of({
+        "src/remedies/base.py": """\
+from typing import TypedDict
+
+
+class Options(TypedDict, total=False):
+    addopts: str
+
+
+class Local(Options):
+    ini_options: str
+
+
+class Leaf(TypedDict):
+    label: str
+
+
+class Extras(TypedDict, extra_items=str):
+    name: str
+""",
+        "src/remedies/user.py": """\
+from remedies.base import Options
+
+
+class Imported(Options):
+    ini_options: str
+""",
+    })
+    project = tracked_project(tmp_path / "project", files=sources)
+    given = shells.real(project, tools=SUBPROCESSES)
+    (rules,) = (step for step in python.checks(given) if step.name == RULES)
+    shell = shells.shell(
+        project, tools=given.tools, environment=given.environment
+    )
+    for _ in range(2):
+        sites = FrozenList(
+            (row.path, row.line)
+            for row in ran(rules, given=given).findings
+            if row.rule == "closed-typeddict"
+        )
+        assert FrozenList((str(path), line) for path, line in sites) == (
+            ("src/remedies/base.py", 4),
+            ("src/remedies/base.py", 12),
+        )
+        result = fixed(host(shell, pins=given.pins), context=given, check=rules)
+        assert not result.changed
+        for name, source in sources.items():
+            assert held(project / name) == source

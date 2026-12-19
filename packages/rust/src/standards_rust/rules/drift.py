@@ -363,7 +363,9 @@ def rust_sources(
             yield from assertion_issues(parsed)
             yield from test_input_issues(parsed)
             yield from test_module_issues(parsed)
-            yield from serde_issues(parsed)
+            yield from serde_issues(
+                parsed, manifest=snapshot.project.get("Cargo.toml")
+            )
 
 
 RUST: Final = Configuration(

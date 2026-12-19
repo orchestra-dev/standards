@@ -4,7 +4,7 @@ use rustc_span::{Span, Symbol, sym};
 
 use crate::analysis::{Analysis, Body};
 
-fn carries(value: Ty<'_>) -> bool {
+pub fn carries(value: Ty<'_>) -> bool {
     match value.kind() {
         ty::Bool => true,
         ty::Array(element, _) | ty::Slice(element) | ty::Ref(_, element, _) => carries(*element),

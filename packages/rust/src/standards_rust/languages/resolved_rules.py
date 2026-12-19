@@ -7,8 +7,8 @@ lazy from collections.abc import Iterable
 from checks.base.ast_grep import Match
 from checks.base.items import item_at
 from checks.base.values import Passed, Verdict
-from checks.languages.judging import checkers_of, undecoded
-from checks.languages.shared import ScanPolicy, scanned
+from checks.languages.judging import checkers_of, readable_texts, undecoded
+from checks.languages.shared import ScanPolicy, scanned, written_in
 from checks.plan.declaration import (
     Check,
     CheckOptions,
@@ -38,6 +38,7 @@ from standards_rust.rules.resolved import (
     described,
     findings,
 )
+from standards_rust.rules.serde import BOOL_CODEC, codec_matches
 
 BOOLEAN_SYNTAX: Final = FrozenOrderedSet(("bool-position",))
 PARSE_FALLBACK: Final = "parse-and-fallback-exception"
@@ -61,6 +62,8 @@ def duplicates(
     project: PurePosixPath,
 ) -> bool:
     match diagnostic.rule:
+        case "serde-bool-codec":
+            rules = FrozenOrderedSet((BOOL_CODEC,))
         case "bool-storage":
             rules = BOOLEAN_SYNTAX
         case "discarded-result-error":
@@ -116,7 +119,9 @@ def adjusted(
     *,
     reports: OrderedSequence[Report],
     project: PurePosixPath,
+    codecs: OrderedSequence[Match],
 ) -> FrozenList[Match]:
+    syntax = FrozenList((*matches, *codecs))
     diagnostics = findings(reports, project=project)
     allowed = FrozenOrderedSet(
         (site.path, (site.line, site.byte_column))
@@ -134,7 +139,7 @@ def adjusted(
     return FrozenList((
         *(
             row
-            for row in matches
+            for row in syntax
             if kept_syntax(
                 row,
                 macros=known,
@@ -147,7 +152,7 @@ def adjusted(
             policy_finding(row, project=project)
             for row in diagnostics
             if row.rule in RULES
-            and not duplicates(row, matches=matches, project=project)
+            and not duplicates(row, matches=syntax, project=project)
         ),
     ))
 
@@ -157,6 +162,13 @@ def applicable(project: Path) -> bool:
 
 
 def enforced(context: Context, *, scans: Scans) -> Verdict:
+    match readable_texts(
+        context.project, paths=written_in(context, language="rust")
+    ):
+        case Err(error):
+            return undecoded(context, check=CHECK, error=error)
+        case loaded:
+            codecs = codec_matches(loaded.value)
     match resolved.analysed(context):
         case Err(error):
             evidence = undecoded(context, check=CHECK, error=error)
@@ -170,7 +182,12 @@ def enforced(context: Context, *, scans: Scans) -> Verdict:
                 selected=FrozenList(),
                 policy=ScanPolicy(
                     allowed=allowed_macro,
-                    adjust=partial(adjusted, reports=reports, project=project),
+                    adjust=partial(
+                        adjusted,
+                        reports=reports,
+                        project=project,
+                        codecs=codecs,
+                    ),
                     additional_rules=RULES,
                 ),
             )

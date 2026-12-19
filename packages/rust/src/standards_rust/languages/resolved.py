@@ -6,7 +6,15 @@ from functools import partial
 from glob import glob
 from importlib.resources import as_file, files
 from pathlib import Path, PurePosixPath
-from typing import Final, Literal, NewType, TypedDict, assert_never, final
+from typing import (
+    Final,
+    Literal,
+    NewType,
+    NotRequired,
+    TypedDict,
+    assert_never,
+    final,
+)
 lazy from collections.abc import Iterable, Iterator
 
 from checks.base.pins import Pins
@@ -16,6 +24,7 @@ from checks.languages.judging import (
     exceptions_at,
     ruled,
     undecoded,
+    utf8,
 )
 from checks.plan.declaration import Context, Finished
 from checks.runtime.git import worktree
@@ -96,7 +105,14 @@ class ReportFields(TypedDict, closed=True):
 CargoPackageId = NewType("CargoPackageId", str)
 
 
+class DependencyFields(TypedDict, extra_items=json.Value):
+    path: NotRequired[Path | None]
+
+
 class PackageFields(TypedDict, extra_items=json.Value):
+    manifest_path: Path
+    source: str | None
+    dependencies: FrozenList[DependencyFields]
     id: CargoPackageId
     features: FrozenOrderedDict[str, FrozenList[str]]
 
@@ -199,6 +215,58 @@ def cargo_command(context: Context) -> FrozenList[str]:
     return rustup("cargo")
 
 
+def metadata_command(
+    context: Context, *, options: Iterable[str]
+) -> FrozenList[str]:
+    return FrozenList((
+        *cargo_command(context),
+        "metadata",
+        "--format-version=1",
+        *options,
+    ))
+
+
+def invalid_utf8(error: UnicodeDecodeError) -> Malformed:
+    return Malformed(message=f"Cargo did not return UTF-8 ({error})")
+
+
+@do
+def cargo_metadata(result: Finished) -> Steps[WorkspaceFields, Malformed]:
+    if result.status:
+        yield from Err(
+            Malformed(
+                message="Cargo could not describe the workspace for resolved analysis"
+            )
+        )
+    text = yield from utf8(result.stdout).failing_as(invalid_utf8)
+    raw = yield from json.decode(text)
+    workspace = yield from as_type[WorkspaceFields](raw)
+    packages = workspace.get("packages")
+    members = workspace.get("workspace_members")
+    if (
+        not members
+        or not workspace.get("workspace_root").is_absolute()
+        or FrozenOrderedSet(members)
+        - FrozenOrderedSet(package.get("id") for package in packages)
+        or any(
+            not entry.get("manifest_path").is_absolute() for entry in packages
+        )
+    ):
+        yield from Err(
+            Malformed(message="Cargo returned incomplete workspace metadata")
+        )
+    return workspace
+
+
+def lock_options(lock: Path, *, scratch: Path) -> FrozenList[str]:
+    if is_file(lock):
+        return FrozenList(("--locked",))
+    return FrozenList((
+        "--config",
+        f"resolver.lockfile-path='{(scratch / 'Cargo.lock').as_posix()}'",
+    ))
+
+
 def check_compiler(context: Context) -> Verdict | None:
     if cargo_command(context) == rustup("cargo"):
         return None
@@ -218,11 +286,6 @@ class AnalysisMode(Enum):
     INVENTORY = "inventory"
 
 
-class Lockfile(Enum):
-    PRESENT = "present"
-    ABSENT = "absent"
-
-
 def cargo_env(
     binary: Path,
     *,
@@ -231,8 +294,8 @@ def cargo_env(
     mode: AnalysisMode,
 ) -> FrozenOrderedDict[str, str]:
     return FrozenOrderedDict.of({
-        "RUSTC_WORKSPACE_WRAPPER": binary.as_posix(),
-        "RUSTC_WRAPPER": "",
+        "RUSTC_WORKSPACE_WRAPPER": "",
+        "RUSTC_WRAPPER": binary.as_posix(),
         "STANDARDS_RUST_REPORT": evidence.as_posix(),
         "STANDARDS_RUST_INVENTORY": "1"
         if mode is AnalysisMode.INVENTORY
@@ -254,7 +317,7 @@ def configured_features(
 @record
 class Build:
     binary: Path
-    lockfile: Lockfile
+    lock_options: FrozenList[str]
     mode: AnalysisMode
 
 
@@ -289,7 +352,7 @@ def cargo_check(
             str(context.jobs),
             "--target-dir",
             target.as_posix(),
-            *(("--locked",) if build.lockfile is Lockfile.PRESENT else ()),
+            *build.lock_options,
             *features,
         ),
         env=cargo_env(
@@ -456,8 +519,9 @@ def verified(
         return failed(
             "Cargo could not complete resolved analysis; see resolved.log"
         )
+    text = yield from utf8(finished.stdout).failing_as(invalid_utf8)
     expected = yield from expected_targets(
-        finished.stdout.decode(), workspace=workspace, project=context.project
+        text, workspace=workspace, project=context.project
     )
     if not expected or uncovered(
         expected, observed=(row.target for row in emitted)
@@ -477,25 +541,14 @@ def workspace_reports(
     mode: AnalysisMode,
 ) -> Steps[FrozenList[Report] | Verdict, Malformed]:
     viewed = logged(
-        context,
-        argv=(
-            *cargo_command(context),
-            "metadata",
-            "--format-version=1",
-            "--no-deps",
-        ),
+        context, argv=metadata_command(context, options=("--no-deps",))
     )
-    if viewed.status:
-        return failed(
-            "Cargo could not describe the workspace for resolved analysis"
-        )
-    raw = yield from json.decode(viewed.stdout.decode())
-    workspace = yield from as_type[WorkspaceFields](raw)
+    workspace = yield from cargo_metadata(viewed)
     build = Build(
         binary=binary,
-        lockfile=Lockfile.PRESENT
-        if is_file(workspace.get("workspace_root") / "Cargo.lock")
-        else Lockfile.ABSENT,
+        lock_options=lock_options(
+            workspace.get("workspace_root") / "Cargo.lock", scratch=scratch
+        ),
         mode=mode,
     )
     reports = yield from collected(

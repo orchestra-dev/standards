@@ -1,23 +1,12 @@
 id: bind-in-the-test
 language: python
 severity: error
-message: "A value bound directly above `if name:` for that `if` alone, or bound with `:=` and compared with `None`, is bound apart from the test that reads it"
-note: "bind the value in the test and test the binding itself: `if found := parse(row):`"
+message: "The assignment just above this truthiness test is used only by the if statement"
+note: "bind the value where you test its truthiness, as in `if found := parse(row):`. Preserve explicit comparisons with `None`"
 metadata:
   category: banned
   topic: control-flow
 utils:
-  walrus-against-none:
-    kind: comparison_operator
-    all:
-    - has:
-        nthChild: 1
-        kind: parenthesized_expression
-        has:
-          kind: named_expression
-    - has:
-        kind: none
-    - regex: "\\bis(\\s+not)?\\s+None$"
   bound-above:
     kind: if_statement
     all:
@@ -80,13 +69,4 @@ utils:
             kind: identifier
             pattern: $N
 rule:
-  kind: if_statement
-  any:
-  - has:
-      field: condition
-      any:
-      - matches: walrus-against-none
-      - has:
-          stopBy: end
-          matches: walrus-against-none
-  - matches: bound-above
+  matches: bound-above

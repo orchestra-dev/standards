@@ -1,6 +1,7 @@
 from pathlib import Path
 from typing import Final
 
+import pytest
 from checks.base.values import Failed, Passed, Verdict
 from checks.plan.declaration import Finished, Invocation
 from checks.runtime.process import SUBPROCESSES
@@ -255,7 +256,10 @@ def test_the_evidence_key_changes_if_a_path_dependency_changes(
     assert derived is not None
     assert digest(given) == derived
     _ = (provider / "src/lib.rs").write_text("pub fn value() -> u8 { 2 }")
-    assert digest(given) != derived
+    changed = digest(given)
+    assert changed is not None
+    assert changed != derived
+    assert not (project / "Cargo.lock").exists()
 
 
 def test_missing_compiler_coverage_is_not_a_pass(tmp_path: Path) -> None:
@@ -323,3 +327,152 @@ pub fn discarded(flag: bool) -> Unrelated {
     verdict = checked(real(tmp_path, tools=SUBPROCESSES))
     assert sites(verdict) == (("numeric-choice", 9),)
     assert any("`bytes`" in finding.message for finding in verdict.findings)
+
+
+def test_an_external_operation_names_the_destination_at_the_write(
+    tmp_path: Path,
+) -> None:
+    project = repository(tmp_path)
+    provider = tmp_path / "measurements"
+    crate(
+        provider,
+        source="""\
+pub struct Reading { pub field: i64 }
+impl Reading {
+    pub fn quantity(field: i64) -> Self { Self { field } }
+}
+pub struct Observation { pub field: String, pub bytes: Vec<u8> }
+impl Observation {
+    pub fn quantity(field: impl Into<String>, value: i64) -> Self {
+        Self { field: field.into(), bytes: value.to_le_bytes().to_vec() }
+    }
+}
+pub struct Unrelated;
+impl Unrelated {
+    pub fn quantity(_value: i64) -> Self { Self }
+}
+""",
+    )
+    _ = (provider / "Cargo.toml").write_text(
+        MANIFEST.replace("example", "measurements")
+    )
+    crate(
+        project,
+        source="""\
+pub use readings::{Reading as Saved, Observation, Unrelated};
+macro_rules! observed { ($value:expr) => { Saved::quantity($value) } }
+pub fn direct(flag: bool) -> Saved {
+    readings::Reading::quantity(i64::from(flag))
+}
+pub fn generated(flag: bool) -> Saved {
+    let number = if flag { 0 } else { 1 };
+    observed!(number)
+}
+pub fn arrival(up: bool) -> Observation {
+    Observation::quantity("arrival.status-bar-up", i64::from(up))
+}
+pub fn count(items: &[u8]) -> Saved { Saved::quantity(items.len() as i64) }
+pub fn ignored(flag: bool) -> Unrelated { Unrelated::quantity(i64::from(flag)) }
+""",
+    )
+    _ = (project / "Cargo.toml").write_text(
+        MANIFEST
+        + '\n[dependencies]\nreadings = { path = "../measurements", package = "measurements" }\n'
+    )
+    verdict = checked(real(project, tools=SUBPROCESSES))
+    assert sites(verdict) == (
+        ("numeric-choice", 4),
+        ("numeric-choice", 8),
+        ("numeric-choice", 11),
+    )
+    direct, _, observed = verdict.findings
+    assert "`field`" in direct.message
+    assert "`arrival.status-bar-up`" in observed.message
+    assert "`bytes`" in observed.message
+    assert not (project / "Cargo.lock").exists()
+
+
+def test_rules_find_serde_even_through_bindings_and_expansion(
+    tmp_path: Path,
+) -> None:
+    project = repository(tmp_path)
+    crate(
+        project,
+        source="""\
+use serde::{Serialize, Deserialize, Serializer, Deserializer};
+macro_rules! wire { ($writer:ident, $value:expr) => { $writer.serialize_bool($value) } }
+pub fn direct<S: Serializer>(output: S, active: bool) -> Result<S::Ok, S::Error> {
+    output.serialize_bool(active)
+}
+pub fn indirect<S: Serializer>(output: S, active: bool) -> Result<S::Ok, S::Error> {
+    let writer = output;
+    writer.serialize_bool(active)
+}
+pub fn generated<S: Serializer>(output: S, active: bool) -> Result<S::Ok, S::Error> {
+    wire!(output, active)
+}
+pub fn value<S: Serializer>(output: S, active: bool) -> Result<S::Ok, S::Error> {
+    active.serialize(output)
+}
+pub fn read<'de, D: Deserializer<'de>>(input: D) -> Result<bool, D::Error> {
+    let reader = input;
+    bool::deserialize(reader)
+}
+#[derive(Serialize, Deserialize)]
+pub enum State { Ready, Waiting }
+pub struct Local;
+impl Local { pub fn serialize_bool(self, _flag: bool) -> u32 { 0 } }
+pub fn ignored(active: bool) -> u32 { Local.serialize_bool(active) }
+pub fn predicate<S: Serializer>(output: S, active: bool) -> Result<S::Ok, S::Error> {
+    if active { output.serialize_str("ready") } else { output.serialize_str("waiting") }
+}
+""",
+    )
+    _ = (project / "Cargo.toml").write_text(
+        MANIFEST
+        + '\n[dependencies]\nserde = { version = "1", features = ["derive"] }\n'
+    )
+    given = real(project, tools=SUBPROCESSES)
+    verdict = shells.checked("rust", check="rules", given=given)
+    assert sorted(
+        line
+        for rule, line in sites(verdict)
+        if rule == "serde-bool-codec" and line is not None
+    ) == [4, 8, 11, 14, 18]
+    drift = shells.checked("rust", check="exceptions", given=given)
+    assert all(rule != "serde-bool-codec" for rule, _ in sites(drift))
+
+
+@pytest.mark.parametrize(
+    ("flag", "unavailable"),
+    FrozenList((
+        ("--no-deps", Finished(status=1)),
+        (
+            "--no-deps",
+            Finished(
+                status=0,
+                stdout=b'{"packages":[],"workspace_root":"/","workspace_members":[]}',
+            ),
+        ),
+        ("--no-deps", Finished(status=0, stdout=b"\xff")),
+        ("--all-features", Finished(status=0, stdout=b"{}")),
+        ("--all-features", Finished(status=1)),
+        ("-vV", Finished(status=1)),
+        ("--installed", Finished(status=0, stdout=b"")),
+    )),
+)
+def test_an_incomplete_cargo_description_cannot_key_a_pass(
+    tmp_path: Path,
+    flag: str,
+    unavailable: Finished,
+) -> None:
+    project = repository(tmp_path)
+    crate(project, source="pub fn count() -> u8 { 5 }")
+
+    def missing(request: Invocation) -> Finished:
+        if flag in request.argv:
+            return unavailable
+        return SUBPROCESSES.run(request)
+
+    assert digest(real(project, tools=faked(missing))) is None
+    assert not (project / "Cargo.lock").exists()

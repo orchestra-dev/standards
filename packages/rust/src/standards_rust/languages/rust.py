@@ -1814,6 +1814,9 @@ def keyed_rules(check: Check, *, context: Context) -> Check:
                 utilities / "serde-bool-conversion.yml",
                 HOME / "languages/rust.py",
                 HOME / "rules/catalog.py",
+                HOME / "rules/serde.py",
+                HOME / "rules/serde_paths.py",
+                HOME / "rules/sources.py",
             )
         ),
     )
