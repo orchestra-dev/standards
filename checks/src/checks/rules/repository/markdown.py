@@ -82,7 +82,7 @@ def budgeted(
     *,
     prefix: PurePosixPath,
     specs: Specs | None,
-    fixtures: OrderedSequence[PurePosixPath] = (),
+    fixtures: OrderedSequence[PurePosixPath] = FrozenList(),
 ) -> Outcome:
     return reported(
         FrozenList(

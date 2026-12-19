@@ -581,7 +581,7 @@ def budgeted(root: Path, *, scope: Scope) -> Steps[Outcome, Malformed]:
         (yield from readable_texts(root, paths=scope.sources)),
         prefix=scope.prefix,
         specs=allowed.specs if isinstance(allowed.specs, Specs) else None,
-        fixtures=allowed.fixtures or (),
+        fixtures=allowed.fixtures or FrozenList(),
     )
 
 
