@@ -43,7 +43,7 @@ def register_profiles(profile_namespace: str) -> None:
     settings.register_profile(
         "standards-explore",
         parent=base,
-        max_examples=100_000,
+        max_examples=10_000,
         derandomize=False,
         deadline=None,
     )

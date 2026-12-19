@@ -10,7 +10,7 @@ from std.collections import (
     OrderedSequence,
 )
 
-from checks.base.values import Failed, Finding, ScopeName, Verdict
+from checks.base.values import Finding, ScopeName, Verdict
 from checks.plan.selection import credited
 from checks.plan.units import named
 from checks.runtime.units import by_place
@@ -61,24 +61,26 @@ def test_a_finding_at_another_unit_leaves_each_unit_charge(
     SCOPES,
     SCOPES,
     strategies.from_type(FrozenList[Finding]),
+    strategies.from_type(Finding),
 )
 def test_a_finding_in_another_scope_leaves_the_credited_findings(
     verdict: Verdict,
     scope: ScopeName,
     other: ScopeName,
     findings: FrozenList[Finding],
+    added: Finding,
 ) -> None:
     _ = assume(scope != other)
     before = replace(
         verdict,
-        status=Failed(),
         findings=findings,
         owned=FrozenOrderedDict.of({scope: findings}),
     )
     after = replace(
         before,
-        findings=FrozenList((*findings, *verdict.findings)),
-        owned=before.owned | FrozenOrderedDict.of({other: verdict.findings}),
+        findings=FrozenList((*findings, added)),
+        owned=before.owned
+        | FrozenOrderedDict.of({other: FrozenList((added,))}),
     )
     assert (
         credited(after, scope=scope).findings
@@ -93,4 +95,4 @@ def test_findings_stay_attached_to_the_units_own_scope(
 ) -> None:
     scope = named(unit.subject)
     charged = by_place(FrozenList(((finding, FrozenList((scope,))),)))
-    assert charged == {scope: FrozenList((finding,))}
+    assert charged == FrozenOrderedDict.of({scope: FrozenList((finding,))})

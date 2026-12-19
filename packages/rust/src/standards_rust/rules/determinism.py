@@ -34,7 +34,11 @@ PROFILE_OVERRIDE: Final = "proptest-profile-override"
 NONDETERMINISTIC_INPUT: Final = "nondeterministic-test-input"
 GUIDANCE: Final = FrozenOrderedDict.of({
     RuleId(PROFILE_OVERRIDE): Guided(
-        note="Use the shared proptest profile for the case count and seed.",
+        note=(
+            "Use the shared proptest profile and a strategy per core type."
+            " Test shell behavior with examples at its seam and replay"
+            " counterexamples as explicit test cases."
+        ),
         topic=Topic.TESTS,
     ),
     RuleId(NONDETERMINISTIC_INPUT): Guided(

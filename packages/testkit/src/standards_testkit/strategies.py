@@ -20,6 +20,7 @@ from checks.base.values import (
     Skipped,
     Verdict,
 )
+from checks.plan.command_checks import relative_path
 from checks.plan.parts import Part, PartTable, parse_part
 from checks.plan.units import named
 from hypothesis import strategies
@@ -61,12 +62,14 @@ from std.testing import register_strategies
 
 SEGMENTS: Final = 4
 SEGMENT: Final = strategies.text(
-    strategies.characters(exclude_characters="/\\", exclude_categories=("Cs",)),
+    strategies.characters(
+        exclude_characters="/\\\0", exclude_categories=("Cs",)
+    ),
     min_size=1,
     max_size=8,
 )
 REPO_SEGMENT: Final = strategies.text(
-    strategies.characters(exclude_categories=("Cs",)),
+    strategies.characters(exclude_characters="\0", exclude_categories=("Cs",)),
     min_size=1,
     max_size=8,
 )
@@ -159,9 +162,21 @@ EXCEPTION_ENTRIES: Final = EXCEPTION_TABLES.flatmap(decoded_entry)
 CHECK_NAMES: Final = strategies.from_regex(
     r"[a-z][a-z0-9-]{0,7}", fullmatch=True
 )
+
+
+def decoded_part_path(
+    path: RepoPath,
+) -> strategies.SearchStrategy[PurePosixPath]:
+    match relative_path(posix_path(path).as_posix()):
+        case PurePosixPath() as folder:
+            return strategies.just(folder)
+        case _:
+            return strategies.nothing()
+
+
 PARTS: Final = strategies.builds(
     PartTable,
-    path=REPO_PATHS.map(posix_path),
+    path=REPO_PATHS.flatmap(decoded_part_path),
     language=strategies.sampled_from(("python", "rust", "typescript")),
     checks=optional_list(CHECK_NAMES),
     test_env=optional_list(IDENTIFIER),

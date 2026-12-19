@@ -2697,7 +2697,9 @@ def taught(standards: str) -> Teaching:
                 note=(
                     "install `fast-check@4.11.0` as a dev dependency in the"
                     " participating project or workspace, use the shared seed"
-                    " and run count, and commit regression cases with `examples`"
+                    " and run count, and commit regression cases with `examples`."
+                    " Give core types their own arbitrary and test the shell"
+                    " with examples at its seam."
                 ),
                 topic=Topic.TESTS,
             ),
