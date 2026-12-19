@@ -315,6 +315,8 @@ def test_the_language_declares_its_checks_in_order(root: Path) -> None:
         "types": ("BASEDPYRIGHT",),
         "failure-overlap": ("BASEDPYRIGHT",),
         "rules": ("AST_GREP",),
+        "test": ("UV",),
+        "mutation": ("UV",),
         "unused": ("VULTURE",),
         "unused-tests": ("VULTURE",),
         "imports": ("IMPORT_LINTER",),

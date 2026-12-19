@@ -52,6 +52,7 @@ def pytest_collection_modifyitems():
         text="""\
 from pathlib import Path
 
+import pygit2
 import pytest
 from hypothesis import settings
 
@@ -63,8 +64,9 @@ def test_value(n):
     assert value() == n
 
 
-def test_other(project_value):
+def test_other(project_value, tmp_path):
     assert project_value == 42
+    assert pygit2.discover_repository(str(tmp_path)) is None
     assert not Path("checkout-only").exists()
     assert not Path("ignored-only").exists()
     assert settings.default.max_examples == 1000
@@ -84,11 +86,13 @@ def test_other(project_value):
     return repository
 
 
-def tracked_lease(repository: pygit2.Repository, *, temp: Path) -> TreeRun:
-    scratch = Scratch.within(PurePosixPath(temp))
+def tracked_lease(repository: pygit2.Repository) -> TreeRun:
+    tracked = TrackedTree.of(repository).synced()
+    scratch = Scratch.within(
+        PurePosixPath(tracked.root.parent / "runs" / "scratch")
+    )
     for folder in scratch.folders():
         Path(folder).mkdir(parents=True)
-    tracked = TrackedTree.of(repository).synced()
     return tree_run(
         PurePosixPath(tracked.root),
         venv=PurePosixPath(Path(executable).parent.parent),
@@ -102,7 +106,7 @@ def test_the_test_recorder_attests_hits_and_collection_for_its_snapshot(
 ) -> None:
     project = tmp_path / "project"
     repository = recording_project(project)
-    lease = tracked_lease(repository, temp=tmp_path / "scratch")
+    lease = tracked_lease(repository)
     environment = FrozenOrderedDict.of({
         "XDG_CACHE_HOME": str(tmp_path / "cache")
     })
