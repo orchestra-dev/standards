@@ -787,6 +787,25 @@ Passes:
 const Name = Schema.String;
 ```
 
+## `stringly-typed-field`
+
+Fails:
+
+```typescript
+interface Job {
+  readonly path: string;
+}
+```
+
+Passes:
+
+```typescript
+interface Job {
+  readonly path: RepoPath;
+  readonly jobId: JobId;
+}
+```
+
 ## `untyped-parser`
 
 Fails:

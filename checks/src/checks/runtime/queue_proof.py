@@ -16,14 +16,13 @@ from pygit2.enums import FileMode
 from std.collections import FrozenList, FrozenOrderedDict
 from std.record import stateful
 from std.result import Err, Ok, catching, value
-lazy from pygit2 import IndexEntry, Oid
+lazy from pygit2 import IndexEntry, Oid, Repository
 lazy from std.collections import OrderedMapping, OrderedSequence
 
 from checks.runtime.git import repository
 from checks.runtime.keying import Input, input_digest
 from checks.runtime.notes import ORIGIN
 from checks.runtime.outcome_plan import clean_commit
-lazy from checks.runtime.git import Repository
 lazy from checks.runtime.shell import Shell
 
 RUNS_REF: Final = "refs/notes/librarian-runs"
@@ -201,13 +200,14 @@ def exact_sources(proof: Proof, *, shell: Shell) -> bool:
     )
 
 
+def proof_commit(repo: Repository, *, message: str) -> Oid:
+    tree = repo.TreeBuilder().write()
+    return repo.create_commit(None, RECORDER, RECORDER, message, tree, [])
+
+
 @catching(GitError, KeyError, OSError, ValueError)
 def published(proof: Proof) -> bool:
-    repo = proof.remote.repository
-    tree = repo.TreeBuilder().write()
-    commit = repo.create_commit(
-        None, RECORDER, RECORDER, proof.message, tree, []
-    )
+    commit = proof_commit(proof.remote.repository, message=proof.message)
     return proof.remote.replace_refs(
         at=proof.refs, updates=FrozenOrderedDict.of({proof.ref: commit})
     )

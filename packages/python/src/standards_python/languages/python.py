@@ -6,6 +6,7 @@ from glob import escape
 from hashlib import sha256
 from importlib.resources import files
 from itertools import compress, starmap
+from os import pathsep
 from pathlib import Path, PurePosixPath
 from posixpath import relpath
 from sys import stdlib_module_names
@@ -115,6 +116,7 @@ from standards_python.languages.files import (
     source_text,
 )
 from standards_python.languages.hermetic import (
+    HYPOTHESIS,
     NO_ENVIRONMENT,
     PythonTree,
     failed_start,
@@ -227,6 +229,7 @@ from standards_python.rules.collection_returns import (
 from standards_python.rules.commands import (
     MUTMUT_RUNNER,
     RELEASE,
+    UV_RUN,
     ImportEnvironment,
     import_linter,
     mutmut_run,
@@ -2402,7 +2405,11 @@ def exploration(
 ) -> Command:
     return Command(
         argv=FrozenList((
-            *PYTEST_RUN,
+            *UV_RUN,
+            "python",
+            "-m",
+            "pytest",
+            *HYPOTHESIS,
             "-p",
             "no:cacheprovider",
             "-x",
@@ -2413,9 +2420,17 @@ def exploration(
             "--",
             *targets,
         )),
-        env=pytest_environment(context)
-        | FrozenOrderedDict.of({
-            "HYPOTHESIS_STORAGE_DIRECTORY": str(context.logs / "hypothesis")
+        env=FrozenOrderedDict.of({
+            "PYTHONPATH": pathsep.join(
+                filter(
+                    None,
+                    (
+                        str(Path(HYPOTHESIS_PLUGIN).parent),
+                        context.environment.get("PYTHONPATH", ""),
+                    ),
+                )
+            ),
+            "HYPOTHESIS_STORAGE_DIRECTORY": str(context.logs / "hypothesis"),
         }),
         cwd=context.project.as_posix(),
     )

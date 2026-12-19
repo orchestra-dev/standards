@@ -4,12 +4,13 @@ from typing import Final
 from checks.base.values import Failed, Passed, Verdict
 from checks.plan.declaration import Finished, Invocation
 from checks.runtime.process import SUBPROCESSES
-from standards_rust.languages.resolved import checked, host_capabilities
-from standards_rust.languages.resolved_inputs import digest
 from standards_testkit import shells
 from standards_testkit.shells import faked, real
 from standards_testkit.worktrees import repository
 from std.collections import FrozenList
+
+from standards_rust.languages.resolved import checked, host_capabilities
+from standards_rust.languages.resolved_inputs import digest
 
 MANIFEST: Final = (
     '[package]\nname = "example"\nversion = "0.1.0"\nedition = "2024"\n'

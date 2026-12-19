@@ -20,7 +20,7 @@ description: The standards' rules for Python code. Use whenever you write or edi
 - annotate the module-level name `Final` and decorate the class `@final` (`declarations-are-final`)
 - use `OrderedSequence`, `OrderedMapping`, or `OrderedSet` to read a collection. Use `FrozenList`, `FrozenOrderedDict`, or `FrozenOrderedSet` when the annotation promises a frozen value (`immutable-annotations`)
 - build a `FrozenList`, `FrozenOrderedDict` or `FrozenOrderedSet` from std.collections (`immutable-constructors`)
-- build a `FrozenList`, `FrozenOrderedDict` or `FrozenOrderedSet` from std.collections; a membership test searches a set display; a module that imports pygit2 may pass a list display straight to a call, since its API demands a list (`immutable-literals`)
+- build a `FrozenList`, `FrozenOrderedDict` or `FrozenOrderedSet` from std.collections; a membership test searches a set display; a concrete vendor argument may take a display at `pytest.main(args)`, `pygit2.Repository.create_commit(parents)` or `MCPServer.call_tool(arguments)` (`immutable-literals`)
 - build the mapping in one expression and iterate that: `totals = FrozenOrderedDict((row.key, row.value) for row in rows)` (`init-populate-iterate-dict`)
 - build the set in one expression: `FrozenOrderedSet(tag for row in rows for tag in row.tags())` (`manual-set-union-loop`)
 - construct the merge once and freeze it: `FrozenOrderedDict.of({key: value for patch in patches for key, value in patch.items()})` (`mapping-merge`)
@@ -36,6 +36,7 @@ description: The standards' rules for Python code. Use whenever you write or edi
 ## Control flow
 
 - keep each function's cognitive complexity at 10 or under: return early, match on the shape, and move a nested branch into a named function (`STR002`)
+- acquire it in a `with` that releases it, yield it from a context manager that closes it, or bind the acquisition and release with `key.managed(acquire, release)(...)[work]` from `std.capabilities` (`acquire-in-with`)
 - bind the value in the test and test the binding itself: `if found := parse(row):` (`bind-in-the-test`)
 - write the value in the head: `match parse(raw):` when no arm reads it, `match (parsed := parse(raw)):` when one does (`bind-the-match-subject`)
 - bound it: take a known number with `islice`, stop on a condition with `takewhile`, or iterate a finite source (`bounded-iteration`)
@@ -74,6 +75,7 @@ description: The standards' rules for Python code. Use whenever you write or edi
 - move a cohesive operation and its callers to their owner and remove the superseded entry point (`class-method-count`)
 - have the closure take the value and return the new one, and bind the result: `total = step(total, item)` (`closures-return-values`)
 - move the call into an async `@effect` function (`direct-io`)
+- give the method a collaborator through a field or a capability from `std.capabilities`, and bind the concrete implementation where the shell assembles the work (`effects-are-collaborators`)
 - delete the `__init__`; the class inherits the default constructor (`empty-init`)
 - give `@failing` or `@effect(failing=...)` a concrete success type that cannot contain the failure class (`failure-overlap`)
 - write one helper that returns the row or `None`, and call it: `row = fetch_one_or_none(cursor)` (`fetchone-none-check`)
@@ -81,6 +83,7 @@ description: The standards' rules for Python code. Use whenever you write or edi
 - write the keywords out after a `*`, annotate the bag `**options: Unpack[Options]` with a `TypedDict`, or forward a `ParamSpec` as `**kwargs: P.kwargs` (`keywords-are-declared`)
 - write a `def` that raises: `def fail() -> Never: raise ValueError` (`lambda-generator-throw`)
 - declare one parameter per value, or unpack the sequence with a pattern: `match args: case [first, second]: ...` (`len-arity-raise`)
+- Use a span with `Effect.traced` from std.effect. (`measure-through-telemetry`)
 - pass an existing named callable or define a function with `def` (`named-functions`)
 - read the value from `self` in the method, or make the parameter required (`optional-param-self-getter-fallback`)
 - loop over a constant sequence of validators: `for validate in VALIDATORS: validate(x)` (`repeated-validation-calls`)
@@ -113,10 +116,11 @@ description: The standards' rules for Python code. Use whenever you write or edi
 - take parameters that are never `None` and resolve missing values once in the caller, or chain the steps through a `Result` from `std.result` (`defensive-none-return-heavy`)
 - annotate the parameters with the types the function reads, without `None`, and resolve them where the input enters (`defensive-validator-returnmix`)
 - delete the property and read the attribute; name the field for what the property was called (`direct-attributes`)
-- make it a union of one frozen record per kind, each with only its own fields, and `match` on the record, for example `match symbol: case Function(): ...` (`dispatch-on-a-kind-field`)
+- when the kind determines behaviour, match on distinct record variants such as `case Function():`. Keep independent labels as data and pass them through directly (`dispatch-on-a-kind-field`)
 - use `Path` for paths on the host filesystem. Use `PurePosixPath` when the format specifies POSIX syntax, such as a Git tree entry. Give serialized input a text name such as `path_text` and decode it where it enters. Use a domain name such as `json_pointer` for other kinds of addresses. (`filesystem-path-type`)
 - annotate the parameters with the types the work needs, and decode the input into them once, where it enters (`function-with-many-type-guards`)
 - name the element type, `dict[str, int]`, or spell the shape as a `@record` or a `Protocol` (`generic-with-any`)
+- keep the shared fields on one record and carry the choice as a typed label. Use separate variants when the choice changes the data or behaviour (`identical-record-branches`)
 - declare it with the type keyword: `type Name = ...` (`implicit-type-alias`)
 - accept the type the operation needs and decode external input where it enters. When variants genuinely need different behavior, use class patterns in a `match`. An `__eq__` method may guard its operand before returning `NotImplemented` for an unsupported type. (`isinstance-branch`)
 - annotate the parameter with the type it needs, `def f(x: int)`, and decode untyped input into it in the shell where it enters (`isinstance-guard-raise`)
@@ -135,7 +139,7 @@ description: The standards' rules for Python code. Use whenever you write or edi
 - join named segments with `base / child`. Use `Path(text)` for a filesystem path supplied as text and `Path(*segments)` for a sequence of components. (`path-composition`)
 - set the attribute in `__init__` and annotate it without `None`, so every method can read it as it is (`per-method-assert-not-none`)
 - use a frozen collection of value types or a record. Keep live runtime objects in a regular class (`record-field-value-type`)
-- make it a union of one frozen record per kind, each with only its own fields, and `match` on the record. A `kind`, `type` or `tag` field annotated with `str` needs two nullable fields beside it. An enum or a `Literal` of two or more values needs one. A `@closed_record` class keeps the layout its wire format fixes, so convert it to and from the per-kind records at one seam (`record-tagged-union-discriminator`)
+- put only the fields that depend on the choice in separate record variants. Keep shared fields on the enclosing record. A `kind`, `type` or `tag` field annotated with `str` needs two nullable fields beside it. An enum or a `Literal` of two or more values needs one. A `@closed_record` class keeps the layout its wire format fixes, so convert it to and from the per-kind records at one seam (`record-tagged-union-discriminator`)
 - annotate the value without `None` and convert it as it is: `str(x)` (`redundant-coerce-to-str`)
 - annotate the parameters with the types they need, and decode untyped input into them in the shell where it enters (`repeated-isinstance-validation`)
 - return a `Result` from `std.result` whose `Err` names the condition that failed, or take inputs that already meet the conditions (`return-none-guard-ladder`)
@@ -165,9 +169,10 @@ description: The standards' rules for Python code. Use whenever you write or edi
 
 ## Imports
 
-- import the name as it is; when it clashes with a builtin or another name in the module, import the module and write `module.name` (`imports-keep-their-names`)
+- import the name as it is; when it clashes with a builtin or another name in the module, import the module and write `module.name`. In a module listed under `[tool.standards] interfaces`, use `from module import Name as Name` for an explicit public re-export (`imports-keep-their-names`)
 - import unconditionally at the top of the module, and pass a dependency that varies in as a parameter (`static-imports`)
 - import the module with an `import` statement (`static-modules`)
+- Use `std.telemetry.written` at the entry point and `Effect.traced` to report work. (`telemetry-configured-once`)
 
 ## Layers
 
@@ -227,7 +232,7 @@ description: The standards' rules for Python code. Use whenever you write or edi
 - assert on the value the code under test returns, such as `assert parsed(raw) == expected` (`assert-meaningful`)
 - use a Hypothesis strategy, fixed test data or a controlled clock (`deterministic-test-input`)
 - commit the input as a Hypothesis `@example` (`hypothesis-explicit-seed`)
-- leave the example budget, deadline, database and seed policy to the active Hypothesis profile (`hypothesis-profile-owned`)
+- use round-trip, idempotence and metamorphic properties for pure core logic, test the shell with examples at its seam, and leave draw settings to the active Hypothesis profile (`hypothesis-profile-owned`)
 - pass the collaborator or the environment in as a parameter, and hand the test a fake runner or a temporary folder (`no-monkeypatch`)
 - call the shared setup from the test as a helper function; build an expensive result that no test mutates once, in a helper cached with `functools.cache` (`setup-from-helpers`)
 - call the rule's function, or run its case through the in-process case runner `standards_testkit.cases.ran`; only a test file declared in `[[e2e]]` in checks.toml starts the program, at most 8 times (`starts-own-program`)
@@ -251,7 +256,7 @@ These rules apply only to core modules. A core module imports only core modules,
 
 ### Functions
 
-- take plain values or synchronous streams of values in public core functions, and keep streams out of fields. Keep files, clients, ports and callbacks in the shell. Write a plain `def` that returns a `std.effect` description for the shell to run (`PUR003`)
+- take plain values or synchronous streams of values in public core functions, and keep streams out of fields. A plain `def` that returns `std.effect.Effect` can take a port declared as the payload of a std service or capability. Bind that port in the shell, along with files, clients and callbacks (`PUR003`)
 
 ### Imports
 

@@ -1777,7 +1777,9 @@ def keyed_rules(check: Check, *, context: Context) -> Check:
             )
         ),
     )
-    return resolved_rules.with_analysis(keyed, context=context, scans=rule_scans)
+    return resolved_rules.with_analysis(
+        keyed, context=context, scans=rule_scans
+    )
 
 
 def cargo_configs(context: Context) -> Iterator[str]:

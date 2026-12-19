@@ -2,10 +2,10 @@ import type { ConfigEnv } from "vitest/config";
 import { defineConfig } from "vitest/config";
 
 const modes = {
+  explore: { bail: 0, runs: 100_000 },
   fast: { bail: 0, runs: 10, seed: 42 },
   full: { bail: 0, runs: 1000, seed: 42 },
   mutation: { bail: 1, runs: 10, seed: 42 },
-  explore: { bail: 0, runs: 100_000 },
 } as const;
 
 type Mode = keyof typeof modes;

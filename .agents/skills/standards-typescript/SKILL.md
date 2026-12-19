@@ -58,6 +58,7 @@ description: The standards' rules for TypeScript code. Use whenever you write or
 - read the body with `.text()` and decode it with `Schema.fromJsonString` and a declared payload schema (`response-json`)
 - decode optional input once at the boundary into a type without `undefined`, or return an `Option` (`return-none-guard-ladder`)
 - decode the value with a schema of its shape, such as `Schema.Struct` (`schema-any`)
+- give the field a domain type and decode the string at the boundary (`stringly-typed-field`)
 - decode the parser's output with a declared schema at the boundary, such as `Schema.decodeUnknown` (`untyped-parser`)
 - decode the text once with a Schema, such as `Schema.NumberFromString`, and keep the decoded value (`verbose-type-conversion-chain`)
 
@@ -114,7 +115,7 @@ description: The standards' rules for TypeScript code. Use whenever you write or
 ## Tests
 
 - pass fixed IDs and controlled clocks to tests and draw varying inputs through property strategies (`lint/standards-test/nondeterministic-input`)
-- install `fast-check@4.11.0` as a dev dependency in the participating project or workspace, use the shared seed and run count, and commit regression cases with `examples` (`lint/standards-test/property-profile`)
+- install `fast-check@4.11.0` as a dev dependency in the participating project or workspace, use the shared seed and run count, and commit regression cases with `examples`. Give core types their own arbitrary and test the shell with examples at its seam. (`lint/standards-test/property-profile`)
 - pass the collaborator or the environment in as a parameter, and hand the test a fake of it (`no-monkeypatch`)
 - call the shared setup from the test as a helper function; build an expensive result that no test mutates once, in a module-level constant or a cached helper (`setup-from-helpers`)
 - call the function under test, or run its case in process; only a test file declared in `[[e2e]]` in checks.toml starts the program, at most 8 times (`starts-own-program`)

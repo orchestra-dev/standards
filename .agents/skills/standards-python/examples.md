@@ -161,7 +161,7 @@ Fails:
 ```python
 import pygit2
 
-parents = [parent.id]
+project_call([])
 ```
 
 Passes:
@@ -1179,6 +1179,20 @@ def f(args):
     if not args:
         raise ValueError
     return args
+```
+
+## `measure-through-telemetry`
+
+Fails:
+
+```python
+started = time.perf_counter()
+```
+
+Passes:
+
+```python
+deadline = clock.monotonic() + budget
 ```
 
 ## `named-functions`
@@ -2538,6 +2552,20 @@ Passes:
 import vulture
 ```
 
+## `telemetry-configured-once`
+
+Fails:
+
+```python
+import opentelemetry.sdk.trace as sdk
+```
+
+Passes:
+
+```python
+from std.telemetry import written
+```
+
 ## `comprehension-past-a-guard`
 
 Fails:
@@ -2658,8 +2686,11 @@ def f(d):
 Passes:
 
 ```python
-def f(d):
-    match d.get("k"):
+from std.collections import OrderedMapping
+
+
+def amount(rows: OrderedMapping[str, int]) -> int:
+    match rows.get("k"):
         case None:
             return 0
         case found:

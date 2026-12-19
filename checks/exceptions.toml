@@ -5,9 +5,12 @@ names = ["Guidance"]
 reason = "The topic groups rules for publication. Failing and passing snippets can each be present for any topic."
 
 [[exception]]
-path = "src/checks/**/*.py"
+path = "**/*.py"
 rule = "direct-io"
 names = [
+    "build_backend.hooks.bundled_source",
+    "build_backend.hooks.build_sdist",
+    "build_backend.hooks.build_wheel",
     "checks.cli.read_parts",
     "checks.cli.started_run",
     "checks.languages.judging.applied",
@@ -44,7 +47,6 @@ names = [
     "checks.runtime.keying.read",
     "checks.runtime.keying.tree_entry",
     "checks.runtime.keying.tree_hash",
-    "checks.runtime.measurements.write",
     "checks.runtime.merge_group_outcomes.program.resolve",
     "checks.runtime.merge_group_outcomes.program.write_scope",
     "checks.runtime.outcome_plan.clean_commit",
@@ -76,4 +78,21 @@ names = [
     "checks.runtime.units.repo_path",
     "checks.runtime.units.shipped_entry",
 ]
-reason = "shell-effect: The existing synchronous runner and planner read configuration, produce check logs and manage child processes before the framework can run those operations as std effects."
+reason = "shell-effect: The existing synchronous runner and planner read configuration, produce check logs and manage child processes before the framework can run those operations as std effects. The PEP 517 backend must stage build inputs before the runtime is installed."
+
+[[exception]]
+path = "build_backend/hooks.py"
+rule = "no-collections-module"
+reason = "The isolated PEP 517 backend has only the standard library and uv_build. Hook signatures accept the build frontend's mapping."
+
+[[exception]]
+path = "build_backend/hooks.py"
+rule = "filesystem-path-type"
+names = ["build_sdist", "build_wheel"]
+reason = "PEP 517 supplies directory names as strings. The hooks immediately convert them to Path."
+
+[[exception]]
+path = "build_backend/hooks.py"
+rule = "keyword-only-tail"
+names = ["build_wheel"]
+reason = "PEP 517 permits the frontend to pass metadata_directory as the third positional argument."

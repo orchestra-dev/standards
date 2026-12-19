@@ -7,6 +7,8 @@ from typing import Final
 
 import uv_build
 
+build_editable: Final = uv_build.build_editable
+
 PIN_FILES: Final = (
     ".python-version",
     "pyproject.toml",

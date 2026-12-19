@@ -56,7 +56,7 @@ name = "the rules import no other language's rules"
 type = "forbidden"
 source_modules = ["standards_typescript.rules"]
 forbidden_modules = ["checks.rules.docs"]
-allow_indirect_imports = "True"
+allow_indirect_imports = true
 
 [tool.pytest]
 strict = true
