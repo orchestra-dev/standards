@@ -331,7 +331,9 @@ def scan_function(
         or (scope.outside_class is not None and not factory(node, scope=scope)),
     )
     scoped = replace(
-        body, owned=body.owned | manager_owned(node, header=scope, body=body)
+        body,
+        owned=body.owned
+        | FrozenOrderedSet(manager_owned(node, header=scope, body=body)),
     )
     for statement in node.body:
         yield from scan(statement, scope=scoped)
@@ -548,20 +550,19 @@ def acquired(node: stmt, *, bindings: Bindings) -> tuple[str, Call] | None:
 
 def manager_owned(
     node: FunctionDef | AsyncFunctionDef, *, header: Scope, body: Scope
-) -> FrozenOrderedSet[Call]:
+) -> Iterator[Call]:
     if not any(
         reference(decorator, bindings=header.bindings)
         in {"contextlib.contextmanager", "contextlib.asynccontextmanager"}
         for decorator in node.decorator_list
     ):
-        return FrozenOrderedSet()
-    return FrozenOrderedSet(
-        call
-        for first, second in pairwise(node.body)
-        if (found := acquired(first, bindings=body.bindings)) is not None
-        for name, call in (found,)
-        if releases(second, name=name)
-    )
+        return
+    for first, second in pairwise(node.body):
+        match acquired(first, bindings=body.bindings):
+            case name, call if releases(second, name=name):
+                yield call
+            case _:
+                pass
 
 
 def judge_acquisition(node: AST, scope: Scope) -> Iterator[Finding]:

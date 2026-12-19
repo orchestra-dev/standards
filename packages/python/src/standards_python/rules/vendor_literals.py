@@ -25,7 +25,8 @@ from ast import (
     expr,
     iter_child_nodes,
 )
-from itertools import chain
+from enum import Enum, auto
+from itertools import chain, islice
 from pathlib import PurePosixPath
 from typing import Final
 lazy from collections.abc import Iterable, Iterator
@@ -131,12 +132,12 @@ def scoped(node: AST, *, outer: Bindings) -> Bindings:
     ))
 
 
-def statements(node: AST) -> tuple[AST, ...]:
+def statements(node: AST) -> OrderedSequence[AST]:
     match node:
         case Module() | ClassDef() | FunctionDef() | AsyncFunctionDef():
-            return (*node.body,)
+            return FrozenList(node.body)
         case _:
-            return ()
+            return FrozenList()
 
 
 def declarations_in(node: AST) -> Iterator[tuple[str, str]]:
@@ -200,7 +201,7 @@ def arg_at(call: Call, index: int, *, name: str) -> expr | None:
     if any(isinstance(argument, Starred) for argument in call.args):
         return None
     if len(call.args) > index:
-        return call.args[index]
+        return next(islice(call.args, index, None), None)
     return next(
         (item.value for item in call.keywords if item.arg == name), None
     )
@@ -211,25 +212,36 @@ def call_displays(call: Call, *, bindings: Bindings) -> Iterator[List | Dict]:
         case Attribute(value=owner, attr="create_commit") if (
             receiver(owner, bindings=bindings) == REPOSITORY_INSTANCE
         ):
-            yield from displays(arg_at(call, 5, name=""), kind=List)
+            yield from displays(
+                arg_at(call, 5, name=""), kind=DisplayShape.LIST
+            )
         case Attribute(value=owner, attr="call_tool") if (
             receiver(owner, bindings=bindings) == SERVER_INSTANCE
         ):
-            yield from displays(arg_at(call, 1, name="arguments"), kind=Dict)
+            yield from displays(
+                arg_at(call, 1, name="arguments"), kind=DisplayShape.DICT
+            )
         case _ if reference(call.func, bindings=bindings) == "pytest.main":
-            yield from displays(arg_at(call, 0, name="args"), kind=List)
+            yield from displays(
+                arg_at(call, 0, name="args"), kind=DisplayShape.LIST
+            )
         case _:
             pass
 
 
-def displays(
-    node: expr | None, *, kind: type[List | Dict]
-) -> Iterator[List | Dict]:
+class DisplayShape(Enum):
+    LIST = auto()
+    DICT = auto()
+
+
+def displays(node: expr | None, *, kind: DisplayShape) -> Iterator[List | Dict]:
     match node:
         case IfExp(body=then, orelse=otherwise):
             yield from displays(then, kind=kind)
             yield from displays(otherwise, kind=kind)
-        case List() | Dict() if isinstance(node, kind):
+        case List() if kind is DisplayShape.LIST:
+            yield node
+        case Dict() if kind is DisplayShape.DICT:
             yield node
         case _:
             pass
@@ -238,7 +250,7 @@ def displays(
 def source_position(
     line: int, offset: int, *, lines: OrderedSequence[bytes]
 ) -> tuple[int, int]:
-    return line, len(lines[line - 1][:offset].decode())
+    return line, len(next(islice(lines, line - 1, None))[:offset].decode())
 
 
 def positions(path: PurePosixPath, *, text: str) -> OrderedSet[tuple[int, int]]:
@@ -265,9 +277,9 @@ def reported(
         match.path for match in candidates if match.rule == IMMUTABLE_LITERALS
     )
     allowed = FrozenOrderedDict(
-        (path, positions(path, text=sources[path]))
-        for path in paths
-        if path in sources
+        (path, positions(path, text=text))
+        for path, text in sources.items()
+        if path in paths
     )
     return (
         match

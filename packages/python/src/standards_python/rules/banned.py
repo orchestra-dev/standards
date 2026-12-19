@@ -1,4 +1,5 @@
 from dataclasses import replace
+from enum import Enum, auto
 from pathlib import PurePosixPath
 from typing import Final, final
 lazy from ast import AST
@@ -84,15 +85,24 @@ def io_findings(
             for found in scanned_file(
                 text,
                 path=path,
-                judge=resource_judge(shell=path in scope.shell),
+                judge=resource_judge(
+                    layer=ResourceLayer.SHELL
+                    if path in scope.shell
+                    else ResourceLayer.CORE
+                ),
             )
         )
 
 
-def resource_judge(*, shell: bool) -> Judge:
+class ResourceLayer(Enum):
+    SHELL = auto()
+    CORE = auto()
+
+
+def resource_judge(*, layer: ResourceLayer) -> Judge:
     def judge(node: AST, scope: Scope) -> Iterator[Finding]:
         yield from judge_acquisition(node, scope)
-        if shell:
+        if layer is ResourceLayer.SHELL:
             yield from judge_collaborator(node, scope)
 
     return judge

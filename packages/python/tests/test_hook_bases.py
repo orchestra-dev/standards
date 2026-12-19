@@ -10,6 +10,7 @@ lazy from std.collections import OrderedSequence
 
 from standards_python.rules.banned import RuleScope, run
 from standards_python.rules.hook_bases import OWN_HOOK_BASE, from_own_package
+from standards_python.rules.pyproject import ProjectRole
 
 PATH: Final = PurePosixPath("src/app/shell/exporters.py")
 HOOK: Final = "@final\nclass CsvExporter({base}):\n    pass\n"
@@ -77,30 +78,40 @@ def test_another_rule_s_match_is_kept_whatever_its_base() -> None:
 @pytest.mark.parametrize(
     ("imports", "method", "runtime", "findings"),
     FrozenList((
-        ("from selectors import DefaultSelector as Base", "select", True, ()),
-        ("from asyncio import SelectorEventLoop as Base", "time", True, ()),
+        (
+            "from selectors import DefaultSelector as Base",
+            "select",
+            "runtime",
+            (),
+        ),
+        (
+            "from asyncio import SelectorEventLoop as Base",
+            "time",
+            "runtime",
+            (),
+        ),
         (
             "from concurrent.futures import ThreadPoolExecutor as Base",
             "submit",
-            True,
+            "runtime",
             (),
         ),
         (
             "from selectors import DefaultSelector as Base",
             "select",
-            False,
+            None,
             ("structural-inheritance", "too-few-public-methods"),
         ),
         (
             "from app.core import DefaultSelector as Base",
             "select",
-            True,
+            "runtime",
             ("structural-inheritance", "too-few-public-methods"),
         ),
         (
             "from selectors import DefaultSelector as Base",
             "render",
-            True,
+            "runtime",
             ("structural-inheritance", "too-few-public-methods"),
         ),
     )),
@@ -109,7 +120,7 @@ def test_only_a_runtime_subclass_with_a_resolved_hook_uses_base_methods(
     imports: str,
     method: str,
     *,
-    runtime: bool,
+    runtime: ProjectRole | None,
     findings: OrderedSequence[str],
 ) -> None:
     source = (
@@ -147,6 +158,6 @@ def test_only_a_runtime_subclass_with_a_resolved_hook_uses_base_methods(
         sources=FrozenOrderedDict.of({PATH: source}),
         exceptions=load(None),
         standard=(),
-        scope=RuleScope(role="runtime" if runtime else None),
+        scope=RuleScope(role=runtime),
     )
     assert FrozenList(finding.rule for finding in outcome.findings) == findings

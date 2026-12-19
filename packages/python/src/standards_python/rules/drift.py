@@ -1,5 +1,6 @@
 import ast
 from ast import (
+    AST,
     Import,
     ImportFrom,
     Load,
@@ -8,12 +9,13 @@ from ast import (
     Store,
     walk,
 )
-from dataclasses import replace
+from enum import Enum, auto
 from pathlib import PurePosixPath
 from typing import Final
 lazy from collections.abc import Iterable, Iterator
 
 from checks.base.imports import source
+from checks.base.modules import module_name
 from checks.base.schema import Wanted
 from checks.rules.repository.drift import (
     Configuration,
@@ -40,6 +42,8 @@ from standards_python.rules.items import parsed_module
 from standards_python.rules.pyproject import (
     PYPROJECT,
     Basedpyright,
+    ImportContract,
+    ImportOptions,
     LayerCoverage,
     Ruff,
     RuffRules,
@@ -47,7 +51,6 @@ from standards_python.rules.pyproject import (
     load_pyproject,
 )
 lazy from standards_python.rules.pyproject import (
-    ImportContract,
     ImportLinter,
     PythonTools,
 )
@@ -202,7 +205,7 @@ def explicit_reexports(module: Module) -> Iterator[ast.alias]:
     )
 
 
-def aliases(nodes: Iterable[ast.AST]) -> Iterator[ast.alias]:
+def aliases(nodes: Iterable[AST]) -> Iterator[ast.alias]:
     return (
         alias
         for node in nodes
@@ -231,11 +234,20 @@ def import_matches(
     )
 
 
+class ModuleVisibility(Enum):
+    INTERFACE = auto()
+    INTERNAL = auto()
+
+
 def hiding_aliases(
-    file: str, *, text: str, interface: bool
+    file: str, *, text: str, visibility: ModuleVisibility
 ) -> Iterator[ast.alias]:
     module = parsed(text)
-    exported = FrozenOrderedSet(explicit_reexports(module) if interface else ())
+    exported = FrozenOrderedSet(
+        explicit_reexports(module)
+        if visibility is ModuleVisibility.INTERFACE
+        else ()
+    )
     read = FrozenOrderedSet(
         node.id
         for node in walk(module)
@@ -292,7 +304,9 @@ def unused_drift(
         for alias in hiding_aliases(
             file,
             text=text,
-            interface=source(PurePosixPath(file)).module in interfaces,
+            visibility=ModuleVisibility.INTERFACE
+            if source(PurePosixPath(file)).module in interfaces
+            else ModuleVisibility.INTERNAL,
         )
     )
 
@@ -383,18 +397,29 @@ def packaged_contract(
             else module
         )
 
+    def with_module_root(module: ModuleName) -> ModuleName:
+        return module_name(with_root(str(module)))
+
     def with_arrow(imports: str) -> str:
         return " -> ".join(map(with_root, imports.split(" -> ")))
 
-    return replace(
-        contract,
+    return ImportContract(
+        kind=contract.kind,
+        containers=contract.containers,
+        layer_settings=contract.layer_settings,
+        name=contract.name,
+        options=ImportOptions(
+            indirect=contract.options.indirect,
+            scope=contract.options.scope,
+            alert=contract.options.alert,
+        ),
         source_modules=FrozenOrderedSet(
-            map(with_root, contract.source_modules)
+            map(with_module_root, contract.source_modules)
         ),
         forbidden_modules=FrozenOrderedSet(
-            map(with_root, contract.forbidden_modules)
+            map(with_module_root, contract.forbidden_modules)
         ),
-        modules=FrozenOrderedSet(map(with_root, contract.modules)),
+        modules=FrozenOrderedSet(map(with_module_root, contract.modules)),
         ignore_imports=FrozenOrderedSet(
             map(with_arrow, contract.ignore_imports)
         ),
@@ -417,7 +442,9 @@ def uses_shell_profile(
 def shell_contract_drift(
     path: PurePosixPath, *, standard: ImportLinter, project: ImportLinter
 ) -> Iterator[Issue]:
-    if standard.root_package is None or project.root_package is None:
+    if standard.root_package is None:
+        return
+    if project.root_package is None:
         return
     if not uses_shell_profile(standard, project=project):
         return

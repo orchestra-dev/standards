@@ -482,7 +482,9 @@ def test_standard_shell_profile_checks_its_contracts_for_the_project_package() -
         "exhaustive = true\n"
         '[[tool.importlinter.contracts]]\nname = "interfaces reach infrastructure only through the application"\n'
         'type = "forbidden"\nsource_modules = ["app.shell.interfaces"]\n'
-        'forbidden_modules = ["app.shell.infrastructure"]\nallow_indirect_imports = true\n'
+        'forbidden_modules = ["app.shell.infrastructure"]\n'
+        "allow_indirect_imports = true\nas_packages = false\n"
+        'unmatched_ignore_imports_alerting = "warn"\n'
     )
     standard = FrozenOrderedDict.of({PYTHON_STANDARD: profile})
     matching = profile.replace('"app"', '"sample"').replace('"app.', '"sample.')
@@ -493,6 +495,20 @@ def test_standard_shell_profile_checks_its_contracts_for_the_project_package() -
         drifted(
             snapshot(
                 FrozenOrderedDict.of({"pyproject.toml": matching}), standard
+            )
+        )
+        == ()
+    )
+    string_flags = matching.replace(
+        "allow_indirect_imports = true\nas_packages = false\n"
+        'unmatched_ignore_imports_alerting = "warn"',
+        'allow_indirect_imports = "TRUE"\nas_packages = "False"\n'
+        'unmatched_ignore_imports_alerting = " warn "',
+    )
+    assert (
+        drifted(
+            snapshot(
+                FrozenOrderedDict.of({"pyproject.toml": string_flags}), standard
             )
         )
         == ()

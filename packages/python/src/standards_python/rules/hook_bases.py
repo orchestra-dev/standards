@@ -128,7 +128,9 @@ def fills_hooks(node: ClassDef, *, bindings: Bindings) -> bool:
         )
     ):
         return False
-    hooks = FRAMEWORK_HOOKS.get(reference(node.bases[0], bindings=bindings), ())
+    hooks = FRAMEWORK_HOOKS.get(
+        reference(next(iter(node.bases)), bindings=bindings), ()
+    )
     methods = FrozenList(
         member
         for member in node.body
@@ -178,9 +180,9 @@ def runtime_findings(
         match.path for match in matched if match.rule in FRAMEWORK_RULES
     )
     headers = FrozenOrderedDict(
-        (path, FrozenList(framework_headers(path, text=sources[path])))
-        for path in paths
-        if path in sources
+        (path, FrozenList(framework_headers(path, text=text)))
+        for path, text in sources.items()
+        if path in paths
     )
     return (
         match
