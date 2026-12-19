@@ -46,8 +46,12 @@ RECORD_TAGGED_UNION_DISCRIMINATOR: Final = RuleId(
 )
 RETURN_THE_STREAM: Final = RuleId("return-the-stream")
 SPECIALISE_THE_CALL: Final = RuleId("specialise-the-call")
+EAGER_NEXT_DEFAULT: Final = RuleId("eager-next-default")
+IGNORED_COMPREHENSION: Final = RuleId("comprehension-used-but-ignored-result")
 SYMBOL_RULE_IDS: Final = FrozenOrderedSet((
     DISPATCH_ON_A_KIND_FIELD,
+    EAGER_NEXT_DEFAULT,
+    IGNORED_COMPREHENSION,
     IDENTICAL_RECORD_BRANCHES,
     POSITIONAL_SINGLE_ARGUMENT,
     MATCH_STRING_DISPATCH,

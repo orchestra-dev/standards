@@ -1,0 +1,158 @@
+from ast import (
+    AnnAssign,
+    Assign,
+    Call,
+    DictComp,
+    Expr,
+    GeneratorExp,
+    Lambda,
+    ListComp,
+    Name,
+    SetComp,
+    Starred,
+    Subscript,
+    iter_child_nodes,
+    walk,
+)
+from typing import Final
+lazy from ast import AST, Module, expr
+lazy from collections.abc import Iterator
+
+from checks.base.guidance import Guided, Topic
+from std.collections import FrozenOrderedDict, FrozenOrderedSet
+lazy from librarian.core.symbol_kinds import SymbolKinds
+
+from standards_python.rules.catalog import (
+    EAGER_NEXT_DEFAULT,
+    IGNORED_COMPREHENSION,
+)
+from standards_python.rules.source import Finding, guided_finding
+
+LOOP: Final = Guided(
+    note=(
+        "run a side effect in a `for` loop, `for x in xs: print(x)`,"
+        " and keep comprehensions for the values they build"
+    ),
+    topic=Topic.CONTROL_FLOW,
+)
+DEFAULT: Final = Guided(
+    note=(
+        "search the first iterator and test for a distinct missing value"
+        " before computing the fallback. For example, use `if (hit :="
+        " next(first, None)) is not None: return hit` before"
+        " `return next(fallback, None)` when hits cannot be `None`."
+        " Bind an intentionally eager default before calling `next`"
+    ),
+    topic=Topic.CONTROL_FLOW,
+)
+GUIDANCE: Final = FrozenOrderedDict.of({
+    EAGER_NEXT_DEFAULT: DEFAULT,
+    IGNORED_COMPREHENSION: LOOP,
+})
+FROZEN: Final = FrozenOrderedSet((
+    ("std.collections", "FrozenList"),
+    ("std.collections", "FrozenOrderedDict"),
+    ("std.collections", "FrozenOrderedSet"),
+))
+CONSUMERS: Final = FROZEN | FrozenOrderedSet((
+    ("builtins", "all"),
+    ("builtins", "any"),
+    ("builtins", "dict"),
+    ("builtins", "frozenset"),
+    ("builtins", "list"),
+    ("builtins", "max"),
+    ("builtins", "min"),
+    ("builtins", "set"),
+    ("builtins", "sorted"),
+    ("builtins", "sum"),
+    ("builtins", "tuple"),
+))
+NEXT: Final = ("builtins", "next")
+SUM: Final = ("builtins", "sum")
+
+
+def called(call: Call, *, kinds: SymbolKinds) -> tuple[str, str] | None:
+    factory = call.func.value if isinstance(call.func, Subscript) else call.func
+    fact = kinds.resolve(factory)
+    return (fact.module, fact.name) if fact is not None else None
+
+
+def discarded(node: AST, *, kinds: SymbolKinds) -> expr | None:
+    match node:
+        case Expr(
+            value=(
+                DictComp() | GeneratorExp() | ListComp() | SetComp()
+            ) as value
+        ):
+            return value
+        case (
+            Expr(value=value)
+            | Assign(value=value, targets=[Name(id="_")])
+            | AnnAssign(value=value, target=Name(id="_"))
+        ):
+            match value:
+                case Call(args=[GeneratorExp(elt=Call())], keywords=[]) if (
+                    called(value, kinds=kinds) in FROZEN
+                ):
+                    return value
+                case _:
+                    return None
+        case _:
+            return None
+
+
+def immediate_calls(node: AST) -> Iterator[Call]:
+    if isinstance(node, Call):
+        yield node
+    match node:
+        case Lambda(args=arguments):
+            yield from immediate_calls(arguments)
+        case GeneratorExp(generators=[first, *_]):
+            yield from immediate_calls(first.iter)
+        case _:
+            for child in iter_child_nodes(node):
+                yield from immediate_calls(child)
+
+
+def consumes(call: Call, *, kinds: SymbolKinds) -> bool:
+    target = called(call, kinds=kinds)
+    if target == NEXT:
+        return True
+    match call.args:
+        case [GeneratorExp(), *remaining]:
+            return target in CONSUMERS and (not remaining or target == SUM)
+        case _:
+            return False
+
+
+def next_default(node: AST, *, kinds: SymbolKinds) -> Finding | None:
+    match node:
+        case Call(args=[first, default], keywords=[]) if (
+            not isinstance(first, Starred)
+            and not isinstance(default, Starred)
+            and any(
+                consumes(call, kinds=kinds) for call in immediate_calls(default)
+            )
+            and called(node, kinds=kinds) == NEXT
+        ):
+            return guided_finding(
+                default,
+                rule=EAGER_NEXT_DEFAULT,
+                message="This fallback searches or consumes input before the first search",
+                guide=DEFAULT,
+            )
+        case _:
+            return None
+
+
+def findings(tree: Module, *, kinds: SymbolKinds) -> Iterator[Finding]:
+    for node in walk(tree):
+        if value := discarded(node, kinds=kinds):
+            yield guided_finding(
+                value,
+                rule=IGNORED_COMPREHENSION,
+                message="Comprehension result discarded",
+                guide=LOOP,
+            )
+        if fallback := next_default(node, kinds=kinds):
+            yield fallback
