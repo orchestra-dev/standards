@@ -9,6 +9,10 @@ dependencies = [
     "std[shell]",
     "pydantic>=2.13",
     "vulture",
+    "tree-sitter>=0.27.0",
+    "tree-sitter-typescript>=0.23.2",
+    "tree-sitter-css>=0.25.0",
+    "tree-sitter-html>=0.23.2",
 ]
 
 [project.entry-points."standards.languages"]
@@ -29,6 +33,10 @@ dev = [
 [tool.uv]
 required-version = ">=0.13"
 
+[tool.standards]
+pure = ["tree_sitter_css", "tree_sitter_html"]
+test_tools = ["UV", "NODE"]
+
 [tool.importlinter]
 root_packages = ["standards_python", "checks"]
 
@@ -36,7 +44,7 @@ root_packages = ["standards_python", "checks"]
 name = "the language is above the rules"
 type = "layers"
 containers = ["standards_python"]
-layers = ["languages", "rules"]
+layers = ["(__main__)", "languages", "rules"]
 exhaustive = true
 
 [[tool.importlinter.contracts]]

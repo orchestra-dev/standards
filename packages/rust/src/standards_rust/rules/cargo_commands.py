@@ -4,7 +4,7 @@ from re import MULTILINE
 from typing import Final
 lazy from collections.abc import Iterable
 
-from checks.plan.tools import PLACEHOLDER
+from checks.plan.tools import installation
 from std.collections import (
     FrozenList,
     FrozenOrderedDict,
@@ -27,6 +27,9 @@ PROPTEST_GATE: Final = FrozenOrderedDict.of({
 PROPTEST_MUTATION: Final = PROPTEST_GATE | FrozenOrderedDict.of({
     PROPTEST: "32"
 })
+PROPTEST_EXPLORE: Final = PROPTEST_GATE | FrozenOrderedDict.of({
+    PROPTEST: "100000",
+})
 LIBRARY: Final = "lib.rs"
 SOURCES: Final = "src"
 NEXTEST: Final = "nextest"
@@ -36,7 +39,7 @@ MUTANTS_PROFILE: Final = re.compile(r"^\[profile\.mutants\]", MULTILINE)
 
 def wraps_sccache(environment: OrderedMapping[str, str]) -> bool:
     incremental = environment.get("CARGO_INCREMENTAL", "0") != "0"
-    return not (environment.get("RUSTC_WRAPPER") or incremental)
+    return "RUSTC_WRAPPER" not in environment and not incremental
 
 
 def package_filter(selected: Iterable[str]) -> FrozenList[str]:
@@ -114,5 +117,4 @@ def install_fix(program: str, *, tools: Iterable[Tool], pins: Pins) -> str:
     found = next((tool for tool in tools if program_of(tool) == program), None)
     if found is None:
         return f"install {program}"
-    pinned = pins.version(found.pin)
-    return f"run {found.install.replace(PLACEHOLDER, pinned)}"
+    return f"run {installation(found.pin, pins=pins, fallback=found.install)}"

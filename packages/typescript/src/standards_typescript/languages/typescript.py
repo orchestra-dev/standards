@@ -2,12 +2,21 @@ from dataclasses import asdict, replace
 from fnmatch import fnmatchcase
 from functools import partial
 from hashlib import sha256
+from importlib import resources
 from json import dumps
 from operator import contains
 from pathlib import Path, PurePath, PurePosixPath
 from sys import executable
 from tempfile import mkdtemp
-from typing import Final, NotRequired, TypedDict, TypeIs, assert_never, final
+from typing import (
+    Final,
+    Never,
+    NotRequired,
+    TypedDict,
+    TypeIs,
+    assert_never,
+    final,
+)
 lazy from collections.abc import Callable, Generator, Iterable, Iterator
 
 import std.result
@@ -55,13 +64,13 @@ from checks.languages.shared import (
     into,
     piped,
     repository_checks,
-    scanned,
     shipped_standards,
     volume,
 )
 from checks.plan.declaration import (
     Check,
     CheckOptions,
+    Command,
     Context,
     JobAllocation,
     PerDefinition,
@@ -102,16 +111,16 @@ from std.collections import (
     OrderedSequence,
     OrderedSet,
 )
-from std.effect import Steps, do, settled
+from std.effect import Effect, Scope, Steps, do, settled, threaded
+from std.files import temp_directory
 from std.record import record, stateful
 from std.result import Err, Ok, Result, catching, collected, failing
-from std.runtime import run
 from std.schema import Malformed
 lazy from checks.base.git_index import File
 lazy from checks.plan.declaration import Definition
 lazy from checks.runtime.schemas import Decoders
 
-from standards_typescript.languages import payloads
+from standards_typescript.languages import payloads, vitest_setup
 from standards_typescript.rules import (
     format_scopes,
     knip,
@@ -163,11 +172,14 @@ from standards_typescript.rules.tool_config import (
     STRYKER_FIELDS,
     OxlintRead,
     OxlintSetup,
+    OxlintTemplates,
     StrykerConfig,
     StrykerSetup,
+    StrykerTemplates,
     oxlint_config,
     oxlint_inspected,
     oxlint_paths,
+    render,
     stryker_config,
     stryker_config_of,
 )
@@ -299,8 +311,10 @@ DECODERS: Final[Decoders] = schemas.DECODERS | FrozenOrderedDict((
     schemas.declared(STRYKER_FIELDS, decode=payloads.decode_stryker),
     schemas.declared(TSCONFIG, decode=payloads.decode_tsconfig),
 ))
+HOME: Final = Path(str(resources.files("standards_typescript")))
+
 STANDARD_POLICY: Final = Standard(
-    configuration=TYPESCRIPT,
+    configuration=replace(TYPESCRIPT, home=HOME.as_posix()),
     drift=typescript_drift,
     wanted=typescript_wanted,
     readers=Readers(
@@ -426,14 +440,11 @@ NO_VITEST: Final = Verdict(
 )
 
 
-def manifest(package: str) -> str:
-    return f"require('./node_modules/{package}/package.json')"
-
-
-def installed(pin: PinName, *, script: str, install: str) -> Tool:
+def installed(pin: PinName, *, package: str, install: str) -> Tool:
+    script = (HOME / STANDARD / SHELL / "package-version.ts").as_posix()
     return Tool(
         pin=pin,
-        version=FrozenList(("node", "-p", script)),
+        version=FrozenList(("node", script, package)),
         install=install,
     )
 
@@ -442,26 +453,26 @@ PROJECT_TOOLS: Final = FrozenOrderedDict.of({
     "vitest": FrozenList((
         installed(
             "VITEST",
-            script=f"{manifest('vitest')}.version",
+            package="vitest",
             install="npm install -D vitest@{} @vitest/coverage-v8@{}",
         ),
     )),
     "@effect/vitest": FrozenList((
         installed(
             "EFFECT",
-            script=f"{manifest('effect')}.version",
+            package="effect",
             install=EFFECT,
         ),
         installed(
             "EFFECT",
-            script=f"{manifest('@effect/vitest')}.version",
+            package="@effect/vitest",
             install=EFFECT,
         ),
     )),
     "@stryker-mutator/core": FrozenList((
         installed(
             "STRYKER",
-            script=f"{manifest('@stryker-mutator/core')}.version",
+            package="@stryker-mutator/core",
             install=STRYKER,
         ),
     )),
@@ -689,8 +700,12 @@ def decoded_knip(text: str) -> Result[FrozenList[KnipRow], Malformed]:
     )
 
 
-def unlocked(standards: str, *, pins: Pins) -> str | None:
-    lock = Path(standards) / TOOLS / LOCK
+def unlocked(_standards: str, *, pins: Pins) -> str | None:
+    return lock_problem(HOME / TOOLS, pins=pins)
+
+
+def lock_problem(folder: Path, *, pins: Pins) -> str | None:
+    lock = folder / LOCK
     match result := catching(OSError)(lock.read_text)(encoding="utf-8"):
         case Err(error):
             return f"{lock}: {error}"
@@ -702,14 +717,14 @@ def unlocked(standards: str, *, pins: Pins) -> str | None:
         case _:
             mismatch = lock_mismatch(lock_of(decoded.value), pins=pins)
     fix = (
-        f"set the version in {TOOLS}/{MANIFEST} and run npm install"
-        f" --package-lock-only --prefix {TOOLS}"
+        f"set the version in {folder / MANIFEST} and run npm install"
+        f" --package-lock-only --prefix {folder}"
     )
     return mismatch and f"{lock} {mismatch}; fix: {fix}"
 
 
 def tools_folder(context: Context) -> Path:
-    lock: Path = context.standards / TOOLS / LOCK
+    lock: Path = HOME / TOOLS / LOCK
     digest = sha256(lock.read_bytes()).hexdigest()[:16]
     return cache_root(context.environment) / "typescript-tools" / digest
 
@@ -742,7 +757,7 @@ def installed_tools(context: Context, *, log: Path) -> Path | Verdict:
         return NO_NPM
     folder.parent.mkdir(parents=True, exist_ok=True)
     fresh = Path(mkdtemp(prefix=f"{folder.name}.", dir=folder.parent))
-    source = context.standards / TOOLS
+    source = HOME / TOOLS
     try:
         carried(source, target=fresh, name=MANIFEST)
         carried(source, target=fresh, name=LOCK)
@@ -762,8 +777,8 @@ def installed_tools(context: Context, *, log: Path) -> Path | Verdict:
     return folder
 
 
-def standard_folder(context: Context) -> Path:
-    return context.standards / STANDARD
+def standard_folder(_context: Context) -> Path:
+    return HOME / STANDARD
 
 
 def own(context: Context) -> bool:
@@ -1116,8 +1131,7 @@ def typed(context: Context) -> Verdict:
 
 
 @catching(OSError)
-def oxlint_folder(context: Context, *, tools: Path) -> Path:
-    run = Path(mkdtemp(prefix="run.", dir=tools))
+def oxlint_folder(context: Context, *, run: Path) -> Path:
     source = standard_folder(context)
     _ = (run / MANIFEST).write_bytes(b'{"type": "module"}\n')
     _ = (run / OXLINT).write_bytes((source / OXLINT).read_bytes())
@@ -1228,6 +1242,35 @@ def rejected(context: Context, *, inspection: Path) -> Verdict:
     return Verdict(status=Failed(), findings=validated.findings)
 
 
+def typescript_template(name: str) -> str:
+    template = (
+        resources.files("standards_typescript")
+        / STANDARD
+        / "fixtures"
+        / "web-templates"
+        / name
+    )
+    return template.read_text(encoding="utf-8")
+
+
+def oxlint_templates() -> OxlintTemplates:
+    return OxlintTemplates(
+        imports=typescript_template("oxlint-imports.ts"),
+        inspection=typescript_template("oxlint-inspection.ts"),
+        layer=typescript_template("oxlint-layer.ts"),
+        active=typescript_template("oxlint-active.ts"),
+    )
+
+
+def stryker_templates() -> StrykerTemplates:
+    return StrykerTemplates(
+        config_import=typescript_template("stryker-import.ts"),
+        json_import=typescript_template("stryker-json-import.ts"),
+        profile=typescript_template("stryker-profile.ts"),
+        wrapper=typescript_template("stryker.ts"),
+    )
+
+
 def resolved(
     oxlint: OxlintRun, *, paths: OrderedSequence[PurePosixPath]
 ) -> Verdict:
@@ -1240,7 +1283,9 @@ def resolved(
         cwd=context.project.as_posix(),
         standard=standard,
     )
-    written = oxlint_inspected(setup, inspection=inspection)
+    written = oxlint_inspected(
+        setup, inspection=inspection, templates=oxlint_templates()
+    )
     written_out(written.writes)
     (generated,) = written.lines
     project_config = logs / "oxlint.project.json"
@@ -1281,47 +1326,54 @@ def project_oxlint(context: Context) -> bool:
     return not own(context) and config.exists()
 
 
+def unavailable_folder(error: OSError) -> Verdict:
+    return Verdict(status=Failed(reason=Reason(text=str(error))))
+
+
+@do
 def oxlinted(
     context: Context,
     *,
     check: str,
-    judge: Callable[[OxlintRun], Verdict],
-) -> Verdict:
-    tools = prepared_tools(context, check=check)
-    match tools:
+    judge: Callable[[OxlintRun], Verdict | Result[Verdict, Verdict]],
+) -> Steps[Verdict, Verdict, Scope]:
+    match tools := (
+        yield from threaded(partial(prepared_tools, context, check=check))
+    ):
         case Verdict():
             return tools
         case _:
-            result = oxlint_folder(context, tools=tools)
-    match result:
-        case Err(error):
-            return Verdict(status=Failed(reason=Reason(text=str(error))))
-        case _:
-            run = result.value
-    try:
-        return judge(
-            OxlintRun(context=context, tools=tools, run=run, check=check),
-        )
-    finally:
-        removed(run)
+            pass
+    run = yield from temp_directory(prefix="run.", inside=tools).failing_as(
+        unavailable_folder
+    )
+    folder = yield from threaded(
+        partial(oxlint_folder, context, run=run)
+    ).failing_as(unavailable_folder)
+    oxlint = OxlintRun(context=context, tools=tools, run=folder, check=check)
+    verdict = yield from threaded(partial(judge, oxlint))
+    return verdict
 
 
-def excepted(context: Context) -> Verdict:
+def excepted(context: Context) -> Effect[Verdict, Never, Scope]:
     paths = FrozenList(project_paths(context)) or listed(
         context.snapshot, globs=("*",)
     )
     if not project_oxlint(context):
-        return checked_policy(
-            context,
-            standard=STANDARD_POLICY,
-            decoders=DECODERS,
-            paths=paths,
+        return threaded(
+            partial(
+                checked_policy,
+                context,
+                standard=STANDARD_POLICY,
+                decoders=DECODERS,
+                paths=paths,
+            )
         )
     return oxlinted(
         context,
         check="exceptions",
         judge=partial(resolved, paths=paths),
-    )
+    ).merged()
 
 
 def script_paths(context: Context) -> Iterator[PurePosixPath]:
@@ -1333,7 +1385,7 @@ def script_paths(context: Context) -> Iterator[PurePosixPath]:
 
 
 def tsx_config(context: Context) -> str:
-    source: Path = context.standards / RULES_FOLDER
+    source: Path = HOME / RULES_FOLDER
     folder: Path = context.logs / "rules-tsx"
     rules = folder / "rules"
     rules.mkdir(parents=True, exist_ok=True)
@@ -1349,7 +1401,7 @@ def rule_scans(context: Context) -> FrozenList[Scan]:
     scripts = FrozenList(script_paths(context))
     return FrozenList((
         Scan(
-            config=(context.standards / RULES_FOLDER / SGCONFIG).as_posix(),
+            config=(HOME / RULES_FOLDER / SGCONFIG).as_posix(),
             files=scripts,
             item_matching=ItemMatching.NAMED,
         ),
@@ -1441,24 +1493,24 @@ def tsgolint_launcher(context: Context) -> str | Verdict:
         status=Skipped(
             reason=Reason(
                 text=f"{TSGOLINT} not installed",
-                fix=f"reinstall checks with uv sync --all-packages --project {(context.standards / 'checks').as_posix()}",
+                fix="reinstall standards-typescript in the environment that runs checks",
             ),
         ),
     )
 
 
-@do
+@std.result.do
 def type_aware(
     oxlint: OxlintRun,
     *,
     tsgolint: str,
-) -> Steps[FrozenOrderedDict[str, str], Verdict]:
+) -> Generator[Err[Verdict, object], None, FrozenOrderedDict[str, str]]:
     context = oxlint.context
     compiler: Path = context.project / COMPILER
     if not compiler.is_file():
         return FrozenOrderedDict.of({TSGOLINT_PATH: tsgolint})
-    launcher = yield from settled(tsgolint_launcher(context))
-    included, resolved = yield from settled(compiler_scope(oxlint))
+    launcher = yield from (tsgolint_launcher(context))
+    included, resolved = yield from (compiler_scope(oxlint))
     launch = Launch(
         binary=tsgolint,
         merged=compiler_config(context).as_posix(),
@@ -1512,6 +1564,7 @@ def configured_oxlint(
     outcome = yield from oxlint_config(
         setup,
         read=read,
+        templates=oxlint_templates(),
         exceptions=exceptions,
         purpose=purpose,
     )
@@ -1696,7 +1749,7 @@ def audit_globs(
     return found if isinstance(found, Verdict) else found.lines
 
 
-@do
+@std.result.do
 def audit_paths(
     oxlint: OxlintRun,
     *,
@@ -1704,57 +1757,47 @@ def audit_paths(
     configs: OrderedSequence[str],
     scripts: OrderedSequence[PurePosixPath],
     env: OrderedMapping[str, str],
-) -> Steps[AuditPaths, Verdict]:
+) -> Generator[Err[Verdict, object], None, AuditPaths]:
     main, *imports = configs
-    reported = yield from settled(
+    reported = yield from (
         audit_report(
             oxlint,
             names=("oxlint-audit.json", "oxlint-audit-files"),
             config=main,
             scripts=scripts,
             env=env,
-        ),
+        )
     )
-    imported = yield from settled(
-        next(
-            (
-                audit_report(
-                    oxlint,
-                    names=(
-                        "oxlint-audit-imports.json",
-                        "oxlint-audit-import-files",
-                    ),
-                    config=config,
-                    scripts=scripts,
-                )
-                for config in imports[:1]
-            ),
-            Ok(None),
-        ),
-    )
-    rules = yield from settled(
-        untyped_rules(oxlint, config=main)
-        if setup.analysis is OxlintAnalysis.SYNTAX
-        else Ok(None),
-    )
+    if imports:
+        config, *_ = imports
+        imported = yield from audit_report(
+            oxlint,
+            names=("oxlint-audit-imports.json", "oxlint-audit-import-files"),
+            config=config,
+            scripts=scripts,
+        )
+    else:
+        imported = None
+    if setup.analysis is OxlintAnalysis.SYNTAX:
+        rules = yield from untyped_rules(oxlint, config=main)
+    else:
+        rules = None
     return AuditPaths(main=reported, imports=imported, rules=rules)
 
 
-@do
+@std.result.do
 def audited(
     oxlint: OxlintRun,
     *,
     setup: OxlintSetup,
     scripts: OrderedSequence[PurePosixPath],
     env: OrderedMapping[str, str],
-) -> Steps[Outcome | Verdict, Verdict]:
+) -> Generator[Err[Verdict, object], None, Outcome | Verdict]:
     context = oxlint.context
-    globs = yield from settled(
-        audit_globs(context, check="lint", family="lint"),
-    )
+    globs = yield from (audit_globs(context, check="lint", family="lint"))
     if not globs:
         return Outcome()
-    configs = yield from settled(
+    configs = yield from (
         lint_configs(context, setup=setup, purpose=ConfigPurpose.AUDIT)
     )
     paths = yield from audit_paths(
@@ -1768,14 +1811,14 @@ def audited(
     return applied(context, check="lint", judge=stale)
 
 
-@do
+@std.result.do
 def lint_run(
     oxlint: OxlintRun,
     *,
     scripts: OrderedSequence[PurePosixPath],
-) -> Steps[Verdict, Verdict]:
+) -> Generator[Err[Verdict, object], None, Verdict]:
     context = oxlint.context
-    tsgolint = yield from settled(tsgolint_binary(oxlint))
+    tsgolint = yield from (tsgolint_binary(oxlint))
     compiler: Path = context.project / COMPILER
     typed = compiler.is_file()
     folder = context.project if project_oxlint(context) else oxlint.run
@@ -1786,7 +1829,7 @@ def lint_run(
         files=FrozenList(scripts),
         analysis=OxlintAnalysis.TYPE_AWARE if typed else OxlintAnalysis.SYNTAX,
     )
-    configs = yield from settled(lint_configs(context, setup=setup))
+    configs = yield from (lint_configs(context, setup=setup))
     env = yield from type_aware(oxlint, tsgolint=tsgolint)
     main, *imports = configs
     reports = (
@@ -1818,15 +1861,8 @@ def lint_run(
         ),
     )
     audit = audited(oxlint, setup=setup, scripts=scripts, env=env)
-    found = yield from audit.merged()
+    found = audit.merged().value
     return combined(context, check="lint", parts=FrozenList((*reports, found)))
-
-
-def lint_verdict(
-    oxlint: OxlintRun, *, scripts: OrderedSequence[PurePosixPath]
-) -> Verdict:
-    flow = lint_run(oxlint, scripts=scripts).merged()
-    return run(flow).value
 
 
 def combined(
@@ -1850,15 +1886,15 @@ def combined(
     return joined
 
 
-def linted(context: Context) -> Verdict:
+def linted(context: Context) -> Effect[Verdict, Never, Scope]:
     scripts = FrozenList(script_paths(context))
     if not scripts:
-        return Verdict(status=Passed())
+        return settled(Ok(Verdict(status=Passed())))
     return oxlinted(
         context,
         check="lint",
-        judge=partial(lint_verdict, scripts=scripts),
-    )
+        judge=partial(lint_run, scripts=scripts),
+    ).merged()
 
 
 @catching(OSError)
@@ -2173,20 +2209,14 @@ def standard_vitest(context: Context) -> str:
     projects = "vitest.fast-check.projects.ts"
     _ = (cache / projects).write_bytes((standard / projects).read_bytes())
     configured = (folder / (kept or VITEST_CONFIG)).resolve()
-    wrapper = "\n".join((
-        f"import config from {dumps(configured.as_posix())};",
-        'import { defineConfig, mergeConfig } from "vitest/config";',
-        "export default defineConfig(async (env) =>",
-        '  mergeConfig(typeof config === "function" ? await config(env) : await config, {',
-        "    test: {",
-        f'      globalSetup: [new URL("{projects}", import.meta.url).href],',
-        '      provide: { fastCheckRuns: env.mode === "full" ? 1000 : 10 },',
-        f"      setupFiles: {dumps(setups)},",
-        "    },",
-        "  }),",
-        ");",
-        "",
-    ))
+    wrapper = render(
+        typescript_template("vitest-profile.ts"),
+        slots=FrozenOrderedDict.of({
+            "CONFIG": dumps(configured.as_posix()),
+            "PROJECTS": dumps(projects),
+            "SETUPS": dumps(setups),
+        }),
+    )
     _ = (folder / VITEST_PROFILE).write_text(wrapper, encoding="utf-8")
     return VITEST_PROFILE
 
@@ -2221,6 +2251,29 @@ def vitested(context: Context, *, check: str) -> Verdict:
             return exited(status, missing=NO_NODE, findings=found.value)
 
 
+def exploration(
+    context: Context, /, *, targets: OrderedSequence[str]
+) -> Command | None:
+    if not (context.project / VITEST).exists():
+        return None
+    config = standard_vitest(context)
+    if config != VITEST_PROFILE:
+        return None
+    return Command(
+        argv=FrozenList((
+            *node_commands.NPX,
+            "vitest",
+            "run",
+            f"--config={config}",
+            "--mode",
+            "explore",
+            "--reporter=verbose",
+            *targets,
+        )),
+        cwd=context.project.as_posix(),
+    )
+
+
 def layer_maps_at(
     root: Path,
     *,
@@ -2248,7 +2301,9 @@ def stryker_configured(
     match found := accepted(
         context,
         check="mutation",
-        judge=partial(stryker_config, setup, report=report),
+        judge=partial(
+            stryker_config, setup, report=report, templates=stryker_templates()
+        ),
     ):
         case Verdict():
             return found
@@ -2317,13 +2372,24 @@ def stryker_setup(
     )
 
 
-@do
+@std.result.do
 def mutation_run(
     context: Context,
     *,
-    layers: Path,
     definitions: OrderedSequence[Definition],
-) -> Steps[Verdict, Verdict]:
+) -> Generator[Err[Verdict, object], None, Verdict]:
+    if not definitions:
+        return Verdict(status=Passed())
+    stryker: Path = context.project / STRYKER_CORE
+    if not stryker.exists():
+        return NO_STRYKER
+    match layers := layer_map(
+        context, check="mutation", scripts=script_paths(context)
+    ):
+        case Verdict():
+            return layers
+        case _:
+            pass
     match result := stryker_setup(
         context, layers=layers, definitions=definitions
     ):
@@ -2338,7 +2404,7 @@ def mutation_run(
         setup=setup,
         report=report,
     )
-    status = yield from settled(ran >> partial(mutants_run, report=report))
+    status = yield from (ran >> partial(mutants_run, report=report))
     mutants = stryker_mutants(context, report=report, definitions=definitions)
     match mutants:
         case Verdict():
@@ -2394,24 +2460,10 @@ def stryker_mutants(
 
 def mutated(
     context: Context, *, definitions: OrderedSequence[Definition]
-) -> Verdict:
-    if not definitions:
-        return Verdict(status=Passed())
-    stryker: Path = context.project / STRYKER_CORE
-    if not stryker.exists():
-        return NO_STRYKER
-    match layers := layer_map(
-        context, check="mutation", scripts=script_paths(context)
-    ):
-        case Verdict():
-            return layers
-        case _:
-            flow = mutation_run(
-                context,
-                layers=layers,
-                definitions=definitions,
-            ).merged()
-    return run(flow).value
+) -> Effect[Verdict]:
+    return threaded(
+        partial(mutation_run, context, definitions=definitions)
+    ).merged()
 
 
 @std.result.do
@@ -2564,9 +2616,26 @@ PACKAGE_CHECKS: Final = FrozenList((
 ))
 
 
+WEB_TEMPLATES: Final = "fixtures/web-templates"
+OXLINT_TEMPLATES: Final = (
+    f"{WEB_TEMPLATES}/oxlint-active.ts",
+    f"{WEB_TEMPLATES}/oxlint-imports.ts",
+    f"{WEB_TEMPLATES}/oxlint-inspection.ts",
+    f"{WEB_TEMPLATES}/oxlint-layer.ts",
+)
+VITEST_TEMPLATES: Final = (f"{WEB_TEMPLATES}/vitest-profile.ts",)
+STRYKER_TEMPLATES: Final = (
+    f"{WEB_TEMPLATES}/stryker-import.ts",
+    f"{WEB_TEMPLATES}/stryker-json-import.ts",
+    f"{WEB_TEMPLATES}/stryker-profile.ts",
+    f"{WEB_TEMPLATES}/stryker.ts",
+)
+
+
 SHIPPED: Final = FrozenOrderedDict.of({
     "format": ("tools", OXFMT_CONFIG),
-    "lint": ("tools", OXLINT, SHELL),
+    "exceptions": OXLINT_TEMPLATES,
+    "lint": ("tools", OXLINT, SHELL, *OXLINT_TEMPLATES),
     "types": ("tools", "tsconfig.base.json"),
     "unused": ("tools", KNIP_HINTS),
     "unused-tests": ("tools", KNIP_HINTS),
@@ -2576,6 +2645,7 @@ SHIPPED: Final = FrozenOrderedDict.of({
         "vitest.fast-check.projects.ts",
         "vitest.fast-check.setup.ts",
         "vitest.setup.ts",
+        *VITEST_TEMPLATES,
     ),
     "mutation": (
         "tools",
@@ -2585,6 +2655,8 @@ SHIPPED: Final = FrozenOrderedDict.of({
         "vitest.fast-check.projects.ts",
         "vitest.fast-check.setup.ts",
         "vitest.setup.ts",
+        *VITEST_TEMPLATES,
+        *STRYKER_TEMPLATES,
     ),
 })
 
@@ -2600,10 +2672,11 @@ OWN_CONFIGS: Final = FrozenOrderedDict.of({
 
 
 def shipped(check: Check, *, context: Context) -> Check:
-    standard = context.standards / STANDARD
+    standard = standard_folder(context)
     return replace(
         check,
         shipped=FrozenList((
+            *check.shipped,
             *(
                 (standard / name).as_posix()
                 for name in SHIPPED.get(check.name, ())
@@ -2617,15 +2690,23 @@ def shipped(check: Check, *, context: Context) -> Check:
 
 
 def checks(context: Context) -> FrozenList[Check]:
+    config = project_vitest(context)
+    declarations = repository_checks(
+        context,
+        policy=excepted,
+        scan=partial(vitest_setup.checked, config=config, scans=rule_scans),
+        shipped=shipped_standards(
+            STANDARD_POLICY.configuration, standards=context.standards
+        ),
+    )
     return FrozenList((
-        *repository_checks(
-            context,
-            policy=excepted,
-            scan=partial(scanned, scans=rule_scans),
-            shipped=shipped_standards(
-                STANDARD_POLICY.configuration,
-                standards=context.standards,
-            ),
+        *(
+            shipped(declaration, context=context)
+            if declaration.name == "exceptions"
+            else declaration
+            for declaration in vitest_setup.keyed(
+                declarations, project=context.project, config=config
+            )
         ),
         *(shipped(check, context=context) for check in tool_checks(context)),
         duplication(context, formats="typescript,javascript,css"),
@@ -2652,11 +2733,9 @@ def tool_checks(context: Context) -> FrozenList[Check]:
     ))
 
 
-def taught(standards: str) -> Teaching:
+def taught(_standards: str) -> Teaching:
     return Teaching(
-        configs=FrozenList((
-            (Path(standards) / RULES_FOLDER / SGCONFIG).as_posix(),
-        )),
+        configs=FrozenList(((HOME / RULES_FOLDER / SGCONFIG).as_posix(),)),
         guided=FrozenOrderedDict.of({
             **layering.GUIDANCE,
             **knip.GUIDANCE,
@@ -2671,7 +2750,9 @@ def taught(standards: str) -> Teaching:
                 note=(
                     "install `fast-check@4.11.0` as a dev dependency in the"
                     " participating project or workspace, use the shared seed"
-                    " and run count, and commit regression cases with `examples`"
+                    " and run count, and commit regression cases with `examples`."
+                    " Give core types their own arbitrary and test the shell"
+                    " with examples at its seam."
                 ),
                 topic=Topic.TESTS,
             ),
@@ -2688,6 +2769,7 @@ LANGUAGE: Final = Package(
     packages=workspace_packages,
     unready=unlocked,
     teaching=taught,
+    explore=exploration,
     formatter=Formatter(
         pin="OXFMT",
         configs=FrozenList(format_scopes.CONFIGS),

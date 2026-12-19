@@ -19,7 +19,7 @@ from standards_python.languages import python
 def test_every_declared_tool_names_a_pin() -> None:
     declared = ok(python.tools("home", project="home"))
     assert all(PINS.version(tool.pin) for tool in declared)
-    assert all(tool.version and tool.install for tool in declared)
+    assert all(tool.version and tool.template(PINS) for tool in declared)
 
 
 def test_the_language_names_the_command_that_installs_each_tool() -> None:

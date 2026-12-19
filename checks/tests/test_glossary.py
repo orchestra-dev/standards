@@ -12,6 +12,7 @@ from std.collections import (
 
 from checks.rules.docs.doc_links import scope_of
 from checks.rules.docs.glossary import documents, markdown_parts, run
+from tests.web_fixtures import web_fixture
 lazy from checks.base.values import Outcome
 
 GLOSSARY: Final = (
@@ -53,7 +54,12 @@ def checked(
     return run(scope_of(files, prefix=prefix), texts=keyed(texts))
 
 
-def inputs(markdown: str = "", svg: str = "<svg/>") -> OrderedMapping[str, str]:
+DEFAULT_SVG: Final = web_fixture("test_glossary/inputs.html")
+
+
+def inputs(
+    markdown: str = "", svg: str = DEFAULT_SVG
+) -> OrderedMapping[str, str]:
     return FrozenOrderedDict.of({
         "GLOSSARY.md": GLOSSARY,
         "docs/guide.md": markdown,
@@ -63,7 +69,7 @@ def inputs(markdown: str = "", svg: str = "<svg/>") -> OrderedMapping[str, str]:
 
 
 def test_project_glossary_and_scoped_docs_are_inputs() -> None:
-    assert documents(scope_of((), prefix=COMMAND)) == ()
+    assert not documents(scope_of((), prefix=COMMAND))
     assert FrozenList(map(str, documents(scope_of(FILES, prefix=COMMAND)))) == (
         "GLOSSARY.md",
         "docs/guide.md",
@@ -105,14 +111,8 @@ def test_corrected_docs_and_glossary_declarations_pass() -> None:
 def test_svg_labels_are_checked_and_attributes_and_comments_are_skipped() -> (
     None
 ):
-    svg = (
-        '<svg xmlns="http://www.w3.org/2000/svg" id="factory">\n'
-        "  <!-- factory -->\n"
-        "  <text>\n"
-        "    An &#97;dapter\n"
-        "    <tspan>uses the FACTORY.</tspan>\n"
-        "  </text>\n"
-        "</svg>\n"
+    svg = web_fixture(
+        "test_glossary/svg-labels-are-checked-and-attributes-and-comments-are-skipped-svg.html"
     )
     assert checked(COMMAND, inputs(svg=svg)).lines == (
         'figure.svg:4: "adapter"; fix: use "Shell"',
@@ -132,7 +132,9 @@ def test_svg_locations_follow_multiline_tags() -> None:
     assert checked(
         COMMAND,
         inputs(
-            svg='<svg><text>Use the <tspan\n x="1">factory</tspan>.</text></svg>',
+            svg=web_fixture(
+                "test_glossary/svg-locations-follow-multiline-tags.html"
+            ),
         ),
     ).lines == ('figure.svg:2: "factory"; fix: use "Core"', "Found 1 issues")
 
@@ -142,7 +144,7 @@ def test_a_shared_glossary_checks_only_the_docs_its_part_owns() -> None:
         "GLOSSARY.md": GLOSSARY,
         "README.md": "# Factory",
         "docs/guide.md": "# Factory",
-        "docs/figure.svg": "<svg/>",
+        "docs/figure.svg": web_fixture("test_glossary/inputs.html"),
         "other/README.md": "# Factory",
         "other/GLOSSARY.md": "# Other",
     })
@@ -213,7 +215,14 @@ def test_a_document_outside_every_part_is_checked_once() -> None:
 
 
 def test_malformed_svg_reports_its_location() -> None:
-    outcome = checked(COMMAND, inputs(svg="<svg>\n<text>Factory</svg>"))
+    outcome = checked(
+        COMMAND,
+        inputs(
+            svg=web_fixture(
+                "test_glossary/malformed-svg-reports-its-location.html"
+            )
+        ),
+    )
 
     assert outcome.status == 1
     assert outcome.lines == (
@@ -346,20 +355,31 @@ def test_docs_pass_without_a_glossary_or_without_avoided_terms() -> None:
             ),
             ('figure.svg:1: "factory"; fix: use "Core"', "Found 1 issues"),
         ),
-        ("<svg><text>x</text> factory</svg>", ("All checks passed",)),
         (
-            "<svg><text><tspan>a</tspan> factory</text></svg>",
+            web_fixture(
+                "test_glossary/svg-labels-are-whole-text-elements.html"
+            ),
+            ("All checks passed",),
+        ),
+        (
+            web_fixture(
+                "test_glossary/svg-labels-are-whole-text-elements-3.html"
+            ),
             ('figure.svg:1: "factory"; fix: use "Core"', "Found 1 issues"),
         ),
         (
-            "<svg><text><tspan>decision</tspan> maker</text></svg>",
+            web_fixture(
+                "test_glossary/svg-labels-are-whole-text-elements-5.html"
+            ),
             (
                 'figure.svg:1: "decision maker"; fix: use "Core"',
                 "Found 1 issues",
             ),
         ),
         (
-            "<svg>\n<text>factory",
+            web_fixture(
+                "test_glossary/svg-labels-are-whole-text-elements-7.html"
+            ),
             (
                 "figure.svg:2: invalid SVG XML (no element found)",
                 "Found 1 issues",
@@ -394,15 +414,17 @@ SVG_NAME: Final = "figure.svg"
     FrozenList((
         (
             (
-                '<svg><text>\n<tspan x="0" y="0">fac</tspan>'
-                '<tspan x="0" dy="1em">tory</tspan></text></svg>'
+                web_fixture(
+                    "test_glossary/separately-positioned-tspans-end-a-word.html"
+                )
             ),
             ("All checks passed",),
         ),
         (
             (
-                '<svg><text>\n<tspan x="0" y="0">a</tspan>'
-                '<tspan x="0" dy="1em">factory</tspan></text></svg>'
+                web_fixture(
+                    "test_glossary/separately-positioned-tspans-end-a-word-3.html"
+                )
             ),
             ('figure.svg:2: "factory"; fix: use "Core"', "Found 1 issues"),
         ),
@@ -416,11 +438,7 @@ def test_separately_positioned_tspans_end_a_word(
 
 
 def test_svg_foreign_object_text_is_read() -> None:
-    svg = (
-        "<svg><foreignObject>\n"
-        '<p xmlns="http://www.w3.org/1999/xhtml">A factory.</p>\n'
-        "</foreignObject></svg>"
-    )
+    svg = web_fixture("test_glossary/svg-foreign-object-text-is-read-svg.html")
     assert flagged(svg, name=SVG_NAME) == (
         'figure.svg:2: "factory"; fix: use "Core"',
         "Found 1 issues",
@@ -428,12 +446,16 @@ def test_svg_foreign_object_text_is_read() -> None:
 
 
 def test_svg_style_inside_text_is_not_read() -> None:
-    svg = "<svg><text><style>.factory { fill: red }</style>A label</text></svg>"
+    svg = web_fixture(
+        "test_glossary/svg-style-inside-text-is-not-read-svg.html"
+    )
     assert flagged(svg, name=SVG_NAME) == ("All checks passed",)
 
 
 def test_markdown_html_blocks_are_read_without_their_markup() -> None:
-    markdown = '<div class="factory">\n<script>factory()</script>\nA <b>factory</b>.\n</div>\n'
+    markdown = web_fixture(
+        "test_glossary/markdown-html-blocks-are-read-without-their-markup-markdown.html"
+    )
     assert flagged(markdown) == (
         'doc.md:3: "factory"; fix: use "Core"',
         "Found 1 issues",

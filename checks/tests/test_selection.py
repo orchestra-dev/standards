@@ -37,7 +37,7 @@ from checks.plan.selection import (
     unproven,
 )
 from checks.plan.units import Keyed, Standing
-from checks.runtime.stream import CheckLine, check_line
+from checks.runtime.stream import CheckLine, check_line, rendered_key
 lazy from checks.plan.selection import Mode, Stage
 
 TRUE: Final = Command(argv=FrozenList(("true",)))
@@ -151,7 +151,7 @@ class Action(NamedTuple):
 
 def actions(found: Plan) -> Iterator[Action]:
     return (
-        Action(name, scoped.scope, scoped.key, scoped.action)
+        Action(name, scoped.scope, rendered_key(scoped.keys), scoped.action)
         for name, scopes in (
             *((check.declared.name, check.scopes) for check in found.checks),
             *(

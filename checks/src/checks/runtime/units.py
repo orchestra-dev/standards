@@ -47,6 +47,7 @@ from librarian.core.tree import (
     NotADirectory,
     RepoPath,
     Role,
+    Segment,
     Untracked,
     parse_path,
 )
@@ -91,11 +92,13 @@ lazy from librarian.core.selection import Selection
 lazy from librarian.core.symbols import Symbol, SymbolKind
 lazy from librarian.core.tree import FileTree, InvalidPath
 lazy from librarian.core.units import Reach, RuleEntry, Subject
+lazy from librarian.shell.infrastructure.notes import Outcomes
 
 from checks.base import values
 from checks.base.values import ScopeName
 from checks.plan import declaration
 from checks.plan.units import (
+    AncestorConfig,
     At,
     AtRoot,
     Everywhere,
@@ -446,9 +449,40 @@ def config_selection(
                 ),
                 None,
             )
+        case AncestorConfig(marker=marker, names=names):
+            found = ancestor_config(part, tree=tree, marker=marker, names=names)
         case _:
             assert_never(file)
     return Exactly(file=found) if found is not None else None
+
+
+def config_folders(
+    part: Part, *, marker: Segment, tree: FileTree
+) -> Iterator[RepoPath]:
+    folders = folders_up(part)
+    for folder in folders:
+        if tracked(tree, path=folder.child(marker)) is not None:
+            yield folder
+            yield from folders
+            return
+
+
+def ancestor_config(
+    part: Part,
+    *,
+    tree: FileTree,
+    marker: Segment,
+    names: OrderedSequence[Segment],
+) -> File | None:
+    return next(
+        (
+            found
+            for folder in config_folders(part, marker=marker, tree=tree)
+            for name in names
+            if (found := tracked(tree, path=folder.child(name))) is not None
+        ),
+        None,
+    )
 
 
 def settings_of(
@@ -590,7 +624,7 @@ def test_cases(file: File, *, keys: Keys) -> Iterator[Subject]:
 @stateful
 class Grown:
     scope: ScopeName
-    checks: FrozenList[Check]
+    checks: OrderedSequence[Check]
     subject: Subject
     inputs: Union | ProjectedPart | None = None
 
@@ -744,12 +778,13 @@ def command_inputs(
         )
         for path in paths
     )
-    return next(
-        (each for each in selected if isinstance(each, Unnamed)),
-        Union(
-            parts=FrozenList(
-                each for each in selected if not isinstance(each, Unnamed)
-            )
+    if missing := next(
+        (each for each in selected if isinstance(each, Unnamed)), None
+    ):
+        return missing
+    return Union(
+        parts=FrozenList(
+            each for each in selected if not isinstance(each, Unnamed)
         ),
     )
 
@@ -860,12 +895,40 @@ def grown(
             return (
                 Grown(
                     scope=named(subject),
-                    checks=stored_checks,
+                    checks=subject_checks(
+                        subject,
+                        checks=stored_checks,
+                        units=checking.units,
+                        tree=keys.tree,
+                    ),
                     subject=subject,
                     inputs=inputs,
                 )
                 for subject in subjects_of(grain, files=files, growing=growing)
             )
+
+
+def subject_checks(
+    subject: Subject,
+    *,
+    checks: OrderedSequence[Check],
+    units: Units,
+    tree: FileTree,
+) -> OrderedSequence[Check]:
+    match subject:
+        case InFile(file=file) if units.file_config:
+            inputs = FrozenList(
+                settings_of(
+                    units.file_config,
+                    part=Part(path=file.path.parent),
+                    tree=tree,
+                )
+            )
+            return FrozenList(
+                replace(check, config=check.config + inputs) for check in checks
+            )
+        case _:
+            return checks
 
 
 @final
@@ -1359,13 +1422,18 @@ def observe(
     *,
     keys: Keys,
     commit: str,
+    local: Outcomes | None = None,
 ) -> Iterator[Key]:
     told = FrozenList(
         (key, Observed(outcome=outcome, commit=Commit(commit)))
         for each, outcome in outcomes.items()
         for key in each.keys.values()
     )
-    keys.observe_all(FrozenOrderedDict(told))
+    observations = FrozenOrderedDict(told)
+    if local is None:
+        keys.observe_all(observations)
+    else:
+        local.put(observations)
     return (key for key, _ in told)
 
 

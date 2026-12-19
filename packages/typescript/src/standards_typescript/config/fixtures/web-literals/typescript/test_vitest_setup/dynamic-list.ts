@@ -1,0 +1,1 @@
+export default { test: { setupFiles: files.map((file) => new URL(file, import.meta.url).href) } };

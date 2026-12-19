@@ -143,8 +143,8 @@ def test_parse_entry_rejects_unknown_keys_in_order() -> None:
         location="exceptions.toml",
         message=(
             "exception 3 has unknown keys: alpha, zeta; fix: remove them,"
-            " leaving only path, rule, reason, count, names, binaries and"
-            " dependencies"
+            " leaving only path, rule, reason, count, names, binaries,"
+            " dependencies and allowance"
         ),
     )
     assert parse_entry(2, fields) == Err(issue)

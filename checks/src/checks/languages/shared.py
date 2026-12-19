@@ -2,6 +2,7 @@ import hashlib
 from dataclasses import replace
 from enum import Enum, auto
 from functools import partial
+from importlib import resources
 from json import dumps
 from pathlib import Path, PurePosixPath
 from re import escape
@@ -12,8 +13,10 @@ from librarian.core.digests import content_digest
 from librarian.core.keys import Key
 from std.codec import json
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.files import write_bytes
 from std.record import record, stateful
 from std.result import Err, Ok, Result, Steps, collected, do, value
+from std.runtime import run
 from std.schema import Malformed
 lazy from std.collections import OrderedMapping, OrderedSequence
 
@@ -32,7 +35,7 @@ from checks.base.values import (
     Verdict,
     summarized,
 )
-from checks.languages import skills
+from checks.languages import architecture, skills
 from checks.languages.judging import (
     Judge,
     applied,
@@ -50,6 +53,7 @@ from checks.plan.declaration import (
     Check,
     Command,
     Invocation,
+    SeparateStreams,
     Whole,
 )
 from checks.plan.end_to_end import started
@@ -70,11 +74,17 @@ from checks.plan.units import (
 from checks.plan.verdicts import FAILED, NOT_STARTED, stopped
 from checks.rules.docs import doc_links, glossary
 from checks.rules.docs.doc_links import scope_of
-from checks.rules.repository import markdown, policy, script_mode, workflows
+from checks.rules.repository import (
+    generated,
+    markdown,
+    policy,
+    script_mode,
+    workflows,
+)
 from checks.rules.repository.markdown import Specs
 from checks.rules.repository.script_mode import Modes
 from checks.runtime.decoder import decode_yaml
-from checks.runtime.git import scripts, shebangs, tracks_modes
+from checks.runtime.git import scripts, shebangs, tracks_modes, worktree
 from checks.runtime.package import languages
 from checks.runtime.process import appended, captured
 from checks.runtime.runner import log_of
@@ -97,7 +107,6 @@ lazy from checks.runtime.schemas import Decoders
 SCC: Final = Tool(
     pin="SCC",
     version=FrozenList(("scc", "--version")),
-    install="go install github.com/boyter/scc/v4@v{}",
 )
 WORKFLOWS: Final = FrozenList((
     ".github/workflows/*.yml",
@@ -516,13 +525,13 @@ def parts_of(
 
 
 @do
-def specs_at(folder: Path) -> Steps[Specs | None, Malformed]:
+def markdown_paths_at(folder: Path) -> Steps[PartsFile, Malformed]:
     text = yield from readable(folder, path=CHECKS_TOML)
     match decode_parts(text) if text is not None else None:
-        case Ok(PartsFile(specs=Specs() as specs)):
-            return specs
+        case Ok(found):
+            return found
         case _:
-            return None
+            return PartsFile()
 
 
 @do
@@ -575,12 +584,111 @@ def linked(root: Path, *, scope: Scope) -> Steps[Outcome, Malformed]:
 
 
 @do
-def budgeted(root: Path, *, scope: Scope) -> Steps[Outcome, Malformed]:
-    return markdown.budgeted(
-        (yield from readable_texts(root, paths=scope.sources)),
-        prefix=scope.prefix,
-        specs=(yield from specs_at(root)),
+def generated_bodies(
+    folder: Path, *, texts: Iterable[str]
+) -> Steps[FrozenOrderedDict[str, str], Malformed]:
+    if not any(
+        generated.uses(text, name=generated.ARCHITECTURE) for text in texts
+    ):
+        return FrozenOrderedDict()
+    body = yield from architecture.diagram(folder)
+    return FrozenOrderedDict.of({generated.ARCHITECTURE: body})
+
+
+@final
+@record
+class Documents:
+    specs: Specs | None
+    fixtures: FrozenList[PurePosixPath]
+    texts: FrozenOrderedDict[PurePosixPath, str]
+    generated: FrozenOrderedDict[str, str]
+
+
+@do
+def documents(root: Path, *, scope: Scope) -> Steps[Documents, Malformed]:
+    allowed = yield from markdown_paths_at(root)
+    specs = allowed.specs if isinstance(allowed.specs, Specs) else None
+    fixtures = allowed.fixtures or FrozenList()
+    paths = (
+        path
+        for path in scope.sources
+        if markdown.judged(path, specs=specs, fixtures=fixtures)
     )
+    texts = yield from readable_texts(root, paths=paths)
+    bodies = yield from generated_bodies(
+        root / scope.prefix, texts=texts.values()
+    )
+    return Documents(
+        specs=specs, fixtures=fixtures, texts=texts, generated=bodies
+    )
+
+
+@do
+def budgeted(root: Path, *, scope: Scope) -> Steps[Outcome, Malformed]:
+    source = yield from documents(root, scope=scope)
+    return markdown.budgeted(
+        source.texts,
+        prefix=scope.prefix,
+        specs=None,
+        generated=source.generated,
+    )
+
+
+@do
+def rewritten_file(
+    path: PurePosixPath, *, text: str, name: str, body: str
+) -> Steps[tuple[PurePosixPath, str], Malformed]:
+    def invalid(issue: str) -> Malformed:
+        return Malformed(message=f"{path}: {issue}")
+
+    wanted = yield from generated.rewrite(
+        text, name=name, body=body
+    ).failing_as(invalid)
+    return path, wanted
+
+
+def unreadable_repository(failure: GitFailure) -> Malformed:
+    return Malformed(message=failure.message)
+
+
+@do
+def generate(folder: Path, *, name: str) -> Steps[FrozenList[str], Malformed]:
+    taken = yield from worktree(folder).failing_as(unreadable_repository)
+    scope = scope_of(
+        (
+            entry.path
+            for entry in taken.worktree
+            if entry.mode in {"100644", "100755"}
+        ),
+        prefix=PurePosixPath(taken.prefix),
+    )
+    source = yield from documents(taken.root, scope=scope)
+    body = source.generated.get(name, "")
+    changed = yield from collected(
+        rewritten_file(path, text=text, name=name, body=body)
+        for path, text in source.texts.items()
+    )
+    files = FrozenOrderedDict(
+        (path, text) for path, text in changed if text != source.texts.get(path)
+    )
+    written = yield from write_generated(taken.root, files=files)
+    return written
+
+
+@do
+def write_generated(
+    folder: Path, *, files: OrderedMapping[PurePosixPath, str]
+) -> Steps[FrozenList[str], Malformed]:
+    for path, text in files.items():
+        match run(
+            write_bytes(folder / path, text.encode(), mode="replace"),
+            core_limit=1,
+        ):
+            case Err(error):
+                yield from Err(Malformed(message=f"{path}: {error}"))
+            case _:
+                pass
+    return FrozenList(str(path) for path in files)
 
 
 @do
@@ -683,13 +791,22 @@ def glossary_digest(root: Path, *, scope: Scope) -> Steps[Key, Malformed]:
 
 @do
 def markdown_digest(root: Path, *, scope: Scope) -> Steps[Key, Malformed]:
-    specs = yield from specs_at(root)
-    paths = scope.sources
+    source = yield from documents(root, scope=scope)
     return documents_digest(
         scope,
-        paths=paths,
-        found=(yield from readable_texts(root, paths=paths)),
-        details=FrozenList((specs.folder.as_posix(),)) if specs else (),
+        paths=source.texts,
+        found=source.texts,
+        details=(
+            *(
+                ("specs", source.specs.folder.as_posix())
+                if source.specs
+                else ()
+            ),
+            "fixtures",
+            *(folder.as_posix() for folder in source.fixtures),
+            "generated",
+            *source.generated.values(),
+        ),
     )
 
 
@@ -843,7 +960,7 @@ def covered(context: Context) -> Verdict:
 
 
 def duplication(context: Context, *, formats: str) -> Check:
-    config = (context.standards / "jscpd.json").as_posix()
+    config = Path(str(resources.files("checks") / "jscpd.json")).as_posix()
     return Check(
         name="duplication",
         checkers=checkers_of(duplication),
@@ -1020,16 +1137,28 @@ def unexcepted(
     )
 
 
+NO_FIX_EXCLUSIONS: Final[
+    OrderedMapping[str, FrozenOrderedSet[PurePosixPath]]
+] = FrozenOrderedDict()
+
+
 def fix_runs(
     scan: Scan,
     *,
     exceptions: Exceptions,
+    excluded: OrderedMapping[
+        str, FrozenOrderedSet[PurePosixPath]
+    ] = NO_FIX_EXCLUSIONS,
 ) -> OrderedMapping[FrozenList[PurePosixPath], FrozenList[str]]:
     kept = FrozenList(
         (
             rule.stem,
             FrozenList(
-                unexcepted(rule.stem, files=scan.files, exceptions=exceptions)
+                path
+                for path in unexcepted(
+                    rule.stem, files=scan.files, exceptions=exceptions
+                )
+                if path not in excluded.get(rule.stem, ())
             ),
         )
         for rule in sorted(Path(scan.config).parent.glob("rules/*.yml"))
@@ -1076,11 +1205,16 @@ def rules_fixed(
     *,
     scans: Iterable[Scan],
     exceptions: Exceptions,
+    excluded: OrderedMapping[
+        str, FrozenOrderedSet[PurePosixPath]
+    ] = NO_FIX_EXCLUSIONS,
 ) -> Verdict:
     stops = (
         rewritten(context, config=scan.config, rules=rules, files=files)
         for scan in scans
-        for files, rules in fix_runs(scan, exceptions=exceptions).items()
+        for files, rules in fix_runs(
+            scan, exceptions=exceptions, excluded=excluded
+        ).items()
     )
     return next(filter(None, stops), Verdict(status=Passed()))
 
@@ -1240,12 +1374,38 @@ def scan_failed(context: Context, *, error: Verdict | Malformed) -> Verdict:
             return undecoded(context, check=RULES, error=error)
 
 
+type MatchAdjustment = Callable[
+    [OrderedSequence[ast_grep.Match]], OrderedSequence[ast_grep.Match]
+]
+
+
+@final
+@stateful
+class ScanPolicy:
+    allowed: Callable[[ast_grep.Match], bool] | None = None
+    adjust: MatchAdjustment | None = None
+    additional_rules: FrozenOrderedSet[str] = FrozenOrderedSet[str]()
+
+    def adjusted(
+        self, matched: OrderedSequence[ast_grep.Match]
+    ) -> OrderedSequence[ast_grep.Match]:
+        kept = (
+            FrozenList(match for match in matched if not allowed(match))
+            if (allowed := self.allowed) is not None
+            else matched
+        )
+        return self.adjust(kept) if self.adjust is not None else kept
+
+
+STANDARD_SCAN: Final = ScanPolicy()
+
+
 def scanned(
     context: Context,
     *,
     scans: Scans,
     selected: OrderedSequence[str],
-    allowed: Callable[[ast_grep.Match], bool] | None = None,
+    policy: ScanPolicy = STANDARD_SCAN,
 ) -> Verdict:
     match end_to_end_at(context):
         case Err(error):
@@ -1271,7 +1431,7 @@ def scanned(
                 wanted=ast_grep.wanted(judged.report, items=judged.items),
             ),
             suites=suites.suites,
-            allowed=allowed,
+            policy=policy,
         )
         return outcome
 
@@ -1285,23 +1445,16 @@ def rules_outcome(
     exceptions: Exceptions,
     records: Records,
     suites: OrderedSequence[EndToEndSuite],
-    allowed: Callable[[ast_grep.Match], bool] | None = None,
+    policy: ScanPolicy,
 ) -> Steps[Outcome, Malformed]:
     matched = yield from ast_grep.named(
         scanned.report,
         items=scanned.items,
         records=records,
     )
-    match allowed:
-        case None:
-            matches = matched
-        case _:
-            matches = FrozenList(
-                match for match in matched if not allowed(match)
-            )
     return ast_grep.judged(
-        started(matches, suites=suites),
-        scanned=scanned,
+        started(policy.adjusted(matched), suites=suites),
+        scanned=replace(scanned, rules=scanned.rules | policy.additional_rules),
         exceptions=exceptions,
     )
 
@@ -1516,7 +1669,7 @@ def piped(
             argv=arguments,
             cwd=context.project.as_posix(),
             env=context.environment,
-            stdin=text.encode(),
+            streams=SeparateStreams(stdin=text.encode()),
         ),
     )
     if finished.status:

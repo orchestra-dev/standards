@@ -2,11 +2,13 @@ from enum import Enum
 from json import dumps
 from pathlib import PurePosixPath
 from typing import Final
+lazy from collections.abc import Iterator
 
 from standards_testkit.catalogued import Case, Found, Recorded, fixture_files
 from std.collections import FrozenList, FrozenOrderedDict, OrderedMapping
 
 from tests.scip_index import document, occurrence, sized
+from tests.serde_samples import CANNON, CODEC, FIXTURE, OTHER, WIRE_ENUM
 
 type Json = FrozenOrderedDict[str, object]
 
@@ -21,7 +23,7 @@ SHOWN: Final = (
     "fn check(left: u8, right: u8) {\n    assert_ne!(left, right);\n}\n"
 )
 FLAG: Final = "fn on() -> bool {\n    true\n}\n"
-CONSTANT: Final = "const ON: bool = true;\n"
+CHOICE: Final = "const STATE: State = State::On;\n"
 UNCALLED: Final = "fn main() {}\n"
 CALLED: Final = "fn main() {\n    core::tally();\n}\n"
 TALLY: Final = "lib/tally()."
@@ -175,7 +177,7 @@ def scanned(rule: str) -> str:
             "language": "Rust",
             "ruleId": rule,
             "severity": "error",
-            "note": "name it as a `const` initializer",
+            "note": "name the states in an enum and use the case directly",
             "message": "`true` or `false` stands here as a bare flag",
             "labels": FrozenList(),
         }),
@@ -297,7 +299,41 @@ PROFILE_OVERRIDE: Final = "proptest-profile-override"
 NONDETERMINISTIC_INPUT: Final = "nondeterministic-test-input"
 
 NO_OUTPUT: Final = FrozenOrderedDict[str, str]()
+RESOLVED: Final = "resolved"
+
+
+def compiled_pair(rule: str, *, before: str, after: str) -> Iterator[Case]:
+    yield case(
+        rule,
+        RESOLVED,
+        library(before),
+        NO_OUTPUT,
+        Found(rule=rule, path=PurePosixPath(LIBRARY), line=1),
+    )
+    yield case(rule, RESOLVED, library(after), NO_OUTPUT)
+
+
 CASES: Final = FrozenList((
+    *compiled_pair(
+        "bool-storage",
+        before="pub fn store(value: bool) { let _stored = [value]; }",
+        after="pub fn test_value(value: bool) -> bool { value }",
+    ),
+    *compiled_pair(
+        "discarded-result-error",
+        before="pub fn store(value: Result<u8, u8>) -> u8 { value.unwrap_or_default() }",
+        after="pub fn store(value: Result<u8, u8>) -> Result<u8, u8> { Ok(value?) }",
+    ),
+    *compiled_pair(
+        "numeric-choice",
+        before="pub fn store(flag: bool) { struct Reading { field: i64 } let _reading = Reading { field: i64::from(flag) }; }",
+        after="pub fn store(items: &[u8]) { struct Reading { field: usize } let _reading = Reading { field: items.len() }; }",
+    ),
+    *compiled_pair(
+        "core-host-capability",
+        before="pub fn read(path: &str) -> std::io::Result<Vec<u8>> { std::fs::read(path) }",
+        after="pub fn size(data: &[u8]) -> usize { data.len() }",
+    ),
     case(
         "api",
         "api",
@@ -327,6 +363,37 @@ CASES: Final = FrozenList((
         Found(rule="assert-comparison", path=PurePosixPath(LIBRARY), line=2),
     ),
     case("assert-comparison", "exceptions", library(SHOWN), NO_OUTPUT),
+    case(
+        "serde-bool-codec",
+        "exceptions",
+        FrozenOrderedDict.of({FIXTURE: CODEC}),
+        NO_OUTPUT,
+        *(
+            Found(
+                rule="serde-bool-codec", path=PurePosixPath(FIXTURE), line=line
+            )
+            for line in (4, 8, 12, 16, 20, 24)
+        ),
+    ),
+    case(
+        "serde-bool-codec",
+        "exceptions",
+        FrozenOrderedDict.of({FIXTURE: OTHER}),
+        NO_OUTPUT,
+    ),
+    case(
+        "serde-wire-enum",
+        "exceptions",
+        FrozenOrderedDict.of({FIXTURE: CANNON}),
+        NO_OUTPUT,
+        Found(rule="serde-wire-enum", path=PurePosixPath(FIXTURE), line=9),
+    ),
+    case(
+        "serde-wire-enum",
+        "exceptions",
+        FrozenOrderedDict.of({FIXTURE: WIRE_ENUM}),
+        NO_OUTPUT,
+    ),
     case(
         PROFILE_OVERRIDE,
         "exceptions",
@@ -436,7 +503,7 @@ CASES: Final = FrozenList((
     case(
         "bool-literal",
         "rules",
-        library(CONSTANT),
+        library(CHOICE),
         FrozenOrderedDict.of({SCAN: ""}),
     ),
 ))

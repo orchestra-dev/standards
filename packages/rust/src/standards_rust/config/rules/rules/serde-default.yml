@@ -1,0 +1,20 @@
+id: serde-default
+language: rust
+severity: error
+message: "this `#[serde(default)]` sits on a container or names a function, so a missing field's value comes from code away from the field's type"
+note: "write a plain `#[serde(default)]` on each field that may be missing, and give the field a type whose `Default` is the missing value, such as `Option<T>`. A default hides an absence decision inside the derive, so it stays on the one field, where a reviewer can check that a missing value means that default and erases no state that needs `Option` or a variant of its own."
+metadata:
+  topic: types
+rule:
+  kind: attribute_item
+  has:
+    kind: attribute
+    all:
+      - has: { nthChild: 1, regex: ^serde$ }
+      - has: { field: arguments, has: { regex: ^default$ } }
+  any:
+    - regex: \bdefault\s*=
+    - not:
+        precedes:
+          kind: field_declaration
+          stopBy: { not: { any: [{ kind: attribute_item }, { kind: line_comment }, { kind: block_comment }] } }

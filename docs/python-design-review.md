@@ -2,7 +2,7 @@
 
 ## Move an operation and its callers together
 
-Ruff allows 12 public methods. The production class limit is 15 directly declared methods, including private and decorated methods. When extracting an operation, migrate the supported callers and tests and remove the superseded entry point in the same change. Inspect references to the old name. STR001 catches trivial wrappers whose target it can resolve.
+Ruff allows 12 public methods. The production class limit is 15 directly declared methods, including private and decorated methods. When extracting an operation, migrate the supported callers and tests and remove the superseded caller-facing function in the same change. Inspect references to the old name. STR001 catches trivial wrappers whose target it can resolve.
 
 Before, a caller reaches the builder through a forwarding method:
 

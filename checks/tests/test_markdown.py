@@ -7,14 +7,17 @@ from std.collections import (
     OrderedMapping,
     OrderedSequence,
 )
+from std.result import Err, Ok
 
 from checks.base.values import Outcome
+from checks.rules.repository.generated import rewrite
 from checks.rules.repository.markdown import FIX, Specs, budgeted
+from tests.web_fixtures import web_fixture
 
 OTHER: Final = (
     "is Markdown, which only AGENTS.md, CLAUDE.md, README.md, PRINCIPLES.md,"
     f" GLOSSARY.md may be, besides a skill's files in .agents/skills/<name>/"
-    f" and the specs folder `specs` names in checks.toml; {FIX}"
+    f" and the specs and fixture folders `specs` and `fixtures` name in checks.toml; {FIX}"
 )
 ROOT: Final = PurePosixPath()
 
@@ -163,3 +166,120 @@ def test_a_project_below_the_root_names_its_findings_from_its_folder() -> None:
         prefix=PurePosixPath("tool"),
         specs=Specs(folder=PurePosixPath("tool/docs")),
     ).lines == (f"notes.md: {OTHER}", "Found 1 issues")
+
+
+def test_a_current_generated_section_is_outside_the_prose_budget() -> None:
+    body = "```mermaid\nflowchart TD\n```\n"
+    text = (
+        lines(20)
+        + web_fixture(
+            "test_markdown/a-current-generated-section-is-outside-the-prose-budget.html"
+        )
+        + body
+        + web_fixture(
+            "test_markdown/a-current-generated-section-is-outside-the-prose-budget-3.html"
+        )
+    )
+    outcome = budgeted(
+        FrozenOrderedDict.of({PurePosixPath("README.md"): text}),
+        prefix=ROOT,
+        specs=None,
+        generated=FrozenOrderedDict.of({"architecture": body}),
+    )
+    assert outcome.status == 0
+
+
+def test_a_stale_generated_section_names_its_fix() -> None:
+    text = web_fixture(
+        "test_markdown/a-stale-generated-section-names-its-fix.html"
+    )
+    outcome = budgeted(
+        FrozenOrderedDict.of({PurePosixPath("README.md"): text}),
+        prefix=ROOT,
+        specs=None,
+        generated=FrozenOrderedDict.of({"architecture": "current\n"}),
+    )
+    assert any(
+        "checks generate architecture" in item.message
+        for item in outcome.findings
+    )
+
+
+def test_visuals_outside_generated_sections_fail() -> None:
+    assert (
+        len(
+            found(
+                FrozenOrderedDict.of({
+                    "README.md": "![Graph][graph]\n\n[graph]: graph.png\n",
+                    "AGENTS.md": "~~~mermaid\nflowchart TD\n~~~\n",
+                })
+            )
+        )
+        == 2
+    )
+
+
+def test_an_unknown_generator_fails() -> None:
+    text = web_fixture("test_markdown/an-unknown-generator-fails.html")
+    assert any(
+        "unknown" in message
+        for _, message in found(
+            FrozenOrderedDict.of({"README.md": text}),
+        )
+    )
+
+
+def test_marker_examples_inside_code_are_prose() -> None:
+    assert not found(
+        FrozenOrderedDict.of({
+            "README.md": "```markdown\n<!-- architecture:end -->\n```\n",
+        })
+    )
+
+
+def test_a_nested_generated_section_fails() -> None:
+    start = web_fixture(
+        "test_markdown/a-current-generated-section-is-outside-the-prose-budget.html"
+    )
+    end = web_fixture(
+        "test_markdown/a-current-generated-section-is-outside-the-prose-budget-3.html"
+    )
+    assert found(
+        FrozenOrderedDict.of({"README.md": start + start + end + end})
+    ) == (
+        (
+            "README.md",
+            "unmatched or nested generated section marker for architecture",
+        ),
+    )
+
+
+def test_multiple_generated_sections_are_refreshed_without_touching_code() -> (
+    None
+):
+    start = web_fixture(
+        "test_markdown/a-current-generated-section-is-outside-the-prose-budget.html"
+    )
+    end = web_fixture(
+        "test_markdown/a-current-generated-section-is-outside-the-prose-budget-3.html"
+    )
+    example = f"```markdown\n{start}{end}```\n"
+    text = f"{start}old\n{end}{example}{start}{end}"
+    expected = f"{start}new\n{end}{example}{start}new\n{end}"
+    assert rewrite(text, name="architecture", body="new\n") == Ok(expected)
+
+
+def test_a_trailing_generated_marker_fails() -> None:
+    text = "prose\n<!-- architecture:end -->\n"
+    assert rewrite(text, name="architecture", body="new\n") == Err(
+        "unmatched generated section marker for architecture"
+    )
+
+
+def test_a_generated_section_with_the_wrong_command_fails() -> None:
+    text = web_fixture(
+        "test_markdown/a-generated-section-with-the-wrong-command-fails.html"
+    )
+    assert rewrite(text, name="architecture", body="new\n") == Err(
+        "invalid generated section marker for architecture"
+    )

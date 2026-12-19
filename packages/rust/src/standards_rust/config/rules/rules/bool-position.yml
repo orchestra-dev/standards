@@ -1,0 +1,9 @@
+id: bool-position
+language: rust
+severity: error
+message: "`bool` is a type here, where it leaves the state it holds unnamed"
+note: "name the states in an enum and use its cases directly. Use a scalar predicate result for an immediate decision, such as `const fn holds_values() -> bool`. When the choice is persisted, use the named cases on the wire and update its readers and fixtures."
+metadata:
+  topic: types
+rule:
+  matches: bool-data-type

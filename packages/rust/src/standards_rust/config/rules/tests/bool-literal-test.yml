@@ -1,0 +1,22 @@
+id: bool-literal
+valid:
+  - "const CLOSED: bool = false;"
+  - "impl Flags { const ON: core::primitive::bool = true; }"
+  - "const CLOSED: bool = (false);"
+  - "const SETTINGS: [bool; 2] = [true, false];"
+  - "static SETTINGS: core::primitive::bool = false;"
+  - "fn idle() -> Watch { Watch::new(watch::channel(WatchState::Closed)) }"
+  - "const fn holds_values() -> bool { RANGE.is_some() }"
+invalid:
+  - "const HAS_STATE: fn() -> bool = || false;"
+  - "const STATE: State = State::from_flag(true);"
+  - "impl Flags { const ON: State = State::from_flag(true); }"
+  - "impl Flags { fn on(&self) -> Live { self.live(true) } }"
+  - "fn off() -> Live { Live::from_flag(false) }"
+  - "fn start() -> Session { Session { live: true } }"
+  - "fn ok() -> Reply { Reply { is_error: false, interrupt: None } }"
+  - "fn open(path: &Path) -> Result<File, Lost> { OpenOptions::new().create(true).open(path).map_err(Lost::Open) }"
+  - "fn init() -> Capabilities { Capabilities { experimental_api: Some(true) } }"
+  - "fn idle() -> Watch { Watch::new(watch::channel(false)) }"
+  - "fn all(events: &[Event]) -> usize { events.iter().filter(|_| true).count() }"
+  - "fn is_turn(stmts: &[Stmt]) -> bool { match stmts { [take] => takes_input(take), [] | [_, _, ..] => false } }"

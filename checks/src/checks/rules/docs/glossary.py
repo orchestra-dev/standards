@@ -135,14 +135,12 @@ def governed(
     )
 
 
-def documents(scope: Scope) -> FrozenList[PurePosixPath]:
+def documents(scope: Scope) -> OrderedSet[PurePosixPath]:
     groups = governed(scope)
-    return FrozenList(
-        FrozenOrderedSet((
-            *groups,
-            *(path for paths in groups.values() for path in paths),
-        )),
-    )
+    return FrozenOrderedSet((
+        *groups,
+        *(path for paths in groups.values() for path in paths),
+    ))
 
 
 def glossary_lines(

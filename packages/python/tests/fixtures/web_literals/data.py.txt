@@ -1,0 +1,26 @@
+comparison = "a < b > c"
+type_parameter = "<T>"
+type_application = "Map<string, number>"
+symbol = "<toplevel>"
+url = "https://example.com/a/main.html"
+file_name = "main.ts"
+payload = '{"text":"<main>", "ok":true}'
+color = "#c0ffee"
+selector = "main > .entry"
+command = "node --check viewer.ts"
+label = "Status: ready"
+words = "import modules before running"
+broken = "const x ="
+formatting = f"{filename}:{line}: {message}"
+another_type_parameter = "<B>"
+angle_url = "<https://example.com/doc>"
+command_option = "--from=foo"
+shell_command = "uv python install {}"
+python_example = "print('one'); print('two'); print('three')"
+symbol_path = "a.py::<toplevel>"
+line_message = "uses `pointer`; fix: number"
+rust_constant = 'const TEXT: &str = "text";'
+toml = '[part]\nkind-name = "abc"\n'
+xml = '<testsuite><testcase name="suite"/></testsuite>'
+position_type = "position: int"
+other_type = "position: object"

@@ -1,0 +1,1 @@
+<p>{localStorage.getItem("name")}</p>

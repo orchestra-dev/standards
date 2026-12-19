@@ -4,7 +4,7 @@ from functools import partial
 from os import pathsep
 from pathlib import Path, PurePosixPath
 from sys import executable
-from typing import Final, final
+from typing import Annotated, Final, Never, final
 lazy from collections.abc import Iterable, Iterator
 
 import pygit2
@@ -16,7 +16,7 @@ from librarian.core.selection import Named, UnknownName
 from librarian.core.symbols import Name, QualName
 from standards_testkit.fakes import ABSENT, PASS, Spy, Told, check
 from standards_testkit.fixes import assert_lines_name_the_fix
-from standards_testkit.helpers import GIT, PINS, entry, ok
+from standards_testkit.helpers import GIT, PINS, decode_json, entry, ok
 from standards_testkit.runner import (
     FakeLanguage,
     appended,
@@ -42,9 +42,11 @@ from std.collections import (
     OrderedMapping,
     OrderedSequence,
 )
+from std.effect import Scope, Steps, do, threaded
+from std.files import temp_directory
 from std.record import record
 from std.result import Err, Ok, Result
-from std.schema import Malformed
+from std.schema import Malformed, Pattern, camel, keyed
 
 from checks.base.modules import module_name
 from checks.base.sides import Files
@@ -72,6 +74,7 @@ from checks.plan.declaration import (
     MutationPrecision,
     PerDefinition,
     ProgramLookup,
+    SeparateStreams,
     Timing,
     Tools,
     Whole,
@@ -103,6 +106,7 @@ from checks.runtime.runner import (
 )
 from checks.runtime.stream import CheckLine, Indexing, RunResult
 from checks.runtime.units import UNPLACED, Grown, keyed_of, units_of
+from tests.web_fixtures import web_fixture
 lazy from checks.plan.declaration import Context
 lazy from checks.plan.selection import Mode
 lazy from checks.plan.tools import Tool
@@ -176,6 +180,30 @@ def test_a_run_writes_a_result_for_each_check_and_one_for_the_run(
     assert found.status == 1
     assert not found.stderr
     assert recorded(work) == ("passed",)
+
+
+@do
+def deferred(context: Context) -> Steps[Verdict, Never, Scope]:
+    scratch = yield from temp_directory(inside=context.logs).merged()
+    assert isinstance(scratch, Path)
+    assert scratch.is_dir()
+    yield from threaded(
+        partial(appended, f"{scratch}\n", path=context.logs / "observed")
+    )
+    return Verdict(status=Passed())
+
+
+def test_a_check_runs_its_effect_once_and_releases_its_scope(
+    work: Path,
+) -> None:
+    lint = Check(name="lint", run=Whole(run=deferred), checkers=FrozenList())
+    (first,) = run_fake(work, fake=(lint,)).checks
+    assert first.status == "passed"
+    (scratch,) = read(work / "logs/observed").splitlines()
+    assert not Path(scratch).exists()
+    (again,) = run_fake(work, fake=(lint,)).checks
+    assert again.status == "recorded"
+    assert read(work / "logs/observed") == f"{scratch}\n"
 
 
 def test_a_recorded_pass_is_not_run_again(work: Path) -> None:
@@ -788,6 +816,29 @@ def test_a_failed_run_pushes_the_passes_recorded_before_it(work: Path) -> None:
     assert recorded_in(work / "origin.git") == recorded(work)
 
 
+def test_a_failed_tool_preserves_both_byte_streams_and_the_input(
+    tmp_path: Path,
+) -> None:
+    script = (
+        "import sys; sys.stdout.buffer.write(sys.stdin.buffer.read()); "
+        "sys.stderr.buffer.write(b'\\x80error'); sys.exit(7)"
+    )
+    invocation = Invocation(
+        argv=FrozenList((executable, "-c", script)),
+        env=FrozenOrderedDict(),
+        cwd=str(tmp_path),
+        streams=SeparateStreams(stdin=b"\xff\x00\r\n"),
+    )
+    assert SUBPROCESSES.run(invocation) == Finished(
+        status=7, stdout=b"\xff\x00\r\n", stderr=b"\x80error"
+    )
+    missing = replace(invocation, argv=FrozenList((ABSENT,)))
+    refused = SUBPROCESSES.run(missing)
+    assert refused.status == NOT_STARTED
+    assert ABSENT.encode() in refused.stderr
+    assert not refused.stdout
+
+
 def test_a_logged_command_writes_both_streams_to_its_log(
     tmp_path: Path,
 ) -> None:
@@ -1042,14 +1093,24 @@ def test_glossary_keys_follow_governed_svg_and_ancestor_glossary(
     root = docs_keys(docs_run(work, project=project))
     nested = docs_keys(docs_run(work, project=child))
 
-    write(child / "drawing.svg", text="<svg><text>Check</text></svg>\n")
+    write(
+        child / "drawing.svg",
+        text=web_fixture(
+            "test_runner/glossary-keys-follow-governed-svg-and-ancestor-glossary.html"
+        ),
+    )
     with_svg = docs_keys(docs_run(work, project=child))
     assert with_svg.get("glossary") != nested.get("glossary")
     assert with_svg.get("doc-links") == nested.get("doc-links")
     assert with_svg.get("markdown") == nested.get("markdown")
     assert docs_keys(docs_run(work, project=project)) == root
 
-    write(child / "drawing.svg", text="<svg><text>Part</text></svg>\n")
+    write(
+        child / "drawing.svg",
+        text=web_fixture(
+            "test_runner/glossary-keys-follow-governed-svg-and-ancestor-glossary-3.html"
+        ),
+    )
     edited = docs_keys(docs_run(work, project=child))
     assert edited.get("glossary") != with_svg.get("glossary")
 
@@ -2184,3 +2245,229 @@ def test_an_empty_test_selection_can_run_and_verify(work: Path) -> None:
     assert run_fake(work, fake=(tests,)).status == 0
     assert run_fake(work, fake=(tests,), selection=PLAN).status == 0
     assert not given.seen()
+
+
+def telemetry_lines(home: Path) -> Iterator[TelemetrySpan]:
+    target = home / ".local/share/telemetry/standards"
+    return (
+        span
+        for path in target.glob("traces-*.jsonl")
+        for span in spans_from(path)
+    )
+
+
+def spans_from(path: Path) -> Iterator[TelemetrySpan]:
+    return (
+        span
+        for line in path.read_text(encoding="utf-8").splitlines()
+        for span in spans_in(line)
+    )
+
+
+def spans_in(line: str) -> Iterator[TelemetrySpan]:
+    request = decode_json(line, schema=TelemetryRequest)
+    return (
+        span
+        for resource in request.resource_spans
+        for span in resource_spans(resource)
+    )
+
+
+def resource_spans(resource: TelemetryResource) -> Iterator[TelemetrySpan]:
+    return (span for scope in resource.scope_spans for span in scope.spans)
+
+
+@final
+@record
+class TelemetryAttribute:
+    key: str
+    value: FrozenOrderedDict[str, str]
+
+
+@final
+@record
+class TelemetryStatus:
+    code: int
+
+
+type TraceId = Annotated[str, Pattern(regex=r"^[0-9a-f]{32}$")]
+type SpanId = Annotated[str, Pattern(regex=r"^[0-9a-f]{16}$")]
+
+
+@final
+@keyed(camel)
+@record
+class TelemetrySpan:
+    name: str
+    trace_id: TraceId
+    span_id: SpanId
+    parent_span_id: SpanId | None = None
+    start_time_unix_nano: str
+    end_time_unix_nano: str
+    attributes: FrozenList[TelemetryAttribute]
+    status: TelemetryStatus
+
+
+@final
+@record
+class TelemetryScope:
+    spans: FrozenList[TelemetrySpan]
+
+
+@final
+@keyed(camel)
+@record
+class TelemetryResource:
+    resource: FrozenOrderedDict[str, FrozenList[TelemetryAttribute]]
+    scope_spans: FrozenList[TelemetryScope]
+
+
+@final
+@keyed(camel)
+@record
+class TelemetryRequest:
+    resource_spans: FrozenList[TelemetryResource]
+
+
+def attributes(span: TelemetrySpan) -> OrderedMapping[str, str]:
+    return FrozenOrderedDict(
+        (item.key, next(iter(item.value.values()))) for item in span.attributes
+    )
+
+
+def test_executed_checks_are_children_of_a_failed_run(work: Path) -> None:
+    environment = FrozenOrderedDict.of({"HOME": str(work / "home")})
+    found = run_fake(
+        work,
+        fake=(check("format"), check("lint", command=FAIL)),
+        environment=environment,
+    )
+    (passed, failed, parent) = telemetry_lines(work / "home")
+    assert found.status == 1
+    assert (parent.name, parent.status.code) == ("run", 2)
+    assert attributes(parent).get("outcome") == "failed"
+    for child in (passed, failed):
+        assert child.name == "check"
+        assert child.parent_span_id == parent.span_id
+        assert child.trace_id == parent.trace_id
+        assert int(parent.start_time_unix_nano) <= int(
+            child.start_time_unix_nano
+        )
+        assert int(child.end_time_unix_nano) <= int(parent.end_time_unix_nano)
+    (format_result,) = found.of("format")
+    assert attributes(passed) == FrozenOrderedDict.of({
+        "language": "python",
+        "check": "format",
+        "scope": ".",
+        "key": format_result.key,
+        "outcome": "passed",
+        "findings": "0",
+    })
+    assert attributes(failed).get("outcome") == "failed"
+    error_status = 2
+    assert failed.status.code == error_status
+
+
+def test_recalled_and_declared_checks_emit_no_execution_span(
+    work: Path,
+) -> None:
+    environment = FrozenOrderedDict.of({"HOME": str(work / "home")})
+    declared = Check(
+        name="declared", run=Verdict(status=Passed()), checkers=FrozenList()
+    )
+    checks = (check("lint"), declared)
+    first = run_fake(work, fake=checks, environment=environment)
+    second = run_fake(work, fake=checks, environment=environment)
+    assert (first.status, second.status) == (0, 0)
+    assert FrozenList(span.name for span in telemetry_lines(work / "home")) == (
+        "check",
+        "run",
+        "run",
+    )
+
+
+def test_telemetry_storage_failure_does_not_prevent_verifying_a_pass(
+    work: Path,
+) -> None:
+    home = work / "home"
+    blocked = home / ".local/share/telemetry"
+    write(blocked, text="file in place of the telemetry directory")
+    environment = FrozenOrderedDict.of({"HOME": str(home)})
+    checks = (check("lint"),)
+    completed = run_fake(work, fake=checks, environment=environment)
+    blocked.unlink()
+    proof = run_fake(
+        work,
+        fake=checks,
+        selection=Selection(mode="verify"),
+        environment=environment,
+    )
+    assert (completed.status, proof.status) == (0, 0)
+    assert FrozenList(proof.statuses()) == (("lint", ".", "recorded"),)
+    assert not blocked.exists()
+
+
+def test_one_execution_span_carries_all_keys_in_a_test_batch(
+    work: Path,
+) -> None:
+    write_tested(work / "project")
+    home = work / "home"
+    environment = FrozenOrderedDict.of({"HOME": str(home)})
+    given = Spy[FrozenList[str]]()
+    tests = case_check(given, failing=Spy[str]())
+    first = run_fake(work, fake=(tests,), environment=environment)
+    again = run_fake(work, fake=(tests,), environment=environment)
+    assert (first.status, again.status) == (0, 0)
+    (actual,) = given.seen()
+    assert actual == ("tests/test_a.py::test_f", "tests/test_b.py::test_g")
+    (child, parent, cached) = telemetry_lines(home)
+    assert (child.name, parent.name, cached.name) == (
+        "check",
+        "run",
+        "run",
+    )
+    assert (
+        attributes(child).get("scope")
+        == '["tests/test_a.py::test_f","tests/test_b.py::test_g"]'
+    )
+    expected = FrozenList(each.key for each in first.checks)
+    observed = decode_json(
+        attributes(child).get("key", ""), schema=FrozenList[str | None]
+    )
+    assert observed == expected
+
+
+def split_on_timeout(
+    _: Context, *, definitions: OrderedSequence[Definition]
+) -> Verdict:
+    match definitions:
+        case [_, _, *_]:
+            raise OverBudgetError(ended=FrozenList())
+        case _:
+            return Verdict(status=Passed())
+
+
+def test_a_timed_out_batch_and_its_retries_each_have_a_span(work: Path) -> None:
+    project = work / "project"
+    write_tested(project)
+    recorded_tests(project)
+    mutation = Check(
+        name="mutation",
+        run=PerDefinition(run=split_on_timeout),
+        checkers=FrozenList(),
+        units=Units(
+            grain=PerMutant(by="test", files=Matching(wanted=is_lib_py)),
+        ),
+    )
+    home = work / "home"
+    environment = FrozenOrderedDict.of({"HOME": str(home)})
+    found = run_fake(
+        work, fake=(mutation,), selection=MUTATE, environment=environment
+    )
+    (combined, first, last, parent) = telemetry_lines(home)
+    assert found.status == 0
+    assert parent.name == "run"
+    assert attributes(combined).get("scope") == '["lib.py::f","lib.py::g"]'
+    assert attributes(combined).get("outcome") == "failed"
+    assert attributes(first).get("outcome") == "passed"
+    assert attributes(last).get("outcome") == "passed"

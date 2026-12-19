@@ -7,6 +7,7 @@ from std.collections import FrozenList, FrozenOrderedDict, OrderedMapping
 
 from standards_typescript.rules.drift import TYPESCRIPT
 from tests.texts import policy_run
+from tests.web_fixtures import web_fixture
 
 STD: Final = "C:/standards"
 RESHAPE: Final = (
@@ -40,7 +41,7 @@ def failed(*places: str, why: str = "comment") -> FrozenList[str]:
 def test_a_biome_ignore_suppresses_nothing_so_it_is_reported_as_a_comment() -> (
     None
 ):
-    text = "const a = 1;\n// biome-ignore lint: x\n"
+    text = web_fixture("test_comment_rule/text.ts")
     assert checked(FrozenOrderedDict.of({"a.ts": text})) == failed("a.ts:2")
 
 
@@ -48,7 +49,7 @@ DIRECTIVE: Final = "triple-slash directive; fix: name it in `compilerOptions.typ
 
 
 def test_a_triple_slash_directive_fails_naming_compiler_options_types() -> None:
-    text = '/// <reference types="x" />\nconst a = 1;\n'
+    text = web_fixture("test_comment_rule/text-2.ts")
     assert checked(FrozenOrderedDict.of({"a.ts": text})) == (
         f"a.ts:1: {DIRECTIVE}",
         "Found 1 issues",
@@ -69,7 +70,9 @@ def hidden(place: str, tag: str) -> str:
 def test_a_knip_tag_fails_even_under_a_comment_exception(tag: str) -> None:
     texts = FrozenOrderedDict.of({
         "exceptions.toml": entry("a.ts", rule="comment"),
-        "a.ts": f"const a = 1;\n/** {tag} */\nexport const b = a;\n",
+        "a.ts": web_fixture(
+            "test_comment_rule/a-knip-tag-fails-even-under-a-comment-exception-template.ts"
+        ).replace("__VALUE__", tag),
     })
     assert checked(texts) == (hidden("a.ts:2", tag), "Found 1 issues")
 
@@ -77,13 +80,15 @@ def test_a_knip_tag_fails_even_under_a_comment_exception(tag: str) -> None:
 def test_a_knip_tag_in_a_line_comment_fails() -> None:
     texts = FrozenOrderedDict.of({
         "exceptions.toml": entry("a.ts", rule="comment"),
-        "a.ts": "// note\n// @internal\nexport const b = 1;\n",
+        "a.ts": web_fixture(
+            "test_comment_rule/a-knip-tag-in-a-line-comment-fails.ts"
+        ),
     })
     assert checked(texts) == (hidden("a.ts:2", "@internal"), "Found 1 issues")
 
 
 def test_a_knip_tag_fails_beside_the_comment_it_sits_in() -> None:
-    text = "/** @public */\nexport const b = 1;\n"
+    text = web_fixture("test_comment_rule/text-3.ts")
     assert checked(FrozenOrderedDict.of({"a.ts": text})) == (
         hidden("a.ts:1", "@public"),
         f"a.ts:1: JSDoc comment; {RESHAPE}",
@@ -95,10 +100,15 @@ def test_a_knip_tag_fails_beside_the_comment_it_sits_in() -> None:
     ("text", "exceptions"),
     FrozenList((
         (
-            "/** @publicly @param b */\nexport const b = 1;\n",
+            web_fixture("test_comment_rule/text-that-is-no-knip-tag-passes.ts"),
             entry("a.ts", rule="comment"),
         ),
-        ('export const b = "@public";\n', ""),
+        (
+            web_fixture(
+                "test_comment_rule/text-that-is-no-knip-tag-passes-2.ts"
+            ),
+            "",
+        ),
     )),
     ids=FrozenList(("other-tag", "string")),
 )
@@ -110,8 +120,20 @@ def test_text_that_is_no_knip_tag_passes(text: str, exceptions: str) -> None:
 @pytest.mark.parametrize(
     ("file", "text", "why"),
     FrozenList((
-        ("a.ts", "const a = 1;\n// note\n", "comment"),
-        ("a.ts", "const a = 1;\n/** note */\n", "JSDoc comment"),
+        (
+            "a.ts",
+            web_fixture(
+                "test_comment_rule/a-comment-fails-by-file-and-line-with-the-fix.ts"
+            ),
+            "comment",
+        ),
+        (
+            "a.ts",
+            web_fixture(
+                "test_comment_rule/a-comment-fails-by-file-and-line-with-the-fix-2.ts"
+            ),
+            "JSDoc comment",
+        ),
     )),
 )
 def test_a_comment_fails_by_file_and_line_with_the_fix(
@@ -128,9 +150,15 @@ def test_a_comment_fails_by_file_and_line_with_the_fix(
 @pytest.mark.parametrize(
     "text",
     FrozenList((
-        'const a = "// not a comment";\n',
-        "const a = `// not ${b} a comment`;\n",
-        "const a = /\\/\\/ not a comment/;\n",
+        web_fixture(
+            "test_comment_rule/a-comment-marker-inside-a-literal-passes.ts"
+        ),
+        web_fixture(
+            "test_comment_rule/a-comment-marker-inside-a-literal-passes-2.ts"
+        ),
+        web_fixture(
+            "test_comment_rule/a-comment-marker-inside-a-literal-passes-3.ts"
+        ),
     )),
 )
 def test_a_comment_marker_inside_a_literal_passes(text: str) -> None:
@@ -142,7 +170,7 @@ def test_a_comment_marker_inside_a_literal_passes(text: str) -> None:
 def test_a_licence_header_passes() -> None:
     assert checked(
         FrozenOrderedDict.of({
-            "a.ts": "// SPDX-License-Identifier: MIT\n// Copyright 2026 Someone\nconst a = 1;\n",
+            "a.ts": web_fixture("test_comment_rule/a-licence-header-passes.ts"),
         }),
     ) == ("All checks passed",)
 

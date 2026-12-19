@@ -1,0 +1,1 @@
+export default { root: workDir(), test: { setupFiles: "tests/recording.ts" } };

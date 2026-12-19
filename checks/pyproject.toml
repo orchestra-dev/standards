@@ -9,25 +9,44 @@ dependencies = [
     "ast-grep-cli",
     "shellcheck-py",
     "librarian",
+    "grimp",
     "markdown-it-py",
     "std[shell]",
     "pydantic>=2.13",
     "pygit2>=1.21.0",
     "pyyaml>=6.0.3",
     "tomli-w>=1.2",
+    "psutil>=7.2.2",
 ]
+
+[project.scripts]
+checks = "checks.__main__:main"
 
 [build-system]
 requires = ["uv_build>=0.13,<0.14"]
-build-backend = "uv_build"
+build-backend = "build_backend.hooks"
+backend-path = [".", "src"]
+
+[tool.uv.build-backend]
+source-include = ["build_backend/*.py"]
 
 [dependency-groups]
 dev = [
-    "ruff", "basedpyright", "vulture", "import-linter",
-    "pytest", "hypothesis", "types-pyyaml",
+    "ruff",
+    "basedpyright",
+    "vulture",
+    "import-linter",
+    "pytest",
+    "hypothesis",
+    "types-pyyaml",
     "mutmut; sys_platform != 'win32'",
     "standards-testkit",
+    "uv_build>=0.13,<0.14",
+    "types-psutil>=7.2.2.20261217",
 ]
+
+[tool.standards]
+test_tools = ["UV", "NODE", "SCC"]
 
 [tool.importlinter]
 root_package = "checks"

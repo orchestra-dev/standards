@@ -16,14 +16,13 @@ from pygit2.enums import FileMode
 from std.collections import FrozenList, FrozenOrderedDict
 from std.record import stateful
 from std.result import Err, Ok, catching, value
-lazy from pygit2 import IndexEntry, Oid
+lazy from pygit2 import IndexEntry, Oid, Repository
 lazy from std.collections import OrderedMapping, OrderedSequence
 
 from checks.runtime.git import repository
 from checks.runtime.keying import Input, input_digest
 from checks.runtime.notes import ORIGIN
 from checks.runtime.outcome_plan import clean_commit
-lazy from checks.runtime.git import Repository
 lazy from checks.runtime.shell import Shell
 
 RUNS_REF: Final = "refs/notes/librarian-runs"
@@ -35,6 +34,7 @@ RECORDER: Final = Signature("Standards", "checks@standards.invalid")
 class ProofMode(Enum):
     PUBLISH = auto()
     REUSE = auto()
+    QUEUE = auto()
 
 
 @final
@@ -86,6 +86,8 @@ def proof_at(
     inputs: OrderedSequence[Input],
     mode: ProofMode,
 ) -> Proof | None:
+    if mode is ProofMode.QUEUE:
+        return candidate(shell, number=number, inputs=inputs, mode=mode)
     found = catching(GitError, KeyError, OSError, ValueError)(candidate)(
         shell, number=number, inputs=inputs, mode=mode
     )
@@ -169,13 +171,31 @@ def reused(proof: Proof) -> bool:
         watching=FrozenList(proof.refs),
     ):
         case [tip]:
-            found = proof.remote.repository.get(tip)
-            return (
-                found is not None
-                and found.peel(Commit).message == proof.message
-            )
-        case _:
+            match proof.remote.repository.get(tip):
+                case None:
+                    raise KeyError(str(tip))
+                case found:
+                    return found.peel(Commit).message == proof.message
+        case []:
             return False
+        case _:
+            message = "queue proof refs changed during the read"
+            raise OSError(message)
+
+
+def same_run_notes(proof: Proof) -> bool:
+    repo = proof.remote.repository
+    match repo.references.get(RUNS_REF), proof.refs.get(RUNS_REF):
+        case None, None:
+            return True
+        case (None, _) | (_, None):
+            return False
+        case local, expected:
+            remote = repo.get(expected)
+            return (
+                remote is not None
+                and local.peel(Commit).tree_id == remote.peel(Commit).tree_id
+            )
 
 
 def exact_sources(proof: Proof, *, shell: Shell) -> bool:
@@ -187,22 +207,22 @@ def exact_sources(proof: Proof, *, shell: Shell) -> bool:
     expected = (
         (main, MAIN_REF),
         (pull, pr_ref(proof.number)),
-        (RUNS_REF, RUNS_REF),
     )
-    return all(
+    return same_run_notes(proof) and all(
         (reference.target if (reference := references.get(local)) else None)
         == proof.refs.get(origin)
         for local, origin in expected
     )
 
 
+def proof_commit(repo: Repository, *, message: str) -> Oid:
+    tree = repo.TreeBuilder().write()
+    return repo.create_commit(None, RECORDER, RECORDER, message, tree, [])
+
+
 @catching(GitError, KeyError, OSError, ValueError)
 def published(proof: Proof) -> bool:
-    repo = proof.remote.repository
-    tree = repo.TreeBuilder().write()
-    commit = repo.create_commit(
-        None, RECORDER, RECORDER, proof.message, tree, []
-    )
+    commit = proof_commit(proof.remote.repository, message=proof.message)
     return proof.remote.replace_refs(
         at=proof.refs, updates=FrozenOrderedDict.of({proof.ref: commit})
     )

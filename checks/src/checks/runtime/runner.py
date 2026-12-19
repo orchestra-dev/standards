@@ -29,6 +29,8 @@ from librarian.core.keys import (
 )
 from librarian.core.packages import DuplicatePackage
 from librarian.core.tree import InvalidPath
+from librarian.shell.infrastructure.notes import Outcomes
+from std import runtime
 from std.collections import (
     FrozenList,
     FrozenOrderedDict,
@@ -38,7 +40,7 @@ from std.collections import (
     OrderedSequence,
 )
 from std.record import record, stateful
-from std.result import Err, Ok, Result, catching
+from std.result import Err, Ok, Result, catching, value
 lazy from librarian.core.keys import KeyingRefused
 
 from checks.base.values import (
@@ -78,11 +80,11 @@ from checks.plan.declaration import (
 from checks.plan.results import (
     PASSING,
     CheckResult,
-    CommandCheckResult,
     Judged,
-    LanguageCheckResult,
+    Kind,
     Logged,
     LoggedRun,
+    RunStatus,
     exit_code,
     run_status,
     status_of,
@@ -108,6 +110,7 @@ from checks.plan.verdicts import explained, verdict_of
 from checks.runtime import durations, measurements, notes, pool, process
 from checks.runtime.budget import OverBudgetError, bounded
 from checks.runtime.git import repository, resolved, top, tracks_modes
+from checks.runtime.installed_tools import packaged_pins
 from checks.runtime.keying import (
     context_of,
     declared,
@@ -115,6 +118,7 @@ from checks.runtime.keying import (
     test_inputs_of,
 )
 from checks.runtime.mutation import plan_mutations
+from checks.runtime.standards_source import installed_identity
 from checks.runtime.stream import Indexing, RunResult, check_line, emit
 from checks.runtime.units import (
     Batch,
@@ -147,6 +151,7 @@ lazy from checks.base.sides import Files, Side
 lazy from checks.plan.command_checks import CommandCheck
 lazy from checks.plan.declaration import (
     Check,
+    CheckWork,
     Context,
     Definition,
     Tools,
@@ -226,6 +231,7 @@ class Session:
     repo: Result[Repository, GitFailure]
     durations: Path
     test_inputs: str | None = None
+    installed_standards: str | None = None
 
 
 @final
@@ -276,7 +282,7 @@ class Reached:
     name: str
     checking: Checking
     scopes: FrozenList[Scoped]
-    result: type[LanguageCheckResult | CommandCheckResult]
+    kind: Kind
     shipped_version: str | None = None
 
 
@@ -334,7 +340,10 @@ def checking_of(check: Check, *, session: Session, language: str) -> Checking:
     standards: Path = session.run.home
     home = standards.resolve()
     root = repository_root(session)
-    outside = outside_commit(root=root, home=home)
+    outside = session.installed_standards
+    revision = (
+        outside if outside is not None else outside_commit(root=root, home=home)
+    )
     tools = pinned(
         check.tools, session=session, toolchain=check.options.toolchain
     )
@@ -348,7 +357,7 @@ def checking_of(check: Check, *, session: Session, language: str) -> Checking:
         check=check_name(language, check=check.name),
         units=check.units,
         checkers=check.checkers,
-        version=version_of(versions, outside=outside),
+        version=version_of(versions, outside=revision),
         shipped=(
             Shipped(
                 paths=FrozenList(Path(path) for path in check.shipped),
@@ -359,7 +368,7 @@ def checking_of(check: Check, *, session: Session, language: str) -> Checking:
             else None
         ),
         standards_source=ExternalStandards()
-        if outside is not None
+        if revision is not None
         else RepositoryStandards(),
         side=check.side,
         test_inputs=session.test_inputs if check.name == "test" else None,
@@ -500,11 +509,19 @@ def commanded(
     )
 
 
+def completed(work: CheckWork) -> Verdict:
+    match work:
+        case Verdict():
+            return work
+        case _:
+            return value(runtime.run(work, core_limit=1))
+
+
 def stepped(host: Host, *, context: Context, name: str, run: WholeStep) -> Ran:
     log: Path = log_of(context, name=name)
     log.touch()
     started = host.clock()
-    verdict = run(context)
+    verdict = completed(run(context))
     match verdict.status:
         case Skipped():
             return FinishedRun(verdict=verdict)
@@ -623,15 +640,22 @@ def budgeted(
     if budget <= 0:
         told = f"{UNMEASURED}: mutation run budget exhausted"
         return over(log, seconds=0, told=told, timing=Timing.NORMAL)
-    match bounded_attempt(attempt, budget=budget):
+    opening = measurements.opening_check()
+    match found := bounded_attempt(attempt, budget=budget):
         case Err():
+            if opening is not None:
+                measurements.ended_check(opening, ending="timeout")
             seconds = session.host.clock() - started
             told = over_budget(
                 round(seconds), budget=ceil(budget), log=str(log)
             )
             return over(log, seconds=seconds, told=told, timing=timing)
-        case found:
-            return found.value
+        case Ok(value=ran):
+            if opening is not None and ran.logged is not None:
+                measurements.ended_check(opening)
+            return ran
+        case _:
+            assert_never(found)
 
 
 def over(log: Path, *, seconds: float, told: str, timing: Timing) -> Ran:
@@ -675,11 +699,12 @@ def result(
 ) -> CheckResult:
     verdict = credited(ran.verdict, scope=scoped.scope)
     status = declared_status(verdict)
-    return reached.result(
+    return CheckResult(
+        kind=reached.kind,
         language=session.run.package.language,
         check=reached.name,
         scope=scoped.scope,
-        key=scoped.key,
+        keys=scoped.keys,
         decision=(
             LoggedRun(status=status, logged=ran.logged)
             if ran.logged is not None
@@ -788,6 +813,13 @@ def remembered(
         ),
         keys=fresh.keys,
         commit=resolved(top(repo), revision="HEAD") or "",
+        local=(
+            Outcomes(
+                repository=repo, local="refs/worktree/standards/queue-outcomes"
+            )
+            if session.run.selection.mode == "queue"
+            else None
+        ),
     )
     return replace(
         refreshed_state, written=FrozenList((*refreshed_state.written, *kept))
@@ -828,24 +860,19 @@ def concluded(
         result(session, reached=reached, ran=charged, scoped=scoped)
         for scoped in reached.scopes
     )
+    measurements.checked(
+        session.run,
+        check=reached.name,
+        scopes=reached.scopes,
+        verdict=charged.verdict,
+    )
     told = reported(
         session,
         state=timed(session, state=state, name=reached.name, ran=charged),
         results=results,
     )
     if counts := charged.verdict.survivors:
-        recorded = catching(OSError)(measurements.write)(
-            session.run, repo=session.repo, survivors=counts
-        )
-        match recorded:
-            case Err(error):
-                return replace(
-                    told,
-                    errors=told.errors
-                    + FrozenList((f"mutation telemetry: {error}",)),
-                )
-            case _:
-                pass
+        measurements.write(session.run, repo=session.repo, survivors=counts)
     return remembered(session, state=told, reached=reached, ran=charged)
 
 
@@ -1011,6 +1038,8 @@ def check_standings(state: State, *, check: Check) -> Iterator[Standing] | None:
 
 
 def checked(state: State, check: Check, *, session: Session) -> State:
+    if session.run.selection.mode == "queue" and state.errors:
+        return state
     project = state.project
     checking = checking_of(check, session=session, language=project.language)
     current = rekeyed(session, state=state, checking=checking)
@@ -1064,7 +1093,16 @@ def batch_checked(
     batching: Batching,
 ) -> State:
     check, jobs = batching.check, batching.jobs
-    context = replace(state.project.context, jobs=jobs)
+    context = replace(
+        state.project.context,
+        jobs=jobs,
+        open_tree=state.library.keys.tree_run
+        if state.library is not None
+        else None,
+        test_environment=declared_test_environment(session.run)
+        if check.name in {"test", MUTATION}
+        else FrozenOrderedDict(),
+    )
     chosen = chosen_of(check, state=state, scopes=scopes)
     budget = budget_for(
         session, state=state, check=check, chosen=chosen, jobs=jobs
@@ -1099,6 +1137,12 @@ def batch_checked(
     match ran:
         case TimedOutRun() if deadline is not None:
             if len(scopes) > 1 and remaining > budget:
+                measurements.checked(
+                    session.run,
+                    check=check.name,
+                    scopes=scopes,
+                    verdict=ran.verdict,
+                )
                 middle = len(scopes) // 2
                 first = batch_checked(
                     state,
@@ -1118,7 +1162,7 @@ def batch_checked(
         name=check.name,
         checking=batching.checking,
         scopes=FrozenList(scopes),
-        result=LanguageCheckResult,
+        kind="check",
         shipped_version=shipment,
     )
     tracked = (
@@ -1129,6 +1173,23 @@ def batch_checked(
         else state
     )
     return concluded(session, state=tracked, reached=reached, ran=ran)
+
+
+def declared_test_environment(run: Run) -> FrozenOrderedDict[str, str]:
+    environment = run.environment
+    fixtures = (*run.test_file_variables, *run.test_trees)
+    return FrozenOrderedDict((
+        *(
+            (name, value)
+            for name in run.test_env
+            if (value := environment.get(name)) is not None
+        ),
+        *(
+            (name, str(run.project / value))
+            for name in fixtures
+            if (value := environment.get(name)) is not None
+        ),
+    ))
 
 
 def mutation_timed(
@@ -1214,6 +1275,8 @@ def command_checked(
     *,
     session: Session,
 ) -> State:
+    if session.run.selection.mode == "queue" and state.errors:
+        return state
     project = state.project
     checking = command_checking(
         check,
@@ -1250,12 +1313,24 @@ def command_checked(
         name=check.name,
         checking=checking,
         scopes=scopes,
-        result=CommandCheckResult,
+        kind="command",
     )
     return concluded(session, state=told, reached=reached, ran=ran)
 
 
 def through(session: Session, *, state: State) -> State:
+    return measurements.traced(
+        partial(executed_checks, session, state=state),
+        run=session.run,
+        status_of=state_status,
+    )
+
+
+def state_status(state: State) -> RunStatus:
+    return run_status(state.statuses, errors=state.errors)
+
+
+def executed_checks(session: Session, *, state: State) -> State:
     checks = chosen_checks(
         session.run.selection,
         checks=session.declared.checks,
@@ -1315,7 +1390,7 @@ def synced(
 
 
 def unread(unfetched: Failure | None, *, run: Run) -> FrozenList[str]:
-    if run.selection.mode != "verify" or unfetched is None:
+    if run.selection.mode not in {"queue", "verify"} or unfetched is None:
         return FrozenList()
     return FrozenList((UNFETCHED,))
 
@@ -1431,7 +1506,7 @@ def initial(
                 lasted=lasted,
                 indexing=indexing,
             )
-        case NoLibrarian() if mode != "verify":
+        case NoLibrarian() if mode not in {"verify", "queue"}:
             _ = session.host.tell(unkept(started.project))
             return State(
                 project=project,
@@ -1478,6 +1553,11 @@ def prepared(started: Run, *, host: Host) -> Prepared:
         repo=repo,
         durations=durations.location(repo, run=started),
         test_inputs=inputs.value if isinstance(inputs, Ok) else None,
+        installed_standards=installed_identity(
+            top(repo.value), language=started.package.language
+        )
+        if isinstance(repo, Ok) and started.home == packaged_pins()
+        else None,
     )
     return Prepared(
         session=session,
@@ -1538,7 +1618,13 @@ def plan_keys(
 def run(started: Run, *, host: Host, unfetched: Failure | None = None) -> int:
     found = prepared(started, host=host)
     session, project = found.session, found.project
-    errors = unread(unfetched, run=started)
+    unread_errors = unread(unfetched, run=started)
+    snapshot = project.context.snapshot
+    errors = (
+        unread_errors + FrozenList((snapshot.error.message,))
+        if started.selection.mode == "queue" and isinstance(snapshot, Err)
+        else unread_errors
+    )
     if found.input_error is not None:
         _ = host.tell(f"{found.input_error}\n")
         return finished(

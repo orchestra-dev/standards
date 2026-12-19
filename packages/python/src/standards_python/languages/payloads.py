@@ -1,11 +1,11 @@
 from pathlib import PurePosixPath
-from typing import Final, TypedDict
+from typing import Annotated, Final, TypedDict
 lazy from collections.abc import Iterator
 
 from checks.base.modules import module_name
 from checks.base.schema import EMPTY_MAPPING, FrozenJsonValue
 from checks.runtime import schemas
-from pydantic import with_config
+from pydantic import StringConstraints, with_config
 from std.codec import as_type, toml
 from std.collections import (
     FrozenList,
@@ -19,12 +19,17 @@ lazy from std.collections import OrderedSequence
 from standards_python.rules.dependencies import pinned
 from standards_python.rules.pyproject import (
     Basedpyright,
+    FixtureTool,
     GitPin,
+    IgnoreAlert,
     Ignores,
     ImportContract,
     ImportLinter,
+    ImportOptions,
+    IndirectImports,
     LayerCoverage,
     LayerSettings,
+    ModuleScope,
     Mutmut,
     ProjectRole,
     Pyproject,
@@ -86,11 +91,26 @@ class MutmutTable(TypedDict, total=False, extra_items=toml.Value):
     pytest_add_cli_args: FrozenList[str]
 
 
+type ImportLinterFlag = (
+    bool | Annotated[str, StringConstraints(pattern=r"(?i)^(true|false)$")]
+)
+
+
 class ImportContractTable(TypedDict, total=False, extra_items=toml.Value):
     type: str
     exhaustive: bool
     containers: FrozenList[str]
     layers: FrozenList[str]
+    name: str
+    source_modules: FrozenList[str]
+    forbidden_modules: FrozenList[str]
+    allow_indirect_imports: ImportLinterFlag
+    as_packages: ImportLinterFlag
+    unmatched_ignore_imports_alerting: Annotated[
+        str, StringConstraints(pattern=r"^\s*(none|warn|error)?\s*$")
+    ]
+    modules: FrozenList[str]
+    ignore_imports: FrozenList[str]
 
 
 class ImportLinterTable(TypedDict, total=False, extra_items=toml.Value):
@@ -111,6 +131,7 @@ class UvTable(TypedDict, total=False, extra_items=toml.Value):
 
 class StandardsTable(TypedDict, total=False, extra_items=toml.Value):
     interfaces: FrozenList[str]
+    test_tools: FrozenList[FixtureTool]
     pure: FrozenList[str]
     role: ProjectRole
     record_decorators: FrozenList[str]
@@ -226,8 +247,44 @@ def mutmut(table: MutmutTable) -> Mutmut:
     )
 
 
+IGNORE_ALERTS: Final = FrozenOrderedDict.of({
+    "none": IgnoreAlert.NONE,
+    "warn": IgnoreAlert.WARN,
+    "error": IgnoreAlert.ERROR,
+})
+
+
+def enabled(flag: ImportLinterFlag) -> bool:
+    match flag:
+        case str():
+            return flag.lower() == "true"
+        case _:
+            return flag
+
+
 def import_contract(table: ImportContractTable) -> ImportContract:
     return ImportContract(
+        name=table.get("name", ""),
+        source_modules=FrozenOrderedSet(
+            map(module_name, table.get("source_modules", ()))
+        ),
+        forbidden_modules=FrozenOrderedSet(
+            map(module_name, table.get("forbidden_modules", ()))
+        ),
+        options=ImportOptions(
+            indirect=IndirectImports.ALLOW
+            if enabled(table.get("allow_indirect_imports", False))
+            else IndirectImports.FORBID,
+            scope=ModuleScope.PACKAGES
+            if enabled(table.get("as_packages", True))
+            else ModuleScope.EXACT_MODULES,
+            alert=IGNORE_ALERTS.get(
+                table.get("unmatched_ignore_imports_alerting", "").strip(),
+                IgnoreAlert.ERROR,
+            ),
+        ),
+        modules=FrozenOrderedSet(map(module_name, table.get("modules", ()))),
+        ignore_imports=FrozenOrderedSet(table.get("ignore_imports", ())),
         kind=table.get("type"),
         containers=FrozenList(map(module_name, table.get("containers", ()))),
         layer_settings=LayerSettings(
@@ -280,6 +337,7 @@ def python_tools(tables: ToolTables) -> PythonTools:
     found_basedpyright = tables.get("basedpyright")
     standards = tables.get("standards", StandardsTable())
     return PythonTools(
+        test_tools=standards.get("test_tools", FrozenList[FixtureTool]()),
         interfaces=FrozenList(
             map(module_name, standards.get("interfaces", ())),
         ),

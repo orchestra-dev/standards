@@ -13,6 +13,7 @@ from std.collections import (
 )
 
 from tests.cases import BASELINE, EXAMPLE, RECORDED
+from tests.web_fixtures import web_fixture
 
 DEPENDENCIES: Final = FrozenList(("dependencies", "devDependencies"))
 
@@ -20,22 +21,10 @@ DEPENDENCIES: Final = FrozenList(("dependencies", "devDependencies"))
 INDEX: Final = BASELINE.get("packages/core/src/index.ts", "")
 
 
-CASING: Final = """export const upper = (text: string): string => text.toUpperCase();
-
-export const lower = (text: string): string => text.toLowerCase();
-"""
+CASING: Final = web_fixture("behaviours/casing.ts")
 
 
-CASED: Final = """import { describe, expect, it } from "@effect/vitest";
-import { lower } from "./casing.ts";
-
-describe(lower, () => {
-  it("lowers a name", () => {
-    expect.hasAssertions();
-    expect(lower("Ada")).toBe("ada");
-  });
-});
-"""
+CASED: Final = web_fixture("behaviours/cased.ts")
 
 
 def casing(imported: str, name: str) -> FrozenOrderedDict[str, str]:
@@ -43,14 +32,16 @@ def casing(imported: str, name: str) -> FrozenOrderedDict[str, str]:
         "packages/core/src/casing.ts": CASING,
         "packages/core/src/casing.test.ts": CASED,
         "packages/core/src/index.ts": (
-            f'import {{ {imported} }} from "./casing.ts";\n'
+            web_fixture("behaviours/casing-template.ts").replace(
+                "__VALUE__", imported
+            )
             + INDEX.replace("${greeting.name}", f"${{{name}}}")
         ),
     })
 
 
 HELPER: Final = FrozenOrderedDict.of({
-    "packages/core/test/named.ts": 'export const named = "Ada";\n',
+    "packages/core/test/named.ts": web_fixture("behaviours/helper-named.ts"),
 })
 
 
@@ -87,28 +78,12 @@ def binary_exception(
     })
 
 
-NAMED: Final = """import { describe, expect, it } from "@effect/vitest";
-import { named } from "../test/named.ts";
-
-describe("named", () => {
-  it("names Ada", () => {
-    expect.hasAssertions();
-    expect(named).toBe("Ada");
-  });
-});
-"""
+NAMED: Final = web_fixture("behaviours/named.ts")
 
 
 CLI: Final = FrozenOrderedDict.of({
-    "src/cli.ts": (
-        'import { Effect } from "effect";\n'
-        'import { shout } from "./extra.ts";\n'
-        "\n"
-        'Effect.runSync(Effect.sync(() => shout("Ada")));\n'
-    ),
-    "src/extra.ts": (
-        "export const shout = (text: string): string => text.toUpperCase();\n"
-    ),
+    "src/cli.ts": (web_fixture("behaviours/cli-cli.ts")),
+    "src/extra.ts": (web_fixture("behaviours/cli-extra.ts")),
 })
 
 
@@ -135,16 +110,14 @@ def depending_on_vue() -> str:
 
 
 GENERATED: Final = FrozenOrderedDict.of({
-    "packages/core/src/core.ts": (
-        "export const kept = 1;\n\nexport const spare = 2;\n"
-    ),
+    "packages/core/src/core.ts": (web_fixture("behaviours/generated-core.ts")),
     "packages/core/src/generated/api.ts": (
-        "export const fresh = 1;\n\nexport const stale = 2;\n"
+        web_fixture("behaviours/generated-api.ts")
     ),
     "packages/core/src/index.ts": (
-        'export { kept } from "./core.ts";\n'
-        'export { fresh } from "./generated/api.ts";\n'
-        f"{INDEX}"
+        web_fixture("behaviours/project-source-template.ts").replace(
+            "__VALUE__", INDEX
+        )
     ),
     "exceptions.toml": (
         "[[exception]]\n"
@@ -163,10 +136,7 @@ def with_unused_dev_dependency() -> str:
     return text.replace(used, f'{used},\n    "left-pad": "1.3.0"')
 
 
-TABBED: Final = """export const double = (value: number): number => {
-\treturn value * 2;
-};
-"""
+TABBED: Final = web_fixture("behaviours/tabbed.ts")
 
 
 def unsorted_package() -> str:
@@ -179,188 +149,64 @@ def unsorted_package() -> str:
     return "".join(lines)
 
 
-DEFERRED: Final = """export const defer = (task: () => void): void => {
-	queueMicrotask(task);
-};
-"""
+DEFERRED: Final = web_fixture("behaviours/deferred.ts")
 
 
-STARTED: Final = """export const start = (load: () => Promise<void>): void => {
-	load();
-};
-"""
+STARTED: Final = web_fixture("behaviours/started.ts")
 
 
-MASKED: Final = """export const masked = (left: number, right: number): number => left & right;
-"""
+MASKED: Final = web_fixture("behaviours/masked.ts")
 
 
-TIMED: Final = """export const now = (): number => Date.now();
-"""
+TIMED: Final = web_fixture("behaviours/timed.ts")
 
 
-NEGATED: Final = """export const negated = (value: boolean): boolean => !value;
-"""
+NEGATED: Final = web_fixture("behaviours/negated.ts")
 
 
-BOOLEAN_ASSERTIONS: Final = """import { describe, expect, it } from "@effect/vitest";
-import { negated } from "./negated.ts";
-
-describe(negated, () => {
-  it("negates false", () => {
-    expect.hasAssertions();
-    expect(negated(false)).toBe(true);
-  });
-
-  it("negates true", () => {
-    expect.hasAssertions();
-    expect(negated(true)).toBe(false);
-  });
-});
-"""
+BOOLEAN_ASSERTIONS: Final = web_fixture("behaviours/boolean-assertions.ts")
 
 
-DOUBLED: Final = """export const doubled = (value: number): number => value + value;
-"""
+DOUBLED: Final = web_fixture("behaviours/doubled.ts")
 
 
-EQUALITY_ASSERTIONS: Final = """import { describe, expect, it } from "@effect/vitest";
-import { doubled } from "./doubled.ts";
-
-describe(doubled, () => {
-  it("doubles two", () => {
-    expect.hasAssertions();
-    expect(doubled(2)).toBe(4);
-  });
-
-  it("changes two", () => {
-    expect.hasAssertions();
-    expect(doubled(2)).not.toBe(2);
-  });
-});
-"""
+EQUALITY_ASSERTIONS: Final = web_fixture("behaviours/equality-assertions.ts")
 
 
-TAGGED: Final = """interface Tagged {
-  readonly _tag: string;
-}
-
-export const tag = (value: Tagged): string => value._tag;
-"""
+TAGGED: Final = web_fixture("behaviours/tagged.ts")
 
 
-ADAPTED: Final = """import { Effect } from "effect";
-
-export const adapted = (
-  load: (name: string) => Promise<string>,
-  name: string,
-): Effect.Effect<string, string> =>
-  Effect.tryPromise({ catch: () => "unloaded", try: () => load(name) });
-"""
+ADAPTED: Final = web_fixture("behaviours/adapted.ts")
 
 
-COMBINED: Final = """import { Effect } from "effect";
-
-const trimmed = (value: string): Effect.Effect<string> =>
-  Effect.map(Effect.succeed(value), (text) => text.trim());
-
-const each = (
-  values: ReadonlyArray<string>,
-): Effect.Effect<ReadonlyArray<string>> =>
-  Effect.forEach(values, (value) => Effect.succeed(value.trim()));
-
-export { each, trimmed };
-"""
+COMBINED: Final = web_fixture("behaviours/combined.ts")
 
 
-ENTRY_CALL: Final = """import { Effect } from "effect";
-
-Effect.runSync(Effect.void);
-"""
+ENTRY_CALL: Final = web_fixture("behaviours/entry-call.ts")
 
 
-HOOKED: Final = """import type { ReactElement } from "react";
-import { useState } from "react";
-
-interface Shown {
-	readonly shown: boolean;
-}
-
-export const Hooked = (props: Shown): ReactElement | undefined => {
-	if (props.shown) {
-		const [label] = useState("shown");
-		return <p>{label}</p>;
-	}
-	return undefined;
-};
-"""
+HOOKED: Final = web_fixture("behaviours/hooked.tsx")
 
 
-PICTURED: Final = """import type { ReactElement } from "react";
-
-const source = "ada.png";
-
-export const Pictured = (): ReactElement => <img src={source} />;
-"""
+PICTURED: Final = web_fixture("behaviours/pictured.tsx")
 
 
-INDEXED: Final = """import type { ReactElement } from "react";
-
-interface Names {
-	readonly names: ReadonlyArray<string>;
-}
-
-export const Indexed = (props: Names): ReactElement => (
-	<ul>
-		{props.names.map((name, index) => (
-			<li key={index}>{name}</li>
-		))}
-	</ul>
-);
-"""
+INDEXED: Final = web_fixture("behaviours/indexed.tsx")
 
 
-PRESSED: Final = """import type { ReactElement } from "react";
-
-interface Presses {
-	readonly onPress: () => void;
-}
-
-export const Pressed = (props: Presses): ReactElement => {
-	const press = (): void => {
-		props.onPress();
-	};
-	return <button onClick={press} type="button" />;
-};
-"""
+PRESSED: Final = web_fixture("behaviours/pressed.tsx")
 
 
-FLOATING: Final = """import { Console } from "effect";
-
-export const start = (): void => {
-  Console.log("started");
-};
-"""
+FLOATING: Final = web_fixture("behaviours/floating.ts")
 
 
-MISTYPED: Final = """export const count: number = "one";
-"""
+MISTYPED: Final = web_fixture("behaviours/mistyped.ts")
 
 
-RETURNED: Final = """export const returned = async (
-	load: () => Promise<number>,
-): Promise<number> => load();
-"""
+RETURNED: Final = web_fixture("behaviours/returned.ts")
 
 
-OWNED: Final = """import { Data } from "effect";
-
-class Missing extends Data.TaggedError("Missing")<{
-	readonly path: string;
-}> {}
-
-export const owned = (value: unknown): boolean => value instanceof Missing;
-"""
+OWNED: Final = web_fixture("behaviours/owned.ts")
 
 
 TESTED: Final = """import { greet } from "./index.ts";
@@ -372,43 +218,22 @@ import { expect, {name} } from "{module}";
 """
 
 
-EXTENDING: Final = """import standard from "#standards/oxlint";
-
-const config = {
-	extends: [standard],
-	rules: {rules},
-} as const;
-
-export default config;
-"""
+EXTENDING: Final = web_fixture("behaviours/extending.ts")
 
 
 LAYERS: Final = FrozenList(("core", "shell", "ui"))
 
 
-AWAITED: Final = """export const awaited = async (load: () => Promise<string>): Promise<string> => {
-	const loaded = await load();
-	return loaded;
-};
-"""
+AWAITED: Final = web_fixture("behaviours/awaited.ts")
 
 
-PROMISED: Final = """export const promised = (value: string): Promise<string> =>
-	new Promise((resolve) => {
-		resolve(value);
-	});
-"""
+PROMISED: Final = web_fixture("behaviours/promised.ts")
 
 
-CHAINED: Final = """export const chained = (load: () => Promise<string>): Promise<string> =>
-	load().then((loaded) => loaded.trim());
-"""
+CHAINED: Final = web_fixture("behaviours/chained.ts")
 
 
-LOGGED: Final = """export const logged = (text: string): void => {
-	console.log(text);
-};
-"""
+LOGGED: Final = web_fixture("behaviours/logged.ts")
 
 
 BANS: Final = FrozenOrderedDict.of({
@@ -418,41 +243,28 @@ BANS: Final = FrozenOrderedDict.of({
     "dated": ("eslint(no-restricted-globals)", TIMED),
     "rolled": (
         "eslint(no-restricted-properties)",
-        "export const rolled = (): number => Math.random();\n",
+        web_fixture("behaviours/bans.ts"),
     ),
     "identified": (
         "eslint(no-restricted-globals)",
-        "export const identified = (): string => crypto.randomUUID();\n",
+        web_fixture("behaviours/bans-3.ts"),
     ),
     "timed": (
         "eslint(no-restricted-globals)",
-        "export const timed = (): number => performance.now();\n",
+        web_fixture("behaviours/bans-5.ts"),
     ),
-    "logged": ("eslint(no-console)", LOGGED),
+    "logged": (web_fixture("behaviours/bans-7.ts"), LOGGED),
 })
 
 
-EFFECTFUL: Final = """import { Clock, Effect, Random } from "effect";
-
-const loaded = (load: () => Promise<string>): Effect.Effect<string, string> =>
-	Effect.tryPromise({ catch: () => "unloaded", try: load });
-const stamped: Effect.Effect<number> = Clock.currentTimeMillis;
-const rolled: Effect.Effect<number> = Random.next;
-
-export { loaded, rolled, stamped };
-"""
+EFFECTFUL: Final = web_fixture("behaviours/effectful.ts")
 
 
 NODE_IMPORTS: Final = FrozenOrderedDict.of({
     "packages/core/src/read.ts": (
-        'import { readFileSync } from "node:fs";\n\n'
-        "export const read = (path: string): string =>"
-        ' readFileSync(path, "utf8");\n'
+        web_fixture("behaviours/node-imports-read.ts")
     ),
-    "paths.config.ts": (
-        'import { join } from "node:path";\n\n'
-        'export default join("packages", "core");\n'
-    ),
+    "paths.config.ts": (web_fixture("behaviours/node-imports-paths-config.ts")),
     "packages/core/src/tested.test.ts": TESTED.replace("{name}", "it").replace(
         "{module}",
         "node:test",
@@ -461,7 +273,9 @@ NODE_IMPORTS: Final = FrozenOrderedDict.of({
 
 
 def importing(module: str) -> str:
-    return f'import {{ greet }} from "{module}";\n\nexport const greeting = greet;\n'
+    return web_fixture("behaviours/importing-template.ts").replace(
+        "__VALUE__", module
+    )
 
 
 CROSSINGS: Final = FrozenOrderedDict.of({
@@ -471,76 +285,30 @@ CROSSINGS: Final = FrozenOrderedDict.of({
 })
 
 
-PROJECT_IMPORTS: Final = """import standard from "#standards/oxlint";
-
-export default {
-	extends: [standard],
-	overrides: [
-		{
-			files: ["**/packages/core/src/per-file.ts"],
-			rules: {
-				"no-restricted-imports": [
-					"warn",
-					{ paths: ["./index.ts"] },
-				],
-			},
-		},
-	],
-	rules: {
-		"no-restricted-imports": [
-			"error",
-			{
-				paths: ["./index.ts"],
-				patterns: [{ group: ["./private-*"] }],
-			},
-		],
-	},
-} as const;
-"""
+PROJECT_IMPORTS: Final = web_fixture("behaviours/project-imports.ts")
 
 
-DESCRIBED: Final = """import { Context, Effect, Layer } from "effect";
-
-const Greeting = Context.Service<string>("Greeting");
-
-const greeted = Effect.map(Effect.service(Greeting), (text) => `${text}, Ada`);
-
-const english = Layer.succeed(Greeting, "Hello");
-
-export { english, greeted };
-"""
+DESCRIBED: Final = web_fixture("behaviours/described.ts")
 RUN_CALLS: Final = FrozenOrderedDict.of({
     "packages/core/src/promised.ts": (
-        'import { Effect } from "effect";\n\n'
-        'export const named = Effect.runPromise(Effect.succeed("Ada"));\n'
+        web_fixture("behaviours/run-calls-promised.ts")
     ),
     "packages/core/src/synced.ts": (
-        'import { runSync, succeed } from "effect/Effect";\n\n'
-        'export const named = runSync(succeed("Ada"));\n'
+        web_fixture("behaviours/run-calls-synced.ts")
     ),
     "packages/core/src/launched.ts": (
-        'import { Layer } from "effect";\n\n'
-        "export const launched = Layer.launch(Layer.empty);\n"
+        web_fixture("behaviours/run-calls-launched.ts")
     ),
 })
 
 
-HASHED: Final = """import { empty } from "effect/HashMap";
-
-export const none = empty<string, number>();
-"""
+HASHED: Final = web_fixture("behaviours/hashed.ts")
 
 
-REACTED: Final = """import { version } from "react";
-
-export const reactVersion: string = version;
-"""
+REACTED: Final = web_fixture("behaviours/reacted.ts")
 
 
-SUBPATH: Final = """import { greet } from "{module}";
-
-export const {name} = (name: string): string => greet(name);
-"""
+SUBPATH: Final = web_fixture("behaviours/subpath.ts")
 
 
 EXPORTED: Final = '"exports": "./src/index.ts",\n'
@@ -554,10 +322,12 @@ IMPORTS: Final = """  "imports": {
 
 
 def component(name: str, imports: str, body: str) -> str:
+    template = web_fixture("behaviours/component-template.tsx")
     return (
-        'import type { ReactElement } from "react";\n'
-        f"{imports}\n"
-        f"export const {name} = (): ReactElement => {body};\n"
+        template
+        .replace("__IMPORTS__", imports)
+        .replace("__NAME__", name)
+        .replace("__BODY__", body)
     )
 
 
@@ -588,70 +358,55 @@ UI_BANS: Final = FrozenOrderedDict.of({
     ),
     "packages/ui/src/windowed.tsx": (
         "eslint(no-restricted-globals)",
-        component("Windowed", "", "<p>{window.name}</p>"),
+        component(
+            "Windowed", "", web_fixture("behaviours/ui-bans-windowed.tsx")
+        ),
     ),
     "packages/ui/src/documented.tsx": (
         "eslint(no-restricted-globals)",
-        component("Documented", "", "<p>{document.title}</p>"),
+        component(
+            "Documented", "", web_fixture("behaviours/ui-bans-documented.tsx")
+        ),
     ),
     "packages/ui/src/stored.tsx": (
         "eslint(no-restricted-globals)",
-        component("Stored", "", '<p>{localStorage.getItem("name")}</p>'),
+        component("Stored", "", web_fixture("behaviours/ui-bans-stored.tsx")),
     ),
     "packages/ui/src/reached.tsx": (
         "eslint(no-restricted-properties)",
-        component("Reached", "", "<p>{globalThis.document.title}</p>"),
+        component("Reached", "", web_fixture("behaviours/ui-bans-reached.tsx")),
     ),
 })
 
 
-TOGGLED: Final = """import { useCallback, useState } from "react";
-import { AsyncResult } from "effect/reactivity";
-import type { ReactElement } from "react";
-import { greeting } from "./greeting.ts";
-import { useAtomValue } from "@effect/atom-react";
-
-export const Toggled = (): ReactElement => {
-	const [hidden, setHidden] = useState(false);
-	const hide = useCallback(() => {
-		setHidden(true);
-	}, []);
-	return (
-		<button hidden={hidden} onClick={hide} type="button">
-			{AsyncResult.getOrElse(useAtomValue(greeting), () => "")}
-		</button>
-	);
-};
-"""
+TOGGLED: Final = web_fixture("behaviours/toggled.tsx")
 
 
 EVERYWHERE: Final = FrozenOrderedDict.of({
     "fetched.ts": (
         "eslint(no-restricted-globals)",
-        'export const fetched = (): Promise<Response> => fetch("/");\n',
+        web_fixture("behaviours/everywhere-fetched.ts"),
     ),
     "waited.ts": (
         "eslint(no-restricted-globals)",
-        "export const waited: string = typeof setTimeout;\n",
+        web_fixture("behaviours/everywhere-waited.ts"),
     ),
     "argued.ts": (
         "eslint(no-restricted-globals)",
-        "export const argued = (): string => process.title;\n",
+        web_fixture("behaviours/everywhere-argued.ts"),
     ),
     "reached.ts": (
         "eslint(no-restricted-properties)",
-        'export const reached = (): Promise<Response> =>\n\tglobalThis.fetch("/");\n',
+        web_fixture("behaviours/everywhere-reached.ts"),
     ),
     "stamped.ts": (
         "eslint(no-restricted-properties)",
-        "export const stamped = (): number => globalThis.Date.now();\n",
+        web_fixture("behaviours/everywhere-stamped.ts"),
     ),
 })
 
 
-TITLED: Final = """export const titled = (): string =>
-	`${document.title} ${window.name} ${localStorage.length}`;
-"""
+TITLED: Final = web_fixture("behaviours/titled.ts")
 
 
 def behaviour(
@@ -756,25 +511,16 @@ TITLED_PATHS: Final = FrozenList(
     f"packages/{layer}/src/titled.ts" for layer in ("core", "shell")
 )
 MAIN: Final = "packages/ui/src/main.tsx"
-MOUNT_AGAIN: Final = """import { RegistryProvider } from "@effect/atom-react";
-import { Welcome } from "./welcome.tsx";
-import { createRoot } from "react-dom/client";
-
-createRoot(document.body).render(
-\t<RegistryProvider>
-\t\t<Welcome />
-\t</RegistryProvider>,
-);
-"""
+MOUNT_AGAIN: Final = web_fixture("behaviours/mount-again.tsx")
 
 MOUNT_DOCUMENT: Final = FrozenOrderedDict.of({
     MAIN: MOUNT_AGAIN.replace(
-        "document.body",
+        web_fixture("behaviours/mount-document.ts"),
         "Date.now() ? document.body : globalThis.document.body",
     )
-    + "\nexport const size = globalThis.localStorage.length;\n",
+    + web_fixture("behaviours/mount-document-3.ts"),
     "packages/ui/src/other.ts": (
-        "export const body = document.body ?? globalThis.document.body;\n"
+        web_fixture("behaviours/mount-document-other.ts")
     ),
 })
 INDEXED_SOURCE: Final = "packages/core/src/indexed.ts"
@@ -787,11 +533,7 @@ COMPILER_OPTIONS: Final = FrozenOrderedDict.of({
 }
 """,
     **extending('{ "typescript/no-unnecessary-condition": "error" }'),
-    INDEXED_SOURCE: """const present = (values: ReadonlyArray<string>, index: number): boolean =>
-  values[index] !== undefined;
-const first = (values: ReadonlyArray<string>, index: number): string => values[index];
-export { first, present };
-""",
+    INDEXED_SOURCE: web_fixture("behaviours/compiler-options.ts"),
     "packages/shell/src/floating.ts": FLOATING,
 })
 SHARED_SOURCE: Final = "packages/core/shared/values.ts"
@@ -816,91 +558,32 @@ ROOT_MEMBERS: Final = FrozenOrderedDict.of({
     "packages/core/src/tsconfig.json": (
         '{"extends":"../tsconfig.json", "include":["."]}'
     ),
-    SHARED_SOURCE: """type Values = ReadonlyArray<string>;
-
-const shared = (values: Values, index: number): boolean =>
-  values[index] !== undefined;
-
-export type { Values };
-export { shared };
-""",
-    INDEXED_SOURCE: """import type { Values } from "#values";
-
-const present = (values: Values, index: number): boolean =>
-  values[index] !== undefined;
-const first = (values: Values, index: number): string => values[index];
-
-export { first, present };
-""",
-    SEPARATE_SOURCE: """import type { Values } from "#values";
-
-export const present = (values: Values, index: number): boolean =>
-  values[index] !== undefined;
-""",
+    SHARED_SOURCE: web_fixture("behaviours/root-members.ts"),
+    INDEXED_SOURCE: web_fixture("behaviours/root-members-3.ts"),
+    SEPARATE_SOURCE: web_fixture("behaviours/root-members-5.ts"),
 })
 PURITY: Final = "packages/core/src/purity.ts"
-CLEAN: Final = 'export const version = "42";\n'
+CLEAN: Final = web_fixture("behaviours/clean.ts")
 LOCAL_ROOT: Final = "packages/core/src"
 LOCAL_PATHS: Final = FrozenList(("selected.ts", "ordinary.ts", "ignored.ts"))
 LOCAL_PLUGINS: Final = FrozenOrderedDict.of({
-    "oxlint.config.ts": """import { config } from "./lint-settings.mjs";
-export default config;
-""",
-    "lint-settings.mjs": """import policy from "#standards/oxlint";
-export const config = {
-  extends: [policy],
-  jsPlugins: ["./local-lint.mjs"],
-  overrides: [{
-    files: ["packages/core/src/selected.ts", "packages/core/src/ignored.ts"],
-    rules: { "local/report": "error" },
-  }],
-  ignorePatterns: ["packages/core/src/ignored.ts"],
-};
-""",
-    "local-lint.mjs": """export default {
-  meta: { name: "local" },
-  rules: {
-    report: {
-      create: (context) => ({
-        Program: (node) => context.report({ node, message: "Local lint rule ran." }),
-      }),
-    },
-  },
-};
-""",
+    "oxlint.config.ts": web_fixture(
+        "behaviours/local-plugins-oxlint-config.ts"
+    ),
+    "lint-settings.mjs": web_fixture(
+        "behaviours/local-plugins-lint-settings.ts"
+    ),
+    "local-lint.mjs": web_fixture("behaviours/local-plugins-local-lint.ts"),
     **{
-        f"{LOCAL_ROOT}/{path}": "export const visible = true;\n"
+        f"{LOCAL_ROOT}/{path}": web_fixture("behaviours/local-plugins.ts")
         for path in LOCAL_PATHS
     },
 })
 FLAGS: Final = "src/flags.mjs"
 UI_EXTRA: Final = "packages/ui/src/extra.ts"
-OVERRIDDEN: Final = """import shared from "#standards/oxlint";
-
-export default {
-  extends: [shared],
-  overrides: [
-    { files: ["packages/ui/src/extra.ts"], rules: {
-      "no-restricted-globals": ["error", { message: "Old project ban.", name: "console" }],
-    } },
-    { files: ["packages/ui/src/extra.ts"], rules: {
-      "no-restricted-globals": ["error", { message: "Current project ban.", name: "console" }],
-      "no-restricted-properties": ["error", {
-        message: "Project property ban.", object: "globalThis", property: "console",
-      }],
-    } },
-  ],
-};
-"""
+OVERRIDDEN: Final = web_fixture("behaviours/overridden.ts")
 BROWSER_GLOBAL: Final = "lint/eslint/no-restricted-globals"
-MISSING_PLUGIN: Final = """import shared from "#standards/oxlint";
-
-export default {
-  extends: [shared],
-  jsPlugins: ["./missing-plugin.mjs"],
-  rules: { "no-bitwise": "warn" },
-};
-"""
+MISSING_PLUGIN: Final = web_fixture("behaviours/missing-plugin.ts")
 TABBED_PATH: Final = "packages/core/src/tabbed.ts"
 CORE_MANIFEST: Final = "packages/core/package.json"
 MISTYPED_PATH: Final = "packages/core/src/mistyped.ts"
@@ -993,7 +676,9 @@ BEHAVIOURS: Final = FrozenOrderedDict((
         "unused",
         FrozenOrderedDict.of({
             "packages/ui/package.json": depending_on_vue(),
-            "packages/ui/src/Dead.vue": "<template><p>dead</p></template>\n",
+            "packages/ui/src/Dead.vue": web_fixture(
+                "behaviours/behaviours-Dead.html"
+            ),
         }),
     ),
     behaviour("generated-excepted", "unused", GENERATED),
@@ -1159,14 +844,11 @@ BEHAVIOURS: Final = FrozenOrderedDict((
             ),
             (
                 "not-extending",
-                'export default { rules: { "no-bitwise": "error" } };\n',
+                web_fixture("behaviours/behaviours.ts"),
             ),
             (
                 "mentions-standard",
-                """import standard from "#standards/oxlint";
-const different = { extends: [standard] };
-export default { rules: different.extends[0].rules };
-""",
+                web_fixture("behaviours/behaviours-3.ts"),
             ),
             (
                 "unknown-severity",
@@ -1224,27 +906,19 @@ export default { rules: different.extends[0].rules };
         "local-imports",
         "lint",
         FrozenOrderedDict.of({
-            "crossing.ts": (
-                'import { shellValue } from "./packages/shell/src/boundary.ts";\n'
-                "\nexport const value = shellValue + shellValue;\n"
+            "crossing.ts": (web_fixture("behaviours/behaviours-crossing.ts")),
+            "redundant.ts": (web_fixture("behaviours/behaviours-redundant.ts")),
+            "parent.ts": (web_fixture("behaviours/behaviours-parent.ts")),
+            "allowed.ts": (web_fixture("behaviours/behaviours-allowed.ts")),
+            "packages/shell/src/boundary.ts": web_fixture(
+                "behaviours/behaviours-boundary.ts"
             ),
-            "redundant.ts": (
-                'import { shellValue } from "././packages/shell/src/boundary.ts";\n'
-                "\nexport const value = shellValue + shellValue;\n"
-            ),
-            "parent.ts": (
-                'import { shellValue } from "./packages/core/../shell/src/boundary.ts";\n'
-                "\nexport const value = shellValue + shellValue;\n"
-            ),
-            "allowed.ts": (
-                'import { contract } from "./packages/shell/contract/src/index.ts";\n'
-                "\nexport const value = contract + contract;\n"
-            ),
-            "packages/shell/src/boundary.ts": 'export const shellValue = "shell";\n',
             "packages/shell/contract/package.json": (
                 '{"name":"@fixture/contract","type":"module","standards":{"layer":"core"}}\n'
             ),
-            "packages/shell/contract/src/index.ts": 'export const contract = "core";\n',
+            "packages/shell/contract/src/index.ts": web_fixture(
+                "behaviours/behaviours-index.ts"
+            ),
         }),
     ),
     behaviour(
@@ -1258,7 +932,7 @@ export default { rules: different.extends[0].rules };
             f"{FOLDER}/per-file.ts": importing("./index.ts"),
             f"{FOLDER}/crossing.ts": importing("@fixture/shell"),
             ALLOWED_IMPORT: importing("./index.ts")
-            + 'import "@fixture/shell";\n',
+            + web_fixture("behaviours/behaviours-5.ts"),
             **exception(ALLOWED_IMPORT, "lint/eslint/no-restricted-imports"),
         }),
     ),
@@ -1287,7 +961,7 @@ export default { rules: different.extends[0].rules };
                 EXPORTED + IMPORTS,
             ),
             "packages/core/src/internal/greet.ts": (
-                "export const greet = (name: string): string => `Hi, ${name}`;\n"
+                web_fixture("behaviours/behaviours-greet.ts")
             ),
             "packages/core/src/named.ts": SUBPATH.replace(
                 "{module}",
@@ -1319,7 +993,9 @@ export default { rules: different.extends[0].rules };
         "lint",
         FrozenOrderedDict.of({
             **FrozenOrderedDict((path, TITLED) for path in TITLED_PATHS),
-            "packages/shell/src/hooked.ts": 'export { useEffect } from "react";\n',
+            "packages/shell/src/hooked.ts": web_fixture(
+                "behaviours/behaviours-hooked.ts"
+            ),
         }),
     ),
     behaviour("mount-document-lint", "lint", MOUNT_DOCUMENT),
@@ -1347,11 +1023,10 @@ export default { rules: different.extends[0].rules };
         "lint",
         FrozenOrderedDict.of({
             "oxlint.config.ts": (
-                'import shared from "#standards/oxlint";\n'
-                'export default { extends: [shared], options: { reportUnusedDisableDirectives: "off" } };\n'
+                web_fixture("behaviours/behaviours-oxlint-config.ts")
             ),
             "packages/core/src/stale.ts": (
-                "// oxlint-disable-next-line no-bitwise\nexport const visible = true;\n"
+                web_fixture("behaviours/behaviours-stale.ts")
             ),
         }),
     ),
@@ -1361,7 +1036,7 @@ export default { rules: different.extends[0].rules };
         FrozenOrderedDict.of({
             ".gitignore": "node_modules/\n",
             ".oxlintrc.json": '{"rules":{"no-bitwise":"unknown"}}',
-            FLAGS: "export const flags = (left, right) => left | right;\n",
+            FLAGS: web_fixture("behaviours/behaviours-7.ts"),
             **exception(FLAGS, "lint/eslint/no-bitwise"),
         }),
         FrozenList(path for path in BASELINE if path != ".gitignore"),
@@ -1370,11 +1045,7 @@ export default { rules: different.extends[0].rules };
         "project-override",
         "lint",
         FrozenOrderedDict.of({
-            UI_EXTRA: (
-                "export const read = (): string => "
-                "console.constructor.name + document.title + "
-                "globalThis.console.constructor.name;\n"
-            ),
+            UI_EXTRA: (web_fixture("behaviours/behaviours-9.ts")),
             "oxlint.config.ts": OVERRIDDEN,
         }),
     ),
@@ -1382,7 +1053,7 @@ export default { rules: different.extends[0].rules };
         "browser-global-live",
         "lint",
         FrozenOrderedDict.of({
-            UI_EXTRA: "export const title = (): string => document.title;\n",
+            UI_EXTRA: web_fixture("behaviours/behaviours-11.ts"),
             **exception(UI_EXTRA, BROWSER_GLOBAL),
         }),
     ),
@@ -1390,7 +1061,7 @@ export default { rules: different.extends[0].rules };
         "browser-global-stale",
         "lint",
         FrozenOrderedDict.of({
-            UI_EXTRA: 'export const title = (): string => "Fixture";\n',
+            UI_EXTRA: web_fixture("behaviours/behaviours-13.ts"),
             **exception(UI_EXTRA, BROWSER_GLOBAL),
         }),
     ),

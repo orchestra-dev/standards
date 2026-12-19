@@ -1,0 +1,7 @@
+adjacent = $angle $opening
+added = $selector + $declarations
+joined = "".join(($import_prefix, $import_rest, $module))
+bytes = $raw
+formatted = f$html
+template = t$jsx
+mixed = "".join(($section_start, contents, $section_end))

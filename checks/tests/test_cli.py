@@ -382,6 +382,48 @@ def test_run_and_verify_leave_mutation_out_of_the_gate(
     assert '"check":"mutation"' not in capsys.readouterr().out
 
 
+def test_static_proves_only_the_fast_checks_and_a_full_run_reuses_them(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    project = tmp_path / "project"
+    project.mkdir()
+    _ = committed(
+        project,
+        files=FrozenOrderedDict.of({
+            "checks.toml": '[[part]]\nlanguage = "python"\npath = "."\n',
+            "app.py": "VALUE = 1\n",
+        }),
+    )
+    origin = str(tmp_path / "origin.git")
+    _ = git(GIT, "init", "-q", "--bare", origin, directory=str(tmp_path))
+    _ = git(GIT, "remote", "add", "origin", origin, directory=str(project))
+    checks = FrozenList(
+        Check(name=name, run=Whole(run=passing), checkers=FrozenList())
+        for name in ("lint", "test", "mutation")
+    )
+    known = FrozenOrderedDict.of({
+        "python": partial(loadable, FakeLanguage(declared=checks)),
+    })
+    given = shell(
+        project, known=known, environment=GIT | cache_at(tmp_path / "cache")
+    )
+    assert commanded(given, given=("run", "--static", ".")) == 0
+    lint, _ = capsys.readouterr().out.splitlines()
+    first = decode_json(lint, schema=CheckLine)
+    assert (first.check, first.status) == ("lint", "passed")
+    assert commanded(given, given=("run",)) == 0
+    reused, _, ran, _ = capsys.readouterr().out.splitlines()
+    second = decode_json(reused, schema=CheckLine)
+    assert (second.check, second.status, second.key) == (
+        "lint",
+        "recorded",
+        first.key,
+    )
+    tests = decode_json(ran, schema=CheckLine)
+    assert (tests.check, tests.status) == ("test", "passed")
+
+
 def volume_tools(_standards: str, **_: Unpack[Project]) -> Ok[FrozenList[Tool]]:
     return Ok(FrozenList((SCC,)))
 

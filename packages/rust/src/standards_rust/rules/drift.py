@@ -31,6 +31,7 @@ from standards_rust.rules.config import (
 )
 from standards_rust.rules.determinism import test_input_issues
 from standards_rust.rules.policy import source_issues, test_module_issues
+from standards_rust.rules.serde import serde_issues
 from standards_rust.rules.syntax import assertion_issues, type_issues
 lazy from standards_rust.rules.config import CargoLints, LintLevel, LintSetting
 
@@ -160,7 +161,7 @@ def clippy_drift(
         )
 
 
-CONFIG: Final = "packages/rust/config"
+CONFIG: Final = "config"
 CARGO_FRAGMENT: Final = f"{CONFIG}/Cargo.fragment.toml"
 CLIPPY_STANDARD: Final = f"{CONFIG}/clippy.toml"
 MUTANTS: Final = ".cargo/mutants.toml"
@@ -362,6 +363,9 @@ def rust_sources(
             yield from assertion_issues(parsed)
             yield from test_input_issues(parsed)
             yield from test_module_issues(parsed)
+            yield from serde_issues(
+                parsed, manifest=snapshot.project.get("Cargo.toml")
+            )
 
 
 RUST: Final = Configuration(

@@ -11,11 +11,9 @@ from checks.plan.budget import (
     batch_room,
     batched,
     budget_of,
-    descendants,
     durations_of,
     durations_text,
     over_budget,
-    parents_of,
     place_of,
     scaled_budget,
     span,
@@ -113,20 +111,6 @@ def test_a_place_is_one_per_origin_folder_and_language() -> None:
     assert len(first) == 32
     assert first != place_of("git@host:a.git", prefix="sub/", language="python")
     assert first != place_of("git@host:a.git", prefix="", language="rust")
-
-
-def test_the_family_of_a_process_is_its_descendants() -> None:
-    parents = parents_of(
-        "  1     0\n 10     1\n 11    10\n 12    11\n 20     1\nbad\n 30 x\n",
-    )
-    assert FrozenList(descendants(parents, root=10)) == FrozenList((11, 12))
-    assert FrozenList(descendants(parents, root=1)) == FrozenList((
-        10,
-        11,
-        12,
-        20,
-    ))
-    assert FrozenList(descendants(parents, root=12)) == FrozenList()
 
 
 def test_a_check_past_its_budget_has_its_processes_ended() -> None:

@@ -6,6 +6,7 @@ from std.record import stateful
 lazy from std.collections import FrozenOrderedDict
 
 lazy from checks.plan.declaration import Tools
+lazy from checks.plan.selection import RunScope
 lazy from checks.runtime.notes import Failure
 lazy from checks.runtime.package import Loader
 lazy from checks.runtime.temp import RunRoot
@@ -24,3 +25,4 @@ class Shell:
     tell: Callable[[str], object]
     unfetched: Failure | None = None
     root: RunRoot | None = None
+    run_scope: RunScope = "full"

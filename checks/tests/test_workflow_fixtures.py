@@ -69,6 +69,7 @@ def test_the_pinned_tools_check_workflows_whatever_the_machine_has(
         project=project,
         environment=environment,
     )
+    assert len(run.checks) == 1, run.output
     (result,) = run.checks
     log = run.log("workflows")
     (issue,) = (

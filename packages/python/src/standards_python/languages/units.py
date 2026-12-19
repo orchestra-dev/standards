@@ -32,6 +32,7 @@ PYPROJECT: Final = "pyproject.toml"
 LOCK: Final = at_root("uv.lock")
 NAMED: Final = nearest(PYPROJECT, "project", "name")
 PURE: Final = nearest(PYPROJECT, "tool", "standards", "pure")
+INTERFACES: Final = nearest(PYPROJECT, "tool", "standards", "interfaces")
 ROLE: Final = at_root(PYPROJECT, "tool", "standards", "role")
 PART_ROLE: Final = nearest(PYPROJECT, "tool", "standards", "role")
 CONTRACTS: Final = nearest(PYPROJECT, "tool", "importlinter")
@@ -57,6 +58,7 @@ LINT: Final = Units(
         EXCEPTED,
         NAMED,
         PURE,
+        INTERFACES,
         CONTRACTS,
         ROLE,
         PART_ROLE,
@@ -134,7 +136,7 @@ def guarded(context: Context) -> Units:
 
 def purity(context: Context) -> Units:
     return Units(
-        grain=PerFile(),
+        grain=PerPart(scope=PartScope.PART),
         config=FrozenList((EXCEPTED, NAMED, PURE, CONTRACTS)),
         found=partial(workspace.trusted_sources, context),
     )
@@ -147,9 +149,12 @@ def collected_test(path: PurePosixPath) -> bool:
     return PYTHON_CODE.holds(path) and any_match(path, globs=PYTEST_MODULES)
 
 
+FIXTURE_TOOLS: Final = nearest(PYPROJECT, "tool", "standards", "test_tools")
+
+
 TESTS: Final = Units(
     grain=PerCase(files=Matching(wanted=collected_test)),
-    config=FrozenList((nearest(PYPROJECT, "tool", "pytest"),)),
+    config=FrozenList((nearest(PYPROJECT, "tool", "pytest"), FIXTURE_TOOLS)),
     tool="pytest",
 )
 
@@ -160,6 +165,10 @@ def mutation(mutable: Iterable[PurePosixPath]) -> Units:
             by="test",
             files=Matching(wanted=partial(contains, FrozenOrderedSet(mutable))),
         ),
-        config=FrozenList((PURE, nearest(PYPROJECT, "tool", "mutmut"))),
+        config=FrozenList((
+            PURE,
+            nearest(PYPROJECT, "tool", "mutmut"),
+            FIXTURE_TOOLS,
+        )),
         tool="mutmut",
     )

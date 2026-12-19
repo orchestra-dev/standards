@@ -58,16 +58,17 @@ DISCRIMINATOR: Final = (
 )
 DISPATCH_GUIDANCE: Final = Guided(
     note=(
-        "make it a union of one frozen record per kind, each with only its"
-        " own fields, and `match` on the record, for example"
-        " `match symbol: case Function(): ...`"
+        "when the kind determines behaviour, match on distinct record"
+        " variants such as `case Function():`. Keep independent labels"
+        " as data and pass them through directly"
     ),
     topic=Topic.TYPES,
 )
 DISCRIMINATOR_GUIDANCE: Final = Guided(
     note=(
-        "make it a union of one frozen record per kind, each with only its"
-        " own fields, and `match` on the record. A `kind`, `type` or `tag`"
+        "put only the fields that depend on the choice in separate record"
+        " variants. Keep shared fields on the enclosing record."
+        " A `kind`, `type` or `tag`"
         " field annotated with `str` needs two nullable fields beside it."
         " An enum or a `Literal` of two or more values needs one."
         " A `@closed_record` class keeps the layout its wire format fixes,"

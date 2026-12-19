@@ -1,16 +1,17 @@
 from dataclasses import field
-from enum import Enum, auto
+from enum import Enum, StrEnum, auto
 from pathlib import PurePath, PurePosixPath
 from typing import Final, Literal, final
 
+from checks.base.modules import ModuleName
 from checks.base.schema import FrozenJsonValue, Schema
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.record import record
 from std.result import Err, Ok, Result
 from std.schema import Malformed
-lazy from checks.base.modules import ModuleName
 
 type ProjectRole = Literal["runtime"]
+type FixtureTool = Literal["UV", "NODE", "RUST", "SCC"]
 type Ignores = FrozenOrderedDict[str, FrozenList[str]]
 
 
@@ -86,12 +87,50 @@ class LayerSettings:
     layers: FrozenList[str] = field(default_factory=FrozenList)
 
 
+class IndirectImports(Enum):
+    ALLOW = auto()
+    FORBID = auto()
+
+
+class ModuleScope(Enum):
+    PACKAGES = auto()
+    EXACT_MODULES = auto()
+
+
+class IgnoreAlert(StrEnum):
+    NONE = auto()
+    WARN = auto()
+    ERROR = auto()
+
+
+@final
+@record
+class ImportOptions:
+    indirect: IndirectImports = IndirectImports.FORBID
+    scope: ModuleScope = ModuleScope.PACKAGES
+    alert: IgnoreAlert = IgnoreAlert.ERROR
+
+
 @final
 @record
 class ImportContract:
     kind: str | None = None
     containers: FrozenList[ModuleName] = field(default_factory=FrozenList)
     layer_settings: LayerSettings = field(default_factory=LayerSettings)
+    name: str = ""
+    source_modules: FrozenOrderedSet[ModuleName] = field(
+        default_factory=FrozenOrderedSet[ModuleName]
+    )
+    forbidden_modules: FrozenOrderedSet[ModuleName] = field(
+        default_factory=FrozenOrderedSet[ModuleName]
+    )
+    options: ImportOptions = field(default_factory=ImportOptions)
+    modules: FrozenOrderedSet[ModuleName] = field(
+        default_factory=FrozenOrderedSet[ModuleName]
+    )
+    ignore_imports: FrozenOrderedSet[str] = field(
+        default_factory=FrozenOrderedSet[str]
+    )
 
 
 @final
@@ -123,6 +162,7 @@ class GitPin:
 @final
 @record
 class PythonTools:
+    test_tools: FrozenList[FixtureTool] = field(default_factory=FrozenList)
     interfaces: FrozenList[ModuleName] = field(default_factory=FrozenList)
     pure: FrozenList[ModuleName] = field(default_factory=FrozenList)
     role: ProjectRole | None = None

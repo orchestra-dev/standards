@@ -74,7 +74,13 @@ class Recorder:
 
 
 def decoded(text: str) -> Recording:
-    return ok(json.decode(text) >> as_type[Recording])
+    found = ok(json.decode(text) >> as_type[Recording])
+    if (found.outputs and not found.tools) or any(
+        not version.strip() for version in found.tools.values()
+    ):
+        message = "recorded tool output has no tool version; fix: refresh the recording with its tool versions"
+        raise ValueError(message)
+    return found
 
 
 def run_logs(output: str) -> str:

@@ -2,7 +2,7 @@ import sys
 from collections.abc import Callable, Iterable, Iterator
 from importlib.metadata import version
 from json import dumps
-from os import getpid
+from os import environ, getpid
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 from typing import TYPE_CHECKING, Final, NamedTuple, Protocol, TypedDict, cast
@@ -464,7 +464,17 @@ def reset_source_codes(path: Path, *, names: Iterable[str]) -> None:
 
 
 def configure_mutmut(excluded: Iterable[str]) -> None:
-    config().do_not_mutate.extend(excluded)
+    settings = config()
+    if workspace := environ.get("CHECKS_MUTMUT_WORKSPACE"):
+        folder = Path(workspace)
+        settings.mutants_dir = folder
+        settings.resolved_mutated_source_paths[:] = map(
+            folder.joinpath, settings.source_paths
+        )
+        settings.log_file_path = str(folder / "mutmut-debug.log")
+        settings.use_git_change_detection = False
+        settings.pytest_add_cli_args.extend(("-p", "no:cacheprovider"))
+    settings.do_not_mutate.extend(excluded)
     sys.path.insert(0, str(Path(__file__).parent / "hypothesis_plugin"))
     config().pytest_add_cli_args.extend((
         "-p",
@@ -487,7 +497,7 @@ def generated(*, jobs: int, excluded: Iterable[str], marker: Path) -> None:
         return
     configure_mutmut(excluded)
     set_mutant_under_test("mutant_generation")
-    Path("mutants").mkdir(exist_ok=True)
+    marker.parent.mkdir(exist_ok=True)
     prepare_mutants(jobs)
     saved(marker, contents=version("mutmut"))
 

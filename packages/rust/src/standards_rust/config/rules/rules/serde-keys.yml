@@ -1,0 +1,32 @@
+id: serde-keys
+language: rust
+severity: error
+message: "this `#[serde]` attribute sets a key outside the wire format's shared set"
+note: "shape the Rust type to match the wire, using only `transparent`, `tag`, `content`, `rename_all`, `rename`, `untagged`, `skip_serializing_if = \"Option::is_none\"`, plain `default` and `other`; convert anything else in code beside the wire type. The wire shape is then a named Rust type whose attributes say how it is encoded, and any other mapping is code a reader can follow."
+metadata:
+  topic: types
+utils:
+  serde-arguments:
+    kind: token_tree
+    inside:
+      field: arguments
+      kind: attribute
+      has: { nthChild: 1, regex: ^serde$ }
+rule:
+  kind: attribute_item
+  not: { matches: serde-bool-conversion }
+  has:
+    kind: attribute
+    has:
+      matches: serde-arguments
+      any:
+        - has:
+            kind: identifier
+            not: { regex: ^(transparent|tag|content|rename_all|rename|untagged|skip_serializing_if|other)$ }
+        - has: { kind: crate }
+        - has:
+            kind: string_literal
+            not: { regex: ^"Option::is_none"$ }
+            follows:
+              regex: ^=$
+              follows: { regex: ^skip_serializing_if$ }

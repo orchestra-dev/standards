@@ -1,0 +1,24 @@
+id: telemetry-configured-once
+language: python
+severity: error
+message: "Keep OpenTelemetry SDK and exporter imports in the shared runtime."
+note: "Use `std.telemetry.written` at the entry point and `Effect.traced` to report work."
+metadata:
+  category: banned
+  topic: imports
+rule:
+  kind: dotted_name
+  any:
+    - regex: '^opentelemetry[.](sdk|exporter)([.]|$)'
+      inside:
+        any:
+          - kind: import_statement
+          - kind: import_from_statement
+        stopBy: end
+    - regex: '^(sdk|exporter)$'
+      inside:
+        kind: import_from_statement
+        has:
+          field: module_name
+          regex: '^opentelemetry$'
+        stopBy: end

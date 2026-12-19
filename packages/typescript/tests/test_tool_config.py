@@ -10,6 +10,10 @@ from std.result import Err
 from std.schema import Malformed
 
 from standards_typescript.languages import payloads
+from standards_typescript.languages.typescript import (
+    oxlint_templates,
+    stryker_templates,
+)
 from standards_typescript.rules import tool_config
 from standards_typescript.rules.config import ConfigPurpose, OxlintAnalysis
 from standards_typescript.rules.tool_config import (
@@ -32,6 +36,7 @@ from tests.texts import (
     refusal,
     stryker_config_of,
 )
+from tests.web_fixtures import web_fixture
 
 
 def oxlint(texts: OrderedMapping[str, str], setup: OxlintSetup) -> Outcome:
@@ -39,24 +44,13 @@ def oxlint(texts: OrderedMapping[str, str], setup: OxlintSetup) -> Outcome:
         oxlint_config(
             setup,
             read=oxlint_read(texts),
+            templates=oxlint_templates(),
             exceptions=excepted(texts),
         ),
     )
 
 
-OXLINT_CONFIG: Final = """import config from "file:///std/oxlint.config.ts";
-import standard from "file:///std/oxlint.config.ts";
-
-export default {
-	...config,
-	options: { ...standard.options, ...config.options, reportUnusedDisableDirectives: "error" },
-	overrides: [
-		...(config.overrides ?? []),
-		{ files: ["src/b.ts"], rules: { "eslint/no-bitwise": "off" } },
-		{ files: ["**/*.test.ts"], rules: { "typescript/no-floating-promises": "off" } },
-	],
-};
-"""
+OXLINT_CONFIG: Final = web_fixture("test_tool_config/oxlint-config.ts")
 
 
 def test_oxlint_config_extends_the_config_with_an_override_per_exception() -> (
@@ -106,7 +100,10 @@ def test_oxlint_config_uses_project_relative_globs_on_windows() -> None:
     )
     (config,) = outcome.writes.values()
     assert (
-        'import config from "file:///C:/work/conf/oxlint.config.ts";' in config
+        web_fixture(
+            "test_tool_config/oxlint-config-uses-project-relative-globs-on-windows.ts"
+        )
+        in config
     )
     assert '{ files: ["*.ts"], rules: { "eslint/no-var": "off" } },' in config
 
@@ -118,7 +115,10 @@ def test_oxlint_config_imports_the_config_by_an_escaped_file_url() -> None:
     )
     (config,) = outcome.writes.values()
     assert (
-        'import config from "file:///work/my%20std/oxlint.config.ts";' in config
+        web_fixture(
+            "test_tool_config/oxlint-config-imports-the-config-by-an-escaped-file-url.ts"
+        )
+        in config
     )
 
 
@@ -130,9 +130,8 @@ def test_oxlint_config_imports_the_standard_named() -> None:
     )
     outcome = oxlint(FrozenOrderedDict(), setup)
     (config,) = outcome.writes.values()
-    imports = (
-        'import config from "file:///run/p/oxlint.config.ts";\n'
-        'import standard from "file:///run/oxlint.config.ts";\n'
+    imports = web_fixture(
+        "test_tool_config/oxlint-config-imports-the-standard-named-imports.ts"
     )
     assert config.startswith(imports)
 
@@ -148,14 +147,9 @@ def test_oxlint_config_untyped_turns_type_aware_rules_off() -> None:
     )
     (config,) = outcome.writes.values()
     assert config == (
-        'import config from "file:///std/oxlint.config.ts";\n'
-        'import standard from "file:///std/oxlint.config.ts";\n\n'
-        "export default {\n"
-        "\t...config,\n"
-        "\toptions: { ...standard.options, ...config.options,"
-        ' typeAware: false, reportUnusedDisableDirectives: "error" },\n'
-        "\toverrides: [\n\t\t...(config.overrides ?? []),\n\t],\n"
-        "};\n"
+        web_fixture(
+            "test_tool_config/oxlint-config-untyped-turns-type-aware-rules-off.ts"
+        )
     )
 
 
@@ -169,7 +163,11 @@ def test_stryker_config_wraps_a_config_to_write_a_json_report() -> None:
         ),
         mutate=FrozenList(("packages/b/x.ts:2-5",)),
     )
-    outcome = ok(stryker_config(setup, report="logs/stryker.json"))
+    outcome = ok(
+        stryker_config(
+            setup, report="logs/stryker.json", templates=stryker_templates()
+        )
+    )
     written = "node_modules/.cache/standards/stryker.config.mjs"
     assert lines(outcome) == (written,)
     assert outcome.writes == FrozenOrderedDict.of({
@@ -199,7 +197,11 @@ def test_stryker_wraps_a_kept_vitest_config_to_apply_the_property_profile() -> (
         profiled_vitest="vitest.config.mts",
         cwd="/w",
     )
-    outcome = ok(stryker_config(setup, report="logs/stryker.json"))
+    outcome = ok(
+        stryker_config(
+            setup, report="logs/stryker.json", templates=stryker_templates()
+        )
+    )
     (wrapper,) = outcome.writes.values()
     assert (
         'configFile: "node_modules/.cache/standards/vitest.fast-check.config.ts"'
@@ -219,15 +221,7 @@ ENFORCED: Final = (
     " mutator: { ...config?.mutator, excludedMutations:"
     ' [...(config?.mutator?.excludedMutations ?? []), ...["StringLiteral"]] },'
 )
-STRYKER_PREAMBLE: Final = (
-    'import schema from "../../@stryker-mutator/core/schema/stryker-schema.json"'
-    ' with { type: "json" };\n'
-    "const configured = config?.mutate;\n"
-    "const mutate = configured === undefined"
-    " ? schema.properties.mutate.default : configured;\n"
-    "export default (config === null"
-    ' || typeof config === "object") && Array.isArray(mutate)\n'
-)
+STRYKER_PREAMBLE: Final = web_fixture("test_tool_config/stryker-preamble.ts")
 
 
 LAYER_MAP: Final = dumps(
@@ -337,18 +331,17 @@ def test_the_oxlint_inspection_imports_the_helper_beside_the_standard() -> None:
         standard="/run/std/oxlint.config.ts",
     )
     outcome = oxlint_inspected(
-        setup, inspection=PurePosixPath("/logs/inspection.json")
+        setup,
+        inspection=PurePosixPath("/logs/inspection.json"),
+        templates=oxlint_templates(),
     )
     wrapper = "/logs/inspection.json.mjs"
     assert lines(outcome) == (wrapper,)
     assert outcome.writes == FrozenOrderedDict.of({
         wrapper: (
-            'import config from "file:///p/oxlint.config.ts";\n'
-            'import standard from "file:///run/std/oxlint.config.ts";\n'
-            "import { inspectConfig } from"
-            ' "file:///run/std/oxlint-inspection.config.mjs";\n\n'
-            'inspectConfig("/logs/inspection.json", config, standard);\n'
-            "export default config;\n"
+            web_fixture(
+                "test_tool_config/the-oxlint-inspection-imports-the-helper-beside-the-standard.ts"
+            )
         ),
     })
 
@@ -397,6 +390,7 @@ def layer_overrides(*, purpose: ConfigPurpose) -> FrozenList[str]:
         oxlint_config(
             UI_SETUP,
             read=read,
+            templates=oxlint_templates(),
             exceptions=excepted(UI_TEXTS),
             purpose=purpose,
         ),

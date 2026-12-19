@@ -8,19 +8,31 @@ lazy from pathlib import PurePath
 
 from checks.base import ast_grep
 from checks.base.exceptions import RULES, Exceptions
-from std.collections import FrozenList, FrozenOrderedDict, OrderedMapping
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    FrozenOrderedSet,
+    OrderedMapping,
+)
+from std.record import record
 from std.result import Ok
 lazy from checks.base.values import Outcome
+lazy from librarian.core.python_bindings import SymbolFact
 lazy from librarian.core.symbol_kinds import SymbolKinds
 lazy from std.collections import OrderedSet
 
 from standards_python.rules import (
+    chained_get,
+    collection_calls,
     collection_returns,
     enum_rules,
     module_sentinels,
     record_fields,
+    record_variants,
+    single_argument,
     specialise,
     string_dispatch,
+    web_literals,
 )
 from standards_python.rules.catalog import SYMBOL_RULE_IDS
 from standards_python.rules.items import parsed_module, python_items
@@ -30,7 +42,10 @@ lazy from standards_python.rules.type_applications import IndexSymbols
 
 @final
 class Indexed:
-    def __init__(self, *, text: str, tree: Module, kinds: SymbolKinds) -> None:
+    def __init__(
+        self, *, file: PurePath, text: str, tree: Module, kinds: SymbolKinds
+    ) -> None:
+        self.file = file
         self.text = text
         self.tree = tree
         self.kinds = kinds
@@ -42,6 +57,7 @@ type Prepare = Callable[[PurePosixPath], Indexed | None]
 def prepare(
     path: PurePosixPath,
     *,
+    root: PurePath,
     sources: OrderedMapping[PurePosixPath, str],
     index: IndexSymbols,
 ) -> Indexed | None:
@@ -52,7 +68,10 @@ def prepare(
             match parsed_module(text, filename=path.as_posix()):
                 case Ok(tree):
                     return Indexed(
-                        text=text, tree=tree, kinds=index(tree, path)
+                        file=root / path,
+                        text=text,
+                        tree=tree,
+                        kinds=index(tree, path),
                     )
                 case _:
                     return None
@@ -68,24 +87,36 @@ def read_enum_keys(
     return FrozenOrderedDict()
 
 
+@final
+@record
+class Declarations:
+    files: FrozenOrderedSet[PurePath]
+    single_parameters: FrozenOrderedDict[SymbolFact, str]
+
+
 def file_findings(
-    root: PurePath,
-    *,
     path: PurePosixPath,
-    prepared: Prepare,
+    *,
+    source: Indexed | None,
+    declarations: Declarations,
     enum_keys: string_dispatch.ReadEnumKeys,
     decorators: OrderedSet[str] = record_fields.NO_DECORATORS,
 ) -> Iterator[Finding]:
-    source = prepared(path)
     if source is None:
         return
     tree, kinds = source.tree, source.kinds
-    file = root / path
     found = FrozenList((
-        *enum_rules.findings(tree, kinds=kinds, path=file),
+        *enum_rules.findings(tree, kinds=kinds, path=source.file),
         *module_sentinels.findings(tree, kinds=kinds),
         *record_fields.findings(tree, kinds=kinds, decorators=decorators),
+        *record_variants.findings(tree, kinds=kinds, files=declarations.files),
+        *single_argument.findings(
+            tree, kinds=kinds, parameters=declarations.single_parameters
+        ),
         *specialise.findings(tree, kinds=kinds),
+        *chained_get.findings(tree, kinds=kinds, decorators=decorators),
+        *web_literals.findings(tree),
+        *collection_calls.findings(tree, kinds=kinds),
         *collection_returns.findings(tree, kinds=kinds),
         *string_dispatch.findings(tree, kinds=kinds, enum_keys=enum_keys),
     ))
@@ -108,7 +139,18 @@ def run(
     index: IndexSymbols,
     decorators: OrderedSet[str] = record_fields.NO_DECORATORS,
 ) -> Outcome:
-    prepared = cache(partial(prepare, sources=sources, index=index))
+    prepared = cache(partial(prepare, root=root, sources=sources, index=index))
+    declarations = Declarations(
+        files=FrozenOrderedSet(root / path for path in sources),
+        single_parameters=FrozenOrderedDict(
+            entry
+            for path in sources
+            if (source := prepared(path)) is not None
+            for entry in single_argument.parameters(
+                source.tree, kinds=source.kinds
+            )
+        ),
+    )
     enum_keys = cache(partial(read_enum_keys, root=root, prepared=prepared))
     return completed(
         RULES,
@@ -117,10 +159,10 @@ def run(
                 path,
                 FrozenList(
                     file_findings(
-                        root,
-                        path=path,
-                        prepared=prepared,
+                        path,
+                        source=prepared(path),
                         enum_keys=enum_keys,
+                        declarations=declarations,
                         decorators=decorators,
                     )
                 ),

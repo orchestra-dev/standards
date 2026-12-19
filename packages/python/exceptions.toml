@@ -48,10 +48,18 @@ names = ["discover_stats"]
 reason = "Native mutmut stats set PY_IGNORE_IMPORTMISMATCH for pytest in the copied mutant tree. Discovery preserves that process-local behavior."
 
 [[exception]]
-path = "src/standards_python/languages/mutmut_coverage_runner.py"
+path = "src/standards_python/languages/mutmut*runner.py"
 rule = "unused"
-names = ["discover_stats.stats_time", "CoverageRun.load.stats_time", "configure_pytest.run_forced_fail", "install.collect_or_load_stats"]
-reason = "Mutmut reads these state fields and calls the installed adapter methods from its own process."
+names = [
+    "discover_stats.stats_time",
+    "CoverageRun.load.stats_time",
+    "configure_pytest.run_forced_fail",
+    "install.collect_or_load_stats",
+    "configure_mutmut.mutants_dir",
+    "configure_mutmut.log_file_path",
+    "configure_mutmut.use_git_change_detection",
+]
+reason = "Mutmut reads these adapter hooks and settings in its own process. Its file copier, logging and change detector must use the isolated workspace."
 
 [[exception]]
 path = "src/standards_python/languages/mutmut_runner.py"

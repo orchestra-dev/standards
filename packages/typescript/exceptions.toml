@@ -16,7 +16,7 @@ names = [
     "standards_typescript.languages.typescript.lint_run",
     "standards_typescript.languages.typescript.logged_lines",
     "standards_typescript.languages.typescript.mutants_run",
-    "standards_typescript.languages.typescript.mutated",
+    "standards_typescript.languages.typescript.mutation_run",
     "standards_typescript.languages.typescript.mutation_checks",
     "standards_typescript.languages.typescript.own",
     "standards_typescript.languages.typescript.oxlint_folder",

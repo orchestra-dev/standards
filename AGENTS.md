@@ -7,3 +7,7 @@ Lanes coordinate through librarian's holds. `.mcp.json` gives each session the l
 - Before editing, claim the functions, classes and methods you will write with `mcp__librarian__claim`. When a claim or an edit clashes, ask the holder named in the refusal, or work elsewhere until the hold is released.
 - On a long lane, `mcp__librarian__renew` keeps your holds alive.
 - Once you push the branch, release your holds with `mcp__librarian__release`.
+
+## Merge queue
+
+For this repository, the decision in [#974](https://github.com/orchestra-dev/standards/issues/974) applies to the merge queue. In a GitHub merge group, `checks verify --reuse-proof` accepts a complete proof for the exact tree. On a miss it runs only units missing evidence for their current keys and keeps the results local to the queue runner. Ordinary `checks verify` remains read-only.

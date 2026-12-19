@@ -5,12 +5,14 @@ lazy from pathlib import Path
 
 import checks.runtime.git
 import pytest
+from checks.base.values import Failed, Skipped
 from checks.runtime.process import SUBPROCESSES
 from standards_testkit.helpers import GIT
 from standards_testkit.shells import checked, real
 from std.collections import (
     FrozenList,
     FrozenOrderedDict,
+    FrozenOrderedSet,
     OrderedSequence,
 )
 from std.record import record
@@ -359,6 +361,11 @@ CASES: Final = FrozenOrderedDict.of({
 })
 
 
+def root_name(path_text: str) -> str:
+    root, _, _ = path_text.partition("/")
+    return root
+
+
 def git(directory: Path, *arguments: str) -> None:
     done = checks.runtime.git.git(GIT, *arguments, directory=str(directory))
     assert done.returncode == 0, done.stderr
@@ -411,6 +418,25 @@ def crate_findings(
         check="lint",
         given=replace(given, environment=environment),
     )
+    reason = (
+        verdict.status.reason
+        if isinstance(verdict.status, Failed | Skipped)
+        else None
+    )
+    diagnosed = FrozenOrderedSet(
+        root_name(found.path.as_posix())
+        for found in verdict.findings
+        if found.path is not None
+    )
+    unreached = sorted(
+        FrozenOrderedSet(root_name(name) for name in verdict.unrun) - diagnosed
+    )
+    if reason is not None or unreached:
+        detail = reason.text if reason is not None else ", ".join(unreached)
+        pytest.fail(
+            f"Clippy did not verify all cases: {detail}\nSee {given.logs / 'lint.log'}",
+            pytrace=False,
+        )
     return FrozenList(
         f"{found.path}:{found.line}: {found.rule}" for found in verdict.findings
     )

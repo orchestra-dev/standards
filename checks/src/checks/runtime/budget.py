@@ -1,14 +1,12 @@
 from contextlib import contextmanager, suppress
-from os import getpid, kill
-from signal import ITIMER_REAL, SIGALRM, SIGKILL, setitimer, signal
-from typing import final, override
-lazy from collections.abc import Generator, Iterable
+from signal import ITIMER_REAL, SIGALRM, setitimer, signal
+from typing import assert_never, final, override
+lazy from collections.abc import Generator, Iterator
 
+from psutil import AccessDenied, Error, NoSuchProcess, Process
 from std.collections import FrozenList
 from std.record import error
-
-from checks.plan.budget import descendants, parents_of
-from checks.runtime.process import run
+from std.result import Err, Ok, catching
 
 
 @final
@@ -21,21 +19,23 @@ class OverBudgetError(Exception):
         return f"over budget; ended {len(self.ended)} processes"
 
 
-def family() -> FrozenList[int]:
-    table = run("ps", "-e", "-o", "pid=", "-o", "ppid=").stdout
-    return FrozenList(descendants(parents_of(table), root=getpid()))
-
-
-def killed(pids: Iterable[int]) -> None:
-    for pid in pids:
-        with suppress(ProcessLookupError, PermissionError):
-            kill(pid, SIGKILL)
+@catching(Error, OSError)
+def killed_descendants() -> Iterator[int]:
+    children = Process().children(recursive=True)
+    for child in reversed(children):
+        with suppress(NoSuchProcess, AccessDenied):
+            child.kill()
+    return (child.pid for child in children)
 
 
 def ended(*_: object) -> None:
-    members = family()
-    killed(members)
-    raise OverBudgetError(ended=members)
+    match result := killed_descendants():
+        case Ok(pids):
+            raise OverBudgetError(ended=FrozenList(pids))
+        case Err(failure):
+            raise OverBudgetError(ended=FrozenList()) from failure
+        case _:
+            assert_never(result)
 
 
 @contextmanager

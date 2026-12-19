@@ -26,6 +26,14 @@ jobs:
     steps:
       - run: uv run python -I -m checks verify
 """
+QUEUE: Final = (
+    VERIFIED
+    + """\
+        if: github.event_name == 'push'
+      - run: uv run python -I -m checks verify --reuse-proof
+        if: github.event_name == 'merge_group'
+"""
+)
 RAN: Final = """\
 on: [pull_request, merge_group]
 jobs:
@@ -54,6 +62,7 @@ SKIPPED_VERDICT: Final = f"""\
     "files",
     FrozenList((
         FrozenOrderedDict.of({STANDARDS: VERIFIED}),
+        FrozenOrderedDict.of({STANDARDS: QUEUE}),
         FrozenOrderedDict.of({
             STANDARDS: VERIFIED,
             PULL_REQUEST: PULL_REQUEST_VERDICT,

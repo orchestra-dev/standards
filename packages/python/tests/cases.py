@@ -2,6 +2,7 @@ from pathlib import Path, PurePosixPath
 from typing import Final
 
 from standards_testkit.catalogued import Case, Found, fixture_files
+from standards_testkit.helpers import entry
 from standards_testkit.recordings import recorded
 from std.collections import FrozenList, FrozenOrderedDict, OrderedMapping
 
@@ -216,11 +217,55 @@ required-version = ">=0.13"
 root_package = "tally"
 
 [[tool.importlinter.contracts]]
-name = "the shell is above the core"
+name = "core is the bottom layer"
 type = "layers"
 containers = ["tally"]
 layers = ["(__main__)", "shell", "core"]
 exhaustive = true
+
+[[tool.importlinter.contracts]]
+name = "interfaces reach infrastructure only through the application"
+type = "forbidden"
+source_modules = ["tally.shell.interfaces"]
+forbidden_modules = ["tally.shell.infrastructure"]
+allow_indirect_imports = true
+
+[[tool.importlinter.contracts]]
+name = "nothing below the interfaces imports them"
+type = "forbidden"
+source_modules = ["tally.shell.application", "tally.shell.infrastructure"]
+forbidden_modules = ["tally.shell.interfaces"]
+allow_indirect_imports = true
+
+[[tool.importlinter.contracts]]
+name = "infrastructure never calls the application"
+type = "forbidden"
+source_modules = ["tally.shell.infrastructure"]
+forbidden_modules = ["tally.shell.application"]
+allow_indirect_imports = true
+
+[[tool.importlinter.contracts]]
+name = "the application reaches shared infrastructure only through stores"
+type = "forbidden"
+source_modules = ["tally.shell.application"]
+forbidden_modules = ["tally.shell.infrastructure.shared"]
+allow_indirect_imports = true
+
+[[tool.importlinter.contracts]]
+name = "shared infrastructure has no domain vocabulary"
+type = "forbidden"
+source_modules = ["tally.shell.infrastructure.shared"]
+forbidden_modules = ["tally.core"]
+
+[[tool.importlinter.contracts]]
+name = "stores stand alone"
+type = "independence"
+modules = ["tally.shell.infrastructure.*"]
+ignore_imports = [
+    "tally.shell.infrastructure.** -> tally.shell.infrastructure.shared",
+    "tally.shell.infrastructure.** -> tally.shell.infrastructure.shared.**",
+]
+unmatched_ignore_imports_alerting = "none"
 
 [tool.pytest]
 strict = true
@@ -352,7 +397,7 @@ lazy from decimal import Decimal
 
 
 def scaled(amount: Decimal) -> Decimal:
-    return amount
+    return amount * 2
 """
 
 
@@ -472,7 +517,26 @@ def case(
     )
 
 
+BASELINE: Final = entry("thresholds.toml", rule="baseline")
 CASES: Final = FrozenList((
+    case(
+        "baseline",
+        "exceptions",
+        FrozenOrderedDict.of({
+            "thresholds.toml": "maximum = 7\n",
+            "exceptions.toml": BASELINE,
+        }),
+        Found(rule="baseline", path=PurePosixPath("exceptions.toml")),
+    ),
+    case(
+        "baseline",
+        "exceptions",
+        FrozenOrderedDict.of({
+            "thresholds.toml": "maximum = 7\n",
+            "exceptions.toml": BASELINE
+            + 'allowance = {key = ["maximum"], before = 6, after = 7}\n',
+        }),
+    ),
     case(
         "failure-overlap",
         "failure-overlap",

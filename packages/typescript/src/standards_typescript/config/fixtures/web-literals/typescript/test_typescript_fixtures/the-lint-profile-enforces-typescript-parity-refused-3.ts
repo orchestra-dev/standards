@@ -1,0 +1,1 @@
+const rename = (item: { name: string }, name: string): Named => { item.name = name; return item; };

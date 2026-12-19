@@ -6,6 +6,7 @@ from glob import escape
 from hashlib import sha256
 from importlib.resources import files
 from itertools import compress, starmap
+from os import pathsep
 from pathlib import Path, PurePosixPath
 from posixpath import relpath
 from sys import stdlib_module_names
@@ -47,7 +48,6 @@ from checks.languages.shared import (
     piped,
     policed,
     repository_checks,
-    rules_fixed,
     shipped_standards,
     volume,
     with_project,
@@ -57,6 +57,7 @@ from checks.plan.declaration import (
     CheckOptions,
     Command,
     JobAllocation,
+    MergedStreams,
     MutationPrecision,
     PerDefinition,
     Rule,
@@ -64,13 +65,13 @@ from checks.plan.declaration import (
     Toolchain,
     Whole,
 )
-from checks.plan.end_to_end import started
+from checks.plan.end_to_end import STARTS_OWN_PROGRAM, started
 from checks.plan.units import PerRule
 from checks.plan.verdicts import FAILED, NOT_STARTED, exited, stopped
 from checks.runtime import schemas
 from checks.runtime.markup import decode_xml
 from checks.runtime.package import Formatter, Package, Readers, Teaching
-from checks.runtime.process import appended, invoked, kept, removed
+from checks.runtime.process import appended, kept, removed
 from checks.runtime.runner import log_of
 from checks.runtime.temp import TMPDIR
 from std import result
@@ -102,7 +103,7 @@ lazy from checks.plan.units import RuleFiles
 lazy from checks.runtime.package import Project
 lazy from checks.runtime.schemas import Decoders
 
-from standards_python.languages import profiles, units, unused
+from standards_python.languages import profiles, units, unused, vendor_fixes
 from standards_python.languages.coverage_context import (
     HYPOTHESIS_PLUGIN,
     coverage_context_stamp,
@@ -114,10 +115,19 @@ from standards_python.languages.files import (
     regular,
     source_text,
 )
+from standards_python.languages.hermetic import (
+    HYPOTHESIS,
+    NO_ENVIRONMENT,
+    PythonTree,
+    failed_start,
+    opened,
+    tool_pins,
+)
 from standards_python.languages.mutation_fates import (
     FILTERS,
     KILLERS,
     KILLERS_DIR,
+    MUTATION_WORKSPACE,
     MUTMUT_VERSION,
     PREPARE,
     CoverageMembership,
@@ -142,7 +152,6 @@ from standards_python.languages.mutmut_coverage import (
     recorded_membership,
 )
 from standards_python.languages.mutmut_recording import (
-    pytest_environment,
     recorded_coverage,
     recording_run,
 )
@@ -179,7 +188,9 @@ from standards_python.languages.workspace import (
 from standards_python.rules import (
     banned,
     bool_rules,
+    chained_get,
     cli_main,
+    collection_calls,
     collection_returns,
     deterministic_tests,
     direct_io,
@@ -193,18 +204,25 @@ from standards_python.rules import (
     purity,
     pyproject,
     record_fields,
+    record_variants,
+    shell_architecture,
+    single_argument,
     specialise,
     string_dispatch,
     structure,
     structured_fields,
+    suite_boundaries,
     symbol_rules,
     vendor_calls,
     vulture,
+    web_literals,
 )
 from standards_python.rules.catalog import (
+    ACQUIRE_IN_WITH,
     CLI_MAIN,
     DETERMINISTIC_TEST_RULE_IDS,
     DIRECT_IO,
+    EFFECTS_ARE_COLLABORATORS,
     FAILURE_OVERLAP,
     GUARDED_VENDOR_CALLS,
     PYTHON_CODE,
@@ -214,7 +232,6 @@ from standards_python.rules.collection_returns import (
 )
 from standards_python.rules.commands import (
     MUTMUT_RUNNER,
-    PYTEST_RUN,
     RELEASE,
     UV_RUN,
     ImportEnvironment,
@@ -234,6 +251,7 @@ from standards_python.rules.drift import (
     PYTHON_STANDARD,
     RULES_CONFIG,
     RULES_CORE_CONFIG,
+    import_matches,
     python_drift,
     python_wanted,
 )
@@ -587,6 +605,7 @@ def lint_configs(
         policy=ApiPolicy(
             role=role,
             shell=FrozenOrderedSet(shell),
+            interfaces=loaded.tools.interfaces,
         ),
     )
 
@@ -797,21 +816,23 @@ def type_checked(
     check: str,
     prefix: str,
     files: OrderedSequence[PurePosixPath],
+    interpreter: str | None = None,
 ) -> int | Verdict:
     config = types_config(context)
     if config is None:
         return FAILED
-    environment = f"{prefix}environment"
-    probe = into(
-        context,
-        check=check,
-        name=environment,
-        argv=("uv", "run", "--frozen", "-q", "python", "-c", ENVIRONMENT),
+    python = (
+        interpreter
+        if interpreter is not None
+        else type_interpreter(context, check=check, prefix=prefix)
     )
-    if probe == NOT_STARTED:
-        return NO_UV
-    if probe:
-        return FAILED
+    match python:
+        case Verdict():
+            return python
+        case str():
+            pass
+        case _:
+            assert_never(python)
     status = into(
         context,
         check=check,
@@ -823,12 +844,29 @@ def type_checked(
             "--project",
             config.as_posix(),
             "--pythonpath",
-            logged_text(context, name=environment).strip(),
+            python,
             "--outputjson",
             *(path.as_posix() for path in files),
         ),
     )
     return NO_UVX if status == NOT_STARTED else status
+
+
+def type_interpreter(
+    context: Context, *, check: str, prefix: str
+) -> str | Verdict:
+    environment = f"{prefix}environment"
+    probe = into(
+        context,
+        check=check,
+        name=environment,
+        argv=("uv", "run", "--frozen", "-q", "python", "-c", ENVIRONMENT),
+    )
+    if probe == NOT_STARTED:
+        return NO_UV
+    if probe:
+        return FAILED
+    return logged_text(context, name=environment).strip()
 
 
 def typed(
@@ -864,8 +902,19 @@ def types(context: Context, *, files: OrderedSequence[PurePosixPath]) -> Check:
     )
 
 
-def failed_tests(context: Context, *, check: str, report: Path) -> Verdict:
+def mapped_report(tree: PythonTree, report: Path) -> bytes | None:
     contents = raised(run(read_regular(report), core_limit=1))
+    if contents is None:
+        return None
+    mapped = tree.reported(contents)
+    if mapped != contents:
+        _ = raised(run(write_bytes(report, mapped), core_limit=1))
+    return mapped
+
+
+def failed_tests(
+    context: Context, *, check: str, contents: bytes | None
+) -> Verdict:
     if contents is None:
         return Verdict(status=Failed())
     match decode_xml(contents.decode(errors="replace")):
@@ -878,13 +927,12 @@ def failed_tests(context: Context, *, check: str, report: Path) -> Verdict:
             return undecoded(context, check=check, error=failure.error)
 
 
-def recorder(context: Context) -> FrozenList[str]:
-    found = invoked(context, argv=(*UV_RUN, "python", "-c", FINDS_RECORDER))
-    return FrozenList(("-p", RECORDER)) if found.status == 0 else FrozenList()
+def recorder(tree: PythonTree) -> int:
+    return tree.called((tree.python, "-c", FINDS_RECORDER)).status
 
 
-def basetemp(context: Context, *, check: str) -> FrozenList[str]:
-    match context.environment.get(TMPDIR):
+def basetemp(tree: PythonTree, *, check: str) -> FrozenList[str]:
+    match tree.run.environment.get(TMPDIR):
         case None:
             return FrozenList()
         case temp:
@@ -904,84 +952,68 @@ class Unfound:
 
 
 def pytested(
-    context: Context,
+    tree: PythonTree,
     *,
     check: str,
     arguments: Iterable[str],
 ) -> Verdict | Unfound | None:
+    context = tree.context
     report = context.logs / f"{check}.xml"
     _ = run(
         threaded(partial(report.unlink, missing_ok=True)), core_limit=1
     ).value
     flags = (
         *arguments,
-        *basetemp(context, check=check),
+        *basetemp(tree, check=check),
         f"--junitxml={report.as_posix()}",
         "-o",
         "junit_family=xunit1",
     )
-    match (
-        recording_run(
-            context,
-            prefix=PYTEST_RUN,
-            arguments=flags,
-            log=log_of(context, name=check),
-        )
-        if RECORDER in arguments
-        else appended(
-            context,
-            argv=(*PYTEST_RUN, *flags),
-            log=log_of(context, name=check),
-            env=pytest_environment(context),
-        )
-    ):
+    status = (
+        recording_run(tree, arguments=flags, log=log_of(context, name=check))
+        if recorder(tree) == 0
+        else tree.pytest(flags, log=log_of(context, name=check)).status
+    )
+    contents = mapped_report(tree, report)
+    match status:
         case 0:
             return None
         case status if status == NOT_STARTED:
-            return NO_UV
+            return failed_start()
         case status if status == USAGE_ERROR:
             return Unfound(
-                failed=failed_tests(context, check=check, report=report)
+                failed=failed_tests(context, check=check, contents=contents)
             )
         case _:
-            return failed_tests(context, check=check, report=report)
+            return failed_tests(context, check=check, contents=contents)
 
 
 def uncollected(
-    context: Context,
+    tree: PythonTree,
     *,
     selected: OrderedSequence[str],
 ) -> FrozenList[str] | Verdict:
     files = FrozenOrderedSet(map(test_file, selected))
-    done = invoked(
-        context,
-        argv=(
-            *PYTEST_RUN,
-            *RELEASE,
-            "--collect-only",
-            *files,
-        ),
-        env=pytest_environment(context),
-    )
+    done = tree.pytest((*RELEASE, "--collect-only", *files))
     match done.status:
         case 0 | 5:
             listed = done.stdout.decode(errors="replace")
             return FrozenList(uncollected_ids(selected, listed=listed))
         case status if status == NOT_STARTED:
-            return NO_UV
+            return failed_start()
         case _:
             return FrozenList()
 
 
 def pytest_verdict(
-    context: Context,
+    tree: PythonTree,
     *,
     selected: OrderedSequence[str],
 ) -> Verdict | Unfound:
     failed = pytested(
-        context,
+        tree,
         check="test",
-        arguments=(*recorder(context), *RELEASE, *selected),
+        arguments=(*RELEASE, *selected),
     )
     return failed if failed is not None else Verdict(status=Passed())
 
@@ -1010,12 +1042,12 @@ def judged(ran: Verdict | Unfound) -> Verdict:
 
 
 def collected_run(
-    context: Context,
+    tree: PythonTree,
     *,
     selected: OrderedSequence[str],
     failed: Verdict,
 ) -> Verdict:
-    match uncollected(context, selected=selected):
+    match uncollected(tree, selected=selected):
         case Verdict() as verdict:
             return verdict
         case lost:
@@ -1024,7 +1056,7 @@ def collected_run(
         return failed
     kept = FrozenList(test for test in selected if test not in lost)
     ran = (
-        judged(pytest_verdict(context, selected=kept))
+        judged(pytest_verdict(tree, selected=kept))
         if kept
         else Verdict(status=Passed())
     )
@@ -1032,10 +1064,19 @@ def collected_run(
 
 
 def tested(context: Context, *, selected: Iterable[str]) -> Verdict:
+    with opened(context) as found:
+        match found:
+            case Verdict() as verdict:
+                return verdict
+            case tree:
+                return tested_in(tree, selected=selected)
+
+
+def tested_in(tree: PythonTree, *, selected: Iterable[str]) -> Verdict:
     tests = FrozenList(selected)
     files = FrozenOrderedSet(test_file(test) for test in tests)
     regular_files = run(
-        collected(regular(context.project / file) for file in files),
+        collected(regular(tree.project / file) for file in files),
         core_limit=1,
     ).value
     present = FrozenOrderedSet(compress(files, regular_files))
@@ -1046,15 +1087,15 @@ def tested(context: Context, *, selected: Iterable[str]) -> Verdict:
     if missing and not runnable:
         return unrun_of(Verdict(status=Passed()), missing=missing)
     return unrun_of(
-        judged_run(context, selected=runnable),
+        judged_run(tree, selected=runnable),
         missing=missing,
     )
 
 
-def judged_run(context: Context, *, selected: OrderedSequence[str]) -> Verdict:
-    match first := pytest_verdict(context, selected=selected):
+def judged_run(tree: PythonTree, *, selected: OrderedSequence[str]) -> Verdict:
+    match first := pytest_verdict(tree, selected=selected):
         case Unfound(failed=failed):
-            return collected_run(context, selected=selected, failed=failed)
+            return collected_run(tree, selected=selected, failed=failed)
         case Verdict():
             return first
         case _:
@@ -1072,6 +1113,7 @@ def tests(context: Context) -> FrozenList[Check]:
             run=tested,
             checkers=checkers_of(tested),
             units=units.TESTS,
+            tools=tool_pins(context.project),
             shipped=FrozenList((HYPOTHESIS_PLUGIN,)),
             options=CheckOptions(toolchain=Toolchain.PINNED),
         ),
@@ -1122,22 +1164,65 @@ def mutated(
     patterns = mutant_patterns(selected)
     if not patterns:
         return Verdict(status=Passed())
-    probe = executed(
-        context,
-        check="mutation",
-        argv=(*UV_RUN, "python", "-c", FORK),
+    unmutated = FrozenList(escape(path.as_posix()) for path in shell)
+    with opened(context) as found:
+        match found:
+            case Verdict() as verdict:
+                return verdict
+            case tree:
+                return mutated_in(
+                    tree,
+                    definitions=selected,
+                    patterns=patterns,
+                    unmutated=unmutated,
+                )
+
+
+def mutation_command(
+    tree: PythonTree,
+    argv: Iterable[str],
+    *,
+    log: Path,
+    env: OrderedMapping[str, str] = NO_ENVIRONMENT,
+) -> int:
+    done = tree.called(
+        argv,
+        paths=(Path(PREPARE).parent,),
+        env=FrozenOrderedDict.of(env)
+        | FrozenOrderedDict.of({
+            MUTATION_WORKSPACE: str(tree.context.logs / "mutants")
+        }),
+        streams=MergedStreams(),
     )
-    stop = stopped(probe, missing=NO_UV, failure=NO_FORK)
+    kept(log, text=done.stdout)
+    return done.status
+
+
+def mutation_prefix(tree: PythonTree) -> FrozenList[str]:
+    return FrozenList((tree.python, str(tree.source(Path(MUTMUT_RUNNER)))))
+
+
+def mutated_in(
+    tree: PythonTree,
+    *,
+    definitions: OrderedSequence[Definition],
+    patterns: OrderedSequence[str],
+    unmutated: OrderedSequence[str],
+) -> Verdict:
+    context = tree.context
+    probe = mutation_command(
+        tree, (tree.python, "-c", FORK), log=log_of(context, name="mutation")
+    )
+    stop = stopped(probe, missing=failed_start(), failure=NO_FORK)
     if stop is not None:
         return stop
-    unmutated = FrozenList(escape(path.as_posix()) for path in shell)
 
     def prepared(_: None) -> Result[MutationWork | Verdict | None, Malformed]:
         return prepare_mutations(
-            context, definitions=selected, unmutated=unmutated
+            tree, definitions=definitions, unmutated=unmutated
         )
 
-    match run_mutants(context) >> prepared:
+    match run_mutants(tree) >> prepared:
         case Ok(preparation):
             pass
         case failure:
@@ -1148,14 +1233,14 @@ def mutated(
         case work:
             pass
     if work is not None and not work.selected:
-        return score_mutants(context, definitions=selected, work=work)
+        return score_mutants(tree, definitions=definitions, work=work)
     trial = tried_mutants(
-        context,
+        tree,
         patterns=patterns,
         work=work,
         unmutated=unmutated,
     )
-    return mutants_judged(context, definitions=selected, trial=trial)
+    return mutants_judged(tree, definitions=definitions, trial=trial)
 
 
 @final
@@ -1168,12 +1253,13 @@ class MutationTrial:
 
 
 def tried_mutants(
-    context: Context,
+    tree: PythonTree,
     *,
     patterns: OrderedSequence[str],
     work: MutationWork | None,
     unmutated: OrderedSequence[str],
 ) -> MutationTrial:
+    context = tree.context
     run_log = context.logs / "mutmut-run"
     cleared = threaded(partial(run_log.unlink, missing_ok=True))
     killers = (
@@ -1190,26 +1276,31 @@ def tried_mutants(
         if work is not None
         else run(cleared, core_limit=1).value
     )
-    status = appended(
-        context,
-        argv=mutmut_run(
-            unmutated,
-            patterns=work.selected if work is not None else patterns,
-            jobs=context.jobs,
-            plugin=KILLERS if killers is not None else None,
-            coverage=mutation_coverage(
-                work,
-                path=killers / "coverage.json",
-                context=context,
-                unmutated=unmutated,
-            )
-            if work is not None and killers is not None
-            else None,
+    status = mutation_command(
+        tree,
+        (
+            *mutation_prefix(tree),
+            *mutmut_run(
+                unmutated,
+                patterns=work.selected if work is not None else patterns,
+                jobs=context.jobs,
+                plugin=str(tree.source(Path(KILLERS)))
+                if killers is not None
+                else None,
+                coverage=mutation_coverage(
+                    work,
+                    path=killers / "coverage.json",
+                    context=context,
+                    unmutated=unmutated,
+                )
+                if work is not None and killers is not None
+                else None,
+            ),
         ),
         log=run_log,
         env=FrozenOrderedDict[str, str](((KILLERS_DIR, str(killers)),))
         if killers is not None
-        else None,
+        else FrozenOrderedDict(),
     )
     return MutationTrial(
         status=status,
@@ -1221,31 +1312,31 @@ def tried_mutants(
 
 @do
 def prepare_mutations(
-    context: Context,
+    tree: PythonTree,
     *,
     definitions: OrderedSequence[Definition],
     unmutated: OrderedSequence[str],
 ) -> Steps[MutationWork | Verdict | None, Malformed]:
+    context = tree.context
     plan_mutations = context.plan_mutations
     if plan_mutations is None:
         return None
-    if not mutations_prepared(context.project):
-        status = executed(
-            context,
-            check="mutation",
-            argv=(
-                *UV_RUN,
-                "python",
-                PREPARE,
+    if not mutations_prepared(context.logs):
+        status = mutation_command(
+            tree,
+            (
+                tree.python,
+                str(tree.source(Path(PREPARE))),
                 str(context.jobs),
                 *unmutated,
             ),
+            log=log_of(context, name="mutation"),
         )
         if status:
             return FAILED
-        rejected = types_filtered(context)
+        rejected = types_filtered(tree)
         if rejected is not None:
-            version = context.project / MUTMUT_VERSION
+            version = context.logs / MUTMUT_VERSION
             _ = run(
                 threaded(partial(version.unlink, missing_ok=True)), core_limit=1
             ).value
@@ -1253,7 +1344,7 @@ def prepare_mutations(
 
     def prepared() -> Result[MutationWork | Verdict, Malformed]:
         return ready_mutations(
-            context,
+            tree,
             definitions=definitions,
             plan_mutations=plan_mutations,
             unmutated=unmutated,
@@ -1262,19 +1353,22 @@ def prepare_mutations(
     work = yield from prepared()
     if not needs_coverage_discovery(work):
         return work
-    status = executed(
-        context,
-        check="mutation",
-        argv=mutmut_run(
-            unmutated,
-            patterns=(),
-            jobs=context.jobs,
-            coverage=coverage_discovery(
-                context,
-                path=context.logs / "coverage-discovery.json",
-                unmutated=unmutated,
+    status = mutation_command(
+        tree,
+        (
+            *mutation_prefix(tree),
+            *mutmut_run(
+                unmutated,
+                patterns=(),
+                jobs=context.jobs,
+                coverage=coverage_discovery(
+                    context,
+                    path=context.logs / "coverage-discovery.json",
+                    unmutated=unmutated,
+                ),
             ),
         ),
+        log=log_of(context, name="mutation"),
     )
     if status:
         return FAILED
@@ -1287,12 +1381,19 @@ def prepare_mutations(
     )
 
 
-def types_filtered(context: Context) -> Verdict | None:
-    sources = generated_sources(context.project)
+def types_filtered(tree: PythonTree) -> Verdict | None:
+    context = tree.context
+    sources = generated_sources(context.logs)
     if not sources:
         return None
     match type_checked(
-        context, check="mutation", prefix="mutants-", files=sources
+        replace(context, project=tree.project),
+        check="mutation",
+        prefix="mutants-",
+        files=FrozenList(
+            PurePosixPath(context.logs / source) for source in sources
+        ),
+        interpreter=tree.python,
     ):
         case Verdict() as verdict:
             return verdict
@@ -1300,13 +1401,13 @@ def types_filtered(context: Context) -> Verdict | None:
             pass
     match type_findings(
         logged_text(context, name="mutants-basedpyright.json"),
-        root=context.project,
+        root=context.logs,
     ):
         case Ok(findings):
             pass
         case failure:
             return undecoded(context, check="mutation", error=failure.error)
-    match filter_generated(context.project, findings=findings):
+    match filter_generated(context.logs, findings=findings):
         case Ok(count):
             pass
         case failure:
@@ -1330,19 +1431,22 @@ def needs_coverage_discovery(work: MutationWork | Verdict) -> bool:
 
 @do
 def ready_mutations(
-    context: Context,
+    tree: PythonTree,
     *,
     definitions: OrderedSequence[Definition],
     plan_mutations: PlanMutations,
     unmutated: OrderedSequence[str],
 ) -> Steps[MutationWork | Verdict, Malformed]:
+    context = tree.context
     effective = effective_coverage(context, unmutated=unmutated)
     recorded = (
         None
         if effective is not None
         else recorded_membership(context, unmutated=unmutated)
     )
-    execution = yield from execution_stamp(context, excluded=unmutated)
+    execution = yield from execution_stamp(
+        context, artifacts=context.logs, excluded=unmutated
+    )
 
     def rejected(
         failure: Malformed | MutationDecodeFailure,
@@ -1356,7 +1460,7 @@ def ready_mutations(
     match (
         yield from (
             mutation_work(
-                context.project,
+                context.logs,
                 definitions=definitions,
                 plan_mutations=plan_mutations,
                 coverage=CoverageMembership(
@@ -1427,14 +1531,15 @@ def reset_mutants(
 
 
 @do
-def run_mutants(context: Context) -> Steps[None, Malformed]:
-    project = context.project
-    previous = yield from readable(project, path=MUTANTS_RUN)
-    logs_text = str(context.logs)
-    if previous == logs_text:
-        return None
+def run_mutants(tree: PythonTree) -> Steps[None, Malformed]:
+    context = tree.context
+    project = context.logs
     inputs = mutant_inputs(context)
-    marker = write_bytes(project / MUTANTS_RUN, logs_text.encode())
+    previous = yield from readable(project, path=MUTANTS_RUN)
+    run_stamp = inputs if inputs is not None else str(context.logs)
+    if previous == run_stamp:
+        return None
+    marker = write_bytes(project / MUTANTS_RUN, run_stamp.encode())
     reusable = yield from reusable_generation(project, inputs=inputs)
     work = (
         marker if reusable else reset_mutants(project, inputs=inputs) >> marker
@@ -1444,11 +1549,12 @@ def run_mutants(context: Context) -> Steps[None, Malformed]:
 
 
 def mutants_judged(
-    context: Context,
+    tree: PythonTree,
     *,
     definitions: OrderedSequence[Definition],
     trial: MutationTrial,
 ) -> Verdict:
+    context = tree.context
     told_run = raised(
         run(read_bytes(context.logs / "mutmut-run"), core_limit=1)
     )
@@ -1458,19 +1564,19 @@ def mutants_judged(
     if trial.status:
         return FAILED
     return score_mutants(
-        context, definitions=definitions, work=trial.work, trial=trial
+        tree, definitions=definitions, work=trial.work, trial=trial
     )
 
 
 @do
 def observed_work(
-    context: Context,
+    tree: PythonTree,
     *,
     definitions: OrderedSequence[Definition],
     trial: MutationTrial,
 ) -> Steps[MutationWork | None, Malformed]:
     work = trial.work
-    plan_mutations = context.plan_mutations
+    plan_mutations = tree.context.plan_mutations
     if (
         work is None
         or work.membership is MembershipStatus.VERIFIED
@@ -1480,7 +1586,7 @@ def observed_work(
         return work
     match (
         yield from ready_mutations(
-            context,
+            tree,
             definitions=definitions,
             plan_mutations=plan_mutations,
             unmutated=trial.unmutated,
@@ -1493,14 +1599,15 @@ def observed_work(
 
 
 def score_mutants(
-    context: Context,
+    tree: PythonTree,
     *,
     definitions: OrderedSequence[Definition],
     work: MutationWork | None,
     trial: MutationTrial | None = None,
 ) -> Verdict:
-    modules = FrozenList(FrozenOrderedSet(each.path for each in definitions))
-    match module_metadata(context.project, modules=modules):
+    context = tree.context
+    modules = FrozenOrderedSet(each.path for each in definitions)
+    match module_metadata(context.logs, modules=modules):
         case Ok(found):
             metadata = reused(found, work=work)
         case failure:
@@ -1512,7 +1619,7 @@ def score_mutants(
         case failure:
             return undecoded(context, check="mutation", error=failure.error)
     if trial is not None and work is not None and trial.killers is not None:
-        match observed_work(context, definitions=definitions, trial=trial):
+        match observed_work(tree, definitions=definitions, trial=trial):
             case Ok(observed):
                 if observed is not None:
                     observed.plan.observe(
@@ -1571,6 +1678,7 @@ def mutation(
             units=units.mutation(
                 FrozenList(path for path in sources if path not in shell),
             ),
+            tools=tool_pins(context.project),
             options=CheckOptions(
                 jobs=JobAllocation.SHARED,
                 timing=Timing.REPORT,
@@ -1660,12 +1768,13 @@ def scanned(
             context,
             report=report,
             files=chosen,
-            owned=FrozenList(FrozenOrderedSet(map(package_of, files))),
+            owned=FrozenOrderedSet(map(package_of, files)),
             policy=banned.RuleScope(
                 unchecked=FrozenList(
                     FrozenOrderedSet(files) - FrozenOrderedSet(chosen)
                 ),
                 role=project_kind,
+                interfaces=project.tools.interfaces,
                 shell=FrozenOrderedSet(
                     purity.shell_paths(project, paths=chosen)
                 ),
@@ -1687,7 +1796,7 @@ def rules_rewritten(
             pass
         case failure:
             return undecoded(context, check="rules", error=failure.error)
-    return rules_fixed(
+    return vendor_fixes.fixed(
         context,
         scans=rule_scans(files, declared=project),
         exceptions=rule_exceptions,
@@ -1698,6 +1807,9 @@ def python_rule_paths(
     *, shipped: RuleFiles
 ) -> FrozenOrderedDict[str, PurePosixPath]:
     return FrozenOrderedDict.of(shipped()) | FrozenOrderedDict.of({
+        ACQUIRE_IN_WITH: PurePosixPath(HOME) / "rules/direct_io.py",
+        EFFECTS_ARE_COLLABORATORS: PurePosixPath(HOME) / "rules/direct_io.py",
+        STARTS_OWN_PROGRAM: PurePosixPath(HOME) / "rules/suite_boundaries.py",
         DIRECT_IO: PurePosixPath(HOME) / "rules/direct_io.py",
         **FrozenOrderedDict(
             (rule, PurePosixPath(HOME) / "rules/deterministic_tests.py")
@@ -1756,10 +1868,11 @@ def banned_judged(
     suites = yield from end_to_end_at(context)
     if suites.problems:
         return summarized(suites.problems)
+    existing = structured_fields.reported(
+        matches, sources=sources, shell=policy.shell
+    )
     candidates = started(
-        structured_fields.reported(
-            matches, sources=sources, shell=policy.shell
-        ),
+        suite_boundaries.process_matches(sources, existing=existing),
         suites=suites.suites,
     )
     chosen = without_duplicate_loop_findings(
@@ -1768,7 +1881,11 @@ def banned_judged(
         index=partial(indexed, root=context.project),
     )
     return banned.run(
-        FrozenList(chosen),
+        FrozenList(
+            import_matches(
+                chosen, sources=sources, interfaces=policy.interfaces
+            )
+        ),
         sources=sources,
         exceptions=rule_exceptions,
         standard=FrozenList((*STANDARD_MODULES, *owned)),
@@ -2128,6 +2245,37 @@ def rule_check(check: str, *, row: Rule[SourceJudge], found: Sides) -> Check:
     )
 
 
+@do
+def shell_import_findings(context: Context) -> Steps[Outcome, Malformed]:
+    manifest = yield from pyproject_loaded(context.project)
+    sources = yield from readable_texts(
+        context.project, paths=sides_of(context).sources
+    )
+    return shell_architecture.inspect_shell(manifest, sources=sources)
+
+
+def imports_checked(context: Context, *, argv: OrderedSequence[str]) -> Verdict:
+    status = appended(
+        context,
+        argv=argv,
+        log=log_of(context, name="imports"),
+        env=FrozenOrderedDict(
+            (str(pin), version)
+            for pin, version in context.pins.versions().items()
+        ),
+    )
+    match shell_import_findings(context):
+        case Ok(outcome) if outcome.status:
+            return told(context, check="imports", outcome=outcome)
+        case Ok():
+            return exited(
+                status,
+                missing=NO_UV if next(iter(argv), None) == "uv" else NO_UVX,
+            )
+        case failure:
+            return undecoded(context, check="imports", error=failure.error)
+
+
 def imports(context: Context) -> FrozenList[Check]:
     if (
         not holds(context, name=PYPROJECT, text=b"tool.importlinter")
@@ -2140,11 +2288,17 @@ def imports(context: Context) -> FrozenList[Check]:
         else ImportEnvironment.ISOLATED
     )
     argv = import_linter(context.pins, environment=environment)
+    parsed = pyproject_loaded(context.project)
+    staged = (
+        isinstance(parsed, Ok)
+        and shell_architecture.shell_root(parsed.value) is not None
+    )
+    step = partial(imports_checked, argv=argv)
     return FrozenList((
         Check(
             name="imports",
-            run=Command(argv=argv),
-            checkers=checkers_of(imports),
+            run=Whole(run=step) if staged else Command(argv=argv),
+            checkers=checkers_of(step) if staged else checkers_of(imports),
             units=units.IMPORTS,
             tools=FrozenList(("IMPORT_LINTER",)),
             options=CheckOptions(
@@ -2231,10 +2385,15 @@ GUIDED: Final = FrozenOrderedDict.of({
     **enum_rules.GUIDANCE,
     **failure_overlap.GUIDANCE,
     **module_sentinels.GUIDANCE,
+    **chained_get.GUIDANCE,
+    **web_literals.GUIDANCE,
+    **collection_calls.GUIDANCE,
     **collection_returns.GUIDANCE,
     CLI_MAIN: cli_main.GUIDE,
     **immutability.GUIDANCE,
     **record_fields.GUIDANCE,
+    **record_variants.GUIDANCE,
+    **single_argument.GUIDANCE,
     **specialise.GUIDANCE,
     **string_dispatch.GUIDANCE,
     **structure.GUIDANCE,
@@ -2253,6 +2412,42 @@ def teaching(_standards: str) -> Teaching:
     )
 
 
+def exploration(
+    context: Context, /, *, targets: OrderedSequence[str]
+) -> Command:
+    return Command(
+        argv=FrozenList((
+            *UV_RUN,
+            "python",
+            "-m",
+            "pytest",
+            *HYPOTHESIS,
+            "-p",
+            "no:cacheprovider",
+            "-x",
+            "-m",
+            "hypothesis",
+            "--standards-hypothesis-profile=explore",
+            "--hypothesis-show-statistics",
+            "--",
+            *targets,
+        )),
+        env=FrozenOrderedDict.of({
+            "PYTHONPATH": pathsep.join(
+                filter(
+                    None,
+                    (
+                        str(Path(HYPOTHESIS_PLUGIN).parent),
+                        context.environment.get("PYTHONPATH", ""),
+                    ),
+                )
+            ),
+            "HYPOTHESIS_STORAGE_DIRECTORY": str(context.logs / "hypothesis"),
+        }),
+        cwd=context.project.as_posix(),
+    )
+
+
 LANGUAGE: Final = Package(
     language="python",
     files=PYTHON_CODE,
@@ -2261,6 +2456,7 @@ LANGUAGE: Final = Package(
     toolchain=toolchain,
     teaching=teaching,
     cores=profiles.core_settings,
+    explore=exploration,
     formatter=Formatter(
         pin="RUFF",
         configs=FrozenList((PYPROJECT.as_posix(),)),

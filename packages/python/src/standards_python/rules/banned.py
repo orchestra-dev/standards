@@ -1,10 +1,13 @@
 from dataclasses import replace
+from enum import Enum, auto
 from pathlib import PurePosixPath
 from typing import Final, final
+lazy from ast import AST
 lazy from collections.abc import Iterable, Iterator
 
 from checks.base import ast_grep, stale
 from checks.base.exceptions import RULES, Exceptions, RuleId
+from checks.base.modules import ModuleName
 from std.collections import (
     FrozenList,
     FrozenOrderedSet,
@@ -14,7 +17,11 @@ from std.collections import (
 from std.record import record
 lazy from checks.base.values import Outcome
 
-from standards_python.rules import deterministic_tests
+from standards_python.rules import (
+    deterministic_tests,
+    hook_bases,
+    vendor_literals,
+)
 from standards_python.rules.catalog import (
     DIRECT_IO,
     NO_COLLECTIONS_MODULE,
@@ -22,8 +29,13 @@ from standards_python.rules.catalog import (
     PYTHON_CODE,
     SYMBOL_RULE_IDS,
 )
-from standards_python.rules.direct_io import file_findings
-from standards_python.rules.hook_bases import from_own_package
+from standards_python.rules.direct_io import (
+    Scope,
+    file_findings,
+    judge_acquisition,
+    judge_collaborator,
+    scanned_file,
+)
 from standards_python.rules.module_reach import import_findings
 from standards_python.rules.source import (
     Finding,
@@ -31,6 +43,7 @@ from standards_python.rules.source import (
     excepted,
     stale_found,
 )
+lazy from standards_python.rules.direct_io import Judge
 lazy from standards_python.rules.pyproject import ProjectRole
 
 
@@ -40,6 +53,7 @@ class RuleScope:
     role: ProjectRole | None = None
     shell: FrozenOrderedSet[PurePosixPath] = FrozenOrderedSet[PurePosixPath]()
     unchecked: FrozenList[PurePosixPath] = FrozenList[PurePosixPath]()
+    interfaces: FrozenList[ModuleName] = FrozenList[ModuleName]()
 
 
 FULL_PROJECT: Final = RuleScope()
@@ -59,13 +73,39 @@ def finding(match: ast_grep.Match) -> Finding:
 def io_findings(
     sources: OrderedMapping[PurePosixPath, str], *, scope: RuleScope
 ) -> Iterator[tuple[PurePosixPath, Finding]]:
-    if scope.role != "runtime":
+    for path, text in sources.items():
+        if PYTHON_CODE.side(path) != "sources":
+            continue
+        if scope.role != "runtime":
+            yield from (
+                (path, found) for found in file_findings(text, path=path)
+            )
         yield from (
-            (path, finding)
-            for path, text in sources.items()
-            if PYTHON_CODE.side(path) == "sources"
-            for finding in file_findings(text, path=path)
+            (path, found)
+            for found in scanned_file(
+                text,
+                path=path,
+                judge=resource_judge(
+                    layer=ResourceLayer.SHELL
+                    if path in scope.shell
+                    else ResourceLayer.CORE
+                ),
+            )
         )
+
+
+class ResourceLayer(Enum):
+    SHELL = auto()
+    CORE = auto()
+
+
+def resource_judge(*, layer: ResourceLayer) -> Judge:
+    def judge(node: AST, scope: Scope) -> Iterator[Finding]:
+        yield from judge_acquisition(node, scope)
+        if layer is ResourceLayer.SHELL:
+            yield from judge_collaborator(node, scope)
+
+    return judge
 
 
 def run(
@@ -78,10 +118,20 @@ def run(
 ) -> Outcome:
     files = FrozenList(sources)
     imports = import_findings(sources, standard=standard)
+    reported = (
+        hook_bases.runtime_findings(matched, sources=sources)
+        if scope.role == "runtime"
+        else matched
+    )
     found = FrozenList((
         *(
             (match.path, finding(match))
-            for match in from_own_package(matched, sources=sources)
+            for match in vendor_literals.reported(
+                hook_bases.from_own_package(
+                    FrozenList(reported), sources=sources
+                ),
+                sources=sources,
+            )
             if scope.role != "runtime" or match.rule != NO_TRY_EXCEPT
         ),
         *(

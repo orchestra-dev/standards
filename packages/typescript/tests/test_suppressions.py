@@ -13,6 +13,7 @@ from standards_typescript.rules.policy import (
     parse,
     suppressions,
 )
+from tests.web_fixtures import web_fixture
 
 
 def silences(marker: str, tool: str) -> str:
@@ -62,7 +63,9 @@ def markers(text: str) -> Iterator[tuple[int, str]]:
     )),
 )
 def test_typescript_markers(line: str) -> None:
-    text = f"const a = 1;\n  {line}  \n"
+    text = web_fixture("test_suppressions/padded-comment-template.ts").replace(
+        "__COMMENT__", f"  {line}  "
+    )
     assert FrozenList(markers(text)) == ((2, line),)
 
 
@@ -83,7 +86,9 @@ def test_typescript_markers_find_lint_disable_comments(
     closing: str,
 ) -> None:
     line = f"{opening}{linter}-{form} no-console{closing}"
-    text = f"const a = 1;\n  {line}  \n"
+    text = web_fixture("test_suppressions/padded-comment-template.ts").replace(
+        "__COMMENT__", f"  {line}  "
+    )
     assert FrozenList(markers(text)) == ((2, line),)
 
 
@@ -93,7 +98,7 @@ def test_typescript_markers_ignore_biome_ignore() -> None:
 
 
 def test_typescript_markers_need_a_comment() -> None:
-    text = 'const a = "oxlint-disable";\n'
+    text = web_fixture("test_suppressions/text.ts")
     assert FrozenList(markers(text)) == ()
 
 

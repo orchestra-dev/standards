@@ -1,13 +1,16 @@
 from dataclasses import field
 from enum import Enum, auto
 from pathlib import PurePath, PurePosixPath
-from typing import Final, Protocol, final, override
+from typing import Final, Never, Protocol, final, override
 lazy from collections.abc import Callable
+lazy from contextlib import AbstractContextManager
 lazy from pathlib import Path
 
 from std.collections import FrozenList, FrozenOrderedDict
 from std.record import record, stateful
+lazy from librarian.core.hermetic import TreeRun, Unrunnable
 lazy from std.collections import OrderedSequence
+lazy from std.effect import Effect, Scope
 
 from checks.base.values import ScopeName
 from checks.plan.units import PART
@@ -28,7 +31,8 @@ class MutationPrecision(Enum):
 
 @final
 @record
-class SeparateStreams: ...
+class SeparateStreams:
+    stdin: bytes | None = None
 
 
 @final
@@ -58,7 +62,9 @@ class Timing(Enum):
 
 type Launch = Callable[[Invocation], Finished]
 type Locate = Callable[[ProgramLookup], str | None]
-type WholeStep = Callable[[Context], Verdict]
+type CheckWork = Verdict | Effect[Verdict, Never, Scope]
+type WholeStep = Callable[[Context], CheckWork]
+type OpenTree = Callable[[], AbstractContextManager[TreeRun | Unrunnable]]
 
 
 class Step(Protocol):
@@ -68,7 +74,7 @@ class Step(Protocol):
         /,
         *,
         selected: OrderedSequence[str],
-    ) -> Verdict: ...
+    ) -> CheckWork: ...
 
 
 @final
@@ -110,7 +116,7 @@ class DefinitionStep(Protocol):
         /,
         *,
         definitions: OrderedSequence[Definition],
-    ) -> Verdict: ...
+    ) -> CheckWork: ...
 
 
 @final
@@ -133,7 +139,6 @@ class Invocation:
     argv: FrozenList[str]
     cwd: str
     env: FrozenOrderedDict[str, str]
-    stdin: bytes | None = None
     streams: OutputStreams = SEPARATE_STREAMS
     output: str | None = None
 
@@ -175,6 +180,10 @@ class Context:
     jobs: int = 1
     tools: Tools = NO_TOOLS
     plan_mutations: PlanMutations | None = None
+    open_tree: OpenTree | None = None
+    test_environment: FrozenOrderedDict[str, str] = field(
+        default_factory=FrozenOrderedDict,
+    )
     environment: FrozenOrderedDict[str, str] = field(
         default_factory=FrozenOrderedDict,
     )

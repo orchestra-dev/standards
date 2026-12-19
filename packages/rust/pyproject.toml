@@ -31,6 +31,9 @@ dev = [
 [tool.uv]
 required-version = ">=0.13"
 
+[tool.standards]
+test_tools = ["UV", "NODE", "RUST"]
+
 [tool.importlinter]
 root_packages = ["standards_rust", "checks"]
 
@@ -38,7 +41,7 @@ root_packages = ["standards_rust", "checks"]
 name = "the language is above the rules"
 type = "layers"
 containers = ["standards_rust"]
-layers = ["languages", "rules"]
+layers = ["__main__", "languages", "rules"]
 exhaustive = true
 
 [[tool.importlinter.contracts]]
@@ -52,7 +55,7 @@ name = "the rules import no other language's rules"
 type = "forbidden"
 source_modules = ["standards_rust.rules"]
 forbidden_modules = ["checks.rules.docs"]
-allow_indirect_imports = "True"
+allow_indirect_imports = true
 
 [tool.pytest]
 strict = true

@@ -1,0 +1,17 @@
+id: serde-bool-wire
+valid:
+  - '#[derive(Clone, Copy, serde::Serialize, serde::Deserialize)] enum RoomMarkFlag { Clear, Set }'
+  - '#[derive(serde::Deserialize)] #[serde(try_from = "Enabled")] enum Power { Off, On }'
+  - '#[derive(serde::Deserialize)] #[serde(from = "Vec<api::r#bool>")] enum Labels { Known, Unknown }'
+  - '#[derive(serde::Deserialize)] #[serde(from = "WireBool")] enum Mode { Clear, Set }'
+  - '#[derive(serde::Deserialize)] #[serde(rename = "bool")] enum Term { None, All }'
+  - '#[derive(serde::Deserialize)] struct Wire { #[serde(with = "boolean_map")] map: Map }'
+  - 'stored_choice!(RoomMarkFlag, false => Clear, true => Set);'
+invalid:
+  - '#[derive(Clone, Copy, Serialize, Deserialize)] #[serde(from = "bool", into = "bool")] enum RoomMarkFlag { Clear, Set } crate::stored_choice!(RoomMarkFlag, false => Clear, true => Set);'
+  - '#[derive(serde::Serialize)] #[serde(rename_all = "snake_case", into = r##"Option<::core::primitive::bool>"##)] enum Response { Clear, Set }'
+  - '#[derive(serde::Deserialize)] #[serde(try_from /* source */ = "BTreeMap<Key, [std::primitive::bool; 2]>")] enum Fixture { Clear, Set }'
+  - '#[cfg_attr(test, serde(try_from = "Option<bool>"))] enum Fixture { Clear, Set }'
+  - '#[derive(Deserialize)] #[serde(from = "Vec<Bool, bool>")] struct Fixture { marks: Marks }'
+  - '#[derive(Serialize, Deserialize)] #[serde(into = "(State, bool)", from = "State")] enum Record { Clear, Set }'
+  - '#[derive(Deserialize)] #[serde(from = "Flag")] #[serde(try_from = "bool")] enum Record { Clear, Set }'

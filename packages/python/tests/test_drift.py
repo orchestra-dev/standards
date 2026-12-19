@@ -275,6 +275,32 @@ def alias_drift(path: PurePosixPath, imports: str) -> FrozenList[Issue]:
     return drifted(snapshot(project, PYTHON_STANDARDS))
 
 
+def test_only_a_top_level_same_name_import_is_an_interface_reexport() -> None:
+    declared = STANDARD_PYPROJECT + (
+        '\n[tool.standards]\ninterfaces = ["ordered.library"]\n'
+    )
+    project = FrozenOrderedDict.of({
+        "pyproject.toml": declared,
+        "src/ordered/library.py": (
+            "from ordered.core import Read as Read\n"
+            "def load():\n"
+            "    from ordered.core import Write as Write\n"
+        ),
+        "src/ordered/other.py": "from ordered.core import Read as Read\n",
+    })
+    found = drifted(snapshot(project, PYTHON_STANDARDS))
+    assert found == (
+        *refused((
+            "src/ordered/library.py",
+            "`Write as Write` would keep Write out of unused; fix: import it without `as`, or name a library's public items in an `unused` exception",
+        )),
+        *refused((
+            "src/ordered/other.py",
+            "`Read as Read` would keep Read out of unused; fix: import it without `as`, or name a library's public items in an `unused` exception",
+        )),
+    )
+
+
 def test_python_drift_ignores_layers_when_the_standard_has_none() -> None:
     standards = FrozenOrderedDict.of({
         PYTHON_STANDARD: "",
@@ -444,3 +470,65 @@ def test_a_max_statements_above_the_profile_is_drift() -> None:
 def test_a_max_statements_at_or_under_the_profile_is_not_drift() -> None:
     for pylint in ("max-statements = 20\n", "max-statements = 12\n", ""):
         assert pylint_drift(pylint) == ()
+
+
+def test_standard_shell_profile_checks_its_contracts_for_the_project_package() -> (
+    None
+):
+    profile = (
+        '[tool.importlinter]\nroot_package = "app"\n'
+        '[[tool.importlinter.contracts]]\ntype = "layers"\n'
+        'containers = ["app"]\nlayers = ["(__main__)", "shell", "core"]\n'
+        "exhaustive = true\n"
+        '[[tool.importlinter.contracts]]\nname = "interfaces reach infrastructure only through the application"\n'
+        'type = "forbidden"\nsource_modules = ["app.shell.interfaces"]\n'
+        'forbidden_modules = ["app.shell.infrastructure"]\n'
+        "allow_indirect_imports = true\nas_packages = false\n"
+        'unmatched_ignore_imports_alerting = "warn"\n'
+    )
+    standard = FrozenOrderedDict.of({PYTHON_STANDARD: profile})
+    matching = profile.replace('"app"', '"sample"').replace('"app.', '"sample.')
+    weak = matching.replace(
+        "allow_indirect_imports = true", "allow_indirect_imports = false"
+    )
+    assert (
+        drifted(
+            snapshot(
+                FrozenOrderedDict.of({"pyproject.toml": matching}), standard
+            )
+        )
+        == ()
+    )
+    string_flags = matching.replace(
+        'allow_indirect_imports = true\nas_packages = false\nunmatched_ignore_imports_alerting = "warn"',
+        'allow_indirect_imports = "TRUE"\nas_packages = "False"\nunmatched_ignore_imports_alerting = " warn "',
+    )
+    assert (
+        drifted(
+            snapshot(
+                FrozenOrderedDict.of({"pyproject.toml": string_flags}), standard
+            )
+        )
+        == ()
+    )
+    found = drifted(
+        snapshot(FrozenOrderedDict.of({"pyproject.toml": weak}), standard)
+    )
+    assert any(
+        "interfaces reach infrastructure only through the application"
+        in issue.message
+        for issue in found
+    )
+
+
+def test_a_different_exhaustive_profile_keeps_its_own_layout() -> None:
+    standard = FrozenOrderedDict.of({PYTHON_STANDARD: STANDARD_PYPROJECT})
+    alternative = STANDARD_PYPROJECT + 'layers = ["cli", "runtime", "rules"]\n'
+    assert (
+        drifted(
+            snapshot(
+                FrozenOrderedDict.of({"pyproject.toml": alternative}), standard
+            )
+        )
+        == ()
+    )

@@ -1,19 +1,21 @@
 import os
 import sys
 from argparse import ArgumentParser
+from contextlib import contextmanager
 from dataclasses import replace
 from enum import Enum, auto
 from functools import partial
 from pathlib import Path
 from time import monotonic
 from typing import Final, Literal, final
-lazy from collections.abc import Callable, Iterable, Iterator
+lazy from collections.abc import Callable, Generator, Iterable, Iterator
 
 from librarian.shell.infrastructure.outcome_notes.plans import (
     OutcomePlan,
     attest_plan,
     plan_json,
 )
+from pygit2 import GitError
 from std.collections import (
     FrozenList,
     FrozenOrderedDict,
@@ -21,7 +23,7 @@ from std.collections import (
     OrderedMapping,
     OrderedSequence,
 )
-from std.result import Err, Ok, Steps, catching, collected, do, value
+from std.result import Err, Ok, Steps, catching, collected, do
 lazy from std.result import Result
 
 import checks.plan.parts
@@ -31,12 +33,13 @@ from checks.base.stale import issue_line
 from checks.base.values import Passed, reason_of, status_name
 from checks.languages import skills
 from checks.languages.judging import exceptions_at, parent_exceptions_at
+from checks.languages.shared import generate
 from checks.plan.command_checks import CHECKS_TOML
 from checks.plan.declaration import Context
 from checks.plan.parts import failures
 from checks.plan.selection import Selection, stages_of
 from checks.plan.tools import probed
-from checks.runtime import notes, queue_proof
+from checks.runtime import baselines, exploration, notes, queue_proof
 from checks.runtime.fixing import fixes
 from checks.runtime.forks import ALONE, UNFINISHED, concurrently
 from checks.runtime.git import repository, worktree
@@ -67,14 +70,23 @@ from checks.runtime.units import Warmup, warmed
 lazy from checks.base.pins import Pins
 lazy from checks.base.sides import Files
 lazy from checks.plan.parts import Part, Parts
-lazy from checks.plan.selection import Mode, Stage
+lazy from checks.plan.selection import CommandMode, Mode, RunScope, Stage
 lazy from checks.runtime.fixing import Fixed
 lazy from checks.runtime.forks import Task
 lazy from checks.runtime.notes import Failure
 lazy from checks.runtime.queue_proof import Proof
 lazy from checks.runtime.runner import Conclude
 
-type Verb = Literal["run", "verify", "mutate", "fix", "skills", "outcome-plan"]
+type Verb = (
+    CommandMode
+    | Literal[
+        "fix",
+        "skills",
+        "outcome-plan",
+        "explore",
+        "generate",
+    ]
+)
 
 
 def told(text: str) -> None:
@@ -379,13 +391,21 @@ def ratchet(shell: Shell) -> int:
 
 
 def ratcheted_checks(
-    shell: Shell, *, mode: Mode, parts: OrderedSequence[Part]
+    shell: Shell, *, mode: CommandMode, parts: OrderedSequence[Part]
 ) -> int:
     status = all_checked(shell, mode=mode, parts=parts)
-    return max(status, ratchet(shell)) if mode == "verify" else status
+    return max(status, verified_ratchets(shell)) if mode == "verify" else status
 
 
-def every(shell: Shell, *, mode: Mode, given: OrderedSequence[str]) -> int:
+def verified_ratchets(shell: Shell) -> int:
+    problems = baselines.problems(shell)
+    complain(problems)
+    return max(ratchet(shell), 1 if problems else 0)
+
+
+def every(
+    shell: Shell, *, mode: CommandMode, given: OrderedSequence[str]
+) -> int:
     parts = declared_parts(shell, given=given)
     return (
         ratcheted_checks(shell, mode=mode, parts=parts)
@@ -402,7 +422,11 @@ def part_checked(
     pins: Pins,
     part: Part,
 ) -> int:
-    selection = Selection(mode=mode, checks=part.checks or None, stage=stage)
+    selection = Selection(
+        mode=mode,
+        checks=part.checks or None,
+        stage=stage,
+    )
     return checked(part, selection=selection, shell=shell, pins=pins)
 
 
@@ -416,7 +440,13 @@ def tasks_of(
     return (
         (
             str(part.path),
-            partial(part_checked, mode=mode, stage=stage, pins=pins, part=part),
+            partial(
+                part_checked,
+                mode=mode,
+                stage=stage,
+                pins=pins,
+                part=part,
+            ),
         )
         for part in parts
     )
@@ -455,7 +485,7 @@ def staged(
 ) -> OrderedMapping[str, int]:
     return stages_checked(
         mode,
-        stages=stages_of(mode),
+        stages=stages_of(mode, scope=shell.run_scope),
         parts=parts,
         shell=shell,
         pins=pins,
@@ -505,7 +535,7 @@ def concluded(
 
 
 def all_checked(
-    shell: Shell, *, mode: Mode, parts: OrderedSequence[Part]
+    shell: Shell, *, mode: CommandMode, parts: OrderedSequence[Part]
 ) -> int:
     pins = pinned(mode, shell=shell)
     if pins is None:
@@ -644,28 +674,128 @@ def verify(shell: Shell, *, proof_mode: ProofMode | None) -> int:
     parts = declared_parts(shell, given=FrozenList())
     if parts is None:
         return 2
-    if proof_mode is ProofMode.PUBLISH:
-        number = queue_proof.pr_number(shell, mode=proof_mode)
-        if number is None:
-            _ = shell.tell(
-                "checks verify: proof publication needs LIBRARIAN_OUTCOME_SCOPE=pr/<number>\n"
-            )
+    match proof_mode:
+        case ProofMode.PUBLISH:
+            number = queue_proof.pr_number(shell, mode=proof_mode)
+            if number is None:
+                _ = shell.tell(
+                    "checks verify: proof publication needs LIBRARIAN_OUTCOME_SCOPE=pr/<number>\n"
+                )
+                return 2
+            return publish_verified(shell, number=number, parts=parts)
+        case ProofMode.REUSE:
+            return verify_with_proof(shell, parts=parts)
+        case _:
+            return ratcheted_checks(shell, mode="verify", parts=parts)
+
+
+def verify_with_proof(shell: Shell, *, parts: OrderedSequence[Part]) -> int:
+    mode = (
+        ProofMode.QUEUE
+        if shell.environment.get("GITHUB_EVENT_NAME") == "merge_group"
+        else ProofMode.REUSE
+    )
+    match queue_reused(shell, parts=parts, mode=mode):
+        case Err():
+            _ = shell.tell("checks verify: could not read the queue proof\n")
             return 2
-        return publish_verified(shell, number=number, parts=parts)
-    if proof_mode is ProofMode.REUSE and (
-        candidate_number := queue_proof.pr_number(shell, mode=proof_mode)
-    ):
-        started = shell.clock()
-        proof = proof_for(
-            shell, number=candidate_number, parts=parts, mode=ProofMode.REUSE
-        )
-        if proof is not None and value(queue_proof.reused(proof) | Ok(None)):
+        case Ok(value=True):
+            return verified_ratchets(shell)
+        case _ if mode is ProofMode.QUEUE:
+            return queue_verified(shell, parts=parts)
+        case _:
+            return ratcheted_checks(shell, mode="verify", parts=parts)
+
+
+@catching(GitError, KeyError, OSError, ValueError)
+def queue_reused(
+    shell: Shell, *, parts: OrderedSequence[Part], mode: ProofMode
+) -> bool:
+    number = queue_proof.pr_number(shell, mode=mode)
+    if number is None:
+        return False
+    started = shell.clock()
+    proof = proof_for(shell, number=number, parts=parts, mode=mode)
+    if proof is None:
+        return False
+    match queue_proof.reused(proof):
+        case Ok(value=True):
             elapsed = shell.clock() - started
             _ = shell.write(
                 f"checks verify: reused complete pass without per-unit planning ({elapsed:.2f}s)\n"
             )
-            return ratchet(shell)
-    return ratcheted_checks(shell, mode="verify", parts=parts)
+            return True
+        case Err(error) if mode is ProofMode.QUEUE:
+            raise error
+        case _:
+            return False
+
+
+QUEUE_TOKENS: Final = FrozenOrderedSet(("GH_TOKEN", "GITHUB_TOKEN"))
+
+
+@contextmanager
+def without_queue_tokens() -> Generator[None]:
+    tokens = FrozenOrderedDict(
+        (name, token)
+        for name in QUEUE_TOKENS
+        if (token := os.environ.pop(name, None)) is not None
+    )
+    try:
+        yield
+    finally:
+        os.environ.update(tokens.items())
+
+
+def queue_verified(shell: Shell, *, parts: OrderedSequence[Part]) -> int:
+    pins = pinned("verify", shell=shell)
+    if pins is None:
+        return 2
+    environment = FrozenOrderedDict(
+        (name, value)
+        for name, value in shell.environment.items()
+        if name not in QUEUE_TOKENS
+    )
+    placed = replace(shell, environment=environment | selected(pins))
+    remote = Remote(
+        folder=shell.folder,
+        mode="verify",
+        environment=shell.environment,
+        tools=shell.tools,
+        tell=shell.tell,
+    )
+    with without_queue_tokens():
+        status = synced(
+            remote,
+            launch=partial(
+                queue_concluded, shell=placed, pins=pins, parts=parts
+            ),
+        )
+    return max(status, verified_ratchets(placed))
+
+
+def queue_concluded(
+    *,
+    shell: Shell,
+    pins: Pins,
+    parts: OrderedSequence[Part],
+    unfetched: Failure | None,
+) -> int:
+    if unfetched is not None:
+        return 2
+    warmed(
+        shell.folder,
+        prepare=Warmup.REACHABILITY
+        if sum(1 for part in parts if part.path.parts) > ALONE
+        else Warmup.INDEX,
+    )
+    statuses = stage_checked(
+        "queue", stage="all", parts=parts, shell=shell, pins=pins
+    )
+    status = max(statuses.values(), default=0)
+    if status:
+        _ = shell.tell("checks verify: merge queue checks failed\n")
+    return status
 
 
 def skills_context(shell: Shell, *, pins: Pins) -> Context:
@@ -831,27 +961,52 @@ def outcome_plan(shell: Shell, *, commit: str) -> int:
     return 0
 
 
-def parser() -> ArgumentParser:
-    found = ArgumentParser(
-        prog="checks",
-        description=f"Run, verify or fix the checks of the parts in {CHECKS_TOML}.",
-        allow_abbrev=False,
+def explored(
+    shell: Shell, *, part_name: str, targets: OrderedSequence[str], seconds: int
+) -> int:
+    if seconds <= 0:
+        _ = shell.tell("checks explore: --seconds must be a positive integer\n")
+        return 2
+    if any(target.startswith("-") for target in targets):
+        _ = shell.tell(
+            "checks explore: supply test selectors without options\n"
+        )
+        return 2
+    match declared_parts(shell, given=FrozenList((part_name,))):
+        case [part]:
+            pass
+        case _:
+            return 2
+    match package_at(part, shell=shell):
+        case Package(explore=runner) if runner is not None:
+            pass
+        case _:
+            _ = shell.tell(
+                f"checks explore: no property runner for {part_name}\n"
+            )
+            return 2
+    pins = pinned("explore", shell=shell)
+    if pins is None:
+        return 2
+    project = shell.folder / part.path
+    context = Context(
+        project=project,
+        standards=shell.home,
+        pins=pins,
+        snapshot=worktree(project),
+        logs=logs_in(shell.root, name="explore"),
+        tools=shell.tools,
+        environment=shell.environment | selected(pins),
     )
-    commands = found.add_subparsers(dest="command", required=True)
-    running = commands.add_parser(
-        "run",
-        help="run checks without a pass, record the passes and push them",
+    return exploration.run(
+        context,
+        command=partial(runner, context, targets=targets),
+        seconds=seconds,
+        write=shell.write,
     )
-    _ = running.add_argument(
-        "parts",
-        nargs="*",
-        metavar="PART",
-        help="the parts to run, all if none",
-    )
-    verification = commands.add_parser(
-        "verify",
-        help="run nothing; fail naming each check without a pass",
-    )
+
+
+def proof_options(verification: ArgumentParser) -> None:
     proofs = verification.add_mutually_exclusive_group()
     _ = proofs.add_argument(
         "--publish-proof",
@@ -867,6 +1022,54 @@ def parser() -> ArgumentParser:
         dest="proof_mode",
         help="reuse a complete pass for an identical merge-group tree",
     )
+
+
+def exploration_options(exploring: ArgumentParser) -> None:
+    _ = exploring.add_argument(
+        "--seconds",
+        type=int,
+        default=exploration.BUDGET,
+        help="wall-clock budget in seconds (default: %(default)s)",
+    )
+    _ = exploring.add_argument("part", metavar="PART")
+    _ = exploring.add_argument(
+        "targets",
+        nargs="+",
+        metavar="TEST",
+        help="pytest node IDs, Cargo test name filters, or Vitest file filters",
+    )
+
+
+def parser() -> ArgumentParser:
+    found = ArgumentParser(
+        prog="checks",
+        description=f"Run, verify or fix the checks of the parts in {CHECKS_TOML}.",
+        allow_abbrev=False,
+    )
+    commands = found.add_subparsers(dest="command", required=True)
+    running = commands.add_parser(
+        "run",
+        help="run checks without a pass, record the passes and push them",
+        allow_abbrev=False,
+    )
+    _ = running.add_argument(
+        "--static",
+        action="store_const",
+        const="static",
+        dest="run_scope",
+        help="run the fast checks only, skipping tests and project commands",
+    )
+    _ = running.add_argument(
+        "parts",
+        nargs="*",
+        metavar="PART",
+        help="the parts to run, all if none",
+    )
+    verification = commands.add_parser(
+        "verify",
+        help="run nothing; fail naming each check without a pass",
+    )
+    proof_options(verification)
     planning = commands.add_parser(
         "outcome-plan",
         help="emit the complete verification keys at a clean checkout's commit",
@@ -882,6 +1085,17 @@ def parser() -> ArgumentParser:
         metavar="PART",
         help="the parts to measure, all if none",
     )
+    generating = commands.add_parser(
+        "generate",
+        help="refresh generated sections in project documentation",
+        allow_abbrev=False,
+    )
+    _ = generating.add_argument("name", choices=("architecture",))
+    exploring = commands.add_parser(
+        "explore",
+        help="draw fresh property examples for selected core tests",
+    )
+    exploration_options(exploring)
     fixing = commands.add_parser(
         "fix",
         help="write the fixes the checks declare and name each file changed",
@@ -905,9 +1119,14 @@ def parser() -> ArgumentParser:
 @final
 class Commanded:
     command: Verb = "verify"
+    name: str = ""
+    run_scope: RunScope = "full"
     parts: Iterable[str] | None = None
     commit: str = ""
     proof_mode: ProofMode | None = None
+    part: str = ""
+    targets: Iterable[str] = ()
+    seconds: int = exploration.BUDGET
 
 
 def owning(shell: Shell, *, work: Callable[[Shell], int]) -> int:
@@ -916,6 +1135,17 @@ def owning(shell: Shell, *, work: Callable[[Shell], int]) -> int:
         return work(
             replace(shell, root=root, environment=shell.environment | temp),
         )
+
+
+def generated(shell: Shell, *, name: str) -> int:
+    match generate(shell.folder, name=name):
+        case Err(error):
+            _ = shell.tell(f"checks generate: {error.message}\n")
+            return 1
+        case changed:
+            for path in changed.value:
+                _ = shell.write(f"checks generate: wrote {path}\n")
+            return 0
 
 
 def commanded(shell: Shell, *, given: Iterable[str]) -> int:
@@ -929,15 +1159,29 @@ def commanded(shell: Shell, *, given: Iterable[str]) -> int:
             )
         case "fix":
             return owning(shell, work=partial(fixed, given=parts))
-        case "skills":
-            return skills_written(shell)
+        case "generate" | "skills":
+            return (
+                skills_written(shell)
+                if command.command == "skills"
+                else generated(shell, name=command.name)
+            )
         case "outcome-plan":
             return owning(
                 shell, work=partial(outcome_plan, commit=command.commit)
             )
-        case mode:
+        case "explore":
             return owning(
                 shell,
+                work=partial(
+                    explored,
+                    part_name=command.part,
+                    targets=FrozenList(command.targets),
+                    seconds=command.seconds,
+                ),
+            )
+        case mode:
+            return owning(
+                replace(shell, run_scope=command.run_scope),
                 work=partial(every, mode=mode, given=parts),
             )
 

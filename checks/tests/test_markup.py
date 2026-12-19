@@ -6,6 +6,7 @@ from std.result import Err, Ok
 
 from checks.base.markup import XmlElement
 from checks.runtime.markup import decode_xml
+from tests.web_fixtures import web_fixture
 
 
 def test_xml_decodes_into_nested_elements_with_their_attributes() -> None:
@@ -19,7 +20,11 @@ def test_xml_decodes_into_nested_elements_with_their_attributes() -> None:
         attributes=FrozenOrderedDict(),
         children=FrozenList((leaf,)),
     )
-    assert decode_xml('<a><b x="1"/>text<c><b x="1"/></c></a>') == Ok(
+    assert decode_xml(
+        web_fixture(
+            "test_markup/xml-decodes-into-nested-elements-with-their-attributes.xml"
+        )
+    ) == Ok(
         XmlElement(
             tag="a",
             attributes=FrozenOrderedDict(),
@@ -42,7 +47,12 @@ EXPANDING_ENTITIES: Final = "".join((
     ("text", "error"),
     FrozenList((
         ("", "Invalid XML at line 1, column 1"),
-        ("<a>", "Invalid XML at line 1, column 4"),
+        (
+            web_fixture(
+                "test_markup/xml-refuses-malformed-text-and-entities-it-would-resolve.xml"
+            ),
+            "Invalid XML at line 1, column 4",
+        ),
         (
             '<!DOCTYPE a [<!ENTITY x SYSTEM "file:///etc/passwd">]><a>&x;</a>',
             "Refused XML: EntitiesForbidden",

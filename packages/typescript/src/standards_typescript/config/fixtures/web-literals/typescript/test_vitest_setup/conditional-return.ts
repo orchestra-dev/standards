@@ -1,0 +1,1 @@
+import { defineConfig } from "vitest/config"; export default defineConfig(() => { if (development) { return {}; } return { test: { setupFiles: "tests/recording.ts" } }; });

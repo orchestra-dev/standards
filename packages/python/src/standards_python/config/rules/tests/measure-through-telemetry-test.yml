@@ -1,0 +1,12 @@
+id: measure-through-telemetry
+valid:
+  - 'deadline = clock.monotonic() + budget'
+  - 'created = time.time_ns()'
+  - 'found = work.traced("refresh")'
+invalid:
+  - 'started = time.perf_counter()'
+  - 'started = time.perf_counter_ns()'
+  - 'from time import time_ns, perf_counter as started'
+  - 'elapsed = time.monotonic() - started'
+  - 'elapsed = time.time_ns() - started'
+  - 'elapsed = datetime.now() - started'

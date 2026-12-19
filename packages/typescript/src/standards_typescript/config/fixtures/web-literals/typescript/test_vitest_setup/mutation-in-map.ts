@@ -1,0 +1,1 @@
+export default { test: { setupFiles: ["tests/recording.ts"].map((file) => { file = other; return new URL(file, import.meta.url).href; }) } };

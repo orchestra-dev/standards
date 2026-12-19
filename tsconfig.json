@@ -1,5 +1,5 @@
 {
-  "extends": "./packages/typescript/config/tsconfig.base.json",
+  "extends": "./packages/typescript/src/standards_typescript/config/tsconfig.base.json",
   "compilerOptions": { "allowJs": true },
-  "include": ["packages/typescript/config/**/*"]
+  "include": ["packages/typescript/src/standards_typescript/config/**/*"]
 }

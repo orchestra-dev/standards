@@ -1,23 +1,108 @@
+from dataclasses import replace
+from functools import partial
 from itertools import chain
 from os import environ
 from pathlib import Path
-lazy from collections.abc import Generator, Iterable, Iterator
+from typing import Final, final
+lazy from collections.abc import Iterable, Iterator
 
 import pytest
-from librarian.shell.application import Librarian
-from librarian.shell.interfaces.recorder import RUN_ENV
+from librarian.shell.application import (
+    Librarian,
+    SessionRuns,
+    recorded,
+    share_run,
+)
+from librarian.shell.interfaces.recorder import start_recording
 from pydantic import TypeAdapter
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.files import write_bytes
+from std.record import record, stateful
 from std.result import catching, raised
 from std.runtime import run
-lazy from librarian.core.recordings import CaseRecording, Recording
+lazy from librarian.core.recordings import CaseRecording, Recording, Unrecorded
+lazy from librarian.shell.application import CaseRun, Code, ModuleRun
 
 from standards_python.languages.pytest_recording_data import (
+    RECORDING_CHECKOUT,
     RECORDING_OUTPUT,
+    RECORDING_TREE,
     RECORDING_VERSION,
     TestRecording,
 )
+
+COLLECTED: Final = pytest.StashKey[FrozenOrderedSet[str]]()
+
+
+@final
+@record
+class LocatedCode:
+    co_filename: str
+    co_name: str
+    co_firstlineno: int
+
+
+@final
+@stateful
+class RecordedTree:
+    root: Path
+    checkout: Path
+
+    def path(self, path: Path) -> Path:
+        return (
+            self.checkout / path.relative_to(self.root)
+            if path.is_relative_to(self.root)
+            else path
+        )
+
+    def code(self, code: Code) -> LocatedCode:
+        return LocatedCode(
+            co_filename=str(self.path(Path(code.co_filename))),
+            co_name=code.co_name,
+            co_firstlineno=code.co_firstlineno,
+        )
+
+    def located[T: CaseRun | ModuleRun](self, entry: T) -> T:
+        return replace(
+            entry,
+            path=self.path(entry.path),
+            codes=FrozenList(map(self.code, entry.codes)),
+            opened=FrozenOrderedSet(map(self.path, entry.opened)),
+        )
+
+
+def save(
+    runs: SessionRuns,
+    *,
+    tree: RecordedTree,
+    librarian: Librarian,
+    config: pytest.Config,
+    output: Path,
+) -> FrozenList[Unrecorded]:
+    located = SessionRuns(
+        modules=FrozenList(map(tree.located, runs.modules)),
+        cases=FrozenList(map(tree.located, runs.cases)),
+    )
+    found = recorded(librarian, runs=located)
+    run = output.parent.name
+    librarian.graph.record(run, recordings=found.recordings)
+    share_run(librarian, run=run)
+    project = config.rootpath.relative_to(tree.root)
+    prefix = "" if project == Path() else f"{project.as_posix()}/"
+    cases = FrozenOrderedDict(recorded_cases(found.recordings, prefix=prefix))
+    profile: object = config.getoption("hypothesis_profile", default=None)
+    if not found.unrecorded and FrozenOrderedSet(cases) == config.stash.get(
+        COLLECTED, None
+    ):
+        _ = write_recording(
+            output,
+            document=TestRecording(
+                version=RECORDING_VERSION,
+                profile=profile if isinstance(profile, str) else None,
+                cases=cases,
+            ),
+        )
+    return found.unrecorded
 
 
 def case_node_id(case: CaseRecording, *, prefix: str) -> str:
@@ -50,41 +135,33 @@ def write_recording(path: Path, *, document: TestRecording) -> None:
     )
 
 
-def written(session: pytest.Session, *, path: Path, run: str) -> None:
-    librarian = Librarian.at(session.config.rootpath, environment=environ)
-    if librarian is None:
-        return
-    relative = librarian.checkout.relative(session.config.rootpath)
-    prefix = f"{relative.rstrip('/')}/" if relative else ""
-    recordings = librarian.graph.shared_of(run)
-    cases = FrozenOrderedDict(recorded_cases(recordings, prefix=prefix))
-    collected = FrozenOrderedSet(item.nodeid for item in session.items)
-    if len(cases) != len(session.items) or FrozenOrderedSet(cases) != collected:
-        return
-    profile: object = session.config.getoption(
-        "hypothesis_profile", default=None
-    )
-    match profile:
-        case str() | None:
+def pytest_configure(config: pytest.Config) -> None:
+    match (
+        environ.get(RECORDING_CHECKOUT),
+        environ.get(RECORDING_TREE),
+        environ.get(RECORDING_OUTPUT),
+    ):
+        case (str() as checkout, str() as root, str() as output):
             pass
         case _:
             return
-    document = TestRecording(
-        version=RECORDING_VERSION,
-        profile=profile,
-        cases=cases,
+    tree = RecordedTree(root=Path(root), checkout=Path(checkout))
+    librarian = Librarian.at(tree.checkout, environment=environ)
+    if librarian is None:
+        return
+    start_recording(
+        config,
+        save=partial(
+            save,
+            tree=tree,
+            librarian=librarian,
+            config=config,
+            output=Path(output),
+        ),
     )
-    _ = write_recording(path, document=document)
 
 
-@pytest.hookimpl(wrapper=True)
-def pytest_sessionfinish(
-    session: pytest.Session, exitstatus: int
-) -> Generator[None]:
-    yield
-    if (
-        exitstatus == 0
-        and (path := environ.get(RECORDING_OUTPUT))
-        and (run := environ.get(RUN_ENV))
-    ):
-        written(session, path=Path(path), run=run)
+def pytest_collection_finish(session: pytest.Session) -> None:
+    _ = session.config.stash.setdefault(
+        COLLECTED, FrozenOrderedSet(item.nodeid for item in session.items)
+    )

@@ -22,15 +22,6 @@ MUTMUT_RUNNER: Final = (
     PurePath(__file__).parent.parent / "languages" / "mutmut_runner.py"
 )
 
-PYTEST_RUN: Final = FrozenList((
-    *UV_RUN,
-    "python",
-    "-m",
-    "pytest",
-    "-q",
-    "-p",
-    "standards_hypothesis_runner",
-))
 RELEASE: Final = FrozenList(("-m", "", "--standards-hypothesis-profile=full"))
 
 
@@ -69,9 +60,6 @@ def mutmut_run(
 ) -> FrozenList[str]:
     names = ("--max-children", str(jobs), *patterns)
     return FrozenList((
-        *UV_RUN,
-        "python",
-        str(MUTMUT_RUNNER),
         *(("--plugin", plugin) if plugin is not None else ()),
         *(("--coverage", coverage) if coverage is not None else ()),
         *unmutated,

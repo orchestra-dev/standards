@@ -26,22 +26,15 @@ from standards_typescript.rules.drift import (
     vitest_runs,
 )
 from tests.texts import DECODERS, refusal
+from tests.web_fixtures import web_fixture
 
 snapshot: Final = Snapshots(decoders=DECODERS, want=typescript_wanted)
 
 
-STANDARD_OXLINT_SOURCE: Final = """import cloudflare from "@cloudflare/oxlint-config";
-
-export default defineConfig({ extends: [cloudflare] });
-"""
-EXTENDING: Final = """import standard from "#standards/oxlint";
-import { defineConfig } from "oxlint";
-
-export default defineConfig({
-	extends: [standard],
-	rules: { "react/jsx-max-depth": "error" },
-});
-"""
+STANDARD_OXLINT_SOURCE: Final = web_fixture(
+    "test_drift/standard-oxlint-source.ts"
+)
+EXTENDING: Final = web_fixture("test_drift/extending.ts")
 OX_PLUGINS: Final = ("typescript", "react", "jsx-a11y")
 OX_RESTRICTED_GLOBALS: Final = FrozenList((
     "deny",
@@ -109,15 +102,11 @@ STANDARD_STRYKER: Final = dumps(
     default=dict,
 )
 TYPESCRIPT_STANDARDS: Final = FrozenOrderedDict.of({
-    "packages/typescript/config/oxlint.config.ts": STANDARD_OXLINT_SOURCE,
-    "packages/typescript/config/tsconfig.base.json": STANDARD_TSCONFIG,
-    "packages/typescript/config/stryker.config.json": STANDARD_STRYKER,
-    "packages/typescript/config/vitest.config.ts": (
-        "const modes = {\n"
-        "\tfast: { runs: 10 },\n"
-        "\tfull: {runs:1000},\n"
-        "\tmutation: { runs: 10, seed: 42 },\n"
-        "} as const;\n"
+    "config/oxlint.config.ts": STANDARD_OXLINT_SOURCE,
+    "config/tsconfig.base.json": STANDARD_TSCONFIG,
+    "config/stryker.config.json": STANDARD_STRYKER,
+    "config/vitest.config.ts": (
+        web_fixture("test_drift/typescript-standards-vitest-config.ts")
     ),
 })
 KEPT_RUNS: Final = (
@@ -162,7 +151,7 @@ def oxlint_drift_of[P](
             }),
             default=dict,
         ),
-        "packages/typescript/config/oxlint.config.ts": dumps(
+        "config/oxlint.config.ts": dumps(
             FrozenOrderedDict.of({**STANDARD_OXLINT}),
             default=dict,
         ),
@@ -192,7 +181,7 @@ def test_typescript_project_matching_the_standard_has_no_drift() -> None:
     })
     resolved = FrozenOrderedDict.of({
         OXLINT: dumps(FrozenOrderedDict.of({**STANDARD_OXLINT}), default=dict),
-        "packages/typescript/config/oxlint.config.ts": dumps(
+        "config/oxlint.config.ts": dumps(
             FrozenOrderedDict.of({**STANDARD_OXLINT}),
             default=dict,
         ),
@@ -349,7 +338,7 @@ def resolved_drift[S, P](
     })
     resolved = FrozenOrderedDict.of({
         OXLINT: dumps(FrozenOrderedDict.of({**project}), default=dict),
-        "packages/typescript/config/oxlint.config.ts": dumps(
+        "config/oxlint.config.ts": dumps(
             FrozenOrderedDict.of({**standard}),
             default=dict,
         ),
@@ -457,10 +446,8 @@ def test_the_standard_oxlint_config_itself_has_no_drift() -> None:
 
 
 def test_an_oxlint_config_importing_the_standard_must_extend_it() -> None:
-    source = (
-        'import standard from "#standards/oxlint";\n'
-        'import other from "./other.ts";\n\n'
-        "export default { extends: [other], rules: standard.rules };\n"
+    source = web_fixture(
+        "test_drift/an-oxlint-config-importing-the-standard-must-extend-it.ts"
     )
     assert oxlint_drift_of(
         source, STANDARD_OXLINT, inheritance=OxlintInheritance.STANDALONE
@@ -471,7 +458,9 @@ def test_an_oxlint_config_importing_the_standard_must_extend_it() -> None:
 
 def test_an_unresolved_oxlint_config_has_no_evidence_of_drift() -> None:
     project = FrozenOrderedDict.of({
-        OXLINT: "export default {};\n",
+        OXLINT: web_fixture(
+            "test_drift/an-unresolved-oxlint-config-has-no-evidence-of-drift-project.ts"
+        ),
         "vitest.config.ts": KEPT_RUNS,
     })
     found = typescript_drift(snapshot(project, TYPESCRIPT_STANDARDS))
@@ -491,7 +480,9 @@ def test_a_project_without_a_vitest_config_runs_the_standard_s() -> None:
 
 def test_a_vite_config_without_the_modes_runs_fewer_cases() -> None:
     project = FrozenOrderedDict.of({
-        "vite.config.ts": "export default { test: {} };\n",
+        "vite.config.ts": web_fixture(
+            "test_drift/a-vite-config-without-the-modes-runs-fewer-cases-project-vite-config.ts"
+        ),
     })
     found = ok(typescript_drift(snapshot(project, TYPESCRIPT_STANDARDS)))
     assert found == issues(
@@ -594,7 +585,7 @@ def test_typescript_strict_off_without_a_standard_flag() -> None:
     standards = FrozenOrderedDict.of({
         **TYPESCRIPT_STANDARDS
     }) | FrozenOrderedDict.of({
-        "packages/typescript/config/tsconfig.base.json": dumps(
+        "config/tsconfig.base.json": dumps(
             FrozenOrderedDict.of({"compilerOptions": EMPTY_MAPPING}),
             default=dict,
         ),
@@ -725,9 +716,7 @@ def test_oxlint_rejects_an_unknown_severity_naming_its_setting(
     resolved = FrozenOrderedDict.of({
         f"{OXLINT}#inspection": dumps(inspection, default=dict),
     })
-    path = (
-        OXLINT if stage == "project" else f"packages/typescript/config/{OXLINT}"
-    )
+    path = OXLINT if stage == "project" else f"config/{OXLINT}"
     found = typescript_drift(
         snapshot(
             FrozenOrderedDict.of({OXLINT: EXTENDING}),
@@ -758,7 +747,7 @@ def test_a_strict_flag_that_is_no_boolean_is_refused() -> None:
     standards = FrozenOrderedDict.of({
         **TYPESCRIPT_STANDARDS
     }) | FrozenOrderedDict.of({
-        "packages/typescript/config/tsconfig.base.json": dumps(
+        "config/tsconfig.base.json": dumps(
             FrozenOrderedDict.of({"compilerOptions": EMPTY_MAPPING}),
             default=dict,
         ),
@@ -798,7 +787,7 @@ def test_an_oxlint_config_without_a_resolved_standard_is_held_to_none() -> None:
 
 @pytest.mark.parametrize(
     "side",
-    FrozenList((OXLINT, f"packages/typescript/config/{OXLINT}")),
+    FrozenList((OXLINT, f"config/{OXLINT}")),
 )
 def test_a_resolved_oxlint_config_with_an_unknown_severity_is_named(
     side: str,
@@ -809,7 +798,7 @@ def test_a_resolved_oxlint_config_with_an_unknown_severity_is_named(
     })
     resolved = FrozenOrderedDict.of({
         OXLINT: "{}",
-        f"packages/typescript/config/{OXLINT}": "{}",
+        f"config/{OXLINT}": "{}",
     }) | FrozenOrderedDict.of({
         side: dumps(
             FrozenOrderedDict.of({
@@ -869,7 +858,7 @@ def test_oxlint_validate_names_the_standard_config_holding_a_bad_severity() -> (
     assert refusal(
         oxlint_validate(Ok(inspection), exceptions=load(None)),
     ).startswith(
-        "packages/typescript/config/oxlint.config.ts: categories.style",
+        "config/oxlint.config.ts: categories.style",
     )
 
 

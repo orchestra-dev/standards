@@ -161,7 +161,7 @@ Fails:
 ```python
 import pygit2
 
-parents = [parent.id]
+project_call([])
 ```
 
 Passes:
@@ -455,20 +455,6 @@ Passes:
 def values():
     for value in repeat(1, 3):
         yield value
-```
-
-## `comprehension-used-but-ignored-result`
-
-Fails:
-
-```python
-[print(x) for x in xs]
-```
-
-Passes:
-
-```python
-names = [str(x) for x in xs]
 ```
 
 ## `consecutive-if-same-variable`
@@ -1181,6 +1167,20 @@ def f(args):
     return args
 ```
 
+## `measure-through-telemetry`
+
+Fails:
+
+```python
+started = time.perf_counter()
+```
+
+Passes:
+
+```python
+deadline = clock.monotonic() + budget
+```
+
 ## `named-functions`
 
 Fails:
@@ -1389,22 +1389,6 @@ Passes:
 ```python
 def f(x):
     return isinstance(x, int) and x > 0
-```
-
-## `chained-dict-get`
-
-Fails:
-
-```python
-def f(config):
-    return config.get("a").get("b")
-```
-
-Passes:
-
-```python
-def f(config):
-    return config["a"]["b"]
 ```
 
 ## `classes-are-named`
@@ -2538,6 +2522,20 @@ Passes:
 import vulture
 ```
 
+## `telemetry-configured-once`
+
+Fails:
+
+```python
+import opentelemetry.sdk.trace as sdk
+```
+
+Passes:
+
+```python
+from std.telemetry import written
+```
+
 ## `comprehension-past-a-guard`
 
 Fails:
@@ -2658,8 +2656,11 @@ def f(d):
 Passes:
 
 ```python
-def f(d):
-    match d.get("k"):
+from std.collections import OrderedMapping
+
+
+def amount(rows: OrderedMapping[str, int]) -> int:
+    match rows.get("k"):
         case None:
             return 0
         case found:

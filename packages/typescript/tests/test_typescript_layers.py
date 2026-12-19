@@ -22,6 +22,7 @@ from std.collections import (
     OrderedSequence,
 )
 
+from standards_typescript.languages.typescript import oxlint_templates
 from standards_typescript.rules import layering
 from standards_typescript.rules.tool_config import (
     OXLINT_IMPORTS,
@@ -30,6 +31,7 @@ from standards_typescript.rules.tool_config import (
     oxlint_paths,
 )
 from tests.texts import layers_of, oxlint_read, refusal
+from tests.web_fixtures import web_fixture
 
 USE: Final = 'use "core", "shell" or "ui"'
 
@@ -76,7 +78,7 @@ def test_layers_read_the_manifest_of_every_folder_above_a_file() -> None:
             ),
         )
     )
-    assert layering.manifests(files) == expected
+    assert FrozenList(layering.manifests(files)) == expected
 
 
 def test_each_file_takes_the_layer_of_its_nearest_package() -> None:
@@ -220,6 +222,7 @@ def configured(texts: OrderedMapping[str, str], *files: str) -> Outcome:
         oxlint_config(
             setup,
             read=oxlint_read(texts),
+            templates=oxlint_templates(),
             exceptions=excepted(texts),
         ),
     )
@@ -721,11 +724,12 @@ def test_relative_imports_follow_the_targets_nearest_layer() -> None:
     kept = "./packages/io/pure/b.ts"
     texts = FrozenOrderedDict.of({
         **NESTED,
-        importer: (
-            f'import "{blocked}";\n'
-            f'export {{ read }} from "{reexport}";\n'
-            f'import "{kept}";\n'
-        ),
+        importer: web_fixture(
+            "test_typescript_layers/nearest-layer-imports-template.ts"
+        )
+        .replace("__BLOCKED__", blocked)
+        .replace("__REEXPORT__", reexport)
+        .replace("__KEPT__", kept),
         "exceptions.toml": entry(importer, rule="purity:lodash"),
     })
     *_, relative = overrides(texts, *NESTED_FILES)
@@ -854,11 +858,9 @@ def test_a_relative_import_into_the_opposite_layer_is_restricted() -> None:
     texts = FrozenOrderedDict.of({
         **SPLIT,
         importer: (
-            'import "../app/c";\n'
-            'import "../../src/x";\n'
-            'import "../../../up";\n'
-            'import "../../..";\n'
-            'export * from "./b";\n'
+            web_fixture(
+                "test_typescript_layers/a-relative-import-into-the-opposite-layer-is-restricted.ts"
+            )
         ),
     })
     *_, relative = overrides(texts, importer, "packages/app/c.tsx")
@@ -877,7 +879,9 @@ def test_a_relative_import_leaving_the_project_is_not_restricted() -> None:
         "package.json": named("@w/root", "ui"),
         "packages/io/package.json": named("@w/io", "shell"),
         importer: (
-            'import "../../../up";\nimport "../../..";\nimport "../../src/x";\n'
+            web_fixture(
+                "test_typescript_layers/a-relative-import-leaving-the-project-is-not-restricted.ts"
+            )
         ),
     })
     *_, relative = overrides(texts, importer, "src/x.ts")

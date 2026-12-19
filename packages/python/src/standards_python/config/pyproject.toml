@@ -122,6 +122,50 @@ containers = ["app"]
 layers = ["(__main__)", "shell", "core"]
 exhaustive = true
 
+[[tool.importlinter.contracts]]
+name = "interfaces reach infrastructure only through the application"
+type = "forbidden"
+source_modules = ["app.shell.interfaces"]
+forbidden_modules = ["app.shell.infrastructure"]
+allow_indirect_imports = true
+
+[[tool.importlinter.contracts]]
+name = "nothing below the interfaces imports them"
+type = "forbidden"
+source_modules = ["app.shell.application", "app.shell.infrastructure"]
+forbidden_modules = ["app.shell.interfaces"]
+allow_indirect_imports = true
+
+[[tool.importlinter.contracts]]
+name = "infrastructure never calls the application"
+type = "forbidden"
+source_modules = ["app.shell.infrastructure"]
+forbidden_modules = ["app.shell.application"]
+allow_indirect_imports = true
+
+[[tool.importlinter.contracts]]
+name = "the application reaches shared infrastructure only through stores"
+type = "forbidden"
+source_modules = ["app.shell.application"]
+forbidden_modules = ["app.shell.infrastructure.shared"]
+allow_indirect_imports = true
+
+[[tool.importlinter.contracts]]
+name = "shared infrastructure has no domain vocabulary"
+type = "forbidden"
+source_modules = ["app.shell.infrastructure.shared"]
+forbidden_modules = ["app.core"]
+
+[[tool.importlinter.contracts]]
+name = "stores stand alone"
+type = "independence"
+modules = ["app.shell.infrastructure.*"]
+ignore_imports = [
+    "app.shell.infrastructure.** -> app.shell.infrastructure.shared",
+    "app.shell.infrastructure.** -> app.shell.infrastructure.shared.**",
+]
+unmatched_ignore_imports_alerting = "none"
+
 [tool.basedpyright]
 typeCheckingMode = "all"
 

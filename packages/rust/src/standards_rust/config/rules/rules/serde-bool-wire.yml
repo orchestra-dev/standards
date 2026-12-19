@@ -1,0 +1,9 @@
+id: serde-bool-wire
+language: rust
+severity: error
+message: "this Serde conversion stores a named choice as Boolean data"
+note: "derive the wire enum with named cases and update its readers and fixtures to use those cases. Translate native packed bits at the hardware boundary."
+metadata:
+  topic: types
+rule:
+  matches: serde-bool-conversion

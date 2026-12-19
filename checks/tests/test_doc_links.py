@@ -21,6 +21,7 @@ from checks.rules.docs.doc_links import (
     scope_of,
     targets,
 )
+from tests.web_fixtures import web_fixture
 lazy from checks.base.values import Outcome
 
 ROOT: Final = PurePosixPath()
@@ -167,11 +168,11 @@ def test_a_markdown_extension_file_is_a_source() -> None:
 def test_heading_anchors_keep_inline_text_marks_and_numbers() -> None:
     headings = (
         "# A `b` c\n"
-        "# <b>Bold</b> move\n"
-        "# ![Logo](docs/image.png) *Intro*\n"
-        "# Step 2: Café snake_case\n"
-        "# [Linked `b` c](README.md)\n"
-        "# Dup\n# Dup\n# Dup\n# Dup-1\n"
+        + web_fixture("test_doc_links/bold-heading.html")
+        + "# ![Logo](docs/image.png) *Intro*\n"
+        + "# Step 2: Café snake_case\n"
+        + "# [Linked `b` c](README.md)\n"
+        + "# Dup\n# Dup\n# Dup\n# Dup-1\n"
     )
     anchors = (
         "a-b-c",

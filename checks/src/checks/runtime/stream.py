@@ -1,19 +1,18 @@
 from dataclasses import asdict
 from json import dumps
 from typing import Final, Literal, assert_never, final
-lazy from collections.abc import Callable
+lazy from collections.abc import Callable, Iterable
 
 from std.collections import FrozenList
 from std.record import record
+lazy from librarian.core.keys import Key
 
 from checks.base.values import ScopeName, reason_of
 from checks.plan.results import (
     CheckResult,
-    CommandCheckResult,
     Decision,
     Judged,
     Kind,
-    LanguageCheckResult,
     Logged,
     LoggedRun,
     Recalled,
@@ -60,16 +59,6 @@ class RunResult:
     record: Literal["run"] = "run"
 
 
-def kind_of(result: CheckResult) -> Kind:
-    match result:
-        case LanguageCheckResult():
-            return "check"
-        case CommandCheckResult():
-            return "command"
-        case _:
-            assert_never(result)
-
-
 def reason_in(decision: Decision) -> Reason | None:
     match decision:
         case Judged(status=status) | LoggedRun(status=status):
@@ -90,13 +79,17 @@ def logged_in(decision: Decision) -> Logged | None:
             assert_never(decision)
 
 
+def rendered_key(keys: Iterable[Key]) -> str | None:
+    return " ".join(keys) or None
+
+
 def check_line(result: CheckResult) -> CheckLine:
     return CheckLine(
         language=result.language,
-        kind=kind_of(result),
+        kind=result.kind,
         check=result.check,
         scope=result.scope,
-        key=result.key,
+        key=rendered_key(result.keys),
         status=status_of(result.decision),
         reason=reason_in(result.decision),
         logged=logged_in(result.decision),

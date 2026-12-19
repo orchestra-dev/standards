@@ -169,13 +169,11 @@ def targets(
     scope: Scope,
     *,
     sources: OrderedMapping[PurePosixPath, str],
-) -> FrozenList[PurePosixPath]:
-    return FrozenList(
-        FrozenOrderedSet(
-            link.target
-            for _, link in scope.links(sources)
-            if heading_target(link, files=scope.files)
-        ),
+) -> OrderedSet[PurePosixPath]:
+    return FrozenOrderedSet(
+        link.target
+        for _, link in scope.links(sources)
+        if heading_target(link, files=scope.files)
     )
 
 
@@ -368,7 +366,7 @@ def reached(
     *,
     text: str,
     files: OrderedSet[PurePosixPath],
-) -> FrozenList[Target]:
+) -> OrderedSet[Target]:
     tokens = parse(text)
     paths = with_folders(files)
     names = named(files)
@@ -378,32 +376,30 @@ def reached(
         if (link := relative_link(source, destination=destination)) is not None
         and link.target in paths
     )
-    return FrozenList(
-        FrozenOrderedSet((
-            *(
-                Target(
-                    path=link.target,
-                    lookup=TargetLookup.HEADINGS
-                    if heading_target(link, files=files)
-                    else TargetLookup.PATH,
+    return FrozenOrderedSet((
+        *(
+            Target(
+                path=link.target,
+                lookup=TargetLookup.HEADINGS
+                if heading_target(link, files=files)
+                else TargetLookup.PATH,
+            )
+            for link in links
+        ),
+        *(
+            Target(path=found, lookup=TargetLookup.PATH)
+            for span in path_spans(tokens)
+            if (
+                found := span_target(
+                    source,
+                    path=span.path,
+                    paths=paths,
+                    names=names,
                 )
-                for link in links
-            ),
-            *(
-                Target(path=found, lookup=TargetLookup.PATH)
-                for span in path_spans(tokens)
-                if (
-                    found := span_target(
-                        source,
-                        path=span.path,
-                        paths=paths,
-                        names=names,
-                    )
-                )
-                is not None
-            ),
-        )),
-    )
+            )
+            is not None
+        ),
+    ))
 
 
 def findings(

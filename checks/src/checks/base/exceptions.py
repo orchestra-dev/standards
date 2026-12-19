@@ -21,7 +21,8 @@ lazy from checks.base.sides import Side
 
 EXCEPTIONS: Final = PurePosixPath("exceptions.toml")
 COUNT: Final = "count"
-FIELDS: Final = FrozenOrderedSet(("path", "rule", "reason", COUNT))
+ALLOWANCE: Final = "allowance"
+FIELDS: Final = FrozenOrderedSet(("path", "rule", "reason", COUNT, ALLOWANCE))
 NAMES: Final = "names"
 BINARIES: Final = "binaries"
 DEPENDENCIES: Final = "dependencies"
@@ -34,6 +35,7 @@ SHELL_SCRIPT: Final = "shell-script"
 YAML_CONFIG: Final = "yaml-config"
 PARTS: Final = "parts"
 MARKDOWN: Final = "markdown"
+BASELINE: Final = "baseline"
 UNUSED: Final = "unused"
 STR001: Final = "STR001"
 STR002: Final = "STR002"
@@ -50,6 +52,7 @@ NAMED: Final = FrozenOrderedSet((
     YAML_CONFIG,
     PARTS,
     MARKDOWN,
+    BASELINE,
     UNUSED,
 ))
 RULE_KEY: Final = re.compile(
@@ -157,6 +160,22 @@ def rule_covers(excepted: str, *, found: ExceptionKey) -> bool:
 
 @final
 @record
+class BaselineRationale:
+    document: str
+    row: str
+
+
+@final
+@record
+class BaselineAllowance:
+    key: FrozenList[str]
+    before: int
+    after: int
+    rationale: BaselineRationale | None = None
+
+
+@final
+@record
 class ExceptionEntry:
     path: Glob
     rule: str
@@ -165,6 +184,7 @@ class ExceptionEntry:
     binaries: FrozenList[str] = field(default_factory=FrozenList)
     dependencies: FrozenList[str] = field(default_factory=FrozenList)
     count: Count | None = None
+    allowance: BaselineAllowance | None = None
 
     def whole_path(self) -> bool:
         return not (self.names or self.binaries or self.dependencies)
@@ -330,6 +350,7 @@ class ExceptionTable:
     binaries: FrozenList[str] | None = None
     dependencies: FrozenList[str] | None = None
     count: int | UnreadCount | None = None
+    allowance: BaselineAllowance | UnreadAllowance | None = None
     unknown: FrozenList[str] = field(default_factory=FrozenList)
 
 
@@ -355,6 +376,34 @@ def known_field(key: str) -> bool:
     return key in FIELDS or key in LISTS
 
 
+@final
+@record
+class UnreadAllowance: ...
+
+
+def baseline_allowance_problem(
+    table: ExceptionTable, *, entry: ExceptionEntry
+) -> str:
+    if entry.rule != BASELINE:
+        return (
+            "only `baseline` reads `allowance`; fix: remove it"
+            if table.allowance is not None
+            else ""
+        )
+    if (
+        table.names is not None
+        or table.binaries is not None
+        or table.dependencies is not None
+        or table.count is not None
+    ):
+        return "uses `allowance` to scope the baseline exception; fix: remove `names`, `binaries`, `dependencies` and `count`"
+    match table.allowance:
+        case BaselineAllowance(key=key) if key and all(key):
+            return ""
+        case _:
+            return "needs an `allowance`; fix: give its `key` as a list of TOML key segments and integer `before` and `after` values"
+
+
 def required(
     where: str,
     *,
@@ -369,7 +418,7 @@ def required(
                     message=(
                         f"{where} has unknown keys: {keys}; fix: remove them,"
                         " leaving only path, rule, reason, count, names,"
-                        " binaries and dependencies"
+                        " binaries, dependencies and allowance"
                     ),
                 ),
             )
@@ -406,6 +455,14 @@ def parse_entry(
     table = entry or ExceptionTable()
     where = f"exception {index + 1}"
     bare = yield from required(where, table=table)
+    if problem := baseline_allowance_problem(table, entry=bare):
+        yield from Err(
+            Issue(
+                location=EXCEPTIONS.as_posix(),
+                message=f"{where} {problem}",
+                rule=BASELINE if bare.rule == BASELINE else "",
+            )
+        )
     names = (
         parse_names(where, names=table.names)
         if table.names is not None
@@ -433,6 +490,9 @@ def parse_entry(
         binaries=binary,
         dependencies=dependency,
         count=count,
+        allowance=table.allowance
+        if isinstance(table.allowance, BaselineAllowance)
+        else None,
     )
 
 
@@ -479,7 +539,11 @@ def load(document: Result[ExceptionsFile, Malformed] | None) -> Exceptions:
 
 
 def repeated(entries: Iterable[ExceptionEntry]) -> Iterator[Issue]:
-    rules = FrozenList(entry.rule for entry in entries if entry.count is None)
+    rules = FrozenList(
+        entry.rule
+        for entry in entries
+        if entry.count is None and entry.allowance is None
+    )
     return (
         Issue(
             location=EXCEPTIONS.as_posix(),

@@ -2,12 +2,11 @@ id: closed-typeddict
 language: python
 severity: error
 message: a TypedDict that neither closes nor types its extra items accepts any other key
-note: "pass `closed=True`, or `extra_items=` with the type the other keys hold"
+note: "declare fixed shapes as independent `TypedDict` classes with `closed=True`. For additional keys, specify their value type with `extra_items=`"
 metadata:
   topic: types
 rule:
   kind: argument_list
-  pattern: $BASES
   inside: { kind: class_definition, field: superclasses }
   has:
     any: [{ kind: identifier }, { kind: attribute }]
@@ -16,7 +15,3 @@ rule:
     has:
       kind: keyword_argument
       has: { field: name, regex: "^(closed|extra_items)$" }
-transform:
-  CLOSED:
-    replace: { source: $BASES, replace: "[)]$", by: ", closed=True)" }
-fix: $CLOSED

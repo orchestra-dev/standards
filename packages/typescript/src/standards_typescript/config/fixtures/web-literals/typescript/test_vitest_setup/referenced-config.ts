@@ -1,0 +1,1 @@
+export default { test: { projects: ["./tests/vitest.config.ts"] } };

@@ -16,7 +16,9 @@ class NpmLock(TypedDict, extra_items=json.Value):
 
 
 def npm_file(path: PurePosixPath) -> Path:
-    return STANDARDS / "packages/typescript/config" / path
+    return (
+        STANDARDS / "packages/typescript/src/standards_typescript/config" / path
+    )
 
 
 @pytest.mark.parametrize(("package", "pin"), LOCKED.items())

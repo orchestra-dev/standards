@@ -1,5 +1,6 @@
 import ast
 from ast import (
+    AST,
     Import,
     ImportFrom,
     Load,
@@ -8,10 +9,13 @@ from ast import (
     Store,
     walk,
 )
+from enum import Enum, auto
 from pathlib import PurePosixPath
 from typing import Final
-lazy from collections.abc import Iterator
+lazy from collections.abc import Iterable, Iterator
 
+from checks.base.imports import source
+from checks.base.modules import module_name
 from checks.base.schema import Wanted
 from checks.rules.repository.drift import (
     Configuration,
@@ -27,7 +31,10 @@ from checks.rules.repository.drift import (
 from std.collections import FrozenList, FrozenOrderedSet, OrderedSet
 from std.result import Ok, do
 from std.schema import Malformed
+lazy from checks.base.ast_grep import Match
 lazy from checks.base.exceptions import Issue
+lazy from checks.base.modules import ModuleName
+lazy from std.collections import OrderedMapping, OrderedSequence
 lazy from std.result import Steps
 
 from standards_python.rules.catalog import PYTHON_RULES
@@ -35,13 +42,18 @@ from standards_python.rules.items import parsed_module
 from standards_python.rules.pyproject import (
     PYPROJECT,
     Basedpyright,
+    ImportContract,
+    ImportOptions,
     LayerCoverage,
     Ruff,
     RuffRules,
     VultureConfiguration,
     load_pyproject,
 )
-lazy from standards_python.rules.pyproject import ImportLinter, PythonTools
+lazy from standards_python.rules.pyproject import (
+    ImportLinter,
+    PythonTools,
+)
 
 WEAK: Final = FrozenOrderedSet((
     "off",
@@ -185,8 +197,57 @@ def hides(alias: ast.alias, *, read: OrderedSet[str], filename: str) -> bool:
     )
 
 
-def hiding_aliases(file: str, *, text: str) -> Iterator[ast.alias]:
+def explicit_reexports(module: Module) -> Iterator[ast.alias]:
+    return (
+        alias
+        for alias in aliases(module.body)
+        if alias.asname == alias.name and not alias.name.startswith("_")
+    )
+
+
+def aliases(nodes: Iterable[AST]) -> Iterator[ast.alias]:
+    return (
+        alias
+        for node in nodes
+        if isinstance(node, (Import, ImportFrom))
+        for alias in node.names
+    )
+
+
+def import_matches(
+    matches: Iterable[Match],
+    *,
+    sources: OrderedMapping[PurePosixPath, str],
+    interfaces: OrderedSequence[ModuleName],
+) -> Iterator[Match]:
+    exported = FrozenOrderedSet(
+        (path, alias.lineno, alias.col_offset)
+        for path, text in sources.items()
+        if source(path).module in interfaces
+        for alias in explicit_reexports(parsed(text))
+    )
+    return (
+        match
+        for match in matches
+        if match.rule != "imports-keep-their-names"
+        or (match.path, match.line, match.column) not in exported
+    )
+
+
+class ModuleVisibility(Enum):
+    INTERFACE = auto()
+    INTERNAL = auto()
+
+
+def hiding_aliases(
+    file: str, *, text: str, visibility: ModuleVisibility
+) -> Iterator[ast.alias]:
     module = parsed(text)
+    exported = FrozenOrderedSet(
+        explicit_reexports(module)
+        if visibility is ModuleVisibility.INTERFACE
+        else ()
+    )
     read = FrozenOrderedSet(
         node.id
         for node in walk(module)
@@ -195,10 +256,8 @@ def hiding_aliases(file: str, *, text: str) -> Iterator[ast.alias]:
     _, _, filename = file.rpartition("/")
     return (
         alias
-        for node in walk(module)
-        if isinstance(node, (Import, ImportFrom))
-        for alias in node.names
-        if hides(alias, read=read, filename=filename)
+        for alias in aliases(walk(module))
+        if alias not in exported and hides(alias, read=read, filename=filename)
     )
 
 
@@ -213,7 +272,10 @@ RULES_CORE_CONFIG: Final = f"{CONFIG}/rules-core/sgconfig.yml"
 
 
 def unused_drift(
-    snapshot: Snapshot, *, vulture: VultureConfiguration | None
+    snapshot: Snapshot,
+    *,
+    vulture: VultureConfiguration | None,
+    interfaces: OrderedSet[ModuleName],
 ) -> Iterator[Issue]:
     path = PurePosixPath("pyproject.toml")
     if vulture is not None:
@@ -239,7 +301,13 @@ def unused_drift(
         )
         for file, text in snapshot.project.items()
         if file.endswith((".py", ".pyw"))
-        for alias in hiding_aliases(file, text=text)
+        for alias in hiding_aliases(
+            file,
+            text=text,
+            visibility=ModuleVisibility.INTERFACE
+            if source(PurePosixPath(file)).module in interfaces
+            else ModuleVisibility.INTERNAL,
+        )
     )
 
 
@@ -279,7 +347,11 @@ def pyproject_drift(
             standard.basedpyright or Basedpyright(),
             project=project.basedpyright,
         )
-    yield from unused_drift(snapshot, vulture=project.vulture)
+    yield from unused_drift(
+        snapshot,
+        vulture=project.vulture,
+        interfaces=FrozenOrderedSet(project.interfaces),
+    )
     yield from missing(
         path,
         key="tool.pytest.addopts",
@@ -309,6 +381,89 @@ def pyproject_drift(
             problem="tool.importlinter lacks an exhaustive layers contract",
             fix="add a `layers` contract with `exhaustive = true`",
         )
+
+    yield from shell_contract_drift(
+        path, standard=standard.import_linter, project=project.import_linter
+    )
+
+
+def packaged_contract(
+    contract: ImportContract, *, standard: str, project: str
+) -> ImportContract:
+    def with_root(module: str) -> str:
+        return (
+            project + module.removeprefix(standard)
+            if module.startswith(f"{standard}.")
+            else module
+        )
+
+    def with_module_root(module: ModuleName) -> ModuleName:
+        return module_name(with_root(str(module)))
+
+    def with_arrow(imports: str) -> str:
+        return " -> ".join(map(with_root, imports.split(" -> ")))
+
+    return ImportContract(
+        kind=contract.kind,
+        containers=contract.containers,
+        layer_settings=contract.layer_settings,
+        name=contract.name,
+        options=ImportOptions(
+            indirect=contract.options.indirect,
+            scope=contract.options.scope,
+            alert=contract.options.alert,
+        ),
+        source_modules=FrozenOrderedSet(
+            map(with_module_root, contract.source_modules)
+        ),
+        forbidden_modules=FrozenOrderedSet(
+            map(with_module_root, contract.forbidden_modules)
+        ),
+        modules=FrozenOrderedSet(map(with_module_root, contract.modules)),
+        ignore_imports=FrozenOrderedSet(
+            map(with_arrow, contract.ignore_imports)
+        ),
+    )
+
+
+def uses_shell_profile(
+    standard: ImportLinter, *, project: ImportLinter
+) -> bool:
+    return any(
+        expected.kind == "layers"
+        and bool(expected.layer_settings.layers)
+        and expected.layer_settings == actual.layer_settings
+        and actual.kind == "layers"
+        for expected in standard.contracts
+        for actual in project.contracts
+    )
+
+
+def shell_contract_drift(
+    path: PurePosixPath, *, standard: ImportLinter, project: ImportLinter
+) -> Iterator[Issue]:
+    if standard.root_package is None:
+        return
+    if project.root_package is None:
+        return
+    if not uses_shell_profile(standard, project=project):
+        return
+    yield from (
+        drift(
+            path,
+            key=f"tool.importlinter.contracts:{contract.name}",
+            problem=f"shell contract `{contract.name}` differs from the standard",
+            fix=f"copy the standard contract for {project.root_package}",
+        )
+        for contract in standard.contracts
+        if contract.kind in {"forbidden", "independence"}
+        and packaged_contract(
+            contract,
+            standard=str(standard.root_package),
+            project=str(project.root_package),
+        )
+        not in project.contracts
+    )
 
 
 def python_wanted(snapshot: Snapshot) -> Iterator[Wanted]:

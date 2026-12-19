@@ -35,7 +35,15 @@ NAME: Final = re.compile(r"[a-z][a-z0-9-]*")
 GLOB: Final = re.compile(r"[*?{}\[\]]")
 PIN: Final = re.compile(r"\$([A-Z][A-Z0-9_]*)")
 CHECK_TABLE: Final = "[[check]]"
-TABLES: Final = FrozenOrderedSet(("check", "part", "e2e", "specs", "tools"))
+TABLES: Final = FrozenOrderedSet((
+    "check",
+    "part",
+    "e2e",
+    "specs",
+    "fixtures",
+    "baseline",
+    "tools",
+))
 PART_E2E: Final = (
     f"{CHECKS_TOML}: a part's own {CHECKS_TOML} declares `[[e2e]]`, which"
     " the gate reads only from the root; fix: move the table to the root"

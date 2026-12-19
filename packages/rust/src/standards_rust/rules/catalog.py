@@ -10,6 +10,8 @@ from standards_rust.rules.determinism import (
     NONDETERMINISTIC_INPUT,
     PROFILE_OVERRIDE,
 )
+from standards_rust.rules.serde import BOOL_CODEC
+from standards_rust.rules.serde_labels import WIRE_ENUM
 from standards_rust.rules.sources import RUST_CODE
 from standards_rust.rules.syntax import ASSERT_COMPARISON
 
@@ -48,6 +50,21 @@ RUST_RULES: Final = catalog(
             kind=API,
             statement="A core library's public API takes and returns only data.",
         ),
+        Rule(
+            kind="bool-storage", statement="Retained choices use a named type."
+        ),
+        Rule(
+            kind="discarded-result-error",
+            statement="Report an error before returning a value.",
+        ),
+        Rule(
+            kind="numeric-choice",
+            statement="Data fields retain the named cases of a choice.",
+        ),
+        Rule(
+            kind="core-host-capability",
+            statement="The shell performs host operations.",
+        ),
         Rule(kind=FLAKY, statement="A test passes on its first run."),
         Rule(
             kind=BOX,
@@ -77,6 +94,14 @@ RUST_RULES: Final = catalog(
         Rule(
             kind=NONDETERMINISTIC_INPUT,
             statement="A test draws inputs from strategies, fixed data or controlled clocks.",
+        ),
+        Rule(
+            kind=BOOL_CODEC,
+            statement="A Serde codec carries a choice as named cases.",
+        ),
+        Rule(
+            kind=WIRE_ENUM,
+            statement="A derived wire enum defines the labels accepted by a closed Serde decoder.",
         ),
         RULE_FAMILY,
     ),

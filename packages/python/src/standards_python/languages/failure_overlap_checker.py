@@ -211,7 +211,8 @@ async def overlay_report(
         (mapped(path, repo=overlay.repo, scratch=scratch), path)
         for path in overlay.sources
     )
-    finished = invoked(
+    finished = await to_thread(
+        invoked,
         overlay.context,
         argv=(
             "uvx",

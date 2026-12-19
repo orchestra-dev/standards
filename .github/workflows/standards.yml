@@ -11,7 +11,7 @@ jobs:
   verify:
     name: gate / verdict
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: ${{ github.event_name == 'merge_group' && 45 || 30 }}
     permissions:
       contents: read
       pull-requests: read
@@ -31,24 +31,17 @@ jobs:
           git -c credential.helper='!gh auth git-credential' fetch --no-tags --depth=1 origin \
             refs/notes/librarian-runs:refs/prefetch/librarian-runs
 
-      - name: Prefetch legacy outcome notes
-        if: vars.LIBRARIAN_OUTCOME_RETENTION != 'enabled'
-        continue-on-error: true
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          git -c credential.helper='!gh auth git-credential' fetch --no-tags --depth=1 origin \
-            refs/notes/librarian-outcomes:refs/prefetch/librarian-outcomes
-
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951
         with:
           version-file: pyproject.toml
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
-          node-version-file: packages/typescript/config/tools/package.json
+          node-version-file: packages/typescript/src/standards_typescript/config/tools/package.json
 
       - run: uv python install
+
+      - run: uv sync --frozen -q --all-packages --project checks
 
       - id: outcomes
         name: Resolve pull requests whose outcomes apply
@@ -56,19 +49,34 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: >-
-          uv run --frozen -q --all-packages --project checks python -I
+          uv run --no-sync -q --project checks python -I
           -m checks.runtime.merge_group_outcomes
 
-      - name: Verify the merge group
+      - name: Require resolved merge queue outcomes
+        if: >-
+          github.event_name == 'merge_group' &&
+          vars.LIBRARIAN_OUTCOME_RETENTION == 'enabled' &&
+          !startsWith(steps.outcomes.outputs.scope, 'merge/')
+        run: exit 2
+
+      - name: Install the pinned tools for the merge queue
+        if: github.event_name == 'merge_group'
+        env:
+          GOBIN: ${{ runner.temp }}/standards-tools
+        run: |
+          uv run --no-sync -q --project checks python -I -m checks.runtime.queue_tools
+          echo "$RUNNER_TEMP/standards-tools" >> "$GITHUB_PATH"
+
+      - name: Verify the merge group and run its unproven checks
         if: github.event_name == 'merge_group'
         env:
           GH_TOKEN: ${{ github.token }}
-          LIBRARIAN_OUTCOME_SCOPE: ${{ steps.outcomes.outputs.scope || (vars.LIBRARIAN_OUTCOME_RETENTION == 'enabled' && 'main') || '' }}
-        run: uv run --frozen -q --all-packages --project checks python -I -m checks verify --reuse-proof
+          LIBRARIAN_OUTCOME_SCOPE: ${{ steps.outcomes.outputs.scope }}
+        run: uv run --no-sync -q --project checks python -I -m checks verify --reuse-proof
 
       - name: Verify the main push
         if: github.event_name == 'push'
         env:
           GH_TOKEN: ${{ github.token }}
           LIBRARIAN_OUTCOME_SCOPE: ${{ steps.outcomes.outputs.scope || (vars.LIBRARIAN_OUTCOME_RETENTION == 'enabled' && 'main') || '' }}
-        run: uv run --frozen -q --all-packages --project checks python -I -m checks verify
+        run: uv run --no-sync -q --project checks python -I -m checks verify

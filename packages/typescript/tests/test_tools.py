@@ -17,7 +17,8 @@ lazy from checks.base.sides import Language
 from standards_typescript.languages import typescript
 
 FIXTURE: Final = (
-    STANDARDS / "packages/typescript/config/fixtures/compliant"
+    STANDARDS
+    / "packages/typescript/src/standards_typescript/config/fixtures/compliant"
 ).as_posix()
 
 
@@ -31,7 +32,7 @@ def pins_checked(language: Language) -> Iterator[str]:
 def test_every_declared_tool_names_a_pin() -> None:
     declared = ok(typescript.tools("home", project=FIXTURE))
     assert all(PINS.version(tool.pin) for tool in declared)
-    assert all(tool.version and tool.install for tool in declared)
+    assert all(tool.version and tool.template(PINS) for tool in declared)
 
 
 @final
@@ -85,7 +86,8 @@ def test_the_run_checks_the_pins_of_every_tool() -> None:
 
 def test_the_language_names_the_command_that_installs_each_tool() -> None:
     assert FrozenList(
-        tool.install for tool in ok(typescript.tools("/s", project=FIXTURE))
+        tool.template(PINS)
+        for tool in ok(typescript.tools("/s", project=FIXTURE))
     ) == (
         "nvm install {}, or another way to put Node {} on PATH",
         "npm install -D vitest@{} @vitest/coverage-v8@{}",
@@ -97,18 +99,20 @@ def test_the_language_names_the_command_that_installs_each_tool() -> None:
 
 
 def test_the_language_probes_each_tool_for_its_version() -> None:
-    vitest = "require('./node_modules/vitest/package.json')"
-    effect = "require('./node_modules/effect/package.json')"
-    bridge = "require('./node_modules/@effect/vitest/package.json')"
-    stryker = "require('./node_modules/@stryker-mutator/core/package.json')"
+    probe = (
+        typescript.HOME
+        / typescript.STANDARD
+        / typescript.SHELL
+        / "package-version.ts"
+    ).as_posix()
     assert FrozenList(
         tool.version for tool in ok(typescript.tools("/s", project=FIXTURE))
     ) == (
         ("node", "--version"),
-        ("node", "-p", f"{vitest}.version"),
-        ("node", "-p", f"{effect}.version"),
-        ("node", "-p", f"{bridge}.version"),
-        ("node", "-p", f"{stryker}.version"),
+        ("node", probe, "vitest"),
+        ("node", probe, "effect"),
+        ("node", probe, "@effect/vitest"),
+        ("node", probe, "@stryker-mutator/core"),
         ("scc", "--version"),
     )
 

@@ -82,6 +82,29 @@ valid:
         found = parse(rows, path, strict=True, empty=False, encoding="utf-8")
         if found is not None and found.startswith("x"):
             print(found)
+  - |
+    def written(rows):
+        if (found := parse(rows)) is not None:
+            print(found)
+  - |
+    def written(rows):
+        if (found := parse(rows)) is None:
+            return None
+        return found
+  - |
+    def written(rows, path):
+        if path and (found := parse(rows)) is not None:
+            print(found)
+  - |
+    def present():
+        if (value := 0) is not None:
+            return value
+        if (value := "") is None:
+            return False
+        if (value := {}) is not None and "name" in value:
+            return value
+        if (value := False) is not None:
+            return value
 invalid:
   - |
     def written(rows):
@@ -101,17 +124,4 @@ invalid:
         if found:
             print(path)
         elif found.total:
-            print(found)
-  - |
-    def written(rows):
-        if (found := parse(rows)) is not None:
-            print(found)
-  - |
-    def written(rows):
-        if (found := parse(rows)) is None:
-            return None
-        return found
-  - |
-    def written(rows, path):
-        if path and (found := parse(rows)) is not None:
             print(found)

@@ -39,6 +39,7 @@ from tests.behaviours import (
 )
 from tests.cases import laid
 from tests.judges import JUDGES, judged
+from tests.web_fixtures import web_fixture
 
 CASING: Final = PurePosixPath("packages/core/src/casing.ts")
 NAMED_HELPER: Final = "packages/core/test/named.ts"
@@ -478,7 +479,11 @@ def test_a_node_import_fails_lint_in_source_config_and_test_files() -> None:
     found = outcome("node-imports")
     lines = "\n".join(found.lines)
     assert not passes(found)
-    assert lines.count("import(no-nodejs-modules)") == len(NODE_IMPORTS)
+    assert lines.count(
+        web_fixture(
+            "test_rule_behaviour/a-node-import-fails-lint-in-source-config-and-test-files.ts"
+        )
+    ) == len(NODE_IMPORTS)
     for path in NODE_IMPORTS:
         assert path in lines, path
 
@@ -487,7 +492,12 @@ def test_a_core_purity_exception_cannot_allow_a_node_import() -> None:
     found = outcome("purity-not-node")
     lines = "\n".join(found.lines)
     assert not passes(found)
-    assert "import(no-nodejs-modules)" in lines
+    assert (
+        web_fixture(
+            "test_rule_behaviour/a-node-import-fails-lint-in-source-config-and-test-files.ts"
+        )
+        in lines
+    )
     assert READ in lines
 
 

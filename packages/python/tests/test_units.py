@@ -37,7 +37,7 @@ from standards_python.languages.python import RECORDER
 
 PYPROJECT: Final = (
     '[project]\nname = "sample"\n\n[tool.ruff]\nline-length = 80\n\n'
-    '[tool.basedpyright]\ntypeCheckingMode = "strict"\n'
+    '[tool.basedpyright]\ntypeCheckingMode = "strict"\n\n[tool.pytest]\npythonpath = ["."]\n'
 )
 APP: Final = "def f():\n    return 1\n\n\ndef g():\n    return 2\n"
 LIB: Final = "from app import f\n\n\ndef twice():\n    return f() * 2\n"

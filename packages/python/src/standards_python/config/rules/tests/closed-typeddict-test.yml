@@ -3,19 +3,36 @@ valid:
   - |
     from typing import TypedDict
 
+
     class RowPayload(TypedDict, closed=True):
         amount: int
   - |
     from typing import TypedDict
+
 
     class RowPayload(TypedDict, extra_items=int):
         amount: int
   - |
     class RowPayload(BasePayload):
         amount: int
+  - |
+    from typing import NotRequired, TypedDict
+
+    class PytestOptions(TypedDict, total=False, closed=True):
+        addopts: str
+
+    class PytestTool(TypedDict, closed=True):
+        addopts: NotRequired[str]
+        ini_options: str
+  - |
+    from options import PytestOptions
+
+    class PytestTool(PytestOptions):
+        ini_options: str
 invalid:
   - |
     from typing import TypedDict
+
 
     class RowPayload(TypedDict):
         amount: int
@@ -24,3 +41,12 @@ invalid:
 
     class RowPayload(typing.TypedDict, total=False):
         amount: int
+  - |
+    from typing import TypedDict
+
+
+    class PytestOptions(TypedDict, total=False):
+        addopts: str
+
+    class PytestTool(PytestOptions):
+        ini_options: str

@@ -21,6 +21,9 @@ typescript = "standards_typescript.languages.typescript:LANGUAGE"
 requires = ["uv_build>=0.13,<0.14"]
 build-backend = "uv_build"
 
+[tool.uv.build-backend]
+source-exclude = ["**/node_modules", "**/.stryker-tmp", "**/reports"]
+
 [dependency-groups]
 dev = [
     "ruff", "basedpyright", "vulture", "import-linter",
@@ -31,6 +34,9 @@ dev = [
 
 [tool.uv]
 required-version = ">=0.13"
+
+[tool.standards]
+test_tools = ["UV", "NODE", "SCC"]
 
 [tool.importlinter]
 root_packages = ["standards_typescript", "checks"]
@@ -53,7 +59,7 @@ name = "the rules import no other language's rules"
 type = "forbidden"
 source_modules = ["standards_typescript.rules"]
 forbidden_modules = ["checks.rules.docs"]
-allow_indirect_imports = "True"
+allow_indirect_imports = true
 
 [tool.pytest]
 strict = true

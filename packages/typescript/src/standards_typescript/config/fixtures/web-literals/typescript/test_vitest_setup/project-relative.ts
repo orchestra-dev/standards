@@ -1,0 +1,1 @@
+import { defineConfig as configure } from "vitest/config"; export default configure(() => { return { test: { setupFiles: [new URL("tests/recording.ts", import.meta.url).href] } }; });

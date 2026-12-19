@@ -1,0 +1,1 @@
+import { defineConfig } from "other"; export default defineConfig({ test: { setupFiles: "tests/recording.ts" } });
