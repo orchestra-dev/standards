@@ -200,11 +200,9 @@ def manifest(folder: PurePosixPath) -> PurePosixPath:
     return folder / MANIFEST_PATH
 
 
-def manifests(files: Iterable[PurePosixPath]) -> FrozenList[PurePosixPath]:
-    return FrozenList(
-        FrozenOrderedSet(
-            manifest(folder) for file in files for folder in file.parents
-        ),
+def manifests(files: Iterable[PurePosixPath]) -> OrderedSet[PurePosixPath]:
+    return FrozenOrderedSet(
+        manifest(folder) for file in files for folder in file.parents
     )
 
 

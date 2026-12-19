@@ -1604,7 +1604,7 @@ def score_mutants(
     trial: MutationTrial | None = None,
 ) -> Verdict:
     context = tree.context
-    modules = FrozenList(FrozenOrderedSet(each.path for each in definitions))
+    modules = FrozenOrderedSet(each.path for each in definitions)
     match module_metadata(context.logs, modules=modules):
         case Ok(found):
             metadata = reused(found, work=work)
@@ -1766,7 +1766,7 @@ def scanned(
             context,
             report=report,
             files=chosen,
-            owned=FrozenList(FrozenOrderedSet(map(package_of, files))),
+            owned=FrozenOrderedSet(map(package_of, files)),
             policy=banned.RuleScope(
                 unchecked=FrozenList(
                     FrozenOrderedSet(files) - FrozenOrderedSet(chosen)

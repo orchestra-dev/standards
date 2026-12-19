@@ -76,7 +76,7 @@ def test_layers_read_the_manifest_of_every_folder_above_a_file() -> None:
             ),
         )
     )
-    assert layering.manifests(files) == expected
+    assert FrozenList(layering.manifests(files)) == expected
 
 
 def test_each_file_takes_the_layer_of_its_nearest_package() -> None:

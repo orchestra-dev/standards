@@ -778,12 +778,15 @@ def command_inputs(
         )
         for path in paths
     )
-    return next(
-        (each for each in selected if isinstance(each, Unnamed)),
-        Union(
-            parts=FrozenList(
-                each for each in selected if not isinstance(each, Unnamed)
-            )
+    if (
+        missing := next(
+            (each for each in selected if isinstance(each, Unnamed)), None
+        )
+    ) is not None:
+        return missing
+    return Union(
+        parts=FrozenList(
+            each for each in selected if not isinstance(each, Unnamed)
         ),
     )
 

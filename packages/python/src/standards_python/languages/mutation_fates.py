@@ -300,7 +300,7 @@ def mutation_work(
     execution: str = "",
 ) -> Steps[MutationWork, Malformed | MutationDecodeFailure]:
     selected = FrozenList(definitions)
-    modules = FrozenList(FrozenOrderedSet(each.path for each in selected))
+    modules = FrozenOrderedSet(each.path for each in selected)
     changes = yield from module_changes(project, modules=modules)
     metadata = yield from module_metadata(project, modules=modules)
     _ = yield from collected(metadata.values()).failing_as(decode_failed)

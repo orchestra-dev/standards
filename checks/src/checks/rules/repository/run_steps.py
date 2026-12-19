@@ -8,7 +8,7 @@ lazy from collections.abc import Iterable, Iterator
 
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.record import record
-lazy from std.collections import OrderedSequence
+lazy from std.collections import OrderedSequence, OrderedSet
 
 from checks.base.schema import Schema
 
@@ -208,15 +208,15 @@ def script_faults(script: str) -> FrozenList[str]:
     ))
 
 
-def faults(step: Located) -> FrozenList[str]:
+def faults(step: Located) -> OrderedSet[str]:
     shell = step.shell
     wrong = (f"`shell: {shell}`",) if shell not in {None, SHELL} else ()
     found = script_faults(step.run) if step.run else ()
-    return FrozenList(FrozenOrderedSet((*wrong, *found)))
+    return FrozenOrderedSet((*wrong, *found))
 
 
 def reported(
-    path: PurePosixPath, *, step: Located, found: OrderedSequence[str]
+    path: PurePosixPath, *, step: Located, found: Iterable[str]
 ) -> str:
     return (
         f"{path}: {step.place} uses {', '.join(found)} [{RULE}]; {FIX}, or,"

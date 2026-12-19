@@ -63,7 +63,7 @@ def inputs(markdown: str = "", svg: str = "<svg/>") -> OrderedMapping[str, str]:
 
 
 def test_project_glossary_and_scoped_docs_are_inputs() -> None:
-    assert documents(scope_of((), prefix=COMMAND)) == ()
+    assert not documents(scope_of((), prefix=COMMAND))
     assert FrozenList(map(str, documents(scope_of(FILES, prefix=COMMAND)))) == (
         "GLOSSARY.md",
         "docs/guide.md",

@@ -8,7 +8,7 @@ lazy from collections.abc import Iterable, Iterator
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.record import stateful
 from std.result import Ok
-lazy from std.collections import OrderedMapping
+lazy from std.collections import OrderedMapping, OrderedSet
 
 from checks.base import ast_grep, values
 from checks.base.catalog import validate
@@ -50,14 +50,12 @@ def project_paths(
     configuration: Configuration,
     *,
     files: Iterable[PurePosixPath],
-) -> FrozenList[PurePosixPath]:
-    return FrozenList(
-        FrozenOrderedSet((
-            EXCEPTIONS,
-            *map(PurePosixPath, configuration.project),
-            *(file for file in files if is_source(configuration, file=file)),
-        )),
-    )
+) -> OrderedSet[PurePosixPath]:
+    return FrozenOrderedSet((
+        EXCEPTIONS,
+        *map(PurePosixPath, configuration.project),
+        *(file for file in files if is_source(configuration, file=file)),
+    ))
 
 
 @final
