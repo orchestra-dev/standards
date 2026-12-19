@@ -85,7 +85,10 @@ def proof_at(
     number: int,
     inputs: OrderedSequence[Input],
     mode: ProofMode,
+    strict: bool = False,
 ) -> Proof | None:
+    if strict:
+        return candidate(shell, number=number, inputs=inputs, mode=mode)
     found = catching(GitError, KeyError, OSError, ValueError)(candidate)(
         shell, number=number, inputs=inputs, mode=mode
     )
@@ -170,12 +173,14 @@ def reused(proof: Proof) -> bool:
     ):
         case [tip]:
             found = proof.remote.repository.get(tip)
-            return (
-                found is not None
-                and found.peel(Commit).message == proof.message
-            )
-        case _:
+            if found is None:
+                raise KeyError(str(tip))
+            return found.peel(Commit).message == proof.message
+        case []:
             return False
+        case _:
+            message = "queue proof refs changed during the read"
+            raise OSError(message)
 
 
 def exact_sources(proof: Proof, *, shell: Shell) -> bool:

@@ -49,6 +49,7 @@ class Selection:
     mode: Mode = "run"
     checks: FrozenList[str] | None = None
     stage: Stage = "all"
+    queue: bool = False
 
 
 @final
@@ -177,7 +178,11 @@ def action(selection: Selection, *, standing: Standing | None) -> Action:
         return "recorded"
     if standing is not None and standing.failed is not None:
         return "recalled"
-    return "unproven" if selection.mode == "verify" else "run"
+    if selection.mode == "verify" and not (
+        selection.queue and standing is not None
+    ):
+        return "unproven"
+    return "run"
 
 
 def scoped_units(

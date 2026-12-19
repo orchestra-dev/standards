@@ -29,6 +29,7 @@ from librarian.core.keys import (
 )
 from librarian.core.packages import DuplicatePackage
 from librarian.core.tree import InvalidPath
+from librarian.shell.infrastructure.notes import Outcomes
 from std.collections import (
     FrozenList,
     FrozenOrderedDict,
@@ -794,6 +795,13 @@ def remembered(
         ),
         keys=fresh.keys,
         commit=resolved(top(repo), revision="HEAD") or "",
+        local=(
+            Outcomes(
+                repository=repo, local="refs/worktree/standards/queue-outcomes"
+            )
+            if session.run.selection.queue
+            else None
+        ),
     )
     return replace(
         refreshed_state, written=FrozenList((*refreshed_state.written, *kept))
@@ -1017,6 +1025,8 @@ def check_standings(state: State, *, check: Check) -> Iterator[Standing] | None:
 
 
 def checked(state: State, check: Check, *, session: Session) -> State:
+    if session.run.selection.queue and state.errors:
+        return state
     project = state.project
     checking = checking_of(check, session=session, language=project.language)
     current = rekeyed(session, state=state, checking=checking)
@@ -1246,6 +1256,8 @@ def command_checked(
     *,
     session: Session,
 ) -> State:
+    if session.run.selection.queue and state.errors:
+        return state
     project = state.project
     checking = command_checking(
         check,
@@ -1575,7 +1587,13 @@ def plan_keys(
 def run(started: Run, *, host: Host, unfetched: Failure | None = None) -> int:
     found = prepared(started, host=host)
     session, project = found.session, found.project
-    errors = unread(unfetched, run=started)
+    unread_errors = unread(unfetched, run=started)
+    snapshot = project.context.snapshot
+    errors = (
+        unread_errors + FrozenList((snapshot.error.message,))
+        if started.selection.queue and isinstance(snapshot, Err)
+        else unread_errors
+    )
     if found.input_error is not None:
         _ = host.tell(f"{found.input_error}\n")
         return finished(
@@ -1588,6 +1606,6 @@ def run(started: Run, *, host: Host, unfetched: Failure | None = None) -> int:
             ),
         )
     state = initial(session, project=project, errors=errors)
-    if started.selection.mode != "verify":
+    if started.selection.mode != "verify" or started.selection.queue:
         return finished(session, state=carried(session, state=state))
     return verified(session, state=state)
