@@ -70,7 +70,7 @@ lazy from checks.plan.declaration import Context
 lazy from std.collections import OrderedMapping, OrderedSet
 
 import standards_rust.rules.cargo
-from standards_rust.languages import profiles
+from standards_rust.languages import profiles, resolved_rules
 from standards_rust.languages.manifests import described
 from standards_rust.languages.payloads import (
     DECODERS,
@@ -96,6 +96,7 @@ from standards_rust.rules import (
     determinism,
     evidence,
     layering,
+    resolved,
     scip,
     syntax,
     unused_public,
@@ -1335,10 +1336,11 @@ def rule_scans(context: Context) -> FrozenList[Scan] | Verdict:
             ))
 
 
-def keyed_rules(check: Check, *, standards: Path) -> Check:
+def keyed_rules(check: Check, *, context: Context) -> Check:
     if check.name != "rules":
         return check
-    return replace(
+    standards = context.standards
+    keyed = replace(
         check,
         shipped=check.shipped
         + FrozenList(
@@ -1354,6 +1356,8 @@ def keyed_rules(check: Check, *, standards: Path) -> Check:
             )
         ),
     )
+
+    return resolved_rules.with_analysis(keyed, context=context, scans=rule_scans)
 
 
 def cargo_configs(context: Context) -> Iterator[str]:
@@ -1380,7 +1384,7 @@ def checks(context: Context) -> FrozenList[Check]:
     configured_cargo = FrozenList(cargo_configs(context))
     declared = (
         *(
-            keyed_rules(check, standards=context.standards)
+            keyed_rules(check, context=context)
             for check in repository_checks(
                 context,
                 policy=partial(
@@ -1486,6 +1490,7 @@ def checks(context: Context) -> FrozenList[Check]:
     cargo_checks = FrozenOrderedSet((
         "format",
         "lint",
+        "rules",
         *RULES,
         "test",
         "doctest",
@@ -1524,6 +1529,7 @@ GUIDED: Final = FrozenOrderedDict.of({
     **api.GUIDANCE,
     **core_crates.GUIDANCE,
     **syntax.GUIDANCE,
+    **resolved.GUIDANCE,
     **determinism.GUIDANCE,
     **unused_public.GUIDANCE,
     **evidence.GUIDANCE,

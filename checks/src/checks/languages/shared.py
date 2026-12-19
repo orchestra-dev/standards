@@ -1240,12 +1240,22 @@ def scan_failed(context: Context, *, error: Verdict | Malformed) -> Verdict:
             return undecoded(context, check=RULES, error=error)
 
 
+NO_RULES: Final = FrozenOrderedSet[str]()
+
+
+type MatchAdjustment = Callable[
+    [OrderedSequence[ast_grep.Match]], OrderedSequence[ast_grep.Match]
+]
+
+
 def scanned(
     context: Context,
     *,
     scans: Scans,
     selected: OrderedSequence[str],
     allowed: Callable[[ast_grep.Match], bool] | None = None,
+    adjust: MatchAdjustment | None = None,
+    additional_rules: FrozenOrderedSet[str] = NO_RULES,
 ) -> Verdict:
     match end_to_end_at(context):
         case Err(error):
@@ -1264,7 +1274,7 @@ def scanned(
     def scan_outcome() -> Steps[Outcome, Malformed]:
         exceptions = yield from exceptions_at(context.project)
         outcome = yield from rules_outcome(
-            judged,
+            replace(judged, rules=judged.rules | additional_rules),
             exceptions=exceptions,
             records=known(
                 DECODERS,
@@ -1272,6 +1282,7 @@ def scanned(
             ),
             suites=suites.suites,
             allowed=allowed,
+            adjust=adjust,
         )
         return outcome
 
@@ -1286,6 +1297,7 @@ def rules_outcome(
     records: Records,
     suites: OrderedSequence[EndToEndSuite],
     allowed: Callable[[ast_grep.Match], bool] | None = None,
+    adjust: MatchAdjustment | None = None,
 ) -> Steps[Outcome, Malformed]:
     matched = yield from ast_grep.named(
         scanned.report,
@@ -1300,7 +1312,9 @@ def rules_outcome(
                 match for match in matched if not allowed(match)
             )
     return ast_grep.judged(
-        started(matches, suites=suites),
+        started(
+            adjust(matches) if adjust is not None else matches, suites=suites
+        ),
         scanned=scanned,
         exceptions=exceptions,
     )
