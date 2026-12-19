@@ -1,6 +1,8 @@
+from asyncio import to_thread
 from functools import partial
+from os import listdir
 from pathlib import Path
-from typing import Final, NotRequired, TypedDict
+from typing import Final, NotRequired, TypedDict, assert_never
 lazy from collections.abc import Iterator
 
 from checks.plan.units import PartScope, ProjectedPart
@@ -9,10 +11,19 @@ from checks.runtime.process import invoked
 from librarian.core.keys import Key
 from std.codec import as_type, json
 from std.collections import FrozenList, FrozenOrderedSet, OrderedSequence
-from std.result import Ok
+from std.effect import catching
+from std.files import FileKind, file_kind
+from std.result import Err, Ok
+from std.runtime import run
 lazy from checks.plan.declaration import Context
 
-from standards_rust.languages.resolved import NIGHTLY, cargo_command, rustup
+from standards_rust.languages.resolved import (
+    NIGHTLY,
+    canonical,
+    cargo_command,
+    is_file,
+    rustup,
+)
 
 
 class Dependency(TypedDict, extra_items=json.Value):
@@ -56,7 +67,7 @@ def environment(context: Context) -> Iterator[Input]:
 def config_folder(folder: Path) -> Iterator[Path]:
     for name in ("config", "config.toml"):
         path = folder / name
-        if path.is_file():
+        if is_file(path):
             yield path
             return
 
@@ -99,7 +110,7 @@ def external_dependencies(context: Context) -> Iterator[Path]:
     if initial is None:
         return
     locked = initial.get("workspace_root") / "Cargo.lock"
-    if locked.is_file():
+    if is_file(locked):
         yield locked
         resolved = metadata(
             context,
@@ -119,22 +130,53 @@ def external_dependencies(context: Context) -> Iterator[Path]:
     )
 
 
+@catching(OSError)
+async def directory_entries(folder: Path) -> OrderedSequence[Path]:
+    names = await to_thread(listdir, folder)
+    return FrozenList(
+        folder / name for name in sorted(names) if name not in FOLDERS
+    )
+
+
 def package_files(folder: Path) -> Iterator[Path]:
-    for item in sorted(folder.iterdir()):
-        if item.name in FOLDERS or item.is_symlink():
+    match found := run(directory_entries(folder), core_limit=1):
+        case Err(error):
+            raise error
+        case Ok(entries):
+            pass
+        case _:
+            assert_never(found)
+    for item in entries:
+        if item.is_symlink():
             continue
-        if item.is_dir():
-            yield from package_files(item)
-        elif item.is_file():
-            yield item
+        match run(file_kind(item), core_limit=1):
+            case Ok(FileKind.DIRECTORY):
+                yield from package_files(item)
+            case Ok(FileKind.REGULAR):
+                yield item
+            case _:
+                pass
+
+
+def outside(path: Path, *, root: Path) -> bool:
+    match found := run(canonical(path), core_limit=1):
+        case Ok(absolute):
+            return not absolute.is_relative_to(root)
+        case Err(error):
+            raise error
+        case _:
+            assert_never(found)
 
 
 def external_files(context: Context, *, root: Path) -> Iterator[Path]:
     for path in FrozenOrderedSet(external_dependencies(context)):
-        if path.is_file():
-            yield path
-        elif path.is_dir() and not path.resolve().is_relative_to(root):
-            yield from package_files(path)
+        match run(file_kind(path), core_limit=1):
+            case Ok(FileKind.REGULAR):
+                yield path
+            case Ok(FileKind.DIRECTORY) if outside(path, root=root):
+                yield from package_files(path)
+            case _:
+                pass
 
 
 def relevant_files(context: Context, *, root: Path) -> Iterator[Path]:
@@ -159,7 +201,7 @@ def compiler_inputs(context: Context) -> Iterator[Input]:
 def digest(context: Context) -> Key | None:
     match context.snapshot:
         case Ok(taken):
-            root = taken.root.resolve()
+            root = taken.root
             return Key(
                 input_digest(
                     FrozenList((

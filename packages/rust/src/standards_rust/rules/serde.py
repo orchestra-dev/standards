@@ -1,5 +1,5 @@
 from typing import Final
-lazy from collections.abc import Iterator
+lazy from collections.abc import Iterable, Iterator
 
 from checks.base.exceptions import Issue, RuleId
 from checks.base.guidance import Guided, Topic
@@ -142,7 +142,7 @@ def sends_named_bool(
     *,
     call: SyntaxNode,
     names: OrderedMapping[str, str],
-    reading: bool,
+    traits: Iterable[str],
 ) -> bool:
     name = path_of(value)
     if not name or names.get(name, name):
@@ -162,7 +162,6 @@ def sends_named_bool(
     if declaration.type == "type_item":
         aliased = declaration.child_by_field_name("type")
         return aliased is not None and carries_bool(aliased)
-    traits = DESERIALIZE if reading else SERIALIZE
     return (
         declaration.type == "struct_item"
         and transparent_bool(declaration)
@@ -228,7 +227,12 @@ def bool_codec_value(
         and argument_is(call, parameter=parameter, index=int(not reading))
         and (
             carries_bool(value)
-            or sends_named_bool(value, call=call, names=names, reading=reading)
+            or sends_named_bool(
+                value,
+                call=call,
+                names=names,
+                traits=DESERIALIZE if reading else SERIALIZE,
+            )
         )
     )
 
@@ -249,7 +253,7 @@ def serializes_surrogate(
         ):
             constructor = function(receiver)
             return constructor is not None and sends_named_bool(
-                constructor, call=call, names=names, reading=False
+                constructor, call=call, names=names, traits=SERIALIZE
             )
         case _:
             return False
@@ -280,8 +284,11 @@ def bool_converters(
 
 def conversion_input(node: SyntaxNode) -> str:
     if node.type in {"parenthesized_expression", "unary_expression"}:
-        inner = children(node)
-        return conversion_input(inner[0]) if len(inner) == 1 else ""
+        match children(node):
+            case (inner,):
+                return conversion_input(inner)
+            case _:
+                return ""
     return node_text(node) if node.type == "identifier" else ""
 
 

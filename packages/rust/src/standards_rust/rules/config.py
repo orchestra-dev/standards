@@ -258,16 +258,14 @@ OPTION_MATCH_ADVICE: Final = ("option_if_let_else", "map_unwrap_or")
 def match_advice(
     project: CargoLints, *, standard: CargoLints
 ) -> Result[FrozenList[str], Malformed]:
-    conflicting = FrozenList(
+    if conflicting := FrozenList(
         name
         for name in OPTION_MATCH_ADVICE
         if any(
-            (setting := policy.clippy.get(name)) is not None
-            and setting.level != "allow"
+            (setting := policy.clippy.get(name)) and setting.level != "allow"
             for policy in (project, standard)
         )
-    )
-    if conflicting:
+    ):
         named = ", ".join(f"clippy::{name}" for name in conflicting)
         change = ", ".join(f'{name} = "allow"' for name in conflicting)
         return Err(

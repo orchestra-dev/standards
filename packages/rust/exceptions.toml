@@ -7,8 +7,6 @@ names = [
     "standards_rust.languages.manifests.members",
     "standards_rust.languages.profiles.text_of",
     "standards_rust.languages.rust.cargo_configs",
-    "standards_rust.languages.rust.configured",
-    "standards_rust.languages.rust.cored",
     "standards_rust.languages.rust.documented",
     "standards_rust.languages.rust.existing",
     "standards_rust.languages.rust.indexed",

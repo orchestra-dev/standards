@@ -1,10 +1,12 @@
+import os
 from dataclasses import replace
+from enum import Enum
 from functools import partial
 from importlib import resources
-from os import fdopen
-from os import name as platform
+from os import fdopen, fsencode
 from pathlib import Path, PurePosixPath
 from secrets import randbits
+from sys import platform
 from tempfile import mkdtemp, mkstemp
 from typing import Final, NotRequired, Protocol, TypedDict, final
 lazy from collections.abc import Iterable, Iterator
@@ -200,11 +202,9 @@ lazy from standards_rust.rules.cargo import (
     CargoMetadata,
     CompilerMessage,
 )
-lazy from standards_rust.rules.cargo import (
-    Package as CargoMember,
-)
 lazy from standards_rust.rules.layering import Layers
 
+SCCACHE_SOCKET_PARENT: Final = Path("/") / "tmp"
 HOME: Final = Path(str(resources.files("standards_rust")))
 CONFIG: Final = HOME / drift.CONFIG
 CARGO_FRAGMENT: Final = (HOME / drift.CARGO_FRAGMENT).as_posix()
@@ -350,9 +350,16 @@ def environment(
         is None
     ):
         return FrozenOrderedDict(extra.items())
-    scratch = sccache_scratch(context)
     socket = current.get("SCCACHE_SERVER_UDS")
-    if socket and platform != "nt":
+    max_socket_path_bytes = 107 if platform == "linux" else 103
+    if (
+        socket
+        and os.name != "nt"
+        and len(fsencode(socket)) > max_socket_path_bytes
+    ):
+        return FrozenOrderedDict(extra.items())
+    scratch = sccache_scratch(context)
+    if socket and os.name != "nt":
         lock = cache_root(current) / "sccache" / sha256(socket.encode())
         with granted(lock, size=1):
             if not sccache_running(context, scratch=scratch):
@@ -369,11 +376,13 @@ def environment(
 
 
 def sccache_scratch(context: Context) -> FrozenOrderedDict[str, str]:
+    if os.name != "nt":
+        return FrozenOrderedDict.of({
+            "TMPDIR": SCCACHE_SOCKET_PARENT.as_posix()
+        })
     folder = cache_root(context.environment).absolute() / "sccache" / "tmp"
     folder.mkdir(parents=True, exist_ok=True)
-    if platform == "nt":
-        return FrozenOrderedDict.of({"TEMP": str(folder), "TMP": str(folder)})
-    return FrozenOrderedDict.of({"TMPDIR": str(folder)})
+    return FrozenOrderedDict.of({"TEMP": str(folder), "TMP": str(folder)})
 
 
 def sccache_running(
@@ -580,7 +589,7 @@ CLIPPY_UNRUN: Final = Reason(text="Clippy could not verify this crate")
 def lint_unrun(
     context: Context,
     *,
-    packages: OrderedSequence[CargoMember],
+    packages: OrderedSequence[standards_rust.rules.cargo.Package],
     verified: OrderedSet[str],
     findings: OrderedSequence[Finding],
 ) -> Iterator[tuple[str, Reason]]:
@@ -697,31 +706,30 @@ def clippy_metadata(context: Context) -> Steps[CargoMetadata | None, Malformed]:
     if described.status == NOT_STARTED:
         return None
     if described.status:
-        return (
-            yield from Err(
-                Malformed(
-                    message=described.stderr.decode(errors="replace").strip()
-                    or f"cargo metadata exited with status {described.status}"
-                )
+        unavailable = yield from Err(
+            Malformed(
+                message=described.stderr.decode(errors="replace").strip()
+                or f"cargo metadata exited with status {described.status}"
             )
         )
+        return unavailable
     metadata = yield from read_clippy_workspace(
         described.stdout.decode(errors="replace")
     )
     return metadata_from(
         MetadataPayload(
-            workspace_root=metadata["workspace_root"],
+            workspace_root=metadata.get("workspace_root"),
             packages=FrozenList(
                 PackagePayload(
-                    name=member["name"],
-                    manifest_path=PurePosixPath(member["manifest_path"]),
+                    name=member.get("name"),
+                    manifest_path=PurePosixPath(member.get("manifest_path")),
                     dependencies=FrozenList(
                         CargoDependency(path=PurePosixPath(path))
-                        for dependency in member["dependencies"]
+                        for dependency in member.get("dependencies")
                         if (path := dependency.get("path")) is not None
                     ),
                 )
-                for member in metadata["packages"]
+                for member in metadata.get("packages")
             ),
         )
     )
@@ -764,7 +772,7 @@ def clippy_batches(
     context: Context,
     *,
     scope: ClippyScope,
-    packages: OrderedSequence[CargoMember],
+    packages: OrderedSequence[standards_rust.rules.cargo.Package],
 ) -> Steps[FrozenList[ClippyBatch], Malformed]:
     if not packages:
         default = yield from clippy_invocation(
@@ -772,7 +780,7 @@ def clippy_batches(
         )
         return FrozenList((ClippyBatch(invocation=default),))
     invocations = yield from collected(
-        clippy_invocation(context, scope=scope, member=package.path)
+        named_invocation(context, scope=scope, package=package)
         for package in packages
     )
     return FrozenList(
@@ -781,12 +789,23 @@ def clippy_batches(
             packages=FrozenList(name for name, _ in members),
         )
         for invocation, members in grouped(
-            zip(
-                (package.name for package in packages), invocations, strict=True
-            ),
+            invocations,
             by=batch_invocation,
         ).items()
     )
+
+
+@do
+def named_invocation(
+    context: Context,
+    *,
+    scope: ClippyScope,
+    package: standards_rust.rules.cargo.Package,
+) -> Steps[tuple[str, ClippyInvocation], Malformed]:
+    invocation = yield from clippy_invocation(
+        context, scope=scope, member=package.path
+    )
+    return package.name, invocation
 
 
 def batch_invocation(pair: tuple[str, ClippyInvocation]) -> ClippyInvocation:
@@ -829,27 +848,32 @@ def clippy_reports(
     batches: OrderedSequence[ClippyBatch],
 ) -> Steps[FrozenList[ClippyReport], Malformed]:
     env = environment(context)
-    return (
-        yield from collected(
-            run_clippy(
-                context,
-                scope=scope,
-                batch=batch,
-                report=ClippyOutput(
-                    json=context.logs
-                    / (
-                        f"{scope.value}.{number}.jsonl"
-                        if number
-                        else f"{scope.value}.jsonl"
-                    ),
-                    env=env,
-                    workspace_run=len(batches) == 1
-                    and scope is ClippyScope.LINT,
+    reports = yield from collected(
+        run_clippy(
+            context,
+            scope=scope,
+            batch=batch,
+            report=ClippyOutput(
+                json=context.logs
+                / (
+                    f"{scope.value}.{number}.jsonl"
+                    if number
+                    else f"{scope.value}.jsonl"
                 ),
-            )
-            for number, batch in enumerate(batches)
+                env=env,
+                selection=ClippySelection.WORKSPACE
+                if len(batches) == 1 and scope is ClippyScope.LINT
+                else ClippySelection.PACKAGES,
+            ),
         )
+        for number, batch in enumerate(batches)
     )
+    return reports
+
+
+class ClippySelection(Enum):
+    WORKSPACE = "workspace"
+    PACKAGES = "packages"
 
 
 @final
@@ -857,7 +881,7 @@ def clippy_reports(
 class ClippyOutput:
     json: Path
     env: FrozenOrderedDict[str, str]
-    workspace_run: bool
+    selection: ClippySelection
 
 
 @do
@@ -870,7 +894,7 @@ def run_clippy(
 ) -> Steps[ClippyReport, Malformed]:
     packages = (
         ("--workspace",)
-        if report.workspace_run
+        if report.selection is ClippySelection.WORKSPACE
         else FrozenList(
             word for name in batch.packages for word in ("-p", name)
         )
@@ -923,7 +947,7 @@ def clippy_reached(
     *,
     scope: ClippyScope,
     metadata: CargoMetadata,
-    findings: FrozenList[Finding] = NO_FINDINGS,
+    findings: OrderedSequence[Finding] = NO_FINDINGS,
 ) -> Steps[OrderedSequence[str], Malformed]:
     packages = workspace(metadata)
     built = built_packages(
@@ -940,7 +964,7 @@ def clippy_reached(
         evidence=Evidence(
             built=report.text,
             records=cargo_known(report.text),
-            findings=findings,
+            findings=FrozenList(findings),
         ),
     )
     return (
@@ -1041,10 +1065,8 @@ def cored_outcome(
     )
     if any(report.status == NOT_STARTED for report in reports):
         return NO_CARGO
-    log = log_of(context, name="core")
     stopped = next((report.status for report in reports if report.status), 0)
-    untargeted = targeted(log, status=stopped)
-    if untargeted is not None:
+    if untargeted := targeted(log_of(context, name="core"), status=stopped):
         return untargeted
     completed = RunCompletion.INCOMPLETE if stopped else RunCompletion.COMPLETE
     diagnostics = "\n".join(report.text for report in reports)
@@ -1059,18 +1081,14 @@ def cored_outcome(
             completed=completed,
         ),
     )
-    if isinstance(checked.status, Failed) and checked.status.reason is not None:
-        return checked
-    reached = yield from collected(
-        clippy_reached(
-            report,
-            scope=ClippyScope.CORE,
-            metadata=metadata,
-            findings=checked.findings,
-        )
-        for report in reports
+    match checked.status:
+        case Failed(reason=Reason()):
+            return checked
+        case _:
+            pass
+    verified = yield from core_reached(
+        reports, metadata=metadata, findings=checked.findings
     )
-    verified = FrozenOrderedSet(name for group in reached for name in group)
     unrun = FrozenOrderedDict(
         lint_unrun(
             context,
@@ -1079,14 +1097,34 @@ def cored_outcome(
             findings=checked.findings,
         )
     )
-    if not stopped and isinstance(checked.status, Passed):
-        return replace(checked, unrun=unrun)
-    return replace(
-        checked,
-        status=Failed(),
-        passed=FrozenList(name for name in selected if name in verified),
-        unrun=unrun,
+    match checked.status:
+        case Passed() if not stopped:
+            return replace(checked, unrun=unrun)
+        case _:
+            return replace(
+                checked,
+                status=Failed(),
+                passed=FrozenList(
+                    name for name in selected if name in verified
+                ),
+                unrun=unrun,
+            )
+
+
+@do
+def core_reached(
+    reports: Iterable[ClippyReport],
+    *,
+    metadata: CargoMetadata,
+    findings: OrderedSequence[Finding],
+) -> Steps[OrderedSet[str], Malformed]:
+    reached = yield from collected(
+        clippy_reached(
+            report, scope=ClippyScope.CORE, metadata=metadata, findings=findings
+        )
+        for report in reports
     )
+    return FrozenOrderedSet(name for group in reached for name in group)
 
 
 @do

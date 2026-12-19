@@ -5,7 +5,12 @@ from checks.rules.repository.policy import Policy
 from checks.runtime.process import SUBPROCESSES
 from standards_testkit.helpers import posix_paths
 from standards_testkit.shells import reported_findings
-from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    FrozenOrderedSet,
+    OrderedSequence,
+)
 
 from standards_rust.rules.drift import RUST
 from tests.serde_samples import CODEC, FIXTURE, OTHER
@@ -48,7 +53,7 @@ FOCUSED_RULES: Final = FrozenOrderedSet[str]((
 ))
 
 
-def diagnosed(source: str) -> FrozenList[tuple[str, int]]:
+def diagnosed(source: str) -> OrderedSequence[tuple[str, int]]:
     found = policy_run(
         Policy(
             configuration=RUST,

@@ -4,7 +4,7 @@ lazy from collections.abc import Iterator
 from checks.base.exceptions import Issue, RuleId
 from checks.base.guidance import Guided, Topic
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
-lazy from std.collections import OrderedMapping
+lazy from std.collections import OrderedMapping, OrderedSequence
 
 from standards_rust.rules.policy import function, method
 from standards_rust.rules.serde_paths import (
@@ -131,7 +131,7 @@ def plain_label(node: SyntaxNode) -> str | None:
             return None
 
 
-def labels_of(node: SyntaxNode) -> FrozenList[str | None]:
+def labels_of(node: SyntaxNode) -> OrderedSequence[str | None]:
     if node.type in {"match_pattern", "or_pattern"}:
         if node.child_by_field_name("condition") is not None or any(
             child.type == "_" for child in node.children
@@ -187,8 +187,8 @@ def unknown_variant(
     }:
         return FrozenList()
     match call_arguments(error):
-        case (input, reference) if (
-            identifier(input, named=node_text(binding))
+        case (argument, reference) if (
+            identifier(argument, named=node_text(binding))
             and reference.type == "reference_expression"
         ):
             array = reference.child_by_field_name("value")
