@@ -18,6 +18,8 @@ const strictMatchers =
   "Strict boolean matchers retain the distinction between false and any falsy value.";
 
 const off = {
+  "default-case":
+    "TypeScript's switch-exhaustiveness-check checks unions and requires a default for open types.",
   "import/no-default-export": "A tool reads its config file's default export.",
   "import/no-named-export": "Contradicts import/no-default-export.",
   "import/prefer-default-export": "Contradicts import/no-default-export.",
@@ -33,6 +35,8 @@ const off = {
     "The automatic JSX runtime imports what JSX compiles to, so React needn't be in scope.",
   "require-await":
     "Typescript/require-await, which knows a returned promise, checks async functions in its place.",
+  "typescript/consistent-return":
+    "The compiler's noImplicitReturns understands exhaustive switches without a default.",
   "typescript/non-nullable-type-assertion-style": "Contradicts typescript/no-non-null-assertion.",
   "typescript/promise-function-async":
     "It requires async where oxc/no-async-await forbids it, including in Effect.tryPromise adapters.",
@@ -55,8 +59,12 @@ type Off = keyof typeof off;
 const scoped = [
   { files: tests, off: ["no-magic-numbers"] },
   { files: ["**/*.config.{ts,tsx,mts,js,mjs}"], off: ["import/no-default-export"] },
+  {
+    files: ["**/*.{ts,tsx,mts,cts}"],
+    off: ["default-case", "typescript/consistent-return"],
+  },
 ] as const satisfies ReadonlyArray<{
-  readonly files: ReadonlyArray<string>;
+  readonly files: ReadonlyArray<`${string}*${string}`>;
   readonly off: ReadonlyArray<Off>;
 }>;
 
@@ -64,6 +72,22 @@ const isScoped = (rule: string): boolean =>
   scoped.some((scope) => scope.off.some((scopedRule) => scopedRule === rule));
 
 const tuned = {
+  "max-depth": {
+    options: { max: 3 },
+    reason: "Match Rust's nesting limit.",
+  },
+  "max-lines-per-function": {
+    options: { IIFEs: true, max: 100, skipBlankLines: true, skipComments: true },
+    reason: "Match the 100 lines of code allowed by Clippy's too_many_lines.",
+  },
+  "max-params": {
+    options: { max: 4 },
+    reason: "Match Rust's argument limit.",
+  },
+  "max-statements": {
+    options: { max: 20 },
+    reason: "Match Python's statement limit.",
+  },
   "new-cap": {
     options: { capIsNewExceptionPattern: String.raw`^[A-Z]\w*\.[A-Z]` },
     reason:
@@ -73,6 +97,10 @@ const tuned = {
     options: { allowSeparateTypeImports: true },
     reason:
       "Cloudflare's import/consistent-type-specifier-style puts type imports in their own declaration.",
+  },
+  "no-param-reassign": {
+    options: { props: true },
+    reason: "Parameter mutations include writes to their properties.",
   },
   "no-underscore-dangle": {
     options: { allow: ["_tag"] },
@@ -90,6 +118,10 @@ const tuned = {
   "react/jsx-filename-extension": {
     options: { extensions: [".tsx"] },
     reason: "Its default allows JSX only in .jsx files; the standard's JSX is in .tsx files.",
+  },
+  "typescript/consistent-type-assertions": {
+    options: { assertionStyle: "never" },
+    reason: "Narrow the value or decode it with a Schema to obtain the type.",
   },
   "typescript/prefer-readonly-parameter-types": {
     options: {
@@ -128,6 +160,14 @@ const tuned = {
     },
     reason:
       "The typescript package's compiler API and effect's Effect are classes with methods, which no readonly type can narrow.",
+  },
+  "typescript/switch-exhaustiveness-check": {
+    options: {
+      allowDefaultCaseForExhaustiveSwitch: false,
+      considerDefaultExhaustiveForUnions: false,
+      requireDefaultForNonUnion: true,
+    },
+    reason: "A finite union needs a case for each member and no default to absorb new members.",
   },
   "vitest/no-standalone-expect": {
     options: { additionalTestBlockFunctions: ["it.effect", "it.prop"] },
@@ -176,6 +216,13 @@ export default defineConfig({
       files: [...files],
       rules: Object.fromEntries(scopedOff.map((rule) => [rule, "off" as const])),
     })),
+    {
+      files: ["**/*.{ts,tsx,mts,cts}"],
+      rules: {
+        "typescript/no-explicit-any": "error",
+        "typescript/no-non-null-assertion": "error",
+      },
+    },
     {
       files: [...testInputs],
       rules: {

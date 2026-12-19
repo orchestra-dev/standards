@@ -55,7 +55,6 @@ from checks.languages.shared import (
     into,
     piped,
     repository_checks,
-    scanned,
     shipped_standards,
     volume,
 )
@@ -111,7 +110,7 @@ lazy from checks.base.git_index import File
 lazy from checks.plan.declaration import Definition
 lazy from checks.runtime.schemas import Decoders
 
-from standards_typescript.languages import payloads
+from standards_typescript.languages import payloads, vitest_setup
 from standards_typescript.rules import (
     format_scopes,
     knip,
@@ -2617,15 +2616,18 @@ def shipped(check: Check, *, context: Context) -> Check:
 
 
 def checks(context: Context) -> FrozenList[Check]:
+    config = project_vitest(context)
+    declarations = repository_checks(
+        context,
+        policy=excepted,
+        scan=partial(vitest_setup.checked, config=config, scans=rule_scans),
+        shipped=shipped_standards(
+            STANDARD_POLICY.configuration, standards=context.standards
+        ),
+    )
     return FrozenList((
-        *repository_checks(
-            context,
-            policy=excepted,
-            scan=partial(scanned, scans=rule_scans),
-            shipped=shipped_standards(
-                STANDARD_POLICY.configuration,
-                standards=context.standards,
-            ),
+        *vitest_setup.keyed(
+            declarations, project=context.project, config=config
         ),
         *(shipped(check, context=context) for check in tool_checks(context)),
         duplication(context, formats="typescript,javascript,css"),

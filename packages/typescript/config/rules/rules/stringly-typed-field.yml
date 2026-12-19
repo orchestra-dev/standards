@@ -1,0 +1,47 @@
+id: stringly-typed-field
+language: typescript
+severity: error
+message: a field for a structured value uses an unparsed string
+note: give the field a domain type and decode the string at the boundary
+metadata:
+  topic: types
+utils:
+  structured-name:
+    regex: '^#?(?:(?:[$\w]+_)?(?:path|paths|file|files|glob|globs|module|modules|dir|scope|id|url)|[$\w]*(?:Path|Paths|File|Files|Glob|Globs|Module|Modules|Dir|Scope|Id|ID|Url|URL))$'
+  string-type:
+    kind: predefined_type
+    regex: ^string$
+  collection-type:
+    kind: generic_type
+    has:
+      field: name
+      regex: '^(?:(?:Option\.)?Option|Array|ReadonlyArray|Set|ReadonlySet)$'
+rule:
+  any:
+    - any:
+        - kind: property_identifier
+        - kind: private_property_identifier
+      matches: structured-name
+    - kind: string
+      has:
+        kind: string_fragment
+        matches: structured-name
+  inside:
+    field: name
+    any:
+      - kind: property_signature
+      - kind: public_field_definition
+    has:
+      field: type
+      kind: type_annotation
+      has:
+        matches: string-type
+        stopBy:
+          not:
+            any:
+              - kind: union_type
+              - kind: parenthesized_type
+              - kind: readonly_type
+              - kind: array_type
+              - kind: type_arguments
+              - matches: collection-type

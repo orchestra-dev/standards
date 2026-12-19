@@ -396,6 +396,142 @@ STATIC_CHECKS: Final = FrozenList((
 TESTED_CHECKS: Final = FrozenList((*STATIC_CHECKS, "unused-tests", "test"))
 
 
+def test_only_declared_vitest_setup_files_may_register_hooks(
+    fixtures: Fixtures,
+) -> None:
+    hooks = 'import { afterEach, beforeEach } from "vitest";\nbeforeEach(() => reset());\nafterEach(() => reset());\n'
+    setup = "packages/core/src/recording.ts"
+    config = "vitest.config.ts"
+    project = fixtures.project(
+        COMPLIANT,
+        FrozenOrderedDict.of({
+            setup: hooks,
+            config: 'export default { test: { setupFiles: "./packages/core/src/recording.ts" } };\n',
+            "tsconfig.json": '{"extends":"./tsconfig.base.json","include":["packages","vitest.config.ts"]}\n',
+        }),
+    )
+    allowed = fixtures.run_part(project, "rules")
+    assert allowed.status == 0, allowed.output
+    assert fixtures.run_part(project, "rules", mode="verify").status == 0
+
+    _ = (project / config).write_text(
+        "export default { test: {} };\n", encoding="utf-8"
+    )
+    _ = git(project, "add", config)
+    assert fixtures.run_part(project, "rules", mode="verify").status == 1
+    rechecked = fixtures.run_part(project, "rules")
+    assert rechecked.status == 1, rechecked.output
+    assert FrozenList(
+        (str(finding.path), finding.line)
+        for result in rechecked.checks
+        for finding in result.findings
+        if finding.rule == "setup-from-helpers"
+    ) == FrozenList(((setup, 2), (setup, 3)))
+
+
+def test_undeclared_hook_files_are_refused_regardless_of_name(
+    fixtures: Fixtures,
+) -> None:
+    hooks = 'import { beforeEach } from "vitest";\nbeforeEach(reset);\n'
+    passing = "packages/core/src/recording.ts"
+    refused = "packages/core/src/sub/recording.ts"
+    test_file = "packages/core/src/example.test.ts"
+    result = fixtures.check(
+        FrozenList(("rules",)),
+        FrozenOrderedDict.of({
+            passing: hooks,
+            refused: hooks,
+            test_file: hooks,
+            "vitest.config.ts": 'export default { test: { setupFiles: [new URL("packages/core/src/recording.ts", import.meta.url).href] } };\n',
+            "tsconfig.json": '{"extends":"./tsconfig.base.json","include":["packages","vitest.config.ts"]}\n',
+        }),
+    ).checks["rules"]
+    assert result.outcome == "FAIL"
+    assert f"{refused}:2:" in result.findings
+    assert f"{test_file}:2:" in result.findings
+    assert f"{passing}:2:" not in result.findings
+
+
+def test_the_lint_profile_enforces_typescript_parity(
+    fixtures: Fixtures,
+) -> None:
+    passing = """\
+type Task = { readonly tag: "pending" } | { readonly tag: "done" };
+interface Named { readonly name: string; }
+
+const label = (task: Task): string => {
+  switch (task.tag) {
+    case "pending": {
+      return "waiting";
+    }
+    case "done": {
+      return "finished";
+    }
+  }
+};
+
+const total = (first: number, second: number, third: number, fourth: number): number =>
+  first + second + third + fourth;
+
+const rename = (item: Named, name: string): Named => ({
+  ...item,
+  name,
+});
+
+const read = (value: unknown): string => typeof value === "string" ? value : "";
+const FIRST = 0;
+const first = (value: ReadonlyArray<string>): string => value[FIRST] ?? "";
+
+const enabled = (rows: ReadonlyArray<ReadonlyArray<string>>): boolean => {
+  for (const row of rows) {
+    for (const item of row) {
+      if (item.startsWith("a")) {
+        return item.endsWith("z");
+      }
+    }
+  }
+  return false;
+};
+
+export { enabled, first, label, read, rename, total };
+"""
+    refused = (
+        passing
+        .replace('case "done":', "default:")
+        .replace(
+            "fourth: number): number =>\n  first + second + third + fourth;",
+            "fourth: number, fifth: number): number =>\n  first + second + third + fourth + fifth;",
+        )
+        .replace(
+            "const rename = (item: Named, name: string): Named => ({\n  ...item,\n  name,\n});",
+            "const rename = (item: { name: string }, name: string): Named => { item.name = name; return item; };",
+        )
+        .replace('typeof value === "string" ? value : ""', "value as string")
+        .replace('value[FIRST] ?? ""', "value[FIRST]!")
+        .replace(
+            'return item.endsWith("z");',
+            'if (item.includes("c")) { return item.endsWith("z"); }',
+        )
+    )
+    path = "packages/core/src/parity.ts"
+    lint = FrozenList(("lint",))
+    good = fixtures.check(lint, FrozenOrderedDict.of({path: passing}))
+    assert good.status == 0, good.checks["lint"].findings
+
+    bad = fixtures.check(lint, FrozenOrderedDict.of({path: refused}))
+    verdict = bad.checks["lint"]
+    assert verdict.outcome == "FAIL", verdict
+    for rule in (
+        "switch-exhaustiveness-check",
+        "max-params",
+        "no-param-reassign",
+        "consistent-type-assertions",
+        "no-non-null-assertion",
+        "max-depth",
+    ):
+        assert rule in verdict.findings, verdict.findings
+
+
 def assert_workflows_only_skipped(run: Checked) -> None:
     assert run.status == 0, run.failing()
     assert run.failing() == FrozenOrderedDict.of({

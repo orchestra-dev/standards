@@ -1,0 +1,23 @@
+id: stringly-typed-field
+valid:
+  - "interface Job { readonly path: RepoPath; readonly jobId: JobId; }"
+  - "type Job = { readonly files?: readonly RepoPath[]; readonly scope: Option<Scope>; };"
+  - "type Index = { readonly files: ReadonlyMap<string, RepoPath>; };"
+  - "type Index = { readonly files: ReadonlyMap<Glob, string>; };"
+  - "type Receipt = { readonly valid: boolean; readonly grid: string; readonly display: string; };"
+  - "type Failure = { readonly url: 'internal' | 'external'; };"
+  - "const load = (path: string): string => path;"
+invalid:
+  - "interface Job { readonly path: string; }"
+  - "type Job = { readonly source_path: string | undefined; };"
+  - "type Job = { readonly jobId?: (string | null); };"
+  - "type Job = { readonly moduleURL: Option.Option<string>; };"
+  - "type Job = { readonly files: readonly string[]; };"
+  - "type Job = { readonly globs: ReadonlyArray<string | null>; };"
+  - "type Job = { readonly moduleNames: string; readonly modules: ReadonlySet<string>; };"
+  - "type Job = { readonly buildDir: string; };"
+  - "type Job = { readonly scope: Option<string>; };"
+  - "type Job = { readonly file: Array<string>; };"
+  - "class Job { readonly url: string = ''; }"
+  - "class Job { readonly #url: string = ''; }"
+  - "interface Job { readonly 'public_url': string; }"
