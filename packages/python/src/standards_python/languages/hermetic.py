@@ -4,7 +4,7 @@ from functools import partial
 from importlib.resources import files
 from os import pathsep
 from pathlib import Path
-from tempfile import TemporaryDirectory
+from shutil import rmtree
 from typing import Final, final
 lazy from collections.abc import Generator, Iterable
 
@@ -20,7 +20,7 @@ from checks.runtime.process import kept
 from librarian.core.hermetic import HERMETIC_PLUGIN, EnvironmentFailed
 from librarian.core.indexers import SCIP_PYTHON
 from librarian.shell.infrastructure.index import indexer_cache
-from std.collections import FrozenList, FrozenOrderedDict
+from std.collections import FrozenList, FrozenOrderedDict, OrderedMapping
 from std.effect import threaded
 from std.files import allocate_directory
 from std.record import stateful
@@ -55,7 +55,7 @@ class PythonTree:
 
     @property
     def python(self) -> str:
-        return self.run.command[0]
+        return next(iter(self.run.command))
 
     def source(self, path: Path) -> Path:
         match self.context.snapshot:
@@ -80,7 +80,7 @@ class PythonTree:
         argv: Iterable[str],
         *,
         paths: Iterable[Path] = (),
-        env: FrozenOrderedDict[str, str] = NO_ENVIRONMENT,
+        env: OrderedMapping[str, str] = NO_ENVIRONMENT,
         streams: OutputStreams = SEPARATE_STREAMS,
     ) -> Finished:
         environment = self.context.test_environment | self.run.environment | env
@@ -119,7 +119,7 @@ class PythonTree:
         *,
         log: Path | None = None,
         paths: Iterable[Path] = (),
-        env: FrozenOrderedDict[str, str] = NO_ENVIRONMENT,
+        env: OrderedMapping[str, str] = NO_ENVIRONMENT,
     ) -> Finished:
         done = self.called(
             (
@@ -162,11 +162,17 @@ def with_plugin_dependencies(tree: PythonTree) -> PythonTree:
     probe = tree.called((tree.python, "-c", FIND_STD))
     if probe.status != 1:
         return tree
+    match tree.run.environment:
+        case {"TMPDIR": temp}:
+            pass
+        case _:
+            missing = "TMPDIR"
+            raise KeyError(missing)
     folder = raised(
         run(
             allocate_directory(
                 prefix="librarian-plugin.",
-                inside=tree.run.environment["TMPDIR"],
+                inside=temp,
             ),
             core_limit=1,
         )
@@ -226,9 +232,14 @@ def link_scip(tree: PythonTree) -> None:
     source = indexer_cache(tree.context.environment) / relative
     if not run(threaded(source.is_dir), core_limit=1).value:
         return
-    cache = FrozenOrderedDict.of({
-        "XDG_CACHE_HOME": str(Path(tree.run.environment["HOME"]) / ".cache")
-    })
+    match tree.run.environment:
+        case {"HOME": home}:
+            cache = FrozenOrderedDict.of({
+                "XDG_CACHE_HOME": str(Path(home) / ".cache")
+            })
+        case _:
+            missing = "HOME"
+            raise KeyError(missing)
     target = indexer_cache(cache) / relative
     _ = raised(
         run(
@@ -245,11 +256,15 @@ def with_testkit_tools(tree: PythonTree) -> PythonTree | Verdict:
     if not uses_testkit(tree.project):
         return tree
     environment = tree.run.environment
+    match environment:
+        case {"TMPDIR": temp}:
+            pass
+        case _:
+            missing = "TMPDIR"
+            raise KeyError(missing)
     folder = raised(
         run(
-            allocate_directory(
-                prefix="testkit-tools.", inside=environment["TMPDIR"]
-            ),
+            allocate_directory(prefix="testkit-tools.", inside=temp),
             core_limit=1,
         )
     )
@@ -257,9 +272,14 @@ def with_testkit_tools(tree: PythonTree) -> PythonTree | Verdict:
     if failed is not None:
         return failed
     link_scip(tree)
-    supplied = environment | FrozenOrderedDict.of({
-        "PATH": f"{folder}{pathsep}{environment['PATH']}"
-    })
+    match environment:
+        case {"PATH": current_path}:
+            supplied = environment | FrozenOrderedDict.of({
+                "PATH": f"{folder}{pathsep}{current_path}"
+            })
+        case _:
+            missing = "PATH"
+            raise KeyError(missing)
     return replace(tree, run=replace(tree.run, environment=supplied))
 
 
@@ -269,11 +289,21 @@ def outside_git(tree: TreeRun) -> Generator[TreeRun]:
     if temp is None or not Path(temp).is_relative_to(tree.root.parent / "runs"):
         yield tree
         return
-    with TemporaryDirectory(prefix="standards-python-", dir="/tmp") as scratch:
+    scratch = raised(
+        run(
+            allocate_directory(
+                prefix="standards-python-", inside=Path("/") / "tmp"
+            ),
+            core_limit=1,
+        )
+    )
+    try:
         environment = tree.environment | FrozenOrderedDict.of({
-            "TMPDIR": scratch
+            "TMPDIR": str(scratch)
         })
         yield replace(tree, environment=environment)
+    finally:
+        _ = run(threaded(partial(rmtree, scratch)), core_limit=1)
 
 
 @contextmanager
@@ -284,9 +314,12 @@ def opened(context: Context) -> Generator[PythonTree | Verdict]:
             and context.project.is_relative_to(snapshot.root)
         ):
             with open_tree() as tree:
-                if isinstance(tree, EnvironmentFailed):
-                    yield refused(tree)
-                    return
+                match tree:
+                    case EnvironmentFailed():
+                        yield refused(tree)
+                        return
+                    case _:
+                        pass
                 with outside_git(tree) as placed:
                     yield with_testkit_tools(
                         with_plugin_dependencies(

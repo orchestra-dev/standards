@@ -822,8 +822,13 @@ def type_checked(
         if interpreter is not None
         else type_interpreter(context, check=check, prefix=prefix)
     )
-    if isinstance(python, Verdict):
-        return python
+    match python:
+        case Verdict():
+            return python
+        case str():
+            pass
+        case _:
+            assert_never(python)
     status = into(
         context,
         check=check,
@@ -1176,12 +1181,12 @@ def mutation_command(
     argv: Iterable[str],
     *,
     log: Path,
-    env: FrozenOrderedDict[str, str] = NO_ENVIRONMENT,
+    env: OrderedMapping[str, str] = NO_ENVIRONMENT,
 ) -> int:
     done = tree.called(
         argv,
         paths=(Path(PREPARE).parent,),
-        env=env
+        env=FrozenOrderedDict.of(env)
         | FrozenOrderedDict.of({
             MUTATION_WORKSPACE: str(tree.context.logs / "mutants")
         }),
@@ -2263,7 +2268,10 @@ def imports_checked(context: Context, *, argv: OrderedSequence[str]) -> Verdict:
         case Ok(outcome) if outcome.status:
             return told(context, check="imports", outcome=outcome)
         case Ok():
-            return exited(status, missing=NO_UV if argv[0] == "uv" else NO_UVX)
+            return exited(
+                status,
+                missing=NO_UV if next(iter(argv), None) == "uv" else NO_UVX,
+            )
         case failure:
             return undecoded(context, check="imports", error=failure.error)
 

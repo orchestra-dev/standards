@@ -1,6 +1,9 @@
+from asyncio import run, to_thread
+from functools import partial
 from importlib.metadata import distributions
 from os import getenv
-from tempfile import TemporaryDirectory
+from shutil import rmtree
+from tempfile import mkdtemp
 from typing import Final, Protocol, runtime_checkable
 
 import pytest
@@ -53,9 +56,13 @@ def isolate_storage(config: pytest.Config, *, profile: str | None) -> None:
     if profile == "explore" and (directory := getenv(STORAGE)):
         set_hypothesis_home_dir(directory)
     else:
-        scratch = TemporaryDirectory(prefix="standards-hypothesis-")
-        set_hypothesis_home_dir(scratch.name)
-        config.add_cleanup(scratch.cleanup)
+
+        async def scratch_directory() -> str:
+            return await to_thread(mkdtemp, prefix="standards-hypothesis-")
+
+        scratch = run(scratch_directory())
+        config.add_cleanup(partial(rmtree, scratch, ignore_errors=True))
+        set_hypothesis_home_dir(scratch)
     config.add_cleanup(reset_storage)
 
 

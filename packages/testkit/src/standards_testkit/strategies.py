@@ -24,8 +24,8 @@ from checks.plan.command_checks import relative_path
 from checks.plan.parts import Part, PartTable, parse_part
 from checks.plan.units import named
 from hypothesis import strategies
+from librarian.core import keys
 from librarian.core.digests import content_digest
-from librarian.core.keys import Part as UnitPart
 from librarian.core.keys import Version
 from librarian.core.symbols import (
     MODULE,
@@ -56,7 +56,7 @@ from librarian.core.units import (
     Unit,
     Whole,
 )
-from std.collections import FrozenList, FrozenOrderedDict
+from std.collections import FrozenList, FrozenOrderedDict, OrderedSequence
 from std.result import Ok
 from std.testing import register_strategies
 
@@ -199,15 +199,21 @@ def function(name: str, *, path: RepoPath) -> Function:
     )
 
 
-TEST_PATHS: Final = IDENTIFIER.map(
-    lambda name: ROOT.child(Segment("tests")).child(Segment(f"test_{name}.py"))
-)
-TEST_NAMES: Final = IDENTIFIER.map(lambda name: f"test_{name}")
+def named_test_path(name: str) -> RepoPath:
+    return ROOT.child(Segment("tests")).child(Segment(f"test_{name}.py"))
+
+
+def named_test_name(name: str) -> str:
+    return f"test_{name}"
+
+
+TEST_PATHS: Final = IDENTIFIER.map(named_test_path)
+TEST_NAMES: Final = IDENTIFIER.map(named_test_name)
 FUNCTIONS: Final = strategies.builds(function, TEST_NAMES, path=TEST_PATHS)
 SUBJECTS: Final = strategies.one_of(
     strategies.builds(Whole),
     strategies.builds(
-        InPart, part=strategies.builds(UnitPart, path=REPO_PATHS)
+        InPart, part=strategies.builds(keys.Part, path=REPO_PATHS)
     ),
     strategies.builds(InFile, file=FILE_PATHS.map(classify)),
     strategies.builds(
@@ -259,12 +265,13 @@ VERDICTS: Final = strategies.one_of(
 
 
 def failed_verdict(
-    scope: ScopeName, *, findings: FrozenList[Finding]
+    scope: ScopeName, *, findings: OrderedSequence[Finding]
 ) -> Verdict:
+    collected = FrozenList(findings)
     return Verdict(
         status=Failed(),
-        findings=findings,
-        owned=FrozenOrderedDict.of({scope: findings}),
+        findings=collected,
+        owned=FrozenOrderedDict.of({scope: collected}),
     )
 
 

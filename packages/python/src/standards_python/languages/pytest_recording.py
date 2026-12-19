@@ -136,13 +136,15 @@ def write_recording(path: Path, *, document: TestRecording) -> None:
 
 
 def pytest_configure(config: pytest.Config) -> None:
-    checkout, root, output = (
+    match (
         environ.get(RECORDING_CHECKOUT),
         environ.get(RECORDING_TREE),
         environ.get(RECORDING_OUTPUT),
-    )
-    if checkout is None or root is None or output is None:
-        return
+    ):
+        case (str() as checkout, str() as root, str() as output):
+            pass
+        case _:
+            return
     tree = RecordedTree(root=Path(root), checkout=Path(checkout))
     librarian = Librarian.at(tree.checkout, environment=environ)
     if librarian is None:
