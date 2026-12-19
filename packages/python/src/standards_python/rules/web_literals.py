@@ -378,6 +378,11 @@ def inline_attribute(source: str) -> bool:
     )
 
 
+def html_doctype(node: Node) -> bool:
+    words = written(node).lower().rstrip(">").split(maxsplit=2)
+    return node.type == "doctype" and tuple(words[1:2]) == ("html",)
+
+
 def markup(source: str) -> bool:
     if not source.startswith("<"):
         return inline_attribute(source)
@@ -389,11 +394,7 @@ def markup(source: str) -> bool:
     parsed = tree(HTML, source)
     if source.startswith("<!"):
         return any(
-            child.type == "comment"
-            or (
-                child.type == "doctype"
-                and written(child).lower().startswith("<!doctype html")
-            )
+            child.type == "comment" or html_doctype(child)
             for child in parsed.named_children
         )
     head = STARTING_TAG.match(source)
@@ -575,12 +576,18 @@ def jsx_element(node: Node) -> bool:
 def has_jsx(program: Node, *, source: str) -> bool:
     if program.has_error:
         return False
-    if source.startswith("<"):
-        return any(jsx_element(node) for node in descendants(program))
-    return any(
-        node.type in {"jsx_element", "jsx_self_closing_element"}
-        for node in descendants(program)
+    expressive = any(
+        child.type == "call_expression"
+        for statement in program.named_children
+        if statement.type == "expression_statement"
+        for child in statement.named_children
     )
+    if expressive or is_script(program, source=source):
+        return any(
+            node.type in {"jsx_element", "jsx_self_closing_element"}
+            for node in descendants(program)
+        )
+    return any(jsx_element(node) for node in descendants(program))
 
 
 def css_declaration(node: Node) -> bool:
@@ -593,10 +600,15 @@ def css_declaration(node: Node) -> bool:
 
 
 def css_rule(node: Node) -> bool:
-    return css_declaration(node) or (
-        node.type == "rule_set"
-        and any(child.type == "declaration" for child in descendants(node))
-    )
+    if node.type != "rule_set":
+        return css_declaration(node)
+    if any(child.type == "declaration" for child in descendants(node)):
+        return True
+    selector = next(iter(node.named_children), None)
+    if selector is None or selector.type != "selectors":
+        return False
+    text = written(selector)
+    return html_name(text) or text.startswith((".", "#", "[", ":"))
 
 
 def stylesheet(source: str) -> bool:
@@ -609,6 +621,16 @@ def stylesheet(source: str) -> bool:
     )
 
 
+def embedded_markup(source: str) -> bool:
+    if source.startswith(("{", "[", '"', "'")) or "</" not in source:
+        return False
+    parsed = tree(HTML, source)
+    return not parsed.has_error and any(
+        node.type == "end_tag" and valid_tag(node)
+        for node in descendants(parsed)
+    )
+
+
 def asset_for(source: str) -> Asset | None:
     html = markup(source)
     if html and ("{" not in source or SLOT in source):
@@ -617,7 +639,7 @@ def asset_for(source: str) -> Asset | None:
         return Asset.SCRIPT
     if "<" in source and has_jsx(tree(TSX, source), source=source):
         return Asset.JSX
-    if html:
+    if html or embedded_markup(source):
         return Asset.HTML
     return Asset.CSS if stylesheet(source) else None
 
