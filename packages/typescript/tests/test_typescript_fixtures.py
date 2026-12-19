@@ -28,7 +28,9 @@ from std.record import record
 lazy from checks.plan.results import Status
 lazy from checks.runtime.stream import CheckLine
 
-TYPESCRIPT: Final = STANDARDS / "packages/typescript/config"
+TYPESCRIPT: Final = (
+    STANDARDS / "packages/typescript/src/standards_typescript/config"
+)
 FIXTURES: Final = TYPESCRIPT / "fixtures"
 COMPLIANT: Final = "compliant"
 COPIED: Final = FrozenList(("stryker.config.json", "tsconfig.base.json"))

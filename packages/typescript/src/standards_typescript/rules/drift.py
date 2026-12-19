@@ -394,7 +394,7 @@ TSCONFIG: Final[Schema[TsConfig]] = Schema(name="TsConfig")
 
 OXLINT: Final = "oxlint.config.ts"
 
-CONFIG: Final = "packages/typescript/config"
+CONFIG: Final = "config"
 
 TSCONFIG_BASE: Final = f"{CONFIG}/tsconfig.base.json"
 

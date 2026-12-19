@@ -17,16 +17,23 @@ dependencies = [
     "tomli-w>=1.2",
 ]
 
+[project.scripts]
+checks = "checks.__main__:main"
+
 [build-system]
 requires = ["uv_build>=0.13,<0.14"]
-build-backend = "uv_build"
+build-backend = "build_backend"
+backend-path = ["."]
+
+[tool.uv.build-backend]
+source-include = ["build_backend/*.py"]
 
 [dependency-groups]
 dev = [
     "ruff", "basedpyright", "vulture", "import-linter",
     "pytest", "hypothesis", "types-pyyaml",
     "mutmut; sys_platform != 'win32'",
-    "standards-testkit",
+    "standards-testkit", "uv_build>=0.13,<0.14",
 ]
 
 [tool.importlinter]

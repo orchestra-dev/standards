@@ -2,6 +2,7 @@ import hashlib
 from dataclasses import replace
 from enum import Enum, auto
 from functools import partial
+from importlib import resources
 from json import dumps
 from pathlib import Path, PurePosixPath
 from re import escape
@@ -854,7 +855,7 @@ def covered(context: Context) -> Verdict:
 
 
 def duplication(context: Context, *, formats: str) -> Check:
-    config = (context.standards / "jscpd.json").as_posix()
+    config = Path(str(resources.files("checks") / "jscpd.json")).as_posix()
     return Check(
         name="duplication",
         checkers=checkers_of(duplication),

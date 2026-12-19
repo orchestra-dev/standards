@@ -188,7 +188,9 @@ DUMPED: Final = 'import { dump } from "js-yaml";\n\nexport { dump };\n'
 
 RECORDED: Final = Path(__file__).parent / "recorded"
 SCANS: Final = FrozenList(("ast-grep-0.jsonl", "ast-grep-1.jsonl"))
-CONFIG: Final = STANDARDS / "packages/typescript/config"
+CONFIG: Final = (
+    STANDARDS / "packages/typescript/src/standards_typescript/config"
+)
 EXAMPLE: Final = CONFIG / "fixtures/compliant"
 BASELINE: Final = FrozenOrderedDict.of(
     example_files(EXAMPLE)

@@ -2,16 +2,36 @@
 
 Shared tool configuration and checks that hold Python, Rust and TypeScript projects to one design: a pure **core** of data and pure functions, and a thin **shell** that performs the effects and calls it. [PRINCIPLES.md](PRINCIPLES.md) says why; [GLOSSARY.md](GLOSSARY.md) defines the terms. A project pins a commit of this repository. [Outcome retention](docs/outcome-retention.md) covers adoption and migration.
 
-## Running
+## Install
 
-Install [uv](https://docs.astral.sh/uv/), declare the project's parts in its `checks.toml`, and run their checks from its root. The same command prefix applies to `checks mutate [PART...]` and `checks fix [PART...]`.
+Install [uv](https://docs.astral.sh/uv/) and declare your project's parts in `checks.toml`. Add `checks` and the language distributions your parts use as dev dependencies in `pyproject.toml`. Pin them to the same Standards commit. For a Python project:
 
-```bash
-uv run --frozen -q --all-packages --project /path/to/standards/checks python -I -m checks run [PART...]
-uv run --frozen -q --all-packages --project /path/to/standards/checks python -I -m checks verify
+```toml
+[dependency-groups]
+dev = ["checks", "standards-python"]
+
+[tool.uv]
+override-dependencies = ["std[shell]"]
+
+[tool.uv.sources]
+checks = { git = "https://github.com/orchestra-dev/standards.git", rev = "STANDARDS_REV", subdirectory = "checks" }
+standards-python = { git = "https://github.com/orchestra-dev/standards.git", rev = "STANDARDS_REV", subdirectory = "packages/python" }
+librarian = { git = "https://github.com/orchestra-dev/librarian.git", rev = "LIBRARIAN_REV" }
+std = { git = "https://github.com/orchestra-dev/std.git", rev = "STD_REV" }
 ```
 
-Python's supported versions come from `requires-python`. The check runner uses the interpreter in `.python-version` and the uv version in `[tool.uv].required-version` in `pyproject.toml`. Python tools take their versions from `uv.lock`. Node uses `engines.node` in `packages/typescript/config/tools/package.json`, and npm tools take their versions from the lockfile beside it. The root `checks.toml` declares the versions and installation commands for standalone tools in `[tools]`. A missing or mismatched standalone tool reports its install command during `checks run`.
+Use the librarian and std revisions from the selected Standards commit's root `pyproject.toml`. The uv override keeps the whole environment on the selected std revision. For Rust or TypeScript, add `standards-rust` from `packages/rust` or `standards-typescript` from `packages/typescript` with the same Git URL and revision. Run `uv lock` and commit `uv.lock` with your configuration. TypeScript checks install their shared npm tools from the package's shipped lockfile.
+
+## Running
+
+Run the checks from your project's root. The same command prefix applies to `checks mutate [PART...]` and `checks fix [PART...]`.
+
+```bash
+uv run --locked checks run [PART...]
+uv run --locked checks verify
+```
+
+Python's supported versions come from `requires-python`. The check runner uses the interpreter in `.python-version` and the uv version in `[tool.uv].required-version` in `pyproject.toml`. Python tools take their versions from the Standards release's `uv.lock`. Node uses `engines.node` in `packages/typescript/src/standards_typescript/config/tools/package.json`, and npm tools take their versions from the lockfile beside it. The root `checks.toml` declares the versions and installation commands for standalone tools in `[tools]`. A missing or mismatched standalone tool reports its install command during `checks run`.
 
 - A `[[check]]` table in `checks.toml` adds a command for `checks run` to run. Its key reads the folders and files it names: `paths` from the part's folder, `reads` from the repository root, as plain paths like `checks` or `checks.toml`, never globs. A check that names none reads its whole part. A root `specs = "docs"` names the project's specs folder from the repository root, where the Markdown check accepts any Markdown file. A named folder or file Git doesn't track fails the run.
 - A `[[part]]` can declare environment inputs for its built-in `test` check. Both `checks run` and `checks verify` require these inputs when they select `test`. `test-env = ["WITNESS_MODE"]` keys the test on the exported value. `test-files = ["ROM_FILE"]` keys the test on the bytes of the named file. `test-trees = ["WITNESS_DIR"]` keys the test on the names and contents within the named directory, including empty directories. Its entries must be regular files or directories. File and directory variables may use absolute paths or paths relative to the part. Delivery and verification can use different mounts with identical contents. Declare a name in `test-env` as well if the test depends on the spelling of the path. Keep fixtures stable while the test runs.

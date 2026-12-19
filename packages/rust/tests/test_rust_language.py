@@ -665,7 +665,9 @@ def test_format_runs_cargo_fmt_with_the_standard_config_unless_one_is_kept(
     root: Path,
 ) -> None:
     given = context(root)
-    config = (STANDARDS / "packages/rust/config/rustfmt.toml").as_posix()
+    config = (
+        STANDARDS / "packages/rust/src/standards_rust/config/rustfmt.toml"
+    ).as_posix()
     assert named(given, "format").run == Command(
         argv=FrozenList((
             "cargo",
@@ -1540,7 +1542,7 @@ def test_mutation_runs_cargo_mutants(release: Cargo) -> None:
     )
     options, output = mutants_call(caught)
     assert options == (
-        f"{TOOLCHAIN} mutants --config {STANDARDS}/packages/rust/config/mutants.toml"
+        f"{TOOLCHAIN} mutants --config {STANDARDS}/packages/rust/src/standards_rust/config/mutants.toml"
         " --profile test --test-tool nextest --jobs 1"
     )
     assert Path(output).parent == caught.context().logs
@@ -1599,7 +1601,7 @@ def test_mutation_keeps_the_project_s_own_config_and_profile(
     _ = release.ran("mutation")
     options, _ = mutants_call(release)
     assert options == (
-        f"{TOOLCHAIN} mutants --config {STANDARDS}/packages/rust/config/mutants.toml --test-tool nextest --jobs 1"
+        f"{TOOLCHAIN} mutants --config {STANDARDS}/packages/rust/src/standards_rust/config/mutants.toml --test-tool nextest --jobs 1"
     )
     write(release.root, files=FrozenOrderedDict.of({".cargo/mutants.toml": ""}))
     _ = release.ran("mutation")
@@ -1861,7 +1863,7 @@ def test_only_a_crate_wide_cfg_test_lets_a_test_helper_unwrap(
     guard: GuardScope,
 ) -> None:
     clippy = (
-        f"{(STANDARDS / 'packages/rust/config/clippy.toml').read_text(encoding='utf-8')}\n"
+        f"{(STANDARDS / 'packages/rust/src/standards_rust/config/clippy.toml').read_text(encoding='utf-8')}\n"
         "allow-unwrap-in-tests = true\n"
     )
     wrapped = "\n".join(
@@ -2024,10 +2026,15 @@ def test_rules_reports_each_match_with_its_rules_note(cargo: Cargo) -> None:
     )
     assert FrozenOrderedSet(verdict.findings) == FrozenOrderedSet((reported,))
     every, core = probed.called("uvx")
-    config = STANDARDS / "packages/rust/config/rules/sgconfig.yml"
+    config = (
+        STANDARDS / "packages/rust/src/standards_rust/config/rules/sgconfig.yml"
+    )
     assert f"--config {config.as_posix()} " in every
     assert every.endswith("-- app/src/main.rs core/src/lib.rs")
-    core_config = STANDARDS / "packages/rust/config/rules-core/sgconfig.yml"
+    core_config = (
+        STANDARDS
+        / "packages/rust/src/standards_rust/config/rules-core/sgconfig.yml"
+    )
     assert f"--config {core_config.as_posix()} " in core
     assert core.endswith("-- core/src/lib.rs")
 

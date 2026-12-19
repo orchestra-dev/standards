@@ -131,11 +131,9 @@ def test_paths_name_the_definition_of_an_excepted_rule() -> None:
     )
     *_, shared, core = paths(policy, exceptions=excepted)
     assert (shared, core) == (
+        PurePosixPath(f"{STD}/config/rules/rules/pub-field-private-struct.yml"),
         PurePosixPath(
-            f"{STD}/packages/rust/config/rules/rules/pub-field-private-struct.yml"
-        ),
-        PurePosixPath(
-            f"{STD}/packages/rust/config/rules-core/rules/pub-field-private-struct.yml"
+            f"{STD}/config/rules-core/rules/pub-field-private-struct.yml"
         ),
     )
 
@@ -146,7 +144,7 @@ def test_policy_validates_core_rules_against_their_definitions() -> None:
         + entry("src/lib.rs", rule="core-no-such-rule"),
         "Cargo.toml": "",
         "src/lib.rs": "fn f() {}\n",
-        f"{STD}/packages/rust/config/rules-core/rules/core-no-async.yml": (
+        f"{STD}/config/rules-core/rules/core-no-async.yml": (
             "id: core-no-async\nrule:\n  kind: x\n"
         ),
     })

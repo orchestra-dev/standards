@@ -223,7 +223,8 @@ UNUSED_FINDINGS: Final = FrozenList((
     ),
 ))
 HINTS_REPORTER: Final = (
-    STANDARDS / "packages/typescript/config/knip-hints.config.mjs"
+    STANDARDS
+    / "packages/typescript/src/standards_typescript/config/knip-hints.config.mjs"
 ).as_posix()
 HINTS: Final = dumps(
     FrozenList((
@@ -528,7 +529,8 @@ def test_format_checks_the_selected_packages_with_the_standard_config(
     )
     (call,) = calls(tools)
     standard = (
-        STANDARDS / "packages/typescript/config/.oxfmtrc.json"
+        STANDARDS
+        / "packages/typescript/src/standards_typescript/config/.oxfmtrc.json"
     ).as_posix()
     assert (
         f" --list-different --no-error-on-unmatched-pattern --config={standard} "
@@ -626,7 +628,8 @@ def test_types_reports_the_errors_effect_tsgo_found(tools: Path) -> None:
         "extends": [
             f"{real}/tsconfig.json",
             (
-                STANDARDS / "packages/typescript/config/tsconfig.base.json"
+                STANDARDS
+                / "packages/typescript/src/standards_typescript/config/tsconfig.base.json"
             ).as_posix(),
         ],
         "compilerOptions": FrozenOrderedDict.of({
@@ -745,7 +748,7 @@ def test_the_standards_own_exceptions_run_policy_without_oxlint(
 ) -> None:
     node = Node()
     defaults = nowhere(
-        STANDARDS / "packages/typescript/config",
+        STANDARDS / "packages/typescript/src/standards_typescript/config",
         shells.faked(partial(node.run, tools.parent)),
     )
     own = replace(defaults, logs=tools.parent / "logs")
@@ -754,7 +757,9 @@ def test_the_standards_own_exceptions_run_policy_without_oxlint(
 
 
 def test_the_standards_own_check_leaves_out_their_parts() -> None:
-    own = context(STANDARDS / "packages/typescript/config")
+    own = context(
+        STANDARDS / "packages/typescript/src/standards_typescript/config"
+    )
     paths = FrozenList(project_paths(own))
     assert PurePosixPath("tsconfig.base.json") in paths
     assert not any(PurePosixPath("fixtures") in path.parents for path in paths)
@@ -1027,7 +1032,10 @@ def test_knip_reads_the_fallback_stryker_config_when_the_project_has_none(
             "config": ["node_modules/.cache/standards/stryker-fallback.json"],
         }),
     })
-    standard = STANDARDS / "packages/typescript/config/stryker.config.json"
+    standard = (
+        STANDARDS
+        / "packages/typescript/src/standards_typescript/config/stryker.config.json"
+    )
     assert fallback.read_bytes() == standard.read_bytes()
 
 
@@ -1437,7 +1445,11 @@ def test_the_tests_report_the_failures_in_vitest_json(npx: Path) -> None:
     )
     for name in ("vitest.config.ts", "vitest.setup.ts"):
         copied = npx / "node_modules/.cache/standards" / name
-        standard = STANDARDS / "packages/typescript/config" / name
+        standard = (
+            STANDARDS
+            / "packages/typescript/src/standards_typescript/config"
+            / name
+        )
         assert copied.read_bytes() == standard.read_bytes()
     log = (npx.parent / f"logs/{check}.log").read_text(encoding="utf-8")
     assert "vitest printed" in log
@@ -1576,7 +1588,11 @@ def test_vitest_emits_the_same_profile_for_each_participating_workspace(
     cache = "node_modules/.cache/standards"
     setup = "vitest.fast-check.setup.ts"
     config = (npx / cache / "vitest.fast-check.config.ts").read_text()
-    standard = (STANDARDS / "packages/typescript/config" / setup).read_bytes()
+    standard = (
+        STANDARDS
+        / "packages/typescript/src/standards_typescript/config"
+        / setup
+    ).read_bytes()
     for workspace in (first, second):
         emitted = npx / workspace / cache / setup
         assert emitted.as_posix() in config
@@ -1669,7 +1685,8 @@ def test_mutation_logs_the_counts_and_survivors_and_passes(npx: Path) -> None:
     )
     config = generated_config(npx, "stryker.config.mjs")
     standard = (
-        STANDARDS / "packages/typescript/config/stryker.config.json"
+        STANDARDS
+        / "packages/typescript/src/standards_typescript/config/stryker.config.json"
     ).as_uri()
     assert f'import config from "{standard}"' in config
     assert 'mutate: [...["src/a.ts:1-4", "src/b.ts:1-1"], ...[]]' in config
@@ -1797,7 +1814,9 @@ def test_rule_scans_tsx_files_with_tsx_twins_of_the_rules(tools: Path) -> None:
     context = given(tools, node)
     assert ran(context, "rules", FrozenList()) == Verdict(status=Passed())
     scripts, tsx = calls(tools)
-    standard = STANDARDS / "packages/typescript/config/rules"
+    standard = (
+        STANDARDS / "packages/typescript/src/standards_typescript/config/rules"
+    )
     twins = context.logs / "rules-tsx"
     assert f"--config {(standard / 'sgconfig.yml').as_posix()} " in scripts
     assert scripts.endswith("-- src/a.ts src/view.tsx")

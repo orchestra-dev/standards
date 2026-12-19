@@ -629,7 +629,7 @@ def test_duplication_runs_over_the_whole_project(root: Path) -> None:
             "-y",
             f"jscpd@{pin}",
             "--config",
-            (STANDARDS / "jscpd.json").as_posix(),
+            (STANDARDS / "checks/src/checks/jscpd.json").as_posix(),
             "--format",
             "python",
             "--silent",

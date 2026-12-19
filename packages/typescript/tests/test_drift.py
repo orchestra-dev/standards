@@ -109,10 +109,10 @@ STANDARD_STRYKER: Final = dumps(
     default=dict,
 )
 TYPESCRIPT_STANDARDS: Final = FrozenOrderedDict.of({
-    "packages/typescript/config/oxlint.config.ts": STANDARD_OXLINT_SOURCE,
-    "packages/typescript/config/tsconfig.base.json": STANDARD_TSCONFIG,
-    "packages/typescript/config/stryker.config.json": STANDARD_STRYKER,
-    "packages/typescript/config/vitest.config.ts": (
+    "config/oxlint.config.ts": STANDARD_OXLINT_SOURCE,
+    "config/tsconfig.base.json": STANDARD_TSCONFIG,
+    "config/stryker.config.json": STANDARD_STRYKER,
+    "config/vitest.config.ts": (
         "const modes = {\n"
         "\tfast: { runs: 10 },\n"
         "\tfull: {runs:1000},\n"
@@ -162,7 +162,7 @@ def oxlint_drift_of[P](
             }),
             default=dict,
         ),
-        "packages/typescript/config/oxlint.config.ts": dumps(
+        "config/oxlint.config.ts": dumps(
             FrozenOrderedDict.of({**STANDARD_OXLINT}),
             default=dict,
         ),
@@ -192,7 +192,7 @@ def test_typescript_project_matching_the_standard_has_no_drift() -> None:
     })
     resolved = FrozenOrderedDict.of({
         OXLINT: dumps(FrozenOrderedDict.of({**STANDARD_OXLINT}), default=dict),
-        "packages/typescript/config/oxlint.config.ts": dumps(
+        "config/oxlint.config.ts": dumps(
             FrozenOrderedDict.of({**STANDARD_OXLINT}),
             default=dict,
         ),
@@ -349,7 +349,7 @@ def resolved_drift[S, P](
     })
     resolved = FrozenOrderedDict.of({
         OXLINT: dumps(FrozenOrderedDict.of({**project}), default=dict),
-        "packages/typescript/config/oxlint.config.ts": dumps(
+        "config/oxlint.config.ts": dumps(
             FrozenOrderedDict.of({**standard}),
             default=dict,
         ),
@@ -594,7 +594,7 @@ def test_typescript_strict_off_without_a_standard_flag() -> None:
     standards = FrozenOrderedDict.of({
         **TYPESCRIPT_STANDARDS
     }) | FrozenOrderedDict.of({
-        "packages/typescript/config/tsconfig.base.json": dumps(
+        "config/tsconfig.base.json": dumps(
             FrozenOrderedDict.of({"compilerOptions": EMPTY_MAPPING}),
             default=dict,
         ),
@@ -725,9 +725,7 @@ def test_oxlint_rejects_an_unknown_severity_naming_its_setting(
     resolved = FrozenOrderedDict.of({
         f"{OXLINT}#inspection": dumps(inspection, default=dict),
     })
-    path = (
-        OXLINT if stage == "project" else f"packages/typescript/config/{OXLINT}"
-    )
+    path = OXLINT if stage == "project" else f"config/{OXLINT}"
     found = typescript_drift(
         snapshot(
             FrozenOrderedDict.of({OXLINT: EXTENDING}),
@@ -758,7 +756,7 @@ def test_a_strict_flag_that_is_no_boolean_is_refused() -> None:
     standards = FrozenOrderedDict.of({
         **TYPESCRIPT_STANDARDS
     }) | FrozenOrderedDict.of({
-        "packages/typescript/config/tsconfig.base.json": dumps(
+        "config/tsconfig.base.json": dumps(
             FrozenOrderedDict.of({"compilerOptions": EMPTY_MAPPING}),
             default=dict,
         ),
@@ -798,7 +796,7 @@ def test_an_oxlint_config_without_a_resolved_standard_is_held_to_none() -> None:
 
 @pytest.mark.parametrize(
     "side",
-    FrozenList((OXLINT, f"packages/typescript/config/{OXLINT}")),
+    FrozenList((OXLINT, f"config/{OXLINT}")),
 )
 def test_a_resolved_oxlint_config_with_an_unknown_severity_is_named(
     side: str,
@@ -809,7 +807,7 @@ def test_a_resolved_oxlint_config_with_an_unknown_severity_is_named(
     })
     resolved = FrozenOrderedDict.of({
         OXLINT: "{}",
-        f"packages/typescript/config/{OXLINT}": "{}",
+        f"config/{OXLINT}": "{}",
     }) | FrozenOrderedDict.of({
         side: dumps(
             FrozenOrderedDict.of({
@@ -869,7 +867,7 @@ def test_oxlint_validate_names_the_standard_config_holding_a_bad_severity() -> (
     assert refusal(
         oxlint_validate(Ok(inspection), exceptions=load(None)),
     ).startswith(
-        "packages/typescript/config/oxlint.config.ts: categories.style",
+        "config/oxlint.config.ts: categories.style",
     )
 
 

@@ -45,7 +45,7 @@ def test_policy_rejects_an_oxlint_exception_for_no_tracked_file() -> None:
 
 RESOLVED: Final = FrozenOrderedDict.of({
     "oxlint.config.ts": "/logs/project.json",
-    "packages/typescript/config/oxlint.config.ts": "/logs/standard.json",
+    "config/oxlint.config.ts": "/logs/standard.json",
 })
 
 

@@ -323,7 +323,7 @@ def test_fixture_commands_read_their_inputs_without_other_tests() -> None:
             (typescript,),
         ),
         (
-            "packages/typescript/config/fixtures/compliant/package.json",
+            "packages/typescript/src/standards_typescript/config/fixtures/compliant/package.json",
             (typescript,),
         ),
         ("uv.lock", (typescript, workflow)),

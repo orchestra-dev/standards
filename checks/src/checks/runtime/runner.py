@@ -108,6 +108,7 @@ from checks.plan.verdicts import explained, verdict_of
 from checks.runtime import durations, measurements, notes, pool, process
 from checks.runtime.budget import OverBudgetError, bounded
 from checks.runtime.git import repository, resolved, top, tracks_modes
+from checks.runtime.installed_tools import packaged_pins
 from checks.runtime.keying import (
     context_of,
     declared,
@@ -115,6 +116,7 @@ from checks.runtime.keying import (
     test_inputs_of,
 )
 from checks.runtime.mutation import plan_mutations
+from checks.runtime.standards_source import installed_identity
 from checks.runtime.stream import Indexing, RunResult, check_line, emit
 from checks.runtime.units import (
     Batch,
@@ -226,6 +228,7 @@ class Session:
     repo: Result[Repository, GitFailure]
     durations: Path
     test_inputs: str | None = None
+    installed_standards: str | None = None
 
 
 @final
@@ -334,7 +337,10 @@ def checking_of(check: Check, *, session: Session, language: str) -> Checking:
     standards: Path = session.run.home
     home = standards.resolve()
     root = repository_root(session)
-    outside = outside_commit(root=root, home=home)
+    outside = session.installed_standards
+    revision = (
+        outside if outside is not None else outside_commit(root=root, home=home)
+    )
     tools = pinned(
         check.tools, session=session, toolchain=check.options.toolchain
     )
@@ -348,7 +354,7 @@ def checking_of(check: Check, *, session: Session, language: str) -> Checking:
         check=check_name(language, check=check.name),
         units=check.units,
         checkers=check.checkers,
-        version=version_of(versions, outside=outside),
+        version=version_of(versions, outside=revision),
         shipped=(
             Shipped(
                 paths=FrozenList(Path(path) for path in check.shipped),
@@ -359,7 +365,7 @@ def checking_of(check: Check, *, session: Session, language: str) -> Checking:
             else None
         ),
         standards_source=ExternalStandards()
-        if outside is not None
+        if revision is not None
         else RepositoryStandards(),
         side=check.side,
         test_inputs=session.test_inputs if check.name == "test" else None,
@@ -1504,6 +1510,11 @@ def prepared(started: Run, *, host: Host) -> Prepared:
         repo=repo,
         durations=durations.location(repo, run=started),
         test_inputs=inputs.value if isinstance(inputs, Ok) else None,
+        installed_standards=installed_identity(
+            top(repo.value), language=started.package.language
+        )
+        if isinstance(repo, Ok) and started.home == packaged_pins()
+        else None,
     )
     return Prepared(
         session=session,

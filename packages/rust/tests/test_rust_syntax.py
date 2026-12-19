@@ -52,7 +52,7 @@ def test_required_external_value_has_a_file_scoped_exception() -> None:
             "vendor.rs": source,
             "internal.rs": source,
             "exceptions.toml": entry("vendor.rs", rule="record-format"),
-            "/std/packages/rust/config/clippy.toml": 'disallowed-types = [{ path = "serde_json::Value" }]',
+            "/std/config/clippy.toml": 'disallowed-types = [{ path = "serde_json::Value" }]',
         }),
     )
     assert result.status == 1
@@ -175,7 +175,7 @@ def test_the_policy_reports_an_assert_over_an_inequality() -> None:
         ),
         FrozenOrderedDict.of({
             "src/lib.rs": "fn f() { assert!(left != right); }",
-            "/std/packages/rust/config/clippy.toml": "",
+            "/std/config/clippy.toml": "",
         }),
     )
     assert result.status == 1

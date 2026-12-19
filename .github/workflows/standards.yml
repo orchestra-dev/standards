@@ -46,7 +46,7 @@ jobs:
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
-          node-version-file: packages/typescript/config/tools/package.json
+          node-version-file: packages/typescript/src/standards_typescript/config/tools/package.json
 
       - run: uv python install
 

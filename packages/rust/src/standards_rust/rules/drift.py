@@ -161,7 +161,7 @@ def clippy_drift(
         )
 
 
-CONFIG: Final = "packages/rust/config"
+CONFIG: Final = "config"
 CARGO_FRAGMENT: Final = f"{CONFIG}/Cargo.fragment.toml"
 CLIPPY_STANDARD: Final = f"{CONFIG}/clippy.toml"
 MUTANTS: Final = ".cargo/mutants.toml"
