@@ -956,3 +956,25 @@ def test_only_a_shell_package_may_import_node_modules() -> None:
         "excludeFiles": [],
         "rules": FrozenOrderedDict.of({"import/no-nodejs-modules": "off"}),
     })
+
+
+def test_the_same_restrictions_in_different_orders_share_one_override() -> None:
+    first = "./packages/io/a.ts"
+    second = "./packages/io/b.ts"
+    template = web_fixture(
+        "test_typescript_layers/nearest-layer-imports-template.ts"
+    ).replace("__KEPT__", "./packages/io/pure/b.ts")
+    texts = FrozenOrderedDict.of({
+        **NESTED,
+        "x.ts": template.replace("__BLOCKED__", first).replace(
+            "__REEXPORT__", second
+        ),
+        "y.ts": template.replace("__BLOCKED__", second).replace(
+            "__REEXPORT__", first
+        ),
+    })
+    *_, relative = overrides(texts, *NESTED_FILES, "y.ts", "packages/io/b.ts")
+    assert scope(relative) == (("x.ts", "y.ts"), TOOLING)
+    assert FrozenList(
+        name for name in allowed(relative) if name.startswith(".")
+    ) == (first, second)

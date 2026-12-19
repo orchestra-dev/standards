@@ -197,6 +197,7 @@ description: The standards' rules for Python code. Use whenever you write or edi
 - count in one expression: `FrozenOrderedDict.of(Counter(words))` (`manual-dict-counter-if-else`)
 - take the first match with `next`: `next((item for item in items if item.ok), None)` (`manual-find-return-none`)
 - sort a generator in the return: `return sorted(item.name for item in items)` (`materialize-then-sort-return`)
+- keep first-seen unique values in an `OrderedSet` and use an `OrderedSequence` when positions matter. Accept `Iterable` for one traversal or `OrderedCollection` for repeatable traversal. Use `duplicates` from std.collections to test for duplicates (`nested-frozen-collection-conversion`)
 - iterate a source that holds no `None`, filtered where it is built, and annotate its element type without `None` (`none-continue-in-loop`)
 - use a named field, mapping lookup, iteration, or unpacking (`operator-item-access`)
 - name the idea: move the conditions into a predicate, `if is_selectable(cell, player=player)`, or a nested stream into a function of its own (`readability-budget`)

@@ -359,21 +359,21 @@ def ignored_names(entry: ExceptionEntry, *, key: str) -> FrozenList[str]:
 
 def named_items(
     exceptions: Exceptions,
-) -> OrderedMapping[PurePosixPath, FrozenOrderedDict[str, FrozenList[str]]]:
+) -> OrderedMapping[
+    PurePosixPath, FrozenOrderedDict[str, FrozenOrderedSet[str]]
+]:
     return FrozenOrderedDict(
         (
             workspace,
             FrozenOrderedDict(
                 (
                     key,
-                    FrozenList(
-                        FrozenOrderedSet(
-                            name
-                            for entry in unused_by_name(exceptions.entries)
-                            if workspace_of(PurePosixPath(str(entry.path)))
-                            == workspace
-                            for name in ignored_names(entry, key=key)
-                        ),
+                    FrozenOrderedSet(
+                        name
+                        for entry in unused_by_name(exceptions.entries)
+                        if workspace_of(PurePosixPath(str(entry.path)))
+                        == workspace
+                        for name in ignored_names(entry, key=key)
                     ),
                 )
                 for key in IGNORED
@@ -409,7 +409,7 @@ def with_names(
     workspaces: OrderedMapping[str, json.Value],
     *,
     items: OrderedMapping[
-        PurePosixPath, FrozenOrderedDict[str, FrozenList[str]]
+        PurePosixPath, FrozenOrderedDict[str, FrozenOrderedSet[str]]
     ],
 ) -> FrozenOrderedDict[str, json.Value]:
     return FrozenOrderedDict.of({

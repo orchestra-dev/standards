@@ -9,7 +9,12 @@ from standards_testkit.helpers import NO_REPOSITORY, PINS, STANDARDS, entry, ok
 from standards_testkit.shells import context, faked, log, printed
 from standards_testkit.verdicts import ran
 from standards_testkit.worktrees import repository, tracked, write
-from std.collections import FrozenList, FrozenOrderedDict, OrderedSequence
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    FrozenOrderedSet,
+    OrderedSequence,
+)
 from std.result import Err, Ok
 from std.schema import Malformed
 
@@ -82,7 +87,7 @@ def repository_check(name: str, given: Context) -> Check:
 
 
 def unscanned(_context: Context, *, selected: OrderedSequence[str]) -> Verdict:
-    return Verdict(status=Passed(), passed=FrozenList(selected))
+    return Verdict(status=Passed(), passed=FrozenOrderedSet(selected))
 
 
 def test_the_core_lists_the_repository_checks_after_the_policy(
@@ -1019,13 +1024,13 @@ def test_rule_cases_test_the_selected_rules_of_each_config(root: Path) -> None:
     assert check.tools == ("AST_GREP",)
     assert ran(check, given=given) == Verdict(
         status=Failed(),
-        passed=FrozenList(("a/rules/w.yml", "a/rules/x.y.yml")),
+        passed=FrozenOrderedSet(("a/rules/w.yml", "a/rules/x.y.yml")),
     )
     _ = (given.logs / "rule-cases.log").unlink()
     chosen = ("a/rules/x.y.yml", "a/rules/w.yml", "b/rules/z.yml", "gone.yml")
     assert cased(given, selected=FrozenList(chosen)) == Verdict(
         status=Failed(),
-        passed=FrozenList(chosen[:2]),
+        passed=FrozenOrderedSet(chosen[:2]),
     )
     pinned = f"-q --from ast-grep-cli=={PINS.AST_GREP} ast-grep test"
     tested = f"{pinned} --config {{}}/sgconfig.yml --skip-snapshot-tests"
@@ -1080,7 +1085,7 @@ def test_rule_cases_fail_each_rule_without_a_note_or_a_known_topic(
     )
     assert cased(given, selected=FrozenList(selected)) == Verdict(
         status=Failed(),
-        passed=FrozenList(("a/rules/kept.yml", "a/rules/quiet.yml")),
+        passed=FrozenOrderedSet(("a/rules/kept.yml", "a/rules/quiet.yml")),
     )
     assert log(given, check="rule-cases").splitlines()[-2:] == [
         (

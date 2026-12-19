@@ -1398,7 +1398,7 @@ def tsx_config(context: Context) -> str:
 
 
 def rule_scans(context: Context) -> FrozenList[Scan]:
-    scripts = FrozenList(script_paths(context))
+    scripts = FrozenOrderedSet(script_paths(context))
     return FrozenList((
         Scan(
             config=(HOME / RULES_FOLDER / SGCONFIG).as_posix(),
@@ -1407,7 +1407,9 @@ def rule_scans(context: Context) -> FrozenList[Scan]:
         ),
         Scan(
             config=tsx_config(context),
-            files=FrozenList(path for path in scripts if path.suffix == ".tsx"),
+            files=FrozenOrderedSet(
+                path for path in scripts if path.suffix == ".tsx"
+            ),
             item_matching=ItemMatching.UNNAMED,
         ),
     ))

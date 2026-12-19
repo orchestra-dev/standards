@@ -25,6 +25,7 @@ lazy from librarian.core.symbol_kinds import SymbolKinds
 from standards_python.rules.catalog import (
     EAGER_NEXT_DEFAULT,
     IGNORED_COMPREHENSION,
+    NESTED_FROZEN_CONVERSION,
 )
 from standards_python.rules.source import Finding, guided_finding
 
@@ -44,14 +45,26 @@ DEFAULT: Final = Guided(
     ),
     topic=Topic.CONTROL_FLOW,
 )
+CONVERSION: Final = Guided(
+    note=(
+        "keep first-seen unique values in an `OrderedSet` and use an"
+        " `OrderedSequence` when positions matter. Accept `Iterable` for"
+        " one traversal or `OrderedCollection` for repeatable traversal."
+        " Use `duplicates` from std.collections to test for duplicates"
+    ),
+    topic=Topic.COLLECTIONS,
+)
 GUIDANCE: Final = FrozenOrderedDict.of({
     EAGER_NEXT_DEFAULT: DEFAULT,
     IGNORED_COMPREHENSION: LOOP,
+    NESTED_FROZEN_CONVERSION: CONVERSION,
 })
-FROZEN: Final = FrozenOrderedSet((
+SEQUENCES_AND_SETS: Final = FrozenOrderedSet((
     ("std.collections", "FrozenList"),
-    ("std.collections", "FrozenOrderedDict"),
     ("std.collections", "FrozenOrderedSet"),
+))
+FROZEN: Final = SEQUENCES_AND_SETS | FrozenOrderedSet((
+    ("std.collections", "FrozenOrderedDict"),
 ))
 CONSUMERS: Final = FROZEN | FrozenOrderedSet((
     ("builtins", "all"),
@@ -147,6 +160,24 @@ def next_default(node: AST, *, kinds: SymbolKinds) -> Finding | None:
             return None
 
 
+def conversion(node: AST, *, kinds: SymbolKinds) -> Finding | None:
+    match node:
+        case Call(args=[Call() as inner], keywords=[]) if (
+            called(node, kinds=kinds) in SEQUENCES_AND_SETS
+            and (target := called(inner, kinds=kinds)) is not None
+            and target in SEQUENCES_AND_SETS
+        ):
+            _, name = target
+            return guided_finding(
+                node,
+                rule=NESTED_FROZEN_CONVERSION,
+                message=f"This call immediately converts a complete `{name}`",
+                guide=CONVERSION,
+            )
+        case _:
+            return None
+
+
 def findings(tree: Module, *, kinds: SymbolKinds) -> Iterator[Finding]:
     for node in walk(tree):
         if value := discarded(node, kinds=kinds):
@@ -158,3 +189,5 @@ def findings(tree: Module, *, kinds: SymbolKinds) -> Iterator[Finding]:
             )
         if fallback := next_default(node, kinds=kinds):
             yield fallback
+        if nested := conversion(node, kinds=kinds):
+            yield nested

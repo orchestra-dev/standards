@@ -117,7 +117,7 @@ class Profile:
 class CoreSettings:
     part: PurePosixPath
     source: PurePosixPath
-    modules: FrozenList[ModuleName]
+    modules: FrozenOrderedSet[ModuleName]
     pure: FrozenList[ModuleName]
 
 

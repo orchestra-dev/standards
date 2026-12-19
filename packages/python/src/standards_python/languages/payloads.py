@@ -337,7 +337,7 @@ def python_tools(tables: ToolTables) -> PythonTools:
     found_basedpyright = tables.get("basedpyright")
     standards = tables.get("standards", StandardsTable())
     return PythonTools(
-        test_tools=standards.get("test_tools", FrozenList[FixtureTool]()),
+        test_tools=FrozenOrderedSet(standards.get("test_tools", ())),
         interfaces=FrozenList(
             map(module_name, standards.get("interfaces", ())),
         ),

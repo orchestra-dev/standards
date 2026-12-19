@@ -156,7 +156,7 @@ def checked(
 
 def test_the_core_sources_are_the_core_files_the_metadata_names() -> None:
     found = libraries(read_metadata(METADATA))
-    assert sources_of(found, files=map(PurePosixPath, FILES)) == (
+    assert FrozenList(sources_of(found, files=map(PurePosixPath, FILES))) == (
         PurePosixPath(CORE_ROOT),
         PurePosixPath("core/src/a.rs"),
     )

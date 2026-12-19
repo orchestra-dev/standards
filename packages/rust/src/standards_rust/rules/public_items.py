@@ -316,7 +316,7 @@ def exported(entry: PublicEntry) -> bool:
 
 def public_items(
     index: OrderedMapping[str, PublicEntry],
-) -> FrozenList[PublicItem]:
+) -> Iterator[PublicItem]:
     owned = FrozenList(owned_items(index))
     nested = FrozenOrderedSet(str(member.identifier) for member in owned)
     top = (
@@ -329,9 +329,7 @@ def public_items(
         for member in owned
         if (entry := index.get(str(member.identifier))) is not None
     )
-    return FrozenList(
-        FrozenOrderedSet(item for item in (*top, *inner) if item is not None),
-    )
+    return (item for item in (*top, *inner) if item is not None)
 
 
 @final
@@ -375,7 +373,7 @@ def read_public(
     source: str | None,
     *,
     records: Records,
-) -> Steps[FrozenList[PublicItem] | UnreadDocument, Malformed]:
+) -> Steps[FrozenOrderedSet[PublicItem] | UnreadDocument, Malformed]:
     if source is None:
         return UnreadDocument(version=None)
     envelope = yield from decoded(
@@ -387,4 +385,4 @@ def read_public(
     document = yield from decoded(
         records, schema=PUBLIC_DOCUMENT, source=source
     )
-    return public_items(document.index)
+    return FrozenOrderedSet(public_items(document.index))

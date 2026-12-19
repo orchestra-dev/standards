@@ -246,11 +246,9 @@ def sources_of(
     found: OrderedSequence[Library],
     *,
     files: Iterable[PurePosixPath],
-) -> FrozenList[PurePosixPath]:
+) -> FrozenOrderedSet[PurePosixPath]:
     roots = FrozenList(library.root for library in found)
-    return FrozenList(
-        FrozenOrderedSet((*roots, *core_files(found, files=files))),
-    )
+    return FrozenOrderedSet((*roots, *core_files(found, files=files)))
 
 
 @final

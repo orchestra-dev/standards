@@ -99,7 +99,7 @@ def core_settings(root: Path, /, *, part: PurePosixPath) -> CoreSettings | None:
             return CoreSettings(
                 part=part,
                 source=source,
-                modules=FrozenList(FrozenOrderedSet(modules)),
+                modules=FrozenOrderedSet(modules),
                 pure=found.tools.pure,
             )
         case _:

@@ -645,7 +645,7 @@ def layer_rule(
     *,
     packages: OrderedSequence[Package],
     allowed: OrderedSequence[str] = EMPTY_PATHS,
-    relative: OrderedSequence[str] = EMPTY_PATHS,
+    relative: Iterable[str] = EMPTY_PATHS,
 ) -> object:
     if package.layer == Layer.CORE:
         return core_rule(
@@ -751,19 +751,17 @@ def relative_imports(
     *,
     packages: OrderedSequence[Package],
     source: str | None,
-) -> FrozenList[str]:
+) -> Iterator[str]:
     directory = placement.file.parent
     denied = denied_layers(placement.package.layer)
-    return FrozenList(
-        FrozenOrderedSet(
-            name
-            for name in local_specifiers(
-                placement.file.as_posix(),
-                source=source,
-            )
-            if not escapes(target := normalized(f"{directory}/{name}"))
-            and target_layer(target, packages=packages) in denied
-        ),
+    return (
+        name
+        for name in local_specifiers(
+            placement.file.as_posix(),
+            source=source,
+        )
+        if not escapes(target := normalized(f"{directory}/{name}"))
+        and target_layer(target, packages=packages) in denied
     )
 
 
@@ -787,7 +785,7 @@ def allowed_imports(
 class FileRules:
     package: Package
     allowed: FrozenList[str]
-    relative: FrozenList[str]
+    relative: FrozenOrderedSet[str]
 
 
 def adjusted(
@@ -804,10 +802,12 @@ def adjusted(
                 allowed=FrozenList(
                     allowed_imports(placement, exceptions=exceptions)
                 ),
-                relative=relative_imports(
-                    placement,
-                    packages=packages,
-                    source=texts.get(placement.file),
+                relative=FrozenOrderedSet(
+                    relative_imports(
+                        placement,
+                        packages=packages,
+                        source=texts.get(placement.file),
+                    )
                 ),
             ),
             placement.file.as_posix(),

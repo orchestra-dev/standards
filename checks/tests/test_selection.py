@@ -443,7 +443,7 @@ def test_a_failed_verdict_that_passed_the_scope_credits_it() -> None:
                 line=1,
             ),
         )),
-        passed=FrozenList(("b",)),
+        passed=FrozenOrderedSet(("b",)),
     )
     assert credited(failed, scope="b") == Verdict(status=Passed())
     assert credited(failed, scope="a") == failed
@@ -451,7 +451,7 @@ def test_a_failed_verdict_that_passed_the_scope_credits_it() -> None:
     assert (
         credited(replace(failed, status=skipped), scope="b").status == skipped
     )
-    passed = Verdict(status=Passed(), passed=FrozenList(("b",)))
+    passed = Verdict(status=Passed(), passed=FrozenOrderedSet(("b",)))
     assert credited(passed, scope="b") is passed
 
 
@@ -473,7 +473,7 @@ def test_a_failed_scope_reports_only_the_findings_the_verdict_gives_it() -> (
                 path=PurePosixPath("c.py"),
             ),
         )),
-        passed=FrozenList(("b",)),
+        passed=FrozenOrderedSet(("b",)),
         owned=FrozenOrderedDict.of({"a.py": FrozenList((own,))}),
     )
     assert credited(failed, scope="a.py") == replace(failed, findings=(own,))
@@ -488,7 +488,9 @@ def test_a_passed_scope_keeps_the_findings_the_verdict_gives_it() -> None:
         path=PurePosixPath("b.py"),
     )
     owned = FrozenOrderedDict.of({"b.py": FrozenList((own,))})
-    failed = Verdict(status=Failed(), passed=FrozenList(("b.py",)), owned=owned)
+    failed = Verdict(
+        status=Failed(), passed=FrozenOrderedSet(("b.py",)), owned=owned
+    )
     assert credited(failed, scope="b.py") == Verdict(
         status=Passed(),
         findings=FrozenList((own,)),

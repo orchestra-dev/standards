@@ -162,7 +162,9 @@ class GitPin:
 @final
 @record
 class PythonTools:
-    test_tools: FrozenList[FixtureTool] = field(default_factory=FrozenList)
+    test_tools: FrozenOrderedSet[FixtureTool] = field(
+        default_factory=FrozenOrderedSet[FixtureTool]
+    )
     interfaces: FrozenList[ModuleName] = field(default_factory=FrozenList)
     pure: FrozenList[ModuleName] = field(default_factory=FrozenList)
     role: ProjectRole | None = None

@@ -1326,16 +1326,14 @@ def charged(
     return replace(
         verdict,
         owned=FrozenOrderedDict.of(found),
-        passed=FrozenList(
-            FrozenOrderedSet((
-                *verdict.passed,
-                *(
-                    place
-                    for each in ran.ran
-                    if (place := place_of(each)) not in found
-                ),
-            )),
-        ),
+        passed=FrozenOrderedSet((
+            *verdict.passed,
+            *(
+                place
+                for each in ran.ran
+                if (place := place_of(each)) not in found
+            ),
+        )),
     )
 
 
@@ -1481,13 +1479,11 @@ def test_scopes(
     )
 
 
-def file_ids(keyed: Iterable[Keyed], *, part: Part) -> FrozenList[str]:
-    return FrozenList(
-        FrozenOrderedSet(
-            each
-            for subject in subjects_in(keyed)
-            if (each := file_id(subject, part=part)) is not None
-        ),
+def file_ids(keyed: Iterable[Keyed], *, part: Part) -> OrderedSet[str]:
+    return FrozenOrderedSet(
+        each
+        for subject in subjects_in(keyed)
+        if (each := file_id(subject, part=part)) is not None
     )
 
 

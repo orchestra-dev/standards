@@ -560,11 +560,11 @@ def credited(
     selected: OrderedSequence[str],
     checked: Verdict | None = None,
     undocumented: Iterable[str] = (),
-) -> FrozenList[str]:
+) -> FrozenOrderedSet[str]:
     metadata = metadata_of(context)
     match metadata:
         case Err():
-            return FrozenList()
+            return FrozenOrderedSet()
         case _:
             pass
     built = logged_text(context.logs / f"{check}.jsonl")
@@ -582,7 +582,7 @@ def credited(
         selected=selected,
         metadata=metadata.value,
     )
-    return found.value if isinstance(found, Ok) else FrozenList()
+    return found.value if isinstance(found, Ok) else FrozenOrderedSet()
 
 
 CLIPPY_UNRUN: Final = Reason(text="Clippy could not verify this crate")
@@ -593,7 +593,7 @@ def lint_unrun(
     *,
     packages: OrderedSequence[standards_rust.rules.cargo.Package],
     verified: OrderedSet[str],
-    findings: OrderedSequence[Finding],
+    findings: Iterable[Finding],
 ) -> Iterator[tuple[str, Reason]]:
     snapshot = context.snapshot
     match snapshot:
@@ -661,10 +661,10 @@ def lint_outcome(
     failed = any(report.status for report in reports)
     return Verdict(
         status=Failed(reason=next(iter(reasons), None)) if failed else Passed(),
-        findings=findings,
-        passed=FrozenList(name for name in selected if name in verified)
+        findings=FrozenList(findings),
+        passed=FrozenOrderedSet(name for name in selected if name in verified)
         if failed
-        else FrozenList(),
+        else FrozenOrderedSet(),
         unrun=FrozenOrderedDict(
             lint_unrun(
                 context, packages=packages, verified=verified, findings=findings
@@ -1106,7 +1106,7 @@ def cored_outcome(
             return replace(
                 checked,
                 status=Failed(),
-                passed=FrozenList(
+                passed=FrozenOrderedSet(
                     name for name in selected if name in verified
                 ),
                 unrun=unrun,
@@ -1383,7 +1383,7 @@ def nextested(
             return undecoded(context, check=check, error=error)
         case loaded:
             excepted = loaded.value
-    globs = FrozenList(FrozenOrderedSet(map(str, excepted.paths(FLAKY))))
+    globs = FrozenOrderedSet(map(str, excepted.paths(FLAKY)))
     config = nextest_settings(context, junit=junit, exceptions=excepted)
     status = appended(
         context,
@@ -1748,7 +1748,7 @@ def rule_check(
 
 
 def core_scan(
-    context: Context, *, files: OrderedSequence[PurePosixPath]
+    context: Context, *, files: Iterable[PurePosixPath]
 ) -> Scan | Verdict:
     match metadata_of(context):
         case Err(error):
@@ -1757,7 +1757,7 @@ def core_scan(
             libraries = core_crates.libraries(metadata.value)
             return Scan(
                 config=RULES_CORE_CONFIG,
-                files=FrozenList(
+                files=FrozenOrderedSet(
                     core_crates.core_files(libraries, files=files)
                 ),
                 item_matching=ItemMatching.UNNAMED,
@@ -1765,7 +1765,7 @@ def core_scan(
 
 
 def rule_scans(context: Context) -> FrozenList[Scan] | Verdict:
-    files = FrozenList(written_in(context, language="rust"))
+    files = FrozenOrderedSet(written_in(context, language="rust"))
     match core_scan(context, files=files):
         case Verdict() as verdict:
             return verdict
@@ -1773,7 +1773,7 @@ def rule_scans(context: Context) -> FrozenList[Scan] | Verdict:
             return FrozenList((
                 Scan(
                     config=RULES_CONFIG,
-                    files=FrozenList(map(PurePosixPath, files)),
+                    files=files,
                     item_matching=ItemMatching.NAMED,
                 ),
                 core,

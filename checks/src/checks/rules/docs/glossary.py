@@ -461,16 +461,14 @@ def glossary_findings(
 def run(scope: Scope, *, texts: OrderedMapping[PurePosixPath, str]) -> Outcome:
     project = scope.prefix
     return summarized(
-        FrozenList(
-            FrozenOrderedSet(
-                finding
-                for name, paths in governed(scope).items()
-                for finding in glossary_findings(
-                    name,
-                    paths=paths,
-                    texts=texts,
-                    project=project,
-                )
-            ),
+        FrozenOrderedSet(
+            finding
+            for name, paths in governed(scope).items()
+            for finding in glossary_findings(
+                name,
+                paths=paths,
+                texts=texts,
+                project=project,
+            )
         ),
     )
