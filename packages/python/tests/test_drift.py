@@ -500,10 +500,8 @@ def test_standard_shell_profile_checks_its_contracts_for_the_project_package() -
         == ()
     )
     string_flags = matching.replace(
-        "allow_indirect_imports = true\nas_packages = false\n"
-        'unmatched_ignore_imports_alerting = "warn"',
-        'allow_indirect_imports = "TRUE"\nas_packages = "False"\n'
-        'unmatched_ignore_imports_alerting = " warn "',
+        'allow_indirect_imports = true\nas_packages = false\nunmatched_ignore_imports_alerting = "warn"',
+        'allow_indirect_imports = "TRUE"\nas_packages = "False"\nunmatched_ignore_imports_alerting = " warn "',
     )
     assert (
         drifted(
