@@ -28,6 +28,8 @@ from std.record import record
 lazy from checks.plan.results import Status
 lazy from checks.runtime.stream import CheckLine
 
+from tests.web_fixtures import web_fixture
+
 TYPESCRIPT: Final = (
     STANDARDS / "packages/typescript/src/standards_typescript/config"
 )
@@ -268,7 +270,11 @@ def test_fixture_projects_share_a_baseline_and_isolate_changes(
     baseline = fixtures.project(COMPLIANT, NO_FILES)
     overlaid = fixtures.project(
         COMPLIANT,
-        FrozenOrderedDict.of({path: "export const extra = 1;\n"}),
+        FrozenOrderedDict.of({
+            path: web_fixture(
+                "test_typescript_fixtures/fixture-projects-share-a-baseline-and-isolate-changes-overlaid.ts"
+            )
+        }),
     )
     assert git(overlaid, "rev-parse", "HEAD^") == git(
         baseline,
@@ -297,78 +303,12 @@ def test_fixture_projects_share_a_baseline_and_isolate_changes(
     assert not git(baseline, "ls-remote", "origin", "refs/heads/overlay")
 
 
-RUNS: Final = """import { Arbitrary, Effect, Schema } from "effect";
-import { expect, it } from "@effect/vitest";
-
-const runs = Effect.map(
-  Arbitrary.checkEffect(Arbitrary.schema(Schema.Number), () => true),
-  (result) => (result._tag === "Passed" ? result.runs : 0),
-);
-
-it.effect("checks {fast} cases", () =>
-  Effect.map(runs, (count) => {
-    expect(count).toBe({fast});
-  }),
-);
-
-it.effect(
-  "checks {slow} cases when slow",
-  () =>
-    Effect.map(runs, (count) => {
-      expect(count).toBe({slow});
-    }),
-  { tags: ["slow"] },
-);
-"""
+RUNS: Final = web_fixture("test_typescript_fixtures/runs.ts")
 
 
-MUTATED_RUNS: Final = """import { Arbitrary, Effect, Schema } from "effect";
-import { expect, it } from "@effect/vitest";
-import { greet } from "./index.ts";
-import { readConfigureGlobal } from "fast-check";
-
-const runs = Effect.map(
-  Arbitrary.checkEffect(Arbitrary.schema(Schema.String), (name) => greet({ name }).endsWith(name)),
-  (result) => (result._tag === "Passed" ? result.runs : 0),
-);
-
-it.effect("checks the cases of a mode of the standard", () =>
-  Effect.map(runs, (count) => {
-    expect([10, 1000]).toContain(count);
-  }),
-);
-
-it("uses the shared fast-check mutation profile", () => {
-  expect(readConfigureGlobal()).toStrictEqual({ numRuns: 10, seed: 42 });
-});
-"""
+MUTATED_RUNS: Final = web_fixture("test_typescript_fixtures/mutated-runs.ts")
 PROPERTY_TEST: Final = "packages/core/src/property-profile.test.ts"
-PROFILE: Final = """\
-import { describe, expect, it } from "@effect/vitest";
-import { check as evaluate, integer, property, readConfigureGlobal, sample } from "fast-check";
-
-const read = (Math: { readonly random: () => number }): number => Math.random();
-
-describe("deterministic tests", () => {
-  it("uses fixed test inputs", () => {
-    expect.hasAssertions();
-    const clock = { now: (): number => 20 };
-    const uuid = "10000000-0000-4000-8000-000000000000";
-    expect(read({ random: clock.now })).toBe(20);
-    expect(uuid).toHaveLength(36);
-  });
-
-  it("uses the shared fast-check profile", () => {
-    expect.hasAssertions();
-    expect(readConfigureGlobal()).toStrictEqual({ numRuns: 1000, seed: 42 });
-    const draws = sample(integer());
-    expect(draws).toHaveLength(1000);
-    expect(draws.slice(0, 3)).toStrictEqual([9, -994_490_854, -1_536_816_376]);
-    const statement = property(integer(), Number.isInteger);
-    expect(evaluate(statement, { examples: [[17]] }).failed).toBe(false);
-  });
-});
-"""
+PROFILE: Final = web_fixture("test_typescript_fixtures/profile.ts")
 
 
 FULL_RUNS: Final = FrozenOrderedDict.of({
@@ -401,14 +341,18 @@ TESTED_CHECKS: Final = FrozenList((*STATIC_CHECKS, "unused-tests", "test"))
 def test_only_declared_vitest_setup_files_may_register_hooks(
     fixtures: Fixtures,
 ) -> None:
-    hooks = 'import { afterEach, beforeEach } from "vitest";\nbeforeEach(() => reset());\nafterEach(() => reset());\n'
+    hooks = web_fixture(
+        "test_typescript_fixtures/only-declared-vitest-setup-files-may-register-hooks-hooks.ts"
+    )
     setup = "packages/core/src/recording.ts"
     config = "vitest.config.ts"
     project = fixtures.project(
         COMPLIANT,
         FrozenOrderedDict.of({
             setup: hooks,
-            config: 'export default { test: { setupFiles: "./packages/core/src/recording.ts" } };\n',
+            config: web_fixture(
+                "test_typescript_fixtures/only-declared-vitest-setup-files-may-register-hooks-project.ts"
+            ),
             "tsconfig.json": '{"extends":"./tsconfig.base.json","include":["packages","vitest.config.ts"]}\n',
         }),
     )
@@ -417,7 +361,10 @@ def test_only_declared_vitest_setup_files_may_register_hooks(
     assert fixtures.run_part(project, "rules", mode="verify").status == 0
 
     _ = (project / config).write_text(
-        "export default { test: {} };\n", encoding="utf-8"
+        web_fixture(
+            "test_typescript_fixtures/only-declared-vitest-setup-files-may-register-hooks.ts"
+        ),
+        encoding="utf-8",
     )
     _ = git(project, "add", config)
     assert fixtures.run_part(project, "rules", mode="verify").status == 1
@@ -434,7 +381,9 @@ def test_only_declared_vitest_setup_files_may_register_hooks(
 def test_undeclared_hook_files_are_refused_regardless_of_name(
     fixtures: Fixtures,
 ) -> None:
-    hooks = 'import { beforeEach } from "vitest";\nbeforeEach(reset);\n'
+    hooks = web_fixture(
+        "test_typescript_fixtures/undeclared-hook-files-are-refused-regardless-of-name-hooks.ts"
+    )
     passing = "packages/core/src/recording.ts"
     refused = "packages/core/src/sub/recording.ts"
     test_file = "packages/core/src/example.test.ts"
@@ -444,7 +393,9 @@ def test_undeclared_hook_files_are_refused_regardless_of_name(
             passing: hooks,
             refused: hooks,
             test_file: hooks,
-            "vitest.config.ts": 'export default { test: { setupFiles: [new URL("packages/core/src/recording.ts", import.meta.url).href] } };\n',
+            "vitest.config.ts": web_fixture(
+                "test_typescript_fixtures/undeclared-hook-files-are-refused-regardless-of-name-vitest-config.ts"
+            ),
             "tsconfig.json": '{"extends":"./tsconfig.base.json","include":["packages","vitest.config.ts"]}\n',
         }),
     ).checks.get("rules")
@@ -458,46 +409,9 @@ def test_undeclared_hook_files_are_refused_regardless_of_name(
 def test_the_lint_profile_enforces_typescript_parity(
     fixtures: Fixtures,
 ) -> None:
-    passing = """\
-type Task = { readonly tag: "pending" } | { readonly tag: "done" };
-interface Named { readonly name: string; }
-
-const label = (task: Task): string => {
-  switch (task.tag) {
-    case "pending": {
-      return "waiting";
-    }
-    case "done": {
-      return "finished";
-    }
-  }
-};
-
-const total = (first: number, second: number, third: number, fourth: number): number =>
-  first + second + third + fourth;
-
-const rename = (item: Named, name: string): Named => ({
-  ...item,
-  name,
-});
-
-const read = (value: unknown): string => typeof value === "string" ? value : "";
-const FIRST = 0;
-const first = (value: ReadonlyArray<string>): string => value[FIRST] ?? "";
-
-const enabled = (rows: ReadonlyArray<ReadonlyArray<string>>): boolean => {
-  for (const row of rows) {
-    for (const item of row) {
-      if (item.startsWith("a")) {
-        return item.endsWith("z");
-      }
-    }
-  }
-  return false;
-};
-
-export { enabled, first, label, read, rename, total };
-"""
+    passing = web_fixture(
+        "test_typescript_fixtures/the-lint-profile-enforces-typescript-parity-passing.ts"
+    )
     refused = (
         passing
         .replace('case "done":', "default:")
@@ -506,14 +420,22 @@ export { enabled, first, label, read, rename, total };
             "fourth: number, fifth: number): number =>\n  first + second + third + fourth + fifth;",
         )
         .replace(
-            "const rename = (item: Named, name: string): Named => ({\n  ...item,\n  name,\n});",
-            "const rename = (item: { name: string }, name: string): Named => { item.name = name; return item; };",
+            web_fixture(
+                "test_typescript_fixtures/the-lint-profile-enforces-typescript-parity-refused.ts"
+            ),
+            web_fixture(
+                "test_typescript_fixtures/the-lint-profile-enforces-typescript-parity-refused-3.ts"
+            ),
         )
         .replace('typeof value === "string" ? value : ""', "value as string")
         .replace('value[FIRST] ?? ""', "value[FIRST]!")
         .replace(
-            'return item.endsWith("z");',
-            'if (item.includes("c")) { return item.endsWith("z"); }',
+            web_fixture(
+                "test_typescript_fixtures/the-lint-profile-enforces-typescript-parity-refused-5.ts"
+            ),
+            web_fixture(
+                "test_typescript_fixtures/the-lint-profile-enforces-typescript-parity-refused-7.ts"
+            ),
         )
     )
     path = "packages/core/src/parity.ts"
@@ -614,7 +536,9 @@ def assert_passes_until_committed(fixtures: Fixtures, project: Path) -> None:
     flags = ("format", "lint")
     broken = "packages/core/src/broken.ts"
     _ = (project / broken).write_text(
-        "export let broken = (f: (n: number) => number): number =>  f(1)\n",
+        web_fixture(
+            "test_typescript_fixtures/assert-passes-until-committed.ts"
+        ),
         newline="\n",
     )
     untracked = fixtures.run(project, *flags)
@@ -636,8 +560,8 @@ def assert_passes_until_committed(fixtures: Fixtures, project: Path) -> None:
 
 
 UNCOVERED: Final = "packages/core/src/uncovered.ts"
-UNCOVERED_TEXT: Final = (
-    "export const empty = (text: string) => text.length === 0;\n"
+UNCOVERED_TEXT: Final = web_fixture(
+    "test_typescript_fixtures/uncovered-text.ts"
 )
 HELPER: Final = "packages/core/test/named.ts"
 
@@ -687,48 +611,24 @@ BROKEN: Final = FrozenOrderedDict.of({
     "exceptions": "packages/core/src/suppressed.ts",
     "unused-tests": HELPER,
 })
-REFUSED: Final = """\
-import { randomUUID as randomId } from "node:crypto";
-import { describe, expect, it } from "@effect/vitest";
-import fc, { assert as verify, configureGlobal as setProfile } from "fast-check";
-
-describe("nondeterministic inputs", () => {
-  it("draws directly from the runtime", () => {
-    expect.hasAssertions();
-    expect(Math.random()).toBeLessThan(1);
-    expect(Date.now()).toBeGreaterThan(0);
-    expect(randomId()).toBeTruthy();
-  });
-
-  it("overrides the property profile", () => {
-    expect.hasAssertions();
-    const statement = fc.property(fc.integer(), Number.isInteger);
-    const defaults = { seed: 12 };
-    verify(statement, { ...defaults });
-    expect(fc.check(statement, { numRuns: 20 }).failed).toBe(false);
-    setProfile({ verbose: true });
-    fc.resetConfigureGlobal();
-  });
-});
-"""
+REFUSED: Final = web_fixture("test_typescript_fixtures/refused.ts")
 BREAKS: Final = FrozenOrderedDict.of({
     "packages/core/src/tabbed.ts": (
-        "export const double = (value: number): number => {\n"
-        "\treturn value * 2;\n"
-        "};\n"
+        web_fixture("test_typescript_fixtures/breaks-tabbed.ts")
     ),
     "packages/core/src/masked.ts": (
-        "export const masked = (left: number, right: number): number =>"
-        " left & right;\n"
+        web_fixture("test_typescript_fixtures/breaks-masked.ts")
     ),
-    "packages/core/src/mistyped.ts": 'export const count: number = "one";\n',
+    "packages/core/src/mistyped.ts": web_fixture(
+        "test_typescript_fixtures/breaks-mistyped.ts"
+    ),
     "packages/core/src/casing.ts": (
-        "export const lower = (text: string): string => text.toLowerCase();\n"
+        web_fixture("test_typescript_fixtures/breaks-casing.ts")
     ),
     "packages/core/src/suppressed.ts": (
-        "/* eslint-disable */\nexport const suppressed = 1;\n"
+        web_fixture("test_typescript_fixtures/breaks-suppressed.ts")
     ),
-    HELPER: 'export const named = "Ada";\n',
+    HELPER: web_fixture("test_typescript_fixtures/breaks.ts"),
     PROPERTY_TEST: REFUSED,
 })
 

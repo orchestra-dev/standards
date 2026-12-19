@@ -8,10 +8,15 @@ from standards_python.rules.web_literals import findings
 from std.collections import FrozenList
 
 FIXTURES: Final = Path(__file__).with_name("fixtures") / "web_literals"
+SCRIPTS: Final = (
+    Path(__file__).resolve().parents[3]
+    / "packages/typescript/src/standards_typescript/config/fixtures/web-literals/python"
+)
 
 
 def fixture(name: str) -> str:
-    return (FIXTURES / name).read_text(encoding="utf-8")
+    folder = SCRIPTS if name.endswith((".ts", ".tsx")) else FIXTURES
+    return (folder / name).read_text(encoding="utf-8")
 
 
 def assembled_examples() -> str:
@@ -56,6 +61,7 @@ def test_assembled_literals_report_once_at_the_expression() -> None:
     FrozenList((
         ("opening-tag.html", ".html"),
         ("closing-tag.html", ".html"),
+        ("text-and-markup.html", ".html"),
         ("hostile-image.html", ".html"),
         ("hostile-script.html", ".html"),
         ("event-handler.html", ".html"),
@@ -63,6 +69,7 @@ def test_assembled_literals_report_once_at_the_expression() -> None:
         ("inline-style.html", ".html"),
         ("stylesheet.css", ".css"),
         ("declaration.css", ".css"),
+        ("empty-selector.css", ".css"),
         ("inline-declarations.css", ".css"),
         ("dom-operation.ts", ".ts"),
         ("script-fragment.ts", ".ts"),

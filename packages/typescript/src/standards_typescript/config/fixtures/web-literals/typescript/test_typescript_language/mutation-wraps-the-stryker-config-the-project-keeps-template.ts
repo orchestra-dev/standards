@@ -1,0 +1,1 @@
+import config from "__VALUE__"

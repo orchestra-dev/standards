@@ -1,0 +1,1 @@
+export default { test: { "setupFiles": ["tests/recording.ts"] } };

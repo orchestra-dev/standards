@@ -1,0 +1,1 @@
+export default { root: "./other", test: { setupFiles: new URL("tests/recording.ts", import.meta.url).href } };

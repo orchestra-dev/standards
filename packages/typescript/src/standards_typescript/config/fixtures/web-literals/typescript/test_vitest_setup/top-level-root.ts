@@ -1,0 +1,1 @@
+export default { root: "./tests", test: { setupFiles: "./recording.ts" } };

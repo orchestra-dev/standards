@@ -52,18 +52,6 @@ from standards_testkit.worktrees import (
     tracked_project,
     write,
 )
-from std.codec import json
-from std.collections import (
-    FrozenList,
-    FrozenOrderedDict,
-    OrderedMapping,
-    OrderedSequence,
-)
-from std.record import record
-from std.result import Err, Ok
-from std.schema import Malformed
-lazy from checks.plan.declaration import Check
-
 from standards_typescript.languages.typescript import (
     LANGUAGE,
     NO_MANIFEST,
@@ -80,6 +68,19 @@ from standards_typescript.languages.typescript import (
     project_paths,
     tools_folder,
 )
+from std.codec import json
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    OrderedMapping,
+    OrderedSequence,
+)
+from std.record import record
+from std.result import Err, Ok
+from std.schema import Malformed
+lazy from checks.plan.declaration import Check
+
+from tests.web_fixtures import web_fixture
 
 ORDER: Final = (
     "exceptions",
@@ -113,8 +114,10 @@ WORKSPACE: Final = FrozenOrderedDict.of({
         FrozenOrderedDict.of({"name": "a"}),
         default=dict,
     ),
-    "packages/a/src/x.ts": "export const x = 1;\n",
-    "src/y.ts": "export const y = 1;\n",
+    "packages/a/src/x.ts": web_fixture(
+        "test_typescript_language/workspace-x.ts"
+    ),
+    "src/y.ts": web_fixture("test_typescript_language/workspace-y.ts"),
     "package-lock.json": "{}\n",
     "README.md": "# Read me\n",
 })
@@ -245,9 +248,7 @@ HINTS: Final = dumps(
 )
 
 OXLINT_NAME: Final = "oxlint.config.ts"
-OXLINT_CONFIG: Final = (
-    'import standard from "#standards/oxlint";\nexport default standard;\n'
-)
+OXLINT_CONFIG: Final = web_fixture("test_typescript_language/oxlint-config.ts")
 REPLIES: Final = (
     ("*require.resolve*", "resolve"),
     ("*--debug=files*", "files"),
@@ -487,8 +488,12 @@ def test_mutation_is_a_check_for_each_script_the_stryker_config_mutates(
         root,
         files=FrozenOrderedDict.of({
             **WORKSPACE,
-            "packages/a/src/x.test.ts": 'import "./x.ts";\n',
-            "main.ts": "export {};\n",
+            "packages/a/src/x.test.ts": web_fixture(
+                "test_typescript_language/mutation-is-a-check-for-each-script-the-stryker-config-mutates-x-test.ts"
+            ),
+            "main.ts": web_fixture(
+                "test_typescript_language/mutation-is-a-check-for-each-script-the-stryker-config-mutates-main.ts"
+            ),
         }),
     )
     declared = ok(mutable(context(root)))
@@ -499,7 +504,9 @@ def test_mutation_is_a_check_for_each_script_the_stryker_config_mutates(
     write(
         root,
         files=FrozenOrderedDict.of({
-            "stryker.config.mjs": "export default {};\n"
+            "stryker.config.mjs": web_fixture(
+                "test_typescript_language/mutation-is-a-check-for-each-script-the-stryker-config-mutates-stryker-config.ts"
+            )
         }),
     )
     assert ok(mutable(context(root))) == declared
@@ -770,7 +777,9 @@ def test_the_standards_own_check_leaves_out_their_parts(tmp_path: Path) -> None:
         files=FrozenOrderedDict.of({
             "tsconfig.base.json": "{}",
             "fixtures/compliant/package.json": "{}",
-            "fixtures/compliant/packages/core/test.ts": "export {};",
+            "fixtures/compliant/packages/core/test.ts": web_fixture(
+                "test_typescript_language/the-standards-own-check-leaves-out-their-parts-project-test.ts"
+            ),
         }),
     )
     own = replace(context(config, logs=tmp_path), snapshot=worktree(project))
@@ -1020,7 +1029,9 @@ def test_knip_reads_the_fallback_stryker_config_when_the_project_has_none(
             "node_modules/@stryker-mutator/core/package.json": "{}\n",
             **(
                 FrozenOrderedDict.of({
-                    ".stryker.conf.mjs": "export default {};\n"
+                    ".stryker.conf.mjs": web_fixture(
+                        "test_typescript_language/mutation-is-a-check-for-each-script-the-stryker-config-mutates-stryker-config.ts"
+                    )
                 })
                 if availability == "present"
                 else EMPTY_MAPPING
@@ -1423,7 +1434,7 @@ def npx(tools: Path) -> Path:
             "package.json": "{}\n",
             "node_modules/vitest/package.json": "{}\n",
             "node_modules/@stryker-mutator/core/package.json": "{}\n",
-            "src/a.ts": "export const a = (b: number) => b === 1;\n",
+            "src/a.ts": web_fixture("test_typescript_language/npx-a.ts"),
         }),
     )
     return tools
@@ -1490,7 +1501,14 @@ def test_the_tests_run_on_a_vitest_config_the_project_keeps(
     npx: Path,
     kept: str,
 ) -> None:
-    write(npx, files=FrozenOrderedDict.of({kept: "export default {};\n"}))
+    write(
+        npx,
+        files=FrozenOrderedDict.of({
+            kept: web_fixture(
+                "test_typescript_language/mutation-is-a-check-for-each-script-the-stryker-config-mutates-stryker-config.ts"
+            )
+        }),
+    )
     node = Node()
     assert ran(given(npx, node), "test", FrozenList()) == Verdict(
         status=Passed(),
@@ -1536,17 +1554,44 @@ def vitest_key(project: Path, *, test: str) -> str:
 def test_vitest_rekeys_for_the_part_config_only(npx: Path) -> None:
     test = "src/value.test.ts"
     config = "vitest.config.ts"
-    write(npx, files=FrozenOrderedDict(((test, "export const value = 1;\n"),)))
+    write(
+        npx,
+        files=FrozenOrderedDict((
+            (
+                test,
+                web_fixture(
+                    "test_typescript_language/vitest-rekeys-for-the-part-config-only.ts"
+                ),
+            ),
+        )),
+    )
     tracked(npx)
     before = vitest_key(npx, test=test)
     write(
         npx,
-        files=FrozenOrderedDict(((f"src/{config}", "export default {};\n"),)),
+        files=FrozenOrderedDict((
+            (
+                f"src/{config}",
+                web_fixture(
+                    "test_typescript_language/mutation-is-a-check-for-each-script-the-stryker-config-mutates-stryker-config.ts"
+                ),
+            ),
+        )),
     )
     tracked(npx)
     assert vitest_key(npx, test=test) == before
 
-    write(npx, files=FrozenOrderedDict(((config, "export default {};\n"),)))
+    write(
+        npx,
+        files=FrozenOrderedDict((
+            (
+                config,
+                web_fixture(
+                    "test_typescript_language/mutation-is-a-check-for-each-script-the-stryker-config-mutates-stryker-config.ts"
+                ),
+            ),
+        )),
+    )
     tracked(npx)
     assert vitest_key(npx, test=test) != before
 
@@ -1566,7 +1611,9 @@ def test_vitest_rekeys_when_a_sibling_workspace_declares_fast_check(
             "package.json": '{"name": "root", "workspaces": ["packages/*"]}\n',
             "packages/a/package.json": '{"name": "a"}\n',
             sibling: '{"name": "b"}\n',
-            test: "export const value = 1;\n",
+            test: web_fixture(
+                "test_typescript_language/vitest-rekeys-for-the-part-config-only.ts"
+            ),
         }),
     )
     tracked(npx)
@@ -1702,7 +1749,12 @@ def test_mutation_logs_the_counts_and_survivors_and_passes(npx: Path) -> None:
         STANDARDS
         / "packages/typescript/src/standards_typescript/config/stryker.config.json"
     ).as_uri()
-    assert f'import config from "{standard}"' in config
+    assert (
+        web_fixture(
+            "test_typescript_language/mutation-logs-the-counts-and-survivors-and-passes-template.ts"
+        ).replace("__VALUE__", standard)
+        in config
+    )
     assert 'mutate: [...["src/a.ts:1-4", "src/b.ts:1-1"], ...[]]' in config
     assert 'configFile: "node_modules/.cache/standards/vitest.config.ts"' in (
         config
@@ -1785,7 +1837,12 @@ def test_mutation_wraps_the_stryker_config_the_project_keeps(
         survivors=FrozenOrderedDict.of({A.scope: 0}),
     )
     config = generated_config(npx, "stryker.config.mjs")
-    assert f'import config from "{(npx / kept).resolve().as_uri()}"' in config
+    assert (
+        web_fixture(
+            "test_typescript_language/mutation-wraps-the-stryker-config-the-project-keeps-template.ts"
+        ).replace("__VALUE__", str((npx / kept).resolve().as_uri()))
+        in config
+    )
     assert ("configFile" in config) is kept.endswith(".json")
 
 

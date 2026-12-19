@@ -164,11 +164,14 @@ from standards_typescript.rules.tool_config import (
     STRYKER_FIELDS,
     OxlintRead,
     OxlintSetup,
+    OxlintTemplates,
     StrykerConfig,
     StrykerSetup,
+    StrykerTemplates,
     oxlint_config,
     oxlint_inspected,
     oxlint_paths,
+    render,
     stryker_config,
     stryker_config_of,
 )
@@ -429,14 +432,11 @@ NO_VITEST: Final = Verdict(
 )
 
 
-def manifest(package: str) -> str:
-    return f"require('./node_modules/{package}/package.json')"
-
-
-def installed(pin: PinName, *, script: str, install: str) -> Tool:
+def installed(pin: PinName, *, package: str, install: str) -> Tool:
+    script = (HOME / STANDARD / SHELL / "package-version.ts").as_posix()
     return Tool(
         pin=pin,
-        version=FrozenList(("node", "-p", script)),
+        version=FrozenList(("node", script, package)),
         install=install,
     )
 
@@ -445,26 +445,26 @@ PROJECT_TOOLS: Final = FrozenOrderedDict.of({
     "vitest": FrozenList((
         installed(
             "VITEST",
-            script=f"{manifest('vitest')}.version",
+            package="vitest",
             install="npm install -D vitest@{} @vitest/coverage-v8@{}",
         ),
     )),
     "@effect/vitest": FrozenList((
         installed(
             "EFFECT",
-            script=f"{manifest('effect')}.version",
+            package="effect",
             install=EFFECT,
         ),
         installed(
             "EFFECT",
-            script=f"{manifest('@effect/vitest')}.version",
+            package="@effect/vitest",
             install=EFFECT,
         ),
     )),
     "@stryker-mutator/core": FrozenList((
         installed(
             "STRYKER",
-            script=f"{manifest('@stryker-mutator/core')}.version",
+            package="@stryker-mutator/core",
             install=STRYKER,
         ),
     )),
@@ -1235,6 +1235,30 @@ def rejected(context: Context, *, inspection: Path) -> Verdict:
     return Verdict(status=Failed(), findings=validated.findings)
 
 
+def typescript_template(name: str) -> str:
+    return (HOME / STANDARD / "fixtures" / "web-templates" / name).read_text(
+        encoding="utf-8"
+    )
+
+
+def oxlint_templates() -> OxlintTemplates:
+    return OxlintTemplates(
+        imports=typescript_template("oxlint-imports.ts"),
+        inspection=typescript_template("oxlint-inspection.ts"),
+        layer=typescript_template("oxlint-layer.ts"),
+        active=typescript_template("oxlint-active.ts"),
+    )
+
+
+def stryker_templates() -> StrykerTemplates:
+    return StrykerTemplates(
+        config_import=typescript_template("stryker-import.ts"),
+        json_import=typescript_template("stryker-json-import.ts"),
+        profile=typescript_template("stryker-profile.ts"),
+        wrapper=typescript_template("stryker.ts"),
+    )
+
+
 def resolved(
     oxlint: OxlintRun, *, paths: OrderedSequence[PurePosixPath]
 ) -> Verdict:
@@ -1247,7 +1271,9 @@ def resolved(
         cwd=context.project.as_posix(),
         standard=standard,
     )
-    written = oxlint_inspected(setup, inspection=inspection)
+    written = oxlint_inspected(
+        setup, inspection=inspection, templates=oxlint_templates()
+    )
     written_out(written.writes)
     (generated,) = written.lines
     project_config = logs / "oxlint.project.json"
@@ -1519,6 +1545,7 @@ def configured_oxlint(
     outcome = yield from oxlint_config(
         setup,
         read=read,
+        templates=oxlint_templates(),
         exceptions=exceptions,
         purpose=purpose,
     )
@@ -2180,22 +2207,14 @@ def standard_vitest(context: Context) -> str:
     projects = "vitest.fast-check.projects.ts"
     _ = (cache / projects).write_bytes((standard / projects).read_bytes())
     configured = (folder / (kept or VITEST_CONFIG)).resolve()
-    wrapper = "\n".join((
-        f"import config from {dumps(configured.as_posix())};",
-        'import { defineConfig, mergeConfig } from "vitest/config";',
-        "export default defineConfig(async (env) =>",
-        '  mergeConfig(typeof config === "function" ? await config(env) : await config, {',
-        "    test: {",
-        f'      globalSetup: [new URL("{projects}", import.meta.url).href],',
-        '      provide: { fastCheck: env.mode === "explore"',
-        "        ? { numRuns: 100000 }",
-        '        : { numRuns: env.mode === "full" ? 1000 : 10, seed: 42 } },',
-        f"      setupFiles: {dumps(setups)},",
-        "    },",
-        "  }),",
-        ");",
-        "",
-    ))
+    wrapper = render(
+        typescript_template("vitest-profile.ts"),
+        slots=FrozenOrderedDict.of({
+            "CONFIG": dumps(configured.as_posix()),
+            "PROJECTS": dumps(projects),
+            "SETUPS": dumps(setups),
+        }),
+    )
     _ = (folder / VITEST_PROFILE).write_text(wrapper, encoding="utf-8")
     return VITEST_PROFILE
 
@@ -2280,7 +2299,9 @@ def stryker_configured(
     match found := accepted(
         context,
         check="mutation",
-        judge=partial(stryker_config, setup, report=report),
+        judge=partial(
+            stryker_config, setup, report=report, templates=stryker_templates()
+        ),
     ):
         case Verdict():
             return found

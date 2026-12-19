@@ -7,11 +7,12 @@ from checks.base.exceptions import ExceptedSources, Issue
 from checks.languages.shared import sources_of
 from checks.rules.repository.policy import is_source
 from standards_testkit.helpers import load
-from std.collections import FrozenList, FrozenOrderedDict
-
 from standards_typescript.languages.typescript import STANDARD_POLICY
 from standards_typescript.rules.drift import TYPESCRIPT
 from standards_typescript.rules.policy import parse, suppressions
+from std.collections import FrozenList, FrozenOrderedDict
+
+from tests.web_fixtures import web_fixture
 
 
 def found(file: str, text: str) -> FrozenList[Comment]:
@@ -47,14 +48,16 @@ def test_is_source(
     )),
 )
 def test_typescript_literals_hold_no_comments(literal: str) -> None:
-    text = f"const a = {literal}; // real\n"
+    text = web_fixture(
+        "test_sources/typescript-literals-hold-no-comments-template.ts"
+    ).replace("__VALUE__", literal)
     assert found("a.tsx", text) == (
         Comment(line=1, kind="line", text="// real"),
     )
 
 
 def test_typescript_comment_kinds() -> None:
-    text = "/** Doc. */\nconst a = <div>{/* block */}</div>;\n/**/\n"
+    text = web_fixture("test_sources/text.tsx")
     assert found("a.tsx", text) == (
         Comment(line=1, kind="doc", text="/** Doc. */"),
         Comment(line=2, kind="block", text="/* block */"),
@@ -64,7 +67,9 @@ def test_typescript_comment_kinds() -> None:
 
 def test_a_lint_disable_inside_a_typescript_string_is_no_suppression() -> None:
     texts = FrozenOrderedDict.of({
-        "a.ts": 'const a = "// eslint-disable";\n// eslint-disable\n',
+        "a.ts": web_fixture(
+            "test_sources/a-lint-disable-inside-a-typescript-string-is-no-suppression.ts"
+        ),
     })
     assert FrozenList(
         suppressions(
@@ -86,16 +91,31 @@ def test_a_lint_disable_inside_a_typescript_string_is_no_suppression() -> None:
 
 
 def test_a_typescript_type_assertion_is_no_comment() -> None:
-    text = "const x = 1;\nconst n = <number>x; // real\nconst m = 2;\n"
+    text = web_fixture("test_sources/text-2.ts")
     assert found("a.ts", text) == (
         Comment(line=2, kind="line", text="// real"),
     )
 
 
 def test_a_tsx_file_parses_jsx_and_a_ts_file_type_assertions() -> None:
-    jsx = parse("a.tsx", text="const a = <div>a</div>;\n")
-    assertion = parse("a.ts", text="const n = <number>x;\n")
-    invalid = parse("a.ts", text="const a = <div>a</div>;\n")
+    jsx = parse(
+        "a.tsx",
+        text=web_fixture(
+            "test_sources/a-tsx-file-parses-jsx-and-a-ts-file-type-assertions-jsx.tsx"
+        ),
+    )
+    assertion = parse(
+        "a.ts",
+        text=web_fixture(
+            "test_sources/a-tsx-file-parses-jsx-and-a-ts-file-type-assertions.ts"
+        ),
+    )
+    invalid = parse(
+        "a.ts",
+        text=web_fixture(
+            "test_sources/a-tsx-file-parses-jsx-and-a-ts-file-type-assertions-jsx.tsx"
+        ),
+    )
     assert jsx.parse_status is ParseStatus.COMPLETE
     assert assertion.parse_status is ParseStatus.COMPLETE
     assert invalid.parse_status is ParseStatus.PARTIAL

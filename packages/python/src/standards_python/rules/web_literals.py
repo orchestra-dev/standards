@@ -608,7 +608,7 @@ def css_rule(node: Node) -> bool:
     if selector is None or selector.type != "selectors":
         return False
     text = written(selector)
-    return html_name(text) or text.startswith((".", "#", "[", ":"))
+    return text.lower() in HTML_TAGS or text.startswith((".", "#", "[", ":"))
 
 
 def stylesheet(source: str) -> bool:
@@ -626,7 +626,7 @@ def embedded_markup(source: str) -> bool:
         return False
     parsed = tree(HTML, source)
     return not parsed.has_error and any(
-        node.type == "end_tag" and valid_tag(node)
+        node.type == "end_tag" and valid_tag(node) and written(node).startswith("</")
         for node in descendants(parsed)
     )
 

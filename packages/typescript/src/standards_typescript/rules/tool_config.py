@@ -1,3 +1,4 @@
+import re
 from dataclasses import field, replace
 from enum import StrEnum, auto
 from json import dumps
@@ -35,6 +36,35 @@ OXLINT_AUDIT_IMPORTS: Final = (
 OXLINT_IMPORTS: Final = "node_modules/.cache/standards/oxlint.imports.mjs"
 
 
+TEMPLATE_SLOT: Final = re.compile(
+    r'(?:"__([A-Z_]+?)__"|/\*__([A-Z_]+?)__\*/|__([A-Z_]+?)__)'
+)
+
+
+def render(template: str, *, slots: OrderedMapping[str, str]) -> str:
+    return TEMPLATE_SLOT.sub(
+        lambda slot: slots[slot[1] or slot[2] or slot[3]], template
+    )
+
+
+@final
+@record
+class OxlintTemplates:
+    imports: str
+    inspection: str
+    layer: str
+    active: str
+
+
+@final
+@record
+class StrykerTemplates:
+    config_import: str
+    json_import: str
+    profile: str
+    wrapper: str
+
+
 def oxlint_override(entry: ExceptionEntry) -> str:
     rule = oxlint_rule(entry.rule)
     if not rule:
@@ -53,13 +83,16 @@ def file_url(path: PurePath) -> str:
 
 
 def oxlint_inspection(
-    path: PurePath, *, shared: PurePosixPath, imports: str
+    path: PurePath, *, shared: PurePosixPath, imports: str, template: str
 ) -> Outcome:
     helper = file_url(shared.with_name("oxlint-inspection.config.mjs"))
-    source = (
-        f"{imports}import {{ inspectConfig }} from {dumps(helper)};\n\n"
-        f"inspectConfig({dumps(path.as_posix())}, config, standard);\n"
-        "export default config;\n"
+    source = render(
+        template,
+        slots=FrozenOrderedDict.of({
+            "IMPORTS": imports,
+            "HELPER": dumps(helper),
+            "PATH": dumps(path.as_posix()),
+        }),
     )
     wrapper = f"{path}.mjs"
     return Outcome(
@@ -73,22 +106,20 @@ def oxlint_layer_config(
     *,
     layer_rules: str,
     exceptions: Exceptions,
+    template: str,
 ) -> str:
     excepted = "".join(
         oxlint_override(entry)
         for entry in exceptions.entries
         if oxlint_rule(entry.rule) in layering.LAYER_LINT_RULES
     )
-    return (
-        f"{imports}\n"
-        "export default {\n"
-        '\tcategories: { correctness: "off" },\n'
-        "\tignorePatterns: config.ignorePatterns,\n"
-        "\toptions: { respectEslintDisableDirectives: "
-        "config.options?.respectEslintDisableDirectives "
-        "?? standard.options?.respectEslintDisableDirectives },\n"
-        f"\toverrides: [\n{layer_rules}{excepted}\t],\n"
-        "};\n"
+    return render(
+        template,
+        slots=FrozenOrderedDict.of({
+            "IMPORTS": imports,
+            "LAYER_RULES": layer_rules,
+            "EXCEPTED": excepted,
+        }),
     )
 
 
@@ -101,12 +132,15 @@ class OxlintSetup:
     files: FrozenList[PurePosixPath] = field(default_factory=FrozenList)
     analysis: OxlintAnalysis = OxlintAnalysis.TYPE_AWARE
 
-    def imports(self) -> str:
+    def imports(self, template: str) -> str:
         config = dumps(
             file_url(PurePosixPath(absolute(self.config, cwd=self.cwd)))
         )
         shared = dumps(file_url(self.shared()))
-        return f"import config from {config};\nimport standard from {shared};\n"
+        return render(
+            template,
+            slots=FrozenOrderedDict.of({"CONFIG": config, "SHARED": shared}),
+        )
 
     def shared(self) -> PurePosixPath:
         return PurePosixPath(
@@ -118,11 +152,14 @@ def oxlint_paths(setup: OxlintSetup) -> FrozenList[PurePosixPath]:
     return FrozenList((*layering.manifests(setup.files), *setup.files))
 
 
-def oxlint_inspected(setup: OxlintSetup, *, inspection: PurePath) -> Outcome:
+def oxlint_inspected(
+    setup: OxlintSetup, *, inspection: PurePath, templates: OxlintTemplates
+) -> Outcome:
     return oxlint_inspection(
         inspection,
         shared=setup.shared(),
-        imports=setup.imports(),
+        imports=setup.imports(templates.imports),
+        template=templates.inspection,
     )
 
 
@@ -139,12 +176,13 @@ def oxlint_config(
     setup: OxlintSetup,
     *,
     read: OxlintRead,
+    templates: OxlintTemplates,
     exceptions: Exceptions,
     purpose: ConfigPurpose = ConfigPurpose.CHECK,
 ) -> Result[Outcome, Malformed]:
     audit = purpose is ConfigPurpose.AUDIT
     texts = read.texts
-    imports = setup.imports()
+    imports = setup.imports(templates.imports)
     options = (
         "\toptions: { ...standard.options, ...config.options,"
         + (
@@ -165,13 +203,13 @@ def oxlint_config(
     overrides = layering.shell_overrides(placed.placements) + "".join(
         oxlint_override(entry) for entry in applied.entries
     )
-    source = (
-        f"{imports}\n"
-        "export default {\n"
-        "\t...config,\n"
-        f"{options}"
-        f"\toverrides: [\n\t\t...(config.overrides ?? []),\n{overrides}\t],\n"
-        "};\n"
+    source = render(
+        templates.active,
+        slots=FrozenOrderedDict.of({
+            "IMPORTS": imports,
+            "OPTIONS": options,
+            "OVERRIDES": overrides,
+        }),
     )
     layer = layering.import_overrides(
         placed.placements,
@@ -184,6 +222,7 @@ def oxlint_config(
                 oxlint_layer_config(
                     imports,
                     layer_rules=layer,
+                    template=templates.layer,
                     exceptions=applied,
                 )
             ),
@@ -291,19 +330,23 @@ def stryker_report(report: str) -> str:
     ))
 
 
-def stryker_wrapper(
+def stryker_source(
     setup: StrykerSetup,
     *,
     excluded: Iterable[str],
     report: str,
-) -> Outcome:
+    templates: StrykerTemplates,
+) -> str:
     json_config = setup.config.suffix == ".json"
     config = dumps(
         file_url(
             PurePosixPath(absolute(setup.config.as_posix(), cwd=setup.cwd))
         )
     )
-    import_attributes = ' with { type: "json" }' if json_config else ""
+    binding = templates.json_import if json_config else templates.config_import
+    config_import = render(
+        binding, slots=FrozenOrderedDict.of({"CONFIG": config})
+    )
     options = (
         (f"configFile: {dumps(setup.vitest)}",)
         if setup.vitest and (json_config or setup.profiled_vitest)
@@ -323,29 +366,42 @@ def stryker_wrapper(
         " filename at the project root and remove Stryker vitest.configFile."
     )
     profile = (
-        "\n".join((
-            'import { resolve } from "node:path";',
-            'const configuredVitest = config?.testRunner === "vitest" ? config.vitest?.configFile : undefined;',
-            f"if (configuredVitest && resolve({cwd}, configuredVitest) !== resolve({cwd}, {expected})) {{",
-            f"  throw new Error({dumps(message)});",
-            "}",
-            "",
-        ))
+        render(
+            templates.profile,
+            slots=FrozenOrderedDict.of({
+                "CWD": cwd,
+                "EXPECTED": expected,
+                "MESSAGE": dumps(message),
+            }),
+        )
         if setup.profiled_vitest
         else ""
     )
-    reported = stryker_report(report)
-    base = dumps(FrozenList(setup.mutate)) if setup.mutate else "mutate"
-    source = (
-        f"import config from {config}{import_attributes};\n"
-        f"{profile}"
-        'import schema from "../../@stryker-mutator/core/schema/stryker-schema.json"'
-        ' with { type: "json" };\n'
-        "const configured = config?.mutate;\n"
-        "const mutate = configured === undefined ? schema.properties.mutate.default : configured;\n"
-        'export default (config === null || typeof config === "object") && Array.isArray(mutate)\n'
-        f"  ? {{ ...config, mutate: [...{base}, ...{dumps(excluded)}]{vitest}{ENFORCED}{reported} }}\n"
-        "  : config;\n"
+    return render(
+        templates.wrapper,
+        slots=FrozenOrderedDict.of({
+            "CONFIG_IMPORT": config_import,
+            "PROFILE": profile,
+            "BASE": dumps(FrozenList(setup.mutate))
+            if setup.mutate
+            else "mutate",
+            "EXCLUDED": dumps(excluded),
+            "VITEST": vitest,
+            "ENFORCED": ENFORCED,
+            "REPORTED": stryker_report(report),
+        }),
+    )
+
+
+def stryker_wrapper(
+    setup: StrykerSetup,
+    *,
+    excluded: Iterable[str],
+    report: str,
+    templates: StrykerTemplates,
+) -> Outcome:
+    source = stryker_source(
+        setup, excluded=excluded, report=report, templates=templates
     )
     return Outcome(
         lines=FrozenList((STRYKER_JS_CONFIG,)),
@@ -373,8 +429,11 @@ def stryker_config(
     setup: StrykerSetup,
     *,
     report: str,
+    templates: StrykerTemplates,
 ) -> Result[Outcome, Malformed]:
     def wrapped(excluded: Iterable[str]) -> Outcome:
-        return stryker_wrapper(setup, excluded=excluded, report=report)
+        return stryker_wrapper(
+            setup, excluded=excluded, report=report, templates=templates
+        )
 
     return mutation_exclusions(setup.layer_maps) >> wrapped

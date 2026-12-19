@@ -1,13 +1,14 @@
 import pytest
-from std.collections import FrozenList, OrderedSequence
-from tree_sitter import Parser
-
 from standards_typescript.rules.policy import (
     TYPESCRIPT,
     node_text,
     parse,
     record_lines,
 )
+from std.collections import FrozenList, OrderedSequence
+from tree_sitter import Parser
+
+from tests.web_fixtures import web_fixture
 
 
 @pytest.mark.parametrize(
@@ -15,18 +16,9 @@ from standards_typescript.rules.policy import (
     FrozenList((
         (
             "data.ts",
-            """
-import * as disk from "node:fs";
-import {readFile as read, writeFile, type readFileSync} from "node:fs/promises";
-const fs = fake;
-await disk.promises.writeFile(path, fields.join("|"));
-(await read(path, "utf8")).trim().split("|");
-await writeFile(path, fields.join("|"));
-fs.writeFile(path, fields.join("|"));
-readFileSync(path).split("|");
-console.log(fields.join("|"));
-result.stdout.split("|");
-""",
+            web_fixture(
+                "test_record_formats/only-flags-delimiters-at-file-io.ts"
+            ),
             FrozenList((5, 6, 7)),
         ),
     )),
@@ -45,81 +37,90 @@ def test_only_flags_delimiters_at_file_io(
         (
             "a.ts",
             (
-                'import {readFileSync as read} from "fs";\n'
-                'read(path, "utf8")!.split("|");\n'
+                web_fixture(
+                    "test_record_formats/only-a-delimiter-in-the-data-or-separator-argument-is-flagged.ts"
+                )
             ),
             (2,),
         ),
         (
             "a.ts",
             (
-                'import disk from "node:fs";\n'
-                'disk.writeFileSync(path, fields.join("|"));\n'
+                web_fixture(
+                    "test_record_formats/only-a-delimiter-in-the-data-or-separator-argument-is-flagged-2.ts"
+                )
             ),
             (2,),
         ),
         (
             "a.ts",
             (
-                'import type disk from "node:fs";\n'
-                'disk.writeFileSync(path, fields.join("|"));\n'
+                web_fixture(
+                    "test_record_formats/only-a-delimiter-in-the-data-or-separator-argument-is-flagged-3.ts"
+                )
             ),
             (),
         ),
         (
             "a.ts",
             (
-                'import {type readFile as read} from "node:fs/promises";\n'
-                'read(path).split("|");\n'
+                web_fixture(
+                    "test_record_formats/only-a-delimiter-in-the-data-or-separator-argument-is-flagged-4.ts"
+                )
             ),
             (),
         ),
         (
             "a.ts",
             (
-                'import disk from "other";\n'
-                'disk.writeFileSync(path, fields.join("|"));\n'
+                web_fixture(
+                    "test_record_formats/only-a-delimiter-in-the-data-or-separator-argument-is-flagged-5.ts"
+                )
             ),
             (),
         ),
         (
             "a.ts",
             (
-                'import {readFileSync as read} from "fs";\n'
-                'read(path).split(other, "|");\n'
-                "read(path).split(a|b);\n"
-                'read(path).indexOf("|");\n'
+                web_fixture(
+                    "test_record_formats/only-a-delimiter-in-the-data-or-separator-argument-is-flagged-6.ts"
+                )
             ),
             (),
         ),
         (
             "a.ts",
             (
-                'import {writeFileSync as write} from "fs";\n'
-                'write(path, text, fields.join("|"));\n'
+                web_fixture(
+                    "test_record_formats/only-a-delimiter-in-the-data-or-separator-argument-is-flagged-7.ts"
+                )
             ),
             (),
         ),
         (
             "a.ts",
             (
-                'import {readFileSync as read} from "fs";\nread(path).splitn(2, "|");\n'
+                web_fixture(
+                    "test_record_formats/only-a-delimiter-in-the-data-or-separator-argument-is-flagged-8.ts"
+                )
             ),
             (2,),
         ),
         (
             "a.ts",
             (
-                'import {readFileSync as read} from "fs";\n'
-                'read(path).toLowerCase().split("|");\n'
+                web_fixture(
+                    "test_record_formats/only-a-delimiter-in-the-data-or-separator-argument-is-flagged-9.ts"
+                )
             ),
             (),
         ),
         (
             "a.ts",
             (
-                'import disk = require("fs");\n'
-                'disk.writeFileSync(path, fields.join("|"));\n'
+                web_fixture(
+                    "test_record_formats/only-a-delimiter-in-the-data-or-separator-argument-is-flagged-10.ts"
+                )
             ),
             (),
         ),

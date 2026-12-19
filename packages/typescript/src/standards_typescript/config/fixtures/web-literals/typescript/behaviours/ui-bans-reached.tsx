@@ -1,0 +1,1 @@
+<p>{globalThis.document.title}</p>

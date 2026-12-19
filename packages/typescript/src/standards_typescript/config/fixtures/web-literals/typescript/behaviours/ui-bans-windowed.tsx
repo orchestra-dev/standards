@@ -1,0 +1,1 @@
+<p>{window.name}</p>

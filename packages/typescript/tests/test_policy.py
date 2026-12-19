@@ -8,10 +8,11 @@ from checks.base.values import Outcome
 from checks.rules.repository.policy import Policy, paths
 from standards_testkit.fixes import assert_lines_name_the_fix
 from standards_testkit.helpers import entry, lines, load, posix_paths
+from standards_typescript.rules.drift import TYPESCRIPT
 from std.collections import FrozenList, FrozenOrderedDict
 
-from standards_typescript.rules.drift import TYPESCRIPT
 from tests.texts import policy_run
+from tests.web_fixtures import web_fixture
 
 STD: Final = "C:/standards"
 UNTRACKED: Final = (
@@ -67,8 +68,9 @@ def test_paths_list_the_resolved_configs() -> None:
 def test_policy_reports_drift_between_resolved_oxlint_configs() -> None:
     texts = FrozenOrderedDict.of({
         "oxlint.config.ts": (
-            'import standard from "#standards/oxlint";\n'
-            "export default { extends: [standard] };\n"
+            web_fixture(
+                "test_policy/policy-reports-drift-between-resolved-oxlint-configs-oxlint-config.ts"
+            )
         ),
         "/logs/project.json": '{"rules": {"no-bitwise": "warn"}}',
         "/logs/standard.json": '{"rules": {"no-bitwise": "deny"}}',
@@ -426,7 +428,11 @@ def test_a_tracked_file_git_ignores_fails_exceptions_naming_it() -> None:
     )
     outcome = policy_run(
         policy,
-        FrozenOrderedDict.of({"src/dead.ts": "export const a = 1;\n"}),
+        FrozenOrderedDict.of({
+            "src/dead.ts": web_fixture(
+                "test_policy/a-tracked-file-git-ignores-fails-exceptions-naming-it-dead.ts"
+            )
+        }),
     )
     assert lines(outcome) == (
         (
@@ -487,7 +493,9 @@ def test_clean_source_reports_its_stale_policy_exception(rule: str) -> None:
         ),
         FrozenOrderedDict.of({
             "exceptions.toml": entry("a.ts", rule=rule),
-            "a.ts": "export const x = 1;",
+            "a.ts": web_fixture(
+                "test_policy/clean-source-reports-its-stale-policy-exception-a.ts"
+            ),
         }),
     )
     assert outcome.lines == (

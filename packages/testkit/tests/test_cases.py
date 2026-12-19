@@ -7,8 +7,6 @@ import pytest
 from checks.base.catalog import CORE, Family, Rule, catalog
 from checks.base.schema import EMPTY_MAPPING
 from checks.base.values import Finding, Outcome
-from std.collections import FrozenList, FrozenOrderedDict, OrderedMapping
-
 from standards_testkit.cases import example_files, ran
 from standards_testkit.catalogued import (
     Case,
@@ -23,6 +21,9 @@ from standards_testkit.catalogued import (
 from standards_testkit.fakes import Spy
 from standards_testkit.recorded import overlaid
 from standards_testkit.worktrees import repository, tracked, write
+from std.collections import FrozenList, FrozenOrderedDict, OrderedMapping
+
+from tests.web_fixtures import web_fixture
 
 SHELL: Final = Rule(kind="shell", statement="Shell functions stay simple.")
 STRUCTURE: Final = Family(
@@ -185,13 +186,17 @@ def test_a_tracked_tree_inside_git_metadata_uses_its_own_example_files(
         tree,
         files=FrozenOrderedDict.of({
             "inner/knip.json": "{}",
-            "inner/src/module.ts": "export {};",
+            "inner/src/module.ts": web_fixture(
+                "test_cases/a-tracked-tree-inside-git-metadata-uses-its-own-example-files-module.ts"
+            ),
             "inner/node_modules/tmp": "local",
         }),
     )
     assert example_files(tree / "inner") == FrozenOrderedDict.of({
         "knip.json": "{}",
-        "src/module.ts": "export {};",
+        "src/module.ts": web_fixture(
+            "test_cases/a-tracked-tree-inside-git-metadata-uses-its-own-example-files-module.ts"
+        ),
     })
     assert "untracked.py" not in example_files(example)
 

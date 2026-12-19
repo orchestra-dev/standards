@@ -1,0 +1,1 @@
+const other = { test: { setupFiles: ["tests/recording.ts"] } }; export default {};

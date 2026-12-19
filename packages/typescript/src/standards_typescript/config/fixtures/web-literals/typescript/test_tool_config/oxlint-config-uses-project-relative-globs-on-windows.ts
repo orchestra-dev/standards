@@ -1,0 +1,1 @@
+import config from "file:///C:/work/conf/oxlint.config.ts";

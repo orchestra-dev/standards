@@ -10,3 +10,11 @@ checks = { workspace = true }
 standards-testkit = { workspace = true }
 std = { git = "https://github.com/orchestra-dev/std.git", rev = "96248c122d4fc2ea7b07cee475e308fd0f82902b" }
 librarian = { git = "https://github.com/orchestra-dev/librarian.git", rev = "5206df2502258d82edbc3dd4dca9694dadb22fe8" }
+
+[tool.librarian]
+data = [
+    "packages/python/tests/fixtures/web_literals",
+    "packages/typescript/src/standards_typescript/config/fixtures/web-literals",
+    "packages/typescript/src/standards_typescript/config/fixtures/web-templates",
+    "packages/typescript/src/standards_typescript/config/shell/package-version.ts",
+]

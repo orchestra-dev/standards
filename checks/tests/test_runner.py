@@ -9,43 +9,6 @@ lazy from collections.abc import Iterable, Iterator
 
 import pygit2
 import pytest
-from librarian.core import units
-from librarian.core.keys import Version
-from librarian.core.python_bindings import ModuleName
-from librarian.core.selection import Named, UnknownName
-from librarian.core.symbols import Name, QualName
-from standards_testkit.fakes import ABSENT, PASS, Spy, Told, check
-from standards_testkit.fixes import assert_lines_name_the_fix
-from standards_testkit.helpers import GIT, PINS, decode_json, entry, ok
-from standards_testkit.runner import (
-    FakeLanguage,
-    appended,
-    batch,
-    calls,
-    copied,
-    fake_tools,
-    host,
-    indexed,
-    read,
-    recorded,
-    recorded_in,
-    run_fake,
-    started,
-    synced_run,
-    told,
-    write,
-)
-from std.collections import (
-    FrozenList,
-    FrozenOrderedDict,
-    FrozenOrderedSet,
-    OrderedMapping,
-    OrderedSequence,
-)
-from std.record import record
-from std.result import Err, Ok, Result
-from std.schema import Malformed, Pattern, camel, keyed
-
 from checks.base.modules import module_name
 from checks.base.sides import Files
 from checks.base.values import (
@@ -103,9 +66,47 @@ from checks.runtime.runner import (
 )
 from checks.runtime.stream import CheckLine, Indexing, RunResult
 from checks.runtime.units import UNPLACED, Grown, keyed_of, units_of
+from librarian.core import units
+from librarian.core.keys import Version
+from librarian.core.python_bindings import ModuleName
+from librarian.core.selection import Named, UnknownName
+from librarian.core.symbols import Name, QualName
+from standards_testkit.fakes import ABSENT, PASS, Spy, Told, check
+from standards_testkit.fixes import assert_lines_name_the_fix
+from standards_testkit.helpers import GIT, PINS, decode_json, entry, ok
+from standards_testkit.runner import (
+    FakeLanguage,
+    appended,
+    batch,
+    calls,
+    copied,
+    fake_tools,
+    host,
+    indexed,
+    read,
+    recorded,
+    recorded_in,
+    run_fake,
+    started,
+    synced_run,
+    told,
+    write,
+)
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    FrozenOrderedSet,
+    OrderedMapping,
+    OrderedSequence,
+)
+from std.record import record
+from std.result import Err, Ok, Result
+from std.schema import Malformed, Pattern, camel, keyed
 lazy from checks.plan.declaration import Context
 lazy from checks.plan.selection import Mode
 lazy from checks.plan.tools import Tool
+
+from tests.web_fixtures import web_fixture
 
 FAIL: Final = Command(argv=FrozenList(("fail",)))
 EDIT: Final = Command(argv=FrozenList(("edit", "app.py")))
@@ -1042,14 +1043,24 @@ def test_glossary_keys_follow_governed_svg_and_ancestor_glossary(
     root = docs_keys(docs_run(work, project=project))
     nested = docs_keys(docs_run(work, project=child))
 
-    write(child / "drawing.svg", text="<svg><text>Check</text></svg>\n")
+    write(
+        child / "drawing.svg",
+        text=web_fixture(
+            "test_runner/glossary-keys-follow-governed-svg-and-ancestor-glossary.html"
+        ),
+    )
     with_svg = docs_keys(docs_run(work, project=child))
     assert with_svg.get("glossary") != nested.get("glossary")
     assert with_svg.get("doc-links") == nested.get("doc-links")
     assert with_svg.get("markdown") == nested.get("markdown")
     assert docs_keys(docs_run(work, project=project)) == root
 
-    write(child / "drawing.svg", text="<svg><text>Part</text></svg>\n")
+    write(
+        child / "drawing.svg",
+        text=web_fixture(
+            "test_runner/glossary-keys-follow-governed-svg-and-ancestor-glossary-3.html"
+        ),
+    )
     edited = docs_keys(docs_run(work, project=child))
     assert edited.get("glossary") != with_svg.get("glossary")
 

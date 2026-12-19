@@ -1,0 +1,1 @@
+if (item.includes("c")) { return item.endsWith("z"); }

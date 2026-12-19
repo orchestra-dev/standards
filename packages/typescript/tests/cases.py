@@ -12,178 +12,51 @@ from std.collections import (
     OrderedMapping,
 )
 
+from tests.web_fixtures import web_fixture
+
 INDEX: Final = "packages/core/src/index.ts"
 CASING: Final = "packages/core/src/casing.ts"
 PROMISED: Final = "packages/core/src/promised.ts"
 MASKED: Final = "packages/core/src/masked.ts"
 REACTED: Final = "packages/core/src/reacted.ts"
 BANNER: Final = "packages/core/src/banner.tsx"
-HEAD: Final = """\
-import { Schema } from "effect";
+HEAD: Final = web_fixture("cases/head.ts")
+BITWISE: Final = web_fixture("cases/bitwise.ts")
+ADDED: Final = web_fixture("cases/added.ts")
+REACT_IMPORT: Final = web_fixture("cases/react-import.ts")
+EFFECT_IMPORT: Final = web_fixture("cases/effect-import.ts")
+LOWER: Final = web_fixture("cases/lower.ts")
+LOWERED: Final = web_fixture("cases/lowered.ts")
+LOWERED_GREET: Final = web_fixture("cases/lowered-greet.ts")
 
-const Greeting = Schema.Struct({ name: Schema.String });
-
-type Greeting = typeof Greeting.Type;
-
-const GreetingJson = Schema.fromJsonString(Greeting);
-"""
-BITWISE: Final = """\
-export const masked = (left: number, right: number): number => left & right;
-"""
-ADDED: Final = """\
-export const masked = (left: number, right: number): number => left + right;
-"""
-REACT_IMPORT: Final = """\
-import { version } from "react";
-
-export const reactVersion: string = version;
-"""
-EFFECT_IMPORT: Final = """\
-import { Schema } from "effect";
-
-export const Name = Schema.String;
-"""
-LOWER: Final = """\
-const lower = (name: string): string => name.toLowerCase();
-
-export { lower };
-"""
-LOWERED: Final = """\
-import { lower } from "./casing.ts";
-"""
-LOWERED_GREET: Final = """
-const greet = (greeting: Greeting): string => `Hello, ${lower(greeting.name)}`;
-
-export { Greeting, GreetingJson, greet };
-"""
-
-UNTYPED_BANNER: Final = """\
-import { Schema } from "effect";
-
-export const Title = Schema.Any;
-
-export const Banner = () => <h1>Hello</h1>;
-"""
-TYPED_BANNER: Final = """\
-import { Schema } from "effect";
-
-export const Title = Schema.String;
-
-export const Banner = () => <h1>Hello</h1>;
-"""
+UNTYPED_BANNER: Final = web_fixture("cases/untyped-banner.tsx")
+TYPED_BANNER: Final = web_fixture("cases/typed-banner.tsx")
 
 STATE: Final = "packages/core/src/state.ts"
-THROWN: Final = """\
-export const thrown = (reason: string): never => {
-\tthrow new Error(reason);
-};
-"""
-FAILED: Final = """\
-import { Data, Effect } from "effect";
-
-export class Failed extends Data.TaggedError("Failed")<{
-\treadonly reason: string;
-}> {}
-
-export const failed = (reason: string): Effect.Effect<never, Failed> =>
-\tEffect.fail(new Failed({ reason }));
-"""
+THROWN: Final = web_fixture("cases/thrown.ts")
+FAILED: Final = web_fixture("cases/failed.ts")
 WORDS_TEST: Final = "packages/core/src/words.test.ts"
-HOOKED_TEST: Final = """\
-import { beforeEach, describe, expect, it } from "@effect/vitest";
-
-describe("counted", () => {
-\tbeforeEach(() => {
-\t\texpect.hasAssertions();
-\t});
-
-\tit("counts words", () => {
-\t\texpect("a b".split(" ")).toHaveLength(2);
-\t});
-});
-"""
-HELPED_TEST: Final = """\
-import { describe, expect, it } from "@effect/vitest";
-
-const words = (): ReadonlyArray<string> => "a b".split(" ");
-
-describe("counted", () => {
-\tit("counts words", () => {
-\t\texpect.hasAssertions();
-\t\texpect(words()).toHaveLength(2);
-\t});
-});
-"""
-TRIED: Final = """\
-export const tried = (run: () => string, fallback: string): string => {
-\ttry {
-\t\treturn run();
-\t} catch {
-\t\treturn fallback;
-\t}
-};
-"""
-CAUGHT: Final = """\
-import { Effect } from "effect";
-
-export const caught = (run: () => string): Effect.Effect<string> =>
-\tEffect.try({ catch: () => "failed", try: run }).pipe(
-\t\tEffect.catch(() => Effect.succeed("fallback")),
-\t);
-"""
-COUNTER: Final = """\
-let count = 0;
-
-export const bump = (): number => count + 1;
-"""
-CONSTANT: Final = """\
-const count = 0;
-
-export const bump = (): number => count + 1;
-"""
-NAMES: Final = """\
-export const names = ["Ada"];
-"""
-CONSTANT_NAMES: Final = """\
-export const names = ["Ada"] as const;
-"""
-LISTED: Final = """\
-export const first = (names: string[]): string | undefined => names[0];
-"""
-READONLY_LISTED: Final = """\
-export const first = (names: readonly string[]): string | undefined => names[0];
-"""
-COUNTED: Final = """\
-export interface Counted {
-\tcount: number;
-}
-"""
-READONLY_COUNTED: Final = """\
-export interface Counted {
-\treadonly count: number;
-}
-"""
-PLAIN: Final = "export class Greeter {}\n"
-PARSED: Final = (
-    "export const parsed = (text: string): unknown => JSON.parse(text);\n"
-)
-DECODED: Final = """\
-import { Schema } from "effect";
-
-export const decoded = Schema.decodeUnknownSync(Schema.fromJsonString(Schema.String));
-"""
-RESPONDED: Final = (
-    "export const read = (response: Response) => response.json();\n"
-)
-TEXTED: Final = "export const read = (response: Response) => response.text();\n"
-HOOKED: Final = (
-    'import React from "react";\n\nexport const hook = React.useEffect;\n'
-)
-FRAGMENT: Final = (
-    'import React from "react";\n\nexport const fragment = React.Fragment;\n'
-)
-LOADED: Final = 'import { load } from "js-yaml";\n\nexport { load };\n'
-DUMPED: Final = 'import { dump } from "js-yaml";\n\nexport { dump };\n'
+HOOKED_TEST: Final = web_fixture("cases/hooked-test.ts")
+HELPED_TEST: Final = web_fixture("cases/helped-test.ts")
+TRIED: Final = web_fixture("cases/tried.ts")
+CAUGHT: Final = web_fixture("cases/caught.ts")
+COUNTER: Final = web_fixture("cases/counter.ts")
+CONSTANT: Final = web_fixture("cases/constant.ts")
+NAMES: Final = web_fixture("cases/names.ts")
+CONSTANT_NAMES: Final = web_fixture("cases/constant-names.ts")
+LISTED: Final = web_fixture("cases/listed.ts")
+READONLY_LISTED: Final = web_fixture("cases/readonly-listed.ts")
+COUNTED: Final = web_fixture("cases/counted.ts")
+READONLY_COUNTED: Final = web_fixture("cases/readonly-counted.ts")
+PLAIN: Final = web_fixture("cases/plain.ts")
+PARSED: Final = web_fixture("cases/parsed.ts")
+DECODED: Final = web_fixture("cases/decoded.ts")
+RESPONDED: Final = web_fixture("cases/responded.ts")
+TEXTED: Final = web_fixture("cases/texted.ts")
+HOOKED: Final = web_fixture("cases/hooked.ts")
+FRAGMENT: Final = web_fixture("cases/fragment.ts")
+LOADED: Final = web_fixture("cases/loaded.ts")
+DUMPED: Final = web_fixture("cases/dumped.ts")
 
 
 RECORDED: Final = Path(__file__).parent / "recorded"
