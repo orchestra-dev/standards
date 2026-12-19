@@ -10,13 +10,14 @@ from ast import (
     Interpolation,
     JoinedStr,
     List,
+    Module,
     Starred,
     TemplateStr,
     Tuple,
     expr,
     iter_child_nodes,
 )
-from enum import Enum
+from enum import Enum, auto
 from typing import Final, final
 lazy from collections.abc import Iterator
 
@@ -26,7 +27,8 @@ import tree_sitter_typescript
 from checks.base.exceptions import RULES, RuleId
 from checks.base.guidance import Guided, Topic
 from checks.base.items import UNNAMED
-from std.collections import FrozenOrderedDict, FrozenOrderedSet
+from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.record import record
 from std.result import Ok
 from tree_sitter import Language, Node, Parser
 
@@ -47,7 +49,7 @@ TYPESCRIPT: Final = Language(tree_sitter_typescript.language_typescript())
 TSX: Final = Language(tree_sitter_typescript.language_tsx())
 SLOT: Final = "__standards_value__"
 
-HTML_TAGS: Final = FrozenOrderedSet([
+HTML_TAGS: Final = FrozenOrderedSet((
     "a",
     "abbr",
     "address",
@@ -162,23 +164,29 @@ HTML_TAGS: Final = FrozenOrderedSet([
     "var",
     "video",
     "wbr",
-])
-DECLARATION_WORD: Final = re.compile(r"(?:export|import|type|let|const|var)\b")
+))
+DECLARATION_WORD: Final = re.compile(
+    r"(?:break|const|continue|export|import|let|return|throw|type|var)\b",
+)
 OPTION: Final = re.compile(r"--[\w-]+(?:=|$)")
 RUST_CONST: Final = re.compile(
     r"const \w+\s*:\s*(?:&(?:mut\s+)?\w+|[ui](?:8|16|32|64|128|size)|f(?:32|64))\s*="
 )
+STARTING_TAG: Final = re.compile(r"</?([a-zA-Z][\w:-]*)(?=[\s/>])")
 CLOSING_TAG: Final = re.compile(r"</([a-zA-Z][\w-]*)\s*>")
 HTML_ATTRIBUTE: Final = re.compile(
-    r"""(?:on[a-zA-Z]+|style)\s*=\s*(?:["']|[^\s>]+)""",
-    re.IGNORECASE,
+    r"""
+    (?P<name>on[a-z]+|style)\s*=\s*
+    (?:(?P<quote>["'])(?P<quoted>.*)(?P=quote)|(?P<bare>[^"'\s<>=`]+))
+    """,
+    re.IGNORECASE | re.DOTALL | re.VERBOSE,
 )
 HTML_NODES: Final = FrozenOrderedSet((
     "start_tag",
     "self_closing_tag",
     "end_tag",
 ))
-JS_EXPRESSION: Final = FrozenOrderedSet([
+JS_EXPRESSION: Final = FrozenOrderedSet((
     "assignment_expression",
     "augmented_assignment_expression",
     "call_expression",
@@ -186,7 +194,7 @@ JS_EXPRESSION: Final = FrozenOrderedSet([
     "new_expression",
     "subscript_expression",
     "update_expression",
-])
+))
 CSS_PROPERTY: Final = re.compile(
     r"""
     --[\w-]+ | (?:-(?:webkit|moz|ms|o)-)?
@@ -212,7 +220,7 @@ CSS_AT_RULE: Final = re.compile(
     """,
     re.VERBOSE,
 )
-SCRIPT_DECLARATIONS: Final = FrozenOrderedSet([
+SCRIPT_DECLARATIONS: Final = FrozenOrderedSet((
     "abstract_class_declaration",
     "class_declaration",
     "enum_declaration",
@@ -221,9 +229,8 @@ SCRIPT_DECLARATIONS: Final = FrozenOrderedSet([
     "generator_function_declaration",
     "interface_declaration",
     "internal_module",
-    "type_alias_declaration",
-])
-SCRIPT_GLOBALS: Final = FrozenOrderedSet([
+))
+SCRIPT_GLOBALS: Final = FrozenOrderedSet((
     "alert",
     "console",
     "customElements",
@@ -236,8 +243,8 @@ SCRIPT_GLOBALS: Final = FrozenOrderedSet([
     "requestAnimationFrame",
     "sessionStorage",
     "window",
-])
-DOM_MEMBERS: Final = FrozenOrderedSet([
+))
+DOM_MEMBERS: Final = FrozenOrderedSet((
     "addEventListener",
     "appendChild",
     "classList",
@@ -250,7 +257,7 @@ DOM_MEMBERS: Final = FrozenOrderedSet([
     "removeEventListener",
     "setAttribute",
     "textContent",
-])
+))
 
 
 @final
@@ -285,20 +292,18 @@ def concatenated(left: expr, right: expr) -> str | bytes | None:
 
 
 def joined(separator: expr, parts: List | Tuple) -> str | bytes | None:
-    if any(isinstance(element, Starred) for element in parts.elts):
+    values = FrozenList((element, literal(element)) for element in parts.elts)
+    if any(isinstance(element, Starred) for element, _ in values):
         return None
     match literal(separator):
         case str() as text:
             return text.join(
-                part if isinstance(part := literal(element), str) else SLOT
-                for element in parts.elts
+                part if isinstance(part, str) else SLOT for _, part in values
             )
         case bytes() as raw:
             return raw.join(
-                part
-                if isinstance(part := literal(element), bytes)
-                else SLOT.encode()
-                for element in parts.elts
+                part if isinstance(part, bytes) else SLOT.encode()
+                for _, part in values
             )
         case _:
             return None
@@ -354,22 +359,48 @@ def valid_tag(node: Node) -> bool:
     )
 
 
+def css_tree(source: str) -> Node:
+    prepared = source if source.endswith((";", "}")) else f"{source};"
+    return tree(CSS, prepared)
+
+
+def inline_attribute(source: str) -> bool:
+    attribute = HTML_ATTRIBUTE.fullmatch(source)
+    if attribute is None:
+        return False
+    value = (attribute["quoted"] or attribute["bare"] or "").strip()
+    if attribute["name"].lower() != "style":
+        script = tree(TYPESCRIPT, value)
+        return not script.has_error and bool(script.named_child_count)
+    declarations = css_tree(value)
+    return not declarations.has_error and any(
+        node.type == "declaration" for node in declarations.named_children
+    )
+
+
 def markup(source: str) -> bool:
-    if HTML_ATTRIBUTE.match(source):
-        return not tree(HTML, f"<div {source}></div>").has_error
-    if not source.startswith("<") or re.fullmatch(r"<[A-Z]>", source):
+    if not source.startswith("<"):
+        return inline_attribute(source)
+    if re.fullmatch(r"<[A-Z]>", source):
         return False
     closing = CLOSING_TAG.fullmatch(source)
     if closing is not None:
         return html_name(closing[1])
     parsed = tree(HTML, source)
-    return any(valid_tag(node) for node in descendants(parsed)) or (
-        source.lower().startswith(("<!doctype html", "<!--"))
-        and not parsed.has_error
-        and any(
-            child.type in {"doctype", "comment"}
+    if source.startswith("<!"):
+        return any(
+            child.type == "comment"
+            or (
+                child.type == "doctype"
+                and written(child).lower().startswith("<!doctype html")
+            )
             for child in parsed.named_children
         )
+    head = STARTING_TAG.match(source)
+    return (
+        head is not None
+        and html_name(head[1])
+        and any(valid_tag(node) for node in descendants(parsed))
     )
 
 
@@ -381,14 +412,28 @@ def has_initializer(node: Node) -> bool:
     )
 
 
-def script_statement(node: Node, *, python: bool) -> bool:
+def script_statement(node: Node, *, python: Module | None) -> bool:
     match node.type:
         case "import_statement":
-            return not python and any(
-                child.type == "string" for child in descendants(node)
-            )
+            return any(child.type == "string" for child in descendants(node))
         case "lexical_declaration" | "variable_declaration":
             return has_initializer(node) or written(node).endswith(";")
+        case "type_alias_declaration":
+            value = node.child_by_field_name("value")
+            return python is None or (
+                value is not None
+                and value.type == "predefined_type"
+                and written(value)
+                in {
+                    "any",
+                    "bigint",
+                    "boolean",
+                    "never",
+                    "number",
+                    "string",
+                    "unknown",
+                }
+            )
         case (
             "throw_statement"
             | "if_statement"
@@ -399,17 +444,28 @@ def script_statement(node: Node, *, python: bool) -> bool:
             | "while_statement"
             | "do_statement"
         ):
-            return not python
+            return python is None
         case "return_statement" | "break_statement" | "continue_statement":
             return written(node).endswith(";")
         case _:
-            return not python and node.type in SCRIPT_DECLARATIONS
+            return python is None and node.type in SCRIPT_DECLARATIONS
 
 
 def web_reference(node: Node) -> bool:
     match node.type:
         case "identifier":
-            return written(node) in SCRIPT_GLOBALS
+            parent = node.parent
+            return (
+                written(node) in SCRIPT_GLOBALS
+                and parent is not None
+                and parent.type
+                in {
+                    "arguments",
+                    "call_expression",
+                    "member_expression",
+                    "subscript_expression",
+                }
+            )
         case "property_identifier":
             return written(node) in DOM_MEMBERS
         case "import" | "arrow_function":
@@ -429,38 +485,59 @@ def browser_call(node: Node) -> bool:
     )
 
 
-def script_expression(node: Node, *, terminated: bool) -> bool:
+@final
+class ExpressionForm(Enum):
+    TERMINATED_STATEMENT = auto()
+    FRAGMENT = auto()
+
+
+@final
+@record
+class ScriptContext:
+    python: Module | None
+    statement_count: int
+
+    def form(self, node: Node) -> ExpressionForm:
+        unambiguous = self.statement_count == 1 or self.python is None
+        if unambiguous and written(node).endswith(";"):
+            return ExpressionForm.TERMINATED_STATEMENT
+        return ExpressionForm.FRAGMENT
+
+
+def script_call(node: Node, *, form: ExpressionForm) -> bool:
+    arguments = node.child_by_field_name("arguments")
+    if arguments is not None and arguments.type == "template_string":
+        return any(web_reference(child) for child in descendants(node))
+    return (
+        browser_call(node)
+        or form is ExpressionForm.TERMINATED_STATEMENT
+        or any(web_reference(child) for child in descendants(node))
+    )
+
+
+def script_expression(node: Node, *, form: ExpressionForm) -> bool:
     if node.type == "arrow_function":
         return True
     if node.type not in JS_EXPRESSION:
         return False
     if node.type == "call_expression":
-        arguments = node.child_by_field_name("arguments")
-        if arguments is not None and arguments.type == "template_string":
-            return False
-        if browser_call(node) or terminated:
-            return True
+        return script_call(node, form=form)
     return (
         any(web_reference(child) for child in descendants(node))
         or (node.type == "assignment_expression" and ".style." in written(node))
-        or (terminated and node.type == "new_expression")
+        or (
+            form is ExpressionForm.TERMINATED_STATEMENT
+            and node.type == "new_expression"
+        )
     )
 
 
-def expression_evidence(node: Node, *, standalone: bool) -> bool:
-    text = written(node)
-    terminated = standalone and text.endswith(";")
+def script_evidence(node: Node, *, context: ScriptContext) -> bool:
+    if node.type != "expression_statement":
+        return script_statement(node, python=context.python)
+    form = context.form(node)
     return any(
-        script_expression(child, terminated=terminated)
-        for child in node.named_children
-    )
-
-
-def script_evidence(node: Node, *, python: bool, standalone: bool) -> bool:
-    return (
-        expression_evidence(node, standalone=standalone)
-        if node.type == "expression_statement"
-        else script_statement(node, python=python)
+        script_expression(child, form=form) for child in node.named_children
     )
 
 
@@ -468,13 +545,13 @@ def is_script(program: Node, *, source: str) -> bool:
     if program.has_error or RUST_CONST.match(source):
         return False
     # The TypeScript grammar accepts some Python examples and data as expressions.
-    python = isinstance(parsed_module(source), Ok)
+    parsed = parsed_module(source)
     statements = program.named_children
-    single = len(statements) == 1
-    return any(
-        script_evidence(node, python=python, standalone=single or not python)
-        for node in statements
+    context = ScriptContext(
+        python=parsed.value if isinstance(parsed, Ok) else None,
+        statement_count=len(statements),
     )
+    return any(script_evidence(node, context=context) for node in statements)
 
 
 def jsx_element(node: Node) -> bool:
@@ -495,32 +572,41 @@ def jsx_element(node: Node) -> bool:
     )
 
 
-def has_jsx(program: Node) -> bool:
-    return not program.has_error and any(
-        jsx_element(node) for node in descendants(program)
+def has_jsx(program: Node, *, source: str) -> bool:
+    if program.has_error:
+        return False
+    if source.startswith("<"):
+        return any(jsx_element(node) for node in descendants(program))
+    return any(
+        node.type in {"jsx_element", "jsx_self_closing_element"}
+        for node in descendants(program)
+    )
+
+
+def css_declaration(node: Node) -> bool:
+    name = next(iter(node.named_children), None)
+    return (
+        node.type == "declaration"
+        and name is not None
+        and CSS_PROPERTY.fullmatch(written(name)) is not None
+    )
+
+
+def css_rule(node: Node) -> bool:
+    return css_declaration(node) or (
+        node.type == "rule_set"
+        and any(child.type == "declaration" for child in descendants(node))
     )
 
 
 def stylesheet(source: str) -> bool:
-    if ":" not in source and "{" not in source and not source.startswith("@"):
+    if not source.startswith("@") and ":" not in source and "{" not in source:
         return False
-    parsed = tree(CSS, source if source.endswith((";", "}")) else f"{source};")
-    if parsed.has_error:
-        return False
-    if CSS_AT_RULE.match(source):
-        return True
-    for child in parsed.named_children:
-        if child.type == "rule_set" and any(
-            node.type == "declaration" for node in descendants(child)
-        ):
-            return True
-        if (
-            child.type == "declaration"
-            and (name := next(iter(child.named_children), None)) is not None
-            and CSS_PROPERTY.fullmatch(written(name))
-        ):
-            return True
-    return False
+    parsed = css_tree(source)
+    return not parsed.has_error and (
+        CSS_AT_RULE.match(source) is not None
+        or any(css_rule(node) for node in parsed.named_children)
+    )
 
 
 def asset_for(source: str) -> Asset | None:
@@ -529,7 +615,7 @@ def asset_for(source: str) -> Asset | None:
         return Asset.HTML
     if is_script(tree(TYPESCRIPT, source), source=source):
         return Asset.SCRIPT
-    if "<" in source and has_jsx(tree(TSX, source)):
+    if "<" in source and has_jsx(tree(TSX, source), source=source):
         return Asset.JSX
     if html:
         return Asset.HTML
@@ -541,7 +627,7 @@ def source_asset(value: str | bytes | None) -> Asset | None:
         return None
     text = value.decode(errors="replace") if isinstance(value, bytes) else value
     source = text.strip()
-    if OPTION.match(source) or source.startswith("`"):
+    if OPTION.match(source):
         return None
     if not DECLARATION_WORD.match(source) and not any(
         char in source for char in "<{(:;=@.'\""
@@ -559,6 +645,14 @@ def substitutions(node: AST) -> Iterator[expr]:
             yield value
             if spec is not None:
                 yield from substitutions(spec)
+        case Call() if (parts := joined_parts(node)) is not None:
+            separator, elements = parts
+            yield from substitutions(separator)
+            for value in elements.elts:
+                if literal(value) is None:
+                    yield value
+                else:
+                    yield from substitutions(value)
         case _:
             for child in iter_child_nodes(node):
                 yield from substitutions(child)

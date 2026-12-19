@@ -1,5 +1,6 @@
 from ast import parse
 from pathlib import Path
+from string import Template
 from typing import Final
 
 import pytest
@@ -9,8 +10,33 @@ from std.collections import FrozenList
 FIXTURES: Final = Path(__file__).with_name("fixtures") / "web_literals"
 
 
+def fixture(name: str) -> str:
+    return (FIXTURES / name).read_text(encoding="utf-8")
+
+
+def assembled_examples() -> str:
+    opening = fixture("opening-tag.html").strip()
+    selector, body = fixture("stylesheet.css").split("{", 1)
+    keyword, module = fixture("side-effect-import.ts").strip().split(" ", 1)
+    template = Template(fixture("assembly.py.txt"))
+    return template.substitute(
+        angle=repr(opening[:1]),
+        opening=repr(opening[1:]),
+        selector=repr(f"{selector}{{"),
+        declarations=repr(body),
+        import_prefix=repr(keyword[:2]),
+        import_rest=repr(f"{keyword[2:]} "),
+        module=repr(module),
+        raw=repr((FIXTURES / "byte-markup.html").read_bytes()),
+        html=repr(fixture("formatted-page.html").strip()),
+        jsx=repr(fixture("component-template.tsx").strip()),
+        section_start=repr(opening),
+        section_end=repr(fixture("closing-tag.html").strip()),
+    )
+
+
 def test_assembled_literals_report_once_at_the_expression() -> None:
-    text = (FIXTURES / "assembly.py.txt").read_text(encoding="utf-8")
+    text = assembled_examples()
     assert FrozenList(
         (finding.line, finding.column, finding.message)
         for finding in findings(parse(text))
@@ -48,12 +74,12 @@ def test_assembled_literals_report_once_at_the_expression() -> None:
     )),
 )
 def test_web_source_is_reported(asset: str, *, target: str) -> None:
-    source = (FIXTURES / asset).read_text(encoding="utf-8")
+    source = fixture(asset)
     (finding,) = findings(parse(f"content = {source!r}"))
     assert (finding.line, finding.column) == (1, 10)
     assert target in finding.message
 
 
 def test_ordinary_data_is_valid() -> None:
-    text = (FIXTURES / "data.py.txt").read_text(encoding="utf-8")
+    text = fixture("data.py.txt")
     assert not FrozenList(findings(parse(text)))
