@@ -1,6 +1,14 @@
 id: len-comparison
 valid:
   - |
+    from std.collections import OrderedSequence
+
+
+    def summary(rows: OrderedSequence[str]) -> str:
+        if rows:
+            return ", ".join(rows)
+        return "none"
+  - |
     ok = len(xs) > 3
 invalid:
   - |

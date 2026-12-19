@@ -1,6 +1,12 @@
 id: triple-attr-none-default-chain
 valid:
   - |
+    from std.collections import OrderedMapping
+
+
+    def author(data: OrderedMapping[str, str]) -> str:
+        return data.get("name", "anonymous")
+  - |
     def f(data):
         name = data.get("name", "anonymous")
         g(name)

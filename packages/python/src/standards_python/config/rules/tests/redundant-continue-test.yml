@@ -1,6 +1,13 @@
 id: redundant-continue
 valid:
   - |
+    from collections.abc import Callable, Iterable
+
+
+    def send(rows: Iterable[str], emit: Callable[[str], None]) -> None:
+        for row in rows:
+            emit(row)
+  - |
     for x in xs:
         if x:
             continue

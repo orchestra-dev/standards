@@ -1,6 +1,14 @@
 id: else-is-a-guard
 valid:
   - |
+    from std.collections import OrderedSequence
+
+
+    def mean(rows: OrderedSequence[int]) -> float:
+        if not rows:
+            raise ValueError
+        return sum(rows) / len(rows)
+  - |
     def written(rows, path):
         if rows:
             print(path)

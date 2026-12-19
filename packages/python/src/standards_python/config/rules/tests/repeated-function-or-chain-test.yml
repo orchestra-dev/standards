@@ -1,6 +1,12 @@
 id: repeated-function-or-chain
 valid:
   - |
+    from collections.abc import Iterable
+
+
+    def has_blank(rows: Iterable[str]) -> bool:
+        return any(not row.strip() for row in rows)
+  - |
     def f(a, b, c, d):
         return any(g(x) for x in (a, b, c, d))
 invalid:

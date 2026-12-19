@@ -1,6 +1,14 @@
 id: materialize-then-sort-return
 valid:
   - |
+    from collections.abc import Iterable
+
+    from std.collections import FrozenList, OrderedSequence
+
+
+    def ordered(names: Iterable[str]) -> OrderedSequence[str]:
+        return FrozenList(sorted(name.strip() for name in names))
+  - |
     def f(items):
         return sorted(item.name for item in items)
 invalid:

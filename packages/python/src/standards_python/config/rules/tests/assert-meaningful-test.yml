@@ -1,6 +1,13 @@
 id: assert-meaningful
 valid:
   - |
+    def subtotal(price: int, quantity: int) -> int:
+        return price * max(0, quantity)
+
+
+    def test_subtotal_includes_each_item() -> None:
+        assert subtotal(4, 3) == 12
+  - |
     def test_compute(value: int) -> None:
         assert value == value, "integer subclass equality"
   - |

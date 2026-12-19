@@ -1,6 +1,14 @@
 id: sorted-list-comprehension-wrap
 valid:
   - |
+    from collections.abc import Iterable
+
+    from std.collections import FrozenList, OrderedSequence
+
+
+    def ranked(words: Iterable[str]) -> OrderedSequence[int]:
+        return FrozenList(sorted(len(word) for word in words))
+  - |
     ys = sorted(f(x) for x in xs)
 invalid:
   - |

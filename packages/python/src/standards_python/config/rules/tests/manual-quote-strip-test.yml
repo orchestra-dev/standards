@@ -1,6 +1,9 @@
 id: manual-quote-strip
 valid:
   - |
+    def unquoted(text: str) -> str:
+        return text.strip('"')
+  - |
     def f(val):
         return val
 invalid:

@@ -1,6 +1,13 @@
 id: oswalk-relpath-sep-replace
 valid:
   - |
+    from collections.abc import Iterable, Iterator
+    from pathlib import Path
+
+
+    def relative_names(root: Path, files: Iterable[Path]) -> Iterator[str]:
+        return (entry.relative_to(root).as_posix() for entry in files)
+  - |
     from pathlib import Path
 
 

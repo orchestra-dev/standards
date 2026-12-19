@@ -1,6 +1,12 @@
 id: duplicate-regex-return
 valid:
   - |
+    from re import search
+
+
+    def archived(name: str) -> bool:
+        return search(r"\.(zip|tar)$", name) is not None
+  - |
     def kind(text):
         if re.search("a", text):
             return 1

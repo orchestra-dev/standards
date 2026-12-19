@@ -1,6 +1,32 @@
 id: type-tests-are-variants
 valid:
   - |
+    from typing import assert_never, final
+
+    from std.record import record
+
+
+    @final
+    @record
+    class Name:
+        value: str
+
+
+    @final
+    @record
+    class Index:
+        number: int
+
+
+    def label(node: Name | Index) -> str:
+        match node:
+            case Name(value=value):
+                return value
+            case Index(number=number):
+                return f"#{number}"
+            case _:
+                assert_never(node)
+  - |
     def named(node):
         if isinstance(node, Name):
             return node.value

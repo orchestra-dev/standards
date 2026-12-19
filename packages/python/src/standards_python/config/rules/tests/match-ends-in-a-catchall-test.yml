@@ -1,6 +1,24 @@
 id: match-ends-in-a-catchall
 valid:
   - |
+    from enum import Enum, auto
+    from typing import assert_never
+
+
+    class Decision(Enum):
+        ACCEPT = auto()
+        REJECT = auto()
+
+
+    def label(choice: Decision) -> str:
+        match choice:
+            case Decision.ACCEPT:
+                return "yes"
+            case Decision.REJECT:
+                return "no"
+            case _:
+                assert_never(choice)
+  - |
     def named(found):
         match found:
             case Rejected():

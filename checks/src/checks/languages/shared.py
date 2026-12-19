@@ -153,7 +153,7 @@ class RuleHead:
 @record
 class ProjectRule:
     path: PurePosixPath
-    config: PurePosixPath
+    config: Path
     id: RuleId
 
 
@@ -1039,7 +1039,7 @@ class ItemMatching(Enum):
 @final
 @record
 class Scan:
-    config: str
+    config: Path
     files: FrozenOrderedSet[PurePosixPath]
     item_matching: ItemMatching
 
@@ -1088,7 +1088,7 @@ def scan_report(
             *ast_grep_cli(context),
             "scan",
             "--config",
-            scan.config,
+            scan.config.as_posix(),
             *selected,
             "--json=stream",
             "--include-metadata",
@@ -1191,7 +1191,7 @@ def fix_runs(
                 if path not in excluded.get(rule.stem, ())
             ),
         )
-        for rule in sorted(Path(scan.config).parent.glob("rules/*.yml"))
+        for rule in rule_files(scan.config.parent / "rules")
     )
     return FrozenOrderedDict(
         (
@@ -1207,7 +1207,7 @@ def fix_runs(
 def rewritten(
     context: Context,
     *,
-    config: str,
+    config: Path,
     rules: Iterable[str],
     files: OrderedSequence[PurePosixPath],
 ) -> Verdict | None:
@@ -1218,7 +1218,7 @@ def rewritten(
             *ast_grep_cli(context),
             "scan",
             "--config",
-            config,
+            config.as_posix(),
             "--update-all",
             "--filter",
             f"^(?:{ids})$",
@@ -1257,7 +1257,7 @@ def standards_ids(scans: Iterable[Scan]) -> OrderedMapping[str, str]:
     return FrozenOrderedDict(
         (head.id, rule.as_posix())
         for scan in scans
-        for rule in sorted(Path(scan.config).parent.glob("rules/*.yml"))
+        for rule in rule_files(scan.config.parent / "rules")
         if (head := head_of(skills.text_of(rule))) is not None
     )
 
@@ -1266,15 +1266,12 @@ def foreign_rules(
     context: Context,
     *,
     scans: Iterable[Scan],
-) -> OrderedMapping[PurePosixPath, PurePosixPath]:
-    own = FrozenOrderedSet(Path(scan.config).resolve() for scan in scans)
-    return FrozenOrderedDict(
-        (rule, config)
-        for rule, config in ast_grep.rules(
-            tracked_paths(context),
-        ).configs.items()
-        if (context.project / config).resolve() not in own
-    )
+) -> Iterator[tuple[PurePosixPath, Path]]:
+    own = FrozenOrderedSet(scan.config.resolve() for scan in scans)
+    for rule, config in ast_grep.rules(tracked_paths(context)).configs.items():
+        local: Path = context.project / config
+        if local.resolve() not in own:
+            yield rule, local
 
 
 def applying(
@@ -1286,7 +1283,7 @@ def applying(
     suffixes = FrozenOrderedSet(path.suffix for path in files)
     return FrozenList(
         ProjectRule(path=rule, config=config, id=head.id)
-        for rule, config in foreign_rules(context, scans=scans).items()
+        for rule, config in foreign_rules(context, scans=scans)
         if (head := head_of(text_at(context.project, path=rule))) is not None
         and writes_in(head, suffixes=suffixes)
     )
@@ -1321,7 +1318,7 @@ def with_project(
         *scans,
         *(
             Scan(
-                config=(context.project / config).as_posix(),
+                config=config,
                 files=files,
                 item_matching=ItemMatching.UNNAMED,
             )
@@ -1391,7 +1388,7 @@ def scan_reports(
         rules=FrozenOrderedSet(
             rule.stem
             for scan in found
-            for rule in Path(scan.config).parent.glob("rules/*.yml")
+            for rule in rule_files(scan.config.parent / "rules")
         ),
         items=items,
     )

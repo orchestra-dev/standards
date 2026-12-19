@@ -1,6 +1,20 @@
 id: declared-class-hooks
 valid:
   - |
+    from typing import final
+
+    from std.record import record
+
+
+    @final
+    @record
+    class Token:
+        text: str
+
+
+    def token(raw: str) -> Token:
+        return Token(text=raw.strip())
+  - |
     class Value:
         def __init__(self):
             pass

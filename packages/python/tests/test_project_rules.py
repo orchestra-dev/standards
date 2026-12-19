@@ -1,7 +1,8 @@
+from pathlib import Path, PurePosixPath
 from typing import Final
-lazy from pathlib import Path
 
 from checks.base.values import Failed
+from checks.languages.shared import applying, with_project
 from checks.runtime.process import SUBPROCESSES
 from standards_testkit.helpers import entry
 from standards_testkit.shells import checked, log, real, reported_findings
@@ -12,6 +13,9 @@ from std.collections import (
     FrozenOrderedSet,
     OrderedMapping,
 )
+
+from standards_python.languages.python import rule_scans
+from standards_python.rules.pyproject import Pyproject
 
 RULE: Final = """\
 id: {rule}
@@ -102,3 +106,29 @@ def test_a_project_rule_reusing_a_standards_id_fails_naming_both(
         given,
         check="rules",
     )
+
+
+def test_project_configs_are_files_and_diagnostics_stay_relative(
+    tmp_path: Path,
+) -> None:
+    files = OWN | FrozenOrderedDict.of({
+        "lint/rules/no-debug.yml": RULE.format(rule="no-debug"),
+    })
+    project = tracked_project(tmp_path / "project", files=files)
+    given = real(project, tools=SUBPROCESSES)
+    selected = FrozenList((PurePosixPath("app/main.py"),))
+    shipped = rule_scans(selected, declared=Pyproject())
+    rules = applying(given, scans=shipped, files=selected)
+    assert FrozenOrderedSet(rule.path for rule in rules) == FrozenOrderedSet((
+        PurePosixPath("lint/rules/no-print.yml"),
+        PurePosixPath("lint/rules/no-debug.yml"),
+    ))
+    config = project / "lint/sgconfig.yml"
+    assert all(rule.config == config for rule in rules)
+    scans = with_project(given, scans=shipped)
+    assert isinstance(scans, FrozenList)
+    assert FrozenList(scan.config for scan in scans) == (
+        *(scan.config for scan in shipped),
+        config,
+    )
+    assert all(isinstance(scan.config, Path) for scan in scans)

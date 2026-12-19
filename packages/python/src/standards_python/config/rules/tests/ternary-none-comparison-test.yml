@@ -1,6 +1,9 @@
 id: ternary-none-comparison
 valid:
   - |
+    def count(value: int | None, default: int) -> int:
+        return value if value is not None else default
+  - |
     def f(x, y):
         return x if x is not None else y
 invalid:

@@ -1,6 +1,12 @@
 id: structural-inheritance
 valid:
   - |
+    from ast import Call, Module, walk
+
+
+    def call_count(tree: Module) -> int:
+        return sum(1 for node in walk(tree) if isinstance(node, Call))
+  - |
     from typing import Protocol
 
     class Renderer(Protocol):

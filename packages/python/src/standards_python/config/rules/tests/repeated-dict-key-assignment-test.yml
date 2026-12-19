@@ -1,6 +1,14 @@
 id: repeated-dict-key-assignment
 valid:
   - |
+    from std.collections import FrozenOrderedDict, OrderedMapping
+
+
+    def normalized(fields: OrderedMapping[str, str]) -> OrderedMapping[str, str]:
+        return FrozenOrderedDict(
+            (name, value.strip()) for name, value in fields.items()
+        )
+  - |
     def f(d, a, b):
         d["a"] = g(a)
         d["b"] = h(b)

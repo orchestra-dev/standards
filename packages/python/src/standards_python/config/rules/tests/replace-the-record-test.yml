@@ -2,6 +2,21 @@ id: replace-the-record
 valid:
   - |
     from dataclasses import replace
+    from typing import final
+
+    from std.record import record
+
+
+    @final
+    @record
+    class Order:
+        total: int
+
+
+    def charged(order: Order, fee: int) -> Order:
+        return replace(order, total=order.total + fee)
+  - |
+    from dataclasses import replace
 
     from std.record import record
 

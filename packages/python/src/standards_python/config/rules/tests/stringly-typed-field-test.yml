@@ -1,6 +1,18 @@
 id: stringly-typed-field
 valid:
   - |
+    from pathlib import Path
+    from typing import final
+
+    from std.collections import FrozenList
+    from std.record import record
+
+
+    @final
+    @record
+    class Reads:
+        files: FrozenList[Path]
+  - |
     @record
     class Reads:
         files: FrozenList[Glob]

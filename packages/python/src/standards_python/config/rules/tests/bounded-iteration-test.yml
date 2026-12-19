@@ -1,6 +1,13 @@
 id: bounded-iteration
 valid:
   - |
+    from collections.abc import Iterator
+    from itertools import count, islice
+
+
+    def labels(size: int) -> Iterator[int]:
+        return islice(count(1), size)
+  - |
     def values():
         for value in repeat(1, 3):
             yield value

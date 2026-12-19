@@ -1,6 +1,9 @@
 id: keyword-only-tail
 valid:
   - |
+    def heading(title: str, *, prefix: str, suffix: str) -> str:
+        return f"{prefix}{title}{suffix}"
+  - |
     Document = str
 
     def render(

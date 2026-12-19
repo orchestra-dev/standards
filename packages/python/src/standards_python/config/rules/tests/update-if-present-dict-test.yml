@@ -1,6 +1,12 @@
 id: update-if-present-dict
 valid:
   - |
+    from std.collections import FrozenOrderedDict, OrderedMapping
+
+
+    def updated(*, label: str, owner: str) -> OrderedMapping[str, str]:
+        return FrozenOrderedDict.of({"label": label, "owner": owner})
+  - |
     def f(updates, a):
         if a is not None:
             updates["a"] = a

@@ -1,6 +1,12 @@
 id: join-list-comprehension
 valid:
   - |
+    from collections.abc import Iterable
+
+
+    def digits(values: Iterable[int]) -> str:
+        return "".join(str(number) for number in values)
+  - |
     s = "".join(str(x) for x in xs)
 invalid:
   - |

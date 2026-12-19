@@ -1,6 +1,21 @@
 id: raise-guard-ladder
 valid:
   - |
+    from typing import final
+
+    from std.record import record
+
+
+    @final
+    @record
+    class Rectangle:
+        width: int
+        height: int
+
+
+    def area(rectangle: Rectangle) -> int:
+        return rectangle.width * rectangle.height
+  - |
     def f(a):
         if a:
             raise ValueError

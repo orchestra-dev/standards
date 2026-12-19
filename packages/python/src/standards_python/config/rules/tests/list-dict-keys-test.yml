@@ -1,6 +1,12 @@
 id: list-dict-keys
 valid:
   - |
+    from std.collections import FrozenList, OrderedMapping, OrderedSequence
+
+
+    def keys(index: OrderedMapping[str, int]) -> OrderedSequence[str]:
+        return FrozenList(index)
+  - |
     ks = list(d)
 invalid:
   - |

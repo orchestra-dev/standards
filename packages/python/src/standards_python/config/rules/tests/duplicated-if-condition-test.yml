@@ -1,6 +1,11 @@
 id: duplicated-if-condition
 valid:
   - |
+    def direction(delta: int) -> str:
+        if delta > 0:
+            return "up"
+        return "down" if delta < 0 else "level"
+  - |
     if a:
         f()
     elif b:

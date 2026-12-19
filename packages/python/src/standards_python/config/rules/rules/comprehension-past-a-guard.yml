@@ -2,7 +2,7 @@ id: comprehension-past-a-guard
 language: python
 severity: error
 message: "this loop only fills a container bound above it, through guards, named intermediates or a branch that one comprehension can say"
-note: "build the container in one expression: `found = [value for line in rows if (value := parse(line)) is not None]`, or hand back the generator"
+note: "return a generator such as `(value for line in rows if (value := parse(line)) is not None)`. Use `FrozenList` when callers need a reusable sequence"
 metadata:
   category: banned
   topic: collections

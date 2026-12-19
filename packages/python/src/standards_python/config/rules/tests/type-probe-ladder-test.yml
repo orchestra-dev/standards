@@ -1,6 +1,13 @@
 id: type-probe-ladder
 valid:
   - |
+    def heading(value: int | str) -> str:
+        match value:
+            case int():
+                return f"Chapter {value}"
+            case _:
+                return value.upper()
+  - |
     def f(x, y):
         if isinstance(x, int):
             g(x)

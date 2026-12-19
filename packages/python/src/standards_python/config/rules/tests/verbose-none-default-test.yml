@@ -1,6 +1,9 @@
 id: verbose-none-default
 valid:
   - |
+    def numbered(text: str, start: int = 1) -> str:
+        return f"{start}. {text}"
+  - |
     def f(x=1):
         return x
 invalid:

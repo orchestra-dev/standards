@@ -1,6 +1,12 @@
 id: comprehension-past-a-guard
 valid:
   - |
+    from collections.abc import Iterable, Iterator
+
+
+    def amounts(rows: Iterable[str]) -> Iterator[int]:
+        return (int(text) for line in rows if (text := line.strip()).isdecimal())
+  - |
     def amounts(rows):
         found: list[int] = []
         for row in rows:

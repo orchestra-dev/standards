@@ -1,6 +1,14 @@
 id: manual-set-union-loop
 valid:
   - |
+    from collections.abc import Iterable
+
+    from std.collections import FrozenOrderedSet, OrderedSet
+
+
+    def tags(rows: Iterable[Iterable[str]]) -> OrderedSet[str]:
+        return FrozenOrderedSet(tag for row in rows for tag in row)
+  - |
     def f(rows):
         return FrozenOrderedSet(tag for row in rows for tag in row.tags())
 invalid:

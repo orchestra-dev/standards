@@ -1,6 +1,9 @@
 id: function-with-many-type-guards
 valid:
   - |
+    def dimensions(width: int, height: int) -> str:
+        return f"{width} x {height}"
+  - |
     def f(a, b):
         if not isinstance(a, int):
             return 0

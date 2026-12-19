@@ -1,6 +1,11 @@
 id: pointless-bool-cast
 valid:
   - |
+    def salutation(name: str) -> str:
+        if name:
+            return f"Hello {name}"
+        return "Hello"
+  - |
     if x:
         f()
 invalid:

@@ -1,5 +1,11 @@
 id: variadic-tuple
 valid:
+  - |
+    from std.collections import FrozenList, OrderedSequence
+
+
+    def selected(rows: OrderedSequence[int]) -> OrderedSequence[int]:
+        return FrozenList(row for row in rows if row > 0)
   - "rows = FrozenList(found)"
   - "pair = (left, right)"
   - "def paired(pair: tuple[str, int]) -> tuple[str, int]: ..."

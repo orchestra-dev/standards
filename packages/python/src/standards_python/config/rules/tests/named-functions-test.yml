@@ -1,6 +1,9 @@
 id: named-functions
 valid:
   - |
+    def row_name(row: str) -> str:
+        return row.strip()
+  - |
     def row_name(row):
         return row.name
 

@@ -1,6 +1,10 @@
 id: name-each-value
 valid:
   - |
+    def cleaned(raw: str) -> str:
+        stripped = raw.strip()
+        return stripped.lower()
+  - |
     def cleaned(raw):
         text = raw.strip()
         return text

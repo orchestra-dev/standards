@@ -1,6 +1,16 @@
 id: direct-attributes
 valid:
   - |
+    from typing import final
+
+    from std.record import record
+
+
+    @final
+    @record
+    class Basket:
+        owner: str
+  - |
     class Journal:
         def __init__(self) -> None:
             self._entries: tuple[str, ...] = ()

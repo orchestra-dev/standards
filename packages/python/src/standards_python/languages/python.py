@@ -199,6 +199,7 @@ from standards_python.rules import (
     enum_rules,
     failure_overlap,
     failure_probes,
+    host_paths,
     immutability,
     module_sentinels,
     parameters,
@@ -1803,12 +1804,12 @@ def rule_scans(
 ) -> FrozenList[Scan]:
     return FrozenList((
         Scan(
-            config=(HOME / RULES_CONFIG).as_posix(),
+            config=HOME / RULES_CONFIG,
             files=FrozenOrderedSet(files),
             item_matching=ItemMatching.UNNAMED,
         ),
         Scan(
-            config=(HOME / RULES_CORE_CONFIG).as_posix(),
+            config=HOME / RULES_CORE_CONFIG,
             files=FrozenOrderedSet(purity.core_paths(declared, paths=files)),
             item_matching=ItemMatching.UNNAMED,
         ),
@@ -2492,6 +2493,7 @@ GUIDED: Final = FrozenOrderedDict.of({
     **immutability.GUIDANCE,
     **record_fields.GUIDANCE,
     **record_variants.GUIDANCE,
+    **host_paths.GUIDANCE,
     **single_argument.GUIDANCE,
     **specialise.GUIDANCE,
     **string_dispatch.GUIDANCE,

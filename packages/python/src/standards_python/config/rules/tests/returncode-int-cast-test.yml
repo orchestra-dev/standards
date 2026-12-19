@@ -1,6 +1,12 @@
 id: returncode-int-cast
 valid:
   - |
+    from subprocess import CompletedProcess
+
+
+    def exit_code(process: CompletedProcess[bytes]) -> int:
+        return process.returncode
+  - |
     code = proc.returncode
 invalid:
   - |

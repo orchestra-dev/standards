@@ -1,6 +1,12 @@
 id: lambda-generator-throw
 valid:
   - |
+    from typing import Never
+
+
+    def fail() -> Never:
+        raise ValueError
+  - |
     def fail():
         raise ValueError
 invalid:

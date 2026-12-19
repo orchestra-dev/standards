@@ -1,6 +1,12 @@
 id: too-few-public-methods
 valid:
   - |
+    from pathlib import Path
+
+
+    def destination(root: Path, name: str) -> Path:
+        return root / f"{name}.csv"
+  - |
     def render(root: str, rows: Sequence[str]) -> bytes:
         return "\n".join(rows).encode()
   - |

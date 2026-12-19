@@ -1,6 +1,16 @@
 id: isinstance-return-constructor
 valid:
   - |
+    from decimal import Decimal
+
+
+    def amount(value: Decimal | int) -> Decimal:
+        match value:
+            case Decimal():
+                return value
+            case _:
+                return Decimal(value)
+  - |
     def as_path(value: Path | str) -> Path:
         match value:
             case Path():

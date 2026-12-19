@@ -1,6 +1,16 @@
 id: closures-return-values
 valid:
   - |
+    from collections.abc import Iterable
+    from functools import reduce
+
+
+    def charged(items: Iterable[int], fee: int) -> int:
+        def step(carried: int, price: int) -> int:
+            return carried + price + fee
+
+        return reduce(step, items, 0)
+  - |
     def counted(items):
         def step(carried, item):
             return carried + item

@@ -1,6 +1,24 @@
 id: class-method-count
 valid:
   - |
+    from typing import final
+
+    from std.record import record
+
+
+    @final
+    @record
+    class Header:
+        title: str
+
+
+    def header(line: str) -> Header:
+        return Header(title=line.strip())
+
+
+    def rendered(heading: Header) -> str:
+        return f"# {heading.title}"
+  - |
     class Reader:
         def _read_1(self): ...
         def _read_2(self): ...

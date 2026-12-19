@@ -3,6 +3,13 @@ valid:
   - |
     from enum import StrEnum, auto
 
+
+    class ShipmentStatus(StrEnum):
+        PENDING = auto()
+        IN_TRANSIT = auto()
+  - |
+    from enum import StrEnum, auto
+
     class ShipmentStatus(StrEnum):
         PENDING = auto()
         IN_TRANSIT = auto()

@@ -1,5 +1,11 @@
 id: imports-keep-their-names
 valid:
+  - |
+    from decimal import Decimal
+
+
+    def amount(raw: str) -> Decimal:
+        return Decimal(raw)
   - "import re"
   - "from re import fullmatch"
   - "import collections.abc"

@@ -1,6 +1,9 @@
 id: verbose-string-concat-str
 valid:
   - |
+    def initials(first: str, last: str) -> str:
+        return f"{first}{last}"
+  - |
     s = f"{x}{y}"
 invalid:
   - |

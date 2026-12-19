@@ -1,6 +1,14 @@
 id: structured-tasks
 valid:
   - |
+    from asyncio import Queue, TaskGroup
+
+
+    async def received(queue: Queue[int]) -> int:
+        async with TaskGroup() as group:
+            task = group.create_task(queue.get())
+        return task.result()
+  - |
     async def fan_out(sources: Sequence[str]) -> None:
         async with asyncio.TaskGroup() as group:
             for source in sources:

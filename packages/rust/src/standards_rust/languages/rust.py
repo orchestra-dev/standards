@@ -254,8 +254,8 @@ MUTANTS: Final = "cargo-mutants"
 MACHETE: Final = "cargo-machete"
 TESTER: Final = f"cargo-{NEXTEST}"
 PASSED: Final = Verdict(status=Passed())
-RULES_CONFIG: Final = f"{CONFIG}/rules/sgconfig.yml"
-RULES_CORE_CONFIG: Final = f"{CONFIG}/rules-core/sgconfig.yml"
+RULES_CONFIG: Final = CONFIG / "rules/sgconfig.yml"
+RULES_CORE_CONFIG: Final = CONFIG / "rules-core/sgconfig.yml"
 
 
 def cargo(pin: PinName, *, command: str) -> Tool:
@@ -2020,8 +2020,8 @@ GUIDED: Final = FrozenOrderedDict.of({
 def taught(_standards: str) -> Teaching:
     found = profiles.teaching(
         HOME.as_posix(),
-        configs=(RULES_CONFIG,),
-        core_configs=(RULES_CORE_CONFIG,),
+        configs=(RULES_CONFIG.as_posix(),),
+        core_configs=(RULES_CORE_CONFIG.as_posix(),),
         fragment=CARGO_FRAGMENT,
         clippy=CLIPPY_STANDARD,
     )

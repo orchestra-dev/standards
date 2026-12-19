@@ -1,6 +1,21 @@
 id: stateless-fields
 valid:
   - |
+    from collections.abc import Iterator
+    from typing import final
+
+    from std.collections import FrozenList
+    from std.record import record
+
+
+    @final
+    @record
+    class Rows:
+        values: FrozenList[int]
+
+        def positive(self) -> Iterator[int]:
+            return (value for value in self.values if value > 0)
+  - |
     @dataclass(frozen=True, slots=True, kw_only=True)
     class Record:
         values: FrozenList[int]

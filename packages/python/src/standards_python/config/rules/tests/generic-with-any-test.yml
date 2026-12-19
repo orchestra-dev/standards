@@ -1,6 +1,12 @@
 id: generic-with-any
 valid:
   - |
+    from std.collections import OrderedMapping
+
+
+    def total(counts: OrderedMapping[str, int]) -> int:
+        return sum(counts.values())
+  - |
     def f(x: dict[str, int]) -> int:
         return len(x)
 invalid:

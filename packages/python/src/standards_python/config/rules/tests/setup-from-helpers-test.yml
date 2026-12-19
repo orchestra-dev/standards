@@ -1,6 +1,28 @@
 id: setup-from-helpers
 valid:
   - |
+    from typing import final
+
+    from std.record import record
+
+
+    @final
+    @record
+    class Cart:
+        items: int
+
+        def added(self) -> Cart:
+            return Cart(items=self.items + 1)
+
+
+    def empty_cart() -> Cart:
+        return Cart(items=0)
+
+
+    def test_adding_one_item() -> None:
+        cart = empty_cart()
+        assert cart.added().items == 1
+  - |
     def test_counts_words():
         assert counts(sample()) == {"a": 1}
   - |

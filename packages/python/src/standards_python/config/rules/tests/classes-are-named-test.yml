@@ -1,6 +1,19 @@
 id: classes-are-named
 valid:
   - |
+    from typing import final
+
+    from std.record import record
+
+
+    @final
+    @record
+    class Held:
+        total: int
+
+        def doubled(self) -> Held:
+            return Held(total=self.total * 2)
+  - |
     def named(node):
         return CONTAINERS[type(node)]
   - |

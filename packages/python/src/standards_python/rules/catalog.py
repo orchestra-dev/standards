@@ -37,6 +37,7 @@ NO_COLLECTIONS_MODULE: Final = RuleId("no-collections-module")
 NO_TRY_EXCEPT: Final = RuleId("no-try-except")
 DISPATCH_ON_A_KIND_FIELD: Final = RuleId("dispatch-on-a-kind-field")
 POSITIONAL_SINGLE_ARGUMENT: Final = RuleId("positional-single-argument")
+HOST_FILESYSTEM_PATH: Final = RuleId("host-filesystem-path")
 IDENTICAL_RECORD_BRANCHES: Final = RuleId("identical-record-branches")
 MATCH_STRING_DISPATCH: Final = RuleId("match-string-dispatch")
 MODULE_OBJECT_SENTINEL: Final = RuleId("module-object-sentinel")
@@ -58,6 +59,7 @@ SYMBOL_RULE_IDS: Final = FrozenOrderedSet((
     EAGER_NEXT_DEFAULT,
     IGNORED_COMPREHENSION,
     NESTED_FROZEN_CONVERSION,
+    HOST_FILESYSTEM_PATH,
     IDENTICAL_RECORD_BRANCHES,
     POSITIONAL_SINGLE_ARGUMENT,
     MATCH_STRING_DISPATCH,

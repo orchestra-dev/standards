@@ -1,6 +1,7 @@
 from typing import Final, final
 
 from checks.base.exceptions import RuleId
+from checks.base.guidance import Reach
 from std.collections import FrozenList
 from std.record import record
 
@@ -11,29 +12,20 @@ version = "0.1.0"
 requires-python = ">=3.15"
 dependencies = ["std"]
 
+[tool.uv.sources]
+std = { path = "dependencies/std" }
+
 [tool.standards]
 pure = ["std.collections", "std.record"]
 interfaces = [
-    "remedies.checked_position",
-    "remedies.closed_typeddict",
-    "remedies.declarations_are_final",
-    "remedies.immutable_constructors",
-    "remedies.immutable_literals",
-    "remedies.lazy_import",
-    "remedies.rewrap_the_domain_type",
-    "remedies.variadic_tuple",
-    "remedies.specialise_the_call",
-    "remedies.get_then_none_check",
+{interfaces}
 ]
 
 [[tool.importlinter.contracts]]
 name = "the shell is above the core"
 type = "layers"
 containers = ["remedies"]
-layers = [
-    "closed_typeddict | specialise_the_call",
-    "checked_position | declarations_are_final | get_then_none_check | immutable_constructors | immutable_literals | lazy_import | rewrap_the_domain_type | variadic_tuple",
-]
+layers = ["shell", "core"]
 exhaustive = true
 
 [tool.pytest]
@@ -74,7 +66,6 @@ def sample_at(
     sample = samples[position]
     return Ok(sample)
 """
-GET_THEN_NONE: Final = "get-then-none-check"
 QUEUE_BEFORE: Final = "held: Queue[Result[A, E]] = Queue(maxsize=1)"
 QUEUE_AFTER: Final = "held = Queue[Result[A, E]](maxsize=1)"
 QUEUE: Final = f"""\
@@ -90,8 +81,9 @@ def channel[A, E](first: Result[A, E]) -> Queue[Result[A, E]]:
 """
 
 
-def rule_path(rule: str) -> str:
-    return f"src/remedies/{rule.replace('-', '_')}.py"
+def rule_path(rule: str, *, reach: Reach = Reach.EVERYWHERE) -> str:
+    layer = "core" if reach is Reach.CORE else "shell"
+    return f"src/remedies/{layer}/{rule.replace('-', '_')}.py"
 
 
 @final

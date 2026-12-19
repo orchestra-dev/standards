@@ -2,7 +2,7 @@ id: lbyl-isfile-before-open
 language: python
 severity: error
 message: "an `os.path.isfile` guard before `open` is redundant and races the open"
-note: "open the file in a function decorated with `@catching(OSError)` from `std.result`, so a missing file becomes an `Err`, or let it reach the caller"
+note: "read the file once with `read_bytes(path)` from `std.files` and handle the resulting `OSError` if the read fails"
 metadata:
   category: banned
   topic: errors

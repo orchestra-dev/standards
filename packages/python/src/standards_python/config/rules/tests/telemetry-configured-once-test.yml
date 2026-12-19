@@ -1,5 +1,12 @@
 id: telemetry-configured-once
 valid:
+  - |
+    from std.effect import Effect, Scope, TracerPort
+    from std.telemetry import written
+
+
+    def traces() -> Effect[TracerPort, OSError, Scope]:
+        return written("checkout")
   - 'from std.telemetry import written'
   - 'from opentelemetry import trace'
   - 'from opentelemetry.metrics import get_meter'

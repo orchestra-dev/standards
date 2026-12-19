@@ -1,6 +1,15 @@
 id: init-populate-iterate-dict
 valid:
   - |
+    from collections.abc import Iterable, Iterator
+
+    from std.collections import FrozenOrderedDict
+
+
+    def inventory(keys: Iterable[str]) -> Iterator[str]:
+        lengths = FrozenOrderedDict((key, len(key)) for key in keys)
+        return (f"{key} has {size} letters" for key, size in lengths.items())
+  - |
     def f(rows):
         totals = FrozenOrderedDict((row.key, row.value) for row in rows)
         for key, value in totals.items():

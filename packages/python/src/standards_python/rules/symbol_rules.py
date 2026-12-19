@@ -26,6 +26,7 @@ from standards_python.rules import (
     collection_calls,
     collection_returns,
     enum_rules,
+    host_paths,
     module_sentinels,
     record_fields,
     record_variants,
@@ -115,6 +116,7 @@ def file_findings(
     tree, kinds = source.tree, source.kinds
     found = FrozenList((
         *enum_rules.findings(tree, kinds=kinds, path=source.file),
+        *host_paths.findings(tree, kinds=kinds, decorators=decorators),
         *module_sentinels.findings(tree, kinds=kinds),
         *record_fields.findings(tree, kinds=kinds, decorators=decorators),
         *record_variants.findings(tree, kinds=kinds, files=declarations.files),

@@ -1,5 +1,11 @@
 id: clock-read
 valid:
+  - |
+    from datetime import datetime
+
+
+    def due(now: datetime, *, deadline: datetime) -> bool:
+        return now >= deadline
   - "def due(now: datetime) -> bool:\n    return now > DEADLINE"
   - "start = datetime.fromisoformat(text)"
 invalid:

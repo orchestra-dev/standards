@@ -1,6 +1,9 @@
 id: verbose-type-conversion-chain
 valid:
   - |
+    def parsed_count(text: str) -> int:
+        return int(text)
+  - |
     s = str(x)
 invalid:
   - |

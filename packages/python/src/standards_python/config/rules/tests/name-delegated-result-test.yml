@@ -8,6 +8,13 @@ invalid:
         return ((yield from read_count(path)))
 valid:
   - |
+    from collections.abc import Generator
+
+
+    def counted(rows: Generator[str, None, int]) -> Generator[str, None, int]:
+        count = yield from rows
+        return count
+  - |
     def read_count_file(path):
         count = yield from read_count(path)
         return count

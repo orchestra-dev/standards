@@ -1,6 +1,12 @@
 id: immutable-constructors
 valid:
   - |
+    from std.collections import FrozenList, OrderedSequence
+
+
+    def snapshot(rows: OrderedSequence[int]) -> OrderedSequence[int]:
+        return FrozenList(reversed(rows))
+  - |
     def counted(rows: Sequence[int]) -> None:
         listed = FrozenList(rows)
         index = FrozenOrderedDict(())

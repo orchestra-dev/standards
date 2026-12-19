@@ -1,6 +1,16 @@
 id: dispatch-by-string-equality
 valid:
   - |
+    from typing import Final
+
+    from std.collections import FrozenOrderedDict
+
+    CODES: Final = FrozenOrderedDict.of({"ADD": 1, "SUB": 2})
+
+
+    def code(operation: str) -> int:
+        return CODES.get(operation, 0)
+  - |
     def f(op):
         if op == "add":
             return 1

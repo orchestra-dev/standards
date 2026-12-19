@@ -1,6 +1,9 @@
 id: defensive-if-return-same
 valid:
   - |
+    def title(raw: str) -> str | None:
+        return raw.strip() or None
+  - |
     def f(x):
         if x:
             return x + 1

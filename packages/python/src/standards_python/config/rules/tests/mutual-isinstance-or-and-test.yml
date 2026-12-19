@@ -1,6 +1,13 @@
 id: mutual-isinstance-or-and
 valid:
   - |
+    def same_number(left: object, right: object) -> bool:
+        match left, right:
+            case int(), int():
+                return left == right
+            case _:
+                return False
+  - |
     def f(left, right):
         if isinstance(left, int):
             return left == right

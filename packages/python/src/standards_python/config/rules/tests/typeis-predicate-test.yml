@@ -3,6 +3,12 @@ valid:
   - |
     from typing import TypeIs
 
+
+    def is_text(value: object) -> TypeIs[str]:
+        return isinstance(value, str)
+  - |
+    from typing import TypeIs
+
     class Row: ...
     class UnpaidRow(Row): ...
 

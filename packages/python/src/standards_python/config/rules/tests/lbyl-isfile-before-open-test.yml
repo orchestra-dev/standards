@@ -1,6 +1,15 @@
 id: lbyl-isfile-before-open
 valid:
   - |
+    from pathlib import Path
+
+    from std.effect import Effect
+    from std.files import read_bytes
+
+
+    def contents(path: Path) -> Effect[bytes, OSError]:
+        return read_bytes(path)
+  - |
     with open(path) as f:
         read(f)
 invalid:

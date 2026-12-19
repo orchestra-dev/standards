@@ -1,6 +1,16 @@
 id: own-hook-base
 valid:
   - |
+    from typing import Protocol
+
+
+    class Exporter(Protocol):
+        def render(self) -> bytes: ...
+
+
+    def size(exporter: Exporter) -> int:
+        return len(exporter.render())
+  - |
     from typing import final, override
 
     from app.shapes import Renderer

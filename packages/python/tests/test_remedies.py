@@ -1,9 +1,12 @@
 from ast import dump, parse
-from pathlib import Path
-from typing import Final, NotRequired, TypedDict
+from pathlib import Path, PurePosixPath
+from sys import executable
+from typing import Final, NotRequired, TypedDict, final
 lazy from collections.abc import Iterator
 
+from checks.base import imports
 from checks.base.exceptions import RULES
+from checks.base.guidance import Guided, Reach, Topic
 from checks.base.values import Passed, Verdict
 from checks.cli import host
 from checks.languages import skills
@@ -15,7 +18,14 @@ from standards_testkit.helpers import STANDARDS, ok
 from standards_testkit.verdicts import ran
 from standards_testkit.worktrees import held, tracked, tracked_project, write
 from std.codec import json
-from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    FrozenOrderedSet,
+    duplicates,
+)
+from std.record import record
+lazy from checks.base.values import Finding
 lazy from checks.plan.declaration import Check, Context
 lazy from std.collections import OrderedMapping, OrderedSet
 
@@ -25,7 +35,6 @@ from tests.cases import CASES
 from tests.remedies import (
     CHECKED_POSITION,
     CHECKS,
-    GET_THEN_NONE,
     PROJECT,
     QUEUE,
     QUEUE_AFTER,
@@ -34,11 +43,6 @@ from tests.remedies import (
     rule_path,
 )
 
-CATALOG_EXAMPLES: Final = FrozenOrderedSet((
-    "closed-typeddict",
-    "declarations-are-final",
-    GET_THEN_NONE,
-))
 LAZY_IMPORT: Final = "lazy-import"
 
 
@@ -63,14 +67,58 @@ def test_every_shipped_python_rewrite_has_a_project_example() -> None:
     assert fix_rules() == FrozenOrderedSet(example.rule for example in REWRITES)
 
 
-def catalog_examples() -> OrderedMapping[str, str]:
-    return FrozenOrderedDict(
-        (path.stem, example.code)
-        for path in shipped_rules()
-        if path.stem in CATALOG_EXAMPLES
-        if (example := skills.first(skills.cases_of(path).get("valid")))
-        is not None
-    )
+@final
+@record
+class Example:
+    rule: str
+    code: str
+
+
+def catalog_examples() -> Iterator[tuple[str, Example]]:
+    teaching = python.teaching(STANDARDS.as_posix())
+    for configs, reach in skills.reaches(teaching):
+        for path in skills.rule_files(configs):
+            rule = skills.rule_source(path, language="python", reach=reach)
+            assert rule is not None, path
+            assert isinstance(rule.guide, Guided), rule.rule
+            assert rule.passing is not None, rule.rule
+            assert rule.passing.code.strip(), rule.rule
+            filename = (
+                f"tests/test_{rule.rule.replace('-', '_')}.py"
+                if rule.guide.topic is Topic.TESTS
+                else rule_path(rule.rule, reach=reach)
+            )
+            yield filename, Example(rule=rule.rule, code=rule.passing.code)
+
+
+def passing_examples() -> OrderedMapping[str, Example]:
+    examples = FrozenList((
+        *catalog_examples(),
+        (
+            rule_path(SPECIALISE_THE_CALL),
+            Example(
+                rule=SPECIALISE_THE_CALL,
+                code=QUEUE.replace(QUEUE_BEFORE, QUEUE_AFTER),
+            ),
+        ),
+        (
+            rule_path("checked-position", reach=Reach.CORE),
+            Example(
+                rule="IMM007",
+                code=CHECKED_POSITION,
+            ),
+        ),
+        (
+            rule_path(LAZY_IMPORT, reach=Reach.CORE),
+            Example(
+                rule="TID251",
+                code=catalog_pass(),
+            ),
+        ),
+    ))
+    assert not duplicates(path for path, _ in examples)
+    assert not duplicates(example.rule for _, example in examples)
+    return FrozenOrderedDict(examples)
 
 
 def catalog_pass() -> str:
@@ -81,6 +129,35 @@ def catalog_pass() -> str:
     )
     (source,) = case.files.values()
     return source
+
+
+def conflict(
+    found: Finding,
+    *,
+    producers: OrderedMapping[str, str],
+) -> str:
+    producer = producers.get(str(found.path), "remedy project")
+    return f"{producer} → {found.rule} at {found.path}:{found.line}: {found.message}"
+
+
+def assert_typed(
+    given: Context,
+    *,
+    producers: OrderedMapping[str, str],
+) -> None:
+    status = python.type_checked(
+        given,
+        check="types",
+        prefix="",
+        files=FrozenList(map(PurePosixPath, producers)),
+        interpreter=executable,
+    )
+    assert isinstance(status, int), status
+    findings = ok(python.type_report(given))
+    assert not findings, "\n".join(
+        conflict(found, producers=producers) for found in findings
+    )
+    assert status == 0, held(given.logs / "types.log")
 
 
 def rejections(
@@ -96,8 +173,7 @@ def rejections(
         log = held(given.logs / f"{check.name}.log")
         yield f"remedy project → {check.name}: {verdict.status}\n{log}"
     yield from (
-        f"{producers.get(str(found.path), 'remedy project')} → {found.rule} at {found.path}:{found.line}: {found.message}"
-        for found in verdict.findings
+        conflict(found, producers=producers) for found in verdict.findings
     )
 
 
@@ -120,14 +196,23 @@ def check_project(
         for line in rejections(check, given=given, producers=producers)
     )
     assert not refusals, "\n".join(refusals)
+    assert_typed(given, producers=producers)
 
 
-def make_project(root: Path) -> Path:
+def make_project(root: Path, *, examples: OrderedMapping[str, Example]) -> Path:
+    interfaces = "\n".join(
+        f'    "{imports.source(PurePosixPath(path)).module}",'
+        for path in examples
+        if path.startswith("src/")
+    )
     return tracked_project(
         root,
         files=FrozenOrderedDict.of({
             "checks.toml": CHECKS,
-            "pyproject.toml": PROJECT,
+            "pyproject.toml": PROJECT.replace("{interfaces}", interfaces),
+            "dependencies/std/pyproject.toml": '[project]\nname = "std"\nversion = "0.1.0"\n',
+            "src/remedies/core/__init__.py": "",
+            "src/remedies/shell/__init__.py": "",
             "src/remedies/__init__.py": "",
             rule_path(SPECIALISE_THE_CALL): QUEUE,
             **FrozenOrderedDict(
@@ -166,17 +251,14 @@ def assert_rewrites(
     for example in REWRITES:
         source = (project / example.path).read_text(encoding="utf-8")
         assert source == example.expected, example.rule
-        match examples.get(example.rule):
-            case str() as catalogued:
-                assert dump(parse(source)) == dump(parse(catalogued)), (
-                    example.rule
-                )
-            case _:
-                pass
+        catalogued = examples.get(example.rule)
+        assert catalogued is not None, example.rule
+        assert dump(parse(source)) == dump(parse(catalogued)), example.rule
 
 
 def test_python_remedies_pass_the_assembled_rule_checks(tmp_path: Path) -> None:
-    root = make_project(tmp_path / "project")
+    examples = passing_examples()
+    root = make_project(tmp_path / "project", examples=examples)
     given = shells.real(root, tools=SUBPROCESSES)
     checks = python.checks(given)
     (symbols,) = (check for check in checks if check.name == "symbol-rules")
@@ -185,38 +267,30 @@ def test_python_remedies_pass_the_assembled_rule_checks(tmp_path: Path) -> None:
         (rule_path(SPECIALISE_THE_CALL), SPECIALISE_THE_CALL),
     ))
     assert observed(ran(symbols, given=given)) == expected
-    examples = catalog_examples()
-    assert FrozenOrderedSet(examples) == CATALOG_EXAMPLES
-    lookup_example = examples.get(GET_THEN_NONE, "")
-    assert lookup_example.strip()
     apply_rewrites(given, rules=rules)
+    rewritten = FrozenOrderedSet(example.path for example in REWRITES)
+    assert rewritten <= FrozenOrderedSet(examples)
     write(
         root,
-        files=FrozenOrderedDict.of({
-            rule_path(SPECIALISE_THE_CALL): QUEUE.replace(
-                QUEUE_BEFORE, QUEUE_AFTER
-            ),
-            rule_path(GET_THEN_NONE): lookup_example,
-            rule_path("checked-position"): CHECKED_POSITION,
-            rule_path("closed-typeddict"): examples.get("closed-typeddict", ""),
-            rule_path(LAZY_IMPORT): catalog_pass(),
-        }),
+        files=FrozenOrderedDict(
+            (path, example.code)
+            for path, example in examples.items()
+            if path not in rewritten
+        ),
     )
     tracked(root)
     check_project(
         shells.real(root, tools=SUBPROCESSES),
-        producers=FrozenOrderedDict.of({
-            **FrozenOrderedDict(
-                (example.path, example.rule) for example in REWRITES
-            ),
-            rule_path(SPECIALISE_THE_CALL): SPECIALISE_THE_CALL,
-            rule_path(GET_THEN_NONE): GET_THEN_NONE,
-            rule_path("checked-position"): "IMM007",
-            rule_path("closed-typeddict"): "closed-typeddict",
-            rule_path(LAZY_IMPORT): "TID251",
-        }),
+        producers=FrozenOrderedDict(
+            (path, example.rule) for path, example in examples.items()
+        ),
     )
-    assert_rewrites(root, examples=examples)
+    assert_rewrites(
+        root,
+        examples=FrozenOrderedDict(
+            (example.rule, example.code) for example in examples.values()
+        ),
+    )
 
 
 def test_a_fix_preserves_extension_of_local_and_imported_typed_dicts(

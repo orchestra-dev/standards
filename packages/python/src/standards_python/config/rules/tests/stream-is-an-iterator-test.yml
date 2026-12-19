@@ -1,6 +1,12 @@
 id: stream-is-an-iterator
 valid:
   - |
+    from collections.abc import Iterable, Iterator
+
+
+    def lines_of(rows: Iterable[str]) -> Iterator[str]:
+        return (row.removesuffix("\n") for row in rows)
+  - |
     def lines_of(source: Path) -> Iterator[str]:
         with source.open(encoding="utf-8") as handle:
             for line in handle:

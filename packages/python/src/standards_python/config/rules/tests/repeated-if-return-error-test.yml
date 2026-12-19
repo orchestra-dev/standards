@@ -1,6 +1,14 @@
 id: repeated-if-return-error
 valid:
   - |
+    from std.result import Err, Ok, Result
+
+
+    def validated(text: str) -> Result[str, ValueError]:
+        if not text or not text.isidentifier():
+            return Err(ValueError())
+        return Ok(text)
+  - |
     def f(a, b):
         if a:
             return "error: a"

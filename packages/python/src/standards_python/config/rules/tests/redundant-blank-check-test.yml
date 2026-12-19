@@ -1,6 +1,12 @@
 id: redundant-blank-check
 valid:
   - |
+    from collections.abc import Iterable, Iterator
+
+
+    def nonblank(lines: Iterable[str]) -> Iterator[str]:
+        return (text for line in lines if (text := line.strip()))
+  - |
     def f(lines):
         for line in lines:
             text = line.strip()

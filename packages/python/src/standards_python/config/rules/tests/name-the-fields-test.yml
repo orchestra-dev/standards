@@ -1,6 +1,23 @@
 id: name-the-fields
 valid:
   - |
+    from typing import final
+
+    from std.record import record
+
+
+    @final
+    @record
+    class Field:
+        key: str
+        separator: str
+        value: str
+
+
+    def field_of(raw: str) -> Field:
+        key, separator, value = raw.partition("=")
+        return Field(key=key, separator=separator, value=value)
+  - |
     def split(raw: str) -> tuple[str, str]:
         return (raw, raw)
   - |

@@ -1,6 +1,12 @@
 id: immutable-literals
 valid:
   - |
+    from std.collections import FrozenList, OrderedSequence
+
+
+    def defaults() -> OrderedSequence[int]:
+        return FrozenList((1,))
+  - |
     def counted(rows: Sequence[int]) -> None:
         listed = (1, 2)
         mapped = FrozenOrderedDict.of({"one": 1})

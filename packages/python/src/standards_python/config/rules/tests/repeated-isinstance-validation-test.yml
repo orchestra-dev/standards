@@ -1,6 +1,9 @@
 id: repeated-isinstance-validation
 valid:
   - |
+    def days_to_hours(days: int, extra_hours: int) -> int:
+        return days * 24 + extra_hours
+  - |
     def f(a, b):
         if not isinstance(a, int):
             raise TypeError

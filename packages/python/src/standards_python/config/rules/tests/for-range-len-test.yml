@@ -1,6 +1,12 @@
 id: for-range-len
 valid:
   - |
+    from collections.abc import Iterable, Iterator
+
+
+    def numbered(rows: Iterable[str]) -> Iterator[str]:
+        return (f"{i}. {text}" for i, text in enumerate(rows, start=1))
+  - |
     for i, x in enumerate(xs):
         f(i, x)
 invalid:

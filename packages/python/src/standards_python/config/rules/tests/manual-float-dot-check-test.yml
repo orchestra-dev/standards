@@ -1,6 +1,13 @@
 id: manual-float-dot-check
 valid:
   - |
+    from std.result import catching
+
+
+    @catching(ValueError)
+    def amount(text: str) -> float:
+        return float(text)
+  - |
     def f(val):
         return float(val)
 invalid:

@@ -1387,7 +1387,7 @@ def script_paths(context: Context) -> Iterator[PurePosixPath]:
     )
 
 
-def tsx_config(context: Context) -> str:
+def tsx_config(context: Context) -> Path:
     source: Path = HOME / RULES_FOLDER
     folder: Path = context.logs / "rules-tsx"
     rules = folder / "rules"
@@ -1397,14 +1397,14 @@ def tsx_config(context: Context) -> str:
         _ = (rules / rule.name).write_bytes(twin.encode())
     config = folder / SGCONFIG
     _ = config.write_bytes((source / SGCONFIG).read_bytes())
-    return config.as_posix()
+    return config
 
 
 def rule_scans(context: Context) -> FrozenList[Scan]:
     scripts = FrozenOrderedSet(script_paths(context))
     return FrozenList((
         Scan(
-            config=(HOME / RULES_FOLDER / SGCONFIG).as_posix(),
+            config=HOME / RULES_FOLDER / SGCONFIG,
             files=scripts,
             item_matching=ItemMatching.NAMED,
         ),
