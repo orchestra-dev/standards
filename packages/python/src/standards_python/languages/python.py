@@ -64,7 +64,7 @@ from checks.plan.declaration import (
     Toolchain,
     Whole,
 )
-from checks.plan.end_to_end import started
+from checks.plan.end_to_end import STARTS_OWN_PROGRAM, started
 from checks.plan.units import PerRule
 from checks.plan.verdicts import FAILED, NOT_STARTED, exited, stopped
 from checks.runtime import schemas
@@ -198,6 +198,7 @@ from standards_python.rules import (
     structure,
     structured_fields,
     symbol_rules,
+    test_boundaries,
     vendor_calls,
     vulture,
 )
@@ -1698,6 +1699,7 @@ def python_rule_paths(
     *, shipped: RuleFiles
 ) -> FrozenOrderedDict[str, PurePosixPath]:
     return FrozenOrderedDict.of(shipped()) | FrozenOrderedDict.of({
+        STARTS_OWN_PROGRAM: PurePosixPath(HOME) / "rules/test_boundaries.py",
         DIRECT_IO: PurePosixPath(HOME) / "rules/direct_io.py",
         **FrozenOrderedDict(
             (rule, PurePosixPath(HOME) / "rules/deterministic_tests.py")
@@ -1756,10 +1758,11 @@ def banned_judged(
     suites = yield from end_to_end_at(context)
     if suites.problems:
         return summarized(suites.problems)
+    existing = structured_fields.reported(
+        matches, sources=sources, shell=policy.shell
+    )
     candidates = started(
-        structured_fields.reported(
-            matches, sources=sources, shell=policy.shell
-        ),
+        test_boundaries.process_matches(sources, existing=existing),
         suites=suites.suites,
     )
     chosen = without_duplicate_loop_findings(
