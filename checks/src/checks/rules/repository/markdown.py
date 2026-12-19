@@ -73,7 +73,7 @@ def judged(
     return (
         is_markdown(path)
         and not (specs is not None and specs.holds(path))
-        and not any(path.is_relative_to(folder) for folder in fixtures)
+        and not any(folder in path.parents for folder in fixtures)
     )
 
 

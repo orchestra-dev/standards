@@ -392,10 +392,13 @@ def test_markdown_passes_in_declared_fixture_folders(root: Path) -> None:
     write(
         root,
         files=FrozenOrderedDict.of({
-            "checks.toml": 'fixtures = ["tests/data", "examples/samples"]\n',
+            "checks.toml": (
+                'fixtures = ["tests/data", "examples/samples", "stray.md"]\n'
+            ),
             "tests/data/nested/spec.md": "Fixture.\n",
             "examples/samples/README.md": "Fixture.\n" * 30,
             "tests/database/spec.md": "Stray.\n",
+            "stray.md": "A fixture path must be a folder.\n",
         }),
     )
     tracked(root)
@@ -404,9 +407,10 @@ def test_markdown_passes_in_declared_fixture_folders(root: Path) -> None:
         ran(repository_check("markdown", given), given=given).status,
         Failed,
     )
-    found, summary = log(given, check="markdown").splitlines()
+    stray, found, summary = log(given, check="markdown").splitlines()
+    assert stray.startswith("stray.md: is Markdown")
     assert found.startswith("tests/database/spec.md: is Markdown")
-    assert summary == "Found 1 issues"
+    assert summary == "Found 2 issues"
 
 
 def test_glossary_reports_a_term_the_glossary_avoids(root: Path) -> None:
