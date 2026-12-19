@@ -67,7 +67,7 @@ from checks.runtime.units import Warmup, warmed
 lazy from checks.base.pins import Pins
 lazy from checks.base.sides import Files
 lazy from checks.plan.parts import Part, Parts
-lazy from checks.plan.selection import Mode, Stage
+lazy from checks.plan.selection import Mode, RunScope, Stage
 lazy from checks.runtime.fixing import Fixed
 lazy from checks.runtime.forks import Task
 lazy from checks.runtime.notes import Failure
@@ -455,7 +455,7 @@ def staged(
 ) -> OrderedMapping[str, int]:
     return stages_checked(
         mode,
-        stages=stages_of(mode),
+        stages=stages_of(mode, scope=shell.run_scope),
         parts=parts,
         shell=shell,
         pins=pins,
@@ -841,6 +841,14 @@ def parser() -> ArgumentParser:
     running = commands.add_parser(
         "run",
         help="run checks without a pass, record the passes and push them",
+        allow_abbrev=False,
+    )
+    _ = running.add_argument(
+        "--static",
+        action="store_const",
+        const="static",
+        dest="run_scope",
+        help="run the fast checks only, skipping tests and project commands",
     )
     _ = running.add_argument(
         "parts",
@@ -905,6 +913,7 @@ def parser() -> ArgumentParser:
 @final
 class Commanded:
     command: Verb = "verify"
+    run_scope: RunScope = "full"
     parts: Iterable[str] | None = None
     commit: str = ""
     proof_mode: ProofMode | None = None
@@ -937,7 +946,7 @@ def commanded(shell: Shell, *, given: Iterable[str]) -> int:
             )
         case mode:
             return owning(
-                shell,
+                replace(shell, run_scope=command.run_scope),
                 work=partial(every, mode=mode, given=parts),
             )
 

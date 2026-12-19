@@ -35,6 +35,7 @@ lazy from checks.plan.units import Keyed, Standing
 type Mode = Literal["run", "verify", "mutate"]
 type Action = Literal["run", "recorded", "recalled", "unproven", "declared"]
 type Stage = Literal["fast", "slow", "all"]
+type RunScope = Literal["static", "full"]
 
 COMMAND_CHECK: Final = "command"
 WHOLE: Final = ScopeName(".")
@@ -99,8 +100,10 @@ def command_check_name(language: str, *, check: CommandCheck) -> str:
     return f"{language} {COMMAND_CHECK} {check.name}"
 
 
-def stages_of(mode: Mode) -> FrozenList[Stage]:
+def stages_of(mode: Mode, *, scope: RunScope = "full") -> FrozenList[Stage]:
     match mode:
+        case "run" if scope == "static":
+            return FrozenList(("fast",))
         case "run":
             return FrozenList(("fast", "slow"))
         case "verify" | "mutate":
