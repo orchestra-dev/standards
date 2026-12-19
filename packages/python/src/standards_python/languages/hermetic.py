@@ -4,6 +4,7 @@ from functools import partial
 from importlib.resources import files
 from os import pathsep
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from typing import Final, final
 lazy from collections.abc import Generator, Iterable
 
@@ -13,9 +14,12 @@ from checks.plan.declaration import (
     Finished,
     Invocation,
     MergedStreams,
+    ProgramLookup,
 )
 from checks.runtime.process import kept
 from librarian.core.hermetic import HERMETIC_PLUGIN, EnvironmentFailed
+from librarian.core.indexers import SCIP_PYTHON
+from librarian.shell.infrastructure.index import indexer_cache
 from std.collections import FrozenList, FrozenOrderedDict
 from std.effect import threaded
 from std.files import allocate_directory
@@ -26,10 +30,13 @@ lazy from checks.plan.declaration import Context, OutputStreams
 lazy from librarian.core.hermetic import TreeRun
 
 from standards_python.languages.coverage_context import HYPOTHESIS_PLUGIN
+from standards_python.languages.sourced import pyproject_loaded
 
 HYPOTHESIS: Final = FrozenList(("-q", "-p", "standards_hypothesis_runner"))
 NO_ENVIRONMENT: Final = FrozenOrderedDict[str, str]()
 FIND_STD: Final = "from importlib.util import find_spec; raise SystemExit(find_spec('std') is None)"
+TESTKIT: Final = "standards-testkit"
+TESTKIT_PROGRAMS: Final = FrozenList(("uv", "node", "npm"))
 
 
 @final
@@ -179,6 +186,96 @@ def with_plugin_dependencies(tree: PythonTree) -> PythonTree:
     return replace(tree, dependencies=FrozenList((folder,)))
 
 
+def uses_testkit(project: Path) -> bool:
+    match pyproject_loaded(project):
+        case Ok(manifest):
+            return manifest.name == TESTKIT or any(
+                TESTKIT in dependencies
+                for dependencies in manifest.dependency_groups.values()
+            )
+        case _:
+            return False
+
+
+def link_programs(tree: PythonTree, folder: Path) -> Verdict | None:
+    context = tree.context
+    for name in TESTKIT_PROGRAMS:
+        target = context.tools.locate(
+            ProgramLookup(program=name, environment=context.environment)
+        )
+        if target is None:
+            return Verdict(
+                status=Failed(
+                    reason=Reason(
+                        text=f"standards-testkit requires {name} for nested indexing"
+                    )
+                )
+            )
+        _ = raised(
+            run(
+                threaded(partial((folder / name).symlink_to, target)),
+                core_limit=1,
+            )
+        )
+    return None
+
+
+def link_scip(tree: PythonTree) -> None:
+    package, _, version = SCIP_PYTHON.rpartition("@")
+    relative = Path(package) / version
+    source = indexer_cache(tree.context.environment) / relative
+    if not run(threaded(source.is_dir), core_limit=1).value:
+        return
+    cache = FrozenOrderedDict.of({
+        "XDG_CACHE_HOME": str(Path(tree.run.environment["HOME"]) / ".cache")
+    })
+    target = indexer_cache(cache) / relative
+    _ = raised(
+        run(
+            threaded(partial(target.parent.mkdir, parents=True, exist_ok=True))
+            >> threaded(
+                partial(target.symlink_to, source, target_is_directory=True)
+            ),
+            core_limit=1,
+        )
+    )
+
+
+def with_testkit_tools(tree: PythonTree) -> PythonTree | Verdict:
+    if not uses_testkit(tree.project):
+        return tree
+    environment = tree.run.environment
+    folder = raised(
+        run(
+            allocate_directory(
+                prefix="testkit-tools.", inside=environment["TMPDIR"]
+            ),
+            core_limit=1,
+        )
+    )
+    failed = link_programs(tree, folder)
+    if failed is not None:
+        return failed
+    link_scip(tree)
+    supplied = environment | FrozenOrderedDict.of({
+        "PATH": f"{folder}{pathsep}{environment['PATH']}"
+    })
+    return replace(tree, run=replace(tree.run, environment=supplied))
+
+
+@contextmanager
+def outside_git(tree: TreeRun) -> Generator[TreeRun]:
+    temp = tree.environment.get("TMPDIR")
+    if temp is None or not Path(temp).is_relative_to(tree.root.parent / "runs"):
+        yield tree
+        return
+    with TemporaryDirectory(prefix="standards-python-", dir="/tmp") as scratch:
+        environment = tree.environment | FrozenOrderedDict.of({
+            "TMPDIR": scratch
+        })
+        yield replace(tree, environment=environment)
+
+
 @contextmanager
 def opened(context: Context) -> Generator[PythonTree | Verdict]:
     match (context.open_tree, context.snapshot):
@@ -187,14 +284,18 @@ def opened(context: Context) -> Generator[PythonTree | Verdict]:
             and context.project.is_relative_to(snapshot.root)
         ):
             with open_tree() as tree:
-                yield (
-                    refused(tree)
-                    if isinstance(tree, EnvironmentFailed)
-                    else with_plugin_dependencies(
-                        PythonTree(
-                            context=context, run=tree, checkout=snapshot.root
+                if isinstance(tree, EnvironmentFailed):
+                    yield refused(tree)
+                    return
+                with outside_git(tree) as placed:
+                    yield with_testkit_tools(
+                        with_plugin_dependencies(
+                            PythonTree(
+                                context=context,
+                                run=placed,
+                                checkout=snapshot.root,
+                            )
                         )
                     )
-                )
         case _:
             yield refused()

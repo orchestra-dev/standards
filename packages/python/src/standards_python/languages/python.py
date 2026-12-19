@@ -119,6 +119,7 @@ from standards_python.languages.hermetic import (
     PythonTree,
     failed_start,
     opened,
+    uses_testkit,
 )
 from standards_python.languages.mutation_fates import (
     FILTERS,
@@ -1099,6 +1100,9 @@ def tests(context: Context) -> FrozenList[Check]:
             run=tested,
             checkers=checkers_of(tested),
             units=units.TESTS,
+            tools=FrozenList(("UV", "NODE"))
+            if uses_testkit(context.project)
+            else FrozenList(("UV",)),
             shipped=FrozenList((HYPOTHESIS_PLUGIN,)),
             options=CheckOptions(toolchain=Toolchain.PINNED),
         ),
@@ -1663,6 +1667,9 @@ def mutation(
             units=units.mutation(
                 FrozenList(path for path in sources if path not in shell),
             ),
+            tools=FrozenList(("UV", "NODE"))
+            if uses_testkit(context.project)
+            else FrozenList(("UV",)),
             options=CheckOptions(
                 jobs=JobAllocation.SHARED,
                 timing=Timing.REPORT,
