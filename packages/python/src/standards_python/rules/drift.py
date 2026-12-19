@@ -10,8 +10,9 @@ from ast import (
 )
 from pathlib import PurePosixPath
 from typing import Final
-lazy from collections.abc import Iterator
+lazy from collections.abc import Iterable, Iterator
 
+from checks.base.imports import source
 from checks.base.schema import Wanted
 from checks.rules.repository.drift import (
     Configuration,
@@ -27,7 +28,10 @@ from checks.rules.repository.drift import (
 from std.collections import FrozenList, FrozenOrderedSet, OrderedSet
 from std.result import Ok, do
 from std.schema import Malformed
+lazy from checks.base.ast_grep import Match
 lazy from checks.base.exceptions import Issue
+lazy from checks.base.modules import ModuleName
+lazy from std.collections import OrderedMapping, OrderedSequence
 lazy from std.result import Steps
 
 from standards_python.rules.catalog import PYTHON_RULES
@@ -185,8 +189,48 @@ def hides(alias: ast.alias, *, read: OrderedSet[str], filename: str) -> bool:
     )
 
 
-def hiding_aliases(file: str, *, text: str) -> Iterator[ast.alias]:
+def explicit_reexports(module: Module) -> Iterator[ast.alias]:
+    return (
+        alias
+        for alias in aliases(module.body)
+        if alias.asname == alias.name and not alias.name.startswith("_")
+    )
+
+
+def aliases(nodes: Iterable[ast.AST]) -> Iterator[ast.alias]:
+    return (
+        alias
+        for node in nodes
+        if isinstance(node, (Import, ImportFrom))
+        for alias in node.names
+    )
+
+
+def import_matches(
+    matches: Iterable[Match],
+    *,
+    sources: OrderedMapping[PurePosixPath, str],
+    interfaces: OrderedSequence[ModuleName],
+) -> Iterator[Match]:
+    exported = FrozenOrderedSet(
+        (path, alias.lineno, alias.col_offset)
+        for path, text in sources.items()
+        if source(path).module in interfaces
+        for alias in explicit_reexports(parsed(text))
+    )
+    return (
+        match
+        for match in matches
+        if match.rule != "imports-keep-their-names"
+        or (match.path, match.line, match.column) not in exported
+    )
+
+
+def hiding_aliases(
+    file: str, *, text: str, interface: bool
+) -> Iterator[ast.alias]:
     module = parsed(text)
+    exported = FrozenOrderedSet(explicit_reexports(module) if interface else ())
     read = FrozenOrderedSet(
         node.id
         for node in walk(module)
@@ -195,10 +239,8 @@ def hiding_aliases(file: str, *, text: str) -> Iterator[ast.alias]:
     _, _, filename = file.rpartition("/")
     return (
         alias
-        for node in walk(module)
-        if isinstance(node, (Import, ImportFrom))
-        for alias in node.names
-        if hides(alias, read=read, filename=filename)
+        for alias in aliases(walk(module))
+        if alias not in exported and hides(alias, read=read, filename=filename)
     )
 
 
@@ -213,7 +255,10 @@ RULES_CORE_CONFIG: Final = f"{CONFIG}/rules-core/sgconfig.yml"
 
 
 def unused_drift(
-    snapshot: Snapshot, *, vulture: VultureConfiguration | None
+    snapshot: Snapshot,
+    *,
+    vulture: VultureConfiguration | None,
+    interfaces: OrderedSet[ModuleName],
 ) -> Iterator[Issue]:
     path = PurePosixPath("pyproject.toml")
     if vulture is not None:
@@ -239,7 +284,11 @@ def unused_drift(
         )
         for file, text in snapshot.project.items()
         if file.endswith((".py", ".pyw"))
-        for alias in hiding_aliases(file, text=text)
+        for alias in hiding_aliases(
+            file,
+            text=text,
+            interface=source(PurePosixPath(file)).module in interfaces,
+        )
     )
 
 
@@ -279,7 +328,11 @@ def pyproject_drift(
             standard.basedpyright or Basedpyright(),
             project=project.basedpyright,
         )
-    yield from unused_drift(snapshot, vulture=project.vulture)
+    yield from unused_drift(
+        snapshot,
+        vulture=project.vulture,
+        interfaces=FrozenOrderedSet(project.interfaces),
+    )
     yield from missing(
         path,
         key="tool.pytest.addopts",

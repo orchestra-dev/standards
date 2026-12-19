@@ -2,7 +2,7 @@ id: imports-keep-their-names
 language: python
 severity: error
 message: "an import alias gives a name a second spelling, which a reader or a rule looking for the name misses"
-note: "import the name as it is; when it clashes with a builtin or another name in the module, import the module and write `module.name`"
+note: "import the name as it is; when it clashes with a builtin or another name in the module, import the module and write `module.name`. In a module listed under `[tool.standards] interfaces`, use `from module import Name as Name` for an explicit public re-export"
 metadata:
   category: banned
   topic: imports

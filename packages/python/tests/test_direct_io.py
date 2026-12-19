@@ -4,7 +4,12 @@ from typing import Final
 import pytest
 from checks.base.values import Outcome
 from standards_testkit.helpers import entry, load
-from std.collections import FrozenList, FrozenOrderedDict
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    FrozenOrderedSet,
+    OrderedSequence,
+)
 
 from standards_python.rules.banned import FULL_PROJECT, RuleScope, run
 
@@ -25,6 +30,84 @@ def checked(
         standard=FrozenList(),
         scope=scope,
     )
+
+
+@pytest.mark.parametrize(
+    ("body", "lines"),
+    FrozenList((
+        ("    db = connect(path)\n", FrozenList((5,))),
+        ("    with connect(path) as db:\n        yield db\n", FrozenList((5,))),
+        (
+            "    with closing(connect(path)) as db:\n        yield db\n",
+            FrozenList(),
+        ),
+        (
+            "    db = connect(path)\n    try:\n        yield db\n    finally:\n        db.close()\n",
+            FrozenList(),
+        ),
+        (
+            "    db = connect(path)\n    try:\n        yield something\n    finally:\n        db.close()\n",
+            FrozenList((5,)),
+        ),
+    )),
+)
+def test_a_database_connection_needs_a_closing_scope(
+    body: str, lines: OrderedSequence[int]
+) -> None:
+    declaration = (
+        "from sqlite3 import connect\n"
+        "from contextlib import closing, contextmanager\n"
+        "@contextmanager\n"
+        "def database(path):\n"
+    )
+    text = declaration + body
+    assert (
+        FrozenList(
+            finding.line
+            for finding in checked(text).findings
+            if finding.rule == "acquire-in-with"
+        )
+        == lines
+    )
+
+
+def test_a_process_is_owned_only_by_its_with_item() -> None:
+    text = (
+        "from subprocess import Popen as spawn\n"
+        "async def work(argv):\n"
+        "    with spawn(argv):\n"
+        "        spawn(argv)\n"
+        "async def shadowed(spawn, argv):\n"
+        "    spawn(argv)\n"
+    )
+    assert FrozenList(
+        (finding.rule, finding.line) for finding in checked(text).findings
+    ) == (("acquire-in-with", 4),)
+
+
+def test_shell_methods_use_injected_effects_after_construction() -> None:
+    text = (
+        "from time import time as clock\n"
+        "from subprocess import run as launch\n"
+        "class ProcessIndexer:\n"
+        "    @classmethod\n"
+        "    async def start(cls, argv):\n"
+        "        launched = launch(argv)\n"
+        "        return cls(launched, clock())\n"
+        "    @classmethod\n"
+        "    async def stamp(cls):\n"
+        "        return clock()\n"
+        "    async def refresh(self, argv):\n"
+        "        launch(argv)\n"
+        "        self.start(argv)\n"
+        "    async def current(self, clock):\n"
+        "        return clock()\n"
+    )
+    scope = RuleScope(shell=FrozenOrderedSet((SOURCE,)))
+    assert FrozenList(
+        (finding.rule, finding.line)
+        for finding in checked(text, scope=scope).findings
+    ) == (("effects-are-collaborators", 10), ("effects-are-collaborators", 12))
 
 
 @pytest.mark.parametrize(
@@ -73,14 +156,14 @@ def test_a_direct_call_requires_an_async_body(
 ) -> None:
     text = f"{imports}def work():\n    {operation}\n"
     sync = checked(text)
-    (finding,) = sync.findings
+    (finding,) = (found for found in sync.findings if found.rule == "direct-io")
     assert finding.rule == "direct-io"
     assert api in finding.message
     assert alternative in finding.message
 
     async_text = f"{imports}async def work():\n    {operation}\n"
     asynchronous = checked(async_text)
-    assert not asynchronous.findings
+    assert all(found.rule != "direct-io" for found in asynchronous.findings)
 
 
 def test_paths_resolve_by_annotation_instead_of_member_name() -> None:
@@ -108,7 +191,11 @@ def test_only_the_async_body_permits_io() -> None:
         "        print('async again')\n"
     )
     outcome = checked(text)
-    assert FrozenList(finding.line for finding in outcome.findings) == (
+    assert FrozenList(
+        finding.line
+        for finding in outcome.findings
+        if finding.rule == "direct-io"
+    ) == (
         1,
         2,
         3,
@@ -157,7 +244,7 @@ def test_a_named_exception_covers_only_its_nested_function() -> None:
 
 
 def test_runtime_and_test_code_can_run_their_own_io() -> None:
-    text = "def read():\n    return open(path)\n"
+    text = "def show():\n    print(path)\n"
     assert not checked(text, scope=RuleScope(role="runtime")).findings
     assert not checked(text, path=PurePosixPath("tests/test_data.py")).findings
 
@@ -175,7 +262,7 @@ def test_relative_imports_are_not_standard_library_apis() -> None:
 
 
 def test_a_class_member_does_not_shadow_the_builtin_in_a_method() -> None:
-    text = "class Store:\n    def open(self):\n        return open('file')\n"
+    text = "class Store:\n    def open(self):\n        with open('file'):\n            pass\n"
     (finding,) = checked(text).findings
     assert "builtins.open" in finding.message
 
@@ -232,7 +319,7 @@ def test_division_and_pure_path_joins_do_not_introduce_disk_bindings() -> None:
 
 
 def test_a_named_exception_does_not_cover_a_second_module() -> None:
-    text = "def read():\n    return open(path)\n"
+    text = "def read():\n    print(path)\n"
     other = PurePosixPath("src/app/shell/other.py")
     excepted = entry("src/app/shell/*.py", rule="direct-io") + (
         'names = ["app.shell.example.read"]\n'

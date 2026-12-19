@@ -275,6 +275,32 @@ def alias_drift(path: PurePosixPath, imports: str) -> FrozenList[Issue]:
     return drifted(snapshot(project, PYTHON_STANDARDS))
 
 
+def test_only_a_top_level_same_name_import_is_an_interface_reexport() -> None:
+    declared = STANDARD_PYPROJECT + (
+        '\n[tool.standards]\ninterfaces = ["ordered.library"]\n'
+    )
+    project = FrozenOrderedDict.of({
+        "pyproject.toml": declared,
+        "src/ordered/library.py": (
+            "from ordered.core import Read as Read\n"
+            "def load():\n"
+            "    from ordered.core import Write as Write\n"
+        ),
+        "src/ordered/other.py": "from ordered.core import Read as Read\n",
+    })
+    found = drifted(snapshot(project, PYTHON_STANDARDS))
+    assert found == (
+        *refused((
+            "src/ordered/library.py",
+            "`Write as Write` would keep Write out of unused; fix: import it without `as`, or name a library's public items in an `unused` exception",
+        )),
+        *refused((
+            "src/ordered/other.py",
+            "`Read as Read` would keep Read out of unused; fix: import it without `as`, or name a library's public items in an `unused` exception",
+        )),
+    )
+
+
 def test_python_drift_ignores_layers_when_the_standard_has_none() -> None:
     standards = FrozenOrderedDict.of({
         PYTHON_STANDARD: "",

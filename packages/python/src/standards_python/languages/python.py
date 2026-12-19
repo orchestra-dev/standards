@@ -201,9 +201,11 @@ from standards_python.rules import (
     vulture,
 )
 from standards_python.rules.catalog import (
+    ACQUIRE_IN_WITH,
     CLI_MAIN,
     DETERMINISTIC_TEST_RULE_IDS,
     DIRECT_IO,
+    EFFECTS_ARE_COLLABORATORS,
     FAILURE_OVERLAP,
     GUARDED_VENDOR_CALLS,
     PYTHON_CODE,
@@ -233,6 +235,7 @@ from standards_python.rules.drift import (
     PYTHON_STANDARD,
     RULES_CONFIG,
     RULES_CORE_CONFIG,
+    import_matches,
     python_drift,
     python_wanted,
 )
@@ -586,6 +589,7 @@ def lint_configs(
         policy=ApiPolicy(
             role=role,
             shell=FrozenOrderedSet(shell),
+            interfaces=loaded.tools.interfaces,
         ),
     )
 
@@ -1665,6 +1669,7 @@ def scanned(
                     FrozenOrderedSet(files) - FrozenOrderedSet(chosen)
                 ),
                 role=project_kind,
+                interfaces=project.tools.interfaces,
                 shell=FrozenOrderedSet(
                     purity.shell_paths(project, paths=chosen)
                 ),
@@ -1697,6 +1702,8 @@ def python_rule_paths(
     *, shipped: RuleFiles
 ) -> FrozenOrderedDict[str, PurePosixPath]:
     return FrozenOrderedDict.of(shipped()) | FrozenOrderedDict.of({
+        ACQUIRE_IN_WITH: PurePosixPath(HOME) / "rules/direct_io.py",
+        EFFECTS_ARE_COLLABORATORS: PurePosixPath(HOME) / "rules/direct_io.py",
         DIRECT_IO: PurePosixPath(HOME) / "rules/direct_io.py",
         **FrozenOrderedDict(
             (rule, PurePosixPath(HOME) / "rules/deterministic_tests.py")
@@ -1767,7 +1774,11 @@ def banned_judged(
         index=partial(indexed, root=context.project),
     )
     return banned.run(
-        FrozenList(chosen),
+        FrozenList(
+            import_matches(
+                chosen, sources=sources, interfaces=policy.interfaces
+            )
+        ),
         sources=sources,
         exceptions=rule_exceptions,
         standard=FrozenList((*STANDARD_MODULES, *owned)),

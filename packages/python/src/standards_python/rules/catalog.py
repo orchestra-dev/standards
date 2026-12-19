@@ -19,6 +19,8 @@ from std.collections import FrozenList, FrozenOrderedSet
 GUARDED_VENDOR_CALLS: Final = "guarded-vendor-calls"
 CLI_MAIN: Final = RuleId("cli-main")
 DIRECT_IO: Final = RuleId("direct-io")
+ACQUIRE_IN_WITH: Final = RuleId("acquire-in-with")
+EFFECTS_ARE_COLLABORATORS: Final = RuleId("effects-are-collaborators")
 DIRECT_TEST_ENTROPY: Final = RuleId("deterministic-test-input")
 HYPOTHESIS_PROFILE: Final = RuleId("hypothesis-profile-owned")
 HYPOTHESIS_SEED: Final = RuleId("hypothesis-explicit-seed")
@@ -76,7 +78,13 @@ def python_rule_is_known(rule: str, *, defined: Iterable[RuleKey]) -> bool:
             return True
         case RuleKey() as key:
             return (
-                key.rule_id in {DIRECT_IO, NO_COLLECTIONS_MODULE}
+                key.rule_id
+                in {
+                    ACQUIRE_IN_WITH,
+                    DIRECT_IO,
+                    EFFECTS_ARE_COLLABORATORS,
+                    NO_COLLECTIONS_MODULE,
+                }
                 or key.rule_id in SYMBOL_RULE_IDS
                 or key.rule_id in BOOLEAN_RULE_IDS
                 or key.rule_id in DETERMINISTIC_TEST_RULE_IDS

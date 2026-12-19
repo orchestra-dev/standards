@@ -996,12 +996,95 @@ def test_rules_reports_what_ast_grep_matched(root: Path) -> None:
     assert call.endswith("--json=stream --include-metadata -- a.py")
 
 
+@pytest.mark.parametrize(
+    ("manifest", "expected"),
+    FrozenList((
+        ("", FrozenList((1, 2))),
+        ('[tool.standards]\ninterfaces = ["app.library"]\n', FrozenList((2,))),
+    )),
+)
+def test_rules_allow_only_same_name_reexports_in_a_declared_interface(
+    root: Path, manifest: str, expected: OrderedSequence[int]
+) -> None:
+    path = "src/app/library.py"
+    write(
+        root,
+        files=FrozenOrderedDict.of({
+            "pyproject.toml": manifest,
+            path: "from app.core import Read as Read\nfrom app.core import Plan as Renamed\n",
+        }),
+    )
+    matches = FrozenList(
+        dumps(
+            FrozenOrderedDict.of({
+                "file": path,
+                "range": FrozenOrderedDict.of({
+                    "start": FrozenOrderedDict.of({"line": line, "column": 21}),
+                    "end": FrozenOrderedDict.of({"line": line, "column": 33}),
+                }),
+                "ruleId": "imports-keep-their-names",
+                "message": "an import alias gives a name a second spelling",
+                "metadata": EMPTY_MAPPING,
+            }),
+            default=dict,
+        )
+        for line in range(2)
+    )
+    fake = Fake(probed="".join(f"{match}\n" for match in matches))
+    assert (
+        FrozenList(
+            finding.line for finding in ran(faked(root, fake), "rules").findings
+        )
+        == expected
+    )
+
+
+def test_lint_keeps_only_top_level_reexports_in_the_declared_module(
+    root: Path,
+) -> None:
+    api = "src/app/library.py"
+    other = "src/app/other.py"
+    source = "from app.core import Read as Read\n"
+    write(
+        root,
+        files=FrozenOrderedDict.of({
+            "pyproject.toml": '[tool.standards]\ninterfaces = ["app.library"]\n',
+            api: f"{source}def read():\n    {source}",
+            other: source,
+        }),
+    )
+    sent = dumps(
+        FrozenList(
+            FrozenOrderedDict.of({
+                "filename": str(root / path),
+                "code": "PLC0414",
+                "name": "useless-import-alias",
+                "message": "Import alias does not rename original package",
+                "location": FrozenOrderedDict.of({
+                    "row": line,
+                    "column": column,
+                }),
+            })
+            for path, line, column in (
+                (api, 1, 22),
+                (api, 3, 26),
+                (other, 1, 22),
+            )
+        ),
+        default=dict,
+    )
+    verdict = ran(faked(root, Fake(status=1, probed=sent)), "lint")
+    assert FrozenList(
+        (str(finding.path), finding.line) for finding in verdict.findings
+    ) == ((api, 3), (other, 1))
+
+
 def test_rules_register_and_scan_the_direct_io_file_unit(root: Path) -> None:
     write(
         root,
         files=FrozenOrderedDict.of({
-            "a.py": "def step():\n    open('file')\n",
-            "b.py": "async def step():\n    open('file')\n",
+            "a.py": "def step():\n    print('file')\n",
+            "b.py": "async def step():\n    print('file')\n",
         }),
     )
     given = faked(root, Fake())
