@@ -48,8 +48,6 @@ def run(
         return USAGE
     _ = write((done.stdout + done.stderr).decode(errors="replace"))
     if done.status:
-        _ = write(
-            "checks explore: commit any shrunk counterexample as an explicit"
-            f" test example. Artifacts are under {context.logs}\n"
-        )
+        replay = "checks explore: commit any shrunk counterexample as an explicit test example."
+        _ = write(f"{replay} Artifacts are under {context.logs}\n")
     return done.status
