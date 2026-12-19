@@ -5,17 +5,21 @@ from typing import Final
 lazy from collections.abc import Iterable
 
 import pytest
+from librarian.core.keys import Key
 from standards_testkit.fakes import Spy
 from standards_testkit.helpers import decode_json
 from std.codec import as_type, json
 from std.collections import FrozenList
 from std.result import Err
+lazy from std.collections import OrderedSequence
 
 from checks.base.values import Finding, Reason, ScopeName, Skipped
 from checks.plan.results import (
+    CheckResult,
     Judged,
-    LanguageCheckResult,
+    Kind,
     Logged,
+    Recorded,
     Status,
     exit_code,
     run_status,
@@ -66,11 +70,12 @@ def test_a_check_result_is_the_json_line_of_the_decision() -> None:
 
 
 def test_a_judged_result_writes_its_status_and_reason_as_the_line() -> None:
-    judged = LanguageCheckResult(
+    judged = CheckResult(
+        kind="check",
         language="rust",
         check="unused-dependencies",
         scope=ScopeName("."),
-        key="3f9c",
+        keys=FrozenList((Key("3f9c"),)),
         decision=Judged(
             status=Skipped(
                 reason=Reason(
@@ -82,6 +87,34 @@ def test_a_judged_result_writes_its_status_and_reason_as_the_line() -> None:
         findings=FrozenList(),
     )
     assert compact(check_line(judged)) == SKIPPED
+
+
+@pytest.mark.parametrize("origin", FrozenList(("check", "command")))
+@pytest.mark.parametrize(
+    ("keys", "key"),
+    FrozenList((
+        (FrozenList[Key](), None),
+        (FrozenList((Key("3f9c"),)), "3f9c"),
+        (FrozenList((Key("b"), Key("a"))), "b a"),
+    )),
+)
+def test_the_origin_is_independent_of_the_key_and_decision(
+    origin: Kind, keys: OrderedSequence[Key], key: str | None
+) -> None:
+    result = CheckResult(
+        kind=origin,
+        language="rust",
+        check="unused-dependencies",
+        scope=ScopeName("."),
+        keys=FrozenList(keys),
+        decision=Recorded(),
+        findings=FrozenList(),
+    )
+    expected = replace(check("recorded"), kind=origin, key=key, reason=None)
+    assert check_line(result) == expected
+    assert (
+        decode_json(compact(check_line(result)), schema=CheckLine) == expected
+    )
 
 
 def test_a_finding_keeps_its_place_in_the_line() -> None:

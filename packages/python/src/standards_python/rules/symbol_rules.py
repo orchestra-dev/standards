@@ -8,7 +8,12 @@ lazy from pathlib import PurePath
 
 from checks.base import ast_grep
 from checks.base.exceptions import RULES, Exceptions
-from std.collections import FrozenList, FrozenOrderedDict, OrderedMapping
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    FrozenOrderedSet,
+    OrderedMapping,
+)
 from std.result import Ok
 lazy from checks.base.values import Outcome
 lazy from librarian.core.symbol_kinds import SymbolKinds
@@ -19,6 +24,7 @@ from standards_python.rules import (
     enum_rules,
     module_sentinels,
     record_fields,
+    record_variants,
     specialise,
     string_dispatch,
 )
@@ -30,7 +36,10 @@ lazy from standards_python.rules.type_applications import IndexSymbols
 
 @final
 class Indexed:
-    def __init__(self, *, text: str, tree: Module, kinds: SymbolKinds) -> None:
+    def __init__(
+        self, *, file: PurePath, text: str, tree: Module, kinds: SymbolKinds
+    ) -> None:
+        self.file = file
         self.text = text
         self.tree = tree
         self.kinds = kinds
@@ -42,6 +51,7 @@ type Prepare = Callable[[PurePosixPath], Indexed | None]
 def prepare(
     path: PurePosixPath,
     *,
+    root: PurePath,
     sources: OrderedMapping[PurePosixPath, str],
     index: IndexSymbols,
 ) -> Indexed | None:
@@ -52,7 +62,10 @@ def prepare(
             match parsed_module(text, filename=path.as_posix()):
                 case Ok(tree):
                     return Indexed(
-                        text=text, tree=tree, kinds=index(tree, path)
+                        file=root / path,
+                        text=text,
+                        tree=tree,
+                        kinds=index(tree, path),
                     )
                 case _:
                     return None
@@ -69,22 +82,21 @@ def read_enum_keys(
 
 
 def file_findings(
-    root: PurePath,
-    *,
     path: PurePosixPath,
-    prepared: Prepare,
+    *,
+    source: Indexed | None,
+    files: OrderedSet[PurePath],
     enum_keys: string_dispatch.ReadEnumKeys,
     decorators: OrderedSet[str] = record_fields.NO_DECORATORS,
 ) -> Iterator[Finding]:
-    source = prepared(path)
     if source is None:
         return
     tree, kinds = source.tree, source.kinds
-    file = root / path
     found = FrozenList((
-        *enum_rules.findings(tree, kinds=kinds, path=file),
+        *enum_rules.findings(tree, kinds=kinds, path=source.file),
         *module_sentinels.findings(tree, kinds=kinds),
         *record_fields.findings(tree, kinds=kinds, decorators=decorators),
+        *record_variants.findings(tree, kinds=kinds, files=files),
         *specialise.findings(tree, kinds=kinds),
         *collection_returns.findings(tree, kinds=kinds),
         *string_dispatch.findings(tree, kinds=kinds, enum_keys=enum_keys),
@@ -108,7 +120,8 @@ def run(
     index: IndexSymbols,
     decorators: OrderedSet[str] = record_fields.NO_DECORATORS,
 ) -> Outcome:
-    prepared = cache(partial(prepare, sources=sources, index=index))
+    files = FrozenOrderedSet(root / path for path in sources)
+    prepared = cache(partial(prepare, root=root, sources=sources, index=index))
     enum_keys = cache(partial(read_enum_keys, root=root, prepared=prepared))
     return completed(
         RULES,
@@ -117,10 +130,10 @@ def run(
                 path,
                 FrozenList(
                     file_findings(
-                        root,
-                        path=path,
-                        prepared=prepared,
+                        path,
+                        source=prepared(path),
                         enum_keys=enum_keys,
+                        files=files,
                         decorators=decorators,
                     )
                 ),

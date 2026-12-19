@@ -3,6 +3,7 @@ lazy from collections.abc import Iterable
 
 from std.collections import FrozenList, FrozenOrderedSet
 from std.record import record
+lazy from librarian.core.keys import Key
 lazy from std.collections import OrderedCollection
 
 from checks.base.values import ScopeName, status_name
@@ -72,27 +73,14 @@ type Decision = Judged | LoggedRun | Recorded | Recalled | Unproven
 
 @final
 @record
-class LanguageCheckResult:
+class CheckResult:
+    kind: Kind
     language: str
     check: str
     scope: ScopeName
-    key: str | None
+    keys: FrozenList[Key]
     decision: Decision
     findings: FrozenList[Finding]
-
-
-@final
-@record
-class CommandCheckResult:
-    language: str
-    check: str
-    scope: ScopeName
-    key: str | None
-    decision: Decision
-    findings: FrozenList[Finding]
-
-
-type CheckResult = LanguageCheckResult | CommandCheckResult
 
 
 def run_status(

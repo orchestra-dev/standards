@@ -4,6 +4,7 @@ lazy from collections.abc import Iterable, Iterator
 
 from std.collections import FrozenList, FrozenOrderedSet
 from std.record import record, stateful
+lazy from librarian.core.keys import Key
 lazy from std.collections import OrderedMapping, OrderedSequence
 
 from checks.base.values import (
@@ -20,11 +21,9 @@ from checks.plan.command_checks import CommandCheck, CommandChecks
 from checks.plan.declaration import Check, Context
 from checks.plan.results import (
     CheckResult,
-    CommandCheckResult,
     Decision,
     Judged,
     Kind,
-    LanguageCheckResult,
     LoggedRun,
     Recalled,
     Recorded,
@@ -70,9 +69,12 @@ class Scoped:
     findings: FrozenList[Finding] = field(default_factory=FrozenList)
 
     @property
-    def key(self) -> str | None:
-        keys = self.keyed.keys.values() if self.keyed is not None else ()
-        return " ".join(keys) or None
+    def keys(self) -> FrozenList[Key]:
+        return (
+            FrozenList(self.keyed.keys.values())
+            if self.keyed is not None
+            else FrozenList()
+        )
 
 
 @final
@@ -250,37 +252,6 @@ def settled_decision(action: Action) -> Recorded | Recalled | Unproven | None:
             assert_never(action)
 
 
-def settled_result(
-    kind: Kind,
-    *,
-    language: str,
-    name: str,
-    scoped: Scoped,
-    decision: Recorded | Recalled | Unproven,
-) -> CheckResult:
-    match kind:
-        case "check":
-            return LanguageCheckResult(
-                language=language,
-                check=name,
-                scope=scoped.scope,
-                key=scoped.key,
-                decision=decision,
-                findings=scoped.findings,
-            )
-        case "command":
-            return CommandCheckResult(
-                language=language,
-                check=name,
-                scope=scoped.scope,
-                key=scoped.key,
-                decision=decision,
-                findings=scoped.findings,
-            )
-        case _:
-            assert_never(kind)
-
-
 def settled_checks(
     project: Project,
     *,
@@ -289,12 +260,14 @@ def settled_checks(
     scopes: Iterable[Scoped],
 ) -> Iterator[CheckResult]:
     return (
-        settled_result(
-            kind,
+        CheckResult(
+            kind=kind,
             language=project.language,
-            name=name,
-            scoped=scoped,
+            check=name,
+            scope=scoped.scope,
+            keys=scoped.keys,
             decision=decision,
+            findings=scoped.findings,
         )
         for scoped in scopes
         if (decision := settled_decision(scoped.action)) is not None
@@ -307,11 +280,12 @@ def declared_check(
     check: Check,
     verdict: Verdict,
 ) -> Planned[Check]:
-    result = LanguageCheckResult(
+    result = CheckResult(
+        kind="check",
         language=project.language,
         check=check.name,
         scope=WHOLE,
-        key=None,
+        keys=FrozenList(),
         decision=Judged(status=declared_status(verdict)),
         findings=FrozenList(verdict.findings),
     )

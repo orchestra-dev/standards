@@ -24,6 +24,7 @@ lazy from std.result import Result
 from checks.base.values import status_name
 from checks.plan.selection import declared_status
 from checks.runtime.git import origin_of, top
+from checks.runtime.stream import rendered_key
 lazy from checks.base.git_index import GitFailure
 lazy from checks.base.values import Verdict
 lazy from checks.plan.results import RunStatus
@@ -191,7 +192,9 @@ def check_spans(
         "language": language,
         "check": check,
         "scope": attribute_value(FrozenList(scope.scope for scope in scopes)),
-        "key": attribute_value(FrozenList(scope.key for scope in scopes)),
+        "key": attribute_value(
+            FrozenList(rendered_key(scope.keys) for scope in scopes)
+        ),
         "outcome": outcome,
         "findings": len(verdict.findings),
     })
@@ -228,7 +231,6 @@ def flush(root: Path, *, spans: OrderedSequence[Span]) -> None:
         ) > run
 
 
-# Keep the synchronous, signal-based runner outside the exporter's runtime.
 def traced[T](
     work: Callable[[], T], *, run: Run, status_of: Callable[[T], RunStatus]
 ) -> T:

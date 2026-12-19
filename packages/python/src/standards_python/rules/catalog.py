@@ -36,6 +36,7 @@ BOOLEAN_RULE_IDS: Final = FrozenOrderedSet((BOOL_FIELD, BOOL_PARAMETER))
 NO_COLLECTIONS_MODULE: Final = RuleId("no-collections-module")
 NO_TRY_EXCEPT: Final = RuleId("no-try-except")
 DISPATCH_ON_A_KIND_FIELD: Final = RuleId("dispatch-on-a-kind-field")
+IDENTICAL_RECORD_BRANCHES: Final = RuleId("identical-record-branches")
 MATCH_STRING_DISPATCH: Final = RuleId("match-string-dispatch")
 MODULE_OBJECT_SENTINEL: Final = RuleId("module-object-sentinel")
 RECORD_FIELD_VALUE_TYPE: Final = RuleId("record-field-value-type")
@@ -46,6 +47,7 @@ RETURN_THE_STREAM: Final = RuleId("return-the-stream")
 SPECIALISE_THE_CALL: Final = RuleId("specialise-the-call")
 SYMBOL_RULE_IDS: Final = FrozenOrderedSet((
     DISPATCH_ON_A_KIND_FIELD,
+    IDENTICAL_RECORD_BRANCHES,
     MATCH_STRING_DISPATCH,
     MODULE_OBJECT_SENTINEL,
     RECORD_FIELD_VALUE_TYPE,

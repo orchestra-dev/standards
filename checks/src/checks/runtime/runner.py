@@ -79,9 +79,8 @@ from checks.plan.declaration import (
 from checks.plan.results import (
     PASSING,
     CheckResult,
-    CommandCheckResult,
     Judged,
-    LanguageCheckResult,
+    Kind,
     Logged,
     LoggedRun,
     RunStatus,
@@ -281,7 +280,7 @@ class Reached:
     name: str
     checking: Checking
     scopes: FrozenList[Scoped]
-    result: type[LanguageCheckResult | CommandCheckResult]
+    kind: Kind
     shipped_version: str | None = None
 
 
@@ -690,11 +689,12 @@ def result(
 ) -> CheckResult:
     verdict = credited(ran.verdict, scope=scoped.scope)
     status = declared_status(verdict)
-    return reached.result(
+    return CheckResult(
+        kind=reached.kind,
         language=session.run.package.language,
         check=reached.name,
         scope=scoped.scope,
-        key=scoped.key,
+        keys=scoped.keys,
         decision=(
             LoggedRun(status=status, logged=ran.logged)
             if ran.logged is not None
@@ -1154,7 +1154,7 @@ def batch_checked(
         name=check.name,
         checking=batching.checking,
         scopes=FrozenList(scopes),
-        result=LanguageCheckResult,
+        kind="check",
         shipped_version=shipment,
     )
     tracked = (
@@ -1305,7 +1305,7 @@ def command_checked(
         name=check.name,
         checking=checking,
         scopes=scopes,
-        result=CommandCheckResult,
+        kind="command",
     )
     return concluded(session, state=told, reached=reached, ran=ran)
 
