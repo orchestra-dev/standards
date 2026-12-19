@@ -1,8 +1,11 @@
 id: get-then-none-check
 valid:
   - |
-    def f(d):
-        match d.get("k"):
+    from std.collections import OrderedMapping
+
+
+    def amount(rows: OrderedMapping[str, int]) -> int:
+        match rows.get("k"):
             case None:
                 return 0
             case found:

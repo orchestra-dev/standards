@@ -3,17 +3,22 @@ from functools import partial
 from pathlib import Path, PurePosixPath
 from typing import Final
 
+from checks.base.values import Passed
+from checks.cli import commanded
 from checks.languages import skills
 from checks.languages.judging import exceptions_at
 from checks.runtime.package import Package
+from checks.runtime.process import SUBPROCESSES
+from standards_testkit import shells
 from standards_testkit.helpers import ok
 from standards_testkit.shells import context
-from standards_testkit.worktrees import write
-from std.collections import FrozenList, FrozenOrderedDict
+from standards_testkit.worktrees import held, tracked, tracked_project, write
+from std.collections import FrozenList, FrozenOrderedDict, OrderedMapping
 from std.result import Ok, Result
 from std.schema import Malformed
 
 from standards_python.languages.python import LANGUAGE
+from tests.remedies import CHECKS
 
 PYPROJECT: Final = """\
 [project]
@@ -29,6 +34,7 @@ containers = ["app"]
 layers = ["(__main__)", "shell", "core"]
 """
 SKILL_MD: Final = ".agents/skills/standards-python/SKILL.md"
+EXAMPLES_MD: Final = ".agents/skills/standards-python/examples.md"
 
 
 def generated(tmp_path: Path) -> str:
@@ -79,3 +85,38 @@ def test_the_python_skill_names_the_core_modules_and_the_pure_list(
         "- In `app`, the layer contracts in `app/pyproject.toml` make"
         " `app.core` core, and `[tool.standards] pure` lists `yaml`.\n"
     ) in generated(tmp_path)
+
+
+def skill_bytes(root: Path) -> OrderedMapping[Path, bytes]:
+    return FrozenOrderedDict(
+        (path.relative_to(root), path.read_bytes())
+        for path in sorted((root / ".agents/skills").rglob("*.md"))
+    )
+
+
+def test_generated_python_skills_pass_format_and_lint_and_regenerate_identically(
+    tmp_path: Path,
+) -> None:
+    root = tracked_project(
+        tmp_path / "project",
+        files=FrozenOrderedDict.of({
+            "checks.toml": CHECKS,
+            "pyproject.toml": PYPROJECT,
+        }),
+    )
+    given = shells.real(root, tools=SUBPROCESSES)
+    command = shells.shell(
+        root, tools=given.tools, environment=given.environment
+    )
+    assert commanded(command, given=("skills",)) == 0
+    first = skill_bytes(root)
+    assert first.get(Path(SKILL_MD))
+    assert first.get(Path(EXAMPLES_MD))
+    tracked(root)
+    ready = shells.real(root, tools=SUBPROCESSES)
+    for name in ("format", "lint", "skills"):
+        verdict = shells.checked("python", check=name, given=ready)
+        log = held(ready.logs / f"{name}.log")
+        assert verdict.status == Passed(), f"skills → {name}\n{log}"
+    assert commanded(command, given=("skills",)) == 0
+    assert skill_bytes(root) == first
