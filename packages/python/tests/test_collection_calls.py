@@ -5,6 +5,7 @@ from typing import Final
 import pytest
 from standards_testkit.helpers import load
 from std.collections import FrozenList, FrozenOrderedDict
+lazy from std.collections import OrderedSequence
 
 from standards_python.languages.sourced import indexed
 from standards_python.rules.symbol_rules import run
@@ -82,7 +83,7 @@ def test_resolved_collection_calls(
     tmp_path: Path,
     rule: str,
     source: str,
-    locations: tuple[int, ...],
+    locations: OrderedSequence[int],
 ) -> None:
     outcome = run(
         tmp_path,

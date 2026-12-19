@@ -778,11 +778,9 @@ def command_inputs(
         )
         for path in paths
     )
-    if (
-        missing := next(
-            (each for each in selected if isinstance(each, Unnamed)), None
-        )
-    ) is not None:
+    if missing := next(
+        (each for each in selected if isinstance(each, Unnamed)), None
+    ):
         return missing
     return Union(
         parts=FrozenList(

@@ -102,27 +102,30 @@ def discarded(node: AST, *, kinds: SymbolKinds) -> expr | None:
 
 
 def immediate_calls(node: AST) -> Iterator[Call]:
-    if isinstance(node, Call):
-        yield node
     match node:
+        case Call():
+            yield node
         case Lambda(args=arguments):
             yield from immediate_calls(arguments)
+            return
         case GeneratorExp(generators=[first, *_]):
             yield from immediate_calls(first.iter)
+            return
         case _:
-            for child in iter_child_nodes(node):
-                yield from immediate_calls(child)
+            pass
+    for child in iter_child_nodes(node):
+        yield from immediate_calls(child)
 
 
 def consumes(call: Call, *, kinds: SymbolKinds) -> bool:
     target = called(call, kinds=kinds)
-    if target == NEXT:
-        return True
     match call.args:
         case [GeneratorExp(), *remaining]:
-            return target in CONSUMERS and (not remaining or target == SUM)
+            return target == NEXT or (
+                target in CONSUMERS and (not remaining or target == SUM)
+            )
         case _:
-            return False
+            return target == NEXT
 
 
 def next_default(node: AST, *, kinds: SymbolKinds) -> Finding | None:
