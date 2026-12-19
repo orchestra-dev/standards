@@ -32,7 +32,7 @@ from checks.base.values import (
     Verdict,
     summarized,
 )
-from checks.languages import skills
+from checks.languages import architecture, skills
 from checks.languages.judging import (
     Judge,
     applied,
@@ -70,11 +70,17 @@ from checks.plan.units import (
 from checks.plan.verdicts import FAILED, NOT_STARTED, stopped
 from checks.rules.docs import doc_links, glossary
 from checks.rules.docs.doc_links import scope_of
-from checks.rules.repository import markdown, policy, script_mode, workflows
+from checks.rules.repository import (
+    generated,
+    markdown,
+    policy,
+    script_mode,
+    workflows,
+)
 from checks.rules.repository.markdown import Specs
 from checks.rules.repository.script_mode import Modes
 from checks.runtime.decoder import decode_yaml
-from checks.runtime.git import scripts, shebangs, tracks_modes
+from checks.runtime.git import scripts, shebangs, tracks_modes, worktree
 from checks.runtime.package import languages
 from checks.runtime.process import appended, captured
 from checks.runtime.runner import log_of
@@ -575,12 +581,85 @@ def linked(root: Path, *, scope: Scope) -> Steps[Outcome, Malformed]:
 
 
 @do
+def generated_bodies(
+    folder: Path, *, texts: Iterable[str]
+) -> Steps[FrozenOrderedDict[str, str], Malformed]:
+    if not any(
+        generated.uses(text, name=generated.ARCHITECTURE) for text in texts
+    ):
+        return FrozenOrderedDict()
+    body = yield from architecture.diagram(folder)
+    return FrozenOrderedDict.of({generated.ARCHITECTURE: body})
+
+
+@do
 def budgeted(root: Path, *, scope: Scope) -> Steps[Outcome, Malformed]:
-    return markdown.budgeted(
-        (yield from readable_texts(root, paths=scope.sources)),
-        prefix=scope.prefix,
-        specs=(yield from specs_at(root)),
+    texts = yield from readable_texts(root, paths=scope.sources)
+    specs = yield from specs_at(root)
+    bodies = yield from generated_bodies(
+        root / scope.prefix,
+        texts=(
+            text
+            for path, text in texts.items()
+            if markdown.judged(path, specs=specs)
+        ),
     )
+    return markdown.budgeted(
+        texts, prefix=scope.prefix, specs=specs, generated=bodies
+    )
+
+
+@do
+def rewrite_documents(
+    folder: Path, *, paths: Iterable[PurePosixPath], name: str
+) -> Steps[FrozenOrderedDict[PurePosixPath, str], Malformed]:
+    texts = yield from readable_texts(folder, paths=paths)
+    bodies = yield from generated_bodies(folder, texts=texts.values())
+    body = bodies.get(name, "")
+    changed = yield from collected(
+        rewritten_file(path, text=text, name=name, body=body)
+        for path, text in texts.items()
+    )
+    return FrozenOrderedDict(
+        (path, text) for path, text in changed if text != texts[path]
+    )
+
+
+@do
+def rewritten_file(
+    path: PurePosixPath, *, text: str, name: str, body: str
+) -> Steps[tuple[PurePosixPath, str], Malformed]:
+    wanted = yield from generated.rewrite(
+        text, name=name, body=body
+    ).failing_as(
+        lambda issue: Malformed(message=f"{path}: {issue}"),
+    )
+    return path, wanted
+
+
+def generate(folder: Path, *, name: str) -> Result[FrozenList[str], Malformed]:
+    match worktree(folder):
+        case Err(failure):
+            return Err(Malformed(message=failure.message))
+        case Ok(taken):
+            paths = (
+                entry.path
+                for entry in project(taken)
+                if entry.mode in {"100644", "100755"}
+                and doc_links.is_markdown(entry.path)
+            )
+            return rewrite_documents(folder, paths=paths, name=name) >> partial(
+                write_generated,
+                folder,
+            )
+
+
+def write_generated(
+    folder: Path, files: OrderedMapping[PurePosixPath, str]
+) -> FrozenList[str]:
+    for path, text in files.items():
+        _ = (folder / path).write_text(text, encoding="utf-8")
+    return FrozenList(str(path) for path in files)
 
 
 @do
@@ -685,11 +764,21 @@ def glossary_digest(root: Path, *, scope: Scope) -> Steps[Key, Malformed]:
 def markdown_digest(root: Path, *, scope: Scope) -> Steps[Key, Malformed]:
     specs = yield from specs_at(root)
     paths = scope.sources
+    texts = yield from readable_texts(root, paths=paths)
+    bodies = yield from generated_bodies(
+        root / scope.prefix,
+        texts=(
+            text
+            for path, text in texts.items()
+            if markdown.judged(path, specs=specs)
+        ),
+    )
+    details = FrozenList((specs.folder.as_posix(),)) if specs else FrozenList()
     return documents_digest(
         scope,
         paths=paths,
-        found=(yield from readable_texts(root, paths=paths)),
-        details=FrozenList((specs.folder.as_posix(),)) if specs else (),
+        found=texts,
+        details=details + FrozenList(bodies.values()),
     )
 
 

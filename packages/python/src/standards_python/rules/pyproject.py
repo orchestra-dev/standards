@@ -92,6 +92,22 @@ class ImportContract:
     kind: str | None = None
     containers: FrozenList[ModuleName] = field(default_factory=FrozenList)
     layer_settings: LayerSettings = field(default_factory=LayerSettings)
+    name: str = ""
+    source_modules: FrozenOrderedSet[str] = field(
+        default_factory=FrozenOrderedSet[str]
+    )
+    forbidden_modules: FrozenOrderedSet[str] = field(
+        default_factory=FrozenOrderedSet[str]
+    )
+    allow_indirect_imports: bool = False
+    as_packages: bool = True
+    unmatched_ignore_imports_alerting: str = "error"
+    modules: FrozenOrderedSet[str] = field(
+        default_factory=FrozenOrderedSet[str]
+    )
+    ignore_imports: FrozenOrderedSet[str] = field(
+        default_factory=FrozenOrderedSet[str]
+    )
 
 
 @final

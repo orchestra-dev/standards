@@ -1,15 +1,17 @@
 from pathlib import PurePosixPath
 from typing import Final, final
 
-from std.collections import FrozenList, FrozenOrderedDict
+from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.record import record
-lazy from std.collections import OrderedMapping
+from std.result import Err, Ok
+lazy from std.collections import OrderedMapping, OrderedSequence
 
 from checks.base.exceptions import MARKDOWN
 from checks.base.guidance import SKILLS
 from checks.base.stale import reported
 from checks.base.values import Finding
-from checks.rules.docs.doc_links import is_markdown
+from checks.rules.docs.doc_links import is_markdown, parse
+from checks.rules.repository.generated import Section, sections, visuals
 lazy from checks.base.values import Outcome
 
 BUDGETS: Final = FrozenOrderedDict[str, int]((
@@ -19,6 +21,7 @@ BUDGETS: Final = FrozenOrderedDict[str, int]((
     ("PRINCIPLES.md", 30),
     ("GLOSSARY.md", 40),
 ))
+NO_GENERATED: Final = FrozenOrderedDict[str, str]()
 FIX: Final = "fix: put behaviour in tests, names or types, and research in a research issue"
 
 
@@ -56,12 +59,58 @@ def problem(path: PurePosixPath, *, text: str) -> str | None:
     )
 
 
-def finding(path: PurePosixPath, *, text: str) -> Finding | None:
-    match problem(path, text=text):
-        case None:
-            return None
-        case found:
-            return Finding(rule=MARKDOWN, message=found, path=path)
+def section_problem(
+    section: Section,
+    *,
+    lines: OrderedSequence[str],
+    generated: OrderedMapping[str, str],
+) -> str | None:
+    if (body := generated.get(section.name)) is None:
+        return f"unknown generator {section.name}"
+    if "".join(lines[section.start + 1 : section.end]) != body:
+        return f"generated section {section.name} is stale; fix: checks generate {section.name}"
+    return None
+
+
+def prose_of(
+    lines: OrderedSequence[str], *, generated: OrderedSequence[Section]
+) -> str:
+    hidden = FrozenOrderedSet(
+        index
+        for section in generated
+        for index in range(section.start, section.end + 1)
+    )
+    return "".join(
+        line for index, line in enumerate(lines) if index not in hidden
+    )
+
+
+def finding(
+    path: PurePosixPath, *, text: str, generated: OrderedMapping[str, str]
+) -> Finding | None:
+    issue = document_problem(path, text=text, generated=generated)
+    if issue is not None:
+        return Finding(rule=MARKDOWN, message=issue, path=path)
+    return None
+
+
+def document_problem(
+    path: PurePosixPath, *, text: str, generated: OrderedMapping[str, str]
+) -> str | None:
+    match sections(text):
+        case Err(issue):
+            return issue
+        case Ok(found):
+            lines = FrozenList(text.splitlines(keepends=True))
+            for section in found:
+                if issue := section_problem(
+                    section, lines=lines, generated=generated
+                ):
+                    return issue
+            prose = prose_of(lines, generated=found)
+            if visuals(parse(prose)):
+                return "visuals must appear inside a generated section"
+            return problem(path, text=prose)
 
 
 def judged(path: PurePosixPath, *, specs: Specs | None) -> bool:
@@ -73,13 +122,18 @@ def budgeted(
     *,
     prefix: PurePosixPath,
     specs: Specs | None,
+    generated: OrderedMapping[str, str] = NO_GENERATED,
 ) -> Outcome:
     return reported(
         FrozenList(
             found
             for path, text in texts.items()
             if judged(path, specs=specs)
-            and (found := finding(path.relative_to(prefix), text=text))
+            and (
+                found := finding(
+                    path.relative_to(prefix), text=text, generated=generated
+                )
+            )
             is not None
         ),
     )

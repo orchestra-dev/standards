@@ -8,6 +8,7 @@ from ast import (
     Store,
     walk,
 )
+from dataclasses import replace
 from pathlib import PurePosixPath
 from typing import Final
 lazy from collections.abc import Iterator
@@ -41,7 +42,11 @@ from standards_python.rules.pyproject import (
     VultureConfiguration,
     load_pyproject,
 )
-lazy from standards_python.rules.pyproject import ImportLinter, PythonTools
+lazy from standards_python.rules.pyproject import (
+    ImportContract,
+    ImportLinter,
+    PythonTools,
+)
 
 WEAK: Final = FrozenOrderedSet((
     "off",
@@ -309,6 +314,76 @@ def pyproject_drift(
             problem="tool.importlinter lacks an exhaustive layers contract",
             fix="add a `layers` contract with `exhaustive = true`",
         )
+
+    yield from shell_contract_drift(
+        path, standard=standard.import_linter, project=project.import_linter
+    )
+
+
+def packaged_contract(
+    contract: ImportContract, *, standard: str, project: str
+) -> ImportContract:
+    def with_root(module: str) -> str:
+        return (
+            project + module.removeprefix(standard)
+            if module.startswith(f"{standard}.")
+            else module
+        )
+
+    def with_arrow(imports: str) -> str:
+        return " -> ".join(map(with_root, imports.split(" -> ")))
+
+    return replace(
+        contract,
+        source_modules=FrozenOrderedSet(
+            map(with_root, contract.source_modules)
+        ),
+        forbidden_modules=FrozenOrderedSet(
+            map(with_root, contract.forbidden_modules)
+        ),
+        modules=FrozenOrderedSet(map(with_root, contract.modules)),
+        ignore_imports=FrozenOrderedSet(
+            map(with_arrow, contract.ignore_imports)
+        ),
+    )
+
+
+def uses_shell_profile(
+    standard: ImportLinter, *, project: ImportLinter
+) -> bool:
+    return any(
+        expected.kind == "layers"
+        and bool(expected.layer_settings.layers)
+        and expected.layer_settings == actual.layer_settings
+        and actual.kind == "layers"
+        for expected in standard.contracts
+        for actual in project.contracts
+    )
+
+
+def shell_contract_drift(
+    path: PurePosixPath, *, standard: ImportLinter, project: ImportLinter
+) -> Iterator[Issue]:
+    if standard.root_package is None or project.root_package is None:
+        return
+    if not uses_shell_profile(standard, project=project):
+        return
+    yield from (
+        drift(
+            path,
+            key=f"tool.importlinter.contracts:{contract.name}",
+            problem=f"shell contract `{contract.name}` differs from the standard",
+            fix=f"copy the standard contract for {project.root_package}",
+        )
+        for contract in standard.contracts
+        if contract.kind in {"forbidden", "independence"}
+        and packaged_contract(
+            contract,
+            standard=str(standard.root_package),
+            project=str(project.root_package),
+        )
+        not in project.contracts
+    )
 
 
 def python_wanted(snapshot: Snapshot) -> Iterator[Wanted]:

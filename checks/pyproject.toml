@@ -9,6 +9,7 @@ dependencies = [
     "ast-grep-cli",
     "shellcheck-py",
     "librarian",
+    "grimp",
     "markdown-it-py",
     "std[shell]",
     "pydantic>=2.13",
