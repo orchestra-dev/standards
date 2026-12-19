@@ -887,9 +887,11 @@ def test_parts_counts_a_part_with_explicit_checks_for_its_language(
     given = context(root)
     check = repository_check("parts", given)
     assert check.name == "parts"
-    assert isinstance(ran(check, given=given).status, Failed)
+    result = ran(check, given=given)
     lines = log(given, check="parts").splitlines()
-    assert len(lines) == 2, lines
+    indexed = FrozenList(entry.path for entry in ok(given.snapshot).index)
+    assert isinstance(result.status, Failed), (lines, indexed)
+    assert len(lines) == 2, (lines, indexed)
     web, summary = lines
     assert web.startswith("crates/web/index.ts: is typescript source that no")
     assert "fix: declare a part of that language" in web
@@ -911,7 +913,11 @@ def test_parts_passes_source_the_repository_excepts_and_flags_stale_entries(
     tracked(root)
     given = context(root)
     result = ran(repository_check("parts", given), given=given)
-    assert result == Verdict(status=Passed()), log(given, check="parts")
+    indexed = FrozenList(entry.path for entry in ok(given.snapshot).index)
+    assert result == Verdict(status=Passed()), (
+        log(given, check="parts"),
+        indexed,
+    )
     assert log(given, check="parts") == PASSED
     write(
         root,
