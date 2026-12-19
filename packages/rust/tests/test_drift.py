@@ -30,8 +30,8 @@ disallowed-types = [{ path = "core::cell::Cell", reason = "x" }, { path = "a::B"
 disallowed-methods = [{ path = "a::f" }]
 """
 RUST_STANDARDS: Final = FrozenOrderedDict.of({
-    "packages/rust/config/Cargo.fragment.toml": STANDARD_CARGO,
-    "packages/rust/config/clippy.toml": STANDARD_CLIPPY,
+    "config/Cargo.fragment.toml": STANDARD_CARGO,
+    "config/clippy.toml": STANDARD_CLIPPY,
 })
 
 
@@ -213,7 +213,7 @@ def test_a_proptest_cases_flag_is_malformed_drift_input() -> None:
 
 def test_rust_lint_missing_from_the_project() -> None:
     standards = RUST_STANDARDS | FrozenOrderedDict.of({
-        "packages/rust/config/Cargo.fragment.toml": '[lints.rust]\nunsafe_code = "warn"\n',
+        "config/Cargo.fragment.toml": '[lints.rust]\nunsafe_code = "warn"\n',
     })
     project = FrozenOrderedDict.of({
         "Cargo.toml": '[lints.rust]\nother = "deny"\nwild = "warn"\n',
@@ -257,7 +257,7 @@ missing_errors_doc = "allow"
 missing_panics_doc = "allow"
 """
 DOC_LINT_STANDARDS: Final = RUST_STANDARDS | FrozenOrderedDict.of({
-    "packages/rust/config/Cargo.fragment.toml": DOC_LINTS_ALLOWED,
+    "config/Cargo.fragment.toml": DOC_LINTS_ALLOWED,
 })
 
 
@@ -337,7 +337,7 @@ def test_a_rust_project_without_the_standard_s_files_has_no_drift() -> None:
 
 def test_a_clippy_toml_lacking_a_standard_macro_is_drift() -> None:
     standards = RUST_STANDARDS | FrozenOrderedDict.of({
-        "packages/rust/config/clippy.toml": 'disallowed-macros = [{ path = "std::dbg" }]\n',
+        "config/clippy.toml": 'disallowed-macros = [{ path = "std::dbg" }]\n',
     })
     project = FrozenOrderedDict.of({"clippy.toml": ""})
     assert ok(rust_drift(snapshot(project, standards))) == issues(

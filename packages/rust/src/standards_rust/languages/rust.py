@@ -1,5 +1,6 @@
 from dataclasses import replace
 from functools import partial
+from importlib import resources
 from os import fdopen
 from pathlib import Path, PurePosixPath
 from tempfile import mkdtemp, mkstemp
@@ -94,6 +95,7 @@ from standards_rust.rules import (
     cargo_commands,
     core_crates,
     determinism,
+    drift,
     evidence,
     layering,
     scip,
@@ -137,9 +139,6 @@ from standards_rust.rules.config import (
     nextest_config,
 )
 from standards_rust.rules.drift import (
-    CARGO_FRAGMENT,
-    CLIPPY_STANDARD,
-    CONFIG,
     RUST,
     rust_drift,
     rust_sources,
@@ -175,8 +174,13 @@ lazy from standards_rust.rules.cargo import (
 )
 lazy from standards_rust.rules.layering import Layers
 
+HOME: Final = Path(str(resources.files("standards_rust")))
+CONFIG: Final = HOME / drift.CONFIG
+CARGO_FRAGMENT: Final = (HOME / drift.CARGO_FRAGMENT).as_posix()
+CLIPPY_STANDARD: Final = (HOME / drift.CLIPPY_STANDARD).as_posix()
+
 STANDARD_POLICY: Final = Standard(
-    configuration=RUST,
+    configuration=replace(RUST, home=HOME.as_posix()),
     drift=rust_drift,
     wanted=rust_wanted,
     readers=Readers(
@@ -336,7 +340,7 @@ def rustfmt(context: Context, *, flags: Iterable[str] = ()) -> Command:
         else (
             "--",
             "--config-path",
-            (context.standards / CONFIG / "rustfmt.toml").as_posix(),
+            (CONFIG / "rustfmt.toml").as_posix(),
         )
     )
     return Command(
@@ -352,7 +356,7 @@ def standard_unless(
 ) -> FrozenList[str]:
     if existing(context, names=names):
         return FrozenList()
-    return FrozenList(((context.standards / CONFIG / name).as_posix(),))
+    return FrozenList(((CONFIG / name).as_posix(),))
 
 
 def lint_standards(context: Context) -> Iterator[str]:
@@ -1032,7 +1036,7 @@ def mutation_options(context: Context) -> Steps[FrozenList[str], Malformed]:
         return FrozenList()
     source = yield from readable(project, path=MANIFEST)
     return cargo_commands.mutation_options(
-        (context.standards / CONFIG / "mutants.toml").as_posix(),
+        (CONFIG / "mutants.toml").as_posix(),
         manifest=source,
     )
 
@@ -1311,7 +1315,7 @@ def core_scan(
         case metadata:
             libraries = core_crates.libraries(metadata.value)
             return Scan(
-                config=(context.standards / RULES_CORE_CONFIG).as_posix(),
+                config=RULES_CORE_CONFIG,
                 files=FrozenList(
                     core_crates.core_files(libraries, files=files)
                 ),
@@ -1327,7 +1331,7 @@ def rule_scans(context: Context) -> FrozenList[Scan] | Verdict:
         case core:
             return FrozenList((
                 Scan(
-                    config=(context.standards / RULES_CONFIG).as_posix(),
+                    config=RULES_CONFIG,
                     files=FrozenList(map(PurePosixPath, files)),
                     item_matching=ItemMatching.NAMED,
                 ),
@@ -1530,9 +1534,9 @@ GUIDED: Final = FrozenOrderedDict.of({
 })
 
 
-def taught(standards: str) -> Teaching:
+def taught(_standards: str) -> Teaching:
     found = profiles.teaching(
-        standards,
+        HOME.as_posix(),
         configs=(RULES_CONFIG,),
         core_configs=(RULES_CORE_CONFIG,),
         fragment=CARGO_FRAGMENT,

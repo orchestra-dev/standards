@@ -1,6 +1,7 @@
 import re
 from dataclasses import replace
 from functools import partial
+from importlib.resources import files
 from pathlib import Path
 from typing import Final, TypedDict, assert_never
 lazy from collections.abc import Iterable, Iterator
@@ -21,8 +22,10 @@ EXACT: Final = re.compile(r"\d+\.\d+\.\d+[A-Za-z0-9.+-]*")
 PYTHON_VERSION: Final = ".python-version"
 PYPROJECT: Final = "pyproject.toml"
 PYTHON_LOCK: Final = "uv.lock"
-NPM_MANIFEST: Final = "packages/typescript/config/tools/package.json"
-NPM_LOCK: Final = "packages/typescript/config/tools/package-lock.json"
+NPM_MANIFEST: Final = (
+    "packages/typescript/src/standards_typescript/config/tools/package.json"
+)
+NPM_LOCK: Final = "packages/typescript/src/standards_typescript/config/tools/package-lock.json"
 STANDALONE: Final = "checks.toml"
 PIN_FILES: Final = (
     PYTHON_VERSION,
@@ -265,7 +268,7 @@ def read_pins(home: Path) -> Result[Pins, Malformed]:
         case Err(error):
             return Err(
                 Malformed(
-                    message=f"{error}; fix: restore the tool pin source in the Standards checkout",
+                    message=f"{error}; fix: restore the missing Standards tool pin source",
                 )
             )
         case _:
@@ -286,12 +289,17 @@ RUNTIME: Final = FrozenList((
 ))
 
 
+def packaged_pins() -> Path:
+    return Path(str(files("checks") / "pins"))
+
+
 def standards() -> Path:
-    return next(
-        folder
-        for folder in Path(__file__).resolve().parents
-        if (folder / PYTHON_VERSION).is_file()
-    )
+    module = Path(str(files("checks"))).resolve()
+    match module.parts[-3:]:
+        case ["checks", "src", "checks"]:
+            return module.parents[2]
+        case _:
+            return packaged_pins()
 
 
 def probed(shell: Shell, *, argv: Iterable[str]) -> Finished:

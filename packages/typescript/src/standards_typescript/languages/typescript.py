@@ -2,6 +2,7 @@ from dataclasses import asdict, replace
 from fnmatch import fnmatchcase
 from functools import partial
 from hashlib import sha256
+from importlib import resources
 from json import dumps
 from operator import contains
 from pathlib import Path, PurePath, PurePosixPath
@@ -299,8 +300,10 @@ DECODERS: Final[Decoders] = schemas.DECODERS | FrozenOrderedDict((
     schemas.declared(STRYKER_FIELDS, decode=payloads.decode_stryker),
     schemas.declared(TSCONFIG, decode=payloads.decode_tsconfig),
 ))
+HOME: Final = Path(str(resources.files("standards_typescript")))
+
 STANDARD_POLICY: Final = Standard(
-    configuration=TYPESCRIPT,
+    configuration=replace(TYPESCRIPT, home=HOME.as_posix()),
     drift=typescript_drift,
     wanted=typescript_wanted,
     readers=Readers(
@@ -689,8 +692,9 @@ def decoded_knip(text: str) -> Result[FrozenList[KnipRow], Malformed]:
     )
 
 
-def unlocked(standards: str, *, pins: Pins) -> str | None:
-    lock = Path(standards) / TOOLS / LOCK
+def unlocked(_standards: str, *, pins: Pins) -> str | None:
+    folder = HOME / TOOLS
+    lock = folder / LOCK
     match result := catching(OSError)(lock.read_text)(encoding="utf-8"):
         case Err(error):
             return f"{lock}: {error}"
@@ -702,14 +706,14 @@ def unlocked(standards: str, *, pins: Pins) -> str | None:
         case _:
             mismatch = lock_mismatch(lock_of(decoded.value), pins=pins)
     fix = (
-        f"set the version in {TOOLS}/{MANIFEST} and run npm install"
-        f" --package-lock-only --prefix {TOOLS}"
+        f"set the version in {folder / MANIFEST} and run npm install"
+        f" --package-lock-only --prefix {folder}"
     )
     return mismatch and f"{lock} {mismatch}; fix: {fix}"
 
 
 def tools_folder(context: Context) -> Path:
-    lock: Path = context.standards / TOOLS / LOCK
+    lock: Path = HOME / TOOLS / LOCK
     digest = sha256(lock.read_bytes()).hexdigest()[:16]
     return cache_root(context.environment) / "typescript-tools" / digest
 
@@ -742,7 +746,7 @@ def installed_tools(context: Context, *, log: Path) -> Path | Verdict:
         return NO_NPM
     folder.parent.mkdir(parents=True, exist_ok=True)
     fresh = Path(mkdtemp(prefix=f"{folder.name}.", dir=folder.parent))
-    source = context.standards / TOOLS
+    source = HOME / TOOLS
     try:
         carried(source, target=fresh, name=MANIFEST)
         carried(source, target=fresh, name=LOCK)
@@ -762,8 +766,8 @@ def installed_tools(context: Context, *, log: Path) -> Path | Verdict:
     return folder
 
 
-def standard_folder(context: Context) -> Path:
-    return context.standards / STANDARD
+def standard_folder(_context: Context) -> Path:
+    return HOME / STANDARD
 
 
 def own(context: Context) -> bool:
@@ -1333,7 +1337,7 @@ def script_paths(context: Context) -> Iterator[PurePosixPath]:
 
 
 def tsx_config(context: Context) -> str:
-    source: Path = context.standards / RULES_FOLDER
+    source: Path = HOME / RULES_FOLDER
     folder: Path = context.logs / "rules-tsx"
     rules = folder / "rules"
     rules.mkdir(parents=True, exist_ok=True)
@@ -1349,7 +1353,7 @@ def rule_scans(context: Context) -> FrozenList[Scan]:
     scripts = FrozenList(script_paths(context))
     return FrozenList((
         Scan(
-            config=(context.standards / RULES_FOLDER / SGCONFIG).as_posix(),
+            config=(HOME / RULES_FOLDER / SGCONFIG).as_posix(),
             files=scripts,
             item_matching=ItemMatching.NAMED,
         ),
@@ -1441,7 +1445,7 @@ def tsgolint_launcher(context: Context) -> str | Verdict:
         status=Skipped(
             reason=Reason(
                 text=f"{TSGOLINT} not installed",
-                fix=f"reinstall checks with uv sync --all-packages --project {(context.standards / 'checks').as_posix()}",
+                fix="reinstall standards-typescript in the environment that runs checks",
             ),
         ),
     )
@@ -2600,7 +2604,7 @@ OWN_CONFIGS: Final = FrozenOrderedDict.of({
 
 
 def shipped(check: Check, *, context: Context) -> Check:
-    standard = context.standards / STANDARD
+    standard = standard_folder(context)
     return replace(
         check,
         shipped=FrozenList((
@@ -2652,11 +2656,9 @@ def tool_checks(context: Context) -> FrozenList[Check]:
     ))
 
 
-def taught(standards: str) -> Teaching:
+def taught(_standards: str) -> Teaching:
     return Teaching(
-        configs=FrozenList((
-            (Path(standards) / RULES_FOLDER / SGCONFIG).as_posix(),
-        )),
+        configs=FrozenList(((HOME / RULES_FOLDER / SGCONFIG).as_posix(),)),
         guided=FrozenOrderedDict.of({
             **layering.GUIDANCE,
             **knip.GUIDANCE,

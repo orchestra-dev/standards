@@ -18,7 +18,7 @@ pub fn sketch() {
 }
 """
 CLASHES_WITH: Final = (
-    "packages/rust/config/rules/rules/array-type.yml; fix: give the project"
+    "packages/rust/src/standards_rust/config/rules/rules/array-type.yml; fix: give the project"
     " rule its own id"
 )
 

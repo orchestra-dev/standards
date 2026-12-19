@@ -9,7 +9,7 @@ from std.collections import FrozenList, FrozenOrderedSet
 from tree_sitter import Language
 lazy from std.collections import OrderedSequence, OrderedSet
 
-RULES: Final = STANDARDS / "packages/rust/config/rules/rules"
+RULES: Final = STANDARDS / "packages/rust/src/standards_rust/config/rules/rules"
 BARE: Final = FrozenOrderedSet(("kind",))
 UNION: Final = FrozenOrderedSet(("any",))
 

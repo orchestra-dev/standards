@@ -21,6 +21,9 @@ typescript = "standards_typescript.languages.typescript:LANGUAGE"
 requires = ["uv_build>=0.13,<0.14"]
 build-backend = "uv_build"
 
+[tool.uv.build-backend]
+source-exclude = ["**/node_modules", "**/.stryker-tmp", "**/reports"]
+
 [dependency-groups]
 dev = [
     "ruff", "basedpyright", "vulture", "import-linter",

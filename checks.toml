@@ -22,7 +22,7 @@ path = "packages/typescript"
 
 [[part]]
 language = "typescript"
-path = "packages/typescript/config"
+path = "packages/typescript/src/standards_typescript/config"
 
 [[part]]
 language = "python"
@@ -45,7 +45,6 @@ paths = [
     "packages/rust/pyproject.toml",
     "packages/testkit/pyproject.toml",
     "packages/testkit/src",
-    "packages/typescript/config",
     "packages/typescript/pyproject.toml",
     "packages/typescript/src",
     "packages/typescript/tests/test_typescript_fixtures.py",
@@ -68,7 +67,8 @@ paths = [
     "packages/testkit/pyproject.toml",
     "packages/testkit/src",
     "packages/typescript/pyproject.toml",
-    "packages/typescript/src",
+    "packages/typescript/src/standards_typescript/languages",
+    "packages/typescript/src/standards_typescript/rules",
     "pyproject.toml",
     "uv.lock",
 ]
@@ -78,6 +78,9 @@ path = "checks/tests/test_workflow_fixtures.py"
 
 [[e2e]]
 path = "packages/typescript/tests/test_typescript_fixtures.py"
+
+[[e2e]]
+path = "checks/tests/test_installed_wheels.py"
 
 [tools]
 RUST = { version = "nightly-2026-11-25", install = "rustup toolchain install {} --component clippy,rustfmt,rust-analyzer --target wasm32v1-none" }
