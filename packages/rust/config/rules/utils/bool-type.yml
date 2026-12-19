@@ -1,0 +1,29 @@
+id: bool-data-type
+language: rust
+rule:
+  any:
+    - kind: primitive_type
+      regex: ^bool$
+    - kind: scoped_type_identifier
+      all:
+        - has: { field: name, regex: '^(r#)?bool$' }
+        - has:
+            field: path
+            kind: scoped_identifier
+            all:
+              - has: { field: name, regex: ^primitive$ }
+              - has:
+                  field: path
+                  regex: '^(?:::)?\s*(std|core)$'
+  not:
+    inside:
+      field: return_type
+      any:
+        - kind: function_item
+        - kind: function_signature_item
+        - kind: function_type
+        - kind: closure_expression
+      stopBy:
+        not:
+          kind: tuple_type
+          not: { has: { regex: "^,$" } }

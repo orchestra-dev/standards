@@ -14,6 +14,7 @@ utils:
       has: { nthChild: 1, regex: ^serde$ }
 rule:
   kind: attribute_item
+  not: { matches: serde-bool-conversion }
   has:
     kind: attribute
     has:

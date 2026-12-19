@@ -1,10 +1,16 @@
 id: bool-literal
 valid:
   - "const CLOSED: bool = false;"
-  - "impl Flags { const ON: bool = true; }"
-  - "fn idle() -> Watch { Watch::new(watch::channel(CLOSED)) }"
-  - "fn open(path: &Path) -> Result<File, Lost> { OpenOptions::new().create(CREATE).open(path).map_err(Lost::Open) }"
+  - "impl Flags { const ON: core::primitive::bool = true; }"
+  - "const CLOSED: bool = (false);"
+  - "const SETTINGS: [bool; 2] = [true, false];"
+  - "static SETTINGS: core::primitive::bool = false;"
+  - "fn idle() -> Watch { Watch::new(watch::channel(WatchState::Closed)) }"
+  - "const fn holds_values() -> bool { RANGE.is_some() }"
 invalid:
+  - "const HAS_STATE: fn() -> bool = || false;"
+  - "const STATE: State = State::from_flag(true);"
+  - "impl Flags { const ON: State = State::from_flag(true); }"
   - "impl Flags { fn on(&self) -> Live { self.live(true) } }"
   - "fn off() -> Live { Live::from_flag(false) }"
   - "fn start() -> Session { Session { live: true } }"

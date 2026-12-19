@@ -7,6 +7,7 @@ from standards_testkit.catalogued import Case, Found, Recorded, fixture_files
 from std.collections import FrozenList, FrozenOrderedDict, OrderedMapping
 
 from tests.scip_index import document, occurrence, sized
+from tests.serde_samples import CANNON, CODEC, FIXTURE, OTHER, WIRE_ENUM
 
 type Json = FrozenOrderedDict[str, object]
 
@@ -21,7 +22,7 @@ SHOWN: Final = (
     "fn check(left: u8, right: u8) {\n    assert_ne!(left, right);\n}\n"
 )
 FLAG: Final = "fn on() -> bool {\n    true\n}\n"
-CONSTANT: Final = "const ON: bool = true;\n"
+CHOICE: Final = "const STATE: State = State::On;\n"
 UNCALLED: Final = "fn main() {}\n"
 CALLED: Final = "fn main() {\n    core::tally();\n}\n"
 TALLY: Final = "lib/tally()."
@@ -175,7 +176,7 @@ def scanned(rule: str) -> str:
             "language": "Rust",
             "ruleId": rule,
             "severity": "error",
-            "note": "name it as a `const` initializer",
+            "note": "name the states in an enum and use the case directly",
             "message": "`true` or `false` stands here as a bare flag",
             "labels": FrozenList(),
         }),
@@ -328,6 +329,37 @@ CASES: Final = FrozenList((
     ),
     case("assert-comparison", "exceptions", library(SHOWN), NO_OUTPUT),
     case(
+        "serde-bool-codec",
+        "exceptions",
+        FrozenOrderedDict.of({FIXTURE: CODEC}),
+        NO_OUTPUT,
+        *(
+            Found(
+                rule="serde-bool-codec", path=PurePosixPath(FIXTURE), line=line
+            )
+            for line in (4, 8, 12, 16, 20, 24)
+        ),
+    ),
+    case(
+        "serde-bool-codec",
+        "exceptions",
+        FrozenOrderedDict.of({FIXTURE: OTHER}),
+        NO_OUTPUT,
+    ),
+    case(
+        "serde-wire-enum",
+        "exceptions",
+        FrozenOrderedDict.of({FIXTURE: CANNON}),
+        NO_OUTPUT,
+        Found(rule="serde-wire-enum", path=PurePosixPath(FIXTURE), line=9),
+    ),
+    case(
+        "serde-wire-enum",
+        "exceptions",
+        FrozenOrderedDict.of({FIXTURE: WIRE_ENUM}),
+        NO_OUTPUT,
+    ),
+    case(
         PROFILE_OVERRIDE,
         "exceptions",
         FrozenOrderedDict.of({
@@ -436,7 +468,7 @@ CASES: Final = FrozenList((
     case(
         "bool-literal",
         "rules",
-        library(CONSTANT),
+        library(CHOICE),
         FrozenOrderedDict.of({SCAN: ""}),
     ),
 ))
