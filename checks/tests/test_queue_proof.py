@@ -1,6 +1,7 @@
 from dataclasses import replace
 from enum import Enum, auto
 from functools import partial
+from os import environ
 from pathlib import Path
 from typing import Final
 lazy from collections.abc import Iterator
@@ -8,13 +9,13 @@ lazy from collections.abc import Iterator
 import pytest
 from standards_testkit.helpers import GIT, PINS, entry, pin_files
 from standards_testkit.runner import FakeLanguage, loadable
-from standards_testkit.shells import cache_at, committed, shell
+from standards_testkit.shells import cache_at, committed, faked, shell
 from standards_testkit.worktrees import write
 from std.collections import FrozenList, FrozenOrderedDict
 
 from checks.base.values import Reason, Skipped, Verdict
 from checks.cli import commanded
-from checks.plan.declaration import Check, Command
+from checks.plan.declaration import Check, Command, Finished, Invocation
 from checks.runtime.git import git
 from checks.runtime.installed_tools import PYTHON_TOOLS
 lazy from checks.runtime.shell import Shell
@@ -180,7 +181,7 @@ def test_queue_reuses_a_proof_without_test_inputs(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     fresh, _ = queued(tmp_path, parts=PART)
-    supplied = verify_at(fresh, scope="merge/17")
+    supplied = queue_event(verify_at(fresh, scope="merge/17"))
     assert "reused complete pass" in checked_both_ways(supplied, capsys=capsys)
 
 
@@ -259,3 +260,105 @@ def test_unproven_checks_cannot_publish_a_queue_proof(
     assert commanded(supplied, given=("verify", "--publish-proof")) == 1
     assert '"status":"unproven"' in capsys.readouterr().out
     assert not git_at(fresh, "ls-remote", "origin", PROOFS)
+
+
+def queue_event(shell_at: Shell) -> Shell:
+    return replace(
+        shell_at,
+        environment=shell_at.environment
+        | FrozenOrderedDict.of({"GITHUB_EVENT_NAME": "merge_group"}),
+    )
+
+
+def delta_fixture(project: Path, *, status: int) -> Shell:
+    supplied = verify_at(project, scope="")
+    calls = project.parent / "calls"
+
+    def invoke(invocation: Invocation) -> Finished:
+        match invocation.argv:
+            case [("quick" | "test") as name]:
+                assert "GH_TOKEN" not in invocation.env
+                with calls.open("a", encoding="utf-8") as log:
+                    _ = log.write(f"{name}\n")
+                changed = invocation.env.get("FIXTURE") == "changed"
+                if changed:
+                    assert "GITHUB_TOKEN" not in environ
+                return Finished(
+                    status=status if name == "test" and changed else 0
+                )
+            case _:
+                return supplied.tools.run(invocation)
+
+    checks = FrozenList(
+        Check(
+            name=name,
+            run=Command(argv=FrozenList((name,))),
+            checkers=FrozenList(),
+        )
+        for name in ("quick", "test")
+    )
+    return replace(
+        supplied,
+        tools=faked(invoke),
+        languages=FrozenOrderedDict.of({
+            "python": partial(loadable, FakeLanguage(declared=checks)),
+        }),
+    )
+
+
+@pytest.mark.parametrize("status", FrozenList((0, 1)))
+def test_queue_runs_only_the_units_with_changed_keys(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, status: int
+) -> None:
+    fresh, _ = queued(tmp_path, scenario=QueueCase.UNPROVEN)
+    _ = git_at(fresh, "push", "origin", f":{MAIN}", f":{PR}")
+    initial = delta_fixture(fresh, status=status)
+    assert commanded(initial, given=("run",)) == 0
+    calls = tmp_path / "calls"
+    assert calls.read_text(encoding="utf-8") == "quick\ntest\n"
+
+    before = git_at(fresh, "ls-remote", "origin")
+    changed = replace(
+        initial,
+        environment=initial.environment
+        | FrozenOrderedDict.of({"FIXTURE": "changed", "GH_TOKEN": "fixture"}),
+    )
+    assert commanded(changed, given=("verify", "--reuse-proof")) == 1
+    assert commanded(queue_event(changed), given=("verify",)) == 1
+    assert calls.read_text(encoding="utf-8") == "quick\ntest\n"
+
+    monkeypatch.setenv("GITHUB_TOKEN", "fixture")
+    assert (
+        commanded(queue_event(changed), given=("verify", "--reuse-proof"))
+        == status
+    )
+    assert calls.read_text(encoding="utf-8") == "quick\ntest\ntest\n"
+    assert git_at(fresh, "ls-remote", "origin") == before
+    if status == 0:
+        assert "refs/worktree/standards/queue-outcomes" in git_at(
+            fresh, "for-each-ref", "--format=%(refname)"
+        )
+    assert commanded(changed, given=("verify",)) == 1
+
+
+def test_queue_does_not_run_checks_when_outcome_fetch_fails(
+    tmp_path: Path,
+) -> None:
+    fresh, _ = queued(tmp_path, scenario=QueueCase.UNPROVEN)
+    _ = git_at(
+        fresh, "remote", "set-url", "origin", str(tmp_path / "missing.git")
+    )
+    supplied = queue_event(delta_fixture(fresh, status=0))
+    assert commanded(supplied, given=("verify", "--reuse-proof")) == 2
+    assert not (tmp_path / "calls").exists()
+
+
+def test_queue_does_not_run_checks_when_proof_lookup_fails(
+    tmp_path: Path,
+) -> None:
+    fresh, _ = queued(tmp_path)
+    _ = git_at(
+        fresh, "remote", "set-url", "origin", str(tmp_path / "missing.git")
+    )
+    supplied = queue_event(verify_at(fresh, scope="merge/17"))
+    assert commanded(supplied, given=("verify", "--reuse-proof")) == 2

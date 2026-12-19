@@ -91,6 +91,7 @@ lazy from librarian.core.selection import Selection
 lazy from librarian.core.symbols import Symbol, SymbolKind
 lazy from librarian.core.tree import FileTree, InvalidPath
 lazy from librarian.core.units import Reach, RuleEntry, Subject
+lazy from librarian.shell.infrastructure.notes import Outcomes
 
 from checks.base import values
 from checks.base.values import ScopeName
@@ -1359,13 +1360,18 @@ def observe(
     *,
     keys: Keys,
     commit: str,
+    local: Outcomes | None = None,
 ) -> Iterator[Key]:
     told = FrozenList(
         (key, Observed(outcome=outcome, commit=Commit(commit)))
         for each, outcome in outcomes.items()
         for key in each.keys.values()
     )
-    keys.observe_all(FrozenOrderedDict(told))
+    observations = FrozenOrderedDict(told)
+    if local is None:
+        keys.observe_all(observations)
+    else:
+        local.put(observations)
     return (key for key, _ in told)
 
 

@@ -1,19 +1,21 @@
 import os
 import sys
 from argparse import ArgumentParser
+from contextlib import contextmanager
 from dataclasses import replace
 from enum import Enum, auto
 from functools import partial
 from pathlib import Path
 from time import monotonic
 from typing import Final, Literal, final
-lazy from collections.abc import Callable, Iterable, Iterator
+lazy from collections.abc import Callable, Generator, Iterable, Iterator
 
 from librarian.shell.infrastructure.outcome_notes.plans import (
     OutcomePlan,
     attest_plan,
     plan_json,
 )
+from pygit2 import GitError
 from std.collections import (
     FrozenList,
     FrozenOrderedDict,
@@ -21,7 +23,7 @@ from std.collections import (
     OrderedMapping,
     OrderedSequence,
 )
-from std.result import Err, Ok, Steps, catching, collected, do, value
+from std.result import Err, Ok, Steps, catching, collected, do
 lazy from std.result import Result
 
 import checks.plan.parts
@@ -394,20 +396,28 @@ def every(shell: Shell, *, mode: Mode, given: OrderedSequence[str]) -> int:
     )
 
 
+type PartMode = Mode | Literal["queue"]
+
+
 def part_checked(
     shell: Shell,
     *,
-    mode: Mode,
+    mode: PartMode,
     stage: Stage,
     pins: Pins,
     part: Part,
 ) -> int:
-    selection = Selection(mode=mode, checks=part.checks or None, stage=stage)
+    selection = Selection(
+        mode="verify" if mode == "queue" else mode,
+        checks=part.checks or None,
+        stage=stage,
+        queue=mode == "queue",
+    )
     return checked(part, selection=selection, shell=shell, pins=pins)
 
 
 def tasks_of(
-    mode: Mode,
+    mode: PartMode,
     *,
     stage: Stage,
     pins: Pins,
@@ -416,14 +426,20 @@ def tasks_of(
     return (
         (
             str(part.path),
-            partial(part_checked, mode=mode, stage=stage, pins=pins, part=part),
+            partial(
+                part_checked,
+                mode=mode,
+                stage=stage,
+                pins=pins,
+                part=part,
+            ),
         )
         for part in parts
     )
 
 
 def stage_checked(
-    mode: Mode,
+    mode: PartMode,
     *,
     stage: Stage,
     parts: OrderedSequence[Part],
@@ -580,6 +596,7 @@ def proof_for(
     number: int,
     parts: OrderedSequence[Part],
     mode: ProofMode,
+    strict: bool = False,
 ) -> Proof | None:
     match read_pins(shell.home):
         case Err():
@@ -595,7 +612,9 @@ def proof_for(
         case returned:
             findings = returned.value
     inputs = FrozenList(item for item in findings if item is not None)
-    return queue_proof.proof_at(placed, number=number, inputs=inputs, mode=mode)
+    return queue_proof.proof_at(
+        placed, number=number, inputs=inputs, mode=mode, strict=strict
+    )
 
 
 def publish_verified(
@@ -652,20 +671,116 @@ def verify(shell: Shell, *, proof_mode: ProofMode | None) -> int:
             )
             return 2
         return publish_verified(shell, number=number, parts=parts)
-    if proof_mode is ProofMode.REUSE and (
-        candidate_number := queue_proof.pr_number(shell, mode=proof_mode)
-    ):
-        started = shell.clock()
-        proof = proof_for(
-            shell, number=candidate_number, parts=parts, mode=ProofMode.REUSE
-        )
-        if proof is not None and value(queue_proof.reused(proof) | Ok(None)):
+    if proof_mode is ProofMode.REUSE:
+        return verify_with_proof(shell, parts=parts)
+    return ratcheted_checks(shell, mode="verify", parts=parts)
+
+
+def verify_with_proof(shell: Shell, *, parts: OrderedSequence[Part]) -> int:
+    queued = shell.environment.get("GITHUB_EVENT_NAME") == "merge_group"
+    match queue_reused(shell, parts=parts, strict=queued):
+        case Err():
+            _ = shell.tell("checks verify: could not read the queue proof\n")
+            return 2
+        case Ok(value=True):
+            return ratchet(shell)
+        case _ if queued:
+            return queue_verified(shell, parts=parts)
+        case _:
+            return ratcheted_checks(shell, mode="verify", parts=parts)
+
+
+@catching(GitError, KeyError, OSError, ValueError)
+def queue_reused(
+    shell: Shell, *, parts: OrderedSequence[Part], strict: bool
+) -> bool:
+    number = queue_proof.pr_number(shell, mode=ProofMode.REUSE)
+    if number is None:
+        return False
+    started = shell.clock()
+    proof = proof_for(
+        shell, number=number, parts=parts, mode=ProofMode.REUSE, strict=strict
+    )
+    if proof is None:
+        return False
+    match queue_proof.reused(proof):
+        case Ok(value=True):
             elapsed = shell.clock() - started
             _ = shell.write(
                 f"checks verify: reused complete pass without per-unit planning ({elapsed:.2f}s)\n"
             )
-            return ratchet(shell)
-    return ratcheted_checks(shell, mode="verify", parts=parts)
+            return True
+        case Err(error) if strict:
+            raise error
+        case _:
+            return False
+
+
+QUEUE_TOKENS: Final = FrozenOrderedSet(("GH_TOKEN", "GITHUB_TOKEN"))
+
+
+@contextmanager
+def without_queue_tokens() -> Generator[None]:
+    tokens = FrozenOrderedDict(
+        (name, token)
+        for name in QUEUE_TOKENS
+        if (token := os.environ.pop(name, None)) is not None
+    )
+    try:
+        yield
+    finally:
+        os.environ.update(tokens.items())
+
+
+def queue_verified(shell: Shell, *, parts: OrderedSequence[Part]) -> int:
+    pins = pinned("verify", shell=shell)
+    if pins is None:
+        return 2
+    environment = FrozenOrderedDict(
+        (name, value)
+        for name, value in shell.environment.items()
+        if name not in QUEUE_TOKENS
+    )
+    placed = replace(shell, environment=environment | selected(pins))
+    remote = Remote(
+        folder=shell.folder,
+        mode="verify",
+        environment=shell.environment,
+        tools=shell.tools,
+        tell=shell.tell,
+    )
+    with without_queue_tokens():
+        status = synced(
+            remote,
+            launch=partial(
+                queue_concluded, shell=placed, pins=pins, parts=parts
+            ),
+        )
+    return max(status, ratchet(placed))
+
+
+def queue_concluded(
+    *,
+    shell: Shell,
+    pins: Pins,
+    parts: OrderedSequence[Part],
+    unfetched: Failure | None,
+) -> int:
+    if unfetched is not None:
+        return 2
+    warmed(
+        shell.folder,
+        prepare=Warmup.REACHABILITY
+        if sum(1 for part in parts if part.path.parts) > ALONE
+        else Warmup.INDEX,
+    )
+    statuses = stage_checked(
+        "queue", stage="all", parts=parts, shell=shell, pins=pins
+    )
+    status = max(statuses.values(), default=0)
+    if status:
+        _ = shell.tell("checks verify: merge queue checks failed\n")
+    return status
 
 
 def skills_context(shell: Shell, *, pins: Pins) -> Context:
