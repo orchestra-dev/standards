@@ -1,33 +1,37 @@
-from pathlib import Path
+from contextlib import nullcontext
+from dataclasses import replace
+from functools import partial
+from pathlib import Path, PurePosixPath
 from sys import executable
 
 import pygit2
 from checks.base.mutation import Candidate
-from checks.base.values import ScopeName
+from checks.base.values import Passed, Reason, ScopeName
 from checks.runtime.git import git
 from checks.runtime.process import SUBPROCESSES
+from librarian.core.hermetic import Scratch, TreeRun, tree_run
+from librarian.shell.infrastructure.trees import TrackedTree
 from standards_testkit.helpers import GIT
 from standards_testkit.runner import write
 from standards_testkit.shells import context
 from std.collections import FrozenOrderedDict, FrozenOrderedSet
 
-from standards_python.languages.mutmut_recording import (
-    recorded_coverage,
-    recording_run,
-)
-from standards_python.languages.python import RECORDER
+from standards_python.languages import python
+from standards_python.languages.mutmut_recording import recorded_coverage
 
 
-def test_the_test_recorder_attests_hits_and_collection_for_its_snapshot(
-    tmp_path: Path,
-) -> None:
-    project = tmp_path / "project"
-    _ = pygit2.init_repository(str(project))
-    write(project / ".gitignore", text="__pycache__/\n")
+def recording_project(project: Path) -> pygit2.Repository:
+    repository = pygit2.init_repository(str(project))
+    write(project / ".gitignore", text="__pycache__/\nignored-only\n")
+    write(
+        project / "pyproject.toml", text='[tool.pytest]\npythonpath = ["."]\n'
+    )
     write(project / "demo.py", text="def value():\n    return 42\n")
     write(
         project / "tests/conftest.py",
         text="""\
+from pathlib import Path
+
 import pytest
 from hypothesis import settings
 
@@ -36,11 +40,18 @@ settings.register_profile("full", max_examples=3, derandomize=False, deadline=No
 @pytest.fixture
 def project_value():
     return 42
+
+
+def pytest_collection_modifyitems():
+    assert not Path("checkout-only").exists()
+    assert not Path("ignored-only").exists()
 """,
     )
     write(
         project / "tests/test_demo.py",
         text="""\
+from pathlib import Path
+
 import pytest
 from hypothesis import settings
 
@@ -54,6 +65,8 @@ def test_value(n):
 
 def test_other(project_value):
     assert project_value == 42
+    assert not Path("checkout-only").exists()
+    assert not Path("ignored-only").exists()
     assert settings.default.max_examples == 1000
     assert settings.default.derandomize
     assert settings.default.database is None
@@ -66,27 +79,52 @@ def test_other(project_value):
         git(GIT, "commit", "-qm", "demo", directory=str(project)).returncode
         == 0
     )
+    (project / "checkout-only").touch()
+    (project / "ignored-only").touch()
+    return repository
+
+
+def tracked_lease(repository: pygit2.Repository, *, temp: Path) -> TreeRun:
+    scratch = Scratch.within(PurePosixPath(temp))
+    for folder in scratch.folders():
+        Path(folder).mkdir(parents=True)
+    tracked = TrackedTree.of(repository).synced()
+    return tree_run(
+        PurePosixPath(tracked.root),
+        venv=PurePosixPath(Path(executable).parent.parent),
+        scratch=scratch,
+        plugins=None,
+    )
+
+
+def test_the_test_recorder_attests_hits_and_collection_for_its_snapshot(
+    tmp_path: Path,
+) -> None:
+    project = tmp_path / "project"
+    repository = recording_project(project)
+    lease = tracked_lease(repository, temp=tmp_path / "scratch")
     environment = FrozenOrderedDict.of({
         "XDG_CACHE_HOME": str(tmp_path / "cache")
     })
-    begun = context(project, environment=environment, tools=SUBPROCESSES)
-    assert (
-        recording_run(
-            begun,
-            prefix=(executable, "-m", "pytest", "-q"),
-            arguments=(
-                "-p",
-                RECORDER,
-                "-p",
-                "no:cacheprovider",
-                "-p",
-                "standards_hypothesis_runner",
-                "--standards-hypothesis-profile=full",
-            ),
-            log=tmp_path / "test.log",
-        )
-        == 0
+    logs = tmp_path / "logs"
+    logs.mkdir()
+    begun = replace(
+        context(
+            project, environment=environment, tools=SUBPROCESSES, logs=logs
+        ),
+        open_tree=partial(nullcontext, lease),
     )
+    selected = (
+        "tests/nested/test_nested.py::test_nested",
+        "tests/test_demo.py::test_other",
+        "tests/test_demo.py::test_value",
+    )
+    missing = "tests/test_demo.py::missing"
+    verdict = python.tested(begun, selected=(*selected, missing))
+    assert verdict.status == Passed()
+    assert verdict.unrun == FrozenOrderedDict((
+        (missing, Reason(text=f"pytest collects no test {missing}")),
+    ))
     candidates = (
         Candidate(
             key="value_1",

@@ -1,3 +1,4 @@
+from contextlib import nullcontext
 from dataclasses import field, replace
 from enum import Enum, auto
 from functools import partial
@@ -30,6 +31,7 @@ from checks.plan.verdicts import NOT_STARTED
 from checks.runtime.git import worktree
 from checks.runtime.package import languages
 from checks.runtime.process import SUBPROCESSES
+from librarian.core.hermetic import EnvironmentFailed, TreeRun
 from standards_testkit import shells, verdicts
 from standards_testkit.helpers import PINS, STANDARDS, decode_json, entry, ok
 from standards_testkit.shells import Faked, committed, context, log
@@ -48,6 +50,8 @@ lazy from checks.plan.declaration import Check
 lazy from std.collections import OrderedMapping
 
 from standards_python.languages import units
+from standards_python.languages.hermetic import failed_start
+from standards_python.languages.mutation_fates import MUTATION_WORKSPACE
 from standards_python.languages.python import (
     HOME,
     LANGUAGE,
@@ -171,7 +175,13 @@ class Fake:
             return self.uvx(given)
         if "--collect-only" in given:
             return Finished(status=0, stdout=self.listed.encode())
-        return self.uv(Path(invocation.cwd), given)
+        artifacts = invocation.env.get(MUTATION_WORKSPACE)
+        cwd = (
+            Path(artifacts).parent
+            if artifacts is not None
+            else Path(invocation.cwd)
+        )
+        return self.uv(cwd, given)
 
     def uvx(self, given: str) -> Finished:
         match given:
@@ -198,7 +208,7 @@ class Fake:
                 return Finished(status=self.fork_status)
             case _ if "mutmut_runner.py" in given:
                 return self.mutated(cwd)
-            case _ if RECORDER in given:
+            case _ if "find_spec(" in given:
                 return Finished(status=self.recorder_status)
             case _ if given.startswith("workspace"):
                 return Finished(status=0, stdout=self.workspace.encode())
@@ -231,7 +241,24 @@ def root(tmp_path: Path) -> Path:
 
 
 def faked(project: Path, fake: Fake) -> Context:
-    return context(project, tools=shells.faked(partial(fake.run, project)))
+    return with_tree(
+        context(project, tools=shells.faked(partial(fake.run, project)))
+    )
+
+
+def with_tree(given: Context) -> Context:
+    tree = TreeRun(
+        root=PurePosixPath(given.project),
+        command=FrozenList((
+            "tree-python",
+            "-m",
+            "pytest",
+            "-p",
+            "no:cacheprovider",
+        )),
+        environment=given.environment,
+    )
+    return replace(given, open_tree=partial(nullcontext, tree))
 
 
 def calls(project: Path, program: str = "uvx") -> OrderedSequence[str]:
@@ -1400,12 +1427,12 @@ def test_unused_counts_the_uses_of_the_packages_around_the_project(
 
 
 RELEASE_COMMAND: Final = (
-    "run --frozen -q python -m pytest -q -p standards_hypothesis_runner"
+    "-m pytest -p no:cacheprovider -q -p standards_hypothesis_runner"
 )
 
 
 PROBE: Final = (
-    "run --frozen -q python -c import importlib.util, sys;"
+    "-c import importlib.util, sys;"
     f" sys.exit(importlib.util.find_spec({RECORDER!r}) is None)"
 )
 
@@ -1418,10 +1445,10 @@ def test_test_reports_the_failures_of_the_junit_report(root: Path) -> None:
     given = faked(root, fake)
     assert ran(given, "test") == FAILED
     report = (given.logs / "test.xml").as_posix()
-    assert calls(root, "uv") == (
+    assert calls(root, "tree-python") == (
         PROBE,
         (
-            f"{RELEASE_COMMAND} -m "
+            f"{RELEASE_COMMAND} --rootdir={root} -m "
             f" --standards-hypothesis-profile=full --junitxml={report} -o junit_family=xunit1"
         ),
     )
@@ -1437,13 +1464,15 @@ def test_test_puts_pytest_s_base_folder_in_the_run_s_temp_folder(
     )
     temp = root.parent / "temp"
     temp.mkdir()
-    given = context(
-        root,
-        tools=shells.faked(partial(Fake().run, root)),
-        environment=FrozenOrderedDict.of({"TMPDIR": str(temp)}),
+    given = with_tree(
+        context(
+            root,
+            tools=shells.faked(partial(Fake().run, root)),
+            environment=FrozenOrderedDict.of({"TMPDIR": str(temp)}),
+        )
     )
     assert ran(given, "test") == Verdict(status=Passed())
-    _, tested = calls(root, "uv")
+    _, tested = calls(root, "tree-python")
     (made,) = temp.iterdir()
     assert made.name.startswith("test.")
     assert f" --basetemp={made} --junitxml=" in tested
@@ -1462,7 +1491,40 @@ def test_test_fails_when_the_junit_report_cannot_be_read(root: Path) -> None:
     assert "test: Invalid XML" in log(given, check="test")
     unreported = faked(root, replace(fake, report=None))
     assert ran(unreported, "test") == Verdict(status=Failed())
-    assert ran(faked(root, Fake(missing=MISSING)), "test") == NO_UV
+    missing = faked(root, Fake(missing=FrozenList(("tree-python",))))
+    assert ran(missing, "test") == failed_start()
+
+
+def test_test_refuses_to_run_without_a_librarian_tree(root: Path) -> None:
+    write(
+        root, files=FrozenOrderedDict.of({"tests/test_a.py": "", "uv.lock": ""})
+    )
+    given = replace(faked(root, Fake()), open_tree=None)
+    verdict = ran(given, "test")
+    assert verdict == Verdict(
+        status=Failed(
+            reason=Reason(text="librarian's test tree requires a Git checkout")
+        )
+    )
+    assert calls(root, "tree-python") == ()
+
+
+def test_test_reports_librarian_s_environment_failure(root: Path) -> None:
+    write(
+        root, files=FrozenOrderedDict.of({"tests/test_a.py": "", "uv.lock": ""})
+    )
+    failure = EnvironmentFailed(command=FrozenList(("uv", "sync", "--frozen")))
+    given = replace(
+        faked(root, Fake()), open_tree=partial(nullcontext, failure)
+    )
+    assert ran(given, "test") == Verdict(
+        status=Failed(
+            reason=Reason(
+                text="could not prepare librarian's test tree with `uv sync --frozen`"
+            ),
+        ),
+    )
+    assert calls(root, "tree-python") == ()
 
 
 def test_test_runs_the_selected_files_recorded_under_the_full_profile(
@@ -1481,12 +1543,12 @@ def test_test_runs_the_selected_files_recorded_under_the_full_profile(
     given = faked(root, Fake(recorder_status=0))
     selected = ("tests/test_a.py", "tests/test_b.py")
     assert ran(given, "test", selected=selected) == Verdict(status=Passed())
-    _, tested = calls(root, "uv")
+    _, tested = calls(root, "tree-python")
     junit = (given.logs / "test.xml").as_posix()
     assert tested == (
-        f"{RELEASE_COMMAND} "
+        f"{RELEASE_COMMAND} --rootdir={root} "
         "-p standards_python.languages.pytest_recording "
-        f"-p {RECORDER} -m "
+        "-m "
         " --standards-hypothesis-profile=full tests/test_a.py tests/test_b.py"
         f" --junitxml={junit} -o junit_family=xunit1"
     )
@@ -1515,7 +1577,7 @@ def test_test_reruns_what_pytest_collects_and_names_each_test_it_cannot(
             for test in lost
         ),
     )
-    made = calls(root, "uv")
+    made = calls(root, "tree-python")
     first, rerun = (call for call in made if "--junitxml=" in call)
     (collect,) = (call for call in made if "--collect-only" in call)
     assert (
@@ -1524,7 +1586,7 @@ def test_test_reruns_what_pytest_collects_and_names_each_test_it_cannot(
     )
     assert (
         collect
-        == f"{RELEASE_COMMAND} -m  --standards-hypothesis-profile=full --collect-only tests/test_a.py"
+        == f"{RELEASE_COMMAND} --rootdir={root} -m  --standards-hypothesis-profile=full --collect-only tests/test_a.py"
     )
     assert (
         f" -m  --standards-hypothesis-profile=full {' '.join(kept)} --junitxml="
@@ -1584,8 +1646,9 @@ def test_mutation_reports_an_unreadable_generation_marker(root: Path) -> None:
             "mutants/checks-run": "",
         }),
     )
-    _ = (root / "mutants/checks-run").write_bytes(b"# \xff\n")
     given = faked(root, Fake())
+    (given.logs / "mutants").mkdir()
+    _ = (given.logs / "mutants/checks-run").write_bytes(b"# \xff\n")
     result = mutation_ran(
         given, definition(PurePosixPath("src/app/core.py"), "f")
     )
@@ -1625,9 +1688,9 @@ def test_mutation_runs_only_the_mutants_of_the_functions_it_is_given(
             kept.scope: FrozenList(),
         }),
     )
-    assert not (root / "mutants/old").exists()
-    probe, run = calls(root, "uv")
-    assert probe == "run --frozen -q python -c import os; os.fork"
+    assert (root / "mutants/old").exists()
+    probe, run = calls(root, "tree-python")
+    assert probe == "-c import os; os.fork"
     assert run.endswith(
         "mutmut_runner.py -- --max-children 1 app.core.x_f__mutmut_* app.core.xǁBoxǁput__mutmut_*"
     )
@@ -1654,7 +1717,7 @@ def test_mutation_without_mutable_functions_runs_nothing(root: Path) -> None:
         status=Passed(),
     )
     assert mutation_ran(given) == Verdict(status=Passed())
-    assert calls(root, "uv") == ()
+    assert calls(root, "tree-python") == ()
 
 
 def test_mutation_units_are_the_functions_outside_the_shell(root: Path) -> None:
@@ -1711,7 +1774,7 @@ def test_mutation_leaves_the_shell_unmutated(root: Path) -> None:
         definition(PurePosixPath("src/app/core/model.py"), "f"),
     )
     assert isinstance(verdict.status, Passed)
-    _, run = calls(root, "uv")
+    _, run = calls(root, "tree-python")
     assert "mutmut_runner.py " in run
     selected = (
         "src/app/__main__.py src/app/shell/[[]io].py -- --max-children 1"
@@ -1736,8 +1799,8 @@ def test_mutation_is_skipped_without_fork_and_fails_when_mutmut_fails(
     assert mutation_ran(unforked, given) == NO_FORK
     nothing = replace(failing, says=NOTHING_MATCHES.decode())
     assert mutation_ran(faked(root, nothing), given) == Verdict(status=Passed())
-    missing = faked(root, Fake(missing=MISSING))
-    assert mutation_ran(missing, given) == NO_UV
+    missing = faked(root, Fake(missing=FrozenList(("tree-python",))))
+    assert mutation_ran(missing, given) == failed_start()
 
 
 def test_mutation_runs_in_the_mutants_of_its_run(
@@ -1759,18 +1822,20 @@ def test_mutation_runs_in_the_mutants_of_its_run(
         shell=(),
         definitions=(definition(PurePosixPath("src/a.py"), "f"),),
     )
-    assert not (root / "mutants/old").exists()
-    write(root, files=FrozenOrderedDict.of({"mutants/kept": ""}))
+    assert (root / "mutants/old").exists()
+    write(given.logs, files=FrozenOrderedDict.of({"mutants/kept": ""}))
     _ = mutated(
         given,
         shell=(),
         definitions=(definition(PurePosixPath("src/b.py"), "g"),),
     )
-    assert (root / "mutants/kept").exists()
-    later = context(
-        root,
-        logs=tmp_path / "later",
-        tools=shells.faked(partial(Fake().run, root)),
+    assert (given.logs / "mutants/kept").exists()
+    later = with_tree(
+        context(
+            root,
+            logs=tmp_path / "later",
+            tools=shells.faked(partial(Fake().run, root)),
+        )
     )
     (tmp_path / "later").mkdir()
     _ = mutated(

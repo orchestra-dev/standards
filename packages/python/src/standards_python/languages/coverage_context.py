@@ -12,7 +12,7 @@ HYPOTHESIS_PLUGIN: Final = str(
     / "hypothesis_plugin"
     / "standards_hypothesis_runner.py",
 )
-CACHE_FORMAT: Final = "mutmut-3.10-coverage-1"
+CACHE_FORMAT: Final = "mutmut-3.10-coverage-2"
 
 
 def coverage_context_stamp(context: Context) -> str | None:
