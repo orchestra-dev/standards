@@ -178,7 +178,7 @@ def overrides_for_root[V](
     listed = FrozenOrderedDict.of({
         **config,
         "include": (),
-        "files": FrozenList(FrozenOrderedSet((*configured_files, *linted))),
+        "files": FrozenList(FrozenOrderedSet(configured_files) | linted),
     })
     return redirects | FrozenOrderedDict.of({project_config: encoded(listed)})
 

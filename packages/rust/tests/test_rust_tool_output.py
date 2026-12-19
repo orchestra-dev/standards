@@ -177,7 +177,7 @@ def test_clippy_findings_keep_reported_levels_with_a_primary_span() -> None:
         record("nowhere", spans=(span(variant=SecondarySpan),)),
         record("aborting due to 1 previous error"),
     )
-    assert clippy_findings(PurePosixPath(ROOT), messages=found) == FrozenList((
+    assert FrozenList(clippy_findings(PurePosixPath(ROOT), messages=found)) == (
         Finding(
             rule="clippy::unwrap_used",
             message="used `unwrap()`",
@@ -190,7 +190,7 @@ def test_clippy_findings_keep_reported_levels_with_a_primary_span() -> None:
             path=PurePosixPath("app/src/main.rs"),
             line=4,
         ),
-    ))
+    )
 
 
 def test_compiler_messages_decode_the_diagnostic() -> None:

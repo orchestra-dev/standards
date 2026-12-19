@@ -54,11 +54,11 @@ def read(
     texts: OrderedMapping[str, str], prefix: PurePosixPath = ROOT
 ) -> FrozenList[str]:
     scope = scope_of(FILES, prefix=prefix)
-    return FrozenList(
-        FrozenOrderedSet(
-            map(str, (*scope.sources, *targets(scope, sources=keyed(texts)))),
-        ),
-    )
+    paths = FrozenOrderedSet((
+        *scope.sources,
+        *targets(scope, sources=keyed(texts)),
+    ))
+    return FrozenList(map(str, paths))
 
 
 def test_missing_relative_file_and_heading_fail() -> None:

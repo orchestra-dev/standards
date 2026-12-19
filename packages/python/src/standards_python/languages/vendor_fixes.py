@@ -177,7 +177,7 @@ def fix_displays(
     match scan_report(
         context,
         report_suffix="vendor-fix",
-        scan=replace(scan, files=FrozenList(protected)),
+        scan=replace(scan, files=FrozenOrderedSet(protected)),
         selected=("--filter", f"^{IMMUTABLE_LITERALS}$"),
     ):
         case Err(error):

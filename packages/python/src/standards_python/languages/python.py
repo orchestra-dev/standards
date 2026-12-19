@@ -1131,7 +1131,7 @@ def mutation_verdict(
             check="mutation",
             outcome=mutmut_outcome(FrozenList(scores)),
         ),
-        passed=FrozenList(passing_functions(scores)),
+        passed=FrozenOrderedSet(passing_functions(scores)),
         owned=FrozenOrderedDict(function_findings(scores)),
     )
 
@@ -1717,12 +1717,12 @@ def rule_scans(
     return FrozenList((
         Scan(
             config=(HOME / RULES_CONFIG).as_posix(),
-            files=FrozenList(files),
+            files=FrozenOrderedSet(files),
             item_matching=ItemMatching.UNNAMED,
         ),
         Scan(
             config=(HOME / RULES_CORE_CONFIG).as_posix(),
-            files=FrozenList(purity.core_paths(declared, paths=files)),
+            files=FrozenOrderedSet(purity.core_paths(declared, paths=files)),
             item_matching=ItemMatching.UNNAMED,
         ),
     ))

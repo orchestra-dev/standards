@@ -8,7 +8,7 @@ from standards_testkit.helpers import entry, load, ok, pin_files
 from standards_testkit.runner import FakeLanguage, packaged
 from standards_testkit.shells import context, log, shell
 from standards_testkit.worktrees import repository, tracked, write
-from std.collections import FrozenList, FrozenOrderedDict
+from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.result import Err, Ok, Result
 from std.schema import Malformed
 
@@ -99,7 +99,7 @@ def cores(root: Path, /, *, part: PurePosixPath) -> CoreSettings | None:
         CoreSettings(
             part=part,
             source=source,
-            modules=FrozenList((module_name("app.core"),)),
+            modules=FrozenOrderedSet((module_name("app.core"),)),
             pure=FrozenList((module_name("yaml"),)),
         )
         if (root / source).is_file()

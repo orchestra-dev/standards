@@ -225,18 +225,19 @@ def uses_testkit(project: Path) -> bool:
             return False
 
 
-def fixture_tools(project: Path) -> FrozenList[FixtureTool]:
+def fixture_tools(project: Path) -> FrozenOrderedSet[FixtureTool]:
     match pyproject_loaded(project):
         case Ok(manifest):
             return manifest.tools.test_tools
         case _:
-            return FrozenList()
+            return FrozenOrderedSet()
 
 
 def tool_pins(project: Path) -> FrozenList[PinName]:
-    return FrozenList(
-        FrozenOrderedSet[PinName](("UV", *fixture_tools(project)))
-    )
+    return FrozenList((
+        "UV",
+        *(tool for tool in fixture_tools(project) if tool != "UV"),
+    ))
 
 
 def link_programs(

@@ -92,7 +92,7 @@ class Use(Enum):
 class Library:
     package: str
     root: str
-    items: FrozenList[PublicItem] | UnreadDocument
+    items: FrozenOrderedSet[PublicItem] | UnreadDocument
 
 
 class ReferenceOrigin(Enum):
@@ -118,7 +118,7 @@ class Reference:
         )
 
 
-type Grouped[K, V] = FrozenOrderedDict[K, FrozenList[V]]
+type Grouped[K, V] = FrozenOrderedDict[K, FrozenOrderedSet[V]]
 type NamedSymbol = tuple[str, Symbol]
 
 
@@ -159,8 +159,7 @@ def keyed_groups[K, V](
 
 def grouped[K, V](pairs: OrderedSequence[tuple[K, V]]) -> Grouped[K, V]:
     return FrozenOrderedDict(
-        (key, FrozenList(FrozenOrderedSet(values)))
-        for key, values in keyed_groups(pairs)
+        (key, FrozenOrderedSet(values)) for key, values in keyed_groups(pairs)
     )
 
 
@@ -594,7 +593,9 @@ def run(
 
 
 def rooted_libraries(
-    found: OrderedSequence[tuple[str, FrozenList[PublicItem] | UnreadDocument]],
+    found: OrderedSequence[
+        tuple[str, FrozenOrderedSet[PublicItem] | UnreadDocument]
+    ],
     *,
     roots: OrderedMapping[str, str],
 ) -> Result[FrozenList[Library], Malformed]:

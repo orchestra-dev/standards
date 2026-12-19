@@ -769,7 +769,7 @@ def test_lint_reports_clippy_findings_from_its_json_messages(
                 line=3,
             ),
         )),
-        passed=FrozenList(("core",)),
+        passed=FrozenOrderedSet(("core",)),
     )
     written = linted.log("lint")
     assert (
@@ -1085,7 +1085,7 @@ def test_core_builds_the_libraries_for_the_no_std_target(cargo: Cargo) -> None:
     )
     verdict = cargo.ran("core", ("core",))
     assert isinstance(verdict.status, Failed)
-    assert verdict.passed == ()
+    assert not verdict.passed
     assert "doesn't declare `#![no_std]`" in cargo.log("core")
 
 
@@ -1162,7 +1162,7 @@ def test_core_credits_the_libraries_that_built(cargo: Cargo) -> None:
     both = FrozenList(("core", "app"))
     assert cored(compiled.context(), libraries=both, selected=both) == Verdict(
         status=Failed(),
-        passed=FrozenList(("core",)),
+        passed=FrozenOrderedSet(("core",)),
         unrun=FrozenOrderedDict.of({
             "app/src/main.rs": Reason(text="Clippy could not verify this crate")
         }),
@@ -1220,7 +1220,7 @@ def test_api_fails_when_a_library_cannot_be_documented(cargo: Cargo) -> None:
     assert libraries_of(layers(undocumented.context())) == ("core", "base")
     assert undocumented.ran("api", ("core", "base")) == Verdict(
         status=Failed(),
-        passed=FrozenList(("core",)),
+        passed=FrozenOrderedSet(("core",)),
     )
     assert undocumented.log("api").count("could not document") == 1
 
@@ -1413,15 +1413,13 @@ def test_nextest_findings_come_from_its_junit_report(nextest: Cargo) -> None:
                 message="app::bin/app tests::slow: test timeout",
             ),
         )),
-        passed=FrozenList(("core",)),
+        passed=FrozenOrderedSet(("core",)),
     )
     other = junit(
         core=(case("tests::good"),),
         other=(case("t", "failure", "no"),),
     )
-    assert (
-        replace(failing, junit=other).ran("test", ("core", "app")).passed == ()
-    )
+    assert not replace(failing, junit=other).ran("test", ("core", "app")).passed
     reportless = replace(failing, junit=None)
     assert reportless.ran("test", ("core",)) == Verdict(status=Failed())
     good = replace(failing, junit=junit(core=(case("tests::good"),)))
@@ -1507,7 +1505,7 @@ def test_a_flaky_exception_no_test_needed_fails_the_tests(
         Finding(rule="nextest:flaky", message="core tests::other: first try"),
     )
     wobbly = replace(stale_listed, junit=junit(core=(case("tests::wobbly"),)))
-    assert stale.passed == ()
+    assert not stale.passed
     assert "Found 1 issues" in wobbly.log("test")
     assert replace(wobbly, listing=101).ran("test", ("core",)) == Verdict(
         status=Failed(),
@@ -1778,7 +1776,7 @@ def test_lint_uses_each_packages_policy_across_a_dev_dependency(
     _ = policy.write_text(blocked, encoding="utf-8")
     verdict = ran(given, "lint", names)
     assert verdict.status == Failed()
-    assert verdict.passed == ("reader",)
+    assert verdict.passed == FrozenOrderedSet(("reader",))
     assert FrozenOrderedSet(
         (str(found.path), found.rule) for found in verdict.findings
     ) == FrozenOrderedSet((
@@ -1795,7 +1793,7 @@ def test_lint_uses_each_packages_policy_across_a_dev_dependency(
     ) == FrozenOrderedSet(("clippy::disallowed_types",))
     _ = policy.rename(given.project / "reader/clippy.toml")
     moved = ran(given, "lint", names)
-    assert moved.passed == ("model",)
+    assert moved.passed == FrozenOrderedSet(("model",))
     assert FrozenOrderedSet(
         str(found.path) for found in moved.findings
     ) == FrozenOrderedSet(("reader/src/lib.rs",))

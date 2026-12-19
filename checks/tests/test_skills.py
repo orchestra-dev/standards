@@ -52,7 +52,7 @@ PURE_CORE: Final = RuleSource(
 SETTINGS: Final = CoreSettings(
     part=PurePosixPath("app"),
     source=PurePosixPath("app/pyproject.toml"),
-    modules=FrozenList(map(module_name, ("app.core", "app.model"))),
+    modules=FrozenOrderedSet(map(module_name, ("app.core", "app.model"))),
     pure=FrozenList((module_name("yaml"),)),
 )
 BARE: Final = RuleSource(
@@ -182,7 +182,7 @@ def test_a_part_with_no_declared_pure_modules_says_so() -> None:
             "python": (
                 replace(
                     SETTINGS,
-                    modules=FrozenList(("app.core",)),
+                    modules=FrozenOrderedSet(("app.core",)),
                     pure=FrozenList(),
                 ),
             ),

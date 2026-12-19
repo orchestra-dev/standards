@@ -4,7 +4,7 @@ lazy from collections.abc import Iterable
 
 from checks.base.values import Finding
 from std.collections import FrozenList, FrozenOrderedSet
-lazy from std.collections import OrderedSequence
+lazy from std.collections import OrderedSequence, OrderedSet
 
 from standards_rust.rules.cargo import (
     CompilerMessage,
@@ -72,12 +72,10 @@ def clippy_findings(
     root: PurePosixPath,
     *,
     messages: Iterable[CompilerMessage],
-) -> FrozenList[Finding]:
-    return FrozenList(
-        FrozenOrderedSet(
-            clippy_finding(message, span=span, root=root)
-            for record in messages
-            if (message := record.message).level in REPORTED
-            and (span := primary(message)) is not None
-        ),
+) -> OrderedSet[Finding]:
+    return FrozenOrderedSet(
+        clippy_finding(message, span=span, root=root)
+        for record in messages
+        if (message := record.message).level in REPORTED
+        and (span := primary(message)) is not None
     )

@@ -269,12 +269,12 @@ def passed(
     evidence: Evidence,
     selected: OrderedSequence[str],
     metadata: CargoMetadata,
-) -> Steps[FrozenList[str], Malformed]:
+) -> Steps[FrozenOrderedSet[str], Malformed]:
     if status == "0":
-        return FrozenList(selected)
+        return FrozenOrderedSet(selected)
     failed = yield from failed_or_unreached(
         check, evidence=evidence, metadata=metadata
     )
     if failed is None or not any(name in failed for name in selected):
-        return FrozenList()
-    return FrozenList(name for name in selected if name not in failed)
+        return FrozenOrderedSet()
+    return FrozenOrderedSet(name for name in selected if name not in failed)

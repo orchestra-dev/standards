@@ -48,6 +48,7 @@ RETURN_THE_STREAM: Final = RuleId("return-the-stream")
 SPECIALISE_THE_CALL: Final = RuleId("specialise-the-call")
 EAGER_NEXT_DEFAULT: Final = RuleId("eager-next-default")
 IGNORED_COMPREHENSION: Final = RuleId("comprehension-used-but-ignored-result")
+NESTED_FROZEN_CONVERSION: Final = RuleId("nested-frozen-collection-conversion")
 CHAINED_DICT_GET: Final = RuleId("chained-dict-get")
 WEB_LITERAL: Final = RuleId("web-literal-source")
 SYMBOL_RULE_IDS: Final = FrozenOrderedSet((
@@ -56,6 +57,7 @@ SYMBOL_RULE_IDS: Final = FrozenOrderedSet((
     DISPATCH_ON_A_KIND_FIELD,
     EAGER_NEXT_DEFAULT,
     IGNORED_COMPREHENSION,
+    NESTED_FROZEN_CONVERSION,
     IDENTICAL_RECORD_BRANCHES,
     POSITIONAL_SINGLE_ARGUMENT,
     MATCH_STRING_DISPATCH,

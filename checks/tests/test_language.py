@@ -154,9 +154,8 @@ def test_a_part_runs_the_checks_of_its_language(
     lines = ('path = "part"', checks)
     assert ran(tmp_path, "run", *lines, tools=faked(placed), known=known) == 0
     captured = capsys.readouterr()
-    assert FrozenList(
-        FrozenOrderedSet(captured.err.splitlines(keepends=True)),
-    ) == (unkept(tmp_path / "part"),)
+    (warning,) = FrozenOrderedSet(captured.err.splitlines(keepends=True))
+    assert warning == unkept(tmp_path / "part")
     first, second, closing, last = captured.out.splitlines()
     assert decode_json(last, schema=RunResult).status == "passed"
     lint = decode_json(first, schema=CheckLine)

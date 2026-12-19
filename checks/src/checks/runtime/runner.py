@@ -38,6 +38,7 @@ from std.collections import (
     OrderedCollection,
     OrderedMapping,
     OrderedSequence,
+    OrderedSet,
 )
 from std.record import record, stateful
 from std.result import Err, Ok, Result, catching, value
@@ -535,7 +536,7 @@ def stepped(host: Host, *, context: Context, name: str, run: WholeStep) -> Ran:
 @final
 @stateful
 class Chosen:
-    selected: FrozenList[str]
+    selected: OrderedSet[str]
     definitions: FrozenList[Definition] = field(default_factory=FrozenList)
     plan_mutations: PlanMutations | None = None
     scopes: FrozenOrderedDict[str, ScopeName] = field(
@@ -579,7 +580,7 @@ def executed(
                 host,
                 context=context,
                 name=check.name,
-                run=partial(step, selected=chosen.selected),
+                run=partial(step, selected=FrozenList(chosen.selected)),
             )
             return replace(
                 ran,
@@ -922,16 +923,17 @@ def chosen_of(
         case PerCase() | PerTest(), Opened(part=part):
             named = test_scopes(stale_in(scopes), part=part)
             return Chosen(
-                selected=FrozenList(named), scopes=FrozenOrderedDict.of(named)
+                selected=FrozenOrderedSet(named),
+                scopes=FrozenOrderedDict.of(named),
             )
         case PerRule(), Opened(part=part):
             return Chosen(selected=file_ids(stale_in(scopes), part=part))
         case PerCase() | PerTest() | PerRule(), _:
-            return Chosen(selected=FrozenList())
+            return Chosen(selected=FrozenOrderedSet())
         case PerMutant(), Opened(part=part) as library:
             found = FrozenList(stale_in(scopes))
             return Chosen(
-                selected=FrozenList(),
+                selected=FrozenOrderedSet(),
                 definitions=FrozenList(definitions_in(found, part=part)),
                 plan_mutations=partial(
                     plan_mutations,
@@ -945,7 +947,7 @@ def chosen_of(
                 ),
             )
         case _:
-            return Chosen(selected=state.project.members)
+            return Chosen(selected=FrozenOrderedSet(state.project.members))
 
 
 def budget_for(

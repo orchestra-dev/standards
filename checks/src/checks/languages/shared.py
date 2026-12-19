@@ -1014,7 +1014,7 @@ class ItemMatching(Enum):
 @record
 class Scan:
     config: str
-    files: FrozenList[PurePosixPath]
+    files: FrozenOrderedSet[PurePosixPath]
     item_matching: ItemMatching
 
 
@@ -1102,7 +1102,7 @@ def item_report(
     named = FrozenList(
         replace(
             scan,
-            files=FrozenList(
+            files=FrozenOrderedSet(
                 ast_grep.named_files(scan.files, exceptions=exceptions)
             ),
         )
@@ -1251,7 +1251,7 @@ def applying(
     context: Context,
     *,
     scans: OrderedSequence[Scan],
-    files: OrderedSequence[PurePosixPath],
+    files: Iterable[PurePosixPath],
 ) -> OrderedSequence[ProjectRule]:
     suffixes = FrozenOrderedSet(path.suffix for path in files)
     return FrozenList(
@@ -1283,9 +1283,7 @@ def with_project(
     *,
     scans: OrderedSequence[Scan],
 ) -> FrozenList[Scan] | Verdict:
-    files = FrozenList(
-        FrozenOrderedSet(path for scan in scans for path in scan.files),
-    )
+    files = FrozenOrderedSet(path for scan in scans for path in scan.files)
     applied = applying(context, scans=scans, files=files)
     if clashes := FrozenList(reused(applied, taken=standards_ids(scans))):
         return told(context, check=RULES, outcome=summarized(clashes))
@@ -1327,7 +1325,8 @@ def selected_scans(
         context,
         scans=FrozenList(
             replace(
-                scan, files=FrozenList(picked(scan.files, selected=selected))
+                scan,
+                files=FrozenOrderedSet(picked(scan.files, selected=selected)),
             )
             for scan in standard
         ),
@@ -1552,7 +1551,7 @@ def cased(context: Context, *, selected: OrderedSequence[str]) -> Verdict:
         return Verdict(status=Passed())
     return Verdict(
         status=Failed(),
-        passed=FrozenList(
+        passed=FrozenOrderedSet(
             rule.as_posix()
             for config, rules in grouped.items()
             if config not in failed

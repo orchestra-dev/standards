@@ -117,7 +117,7 @@ def linted(case: Case, _: Project) -> Outcome:
         PurePosixPath(ROOT),
         messages=compiler_messages(text(case, LINT)),
     )
-    return Outcome(status=int(bool(findings)), findings=findings)
+    return Outcome(status=int(bool(findings)), findings=FrozenList(findings))
 
 
 def tested(case: Case, _: Project) -> Outcome:

@@ -12,7 +12,7 @@ from std.collections import (
 from std.result import Err, Ok, Result, catching
 lazy from librarian.shell.process_environment import ProcessEnvironment
 lazy from pygit2.enums import FileMode, FileStatus, RepositoryOpenFlag
-lazy from std.collections import OrderedMapping
+lazy from std.collections import OrderedMapping, OrderedSet
 
 from checks.base.git_index import Entry, GitFailure, Snapshot, path_bytes
 from checks.runtime.process import run
@@ -91,13 +91,11 @@ def shown(directory: Path, *, revision: str, path: PurePath) -> bytes | None:
 
 def index_paths(
     index: Iterable[pygit2.IndexEntry],
-) -> FrozenList[PurePosixPath]:
-    return FrozenList(
-        FrozenOrderedSet(PurePosixPath(item.path) for item in index)
-    )
+) -> OrderedSet[PurePosixPath]:
+    return FrozenOrderedSet(PurePosixPath(item.path) for item in index)
 
 
-def listed(repo: Repository) -> FrozenList[PurePosixPath]:
+def listed(repo: Repository) -> OrderedSet[PurePosixPath]:
     return index_paths(repo.index)
 
 

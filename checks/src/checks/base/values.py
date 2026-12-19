@@ -12,7 +12,11 @@ from std.collections import (
     OrderedSet,
 )
 from std.record import record
-lazy from std.collections import OrderedMapping, OrderedSequence
+lazy from std.collections import (
+    OrderedCollection,
+    OrderedMapping,
+    OrderedSequence,
+)
 
 ScopeName = NewType("ScopeName", str)
 
@@ -69,7 +73,7 @@ class Verdict:
     )
     status: Status
     findings: FrozenList[Finding] = field(default_factory=FrozenList)
-    passed: FrozenList[str] = field(default_factory=FrozenList)
+    passed: FrozenOrderedSet[str] = field(default_factory=FrozenOrderedSet[str])
     owned: FrozenOrderedDict[str, FrozenList[Finding]] = field(
         default_factory=FrozenOrderedDict,
     )
@@ -162,7 +166,7 @@ def relative(raw: str, *, cwd: str) -> str:
 
 
 def summarized(
-    lines: OrderedSequence[str],
+    lines: OrderedCollection[str],
     *,
     passing: str = "All checks passed",
 ) -> Outcome:

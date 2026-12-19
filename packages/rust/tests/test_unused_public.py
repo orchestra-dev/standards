@@ -153,7 +153,7 @@ def item(
     )
 
 
-ITEMS: Final = FrozenList((
+ITEMS: Final = FrozenOrderedSet((
     item("only_tests", 1),
     item("Point", 2),
     item("x", 2, "Point"),

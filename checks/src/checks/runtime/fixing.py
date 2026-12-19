@@ -20,7 +20,7 @@ lazy from checks.runtime.runner import Host, Prepared
 @record
 class Fixed:
     check: str
-    changed: FrozenList[str]
+    changed: FrozenOrderedSet[str]
     verdict: Verdict
     log: str | None = None
 
@@ -39,10 +39,10 @@ def fixed(host: Host, *, context: Context, check: Check) -> Fixed:
         host,
         context=context,
         check=replace(check, run=check.fix),
-        chosen=Chosen(selected=FrozenList()),
+        chosen=Chosen(selected=FrozenOrderedSet()),
     )
     after = blobs(project)
-    changed = FrozenList(
+    changed = FrozenOrderedSet(
         path for path, blob in after.items() if before.get(path) != blob
     )
     return Fixed(
@@ -63,9 +63,7 @@ def refixed(
     later = fixed(host, context=context, check=check)
     return replace(
         later,
-        changed=FrozenList(
-            FrozenOrderedSet((*earlier.changed, *later.changed)),
-        ),
+        changed=earlier.changed | later.changed,
     )
 
 
