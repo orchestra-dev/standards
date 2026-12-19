@@ -40,7 +40,11 @@ lazy from standards_python.rules.data_index import Bindings
 
 GUIDANCE: Final = FrozenOrderedDict.of({
     HYPOTHESIS_PROFILE: Guided(
-        note="leave the example budget, deadline, database and seed policy to the active Hypothesis profile",
+        note=(
+            "use round-trip, idempotence and metamorphic properties for pure"
+            " core logic, test the shell with examples at its seam, and"
+            " leave draw settings to the active Hypothesis profile"
+        ),
         topic=Topic.TESTS,
     ),
     HYPOTHESIS_SEED: Guided(

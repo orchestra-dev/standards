@@ -5,7 +5,7 @@ export const setup = (root: Readonly<TestProject>): void => {
     path.endsWith("/vitest.fast-check.setup.ts"),
   );
   for (const project of root.vitest.projects) {
-    project.provide("fastCheckRuns", root.config.provide.fastCheckRuns);
+    project.provide("fastCheck", root.config.provide.fastCheck);
     project.config.setupFiles.push(
       ...profiles.filter((profile) => !project.config.setupFiles.includes(profile)),
     );

@@ -27,6 +27,9 @@ PROPTEST_GATE: Final = FrozenOrderedDict.of({
 PROPTEST_MUTATION: Final = PROPTEST_GATE | FrozenOrderedDict.of({
     PROPTEST: "32"
 })
+PROPTEST_EXPLORE: Final = PROPTEST_GATE | FrozenOrderedDict.of({
+    PROPTEST: "100000",
+})
 LIBRARY: Final = "lib.rs"
 SOURCES: Final = "src"
 NEXTEST: Final = "nextest"

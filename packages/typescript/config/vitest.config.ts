@@ -5,6 +5,7 @@ const modes = {
   fast: { bail: 0, runs: 10, seed: 42 },
   full: { bail: 0, runs: 1000, seed: 42 },
   mutation: { bail: 1, runs: 10, seed: 42 },
+  explore: { bail: 0, runs: 100_000 },
 } as const;
 
 type Mode = keyof typeof modes;
@@ -22,7 +23,7 @@ export default defineConfig(({ mode }: Readonly<ConfigEnv>) => {
       provide: { arbitrary },
       setupFiles: [new URL("vitest.setup.ts", import.meta.url).href],
       tags: [{ description: "runs only in the full mode", name: "slow" }],
-      tagsFilter: full ? [] : ["!slow"],
+      tagsFilter: full || chosen === "explore" ? [] : ["!slow"],
     },
   };
 });

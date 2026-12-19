@@ -9,7 +9,7 @@ from std.collections import FrozenList, FrozenOrderedDict
 from std.record import record, stateful
 from std.result import Err, Ok, Result
 from std.schema import Malformed
-lazy from std.collections import OrderedMapping
+lazy from std.collections import OrderedMapping, OrderedSequence
 
 from checks.plan.command_checks import CommandCheckScope, WholeProject
 lazy from checks.base.comments import Source
@@ -17,7 +17,7 @@ lazy from checks.base.exceptions import ExceptedSources, Issue, RuleId
 lazy from checks.base.guidance import Guided
 lazy from checks.base.pins import PinName, Pins
 lazy from checks.base.sides import Files
-lazy from checks.plan.declaration import Check, Context, Tools
+lazy from checks.plan.declaration import Check, Command, Context, Tools
 lazy from checks.plan.selection import Selection
 lazy from checks.plan.skills import CoreSettings, Profile
 lazy from checks.plan.tools import Tool
@@ -110,6 +110,16 @@ class Formats(Protocol):
     ) -> Result[str, Malformed]: ...
 
 
+class Explore(Protocol):
+    @staticmethod
+    def __call__(
+        context: Context,
+        /,
+        *,
+        targets: OrderedSequence[str],
+    ) -> Command | None: ...
+
+
 @final
 @stateful
 class Formatter:
@@ -161,6 +171,7 @@ class Package:
     teaching: Callable[[str], Teaching] = untaught
     cores: Cores = coreless
     formatter: Formatter | None = None
+    explore: Explore | None = None
 
     def _bindings(self) -> FrozenList[object]:
         return FrozenList((
@@ -175,6 +186,7 @@ class Package:
             self.teaching,
             self.cores,
             self.formatter,
+            self.explore,
         ))
 
     @override

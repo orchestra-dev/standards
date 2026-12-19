@@ -142,7 +142,10 @@ def resolve_part(parts: OrderedSequence[str], part: str) -> FrozenList[str]:
 
 def normalized(raw: str) -> str:
     empty = FrozenList[str]()
-    return "/".join(reduce(resolve_part, posix(raw).split("/"), empty))
+    found = posix(raw)
+    drive = found[:2] if DRIVE.match(found) else ""
+    parts = found.removeprefix(drive).split("/")
+    return drive + "/".join(reduce(resolve_part, parts, empty))
 
 
 def absolute(raw: str, *, cwd: str) -> str:

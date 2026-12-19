@@ -36,7 +36,7 @@ from checks.plan.declaration import Context
 from checks.plan.parts import failures
 from checks.plan.selection import Selection, stages_of
 from checks.plan.tools import probed
-from checks.runtime import baselines, notes, queue_proof
+from checks.runtime import baselines, exploration, notes, queue_proof
 from checks.runtime.fixing import fixes
 from checks.runtime.forks import ALONE, UNFINISHED, concurrently
 from checks.runtime.git import repository, worktree
@@ -74,7 +74,9 @@ lazy from checks.runtime.notes import Failure
 lazy from checks.runtime.queue_proof import Proof
 lazy from checks.runtime.runner import Conclude
 
-type Verb = Literal["run", "verify", "mutate", "fix", "skills", "outcome-plan"]
+type Verb = Literal[
+    "run", "verify", "mutate", "fix", "skills", "outcome-plan", "explore"
+]
 
 
 def told(text: str) -> None:
@@ -837,6 +839,46 @@ def outcome_plan(shell: Shell, *, commit: str) -> int:
     return 0
 
 
+def explored(
+    shell: Shell, *, path: str, targets: OrderedSequence[str], seconds: int
+) -> int:
+    if seconds <= 0:
+        _ = shell.tell("checks explore: --seconds must be a positive integer\n")
+        return 2
+    if any(target.startswith("-") for target in targets):
+        _ = shell.tell(
+            "checks explore: supply test selectors without options\n"
+        )
+        return 2
+    parts = declared_parts(shell, given=FrozenList((path,)))
+    if not parts:
+        return 2
+    part = parts[0]
+    package = package_at(part, shell=shell)
+    if package is None or package.explore is None:
+        _ = shell.tell(f"checks explore: no property runner for {path}\n")
+        return 2
+    pins = pinned("explore", shell=shell)
+    if pins is None:
+        return 2
+    project = shell.folder / part.path
+    context = Context(
+        project=project,
+        standards=shell.home,
+        pins=pins,
+        snapshot=worktree(project),
+        logs=logs_in(shell.root, name="explore"),
+        tools=shell.tools,
+        environment=shell.environment | selected(pins),
+    )
+    return exploration.run(
+        context,
+        command=partial(package.explore, context, targets=targets),
+        seconds=seconds,
+        write=shell.write,
+    )
+
+
 def parser() -> ArgumentParser:
     found = ArgumentParser(
         prog="checks",
@@ -896,6 +938,23 @@ def parser() -> ArgumentParser:
         metavar="PART",
         help="the parts to measure, all if none",
     )
+    exploring = commands.add_parser(
+        "explore",
+        help="draw fresh property examples for selected core tests",
+    )
+    _ = exploring.add_argument(
+        "--seconds",
+        type=int,
+        default=exploration.BUDGET,
+        help="wall-clock budget in seconds (default: %(default)s)",
+    )
+    _ = exploring.add_argument("part", metavar="PART")
+    _ = exploring.add_argument(
+        "targets",
+        nargs="+",
+        metavar="TEST",
+        help="pytest node IDs, Cargo test name filters, or Vitest file filters",
+    )
     fixing = commands.add_parser(
         "fix",
         help="write the fixes the checks declare and name each file changed",
@@ -923,6 +982,9 @@ class Commanded:
     parts: Iterable[str] | None = None
     commit: str = ""
     proof_mode: ProofMode | None = None
+    part: str = ""
+    targets: Iterable[str] = ()
+    seconds: int = exploration.BUDGET
 
 
 def owning(shell: Shell, *, work: Callable[[Shell], int]) -> int:
@@ -949,6 +1011,16 @@ def commanded(shell: Shell, *, given: Iterable[str]) -> int:
         case "outcome-plan":
             return owning(
                 shell, work=partial(outcome_plan, commit=command.commit)
+            )
+        case "explore":
+            return owning(
+                shell,
+                work=partial(
+                    explored,
+                    path=command.part,
+                    targets=FrozenList(command.targets),
+                    seconds=command.seconds,
+                ),
             )
         case mode:
             return owning(
