@@ -15,6 +15,7 @@ from checks.plan.declaration import (
 )
 from checks.plan.selection import Selection
 from checks.runtime.git import worktree
+from checks.runtime.runner import defer
 from std.collections import FrozenList, FrozenOrderedDict, OrderedSequence
 
 from standards_testkit.fakes import ABSENT, PASS, check, installed
@@ -249,6 +250,7 @@ def test_checks_run_over_the_project() -> None:
     assert check("lint") == Check(name="lint", run=PASS, checkers=FrozenList())
     assert check("bad", command=FAIL).run == FAIL
 
+    @defer
     def step(_context: Context, *, selected: OrderedSequence[str]) -> Verdict:
         return Verdict(status=Passed() if selected else Failed())
 

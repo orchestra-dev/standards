@@ -39,6 +39,7 @@ from checks.plan.parts import UNFIT_SPECS
 from checks.plan.units import PART, ProjectedPart
 from checks.plan.verdicts import NOT_STARTED
 from checks.runtime.git import worktree
+from checks.runtime.runner import defer
 lazy from checks.plan.declaration import Check
 
 SCRIPT: Final = "#!/usr/bin/env python3\nprint(1)\n"
@@ -73,6 +74,7 @@ def test_readable_texts_keeps_relative_path_keys(tmp_path: Path) -> None:
     assert ok(result) == FrozenOrderedDict.of({guide: "hello\n"})
 
 
+@defer
 def unpoliced(_context: Context) -> Verdict:
     return Verdict(status=Passed())
 
@@ -85,6 +87,7 @@ def repository_check(name: str, given: Context) -> Check:
     )
 
 
+@defer
 def unscanned(_context: Context, *, selected: OrderedSequence[str]) -> Verdict:
     return Verdict(status=Passed(), passed=FrozenOrderedSet(selected))
 

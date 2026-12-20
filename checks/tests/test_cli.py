@@ -34,6 +34,7 @@ from checks.plan.tools import Tool
 from checks.runtime.git import git
 from checks.runtime.pool import PAUSE
 from checks.runtime.process import SUBPROCESSES, run
+from checks.runtime.runner import defer
 from checks.runtime.stream import CheckLine, RunResult
 lazy from checks.runtime.package import Project
 
@@ -148,6 +149,7 @@ def test_fix_writes_what_a_failing_format_wants_and_records_nothing(
     assert notes_of(tmp_path / "origin.git")
 
 
+@defer
 def unreadable(context: Context) -> Verdict:
     match readable(context.project, path=PurePosixPath("app.py")):
         case Err(error):
@@ -256,6 +258,7 @@ PARTS: Final = FrozenList(("a", "b"))
 LAST_RAN: Final = Skipped(reason=Reason(text="b ran"))
 
 
+@defer
 def met(context: Context) -> Verdict:
     folder = context.project
     (folder / "started").touch()
@@ -326,6 +329,7 @@ def run_in_temp(tmp_path: Path, *, check: Check) -> int:
     return commanded(given, given=("run",))
 
 
+@defer
 def passing(context: Context) -> Verdict:
     temp_text = context.environment.get("TMPDIR")
     temp = Path(temp_text) if temp_text is not None else context.logs

@@ -1,7 +1,7 @@
 from contextlib import nullcontext
 from dataclasses import field, replace
 from enum import Enum, auto
-from functools import partial, reduce
+from functools import partial, reduce, wraps
 from itertools import chain
 from math import ceil
 from os import pathsep
@@ -40,6 +40,7 @@ from std.collections import (
     OrderedSequence,
     OrderedSet,
 )
+from std.effect import Effect, threaded
 from std.record import record, stateful
 from std.result import Err, Ok, Result, catching, value
 lazy from librarian.core.keys import KeyingRefused
@@ -521,12 +522,16 @@ def commanded(
     )
 
 
+def defer[**P](step: Callable[P, Verdict]) -> Callable[P, Effect[Verdict]]:
+    @wraps(step)
+    def pending(*args: P.args, **kwargs: P.kwargs) -> Effect[Verdict]:
+        return threaded(partial(step, *args, **kwargs))
+
+    return pending
+
+
 def completed(work: CheckWork) -> Verdict:
-    match work:
-        case Verdict():
-            return work
-        case _:
-            return value(runtime.run(work, core_limit=1))
+    return value(runtime.run(work, core_limit=1))
 
 
 def stepped(host: Host, *, context: Context, name: str, run: WholeStep) -> Ran:

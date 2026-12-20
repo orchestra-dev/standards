@@ -14,6 +14,7 @@ from checks.plan.declaration import (
 from checks.plan.tools import Tool
 from checks.runtime.git import worktree
 from checks.runtime.installed_tools import installed
+from checks.runtime.runner import defer
 from std.collections import FrozenList, FrozenOrderedDict, OrderedSequence
 
 from standards_testkit.helpers import LANGUAGES, NO_ENVIRONMENT, PINS, STANDARDS
@@ -35,6 +36,7 @@ def work(tmp_path: Path) -> Path:
     return repository(tmp_path)
 
 
+@defer
 def selected(given: Context, *, selected: OrderedSequence[str]) -> Verdict:
     return Verdict(
         status=Failed(

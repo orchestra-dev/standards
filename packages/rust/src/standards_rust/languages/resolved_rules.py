@@ -17,6 +17,7 @@ from checks.plan.declaration import (
     Toolchain,
     Whole,
 )
+from checks.runtime.runner import defer
 from std.collections import (
     FrozenList,
     FrozenOrderedSet,
@@ -223,7 +224,7 @@ def with_analysis(check: Check, *, context: Context, scans: Scans) -> Check:
         return check
     return replace(
         check,
-        run=Whole(run=partial(enforced, scans=scans)),
+        run=Whole(run=partial(defer(enforced), scans=scans)),
         checkers=FrozenList((*check.checkers, *checkers_of(enforced))),
         units=replace(
             CRATES,

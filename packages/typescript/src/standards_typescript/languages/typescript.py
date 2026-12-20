@@ -90,7 +90,7 @@ from checks.runtime import schemas
 from checks.runtime.cache import cache_root
 from checks.runtime.package import Formatter, Package, Readers, Teaching
 from checks.runtime.process import appended, captured, invoked, kept, removed
-from checks.runtime.runner import log_of
+from checks.runtime.runner import defer, log_of
 from librarian.core.units import Interface
 from std.codec import as_type, json
 from std.collections import (
@@ -1063,12 +1063,12 @@ def format_check(context: Context) -> Check:
             scoped = found.value
     return Check(
         name="format",
-        run=partial(formatted, owners=scoped.owners),
+        run=partial(defer(formatted), owners=scoped.owners),
         checkers=checkers_of(formatted),
         units=FORMAT,
         tools=FrozenList(("OXFMT",)),
         options=CheckOptions(toolchain=Toolchain.PINNED),
-        fix=Whole(run=reformatted),
+        fix=Whole(run=defer(reformatted)),
     )
 
 
@@ -2581,7 +2581,7 @@ def workspace_packages(context: Context) -> FrozenList[str]:
 
 TYPES: Final = Check(
     name="types",
-    run=Whole(run=typed),
+    run=Whole(run=defer(typed)),
     checkers=checkers_of(typed),
     units=TYPES_UNITS,
     tools=FrozenList(("TYPESCRIPT", "EFFECT_TSGO")),
@@ -2590,7 +2590,7 @@ TYPES: Final = Check(
 PACKAGE_CHECKS: Final = FrozenList((
     Check(
         name="unused",
-        run=Whole(run=unused),
+        run=Whole(run=defer(unused)),
         checkers=checkers_of(unused),
         units=UNUSED_UNITS,
         tools=KNIP_TOOLS,
@@ -2599,7 +2599,7 @@ PACKAGE_CHECKS: Final = FrozenList((
     ),
     Check(
         name="unused-tests",
-        run=Whole(run=unused_tests),
+        run=Whole(run=defer(unused_tests)),
         checkers=checkers_of(unused_tests),
         units=UNUSED_UNITS,
         tools=KNIP_TOOLS,
@@ -2607,7 +2607,7 @@ PACKAGE_CHECKS: Final = FrozenList((
     ),
     Check(
         name="test",
-        run=Whole(run=partial(vitested, check="test")),
+        run=Whole(run=partial(defer(vitested), check="test")),
         checkers=checkers_of(vitested),
         units=Units(
             grain=PerTest(),
@@ -2701,7 +2701,9 @@ def checks(context: Context) -> FrozenList[Check]:
     declarations = repository_checks(
         context,
         policy=excepted,
-        scan=partial(vitest_setup.checked, config=config, scans=rule_scans),
+        scan=partial(
+            defer(vitest_setup.checked), config=config, scans=rule_scans
+        ),
         shipped=policies.shipped_standards(
             STANDARD_POLICY.configuration, standards=context.standards
         ),
