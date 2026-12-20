@@ -56,8 +56,12 @@ IGNORED_COMPREHENSION: Final = RuleId("comprehension-used-but-ignored-result")
 NESTED_FROZEN_CONVERSION: Final = RuleId("nested-frozen-collection-conversion")
 CHAINED_DICT_GET: Final = RuleId("chained-dict-get")
 WEB_LITERAL: Final = RuleId("web-literal-source")
+COMPOSE_FORWARDED_STEPS: Final = RuleId("compose-forwarded-steps")
+RETRY_WITH_SCHEDULE: Final = RuleId("retry-with-schedule")
 SYMBOL_RULE_IDS: Final = FrozenOrderedSet((
     CHAINED_DICT_GET,
+    COMPOSE_FORWARDED_STEPS,
+    RETRY_WITH_SCHEDULE,
     WEB_LITERAL,
     DISPATCH_ON_A_KIND_FIELD,
     EAGER_NEXT_DEFAULT,

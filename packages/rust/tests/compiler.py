@@ -10,7 +10,7 @@ from checks.runtime.process import SUBPROCESSES
 from checks.runtime.runner import completed
 from standards_testkit.shells import real
 from std import runtime
-from std.codec import as_type, json
+from std.codec import Json
 from std.collections import (
     FrozenList,
     FrozenOrderedSet,
@@ -71,7 +71,7 @@ def inventory_libraries(
     context: Context,
 ) -> Steps[OrderedSequence[Report], Malformed]:
     text = yield from evidence_text(context.logs / "inventory.json")
-    rows = yield from json.decode(text) >> as_type[FrozenList[ReportFields]]
+    rows = yield from Json(FrozenList[ReportFields]).parse(text)
     reports = yield from collected(
         (
             report(row, project=context.project)

@@ -86,7 +86,7 @@ def test_exceptions_reports_a_file_it_cannot_decode(root: Path) -> None:
     (line,) = log(given, check="exceptions").splitlines()
     assert line.startswith("exceptions: ")
     assert "pyproject.toml" in line
-    assert "invalid TOML" in line
+    assert "Invalid TOML" in line
 
 
 def test_exceptions_reports_a_source_that_is_not_utf8(root: Path) -> None:

@@ -6,6 +6,7 @@ lazy from ast import Module
 lazy from collections.abc import Callable
 
 import std.effect
+import std.result
 from checks.base.exceptions import Exceptions
 from checks.base.values import Outcome
 from checks.languages.judging import (
@@ -15,6 +16,7 @@ from checks.languages.judging import (
     readable_texts,
     told,
 )
+from checks.runtime.adapters import offload
 from librarian.shell.infrastructure.python_sources import MissingTypeStubsError
 from librarian.shell.python_symbols import symbol_kinds
 from std.collections import (
@@ -22,7 +24,7 @@ from std.collections import (
     OrderedMapping,
     OrderedSequence,
 )
-from std.effect import Effect, Scope, threaded
+from std.effect import Effect, Scope
 from std.result import Err, Ok, Result, Steps, do
 from std.schema import Malformed
 lazy from checks.base.values import Verdict
@@ -71,7 +73,11 @@ def pyproject_at(root: Path) -> Steps[Manifest, Malformed]:
 
 
 def pyproject_loaded(root: Path) -> Result[Pyproject, Malformed]:
-    return pyproject_at(root) >> load_pyproject
+    match pyproject_at(root):
+        case std.result.Ok(declared):
+            return load_pyproject(declared)
+        case failure:
+            return std.result.Err(failure.error)
 
 
 def project_role(
@@ -90,11 +96,11 @@ def project_role(
                 message=f"{context.project}/{PYPROJECT}: declare tool.standards.role in the project root"
             )
         )
-
-    def role(declared: Pyproject) -> ProjectRole | None:
-        return declared.tools.role
-
-    return pyproject_loaded(root) >> role
+    match pyproject_loaded(root):
+        case Ok(manifest):
+            return Ok(manifest.tools.role)
+        case failure:
+            return Err(failure.error)
 
 
 @do
@@ -143,8 +149,10 @@ def judge_sources[**P](
         *args: P.args,
         **kwargs: P.kwargs,
     ) -> Effect[Outcome, Malformed | MissingTypeStubsError]:
-        return threaded(
-            partial(judge, *args, **kwargs), catching=MissingTypeStubsError
+        return offload(
+            std.result.catching(MissingTypeStubsError)(
+                partial(judge, *args, **kwargs)
+            )
         )
 
     return pending
@@ -166,7 +174,7 @@ def checked(
                     f"{check} in {context.project}: {error}; fix: reinstall the pinned typeshed-client package in the checks environment",
                 )),
             )
-            result = yield from threaded(
+            result = yield from offload(
                 partial(told, context, check=check, outcome=unavailable)
             )
             return result
@@ -174,7 +182,7 @@ def checked(
             outcome: Result[Outcome, Malformed] = Err(error)
         case found:
             outcome = Ok(found)
-    verdict = yield from threaded(
+    verdict = yield from offload(
         partial(judged, context, check=check, result=outcome)
     )
     return verdict

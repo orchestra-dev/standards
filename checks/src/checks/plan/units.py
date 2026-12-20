@@ -251,6 +251,10 @@ EXCEPTED: Final = nearest(EXCEPTIONS.name, "exception")
 class Keyed:
     scope: ScopeName
     keys: FrozenOrderedDict[Unit, Key]
+    fingerprints: FrozenOrderedDict[Unit, Key] = field(
+        default_factory=FrozenOrderedDict
+    )
+    units: FrozenList[Unit] = field(default_factory=FrozenList)
 
 
 @final

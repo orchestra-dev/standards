@@ -75,7 +75,7 @@ def given(resolved: Result[ResolvedConfig, Malformed]) -> Overlay:
         merged=Ok(merged_of(MERGED)),
         original='{"include": ["src"]}',
         included="/p/src/a.ts\n/p/pkg/src/b.ts\n/p/./top.ts\n/q/z.ts\n",
-        resolved=resolved >> resolved_files >> FrozenList[PurePosixPath],
+        resolved=resolved_files(resolved),
         cwd=PurePosixPath("/p"),
     )
 

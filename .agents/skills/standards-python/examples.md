@@ -1821,11 +1821,11 @@ Passes:
 from pathlib import Path
 
 from std.effect import Effect
-from std.files import read_bytes
+from std.files import read
 
 
-def read(path: Path) -> Effect[bytes, OSError]:
-    return read_bytes(path)
+def contents(path: Path) -> Effect[bytes, OSError]:
+    return path >> read(bytes)
 ```
 
 ## `function-with-many-type-guards`
@@ -2668,11 +2668,11 @@ Passes:
 from pathlib import Path
 
 from std.effect import Effect
-from std.files import read_bytes
+from std.files import read
 
 
 def contents(path: Path) -> Effect[bytes, OSError]:
-    return read_bytes(path)
+    return path >> read(bytes)
 ```
 
 ## `no-try-except`

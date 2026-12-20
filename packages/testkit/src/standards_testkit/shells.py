@@ -20,6 +20,7 @@ from std.collections import (
 )
 lazy from checks.plan.declaration import Check, Invocation, ProgramLookup
 lazy from checks.runtime.package import Loader
+lazy from librarian.core.hermetic import RunnerProfile
 
 from standards_testkit.contexts import LogsLocation, logs_of
 from standards_testkit.helpers import (
@@ -96,6 +97,7 @@ def shell[L: Loader](
     *,
     tools: Tools = AT_PINS,
     known: OrderedMapping[str, L] | None = None,
+    profile: RunnerProfile | None = None,
     environment: OrderedMapping[str, str] = NO_ENVIRONMENT,
 ) -> Shell:
     temp = FrozenOrderedDict.of({"TMPDIR": str(folder.parent)})
@@ -105,6 +107,7 @@ def shell[L: Loader](
 
     return Shell(
         folder=folder,
+        profile=profile,
         environment=temp | FrozenOrderedDict.of(environment),
         tools=tools,
         home=STANDARDS,

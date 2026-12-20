@@ -2,6 +2,7 @@ from pathlib import PurePosixPath
 from typing import assert_never
 lazy from collections.abc import Iterable, Iterator
 
+from librarian.core.declared_reads import Reach
 from librarian.core.edges import EdgeKind, of_kinds
 from librarian.core.reaches import candidates, keying
 from librarian.core.units import Mutant, NamedTest, TestCase
@@ -35,7 +36,7 @@ def test_path(subject: NamedTest | TestCase) -> RepoPath:
 
 
 def current_recording(path: RepoPath, *, keys: Keys) -> Recording | None:
-    match keys.librarian:
+    match keys.application:
         case Librarian(graph=graph):
             recording = next(iter(graph.shared_of(path)), None)
             return (
@@ -99,7 +100,7 @@ def candidate_coverage(
         for name, unit in units.items()
         if isinstance(unit.subject, Mutant)
     )
-    indexed = keying(keys.session)
+    indexed = keying(Reach(keys.session))
     covering = FrozenOrderedDict(
         (symbol, candidates(symbol, keying=indexed))
         for symbol in FrozenOrderedSet(symbols.values())

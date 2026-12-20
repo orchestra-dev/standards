@@ -16,7 +16,7 @@ from std.record import record, stateful
 from std.result import Ok
 from std.runtime import NestedRunError, run
 from std.telemetry import TELEMETRY, written
-lazy from std.codec import json
+lazy from std.codec import JsonValue
 lazy from std.collections import OrderedMapping, OrderedSequence
 lazy from std.effect import Attribute, TracerPort
 lazy from std.result import Result
@@ -64,12 +64,12 @@ def point(
     *,
     attributes: OrderedMapping[str, str],
     at: int,
-) -> json.Value:
-    return FrozenOrderedDict[str, json.Value].of({
+) -> JsonValue:
+    return FrozenOrderedDict[str, JsonValue].of({
         "asInt": str(count),
         "timeUnixNano": str(at),
         "attributes": FrozenList(
-            FrozenOrderedDict[str, json.Value].of({
+            FrozenOrderedDict[str, JsonValue].of({
                 "key": name,
                 "value": FrozenOrderedDict.of({"stringValue": value}),
             })
@@ -98,7 +98,7 @@ def write(
         for function, count in survivors.items()
     )
     gauge = FrozenOrderedDict.of({"dataPoints": points})
-    metric = FrozenOrderedDict[str, json.Value].of({
+    metric = FrozenOrderedDict[str, JsonValue].of({
         "name": "mutation.survivors",
         "gauge": gauge,
     })

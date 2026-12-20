@@ -1,7 +1,8 @@
 from dataclasses import replace
-from pathlib import Path, PurePosixPath
+from pathlib import PurePosixPath
 
-from librarian.core.keys import Key, Part, Version
+from librarian.core import units
+from librarian.core.keys import Invocation, Key, Part, Version
 from librarian.core.mutants import Killed, MutantKeys
 from librarian.core.symbols import (
     NO_DIGEST,
@@ -19,25 +20,21 @@ from librarian.core.units import (
     Recorded,
     RuleId,
     RuleTool,
-    TestCase,
     Tool,
     ToolName,
     Unit,
 )
-from std.collections import FrozenList, FrozenOrderedDict
-from std.result import Ok
+from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 
-from checks.base.git_index import Entry, Snapshot
 from checks.base.mutation import KilledBy
 from checks.base.values import Finding
 from checks.runtime.mutation import (
     KeyCoverage,
     covered_keys,
     indexed_tests,
+    invocation,
     observed_fate,
-    runtime_snapshot,
     selected_test,
-    snapshot_key,
 )
 
 
@@ -48,6 +45,7 @@ def named_test_unit(name: str) -> Unit:
             rule=RuleTool(id=RuleId("pytest")),
             config=FrozenList(),
             reach=Recorded(),
+            invocation=Invocation(arguments=FrozenList(("pytest",))),
         ),
         subject=NamedTest(
             file=File(
@@ -69,6 +67,10 @@ def test_membership_uses_only_current_killers_and_changes_the_survivor_key() -> 
     second = named_test_unit("test_second.py")
     known = MutantKeys(
         full=Key("f" * 64),
+        tests=FrozenOrderedDict((
+            (first, Key("a" * 64)),
+            (second, Key("b" * 64)),
+        )),
         kills=FrozenOrderedDict((
             (first, Key("1" * 64)),
             (second, Key("2" * 64)),
@@ -78,18 +80,30 @@ def test_membership_uses_only_current_killers_and_changes_the_survivor_key() -> 
     one = covered_keys(
         known,
         selectors=("tests/test_first.py::test_keep[case::extra]",),
-        execution="stable profile",
+        audited=FrozenOrderedSet(known.tests.values()),
         part=part,
     )
     two = covered_keys(
         known,
         selectors=("tests/test_second.py::test_other",),
-        execution="stable profile",
+        audited=FrozenOrderedSet(known.tests.values()),
         part=part,
     )
-    assert one.coverage is KeyCoverage.COMPLETE
-    assert two.coverage is KeyCoverage.COMPLETE
-    assert one.keyed.full != two.keyed.full
+    assert one.coverage is KeyCoverage.PARTIAL
+    assert two.coverage is KeyCoverage.PARTIAL
+    both = covered_keys(
+        known,
+        selectors=(
+            "tests/test_first.py::test_keep",
+            "tests/test_second.py::test_other",
+        ),
+        audited=FrozenOrderedSet(known.tests.values()),
+        part=part,
+    )
+    assert both.coverage is KeyCoverage.COMPLETE
+    original = invocation(first, execution="same", selectors=("a", "b"))
+    assert original == invocation(first, execution="same", selectors=("b", "a"))
+    assert original != invocation(first, execution="same", selectors=("a",))
     assert FrozenList(one.keyed.kills) == (first,)
     assert FrozenList(two.keyed.kills) == (second,)
 
@@ -98,6 +112,7 @@ def test_unkeyed_dynamic_test_blocks_only_observation_of_a_survivor() -> None:
     first = named_test_unit("test_first.py")
     known = MutantKeys(
         full=Key("f" * 64),
+        tests=FrozenOrderedDict(((first, Key("a" * 64)),)),
         kills=FrozenOrderedDict(((first, Key("1" * 64)),)),
     )
     part = Part(path=ROOT)
@@ -105,7 +120,7 @@ def test_unkeyed_dynamic_test_blocks_only_observation_of_a_survivor() -> None:
     found = covered_keys(
         known,
         selectors=(killer, "tests/test_dynamic.py::test_injected"),
-        execution="stable profile",
+        audited=FrozenOrderedSet(known.tests.values()),
         part=part,
     )
     survivor = Finding(
@@ -126,24 +141,25 @@ def test_a_different_execution_profile_invalidates_both_kills_and_survivors() ->
     unit = named_test_unit("test_first.py")
     known = MutantKeys(
         full=Key("f" * 64),
+        tests=FrozenOrderedDict(((unit, Key("a" * 64)),)),
         kills=FrozenOrderedDict(((unit, Key("1" * 64)),)),
     )
-    part = Part(path=ROOT)
     current = ("tests/test_first.py::test_keep",)
-    old = covered_keys(
+    assert invocation(unit, execution="one") != invocation(
+        unit, execution="two"
+    )
+    assert invocation(unit, execution="one", selectors=current) != invocation(
+        unit, execution="two", selectors=current
+    )
+    assert isinstance(
+        invocation(unit, execution="one").check.invocation, Invocation
+    )
+    assert not covered_keys(
         known,
         selectors=current,
-        execution="old profile",
-        part=part,
-    )
-    changed = covered_keys(
-        known,
-        selectors=current,
-        execution="changed profile",
-        part=part,
-    )
-    assert old.keyed.kills != changed.keyed.kills
-    assert old.keyed.full != changed.keyed.full
+        audited=FrozenOrderedSet(),
+        part=Part(path=ROOT),
+    ).keyed.kills
 
 
 def test_a_parameterized_case_takes_precedence_over_its_bracketed_test_file() -> (
@@ -164,9 +180,11 @@ def test_a_parameterized_case_takes_precedence_over_its_bracketed_test_file() ->
         signature=NO_DIGEST,
         body=NO_DIGEST,
     )
-    first_case = replace(first_file, subject=TestCase(test=symbol, case=None))
+    first_case = replace(
+        first_file, subject=units.TestCase(test=symbol, case=None)
+    )
     later_case = replace(
-        first_file, subject=TestCase(test=symbol, case="later")
+        first_file, subject=units.TestCase(test=symbol, case="later")
     )
     later_file = replace(first_file, subject=replace(subject, name="later"))
     indexed = indexed_tests(
@@ -188,26 +206,56 @@ def test_a_parameterized_case_takes_precedence_over_its_bracketed_test_file() ->
     )
 
 
-def test_runtime_evidence_changes_with_inputs_outside_the_mutation_part() -> (
+def test_only_audited_witnesses_can_kill_and_survivors_need_every_test() -> (
     None
 ):
-    indirect = Entry(
-        path=PurePosixPath("runtime/plugin.py"), mode="100644", blob="original"
+    first = named_test_unit("test_first.py")
+    second = named_test_unit("test_second.py")
+    known = MutantKeys(
+        full=Key("f" * 64),
+        tests=FrozenOrderedDict((
+            (first, Key("a" * 64)),
+            (second, Key("b" * 64)),
+        )),
+        kills=FrozenOrderedDict((
+            (first, Key("1" * 64)),
+            (second, Key("2" * 64)),
+        )),
     )
-    snapshot = Snapshot(
-        root=Path("/checkout"),
-        prefix="part/",
-        tree="unchanged-part",
-        index=FrozenList(),
-        worktree=FrozenList((indirect,)),
-        ignored=FrozenList(),
+    part = Part(path=ROOT)
+    one = "tests/test_first.py::test_keep"
+    two = "tests/test_second.py::test_other"
+    found = covered_keys(
+        known,
+        selectors=(one, two),
+        part=part,
+        audited=FrozenOrderedSet((Key("a" * 64),)),
     )
-    changed = replace(
-        snapshot, worktree=FrozenList((replace(indirect, blob="changed"),))
+    assert found.coverage is KeyCoverage.PARTIAL
+    assert observed_fate(KilledBy(test=one), known=found, part=part) == Killed(
+        by=first
     )
-    original = runtime_snapshot(Ok(snapshot))
-    current = runtime_snapshot(Ok(changed))
-    assert original is not None
-    assert current is not None
-    key = Key("1" * 64)
-    assert snapshot_key(key, stamp=original) != snapshot_key(key, stamp=current)
+    assert observed_fate(KilledBy(test=two), known=found, part=part) is None
+    assert found.keyed.tests == FrozenOrderedDict(((first, Key("a" * 64)),))
+
+
+def test_missing_membership_or_invocation_cannot_supply_an_execution() -> None:
+    first = named_test_unit("test_first.py")
+    unstated = replace(
+        first, check=replace(first.check, invocation=units.UNSTATED)
+    )
+    assert invocation(unstated, execution="one") == unstated
+    known = MutantKeys(
+        full=Key("f" * 64),
+        tests=FrozenOrderedDict(((first, Key("a" * 64)),)),
+        kills=FrozenOrderedDict(((first, Key("1" * 64)),)),
+    )
+    for selectors in (None, ()):
+        found = covered_keys(
+            known,
+            selectors=selectors,
+            part=Part(path=ROOT),
+            audited=FrozenOrderedSet(known.tests.values()),
+        )
+        assert not found.keyed.kills
+        assert found.coverage is KeyCoverage.PARTIAL

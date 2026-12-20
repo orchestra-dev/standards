@@ -9,7 +9,7 @@ lazy from collections.abc import Iterator
 
 import pytest
 from standards_testkit.helpers import GIT, PINS, entry, pin_files
-from standards_testkit.runner import FakeLanguage, loadable
+from standards_testkit.runner import FakeLanguage, controlled, loadable
 from standards_testkit.shells import cache_at, committed, faked, shell
 from standards_testkit.worktrees import write
 from std.collections import FrozenList, FrozenOrderedDict
@@ -84,8 +84,8 @@ def tool_metadata() -> Iterator[tuple[str, str]]:
 
 
 def tool_lock() -> str:
-    return "version = 1\n" + "".join(
-        f'\n[[package]]\nname = "{name}"\nversion = "{version}"\n'
+    return 'version = 1\nrequires-python = ">=3.15"\n' + "".join(
+        f'\n[[package]]\nname = "{name}"\nversion = "{version}"\nsource = {{ registry = "https://pypi.org/simple" }}\n'
         for name, version in distribution_versions()
     )
 
@@ -96,6 +96,7 @@ def fixture_files(parts: str) -> FrozenOrderedDict[str, str]:
     return FrozenOrderedDict.of({
         **pins,
         ".gitignore": ".venv\n",
+        "fixture.py": "VALUE = 1\n",
         "checks.toml": parts + heading + policy,
         "exceptions.toml": counted_row(2),
         "pyproject.toml": f'[tool.uv]\nrequired-version = "=={PINS.UV}"\n',
@@ -341,6 +342,7 @@ def delta_fixture(project: Path, *, status: int) -> Shell:
     return replace(
         supplied,
         tools=faked(invoke),
+        profile=controlled("checks.toml"),
         languages=FrozenOrderedDict.of({
             "python": partial(loadable, FakeLanguage(declared=checks)),
         }),
@@ -427,3 +429,21 @@ def test_queue_does_not_run_checks_when_proof_lookup_fails(
     )
     supplied = queue_event(verify_at(fresh, scope="merge/17"))
     assert commanded(supplied, given=("verify", "--reuse-proof")) == 2
+
+
+def test_an_existing_tree_proof_cannot_skip_newly_uncontrolled_checks(
+    tmp_path: Path,
+) -> None:
+    project, _ = queued(tmp_path)
+    given = replace(delta_fixture(project, status=0), profile=None)
+    scoped = replace(
+        given,
+        environment=given.environment
+        | FrozenOrderedDict.of({"LIBRARIAN_OUTCOME_SCOPE": "merge/17"}),
+    )
+    assert commanded(scoped, given=("verify", "--reuse-proof")) == 1
+    assert not (tmp_path / "calls").exists()
+    assert (
+        commanded(queue_event(scoped), given=("verify", "--reuse-proof")) == 0
+    )
+    assert (tmp_path / "calls").read_text() == "quick\ntest\n"

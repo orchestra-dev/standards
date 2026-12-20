@@ -17,7 +17,7 @@ from standards_testkit.recordings import (
     checked_status,
     record,
 )
-from std.codec import as_value, json
+from std.codec import Json
 from std.collections import FrozenList, FrozenOrderedDict
 lazy from checks.base.pins import PinName
 
@@ -99,10 +99,7 @@ def oxlint(reports: Iterable[Recorded], rule: str) -> Recorded:
     )
     result = typescript.OxlintReport(diagnostics=items)
     return Recorded(
-        text=ok(
-            as_value[json.Value](result, schema=typescript.OxlintReport)
-            >> json.encode
-        ),
+        text=ok(Json(typescript.OxlintReport).render(result)),
         status=1
         if any(item.get("severity") == "error" for item in items)
         else 0,

@@ -5,6 +5,7 @@ from typing import Final, final
 lazy from collections.abc import Callable
 
 import pygit2
+import std.files
 from librarian.core.digests import TreeId
 from librarian.core.holds import Commit
 from librarian.core.keys import Key
@@ -17,11 +18,11 @@ from librarian.shell.infrastructure.outcome_notes.plans import (
     read_plan,
 )
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
-from std.files import write_bytes
 from std.record import record
 from std.result import Err, raised
 from std.runtime import run
 
+from checks.runtime import receipts
 from checks.runtime.git import repository
 from checks.runtime.merge_group_outcomes.program import (
     MAIN,
@@ -31,7 +32,13 @@ from checks.runtime.merge_group_outcomes.program import (
     output,
     workflow_value,
 )
-from checks.runtime.queue_evidence import artifact_name
+from checks.runtime.queue_evidence import (
+    Evidence,
+    artifact_name,
+    expected,
+    rendered,
+    run_name,
+)
 
 WORKFLOW: Final = PurePosixPath(".github/workflows/standards.yml")
 type Fetch = Callable[[str], str]
@@ -147,13 +154,20 @@ def artifact(
             )
 
 
+@final
+@record
+class Download:
+    run: str
+    text: str
+
+
 def download(
     head: HeadCommit,
     *,
     repository: str,
     limit: int,
     fetch: Fetch,
-) -> str:
+) -> Download:
     base = f"repos/{repository}/actions"
     runs = decode(
         fetch(
@@ -176,25 +190,26 @@ def download(
         raise ResolutionError(
             message="the queue receipt does not match the GitHub artifact digest"
         )
-    return text
+    return Download(run=run_name(run.id, attempt=run.run_attempt), text=text)
 
 
 def accepted(
     text: str,
     *,
     verification: OutcomePlan,
-    destination: Path,
-) -> OutcomePlan:
-    raised(run(write_bytes(destination, text.encode(), mode="exclusive")))
-    passes = read_plan(destination)
+    receipt: receipts.Receipt,
+) -> Evidence:
+    passes = decode(text, Evidence)
     if (
-        passes.commit != verification.commit
-        or plan_json(passes) != text
+        passes.receipt != receipt
+        or receipt.checkout.commit != verification.commit
+        or rendered(passes) != text
+        or passes.keys != FrozenList(sorted(FrozenOrderedSet(passes.keys)))
         or not FrozenOrderedSet(passes.keys)
         <= FrozenOrderedSet(verification.keys)
     ):
         raise ResolutionError(
-            message="the queue receipt must contain only verified keys for the landed revision"
+            message="the queue receipt must match the successful run, landed tree and planned checks"
         )
     return passes
 
@@ -206,7 +221,7 @@ def stage(
     verified: Path,
     repository: str,
     fetch: Fetch,
-) -> None:
+) -> receipts.Receipt:
     main = read_plan(plan)
     verification = read_plan(verified)
     head = repo.head.peel(pygit2.Commit)
@@ -220,17 +235,22 @@ def stage(
         raise ResolutionError(
             message="the trusted retention plan must match the checked-out main revision"
         )
-    text = download(
-        HeadCommit(id=Commit(main.commit), tree_id=TreeId(str(head.tree_id))),
+    tree = str(head.tree_id)
+    fresh = receipts.read(expected(verified))
+    source = download(
+        HeadCommit(id=Commit(main.commit), tree_id=TreeId(tree)),
         repository=repository,
-        limit=len(plan_json(verification).encode()),
+        limit=len(plan_json(verification).encode()) + len(fresh.encode()) + 512,
         fetch=fetch,
     )
-    passes = accepted(
-        text, verification=verification, destination=plan.parent / "queue.json"
+    receipt = receipts.Receipt(
+        run=source.run,
+        checkout=receipts.Checkout(commit=main.commit, tree=tree, index=tree),
+        executions=decode(fresh, FrozenList[str]),
     )
+    passes = accepted(source.text, verification=verification, receipt=receipt)
     if not passes.keys:
-        return
+        return receipt
     observations = outcomes_at(
         repo, environment=FrozenOrderedDict.of({OUTCOME_SCOPE: "main"})
     )
@@ -238,6 +258,7 @@ def stage(
     observations.put(
         FrozenOrderedDict((Key(key), passed) for key in passes.keys)
     )
+    return receipt
 
 
 def api(endpoint: str) -> str:
@@ -258,10 +279,13 @@ def import_passes(plan: Path, *, verified: Path, revision: str) -> None:
             raise ResolutionError(message=error.message)
         case opened:
             repo = opened.value
-    stage(
+    receipt = stage(
         repo,
         plan=plan,
         verified=verified,
         repository=workflow_value("GITHUB_REPOSITORY"),
         fetch=api,
     )
+    target = Path(workflow_value("GITHUB_OUTPUT"))
+    text = f"receipt={receipts.rendered(receipt)}\n"
+    raised(run(text >> std.files.write(str, mode="append") >> target))

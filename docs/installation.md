@@ -33,9 +33,10 @@ Run `uv lock` and commit `uv.lock` with the configuration. Run the following com
 
 ## Run and verify
 
-- `checks run [PART...]` runs the selected parts, or all parts when none are named. Librarian computes a key from the inputs of each unit, such as one Python test function. The runner reuses matching outcomes and records new ones.
-- `checks run --static [PART...]` runs the fast stage and records its passes. A full run can reuse them. Tests, doctests and project commands run in the later stage. Mutation has its own command.
-- `checks verify` reads the recorded evidence and reports missing passes. A merge queue running `checks verify --reuse-proof` can skip planning for an identical tree. On a proof miss in a GitHub merge group it runs only units missing evidence for their keys. A failed unit or a verification error blocks the merge. With [outcome retention](outcome-retention.md) enabled, the read-only queue uploads new passes for trusted retention to verify and publish after landing.
+- `checks run` runs every unit that needs fresh execution. Librarian allows reuse only when the runner enforces the declared inputs and the evidence agrees. Current pytest runs always need execution. Each successful full run writes a receipt in the checkout's Git directory.
+- `checks verify` reads eligible passes and the receipt for the last full run. It checks the commit, Git index, working tree, invocations and declared inputs without running checks. A new run retires the previous receipt, even if the new run fails or covers only part of the project.
+- `checks run [PART...]` selects parts. `checks run --static [PART...]` selects the fast stage. Neither selection issues a full receipt. A later full run can reuse eligible passes. Mutation has its own command.
+- A GitHub merge group runs `checks verify --reuse-proof` with read-only access. It checks eligibility again and runs units missing evidence, including every unit that requires fresh execution. [Trusted retention](outcome-retention.md) validates the queue receipt before verification on main.
 - `checks fix [PART...]` applies the pinned formatters and safe lint fixes and names every changed file.
 - `checks generate architecture` refreshes marked architecture sections from the import graph. The Python project declares an import-linter `root_package` in a flat or `src` layout.
 - `checks explore [--seconds N] PART TEST...` draws fresh property examples for the selected tests. The default time limit is 600 seconds. Use pytest node IDs, Cargo test filters or Vitest file filters. Commit a shrunk failure as an explicit example so the next run replays it.

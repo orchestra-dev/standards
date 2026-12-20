@@ -1,9 +1,8 @@
 from typing import Final
 lazy from pathlib import Path
 
-from std.codec import decode_text
+import std.files
 from std.collections import FrozenOrderedDict
-from std.files import read_bytes
 from std.result import Ok
 from std.runtime import run
 lazy from std.collections import OrderedMapping
@@ -37,7 +36,7 @@ def location(repo: Result[Repository, GitFailure], *, run: Run) -> Path:
 
 
 def remembered(path: Path) -> FrozenOrderedDict[str, int]:
-    match run(read_bytes(path) >> decode_text, core_limit=1):
+    match run(path >> std.files.read(str), core_limit=1):
         case Ok(text):
             return FrozenOrderedDict.of(durations_of(text))
         case _:

@@ -7,6 +7,7 @@ from typing import Final, final
 lazy from collections.abc import Iterable, Iterator
 
 import pytest
+import std.files
 from librarian.shell.application import (
     Librarian,
     SessionRuns,
@@ -16,7 +17,6 @@ from librarian.shell.application import (
 from librarian.shell.interfaces.recorder import start_recording
 from pydantic import TypeAdapter
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
-from std.files import write_bytes
 from std.record import record, stateful
 from std.result import catching, raised
 from std.runtime import run
@@ -131,7 +131,11 @@ def recorded_cases(
 def write_recording(path: Path, *, document: TestRecording) -> None:
     raised(
         run(
-            write_bytes(path, TypeAdapter(TestRecording).dump_json(document)),
+            (
+                TypeAdapter(TestRecording).dump_json(document)
+                >> std.files.write(bytes)
+                >> path
+            ),
             core_limit=1,
         )
     )

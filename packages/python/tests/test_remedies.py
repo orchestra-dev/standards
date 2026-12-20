@@ -32,21 +32,31 @@ lazy from std.collections import OrderedMapping, OrderedSet
 
 from standards_python.languages import python
 from standards_python.rules.catalog import (
+    ACQUIRE_IN_WITH,
+    COMPOSE_FORWARDED_STEPS,
     ENUM_MEMBER_SET,
+    HOST_FILESYSTEM_PATH,
     NESTED_EFFECT_RUN,
+    RETRY_WITH_SCHEDULE,
     SPECIALISE_THE_CALL,
 )
 from tests.cases import CASES
 from tests.remedies import (
     CHECKED_POSITION,
     CHECKS,
+    COMPOSED_PRICE,
     COMPOSED_WORK,
+    FILE_STEPS,
+    FORWARDED_PRICE,
     LANGUAGE_TRAITS,
+    MANAGED,
+    POLLING,
     PROJECT,
     QUEUE,
     QUEUE_AFTER,
     QUEUE_BEFORE,
     REWRITES,
+    SCHEDULED,
     rule_path,
 )
 
@@ -100,6 +110,22 @@ def catalog_examples() -> Iterator[tuple[str, Example]]:
 def passing_examples() -> OrderedMapping[str, Example]:
     examples = FrozenList((
         *catalog_examples(),
+        (
+            rule_path(COMPOSE_FORWARDED_STEPS),
+            Example(rule=COMPOSE_FORWARDED_STEPS, code=COMPOSED_PRICE),
+        ),
+        (
+            rule_path(RETRY_WITH_SCHEDULE),
+            Example(rule=RETRY_WITH_SCHEDULE, code=SCHEDULED),
+        ),
+        (
+            rule_path(HOST_FILESYSTEM_PATH),
+            Example(rule=HOST_FILESYSTEM_PATH, code=FILE_STEPS),
+        ),
+        (
+            rule_path(ACQUIRE_IN_WITH),
+            Example(rule=ACQUIRE_IN_WITH, code=MANAGED),
+        ),
         (
             rule_path(NESTED_EFFECT_RUN),
             Example(rule=NESTED_EFFECT_RUN, code=COMPOSED_WORK),
@@ -229,6 +255,8 @@ def make_project(root: Path, *, examples: OrderedMapping[str, Example]) -> Path:
             "src/remedies/shell/__init__.py": "",
             "src/remedies/__init__.py": "",
             rule_path(SPECIALISE_THE_CALL): QUEUE,
+            rule_path(RETRY_WITH_SCHEDULE): POLLING,
+            rule_path(COMPOSE_FORWARDED_STEPS): FORWARDED_PRICE,
             **FrozenOrderedDict(
                 (example.path, example.source) for example in REWRITES
             ),
@@ -279,6 +307,8 @@ def test_python_remedies_pass_the_assembled_rule_checks(tmp_path: Path) -> None:
     (rules,) = (check for check in checks if check.name == RULES)
     expected = FrozenOrderedSet((
         (rule_path(SPECIALISE_THE_CALL), SPECIALISE_THE_CALL),
+        (rule_path(RETRY_WITH_SCHEDULE), RETRY_WITH_SCHEDULE),
+        (rule_path(COMPOSE_FORWARDED_STEPS), COMPOSE_FORWARDED_STEPS),
     ))
     assert observed(ran(symbols, given=given)) == expected
     apply_rewrites(given, rules=rules)

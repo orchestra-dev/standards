@@ -3,11 +3,12 @@ from pathlib import Path, PurePosixPath
 from stat import S_ISDIR, S_ISREG
 from typing import NamedTuple, assert_never, final
 
+import std.result
 from librarian.core.digests import content_digest
 from librarian.shell.interfaces.digests import file_content_digest
 from pygit2 import Blob, GitError
 from std import runtime
-from std.codec import as_type, toml
+from std.codec import Toml
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.record import stateful
 from std.result import Err, Ok, Result, catching, collected, value
@@ -20,6 +21,7 @@ from checks.plan.declaration import Context
 from checks.plan.selection import Project
 from checks.runtime.git import repository, untracked, worktree
 from checks.runtime.schemas import decode_checks
+lazy from checks.base.git_index import GitFailure, Snapshot
 lazy from checks.plan.command_checks import ChecksFile, Manifests
 lazy from checks.plan.declaration import Check
 lazy from checks.runtime.git import Repository
@@ -39,12 +41,18 @@ def read(path: Path) -> str | None:
     return path.read_bytes().decode().replace("\r\n", "\n")
 
 
+@std.result.do
+def tracked_snapshot(project: Path) -> std.result.Steps[Snapshot, GitFailure]:
+    snapshot = yield from worktree(project)
+    return tracked(snapshot)
+
+
 def context_of(run: Run) -> Context:
     return Context(
         project=run.project,
         standards=run.home,
         pins=run.pins,
-        snapshot=worktree(run.project),
+        snapshot=tracked_snapshot(run.project),
         logs=run.logs,
         tools=run.tools,
         environment=run.environment,
@@ -130,7 +138,8 @@ def input_of(run: Run, *, name: str, kind: str) -> Result[Input, str]:
     )
 
 
-def test_inputs_of(run: Run) -> Result[str | None, str]:
+@std.result.do
+def test_inputs_of(run: Run) -> std.result.Steps[str | None, str]:
     declarations = (
         ("env", run.test_env),
         ("file", run.test_file_variables),
@@ -141,7 +150,8 @@ def test_inputs_of(run: Run) -> Result[str | None, str]:
         for kind, names in declarations
         for name in FrozenOrderedSet(sorted(names))
     )
-    return inputs >> digest_if_present
+    given = yield from inputs
+    return digest_if_present(given)
 
 
 def digest_if_present(entries: OrderedSequence[Input]) -> str | None:
@@ -167,7 +177,7 @@ def case_manifest(
         case Err(error):
             return Err(Malformed(message=str(error)))
         case Ok(text):
-            return as_type[toml.Text[CaseManifest]](text)
+            return Toml(CaseManifest).parse(text)
         case _:
             assert_never(source)
 

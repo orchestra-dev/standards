@@ -7,7 +7,12 @@ lazy from collections.abc import Iterable, Iterator
 import pygit2
 import pytest
 from standards_testkit.helpers import GIT, decode_json, entry
-from standards_testkit.runner import FakeLanguage, loadable, read_check
+from standards_testkit.runner import (
+    FakeLanguage,
+    controlled,
+    loadable,
+    read_check,
+)
 from standards_testkit.shells import AT_PINS, cache_at, committed, faked, shell
 from standards_testkit.worktrees import commit_index, track, with_origin, write
 from std.collections import (
@@ -15,7 +20,6 @@ from std.collections import (
     FrozenOrderedDict,
     FrozenOrderedSet,
 )
-from std.effect import threaded
 
 from checks.base.values import Failed, Passed, Reason, Skipped, Verdict
 from checks.cli import UNRATCHETED, commanded, ratchet
@@ -30,6 +34,7 @@ from checks.plan.declaration import (
 )
 from checks.plan.stream import CheckLine, RunResult
 from checks.plan.tools import Tool
+from checks.runtime.adapters import offload
 
 TIDY: Final = "tidy\n"
 FORMAT: Final = Check(
@@ -128,7 +133,7 @@ def test_fix_writes_what_a_failing_format_wants_and_records_nothing(
     assert not notes_of(project)
     assert not notes_of(tmp_path / "origin.git")
     assert commanded(given, given=("run",)) == 0
-    assert notes_of(tmp_path / "origin.git")
+    assert not notes_of(tmp_path / "origin.git")
 
 
 def test_fix_reports_a_file_not_in_utf8_naming_it(
@@ -238,7 +243,7 @@ def met(context: Context) -> CheckWork:
         ended = LAST_RAN if folder.name == "b" else Passed()
         return Verdict(status=ended if seen else Failed())
 
-    return threaded(performed)
+    return offload(performed)
 
 
 def test_the_parts_slow_checks_run_at_once_and_report_in_part_order(
@@ -309,7 +314,7 @@ def passing(context: Context) -> CheckWork:
             (folder / context.project.name).touch()
         return Verdict(status=Passed())
 
-    return threaded(performed)
+    return offload(performed)
 
 
 def part_of(logs: Path) -> str:
@@ -385,7 +390,10 @@ def test_static_proves_only_the_fast_checks_and_a_full_run_reuses_them(
         "python": partial(loadable, FakeLanguage(declared=checks)),
     })
     given = shell(
-        project, known=known, environment=GIT | cache_at(tmp_path / "cache")
+        project,
+        known=known,
+        profile=controlled("checks.toml"),
+        environment=GIT | cache_at(tmp_path / "cache"),
     )
     assert commanded(given, given=("run", "--static", ".")) == 0
     lint, _ = capsys.readouterr().out.splitlines()

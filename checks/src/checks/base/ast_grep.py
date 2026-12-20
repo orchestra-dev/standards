@@ -1,9 +1,9 @@
 from dataclasses import field, replace
-from functools import partial
 from pathlib import PurePath, PurePosixPath
 from typing import Final, final
 lazy from collections.abc import Iterable, Iterator
 
+import std.result
 from std.collections import (
     FrozenList,
     FrozenOrderedDict,
@@ -345,15 +345,17 @@ def located(
     )
 
 
+@std.result.do
 def run(
     scanned: Scanned,
     *,
     exceptions: Exceptions,
     records: Records,
-) -> Result[Outcome, Malformed]:
-    return named(
+) -> std.result.Steps[Outcome, Malformed]:
+    found = yield from named(
         scanned.report, items=scanned.items, records=records
-    ) >> partial(judged, scanned=scanned, exceptions=exceptions)
+    )
+    return judged(found, scanned=scanned, exceptions=exceptions)
 
 
 def judged(

@@ -2,24 +2,34 @@ from functools import partial
 from pathlib import Path, PurePosixPath
 lazy from collections.abc import Callable, Iterable
 
+import std.files
+from checks.runtime.adapters import offload
 from std.collections import FrozenList, FrozenOrderedDict, OrderedMapping
-from std.effect import Effect, collected, effect, threaded
-from std.files import read_bytes, write_bytes
-from std.result import Err, Ok, Result, value
+from std.effect import Effect, collected, effect
+from std.result import Err, Ok, Result, raised, value
 from std.schema import Malformed
 
 
+def regular_kind(kind: std.files.FileKind | OSError) -> bool:
+    return kind is std.files.FileKind.REGULAR
+
+
 def regular(path: Path) -> Effect[bool]:
-    return threaded(path.is_file)
+    return std.files.file_kind(path).merged() >> regular_kind
 
 
 @effect
 async def read_regular(path: Path) -> Result[bytes | None, OSError]:
-    return await read_bytes(path) if value(await regular(path)) else Ok(None)
+    return (
+        await (path >> std.files.read(bytes))
+        if value(await regular(path))
+        else Ok(None)
+    )
 
 
-def canonical(path: Path) -> Effect[Path]:
-    return threaded(path.resolve)
+@effect
+async def canonical(path: Path) -> Ok[Path]:
+    return Ok(raised(await (path >> std.files.resolved_path)))
 
 
 def scanned_paths(scan: Callable[[], Iterable[Path]]) -> FrozenList[Path]:
@@ -29,7 +39,7 @@ def scanned_paths(scan: Callable[[], Iterable[Path]]) -> FrozenList[Path]:
 def sorted_paths(
     scan: Callable[[], Iterable[Path]],
 ) -> Effect[FrozenList[Path]]:
-    return threaded(partial(scanned_paths, scan))
+    return offload(partial(scanned_paths, scan))
 
 
 def source_text(contents: bytes) -> str:
@@ -78,7 +88,7 @@ def write_changes(
     changes: OrderedMapping[PurePosixPath, bytes],
 ) -> Effect[FrozenList[None], Malformed]:
     return collected(
-        write_bytes(root / path, patched, mode="replace")
+        (patched >> std.files.write(bytes, mode="replace") >> root / path)
         for path, patched in changes.items()
         if originals.get(path) != patched
     ).failing_as(write_problem)

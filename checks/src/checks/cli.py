@@ -48,6 +48,7 @@ from checks.runtime import (
     options,
     queue_evidence,
     queue_proof,
+    receipts,
     runner,
 )
 from checks.runtime.fixing import fixes
@@ -118,6 +119,9 @@ def complain(lines: Iterable[str]) -> None:
 def host(shell: Shell, *, pins: Pins) -> Host:
     return Host(
         interpreter=interpreter(shell, pins=pins),
+        profile=shell.profile,
+        accepted=shell.accepted,
+        journal=shell.root.temp if shell.root is not None else None,
         clock=shell.clock,
         write=shell.write,
         tell=shell.tell,
@@ -422,11 +426,18 @@ def every(
     mode: CommandMode,
     given: OrderedSequence[str],
 ) -> int:
+    before = receipts.started(shell) if mode == "run" else None
     parts = declared_parts(shell, given=given)
-    return (
-        ratcheted_checks(shell, mode=mode, parts=parts)
-        if parts is not None
-        else 2
+    if parts is None:
+        return 2
+    status = ratcheted_checks(shell, mode=mode, parts=parts)
+    if status or before is None or given or shell.run_scope != "full":
+        return status
+    return receipts.finished(
+        before,
+        shell=shell,
+        projects=((shell.folder / part.path).resolve() for part in parts),
+        stages=stages_of(mode),
     )
 
 
@@ -743,7 +754,24 @@ def verify(shell: Shell, *, proof_mode: ProofMode | None) -> int:
         case ProofMode.REUSE:
             return verify_with_proof(shell, parts=parts)
         case _:
-            return ratcheted_checks(shell, mode="verify", parts=parts)
+            return verified_locally(shell, parts=parts)
+
+
+def verified_locally(shell: Shell, *, parts: OrderedSequence[Part]) -> int:
+    proof = receipts.accepted(shell)
+    if proof is None or not proof.executions:
+        return ratcheted_checks(shell, mode="verify", parts=parts)
+    _ = shell.tell(
+        f"checks verify: confirming fresh results from {proof.run} for tree {proof.checkout.tree}\n"
+    )
+    placed = replace(shell, accepted=FrozenOrderedSet(proof.executions))
+    status = ratcheted_checks(placed, mode="verify", parts=parts)
+    if not status and receipts.accepted(shell) != proof:
+        _ = shell.tell(
+            "checks verify: execution receipt changed during verification\n"
+        )
+        return 2
+    return status
 
 
 def verify_with_proof(shell: Shell, *, parts: OrderedSequence[Part]) -> int:
@@ -789,7 +817,7 @@ def proof_checked(
                 ),
             )
         case _:
-            return ratcheted_checks(shell, mode="verify", parts=parts)
+            return verified_locally(shell, parts=parts)
 
 
 @catching(GitError, KeyError, OSError, ValueError)
@@ -810,16 +838,25 @@ def queue_reused(
     if proof is None:
         return False
     match queue_proof.reused(proof):
-        case Ok(value=True):
+        case Ok(value=True) if still_proven(shell, parts=parts):
             elapsed = shell.clock() - started
             _ = shell.write(
-                f"checks verify: reused complete pass without per-unit planning ({elapsed:.2f}s)\n"
+                f"checks verify: reused complete pass after checking eligibility ({elapsed:.2f}s)\n"
             )
             return True
         case Err(error) if mode is ProofMode.QUEUE:
             raise error
         case _:
             return False
+
+
+def silent(_line: str) -> None:
+    return None
+
+
+def still_proven(shell: Shell, *, parts: OrderedSequence[Part]) -> bool:
+    placed = replace(shell, write=silent, tell=silent)
+    return all_checked(placed, mode="verify", parts=parts) == 0
 
 
 QUEUE_TOKENS: Final = FrozenOrderedSet(("GH_TOKEN", "GITHUB_TOKEN"))
@@ -1031,7 +1068,11 @@ def plan_for(
     parts, pins = inputs
     placed = replace(shell, environment=shell.environment | selected(pins))
     planning = Host(
-        interpreter=None, clock=shell.clock, write=shell.write, tell=shell.tell
+        interpreter=None,
+        clock=shell.clock,
+        write=shell.write,
+        tell=shell.tell,
+        profile=shell.profile,
     )
     warmed(
         shell.folder,
@@ -1049,6 +1090,18 @@ def plan_for(
             return None
         case returned:
             planned = returned.value
+    return attested_batches(
+        shell, commit=commit, planned=planned, verification=verification
+    )
+
+
+def attested_batches(
+    shell: Shell,
+    *,
+    commit: str,
+    planned: OrderedSequence[runner.PlanKeys],
+    verification: Path | None,
+) -> OutcomePlan | None:
     checked = FrozenOrderedSet(
         key for batch in planned for key in batch.verification
     )
@@ -1059,6 +1112,12 @@ def plan_for(
     trusted = attested(shell, plan=plan)
     if trusted is not None and verification is not None:
         queue_evidence.write_keys(verification, commit=commit, keys=checked)
+        queue_evidence.write_expected(
+            verification,
+            executions=(
+                stamp for batch in planned for stamp in batch.executions
+            ),
+        )
     return trusted
 
 

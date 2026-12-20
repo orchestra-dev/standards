@@ -17,13 +17,14 @@ from checks.plan.declaration import (
     Toolchain,
     Whole,
 )
+from checks.runtime.adapters import offload
 from std.collections import (
     FrozenList,
     FrozenOrderedSet,
     OrderedSequence,
     OrderedSet,
 )
-from std.effect import Scope, Steps, do, threaded
+from std.effect import Scope, Steps, do
 from std.schema import Malformed
 lazy from checks.languages.scanning import Scans
 
@@ -200,7 +201,7 @@ def enforced(context: Context, *, scans: Scans) -> Steps[Verdict, Never, Scope]:
         context.project,
         paths=written_in(context, language="rust"),
     )
-    match (yield from threaded(read).merged()):
+    match (yield from offload(read).merged()):
         case Malformed() as error:
             failure = yield from resolved.unreadable(error, context=context)
             return failure
@@ -213,9 +214,9 @@ def enforced(context: Context, *, scans: Scans) -> Steps[Verdict, Never, Scope]:
         case Verdict() as evidence:
             pass
         case policy:
-            verdict = yield from threaded(partial(scan, policy=policy))
+            verdict = yield from offload(partial(scan, policy=policy))
             return verdict
-    syntax = yield from threaded(
+    syntax = yield from offload(
         partial(scan, policy=ScanPolicy(allowed=allowed_macro))
     )
     return incomplete(syntax, evidence=evidence)

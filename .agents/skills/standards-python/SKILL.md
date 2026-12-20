@@ -36,7 +36,7 @@ description: The standards' rules for Python code. Use whenever you write or edi
 ## Control flow
 
 - keep each function's cognitive complexity at 10 or under: return early, match on the shape, and move a nested branch into a named function (`STR002`)
-- acquire it in a `with` that releases it, yield it from a context manager that closes it, or bind the acquisition and release with `key.managed(acquire, release)(...)[work]` from `std.capabilities` (`acquire-in-with`)
+- acquire it in a `with` that releases it, yield it from a context manager that closes it, or bind the acquisition and release with `key.managed(acquire, release)(argument)(work)` from `std.capabilities`. For a POSIX spawn, use `std.command.command` to wait for completion or `std.command.command_logged` to wait with both streams in one file. For a PID, cancellation or exit status, supervise the child and reap it with `os.waitpid(pid, 0)` in `finally`. For a worker that must outlive its caller and append both streams to one log, use `std.command.detached(argv, log=path)` when your std pin provides it. Success confirms launch only. The host must reap orphans. Check the worker's state before retrying a cancelled launch (`acquire-in-with`)
 - bind the value where you test its truthiness, as in `if found := parse(row):`. Preserve explicit comparisons with `None` (`bind-in-the-test`)
 - write the value in the head: `match parse(raw):` when no arm reads it, `match (parsed := parse(raw)):` when one does (`bind-the-match-subject`)
 - bound it: take a known number with `islice`, stop on a condition with `takewhile`, or iterate a finite source (`bounded-iteration`)
@@ -61,6 +61,7 @@ description: The standards' rules for Python code. Use whenever you write or edi
 - test the value itself: `if x:` is false for `None` and for empty (`redundant-none-empty-check`)
 - apply the function over the values with `any`: `any(g(x) for x in (a, b, c, d))` (`repeated-function-or-chain`)
 - join the skip conditions in one guard, `if item.a or item.b: continue`, or filter the source (`repeated-if-continue`)
+- use `retry(on=Pending)[schedule](body)` with the matching failure. Keep the readiness check inside the body and one-time publication outside. For n attempts use `take(n - 1)` pauses after the first attempt (`retry-with-schedule`)
 - bracket the group you mean: `(a & b) >> f` to run `f` on the pair, or `a & (b >> f)` to run it on `b` (`shift-under-and-is-bracketed`)
 - write the fallback once: `stdout or ""` (`stdout-or-if-stdout`)
 - start it with `group.create_task(...)` inside `async with TaskGroup() as group:`; for blocking work, await `asyncio.to_thread(...)` (`structured-tasks`)
@@ -75,6 +76,7 @@ description: The standards' rules for Python code. Use whenever you write or edi
 - call the target directly in place of a function that only passes its arguments on to another call (`STR001`)
 - move a cohesive operation and its callers to their owner and remove the superseded entry point (`class-method-count`)
 - have the closure take the value and return the new one, and bind the result: `total = step(total, item)` (`closures-return-values`)
+- compose the existing steps with `>>`. Keep `@do` when a later step also needs an earlier value (`compose-forwarded-steps`)
 - move the call into an async `@effect` function (`direct-io`)
 - give the method a collaborator through a field or a capability from `std.capabilities`, and bind the concrete implementation where the shell assembles the work (`effects-are-collaborators`)
 - delete the `__init__`; the class inherits the default constructor (`empty-init`)
@@ -167,7 +169,7 @@ description: The standards' rules for Python code. Use whenever you write or edi
 - declare the fields the error carries, `@final @error class ParseError(Exception): line: int`, or raise an existing error (`empty-exception-subclass`)
 - return a `Result` from `std.result`: `Ok(value)` on success, `Err(...)` on failure (`go-style-err-tuple-return`)
 - declare the vendor exceptions a shell function handles with std's `@catching(...)` decorator (`guarded-vendor-calls`)
-- read the file once with `read_bytes(path)` from `std.files` and handle the resulting `OSError` if the read fails (`lbyl-isfile-before-open`)
+- read the file once with `path >> read(bytes)` from `std.files` and handle the resulting `OSError` if the read fails (`lbyl-isfile-before-open`)
 - decorate the function with `@catching(...)` from `std.result`, or from `std.effect` for an async step, naming the exceptions it turns into an `Err`; any other exception stays a defect (`no-try-except`)
 - decode the input into a domain type where it enters, and take that type, so the function has nothing left to reject (`raise-guard-ladder`)
 - check the conditions in one validator that returns a `Result` from `std.result`, and return its `Err` (`repeated-if-return-error`)

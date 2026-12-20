@@ -2,8 +2,11 @@ from pathlib import Path, PurePosixPath
 from typing import Literal, NotRequired, TextIO, TypedDict
 lazy from collections.abc import Iterator
 
+import std.files
+import std.result
 from checks.base.schema import FrozenJsonValue
-from std.codec import as_type, decode_text, json
+from checks.runtime.adapters import offload
+from std.codec import Json, JsonValue, Utf8
 from std.collections import (
     FrozenList,
     FrozenOrderedDict,
@@ -11,8 +14,8 @@ from std.collections import (
     OrderedSequence,
 )
 from std.command import command_status
-from std.effect import Steps, collected, do, effect, settled, threaded
-from std.files import FileKind, file_kind, read_bytes
+from std.effect import Steps, collected, do, effect, settled
+from std.files import FileKind, file_kind
 from std.result import Err, Ok, Result
 from std.schema import Malformed
 
@@ -27,36 +30,36 @@ from standards_typescript.rules.tsgolint import (
 )
 
 
-class CompilerOptions(TypedDict, extra_items=json.Value):
+class CompilerOptions(TypedDict, extra_items=JsonValue):
     typeRoots: FrozenList[str]
 
 
-class MergedConfig(TypedDict, extra_items=json.Value):
+class MergedConfig(TypedDict, extra_items=JsonValue):
     extends: tuple[str, str]
     compilerOptions: CompilerOptions
 
 
-class Rule(TypedDict, extra_items=json.Value):
+class Rule(TypedDict, extra_items=JsonValue):
     name: str
-    options: NotRequired[json.Value]
+    options: NotRequired[JsonValue]
 
 
-class RulesPayload(TypedDict, extra_items=json.Value):
+class RulesPayload(TypedDict, extra_items=JsonValue):
     file_paths: FrozenList[str]
     rules: FrozenList[Rule]
 
 
-class HeadlessPayload(TypedDict, extra_items=json.Value):
+class HeadlessPayload(TypedDict, extra_items=JsonValue):
     version: Literal[2]
     configs: FrozenList[RulesPayload]
     source_overrides: FrozenOrderedDict[str, str] | None
 
 
-class ResolvedConfig(TypedDict, extra_items=json.Value):
+class ResolvedConfig(TypedDict, extra_items=JsonValue):
     files: NotRequired[FrozenList[str]]
 
 
-def frozen_json(value: json.Value) -> FrozenJsonValue:
+def frozen_json(value: JsonValue) -> FrozenJsonValue:
     match value:
         case str() | int() | float() | None:
             return value
@@ -69,7 +72,7 @@ def frozen_json(value: json.Value) -> FrozenJsonValue:
 
 
 def frozen_document(
-    document: OrderedMapping[str, json.Value],
+    document: OrderedMapping[str, JsonValue],
 ) -> Iterator[tuple[str, FrozenJsonValue]]:
     return ((name, frozen_json(value)) for name, value in document.items())
 
@@ -102,8 +105,18 @@ def headless_of(payload: HeadlessPayload) -> Headless:
     )
 
 
-def resolved_files(config: ResolvedConfig) -> Iterator[PurePosixPath]:
-    return map(PurePosixPath, config.get("files", ()))
+@std.result.do
+def merged_config(text: str) -> std.result.Steps[Merged, Malformed]:
+    config = yield from Json(MergedConfig).parse(text)
+    return merged_of(config)
+
+
+@std.result.do
+def resolved_files(
+    found: Result[ResolvedConfig, Malformed],
+) -> std.result.Steps[FrozenList[PurePosixPath], Malformed]:
+    config = yield from found
+    return FrozenList(map(PurePosixPath, config.get("files", ())))
 
 
 @effect
@@ -114,11 +127,15 @@ async def read(path: Path) -> Result[str | None, Malformed | OSError]:
         case Err(error):
             return Err(error)
         case Ok(FileKind.REGULAR):
-            match await read_bytes(path):
+            match await (path >> std.files.read(bytes)):
                 case Err(error):
                     return Err(error)
                 case content:
-                    return decode_text(content.value) >> normalized_text
+                    match Utf8.parse(content.value):
+                        case Ok(text):
+                            return Ok(normalized_text(text))
+                        case failure:
+                            return Err(failure.error)
         case _:
             return Ok(None)
 
@@ -154,15 +171,12 @@ async def overlaid(
             return Ok(
                 Overlay(
                     merged_path=PurePosixPath(launch.merged),
-                    merged=json.decode(merged)
-                    >> as_type[MergedConfig]
-                    >> merged_of,
+                    merged=merged_config(merged),
                     original=compiler,
                     included=included,
-                    resolved=json.decode(resolved)
-                    >> as_type[ResolvedConfig]
-                    >> resolved_files
-                    >> FrozenList[PurePosixPath],
+                    resolved=resolved_files(
+                        Json(ResolvedConfig).parse(resolved)
+                    ),
                     cwd=cwd,
                 ),
             )
@@ -179,12 +193,14 @@ def tsgolint(
     stdin: TextIO,
     cwd: Path,
 ) -> Steps[int, Malformed | OSError]:
-    launch = yield from settled(json.decode(text) >> as_type[Launch])
+    launch = yield from settled(Json(Launch).parse(text))
     original = cwd / COMPILER
     found = yield from overlaid(launch, original=original, cwd=cwd)
-    incoming = yield from threaded(stdin.read, catching=OSError)
-    headless = json.decode(incoming) >> as_type[HeadlessPayload] >> headless_of
-    outcome = yield from settled(overlay(found, headless=headless))
+    incoming = yield from offload(std.result.catching(OSError)(stdin.read))
+    headless = yield from settled(Json(HeadlessPayload).parse(incoming))
+    outcome = yield from settled(
+        overlay(found, headless=Ok(headless_of(headless)))
+    )
     for payload in outcome.lines:
         if status := (
             yield from command_status((launch.binary, *flags), stdin=payload)

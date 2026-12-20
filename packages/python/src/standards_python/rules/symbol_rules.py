@@ -32,8 +32,10 @@ from standards_python.rules import (
     record_fields,
     record_variants,
     report_tables,
+    retry_loops,
     single_argument,
     specialise,
+    step_composition,
     string_dispatch,
     web_literals,
 )
@@ -127,6 +129,8 @@ def file_findings(
         *record_fields.findings(tree, kinds=kinds, decorators=decorators),
         *record_variants.findings(tree, kinds=kinds, files=declarations.files),
         *report_tables.findings(tree, kinds=kinds, path=source.file),
+        *retry_loops.findings(tree, kinds=kinds),
+        *step_composition.findings(tree, kinds=kinds),
         *single_argument.findings(
             tree, kinds=kinds, parameters=declarations.single_parameters
         ),

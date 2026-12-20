@@ -5,6 +5,7 @@ lazy from collections.abc import Iterable, Iterator
 
 from checks.languages.judging import readable, readable_texts
 from checks.plan.units import At, Config, item_path, setting_path
+from checks.runtime.adapters import offload
 from checks.runtime.git import shown
 from checks.runtime.process import invoked
 from checks.runtime.units import repo_path
@@ -13,7 +14,7 @@ from std.collections import (
     FrozenOrderedDict,
     OrderedMapping,
 )
-from std.effect import Effect, Steps, collected, do, threaded
+from std.effect import Effect, Steps, collected, do
 from std.result import Err, Ok, Result
 from std.schema import Malformed
 lazy from checks.base.modules import ModuleName
@@ -61,7 +62,7 @@ def lock_of(context: Context) -> Steps[Path, Never]:
     own = context.project / LOCK
     if (yield from regular(own)):
         return own
-    top = yield from threaded(partial(workspace, context))
+    top = yield from offload(partial(workspace, context))
     return top / LOCK
 
 
@@ -69,20 +70,20 @@ def lock_of(context: Context) -> Steps[Path, Never]:
 def member_manifests(
     context: Context,
 ) -> Steps[FrozenOrderedDict[Path, Pyproject], Malformed]:
-    found = yield from threaded(
+    found = yield from offload(
         partial(invoked, context, argv=("uv", "workspace", "list", "--paths"))
     )
     listed = found.stdout.decode().splitlines() if found.status == 0 else ()
-    folder = yield from threaded(partial(workspace, context))
+    folder = yield from offload(partial(workspace, context))
     top = yield from canonical(folder)
-    shared = yield from threaded(partial(pyproject_loaded, top))
+    shared = yield from offload(partial(pyproject_loaded, top))
 
     @do
     def inherited_member(
         path: Path,
     ) -> Steps[tuple[Path, Pyproject], Malformed]:
         place = yield from canonical(path)
-        declared = yield from threaded(partial(pyproject_loaded, path))
+        declared = yield from offload(partial(pyproject_loaded, path))
         return place, inherited(
             declared,
             root=shared,
@@ -115,7 +116,7 @@ def workspace_members(
 
 @do
 def shared_root(context: Context) -> Steps[Path | None, Never]:
-    folder = yield from threaded(partial(workspace, context))
+    folder = yield from offload(partial(workspace, context))
     top = yield from canonical(folder)
     project = yield from canonical(context.project)
     return None if top == project else top
@@ -123,11 +124,11 @@ def shared_root(context: Context) -> Steps[Path | None, Never]:
 
 @do
 def sourced_pyproject(context: Context) -> Steps[Pyproject, Malformed]:
-    own = yield from threaded(partial(pyproject_loaded, context.project))
+    own = yield from offload(partial(pyproject_loaded, context.project))
     top = yield from shared_root(context)
     if top is None:
         return own
-    shared = yield from threaded(partial(pyproject_loaded, top))
+    shared = yield from offload(partial(pyproject_loaded, top))
     project = yield from canonical(context.project)
     folder = top.relative_to(project, walk_up=True)
     return inherited(own, root=shared, folder=PurePosixPath(folder))
@@ -160,7 +161,7 @@ def git_pins(
     if not names:
         return FrozenList()
     lock = yield from lock_of(context)
-    text = yield from threaded(
+    text = yield from offload(
         partial(readable, lock.parent, path=Path(lock.name))
     )
 
@@ -222,7 +223,7 @@ def trusted_cores(
     own = yield from sourced_pyproject(context)
     found = yield from dependencies(context, own=own)
     pins = yield from git_pins(context, own=own)
-    cache = (yield from threaded(partial(uv_cache, context))) if pins else ""
+    cache = (yield from offload(partial(uv_cache, context))) if pins else ""
     databases = (
         (yield from sorted_paths(partial(Path(cache).glob, GIT_DATABASES)))
         if cache
@@ -230,11 +231,11 @@ def trusted_cores(
     )
     loaded = yield from collected((
         *(
-            threaded(partial(pyproject_loaded, dependency))
+            offload(partial(pyproject_loaded, dependency))
             for dependency in found
         ),
         *(
-            threaded(
+            offload(
                 partial(git_pyproject, pin, cache=cache, databases=databases)
             )
             for pin in pins
@@ -254,10 +255,10 @@ def pure(
     files: Iterable[PurePosixPath],
 ) -> Steps[Outcome, Malformed]:
     root = context.project
-    declared = yield from threaded(partial(pyproject_loaded, root))
-    exceptions = yield from threaded(partial(declared_exceptions, context))
+    declared = yield from offload(partial(pyproject_loaded, root))
+    exceptions = yield from offload(partial(declared_exceptions, context))
     trusted = yield from trusted_cores(context)
-    sources = yield from threaded(partial(readable_texts, root, paths=files))
+    sources = yield from offload(partial(readable_texts, root, paths=files))
     return purity.run(
         declared,
         sources=sources,

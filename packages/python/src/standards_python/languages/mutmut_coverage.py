@@ -3,10 +3,10 @@ from json import dumps
 from pathlib import Path
 lazy from collections.abc import Iterable, Iterator
 
+import std.files
 from checks.runtime.cache import cache_root
 from std.collections import FrozenList, FrozenOrderedDict
 from std.effect import Effect, Steps, do
-from std.files import write_bytes
 lazy from checks.base.mutation import RecordedCoverage
 lazy from checks.plan.declaration import Context
 
@@ -108,9 +108,12 @@ def complete_recording(work: MutationWork) -> RecordedCoverage | None:
     return None
 
 
-def write_request(document: Coverage, *, path: Path) -> Effect[str, OSError]:
+@do
+def write_request(document: Coverage, *, path: Path) -> Steps[str, OSError]:
     payload = dumps(document, default=dict).encode("utf-8")
-    return write_bytes(path, payload) >> canonical(path) >> str
+    yield from (payload >> std.files.write(bytes) >> path)
+    resolved = yield from canonical(path)
+    return str(resolved)
 
 
 def recorded_manifest(

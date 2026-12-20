@@ -6,7 +6,7 @@ from re import fullmatch
 from sys import stdout
 from typing import Final, final
 
-from std.codec import as_type, json
+from std.codec import Json
 from std.collections import FrozenList, FrozenOrderedSet
 from std.command import executed
 from std.record import error, record
@@ -142,7 +142,7 @@ def first_parent_path(revisions: Revisions) -> FrozenList[Revision]:
 
 
 def decoded_payload[T](text: str, schema: type[T], /) -> Result[T, Malformed]:
-    return json.decode(text) >> as_type[schema]
+    return Json(schema).parse(text)
 
 
 def decode[T](text: str, schema: type[T]) -> T:

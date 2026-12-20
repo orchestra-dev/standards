@@ -3,10 +3,10 @@ from pathlib import Path
 from typing import final
 lazy from collections.abc import Iterable
 
-from std.codec import as_type, as_value, decode_text, json
+import std.files
+from std.codec import Json, Utf8
 from std.collections import FrozenList
-from std.effect import effect, threaded
-from std.files import read_bytes, write_bytes
+from std.effect import effect
 from std.record import record
 from std.result import Err, Ok, Result, Steps, do, value
 from std.runtime import run
@@ -23,6 +23,7 @@ from checks.plan.briefs import (
     rendered,
 )
 from checks.plan.declaration import Invocation, SeparateStreams
+from checks.runtime.adapters import offload
 lazy from checks.runtime import options
 lazy from checks.runtime.shell import Shell
 
@@ -78,24 +79,22 @@ def home(
                 message=f"Home failed with status {completed.status}. {detail}"
             )
         )
-    return decode_text(completed.stdout)
+    return Utf8.parse(completed.stdout)
 
 
 @do
 def prepare(shell: Shell, *, assignment: Assignment) -> Steps[Brief, Malformed]:
-    response = (
-        yield from home(
-            shell,
-            words=(
-                "issue",
-                "show",
-                assignment.project,
-                assignment.issue,
-                "--json",
-            ),
-        )
-        >> as_type[json.Text[Response]]
+    text = yield from home(
+        shell,
+        words=(
+            "issue",
+            "show",
+            assignment.project,
+            assignment.issue,
+            "--json",
+        ),
     )
+    response = yield from Json(Response).parse(text)
     received = response.record
     brief = yield from rendered(
         assignment,
@@ -107,16 +106,16 @@ def prepare(shell: Shell, *, assignment: Assignment) -> Steps[Brief, Malformed]:
 
 @effect
 async def placed(output: Path, *, content: bytes) -> Result[None, Malformed]:
-    match await write_bytes(output, content, mode="exclusive"):
+    match await (content >> std.files.write(bytes, mode="exclusive") >> output):
         case Ok():
             return Ok(None)
         case Err(FileExistsError()):
             regular = partial(output.is_file, follow_symlinks=False)
-            if not value(await threaded(regular)):
+            if not value(await offload(regular)):
                 return Err(
                     Malformed(message=f"{output} must be a regular file")
                 )
-            match await read_bytes(output):
+            match await (output >> std.files.read(bytes)):
                 case Ok(held) if held == content:
                     return Ok(None)
                 case _:
@@ -141,10 +140,7 @@ def deliver(
         title=brief.title,
         blocks=FrozenList((Block(prose=Prose(text=brief.text)),)),
     )
-    encoded = (
-        yield from as_value[json.Value](data, preserve_type=False)
-        >> json.encode
-    )
+    encoded = yield from Json(Canvas, preserve_type=False).render(data)
     yield from run(
         placed(output, content=brief.markdown.encode()), core_limit=1
     )

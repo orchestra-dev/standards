@@ -3,7 +3,7 @@ from pathlib import Path
 import pytest
 from standards_testkit.helpers import ok
 from standards_testkit.shells import faked, shell
-from std.codec import as_type, json
+from std.codec import Json
 lazy from standards_testkit.shells import Faked
 
 from checks.cli import commanded
@@ -24,7 +24,7 @@ def captured(call: Invocation) -> str:
     )
     assert isinstance(call.streams, SeparateStreams)
     assert call.streams.stdin is not None
-    canvas = ok(as_type[json.Text[Canvas]](call.streams.stdin.decode()))
+    canvas = ok(Json(Canvas).parse(call.streams.stdin.decode()))
     (block,) = canvas.blocks
     return f"# {canvas.title}\n\n{block.prose.text}\n"
 

@@ -13,6 +13,7 @@ lazy from collections.abc import (
     Iterator,
 )
 
+from librarian.core import outcomes
 from librarian.core.collection import Miscollected
 from librarian.core.declarations import Misdeclared
 from librarian.core.dependencies import (
@@ -20,6 +21,7 @@ from librarian.core.dependencies import (
     DependencyUnindexed,
     Reinstalled,
 )
+from librarian.core.hermetic import EnvironmentFailed
 from librarian.core.keys import (
     IndexBehind,
     IndexerMissing,
@@ -40,9 +42,10 @@ from std.collections import (
     OrderedSequence,
     OrderedSet,
 )
-from std.effect import Effect, threaded
+from std.effect import Effect
 from std.record import record, stateful
 from std.result import Err, Ok, Result, catching, value
+lazy from librarian.core.hermetic import RunnerProfile
 lazy from librarian.core.keys import KeyingRefused
 lazy from std.effect import Scope
 
@@ -124,14 +127,19 @@ from checks.runtime import (
     notes,
     pool,
     process,
+    pytest_audit,
     queue_evidence,
+    receipts,
 )
+from checks.runtime.adapters import offload
 from checks.runtime.budget import OverBudgetError, bounded
 from checks.runtime.git import repository, resolved, top, tracks_modes
 from checks.runtime.installed_tools import packaged_pins
 from checks.runtime.keying import (
+    Input,
     context_of,
     declared,
+    input_digest,
     project_of,
     test_inputs_of,
 )
@@ -215,7 +223,9 @@ def unopened(project: Path, *, failed: KeyingRefused) -> str:
             fix = (
                 "build the pinned indexes for the checkout and its dependencies"
             )
-        case Unlocked() | Reinstalled() | InterpreterLags():
+        case (
+            Unlocked() | Reinstalled() | InterpreterLags() | EnvironmentFailed()
+        ):
             fix = "sync the environment with the lock"
         case Miscollected():
             fix = "correct the pytest collection settings"
@@ -237,6 +247,9 @@ class Host:
     write: Callable[[str], object]
     tell: Callable[[str], object]
     ceiling: int = CEILING
+    profile: RunnerProfile | None = None
+    accepted: FrozenOrderedSet[str] = FrozenOrderedSet()
+    journal: Path | None = None
 
 
 @final
@@ -270,6 +283,7 @@ class State:
     errors: FrozenList[str]
     statuses: FrozenList[Status] = field(default_factory=FrozenList)
     written: FrozenList[str] = field(default_factory=FrozenList)
+    completed: FrozenOrderedSet[tuple[str, str]] = FrozenOrderedSet()
     lasted: FrozenOrderedDict[str, int] = field(
         default_factory=FrozenOrderedDict,
     )
@@ -302,6 +316,7 @@ class Reached:
     kind: Kind
     shipped_version: str | None = None
     manifest: PurePosixPath | None = None
+    audit: pytest_audit.Pending | None = None
 
 
 @final
@@ -354,6 +369,53 @@ def pinned(
     return FrozenOrderedDict((*chosen, *chain, *modes))
 
 
+def argument_identity(
+    argument: str,
+    *,
+    root: Path | None,
+    shipped: OrderedSequence[str],
+) -> tuple[str, str]:
+    if root is not None and argument in shipped:
+        path = Path(argument)
+        if path.is_relative_to(root):
+            return "shipped", path.relative_to(root).as_posix()
+    return "literal", argument
+
+
+def arguments_of(check: Check, *, root: Path | None) -> FrozenList[str]:
+    match check.run:
+        case Command(argv=arguments, cwd=directory, env=env):
+            environment = input_digest(
+                FrozenList(
+                    Input("environment", name, value)
+                    for name, value in sorted(env.items())
+                )
+            )
+            tokens = FrozenList(
+                token
+                for argument in arguments
+                for token in argument_identity(
+                    argument, root=root, shipped=check.shipped
+                )
+            )
+            return FrozenList((
+                *tokens,
+                "cwd",
+                directory,
+                "environment",
+                environment,
+            ))
+        case _ if check.units.tool == "pytest":
+            return FrozenList((
+                "python",
+                "-m",
+                "pytest",
+                *pytest_audit.ARGUMENTS,
+            ))
+        case _:
+            return FrozenList()
+
+
 def checking_of(check: Check, *, session: Session, language: str) -> Checking:
     standards: Path = session.run.home
     home = standards.resolve()
@@ -374,6 +436,8 @@ def checking_of(check: Check, *, session: Session, language: str) -> Checking:
     return Checking(
         check=check_name(language, check=check.name),
         units=check.units,
+        execution=session.host.profile,
+        arguments=arguments_of(check, root=root),
         checkers=check.checkers,
         version=version_of(versions, outside=revision),
         shipped=(
@@ -402,6 +466,8 @@ def command_checking(
     return Checking(
         check=command_check_name(language, check=check),
         units=units_of(check),
+        execution=session.host.profile,
+        arguments=FrozenList(argv(check, pins=session.run.pins)),
         checkers=FrozenList(),
         version=version_of(
             pinned(check.tools, session=session, toolchain=Toolchain.SYSTEM),
@@ -445,6 +511,7 @@ def growing_of(
         root=(repository_root(session) or session.run.project).resolve(),
         otherwise=otherwise_of(session),
         by=named.get,
+        enforced=library.enforced,
     )
 
 
@@ -531,7 +598,7 @@ def defer[**P, T: (Verdict, FrozenList[Check])](
 ) -> Callable[P, Effect[T]]:
     @wraps(step)
     def pending(*args: P.args, **kwargs: P.kwargs) -> Effect[T]:
-        return threaded(partial(step, *args, **kwargs))
+        return offload(partial(step, *args, **kwargs))
 
     return pending
 
@@ -802,7 +869,7 @@ def remembered(
         scoped.keyed for scoped in reached.scopes if scoped.keyed is not None
     )
     match library, repository_at_run:
-        case Opened(), Ok(repo) if ran_units:
+        case Opened(), Ok() if ran_units:
             pass
         case _:
             return state
@@ -811,6 +878,12 @@ def remembered(
     ):
         _ = session.host.tell(f"{message}\n")
         return replace(state, errors=state.errors + FrozenList((message,)))
+    if (
+        reached.manifest is None
+        and reached.shipped_version is None
+        and not any(each.keys for each in ran_units)
+    ):
+        return state
     started = session.host.clock()
     fresh = refreshed(library)
     indexing = indexed(session, before=state.indexing, started=started)
@@ -824,6 +897,26 @@ def remembered(
                 + FrozenList((unopened(session.run.project, failed=failed),)),
                 indexing=indexing,
             )
+    refreshed_state = replace(state, library=fresh, indexing=indexing)
+    if changed := changed_test_state(
+        refreshed_state, reached=reached, before=library, fresh=fresh
+    ):
+        return changed
+    return retained(session, state=refreshed_state, reached=reached, ran=ran)
+
+
+def retained(
+    session: Session,
+    *,
+    state: State,
+    reached: Reached,
+    ran: Ran,
+) -> State:
+    match state.library, session.repo:
+        case Opened() as fresh, Ok(repo):
+            pass
+        case _:
+            return state
     after = keyed(
         (reached.checking,),
         growing=growing_of(
@@ -832,37 +925,31 @@ def remembered(
             checkings=checkings_of(session, project=state.project),
         ),
     )
-    refreshed_state = replace(state, library=fresh, indexing=indexing)
     if after.unknown:
-        return replanned(
-            refreshed_state, checking=reached.checking, batch=after
-        )
-    if changed := changed_test_state(
-        refreshed_state, reached=reached, before=library, fresh=fresh
-    ):
-        return changed
+        return replanned(state, checking=reached.checking, batch=after)
+    commit = resolved(top(repo), revision="HEAD") or ""
+    if reached.audit is not None:
+        _ = reached.audit.finish(fresh, commit=commit)
     kept = observe(
         observed(
             Observing(
                 grain=reached.checking.units.grain,
                 verdict=ran.verdict,
-                ran=ran_units,
+                ran=FrozenList(stale_in(reached.scopes)),
                 after=after.keyed.get(reached.checking.check, FrozenList()),
             ),
             keys=fresh.keys,
             part=fresh.part,
         ),
         keys=fresh.keys,
-        commit=resolved(top(repo), revision="HEAD") or "",
+        commit=commit,
         local=(
             Outcomes(repository=repo, local=queue_evidence.LOCAL)
             if session.run.selection.mode == "queue"
             else None
         ),
     )
-    return replace(
-        refreshed_state, written=FrozenList((*refreshed_state.written, *kept))
-    )
+    return replace(state, written=FrozenList((*state.written, *kept)))
 
 
 def indexed(session: Session, *, before: Indexing, started: float) -> Indexing:
@@ -973,6 +1060,7 @@ def concluded(
     eligible = (
         replace(
             reached,
+            audit=None,
             scopes=FrozenList(
                 scoped
                 for scoped in reached.scopes
@@ -982,7 +1070,16 @@ def concluded(
         if exceeded
         else reached
     )
-    return remembered(session, state=told, reached=eligible, ran=charged)
+    completed_scopes = FrozenOrderedSet(
+        (reached.checking.check, result.scope)
+        for result in results
+        if isinstance(result.decision, LoggedRun)
+        and isinstance(result.decision.status, Passed | Flaky)
+    )
+    executed_state = replace(told, completed=told.completed | completed_scopes)
+    return remembered(
+        session, state=executed_state, reached=eligible, ran=charged
+    )
 
 
 def charged_of(state: State, *, reached: Reached, ran: Ran) -> Ran:
@@ -1058,7 +1155,6 @@ def chosen_of(
                     )
                     or "",
                     scopes=found,
-                    snapshot=state.project.context.snapshot,
                 ),
             )
         case _:
@@ -1227,6 +1323,38 @@ def test_shipment(checking: Checking, *, library: Opened | None) -> str | None:
             return None
 
 
+def batch_context(
+    state: State,
+    *,
+    scopes: OrderedSequence[Scoped],
+    session: Session,
+    batching: Batching,
+) -> tuple[Context, pytest_audit.Pending | None]:
+    audit = (
+        pytest_audit.pending(
+            state.library,
+            scopes=scopes,
+            planned=state.units.get(batching.checking.check, FrozenList()),
+            directory=session.run.logs,
+            run=state.project.context.tools.run,
+        )
+        if session.run.selection.mode == "run"
+        else None
+    )
+    context = replace(
+        state.project.context,
+        audit_pytest=audit.launch if audit is not None else None,
+        jobs=batching.jobs,
+        open_tree=state.library.keys.tree_run
+        if state.library is not None
+        else None,
+        test_environment=declared_test_environment(session.run)
+        if batching.check.name in {"test", MUTATION}
+        else FrozenOrderedDict(),
+    )
+    return context, audit
+
+
 def batch_checked(
     state: State,
     scopes: OrderedSequence[Scoped],
@@ -1235,15 +1363,8 @@ def batch_checked(
     batching: Batching,
 ) -> State:
     check, jobs = batching.check, batching.jobs
-    context = replace(
-        state.project.context,
-        jobs=jobs,
-        open_tree=state.library.keys.tree_run
-        if state.library is not None
-        else None,
-        test_environment=declared_test_environment(session.run)
-        if check.name in {"test", MUTATION}
-        else FrozenOrderedDict(),
+    context, audit = batch_context(
+        state, scopes=scopes, session=session, batching=batching
     )
     chosen = chosen_of(check, state=state, scopes=scopes)
     budget = budget_for(
@@ -1305,6 +1426,9 @@ def batch_checked(
         scopes=FrozenList(scopes),
         kind="check",
         shipped_version=shipment,
+        audit=audit
+        if isinstance(ran, FinishedRun) and not ran.verdict.unrun
+        else None,
     )
     tracked = (
         mutation_timed(
@@ -1542,8 +1666,28 @@ def unread(unfetched: Failure | None, *, run: Run) -> FrozenList[str]:
     return FrozenList((UNFETCHED,))
 
 
+def executions(state: State) -> Iterator[str]:
+    if state.library is not None:
+        yield from receipts.needed(
+            str(state.library.part.path),
+            units=state.units,
+            completed=state.completed,
+        )
+
+
 def finished(session: Session, *, state: State) -> int:
     status = state_status(state)
+    if (
+        status == "passed"
+        and session.run.selection.mode in {"run", "queue"}
+        and session.host.journal is not None
+    ):
+        receipts.recorded(
+            session.host.journal,
+            project=session.run.project,
+            stage=session.run.selection.stage,
+            executions=executions(state),
+        )
     if (
         status == "passed"
         and session.run.selection.mode == "queue"
@@ -1568,6 +1712,31 @@ def finished(session: Session, *, state: State) -> int:
     return exit_code(status)
 
 
+def verification_standings(
+    state: State,
+    *,
+    check: str,
+    accepted: OrderedSet[str],
+) -> Iterator[Standing]:
+    found = standings_of(state, check=check)
+    if state.library is None:
+        return
+    if found is None:
+        return
+    scopes = state.units.get(check, FrozenList())
+    stamps = receipts.needed(
+        str(state.library.part.path),
+        units=FrozenOrderedDict(((check, scopes),)),
+    )
+    confirmed = any(stamp in accepted for stamp in stamps)
+    yield from (
+        replace(each, outcome=outcomes.Passed())
+        if confirmed and not each.keyed.keys
+        else each
+        for each in found
+    )
+
+
 def surveyed(session: Session, *, state: State) -> Plan:
     if state.errors:
         return Plan(errors=state.errors)
@@ -1576,9 +1745,13 @@ def surveyed(session: Session, *, state: State) -> Plan:
         project=state.project,
         checks=session.declared.checks,
         standings=FrozenOrderedDict(
-            (check, found)
+            (
+                check,
+                verification_standings(
+                    state, check=check, accepted=session.host.accepted
+                ),
+            )
             for check in state.units
-            if (found := standings_of(state, check=check)) is not None
         )
         if state.library is not None
         else None,
@@ -1651,7 +1824,13 @@ def initial(
     found = library_of(started, repo=session.repo)
     indexing = indexed(session, before=Indexing(), started=opening)
     match found:
-        case Opened() as library:
+        case Opened() as opened_library:
+            profile = session.host.profile
+            library = (
+                replace(opened_library, enforced=FrozenOrderedSet((profile,)))
+                if profile is not None
+                else opened_library
+            )
             every = FrozenList(checkings_of(session, project=project))
             batch: Batch = keyed(
                 chosen_checkings(session, project=project, every=every),
@@ -1750,6 +1929,7 @@ def aggregate_mutations(
 class PlanKeys:
     verification: FrozenOrderedSet[str]
     mutations: FrozenOrderedSet[str]
+    executions: FrozenOrderedSet[str]
 
 
 def addresses(groups: Iterable[Iterable[Keyed]]) -> Iterator[str]:
@@ -1790,6 +1970,9 @@ def plan_keys(
     return Ok(
         PlanKeys(
             verification=FrozenOrderedSet(addresses(state.units.values())),
+            executions=FrozenOrderedSet(
+                receipts.needed(str(state.library.part.path), units=state.units)
+            ),
             mutations=FrozenOrderedSet(addresses(mutations.keyed.values())),
         )
     )

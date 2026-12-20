@@ -7,7 +7,7 @@ from typing import TypedDict
 import pytest
 from checks.runtime.process import run
 from standards_testkit.helpers import decode_json
-from std.codec import json
+from std.codec import JsonValue
 from std.collections import FrozenList, FrozenOrderedDict, OrderedSequence
 
 from standards_typescript.cli import launched
@@ -18,11 +18,11 @@ def project(tmp_path: Path) -> Path:
     return tmp_path
 
 
-class Sent(TypedDict, extra_items=json.Value):
+class Sent(TypedDict, extra_items=JsonValue):
     source_overrides: FrozenOrderedDict[str, str]
 
 
-class Extending(TypedDict, extra_items=json.Value):
+class Extending(TypedDict, extra_items=JsonValue):
     extends: FrozenList[str]
 
 
@@ -90,7 +90,7 @@ def test_checks_tsgolint_runs_tsgolint_over_the_merged_compiler_config(
     launcher = launcher_of(project, source)
     with (project / "tsgolint").open("a") as child:
         _ = child.write(f"exit {child_status}\n")
-    payload: json.Value = FrozenOrderedDict.of({
+    payload: JsonValue = FrozenOrderedDict.of({
         "version": 2,
         "configs": FrozenList((
             FrozenOrderedDict.of({

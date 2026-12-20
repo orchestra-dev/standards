@@ -421,29 +421,69 @@ def test_completed_immutability_reports_stale_exceptions() -> None:
 @pytest.mark.parametrize(
     ("use", "count"),
     FrozenList((
-        ("def run(port: Bound[Account]): return port[work]", 0),
-        ("def run(port: Capability[Account, Account]): return port[work]", 0),
-        ("bound = Bound(service)\nresult = bound[work]", 0),
         (
-            "def held() -> Bound[Account]: ...\nbound = held()\nresult = bound[work]",
+            "def run(port: Capability[Account, Account]): return port[resource](work)",
             0,
         ),
-        ("result = account.provides(value)[work]", 0),
         (
-            "wrapper = account.managed(opened, closed)\nresult = wrapper(key)[work]",
+            "def resolve() -> Capability[Account, Account]: ...\nresult = resolve()[value](work)",
             0,
         ),
-        ("result = account[value >> work]", 0),
-        ("result = account(acquire)[work]", 0),
-        ("result = account(acquire)[work][0]", 1),
-        ("def run(account): return account[work]", 1),
-        ("def run(Bound): return Bound(value)[work]", 1),
-        ("result = other.provides(value)[work]", 1),
-        ("def held(): ...\nresult = held()[work]", 1),
-        ("bound = Bound(service)\nbound = other\nresult = bound[work]", 1),
-        ("result = account.other()[work]", 1),
-        ("from third_party import Provider\nresult = Provider(value)[work]", 1),
-        ("result = Bound(service)[data[key]]", 1),
+        ("result = account.provides(value)(work)", 0),
+        (
+            "wrapper = account.managed(opened, closed)\nresult = wrapper(key)(work)",
+            0,
+        ),
+        ("result = account[value >> acquire](work)", 0),
+        ("bound = account[value]\nresult = bound(work)", 0),
+        ("result = account[value](work)[0]", 1),
+        ("def run(account): return account[key](work)", 1),
+        ("result = mapping[key](work)", 1),
+        ("def run(port: Bound[Account]): return port[work]", 1),
+        ("result = account.provides(value)[work]", 1),
+        ("result = account[rows[0]](work[0])", 2),
+        ("result = retry[schedule](work)", 0),
+        ("result = retry(on=OSError)[schedule](work)", 0),
+        (
+            "policy = retry(on=OSError)\nselected = policy[schedule]\nresult = selected(work)",
+            0,
+        ),
+        ("result = locked[shared(wait=False)](work)", 0),
+        ("result = published[writer](work)", 0),
+        ("result = retry[policies[0]](rows[0])", 2),
+        ("import std.files as files\nresult = files.locked[acquire](work)", 0),
+        (
+            "from std.files import published as publish\nhandler = publish[writer]",
+            0,
+        ),
+        (
+            "import std.capabilities\nresult = std.capabilities.retry[schedule](work)",
+            0,
+        ),
+        (
+            "from std.capabilities import retry as again\npolicy = again(on=Bad)\nresult = policy[delay](work)",
+            0,
+        ),
+        ("from other import locked\nresult = locked[acquire](work)", 1),
+        (
+            "import std.files as fs\ndef run(fs): return fs.locked[acquire](work)",
+            1,
+        ),
+        (
+            "import std.capabilities as caps\ncaps = foreign\nresult = caps.retry[schedule](work)",
+            1,
+        ),
+        (
+            "import std.files as fs\nfs = other\nresult = fs.published[writer](work)",
+            1,
+        ),
+        ("def run(retry): return retry[delay](work)", 1),
+        ("retry = mapping\nresult = retry[delay](work)", 1),
+        (
+            "policy = retry(on=Bad)\npolicy = other\nresult = policy[delay](work)",
+            1,
+        ),
+        ("result = rows[0]", 1),
     )),
 )
 def test_provider_application_keeps_ordinary_subscripts_visible(
@@ -451,7 +491,8 @@ def test_provider_application_keeps_ordinary_subscripts_visible(
     count: int,
 ) -> None:
     source = (
-        "from std.capabilities import Capability, Provider as Bound, capability as offered\n"
+        "from std.capabilities import Capability, Provider as Bound, capability as offered, retry\n"
+        "from std.files import locked, published, shared\n"
         "account = offered(Account)\n"
         f"{use}\n"
     )

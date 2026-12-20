@@ -37,6 +37,10 @@ valid:
     def compared(first: str) -> std.effect.Steps[str, NotFound]:
         found = yield from fetch(first)
         return found.name
+  - |
+    def compared(first: str) -> std.result.Steps[str, NotFound]:
+        found = yield from fetch(first)
+        return found.name
 invalid:
   - |
     def lines_of(source: Path) -> Iterable[str]:

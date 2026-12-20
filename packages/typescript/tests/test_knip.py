@@ -7,7 +7,7 @@ lazy from collections.abc import Iterable
 from checks.base.schema import EMPTY_MAPPING, JSON_TABLE, Records, Wanted
 from checks.base.values import Finding, Outcome
 from standards_testkit.helpers import as_json, decode_json, entry, excepted, ok
-from std.codec import json
+from std.codec import JsonValue
 from std.collections import (
     FrozenList,
     FrozenOrderedDict,
@@ -39,20 +39,20 @@ def written(
     run_name: knip.KnipMode,
     path: PurePosixPath,
     texts: OrderedMapping[str, str],
-) -> OrderedMapping[str, json.Value]:
+) -> OrderedMapping[str, JsonValue]:
     outcome = ok(
         knip_run(knip.KnipSetup(mode=run_name), texts, excepted(texts)),
     )
     assert outcome.lines == (path.as_posix(),)
     return decode_json(
         outcome.writes.get(path.as_posix(), ""),
-        schema=FrozenOrderedDict[str, json.Value],
+        schema=FrozenOrderedDict[str, JsonValue],
     )
 
 
 def production(
     texts: OrderedMapping[str, str],
-) -> OrderedMapping[str, json.Value]:
+) -> OrderedMapping[str, JsonValue]:
     return written("production", WRITTEN, texts)
 
 
@@ -186,7 +186,7 @@ def listed(path: PurePosixPath, **lists: str) -> str:
 def ignoring(
     binaries: Iterable[str],
     dependencies: Iterable[str] = (),
-) -> OrderedMapping[str, json.Value]:
+) -> OrderedMapping[str, JsonValue]:
     return as_json(
         FrozenOrderedDict.of({
             "ignoreBinaries": FrozenList(binaries),
@@ -334,7 +334,7 @@ def test_a_name_knip_finds_no_use_for_is_stale_in_its_list() -> None:
 
 def test_knip_reports_the_invalid_field_from_its_config() -> None:
     assert search(
-        r"knip.json: Invalid data.*entry",
+        r"knip.json: Invalid JSON.*entry",
         production_refusal(
             FrozenOrderedDict.of({"knip.json": '{"entry":false}'})
         ),
@@ -392,7 +392,7 @@ def test_a_project_without_a_knip_config_has_an_empty_knip_json() -> None:
 
 
 def test_the_refusals_name_each_pattern_that_hides_files() -> None:
-    config: OrderedMapping[str, json.Value] = FrozenOrderedDict.of({
+    config: OrderedMapping[str, JsonValue] = FrozenOrderedDict.of({
         "$schema": "s",
         "entry": FrozenList(("./src/cli.ts!", "src/gone.ts!", 3, "src/*.ts!")),
         "ignore": "gen/**",
@@ -493,7 +493,7 @@ def test_the_fallback_stryker_config_is_set_where_knip_reads_it() -> None:
     outcome = ok(knip_run(setup, texts, excepted(texts)))
     assert decode_json(
         outcome.writes.get(WRITTEN_TESTS.as_posix(), ""),
-        schema=dict[str, json.Value],
+        schema=dict[str, JsonValue],
     ) == FrozenOrderedDict.of({
         "entry": ["a.ts!"],
         "ignore": [],
@@ -521,7 +521,7 @@ def test_an_audit_writes_the_config_without_the_exceptions() -> None:
     assert outcome.lines == (path.as_posix(),)
     assert decode_json(
         outcome.writes.get(path.as_posix(), ""),
-        schema=dict[str, json.Value],
+        schema=dict[str, JsonValue],
     ) == FrozenOrderedDict.of({"ignore": ["dist/**"]})
 
 
@@ -546,7 +546,7 @@ def test_a_name_knip_ignores_outside_the_exceptions_names_its_workspace() -> (
 
 
 def test_a_workspace_s_entries_are_read_under_its_folder() -> None:
-    config: OrderedMapping[str, json.Value] = FrozenOrderedDict.of({
+    config: OrderedMapping[str, JsonValue] = FrozenOrderedDict.of({
         "ignoreFiles": 3,
         "workspaces": FrozenOrderedDict.of({
             "packages/web": FrozenOrderedDict.of({

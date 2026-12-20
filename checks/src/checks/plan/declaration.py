@@ -181,6 +181,7 @@ class Context:
     tools: Tools = NO_TOOLS
     plan_mutations: PlanMutations | None = None
     open_tree: OpenTree | None = None
+    audit_pytest: Launch | None = None
     test_environment: FrozenOrderedDict[str, str] = field(
         default_factory=FrozenOrderedDict,
     )

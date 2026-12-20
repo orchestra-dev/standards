@@ -1,7 +1,7 @@
 from typing import Final
 
 from standards_testkit.helpers import ok
-from std.codec import json
+from std.codec import Json, JsonValue
 from std.collections import FrozenList, FrozenOrderedDict
 lazy from std.collections import OrderedSequence
 
@@ -38,15 +38,15 @@ def payload(
         FrozenOrderedDict.of({"heading": item.heading, "text": item.text})
         for item in sections
     )
-    issue = FrozenOrderedDict[str, json.Value]((
+    issue = FrozenOrderedDict[str, JsonValue]((
         ("id", "1451"),
         ("title", "Load the room once"),
         ("sections", entries),
     ))
     valid = FrozenOrderedDict.of({"issue": issue})
     state = FrozenOrderedDict.of({"Valid": valid})
-    record = FrozenOrderedDict[str, json.Value]((
+    record = FrozenOrderedDict[str, JsonValue]((
         ("revision", revision),
         ("state", state),
     ))
-    return ok(json.encode(FrozenOrderedDict.of({"record": record}))).encode()
+    return ok(Json.render(FrozenOrderedDict.of({"record": record}))).encode()

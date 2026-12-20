@@ -6,7 +6,7 @@ from typing import Final
 import pytest
 from librarian.shell.infrastructure.outcome_notes.plans import OutcomePlan
 from standards_testkit.helpers import GIT, decode_json
-from standards_testkit.runner import FakeLanguage, loadable
+from standards_testkit.runner import FakeLanguage, controlled, loadable
 from standards_testkit.shells import AT_PINS, cache_at, committed, faked, shell
 from std.collections import FrozenList, FrozenOrderedDict
 
@@ -43,6 +43,8 @@ def fixture_at(folder: Path, *, starting: str) -> tuple[Path, str]:
         project,
         files=FrozenOrderedDict.of({
             "checks.toml": PARTS,
+            "app.py": "VALUE = 1\n",
+            "extra/other.py": "VALUE = 2\n",
             "source.txt": "before\n",
             "extra/other.txt": "extra\n",
         }),
@@ -108,6 +110,7 @@ def checks_at(project: Path, *, starting: str, scope: str) -> Shell:
     return shell(
         project,
         tools=faked(invoke),
+        profile=controlled("checks.toml"),
         known=KNOWN,
         environment=GIT
         | cache_at(project.parent / "cache")

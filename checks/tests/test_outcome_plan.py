@@ -10,7 +10,7 @@ from librarian.shell.infrastructure.outcome_notes.plans import (
     plan_json,
 )
 from standards_testkit.helpers import GIT, decode_json, pin_files
-from standards_testkit.runner import FakeLanguage, loadable
+from standards_testkit.runner import FakeLanguage, controlled, loadable
 from standards_testkit.shells import cache_at, committed, shell
 from standards_testkit.worktrees import write
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
@@ -78,7 +78,10 @@ def test_outcome_plan_lists_all_keys_even_without_observations(
         }),
     )
     given = shell(
-        project, known=LANGUAGES, environment=GIT | cache_at(tmp_path / "cache")
+        project,
+        profile=controlled("checks.toml"),
+        known=LANGUAGES,
+        environment=GIT | cache_at(tmp_path / "cache"),
     )
     assert commanded(given, given=("verify",)) == 1
     lines = check_lines(capsys.readouterr().out)
@@ -144,7 +147,12 @@ def test_outcome_plan_refuses_a_different_tree(
         case _:
             pass
     revision = "0" * len(commit) if change == "wrong-commit" else commit
-    given = shell(project, known=LANGUAGES, environment=GIT)
+    given = shell(
+        project,
+        known=LANGUAGES,
+        environment=GIT,
+        profile=controlled("checks.toml"),
+    )
     assert commanded(given, given=("outcome-plan", revision)) == INVALID
     actual = capsys.readouterr()
     assert not actual.out
@@ -166,7 +174,10 @@ def test_a_part_with_an_invalid_check_blocks_the_entire_manifest(
         }),
     )
     given = shell(
-        project, known=LANGUAGES, environment=GIT | cache_at(tmp_path / "cache")
+        project,
+        profile=controlled("checks.toml"),
+        known=LANGUAGES,
+        environment=GIT | cache_at(tmp_path / "cache"),
     )
     assert commanded(given, given=("outcome-plan", commit)) == INVALID
     actual = capsys.readouterr()
@@ -227,6 +238,7 @@ def test_a_fresh_checkout_plan_fetches_run_notes_before_outcomes_exist(
     assert resolved(project, revision=RUN_NOTES) is None
     given = shell(
         project,
+        profile=controlled("checks.toml"),
         known=LANGUAGES,
         environment=GIT
         | cache_at(tmp_path / "cache")
@@ -290,6 +302,7 @@ def test_plan_covers_current_aggregate_mutation_keys(
     )
     given = shell(
         project,
+        profile=controlled("checks.toml"),
         known=fixture_checks(mutation),
         environment=GIT | cache_at(tmp_path / "cache"),
     )
@@ -329,6 +342,7 @@ def test_a_new_commit_keeps_unchanged_keys_and_retires_changed_or_removed_keys(
     )
     given = shell(
         project,
+        profile=controlled("checks.toml"),
         known=fixture_checks(replace(TRIM, units=Units(grain=PerFile()))),
         environment=GIT | cache_at(tmp_path / "cache"),
     )
@@ -374,7 +388,15 @@ tools = ["RUFF"]
     home = tmp_path / "standards"
     files = pin_files()
     write(home, files=files)
-    given = replace(shell(project, known=LANGUAGES, environment=GIT), home=home)
+    given = replace(
+        shell(
+            project,
+            known=LANGUAGES,
+            environment=GIT,
+            profile=controlled("checks.toml"),
+        ),
+        home=home,
+    )
     assert commanded(given, given=("verify",)) == 1
     before = FrozenOrderedDict(
         (unit.check, unit.key) for unit in check_lines(capsys.readouterr().out)

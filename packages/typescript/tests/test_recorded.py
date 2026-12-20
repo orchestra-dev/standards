@@ -9,7 +9,7 @@ from standards_testkit.helpers import PINS, decode_json, ok
 from standards_testkit.recorded import encoded
 from standards_testkit.recordings import Recorder, decoded, record, stale
 from standards_testkit.shells import faked
-from std.codec import as_value, json
+from std.codec import Json
 from std.collections import FrozenList, FrozenOrderedDict, OrderedSequence
 
 from standards_typescript.languages.typescript import OxlintItem, OxlintReport
@@ -46,9 +46,7 @@ def captured(
             number_of_rules=len(cases),
             start_time=0.1 * len(cases),
         )
-        wire = ok(
-            as_value[json.Value](report, schema=OxlintReport) >> json.encode
-        )
+        wire = ok(Json(OxlintReport).render(report))
         return Finished(status=1 if findings else 0, stdout=wire.encode())
 
     def run_check(project: Path, *, check: str, tools: Tools) -> str:

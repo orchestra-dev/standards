@@ -3,7 +3,7 @@ from os import defpath
 from pathlib import Path
 from sys import executable
 from typing import Final, final
-lazy from collections.abc import Iterator
+lazy from collections.abc import Iterable, Iterator
 
 from checks.base.schema import EMPTY_MAPPING
 from checks.plan import command_checks
@@ -20,7 +20,9 @@ from std.collections import (
 from std.record import record
 
 from standards_testkit.helpers import decode_json, git_environment
+from standards_testkit.worktrees import commit_index, held, track
 
+MANIFEST_WIDTH: Final = 100
 OUTER_CHECKOUT: Final = FrozenOrderedSet((
     OUTCOME_SCOPE,
     OUTCOME_REVISION,
@@ -59,6 +61,17 @@ class PartRun:
         return Path(log).read_text(encoding="utf-8")
 
 
+def part_declaration(language: str, *, checks: Iterable[str]) -> str:
+    names = FrozenList(f'"{check}"' for check in checks)
+    inline = f"checks = [{', '.join(names)}]"
+    if len(inline) > MANIFEST_WIDTH:
+        entries = "".join(f"  {name},\n" for name in names)
+        line = f"checks = [\n{entries}]"
+    else:
+        line = inline
+    return f'[[part]]\nlanguage = "{language}"\npath = "."\n{line}\n'
+
+
 def run_part(
     language: str,
     *checks: str,
@@ -66,12 +79,12 @@ def run_part(
     mode: str = "run",
     environment: OrderedMapping[str, str] | None = None,
 ) -> PartRun:
-    named = ", ".join(f'"{check}"' for check in checks)
-    declared = f'language = "{language}"\npath = "{project.name}"\n'
-    _ = (project.parent / command_checks.CHECKS_TOML).write_text(
-        f"[[part]]\n{declared}checks = [{named}]\n",
-        encoding="utf-8",
-    )
+    manifest = project / command_checks.CHECKS_TOML
+    declaration = part_declaration(language, checks=checks)
+    if held(manifest) != declaration:
+        _ = manifest.write_text(declaration, encoding="utf-8")
+        track(manifest)
+        _ = commit_index(project)
     output = project.parent / f"{project.name}.out"
     status = logged(
         SUBPROCESSES,
@@ -82,7 +95,7 @@ def run_part(
                 **git_environment(os.environ.get("PATH", defpath)),
                 **(environment or EMPTY_MAPPING),
             }),
-            cwd=str(project.parent),
+            cwd=str(project),
         ),
         log=output,
     )

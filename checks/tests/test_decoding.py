@@ -18,7 +18,7 @@ def test_yaml_decodes_into_the_declared_type_or_reports_no_content() -> None:
         "Invalid YAML"
     )
     assert message(decode_yaml("id: 1\n", dict[str, str])) == (
-        "Invalid data for dict: id: expected a valid string"
+        "Invalid JSON for dict: id: expected a valid string"
     )
 
 
@@ -41,7 +41,7 @@ def test_data_validates_a_json_value_as_parsed_data() -> None:
         FrozenOrderedDict.of({"a": 1}),
     )
     assert message(decode_data('{"a": "1"}', dict[str, int])) == (
-        "Invalid data for dict: a: expected a valid integer"
+        "Invalid JSON for dict: a: expected a valid integer"
     )
     assert message(decode_data("{", dict[str, int])) == (
         "Invalid JSON for Value: invalid JSON: Expecting property name enclosed"

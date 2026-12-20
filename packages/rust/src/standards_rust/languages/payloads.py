@@ -1,14 +1,22 @@
 from datetime import date, datetime, time
 from pathlib import PurePosixPath
-from typing import Final, Literal, NewType, NotRequired, TypedDict
+from typing import Annotated, Final, Literal, NewType, NotRequired, TypedDict
 lazy from collections.abc import Iterable, Iterator
 
+import std.result
 from checks.base.globs import parse_glob
-from checks.base.schema import EMPTY_MAPPING, FrozenJsonValue, FrozenTomlValue
+from checks.base.schema import (
+    EMPTY_MAPPING,
+    FrozenJsonValue,
+    FrozenToml,
+    FrozenTomlValue,
+    TomlScalar,
+)
 from checks.base.values import posix
 from checks.runtime import schemas
-from pydantic import with_config
-from std.codec import as_type, json, toml
+from checks.runtime.decoder import decode_fields
+from pydantic import Field, with_config
+from std.codec import JsonValue, Toml, TomlValue
 from std.collections import FrozenList, FrozenOrderedDict, OrderedMapping
 from std.result import Ok, Result, Steps, collected, do
 from std.schema import Malformed
@@ -119,7 +127,7 @@ AUTOMATIC: Final = FrozenList((
 ))
 
 
-class LintOptions(TypedDict, extra_items=toml.Value):
+class LintOptions(TypedDict, extra_items=TomlValue):
     level: LintLevel
     priority: NotRequired[int]
 
@@ -128,7 +136,7 @@ type Lint = LintLevel | LintOptions
 EMPTY_LINTS: Final = FrozenOrderedDict[str, Lint]()
 
 
-class LintsFields(TypedDict, total=False, extra_items=toml.Value):
+class LintsFields(TypedDict, total=False, extra_items=TomlValue):
     rust: FrozenOrderedDict[str, Lint]
     clippy: FrozenOrderedDict[str, Lint]
     workspace: bool
@@ -137,7 +145,7 @@ class LintsFields(TypedDict, total=False, extra_items=toml.Value):
 CargoDependencyPath = NewType("CargoDependencyPath", str)
 
 
-class DependencySpec(TypedDict, total=False, extra_items=toml.Value):
+class DependencySpec(TypedDict, total=False, extra_items=TomlValue):
     path: CargoDependencyPath
     workspace: bool
 
@@ -146,19 +154,19 @@ type DependencyTable = FrozenOrderedDict[str, str | DependencySpec]
 EMPTY_DEPENDENCIES: Final[DependencyTable] = FrozenOrderedDict()
 
 
-class Inherited(TypedDict, extra_items=toml.Value):
+class Inherited(TypedDict, extra_items=TomlValue):
     workspace: bool
 
 
-class StandardsFields(TypedDict, total=False, extra_items=toml.Value):
+class StandardsFields(TypedDict, total=False, extra_items=TomlValue):
     layer: FrozenJsonValue
 
 
-class MetadataFields(TypedDict, total=False, extra_items=toml.Value):
+class MetadataFields(TypedDict, total=False, extra_items=TomlValue):
     standards: StandardsFields
 
 
-class PackageFields(TypedDict, total=False, extra_items=toml.Value):
+class PackageFields(TypedDict, total=False, extra_items=TomlValue):
     name: str
     publish: bool | FrozenList[str] | Inherited
     build: bool | str
@@ -179,7 +187,7 @@ TargetFields: Final = TypedDict(
         "proc-macro": bool,
     },
     total=False,
-    extra_items=toml.Value,
+    extra_items=TomlValue,
 )
 
 
@@ -191,15 +199,15 @@ PlatformFields: Final = TypedDict(
         "build-dependencies": DependencyTable,
     },
     total=False,
-    extra_items=toml.Value,
+    extra_items=TomlValue,
 )
 
 
-class SharedPackageFields(TypedDict, total=False, extra_items=toml.Value):
+class SharedPackageFields(TypedDict, total=False, extra_items=TomlValue):
     publish: bool | FrozenList[str]
 
 
-class WorkspaceFields(TypedDict, total=False, extra_items=toml.Value):
+class WorkspaceFields(TypedDict, total=False, extra_items=TomlValue):
     lints: LintsFields
     members: FrozenList[str]
     dependencies: DependencyTable
@@ -223,7 +231,7 @@ ManifestDocument: Final = TypedDict(
         "target": FrozenOrderedDict[str, PlatformFields],
     },
     total=False,
-    extra_items=toml.Value,
+    extra_items=TomlValue,
 )
 
 
@@ -405,12 +413,12 @@ def cargo_manifest(document: ManifestDocument) -> CargoManifest:
     )
 
 
-class EnvValue(TypedDict, extra_items=toml.Value):
+class EnvValue(TypedDict, extra_items=TomlValue):
     value: str | int
     force: NotRequired[bool]
 
 
-class EnvFields(TypedDict, total=False, extra_items=toml.Value):
+class EnvFields(TypedDict, total=False, extra_items=TomlValue):
     PROPTEST_CASES: str | int | EnvValue
     PROPTEST_RNG_SEED: str | int | EnvValue
     PROPTEST_RNG_ALGORITHM: str | EnvValue
@@ -418,7 +426,7 @@ class EnvFields(TypedDict, total=False, extra_items=toml.Value):
 
 
 @with_config(strict=True)
-class CargoConfigDocument(TypedDict, total=False, extra_items=toml.Value):
+class CargoConfigDocument(TypedDict, total=False, extra_items=TomlValue):
     env: EnvFields
 
 
@@ -442,7 +450,7 @@ GlobPattern = NewType("GlobPattern", str)
 
 
 @with_config(strict=True)
-class MutantsDocument(TypedDict, total=False, extra_items=toml.Value):
+class MutantsDocument(TypedDict, total=False, extra_items=TomlValue):
     exclude_globs: FrozenList[GlobPattern]
     exclude_re: FrozenList[str]
     examine_globs: FrozenList[GlobPattern]
@@ -462,19 +470,19 @@ def mutants_config(document: MutantsDocument) -> MutantsConfig:
     )
 
 
-class NextestOverride(TypedDict, total=False, extra_items=toml.Value):
-    retries: toml.Value
+class NextestOverride(TypedDict, total=False, extra_items=TomlValue):
+    retries: TomlValue
 
 
-class NextestProfileFields(TypedDict, total=False, extra_items=toml.Value):
-    retries: toml.Value
+class NextestProfileFields(TypedDict, total=False, extra_items=TomlValue):
+    retries: TomlValue
     overrides: FrozenList[NextestOverride]
 
 
 @with_config(strict=True)
-class NextestDocument(TypedDict, total=False, extra_items=toml.Value):
+class NextestDocument(TypedDict, total=False, extra_items=TomlValue):
     profile: FrozenOrderedDict[str, NextestProfileFields]
-    retries: toml.Value
+    retries: TomlValue
 
 
 def nextest_profile(fields: NextestProfileFields) -> NextestProfile:
@@ -505,66 +513,66 @@ def nextest_config(document: NextestDocument) -> NextestConfig:
     )
 
 
-class RustdocSpan(TypedDict, total=False, extra_items=json.Value):
+class RustdocSpan(TypedDict, total=False, extra_items=JsonValue):
     filename: str
-    begin: FrozenList[json.Value]
+    begin: FrozenList[JsonValue]
 
 
-class RustdocPath(TypedDict, total=False, extra_items=json.Value):
-    path: FrozenList[json.Value]
+class RustdocPath(TypedDict, total=False, extra_items=JsonValue):
+    path: FrozenList[JsonValue]
 
 
-class TypeOwner(TypedDict, total=False, extra_items=json.Value):
-    generics: json.Value
+class TypeOwner(TypedDict, total=False, extra_items=JsonValue):
+    generics: JsonValue
 
 
-class TypeAlias(TypedDict, total=False, extra_items=json.Value):
-    generics: json.Value
-    type: json.Value
+class TypeAlias(TypedDict, total=False, extra_items=JsonValue):
+    generics: JsonValue
+    type: JsonValue
 
 
 RustdocTraitPath = NewType("RustdocTraitPath", str)
 
 
-class TraitReference(TypedDict, total=False, extra_items=json.Value):
+class TraitReference(TypedDict, total=False, extra_items=JsonValue):
     id: int | str
     path: RustdocTraitPath
-    args: json.Value
+    args: JsonValue
 
 
-class BoundPayload(TypedDict, extra_items=json.Value):
+class BoundPayload(TypedDict, extra_items=JsonValue):
     trait: TraitReference
 
 
-class ObjectPayload(TypedDict, extra_items=json.Value):
+class ObjectPayload(TypedDict, extra_items=JsonValue):
     traits: FrozenList[BoundPayload]
 
 
-class ImplementationPayload(TypedDict, total=False, extra_items=json.Value):
-    generics: json.Value
+class ImplementationPayload(TypedDict, total=False, extra_items=JsonValue):
+    generics: JsonValue
     trait: TraitReference | None
     items: FrozenList[int | str]
     is_synthetic: bool
-    blanket_impl: json.Value
+    blanket_impl: JsonValue
 
 
-class Signature(TypedDict, total=False, extra_items=json.Value):
-    inputs: json.Value
+class Signature(TypedDict, total=False, extra_items=JsonValue):
+    inputs: JsonValue
 
 
-class FunctionHeader(TypedDict, total=False, extra_items=json.Value):
+class FunctionHeader(TypedDict, total=False, extra_items=JsonValue):
     is_async: bool
 
 
-class Function(TypedDict, total=False, extra_items=json.Value):
-    generics: json.Value
+class Function(TypedDict, total=False, extra_items=JsonValue):
+    generics: JsonValue
     sig: Signature
     header: FunctionHeader
 
 
-class RustdocInner(TypedDict, total=False, extra_items=json.Value):
+class RustdocInner(TypedDict, total=False, extra_items=JsonValue):
     function: Function
-    struct_field: json.Value
+    struct_field: JsonValue
     struct: TypeOwner
     enum: TypeOwner
     union: TypeOwner
@@ -573,14 +581,14 @@ class RustdocInner(TypedDict, total=False, extra_items=json.Value):
     impl: ImplementationPayload
 
 
-class RustdocItem(TypedDict, extra_items=json.Value):
+class RustdocItem(TypedDict, extra_items=JsonValue):
     crate_id: int
     inner: RustdocInner
     name: NotRequired[str | None]
     span: NotRequired[RustdocSpan | None]
 
 
-class RustdocEnvelopePayload(TypedDict, total=False, extra_items=json.Value):
+class RustdocEnvelopePayload(TypedDict, total=False, extra_items=JsonValue):
     format_version: int | None
 
 
@@ -591,7 +599,7 @@ def rustdoc_envelope(payload: RustdocEnvelopePayload) -> RustdocEnvelope:
 RustdocPathId = NewType("RustdocPathId", str)
 
 
-class RustdocPayload(TypedDict, extra_items=json.Value):
+class RustdocPayload(TypedDict, extra_items=JsonValue):
     index: FrozenOrderedDict[str, RustdocItem]
     paths: FrozenOrderedDict[RustdocPathId, RustdocPath]
 
@@ -618,8 +626,20 @@ def trait_bound(found: BoundPayload) -> Effect:
     return TraitBound(trait=reference(found.get("trait")))
 
 
+@do
+def object_effect(value: JsonValue) -> Steps[Effect, Malformed]:
+    fields = yield from decode_fields(value, ObjectPayload)
+    return trait_object(fields)
+
+
+@do
+def bound_effect(value: JsonValue) -> Steps[Effect, Malformed]:
+    fields = yield from decode_fields(value, BoundPayload)
+    return trait_bound(fields)
+
+
 def effects(
-    node: json.Value | FrozenJsonValue,
+    node: JsonValue | FrozenJsonValue,
 ) -> Iterator[Result[Effect, Malformed]]:
     match node:
         case list() | tuple() | FrozenList():
@@ -628,20 +648,20 @@ def effects(
         case dict() | FrozenOrderedDict():
             match node:
                 case {"dyn_trait": payload}:
-                    yield as_type[ObjectPayload](payload) >> trait_object
+                    yield object_effect(payload)
                 case {"function_pointer": _}:
                     yield Ok(FunctionPointer())
                 case fields:
                     if "trait_bound" in fields:
                         bound = fields.get("trait_bound")
-                        yield as_type[BoundPayload](bound) >> trait_bound
+                        yield bound_effect(bound)
                     for value in fields.values():
                         yield from effects(value)
         case _:
             return
 
 
-def item_parts(inner: RustdocInner) -> Iterator[json.Value]:
+def item_parts(inner: RustdocInner) -> Iterator[JsonValue]:
     function = inner.get("function", Function())
     signature = function.get("sig", Signature())
     yield signature.get("inputs")
@@ -748,30 +768,30 @@ ImplFields: Final = TypedDict(
     "ImplFields",
     {"for": FrozenJsonValue, "items": FrozenList[Identifier]},
     total=False,
-    extra_items=json.Value,
+    extra_items=JsonValue,
 )
 
 
-class StructFields(TypedDict, total=False, extra_items=json.Value):
+class StructFields(TypedDict, total=False, extra_items=JsonValue):
     kind: FrozenJsonValue
     fields: FrozenList[Identifier]
 
 
-class EnumFields(TypedDict, total=False, extra_items=json.Value):
+class EnumFields(TypedDict, total=False, extra_items=JsonValue):
     variants: FrozenList[Identifier]
 
 
-class TraitFields(TypedDict, total=False, extra_items=json.Value):
+class TraitFields(TypedDict, total=False, extra_items=JsonValue):
     items: FrozenList[Identifier]
 
 
-class PublicSpanFields(TypedDict, total=False, extra_items=json.Value):
+class PublicSpanFields(TypedDict, total=False, extra_items=JsonValue):
     filename: str
     begin: FrozenList[int]
     end: FrozenList[int]
 
 
-class PublicInnerPayload(TypedDict, total=False, extra_items=json.Value):
+class PublicInnerPayload(TypedDict, total=False, extra_items=JsonValue):
     struct: StructFields | None
     union: StructFields | None
     enum: EnumFields | None
@@ -784,7 +804,7 @@ class PublicInnerPayload(TypedDict, total=False, extra_items=json.Value):
     macro: FrozenJsonValue
 
 
-class PublicEntryPayload(TypedDict, extra_items=json.Value):
+class PublicEntryPayload(TypedDict, extra_items=JsonValue):
     crate_id: int
     inner: PublicInnerPayload
     name: NotRequired[str | None]
@@ -792,7 +812,7 @@ class PublicEntryPayload(TypedDict, extra_items=json.Value):
     visibility: NotRequired[FrozenJsonValue]
 
 
-class PublicPayload(TypedDict, extra_items=json.Value):
+class PublicPayload(TypedDict, extra_items=JsonValue):
     index: FrozenOrderedDict[str, PublicEntryPayload]
 
 
@@ -859,18 +879,18 @@ def public_document(payload: PublicPayload) -> PublicDocument:
     )
 
 
-class FilterMatchFields(TypedDict, extra_items=json.Value):
+class FilterMatchFields(TypedDict, extra_items=JsonValue):
     status: Literal["matches", "mismatch"]
 
 
 ListedTest: Final = TypedDict(
     "ListedTest",
     {"filter-match": FilterMatchFields},
-    extra_items=json.Value,
+    extra_items=JsonValue,
 )
 
 
-class SuitePayload(TypedDict, extra_items=json.Value):
+class SuitePayload(TypedDict, extra_items=JsonValue):
     status: str
     testcases: FrozenOrderedDict[str, ListedTest]
 
@@ -878,7 +898,7 @@ class SuitePayload(TypedDict, extra_items=json.Value):
 NextestListing: Final = TypedDict(
     "NextestListing",
     {"rust-suites": FrozenOrderedDict[str, SuitePayload]},
-    extra_items=json.Value,
+    extra_items=JsonValue,
 )
 
 
@@ -906,22 +926,22 @@ def nextest_list(listing: NextestListing) -> NextestList:
     )
 
 
-class MutatedFunction(TypedDict, extra_items=json.Value):
+class MutatedFunction(TypedDict, extra_items=JsonValue):
     function_name: str
 
 
-class PositionFields(TypedDict, extra_items=json.Value):
+class PositionFields(TypedDict, extra_items=JsonValue):
     line: int
 
 
-class SpanFields(TypedDict, extra_items=json.Value):
+class SpanFields(TypedDict, extra_items=JsonValue):
     start: PositionFields
 
 
 MutantFile = NewType("MutantFile", str)
 
 
-class MutantPayload(TypedDict, extra_items=json.Value):
+class MutantPayload(TypedDict, extra_items=JsonValue):
     file: MutantFile
     name: str
     package: str
@@ -929,16 +949,16 @@ class MutantPayload(TypedDict, extra_items=json.Value):
     function: NotRequired[MutatedFunction | None]
 
 
-class Mutated(TypedDict, extra_items=json.Value):
+class Mutated(TypedDict, extra_items=JsonValue):
     Mutant: MutantPayload
 
 
-class TrialPayload(TypedDict, extra_items=json.Value):
+class TrialPayload(TypedDict, extra_items=JsonValue):
     scenario: Literal["Baseline"] | Mutated
     summary: Summary
 
 
-class ReportPayload(TypedDict, extra_items=json.Value):
+class ReportPayload(TypedDict, extra_items=JsonValue):
     outcomes: FrozenList[TrialPayload]
 
 
@@ -982,25 +1002,25 @@ def mutation_report(payload: ReportPayload) -> MutationReport:
     )
 
 
-class CargoRecordPayload(TypedDict, extra_items=json.Value):
+class CargoRecordPayload(TypedDict, extra_items=JsonValue):
     reason: str
 
 
-class ArtifactPayload(TypedDict, extra_items=json.Value):
+class ArtifactPayload(TypedDict, extra_items=JsonValue):
     manifest_path: PurePosixPath
 
 
-class DiagnosticSpanFields(TypedDict, extra_items=json.Value):
+class DiagnosticSpanFields(TypedDict, extra_items=JsonValue):
     file_name: str
     is_primary: bool
     line_start: NotRequired[int | None]
 
 
-class DiagnosticCodeFields(TypedDict, extra_items=json.Value):
+class DiagnosticCodeFields(TypedDict, extra_items=JsonValue):
     code: str
 
 
-class DiagnosticFields(TypedDict, extra_items=json.Value):
+class DiagnosticFields(TypedDict, extra_items=JsonValue):
     message: str
     level: str
     code: NotRequired[DiagnosticCodeFields | None]
@@ -1008,11 +1028,11 @@ class DiagnosticFields(TypedDict, extra_items=json.Value):
     rendered: NotRequired[str | None]
 
 
-class DiagnosticTargetFields(TypedDict, extra_items=json.Value):
+class DiagnosticTargetFields(TypedDict, extra_items=JsonValue):
     src_path: PurePosixPath
 
 
-class CompilerMessagePayload(TypedDict, extra_items=json.Value):
+class CompilerMessagePayload(TypedDict, extra_items=JsonValue):
     target: DiagnosticTargetFields
     message: DiagnosticFields
 
@@ -1054,6 +1074,11 @@ def compiler_message(payload: CompilerMessagePayload) -> CompilerMessage:
     )
 
 
+type ClippyValue = FrozenToml[
+    Annotated[TomlScalar, Field(union_mode="left_to_right")]
+]
+
+
 BanOptions: Final = TypedDict(
     "BanOptions",
     {
@@ -1062,7 +1087,7 @@ BanOptions: Final = TypedDict(
         "replacement": NotRequired[str],
         "allow-invalid": NotRequired[bool],
     },
-    extra_items=FrozenTomlValue,
+    extra_items=ClippyValue,
 )
 
 
@@ -1076,7 +1101,7 @@ ClippyDocument: Final = TypedDict(
         "disallowed-macros": FrozenList[BanSetting],
     },
     total=False,
-    extra_items=FrozenTomlValue,
+    extra_items=ClippyValue,
 )
 _: Final = (
     with_config(strict=True)(ManifestDocument),
@@ -1142,19 +1167,19 @@ def clippy_config(document: ClippyDocument) -> ClippyConfig:
 
 
 decode_manifest: Final[Decode[CargoManifest]] = schemas.converted(
-    as_type[toml.Text[ManifestDocument]],
+    Toml(ManifestDocument).parse,
     into=cargo_manifest,
 )
 decode_cargo_config: Final[Decode[CargoConfig]] = schemas.converted(
-    as_type[toml.Text[CargoConfigDocument]],
+    Toml(CargoConfigDocument).parse,
     into=cargo_config,
 )
 decode_clippy: Final[Decode[ClippyConfig]] = schemas.converted(
-    as_type[toml.Text[ClippyDocument]],
+    Toml(ClippyDocument).parse,
     into=clippy_config,
 )
 decode_nextest_config: Final[Decode[NextestConfig]] = schemas.converted(
-    as_type[toml.Text[NextestDocument]],
+    Toml(NextestDocument).parse,
     into=nextest_config,
 )
 decode_nextest_list: Final[Decode[NextestList]] = schemas.payload(
@@ -1181,7 +1206,11 @@ read_rustdoc: Final = schemas.unconverted("json", payload=RustdocPayload)
 
 
 def decode_rustdoc(text: str) -> Result[RustdocDocument, Malformed]:
-    return read_rustdoc(text) >> rustdoc_document
+    match read_rustdoc(text):
+        case std.result.Ok(payload):
+            return rustdoc_document(payload)
+        case failure:
+            return std.result.Err(failure.error)
 
 
 DECODERS: Final[Decoders] = schemas.DECODERS | FrozenOrderedDict((
@@ -1215,7 +1244,7 @@ DECODERS: Final[Decoders] = schemas.DECODERS | FrozenOrderedDict((
     schemas.declared(
         MUTANTS_CONFIG,
         decode=schemas.converted(
-            as_type[toml.Text[MutantsDocument]],
+            Toml(MutantsDocument).parse,
             into=mutants_config,
         ),
     ),

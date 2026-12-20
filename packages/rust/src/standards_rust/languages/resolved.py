@@ -17,6 +17,7 @@ from typing import (
 lazy from collections.abc import Iterable, Iterator
 
 import std.effect
+import std.files
 from checks.base.values import Failed, Outcome, Reason, Verdict
 from checks.languages.judging import (
     decoded_text,
@@ -26,23 +27,18 @@ from checks.languages.judging import (
     utf8,
 )
 from checks.plan.declaration import Context, Finished
+from checks.runtime.adapters import offload
 from checks.runtime.process import invoked, kept
 from checks.runtime.runner import log_of
-from std.codec import as_type, json
+from std.codec import Json, JsonValue
 from std.collections import (
     FrozenList,
     FrozenOrderedDict,
     FrozenOrderedSet,
     OrderedSequence,
 )
-from std.effect import Effect, Scope, threaded
-from std.files import (
-    FileKind,
-    file_kind,
-    read_bytes,
-    temp_directory,
-    write_bytes,
-)
+from std.effect import Effect, Scope
+from std.files import FileKind, file_kind, temp_directory
 from std.record import record
 from std.result import Err, Ok, Result, Steps, collected, do
 from std.schema import Malformed
@@ -100,11 +96,11 @@ class ReportFields(TypedDict, closed=True):
 CargoPackageId = NewType("CargoPackageId", str)
 
 
-class DependencyFields(TypedDict, extra_items=json.Value):
+class DependencyFields(TypedDict, extra_items=JsonValue):
     path: NotRequired[Path | None]
 
 
-class PackageFields(TypedDict, extra_items=json.Value):
+class PackageFields(TypedDict, extra_items=JsonValue):
     manifest_path: Path
     source: str | None
     dependencies: FrozenList[DependencyFields]
@@ -112,25 +108,25 @@ class PackageFields(TypedDict, extra_items=json.Value):
     features: FrozenOrderedDict[str, FrozenList[str]]
 
 
-class WorkspaceFields(TypedDict, extra_items=json.Value):
+class WorkspaceFields(TypedDict, extra_items=JsonValue):
     packages: FrozenList[PackageFields]
     workspace_members: FrozenList[CargoPackageId]
     workspace_root: Path
 
 
-class CargoRecord(TypedDict, extra_items=json.Value):
+class CargoRecord(TypedDict, extra_items=JsonValue):
     reason: str
 
 
-class CargoTarget(TypedDict, extra_items=json.Value):
+class CargoTarget(TypedDict, extra_items=JsonValue):
     src_path: Path
 
 
-class CargoProfile(TypedDict, extra_items=json.Value):
+class CargoProfile(TypedDict, extra_items=JsonValue):
     test: bool
 
 
-class CargoArtifact(TypedDict, extra_items=json.Value):
+class CargoArtifact(TypedDict, extra_items=JsonValue):
     reason: Literal["compiler-artifact"]
     package_id: CargoPackageId
     manifest_path: Path
@@ -251,8 +247,7 @@ def cargo_metadata(result: Finished) -> Steps[WorkspaceFields, Malformed]:
             )
         )
     text = yield from utf8(result.stdout).failing_as(invalid_utf8)
-    raw = yield from json.decode(text)
-    workspace = yield from as_type[WorkspaceFields](raw)
+    workspace = yield from Json(WorkspaceFields).parse(text)
     packages = workspace.get("packages")
     members = workspace.get("workspace_members")
     if (
@@ -399,7 +394,7 @@ def filesystem_error(error: OSError) -> Malformed:
 
 
 def canonical(path: Path) -> Effect[Path, OSError]:
-    return threaded(path.resolve, catching=OSError)
+    return path >> std.files.resolved_path
 
 
 @std.effect.do
@@ -492,7 +487,7 @@ async def evidence_files(
 
 
 def evidence_text(path: Path) -> Effect[str, Malformed]:
-    contents = read_bytes(path).failing_as(filesystem_error)
+    contents = (path >> std.files.read(bytes)).failing_as(filesystem_error)
     return contents >> partial(decoded_text, path=path)
 
 
@@ -508,8 +503,7 @@ def decoded_reports(
     reports = yield from std.effect.collected(
         (
             evidence_text(path)
-            >> json.decode
-            >> as_type[ReportFields]
+            >> Json(ReportFields).parse
             >> partial(report, project=project)
             for path in paths
         ),
@@ -520,10 +514,9 @@ def decoded_reports(
 
 @do
 def artifact(line: str) -> Steps[CargoArtifact | None, Malformed]:
-    raw = yield from json.decode(line)
-    record = yield from as_type[CargoRecord](raw)
+    record = yield from Json(CargoRecord).parse(line)
     if record.get("reason") == "compiler-artifact":
-        found = yield from as_type[CargoArtifact](raw)
+        found = yield from Json(CargoArtifact).parse(line)
         return found
     return None
 
@@ -580,7 +573,7 @@ def verified(
     _ = yield from create_directory(directory / "evidence").failing_as(
         filesystem_error
     )
-    finished = yield from threaded(
+    finished = yield from offload(
         partial(
             cargo_check,
             context,
@@ -617,7 +610,7 @@ def workspace_reports(
     mode: AnalysisMode,
 ) -> std.effect.Steps[FrozenList[Report] | Verdict, Malformed]:
     command = metadata_command(cargo, options=("--no-deps",))
-    viewed = yield from threaded(partial(logged, context, argv=command))
+    viewed = yield from offload(partial(logged, context, argv=command))
     workspace = yield from cargo_metadata(viewed)
     lock = yield from cargo_lock(workspace, scratch=scratch).failing_as(
         filesystem_error
@@ -667,10 +660,12 @@ def inventory_written(
     payloads = yield from std.effect.collected(
         map(evidence_text, paths), at_once=1
     )
-    raw = yield from collected(map(json.decode, sorted(payloads)))
-    encoded = yield from json.encode(raw)
-    _ = yield from write_bytes(
-        context.logs / "inventory.json", encoded.encode(), mode="replace"
+    raw = yield from collected(map(Json.parse, sorted(payloads)))
+    encoded = yield from Json.render(raw)
+    _ = yield from (
+        encoded.encode()
+        >> std.files.write(bytes, mode="replace")
+        >> context.logs / "inventory.json"
     ).failing_as(filesystem_error)
     return None
 
@@ -685,11 +680,11 @@ def analysed(
     binary = scratch / "standards-rust-driver"
     cargo = yield from cargo_command(context).failing_as(filesystem_error)
     if failure := (
-        yield from threaded(partial(check_compiler, context, cargo=cargo))
+        yield from offload(partial(check_compiler, context, cargo=cargo))
     ):
         return failure
     if unavailable := (
-        yield from threaded(partial(compile_driver, context, binary=binary))
+        yield from offload(partial(compile_driver, context, binary=binary))
     ):
         return unavailable
     result = yield from workspace_reports(
@@ -721,7 +716,7 @@ def report_outcome(
     rows = FrozenList(
         row for row in findings(reports, project=project) if row.rule in active
     )
-    exceptions = yield from threaded(partial(exceptions_at, context.project))
+    exceptions = yield from offload(partial(exceptions_at, context.project))
     return outcome(exceptions, diagnostics=rows, project=project, rules=active)
 
 
@@ -733,11 +728,11 @@ async def reported(
     rules: Iterable[str],
 ) -> Result[Verdict, Never]:
     result = await report_outcome(context, reports=reports, rules=rules)
-    return await threaded(partial(judged, context, check=CHECK, result=result))
+    return await offload(partial(judged, context, check=CHECK, result=result))
 
 
 def unreadable(error: Malformed, *, context: Context) -> Effect[Verdict]:
-    return threaded(partial(undecoded, context, check=CHECK, error=error))
+    return offload(partial(undecoded, context, check=CHECK, error=error))
 
 
 @std.effect.do

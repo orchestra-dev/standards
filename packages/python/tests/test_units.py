@@ -118,7 +118,7 @@ def keys_of(library: Opened, *, root: Path) -> OrderedMapping[str, str]:
     return FrozenOrderedDict(
         (
             f"{check.removeprefix('python ')} {each.scope}",
-            " ".join(each.keys.values()),
+            " ".join(each.fingerprints.values()),
         )
         for check, grew in found.keyed.items()
         for each in grew
@@ -239,7 +239,7 @@ def format_lint_and_types(root: Path) -> OrderedMapping[str, str]:
     )
     assert not found.unknown
     return FrozenOrderedDict(
-        (f"{check} {each.scope}", " ".join(each.keys.values()))
+        (f"{check} {each.scope}", " ".join(each.fingerprints.values()))
         for check, units_for_check in found.keyed.items()
         for each in units_for_check
     )
@@ -502,9 +502,9 @@ def test_an_adapter_edit_changes_each_dependent_check_key(
         assert not batch.unknown
         for entries in batch.keyed.values():
             assert entries
-            assert all(len(each.keys) == 1 for each in entries)
+            assert all(len(each.fingerprints) == 1 for each in entries)
             found = FrozenOrderedSet(
-                key for each in entries for key in each.keys.values()
+                key for each in entries for key in each.fingerprints.values()
             )
             assert len(found) == len(entries)
     assert (
@@ -528,7 +528,7 @@ def view_keys(root: Path) -> OrderedMapping[str, str]:
     )
     assert not found.unknown
     return FrozenOrderedDict(
-        (str(each.scope), " ".join(each.keys.values()))
+        (str(each.scope), " ".join(each.fingerprints.values()))
         for batch in found.keyed.values()
         for each in batch
         if each.scope.endswith(" project/app.py")

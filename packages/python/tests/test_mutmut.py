@@ -85,7 +85,7 @@ def test_malformed_mutant_metadata_is_refused() -> None:
     found = judge_mutmut(ran, definitions=(definition(path, "f"),))
     assert isinstance(found, Err)
     assert found.error.message == (
-        "Invalid data for MutmutMetadataPayload: expected an object"
+        "Invalid JSON for MutmutMetadataPayload: expected an object"
     )
 
 

@@ -30,7 +30,7 @@ REFUSED: Final = Malformed(
     )
 )
 NOT_A_TABLE: Final = Malformed(
-    message="Invalid data for FrozenOrderedDict: expected an object"
+    message="Invalid JSON for FrozenOrderedDict: expected an object"
 )
 KEPT: Final = Ok(FrozenOrderedDict.of({"kept": True}))
 A_IS_ONE: Final = Ok(FrozenOrderedDict.of({"a": 1}))
@@ -62,11 +62,7 @@ def test_a_schema_is_decoded_from_the_form_it_declares() -> None:
     assert decode(
         DECODERS,
         wanted=Wanted(schema=EXCEPTION_DOCUMENT, text="[[exception]"),
-    ) == Err(
-        Malformed(
-            message="Invalid data for Text: invalid TOML at line 1, column 12"
-        )
-    )
+    ) == Err(Malformed(message="Invalid TOML at line 1, column 12"))
 
 
 def test_staged_json_tables_freeze_nested_arrays_and_objects() -> None:

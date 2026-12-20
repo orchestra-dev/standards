@@ -10,4 +10,6 @@ Lanes coordinate through librarian's holds. `.mcp.json` gives each session the l
 
 ## Merge queue
 
-For this repository, the decision in [#974](https://github.com/orchestra-dev/standards/issues/974) applies to the merge queue. In a GitHub merge group, `checks verify --reuse-proof` accepts a complete proof for the exact tree. On a miss it runs only units missing evidence for their current keys. The queue has read-only repository access. It uploads a receipt of new passes for the merge commit. After landing, trusted retention checks the successful run, Git tree, artifact digest and keys against the merged checkout before publishing to main. Ordinary `checks verify` remains read-only.
+Run `checks run` and then `checks verify` before committing. Ordinary verification reads eligible outcomes and the receipt for fresh executions from the last full run on that exact checkout. Every new run executes units that require fresh evidence.
+
+Under [#974](https://github.com/orchestra-dev/standards/issues/974), the GitHub merge group uses `checks verify --reuse-proof` with read-only repository access. It rechecks eligibility and executes every unit missing evidence. After landing, trusted retention checks the successful run, attempt, Git tree, artifact digest and plan. It publishes eligible passes and passes the receipt for fresh executions directly to verification of that main push.

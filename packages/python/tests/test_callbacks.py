@@ -50,7 +50,7 @@ def test_report_locates_renamed_imports_and_keyword_callback(
         "src/sample/callers.py:5:12: immediate-io-callback "
         "`pathlib.Path.read_bytes` runs synchronously through `forward` "
         "at src/sample/forward.py:2:1. "
-        "Use `std.files.read_bytes` or move the call into an async `@effect` function."
+        "Use `source >> read(bytes)` or move the call into an async `@effect` function."
     )
     process_run = (
         "src/sample/callers.py:7:12: immediate-io-callback "
@@ -93,7 +93,7 @@ def test_report_ignores_other_execution_and_pure_operations(
             "from subprocess import run as launch\n"
             "from .forward import direct, delayed, scheduled, decorated, generator\n"
             "from .forward import shadowed_result, shadowed_unwrap, returned_callback\n"
-            "from std.effect import threaded\n"
+            "from asyncio import to_thread\n"
             "def controls(path: Path, unknown, launch):\n"
             "    direct(path.as_posix)\n"
             "    direct(unknown.read_bytes)\n"
@@ -111,7 +111,7 @@ def test_report_ignores_other_execution_and_pure_operations(
             "    shadowed_result(path.read_bytes, dict)\n"
             "    shadowed_unwrap(path.read_bytes, dict)\n"
             "    returned_callback(path.read_bytes)\n"
-            "    threaded(path.read_bytes)\n"
+            "    to_thread(path.read_bytes)\n"
             "def fake(path: Path, direct):\n"
             "    direct(path.read_bytes)\n"
             "async def async_body(path: Path):\n"

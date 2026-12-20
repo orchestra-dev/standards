@@ -10,7 +10,7 @@ from standards_testkit.fixes import (
     assert_names_the_fix,
 )
 from standards_testkit.helpers import entry, load, ok
-from std.codec import toml
+from std.codec import Toml, TomlValue
 from std.collections import FrozenList, FrozenOrderedDict, OrderedSequence
 from std.result import Err, Ok, Result
 from std.schema import Malformed
@@ -114,17 +114,17 @@ def test_an_exception_leaves_other_rules_and_paths(
 
 def parse_entry(
     index: int,
-    fields: toml.Value,
+    fields: TomlValue,
 ) -> Result[ExceptionEntry, Issue]:
     text = ok(
-        toml.encode(FrozenOrderedDict.of({"exception": FrozenList((fields,))}))
+        Toml.render(FrozenOrderedDict.of({"exception": FrozenList((fields,))}))
     )
     (table,) = ok(decode_exceptions(text)).tables
     return checks.base.exceptions.parse_entry(index, entry=table)
 
 
 def test_parse_entry_strips_fields() -> None:
-    fields: toml.Value = FrozenOrderedDict.of({
+    fields: TomlValue = FrozenOrderedDict.of({
         "path": " src/** ",
         "rule": " E501",
         "reason": "long ",
@@ -135,7 +135,7 @@ def test_parse_entry_strips_fields() -> None:
 
 
 def test_parse_entry_rejects_unknown_keys_in_order() -> None:
-    fields: toml.Value = FrozenOrderedDict.of({
+    fields: TomlValue = FrozenOrderedDict.of({
         "path": "a",
         "rule": "b",
         "reason": "c",
@@ -155,7 +155,7 @@ def test_parse_entry_rejects_unknown_keys_in_order() -> None:
 
 
 def test_parse_entry_reports_a_path_that_is_no_glob() -> None:
-    fields: toml.Value = FrozenOrderedDict.of({
+    fields: TomlValue = FrozenOrderedDict.of({
         "path": "../a.py",
         "rule": "b",
         "reason": "c",
@@ -173,7 +173,7 @@ def test_parse_entry_reports_a_path_that_is_no_glob() -> None:
 
 
 def test_an_unused_exception_keeps_the_names_it_covers() -> None:
-    fields: toml.Value = FrozenOrderedDict.of({
+    fields: TomlValue = FrozenOrderedDict.of({
         "path": "a.py",
         "rule": "unused",
         "reason": "r",
@@ -207,8 +207,8 @@ def test_an_unused_exception_keeps_the_names_it_covers() -> None:
         FrozenList(("ReadableMapping..keys",)),
     )),
 )
-def test_names_must_be_a_list_of_item_paths(names: toml.Value) -> None:
-    fields: toml.Value = FrozenOrderedDict.of({
+def test_names_must_be_a_list_of_item_paths(names: TomlValue) -> None:
+    fields: TomlValue = FrozenOrderedDict.of({
         "path": "a.py",
         "rule": "unused",
         "reason": "r",
@@ -227,7 +227,7 @@ def test_names_must_be_a_list_of_item_paths(names: toml.Value) -> None:
 
 
 def test_a_counted_exception_keeps_its_count() -> None:
-    fields: toml.Value = FrozenOrderedDict.of({
+    fields: TomlValue = FrozenOrderedDict.of({
         "path": "game/**",
         "rule": "game-boundary",
         "reason": "r",
@@ -295,7 +295,7 @@ def test_a_count_on_an_ast_grep_rule_is_valid() -> None:
 
 
 def test_a_manifest_exception_keeps_its_binaries_and_dependencies() -> None:
-    fields: toml.Value = FrozenOrderedDict.of({
+    fields: TomlValue = FrozenOrderedDict.of({
         "path": "package.json",
         "rule": "unused",
         "reason": "r",
@@ -315,7 +315,7 @@ def test_a_manifest_exception_keeps_its_binaries_and_dependencies() -> None:
 
 @pytest.mark.parametrize("key", FrozenList(("binaries", "dependencies")))
 def test_manifest_names_must_be_a_list_of_names(key: str) -> None:
-    fields: toml.Value = FrozenOrderedDict.of({
+    fields: TomlValue = FrozenOrderedDict.of({
         "path": "package.json",
         "rule": "unused",
         "reason": "r",
@@ -343,7 +343,7 @@ def test_a_manifest_exception_covers_no_finding_on_its_path() -> None:
 
 
 def test_any_rule_s_exception_keeps_the_names_it_covers() -> None:
-    fields: toml.Value = FrozenOrderedDict.of({
+    fields: TomlValue = FrozenOrderedDict.of({
         "path": "a.py",
         "rule": "E501",
         "reason": "r",
@@ -368,7 +368,7 @@ def test_any_rule_s_exception_keeps_the_names_it_covers() -> None:
         "not a table",
     )),
 )
-def test_parse_entry_needs_all_fields(fields: toml.Value) -> None:
+def test_parse_entry_needs_all_fields(fields: TomlValue) -> None:
     issue = Issue(location="exceptions.toml", message=f"exception 1 {NEEDS}")
     assert parse_entry(0, fields) == Err(issue)
     assert_names_the_fix(issue.message)
@@ -832,7 +832,7 @@ def test_an_uncounted_row_beside_counted_rows_keeps_the_limit() -> None:
     )
 
 
-def listed_fields(entry: ExceptionEntry) -> FrozenOrderedDict[str, toml.Value]:
+def listed_fields(entry: ExceptionEntry) -> FrozenOrderedDict[str, TomlValue]:
     lists = FrozenList[tuple[str, OrderedSequence[str]]]((
         ("names", entry.names),
         ("binaries", entry.binaries),

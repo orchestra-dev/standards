@@ -60,7 +60,7 @@ from standards_testkit.worktrees import (
     tracked_project,
     write,
 )
-from std.codec import json
+from std.codec import JsonValue
 from std.collections import (
     FrozenList,
     FrozenOrderedDict,
@@ -650,7 +650,7 @@ def test_types_reports_the_errors_effect_tsgo_found(tools: Path) -> None:
     merged = config.read_text(encoding="utf-8")
     assert decode_json(
         merged,
-        schema=dict[str, json.Value],
+        schema=dict[str, JsonValue],
     ) == FrozenOrderedDict.of({
         "extends": [
             f"{real}/tsconfig.json",
@@ -982,7 +982,7 @@ def test_unused_reports_the_issues_in_knip_json(tools: Path) -> None:
     written = tools / "node_modules/.cache/standards/knip.json"
     config = decode_json(
         written.read_text(encoding="utf-8"),
-        schema=dict[str, json.Value],
+        schema=dict[str, JsonValue],
     )
     assert config.get("includeEntryExports") is True
     assert "stryker" not in dumps(config, default=dict)
@@ -1055,7 +1055,7 @@ def test_knip_reads_the_fallback_stryker_config_when_the_project_has_none(
     written = tools / "node_modules/.cache/standards/knip.json"
     config = decode_json(
         written.read_text(encoding="utf-8"),
-        schema=dict[str, json.Value],
+        schema=dict[str, JsonValue],
     )
     fallback = tools / "node_modules/.cache/standards/stryker-fallback.json"
     assert fallback.is_file() is (availability == "absent")
@@ -1121,7 +1121,7 @@ def test_unused_tests_reports_knip_issues_and_names_no_finding_matches(
     written = tools / "node_modules/.cache/standards/knip-tests.json"
     config = decode_json(
         written.read_text(encoding="utf-8"),
-        schema=dict[str, json.Value],
+        schema=dict[str, JsonValue],
     )
     assert config.get("workspaces") == FrozenOrderedDict.of({
         ".": FrozenOrderedDict.of({
@@ -1406,7 +1406,7 @@ TEST_FINDINGS: Final = FrozenList((
 ))
 
 
-def mutant(status: str, line: int, **fields: str) -> json.Value:
+def mutant(status: str, line: int, **fields: str) -> JsonValue:
     return FrozenOrderedDict.of({
         "id": str(line),
         "mutatorName": "EqualityOperator",
@@ -1420,7 +1420,7 @@ def mutant(status: str, line: int, **fields: str) -> json.Value:
 
 
 def stryker_report(
-    files: OrderedMapping[str, OrderedSequence[json.Value]],
+    files: OrderedMapping[str, OrderedSequence[JsonValue]],
 ) -> str:
     return dumps(
         FrozenOrderedDict.of({
@@ -1591,7 +1591,7 @@ def vitest_key(project: Path, *, test: str) -> str:
     assert not isinstance(chosen, Unknown)
     (check,) = chosen
     unit = Unit(check=check, subject=NamedTest(file=file, name=""))
-    (key,) = library.keys.unit_keys((unit,)).values()
+    (key,) = library.keys.analysis.static_unit_keys((unit,)).values()
     assert isinstance(key, str)
     return key
 
@@ -1617,7 +1617,7 @@ def check_keys(
         environment=FrozenOrderedDict(),
         languages=FrozenOrderedDict(((LANGUAGE.language, LANGUAGE.files),)),
     )
-    found = prepared(started, host=host(project.parent))
+    found = prepared(started, host=replace(host(project.parent), profile=None))
     session = replace(found.session, installed_standards="fixture")
     current = initial(session, project=found.project, errors=FrozenList())
     assert not current.errors
@@ -1632,7 +1632,7 @@ def check_keys(
     return FrozenOrderedDict(
         (str(scope.scope), str(key))
         for scope in scopes
-        for key in scope.keys.values()
+        for key in scope.fingerprints.values()
     )
 
 

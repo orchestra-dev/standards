@@ -5,7 +5,7 @@ Every rule serves one of these. A rule that serves none is not adopted.
 1. **Reader first.** No comments: rename, type or restructure the code instead. A failed assertion shows both values it compared.
 2. **Fits in your head.** A function is understood from its own text.
 3. **One form per job.** Each task has one idiom.
-4. **Nothing decoded.** States have names and data has declared types. Outside data is decoded once, by a schema. For a Python data round trip, write with `as_value[json.Value](value, schema=Payload) >> json.encode` and read with `json.decode(text) >> as_type[Payload]` from `std.codec`. When passing work to another process through `std.runtime.run`, let the runtime transport the arguments and result.
+4. **Nothing decoded.** States have names and data has declared types. Outside data is decoded once, by a schema. In a Python pipeline, encode and decode in memory with `encode(Json(Config))` and `decode(Json(Config))` from `std.codec`. Read files with `source >> read(Json(Config))` and write them with `config >> write(Json(Config)) >> target` using `std.files`. When passing work to another process through `std.runtime.run`, let the runtime transport the arguments and result.
 5. **A name means one thing.** No reused bindings; one word per term.
 6. **One purpose per item.** A package, module or function does one job, and a package belongs to one layer.
 7. **Effects run only in the shell.** The core takes and returns data. It may return an effect description whose type declares its failures and requirements, and only the shell runs it. The shell and the UI make few **decisions**; logic moves to the core.

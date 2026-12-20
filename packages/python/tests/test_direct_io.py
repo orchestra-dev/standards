@@ -243,13 +243,13 @@ def test_shell_methods_use_injected_effects_after_construction() -> None:
             "import pathlib as disk\n",
             "disk.Path(path).read_bytes()",
             "pathlib.Path.read_bytes",
-            "std.files.read_bytes",
+            "source >> read(bytes)",
         ),
         (
             "from pathlib import Path as File\n",
             "File(path).write_bytes(data)",
             "pathlib.Path.write_bytes",
-            "std.files.write_bytes",
+            "data >> write(bytes) >> target",
         ),
         (
             "import tempfile as tmp\n",
@@ -542,3 +542,77 @@ def test_effect_steps_still_need_an_async_body_for_direct_io() -> None:
         for finding in checked(text, exceptions=exceptions).findings
     ) == (("direct-io", 5), ("nested-effect-run", 9))
     assert not checked(text, path=PurePosixPath("tests/test_data.py")).findings
+
+
+@pytest.mark.parametrize("api", FrozenList(("posix_spawn", "posix_spawnp")))
+def test_process_guidance_distinguishes_launch_from_supervision(
+    api: str,
+) -> None:
+    text = (
+        "import os\n"
+        f"from os import {api} as start\n"
+        "async def start_workers(argv, env):\n"
+        f"    _ = os.{api}(program, argv, env)\n"
+        "    _ = start(program, argv, env, setpgroup=0)\n"
+        "async def other(start, argv, env):\n"
+        "    _ = start(program, argv, env, setpgroup=0)\n"
+    )
+    first, second = checked(text).findings
+    assert first.line == 4
+    assert second.line == 5
+    for finding in (first, second):
+        assert finding.rule == "acquire-in-with"
+        assert "command_logged" in finding.message
+        assert "std.command.detached" in finding.message
+        assert "waitpid" in finding.message
+        assert "PID" in finding.message
+
+
+def test_the_std_command_steps_already_own_the_launcher() -> None:
+    text = (
+        "from std.command import command_logged, detached\n"
+        "async def start_workers(argv, log):\n"
+        "    first = await detached(argv, log=log)\n"
+        "    second = await command_logged(argv, log=log)\n"
+        "    return first, second\n"
+    )
+    assert not checked(text).findings
+
+
+LAUNCHER: Final = (
+    "from os import environ, posix_spawnp\n"
+    "from sys import argv\n"
+    'if __name__ == "__main__":\n'
+    "    _, locale, program, *args = argv\n"
+    "    _ = posix_spawnp(program, (program, *args), environ, setpgroup=0)\n"
+)
+
+
+def test_only_the_final_worker_handoff_in_the_runtime_launcher_is_owned() -> (
+    None
+):
+    path = PurePosixPath("src/std/_launch.py")
+    runtime = RuleScope(role="runtime")
+    assert not checked(LAUNCHER, path=path, scope=runtime).findings
+    misplaced = PurePosixPath("src/app/_launch.py")
+    assert checked(LAUNCHER, path=misplaced, scope=runtime).findings
+    assert any(
+        finding.rule == "acquire-in-with"
+        for finding in checked(LAUNCHER, path=path).findings
+    )
+    extra = LAUNCHER.replace(
+        "    _ = posix_spawnp",
+        "    _ = posix_spawnp(program, args, environ)\n    _ = posix_spawnp",
+    )
+    (earlier,) = checked(extra, path=path, scope=runtime).findings
+    assert earlier.rule == "acquire-in-with"
+    assert earlier.line == 5
+    for unsafe in (
+        LAUNCHER.replace("setpgroup=0", "setpgroup=1"),
+        LAUNCHER.replace("program, *args)", "other, *args)"),
+        LAUNCHER.replace("if __name__", "if invoked"),
+        LAUNCHER.replace("posix_spawnp", "posix_spawn"),
+        LAUNCHER.replace("_ = posix_spawnp", "pid = posix_spawnp"),
+    ):
+        (violation,) = checked(unsafe, path=path, scope=runtime).findings
+        assert violation.rule == "acquire-in-with"

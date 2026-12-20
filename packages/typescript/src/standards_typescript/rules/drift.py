@@ -5,6 +5,7 @@ from pathlib import PurePosixPath
 from typing import Final, final
 lazy from collections.abc import Iterable, Iterator
 
+import std.result
 from checks.base.globs import Glob, InvalidGlob
 from checks.base.items import UNNAMED
 from checks.base.schema import FrozenJsonValue, Records, Schema, Wanted, decoded
@@ -19,7 +20,7 @@ from checks.rules.repository.drift import (
     recorded,
     refusal,
 )
-from std.codec import json
+from std.codec import JsonValue
 from std.collections import (
     FrozenList,
     FrozenOrderedDict,
@@ -137,7 +138,7 @@ def weaker(
         )
 
 
-def option_names(option: json.Value) -> Iterator[str]:
+def option_names(option: JsonValue) -> Iterator[str]:
     match option:
         case str(name):
             yield name
@@ -409,20 +410,22 @@ def tsconfig_text(source: str | None) -> str | None:
     return json_source(source) if source is not None else None
 
 
+@std.result.do
 def compiler_options(
     source: str | None,
     *,
     records: Records,
-) -> Result[OrderedMapping[str, FrozenJsonValue], Malformed]:
+) -> std.result.Steps[OrderedMapping[str, FrozenJsonValue], Malformed]:
     if source is None:
-        return Ok(FrozenOrderedDict[str, FrozenJsonValue]())
+        return FrozenOrderedDict[str, FrozenJsonValue]()
 
     def options(config: TsConfig) -> OrderedMapping[str, FrozenJsonValue]:
         return config.compiler_options
 
-    return (
-        decoded(records, schema=TSCONFIG, source=json_source(source)) >> options
+    config = yield from decoded(
+        records, schema=TSCONFIG, source=json_source(source)
     )
+    return options(config)
 
 
 def knip_sources(snapshot: Snapshot) -> OrderedMapping[PurePosixPath, str]:
@@ -621,17 +624,17 @@ TYPESCRIPT_DRIFTS: Final = (
 )
 
 
+@std.result.do
 def typescript_drift(
     snapshot: Snapshot,
-) -> Result[FrozenList[Issue], Malformed]:
+) -> std.result.Steps[FrozenList[Issue], Malformed]:
     def issues(parts: Iterable[Iterable[Issue]]) -> Iterator[Issue]:
         return (issue for part in parts for issue in part)
 
-    return (
-        collected(part(snapshot) for part in TYPESCRIPT_DRIFTS)
-        >> issues
-        >> FrozenList[Issue]
+    sections = yield from collected(
+        part(snapshot) for part in TYPESCRIPT_DRIFTS
     )
+    return FrozenList[Issue](issues(sections))
 
 
 TYPESCRIPT: Final = Configuration(

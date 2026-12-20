@@ -5,7 +5,7 @@ lazy from collections.abc import Iterable
 from standards_testkit.catalogued import Case, fixture_files
 from standards_testkit.helpers import decode_json, entry
 from standards_testkit.recordings import recorded
-from std.codec import json
+from std.codec import JsonValue
 from std.collections import (
     FrozenList,
     FrozenOrderedDict,
@@ -48,7 +48,7 @@ HELPER: Final = FrozenOrderedDict.of({
 def piped(manifest: str) -> FrozenOrderedDict[str, str]:
     fields = decode_json(
         (EXAMPLE / manifest).read_text(),
-        schema=dict[str, json.Value],
+        schema=dict[str, JsonValue],
     )
     keys = FrozenList(fields)
     at = min(keys.index(key) for key in DEPENDENCIES if key in fields)
@@ -441,7 +441,7 @@ def extending(rules: str) -> FrozenOrderedDict[str, str]:
 def unused_package() -> str:
     manifest = decode_json(
         (EXAMPLE / "package.json").read_text(),
-        schema=dict[str, json.Value],
+        schema=dict[str, JsonValue],
     )
     dependencies = manifest.get("devDependencies")
     assert isinstance(dependencies, dict)
@@ -656,7 +656,7 @@ BEHAVIOURS: Final = FrozenOrderedDict((
             **CLI,
             "knip.json": dumps(
                 FrozenOrderedDict.of({
-                    **decode_json(KNIP, schema=dict[str, json.Value]),
+                    **decode_json(KNIP, schema=dict[str, JsonValue]),
                     "entry": FrozenList(("src/cli.ts!",)),
                 }),
                 default=dict,

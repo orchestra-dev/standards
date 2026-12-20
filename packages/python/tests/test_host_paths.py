@@ -15,7 +15,9 @@ HEADER: Final = """\
 import io
 import os
 from pathlib import Path, PurePosixPath as TreeName, PureWindowsPath
-from std.files import read_bytes as load
+from std.files import read as load, write, file_stat, resolved_path
+from std.codec import Json
+import std.files as files
 from std.record import record
 
 type Entry = TreeName
@@ -33,24 +35,38 @@ def use(root: Path, name: TreeName, rule: Rule, native: PureWindowsPath):
 @pytest.mark.parametrize(
     "expression",
     FrozenList((
+        "name >> files.read(Json(Config))",
+        "file_stat(rule.config, follow_symlinks=False)",
+        "files.renamed(root, to=name)",
+        "files.renamed(name, to=root)",
+        "name >> (load(bytes) >> decode(Utf8))",
+        "name >> (load(bytes) >> write(bytes) >> root)",
+        "name >> resolved_path",
+        "name >> files.unlinked",
+        "name >> files.shared()",
+        "payload >> write(bytes) >> name",
+        "config >> files.write(Json(Config)) >> rule.config",
+        "write(bytes, mode='exclusive') >> native",
+        "content >> (write(bytes) >> name)",
+        "name >> load(bytes) >> write(bytes) >> root",
         "open(name)",
         "open(file=name)",
         "os.stat(name)",
         "os.path.exists(name)",
         "io.open(name)",
-        "load(Path(name))",
+        "Path(name) >> load(bytes)",
         "os.rename(root, name)",
-        "load(rule.config)",
-        "load(native)",
+        "rule.config >> load(bytes)",
+        "native >> load(bytes)",
         "open(name / 'file')",
-        "load(name.with_suffix('.txt'))",
+        "name.with_suffix('.txt') >> load(bytes)",
         "os.path.samefile(root, name)",
         "root.rename(name)",
         "Path('old').rename(name)",
         "root.replace(target=rule.config)",
         "(root / 'old').samefile(name)",
         "Path(name / 'child').read_bytes()",
-        "load(TreeName('folder/file'))",
+        "TreeName('folder/file') >> load(bytes)",
         "Path(name).read_text()",
         "Path(rule.config).parent.glob('*.yml')",
         "name.is_file()",
@@ -69,17 +85,17 @@ def test_pure_paths_cannot_stand_in_for_host_files(expression: str) -> None:
 @pytest.mark.parametrize(
     "expression",
     FrozenList((
-        "load(root / rule.config)",
+        "root / rule.config >> load(bytes)",
         "(root / name).read_text()",
-        "load(root)",
+        "root >> load(bytes)",
         "root.joinpath(name).read_text()",
         "root.rename(root / name)",
-        "load(root / name.parent)",
-        "load(Path(root / name))",
+        "root / name.parent >> load(bytes)",
+        "Path(root / name) >> load(bytes)",
         "'text'.replace('suffix', name)",
         "name.with_suffix('.txt')",
         "name.with_name('new')",
-        "load(Path('output.txt'))",
+        "Path('output.txt') >> load(bytes)",
         "Path(root, name).stat()",
         "name.as_posix()",
         "name.relative_to('src')",
@@ -88,6 +104,12 @@ def test_pure_paths_cannot_stand_in_for_host_files(expression: str) -> None:
         "os.path.join(root, name)",
         "os.fspath(name)",
         "open(root, mode=name.name)",
+        "name >> write(bytes) >> root",
+        "write(name) >> root",
+        "root >> load(name)",
+        "root >> load(bytes) >> write(bytes) >> root / name",
+        "name >> shift(bytes)",
+        "count >> name",
     )),
 )
 def test_repository_names_are_portable_until_located(expression: str) -> None:
@@ -99,14 +121,14 @@ def test_repository_names_are_portable_until_located(expression: str) -> None:
 def test_local_lookalikes_and_shadowed_bindings_are_not_files() -> None:
     tree = parse("""
 from pathlib import PurePosixPath
-from std.files import read_bytes
+from std.files import read, write
 
-def consume(name: PurePosixPath, open, read_bytes):
-    return open(name), read_bytes(name)
+def consume(name: PurePosixPath, open, read, write):
+    return open(name), name >> read(bytes), content >> write(bytes) >> name
 
 def use(name: PurePosixPath):
     name = resolved()
-    return read_bytes(name)
+    return name >> read(bytes)
 
 class PureWindowsPath:
     def is_file(self): ...
@@ -122,15 +144,15 @@ def test_only_the_named_host_path_exception_is_used(tmp_path: Path) -> None:
     file = PurePosixPath("reader.py")
     source = """\
 from pathlib import PurePosixPath
-from std.files import read_bytes
+from std.files import read, write
 
 
 def supplied(name: PurePosixPath):
-    return read_bytes(name)
+    return name >> read(bytes)
 
 
 def missing(name: PurePosixPath):
-    return read_bytes(name)
+    return name >> read(bytes)
 """
     exception = entry("reader.py", rule="host-filesystem-path")
     outcome = run(
@@ -142,3 +164,21 @@ def missing(name: PurePosixPath):
     assert FrozenList(
         (found.path, found.line, found.rule) for found in outcome.findings
     ) == ((file, 10, "host-filesystem-path"),)
+
+
+def test_named_file_steps_keep_the_source_and_destination_roles() -> None:
+    source = (
+        HEADER
+        + """    ingest = load(bytes)
+    save = write(bytes)
+    input_work = name >> ingest
+    output_work = save >> native
+    return input_work >> output_work
+"""
+    )
+    tree = parse(source)
+    kinds = indexed(tree, PurePosixPath("consumer.py"), root=Path.cwd())
+    assert FrozenList(item.line for item in findings(tree, kinds=kinds)) == (
+        len(HEADER.splitlines()) + 3,
+        len(HEADER.splitlines()) + 4,
+    )
