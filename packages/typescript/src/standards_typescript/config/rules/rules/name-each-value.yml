@@ -1,0 +1,30 @@
+id: name-each-value
+language: typescript
+severity: error
+message: "`$NAME` already holds a value in this block"
+note: "give each result a separate `const` binding or combine the steps in one expression"
+metadata:
+  topic: naming
+rule:
+  kind: expression_statement
+  all:
+    - has:
+        any:
+          - any:
+              - kind: assignment_expression
+              - kind: augmented_assignment_expression
+            has: { field: left, kind: identifier, pattern: $NAME }
+          - kind: update_expression
+            has: { field: argument, kind: identifier, pattern: $NAME }
+    - inside: { kind: statement_block }
+    - follows:
+        stopBy: end
+        any:
+          - kind: lexical_declaration
+            has: { field: kind, regex: "^let$" }
+          - kind: variable_declaration
+        has:
+          kind: variable_declarator
+          all:
+            - has: { field: name, kind: identifier, pattern: $NAME }
+            - has: { field: value, regex: "." }

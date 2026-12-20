@@ -1,0 +1,15 @@
+id: name-each-value
+valid:
+  - "const clean = (text: string): string => { const trimmed = text.trim(); return trimmed.toLowerCase(); }; export { clean };"
+  - "function parse(text: string) { let first: string; first = text; return first; }"
+  - "function update(view: View) { let next = view; next.title = title; }"
+  - "function update(view: View) { let next = view; other = next; }"
+  - "function read(text: string) { let next = text; { let next: string; next = text; } }"
+  - "function observe(items: readonly number[]) { let total = 0; for (const item of items) { total += item; } return total; }"
+  - "function add(item: number) { let sum = item; return { sum }; }"
+invalid:
+  - "const clean = (text: string): string => { let label = text.trim(); label = label.toLowerCase(); return label; }; export { clean };"
+  - "const adjust = (input: number) => { let saved: number = input; const delta = 4; saved += delta; return saved; };"
+  - "function count() { let total = 0; total++; return total; }"
+  - "function reduce() { var left = 1; --left; return left; }"
+  - "function read(text: string) { let a = text, b = text; b = a.trim(); return b; }"

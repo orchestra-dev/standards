@@ -7,6 +7,10 @@ description: The standards' rules for TypeScript code. Use whenever you write or
 
 `checks skills` writes this file from the rules the project enables; change a rule, then rerun it. Each rule's failing and passing example is in [examples.md](examples.md).
 
+## Naming
+
+- give each result a separate `const` binding or combine the steps in one expression (`name-each-value`)
+
 ## Immutability
 
 - use `const`, or keep the binding inside a function (`module-binding`)

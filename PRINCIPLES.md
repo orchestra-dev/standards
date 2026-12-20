@@ -21,3 +21,5 @@ An exception's reason starts with an allowance and says how the case meets it. A
 The allowances: `shell-effect`, `pure-package`, `external-caller`, `interpreter-only`, `third-party-shape`, `loading-convention`, `inherited-signature` and `equivalent-mutant`.
 
 Python design reviews apply these principles to class ownership, schema mappings, dispatch and traversal. [Review examples](docs/python-design-review.md)
+
+The [TypeScript coverage table](docs/typescript-parity.md) maps each principle to the checks that enforce it and compares the three languages’ limits.

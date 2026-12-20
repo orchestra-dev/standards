@@ -1,5 +1,28 @@
 # Examples of the TypeScript standards
 
+## `name-each-value`
+
+Fails:
+
+```typescript
+const clean = (text: string): string => {
+  let label = text.trim();
+  label = label.toLowerCase();
+  return label;
+};
+export { clean };
+```
+
+Passes:
+
+```typescript
+const clean = (text: string): string => {
+  const trimmed = text.trim();
+  return trimmed.toLowerCase();
+};
+export { clean };
+```
+
 ## `module-binding`
 
 Fails:
