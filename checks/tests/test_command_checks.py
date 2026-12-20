@@ -86,7 +86,9 @@ def test_load_reports_invalid_toml() -> None:
     assert loaded.entries == ()
 
 
-KEPT: Final = "`name`, `command`, `tools`, `reads`, `paths`, `packages`"
+KEPT: Final = (
+    "`name`, `command`, `tools`, `reads`, `paths`, `packages`, `cases`"
+)
 NO_NAME: Final = 'has no name of lowercase letters, digits and -; fix: set `name`, such as `name = "ip-scrub"`'
 NO_COMMAND: Final = 'has no command; fix: set `command` to the list of arguments that runs the check, such as `command = ["tools/scrub", "--check"]`'
 LINE_BREAK: Final = "command holds a line break or a tab; fix: write each argument on one line without tabs, or move it into a script"

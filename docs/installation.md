@@ -43,6 +43,8 @@ Run `uv lock` and commit `uv.lock` with the configuration. Run the following com
 
 A `[[check]]` table adds a command. Its `paths` are relative to the part and its `reads` are relative to the repository root. Give literal tracked paths. Omitting both makes the command depend on the entire part. A root `specs = "docs"` names the folder where the Markdown check accepts project documentation.
 
+For a runner with many individual cases, [declare a case manifest](command-cases.md) to reuse each case independently.
+
 Run `python -m standards_python boundaries PART` to audit a Python part before splitting tests. The report follows helpers and fixtures to the extra shell modules each test reaches. It exits with status 1 on findings. The process check runs automatically under `rules`.
 
 Python runs tests in a tracked copy with a fresh home. To run a tool from a test fixture, list its pin under `[tool.standards]` in the part's `pyproject.toml`. For example, `test_tools = ["UV", "NODE"]` makes uv, uvx, Node, npm and npx available. `RUST` selects the pinned rustup toolchain and `SCC` selects scc. The test and mutation keys include each selected version.

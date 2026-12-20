@@ -35,6 +35,8 @@ from checks.plan.command_checks import (
     ChecksFile,
     CommandCheckTable,
     EndToEndTable,
+    InvalidPlace,
+    place,
     places,
     relative_path,
 )
@@ -186,6 +188,7 @@ class CommandCheckFields(TypedDict, total=False, extra_items=toml.Value):
     reads: Recoverable[FrozenList[str]]
     paths: Recoverable[FrozenList[str]]
     packages: Recoverable[FrozenList[str]]
+    cases: Recoverable[str]
 
 
 class EndToEndFields(TypedDict, total=False, extra_items=toml.Value):
@@ -206,6 +209,12 @@ def command_check_table(fields: CommandCheckFields) -> CommandCheckTable:
         reads=optional(places(fields.get("reads", FrozenList[str]()))),
         paths=optional(places(fields.get("paths", FrozenList[str]()))),
         packages=optional(fields.get("packages", ())),
+        cases=(
+            place(fields.get("cases") or "")
+            or InvalidPlace(text=fields.get("cases") or "")
+        )
+        if "cases" in fields
+        else None,
         unknown=FrozenList(
             key for key in fields if key not in COMMAND_CHECK_KEYS
         ),
